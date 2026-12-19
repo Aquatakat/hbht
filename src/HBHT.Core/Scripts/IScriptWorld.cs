@@ -54,6 +54,15 @@ public interface IScriptWorld
     /// <summary>Whether the chunk the player is in is of this terrain.</summary>
     bool OnTerrain(RecordId terrain);
 
+    /// <summary>
+    /// The sheet of a party member, or with none the leader's, which the <c>character.*</c> ops raise and Lua reads; null for someone not in
+    /// the party, and where no sheets are kept.
+    /// </summary>
+    Characters.Character? Member(RecordId? entity) => null;
+
+    /// <summary>The record of a spell some plugin has, which a character can be taught; null where none is known.</summary>
+    SpellRecord? Spell(RecordId spell) => null;
+
     int PartySize { get; }
 
     /// <summary>

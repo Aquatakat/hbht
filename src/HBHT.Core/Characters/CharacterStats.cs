@@ -59,6 +59,18 @@ public sealed class CharacterStats
             _modified[i] = (byte)modified[i];
     }
 
+    private CharacterStats(CharacterStats other)
+    {
+        _rules = other._rules;
+        _trained = [.. other._trained];
+        _current = [.. other._current];
+        _base = [.. other._base];
+        _modified = [.. other._modified];
+    }
+
+    /// <summary>The same values, which change apart from these.</summary>
+    public CharacterStats Copy() => new(this);
+
     // A stat no plugin has is −1: it reads as 0, and nothing changes it.
     private int At(Stat stat) => _rules.IndexOf(stat);
 

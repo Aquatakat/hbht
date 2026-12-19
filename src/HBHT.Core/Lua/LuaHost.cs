@@ -1,3 +1,4 @@
+using HBHT.Core.Characters;
 using HBHT.Core.Flags;
 using HBHT.Core.Rng;
 using HBHT.Core.Scripts;
@@ -41,6 +42,12 @@ public sealed record LuaCall(OpUse Place, string? Event = null, RecordId? Subjec
 
     /// <summary>The spell whose damage the blow is, or null for an attack.</summary>
     public RecordId? Spell { get; init; }
+
+    /// <summary>The battle the event is fired in, whose combatants' sheets a handler may read (<c>character.*</c>).</summary>
+    internal Combat.Battle? Battle { get; init; }
+
+    /// <summary>The combatant the event is about, whose sheet is read where the battle has several of its entity.</summary>
+    internal Combat.Combatant? About { get; init; }
 
     /// <summary>Whether it runs on an event inside a battle, where only the ops marked <see cref="OpUse.InBattle"/> may.</summary>
     public bool InBattle => Event is not null && BattleEvents.All.Contains(Event);
@@ -298,14 +305,17 @@ public sealed class LuaHost
         public readonly Dictionary<RecordId, bool> Flags = [];
         public readonly Dictionary<RecordId, int> Items = [];
         public uint? Gold;
+
+        /// <summary>The characters raised so far, with what was asked for done to them (<see cref="Character.NumbersCopy"/>).</summary>
+        public readonly Dictionary<RecordId, Character> Raised = [];
     }
 
     private Running Now(LuaFunctionExecutionContext c) =>
         _running ?? throw LuaSandbox.Error(c, "the game's API is only there while a handler runs");
 
     /// <summary>
-    /// The API's tables, as the sandbox locks them: <c>flag</c>, <c>party</c>, <c>message</c> and <c>battle</c>, named as the ops they run
-    /// are.
+    /// The API's tables, as the sandbox locks them: <c>flag</c>, <c>party</c>, <c>character</c>, <c>message</c> and <c>battle</c>, named as
+    /// the ops they run are.
     /// </summary>
     private Dictionary<string, LuaTable> Api()
     {
@@ -440,33 +450,7 @@ public sealed class LuaHost
                 Ask(c, new ScriptOp.BattleAura(entity, squared));
                 return c.Return();
             }),
-            ["vanish"] = Function("battle.vanish", c =>
-            {
-                var entity = Id(c, 0, RecordTypes.Entity, "battle.vanish", write: false);
-                var text = LuaSandbox.StringArgument(c, 1, "battle.vanish");
-                var frames = LuaSandbox.IntegerArgument(c, 2, "battle.vanish");
-                if (frames is < 0 or > int.MaxValue)
-                    throw LuaSandbox.Error(c, $"bad argument #3 to 'battle.vanish' (frames from 0 expected, got {frames})");
-                Ask(c, new ScriptOp.BattleVanish(entity, text, (int)frames));
-                return c.Return();
-            }),
-            ["merge"] = Function("battle.merge", c =>
-            {
-                var entity = Id(c, 0, RecordTypes.Entity, "battle.merge", write: false);
-                var into = Id(c, 1, RecordTypes.Entity, "battle.merge", write: true);
-                Ask(c, new ScriptOp.BattleMerge(entity, into));
-                return c.Return();
-            }),
-            ["raiseStat"] = Function("battle.raiseStat", c =>
-            {
-                // A stat is a rule, not something a handler declares.
-                var stat = Parse(c, 0, RecordTypes.Stat, "battle.raiseStat");
-                var to = LuaSandbox.IntegerArgument(c, 1, "battle.raiseStat");
-                if (to is < 0 or > 255)
-                    throw LuaSandbox.Error(c, $"bad argument #2 to 'battle.raiseStat' (a stat's value from 0 to 255 expected, got {to})");
-                Ask(c, new ScriptOp.BattleRaiseStat(stat, (int)to));
-                return c.Return();
-            }),
+            ["interrupt"] = Function("battle.interrupt", Interrupt),
             ["seek"] = Function("battle.seek", c =>
             {
                 var target = Id(c, 0, RecordTypes.Entity, "battle.seek", write: false);
@@ -474,7 +458,143 @@ public sealed class LuaHost
                 return c.Return();
             }),
         };
-        return new() { ["flag"] = flag, ["party"] = party, ["message"] = message, ["battle"] = battle };
+        return new() { ["flag"] = flag, ["party"] = party, ["character"] = Characters(), ["message"] = message, ["battle"] = battle };
+    }
+
+    /// <summary>
+    /// The <c>character</c> table (docs/systems/lua.md#characters): a party member's sheet, or that of a combatant in the battle the event is in,
+    /// as it stands with what the handler has asked for, and the raises. The entity is declared; its stats, skills and spells, which the
+    /// handler may only come upon by walking them, needn't be.
+    /// </summary>
+    private LuaTable Characters() => new()
+    {
+        ["isPresent"] = Function("character.isPresent", c => c.Return(Find(Now(c), Id(c, 0, RecordTypes.Entity, "character.isPresent", write: false)) is not null)),
+        ["hp"] = Function("character.hp", c => c.Return(Sheet(c, "character.hp").Hp)),
+        ["maxHp"] = Function("character.maxHp", c => c.Return(Sheet(c, "character.maxHp").MaxHp)),
+        ["protection"] = Function("character.protection", c => c.Return(Sheet(c, "character.protection").Protection)),
+        ["stat"] = Function("character.stat", c => c.Return(Sheet(c, "character.stat").Stats.Modified(StatArgument(c, "character.stat")))),
+        ["baseStat"] = Function("character.baseStat", c => c.Return(Sheet(c, "character.baseStat").Stats.Base(StatArgument(c, "character.baseStat")))),
+        ["skills"] = Function("character.skills", c =>
+        {
+            var sheet = Sheet(c, "character.skills");
+            return c.Return(Ids(sheet.Rules.SkillIds.Where(sheet.Skills.CanLearn).Select(s => s.Record)));
+        }),
+        ["skill"] = Function("character.skill", c => c.Return(Sheet(c, "character.skill").Skills.Modified(SkillArgument(c, "character.skill")))),
+        ["baseSkill"] = Function("character.baseSkill", c =>
+        {
+            var skills = Sheet(c, "character.baseSkill").Skills;
+            var skill = SkillArgument(c, "character.baseSkill");
+            return c.Return(skills.CanLearn(skill) ? skills.Base(skill) : LuaValue.Nil);
+        }),
+        ["spells"] = Function("character.spells", c => c.Return(Ids(Sheet(c, "character.spells").Spells.Select(s => s.Spell.Id)))),
+        ["spell"] = Function("character.spell", c => c.Return(Sheet(c, "character.spell").FindSpell(SpellArgument(c, "character.spell"))?.Level ?? 0)),
+        ["raiseStat"] = Function("character.raiseStat", c =>
+            Raise(c, "character.raiseStat", 2, (who, by) => new ScriptOp.CharacterRaiseStat(StatArgument(c, "character.raiseStat").Record) { Entity = who, By = by })),
+        ["raiseSkill"] = Function("character.raiseSkill", c =>
+            Raise(c, "character.raiseSkill", 2, (who, by) => new ScriptOp.CharacterRaiseSkill(SkillArgument(c, "character.raiseSkill").Record) { Entity = who, By = by })),
+        ["raiseSpell"] = Function("character.raiseSpell", c =>
+            Raise(c, "character.raiseSpell", 2, (who, by) => new ScriptOp.CharacterRaiseSpell(SpellArgument(c, "character.raiseSpell")) { Entity = who, By = by })),
+        ["raiseProtection"] = Function("character.raiseProtection", c =>
+            Raise(c, "character.raiseProtection", 1, (who, by) => new ScriptOp.CharacterRaiseProtection { Entity = who, By = by })),
+    };
+
+    /// <summary>A list of IDs, as strings, fresh for the handler.</summary>
+    private static LuaTable Ids(IEnumerable<RecordId> ids)
+    {
+        var list = new LuaTable();
+        var n = 0;
+        foreach (var id in ids)
+            list[++n] = id.ToString();
+        return list;
+    }
+
+    /// <summary>A character's sheet as the handler sees it: with what it has raised, or the battle's, or the party member's. Null for neither.</summary>
+    private static Character? Find(Running now, RecordId who) =>
+        now.Raised.TryGetValue(who, out var raised) ? raised
+            : now.Call.Battle is { } battle ? battle.SheetOf(who, now.Call.About)
+            : now.World.Member(who);
+
+    /// <summary>The sheet of the character the first argument names, which the op declares and who is there.</summary>
+    private Character Sheet(LuaFunctionExecutionContext c, string function)
+    {
+        var who = Id(c, 0, RecordTypes.Entity, function, write: false);
+        return Find(Now(c), who) ?? throw LuaSandbox.Error(c, Absent(who, Now(c)));
+    }
+
+    private static string Absent(RecordId who, Running now) =>
+        $"{who} isn't in the party{(now.Call.Battle is null ? "" : " or the battle")}; character.isPresent asks whether one is";
+
+    private Stat StatArgument(LuaFunctionExecutionContext c, string function) =>
+        Stat.Of(Known<StatRecord>(c, Parse(c, 1, RecordTypes.Stat, function)));
+
+    private SkillId SkillArgument(LuaFunctionExecutionContext c, string function) =>
+        SkillId.Of(Known<SkillRecord>(c, Parse(c, 1, RecordTypes.Skill, function, RecordTypes.WeaponSkill)));
+
+    private RecordId SpellArgument(LuaFunctionExecutionContext c, string function) =>
+        Known<SpellRecord>(c, Parse(c, 1, RecordTypes.Spell, function));
+
+    /// <summary>An ID some plugin has the record of: one misspelt would read as 0.</summary>
+    private RecordId Known<T>(LuaFunctionExecutionContext c, RecordId id) where T : class =>
+        _plugins.TryGet<T>(id) is not null ? id : throw LuaSandbox.Error(c, $"no plugin has {id}");
+
+    /// <summary>
+    /// Asks for a raise (<see cref="ScriptOp.CharacterRaise"/>) of the character the first argument names, by the argument at
+    /// <paramref name="at"/>, and does it to the handler's own copy of the sheet, so it reads what it raised. Whom a raise can't change is an
+    /// error: on <c>combatant.joining</c> anyone but the enemy joining, elsewhere anyone but a party member, and a member's Level.
+    /// </summary>
+    private int Raise(LuaFunctionExecutionContext c, string function, int at, Func<RecordId, int, ScriptOp.CharacterRaise> make)
+    {
+        var who = Id(c, 0, RecordTypes.Entity, function, write: true);
+        var by = LuaSandbox.IntegerArgument(c, at, function);
+        if (by is < 0 or > 255)
+            throw LuaSandbox.Error(c, $"bad argument #{at + 1} to '{function}' (how much to raise by, from 0 to 255, expected, got {by})");
+        var op = make(who, (int)by);
+        var now = Now(c);
+        Allow(c, op);
+        var joining = now.Call.Battle?.Joining;
+        if (joining is not null ? joining.Entity != who : now.World.Member(who) is null)
+            throw LuaSandbox.Error(c, joining is not null ? $"on combatant.joining {function} raises only the enemy joining, {joining.Entity}, not {who}"
+                : $"{who} isn't in the party, whose members alone {function} raises");
+        if (joining is null && ScriptOps.RaisesLevel(op))
+            throw LuaSandbox.Error(c, "a member's Level follows their experience, so character.raiseStat can't raise it");
+        // By nothing is nothing, as a handler's sums may come to.
+        if (by == 0)
+            return c.Return();
+        now.Ops.Add(op);
+        if (!now.Raised.TryGetValue(who, out var sheet))
+            now.Raised[who] = sheet = (joining ?? now.World.Member(who)!).NumbersCopy();
+        sheet.Raise(op, _plugins.TryGet<SpellRecord>);
+        return c.Return();
+    }
+
+    /// <summary>
+    /// <c>battle.interrupt([how])</c>: <c>how</c> a table of <c>text</c>, <c>frames</c> and <c>entity</c>, as the op's fields
+    /// (<see cref="ScriptOp.BattleInterrupt"/>), or nothing to end it at once. Another key is an error, so a misspelt one isn't passed over.
+    /// </summary>
+    private int Interrupt(LuaFunctionExecutionContext c)
+    {
+        var end = new ScriptOp.BattleInterrupt();
+        if (Given(c, 0))
+        {
+            if (!c.GetArgument(0).TryRead<LuaTable>(out var how))
+                throw LuaSandbox.Error(c, $"bad argument #1 to 'battle.interrupt' (a table of text, frames and entity expected, got {LuaSandbox.Name(c.GetArgument(0))})");
+            foreach (var (key, value) in how)
+            {
+                end = key.TryRead<string>(out var name) ? name switch
+                {
+                    "text" when value.TryRead<string>(out var text) => end with { Text = text },
+                    "frames" when value.TryRead<double>(out var n) && n == Math.Floor(n) && n is >= 0 and <= int.MaxValue => end with { Frames = (int)n },
+                    "entity" => end with { Entity = Declared(c, Parse(c, value, "entity in argument #1", "battle.interrupt", RecordTypes.Entity), write: false) },
+                    "text" => throw LuaSandbox.Error(c, $"bad argument #1 to 'battle.interrupt' (its text is a string, got {LuaSandbox.Name(value)})"),
+                    "frames" => throw LuaSandbox.Error(c, "bad argument #1 to 'battle.interrupt' (its frames are a whole number from 0)"),
+                    _ => throw LuaSandbox.Error(c, $"bad argument #1 to 'battle.interrupt' (it has no {name}: a table of text, frames and entity expected)"),
+                } : throw LuaSandbox.Error(c, "bad argument #1 to 'battle.interrupt' (a table of text, frames and entity expected, got a list)");
+            }
+            if (end is { Text: not null, Frames: null })
+                throw LuaSandbox.Error(c, "bad argument #1 to 'battle.interrupt' (with no frames the battle leaves at once, so its text would never be seen)");
+        }
+        Ask(c, end);
+        return c.Return();
     }
 
     /// <summary>Whether argument <paramref name="i"/> is given, and not nil.</summary>
@@ -510,6 +630,13 @@ public sealed class LuaHost
     /// </summary>
     private void Ask(LuaFunctionExecutionContext c, ScriptOp op)
     {
+        Allow(c, op);
+        Now(c).Ops.Add(op);
+    }
+
+    /// <summary>Refuses an op the handler's place doesn't allow.</summary>
+    private void Allow(LuaFunctionExecutionContext c, ScriptOp op)
+    {
         var now = Now(c);
         if ((op.Use & now.Call.Place) == 0)
             throw LuaSandbox.Error(c, $"{op.Name} can't run in {now.Call.Where}");
@@ -517,13 +644,15 @@ public sealed class LuaHost
             throw LuaSandbox.Error(c, $"{op.Name} can't run in {now.Call.Where}: it would change what the battle plays with");
         if (BattleEvents.Refuses(op, now.Call.Event) is { } refused)
             throw LuaSandbox.Error(c, refused);
-        now.Ops.Add(op);
     }
 
     /// <summary>A record's ID, of the type given, that the op declares the handler touches.</summary>
-    private RecordId Id(LuaFunctionExecutionContext c, int i, string type, string function, bool write)
+    private RecordId Id(LuaFunctionExecutionContext c, int i, string type, string function, bool write) =>
+        Declared(c, Parse(c, i, type, function), write);
+
+    /// <summary>An ID the op declares the handler touches.</summary>
+    private RecordId Declared(LuaFunctionExecutionContext c, RecordId id, bool write)
     {
-        var id = Parse(c, i, type, function);
         var now = Now(c);
         if (!(write ? now.Writes : now.Reads).Contains(id))
             throw LuaSandbox.Error(c, write
@@ -532,16 +661,18 @@ public sealed class LuaHost
         return id;
     }
 
-    /// <summary>A record's ID, of the type given.</summary>
-    private static RecordId Parse(LuaFunctionExecutionContext c, int i, string type, string function)
+    /// <summary>A record's ID, of the type given, or of <paramref name="orType"/>.</summary>
+    private static RecordId Parse(LuaFunctionExecutionContext c, int i, string type, string function, string? orType = null) =>
+        Parse(c, i < c.ArgumentCount ? c.GetArgument(i) : LuaValue.Nil, $"argument #{i + 1}", function, type, orType);
+
+    private static RecordId Parse(LuaFunctionExecutionContext c, LuaValue value, string where, string function, string type, string? orType = null)
     {
-        var value = i < c.ArgumentCount ? c.GetArgument(i) : LuaValue.Nil;
         if (!value.TryRead<string>(out var text))
-            throw LuaSandbox.Error(c, $"bad argument #{i + 1} to '{function}' (a {type}'s ID expected, got {LuaSandbox.Name(value)})");
+            throw LuaSandbox.Error(c, $"bad {where} to '{function}' (a {type}'s ID expected, got {LuaSandbox.Name(value)})");
         if (!RecordId.TryParse(text, out var id, out var error))
-            throw LuaSandbox.Error(c, $"bad argument #{i + 1} to '{function}' (\"{text}\" isn't a record ID: {error})");
-        if (id.Type != type)
-            throw LuaSandbox.Error(c, $"bad argument #{i + 1} to '{function}' (a {type}'s ID expected, got {id})");
+            throw LuaSandbox.Error(c, $"bad {where} to '{function}' (\"{text}\" isn't a record ID: {error})");
+        if (id.Type != type && id.Type != orType)
+            throw LuaSandbox.Error(c, $"bad {where} to '{function}' (a {type}'s ID expected, got {id})");
         return id;
     }
 

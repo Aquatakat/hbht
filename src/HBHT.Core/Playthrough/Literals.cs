@@ -85,8 +85,8 @@ public enum CodeCheckKind
     Buy,
     /// <summary>Winning a battle.</summary>
     Win,
-    /// <summary>The Shadow reaching Alaron and merging with him.</summary>
-    Merge,
+    /// <summary>A trigger ending a battle with no winner (<c>battle.interrupt</c>), as the Shadow reaches Alaron and merges with him.</summary>
+    Interrupt,
     /// <summary>A trap of level <see cref="CodeCheck.Lo"/> going off as the party tries it: its disarming failing, a roll.</summary>
     Spring,
     /// <summary>Camping without being ambushed, a roll while the ambushes' flag holds (docs/systems/camping.md).</summary>

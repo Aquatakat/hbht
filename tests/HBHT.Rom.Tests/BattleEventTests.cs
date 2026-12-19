@@ -17,10 +17,10 @@ public sealed class BattleEventTests(Na10Import fixture) : IDisposable
 
     private static RecordId ModFlag(int n) => RecordId.Parse($"watch:flag/{n}");
 
-    /// <summary>The base and a mod of the triggers given, with ten flags of its own, checked.</summary>
+    /// <summary>The base and a mod of the triggers given, with a flag of its own for each battle event, checked.</summary>
     private PluginSet Load(string triggers)
     {
-        var flags = string.Join(", ", Enumerable.Range(0, 10).Select(n => $$"""{ "id": "watch:flag/{{n}}" }"""));
+        var flags = string.Join(", ", Enumerable.Range(0, BattleEvents.All.Count).Select(n => $$"""{ "id": "watch:flag/{{n}}" }"""));
         var mod = _temp.Add("watch", ["aidyn"], ("flags.json", $"[{flags}]"), ("triggers.json", triggers));
         var set = PluginSet.Load([fixture.Data.Dir, mod]);
         var report = set.ValidateHeld(unread: false);

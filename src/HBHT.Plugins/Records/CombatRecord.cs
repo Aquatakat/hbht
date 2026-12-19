@@ -115,24 +115,6 @@ public sealed record CombatVisuals(
 public sealed record HeldLocators([property: KeepZero] int Hand, [property: KeepZero] int Arm, [property: KeepZero] int Bow, [property: KeepZero] int Head);
 
 /// <summary>
-/// What a party member gains as an entity merges into them (<c>battle.merge</c>; 1.0's Shadow's, <c>Combat.MergeShadow</c>, <c>0x800675C0</c>,
-/// from its sheet as it stands): <paramref name="Stats"/> added as training adds them, <paramref name="Protection"/> to its protection; for each skill
-/// and weapon skill the entity has, the member's raised by the difference of their base levels, or by <paramref name="Least"/> if that isn't
-/// positive; each of its spells learned at its level, or raised the same way to at most <paramref name="SpellCap"/>; then <paramref name="Merged"/> set.
-/// </summary>
-/// <param name="Stats">The stats it adds to the member's.</param>
-/// <param name="Protection">What it adds to the member's protection.</param>
-/// <param name="Least">The least it raises a skill or spell by.</param>
-/// <param name="SpellCap">The most a spell is raised to.</param>
-/// <param name="Merged">Set once it's done.</param>
-public sealed record MergeBoost(IReadOnlyList<StatGain> Stats, int Protection, int Least, int SpellCap, [property: RefersTo(RecordTypes.Flag)] RecordId Merged);
-
-/// <summary>A stat (<c>aidyn:stat/n</c>) raised by so much.</summary>
-/// <param name="Stat">The stat.</param>
-/// <param name="Amount">How much it's raised by.</param>
-public sealed record StatGain([property: RefersTo(RecordTypes.Stat)] RecordId Stat, int Amount);
-
-/// <summary>
 /// The game over: the script of the script object <paramref name="ScriptObject"/> (the Dreamscape's), started from it as a cut-scene. The
 /// original names the script and starts it from the first script object in the Dreamscape's map that plays it, which the importer finds.
 /// </summary>
@@ -160,11 +142,11 @@ public enum BattleOutcome
     /// <summary>Fled (state 20): trek at the farthest breadcrumb.</summary>
     Fled,
 
-    /// <summary>The Shadow vanished (states 29 and 30): trek where the battle began, with nothing won.</summary>
-    Vanished,
-
-    /// <summary>The Shadow merged with its merger (state 17): what follows is <c>battle.ended</c>'s triggers', its cinematic in the base game.</summary>
-    Merged,
+    /// <summary>
+    /// A trigger ended it (<see cref="ScriptOp.BattleInterrupt"/>), neither won, lost nor fled, as 1.0's Shadow vanishing (states 29 and 30) and
+    /// merging (state 17) do: what <c>battle.ended</c>'s triggers say, else trek where the battle began, with nothing won.
+    /// </summary>
+    Interrupted,
 }
 
 /// <summary>

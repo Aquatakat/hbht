@@ -65,6 +65,15 @@ What a mod's stat *does* is what the records that name it say. Nothing in the en
 - **The window** at a trainer is in [ui](pause-menu.md#training), with what its lines show.
 - **Spells.** A character whose Wizard can never be learnt can't learn spells. A new spell needs the character's base Wizard at least the spell's, then a school it learns (`Character.CanLearn`; 1.0 inlines both tests in the same order, `Party.ReadScroll` `0x80075F30`–`0x80075FAC` and `Training.TrainSpell` `0x80039700`–`0x80039780`): those its sheet's `learns` lists, or with none its own and the unschooled's (school 4), or any school's for one whose `learnsEverySchool` (Chaos, school 0). `learns` is the whole list, so someone who learns Elemental and Naming but not the unschooled's spells lists the two, and one who should keep the unschooled's lists `aidyn:school/4` too. Validation refuses a school no plugin has. Spells stop at level 10. The first spell learnt sets flag 3611 and shows help: `TrainSpell` says whether the spell is new, the training window fires `spell.trained` about it if it is, and the base plugin's trigger on that does both while 3611 is clear ([events](events.md#the-base-plugins)).
 
+## What raises a sheet
+
+Besides training, levelling and a weapon's own improvement, a script, a trigger or a mod's Lua raises a sheet for good with four ops: `character.raiseStat`, `character.raiseSkill`, `character.raiseSpell` and `character.raiseProtection` (`ScriptOp.CharacterRaise`, carried out by `Character.Raise`; [where each may run](events.md#inside-a-battle), [in Lua](lua.md#characters)). Each takes exactly one of `by`, how much, and `to`, what it's to reach. Nothing is lowered, and no experience or gold is spent. With no `entity` it's the party's leader's, or on `combatant.joining` the joining enemy's.
+
+- **A stat** goes up as 1.0's `Stats.AddTrained` does: trained, base, current and modified together, up to the base cap. Endurance, Stamina and the Level bring hit points. A member's Level is refused, since the next experience gained would set it back: `party.addExperience` raises it. `to` is against the base the sheet shows.
+- **A skill** goes up as `Skills.AddSkillBase` does, base and modified together, up to the base cap. One that can't be learnt stays so. The trap: a skill raised from 0 doesn't gain the bonus of what's worn, which a trainer's first level adds (`Equipment.SkillBonus`), because 1.0's merge doesn't add it. Taking the thing off then leaves the modified level short by its bonus.
+- **A spell** goes up to the most a spell can be trained to (`spellMaxLevel`, 10). One they don't know is taught, as though they knew it at 0, whatever their school and Wizard.
+- **Protection** is the one number the sheet keeps, their own and what's worn together, up to 255.
+
 ## The party
 
 `Party` holds four slots, Alaron first, and the gold. Members are packed to the front when one leaves. It answers scripts' questions (`IScriptWorld`):

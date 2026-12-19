@@ -135,6 +135,11 @@ public enum WorldValue
 [JsonDerivedType(typeof(PartyAddExperience), "party.addExperience")]
 [JsonDerivedType(typeof(ScriptWait), "script.wait")]
 [JsonDerivedType(typeof(CameraWait), "camera.wait")]
+// A character's sheet.
+[JsonDerivedType(typeof(CharacterRaiseStat), "character.raiseStat")]
+[JsonDerivedType(typeof(CharacterRaiseSkill), "character.raiseSkill")]
+[JsonDerivedType(typeof(CharacterRaiseSpell), "character.raiseSpell")]
+[JsonDerivedType(typeof(CharacterRaiseProtection), "character.raiseProtection")]
 // A trigger's alone.
 [JsonDerivedType(typeof(CinematicPlay), "cinematic.play")]
 [JsonDerivedType(typeof(StartScript), "script.start")]
@@ -154,9 +159,7 @@ public enum WorldValue
 [JsonDerivedType(typeof(BattleDamage), "battle.damage")]
 [JsonDerivedType(typeof(BattleKeelOver), "battle.keelOver")]
 [JsonDerivedType(typeof(BattleAura), "battle.aura")]
-[JsonDerivedType(typeof(BattleVanish), "battle.vanish")]
-[JsonDerivedType(typeof(BattleMerge), "battle.merge")]
-[JsonDerivedType(typeof(BattleRaiseStat), "battle.raiseStat")]
+[JsonDerivedType(typeof(BattleInterrupt), "battle.interrupt")]
 [JsonDerivedType(typeof(BattleSeek), "battle.seek")]
 // Lua.
 [JsonDerivedType(typeof(Lua), "lua")]
@@ -178,6 +181,16 @@ public record ScriptOp
 
     /// <summary>Each type's <see cref="OnlyOn"/>.</summary>
     protected virtual IReadOnlyList<string>? Events() => null;
+
+    /// <summary>
+    /// The events inside a battle it can run on, for an op that also runs outside one (a character's raises): null for any its places
+    /// allow. On the others it would change what the battle is playing with.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<string>? InBattleOnlyOn => InBattleEvents();
+
+    /// <summary>Each type's <see cref="InBattleOnlyOn"/>.</summary>
+    protected virtual IReadOnlyList<string>? InBattleEvents() => null;
 
     /// <summary>The op's name as plugins write it, or null for one this build doesn't know.</summary>
     [JsonIgnore]
@@ -377,8 +390,8 @@ public record ScriptOp
     }
 
     /// <summary>
-    /// 1 if the battle <c>battle.ended</c> is about ended so: won, lost, spared, fled, the Shadow vanished or merged. A trigger's
-    /// alone, and 0 on any other event.
+    /// 1 if the battle <c>battle.ended</c> is about ended so: won, lost, spared, fled or interrupted; on <c>battle.ending</c>, is ending so. A
+    /// trigger's alone, and 0 on any event but those and <c>battle.won</c>, <c>battle.lost</c> and <c>battle.fled</c>.
     /// </summary>
     /// <param name="Outcome">How the battle ended.</param>
     public sealed record CheckOutcome(BattleOutcome Outcome) : Check
@@ -653,6 +666,58 @@ public record ScriptOp
         protected override OpUse Places() => OpUse.Effect;
     }
 
+    // ---- A character's sheet ------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Raises something on a character's sheet for good, as training does but for no experience or gold: a stat, a skill, a spell or
+    /// protection. In a script and on an event outside a battle it's a party member's. Inside a battle it runs where nothing has been worked
+    /// out from the sheet yet, or nothing more will be: on <c>combatant.joining</c>, the joining enemy's, before its combatant is made,
+    /// and on <c>battle.ending</c>, a member's, the battle played out. Elsewhere in one it would change a fighting member's hit points, turns
+    /// and field under the battle, and could stand one who has fallen up. Nothing for someone not in the party. Exactly one of
+    /// <see cref="By"/> and <see cref="To"/>.
+    /// </summary>
+    public abstract record CharacterRaise : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger | OpUse.InBattle;
+        protected override IReadOnlyList<string>? InBattleEvents() => [BattleEvents.Joining, BattleEvents.Ending];
+
+        /// <summary>Whose sheet: a party member, or on <c>combatant.joining</c> the enemy joining. With none, the party's leader, or the enemy joining.</summary>
+        [RefersTo(RecordTypes.Entity)]
+        public RecordId? Entity { get; init; }
+
+        /// <summary>How much it's raised by, 1 to 255, up to its cap.</summary>
+        public int? By { get; init; }
+
+        /// <summary>What it's raised to, 1 to 255, up to its cap: nothing if it's there already.</summary>
+        public int? To { get; init; }
+    }
+
+    /// <summary>
+    /// Raises a stat's base, and its current and modified values with it, up to its base cap (as 1.0 makes the Shadow quick while the party
+    /// carries the Horn of Kynon, <c>Combatant.Init</c>, <c>0x8005EAE0</c>, and raises Alaron's as they merge, <c>Combat.MergeShadow</c>,
+    /// <c>0x800675C0</c>; <c>Stats.AddTrained</c>). Raising Endurance, Stamina or the Level raises hit points with it. A member's Level follows their
+    /// experience (<see cref="PartyAddExperience"/>), so only a joining enemy's can be raised.
+    /// </summary>
+    /// <param name="Stat">The stat (<c>aidyn:stat/n</c>).</param>
+    public sealed record CharacterRaiseStat([property: RefersTo(RecordTypes.Stat)] RecordId Stat) : CharacterRaise;
+
+    /// <summary>
+    /// Raises the base level of a skill, a weapon skill or the shield skill, and its modified level with it, up to its base cap
+    /// (<c>Skills.AddSkillBase</c>). One the character can never learn stays so.
+    /// </summary>
+    /// <param name="Skill">The skill (<c>aidyn:skill/n</c>, <c>aidyn:weaponskill/n</c>).</param>
+    public sealed record CharacterRaiseSkill([property: RefersTo(RecordTypes.Skill, RecordTypes.WeaponSkill)] RecordId Skill) : CharacterRaise;
+
+    /// <summary>
+    /// Raises a spell the character knows, up to a spell's highest level, or teaches one they don't at that level, as though they knew it at 0,
+    /// whatever their school and Wizard skill.
+    /// </summary>
+    /// <param name="Spell">The spell.</param>
+    public sealed record CharacterRaiseSpell([property: RefersTo(RecordTypes.Spell)] RecordId Spell) : CharacterRaise;
+
+    /// <summary>Raises protection, the one number the sheet keeps of the character's own and what's worn, up to 255.</summary>
+    public sealed record CharacterRaiseProtection : CharacterRaise;
+
     // ---- A trigger's alone ---------------------------------------------------------------------------------------------------
 
     /// <summary>The cinematic plays, over everything; trek comes back after it, unless its own end leads elsewhere. Takes over.</summary>
@@ -835,7 +900,7 @@ public record ScriptOp
     /// round's end, <c>Combat.ShadowAura</c>, <c>0x80023AD0</c>). Once the round's triggers have gone off, each other combatant in slot
     /// order that its aura harms, not gone or dead, strictly within its radius of it, takes the radius less the distance, squared if
     /// <paramref name="Squared"/>, truncated, shown over its head. A hurt that would take all of someone's hit points first fires
-    /// <c>aura.overwhelming</c> about the entity: if a trigger there ends the battle (<see cref="BattleVanish"/>, <see cref="BattleMerge"/>),
+    /// <c>aura.overwhelming</c> about the entity: if a trigger there ends the battle (<see cref="BattleInterrupt"/>),
     /// it isn't dealt and no one after is hurt; otherwise it's dealt, and the aura goes on. Nothing without its entity standing in the battle.
     /// </summary>
     /// <param name="Entity">Whose aura: an entity with an <see cref="EntityCombat.Aura"/>.</param>
@@ -847,49 +912,34 @@ public record ScriptOp
     }
 
     /// <summary>
-    /// The battle ends with <paramref name="Entity"/> gone from it (as 1.0's Shadow dissipates without the Horn of Kynon,
-    /// <c>Combat.ShadowDissipates</c>, <c>0x800239B4</c>, state 29): <paramref name="Text"/> shown, every body back to its idle, the field
-    /// held <paramref name="Frames"/> frames of 30 a second less one for each round's end its aura has hurt at (1.0 counts both in one
-    /// place, <c>+0x52C8</c>), at least one, then the fade, and trek where the battle began, with nothing won, no flag set and the npc
-    /// or encounter not remembered: the outcome <see cref="BattleOutcome.Vanished"/>. The first ending asked for holds. Nothing without its
-    /// entity in the battle.
+    /// The battle ends, neither won, lost nor fled: no rewards, no flag set and the npc or encounter not remembered, the outcome
+    /// <see cref="BattleOutcome.Interrupted"/>. With <see cref="Frames"/>, every body goes back to its idle and the field is held so long,
+    /// <see cref="Text"/> shown, then fades out (as 1.0's Shadow dissipates without the Horn of Kynon, <c>Combat.ShadowDissipates</c>,
+    /// <c>0x800239B4</c>, state 29); with none the battle leaves at the next tick (as it merges with Alaron with the Horn, state 17).
+    /// Either way <c>battle.ending</c> is fired as it leaves, and <c>battle.ended</c> once it has, whose trigger may take over; else trek comes
+    /// back where the battle began. The first ending asked for holds. Only on the events where the battle can stop: <c>round.ending</c>,
+    /// <c>combatant.touching</c> and <c>aura.overwhelming</c>.
     /// </summary>
-    /// <param name="Entity">Who leaves.</param>
-    /// <param name="Text">The line shown.</param>
-    /// <param name="Frames">The hold, less the rounds its aura has hurt at: 1.0's 60.</param>
-    public sealed record BattleVanish([property: RefersTo(RecordTypes.Entity)] RecordId Entity, string Text, [property: KeepZero] int Frames) : ScriptOp
+    public sealed record BattleInterrupt : ScriptOp
     {
         protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
         protected override IReadOnlyList<string>? Events() => [BattleEvents.RoundEnding, BattleEvents.Touching, BattleEvents.AuraOverwhelming];
-    }
 
-    /// <summary>
-    /// The battle ends with <paramref name="Entity"/> merging into the party member <paramref name="Into"/> (as 1.0's Shadow merges with
-    /// Alaron while the party carries the Horn of Kynon, <c>Combat.ShadowDissipates</c>, <c>0x800239B4</c>, state 17): at the next frame
-    /// <paramref name="Into"/> gains what its entity's <see cref="EntityCombat.Merge"/> says from its sheet as it stands
-    /// (<c>Combat.MergeShadow</c>, <c>0x800675C0</c>), and the battle leaves at once, with nothing won: the outcome
-    /// <see cref="BattleOutcome.Merged"/>, which <c>battle.ended</c>'s triggers follow. The first ending asked for holds. Nothing without
-    /// its entity in the battle.
-    /// </summary>
-    /// <param name="Entity">Who merges: an entity with an <see cref="EntityCombat.Merge"/>.</param>
-    /// <param name="Into">The party member it merges into.</param>
-    public sealed record BattleMerge([property: RefersTo(RecordTypes.Entity)] RecordId Entity, [property: RefersTo(RecordTypes.Entity)] RecordId Into) : ScriptOp
-    {
-        protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
-        protected override IReadOnlyList<string>? Events() => [BattleEvents.RoundEnding, BattleEvents.Touching, BattleEvents.AuraOverwhelming];
-    }
+        /// <summary>The line shown while the field's held. With none, the log box is left as it is.</summary>
+        public string? Text { get; init; }
 
-    /// <summary>
-    /// On <c>combatant.joining</c>: the joining enemy's base <paramref name="Stat"/> is raised to <paramref name="To"/> if it's under, as
-    /// training raises it (trained, base, current and modified; as 1.0 makes the Shadow quick while the party carries the Horn of Kynon,
-    /// <c>Combatant.Init</c>, <c>0x8005EAE0</c>). The sheet is the battle's own, made for it.
-    /// </summary>
-    /// <param name="Stat">The stat (<c>aidyn:stat/n</c>).</param>
-    /// <param name="To">What its base is raised to.</param>
-    public sealed record BattleRaiseStat([property: RefersTo(RecordTypes.Stat)] RecordId Stat, int To) : ScriptOp
-    {
-        protected override OpUse Places() => OpUse.Trigger | OpUse.InBattle;
-        protected override IReadOnlyList<string>? Events() => [BattleEvents.Joining];
+        /// <summary>
+        /// The frames, of 30 a second, the field is held before it fades, 0 or more: 1.0's 60 for the Shadow's dissipating. With none it
+        /// neither holds nor fades.
+        /// </summary>
+        public int? Frames { get; init; }
+
+        /// <summary>
+        /// Whose ending it is, if it's someone's: without them standing in the battle it doesn't end, and the hold is counted from the rounds'
+        /// ends their aura has hurt at (<see cref="BattleAura"/>; 1.0 counts both in one place, <c>+0x52C8</c>), one frame less for each.
+        /// </summary>
+        [RefersTo(RecordTypes.Entity)]
+        public RecordId? Entity { get; init; }
     }
 
     /// <summary>
@@ -924,15 +974,15 @@ public record ScriptOp
         protected override OpUse Places() => OpUse.Setup | OpUse.Condition | OpUse.Effect | OpUse.Trigger | OpUse.InBattle;
 
         /// <summary>
-        /// The records the handler reads and doesn't change: flags, items, and the entities it names, such as a line's speaker. Reading
+        /// The records the handler reads and doesn't change: flags, items, and the entities whose sheets it reads or that it names, such as a line's speaker. Reading
         /// one not listed here or in <see cref="Writes"/> stops the handler, blamed on its plugin, so the quest atlas sees all it reads.
         /// </summary>
         [RefersTo(RecordTypes.Flag, RecordTypes.Item, RecordTypes.Entity)]
         public IReadOnlyList<RecordId>? Reads { get; init; }
 
         /// <summary>
-        /// The records the handler changes, and may read: the flags it sets or clears, the items it gives or takes and the members it
-        /// heals. Changing one not listed here stops the handler, blamed on its plugin.
+        /// The records the handler changes, and may read: the flags it sets or clears, the items it gives or takes and the characters it
+        /// heals or raises. Changing one not listed here stops the handler, blamed on its plugin.
         /// </summary>
         [RefersTo(RecordTypes.Flag, RecordTypes.Item, RecordTypes.Entity)]
         public IReadOnlyList<RecordId>? Writes { get; init; }

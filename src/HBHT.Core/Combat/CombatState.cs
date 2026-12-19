@@ -58,8 +58,11 @@ public enum CombatState
     /// <summary>Leave for trek (<c>Combat.StateLeave</c>).</summary>
     Leave = 16,
 
-    /// <summary>The Shadow merges on its first frame, and the battle leaves for its cinematic (<c>Combat.StateShadowMerge</c>).</summary>
-    ShadowMerge = 17,
+    /// <summary>
+    /// A trigger has ended the battle with no hold (<c>battle.interrupt</c>): it leaves on this state's first frame, as the Shadow's merge does for its
+    /// cinematic (<c>Combat.StateShadowMerge</c>).
+    /// </summary>
+    EndNow = 17,
 
     /// <summary>Aiming a bow, a thrown weapon that flies or a flask, with a free cursor (<c>Combat.StateTargetThrown</c>).</summary>
     TargetThrown = 18,
@@ -93,11 +96,11 @@ public enum CombatState
     /// <summary>The loss's hold, the Goblin Ambush's 120 frames, then <see cref="Defeat"/> (<c>Combat.StateDefeatWait</c>).</summary>
     DefeatWait = 28,
 
-    /// <summary>The Shadow vanishes without the Horn: "The Shadow dissipates" held for 60 frames.</summary>
-    ShadowVanish = 29,
+    /// <summary>A trigger has ended the battle, its line held for its frames (<c>battle.interrupt</c>; 1.0's "The Shadow dissipates" for 60, <c>Combat.StateShadowDissipates</c>).</summary>
+    EndHold = 29,
 
-    /// <summary>The Shadow vanishes: the fade, and leave.</summary>
-    ShadowVanishLeave = 30,
+    /// <summary>After <see cref="EndHold"/>: the fade, and leave (<c>Combat.StateLeaveAfterShadow</c>).</summary>
+    EndFade = 30,
 
     /// <summary>The start: once the fade ends, a turn or the AI's (<c>Combat.StateIntro</c>).</summary>
     Intro = 31,

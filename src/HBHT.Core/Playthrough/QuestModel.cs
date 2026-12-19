@@ -197,8 +197,8 @@ public sealed class QuestModel
                     var effects = Battle(Sure(encounter.Enemies), encounter.Used?.Flag, encounter.Loot, encounter.Used?.Flag);
                     if (effects.Count > 0 && !NeverWon(encounter.Enemies.Select(e => e.Entity)))
                         Add(ActionKind.Fight, id, null, [], presence, [Won], effects, wins: true);
-                    if (Merge(encounter.Enemies.Select(e => e.Entity), encounter.Used?.Flag) is { } merge)
-                        Add(ActionKind.Fight, id, null, [], presence, merge.Requires, merge.Effects, wins: true);
+                    foreach (var ending in Interruptions(encounter.Enemies.Select(e => e.Entity), encounter.Used?.Flag))
+                        Add(ActionKind.Fight, id, null, [], presence, ending.Requires, ending.Effects, wins: true);
                     break;
                 }
                 case TeleporterObject door when !door.Tangible:
@@ -282,46 +282,96 @@ public sealed class QuestModel
     private static readonly CodeGate Won = new("winning the battle") { Check = new(CodeCheckKind.Win) };
 
     /// <summary>
-    /// Whether a battle is never won: one with an enemy no one can attack (<see cref="EntityCombat.Untargetable"/>), the Shadow's, which ends
-    /// in its merging with Alaron or its vanishing, neither of which gives rewards or sets an encounter or kill flag (docs/systems/combat.md,
+    /// Whether a battle is never won: one with an enemy no one can attack (<see cref="EntityCombat.Untargetable"/>), the Shadow's, which triggers
+    /// end with its merging with Alaron or its vanishing, neither of which gives rewards or sets an encounter or kill flag (docs/systems/combat.md,
     /// the special battles). Its encounter's beaten flag (Overworld H08/12's 950) never comes.
     /// </summary>
     private bool NeverWon(IEnumerable<RecordId> enemies) =>
         enemies.Any(e => Plugins.TryGet<EntityRecord>(e)?.Combat?.Untargetable == true);
 
     /// <summary>
-    /// How a battle with an enemy that merges can end in its merging instead (<c>battle.merge</c>, the base plugin's triggers' for the
-    /// Shadow while the party carries the Horn of Kynon): the first trigger that merges one of <paramref name="enemies"/> with a boost, the
-    /// items its conditions ask the party to carry, and the boost. Null for none.
+    /// How a battle can end with no winner, a trigger ending it (<c>battle.interrupt</c>), where that writes flags, as 1.0's Shadow merges
+    /// with Alaron while the party carries the Horn of Kynon: what the trigger's conditions need of the party and the flags, and the flags the triggers
+    /// that go with it write, the one that ends it, those on <c>battle.ending</c> that its ending this way sets off, and <c>battle.ended</c>'s. A
+    /// <c>lua</c> op's are those it declares in its <c>writes</c>, taken to be set. One that writes none (the Shadow's vanishing) is no way to
+    /// anything. What the battle itself decides (the round, a touch) is taken to come. Only an ending a trigger writes itself is seen, not one a
+    /// handler asks for.
     /// </summary>
-    private (RecordId Entity, List<RecordId> Items, MergeBoost Boost)? Merger(IEnumerable<RecordId> enemies)
+    private List<(List<Literal> Requires, List<Effect> Effects)> Interruptions(IEnumerable<RecordId> enemies, RecordId? battleFlag)
     {
         var fighting = enemies.ToHashSet();
-        foreach (var trigger in Plugins.All<TriggerRecord>(RecordTypes.Trigger).Where(t => !t.Disabled))
+        var ways = new List<(List<Literal> Requires, List<Effect> Effects)>();
+        var triggers = Plugins.All<TriggerRecord>(RecordTypes.Trigger).Where(t => !t.Disabled
+            && (t.Subject is not { } about || about == battleFlag || fighting.Contains(about))).ToList();
+        foreach (var ends in triggers.Where(t => t.Do.OfType<ScriptOp.BattleInterrupt>().Any(o => o.Entity is not { } e || fighting.Contains(e))))
         {
-            foreach (var merge in trigger.Do.OfType<ScriptOp.BattleMerge>())
+            if (Needs(ends, [], fighting, battleFlag) is not { } requires)
+                continue;
+            var effects = Writes(ends);
+            foreach (var leaving in triggers.Where(t => t.On == BattleEvents.Ending))
             {
-                if (!fighting.Contains(merge.Entity) || Plugins.TryGet<EntityRecord>(merge.Entity)?.Combat?.Merge is not { } boost)
+                if (Writes(leaving) is not { Count: > 0 } writes || Needs(leaving, requires, fighting, battleFlag) is not { } both)
                     continue;
-                var items = (trigger.If ?? []).OfType<ScriptOp.CheckItem>().Where(c => c.Between is not { } r || r.Holds(1)).Select(c => c.Item).ToList();
-                return (merge.Entity, items, boost);
+                requires = both;
+                effects.AddRange(writes);
             }
+            if (effects.Count == 0)
+                continue;
+            effects.AddRange(BattleEnded(battleFlag, BattleOutcome.Interrupted, effects));
+            if (ways.Any(w => w.Requires.SequenceEqual(requires) && w.Effects.SequenceEqual(effects)))
+                continue;
+            ways.Add((requires, effects));
         }
-        return null;
+        return [.. ways.Select(w => ((List<Literal>)[.. w.Requires, new CodeGate("a trigger ending the battle") { Check = new(CodeCheckKind.Interrupt) }], w.Effects))];
     }
 
-    /// <summary>
-    /// A battle with the Shadow can end in its merging with Alaron instead, while the party carries the Horn of Kynon (<see cref="Merger"/>):
-    /// the boost's flag is set (<c>Combat.MergeShadow</c>), and what <c>battle.ended</c>'s triggers do on a merge, its cinematic. Null if no
-    /// enemy merges.
-    /// </summary>
-    private (List<Literal> Requires, List<Effect> Effects)? Merge(IEnumerable<RecordId> enemies, RecordId? battleFlag)
+    /// <summary>The flags a trigger's ops write, a <c>lua</c> op's being the ones it declares it may, taken to be set.</summary>
+    private static List<Effect> Writes(TriggerRecord trigger) => [.. trigger.Do.SelectMany(op => op switch
     {
-        if (Merger(enemies) is not var (_, items, boost))
-            return null;
-        var effects = new List<Effect> { new SetFlag(boost.Merged, true) };
-        effects.AddRange(BattleEnded(battleFlag, BattleOutcome.Merged));
-        return ([.. items.Select(i => (Literal)new ItemIs(i, true)), new CodeGate("the Shadow reaching Alaron and merging") { Check = new(CodeCheckKind.Merge) }], effects);
+        ScriptOp.FlagSet set => [new SetFlag(set.Flag, true)],
+        ScriptOp.FlagClear clear => [new SetFlag(clear.Flag, false)],
+        ScriptOp.Lua lua => (lua.Writes ?? []).Where(w => w.Type == RecordTypes.Flag).Select(w => new SetFlag(w, true)),
+        _ => Enumerable.Empty<Effect>(),
+    })];
+
+    /// <summary>
+    /// What a trigger inside a battle against <paramref name="fighting"/>, ending interrupted, needs held with <paramref name="given"/>, or null if
+    /// the two can't hold together or the battle isn't one it's about.
+    /// </summary>
+    private static List<Literal>? Needs(TriggerRecord trigger, IReadOnlyList<Literal> given, HashSet<RecordId> fighting, RecordId? battleFlag)
+    {
+        var needs = given.ToList();
+        foreach (var check in (trigger.If ?? []).OfType<ScriptOp.Check>())
+        {
+            var range = check.Between ?? new ScriptRange(1, 1);
+            var (on, off) = (range.Holds(1), range.Holds(0));
+            switch (check)
+            {
+                case ScriptOp.CheckEnemy enemy when fighting.Contains(enemy.Entity) ? !Enumerable.Range(1, Combat.Battle.MaxEnemies).Any(range.Holds) : !off:
+                case ScriptOp.CheckEncounter encounter when encounter.Flag == battleFlag ? !on : !off:
+                case ScriptOp.CheckOutcome ended when ended.Outcome == BattleOutcome.Interrupted ? !on : !off:
+                    return null;
+                case ScriptOp.CheckItem item when on != off:
+                    needs.Add(new ItemIs(item.Item, on));
+                    break;
+                case ScriptOp.CheckMember member when on != off:
+                    needs.Add(new MemberIs(member.Entity, on));
+                    break;
+                case ScriptOp.CheckFlag flag when on != off:
+                    needs.Add(new FlagIs(flag.Flag, on));
+                    break;
+            }
+        }
+        needs = [.. needs.Distinct()];
+        return needs.Any(n => Flipped(n) is { } other && needs.Contains(other)) ? null : needs;
+
+        static Literal? Flipped(Literal literal) => literal switch
+        {
+            ItemIs i => i with { Held = !i.Held },
+            MemberIs m => m with { In = !m.In },
+            FlagIs f => f with { Set = !f.Set },
+            _ => null,
+        };
     }
 
     /// <summary>
@@ -334,8 +384,8 @@ public sealed class QuestModel
         if (Plugins.TrySingleton<NewGameRecord>()?.Leader is { } leader)
             people.Add(leader);
         var items = new HashSet<RecordId>(_keyItems.Keys);
-        // What a merge asks the party to carry (the Horn of Kynon).
-        foreach (var trigger in Plugins.All<TriggerRecord>(RecordTypes.Trigger).Where(t => t.Do.OfType<ScriptOp.BattleMerge>().Any()))
+        // What a trigger that ends a battle asks the party to carry (the Horn of Kynon, for the Shadow to merge).
+        foreach (var trigger in Plugins.All<TriggerRecord>(RecordTypes.Trigger).Where(t => t.Do.OfType<ScriptOp.BattleInterrupt>().Any()))
             items.UnionWith((trigger.If ?? []).OfType<ScriptOp.CheckItem>().Select(c => c.Item));
         foreach (var way in Ways.Values.SelectMany(w => w.Ways))
         {
@@ -407,8 +457,8 @@ public sealed class QuestModel
             {
                 var fighters = npc is not null ? npc.Fighters.Select(f => f.Entity) : way.Enemies;
                 var battleFlag = npc is not null ? npc.Won : script.Won;
-                if (Merge(fighters, battleFlag) is { } merge)
-                    Add(kind, id, scriptId, way.Choices, presence, [.. requires, .. merge.Requires], [.. effects, .. merge.Effects], true,
+                foreach (var ending in Interruptions(fighters, battleFlag))
+                    Add(kind, id, scriptId, way.Choices, presence, [.. requires, .. ending.Requires], [.. effects, .. ending.Effects], true,
                         fault: way.Fault, others: way.OtherChoices, way: way);
                 if (NeverWon(fighters))
                 {
@@ -536,10 +586,17 @@ public sealed class QuestModel
 
     /// <summary>
     /// What <c>battle.ended</c>'s triggers do as a battle about <paramref name="battleFlag"/> ends so, in every way whose conditions need
-    /// nothing of the state (the base game's need none).
+    /// nothing of the state but flags the battle's own effects, <paramref name="done"/>, have just written so, or ones still clear that the way
+    /// sets itself: something done once (the Shadow's cinematic, by its done flag), which changes nothing the second time.
     /// </summary>
-    private IEnumerable<Effect> BattleEnded(RecordId? battleFlag, BattleOutcome outcome) =>
-        _events!.Event(GameEvents.BattleEnded, battleFlag, outcome).Where(w => w.Requires.Count == 0).SelectMany(w => w.Effects);
+    private IEnumerable<Effect> BattleEnded(RecordId? battleFlag, BattleOutcome outcome, IReadOnlyList<Effect>? done = null)
+    {
+        return _events!.Event(GameEvents.BattleEnded, battleFlag, outcome).Where(w => w.Requires.All(r => Met(r, w))).SelectMany(w => w.Effects);
+
+        bool Met(Literal literal, ScriptWay way) => literal is FlagIs flag
+            && ((done ?? []).OfType<SetFlag>().LastOrDefault(e => e.Flag == flag.Flag) is { } wrote ? wrote.Value == flag.Set
+                : !flag.Set && way.Effects.Contains(new SetFlag(flag.Flag, true)));
+    }
 
     /// <summary>Fires the events' triggers as ways (<see cref="BattleEnded"/>).</summary>
     private ScriptWays? _events;

@@ -202,6 +202,8 @@ public sealed class Triggers
             Striker = blow?.Striker.Entity,
             StrikerSide = Side(blow?.Striker),
             Spell = blow?.Spell,
+            Battle = battle,
+            About = combatant,
         };
         var wentOff = 0;
         foreach (var trigger in _byEvent[name])
@@ -305,6 +307,20 @@ public sealed class Triggers
                 foreach (var member in game.Party.Members.ToList())
                     ops.Effect(each with { Member = member.Entity });
                 break;
+            case ScriptOp.CharacterRaise raise when battle?.Joining is { } joining:
+                if (raise.Entity is { } named && named != joining.Entity)
+                    warn($"{trigger.Id}: {op.Name} on {trigger.On} raises only the enemy joining, {joining.Entity}, not {named}, and is passed over.");
+                else if (joining.Raise(raise, game.Plugins.TryGet<SpellRecord>) is { } wrong)
+                    warn($"{trigger.Id}: {wrong}, and is passed over.");
+                break;
+            case ScriptOp.CharacterRaise raise when ScriptOps.RaisesLevel(raise):
+                warn($"{trigger.Id}: a member's Level follows their experience, so {op.Name} of it is passed over.");
+                break;
+            case ScriptOp.CharacterRaise raise:
+                // Nothing for someone not in the party, as party.addExperience.
+                if (((IScriptWorld)game).Member(raise.Entity)?.Raise(raise, game.Plugins.TryGet<SpellRecord>) is { } problem)
+                    warn($"{trigger.Id}: {problem}, and is passed over.");
+                break;
             case var _ when ScriptOps.ChangesState(op):
                 ops.Effect(op);
                 break;
@@ -335,8 +351,8 @@ public sealed class Triggers
                     warn($"{trigger.Id}: message.show has nowhere to show its text on {trigger.On}.");
                 break;
             case ScriptOp.BattleHeal or ScriptOp.BattleLockLine or ScriptOp.BattleVictoryLine or ScriptOp.BattleSpare or ScriptOp.BattleHold
-                or ScriptOp.BattleDamage or ScriptOp.BattleKeelOver or ScriptOp.BattleAura or ScriptOp.BattleVanish or ScriptOp.BattleMerge
-                or ScriptOp.BattleRaiseStat or ScriptOp.BattleSeek when battle is null:
+                or ScriptOp.BattleDamage or ScriptOp.BattleKeelOver or ScriptOp.BattleAura or ScriptOp.BattleInterrupt
+                or ScriptOp.BattleSeek when battle is null:
                 warn($"{trigger.Id}: {op.Name} on {trigger.On} has no battle to act on, and is passed over.");
                 break;
             case ScriptOp.BattleDamage or ScriptOp.BattleKeelOver when battle!.Blow is null:
@@ -371,20 +387,12 @@ public sealed class Triggers
                 if (!battle!.AskAura(aura.Entity, aura.Squared))
                     warn($"{trigger.Id}: battle.aura finds no {aura.Entity} with an aura standing in the battle, and hurts no one.");
                 break;
-            case ScriptOp.BattleVanish { Frames: < 0 } vanish:
-                warn($"{trigger.Id}: battle.vanish holds {vanish.Frames} frames, which isn't 0 or more, and is passed over.");
+            case ScriptOp.BattleInterrupt { Frames: < 0 } end:
+                warn($"{trigger.Id}: battle.interrupt holds {end.Frames} frames, which isn't 0 or more, and is passed over.");
                 break;
-            case ScriptOp.BattleVanish vanish:
-                if (!battle!.AskVanish(vanish.Entity, vanish.Text, vanish.Frames))
-                    warn($"{trigger.Id}: battle.vanish finds no {vanish.Entity} in the battle, and is passed over.");
-                break;
-            case ScriptOp.BattleMerge merge:
-                if (!battle!.AskMerge(merge.Entity, merge.Into))
-                    warn($"{trigger.Id}: battle.merge finds no {merge.Entity} in the battle, and is passed over.");
-                break;
-            case ScriptOp.BattleRaiseStat raise:
-                if (!battle!.RaiseJoining(raise.Stat, raise.To))
-                    warn($"{trigger.Id}: battle.raiseStat names {raise.Stat}, which isn't a stat the core plays, or no enemy is joining, and is passed over.");
+            case ScriptOp.BattleInterrupt end:
+                if (!battle!.AskEnd(end))
+                    warn($"{trigger.Id}: battle.interrupt finds no {end.Entity} in the battle, and is passed over.");
                 break;
             case ScriptOp.BattleSeek seek:
                 if (!battle!.SeekJoining(seek.Target))

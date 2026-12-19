@@ -45,7 +45,10 @@ public sealed class ScriptOps
     /// <summary>The effect ops this runs: those that change the game's state, with no actor, camera or ending in them.</summary>
     public static bool ChangesState(ScriptOp op) => op is ScriptOp.FlagSet or ScriptOp.FlagClear or ScriptOp.PartyAddGold
         or ScriptOp.PartyTakeGold or ScriptOp.PartyAddItem or ScriptOp.PartyTakeItem or ScriptOp.PartyAddMember
-        or ScriptOp.PartyRemoveMember or ScriptOp.PartyAddExperience;
+        or ScriptOp.PartyRemoveMember or ScriptOp.PartyAddExperience or ScriptOp.CharacterRaise;
+
+    /// <summary>Whether a raise is of the Level, which a member's experience sets, so that only a joining enemy's can be (<see cref="ScriptOp.CharacterRaiseStat"/>).</summary>
+    internal static bool RaisesLevel(ScriptOp.CharacterRaise op) => op is ScriptOp.CharacterRaiseStat raise && raise.Stat == Characters.Stat.Level.Record;
 
     /// <summary>
     /// A condition op's value (<c>DialogEvalCallback</c>); 0 for an op this build doesn't know. The party's gold is whole, the port's
@@ -107,7 +110,7 @@ public sealed class ScriptOps
     /// <summary>
     /// Runs an effect op that changes the game's state (<see cref="ChangesState"/>, <c>DialogCallbackC</c>), with its sound.
     /// False where it does nothing: an op this doesn't run, taking more gold than the party has or an item it lacks, adding a
-    /// member to a full party, experience for someone not in it.
+    /// member to a full party, experience or a raise for someone not in it.
     /// </summary>
     public bool Effect(ScriptOp op)
     {
@@ -140,6 +143,8 @@ public sealed class ScriptOps
             case ScriptOp.PartyAddExperience { Member: { } member } exp when _world.AddExp(member, exp.Amount):
                 _host?.Cue(new SoundCue(ScriptSound.Experience));
                 return true;
+            case ScriptOp.CharacterRaise raise:
+                return !RaisesLevel(raise) && _world.Member(raise.Entity) is { } raised && raised.Raise(raise, _world.Spell) is null;
             default:
                 return false;
         }

@@ -111,8 +111,8 @@ internal static class CombatImporter
     /// the places are carried as facts, checked in 1.0's code: Sholeh is 0xA4 (<c>Combat.FindSholeh</c>); the Shadow 0xAC, with whom
     /// the party can flee (<c>Combat.ForbidFleeForBosses</c>) and whom no one can attack or cast at (<c>Combatant.CanAttack</c>,
     /// <c>Combatant.CanCast</c> through <c>Combat.ShadowSlot</c>), who bars healing (<c>Entity.HealPercent</c>, <c>0x800715DC</c>)
-    /// and Teleportation (<c>Combatant.ResistRoll</c>, <c>0x80064298</c>), and whose aura, touch on Alaron and merge are <see cref="ShadowAura"/>,
-    /// <see cref="ShadowReach"/> and <see cref="ShadowMerge"/>; Pochanargat 0xAB, who never moves in battle
+    /// and Teleportation (<c>Combatant.ResistRoll</c>, <c>0x80064298</c>), and whose aura and touch on Alaron are <see cref="ShadowAura"/>
+    /// and <see cref="ShadowReach"/>; Pochanargat 0xAB, who never moves in battle
     /// (<c>Combatant.UpdateRadius</c>); the bystanders 0–0x56, 0x82–0x90 and 0x92–0x96 (<c>Combat.IsExcludedEnemy</c>); the bosses who
     /// forbid fleeing the twelve of <c>Combat.NoFleeEntities</c> (<c>0x800D2688</c>); the thirteen the AI gives the bosses' styles
     /// (<c>EnemyAI.HasBossStyle</c>, <c>0x8005BA40</c>, by its jump table at <c>0x800D24B0</c>), as their AI's restyling
@@ -138,7 +138,7 @@ internal static class CombatImporter
         Set(ShadowPlace, c => c with
         {
             Flee = FleeSay.Allows, Untargetable = true, Bars = new EffectBar(["heal", "teleport"], healingBarred),
-            Aura = ShadowAura(vortex), Touches = new Touch(At(AlaronPlace), ShadowReach), Merge = ShadowMerge,
+            Aura = ShadowAura(vortex), Touches = new Touch(At(AlaronPlace), ShadowReach),
         });
         Set(0xAB, c => c with { Rooted = true });
         foreach (var (place, flag) in BossFlags)
@@ -200,14 +200,6 @@ internal static class CombatImporter
     /// <summary>What the Shadow's body and Alaron's radii are lengthened by for them to touch (<c>Combat.CheckShadowMerge</c>, <c>0x80023884</c>, the float at <c>0x800CE3C8</c>).</summary>
     internal const float ShadowReach = 0.5f;
 
-    /// <summary>
-    /// What merging with the Shadow gives (<c>Combat.MergeShadow</c>, <c>0x800675C0</c>): Strength +6, Intelligence, Willpower and Endurance
-    /// +3, Stamina +10, protection +5, skills and spells raised by the difference or 2, spells to at most 10, then flag 566.
-    /// </summary>
-    internal static readonly MergeBoost ShadowMerge = new(
-        [Gain(4, 6), Gain(0, 3), Gain(1, 3), Gain(3, 3), Gain(5, 10)],
-        Protection: 5, Least: 2, SpellCap: 10, Merged: DbRecordIds.Flag(566));
-
     /// <summary>The combat strings' "%s caught in the vortex of the Shadow" (offset <c>0x80</c>), the Shadow's aura's line.</summary>
     internal const int VortexLine = 0x80;
 
@@ -228,8 +220,6 @@ internal static class CombatImporter
 
     /// <summary>The frames state 29 counts to, from where the rounds left the count (<c>Combat.StateShadowDissipates</c>, <c>0x800229D8</c>).</summary>
     internal const int ShadowVanishFrames = 60;
-
-    private static StatGain Gain(int stat, int amount) => new(RecordId.Decimal(RecordTypes.Stat, stat), amount);
 
     /// <summary>The Shadow's place in the entity list (its ID's low byte at <c>0x800E28EC</c>).</summary>
     internal const int ShadowPlace = 0xAC;

@@ -38,9 +38,9 @@ public sealed partial class GameSessionTests
         var horn = way is ShadowWay.Merging or ShadowWay.OverwhelmedWithHorn or ShadowWay.ZombiesWithHorn or ShadowWay.PartyWithHorn;
         // Without the Horn it vanishes; with it, it merges (or, with the Zombies, the party may fall first).
         if (way is ShadowWay.Zombies or ShadowWay.ZombiesWithHorn)
-            Assert.Contains(battle.Outcome, (BattleOutcome[])[horn ? BattleOutcome.Merged : BattleOutcome.Vanished, BattleOutcome.Lost]);
+            Assert.Contains(battle.Outcome, (BattleOutcome[])[BattleOutcome.Interrupted, BattleOutcome.Lost]);
         else
-            Assert.Equal(horn ? BattleOutcome.Merged : BattleOutcome.Vanished, battle.Outcome);
+            Assert.Equal(BattleOutcome.Interrupted, battle.Outcome);
 
         if (Environment.GetEnvironmentVariable("HBHT_SHADOW_TRACE") is not { Length: > 0 } dir)
             return;

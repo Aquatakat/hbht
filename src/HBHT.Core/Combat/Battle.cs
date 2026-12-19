@@ -318,8 +318,8 @@ public sealed partial class Battle
     {
         if (State == CombatState.Pause && flee && CanFlee)
         {
-            EndAs(BattleOutcome.Fled, CombatState.LeaveFled);
             Notify(BattleEvents.Fled, About, outcome: BattleOutcome.Fled);
+            EndAs(BattleOutcome.Fled, CombatState.LeaveFled);
         }
         else if (State == CombatState.Pause)
             State = NextState;
@@ -489,14 +489,12 @@ public sealed partial class Battle
                 if (++_idle == Cadence.Frames(PauseFrames))
                     Cue(new BattlePaused(PartyTab: true, CanFlee));
                 break;
-            case CombatState.ShadowMerge:
-                StepShadowMerge();
+            case CombatState.EndNow:
+            case CombatState.EndFade when !Fade.Fading:
+                LeaveInterrupted();
                 break;
-            case CombatState.ShadowVanish:
-                StepShadowVanish();
-                break;
-            case CombatState.ShadowVanishLeave when !Fade.Fading:
-                StepShadowVanishLeave();
+            case CombatState.EndHold:
+                StepEndHold();
                 break;
             case CombatState.EndTurn when Current is { } ending:
                 // Combat.StateEndTurn (0x80022764): a weapon changed or a flask taken in hand in the pause menu.

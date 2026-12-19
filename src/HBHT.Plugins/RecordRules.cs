@@ -149,6 +149,8 @@ internal static class RecordRules
                     {
                         foreach (var problem in OpRules(effect, OpUse.Effect, "a node's effect").Concat(LuaRules(effect, set, false)))
                             yield return ($"{at}.effect", problem);
+                        if (effect is ScriptOp.CharacterRaiseStat { Stat: var stat } && stat == Level)
+                            yield return ($"{at}.effect", LevelRaised);
                     }
                 }
                 break;
@@ -212,6 +214,8 @@ internal static class RecordRules
                         yield return ($"do[{i}]", $"{trigger.Do[i].Name} can't run on {trigger.On}, inside a battle: only an op that changes nothing the battle plays with can.");
                     if (BattleEvents.Refuses(trigger.Do[i], trigger.On) is { } refused)
                         yield return ($"do[{i}]", refused);
+                    if (trigger.Do[i] is ScriptOp.CharacterRaiseStat { Stat: var stat } && stat == Level && trigger.On != BattleEvents.Joining)
+                        yield return ($"do[{i}]", LevelRaised);
                 }
                 break;
         }
@@ -234,6 +238,11 @@ internal static class RecordRules
         if (lua.Between is not null && !condition)
             yield return "Only a condition has a between.";
     }
+
+    /// <summary>The Level's stat record.</summary>
+    private static readonly RecordId Level = RecordId.Decimal(RecordTypes.Stat, 6);
+
+    private const string LevelRaised = "A member's Level follows their experience, so party.addExperience raises it; character.raiseStat raises only a joining enemy's.";
 
     /// <summary>What's wrong with an op where it is: it can't run there, or a camera move doesn't say where to.</summary>
     private static IEnumerable<string> OpRules(ScriptOp op, OpUse place, string where)
@@ -258,6 +267,18 @@ internal static class RecordRules
                 break;
             case ScriptOp.BattleDamage { Amount: < 1 or > 255 }:
                 yield return "A blow takes 1 to 255 hit points.";
+                break;
+            case ScriptOp.BattleInterrupt { Frames: < 0 }:
+                yield return "A battle holds its field 0 frames or more.";
+                break;
+            case ScriptOp.BattleInterrupt { Text: not null, Frames: null }:
+                yield return "With no frames the battle leaves at once, so its text would never be seen.";
+                break;
+            case ScriptOp.CharacterRaise raise when (raise.By is null) == (raise.To is null):
+                yield return $"{op.Name} needs a by or a to, and not both.";
+                break;
+            case ScriptOp.CharacterRaise { By: < 1 or > 255 } or ScriptOp.CharacterRaise { To: < 1 or > 255 }:
+                yield return $"{op.Name} raises by, or to, 1 to 255.";
                 break;
         }
     }

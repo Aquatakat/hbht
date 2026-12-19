@@ -12,9 +12,9 @@ namespace HBHT.Rom.Tests;
 
 /// <summary>
 /// The pieces the Shadow's rules were taken apart into (docs/systems/combat.md#the-special-battles, docs/systems/events.md#inside-a-battle),
-/// as a mod's boss of its own uses them: an entity's aura, touch and merge, and <c>combatant.joining</c>, <c>round.ending</c>,
-/// <c>combatant.touching</c> and <c>aura.overwhelming</c> with <c>battle.aura</c>, <c>battle.vanish</c>, <c>battle.merge</c>,
-/// <c>battle.raiseStat</c> and <c>battle.seek</c>, by triggers and by Lua, over NA 1.0's base on story save A's party
+/// as a mod's boss of its own uses them: an entity's aura and touch, and <c>combatant.joining</c>, <c>round.ending</c>,
+/// <c>combatant.touching</c>, <c>aura.overwhelming</c> and <c>battle.ending</c> with <c>battle.aura</c>, <c>battle.interrupt</c>,
+/// <c>battle.seek</c> and the <c>character.*</c> raises, by triggers and by Lua, over NA 1.0's base on story save A's party
 /// (<see cref="TestBattles"/>). And that a battle plays draw for draw the same whether or not anything listens on the new events.
 /// </summary>
 public sealed class PresenceTests(Na10Import fixture) : IDisposable
@@ -26,9 +26,12 @@ public sealed class PresenceTests(Na10Import fixture) : IDisposable
     private static readonly RecordId Lich = RecordId.Parse("lich:entity/lich"), Merged = RecordId.Parse("lich:flag/merged"),
         Overwhelmed = RecordId.Parse("lich:flag/overwhelmed"), Charmed = RecordId.Parse("lich:flag/charmed");
 
+    /// <summary>A weapon skill the leader in the save is poor at, Missile, and the mod's own spell.</summary>
+    private static readonly RecordId Weak = RecordId.Decimal(RecordTypes.WeaponSkill, 3), Spell = RecordId.Parse("lich:spell/chill");
+
     /// <summary>
     /// The mod: a lich, a giant rat's sheet and body under its own key, with an aura of 6 that harms all but animals, saying so; a touch on
-    /// the party's leader; and a merge that gives him Strength and protection. Its rules are <paramref name="rules"/>, triggers (with a
+    /// the party's leader. Its rules are <paramref name="rules"/>, triggers (with a
     /// <c>lich.lua</c> of <paramref name="lua"/> if given).
     /// </summary>
     private PluginSet Load(RecordId leader, string rules, string? lua = null)
@@ -38,11 +41,11 @@ public sealed class PresenceTests(Na10Import fixture) : IDisposable
         lich["combat"] = JsonNode.Parse($$"""
             {
               "aura": { "radius": 6, "says": "%s is chilled by the Lich", "harms": { "notCategories": ["Natural"] } },
-              "touches": { "entity": "{{leader}}", "reach": 0.5 },
-              "merge": { "stats": [{ "stat": "aidyn:stat/4", "amount": 2 }], "protection": 1, "least": 1, "spellCap": 10, "merged": "{{Merged}}" }
+              "touches": { "entity": "{{leader}}", "reach": 0.5 }
             }
             """);
-        var mod = _temp.Add("lich", ["aidyn"], ("entities.json", $"[{lich.ToJsonString()}]"),
+        var chill = JsonSerializer.Serialize(fixture.Data.Set.Get<SpellRecord>(RecordId.Hex(RecordTypes.Spell, 0x0300)) with { Id = Spell }, PluginJson.Options);
+        var mod = _temp.Add("lich", ["aidyn"], ("entities.json", $"[{lich.ToJsonString()}]"), ("spells.json", $"[{chill}]"),
             ("records.json", $$"""[{ "id": "{{Merged}}" }, { "id": "{{Overwhelmed}}" }, { "id": "{{Charmed}}" }, {{rules}}]"""));
         if (lua is not null)
             TempPlugins.Lua(mod, "lich.lua", lua);
@@ -52,29 +55,36 @@ public sealed class PresenceTests(Na10Import fixture) : IDisposable
         return set;
     }
 
-    /// <summary>The lich's rules as triggers: quick and set at the leader while the party is charmed (a flag of its own); its aura at the first two rounds' ends, gone at the third; a touch merges it; an aura about to fell someone is only noted.</summary>
+    /// <summary>The lich's rules as triggers: quick and set at the leader while the party is charmed (a flag of its own); its aura at the first two rounds' ends, gone at the third; a touch ends the battle at once, and as it does the leader gains Strength, protection, a skill and a spell; an aura about to fell someone is only noted.</summary>
     private static string Triggers(RecordId leader) => $$"""
         { "id": "lich:trigger/join", "on": "combatant.joining", "subject": "{{Lich}}", "if": [{ "op": "check.flag", "flag": "{{Charmed}}" }],
-          "do": [{ "op": "battle.raiseStat", "stat": "aidyn:stat/2", "to": 25 }, { "op": "battle.seek", "target": "{{leader}}" }] },
+          "do": [{ "op": "character.raiseStat", "stat": "aidyn:stat/2", "to": 25 }, { "op": "battle.seek", "target": "{{leader}}" }] },
         { "id": "lich:trigger/aura", "on": "round.ending",
           "if": [{ "op": "check.enemy", "entity": "{{Lich}}" }, { "op": "check.round", "between": { "min": 1, "max": 2 } }],
           "do": [{ "op": "battle.aura", "entity": "{{Lich}}" }] },
         { "id": "lich:trigger/fade", "on": "round.ending",
           "if": [{ "op": "check.enemy", "entity": "{{Lich}}" }, { "op": "check.round", "between": { "min": 3 } }],
-          "do": [{ "op": "battle.vanish", "entity": "{{Lich}}", "text": "The Lich fades", "frames": 30 }] },
+          "do": [{ "op": "battle.interrupt", "entity": "{{Lich}}", "text": "The Lich fades", "frames": 30 }] },
         { "id": "lich:trigger/touch", "on": "combatant.touching", "subject": "{{Lich}}",
-          "do": [{ "op": "battle.merge", "entity": "{{Lich}}", "into": "{{leader}}" }] },
+          "do": [{ "op": "battle.interrupt", "entity": "{{Lich}}" }] },
+        { "id": "lich:trigger/merge", "on": "battle.ending",
+          "if": [{ "op": "check.outcome", "outcome": "Interrupted" }, { "op": "check.flag", "flag": "{{Charmed}}" }, { "op": "check.enemy", "entity": "{{Lich}}" }],
+          "do": [{ "op": "character.raiseStat", "stat": "aidyn:stat/4", "by": 2 }, { "op": "character.raiseProtection", "entity": "{{leader}}", "by": 1 },
+            { "op": "character.raiseSkill", "skill": "{{Weak}}", "to": 9 }, { "op": "character.raiseSpell", "spell": "{{Spell}}", "to": 4 },
+            { "op": "flag.set", "flag": "{{Merged}}" }] },
         { "id": "lich:trigger/overwhelm", "on": "aura.overwhelming", "subject": "{{Lich}}", "do": [{ "op": "flag.set", "flag": "{{Overwhelmed}}" }] }
         """;
 
     /// <summary>The same rules as one Lua handler on each event.</summary>
     private static string Handlers(RecordId leader) => $$"""
         { "id": "lich:trigger/join", "on": "combatant.joining", "subject": "{{Lich}}",
-          "do": [{ "op": "lua", "file": "lich:lich.lua", "handler": "join", "reads": ["{{Charmed}}", "{{leader}}"] }] },
+          "do": [{ "op": "lua", "file": "lich:lich.lua", "handler": "join", "reads": ["{{Charmed}}", "{{leader}}"], "writes": ["{{Lich}}"] }] },
         { "id": "lich:trigger/round", "on": "round.ending", "if": [{ "op": "check.enemy", "entity": "{{Lich}}" }],
           "do": [{ "op": "lua", "file": "lich:lich.lua", "handler": "round", "reads": ["{{Lich}}"] }] },
         { "id": "lich:trigger/touch", "on": "combatant.touching", "subject": "{{Lich}}",
-          "do": [{ "op": "lua", "file": "lich:lich.lua", "handler": "touch", "reads": ["{{Lich}}"], "writes": ["{{leader}}"] }] },
+          "do": [{ "op": "lua", "file": "lich:lich.lua", "handler": "touch", "reads": ["{{Lich}}"] }] },
+        { "id": "lich:trigger/merge", "on": "battle.ending",
+          "do": [{ "op": "lua", "file": "lich:lich.lua", "handler": "merge", "reads": ["{{Lich}}", "{{Charmed}}"], "writes": ["{{leader}}", "{{Merged}}"] }] },
         { "id": "lich:trigger/overwhelm", "on": "aura.overwhelming", "subject": "{{Lich}}",
           "do": [{ "op": "lua", "file": "lich:lich.lua", "handler": "overwhelm", "writes": ["{{Overwhelmed}}"] }] }
         """;
@@ -82,14 +92,23 @@ public sealed class PresenceTests(Na10Import fixture) : IDisposable
     private static string Lua(RecordId leader) => $$"""
         function join(e)
           if flag.isSet('{{Charmed}}') then
-            battle.raiseStat('aidyn:stat/2', 25)
+            character.raiseStat(e.subject, 'aidyn:stat/2', 25 - character.baseStat(e.subject, 'aidyn:stat/2'))
             battle.seek('{{leader}}')
           end
         end
         function round(e)
-          if e.round <= 2 then battle.aura('{{Lich}}', false) else battle.vanish('{{Lich}}', 'The Lich fades', 30) end
+          if e.round <= 2 then battle.aura('{{Lich}}', false) else battle.interrupt({ entity = '{{Lich}}', text = 'The Lich fades', frames = 30 }) end
         end
-        function touch(e) battle.merge('{{Lich}}', '{{leader}}') end
+        function touch(e) battle.interrupt({ entity = '{{Lich}}' }) end
+        function merge(e)
+          if e.outcome ~= 'Interrupted' or not flag.isSet('{{Charmed}}') or not character.isPresent('{{Lich}}') then return end
+          local leader = '{{leader}}'
+          character.raiseStat(leader, 'aidyn:stat/4', 2)
+          character.raiseProtection(leader, 1)
+          character.raiseSkill(leader, '{{Weak}}', math.max(0, 9 - character.baseSkill(leader, '{{Weak}}')))
+          character.raiseSpell(leader, '{{Spell}}', math.max(0, 4 - character.spell(leader, '{{Spell}}')))
+          flag.set('{{Merged}}')
+        end
         function overwhelm(e) flag.set('{{Overwhelmed}}') end
         """;
 
@@ -132,11 +151,11 @@ public sealed class PresenceTests(Na10Import fixture) : IDisposable
             Assert.Equal(round, lich.AuraRounds);
         }
         Assert.True(battle.EndRound());
-        Assert.Equal(CombatState.ShadowVanish, battle.State);
+        Assert.Equal(CombatState.EndHold, battle.State);
         Assert.Equal("The Lich fades", battle.Lines.Shown);
         var zone = TestBattles.Zone(built);
         var ticks = 0;
-        while (battle.State == CombatState.ShadowVanish)
+        while (battle.State == CombatState.EndHold)
         {
             battle.Tick(zone);
             ticks++;
@@ -144,14 +163,14 @@ public sealed class PresenceTests(Na10Import fixture) : IDisposable
         Assert.Equal(Cadence.Frames(30 - 2), ticks);
         for (var i = 0; i < 2000 && !battle.Over; i++)
             battle.Tick(zone);
-        Assert.Equal(BattleOutcome.Vanished, battle.Outcome);
+        Assert.Equal(BattleOutcome.Interrupted, battle.Outcome);
         Assert.Empty(battle.Problems);
         Assert.Empty(built.Game.Lua.Problems);
     }
 
     /// <summary>
-    /// With the party charmed the lich joins quick, set at the leader; its body reaching his merges it into him: the next tick the merge's
-    /// boost from its sheet, its flag, and the battle leaves. An aura that would fell a member is only noted by the mod, and dealt.
+    /// With the party charmed the lich joins quick, set at the leader; its body reaching his ends the battle at the next tick, and as it
+    /// leaves the mod raises him and sets its flag. An aura that would fell a member is only noted by the mod, and dealt.
     /// </summary>
     [Theory]
     [InlineData(false)]
@@ -175,17 +194,20 @@ public sealed class PresenceTests(Na10Import fixture) : IDisposable
         Assert.True(game.Flags.IsSet(Overwhelmed));
         Assert.True(member.Sheet.IsDead);
 
+        Assert.True(leader.Skills.Base(SkillId.Of(Weak)) is > 0 and < 9);
+        Assert.Null(leader.FindSpell(Spell));
         var (strength, protection) = (leader.Stats.Base(Stat.Strength), leader.Protection);
         var him = Assert.Single(battle.Combatants, c => c.Entity == leader.Entity);
         lich.Body.Field = null;
         lich.Body.Sphere.Position = him.Body.Sphere.Position + new Vector3(0.5f, 0, 0);
         var zone = TestBattles.Zone(built);
         battle.Tick(zone);
-        Assert.Equal(CombatState.ShadowMerge, battle.State);
+        Assert.Equal(CombatState.EndNow, battle.State);
         for (var i = 0; i < 100 && !battle.Over; i++)
             battle.Tick(zone);
-        Assert.Equal(BattleOutcome.Merged, battle.Outcome);
+        Assert.Equal(BattleOutcome.Interrupted, battle.Outcome);
         Assert.Equal((strength + 2, protection + 1), (leader.Stats.Base(Stat.Strength), leader.Protection));
+        Assert.Equal((9, 4), (leader.Skills.Base(SkillId.Of(Weak)), leader.FindSpell(Spell)!.Level));
         Assert.True(game.Flags.IsSet(Merged));
         Assert.Empty(battle.Problems);
         Assert.Empty(game.Lua.Problems);
@@ -208,9 +230,9 @@ public sealed class PresenceTests(Na10Import fixture) : IDisposable
     public void ABattlePlaysTheSameTickForTickWhetherOrNotTheNewEventsAreListenedFor()
     {
         var plain = PluginSet.Load([fixture.Data.Dir]);
-        string[] events = [BattleEvents.Joining, BattleEvents.RoundEnding, BattleEvents.Touching, BattleEvents.AuraOverwhelming];
+        string[] events = [BattleEvents.Joining, BattleEvents.RoundEnding, BattleEvents.Touching, BattleEvents.AuraOverwhelming, BattleEvents.Ending];
         var shadows = plain.All<TriggerRecord>(RecordTypes.Trigger).Where(t => events.Contains(t.On)).ToList();
-        Assert.Equal(8, shadows.Count);
+        Assert.Equal(9, shadows.Count);
         var unheard = _temp.Add("deaf", ["aidyn"], ("records.json", $"[{string.Join(", ", shadows.Select(t => $$"""{ "patch": "{{t.Id}}", "disabled": true }"""))}]"));
         var heard = _temp.Add("ears", ["aidyn"], ("records.json", """
             [
@@ -235,7 +257,7 @@ public sealed class PresenceTests(Na10Import fixture) : IDisposable
         var sets = new[] { PluginSet.Load([fixture.Data.Dir, unheard]), plain, PluginSet.Load([fixture.Data.Dir, heard]) };
         var battles = sets.Select(s => TestBattles.Plain(s)).ToArray();
         var zones = battles.Select(TestBattles.Zone).ToArray();
-        Assert.False(battles[0].Game.Triggers.Heard(BattleEvents.RoundEnding) || battles[0].Game.Triggers.Heard(BattleEvents.Joining));
+        Assert.False(battles[0].Game.Triggers.Heard(BattleEvents.Ending) || battles[0].Game.Triggers.Heard(BattleEvents.RoundEnding) || battles[0].Game.Triggers.Heard(BattleEvents.Joining));
         Assert.True(battles[1].Game.Triggers.Heard(BattleEvents.RoundEnding) && battles[1].Game.Triggers.Heard(BattleEvents.Joining));
         foreach (var built in battles)
         {

@@ -35,9 +35,13 @@ public sealed partial class Battle
     /// <summary>How the battle ended, once it has left.</summary>
     public BattleOutcome Outcome { get; private set; }
 
-    /// <summary>The battle ends <paramref name="outcome"/>, leaving through <paramref name="state"/>, and says so (<see cref="BattleEnded"/>).</summary>
+    /// <summary>
+    /// The battle ends <paramref name="outcome"/>, leaving through <paramref name="state"/>: <c>battle.ending</c> first, the last of its events, with
+    /// every sheet as it stands, then it says so (<see cref="BattleEnded"/>).
+    /// </summary>
     private void EndAs(BattleOutcome outcome, CombatState state)
     {
+        Notify(BattleEvents.Ending, About, outcome: outcome);
         Outcome = outcome;
         State = state;
         Cue(new BattleEnded(outcome));

@@ -196,7 +196,6 @@ public sealed record EntityWeapons([property: RefersTo(RecordTypes.Item)] Record
 /// </param>
 /// <param name="Aura">Its presence, which slows those near it and which <c>battle.aura</c> hurts by: the Shadow's.</param>
 /// <param name="Touches">Whose body reaching its own fires <c>combatant.touching</c>: the Shadow's Alaron.</param>
-/// <param name="Merge">What a party member gains as it merges into them (<c>battle.merge</c>): the Shadow's.</param>
 public sealed record EntityCombat(
     bool FightsForParty = false,
     bool Bystander = false,
@@ -210,8 +209,7 @@ public sealed record EntityCombat(
     EffectBar? Bars = null,
     string? SpawnLetter = null,
     Aura? Aura = null,
-    Touch? Touches = null,
-    MergeBoost? Merge = null);
+    Touch? Touches = null);
 
 /// <summary>
 /// An entity's presence in a battle (docs/systems/combat.md#the-special-battles; 1.0's Shadow's, <c>Combat.NearShadow</c>,

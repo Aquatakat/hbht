@@ -9,8 +9,7 @@ namespace HBHT.Core.Combat;
 
 // An entity's presence in a battle, 1.0's Shadow's (gamecombat.cpp's Shadow functions) made general: its aura, which slows those near it
 // and hurts at a round's end (EntityCombat.Aura, battle.aura), its body touching another's (EntityCombat.Touches, combatant.touching), an
-// enemy joining (combatant.joining: battle.raiseStat, battle.seek), and the two endings a trigger asks for, the vanish and the merge
-// (battle.vanish, battle.merge). docs/systems/combat.md's "The special battles" has the original's; the base plugin's triggers carry the
+// enemy joining (combatant.joining: character.raiseStat, battle.seek), and the ending a trigger asks for (battle.interrupt). docs/systems/combat.md's "The special battles" has the original's; the base plugin's triggers carry the
 // Shadow on them (docs/systems/events.md#the-base-plugins).
 public sealed partial class Battle
 {
@@ -216,8 +215,7 @@ public sealed partial class Battle
     /// </summary>
     private void CheckTouches()
     {
-        if (State is CombatState.ShadowMerge or CombatState.ShadowVanish or CombatState.ShadowVanishLeave
-            or CombatState.Pause || Over)
+        if (State is CombatState.EndNow or CombatState.EndHold or CombatState.EndFade or CombatState.Pause || Over)
             return;
         foreach (var toucher in _slots)
         {
@@ -264,19 +262,8 @@ public sealed partial class Battle
         return seeks;
     }
 
-    /// <summary>
-    /// The joining enemy's base <paramref name="stat"/> raised to <paramref name="to"/> if it's under, as training raises it
-    /// (<see cref="ScriptOp.BattleRaiseStat"/>). Whether there's one joining and the stat is one the core plays.
-    /// </summary>
-    internal bool RaiseJoining(RecordId stat, int to)
-    {
-        if (_joining is null || Stat.TryOf(stat) is not { } s)
-            return false;
-        var raise = to - _joining.Sheet.Stats.Base(s);
-        if (raise > 0)
-            _joining.Sheet.Stats.Train(s, raise);
-        return true;
-    }
+    /// <summary>The sheet of the enemy joining, while <c>combatant.joining</c> is fired about it: what a <see cref="ScriptOp.CharacterRaise"/> raises there.</summary>
+    internal Character? Joining => _joining?.Sheet;
 
     /// <summary>The joining enemy's AI walks at <paramref name="target"/>'s combatant (<see cref="ScriptOp.BattleSeek"/>). Whether one is joining.</summary>
     internal bool SeekJoining(RecordId target)
@@ -294,138 +281,91 @@ public sealed partial class Battle
     private (int X, int Z) SeekGoal(EnemyAI ai, (int X, int Z) goal) =>
         ai.Combatant.Seeks is { } target && Present(target) is { } sought ? Cell8(sought) : goal;
 
-    // ---- Endings ----
+    // ---- Sheets a handler reads ----
 
-    /// <summary>An ending a trigger asked for, carried out as its firing returns (<see cref="EndIfAsked"/>).</summary>
-    private abstract record Ending(Combatant Who);
-
-    private sealed record Vanish(Combatant Who, string Text, int Frames) : Ending(Who);
-
-    private sealed record Merge(Combatant Who, RecordId Into) : Ending(Who);
-
-    private Ending? _ending;
-
-    /// <summary>The battle is to end with <paramref name="entity"/> gone (<see cref="ScriptOp.BattleVanish"/>). Whether its entity is in the battle; the first ending asked for holds.</summary>
-    internal bool AskVanish(RecordId entity, string text, int frames)
+    /// <summary>
+    /// The sheet of <paramref name="entity"/>'s character in the battle, as a Lua handler reads it on an event about <paramref name="about"/>
+    /// (docs/systems/lua.md#characters), where several may be of one entity: the enemy joining, the combatant the event is about or the
+    /// one whose blow is landing, if it's theirs; else the party member's; else the first combatant's in slot order whose body hasn't gone.
+    /// </summary>
+    internal Character? SheetOf(RecordId entity, Combatant? about)
     {
-        if (Present(entity) is not { } who)
-            return false;
-        _ending ??= new Vanish(who, text, frames);
-        return true;
+        if (Joining is { } joining && joining.Entity == entity)
+            return joining;
+        if (about?.Entity == entity)
+            return about.Sheet;
+        if (Blow?.Striker is { } striker && striker.Entity == entity)
+            return striker.Sheet;
+        return Game.Party.Get(entity) ?? Present(entity)?.Sheet;
     }
 
-    /// <summary>The battle is to end with <paramref name="entity"/> merging into <paramref name="into"/> (<see cref="ScriptOp.BattleMerge"/>). Whether its entity is in the battle.</summary>
-    internal bool AskMerge(RecordId entity, RecordId into)
+    // ---- Endings ----
+
+    /// <summary>The ending a trigger asked for (<see cref="ScriptOp.BattleInterrupt"/>), carried out as its firing returns (<see cref="EndIfAsked"/>).</summary>
+    private ScriptOp.BattleInterrupt? _ending;
+
+    /// <summary>
+    /// The battle is to end as <paramref name="end"/> says (<see cref="ScriptOp.BattleInterrupt"/>). Whether whose ending it is, if it's someone's, is
+    /// in the battle; the first ending asked for holds.
+    /// </summary>
+    internal bool AskEnd(ScriptOp.BattleInterrupt end)
     {
-        if (Present(entity) is not { } who)
+        if (end.Entity is { } entity && Present(entity) is null)
             return false;
-        _ending ??= new Merge(who, into);
+        _ending ??= end;
         return true;
     }
 
     /// <summary>
-    /// Carries out the ending a trigger asked for, if one did (<c>Combat.ShadowDissipates</c>, <c>0x800239B4</c>): a merge is state 17; a
-    /// vanish is state 29, its line shown and every body back to its idle. Whether there was one.
+    /// Carries out the ending a trigger asked for, if one did (<c>Combat.ShadowDissipates</c>, <c>0x800239B4</c>): with no hold it's state
+    /// 17, the Shadow's merge; with one it's state 29, its vanishing, the line shown and every body back to its idle. Whether there was one.
     /// </summary>
     private bool EndIfAsked()
     {
         if (_ending is not { } ending)
             return false;
-        switch (ending)
-        {
-            case Merge merge:
-                State = CombatState.ShadowMerge;
-                _merging = merge;
-                break;
-            case Vanish vanish:
-                State = CombatState.ShadowVanish;
-                Write(vanish.Text);
-                _vanishFrame.Reset();
-                _vanishCount = vanish.Who.AuraRounds;
-                _vanishFrames = vanish.Frames;
-                foreach (var c in Combatants.Where(c => !c.Freed))
-                    c.Body.Request = Body.Idle;
-                break;
-        }
         _ending = null;
+        if (ending.Frames is not { } frames)
+        {
+            State = CombatState.EndNow;
+            return true;
+        }
+        State = CombatState.EndHold;
+        if (ending.Text is { } text)
+            Write(text);
+        _endFrame.Reset();
+        _endCount = ending.Entity is { } entity ? Present(entity)?.AuraRounds ?? 0 : 0;
+        _endFrames = frames;
+        foreach (var c in Combatants.Where(c => !c.Freed))
+            c.Body.Request = Body.Idle;
         return true;
     }
 
     /// <summary>The ticks of state 29 so far, counted to frames.</summary>
-    private readonly FrameGate _vanishFrame = new(Cadence.FrameTicks);
+    private readonly FrameGate _endFrame = new(Cadence.FrameTicks);
 
-    /// <summary>State 29's count, from the rounds the vanishing one's aura hurt at (<c>+0x52C8</c>, which 1.0 shares between the two), to the vanish's frames.</summary>
-    private int _vanishCount, _vanishFrames;
+    /// <summary>State 29's count, from the rounds its one's aura hurt at (<c>+0x52C8</c>, which 1.0 shares between the two), to the ending's frames.</summary>
+    private int _endCount, _endFrames;
 
     /// <summary>
     /// State 29 (<c>Combat.StateShadowDissipates</c>, <c>0x800229D8</c>): the field goes on being drawn, the count going on a frame at a
-    /// time from the rounds its aura hurt at, to the vanish's frames (1.0's 60); then the screen fades out (state 30).
+    /// time from the rounds its aura hurt at, to the ending's frames (the Shadow's 60); then the screen fades out (state 30).
     /// </summary>
-    private void StepShadowVanish()
+    private void StepEndHold()
     {
-        if (!_vanishFrame.Tick())
+        if (!_endFrame.Tick())
             return;
-        if (++_vanishCount < _vanishFrames)
+        if (++_endCount < _endFrames)
             return;
         Fade.Out(FadePerTick);
-        State = CombatState.ShadowVanishLeave;
+        State = CombatState.EndFade;
     }
 
     /// <summary>
-    /// State 30 once the screen has faded out (<c>Combat.StateLeaveAfterShadow</c>, <c>0x80022A2C</c>): the battle leaves for trek where
-    /// it began, with nothing won, no flag set and the npc or encounter not remembered.
+    /// The battle a trigger ended leaves, with nothing won, no flag set and the npc or encounter not remembered: state 17 (<c>Combat.StateShadowMerge</c>,
+    /// <c>0x800226F8</c>), on its first frame, or state 30 (<c>Combat.StateLeaveAfterShadow</c>, <c>0x80022A2C</c>), once the screen has faded out. What 1.0's
+    /// state 17 gives Alaron (<c>Combat.MergeShadow</c>, <c>0x800675C0</c>) is the base plugin's handler's on <c>battle.ending</c>, fired here first
+    /// (<see cref="EndAs"/>), and the Shadow's cinematic (game mode <c>0xE</c>) its trigger's on <c>battle.ended</c>.
     /// </summary>
-    private void StepShadowVanishLeave()
-    {
-        EndAs(BattleOutcome.Vanished, CombatState.Leave);
-    }
-
-    /// <summary>The merge state 17 carries out.</summary>
-    private Merge? _merging;
-
-    /// <summary>
-    /// State 17 (<c>Combat.StateShadowMerge</c>, <c>0x800226F8</c>), its first frame: the merge's boost (<see cref="MergeInto"/>), and the
-    /// battle leaves (the Shadow's cinematic, game mode <c>0xE</c>, is the base plugin's trigger on <c>battle.ended</c>), and then trek
-    /// where the battle began. No rewards, no encounter or boss flags.
-    /// </summary>
-    private void StepShadowMerge()
-    {
-        if (_merging is { Who.Freed: false } merge && merge.Who.Sheet.Record.Combat?.Merge is { } boost && Game.Party.Get(merge.Into) is { } member)
-            MergeInto(member, merge.Who.Sheet, boost);
-        EndAs(BattleOutcome.Merged, CombatState.Leave);
-    }
-
-    /// <summary>
-    /// The merge's boost (<c>Combat.MergeShadow</c>, <c>0x800675C0</c>), to <paramref name="member"/> from <paramref name="from"/>'s sheet as
-    /// it stands: each stat raised as training does (<see cref="CharacterStats.Train"/>: trained, base, current and modified, up to the base
-    /// cap), protection raised; each skill and weapon skill it has (its modified level not 0) raised by the difference of their base levels
-    /// (each read to 10 at most), or by the least if that isn't positive, as training does, the shield skill too, where the original's test is
-    /// turned round and raises it only when the Shadow has none (<c>Skills.AddShieldBase</c>; the port turns it the right way, the user's
-    /// choice); each of its spells raised the same way to at most the cap, or learnt at its own level; then the flag.
-    /// </summary>
-    internal void MergeInto(Character member, Character from, MergeBoost boost)
-    {
-        foreach (var gain in boost.Stats)
-            member.Stats.Train(Stat.Of(gain.Stat), gain.Amount);
-        member.Protection = (byte)(member.Protection + boost.Protection);
-        int Raise(int to, int was)
-        {
-            var by = (sbyte)(to - was);
-            return by < 1 ? boost.Least : by;
-        }
-        static int BaseLevel(Character c, SkillId skill) => (sbyte)Math.Min(c.Skills.RawBase(skill), 10);
-        foreach (var skill in member.Rules.SkillIds)
-        {
-            if (from.Skills.Modified(skill) != 0)
-                member.Skills.Train(skill, Raise(BaseLevel(from, skill), BaseLevel(member, skill)));
-        }
-        foreach (var spell in from.Spells)
-        {
-            if (member.FindSpell(spell.Spell.Id) is { } known)
-                known.Level = Math.Min(known.Level + Raise(spell.Level, known.Level), boost.SpellCap);
-            else
-                member.LearnSpell(spell.Spell, spell.Level);
-        }
-        Game.Flags.TrySet(boost.Merged, true);
-    }
+    private void LeaveInterrupted() => EndAs(BattleOutcome.Interrupted, CombatState.Leave);
 }

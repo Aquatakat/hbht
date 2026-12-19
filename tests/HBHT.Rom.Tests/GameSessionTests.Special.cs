@@ -197,9 +197,9 @@ public sealed partial class GameSessionTests
         shadow.Body.Field = null;
         shadow.Body.Sphere.Position = alaron.Body.Sphere.Position + new Vector3(1, 0, 0);
         Tick(session);
-        Assert.Equal(CombatState.ShadowMerge, battle.State);
+        Assert.Equal(CombatState.EndNow, battle.State);
         Assert.Equal(SessionStep.CombatOver, TickUntil(session, SessionStep.CombatOver));
-        Assert.Equal(BattleOutcome.Merged, battle.Outcome);
+        Assert.Equal(BattleOutcome.Interrupted, battle.Outcome);
         Assert.True(game.Flags.IsSet(Merged));
         Assert.Equal((strength + 6, stamina + 10, protection + 5), (alaronSheet.Stats.Base(Stat.Strength), alaronSheet.Stats.Base(Stat.Stamina), alaronSheet.Protection));
         Assert.Equal((10, 10), (alaronSheet.Skills.Base(Skill.Stealth), alaronSheet.Skills.Base(Skill.Wizard)));
@@ -216,6 +216,88 @@ public sealed partial class GameSessionTests
         Assert.True(game.Flags.IsSet(RecordId.Decimal(RecordTypes.Flag, 569)));
         Assert.IsType<Transition.ResumeTrek>(host.Transitions.Last());
         Assert.Equal(GameMode.Trek, session.Mode);
+    }
+
+    /// <summary>
+    /// What Alaron gains as the Shadow merges with him, the base plugin's Lua handler (<c>aidyn:shadow-merge.lua</c>, docs/systems/lua.md#the-base-plugin),
+    /// against 1.0's numbers (<c>Combat.MergeShadow</c>, <c>0x800675C0</c>, docs/systems/combat.md#the-special-battles), the two sheets set so that
+    /// each of its rules shows.
+    /// </summary>
+    [Fact]
+    public void AlaronGainsTheMergesNumbersFromTheShadowsSheetAsItStands()
+    {
+        static RecordId Spell(int n) => RecordId.Hex(RecordTypes.Spell, n);
+        static void Skilled(Character c, SkillId skill, int level)
+        {
+            c.Skills.Train(skill, level - c.Skills.Base(skill));
+            Assert.Equal(level, c.Skills.Base(skill));
+        }
+        void Knows(Character c, int spell, int level)
+        {
+            if (c.FindSpell(Spell(spell)) is null)
+                c.LearnSpell(Data.Set.Get<SpellRecord>(Spell(spell)));
+            c.FindSpell(Spell(spell))!.Level = level;
+        }
+
+        var (session, _) = Start();
+        var game = session.Game;
+        game.Party.Inventory.Add(Horn);
+        var his = game.Party.Slots[0]!;
+        var battle = ScriptBattle(session, 0x046E);
+        var its = battle.Unbeatable!.Sheet;
+        // Below it, level with it, above it, and one it has none of as it stands, though its base is above his.
+        Skilled(its, Skill.Mechanic, 7);
+        Skilled(his, Skill.Mechanic, 3);
+        Skilled(its, Skill.Merchant, 5);
+        Skilled(his, Skill.Merchant, 5);
+        Skilled(its, Skill.Ranger, 2);
+        Skilled(his, Skill.Ranger, 9);
+        Skilled(its, Skill.Thief, 6);
+        its.Skills.Modify(Skill.Thief, -6);
+        // The same of spells, with one he has at its most and one he doesn't know.
+        foreach (var (spell, has, knows) in new[] { (0x031C, 6, 1), (0x031D, 4, 4), (0x031E, 3, 7), (0x031F, 10, 10), (0x0320, 8, 0) })
+        {
+            Knows(its, spell, has);
+            if (knows > 0)
+                Knows(his, spell, knows);
+        }
+        Assert.Null(his.FindSpell(Spell(0x0320)));
+        Assert.Equal((8, 8), (its.Skills.Base(SkillId.Shield), its.Skills.Modified(SkillId.Shield)));
+        Assert.InRange(his.Skills.Base(SkillId.Shield), 0, 7);
+        var unlearnable = his.Rules.SkillIds.Where(s => !his.Skills.CanLearn(s)).ToList();
+        Assert.NotEmpty(unlearnable);
+        var others = his.Rules.SkillIds.Where(s => its.Skills.Modified(s) == 0).ToDictionary(s => s, his.Skills.RawBase);
+        var (stats, protection) = (Stat.Original.Select(s => (his.Stats.Trained(s), his.Stats.RawBase(s))).ToList(), his.Protection);
+
+        // Its aura about to fell him merges them too.
+        var alaron = battle.Combatants.Single(c => c.Entity == Ids.Alaron);
+        his.TakeDamage(his.Hp - 1);
+        var lost = Stat.Original.Select(s => (his.Stats.Trained(s) - his.Stats.Current(s), his.Stats.Current(s) - his.Stats.RawModified(s))).ToList();
+        alaron.Cell = battle.Unbeatable!.Cell;
+        Assert.True(battle.EndRound());
+        Assert.Equal(CombatState.EndNow, battle.State);
+        // The battle has been asked to end, but he gains nothing before its last tick, when battle.ending is fired.
+        Assert.Equal((protection, false), (his.Protection, game.Flags.IsSet(Merged)));
+        Assert.Equal(SessionStep.CombatOver, Tick(session));
+
+        // Intelligence, Willpower and Endurance +3, Strength +6, Stamina +10, in the trained and base values and, his wounds staying, the
+        // current and modified.
+        var by = new[] { 3, 3, 0, 3, 6, 10, 0 };
+        Assert.Equal(stats.Select((s, i) => (s.Item1 + by[i], s.Item2 + by[i])), Stat.Original.Select(s => (his.Stats.Trained(s), his.Stats.RawBase(s))));
+        Assert.Equal(lost, Stat.Original.Select(s => (his.Stats.Trained(s) - his.Stats.Current(s), his.Stats.Current(s) - his.Stats.RawModified(s))));
+        Assert.Equal(protection + 5, his.Protection);
+        // 3 to its 7, 5 up two, 9 up to the most; Stealth and Wizard to its 10; and the shield to its 8, 1.0's turned-round test turned the right way.
+        Assert.Equal((7, 7, 10), (his.Skills.Base(Skill.Mechanic), his.Skills.Base(Skill.Merchant), his.Skills.Base(Skill.Ranger)));
+        Assert.Equal((10, 10, 8), (his.Skills.Base(Skill.Stealth), his.Skills.Base(Skill.Wizard), his.Skills.Base(SkillId.Shield)));
+        // Nothing of what it has none of as it stands, its Thief among them, nor of what he can never learn.
+        Assert.Contains(Skill.Thief, others.Keys);
+        Assert.All(others, s => Assert.Equal(s.Value, his.Skills.RawBase(s.Key)));
+        Assert.All(unlearnable, s => Assert.False(his.Skills.CanLearn(s)));
+        // 1 to its 6, 4 up two, 7 up two, 10 at the most, and the one he didn't know learnt at its 8.
+        Assert.Equal([6, 6, 9, 10, 8], Enumerable.Range(0x031C, 5).Select(n => his.FindSpell(Spell(n))!.Level));
+        Assert.True(game.Flags.IsSet(Merged));
+        Assert.Empty(battle.Problems);
+        Assert.Empty(game.Lua.Problems);
     }
 
     [Fact]
@@ -242,12 +324,12 @@ public sealed partial class GameSessionTests
         var before = alaron.Sheet.Hp;
         Assert.True(battle.EndRound());
         Assert.Equal(before, alaron.Sheet.Hp);
-        Assert.Equal(CombatState.ShadowVanish, battle.State);
+        Assert.Equal(CombatState.EndHold, battle.State);
         Assert.Equal("The Shadow dissipates", battle.Lines.Shown);
 
         // The line holds 56 frames, then the fade, and the battle leaves with nothing won.
         Assert.Equal(SessionStep.CombatOver, TickUntil(session, SessionStep.CombatOver));
-        Assert.Equal(BattleOutcome.Vanished, battle.Outcome);
+        Assert.Equal(BattleOutcome.Interrupted, battle.Outcome);
         session.EndBattle();
         Assert.False(game.Flags.IsSet(Merged));
         Assert.Equal(GameMode.Trek, session.Mode);
@@ -264,7 +346,7 @@ public sealed partial class GameSessionTests
         var hp = alaron.Sheet.Hp;
         Assert.True(hp <= 81);
         Assert.True(battle.EndRound());
-        Assert.Equal((CombatState.ShadowVanish, hp), (battle.State, alaron.Sheet.Hp));
+        Assert.Equal((CombatState.EndHold, hp), (battle.State, alaron.Sheet.Hp));
     }
 
     [Fact]

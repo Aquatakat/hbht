@@ -152,6 +152,18 @@ internal sealed class ImportContext(RomImage rom, string staging, IProgress<stri
             WriteRecords($"{folder}/{id(record).Key}.json", record);
     }
 
+    /// <summary>
+    /// Copies a Lua file of the port's own (<c>Import/Lua</c>) into the plugin's <c>lua/</c> folder (docs/systems/lua.md#the-base-plugin),
+    /// with Unix line ends whatever the checkout's.
+    /// </summary>
+    public void WriteLua(string name)
+    {
+        using var stream = typeof(ImportContext).Assembly.GetManifestResourceStream($"HBHT.Rom.Import.Lua.{name}")
+            ?? throw new InvalidOperationException($"The importer has no Lua file {name}.");
+        using var reader = new StreamReader(stream);
+        Write(Path.Combine(Staging, LuaFiles.Folder, name), System.Text.Encoding.UTF8.GetBytes(reader.ReadToEnd().ReplaceLineEndings("\n")));
+    }
+
     /// <summary>Writes an asset of record <paramref name="id"/>, at the path the record's ID names.</summary>
     public void WriteAsset(RecordId id, string extension, byte[] bytes) =>
         Write(Path.Combine([Staging, "assets", id.Namespace, id.Type, .. id.Key.Split('/')]) + "." + extension, bytes);

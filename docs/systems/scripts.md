@@ -47,7 +47,7 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `check.world` | `value`: `MoonPhase`, `PartOfDay`, `DayOfSeason`, `Season`, `DayOfWeek`, `Week` or `Precipitation` | condition, a flag's formula | (the port's: [flags](flags.md#the-engines-numbers)) |
 | `check.terrain` | `terrain` | condition, a flag's formula | (the port's: 1 on it) |
 | `check.subjectKind` | `kind` | a trigger's `if` | (engine code: the item the event is about, [events](events.md)) |
-| `check.outcome` | `outcome` | a trigger's `if` | (engine code: how `battle.ended`'s battle ended) |
+| `check.outcome` | `outcome` | a trigger's `if` | (engine code: how `battle.ended`'s battle ended, or `battle.ending`'s is ending) |
 | `check.name` | `text` | a trigger's `if` | (engine code: the cheat code typed, `Cheats.Check`) |
 | `check.round` | | a trigger's `if` | (the port's: the battle's round, from 1, on an event inside a battle, [events](events.md#inside-a-battle)) |
 | `check.subjectSide` | `side`: `Party` or `Enemies` | a trigger's `if` | (the port's: 1 when the combatant the event is about fought on that side: `blow.landing`'s struck, `combatant.died`'s, `combatant.touching`'s toucher, `aura.overwhelming`'s aura, or `battle.lost`'s where the leader's death lost it; 0 on an event about none, so in 0–0 it asks for no one on that side) |
@@ -73,6 +73,10 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `actor.putAway` | `entity` | effect | 52 HideItem |
 | `party.campHeal` | `heal`, `hours` | effect | 54 CampHeal |
 | `party.addExperience` | `member`, `amount` | effect, trigger | 56 AddExp (the speaker) |
+| `character.raiseStat` | `stat`, `entity`? (else the leader), `by` or `to` | effect, trigger; inside a battle on `combatant.joining` and `battle.ending` alone | (engine code: the Shadow quick with the Horn, `Combatant.Init`, and Alaron's stats as they merge, `Combat.MergeShadow`; [characters](characters.md#what-raises-a-sheet)) |
+| `character.raiseSkill` | `skill` (a weapon skill too), `entity`?, `by` or `to` | the same | (engine code: `Combat.MergeShadow`) |
+| `character.raiseSpell` | `spell`, `entity`?, `by` or `to` | the same | (the same) |
+| `character.raiseProtection` | `entity`?, `by` or `to` | the same | (the same) |
 | `script.wait` | `ticks` | effect | 57 Wait |
 | `camera.wait` | | effect | 58 WaitForCamera |
 | `cinematic.play` | `cinematic` | trigger | (engine code: [events](events.md)) |
@@ -92,9 +96,7 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `battle.damage` | `amount` (1–255) | trigger, on `blow.landing` | (engine code: the Goblin Ambush's hold on Alaron, `Combatant.ShadowFightTrick`; [events](events.md#inside-a-battle)) |
 | `battle.keelOver` | | trigger, on `blow.landing` | (engine code: the Goblin Ambush's keel-over, `Combatant.ShadowFightTrick`, `Combat.ApplyHit`) |
 | `battle.aura` | `entity`, `squared`? | trigger, on `round.ending` | (engine code: the Shadow's aura, `Combat.ShadowAura`; [events](events.md#inside-a-battle)) |
-| `battle.vanish` | `entity`, `text`, `frames` | trigger, on `round.ending`, `combatant.touching`, `aura.overwhelming` | (engine code: the Shadow dissipating, `Combat.ShadowDissipates`, state 29) |
-| `battle.merge` | `entity`, `into` | trigger, on `round.ending`, `combatant.touching`, `aura.overwhelming` | (engine code: the Shadow merging, state 17, `Combat.MergeShadow`) |
-| `battle.raiseStat` | `stat`, `to` | trigger, on `combatant.joining` | (engine code: the Shadow quick with the Horn, `Combatant.Init`) |
+| `battle.interrupt` | `text`?, `frames`?, `entity`? | trigger, on `round.ending`, `combatant.touching`, `aura.overwhelming` | (engine code: the Shadow's two endings, dissipating, `Combat.ShadowDissipates`, state 29, and merging, state 17) |
 | `battle.seek` | `target` | trigger, on `combatant.joining` | (engine code: the Shadow walking at Alaron with the Horn, `EnemyAI.RunStyle`) |
 | `lua` | `file`, `handler`, `reads`?, `writes`?, `args`? | any, and a trigger's `if` and `do` | (the port's: a plugin's Lua handler, [lua](lua.md)) |
 

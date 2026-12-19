@@ -42,7 +42,7 @@ public sealed record TriggerRecord(
 /// <summary>
 /// The events the core fires inside a battle, while it's being played (docs/systems/events.md#inside-a-battle). A trigger on one runs only
 /// the ops marked <see cref="OpUse.InBattle"/>, and nothing can take over. Most of those change nothing the battle then does; the battle's
-/// own (<see cref="ScriptOp.OnlyOn"/>: a heal, a held line, a blow's damage, a keel-over, a quiet win, a spared loss) act on it, each fired where it still can.
+/// own (<see cref="ScriptOp.OnlyOn"/>: a heal, a held line, a blow's damage, a keel-over, a quiet win, a spared loss, an ending) act on it, each fired where it still can.
 /// Here, not in the core's <c>GameEvents</c>, so that <see cref="PluginSet.Validate"/> can refuse the rest.
 /// </summary>
 public static class BattleEvents
@@ -80,7 +80,7 @@ public static class BattleEvents
 
     /// <summary>
     /// An enemy from the list is joining the battle: its sheet made and armed, before its combatant is placed (and, for those on the field
-    /// as it begins, before the first round's order is built), so it may still be changed (<see cref="ScriptOp.BattleRaiseStat"/>,
+    /// as it begins, before the first round's order is built), so it may still be changed (<see cref="ScriptOp.CharacterRaise"/>,
     /// <see cref="ScriptOp.BattleSeek"/>). Those on the field as it begins, and each reserve as it comes in. About its entity.
     /// </summary>
     public const string Joining = "combatant.joining";
@@ -88,7 +88,7 @@ public static class BattleEvents
     /// <summary>
     /// A round is ending, first of all (<c>TurnOrder.EndRound</c>, where 1.0 works the Shadow's aura): before the performers pay, the
     /// moves are forgotten, the effects age and the reserves come in. An aura hurts here (<see cref="ScriptOp.BattleAura"/>), and the
-    /// battle may end (<see cref="ScriptOp.BattleVanish"/>, <see cref="ScriptOp.BattleMerge"/>), when the round's end goes no further.
+    /// battle may end (<see cref="ScriptOp.BattleInterrupt"/>), when the round's end goes no further.
     /// About the battle's encounter flag.
     /// </summary>
     public const string RoundEnding = "round.ending";
@@ -106,15 +106,27 @@ public static class BattleEvents
     /// </summary>
     public const string AuraOverwhelming = "aura.overwhelming";
 
+    /// <summary>
+    /// The battle is leaving, however it ends (<see cref="ScriptOp.CheckOutcome"/> asks how): its last tick, everything it does but leave done
+    /// (a win's flags set and gold given, a loss faded), with its combatants still there, whose sheets a handler may read, as 1.0 gives
+    /// Alaron what the Shadow's gives him as they merge (<c>Combat.StateShadowMerge</c>, <c>0x800226F8</c>). Nothing more is played, so a member's
+    /// sheet may be raised (<see cref="ScriptOp.CharacterRaise"/>). After it the arena goes, and <c>battle.ended</c> is fired. About the battle's
+    /// encounter flag.
+    /// </summary>
+    public const string Ending = "battle.ending";
+
     /// <summary>Every one.</summary>
-    public static IReadOnlyList<string> All { get; } = [Started, RoundEnded, BlowLanding, CombatantDied, Won, Lost, Fled, Joining, RoundEnding, Touching, AuraOverwhelming];
+    public static IReadOnlyList<string> All { get; } =
+        [Started, RoundEnded, BlowLanding, CombatantDied, Won, Lost, Fled, Joining, RoundEnding, Touching, AuraOverwhelming, Ending];
 
     /// <summary>
     /// Why an op can't run on the event <paramref name="on"/>, for one that acts on what only some events are in the middle of
-    /// (<see cref="ScriptOp.OnlyOn"/>), or null: what validation says, and what firing warns of as it passes over it.
+    /// (<see cref="ScriptOp.OnlyOn"/>) or, inside a battle, only on some (<see cref="ScriptOp.InBattleOnlyOn"/>), or null: what validation says, and what firing warns of as it passes over it.
     /// </summary>
     public static string? Refuses(ScriptOp op, string? on)
     {
+        if (on is not null && op.InBattleOnlyOn is { } safe && All.Contains(on) && !safe.Contains(on))
+            return $"{op.Name} runs inside a battle only on {string.Join(" and ", safe)}, where nothing plays with the sheet, not on {on}.";
         if (op.OnlyOn is not { } only || on is not null && only.Contains(on))
             return null;
         return only.Count == All.Count && only.All(All.Contains)

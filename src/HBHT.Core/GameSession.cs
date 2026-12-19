@@ -1022,7 +1022,7 @@ public sealed class GameSession
             Send(new Transition.PostBattle(spoils));
             return;
         }
-        // Combat.StateShadowMerge returns game mode 0xE: the Shadow's cinematic, once the battle has gone, then trek where it began.
+        // Combat.StateShadowMerge returns game mode 0xE: the Shadow's cinematic, which a trigger carries, then trek where it began.
         if (takeover is not null && TakeOver(takeover, GameEvents.BattleEnded))
             return;
         if (_battleEnd == BattleOutcome.Lost)

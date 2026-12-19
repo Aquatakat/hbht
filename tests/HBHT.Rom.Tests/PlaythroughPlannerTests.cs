@@ -81,6 +81,12 @@ public sealed class PlaythroughPlannerTests(Na10Import fixture)
         Assert.NotEmpty(fights);
         Assert.All(fights, a => Assert.DoesNotContain(a.Effects, e => e is SetFlag { Flag: var f } && f == Flag(950)));
         Assert.DoesNotContain(Flag(950), CoverGoal.StaticTargets(Model, NewGame()));
+        // The merge is a way the triggers give, with nothing of the Shadow's in the planner: the Horn of Kynon the one that ends the battle asks
+        // for, 566 the Lua handler on battle.ending declares it writes, and 569 the cinematic on battle.ended sets.
+        var merge = Assert.Single(fights);
+        var horn = RecordId.Hex(RecordTypes.Item, 0x0D03);
+        Assert.Contains(new ItemIs(horn, true), merge.Requires);
+        Assert.Equal([new SetFlag(Flag(566), true), new SetFlag(Flag(569), true)], merge.Effects);
     }
 
     [Fact]
@@ -180,7 +186,7 @@ public sealed class PlaythroughPlannerTests(Na10Import fixture)
         Assert.True(pass.ReachesEnding);
         Assert.Equal(Model.Members.Keys.Select(k => k.ToString()).Order(), pass.Joinable.Select(k => k.ToString()).Order());
         Assert.True(pass.CanSet(Flag(601)));
-        // The merge with the Shadow (566, the boost's flag) comes from a battle with it while the party has the Horn of Kynon.
+        // The merge with the Shadow (566, which its handler sets) comes from a battle with it while the party has the Horn of Kynon.
         Assert.True(pass.CanSet(Flag(566)));
         // Members' died flags only the engine sets, as they die; the planner never plans a death.
         var died = pass.Unreachable.Single(u => u.Flag == Flag(613));

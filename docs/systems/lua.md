@@ -1,6 +1,6 @@
 # Lua (Phase 5)
 
-ADR 0008's fourth layer: a plugin's Lua, for what records, triggers and the engine's features can't say. A handler is a function in a plugin's `lua/` folder that a `lua` op calls. It runs to completion inside the headless core, in a sandbox and within a budget, and changes the game only through the ops a trigger runs. The base plugin has none: its one-offs are triggers over ops a handler can also ask for ([below](#the-base-plugin)), and Lua is for what triggers can't say.
+ADR 0008's fourth layer: a plugin's Lua, for what records, triggers and the engine's features can't say. A handler is a function in a plugin's `lua/` folder that a `lua` op calls. It runs to completion inside the headless core, in a sandbox and within a budget, and changes the game only through the ops a trigger runs. Lua is for what triggers can't say: the base plugin has one handler, what Alaron gains as the Shadow merges with him, and its other one-offs are triggers ([below](#the-base-plugin)).
 
 `LuaHost`, `LuaSandbox` and `LuaPattern` in `HBHT.Core.Lua`; `LuaFiles` in `HBHT.Plugins`, which compiles the files; `ScriptOp.Lua` in `HBHT.Plugins.Records`. The interpreter is [Lua-CSharp](https://github.com/nuskey8/Lua-CSharp) 0.5.8 (NuGet `LuaCSharp`, MIT, Lua 5.2, pure IL), pinned exactly in `HBHT.Plugins.csproj`. The research behind that choice is the gitignored `out/reports/lua-s0-interpreter.md`, with its spike beside it.
 
@@ -39,7 +39,7 @@ One table, made for the call:
 | `event` | The event's name, on a trigger |
 | `subject` | What the event is about, as an ID string (`aidyn:entity/0x026E`) |
 | `round` | The battle's round, on an event inside one |
-| `outcome` | How the battle ended (`Won`, `Lost`, `Spared`, `Fled`, `Vanished`, `Merged`), where the event says |
+| `outcome` | How the battle ended (`Won`, `Lost`, `Spared`, `Fled`, `Interrupted`), where the event says |
 | `side` | `Party` or `Enemies`, the side of the combatant the event is about: on `blow.landing` the struck, on `combatant.died` the dead; on `battle.lost`, `Party` where the leader's death lost it (the event is then about him), and none where the party fell |
 | `hitsTaken` | How many blows have hurt that combatant in this battle; on `blow.landing` those before this one |
 | `striker`, `strikerSide` | On `blow.landing`, the entity whose combatant struck, and its side |
@@ -53,7 +53,7 @@ Reading these isn't touching a record, and needs no declaration. `outcome` on `b
 
 ## The API
 
-The handler's environment has four tables besides the libraries. Each function is the op of the same name, so a trigger's author can read it. A read is a condition op's read; a write asks for the op.
+The handler's environment has five tables besides the libraries. Each write is the op of the same name, so a trigger's author can read it. `character`'s functions are [below](#characters), and the battle's ops after them.
 
 | Function | Op | |
 | --- | --- | --- |
@@ -72,13 +72,44 @@ The handler's environment has four tables besides the libraries. Each function i
 | `battle.hold(frames)` | `battle.hold` | on `battle.lost`: frames from 0 |
 | `battle.damage(n)` | `battle.damage` | on `blow.landing`: `n` from 1 to 255 |
 | `battle.keelOver()` | `battle.keelOver` | on `blow.landing` |
+| `battle.aura(entity [, squared])` | `battle.aura` | on `round.ending` |
+| `battle.interrupt([how])` | `battle.interrupt` | on `round.ending`, `combatant.touching` and `aura.overwhelming`: `how` a table of `text`, `frames` and `entity`, each optional |
+| `battle.seek(target)` | `battle.seek` | on `combatant.joining` |
 
 - **An ID is a string**, a full record ID of the type the function takes. A number, a malformed ID or one of another type is a Lua error at the caller's line.
 - **Lua 5.2's numbers are doubles.** A function that wants a whole number refuses one that isn't, and an amount out of the op's range (`LuaSandbox.IntegerArgument`, `LuaHost.Amount`).
-- **Where a handler can ask for an op is where the op can run** (`LuaHost.Ask`). The same `ScriptOp.Use` that validation holds a written op to holds an asked one, and the same events for the battle's ops (`ScriptOp.OnlyOn`, `BattleEvents.Refuses`). In a condition or a setup a handler only reads. In a node's effect it can't show a message, which is a trigger's op. On an event inside a battle it can ask only for what `OpUse.InBattle` marks, so not `party.takeItem`. `battle.*` runs only on an event inside a battle, `battle.victoryLine` only on `battle.won`, `battle.spare` and `battle.hold` only on `battle.lost`, and `battle.damage` and `battle.keelOver` only on `blow.landing`. A refused op is a Lua error at the line that asked, and the handler fails.
+- **Where a handler can ask for an op is where the op can run** (`LuaHost.Ask`). The same `ScriptOp.Use` that validation holds a written op to holds an asked one, and the same events for the battle's ops (`ScriptOp.OnlyOn`, `BattleEvents.Refuses`). In a condition or a setup a handler only reads. In a node's effect it can't show a message, which is a trigger's op. On an event inside a battle it can ask only for what `OpUse.InBattle` marks, so not `party.takeItem`. `battle.*` runs only on an event inside a battle, `battle.victoryLine` only on `battle.won`, `battle.spare` and `battle.hold` only on `battle.lost`, and `battle.damage` and `battle.keelOver` only on `blow.landing`. An op that also runs outside a battle may run on only some of the events inside one (`ScriptOp.InBattleOnlyOn`), as the `character` raises do. A refused op is a Lua error at the line that asked, and the handler fails.
 - **Writes return nothing.** What one does is settled as the op is carried out, so a handler that needs to know reads first: `if party.gold() >= 50 then party.takeGold(50) end`.
-- **The battle has nothing to read but the event.** A handler can't ask a combatant's hit points or whether the loss is spared, so the battle's ops need nothing of `Running`'s overlay; what it reads of a blow is the event's fields, which don't follow its own `battle.damage` (the next trigger's do). A read added later follows what the ops asked so far will do, as `party.gold()` does.
+- **What there is to read of the battle** is the event's fields and its combatants' sheets. The fields don't follow the handler's own ops: `damage` stays as it was after its `battle.damage` (the next trigger's has it). A read added later follows what the ops asked so far will do, as `party.gold()` and the `character` table do.
 - **A handler keeps nothing, so it counts nothing.** What a rule counts within a battle the battle counts for it: `hitsTaken`, which `check.hitsTaken` reads in a trigger. Across battles, a flag.
+
+### Characters
+
+The `character` table reads a sheet as it stands and raises what's on it, for a party member anywhere and for a combatant in the battle the event is in. `who` is an entity's ID, declared in the op's `reads`, or for a raise in its `writes`. A stat, skill or spell needs no declaring: it's a rule rather than a record the handler touches, and a handler that walks them can't know which it'll meet.
+
+| Function | Gives |
+| --- | --- |
+| `character.isPresent(who)` | true if they're in the party or the battle. Every other read of someone who isn't is an error |
+| `character.hp(who)`, `character.maxHp(who)` | hit points, as they stand and at most |
+| `character.stat(who, stat)`, `character.baseStat(who, stat)` | the modified value, which the rules read and `check.stat` gives, and the base, which the sheet shows |
+| `character.protection(who)` | their protection, with what they wear and what's on them |
+| `character.skills(who)` | a list of the skills they can learn, weapon skills and the shield among them, as IDs: the original's in its order, then mods' |
+| `character.skill(who, skill)`, `character.baseSkill(who, skill)` | the modified level and the base. The base is nil for a skill they can never learn |
+| `character.spells(who)` | a list of the spells they know, as IDs, in the order learnt |
+| `character.spell(who, spell)` | the level they know it at, 0 if they don't |
+
+| Function | Op | Does |
+| --- | --- | --- |
+| `character.raiseStat(who, stat, by)` | `character.raiseStat` | raises the base and, with it, the current and modified values |
+| `character.raiseSkill(who, skill, by)` | `character.raiseSkill` | raises the base level, and the modified with it. Nothing for a skill they can never learn |
+| `character.raiseSpell(who, spell, by)` | `character.raiseSpell` | raises a spell they know, or teaches one they don't, as though from level 0 |
+| `character.raiseProtection(who, by)` | `character.raiseProtection` | raises protection |
+
+- **A raise** stops at the thing's cap and never lowers it. `by` is a whole number from 0 to 255, and 0 does nothing, so a sum that comes to nothing needs no test. The op in JSON can take `to` in place of `by`; a handler reads and works out the difference. What each does to the sheet is in [characters](characters.md#what-raises-a-sheet).
+- **Whom it can raise, and where**: a party member, outside a battle or on `battle.ending`; on `combatant.joining`, the enemy joining and no one else. [Events](events.md#inside-a-battle) has why. Anyone else, or a member's Level, is an error at the line that asked.
+- **Its own raises are read back.** The first raise of someone copies their sheet's numbers (`Character.NumbersCopy`), and each is done to the copy by the code that will do it to the sheet (`Character.Raise`), so hit points, caps and a new spell's place in the list all follow.
+- **Where a battle has several of one entity**, the sheet read is the one the event is about, or on `blow.landing` the striker's; else the party member's; else the first still on the field in slot order (`Battle.SheetOf`).
+- **An ID no plugin has is an error**, not a 0, so a misspelt skill is found the first time.
 
 ### The battle's ops
 
@@ -92,10 +123,10 @@ What a trigger on an event inside a battle can ask of the battle itself ([events
 - **`battle.damage`** makes the blow about to land take, and show, so many hit points, with the line that says so in place of its own. The last asked for holds, and a trigger after reads it (`check.damage`, `event.damage`).
 - **`battle.keelOver`** keels the struck over, alive: Strength 0, unable to act, its fall played as the blow lands. Nothing gives its Strength back but a trigger, as the base plugin's `party.restoreStat` on the Goblin Ambush's `battle.ended` does.
 - **`battle.aura(entity, squared)`**, on `round.ending`, has the entity's aura (its record's `combat.aura`) hurt once the round's triggers have gone off, by the radius less the distance, squared if `squared` is true. A hurt that would fell someone fires `aura.overwhelming` after this firing returns, never inside it.
-- **`battle.vanish(entity, text, frames)`** and **`battle.merge(entity, into)`**, on `round.ending`, `combatant.touching` and `aura.overwhelming`, end the battle with the entity gone (`Vanished`) or merged into the party member `into` (`Merged`, its record's `combat.merge` given to him, so `into` is among the op's `writes`). The first asked for holds; the battle carries it out once the firing returns (`Battle.EndIfAsked`).
-- **`battle.raiseStat(stat, to)`** and **`battle.seek(target)`**, on `combatant.joining`, raise the joining enemy's base stat to `to` as training does, and set its AI to walk at `target`'s combatant. A stat is a rule, not a record a handler declares, so `stat` needs no `reads`.
+- **`battle.interrupt({ text =, frames =, entity = })`**, on `round.ending`, `combatant.touching` and `aura.overwhelming`, ends the battle with no winner, its outcome `Interrupted`. With `frames` the field is held so long, `text` shown, and fades out; with none it leaves at the next tick. `entity` is whose ending it is, if it's someone's. The first asked for holds; the battle carries it out once the firing returns (`Battle.EndIfAsked`). It isn't called `battle.end` because `end` is a word of Lua's, so a handler couldn't write it.
+- **`battle.seek(target)`**, on `combatant.joining`, sets the joining enemy's AI to walk at `target`'s combatant.
 
-The entities these take are declared as the others are: what's only read (the aura's or vanishing one's entity, the target sought) in `reads`, the member merged into in `writes`.
+The last three's entities are declared in `reads`, as they're named and not changed.
 
 ## All or nothing
 
@@ -103,7 +134,7 @@ A handler's ops are collected as it asks and **handed back when it returns**. On
 
 The other way, carrying out each op as it's asked and undoing them on a failure, was turned down. The ops don't undo cleanly: taking an item can destroy a worn one, with its bonuses and enchantment taken off (`Equipment.Remove`), and a flag write can bring the network up to date, adding journal entries and their notice. Collecting the ops is also what lets the caller carry them out through its own machinery, with its sounds and its message box, so an op from Lua is carried out exactly as a written one. The battle's ops work the same way: a heal or a spare is asked for, and carried out into the battle as the handler returns.
 
-**While it runs, a handler reads its own writes** (`LuaHost.Running`). A flag it set reads as set, gold it gave or took counts in `party.gold()`, and items it gave or took count in `party.hasItem` and `party.itemCount`. Each follows the op: taking more gold than there is takes none, a derived flag takes no write, and taking an item the party lacks takes nothing. What it can't see until it returns:
+**While it runs, a handler reads its own writes** (`LuaHost.Running`). A flag it set reads as set, gold it gave or took counts in `party.gold()`, items it gave or took count in `party.hasItem` and `party.itemCount`, and what it raised reads as raised ([characters](#characters)). Each follows the op: taking more gold than there is takes none, a derived flag takes no write, and taking an item the party lacks takes nothing. What it can't see until it returns:
 
 - A **derived flag** reads as the network had it when the handler began. The network comes up to date after the writes are carried out, as after a trigger's.
 - The flags an op sets **as a side effect**, such as a key item's held flag, and an add the bags have no room for, which counts while the handler runs and does nothing once it's carried out.
@@ -112,9 +143,9 @@ The other way, carrying out each op as it's asked and undoing them on a failure,
 
 ADR 0008 has a handler declare the IDs it touches, so the quest atlas sees what it reads and sets without reading its code. The declaration is **on the `lua` op**:
 
-- `reads`: flags and items it reads and doesn't change, and the entities it names without changing them, such as a held line's speaker.
-- `writes`: flags it sets or clears, items it gives or takes, and members it heals. A write may also be read.
-- Gold, the event's own fields and the leader that `battle.heal()` heals with no member need no declaring.
+- `reads`: flags and items it reads and doesn't change, and the entities whose sheets it reads or that it names without changing them, such as a held line's speaker.
+- `writes`: flags it sets or clears, items it gives or takes, and characters it heals or raises. A write may also be read.
+- Gold, the event's own fields, the leader that `battle.heal()` heals with no member, and stats, skills and spells need no declaring.
 
 It's on the op rather than the trigger or a file per plugin. That way each place that calls a handler says what it does there, the atlas puts the use on the trigger or script node that runs it, and a patch that adds a `lua` op to a base record brings its declaration with it.
 
@@ -133,7 +164,7 @@ It's on the op rather than the trigger or a file per plugin. That way each place
 | `table` | `concat insert pack remove sort unpack` |
 | `math` | `abs acos asin atan atan2 ceil cos cosh deg exp floor fmod frexp huge ldexp log max min modf pi pow rad random sin sinh sqrt tan tanh` |
 | `bit32` | all twelve |
-| API | `flag`, `party`, `message`, `battle` |
+| API | `flag`, `party`, `character`, `message`, `battle` |
 
 - **Left out**: `io`, `os`, `debug`, `package`, `require`, `load`, `loadstring`, `loadfile`, `dofile`, `collectgarbage`, `string.dump`, `math.randomseed`, the global `unpack`, `_G`, and the coroutine library. A coroutine starts a fresh instruction count, and a handler can't wait anyway.
 - **Read-only**: a proxy's `__newindex` refuses, its metatable is hidden (so `setmetatable` refuses), `rawset` refuses a proxy, and `__pairs` walks the library without handing out the table. The string metatable is hidden too, and its `__index` is the string library as allowed, so `('x'):find(...)` reaches the budgeted `find` and nothing else.
@@ -178,7 +209,17 @@ The bot's threads, the tapes and saves need the same handler to do the same ever
 
 ## The base plugin
 
-The base plugin has no Lua (ADR 0008). The Goblin Ambush's heal, quiet win and spared loss, which 1.0 keys by its encounter flag, 978, are four triggers about the flag that write the battle's ops in their `do` ([events](events.md#the-base-plugins)), and its one branch, the line held only where the party fell, is a condition: `check.subjectSide` `Party` between 0 and 0. Its hold on Alaron is two triggers on `blow.landing` about him, under the flag (`check.encounter`): `battle.damage` 1 on every blow, and `battle.keelOver` where `check.hitsTaken` is 1, the second. 1.0's count down from 2 in a byte became the battle's count of hits, which any mod's rule reads, rather than a counter a handler would have to keep somewhere that outlives the battle. The Shadow's rules are triggers too: its aura, touch and merge are features of its entity, and eight triggers about it on `combatant.joining`, `round.ending`, `combatant.touching` and `aura.overwhelming`, over `check.item` the Horn of Kynon, ask the battle for the rest ([combat](combat.md#how-the-port-carries-the-shadow)); the merge's boost is numbers on the entity, not logic, so it needed no handler. Should a base one-off ever need a handler, the importer's code that copied a committed Lua file into `aidyn.base/lua/` with Unix line ends is in git (commit `1d04e93a`).
+The base plugin has one handler, `lua/shadow-merge.lua`: what Alaron gains as the Shadow merges with him (`Combat.MergeShadow`, `0x800675C0`, [combat](combat.md#the-special-battles)). It walks the Shadow's skills and spells and raises each of his by the difference, which no trigger can say. It's the port's own code, committed as `src/HBHT.Rom/Import/Lua/shadow-merge.lua`, embedded in `HBHT.Rom`, and copied by the importer with Unix line ends (`ImportContext.WriteLua`). It takes no ROM text through `args`: text handed to a port-written handler is a sign the logic belongs in a trigger.
+
+**Where it runs is what makes it right.** 1.0 gives the boost on state 17's first frame, from the Shadow's sheet as it stands, and the battle leaves on the same frame. It could hang in three places:
+
+- The events whose triggers end the battle (`combatant.touching`, `aura.overwhelming`) are a tick too early, and an ending asked for there may not be the one that holds.
+- `battle.ended` is too late: the combatants have gone, and trigger 13, the Shadow's cinematic, takes over and ends the firing before any later trigger.
+- **`battle.ending`** is fired as the battle leaves, on that frame, with every combatant there and nothing more to be played, so a member may be raised. That's where it is, with the conditions `check.outcome` `Interrupted`, `check.enemy` the Shadow and `check.item` the Horn of Kynon.
+
+The handler sets flag 566, and the cinematic's trigger on `battle.ended` asks for it: an interrupted battle with 566 set and 569, the cinematic's done flag, still clear is the one they merged in.
+
+The rest of the base's one-offs are triggers ([events](events.md#the-base-plugins)). The Goblin Ambush's six, about encounter flag 978, write the battle's ops in their `do`. Its one branch, the line held only where the party fell, is a condition, `check.subjectSide` `Party` between 0 and 0, and 1.0's count down from 2 in a byte became the battle's count of hits, which any mod's rule reads. The Shadow's other eight are over features of its entity and `check.item` the Horn ([combat](combat.md#how-the-port-carries-the-shadow)).
 
 What stays a record: `battleRules.flee`, which isn't a one-off. It's all `battleRules` holds now; a record of one field could be flattened to a `flee` on the script and the party object, but that's a format change of its own for every source, not this one's.
 
@@ -193,11 +234,13 @@ The port's, not the original's (it has no Lua), and the user's to revisit:
 - `math.random` on a stream of its own.
 - The .NET number spellings.
 - The base game's one-offs as triggers over the battle's ops rather than as features of the records, with Lua kept for what triggers can't say (ADR 0008).
+- A character's raises refused in the middle of a battle.
 
 ## What's left
 
 - **The VM's `..` has no cap.** `s = s .. s` forty times builds a 2 GB string in about 160 instructions, far fewer than the hook's 1,000, so neither the budget nor the guard sees it before .NET's `OutOfMemoryException`. The interpreter turns that into a Lua error and the state survives, but the process has reached 2 GB on the way, which inside Godot could take the game down. A loop of `..` over long strings is caught by the memory guard. The fix is upstream, in Lua-CSharp's `LuaVirtualMachine`: the `CONCAT` opcode's string path (`ConcatStrings` in `Runtime/LuaVirtualMachine.cs`) sums its operands' lengths and allocates with no check. A limit there, the total checked before the allocation against a maximum string length the `LuaPlatform` carries and raised as a Lua error, would let the host cap `..` as it caps `rep`. The same maximum in `string.rep`, `table.concat`, `gsub` and `format` would remove the host's own caps. A second upstream change would remove `LuaPattern`: the matcher charging the hook's count, or a step callback. Neither has been raised upstream; that's the user's call.
-- **Reads of the battle** (a combatant's hit points, whether a loss is spared, who an aura would fell) come when a handler needs one. With the Shadow's rule out of the data (Dec 17, 2026), no battle one-off is left; the flee rules stay `battleRules.flee`: it's a general rule, which the bosses carry on their entities too and any mod's boss would, not a one-off.
+- **Reads of the battle** past its combatants' sheets (whether a loss is spared, who stands, who an aura would fell) come when a handler needs one. The flee rules stay `battleRules.flee`: a general rule, which the bosses carry on their entities too and any mod's boss would.
+- **The raises and `battle.heal` are the only writes to a sheet.** Nothing lowers a stat, takes a spell away or touches experience and gear from Lua; `party.addExperience` and `party.restoreStat` are a trigger's. They come when a handler needs one.
 - **A spell's `lua` effect** (`LuaEffect`, [magic](magic.md)) still loads and does nothing. It needs the battle API's targets first.
 - **Ops that take over** (`cinematic.play`, `script.start`, `credits.roll`, `game.over`, `trek.returnTo`) aren't in the API. Carried out in a trigger's `do` loop, they'd take over as a written one does; they wait for a handler that needs one.
 - **A plugin's Lua in more than one file**: there's no `require`. A loader over the plugin's own `lua/` folder, with each module run fresh per call as the file is, is the natural shape.

@@ -120,7 +120,7 @@ internal sealed class LuaSandbox
     private long _used, _allocatedAtStart;
 
     /// <param name="random">The stream <c>math.random</c> draws on.</param>
-    /// <param name="api">The host's tables, by name (<c>flag</c>, <c>party</c>, <c>message</c>, <c>battle</c>), which a handler reaches read-only.</param>
+    /// <param name="api">The host's tables, by name (<c>flag</c>, <c>party</c>, <c>character</c>, <c>message</c>, <c>battle</c>), which a handler reaches read-only.</param>
     public LuaSandbox(Lcg random, IReadOnlyDictionary<string, LuaTable> api)
     {
         _random = random;

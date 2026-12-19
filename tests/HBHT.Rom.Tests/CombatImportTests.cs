@@ -237,7 +237,7 @@ public sealed class CombatImportTests(Na10Import fixture)
         Assert.All(Set.All<ChunkRecord>().SelectMany(c => c.Objects).OfType<EncounterObject>(), e => Assert.Null(e.BattleRules));
         // The rest is the base plugin's triggers on its battle's events about its flag (docs/systems/events.md#the-base-plugins), by the
         // battle's ops: the heal, the quiet win, the spared loss held 120 frames and waking at 6:00, and where the party fell rather than the
-        // leader died (the event about no party member), the combat strings' 0x74 under Alaron's portrait. The base plugin has no Lua.
+        // leader died (the event about no party member), the combat strings' 0x74 under Alaron's portrait.
         var ops = Set.All<TriggerRecord>(RecordTypes.Trigger).Where(t => t.Subject == script.Won && t.On != "battle.ended")
             .Select(t => (t.On, t.If, t.Do)).ToList();
         Assert.Equal(4, ops.Count);
@@ -253,10 +253,10 @@ public sealed class CombatImportTests(Na10Import fixture)
         Assert.Equal(alaron, line.Speaker);
         Assert.False(string.IsNullOrEmpty(line.Text));
         // Combatant.ShadowFightTrick holds Alaron to 1 a hit in its battle, and the second keels him over: two triggers on blow.landing about
-        // him, under the ambush's flag, after the four above and before the Shadow's eight, so no trigger's number moved.
+        // him, under the ambush's flag, after the four above and before the Shadow's nine, so no trigger's number moved.
         var all = Set.All<TriggerRecord>(RecordTypes.Trigger).OrderBy(t => int.Parse(t.Id.Key, System.Globalization.CultureInfo.InvariantCulture)).ToList();
         var inAmbush = new ScriptOp.CheckEncounter(script.Won!.Value);
-        const int shadows = 8;
+        const int shadows = 9;
         Assert.Equal((BattleEvents.BlowLanding, (RecordId?)alaron), (all[^(shadows + 2)].On, all[^(shadows + 2)].Subject));
         Assert.Equal<ScriptOp>([inAmbush], all[^(shadows + 2)].If!);
         Assert.Equal<ScriptOp>([new ScriptOp.BattleDamage(1)], all[^(shadows + 2)].Do);
@@ -264,12 +264,11 @@ public sealed class CombatImportTests(Na10Import fixture)
         Assert.Equal<ScriptOp>([inAmbush, new ScriptOp.CheckHitsTaken { Between = new ScriptRange(1, 1) }], all[^(shadows + 1)].If!);
         Assert.Equal<ScriptOp>([new ScriptOp.BattleKeelOver()], all[^(shadows + 1)].Do);
         Assert.Equal(BattleEvents.Lost, all[^(shadows + 3)].On);
-        Assert.All(all[^shadows..], t => Assert.Contains(t.On, (string[])[BattleEvents.Joining, BattleEvents.RoundEnding, BattleEvents.Touching, BattleEvents.AuraOverwhelming]));
-        Assert.False(Directory.Exists(Path.Combine(Set.Plugins.Single(p => p.Manifest.Id == "aidyn").Directory, "lua")));
+        Assert.All(all[^shadows..], t => Assert.Contains(t.On, (string[])[BattleEvents.Joining, BattleEvents.RoundEnding, BattleEvents.Touching, BattleEvents.AuraOverwhelming, BattleEvents.Ending]));
     }
 
     [Fact]
-    public void TheShadowsAuraTouchAndMergeAreItsEntitysAndItsRulesAreTriggersAfterEveryOther()
+    public void TheShadowsAuraAndTouchAreItsEntitysAndItsRulesAreTriggersAfterEveryOtherTheMergesALuaHandler()
     {
         var shadowId = RecordId.Hex(RecordTypes.Entity, 0x0226);
         var shadow = Set.Get<EntityRecord>(shadowId);
@@ -280,25 +279,22 @@ public sealed class CombatImportTests(Na10Import fixture)
         Assert.Equal((10f, "%s caught in the vortex of the Shadow"), (combat.Aura!.Radius, combat.Aura.Says));
         Assert.Equal([EntityCategory.Chaos], combat.Aura.Harms!.NotCategories);
         Assert.Equal(new Touch(alaron, 0.5f), combat.Touches);
-        // No other entity has any of the three.
-        Assert.Equal([shadowId], Entities.Where(e => e.Combat is { } c && (c.Aura is not null || c.Touches is not null || c.Merge is not null)).Select(e => e.Id));
-        // The merge's boost (Combat.MergeShadow).
-        var boost = combat.Merge!;
-        Assert.Equal((5, 2, 10, RecordId.Decimal(RecordTypes.Flag, 566)), (boost.Protection, boost.Least, boost.SpellCap, boost.Merged));
-        Assert.Equal([("4", 6), ("0", 3), ("1", 3), ("3", 3), ("5", 10)], boost.Stats.Select(g => (g.Stat.Key, g.Amount)));
+        // No other entity has either.
+        Assert.Equal([shadowId], Entities.Where(e => e.Combat is { } c && (c.Aura is not null || c.Touches is not null)).Select(e => e.Id));
 
-        // Its rules are the last eight triggers, about the Horn of Kynon.
+        // Its rules are the last nine triggers, about the Horn of Kynon.
         var horn = Set.All<ItemRecord>(RecordTypes.Item).Single(i => i.Name == "Horn of Kynon").Id;
         var carried = new ScriptOp.CheckItem(horn);
         var notCarried = new ScriptOp.CheckItem(horn) { Between = new ScriptRange(0, 0) };
         var standing = new ScriptOp.CheckEnemy(shadowId) { Between = new ScriptRange(1) };
-        var vanish = new ScriptOp.BattleVanish(shadowId, "The Shadow dissipates", 60);
-        var merge = new ScriptOp.BattleMerge(shadowId, alaron);
+        var vanish = new ScriptOp.BattleInterrupt { Text = "The Shadow dissipates", Frames = 60, Entity = shadowId };
+        var merge = new ScriptOp.BattleInterrupt { Entity = shadowId };
+        var flag = RecordId.Decimal(RecordTypes.Flag, 566);
         var all = Set.All<TriggerRecord>(RecordTypes.Trigger).OrderBy(t => int.Parse(t.Id.Key, System.Globalization.CultureInfo.InvariantCulture)).ToList();
-        var rules = all[^8..].Select(t => (t.On, t.Subject, If: t.If ?? [], t.Do)).ToList();
+        var rules = all[^9..].Select(t => (t.On, t.Subject, If: t.If ?? [], t.Do)).ToList();
         (string, RecordId?, IReadOnlyList<ScriptOp>, IReadOnlyList<ScriptOp>)[] expected =
         [
-            (BattleEvents.Joining, shadowId, [carried], [new ScriptOp.BattleRaiseStat(RecordId.Decimal(RecordTypes.Stat, 2), 30), new ScriptOp.BattleSeek(alaron)]),
+            (BattleEvents.Joining, shadowId, [carried], [new ScriptOp.CharacterRaiseStat(RecordId.Decimal(RecordTypes.Stat, 2)) { To = 30 }, new ScriptOp.BattleSeek(alaron)]),
             (BattleEvents.RoundEnding, null, [standing, notCarried, new ScriptOp.CheckRound { Between = new ScriptRange(5) }], [vanish]),
             (BattleEvents.RoundEnding, null, [standing, carried], [new ScriptOp.BattleAura(shadowId)]),
             (BattleEvents.RoundEnding, null, [standing, notCarried, new ScriptOp.CheckRound { Between = new ScriptRange(1, 4) }], [new ScriptOp.BattleAura(shadowId, Squared: true)]),
@@ -307,6 +303,19 @@ public sealed class CombatImportTests(Na10Import fixture)
             (BattleEvents.AuraOverwhelming, shadowId, [carried], [merge]),
             (BattleEvents.AuraOverwhelming, shadowId, [notCarried], [vanish]),
         ];
+        // The ninth gives Alaron what the merge does, the base plugin's one Lua handler, which says what it touches.
+        var gives = rules[^1];
+        rules.RemoveAt(rules.Count - 1);
+        Assert.Equal((BattleEvents.Ending, (RecordId?)null), (gives.On, gives.Subject));
+        Assert.Equal<ScriptOp>([new ScriptOp.CheckOutcome(BattleOutcome.Interrupted), standing, carried], gives.If);
+        var lua = Assert.IsType<ScriptOp.Lua>(Assert.Single(gives.Do));
+        Assert.Equal(("aidyn:shadow-merge.lua", "merge", null), (lua.File, lua.Handler, lua.Args));
+        Assert.Equal([shadowId], lua.Reads!);
+        Assert.Equal([alaron, flag], lua.Writes!);
+        Assert.Null(Set.Lua.Get(lua.File).Problem);
+        // Copied from the port's own file with Unix line ends, whatever the checkout's.
+        var copied = Assert.Single(Directory.GetFiles(Path.Combine(Set.Plugins.Single(p => p.Manifest.Id == "aidyn").Directory, "lua")));
+        Assert.DoesNotContain('\r', File.ReadAllText(copied));
         Assert.Equal(expected.Length, rules.Count);
         for (var i = 0; i < expected.Length; i++)
         {
@@ -315,11 +324,13 @@ public sealed class CombatImportTests(Na10Import fixture)
             Assert.Equal(expected[i].Item4, rules[i].Do);
         }
 
-        // A merge plays its cinematic, a trigger on battle.ended about any battle.
+        // A merge plays its cinematic, a trigger on battle.ended about any battle: one interrupted with the merge's flag set, the cinematic not seen.
         var merged = Assert.Single(Set.All<TriggerRecord>(RecordTypes.Trigger), t => t.On == "battle.ended" && t.Subject is null);
-        Assert.Equal<ScriptOp>([new ScriptOp.CheckOutcome(BattleOutcome.Merged)], merged.If!);
         var cinematic = Assert.IsType<ScriptOp.CinematicPlay>(Assert.Single(merged.Do)).Cinematic;
-        Assert.Equal(RecordId.Decimal(RecordTypes.Flag, 569), Set.Get<CinematicRecord>(cinematic).Done);
+        var seen = RecordId.Decimal(RecordTypes.Flag, 569);
+        Assert.Equal(seen, Set.Get<CinematicRecord>(cinematic).Done);
+        Assert.Equal<ScriptOp>([new ScriptOp.CheckOutcome(BattleOutcome.Interrupted), new ScriptOp.CheckFlag(flag),
+            new ScriptOp.CheckFlag(seen) { Between = new ScriptRange(0, 0) }], merged.If!);
     }
 
     [Fact]

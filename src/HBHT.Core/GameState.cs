@@ -435,6 +435,10 @@ public sealed class GameState : IScriptWorld
 
     int IScriptWorld.MemberStat(RecordId? member, RecordId stat) => member is { } m && Stat.TryOf(stat) is { } s ? Party.MemberStat(m, s) : 0;
 
+    Character? IScriptWorld.Member(RecordId? entity) => entity is { } who ? Party.Get(who) : Party.Leader;
+
+    SpellRecord? IScriptWorld.Spell(RecordId spell) => Plugins.TryGet<SpellRecord>(spell);
+
     int IScriptWorld.PartySize => Party.Count;
 
     string? IScriptWorld.PlayerName => PlayerName;

@@ -48,6 +48,16 @@ public sealed class CharacterSkills
             _modified[i] = (sbyte)modified[i];
     }
 
+    private CharacterSkills(CharacterSkills other)
+    {
+        _rules = other._rules;
+        _base = [.. other._base];
+        _modified = [.. other._modified];
+    }
+
+    /// <summary>The same levels, which change apart from these.</summary>
+    public CharacterSkills Copy() => new(this);
+
     // A skill no plugin has is −1: it can't be learnt, reads as 0, and nothing changes it.
     private int At(SkillId skill) => _rules.IndexOf(skill);
 

@@ -181,7 +181,7 @@ public sealed partial class Combatant
     public int HitsTaken { get; internal set; }
 
     /// <summary>
-    /// The round ends its aura has hurt at (<c>battle.aura</c>), which a vanish's hold is counted from (<c>battle.vanish</c>; 1.0's Shadow's
+    /// The round ends its aura has hurt at (<c>battle.aura</c>), which its ending's hold is counted from (<c>battle.interrupt</c>; 1.0's Shadow's
     /// <c>+0x52C8</c>, which counts both).
     /// </summary>
     public int AuraRounds { get; internal set; }

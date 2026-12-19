@@ -798,6 +798,8 @@ public partial class ScriptPanel : VBoxContainer
         public int WorldNumber(WorldValue value) => World.WorldNumber(value);
         public bool OnTerrain(RecordId terrain) => World.OnTerrain(terrain);
         public int MemberStat(RecordId? member, RecordId stat) => World.MemberStat(member, stat);
+        public Character? Member(RecordId? entity) => World.Member(entity);
+        public SpellRecord? Spell(RecordId spell) => World.Spell(spell);
         public bool TryRecall(Memory memory, out int value) => World.TryRecall(memory, out value);
         public void Remember(Memory memory, int value) => World.Remember(memory, value);
         public bool RemembersSkillCheck(RecordId skill) => World.RemembersSkillCheck(skill);

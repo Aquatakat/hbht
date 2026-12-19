@@ -54,7 +54,7 @@ public sealed class LuaGameTests(Na10Import fixture) : IDisposable
         var heard = Load($"[{flags}, {triggers}]", ("listen.lua", """
             local names = {}
             for i, e in ipairs({ 'battle.started', 'round.ended', 'blow.landing', 'combatant.died', 'battle.won', 'battle.lost', 'battle.fled',
-              'combatant.joining', 'round.ending', 'combatant.touching', 'aura.overwhelming' }) do names[e] = i - 1 end
+              'combatant.joining', 'round.ending', 'combatant.touching', 'aura.overwhelming', 'battle.ending' }) do names[e] = i - 1 end
             function heard(e)
               local said = string.format('%s %s %s', e.event, tostring(e.round), e.subject or '-')
               if said:find('round') and math.random(6) > 9 then error('never') end

@@ -44,7 +44,17 @@ internal static class TriggerImporter
         ctx.WriteRecords("triggers.json",
             BuildTriggers(ctx.Engine, WorldImporter.FirstScriptObject(ctx.Chunks, ctx.Archive, OpeningMap, OpeningScript), messages, chunks, cheats,
                 CombatImporter.SparedLine(ctx.Db), CombatImporter.CombatLine(ctx.Db, CombatImporter.DissipatesLine)));
+        ctx.WriteLua(ShadowMergeLua);
     }
+
+    /// <summary>What Alaron gains as the Shadow merges with him (<c>Import/Lua/shadow-merge.lua</c>), the port's own code, which a trigger on <c>battle.ending</c> calls.</summary>
+    internal const string ShadowMergeLua = "shadow-merge.lua";
+
+    /// <summary>
+    /// The flag the merge sets (<c>Combat.MergeShadow</c>, <c>0x800675C0</c>), and the done flag of the Shadow's cinematic, which 1.0 plays as the
+    /// merged battle ends: the first set and the second still clear is the battle they merged in.
+    /// </summary>
+    internal const int MergedFlag = 566, ShadowCinematicDone = 569;
 
     /// <summary>What the triggers on the help and the notice show.</summary>
     internal sealed record Messages(string FirstSpell, string FirstPotion, string JournalEntry);
@@ -102,7 +112,9 @@ internal static class TriggerImporter
             new ScriptOp.TrekReturnTo(MapImporter.ChunkId(MapSet.MiscInteriors, 5, 3), CombatImporter.OrianasHut, CombatImporter.OrianasHutHeading),
             new ScriptOp.PartyHeal(alaron),
         ]));
-        triggers.Add(("battle.ended", null, [new ScriptOp.CheckOutcome(BattleOutcome.Merged)], [new ScriptOp.CinematicPlay(cinematic(Shadow))]));
+        triggers.Add(("battle.ended", null,
+            [new ScriptOp.CheckOutcome(BattleOutcome.Interrupted), new ScriptOp.CheckFlag(DbRecordIds.Flag(MergedFlag)), clear(ShadowCinematicDone)],
+            [new ScriptOp.CinematicPlay(cinematic(Shadow))]));
         // dialoug_ref_obj_func (0x80004b0c): as the party camps, with the check flag set, the first script object in the player's chunk,
         // in its map's order, whose flag A is one of the camp scenes' (Camp_CheckDialougFlags) and holds starts, however far it is.
         var scenes = tables.CampDialogueFlags.Select(f => DbRecordIds.Flag(f)).ToHashSet();
@@ -178,14 +190,16 @@ internal static class TriggerImporter
     /// <summary>
     /// The Shadow's rules, which 1.0 keys by its slot in any battle it's in and the Horn of Kynon (<c>Combat.PartyHasHorn</c>,
     /// <c>0x80023AA4</c>, tested afresh at each use; the triggers test it at each event, the same while nothing gives or takes it
-    /// mid-battle), as triggers on the battle's events over its entity's aura, touch and merge (<see cref="CombatImporter.ShadowAura"/>).
+    /// mid-battle), as triggers on the battle's events over its entity's aura and touch (<see cref="CombatImporter.ShadowAura"/>).
     /// With the Horn, as it joins: its base Dexterity raised to 30 (<c>Combatant.Init</c>, <c>0x8005EAE0</c>), and its walk set at Alaron
     /// (<c>EnemyAI.RunStyle</c>, <c>0x80059628</c>). At each round's end while it stands (<c>Combat.ShadowAura</c>, <c>0x80023AD0</c>, first
     /// in <c>TurnOrder.EndRound</c>): without the Horn, after four round ends it vanishes at the fifth (the count's <c>sltiu v1, 4</c>, which
     /// only counts while the Horn isn't carried), and before then its aura hurts squared; with it, its aura hurts. Its body touching
     /// Alaron's (<c>Combat.CheckShadowMerge</c>, <c>0x80023884</c>) and its aura about to fell someone both end the battle
     /// (<c>Combat.ShadowDissipates</c>, <c>0x800239B4</c>): with the Horn it merges into him (state 17), without it vanishes (state 29),
-    /// <paramref name="dissipates"/> shown and the field held to the 60th frame. The cinematic after a merge is trigger 13's.
+    /// <paramref name="dissipates"/> shown and the field held to the 60th frame. Last, what Alaron gains by the merge from the Shadow's sheet
+    /// (<c>Combat.MergeShadow</c>, <c>0x800675C0</c>, on state 17's first frame): the handler in <see cref="ShadowMergeLua"/>, on
+    /// <c>battle.ending</c>, fired on that frame as the battle leaves. The cinematic after a merge is trigger 13's.
     /// </summary>
     internal static IEnumerable<(string On, RecordId? Subject, IReadOnlyList<ScriptOp>? If, IReadOnlyList<ScriptOp> Do)> ShadowRules(EngineTables tables, string dissipates)
     {
@@ -195,11 +209,11 @@ internal static class TriggerImporter
         var carried = new ScriptOp.CheckItem(horn);
         var notCarried = new ScriptOp.CheckItem(horn) { Between = new ScriptRange(0, 0) };
         var standing = new ScriptOp.CheckEnemy(shadow) { Between = new ScriptRange(1) };
-        var vanish = new ScriptOp.BattleVanish(shadow, dissipates, CombatImporter.ShadowVanishFrames);
-        var merge = new ScriptOp.BattleMerge(shadow, alaron);
+        var vanish = new ScriptOp.BattleInterrupt { Text = dissipates, Frames = CombatImporter.ShadowVanishFrames, Entity = shadow };
+        var merge = new ScriptOp.BattleInterrupt { Entity = shadow };
         var rounds = CombatImporter.ShadowVanishRounds;
         yield return (BattleEvents.Joining, shadow, [carried],
-            [new ScriptOp.BattleRaiseStat(RecordId.Decimal(RecordTypes.Stat, Dexterity), CombatImporter.ShadowDexterity), new ScriptOp.BattleSeek(alaron)]);
+            [new ScriptOp.CharacterRaiseStat(RecordId.Decimal(RecordTypes.Stat, Dexterity)) { To = CombatImporter.ShadowDexterity }, new ScriptOp.BattleSeek(alaron)]);
         yield return (BattleEvents.RoundEnding, null, [standing, notCarried, new ScriptOp.CheckRound { Between = new ScriptRange(rounds + 1) }], [vanish]);
         yield return (BattleEvents.RoundEnding, null, [standing, carried], [new ScriptOp.BattleAura(shadow)]);
         yield return (BattleEvents.RoundEnding, null, [standing, notCarried, new ScriptOp.CheckRound { Between = new ScriptRange(1, rounds) }],
@@ -208,6 +222,8 @@ internal static class TriggerImporter
         yield return (BattleEvents.Touching, shadow, [notCarried], [vanish]);
         yield return (BattleEvents.AuraOverwhelming, shadow, [carried], [merge]);
         yield return (BattleEvents.AuraOverwhelming, shadow, [notCarried], [vanish]);
+        yield return (BattleEvents.Ending, null, [new ScriptOp.CheckOutcome(BattleOutcome.Interrupted), standing, carried],
+            [new ScriptOp.Lua($"{RecordId.BaseNamespace}:{ShadowMergeLua}", "merge") { Reads = [shadow], Writes = [alaron, DbRecordIds.Flag(MergedFlag)] }]);
     }
 
     /// <summary>Dexterity's stat record, which the Shadow is made quick in with the Horn.</summary>
