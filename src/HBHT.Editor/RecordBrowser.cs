@@ -20,7 +20,8 @@ namespace HBHT.Editor;
 /// </remarks>
 public partial class RecordBrowser : Control
 {
-    private const string Preview = "Preview", Fields = "Fields", UsedBy = "Used by", Atlas = "Atlas";
+    private const string Preview = "Preview", Fields = "Fields", UsedBy = "Used by", Atlas = "Atlas", Problems = "Problems";
+    private const int ProblemsTab = 4;
 
     private readonly Button _back = new() { Text = "◀", TooltipText = "Back (Alt+Left)", Disabled = true };
     private readonly Button _forward = new() { Text = "▶", TooltipText = "Forward (Alt+Right)", Disabled = true };
@@ -41,6 +42,7 @@ public partial class RecordBrowser : Control
     private readonly RecordFieldsView _fields = new() { Name = Fields };
     private readonly Tree _usedBy = new() { Name = UsedBy };
     private readonly AtlasView _atlas = new() { Name = Atlas };
+    private readonly ProblemsView _problems = new() { Name = Problems };
     private readonly ModelView _model = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
     private readonly MapSetView _map = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
     private readonly Dictionary<RecordId, TreeItem> _rows = [];
@@ -95,10 +97,14 @@ public partial class RecordBrowser : Control
     /// <summary>The map set preview, for scripted screenshots.</summary>
     public MapSetView Map => _map;
 
-    /// <summary>Shows the Preview, Fields, Used by or Atlas tab.</summary>
-    public void SelectTab(string tab) => _tabs.CurrentTab = tab.ToLowerInvariant() switch { "fields" => 1, "used-by" => 2, "atlas" => 3, _ => 0 };
+    /// <summary>Shows the Preview, Fields, Used by, Atlas or Problems tab.</summary>
+    public void SelectTab(string tab) =>
+        _tabs.CurrentTab = tab.ToLowerInvariant() switch { "fields" => 1, "used-by" => 2, "atlas" => 3, "problems" => ProblemsTab, _ => 0 };
 
-    /// <summary>Loads the plugins in a folder, as the runtime does: <c>aidyn.base</c> first, then the rest in <see cref="PluginSet.LoadOrder"/>.</summary>
+    /// <summary>
+    /// Loads the plugins in a folder, <c>aidyn.base</c> first, in the order the runtime does. Where the runtime refuses a mod with mistakes in it,
+    /// this shows everything that could be loaded, and lists what's wrong on the Problems tab.
+    /// </summary>
     public async Task LoadAsync(string pluginsDirectory)
     {
         _pluginsDirectory = pluginsDirectory;
@@ -107,6 +113,7 @@ public partial class RecordBrowser : Control
         _models?.Dispose();
         _models = null;
         _quests = null;
+        ShowProblems(null);
         _current = null;
         _history.Clear();
         _position = -1;
@@ -127,21 +134,24 @@ public partial class RecordBrowser : Control
 
         _status.Text = $"Loading {pluginsDirectory}…";
         var generation = ++_generation;
-        var (catalog, quests, game, rules, items, report) = await Task.Run(() =>
+        var (catalog, quests, game, gameNote, rules, items, report) = await Task.Run(() =>
         {
-            var plugins = PluginSet.LoadInstalled(pluginsDirectory);
-            // The game refuses a set with a record it can't read; the editor shows the report and loads anyway, to fix it by.
+            var plugins = PluginSet.LoadInstalledWithProblems(pluginsDirectory);
             var report = plugins.Validate();
-            EditorGame? game = null;
+            var (game, gameNote) = EditorGame.Over(plugins, report);
+            // The characters and items the pages try things with are the game's own.
+            var played = game?.Plugins ?? plugins;
+            QuestIndex? quests = null;
             try
             {
-                game = new EditorGame(plugins);
+                quests = QuestIndex.Build(plugins);
             }
-            catch (Exception e) when (e is InvalidOperationException or InvalidDataException or KeyNotFoundException or ArgumentException)
+            catch (Exception e) when (!report.IsClean)
             {
-                GD.PrintErr($"No game: {e.Message}");
+                // The atlas is a view over the records: a mod's mistake it can't take costs the atlas, not the editor.
+                GD.PrintErr($"No atlas: {e}");
             }
-            return (PluginCatalog.Build(plugins), QuestIndex.Build(plugins), game, EditorCharacters.Rules(plugins), EditorCharacters.Items(plugins), report);
+            return (PluginCatalog.Build(plugins), quests, game, gameNote, EditorCharacters.Rules(played), EditorCharacters.Items(played), report);
         });
         if (generation != _generation)
             return;
@@ -160,7 +170,28 @@ public partial class RecordBrowser : Control
         for (var i = 0; i < _typeNames.Count; i++)
             _types.AddItem($"{_typeNames[i]} ({catalog.Entries.Count(e => e.Id.Type == _typeNames[i]):N0})", i + 1);
         Populate();
-        ShowNothing(report.IsClean ? Welcome(catalog) : $"{report.Describe(limit: 12)}\nThe game refuses to load these; the editor shows them as they are.\n{Welcome(catalog)}");
+        ShowProblems(report);
+        List<string> lines = [];
+        if (!report.IsClean)
+        {
+            lines.Add($"{report.Count:N0} {(report.Count == 1 ? "problem" : "problems")} in the plugins, on the Problems tab. The game refuses to load them; the editor shows what it could load.");
+            // A tab picked on the command line stays.
+            if (_tabs.CurrentTab == 0)
+                _tabs.CurrentTab = ProblemsTab;
+        }
+        if (gameNote is not null)
+            lines.Add(gameNote);
+        ShowNothing(string.Join('\n', [.. lines, Welcome(catalog)]));
+    }
+
+    /// <summary>Lists what's wrong with the plugins on the Problems tab, which shows only when something is.</summary>
+    private void ShowProblems(ValidationReport? report)
+    {
+        _problems.Show(report);
+        if (report is null or { IsClean: true } && _tabs.CurrentTab == ProblemsTab)
+            _tabs.CurrentTab = 0;
+        _tabs.SetTabHidden(ProblemsTab, report is null or { IsClean: true });
+        _tabs.SetTabTitle(ProblemsTab, $"{Problems} ({report?.Count ?? 0:N0})");
     }
 
     /// <summary>Loads a checkpoint's game, for scripts (<c>--checkpoint</c>).</summary>
@@ -282,6 +313,7 @@ public partial class RecordBrowser : Control
         _tabs.AddChild(_fields);
         _tabs.AddChild(_usedBy);
         _tabs.AddChild(_atlas);
+        _tabs.AddChild(_problems);
 
         _usedBy.Columns = 3;
         _usedBy.HideRoot = true;
@@ -300,6 +332,7 @@ public partial class RecordBrowser : Control
             if (_usedBy.GetSelected()?.GetMetadata(0).AsString() is { } text && RecordId.TryParse(text, out var id))
                 FollowLink(id);
         };
+        _problems.Opened += FollowLink;
         _fields.Opened += FollowLink;
         _map.Opened += FollowLink;
 
@@ -458,6 +491,9 @@ public partial class RecordBrowser : Control
 
     private void Navigate(RecordId id)
     {
+        // Picking a record is to see it.
+        if (_tabs.CurrentTab == ProblemsTab)
+            _tabs.CurrentTab = 0;
         if (_current == id)
             return;
         _history.RemoveRange(_position + 1, _history.Count - _position - 1);
@@ -536,7 +572,17 @@ public partial class RecordBrowser : Control
         }
         SetPreview(new Label { Text = "Loading…" });
 
-        var preview = await BuildPreviewAsync(catalog, id, entry, json);
+        object preview;
+        try
+        {
+            preview = await BuildPreviewAsync(catalog, id, entry, json);
+        }
+        catch (Exception e)
+        {
+            // A mod's mistake may be in anything a preview draws on. The fields and the Problems tab still show what's there.
+            GD.PrintErr(e.ToString());
+            preview = Message($"There's no preview: {e.Message}");
+        }
         if (_current != id || _catalog != catalog)
             return;
         switch (preview)
@@ -608,6 +654,8 @@ public partial class RecordBrowser : Control
     private async Task<object> BuildPreviewAsync(PluginCatalog catalog, RecordId id, CatalogEntry? entry, JsonObject? json)
     {
         var plugins = catalog.Plugins;
+        if (id.Type is RecordTypes.Flag or RecordTypes.Journal && _game is { } played && plugins.Contains(id) && !played.Plugins.Contains(id))
+            return Message($"The editor's game plays without {plugins.DefinedBy(id)}, so it doesn't have this.");
         if (id.Type is RecordTypes.Flag or RecordTypes.Journal)
             return _game is null ? Message("These plugins are too old for a game: import the ROM again.") : new FlagPanel(catalog, _game, id, FollowLink);
         if (id.Type == RecordTypes.Script && plugins.TryGet<ScriptRecord>(id) is { } script)

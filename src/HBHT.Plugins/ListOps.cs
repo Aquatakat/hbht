@@ -100,6 +100,15 @@ public static class ListOps
             return layout;
         }
 
+        /// <summary>A copy to apply a patch to, so that one refused partway leaves these as they were. The elements, which nothing changes, are shared.</summary>
+        internal Layouts Clone()
+        {
+            var copy = new Layouts();
+            foreach (var (path, layout) in _byPath)
+                copy._byPath[path] = layout.Clone();
+            return copy;
+        }
+
         /// <summary>Forgets the layouts at and under <paramref name="path"/>, whose list was written whole or whose element went.</summary>
         public void Forget(string path)
         {
@@ -116,6 +125,20 @@ public static class ListOps
         public List<JsonNode?>[] Before { get; } = [.. written.Select(_ => new List<JsonNode?>())];
         public List<JsonNode?>[] After { get; } = [.. written.Select(_ => new List<JsonNode?>())];
         public bool[] Removed { get; } = new bool[written.Count];
+
+        public Layout Clone()
+        {
+            var copy = new Layout(Written);
+            copy.Prepended.AddRange(Prepended);
+            copy.Appended.AddRange(Appended);
+            for (var i = 0; i < Written.Count; i++)
+            {
+                copy.Before[i].AddRange(Before[i]);
+                copy.After[i].AddRange(After[i]);
+                copy.Removed[i] = Removed[i];
+            }
+            return copy;
+        }
 
         public JsonArray Render()
         {

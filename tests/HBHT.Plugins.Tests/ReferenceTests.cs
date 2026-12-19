@@ -91,7 +91,7 @@ public sealed class ReferenceValidationTests : IDisposable
         var dangling = Assert.Single(problems, p => p.Path == "objects[0].sound");
         Assert.Equal(ProblemKind.Dangling, dangling.Kind);
         Assert.Equal("aidyn:sequence/0x0001 names a record no plugin has.", dangling.Message);
-        Assert.Equal("mymod:chunk/isle objects[0].sound: aidyn:sequence/0x0001 names a record no plugin has.", dangling.ToString());
+        Assert.Equal("records/chunks.json:1: mymod:chunk/isle objects[0].sound: aidyn:sequence/0x0001 names a record no plugin has.", dangling.ToString());
 
         // A map object its chunk lacks, and an asset no plugin has a file of; the image the terrain shows is one.
         Assert.Equal(ProblemKind.Dangling, Assert.Single(problems, p => p.Path == "objects[0].link").Kind);

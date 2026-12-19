@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 using HBHT.Plugins.Records;
 
@@ -10,13 +11,15 @@ namespace HBHT.Plugins;
 /// <summary>A plugin folder and its manifest.</summary>
 public sealed record Plugin(string Directory, PluginManifest Manifest)
 {
+    /// <summary>Reads a folder's <c>plugin.json</c>. One that can't be read, or whose ID isn't one, throws what's wrong with it, without the file's name.</summary>
     public static Plugin Open(string directory)
     {
-        var path = Path.Combine(directory, PluginManifest.FileName);
-        var manifest = JsonSerializer.Deserialize<PluginManifest>(File.ReadAllBytes(path), PluginJson.Options)
-            ?? throw new InvalidDataException($"{path} is empty.");
+        var manifest = JsonSerializer.Deserialize<PluginManifest>(PluginJson.ReadFile(Path.Combine(directory, PluginManifest.FileName)).Span, PluginJson.Options)
+            ?? throw new InvalidDataException("It holds nothing.");
         if (!RecordId.TryParse($"{manifest.Id}:flag/0", out _))
-            throw new InvalidDataException($"{path}: \"{manifest.Id}\" isn't a valid plugin ID ([a-z0-9_]+).");
+            throw new InvalidDataException($"\"{manifest.Id}\" isn't a valid plugin ID ([a-z0-9_]+).");
+        if ((manifest.Dependencies ?? []).Concat(manifest.LoadAfter ?? []).Any(id => id is null))
+            throw new InvalidDataException("Its dependencies and loadAfter are lists of plugins' IDs, and one is null.");
         return new Plugin(directory, manifest);
     }
 }
@@ -36,67 +39,6 @@ public sealed record FieldConflict(RecordId Record, string Path, IReadOnlyList<s
     public string Winner => Plugins[^1];
 }
 
-/// <summary>
-/// A record <see cref="PluginSet.Validate"/> couldn't read: what's wrong, where (a setter path, <see cref="FieldConflict.Path"/>,
-/// or the whole record), the plugin that last set that, which is where to fix it, and what kind of problem it is.
-/// </summary>
-public sealed record RecordProblem(RecordId Record, string Path, string Plugin, string Message, ProblemKind Kind = ProblemKind.Read)
-{
-    public override string ToString() => $"{Record}{(Path.Length > 0 ? " " + Path : "")}: {Message}";
-}
-
-/// <summary>What kind of problem <see cref="PluginSet.Validate"/> found.</summary>
-public enum ProblemKind
-{
-    /// <summary>The record can't be read as its type: a field it lacks, a kind no discriminator names, a missing field, two elements of one key.</summary>
-    Read,
-    /// <summary>An ID of a type its field doesn't refer to (<see cref="RefersToAttribute"/>).</summary>
-    Reference,
-    /// <summary>An ID of a type its field refers to, which no plugin has.</summary>
-    Dangling,
-    /// <summary>Fields that can't go together, or a value the core can't play (<c>PluginSet.Rules</c> and the rule classes), or a cell two chunks claim.</summary>
-    Rule,
-}
-
-/// <summary>What <see cref="PluginSet.Validate"/> found: every record it couldn't read, by plugin, in record ID order.</summary>
-public sealed class ValidationReport
-{
-    public ValidationReport(IReadOnlyList<RecordProblem> problems) => Problems = problems;
-
-    public IReadOnlyList<RecordProblem> Problems { get; }
-
-    public bool IsClean => Problems.Count == 0;
-
-    /// <summary>
-    /// The report worded for the player, as <see cref="BasePlugin.Diagnose"/> words an import's: a line per problem under its
-    /// plugin, up to <paramref name="limit"/> of them, and how many more there are.
-    /// </summary>
-    public string Describe(int limit = int.MaxValue)
-    {
-        if (IsClean)
-            return "Every record reads.";
-        var lines = new List<string> { $"{Problems.Count} {(Problems.Count == 1 ? "record can't" : "records can't")} be read. Fix or remove the plugin:" };
-        var shown = 0;
-        foreach (var byPlugin in Problems.GroupBy(p => p.Plugin))
-        {
-            if (shown >= limit)
-                break;
-            lines.Add($"{byPlugin.Key}:");
-            foreach (var problem in byPlugin)
-            {
-                if (shown++ >= limit)
-                    break;
-                lines.Add("  " + problem);
-            }
-        }
-        if (Problems.Count > limit)
-            lines.Add($"  … and {Problems.Count - limit} more.");
-        return string.Join('\n', lines);
-    }
-
-    public override string ToString() => Describe();
-}
-
 /// <summary>A record's asset file: the one <see cref="PluginSet.FindAsset"/> picks.</summary>
 /// <param name="Plugin">The ID of the plugin it comes from.</param>
 public sealed record AssetFile(RecordId Id, string Extension, string Path, string Plugin);
@@ -112,7 +54,7 @@ public sealed record AssetFile(RecordId Id, string Extension, string Path, strin
 /// <see cref="RecordTypeInfo.LazyFolder"/>, a file each named for its key, are indexed by their path and read when first asked for
 /// (docs/systems/plugins.md#lazy-loading).
 /// </remarks>
-public sealed class PluginSet
+public sealed partial class PluginSet
 {
     // The records read: every plugin's but the base plugin's lazily indexed ones (_lazy) until each is first asked for.
     private readonly ConcurrentDictionary<RecordId, JsonObject> _records = [];
@@ -134,9 +76,10 @@ public sealed class PluginSet
     private readonly ConcurrentDictionary<(RecordId, Type), object> _typed = new();
     private readonly ConcurrentDictionary<(string Type, Type), object> _typedAll = new();
 
-    private PluginSet(IReadOnlyList<Plugin> plugins)
+    private PluginSet(IReadOnlyList<Plugin> plugins, List<LoadProblem> problems, LostRecords lost)
     {
         Plugins = plugins;
+        (_loadProblems, _lost) = (problems, lost);
         _loadIndex = plugins.Select((p, i) => (p.Manifest.Id, i)).ToDictionary(p => p.Id, p => p.i, StringComparer.Ordinal);
     }
 
@@ -174,75 +117,15 @@ public sealed class PluginSet
         return plugins;
     }
 
-    /// <summary>Loads plugin folders in the order given.</summary>
-    public static PluginSet Load(IEnumerable<string> directories) => Load([.. directories.Select(Plugin.Open)]);
-
-    private static PluginSet Load(IReadOnlyList<Plugin> plugins)
-    {
-        var set = new PluginSet(plugins);
-        var loaded = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var plugin in set.Plugins)
-        {
-            foreach (var dependency in plugin.Manifest.Dependencies ?? [])
-            {
-                if (!loaded.Contains(dependency))
-                    throw new InvalidDataException($"Plugin {plugin.Manifest.Id} needs {dependency} to load before it.");
-            }
-            if (!loaded.Add(plugin.Manifest.Id))
-                throw new InvalidDataException($"Plugin {plugin.Manifest.Id} is loaded twice.");
-            set.AddRecords(plugin);
-        }
-        set._layouts.Clear();
-        return set;
-    }
-
-    /// <summary>
-    /// Loads the base plugin and every other plugin in <paramref name="pluginsDirectory"/>: the base first, then the rest in
-    /// <see cref="LoadOrder"/>. A plugin's folder must be named for its ID, as the ID is also its namespace; only the base
-    /// plugin's, <see cref="BasePlugin.Folder"/>, differs (it holds <c>aidyn</c>).
-    /// </summary>
-    public static PluginSet LoadInstalled(string pluginsDirectory)
-    {
-        var baseDir = Path.Combine(pluginsDirectory, BasePlugin.Folder);
-        var others = Directory.EnumerateDirectories(pluginsDirectory)
-            .Where(d => !string.Equals(Path.GetFileName(d), BasePlugin.Folder, StringComparison.OrdinalIgnoreCase) &&
-                File.Exists(Path.Combine(d, PluginManifest.FileName)))
-            .Select(Plugin.Open)
-            .ToList();
-        foreach (var plugin in others)
-        {
-            var folder = Path.GetFileName(plugin.Directory.TrimEnd('/', '\\'));
-            if (!string.Equals(folder, plugin.Manifest.Id, StringComparison.Ordinal))
-                throw new InvalidDataException($"The plugin in folder \"{folder}\" says its ID is \"{plugin.Manifest.Id}\"; a plugin's folder must be named for its ID.");
-        }
-        var basePlugin = Plugin.Open(baseDir);
-        return Load([basePlugin, .. LoadOrder(others, basePlugin.Manifest.Id)]);
-    }
-
-    /// <summary>
-    /// <see cref="LoadInstalled"/> after <see cref="BasePlugin.Require"/>, then <see cref="Validate"/> of every record but the base
-    /// plugin's lazily indexed ones that nothing has read (docs/systems/plugins.md#lazy-loading), which are the importer's own, read back as the import ends
-    /// (<c>BaseImporter</c>): it throws an <see cref="IOException"/> saying to import if the base plugin isn't there, or was written by
-    /// an importer other than the current one, and an <see cref="InvalidDataException"/> with the <see cref="ValidationReport"/> if a
-    /// record can't be read. The runtime and the CLI load by it, so a mod's mistake stops the game with its name rather than being
-    /// played around: every mod's record is read, and so is every base record a mod patches.
-    /// </summary>
-    public static PluginSet LoadInstalledChecked(string pluginsDirectory)
-    {
-        BasePlugin.Require(pluginsDirectory);
-        var set = LoadInstalled(pluginsDirectory);
-        var report = set.Validate(unread: false);
-        return report.IsClean ? set : throw new InvalidDataException(report.Describe());
-    }
-
     /// <summary>
     /// Reads every record of a type with a class (<see cref="RecordTypes.ClassOf"/>) strictly (<see cref="PluginJson.Strict"/>),
     /// once, and reports every one that can't be read, blaming the plugin that last set the field at fault: a field the type
     /// lacks, a kind no discriminator names, a null or a missing field the type doesn't allow, a value of the wrong shape, and
     /// a keyed list with two elements of one key. The records that read are kept, so later reads of them are what this read;
-    /// A problem is a problem whichever plugin has it: an unknown field or
+    /// a problem is a problem whichever plugin has it: an unknown field or
     /// kind in a mod is never what its author meant, and is an error rather than a warning so that it's found and not played
-    /// around.
+    /// around. The report starts with what loading left out (<see cref="LoadProblems"/>), and a problem that only follows from that, such as a
+    /// reference to a record that was skipped, is counted there rather than listed.
     /// </summary>
     /// <param name="unread">
     /// Whether to read and check the base plugin's lazily indexed records that nothing has read yet (docs/systems/plugins.md#lazy-loading), as the editor and
@@ -251,6 +134,7 @@ public sealed class PluginSet
     public ValidationReport Validate(bool unread = true)
     {
         var problems = new List<RecordProblem>();
+        var following = _following;
         var targets = new ReferenceTargets(this);
         foreach (var id in Ids.Where(id => unread || _records.ContainsKey(id)).OrderBy(r => r.ToString(), StringComparer.Ordinal))
         {
@@ -266,36 +150,48 @@ public sealed class PluginSet
                 problems.Add(new RecordProblem(id, "", Blame(id, ""), e.Message));
                 continue;
             }
-            object? record = null;
+            object? read = null;
             var readable = PositionalLists.Resolve(json, type, LoadIndex, out var names);
             try
             {
-                // Read strictly even if a lenient read (TryGet, or a rule over an earlier record) has kept the record already,
-                // which a GetOrAdd alone would hand back unchecked; the record kept is still the first one read.
-                record = _typed.GetOrAdd((id, type), PositionalLists.Name(readable.Deserialize(type, PluginJson.Strict)!, names));
+                read = PositionalLists.Name(readable.Deserialize(type, PluginJson.Strict)!, names);
             }
-            catch (JsonException e)
+            catch (Exception e) when (IsMisread(e))
             {
                 // The serializer's path is into the list as it's read, in order of position: a named element's key is its name again.
-                var path = PositionalLists.Rename(SetterPath(readable, type, e.Path, out var at, out var value), names);
+                var path = PositionalLists.Rename(SetterPath(readable, type, (e as JsonException)?.Path, out var at, out var value), names);
                 problems.Add(new RecordProblem(id, path, Blame(id, path), EnumMessage(at, value) ?? TrimMessage(e.Message)));
             }
-            CheckShape(id, json, type, "", problems);
-            CheckKeys(id, json, type, problems);
+            // Read strictly even if a lenient read (TryGet, or a rule over an earlier record) has kept the record already; the one kept is still
+            // the first one read. One with a null in a list isn't, as neither the rules nor any reader expects it.
+            var record = CheckShape(id, json, type, "", problems) && read is not null ? _typed.GetOrAdd((id, type), read) : null;
+            following += CheckKeys(id, json, type, problems);
             // A base record no other plugin set was checked as the import ended (docs/systems/plugins.md#references).
             if (unread || _setters.TryGetValue(id, out var set) && set.Values.Any(p => p.Any(plugin => plugin != RecordId.BaseNamespace)))
             {
-                foreach (var (path, message, kind) in targets.Problems(json, type))
-                    problems.Add(new RecordProblem(id, path, Blame(id, path), message, kind));
+                foreach (var (path, to, message, kind) in targets.Problems(json, type))
+                {
+                    if (kind == ProblemKind.Dangling && _lost.Has(to))
+                        following++;
+                    else
+                        problems.Add(new RecordProblem(id, path, Blame(id, path), message, kind));
+                }
             }
             foreach (var (path, message) in RecordRules.All.SelectMany(rules => rules(record, this)))
-                problems.Add(new RecordProblem(id, path, Blame(id, path), message, ProblemKind.Rule));
+                problems.Add(new RecordProblem(id, path, Blame(id, path, rule: true), message, ProblemKind.Rule));
         }
         // docs/formats/maps.md#chunks-in-the-base-plugin: one chunk to a cell, the later plugin's claim the problem.
         foreach (var (chunk, holder) in ChunkIndex.For(this).Clashes)
             problems.Add(new RecordProblem(chunk, "", Blame(chunk, ""), $"It claims the cell {holder} already has.", ProblemKind.Rule));
-        return new ValidationReport(problems.OrderBy(p => p.Record.ToString(), StringComparer.Ordinal).ToList());
+        following += problems.RemoveAll(p => _lost.HasElementAt(p.Record, p.Path));
+        var lines = new SourceLines();
+        return new ValidationReport([.. problems.OrderBy(p => p.Record.ToString(), StringComparer.Ordinal)
+            .Select(p => SourceOf(p.Record, p.Path, p.Plugin) is { } source ? p with { File = source.File, Line = lines.Of(source.FullPath, source.Index) } : p)],
+            _loadProblems, following);
     }
+
+    /// <summary>What reading JSON as a record's type throws where it isn't one: mostly a <see cref="JsonException"/>, and for an object of no kind, of a type that's only its kinds, a <see cref="NotSupportedException"/>.</summary>
+    private static bool IsMisread(Exception e) => e is JsonException or NotSupportedException;
 
     /// <summary>
     /// What a record's references name, for <see cref="Validate"/> (docs/systems/plugins.md#references): an ID of a type its field allows
@@ -312,7 +208,7 @@ public sealed class PluginSet
         private HashSet<RecordId>? _assets;
         private readonly Dictionary<RecordId, HashSet<string>?> _objects = [];
 
-        public IEnumerable<(string Path, string Message, ProblemKind Kind)> Problems(JsonObject json, Type type)
+        public IEnumerable<(string Path, RecordId To, string Message, ProblemKind Kind)> Problems(JsonObject json, Type type)
         {
             foreach (var reference in RecordSchema.References(json, type))
             {
@@ -320,11 +216,11 @@ public sealed class PluginSet
                 if (!RecordId.TryParse(reference.Text, out var to) || reference.Property.Targets is not { } allowed)
                     continue;
                 if (!allowed.Contains(to.Type))
-                    yield return (reference.Path, $"{to} is {Article(to.Type)}, where {reference.Property.Name} names {Either(allowed)}.", ProblemKind.Reference);
+                    yield return (reference.Path, to, $"{to} is {Article(to.Type)}, where {reference.Property.Name} names {Either(allowed)}.", ProblemKind.Reference);
                 else if (to.Type == RecordTypes.Animation && to.Namespace != RecordId.BaseNamespace)
-                    yield return (reference.Path, $"{to} names a mod's own animation, which the engine can't play yet: an actor plays the base game's clips, aidyn:animation/0xHHHH, by their numbers.", ProblemKind.Dangling);
+                    yield return (reference.Path, to, $"{to} names a mod's own animation, which the engine can't play yet: an actor plays the base game's clips, aidyn:animation/0xHHHH, by their numbers.", ProblemKind.Dangling);
                 else if (!Has(to))
-                    yield return (reference.Path, $"{to} names {(RecordTypes.Info(to.Type).Class is null && to.Type != RecordTypes.MapObject ? "an asset" : "a record")} no plugin has.", ProblemKind.Dangling);
+                    yield return (reference.Path, to, $"{to} names {(RecordTypes.Info(to.Type).Class is null && to.Type != RecordTypes.MapObject ? "an asset" : "a record")} no plugin has.", ProblemKind.Dangling);
             }
         }
 
@@ -363,9 +259,21 @@ public sealed class PluginSet
             : string.Join(", ", types.Take(types.Count - 1).Select(Article)) + " or " + Article(types[^1]);
     }
 
-    /// <summary>The plugin that last set <paramref name="path"/> or what encloses it, else the record's definer.</summary>
-    private string Blame(RecordId id, string path) =>
-        Setters(id, path) is { Count: > 0 } setters ? setters[^1] : _definedBy.GetValueOrDefault(id) ?? "?";
+    /// <summary>
+    /// The plugin that last set <paramref name="path"/> or what encloses it, else the record's definer. The base game's own records read, so where
+    /// that's the base plugin it's the mod that last set something in <paramref name="path"/>, such as one that took a field out, or
+    /// for a rule of fields together (<paramref name="rule"/>), the mod that last patched the record, which may have set the field it goes with.
+    /// </summary>
+    private string Blame(RecordId id, string path, bool rule = false)
+    {
+        var blamed = Setters(id, path) is { Count: > 0 } setters ? setters[^1] : _definedBy.GetValueOrDefault(id) ?? "?";
+        return blamed == RecordId.BaseNamespace && _sources.TryGetValue(id, out var sources)
+            && (sources.LastOrDefault(s => s.Paths.Any(p => IsIn(p, path))) ?? (rule ? sources[^1] : null)) is { } source ? source.Plugin.Manifest.Id : blamed;
+    }
+
+    /// <summary>Whether a setter path is <paramref name="enclosing"/> or in it; every path is in the whole record, <c>""</c>.</summary>
+    private static bool IsIn(string path, string enclosing) => enclosing.Length == 0
+        || path.StartsWith(enclosing, StringComparison.Ordinal) && (path.Length == enclosing.Length || path[enclosing.Length] is '.' or '[');
 
     /// <summary>
     /// The setter path (<see cref="FieldConflict.Path"/>) that a serializer's path, such as <c>$.objects[3].reach</c>, falls
@@ -425,25 +333,33 @@ public sealed class PluginSet
             : $"\"{text}\" isn't one of {type.Name}' members: {names}.";
     }
 
+    [GeneratedRegex(@"System\.Collections\.Generic\.IReadOnlyList`1\[([^\[\]]+)\]")]
+    private static partial Regex ListType();
+
     private static string TrimMessage(string message)
     {
-        var cut = message.IndexOf(" Path: $", StringComparison.Ordinal);
-        if (cut >= 0)
-            message = message[..cut];
-        return message.Replace("HBHT.Plugins.Records.", "", StringComparison.Ordinal)
+        foreach (var place in new[] { " Path: $", " LineNumber: " })
+        {
+            var cut = message.IndexOf(place, StringComparison.Ordinal);
+            if (cut >= 0)
+                message = message[..cut];
+        }
+        return ListType().Replace(message.Replace("HBHT.Plugins.Records.", "", StringComparison.Ordinal), "a list of $1")
             .Replace(" Consider updating its nullability annotation.", "", StringComparison.Ordinal);
     }
 
     /// <summary>
     /// What's wrong with the keys of a record's positional lists (<see cref="PositionalLists"/>): an element named in a namespace other than
     /// the plugin's that added it, and a key written to name an element that isn't there, which names the plugin that removed it, if one did.
+    /// Returns how many name one that loading left out, which aren't problems of their own.
     /// </summary>
-    private void CheckKeys(RecordId id, JsonObject json, Type type, List<RecordProblem> problems)
+    private int CheckKeys(RecordId id, JsonObject json, Type type, List<RecordProblem> problems)
     {
         var concrete = RecordSchema.Concrete(type, json);
         var lists = PositionalLists.Lists(concrete).ToList();
+        var following = 0;
         if (lists.Count == 0)
-            return;
+            return following;
         var exact = _setters.GetValueOrDefault(id);
         var refs = PositionalLists.Refs(json, concrete);
         foreach (var list in lists)
@@ -470,11 +386,18 @@ public sealed class PluginSet
                 }
                 if (keys.Contains(key))
                     continue;
+                if (_lost.HasElement(id, key))
+                {
+                    following++;
+                    continue;
+                }
                 var writer = Blame(id, r.Path);
                 var remover = exact?.GetValueOrDefault($"{list.Name}[{key}]") is { Count: > 0 } touched ? touched[^1] : null;
                 if (remover is null)
                 {
-                    problems.Add(new RecordProblem(id, r.Path, writer, $"It names {list.Name}[{key}], which isn't there.", ProblemKind.Rule));
+                    // The base game's names are all there, but for a mod that replaces the list.
+                    var replacer = writer == RecordId.BaseNamespace ? Blame(id, $"{list.Name}[{key}]") : writer;
+                    problems.Add(new RecordProblem(id, r.Path, replacer, $"It names {list.Name}[{key}], which isn't there.", ProblemKind.Rule));
                     continue;
                 }
                 var blamed = LoadIndex(remover) > LoadIndex(writer) ? remover : writer;
@@ -482,14 +405,17 @@ public sealed class PluginSet
                     $"It names {list.Name}[{key}], which {remover} removed, and {writer} {(writer == remover ? "still names it" : "names it")}.", ProblemKind.Rule));
             }
         }
+        return following;
     }
 
     /// <summary>
     /// What strict reading lets through: an object of a polymorphic type without its discriminator, which reads as the base
-    /// kind, and a keyed list with two elements of one key. <paramref name="type"/> is the declared type, before the discriminator.
+    /// kind, a null in a list or map whose elements can't be, and a keyed list with two elements of one key. <paramref name="type"/> is the
+    /// declared type, before the discriminator. Returns false for a null, which no reader expects.
     /// </summary>
-    private void CheckShape(RecordId id, JsonObject json, Type type, string prefix, List<RecordProblem> problems)
+    private bool CheckShape(RecordId id, JsonObject json, Type type, string prefix, List<RecordProblem> problems)
     {
+        var whole = true;
         var kinds = RecordSchema.DerivedTypes(type);
         if (kinds.Count > 0 && json[RecordSchema.DiscriminatorField(type)!] is null)
         {
@@ -511,59 +437,34 @@ public sealed class PluginSet
                     if (key is not null && !seen.Add(key))
                         problems.Add(new RecordProblem(id, path, Blame(id, path), $"Two elements of {prefix}{field} are keyed {key}."));
                     else if (elements[i] is JsonObject o)
-                        CheckShape(id, o, elementType, path + ".", problems);
+                        whole &= CheckShape(id, o, elementType, path + ".", problems);
+                    else if (elements[i] is null && !property.AllowsNullElements)
+                        whole = Null(path);
                 }
             }
             else if (value is JsonObject nested)
             {
-                CheckShape(id, nested, property.Type, $"{prefix}{field}.", problems);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Puts plugins in the order they load: each after its <see cref="PluginManifest.Dependencies"/> and, when the plugin is
-    /// present, its <see cref="PluginManifest.LoadAfter"/>, and otherwise by ID, so the order doesn't depend on the folders'
-    /// names. A dependency that isn't among the plugins is left for <see cref="Load(IEnumerable{string})"/> to refuse, and a
-    /// <c>LoadAfter</c> that isn't is ignored. The base plugin loads before all of them, so it's named by
-    /// <paramref name="loadedFirst"/> rather than ordered. A cycle is an <see cref="InvalidDataException"/> naming the
-    /// plugins in it.
-    /// </summary>
-    public static IReadOnlyList<Plugin> LoadOrder(IEnumerable<Plugin> plugins, string? loadedFirst = null)
-    {
-        var byId = new SortedDictionary<string, Plugin>(StringComparer.Ordinal);
-        foreach (var plugin in plugins)
-        {
-            if (plugin.Manifest.Id == loadedFirst || !byId.TryAdd(plugin.Manifest.Id, plugin))
-                throw new InvalidDataException($"Plugin {plugin.Manifest.Id} is loaded twice.");
-        }
-
-        // after[x] holds the plugins x loads after.
-        var after = byId.ToDictionary(p => p.Key, p => new SortedSet<string>(
-            (p.Value.Manifest.Dependencies ?? []).Concat(p.Value.Manifest.LoadAfter ?? []).Where(byId.ContainsKey),
-            StringComparer.Ordinal), StringComparer.Ordinal);
-
-        var ordered = new List<Plugin>();
-        var placed = new HashSet<string>(StringComparer.Ordinal);
-        while (ordered.Count < byId.Count)
-        {
-            // byId is sorted by ID, so the first plugin that's ready is the least ID of those that are.
-            var next = byId.Keys.FirstOrDefault(id => !placed.Contains(id) && after[id].All(placed.Contains));
-            if (next is null)
-            {
-                var stuck = new SortedSet<string>(byId.Keys.Where(id => !placed.Contains(id)), StringComparer.Ordinal);
-                // What nothing stuck comes after is only after a cycle, not in one.
-                for (var changed = true; changed;)
+                if (RecordSchema.DictionaryTypes(property.Type) is not { } map)
                 {
-                    var wanted = stuck.SelectMany(o => after[o]).ToHashSet(StringComparer.Ordinal);
-                    changed = stuck.RemoveWhere(id => !wanted.Contains(id)) > 0;
+                    whole &= CheckShape(id, nested, property.Type, $"{prefix}{field}.", problems);
+                    continue;
                 }
-                throw new InvalidDataException($"These plugins depend on or load after each other in a cycle: {string.Join(", ", stuck)}.");
+                foreach (var (key, held) in nested)
+                {
+                    if (held is JsonObject o)
+                        whole &= CheckShape(id, o, map.Value, $"{prefix}{field}.{key}.", problems);
+                    else if (held is null && !property.AllowsNullElements)
+                        whole = Null($"{prefix}{field}.{key}");
+                }
             }
-            placed.Add(next);
-            ordered.Add(byId[next]);
         }
-        return ordered;
+        return whole;
+
+        bool Null(string path)
+        {
+            problems.Add(new RecordProblem(id, path, Blame(id, path), $"{path} is null, where there's to be a value."));
+            return false;
+        }
     }
 
     public bool Contains(RecordId id) => _records.ContainsKey(id) || _lazy.ContainsKey(id);
@@ -716,7 +617,16 @@ public sealed class PluginSet
         {
             if (_records.TryGetValue(id, out json))
                 return json;
-            var node = JsonNode.Parse(File.ReadAllBytes(file), documentOptions: PluginJson.DocumentOptions) as JsonObject
+            JsonNode? read;
+            try
+            {
+                read = JsonNode.Parse(File.ReadAllBytes(file), documentOptions: PluginJson.DocumentOptions);
+            }
+            catch (JsonException e)
+            {
+                throw new InvalidDataException($"{file}: {e.Message}", e);
+            }
+            var node = read as JsonObject
                 ?? throw new InvalidDataException($"{file}: a file of the base plugin's {id.Type} records holds one object, {id}.");
             node.Remove(SchemaField);
             if (node["id"] is not JsonValue value || !value.TryGetValue(out string? text) || text != id.ToString())
@@ -754,40 +664,83 @@ public sealed class PluginSet
 
     /// <summary>The merged record, read as <typeparamref name="T"/>, which must be its type's class or a view of it (<see cref="RecordTypeInfo.Reads"/>).</summary>
     public T Get<T>(RecordId id) where T : class =>
-        TryGet<T>(id) ?? throw new KeyNotFoundException($"No record {id}.");
+        TryGet<T>(id) ?? throw new KeyNotFoundException(Contains(id) ? $"{id} can't be read as its type." : $"No record {id}.");
 
     /// <summary>
     /// The merged record, read as <typeparamref name="T"/>, or null if no plugin has it. It's read once: every call for
     /// the same record and type returns the same object, which <see cref="All{T}(string)"/> holds too. A
     /// <typeparamref name="T"/> that the record's type doesn't read as, such as a weather record asked of the combat ID, is
-    /// an <see cref="ArgumentException"/>, whether or not the record exists.
+    /// an <see cref="ArgumentException"/>, whether or not the record exists. In a set loaded with a mod's mistakes in it
+    /// (<see cref="LoadInstalledWithProblems"/>), a record the mod left unreadable is read as it was before, or is null too, and so is an ID of a type that
+    /// doesn't read so.
     /// </summary>
     public T? TryGet<T>(RecordId id) where T : class
     {
+        // With a mod's mistakes in the set, an ID of the wrong type may be one, where a record names another.
+        if (_earlier is not null && !RecordTypes.Info(id.Type).Reads(typeof(T)))
+            return null;
         CheckReads<T>(id.Type);
         return Json(id) is { } json
-            ? (T)_typed.GetOrAdd((id, typeof(T)), static (key, state) => state.set.Read<T>(state.json, RecordTypes.ClassOf(key.Item1.Type)), (set: this, json))
+            ? _typed.GetOrAdd((id, typeof(T)), static (key, state) => state.set.Read<T>(key.Item1, state.json), (set: this, json)) as T
             : null;
+    }
+
+    // What _typed holds for a record that can't be read, in a set with a mod's mistakes in it.
+    private static readonly object Unreadable = new();
+
+    private object Read<T>(RecordId id, JsonObject json) where T : class
+    {
+        var type = RecordTypes.ClassOf(id.Type);
+        return _earlier is { } earlier && type is not null && _sources.ContainsKey(id)
+            ? ReadAnyway<T>(id, json, type, earlier) ?? Unreadable
+            : Read<T>(json, type, PluginJson.Options);
+    }
+
+    /// <summary>
+    /// A record a mod wrote or patched, in a set that keeps going past mistakes: whole, however it's misspelt (an unknown field is skipped, as any
+    /// read does, but a missing one or a null where the type allows none isn't let through, as nothing that uses the record expects one), or
+    /// where it can't be, as it was before the last patch that left it readable. The base game's own version is always the last resort, so what the engine
+    /// can't do without is there; a mod's own record that never read is null.
+    /// </summary>
+    private T? ReadAnyway<T>(RecordId id, JsonObject json, Type type, Dictionary<RecordId, List<JsonObject>> earlier) where T : class
+    {
+        foreach (var version in (earlier.GetValueOrDefault(id) ?? []).Append(json).Reverse())
+        {
+            // The usual read of a record that has nothing wrong, the one Validate's check makes too.
+            foreach (var options in new[] { PluginJson.Strict, PluginJson.Whole })
+            {
+                try
+                {
+                    if (RecordSchema.HoldsNull(version, type))
+                        break;
+                    return Read<T>(version, type, options);
+                }
+                catch (Exception e) when (IsMisread(e))
+                {
+                }
+            }
+        }
+        return null;
     }
 
     /// <summary>
     /// A record's merged JSON read as <typeparamref name="T"/>: its positional lists' names turned into positions
     /// (<see cref="PositionalLists.Resolve(JsonObject, Type, Func{string, int}, out Dictionary{string, Dictionary{int, string}}?)"/>), and the elements a plugin named knowing their names.
     /// </summary>
-    private T Read<T>(JsonObject json, Type? type) where T : class
+    private T Read<T>(JsonObject json, Type? type, JsonSerializerOptions options) where T : class
     {
         if (type is null)
-            return json.Deserialize<T>(PluginJson.Options)!;
+            return json.Deserialize<T>(options)!;
         var readable = PositionalLists.Resolve(json, type, LoadIndex, out var names);
-        return PositionalLists.Name(readable.Deserialize<T>(PluginJson.Options)!, names);
+        return PositionalLists.Name(readable.Deserialize<T>(options)!, names);
     }
 
-    /// <summary>Every merged record of a type, in the order of their IDs' spelling, each the object <see cref="TryGet{T}"/> returns.</summary>
+    /// <summary>Every merged record of a type, in the order of their IDs' spelling, each the object <see cref="TryGet{T}"/> returns, without those it returns none for.</summary>
     public IReadOnlyList<T> All<T>(string type) where T : class
     {
         CheckReads<T>(type);
         return (IReadOnlyList<T>)_typedAll.GetOrAdd((type, typeof(T)), static (key, set) => set.IdsOf(key.Type)
-            .Select(id => set.TryGet<T>(id)!).ToList().AsReadOnly(), this);
+            .Select(set.TryGet<T>).OfType<T>().ToList().AsReadOnly(), this);
     }
 
     /// <summary>The IDs of every record of a type, read or not, in the order of their spelling.</summary>
@@ -839,115 +792,6 @@ public sealed class PluginSet
         // Looked up before it's added: the sky asks every frame, and the factory is a new delegate each call.
         _imageSizes.TryGetValue(image, out var known) ? known
             : _imageSizes.GetOrAdd(image, id => FindAsset(id, "png") is { } png && HBHT.Plugins.Assets.PngHeader.Size(png) is { } size ? size : (0, 0));
-
-    private void AddRecords(Plugin plugin)
-    {
-        var records = Path.Combine(plugin.Directory, "records");
-        if (!Directory.Exists(records))
-            return;
-        var files = Directory.EnumerateFiles(records, "*.json", SearchOption.AllDirectories)
-            .Order(StringComparer.Ordinal);
-        foreach (var file in files)
-        {
-            if (plugin.Manifest.Id == RecordId.BaseNamespace && LazyId(records, file) is { } lazy)
-            {
-                if (_records.ContainsKey(lazy) || !_lazy.TryAdd(lazy, file))
-                    throw new InvalidDataException($"{file}: {lazy} is defined twice.");
-                _definedBy[lazy] = plugin.Manifest.Id;
-                continue;
-            }
-            var node = JsonNode.Parse(File.ReadAllBytes(file), documentOptions: PluginJson.DocumentOptions);
-            var objects = node switch
-            {
-                JsonArray array => array.Select(n => n as JsonObject),
-                JsonObject o => [o],
-                _ => [null],
-            };
-            foreach (var o in objects)
-            {
-                if (o is null)
-                    throw new InvalidDataException($"{file}: a record file holds objects, or an array of them.");
-                Add(plugin.Manifest.Id, file, o);
-            }
-        }
-    }
-
-    /// <summary>
-    /// The ID a base plugin's file names by its path, where it's in a type's <see cref="RecordTypeInfo.LazyFolder"/>
-    /// (<c>records/chunks/8/C05.json</c> is <c>aidyn:chunk/8/C05</c>), or null for a file read as any other.
-    /// </summary>
-    private static RecordId? LazyId(string records, string file)
-    {
-        var parts = Path.GetRelativePath(records, file).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        if (parts.Length < 2 || RecordTypes.Registry.FirstOrDefault(t => t.LazyFolder == parts[0]) is not { } type)
-            return null;
-        parts[^1] = Path.GetFileNameWithoutExtension(parts[^1]);
-        return RecordId.TryParse($"{RecordId.BaseNamespace}:{type.Name}/{string.Join('/', parts[1..])}", out var id) ? id : null;
-    }
-
-    private void Add(string pluginId, string file, JsonObject o)
-    {
-        o.Remove(SchemaField);
-        if (o["id"] is JsonValue idValue && o["patch"] is null)
-        {
-            var id = ParseId(file, idValue);
-            if (id.Namespace != pluginId)
-                throw new InvalidDataException($"{file}: {pluginId} can only add records in its own namespace, not {id}. Patch it instead.");
-            if (_lazy.ContainsKey(id) || !_records.TryAdd(id, (JsonObject)o.DeepClone()))
-                throw new InvalidDataException($"{file}: {id} is defined twice.");
-            _definedBy[id] = pluginId;
-            foreach (var (field, _) in o)
-            {
-                if (field != "id")
-                    AddSetter(id, field, pluginId);
-            }
-        }
-        else if (o["patch"] is JsonValue patchValue && o["id"] is null)
-        {
-            var id = ParseId(file, patchValue);
-            // A patch reads a lazily indexed record as it loads, so that it merges and the conflict report sees it (docs/systems/plugins.md#lazy-loading).
-            if (!_records.ContainsKey(id) && _lazy.ContainsKey(id) && Json(id) is { } read)
-            {
-                foreach (var (field, _) in read)
-                {
-                    if (field != "id")
-                        AddSetter(id, field, _definedBy[id]);
-                }
-            }
-            if (!_records.TryGetValue(id, out var target))
-                throw new InvalidDataException($"{file}: patches {id}, which no earlier plugin defines.");
-            o.Remove("patch");
-            try
-            {
-                if (!_layouts.TryGetValue(id, out var layouts))
-                    _layouts[id] = layouts = new ListOps.Layouts();
-                MergePatch.Apply(target, o, RecordTypes.ClassOf(id.Type), path => AddSetter(id, path, pluginId), pluginId, layouts);
-            }
-            catch (InvalidDataException e)
-            {
-                throw new InvalidDataException($"{file}: patching {id}: {e.Message}", e);
-            }
-        }
-        else
-        {
-            throw new InvalidDataException($"{file}: each object needs exactly one of \"id\" and \"patch\".");
-        }
-    }
-
-    private void AddSetter(RecordId id, string path, string pluginId)
-    {
-        if (!_setters.TryGetValue(id, out var paths))
-            _setters[id] = paths = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        if (!paths.TryGetValue(path, out var list))
-            paths[path] = list = [];
-        if (list.Count == 0 || list[^1] != pluginId)
-            list.Add(pluginId);
-    }
-
-    private static RecordId ParseId(string file, JsonValue value) =>
-        value.TryGetValue(out string? text) && RecordId.TryParse(text, out var id, out var error)
-            ? id
-            : throw new InvalidDataException($"{file}: \"{value}\" isn't a record ID.");
 }
 
 /// <summary>
@@ -971,15 +815,36 @@ public static class MergePatch
     /// Merges every field of <paramref name="patch"/> into <paramref name="target"/>, a record of class <paramref name="type"/>
     /// (null for a type without one, which merges as plain JSON), and tells <paramref name="touched"/> each path set: a
     /// field at any depth of nested objects, a keyed element added or removed, or a field in one (<see cref="FieldConflict.Path"/>), and
-    /// a list's operations under its path and <see cref="ListOps.SetterSuffix"/>.
+    /// a list's operations under its path and <see cref="ListOps.SetterSuffix"/>. What's wrong with the patch is an
+    /// <see cref="InvalidDataException"/> (<see cref="TryApply"/>).
     /// </summary>
     /// <param name="plugin">The patching plugin, whose namespace an element it adds to a positional list is named in; null checks none.</param>
     /// <param name="layouts">The record's lists as last written whole, which list operations anchor to; null for this patch alone.</param>
-    public static void Apply(JsonObject target, JsonObject patch, Type? type, Action<string> touched, string? plugin = null, ListOps.Layouts? layouts = null) =>
-        new Merger(touched, plugin, layouts ?? new ListOps.Layouts()).Apply(target, patch, type, "", null);
+    public static void Apply(JsonObject target, JsonObject patch, Type? type, Action<string> touched, string? plugin = null, ListOps.Layouts? layouts = null)
+    {
+        if (!TryApply(target, patch, type, touched, plugin, layouts, out var problems))
+            throw new InvalidDataException(string.Join('\n', problems.Select(p => p.Message)));
+    }
+
+    /// <summary>
+    /// <see cref="Apply"/>, or false with everything in the patch that can't merge: each field's or element's setter path, and what's wrong,
+    /// which names the path too. The rest has merged by then, so <paramref name="target"/>, <paramref name="layouts"/> and what was touched are
+    /// no use: hand it copies.
+    /// </summary>
+    public static bool TryApply(JsonObject target, JsonObject patch, Type? type, Action<string> touched, string? plugin, ListOps.Layouts? layouts,
+        out IReadOnlyList<(string Path, string Message)> problems)
+    {
+        var merger = new Merger(touched, plugin, layouts ?? new ListOps.Layouts());
+        merger.Apply(target, patch, type, "", null);
+        problems = merger.Problems;
+        return merger.Problems.Count == 0;
+    }
 
     private sealed class Merger(Action<string> touched, string? plugin, ListOps.Layouts layouts)
     {
+        /// <summary>What can't be merged, by setter path.</summary>
+        public List<(string Path, string Message)> Problems { get; } = [];
+
         public void Apply(JsonObject target, JsonObject patch, Type? type, string prefix, IReadOnlyList<string>? skip)
         {
             foreach (var (field, value) in patch)
@@ -987,36 +852,57 @@ public static class MergePatch
                 if (skip?.Contains(field) == true)
                     continue;
                 var path = prefix + field;
-                var property = RecordSchema.Find(type, field);
-                if (property?.Keyed is { } keyed && value is JsonObject)
-                    throw new InvalidDataException($"{path} is a list keyed by {keyed.Describe}: a patch names its elements in a list, and list operations are for plain lists.");
-                if (property is not null && value is JsonObject map && RecordSchema.DictionaryTypes(Nullable.GetUnderlyingType(property.Type) ?? property.Type) is not null
-                    && map.FirstOrDefault(f => f.Key.StartsWith('$')).Key is { } operation)
-                    throw new InvalidDataException($"{path} is a map, which a patch merges key by key: \"{operation}\" is a list operation, and it isn't a list.");
-                if (property?.Keyed is { } keyedList && value is JsonArray elements && (target[field] ?? (target[field] = new JsonArray())) is JsonArray existing)
+                try
                 {
-                    foreach (var element in elements)
+                    ApplyField(target, field, value, type, path);
+                }
+                catch (InvalidDataException e)
+                {
+                    Problems.Add((path, e.Message));
+                }
+            }
+        }
+
+        private void ApplyField(JsonObject target, string field, JsonNode? value, Type? type, string path)
+        {
+            var property = RecordSchema.Find(type, field);
+            if (property?.Keyed is { } keyed && value is JsonObject)
+                throw new InvalidDataException($"{path} is a list keyed by {keyed.Describe}: a patch names its elements in a list, and list operations are for plain lists.");
+            if (property is not null && value is JsonObject map && RecordSchema.DictionaryTypes(Nullable.GetUnderlyingType(property.Type) ?? property.Type) is not null
+                && map.FirstOrDefault(f => f.Key.StartsWith('$')).Key is { } operation)
+                throw new InvalidDataException($"{path} is a map, which a patch merges key by key: \"{operation}\" is a list operation, and it isn't a list.");
+            if (property?.Keyed is { } keyedList && value is JsonArray elements && (target[field] ?? (target[field] = new JsonArray())) is JsonArray existing)
+            {
+                foreach (var element in elements)
+                {
+                    try
+                    {
                         ApplyElement(existing, element, keyedList, path);
+                    }
+                    catch (InvalidDataException e)
+                    {
+                        Problems.Add((keyedList.KeyOf(element) is { } key ? $"{path}[{key}]" : path, e.Message));
+                    }
                 }
-                else if (property is not null && RecordSchema.IsPlainList(property) && value is JsonObject operations)
-                {
-                    ListOps.Apply(target, field, operations, path, layouts);
-                    touched(path + ListOps.SetterSuffix);
-                }
-                else if (value is JsonObject nested && target[field] is JsonObject into && property is not null && !Rekinds(property.Type, into, nested))
-                {
-                    // Field by field, each path its own setter's (docs/systems/plugins.md).
-                    Apply(into, nested, RecordSchema.Concrete(property.Type, into), path + ".", null);
-                }
+            }
+            else if (property is not null && RecordSchema.IsPlainList(property) && value is JsonObject operations)
+            {
+                ListOps.Apply(target, field, operations, path, layouts);
+                touched(path + ListOps.SetterSuffix);
+            }
+            else if (value is JsonObject nested && target[field] is JsonObject into && property is not null && !Rekinds(property.Type, into, nested))
+            {
+                // Field by field, each path its own setter's (docs/systems/plugins.md).
+                Apply(into, nested, RecordSchema.Concrete(property.Type, into), path + ".", null);
+            }
+            else
+            {
+                if (value is JsonObject replacing && property is not null && target[field] is JsonObject)
+                    target[field] = Replacement(replacing, property.Type);
                 else
-                {
-                    if (value is JsonObject replacing && property is not null && target[field] is JsonObject)
-                        target[field] = Replacement(replacing, property.Type);
-                    else
-                        Merge(target, field, value);
-                    layouts.Forget(path);
-                    touched(path);
-                }
+                    Merge(target, field, value);
+                layouts.Forget(path);
+                touched(path);
             }
         }
 

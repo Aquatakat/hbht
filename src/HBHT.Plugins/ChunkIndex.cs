@@ -78,7 +78,7 @@ public sealed class ChunkIndex
             return new ChunkKey(place.MapSet, place.Row, place.Column);
         if (plugins.GetJson(id) is not { } json)
             return null;
-        return json["mapSet"] is JsonValue set && set.TryGetValue(out string? text) && RecordId.TryParse(text, out var mapSet)
+        return json["mapSet"] is JsonValue set && set.TryGetValue(out string? text) && RecordId.TryParse(text, out var mapSet) && mapSet.Type == RecordTypes.MapSet
             && json["row"] is JsonValue row && row.TryGetValue(out int r) && json["column"] is JsonValue column && column.TryGetValue(out int c)
             ? new ChunkKey(mapSet, r, c)
             : null;
@@ -92,7 +92,7 @@ public static class ChunkLookup
     public static ChunkRecord? ChunkAt(this PluginSet plugins, RecordId mapSet, int row, int column) =>
         ChunkIndex.For(plugins).At(mapSet, row, column) is { } id ? plugins.TryGet<ChunkRecord>(id) : null;
 
-    /// <summary>The chunks of a map set, read, by row then column.</summary>
+    /// <summary>The chunks of a map set, read, by row then column, without a mod's that can't be (<see cref="PluginSet.TryGet{T}"/>).</summary>
     public static IEnumerable<ChunkRecord> ChunksIn(this PluginSet plugins, RecordId mapSet) =>
-        ChunkIndex.For(plugins).In(mapSet).Select(plugins.Get<ChunkRecord>);
+        ChunkIndex.For(plugins).In(mapSet).Select(plugins.TryGet<ChunkRecord>).OfType<ChunkRecord>();
 }

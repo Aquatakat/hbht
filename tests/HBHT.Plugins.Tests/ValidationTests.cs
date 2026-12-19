@@ -94,7 +94,7 @@ public sealed class ValidationTests : IDisposable
         Assert.Equal("Two elements of stock are keyed aidyn:item/0x0801.", twice.Message);
 
         var text = set.ValidateHeld().Describe(limit: 2);
-        Assert.StartsWith("3 records can't be read. Fix or remove the plugin:\nmymod:\n", text, StringComparison.Ordinal);
+        Assert.StartsWith("3 problems in the plugins. Fix or remove the plugin:\nmymod:\n", text, StringComparison.Ordinal);
         Assert.EndsWith("… and 1 more.", text, StringComparison.Ordinal);
     }
 
@@ -224,7 +224,7 @@ public sealed class ValidationTests : IDisposable
         _temp.Add("mymod", ["aidyn"], ("map.json", """{ "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 0, "radious": 3 }] }"""));
 
         var error = Assert.Throws<InvalidDataException>(() => PluginSet.LoadInstalledChecked(_temp.Root));
-        Assert.Contains("mymod:\n  aidyn:chunk/0/I08 objects[0].radious:", error.Message, StringComparison.Ordinal);
+        Assert.Contains("mymod:\n  records/map.json:1: aidyn:chunk/0/I08 objects[0].radious:", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
