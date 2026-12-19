@@ -141,7 +141,7 @@ public partial class MainView
     /// <summary>Whether tabs come back as a mod is opened, and are noted as it's left. Off for a run that a script starts, so that it always shows the same.</summary>
     public bool RemembersLayout { get; set; }
 
-    private static readonly JsonSerializerOptions LayoutFormat = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
+    private static readonly JsonSerializerOptions LayoutFormat = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
 
     /// <summary>The file with a mod's layout: in the data folder, beside the plugins folder, as it's no part of the mod.</summary>
     private string LayoutFile(string mod) => Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(_pluginsDirectory)))!, "editor", $"{mod}.json");
@@ -249,7 +249,7 @@ public partial class MainView
     private void Choose(ModBar.Command command)
     {
         // One question at a time, as the keys still come through while one's being asked.
-        if (!_asking)
+        if (!_asking && !ModDialogs.BringUp())
             _ = Report(DoAsync(command));
     }
 

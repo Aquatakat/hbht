@@ -50,6 +50,7 @@ public partial class MainView : Control
         _bar.Chosen += Choose;
         _list.Opened += (id, how) => _ = Report(Workspace.Open(id, how));
         Workspace.RecordChanged += OnRecordChanged;
+        Workspace.Said += Say;
         Workspace.UndoPressed += undo => Choose(undo ? ModBar.Command.Undo : ModBar.Command.Redo);
         Workspace.KeyPressed += key => _bar.Press(key);
         _dock.Closed += () => OpenPanel(null);

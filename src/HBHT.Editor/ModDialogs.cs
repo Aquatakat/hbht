@@ -11,6 +11,20 @@ namespace HBHT.Editor;
 /// </summary>
 internal static partial class ModDialogs
 {
+    private static FormDialog? _form;
+
+    /// <summary>
+    /// Brings a window that asks for something to the front, if one's up, and returns whether it was. It keeps the window it's over from being used, but not the others, whose keys are
+    /// to do nothing meanwhile.
+    /// </summary>
+    public static bool BringUp()
+    {
+        if (_form is not { } form || !GodotObject.IsInstanceValid(form) || form.IsQueuedForDeletion())
+            return false;
+        form.GrabFocus();
+        return true;
+    }
+
     /// <summary>Asks for a new mod's name, ID and what it needs, and hands them to <paramref name="make"/>, whose refusal is shown.</summary>
     public static void NewMod(Window over, string pluginsFolder, Func<PluginManifest, Task> make)
     {
@@ -136,7 +150,7 @@ internal static partial class ModDialogs
 
     private static FormDialog Form(Window over, string title, string ok, params (string Label, Control Control)[] rows)
     {
-        var dialog = new FormDialog(rows) { Title = title, OkButtonText = ok };
+        var dialog = _form = new FormDialog(rows) { Title = title, OkButtonText = ok };
         over.AddChild(dialog);
         return dialog;
     }
@@ -186,10 +200,17 @@ internal static partial class ModDialogs
             try
             {
                 await Submitted();
-                QueueFree();
+                // Opening another mod may close the window it was over, and this with it.
+                if (IsInstanceValid(this))
+                    QueueFree();
             }
             catch (Exception e)
             {
+                if (!IsInstanceValid(this))
+                {
+                    GD.PrintErr(e.ToString());
+                    return;
+                }
                 if (e is not ModEditException)
                     GD.PrintErr(e.ToString());
                 _error.Text = e.Message;

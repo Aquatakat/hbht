@@ -46,6 +46,17 @@ A list the mod already replaces with an array goes on being one. The mod's own o
 
 Each thing is changed where the mod already says it, down to a nested object's field and a keyed list's element: the person in `maren.json` moves there, and the chest in `chest.json` there. Where both set one value, the last has the say, as in the merge, and is the one changed; a value set back to the base's leaves both. What neither says goes in the last, or for the mod's own record in its definition. A plain list that both edit is said in the last alone if it must be.
 
+## What a mod changes
+
+`ModChanges.Of` is everything a mod says, record by record and field by field, against what's beneath it: the editor's Changes panel, a form's marks and the command line ask the same. It compares the records as they are with the mod and without rather than reading the files, so a change said in two places is one, and a patch that says only what's so anyway has none.
+
+- **A field** (`FieldChange`) has its path as `PluginSet.Setters` spells it, whether it's added, changed or taken out, and both values. A nested object is told field by field, and whole where its kind changed or there was none.
+- **A keyed list** is told by its elements: one added or taken out whole (`objects[mymod:shrine]`), one changed by its fields (`objects[12].radius`).
+- **A plain list** is one field, as it's set back whole, with which of its elements differ beside it (`Elements`).
+- **The mod's own record** is added, with its fields as they are.
+
+`SetBack` makes a field, or whatever is in a path, what it is beneath, by handing over the record with that put back, so the patch is as if it had never been changed, and goes if nothing's left in it. An element taken out goes back where it was. The fuzz test sets back every change it makes, one at a time in any order. `ModSession.Changes` and `ChangeTo` keep them, working a record out again only once it has changed, and `ModSession.SetBack` is a step of the mod's.
+
 ## Where it goes
 
 A record or patch the mod already has stays where it is. A new one goes in the file the caller names. Without one:
@@ -84,4 +95,4 @@ A new mod isn't on disk until it's saved. `Create` refuses an ID that isn't `[a-
 
 ## Tests
 
-`ModProjectTests` has a case for each rule here. In Rom.Tests, `ModProjectSampleTests` makes `mods/sample` from an empty folder by handing over its records, and changes one value in each of its files. `ModProjectFuzzTests` makes random edits to real records of every type, saves them over each other, puts an author's comments and second patches in between, loads each save and compares it with what was asked for; run it longer with `HBHT_FUZZ=1500` after changing anything here.
+`ModProjectTests` has a case for each rule here, and `ModChangesTests` for what a mod changes. In Rom.Tests, `ModProjectSampleTests` makes `mods/sample` from an empty folder by handing over its records, and changes one value in each of its files. `ModProjectFuzzTests` makes random edits to real records of every type, saves them over each other, puts an author's comments and second patches in between, loads each save and compares it with what was asked for; run it longer with `HBHT_FUZZ=1500` after changing anything here.

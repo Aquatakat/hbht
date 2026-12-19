@@ -71,6 +71,9 @@ public partial class Workspace : MarginContainer
     /// <summary>A key was pressed in a window torn off, for the main window's menus.</summary>
     public event Action<InputEventKey>? KeyPressed;
 
+    /// <summary>Something to say along the bottom of the main window.</summary>
+    public event Action<string>? Said;
+
     public void PressUndo(bool undo) => UndoPressed?.Invoke(undo);
 
     // ---- What's open -----------------------------------------------------------------------------------------------------
@@ -304,6 +307,8 @@ public partial class Workspace : MarginContainer
         var (group, spot) = Under(at);
         if (_drag?.Over is { } before && before != group && IsInstanceValid(before))
             before.Shade(null);
+        if (_drag is null)
+            Said?.Invoke("Let go over a tab, a group or a side of one to move it there, or outside the window to give it a window of its own. Escape leaves it.");
         _drag = (tab, group);
         group?.Shade(CanDrop(tab, group, spot) ? spot : null);
     }
@@ -340,6 +345,8 @@ public partial class Workspace : MarginContainer
         foreach (var group in _groups.Values)
             group.Shade(null);
         _drag = null;
+        if (was)
+            Said?.Invoke("");
         return was;
     }
 

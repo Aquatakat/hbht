@@ -283,7 +283,7 @@ public partial class RecordTab : VBoxContainer
         _filling = false;
     }
 
-    /// <summary>A record in one line, who makes it what it is, and everything about it for the tooltip.</summary>
+    /// <summary>A record in one line, the plugins that make it what it is, as the fields' are said, and everything about it for the tooltip.</summary>
     private static (string Line, string By, IReadOnlyList<string> All) Describe(PluginCatalog catalog, RecordId id)
     {
         var (plugins, all) = (catalog.Plugins, new List<string>());
@@ -293,8 +293,9 @@ public partial class RecordTab : VBoxContainer
             if (MapObjects.Json(plugins, id) is null)
                 return ($"{id}  ·  No plugin has this map object.", "", [id.ToString()]);
             var what = catalog.Describe(id);
-            all.AddRange([id.ToString(), what, $"Object {ChunkRecord.KeyOf(id)} of {chunk}"]);
-            return ($"{id}  ·  {what}", By(plugins.Setters(chunk, MapObjects.PathOf(id))), all);
+            var setters = plugins.Setters(chunk, MapObjects.PathOf(id));
+            all.AddRange([id.ToString(), what, $"Object {ChunkRecord.KeyOf(id)} of {chunk}", By(setters)]);
+            return ($"{id}  ·  {what}", string.Join(" → ", setters), all);
         }
         var entry = catalog.Find(id);
         all.Add(id + (entry?.Borg is { } borg ? $" · Borg {borg}" : ""));
@@ -302,9 +303,10 @@ public partial class RecordTab : VBoxContainer
             all.Add(summary);
         foreach (var asset in entry?.Assets ?? [])
             all.Add($"{asset.Extension} asset from {asset.Plugin}, {(File.Exists(asset.Path) ? new FileInfo(asset.Path).Length : 0):N0} bytes");
-        var by = plugins.DefinedBy(id) is { } definer ? By([definer, .. plugins.Patchers(id)]) : string.Join(", ", (entry?.Assets ?? []).Select(a => $"{a.Extension} from {a.Plugin}"));
-        if (by.Length > 0 && entry?.HasRecord == true)
-            all.Add(by);
+        IReadOnlyList<string> makers = plugins.DefinedBy(id) is { } definer ? [definer, .. plugins.Patchers(id)] : [];
+        if (makers.Count > 0)
+            all.Add(By(makers));
+        var by = makers.Count > 0 ? string.Join(" → ", makers) : string.Join(", ", (entry?.Assets ?? []).Select(a => a.Plugin).Distinct());
         var line = entry is not null ? $"{all[0]}{(entry.Summary.Length > 0 ? $"  ·  {entry.Summary.Replace('\n', ' ')}" : "")}"
             : $"{id}  ·  {(catalog.ReferencesTo(id).Count > 0 ? "No plugin has this record yet, but records name it." : "No plugin has this record.")}";
         return (line, by, all);
@@ -312,8 +314,8 @@ public partial class RecordTab : VBoxContainer
         static string By(IReadOnlyList<string> plugins) => plugins.Count switch
         {
             0 => "",
-            1 => $"by {plugins[0]}",
-            _ => $"by {plugins[0]}, patched by {string.Join(", ", plugins.Skip(1))}",
+            1 => $"Defined by {plugins[0]}",
+            _ => $"Defined by {plugins[0]}, patched by {string.Join(", ", plugins.Skip(1))}",
         };
     }
 
