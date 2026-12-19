@@ -121,6 +121,8 @@ Run **Release** by hand from the repository's Actions tab (`workflow_dispatch`).
 5. Writes the description with `tools/release-notes.ps1`: what to download and how to open it, then one bullet per commit since the previous `v*` tag, newest first, each the first sentence of its message (cut at 280 characters) with a link to the commit, at most 100, and a link to the full comparison. The first release, with no tag before it, says so and links the history instead.
 6. Creates the release `vN`, "HBHT beta N", on the commit the workflow ran on, with the three packages attached (`gh release create`, which makes the tag). Installs from beta 5 on find it there and offer to update to it ([updates](updates.md)), so its title and its packages' names are what they read.
 
+The user replaces step 5's list of commits with a written changelog, under a `---`, which is where the update page starts reading ([updates](updates.md#the-update-page)). The `release-notes` skill (`.claude/skills/release-notes`) drafts it.
+
 Only the last job can write to the repository (`contents: write`); the rest read. The actions are GitHub's own, pinned to major versions.
 
 To try the notes without a release: `tools/release-notes.ps1 -Version 2 -Previous HEAD~5 -RepositoryUrl https://github.com/Aquatakat/hbht`.
