@@ -93,7 +93,8 @@ public partial class CombatGuiView : Control
             if (row.Icon is { } icon)
                 _ui.Image(this, icon, band.Left, top, clip: clip);
             var x = layout.TextX + ox;
-            _ui.Text(this, _ui.Main, row.Text, x, top + menu.TextTop(textHeight), new ScreenRect(x, cut.Top, cut.Right + 40, cut.Bottom), color, clip);
+            // Never wrapped, which would run over the next row: a name too long for the panel is cut at its edge.
+            _ui.Text(this, _ui.Main, row.Text, x, top + menu.TextTop(textHeight), new ScreenRect(x, cut.Top, x + _ui.Main.Width(row.Text), cut.Bottom), color, clip);
         }
         if (layout.UpArrow > 0 && layout.UpArrowAt(IconSize(CombatMenu.UpArrow).Y) is var (ux, uy))
             _ui.Image(this, CombatMenu.UpArrow, ux + ox, uy + oy, color: new Rgba(255, 255, 255, (byte)layout.UpArrow));

@@ -24,18 +24,52 @@ public class ListLayoutTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         return Menu(party);
     }
 
-    /// <summary>The lists are 104 tall: eight rows of 13, and the stats nine of 11.</summary>
+    /// <summary>The lists are 104 tall: eight rows of 13, and the stats six of 11 over the experience lines.</summary>
     [Fact]
     public void TheTabsListsShowTheRowsTheirBoundsHold()
     {
         var menu = FullInventory();
 
         Assert.Equal(8, menu.Inventory.Visible);
-        Assert.Equal(9, menu.Stats.Visible);
+        Assert.Equal(6, menu.Stats.Visible);
         Assert.Equal(8, menu.Skills.Visible);
         Assert.Equal(8, menu.Spells.Visible);
         Assert.Equal((8, 13), (PartyMenu.Layout(PartyList.Skills).Visible, PartyMenu.Layout(PartyList.Skills).RowHeight));
-        Assert.Equal((9, 11), (PartyMenu.Layout(PartyList.Stats).Visible, PartyMenu.Layout(PartyList.Stats).RowHeight));
+        Assert.Equal((6, 11), (PartyMenu.Layout(PartyList.Stats).Visible, PartyMenu.Layout(PartyList.Stats).RowHeight));
+    }
+
+    /// <summary>The experience lines stay 4 under the sixth stat, inside the list's bounds, however many stats a mod adds.</summary>
+    [Fact]
+    public void TheExperienceLinesFitUnderTheStats()
+    {
+        Assert.Equal(101 + 6 * 11 + 4, PartyMenu.ExperienceTop);
+        Assert.True(PartyMenu.ExperienceTop + 3 * 11 <= PartyMenu.ClassicList.Bottom);
+    }
+
+    /// <summary>
+    /// A name clear of the number's column leaves it there; a longer one moves the number right, as far as the list has room for it
+    /// and what follows it, and is then cut short.
+    /// </summary>
+    [Fact]
+    public void ALongNameMovesItsNumberAndIsThenCutShort()
+    {
+        var font = new TextLayout(TextLayoutTests.Font());
+        var layout = new ListLayout(new ScreenRect(160, 101, 300, 205), 13);
+        var advance = font.Width("a");
+        string Name(int width) => new('a', width / advance);
+
+        var fits = Name(79 - 12 - ListLayout.NameGap);
+        Assert.Equal((fits, 0), layout.Row(font, fits, 12, 79, 20));
+
+        var longer = fits + "aa";
+        var (name, shift) = layout.Row(font, longer, 12, 79, 20);
+        Assert.Equal(longer, name);
+        Assert.Equal(12 + font.Width(longer) + ListLayout.NameGap, 79 + shift);
+
+        (name, shift) = layout.Row(font, Name(400), 12, 79, 20);
+        Assert.EndsWith("...", name);
+        Assert.Equal(140 - ListLayout.NameGap, 79 + shift + 20);
+        Assert.True(12 + font.Width(name) + ListLayout.NameGap <= 79 + shift);
     }
 
     /// <summary>With no view drawn, a long list scrolls to keep the cursor in sight and wraps to the last page going up.</summary>

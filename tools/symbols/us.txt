@@ -420,6 +420,7 @@ PartyMenu.Changing = 0x800304b4; // PartyMenu.Motion.cs: the header, silhouette 
 PartyMenu.ChangeMember = 0x8003054c; // coined; docs/systems/audio.md: C-left and C-right, plays 0x0739
 PartyMenu.ListHighlight = 0x80030714; // coined; docs/systems/pause-menu.md: (list, id): finds the row with the id, puts the cursor on it pulsing, or plain with none
 PartyMenu.ListBaseStep = 0x80030888; // coined; docs/systems/pause-menu.md: lays out a list's title and arrows, then Widget.StepChildren; each list's step calls it and Widget.StepChildren again, so the cursor pulses twice a frame
+PartyMenu.ListArrows = 0x800309ec; // coined; docs/systems/pause-menu.md: gives a list its ScrollArrows, the trainer's lists too
 PartyMenu.ListsNew = 0x80030b00; // coined; the lists widget's constructor: PartyMenu.ListsCreate
 PartyMenu.ListsCreate = 0x80030c50; // coined; docs/systems/pause-menu.md: the four lists, cut to x 160 to 300 and y 101 to 205
 PartyMenu.ListsDraw = 0x8003140c; // coined; docs/systems/ui.md: the lists widget's draw (vtable 0x800cf5b0 +0x44): its children, the post-battle window's lines among them, in the slim font, then the main font again

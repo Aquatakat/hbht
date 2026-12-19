@@ -86,6 +86,13 @@ public sealed class ModStatsAndSkillsTests(Na10Import fixture)
         Assert.Equal((Charisma, "Charisma", 10), (stats[6].Stat, stats[6].Name, stats[6].Value));
         Assert.DoesNotContain(PartyMenuRows.Skills(alaron), r => r.Skill == Herbalism);
 
+        // The Party tab shows six at once over the experience lines, so the seventh is a press past them.
+        var menu = PartyMenu.From(set, game.Party);
+        menu.ShowList(PartyList.Stats);
+        Assert.True(menu.Stats.MoreBelow);
+        menu.MoveCursor(-1);
+        Assert.Equal((Charisma, 1, false), (menu.Stats.Current!.Stat, menu.Stats.First, menu.Stats.MoreBelow));
+
         // Trained after a battle: Charisma at its record's cost, (10 + 1)² × 12.
         alaron.SpendableExp = 10_000_000;
         Assert.Equal(new TrainingQuote(TrainingRefusal.None, 1452, 0), Training.QuoteStat(alaron, Charisma));
@@ -135,6 +142,9 @@ public sealed class ModStatsAndSkillsTests(Na10Import fixture)
         // The whip: 12 Charisma, then the Whip above 0.
         var whip = ItemCatalog.From(set)[WhipId];
         Assert.Equal(EquipRefusal.NeedsStat, alaron.Equipment.CanWield(whip));
+        // The refusal is the general one, so the details say what it needs.
+        var details = menu.ItemDetails(new ItemInstance(whip))!;
+        Assert.Contains(details.Lines, l => l.Left is [DetailText { Text: "Min. Charisma" }] && l.Right is [DetailText { Text: "12" }]);
         Assert.True(Training.TrainStat(alaron, Charisma).Allowed);
         Assert.Equal(EquipRefusal.CantUse, alaron.Equipment.CanWield(whip));
         Assert.True(Training.TrainSkill(alaron, WhipSkill, trainer, ref gold).Allowed);

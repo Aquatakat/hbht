@@ -109,6 +109,9 @@ public static class MenuDetailsBuilder
         AspectLine(lines, instance.Item.Bonuses.Aspect, text, wearer);
         if (instance.Item.RequiredStrength != 0)
             lines.Add(Pair(text[MenuText.MinStrength], Num(instance.Item.RequiredStrength)));
+        if (instance.Item.RequiredIntelligence != 0)
+            lines.Add(Pair(text[MenuText.MinIntelligence], Num(instance.Item.RequiredIntelligence)));
+        OtherRequirements(lines, instance.Item, text, wearer);
         lines.Add(Pair(text[MenuText.BaseHit], Num(weapon.Hit)));
         lines.Add(Pair(text[MenuText.Damage], Num(weapon.Damage)));
         Bonuses(lines, instance, text, spells, wearer);
@@ -161,10 +164,27 @@ public static class MenuDetailsBuilder
         lines.Add(Pair(text[MenuText.MinIntelligence], Num(item.RequiredIntelligence)));
         if (item.RequiredStrength != 0)
             lines.Add(Pair(text[MenuText.MinStrength], Num(item.RequiredStrength)));
+        OtherRequirements(lines, item, text, wearer);
         lines.Add(Pair(text[MenuText.Damage], PlusNonzero(item.Damage)));
         lines.Add(Pair(text[MenuText.Protection], PlusNonzero(item.Protection)));
         Bonuses(lines, instance, text, spells, wearer, charges: item.Bonuses.Spell?.SpendsCharges == true);
         return new MenuDetails(item.Icon, item.Name, lines, []);
+    }
+
+    /// <summary>
+    /// The stats an item requires besides Strength and Intelligence, a mod's among them, in "Min. Strength"'s words with the stat's
+    /// own name: the refusal to equip it is the general one, so this is where the player sees why.
+    /// </summary>
+    private static void OtherRequirements(List<DetailLine> lines, Item item, MenuText text, Character? wearer)
+    {
+        foreach (var (stat, least) in item.Record.Requirements ?? Empty)
+        {
+            if (stat == StrengthStat || stat == IntelligenceStat)
+                continue;
+            var (label, strength, name) = (text[MenuText.MinStrength], NameOf(StrengthStat, wearer), NameOf(stat, wearer));
+            lines.Add(Pair(strength.Length > 0 && label.Contains(strength, StringComparison.OrdinalIgnoreCase)
+                ? label.Replace(strength, name, StringComparison.OrdinalIgnoreCase) : name, Num(least)));
+        }
     }
 
     /// <summary>What wearing it adds: its stats, its skills, an enchantment, a spell and its charges, and its resistances.</summary>
@@ -223,7 +243,8 @@ public static class MenuDetailsBuilder
 
     private static readonly Dictionary<RecordId, float> Resisting = [];
 
-    private static readonly RecordId DexterityStat = Characters.Stat.Dexterity.Record, StealthSkill = ((SkillId)Characters.Skill.Stealth).Record;
+    private static readonly RecordId StrengthStat = Characters.Stat.Strength.Record, IntelligenceStat = Characters.Stat.Intelligence.Record,
+        DexterityStat = Characters.Stat.Dexterity.Record, StealthSkill = ((SkillId)Characters.Skill.Stealth).Record;
 
     private static string SkillName(Character? character, RecordId skill) =>
         SkillId.TryOf(skill) is { } id ? character?.Rules.TryGet(id)?.Name ?? id.ToString() : skill.Key;
