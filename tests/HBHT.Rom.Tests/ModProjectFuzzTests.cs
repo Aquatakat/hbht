@@ -11,7 +11,8 @@ namespace HBHT.Rom.Tests;
 /// <summary>
 /// Random edits by the mod writer (docs/systems/mod-writer.md) to NA 1.0's records of every type: fields, nested objects, keyed and plain
 /// lists, kinds, removals, and back again, saves on top of saves, over the base game alone and with a mod beneath that edits the same records,
-/// with the author's comments and layout put in between. Each save is loaded and compared with what was asked for. The seeds are fixed;
+/// with the author's comments and layout put in between. Each save is loaded and compared with what was asked for, and with the same loaded from memory
+/// before it was saved. The seeds are fixed;
 /// set <c>HBHT_FUZZ</c> to a number of rounds to run that many instead.
 /// </summary>
 public sealed class ModProjectFuzzTests(Na10Import fixture) : IDisposable
@@ -130,8 +131,12 @@ public sealed class ModProjectFuzzTests(Na10Import fixture) : IDisposable
                     Same(want, mod.GetJson(id)!, id, seed);
                 }
             }
+            // Loaded from memory, over a set that's loaded already and all from nothing, it's what saving it gives.
+            var (held, afresh) = (beneath.With(mod.Snapshot()), PluginSet.LoadWithProblems([.. beneath.Plugins, mod.Snapshot()]));
             mod.Save();
             var set = PluginSet.LoadWithProblems([.. folders, mod.Directory]);
+            SessionProof.Same(set, held);
+            SessionProof.Same(set, afresh);
             Assert.True(set.LoadProblems.Count == 0, string.Join('\n', set.LoadProblems));
             foreach (var (id, want) in wanted)
                 Same(want, set.GetJson(id)!, id, seed);

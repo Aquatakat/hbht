@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using HBHT.Plugins.Records;
 
@@ -15,30 +16,33 @@ namespace HBHT.Plugins;
 public sealed record RecordSource(Plugin Plugin, string File, int? Index, bool IsPatch, IReadOnlyList<string> Paths)
 {
     public string FullPath => Path.Combine(Plugin.Directory, File);
+
+    /// <summary>What the object says, as it was merged.</summary>
+    internal JsonObject? Says { get; init; }
 }
 
 /// <summary>Finds the lines that files' objects start on, reading each file once. Only a problem asks for one, so a clean load never does.</summary>
 internal sealed class SourceLines
 {
-    private readonly Dictionary<string, (int Root, List<int> Elements)> _files = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Directory, string File), (int Root, List<int> Elements)> _files = [];
 
     /// <summary>The line, from 1, where the object at <paramref name="index"/> of a file's array starts, or with none the file's one object; null if it can't be found.</summary>
-    public int? Of(string path, int? index)
+    public int? Of(Plugin plugin, string file, int? index)
     {
-        if (!_files.TryGetValue(path, out var lines))
-            _files[path] = lines = Read(path);
+        if (!_files.TryGetValue((plugin.Directory, file), out var lines))
+            _files[(plugin.Directory, file)] = lines = Read(plugin, file);
         if (index is { } i)
             return i < lines.Elements.Count ? lines.Elements[i] : null;
         return lines.Root > 0 ? lines.Root : null;
     }
 
-    private static (int Root, List<int> Elements) Read(string path)
+    private static (int Root, List<int> Elements) Read(Plugin plugin, string file)
     {
         var root = 0;
         var elements = new List<int>();
         try
         {
-            var bytes = PluginJson.ReadFile(path).Span;
+            var bytes = plugin.ReadJson(file).Span;
             var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             var (line, counted) = (1, 0);
             while (reader.Read())
@@ -68,6 +72,23 @@ internal sealed class SourceLines
 /// </summary>
 internal sealed partial class LostRecords
 {
+    /// <summary>A copy, for a plugin loaded over what these were lost from.</summary>
+    public LostRecords Copy()
+    {
+        var copy = new LostRecords();
+        copy._broken.UnionWith(_broken);
+        copy._missing.UnionWith(_missing);
+        copy._cycle.UnionWith(_cycle);
+        copy._records.UnionWith(_records);
+        copy._misspelt.UnionWith(_misspelt);
+        copy._elements.UnionWith(_elements);
+        return copy;
+    }
+
+    /// <summary>Whether two loads lost the same.</summary>
+    public bool Same(LostRecords other) => _broken.SetEquals(other._broken) && _missing.SetEquals(other._missing) && _cycle.SetEquals(other._cycle)
+        && _records.SetEquals(other._records) && _misspelt.SetEquals(other._misspelt) && _elements.SetEquals(other._elements);
+
     private readonly HashSet<string> _broken = new(StringComparer.Ordinal);
     private readonly HashSet<string> _missing = new(StringComparer.Ordinal);
     private readonly HashSet<string> _cycle = new(StringComparer.Ordinal);

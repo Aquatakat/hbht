@@ -51,6 +51,12 @@ public sealed partial class ModProject
 
     public PluginManifest Manifest => _manifest ??= ReadManifest(_files[PluginManifest.FileName]);
 
+    /// <summary>
+    /// The mod as it's being edited, saved or not, as a plugin to load (<see cref="PluginSet.With"/>,
+    /// <see cref="PluginSet.LoadWithProblems(IEnumerable{Plugin})"/>). Later edits don't change it, so another thread may have it.
+    /// </summary>
+    public Plugin Snapshot() => new(Directory, Manifest) { Files = new Dictionary<string, byte[]>(_files, StringComparer.OrdinalIgnoreCase) };
+
     private static PluginManifest ReadManifest(byte[] text) => JsonSerializer.Deserialize<PluginManifest>(text.AsSpan(JsonSpan.Mark(text)), PluginJson.Options)!;
 
     // ---- Making and opening ----------------------------------------------------------------------------------------------
@@ -169,6 +175,9 @@ public sealed partial class ModProject
         {
             var needs = Needs(Manifest);
             var plugins = InOrder().TakeWhile(p => p.Directory != Directory).Where(p => needs.Contains(p.Manifest.Id)).Select(p => p.Directory).ToList();
+            // One that's there but can't be opened is the loader's to report, rather than one that isn't installed.
+            plugins.AddRange(needs.Where(n => _others.All(p => p.Manifest.Id != n)).Order(StringComparer.Ordinal)
+                .Select(n => Path.Combine(Path.GetDirectoryName(Directory)!, n)).Where(d => File.Exists(Path.Combine(d, PluginManifest.FileName))));
             var key = string.Join('\n', plugins);
             if (_beneath is not { } beneath || beneath.Plugins != key)
                 _beneath = beneath = (key, PluginSet.LoadWithProblems(plugins));
@@ -310,7 +319,7 @@ public sealed partial class ModProject
 
     private ModFile Parse(string file) => _read.GetValue(_files[file], ModFile.Read);
 
-    private static bool IsRecords(string file) => file.StartsWith(ModPaths.Records + "/", StringComparison.Ordinal);
+    private static bool IsRecords(string file) => ModPaths.IsRecords(file);
 
     /// <summary>Every object of the mod's files that defines or patches a record, in the order they load.</summary>
     private List<(string File, int Index, ModObject Object)> ObjectsFor(RecordId id)

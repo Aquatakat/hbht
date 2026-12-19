@@ -35,7 +35,13 @@ public sealed partial class LuaFiles(PluginSet set)
     /// The file an op names, compiled on first asking, once for the set however many threads ask. A name that isn't one, a plugin
     /// that isn't loaded, a file that isn't there and one that doesn't compile all come back with their <see cref="LuaFile.Problem"/>.
     /// </summary>
-    public LuaFile Get(string name) => _files.GetOrAdd(name, n => new Lazy<LuaFile>(() => Compile(n))).Value;
+    public LuaFile Get(string name)
+    {
+        SetReads.Now?.Lua.Add(name);
+        // A file of a plugin beneath the last is compiled once for every set over them.
+        return set.Below is { } below && !(TryParse(name, out var plugin, out _) && plugin == set.Plugins[^1].Manifest.Id) ? below.Lua.Get(name)
+            : _files.GetOrAdd(name, n => new Lazy<LuaFile>(() => Compile(n))).Value;
+    }
 
     /// <summary>
     /// Splits a file's name into its plugin and its path in the plugin's <c>lua/</c> folder: <c>sample:maren.lua</c>, or a path in a folder
@@ -76,12 +82,11 @@ public sealed partial class LuaFiles(PluginSet set)
         var plugin = set.Plugins.FirstOrDefault(p => p.Manifest.Id == pluginId);
         if (plugin is null)
             return new LuaFile(name, pluginId, chunk, null, $"{name} is in plugin {pluginId}, which isn't loaded.");
-        var file = Path.Combine(plugin.Directory, Folder, path.Replace('/', Path.DirectorySeparatorChar));
-        if (!File.Exists(file))
+        if (plugin.ReadText($"{Folder}/{path}") is not { } source)
             return new LuaFile(name, pluginId, chunk, null, $"{name} isn't there: {pluginId} has no {Folder}/{path}.");
         try
         {
-            return new LuaFile(name, pluginId, chunk, Compile(File.ReadAllText(file), chunk), null);
+            return new LuaFile(name, pluginId, chunk, Compile(source, chunk), null);
         }
         catch (Exception e) when (e is LuaCompileException or LuaParseException)
         {

@@ -35,15 +35,25 @@ public sealed class PluginCatalog
 {
     private readonly Dictionary<RecordId, CatalogEntry> _entries;
     private readonly Dictionary<RecordId, List<RecordReference>> _references;
+    // What the entries' summaries looked at besides their own records, for those that did.
+    private readonly Dictionary<RecordId, SetReads> _reads;
 
-    private PluginCatalog(PluginSet plugins, Dictionary<RecordId, CatalogEntry> entries, Dictionary<RecordId, List<RecordReference>> references)
+    private PluginCatalog(PluginSet plugins, Dictionary<RecordId, CatalogEntry> entries, Dictionary<RecordId, List<RecordReference>> references,
+        Dictionary<RecordId, SetReads> reads)
     {
         Plugins = plugins;
         _entries = entries;
         _references = references;
-        Entries = [.. entries.Values.OrderBy(e => e.Id.Type, StringComparer.Ordinal).ThenBy(e => e.Id.Namespace, StringComparer.Ordinal)
-            .ThenBy(e => e.Id.Key.Length).ThenBy(e => e.Id.Key, StringComparer.Ordinal)];
+        _reads = reads;
+        Entries = [.. entries.Values.OrderBy(e => e.Id, InOrder)];
     }
+
+    /// <summary>The order of <see cref="Entries"/>: by type, then namespace, then key, shorter ones first.</summary>
+    internal static Comparer<RecordId> InOrder { get; } = Comparer<RecordId>.Create((a, b) =>
+        string.CompareOrdinal(a.Type, b.Type) is var type and not 0 ? type
+        : string.CompareOrdinal(a.Namespace, b.Namespace) is var by and not 0 ? by
+        : a.Key.Length != b.Key.Length ? a.Key.Length.CompareTo(b.Key.Length)
+        : string.CompareOrdinal(a.Key, b.Key));
 
     public PluginSet Plugins { get; }
 
@@ -54,42 +64,92 @@ public sealed class PluginCatalog
 
     public CatalogEntry? Find(RecordId id) => _entries.GetValueOrDefault(id);
 
-    /// <summary>The records that name <paramref name="id"/>, whether or not it exists.</summary>
-    public IReadOnlyList<RecordReference> ReferencesTo(RecordId id) => _references.GetValueOrDefault(id) ?? [];
+    /// <summary>The records that name <paramref name="id"/>, whether or not it exists, in the entries' order.</summary>
+    public IReadOnlyList<RecordReference> ReferencesTo(RecordId id) => [.. (_references.GetValueOrDefault(id) ?? []).OrderBy(r => r.From, InOrder)];
 
     /// <summary>Reads every record and lists every asset. The base plugin takes a second or two.</summary>
     public static PluginCatalog Build(PluginSet plugins)
     {
         var references = new Dictionary<RecordId, List<RecordReference>>();
         foreach (var id in plugins.Ids)
-        {
-            foreach (var (field, value) in plugins.GetJson(id)!)
-            {
-                if (field != "id")
-                    FindReferences(id, field, value, references);
-            }
-        }
+            FindReferences(id, plugins.GetJson(id), references);
 
         var assets = plugins.Assets().ToLookup(a => a.Id);
-        var ids = plugins.Ids.Concat(assets.Select(g => g.Key)).ToHashSet();
-        var chunks = ChunkIndex.For(plugins);
-        var entries = new Dictionary<RecordId, CatalogEntry>();
-        foreach (var id in ids)
+        var (entries, reads) = (new Dictionary<RecordId, CatalogEntry>(), new Dictionary<RecordId, SetReads>());
+        foreach (var id in plugins.Ids.Concat(assets.Select(g => g.Key)).ToHashSet())
+            entries[id] = Entry(plugins, id, assets[id], references, reads);
+        return new PluginCatalog(plugins, entries, references, reads);
+    }
+
+    /// <summary>
+    /// The catalog of the plugins after a mod's edits, as <see cref="Build"/> would make it, from this one: what names and what's named by the
+    /// records that changed, and the lines that say something of them. This one stays as it is.
+    /// </summary>
+    internal PluginCatalog Update(PluginSet plugins, SetChange change)
+    {
+        var (entries, references, reads) = (new Dictionary<RecordId, CatalogEntry>(_entries), new Dictionary<RecordId, List<RecordReference>>(_references),
+            new Dictionary<RecordId, SetReads>(_reads));
+        var (were, are) = (new Dictionary<RecordId, List<RecordReference>>(), new Dictionary<RecordId, List<RecordReference>>());
+        foreach (var id in change.Records)
         {
-            var files = assets[id].OrderBy(a => a.Extension, StringComparer.Ordinal).ToList();
-            var json = plugins.GetJson(id);
-            string summary;
+            FindReferences(id, Plugins.GetJson(id), were);
+            FindReferences(id, plugins.GetJson(id), are);
+        }
+        var renamed = were.Keys.Union(are.Keys).ToList();
+        foreach (var id in renamed)
+        {
+            List<RecordReference> now = [.. (references.GetValueOrDefault(id) ?? []).Where(r => !change.Records.Contains(r.From)), .. are.GetValueOrDefault(id) ?? []];
+            if (now.Count > 0)
+                references[id] = now;
+            else
+                references.Remove(id);
+        }
+
+        // An asset with no record says how many records use it, and a map set how many chunks it has.
+        var again = change.Records.Concat(change.Named.Where(n => n.Type != RecordTypes.MapObject))
+            .Concat(renamed.Where(id => entries.GetValueOrDefault(id) is { HasRecord: false }))
+            .Concat(_reads.Where(r => change.Affects(r.Value)).Select(r => r.Key)).ToHashSet();
+        var (before, after) = (ChunkIndex.For(Plugins), ChunkIndex.For(plugins));
+        if (before != after && change.Records.Any(id => id.Type == RecordTypes.Chunk && before.CellOf(id) != after.CellOf(id)))
+            again.UnionWith(entries.Keys.Where(id => id.Type is RecordTypes.Chunk or RecordTypes.MapSet or RecordTypes.Trigger));
+        var assets = again.Count == 0 ? null : plugins.Assets().Where(a => again.Contains(a.Id)).ToLookup(a => a.Id);
+        foreach (var id in again)
+        {
+            reads.Remove(id);
+            if (plugins.Contains(id) || assets!.Contains(id))
+                entries[id] = Entry(plugins, id, assets![id], references, reads);
+            else
+                entries.Remove(id);
+        }
+        return new PluginCatalog(plugins, entries, references, reads);
+    }
+
+    /// <summary>This catalog over another set of plugins with the same records.</summary>
+    internal PluginCatalog Over(PluginSet plugins) => new(plugins, _entries, _references, _reads);
+
+    private static CatalogEntry Entry(PluginSet plugins, RecordId id, IEnumerable<AssetFile> assets, Dictionary<RecordId, List<RecordReference>> references,
+        Dictionary<RecordId, SetReads> reads)
+    {
+        var files = assets.OrderBy(a => a.Extension, StringComparer.Ordinal).ToList();
+        var json = plugins.GetJson(id);
+        var read = new SetReads();
+        var summary = read.Note(() =>
+        {
             try
             {
-                summary = Summary(plugins, id, json, files, chunks, references.GetValueOrDefault(id)?.Count ?? 0);
+                return Summary(plugins, id, json, files, ChunkIndex.For(plugins), references.GetValueOrDefault(id)?.Count ?? 0);
             }
             catch (Exception e) when (e is InvalidOperationException or FormatException or IOException or JsonException)
             {
-                summary = $"‹{e.Message}›";
+                return $"‹{e.Message}›";
             }
-            entries[id] = new CatalogEntry(id, json is not null, files, summary, ImportedBorg(id, json));
-        }
-        return new PluginCatalog(plugins, entries, references);
+        });
+        // Where the chunks are is every entry's to know, and looked at as a whole when it changes.
+        read.Types.Remove(RecordTypes.Chunk);
+        read.Read.Remove(id);
+        if (read.Read.Count + read.Named.Count + read.Types.Count > 0 || read.Everything)
+            reads[id] = read;
+        return new CatalogEntry(id, json is not null, files, summary, ImportedBorg(id, json));
     }
 
     /// <summary>
@@ -104,6 +164,15 @@ public sealed class PluginCatalog
         && parsed.Namespace == RecordId.BaseNamespace && RecordTypes.TryInfo(parsed.Type)?.Key == KeyKind.Borg
             ? parsed.HexValue
             : null;
+
+    private static void FindReferences(RecordId from, JsonObject? record, Dictionary<RecordId, List<RecordReference>> references)
+    {
+        foreach (var (field, value) in record ?? [])
+        {
+            if (field != "id")
+                FindReferences(from, field, value, references);
+        }
+    }
 
     private static void FindReferences(RecordId from, string path, JsonNode? node, Dictionary<RecordId, List<RecordReference>> references)
     {

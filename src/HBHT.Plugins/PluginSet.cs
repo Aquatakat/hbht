@@ -11,6 +11,35 @@ namespace HBHT.Plugins;
 /// <summary>A plugin folder and its manifest.</summary>
 public sealed record Plugin(string Directory, PluginManifest Manifest)
 {
+    /// <summary>
+    /// The plugin's text files as they're to be, the manifest, records and Lua, by their names from its folder with forward slashes, for a mod
+    /// with edits that aren't saved (<see cref="Editing.ModProject.Snapshot"/>): all of them, so the folder's own aren't looked at and
+    /// needn't be there. Null for a plugin read from its folder. Its assets are the folder's either way.
+    /// </summary>
+    public IReadOnlyDictionary<string, byte[]>? Files { get; init; }
+
+    /// <summary>The record files' names, in the order their objects are merged.</summary>
+    internal IEnumerable<string> RecordFiles() => Files is { } files
+        ? files.Keys.Where(Editing.ModPaths.IsRecords).Order(Editing.ModPaths.LoadOrder)
+        : Editing.ModFile.Names(Directory).Order(Editing.ModPaths.LoadOrder);
+
+    /// <summary>A JSON file's bytes, without its byte order mark.</summary>
+    internal ReadOnlyMemory<byte> ReadJson(string file) => Files is { } files ? PluginJson.WithoutMark(files[file]) : PluginJson.ReadFile(Path.Combine(Directory, file));
+
+    /// <summary>A file's text, or null if it isn't there.</summary>
+    internal string? ReadText(string file)
+    {
+        if (Files is { } files)
+        {
+            if (!files.TryGetValue(file, out var text))
+                return null;
+            using var reader = new StreamReader(new MemoryStream(text));
+            return reader.ReadToEnd();
+        }
+        var path = Path.Combine(Directory, file.Replace('/', Path.DirectorySeparatorChar));
+        return File.Exists(path) ? File.ReadAllText(path) : null;
+    }
+
     /// <summary>Reads a folder's <c>plugin.json</c>. One that can't be read, or whose ID isn't one, throws what's wrong with it, without the file's name.</summary>
     public static Plugin Open(string directory)
     {
@@ -59,14 +88,17 @@ public sealed partial class PluginSet
     // The records read: every plugin's but the base plugin's lazily indexed ones (_lazy) until each is first asked for.
     private readonly ConcurrentDictionary<RecordId, JsonObject> _records = [];
     // The base plugin's records a file each, by ID, read on first use (docs/systems/plugins.md#lazy-loading). Fixed once the set has loaded.
-    private readonly Dictionary<RecordId, string> _lazy = [];
+    private readonly Dictionary<RecordId, string> _lazy;
     private readonly Lock _lazyLock = new();
     // By record, then setter path (FieldConflict.Path), the plugins that set it, in load order.
-    private readonly Dictionary<RecordId, Dictionary<string, List<string>>> _setters = [];
-    private readonly Dictionary<RecordId, string> _definedBy = [];
+    private readonly Dictionary<RecordId, Dictionary<string, List<string>>> _setters;
+    private readonly Dictionary<RecordId, string> _definedBy;
     // By record a plugin patched, its lists as last written whole, which later plugins' list operations anchor to (ListOps).
-    private readonly Dictionary<RecordId, ListOps.Layouts> _layouts = [];
+    private readonly Dictionary<RecordId, ListOps.Layouts> _layouts;
     private readonly Dictionary<string, int> _loadIndex;
+
+    // The set this one is with one more plugin (With), which keeps every record that plugin doesn't touch: _records and _typed have the rest.
+    private readonly PluginSet? _below;
 
     /// <summary>An editor's pointer at the schema, allowed on any record object and ignored.</summary>
     public const string SchemaField = "$schema";
@@ -80,8 +112,32 @@ public sealed partial class PluginSet
     {
         Plugins = plugins;
         (_loadProblems, _lost) = (problems, lost);
-        _loadIndex = plugins.Select((p, i) => (p.Manifest.Id, i)).ToDictionary(p => p.Id, p => p.i, StringComparer.Ordinal);
+        _loadIndex = IndexOf(plugins);
+        (_lazy, _setters, _definedBy, _layouts, _sources, _earlier) = ([], [], [], [], [], []);
     }
+
+    /// <summary>A set with one more plugin, before that's merged. What the dictionaries hold is the other set's until it's written to (<c>Own</c>).</summary>
+    private PluginSet(PluginSet below, Plugin plugin)
+    {
+        Plugins = [.. below.Plugins, plugin];
+        (_loadProblems, _lost, _following) = ([.. below._loadProblems], below._lost.Copy(), below._following);
+        _loadIndex = IndexOf(Plugins);
+        _below = below;
+        _lazy = below._lazy;
+        (_setters, _definedBy, _layouts, _sources, _earlier) = (new(below._setters), new(below._definedBy), new(below._layouts), new(below._sources), new(below._earlier ?? []));
+    }
+
+    private static Dictionary<string, int> IndexOf(IReadOnlyList<Plugin> plugins) =>
+        plugins.Select((p, i) => (p.Manifest.Id, i)).ToDictionary(p => p.Id, p => p.i, StringComparer.Ordinal);
+
+    /// <summary>The set this one is with one more plugin (<see cref="With"/>), or null.</summary>
+    internal PluginSet? Below => _below;
+
+    /// <summary>The records the last plugin defines or patches, for a set made by <see cref="With"/>.</summary>
+    internal IEnumerable<RecordId> Touched => _records.Keys;
+
+    /// <summary>The set that keeps a record as merged: this one, or where the last plugin doesn't touch it, the one beneath.</summary>
+    private PluginSet KeeperOf(RecordId id) => _below is null || _records.ContainsKey(id) ? this : _below.KeeperOf(id);
 
     /// <summary>In load order.</summary>
     public IReadOnlyList<Plugin> Plugins { get; }
@@ -96,7 +152,17 @@ public sealed partial class PluginSet
     /// never changes after loading, while another thread may read one of its records at any moment, which listing the read records
     /// first and then the lazy ones not yet read let fall out of both.
     /// </summary>
-    public IEnumerable<RecordId> Ids => _lazy.Keys.Concat(_records.Keys.Where(id => !_lazy.ContainsKey(id)));
+    public IEnumerable<RecordId> Ids
+    {
+        get
+        {
+            SetReads.Now?.NoteEverything();
+            return AllIds;
+        }
+    }
+
+    private IEnumerable<RecordId> AllIds => _below is { } below ? below.AllIds.Concat(_records.Keys.Where(id => !below.HasRecord(id)))
+        : _lazy.Keys.Concat(_records.Keys.Where(id => !_lazy.ContainsKey(id)));
 
     /// <summary>
     /// Every field that more than one plugin patched, by record then path (ADR 0005's conflict report): a field, at any depth of
@@ -133,52 +199,73 @@ public sealed partial class PluginSet
     /// </param>
     public ValidationReport Validate(bool unread = true)
     {
-        var problems = new List<RecordProblem>();
-        var following = _following;
         var targets = new ReferenceTargets(this);
-        foreach (var id in Ids.Where(id => unread || _records.ContainsKey(id)).OrderBy(r => r.ToString(), StringComparer.Ordinal))
+        return Report(AllIds.Where(id => unread || IsRead(id)).Select(id => Check(id, targets, unread)));
+    }
+
+    /// <summary>What's wrong with one record.</summary>
+    /// <param name="Following">How many more things are, which only follow from what loading left out.</param>
+    internal readonly record struct RecordCheck(IReadOnlyList<RecordProblem> Problems, int Following);
+
+    /// <summary>
+    /// Checks one record, for <see cref="Validate"/> and for a set that's checked a part at a time (<see cref="SetChecks"/>), which goes by what
+    /// this looked at in the set outside the record (<see cref="SetReads"/>), so whatever it asks of the set must be noted there.
+    /// </summary>
+    private RecordCheck Check(RecordId id, ReferenceTargets targets, bool unread = true)
+    {
+        if (RecordTypes.ClassOf(id.Type) is not { } type)
+            return new RecordCheck([], 0);
+        var (problems, following) = (new List<RecordProblem>(), 0);
+        JsonObject json;
+        try
         {
-            if (RecordTypes.ClassOf(id.Type) is not { } type)
-                continue;
-            JsonObject json;
-            try
+            json = Json(id)!;
+        }
+        catch (InvalidDataException e)
+        {
+            return new RecordCheck([new RecordProblem(id, "", Blame(id, ""), e.Message)], 0);
+        }
+        object? read = null;
+        var readable = PositionalLists.Resolve(json, type, LoadIndex, out var names);
+        try
+        {
+            read = PositionalLists.Name(readable.Deserialize(type, PluginJson.Strict)!, names);
+        }
+        catch (Exception e) when (IsMisread(e))
+        {
+            // The serializer's path is into the list as it's read, in order of position: a named element's key is its name again.
+            var path = PositionalLists.Rename(SetterPath(readable, type, (e as JsonException)?.Path, out var at, out var value), names);
+            problems.Add(new RecordProblem(id, path, Blame(id, path), EnumMessage(at, value) ?? TrimMessage(e.Message)));
+        }
+        // Read strictly even if a lenient read (TryGet, or a rule over an earlier record) has kept the record already; the one kept is still
+        // the first one read. One with a null in a list isn't, as neither the rules nor any reader expects it.
+        var record = CheckShape(id, json, type, "", problems) && read is not null ? KeeperOf(id)._typed.GetOrAdd((id, type), read) : null;
+        following += CheckKeys(id, json, type, problems);
+        // A base record no other plugin set was checked as the import ended (docs/systems/plugins.md#references).
+        if (unread || _setters.TryGetValue(id, out var set) && set.Values.Any(p => p.Any(plugin => plugin != RecordId.BaseNamespace)))
+        {
+            foreach (var (path, to, message, kind) in targets.Problems(json, type))
             {
-                json = Json(id)!;
+                if (kind == ProblemKind.Dangling && _lost.Has(to))
+                    following++;
+                else
+                    problems.Add(new RecordProblem(id, path, Blame(id, path), message, kind));
             }
-            catch (InvalidDataException e)
-            {
-                problems.Add(new RecordProblem(id, "", Blame(id, ""), e.Message));
-                continue;
-            }
-            object? read = null;
-            var readable = PositionalLists.Resolve(json, type, LoadIndex, out var names);
-            try
-            {
-                read = PositionalLists.Name(readable.Deserialize(type, PluginJson.Strict)!, names);
-            }
-            catch (Exception e) when (IsMisread(e))
-            {
-                // The serializer's path is into the list as it's read, in order of position: a named element's key is its name again.
-                var path = PositionalLists.Rename(SetterPath(readable, type, (e as JsonException)?.Path, out var at, out var value), names);
-                problems.Add(new RecordProblem(id, path, Blame(id, path), EnumMessage(at, value) ?? TrimMessage(e.Message)));
-            }
-            // Read strictly even if a lenient read (TryGet, or a rule over an earlier record) has kept the record already; the one kept is still
-            // the first one read. One with a null in a list isn't, as neither the rules nor any reader expects it.
-            var record = CheckShape(id, json, type, "", problems) && read is not null ? _typed.GetOrAdd((id, type), read) : null;
-            following += CheckKeys(id, json, type, problems);
-            // A base record no other plugin set was checked as the import ended (docs/systems/plugins.md#references).
-            if (unread || _setters.TryGetValue(id, out var set) && set.Values.Any(p => p.Any(plugin => plugin != RecordId.BaseNamespace)))
-            {
-                foreach (var (path, to, message, kind) in targets.Problems(json, type))
-                {
-                    if (kind == ProblemKind.Dangling && _lost.Has(to))
-                        following++;
-                    else
-                        problems.Add(new RecordProblem(id, path, Blame(id, path), message, kind));
-                }
-            }
-            foreach (var (path, message) in RecordRules.All.SelectMany(rules => rules(record, this)))
-                problems.Add(new RecordProblem(id, path, Blame(id, path, rule: true), message, ProblemKind.Rule));
+        }
+        foreach (var (path, message) in RecordRules.All.SelectMany(rules => rules(record, this)))
+            problems.Add(new RecordProblem(id, path, Blame(id, path, rule: true), message, ProblemKind.Rule));
+        following += problems.RemoveAll(p => _lost.HasElementAt(p.Record, p.Path));
+        return new RecordCheck(problems, following);
+    }
+
+    /// <summary>The report of the records' checks, with what loading left out and what's only seen across records.</summary>
+    private ValidationReport Report(IEnumerable<RecordCheck> checks)
+    {
+        var (problems, following) = (new List<RecordProblem>(), _following);
+        foreach (var check in checks)
+        {
+            problems.AddRange(check.Problems);
+            following += check.Following;
         }
         // docs/formats/maps.md#chunks-in-the-base-plugin: one chunk to a cell, the later plugin's claim the problem.
         foreach (var (chunk, holder) in ChunkIndex.For(this).Clashes)
@@ -190,10 +277,9 @@ public sealed partial class PluginSet
             if (Blame(shop, "shopkeeper") is var plugin && plugin != RecordId.BaseNamespace)
                 problems.Add(new RecordProblem(shop, "shopkeeper", plugin, $"{keeper} already runs {runs}, and a keeper runs one shop: patch {runs}'s stock to change what they sell.", ProblemKind.Rule));
         }
-        following += problems.RemoveAll(p => _lost.HasElementAt(p.Record, p.Path));
         var lines = new SourceLines();
         return new ValidationReport([.. problems.OrderBy(p => p.Record.ToString(), StringComparer.Ordinal)
-            .Select(p => SourceOf(p.Record, p.Path, p.Plugin) is { } source ? p with { File = source.File, Line = lines.Of(source.FullPath, source.Index) } : p)],
+            .Select(p => SourceOf(p.Record, p.Path, p.Plugin) is { } source ? p with { File = source.File, Line = lines.Of(source.Plugin, source.File, source.Index) } : p)],
             _loadProblems, following);
     }
 
@@ -212,7 +298,6 @@ public sealed partial class PluginSet
         // A chunk's objects as they're keyed in JSON: a number or a plugin's name, as an ID's last segment spells it.
         private static readonly RecordSchema.KeyedList KeyedObjects = RecordSchema.Properties(typeof(ChunkRecord))["objects"].Keyed!;
 
-        private HashSet<RecordId>? _assets;
         private readonly Dictionary<RecordId, HashSet<string>?> _objects = [];
 
         public IEnumerable<(string Path, RecordId To, string Message, ProblemKind Kind)> Problems(JsonObject json, Type type)
@@ -235,8 +320,9 @@ public sealed partial class PluginSet
 
         private bool Has(RecordId id)
         {
+            SetReads.Now?.Named.Add(id);
             if (RecordTypes.ClassOf(id.Type) is not null)
-                return set.Contains(id);
+                return set.HasRecord(id);
             if (id.Type == RecordTypes.MapObject)
             {
                 var chunk = ChunkRecord.ChunkOf(id);
@@ -258,8 +344,7 @@ public sealed partial class PluginSet
             }
             if (id.Type == RecordTypes.Animation)
                 return true;
-            _assets ??= [.. set.Assets().Select(a => a.Id)];
-            return _assets.Contains(id);
+            return set.HasAsset(id);
         }
 
         private static string Article(string type) => ("aeiou".Contains(type[0], StringComparison.Ordinal) ? "an " : "a ") + type;
@@ -476,13 +561,23 @@ public sealed partial class PluginSet
         }
     }
 
-    public bool Contains(RecordId id) => _records.ContainsKey(id) || _lazy.ContainsKey(id);
+    public bool Contains(RecordId id)
+    {
+        SetReads.Now?.Named.Add(id);
+        return HasRecord(id);
+    }
+
+    private bool HasRecord(RecordId id) => _records.ContainsKey(id) || (_below?.HasRecord(id) ?? _lazy.ContainsKey(id));
 
     /// <summary>Whether the record has been read: every record but the base plugin's lazily indexed ones, until each is asked for (docs/systems/plugins.md#lazy-loading).</summary>
-    public bool IsRead(RecordId id) => _records.ContainsKey(id);
+    public bool IsRead(RecordId id) => _records.ContainsKey(id) || _below?.IsRead(id) == true;
 
     /// <summary>The ID of the plugin that defines the record, or null if none does.</summary>
-    public string? DefinedBy(RecordId id) => _definedBy.GetValueOrDefault(id);
+    public string? DefinedBy(RecordId id)
+    {
+        SetReads.Now?.Read.Add(id);
+        return _definedBy.GetValueOrDefault(id);
+    }
 
     /// <summary>
     /// The plugins that set a field of the record, in load order, the definer among them. The last one's value holds.
@@ -492,6 +587,7 @@ public sealed partial class PluginSet
     /// </summary>
     public IReadOnlyList<string> Setters(RecordId id, string path)
     {
+        SetReads.Now?.Read.Add(id);
         if (!_setters.TryGetValue(id, out var paths))
         {
             // A lazily indexed record no plugin patched: its definer set every field it has, and the whole record where it
@@ -519,6 +615,7 @@ public sealed partial class PluginSet
     /// <summary>The plugins other than the record's definer that patched any of its fields, in load order.</summary>
     public IReadOnlyList<string> Patchers(RecordId id)
     {
+        SetReads.Now?.Read.Add(id);
         if (!_setters.TryGetValue(id, out var paths))
             return [];
         var definer = _definedBy.GetValueOrDefault(id);
@@ -586,8 +683,26 @@ public sealed partial class PluginSet
     /// </summary>
     public IEnumerable<AssetFile> Assets()
     {
-        var found = new Dictionary<(RecordId, string), AssetFile>();
-        foreach (var plugin in Plugins)
+        SetReads.Now?.NoteEverything();
+        return AssetFiles.Values;
+    }
+
+    private Dictionary<(RecordId, string), AssetFile>? _assetFiles;
+    private HashSet<RecordId>? _assetIds;
+
+    // Listed once: a set is what it was when it loaded.
+    private Dictionary<(RecordId, string), AssetFile> AssetFiles => LazyInitializer.EnsureInitialized(ref _assetFiles, ListAssets);
+
+    /// <summary>The IDs with an asset, or for a set with one more plugin (<see cref="With"/>), those that plugin has one for.</summary>
+    internal HashSet<RecordId> AssetIds => LazyInitializer.EnsureInitialized(ref _assetIds, () => [.. AssetFiles.Values
+        .Where(a => _below is null || a.Plugin == Plugins[^1].Manifest.Id).Select(a => a.Id)]);
+
+    private bool HasAsset(RecordId id) => AssetIds.Contains(id) || _below?.HasAsset(id) == true;
+
+    private Dictionary<(RecordId, string), AssetFile> ListAssets()
+    {
+        var found = _below is { } below ? new Dictionary<(RecordId, string), AssetFile>(below.AssetFiles) : [];
+        foreach (var plugin in _below is null ? Plugins : [Plugins[^1]])
         {
             var root = Path.Combine(plugin.Directory, "assets");
             if (!Directory.Exists(root))
@@ -605,11 +720,15 @@ public sealed partial class PluginSet
                 found[(id, extension[1..])] = new AssetFile(id, extension[1..], path, plugin.Manifest.Id);
             }
         }
-        return found.Values;
+        return found;
     }
 
     /// <summary>The merged record as JSON, read now if it hadn't been. It's the set's own: read it, don't change it.</summary>
-    public JsonObject? GetJson(RecordId id) => Json(id);
+    public JsonObject? GetJson(RecordId id)
+    {
+        SetReads.Now?.Read.Add(id);
+        return Json(id);
+    }
 
     /// <summary>
     /// The record's JSON: read already, or one of the base plugin's lazily indexed records, read now, once, under a lock, from
@@ -620,6 +739,8 @@ public sealed partial class PluginSet
     {
         if (_records.TryGetValue(id, out var json))
             return json;
+        if (_below is { } below)
+            return below.Json(id);
         if (!_lazy.TryGetValue(id, out var file))
             return null;
         lock (_lazyLock)
@@ -652,8 +773,11 @@ public sealed partial class PluginSet
     /// </summary>
     public string? PeekString(RecordId id, string field)
     {
+        SetReads.Now?.Read.Add(id);
         if (_records.TryGetValue(id, out var json))
             return json[field] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+        if (_below is { } below)
+            return below.PeekString(id, field);
         if (!_lazy.TryGetValue(id, out var file))
             return null;
         var reader = new Utf8JsonReader(File.ReadAllBytes(file),
@@ -689,6 +813,10 @@ public sealed partial class PluginSet
         if (_earlier is not null && !RecordTypes.Info(id.Type).Reads(typeof(T)))
             return null;
         CheckReads<T>(id.Type);
+        SetReads.Now?.Read.Add(id);
+        // What the last plugin doesn't touch is read once for every set over the one beneath.
+        if (KeeperOf(id) is var keeper && keeper != this)
+            return keeper.TryGet<T>(id);
         return Json(id) is { } json
             ? _typed.GetOrAdd((id, typeof(T)), static (key, state) => state.set.Read<T>(key.Item1, state.json), (set: this, json)) as T
             : null;
@@ -748,13 +876,17 @@ public sealed partial class PluginSet
     public IReadOnlyList<T> All<T>(string type) where T : class
     {
         CheckReads<T>(type);
+        SetReads.Now?.Types.Add(type);
         return (IReadOnlyList<T>)_typedAll.GetOrAdd((type, typeof(T)), static (key, set) => set.IdsOf(key.Type)
             .Select(set.TryGet<T>).OfType<T>().ToList().AsReadOnly(), this);
     }
 
     /// <summary>The IDs of every record of a type, read or not, in the order of their spelling.</summary>
-    public IReadOnlyList<RecordId> IdsOf(string type) =>
-        [.. Ids.Where(id => id.Type == type).OrderBy(id => id.ToString(), StringComparer.Ordinal)];
+    public IReadOnlyList<RecordId> IdsOf(string type)
+    {
+        SetReads.Now?.Types.Add(type);
+        return [.. AllIds.Where(id => id.Type == type).OrderBy(id => id.ToString(), StringComparer.Ordinal)];
+    }
 
     /// <summary>Every merged record of the one type whose class is <typeparamref name="T"/> (<see cref="RecordTypes.Of{T}"/>).</summary>
     public IReadOnlyList<T> All<T>() where T : class => All<T>(RecordTypes.Of<T>().Name);
@@ -781,6 +913,7 @@ public sealed partial class PluginSet
     /// </summary>
     public string? FindAsset(RecordId id, string extension)
     {
+        SetReads.Now?.Named.Add(id);
         var relative = Path.Combine([id.Namespace, id.Type, .. id.Key.Split('/')]) + "." + extension;
         for (var i = Plugins.Count - 1; i >= 0; i--)
         {
@@ -797,10 +930,13 @@ public sealed partial class PluginSet
     /// An image asset's width and height in pixels, from its PNG's header, read once; 0 × 0 if no plugin has it. The
     /// core places sprites and centres the minimap's pieces by it.
     /// </summary>
-    public (int Width, int Height) ImageSize(RecordId image) =>
+    public (int Width, int Height) ImageSize(RecordId image)
+    {
+        SetReads.Now?.Named.Add(image);
         // Looked up before it's added: the sky asks every frame, and the factory is a new delegate each call.
-        _imageSizes.TryGetValue(image, out var known) ? known
+        return _imageSizes.TryGetValue(image, out var known) ? known
             : _imageSizes.GetOrAdd(image, id => FindAsset(id, "png") is { } png && HBHT.Plugins.Assets.PngHeader.Size(png) is { } size ? size : (0, 0));
+    }
 }
 
 /// <summary>

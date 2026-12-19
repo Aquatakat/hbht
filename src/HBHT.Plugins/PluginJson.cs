@@ -77,11 +77,10 @@ public static class PluginJson
     public static JsonDocumentOptions ModDocumentOptions { get; } = DocumentOptions with { AllowDuplicateProperties = false };
 
     /// <summary>A JSON file's bytes, without the byte order mark some editors start one with, which the parser refuses.</summary>
-    public static ReadOnlyMemory<byte> ReadFile(string path)
-    {
-        ReadOnlyMemory<byte> bytes = File.ReadAllBytes(path);
-        return bytes.Span.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]) ? bytes[3..] : bytes;
-    }
+    public static ReadOnlyMemory<byte> ReadFile(string path) => WithoutMark(File.ReadAllBytes(path));
+
+    internal static ReadOnlyMemory<byte> WithoutMark(ReadOnlyMemory<byte> bytes) =>
+        bytes.Span.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]) ? bytes[3..] : bytes;
 
     /// <summary>
     /// <see cref="Options"/> that refuse what those overlook: a field the record type lacks, a <c>type</c> discriminator none

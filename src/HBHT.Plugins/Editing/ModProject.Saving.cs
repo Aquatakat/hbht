@@ -84,14 +84,37 @@ public sealed partial class ModProject
             if (file == PluginManifest.FileName)
                 CheckManifestReads(text);
             Note(file, text);
-            Take(file, text);
-            if (_done.Concat(_undone).Any(d => d.Files.ContainsKey(file)))
-            {
-                _done.Clear();
-                _undone.Clear();
-            }
+            TakeDisks(file, text);
         }
         return conflicts;
+    }
+
+    /// <summary>
+    /// Settles files that <see cref="Refresh"/> returned, changed both here and on disk: with <paramref name="keepEdits"/>, <see cref="Save"/>
+    /// writes the edits over what's on disk now, else the disk's are read in place of the edits, which can no longer be undone.
+    /// </summary>
+    public void Settle(IEnumerable<string> files, bool keepEdits)
+    {
+        foreach (var file in files.ToList())
+        {
+            var text = OnDisk(file);
+            if (!keepEdits && file == PluginManifest.FileName)
+                CheckManifestReads(text);
+            Note(file, text);
+            if (!keepEdits)
+                TakeDisks(file, text);
+        }
+    }
+
+    /// <summary>Takes the disk's text of a file. Steps that edited it can't be undone over another text, nor those they came after.</summary>
+    private void TakeDisks(string file, byte[]? text)
+    {
+        Take(file, text);
+        if (_done.Concat(_undone).Any(d => d.Files.ContainsKey(file)))
+        {
+            _done.Clear();
+            _undone.Clear();
+        }
     }
 
     /// <summary>Reads every file again and forgets every edit that isn't saved.</summary>

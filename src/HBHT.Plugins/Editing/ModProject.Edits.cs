@@ -7,7 +7,7 @@ namespace HBHT.Plugins.Editing;
 // Editing: what's changed in the files as they're to be, each call a step that can be undone.
 public sealed partial class ModProject
 {
-    private static readonly JsonStyle DefaultStyle = new("\n", "  ");
+    internal static readonly JsonStyle DefaultStyle = new("\n", "  ");
 
     /// <summary>
     /// Makes a record <paramref name="record"/>: a new one of the mod's, if its ID is in the mod's namespace and there's none, else the fields
@@ -51,6 +51,7 @@ public sealed partial class ModProject
         if (!own && look.Before is null)
             throw new ModEditException(NotThere(id));
         var changed = false;
+        var refused = ObjectsFor(id).Except(look.Live).Select(o => o.File).Distinct().ToList();
         Step($"Change {id}", () =>
         {
             if (look.Current is null)
@@ -74,7 +75,12 @@ public sealed partial class ModProject
                 changed = ChangeObjects(look, want, type, own);
             }
             if (changed && !RecordJson.Same(Look(id).Current, want, type))
+            {
+                // A patch of the mod's that couldn't merge over the record as it was may over the record as it is.
+                if (refused.Count > 0)
+                    throw new ModEditException($"{id} can't be made that while the mod has a patch to it that doesn't load, in {string.Join(", ", refused)}: put that right by hand first.");
                 throw new InvalidOperationException($"{id} didn't come out as it was to be.");
+            }
         });
         return new RecordEdit(id, changed, own ? [] : OrderNotKept(Look(id).Current!, want, type));
     }

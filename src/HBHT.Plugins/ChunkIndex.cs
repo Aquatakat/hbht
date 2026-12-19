@@ -54,7 +54,13 @@ public sealed class ChunkIndex
     }
 
     /// <summary>The index of a plugin set's chunks, made once. A set doesn't change after it loads.</summary>
-    public static ChunkIndex For(PluginSet plugins) => Cache.GetValue(plugins, p => new ChunkIndex(p));
+    public static ChunkIndex For(PluginSet plugins)
+    {
+        SetReads.Now?.Types.Add(RecordTypes.Chunk);
+        // A base chunk's cell is its ID's, so only a mod's chunk, the last plugin's or one it patches, can make the index another than the one beneath's.
+        return plugins.Below is { } below && !plugins.Touched.Any(id => id.Type == RecordTypes.Chunk && id.Namespace != RecordId.BaseNamespace) ? For(below)
+            : Cache.GetValue(plugins, p => new ChunkIndex(p));
+    }
 
     /// <summary>The chunk in a cell, or null where the map set has none.</summary>
     public RecordId? At(RecordId mapSet, int row, int column) => _cells.TryGetValue(new(mapSet, row, column), out var id) ? id : null;

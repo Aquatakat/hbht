@@ -15,14 +15,14 @@ public sealed partial class PluginSet
     private SourceLines _lines = new();
 
     // By record, where the mods write it, in load order. The base plugin's definition isn't there.
-    private readonly Dictionary<RecordId, List<RecordSource>> _sources = [];
+    private readonly Dictionary<RecordId, List<RecordSource>> _sources;
 
     // By record, its JSON before each patch, the oldest first, so that one a patch made unreadable still reads as it was
     // (ReadAnyway). Null in a set that loads whole or not at all.
-    private Dictionary<RecordId, List<JsonObject>>? _earlier = [];
+    private Dictionary<RecordId, List<JsonObject>>? _earlier;
 
     /// <summary>
-    /// What loading left out: empty but for <see cref="LoadWithProblems"/> and <see cref="LoadInstalledWithProblems"/>, as every
+    /// What loading left out: empty but for <see cref="LoadWithProblems(IEnumerable{string})"/> and <see cref="LoadInstalledWithProblems"/>, as every
     /// other way of loading throws them. <see cref="Validate"/>'s report has them too.
     /// </summary>
     public IReadOnlyList<LoadProblem> LoadProblems => _loadProblems;
@@ -31,7 +31,11 @@ public sealed partial class PluginSet
     /// Where the mods write a record, in the order they loaded: its definition, if it's a mod's, and every patch that merged into it.
     /// The base plugin's own file isn't among them.
     /// </summary>
-    public IReadOnlyList<RecordSource> Sources(RecordId id) => _sources.GetValueOrDefault(id) ?? [];
+    public IReadOnlyList<RecordSource> Sources(RecordId id)
+    {
+        SetReads.Now?.Read.Add(id);
+        return _sources.GetValueOrDefault(id) ?? [];
+    }
 
     /// <summary>A record's lists as last written whole, with the operations on each: what a plugin loaded after these would anchor to.</summary>
     internal ListOps.Layouts LayoutsOf(RecordId id) => _layouts.GetValueOrDefault(id)?.Clone() ?? new ListOps.Layouts();
@@ -62,12 +66,22 @@ public sealed partial class PluginSet
     /// </summary>
     public static PluginSet LoadWithProblems(IEnumerable<string> directories)
     {
-        var (problems, lost, plugins) = (new List<LoadProblem>(), new LostRecords(), new List<Plugin>());
+        var (problems, lost) = (new List<LoadProblem>(), new LostRecords());
+        return LoadWithProblems([.. directories.Select(d => Open(d, problems, lost)).OfType<Plugin>()], problems, lost);
+    }
+
+    /// <summary>
+    /// As <see cref="LoadWithProblems(IEnumerable{string})"/>, for plugins already opened, such as a mod as it's being edited, whose files are
+    /// in memory (<see cref="Plugin.Files"/>). It loads as it would from its folder once saved.
+    /// </summary>
+    public static PluginSet LoadWithProblems(IEnumerable<Plugin> plugins) => LoadWithProblems(plugins, [], new LostRecords());
+
+    private static PluginSet LoadWithProblems(IEnumerable<Plugin> opened, List<LoadProblem> problems, LostRecords lost)
+    {
+        var plugins = new List<Plugin>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var directory in directories)
+        foreach (var plugin in opened)
         {
-            if (Open(directory, problems, lost) is not { } plugin)
-                continue;
             if (ids.Add(plugin.Manifest.Id))
                 plugins.Add(plugin);
             else
@@ -131,7 +145,22 @@ public sealed partial class PluginSet
             if ((plugin.Manifest.Dependencies ?? []).Any(left.Contains))
                 left.Add(plugin.Manifest.Id);
         }
-        return LoadWithProblems(Plugins.Where(p => !left.Contains(p.Manifest.Id)).Select(p => p.Directory));
+        return LoadWithProblems(Plugins.Where(p => !left.Contains(p.Manifest.Id)));
+    }
+
+    /// <summary>
+    /// This set with one more plugin loaded after its own, as <see cref="LoadWithProblems(IEnumerable{Plugin})"/> would load them all, but in a
+    /// few milliseconds: what the plugin doesn't touch is this set's, the records as read among it, so a mod can be loaded again over what it needs
+    /// at every edit. Neither set changes.
+    /// </summary>
+    public PluginSet With(Plugin plugin)
+    {
+        if (_loadIndex.ContainsKey(plugin.Manifest.Id))
+            throw new ArgumentException($"Plugin {plugin.Manifest.Id} is loaded already.", nameof(plugin));
+        var set = new PluginSet(this, plugin);
+        set.MergeNext(plugin, [.. Plugins.Select(p => p.Manifest.Id)]);
+        set._lines = new SourceLines();
+        return set;
     }
 
     /// <summary>
@@ -185,7 +214,7 @@ public sealed partial class PluginSet
     /// <summary>
     /// Puts plugins in the order they load: each after its <see cref="PluginManifest.Dependencies"/> and, when the plugin is
     /// present, its <see cref="PluginManifest.LoadAfter"/>, and otherwise by ID, so the order doesn't depend on the folders'
-    /// names. A dependency that isn't among the plugins is left for <see cref="Merge"/> to report (the base plugin, which loads before
+    /// names. A dependency that isn't among the plugins is left for <c>Merge</c> to report (the base plugin, which loads before
     /// all of these, is one), and a <c>LoadAfter</c> that isn't is ignored. A cycle is a problem naming the plugins in it, and is
     /// broken at a plugin that only loads after another in it, if there's one, else at the first by ID.
     /// </summary>
@@ -232,22 +261,28 @@ public sealed partial class PluginSet
         var loaded = new HashSet<string>(StringComparer.Ordinal);
         foreach (var plugin in plugins)
         {
-            var id = plugin.Manifest.Id;
-            foreach (var dependency in plugin.Manifest.Dependencies ?? [])
-            {
-                if (loaded.Contains(dependency))
-                    continue;
-                var later = set._loadIndex.ContainsKey(dependency);
-                set.Report(plugin, new LoadProblem(id, $"Plugin {id} needs {dependency}{(later ? " to load before it" : ", which isn't installed")}.") { File = PluginManifest.FileName },
-                    follows: lost.IsBroken(dependency) || lost.InCycle(id, dependency));
-                if (!later)
-                    lost.AddMissing(dependency);
-            }
-            loaded.Add(id);
-            set.AddRecords(plugin);
+            set.MergeNext(plugin, loaded);
+            loaded.Add(plugin.Manifest.Id);
         }
         set._lines = new SourceLines();
         return set;
+    }
+
+    /// <summary>Merges the next plugin's records, after those of the plugins <paramref name="loaded"/>.</summary>
+    private void MergeNext(Plugin plugin, HashSet<string> loaded)
+    {
+        var id = plugin.Manifest.Id;
+        foreach (var dependency in plugin.Manifest.Dependencies ?? [])
+        {
+            if (loaded.Contains(dependency))
+                continue;
+            var later = _loadIndex.ContainsKey(dependency);
+            Report(plugin, new LoadProblem(id, $"Plugin {id} needs {dependency}{(later ? " to load before it" : ", which isn't installed")}.") { File = PluginManifest.FileName },
+                follows: _lost.IsBroken(dependency) || _lost.InCycle(id, dependency));
+            if (!later)
+                _lost.AddMissing(dependency);
+        }
+        AddRecords(plugin);
     }
 
     /// <summary>
@@ -266,29 +301,25 @@ public sealed partial class PluginSet
 
     private void AddRecords(Plugin plugin)
     {
-        var records = Path.Combine(plugin.Directory, "records");
-        if (!Directory.Exists(records))
-            return;
         var isBase = plugin.Manifest.Id == RecordId.BaseNamespace;
-        var files = Directory.EnumerateFiles(records, "*.json", SearchOption.AllDirectories)
-            .Order(StringComparer.Ordinal);
-        foreach (var path in files)
+        foreach (var name in plugin.RecordFiles())
         {
-            if (isBase && LazyId(records, path) is { } lazy)
+            if (isBase && LazyId(name) is { } lazy)
             {
+                var path = Path.Combine(plugin.Directory, name.Replace('/', Path.DirectorySeparatorChar));
                 if (_records.ContainsKey(lazy) || !_lazy.TryAdd(lazy, path))
                     throw new InvalidDataException($"{path}: {lazy} is defined twice.");
                 _definedBy[lazy] = plugin.Manifest.Id;
                 continue;
             }
-            var file = new RecordFile(plugin, path, Path.GetRelativePath(plugin.Directory, path).Replace('\\', '/'));
+            var file = new RecordFile(plugin, name);
             foreach (var (o, index) in ReadObjects(file))
                 Add(file, index, o);
         }
     }
 
-    /// <summary>A file being loaded: its full path, and its name from the plugin's folder.</summary>
-    private sealed record RecordFile(Plugin Plugin, string Path, string Name);
+    /// <summary>A file being loaded, by its name from the plugin's folder.</summary>
+    private sealed record RecordFile(Plugin Plugin, string Name);
 
     /// <summary>
     /// The objects of a record file, each with its place in the file's array, or null where the file is one object. What can't be read is
@@ -303,13 +334,13 @@ public sealed partial class PluginSet
             if (node is JsonObject o)
                 objects.Add((o, index));
             else
-                Problem("A record file holds objects, or an array of them.", _lines.Of(file.Path, index));
+                Problem("A record file holds objects, or an array of them.", _lines.Of(file.Plugin, file.Name, index));
         }
 
         ReadOnlyMemory<byte> json;
         try
         {
-            json = PluginJson.ReadFile(file.Path);
+            json = file.Plugin.ReadJson(file.Name);
         }
         catch (Exception e) when (IsUnreadable(e))
         {
@@ -363,7 +394,7 @@ public sealed partial class PluginSet
                     }
                     catch (JsonException e)
                     {
-                        Problem(Reason(e), _lines.Of(file.Path, index) + (LineOf(e) ?? 1) - 1);
+                        Problem(Reason(e), _lines.Of(file.Plugin, file.Name, index) + (LineOf(e) ?? 1) - 1);
                         if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String)
                             _lost.AddUnparsed(id.GetString()!);
                         continue;
@@ -378,9 +409,9 @@ public sealed partial class PluginSet
     /// The ID a base plugin's file names by its path, where it's in a type's <see cref="RecordTypeInfo.LazyFolder"/>
     /// (<c>records/chunks/8/C05.json</c> is <c>aidyn:chunk/8/C05</c>), or null for a file read as any other.
     /// </summary>
-    private static RecordId? LazyId(string records, string file)
+    private static RecordId? LazyId(string file)
     {
-        var parts = Path.GetRelativePath(records, file).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var parts = file.Split('/')[1..];
         if (parts.Length < 2 || RecordTypes.Registry.FirstOrDefault(t => t.LazyFolder == parts[0]) is not { } type)
             return null;
         parts[^1] = Path.GetFileNameWithoutExtension(parts[^1]);
@@ -392,7 +423,7 @@ public sealed partial class PluginSet
     {
         var pluginId = file.Plugin.Manifest.Id;
         void Refuse(string message, RecordId? record = null) =>
-            Report(file.Plugin, new LoadProblem(pluginId, message, record) { File = file.Name, Line = _lines.Of(file.Path, index) });
+            Report(file.Plugin, new LoadProblem(pluginId, message, record) { File = file.Name, Line = _lines.Of(file.Plugin, file.Name, index) });
 
         o.Remove(SchemaField);
         var isPatch = o.ContainsKey("patch");
@@ -427,7 +458,7 @@ public sealed partial class PluginSet
             return;
         }
         _definedBy[id] = pluginId;
-        NoteSource(file, index, id, isPatch: false, [.. o.Select(f => f.Key).Where(f => f != "id")]);
+        NoteSource(file, index, id, isPatch: false, [.. o.Select(f => f.Key).Where(f => f != "id")], o);
     }
 
     /// <summary>
@@ -438,10 +469,10 @@ public sealed partial class PluginSet
     {
         var pluginId = file.Plugin.Manifest.Id;
         void Refuse(string message, string path, bool follows) =>
-            Report(file.Plugin, new LoadProblem(pluginId, message, id, path) { File = file.Name, Line = _lines.Of(file.Path, index) }, follows);
+            Report(file.Plugin, new LoadProblem(pluginId, message, id, path) { File = file.Name, Line = _lines.Of(file.Plugin, file.Name, index) }, follows);
 
         // A patch reads a lazily indexed record as it loads, so that it merges and the conflict report sees it (docs/systems/plugins.md#lazy-loading).
-        if (!_records.ContainsKey(id) && _lazy.ContainsKey(id) && Json(id) is { } read)
+        if (!_setters.ContainsKey(id) && _lazy.ContainsKey(id) && Json(id) is { } read)
         {
             foreach (var (field, _) in read)
             {
@@ -451,7 +482,7 @@ public sealed partial class PluginSet
         }
         var type = RecordTypes.ClassOf(id.Type);
         patch.Remove("patch");
-        if (!_records.TryGetValue(id, out var target))
+        if (Json(id) is not { } target)
         {
             var loadsLater = _loadIndex.TryGetValue(id.Namespace, out var owner) && owner > LoadIndex(pluginId);
             Refuse("It's patched, but no earlier plugin defines it"
@@ -475,12 +506,8 @@ public sealed partial class PluginSet
         _records[id] = merged;
         _layouts[id] = layouts;
         if (_earlier is { } earlier)
-        {
-            if (!earlier.TryGetValue(id, out var versions))
-                earlier[id] = versions = [];
-            versions.Add(target);
-        }
-        NoteSource(file, index, id, isPatch: true, touched);
+            Own(earlier, _below?._earlier, id, versions => [.. versions]).Add(target);
+        NoteSource(file, index, id, isPatch: true, touched, patch);
 
         // The elements the patch would have added to the record's keyed lists.
         void LoseElements(JsonObject? target)
@@ -497,22 +524,29 @@ public sealed partial class PluginSet
     }
 
     /// <summary>Notes the paths an object set, on the record for its plugin, and for a mod's, where the object is.</summary>
-    private void NoteSource(RecordFile file, int? index, RecordId id, bool isPatch, List<string> paths)
+    private void NoteSource(RecordFile file, int? index, RecordId id, bool isPatch, List<string> paths, JsonObject says)
     {
         var pluginId = file.Plugin.Manifest.Id;
         foreach (var path in paths)
             AddSetter(id, path, pluginId);
         if (pluginId == RecordId.BaseNamespace)
             return;
-        if (!_sources.TryGetValue(id, out var sources))
-            _sources[id] = sources = [];
-        sources.Add(new RecordSource(file.Plugin, file.Name, index, isPatch, paths));
+        Own(_sources, _below?._sources, id, sources => [.. sources]).Add(new RecordSource(file.Plugin, file.Name, index, isPatch, paths) { Says = says });
+    }
+
+    /// <summary>What's kept of a record, to add to: made if there's none, and a copy where it's still the set's beneath (<see cref="With"/>).</summary>
+    private static T Own<T>(Dictionary<RecordId, T> kept, Dictionary<RecordId, T>? beneath, RecordId id, Func<T, T> copy) where T : class, new()
+    {
+        if (!kept.TryGetValue(id, out var value))
+            kept[id] = value = new T();
+        else if (beneath is not null && beneath.TryGetValue(id, out var theirs) && ReferenceEquals(theirs, value))
+            kept[id] = value = copy(value);
+        return value;
     }
 
     private void AddSetter(RecordId id, string path, string pluginId)
     {
-        if (!_setters.TryGetValue(id, out var paths))
-            _setters[id] = paths = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var paths = Own(_setters, _below?._setters, id, theirs => theirs.ToDictionary(p => p.Key, p => new List<string>(p.Value)));
         if (!paths.TryGetValue(path, out var list))
             paths[path] = list = [];
         if (list.Count == 0 || list[^1] != pluginId)

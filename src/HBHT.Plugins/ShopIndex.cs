@@ -34,7 +34,11 @@ public sealed class ShopIndex
     }
 
     /// <summary>The index of a plugin set's shops, made once. A set doesn't change after it loads.</summary>
-    public static ShopIndex For(PluginSet plugins) => Cache.GetValue(plugins, p => new ShopIndex(p));
+    public static ShopIndex For(PluginSet plugins)
+    {
+        SetReads.Now?.Types.Add(RecordTypes.Shop);
+        return plugins.Below is { } below && !plugins.Touched.Any(id => id.Type == RecordTypes.Shop) ? For(below) : Cache.GetValue(plugins, p => new ShopIndex(p));
+    }
 
     /// <summary>The shop a keeper runs, or null for none.</summary>
     public RecordId? Of(RecordId keeper) => _shops.TryGetValue(keeper, out var shop) ? shop : null;

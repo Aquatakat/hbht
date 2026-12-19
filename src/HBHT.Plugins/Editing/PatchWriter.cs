@@ -206,7 +206,8 @@ internal sealed class PatchWriter
             last[field] = RecordJson.Copy(want);
             return;
         }
-        if (holders.SkipLast(1).All(h => h[field] is JsonObject))
+        // A field the author has said something else of by hand, which isn't a list, starts again.
+        if (holders.All(h => h[field] is JsonObject))
         {
             // Over the operations the mod's earlier patches have on it.
             var layouts = _layouts.Clone();

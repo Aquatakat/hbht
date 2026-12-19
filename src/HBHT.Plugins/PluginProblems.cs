@@ -73,7 +73,7 @@ public sealed class ValidationReport(IReadOnlyList<RecordProblem> problems, IRea
     /// <summary>The records' problems alone, in record ID order. A set that was loaded with mistakes in it has <see cref="Load"/> too.</summary>
     public IReadOnlyList<RecordProblem> Problems { get; } = problems;
 
-    /// <summary>What loading left out: empty for a set loaded by anything but <see cref="PluginSet.LoadWithProblems"/> and <see cref="PluginSet.LoadInstalledWithProblems"/>.</summary>
+    /// <summary>What loading left out: empty for a set loaded by anything but <see cref="PluginSet.LoadWithProblems(IEnumerable{string})"/> and <see cref="PluginSet.LoadInstalledWithProblems"/>.</summary>
     public IReadOnlyList<LoadProblem> Load { get; } = load ?? [];
 
     /// <summary>How many more problems only follow from <see cref="Load"/>'s, so they'd go as those are fixed. They're counted rather than listed.</summary>

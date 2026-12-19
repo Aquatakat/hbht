@@ -47,6 +47,17 @@ A patch merges into a copy of the record and of its lists' layouts, which take t
 
 `BrokenModTests` has a case of each.
 
+## After an edit
+
+The editor loads a mod again at each edit, saved or not, over plugins that stay as they are ([the session](editor.md#the-session)).
+
+- **Files from memory.** A `Plugin` with `Files` has its manifest, records and Lua there instead of in its folder, which needn't exist; `ModProject.Snapshot` makes one. Problems name file and line by that text. Its assets are still the folder's. `LoadWithProblems` takes such plugins, and what it loads is what saving the mod and loading its folder would.
+- **One more plugin over a loaded set.** `PluginSet.With` gives the set that loading them all would, in a millisecond or two. What the plugin doesn't touch is the set's beneath, with the records it has read, so those are read once for every set over it. The set beneath isn't changed, so it keeps what both sets hold apart (`Own` copies a record's setters or sources before adding to them). A field added to `PluginSet` has to say what it is in a set made so.
+- **What changed** between two sets over the same plugins is `PluginSet.Since`: the records the mod says something else of, the records, map objects and assets that came or went, and the Lua files whose text differs. It compares what the mod's objects say as text, since `1.0` equals `1` as JSON and doesn't read as a whole number.
+- **Checking a part** (`PluginSet.SetChecks`). While a record is checked, the set notes what's asked of it outside the record: what was read, what was only asked after, which types were gone through, which Lua files (`SetReads`). An edit checks its own records again and those whose notes it bears on. So a new rule needs to say nothing of what it reads, as long as it asks the set's public members, and a new member that answers from the set has to note what it answered from. `Validate` runs the same check on every record.
+
+`ModSessionFuzzTests` makes random edits to a small base, broken ones and files changed on disk among them, and after each holds the set, the catalog and the problems to what saving, loading and checking it all would give; run it longer with `HBHT_FUZZ=400` after changing any of this or adding a rule that reads another record, with a record in its base for the rule. `ModSessionImportTests` does it over the real records.
+
 ## List operations
 
 A plain list, one that isn't keyed (a script node's `links` and `setup`, a trigger's `if` and `do`, a spell's `effects`, a loot table's `drops`: every list of the format but the `[KeyedList]` ones), takes an object of operations in a patch where an array would replace it (`ListOps`, in `MergePatch`):

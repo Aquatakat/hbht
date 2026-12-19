@@ -1,6 +1,6 @@
 # Writing a mod's files
 
-`HBHT.Plugins.Editing.ModProject` makes and changes a mod: its manifest, its records, its patches and its Lua, as text an author also edits by hand. The editor's forms are to save through it. It's headless, and its only knowledge of records is what `RecordSchema` says. [Plugins](plugins.md) has the format it writes.
+`HBHT.Plugins.Editing.ModProject` makes and changes a mod: its manifest, its records, its patches and its Lua, as text an author also edits by hand. The editor changes a mod through it, by [its session](editor.md#the-session), which keeps the plugins as edited up with it. It's headless, and its only knowledge of records is what `RecordSchema` says. [Plugins](plugins.md) has the format it writes.
 
 ```csharp
 var mod = ModProject.Create(pluginsFolder, new PluginManifest("mymod", "My Mod", "1.0.0", ["aidyn"]));   // or Open(pluginsFolder, "mymod")
@@ -63,7 +63,7 @@ These are guesses at what the author would do, and a form can offer `FilesOf` th
 - An element that moves within the mod's own list keeps the comments inside it.
 - A file whose last object goes is deleted, unless it has comments left, which stay with an empty list.
 
-**What can't be read is left alone.** A file that doesn't parse is never written, and neither is a record or patch that it seems to hold (`"id"` or `"patch"` with that ID): there would be two once it's put right. An object with a field written twice stays as it is, and its record can't be made elsewhere. A patch the loader refuses stays too, and the writer measures without it, as the loader does.
+**What can't be read is left alone.** A file that doesn't parse is never written, and neither is a record or patch that it seems to hold (`"id"` or `"patch"` with that ID): there would be two once it's put right. An object with a field written twice stays as it is, and its record can't be made elsewhere. A patch the loader refuses stays too, and the writer measures without it, as the loader does; an edit that would make it merge after all is refused, naming its file.
 
 ## Saving and undoing
 
@@ -71,7 +71,9 @@ Edits are made in memory, each call a step, and `Save` writes whatever files dif
 
 `Save` first checks that the files it's to write are as they were read, and refuses them all if not (`ModEditException.ChangedOnDisk`). It writes every new text beside the old, then swaps each in, trying again for a moment where Windows has a file held. If one fails, those swapped are put back. So a failure changes nothing, and a crash leaves each file whole, but perhaps only some of them new.
 
-`Refresh` reads again what changed on disk, leaving out files with unsaved edits, which it returns; `Reload` drops the edits and reads everything. Nothing watches the disk: call `Refresh` as the window comes back to the front.
+`Refresh` reads again what changed on disk, leaving out files with unsaved edits, which it returns, and `Settle` then keeps the edits, to be saved over the disk's, or takes the disk's; `Reload` drops every edit and reads everything. Nothing watches the disk: the editor calls `Refresh` as its window comes back to the front.
+
+`Snapshot` is the mod as a plugin to load with its files in memory ([plugins](plugins.md#after-an-edit)), so it can be checked and previewed before it's saved. A project isn't for two threads at once, but a snapshot is any thread's.
 
 A new mod isn't on disk until it's saved. `Create` refuses an ID that isn't `[a-z0-9_]+`, the base game's, or a name Windows keeps (`con`), and a folder that has something in it. Neither `Create` nor `Open` takes `aidyn.base`, anything inside it, or any import.
 

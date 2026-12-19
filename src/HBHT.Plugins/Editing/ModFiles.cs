@@ -80,6 +80,9 @@ internal static class ModPaths
 {
     public const string Records = "records";
 
+    /// <summary>Whether a file of a mod's, by its name, holds records.</summary>
+    public static bool IsRecords(string file) => file.StartsWith(Records + "/", StringComparison.Ordinal);
+
     /// <summary>The loader's order of record files, which is the order their patches merge in.</summary>
     public static IComparer<string> LoadOrder { get; } = Comparer<string>.Create((a, b) =>
         string.CompareOrdinal(a.Replace('/', Path.DirectorySeparatorChar), b.Replace('/', Path.DirectorySeparatorChar)));
