@@ -82,8 +82,6 @@ public partial class LuaBox : CodeEdit
         // Where a change was made is where whoever undoes it looks.
         var same = keeps ? Enumerable.Range(0, Math.Min(text.Length, _source.Length)).FirstOrDefault(i => text[i] != _source[i], Math.Min(text.Length, _source.Length)) : 0;
         var isSame = keeps && text == _source;
-        // Godot would look for the line it's scrolled to in a text that may not have as many.
-        ScrollVertical = 0;
         Text = text;
         _source = Text;
         ClearUndoHistory();
