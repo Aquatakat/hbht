@@ -239,7 +239,13 @@ internal sealed partial class PictureStudio(Func<Task> turn) : Node
             stand.World.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             var image = await ReadAsync(stand.World);
-            var seen = await Task.Run(() => Seen(image, behind));
+            var seen = await Task.Run(() =>
+            {
+                var seen = Seen(image, behind);
+                // What's behind has no alpha as it's read, and it's part of the picture.
+                image.Convert(Image.Format.Rgb8);
+                return seen;
+            });
             return (image, seen >= Nothing ? seen : 0);
         }
         finally
