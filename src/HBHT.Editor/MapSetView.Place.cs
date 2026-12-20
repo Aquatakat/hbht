@@ -103,6 +103,8 @@ public partial class MapSetView
         var (text, isWrong, floats) = StateOf(marked);
         if (_live.Count > 0 && Ground.ChunkAt(_live.GetValueOrDefault(marked.Id, (marked.Position, 0)).At.ToNumerics()) is { } into && into.Id != marked.Chunk.Id)
             text += $" It goes into {_set!.Label} {into.Name}.";
+        if ((_live.Count > 0 || hasMod && MapEdits.IsMoved(Session!, marked.Id)) && _collisionLayer.TriggerCentre(marked.Chunk, marked.Object.Index) is not null)
+            text += " The ground that sets it off stays where it is.";
         _setDown.Visible = hasMod && !isLocked && floats;
         _state.Text = text;
         _state.Modulate = isWrong ? Wrong : Quiet;
@@ -145,9 +147,13 @@ public partial class MapSetView
         if (_standing.GetValueOrDefault(marked.Id) is { } person)
         {
             var off = at.Y - person.Feet.Y;
+            // Someone whose home is others' too has been moved without it.
+            var home = _live.Count == 0 && o is PartyObject { Home: { } h } && _objects.GetValueOrDefault(h) is { Object: WanderNodeObject node } there
+                && new Vector2(there.Position.X - person.Feet.X, there.Position.Z - person.Feet.Z).Length() is var far && far > node.WanderRadius + node.Scatter + 1
+                ? string.Create(CultureInfo.InvariantCulture, $" They make for their home from there, {far:0} away.") : "";
             return !person.IsGrounded ? ("There's no ground under them: the game has them fall.", true, false)
-                : Math.Abs(off) > 0.3f ? (string.Create(CultureInfo.InvariantCulture, $"The game sets them down on the ground, {Math.Abs(off):0.#} {(off > 0 ? "lower" : "higher")}."), false, true)
-                : ($"On the ground{Slope(at with { Y = person.Feet.Y })}.", false, false);
+                : Math.Abs(off) > 0.3f ? (string.Create(CultureInfo.InvariantCulture, $"The game sets them down on the ground, {Math.Abs(off):0.#} {(off > 0 ? "lower" : "higher")}.{home}"), false, true)
+                : ($"On the ground{Slope(at with { Y = person.Feet.Y })}.{home}", false, false);
         }
         if (o is PartyObject)
             return ("They have no body, so nobody's there.", true, false);
