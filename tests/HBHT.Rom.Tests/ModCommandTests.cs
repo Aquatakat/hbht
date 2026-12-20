@@ -389,6 +389,10 @@ public sealed partial class ModCommandTests(CommandPlugins plugins) : IClassFixt
         Placed("place", "aidyn:entity/0x026E", "I08", "20,74", "--fights");
         Assert.Contains("stays in", Refuses("put", "aidyn:mapobject/0/I08/18", "J08", "8,90", "--mod", "placer"), StringComparison.Ordinal);
         Assert.Contains("isn't a record's ID", Refuses("place", "lamp", "I08", "20,74", "--mod", "placer"), StringComparison.Ordinal);
+        // A refusal is all that's said, whatever had been done by then.
+        var before = File("placer", "records/chunks/0/K08.json");
+        Assert.StartsWith("There's more than it takes: too many", Refuses("place", "placer:entity/odo", "K08", "70,48", "too", "many", "--says", "aidyn:script/0x0372", "--mod", "placer"), StringComparison.Ordinal);
+        Assert.Equal(before, File("placer", "records/chunks/0/K08.json"));
     }
 
     /// <summary>The guide that help prints is the doc, and the commands it and the docs name are there.</summary>

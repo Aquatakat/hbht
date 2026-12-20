@@ -53,10 +53,14 @@ internal sealed partial class ModTool
     /// <param name="folder">The folder it's run in, which picks the mod where that's in one.</param>
     public static int Run(IReadOnlyList<string> args, TextReader input, TextWriter output, TextWriter error, string? plugins = null, string? folder = null)
     {
-        var tool = new ModTool(input, output, plugins, folder);
+        // Said once it's done: of what's refused only why is, as what it had said by then, "Place Maren", isn't so.
+        var said = new StringWriter { NewLine = output.NewLine };
+        var tool = new ModTool(input, said, plugins, folder);
         try
         {
-            return tool.Run(new ModArgs(args));
+            var ended = tool.Run(new ModArgs(args));
+            output.Write(said);
+            return ended;
         }
         catch (Exception e) when (e is ModEditException or IOException or UnauthorizedAccessException or InvalidDataException or JsonException or FormatException)
         {
