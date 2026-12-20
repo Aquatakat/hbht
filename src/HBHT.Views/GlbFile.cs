@@ -26,7 +26,8 @@ public static class GlbFile
     public static Node3D? Load(GlbScene glb, out Error error)
     {
         var document = new GltfDocument();
-        var state = new GltfState();
+        // The materials' own images are made with them (N64Material.Apply).
+        var state = new GltfState { HandleBinaryImageMode = GltfState.HandleBinaryImageModeEnum.DiscardTextures };
         error = document.AppendFromBuffer(glb.Bytes, "", state);
         if (error != Error.Ok)
             return null;
@@ -39,7 +40,7 @@ public static class GlbFile
             error = Error.Failed;
             return null;
         }
-        N64Material.Apply(glb.Reader.Root, state, scene);
+        N64Material.Apply(glb.Reader, state, scene);
         return scene;
     }
 

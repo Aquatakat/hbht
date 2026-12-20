@@ -124,6 +124,13 @@ public sealed class GlbReader : IDisposable
         return values;
     }
 
+    /// <summary>An image's file, which the importer keeps in the binary chunk, a PNG.</summary>
+    public byte[] Image(int index)
+    {
+        var view = Root.GetProperty("bufferViews")[Root.GetProperty("images")[index].GetProperty("bufferView").GetInt32()];
+        return _glb.AsSpan(_bin + (view.TryGetProperty("byteOffset", out var offset) ? offset.GetInt32() : 0), view.GetProperty("byteLength").GetInt32()).ToArray();
+    }
+
     public void Dispose() => _json.Dispose();
 
     /// <summary>Where an accessor's first element is in the file, and the step between elements (<paramref name="packed"/> when its view has no stride).</summary>

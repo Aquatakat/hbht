@@ -294,14 +294,17 @@ public static class N64Material
         RenderingServer.GlobalShaderParameterSet(Names.SunDirectionParameter, sky.SunDirection.ToGodot());
     }
 
-    /// <summary>Replaces the imported materials of <paramref name="scene"/>, loaded from the glTF whose JSON is <paramref name="root"/>.</summary>
-    public static void Apply(JsonElement root, GltfState state, Node scene)
+    /// <summary>
+    /// Replaces the imported materials of <paramref name="scene"/>, loaded from the glTF <paramref name="file"/>. Its images are read here, from the file, with their mipmaps, which Godot's import at run
+    /// time leaves out. Taking them back from the textures the import made, to add those, had the renderer stop for each one until the graphics card had done all it was given.
+    /// </summary>
+    public static void Apply(GlbReader file, GltfState state, Node scene)
     {
         DeclareGlobals();
+        var root = file.Root;
         if (!root.TryGetProperty("materials", out var materials))
             return;
 
-        var images = state.GetImages();
         var textures = new Dictionary<int, Texture2D>();
         var imported = state.GetMaterials();
         var replacements = new Dictionary<Material, Material>();
@@ -328,18 +331,15 @@ public static class N64Material
             }
         }
 
-        // Godot's runtime glTF import leaves textures without mipmaps.
         Texture2D Texture(int image)
         {
             if (textures.TryGetValue(image, out var texture))
                 return texture;
-            texture = images[image];
-            if (texture.GetImage() is { } data && !data.HasMipmaps())
-            {
-                data.GenerateMipmaps();
-                texture = ImageTexture.CreateFromImage(data);
-            }
-            return textures[image] = texture;
+            var data = new Image();
+            if (data.LoadPngFromBuffer(file.Image(image)) != Error.Ok)
+                throw new InvalidDataException($"The glTF's image {image} isn't a PNG.");
+            data.GenerateMipmaps();
+            return textures[image] = ImageTexture.CreateFromImage(data);
         }
     }
 
