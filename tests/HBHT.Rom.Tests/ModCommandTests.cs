@@ -193,25 +193,26 @@ public sealed partial class ModCommandTests(CommandPlugins plugins) : IClassFixt
     [Fact]
     public void WhatAPersonWouldLookForIsFound()
     {
-        Assert.StartsWith("aidyn:item/0x0112 ", Does("find", "herb", "--type", "item"), StringComparison.Ordinal);
-        Assert.Contains("aidyn:actor/0x279C", Does("find", "female", "commoner", "--type", "actor"), StringComparison.Ordinal);
-        Assert.Contains("aidyn:shop/1 ", Does("links", "aidyn:item/0x0112", "--type", "shop"), StringComparison.Ordinal);
-        Assert.Contains("Gabrion's", Does("links", "aidyn:item/0x0112", "--type", "shop"), StringComparison.Ordinal);
-        Assert.Contains("nodes[", Does("find", "shop.open", "--type", "script"), StringComparison.Ordinal);
-        Assert.Contains("Set or cleared by:", Does("links", "aidyn:flag/978"), StringComparison.Ordinal);
-        Assert.Contains("// Elemental", Does("show", "aidyn:spell/0x0303"), StringComparison.Ordinal);
-        Assert.Equal("7.5", Does("show", "aidyn:mapobject/0/I08/20", "radius").Trim());
-        // A long one is told in words, and a whole one is JSON that reads.
-        // From a mod of its own, as with none the mods that other tests made beside it are in it too.
+        // From a mod of its own, as with none what the other tests have made by then is in it too.
         New("looks");
-        var long_ = Does("show", "aidyn:chunk/0/I08", "-m", "looks");
+        string Looks(params string[] args) => Does([.. args, "-m", "looks"]);
+        Assert.StartsWith("aidyn:item/0x0112 ", Looks("find", "herb", "--type", "item"), StringComparison.Ordinal);
+        Assert.Contains("aidyn:actor/0x279C", Looks("find", "female", "commoner", "--type", "actor"), StringComparison.Ordinal);
+        Assert.Contains("aidyn:shop/1 ", Looks("links", "aidyn:item/0x0112", "--type", "shop"), StringComparison.Ordinal);
+        Assert.Contains("Gabrion's", Looks("links", "aidyn:item/0x0112", "--type", "shop"), StringComparison.Ordinal);
+        Assert.Contains("nodes[", Looks("find", "shop.open", "--type", "script"), StringComparison.Ordinal);
+        Assert.Contains("Set or cleared by:", Looks("links", "aidyn:flag/978"), StringComparison.Ordinal);
+        Assert.Contains("// Elemental", Looks("show", "aidyn:spell/0x0303"), StringComparison.Ordinal);
+        Assert.Equal("7.5", Looks("show", "aidyn:mapobject/0/I08/20", "radius").Trim());
+        // A long one is told in words, and a whole one is JSON that reads.
+        var long_ = Looks("show", "aidyn:chunk/0/I08");
         Assert.Contains("objects, 470 of them:", long_, StringComparison.Ordinal);
         Assert.True(long_.Length < 15_000, $"{long_.Length}");
-        Assert.Equal(470, JsonNode.Parse(Does("show", "aidyn:chunk/0/I08", "--all", "--plain", "-m", "looks"))!["objects"]!.AsArray().Count);
-        Assert.Contains("flag.set ", Does("fields", "trigger", "do"), StringComparison.Ordinal);
-        Assert.DoesNotContain("camera.cutTo", Does("fields", "trigger", "do"), StringComparison.Ordinal);
-        Assert.Contains("the ID of a flag, needed", Does("fields", "script", "nodes", "effect", "flag.set"), StringComparison.Ordinal);
-        Assert.Contains("now 10", Does("fields", "aidyn:spell/0x0303"), StringComparison.Ordinal);
+        Assert.Equal(470, JsonNode.Parse(Looks("show", "aidyn:chunk/0/I08", "--all", "--plain"))!["objects"]!.AsArray().Count);
+        Assert.Contains("flag.set ", Looks("fields", "trigger", "do"), StringComparison.Ordinal);
+        Assert.DoesNotContain("camera.cutTo", Looks("fields", "trigger", "do"), StringComparison.Ordinal);
+        Assert.Contains("the ID of a flag, needed", Looks("fields", "script", "nodes", "effect", "flag.set"), StringComparison.Ordinal);
+        Assert.Contains("now 10", Looks("fields", "aidyn:spell/0x0303"), StringComparison.Ordinal);
     }
 
     [Fact]
