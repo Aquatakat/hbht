@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Numerics;
 using HBHT.Core;
 using HBHT.Core.Events;
 using HBHT.Core.Lua;
+using HBHT.Core.Playtest;
 using HBHT.Core.Scripts;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
@@ -11,7 +13,7 @@ using HBHT.Plugins.Saves;
 
 namespace HBHT.Cli.Mod;
 
-// Playing a conversation as text, and having the editor draw a picture.
+// Playing a conversation as text, starting the game, and having the editor draw a picture.
 internal sealed partial class ModTool
 {
     // ---- Talking ---------------------------------------------------------------------------------------------------------
@@ -264,6 +266,102 @@ internal sealed partial class ModTool
         {
             if (cue is not (SoundCue or AnimateCue))
                 Staged++;
+        }
+    }
+
+    // ---- The game itself -------------------------------------------------------------------------------------------------
+
+    /// <summary>How far from someone the player stands to talk to them.</summary>
+    private const float ToTalk = 1.2f;
+
+    private void Play(ModArgs args)
+    {
+        if (Session.CheckRest().Report is { IsClean: false })
+        {
+            SayProblems();
+            throw new ModEditException("The game would refuse it, so it wasn't started.");
+        }
+        var picture = args.Get("picture") is { } file ? Path.GetFullPath(Path.Combine(_folder, file)) : null;
+        PlaytestStart? start = null;
+        if (!args.Has("new"))
+        {
+            var spot = args.Left > 0 ? PlaceOf(args) : null;
+            start = StartAt(GameFor(args).Save(), spot);
+            foreach (var warning in start.Warnings)
+                _out.WriteLine($"Said as it starts: {warning}");
+            foreach (var passed in start.Passed)
+                _out.WriteLine($"Passed over as seen, as it starts there: {NameOf(passed)} ({passed}).");
+        }
+        args.Done();
+        var (program, first) = Program();
+        var folder = PlaytestFolder.Make(Plugins, _mod is null ? "Everything installed" : Session.Mod!.Manifest.Name, start?.Save, DataPaths.Settings);
+        if (picture is not null)
+        {
+            PlayForPicture(program, first, folder, picture);
+            return;
+        }
+        using var run = PlaytestRun.Start(program, first, folder);
+        _out.WriteLine("Playing it, until its window is closed. What it warns of comes here.");
+        for (var isLast = false; !isLast;)
+        {
+            isLast = run.HasEnded;
+            foreach (var message in run.Read())
+                _out.WriteLine($"{(message.IsError ? "Error" : "Warning")}: {message.Text}");
+            if (!isLast)
+                Thread.Sleep(250);
+        }
+        _out.WriteLine(run.Failed ? $"It stopped by itself, with error {run.ExitCode}." : "It was closed.");
+    }
+
+    /// <summary>The game with the player at a place, or for someone, beside them and facing them.</summary>
+    private PlaytestStart StartAt(SaveGame game, Spot? spot)
+    {
+        try
+        {
+            if (spot is null)
+                return PlaytestStart.Of(Plugins, game);
+            if (spot.Object is not { } id || Plugins.TryGet<ChunkRecord>(ChunkRecord.ChunkOf(id))?.Object(id) is not PartyObject)
+                return PlaytestStart.Of(Plugins, game, new PlaytestSpot(spot.Set, spot.At, spot.HasHeight, default));
+            PlaytestException? first = null;
+            for (var way = 0; way < 8; way++)
+            {
+                var (sin, cos) = MathF.SinCos(way * MathF.PI / 4);
+                try
+                {
+                    return PlaytestStart.Of(Plugins, game, new PlaytestSpot(spot.Set, spot.At + new Vector3(sin, 0, cos) * ToTalk, true, new Vector2(-sin, -cos)));
+                }
+                catch (PlaytestException e)
+                {
+                    first ??= e;
+                }
+            }
+            throw first!;
+        }
+        catch (PlaytestException e)
+        {
+            throw new ModEditException(e.Message, e);
+        }
+    }
+
+    /// <summary>Has the game draw where it starts, out of sight, and says what it said.</summary>
+    private void PlayForPicture(string program, string[] first, PlaytestFolder folder, string picture)
+    {
+        // The unseen program has this one's environment.
+        var before = Environment.GetEnvironmentVariable(DataPaths.Variable);
+        try
+        {
+            Environment.SetEnvironmentVariable(DataPaths.Variable, folder.Path);
+            File.Delete(picture);
+            if (!UnseenProcess.Run(program, [.. first, .. PlaytestRun.ArgumentsFor(folder), "--screenshot", picture], DrawsWithin))
+                throw new ModEditException("The game took too long to draw it, and was stopped.");
+            foreach (var message in File.Exists(folder.Log) ? new PlaytestLog().Take(File.ReadAllText(folder.Log)) : [])
+                _out.WriteLine($"{(message.IsError ? "Error" : "Warning")}: {message.Text}");
+            _out.WriteLine(File.Exists(picture) ? $"Drew {picture}." : throw new ModEditException("The game drew nothing."));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(DataPaths.Variable, before);
+            folder.Delete();
         }
     }
 

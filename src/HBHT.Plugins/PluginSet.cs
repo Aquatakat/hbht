@@ -601,6 +601,15 @@ public sealed partial class PluginSet
         return _definedBy.GetValueOrDefault(id);
     }
 
+    /// <summary>Whether a mod says anything of a record, having made it or patched it, or for a map object, anything of it in its chunk.</summary>
+    public bool IsModded(RecordId id)
+    {
+        if (id.Type != RecordTypes.MapObject)
+            return Sources(id).Count > 0;
+        var path = $"objects[{ChunkRecord.KeyOf(id)}]";
+        return Sources(ChunkRecord.ChunkOf(id)).Any(s => !s.IsPatch || s.Paths.Any(p => IsIn(p, path)));
+    }
+
     /// <summary>
     /// The plugins that set a field of the record, in load order, the definer among them. The last one's value holds.
     /// <paramref name="path"/> is a field, at any depth, or through a keyed list an element or a field in one, as

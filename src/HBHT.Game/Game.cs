@@ -6,6 +6,7 @@ using HBHT.Core.Chunks;
 using HBHT.Core.Combat;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Movement;
+using HBHT.Core.Playtest;
 using HBHT.Core.Particles;
 using HBHT.Core.Physics;
 using HBHT.Core.Scenes;
@@ -73,6 +74,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     private ConversationBoxView? _box;
     /// <summary>A backdrop's or the help menu's page, over the world darkened, with the game paused.</summary>
     private BackdropLayer? _backdrop;
+    /// <summary>The play test this run is (docs/systems/runtime.md#a-play-test), whose folder is the data folder, or null.</summary>
+    private static readonly PlaytestFolder? _test = PlaytestFolder.At(DataPaths.Root);
+
     /// <summary>The player's settings, which the options menu changes and <see cref="ApplySettings"/> carries out.</summary>
     private readonly Settings _settings = Settings.Load(DataPaths.Settings);
 
@@ -166,6 +170,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
             or ArgumentException)
         {
             GD.PrintErr(e.ToString());
+            // For whoever is trying a mod, whose editor shows what's pushed.
+            if (_test is not null)
+                GD.PushError(e.Message);
             _message.Text = e.Message;
             if (options.Screenshot is not null)
                 GetTree().Quit(1);
@@ -469,8 +476,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     {
         var s = _launch?.Over(_settings) ?? _settings;
         _playing = _launch?.Session(_settings) ?? SessionSettings.From(_settings);
-        // The player's, for Godot to start with next time; a run's --rendering-method goes over it.
-        Renderers.Choose(_settings.Renderer);
+        // The player's, for Godot to start with next time; a run's --rendering-method goes over it. A play test leaves the player's alone.
+        if (_test is null)
+            Renderers.Choose(_settings.Renderer);
         ApplyWindow(s);
         DisplayServer.WindowSetVsyncMode(s.VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
         // V-Sync holds the frames to the screen's rate already, and a limit at it as well only beats against it, losing frames.
@@ -649,8 +657,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _cinematic?.Viewport.Scaling3DScale = _resizing ? 0.1f : 1;
     }
 
-    /// <summary>The installed plugins, after checking the base plugin is there and up to date.</summary>
-    private static PluginSet LoadPlugins() => PluginSet.LoadInstalledChecked(DataPaths.Plugins);
+    /// <summary>The installed plugins, after checking the base plugin is there and up to date, or a play test's alone.</summary>
+    private static PluginSet LoadPlugins() => _test is { } test ? test.LoadPlugins() : PluginSet.LoadInstalledChecked(DataPaths.Plugins);
 
     public override void _ExitTree()
     {

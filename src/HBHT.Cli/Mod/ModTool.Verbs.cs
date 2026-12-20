@@ -134,6 +134,14 @@ internal sealed partial class ModTool
               mod fire sample:trigger/bounty --set sample:flag/returned
               mod fire combatant.died --about aidyn:entity/0x026D --round 3 --set sample:flag/returned
             """, (t, a) => t.Fire(a)),
+        new("play", "[place] [--new] [--set flags] [--clear flags] [--have items] [--game save] [--picture file.png]", "starts the game with the mod, where you say",
+            """
+            The player stands at the place, or beside someone and facing them, in a new game whose opening is over, or a save's. It has the mod, what it needs and nothing else that's installed,
+            and what's saved in it is gone once it's closed. Its window is for the author to play in: the command goes on until that's closed, and says what the game warns of meanwhile. With
+            --picture it's a picture of how the game looks there instead, with no window. --new is a new game from its opening.
+              mod play aidyn:mapobject/0/I08/sample:maren --set sample:flag/returned
+              mod play I08 17,77 --picture camp.png
+            """, (t, a) => t.Play(a)),
         new("picture", "<id or place> <file.png> [--tab preview] [--size 1600x900] [--window]", "a picture of a record as the editor shows it, or of a place on the map",
             """
             The editor draws it, out of sight, in some seconds. --tab is preview, fields, json, used-by or atlas. --size is the editor's window's, of which the page is the most part, and --window

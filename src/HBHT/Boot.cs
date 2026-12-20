@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using HBHT.Core.Playtest;
 using HBHT.Plugins;
 using HBHT.Plugins.Updates;
 using HBHT.Views;
@@ -37,12 +38,20 @@ public partial class Boot : Node
     /// <summary>Whether this run has cleared what an update left beside the program.</summary>
     private static bool _cleaned;
 
+    /// <summary>Whether a play test is waiting for whoever started it to end.</summary>
+    private static bool _watching;
+
     public override void _Ready()
     {
         var args = CommandLine.Parse(CommandLine.Args());
         if (args.TryGetValue(Installation.FinishOption, out var oldProcess))
         {
             FinishUpdate(oldProcess);
+            return;
+        }
+        if (PlaytestFolder.At(DataPaths.Root) is { } test)
+        {
+            StartTest(test);
             return;
         }
         if (!_cleaned && ProgramUpdates.AppFolder is { } app)
@@ -72,6 +81,26 @@ public partial class Boot : Node
             GetTree().ReloadCurrentScene();
         },
     });
+
+    /// <summary>
+    /// The game as the editor plays a mod (docs/systems/runtime.md#a-play-test): over the plugins it's handed, with no import to look for, and only for as long as the program that
+    /// started it runs.
+    /// </summary>
+    private void StartTest(PlaytestFolder test)
+    {
+        GetWindow().Title = $"{test.Name} - HBHT";
+        if (!_watching)
+        {
+            _watching = true;
+            // For good, so on a thread of its own rather than one of the pool's.
+            new Thread(() =>
+            {
+                Installation.WaitForExit(test.Owner, Timeout.InfiniteTimeSpan);
+                Callable.From(() => ((SceneTree)Engine.GetMainLoop()).Quit()).CallDeferred();
+            }) { IsBackground = true, Name = "The editor's end" }.Start();
+        }
+        StartGame();
+    }
 
     /// <summary>The update page in the game's place, whose Back starts the game again (updates.md#the-update-page).</summary>
     private void StartUpdate(Release release, string app)

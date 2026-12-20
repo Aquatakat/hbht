@@ -111,6 +111,9 @@ public partial class MainView
     {
         // Whatever is still being opened comes too late.
         _generation++;
+        // The game is of what was open.
+        StopPlaying();
+        _playedAt = null;
         Workspace.Typed.Clear();
         Workspace.TypedFields.Clear();
         if (go)
@@ -174,7 +177,13 @@ public partial class MainView
     }
 
     /// <summary>The program is quitting, with nothing left to ask.</summary>
-    public void Leave() => KeepLayout();
+    public void Leave()
+    {
+        KeepLayout();
+        _plays++;
+        StopPlaying();
+        _closing.Wait(TimeSpan.FromSeconds(10));
+    }
 
     private SavedWorkspace? KeptLayout()
     {
@@ -249,6 +258,7 @@ public partial class MainView
         if (mod is not null && Workspace.Record is { Type: RecordTypes.Lua } file && session!.Catalog.Find(file) is not null)
             copy = $"Copy {file.Key}…";
         _bar.Show(session, remove, copy, Workspace.Layout.ActiveTab is not null, _state?.WrongInLua.Count ?? 0);
+        _bar.ShowPlay(_playedAt is not null, _run is not null);
         _bar.ShowView(Workspace.CanGoBack, Workspace.CanGoForward, _dock.Open);
         if (IsInsideTree())
             GetWindow().Title = mod is null ? "HBHT Editor" : $"{mod.Manifest.Name}{(session!.HasUnsaved ? " *" : "")} - HBHT Editor";
@@ -331,7 +341,19 @@ public partial class MainView
             case ModBar.Command.TearOff:
                 Workspace.TearOffActive();
                 break;
-            case ModBar.Command.Changes or ModBar.Command.Problems or ModBar.Command.Details:
+            case ModBar.Command.Play:
+                await PlayAsync(PlayFrom.Game);
+                break;
+            case ModBar.Command.PlayAgain when _playedAt is { } again:
+                await PlayAsync(PlayFrom.Spot, again);
+                break;
+            case ModBar.Command.PlayNewGame:
+                await PlayAsync(PlayFrom.NewGame);
+                break;
+            case ModBar.Command.StopPlaying:
+                StopPlaying();
+                break;
+            case ModBar.Command.Changes or ModBar.Command.Problems or ModBar.Command.Details or ModBar.Command.GameSaid:
                 OpenPanel(_dock.Open == command ? null : command);
                 if (_dock.Open == ModBar.Command.Details)
                     _dock.Details.Start();

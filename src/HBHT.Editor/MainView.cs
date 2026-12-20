@@ -1,3 +1,4 @@
+using HBHT.Core.Playtest;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Records;
@@ -7,7 +8,7 @@ namespace HBHT.Editor;
 
 /// <summary>
 /// The main window (docs/systems/editor.md#the-window): the menus, the list of records, the workspace they open in, and the panels about the whole mod. What's
-/// open is a mod over the plugins it needs, or everything installed (ADR 0010). Opening, saving and undoing are in MainView.Mod.cs.
+/// open is a mod over the plugins it needs, or everything installed (ADR 0010). Opening, saving and undoing are in MainView.Mod.cs, and playing it in MainView.Play.cs.
 /// </summary>
 /// <remarks>
 /// It reads plugins only. Its one use of the ROM is running the importer, through the import page
@@ -61,6 +62,9 @@ public partial class MainView : Control
         Workspace.CommandPressed += Choose;
         Workspace.CopyLuaPressed += file => NewLua(file);
         Workspace.KeyPressed += key => _bar.Press(key);
+        Workspace.PlayPressed += spot => _ = Report(PlayAsync(PlayFrom.Spot, spot));
+        _dock.Play.Opened += id => _ = Report(Workspace.Open(id));
+        _ = BackgroundTask.Report(Task.Run(PlaytestFolder.Sweep));
         _dock.Closed += () => OpenPanel(null);
         _dock.Problems.Opened += (id, path) => _ = Report(path is null ? Workspace.Open(id) : Workspace.OpenAt(id, path));
         _dock.Changes.Opened += (id, path) => _ = Report(path is null ? Workspace.Open(id) : Workspace.OpenAt(id, path));
@@ -79,6 +83,7 @@ public partial class MainView : Control
     public override void _Process(double delta)
     {
         LookAtFiles(delta);
+        LookAtGame(delta);
         if (_state?.Game?.Sky is not { } sky)
             return;
         sky.Apply();

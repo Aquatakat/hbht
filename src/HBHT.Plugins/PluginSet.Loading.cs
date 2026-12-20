@@ -174,7 +174,19 @@ public sealed partial class PluginSet
     public static PluginSet LoadInstalledChecked(string pluginsDirectory)
     {
         BasePlugin.Require(pluginsDirectory);
-        var set = LoadInstalledWithProblems(pluginsDirectory);
+        return Checked(LoadInstalledWithProblems(pluginsDirectory));
+    }
+
+    /// <summary>As <see cref="LoadInstalledChecked"/>, for just these plugins, in the order given, such as those a play test is of.</summary>
+    public static PluginSet LoadChecked(IReadOnlyList<Plugin> plugins)
+    {
+        if (plugins.FirstOrDefault(p => p.Manifest.Id == RecordId.BaseNamespace) is { } basePlugin)
+            BasePlugin.Require(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(basePlugin.Directory)))!);
+        return Checked(LoadWithProblems(plugins));
+    }
+
+    private static PluginSet Checked(PluginSet set)
+    {
         var report = set.Validate(unread: false);
         if (!report.IsClean)
             throw new InvalidDataException(report.Describe());

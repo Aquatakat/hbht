@@ -312,7 +312,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
         var listed = map.Record.ListedAt(at).Select(i => map[i]).OfType<MapObject>();
         foreach (var o in listed)
         {
-            if (!Reaches(map, at, o))
+            if (!Reaches(Flags, map, at, o))
                 continue;
             if (Popup is not null && o is not TripwireObject)
                 continue;
@@ -336,11 +336,14 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
     /// grid cell there lists it (every object, in a map without a grid), it's active, he's within its radius, and its
     /// <see cref="MapObject.Enabled"/> holds. The playthrough bot's pilot asks it, to know a tripwire has gone off.
     /// </summary>
-    public bool Touches(LoadedMap map, Vector3 at, MapObject o) =>
-        map.Record.ListedAt(at).Contains(o.Index) && Reaches(map, at, o);
+    public bool Touches(LoadedMap map, Vector3 at, MapObject o) => Touches(Flags, map, at, o);
 
-    private bool Reaches(LoadedMap map, Vector3 at, MapObject o) =>
-        o.Tangible && map.IsActive(o.Index) && Vector3.Distance(o.Position, at) <= o.Radius && Holds(o.Enabled);
+    /// <summary>As the other, by a game's flags, with no trek being played.</summary>
+    public static bool Touches(FlagNetwork flags, LoadedMap map, Vector3 at, MapObject o) =>
+        map.Record.ListedAt(at).Contains(o.Index) && Reaches(flags, map, at, o);
+
+    private static bool Reaches(FlagNetwork flags, LoadedMap map, Vector3 at, MapObject o) =>
+        o.Tangible && map.IsActive(o.Index) && Vector3.Distance(o.Position, at) <= o.Radius && (o.Enabled is null || flags.Holds(o.Enabled));
 
     /// <summary>
     /// What touching a trigger triangle does (<c>check_trigger</c>, <c>0x8000a3ec</c>), if the object it names is active: a

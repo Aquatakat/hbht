@@ -84,6 +84,16 @@ public partial class Workspace : MarginContainer
 
     internal void Press(ModBar.Command command) => CommandPressed?.Invoke(command);
 
+    /// <summary>A spot on a map is to be played from.</summary>
+    internal event Action<Core.Playtest.PlaytestSpot>? PlayPressed;
+
+    /// <summary>Plays from a spot, once what's being typed or nudged is taken.</summary>
+    internal void Play(Core.Playtest.PlaytestSpot spot)
+    {
+        CommitTyping();
+        PlayPressed?.Invoke(spot);
+    }
+
     public void Say(string text) => Said?.Invoke(text);
 
     /// <summary>Makes what's being typed in a form, in any window, the record's, as leaving the field would: before anything that goes by what the records are, such as saving.</summary>

@@ -72,6 +72,7 @@ public partial class MapPage : RecordPage
         View.Picked += id => Tab.Pick(id);
         View.Went += id => Tab.Pick(id);
         View.Said += text => Tab.Say(text);
+        View.PlayPressed += spot => Tab.Play(spot);
         View.Fields.Opened += id => Tab.Open(id);
         View.Fields.ModWanted += isNew => Tab.Press(isNew ? ModBar.Command.New : ModBar.Command.Open);
         View.Fields.UndoPressed += undo => Tab.PressUndo(undo);

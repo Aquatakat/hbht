@@ -22,6 +22,12 @@ public partial class Game
     /// </summary>
     private void Restart(Transition.Restart restart)
     {
+        // The editor has the process it started, and the renderer is kept outside the data folder, which is all a play test may write to.
+        if (_test is not null)
+        {
+            Say("The renderer is changed in the game itself, not as a mod is tried.");
+            return;
+        }
         List<string> args = [.. Renderers.GodotArgs(OS.GetCmdlineArgs()), "--rendering-method", Renderers.Name(restart.Renderer), "--"];
         if (restart.FromTitle)
         {

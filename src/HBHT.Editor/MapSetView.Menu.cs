@@ -1,3 +1,4 @@
+using HBHT.Core.Playtest;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
@@ -6,7 +7,7 @@ using Godot;
 
 namespace HBHT.Editor;
 
-// What's done to what's on the map from the menu at the mouse: copies, cutting and pasting, taking out.
+// What's done to what's on the map from the menu at the mouse: copies, cutting and pasting, taking out, and playing from there.
 public partial class MapSetView
 {
     private static MapCopy? _copied;
@@ -59,6 +60,8 @@ public partial class MapSetView
             menu.AddSeparator();
             menu.AddItem($"Pick {MapEdits.NameOf(_catalog!, seen.Id)}", (int)Item.Pick);
         }
+        menu.AddSeparator();
+        menu.AddItem("Play here\tP", (int)Item.Play);
         menu.IdPressed += Chosen;
         Show(menu);
 
@@ -99,6 +102,9 @@ public partial class MapSetView
             case Item.Paste:
                 Paste(point);
                 break;
+            case Item.Play:
+                PlayAt(point);
+                break;
             case Item.TakeOut:
                 TakeOut();
                 break;
@@ -111,6 +117,18 @@ public partial class MapSetView
                     Add(item, spot);
                 break;
         }
+    }
+
+    /// <summary>A spot on the ground is to be played from.</summary>
+    public event Action<PlaytestSpot>? PlayPressed;
+
+    /// <summary>Plays the game from the ground seen at a point, with the player facing the way the map is looked at.</summary>
+    private void PlayAt(Vector2 point)
+    {
+        if (SpotAt(point) is not { } spot)
+            return;
+        var ahead = -_camera.GlobalBasis.Z;
+        PlayPressed?.Invoke(new PlaytestSpot(_set!, spot.At, HasHeight: true, new System.Numerics.Vector2(ahead.X, ahead.Z)));
     }
 
     private void PutBack() => Try(() => Said?.Invoke($"{MapEdits.PutBack(Session!, MapEdits.With(_catalog!.Plugins, _picks.Where(p => !MapEdits.IsOwn(Mod, p)))).What}."));

@@ -105,6 +105,9 @@ public partial class RecordTab : VBoxContainer
     /// <summary>Does one of the menus' commands, as a page that can't be used without a mod asks for one.</summary>
     internal void Press(ModBar.Command command) => _workspace.Press(command);
 
+    /// <summary>Plays the game from a spot on a map.</summary>
+    internal void Play(Core.Playtest.PlaytestSpot spot) => _workspace.Play(spot);
+
     /// <summary>Whether a record is open, in this tab or another.</summary>
     public bool IsOpen(RecordId record) => _workspace.Layout.Find(record) is not null;
 

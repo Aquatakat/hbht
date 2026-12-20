@@ -298,6 +298,9 @@ public partial class MapSetView
             case Key.Backspace:
                 LookBack();
                 return true;
+            case Key.P when !key.Echo:
+                PlayAt(_lastPointer);
+                return true;
         }
         if (_selected is not { } selected)
             return false;

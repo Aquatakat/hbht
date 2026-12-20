@@ -6,7 +6,7 @@ namespace HBHT.Editor;
 
 /// <summary>
 /// The menus, with the mod that's open, whether it's saved, how much it changes and what's known of its problems. The File menu opens and saves; Edit undoes and
-/// redoes, saying what, and makes and takes out records; View is about the tabs and the panels.
+/// redoes, saying what, and makes and takes out records; View is about the tabs and the panels; Play is the game.
 /// </summary>
 public partial class ModBar : HBoxContainer
 {
@@ -15,6 +15,7 @@ public partial class ModBar : HBoxContainer
     {
         New, Open, Save, Close, NewLua, Folder, Import, Undo, Redo, NewRecord, CopyRecord, Remove,
         Find, Back, Forward, CloseTab, NextTab, PreviousTab, SplitRight, SplitDown, NextGroup, TearOff, Changes, Problems, Details,
+        Play, PlayAgain, PlayNewGame, StopPlaying, GameSaid,
         /// <summary>The first of a tab's pages (<see cref="PageSlot.All"/>), the others after it.</summary>
         Page,
     }
@@ -28,7 +29,8 @@ public partial class ModBar : HBoxContainer
         ((Key)(Ctrl | (KeyModifierMask)Key.Pagedown), Command.NextTab), ((Key)(Ctrl | (KeyModifierMask)Key.Pageup), Command.PreviousTab),
     ];
 
-    private readonly MenuButton _file = new() { Text = "File", Flat = true }, _edit = new() { Text = "Edit", Flat = true }, _view = new() { Text = "View", Flat = true };
+    private readonly MenuButton _file = new() { Text = "File", Flat = true }, _edit = new() { Text = "Edit", Flat = true }, _view = new() { Text = "View", Flat = true },
+        _play = new() { Text = "Play", Flat = true };
     private readonly Label _mod = new() { MouseFilter = MouseFilterEnum.Stop };
     private readonly Button _back = Arrow("◀", "Back (Alt+Left)"), _forward = Arrow("▶", "Forward (Alt+Right)");
     private readonly LinkButton _changes = Link("What the mod changes"), _check = Link("What's wrong with the mods");
@@ -73,6 +75,14 @@ public partial class ModBar : HBoxContainer
         Add(view, "Changes", Command.Changes, (KeyModifierMask)Key.F7, checks: true);
         Add(view, "Problems", Command.Problems, (KeyModifierMask)Key.F8, checks: true);
         Add(view, "The mod's name, version and needs", Command.Details, (KeyModifierMask)Key.F9, checks: true);
+        Add(view, "What the game says", Command.GameSaid, (KeyModifierMask)Key.F10, checks: true);
+        var play = _play.GetPopup();
+        Add(play, "Play", Command.Play, (KeyModifierMask)Key.F5);
+        Add(play, "Play from there again", Command.PlayAgain, Shift | (KeyModifierMask)Key.F5);
+        Add(play, "Play a new game, with its opening", Command.PlayNewGame);
+        play.AddSeparator();
+        Add(play, "Close the game", Command.StopPlaying);
+        play.SetItemTooltip(play.GetItemIndex((int)Command.Play), "From where the editor's game stands, with the mod as it is now, saved or not. A right-click on a map plays from there.");
         _mod.GuiInput += e =>
         {
             if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } && _hasMod)
@@ -82,7 +92,7 @@ public partial class ModBar : HBoxContainer
         _check.Pressed += () => Chosen?.Invoke(Command.Problems);
         _back.Pressed += () => Chosen?.Invoke(Command.Back);
         _forward.Pressed += () => Chosen?.Invoke(Command.Forward);
-        foreach (var control in new Control[] { _file, _edit, _view, new VSeparator(), _back, _forward, new VSeparator(), _mod, _changes, _check })
+        foreach (var control in new Control[] { _file, _edit, _view, _play, new VSeparator(), _back, _forward, new VSeparator(), _mod, _changes, _check })
             AddChild(control);
         _mod.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _mod.ClipText = true;
@@ -118,7 +128,7 @@ public partial class ModBar : HBoxContainer
     {
         if (key.Echo && key.GetKeycodeWithModifiers() is var held && held != (Key)(Ctrl | (KeyModifierMask)Key.Z) && held != (Key)(Ctrl | (KeyModifierMask)Key.Y))
             return false;
-        if (new[] { _file, _edit, _view }.Any(m => m.GetPopup().ActivateItemByEvent(key)))
+        if (new[] { _file, _edit, _view, _play }.Any(m => m.GetPopup().ActivateItemByEvent(key)))
             return true;
         foreach (var (keys, command) in Others)
         {
@@ -154,6 +164,8 @@ public partial class ModBar : HBoxContainer
             Set(_view, command, null, hasTab);
         Set(_view, Command.Changes, null, mod is not null);
         Set(_view, Command.Details, null, mod is not null);
+        Set(_play, Command.Play, null, session is not null);
+        Set(_play, Command.PlayNewGame, null, session is not null);
         _hasMod = mod is not null;
         _mod.MouseDefaultCursorShape = _hasMod ? CursorShape.PointingHand : CursorShape.Arrow;
         _mod.Text = mod is null ? session is null ? "" : "No mod open" : $"{PluginCatalog.Truncate(mod.Manifest.Name, 60)}{(unsaved ? " (unsaved changes)" : "")}";
@@ -167,13 +179,20 @@ public partial class ModBar : HBoxContainer
         _check.Modulate = session?.Check.Report.IsClean == false || lua > 0 ? new Color(1, 0.65f, 0.4f) : new Color(1, 1, 1, 0.7f);
     }
 
+    /// <summary>Says whether there's a spot to play from again, and a game to close.</summary>
+    public void ShowPlay(bool again, bool isPlaying)
+    {
+        Set(_play, Command.PlayAgain, null, again);
+        Set(_play, Command.StopPlaying, null, isPlaying);
+    }
+
     /// <summary>Says which places there are to go, and which panel is open.</summary>
     public void ShowView(bool back, bool forward, Command? panel)
     {
         Set(_view, Command.Back, null, back);
         Set(_view, Command.Forward, null, forward);
         (_back.Disabled, _forward.Disabled) = (!back, !forward);
-        foreach (var command in new[] { Command.Changes, Command.Problems, Command.Details })
+        foreach (var command in new[] { Command.Changes, Command.Problems, Command.Details, Command.GameSaid })
             _view.GetPopup().SetItemChecked(_view.GetPopup().GetItemIndex((int)command), panel == command);
     }
 

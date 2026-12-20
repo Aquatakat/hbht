@@ -1,5 +1,6 @@
 using System.Numerics;
 using HBHT.Core.Chunks;
+using HBHT.Core.MapObjects;
 using HBHT.Core.Physics;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -43,10 +44,11 @@ public sealed class Footing
     private readonly CollisionWorld _world = new();
     private readonly ChunkStreamer _chunks;
 
-    public Footing(PluginSet plugins, MapSetRecord set)
+    /// <param name="game">The game whose flags say which doors and floors are there, or null for a new one.</param>
+    public Footing(PluginSet plugins, MapSetRecord set, GameState? game = null)
     {
         (_plugins, Set) = (plugins, set);
-        _game = GameState.NewGame(plugins);
+        _game = game ?? GameState.NewGame(plugins);
         _chunks = new ChunkStreamer(plugins, _game, _world, set);
     }
 
@@ -57,6 +59,9 @@ public sealed class Footing
 
     /// <summary>Which chunk a place is in, and where in it; null where there's no chunk.</summary>
     public (ChunkRecord Chunk, Vector3 Local)? ChunkAt(Vector3 at) => _chunks.ChunkAt(at) is { } chunk ? (chunk, at - Set.Origin(chunk.Row, chunk.Column)) : null;
+
+    /// <summary>The map objects of the chunk a place is in, as they stand while it's loaded, about the last place asked of (<see cref="Under"/>).</summary>
+    internal LoadedMap? MapAt(Vector3 at) => _chunks.MapAt(at);
 
     /// <summary>
     /// What there is to stand on under or over a place. With <paramref name="near"/>, the ground nearest that height is taken, as an npc's place is; with none, what's hit first from on
