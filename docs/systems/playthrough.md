@@ -1,6 +1,6 @@
 # The playthrough bot
 
-`hbht playthrough` plays the game headless from a start (a new game, or a save) to a goal (a flag set, or the ending's credits), and reports every place where what it planned and what the game did part ways. It isn't part of `dotnet test`: it's run by hand, for one full-game pass before a release, or by a mod's author over their own plugins. It reads only the installed plugins, so a mod's content is played as the base game's is. Its saves along the way are checkpoints of a party levelled as a player's would be, for the user to play from by hand.
+`hbht-cli playthrough` plays the game headless from a start (a new game, or a save) to a goal (a flag set, or the ending's credits), and reports every place where what it planned and what the game did part ways. It isn't part of `dotnet test`: it's run by hand, for one full-game pass before a release, or by a mod's author over their own plugins. It reads only the installed plugins, so a mod's content is played as the base game's is. Its saves along the way are checkpoints of a party levelled as a player's would be, for the user to play from by hand.
 
 It finds softlocks, flags nothing can set, scripts that stop, routes that can't be walked, battles a sensibly levelled party can't win, and crashes. It doesn't judge anything drawn or heard, or whether the port plays as 1.0 does: a fault the port shares with 1.0 plays as 1.0's does.
 
@@ -21,7 +21,7 @@ Each layer trusts the one below for one thing: the planner trusts the world grap
 
 ## The planner
 
-The planner is `QuestModel`, `ScriptWays`, `FlagModel`, `PlanState`, `Relaxation`, `StaticPass` and `QuestPlanner`. `hbht playthrough reachable` and `hbht playthrough plan --goal flag:<n>|member|ending` print it over the installed plugins (`PlaythroughReport`).
+The planner is `QuestModel`, `ScriptWays`, `FlagModel`, `PlanState`, `Relaxation`, `StaticPass` and `QuestPlanner`. `hbht-cli playthrough reachable` and `hbht-cli playthrough plan --goal flag:<n>|member|ending` print it over the installed plugins (`PlaythroughReport`).
 
 **Actions.** `QuestModel.Build` turns the plugins into actions. Each action is one way of doing one thing:
 
@@ -54,7 +54,7 @@ The Shadow's battle is never won: without the Horn of Kynon it ends in the Shado
 - an if node whose holding leads only through single-linked lines with no op changing the state, back to where its not holding leads, is a detour (`ScriptWays.Detours`): it goes the short way unasked, rather than being walked as a branch, so actor-spawning member checks don't multiply the ways;
 - branches are walked shallowest first, and a script is cut at 50,000 runs. Two still are, in their deep full-party branches: `0x039F` (Becan's scene) and `0x0404` (Arturo's at the bridge), with 23 member checks each.
 
-**The static pass** relaxes every action from a state, with nothing ever undone (FF's relaxation, `Relaxation`). What never comes true in the relaxation can't come true in any order of steps. `hbht playthrough reachable` prints how many plain and derived flags, members and scripts can come true, and gives each plain flag that can't its reason:
+**The static pass** relaxes every action from a state, with nothing ever undone (FF's relaxation, `Relaxation`). What never comes true in the relaxation can't come true in any order of steps. `hbht-cli playthrough reachable` prints how many plain and derived flags, members and scripts can come true, and gives each plain flag that can't its reason:
 
 - nothing sets it (the "Has Map" flags and the Skull Key's among them);
 - only scripts nothing starts set it;
@@ -216,7 +216,7 @@ An item is weighed on the member as they'd be wearing it: their stats less what 
 
 `HeadlessHost` owns a `GameSession` and steps it as `Game.Tick` and `_Process` do, without drawing: the presses for the mode that runs go in before the tick; after it, a cut-scene or battle that faded in is begun (`BeginCutScene`, `BeginBattle`), and one whose screen has faded out is ended; while the session streams trek (`StreamsTrek`), trek's chunks follow the player. It implements `ITrekHost`, `IPauseMenuHost` and `ICombatHost`.
 
-It has two callers: the bot, which drives it by four policies, and the camera recordings' replay (`HeadlessHost.ReplayTape`, [cameras](cameras.md)), which in place of the policies carries out what the runtime asked between ticks, in its order, and streams chunks only where and when the runtime did. A change to how the host steps a session or carries out a transition changes `hbht camera replay` as well.
+It has two callers: the bot, which drives it by four policies, and the camera recordings' replay (`HeadlessHost.ReplayTape`, [cameras](cameras.md)), which in place of the policies carries out what the runtime asked between ticks, in its order, and streams chunks only where and when the runtime did. A change to how the host steps a session or carries out a transition changes `hbht-cli camera replay` as well.
 
 **Transitions.** Every `Transition` is carried out as `Game.cs`'s switch does, less what only draws, and is recorded with its tick (`Transitions`). So are the `Warn` and `Log` lines and what the game said (`Notes`). Game over, Quit and Return to Title end the run (`End`). A save loaded from the System tab starts a new session on it. The title and a change of renderer have nothing for a host to do, and an unknown transition warns.
 
@@ -235,7 +235,7 @@ It has two callers: the bot, which drives it by four policies, and the camera re
 
 ## The run
 
-`Playthrough` (with `StepTranslation`, `WorldReach`, `WorldGraph.Flood` and `RunReport`) plays from a host's game to a goal: `hbht playthrough run --goal …` (the CLI's usage has the options). It prints a line a step and a line a milestone, then the report, and exits 0 if the goal was reached, else 2.
+`Playthrough` (with `StepTranslation`, `WorldReach`, `WorldGraph.Flood` and `RunReport`) plays from a host's game to a goal: `hbht-cli playthrough run --goal …` (the CLI's usage has the options). It prints a line a step and a line a milestone, then the report, and exits 0 if the goal was reached, else 2.
 
 **Runs side by side.** Several runs can play on threads of one process (`--copies <n>`, which the usage leaves out, plays n copies, each with its saves in `copy-<i>` and its report at `<path>-<i>`). They share what nothing changes once it's built:
 
@@ -338,7 +338,7 @@ A goal is a flag to set (`flag:<n>`), someone joining (`member`), some members i
 
 ## Flag coverage
 
-`hbht playthrough cover` uses the run to set every flag the static pass can set, over a tree of saves started along the story run to the ending, so that a flag no play sets is a finding rather than a guess. [Flag coverage](flag-coverage.md) has how it works and what it found.
+`hbht-cli playthrough cover` uses the run to set every flag the static pass can set, over a tree of saves started along the story run to the ending, so that a flag no play sets is a finding rather than a guess. [Flag coverage](flag-coverage.md) has how it works and what it found.
 
 ## Where it stands
 

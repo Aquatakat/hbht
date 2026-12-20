@@ -22,7 +22,7 @@ namespace HBHT.Game;
 /// The runtime (docs/systems/runtime.md): the host of the game the core plays (<see cref="GameSession"/>). It loads the installed
 /// plugins and a game, a new one or a save, steps the session once per 60 Hz tick in the physics process, and draws what each tick
 /// left, trek, a cut-scene, a battle, the menus, the title, a cinematic or the credits, carrying out the transitions it hands over.
-/// It never reads the ROM; <c>hbht import &lt;rom&gt;</c> writes the base plugin it loads (ADR 0001).
+/// It never reads the ROM; <c>hbht-cli import &lt;rom&gt;</c> writes the base plugin it loads (ADR 0001).
 /// </summary>
 /// <remarks>
 /// The command line's options are <see cref="LaunchOptions"/>, and what they drive is in Game.Launch.cs. A debug build's keys: F

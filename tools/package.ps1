@@ -10,7 +10,7 @@
 #
 # It fetches the pinned Godot into .tools/ (tools/godot-pin.ps1), builds HBHT's own export
 # template from the pinned source on first use (tools/godot-template.ps1), exports the Godot
-# project, src/HBHT, with it, puts hbht-editor beside it and writes the packages into
+# project, src/HBHT, with it, puts hbht-editor and hbht-cli beside it and writes the packages into
 # out/packages/ (gitignored). -Version is the release number,
 # which the release workflow passes; a local build without one is 0. The working tree is
 # left as it was: the version written into project.godot and the files the export needs
@@ -165,6 +165,7 @@ function New-WindowsPackages {
         (Join-Path $stage "data_$($app.Project)_windows_x86_64"))
     Assert-TemplateClasses (Join-Path $stage "data_$($app.Project)_windows_x86_64")
     Publish-EditorLauncher $stage
+    Move-CommandLine $stage "data_$($app.Project)_windows_x86_64"
     Copy-Item (Join-Path $repo 'LICENSE'), (Join-Path $repo 'README.md') $stage
 
     # The portable zip: the same folder with portable.txt, which keeps the data beside it.
@@ -223,6 +224,30 @@ function Publish-EditorLauncher([string]$stage) {
     Copy-Item -LiteralPath (Join-Path $out 'hbht-editor.exe') -Destination $stage
 }
 
+# hbht-cli, the command line, beside the game (docs/systems/releases.md#the-command-line). The export has it in the data folder, where its
+# assembly runs on the program's own .NET runtime, with the small program that .NET makes to start it. That program holds the path of the
+# assembly it starts, from its own folder, in 1,024 bytes kept for it: with the data folder put before it, it starts from beside hbht.
+function Move-CommandLine([string]$stage, [string]$dataFolder) {
+    $name = if ($platform -eq 'windows') { 'hbht-cli.exe' } else { 'hbht-cli' }
+    $inside = Join-Path $stage "$dataFolder/$name"
+    Assert-Exists @($inside, (Join-Path $stage "$dataFolder/hbht-cli.dll"), (Join-Path $stage "$dataFolder/hbht-cli.runtimeconfig.json"))
+    $bytes = [IO.File]::ReadAllBytes($inside)
+    # As Latin-1, each byte is a character.
+    $at = [Text.Encoding]::Latin1.GetString($bytes).IndexOf("hbht-cli.dll`0", [StringComparison]::Ordinal)
+    if ($at -lt 0) { throw "$inside doesn't say which assembly it starts" }
+    $separator = if ($platform -eq 'windows') { '\' } else { '/' }
+    $path = [Text.Encoding]::UTF8.GetBytes("$dataFolder${separator}hbht-cli.dll")
+    if (@($bytes[($at + 12)..($at + $path.Length)] | Where-Object { $_ -ne 0 }).Count -gt 0) { throw "$inside has no room for the path" }
+    [Array]::Copy($path, 0, $bytes, $at, $path.Length)
+    $beside = Join-Path $stage $name
+    [IO.File]::WriteAllBytes($beside, $bytes)
+    Remove-Item -LiteralPath $inside
+    if ($platform -ne 'windows') { Invoke-Native chmod @('+x', $beside) }
+    # It starts, finds its runtime and its assemblies, and has its guide.
+    $help = & $beside mod help
+    if ($LASTEXITCODE -ne 0 -or -not ($help -match 'Making a mod by command')) { throw "$beside doesn't run" }
+}
+
 function New-LinuxPackage {
     $stage = Join-Path $work $name
     Reset-Folder $stage
@@ -235,6 +260,7 @@ function New-LinuxPackage {
     # hbht-editor, which starts hbht as the editor, is a shell script here.
     Copy-Item -LiteralPath (Join-Path $repo 'packaging/linux/hbht-editor') -Destination $stage
     Invoke-Native chmod @('+x', (Join-Path $stage $app.Exe), (Join-Path $stage 'hbht-editor'))
+    Move-CommandLine $stage "data_$($app.Project)_linuxbsd_x86_64"
     Copy-Item (Join-Path $repo 'LICENSE'), (Join-Path $repo 'README.md') $stage
     $tar = Join-Path $OutDir "$name-linux-x86_64.tar.gz"
     Invoke-Native tar @('-czf', $tar, '-C', $work, $name)

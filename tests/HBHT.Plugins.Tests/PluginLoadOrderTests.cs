@@ -121,7 +121,7 @@ public sealed class PluginLoadOrderTests : IDisposable
         var diagnosis = BasePlugin.Diagnose(_temp.Root);
 
         Assert.Equal(
-            $"The import is out of date (imported by importer {BasePlugin.ImporterVersion - 1}, now {BasePlugin.ImporterVersion}). Run: hbht import <rom>",
+            $"The import is out of date (imported by importer {BasePlugin.ImporterVersion - 1}, now {BasePlugin.ImporterVersion}). Run: hbht-cli import <rom>",
             diagnosis);
         var error = Assert.Throws<IOException>(() => PluginSet.LoadInstalledChecked(_temp.Root));
         Assert.Equal(diagnosis, error.Message);

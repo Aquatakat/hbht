@@ -73,7 +73,7 @@ public static class BasePlugin
     {
         var directory = Path.Combine(pluginsDirectory, Folder);
         if (!File.Exists(Path.Combine(directory, PluginManifest.FileName)))
-            return $"The game hasn't been imported. Run: hbht import <rom>\n(looked in {directory})";
+            return $"The game hasn't been imported. Run: hbht-cli import <rom>\n(looked in {directory})";
         ImportInfo? import;
         try
         {
@@ -81,11 +81,11 @@ public static class BasePlugin
         }
         catch (Exception e) when (e is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException)
         {
-            return $"The import can't be read ({e.Message}). Run: hbht import <rom>";
+            return $"The import can't be read ({e.Message}). Run: hbht-cli import <rom>";
         }
         return import?.Importer == ImporterVersion
             ? null
-            : $"The import is out of date (imported by importer {import?.Importer.ToString() ?? "unknown"}, now {ImporterVersion}). Run: hbht import <rom>";
+            : $"The import is out of date (imported by importer {import?.Importer.ToString() ?? "unknown"}, now {ImporterVersion}). Run: hbht-cli import <rom>";
     }
 
     /// <summary>Whether there's a base plugin under <paramref name="pluginsDirectory"/>, current or not.</summary>

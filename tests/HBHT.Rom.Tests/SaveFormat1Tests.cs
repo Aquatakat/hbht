@@ -18,7 +18,7 @@ namespace HBHT.Rom.Tests;
 /// </summary>
 /// <remarks>
 /// <c>Saves/format-1.json</c> was written by the port at <c>aca1a8b</c> (importer 66, the commit before the overhaul's first
-/// slice), from story save A of the reference rig's pak (<c>hbht save from-pak … A</c>, before the final encounter: the party's
+/// slice), from story save A of the reference rig's pak (<c>hbht-cli save from-pak … A</c>, before the final encounter: the party's
 /// weapons, armor and shields, 80 stacks, two memories in the Overworld's L08 and eight minimaps). That code's own
 /// <c>GameState</c> then remembered a container emptied, a party beaten and three random lines in other chunks, two of them
 /// on Borg9s shared between cells, stood the player in the importer's northern sea (<c>"0,13"</c>), and added a kept sheet for a

@@ -1,10 +1,10 @@
-# Work a flag-coverage tree until no job is left or the hours run out, starting `hbht playthrough cover work` again
+# Work a flag-coverage tree until no job is left or the hours run out, starting `hbht-cli playthrough cover work` again
 # whenever its process dies (docs/systems/playthrough.md, flag coverage). The queue hands a dead process's claimed
 # jobs back on the next claim, so a crash costs only the jobs it was playing.
 #
 # Usage: tools/cover.ps1 -Root <dir> [-Hours 10] [-Threads 20] [-Retries 2] [-PartyRounds 1] [-Log <file>]
 #
-# Start a tree first with `hbht playthrough cover init --root <dir>` (with --trunk for a trunk tree). The CLI is built in
+# Start a tree first with `hbht-cli playthrough cover init --root <dir>` (with --trunk for a trunk tree). The CLI is built in
 # Release once, here; the run reads the installed plugins. Each process's output is appended to the log (<root>/work.log
 # by default). In a trunk tree, once no job is left, `cover retry` gives what was given up another trunk save to start
 # from, up to -Retries rounds; then `cover party` gives what still needs someone in the party a party job, up to

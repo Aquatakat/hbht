@@ -22,7 +22,7 @@ internal static class StorySaves
         _ => throw new ArgumentOutOfRangeException(nameof(slot)),
     };
 
-    /// <summary>A slot as the port's save, as <c>hbht save from-pak</c> makes it.</summary>
+    /// <summary>A slot as the port's save, as <c>hbht-cli save from-pak</c> makes it.</summary>
     public static SaveGame Save(PluginSet set, char slot)
     {
         var pak = ControllerPak.Read(ControllerPakTests.Pak(ControllerPakTests.Na10Pak));

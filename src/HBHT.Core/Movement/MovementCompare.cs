@@ -13,7 +13,7 @@ namespace HBHT.Core.Movement;
 
 /// <summary>
 /// Every cut-scene played headless under each movement, at the original's pace, and where the outcomes differ: the movement
-/// comparison that <c>hbht movement compare</c> runs (docs/systems/movement.md#the-cut-scene-comparison). Each plays on its real
+/// comparison that <c>hbht-cli movement compare</c> runs (docs/systems/movement.md#the-cut-scene-comparison). Each plays on its real
 /// stage, the 3 × 3 chunks <see cref="ChunkStreamer"/> loads about its staging chunk in a new game, its actors moved by their
 /// own animations (<see cref="ActorMotion"/>), each page read for <see cref="Options.ReadTicks"/> before A is pressed, and the
 /// first choice taken.

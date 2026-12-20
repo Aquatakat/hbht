@@ -10,6 +10,6 @@ public sealed class NewGameTests
         var plugins = temp.Aidyn();
         var refused = Assert.Throws<InvalidDataException>(() => GameSession.NewGame(plugins));
         Assert.Contains("aidyn:newgame/0", refused.Message);
-        Assert.Contains("hbht import", refused.Message);
+        Assert.Contains("hbht-cli import", refused.Message);
     }
 }

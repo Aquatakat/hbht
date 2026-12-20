@@ -6,7 +6,7 @@ using Json.Schema;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The exported JSON Schema (<see cref="RecordSchema.JsonSchema"/>, <c>hbht schema</c>) against the base plugin's records:
+/// The exported JSON Schema (<see cref="RecordSchema.JsonSchema"/>, <c>hbht-cli schema</c>) against the base plugin's records:
 /// what the importer writes validates, and what strict reading refuses the schema refuses too.
 /// </summary>
 public sealed class SchemaRoundTripTests(Na10Import fixture)

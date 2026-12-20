@@ -6,13 +6,13 @@ using HBHT.Core.Scripts;
 using HBHT.Plugins;
 
 /// <summary>
-/// <c>hbht movement compare</c>: every cut-scene played under the original's movement and under Modern, at the original's pace,
+/// <c>hbht-cli movement compare</c>: every cut-scene played under the original's movement and under Modern, at the original's pace,
 /// and where their outcomes differ, worst first (<see cref="MovementCompare"/>, docs/systems/movement.md#the-cut-scene-comparison).
 /// </summary>
 internal static class CompareReport
 {
     public const string Usage = """
-          hbht movement compare [<script>...] [--read <ticks>] [--all]
+          hbht-cli movement compare [<script>...] [--read <ticks>] [--all]
                                                every cut-scene (or those given, as aidyn:script/0x… or 0x…) played
                                                under the original's movement and Modern's at the original's pace, and
                                                where they differ, worst first: an actor ending elsewhere, popping to

@@ -1,12 +1,12 @@
 # Flag coverage
 
-`hbht playthrough cover` sets every flag the static pass can set, over a tree of saves, so that a flag no play sets is a finding rather than a guess. It's the [playthrough bot](playthrough.md)'s run with a goal of many flags (`CoverGoal`), and a queue of jobs on disk that several processes, or threads of one, work at once. The code is `Playthrough.Cover.cs`, `Coverage`, `CoverQueue`, `CoverWorker`, `Trunk`, `PartyNeeds`, `PartyJobs`, `Closings` and `NotTheBots`, the CLI's `CoverReport`, and the ledger in the core ([flags](flags.md#the-ledger)).
+`hbht-cli playthrough cover` sets every flag the static pass can set, over a tree of saves, so that a flag no play sets is a finding rather than a guess. It's the [playthrough bot](playthrough.md)'s run with a goal of many flags (`CoverGoal`), and a queue of jobs on disk that several processes, or threads of one, work at once. The code is `Playthrough.Cover.cs`, `Coverage`, `CoverQueue`, `CoverWorker`, `Trunk`, `PartyNeeds`, `PartyJobs`, `Closings` and `NotTheBots`, the CLI's `CoverReport`, and the ledger in the core ([flags](flags.md#the-ledger)).
 
 From a new game, a fresh tree covers every target but those `NotTheBots` names ([what the data says](#what-the-data-says)).
 
 ## Running it
 
-`hbht playthrough cover init|work|retry|party|status --root <dir>` (the CLI's usage has the options):
+`hbht-cli playthrough cover init|work|retry|party|status --root <dir>` (the CLI's usage has the options):
 
 - `init` writes the root and its first jobs: one from a new game or a save, or with `--trunk` the trunk's jobs ([the trunk](#the-trunk)). `--trunk <dir>` copies a trunk folder already played, rather than playing it again.
 - `work --threads <n>` plays up to n jobs at once on threads of one process, sharing one quest model and world graph ([runs side by side](playthrough.md#the-run)); about 20 suits a 32-thread machine. A worker that finds nothing pending waits while another is still playing, since that job may make branches. A job that throws is left claimed and the others go on. `work` exits 0 once no job is pending, and 3 when its minutes or jobs ran out first.

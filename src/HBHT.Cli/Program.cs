@@ -14,6 +14,10 @@ Console.OutputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Ident
 if (Console.IsInputRedirected)
     Console.InputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
+// In a release the program is beside it, and a portable one's data beside that.
+if (ReleasedProgram.Folder is { } release)
+    DataPaths.UseAppFolder(release);
+
 try
 {
     return args switch
@@ -202,7 +206,7 @@ static int SaveToPak(string rom, string path, char slot, string? pak)
     catch (InvalidOperationException e)
     {
         // A full pak: say so, and name the slots that could be replaced instead.
-        Console.Error.WriteLine($"Couldn't write slot {slot}: {e.Message} Replace one of the saves in it ('hbht save pak {rom}' lists them).");
+        Console.Error.WriteLine($"Couldn't write slot {slot}: {e.Message} Replace one of the saves in it ('hbht-cli save pak {rom}' lists them).");
         return 1;
     }
     if (File.Exists(pak))

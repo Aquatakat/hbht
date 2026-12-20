@@ -8,9 +8,9 @@ A save (`HBHT.Plugins.Saves`, [saves](../systems/saves.md)) names records by the
 
 ## Decision
 
-- **There's one save format, the current one** (`SaveGame.CurrentFormat`), and every writer writes only it: `GameState.Save`, `hbht save new`, the checkpoint reader (`CheckpointSave`) and the Controller Pak reader (`PakSaves`).
+- **There's one save format, the current one** (`SaveGame.CurrentFormat`), and every writer writes only it: `GameState.Save`, `hbht-cli save new`, the checkpoint reader (`CheckpointSave`) and the Controller Pak reader (`PakSaves`).
 - **An older save is brought up as it's read,** silently: `SaveFile.Parse` rewrites its JSON before the typed read (`SaveUpconverter`), one format at a time, so the typed save and everything after it see the current format. The game loads, plays and saves it again in the current format, with no prompt. A save with no `format` is format 1. A format newer than the port's is refused.
-- **What can't be converted is dropped, never a failure,** and each drop is a line in the load's problems (`SaveGame.Upconverted`, which `GameState.Load` adds to `Problems`): `hbht save show` prints them, the editor shows them, the runtime logs them.
+- **What can't be converted is dropped, never a failure,** and each drop is a line in the load's problems (`SaveGame.Upconverted`, which `GameState.Load` adds to `Problems`): `hbht-cli save show` prints them, the editor shows them, the runtime logs them.
 - **A current save pays nothing** for the older formats' steps, such as the table from Borg9s to chunks that format 1's map objects need.
 - **This is the rule for any change that would break a save**: a record type or key renamed, a field of the save reshaped. The change bumps the format and adds its step after the others. [saves](../systems/saves.md#older-formats) lists every step.
 

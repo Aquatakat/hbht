@@ -9,13 +9,13 @@ using HBHT.Plugins.Records;
 using HBHT.Plugins.Saves;
 
 /// <summary>
-/// <c>hbht playthrough cover</c>: the flag coverage tree (docs/systems/playthrough.md, "Flag coverage"): a root job over every flag the
+/// <c>hbht-cli playthrough cover</c>: the flag coverage tree (docs/systems/playthrough.md, "Flag coverage"): a root job over every flag the
 /// static pass can set, jobs worked by as many processes as are started on the root, and how the targets stand.
 /// </summary>
 internal static partial class CoverReport
 {
     public const string Usage = """
-          hbht playthrough cover init --root <dir> [--save <save>] [--targets all|<file>] [--job-minutes <n>] [--most-failures <n>]
+          hbht-cli playthrough cover init --root <dir> [--save <save>] [--targets all|<file>] [--job-minutes <n>] [--most-failures <n>]
                                       [--trunk [<trunk dir>]] [--threads <n>]
                                                starts a cover tree in <dir>: one job from a new game (or the save) over
                                                every flag the static pass can set that isn't set at the start (or the
@@ -25,26 +25,26 @@ internal static partial class CoverReport
                                                folder's copied) into <dir>/trunk with a save before every step, each
                                                target is given to the trunk save it's best started from, looked at on
                                                <n> threads (20), and each save with targets is a job, t<step>
-          hbht playthrough cover work --root <dir> [--most-minutes <n>] [--most-jobs <n>] [--threads <n>]
+          hbht-cli playthrough cover work --root <dir> [--most-minutes <n>] [--most-jobs <n>] [--threads <n>]
                                                claims pending jobs one after another and plays them, until none is left,
                                                the minutes run out (a job cut short is carried on by another), or <n> jobs
                                                are done; <n> workers on threads share one model and world
                                                graph (1; about 20 suits a 32-thread machine), and several
                                                processes may work one root at once; exits 0 once no job
                                                is pending, 3 when the minutes or jobs ran out first
-          hbht playthrough cover retry --root <dir>
+          hbht-cli playthrough cover retry --root <dir>
                                                once no job is pending in a trunk tree, gives each target given up
                                                a job from another trunk save in its window (the latest untried in odd
                                                rounds, the nearest in even ones), r<round>-t<step>; exits 0 if it made
                                                any, 4 if nothing is left to retry
-          hbht playthrough cover party --root <dir> [--threads <n>]
+          hbht-cli playthrough cover party --root <dir> [--threads <n>]
                                                once no job is pending in a trunk tree, gives each target no job saw
                                                set that needs someone in the party from a trunk save a party job:
                                                from the save best for it whose party the planner reaches, it gets
                                                that party first and keeps it, then sweeps its targets,
                                                p<round>-t<step>-<members>; looked at and planned on <n> threads
                                                (20); exits 0 if it made any, 4 if none
-          hbht playthrough cover status --root <dir> [--all]
+          hbht-cli playthrough cover status --root <dir> [--all]
                                                the targets covered, live and given up, the jobs by status, the branches,
                                                and the uncovered targets with their last reason (--all lists every one)
         """;

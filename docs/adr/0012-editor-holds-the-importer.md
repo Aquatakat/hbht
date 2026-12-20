@@ -20,7 +20,7 @@ The game and the editor are one program, `hbht` ([releases](../systems/releases.
 
 Run as the editor with no current import, the editor opens on the same page, and goes on into its record browser once it has imported.
 
-The importer stays a library in `HBHT.Rom.Import`, which the editor and `hbht import` both run. There's no third program.
+The importer stays a library in `HBHT.Rom.Import`, which the editor and `hbht-cli import` both run. There's no third program.
 
 ### Which projects read the ROM
 

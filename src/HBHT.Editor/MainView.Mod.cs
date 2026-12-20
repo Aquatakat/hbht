@@ -131,7 +131,7 @@ public partial class MainView
         var conflicts = state.Plugins.Conflicts.Count();
         var lines = new List<string> { $"Loaded {plugins}." };
         if (conflicts > 0)
-            lines.Add($"{conflicts:N0} {(conflicts == 1 ? "field is" : "fields are")} patched by more than one plugin (hbht conflicts lists them).");
+            lines.Add($"{conflicts:N0} {(conflicts == 1 ? "field is" : "fields are")} patched by more than one plugin (hbht-cli conflicts lists them).");
         if (state.Session.Check.Report is { IsClean: false } report)
             lines.Add($"{report.Count:N0} {(report.Count == 1 ? "problem" : "problems")} in the plugins, listed below. The game refuses to load them; the editor shows what it could load.");
         lines.Add("Choose a record in the list, or type an ID such as aidyn:mapset/0 over it and press Enter.");

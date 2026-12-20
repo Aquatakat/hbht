@@ -13,7 +13,7 @@ namespace HBHT.Rom.Tests;
 /// The sample mod in <c>mods/sample</c> (docs/modding.md) over NA 1.0's base plugin: Maren, a trainer it adds to the Overworld's I08,
 /// her quest for the bow in a chest it adds to K08, her bounty on beasts in Lua, and its rebalanced Dragon Flames. The quest plays as a
 /// player would play it, through her conversation, the chest and her training, and lives on through a save; the bounty is paid in a battle.
-/// <c>hbht playthrough run --goal flag:sample:flag/returned</c> plays the same quest in trek, with the mod installed.
+/// <c>hbht-cli playthrough run --goal flag:sample:flag/returned</c> plays the same quest in trek, with the mod installed.
 /// </summary>
 public sealed class SampleModTests(Na10Import fixture)
 {

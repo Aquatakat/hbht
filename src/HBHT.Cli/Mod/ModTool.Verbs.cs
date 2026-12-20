@@ -140,6 +140,7 @@ internal sealed partial class ModTool
             _out.WriteLine($"  {$"{verb.Name} {verb.Takes}".TrimEnd()}\n      {verb.Does}");
         _out.WriteLine("\nAnywhere: --mod <id> (or -m) says which mod, --data <folder> where the plugins are, and --json gives a line of JSON for each row of find, links, near, ground, walk, changes and check.");
         _out.WriteLine("mod help <command> says more of one.");
+        _out.WriteLine($"\nThis is {Environment.ProcessPath}, and the plugins folder is {Path.GetFullPath(_plugins)}.");
     }
 
     /// <summary>docs/modding-by-command.md, which the tool carries with it.</summary>

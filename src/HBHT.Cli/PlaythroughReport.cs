@@ -9,21 +9,21 @@ using HBHT.Plugins.Records;
 using HBHT.Plugins.Saves;
 
 /// <summary>
-/// <c>hbht playthrough</c>: the playthrough bot's planner over the installed plugins (docs/systems/playthrough.md): what can ever come
+/// <c>hbht-cli playthrough</c>: the playthrough bot's planner over the installed plugins (docs/systems/playthrough.md): what can ever come
 /// true from a new game (the static pass), and the plan from a new game or a save to a goal.
 /// </summary>
 internal static class PlaythroughReport
 {
     public const string Usage = """
-          hbht playthrough reachable [--save <save>] [--all]
+          hbht-cli playthrough reachable [--save <save>] [--all]
                                                what can ever come true from a new game (or the save): the flags that can
                                                be set, who can join, which scripts can run, whether the ending can roll,
                                                and each plain flag that can't, by why (--all lists every one, not the
                                                first 20 of each reason; flags nothing uses at all are counted, not listed)
-          hbht playthrough plan --goal flag:<n>|member|party:<entities>|ending [--save <save>] [--budget <states>]
+          hbht-cli playthrough plan --goal flag:<n>|member|party:<entities>|ending [--save <save>] [--budget <states>]
                                                the planner's steps from a new game (or the save) to the goal, each with
                                                the choices it takes and what code decides, or why there are none
-          hbht playthrough run --goal flag:<n>|member|party:<entities>|ending [--save <save>] [--saves <dir>]
+          hbht-cli playthrough run --goal flag:<n>|member|party:<entities>|ending [--save <save>] [--saves <dir>]
                                [--report <path>] [--most-ticks <n>] [--most-minutes <n>]
                                                plays from a new game (or the save) to the goal, a line a step, saving
                                                at each milestone in <dir> (the data folder's saves/playthrough), and

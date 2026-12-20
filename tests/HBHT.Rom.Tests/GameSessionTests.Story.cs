@@ -61,7 +61,7 @@ public sealed partial class GameSessionTests
     [Fact]
     public void ASaveOfANewGameStartsAsOneAndASaveMadeInPlayDoesNot()
     {
-        // A new game, and a save of it (hbht save new, the editor's new game), stand nowhere: the load screen's entry for
+        // A new game, and a save of it (hbht-cli save new, the editor's new game), stand nowhere: the load screen's entry for
         // one starts as the title's New Game does.
         Assert.True(GameState.NewGame(Data.Set).StartsAsNewGame);
         var saved = GameState.Load(Data.Set, GameState.NewGame(Data.Set).Save());

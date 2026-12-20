@@ -251,12 +251,10 @@ internal sealed partial class ModTool
     /// <summary>The program that has the editor: HBHT's, which this is beside in a release, or in development Godot with the project.</summary>
     private static (string Program, string[] Start) Program()
     {
-        var name = OperatingSystem.IsWindows() ? "hbht.exe" : "hbht";
-        var folder = AppContext.BaseDirectory;
-        for (var at = new DirectoryInfo(folder); at is not null; at = at.Parent)
+        if (ReleasedProgram.Folder is { } release)
+            return (Path.Combine(release, ReleasedProgram.Name), []);
+        for (var at = new DirectoryInfo(AppContext.BaseDirectory); at is not null; at = at.Parent)
         {
-            if (File.Exists(Path.Combine(at.FullName, name)) && File.Exists(Path.Combine(at.FullName, "hbht.pck")))
-                return (Path.Combine(at.FullName, name), []);
             var project = Path.Combine(at.FullName, "src", "HBHT");
             if (!File.Exists(Path.Combine(project, "project.godot")))
                 continue;
@@ -265,6 +263,6 @@ internal sealed partial class ModTool
                     .FirstOrDefault(f => !f.Contains("console", StringComparison.OrdinalIgnoreCase)) : null;
             return godot is not null ? (godot, ["--path", project]) : throw new ModEditException($"There's no Godot in .tools/godot: run tools/godot.ps1 -ExePath once, which fetches it, or name one in {GodotVariable}.");
         }
-        throw new ModEditException($"{name} isn't beside this, so there's no editor to draw with.");
+        throw new ModEditException($"{ReleasedProgram.Name} isn't beside this, so there's no editor to draw with.");
     }
 }

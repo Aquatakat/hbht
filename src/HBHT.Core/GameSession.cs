@@ -1490,7 +1490,7 @@ public sealed class GameSession
     /// import again, as an out-of-date import does.
     /// </summary>
     public static NewGameRecord NewGame(PluginSet plugins) => plugins.TrySingleton<NewGameRecord>()
-        ?? throw new InvalidDataException("The plugins have no new game record (aidyn:newgame/0): they were imported by an older importer. Run: hbht import <rom>");
+        ?? throw new InvalidDataException("The plugins have no new game record (aidyn:newgame/0): they were imported by an older importer. Run: hbht-cli import <rom>");
 
     /// <summary>
     /// Where a new game puts the player's body before it's set down: the record's chunk, by name, in its map set, and the

@@ -13,7 +13,7 @@ namespace HBHT.Core.Movement;
 
 /// <summary>
 /// Where the player can get to in a map set on foot, under a movement and a pace: the reachability check that Modern movement is
-/// held to (docs/systems/movement.md#the-reachability-check), which <c>hbht movement reach</c> runs. From the places play puts him,
+/// held to (docs/systems/movement.md#the-reachability-check), which <c>hbht-cli movement reach</c> runs. From the places play puts him,
 /// he runs in a dozen ways for two seconds, from wherever he comes to rest again, until nothing new is reached. He's
 /// <see cref="PlayerMotion"/> with Alaron's run, in the 3 × 3 chunks <see cref="ChunkStreamer"/> loads about him as trek does,
 /// so the check plays by the game's own rules.

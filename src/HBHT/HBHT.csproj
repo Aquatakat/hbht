@@ -25,6 +25,20 @@
     <RuntimeHostConfigurationOption Include="System.Runtime.TieredCompilation.CallCountingDelayMs" Value="0" />
   </ItemGroup>
 
+  <!--
+    The command line, hbht-cli, goes in a release too and runs on the .NET runtime the program brings (docs/systems/releases.md#the-command-line): an assembly more in its data folder, kept whole as
+    nothing here calls it, and so is what it uses of the framework. Only the export has it, as development runs it from its own project.
+  -->
+  <ItemGroup Condition="$(Configuration.StartsWith('Export'))">
+    <ProjectReference Include="..\HBHT.Cli\HBHT.Cli.csproj" />
+    <TrimmerRootAssembly Include="hbht-cli" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <!-- It's a program, which this publishes a runtime for, where it has none of its own. -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+  </PropertyGroup>
+
   <!-- How the export publishes: trimmed, without the debugger's files. -->
   <Import Project="../Godot.Export.props" />
 

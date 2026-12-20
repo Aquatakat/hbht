@@ -7,13 +7,13 @@ using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
 /// <summary>
-/// <c>hbht movement reach</c>: where Modern movement takes the player that the original's doesn't, and the other way, per map set
+/// <c>hbht-cli movement reach</c>: where Modern movement takes the player that the original's doesn't, and the other way, per map set
 /// and pace (<see cref="Reach"/>, docs/systems/movement.md#the-reachability-check).
 /// </summary>
 internal static class ReachReport
 {
     public const string Usage = """
-          hbht movement reach [<mapset>...] [--pace original|brisk] [--chunk <name>] [--against original] [--plain-floor] [--all]
+          hbht-cli movement reach [<mapset>...] [--pace original|brisk] [--chunk <name>] [--against original] [--plain-floor] [--all]
                                                where Modern movement reaches on foot that the original's doesn't, and the
                                                other way, in each map set (number or label; default all, the Battle arenas
                                                from where combat puts bodies) at each pace; --chunk keeps to one chunk, --against original checks the

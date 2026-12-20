@@ -17,7 +17,7 @@ The bot's host records the same way (`HeadlessHost.NewGame` and `From` take a `S
 
 ## Replaying one
 
-`hbht camera replay <recording>` plays each segment again headless (`TapeReplay`) on `HeadlessHost.ReplayTape`, which carries out the session's endings as the runtime's `Game.Tick` does: the start loaded, the session made where the header says, each tick fed the tape's events, settings and reads, and checked against the tape's check to the bit. A battle's ticks are checked by more than the camera: how far it has been stepped, a digest of its rules and one of its schedule, so the replay says whether a battle parted and at which tick (`TapeReplayResult.BattlePartedAt`). It reports where it first parted and where it asked the session differently from the tape; the exit code is 2 when it parted. Its usage text (`ReplayReport.Usage`) has the options.
+`hbht-cli camera replay <recording>` plays each segment again headless (`TapeReplay`) on `HeadlessHost.ReplayTape`, which carries out the session's endings as the runtime's `Game.Tick` does: the start loaded, the session made where the header says, each tick fed the tape's events, settings and reads, and checked against the tape's check to the bit. A battle's ticks are checked by more than the camera: how far it has been stepped, a digest of its rules and one of its schedule, so the replay says whether a battle parted and at which tick (`TapeReplayResult.BattlePartedAt`). It reports where it first parted and where it asked the session differently from the tape; the exit code is 2 when it parted. Its usage text (`ReplayReport.Usage`) has the options.
 
 What to reach for:
 
@@ -26,7 +26,7 @@ What to reach for:
 - **What a player would steer differently** under another camera, a replay can't show: the trek camera's measure walks do ([the trek camera](trek-camera.md#11-measuring-it)).
 - **A new recording of a replay**: `--record <folder>`, as the runtime would have written it. With `--same-path` the new tape keeps the looks it steered by (`TapeTick.Steer`, `TapeHeader.SteersTaped`), and a replay of it steers by them without `--same-path`.
 
-**Proving a change leaves the cameras as they were.** Replay the recordings with the build before and the build after, `hbht camera replay <recording>`, and compare the verdicts: the ones recorded with the finished cameras match their tapes tick for tick, and a change that leaves the cameras alone leaves every verdict as it was. A format 1 recording whose battles went by the clock differs between two runs of one build, so it shows nothing.
+**Proving a change leaves the cameras as they were.** Replay the recordings with the build before and the build after, `hbht-cli camera replay <recording>`, and compare the verdicts: the ones recorded with the finished cameras match their tapes tick for tick, and a change that leaves the cameras alone leaves every verdict as it was. A format 1 recording whose battles went by the clock differs between two runs of one build, so it shows nothing.
 
 ## Where a replay can part
 

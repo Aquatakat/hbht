@@ -6,13 +6,13 @@ using HBHT.Plugins;
 using static Cli;
 
 /// <summary>
-/// <c>hbht camera replay</c>: a recording made with the runtime's <c>--record</c> played again headless, each segment checked against its
+/// <c>hbht-cli camera replay</c>: a recording made with the runtime's <c>--record</c> played again headless, each segment checked against its
 /// tape, and the camera log written as often as asked (docs/systems/recordings.md).
 /// </summary>
 internal static class ReplayReport
 {
     public const string Usage = """
-          hbht camera replay <recording> [--segment <n>] [--log] [--every <ticks>] [--same-path] [--record <folder>]
+          hbht-cli camera replay <recording> [--segment <n>] [--log] [--every <ticks>] [--same-path] [--record <folder>]
                                                a recording made with the runtime's --record (a folder under
                                                out/recordings, or one segment's .tape.jsonl.gz) played again
                                                headless, each segment checked against its tape to the bit, a battle's

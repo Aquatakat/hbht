@@ -648,7 +648,7 @@ public sealed class QuestIndexTests : IDisposable
         Assert.Contains(index.UsesOf(Flag(10)), u => u.By == Trigger);
     }
 
-    /// <summary>The catalog's line about a trigger says its event, what that's about and what it does, as the atlas and <c>hbht flag</c> show it.</summary>
+    /// <summary>The catalog's line about a trigger says its event, what that's about and what it does, as the atlas and <c>hbht-cli flag</c> show it.</summary>
     [Fact]
     public void ATriggersSummarySaysItsEventAndWhatItsAbout()
     {
