@@ -80,7 +80,7 @@ public partial class MapSetView
 
     /// <summary>Why what's picked can't be moved as it is, or null where it can.</summary>
     private string? WhyStill() => Session?.Mod is null ? "Open a mod, or make one, to move things."
-        : _picks.FirstOrDefault(IsLocked) is { Type: not null } locked && _picks.Any(IsLocked) ? $"{MapEdits.NameOf(_catalog!, locked)} is {MapEdits.OwnerOf(_catalog!, locked)}'s: press M, or Move it, to have this mod move it." : null;
+        : _picks.FirstOrDefault(IsLocked) is { Type: not null } locked && _picks.Any(IsLocked) ? $"{MapEdits.Capital(MapEdits.NameOf(_catalog!, locked))} is {MapEdits.OwnerOf(_catalog!, locked)}'s: press M, or Move it, to have this mod move it." : null;
 
     /// <summary>The author means to move what's picked, whosever it is.</summary>
     private void Take()
@@ -93,7 +93,7 @@ public partial class MapSetView
         if (_picks.Where(IsLocked).ToList() is not { Count: > 0 } locked)
             return;
         _taken.UnionWith(locked);
-        Said?.Invoke($"{MapEdits.NameOf(_catalog!, locked)} can be moved now, as a change this mod makes. Picking something else leaves it as it is.");
+        Said?.Invoke($"{MapEdits.Capital(MapEdits.NameOf(_catalog!, locked))} can be moved now, as a change this mod makes. Picking something else leaves it as it is.");
         _overlayIsOld = true;
         ShowPlace();
     }
@@ -498,7 +498,7 @@ public partial class MapSetView
                 _picks.AddRange(picks.Select(p => moved.Now.GetValueOrDefault(p, p)));
                 var lead = _picks[^1];
                 GoOnAs(lead);
-                Said?.Invoke($"{moved.Change.What}: {MapEdits.NameOf(session.Catalog, lead)} is in {RecordNames.Of(session.Catalog, ChunkRecord.ChunkOf(lead))} now, and whatever the mod has that names it follows. A save or another mod that does, by the old ID, won't find it.");
+                Said?.Invoke($"{moved.Change.What}: it's in {RecordNames.Of(session.Catalog, ChunkRecord.ChunkOf(lead))} now, and whatever the mod has that names it follows. A save or another mod that does, by the old ID, won't find it.");
             }
             else
             {
@@ -561,9 +561,9 @@ public partial class MapSetView
                 // Someone has their marker and the circle they stand in.
                 if (marked.Object is not PartyObject && BoxOf(meshes) is { } box)
                     lines.Box(Transform3D.Identity, box, colour);
-                _overlay.AddChild(Points([MarkerOf(marked)], isLast ? Colors.White : colour, isLast ? 18 : 15, 0.98f, isOver: true));
+                _overlay.AddChild(Points([MarkerOf(marked)], isLast ? Colors.White : colour, isLast ? 18 : 15, 0.98f, over: 2));
             }
-            _overlay.AddChild(Points([MarkerOf(marked)], MapObjects.KindOf(marked.Object).Colour, 12, 0.97f, isOver: true));
+            _overlay.AddChild(Points([MarkerOf(marked)], MapObjects.KindOf(marked.Object).Colour, 12, 0.97f, over: 3));
             if (isLast)
                 DrawHandles(marked, BoxOf(meshes), lines);
         }
@@ -589,13 +589,13 @@ public partial class MapSetView
         var top = Math.Max(box?.End.Y ?? at.Y, at.Y);
         _tip = MarkerOf(marked) with { Y = Math.Max(top, MarkerOf(marked).Y) + big };
         lines.Line(_tip with { Y = _tip.Y - big * 0.7f }, _tip, colour);
-        _overlay.AddChild(Points([_tip], colour, 13, 0.96f, isOver: true));
+        _overlay.AddChild(Points([_tip], colour, 13, 0.96f, over: 3));
         if (Facing(marked) is null)
             return;
         var heading = HeadingOf(marked) + (_live.TryGetValue(marked.Id, out var live) ? live.Turn : 0);
         _knob = foot + new Vector3(Mathf.Sin(heading), 0, Mathf.Cos(heading)) * (width + big * 0.5f);
         lines.Line(foot, _knob.Value, colour);
-        _overlay.AddChild(Points([_knob.Value], colour, 13, 0.96f, isOver: true));
+        _overlay.AddChild(Points([_knob.Value], colour, 13, 0.96f, over: 3));
     }
 
     private static Aabb? BoxOf(GeometryInstance3D[] meshes)

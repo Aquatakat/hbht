@@ -125,8 +125,11 @@ public static partial class MapEdits
             case TeleporterObject { Label.Length: > 0 } door:
                 return $"door {door.Label}";
             case { } o:
-                var key = ChunkRecord.KeyOf(id);
-                return $"{MapObjectKinds.Name(o).ToLowerInvariant()} {key[(key.IndexOf(':', StringComparison.Ordinal) + 1)..]}";
+                var (what, key) = (MapObjectKinds.Name(o).ToLowerInvariant(), ChunkRecord.KeyOf(id));
+                key = key[(key.IndexOf(':', StringComparison.Ordinal) + 1)..];
+                // One that's named for what it is, "light2", is said once.
+                var same = ModSession.IdFor(what);
+                return key.StartsWith(same, StringComparison.Ordinal) ? $"{what} {key[same.Length..]}".TrimEnd() : $"{what} {key}";
             default:
                 return id.ToString();
         }
@@ -142,7 +145,8 @@ public static partial class MapEdits
         return things is [var one] ? NameOf(catalog, one) : $"{things.Count} things";
     }
 
-    private static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+    /// <summary>A text as a sentence starts.</summary>
+    public static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 
     /// <summary>Whether something has a way to face, that turning it changes.</summary>
     public static bool Turns(MapObject? o) => o is SceneObject or ReferencePointObject { Facing: not null };

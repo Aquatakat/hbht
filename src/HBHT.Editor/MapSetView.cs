@@ -660,14 +660,16 @@ public partial class MapSetView : VBoxContainer
         RebuildLegend();
     }
 
-    private static MeshInstance3D Points(Vector3[] positions, Color colour, float size, float pull, bool isOver = false)
+    /// <summary>Round dots at places, as big from near as from far.</summary>
+    /// <param name="over">More than 0 to be seen through whatever is in front, and over those with less.</param>
+    private static MeshInstance3D Points(Vector3[] positions, Color colour, float size, float pull, int over = 0)
     {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = positions;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Points, arrays);
-        var material = new ShaderMaterial { Shader = isOver ? OverShader : MarkerShader, RenderPriority = isOver ? 3 : 1 };
+        var material = new ShaderMaterial { Shader = over > 0 ? OverShader : MarkerShader, RenderPriority = 1 + over };
         material.SetShaderParameter("colour", colour);
         material.SetShaderParameter("size", size);
         material.SetShaderParameter("pull", pull);

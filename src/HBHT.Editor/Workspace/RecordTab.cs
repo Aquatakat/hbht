@@ -85,6 +85,9 @@ public partial class RecordTab : VBoxContainer
     /// <summary>Does one of the menus' commands, as a page that can't be used without a mod asks for one.</summary>
     internal void Press(ModBar.Command command) => _workspace.Press(command);
 
+    /// <summary>Whether a record is open, in this tab or another.</summary>
+    public bool IsOpen(RecordId record) => _workspace.Layout.Find(record) is not null;
+
     /// <summary>Has the tab's record put on a map, the one in sight or one opened beside this.</summary>
     public Task PutOnMapAsync() => _workspace.PutOnMapAsync(Record, this);
 

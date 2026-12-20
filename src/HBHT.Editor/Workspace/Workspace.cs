@@ -355,7 +355,7 @@ public partial class Workspace : MarginContainer
         if (_drag is null)
             Said?.Invoke("Let go over a tab, a group or a side of one to move it there, or outside the window to give it a window of its own. Escape leaves it.");
         _drag = (tab, group);
-        var link = group is null || LinkAt(at, tab.Record) is null && MapAt(at, tab, spot) is null ? null : group;
+        var link = group is null || LinkAt(at, tab.Record) is null && MapAt(at, tab) is null ? null : group;
         if (link is not null)
             Said?.Invoke(LinkAt(at, tab.Record) is not null ? "Let go to name the tab's record here." : "Let go to put the tab's record on the map here.");
         group?.Shade(link is null && CanDrop(tab, group, spot) ? spot : null);
@@ -372,7 +372,7 @@ public partial class Workspace : MarginContainer
             return;
         }
         var (group, spot) = Under(at);
-        if (MapAt(at, tab, spot) is { } map)
+        if (MapAt(at, tab) is { } map)
         {
             map.DropAt(at - map.GetWindow().Position - map.Seen.Position, tab.Record);
             return;
@@ -425,10 +425,10 @@ public partial class Workspace : MarginContainer
     private RecordButton? LinkAt(Vector2 at, RecordId record) => WindowAt(at) is not { } window ? null
         : _views.Values.Where(v => v.IsInSight && v.GetWindow() == window).SelectMany(Nodes.FindAll<FormView>).Select(f => f.LinkAt(at - window.Position, record)).FirstOrDefault(l => l is not null);
 
-    /// <summary>The map at a point on the screen that a tab's record can be put on, or null: not at the sides of its group, which split it, nor the tab's own.</summary>
-    private MapSetView? MapAt(Vector2 at, LayoutTab tab, DropSpot? spot) => spot is not { At: null, Side: null } || WindowAt(at) is not { } window ? null
+    /// <summary>The map at a point on the screen that a tab's record can be put on, or null: not at its edges, where the tab splits its group, nor in the tab's own.</summary>
+    private MapSetView? MapAt(Vector2 at, LayoutTab tab) => WindowAt(at) is not { } window ? null
         : _views.Where(v => v.Key != tab && v.Value.IsInSight && v.Value.GetWindow() == window).SelectMany(v => Nodes.FindAll<MapSetView>(v.Value))
-            .FirstOrDefault(m => m.IsVisibleInTree() && m.Seen.HasPoint(at - window.Position) && m.TakesRecord(tab.Record) is null);
+            .FirstOrDefault(m => m.IsVisibleInTree() && m.Seen.Grow(-Math.Min(60, m.Seen.Size.X / 8)).HasPoint(at - window.Position) && m.TakesRecord(tab.Record) is null);
 
     /// <summary>Has a record put on a map: the one that's in sight, else one that's opened beside, of the chunk that was last looked at or where a new game starts. It's put where it's clicked there.</summary>
     public async Task PutOnMapAsync(RecordId record, RecordTab from)

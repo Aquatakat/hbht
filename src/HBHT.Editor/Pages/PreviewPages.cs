@@ -97,10 +97,12 @@ public partial class MapPage : RecordPage
         // One that went into another chunk is there under another ID, and back under the one it had once that's undone.
         if (showing.Record.Type == RecordTypes.MapObject && MapObjects.Json(showing.Plugins, showing.Record) is null && View.NowCalled(showing.Record) is { } now)
         {
+            // Into another map, or where another tab has it already, it's gone from this one.
+            var isHere = ChunkPlace.Of(showing.Plugins, ChunkRecord.ChunkOf(now))?.Set.Id == ChunkPlace.Of(showing.Plugins, ChunkRecord.ChunkOf(showing.Record))?.Set.Id && !Tab.IsOpen(now);
             Callable.From(() =>
             {
                 if (!showing.IsOver)
-                    View.GoOnAs(now);
+                    View.GoOnAs(isHere ? now : ChunkRecord.ChunkOf(showing.Record));
             }).CallDeferred();
         }
         if (FocusOn(showing.Plugins, showing.Record) is { } focus)

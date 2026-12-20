@@ -163,7 +163,7 @@ public partial class MapSetView
         {
             _copied = MapEdits.Copy(session, ids);
             _cut = cuts ? (ids, session) : null;
-            Said?.Invoke(cuts ? $"{MapEdits.NameOf(session.Catalog, ids)} goes where you paste it (Ctrl+V), here or in another map, and what names it follows."
+            Said?.Invoke(cuts ? $"{MapEdits.Capital(MapEdits.NameOf(session.Catalog, ids))} goes where you paste it (Ctrl+V), here or in another map, and what names it follows."
                 : $"Copied {_copied.Name}. Ctrl+V puts it where the mouse is.");
         });
     }

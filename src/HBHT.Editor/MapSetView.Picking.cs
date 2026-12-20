@@ -23,7 +23,15 @@ public partial class MapSetView
     // ---- What's under the mouse ------------------------------------------------------------------------------------------
 
     /// <summary>The thing at a point on the view: by its marker, else whoever or whatever is seen there. A container's look is the container.</summary>
-    private Marked? At(Vector2 point) => (MarkerAt(point) ?? BodyAt(point)) is { } marked ? _objects.GetValueOrDefault(MapEdits.ThingOf(_catalog!.Plugins, marked.Id)) ?? marked : null;
+    private Marked? At(Vector2 point)
+    {
+        if ((MarkerAt(point) ?? BodyAt(point)) is not { } marked)
+            return null;
+        // A home node is at the feet of whoever it's the home of, and goes with them. By itself it's picked from their Home.
+        if (marked.Object is WanderNodeObject && marked.Chunk.Objects.OfType<PartyObject>().FirstOrDefault(p => p.Home == marked.Id && System.Numerics.Vector3.Distance(p.Position, marked.Object.Position) < 1) is { } party)
+            return MapEdits.With(_catalog!.Plugins, marked.Chunk.ObjectId(party)).Contains(marked.Id) ? _objects.GetValueOrDefault(marked.Chunk.ObjectId(party)) ?? marked : marked;
+        return _objects.GetValueOrDefault(MapEdits.ThingOf(_catalog!.Plugins, marked.Id)) ?? marked;
+    }
 
     /// <summary>The object whose marker is nearest a point on the view, within a marker's reach.</summary>
     private Marked? MarkerAt(Vector2 point)

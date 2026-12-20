@@ -33,12 +33,20 @@ public partial class MapSetView
         _where.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.7f));
     }
 
-    /// <summary>Ctrl+G is the map's wherever the keys are, as long as it's in sight and nothing else has a use for it.</summary>
+    /// <summary>
+    /// Ctrl+G is the map's wherever the keys are, as long as it's in sight and nothing else has a use for it, and so is Ctrl+V with the mouse over it, as one that's just been opened to paste into hasn't
+    /// been clicked yet.
+    /// </summary>
     public override void _UnhandledKeyInput(InputEvent e)
     {
-        if (e is not InputEventKey { Pressed: true, Keycode: Key.G, CtrlPressed: true, AltPressed: false } || !IsVisibleInTree() || _set is null)
+        if (e is not InputEventKey { Pressed: true, CtrlPressed: true, AltPressed: false, ShiftPressed: false } key || !IsVisibleInTree() || _set is null)
             return;
-        OfferPlaces();
+        if (key.Keycode == Key.G)
+            OfferPlaces();
+        else if (key.Keycode == Key.V && _container.GetGlobalRect().HasPoint(GetGlobalMousePosition()))
+            Paste(_container.GetLocalMousePosition());
+        else
+            return;
         GetViewport().SetInputAsHandled();
     }
 

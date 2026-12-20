@@ -25,6 +25,8 @@ public sealed class MapGround(PluginSet plugins, MapSetRecord set)
     private readonly CollisionWorld _world = new();
     // What collision each chunk was added with, so that only a chunk that has another is read again.
     private readonly Dictionary<ChunkKey, RecordId?> _added = [];
+    // The floors alone, by the squares they're in, as dragging asks for the heights at hundreds of spots at each move of the mouse.
+    private readonly Dictionary<(int X, int Z), List<CollisionWorld.Triangle>> _floors = [];
     private readonly List<CollisionWorld.Triangle> _near = [];
     private PluginSet _plugins = plugins;
 
@@ -44,6 +46,8 @@ public sealed class MapGround(PluginSet plugins, MapSetRecord set)
                 continue;
             _world.Remove(key);
             _added.Remove(key);
+            foreach (var floors in _floors.Values)
+                floors.RemoveAll(t => t.Part == key);
         }
     }
 
@@ -54,9 +58,30 @@ public sealed class MapGround(PluginSet plugins, MapSetRecord set)
         if (!_added.TryAdd(ChunkKey.Of(chunk), chunk.Collision))
             return;
         triangles ??= CollisionMesh.For(_plugins, chunk);
-        if (triangles is { Count: > 0 })
-            _world.Add(ChunkKey.Of(chunk), triangles, Set.Origin(chunk.Row, chunk.Column));
+        if (triangles is not { Count: > 0 })
+            return;
+        var (key, origin) = (ChunkKey.Of(chunk), Set.Origin(chunk.Row, chunk.Column));
+        _world.Add(key, triangles, origin);
+        foreach (var t in triangles)
+        {
+            var normal = Vector3.Cross(t.B - t.A, t.C - t.A);
+            if (normal.Length() < 1e-6f || t.Flags.HasFlag(CollisionFlags.SeeThrough) || Vector3.Normalize(normal) is not { Y: >= FloorUp } up)
+                continue;
+            var floor = new CollisionWorld.Triangle(t.A + origin, t.B + origin, t.C + origin, up, t.Surface, t.Flags, t.Role, t.Target, key);
+            var (least, most) = (Vector3.Min(floor.A, Vector3.Min(floor.B, floor.C)), Vector3.Max(floor.A, Vector3.Max(floor.B, floor.C)));
+            for (var x = SquareOf(least.X); x <= SquareOf(most.X); x++)
+            {
+                for (var z = SquareOf(least.Z); z <= SquareOf(most.Z); z++)
+                {
+                    if (!_floors.TryGetValue((x, z), out var square))
+                        _floors[(x, z)] = square = [];
+                    square.Add(floor);
+                }
+            }
+        }
     }
+
+    private static int SquareOf(float at) => (int)MathF.Floor(at / 5);
 
     /// <summary>Adds the chunks trek has loaded about a place: its own and the eight around it.</summary>
     public void AddAbout(Vector3 at)
@@ -131,10 +156,9 @@ public sealed class MapGround(PluginSet plugins, MapSetRecord set)
     private List<float> Heights(float x, float z)
     {
         var heights = new List<float>();
-        _world.Near(x, z, x, z, _near);
-        foreach (var t in _near)
+        foreach (var t in _floors.GetValueOrDefault((SquareOf(x), SquareOf(z))) ?? [])
         {
-            if (t.Normal.Y >= FloorUp && !t.Has(CollisionFlags.SeeThrough) && HeightOn(t, x, z) is { } y)
+            if (HeightOn(t, x, z) is { } y)
                 heights.Add(y);
         }
         return heights;
