@@ -30,7 +30,11 @@ public static class GlbFile
         error = document.AppendFromBuffer(glb.Bytes, "", state);
         if (error != Error.Ok)
             return null;
-        if (document.GenerateScene(state, BakeFps) is not Node3D scene)
+        var made = document.GenerateScene(state, BakeFps);
+        // GodotSharp doesn't hold the document for the call. In optimized code nothing else does either, so a collection meanwhile, as on another thread, freed it under Godot, which crashed the
+        // packages and never a debug build.
+        GC.KeepAlive(document);
+        if (made is not Node3D scene)
         {
             error = Error.Failed;
             return null;

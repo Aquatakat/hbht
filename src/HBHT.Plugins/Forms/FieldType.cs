@@ -106,13 +106,27 @@ public sealed class FieldType
         else if (type.IsPrimitive)
         {
             Kind = FieldKind.Whole;
-            Range = ((double)Convert.ToDecimal(type.GetField("MinValue")!.GetRawConstantValue(), null), (double)Convert.ToDecimal(type.GetField("MaxValue")!.GetRawConstantValue(), null));
+            Range = RangeOf(type);
         }
         else
         {
             Kind = FieldKind.Object;
         }
     }
+
+    /// <summary>What a whole number's type can hold. Not by its fields' names: the packages' runtime is trimmed of constants, which nothing but their names leads to.</summary>
+    private static (double Least, double Most) RangeOf(Type type) => Type.GetTypeCode(type) switch
+    {
+        TypeCode.SByte => (sbyte.MinValue, sbyte.MaxValue),
+        TypeCode.Byte => (byte.MinValue, byte.MaxValue),
+        TypeCode.Int16 => (short.MinValue, short.MaxValue),
+        TypeCode.UInt16 => (ushort.MinValue, ushort.MaxValue),
+        TypeCode.Int32 => (int.MinValue, int.MaxValue),
+        TypeCode.UInt32 => (uint.MinValue, uint.MaxValue),
+        TypeCode.Int64 => (long.MinValue, long.MaxValue),
+        TypeCode.UInt64 => (ulong.MinValue, ulong.MaxValue),
+        _ => throw new ArgumentException($"{type} isn't a whole number."),
+    };
 
     /// <summary>A record's type as a whole, or any object's.</summary>
     public static FieldType Of(Type type) => Objects.GetOrAdd(type, static t => new FieldType(t, null));
