@@ -31,7 +31,7 @@ Agreed with the user Dec 19, 2026. What every slice holds to is in [the editor's
 | **E1 The mod session** | New, open and save a mod, over what it depends on and nothing else; undo and redo; previews, problems and the atlas following edits that aren't saved yet; files changed outside; and a JSON tab, the one way to make an edit until E3 ([the session](systems/editor.md#the-session)) | Done Dec 19, 2026 |
 | **E2 The workspace** | Records open in tabs that split side by side and tear off into windows of their own, and come back with the mod. A tab out of sight costs nothing. Panels for what the mod changes, each record and field with its way back, and for its problems ([the workspace](systems/editor.md#the-workspace)) | Done Dec 19, 2026 |
 | **E3 Forms** | A form for any record and map object, made from its type: fields by their meaning, what isn't set named at the end of each section, links picked, opened or made from the field, ops and effects in words, and new records by name ([the form](systems/editor.md#the-form)). A test makes the sample's records but its chunks, script and Lua by the form's gestures alone | Done Dec 19, 2026 |
-| **E3b Pages** | Pages of their own for an entity and a shop, and for the mod's name, version and dependencies. A change or a problem opens its field. The sample has no shop, as Maren trains, so a base shop is the check | |
+| **E3b Pages** | An entity laid out as a character sheet, with their model and what hangs on them, a shop as a table with what it asks and pays, and the mod's name, version and dependencies. A change or a problem opens its field ([pages of their own](systems/editor.md#pages-of-their-own)) | Done Dec 19, 2026 |
 | **E4 Tools for an AI** | `hbht mod`: make a mod, and find, show, change, check and screenshot records, with what a person reads off the screen as a question to ask, such as the ground's height at a point. An AI can write the JSON itself too. The editor watches the mod's folder, and a change from outside arrives as a step that undoes; where the same file has unsaved edits, it asks | |
 | **E5 Placing on the map** | Place and drag objects along the ground, up and down slopes, set down by the game's own collision (`Body.SetDown`). Npcs and encounters stand at their starting places, with how far they wander shown. What goes together is made together, in one step: an npc and its home node, a chest and its look. A mod's object can cross into another chunk, which changes its ID, so the mod's links to it follow; a base object stays in its chunk | |
 | **E6 Conversations** | The script graph, edited. Cards are laid out by the editor and flow again as they change; nobody drags one. Text is typed in the card, Enter adds the next line, and a link is dragged from card to card. The minimap stays in its corner. The riskiest slice: an early version goes to the user before it's polished. Scripts reach 244 nodes, with nine in ten at 87 or fewer | |
@@ -58,21 +58,18 @@ Beside them, when it's needed: renaming a record of the mod's own, with what nam
   - A map object copied with `with` loses the name it was read with (nothing copies one today).
 - **A mod's own skills and stats** (Dec 13, 2026, [characters](systems/characters.md#a-mods-own-stats-and-skills)): the engine's own rules (hit points, Stamina's cost, the Level, Wizard's spells, the shield) stay about the original's stats and skills, and a mod's are left out of a 1.0 Controller Pak save. A stat or skill whose name is cut short in a list can't be read whole anywhere, as its details have no title.
 - **The mod session** (Dec 19, 2026, [editor](systems/editor.md#the-session)) left these:
-  - A mod's name, version and dependencies can't be changed in the editor once it's made (`ModProject.SetManifest` does it), for E3b.
   - A change on disk to a mod that this one depends on shows only once this one is opened again.
   - A flag that the editor's game lost with its record doesn't come back as that's undone.
 - **The workspace** (Dec 19, 2026, [editor](systems/editor.md#the-workspace)) left these:
   - A preview that plays over the editor's game (an item, a shop, a character, the Party tab) is made again at every edit, which closes a shop's window open in it.
   - The map of a tab stays loaded until the tab closes, and browsing chunk by chunk adds to it.
-  - The Changes panel says nothing of the mod's Lua, its details or its assets.
+  - The Changes panel says nothing of the mod's Lua, its name, version and dependencies, or its assets.
   - Dragging a tab out of every window hasn't been done with a real mouse, nor has a second monitor been tried.
   - The release's Godot template has `CodeEdit` and `CodeHighlighter` again (`hbht.gdbuild`), so the next package builds the template afresh. No package has been made with it yet.
-- **The form** (Dec 19, 2026, [editor](systems/editor.md#the-form)) left these, the first three for E3b:
-  - Going to a field that shares its row with others, as a stock's price multiplier does with its item, puts the focus on the first of them, so what's typed next goes to the wrong one.
-  - Enter in the picker with nothing found makes a record of what was typed. Making one should take saying so.
-  - A value that's refused and still in its field is lost without a question when the mod is closed.
-  - Reordering is by Alt+Up and Alt+Down or the menu, with no handle to drag.
-  - The list of records still words a trigger by its ops' JSON names, and a shop not at all.
+- **The form and the pages** (Dec 19, 2026, [editor](systems/editor.md#the-form)) left these:
+  - A body made by picking a model starts with no radius or height, so a copy is the way to a working character.
+  - Alaron is said to train, as the import names him in the op of trainers no npc is found for.
+  - A mod installed while another is open can't be made a dependency until that one is opened again.
 - **The quest atlas** ([editor](systems/editor.md)): the world map pieces', the minimaps' and the camping record's flags aren't in it, nor an edge from a trigger to the script or cinematic it's about, and a disabled trigger isn't shown at all.
 - **Writing a mod's files** ([mod writer](systems/mod-writer.md#whats-left-out)): renaming a record, moving one to another file and a mod's assets aren't done. Moving an element within someone else's plain list writes the whole list, so other mods' edits to it can be lost.
 - **A broken mod in the editor** ([plugins](systems/plugins.md#when-a-mod-is-broken)): each record tells of its first unreadable field alone, so fixing one can bring up the next. With no mod open, a change on disk shows only once the plugins folder is picked again.
