@@ -290,6 +290,8 @@ public partial class FormView : VBoxContainer
             // The row that has the keys stays, wherever it's scrolled to, and so does one that a list is open under.
             if (focused.Value is not null)
                 there.Add(focused.Key);
+            if (_dragged is { } dragged)
+                there.Add(dragged.Element.Text);
             if (_list is { } list && IsInstanceValid(list) && _views.FirstOrDefault(v => v.Value.IsAncestorOf(list)).Key is { } under)
                 there.Add(under);
             foreach (var (key, view) in _views.Where(v => !there.Contains(v.Key)).ToList())
@@ -754,6 +756,11 @@ public partial class FormView : VBoxContainer
     /// <summary>Whether a list's elements can be put in another order to some effect.</summary>
     internal bool IsOrdered(FieldPath list) => CanChange && Form.At(list)?.Type?.Kind == FieldKind.List && Form.CanMove(list.Item(0));
 
+    /// <summary>An element's handle is pressed, to be dragged by.</summary>
+    internal void Take(FieldPath element) => _dragged = (element, 0);
+
+    internal bool IsDragged(FieldPath element) => _dragged?.Element.Equals(element) == true;
+
     /// <summary>Shows where an element would go, with the mouse at a height in the window.</summary>
     internal void Drag(FieldPath element, float at)
     {
@@ -793,6 +800,8 @@ public partial class FormView : VBoxContainer
             _line.Visible = false;
         if (moves && dragged is { By: not 0 } to)
             MoveElement(to.Element, to.By);
+        else if (dragged is { } still)
+            _views.GetValueOrDefault(still.Element.Text)?.Light();
     }
 
     /// <summary>Starts on a field that isn't set: makes an object with what it can't be without, adds a list's first, turns a switch on, and gives any other its row, to type or pick in.</summary>

@@ -525,7 +525,8 @@ public partial class FormRowView : Control
 
     private void ShowGrip(bool lit)
     {
-        var there = lit && Row.IsField && Row.Field.Path.Parent is { } list && _form.IsOrdered(list);
+        // It stays while it's dragged, wherever the mouse is, as Godot tells one that's hidden nothing more of it.
+        var there = (lit || _form.IsDragged(Row.Field.Path)) && Row.IsField && Row.Field.Path.Parent is { } list && _form.IsOrdered(list);
         if (!there && _grip is null)
             return;
         if (_grip is null)
@@ -541,7 +542,9 @@ public partial class FormRowView : Control
                     _form.Drag(Row.Field.Path, drag.GlobalPosition.Y);
                 else if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false })
                     _form.Drop(true);
-                else if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left })
+                else if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+                    _form.Take(Row.Field.Path);
+                else
                     return;
                 _grip.AcceptEvent();
             };
@@ -564,7 +567,7 @@ public partial class FormRowView : Control
     }
 
     /// <summary>Brings the buttons up, or puts them away, as the mouse or the keys come to the row or leave it.</summary>
-    private void Light()
+    internal void Light()
     {
         ShowButtons(MarkOf());
         QueueRedraw();
