@@ -634,9 +634,13 @@ public partial class FormView : VBoxContainer
                         GoIn(field.Path);
                 });
                 break;
+            case FieldKind.Object when FormEdits.AsksFirst(field.Type) is { Targets: { } targets }:
+                GoTo(field.Path);
+                PickLink(targets, Focused ?? under, pick => Link(field, pick), "", null, null);
+                break;
             case FieldKind.Link:
                 GoTo(field.Path);
-                PickLink(Form.TargetsAt(field), FocusOwner ?? under, pick => Link(field, pick), "", null, null);
+                PickLink(Form.TargetsAt(field), Focused ?? under, pick => Link(field, pick), "", null, null);
                 break;
             default:
                 GoTo(field.Path);
@@ -644,7 +648,8 @@ public partial class FormView : VBoxContainer
         }
     }
 
-    private Control? FocusOwner => _views.Values.SelectMany(v => v.Stops).FirstOrDefault(s => s.HasFocus());
+    /// <summary>The editor that has the keys, for a list to open under.</summary>
+    private Control? Focused => _views.Values.FirstOrDefault(v => v.Stops.Any(s => s.HasFocus()))?.Editor?.Control;
 
     /// <summary>Goes to the first field in something just made, or with none, to itself.</summary>
     private void GoIn(FieldPath path)
@@ -760,15 +765,26 @@ public partial class FormView : VBoxContainer
         }, under, typed, isModels);
     }
 
-    /// <summary>Opens a list to pick from under a control. Where it was opened from has the keys again once it's gone.</summary>
+    /// <summary>
+    /// Opens a list to pick from under a control, once whatever led to it is over: the list before it going away, or the click. Where it was opened from has the keys again once it's gone.
+    /// </summary>
     /// <param name="isModels">Whether what it offers is scenes or actors, to show each.</param>
     internal void Offer(PickOffer offer, Control under, string typed, bool isModels = false) =>
-        // Once whatever led to it is over: the list before it going away, or the click.
         Callable.From(() =>
         {
-            if (IsInstanceValid(under) && under.IsInsideTree())
-                new PickList(offer, id => Picture(id, 112)) { Models = isModels ? Form.Session.Plugins : null }.Open(under, typed);
+            // Someone typing on the field goes on typing in the list.
+            if (_list is { } open && IsInstanceValid(open) && open.Visible && open.GetParent() == under)
+            {
+                open.Type(typed);
+                return;
+            }
+            if (!IsInstanceValid(under) || !under.IsInsideTree())
+                return;
+            _list = new PickList(offer, id => Picture(id, 112)) { Models = isModels ? Form.Session.Plugins : null };
+            _list.Open(under, typed);
         }).CallDeferred();
+
+    private PickList? _list;
 
     // ---- The menu --------------------------------------------------------------------------------------------------------
 

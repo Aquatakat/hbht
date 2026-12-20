@@ -146,7 +146,7 @@ A base record no other plugin set isn't checked as the game loads (`Validate(unr
 
 What it doesn't hold: whether an ID names a record a plugin has, and the rules of fields together ([validation](#validation)), which only `Validate` checks. `x-refersTo` and `x-flags` are annotations, which draft 2020-12 allows (a validator that refuses unknown keywords by default, as JsonSchema.Net's newer dialect does, needs the 2020-12 dialect, as `SchemaRoundTripTests` uses). `SchemaRoundTripTests` checks a real record of every type, every chunk and every script against their schemas.
 
-`RecordSchema.Field(recordType, path)` gives the editor a field's type, description, targets and enum members by its path (`objects<scene>.models.model`; a setter path such as `objects[12].position` reads too, a kind left out taking the first kind with the field), and `RecordSchema.Description(type, field)` and `Description(type)` the text alone.
+`RecordSchema.Field(recordType, path)` gives the editor a field's type, description, targets and enum members by its path (`objects<scene>.models.model`; a setter path such as `objects[12].position` reads too, a kind left out taking the first kind with the field), and `RecordSchema.Description(type, field)` and `Description(type)` the text alone. A form goes by `FieldType` (`HBHT.Plugins.Forms`, [editor](editor.md#the-form)), which takes two more marks from a property: `[OpPlace]`, where the ops it holds run, and `[OneOf]`, which words its text is one of.
 
 ## Lua
 

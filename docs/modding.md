@@ -1,6 +1,19 @@
 # Making a mod
 
+**The editor makes one without a line of JSON** (`hbht-editor`): File, New mod, then change any record on its Fields page, or make one with New… ([in the editor](#in-the-editor)). This guide goes through what's made, the files, which you can write by hand as well as or instead: the two are the same mod.
+
 A mod is a plugin, a folder of JSON the game loads after the base game. The base game is a plugin too, `aidyn.base`, which the importer writes from your ROM, so everything a mod can change is something you can read there first. This guide walks through the sample mod in [`mods/sample`](../mods/sample), which adds a trainer, a quest, a bounty in Lua and a rebalanced spell. The format itself is [plugins](systems/plugins.md), and each kind of record's fields are in its system's doc.
+
+## In the editor
+
+- **Find a record** in the list, or follow a link to it, and open its **Fields** page. Hover a field for what it does and what the JSON calls it. What's typed is the record's once you leave the box or press Enter, Escape puts back what was there, and Ctrl+Z takes back whole steps. What can't be is refused under the box, and stays until you put it right.
+- **What isn't set** is named at the end of each section: click a name to start on it. **Every field** shows them all.
+- **A link** shows the name of what it names, and a click opens that. Type on it, or press its arrow, to search for another by name, text or ID, or drop a record on it from the list. The same search makes a new one: type its name and press New.
+- **What a trigger or a conversation does** is picked by name, from what can happen there.
+- **What you change of someone else's record is marked**, and the arrow beside it sets it back. Changes (F7) lists everything the mod says.
+- **The quickest new record is a copy** of one like it: right-click it in the list, or Ctrl+Shift+D with it open.
+
+A conversation's nodes and a map's objects can be edited as fields for now; pages to write lines on and to place things on the map are coming ([roadmap](roadmap.md#the-editors-plan)). Lua is still written in files of its own.
 
 ## A plugin
 
@@ -39,7 +52,7 @@ A record file holds new records, whole, with your IDs, and patches to anyone's r
 
 A patch merges field by field: a value replaces, an object merges, `null` removes. Two mods that change different fields of one record both apply. A list whose elements have keys (a chunk's `objects`, a script's `nodes`) merges element by element; any other list is replaced by an array, or edited by list operations that keep what other mods added (`$append`, `$prepend`, `$before`, `$after`, `$remove`). [Plugins](systems/plugins.md#list-operations) has the rules, and [adding to a conversation](systems/plugins.md#adding-to-a-conversation) the edit you'll make most.
 
-To find what to patch, browse the records in the editor (`hbht-editor`), or read the base plugin's files: `records/items.json`, `records/spells.json`, `records/scripts/0x0372.json` and so on. `hbht schema <dir>` writes a JSON Schema for every record type, which editors such as VS Code use to check your files and complete field names as you type, with each field's description.
+To find what to patch by hand, browse the records in the editor, or read the base plugin's files: `records/items.json`, `records/spells.json`, `records/scripts/0x0372.json` and so on. `hbht schema <dir>` writes a JSON Schema for every record type, which editors such as VS Code use to check your files and complete field names as you type, with each field's description.
 
 ## The sample mod
 
@@ -170,7 +183,7 @@ When a handler goes wrong, the problem names your plugin, the file, the line and
 ## Checking a mod
 
 - **Loading checks everything.** The game reads every file and record of every mod strictly as it starts, and refuses to start with a mod that has a problem: a file that isn't JSON, an unknown field, a misspelt value, a reference to a record no plugin has, or a rule two fields break together. It lists every problem at once, each with your plugin, the file and line, the record and the path to the field. A mistake can hide another: one unreadable field is reported per record, and what only follows from something that couldn't be loaded, such as a reference to a record in a file with a missing comma, is counted rather than listed.
-- **The editor opens whatever is wrong**, with the base game and all it could load of your mod, and lists the same problems on its **Problems** tab; double-click one to open its record. A file with a JSON mistake is left out, as is an object with a bad ID, and a patch with anything wrong in it doesn't apply at all. A record that can't be read shows your fields as you wrote them, and is previewed as it was before your patch.
+- **The editor opens whatever is wrong**, with the base game and all it could load of your mod, and lists the same problems in its **Problems** panel (F8), and on the form at the field each is about. A file with a JSON mistake is left out, as is an object with a bad ID, and a patch with anything wrong in it doesn't apply at all. A record that can't be read shows your fields as you wrote them, and is previewed as it was before your patch.
 - **Conflicts.** `hbht conflicts` lists every field more than one plugin patched, and who wins.
 - **What touches a flag.** `hbht flag sample:flag/asked` lists what sets, clears and reads a flag, yours or the base game's (`hbht flag 978`): scripts with the nearest line, triggers with their event, map objects, the journal. The editor's Atlas tab shows the same with the graph around it.
 - **Playing a quest headless.** The playthrough bot plays the game from a new game to a goal with the installed plugins, yours included, walking, talking and fighting as a player would, and reports anywhere it couldn't: `hbht playthrough plan --goal flag:sample:flag/returned` shows its plan, and `hbht playthrough run --goal flag:sample:flag/returned --saves <folder>` plays it, saving along the way ([playthrough](systems/playthrough.md)).
@@ -196,4 +209,4 @@ When a handler goes wrong, the problem names your plugin, the file, the line and
 
 - **Models, animations, textures and sounds of your own**, and overriding the base game's. A mod's entity uses a base actor; a mod's actor plays the base game's clips, and naming an animation of your own is refused as the mod loads.
 - **More of the battle**: an effect before it lands, choosing whom an enemy can target, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.
-- **The editor** browses and validates mods; editing them in it comes later ([roadmap](roadmap.md#phase-5-mod-system-and-tools)).
+- **In the editor**: writing a conversation as a conversation, placing on the map, and Lua ([roadmap](roadmap.md#the-editors-plan)). Their records can be changed as fields.

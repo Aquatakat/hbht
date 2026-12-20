@@ -295,7 +295,7 @@ public sealed class FlagsEditor : FieldEditor
             if (FieldWords.Plain(RecordSchema.Description(field.Type.Type, (Enum)Enum.Parse(field.Type.Type, member))) is { } about)
                 menu.SetItemTooltip(menu.ItemCount - 1, PickList.Wrapped(about));
         }
-        menu.IndexPressed += at =>
+        menu.IdPressed += at =>
         {
             menu.ToggleItemChecked((int)at);
             if (!on.Remove(field.Type.Members[(int)at]))
@@ -497,7 +497,7 @@ public sealed class LinkEditor : FieldEditor
             else
                 Open("");
         }
-        else if (key.Keycode is Key.Delete or Key.Backspace && Field.IsSet)
+        else if (key.Keycode is Key.Delete or Key.Backspace && Field is { IsSet: true, IsRequired: false })
         {
             _name.AcceptEvent();
             Form.Set(Field, null);

@@ -4,7 +4,7 @@
 
 ## Principles
 
-What the editor is being built to, agreed with the user Dec 19, 2026. Today it browses and previews; [the plan](../roadmap.md#the-editors-plan) has what's built when.
+What the editor is being built to, agreed with the user Dec 19, 2026. [The plan](../roadmap.md#the-editors-plan) has what's built when.
 
 - **Everything in the game can be changed without writing JSON.** Every record has a form made from its type (`RecordSchema`), so a new field or record type needs no editor code. A page of its own replaces the form only where it's clearly better.
 - **One way to make an edit.** The forms, the command line and files written by hand all come to the same `ModProject` ([mod writer](mod-writer.md)), and what a gesture does (placing on the ground, adding a line, laying out cards) is code without Godot, which tests and `hbht` can call. So an AI can do what a person can, by writing the JSON or by asking for the same things.
@@ -42,8 +42,8 @@ How long an edit takes to show, on the base game with a release build: about 15 
 
 `MainView` is the main window: the menus (`ModBar`), the list of every record and asset (`RecordList`), the workspace the records open in, the panels about the whole mod (`Dock`) and a line for what was last done. `MainView.Mod.cs` has the opening, saving and undoing. There's one list and one set of panels, whatever tabs are open and in whatever windows.
 
-- **The list** opens a record as it's chosen, with the arrow keys too. Enter or a double-click keeps it open, Ctrl+click opens it beside, and Ctrl+F goes to the search.
-- **Changes** (`ChangesView`, F7) is everything the mod says against what's beneath it ([mod writer](mod-writer.md#what-a-mod-changes)): each record, then each field, with what it is without the mod and what it is now, and what's added, changed and taken out told apart by sign and colour. Each record and each field has a button that sets it back (or Delete), as one step. A field of the mod's own record has nothing to go back to, so only the record whole can be taken out.
+- **The list** opens a record as it's chosen, with the arrow keys too. Enter or a double-click keeps it open, Ctrl+click opens it beside, and Ctrl+F goes to the search. **New…** makes a record of the type that's listed, a right-click makes a copy of one, and a record can be dragged from it onto a link.
+- **Changes** (`ChangesView`, F7) is everything the mod says against what's beneath it ([mod writer](mod-writer.md#what-a-mod-changes)): each record, then each field, in words (`ValueWords`), with what it is without the mod and what it is now, and what's added, changed and taken out told apart by sign and colour. Each record and each field has a button that sets it back (or Delete), as one step. A field of the mod's own record has nothing to go back to, so only the record whole can be taken out.
 - **Problems** (`ProblemsView`, F8): every problem the game would refuse the mods for, with its plugin, file and line, record and message. It opens by itself when what's opened has some.
 
 ## The workspace
@@ -65,12 +65,12 @@ Records open in tabs. The tabs are in groups, which split side by side or one ab
 A record's tab has the pages in `PageSlot.All`: **Preview**, **Fields**, **JSON**, **Used by** and **Atlas**, the same for every record. Which kind of page each is may go by the record: `PreviewKinds` picks a model, a map, a script's graph or a panel. To give some records a page of their own, write a `RecordPage` and pick it there (`PageSlot.KindFor`).
 
 ```csharp
-public partial class FieldsPage : RecordPage
+public partial class UsedByPage : RecordPage
 {
     public override Task ShowAsync(Showing showing)
     {
         // All its reading inside Look, so that only a change to what it read has it shown again.
-        Look(() => _fields.Show(showing.Plugins.GetJson(showing.Record), …, showing.Again));
+        Look(() => Fill(showing.Catalog.ReferencesTo(showing.Record), showing.Again));
         return Task.CompletedTask;
     }
 }
@@ -85,13 +85,50 @@ public partial class FieldsPage : RecordPage
 
 Measured on the base game with a debug build: an edit to a spell takes 25 to 35 ms on the main thread with its JSON alone open, and the same with nine more tabs behind it, four chunks, a map set, an actor, two scripts and an entity among them, or with a chunk's map beside it. Those nine take about 630 MB of memory, a chunk's map about 100, and 120 MB of video memory.
 
+## The form
+
+The **Fields** page is a form for any record, made from its type (`RecordSchema`), so a new field or record type needs nothing here. The map's side panel is the same form over the object that's picked. With no mod open, or over a record of a plugin the mod doesn't need, it's a page to read that says how to change it.
+
+**What isn't set.** A record leaves out what's none, zero or no, so the form has to offer what the JSON lacks. Each section shows what's set and what there must be, and ends with the rest by name: *Not set: Reagent, Aspect, Appeal…* A name clicked gets its row, in its place among the others, ready to type in or pick; a switch is turned on, and an object is made. A section of six fields or fewer (`FormRows.Few`) has a row for each, set or not. A field that's had a row keeps it while the form shows the record, so clearing one moves nothing. *Every field* shows them all, and the search finds a field, set or not, by its label, its JSON name or its value.
+
+**How a record unfolds.** The outermost sections open first for as long as there's about a screenful, so a spell opens whole and a chunk as a list of what's in it. A folded row says in words what's in it (`ValueWords`), and for an op, an effect, a node or a map object what it does: *Set flag: Maren asked for her bow*.
+
+- **Fields go by their meaning**, "Stop reach" for `stopReach`, from the JSON name (`FieldWords`). Hovering gives the description, the JSON path, what it is beneath the mod and which plugins set it. Descriptions are the records' doc comments with the asides that are for this project's readers (addresses, docs, command numbers) left out.
+- **An edit is a step** as a box is left, Enter is pressed or a list closes, named as a person would say it: *Set Stamina of Flames*. What can't be is refused under the field, with what was typed kept, in whichever tab, until it's put right or Escape puts back the record's. Ctrl+Z with something typed takes that back, and otherwise the mod's last step. Anything the menus do first takes in what's being typed (`Workspace.CommitTyping`).
+- **What the mod changes** has a bar and a colour: amber for changed, green for added, red for taken out, faint for a section with a change in it. The arrow at the end sets it back, or a whole section. An element the mod takes out of a keyed list stays as a red row to put back. A field another installed mod sets after this one says so (`ModProject.Contested`).
+- **Problems** are said under the field, from what checking found (`SessionCheck`) and what the form sees itself: a field there has to be, one the game doesn't know, and a link to nothing.
+- **Links** (`LinkEditor`) show the target's name, and its picture where it has one, and a click opens it. Typing on one, Enter or its arrow opens the picker, Delete clears it, and a record dropped from the list, another link or a tab is taken where its type fits.
+- **The picker** (`PickList`, over `LinkSearch`) finds by name, label, text or ID, and an asset, which has no name, by what uses it; a scene or an actor is shown beside the list, as is an image or a portrait. New makes a record called what's typed, or a copy of the one chosen, in the same step as the link.
+- **Lists.** An element has its buttons as the mouse or the keys are on it: take out (Delete), and a menu to duplicate (Ctrl+D), move (Alt+Up and Alt+Down), rename and change its kind. One whose order means nothing (a keyed list's in someone else's record) doesn't offer to move. Moving another plugin's element in a plain list writes the list whole ([mod writer](mod-writer.md#a-plain-list)), which the menu says, and so does the line at the bottom once it's done. A list of numbers is one box.
+- **A new element of someone else's keyed list** is named in the mod's namespace for what it names or is (`sample:maren`), and can be renamed while no other record names it: what names it in the same record follows. The mod's own records number theirs.
+- **Ops** (`OpWords`) are picked by name and description from those that can run in that place (`OpPlaceAttribute`, `ScriptOp.Use`), and for a trigger, on its event. What an op can't be without, such as the flag, is asked for straight after, so it's made whole. Changing the kind keeps the fields both have. A trigger's events are `TriggerEvents`, which a test holds to the core's `GameEvents`, and its subject is narrowed to what the event is about.
+- **A new record** (Ctrl+Shift+N, the list's New…, or from a link) is named, and its ID made from the name until it's given another. It starts with only what it can't be without, or as a copy (Ctrl+Shift+D for the open record).
+- **Keys.** Tab goes from field to field and the arrows from row to row, sections among them, which Left and Right or Enter fold.
+
+**How it's put together.** All that it knows and does is in `HBHT.Plugins.Forms`, without Godot, which tests use and a command line can:
+
+| Class | Is |
+| --- | --- |
+| `FieldType` | What a field holds: its kind (number, link, list, op…) with its targets, members, elements and kinds |
+| `FieldPath` | Where a field is, a keyed element by its key, spelt as setter paths are |
+| `FieldText` | Values typed and read, or refused |
+| `FormEdits` | Each gesture on a record's JSON, and what something new starts with |
+| `RecordForm` | A record, or a part of one, over a session: its fields, marks and problems, and each gesture as a step |
+| `FormRows` | Which rows it has: what's unfolded, what isn't set, the search |
+| `FieldWords`, `ValueWords`, `OpWords`, `RecordNames`, `Vocabulary` | What fields, values, ops and records are called |
+
+`FormView` draws the rows, `FormRowView` one of them, and `FieldEditors.cs` has what each kind of value is changed by. A form has thousands of rows at most and makes only those in sight, each kept by its path from one showing to the next, which is how the focus, the caret and what's typed outlast any edit. So a row's height is worked out before it's made (`FormRowView.HeightOf`), and Tab is the form's own.
+
+How long it takes, with a debug build: showing I08 again, with its 472 objects unfolded, 15 ms; opening it 30 ms, and the combat record or the longest script, 244 nodes, under 120 ms with the tab. An edit to I08 takes 190 to 270 ms, nearly all of it the writer's and the game's, and to the others 80 to 110.
+
 ## Working on a mod
 
 - **File** has New mod, Open mod, Save (Ctrl+S) and Close mod. A new mod's ID is made from its name until the author types one, and it isn't on disk until it's saved. Beside the menus are the mod's name, whether it has unsaved changes, how many records it changes and what's known of its problems. Opening another mod, closing it or quitting asks about unsaved changes, and about JSON typed and not applied.
-- **Edit** has Undo (Ctrl+Z) and Redo (Ctrl+Y or Ctrl+Shift+Z), which say what they'd undo, New record, empty or a copy of the open one, and taking out the open record, or the mod's changes to it. Undoing goes to the tab that has what it changed, in whichever window, or opens one, unless some of it is in sight; where the step changed one of a chunk's map objects, that's what opens.
+- **Edit** has Undo (Ctrl+Z) and Redo (Ctrl+Y or Ctrl+Shift+Z), which say what they'd undo, New record, copying the open one, and taking out the open record, or the mod's changes to it. Undoing goes to the tab that has what it changed, in whichever window, or opens one, unless some of it is in sight; where the step changed one of a chunk's map objects, that's what opens.
 - **Every window has the keys.** A key pressed in a torn-off window goes to the main one's menus (`ModBar.Press`), and a question comes up over the window in use (`Workspace.WindowInUse`).
 - **After an edit, everything stays where it was:** the records, the history, the list, the pages, what's unfolded and scrolled, a graph's place and a map's camera. A panel over the editor's game is made again, as the game is, and so is a script that has been played, which stops.
-- **JSON** (`JsonPanel`) is the open record whole, as the mod sees it, or a map object as its chunk has it. Apply (Ctrl+Enter) makes the record that, as one step. A refusal says why, and what's typed stays, record by record, until it's applied or put back, whether its tab is open or not. Comments are refused, as a patch has nowhere to keep them. It's the power user's way in, beside the forms.
+- **Fields** is [the form](#the-form), the way to change anything.
+- **JSON** (`JsonPanel`) is the open record whole, as the mod sees it, or a map object as its chunk has it. Apply (Ctrl+Enter) makes the record that, as one step. A refusal says why, and what's typed stays, record by record, until it's applied or put back, whether its tab is open or not. Comments are refused, as a patch has nowhere to keep them. It's the power user's way in, beside the form.
 - **Files changed outside** are read as the window comes back to the front (`ModSession.Refresh`). Where a file has unsaved changes here too, the author picks one or the other.
 
 ## The editor's game
@@ -108,9 +145,9 @@ The editor holds one game, the core's `GameState` ([saves](saves.md)), which fla
 It loads the plugins in the runtime's [load order](plugins.md), past any mistakes in the mods ([when a mod is broken](plugins.md#when-a-mod-is-broken)), from the data folder ([runtime](runtime.md#the-data-folder)) or wherever `--data` or **Plugins folder…** points. The list is `PluginCatalog`'s.
 
 - **A mod's mistake costs no more than it must.** Where a new game can't start over the mods (a record that reads but names a flag no plugin has, say), the editor's game plays over those without problems, else the base game alone, and the line along the bottom says so (`EditorGame.Over`); its characters' rules and items are that game's. A page that throws says why in its place, with the others beside it as ever, and an atlas that can't be built is left empty.
-- **Links.** Any field whose value parses as a record ID is a link, so new record types need no editor code. A link to a record no plugin has, such as a flag, opens a page showing what names it.
+- **Links.** A link to a record no plugin has, such as a flag, opens a page showing what names it.
 - **Previews run the runtime's and the core's own code** (`PanelPage` picks the panel), against the editor's game where rules come in. A script's **Play** runs it with `GameState.RunScript`, so it draws from the game's random streams as the runtime's do, and what it does changes the editor's game. Items, shops, loot and recipes are tried on a copy of the party (`GameState.CopyParty`), so trying things leaves the game alone, but a shop opens its window on the editor's game, so the barterer pays its Stamina. The party windows' panels (`MenuWindowPanel`) take `--press`'s names for the window they preview and press them as the pause menu does. A map set or chunk (`MapSetView`) is drawn with the runtime's `ChunkScenery`, and its **Flags** switch leaves out what the editor's game's flags leave out, with containers' looks as the runtime loads them (`MapObjectPresence`, `LoadedMap.Looks`).
-- **Fields:** the merged record as its JSON, with the plugins that set each field (`PluginSet.Setters`) and patch the record (`PluginSet.Patchers`); a map object's fields are its map's `objects[<index>]`, so a mod that patched one object shows on that object alone, and one that added it is the only one there.
+- **A map object's fields** are its chunk's `objects[<key>]`, so a mod that patched one object shows on that object alone, and one that added it is the only one there.
 - **Atlas** (`AtlasView`, over `QuestIndex` in `HBHT.Plugins`, which `hbht flag` reads too): for a flag, what sets, clears and reads it; for a script, what it reads and sets and what starts it; and the graph around it. Key items and members count as their flags: giving a key item sets its held and region flags, and AddMember sets a member's joined flag. A trigger is in it with what it does, as a script node is, its event in the **Where** column and what the event's about in its summary (`PluginCatalog`'s line for a trigger); a disabled one isn't. The base game's records go by their keys in titles and a mod's by `sample:asked` (`RecordId.ShortName`), and `hbht flag` takes a number or a whole ID.
 
 ## Traps
@@ -121,6 +158,8 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 - **A tab can go to another window,** taken out of the tree and put back. Its nodes' `_ExitTree` and `_EnterTree` run, and for a moment `GetTree()` is null and nothing is visible. Godot's text box keeps what it told a screen reader of the old window, and prints an error at each change in the new one, unless it's told to let go first (`TabGroupView.Detach`).
 - **What a click on a tab leads to waits** with `CallDeferred`: it may take away the row of tabs that's telling of it.
 - **A page's place isn't a container,** so that a page with much in it is cut off rather than pushing its group, or the window, larger. A page that may be wider or taller than a narrow tab scrolls, wraps or turns its split.
+- **A box that's left tells of it wherever that comes from:** the record being undone, the page going to another, the row being made again. So the form makes one edit at a time and none while it places its rows (`FormView.Try`), and a page must not count on a box's last words.
+- **A `PopupPanel` takes the focus of its window, not of the one under it,** where the field it came from still has the keys once it's gone. What's picked is done after it has closed, and the next list opens a frame later.
 - **Godot says nothing as a window is minimised.** `Workspace` and `WorkspaceWindow` look each frame.
 - **Many objects at once.** Every mesh the N64 material draws has instance uniforms, so the project raises Godot's global shader variable buffer (`rendering/limits/global_shader_variables/buffer_size`) for a whole map set's worth.
 - **Freeing what's out of the tree.** Godot frees only what's in the tree when it quits, and reports everything else leaked, one by one, slow enough after a map set to look like a hang. A tab's pages stay in the tree, hidden. `Models` keeps each scene's parsed template out of it, so `MainView` disposes the state, and the models with it, when it's deleted, as `Game` disposes its models. Anything else kept out of the tree needs the same.

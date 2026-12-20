@@ -165,6 +165,14 @@ public partial class PickList : PopupPanel
         }
     }
 
+    /// <summary>Goes on with what's being typed, as the letters after the first may come to the field before the list has the keys.</summary>
+    public void Type(string more)
+    {
+        _search.Text += more;
+        _search.CaretColumn = _search.Text.Length;
+        Fill();
+    }
+
     private void Fill()
     {
         var (items, found) = _offer.Find(_search.Text);
