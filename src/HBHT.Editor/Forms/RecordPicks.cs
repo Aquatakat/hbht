@@ -1,0 +1,94 @@
+using HBHT.Plugins;
+using HBHT.Plugins.Forms;
+using HBHT.Plugins.Records;
+using Godot;
+
+namespace HBHT.Editor;
+
+/// <summary>What's asked for with a <see cref="PickList"/>: a record for a link, or a kind of op with the link it can't be without. A form asks this way, and so does a script's page.</summary>
+/// <param name="form">What it's for.</param>
+/// <param name="picture">A record's picture, to show beside the list.</param>
+/// <param name="said">Where to say why something can't be made.</param>
+internal sealed class RecordPicks(Func<RecordForm> form, Func<RecordId, Texture2D?> picture, Action<string> said)
+{
+    /// <summary>Asks which kind something is to be, then for the link it can't be without, where it has one.</summary>
+    /// <param name="isOffered">Which kinds are offered, or null for all that can go there.</param>
+    public void Kind(FieldType type, Control under, string? current, Action<string, LinkPick?> then, Func<string, bool>? isOffered = null)
+    {
+        var items = form().KindsFor(type).Where(k => isOffered?.Invoke(k.Value) != false).Select(k => new PickItem(k.Value, k.Label, k.Description ?? "")).ToList();
+        Offer(new PickOffer("What kind", text => WordEditor.Match(items, text), kind => WithLink(type, kind, under, (k, link) => then(k!, link))) { Current = current }, under, "");
+    }
+
+    /// <summary>Asks for the link that something can't be without, where it has one.</summary>
+    public void WithLink(FieldType type, string? kind, Control under, Action<string?, LinkPick?> then)
+    {
+        if (type.Kind == FieldKind.Object && FormEdits.AsksFirst(type, kind) is { Targets: { } targets })
+            Link(targets, under, pick => then(kind, pick), "", null, null);
+        else
+            then(kind, null);
+    }
+
+    private (PluginCatalog? Of, string Types, RecordId Near, LinkSearch? Search) _links;
+
+    /// <summary>Offers the records a link may name, and to make one.</summary>
+    /// <param name="cleared">What picking none does, or null where there has to be one.</param>
+    /// <param name="isTaken">Which can't be picked, as they're there already.</param>
+    /// <param name="left">What's done once the list is left, for one that stays up to pick several from; null for one that goes as one's picked.</param>
+    /// <param name="first">Those to have before the others while nothing's typed: the likeliest.</param>
+    public void Link(IReadOnlyList<string> types, Control under, Action<LinkPick> picked, string typed, string? current, Action? cleared, Func<RecordId, bool>? isTaken = null, Action? left = null,
+        IReadOnlyList<RecordId>? first = null)
+    {
+        var session = form().Session;
+        var (key, near) = (string.Join(' ', types), form().Record);
+        // Kept while the records are as they are, as one for thousands of scenes takes a moment to make.
+        if (_links.Of != session.Catalog || _links.Types != key || _links.Near != near)
+            _links = (session.Catalog, key, near, new LinkSearch(session.Catalog, types, near));
+        var search = _links.Search!;
+        // What has no name to go by is best seen.
+        var isModels = types.All(t => t is RecordTypes.Scene or RecordTypes.Actor);
+        var makes = types.FirstOrDefault(t => RecordTypes.TryInfo(t) is { Class: not null, Singleton: false });
+        Offer(new PickOffer($"Find {FieldWords.Either(types)} by name, text or ID", text =>
+        {
+            var found = search.Find(text, PickList.Most(text), out var count);
+            if (text.Trim().Length == 0 && first is not null)
+                found = [.. first.Select(id => found.FirstOrDefault(c => c.Id == id)).OfType<LinkChoice>(), .. found.Where(c => !first.Contains(c.Id))];
+            return ([.. found.Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail, isModels ? c.Id : RecordNames.PictureOf(session.Catalog, c.Id), isTaken?.Invoke(c.Id) == true))], count);
+        }, id => picked(RecordId.Parse(id)))
+        {
+            Current = string.IsNullOrEmpty(current) ? null : current,
+            Cleared = cleared,
+            Left = left,
+            Make = makes is null || session.Mod is not { } mod ? null : new MakeOffer(FieldWords.TypeName(makes), $"{mod.Id}:{makes}/", name => RecordNames.KeyFor(session.Plugins, mod.Id, makes, name), (name, id, from) =>
+            {
+                if (RecordId.TryParse($"{mod.Id}:{makes}/{id}", out var made, out var error))
+                    picked(new LinkPick(made, name, from is not null && RecordId.TryParse(from, out var original) && original.Type == makes ? original : null));
+                else
+                    said(id.Length == 0 ? "A new record needs an ID, of letters and digits." : $"{id} can't be a record's ID: {error}");
+            }),
+        }, under, typed, isModels);
+    }
+
+    /// <summary>
+    /// Opens a list to pick from under a control, once whatever led to it is over: the list before it going away, or the click. Where it was opened from has the keys again once it's gone.
+    /// </summary>
+    /// <param name="isModels">Whether what it offers is scenes or actors, to show each.</param>
+    public void Offer(PickOffer offer, Control under, string typed = "", bool isModels = false) =>
+        Callable.From(() =>
+        {
+            // Someone typing on the field goes on typing in the list.
+            if (_list is { } open && GodotObject.IsInstanceValid(open) && open.Visible && open.GetParent() == under)
+            {
+                open.Type(typed);
+                return;
+            }
+            if (!GodotObject.IsInstanceValid(under) || !under.IsInsideTree())
+                return;
+            _list = new PickList(offer, picture) { Models = isModels ? form().Session.Plugins : null };
+            _list.Open(under, typed);
+        }).CallDeferred();
+
+    private PickList? _list;
+
+    /// <summary>The list that's up, or null for none.</summary>
+    public PickList? Up => _list is { } list && GodotObject.IsInstanceValid(list) ? list : null;
+}

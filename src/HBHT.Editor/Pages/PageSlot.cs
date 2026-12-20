@@ -13,6 +13,9 @@ public sealed record PageKind(Func<RecordPage> Make);
 /// <param name="Count">How many things are on it, for its name, or null for a page that doesn't say. It's worked out for every tab in sight, whatever page that's on.</param>
 public sealed record PageSlot(string Title, string Option, Func<EditorState, RecordId, PageKind> KindFor, Func<EditorState, RecordId, int>? Count = null)
 {
+    /// <summary>The name on a record's tab: a script's first page is where it's written, not only looked at.</summary>
+    public string TitleFor(RecordId record) => Option == "preview" && record.Type == RecordTypes.Script ? "Script" : Title;
+
     /// <summary>Where in <see cref="All"/> each page is.</summary>
     public const int Preview = 0, Fields = 1, Json = 2, UsedBy = 3, Atlas = 4;
 

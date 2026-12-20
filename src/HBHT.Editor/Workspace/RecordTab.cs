@@ -287,7 +287,7 @@ public partial class RecordTab : VBoxContainer
         for (var i = 0; i < PageSlot.All.Count; i++)
         {
             var slot = PageSlot.All[i];
-            var title = slot.Count?.Invoke(State, Record) is > 0 and var count ? $"{slot.Title} ({count:N0})" : slot.Title;
+            var title = slot.Count?.Invoke(State, Record) is > 0 and var count ? $"{slot.TitleFor(Record)} ({count:N0})" : slot.TitleFor(Record);
             _strip.SetTabTitle(i, i == PageSlot.Json && Typed.Of(Record) is not null ? $"{title} (not applied)" : title);
         }
         _filling = false;

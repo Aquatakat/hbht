@@ -80,6 +80,12 @@ public sealed class ScriptEditsTests
         Assert.Equal([then, "1"], graph[aside]!.Links);
         Assert.Equal(["1"], graph[then]!.Links);
         Assert.Equal([aside], graph["2"]!.Links);
+        // Where it goes to something there is instead, what was to be written goes.
+        ScriptEdits.Go(script, test, 0, "1");
+        Assert.Null(new ScriptGraph(script)[holds]);
+        // One test before another: the first is where it starts now.
+        ScriptEdits.AddTest(script, "0", Flag("check.flag"), Own);
+        Assert.False(new ScriptGraph(script).Steps.Single(s => s.Key != "0" && s.Links.Contains("2")).Json.ContainsKey("text"));
     }
 
     [Fact]
@@ -204,7 +210,7 @@ public sealed class ScriptEditsTests
         var graph = new ScriptGraph(script);
         // What leads back to the menu makes it a card of its own.
         Assert.Equal(["0", "1", "2", "3", "4", "5", "6", "7"], graph.Cards.Select(c => string.Join(',', c.Steps.Select(s => s.Key))));
-        var layout = ScriptLayout.Of(graph, _ => new CardSize(40, 20));
+        var layout = ScriptLayout.Of(graph, (_, _) => new CardSize(40, 20));
         CardPlace At(string key) => layout[graph.CardOf(key)!];
         Assert.Equal([0, 1, 0, 0, 1, 1, 0, 0], graph.Cards.Select(c => layout[c].Column));
         foreach (var (above, below) in new[] { ("0", "2"), ("2", "3"), ("4", "5"), ("5", "6"), ("6", "7") })

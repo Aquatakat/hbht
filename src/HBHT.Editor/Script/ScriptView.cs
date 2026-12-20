@@ -1,0 +1,1086 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using HBHT.Core.Scripts;
+using HBHT.Core.Ui;
+using HBHT.Plugins;
+using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
+using HBHT.Plugins.Records;
+using Godot;
+
+namespace HBHT.Editor;
+
+/// <summary>
+/// A script's page (docs/systems/editor.md#conversations): its cards to read and write in (<see cref="ScriptCanvas"/>), and beside them the game's own box with the line that's chosen, the rest of
+/// that line as a form, a player and the script's facts. What each key and button does to the script is <see cref="ScriptForm"/>'s; this is which of them it is, and what's being written meanwhile.
+/// </summary>
+public partial class ScriptView : VBoxContainer
+{
+    // Under this wide the rest goes under the graph, and under this the game's box is there only to play in.
+    private const int Narrow = 860, Tight = 570;
+
+    private static readonly FieldType Effects = FieldType.Of(RecordSchema.Find(typeof(ScriptNode), "effect")!), Conditions = FieldType.Of(RecordSchema.Find(typeof(ScriptNode), "condition")!);
+
+    private readonly RecordTab _tab;
+    private readonly ScriptCanvas _canvas = new();
+    // What opens over the canvas opens under this, put where it's about.
+    private readonly Control _anchor = new() { MouseFilter = MouseFilterEnum.Ignore };
+    private readonly ScriptPlayer _player;
+    private readonly FormView _line, _facts = new() { Without = field => field.Name is "nodes" or "number" };
+    private readonly Label _about = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly TabContainer _tabs = new() { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly SplitContainer _split = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
+    private readonly BoxContainer _side = new() { Vertical = true, CustomMinimumSize = new Vector2(330, 250), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly HFlowContainer _bar = new();
+    private readonly List<Button> _edits = [];
+    private readonly LineEdit _find = new() { PlaceholderText = "Find a line (Ctrl+F)", ClearButtonEnabled = true, CustomMinimumSize = new Vector2(150, 0), KeepEditingOnTextSubmit = true };
+    private readonly Label _found = new();
+    private readonly CheckBox _staging = new() { Text = "Staging", TooltipText = "Show every step that only moves cameras and actors, plays a sound or waits. Otherwise they're folded into a line.", FocusMode = FocusModeEnum.None };
+    private readonly UiScreenOptions _screen;
+    private readonly RecordPicks _picks;
+
+    private ScriptForm? _form;
+    private (JsonObject? Json, PluginCatalog? Catalog, SessionCheck? Check) _shown;
+    private ScriptGraph? _graph;
+    private Draft? _draft;
+    private string? _writing;
+    private bool _isDoing;
+
+    /// <summary>A line that's being written and isn't the script's yet, as one that's left with nothing in it never is.</summary>
+    /// <param name="Add">Puts it in a copy of the script, to show it in its place, and returns its key.</param>
+    /// <param name="Commit">Puts it in the script, as one step, with what was written.</param>
+    /// <param name="Near">The node it was added from, to go back to if it comes to nothing.</param>
+    private sealed record Draft(Func<JsonObject, string?, string> Add, Func<string, string?, string> Commit, string Near, string? Speaker);
+
+    public ScriptView(RecordTab tab)
+    {
+        _tab = tab;
+        _line = new FormView { HasSearch = false, Without = IsElsewhere };
+        (SizeFlagsHorizontal, SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ExpandFill);
+        _player = new ScriptPlayer(id => _tab.Open(id)) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _picks = new RecordPicks(() => _form!.Form, id => _facts.Picture(id, 112), text => _tab.Say(text));
+        _screen = new UiScreenOptions(_player.Screen, "on a wider one the box floats at the bottom centre.");
+        MakeBar();
+        AddChild(_bar);
+        _canvas.AddChild(_anchor);
+        _canvas.Text.Theme = EditorTheme.Form;
+        _split.AddChild(_canvas);
+        MakeSide();
+        _split.AddChild(_side);
+        AddChild(_split);
+        _split.SplitOffsets = [0];
+        _canvas.SizeFlagsStretchRatio = 3;
+        Resized += Arrange;
+        _tabs.TabChanged += _ => Arrange();
+        Listen();
+    }
+
+    /// <summary>Whether a field of the node that's chosen isn't in the form beside the graph, as its card has it, or as one of its kind never goes by it.</summary>
+    private bool IsElsewhere(FormField field) => field.Name is "index" or "kind" or "text" or "speaker" or "links" || !field.IsSet && _canvas.Here is { } key && _graph?[key] is { } step && field.Name switch
+    {
+        "condition" => step.Kind is ScriptNodeKind.Line or ScriptNodeKind.Menu,
+        "effect" => step.Kind == ScriptNodeKind.If,
+        "selects" => !_graph.Into(key).Any(f => _graph[f.From]?.Kind == ScriptNodeKind.Case),
+        _ => false,
+    };
+
+    // ---- What it's made of -------------------------------------------------------------------------------------------------
+
+    private void MakeBar()
+    {
+        _bar.AddThemeConstantOverride("h_separation", 4);
+        Edit("+ Line", "A line after the one that's chosen (Shift+Enter). As one's written, Enter goes on to the next.", AddLine);
+        Edit("+ Choice", "A choice under the one that's chosen, or beside it where that's a choice (Ctrl+Enter).", AddChoice);
+        Edit("+ Test…", "Have the talk go one way or another before the one that's chosen: by a flag, an item, who's in the party (Ctrl+T).", () => AddTest());
+        Edit("+ Does…", "Have something done as the one that's chosen is left: a flag set, an item given, a shop opened (Ctrl+E).", AddEffect);
+        Edit("Goes to…", "Pick where it goes on to from there, or have it end (Ctrl+L). A way out can be dragged to a card, too.", () => PickWay());
+        Edit("Take out", "Take out the one that's chosen (Delete). What led to it then leads on.", TakeOut);
+        var gap = new Control { CustomMinimumSize = new Vector2(10, 0) };
+        _bar.AddChild(gap);
+        _bar.AddChild(_find);
+        _bar.AddChild(_found);
+        _bar.AddChild(_staging);
+        Look("−", "Smaller (Ctrl+− or Ctrl+wheel)", () => _canvas.ZoomBy(1 / 1.25f));
+        Look("+", "Larger (Ctrl++ or Ctrl+wheel)", () => _canvas.ZoomBy(1.25f));
+        Look("All", "All of it at once (Ctrl+0)", _canvas.ShowAll);
+
+        void Edit(string text, string tip, Action act)
+        {
+            var button = new Button { Text = text, TooltipText = tip, FocusMode = FocusModeEnum.None };
+            button.Pressed += act;
+            _edits.Add(button);
+            _bar.AddChild(button);
+        }
+
+        void Look(string text, string tip, Action act)
+        {
+            var button = new Button { Text = text, TooltipText = tip, FocusMode = FocusModeEnum.None };
+            button.Pressed += act;
+            _bar.AddChild(button);
+        }
+    }
+
+    private void MakeSide()
+    {
+        _side.AddChild(_player.Screen);
+        _side.AddChild(_tabs);
+        var line = new VBoxContainer { Name = "Line" };
+        line.AddChild(_about);
+        line.AddChild(_line);
+        var play = new ScrollContainer { Name = "Play", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var inside = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+        _player.SizeFlagsVertical = SizeFlags.ExpandFill;
+        inside.AddChild(_player);
+        inside.AddChild(_screen);
+        play.AddChild(inside);
+        _facts.Name = "Script";
+        _tabs.AddChild(line);
+        _tabs.AddChild(play);
+        _tabs.AddChild(_facts);
+    }
+
+    /// <summary>Beside the graph where there's room, and else under it, with the box to its left, or where there's no room for that, only while it's for playing.</summary>
+    private void Arrange()
+    {
+        var (isNarrow, isTight) = (Size.X < Narrow, Size.X < Tight);
+        _player.Screen.Visible = !isTight || _tabs.CurrentTab == 1;
+        _side.Vertical = !isNarrow || isTight;
+        (_canvas.SizeFlagsStretchRatio, _side.CustomMinimumSize) = isTight ? (2, new Vector2(200, _tabs.CurrentTab == 1 ? 380 : 190)) : isNarrow ? (2, new Vector2(200, 244)) : (3, new Vector2(330, 250));
+        if (_split.Vertical == isNarrow)
+            return;
+        _split.Vertical = isNarrow;
+        _split.SplitOffsets = [0];
+    }
+
+    private void Listen()
+    {
+        foreach (var form in new[] { _line, _facts })
+        {
+            form.Opened += id => _tab.Open(id);
+            form.ModWanted += isNew => _tab.Press(isNew ? ModBar.Command.New : ModBar.Command.Open);
+            form.UndoPressed += undo => _tab.PressUndo(undo);
+            form.Said += text => _tab.Say(text);
+            form.Done += () => Callable.From(() => _canvas.GrabFocus()).CallDeferred();
+        }
+        _canvas.Picked += key =>
+        {
+            Leave();
+            Choose(key, brings: false);
+        };
+        _canvas.Left += () => Leave();
+        _canvas.Entered += key => Write(key);
+        _canvas.Pressed += Press;
+        _canvas.MenuWanted += ShowMenu;
+        _canvas.Dragged += (from, slot, to) => Do(() =>
+        {
+            _form!.Go(from, slot, to);
+            return from;
+        });
+        _canvas.KeyPressed += OnKey;
+        var text = _canvas.Text;
+        text.GuiInput += OnTextKey;
+        text.TextChanged += Typed;
+        text.FocusExited += () => Callable.From(() =>
+        {
+            if (IsInstanceValid(text) && IsInsideTree() && !text.HasFocus())
+                Leave();
+        }).CallDeferred();
+        _player.CameTo += key =>
+        {
+            _canvas.PlaysAt = key;
+            if (key is not null)
+                _canvas.Bring(key);
+        };
+        _player.HereWanted += PlayFromHere;
+        _player.Over = key => _graph?.CardOf(key) is { } card ? _graph.MenuOver(card)?.Key : null;
+        _staging.Toggled += on =>
+        {
+            if (_canvas.Cards is { } cards)
+                cards.ShowsStaging = on;
+            Redraw();
+            if (_canvas.Here is { } key)
+                _canvas.Bring(key);
+        };
+        _find.TextChanged += _ => Find(0);
+        _find.GuiInput += e =>
+        {
+            if (e is not InputEventKey { Pressed: true } key)
+                return;
+            if (key.Keycode is Key.Enter or Key.KpEnter or Key.F3 or Key.Down or Key.Up)
+                Find(key.ShiftPressed || key.Keycode == Key.Up ? -1 : 1);
+            else if (key.Keycode == Key.Escape)
+                _canvas.GrabFocus();
+            else
+                return;
+            _find.AcceptEvent();
+        };
+    }
+
+    // ---- Showing it --------------------------------------------------------------------------------------------------------
+
+    /// <summary>The player.</summary>
+    public ScriptPlayer Player => _player;
+
+    public UiScreenOptions ScreenOptions => _screen;
+
+    /// <summary>Shows a script, or the one that's shown as it is now, with what's chosen, what's being written and what's being played left as they are.</summary>
+    public void Show(RecordId script)
+    {
+        var state = _tab.State;
+        var isOther = _form is null || _form.Script != script || _form.Session != state.Session;
+        if (isOther)
+        {
+            Leave();
+            _form = new ScriptForm(state.Session, script);
+            (_shown, _graph) = (default, null);
+        }
+        _line.Typed = _facts.Typed = _tab.TypedFields;
+        var now = (_form!.Form.Json, state.Catalog, state.Session.Check);
+        if (_shown == now)
+            return;
+        var was = _graph;
+        var isPlayed = _shown.Catalog != now.Catalog;
+        _shown = now;
+        Redraw();
+        var canChange = _form.WhyNot is null;
+        foreach (var button in _edits)
+            button.Visible = canChange;
+        _facts.Show(state.Session, script);
+        if (isPlayed)
+            _player.Show(state.Catalog, state.Game, Read(state.Plugins, script));
+        if (isOther)
+        {
+            Choose(ScriptGraph.Start, brings: false);
+            _canvas.ShowStart();
+            // One with nothing in it yet is there to be written.
+            if (canChange && _graph is { Steps: [{ Text.Length: 0, Speaker: null }] } && script.Namespace == state.Session.Mod?.Id)
+                Callable.From(() => Begin()).CallDeferred();
+            return;
+        }
+        // An undo, or an edit made elsewhere: what changed is gone to, unless it's in sight.
+        if (!_isDoing && _writing is null && was is not null && Differs(was, _graph!) is { } changed && !_canvas.Sees(changed))
+            Choose(changed);
+        else if (_canvas.Here is { } key && _graph![key] is null)
+            Choose(was?.Before(key)?.Key is { } before && _graph[before] is not null ? before : ScriptGraph.Start);
+        else
+            ShowLine();
+    }
+
+    private static ScriptRecord? Read(PluginSet plugins, RecordId script)
+    {
+        try
+        {
+            return plugins.TryGet<ScriptRecord>(script);
+        }
+        catch (Exception e) when (e is JsonException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The first node that isn't as it was, or where one that's gone was come to from.</summary>
+    private static string? Differs(ScriptGraph was, ScriptGraph now) =>
+        now.Steps.Where(s => was[s.Key] is not { } before || !FieldText.Same(before.Json, s.Json)).Select(s => s.Key).OrderBy(k => was[k] is null ? 0 : 1).FirstOrDefault()
+            ?? was.Steps.Where(s => now[s.Key] is null).Select(s => was.Before(s.Key)?.Key).FirstOrDefault(k => now[k] is not null);
+
+    /// <summary>The edit was one of this page's, so that what's chosen is settled here.</summary>
+    private void Do(Func<string?> edit)
+    {
+        Leave();
+        Try(edit);
+    }
+
+    private bool Try(Func<string?> edit, (string Was, Func<string?> Is)? renamed = null)
+    {
+        _isDoing = true;
+        try
+        {
+            var key = edit();
+            _renamed = renamed is var (was, now) && now() is { } to && was != to ? (was, to) : null;
+            Show(_form!.Script);
+            if (key is not null)
+                Choose(key);
+            return true;
+        }
+        catch (ModEditException e)
+        {
+            _tab.Say(e.Message);
+            return false;
+        }
+        finally
+        {
+            (_isDoing, _renamed) = (false, null);
+        }
+    }
+
+    private (string Was, string Is)? _renamed;
+
+    /// <summary>Draws the script as it is, with the line that's being written in it where it'll go.</summary>
+    private void Redraw()
+    {
+        if (_form?.Form.Json is not { } json)
+            return;
+        if (_draft is { } draft)
+        {
+            var with = (JsonObject)json.DeepClone();
+            _writing = draft.Add(with, draft.Speaker);
+            _graph = new ScriptGraph(with);
+        }
+        else
+        {
+            _graph = _form.Graph;
+        }
+        if (_writing is { } key && _graph[key] is null)
+            (_writing, _draft) = (null, null);
+        if (_canvas.Cards is { } cards)
+            cards.Typing = _writing is null ? null : (_writing, _canvas.Text.Text, TextHeight);
+        _canvas.Show(_form, _graph, _renamed);
+        if (_writing is null != !_canvas.Text.Visible)
+            _canvas.Write(_writing);
+    }
+
+    private void Choose(string? key, bool brings = true)
+    {
+        _canvas.Choose(key, brings);
+        ShowLine();
+    }
+
+    private const string ReadKeys = "Arrows go about · Ctrl+F finds · F5 plays from here",
+        CardKeys = "Enter writes in it · Shift+Enter a line after · Ctrl+Enter a choice · Ctrl+T a test before · Ctrl+E does… · Ctrl+L goes to… · Ctrl+P who speaks · Alt+↑↓ moves it · Delete takes it out · F5 plays from here",
+        PlayKeys = "Space goes on · 1 to 9 take a choice · Escape stops · what's written meanwhile is played as it's come to",
+        WritingKeys = "Enter the next line · Shift+Enter breaks the line · Ctrl+Enter a choice · Tab turns who speaks, Ctrl+P picks · Ctrl+M marks · Ctrl+E does… · Escape is done";
+
+    /// <summary>Shows what's chosen beside the graph: in the game's box, and the rest of it as a form.</summary>
+    private void ShowLine()
+    {
+        if (_form is null || _graph is null || _canvas.Here is not { } key)
+            return;
+        ShowBox(key);
+        _canvas.Hint = _player.IsPlaying ? PlayKeys : _form.WhyNot is not null ? ReadKeys : _writing is not null ? WritingKeys : CardKeys;
+        var step = _graph[key];
+        // What isn't the script's yet has nothing more to it.
+        (_line.Visible, _about.Text) = (step is not null && _draft is null, step is null ? "" : _draft is not null ? "A new line, the script's once something's written" : $"{step.Kind switch { ScriptNodeKind.If => "Test", ScriptNodeKind.Menu => "Line with choices", ScriptNodeKind.Case => "Line that goes by a number", _ => "Line" }}: {_form.Says(step)}");
+        _about.TooltipText = $"{_about.Text}\nThe JSON calls it {key}.";
+        if (_line.Visible)
+            _line.Show(_tab.State.Session, _form.Script, ScriptForm.PathOf(key));
+    }
+
+    /// <summary>A line as the game shows it, with its choices; a choice, among its menu's.</summary>
+    private void ShowBox(string key)
+    {
+        if (_player.IsPlaying || _graph?[key] is not { } step)
+            return;
+        ScriptLine Line(ScriptStep s) => new(0, s.Speaker is { } who && RecordId.TryParse(who, out var id) ? id : null, s.Key == _writing ? ScriptText.Read(_canvas.Text.Text) : s.Text);
+        var card = _graph.CardOf(key)!;
+        var isChoice = card.IsChoice && card.Head == step;
+        var top = isChoice ? card.Under!.Tail : step;
+        if (Line(top).Text.Length == 0)
+        {
+            _player.Preview(null);
+            return;
+        }
+        var choices = top.Kind == ScriptNodeKind.Menu ? top.Links.Select(l => _graph[l]).OfType<ScriptStep>().Take(8).Select(Line).ToList() : [];
+        _player.Preview(new ScriptPage(Line(top), choices), isChoice ? card.Slot : null);
+    }
+
+    /// <summary>Whether a script's page has somewhere to show a field: any of its own, and of the nodes those that are there.</summary>
+    public static bool Has(ModSession session, RecordId record, string path)
+    {
+        if (record.Type != RecordTypes.Script || session.Plugins.GetJson(record) is not { } json)
+            return false;
+        var at = FieldPath.Find(path, json, typeof(ScriptRecord));
+        return at.Text.Length > 0 && path.StartsWith("nodes[", StringComparison.Ordinal) == at.Text.StartsWith("nodes[", StringComparison.Ordinal);
+    }
+
+    /// <summary>Goes to a field of the script by its path: a node's, in its form, or one of the script's own.</summary>
+    public void PointAt(string path)
+    {
+        if (_form is null || _graph is null)
+            return;
+        var at = FieldPath.Find(path, _graph.Json, typeof(ScriptRecord));
+        var element = at;
+        while (element.Depth > 2)
+            element = element.Parent!;
+        if (element.Depth < 2 || _graph[element.Name] is null)
+        {
+            _tabs.CurrentTab = 2;
+            _facts.PointAt(path);
+            return;
+        }
+        Leave();
+        Choose(element.Name);
+        _tabs.CurrentTab = 0;
+        if (at.Depth > 2 && at.Text[element.Text.Length..].TrimStart('.').Split('.', '[')[0] is "setup" or "condition" or "effect" or "selects")
+            _line.PointAt(path);
+        else
+            _canvas.GrabFocus();
+    }
+
+    // ---- Writing -------------------------------------------------------------------------------------------------------------
+
+    private bool CanChange()
+    {
+        if (_form?.WhyNot is not { } why)
+            return _form is not null;
+        _tab.Say(why);
+        return false;
+    }
+
+    private float TextHeight => Math.Max(1, _canvas.Text.GetTotalVisibleLineCount()) * _canvas.Text.GetLineHeight() + 2;
+
+    /// <summary>Writes in a node.</summary>
+    private void Write(string key, bool atStart = false)
+    {
+        if (_writing == key || !CanChange())
+            return;
+        Leave();
+        if (_graph?[key] is not { } step)
+            return;
+        if (_graph.Steps.Count == 1 && step is { Text.Length: 0, Speaker: null })
+        {
+            Begin();
+            return;
+        }
+        if (step.Kind == ScriptNodeKind.If)
+        {
+            _tab.Say("A test says nothing. What it asks is beside it.");
+            Focus(key, "condition");
+            return;
+        }
+        Open(key, ScriptText.Typed(step.Text), atStart);
+    }
+
+    /// <summary>Starts a script that says nothing yet, with whoever on the map has it speaking.</summary>
+    private void Begin() => Start(ScriptGraph.Start, _form!.Talker, (script, speaker) =>
+    {
+        ScriptEdits.Begin(script);
+        if (speaker is not null)
+            ((JsonArray)script["nodes"]!)[0]!["speaker"] = speaker;
+        return ScriptGraph.Start;
+    }, _form.WriteFirst);
+
+    /// <summary>Puts the text box in place with a text in it.</summary>
+    private void Open(string key, string text, bool atStart = false)
+    {
+        var box = _canvas.Text;
+        box.Size = new Vector2(ScriptCards.TextWidth + 16, 30);
+        box.Text = text;
+        box.ClearUndoHistory();
+        _writing = key;
+        box.PlaceholderText = "Write what's said. Enter goes on to the next line.";
+        Redraw();
+        Choose(_writing);
+        _canvas.Write(_writing);
+        box.GrabFocus();
+        if (!atStart)
+        {
+            box.SetCaretLine(box.GetLineCount() - 1);
+            box.SetCaretColumn(box.GetLine(box.GetLineCount() - 1).Length);
+        }
+        // How its text breaks is known only once it's been laid out at its width.
+        Callable.From(Typed).CallDeferred();
+    }
+
+    /// <summary>Starts a new line, which is the script's once something's written in it.</summary>
+    private void Start(string near, string? speaker, Func<JsonObject, string?, string> add, Func<string, string?, string> commit)
+    {
+        // One that can't go there is refused before it's shown.
+        try
+        {
+            _ = add((JsonObject)_form!.Graph.Json.DeepClone(), speaker);
+        }
+        catch (ModEditException e)
+        {
+            _tab.Say(e.Message);
+            return;
+        }
+        _draft = new Draft(add, commit, near, speaker);
+        Open("", "");
+    }
+
+    private void Typed()
+    {
+        if (_writing is null || _canvas.Cards is not { } cards)
+            return;
+        // Everything's laid out again only as the line grows or shrinks.
+        if (cards.Typing is not { } typing || typing.Key != _writing || Math.Abs(typing.Height - TextHeight) > 0.5f)
+        {
+            Redraw();
+            _canvas.Bring(_writing);
+        }
+        ShowBox(_writing);
+    }
+
+    /// <summary>Takes in what's being written, and returns the key it's under then: null for a new line that came to nothing.</summary>
+    private string? Leave(bool drops = false)
+    {
+        if (_writing is not { } key || _form is null)
+            return _canvas.Here;
+        var (text, draft) = (ScriptText.Read(_canvas.Text.Text), _draft);
+        (_writing, _draft) = (null, null);
+        var had = _canvas.Text.HasFocus();
+        string? now = key;
+        if (draft is not null)
+        {
+            now = null;
+            if (!drops && text.Trim().Length > 0)
+                Try(() => now = draft.Commit(text, draft.Speaker), (key, () => now));
+        }
+        else if (!drops && _form.Graph[key] is { } step && step.Text != text)
+        {
+            Try(() =>
+            {
+                _form.Write(key, text);
+                return null;
+            });
+        }
+        Redraw();
+        _canvas.Write(null);
+        if (now is null && draft is not null)
+            Choose(_graph![draft.Near] is null ? ScriptGraph.Start : draft.Near, brings: false);
+        else
+            ShowLine();
+        if (had)
+            _canvas.GrabFocus();
+        return now;
+    }
+
+    /// <summary>Takes in anything that's being typed here.</summary>
+    public void CommitTyping()
+    {
+        Leave();
+        _line.CommitTyping();
+        _facts.CommitTyping();
+    }
+
+    private void OnTextKey(InputEvent e)
+    {
+        if (e is not InputEventKey { Pressed: true } key || _writing is not { } at)
+            return;
+        var box = _canvas.Text;
+        var isEmpty = box.Text.Length == 0;
+        switch (key.Keycode)
+        {
+            case Key.Enter or Key.KpEnter when key is { CtrlPressed: true, ShiftPressed: true }:
+                AddBefore();
+                break;
+            case Key.Enter or Key.KpEnter when key.CtrlPressed:
+                AddChoice();
+                break;
+            case Key.Enter or Key.KpEnter when key.ShiftPressed:
+                box.InsertTextAtCaret("\n");
+                break;
+            case Key.Enter or Key.KpEnter when isEmpty && _draft is not null:
+                // Enter twice is done.
+                Leave();
+                break;
+            case Key.Enter or Key.KpEnter:
+                AddLine();
+                break;
+            case Key.Escape:
+                Leave();
+                break;
+            case Key.Tab when !key.CtrlPressed:
+                Turn(key.ShiftPressed ? -1 : 1);
+                break;
+            case Key.Backspace when isEmpty:
+                var before = _draft?.Near ?? _graph!.Before(at)?.Key;
+                if (_draft is null)
+                    TakeOut();
+                else
+                    Leave();
+                if (before is not null && _graph![before] is { Kind: not ScriptNodeKind.If })
+                    Write(before);
+                break;
+            case Key.Z when key is { CtrlPressed: true, ShiftPressed: false } && !box.HasUndo():
+                Leave(drops: true);
+                _tab.PressUndo(true);
+                break;
+            case Key.Up when !key.CtrlPressed && !key.ShiftPressed && !key.AltPressed && box.GetCaretLine() == 0 && box.GetCaretWrapIndex() == 0:
+                WriteNext(-1);
+                break;
+            case Key.Down when !key.CtrlPressed && !key.ShiftPressed && !key.AltPressed && box.GetCaretLine() == box.GetLineCount() - 1 && box.GetCaretWrapIndex() == box.GetLineWrapCount(box.GetCaretLine()):
+                WriteNext(1);
+                break;
+            default:
+                // The rest of the page's keys do here what they do on a card, but for those that a text has a use for.
+                if ((!key.CtrlPressed || key.Keycode is Key.A or Key.C or Key.V or Key.X or Key.Z or Key.Y or Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End or Key.Backspace or Key.Delete or Key.D)
+                    && !(key.AltPressed && key.Keycode is Key.Up or Key.Down) && key.Keycode is not Key.F5 || !OnKey(key))
+                    return;
+                break;
+        }
+        box.AcceptEvent();
+    }
+
+    /// <summary>Goes on writing in the line over or under this one.</summary>
+    private void WriteNext(int by)
+    {
+        if (_canvas.Next(new Vector2I(0, by)) is not { } next || Leave() is null && _graph![next] is null)
+            return;
+        if (_graph![next] is { Kind: not ScriptNodeKind.If })
+            Write(next, atStart: by > 0);
+        else
+            Choose(next);
+    }
+
+    // ---- The gestures ----------------------------------------------------------------------------------------------------------
+
+    private string? Here => _canvas.Here is { } key && _form?.Graph[key] is not null ? key : null;
+
+    private void AddLine()
+    {
+        if (!CanChange() || Leave() is null || Here is not { } at)
+            return;
+        var kind = _graph![at]!.Kind;
+        if (kind is ScriptNodeKind.Menu or ScriptNodeKind.Case)
+        {
+            AddChoice();
+            return;
+        }
+        Start(at, ScriptEdits.NextSpeaker(_graph, at, _form!.Player), (script, speaker) => ScriptEdits.AddAfter(script, at, _form.Names, "", speaker), (text, speaker) => _form.AddAfter(at, text, speaker));
+    }
+
+    private void AddBefore()
+    {
+        if (!CanChange() || Leave() is null || Here is not { } at)
+            return;
+        var speaker = ScriptEdits.ChoiceOf(_form!.Graph.Json, at) is not null ? _graph![at]!.Speaker : ScriptEdits.NextSpeaker(_graph!, at, _form.Player);
+        Start(at, speaker, (script, who) => ScriptEdits.AddBefore(script, at, _form.Names, "", who), (text, who) => _form.AddBefore(at, text, who));
+    }
+
+    private void AddChoice()
+    {
+        if (!CanChange() || Leave() is null || Here is not { } at)
+            return;
+        var (menu, place) = (at, (int?)null);
+        // Beside a choice it's the next one.
+        if (ScriptEdits.ChoiceOf(_form!.Graph.Json, at) is var (over, slot))
+            (menu, place) = (over, slot + 1);
+        Start(at, ScriptEdits.ChoiceSpeaker(_graph!, menu, _form.Player), (script, speaker) => ScriptEdits.AddChoice(script, menu, _form.Names, "", speaker, place), (text, speaker) => _form.AddChoice(menu, text, speaker, place));
+    }
+
+    private void AddTest()
+    {
+        if (!CanChange() || Leave() is null || Here is not { } at)
+            return;
+        _picks.Kind(Conditions, Under(at), null, (kind, link) =>
+        {
+            string? holds = null;
+            if (Try(() => holds = _form!.AddTest(at, kind, link).Holds))
+                Write(holds!);
+        }, OpWords.IsQuestion);
+    }
+
+    private void GoByNumber()
+    {
+        if (!CanChange() || Leave() is null || Here is not { } at)
+            return;
+        _picks.Kind(Conditions, Under(at), null, (kind, link) => Try(() =>
+        {
+            _form!.TurnToCase(at, kind, link);
+            return at;
+        }), kind => !OpWords.IsQuestion(kind));
+    }
+
+    private void AddEffect()
+    {
+        if (!CanChange() || Leave() is null || Here is not { } at)
+            return;
+        _picks.Kind(Effects, Under(at), null, (kind, link) =>
+        {
+            string? does = null;
+            if (!Try(() => does = _form!.AddEffect(at, kind, link)))
+                return;
+            // What more there is to say of it, such as how much gold, is beside it.
+            if (_form!.Graph[does!]?.Effect is { } op && FieldType.PropertiesOf(Effects.ConcreteOf(op)).FirstOrDefault(p => op[p.Name] is null && FieldType.Of(p).Kind is not FieldKind.Switch) is { } more)
+                Focus(does!, $"effect.{more.Name}");
+            else
+                _canvas.GrabFocus();
+        });
+    }
+
+    private void TakeOut()
+    {
+        if (!CanChange() || Leave(drops: true) is null || Here is not { } at)
+            return;
+        var going = _form!.Going(at).Count - 1;
+        if (Try(() => _form.Remove(at) ?? ScriptGraph.Start) && going > 0)
+            _tab.Say($"Taken out, with the {going} that only it led to. Ctrl+Z brings them back.");
+        _canvas.GrabFocus();
+    }
+
+    private void Copy() => Do(() => Here is { } at ? _form!.Duplicate(at) : null);
+
+    private void Shift(int by)
+    {
+        if (CanChange() && Leave() is not null && Here is { } at)
+            Try(() => _form!.Move(at, by) ?? throw new ModEditException(by < 0 ? "It's the first already." : "It's the last already."));
+    }
+
+    /// <summary>Has the next of those who talk here say it.</summary>
+    private void Turn(int by)
+    {
+        if (!CanChange() || (_writing ?? Here) is not { } at || _graph?[at] is not { Kind: not ScriptNodeKind.If } step)
+            return;
+        var all = new[] { _form!.Player }.Concat(_graph.Speakers).OfType<string>().Distinct().Order(StringComparer.Ordinal).ToList();
+        if (all.Count == 0)
+            return;
+        var next = all[((all.IndexOf(step.Speaker!) is >= 0 and var i ? i + by : by > 0 ? 0 : -1) + all.Count) % all.Count];
+        Speak(at, RecordId.Parse(next));
+    }
+
+    private void Speak(string at, LinkPick? speaker)
+    {
+        if (_draft is { } draft && _writing == at && speaker is not { Name: not null })
+        {
+            _draft = draft with { Speaker = speaker?.Id.ToString() };
+            Redraw();
+            ShowBox(at);
+            return;
+        }
+        if (_draft is not null)
+            at = Leave() ?? at;
+        Try(() =>
+        {
+            _form!.Speak(at, speaker);
+            return null;
+        });
+        ShowBox(at);
+    }
+
+    /// <summary>Picks who says it, those who talk here before anyone else.</summary>
+    private void PickSpeaker(string? key = null)
+    {
+        if (!CanChange() || (key ?? _writing ?? Here) is not { } at || _graph?[at] is not { Kind: not ScriptNodeKind.If } step)
+            return;
+        var first = _graph.Speakers.Append(_form!.Player).OfType<string>().Distinct().Select(s => RecordId.TryParse(s, out var id) ? id : (RecordId?)null).OfType<RecordId>().ToList();
+        _picks.Link([RecordTypes.Entity], Under(at, PieceKind.Speaker), pick => Speak(at, pick), "", step.Speaker, () => Speak(at, null), first: first);
+    }
+
+    private const string ToEnd = "\u0001end", ToMenu = "\u0001menu", ToNew = "\u0001new";
+
+    /// <summary>Picks where one of a node's ways goes, by what's said there.</summary>
+    /// <param name="slot">Which of its ways, or null for the one it has, or that a test goes where it isn't so.</param>
+    private void PickWay(string? key = null, int? slot = null)
+    {
+        if (!CanChange() || Leave() is null || (key ?? Here) is not { } at || _form!.Graph[at] is not { } step)
+            return;
+        var graph = _form.Graph;
+        // From a line in the middle of a card it's still that line's way on.
+        var which = slot ?? step.Kind switch { ScriptNodeKind.Line => 0, ScriptNodeKind.If => 1, _ => step.Links.Count };
+        var items = new List<PickItem>();
+        if (step.Kind == ScriptNodeKind.Line)
+        {
+            items.Add(new PickItem(ToEnd, "The end", "the script ends after it"));
+            if (graph.MenuOver(graph.CardOf(at)!) is { } menu)
+                items.Add(new PickItem(ToMenu, "Back to the choices", $"{_form.Says(menu)}, for those not yet taken"));
+        }
+        items.Add(new PickItem(ToNew, "A new line", "to write now"));
+        items.AddRange(graph.Cards.SelectMany(c => c.Steps).Where(s => !s.IsStaging).Select(s => new PickItem(s.Key, _form.Says(s).Trim('“', '”'),
+            $"{(s.Speaker is { } who ? _form.Form.Words.Link(who) : s.Kind == ScriptNodeKind.If ? "a test" : "")}", IsTaken: step.Kind is not ScriptNodeKind.If && step.Links.Contains(s.Key))));
+        _picks.Offer(new PickOffer("Where it goes on, by what's said there", text => WordEditor.Match(items, text), to =>
+        {
+            if (to == ToNew)
+            {
+                Start(at, ScriptEdits.NextSpeaker(graph, at, _form.Player), (script, who) => ScriptEdits.AddOn(script, at, which, _form.Names, "", who), (text, who) => _form.AddOn(at, which, text, who));
+                return;
+            }
+            Try(() =>
+            {
+                if (to == ToEnd)
+                    _form.End(at);
+                else
+                    _form.Go(at, which, to == ToMenu ? null : to);
+                return at;
+            });
+            _canvas.GrabFocus();
+        }) { Current = step.Links.ElementAtOrDefault(which) }, Under(at, PieceKind.Exit));
+    }
+
+    private void PlayFromHere()
+    {
+        Leave();
+        _tabs.CurrentTab = 1;
+        _player.Play(_canvas.Here);
+        _canvas.Hint = PlayKeys;
+        _canvas.GrabFocus();
+    }
+
+    /// <summary>Plays it from its start.</summary>
+    public void PlayFromStart(int? moves = null)
+    {
+        Leave();
+        _tabs.CurrentTab = 1;
+        if (moves is { } many)
+            _player.Play(many);
+        else
+            _player.Play(null);
+        _canvas.Hint = PlayKeys;
+        _canvas.GrabFocus();
+    }
+
+    public override void _UnhandledKeyInput(InputEvent e)
+    {
+        // Done beside the graph, so back to it.
+        if (e is InputEventKey { Pressed: true, Keycode: Key.Escape } && IsVisibleInTree() && GetViewport().GuiGetFocusOwner() is { } at && _side.IsAncestorOf(at))
+        {
+            _canvas.GrabFocus();
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    // ---- What's pressed ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>Where something about a piece of a node opens.</summary>
+    private Control Under(string key, PieceKind kind = PieceKind.Text)
+    {
+        if (_canvas.ScreenOf(key, kind) is { } at)
+            (_anchor.Position, _anchor.Size) = (at.Position.Clamp(Vector2.Zero, _canvas.Size), at.Size);
+        return _anchor;
+    }
+
+    /// <summary>Goes to a field of a node in the form beside the graph.</summary>
+    private void Focus(string key, string field)
+    {
+        Choose(key, brings: false);
+        _tabs.CurrentTab = 0;
+        _line.PointAt($"{ScriptForm.PathOf(key)}.{field}");
+    }
+
+    private void Press(string key, CardPiece? piece)
+    {
+        switch (piece?.Kind)
+        {
+            case PieceKind.Speaker when _form!.WhyNot is null:
+                PickSpeaker(key);
+                break;
+            case PieceKind.Speaker when _graph![key]!.Speaker is { } who && RecordId.TryParse(who, out var id):
+                _tab.Open(id);
+                break;
+            case PieceKind.Staging:
+                _canvas.Cards!.Opened.Add(key);
+                Redraw();
+                break;
+            case PieceKind.Condition or PieceKind.Effect or PieceKind.Setup or PieceKind.Selects:
+                Focus(key, piece.Kind.ToString().ToLowerInvariant());
+                break;
+            case PieceKind.Exit when piece.Exit is { Goes: ScriptGoes.On or ScriptGoes.Back, IsBroken: false, To: { } to }:
+                Choose(to);
+                break;
+            case PieceKind.Exit when _form!.WhyNot is null:
+                PickWay(_graph!.CardOf(key)!.Tail.Key, piece.Exit!.Slot);
+                break;
+            case PieceKind.WaysIn:
+                ShowWaysIn(key);
+                break;
+        }
+    }
+
+    private void ShowWaysIn(string key)
+    {
+        var head = _graph!.CardOf(key)!.Head.Key;
+        var menu = new PopupMenu();
+        var from = _graph.Into(head).Select(f => f.From).Distinct().ToList();
+        foreach (var step in from)
+            menu.AddItem(_form!.Says(step));
+        menu.IdPressed += i => Choose(from[(int)i]);
+        PopUp(menu, (_canvas.ScreenOf(key, PieceKind.WaysIn) ?? default).Position + new Vector2(0, 20));
+    }
+
+    private void PopUp(PopupMenu menu, Vector2 at)
+    {
+        menu.PopupHide += menu.QueueFree;
+        _canvas.AddChild(menu);
+        menu.Popup(new Rect2I((Vector2I)(_canvas.GetScreenPosition() + at), Vector2I.Zero));
+    }
+
+    private void ShowMenu(string key, Vector2 at)
+    {
+        var step = _graph![key]!;
+        var (menu, acts) = (new PopupMenu(), new List<Action>());
+        if (_form!.WhyNot is null)
+        {
+            Add("Write in it\tEnter", () => Write(key), step.Kind != ScriptNodeKind.If);
+            Add("Who speaks…\tCtrl+P", () => PickSpeaker(), step.Kind != ScriptNodeKind.If);
+            Add("Put in a mark or a name…\tCtrl+M", PickMark, step.Kind != ScriptNodeKind.If);
+            menu.AddSeparator();
+            Add("Line after\tShift+Enter", AddLine);
+            Add("Line before\tCtrl+Shift+Enter", AddBefore);
+            Add("Choice\tCtrl+Enter", AddChoice, step.Kind != ScriptNodeKind.If);
+            Add("Test before it…\tCtrl+T", AddTest);
+            Add("Go on by a number…", GoByNumber, step is { Kind: ScriptNodeKind.Line, Text.Length: > 0 });
+            Add("Does…\tCtrl+E", AddEffect, step.Kind != ScriptNodeKind.If);
+            Add("Take out what it does", () => Do(() => _form.RemoveEffect(key)), step.Effect is not null && step.Does != "script.end");
+            menu.AddSeparator();
+            if (step.Kind == ScriptNodeKind.If)
+                Add("Goes, where it's so, to…", () => PickWay(key, 0));
+            Add(step.Kind == ScriptNodeKind.If ? "Goes, where it isn't, to…\tCtrl+L" : step.Kind == ScriptNodeKind.Line ? "Goes to…\tCtrl+L" : "Offers also…\tCtrl+L", () => PickWay());
+            Add("Ends after it", () => Do(() => _form.End(key)), step.Kind == ScriptNodeKind.Line && !step.Ends);
+            menu.AddSeparator();
+            Add("Copy\tCtrl+D", Copy, step.Kind == ScriptNodeKind.Line);
+            Add("Move up\tAlt+Up", () => Shift(-1));
+            Add("Move down\tAlt+Down", () => Shift(1));
+            Add("Take out\tDelete", TakeOut);
+            if (_form.Form.Mark(ScriptForm.PathOf(key)) is { IsWithin: false, Kind: ChangeKind.Changed } or { IsWithin: true, Kind: ChangeKind.Changed })
+                Add("Set back to what it was", () => Do(() =>
+                {
+                    _form.Form.SetBack(ScriptForm.PathOf(key));
+                    return key;
+                }));
+            menu.AddSeparator();
+        }
+        Add("Play from here\tF5", PlayFromHere);
+        menu.IdPressed += i => acts[(int)i]();
+        PopUp(menu, at);
+
+        void Add(string text, Action act, bool isOn = true)
+        {
+            if (isOn)
+                menu.AddItem(text, acts.Count);
+            acts.Add(act);
+        }
+    }
+
+    /// <summary>Offers what a text can have that a keyboard has no key for, and puts it in what's being written.</summary>
+    private void PickMark()
+    {
+        if (_writing is null && Here is { } key)
+            Write(key);
+        if (_writing is not { } at)
+            return;
+        var items = ScriptText.Marks.Select(m => new PickItem(m.Typed, m.Typed, m.Says)).ToList();
+        _picks.Offer(new PickOffer("What to put in", text => WordEditor.Match(items, text), mark =>
+        {
+            if (_writing is null)
+                return;
+            _canvas.Text.InsertTextAtCaret(mark);
+            _canvas.Text.GrabFocus();
+        }), Under(at));
+    }
+
+    /// <summary>A key on the cards. Whether it was one of this page's.</summary>
+    private bool OnKey(InputEventKey key)
+    {
+        var (ctrl, shift, alt) = (key.CtrlPressed, key.ShiftPressed, key.AltPressed);
+        switch (key.Keycode)
+        {
+            case Key.Up or Key.Down when alt && !ctrl:
+                Shift(key.Keycode == Key.Up ? -1 : 1);
+                return true;
+            case Key.Up or Key.Down or Key.Left or Key.Right when !ctrl && !alt:
+                var way = key.Keycode switch { Key.Up => Vector2I.Up, Key.Down => Vector2I.Down, Key.Left => Vector2I.Left, _ => Vector2I.Right };
+                if (_canvas.Next(way) is { } next)
+                    Choose(next);
+                return true;
+            case Key.Home when !ctrl:
+                Choose(ScriptGraph.Start);
+                return true;
+            case Key.Pageup or Key.Pagedown when !ctrl:
+                _canvas.ScrollBy(new Vector2(0, (key.Keycode == Key.Pageup ? -0.8f : 0.8f) * _canvas.Size.Y));
+                return true;
+            case Key.Enter or Key.KpEnter when ctrl && shift:
+                AddBefore();
+                return true;
+            case Key.Enter or Key.KpEnter when ctrl:
+                AddChoice();
+                return true;
+            case Key.Enter or Key.KpEnter when shift:
+                AddLine();
+                return true;
+            case Key.Enter or Key.KpEnter or Key.F2 when Here is { } at:
+                if (_canvas.IsFolded(at))
+                    Press(at, new CardPiece(PieceKind.Staging, new TextParagraph(), default, default));
+                else
+                    Write(at);
+                return true;
+            case Key.Delete or Key.Backspace when !ctrl:
+                TakeOut();
+                return true;
+            case Key.D when ctrl && !shift:
+                Copy();
+                return true;
+            case Key.T when ctrl:
+                AddTest();
+                return true;
+            case Key.E when ctrl:
+                AddEffect();
+                return true;
+            case Key.L when ctrl:
+                PickWay();
+                return true;
+            case Key.P when ctrl:
+                PickSpeaker();
+                return true;
+            case Key.M when ctrl:
+                PickMark();
+                return true;
+            case Key.F when ctrl:
+                _find.GrabFocus();
+                _find.SelectAll();
+                return true;
+            case Key.F3:
+                Find(shift ? -1 : 1);
+                return true;
+            case Key.Space when _player.IsPlaying:
+                _player.Press();
+                return true;
+            case >= Key.Key1 and <= Key.Key9 when _player.IsPlaying && !ctrl:
+                _player.Press((int)(key.Keycode - Key.Key1));
+                return true;
+            case Key.Escape when _player.IsPlaying:
+                _player.Stop();
+                _tabs.CurrentTab = 0;
+                ShowLine();
+                return true;
+            case Key.F5 when shift:
+                PlayFromStart();
+                return true;
+            case Key.F5:
+                PlayFromHere();
+                return true;
+            case Key.Key0 or Key.Kp0 when ctrl:
+                _canvas.ShowAll();
+                return true;
+            case Key.Equal or Key.Plus or Key.KpAdd when ctrl:
+                _canvas.ZoomBy(1.25f);
+                return true;
+            case Key.Minus or Key.KpSubtract when ctrl:
+                _canvas.ZoomBy(1 / 1.25f);
+                return true;
+            case Key.Tab when !ctrl && Here is not null && _form!.WhyNot is null:
+                Turn(shift ? -1 : 1);
+                return true;
+            case Key.Menu when Here is { } at:
+                ShowMenu(at, (_canvas.ScreenOf(at, PieceKind.Text) ?? default).Position);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // ---- Finding -----------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Lights up what has what's typed in it, by its text, who says it or what it does, and goes to the next of them, the one before, or with 0 the nearest from here on.</summary>
+    private void Find(int by)
+    {
+        var text = _find.Text.Trim();
+        if (_graph is null || _form is null)
+            return;
+        var order = _graph.Cards.SelectMany(c => c.Steps).ToList();
+        var finds = text.Length == 0 ? [] : order.Where(s => Has(s.Text) || s.Speaker is { } who && Has(_form.Form.Words.Link(who)) || s.Condition is { } asks && Has(_form.Does(asks)) || s.Effect is { } op && Has(_form.Does(op))
+            || s.Setup.Any(o => Has(_form.Does(o)))).Select(s => s.Key).ToList();
+        _canvas.Finds = finds.ToHashSet();
+        _found.Text = text.Length == 0 ? "" : "none";
+        if (finds.Count == 0)
+            return;
+        var here = order.FindIndex(s => s.Key == _canvas.Here);
+        var places = finds.Select(f => order.FindIndex(s => s.Key == f)).ToList();
+        var at = by < 0 ? places.FindLastIndex(p => p < here) : places.FindIndex(p => by == 0 ? p >= here : p > here);
+        // Round to the first again after the last.
+        at = at >= 0 ? at : by < 0 ? finds.Count - 1 : 0;
+        _found.Text = $"{at + 1} of {finds.Count}";
+        Choose(finds[at]);
+
+        bool Has(string said) => said.Contains(text, StringComparison.CurrentCultureIgnoreCase);
+    }
+}

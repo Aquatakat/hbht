@@ -166,6 +166,9 @@ public static partial class OpWords
         ["check.terrain"] = "the party is on {terrain}",
     }.ToFrozenDictionary();
 
+    /// <summary>Whether a condition is either so or not, for a test to go by, or may be, as Lua's is. The others are numbers.</summary>
+    public static bool IsQuestion(string op) => op == "lua" || Questions.ContainsKey(op);
+
     /// <summary>A condition that's either so or not as it would follow "if": "Maren asked for her bow" for a flag, which its name says. Null for one that's a number.</summary>
     public static string? Question(string op, Func<string, string?> field) =>
         Questions.TryGetValue(op, out var asks) ? Fields().Replace(asks, f => field(f.Groups[1].Value) ?? "nothing yet") : null;

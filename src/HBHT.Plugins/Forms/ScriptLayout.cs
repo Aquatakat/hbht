@@ -42,10 +42,11 @@ public enum WayShown
 public sealed class ScriptLayout
 {
     private readonly CardPlace[] _places;
+    private readonly IReadOnlyDictionary<ScriptExit, WayShown>? _lined;
 
-    private ScriptLayout(ScriptGraph graph, LayoutGaps gaps, CardPlace[] places)
+    private ScriptLayout(ScriptGraph graph, LayoutGaps gaps, CardPlace[] places, IReadOnlyDictionary<ScriptExit, WayShown>? lined)
     {
-        (Graph, Gaps, _places) = (graph, gaps, places);
+        (Graph, Gaps, _places, _lined) = (graph, gaps, places, lined);
         (Width, Height) = (places.Select(p => p.X + gaps.Width).DefaultIfEmpty().Max(), places.Select(p => p.Bottom).DefaultIfEmpty().Max());
     }
 
@@ -66,9 +67,32 @@ public sealed class ScriptLayout
         public List<(float Top, float Bottom)> Reach { get; } = [];
     }
 
-    public static ScriptLayout Of(ScriptGraph graph, Func<ScriptCard, CardSize> size, LayoutGaps? gaps = null)
+    /// <summary>
+    /// Places a script's cards twice: first with every way out that the cards' places don't show named on its card, then without the names of those near enough for a line
+    /// (<see cref="Lined"/>), as a card that doesn't say so is shorter.
+    /// </summary>
+    /// <param name="size">How tall a card is, given the ways out that needn't be named on it.</param>
+    public static ScriptLayout Of(ScriptGraph graph, Func<ScriptCard, IReadOnlyDictionary<ScriptExit, WayShown>, CardSize> size, LayoutGaps? gaps = null)
     {
-        var by = gaps ?? new LayoutGaps();
+        var none = new Dictionary<ScriptExit, WayShown>(ReferenceEqualityComparer.Instance);
+        var first = Place(graph, c => size(c, none), gaps ?? new LayoutGaps(), null);
+        var lined = new Dictionary<ScriptExit, WayShown>(ReferenceEqualityComparer.Instance);
+        foreach (var card in graph.Cards)
+        {
+            foreach (var exit in card.Exits.Where(e => !card.Leads(e)))
+            {
+                if (first.Shown(card, exit) is not WayShown.Named and var shown)
+                    lined[exit] = shown;
+            }
+        }
+        return lined.Count == 0 ? first : Place(graph, c => size(c, lined), first.Gaps, lined);
+    }
+
+    /// <summary>The ways out that a line shows where the cards' places alone don't: those aren't named.</summary>
+    public IReadOnlyDictionary<ScriptExit, WayShown> Lined => _lined ?? new Dictionary<ScriptExit, WayShown>();
+
+    private static ScriptLayout Place(ScriptGraph graph, Func<ScriptCard, CardSize> size, LayoutGaps by, IReadOnlyDictionary<ScriptExit, WayShown>? lined)
+    {
         var sizes = graph.Cards.Select(size).ToArray();
         var places = new CardPlace[graph.Cards.Count];
         var bottom = 0f;
@@ -80,7 +104,7 @@ public sealed class ScriptLayout
                 places[card.Place] = new CardPlace(column, column * by.Step, y + bottom, sizes[card.Place].Height);
             bottom += shape.Reach.Max(r => r.Bottom) + by.Down * 2;
         }
-        return new ScriptLayout(graph, by, places);
+        return new ScriptLayout(graph, by, places, lined);
 
         Shape ShapeOf(ScriptCard card)
         {
@@ -118,12 +142,14 @@ public sealed class ScriptLayout
             return WayShown.Named;
         if (from.Hung.FirstOrDefault(h => h.Slot == exit.Slot) is { } hung)
             return hung.Hang == ScriptHang.Beside ? WayShown.Across : WayShown.Down;
+        if (_lined is not null)
+            return _lined.GetValueOrDefault(exit, WayShown.Named);
         var (a, b) = (this[from], this[to]);
         // Into the middle of a card, or back up, or far, a line would only be in the way.
-        if (to.Head.Key != exit.To || b.Y < a.Bottom || b.Y - a.Bottom > Gaps.Near || from.Tail.Kind != Records.ScriptNodeKind.Line)
+        if (to.Head.Key != exit.To || b.Y + Gaps.Head < a.Bottom || b.Y - a.Bottom > Gaps.Near || from.Tail.Kind != Records.ScriptNodeKind.Line)
             return WayShown.Named;
         if (a.Column == b.Column + 1)
             return WayShown.Round;
-        return a.Column == b.Column && !_places.Any(p => p.Column == a.Column && p.Y > a.Y && p.Y < b.Y) ? WayShown.Down : WayShown.Named;
+        return a.Column == b.Column && b.Y > a.Bottom && !_places.Any(p => p.Column == a.Column && p.Y > a.Y && p.Y < b.Y) ? WayShown.Down : WayShown.Named;
     }
 }

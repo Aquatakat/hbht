@@ -17,10 +17,10 @@ public sealed class ScriptPageTests(Na10Import fixture)
     private const string Player = "aidyn:entity/0x023F", Maren = "sample:entity/maren";
 
     /// <summary>About how tall a card is, by how much it says.</summary>
-    private static CardSize SizeOf(ScriptCard card)
+    private static CardSize SizeOf(ScriptCard card, IReadOnlyDictionary<ScriptExit, WayShown> lined)
     {
         var rows = card.Steps.Select(s => 24f + 18 * (s.Text.Length / 48) + (s.Effect is null ? 0 : 18) + (s.Speaker is null ? 0 : 16)).ToList();
-        return new CardSize(rows.Sum() + 12 + 20 * card.Exits.Count(e => !card.Leads(e)), rows.Take(rows.Count - 1).Sum() + 18);
+        return new CardSize(rows.Sum() + 12 + 20 * card.Exits.Count(e => !card.Leads(e) && !lined.ContainsKey(e)), rows.Take(rows.Count - 1).Sum() + 18);
     }
 
     [Fact]
@@ -46,7 +46,9 @@ public sealed class ScriptPageTests(Na10Import fixture)
                 if (card.Tail.Kind == ScriptNodeKind.Menu)
                     Assert.All(card.Tail.Links.Where(l => graph.Into(l).Count == 1), l => Assert.Contains(graph.CardOf(l), beside));
                 // Wherever it goes, either the layout shows it or the card names it.
-                Assert.All(card.Exits, e => Assert.True(!card.Leads(e) || layout.Shown(card, e) is WayShown.Across or WayShown.Down, $"{id} {card.Head.Key}"));
+                Assert.All(card.Exits, e => Assert.Equal(card.Leads(e) ? layout.Shown(card, e) is WayShown.Across or WayShown.Down : layout.Lined.ContainsKey(e), layout.Shown(card, e) != WayShown.Named));
+                // And a line that goes round does so beside the cards: on down, from one column to the one before.
+                Assert.All(card.Exits.Where(e => layout.Shown(card, e) == WayShown.Round), e => Assert.True(layout[graph.CardOf(e.To)!] is var to && to.Column == layout[card].Column - 1 && to.Y + layout.Gaps.Head >= layout[card].Bottom, $"{id} {card.Head.Key}"));
             }
             var again = ScriptLayout.Of(new ScriptGraph((JsonObject)json.DeepClone()), SizeOf);
             Assert.Equal(graph.Cards.Select(c => layout[c]), again.Graph.Cards.Select(c => again[c]));
@@ -188,6 +190,26 @@ public sealed class ScriptPageTests(Na10Import fixture)
         }
     }
 
+    [Fact]
+    public void AReplyInABaseConversationIsAPatchOfItAlone()
+    {
+        var session = ModSession.New(Path.GetDirectoryName(fixture.Data.Dir)!, new PluginManifest("work", "Work", "1.0.0", ["aidyn"]));
+        var form = new ScriptForm(session, Script(0x0384));
+        var asks = form.AddChoice(ScriptGraph.Start, "Any work for me?", ScriptEdits.ChoiceSpeaker(form.Graph, ScriptGraph.Start, form.Player));
+        form.AddAfter(asks, "Not today.", ScriptEdits.NextSpeaker(form.Graph, asks, form.Player));
+        Assert.Empty(session.Check.Report.All.Where(p => p.About == form.Script).Select(p => p.Message));
+        var file = Assert.Single(session.Mod!.FilesOf(form.Script));
+        var patch = (JsonObject)JsonNode.Parse(session.Mod.Snapshot().Files![file])!;
+        Assert.Equal(["patch", "nodes"], patch.Select(f => f.Key));
+        var nodes = ((JsonArray)patch["nodes"]!).OfType<JsonObject>().ToDictionary(n => n["index"]!.ToString());
+        Assert.Equal(["0", "work:any_work_for_me", "work:not_today"], nodes.Keys.Order(StringComparer.Ordinal));
+        // The menu keeps its replies, and those that other mods add.
+        Assert.Equal(["index", "links"], nodes["0"].Select(f => f.Key));
+        Assert.Equal("""{"$append":["work:any_work_for_me"]}""", nodes["0"]["links"]!.ToJsonString(new() { WriteIndented = false }));
+        Assert.Equal((Player, "aidyn:entity/0x023E"), ((string?)nodes["work:any_work_for_me"]["speaker"], (string?)nodes["work:not_today"]["speaker"]));
+        Assert.Equal("script.end", (string?)nodes["work:not_today"]["effect"]!["op"]);
+    }
+
     // ---- The sample's, by hand ------------------------------------------------------------------------------------------
 
     /// <summary>A talk written as a person does at the page: a line, Enter, the next, a choice.</summary>
@@ -242,9 +264,8 @@ public sealed class ScriptPageTests(Na10Import fixture)
         by.Line("Bless you. Someone will have shut it in a chest for safekeeping, if the goblins didn't take it.", Maren);
 
         // Before it, where the quest stands: each test goes before all that's said when it doesn't hold.
-        var (met, again) = form.AddTest(ScriptGraph.Start, "check.flag", RecordId.Parse("sample:flag/met_maren"));
+        var (met, _) = form.AddTest(ScriptGraph.Start, "check.flag", RecordId.Parse("sample:flag/met_maren"));
         form.Go(met, 0, lost);
-        form.Remove(again);
         var (_, waits) = form.AddTest(ScriptGraph.Start, "check.flag", RecordId.Parse("sample:flag/asked"));
         form.Speak(waits, RecordId.Parse(Maren));
         form.Write(waits, "No luck yet? Look on past the Mirari houses, where the land drops away.");

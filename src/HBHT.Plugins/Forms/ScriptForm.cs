@@ -56,7 +56,7 @@ public sealed class ScriptForm
 
     public string Says(ScriptStep step) => step.Text.Trim() is { Length: > 0 } text ? $"“{PluginCatalog.Truncate(text.Replace('\n', ' '), 40)}”"
         : step.Kind == ScriptNodeKind.If ? $"“if {Holds(step)}”"
-        : step.Effect is { } effect ? $"“{PluginCatalog.Truncate(Does(effect), 40)}”" : step.Setup.Count > 0 ? $"“{PluginCatalog.Truncate(Does(step.Setup[0]), 40)}”" : "an empty line";
+        : step is { Does: "script.end", Setup.Count: 0, Speaker: null } ? "the end" : step.Effect is { } effect ? $"“{PluginCatalog.Truncate(Does(effect), 40)}”" : step.Setup.Count > 0 ? $"“{PluginCatalog.Truncate(Does(step.Setup[0]), 40)}”" : "an empty line";
 
     /// <summary>An op in words: "Set flag: Maren asked for her bow".</summary>
     public string Does(JsonObject op) => Form.Words.Of(op, FieldType.Of(typeof(ScriptOp)));
@@ -97,12 +97,28 @@ public sealed class ScriptForm
     public void Write(string key, string text) => Edit(text.Trim().Length == 0 ? $"Clear {Says(key)}" : Graph[key]?.Text.Length > 0 ? $"Rewrite {Says(key)}" : $"Write “{PluginCatalog.Truncate(text.Trim(), 40)}”",
         r => FormEdits.Set(r, Form.Type, PathOf(key).Field("text"), text));
 
+    /// <summary>Writes the first line of a script that has none, with who says it.</summary>
+    public string WriteFirst(string text, string? speaker) => Edit($"Write {Quoted(text)}", r =>
+    {
+        ScriptEdits.Begin(r);
+        FormEdits.Set(r, Form.Type, PathOf(ScriptGraph.Start).Field("speaker"), speaker);
+        FormEdits.Set(r, Form.Type, PathOf(ScriptGraph.Start).Field("text"), text);
+        return ScriptGraph.Start;
+    });
+
+    /// <summary>Whoever on the map has this for a conversation, so that it's likeliest theirs to open, or null where no one has it yet.</summary>
+    public string? Talker => Session.Catalog.ReferencesTo(Script).Where(r => r.From.Type == RecordTypes.Chunk).SelectMany(r => (Session.Plugins.GetJson(r.From)?["objects"] as JsonArray ?? []).OfType<JsonObject>())
+        .FirstOrDefault(o => (string?)o["script"] == Script.ToString() && o["entity"] is not null)?["entity"]?.ToString();
+
     /// <summary>Says who speaks, or with null that no one does.</summary>
     public void Speak(string key, LinkPick? speaker) => Edit(speaker is { } who ? $"Have {who.Name ?? RecordNames.Of(Session.Catalog, who.Id)} say {Says(key)}" : $"Have no one say {Says(key)}",
         r => FormEdits.Set(r, Form.Type, PathOf(key).Field("speaker"), speaker?.Id.ToString()), speaker);
 
     /// <summary>Adds a line after a node (<see cref="ScriptEdits.AddAfter"/>) and returns its key.</summary>
     public string AddAfter(string key, string text, string? speaker) => Edit($"Add {Quoted(text)} after {Says(key)}", r => ScriptEdits.AddAfter(r, key, Names, text, speaker));
+
+    /// <summary>Adds a line on one of a node's ways (<see cref="ScriptEdits.AddOn"/>) and returns its key.</summary>
+    public string AddOn(string key, int slot, string text, string? speaker) => Edit($"Add {Quoted(text)} after {Says(key)}", r => ScriptEdits.AddOn(r, key, slot, Names, text, speaker));
 
     /// <summary>Adds a line before a node (<see cref="ScriptEdits.AddBefore"/>) and returns its key.</summary>
     public string AddBefore(string key, string text, string? speaker) => Edit($"Add {Quoted(text)} before {Says(key)}", r => ScriptEdits.AddBefore(r, key, Names, text, speaker));
@@ -112,7 +128,19 @@ public sealed class ScriptForm
 
     /// <summary>Adds a test before a node (<see cref="ScriptEdits.AddTest"/>) and returns its key and that of the line for when it holds.</summary>
     public (string Test, string Holds) AddTest(string key, string kind, LinkPick? link = null) =>
-        Edit($"Add a test before {Says(key)}", r => ScriptEdits.AddTest(r, key, Op(kind, link), Names, Graph[key]?.Speaker), link);
+        Edit($"Add a test before {Says(key)}", r => ScriptEdits.AddTest(r, key, Op(kind, link), Names, Speaks(key)), link);
+
+    /// <summary>Who speaks at a node, or where no one does, first after it, or whoever has the script on the map.</summary>
+    private string? Speaks(string key)
+    {
+        var seen = new HashSet<string>();
+        for (var at = Graph[key]; at is not null && seen.Add(at.Key); at = Graph[at.Links.LastOrDefault()])
+        {
+            if (at.Speaker is { } speaker)
+                return speaker;
+        }
+        return Talker;
+    }
 
     /// <summary>Has a line go on by a number (<see cref="ScriptEdits.TurnToCase"/>).</summary>
     public void TurnToCase(string key, string kind, LinkPick? link = null) => Edit($"Have {Says(key)} go on by a number", r => ScriptEdits.TurnToCase(r, key, Op(kind, link), Names), link);

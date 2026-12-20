@@ -341,7 +341,8 @@ public partial class MainView
         ModDialogs.NewRecord(InUse, session, type, copied, (id, original, name) =>
         {
             session.Create(id, original, name);
-            _ = Report(Workspace.Open(id, OpenIn.Kept, from, PageSlot.Fields));
+            // A script is written on its own page, from its first line.
+            _ = Report(Workspace.Open(id, OpenIn.Kept, from, id.Type == RecordTypes.Script ? PageSlot.Preview : PageSlot.Fields));
         });
     }
 

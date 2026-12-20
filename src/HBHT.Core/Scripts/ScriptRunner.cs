@@ -249,8 +249,31 @@ public sealed class ScriptRunner
         if (_started)
             throw new InvalidOperationException("The script has already started.");
         _started = true;
-        Act(Begin);
+        Act(() => Begin(0));
     }
+
+    /// <summary>
+    /// Reaches a node as <see cref="Start"/> does node 0, for a tool that plays a script from anywhere in it, or goes on in one that's been changed as it played.
+    /// </summary>
+    /// <param name="visited">The nodes taken already, whose choices aren't offered again.</param>
+    /// <param name="lastMenu">The menu or case that a line with no link goes back to.</param>
+    public void StartAt(int node, IEnumerable<int>? visited = null, int? lastMenu = null)
+    {
+        if (_started)
+            throw new InvalidOperationException("The script has already started.");
+        _ = Node(node);
+        _started = true;
+        foreach (var taken in visited ?? [])
+            _visited[taken] = true;
+        _lastMenu = lastMenu;
+        Act(() => Begin(node));
+    }
+
+    /// <summary>The menu or case that a line with no link would go back to, or null for none yet.</summary>
+    public int? LastMenu => _lastMenu;
+
+    /// <summary>The node whose effect it's waiting on, or null where it isn't waiting.</summary>
+    public int? WaitingNode => _waitingNode;
 
     /// <summary>The player moves on from the line on screen (A). Menus need <see cref="Choose"/>.</summary>
     public void Continue()
@@ -361,31 +384,31 @@ public sealed class ScriptRunner
             _host.Cue(new AnimateCue(animate.Entity, Requests.Number(animate.Request)));
     }
 
-    /// <summary>The start: node 0 is reached, and shown or walked through (<c>DialogNode_func</c>).</summary>
-    private void Begin()
+    /// <summary>The start: a node, node 0 in the game, is reached, and shown or walked through (<c>DialogNode_func</c>).</summary>
+    private void Begin(int at)
     {
-        _visited[0] = true;
-        Setup(0);
-        var start = Node(0);
+        _visited[at] = true;
+        Setup(at);
+        var start = Node(at);
         switch (start.Kind)
         {
             case ScriptNodeKind.Line:
                 if (start.Text.Length == 0)
-                    Advance(0);
+                    Advance(at);
                 else
-                    Show(0);
+                    Show(at);
                 break;
             case ScriptNodeKind.If:
-                if (Branch(0) is { } through)
+                if (Branch(at) is { } through)
                     Advance(through);
                 break;
             case ScriptNodeKind.Case:
-                _lastMenu = 0;
-                ShowCase(0, setUp: true);
+                _lastMenu = at;
+                ShowCase(at, setUp: true);
                 break;
             case ScriptNodeKind.Menu:
-                _lastMenu = 0;
-                ShowMenu(0, setUp: true);
+                _lastMenu = at;
+                ShowMenu(at, setUp: true);
                 break;
         }
     }

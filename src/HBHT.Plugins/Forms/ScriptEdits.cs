@@ -174,6 +174,8 @@ public static class ScriptEdits
             var moved = Made(script, names, Step(script, key).Text, null, key);
             foreach (var field in there.Select(f => f.Key).Where(f => f != "index").ToList())
                 HandOn(there, moved, field);
+            if ((string?)moved["kind"] == "If" && (string?)moved["text"] == "")
+                moved.Remove("text");
             there["kind"] = "Line";
             Put(there, "speaker", speaker);
             Put(there, "text", text);
@@ -333,9 +335,21 @@ public static class ScriptEdits
 
     // ---- Where it goes -----------------------------------------------------------------------------------------------------
 
-    /// <summary>Has one of a node's ways go to another node, or to none, so that a line goes back to the menu. A line that ended the script no longer does.</summary>
+    /// <summary>
+    /// Has one of a node's ways go to another node, or to none, so that a line goes back to the menu. A line that ended the script no longer does. A line that nothing was written in yet, where it
+    /// went before, goes with the way to it.
+    /// </summary>
     /// <param name="slot">Which of its links, or past the last for one more.</param>
     public static void Go(JsonObject script, string key, int slot, string? to)
+    {
+        var was = Step(script, key).Links.ElementAtOrDefault(slot);
+        Relink(script, key, slot, to);
+        if (was is not null && was != ScriptGraph.Start && was != key && new ScriptGraph(script) is var graph && graph.Into(was).Count == 0
+            && graph[was] is { Kind: ScriptNodeKind.Line, Text.Length: 0, Setup.Count: 0, Does: null or "script.end" })
+            Take(script, [was]);
+    }
+
+    private static void Relink(JsonObject script, string key, int slot, string? to)
     {
         var step = Step(script, key);
         var links = step.Links.ToList();

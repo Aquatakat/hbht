@@ -77,6 +77,9 @@ public sealed class FormRows(RecordForm form)
     /// <summary>How the record's page lays it out, as it is now, or null for a form made from its type alone.</summary>
     public Func<RecordForm, FormLayout>? Layout { get; init; }
 
+    /// <summary>Which fields have no row, as whoever shows it shows them another way: only of what it's of, not of what's in that.</summary>
+    public Func<FormField, bool>? Without { get; init; }
+
     /// <summary>Whether every field has a row, set or not.</summary>
     public bool ShowsAll { get; set; }
 
@@ -203,7 +206,7 @@ public sealed class FormRows(RecordForm form)
         if (holder.Type!.Kinds.Count > 0)
             rows.Add(new FormRow(FormRowKind.Kind, holder, depth, None));
         // The record's ID is in its tab's line, and can't be changed.
-        var fields = form.In(holder).Where(f => f.Type?.Kind != FieldKind.Id).ToList();
+        var fields = form.In(holder).Where(f => f.Type?.Kind != FieldKind.Id && !(depth == 0 && Without?.Invoke(f) == true)).ToList();
         var all = ShowsAll || fields.Count <= Few && form.WhyNot is null;
         var rest = new List<FormField>();
         foreach (var field in fields)

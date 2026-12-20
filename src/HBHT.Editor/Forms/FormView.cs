@@ -33,7 +33,7 @@ public partial class FormView : VBoxContainer
     private readonly ScrollContainer _scroll = new() { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
     private readonly Control _canvas = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
     private readonly Dictionary<string, FormRowView> _views = [];
-    private readonly Dictionary<RecordId, Kept> _kept = [];
+    private readonly Dictionary<(RecordId Record, string? Part), Kept> _kept = [];
     private IReadOnlyList<FormRow> _rows = [];
     // Where each row is, and how wide a page's columns came out.
     private Rect2[] _places = [];
@@ -96,6 +96,9 @@ public partial class FormView : VBoxContainer
     /// <summary>For a page of its own, how it lays a record out; null for a form made from the record's type.</summary>
     public Func<RecordForm, FormLayout>? Layout { get; init; }
 
+    /// <summary>Which fields of what it's of it leaves out: those its page shows another way.</summary>
+    public Func<FormField, bool>? Without { get; init; }
+
     /// <summary>The page's own controls, by what its layout calls them. They're put in the form as it's shown, where there's a place for them.</summary>
     public Dictionary<string, FormPanel> Panels { get; } = [];
 
@@ -115,6 +118,9 @@ public partial class FormView : VBoxContainer
 
     /// <summary>Undo, or redo, was pressed with nothing typed to take back, so it's the mod's that's meant.</summary>
     public event Action<bool>? UndoPressed;
+
+    /// <summary>Escape was pressed with nothing typed to put back: for a page that has somewhere else for the keys to go.</summary>
+    public event Action? Done;
 
     /// <summary>Something's to be said of what was just done.</summary>
     public event Action<string>? Said;
@@ -138,9 +144,11 @@ public partial class FormView : VBoxContainer
     // ---- Showing ---------------------------------------------------------------------------------------------------------
 
     /// <summary>Shows a record, as it was left if it's been shown before, or the one that's shown as it is now.</summary>
-    public void Show(ModSession session, RecordId record)
+    /// <param name="part">For a part of the record, a node of a script say, where it is.</param>
+    public void Show(ModSession session, RecordId record, FieldPath? part = null)
     {
-        if (_now is { } was && _shown == record && was.Rows.Form.Session == session)
+        var shows = (record, part?.Text);
+        if (_now is { } was && _shown == shows && was.Rows.Form.Session == session)
         {
             Refresh();
             return;
@@ -150,12 +158,13 @@ public partial class FormView : VBoxContainer
             CommitTyping();
             _now.Scroll = _scroll.ScrollVertical;
         }
-        if (!_kept.TryGetValue(record, out _now) || _now.Rows.Form.Session != session)
+        if (!_kept.TryGetValue(shows, out _now) || _now.Rows.Form.Session != session)
         {
-            _kept[record] = _now = new Kept(new FormRows(new RecordForm(session, record)) { ShowsAll = _all.ButtonPressed, Layout = Layout });
+            var form = part is null ? new RecordForm(session, record) : new RecordForm(session, record, part);
+            _kept[shows] = _now = new Kept(new FormRows(form) { ShowsAll = _all.ButtonPressed, Layout = Layout, Without = Without });
             _now.Rows.OpenSome();
         }
-        _shown = record;
+        _shown = shows;
         _search.Text = _now.Rows.Search;
         _all.SetPressedNoSignal(_now.Rows.ShowsAll);
         // What leaving a field does isn't for one that's going with its record.
@@ -168,7 +177,7 @@ public partial class FormView : VBoxContainer
         Scroll(_now.Scroll);
     }
 
-    private RecordId? _shown;
+    private (RecordId Record, string? Part)? _shown;
 
     /// <summary>Shows the record as it is now, with what's typed, folded out and focused left as it was.</summary>
     public void Refresh()
@@ -292,7 +301,7 @@ public partial class FormView : VBoxContainer
                 there.Add(focused.Key);
             if (_dragged is { } dragged)
                 there.Add(dragged.Element.Text);
-            if (_list is { } list && IsInstanceValid(list) && _views.FirstOrDefault(v => v.Value.IsAncestorOf(list)).Key is { } under)
+            if (_picks?.Up is { } list && _views.FirstOrDefault(v => v.Value.IsAncestorOf(list)).Key is { } under)
                 there.Add(under);
             foreach (var (key, view) in _views.Where(v => !there.Contains(v.Key)).ToList())
             {
@@ -369,7 +378,7 @@ public partial class FormView : VBoxContainer
     /// <summary>An image small enough for a row, or null for one no plugin has.</summary>
     public Texture2D? Small(RecordId image) => Picture(image, 20);
 
-    private Texture2D? Picture(RecordId image, int height)
+    public Texture2D? Picture(RecordId image, int height)
     {
         if (Form.Session.Plugins.FindAsset(image, "png") is not { } file)
             return null;
@@ -551,6 +560,8 @@ public partial class FormView : VBoxContainer
         switch (key.Keycode)
         {
             case Key.Escape:
+                if (!editor.IsTyping)
+                    Done?.Invoke();
                 editor.PutBack();
                 Refresh();
                 break;
@@ -922,76 +933,20 @@ public partial class FormView : VBoxContainer
             WithLink(type, null, under, then);
     }
 
-    private void OfferKinds(FieldType type, Control under, string? current, Action<string?, LinkPick?> then)
-    {
-        var items = Form.KindsFor(type).Select(k => new PickItem(k.Value, k.Label, k.Description ?? "")).ToList();
-        Offer(new PickOffer("What kind", text => WordEditor.Match(items, text), kind => WithLink(type, kind, under, then)) { Current = current }, under, "");
-    }
+    private void OfferKinds(FieldType type, Control under, string? current, Action<string?, LinkPick?> then) => Picks.Kind(type, under, current, (kind, link) => then(kind, link));
 
-    private void WithLink(FieldType type, string? kind, Control under, Action<string?, LinkPick?> then)
-    {
-        if (type.Kind == FieldKind.Object && FormEdits.AsksFirst(type, kind) is { Targets: { } targets })
-            PickLink(targets, under, pick => then(kind, pick), "", null, null);
-        else
-            then(kind, null);
-    }
+    private void WithLink(FieldType type, string? kind, Control under, Action<string?, LinkPick?> then) => Picks.WithLink(type, kind, under, then);
 
-    private (PluginCatalog? Of, string Types, RecordId Near, LinkSearch? Search) _links;
+    private RecordPicks? _picks;
 
-    /// <summary>Offers the records a link may name, and to make one.</summary>
-    /// <param name="cleared">What picking none does, or null where there has to be one.</param>
-    /// <param name="isTaken">Which can't be picked, as they're there already.</param>
-    /// <param name="left">What's done once the list is left, for one that stays up to pick several from; null for one that goes as one's picked.</param>
-    internal void PickLink(IReadOnlyList<string> types, Control under, Action<LinkPick> picked, string typed, string? current, Action? cleared, Func<RecordId, bool>? isTaken = null, Action? left = null)
-    {
-        var session = Form.Session;
-        var (key, near) = (string.Join(' ', types), Form.Record);
-        // Kept while the records are as they are, as one for thousands of scenes takes a moment to make.
-        if (_links.Of != session.Catalog || _links.Types != key || _links.Near != near)
-            _links = (session.Catalog, key, near, new LinkSearch(session.Catalog, types, near));
-        var search = _links.Search!;
-        // What has no name to go by is best seen.
-        var isModels = types.All(t => t is RecordTypes.Scene or RecordTypes.Actor);
-        var makes = types.FirstOrDefault(t => RecordTypes.TryInfo(t) is { Class: not null, Singleton: false });
-        Offer(new PickOffer($"Find {FieldWords.Either(types)} by name, text or ID", text =>
-        {
-            var found = search.Find(text, PickList.Most(text), out var count);
-            return ([.. found.Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail, isModels ? c.Id : RecordNames.PictureOf(session.Catalog, c.Id), isTaken?.Invoke(c.Id) == true))], count);
-        }, id => picked(RecordId.Parse(id)))
-        {
-            Current = string.IsNullOrEmpty(current) ? null : current,
-            Cleared = cleared,
-            Left = left,
-            Make = makes is null || session.Mod is not { } mod ? null : new MakeOffer(FieldWords.TypeName(makes), $"{mod.Id}:{makes}/", name => RecordNames.KeyFor(session.Plugins, mod.Id, makes, name), (name, id, from) =>
-            {
-                if (RecordId.TryParse($"{mod.Id}:{makes}/{id}", out var made, out var error))
-                    picked(new LinkPick(made, name, from is not null && RecordId.TryParse(from, out var original) && original.Type == makes ? original : null));
-                else
-                    Said?.Invoke(id.Length == 0 ? "A new record needs an ID, of letters and digits." : $"{id} can't be a record's ID: {error}");
-            }),
-        }, under, typed, isModels);
-    }
+    private RecordPicks Picks => _picks ??= new RecordPicks(() => Form, id => Picture(id, 112), text => Said?.Invoke(text));
 
-    /// <summary>
-    /// Opens a list to pick from under a control, once whatever led to it is over: the list before it going away, or the click. Where it was opened from has the keys again once it's gone.
-    /// </summary>
-    /// <param name="isModels">Whether what it offers is scenes or actors, to show each.</param>
-    internal void Offer(PickOffer offer, Control under, string typed, bool isModels = false) =>
-        Callable.From(() =>
-        {
-            // Someone typing on the field goes on typing in the list.
-            if (_list is { } open && IsInstanceValid(open) && open.Visible && open.GetParent() == under)
-            {
-                open.Type(typed);
-                return;
-            }
-            if (!IsInstanceValid(under) || !under.IsInsideTree())
-                return;
-            _list = new PickList(offer, id => Picture(id, 112)) { Models = isModels ? Form.Session.Plugins : null };
-            _list.Open(under, typed);
-        }).CallDeferred();
+    /// <inheritdoc cref="RecordPicks.Link"/>
+    internal void PickLink(IReadOnlyList<string> types, Control under, Action<LinkPick> picked, string typed, string? current, Action? cleared, Func<RecordId, bool>? isTaken = null, Action? left = null) =>
+        Picks.Link(types, under, picked, typed, current, cleared, isTaken, left);
 
-    private PickList? _list;
+    /// <inheritdoc cref="RecordPicks.Offer"/>
+    internal void Offer(PickOffer offer, Control under, string typed, bool isModels = false) => Picks.Offer(offer, under, typed, isModels);
 
     public override void _Notification(int what)
     {

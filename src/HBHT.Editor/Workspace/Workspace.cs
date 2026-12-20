@@ -89,6 +89,8 @@ public partial class Workspace : MarginContainer
     /// <summary>Makes what's being typed in a form, in any window, the record's, as leaving the field would: before anything that goes by what the records are, such as saving.</summary>
     public void CommitTyping()
     {
+        foreach (var script in _views.Values.Where(v => v.IsInSight).SelectMany(Nodes.FindAll<ScriptView>).ToList())
+            script.CommitTyping();
         foreach (var form in _views.Values.Where(v => v.IsInSight).SelectMany(Nodes.FindAll<FormView>).ToList())
             form.CommitTyping();
     }
@@ -145,18 +147,20 @@ public partial class Workspace : MarginContainer
         }).CallDeferred();
     }
 
-    /// <summary>Opens a record at a field, by its setter path in it (a map object's chunk's), on the page in front where that has it, as a map has its picked object's, and else on its fields'.</summary>
+    /// <summary>Opens a record at a field, by its setter path in it (a map object's chunk's), on the page in front where that has it, as a map has its picked object's, on a script's page, and else on its fields'.</summary>
     public async Task OpenAt(RecordId record, string path)
     {
         // An object that the mod has taken out of its chunk is told of by the chunk.
         if (record.Type == RecordTypes.MapObject && !IsThere(record))
             record = PlaceOf(record);
-        await Open(record, page: PageSlot.Fields);
+        // A script's lines are gone to where they're written, but for one the mod takes out, which only its fields have.
+        var at = State is { } state && ScriptView.Has(state.Session, record, path) ? PageSlot.Preview : PageSlot.Fields;
+        await Open(record, page: at);
         if (Active is not { } tab || tab.Record != record)
             return;
-        if (tab.PageAt != PageSlot.Fields && !(tab.PageAt == PageSlot.Preview && record.Type == RecordTypes.MapObject && tab.Page is MapPage))
+        if (tab.PageAt != at && !(tab.PageAt == PageSlot.Preview && record.Type == RecordTypes.MapObject && tab.Page is MapPage))
         {
-            tab.PageAt = PageSlot.Fields;
+            tab.PageAt = at;
             await tab.Shown;
         }
         // Once the double-click that came here is over, as its end gives the keys to what it was on.

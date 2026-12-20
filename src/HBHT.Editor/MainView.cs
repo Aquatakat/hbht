@@ -151,7 +151,7 @@ public partial class MainView : Control
     public void LoadSave(string path) => _state?.Game?.LoadSave(path);
 
     /// <summary>Plays the script on the preview, if it's showing one, for a number of moves (<c>--play</c>).</summary>
-    public void PlayScript(int moves) => Page<GraphPage>()?.Script?.Play(moves);
+    public void PlayScript(int moves) => Page<GraphPage>()?.Script?.PlayFromStart(moves);
 
     /// <summary>
     /// Sets how the preview's UI screen is shown, if it has one: a script's conversation box or the
@@ -159,7 +159,7 @@ public partial class MainView : Control
     /// </summary>
     public void SetUiScreen(int? zoom, HBHT.Core.Ui.UiFilter? filter, bool? wide, int? lines)
     {
-        Page<GraphPage>()?.Script?.SetScreen(zoom, filter, wide, lines);
+        Page<GraphPage>()?.Script?.ScreenOptions.Set(zoom, filter, wide, lines);
         foreach (var window in MenuWindows)
             window.SetScreen(zoom, filter, wide, lines);
     }

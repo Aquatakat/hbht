@@ -115,27 +115,33 @@ public partial class MapPage : RecordPage
     }
 }
 
-/// <summary>A script's graph and player (<see cref="ScriptPanel"/>).</summary>
+/// <summary>A script to read, write and play (<see cref="ScriptView"/>).</summary>
 public partial class GraphPage : RecordPage
 {
-    /// <summary>The script's panel, which is made again each time it's shown.</summary>
-    public ScriptPanel? Script { get; private set; }
+    public ScriptView? Script { get; private set; }
 
-    /// <summary>One that's been played goes on in a game that an edit replaces, so it starts again then, whatever the edit was.</summary>
-    public override bool Stays => Script?.HasPlayed != true && base.Stays;
+    /// <summary>Never, as it's quick, and shows what other records say: who speaks, what flags are called, and what's wrong.</summary>
+    public override bool Stays => false;
 
-    public override bool Follows(GameEvent happened) => happened == GameEvent.Replaced;
+    /// <summary>What's wrong with a record may be found only as the rest is checked, behind the edit.</summary>
+    public override bool IsOfTheAtlas => true;
+
+    /// <summary>Another game has another party and other flags, so what was being played stops.</summary>
+    public override bool Follows(GameEvent happened)
+    {
+        if (happened == GameEvent.Replaced)
+            Script?.Player.Show(State.Catalog, State.Game, null);
+        return happened == GameEvent.Replaced;
+    }
+
+    /// <inheritdoc/>
+    public override void PointAt(string path) => Script?.PointAt(path);
 
     public override Task ShowAsync(Showing showing)
     {
-        var view = showing.Again ? Script?.View : null;
-        var made = Look(() => new ScriptPanel(showing.Catalog, State.Game, showing.Plugins.Get<ScriptRecord>(showing.Record), id => Tab.Open(id)) { View = view });
-        if (Script is { } old)
-        {
-            RemoveChild(old);
-            old.QueueFree();
-        }
-        AddChild(Script = made);
+        if (Script is null)
+            AddChild(Script = new ScriptView(Tab));
+        Script.Show(showing.Record);
         return Task.CompletedTask;
     }
 }
