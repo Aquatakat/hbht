@@ -118,7 +118,9 @@ public partial class ChangesView : VBoxContainer
         _words ??= new ValueWords(_session!.Catalog);
         var type = change.Id.Type;
         var row = Row(root, change.Kind, $"{RecordTab.TitleOf(_session!.Catalog, change.Id)}  ({change.Id})", own ? "" : $"{change.Fields.Count:N0} {(change.Fields.Count == 1 ? "change" : "changes")}",
-            own ? "a record of the mod's own" : "");
+            type == RecordTypes.Lua ? "a Lua file of the mod's own" : own ? "a record of the mod's own" : "");
+        if (type == RecordTypes.Lua)
+            row.SetTooltipText(2, _session.Catalog.Find(change.Id)?.Summary ?? "");
         if (!own && change.Fields.Count == 0)
             row.SetText(2, "a patch that says only what's so without it");
         _about[row] = (change, null);

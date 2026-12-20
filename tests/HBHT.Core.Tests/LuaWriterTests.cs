@@ -90,6 +90,7 @@ public sealed class LuaWriterTests : LuaModTest
         Assert.Equal(["e", "onKill"], all.Take(2));
         Assert.Superset(new HashSet<string> { "flag", "party", "character", "message", "world", "battle", "string", "table", "math", "bit32" }, all.ToHashSet());
         Assert.Contains("Maren's Bow", Offered("local x = 'maren|'", asked: true));
+        Assert.Equal(["nil"], Offered("local x = nil|", asked: true));
     }
 
     [Fact]

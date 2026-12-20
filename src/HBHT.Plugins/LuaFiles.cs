@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 
+using HBHT.Plugins.Forms;
+
 using Lua;
 using Lua.Runtime;
 
@@ -118,7 +120,9 @@ public sealed partial class LuaFiles(PluginSet set)
         }
         catch (Exception e) when (e is LuaCompileException or LuaParseException)
         {
-            return new LuaFile(name, pluginId, chunk, null, Message(e));
+            // In the words the editor has for it, at the place it's put right.
+            var said = LuaSource.Of(source) is var read && LuaSyntax.Wrong(read) is var (at, _, why) ? $"{chunk}:{read.LineOf(at)}: {why}" : Message(e);
+            return new LuaFile(name, pluginId, chunk, null, said);
         }
     }
 

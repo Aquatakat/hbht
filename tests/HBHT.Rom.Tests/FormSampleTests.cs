@@ -144,7 +144,7 @@ public sealed class FormSampleTests(Na10Import fixture)
         bounty.Add("Flag is set", "Showed Maren her bow", "If");
         bounty.Add("Call Lua", null, "Do");
         bounty.Type("sample:bounty.lua", "Do", "0", "File");
-        bounty.Type("onKill", "Do", "0", "Handler");
+        bounty.Type("onKill", "Do", "0", "Function");
         bounty.Add(null, "Maren paid a bounty", "Do", "0", "Writes");
         Assert.Equal("Call Lua: onKill, in sample:bounty.lua", bounty.Form.Words.Of(bounty.At("Do", "0").Value, bounty.At("Do", "0").Type!));
 

@@ -36,6 +36,7 @@ A record ID is a string:
 | Borg assets | `Borg_List` index, as `0x` plus 4 uppercase hex digits | `aidyn:script/0x0B12` |
 | Chunks | The map set's number, then the original's name for the cell. A cell with a row outside A–Z is `<row>_<column>` | `aidyn:chunk/8/C05`, `aidyn:chunk/0/0_13` |
 | Nested records | The parent's key, then the index within it | `aidyn:mapobject/8/C05/17` |
+| A plugin's Lua files, in any namespace | The file's path in its `lua/` folder, for the tools that list and open files. A record names one the way its op does ([lua](../systems/lua.md#the-file-as-an-entry)) | `aidyn:lua/shadow-merge.lua`, `mymod:lua/quests/hunt.lua` |
 | Closed lists the original numbers (schools, elements, weapon skills, animation requests, aspects) | The original's number, in decimal | `aidyn:school/5` |
 
 **A map object is keyed by its chunk, then its key in the chunk**, in any namespace: a decimal for the base's objects and a chunk definer's, or, for an object a plugin adds to another's chunk, a name in the adding plugin's namespace (`aidyn:mapobject/8/C05/mymod:shrine`). So two plugins' objects can't collide with each other or with a number the chunk's definer takes later ([plugins](../systems/plugins.md#positional-lists), [maps](../formats/maps.md#a-mods-objects-in-a-base-chunk)).

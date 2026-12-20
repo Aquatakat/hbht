@@ -210,6 +210,14 @@ public sealed class EditorGame
         SaveFile.Write(path, Game.Save());
     }
 
+    /// <summary>Goes on from what became of a copy of it that something was tried on, on <paramref name="page"/>. The copy is done with: it's loaded again, as it was made ready for the trial.</summary>
+    public void GoOnFrom(GameState tried, Node page)
+    {
+        Game = GameState.Load(_plugins, tried.Save() with { Plugins = [] });
+        Sky = SkyOver(Game);
+        Edited(page);
+    }
+
     /// <summary>Puts the party back as it was loaded.</summary>
     public void ResetParty() => Game.LoadParty(_loadedParty);
 

@@ -123,7 +123,7 @@ public partial class RecordList : VBoxContainer
     {
         var menu = new PopupMenu();
         menu.AddItem("Open beside", 0);
-        if (RecordTypes.TryInfo(id.Type) is { Class: not null, Singleton: false })
+        if (RecordTypes.TryInfo(id.Type) is { Class: not null, Singleton: false } || id.Type == RecordTypes.Lua)
             menu.AddItem("New, as a copy of this…", 1);
         menu.AddItem("Copy its ID", 2);
         menu.IdPressed += pick =>

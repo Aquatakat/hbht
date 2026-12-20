@@ -27,6 +27,7 @@ public partial class FieldsPage : RecordPage
     {
         _form = form;
         _form.Opened += id => Tab.Open(id, id.Type is RecordTypes.Chunk or RecordTypes.MapObject ? PageSlot.Preview : PageSlot.Fields);
+        _form.OpenedAt += (file, function) => Tab.OpenAt(file, function);
         _form.ModWanted += isNew => Tab.Press(isNew ? ModBar.Command.New : ModBar.Command.Open);
         _form.UndoPressed += undo => Tab.PressUndo(undo);
         _form.Said += text => Tab.Say(text);

@@ -59,6 +59,7 @@ public partial class MainView : Control
         Workspace.Said += Say;
         Workspace.UndoPressed += undo => Choose(undo ? ModBar.Command.Undo : ModBar.Command.Redo);
         Workspace.CommandPressed += Choose;
+        Workspace.CopyLuaPressed += file => NewLua(file);
         Workspace.KeyPressed += key => _bar.Press(key);
         _dock.Closed += () => OpenPanel(null);
         _dock.Problems.Opened += (id, path) => _ = Report(path is null ? Workspace.Open(id) : Workspace.OpenAt(id, path));

@@ -7,7 +7,7 @@ namespace HBHT.Plugins.Forms;
 /// <param name="Op">Where the op is in the record.</param>
 /// <param name="Json">The op, the plugins' own: read it, don't change it.</param>
 /// <param name="Place">What it runs as: a trigger's effect or condition, or a node's setup, condition or effect.</param>
-/// <param name="Event">The event that the trigger it's in is on, or null in a script.</param>
+/// <param name="Event">The event that the trigger it's in is on, or null in a script, or where there's none yet.</param>
 /// <param name="Node">The node it's in, by its key, or null in a trigger.</param>
 public sealed record LuaCaller(RecordId Record, FieldPath Op, JsonObject Json, OpUse Place, string? Event, string? Node)
 {
@@ -28,7 +28,7 @@ public sealed record LuaCaller(RecordId Record, FieldPath Op, JsonObject Json, O
     private IReadOnlyList<RecordId> Ids(string field) => Json[field] is JsonArray ids ? [.. ids.Select(i => RecordId.TryParse(i?.ToString(), out var id) ? id : (RecordId?)null).OfType<RecordId>()] : [];
 
     /// <summary>The op as the game has it, or null for one that can't be read.</summary>
-    public ScriptOp.Lua? Read(PluginSet plugins)
+    public ScriptOp.Lua? Read()
     {
         try
         {
@@ -52,7 +52,7 @@ public sealed record LuaCaller(RecordId Record, FieldPath Op, JsonObject Json, O
     {
         if (RecordTypes.ClassOf(record.Type) is not { } type || plugins.GetJson(record) is not { } json)
             return [];
-        var on = json["on"] is JsonValue value && value.TryGetValue(out string? name) ? name : null;
+        var on = json["on"] is JsonValue value && value.TryGetValue(out string? name) && name.Length > 0 ? name : null;
         return Within(json, FieldType.Of(type), FieldPath.Root, null);
 
         IEnumerable<LuaCaller> Within(JsonNode? at, FieldType of, FieldPath path, string? node)
@@ -87,6 +87,8 @@ public sealed record LuaCaller(RecordId Record, FieldPath Op, JsonObject Json, O
     {
         var name = RecordNames.Of(catalog, Record);
         var when = (Event is null ? null : TriggerEvents.Of(Event)?.Label ?? Event) is { } label ? char.ToLowerInvariant(label[0]) + label[1..] : null;
-        return (Place & OpUse.Condition) != 0 ? $"a condition of {name}{(when is null ? "" : $", as {when}")}" : when is not null ? $"{name}, as {when}" : $"{name}, node {Node}{((Place & OpUse.Setup) != 0 ? ", setting it up" : "")}";
+        // A trigger that has no event yet has nothing to say of when.
+        var node = Node is null ? "" : $", node {Node}{((Place & OpUse.Setup) != 0 ? ", setting it up" : "")}";
+        return $"{((Place & OpUse.Condition) != 0 ? "a condition of " : "")}{name}{(when is null ? node : $", as {when}")}";
     }
 }

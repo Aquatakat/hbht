@@ -9,7 +9,7 @@ namespace HBHT.Editor;
 /// <summary>Which kind of page previews a record.</summary>
 public static class PreviewKinds
 {
-    private static readonly PageKind Model = new(() => new ModelPage()), Map = new(() => new MapPage()), Script = new(() => new GraphPage()), Panel = new(() => new PanelPage());
+    private static readonly PageKind Model = new(() => new ModelPage()), Map = new(() => new MapPage()), Script = new(() => new GraphPage()), Lua = new(() => new LuaPage()), Panel = new(() => new PanelPage());
 
     public static PageKind For(EditorState state, RecordId id) => id.Type switch
     {
@@ -18,6 +18,7 @@ public static class PreviewKinds
         RecordTypes.MapObject when ChunkPlace.Of(state.Plugins, ChunkRecord.ChunkOf(id)) is not null => Map,
         // One that the game can't read yet, as while a step of it is half made, is there to be written all the same.
         RecordTypes.Script when state.Plugins.GetJson(id) is not null => Script,
+        RecordTypes.Lua => Lua,
         RecordTypes.Actor when ModelPage.SceneOf(state.Plugins, id) is not null => Model,
         _ when state.Catalog.Find(id)?.Asset("glb") is not null => Model,
         _ => Panel,

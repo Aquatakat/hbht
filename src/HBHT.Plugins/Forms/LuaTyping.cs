@@ -39,6 +39,9 @@ public static class LuaTyping
         if (isInside || last.Start < source.LineStart(at) || !Opens(source, last, out var closer))
             return ("\n" + blank, blank.Length + 1);
         var inner = "\n" + blank + StepOf(text);
+        // What closes a bracket goes on a line of its own.
+        if (last.Value is "{" or "(" && at < text.Length && text[at] == (last.Value == "{" ? '}' : ')'))
+            return ($"{inner}\n{blank}", inner.Length);
         var rest = text.AsSpan(at);
         var isLast = (rest.IndexOf('\n') is >= 0 and var end ? rest[..end] : rest).IsWhiteSpace();
         return closer.Length > 0 && isLast && Lacks(source, closer) ? ($"{inner}\n{blank}{closer}", inner.Length) : (inner, inner.Length);

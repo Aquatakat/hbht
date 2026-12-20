@@ -2,7 +2,7 @@
 
 ADR 0008's fourth layer: a plugin's Lua, for what records, triggers and the engine's features can't say. A handler is a function in a plugin's `lua/` folder that a `lua` op calls. It runs to completion inside the headless core, in a sandbox and within a budget, and changes the game only through the ops a trigger runs. Lua is for what triggers can't say: the base plugin has one handler, what Alaron gains as the Shadow merges with him, and its other one-offs are triggers ([below](#the-base-plugin)).
 
-`LuaHost`, `LuaSandbox` and `LuaPattern` in `HBHT.Core.Lua`; `LuaFiles` in `HBHT.Plugins`, which compiles the files; `ScriptOp.Lua` in `HBHT.Plugins.Records`. The interpreter is [Lua-CSharp](https://github.com/nuskey8/Lua-CSharp) 0.5.8 (NuGet `LuaCSharp`, MIT, Lua 5.2, pure IL), pinned exactly in `HBHT.Plugins.csproj`. The research behind that choice is the gitignored `out/reports/lua-s0-interpreter.md`, with its spike beside it.
+`LuaHost`, `LuaSandbox` and `LuaPattern` in `HBHT.Core.Lua`; `LuaFiles` in `HBHT.Plugins`, which compiles the files; `ScriptOp.Lua` in `HBHT.Plugins.Records`. What helps someone write one, for the editor and the command line, is `LuaApi`, `LuaCheck` and `LuaWriter` beside the host and `LuaSource` and what's round it in `HBHT.Plugins.Forms` ([editor](editor.md#lua)), and `Trial` in `HBHT.Core.Events` [tries one](#trying-a-handler). The interpreter is [Lua-CSharp](https://github.com/nuskey8/Lua-CSharp) 0.5.8 (NuGet `LuaCSharp`, MIT, Lua 5.2, pure IL), pinned exactly in `HBHT.Plugins.csproj`. The research behind that choice is the gitignored `out/reports/lua-s0-interpreter.md`, with its spike beside it.
 
 ## The op
 
@@ -19,6 +19,12 @@ It runs **anywhere an op can**: a trigger's `do` and `if`, and a script node's s
 - **On an event, a handler hangs on a trigger.** A trigger on the event, with conditions and a `lua` op in its `do`, is the one way. Its `on`, `subject`, `if`, `priority` and `disabled` work as for any trigger ([events](events.md)), so there's no second registry with its own ordering. Nothing was found that the trigger route can't carry.
 - **As a condition**, the handler's return is the value. True is 1, false and nil are 0, a whole number is itself, and anything else is a problem that reads as 0. An If takes its first link at exactly 1, a Case its links' ranges, and a trigger's `if` holds at 1 or in `between`.
 - **In a script**, `ScriptRunner.RunLua` runs it for setup, condition and effect alike. The runner is given the game's host by `GameState.RunScript`. With none, as for the playthrough's `ScriptWays` walking a script's ways, the op does nothing, and as a condition the probe reads it as 0, as it does any check it can't read.
+
+### The file as an entry
+
+A file is an entry of the catalog (`PluginCatalog`) beside the records and assets, with the ID `sample:lua/bounty.lua` (`RecordTypes.Lua`, keyed by its path, `LuaFiles.IdOf` and `NameOf`). So a list, a search, a tab, what calls it (`ReferencesTo`, from the ops' `file`) and a session's change have it as they have a record, with no second kind of thing to carry. Nothing in a record is spelt so: an op's `file` is `sample:bounty.lua`.
+
+A file that doesn't compile is a problem of each op that calls it, in a writer's words and at the place it's put right rather than the interpreter's (`LuaSyntax`): an `if` with no `end` comes out of the interpreter as a function with none, at the file's end.
 
 ## How a call runs
 
@@ -53,7 +59,7 @@ Reading these isn't touching a record, and needs no declaration. `outcome` on `b
 
 ## The API
 
-The handler's environment has six tables besides the libraries. Each write is the op of the same name, so a trigger's author can read it. `character`'s functions are [below](#characters), and the battle's ops after them.
+The handler's environment has six tables besides the libraries. Each write is the op of the same name, so a trigger's author can read it. `LuaApi` describes every one, and the libraries' functions, for whoever writes a handler: its arguments, which of them are records and of what types, whether the op has to declare them, and what numbers it takes. A test holds it to what the host and the sandbox have, so one that's added there is asked for there too, and the editor needs nothing more. `character`'s functions are [below](#characters), and the battle's ops after them.
 
 | Function | Op | |
 | --- | --- | --- |
@@ -151,8 +157,18 @@ ADR 0008 has a handler declare the IDs it touches, so the quest atlas sees what 
 It's on the op rather than the trigger or a file per plugin. That way each place that calls a handler says what it does there, the atlas puts the use on the trigger or script node that runs it, and a patch that adds a `lua` op to a base record brings its declaration with it.
 
 - **As it runs**, touching a record not declared is a Lua error that blames the plugin, and the handler changes nothing (`LuaHost.Id`). The check is by the op's lists, and each function names the kind it wants.
-- **Before play**, `PluginSet.Validate` holds the lists to `[RefersTo(Flag, Item, Entity)]`, so a declared ID must be a flag, item or entity some plugin has. It finds the file and compiles it, and refuses a handler that isn't a name and a `between` outside a condition (`RecordRules.LuaRules`). Each problem blames the plugin that wrote the op. It doesn't read the code to find IDs the lists leave out; the run does.
+- **Before play**, `PluginSet.Validate` holds the lists to `[RefersTo(Flag, Item, Entity)]`, so a declared ID must be a flag, item or entity some plugin has. It finds the file and compiles it, and refuses a handler that isn't a name and a `between` outside a condition (`RecordRules.LuaRules`). Each problem blames the plugin that wrote the op. It doesn't read the code to find IDs the lists leave out; the run does, and before it the editor and `hbht-cli mod check`, where it can be seen which they are ([editor](editor.md#lua)).
 - **The atlas** (`QuestIndex`) adds a use for each declared flag, `FlagRole.Lua`, and for the held and region flags of a key item in `writes`, which the handler may give or take; other items and entities it passes over. A read is `Read`, a write `Set`, and `At` is the script node.
+
+## Trying a handler
+
+`Trial` (`HBHT.Core.Events`) tries one trigger by itself, or one node's Lua, on a game that's handed to it, and says what came of it: what didn't hold of its conditions, each handler that ran with the ops it asked for in words, what it printed, its problem and the line of it, and how much of its budget it took, the messages shown, and what's changed in the game (`GameMoment`). The editor's Lua page and `hbht-cli mod fire` are both over it.
+
+- **The event is fired as the game fires it,** through `Triggers`, with only that trigger there, so what comes of it is its own. The conditions are asked first, so that one that wouldn't go off can be told why, and run all the same.
+- **An event inside a battle is fired inside one,** begun for it with the game's party, in the first arena there is, against whoever it's about (`Battle.Stage` makes it what it is as the event comes about: the round, who has fallen, the blow about to land, the enemy joining). So a handler finds the sheets it reads, and what it asks of the battle is done to it.
+- **What the event is about** (`TrialFacts`) is filled in by `Trial.Sensible`: what the trigger's conditions ask for, then whom its handlers' files name, the first in the file, then the mod's own records, then any.
+- **It changes the game,** so it's handed a copy: the editor's game saved and loaded again, or a new one. That copy has the one trigger and no others, so a game to go on with is loaded again from it.
+- `LuaHost.Watch` tells of each handler as it has run. `LuaResult.Used` is counted a thousand instructions at a time, as the hook is, so a small handler's is "under 1,000".
 
 ## The sandbox
 
@@ -171,7 +187,7 @@ It's on the op rather than the trigger or a file per plugin. That way each place
 - **Read-only**: a proxy's `__newindex` refuses, its metatable is hidden (so `setmetatable` refuses), `rawset` refuses a proxy, and `__pairs` walks the library without handing out the table. The string metatable is hidden too, and its `__index` is the string library as allowed, so `('x'):find(...)` reaches the budgeted `find` and nothing else.
 - **`math.random`** draws on the game's **Lua stream** (`RandomStreams.Lua`), the port's own, which a save keeps (`SaveRandom.Lua`) and a new game starts from the boot seed. A mod's handler can't shift the combat, loot, weather or wandering, and a mod with no handler leaves the stream where it was. With no argument it gives `next / 2³²`, from 0 up to 1. With bounds it gives the original's `Random::Range` over them (`RandomExtensions.Range`), and two draws for a span past 32 bits.
 - **`tostring`** names a table or function by the order the call first asked for it, `table: 1`, where the interpreter's prints a hash code that changes from run to run. A `__tostring` is honoured. `string.format('%s', t)` and the interpreter's own messages still give the hash code, and an error raised with a table is reported as `it raised a table as its error` for that reason.
-- **`print`** joins its arguments by `tostring` with tabs and hands the line to `LuaHost.Output`, which nothing sets in the game yet ([what's left](#whats-left)). Nothing it writes is game state.
+- **`print`** joins its arguments by `tostring` with tabs and hands the line to `LuaHost.Output`, which a [trial](#trying-a-handler) shows and nothing sets in the game yet ([what's left](#whats-left)). Nothing it writes is game state.
 
 ## The budget
 
@@ -245,5 +261,5 @@ The port's, not the original's (it has no Lua), and the user's to revisit:
 - **A spell's `lua` effect** (`LuaEffect`, [magic](magic.md)) still loads and does nothing. It needs the battle API's targets first.
 - **Ops that take over** (`cinematic.play`, `script.start`, `credits.roll`, `game.over`, `trek.returnTo`) aren't in the API. Carried out in a trigger's `do` loop, they'd take over as a written one does; they wait for a handler that needs one.
 - **A plugin's Lua in more than one file**: there's no `require`. A loader over the plugin's own `lua/` folder, with each module run fresh per call as the file is, is the natural shape.
-- **`print` goes nowhere in the game**: `LuaHost.Output` is for a console the runtime and the editor don't have yet. The editor's script panel could show it.
+- **`print` goes nowhere in the game**: `LuaHost.Output` is for a console the runtime doesn't have yet. Trying a handler shows what it prints; a script that's played in the editor doesn't.
 - **Lua-CSharp's next version** (0.5.9) should bring `LuaTable.Freeze`, which can replace the proxies (and `rawset`'s wrapper), and `NumberFormat`. Read its release notes for changes of meaning before taking it, and run `LuaSandboxTests`, which are the spike's probes.

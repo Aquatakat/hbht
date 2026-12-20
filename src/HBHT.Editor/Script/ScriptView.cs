@@ -157,6 +157,7 @@ public partial class ScriptView : VBoxContainer
         foreach (var form in new[] { _line, _facts })
         {
             form.Opened += id => _tab.Open(id);
+            form.OpenedAt += (file, function) => _tab.OpenAt(file, function);
             form.ModWanted += isNew => _tab.Press(isNew ? ModBar.Command.New : ModBar.Command.Open);
             form.UndoPressed += undo => _tab.PressUndo(undo);
             form.Said += text => _tab.Say(text);
@@ -673,7 +674,11 @@ public partial class ScriptView : VBoxContainer
         _picks.Kind(Conditions, Under(at), null, (kind, link) =>
         {
             (string Test, string Holds) made = default;
-            if (Try(() => (made = _form!.AddTest(at, kind, link)).Holds) && !AskRest(made.Test!, "condition", () => Write(made.Holds!)))
+            if (!Try(() => (made = _form!.AddTest(at, kind, link)).Holds))
+                return;
+            if (kind == "lua")
+                AskForLua(made.Test!, "condition");
+            else if (!AskRest(made.Test!, "condition", () => Write(made.Holds!)))
                 Write(made.Holds!);
         }, OpWords.IsQuestion, Likely(at));
     }
@@ -703,7 +708,9 @@ public partial class ScriptView : VBoxContainer
             if (!Try(() => does = _form!.AddEffect(at, kind, link)) || AskRest(does!, "effect", _canvas.GrabFocus))
                 return;
             // What more there is to say of it, such as how much gold, is beside it.
-            if (_form!.Graph[does!]?.Effect is { } op && FieldType.PropertiesOf(Effects.ConcreteOf(op)).FirstOrDefault(p => op[p.Name] is null && FieldType.Of(p).Kind is not FieldKind.Switch) is { } more)
+            if (kind == "lua")
+                AskForLua(does!, "effect");
+            else if (_form!.Graph[does!]?.Effect is { } op && FieldType.PropertiesOf(Effects.ConcreteOf(op)).FirstOrDefault(p => op[p.Name] is null && FieldType.Of(p).Kind is not FieldKind.Switch) is { } more)
                 Focus(does!, $"effect.{more.Name}");
             else
                 _canvas.GrabFocus();
@@ -867,6 +874,13 @@ public partial class ScriptView : VBoxContainer
         Choose(key, brings: false);
         _tabs.CurrentTab = 0;
         _line.PointAt($"{ScriptForm.PathOf(key)}.{field}");
+    }
+
+    /// <summary>Asks a “Call Lua” that was just added which function it's to call, beside its line.</summary>
+    private void AskForLua(string key, string field)
+    {
+        Focus(key, $"{field}.handler");
+        _line.AskForLua(ScriptForm.PathOf(key).Field(field));
     }
 
     private void Press(string key, CardPiece? piece)

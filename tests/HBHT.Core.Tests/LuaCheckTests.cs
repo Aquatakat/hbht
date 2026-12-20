@@ -150,6 +150,8 @@ public sealed class LuaCheckTests : LuaModTest
     [InlineData("x = 1 // 2", "/", "math.floor")]
     [InlineData("x = a && b", "&", "Write and")]
     [InlineData("x = @", "@", "means nothing in Lua")]
+    [InlineData("function f(e) )\nend", ")", "closes nothing")]
+    [InlineData("f(1, )", ")", "something missing before )")]
     [InlineData("if x then\n  y = 1\n", "if", "This if has no end")]
     [InlineData("while x do\n  do y = 1 end\nend\nend", "end", "one too many")]
     public void WhatDoesntCompileIsToldInAWritersWords(string text, string at, string said)

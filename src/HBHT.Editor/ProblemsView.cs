@@ -21,6 +21,7 @@ public partial class ProblemsView : VBoxContainer
     private readonly Label _check = new();
     private readonly Label _following = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private SessionCheck? _shown, _now;
+    private IReadOnlyList<(RecordId File, int Line, string Message)> _shownLua = [], _lua = [];
 
     public ProblemsView()
     {
@@ -39,7 +40,7 @@ public partial class ProblemsView : VBoxContainer
             if (_problems.GetSelected() is { } row && RecordId.TryParse(row.GetMetadata(0).AsString(), out var id))
             {
                 var path = row.GetMetadata(1).AsString() is { Length: > 0 } at ? at : null;
-                Callable.From(() => Opened?.Invoke(MapObjects.Within(id, path), path)).CallDeferred();
+                Callable.From(() => Opened?.Invoke(id.Type == RecordTypes.Lua ? id : MapObjects.Within(id, path), path)).CallDeferred();
             }
         };
         AddChild(_check);
@@ -51,20 +52,22 @@ public partial class ProblemsView : VBoxContainer
     /// <summary>A problem was double-clicked: its record, or the object of a chunk's that it's in, and the field's setter path in the record, where that's known.</summary>
     public event Action<RecordId, string?>? Opened;
 
-    /// <summary>Shows what's known of the problems, once it's in sight.</summary>
-    public void Show(SessionCheck? check)
+    /// <summary>Shows what's known of the problems, once it's in sight, and what's wrong in the mod's Lua, which the game finds only as that runs.</summary>
+    public void Show(SessionCheck? check, IReadOnlyList<(RecordId File, int Line, string Message)> lua)
     {
-        _now = check;
+        (_now, _lua) = (check, lua);
         CatchUp();
     }
 
     private void CatchUp()
     {
-        if (_now == _shown || !IsVisibleInTree())
+        if (_now == _shown && _lua == _shownLua || !IsVisibleInTree())
             return;
         var check = _shown = _now;
+        _shownLua = _lua;
         var report = check?.Report;
-        _check.Text = check is null ? "" : check.IsWhole ? $"{check}." : $"{check}. {check.Left:N0} records are still to be checked.";
+        var inLua = _lua.Count == 0 ? "" : $"{_lua.Count:N0} {(_lua.Count == 1 ? "mistake" : "mistakes")} in the mod's Lua, which the game may find only as that runs.";
+        _check.Text = check is null ? "" : $"{(check.IsClean && _lua.Count > 0 ? "" : $"{check}. ")}{inLua}{(check.IsWhole ? "" : $" {check.Left:N0} records are still to be checked.")}";
         _problems.Clear();
         _following.Text = report?.DescribeFollowing() ?? "";
         _following.Visible = _following.Text.Length > 0;
@@ -81,10 +84,31 @@ public partial class ProblemsView : VBoxContainer
                 row.SetTooltipText(c, cells[c]);
             }
             row.SetAutowrapMode(3, TextServer.AutowrapMode.WordSmart);
-            row.SetMetadata(0, cells[2]);
-            row.SetMetadata(1, problem switch { RecordProblem r => r.Path, LoadProblem l => l.Path, _ => "" } ?? "");
+            // One with a Lua file is put right in that, at its line.
+            var (about, path) = (cells[2], problem switch { RecordProblem r => r.Path, LoadProblem l => l.Path, _ => "" } ?? "");
+            if (InLua().Match(problem.Message) is { Success: true } lua && LuaFiles.IdOf($"{lua.Groups[1].Value}:{lua.Groups[2].Value}") is { } file)
+                (about, path) = (file.ToString(), lua.Groups[3].Value);
+            row.SetMetadata(0, about);
+            row.SetMetadata(1, path);
+        }
+        foreach (var (file, line, message) in _lua)
+        {
+            var row = _problems.CreateItem(root);
+            string[] cells = [file.Namespace, $"{LuaFiles.Folder}/{file.Key}:{line}", "", message];
+            for (var c = 0; c < cells.Length; c++)
+            {
+                row.SetText(c, cells[c]);
+                row.SetTooltipText(c, c == 3 ? PickList.Wrapped(message) : cells[c]);
+            }
+            row.SetAutowrapMode(3, TextServer.AutowrapMode.WordSmart);
+            row.SetMetadata(0, file.ToString());
+            row.SetMetadata(1, line.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
     }
+
+    // As the interpreter says where something is: sample/lua/bounty.lua:24:
+    [System.Text.RegularExpressions.GeneratedRegex(@"([a-z0-9_]+)/lua/([\w\-/]+\.lua):(\d+):")]
+    private static partial System.Text.RegularExpressions.Regex InLua();
 
     /// <summary>What's wrong, after the path in the record where that's known and the message doesn't say it.</summary>
     private static string Message(PluginProblem problem) =>

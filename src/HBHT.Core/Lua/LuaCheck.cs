@@ -57,6 +57,24 @@ public static partial class LuaCheck
         return new Looking(catalog, source, callers ?? LuaCaller.Of(catalog, file)).Report();
     }
 
+    /// <summary>
+    /// What's wrong in all of the open mod's own Lua that the game finds only as it runs, whether or not its files are open, with the line each is on: none with no mod open. A file that doesn't compile
+    /// and is called is among the session's problems already, as the game refuses the mod for it.
+    /// </summary>
+    public static IReadOnlyList<(RecordId File, int Line, string Message)> OfMod(ModSession session)
+    {
+        var found = new List<(RecordId, int, string)>();
+        foreach (var file in session.Mod is not { } mod ? [] : session.Catalog.Entries.Where(e => e.Id.Type == RecordTypes.Lua && e.Id.Namespace == mod.Id).Select(e => e.Id))
+        {
+            var text = session.Plugins.Lua.SourceOf(file) ?? "";
+            var (callers, source) = (LuaCaller.Of(session.Catalog, file), LuaSource.Of(text));
+            var wrong = Of(session.Catalog, file, text, callers);
+            found.AddRange(wrong.Mistakes.Where(m => !m.StopsAll || callers.Count == 0).Select(m => (file, source.LineOf(m.Start), m.Message)));
+            found.AddRange(wrong.Lacks.Select(l => (file, 1, l.Message)));
+        }
+        return found;
+    }
+
     [GeneratedRegex("^[a-z0-9_]+:[a-z]+/")]
     private static partial Regex LooksLikeId();
 
@@ -297,7 +315,7 @@ public static partial class LuaCheck
                 {
                     // All that it lacks is put right at once, as each change to the op would be a step of its own.
                     Say(touched.At, $"{caller.InWords(catalog)}, has to say that {caller.Handler} {(touched.Writes ? "changes" : "reads")} {RecordNames.Of(catalog, touched.Record)}, or the game stops it here.",
-                        new LuaFix($"Say so in {caller.Record.ShortName}", Caller: caller, Declares: [.. lacking.Select(t => (t.Record, t.Writes)).Distinct()]));
+                        new LuaFix($"Say so in {caller.Record.ShortName}", Caller: caller, Declares: [.. lacking.GroupBy(t => t.Record).Select(t => (t.Key, t.Any(l => l.Writes)))]));
                 }
             }
         }

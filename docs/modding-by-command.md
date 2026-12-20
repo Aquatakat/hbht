@@ -33,7 +33,7 @@ hbht-cli mod help add
    - `set`, `add`, `remove`, `move`, `rename`, `make` and `revert` change one thing, and `place` and `put` put something on the map whole and move it. `run` does many of them, a line each, as one change. Each run of the program takes a second or two to open the game's data, so do together what goes together.
    - Or write the mod's files yourself, with comments, and run `check`.
 3. **Check.** Everything that changes the mod says what's wrong with it afterwards, with the file, the line and the field, and ends with 2 if something is. The game won't start while anything is. While you're partway, what's wrong may only be what isn't made yet.
-4. **See and try.** `talk` plays a conversation as text. `ground`, `near` and `walk` answer for the map. `picture` draws a record as the editor shows it, or a place. `changes` lists all the mod says. `hbht-cli playthrough run --goal flag:my_mod:flag/done --saves <folder>` plays the game by itself from the beginning until the flag is set, which proves a quest can be done.
+4. **See and try.** `talk` plays a conversation as text, and `fire` has a trigger go off by itself, with its Lua, and says what it did. `ground`, `near` and `walk` answer for the map. `picture` draws a record as the editor shows it, or a place. `changes` lists all the mod says. `hbht-cli playthrough run --goal flag:my_mod:flag/done --saves <folder>` plays the game by itself from the beginning until the flag is set, which proves a quest can be done.
 
 Keep output small: `show` takes a path (`nodes[12]`, `weapon`), `--find` picks from a long list, and `find` and `links` take `--type`.
 
@@ -45,7 +45,7 @@ Keep output small: `show` takes a path (`nodes[12]`, `weapon`), `--find` picks f
 - **State is flags.** Make a `flag` for each thing to remember, set it with `flag.set`, and ask with `check.flag`. One with a `journal` adds that entry as it's set. A map object's `visible` takes a flag, so that it's there only while it's set.
 - **A shop** is a `shop` with a `shopkeeper` and a `stock`, opened by the op `shop.open`, whose `keeper` is the shopkeeper. A keeper has one shop. **Training** is `training.open`, and teaches what the trainer's sheet has.
 - **Something in a chest** is a `container` (its `item` or `loot`, an `opened` flag, a `reach`) and a `scene` that's its look, each with the other as its `link`. `place my_mod:item/bow K08 76,48` makes all of it. What's there only by a flag needs the same `visible` on both.
-- **Something that happens** is a `trigger`: `on` an event, `if` conditions, `do` ops. `fields trigger on` lists the events. What ops can't say, a `lua` op can: its handler reads and changes only the records its `reads` and `writes` list.
+- **Something that happens** is a `trigger`: `on` an event, `if` conditions, `do` ops. `fields trigger on` lists the events. What ops can't say, a `lua` op can: `{ "op": "lua", "file": "my_mod:hunt.lua", "handler": "onKill", "writes": ["my_mod:flag/hunted"] }` calls `function onKill(e)` in `lua/hunt.lua`, which reads and changes only the records that `reads` and `writes` list. `mod help lua` has everything a handler can call, `check` says what's wrong in it with its line, and `mod fire my_mod:trigger/kill --set my_mod:flag/met` tries it, inside a battle where the event is one of a battle's.
 
 ## Traps
 

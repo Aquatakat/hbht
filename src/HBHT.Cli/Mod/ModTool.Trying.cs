@@ -180,7 +180,7 @@ internal sealed partial class ModTool
         if (trigger.Disabled)
             _out.WriteLine("  It's disabled, so in the game it never goes off.");
         if (report.Unmet.Count > 0)
-            _out.WriteLine($"  In this game it {(report.WentOff ? "wouldn't" : "doesn't")} go off, as this isn't so: {string.Join("; ", report.Unmet)}.{(anyway ? "" : " --set, --clear, --have and the rest of what it's about can make it so, or --anyway tries it all the same.")}");
+            _out.WriteLine($"  In this game it {(report.WentOff ? "wouldn't" : "doesn't")} go off, as {string.Join(", and ", report.Unmet)}.{(anyway ? "" : " --set, --clear, --have and the rest of what it's about can make it so, or --anyway tries it all the same.")}");
         foreach (var run in report.Ran)
         {
             var used = run.Used < LuaLimits.Slice ? $"under {LuaLimits.Slice:N0}" : $"{run.Used:N0}";

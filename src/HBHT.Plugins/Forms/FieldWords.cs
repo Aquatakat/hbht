@@ -12,7 +12,7 @@ public static partial class FieldWords
     /// <summary>The few that their JSON names would leave unclear or spell wrong. The rest are their names, split into words.</summary>
     private static readonly Dictionary<string, string> Named = new(StringComparer.Ordinal)
     {
-        ["id"] = "ID", ["ai"] = "AI", ["aiSpread"] = "AI spread", ["on"] = "On event",
+        ["id"] = "ID", ["ai"] = "AI", ["aiSpread"] = "AI spread", ["on"] = "On event", ["handler"] = "Function",
         ["mapobject"] = "map object", ["mapset"] = "map set", ["weaponskill"] = "weapon skill", ["containerkind"] = "container kind", ["newgame"] = "new game",
         ["stateflags"] = "state flags", ["lua"] = "Lua file", ["worldmap"] = "world map", ["r"] = "Red", ["g"] = "Green", ["b"] = "Blue", ["a"] = "Solid",
     };

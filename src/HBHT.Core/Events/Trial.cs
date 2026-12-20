@@ -123,7 +123,7 @@ public static partial class Trial
                 unmet.Add($"it's only for {RecordNames.Of(catalog, about)}");
             game.UseTriggers(new Triggers([trigger with { Disabled = false }]));
             RecordId? subject = stage is not null ? stage.Value.Subject : facts.Subject;
-            unmet.AddRange(Triggers.Unmet(game, trigger, trigger.On, subject, with, text, stage?.Battle, stage?.About).Select(c => Words(catalog, c)));
+            unmet.AddRange(Triggers.Unmet(game, trigger, trigger.On, subject, with, text, stage?.Battle, stage?.About).Select(c => Why(catalog, c)));
             if (unmet.Count > 0 && !anyway)
                 return (false, unmet, null);
             game.UseTriggers(new Triggers([trigger with { Disabled = false, Subject = null, If = null }]));
@@ -179,6 +179,22 @@ public static partial class Trial
     }
 
     private static Dictionary<Combatant, int> Fighting(Battle? battle) => battle?.Combatants.ToDictionary(c => c, c => c.Sheet.Hp) ?? [];
+
+    /// <summary>Why a condition doesn't hold: "Maren asked for her bow isn't set".</summary>
+    private static string Why(PluginCatalog catalog, ScriptOp condition)
+    {
+        string Name(RecordId id) => RecordNames.Of(catalog, id);
+        // One that's to be 0 is asked the other way round.
+        var isNot = condition is ScriptOp.Check { Between: { } range } && range.Holds(0) && !range.Holds(1);
+        return condition switch
+        {
+            ScriptOp.CheckFlag flag => $"{Name(flag.Flag)} {(isNot ? "is" : "isn't")} set",
+            ScriptOp.CheckItem item => $"the party {(isNot ? "has" : "hasn't")} {Name(item.Item)}",
+            ScriptOp.CheckMember member => $"{Name(member.Entity)} {(isNot ? "is" : "isn't")} in the party",
+            ScriptOp.CheckSubjectSide side => $"who it's about {(isNot ? "is" : "isn't")} on {(side.Side == BattleSide.Party ? "the party's" : "the enemies'")} side",
+            _ => $"this isn't so: {Words(catalog, condition)}",
+        };
+    }
 
     /// <summary>An op in words, as a form says it: "Give gold: 4".</summary>
     private static string Words(PluginCatalog catalog, ScriptOp op) => new ValueWords(catalog).Of(JsonSerializer.SerializeToNode(op, PluginJson.Options) as JsonObject, FieldType.Of(typeof(ScriptOp)));

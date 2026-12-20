@@ -79,6 +79,26 @@ public partial class RecordTab : VBoxContainer
     public void Open(RecordId record, int page = PageSlot.Preview) =>
         _workspace.Open(record, Input.IsKeyPressed(Key.Ctrl) ? OpenIn.Beside : OpenIn.Reusable, this, page);
 
+    /// <summary>Opens a record at a field, as the list of changes does, or a Lua file at a line or a function: beside this one with Ctrl held.</summary>
+    public void OpenAt(RecordId record, string path) => _ = BackgroundTask.Report(_workspace.OpenAt(record, path, Input.IsKeyPressed(Key.Ctrl) ? OpenIn.Beside : OpenIn.Reusable, this), e => Say(e.Message));
+
+    /// <summary>What's open now, or null while nothing is: for what's done once this may be over.</summary>
+    public EditorState? StateNow => _workspace.State;
+
+    /// <summary>Has the tab stay, as something's typed in it.</summary>
+    public void Keep()
+    {
+        if (!Layout.IsKept)
+            _workspace.Keep(Layout);
+    }
+
+    /// <summary>Asks for a copy of a Lua file in the mod.</summary>
+    internal void CopyLua(RecordId file) => _workspace.CopyLua(file);
+
+    /// <summary>Gives a Lua file another name, with its tabs going on with it.</summary>
+    /// <param name="rename">Renames it and returns what it's called now.</param>
+    public void RenameLua(RecordId was, Func<RecordId> rename) => _workspace.Rename(was, rename);
+
     /// <summary>Says something along the bottom of the main window.</summary>
     public void Say(string text) => _workspace.Say(text);
 
@@ -165,6 +185,13 @@ public partial class RecordTab : VBoxContainer
         }
         if (_isLineStale || _lineOf != Record)
             ShowLine();
+        // A page that the record has none of is left for its first.
+        if (!PageSlot.All[_strip.CurrentTab].IsFor(Record))
+        {
+            _filling = true;
+            _strip.CurrentTab = PageSlot.Preview;
+            _filling = false;
+        }
         var kind = PageSlot.All[_strip.CurrentTab].KindFor(State, Record);
         if (!_made.TryGetValue(kind, out var made))
         {
@@ -293,6 +320,9 @@ public partial class RecordTab : VBoxContainer
         for (var i = 0; i < PageSlot.All.Count; i++)
         {
             var slot = PageSlot.All[i];
+            _strip.SetTabHidden(i, !slot.IsFor(Record));
+            if (!slot.IsFor(Record))
+                continue;
             var title = slot.Count?.Invoke(State, Record) is > 0 and var count ? $"{slot.TitleFor(Record)} ({count:N0})" : slot.TitleFor(Record);
             _strip.SetTabTitle(i, i == PageSlot.Json && Typed.Of(Record) is not null ? $"{title} (not applied)" : title);
         }
@@ -314,6 +344,11 @@ public partial class RecordTab : VBoxContainer
             return ($"{id}  ·  {what}", string.Join(" → ", setters), all);
         }
         var entry = catalog.Find(id);
+        if (id.Type == RecordTypes.Lua)
+        {
+            all.AddRange([$"lua/{id.Key}, of {id.Namespace}", $"A Call Lua names it {LuaFiles.NameOf(id)}", entry?.Summary ?? "It isn't there."]);
+            return ($"{LuaFiles.NameOf(id)}{(entry is null ? "  ·  No plugin has this file." : $"  ·  {entry.Summary}")}", id.Namespace, all);
+        }
         all.Add(id + (entry?.Borg is { } borg ? $" · Borg {borg}" : ""));
         if (entry?.Summary is { Length: > 0 } summary)
             all.Add(summary);
@@ -342,6 +377,8 @@ public partial class RecordTab : VBoxContainer
             return place.ToString();
         if (id.Type == RecordTypes.MapObject)
             return MapObjects.Json(catalog.Plugins, id) is null ? $"object {ChunkRecord.KeyOf(id)}" : catalog.Describe(ChunkRecord.Find(catalog.Plugins, id));
+        if (id.Type == RecordTypes.Lua)
+            return id.Namespace == RecordId.BaseNamespace ? $"{id.Namespace}: {id.Key}" : id.Key;
         var name = id.Type == RecordTypes.Shop ? RecordNames.Given(catalog, id) : catalog.Plugins.PeekString(id, "name") ?? catalog.Plugins.PeekString(id, "label");
         return string.IsNullOrWhiteSpace(name) ? $"{id.Type} {id.ShortName}" : $"{PluginCatalog.Truncate(name, 28)} · {id.Type}";
     }

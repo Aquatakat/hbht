@@ -91,11 +91,23 @@ public partial class Workspace : MarginContainer
     {
         foreach (var script in _views.Values.Where(v => v.IsInSight).SelectMany(Nodes.FindAll<ScriptView>).ToList())
             script.CommitTyping();
+        // What's typed there has no refusing, and may have been left a moment ago.
+        TakeLua();
         foreach (var form in _views.Values.Where(v => v.IsInSight).SelectMany(Nodes.FindAll<FormView>).ToList())
             form.CommitTyping();
         // What the arrow keys have moved on a map is as good as typed.
         foreach (var map in _views.Values.Where(v => v.IsInSight).SelectMany(Nodes.FindAll<MapSetView>).ToList())
             map.FinishNudging();
+    }
+
+    /// <summary>Whether what's changing the mod now is a Lua file's own typing being taken in.</summary>
+    public bool IsTakingLua => _views.Values.SelectMany(Nodes.FindAll<LuaView>).Any(l => l.IsTaking);
+
+    /// <summary>Makes what's typed in Lua files the mod's, whether or not they're in sight.</summary>
+    public void TakeLua()
+    {
+        foreach (var lua in _views.Values.SelectMany(Nodes.FindAll<LuaView>).ToList())
+            lua.Take();
     }
 
     // ---- What's open -----------------------------------------------------------------------------------------------------
@@ -151,14 +163,15 @@ public partial class Workspace : MarginContainer
     }
 
     /// <summary>Opens a record at a field, by its setter path in it (a map object's chunk's), on the page in front where that has it, as a map has its picked object's, on a script's page, and else on its fields'.</summary>
-    public async Task OpenAt(RecordId record, string path)
+    /// <param name="path">For a Lua file, a line's number or a function's name.</param>
+    public async Task OpenAt(RecordId record, string path, OpenIn how = OpenIn.Reusable, RecordTab? from = null)
     {
         // An object that the mod has taken out of its chunk is told of by the chunk.
         if (record.Type == RecordTypes.MapObject && !IsThere(record))
             record = PlaceOf(record);
         // A script's lines are gone to where they're written, but for one the mod takes out, which only its fields have.
-        var at = State is { } state && ScriptView.Has(state.Session, record, path) ? PageSlot.Preview : PageSlot.Fields;
-        await Open(record, page: at);
+        var at = record.Type == RecordTypes.Lua || State is { } state && ScriptView.Has(state.Session, record, path) ? PageSlot.Preview : PageSlot.Fields;
+        await Open(record, how, from, at);
         if (Active is not { } tab || tab.Record != record)
             return;
         if (tab.PageAt != at && !(tab.PageAt == PageSlot.Preview && record.Type == RecordTypes.MapObject && tab.Page is MapPage))
@@ -203,6 +216,22 @@ public partial class Workspace : MarginContainer
         Layout.Front(tab.Layout);
         Arrange();
     }
+
+    /// <summary>Does what gives something another name, and has its tabs go on with it.</summary>
+    /// <param name="rename">Renames it and returns what it's called now. Where it can't be, it throws.</param>
+    public void Rename(RecordId was, Func<RecordId> rename)
+    {
+        var now = rename();
+        if (now == was)
+            return;
+        Layout.Rename(was, now);
+        Arrange();
+    }
+
+    /// <summary>A copy of a Lua file is wanted in the mod.</summary>
+    public event Action<RecordId>? CopyLuaPressed;
+
+    internal void CopyLua(RecordId file) => CopyLuaPressed?.Invoke(file);
 
     /// <summary>Goes back (-1) or forward (1) over the records gone to.</summary>
     public void Go(int by)

@@ -85,25 +85,25 @@ public sealed class LuaWriter(PluginCatalog catalog, RecordId file)
             var isMethod = before.Is(":");
             var of = isMethod ? source.Calls.Where(c => c.Method is not null && c.Function.End <= before.Start).MaxBy(c => c.Function.End)?.Function
                 : source.Fields.Where(f => f.Key is null && f.Of.End <= before.Start && f.NameAt >= before.End).MinBy(f => f.NameAt)?.Of;
-            return of is null ? null : Offers(start, end, typed, isMethod ? Methods(of) : In(source, of), IsCalled(text, end));
+            return of is null ? null : Offers(start, end, typed, isMethod ? Methods(of) : In(source, of), IsCalled(text, end), asked);
         }
         // What's being given a name of its own.
         if (before.Is("local") || before.Is("function") || before.Is("for") || before.Is("goto") || source.VisibleAt(text.Length).Any(v => v.Start == start) || source.Functions.SelectMany(f => f.Parameters).Any(p => p.Start == start && p.End() >= at))
             return null;
         if (typed.Length == 0 && !asked)
             return null;
-        return Offers(start, end, typed, Anywhere(source, start), IsCalled(text, end));
+        return Offers(start, end, typed, Anywhere(source, start), IsCalled(text, end), asked);
     }
 
     private static bool IsCalled(string text, int end) => end < text.Length && text[end] is '(' or '\'' or '"' or '{';
 
     /// <summary>Those that go with what's typed, and what they're called with left out where that's there already.</summary>
-    private static LuaOffers? Offers(int start, int end, string typed, IEnumerable<LuaOffer> all, bool isCalled)
+    private static LuaOffers? Offers(int start, int end, string typed, IEnumerable<LuaOffer> all, bool isCalled, bool asked)
     {
         var found = all.Select(o => (Offer: o, Rank: Rank(o.Shown, typed))).Where(o => o.Rank < 4).OrderBy(o => o.Rank).Select(o => o.Offer).DistinctBy(o => o.Shown).Take(Most)
             .Select(o => isCalled && o.Inserts.IndexOf('(') is > 0 and var bracket ? o with { Inserts = o.Inserts[..bracket], Back = 0, GoesOn = false } : o).ToList();
-        // What's typed whole already needs no list.
-        return found.Count == 0 || found is [var only] && only.Inserts == typed ? null : new LuaOffers(start, end, found);
+        // What's typed whole already needs no list, which would only take the Enter that's pressed next.
+        return found.Count == 0 || found[0].Inserts == typed && !asked ? null : new LuaOffers(start, end, found);
     }
 
     private static int Rank(string name, string typed)
@@ -183,7 +183,7 @@ public sealed class LuaWriter(PluginCatalog catalog, RecordId file)
         if (text is not null && ComparedWith(source, text) is { } facts)
         {
             if (facts.SelectMany(f => f.Values).Distinct().ToList() is { Count: > 0 } values)
-                return Offers(start, end, typed, values.Select(v => new LuaOffer(v, v + close, LuaOfferKind.Word, TriggerEvents.Of(v)?.Label ?? "")), isCalled: false);
+                return Offers(start, end, typed, values.Select(v => new LuaOffer(v, v + close, LuaOfferKind.Word, TriggerEvents.Of(v)?.Label ?? "")), isCalled: false, asked);
             if (facts.SelectMany(f => f.Targets).Distinct().ToList() is { Count: > 0 } targets)
                 return Records(targets, typed, start, end, close, []);
         }

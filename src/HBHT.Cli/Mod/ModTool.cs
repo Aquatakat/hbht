@@ -173,7 +173,7 @@ internal sealed partial class ModTool
     /// <summary>Says what's wrong with the mod, or that nothing is. Returns whether it's clean.</summary>
     private bool SayProblems()
     {
-        var (report, lua) = (Session.CheckRest().Report, WrongInLua());
+        var (report, lua) = (Session.CheckRest().Report, LuaCheck.OfMod(Session));
         if (_json)
         {
             Json(report.All.Select(p => (JsonNode)new JsonObject
@@ -208,21 +208,6 @@ internal sealed partial class ModTool
         if (report.DescribeFollowing() is { } following)
             _out.WriteLine($"  {following}");
         return false;
-    }
-
-    /// <summary>What's wrong in the mod's own Lua that the game would only find as it runs, or a file that doesn't compile and that nothing calls yet.</summary>
-    private List<(RecordId File, int Line, string Message)> WrongInLua()
-    {
-        var found = new List<(RecordId, int, string)>();
-        foreach (var file in _mod is null ? [] : Catalog.Entries.Where(e => e.Id.Type == RecordTypes.Lua && e.Id.Namespace == _mod).Select(e => e.Id))
-        {
-            var (text, writer) = (Plugins.Lua.SourceOf(file) ?? "", new LuaWriter(Catalog, file));
-            var (wrong, source) = (writer.Check(text), writer.Read(text));
-            // One that doesn't compile is among the game's own problems where something calls it, in the interpreter's words: these say how to put it right.
-            found.AddRange(wrong.Mistakes.Select(m => (file, source.LineOf(m.Start), m.Message)));
-            found.AddRange(wrong.Lacks.Select(l => (file, 1, l.Message)));
-        }
-        return found;
     }
 
     /// <summary>For a value that can't be read, which the reader says in its own terms, what goes there.</summary>

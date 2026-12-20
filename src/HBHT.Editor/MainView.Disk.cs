@@ -60,6 +60,8 @@ public partial class MainView
     {
         if (_watched is not { Mod: not null } session)
             return true;
+        // What's typed in a Lua file is an edit of the mod's like any other, which what's read isn't to go under.
+        Workspace.TakeLua();
         try
         {
             Undecided(session.Refresh());

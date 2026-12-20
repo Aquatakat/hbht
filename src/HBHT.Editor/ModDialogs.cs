@@ -140,6 +140,39 @@ internal static partial class ModDialogs
         dialog.Ask(name);
     }
 
+    /// <summary>Asks what a new Lua file is to be called, and hands <paramref name="make"/> its path.</summary>
+    /// <param name="copied">The file it's to be a copy of, or null for one with nothing in it.</param>
+    public static void NewLua(Window over, ModSession session, RecordId? copied, Action<string> make)
+    {
+        var name = new LineEdit { CustomMinimumSize = new Vector2(380, 0), PlaceholderText = "bounty.lua", TooltipText = "Letters, digits, _ and -, with / for a folder." };
+        if (copied is { } from)
+            name.Text = LuaEdits.FileOf(session, from.Key) is var file && session.Catalog.Find(file) is null ? from.Key : $"{from.Key[..^4]}_2.lua";
+        var dialog = Form(over, copied is null ? "New Lua file" : $"A copy of {copied.Value.Key}", "Make it", ("Name", name));
+        dialog.Submitted = () =>
+        {
+            make(LuaEdits.PathOf(name.Text));
+            return Task.CompletedTask;
+        };
+        dialog.RegisterTextEnter(name);
+        dialog.Ask(name);
+        name.SelectAll();
+    }
+
+    /// <summary>Asks for another name for something, and hands it to <paramref name="rename"/>, whose refusal is shown.</summary>
+    public static void Rename(Window over, string title, string about, string now, Action<string> rename)
+    {
+        var name = new LineEdit { CustomMinimumSize = new Vector2(380, 0), Text = now };
+        var dialog = Form(over, title, "Rename", ("Name", name), ("", new Label { Text = about, Modulate = new Color(1, 1, 1, 0.6f) }));
+        dialog.Submitted = () =>
+        {
+            rename(name.Text);
+            return Task.CompletedTask;
+        };
+        dialog.RegisterTextEnter(name);
+        dialog.Ask(name);
+        name.SelectAll();
+    }
+
     /// <summary>Asks a question with up to three answers. What it returns is the answer picked, or null where the window was just closed.</summary>
     public static Task<string?> Ask(Window over, string title, string question, params string[] answers)
     {

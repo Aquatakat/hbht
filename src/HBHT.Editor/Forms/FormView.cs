@@ -113,6 +113,9 @@ public partial class FormView : VBoxContainer
     /// <summary>A link was followed.</summary>
     public event Action<RecordId>? Opened;
 
+    /// <summary>A Lua file was to be opened at a function of it.</summary>
+    public event Action<RecordId, string>? OpenedAt;
+
     /// <summary>With no mod open, one's wanted to change this in: a new one, or one there is.</summary>
     public event Action<bool>? ModWanted;
 
@@ -701,6 +704,11 @@ public partial class FormView : VBoxContainer
 
     internal void Open(RecordId id) => Opened?.Invoke(id);
 
+    internal void OpenAt(RecordId file, string function) => OpenedAt?.Invoke(file, function);
+
+    /// <summary>Makes an edit that's of a field and of more besides, as a function made for an op is.</summary>
+    internal void Change(FieldPath at, Action edit) => Try(at, edit);
+
     internal void Fold(FormRow row, bool open)
     {
         _now!.Rows.Open(row, open);
@@ -830,8 +838,10 @@ public partial class FormView : VBoxContainer
             case FieldKind.Object when !FormRows.IsCompact(field.Type):
                 WithKind(field.Type, under, (kind, link) =>
                 {
-                    if (Try(field.Path, () => Form.Make(field.Path, kind, link)))
-                        GoIn(field.Path);
+                    if (!Try(field.Path, () => Form.Make(field.Path, kind, link)))
+                        return;
+                    GoIn(field.Path);
+                    AskForLua(field.Path);
                 });
                 break;
             case FieldKind.Object when FormEdits.AsksFirst(field.Type) is { Targets: { } targets }:
@@ -928,8 +938,10 @@ public partial class FormView : VBoxContainer
             FieldPath? at = null;
             _now!.Rows.Open(list.Path);
             Try(list.Path, () => at = add());
-            if (at is not null)
-                GoIn(at);
+            if (at is null)
+                return;
+            GoIn(at);
+            AskForLua(at);
         }
     }
 
@@ -938,9 +950,18 @@ public partial class FormView : VBoxContainer
         var field = row.Field;
         OfferKinds(field.Type!, under, field.Value?[field.Type!.KindField!]?.ToString(), (kind, link) =>
         {
-            if (Try(field.Path, () => Form.SetKind(field.Path, kind!, link)))
-                GoIn(field.Path);
+            if (!Try(field.Path, () => Form.SetKind(field.Path, kind!, link)))
+                return;
+            GoIn(field.Path);
+            AskForLua(field.Path);
         });
+    }
+
+    /// <summary>Asks a new “Call Lua” which function it's to call, or to make it, as a link's asked for where there has to be one.</summary>
+    internal void AskForLua(FieldPath op)
+    {
+        if (op.In(Form.Json) is JsonObject json && json["op"]?.ToString() == "lua" && json["handler"]?.ToString() is null or "" && _views.GetValueOrDefault(op.Field("handler").Text) is { } row)
+            LuaEditor.Pick(this, op, row, "");
     }
 
     // ---- Picking ---------------------------------------------------------------------------------------------------------

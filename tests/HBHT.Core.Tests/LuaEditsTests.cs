@@ -78,6 +78,14 @@ public sealed class LuaEditsTests : LuaModTest
         Session.Undo();
         Assert.Equal((null, ""), (Text("kill.lua"), Caller.File));
 
+        // One whose trigger has no event yet is made all the same.
+        Trigger(""" "on": "", "do": [{ "op": "lua", "file": "", "handler": "" }] """);
+        Assert.Equal("trigger m:kill", Caller.InWords(Session.Catalog));
+        LuaEdits.MakeHandler(form, op, "onKill");
+        Assert.StartsWith("-- For m:trigger/kill.\n", Text("kill.lua"), StringComparison.Ordinal);
+        Session.Undo();
+        Session.Undo();
+
         // In a file there is, at its end, or in the table it hands back.
         LuaEdits.MakeHandler(form, op, "go", "hunt.lua");
         Assert.StartsWith("function onKill(e)\nend\n\n-- As someone dies in a battle.", Text(), StringComparison.Ordinal);
@@ -116,7 +124,8 @@ public sealed class LuaEditsTests : LuaModTest
     [InlineData("if x then| y() end", "if x then\n  | y() end")]
     [InlineData("-- if x then|", "-- if x then\n|")]
     [InlineData("  |x = 1", "  \n  |x = 1")]
-    [InlineData("local t = {|}", "local t = {\n  |}")]
+    [InlineData("local t = {|}", "local t = {\n  |\n}")]
+    [InlineData("local t = {|", "local t = {\n  |")]
     public void EnterGoesWhereTheNextLineIs(string text, string then)
     {
         var at = text.IndexOf('|', StringComparison.Ordinal);

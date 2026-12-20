@@ -85,7 +85,7 @@ public static class LuaFacts
     /// <summary>What a handler is for and given, in a comment's lines, for one that's being made.</summary>
     internal static IReadOnlyList<string> Introduce(LuaCaller caller, string parameter)
     {
-        var when = caller.Event is { } on ? $"As {Lower(TriggerEvents.Of(on)?.Label ?? on)}" : $"For {caller.Record}, node {caller.Node}";
+        var when = caller.Event is { } on ? $"As {Lower(TriggerEvents.Of(on)?.Label ?? on)}" : $"For {caller.Record}{(caller.Node is null ? "" : $", node {caller.Node}")}";
         var said = new StringBuilder((caller.Place & OpUse.Condition) != 0 ? $"{when}: whether {(caller.Event is null ? "to go on" : "to do anything")}, by what it returns." : $"{when}.");
         // Which op calls it is said already.
         foreach (var fact in For(caller).Where(f => f.Name is not ("place" or "event" or "script" or "node")))

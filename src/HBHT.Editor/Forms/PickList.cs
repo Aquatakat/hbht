@@ -38,7 +38,11 @@ public sealed record PickOffer(string Hint, Func<string, (IReadOnlyList<PickItem
 /// <param name="Start">What the ID starts with, <c>mymod:flag/</c>.</param>
 /// <param name="KeyFor">The rest of the ID, for a name.</param>
 /// <param name="Made">Makes one by its name and key, as a copy of the item chosen in the list where there's one.</param>
-public sealed record MakeOffer(string What, string Start, Func<string, string> KeyFor, Action<string, string, string?> Made);
+public sealed record MakeOffer(string What, string Start, Func<string, string> KeyFor, Action<string, string, string?> Made)
+{
+    /// <summary>Whether it can be a copy of the one that's chosen.</summary>
+    public bool Copies { get; init; } = true;
+}
 
 /// <summary>
 /// A list to pick one thing from, under the field it's for: type to search it, the arrow keys or the mouse to choose, Enter or a click to pick, Escape or a click elsewhere to leave it. It's how
@@ -126,6 +130,7 @@ public partial class PickList : PopupPanel
         }
         foreach (var control in new Control[] { _start, _key, _make, _copy })
             _making.AddChild(control);
+        _copy.Visible = offer.Make?.Copies == true;
         _making.Visible = offer.Make is not null;
         body.AddChild(_making);
         AddChild(body);

@@ -57,11 +57,12 @@ public partial class Dock : VBoxContainer
         }
     }
 
-    /// <summary>Brings each up to a session, or to what it has now.</summary>
-    public void Show(ModSession? session)
+    /// <summary>Brings each up to what's open, or to what it has now.</summary>
+    public void Show(EditorState? state)
     {
+        var session = state?.Session;
         Changes.Show(session);
-        Problems.Show(session?.Check);
+        Problems.Show(session?.Check, state?.WrongInLua ?? []);
         Details.Show(session);
         _bar.SetTabDisabled(0, session?.Mod is null);
         _bar.SetTabDisabled(2, session?.Mod is null);
@@ -69,7 +70,7 @@ public partial class Dock : VBoxContainer
             _bar.CurrentTab = 1;
         var changed = session?.Touched.Count ?? 0;
         _bar.SetTabTitle(0, changed == 0 ? "Changes" : $"Changes ({changed:N0})");
-        var problems = session?.Check.Report.Count ?? 0;
+        var problems = (session?.Check.Report.Count ?? 0) + (state?.WrongInLua.Count ?? 0);
         _bar.SetTabTitle(1, problems == 0 ? "Problems" : $"Problems ({problems:N0})");
     }
 

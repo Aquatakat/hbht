@@ -13,7 +13,7 @@ public partial class ModBar : HBoxContainer
     /// <summary>What a menu's line does.</summary>
     public enum Command
     {
-        New, Open, Save, Close, Folder, Import, Undo, Redo, NewRecord, CopyRecord, Remove,
+        New, Open, Save, Close, NewLua, Folder, Import, Undo, Redo, NewRecord, CopyRecord, Remove,
         Find, Back, Forward, CloseTab, NextTab, PreviousTab, SplitRight, SplitDown, NextGroup, TearOff, Changes, Problems, Details,
         /// <summary>The first of a tab's pages (<see cref="PageSlot.All"/>), the others after it.</summary>
         Page,
@@ -41,6 +41,8 @@ public partial class ModBar : HBoxContainer
         Add(file, "Open mod…", Command.Open, Ctrl | (KeyModifierMask)Key.O);
         Add(file, "Save", Command.Save, Ctrl | (KeyModifierMask)Key.S);
         Add(file, "Close mod", Command.Close);
+        file.AddSeparator();
+        Add(file, "New Lua file…", Command.NewLua);
         file.AddSeparator();
         Add(file, "Plugins folder…", Command.Folder);
         Add(file, "Import ROM…", Command.Import);
@@ -132,7 +134,8 @@ public partial class ModBar : HBoxContainer
     /// <param name="remove">What taking the open record out of the mod is called, or null where the mod has nothing of it.</param>
     /// <param name="copy">What making a copy of the open record is called, or null for one there's no copying.</param>
     /// <param name="hasTab">Whether there's a tab to do things to.</param>
-    public void Show(ModSession? session, string? remove, string? copy, bool hasTab)
+    /// <param name="lua">How many mistakes there are in the mod's Lua besides.</param>
+    public void Show(ModSession? session, string? remove, string? copy, bool hasTab, int lua = 0)
     {
         var mod = session?.Mod;
         var unsaved = session?.HasUnsaved == true;
@@ -140,6 +143,7 @@ public partial class ModBar : HBoxContainer
         Set(_file, Command.Open, "Open mod…", session is not null);
         Set(_file, Command.Save, "Save", unsaved);
         Set(_file, Command.Close, "Close mod", mod is not null);
+        Set(_file, Command.NewLua, null, mod is not null);
         Set(_edit, Command.Undo, mod?.Undoable is { } undo ? $"Undo: {undo}" : "Undo", mod?.Undoable is not null);
         Set(_edit, Command.Redo, mod?.Redoable is { } redo ? $"Redo: {redo}" : "Redo", mod?.Redoable is not null);
         Set(_edit, Command.NewRecord, "New record…", mod is not null);
@@ -156,9 +160,11 @@ public partial class ModBar : HBoxContainer
         _mod.TooltipText = mod is null ? "" : $"{mod.Id}, in {mod.Directory}{(unsaved ? $"\nNot saved: {string.Join(", ", mod.Unsaved)}" : "")}\nClick for its name, its version and the mods it needs (F9).";
         var changed = session?.Touched.Count ?? 0;
         _changes.Visible = mod is not null;
-        _changes.Text = $"{changed:N0} {(changed == 1 ? "record" : "records")} changed";
-        _check.Text = session?.Check.ToString() ?? "";
-        _check.Modulate = session?.Check.Report.IsClean == false ? new Color(1, 0.65f, 0.4f) : new Color(1, 1, 1, 0.7f);
+        var files = session?.Touched.Count(r => r.Type == RecordTypes.Lua) ?? 0;
+        _changes.Text = $"{changed - files:N0} {(changed - files == 1 ? "record" : "records")}{(files == 0 ? "" : files == 1 ? " and a Lua file" : $" and {files:N0} Lua files")} changed";
+        var inLua = lua == 0 ? "" : $"{lua:N0} {(lua == 1 ? "mistake" : "mistakes")} in Lua";
+        _check.Text = session is null ? "" : lua == 0 ? session.Check.ToString() : session.Check.IsClean ? inLua : $"{session.Check}, {inLua}";
+        _check.Modulate = session?.Check.Report.IsClean == false || lua > 0 ? new Color(1, 0.65f, 0.4f) : new Color(1, 1, 1, 0.7f);
     }
 
     /// <summary>Says which places there are to go, and which panel is open.</summary>

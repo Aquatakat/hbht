@@ -155,8 +155,6 @@ public static class LuaEdits
     /// <summary>The file a record's handlers go in with no other say: <c>bounty.lua</c> for <c>sample:trigger/bounty</c>.</summary>
     public static string FileNamedFor(RecordId record) => $"{(record.Namespace == RecordId.BaseNamespace ? $"{record.Type}_" : "")}{record.Key.Split('/', ':')[^1]}.lua";
 
-    /// <summary>A name for a handler by what it goes off on: <c>onCombatantDied</c>.</summary>
-    public static string HandlerNamedFor(string? on) => on is null ? "run" : "on" + string.Concat(on.Split('.').Select(w => char.ToUpperInvariant(w[0]) + w[1..]));
 
     private static LuaCaller Json(ModSession session, RecordId record, FieldPath op) => LuaCaller.In(session.Plugins, record).FirstOrDefault(c => c.Op.Equals(op)) ?? throw new ModEditException($"There's no call of Lua at {op}.");
 
@@ -209,6 +207,9 @@ public static class LuaEdits
                 mod.Change(by.Key, record => Each(record, by, op => op["handler"] = now));
         });
     }
+
+    /// <summary>Whether what's written at a place is the name of a handler, and not of something else that's called the same.</summary>
+    public static bool IsName(LuaSource source, string name, int at) => PlacesOf(source, name).Contains(at);
 
     /// <summary>Where a handler's name is written in its file.</summary>
     internal static IEnumerable<int> PlacesOf(LuaSource source, string name)

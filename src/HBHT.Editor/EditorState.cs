@@ -1,5 +1,6 @@
 using HBHT.Core.Characters;
 using HBHT.Core.Items;
+using HBHT.Core.Lua;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
 
@@ -53,6 +54,20 @@ public sealed class EditorState : IDisposable
 
     /// <summary>The parsed models, the same ones after an edit unless it can have changed one.</summary>
     public Models Models { get; private set; }
+
+    /// <summary>What's wrong in the mod's own Lua (<see cref="LuaCheck.OfMod"/>), found again after each change as it's first asked for.</summary>
+    public IReadOnlyList<(RecordId File, int Line, string Message)> WrongInLua
+    {
+        get
+        {
+            if (_luaOf != Catalog)
+                (_luaOf, _lua) = (Catalog, LuaCheck.OfMod(Session));
+            return _lua;
+        }
+    }
+
+    private PluginCatalog? _luaOf;
+    private IReadOnlyList<(RecordId File, int Line, string Message)> _lua = [];
 
     /// <summary>What's being worked out behind the last change, which scripts wait for.</summary>
     public Task Behind { get; private set; } = Task.CompletedTask;

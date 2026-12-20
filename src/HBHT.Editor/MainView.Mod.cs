@@ -81,7 +81,7 @@ public partial class MainView
         state.Changed += OnChanged;
         Say(state.GameNote ?? "");
         _list.Show(state.Catalog, state.Session.Quests);
-        _dock.Show(state.Session);
+        _dock.Show(state);
         // What's wrong is shown as the plugins load, but for a panel picked on the command line.
         if (!state.Session.Check.Report.IsClean && _dock.Open is null)
             _dock.Open = ModBar.Command.Problems;
@@ -213,9 +213,13 @@ public partial class MainView
             _list.Follow(state.Session.Quests);
         else
             _list.Follow(state.Catalog, change);
-        _dock.Show(state.Session);
+        _dock.Show(state);
+        // A Lua file called something else, as by undoing its renaming, has its tab go on with it.
+        if (before is not null && change.Records.Where(r => r.Type == RecordTypes.Lua).ToLookup(r => (before.Find(r) is not null, state.Catalog.Find(r) is not null)) is var files
+            && files[(true, false)].ToList() is [var gone] && files[(false, true)].ToList() is [var now] && before.Plugins.Lua.SourceOf(gone) == state.Plugins.Lua.SourceOf(now))
+            Workspace.Layout.Rename(gone, now);
         Workspace.Follow(change);
-        if (change.Event == SessionEvent.CaughtUp)
+        if (change.Event == SessionEvent.CaughtUp || Workspace.IsTakingLua)
             return;
         // Undoing an edit goes to what it changed, unless some of that is in sight.
         if (change.Event is SessionEvent.Undone or SessionEvent.Redone && change.Records.Count > 0 && !change.Everything && !change.Records.Any(Workspace.IsInSight))
@@ -238,10 +242,13 @@ public partial class MainView
     {
         var session = _state?.Session;
         var mod = session?.Mod;
-        var remove = mod is not null && Workspace.Record is { } id && id.Type != RecordTypes.MapObject && mod.FilesOf(id).Count > 0
+        var remove = mod is not null && Workspace.Record is { Type: RecordTypes.Lua } lua ? lua.Namespace == mod.Id && session!.Catalog.Find(lua) is not null ? $"Remove {lua.Key}" : null
+            : mod is not null && Workspace.Record is { } id && id.Type != RecordTypes.MapObject && mod.FilesOf(id).Count > 0
             ? id.Namespace == mod.Id ? $"Remove {id}" : $"Take out the changes to {id}" : null;
         var copy = mod is not null && Workspace.Record is { } open && RecordTypes.TryInfo(open.Type) is { Class: not null, Singleton: false } && session!.Plugins.Contains(open) ? $"Copy {PluginCatalog.Truncate(RecordNames.Of(session.Catalog, open), 40)}…" : null;
-        _bar.Show(session, remove, copy, Workspace.Layout.ActiveTab is not null);
+        if (mod is not null && Workspace.Record is { Type: RecordTypes.Lua } file && session!.Catalog.Find(file) is not null)
+            copy = $"Copy {file.Key}…";
+        _bar.Show(session, remove, copy, Workspace.Layout.ActiveTab is not null, _state?.WrongInLua.Count ?? 0);
         _bar.ShowView(Workspace.CanGoBack, Workspace.CanGoForward, _dock.Open);
         if (IsInsideTree())
             GetWindow().Title = mod is null ? "HBHT Editor" : $"{mod.Manifest.Name}{(session!.HasUnsaved ? " *" : "")} - HBHT Editor";
@@ -288,14 +295,20 @@ public partial class MainView
             case ModBar.Command.Redo:
                 session?.Redo();
                 break;
+            case ModBar.Command.NewLua:
+                NewLua(null);
+                break;
             case ModBar.Command.NewRecord:
-                NewRecord(Workspace.Record?.Type ?? _list.PickedType, null);
+                NewRecord(Workspace.Record is { Type: not RecordTypes.Lua } here ? here.Type : _list.PickedType, null);
                 break;
             case ModBar.Command.CopyRecord when Workspace.Record is { } copied:
                 NewRecord(copied.Type, copied);
                 break;
             case ModBar.Command.Remove when Workspace.Record is { } current:
+                var callers = session is not null && current.Type == RecordTypes.Lua ? LuaCaller.Of(session.Catalog, current).Count : 0;
                 session?.Remove(current);
+                if (callers > 0)
+                    Say($"Took out {current.Key}, which {(callers == 1 ? "something still calls" : $"{callers} things still call")}: the Problems panel says what. Undo brings it back.");
                 break;
             case ModBar.Command.Find:
                 _list.Find();
@@ -329,9 +342,30 @@ public partial class MainView
         }
     }
 
+    /// <summary>Asks what to call a new Lua file, or a copy of one, makes it and opens it to write in.</summary>
+    private void NewLua(RecordId? copied)
+    {
+        if (_state?.Session is not { Mod: not null } session)
+        {
+            Say("Open a mod, or make one, to add Lua to it.");
+            return;
+        }
+        var from = Workspace.Layout.ActiveWindow.IsMain ? null : Workspace.Active;
+        ModDialogs.NewLua(InUse, session, copied, path =>
+        {
+            var file = LuaEdits.Make(session, path, copied);
+            _ = Report(Workspace.OpenAt(file, "", OpenIn.Kept, from));
+        });
+    }
+
     /// <summary>Asks what to call a new record, of a type or a copy of another, makes it and opens it to fill in.</summary>
     private void NewRecord(string? type, RecordId? copied)
     {
+        if ((copied?.Type ?? type) == RecordTypes.Lua)
+        {
+            NewLua(copied);
+            return;
+        }
         if (_state?.Session is not { Mod: not null } session)
         {
             Say("Open a mod, or make one, to add a record to it.");

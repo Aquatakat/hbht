@@ -65,6 +65,7 @@ public static partial class LuaSyntax
             "malformed number" => "This isn't a number.",
             "invalid escape sequence" => $"{near.Trim('\'')} means nothing in a text. For a \\ itself, write \\\\.",
             "cannot use '...' outside a vararg function" => "There's only a ... to use in a function whose arguments end in one.",
+            "unexpected symbol" when at is { Value: ")" or "]" or "}" } closer && IsExtra(source, closer) => $"This {word} closes nothing.",
             "unexpected symbol" => at is null ? "The file ends where there's still something to come." : $"There's something missing before {word}: a value was to come here.",
             "syntax error" when at?.Is("==") == true => "This asks whether two things are the same and does nothing with it. To set something, write a single =.",
             "syntax error" => "This isn't something to do: a line calls a function, with its brackets, or sets something with =.",
@@ -84,6 +85,15 @@ public static partial class LuaSyntax
     [GeneratedRegex(@"^'(.+?)' expected$")]
     private static partial Regex Expected();
 
+    /// <summary>Whether everything a closing bracket could close is closed already.</summary>
+    private static bool IsExtra(LuaSource source, LuaToken closer)
+    {
+        if (closer.Value is not (")" or "]" or "}"))
+            return false;
+        var opener = closer.Value switch { ")" => "(", "]" => "[", _ => "{" };
+        return source.Tokens.Count(t => t.Start < closer.Start && t.Is(opener)) <= source.Tokens.Count(t => t.Start < closer.Start && t.Is(closer.Value));
+    }
+
     private static string Shown(LuaToken token) => token.Kind == LuaTokenKind.String ? "this text" : token.Value;
 
     private static (int, int) EndOf(LuaSource source) => source.Tokens.Count > 0 ? (source.Tokens[^1].Start, source.Tokens[^1].End) : (0, source.Text.Length);
@@ -96,12 +106,12 @@ public static partial class LuaSyntax
         // It's quoted as it's written, with what led to it where it's a text.
         var word = near.Length > 2 && near[0] == '\'' && near[^1] == '\'' ? near[1..^1].Trim() : near;
         var on = source.Tokens.Where(t => source.LineOf(t.Start) == line).ToList();
-        foreach (var token in on)
-        {
-            var text = source.Text[token.Start..token.End];
-            if (text == word || token.Kind == LuaTokenKind.String && (token.IsOpen || text.StartsWith(word, StringComparison.Ordinal)))
-                return token;
-        }
+        var same = on.Where(t => source.Text[t.Start..t.End] is var text && (text == word || t.Kind == LuaTokenKind.String && (t.IsOpen || text.StartsWith(word, StringComparison.Ordinal)))).ToList();
+        // Only the line's known, so of several closing brackets it's the one that closes nothing, or comes where a value was to.
+        if (same.Count > 1 && word is ")" or "]" or "}")
+            same = [.. same.OrderBy(t => IsExtra(source, t) ? 0 : source.Tokens.LastOrDefault(b => b.End <= t.Start) is { Kind: LuaTokenKind.Symbol, Value: not (")" or "]" or "}" or "(" or "[" or "{" or "...") } ? 1 : 2).ThenBy(t => t.Start)];
+        if (same.Count > 0)
+            return same[0];
         return on.Where(t => source.Text[t.Start..t.End].Contains(word, StringComparison.Ordinal) || t.Kind == LuaTokenKind.Unknown).Concat(on.TakeLast(1)).Cast<LuaToken?>().FirstOrDefault();
     }
 

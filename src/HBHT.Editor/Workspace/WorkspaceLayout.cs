@@ -197,6 +197,13 @@ public sealed class WorkspaceLayout
     /// <summary>Shows another record in a tab, as an object picked on its map. It stays the tab of what it was opened for.</summary>
     public void Pick(LayoutTab tab, RecordId record) => tab.Record = record;
 
+    /// <summary>What was one thing is called another now, as a file that's renamed is: its tabs go on with it.</summary>
+    public void Rename(RecordId was, RecordId now)
+    {
+        foreach (var tab in Tabs.Where(t => t.Record == was || t.Home == was))
+            (tab.Home, tab.Record) = (tab.Home == was ? now : tab.Home, tab.Record == was ? now : tab.Record);
+    }
+
     /// <summary>Makes a tab stay, as it's double-clicked, edited or moved.</summary>
     public void Keep(LayoutTab tab) => tab.IsKept = true;
 

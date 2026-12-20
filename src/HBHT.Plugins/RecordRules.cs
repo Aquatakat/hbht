@@ -231,9 +231,12 @@ internal static class RecordRules
     {
         if (op is not ScriptOp.Lua lua)
             yield break;
-        if (set.Lua.Get(lua.File).Problem is { } problem)
+        // One that's still to be given either has one thing to say, not two.
+        if (lua.File.Length == 0 || lua.Handler.Length == 0)
+            yield return $"It doesn't say which {(lua.File.Length == 0 ? "file's function" : "function")} it calls.";
+        if (lua.File.Length > 0 && set.Lua.Get(lua.File).Problem is { } problem)
             yield return problem;
-        if (!LuaFiles.IsHandlerName(lua.Handler))
+        if (lua.Handler.Length > 0 && !LuaFiles.IsHandlerName(lua.Handler))
             yield return $"\"{lua.Handler}\" isn't a name a Lua file can give a function.";
         if (lua.Between is not null && !condition)
             yield return "Only a condition has a between.";

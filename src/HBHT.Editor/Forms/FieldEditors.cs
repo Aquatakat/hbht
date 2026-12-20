@@ -56,6 +56,7 @@ public abstract class FieldEditor(FormView form)
             FieldKind.Link => new LinkEditor(form),
             FieldKind.Key when !form.Form.IsKey(field.Path) => new WordEditor(form),
             FieldKind.Text when type.Words is not null => new WordEditor(form),
+            FieldKind.Text when LuaEditor.IsFor(form, field) => new LuaEditor(form),
             FieldKind.Text when isLong => new LongTextEditor(form),
             FieldKind.Colour => new ColourEditor(form),
             _ => new TextEditor(form),

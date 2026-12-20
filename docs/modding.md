@@ -17,7 +17,9 @@ A mod is a plugin, a folder of JSON the game loads after the base game. The base
 - **A shop's stock** is a table, with what each item costs there. *Add an item* stays up as you pick, so type, Enter, type, Enter, and Escape when you're done. The shop opens once its keeper's conversation has an *Open a shop* step, and the page says when nothing opens it yet.
 - **The mod's name, version and the mods it needs** are in a panel of their own (F9, or a click on the mod's name at the top). A mod can change and name the records of those it needs, and no others.
 
-A map's objects are edited as fields for now; placing things on the map is coming ([roadmap](roadmap.md#the-editors-plan)). Lua is still written in files of its own.
+A map's objects are edited as fields for now; placing things on the map is coming ([roadmap](roadmap.md#the-editors-plan)).
+
+[Lua](#lua) is written in the editor too. Add a *Call Lua* to a trigger's *Do* or to a conversation's line, type a name for a function and press Ctrl+Enter, and it's made, with what it's given in a comment over it. Functions, records and what `e` has are offered as you type, records by their names; what's wrong is marked and said, with a button where it can be put right, such as a flag the op has to say it changes; and F5 tries it, with no need to play up to the battle it's for.
 
 ### Writing a conversation
 
@@ -200,7 +202,7 @@ When a handler goes wrong, the problem names your plugin, the file, the line and
 
 - **Loading checks everything.** The game reads every file and record of every mod strictly as it starts, and refuses to start with a mod that has a problem: a file that isn't JSON, an unknown field, a misspelt value, a reference to a record no plugin has, or a rule two fields break together. It lists every problem at once, each with your plugin, the file and line, the record and the path to the field. A mistake can hide another: one unreadable field is reported per record, and what only follows from something that couldn't be loaded, such as a reference to a record in a file with a missing comma, is counted rather than listed.
 - **The editor opens whatever is wrong**, with the base game and all it could load of your mod, and lists the same problems in its **Problems** panel (F8), and on the form at the field each is about. A file with a JSON mistake is left out, as is an object with a bad ID, and a patch with anything wrong in it doesn't apply at all. A record that can't be read shows your fields as you wrote them, and is previewed as it was before your patch.
-- **`hbht-cli mod check`** lists the same problems without opening the game. `hbht-cli mod talk sample:script/maren` plays a conversation as text, and `mod ground`, `near` and `walk` say how high the ground is at a place, what's around it and whether one can walk there ([the rest](modding-by-command.md)).
+- **`hbht-cli mod check`** lists the same problems without opening the game, and what's wrong in your Lua that the game would find only as it ran. `hbht-cli mod fire sample:trigger/bounty --set sample:flag/returned` has a trigger go off by itself, Lua and all, and says what it did and where it failed. `hbht-cli mod talk sample:script/maren` plays a conversation as text, and `mod ground`, `near` and `walk` say how high the ground is at a place, what's around it and whether one can walk there ([the rest](modding-by-command.md)).
 - **Conflicts.** `hbht-cli conflicts` lists every field more than one plugin patched, and who wins.
 - **What touches a flag.** `hbht-cli flag sample:flag/asked` lists what sets, clears and reads a flag, yours or the base game's (`hbht-cli flag 978`): scripts with the nearest line, triggers with their event, map objects, the journal. The editor's Atlas tab shows the same with the graph around it.
 - **Playing a quest headless.** The playthrough bot plays the game from a new game to a goal with the installed plugins, yours included, walking, talking and fighting as a player would, and reports anywhere it couldn't: `hbht-cli playthrough plan --goal flag:sample:flag/returned` shows its plan, and `hbht-cli playthrough run --goal flag:sample:flag/returned --saves <folder>` plays it, saving along the way ([playthrough](systems/playthrough.md)).
@@ -226,4 +228,4 @@ When a handler goes wrong, the problem names your plugin, the file, the line and
 
 - **Models, animations, textures and sounds of your own**, and overriding the base game's. A mod's entity uses a base actor; a mod's actor plays the base game's clips, and naming an animation of your own is refused as the mod loads.
 - **More of the battle**: an effect before it lands, choosing whom an enemy can target, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.
-- **In the editor**: placing on the map, showing where a cut-scene's cameras and actors go, and Lua ([roadmap](roadmap.md#the-editors-plan)). Their records can be changed as fields.
+- **In the editor**: placing on the map, and showing where a cut-scene's cameras and actors go ([roadmap](roadmap.md#the-editors-plan)). Their records can be changed as fields.
