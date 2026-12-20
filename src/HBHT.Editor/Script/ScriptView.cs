@@ -266,6 +266,13 @@ public partial class ScriptView : VBoxContainer
             ShowLine();
     }
 
+    /// <summary>The editor's game is another, so what was played against the one before stops, and the next showing is over this one.</summary>
+    public void OtherGame()
+    {
+        _player.Stop();
+        _shown = default;
+    }
+
     private static ScriptRecord? Read(PluginSet plugins, RecordId script)
     {
         try

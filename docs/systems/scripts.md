@@ -2,7 +2,7 @@
 
 `HBHT.Core.Scripts`. The ROM's format is in [dialogue](../formats/dialogue.md); the plugin's, with every op, is [below](#the-format).
 
-`ScriptRunner` runs one script (`aidyn:script/0x…`) against the flag network and the game state. It ports the walk over the nodes (`DialogNode.cpp`) and the callbacks that carry out the ops (`dialogue.cpp`, `dialogmode.cpp`), from the debug build's machine code. `GameState.RunScript` makes a runner against the game: its flags, its world stream of random numbers and the flag that rolls skill checks 0–21. Conversations, cut-scenes and the editor's script page all start theirs there; the editor passes a world of its own that fixes skill checks by hand.
+`ScriptRunner` runs one script (`aidyn:script/0x…`) against the flag network and the game state. It ports the walk over the nodes (`DialogNode.cpp`) and the callbacks that carry out the ops (`dialogue.cpp`, `dialogmode.cpp`), from the debug build's machine code. `GameState.RunScript` makes a runner against the game: its flags, its world stream of random numbers and the flag that rolls skill checks 0–21. Conversations, cut-scenes and the editor's script page all start theirs there; the editor passes a world of its own that fixes skill checks by hand, and starts from any node (`ScriptRunner.StartAt`, which the game doesn't use).
 
 ## The format
 

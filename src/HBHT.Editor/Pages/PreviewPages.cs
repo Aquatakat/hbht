@@ -130,7 +130,7 @@ public partial class GraphPage : RecordPage
     public override bool Follows(GameEvent happened)
     {
         if (happened == GameEvent.Replaced)
-            Script?.Player.Show(State.Catalog, State.Game, null);
+            Script?.OtherGame();
         return happened == GameEvent.Replaced;
     }
 

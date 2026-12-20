@@ -47,7 +47,7 @@ How long an edit takes to show, on the base game with a release build: about 15 
 - **Problems** (`ProblemsView`, F8): every problem the game would refuse the mods for, with its plugin, file and line, record and message. It opens by itself when what's opened has some.
 - **The mod** (`ModView`, F9, or a click on the mod's name) is [what the mod says of itself](#the-mods-own-page).
 
-A double-click on a change or a problem opens its record at the field, which lights up for a moment and has the keys (`Workspace.OpenAt`, `RecordPage.PointAt`): on the map's panel where the map is showing the object, and else on the Fields page. What the mod has taken out is gone to in its list, where it can be put back.
+A double-click on a change or a problem opens its record at the field, which lights up for a moment and has the keys (`Workspace.OpenAt`, `RecordPage.PointAt`): on the map's panel where the map is showing the object, for a script's line [on its card](#conversations), and else on the Fields page. What the mod has taken out is gone to in its list, where it can be put back.
 
 ## The workspace
 
@@ -65,7 +65,7 @@ Records open in tabs. The tabs are in groups, which split side by side or one ab
 
 ## A page
 
-A record's tab has the pages in `PageSlot.All`: **Preview**, **Fields**, **JSON**, **Used by** and **Atlas**, the same for every record. Which kind of page each is may go by the record: `PreviewKinds` picks a model, a map, a script's graph or a panel. To give some records a page of their own, write a `RecordPage` and pick it there (`PageSlot.KindFor`).
+A record's tab has the pages in `PageSlot.All`: **Preview**, **Fields**, **JSON**, **Used by** and **Atlas**, the same for every record, though a script's first is called **Script**. Which kind of page each is may go by the record: `PreviewKinds` picks a model, a map, a script's cards or a panel. To give some records a page of their own, write a `RecordPage` and pick it there (`PageSlot.KindFor`).
 
 ```csharp
 public partial class UsedByPage : RecordPage
@@ -122,6 +122,7 @@ The **Fields** page is a form for any record, made from its type (`RecordSchema`
 | `RecordForm` | A record, or a part of one, over a session: its fields, marks and problems, and each gesture as a step |
 | `FormRows` | Which rows it has: what's unfolded, what isn't set, the search |
 | `FormLayout` | Where a page of its own puts a record's fields ([below](#pages-of-their-own)) |
+| `ScriptGraph`, `ScriptLayout`, `ScriptEdits`, `ScriptForm`, `ScriptText` | A script as cards, where they go, each gesture on them and as a step, and a text as it's typed ([below](#conversations)) |
 | `EntityTies` | What hangs on an entity in other records, and making them a shop |
 | `FieldWords`, `ValueWords`, `OpWords`, `RecordNames`, `Vocabulary` | What fields, values, ops and records are called |
 
@@ -137,6 +138,45 @@ The records people edit most have a Fields page laid out as whoever makes one th
 - **An entity** (`EntityPage`): who they are, with their model turning and their portrait; what they're good at, every attribute, skill and weapon skill side by side with the spells they know; what they carry and wear; how they fight; and folded up, how they stand and sound, and joining and training. A skill with nothing in it says *can't*, as one a sheet leaves out can't be learnt, unless its record says what it starts as. One with no sheet is offered one. Beside them is what hangs on them (`EntityTies`): what their sheet comes to by the core's rules, the shop they keep or a button that makes one, what they train where a conversation of theirs opens training, what they say, where they stand, and a copy.
 - **A shop** (`ShopPage`): the keeper and which conversations open it, and the stock as a table, each item with its price, the multiplier, and what the shop asks and pays the editor's game's party, worked out as the game does (`ShopPrices`, on a copy of the party, as whoever barters pays Stamina). Whoever the player is talking to keeps the shop that a conversation opens, so it's by the npcs with the conversation that what opens it is found. Adding an item leaves the picker up for the next. A base shop's stock has no handles, as a patch can't keep its order ([mod writer](mod-writer.md)).
 
+## Conversations
+
+A script's first page, **Script**, is where it's written (`ScriptView`): its nodes as cards, and beside them the game's own box with the line that's chosen, the rest of that line as a form, a player and the script's own facts. Nobody places a card, and nobody sees a node's number: the tooltip over the form has it.
+
+- **Cards.** Lines that each lead only to the next are one card, read down, to where the talk parts (`ScriptGraph`). What a menu or a case offers is beside it, in order, and so is where a test goes when it holds ("so"). Where a test goes otherwise ("else"), and where ways that parted come together again, is below. So a talk reads down its left edge as code does, with each aside to the right of where it's taken. It's worked out by dominators: a card hangs from the last one that every way to it passes.
+- **Where cards go** (`ScriptLayout`) comes from that and how tall they are, so it's the same each time. What's beside a card starts level with the way to it, and everything hung from a card keeps clear of what was hung before it, column by column. An edit so moves only what's under it or beyond. What's chosen stays where it is on the screen, and the rest glides.
+- **Lines are drawn only where they say something:** to what hangs from a card, and from the foot of a card to where ways come together a little further on. Any other way is named on the card, *→ “Shall we begin a lesson?”*, and a click goes there; a card says how many ways lead to it that no line shows. A way that ends the script, goes back to the choices or goes nowhere says so, the last in red, and cards that nothing leads to are last, outlined in red.
+- **What only stages a scene** (`camera.*`, `actor.*`, waits and sounds) is folded: steps with nothing else into one line, which a click folds out, and a line's own into a count beside who speaks. **Staging** shows all of it. Steps with nothing in them, and an end after a line, are part of the line before.
+- **Writing.** Enter or a double-click puts a text box over the line. Enter goes on to a new one by whoever's likeliest to answer (`ScriptEdits.NextSpeaker`), Shift+Enter breaks the line, Tab turns who speaks among those in the talk, and Escape is done. A new line is the script's, in one step with its text and speaker, once something's written; one that's left empty never was. The box beside shows it as the game breaks it, a choice among its menu's. `{player}` and the controller's buttons, `{A}` (`ScriptText`), are put in with Ctrl+M.
+
+| Key | Does |
+| --- | --- |
+| Arrows, Home, Page Up and Down | Goes about: down and up through what's read, right to what's beside or where it goes, left to what led there |
+| Enter, F2 | Writes in it, or folds out its staging |
+| Shift+Enter, Ctrl+Shift+Enter | A line after, or before. While writing, Enter is the line after |
+| Ctrl+Enter | A choice under the line, or the next choice where it's one |
+| Ctrl+T | A test before it: before the first line, another talk that ends by itself; further on, an aside that comes back |
+| Ctrl+E | Has something done as it's left |
+| Ctrl+L | Where it goes on: a line by what it says, the end, back to the choices, or a new line |
+| Ctrl+P, Tab | Who speaks: picked, those in the talk first, or the next of those |
+| Alt+Up, Alt+Down, Ctrl+D, Delete | Moves, copies and takes out |
+| Ctrl+F, F3 | Finds a line by its text, who says it or what it does |
+| Ctrl+wheel, Ctrl+0 | Zooms, and shows all of it. The wheel alone scrolls |
+| F5, Shift+F5 | Plays from the line, or from the start. Then Space goes on, 1 to 9 choose and Escape stops |
+
+A right-click has them all, with going on by a number (a case) and setting a line back to what it was. A way out is dragged by its ring to a card.
+
+**What the gestures keep** (`ScriptEdits`, on the JSON; `ScriptForm`, as steps):
+
+- The mod's own nodes are numbered, and those in another's script are named for what they say (`sample:any_work_for_me`), so a reply in a base conversation is a patch with its nodes and one added link.
+- What ends a talk stays last: a line put after the end takes it over. A node does one thing, so what's done second is done by a node after it that says nothing.
+- A line's first choice goes on to where the line did, and a menu's next ends as the one before it does: the talk, back at the menu, or at the same line.
+- A line that's taken out is passed over. A choice goes with its answer, a test with what it holds for, and a menu with its choices; how many went is said at the bottom.
+- The script starts at node 0, so a line or a test put before the first moves what the first says to a new node. In another's script that rewrites its node 0 in the patch.
+
+**Playing** (`ScriptPlayer`) is the core's runner over the editor's game, from any node (`ScriptRunner.StartAt`), with the line it's at lit. After an edit it goes on from the same line, as that now reads, with the choices taken and the menu it would go back to kept; what the line does as it's reached isn't done twice. It stops if the line is gone.
+
+**How it's drawn.** `ScriptCanvas` draws the cards, the lines and the map in the corner itself, with one text box, as hundreds of cards of controls are slow. `ScriptCards` says what each card has, as pieces of text with their places, and works out how tall it is. With a debug build, the longest script, 244 nodes, is laid out and drawn again in 25 ms and scrolls at 2 ms a frame; taking in a line is 120 ms there, nearly all of it the patch's, and 45 in a short talk. A letter lays nothing out again until the line grows.
+
 ## The mod's own page
 
 `ModView`, over `ModDetails`: the mod's name and version to type, and the mods installed to tick as those it needs, the base game always among them. Each change is a step that undoes (`ModProject.SetManifest`). A mod that needs this one can't be ticked. What the mod says of one that's unticked stays, and is a problem each for as long as it does: the panel says how many of its records, and leads to the problems.
@@ -148,7 +188,7 @@ Where a link names a record of a mod that's installed and isn't needed, the prob
 - **File** has New mod, Open mod, Save (Ctrl+S) and Close mod. A new mod's ID is made from its name until the author types one, and it isn't on disk until it's saved. Beside the menus are the mod's name, whether it has unsaved changes, how many records it changes and what's known of its problems. Opening another mod, closing it or quitting asks about unsaved changes, about JSON typed and not applied, and about what's typed in a field and was refused.
 - **Edit** has Undo (Ctrl+Z) and Redo (Ctrl+Y or Ctrl+Shift+Z), which say what they'd undo, New record, copying the open one, and taking out the open record, or the mod's changes to it. Undoing goes to the tab that has what it changed, in whichever window, or opens one, unless some of it is in sight; where the step changed one of a chunk's map objects, that's what opens.
 - **Every window has the keys.** A key pressed in a torn-off window goes to the main one's menus (`ModBar.Press`), and a question comes up over the window in use (`Workspace.WindowInUse`).
-- **After an edit, everything stays where it was:** the records, the history, the list, the pages, what's unfolded and scrolled, a graph's place and a map's camera. A panel over the editor's game is made again, as the game is, and so is a script that has been played, which stops.
+- **After an edit, everything stays where it was:** the records, the history, the list, the pages, what's unfolded and scrolled, a graph's place and a map's camera. A panel over the editor's game is made again, as the game is. A script that's being played goes on.
 - **Fields** is [the form](#the-form), the way to change anything.
 - **JSON** (`JsonPanel`) is the open record whole, as the mod sees it, or a map object as its chunk has it. Apply (Ctrl+Enter) makes the record that, as one step. A refusal says why, and what's typed stays, record by record, until it's applied or put back, whether its tab is open or not. Comments are refused, as a patch has nowhere to keep them. It's the power user's way in, beside the form.
 - **Files changed outside** are read as they change (`MainView.Disk.cs`), whatever window is in front: by a text editor, git, or [the command line](#the-command-line-for-mods) with someone else at it. What's read at once is one step, named for what it came to (*Files changed outside: Maren, 2 flags*), shown as any edit is, and undone as any is: the mod then has unsaved changes, as the files say otherwise. `ModWatch` looks at the folder a few times a second and says when files have changed and come to rest, waiting a moment for one that's half written. A folder that goes, as while it's renamed, takes nothing with it.
@@ -176,7 +216,7 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 ## Traps
 
 - **A `Tree` makes and clears no items during a mouse click,** and its signals for one come during it. What a click on a tree leads to that fills a tree, its own or another page's, waits with `CallDeferred`.
-- **A hidden control has no size.** Whatever lays itself out by its children's sizes, as `ScriptPanel.Arrange` does with its cards, waits until it's visible in the tree.
+- **A hidden control has no size.** Whatever lays itself out by its children's sizes, as `AtlasView` does with its cards, waits until it's visible in the tree.
 - **The editor's windows are real ones.** `Editor` turns off Godot's `gui_embed_subwindows` on the root window as it starts, not in the project, which is the game's too. So a menu, a question and a tooltip each have a window, input and focus of their own: a key goes to the one with the focus, each has its own focused control (a view that reads held keys asks whether its window has the focus too), and Godot centres a dialog on the screen rather than over its parent (`ModDialogs.PopUp`). A window with an exclusive one over it gets no input, its close button's included, but the other windows do, so `MainView.Choose` does nothing while something's being asked.
 - **A tab can go to another window,** taken out of the tree and put back. Its nodes' `_ExitTree` and `_EnterTree` run, and for a moment `GetTree()` is null and nothing is visible. Godot's text box keeps what it told a screen reader of the old window, and prints an error at each change in the new one, unless it's told to let go first (`TabGroupView.Detach`).
 - **What a click on a tab leads to waits** with `CallDeferred`: it may take away the row of tabs that's telling of it.

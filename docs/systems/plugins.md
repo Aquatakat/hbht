@@ -78,7 +78,7 @@ The patch schema allows exactly this: each plain list's property is `anyOf` the 
 
 ### Adding to a conversation
 
-The edit a modder makes most: a new reply in someone's menu. Look up the script in the editor's script page, or in the base plugin's `records/scripts/0x0384.json`, for the menu node's number, here node 0 of Abrecan's greeting, then patch in the nodes and append the link:
+The edit a modder makes most: a new reply in someone's menu. In the editor it's Ctrl+Enter on the menu, which writes this patch ([conversations](editor.md#conversations)). By hand, look up the script in the editor's script page, or in the base plugin's `records/scripts/0x0384.json`, for the menu node's number, here node 0 of Abrecan's greeting, then patch in the nodes and append the link:
 
 ```jsonc
 // mymod/records/abrecan.json

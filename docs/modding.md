@@ -9,6 +9,7 @@ A mod is a plugin, a folder of JSON the game loads after the base game. The base
 - **Find a record** in the list, or follow a link to it, and open its **Fields** page. Hover a field for what it does and what the JSON calls it. What's typed is the record's once you leave the box or press Enter, Escape puts back what was there, and Ctrl+Z takes back whole steps. What can't be is refused under the box, and stays until you put it right.
 - **What isn't set** is named at the end of each section: click a name to start on it. **Every field** shows them all.
 - **A link** shows the name of what it names, and a click opens that. Type on it, or press its arrow, to search for another by name, text or ID, or drop a record on it from the list. The same search makes a new one: type its name and press New.
+- **A conversation is written on its Script page**, like a script: [below](#writing-a-conversation).
 - **What a trigger or a conversation does** is picked by name, from what can happen there.
 - **What you change of someone else's record is marked**, and the arrow beside it sets it back. Changes (F7) lists everything the mod says.
 - **The quickest new record is a copy** of one like it: right-click it in the list, or Ctrl+Shift+D with it open.
@@ -16,7 +17,19 @@ A mod is a plugin, a folder of JSON the game loads after the base game. The base
 - **A shop's stock** is a table, with what each item costs there. *Add an item* stays up as you pick, so type, Enter, type, Enter, and Escape when you're done. The shop opens once its keeper's conversation has an *Open a shop* step, and the page says when nothing opens it yet.
 - **The mod's name, version and the mods it needs** are in a panel of their own (F9, or a click on the mod's name at the top). A mod can change and name the records of those it needs, and no others.
 
-A conversation's nodes and a map's objects can be edited as fields for now; pages to write lines on and to place things on the map are coming ([roadmap](roadmap.md#the-editors-plan)). Lua is still written in files of its own.
+A map's objects are edited as fields for now; placing things on the map is coming ([roadmap](roadmap.md#the-editors-plan)). Lua is still written in files of its own.
+
+### Writing a conversation
+
+Make a script with New…, or open someone else's to add to it. It opens on its **Script** page, with the first line ready to type.
+
+1. **Type what's said and press Enter** for the next line, which is by the other one talking. Tab changes who speaks, and a click on the name picks anyone. Shift+Enter breaks a line. Escape when you're done. The box on the right shows each line as the game breaks it.
+2. **Ctrl+Enter gives the player a choice** under the line: type it, Ctrl+Enter for the next, then go to each and press Shift+Enter to write what it leads to. Each ends the talk unless you say otherwise: Ctrl+L picks where a line goes on, by what's said there, or back to the choices.
+3. **Ctrl+E has something done** as a line is left: a flag set, an item or gold given, a shop or training opened. The rest of it, such as how much gold, is typed at the right.
+4. **Ctrl+T puts a test before a line**: if a flag is set, or the party has an item or someone in it. What you write to its right is said where that's so, and the line below where it isn't. A talk that goes by where a quest stands has its tests before its first line, the furthest on at the top.
+5. **F5 plays it from the line you're on**, and Space goes on. Write on while it plays: it goes on from where it was. The Play panel has what the talk asks about, such as whether the party has an item, to try each way.
+
+The talk reads down, with what's chosen or what a test holds for beside it. The editor places the cards, and numbers or names the nodes. Delete takes out the line you're on, with what only it led to where it's a choice or a test, and Ctrl+Z brings it back. [Conversations](systems/editor.md#conversations) has every key. Who says the talk is the npc whose **Script** it is, on the map.
 
 ## A plugin
 
@@ -213,4 +226,4 @@ When a handler goes wrong, the problem names your plugin, the file, the line and
 
 - **Models, animations, textures and sounds of your own**, and overriding the base game's. A mod's entity uses a base actor; a mod's actor plays the base game's clips, and naming an animation of your own is refused as the mod loads.
 - **More of the battle**: an effect before it lands, choosing whom an enemy can target, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.
-- **In the editor**: writing a conversation as a conversation, placing on the map, and Lua ([roadmap](roadmap.md#the-editors-plan)). Their records can be changed as fields.
+- **In the editor**: placing on the map, showing where a cut-scene's cameras and actors go, and Lua ([roadmap](roadmap.md#the-editors-plan)). Their records can be changed as fields.

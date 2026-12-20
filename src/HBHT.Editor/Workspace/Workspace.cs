@@ -246,6 +246,8 @@ public partial class Workspace : MarginContainer
 
     public void Close(IEnumerable<LayoutTab> tabs)
     {
+        // A line that's being written goes with its page, where a form's fields are kept.
+        CommitTyping();
         Layout.Close(tabs.Where(Layout.Tabs.Contains));
         Arrange();
     }
