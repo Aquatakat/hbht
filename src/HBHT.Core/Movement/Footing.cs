@@ -81,9 +81,10 @@ public sealed class Footing
     /// <summary>
     /// The way the player walks from one place on the ground to another, or null where he can't without leaving a box about the two, or without a door, which the search doesn't go through.
     /// </summary>
-    public Walk? Between(Vector3 from, Vector3 to)
+    /// <param name="cancel">Stops between one way of looking and a more thorough one, with none found.</param>
+    public Walk? Between(Vector3 from, Vector3 to, CancellationToken cancel = default)
     {
-        foreach (var search in Searches)
+        foreach (var search in Searches.TakeWhile(_ => !cancel.IsCancellationRequested))
         {
             if (Between(from, to, search.Aside, search.StartCell, search.Ways) is { } walk)
                 return walk;

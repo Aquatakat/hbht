@@ -7,6 +7,7 @@ using HBHT.Core.Physics;
 using HBHT.Core.Rng;
 using HBHT.Plugins;
 using HBHT.Plugins.Assets;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 using Godot;
 
@@ -16,8 +17,10 @@ namespace HBHT.Editor;
 /// A map set, or the chunks of one, drawn whole with the runtime's code (ADR 0010): each chunk's
 /// scenes and scene objects as <see cref="ChunkScenery"/> builds them, with their billboards
 /// turned and textures scrolled, the collision coloured by surface or role, and a marker for
-/// every other map object. Click a marker to pick its object; hovering names the chunk, surface
-/// and role under the cursor. Double-click the collision to orbit about that point.
+/// every other map object. Npcs and encounters stand where the game first has them (<c>MapSetView.People.cs</c>).
+/// Anything there is picked by a click (<c>.Picking</c>), and what's picked is moved by hand (<c>.Moving</c>) and
+/// more put in (<c>.Adding</c>), through <see cref="MapEdits"/>; docs/systems/editor.md#placing-on-the-map has the gestures.
+/// Hovering names what's under the cursor. Double-click the ground to orbit about that point.
 /// </summary>
 public partial class MapSetView : VBoxContainer
 {
@@ -49,6 +52,9 @@ public partial class MapSetView : VBoxContainer
             }
             """,
     };
+
+    // What's picked is seen through whatever is in front of it, as it may have been dragged behind a tree.
+    private static readonly Shader OverShader = new() { Code = MarkerShader.Code.Replace("cull_disabled,", "cull_disabled, depth_test_disabled,", StringComparison.Ordinal) };
 
     private static readonly StandardMaterial3D LineMaterial = new()
     {
@@ -89,6 +95,7 @@ public partial class MapSetView : VBoxContainer
     private readonly Node3D _markerNode = new() { Name = "Markers" };
     private readonly Node3D _gridNode = new() { Name = "Grid", Visible = false };
     private readonly Node3D _selection = new() { Name = "Selection" };
+    private readonly Node3D _peopleNode = new() { Name = "People" };
     private readonly CollisionLayer _collisionLayer = new();
     private readonly VBoxContainer _panel = new() { Visible = false, CustomMinimumSize = new Vector2(380, 200), SizeFlagsVertical = SizeFlags.ExpandFill };
     private readonly Label _title = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
@@ -111,7 +118,9 @@ public partial class MapSetView : VBoxContainer
     private readonly Dictionary<(int Row, int Column), ChunkScenery> _chunks = [];
     // The model each container's scene object was built showing, by chunk: only those not as placed.
     private readonly Dictionary<(int Row, int Column), IReadOnlyDictionary<int, ContainerLook>> _looks = [];
-    private readonly List<Marked> _objects = [];
+    private readonly Dictionary<RecordId, Marked> _objects = [];
+    // The scenery of the scene objects, by their IDs, as a place in a chunk's list is another after an edit.
+    private readonly Dictionary<RecordId, PlacedObject> _placed = [];
     private readonly List<Marked> _shown = [];
     private readonly Dictionary<RecordId, ChunkRecord> _chunkOfId = [];
 
@@ -122,14 +131,12 @@ public partial class MapSetView : VBoxContainer
     private Models? _models;
     private EditorGame? _game;
     private MapSetRecord? _set;
-    private Marked? _selected;
     private int _generation;
     // Whether the last showing finished, so that what's loaded is all there is to see.
     private bool _isWhole;
     private readonly FrameGate _textureFrame = new(Cadence.TextureFrameTicks);
     private double _ticks;
     private Vector2? _pointer;
-    private Vector2 _pressedAt;
     private string _summary = "", _hover = "";
     private Vector3 _facedFrom;
     private int _facedChunks;
@@ -139,6 +146,7 @@ public partial class MapSetView : VBoxContainer
         var bar = new HFlowContainer();
         bar.AddChild(_terrain);
         bar.AddChild(_scenery);
+        bar.AddChild(_people);
         bar.AddChild(new Label { Text = "Collision" });
         _collision.AddItem("off", (int)CollisionLayer.Colouring.Off);
         _collision.AddItem("by surface", (int)CollisionLayer.Colouring.Surface);
@@ -149,9 +157,12 @@ public partial class MapSetView : VBoxContainer
         bar.AddChild(_gate);
         bar.AddChild(_grid);
         bar.AddChild(_all);
+        MakeGoing(bar);
+        MakeAdding(bar);
         AddChild(bar);
 
         _container.AddChild(_viewport);
+        _container.AddChild(_where);
         _container.GuiInput += OnViewInput;
         _container.MouseExited += () =>
         {
@@ -160,6 +171,7 @@ public partial class MapSetView : VBoxContainer
         };
         _split.AddChild(_container);
         _panel.AddChild(_title);
+        MakePlace();
         _open.Pressed += Roll;
         _panel.AddChild(_open);
         _lookThrough.Pressed += LookThrough;
@@ -202,10 +214,13 @@ public partial class MapSetView : VBoxContainer
         _viewport.AddChild(_markerNode);
         _viewport.AddChild(_gridNode);
         _viewport.AddChild(_selection);
+        _viewport.AddChild(_peopleNode);
+        _viewport.AddChild(_overlay);
         _collisionLayer.Node.Visible = false;
 
         _terrain.Toggled += _ => ApplyFilters();
         _scenery.Toggled += _ => ApplyFilters();
+        _people.Toggled += _ => ShowPeople();
         _markers.Toggled += _ => ApplyFilters();
         _gate.Toggled += _ => ApplyFilters();
         _pak.Toggled += _ => Recolour();
@@ -246,14 +261,19 @@ public partial class MapSetView : VBoxContainer
         _chunks.Clear();
         _looks.Clear();
         _collisionLayer.Clear();
+        ClearPeople();
+        _ground = null;
         _objects.Clear();
+        _placed.Clear();
         _chunkOfId.Clear();
         _setChunks = 0;
         SetStatus("", "");
         _set = null;
         _catalog = null;
         _models = null;
-        Select(null);
+        LetGo();
+        _picks.Clear();
+        Select();
         RebuildMarkers();
         foreach (var child in _gridNode.GetChildren())
             child.QueueFree();
@@ -267,12 +287,16 @@ public partial class MapSetView : VBoxContainer
     public async Task ShowAsync(PluginCatalog catalog, Models models, EditorGame? game, Focus focus, bool followsEdit = false)
     {
         followsEdit &= _set?.Id == focus.Set.Id;
+        var keepsView = (followsEdit || _keepsView) && _set?.Id == focus.Set.Id;
         if (followsEdit && _isWhole && _models == models && _set == focus.Set && _game == game && _catalog is { } was && IsAsLoaded(was, catalog, focus))
         {
             // An edit to something else: what's loaded is still so, but for what the game's flags let be seen.
             _catalog = catalog;
+            Ground.Follow(catalog.Plugins);
             if (_gate.ButtonPressed)
                 ApplyFilters();
+            FollowPeople();
+            ShowPlace();
             return;
         }
         _isWhole = false;
@@ -287,6 +311,7 @@ public partial class MapSetView : VBoxContainer
         }
         var generation = ++_generation;
         (_catalog, _models, _game, _set) = (catalog, models, game, focus.Set);
+        Ground.Follow(catalog.Plugins);
         _gate.Disabled = game is null;
         _setChunks = ChunkIndex.For(catalog.Plugins).In(focus.Set.Id).Count;
         foreach (var chunk in focus.Chunks)
@@ -313,7 +338,7 @@ public partial class MapSetView : VBoxContainer
             AddGridCell(chunk, origin);
         }
         // A picked object is framed once it's selected, if it's out of view.
-        if (followsEdit)
+        if (keepsView)
         {
         }
         else if (focus.Object is null && focus.Chunk is not null)
@@ -344,22 +369,25 @@ public partial class MapSetView : VBoxContainer
         SetStatus(summary: Summary());
         _isWhole = true;
         // An object opened from elsewhere is framed; one picked here only if it's out of view.
-        Select(focus.Object is { } id ? _objects.FirstOrDefault(m => m.Id == id) : null, followsEdit ? Framing.None : missing.Count > 0 ? Framing.Always : Framing.OutOfView);
+        Follow(focus.Object, keepsView ? Framing.None : missing.Count > 0 ? Framing.Always : Framing.OutOfView);
+        LookAtWanted();
     }
 
     /// <summary>Whether an edit left every chunk that's loaded as it was, with no other to load, and everything the picked object's panel says.</summary>
     private bool IsAsLoaded(PluginCatalog was, PluginCatalog now, Focus focus) =>
         _setChunks == ChunkIndex.For(now.Plugins).In(focus.Set.Id).Count
         && focus.Chunks.All(c => _chunkOfId.GetValueOrDefault(c.Id) == c) && _chunkOfId.All(c => now.Plugins.TryGet<ChunkRecord>(c.Key) == c.Value)
-        && (_selected is not { } selected || was.Describe(selected.Object) == now.Describe(selected.Object));
+        && _picks.All(p => _objects.GetValueOrDefault(p) is { } picked && was.Describe(picked.Object) == now.Describe(picked.Object));
 
     /// <summary>
     /// Takes what an edit changed out of what's loaded, and returns what to load in its place, with the rest of what was loaded. A chunk that's still
-    /// where it was, with the same collision, is built again at once, so that nothing flickers as an object of it is moved.
+    /// where it was, with the same collision, has what's changed in it made again at once, so that nothing flickers as something in it is moved.
     /// </summary>
     private Focus Follow(PluginCatalog catalog, Models models, EditorGame? game, Focus focus)
     {
+        var before = _catalog!.Plugins;
         (_catalog, _game) = (catalog, game);
+        Ground.Follow(catalog.Plugins);
         var loaded = new List<ChunkRecord>();
         foreach (var was in _chunkOfId.Values.ToList())
         {
@@ -370,13 +398,22 @@ public partial class MapSetView : VBoxContainer
                 continue;
             var key = (was.Row, was.Column);
             _chunkOfId.Remove(was.Id);
-            _objects.RemoveAll(o => o.Chunk == was);
-            var there = _chunks.Remove(key, out var scenery);
-            scenery?.Root.QueueFree();
-            _looks.Remove(key);
-            if (there && now is not null && now.MapSet == was.MapSet && (now.Row, now.Column, now.Collision) == (was.Row, was.Column, was.Collision))
+            var stays = now is not null && now.MapSet == was.MapSet && (now.Row, now.Column, now.Collision) == (was.Row, was.Column, was.Collision) && _chunks.ContainsKey(key);
+            if (stays && !_gate.ButtonPressed && (now!.Scene, now.AlternateScene, now.Fill) == (was.Scene, was.AlternateScene, was.Fill))
             {
                 _chunkOfId[now.Id] = now;
+                _collisionLayer.Follow(now);
+                Rebuild(before, catalog.Plugins, models, now);
+                continue;
+            }
+            foreach (var gone in _objects.Where(o => o.Value.Chunk.Id == was.Id).Select(o => o.Key).ToList())
+                Forget(gone);
+            if (_chunks.Remove(key, out var scenery))
+                scenery.Root.QueueFree();
+            _looks.Remove(key);
+            if (stays)
+            {
+                _chunkOfId[now!.Id] = now;
                 _collisionLayer.Follow(now);
                 Build(catalog.Plugins, models, _set!, now);
             }
@@ -386,6 +423,8 @@ public partial class MapSetView : VBoxContainer
                 _gridNode.GetNodeOrNull(CellName(key))?.Free();
             }
         }
+        FollowPeople();
+        KeepHold();
         return focus with { Chunks = [.. focus.Chunks.UnionBy(loaded.Where(c => c.MapSet == focus.Set.Id), c => c.Id)] };
     }
 
@@ -393,9 +432,63 @@ public partial class MapSetView : VBoxContainer
     private void Build(PluginSet plugins, Models models, MapSetRecord set, ChunkRecord chunk)
     {
         BuildScenery(plugins, models, set, chunk);
-        var origin = set.Origin(chunk.Row, chunk.Column).ToGodot();
         foreach (var o in chunk.Objects)
-            _objects.Add(new Marked(chunk.ObjectId(o.Index), o, chunk, o.Position.ToGodot() + origin));
+            List(chunk, o);
+    }
+
+    /// <summary>Lists an object of a chunk, and has whoever it is stand there.</summary>
+    private void List(ChunkRecord chunk, MapObject o)
+    {
+        var marked = new Marked(chunk.ObjectId(o), o, chunk, (_set!.Origin(chunk) + o.Position).ToGodot());
+        _objects[marked.Id] = marked;
+        if (o is PartyObject party)
+            Stand(marked, party);
+    }
+
+    private void Forget(RecordId id)
+    {
+        _objects.Remove(id);
+        _placed.Remove(id);
+        TakeAway(id);
+    }
+
+    /// <summary>Makes again what an edit changed in a chunk that's otherwise the same: the objects it added, took out and changed.</summary>
+    private void Rebuild(PluginSet before, PluginSet plugins, Models models, ChunkRecord now)
+    {
+        var scenery = _chunks[(now.Row, now.Column)];
+        var (was, texts) = (Texts(before), Texts(plugins));
+        foreach (var gone in was.Keys.Where(k => !texts.ContainsKey(k)).ToList())
+            Take(ChunkRecord.ObjectId(now.Id, gone));
+        foreach (var o in now.Objects)
+        {
+            var key = ChunkRecord.KeyOf(o);
+            var id = ChunkRecord.ObjectId(now.Id, key);
+            if (was.TryGetValue(key, out var text) && JsonNode.DeepEquals(text, texts[key]))
+            {
+                // The same, though it may have another place in the list.
+                if (_objects.TryGetValue(id, out var there))
+                    _objects[id] = there with { Object = o, Chunk = now };
+                continue;
+            }
+            Take(id);
+            List(now, o);
+            if (o is not SceneObject scene)
+                continue;
+            scenery.Add(plugins, models, scene, scene.Models.Count > 0 ? scene.Models[0] : new SceneModel(default, 0));
+            _placed[id] = scenery.Objects[^1];
+            scenery.Objects[^1].Levels.FirstOrDefault(l => l is not null)?.Show(0xFF);
+            _facedChunks = -1;
+        }
+
+        void Take(RecordId id)
+        {
+            if (_placed.TryGetValue(id, out var placed))
+                scenery.Remove(placed);
+            Forget(id);
+        }
+
+        Dictionary<string, JsonNode> Texts(PluginSet of) => (of.GetJson(now.Id)?["objects"] as JsonArray ?? []).OfType<JsonObject>()
+            .Where(o => o["index"] is not null).ToDictionary(o => o["index"]!.ToString(), o => (JsonNode)o);
     }
 
     /// <summary>
@@ -412,7 +505,10 @@ public partial class MapSetView : VBoxContainer
         _facedChunks = -1;
         _world.AddChild(scenery.Root);
         foreach (var placed in scenery.Objects)
+        {
+            _placed[chunk.ObjectId(placed.Object)] = placed;
             placed.Levels.FirstOrDefault(l => l is not null)?.Show(0xFF);
+        }
     }
 
     private IReadOnlyDictionary<int, ContainerLook> ContainerLooks(ChunkRecord chunk) =>
@@ -440,7 +536,7 @@ public partial class MapSetView : VBoxContainer
 
     private string Summary()
     {
-        var shown = _objects.Count(m => Shown(m.Object));
+        var shown = _objects.Values.Count(m => Shown(m.Object));
         return $"{_set!.Label}: {_chunks.Count:N0} of {_setChunks:N0} chunks, cells {_set.CellSize:0.##} apart, " +
             $"{_collisionLayer.Triangles:N0} triangles, {shown:N0} objects";
     }
@@ -450,6 +546,8 @@ public partial class MapSetView : VBoxContainer
         // What's still loading finds it's too late.
         if (what == NotificationPredelete)
             _generation++;
+        else if (what == NotificationDragBegin || what == NotificationDragEnd)
+            _drops.MouseFilter = what == NotificationDragBegin ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
     }
 
     public override void _Process(double delta)
@@ -475,6 +573,9 @@ public partial class MapSetView : VBoxContainer
             }
         }
         Fly(delta);
+        StepPeople();
+        StepMoving(delta);
+        ShowWhere();
         if (_pointer is { } pointer)
         {
             _pointer = null;
@@ -512,11 +613,11 @@ public partial class MapSetView : VBoxContainer
     {
         RefreshContainerLooks();
         ApplySceneFilters();
+        ShowPeople();
         RebuildMarkers();
         if (_set is not null && _chunks.Count > 0)
             SetStatus(summary: Summary());
-        if (_selected is { } selected)
-            Select(selected);
+        Select();
     }
 
     private void ApplySceneFilters()
@@ -548,23 +649,25 @@ public partial class MapSetView : VBoxContainer
         {
             if (HiddenKinds.Contains(type))
                 continue;
-            var marked = _objects.Where(m => m.Object.GetType() == type && Shown(m.Object)).ToList();
+            // What's being moved is marked where it is by then.
+            var marked = _objects.Values.Where(m => m.Object.GetType() == type && Shown(m.Object) && !_live.ContainsKey(m.Id)).ToList();
             if (marked.Count == 0)
                 continue;
             _shown.AddRange(marked);
-            _markerNode.AddChild(Points(marked.Select(m => m.Position).ToArray(), kind.Colour, MarkerPixels, 0.995f));
+            _markerNode.AddChild(Points(marked.Select(MarkerOf).ToArray(), kind.Colour, MarkerPixels, 0.995f));
         }
+        MarkStart();
         RebuildLegend();
     }
 
-    private static MeshInstance3D Points(Vector3[] positions, Color colour, float size, float pull)
+    private static MeshInstance3D Points(Vector3[] positions, Color colour, float size, float pull, bool isOver = false)
     {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = positions;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Points, arrays);
-        var material = new ShaderMaterial { Shader = MarkerShader, RenderPriority = 1 };
+        var material = new ShaderMaterial { Shader = isOver ? OverShader : MarkerShader, RenderPriority = isOver ? 3 : 1 };
         material.SetShaderParameter("colour", colour);
         material.SetShaderParameter("size", size);
         material.SetShaderParameter("pull", pull);
@@ -575,7 +678,7 @@ public partial class MapSetView : VBoxContainer
     {
         foreach (var child in _legend.GetChildren())
             child.QueueFree();
-        var counts = _objects.Where(m => Shown(m.Object)).GroupBy(m => m.Object.GetType()).ToDictionary(g => g.Key, g => g.Count());
+        var counts = _objects.Values.Where(m => Shown(m.Object)).GroupBy(m => m.Object.GetType()).ToDictionary(g => g.Key, g => g.Count());
         foreach (var (type, kind) in MapObjects.Kinds)
         {
             if (!counts.TryGetValue(type, out var count))
@@ -588,6 +691,7 @@ public partial class MapSetView : VBoxContainer
                 else
                     HiddenKinds.Add(type);
                 RebuildMarkers();
+                ShowPeople();
             };
             _legend.AddChild(box);
         }
@@ -660,64 +764,6 @@ public partial class MapSetView : VBoxContainer
         _orbit.Frame(_camera, framed.GetCenter(), Mathf.Max(framed.Size.Length() / 2, 5) * 0.6f);
     }
 
-    // ---- Picking and hovering -------------------------------------------------------------------
-
-    /// <summary>The object whose marker is nearest a point on the view, within a marker's reach.</summary>
-    private Marked? MarkerAt(Vector2 point)
-    {
-        if (!_markers.ButtonPressed)
-            return null;
-        Marked? best = null;
-        var bestScore = float.MaxValue;
-        foreach (var marked in _shown)
-        {
-            if (_camera.IsPositionBehind(marked.Position))
-                continue;
-            var pixels = _camera.UnprojectPosition(marked.Position).DistanceTo(point);
-            if (pixels > MarkerPixels * 0.8f)
-                continue;
-            // Nearer the cursor first, then nearer the camera.
-            var score = MathF.Round(pixels) * 1e6f + _camera.GlobalPosition.DistanceTo(marked.Position);
-            if (score < bestScore)
-                (best, bestScore) = (marked, score);
-        }
-        return best;
-    }
-
-    private void OnViewInput(InputEvent e)
-    {
-        switch (e)
-        {
-            case InputEventMouseButton { Pressed: true, DoubleClick: true, ButtonIndex: MouseButton.Left } click:
-                if (Cast(click.Position) is { } hit)
-                {
-                    _orbit.Distance = _camera.GlobalPosition.DistanceTo(hit.Point);
-                    _orbit.Target = hit.Point;
-                    _orbit.Apply(_camera);
-                }
-                return;
-            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right or MouseButton.Middle } press:
-                _container.GrabFocus();
-                _pressedAt = press.Position;
-                break;
-            case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } release when release.Position.DistanceTo(_pressedAt) < 4:
-                if (MarkerAt(release.Position) is { } picked)
-                {
-                    Picked?.Invoke(picked.Id);
-                }
-                else if (_selected is not null)
-                {
-                    Select(null);
-                    Picked?.Invoke(null);
-                }
-                return;
-            case InputEventMouseMotion motion:
-                _pointer = motion.Position;
-                break;
-        }
-        _orbit.Handle(e, _camera);
-    }
-
     /// <summary>The line under the view: what's under the cursor, or else what's loaded.</summary>
     private void SetStatus(string? summary = null, string? hover = null)
     {
@@ -726,14 +772,14 @@ public partial class MapSetView : VBoxContainer
         _status.Text = _hover.Length > 0 ? _hover : _summary;
     }
 
-    private CollisionLayer.Hit? Cast(Vector2 point) =>
-        _collisionLayer.Cast(_camera.ProjectRayOrigin(point), _camera.ProjectRayNormal(point));
+    private CollisionLayer.Hit? Cast(Vector2 point, bool isSeen = false) =>
+        _collisionLayer.Cast(_camera.ProjectRayOrigin(point), _camera.ProjectRayNormal(point), isSeen);
 
     private void ShowHover(Vector2 point)
     {
-        if (MarkerAt(point) is { } marked)
+        if (At(point) is { } marked)
         {
-            SetStatus(hover: $"{_catalog!.Describe(marked.Object)} · object {marked.Object.Index} in {marked.Chunk.Name} · {marked.Id}");
+            SetStatus(hover: $"{_catalog!.Describe(marked.Object)} · {marked.Id}{(_picks.Contains(marked.Id) ? "" : " · click to pick")}");
             return;
         }
         if (Cast(point) is not { } hit)
@@ -748,81 +794,6 @@ public partial class MapSetView : VBoxContainer
             $"{hit.Chunk.Name} · {SurfaceNames.Of(t.Surface)} · {CollisionLayer.RoleName((int)t.Role)}" +
             (flags != 0 ? $" · {flags}" : "") +
             $" · ({hit.Point.X:F1}, {hit.Point.Y:F1}, {hit.Point.Z:F1}), in the chunk ({local.X:F1}, {local.Y:F1}, {local.Z:F1})");
-    }
-
-    // ---- Selection ------------------------------------------------------------------------------
-
-    private enum Framing { None, OutOfView, Always }
-
-    private void Select(Marked? marked, Framing framing = Framing.None)
-    {
-        _selected = marked;
-        foreach (var child in _selection.GetChildren())
-            child.QueueFree();
-        _panel.Visible = marked is not null;
-        if (marked is null || _catalog is not { } catalog)
-            return;
-
-        var o = marked.Object;
-        var kind = MapObjects.KindOf(o);
-        _selection.AddChild(Points([marked.Position], Colors.White, 18, 0.98f));
-        _selection.AddChild(Points([marked.Position], kind.Colour, 12, 0.97f));
-
-        // Its radius, as three circles, and a line to each object it names.
-        var json = MapObjects.Json(catalog.Plugins, marked.Id);
-        var lines = new ImmediateMesh();
-        lines.SurfaceBegin(Mesh.PrimitiveType.Lines, LineMaterial);
-        if (o.Radius > 0)
-        {
-            lines.SurfaceSetColor(new Color(kind.Colour, 0.6f));
-            const int Segments = 48;
-            for (var i = 0; i < Segments; i++)
-            {
-                var (a, b) = (Mathf.Tau * i / Segments, Mathf.Tau * (i + 1) / Segments);
-                foreach (var axis in new Func<float, Vector3>[]
-                {
-                    t => new Vector3(Mathf.Cos(t), 0, Mathf.Sin(t)),
-                    t => new Vector3(Mathf.Cos(t), Mathf.Sin(t), 0),
-                    t => new Vector3(0, Mathf.Cos(t), Mathf.Sin(t)),
-                })
-                {
-                    lines.SurfaceAddVertex(marked.Position + axis(a) * o.Radius);
-                    lines.SurfaceAddVertex(marked.Position + axis(b) * o.Radius);
-                }
-            }
-        }
-        lines.SurfaceSetColor(new Color(1, 1, 1, 0.9f));
-        var linked = Links(json).Where(id => id.Type == RecordTypes.MapObject).Distinct()
-            .Select(id => _objects.FirstOrDefault(m => m.Id == id)).OfType<Marked>().ToList();
-        foreach (var other in linked)
-        {
-            lines.SurfaceAddVertex(marked.Position);
-            lines.SurfaceAddVertex(other.Position);
-        }
-        // An empty surface can't be drawn.
-        lines.SurfaceAddVertex(marked.Position);
-        lines.SurfaceAddVertex(marked.Position);
-        lines.SurfaceEnd();
-        _selection.AddChild(new MeshInstance3D { Mesh = lines, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        if (linked.Count > 0)
-            _selection.AddChild(Points([.. linked.Select(l => l.Position)], Colors.White, 8, 0.97f));
-
-        _open.Visible = o is ContainerObject && _game is not null;
-        _lookThrough.Visible = o is CameraObject { ReferencePoint: not null } camera && (camera.Flags & CameraFlags.Position) != 0;
-        _opened.Text = "";
-        var there = Shown(o) ? "" : " It isn't there with these switches.";
-        _title.Text = $"{catalog.Describe(o)}\nObject {o.Index} of {marked.Chunk.Id}, in {_set!.Label} {marked.Chunk.Name}.{there}";
-        if (Session is { } session)
-            _fields.Show(session, marked.Id);
-
-        var outOfView = _camera.IsPositionBehind(marked.Position) ||
-            !new Rect2(Vector2.Zero, _container.Size).HasPoint(_camera.UnprojectPosition(marked.Position)) ||
-            _camera.GlobalPosition.DistanceTo(marked.Position) > 300;
-        if (framing == Framing.Always || (framing == Framing.OutOfView && outOfView))
-        {
-            _orbit.Pitch = -0.6f;
-            _orbit.Frame(_camera, marked.Position, Mathf.Clamp(o.Radius * 1.5f, 8, 60));
-        }
     }
 
     /// <summary>Puts the view over a place in a chunk, as near as an object there would be framed (<c>--at</c>).</summary>
@@ -840,7 +811,7 @@ public partial class MapSetView : VBoxContainer
     /// </summary>
     public void LookThrough()
     {
-        if (_selected is not { Object: CameraObject { ReferencePoint: { } id } camera } marked || _objects.FirstOrDefault(m => m.Id == id) is not { } point)
+        if (_selected is not { Object: CameraObject { ReferencePoint: { } id } camera } marked || _objects.GetValueOrDefault(id) is not { } point)
             return;
         // The middle of the triangles, raised to the player's sphere's centre and his camera's height.
         var target = _collisionLayer.TriggerCentre(marked.Chunk, camera.Index) is { } floor
@@ -881,6 +852,7 @@ public partial class MapSetView : VBoxContainer
             // loot_func: with no items, the gold alone, and a message rather than the window.
             party.Gold += (uint)gold;
             _opened.Text = gold > 0 ? $"It held {gold:N0} gold alone, which is the party's now." : "It held nothing.";
+            _opened.Visible = true;
             return;
         }
         _opened.Text = "";

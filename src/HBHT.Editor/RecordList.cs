@@ -53,8 +53,23 @@ public partial class RecordList : VBoxContainer
         _list.ItemSelected += () =>
         {
             // A right-click is for the menu of what it's on, and opens nothing.
-            if (!_selecting && !Input.IsMouseButtonPressed(MouseButton.Right) && Selected is { } id)
-                Opened?.Invoke(id, Input.IsKeyPressed(Key.Ctrl) ? OpenIn.Beside : OpenIn.Reusable);
+            if (_selecting || Input.IsMouseButtonPressed(MouseButton.Right) || Selected is not { } id)
+                return;
+            var how = Input.IsKeyPressed(Key.Ctrl) ? OpenIn.Beside : OpenIn.Reusable;
+            // With the mouse, once it's let go: one that's dragged away opens nothing, as that might take the place of the map it's dragged to.
+            if (_isPressed)
+                _clicked = (id, how);
+            else
+                Opened?.Invoke(id, how);
+        };
+        _list.GuiInput += e =>
+        {
+            if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
+                return;
+            (_isPressed, var clicked) = (button.Pressed, _clicked);
+            _clicked = null;
+            if (!button.Pressed && clicked is var (id, how))
+                Opened?.Invoke(id, how);
         };
         _list.ItemActivated += () =>
         {
@@ -66,6 +81,7 @@ public partial class RecordList : VBoxContainer
         {
             if (_list.GetItemAtPosition(at)?.GetMetadata(0).AsString() is not { } text || !RecordId.TryParse(text, out var id))
                 return default;
+            (_isPressed, _clicked) = (false, null);
             _list.SetDragPreview(RecordButton.Preview(_catalog is null ? text : HBHT.Plugins.Forms.RecordNames.Of(_catalog, id)));
             return RecordButton.DataOf(id);
         }), Callable.From((Vector2 _, Variant _) => false), Callable.From((Vector2 _, Variant _) => { }));
@@ -95,6 +111,10 @@ public partial class RecordList : VBoxContainer
             _search.AcceptEvent();
         };
     }
+
+    // Whether the mouse is held on the list, and what it chose there.
+    private bool _isPressed;
+    private (RecordId Id, OpenIn How)? _clicked;
 
     /// <summary>A new record is wanted, of a type, or null for any, or as a copy of one.</summary>
     public event Action<string?, RecordId?>? NewPressed;

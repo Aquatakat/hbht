@@ -70,18 +70,18 @@ public static partial class MapEdits
     public static bool IsOwn(string? mod, RecordId id) => mod is not null && (id.Namespace == mod || PositionalLists.IsName(ChunkRecord.KeyOf(id), out var by) && by == mod);
 
     /// <summary>Why things can't go into another chunk, in words, or null where they can.</summary>
-    public static string? Stays(PluginCatalog catalog, string? mod, IReadOnlyCollection<RecordId> moving)
+    public static string? Stays(PluginCatalog catalog, string? mod, IReadOnlyCollection<RecordId> moving) => moving.Select(id => Stays(catalog, mod, id, moving)).FirstOrDefault(why => why is not null);
+
+    /// <summary>Why one of those that are moved can't go into another chunk, whatever the rest can.</summary>
+    public static string? Stays(PluginCatalog catalog, string? mod, RecordId id, IReadOnlyCollection<RecordId> moving)
     {
-        foreach (var id in moving)
+        var chunk = ChunkRecord.ChunkOf(id);
+        if (!IsOwn(mod, id))
+            return $"{Capital(NameOf(catalog, id))} is {OwnerOf(catalog, id)}'s, so it stays in {RecordNames.Of(catalog, chunk)}: whatever names it names the chunk too.";
+        foreach (var (from, to) in Ties(catalog.Plugins, chunk).Where(t => t.From == id || t.To == id))
         {
-            var chunk = ChunkRecord.ChunkOf(id);
-            if (!IsOwn(mod, id))
-                return $"{Capital(NameOf(catalog, id))} is {OwnerOf(catalog, id)}'s, so it stays in {RecordNames.Of(catalog, chunk)}: whatever names it names the chunk too.";
-            foreach (var (from, to) in Ties(catalog.Plugins, chunk))
-            {
-                if ((from == id || to == id) && !(moving.Contains(from) && moving.Contains(to)))
-                    return $"{Capital(NameOf(catalog, id))} works with {NameOf(catalog, from == id ? to : from)}, which has to be in its chunk: pick both to take them over the edge.";
-            }
+            if (!(moving.Contains(from) && moving.Contains(to)))
+                return $"{Capital(NameOf(catalog, id))} works with {NameOf(catalog, from == id ? to : from)}, which has to be in its chunk: pick both to take them over the edge.";
         }
         return null;
     }
@@ -157,7 +157,7 @@ public static partial class MapEdits
 
     /// <summary>
     /// Puts things where they're to be, as one step. One of the mod's that's put in another chunk becomes one of that chunk's, with what it's linked to, and everything the mod has that names it follows, its
-    /// Lua among it. What can't leave its chunk is refused there (<see cref="Stays"/>).
+    /// Lua among it. What can't leave its chunk is refused there (<see cref="Stays(PluginCatalog, string?, IReadOnlyCollection{RecordId})"/>).
     /// </summary>
     /// <param name="to">Where each goes, with those that go with them (<see cref="With(PluginSet, RecordId)"/>).</param>
     /// <param name="what">What the step is called: <c>Move</c>, <c>Turn</c>, <c>Lift</c>.</param>

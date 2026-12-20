@@ -115,8 +115,13 @@ public sealed class ChunkScenery
     /// <summary>Takes a placed scene object out of the scenery, as one that's no longer active, such as a path light put out.</summary>
     public void Remove(int index)
     {
-        if (Find(index) is not { } placed)
-            return;
+        if (Find(index) is { } placed)
+            Remove(placed);
+    }
+
+    /// <summary>Takes a placed scene object out of the scenery, whatever its index is by now, as after an edit to the chunk.</summary>
+    public void Remove(PlacedObject placed)
+    {
         Objects.Remove(placed);
         Billboards.RemoveAll(placed.Node.IsAncestorOf);
         placed.Node.QueueFree();

@@ -69,6 +69,8 @@ public partial class MapPage : RecordPage
     public MapPage()
     {
         View.Picked += id => Tab.Pick(id);
+        View.Went += id => Tab.Pick(id);
+        View.Said += text => Tab.Say(text);
         View.Fields.Opened += id => Tab.Open(id);
         View.Fields.ModWanted += isNew => Tab.Press(isNew ? ModBar.Command.New : ModBar.Command.Open);
         View.Fields.UndoPressed += undo => Tab.PressUndo(undo);
@@ -92,6 +94,15 @@ public partial class MapPage : RecordPage
     {
         View.Session = State.Session;
         View.Fields.Typed = Tab.TypedFields;
+        // One that went into another chunk is there under another ID, and back under the one it had once that's undone.
+        if (showing.Record.Type == RecordTypes.MapObject && MapObjects.Json(showing.Plugins, showing.Record) is null && View.NowCalled(showing.Record) is { } now)
+        {
+            Callable.From(() =>
+            {
+                if (!showing.IsOver)
+                    View.GoOnAs(now);
+            }).CallDeferred();
+        }
         if (FocusOn(showing.Plugins, showing.Record) is { } focus)
             await View.ShowAsync(showing.Catalog, State.Models, State.Game, focus, showing.Again);
     }

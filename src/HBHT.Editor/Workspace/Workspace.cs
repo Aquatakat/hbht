@@ -93,6 +93,9 @@ public partial class Workspace : MarginContainer
             script.CommitTyping();
         foreach (var form in _views.Values.Where(v => v.IsInSight).SelectMany(Nodes.FindAll<FormView>).ToList())
             form.CommitTyping();
+        // What the arrow keys have moved on a map is as good as typed.
+        foreach (var map in _views.Values.Where(v => v.IsInSight).SelectMany(Nodes.FindAll<MapSetView>).ToList())
+            map.FinishNudging();
     }
 
     // ---- What's open -----------------------------------------------------------------------------------------------------
@@ -352,9 +355,9 @@ public partial class Workspace : MarginContainer
         if (_drag is null)
             Said?.Invoke("Let go over a tab, a group or a side of one to move it there, or outside the window to give it a window of its own. Escape leaves it.");
         _drag = (tab, group);
-        var link = group is null || LinkAt(at, tab.Record) is null ? null : group;
+        var link = group is null || LinkAt(at, tab.Record) is null && MapAt(at, tab, spot) is null ? null : group;
         if (link is not null)
-            Said?.Invoke("Let go to name the tab's record here.");
+            Said?.Invoke(LinkAt(at, tab.Record) is not null ? "Let go to name the tab's record here." : "Let go to put the tab's record on the map here.");
         group?.Shade(link is null && CanDrop(tab, group, spot) ? spot : null);
     }
 
@@ -369,6 +372,11 @@ public partial class Workspace : MarginContainer
             return;
         }
         var (group, spot) = Under(at);
+        if (MapAt(at, tab, spot) is { } map)
+        {
+            map.DropAt(at - map.GetWindow().Position - map.Seen.Position, tab.Record);
+            return;
+        }
         if (group is null)
         {
             // Let go over the rest of a window of ours, such as the list, it stays where it was.
@@ -416,6 +424,29 @@ public partial class Workspace : MarginContainer
     /// <summary>The link of a form at a point on the screen that takes a record, or null.</summary>
     private RecordButton? LinkAt(Vector2 at, RecordId record) => WindowAt(at) is not { } window ? null
         : _views.Values.Where(v => v.IsInSight && v.GetWindow() == window).SelectMany(Nodes.FindAll<FormView>).Select(f => f.LinkAt(at - window.Position, record)).FirstOrDefault(l => l is not null);
+
+    /// <summary>The map at a point on the screen that a tab's record can be put on, or null: not at the sides of its group, which split it, nor the tab's own.</summary>
+    private MapSetView? MapAt(Vector2 at, LayoutTab tab, DropSpot? spot) => spot is not { At: null, Side: null } || WindowAt(at) is not { } window ? null
+        : _views.Where(v => v.Key != tab && v.Value.IsInSight && v.Value.GetWindow() == window).SelectMany(v => Nodes.FindAll<MapSetView>(v.Value))
+            .FirstOrDefault(m => m.IsVisibleInTree() && m.Seen.HasPoint(at - window.Position) && m.TakesRecord(tab.Record) is null);
+
+    /// <summary>Has a record put on a map: the one that's in sight, else one that's opened beside, of the chunk that was last looked at or where a new game starts. It's put where it's clicked there.</summary>
+    public async Task PutOnMapAsync(RecordId record, RecordTab from)
+    {
+        var tab = _views.Values.FirstOrDefault(v => v != from && v.IsInSight && v.Page is MapPage);
+        if (tab is null)
+        {
+            var chunk = _history.Last(r => r.Type is RecordTypes.Chunk or RecordTypes.MapObject && IsThere(r)) ?? (State is { } state ? MapPlaces.Start(state.Plugins)?.Chunk : null);
+            if (chunk is null)
+                return;
+            await Open(chunk.Value, OpenIn.Beside, from, PageSlot.Preview);
+            tab = _views.Values.FirstOrDefault(v => v != from && v.IsInSight && v.Page is MapPage);
+        }
+        if (tab is null)
+            return;
+        await tab.Shown;
+        (tab.Page as MapPage)?.View.Put(record);
+    }
 
     private Window? WindowAt(Vector2 at)
     {

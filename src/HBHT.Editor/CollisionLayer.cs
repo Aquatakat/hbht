@@ -153,8 +153,9 @@ public sealed class CollisionLayer
 
     public static string RoleName(int role) => role >= 0 && role < RoleNames.Length ? RoleNames[role] : $"Role {role}";
 
-    /// <summary>The nearest triangle along a ray, facing either way.</summary>
-    public Hit? Cast(Vector3 from, Vector3 direction)
+    /// <summary>The nearest triangle along a ray.</summary>
+    /// <param name="isSeen">Only one that faces the ray's start, and isn't see-through: the back of a cliff or a ceiling isn't drawn, so what's behind it is what's seen.</param>
+    public Hit? Cast(Vector3 from, Vector3 direction, bool isSeen = false)
     {
         Hit? best = null;
         foreach (var chunk in _chunks.Values)
@@ -163,6 +164,9 @@ public sealed class CollisionLayer
                 continue;
             for (var i = 0; i < chunk.Triangles.Length; i++)
             {
+                if (isSeen && (chunk.Triangles[i].Flags.HasFlag(CollisionFlags.SeeThrough)
+                    || (chunk.Corners[3 * i + 1] - chunk.Corners[3 * i]).Cross(chunk.Corners[3 * i + 2] - chunk.Corners[3 * i]).Dot(direction) > 0))
+                    continue;
                 var distance = RayTriangle(from, direction, chunk.Corners[3 * i], chunk.Corners[3 * i + 1], chunk.Corners[3 * i + 2]);
                 if (distance is { } d && (best is null || d < best.Value.Distance))
                     best = new Hit(chunk.Entry, chunk.Triangles[i], from + direction * d, d);
@@ -205,7 +209,7 @@ public sealed class CollisionLayer
     }
 
     /// <summary>Whether a ray meets a box, by the slabs.</summary>
-    private static bool Meets(Aabb box, Vector3 from, Vector3 direction)
+    internal static bool Meets(Aabb box, Vector3 from, Vector3 direction)
     {
         var (near, far) = (0f, float.MaxValue);
         for (var axis = 0; axis < 3; axis++)
@@ -227,7 +231,7 @@ public sealed class CollisionLayer
     }
 
     /// <summary>Möller–Trumbore: how far along the ray it meets the triangle, from either side.</summary>
-    private static float? RayTriangle(Vector3 from, Vector3 direction, Vector3 a, Vector3 b, Vector3 c)
+    internal static float? RayTriangle(Vector3 from, Vector3 direction, Vector3 a, Vector3 b, Vector3 c)
     {
         var ab = b - a;
         var ac = c - a;

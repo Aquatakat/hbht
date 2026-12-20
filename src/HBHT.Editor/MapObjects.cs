@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using HBHT.Plugins;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 using Godot;
 
@@ -35,12 +36,16 @@ public static class MapObjects
     public static Kind KindOf(MapObject o) =>
         Kinds.FirstOrDefault(k => k.Type == o.GetType()).Kind ?? new Kind(o.GetType().Name, Colors.Gray);
 
-    /// <summary>The one object of a chunk that differs between two sets of plugins, or null where that's none or several, or more of the chunk does.</summary>
+    /// <summary>The one thing of a chunk that differs between two sets of plugins, an object with what goes with it (<see cref="MapEdits.With(PluginSet, RecordId)"/>), or null where that's none or several, or more of the chunk does.</summary>
     public static RecordId? OnlyChanged(PluginSet before, PluginSet after, RecordId chunk)
     {
         var (was, now) = (Texts(before), Texts(after));
-        var changed = was.Keys.Union(now.Keys).Where(k => was.GetValueOrDefault(k) != now.GetValueOrDefault(k)).Take(2).ToList();
-        return changed is [{ Length: > 0 } key] ? ChunkRecord.ObjectId(chunk, key) : null;
+        var changed = was.Keys.Union(now.Keys).Where(k => was.GetValueOrDefault(k) != now.GetValueOrDefault(k)).ToList();
+        if (changed.Count == 0 || changed.Contains(""))
+            return null;
+        var ids = changed.Select(k => ChunkRecord.ObjectId(chunk, k)).ToList();
+        // What's gone has nothing to look at but where it was.
+        return ids.Where(i => now.ContainsKey(ChunkRecord.KeyOf(i))).Select(i => MapEdits.ThingOf(after, i)).Distinct().Select(i => (RecordId?)i).FirstOrDefault(i => MapEdits.With(after, i!.Value) is var all && ids.All(all.Contains));
 
         // Each object's text by its key, and the rest of the chunk's under none.
         Dictionary<string, string> Texts(PluginSet plugins)

@@ -17,6 +17,9 @@ public sealed class RecordHistory
     /// <summary>The record gone to last, or null before any.</summary>
     public RecordId? Current => _at >= 0 ? _visits[_at] : null;
 
+    /// <summary>The last record gone to that's of some kind, or null where none was.</summary>
+    public RecordId? Last(Func<RecordId, bool> which) => Enumerable.Reverse(_visits).Where(which).Select(r => (RecordId?)r).FirstOrDefault();
+
     public bool CanGoBack => _at > 0;
 
     public bool CanGoForward => _at < _visits.Count - 1;

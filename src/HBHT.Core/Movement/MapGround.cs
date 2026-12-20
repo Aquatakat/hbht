@@ -117,7 +117,7 @@ public sealed class MapGround(PluginSet plugins, MapSetRecord set)
         AddAbout(at);
         // What the game rolls to try a little to the side with, where it misses, it has a stream for. Any will do here, if it's the same each time.
         var (centre, grounded) = Body.SetDown(_world, at, look.Radius, new Lcg(0), at.Y);
-        return (centre with { Y = centre.Y - look.Radius }, grounded);
+        return grounded ? (centre with { Y = centre.Y - look.Radius }, true) : (at, false);
     }
 
     /// <summary>The heights of the floors at a place, in no order.</summary>

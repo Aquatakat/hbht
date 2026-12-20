@@ -49,6 +49,8 @@ public partial class EntityPage : FieldsPage
         Links(ties.Own > 0 ? "Says" : "Speaks in", [.. says.Select(c => c.Script)], script => Named(showing.Catalog, script), PageSlot.Preview, "conversation");
         Links("Stands", ties.Places, place => Where(showing.Catalog, place), PageSlot.Preview, "place");
         if (State.Session.Mod is not null)
+            _ties.Button(ties.Places.Count > 0 ? "" : "Stands", "Place them", "Puts them on the map: click where they go.", () => _ = BackgroundTask.Report(Tab.PutOnMapAsync()));
+        if (State.Session.Mod is not null)
             _ties.Button(null, "Make a copy…", "Makes someone new as a copy of them, the quick way to a character that works (Ctrl+Shift+D).", () => Tab.Press(ModBar.Command.CopyRecord));
     }
 
