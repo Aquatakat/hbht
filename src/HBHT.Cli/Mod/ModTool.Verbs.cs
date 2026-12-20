@@ -1,4 +1,6 @@
 using System.Reflection;
+using HBHT.Core.Lua;
+using HBHT.Plugins.Forms;
 
 namespace HBHT.Cli.Mod;
 
@@ -80,7 +82,7 @@ internal sealed partial class ModTool
         new("move", "<id> <path> <places>", "moves an element down its list, or up with a number below 0", "", (t, a) => t.Move(a), Edits: true),
         new("rename", "<id> <path> <name>", "gives an element of the mod's another number or name, with what names it in the record", "A record's own ID can't be changed: make a copy, and take the old one out.", (t, a) => t.Rename(a), Edits: true),
         new("revert", "<id> [path]", "makes someone else's record, or a part of it, what it is without the mod", "", (t, a) => t.Revert(a), Edits: true),
-        new("lua", "<path> [file or -] [--remove]", "writes a Lua file of the mod's, by its path in lua/, from a file or standard input", "With --remove it takes the file out instead. The files are in the mod's folder to read.", (t, a) => t.Lua(a), Edits: true),
+        new("lua", "<path> [file or -] [--remove]", "writes a Lua file of the mod's, by its path in lua/, from a file or standard input", LuaInHelp, (t, a) => t.Lua(a), Edits: true),
         new("run", "[file or -] [--all]", "does many of these, a line each, as one change: all of them, or none if one's refused",
             """
             Each line is a command that changes the mod without its mod: set …, add …, make …. Values with spaces go in "…", with \" and \n in it, or '…'; JSON goes as it is, over lines if need be;
@@ -124,6 +126,14 @@ internal sealed partial class ModTool
               mod talk sample:script/maren --choose 1
               mod talk sample:script/maren --have sample:item/marens_bow --set sample:flag/met_maren,sample:flag/asked
             """, (t, a) => t.Talk(a)),
+        new("fire", "<trigger or event> [--about id] [--side Enemies] [--round 1] [--outcome Won] [--hits 0] [--damage 5] [--spell id] [--typed name] [--anyway] [--set flags] [--clear flags] [--have items] [--game save] [--keep save]",
+            "fires an event for one trigger by itself, and says what it did, what its Lua asked for and where it went wrong",
+            """
+            Over a new game or a save, as talk is. What isn't said of the event is filled in by what the trigger checks for, and said. One inside a battle has a battle begun for it, with the party against
+            whoever it's about. An event's name tries each of the mod's triggers on it. It ends with 2 where a handler failed.
+              mod fire sample:trigger/bounty --set sample:flag/returned
+              mod fire combatant.died --about aidyn:entity/0x026D --round 3 --set sample:flag/returned
+            """, (t, a) => t.Fire(a)),
         new("picture", "<id or place> <file.png> [--tab preview] [--size 1600x900] [--window]", "a picture of a record as the editor shows it, or of a place on the map",
             """
             The editor draws it, out of sight, in some seconds. --tab is preview, fields, json, used-by or atlas. --size is the editor's window's, of which the page is the most part, and --window
@@ -133,6 +143,19 @@ internal sealed partial class ModTool
             """, (t, a) => t.Picture(a)),
         new("help", "[command]", "how to go about it, or all about one command", "", (t, a) => t.Help(a)),
     ];
+
+    /// <summary>What help says of a mod's Lua: everything a handler can call.</summary>
+    private static string LuaInHelp => $"""
+        With --remove it takes the file out instead. The files are in the mod's folder to read. Afterwards it says what's wrong, as check does: what doesn't compile, a name or an ID there isn't, a record
+        that the op doesn't list in its reads or writes. fire tries one.
+
+        A handler is a function with one argument, what it's called for: {string.Join(", ", LuaFacts.Names.Select(n => $"e.{n}"))}, each where it's so (mod fields trigger on says what each event
+        is about). What it can call, IDs being texts, 'sample:flag/met':
+
+        {string.Join('\n', LuaApi.All.Where(f => LuaApi.Tables.Contains(f.Table)).Select(f => $"  {f.Signature}{(f.Gives is null ? "" : $" gives {f.Gives}")}\n      {f.Does}"))}
+
+        And Lua 5.2's own: {string.Join(", ", LuaApi.In("").Select(f => f.Name))}; {string.Join("; ", LuaApi.AllTables.Except(LuaApi.Tables).Select(t => $"{t}: {string.Join(", ", LuaApi.In(t).Select(f => f.Name))}"))}.
+        """;
 
     private void Help(ModArgs args)
     {

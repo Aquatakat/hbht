@@ -168,6 +168,34 @@ public sealed class Triggers
         Combat.Battle? battle = null, Combat.Combatant? combatant = null) =>
         Run(game, name, subject, null, warn, host, show, outcome, returnTo, battle, combatant).TakeOver;
 
+    /// <summary><see cref="Fire"/> with a name typed as well, for a <see cref="Trial"/>, which has one trigger alone.</summary>
+    internal ScriptOp? Try(GameState game, string name, RecordId? subject, string? text, Action<string> warn, Action<string> show, BattleOutcome outcome, Action<ScriptOp.TrekReturnTo> returnTo,
+        Combat.Battle? battle, Combat.Combatant? combatant) => Run(game, name, subject, text, warn, null, show, outcome, returnTo, battle, combatant).TakeOver;
+
+    /// <summary>Which of a trigger's conditions don't hold for an event, for a <see cref="Trial"/> to say.</summary>
+    internal static IReadOnlyList<ScriptOp> Unmet(GameState game, TriggerRecord trigger, string name, RecordId? subject, BattleOutcome outcome, string? text, Combat.Battle? battle, Combat.Combatant? combatant)
+    {
+        var ops = new ScriptOps(game.Flags, game, game.Random.World, game.StateFlagsRecord.RandomSkillChecks, null);
+        var call = CallOf(name, subject, outcome, text, battle, combatant);
+        return [.. (trigger.If ?? []).Where(c => !Holds(game, ops, subject, outcome, text, battle, combatant, c, call))];
+    }
+
+    /// <summary>What a lua op on an event runs on: the event, as the trigger's own conditions read it.</summary>
+    private static Lua.LuaCall CallOf(string name, RecordId? subject, BattleOutcome outcome, string? text, Combat.Battle? battle, Combat.Combatant? combatant)
+    {
+        var blow = battle?.Blow;
+        return new Lua.LuaCall(OpUse.Trigger, name, subject, battle?.Round, outcome, Side(combatant), text)
+        {
+            HitsTaken = combatant?.HitsTaken,
+            Striker = blow?.Striker.Entity,
+            StrikerSide = Side(blow?.Striker),
+            Damage = blow?.Damage,
+            Spell = blow?.Spell,
+            Battle = battle,
+            About = combatant,
+        };
+    }
+
     /// <summary>Whether any trigger is on the event, so that firing it can do anything: an event no trigger is on costs nothing.</summary>
     public bool Heard(string name) => _byEvent.Contains(name);
 
@@ -194,17 +222,8 @@ public sealed class Triggers
         var ops = new ScriptOps(game.Flags, game, game.Random.World, game.StateFlagsRecord.RandomSkillChecks, host);
         var inBattle = GameEvents.InBattle.Contains(name);
         var inPlace = inBattle || GameEvents.InPlace.Contains(name);
-        // What a lua op runs on: the event, as the trigger's own conditions read it.
         var blow = battle?.Blow;
-        var call = new Lua.LuaCall(OpUse.Trigger, name, subject, battle?.Round, outcome, Side(combatant), text)
-        {
-            HitsTaken = combatant?.HitsTaken,
-            Striker = blow?.Striker.Entity,
-            StrikerSide = Side(blow?.Striker),
-            Spell = blow?.Spell,
-            Battle = battle,
-            About = combatant,
-        };
+        var call = CallOf(name, subject, outcome, text, battle, combatant);
         var wentOff = 0;
         foreach (var trigger in _byEvent[name])
         {

@@ -299,6 +299,40 @@ public sealed partial class Battle
         return Game.Party.Get(entity) ?? Present(entity)?.Sheet;
     }
 
+    // ---- A trial ----
+
+    /// <summary>
+    /// Makes the battle what it is as an event comes about, for a <see cref="Events.Trial"/> to fire it alone: the round, who has fallen, the blow about to land or the enemy joining.
+    /// </summary>
+    internal void Stage(string on, Combatant? about, int round, int hitsTaken, int damage, RecordId? spell)
+    {
+        Round = round;
+        if (about is not null)
+            about.HitsTaken = hitsTaken;
+        switch (on)
+        {
+            case BattleEvents.CombatantDied when about is not null:
+                Fell(about);
+                break;
+            case BattleEvents.Won:
+                foreach (var enemy in Combatants.Where(c => c.Hostile))
+                    Fell(enemy);
+                break;
+            case BattleEvents.Lost:
+                foreach (var member in Combatants.Where(c => !c.Hostile))
+                    Fell(member);
+                break;
+            case BattleEvents.BlowLanding when about is not null && Combatants.FirstOrDefault(c => c.Hostile != about.Hostile) is { } striker:
+                Blow = new Blow(striker, about, damage, spell);
+                break;
+            case BattleEvents.Joining when about is not null:
+                _joining = new Joiner(about.Sheet);
+                break;
+        }
+
+        static void Fell(Combatant c) => c.Sheet.TakeDamage(c.Sheet.Hp, c);
+    }
+
     // ---- Endings ----
 
     /// <summary>The ending a trigger asked for (<see cref="ScriptOp.BattleInterrupt"/>), carried out as its firing returns (<see cref="EndIfAsked"/>).</summary>

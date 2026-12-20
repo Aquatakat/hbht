@@ -76,12 +76,35 @@ public sealed partial class ModCommandTests(CommandPlugins plugins) : IClassFixt
 
     // ---- The sample ------------------------------------------------------------------------------------------------------
 
+    /// <summary>What's wrong in a mod's Lua is said with its line as it's written and as it's checked, though the game would find it only as it ran, and a handler that fails says where.</summary>
+    [Fact]
+    public void AModsLuaIsCheckedAndTried()
+    {
+        New("hunts");
+        var (ended, said) = Run("""[{ "id": "hunts:flag/hunted", "label": "Hunted" }, { "id": "hunts:trigger/kill", "on": "combatant.died", "do": [{ "op": "lua", "file": "hunts:hunt.lua", "handler": "onKill" }] }]""", "write", "--mod", "hunts");
+        Assert.Equal(ModTool.HasProblems, ended);
+        (ended, said) = Run("function onKill(e)\n  flag.set('hunts:flag/hunted')\n  party.addgold(3)\nend\n", "lua", "hunt.lua", "--mod", "hunts");
+        Assert.Equal(ModTool.HasProblems, ended);
+        Assert.Contains("lua/hunt.lua:2: trigger hunts:kill, as someone dies in a battle, has to say that onKill changes Hunted", said, StringComparison.Ordinal);
+        Assert.Contains("lua/hunt.lua:3: party has no addgold. Did you mean addGold?", said, StringComparison.Ordinal);
+        Assert.Equal(ModTool.HasProblems, Run("", "check", "--mod", "hunts").Ended);
+        (ended, said) = Run("", "fire", "hunts:trigger/kill", "--mod", "hunts");
+        Assert.Equal(ModTool.HasProblems, ended);
+        Assert.Contains("Line 2: hunts:flag/hunted isn't among the lua op's writes", said, StringComparison.Ordinal);
+
+        // Put right, there's nothing to say.
+        Run("function onKill(e)\n  flag.set('hunts:flag/hunted')\nend\n", "lua", "hunt.lua", "--mod", "hunts");
+        Assert.Contains("No problems.", Does("add", "hunts:trigger/kill", "do[0].writes", "hunts:flag/hunted", "--mod", "hunts"), StringComparison.Ordinal);
+        Assert.Contains("set hunts:flag/hunted (Hunted)", Does("fire", "hunts:trigger/kill", "--mod", "hunts"), StringComparison.Ordinal);
+    }
+
     /// <summary>The sample mod's records, conversation, map objects and Lua made by commands load as mods/sample does, and its quest plays by them.</summary>
     [Fact]
     public void TheSampleModIsMadeByCommandsAndPlayedByThem()
     {
         Does("new", "sample", "Maren the Ranger (sample mod)");
-        Does("lua", "bounty.lua", Path.Combine(SampleFolder, "lua", "bounty.lua"), "--mod", "sample");
+        // The flag it sets isn't there yet, which is said.
+        Assert.Contains("There's no sample:flag/hunted", Run("", "lua", "bounty.lua", Path.Combine(SampleFolder, "lua", "bounty.lua"), "--mod", "sample").Said, StringComparison.Ordinal);
         var said = Does("run", Path.Combine(AppContext.BaseDirectory, "Mods", "sample.txt"), "--mod", "sample");
         Assert.Contains("No problems.", said, StringComparison.Ordinal);
 
@@ -97,6 +120,12 @@ public sealed partial class ModCommandTests(CommandPlugins plugins) : IClassFixt
             Assert.Equal(sample.Sources(id).SelectMany(s => s.Paths).Where(p => !p.EndsWith(".text", StringComparison.Ordinal)).Order(),
                 made.Sources(id).SelectMany(s => s.Paths).Where(p => !p.EndsWith(".text", StringComparison.Ordinal)).Order());
         }
+
+        // Her bounty, tried by itself.
+        var paid = Does("fire", "combatant.died", "--mod", "sample", "--set", "sample:flag/returned", "--round", "3");
+        Assert.Contains("sample:trigger/bounty, on combatant.died, about aidyn:entity/0x026E (Giant Rat), --round 3", paid, StringComparison.Ordinal);
+        Assert.Contains("gold 1 → 3", paid, StringComparison.Ordinal);
+        Assert.Contains("doesn't go off", Does("fire", "sample:trigger/bounty", "--mod", "sample"), StringComparison.Ordinal);
 
         // Her quest, from talk to talk with the game kept between them.
         var game = Path.Combine(plugins.Folder, "quest.json");

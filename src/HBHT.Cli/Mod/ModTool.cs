@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HBHT.Core.Lua;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
@@ -40,6 +41,8 @@ internal sealed partial class ModTool
     private ValueWords? _words;
     private bool _json;
     private bool _wantsCheck;
+    // A handler that was tried failed.
+    private bool _failed;
     private bool _isOneOfMany;
 
     private ModTool(TextReader input, TextWriter output, string? plugins, string? folder) =>
@@ -76,7 +79,7 @@ internal sealed partial class ModTool
         verb.Do(this, args);
         args.Done();
         if (!_wantsCheck)
-            return Fine;
+            return _failed ? HasProblems : Fine;
         return SayProblems() ? Fine : HasProblems;
     }
 
@@ -170,20 +173,31 @@ internal sealed partial class ModTool
     /// <summary>Says what's wrong with the mod, or that nothing is. Returns whether it's clean.</summary>
     private bool SayProblems()
     {
-        var report = Session.CheckRest().Report;
+        var (report, lua) = (Session.CheckRest().Report, WrongInLua());
         if (_json)
         {
             Json(report.All.Select(p => (JsonNode)new JsonObject
             {
                 ["plugin"] = p.Plugin, ["file"] = p.File, ["line"] = p.Line, ["record"] = p.About?.ToString(), ["path"] = p is RecordProblem r ? r.Path : ((LoadProblem)p).Path, ["message"] = p.Message,
             }));
-            return report.IsClean;
+            Json(lua.Select(l => (JsonNode)new JsonObject { ["plugin"] = _mod, ["file"] = $"{LuaFiles.Folder}/{l.File.Key}", ["line"] = l.Line, ["record"] = l.File.ToString(), ["path"] = "", ["message"] = l.Message }));
+            return report.IsClean && lua.Count == 0;
         }
-        if (report.IsClean)
+        if (report.IsClean && lua.Count == 0)
         {
             _out.WriteLine("No problems.");
             return true;
         }
+        if (lua.Count > 0)
+        {
+            _out.WriteLine($"{lua.Count} {(lua.Count == 1 ? "mistake" : "mistakes")} in the Lua:");
+            foreach (var (file, line, message) in lua.Take(MostProblems))
+                _out.WriteLine($"  {LuaFiles.Folder}/{file.Key}:{line}: {message}");
+            if (lua.Count > MostProblems)
+                _out.WriteLine($"  and {lua.Count - MostProblems} more.");
+        }
+        if (report.IsClean)
+            return false;
         _out.WriteLine($"{report.Count} {(report.Count == 1 ? "problem" : "problems")}, with which the game won't start:");
         // One mistake is said once, however many places have it, as a record that isn't there does.
         var by = report.All.GroupBy(p => (p.Plugin, p.Message)).ToList();
@@ -194,6 +208,21 @@ internal sealed partial class ModTool
         if (report.DescribeFollowing() is { } following)
             _out.WriteLine($"  {following}");
         return false;
+    }
+
+    /// <summary>What's wrong in the mod's own Lua that the game would only find as it runs, or a file that doesn't compile and that nothing calls yet.</summary>
+    private List<(RecordId File, int Line, string Message)> WrongInLua()
+    {
+        var found = new List<(RecordId, int, string)>();
+        foreach (var file in _mod is null ? [] : Catalog.Entries.Where(e => e.Id.Type == RecordTypes.Lua && e.Id.Namespace == _mod).Select(e => e.Id))
+        {
+            var (text, writer) = (Plugins.Lua.SourceOf(file) ?? "", new LuaWriter(Catalog, file));
+            var (wrong, source) = (writer.Check(text), writer.Read(text));
+            // One that doesn't compile is among the game's own problems where something calls it, in the interpreter's words: these say how to put it right.
+            found.AddRange(wrong.Mistakes.Select(m => (file, source.LineOf(m.Start), m.Message)));
+            found.AddRange(wrong.Lacks.Select(l => (file, 1, l.Message)));
+        }
+        return found;
     }
 
     /// <summary>For a value that can't be read, which the reader says in its own terms, what goes there.</summary>

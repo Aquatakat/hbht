@@ -70,6 +70,8 @@ public sealed record LuaCall(OpUse Place, string? Event = null, RecordId? Subjec
 /// </summary>
 public sealed record LuaResult(bool Completed, int Value, IReadOnlyList<ScriptOp> Ops, string? Problem)
 {
+    /// <summary>The instructions it took of its budget, for whoever watches (<see cref="LuaHost.Watch"/>): counted a <see cref="LuaLimits.Slice"/> at a time, so 0 for a small one.</summary>
+    public long Used { get; init; }
     public static readonly LuaResult Nothing = new(false, 0, [], null);
 }
 
@@ -132,6 +134,9 @@ public sealed class LuaHost
 
     private Action<string>? _output;
 
+    /// <summary>Who's told of each handler as it has run, for a <see cref="Events.Trial"/>. Nothing it does may change the game.</summary>
+    internal Action<ScriptOp.Lua, LuaCall, LuaResult>? Watch { get; set; }
+
     /// <summary>Whether a Lua state has been made: only once a <c>lua</c> op runs.</summary>
     public bool Started => _sandbox is not null;
 
@@ -147,6 +152,13 @@ public sealed class LuaHost
     /// </summary>
     /// <param name="world">What it reads, where the caller reads another than the game (the editor's fixed skill checks).</param>
     public LuaResult Run(ScriptOp.Lua op, LuaCall call, IScriptWorld? world = null)
+    {
+        var result = RunWhole(op, call, world);
+        Watch?.Invoke(op, call, result with { Used = _sandbox?.Used ?? 0 });
+        return result;
+    }
+
+    private LuaResult RunWhole(ScriptOp.Lua op, LuaCall call, IScriptWorld? world)
     {
         var file = _plugins.Lua.Get(op.File);
         if (file.Problem is { } broken)

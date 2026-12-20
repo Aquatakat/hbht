@@ -1,5 +1,7 @@
 using System.Globalization;
 using HBHT.Core;
+using HBHT.Core.Events;
+using HBHT.Core.Lua;
 using HBHT.Core.Scripts;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
@@ -19,25 +21,11 @@ internal sealed partial class ModTool
         var id = There(args.Need("a script, or someone who has one"));
         var (script, talker) = ScriptOf(id);
         var record = Plugins.TryGet<ScriptRecord>(script) ?? throw new ModEditException($"{script} can't be read: mod check says why.");
-        var game = args.Get("game") is { } from ? GameState.Load(Plugins, SaveFile.Read(Path.Combine(_folder, from), Plugins)) : GameState.NewGame(Plugins);
-        foreach (var (option, set) in new[] { ("set", true), ("clear", false) })
-        {
-            foreach (var flag in args.Many(option).Select(There))
-            {
-                if (!game.Flags.TrySet(flag, set))
-                    throw new ModEditException($"{flag} can't be {(set ? "set" : "cleared")}: it's worked out from others, or isn't a flag.");
-            }
-        }
-        foreach (var item in args.Many("have").Select(There))
-        {
-            if (item.Type != RecordTypes.Item || !game.Party.Inventory.Add(item))
-                throw new ModEditException($"The party can't have {item}.");
-        }
-        game.Flags.Process();
+        var game = GameFor(args);
         var choices = new Queue<string>(args.Many("choose"));
         var keep = args.Get("keep");
 
-        var before = Now(game);
+        var before = GameMoment.Of(game);
         if (talker is { Visible: { } gate } && !game.Flags.Holds(gate))
             _out.WriteLine($"(In this game they aren't there to talk to: they are while {gate.Flag} ({NameOf(gate.Flag)}) {(gate.Inverted ? "isn't" : "is")} set.)");
         var host = new Quiet();
@@ -85,16 +73,137 @@ internal sealed partial class ModTool
         if (choices.Count > 0)
             _out.WriteLine($"It had no use for {choices.Count} more of the choices given.");
         game.Flags.Process();
-        var did = Differences(before, Now(game), game).ToList();
+        var did = GameMoment.Of(game).Since(before, Catalog).ToList();
         _out.WriteLine(did.Count == 0 ? "It changed nothing." : "It did this:");
         foreach (var line in did)
             _out.WriteLine($"  {line}");
         foreach (var problem in game.Lua.Started ? game.Lua.Problems : [])
             _out.WriteLine($"  Lua went wrong: {problem}");
-        if (keep is null)
+        Keep(game, keep);
+    }
+
+    /// <summary>The game that something's tried on: a new one, or a save's, with the flags and the items that are asked for.</summary>
+    private GameState GameFor(ModArgs args)
+    {
+        var game = args.Get("game") is { } from ? GameState.Load(Plugins, SaveFile.Read(Path.Combine(_folder, from), Plugins)) : GameState.NewGame(Plugins);
+        foreach (var (option, set) in new[] { ("set", true), ("clear", false) })
+        {
+            foreach (var flag in args.Many(option).Select(There))
+            {
+                if (!game.Flags.TrySet(flag, set))
+                    throw new ModEditException($"{flag} can't be {(set ? "set" : "cleared")}: it's worked out from others, or isn't a flag.");
+            }
+        }
+        foreach (var item in args.Many("have").Select(There))
+        {
+            if (item.Type != RecordTypes.Item || !game.Party.Inventory.Add(item))
+                throw new ModEditException($"The party can't have {item}.");
+        }
+        game.Flags.Process();
+        return game;
+    }
+
+    private void Keep(GameState game, string? file)
+    {
+        if (file is null)
             return;
-        SaveFile.Write(Path.Combine(_folder, keep), game.Save());
-        _out.WriteLine($"Kept the game in {keep}.");
+        SaveFile.Write(Path.Combine(_folder, file), game.Save());
+        _out.WriteLine($"Kept the game in {file}.");
+    }
+
+    // ---- Firing an event -------------------------------------------------------------------------------------------------
+
+    private void Fire(ModArgs args)
+    {
+        var what = args.Need("a trigger, or an event such as combatant.died");
+        var (about, round, side, outcome, hits, damage, spell, text) = (args.Get("about"), args.Number("round", 0), args.Get("side"), args.Get("outcome"), args.Number("hits", -1), args.Number("damage", 0), args.Get("spell"), args.Get("typed"));
+        var (anyway, keep) = (args.Has("anyway"), args.Get("keep"));
+        List<RecordId> triggers;
+        if (what.Contains(':', StringComparison.Ordinal))
+        {
+            triggers = [There(what)];
+            if (triggers[0].Type != RecordTypes.Trigger)
+                throw new ModEditException($"{triggers[0]} isn't a trigger. A conversation's Lua runs as it's talked through: mod talk.");
+        }
+        else
+        {
+            if (TriggerEvents.Of(what) is null)
+                throw new ModEditException($"There's no event {what}.{TypedPath.Likely(what, [.. TriggerEvents.All.Select(e => e.Name)])}");
+            triggers = [.. Plugins.All<TriggerRecord>(RecordTypes.Trigger).Where(t => t.On == what && (_mod is null || Session.Touched.Contains(t.Id))).Select(t => t.Id)];
+            if (triggers.Count == 0)
+                throw new ModEditException($"{(_mod is null ? "Nothing" : $"Nothing of {_mod}'s")} is on {what}.");
+        }
+        if (keep is not null && triggers.Count > 1)
+            throw new ModEditException($"Each of the {triggers.Count} on {what} is tried on a game of its own, so say which one's to --keep: {string.Join(", ", triggers)}.");
+        foreach (var id in triggers)
+        {
+            var trigger = Plugins.TryGet<TriggerRecord>(id) ?? throw new ModEditException($"{id} can't be read: mod check says why.");
+            var game = GameFor(args);
+            var facts = Trial.Sensible(Catalog, trigger, game);
+            facts = facts with
+            {
+                Subject = about is null ? facts.Subject : There(about), Round = round > 0 ? round : facts.Round, HitsTaken = hits >= 0 ? hits : facts.HitsTaken, Damage = damage > 0 ? damage : facts.Damage,
+                Side = side is null ? facts.Side : Of<BattleSide>(side), Outcome = outcome is null ? facts.Outcome : Of<BattleOutcome>(outcome), Spell = spell is null ? facts.Spell : There(spell), Text = text ?? facts.Text,
+            };
+            TrialReport report;
+            try
+            {
+                report = Trial.Fire(game, Catalog, trigger, facts, anyway);
+            }
+            catch (InvalidOperationException e)
+            {
+                throw new ModEditException(e.Message, e);
+            }
+            Say(id, trigger, facts, report, anyway);
+            if (report.WentOff)
+                Keep(game, keep);
+        }
+
+        static T Of<T>(string typed) where T : struct, Enum => Enum.TryParse<T>(typed, ignoreCase: true, out var value) ? value : throw new ModEditException($"It's one of {string.Join(", ", Enum.GetNames<T>())}, not {typed}.");
+    }
+
+    private void Say(RecordId id, TriggerRecord trigger, TrialFacts facts, TrialReport report, bool anyway)
+    {
+        // What it was given, as what isn't said may have been guessed.
+        var given = LuaFacts.For(OpUse.Trigger, trigger.On).Select(f => f.Name switch
+        {
+            "subject" => facts.Subject is { } about ? $"about {about} ({NameOf(about)})" : "about nothing",
+            "side" when trigger.On != BattleEvents.Lost => $"--side {facts.Side}",
+            "round" => $"--round {facts.Round}",
+            "hitsTaken" when trigger.On != BattleEvents.Lost => $"--hits {facts.HitsTaken}",
+            "outcome" when trigger.On is BattleEvents.Ending or GameEvents.BattleEnded => $"--outcome {facts.Outcome}",
+            "damage" => $"--damage {facts.Damage}",
+            "text" => $"--typed {facts.Text}",
+            _ => null,
+        }).OfType<string>();
+        _out.WriteLine($"{id}, on {string.Join(", ", given.Prepend(trigger.On))}:");
+        if (trigger.Disabled)
+            _out.WriteLine("  It's disabled, so in the game it never goes off.");
+        if (report.Unmet.Count > 0)
+            _out.WriteLine($"  In this game it {(report.WentOff ? "wouldn't" : "doesn't")} go off, as this isn't so: {string.Join("; ", report.Unmet)}.{(anyway ? "" : " --set, --clear, --have and the rest of what it's about can make it so, or --anyway tries it all the same.")}");
+        foreach (var run in report.Ran)
+        {
+            var used = run.Used < LuaLimits.Slice ? $"under {LuaLimits.Slice:N0}" : $"{run.Used:N0}";
+            _out.WriteLine($"  {run.Op.File} {run.Op.Handler} {(run.Problem is null ? "ran" : "failed")}{(run.Value is { } value ? $", and as a condition came to {value}" : "")}, with {used} of its {LuaLimits.Budget:N0} instructions.");
+            if (run.Problem is { } problem)
+                _out.WriteLine($"    {(run.Line is { } line ? $"Line {line}: " : "")}{problem}");
+            foreach (var asked in run.Asked)
+                _out.WriteLine($"    it asked: {asked}");
+        }
+        foreach (var line in report.Printed)
+            _out.WriteLine($"  it printed: {line}");
+        foreach (var line in report.Shown)
+            _out.WriteLine($"  the player sees: {line}");
+        foreach (var line in report.Did)
+            _out.WriteLine($"  {line}");
+        foreach (var line in report.Warnings)
+            _out.WriteLine($"  couldn't be done: {line}");
+        if (report.TakesOver is { } next)
+            _out.WriteLine($"  and then: {next}");
+        if (report.WentOff && report.Did.Count == 0 && report.Ran.All(r => r.Problem is null && r.Asked.Count == 0) && report.TakesOver is null)
+            _out.WriteLine("  It changed nothing.");
+        if (report.Ran.Any(r => r.Problem is not null))
+            _failed = true;
     }
 
     private string Speaker(ScriptLine line) => line.Speaker is { } speaker ? $"{NameOf(speaker)}: " : "";
@@ -144,35 +253,6 @@ internal sealed partial class ModTool
             _ => "It ends.",
         };
         return ending.Fault is { } fault ? $"{said} {fault}" : said;
-    }
-
-    private sealed record Moment(HashSet<RecordId> Set, uint Gold, Dictionary<RecordId, int> Items, Dictionary<RecordId, uint> Experience, List<RecordId> Journal);
-
-    private static Moment Now(GameState game) => new([.. Enumerable.Range(0, game.Flags.Count).Where(h => game.Flags.IsFlag(h) && !game.Flags.IsDerived(h) && game.Flags.Peek(h)).Select(game.Flags.Id)], game.Party.Gold,
-        game.Party.Inventory.Stacks.GroupBy(s => s.Item.Id).ToDictionary(g => g.Key, g => g.Sum(s => s.Quantity)), game.Party.Members.ToDictionary(m => m.Entity, m => m.TotalExp), [.. game.Flags.JournalOrder]);
-
-    private IEnumerable<string> Differences(Moment was, Moment now, GameState game)
-    {
-        foreach (var flag in now.Set.Except(was.Set).OrderBy(f => f, PluginCatalog.InOrder))
-            yield return $"set {flag} ({NameOf(flag)})";
-        foreach (var flag in was.Set.Except(now.Set).OrderBy(f => f, PluginCatalog.InOrder))
-            yield return $"cleared {flag} ({NameOf(flag)})";
-        foreach (var entry in now.Journal.Except(was.Journal))
-            yield return $"added to the journal: “{PluginCatalog.Truncate(NameOf(entry), 80)}”";
-        if (now.Gold != was.Gold)
-            yield return $"gold {was.Gold} → {now.Gold}";
-        foreach (var item in now.Items.Keys.Union(was.Items.Keys))
-        {
-            var (a, b) = (was.Items.GetValueOrDefault(item), now.Items.GetValueOrDefault(item));
-            if (a != b)
-                yield return $"{(b > a ? "gave" : "took")} {NameOf(item)}{(Math.Abs(b - a) > 1 ? $" × {Math.Abs(b - a)}" : "")} ({item})";
-        }
-        foreach (var member in now.Experience.Keys.Except(was.Experience.Keys))
-            yield return $"{NameOf(member)} joined the party";
-        foreach (var member in was.Experience.Keys.Except(now.Experience.Keys))
-            yield return $"{NameOf(member)} left the party";
-        foreach (var (member, total) in now.Experience.Where(m => was.Experience.TryGetValue(m.Key, out var before) && before != m.Value))
-            yield return $"{NameOf(member)}'s experience {was.Experience[member]} → {total}{(game.Rules.Progression.ExperienceAward is var award && award != 1 ? $", as every award counts × {award.ToString(CultureInfo.InvariantCulture)}" : "")}";
     }
 
     private sealed class Quiet : IScriptHost

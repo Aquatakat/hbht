@@ -1,0 +1,160 @@
+using HBHT.Core;
+using HBHT.Core.Events;
+using HBHT.Core.Lua;
+using HBHT.Plugins;
+using HBHT.Plugins.Forms;
+using HBHT.Plugins.Records;
+
+namespace HBHT.Rom.Tests;
+
+/// <summary>
+/// Trying a trigger and its Lua by itself (docs/systems/lua.md#trying-a-handler) over NA 1.0's base plugin, in a battle where the event's inside one; and what's said of the Lua there is, the
+/// sample's and the base's, which is nothing, as they're right.
+/// </summary>
+public sealed class LuaTrialTests(Na10Import fixture) : IDisposable
+{
+    private static readonly RecordId Bounty = RecordId.Parse("sample:trigger/bounty"), Returned = RecordId.Parse("sample:flag/returned"), Bat = RecordId.Parse("aidyn:entity/0x026D");
+
+    private readonly TempPlugins _temp = new();
+
+    public void Dispose() => _temp.Dispose();
+
+    private PluginSet Sample() => PluginSet.Load([fixture.Data.Dir, Path.Combine(TestRoms.RepoRoot(), "mods", "sample")]);
+
+    /// <summary>The base game with a mod of one trigger that calls <c>go</c>.</summary>
+    private (PluginCatalog Catalog, TriggerRecord Trigger) Probe(string on, string body, string fields = "", string op = "")
+    {
+        var folder = _temp.Mod("probe", $$"""[{ "id": "probe:trigger/it", "on": "{{on}}", {{fields}} "do": [{ "op": "lua", "file": "probe:it.lua", "handler": "go"{{op}} }] }]""");
+        TempPlugins.Lua(folder, "it.lua", $"function go(e)\n{body}\nend\n");
+        var set = PluginSet.Load([fixture.Data.Dir, folder]);
+        return (PluginCatalog.Build(set), set.Get<TriggerRecord>(RecordId.Parse("probe:trigger/it")));
+    }
+
+    private static TrialReport Fire((PluginCatalog Catalog, TriggerRecord Trigger) probe, Func<TrialFacts, TrialFacts>? with = null, bool anyway = false)
+    {
+        var game = GameState.NewGame(probe.Catalog.Plugins);
+        var facts = Trial.Sensible(probe.Catalog, probe.Trigger, game);
+        return Trial.Fire(game, probe.Catalog, probe.Trigger, with?.Invoke(facts) ?? facts, anyway);
+    }
+
+    /// <summary>The sample's bounty by itself pays what <see cref="SampleModTests.HerBountyIsPaidInLuaForEachRatThePartyKillsOnceSheHasHerBow"/> has it pay in a battle that's played.</summary>
+    [Fact]
+    public void TheSamplesBountyIsTriedByItself()
+    {
+        var set = Sample();
+        var catalog = PluginCatalog.Build(set);
+        var trigger = set.Get<TriggerRecord>(Bounty);
+        var game = GameState.NewGame(set);
+        var facts = Trial.Sensible(catalog, trigger, game);
+        // Whom its file names first, on the side its condition asks for.
+        Assert.Equal(new TrialFacts(TestBattles.Rat), facts);
+
+        var before = Trial.Fire(game, catalog, trigger, facts);
+        Assert.False(before.WentOff);
+        Assert.Contains("Showed Maren her bow", Assert.Single(before.Unmet), StringComparison.Ordinal);
+        Assert.Empty(before.Ran);
+
+        game = GameState.NewGame(set);
+        game.Flags.Set(Returned, true);
+        var gold = game.Party.Gold;
+        var paid = Trial.Fire(game, catalog, trigger, facts);
+        Assert.True(paid.WentOff);
+        Assert.Equal(gold + 4, game.Party.Gold);
+        Assert.Equal(["Maren's bounty: 4 gold for the giant rat."], paid.Shown);
+        var ran = Assert.Single(paid.Ran);
+        Assert.Equal(["Give gold: 4", "Show a message: “Maren's bounty: 4 gold for the giant rat.”", "Set flag: Maren paid a bounty"], ran.Asked);
+        Assert.Null(ran.Problem);
+        Assert.Contains("set sample:flag/hunted (Maren paid a bounty)", paid.Did);
+        Assert.Contains($"gold {gold} → {gold + 4}", paid.Did);
+        Assert.Empty(paid.Warnings);
+
+        // From the third round it's the bounty once, and for someone it has none for, nothing.
+        Assert.Contains("Give gold: 3", Trial.Fire(game, catalog, trigger, facts with { Subject = Bat, Round = 3 }).Ran[0].Asked);
+        Assert.Empty(Trial.Fire(game, catalog, trigger, facts with { Subject = set.Singleton<CombatRecord>().Fallback }).Ran[0].Asked);
+    }
+
+    /// <summary>What's offered and checked of a handler's argument on each event (<see cref="LuaFacts"/>) is what the game hands it there, and what's filled in has it go off.</summary>
+    [Fact]
+    public void WhatAHandlerIsGivenIsWhatsSaidOnEveryEvent()
+    {
+        foreach (var on in GameEvents.All)
+        {
+            var spell = fixture.Data.Set.IdsOf(RecordTypes.Spell)[0];
+            var report = Fire(Probe(on, "for k in pairs(e) do print(k) end", op: """, "args": { "x": "y" }"""),
+                facts => facts with { Spell = spell, Text = "!abc", Subject = facts.Subject ?? (TriggerEvents.Of(on)!.About.Count > 0 ? fixture.Data.Set.IdsOf(RecordTypes.Flag)[5] : null) });
+            Assert.True(report.Ran is [{ Problem: null }], $"{on}: {string.Join(' ', report.Ran)}");
+            // A loss is about the leader only where it's his death that lost it.
+            var said = LuaFacts.For(OpUse.Trigger, on, hasArgs: true).Select(f => f.Name).Where(n => on != BattleEvents.Lost || n is not ("side" or "hitsTaken"));
+            Assert.Equal(said.Order(), report.Printed.Order());
+        }
+        Assert.Equal(GameEvents.All.Order(), TriggerEvents.All.Select(e => e.Name).Order());
+        Assert.All(TriggerEvents.All, e => Assert.Contains("It's about ", e.When, StringComparison.Ordinal));
+        // A node's has where it is.
+        var (catalog, trigger) = Probe("battle.won", "for k in pairs(e) do print(k) end return 2");
+        var node = Trial.Run(GameState.NewGame(catalog.Plugins), catalog, (ScriptOp.Lua)trigger.Do[0], OpUse.Condition, RecordId.Parse("aidyn:script/0x0001"), 4);
+        Assert.Equal(LuaFacts.For(OpUse.Condition, null).Select(f => f.Name).Order(), node.Printed.Order());
+        Assert.Equal(2, Assert.Single(node.Ran).Value);
+    }
+
+    [Fact]
+    public void WhatGoesWrongHasItsLineAndChangesNothing()
+    {
+        var failed = Fire(Probe("combatant.died", "party.addGold(5)\nlocal x = e.nothing.at"));
+        var ran = Assert.Single(failed.Ran);
+        Assert.Equal(3, ran.Line);
+        Assert.StartsWith("attempt to index", ran.Problem, StringComparison.Ordinal);
+        Assert.Empty(ran.Asked);
+        Assert.Empty(failed.Did);
+
+        var spent = Assert.Single(Fire(Probe("game.started", "while true do end")).Ran);
+        Assert.Contains("budget", spent.Problem, StringComparison.Ordinal);
+        Assert.True(spent.Used > LuaLimits.Budget);
+        Assert.InRange(Assert.Single(Fire(Probe("game.started", "for i = 1, 10000 do end")).Ran).Used, 9_000, 40_000);
+        // The message's own place in the file is said by its line alone.
+        var undeclared = Assert.Single(Fire(Probe("game.started", "flag.set('aidyn:flag/49')")).Ran);
+        Assert.Equal((2, "aidyn:flag/49 isn't among the lua op's writes, so the handler can't change it; it changed nothing."), (undeclared.Line, undeclared.Problem));
+    }
+
+    /// <summary>A battle's own ops act on the battle that's begun for it, and the blow, the enemy joining and the fallen are as the event has them.</summary>
+    [Fact]
+    public void AnEventInABattleFindsOne()
+    {
+        var blow = Fire(Probe("blow.landing", "print(e.striker, e.strikerSide, e.side, e.damage, e.hitsTaken)\nbattle.damage(e.damage + 1)"), f => f with { Damage = 7, HitsTaken = 2 });
+        Assert.Equal(["aidyn:entity/0x023F\tParty\tEnemies\t7\t2"], blow.Printed);
+        Assert.Contains("the blow takes 8, not 7", blow.Did);
+
+        var died = Fire(Probe("combatant.died", "print(character.hp(e.subject), character.maxHp(e.subject) > 0)", op: """, "reads": ["aidyn:entity/0x026E"]"""));
+        Assert.Equal(["0\ttrue"], died.Printed);
+
+        var joining = Fire(Probe("combatant.joining", "character.raiseStat(e.subject, 'aidyn:stat/4', 2)", op: """, "writes": ["aidyn:entity/0x026E"]"""));
+        Assert.Equal(["Giant Rat's hit points"], joining.Did.Select(d => d[..22]).DefaultIfEmpty("Giant Rat's hit points").Take(1));
+        Assert.Null(Assert.Single(joining.Ran).Problem);
+        Assert.Empty(joining.Warnings);
+
+        // Someone on the party's side has to be in it.
+        Assert.Contains("isn't in the party", Assert.Throws<InvalidOperationException>(() => Fire(Probe("combatant.died", ""), f => f with { Side = BattleSide.Party })).Message, StringComparison.Ordinal);
+        Assert.Equal(["Alaron"], Fire(Probe("combatant.died", "print(e.side == 'Party' and 'Alaron')"), f => f with { Side = BattleSide.Party, Subject = RecordId.Hex(RecordTypes.Entity, 0x023F) }).Printed);
+        // And a trigger for someone else doesn't go off.
+        Assert.Contains("only for", Assert.Single(Fire(Probe("combatant.died", "", """ "subject": "aidyn:entity/0x026D","""), f => f with { Subject = TestBattles.Rat }).Unmet), StringComparison.Ordinal);
+    }
+
+    /// <summary>What's checked of a handler (<see cref="LuaCheck"/>) has no false alarms where everything's right.</summary>
+    [Fact]
+    public void NothingsSaidOfTheSamplesAndTheBasesLua()
+    {
+        var catalog = PluginCatalog.Build(Sample());
+        var files = catalog.Entries.Where(e => e.Id.Type == RecordTypes.Lua).Select(e => e.Id).ToList();
+        Assert.Equal(["aidyn:lua/shadow-merge.lua", "sample:lua/bounty.lua"], files.Select(f => f.ToString()));
+        foreach (var file in files)
+        {
+            var writer = new LuaWriter(catalog, file);
+            var report = writer.Check(catalog.Plugins.Lua.SourceOf(file)!);
+            Assert.True(report.IsClean, string.Join('\n', report.Mistakes));
+            Assert.Single(writer.Callers);
+        }
+        // A line too many, and an ID a letter off, aren't let by.
+        var text = catalog.Plugins.Lua.SourceOf(files[1])!;
+        Assert.Contains("one too many", Assert.Single(LuaCheck.Of(catalog, files[1], text + "end").Mistakes).Message, StringComparison.Ordinal);
+        Assert.Equal(2, LuaCheck.Of(catalog, files[1], text.Replace("flag/hunted", "flag/hunter", StringComparison.Ordinal)).Mistakes.Count);
+    }
+}
