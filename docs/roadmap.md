@@ -35,7 +35,7 @@ Agreed with the user Dec 19, 2026. What every slice holds to is in [the editor's
 | **E4 Tools for an AI** | `hbht-cli mod`, over the editor's session and form: find, show, change and check records, many edits as one, questions of the map (the ground, what's near, whether he can walk there), conversations played as text, and pictures. `mod help` prints [the guide](modding-by-command.md) an AI starts from. The editor follows files changed outside as they change, as steps that undo. The packages carry it ([releases](systems/releases.md#the-command-line)) | Done Dec 19, 2026 |
 | **E5 Placing on the map** | People stand on the map where the game first has them. Things are picked and then dragged along the ground, put in whole from a menu, the list or a person's page, copied, turned, lifted and taken out, each as one step with what goes with them, across chunks too. What isn't the mod's moves only once that's said ([placing on the map](systems/editor.md#placing-on-the-map)). `hbht-cli mod place` and `put` do the same | Done Dec 19, 2026, for the user to try |
 | **E6 Conversations** | A script's page to write in: lines read down a card, what parts goes beside and what comes together below, long jumps are named, and nobody places a card. Text is typed in the card with Enter for the next, choices, tests and effects are added by key or button, and it plays from any line as it stands ([conversations](systems/editor.md#conversations)). The sample's talk is written by its gestures in a test and plays the same | An early version, Dec 19, 2026. The user wrote a talk in it and is pleased with how it reads; cut-scenes they'll judge by real edits |
-| **E7 Lua** | A page for a mod's Lua files on Godot's `CodeEdit`, which highlights and shows completions. Mistakes come from Lua-CSharp's own parser, and completions from the API's ops and the mod's records. No other dependency | |
+| **E7 Lua** | A mod's Lua files open in tabs, from the list, the op that calls one or a problem. Completions come from the API and the mod's records by name, mistakes are marked in a writer's words with a button where one can be put right, and F5 tries a handler over a copy of the editor's game ([Lua](systems/editor.md#lua)). `hbht-cli mod fire` tries a trigger by command | Done Dec 19, 2026 |
 | **E8 Thumbnails** | The list as a grid of pictures for scenes, actors, images and textures, made in the background and kept on disk. Entities stay a list of names | |
 | **E9 The sample, made by hand** | The user makes Maren's quest from an empty mod. "Play here" starts the game at a spot on the map, over the runtime's `--chunk`, `--at` and `--flags`. A test compares what was made with `mods/sample` | |
 
@@ -72,7 +72,6 @@ Beside them, when it's needed: renaming a record of the mod's own, with what nam
   - A mod installed while another is open can't be made a dependency until that one is opened again.
 - **The command line for mods** (Dec 19, 2026, [editor](systems/editor.md#the-command-line-for-mods)) left these:
   - No package has been made whole with `hbht-cli` in it, and Linux is untried.
-  - A trigger's Lua can't be tried by itself: something that fires an event over a game would do.
   - `check` says nothing of a thing placed in the air or out of reach. `ground` and `walk` do, if asked.
   - A record tells of its first unreadable field alone, so an AI finds a new record's missing fields one check at a time.
 - **Conversations** (Dec 19, 2026, [editor](systems/editor.md#conversations)) left these, for after the user has tried it:
@@ -87,6 +86,9 @@ Beside them, when it's needed: renaming a record of the mod's own, with what nam
   - Where a new game starts is marked and can't be dragged, and how far something reaches or someone wanders is a number with no handle.
   - Trigger triangles stay where they are when what they set off is moved, as they're the chunk's collision.
   - Camera objects aren't in the Add menu, and nothing shows what's been cut and not yet pasted.
+- **The Lua page** (Dec 19, 2026, [editor](systems/editor.md#lua)) left these:
+  - An op's `reads` can't say "whoever the event's about", so a handler that reads the dead one's sheet has to list every entity that may be. That's the host's ([lua](systems/lua.md)).
+  - A handler that nothing calls can't be tried, and who struck can't be picked for a trial.
 - **The quest atlas** ([editor](systems/editor.md)): the world map pieces', the minimaps' and the camping record's flags aren't in it, nor an edge from a trigger to the script or cinematic it's about, and a disabled trigger isn't shown at all.
 - **Writing a mod's files** ([mod writer](systems/mod-writer.md#whats-left-out)): renaming a record, moving one to another file and a mod's assets aren't done. Moving an element within someone else's plain list writes the whole list, so other mods' edits to it can be lost.
 - **A broken mod in the editor** ([plugins](systems/plugins.md#when-a-mod-is-broken)): each record tells of its first unreadable field alone, so fixing one can bring up the next. With no mod open, a change on disk shows only once the plugins folder is picked again.
