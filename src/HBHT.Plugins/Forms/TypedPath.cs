@@ -99,11 +99,17 @@ public static partial class TypedPath
     /// <summary>What was probably meant by a name there isn't, or what there is, in a sentence of its own; nothing where there's too much to say.</summary>
     public static string Likely(string typed, IReadOnlyList<string> names)
     {
-        // A slip, or a part of the name, such as "cost" for "manaCost".
-        var near = names.Select(n => (Name: n, Off: Distance(typed.ToLowerInvariant(), n.ToLowerInvariant()))).Where(n => n.Off <= Math.Max(1, Math.Min(typed.Length, n.Name.Length) / 3)
-            || typed.Length > 2 && n.Name.Contains(typed, StringComparison.OrdinalIgnoreCase)).OrderBy(n => n.Off).Select(n => n.Name).Distinct().Take(3).ToList();
+        var near = Near(typed, names).Take(3).ToList();
         return near.Count > 0 ? $" Did you mean {string.Join(" or ", near)}?" : names.Count is > 0 and <= 40 ? $" There's {string.Join(", ", names)}." : "";
     }
+
+    /// <summary>The name that was probably meant by one there isn't, or null where none is like it.</summary>
+    public static string? Nearest(string typed, IReadOnlyList<string> names) => Near(typed, names).FirstOrDefault();
+
+    // A slip, a part of the name, such as "cost" for "manaCost", or one that ends otherwise, "Enemy" for "Enemies".
+    private static IEnumerable<string> Near(string typed, IReadOnlyList<string> names) => typed.Length == 0 ? []
+        : names.Select(n => (Name: n, Off: Distance(typed.ToLowerInvariant(), n.ToLowerInvariant()))).Where(n => n.Off <= Math.Max(1, Math.Min(typed.Length, n.Name.Length) / 3)
+            || typed.Length > 2 && n.Name.Contains(typed, StringComparison.OrdinalIgnoreCase) || typed.Length > 4 && n.Off <= 3 && n.Name.StartsWith(typed[..^1], StringComparison.OrdinalIgnoreCase)).OrderBy(n => n.Off).Select(n => n.Name).Distinct();
 
     private static string Some(List<string> keys) => keys.Count <= 12 ? string.Join(", ", keys) : $"{keys.Count}, from {keys[0]} to {keys[^1]}";
 

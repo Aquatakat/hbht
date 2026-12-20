@@ -70,6 +70,7 @@ public readonly record struct RecordId
         KeyKind.Borg => "its archive index, 0xHHHH",
         KeyKind.Decimal => "a decimal index",
         KeyKind.Chunk => "its map set's number then its cell's name",
+        KeyKind.File => "its path",
         _ => "its chunk's key then its key, a decimal or a plugin's name",
     };
 
@@ -118,6 +119,8 @@ public readonly record struct RecordId
     /// </summary>
     private static string? CheckKey(string ns, RecordTypeInfo info, string key)
     {
+        if (info.Key == KeyKind.File)
+            return LuaFiles.IsPath(key) ? null : $"a {info.Name} file's key is its path, of letters, digits, _ and -, ending .lua, such as quests/bounty.lua";
         var segments = key.Split('/');
         var mod = ns != BaseNamespace;
         // A chunk's segments, before a map object's index.

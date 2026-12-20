@@ -23,7 +23,7 @@ public enum SessionEvent
 
 /// <summary>A change to a <see cref="ModSession"/>, which every view of it hears of.</summary>
 /// <param name="What">The step, in words, such as "Change Flames (aidyn:spell/0x0303)"; null for what isn't one.</param>
-/// <param name="Records">The records that aren't what they were, made and taken out among them, in the catalog's order. Every record may be another where <paramref name="Everything"/>.</param>
+/// <param name="Records">The records that aren't what they were, made and taken out among them, and the mod's Lua files by their entries' IDs, in the catalog's order. Every record may be another where <paramref name="Everything"/>.</param>
 /// <param name="Assets">Whether the mod's assets changed.</param>
 /// <param name="Everything">Whether the plugins beneath the mod are others, as its dependencies changed.</param>
 public sealed record SessionChange(SessionEvent Event, string? What, IReadOnlyList<RecordId> Records, bool Assets = false, bool Everything = false);
@@ -146,12 +146,15 @@ public sealed class ModSession
     /// <summary>Everything the mod says, saved or not, against what's beneath it, record by record (<see cref="ModChanges"/>). Empty with no mod open.</summary>
     public IReadOnlyList<RecordChange> Changes => [.. Touched.OrderBy(id => id, PluginCatalog.InOrder).Select(ChangeTo).OfType<RecordChange>()];
 
-    /// <summary>The records the mod says anything of, its own and others', in no order.</summary>
-    public IReadOnlyCollection<RecordId> Touched => Mod is null ? [] : [.. Plugins.Touched];
+    /// <summary>The records the mod says anything of, its own and others', and its Lua files, in no order.</summary>
+    public IReadOnlyCollection<RecordId> Touched => Mod is null ? [] : [.. Plugins.Touched, .. Plugins.Lua.All.Where(f => f.Plugin == Mod.Id).Select(f => f.Id)];
 
     /// <summary>What the mod makes of a record, or null for one it says nothing of. Its values are the plugins' own: read them, don't change them.</summary>
     public RecordChange? ChangeTo(RecordId id)
     {
+        // A mod's Lua is all its own: nothing can say anything of another's.
+        if (id.Type == RecordTypes.Lua)
+            return id.Namespace == Mod?.Id && Catalog.Peek(id) is not null ? new RecordChange(id, ChangeKind.Added, []) : null;
         if (Mod is not { } mod || !Plugins.Sources(id).Any(s => s.Plugin.Manifest.Id == mod.Id) || Plugins.GetJson(id) is not { } now)
             return null;
         if (!_changes.TryGetValue(id, out var change))
@@ -227,14 +230,16 @@ public sealed class ModSession
     private string Outside(IReadOnlyList<RecordId> records, PluginCatalog was, IReadOnlyCollection<string> files)
     {
         const int Most = 4;
-        var parts = records.GroupBy(r => (r.Type, IsThere: Catalog.Plugins.Contains(r)))
+        var parts = records.GroupBy(r => (r.Type, IsThere: r.Type == RecordTypes.Lua ? Catalog.Find(r) is not null : Catalog.Plugins.Contains(r)))
             .Select(t => (t.Count() > 1 ? $"{t.Count()} {Forms.FieldWords.Many(Forms.FieldWords.TypeName(t.Key.Type))}" : Forms.RecordNames.Of(t.Key.IsThere ? Catalog : was, t.First()))
                 + (t.Key.IsThere ? "" : " taken out"))
-            .Concat(files.Where(f => !ModPaths.IsRecords(f)).Order(StringComparer.Ordinal)).ToList();
+            .Concat(files.Where(f => !ModPaths.IsRecords(f) && !IsLua(f)).Order(StringComparer.Ordinal)).ToList();
         if (parts.Count == 0)
             parts = [.. files.Order(StringComparer.Ordinal)];
         return $"{ModProject.Outside}: {string.Join(", ", parts.Take(parts.Count > Most ? Most - 1 : Most))}{(parts.Count > Most ? $" and {parts.Count - Most + 1} more" : "")}";
     }
+
+    private bool IsLua(string file) => file.StartsWith(LuaFiles.Folder + "/", StringComparison.Ordinal) && LuaFiles.IsPath(file[(LuaFiles.Folder.Length + 1)..]);
 
     private ModProject Open() => Mod ?? throw new InvalidOperationException("No mod is open.");
 
@@ -272,7 +277,7 @@ public sealed class ModSession
         foreach (var id in change.Records)
             _changes.Remove(id);
         _questsAreOld |= !nothing;
-        var records = change.Records.OrderBy(id => id, PluginCatalog.InOrder).ToList();
+        var records = change.Records.Concat(change.LuaFiles).OrderBy(id => id, PluginCatalog.InOrder).ToList();
         Name(records);
         return Tell(new SessionChange(why, what, records, assets));
 
@@ -443,6 +448,11 @@ public sealed class ModSession
     /// <summary>Takes a record of the mod's out, or the mod's changes to another's, as one step.</summary>
     public SessionChange Remove(RecordId id) => Edit(id.Namespace == Open().Id ? $"Remove {NameOf(id)}" : $"Take out the changes to {NameOf(id)}", mod =>
     {
+        if (id.Type == RecordTypes.Lua && id.Namespace == mod.Id)
+        {
+            mod.SetLua(id.Key, null);
+            return;
+        }
         if (!mod.Remove(id))
             throw new ModEditException($"The mod doesn't touch {id}.");
     });

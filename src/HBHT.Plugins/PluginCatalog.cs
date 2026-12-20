@@ -98,7 +98,7 @@ public sealed class PluginCatalog
                 references[to] = from;
         }
 
-        var assets = plugins.Assets().ToLookup(a => a.Id);
+        var assets = plugins.Assets().Concat(plugins.Lua.All).ToLookup(a => a.Id);
         var all = records.Concat(assets.Select(g => g.Key)).Distinct().ToArray();
         var made = new (CatalogEntry Entry, SetReads? Reads)[all.Length];
         Parallel.For(0, all.Length, i =>
@@ -141,13 +141,13 @@ public sealed class PluginCatalog
         }
 
         // An asset with no record says how many records use it, and a map set how many chunks it has.
-        var again = change.Records.Concat(change.Named.Where(n => n.Type != RecordTypes.MapObject))
+        var again = change.Records.Concat(change.Named.Where(n => n.Type != RecordTypes.MapObject)).Concat(change.LuaFiles)
             .Concat(renamed.Where(id => entries.GetValueOrDefault(id) is { HasRecord: false }))
             .Concat(_reads.Where(r => change.Affects(r.Value)).Select(r => r.Key)).ToHashSet();
         var (before, after) = (ChunkIndex.For(Plugins), ChunkIndex.For(plugins));
         if (before != after && change.Records.Any(id => id.Type == RecordTypes.Chunk && before.CellOf(id) != after.CellOf(id)))
             again.UnionWith(entries.Keys.Where(id => id.Type is RecordTypes.Chunk or RecordTypes.MapSet or RecordTypes.Trigger));
-        var assets = again.Count == 0 ? null : plugins.Assets().Where(a => again.Contains(a.Id)).ToLookup(a => a.Id);
+        var assets = again.Count == 0 ? null : plugins.Assets().Concat(plugins.Lua.All).Where(a => again.Contains(a.Id)).ToLookup(a => a.Id);
         foreach (var id in again)
         {
             reads.Remove(id);
@@ -224,7 +224,7 @@ public sealed class PluginCatalog
                         In(a[i], (null, i));
                     break;
                 case JsonValue v when v.GetValueKind() == JsonValueKind.String && v.GetValue<string>() is var text && text.IndexOf(':', StringComparison.Ordinal) is > 0 and var colon
-                    && text.IndexOf('/', colon) > 0 && RecordId.TryParse(text, out var to):
+                    && (text.IndexOf('/', colon) > 0 && RecordId.TryParse(text, out var to) || text.EndsWith(".lua", StringComparison.Ordinal) && LuaFiles.TryIdOf(text, out to)):
                     if (!references.TryGetValue(to, out var list))
                         references[to] = list = [];
                     var path = new StringBuilder();
@@ -316,6 +316,10 @@ public sealed class PluginCatalog
                 var nodes = json["nodes"] as JsonArray ?? [];
                 var first = nodes.OfType<JsonObject>().Select(n => (string?)n["text"]).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
                 parts.Add($"{(string?)json["mode"]}, {Count(nodes, "node")}" + (first is null ? "" : $": {Truncate(first.Replace("\n", " ", StringComparison.Ordinal), 60)}"));
+                break;
+            case RecordTypes.Lua when plugins.Lua.SourceOf(id) is { } source:
+                parts.Add(LuaSource.Of(source).Handlers is { Count: > 0 } handlers ? string.Join(", ", handlers.Keys) : "no functions to call");
+                parts.Add(usedBy == 0 ? "called by nothing" : $"called by {Plural(usedBy, "record")}");
                 break;
             case RecordTypes.Entity when json is not null:
                 parts.Add((string?)json["name"] ?? "");

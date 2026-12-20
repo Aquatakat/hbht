@@ -135,6 +135,9 @@ public sealed class LuaHost
     /// <summary>Whether a Lua state has been made: only once a <c>lua</c> op runs.</summary>
     public bool Started => _sandbox is not null;
 
+    /// <summary>Everything a handler can call or use, by its name, <c>flag.set</c>, which a test holds <see cref="LuaApi"/> to.</summary>
+    internal IEnumerable<string> Names() => Api().SelectMany(t => t.Value.Select(f => $"{t.Key}.{f.Key.Read<string>()}")).Concat(LuaSandbox.Allowed.SelectMany(l => l.Value.Select(f => l.Key.Length == 0 ? f : $"{l.Key}.{f}")));
+
     /// <summary>The sandbox, once made, for tests of what a call leaves behind.</summary>
     internal LuaSandbox? Sandbox => _sandbox;
 

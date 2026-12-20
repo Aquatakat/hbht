@@ -21,6 +21,8 @@ public enum KeyKind
     /// chunk's name then the index: <c>mymod:mapobject/hermit_isle/3</c>.
     /// </summary>
     MapObject,
+    /// <summary>A file's: its path in the plugin's folder for them, whatever plugin that is: <c>mymod:lua/quests/bounty.lua</c> (<see cref="LuaFiles.IdOf"/>).</summary>
+    File,
 }
 
 /// <summary>What the registry knows of a record type.</summary>
@@ -218,6 +220,12 @@ public static class RecordTypes
     /// </summary>
     public const string Backdrop = "backdrop";
 
+    /// <summary>
+    /// A plugin's Lua file, by its path in <c>lua/</c>: <c>mymod:lua/bounty.lua</c>. No record names one so, as an op names its file <c>mymod:bounty.lua</c>: it's what the catalog,
+    /// and so the editor and the command line, list and open the file by (docs/systems/lua.md#the-file-as-an-entry).
+    /// </summary>
+    public const string Lua = "lua";
+
     private static readonly Type[] DbViews = [typeof(DbRecord)];
 
     /// <summary>Every type, in the registry's order: the DB records, the flags, the Borgs, then the rest as they were added.</summary>
@@ -278,6 +286,7 @@ public static class RecordTypes
         new(Ai, typeof(AiRecord), KeyKind.Decimal),
         new(Wanderers, typeof(WanderersRecord), KeyKind.Decimal),
         new(Backdrop, typeof(BackdropRecord), KeyKind.Decimal),
+        new(Lua, null, KeyKind.File),
     ];
 
     private static readonly Dictionary<string, RecordTypeInfo> ByName = Registry.ToDictionary(t => t.Name, StringComparer.Ordinal);

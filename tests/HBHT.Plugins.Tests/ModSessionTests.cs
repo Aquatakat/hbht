@@ -359,7 +359,7 @@ public sealed class ModSessionTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_temp.Root, "mm", "lua"));
         File.WriteAllText(Path.Combine(_temp.Root, "mm", "lua", "a.lua"), "function f() end");
         session.Refresh();
-        Assert.Equal("Files changed outside: 2 flags taken out, Flames, lua/a.lua", session.Mod.Undoable);
+        Assert.Equal("Files changed outside: 2 flags taken out, a.lua, Flames", session.Mod.Undoable);
         Assert.False(session.Plugins.Contains(Id("mm:flag/a")));
         while (session.Undo() is not null)
         {

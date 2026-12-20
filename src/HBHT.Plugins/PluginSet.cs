@@ -26,6 +26,15 @@ public sealed record Plugin(string Directory, PluginManifest Manifest)
     /// <summary>A JSON file's bytes, without its byte order mark.</summary>
     internal ReadOnlyMemory<byte> ReadJson(string file) => Files is { } files ? PluginJson.WithoutMark(files[file]) : PluginJson.ReadFile(Path.Combine(Directory, file));
 
+    /// <summary>The plugin's Lua files, by their paths in <c>lua/</c>.</summary>
+    internal IEnumerable<string> LuaFiles()
+    {
+        var folder = Path.Combine(Directory, HBHT.Plugins.LuaFiles.Folder);
+        return Files is { } files ? files.Keys.Where(f => f.StartsWith(HBHT.Plugins.LuaFiles.Folder + "/", StringComparison.Ordinal)).Select(f => f[(HBHT.Plugins.LuaFiles.Folder.Length + 1)..])
+            : !System.IO.Directory.Exists(folder) ? []
+            : System.IO.Directory.EnumerateFiles(folder, "*.lua", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(folder, f).Replace('\\', '/'));
+    }
+
     /// <summary>A file's text, or null if it isn't there.</summary>
     internal string? ReadText(string file)
     {

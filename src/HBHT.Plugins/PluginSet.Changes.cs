@@ -64,6 +64,9 @@ internal sealed record SetChange(IReadOnlySet<RecordId> Records, IReadOnlySet<Re
 {
     private readonly HashSet<string> _types = [.. Records.Select(r => r.Type)];
 
+    /// <summary><see cref="Lua"/> as the catalog lists them.</summary>
+    public IEnumerable<RecordId> LuaFiles => Lua.Select(HBHT.Plugins.LuaFiles.IdOf).OfType<RecordId>();
+
     /// <summary>Whether what was worked out from these may come out otherwise now.</summary>
     public bool Affects(SetReads reads) => reads.Everything && (Records.Count > 0 || Named.Count > 0)
         || Records.Count > 0 && (reads.Read.Overlaps(Records) || reads.Types.Overlaps(_types))
@@ -135,20 +138,10 @@ public sealed partial class PluginSet
         var (now, was) = (Plugins[^1], before.Plugins[^1]);
         // A folder's files aren't kept, so what they were isn't known.
         if (now.Files is not { } files || was.Files is not { } old)
-            return [.. LuaNames(now).Union(LuaNames(was))];
+            return [.. now.LuaFiles().Union(was.LuaFiles()).Select(f => $"{now.Manifest.Id}:{f}")];
         return [.. files.Keys.Union(old.Keys).Where(f => f.StartsWith(LuaFiles.Folder + "/", StringComparison.Ordinal)
                 && !(files.TryGetValue(f, out var a) && old.TryGetValue(f, out var b) && a.AsSpan().SequenceEqual(b)))
-            .Select(f => Name(now, f))];
-
-        static string Name(Plugin plugin, string file) => $"{plugin.Manifest.Id}:{file[(LuaFiles.Folder.Length + 1)..]}";
-
-        static IEnumerable<string> LuaNames(Plugin plugin)
-        {
-            var folder = Path.Combine(plugin.Directory, LuaFiles.Folder);
-            return plugin.Files is { } files ? files.Keys.Where(f => f.StartsWith(LuaFiles.Folder + "/", StringComparison.Ordinal)).Select(f => Name(plugin, f))
-                : !Directory.Exists(folder) ? []
-                : Directory.EnumerateFiles(folder, "*.lua", SearchOption.AllDirectories).Select(f => $"{plugin.Manifest.Id}:{Path.GetRelativePath(folder, f).Replace('\\', '/')}");
-        }
+            .Select(f => $"{now.Manifest.Id}:{f[(LuaFiles.Folder.Length + 1)..]}")];
     }
 
     /// <summary>

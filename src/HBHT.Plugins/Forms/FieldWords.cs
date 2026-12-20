@@ -14,7 +14,7 @@ public static partial class FieldWords
     {
         ["id"] = "ID", ["ai"] = "AI", ["aiSpread"] = "AI spread", ["on"] = "On event",
         ["mapobject"] = "map object", ["mapset"] = "map set", ["weaponskill"] = "weapon skill", ["containerkind"] = "container kind", ["newgame"] = "new game",
-        ["stateflags"] = "state flags", ["worldmap"] = "world map", ["r"] = "Red", ["g"] = "Green", ["b"] = "Blue", ["a"] = "Solid",
+        ["stateflags"] = "state flags", ["lua"] = "Lua file", ["worldmap"] = "world map", ["r"] = "Red", ["g"] = "Green", ["b"] = "Blue", ["a"] = "Solid",
     };
 
     /// <summary>A field's name as a label: "Stop reach" for <c>stopReach</c>.</summary>

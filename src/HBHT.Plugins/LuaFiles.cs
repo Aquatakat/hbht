@@ -57,6 +57,34 @@ public sealed partial class LuaFiles(PluginSet set)
         return true;
     }
 
+    /// <summary>The file an op names <c>sample:bounty.lua</c> as the catalog lists it, <c>sample:lua/bounty.lua</c>, or null for a name that isn't one.</summary>
+    public static RecordId? IdOf(string? name) => TryIdOf(name, out var id) ? id : null;
+
+    /// <inheritdoc cref="IdOf"/>
+    internal static bool TryIdOf(string? name, out RecordId id)
+    {
+        id = default;
+        return TryParse(name, out var plugin, out var path) && RecordId.TryParse($"{plugin}:{RecordTypes.Lua}/{path}", out id);
+    }
+
+    /// <summary>What an op names the file of a catalog's ID: <c>sample:bounty.lua</c>.</summary>
+    public static string NameOf(RecordId file) => file.Type == RecordTypes.Lua ? $"{file.Namespace}:{file.Key}" : throw new ArgumentException($"{file} isn't a Lua file.", nameof(file));
+
+    /// <summary>Whether a path in a <c>lua/</c> folder is one an op can name.</summary>
+    public static bool IsPath(string path) => TryParse($"m:{path}", out _, out _);
+
+    /// <summary>The plugins' Lua files that an op can name, as the catalog lists them.</summary>
+    internal IEnumerable<AssetFile> All => set.Plugins.SelectMany(p => p.LuaFiles().Select(f => (Plugin: p, Id: IdOf($"{p.Manifest.Id}:{f}"), File: f))).Where(f => f.Id is not null)
+        .Select(f => new AssetFile(f.Id!.Value, "lua", Path.Combine(f.Plugin.Directory, Folder, f.File.Replace('/', Path.DirectorySeparatorChar)), f.Plugin.Manifest.Id));
+
+    /// <summary>A file's text as it is now, saved or not, or null if it isn't there.</summary>
+    public string? SourceOf(RecordId file)
+    {
+        var name = NameOf(file);
+        SetReads.Now?.Lua.Add(name);
+        return TryParse(name, out var pluginId, out var path) ? set.Plugins.FirstOrDefault(p => p.Manifest.Id == pluginId)?.ReadText($"{Folder}/{path}") : null;
+    }
+
     /// <summary>Whether a handler's name is one Lua can define as a function: a name, not a keyword.</summary>
     public static bool IsHandlerName(string? name) =>
         name is not null && HandlerPattern().IsMatch(name) && !Keywords.Contains(name);
