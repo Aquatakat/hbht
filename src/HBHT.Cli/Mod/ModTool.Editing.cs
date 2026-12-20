@@ -124,7 +124,7 @@ internal sealed partial class ModTool
         var from = args.Get("from") is { } original ? There(original) : (RecordId?)null;
         var words = args.Rest();
         var name = words.Count > 0 && Pair(words[0]) is null ? words[0] : null;
-        Opened().Create(id, from, name);
+        Opened().Create(id, from, name, isBare: true);
         Renewed();
         SetAll(new RecordForm(Session, id), FieldPath.Root, words.Skip(name is null ? 0 : 1));
         Say($"Made {id}{(name is null ? "" : $", {name}")}{(from is null ? "" : $", a copy of {NameOf(from.Value)}")}.");

@@ -373,14 +373,15 @@ public sealed class ModSession
     /// copies, a script's nodes say, is named for the mod.
     /// </summary>
     /// <param name="name">What it's called, for a type whose records have a name or a label.</param>
-    public SessionChange Create(RecordId id, RecordId? from = null, string? name = null)
+    /// <param name="isBare">Whether a script is left with no line, for whoever adds its nodes by number, rather than with a first one to write in.</param>
+    public SessionChange Create(RecordId id, RecordId? from = null, string? name = null, bool isBare = false)
     {
-        var json = Starting(id, from, name);
+        var json = Starting(id, from, name, isBare);
         return Edit($"Add {NameOf(id, json)}", mod => mod.Set(id, json));
     }
 
     /// <summary>The JSON <see cref="Create"/> makes a record with, for a step that makes one with something else. One that can't be made is a <see cref="ModEditException"/>.</summary>
-    internal JsonObject Starting(RecordId id, RecordId? from, string? name)
+    internal JsonObject Starting(RecordId id, RecordId? from, string? name, bool isBare = false)
     {
         if (Open().Contains(id))
             throw new ModEditException($"There's already a {id}.");
@@ -404,7 +405,7 @@ public sealed class ModSession
         {
             json = (JsonObject)Forms.FormEdits.Starting(Forms.FieldType.Of(type))!;
             // A script starts with its first line, to write what it says.
-            if (type == typeof(Records.ScriptRecord))
+            if (type == typeof(Records.ScriptRecord) && !isBare)
                 Forms.ScriptEdits.Begin(json);
         }
         json.Remove("id");
