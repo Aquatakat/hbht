@@ -78,7 +78,11 @@ public static class RecordNames
 /// <summary>A record a link may name.</summary>
 /// <param name="Name">What it's called.</param>
 /// <param name="Detail">More about it: what a list of records says, or for an asset, which says nothing itself, what uses it. Then its ID.</param>
-public sealed record LinkChoice(RecordId Id, string Name, string Detail);
+public sealed record LinkChoice(RecordId Id, string Name, string Detail)
+{
+    /// <summary>For an asset with no name of its own, what it is, in a few words (<see cref="AssetUses"/>).</summary>
+    public AssetUse? Use { get; init; }
+}
 
 /// <summary>
 /// The records a link may name, to pick from by name, label, text or ID. It reads the catalog as it's made, which takes a moment for types with thousands, and may be kept as long as the
@@ -102,9 +106,10 @@ public sealed class LinkSearch
             // What the summary says that the name doesn't.
             var detail = given is not null && entry.Summary.StartsWith(given.TrimEnd('…'), StringComparison.Ordinal) ? given.EndsWith('…') ? "" : entry.Summary[given.Length..].TrimStart(',', ' ') : entry.Summary;
             // What has no name is known by what has it.
-            if (given is null && Users(catalog, entry.Id) is { Length: > 0 } users)
+            var use = given is null && AssetUses.IsFor(entry.Id.Type) ? AssetUses.Of(catalog)[entry.Id] : null;
+            if (given is null && (use?.Line ?? Users(catalog, entry.Id)) is { Length: > 0 } users)
                 detail = entry.HasRecord && detail.Length > 0 ? $"{users}; {detail}" : users;
-            Add(new LinkChoice(entry.Id, name, detail.Length == 0 ? entry.Id.ToString() : $"{detail} · {entry.Id}"));
+            Add(new LinkChoice(entry.Id, name, detail.Length == 0 ? entry.Id.ToString() : $"{detail} · {entry.Id}") { Use = use }, use?.Words);
         }
         if (!types.Contains(RecordTypes.MapObject))
             return;
@@ -122,7 +127,7 @@ public sealed class LinkSearch
                 _near = _choices.Count;
         }
 
-        void Add(LinkChoice choice) => _choices.Add((choice, choice.Name.ToLowerInvariant(), $"{choice.Name} {choice.Id} {choice.Detail}".ToLowerInvariant()));
+        void Add(LinkChoice choice, string? words = null) => _choices.Add((choice, choice.Name.ToLowerInvariant(), $"{choice.Name} {choice.Id} {choice.Detail} {words}".ToLowerInvariant()));
     }
 
     /// <summary>How many there are in all.</summary>
@@ -135,8 +140,8 @@ public sealed class LinkSearch
     }
 
     /// <summary>
-    /// Those that hold every word that's typed, the likeliest first: whose key or whole name it is, then whose name starts with it, has a word that does, or has it at all, and last
-    /// those with it elsewhere, whole words first. With nothing typed, all in their order.
+    /// Those that hold every word that's typed, the likeliest first: whose key or whole name it is, then whose name starts with it, has a word that does, or has it at all, then
+    /// those with no name that are what's typed, and last those with it elsewhere, whole words first. With nothing typed, all in their order.
     /// </summary>
     /// <param name="found">How many there are, of which the first <paramref name="most"/> are given.</param>
     public IReadOnlyList<LinkChoice> Find(string text, int most, out int found)
@@ -163,7 +168,7 @@ public sealed class LinkSearch
         return choice.Named.StartsWith(text, StringComparison.Ordinal) ? 1
             : choice.Named.Contains(" " + text, StringComparison.Ordinal) ? 2
             : words.All(w => choice.Named.Contains(w, StringComparison.Ordinal)) ? 3
-            : id.Contains(text, StringComparison.OrdinalIgnoreCase) ? 4
+            : id.Contains(text, StringComparison.OrdinalIgnoreCase) || choice.Choice.Use?.What.Contains(text, StringComparison.OrdinalIgnoreCase) == true ? 4
             // "male" is a word of "for Male Commoner", and only part of one of "for Female Commoner".
             : words.All(w => choice.All.StartsWith(w, StringComparison.Ordinal) || choice.All.Contains(" " + w, StringComparison.Ordinal)) ? 5 : 6;
     }

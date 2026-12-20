@@ -80,6 +80,9 @@ public static class SceneNames
     /// <summary>The archive index of an animation's name.</summary>
     public static bool TryAnimation(string name, out int borg6) => TryNumber(name, AnimationPrefix, out borg6);
 
+    /// <summary>The archive index of a texture's image's name.</summary>
+    public static bool TryImage(string name, out int borg1) => TryNumber(name, ImagePrefix, out borg1);
+
     private static string Name(string prefix, int number) => prefix + number.ToString(CultureInfo.InvariantCulture);
 
     private static bool TryNumber(string name, string prefix, out int number)
