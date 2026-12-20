@@ -64,7 +64,7 @@ Beside them, when it's needed: renaming a record of the mod's own, with what nam
   - A preview that plays over the editor's game (an item, a shop, a character, the Party tab) is made again at every edit, which closes a shop's window open in it.
   - The map of a tab stays loaded until the tab closes, and browsing chunk by chunk adds to it.
   - The Changes panel says nothing of the mod's Lua, its name, version and dependencies, or its assets.
-  - Dragging a tab out of every window hasn't been done with a real mouse, nor has a second monitor been tried.
+  - Tabs on a second monitor haven't been tried.
   - The release's Godot template has `CodeEdit` and `CodeHighlighter` again (`hbht.gdbuild`), so the next package builds the template afresh. No package has been made with it yet.
 - **The form and the pages** (Dec 19, 2026, [editor](systems/editor.md#the-form)) left these:
   - A body made by picking a model starts with no radius or height, so a copy is the way to a working character.
