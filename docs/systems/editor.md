@@ -45,6 +45,7 @@ How long an edit takes to show, on the base game with a release build: about 15 
 - **The list** opens a record as it's chosen, with the arrow keys too. Enter or a double-click keeps it open, Ctrl+click opens it beside, and Ctrl+F goes to the search. **New…** makes a record of the type that's listed, a right-click makes a copy of one, and a record can be dragged from it onto a link.
 - **Changes** (`ChangesView`, F7) is everything the mod says against what's beneath it ([mod writer](mod-writer.md#what-a-mod-changes)): each record, then each field, in words (`ValueWords`), with what it is without the mod and what it is now, and what's added, changed and taken out told apart by sign and colour. The mod's Lua files are among them, each whole. Each record and each field has a button that sets it back (or Delete), as one step. A field of the mod's own record has nothing to go back to, so only the record whole can be taken out.
 - **Problems** (`ProblemsView`, F8): every problem the game would refuse the mods for, with its plugin, file and line, record and message, and after those what's wrong in the mod's [Lua](#lua) that the game would find only as it ran (`LuaCheck.OfMod`). One in a Lua file opens it at the line. It opens by itself when what's opened has some.
+- **The game** (`PlayView`, F10) is what the game says [as it's played](#trying-it-in-the-game).
 - **The mod** (`ModView`, F9, or a click on the mod's name) is [what the mod says of itself](#the-mods-own-page).
 
 A double-click on a change or a problem opens its record at the field, which lights up for a moment and has the keys (`Workspace.OpenAt`, `RecordPage.PointAt`): on the map's panel where the map is showing the object, for a script's line [on its card](#conversations), and else on the Fields page. What the mod has taken out is gone to in its list, where it can be put back.
@@ -269,6 +270,20 @@ The editor holds one game, the core's `GameState` ([saves](saves.md)), which fla
 - **Save game…** saves the game as the editor has it, where the save or checkpoint it came from stood, so the runtime can start from it (`--save`).
 - **New game** goes back to a new game's.
 
+## Trying it in the game
+
+**Play** (Ctrl+F5) starts the game in a window of its own with the mod as it is now, saved or not, from where the editor's game stands. **Play here**, on a map's right-click menu or P with the map in use, starts it from the ground at the mouse, with the player facing the way the map is looked at, and **Play from there again** (Ctrl+Shift+F5) goes back to that spot from wherever the author is. F5 alone is a page's own, to try just what's on it, as [a conversation](#conversations) is. Playing again closes the last game. It takes about four seconds in development and three in a package, nearly all of it the game starting.
+
+- **What's played** is the session's: the base game, what the mod needs and the mod. What else is installed isn't in it. With no mod open it's everything installed. What's being typed is taken first, and what was refused or typed as JSON and not applied is said to be left out.
+- **The story is the editor's game's:** its flags, party, items and time of day, and the doors and floors they open. A flag set on its page, or a save loaded there, is how to try what comes after. The editor's game stays as it was, whatever happens in the one that's played.
+- **The player is set down as trek does it** (`Footing`, over the game's own flags). Beside a wall or on a slope he may come to rest a little way off. Where he'd slide or be pushed further than 3, or there's no ground, that's said instead.
+- **Cut-scenes don't start at every try.** A new game's opening is passed over as if it had been seen, and so is any cut-scene of the base game's that would start at once where he stands, as Edur's does beside the sample's Maren: their flags are set, and what their scripts do is done, with the first of their choices. Which were is said. One the mod has made or changed plays, as it's likely what's being tried, and so does whatever he walks into after. **Play a new game, with its opening** is for an author of that: it starts as the title's New Game does.
+- **With a problem in the mods it doesn't start,** as the game would refuse them: Problems opens instead.
+- **The game** (`PlayView`, F10) is what it has said: a Lua handler's mistake, a script that can't go on, a sound that's missing, once each. It opens by itself at the first, and a double-click on one that names a record goes to it.
+- **Nothing is left behind,** and nothing of the player's is written to ([a play test](runtime.md#a-play-test)). Closing the editor, or opening another mod, closes the game. What's saved or set in it goes as it's closed.
+
+`MainView.Play.cs` has the commands. `PlaytestStart`, `PlaytestFolder` and `PlaytestRun` (`HBHT.Core/Playtest`) do the rest without Godot, for `hbht-cli mod play` as well.
+
 ## Plugins
 
 It loads the plugins in the runtime's [load order](plugins.md), past any mistakes in the mods ([when a mod is broken](plugins.md#when-a-mod-is-broken)), from the data folder ([runtime](runtime.md#the-data-folder)) or wherever `--data` or **Plugins folder…** points. The list is `PluginCatalog`'s.
@@ -309,6 +324,7 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 - **Lua** is checked by every command that changes the mod and by `check` (`LuaCheck.OfMod`), though the game would take it, and that ends with 2 as a problem does. `fire` tries a trigger with its Lua by itself ([Lua](lua.md#trying-a-handler)), and `help lua` lists all a handler can call.
 - **It says little**, as whoever reads it pays by the word: a long record is told in words, a line for each part (`ValueWords`), links have their names beside them as comments, and one mistake that many places have is said once.
 - **The map** is asked of `Footing` ([movement](movement.md#what-there-is-to-stand-on)), and **a conversation** is run by `GameState.RunScript`, over a new game or a save. `place` and `put` are [the map's gestures](#placing-on-the-map), by the same `MapEdits`.
+- **The game** is started by `play`, as [the editor's Play](#trying-it-in-the-game) does, over a new game or a save, with what it says written out as it comes; with `--picture` it's a picture of the game itself.
 - **A picture** is the editor's own, by the options below. On Windows it's drawn on a desktop of its own (`UnseenProcess`): a window on the author's, even off its edge, takes the keys from whatever they're typing in.
 
 ## The command line

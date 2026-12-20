@@ -87,7 +87,7 @@ public partial class MainView
         _dock.CountSaid();
         if (_dock.Play.Count > 0 && _dock.Open is null)
             OpenPanel(ModBar.Command.GameSaid);
-        Say($"Playing {_playing}.{passed}{left}{(from == PlayFrom.Spot ? " Shift+F5 plays from there again." : "")}");
+        Say($"Playing {_playing}.{passed}{left}{(from == PlayFrom.Spot ? " Ctrl+Shift+F5 plays from there again." : "")}");
         ShowBar();
     }
 

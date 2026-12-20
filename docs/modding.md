@@ -21,6 +21,16 @@ A map's objects are edited as fields for now; placing things on the map is comin
 
 [Lua](#lua) is written in the editor too. Add a *Call Lua* to a trigger's *Do* or to a conversation's line, type a name for a function and press Ctrl+Enter, and it's made, with what it's given in a comment over it. Functions, records and what `e` has are offered as you type, records by their names; what's wrong is marked and said, with a button where it can be put right, such as a flag the op has to say it changes; and F5 tries it, with no need to play up to the battle it's for.
 
+### Trying it in the game
+
+Right-click the ground on a map and **Play here**. The game opens in a window of its own with the player standing there, with your mod as it is on the screen, saved or not, and without any other mod but those it needs. Change something and press Ctrl+Shift+F5 to be back at the same spot, in a few seconds.
+
+- **To try what comes later**, set the flags on their pages in the editor first, or load a save there: the game starts with the story as the editor's game has it. It starts past the opening, and past any cut-scene of the game's own that begins where you stand.
+- **Nothing in it counts.** Your saves and settings are left alone, and what you save in it is gone once it's closed.
+- **It won't start with a problem in the mod**, and Problems (F8) has what's wrong. What goes wrong as you play, such as a mistake in a Lua handler, is listed under **The game** (F10).
+
+The Play menu has the rest: from where the editor's game stands (Ctrl+F5), and a new game with its opening.
+
 ### Writing a conversation
 
 Make a script with New…, or open someone else's to add to it. It opens on its **Script** page, with the first line ready to type.
@@ -203,6 +213,7 @@ When a handler goes wrong, the problem names your plugin, the file, the line and
 - **Loading checks everything.** The game reads every file and record of every mod strictly as it starts, and refuses to start with a mod that has a problem: a file that isn't JSON, an unknown field, a misspelt value, a reference to a record no plugin has, or a rule two fields break together. It lists every problem at once, each with your plugin, the file and line, the record and the path to the field. A mistake can hide another: one unreadable field is reported per record, and what only follows from something that couldn't be loaded, such as a reference to a record in a file with a missing comma, is counted rather than listed.
 - **The editor opens whatever is wrong**, with the base game and all it could load of your mod, and lists the same problems in its **Problems** panel (F8), and on the form at the field each is about. A file with a JSON mistake is left out, as is an object with a bad ID, and a patch with anything wrong in it doesn't apply at all. A record that can't be read shows your fields as you wrote them, and is previewed as it was before your patch.
 - **`hbht-cli mod check`** lists the same problems without opening the game, and what's wrong in your Lua that the game would find only as it ran. `hbht-cli mod fire sample:trigger/bounty --set sample:flag/returned` has a trigger go off by itself, Lua and all, and says what it did and where it failed. `hbht-cli mod talk sample:script/maren` plays a conversation as text, and `mod ground`, `near` and `walk` say how high the ground is at a place, what's around it and whether one can walk there ([the rest](modding-by-command.md)).
+- **In the game.** [Play here](#trying-it-in-the-game) in the editor, or `hbht-cli mod play aidyn:mapobject/0/I08/sample:maren --set sample:flag/asked`, which starts beside her.
 - **Conflicts.** `hbht-cli conflicts` lists every field more than one plugin patched, and who wins.
 - **What touches a flag.** `hbht-cli flag sample:flag/asked` lists what sets, clears and reads a flag, yours or the base game's (`hbht-cli flag 978`): scripts with the nearest line, triggers with their event, map objects, the journal. The editor's Atlas tab shows the same with the graph around it.
 - **Playing a quest headless.** The playthrough bot plays the game from a new game to a goal with the installed plugins, yours included, walking, talking and fighting as a player would, and reports anywhere it couldn't: `hbht-cli playthrough plan --goal flag:sample:flag/returned` shows its plan, and `hbht-cli playthrough run --goal flag:sample:flag/returned --saves <folder>` plays it, saving along the way ([playthrough](systems/playthrough.md)).

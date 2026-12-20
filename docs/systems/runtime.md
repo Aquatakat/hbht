@@ -14,6 +14,17 @@ The plugins, the saves and `settings.json` live in the data folder (`DataPaths.R
 
 `HBHT.Plugins` doesn't know Godot, so the app folder is handed in: the program's `Boot` node calls `AppFolder.Use` (in `HBHT.Views`) from its static constructor, before anything reads a path, and it calls `DataPaths.UseAppFolder` with the executable's folder only when exported (`OS.HasFeature("template")`) and not on macOS, whose app bundles have no portable mode. The CLI never calls it, nor does the program run in development, so those go by steps 1 and 3. `DataPaths.Resolve` is the rule over its inputs.
 
+### A play test
+
+The game the editor starts to try a mod ([editor](editor.md#trying-it-in-the-game)) has a data folder of its own: `HBHT_DATA` names it, in the temporary files, so everything the game writes by `DataPaths` goes there. `playtest.json` in it (`PlaytestFolder`) is what makes it one, and holds which plugins to load, each by its own folder, and the process that started it. Beside that are the mod's text files as they're being edited, the save to start from, the player's settings copied, and Godot's log (`--log-file`), which is how the editor hears what the game warns of (`PlaytestLog`).
+
+- **The plugins** are those listed, loaded and checked as the installed ones are. Nothing big is copied, as assets are read where they are, and there's no link to follow when the folder is deleted.
+- **The settings** are the player's but for fullscreen, and the check for updates is off.
+- **The renderer** is kept outside the data folder (`user://renderer.cfg`), so a play test never writes it, and the options' Renderer is refused, as the restart would be a process the editor doesn't have. Godot's shader cache, which is shared, is the one thing it writes elsewhere.
+- **It ends with whoever started it.** `Boot` waits for that process and quits with it, so an editor that crashes leaves no game. Whoever started it deletes the folder once the game has ended; one that's left by a crash goes as the editor next opens (`PlaytestFolder.Sweep`).
+
+Anything new that the game writes has to go by `DataPaths`, or a play test writes to the player's.
+
 ## With no import
 
 At startup, before the game is made, the program's `Boot` node asks `BasePlugin.Diagnose` whether the base plugin is there and current. If it isn't, it shows the editor's import page alone in the game's window instead, and the page's **Play** reloads the scene once it has imported, which brings `Boot` back to start the game in the same window ([editor](editor.md#the-import-page), [releases](releases.md#one-program)). A screenshot run with no import saves the import page. The game never meets an import it can't load this way; if loading fails anyway, it shows the error in its window.

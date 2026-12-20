@@ -56,6 +56,11 @@ Godot's .NET export publishes the project self-contained, so its data folder hol
 
 The trim warnings are about our own assemblies' reflection, which partial trimming leaves alone, so they're suppressed (`TreatWarningsAsErrors` would fail the export on them). After publishing, the props delete what only a debugger or a crash dump uses (the DAC `mscordaccore`, `mscordbi`, `createdump`, the PDB writer `Microsoft.DiaSymReader.Native`) and HTTP/3's `msquic.dll`, which trimming turns off. It keeps `HBHT.Plugins.xml`, the records' doc comments, which publishing copies beside the assembly: the editor's record pages and the JSON Schema read the fields' descriptions from it ([plugins](plugins.md#the-json-schema)), and without it they have none.
 
+Two kinds of mistake show only in a package, so run one after work on the editor:
+
+- **The framework has no more than what's reached by code.** A member looked up by its name may not be there: a number type's `MinValue` isn't.
+- **A Godot object can be collected during a call on it.** GodotSharp doesn't hold it for the call, and in optimized code a local is dead after its last use, so a collection on another thread frees it under Godot, which crashes. Where its last use is a long call, as `GltfDocument.GenerateScene` is in `GlbFile.Load`, a `GC.KeepAlive` after it holds it. A debug build keeps its locals to the method's end and never does this.
+
 **ReadyToRun.** The export is published ReadyToRun (`PublishReadyToRun`), every assembly, GodotSharp's included, the owner's choice: each carries precompiled code beside its IL, so a battle's first ticks don't wait on the JIT ([runtime](runtime.md#how-the-core-is-built)). Trimming rewrites the framework's assemblies without the precompiled code the runtime pack ships them with, so without it the packages JIT the framework as well as ours. **Composite** isn't on: over the trimmed set it's larger, not smaller, for a tick or two fewer. The exports' runtimeconfig carries `CallCountingDelayMs` 0, and the game's `JitReport` says it took. Crossgen for Linux on the `ubuntu-latest` runner is untested (NuGet fetches the Linux crossgen package; it should be the same).
 
 ## The engine

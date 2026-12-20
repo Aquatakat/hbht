@@ -77,8 +77,8 @@ public partial class ModBar : HBoxContainer
         Add(view, "The mod's name, version and needs", Command.Details, (KeyModifierMask)Key.F9, checks: true);
         Add(view, "What the game says", Command.GameSaid, (KeyModifierMask)Key.F10, checks: true);
         var play = _play.GetPopup();
-        Add(play, "Play", Command.Play, (KeyModifierMask)Key.F5);
-        Add(play, "Play from there again", Command.PlayAgain, Shift | (KeyModifierMask)Key.F5);
+        Add(play, "Play", Command.Play, Ctrl | (KeyModifierMask)Key.F5);
+        Add(play, "Play from there again", Command.PlayAgain, Ctrl | Shift | (KeyModifierMask)Key.F5);
         Add(play, "Play a new game, with its opening", Command.PlayNewGame);
         play.AddSeparator();
         Add(play, "Close the game", Command.StopPlaying);

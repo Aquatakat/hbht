@@ -11,7 +11,7 @@ public partial class PlayView : VBoxContainer
     // One that's said at every step shouldn't fill the window's memory.
     private const int Most = 200;
 
-    private readonly Label _state = new() { Text = "The game hasn't been played since the editor opened. F5 plays it, and Play here on a map's menu.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+    private readonly Label _state = new() { Text = "The game hasn't been played since the editor opened. Ctrl+F5 plays it, and so does Play here on a map's menu.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly Tree _said = new() { HideRoot = true, SelectMode = Tree.SelectModeEnum.Row, SizeFlagsVertical = SizeFlags.ExpandFill };
     private readonly Dictionary<PlaytestMessage, (TreeItem Row, int Times)> _rows = [];
 

@@ -1068,10 +1068,10 @@ public partial class ScriptView : VBoxContainer
                 _tabs.CurrentTab = 0;
                 ShowLine();
                 return true;
-            case Key.F5 when shift:
+            case Key.F5 when shift && !ctrl:
                 PlayFromStart();
                 return true;
-            case Key.F5:
+            case Key.F5 when !ctrl:
                 PlayFromHere();
                 return true;
             case Key.Key0 or Key.Kp0 when ctrl:
