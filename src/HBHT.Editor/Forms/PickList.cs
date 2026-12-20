@@ -1,5 +1,7 @@
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Forms;
+using HBHT.Plugins.Records;
 using Godot;
 
 namespace HBHT.Editor;
@@ -8,7 +10,7 @@ namespace HBHT.Editor;
 /// <param name="Key">What tells it from the others, such as a record's ID.</param>
 /// <param name="Name">What it's called.</param>
 /// <param name="Detail">More about it, on the same line.</param>
-/// <param name="Picture">An image to show beside the list while it's the one chosen, or null for none.</param>
+/// <param name="Picture">An image, or a scene or an actor, to show beside the list while it's the one chosen, or null for none.</param>
 public sealed record PickItem(string Key, string Name, string Detail, RecordId? Picture = null);
 
 /// <summary>What a <see cref="PickList"/> offers.</summary>
@@ -40,8 +42,11 @@ public sealed record MakeOffer(string What, string Start, Func<string, string> K
 /// </summary>
 public partial class PickList : PopupPanel
 {
-    // As many as anyone looks through; typing finds the rest.
-    private const int Most = 300;
+    // As many as anyone looks through of what's found by typing, which finds the rest. With nothing typed it's all of them, so that the one that's picked already is there to start from.
+    public const int MostFound = 300;
+
+    /// <summary>The most it asks for.</summary>
+    public static int Most(string typed) => typed.Trim().Length == 0 ? 4000 : MostFound;
 
     private static readonly Color Dim = new(1, 1, 1, 0.6f);
 
@@ -63,6 +68,9 @@ public partial class PickList : PopupPanel
     private readonly Button _make = new(), _copy = new();
     private readonly Func<RecordId, Texture2D?> _pictures;
     private readonly PickOffer _offer;
+    private readonly HBoxContainer _middle = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+    private ModelView? _model;
+    private int _asked;
     private string _keyMade = "";
     private bool _done;
 
@@ -78,10 +86,9 @@ public partial class PickList : PopupPanel
         var body = new VBoxContainer();
         body.AddThemeConstantOverride("separation", 4);
         body.AddChild(_search);
-        var middle = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        middle.AddChild(_rows);
-        middle.AddChild(_picture);
-        body.AddChild(middle);
+        _middle.AddChild(_rows);
+        _middle.AddChild(_picture);
+        body.AddChild(_middle);
         var foot = new HBoxContainer();
         foot.AddChild(_count);
         if (offer.Cleared is { } cleared)
@@ -129,6 +136,9 @@ public partial class PickList : PopupPanel
         };
     }
 
+    /// <summary>The plugins that scenes and actors are shown from, for a list that has them.</summary>
+    public PluginSet? Models { get; init; }
+
     /// <summary>It was left with nothing picked.</summary>
     public event Action? Closed;
 
@@ -139,7 +149,7 @@ public partial class PickList : PopupPanel
         under.AddChild(this);
         _search.Text = typed;
         Fill();
-        var size = new Vector2I(Math.Clamp((int)under.Size.X, 480, 620), _offer.Make is null ? 330 : 370);
+        var size = Models is null ? new Vector2I(Math.Clamp((int)under.Size.X, 480, 620), _offer.Make is null ? 330 : 370) : new Vector2I(760, 420);
         var at = (Vector2I)under.GetScreenPosition() + new Vector2I(0, (int)under.Size.Y + 2);
         var screen = DisplayServer.ScreenGetUsableRect(under.GetWindow().CurrentScreen);
         if (at.Y + size.Y > screen.End.Y)
@@ -160,7 +170,7 @@ public partial class PickList : PopupPanel
         var (items, found) = _offer.Find(_search.Text);
         _rows.Clear();
         var root = _rows.CreateItem();
-        foreach (var item in items.Take(Most))
+        foreach (var item in items)
         {
             var row = _rows.CreateItem(root);
             row.SetText(0, item.Name);
@@ -173,7 +183,7 @@ public partial class PickList : PopupPanel
         }
         if (root.GetFirstChild() is { } first && (_search.Text.Length > 0 || _offer.Current is null))
             first.Select(0);
-        _count.Text = found == 0 ? "Nothing has that in its name, its text or its ID." : found > Math.Min(items.Count, Most) ? $"The first {Math.Min(items.Count, Most):N0} of {found:N0}. Type to find others." : $"{found:N0}";
+        _count.Text = found == 0 ? "Nothing has that in its name, its text or its ID." : found > items.Count ? $"The first {items.Count:N0} of {found:N0}. Type more to find others." : $"{found:N0}";
         if (_offer.Make is { } make)
         {
             if (_key.Text == _keyMade)
@@ -208,10 +218,41 @@ public partial class PickList : PopupPanel
 
     private void ShowPicture()
     {
-        var picture = _rows.GetSelected()?.GetMetadata(1).AsString() is { Length: > 0 } text && RecordId.TryParse(text, out var id) ? _pictures(id) : null;
+        RecordId? chosen = _rows.GetSelected()?.GetMetadata(1).AsString() is { Length: > 0 } text && RecordId.TryParse(text, out var id) ? id : null;
+        if (Models is { } plugins)
+        {
+            _ = BackgroundTask.Report(ShowModelAsync(plugins, chosen, ++_asked));
+            return;
+        }
+        var picture = chosen is { } image ? _pictures(image) : null;
         _picture.Texture = picture;
         // Once there's been one the list keeps its width.
         _picture.Visible |= picture is not null;
+    }
+
+    /// <summary>Shows a scene or an actor beside the list, once the list has rested on it for a moment.</summary>
+    private async Task ShowModelAsync(PluginSet plugins, RecordId? chosen, int asked)
+    {
+        if (_model is null)
+        {
+            _middle.AddChild(_model = new ModelView { IsBare = true, CustomMinimumSize = new Vector2(300, 0), SizeFlagsHorizontal = Control.SizeFlags.Fill });
+            _model.Plugins = plugins;
+        }
+        await ToSignal(GetTree().CreateTimer(0.12), SceneTreeTimer.SignalName.Timeout);
+        bool IsOver() => asked != _asked || !IsInstanceValid(this) || _done;
+        if (IsOver())
+            return;
+        var (file, animation, actor) = chosen is not { } id ? (null, null, null) : id.Type == RecordTypes.Scene ? (plugins.FindAsset(id, "glb"), null, null) : Actor(id);
+        var glb = file is null ? null : await File.ReadAllBytesAsync(file);
+        if (IsOver())
+            return;
+        if (glb is null)
+            _model.Clear();
+        else
+            _model.Show(glb, animation, null, null, chosen!.Value.Type == RecordTypes.Scene ? chosen : null);
+
+        (string?, string?, ActorRecord?) Actor(RecordId id) => ModelPage.SceneOf(plugins, id) is not { } of ? (null, null, null)
+            : plugins.TryGet<ActorRecord>(id) is { } actor && actor.StateAt(actor.InitialState) is { } state ? (of.Path, SceneNames.Animation(state.Animation), actor) : (of.Path, null, null);
     }
 
     private void PickChosen()

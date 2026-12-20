@@ -39,7 +39,7 @@ public partial class FormView : VBoxContainer
     private IReadOnlyList<FormRow> _rows = [];
     private float[] _tops = [0];
     private Kept? _now;
-    private bool _placing;
+    private bool _placing, _trying;
     private FormRowView? _hovered;
 
     public FormView()
@@ -141,9 +141,12 @@ public partial class FormView : VBoxContainer
         _shown = record;
         _search.Text = _now.Rows.Search;
         _all.SetPressedNoSignal(_now.Rows.ShowsAll);
+        // What leaving a field does isn't for one that's going with its record.
+        _placing = true;
         foreach (var view in _views.Values)
             Free(view);
         _views.Clear();
+        _placing = false;
         Refresh();
         Scroll(_now.Scroll);
     }
@@ -364,8 +367,24 @@ public partial class FormView : VBoxContainer
             (_hovered = at)?.Hover(true);
             return;
         }
+        if (e is not InputEventKey { Pressed: true } key || key.Keycode is not (Key.Tab or Key.D or Key.Up or Key.Down) || FocusedRow is not (>= 0 and var row))
+            return;
+        // For the element that has the keys, or the one that the field is in.
+        if (key is { Keycode: Key.D, CtrlPressed: true, ShiftPressed: false } or { Keycode: Key.Up or Key.Down, AltPressed: true })
+        {
+            if (ElementOf(_rows[row].Field.Path) is { } element)
+            {
+                CommitTyping();
+                if (key.Keycode == Key.D)
+                    Duplicate(element);
+                else
+                    MoveElement(element, key.Keycode == Key.Up ? -1 : 1);
+            }
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         // The rows are made as they come into sight, so Godot's own order of them isn't theirs.
-        if (e is not InputEventKey { Pressed: true, Keycode: Key.Tab, CtrlPressed: false, AltPressed: false } key || FocusedRow is not (>= 0 and var row))
+        if (key is not { Keycode: Key.Tab, CtrlPressed: false, AltPressed: false })
             return;
         var (stops, direction) = (_views[_rows[row].Key].Stops.ToList(), key.ShiftPressed ? -1 : 1);
         var next = stops.FindIndex(s => s.HasFocus()) + direction;
@@ -374,6 +393,17 @@ public partial class FormView : VBoxContainer
         else if (!Go(row, direction, rows: false) && direction < 0)
             _search.GrabFocus();
         GetViewport().SetInputAsHandled();
+    }
+
+    /// <summary>The innermost element of a list that a path is, or is in, or null.</summary>
+    private FieldPath? ElementOf(FieldPath path)
+    {
+        for (var at = path; at.Parent is { } list && !at.Equals(Form.Part); at = list)
+        {
+            if (Form.At(list)?.Type?.Kind == FieldKind.List)
+                return at;
+        }
+        return null;
     }
 
     /// <summary>The keys that mean the same in every box.</summary>
@@ -413,14 +443,8 @@ public partial class FormView : VBoxContainer
             case Key.Enter or Key.KpEnter when isLong && key.CtrlPressed:
                 editor.Commit();
                 break;
-            case Key.Up or Key.Down when key.AltPressed && row >= 0:
-                MoveElement(_rows[row], key.Keycode == Key.Up ? -1 : 1);
-                break;
             case Key.Up or Key.Down when !key.ShiftPressed && !key.CtrlPressed && (box is not TextEdit text || IsAtEnd(text, key.Keycode == Key.Up)):
                 Go(row, key.Keycode == Key.Up ? -1 : 1, rows: true);
-                break;
-            case Key.D when key.CtrlPressed && row >= 0:
-                Duplicate(_rows[row]);
                 break;
             default:
                 return;
@@ -449,17 +473,11 @@ public partial class FormView : VBoxContainer
             case Key.Left when row.IsOpen:
                 Fold(row, false);
                 return true;
-            case Key.Up or Key.Down when key.AltPressed:
-                MoveElement(row, key.Keycode == Key.Up ? -1 : 1);
-                return true;
             case Key.Up or Key.Down:
                 Go(at, key.Keycode == Key.Up ? -1 : 1, rows: true);
                 return true;
             case Key.Delete when CanChange && CanRemove(row.Field):
                 Remove(row);
-                return true;
-            case Key.D when key.CtrlPressed:
-                Duplicate(row);
                 return true;
             default:
                 return false;
@@ -493,8 +511,10 @@ public partial class FormView : VBoxContainer
     /// <summary>Does something to the record, and says at the field what's wrong where it can't be done, with what was typed kept.</summary>
     private bool Try(FieldPath path, Action edit, string? typed = null)
     {
-        if (_placing || _now is not { } now)
+        // Nor while one's being made, as what it shows may take the keys from the field it's of, which would make it again.
+        if (_placing || _trying || _now is not { } now)
             return false;
+        _trying = true;
         var had = now.Typed.Remove(path.Text);
         try
         {
@@ -510,6 +530,10 @@ public partial class FormView : VBoxContainer
             now.Rows.Reveal(path);
             Refresh();
             return false;
+        }
+        finally
+        {
+            _trying = false;
         }
     }
 
@@ -542,8 +566,9 @@ public partial class FormView : VBoxContainer
         Refresh();
     }
 
+    /// <summary>Whether a row has a button that takes it out: an element, or an object or a link that may be none. A list is cleared by its menu alone, as that's much to lose to a click.</summary>
     internal bool CanRemove(FormField field) => field.IsSet && !field.IsRequired && field.Path.Parent is { } parent && !Form.IsKey(field.Path) && !Form.Part.Equals(field.Path)
-        && (Form.At(parent)?.Type?.Kind != FieldKind.Object || field.Type is null or { Kind: FieldKind.Object or FieldKind.List or FieldKind.Map or FieldKind.Link });
+        && (Form.At(parent)?.Type?.Kind != FieldKind.Object || field.Type is null or { Kind: FieldKind.Object or FieldKind.Link });
 
     internal void Remove(FormRow row)
     {
@@ -562,11 +587,11 @@ public partial class FormView : VBoxContainer
 
     internal void SetBack(FormRow row) => Try(row.Field.Path, () => Form.SetBack(row.Field.Path));
 
-    private void Duplicate(FormRow row)
+    private void Duplicate(FieldPath path)
     {
-        if (!CanChange || Form.At(row.Field.Path.Parent ?? row.Field.Path)?.Type?.Kind != FieldKind.List)
+        if (!CanChange)
             return;
-        var (path, copy) = (row.Field.Path, (FieldPath?)null);
+        var copy = (FieldPath?)null;
         Try(path, () => copy = Form.Duplicate(path));
         if (copy is null)
             return;
@@ -575,9 +600,8 @@ public partial class FormView : VBoxContainer
         GoTo(copy);
     }
 
-    private void MoveElement(FormRow row, int by)
+    private void MoveElement(FieldPath path, int by)
     {
-        var path = row.Field.Path;
         if (!CanChange || !Form.CanMove(path))
             return;
         var (cost, to) = (Form.CostOfMoving(path), (FieldPath?)null);
@@ -715,11 +739,13 @@ public partial class FormView : VBoxContainer
         if (_links.Of != session.Catalog || _links.Types != key || _links.Near != near)
             _links = (session.Catalog, key, near, new LinkSearch(session.Catalog, types, near));
         var search = _links.Search!;
+        // What has no name to go by is best seen.
+        var isModels = types.All(t => t is RecordTypes.Scene or RecordTypes.Actor);
         var makes = types.FirstOrDefault(t => RecordTypes.TryInfo(t) is { Class: not null, Singleton: false });
         Offer(new PickOffer($"Find {FieldWords.Either(types)} by name, text or ID", text =>
         {
-            var found = search.Find(text, 300, out var count);
-            return ([.. found.Where(c => isTaken?.Invoke(c.Id) != true).Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail, RecordNames.PictureOf(session.Catalog, c.Id)))], count);
+            var found = search.Find(text, PickList.Most(text), out var count);
+            return ([.. found.Where(c => isTaken?.Invoke(c.Id) != true).Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail, isModels ? c.Id : RecordNames.PictureOf(session.Catalog, c.Id)))], count);
         }, id => picked(RecordId.Parse(id)))
         {
             Current = string.IsNullOrEmpty(current) ? null : current,
@@ -731,16 +757,17 @@ public partial class FormView : VBoxContainer
                 else
                     Said?.Invoke(id.Length == 0 ? "A new record needs an ID, of letters and digits." : $"{id} can't be a record's ID: {error}");
             }),
-        }, under, typed);
+        }, under, typed, isModels);
     }
 
     /// <summary>Opens a list to pick from under a control. Where it was opened from has the keys again once it's gone.</summary>
-    internal void Offer(PickOffer offer, Control under, string typed) =>
+    /// <param name="isModels">Whether what it offers is scenes or actors, to show each.</param>
+    internal void Offer(PickOffer offer, Control under, string typed, bool isModels = false) =>
         // Once whatever led to it is over: the list before it going away, or the click.
         Callable.From(() =>
         {
             if (IsInstanceValid(under) && under.IsInsideTree())
-                new PickList(offer, id => Picture(id, 112)).Open(under, typed);
+                new PickList(offer, id => Picture(id, 112)) { Models = isModels ? Form.Session.Plugins : null }.Open(under, typed);
         }).CallDeferred();
 
     // ---- The menu --------------------------------------------------------------------------------------------------------
@@ -816,10 +843,10 @@ public partial class FormView : VBoxContainer
                     Remove(row);
                     break;
                 case Pick.Duplicate:
-                    Duplicate(row);
+                    Duplicate(field.Path);
                     break;
                 case Pick.Up or Pick.Down:
-                    MoveElement(row, (Pick)(int)id == Pick.Up ? -1 : 1);
+                    MoveElement(field.Path, (Pick)(int)id == Pick.Up ? -1 : 1);
                     break;
                 case Pick.Kind:
                     ChangeKind(row, _views.GetValueOrDefault(row.Key) is { } view ? view : this);

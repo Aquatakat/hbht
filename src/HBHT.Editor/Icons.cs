@@ -5,7 +5,7 @@ namespace HBHT.Editor;
 /// <summary>The editor's few small icons, drawn from SVG as they're first asked for.</summary>
 public static class Icons
 {
-    private static Texture2D? _passing, _back, _down;
+    private static Texture2D? _passing, _back, _down, _cross, _more;
 
     /// <summary>For the tab that the next record opens in.</summary>
     public static Texture2D Passing => _passing ??= Draw("<circle cx='7' cy='7' r='3.5' fill='none' stroke='#cfd6e6' stroke-width='1.5' stroke-dasharray='2.2 1.5'/>");
@@ -15,6 +15,12 @@ public static class Icons
 
     /// <summary>For a button that a list drops down from.</summary>
     public static Texture2D Down => _down ??= Draw("<path d='M3.5 5.5l3.5 3.5 3.5-3.5' fill='none' stroke='#cfd6e6' stroke-opacity='.75' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/>");
+
+    /// <summary>For taking something out.</summary>
+    public static Texture2D Cross => _cross ??= Draw("<path d='M4 4l6 6M10 4l-6 6' fill='none' stroke='#cfd6e6' stroke-width='1.5' stroke-linecap='round'/>");
+
+    /// <summary>For what else there is to do.</summary>
+    public static Texture2D More => _more ??= Draw("<g fill='#cfd6e6'><circle cx='7' cy='3' r='1.2'/><circle cx='7' cy='7' r='1.2'/><circle cx='7' cy='11' r='1.2'/></g>");
 
     private static ImageTexture Draw(string shapes)
     {

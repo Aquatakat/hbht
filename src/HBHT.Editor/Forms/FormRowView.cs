@@ -38,11 +38,11 @@ public partial class FormRowView : Control
         FocusMode = row.Kind == FormRowKind.Nest ? FocusModeEnum.All : FocusModeEnum.None;
         AddChild(_label);
         AddChild(_words);
-        _back = Small("", Icons.Back);
+        _back = Small(Icons.Back);
         _back.Pressed += () => _form.SetBack(Row);
-        _remove = Small("✕", null);
+        _remove = Small(Icons.Cross);
         _remove.Pressed += () => _form.Remove(Row);
-        _more = Small("⋮", null);
+        _more = Small(Icons.More);
         _more.Pressed += () => _form.ShowMenu(Row, _more);
         switch (row.Kind)
         {
@@ -59,9 +59,12 @@ public partial class FormRowView : Control
             if (label is not null)
                 AddChild(label);
             AddChild(editor.Control);
+            var stop = StopOf(editor);
+            stop.FocusEntered += Light;
+            stop.FocusExited += Light;
         }
-        FocusEntered += QueueRedraw;
-        FocusExited += QueueRedraw;
+        FocusEntered += Light;
+        FocusExited += Light;
     }
 
     public FormRow Row { get; private set; }
@@ -71,9 +74,9 @@ public partial class FormRowView : Control
 
     public static string SignatureOf(FormView form, FormRow row) => $"{row.Kind} {row.Field.Type?.Kind} {row.Field.Type?.Type.Name} {row.Field.Type?.Words} {row.Parts.Count} {row.Kind == FormRowKind.Value && IsLong(form, row)}";
 
-    private Button Small(string text, Texture2D? icon)
+    private Button Small(Texture2D icon)
     {
-        var button = new Button { Text = text, Icon = icon, Flat = true, FocusMode = FocusModeEnum.None, Visible = false, Size = new Vector2(20, Inner), MouseFilter = MouseFilterEnum.Pass };
+        var button = new Button { Icon = icon, IconAlignment = HorizontalAlignment.Center, Flat = true, FocusMode = FocusModeEnum.None, Visible = false, Size = new Vector2(20, Inner), MouseFilter = MouseFilterEnum.Pass };
         AddChild(button);
         return button;
     }
@@ -359,6 +362,12 @@ public partial class FormRowView : Control
         if (_hovered == on)
             return;
         _hovered = on;
+        Light();
+    }
+
+    /// <summary>Brings the buttons up, or puts them away, as the mouse or the keys come to the row or leave it.</summary>
+    private void Light()
+    {
         ShowButtons(Row.Kind is FormRowKind.Note or FormRowKind.Add or FormRowKind.Unset or FormRowKind.Kind ? null : _form.Form.Mark(Row.Field.Path));
         QueueRedraw();
     }

@@ -14,6 +14,7 @@ namespace HBHT.Editor;
 public partial class ModelView : VBoxContainer
 {
     private readonly Label _note = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+    private readonly HFlowContainer _bar = new();
     private readonly OptionButton _animations = new() { TooltipText = "Animation" };
     private readonly Button _play = new() { Text = "Pause", CustomMinimumSize = new Vector2(64, 0), TooltipText = "Play or pause (space)" };
     private readonly HSlider _time = new() { CustomMinimumSize = new Vector2(200, 0), Step = 1, TooltipText = "Scrub by the tick (comma and full stop step)" };
@@ -57,7 +58,7 @@ public partial class ModelView : VBoxContainer
         RenderingServer.SetDebugGenerateWireframes(true);
 
         AddChild(_note);
-        var bar = new HFlowContainer();
+        var bar = _bar;
         bar.AddChild(_animations);
         bar.AddChild(_play);
         bar.AddChild(_time);
@@ -131,6 +132,12 @@ public partial class ModelView : VBoxContainer
             _particles?.QueueFree();
             _particles = null;
         }
+    }
+
+    /// <summary>Whether it's the model alone, with nothing to play it or look at it by, as beside a list.</summary>
+    public bool IsBare
+    {
+        set => _note.Visible = _bar.Visible = !value;
     }
 
     public void SetWireframe(bool on) => _wireframe.ButtonPressed = on;

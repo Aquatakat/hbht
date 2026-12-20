@@ -99,7 +99,7 @@ public sealed class LinkSearch
             var detail = given is not null && entry.Summary.StartsWith(given.TrimEnd('…'), StringComparison.Ordinal) ? given.EndsWith('…') ? "" : entry.Summary[given.Length..].TrimStart(',', ' ') : entry.Summary;
             // What has no name is known by what has it.
             if (given is null && Users(catalog, entry.Id) is { Length: > 0 } users)
-                detail = entry.HasRecord && detail.Length > 0 ? $"{detail}; {users}" : users;
+                detail = entry.HasRecord && detail.Length > 0 ? $"{users}; {detail}" : users;
             Add(new LinkChoice(entry.Id, name, detail.Length == 0 ? entry.Id.ToString() : $"{detail} · {entry.Id}"));
         }
         if (!types.Contains(RecordTypes.MapObject))

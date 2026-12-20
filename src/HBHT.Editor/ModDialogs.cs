@@ -110,7 +110,7 @@ internal static partial class ModDialogs
         from.Pressed += () =>
         {
             var search = new LinkSearch(session.Catalog, [Type()]);
-            new PickList(new PickOffer($"Find {FieldWords.A(FieldWords.TypeName(Type()))} to copy", text => ([.. search.Find(text, 300, out var found).Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail))], found), picked =>
+            new PickList(new PickOffer($"Find {FieldWords.A(FieldWords.TypeName(Type()))} to copy", text => ([.. search.Find(text, PickList.Most(text), out var found).Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail))], found), picked =>
             {
                 copied = RecordId.Parse(picked);
                 Follow();

@@ -166,7 +166,7 @@ public sealed class RecordForm
             var key = change.Path[(field.Path.Text.Length + 1)..].TrimEnd(']');
             var path = field.Type.Keyed is { } keyed ? field.Path.Element(key, keyed) : field.Path.Entry(key);
             if (path.Text == change.Path)
-                gone.Add(Held(path, change.Beneath, field.Type));
+                gone.Add(Held(path, change.Beneath, field.Type) is var held && field.Type.Kind == FieldKind.List && RecordId.TryParse(key, out _) ? held with { Label = "–" } : held);
         }
         return gone;
     }
