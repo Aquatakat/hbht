@@ -1,6 +1,6 @@
 # Making a mod
 
-**The editor makes one without a line of JSON** (`hbht-editor`): File, New mod, then change any record on its Fields page, or make one with New… ([in the editor](#in-the-editor)). This guide goes through what's made, the files, which you can write by hand as well as or instead: the two are the same mod.
+**The editor makes one without a line of JSON** (`hbht-editor`): File, New mod, then change any record on its Fields page, or make one with New… ([in the editor](#in-the-editor)). This guide goes through what's made, the files, which you can write by hand as well as or instead: the two are the same mod. **By command**, `hbht-cli mod` makes the same edits for an AI, or for anyone who'd rather type: have yours run `hbht-cli mod help` ([making a mod by command](modding-by-command.md)), with the mod open in the editor if you like, where what it changes shows as it saves and Ctrl+Z takes it back.
 
 A mod is a plugin, a folder of JSON the game loads after the base game. The base game is a plugin too, `aidyn.base`, which the importer writes from your ROM, so everything a mod can change is something you can read there first. This guide walks through the sample mod in [`mods/sample`](../mods/sample), which adds a trainer, a quest, a bounty in Lua and a rebalanced spell. The format itself is [plugins](systems/plugins.md), and each kind of record's fields are in its system's doc.
 
@@ -65,7 +65,7 @@ Maren is a new entity: a name, a portrait, a body (an actor and its size) and a 
 
 She stands in the Overworld's I08, where a new game starts, as an `npc` object added to that chunk by a patch. Every npc wanders from a home node, a `wanderNode` with a small radius, also added there. Her `script` is her conversation.
 
-Place things on the ground. A chunk's positions are its own, from its corner; the base game's objects nearby, and the reference points the cut-scenes use, show where the ground is. The playthrough bot (below) will tell you if something can't be reached.
+Place things on the ground. A chunk's positions are its own, from its corner; the base game's objects nearby, and the reference points the cut-scenes use, show where the ground is, and `hbht-cli mod ground I08 17,77` says how high it is. The playthrough bot (below) will tell you if something can't be reached.
 
 ### A quest: `quest.json`, `maren-talk.json`, `k08.json`
 
@@ -187,6 +187,7 @@ When a handler goes wrong, the problem names your plugin, the file, the line and
 
 - **Loading checks everything.** The game reads every file and record of every mod strictly as it starts, and refuses to start with a mod that has a problem: a file that isn't JSON, an unknown field, a misspelt value, a reference to a record no plugin has, or a rule two fields break together. It lists every problem at once, each with your plugin, the file and line, the record and the path to the field. A mistake can hide another: one unreadable field is reported per record, and what only follows from something that couldn't be loaded, such as a reference to a record in a file with a missing comma, is counted rather than listed.
 - **The editor opens whatever is wrong**, with the base game and all it could load of your mod, and lists the same problems in its **Problems** panel (F8), and on the form at the field each is about. A file with a JSON mistake is left out, as is an object with a bad ID, and a patch with anything wrong in it doesn't apply at all. A record that can't be read shows your fields as you wrote them, and is previewed as it was before your patch.
+- **`hbht-cli mod check`** lists the same problems without opening the game. `hbht-cli mod talk sample:script/maren` plays a conversation as text, and `mod ground`, `near` and `walk` say how high the ground is at a place, what's around it and whether one can walk there ([the rest](modding-by-command.md)).
 - **Conflicts.** `hbht-cli conflicts` lists every field more than one plugin patched, and who wins.
 - **What touches a flag.** `hbht-cli flag sample:flag/asked` lists what sets, clears and reads a flag, yours or the base game's (`hbht-cli flag 978`): scripts with the nearest line, triggers with their event, map objects, the journal. The editor's Atlas tab shows the same with the graph around it.
 - **Playing a quest headless.** The playthrough bot plays the game from a new game to a goal with the installed plugins, yours included, walking, talking and fighting as a player would, and reports anywhere it couldn't: `hbht-cli playthrough plan --goal flag:sample:flag/returned` shows its plan, and `hbht-cli playthrough run --goal flag:sample:flag/returned --saves <folder>` plays it, saving along the way ([playthrough](systems/playthrough.md)).

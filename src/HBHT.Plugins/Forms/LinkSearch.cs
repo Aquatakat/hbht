@@ -134,7 +134,7 @@ public sealed class LinkSearch
 
     /// <summary>
     /// Those that hold every word that's typed, the likeliest first: whose key or whole name it is, then whose name starts with it, has a word that does, or has it at all, and last
-    /// those with it elsewhere. With nothing typed, all in their order.
+    /// those with it elsewhere, whole words first. With nothing typed, all in their order.
     /// </summary>
     /// <param name="found">How many there are, of which the first <paramref name="most"/> are given.</param>
     public IReadOnlyList<LinkChoice> Find(string text, int most, out int found)
@@ -161,6 +161,8 @@ public sealed class LinkSearch
         return choice.Named.StartsWith(text, StringComparison.Ordinal) ? 1
             : choice.Named.Contains(" " + text, StringComparison.Ordinal) ? 2
             : words.All(w => choice.Named.Contains(w, StringComparison.Ordinal)) ? 3
-            : id.Contains(text, StringComparison.OrdinalIgnoreCase) ? 4 : 5;
+            : id.Contains(text, StringComparison.OrdinalIgnoreCase) ? 4
+            // "male" is a word of "for Male Commoner", and only part of one of "for Female Commoner".
+            : words.All(w => choice.All.StartsWith(w, StringComparison.Ordinal) || choice.All.Contains(" " + w, StringComparison.Ordinal)) ? 5 : 6;
     }
 }

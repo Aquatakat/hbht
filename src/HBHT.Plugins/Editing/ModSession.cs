@@ -227,8 +227,9 @@ public sealed class ModSession
     private string Outside(IReadOnlyList<RecordId> records, PluginCatalog was, IReadOnlyCollection<string> files)
     {
         const int Most = 4;
-        var parts = records.GroupBy(r => r.Type)
-            .Select(t => t.Count() > 1 ? $"{t.Count()} {Forms.FieldWords.Many(Forms.FieldWords.TypeName(t.Key))}" : Forms.RecordNames.Of(Catalog.Plugins.Contains(t.First()) ? Catalog : was, t.First()))
+        var parts = records.GroupBy(r => (r.Type, IsThere: Catalog.Plugins.Contains(r)))
+            .Select(t => (t.Count() > 1 ? $"{t.Count()} {Forms.FieldWords.Many(Forms.FieldWords.TypeName(t.Key.Type))}" : Forms.RecordNames.Of(t.Key.IsThere ? Catalog : was, t.First()))
+                + (t.Key.IsThere ? "" : " taken out"))
             .Concat(files.Where(f => !ModPaths.IsRecords(f)).Order(StringComparer.Ordinal)).ToList();
         if (parts.Count == 0)
             parts = [.. files.Order(StringComparer.Ordinal)];

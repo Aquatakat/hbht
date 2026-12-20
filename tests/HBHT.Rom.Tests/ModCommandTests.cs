@@ -309,6 +309,33 @@ public sealed partial class ModCommandTests(CommandPlugins plugins) : IClassFixt
         Assert.Contains("means nothing", Refuses("add", "parts:script/hello", "nodes", "Line", "text=x", "--after", "0", "-m", "parts"), StringComparison.Ordinal);
     }
 
+    /// <summary>Someone saves the same file while a command is at work, which is while it reads what it's handed: theirs stays, and it says what to do.</summary>
+    [Fact]
+    public void WhatSomeoneSavedMeanwhileIsntWrittenOver()
+    {
+        New("both");
+        Does("make", "both:flag/a", "A", "-m", "both");
+        var flags = Path.Combine(plugins.Folder, "both", "records", "flags.json");
+        var said = new StringWriter { NewLine = "\n" };
+        var ended = ModTool.Run(["run", "-m", "both"], new Meanwhile("set both:flag/a label=Mine", () => System.IO.File.WriteAllText(flags, """[{ "id": "both:flag/a", "label": "Theirs" }]""")),
+            said, said, plugins.Folder, AppContext.BaseDirectory);
+        Assert.Equal(ModTool.Refused, ended);
+        Assert.Contains("Nothing was saved, as something else has changed records/flags.json", said.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Run it again", said.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Theirs", System.IO.File.ReadAllText(flags), StringComparison.Ordinal);
+        Does("set", "both:flag/a", "label=Mine", "-m", "both");
+        Assert.Contains("Mine", System.IO.File.ReadAllText(flags), StringComparison.Ordinal);
+    }
+
+    private sealed class Meanwhile(string text, Action act) : StringReader(text)
+    {
+        public override string ReadToEnd()
+        {
+            act();
+            return base.ReadToEnd();
+        }
+    }
+
     /// <summary>The guide that help prints is the doc, and the commands it and the docs name are there.</summary>
     [Fact]
     public void TheGuideNamesCommandsThereAre()

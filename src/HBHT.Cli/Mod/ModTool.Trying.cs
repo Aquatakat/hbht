@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using HBHT.Core;
 using HBHT.Core.Scripts;
@@ -190,16 +189,14 @@ internal sealed partial class ModTool
 
     // ---- A picture -------------------------------------------------------------------------------------------------------
 
-    private const int DrawsWithin = 90_000;
+    private static readonly TimeSpan DrawsWithin = TimeSpan.FromSeconds(90);
 
     private void Picture(ModArgs args)
     {
         var what = args.Need("a record's ID, or a place in quotes, such as \"I08 17,77\"");
         var file = Path.GetFullPath(Path.Combine(_folder, args.Need("the picture's file, such as bow.png")));
         var (program, start) = Program();
-        List<string> options = [.. start, "--edit", "--rendering-method", "forward_plus", "--data", Path.GetFullPath(_plugins), "--screenshot", file,
-            // Out of sight, so that it's in nobody's way.
-            "--position", "-20000,-20000", "--away"];
+        List<string> options = [.. start, "--edit", "--rendering-method", "forward_plus", "--data", Path.GetFullPath(_plugins), "--screenshot", file];
         if (!args.Has("window"))
             options.Add("--page-only");
         if (_mod is not null)
@@ -219,29 +216,10 @@ internal sealed partial class ModTool
         }
         options.AddRange(["--window", args.Get("size") ?? "1600x900"]);
         File.Delete(file);
-        var info = new ProcessStartInfo(program) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var option in options)
-            info.ArgumentList.Add(option);
-        using var editor = Process.Start(info) ?? throw new ModEditException($"{program} couldn't be started.");
-        var said = new List<string>();
-        editor.OutputDataReceived += (_, e) => { };
-        editor.ErrorDataReceived += (_, e) =>
-        {
-            lock (said)
-                said.Add(e.Data ?? "");
-        };
-        editor.BeginOutputReadLine();
-        editor.BeginErrorReadLine();
-        if (!editor.WaitForExit(DrawsWithin))
-        {
-            editor.Kill(entireProcessTree: true);
+        if (!UnseenProcess.Run(program, options, DrawsWithin))
             throw new ModEditException("The editor took too long to draw it, and was stopped.");
-        }
         if (!File.Exists(file))
-        {
-            lock (said)
-                throw new ModEditException($"The editor drew nothing: {string.Join(" ", said.Where(l => l.Length > 0).Take(3))}");
-        }
+            throw new ModEditException("The editor drew nothing. It does as it would in its own window, so open the record there to see why.");
         _out.WriteLine($"Drew {file}.");
     }
 

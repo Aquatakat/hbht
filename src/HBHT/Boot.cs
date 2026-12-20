@@ -136,17 +136,12 @@ public partial class Boot : Node
     {
         var window = GetWindow();
         window.Title = "HBHT Editor";
-        // At most the screen's usable area, in its middle. A picture is drawn out of sight (--away), wherever Godot's --position put the window, so that it isn't in anyone's way.
+        // At most the screen's usable area, in its middle.
         var args = CommandLine.Parse(CommandLine.Args());
         var wanted = args.TryGetValue("window", out var typed) && typed.Split('x') is [var across, var down] && int.TryParse(across, out var x) && int.TryParse(down, out var y) ? new Vector2I(x, y) : EditorWindow;
         var screen = DisplayServer.ScreenGetUsableRect(window.CurrentScreen);
         var size = new Vector2I(Math.Min(wanted.X, screen.Size.X), Math.Min(wanted.Y, screen.Size.Y));
-        if (args.ContainsKey("away"))
-        {
-            window.Unfocusable = true;
-            window.Size = wanted;
-        }
-        else if (screen.Size.X > 0 && window.Mode == Window.ModeEnum.Windowed)
+        if (screen.Size.X > 0 && window.Mode == Window.ModeEnum.Windowed)
         {
             window.Size = size;
             window.Position = screen.Position + (screen.Size - size) / 2;

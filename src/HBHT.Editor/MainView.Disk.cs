@@ -11,7 +11,7 @@ public partial class MainView
     private const double LookEvery = 0.3;
     private const int MostTries = 10;
 
-    private readonly Button _both = new() { Name = "Both", Text = "Choose…", Visible = false, FocusMode = FocusModeEnum.None };
+    private readonly Button _both = new() { Name = "Both", Text = "Choose…", Visible = false, FocusMode = FocusModeEnum.None, Modulate = new Color(1, 0.8f, 0.4f) };
     private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
     private ModWatch? _watch;
     private ModSession? _watched;
@@ -19,6 +19,8 @@ public partial class MainView
     private double _sinceLook;
     private bool _changedOutside;
     private int _tries;
+    // What was said of files that couldn't be read, while they can't be.
+    private string? _unread;
     // The files changed both here and outside that the author hasn't chosen between.
     private IReadOnlyList<string> _undecided = [];
 
@@ -61,12 +63,16 @@ public partial class MainView
         try
         {
             Undecided(session.Refresh());
-            _tries = 0;
+            // What was wrong isn't any more, as with a folder that's back, though nothing in it may have changed.
+            if (_unread is not null && _message.Text == _unread)
+                Say("The mod's files can be read again.");
+            (_unread, _tries) = (null, 0);
             return true;
         }
         catch (ModEditException e)
         {
             Say(e.Message);
+            _unread = _message.Text;
             // Something may have it open for a moment.
             _changedOutside = ++_tries < MostTries;
             return false;

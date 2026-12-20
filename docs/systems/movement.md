@@ -137,6 +137,13 @@ The original's `0x80011a64` (`Actor::CheckCollision`, `player.cpp`) takes `(body
 - An arrival point usually lies exactly on its floor, so the mode-1 sweep starts with the sphere touching it and hits or misses by rounding. `doorfromP` (`aidyn:mapobject/12/M09/2`) hits; `gates\` (`aidyn:mapobject/0/S27/3`) and `libraryEnt3` (`aidyn:mapobject/4/M01/0`) miss and are carried by the sweep from on high, whose first hit is the floor at the point. Taking the nearest would put Alaron on whatever is over the point.
 - The port's sweep covers every loaded chunk; the original's covers the body's chunk alone. A body giving up its goal draws no tries to the side, having no stream to draw from. The teleport and the cut-scene draw from the world stream, a wanderer's spawn from the wandering one.
 
+## What there is to stand on
+
+`Footing` answers for a place in a map set with nothing drawn, for whoever puts something there: `hbht-cli mod ground`, `near` and `walk`, and the editor as it comes to place things.
+
+- **`Under`** is the ground at a place: every floor there, by sweeping a point down from each to the next, where a body is set down (`Body.SetDown`), near a height if one's given, and whether the player stays there once he's let go (`Reach.RestFrom`), rather than slide or be pushed off. The height to write for an object is the floor's, as the base game's are: half its npcs, containers, scenes and nodes are exactly on it, and nearly all within 0.5.
+- **`Between`** is the way he walks from one place to another: the reachability check's runs, kept to the country about the straight line, a narrow strip and roughly first, then 60 to each side and thoroughly, and the shortest way over the cells they joined. A way that's found is one he ran. Ten units take half a second and three chunks five, and finding none takes longest. It goes through no doors and sets off no tripwires.
+
 ## Shadows
 
 `BodyShadow` (`HBHT.Core.Movement`), from `Actor::CalculateShadow`, `renderPlayerShadows` and `PlaneObj_Render`. The runtime draws it: `ShadowView` for the player, and `BodyView` for the bodies that aren't his (wanderers and cut-scene actors), which also fades the body itself by the same distance (`BodyShadow.BodyAlpha`).

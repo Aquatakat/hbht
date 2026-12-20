@@ -1,6 +1,6 @@
 # Releases and packages
 
-HBHT ships as one program, `hbht`, the Godot project `src/HBHT`, which is the game and the editor ([one program](#one-program)), with `hbht-editor` beside it to start it as the editor, and no game content: players import their own ROM on first run. `tools/package.ps1` builds the packages for the machine it runs on, and the release workflow (`.github/workflows/release.yml`) runs it on Windows and Linux and publishes the result as a numbered beta release.
+HBHT ships as one program, `hbht`, the Godot project `src/HBHT`, which is the game and the editor ([one program](#one-program)), with `hbht-editor` beside it to start it as the editor and `hbht-cli`, [the command line](#the-command-line), and no game content: players import their own ROM on first run. `tools/package.ps1` builds the packages for the machine it runs on, and the release workflow (`.github/workflows/release.yml`) runs it on Windows and Linux and publishes the result as a numbered beta release.
 
 ## The packages
 
@@ -14,7 +14,7 @@ On Windows and Linux everything is in one folder, as Godot's .NET export lays it
 
 ```
 hbht(.exe)   hbht.pck   data_HBHT_<platform>_x86_64/
-hbht-editor(.exe)
+hbht-editor(.exe)   hbht-cli(.exe)
 LICENSE   README.md   portable.txt (the portable zip only)
 ```
 
@@ -32,6 +32,14 @@ The game and the editor are one Godot project, exported as one program, since th
 - **`--edit`** and not `--editor`, which is Godot's own option and in development opens Godot's editor. The command line's parser (`CommandLine.Parse`) takes an option without a value, `--edit` among them, when another option or nothing follows it.
 
 The release number carries on across the alphas and betas rather than starting again, as the MSI's upgrade needs it to rise.
+
+## The command line
+
+`hbht-cli` (`src/HBHT.Cli`) is in every package, beside the program, so that an author with only the package, and an AI beside them, can [work on a mod by command](../modding-by-command.md). It isn't `hbht`, in development either, as that's the game.
+
+It runs on the .NET runtime the program brings. `src/HBHT` references it in an export alone, so its assembly and what it uses of the framework go in the data folder, kept through trimming (`TrimmerRootAssembly`), with the runtime's settings it needs (`hbht-cli.runtimeconfig.json`). `tools/package.ps1` (`Move-CommandLine`) puts the small program that .NET makes to start it beside `hbht`, with the path of its assembly, which that program holds, changed to one through the data folder; then runs it. It adds 1.1 MB to the folder and half that to a download, where one with a runtime of its own would add some 70. It's a console program, which the game, having no console on Windows, couldn't be. It finds a portable install's data as the program does, by the folder it's beside.
+
+The installer doesn't put it on the path: `"C:\Program Files\HBHT\hbht-cli.exe" mod help` starts it.
 
 ## The release's name
 
@@ -103,7 +111,7 @@ The script:
 2. Builds HBHT's template for this platform, if `.tools/godot-template/` doesn't have it yet, and checks it ([the engine](#the-engine)). `-StockTemplate` skips this and exports with the stock template; `-Template <file>` exports with that one.
 3. Puts in place what the project's export needs and takes it away after: `config/version="N"` in `project.godot` (committed as `"0"`), which Godot gives to the Windows version resources, and `config/release`, the release's name (committed as `"dev"`, [the release's name](#the-releases-name)); copies of `assets/branding/hbht.ico` and `hbht.icns` as `icon.ico` and `icon.icns`, which the presets name (gitignored, and excluded from the PCK); and `HBHT.sln`, which Godot's .NET export refuses to run without, though it publishes the `.csproj` (the repository's solution is `HBHT.slnx`). `icon.png`, the project's `config/icon`, is a committed copy of `assets/branding/logo.png`, refreshed if they differ. With HBHT's template, the preset's `custom_template/release` names it for the run.
 4. Imports and exports the project headless with its preset (`--export-release`). Godot exits 0 from a failed .NET export, so the script fails on any `ERROR:` line, and keeps Godot's output in `out/packages/work-<platform>/logs/`. It then fails if the export's assemblies use a class the template lacks.
-5. Puts `hbht-editor` beside it: on Windows it publishes `src/HBHT.EditorLauncher` (NativeAOT, which links with Visual Studio's C++ tools), and on Linux it copies the script.
+5. Puts `hbht-cli` beside it, and `hbht-editor`: on Windows it publishes `src/HBHT.EditorLauncher` (NativeAOT, which links with Visual Studio's C++ tools), and on Linux it copies the script.
 6. Lays out the folder in `out/packages/work-<platform>/` and writes the packages to `out/packages/`.
 
 `-Version` is at most 255, an MSI's highest major version. The MSI's `ProductVersion` is `N.0.0` (Windows Installer compares only the first three fields), the executables' `N.0.0.0`.
@@ -129,6 +137,7 @@ To try the notes without a release: `tools/release-notes.ps1 -Version 2 -Previou
 
 ## Not done yet
 
+- `hbht-cli` hasn't been started from a Linux package. It's made as on Windows, and the script runs it once and stops if it doesn't answer.
 - macOS isn't built ([macOS](#macos)); it's for when a player asks.
 - Nothing is signed with a certificate: no Authenticode on Windows, which needs a paid certificate and secrets in the workflow.
 - Linux is x86_64 only, and Windows x86_64 only; Godot has arm64 templates for both.

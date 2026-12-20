@@ -7,6 +7,7 @@ var mod = ModProject.Create(pluginsFolder, new PluginManifest("mymod", "My Mod",
 mod.Change(flames, r => r["stamina"] = 7);                                    // a field of the record's JSON
 mod.Set(flames, mod.TryGet<SpellRecord>(flames)! with { Stamina = 7 });       // or the record as its class
 mod.Set(RecordId.Parse("mymod:flag/met"), json, "records/quest.json");        // a new record, and where it goes
+mod.Merge(flames, JsonNode.Parse("""{ "stamina": 7 }""")!.AsObject());              // or a patch, as a file has one
 mod.Remove(RecordId.Parse("mymod:flag/old"));
 mod.Save();
 ```
@@ -82,7 +83,7 @@ Edits are made in memory, each call a step, and `Save` writes whatever files dif
 
 `Save` first checks that the files it's to write are as they were read, and refuses them all if not (`ModEditException.ChangedOnDisk`). It writes every new text beside the old, then swaps each in, trying again for a moment where Windows has a file held. If one fails, those swapped are put back. So a failure changes nothing, and a crash leaves each file whole, but perhaps only some of them new.
 
-`Refresh` reads again what changed on disk, leaving out files with unsaved edits, which it returns, and `Settle` then keeps the edits, to be saved over the disk's, or takes the disk's; `Reload` drops every edit and reads everything. Nothing watches the disk: the editor calls `Refresh` as its window comes back to the front.
+`Refresh` reads again what changed on disk, as a step like any other, so that what came before it can still be undone, and leaves out files with unsaved edits, which it returns. `Settle` then keeps the edits, to be saved over the disk's, or takes the disk's, as a step that brings the edits back if it's undone. `Reload` drops every edit and reads everything. A file that can't be read is left as it was here and said once the rest are read, and with the mod's folder or its `plugin.json` gone nothing is read or saved, so a folder being renamed isn't a mod emptied. `ModWatch` says when there's something to read: it compares the files' sizes and times, which comes through renames and hundreds of files at once, where a watch on a folder loses track.
 
 `Snapshot` is the mod as a plugin to load with its files in memory ([plugins](plugins.md#after-an-edit)), so it can be checked and previewed before it's saved. A project isn't for two threads at once, but a snapshot is any thread's.
 
@@ -95,4 +96,4 @@ A new mod isn't on disk until it's saved. `Create` refuses an ID that isn't `[a-
 
 ## Tests
 
-`ModProjectTests` has a case for each rule here, and `ModChangesTests` for what a mod changes. In Rom.Tests, `ModProjectSampleTests` makes `mods/sample` from an empty folder by handing over its records, and changes one value in each of its files. `ModProjectFuzzTests` makes random edits to real records of every type, saves them over each other, puts an author's comments and second patches in between, loads each save and compares it with what was asked for; run it longer with `HBHT_FUZZ=1500` after changing anything here.
+`ModProjectTests` has a case for each rule here, `ModWatchTests` for when files have come to rest, and `ModChangesTests` for what a mod changes. In Rom.Tests, `ModProjectSampleTests` makes `mods/sample` from an empty folder by handing over its records, and changes one value in each of its files. `ModProjectFuzzTests` makes random edits to real records of every type, saves them over each other, puts an author's comments and second patches in between, loads each save and compares it with what was asked for; run it longer with `HBHT_FUZZ=1500` after changing anything here.
