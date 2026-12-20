@@ -761,8 +761,8 @@ public sealed partial class PluginSet
     }
 
     /// <summary>
-    /// The record's JSON: read already, or one of the base plugin's lazily indexed records, read now, once, under a lock, from
-    /// whichever thread asks first (docs/systems/plugins.md#lazy-loading). A file that holds another record than its path names is an
+    /// The record's JSON: read already, or one of the base plugin's lazily indexed records, read now, as the same
+    /// object for whichever threads ask (docs/systems/plugins.md#lazy-loading). A file that holds another record than its path names is an
     /// <see cref="InvalidDataException"/>.
     /// </summary>
     private JsonObject? Json(RecordId id)
@@ -773,26 +773,26 @@ public sealed partial class PluginSet
             return below.Json(id);
         if (!_lazy.TryGetValue(id, out var file))
             return null;
+        JsonNode? read;
+        try
+        {
+            // Outside the lock, so that threads reading different records don't wait for each other. Two that read one at once both parse it, and the first in is the record.
+            read = JsonNode.Parse(File.ReadAllBytes(file), documentOptions: PluginJson.DocumentOptions);
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException($"{file}: {e.Message}", e);
+        }
+        var node = read as JsonObject
+            ?? throw new InvalidDataException($"{file}: a file of the base plugin's {id.Type} records holds one object, {id}.");
+        node.Remove(SchemaField);
+        if (node["id"] is not JsonValue value || !value.TryGetValue(out string? text) || text != id.ToString())
+            throw new InvalidDataException($"{file}: its path names {id}, so it holds that record and no other.");
         lock (_lazyLock)
         {
-            if (_records.TryGetValue(id, out json))
-                return json;
-            JsonNode? read;
-            try
-            {
-                read = JsonNode.Parse(File.ReadAllBytes(file), documentOptions: PluginJson.DocumentOptions);
-            }
-            catch (JsonException e)
-            {
-                throw new InvalidDataException($"{file}: {e.Message}", e);
-            }
-            var node = read as JsonObject
-                ?? throw new InvalidDataException($"{file}: a file of the base plugin's {id.Type} records holds one object, {id}.");
-            node.Remove(SchemaField);
-            if (node["id"] is not JsonValue value || !value.TryGetValue(out string? text) || text != id.ToString())
-                throw new InvalidDataException($"{file}: its path names {id}, so it holds that record and no other.");
-            _records[id] = node;
-            return node;
+            if (!_records.TryGetValue(id, out json))
+                _records[id] = json = node;
+            return json;
         }
     }
 

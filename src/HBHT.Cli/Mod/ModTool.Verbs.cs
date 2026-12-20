@@ -1,0 +1,151 @@
+using System.Reflection;
+
+namespace HBHT.Cli.Mod;
+
+// The commands, and what help says of them.
+internal sealed partial class ModTool
+{
+    internal static IReadOnlyList<ModVerb> Verbs { get; } =
+    [
+        // Looking.
+        new("find", "<words> [--type item,entity] [--text] [--most 20]", "records by name, text or ID, the likeliest first",
+            """
+            Looks in records' names, labels and summaries, and for an asset, which has no name, in what uses it. With --text, or where nothing has the words there, it looks in every text the
+            records hold: what's said in conversations, descriptions, signs, and the names of ops and effects. Without --type it's every type but mapobject, which near lists by place.
+              mod find herb --type item
+              mod find "female commoner" --type entity,actor
+              mod find mirari --type script --text
+              mod find shop.open --type script
+            """, (t, a) => t.FindRecords(a)),
+        new("links", "<id> [--type shop] [--most 20]", "what names a record, and what it names; for a flag, what sets and reads it",
+            """
+            Who sells something is the shops that name it, and who uses a model is the entities that name its actor.
+              mod links aidyn:item/0x0106 --type shop
+              mod links aidyn:flag/978
+            """, (t, a) => t.Links(a)),
+        new("show", "<id> [path] [--find words] [--all] [--plain]", "a record or a part of one as JSON, with what its links name beside them",
+            """
+            A long one is told in words, a line for each of its parts, unless --all asks for it whole; --find keeps the parts that have the words. --plain leaves out the names, which are JSON
+            comments. Map objects are records here too: aidyn:mapobject/0/I08/12.
+              mod show aidyn:entity/0x022F
+              mod show aidyn:chunk/0/I08 objects --find npc
+              mod show aidyn:script/0x0372 nodes[12]
+            """, (t, a) => t.Show(a)),
+        new("fields", "<type or id> [path] [kind] [--long]", "what may go in a record, or a part of one, and what each field means",
+            """
+            By a type it's what a record of it may have, and by an ID it says what's there now too. Where there are several kinds, as of ops and map objects, it lists those that can go there, and
+            with one's name it's that kind's fields. --long gives the whole descriptions, not their first sentences.
+              mod fields item weapon
+              mod fields chunk objects npc
+              mod fields script nodes.effect flag.set
+              mod fields trigger do
+            """, (t, a) => t.Fields(a)),
+        new("changes", "[id]", "everything the mod says, field by field, against what's beneath it", "", (t, a) => t.Changes(a)),
+        new("check", "", "what's wrong with the mod, with its file, line and field",
+            $"Ends with {Fine} where nothing is and {HasProblems} where something is, as every command that changes the mod does; {Refused} is a command that was refused, which changed nothing.", (t, a) => { t.Opened(); t._wantsCheck = true; }),
+        new("list", "", "the mods that are installed", "", (t, a) => t.List()),
+
+        // Changing.
+        new("new", "<id> <name> [--needs other,mods] [--version 1.0.0]", "makes a mod",
+            "The ID is the namespace of every record it will have, such as sample in sample:entity/maren, and can't be changed. --needs names other mods whose records it's to change or name.", (t, a) => t.New(a), Edits: true),
+        new("about", "[--name n] [--version v] [--needs a,b]", "the mod's name, version and what it needs, or changes them", "--needs is all it needs, aidyn aside; --needs none is nothing.", (t, a) => t.About(a), Edits: true),
+        new("write", "[file or -] [--to records/quest.json]", "takes records and patches as JSON, as a mod's files have them, from a file or standard input",
+            """
+            One object or a list: { "id": "sample:flag/met", … } is a record whole, new or in place of what it was, and { "patch": "aidyn:chunk/0/I08", "objects": […] } changes only what it
+            names. Nobody has to write the smallest patch, or say again what the mod says already: it's worked out, and goes where the mod has the record, or a new one in --to. All of it is one
+            change. A record with "$from": "aidyn:entity/0x022F" starts as a copy of that, and says only what's different. Comments are left out: for those, write the mod's files yourself and run check.
+            """, (t, a) => t.Write(a), Edits: true),
+        new("make", "<id> [name] [--from id] [field=value …]", "makes a record, with only what it can't be without or as a copy",
+            """
+              mod make sample:flag/asked "Maren asked for her bow"
+              mod make sample:item/marens_bow "Maren's Bow" --from aidyn:item/0x0718 price=900 weapon.range=200
+            """, (t, a) => t.Make(a), Edits: true),
+        new("set", "<id> <field=value …>", "sets fields, by their paths",
+            """
+            A value goes as a form takes it: a number, an ID, true, a word of those fields lists, 17,-20.7,77 for a place, #RRGGBB for a colour, and JSON for a list or an object. A text is as it
+            is. What's in quotes for the shell isn't in quotes here. An empty value clears the field.
+              mod set aidyn:spell/0x0303 stamina=7
+              mod set aidyn:mapobject/0/I08/sample:maren radius=4 position=17,-20.7,77
+              mod set sample:script/maren nodes[3].text="Well met." nodes[3].links=4
+            """, (t, a) => t.Set(a), Edits: true),
+        new("add", "<id> <list> [kind, ID or JSON] [field=value …] [--after key]", "adds to a list, and says what the new one is called",
+            """
+            An element that's found by a number or a name gets one, unless index= gives it. In someone else's record that's a name of the mod's, sample:post. --after puts it after another, and
+            --after first at the beginning, where order means something.
+              mod add sample:script/maren nodes Line speaker=sample:entity/maren text="Well met." links=4
+              mod add aidyn:chunk/0/I08 objects npc index=maren entity=sample:entity/maren position=17,-20.7,77
+              mod add sample:trigger/bounty do '{ "op": "flag.set", "flag": "sample:flag/hunted" }'
+            """, (t, a) => t.Add(a), Edits: true),
+        new("remove", "<id> [path]", "takes out a record of the mod's, an element of a list, or what's in a field", "", (t, a) => t.Remove(a), Edits: true),
+        new("move", "<id> <path> <places>", "moves an element down its list, or up with a number below 0", "", (t, a) => t.Move(a), Edits: true),
+        new("rename", "<id> <path> <name>", "gives an element of the mod's another number or name, with what names it in the record", "A record's own ID can't be changed: make a copy, and take the old one out.", (t, a) => t.Rename(a), Edits: true),
+        new("revert", "<id> [path]", "makes someone else's record, or a part of it, what it is without the mod", "", (t, a) => t.Revert(a), Edits: true),
+        new("lua", "<path> [file or -] [--remove]", "writes a Lua file of the mod's, by its path in lua/, from a file or standard input", "With --remove it takes the file out instead. The files are in the mod's folder to read.", (t, a) => t.Lua(a), Edits: true),
+        new("run", "[file or -] [--all]", "does many of these, a line each, as one change: all of them, or none if one's refused",
+            """
+            Each line is a command that changes the mod without its mod: set …, add …, make …. Values with spaces go in "…", with \" and \n in it, or '…'; JSON goes as it is, over lines if need be;
+            # begins a comment. Opening the game's data takes a second or two each time, so thirty edits at once cost little more than one. It says only
+            what you can't know, such as the number an element was given; --all says what each line did.
+              make sample:flag/asked "Maren asked"
+              add sample:script/maren nodes Line index=10 text="I'll find it." effect={ "op": "flag.set", "flag": "sample:flag/asked" } links=40
+            """, (t, a) => t.RunScript(a), Edits: true),
+
+        // The map.
+        new("near", "<place> [--within 25] [--type npc] [--most 40]", "what's around a place, nearest first",
+            """
+            A place is a chunk and where in it, I08 17,77 (the Overworld's) or aidyn:chunk/8/C05 20,-3,31, or a map object's ID. The first is across and the last is along, as a position has
+            them; the middle one, the height, is the ground's where it's left out.
+              mod near I08 17,77
+              mod near aidyn:mapobject/0/I08/sample:maren --type npc,encounter
+            """, (t, a) => t.Near(a)),
+        new("ground", "<place>", "the ground's height there, whether someone can stand there, and the position to write",
+            "Asked of the game's own collision, as it sets a body down. With a height in the place, it's the floor nearest that, as in a house; without, what's hit from above.", (t, a) => t.Ground(a)),
+        new("walk", "<place> <place>", "whether the player can walk from one place to another, how far it is and by what way",
+            "Both are in one map set, and neither goes through a door. It tries the ways he could run, so it takes some seconds over a few chunks, and longer to find there's none.", (t, a) => t.WalkWay(a)),
+
+        // Trying.
+        new("talk", "<script, npc or entity> [--choose 1,2] [--set flags] [--clear flags] [--have items] [--game save] [--keep save]", "plays a conversation as text, over a new game or a save, and says what it did",
+            """
+            It goes on by itself to a choice, which --choose answers by number, in turn, and stops at one that has no answer. --set, --clear and --have start it with flags set or cleared and
+            with items. --keep writes the game as it left it, and --game starts from one, so that a quest can be played on from talk to talk with the same file for both.
+              mod talk sample:script/maren --choose 1
+              mod talk sample:script/maren --have sample:item/marens_bow --set sample:flag/met_maren,sample:flag/asked
+            """, (t, a) => t.Talk(a)),
+        new("picture", "<id or place> <file.png> [--tab preview] [--size 1600x900] [--window]", "a picture of a record as the editor shows it, or of a place on the map",
+            """
+            The editor draws it, out of sight, in some seconds. --tab is preview, fields, json, used-by or atlas. --size is the editor's window's, of which the page is the most part, and --window
+            has all of it in.
+              mod picture sample:item/marens_bow bow.png
+              mod picture "I08 17,77" camp.png
+            """, (t, a) => t.Picture(a)),
+        new("help", "[command]", "how to go about it, or all about one command", "", (t, a) => t.Help(a)),
+    ];
+
+    private void Help(ModArgs args)
+    {
+        if (args.Next() is { } name)
+        {
+            var verb = Find(name);
+            _out.WriteLine($"mod {verb.Name} {verb.Takes}".TrimEnd());
+            _out.WriteLine($"  {verb.Does}");
+            if (verb.More.Length > 0)
+                _out.WriteLine($"\n{verb.More}");
+            if (verb.Edits)
+                _out.WriteLine("\nIt saves at once. --dry says what it would do and saves nothing.");
+            return;
+        }
+        _out.WriteLine(Guide());
+        _out.WriteLine("## The commands\n");
+        foreach (var verb in Verbs)
+            _out.WriteLine($"  {$"{verb.Name} {verb.Takes}".TrimEnd()}\n      {verb.Does}");
+        _out.WriteLine("\nAnywhere: --mod <id> (or -m) says which mod, --data <folder> where the plugins are, and --json gives a line of JSON for each row of find, links, near, ground, walk, changes and check.");
+        _out.WriteLine("mod help <command> says more of one.");
+    }
+
+    /// <summary>docs/modding-by-command.md, which the tool carries with it.</summary>
+    internal static string Guide()
+    {
+        using var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("guide.md") ?? throw new InvalidDataException("The guide isn't in the program."));
+        return reader.ReadToEnd();
+    }
+}

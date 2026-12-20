@@ -1,0 +1,337 @@
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using HBHT.Cli.Mod;
+using HBHT.Plugins;
+using HBHT.Plugins.Records;
+
+namespace HBHT.Rom.Tests;
+
+/// <summary>A plugins folder of its own with NA 1.0's import in it, for what writes mods beside it, which <see cref="Na10Import"/>'s, shared as it is, isn't for.</summary>
+public sealed class CommandPlugins(Na10Import import) : IDisposable
+{
+    private readonly TempPlugins _temp = new();
+    private readonly Lock _lock = new();
+    private bool _isCopied;
+
+    public string Folder
+    {
+        get
+        {
+            lock (_lock)
+            {
+                if (!_isCopied)
+                {
+                    var from = import.Data.Dir;
+                    Parallel.ForEach(Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories), file =>
+                    {
+                        var to = Path.Combine(_temp.Root, BasePlugin.Folder, Path.GetRelativePath(from, file));
+                        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                        File.Copy(file, to);
+                    });
+                    _isCopied = true;
+                }
+            }
+            return _temp.Root;
+        }
+    }
+
+    public void Dispose() => _temp.Dispose();
+}
+
+/// <summary>
+/// <c>hbht-cli mod</c> (docs/modding-by-command.md) as it's run: its words in, and what it says, what it ends with and the mod's files out. The sample mod is made by it from nothing, its
+/// quest is played, and the map is asked of places known from the sample and the base.
+/// </summary>
+public sealed partial class ModCommandTests(CommandPlugins plugins) : IClassFixture<CommandPlugins>
+{
+    private static string SampleFolder => Path.Combine(TestRoms.RepoRoot(), "mods", "sample");
+
+    private static RecordId Id(string id) => RecordId.Parse(id);
+
+    /// <summary>Runs a command and returns what it ended with, and all it said.</summary>
+    private (int Ended, string Said) Run(string input, params string[] args)
+    {
+        var said = new StringWriter { NewLine = "\n" };
+        var ended = ModTool.Run(args, new StringReader(input), said, said, plugins.Folder, AppContext.BaseDirectory);
+        return (ended, said.ToString());
+    }
+
+    private string Does(params string[] args)
+    {
+        var (ended, said) = Run("", args);
+        Assert.True(ended == ModTool.Fine, $"{string.Join(' ', args)}: {ended}\n{said}");
+        return said;
+    }
+
+    private string Refuses(params string[] args)
+    {
+        var (ended, said) = Run("", args);
+        Assert.True(ended == ModTool.Refused, $"{string.Join(' ', args)}: {ended}\n{said}");
+        return said;
+    }
+
+    private void New(string id) => Does("new", id, "A mod");
+
+    private string File(string mod, string file) => System.IO.File.ReadAllText(Path.Combine(plugins.Folder, mod, file));
+
+    // ---- The sample ------------------------------------------------------------------------------------------------------
+
+    /// <summary>The sample mod's records, conversation, map objects and Lua made by commands load as mods/sample does, and its quest plays by them.</summary>
+    [Fact]
+    public void TheSampleModIsMadeByCommandsAndPlayedByThem()
+    {
+        Does("new", "sample", "Maren the Ranger (sample mod)");
+        Does("lua", "bounty.lua", Path.Combine(SampleFolder, "lua", "bounty.lua"), "--mod", "sample");
+        var said = Does("run", Path.Combine(AppContext.BaseDirectory, "Mods", "sample.txt"), "--mod", "sample");
+        Assert.Contains("No problems.", said, StringComparison.Ordinal);
+
+        var folder = Path.Combine(plugins.Folder, "sample");
+        var basePlugin = Path.Combine(plugins.Folder, BasePlugin.Folder);
+        var (made, sample) = (PluginSet.Load([basePlugin, folder]), PluginSet.Load([basePlugin, SampleFolder]));
+        Assert.True(made.Validate(unread: false).IsClean);
+        Assert.Equal(sample.Ids.ToHashSet(), made.Ids.ToHashSet());
+        foreach (var id in sample.Ids.Where(i => sample.Sources(i).Count > 0))
+        {
+            // As read, whatever order the objects were added in and whether a node with no text says so.
+            Assert.Equal(Said(sample, id), Said(made, id));
+            Assert.Equal(sample.Sources(id).SelectMany(s => s.Paths).Where(p => !p.EndsWith(".text", StringComparison.Ordinal)).Order(),
+                made.Sources(id).SelectMany(s => s.Paths).Where(p => !p.EndsWith(".text", StringComparison.Ordinal)).Order());
+        }
+
+        // Her quest, from talk to talk with the game kept between them.
+        var game = Path.Combine(plugins.Folder, "quest.json");
+        var first = Does("talk", "sample:entity/maren", "--mod", "sample", "--keep", game);
+        Assert.Contains("[9] Maren: Would you look for it?\n    1. [10] I'll find it.\n    2. [12] Not now.\nIt waits for a choice: --choose <number> goes on.\n", first, StringComparison.Ordinal);
+        Assert.Contains("set sample:flag/met_maren (Met Maren)", first, StringComparison.Ordinal);
+        var asked = Does("talk", "sample:script/maren", "--mod", "sample", "--game", game, "--choose", "1", "--keep", game);
+        Assert.StartsWith("[8] Maren: I lost my father's bow.", asked, StringComparison.Ordinal);
+        Assert.Contains("set sample:flag/asked", asked, StringComparison.Ordinal);
+        Assert.Contains("added to the journal: “Maren, an old ranger", asked, StringComparison.Ordinal);
+        Assert.Contains("No luck yet?", Does("talk", "sample:script/maren", "--mod", "sample", "--game", game), StringComparison.Ordinal);
+        var back = Does("talk", "aidyn:mapobject/0/I08/sample:maren", "--mod", "sample", "--game", game, "--have", "sample:item/marens_bow", "--choose", "1");
+        Assert.Contains("training with Maren opens", back, StringComparison.Ordinal);
+        Assert.Contains("gold 1 → 51", back, StringComparison.Ordinal);
+
+        // What it all comes to, and who's where.
+        Assert.Contains("~ stamina: 10 → 7", Does("changes", "--mod", "sample"), StringComparison.Ordinal);
+        Assert.Contains("started from Npc: Maren, in Overworld I08", Does("links", "sample:flag/asked", "--mod", "sample"), StringComparison.Ordinal);
+        Assert.Contains("aidyn:mapobject/0/I08/sample:maren", Does("near", "I08", "16,76", "--type", "npc", "--mod", "sample"), StringComparison.Ordinal);
+
+        // The same again changes nothing.
+        Assert.Contains("Nothing changed", Does("write", Path.Combine(SampleFolder, "records", "quest.json"), "--mod", "sample"), StringComparison.Ordinal);
+
+        static string Said(PluginSet set, RecordId id)
+        {
+            var record = (JsonObject)set.GetJson(id)!.DeepClone();
+            foreach (var node in record["nodes"] as JsonArray ?? [])
+            {
+                if (node!["text"]?.ToString().Length == 0)
+                    node.AsObject().Remove("text");
+            }
+            if (record["objects"] is JsonArray objects)
+                record["objects"] = new JsonArray([.. objects.Select(o => o!.DeepClone()).OrderBy(o => o["index"]!.ToString(), StringComparer.Ordinal).Select(InOrder)]);
+            return InOrder(record).ToJsonString();
+        }
+
+        static JsonNode InOrder(JsonNode? node) => node switch
+        {
+            JsonObject o => new JsonObject(o.OrderBy(f => f.Key, StringComparer.Ordinal).Select(f => KeyValuePair.Create(f.Key, f.Value is null ? null : InOrder(f.Value)))!),
+            JsonArray a => new JsonArray([.. a.Select(InOrder)]),
+            _ => Number().Replace(node!.ToJsonString(), "$1") is var text ? JsonNode.Parse(text)! : node,
+        };
+    }
+
+    [GeneratedRegex(@"^(-?\d+)\.0+$")]
+    private static partial Regex Number();
+
+    // ---- The map ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>The sample's places, which its author found by playing: where she stands and where the chest is, the ground there, and the way between.</summary>
+    [Fact]
+    public void TheMapAnswersForPlacesThatAreKnown()
+    {
+        Assert.Contains("aidyn:chunk/0/I08 [17, -20.7, 77] is on the ground.\nSomeone can stand there.", Does("ground", "I08", "17,77"), StringComparison.Ordinal);
+        Assert.Contains("aidyn:chunk/0/K08 [76, -27, 48] is on the ground.\nSomeone can stand there.", Does("ground", "K08 76,48"), StringComparison.Ordinal);
+        // A place past a chunk's edge is the next one's.
+        Assert.Contains("aidyn:chunk/0/K08 [76, -27, 48]", Does("ground", "J08", "176,48"), StringComparison.Ordinal);
+        Assert.Contains("on foot", Does("walk", "I08 17,77", "I08 27,87"), StringComparison.Ordinal);
+
+        // In a room of Port Saiid's, through its door to someone in it, and behind the wall.
+        Assert.Contains("Someone can stand there", Does("ground", "aidyn:chunk/2/A07", "5,0,10"), StringComparison.Ordinal);
+        Assert.Contains("has no ground under it", Does("ground", "2/A07", "40,40"), StringComparison.Ordinal);
+        Assert.Contains("on foot", Does("walk", "aidyn:mapobject/2/A07/4", "aidyn:mapobject/2/A07/9"), StringComparison.Ordinal);
+
+        var near = Does("near", "aidyn:mapobject/2/A07/9", "--within", "8", "--type", "npc,teleporter", "--json").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => JsonNode.Parse(l)!).ToList();
+        Assert.Equal(4, near.Count);
+        Assert.Equal(near.Select(n => (double)n["distance"]!).Order(), near.Select(n => (double)n["distance"]!));
+        Assert.Contains(near, n => (string?)n["what"] == "Teleporter: InnExit");
+    }
+
+    /// <summary>Everything the base puts on the ground is said to be on it: the height a new object is to have is what the game's own objects have.</summary>
+    [Fact]
+    public void TheGroundIsWhereTheBasePutsPeople()
+    {
+        var set = PluginSet.Load([Path.Combine(plugins.Folder, BasePlugin.Folder)]);
+        var overworld = set.Get<MapSetRecord>(Id("aidyn:mapset/0"));
+        var footing = new HBHT.Core.Movement.Footing(set, overworld);
+        var (near, all) = (0, 0);
+        foreach (var (chunk, npc) in set.ChunksIn(overworld.Id).SelectMany(c => c.Objects.OfType<NpcObject>().Select(o => (c, o))).Take(80))
+        {
+            var at = footing.At(chunk, npc.Position);
+            var stand = footing.Under(at, at.Y);
+            all++;
+            if (stand.Feet is { } feet && MathF.Abs(feet.Y - at.Y) < 0.75f)
+                near++;
+        }
+        Assert.True(near >= all * 0.9, $"{near} of {all}");
+    }
+
+    // ---- Finding and showing ---------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void WhatAPersonWouldLookForIsFound()
+    {
+        Assert.StartsWith("aidyn:item/0x0112 ", Does("find", "herb", "--type", "item"), StringComparison.Ordinal);
+        Assert.Contains("aidyn:actor/0x279C", Does("find", "female", "commoner", "--type", "actor"), StringComparison.Ordinal);
+        Assert.Contains("aidyn:shop/1 ", Does("links", "aidyn:item/0x0112", "--type", "shop"), StringComparison.Ordinal);
+        Assert.Contains("Gabrion's", Does("links", "aidyn:item/0x0112", "--type", "shop"), StringComparison.Ordinal);
+        Assert.Contains("nodes[", Does("find", "shop.open", "--type", "script"), StringComparison.Ordinal);
+        Assert.Contains("Set or cleared by:", Does("links", "aidyn:flag/978"), StringComparison.Ordinal);
+        Assert.Contains("// Elemental", Does("show", "aidyn:spell/0x0303"), StringComparison.Ordinal);
+        Assert.Equal("7.5", Does("show", "aidyn:mapobject/0/I08/20", "radius").Trim());
+        // A long one is told in words, and a whole one is JSON that reads.
+        var long_ = Does("show", "aidyn:chunk/0/I08");
+        Assert.Contains("objects, 470 of them:", long_, StringComparison.Ordinal);
+        Assert.True(long_.Length < 15_000, $"{long_.Length}");
+        Assert.Equal(470, JsonNode.Parse(Does("show", "aidyn:chunk/0/I08", "--all", "--plain"))!["objects"]!.AsArray().Count);
+        Assert.Contains("flag.set ", Does("fields", "trigger", "do"), StringComparison.Ordinal);
+        Assert.DoesNotContain("camera.cutTo", Does("fields", "trigger", "do"), StringComparison.Ordinal);
+        Assert.Contains("the ID of a flag, needed", Does("fields", "script", "nodes", "effect", "flag.set"), StringComparison.Ordinal);
+        Assert.Contains("now 10", Does("fields", "aidyn:spell/0x0303"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ASlipIsToldWithWhatWouldDo()
+    {
+        New("slips");
+        // What can't be read is said with what goes there.
+        Assert.Contains("It takes a whole number.", Run("""{ "patch": "aidyn:spell/0x0303", "effects": { "$append": [{ "type": "heal", "low": "much" }] } }""", "write", "--dry", "-m", "slips").Said, StringComparison.Ordinal);
+        Assert.Contains("Did you mean stamina?", Refuses("set", "aidyn:spell/0x0303", "stamna=7", "-m", "slips"), StringComparison.Ordinal);
+        Assert.Contains("A whole number goes here", Refuses("set", "aidyn:spell/0x0303", "stamina=lots", "-m", "slips"), StringComparison.Ordinal);
+        Assert.Contains("There's no aidyn:spell/0x0FFF", Refuses("set", "aidyn:spell/0x0FFF", "stamina=7", "-m", "slips"), StringComparison.Ordinal);
+        Assert.Contains("Did you mean show?", Refuses("shwo", "aidyn:spell/0x0303"), StringComparison.Ordinal);
+        Assert.Contains("Say which mod", Refuses("set", "aidyn:spell/0x0303", "stamina=7"), StringComparison.Ordinal);
+        Assert.Contains("it has 0.", Refuses("set", "aidyn:spell/0x0303", "effects[3].for=Any", "-m", "slips"), StringComparison.Ordinal);
+        Assert.Contains("There's no --frm here", Refuses("make", "slips:flag/a", "A", "--frm", "aidyn:flag/1", "-m", "slips"), StringComparison.Ordinal);
+        Assert.Contains("can't run there", Refuses("add", "aidyn:trigger/0", "do", "camera.cutTo", "-m", "slips"), StringComparison.Ordinal);
+        // One of many that's refused leaves none of them.
+        var (ended, said) = Run("make slips:flag/a \"A\"\nset aidyn:spell/0x0303 stamna=7\n", "run", "-m", "slips");
+        Assert.Equal(ModTool.Refused, ended);
+        Assert.Contains("Line 2, set aidyn:spell/0x0303 stamna=7", said, StringComparison.Ordinal);
+        Assert.Contains("says nothing yet", Does("changes", "-m", "slips"), StringComparison.Ordinal);
+    }
+
+    // ---- Changing --------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void RecordsAndPatchesAreTakenAsAModsFilesHaveThem()
+    {
+        New("taken");
+        var (ended, said) = Run("""
+            // A shop in an inn, with someone to run it.
+            [
+              { "id": "taken:entity/odo", "$from": "aidyn:entity/0x0205", "name": "Odo" },
+              { "id": "taken:shop/odo", "shopkeeper": "taken:entity/odo", "stock": [{ "item": "aidyn:item/0x0112" }, { "item": "taken:item/pin" }] },
+              { "patch": "aidyn:spell/0x0303", "stamina": 7, "effects": { "$append": [{ "type": "heal", "low": 1 }] } },
+            ]
+            """, "write", "--to", "records/odo.json", "-m", "taken");
+        // It's made, and says what it's still without.
+        Assert.Equal(ModTool.HasProblems, ended);
+        Assert.Contains("taken:item/pin names a record no plugin has", said, StringComparison.Ordinal);
+        Does("make", "taken:item/pin", "Odo's Pin", "--from", "aidyn:item/0x0719", "price=5", "-m", "taken");
+        Assert.Contains("\"$append\"", File("taken", "records/odo.json"), StringComparison.Ordinal);
+        Assert.Contains("taken:shop/odo", File("taken", "records/odo.json"), StringComparison.Ordinal);
+
+        // A patch of a patch changes only what it says, and is merged into what the mod has.
+        Assert.Equal(ModTool.Fine, Run("""{ "patch": "aidyn:spell/0x0303", "stamina": 8 }""", "write", "-", "-m", "taken").Ended);
+        Assert.Matches("""(?s)^.*"stamina": 8.*\$append.*$""", File("taken", "records/odo.json"));
+        Does("remove", "aidyn:spell/0x0303", "effects[1]", "-m", "taken");
+        Does("revert", "aidyn:spell/0x0303", "stamina", "-m", "taken");
+        Assert.DoesNotContain("0x0303", File("taken", "records/odo.json"), StringComparison.Ordinal);
+
+        Does("set", "taken:entity/odo", "body.scale=1.1", "name=Odo the Tinker", "-m", "taken");
+        Assert.Contains("\"name\": \"Odo the Tinker\"", File("taken", "records/odo.json"), StringComparison.Ordinal);
+        Assert.Contains("Not saved", Does("set", "taken:item/pin", "price=6", "--dry", "-m", "taken"), StringComparison.Ordinal);
+        Assert.Contains("price", File("taken", "records/items.json"), StringComparison.Ordinal);
+        Assert.Contains("\"price\": 5", File("taken", "records/items.json"), StringComparison.Ordinal);
+
+        // What's handed over can't be another's record whole, or no record at all.
+        Assert.Contains("say \"patch\"", Run("""{ "id": "aidyn:spell/0x0303", "stamina": 8 }""", "write", "-m", "taken").Said, StringComparison.Ordinal);
+        Assert.Contains("The 2nd object", Run("""[{ "id": "taken:flag/a" }, { "label": "b" }]""", "write", "-m", "taken").Said, StringComparison.Ordinal);
+        Assert.Contains("Line 1", Run("""{ "id": }""", "write", "-m", "taken").Said, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ElementsAreAddedMovedRenamedAndTakenOut()
+    {
+        New("parts");
+        // An element that's found by a number is given the next, and what it's called is said even by one line of many.
+        var said = Run("""
+            make parts:script/hello Hello mode=Conversation
+            add parts:script/hello nodes Line text="--Who's there?" links=1
+            add parts:script/hello nodes Line effect={
+              "op": "script.end" # not a comment, as it's in a text
+            }
+            """.Replace(" # not a comment, as it's in a text", "", StringComparison.Ordinal), "run", "-m", "parts").Said;
+        Assert.Contains("Added nodes[1]: Line → End the script\nDid all 3.\n", said, StringComparison.Ordinal);
+        Assert.Contains("No problems.", said, StringComparison.Ordinal);
+        Assert.Contains("[0] --Who's there?\nIt ends.", Does("talk", "parts:script/hello", "-m", "parts"), StringComparison.Ordinal);
+        Does("rename", "parts:script/hello", "nodes[1]", "40", "-m", "parts");
+        Assert.Equal("[40]", Does("show", "parts:script/hello", "nodes[0].links", "-m", "parts").Trim());
+
+        // A list whose order counts.
+        Does("make", "parts:trigger/start", "on=game.started", "-m", "parts");
+        Does("add", "parts:trigger/start", "do", "party.addGold", "amount=5", "-m", "parts");
+        Does("add", "parts:trigger/start", "do", """{ "op": "message.show", "text": "Off we go" }""", "--after", "first", "-m", "parts");
+        Assert.Equal("message.show", JsonNode.Parse(Does("show", "parts:trigger/start", "do[0]", "--plain", "-m", "parts"))!["op"]!.ToString());
+        Does("move", "parts:trigger/start", "do[0]", "1", "-m", "parts");
+        Does("remove", "parts:trigger/start", "do[0]", "-m", "parts");
+        Assert.Contains("message.show", Does("show", "parts:trigger/start", "-m", "parts"), StringComparison.Ordinal);
+
+        // Someone else's chunk: what's added has a name of the mod's, and can be gone to by the end of it.
+        var added = Does("add", "aidyn:chunk/0/I08", "objects", "savePoint", "position=20,-20.7,70", "radius=2", "-m", "parts");
+        Assert.Contains("Added objects[parts:savePoint]", added, StringComparison.Ordinal);
+        Does("rename", "aidyn:mapobject/0/I08/parts:savePoint", "shrine", "-m", "parts");
+        Does("set", "aidyn:chunk/0/I08", "objects[shrine].radius=3", "-m", "parts");
+        Assert.Contains("objects[parts:shrine]", Does("changes", "aidyn:chunk/0/I08", "-m", "parts"), StringComparison.Ordinal);
+        Does("remove", "aidyn:mapobject/0/I08/parts:shrine", "-m", "parts");
+        Assert.DoesNotContain("I08", Does("changes", "-m", "parts"), StringComparison.Ordinal);
+        Assert.Contains("means nothing", Refuses("add", "parts:script/hello", "nodes", "Line", "text=x", "--after", "0", "-m", "parts"), StringComparison.Ordinal);
+    }
+
+    /// <summary>The guide that help prints is the doc, and the commands it and the docs name are there.</summary>
+    [Fact]
+    public void TheGuideNamesCommandsThereAre()
+    {
+        var help = Does("help");
+        Assert.Contains("# Making a mod by command", help, StringComparison.Ordinal);
+        var names = ModTool.Verbs.Select(v => v.Name).ToHashSet();
+        Assert.Empty(CommandIn().Matches(help).Select(m => m.Groups[1].Value).Where(n => !names.Contains(n)).Distinct());
+        foreach (var verb in ModTool.Verbs)
+        {
+            Assert.Contains($"  {verb.Name}", help, StringComparison.Ordinal);
+            var more = Does("help", verb.Name);
+            Assert.Empty(CommandIn().Matches(more).Select(m => m.Groups[1].Value).Where(n => !names.Contains(n)).Distinct());
+        }
+        // The examples of what's in records are of records there are.
+        var set = PluginSet.Load([Path.Combine(plugins.Folder, BasePlugin.Folder)]);
+        foreach (Match id in BaseIds().Matches(help + string.Join('\n', ModTool.Verbs.Select(v => v.More))))
+            Assert.True(id.Value.StartsWith("aidyn:mapobject/", StringComparison.Ordinal) || set.Contains(Id(id.Value)), id.Value);
+    }
+
+    [GeneratedRegex(@"(?:hbht-cli mod|^ +mod|`mod) ([a-z]+)", RegexOptions.Multiline)]
+    private static partial Regex CommandIn();
+
+    [GeneratedRegex(@"aidyn:[a-z]+/[0-9A-Za-z/]+")]
+    private static partial Regex BaseIds();
+}

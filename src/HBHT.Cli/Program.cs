@@ -9,6 +9,11 @@ using HBHT.Rom.Rig;
 using static Cli;
 using static RomDumpCommands;
 
+// What's in the records is in UTF-8, whatever the console's code page is.
+Console.OutputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+if (Console.IsInputRedirected)
+    Console.InputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+
 try
 {
     return args switch
@@ -23,6 +28,7 @@ try
         ["scenes", var rom, .. var rest] => Scenes(rom, rest),
         ["dialogue", var rom, .. var rest] => Dialogue(rom, rest),
         ["audio", var rom, .. var rest] => Audio(rom, rest),
+        ["mod", .. var rest] => HBHT.Cli.Mod.ModTool.Run(rest, Console.IsInputRedirected ? Console.In : TextReader.Null, Console.Out, Console.Error),
         ["flag", .. var flags] when flags.Length > 0 => Flags(flags),
         ["conflicts"] => Conflicts(),
         ["movement", "reach", .. var rest] => ReachReport.Run(InstalledPlugins(), rest),

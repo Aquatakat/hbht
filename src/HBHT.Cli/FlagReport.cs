@@ -13,11 +13,14 @@ internal sealed class FlagReport
     private readonly PluginCatalog _catalog;
     private readonly QuestIndex _index;
 
-    public FlagReport(PluginSet plugins, QuestIndex index)
+    public FlagReport(PluginSet plugins, QuestIndex index) : this(PluginCatalog.Build(plugins), index)
     {
-        _plugins = plugins;
-        _index = index;
-        _catalog = PluginCatalog.Build(plugins);
+    }
+
+    public FlagReport(PluginCatalog catalog, QuestIndex index)
+    {
+        (_catalog, _index) = (catalog, index);
+        var plugins = _plugins = catalog.Plugins;
         Flags = [.. plugins.InOrder(plugins.All<FlagRecord>(RecordTypes.Flag), f => f.Id)];
         Journal = [.. plugins.InOrder(plugins.All<JournalRecord>(RecordTypes.Journal), j => j.Id)];
     }

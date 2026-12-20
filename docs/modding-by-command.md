@@ -1,0 +1,61 @@
+# Making a mod by command
+
+For an AI, or anyone who'd rather type. `hbht-cli mod` finds, shows, changes, checks and tries what's in a mod for HBHT, the PC version of Aidyn Chronicles: The First Mage. It makes the edits the editor's forms make, with the same checks. A person can have the same mod open in the editor (`hbht-editor`) meanwhile: what you save shows there within a second, as a step they can undo.
+
+```
+hbht-cli mod new my_mod "My Mod"
+hbht-cli mod find "female commoner" --type entity
+hbht-cli mod write quest.json -m my_mod
+hbht-cli mod talk my_mod:script/hello -m my_mod --choose 1
+hbht-cli mod help add
+```
+
+## How a mod is laid out
+
+- **The game is records**: an item, a spell, a person (an entity), a conversation (a script), a piece of the map (a chunk) with what's in it (map objects), a flag. `mod find` without `--mod` looks through all that's installed.
+- **A record's ID** is `namespace:type/key`. The game's own are `aidyn:` with numbers for keys. A mod's namespace is its ID, and its keys are names: `my_mod:entity/maren`.
+- **A mod is a folder** in the plugins folder: `plugin.json`, `records/**/*.json` and `lua/*.lua`. The JSON may have comments. A file holds one object or a list of them, each a new record, whole, with an `id` in the mod's namespace, or a change to any record there is, a patch, which says only what it changes:
+
+  ```json
+  [
+    { "id": "my_mod:flag/met", "label": "Met Maren" },
+    { "patch": "aidyn:spell/0x0303", "stamina": 7 }
+  ]
+  ```
+
+- **Lists.** Those whose elements have a key (a script's `nodes` and a chunk's `objects` by `index`, a shop's `stock` by `item`) merge by it: name the elements you add or change, and give the new ones in someone else's record a name of the mod's for an index, `my_mod:maren`. `{ "index": 7, "$remove": true }` takes one out. Any other list is replaced whole, or added to: `{ "effects": { "$append": [ … ] } }`.
+
+## How to go about it
+
+1. **Find** what to start from. Nearly everything has a like in the game: `find`, then `links` for what uses it, and `show` for how it's put together. Copying one (`make … --from`) or its shape beats working it out from `fields`.
+2. **Change it**, the way that's shortest to say:
+   - `write` takes JSON as the files have it, any number of records and patches at once. It's the quickest for a quest, a conversation or anything you can picture whole. You needn't work out the smallest patch, or look at what the mod says already. A new record can start as a copy: `{ "id": "my_mod:entity/odo", "$from": "aidyn:entity/0x0205", "name": "Odo" }` says only what's different.
+   - `set`, `add`, `remove`, `move`, `rename`, `make` and `revert` change one thing. `run` does many of them, a line each, as one change. Each run of the program takes a second or two to open the game's data, so do together what goes together.
+   - Or write the mod's files yourself, with comments, and run `check`.
+3. **Check.** Everything that changes the mod says what's wrong with it afterwards, with the file, the line and the field, and ends with 2 if something is. The game won't start while anything is. While you're partway, what's wrong may only be what isn't made yet.
+4. **See and try.** `talk` plays a conversation as text. `ground`, `near` and `walk` answer for the map. `picture` draws a record as the editor shows it, or a place. `changes` lists all the mod says. `hbht-cli playthrough run --goal flag:my_mod:flag/done --saves <folder>` plays the game by itself from the beginning until the flag is set, which proves a quest can be done.
+
+Keep output small: `show` takes a path (`nodes[12]`, `weapon`), `--find` picks from a long list, and `find` and `links` take `--type`.
+
+## What goes into things
+
+- **Someone to talk to** is four records: the `entity` (name, `portrait`, `body` with an `actor`; copy a commoner's, such as `aidyn:entity/0x022F`, and give it a `sheet` only if they fight, train or sell), a `script`, and in the chunk's `objects` an `npc` (its `entity`, `script`, `home` and `flags: "Walks"`) and the `wanderNode` that's its `home`, whose `next` is itself for one who stays near. The person and the node go at the same position.
+- **A position** is `[across, height, along]` from the chunk's corner, 0 to 100 or so each way in the Overworld. Put things on the ground: `ground I08 17,77` gives the position to write. A new game starts in the Overworld's I08, at 16,62.
+- **A conversation** is a `script` of `mode` `Conversation`: numbered `nodes` from 0. A `Line` shows `text` by its `speaker`, runs one `effect` as it's left, and goes to its one link. A `Menu` offers its links, each a `Line` with what the player says. An `If` goes to its first link where its `condition` holds, and otherwise its second. A `Line` with no text runs its effect and goes on: that's how to do two things in a row. End on a line whose effect is `{ "op": "script.end" }`: after a last line without one, it goes back to the menu before it. The player's own lines have `aidyn:entity/0x023F`, Alaron, for a speaker, and `{player}` in a text is his name.
+- **State is flags.** Make a `flag` for each thing to remember, set it with `flag.set`, and ask with `check.flag`. One with a `journal` adds that entry as it's set. A map object's `visible` takes a flag, so that it's there only while it's set.
+- **A shop** is a `shop` with a `shopkeeper` and a `stock`, opened by the op `shop.open`. A keeper has one shop. **Training** is `training.open`, and teaches what the trainer's sheet has.
+- **Something in a chest** is a `container` (its `item` or `loot`, an `opened` flag, a `reach`) and a `scene` that's its look, each with the other as its `link`. `near <place> --type container` finds one to copy.
+- **Something that happens** is a `trigger`: `on` an event, `if` conditions, `do` ops. `fields trigger on` lists the events. What ops can't say, a `lua` op can: its handler reads and changes only the records its `reads` and `writes` list.
+
+## Traps
+
+- **Objects are gated as their chunk loads**, and a chunk stays loaded while the player is in it or beside it. For something to appear or go as a flag is set nearby, run `world.regate` too, in a node or trigger of its own.
+- **What a flag is worked out from can't be set**, and neither can a flag no record has. `links aidyn:flag/978` says what sets and reads one.
+- **`party.addExperience` goes to its `member`**, or to the node's speaker with none, and every award counts × 1.5.
+- **A new choice in the game's own menu** is three things: nodes with names of the mod's, the menu's `links` with `$append`, and an end: `script.end`, or a link back.
+- **Names are short**: about 17 letters for an item or a spell, or the menus cut them.
+- **Art is the game's.** A mod can't bring models, pictures or sounds yet, so use the game's: `links` on an actor or an image shows who has it, and `picture` draws it.
+- **Someone may be working on the mod too.** If a save is refused because a file has changed, nothing was written: look at it again, and run the command again. What they've changed in the editor and not saved isn't in the files, and they're asked which to keep.
+- **In a shell**, `set` and `add` take a text as it's quoted: `text="I'll find it."`. In PowerShell, pass JSON in a file or on standard input rather than as an argument.
+
+More: [making a mod](https://github.com/Aquatakat/hbht/blob/main/docs/modding.md) walks through a whole sample, with Lua and scripted fights, and links to what each system does.

@@ -1,0 +1,68 @@
+# The quest's state.
+make sample:flag/met_maren "Met Maren"
+make sample:flag/asked "Maren asked for her bow"
+make sample:flag/chest_opened "Opened the chest with Maren's bow"
+make sample:flag/returned "Showed Maren her bow"
+make sample:flag/hunted "Maren paid a bounty"
+make sample:journal/asked text="Maren, an old ranger camped below the Mirari's village, lost her father's bow fleeing goblins, on past the Mirari houses where the land drops away. I said I'd look for it. "
+make sample:journal/returned text="I found Maren's bow. She gave it to me to keep, and she'll teach me what she knows of the woods. "
+make sample:journal/hunted text="Maren pays a bounty on the beasts I bring down, rats to bears, and twice as much for a quick kill. "
+set sample:flag/asked journal=sample:journal/asked
+set sample:flag/returned journal=sample:journal/returned
+set sample:flag/hunted journal=sample:journal/hunted
+
+make sample:item/marens_bow "Maren's Bow" --from aidyn:item/0x0719 price=900 weapon.hit=40 requirements.aidyn:stat/4=12 bonuses.skills.aidyn:skill/6=1
+
+make sample:entity/maren Maren --from aidyn:entity/0x022F
+set sample:entity/maren sheet={
+  "category": "Named", "aspect": "aidyn:aspect/2", "school": "aidyn:school/0", "trueName": true, "level": 9,
+  "attributes": { "aidyn:stat/0": 14, "aidyn:stat/1": 16, "aidyn:stat/2": 17, "aidyn:stat/3": 13, "aidyn:stat/4": 12, "aidyn:stat/5": 14 },
+  "skills": { "aidyn:skill/2": 4, "aidyn:skill/6": 7, "aidyn:skill/7": 5 },
+  "weaponSkills": { "aidyn:weaponskill/4": 8, "aidyn:weaponskill/9": 3 }, "weapons": {}, "damage": 1
+}
+
+# What she says.
+make sample:script/maren Maren mode=Conversation
+add sample:script/maren nodes If index=0 condition={ "op": "check.flag", "flag": "sample:flag/returned" } links=30,1
+add sample:script/maren nodes If index=1 condition={ "op": "check.flag", "flag": "sample:flag/asked" } links=20,2
+add sample:script/maren nodes If index=2 condition={ "op": "check.flag", "flag": "sample:flag/met_maren" } links=8,3
+add sample:script/maren nodes Line index=3 speaker=sample:entity/maren text="Well met, young one. Mind the goblins on the road. They've grown bold this season." links=4
+add sample:script/maren nodes Line index=4 speaker=aidyn:entity/0x023F text="You're not one of the Mirari." links=5
+add sample:script/maren nodes Line index=5 speaker=sample:entity/maren text="No. I ranged these woods for thirty years, before my knees gave out. Now I camp here, and teach whoever has the patience." links=6
+add sample:script/maren nodes Line index=6 effect={ "op": "flag.set", "flag": "sample:flag/met_maren" } links=7
+add sample:script/maren nodes Line index=7 speaker=sample:entity/maren text="But I've no heart for teaching today." links=8
+add sample:script/maren nodes Line index=8 speaker=sample:entity/maren text="I lost my father's bow. I dropped it running from a goblin band, on past the Mirari houses where the land drops away, and I'm too slow to go back for it." links=9
+add sample:script/maren nodes Menu index=9 speaker=sample:entity/maren text="Would you look for it?" links=10,12
+add sample:script/maren nodes Line index=10 speaker=aidyn:entity/0x023F text="I'll find it." effect={ "op": "flag.set", "flag": "sample:flag/asked" } links=11
+add sample:script/maren nodes Line index=11 speaker=sample:entity/maren text="Bless you. Someone will have shut it in a chest for safekeeping, if the goblins didn't take it." links=40
+add sample:script/maren nodes Line index=12 speaker=aidyn:entity/0x023F text="Not now." links=40
+add sample:script/maren nodes If index=20 condition={ "op": "check.item", "item": "sample:item/marens_bow" } links=22,21
+add sample:script/maren nodes Line index=21 speaker=sample:entity/maren text="No luck yet? Look on past the Mirari houses, where the land drops away." links=40
+add sample:script/maren nodes Line index=22 speaker=aidyn:entity/0x023F text="Is this it?" links=23
+add sample:script/maren nodes Line index=23 speaker=sample:entity/maren text="It is! I'd know that grip anywhere." links=24
+add sample:script/maren nodes Line index=24 speaker=sample:entity/maren text="Keep it, {player}. My arms can't draw it anymore, and it ought to be used." effect={ "op": "party.addGold", "amount": 50 } links=25
+add sample:script/maren nodes Line index=25 effect={ "op": "party.addExperience", "member": "aidyn:entity/0x023F", "amount": 150 } links=26
+add sample:script/maren nodes Line index=26 effect={ "op": "flag.set", "flag": "sample:flag/returned" } links=27
+add sample:script/maren nodes Line index=27 speaker=sample:entity/maren text="And come to me when you want to learn the bow, or the ways of the woods. I'll pay for every beast you bring down, too: the Mirari have lost enough goats." links=31
+add sample:script/maren nodes Line index=30 speaker=sample:entity/maren text="Back again? Good." links=31
+add sample:script/maren nodes Menu index=31 speaker=sample:entity/maren text="Shall we begin a lesson?" links=32,34
+add sample:script/maren nodes Line index=32 speaker=aidyn:entity/0x023F text="Yes, teach me." links=33
+add sample:script/maren nodes Line index=33 effect={ "op": "training.open", "trainer": "sample:entity/maren" }
+add sample:script/maren nodes Line index=34 speaker=aidyn:entity/0x023F text="Another time." links=40
+add sample:script/maren nodes Line index=40 effect={ "op": "script.end" }
+
+# Where she is, and the chest.
+add aidyn:chunk/0/I08 objects wanderNode index=post position=17,-20.7,77 wanderRadius=1 scatter=1 wait=240 flags=Move next=aidyn:mapobject/0/I08/sample:post
+add aidyn:chunk/0/I08 objects npc index=maren position=17,-20.7,77 radius=4 entity=sample:entity/maren home=aidyn:mapobject/0/I08/sample:post flags=Walks script=sample:script/maren
+add aidyn:chunk/0/K08 objects scene index=chest_look position=76,-27,48 radius=30 tint=0,0,0,0 visible.flag=sample:flag/asked models=[{ "model": "aidyn:scene/0x0907", "drawDistance": 10 }] flags=Solid opened.model=aidyn:scene/0x0909 destroyed.model=aidyn:scene/0x0905
+add aidyn:chunk/0/K08 objects container index=chest position=76,-27,48 radius=10 visible.flag=sample:flag/asked kind=aidyn:containerkind/0 opened=sample:flag/chest_opened item=sample:item/marens_bow reach=2 link=aidyn:mapobject/0/K08/sample:chest_look
+set aidyn:mapobject/0/K08/sample:chest_look link=aidyn:mapobject/0/K08/sample:chest
+
+# Her bounty.
+make sample:trigger/bounty on=combatant.died
+add sample:trigger/bounty if check.subjectSide side=Enemies
+add sample:trigger/bounty if check.flag flag=sample:flag/returned
+add sample:trigger/bounty do lua file=sample:bounty.lua handler=onKill writes=sample:flag/hunted
+
+# The spell.
+set aidyn:spell/0x0303 stamina=7 effects[0].diceCount.perLevel=0.5 description="The target(s) of this spell are attacked by wicked dragon flames emanating from the caster, which burn hotter as the caster's Rank in the spell rises."

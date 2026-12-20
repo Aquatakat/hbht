@@ -825,6 +825,15 @@ public partial class MapSetView : VBoxContainer
         }
     }
 
+    /// <summary>Puts the view over a place in a chunk, as near as an object there would be framed (<c>--at</c>).</summary>
+    public void LookAt(RecordId chunk, Vector3 local)
+    {
+        if (_set is not { } set || _chunkOfId.GetValueOrDefault(chunk) is not { } at)
+            return;
+        _orbit.Pitch = -0.6f;
+        _orbit.Frame(_camera, set.Origin(at.Row, at.Column).ToGodot() + local, 8);
+    }
+
     /// <summary>
     /// Puts the view at the picked camera object's reference point, aimed where the player stands to
     /// trigger it. A camera object that tracks aims at the player, 1.05 above his sphere's centre.

@@ -11,6 +11,7 @@
   <ItemGroup>
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Saves\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Mods\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -27,6 +28,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HBHT.TestSupport\HBHT.TestSupport.csproj" />
+    <ProjectReference Include="..\..\src\HBHT.Cli\HBHT.Cli.csproj" />
     <ProjectReference Include="..\..\src\HBHT.Core\HBHT.Core.csproj" />
     <ProjectReference Include="..\..\src\HBHT.Rom\HBHT.Rom.csproj" />
   </ItemGroup>

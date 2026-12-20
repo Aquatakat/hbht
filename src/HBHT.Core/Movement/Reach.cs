@@ -213,10 +213,7 @@ public sealed class Reach
                             world.ChangeToggles(map.Key, change.Toggle, change.KeepFlags, change.AddFlags);
             };
         }
-        // A new game's leader's actor, whose run moves him.
-        var actor = plugins.Get<ActorRecord>(game.LeaderRecord?.Body?.Actor ?? throw new InvalidDataException("A new game's leader has no body."));
-        var clips = ActorClips.For(plugins, actor.Scene, actor.RootTransform)
-            ?? throw new InvalidDataException($"{actor.Id} has no animations.");
+        var (actor, clips) = LeadersActor(plugins, game);
         var cells = new Dictionary<Cell, (Vector3, Vector2)>();
         var started = new HashSet<Cell>();
         // Where he's still to set off from, by the chunk it's in: each chunk's are run with the 3 × 3 about it loaded.
@@ -327,6 +324,23 @@ public sealed class Reach
             }
         }
         return Rest(player, world, way, options, animation, passed, feet);
+    }
+
+    /// <summary>
+    /// Where the player set down at <paramref name="ground"/> (<see cref="SetDownAt"/>) comes to rest with the stick let go, under Modern movement: the same place but for a slope he
+    /// slides down or a wall that pushes him out. Null where he falls out of the world or never comes to rest.
+    /// </summary>
+    internal static Vector3? RestFrom(PluginSet plugins, GameState game, CollisionWorld world, Vector3 ground)
+    {
+        var (actor, clips) = LeadersActor(plugins, game);
+        return Rest(world, ground, Vector2.UnitY, new Options(MovementMode.Modern), clips, actor, null);
+    }
+
+    /// <summary>A new game's leader's actor, whose run moves him.</summary>
+    private static (ActorRecord Actor, ActorClips Clips) LeadersActor(PluginSet plugins, GameState game)
+    {
+        var actor = plugins.Get<ActorRecord>(game.LeaderRecord?.Body?.Actor ?? throw new InvalidDataException("A new game's leader has no body."));
+        return (actor, ActorClips.For(plugins, actor.Scene, actor.RootTransform) ?? throw new InvalidDataException($"{actor.Id} has no animations."));
     }
 
     private static Vector3? Rest(CollisionWorld world, Vector3 at, Vector2 way, Options options, ActorClips clips, ActorRecord actor, List<Cell>? passed) =>

@@ -51,6 +51,9 @@ public sealed partial class ModProject
 
     public PluginManifest Manifest => _manifest ??= ReadManifest(_files[PluginManifest.FileName]);
 
+    /// <summary>The mod's files as they're to be, its manifest, records and Lua, from its folder.</summary>
+    public IReadOnlyList<string> Files => [.. _files.Keys.Order(StringComparer.Ordinal)];
+
     /// <summary>
     /// The mod as it's being edited, saved or not, as a plugin to load (<see cref="PluginSet.With"/>,
     /// <see cref="PluginSet.LoadWithProblems(IEnumerable{Plugin})"/>). Later edits don't change it, so another thread may have it.

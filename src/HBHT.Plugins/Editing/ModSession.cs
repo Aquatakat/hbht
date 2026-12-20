@@ -327,6 +327,17 @@ public sealed class ModSession
         return !now.IsCancellationRequested;
     }
 
+    /// <summary>Checks at once every record that isn't yet, for whoever waits for the answer, as the command line does.</summary>
+    public SessionCheck CheckRest()
+    {
+        if (!Check.IsWhole)
+        {
+            _checks.CheckRest();
+            _check = null;
+        }
+        return Check;
+    }
+
     private static QuestIndex? IndexOf(PluginSet plugins)
     {
         try

@@ -2,7 +2,9 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <AssemblyName>hbht</AssemblyName>
+    <!-- Not hbht, which is the game, beside it in a release (docs/systems/releases.md#the-command-line). -->
+    <AssemblyName>hbht-cli</AssemblyName>
+    <RootNamespace>HBHT.Cli</RootNamespace>
     <!-- Playthrough runs on threads of one process (playthrough run's copies) allocate hard: the workstation collector's one heap stopped
          every run for each collection, and runs side by side took twice as long as processes. A heap per core collects in parallel. -->
     <ServerGarbageCollection>true</ServerGarbageCollection>
@@ -11,6 +13,15 @@
   <ItemGroup>
     <ProjectReference Include="..\HBHT.Core\HBHT.Core.csproj" />
     <ProjectReference Include="..\HBHT.Rom\HBHT.Rom.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- What `mod help` prints, the one guide there is to it. -->
+    <EmbeddedResource Include="..\..\docs\modding-by-command.md" LogicalName="guide.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HBHT.Rom.Tests" />
   </ItemGroup>
 
 </Project>

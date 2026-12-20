@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using HBHT.Plugins.Forms;
@@ -84,14 +85,34 @@ public sealed class PluginCatalog
     /// <summary>Reads every record and lists every asset. The base plugin takes a second or two.</summary>
     public static PluginCatalog Build(PluginSet plugins)
     {
+        // Nearly all of it is reading the records' files, which the processors share, each record's part put together in order after.
+        var records = plugins.Ids.ToArray();
+        var named = new Dictionary<RecordId, List<RecordReference>>[records.Length];
+        Parallel.For(0, records.Length, i => FindReferences(records[i], plugins.GetJson(records[i]), named[i] = []));
         var references = new Dictionary<RecordId, List<RecordReference>>();
-        foreach (var id in plugins.Ids)
-            FindReferences(id, plugins.GetJson(id), references);
+        foreach (var (to, from) in named.SelectMany(n => n))
+        {
+            if (references.TryGetValue(to, out var list))
+                list.AddRange(from);
+            else
+                references[to] = from;
+        }
 
         var assets = plugins.Assets().ToLookup(a => a.Id);
-        var (entries, reads) = (new Dictionary<RecordId, CatalogEntry>(), new Dictionary<RecordId, SetReads>());
-        foreach (var id in plugins.Ids.Concat(assets.Select(g => g.Key)).ToHashSet())
-            entries[id] = Entry(plugins, id, assets[id], references, reads);
+        var all = records.Concat(assets.Select(g => g.Key)).Distinct().ToArray();
+        var made = new (CatalogEntry Entry, SetReads? Reads)[all.Length];
+        Parallel.For(0, all.Length, i =>
+        {
+            var read = new Dictionary<RecordId, SetReads>();
+            made[i] = (Entry(plugins, all[i], assets[all[i]], references, read), read.GetValueOrDefault(all[i]));
+        });
+        var (entries, reads) = (new Dictionary<RecordId, CatalogEntry>(all.Length), new Dictionary<RecordId, SetReads>());
+        foreach (var (entry, read) in made)
+        {
+            entries[entry.Id] = entry;
+            if (read is not null)
+                reads[entry.Id] = read;
+        }
         return new PluginCatalog(plugins, entries, references, reads);
     }
 
@@ -181,30 +202,38 @@ public sealed class PluginCatalog
 
     private static void FindReferences(RecordId from, JsonObject? record, Dictionary<RecordId, List<RecordReference>> references)
     {
+        // The way to where it's looking: fields' names and elements' places. It's written out only for a reference, as a chunk has tens of thousands of other values.
+        var way = new List<(string? Field, int At)>();
         foreach (var (field, value) in record ?? [])
         {
             if (field != "id")
-                FindReferences(from, field, value, references);
+                In(value, (field, 0));
         }
-    }
 
-    private static void FindReferences(RecordId from, string path, JsonNode? node, Dictionary<RecordId, List<RecordReference>> references)
-    {
-        switch (node)
+        void In(JsonNode? node, (string?, int) step)
         {
-            case JsonObject o:
-                foreach (var (key, value) in o)
-                    FindReferences(from, $"{path}.{key}", value, references);
-                break;
-            case JsonArray a:
-                for (var i = 0; i < a.Count; i++)
-                    FindReferences(from, $"{path}[{i}]", a[i], references);
-                break;
-            case JsonValue v when v.TryGetValue(out string? text) && text.Contains(':', StringComparison.Ordinal) && RecordId.TryParse(text, out var to):
-                if (!references.TryGetValue(to, out var list))
-                    references[to] = list = [];
-                list.Add(new RecordReference(from, path));
-                break;
+            way.Add(step);
+            switch (node)
+            {
+                case JsonObject o:
+                    foreach (var (key, value) in o)
+                        In(value, (key, 0));
+                    break;
+                case JsonArray a:
+                    for (var i = 0; i < a.Count; i++)
+                        In(a[i], (null, i));
+                    break;
+                case JsonValue v when v.GetValueKind() == JsonValueKind.String && v.GetValue<string>() is var text && text.IndexOf(':', StringComparison.Ordinal) is > 0 and var colon
+                    && text.IndexOf('/', colon) > 0 && RecordId.TryParse(text, out var to):
+                    if (!references.TryGetValue(to, out var list))
+                        references[to] = list = [];
+                    var path = new StringBuilder();
+                    foreach (var (name, at) in way)
+                        _ = name is null ? path.Append(CultureInfo.InvariantCulture, $"[{at}]") : path.Append(path.Length == 0 ? "" : ".").Append(name);
+                    list.Add(new RecordReference(from, path.ToString()));
+                    break;
+            }
+            way.RemoveAt(way.Count - 1);
         }
     }
 

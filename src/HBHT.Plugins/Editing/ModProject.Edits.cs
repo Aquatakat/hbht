@@ -123,6 +123,20 @@ public sealed partial class ModProject
     }
 
     /// <summary>
+    /// Merges a patch into a record as the loader would, written as a mod's file has one (docs/systems/plugins.md#patches) but for its <c>patch</c>, into the record as it is now: a list
+    /// operation's places are those of the list <see cref="GetJson"/> gives. What can't merge is refused, all of it.
+    /// </summary>
+    /// <param name="file">Where the mod's patch goes if it has none to the record yet.</param>
+    public RecordEdit Merge(RecordId id, JsonObject patch, string? file = null)
+    {
+        var record = GetJson(id) ?? throw new ModEditException(NotThere(id));
+        var fields = Fields(patch);
+        if (!MergePatch.TryApply(record, fields, RecordTypes.ClassOf(id.Type), _ => { }, Id, null, out var problems))
+            throw new ModEditException($"{id}: {string.Join("\n", problems.Select(p => p.Message))}");
+        return Set(id, record, file);
+    }
+
+    /// <summary>
     /// Takes a record of the mod's out, with the mod's patches to it, or every patch the mod has to another's record, which is then as it is
     /// without the mod: those that don't merge too, which would be left with nothing to be about. What names the record isn't changed:
     /// <see cref="PluginSet.Validate"/> finds it. Returns false if the mod doesn't have it.

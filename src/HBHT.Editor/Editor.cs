@@ -132,10 +132,12 @@ public partial class Editor : Control
             await ToSignal(GetTree().CreateTimer(double.Parse(wait, CultureInfo.InvariantCulture)), SceneTreeTimer.SignalName.Timeout);
         if (args.GetValueOrDefault("look") == "1")
             _main.Page<MapPage>()?.View.LookThrough();
+        if (args.TryGetValue("at", out var at) && CommandLine.Floats(at) is [var across, var height, var along])
+            _main.Page<MapPage>()?.View.LookAt(RecordId.Parse(record ?? ""), new Vector3(across, height, along));
         if (png is not null)
         {
             await _main.SettledAsync();
-            await Screenshot(png);
+            await Screenshot(png, args.ContainsKey("page-only") ? _main.Workspace.Active?.Page : null);
         }
     }
 
@@ -176,11 +178,15 @@ public partial class Editor : Control
         return true;
     }
 
-    private async Task Screenshot(string path)
+    /// <param name="only">What to cut the picture to, or null for the whole window.</param>
+    private async Task Screenshot(string path, Control? only = null)
     {
         // A few frames for the layout to settle and the preview to draw.
         await CommandLine.Frames(this, 5);
-        var error = CommandLine.Save(GetViewport().GetTexture().GetImage(), path);
+        var image = GetViewport().GetTexture().GetImage();
+        if (only is not null && new Rect2I(Vector2I.Zero, image.GetSize()).Intersection((Rect2I)only.GetGlobalRect()) is { Size: { X: > 0, Y: > 0 } } part)
+            image = image.GetRegion(part);
+        var error = CommandLine.Save(image, path);
         if (_uiShot is { } ui && Descendants(this).OfType<UiScreen>().FirstOrDefault(s => s.IsVisibleInTree()) is { } screen)
             CommandLine.Save(screen.Capture(), ui);
         GetTree().Quit(error == Error.Ok ? 0 : 1);
