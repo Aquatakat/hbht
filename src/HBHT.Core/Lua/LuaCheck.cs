@@ -85,6 +85,8 @@ public static partial class LuaCheck
         private readonly HashSet<string> _plugins = [.. catalog.Plugins.Plugins.Select(p => p.Manifest.Id)];
         // The records that each call has to have declared, where what they are can be seen.
         private readonly List<(LuaCallExpression Call, LuaExpression At, RecordId Record, bool Writes)> _touched = [];
+        // And those where it can't be, as with whoever the event's about.
+        private readonly List<(LuaCallExpression Call, LuaExpression At, LuaParameter Wants)> _unseen = [];
 
         public LuaReport Report()
         {
@@ -192,6 +194,9 @@ public static partial class LuaCheck
         private void Argument(LuaCallExpression call, LuaFunctionInfo function, LuaParameter wants, LuaExpression given)
         {
             var value = source.ConstantOf(given);
+            // One that may be left out may be nil here.
+            if (wants is { Declared: true, IsOptional: false } && value is null or LuaCallExpression or LuaOperation)
+                _unseen.Add((call, given, wants));
             if (value is LuaConstant { Word: "nil" } && wants.IsOptional || value is null)
                 return;
             var what = value switch
@@ -309,6 +314,12 @@ public static partial class LuaCheck
                 {
                     if (FunctionOf(call.Function) is { Op: { } op } asked && call.Method is null && OpWords.Refuses(op, caller.Place, caller.Event) is not null)
                         Say(call.Function, $"{asked.FullName} can't be asked for {Where(caller)}, and {RecordNames.Of(catalog, caller.Record)} calls it there.");
+                }
+                // Which record it'll be can't be seen, but with none of its type listed it can't be one that is.
+                foreach (var (call, at, wants) in _unseen.Where(u => calls.Contains(u.Call) && !(u.Wants.Writes ? caller.Writes : caller.Reads.Concat(caller.Writes)).Any(r => u.Wants.Types!.Contains(r.Type))))
+                {
+                    var type = FieldWords.TypeName(wants.Types![0]);
+                    Say(at, $"{caller.InWords(catalog)}, lists no {type} that {caller.Handler} {(wants.Writes ? "changes" : "reads")}, so whichever this is, the game stops it here. Its {(wants.Writes ? "Writes" : "Reads")} are to have each {type} it may be.");
                 }
                 var lacking = _touched.Where(t => calls.Contains(t.Call) && !(t.Writes ? caller.Writes : caller.Reads.Concat(caller.Writes)).Contains(t.Record)).ToList();
                 foreach (var touched in lacking)

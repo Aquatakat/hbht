@@ -231,7 +231,7 @@ A mod's Lua files are in the list with the records, as type `lua`, and open in t
 **What's wrong** (`LuaCheck`) is marked and listed, with a button where it can be put right:
 
 - **That it doesn't compile**, as the game's interpreter finds it, in a writer's words and where it's to be put right (`LuaSyntax`). Nothing more is said until it does.
-- **What the host would refuse as it came to it:** a function there isn't in a table of the game's, the wrong number or kind of arguments, a number out of its range, an ID no plugin has or of another type, something asked for where the op can't run, and a record that the handler touches and the op doesn't list, which a button has it list.
+- **What the host would refuse as it came to it:** a function there isn't in a table of the game's, the wrong number or kind of arguments, a number out of its range, an ID no plugin has or of another type, something asked for where the op can't run, and a record that the handler touches and the op doesn't list, which a button has it list. Where which record it is can't be seen, as with whoever the event's about (`character.hp(e.subject)`), it's said only if the op lists none of its type.
 - **What can only come to nothing:** a name that nothing here makes, a field the handler is never given, and a comparison with something it never is.
 - **An op that calls a function the file lacks**, over the text, with a button to make it or to have the op call the one that was meant.
 

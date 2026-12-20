@@ -40,6 +40,7 @@ public sealed class LuaCheckTests : LuaModTest
     [InlineData("battle.damage(5)", "battle.damage", "can't be asked for as someone dies in a battle")]
     [InlineData("flag.set('m:flag/asked')", "'m:flag/asked'", "has to say that onKill changes Maren asked for her bow")]
     [InlineData("return flag.isSet('aidyn:flag/1')", "'aidyn:flag/1'", "has to say that onKill reads Met the hermit")]
+    [InlineData("return character.hp(e.subject)", "e.subject", "lists no entity that onKill reads, so whichever this is, the game stops it here")]
     public void AMistakeIsMarkedWhereItIs(string body, string at, string said)
     {
         var found = InHandler(body);
@@ -63,8 +64,9 @@ public sealed class LuaCheckTests : LuaModTest
     [InlineData("if e.subject == 'other:entity/wolf' then end")]
     [InlineData("local s = 'say: this/that' local u = 'http://x' message.show(s .. u)")]
     [InlineData("e.mine = 4 party.addGold(e.mine)")]
-    [InlineData("if character.isPresent(e.subject) then party.addGold(character.hp(e.subject)) end")]
+    [InlineData("if flag.isSet(e.args.flag) then flag.clear(e.args.flag) end")]
     [InlineData("party.addGold('5') message.show(5) battle.heal() battle.heal(nil, 5) battle.lockLine('Run!')")]
+    [InlineData("local who if e.round > 1 then who = e.subject end battle.lockLine('Run!', who)")]
     [InlineData("table.insert({}, 1) table.insert({}, 1, 2) return select('#', ...)")]
     public void WhatMayBeMeantGoesUnremarked(string body) => Assert.Empty(InHandler(body.Replace("...", "e", StringComparison.Ordinal)));
 
