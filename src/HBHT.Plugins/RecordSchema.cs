@@ -53,6 +53,23 @@ public sealed class RefersToAttribute(params string[] types) : Attribute
 }
 
 /// <summary>
+/// Marks a property that holds script ops with where they run (<see cref="Records.ScriptOp.Use"/>), which decides which of them it can hold: an op that runs in any of
+/// <paramref name="use"/>'s places. Every property that holds ops says it: a test holds them to it.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class OpPlaceAttribute(Records.OpUse use) : Attribute
+{
+    public Records.OpUse Use { get; } = use;
+}
+
+/// <summary>Marks text that's one of the words the game knows, or a list of them, by what the words are (<see cref="Forms.Vocabulary"/>), so that an editor offers them.</summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class OneOfAttribute(string words) : Attribute
+{
+    public string Words { get; } = words;
+}
+
+/// <summary>
 /// What the record types say about their JSON, read from the serializer's own metadata so that the merge and the
 /// record types can't drift: each property's JSON name and type, which lists are keyed and by what, and which
 /// class a polymorphic object's discriminator names.
@@ -353,6 +370,9 @@ public static class RecordSchema
 
     /// <summary>A property's description, its doc comment as plain text, or null for none.</summary>
     public static string? Description(Type type, string field) => Find(type, field)?.Member is { } member ? RecordDocs.Of(member) : null;
+
+    /// <summary>What an enum's member means, its doc comment as plain text, or null for none.</summary>
+    public static string? Description(Type type, Enum member) => RecordDocs.OfMember(type, member.ToString());
 
     /// <summary>A type's description, its doc comment as plain text, or null for none.</summary>
     public static string? Description(Type type) => RecordDocs.Of(type);

@@ -433,6 +433,12 @@ public sealed partial class PluginSet
     [GeneratedRegex(@"System\.Collections\.Generic\.IReadOnlyList`1\[([^\[\]]+)\]")]
     private static partial Regex ListType();
 
+    [GeneratedRegex(@"^The JSON property '(.+)' could not be mapped to any \.NET member")]
+    private static partial Regex UnknownField();
+
+    [GeneratedRegex(@"was missing required properties including: (.+)\.$")]
+    private static partial Regex MissingFields();
+
     private static string TrimMessage(string message)
     {
         foreach (var place in new[] { " Path: $", " LineNumber: " })
@@ -441,6 +447,10 @@ public sealed partial class PluginSet
             if (cut >= 0)
                 message = message[..cut];
         }
+        if (UnknownField().Match(message) is { Success: true } unknown)
+            return $"There's no field called \"{unknown.Groups[1].Value}\" here.";
+        if (MissingFields().Match(message) is { Success: true } missing)
+            return $"It needs its {missing.Groups[1].Value.Replace('\'', '"')}.";
         return ListType().Replace(message.Replace("HBHT.Plugins.Records.", "", StringComparison.Ordinal), "a list of $1")
             .Replace(" Consider updating its nullability annotation.", "", StringComparison.Ordinal);
     }

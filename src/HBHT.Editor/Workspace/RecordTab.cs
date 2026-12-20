@@ -75,6 +75,12 @@ public partial class RecordTab : VBoxContainer
     public void Open(RecordId record, int page = PageSlot.Preview) =>
         _workspace.Open(record, Input.IsKeyPressed(Key.Ctrl) ? OpenIn.Beside : OpenIn.Reusable, this, page);
 
+    /// <summary>Says something along the bottom of the main window.</summary>
+    public void Say(string text) => _workspace.Say(text);
+
+    /// <summary>Does one of the menus' commands, as a page that can't be used without a mod asks for one.</summary>
+    internal void Press(ModBar.Command command) => _workspace.Press(command);
+
     /// <summary>Shows another record in this tab, as an object picked on its map, or with null goes back to what it was opened for.</summary>
     public void Pick(RecordId? record) => _workspace.Pick(this, record ?? Layout.Home);
 

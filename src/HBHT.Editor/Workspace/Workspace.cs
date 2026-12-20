@@ -76,6 +76,20 @@ public partial class Workspace : MarginContainer
 
     public void PressUndo(bool undo) => UndoPressed?.Invoke(undo);
 
+    /// <summary>One of the menus' commands was asked for on a page.</summary>
+    internal event Action<ModBar.Command>? CommandPressed;
+
+    internal void Press(ModBar.Command command) => CommandPressed?.Invoke(command);
+
+    public void Say(string text) => Said?.Invoke(text);
+
+    /// <summary>Makes what's being typed in a form, in any window, the record's, as leaving the field would: before anything that goes by what the records are, such as saving.</summary>
+    public void CommitTyping()
+    {
+        foreach (var form in _views.Values.Where(v => v.IsInSight).SelectMany(Nodes.FindAll<FormView>).ToList())
+            form.CommitTyping();
+    }
+
     // ---- What's open -----------------------------------------------------------------------------------------------------
 
     /// <summary>
@@ -310,7 +324,10 @@ public partial class Workspace : MarginContainer
         if (_drag is null)
             Said?.Invoke("Let go over a tab, a group or a side of one to move it there, or outside the window to give it a window of its own. Escape leaves it.");
         _drag = (tab, group);
-        group?.Shade(CanDrop(tab, group, spot) ? spot : null);
+        var link = group is null || LinkAt(at, tab.Record) is null ? null : group;
+        if (link is not null)
+            Said?.Invoke("Let go to name the tab's record here.");
+        group?.Shade(link is null && CanDrop(tab, group, spot) ? spot : null);
     }
 
     /// <summary>Puts a tab where it's let go: among others, on a side of a group, or outside every window, in one of its own.</summary>
@@ -318,6 +335,11 @@ public partial class Workspace : MarginContainer
     {
         if (!EndDrag() || !Layout.Tabs.Contains(tab))
             return;
+        if (LinkAt(at, tab.Record) is { } link)
+        {
+            link.Drop(tab.Record);
+            return;
+        }
         var (group, spot) = Under(at);
         if (group is null)
         {
@@ -362,6 +384,10 @@ public partial class Workspace : MarginContainer
         }
         return (null, null);
     }
+
+    /// <summary>The link of a form at a point on the screen that takes a record, or null.</summary>
+    private RecordButton? LinkAt(Vector2 at, RecordId record) => WindowAt(at) is not { } window ? null
+        : _views.Values.Where(v => v.IsInSight && v.GetWindow() == window).SelectMany(Nodes.FindAll<FormView>).Select(f => f.LinkAt(at - window.Position, record)).FirstOrDefault(l => l is not null);
 
     private Window? WindowAt(Vector2 at)
     {

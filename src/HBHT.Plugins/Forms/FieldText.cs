@@ -1,0 +1,116 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using HBHT.Plugins.Editing;
+
+namespace HBHT.Plugins.Forms;
+
+/// <summary>
+/// Values as a person types them: numbers, vectors, colours and lists of numbers as text, and back. What can't be one is refused in words that say what can
+/// (<see cref="ModEditException"/>).
+/// </summary>
+public static class FieldText
+{
+    /// <summary>A value as it's typed, or an empty text for none.</summary>
+    public static string Of(JsonNode? value, FieldType type) => value switch
+    {
+        null => "",
+        JsonValue v when v.TryGetValue(out string? text) => text,
+        JsonArray a when type.Kind is FieldKind.Vector or FieldKind.Colour or FieldKind.Numbers => string.Join(", ", a.Select(n => n?.ToJsonString() ?? "none")),
+        _ => value.ToJsonString(PluginJson.Options),
+    };
+
+    /// <summary>The value that text is, or null for none, which an empty one is for all but text. One that can't be a value of the type throws.</summary>
+    public static JsonNode? Read(string text, FieldType type)
+    {
+        if (type.Kind == FieldKind.Text)
+            return JsonValue.Create(text);
+        text = text.Trim();
+        if (text.Length == 0)
+            return null;
+        switch (type.Kind)
+        {
+            case FieldKind.Whole:
+                return Whole(text, type);
+            case FieldKind.Number:
+                return Number(text);
+            case FieldKind.Numbers:
+                return new JsonArray([.. Parts(text).Select(p => Read(p, type.Element!))]);
+            case FieldKind.Vector:
+                var parts = Parts(text);
+                if (parts.Length != type.Count)
+                    throw new ModEditException(type.Count == 2 ? "Two numbers go here, such as 1.5, -2." : "Three numbers go here, such as 1.5, 0, -2.");
+                return new JsonArray([.. parts.Select(Number)]);
+            case FieldKind.Colour:
+                return Colour(text);
+            case FieldKind.Key:
+                if (PositionalLists.IsName(text, out _))
+                    return JsonValue.Create(text);
+                return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var key) ? JsonValue.Create(key)
+                    : throw new ModEditException("This is the number or the name of one of the record's own, such as 12 or mymod:offer_work.");
+            case FieldKind.Link or FieldKind.Id:
+                return RecordId.TryParse(text, out var id, out var error) ? Link(id, type) : throw new ModEditException($"That isn't a record's ID: {error}");
+            case FieldKind.Choice:
+                return JsonValue.Create(type.Members.FirstOrDefault(m => string.Equals(m, text, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new ModEditException($"It's one of {string.Join(", ", type.Members)}."));
+            case FieldKind.Flags:
+                return Flags(text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), type);
+            case FieldKind.Switch:
+                return bool.TryParse(text, out var on) ? JsonValue.Create(on) : throw new ModEditException("It's either true or false.");
+            default:
+                throw new ModEditException("It can't be typed as text.");
+        }
+    }
+
+    /// <summary>A link to a record, refused where the field names records of other types.</summary>
+    public static JsonNode Link(RecordId id, FieldType type) => type.Targets is not { } targets || targets.Contains(id.Type) ? JsonValue.Create(id.ToString())
+        : throw new ModEditException($"{id} is {FieldWords.A(FieldWords.TypeName(id.Type))}, and this is for {FieldWords.Either(targets)}.");
+
+    /// <summary>An enum's members together, in their order, or null for none of them.</summary>
+    public static JsonNode? Flags(IEnumerable<string> members, FieldType type)
+    {
+        var picked = members.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (picked.FirstOrDefault(p => !type.Members.Contains(p, StringComparer.OrdinalIgnoreCase)) is { } unknown)
+            throw new ModEditException($"{unknown} isn't one of {string.Join(", ", type.Members)}.");
+        return picked.Count == 0 ? null : JsonValue.Create(string.Join(", ", type.Members.Where(picked.Contains)));
+    }
+
+    /// <summary>The members a flags field has on.</summary>
+    public static IReadOnlySet<string> Flags(JsonNode? value) =>
+        (value is JsonValue v && v.TryGetValue(out string? text) ? text : "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+
+    private static string[] Parts(string text) => text.Trim('[', ']', '(', ')').Split([',', ' ', ';', '\t', '\n'], StringSplitOptions.RemoveEmptyEntries);
+
+    private static JsonNode Whole(string text, FieldType type)
+    {
+        if (!decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number) || number != decimal.Truncate(number))
+            throw new ModEditException("A whole number goes here, such as 12.");
+        if (type.Range is var (least, most) && ((double)number < least || (double)number > most))
+            throw new ModEditException(least == 0 && number < 0 ? "It can't be below 0." : $"It's from {least:0} to {most:0}.");
+        return JsonValue.Create((long)number);
+    }
+
+    private static JsonNode Number(string text) =>
+        // Kept as it's spelt, as long as JSON spells it so.
+        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && double.IsFinite(number) && float.IsFinite((float)number)
+            ? decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var exact) ? JsonValue.Create(exact) : JsonValue.Create(number)
+            : throw new ModEditException("A number goes here, such as 1.5.");
+
+    private static JsonNode Colour(string text)
+    {
+        if (text.StartsWith('#') && text.Length is 7 or 9 && uint.TryParse(text[1..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var hex))
+        {
+            if (text.Length == 7)
+                hex = hex << 8 | 0xFF;
+            return new JsonArray((int)(hex >> 24), (int)(hex >> 16 & 0xFF), (int)(hex >> 8 & 0xFF), (int)(hex & 0xFF));
+        }
+        var parts = Parts(text).Select(p => int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n <= 255 ? n : -1).ToList();
+        if (parts.Count == 3)
+            parts.Add(255);
+        return parts.Count == 4 && !parts.Contains(-1) ? new JsonArray([.. parts.Select(p => (JsonNode)p)])
+            : throw new ModEditException("A colour goes here: red, green, blue and how solid it is, each from 0 to 255, or #RRGGBB.");
+    }
+
+    /// <summary>Whether two values are the same, however they're spelt.</summary>
+    public static bool Same(JsonNode? a, JsonNode? b) => a is null ? b is null : b is not null && (JsonNode.DeepEquals(a, b) || RecordJson.Identical(a, b));
+}

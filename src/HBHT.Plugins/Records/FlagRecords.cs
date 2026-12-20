@@ -67,7 +67,7 @@ public enum FlagOperation
 /// <param name="Operand">What value, count and check flags compare with, and what a mask must equal.</param>
 /// <param name="Inputs">At most 16, as the original counts them in 16 bits. A check flag has none.</param>
 /// <param name="Check">A check flag's condition op, one that runs in a formula (<see cref="OpUse.Formula"/>).</param>
-public sealed record FlagFormula(FlagFormulaKind Kind, FlagOperation Operation, [property: KeepZero] int Operand, IReadOnlyList<RecordId>? Inputs = null, ScriptOp? Check = null)
+public sealed record FlagFormula(FlagFormulaKind Kind, FlagOperation Operation, [property: KeepZero] int Operand, IReadOnlyList<RecordId>? Inputs = null, [property: OpPlace(OpUse.Formula)] ScriptOp? Check = null)
 {
     /// <summary>The flags it works from, at most 16.</summary>
     [RefersTo(RecordTypes.Flag)]

@@ -132,7 +132,7 @@ internal static class RecordRules
                     yield return ("nodes", "A script starts at node 0, and this one has none.");
                 foreach (var node in script.Nodes)
                 {
-                    var at = $"nodes[{node.Index}]";
+                    var at = $"nodes[{PositionalLists.NameOf(node) ?? node.Index.ToString(System.Globalization.CultureInfo.InvariantCulture)}]";
                     for (var i = 0; i < (node.Setup?.Count ?? 0); i++)
                     {
                         foreach (var problem in OpRules(node.Setup![i], OpUse.Setup, "a node's setup").Concat(LuaRules(node.Setup[i], set, false)))

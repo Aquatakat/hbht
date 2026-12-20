@@ -1,0 +1,286 @@
+using HBHT.Plugins;
+using HBHT.Plugins.Forms;
+using Godot;
+
+namespace HBHT.Editor;
+
+/// <summary>Something to pick from a <see cref="PickList"/>.</summary>
+/// <param name="Key">What tells it from the others, such as a record's ID.</param>
+/// <param name="Name">What it's called.</param>
+/// <param name="Detail">More about it, on the same line.</param>
+/// <param name="Picture">An image to show beside the list while it's the one chosen, or null for none.</param>
+public sealed record PickItem(string Key, string Name, string Detail, RecordId? Picture = null);
+
+/// <summary>What a <see cref="PickList"/> offers.</summary>
+/// <param name="Hint">What's being picked, for the search box while it's empty.</param>
+/// <param name="Find">The items that match what's typed, and how many there are in all.</param>
+/// <param name="Picked">What to do with the one picked.</param>
+public sealed record PickOffer(string Hint, Func<string, (IReadOnlyList<PickItem> Items, int Found)> Find, Action<string> Picked)
+{
+    /// <summary>The item that's picked already, which the list starts on.</summary>
+    public string? Current { get; init; }
+
+    /// <summary>Picks nothing at all, for what may be none.</summary>
+    public Action? Cleared { get; init; }
+
+    /// <summary>For a link, how to make a new record: what it's called, and the ID it's to have by the name typed.</summary>
+    public MakeOffer? Make { get; init; }
+}
+
+/// <summary>Making a record from a <see cref="PickList"/>.</summary>
+/// <param name="What">The type of record, as a person calls it.</param>
+/// <param name="Start">What the ID starts with, <c>mymod:flag/</c>.</param>
+/// <param name="KeyFor">The rest of the ID, for a name.</param>
+/// <param name="Made">Makes one by its name and key, as a copy of the item chosen in the list where there's one.</param>
+public sealed record MakeOffer(string What, string Start, Func<string, string> KeyFor, Action<string, string, string?> Made);
+
+/// <summary>
+/// A list to pick one thing from, under the field it's for: type to search it, the arrow keys or the mouse to choose, Enter or a click to pick, Escape or a click elsewhere to leave it. It's how
+/// links, kinds of op and events are picked. For a link it can make the record too.
+/// </summary>
+public partial class PickList : PopupPanel
+{
+    // As many as anyone looks through; typing finds the rest.
+    private const int Most = 300;
+
+    private static readonly Color Dim = new(1, 1, 1, 0.6f);
+
+    private readonly LineEdit _search = new() { ClearButtonEnabled = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+    private readonly Tree _rows = new()
+    {
+        Columns = 2, HideRoot = true, SelectMode = Tree.SelectModeEnum.Row, SizeFlagsVertical = Control.SizeFlags.ExpandFill, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, HideFolding = true,
+        FocusMode = Control.FocusModeEnum.None,
+    };
+    private readonly TextureRect _picture = new()
+    {
+        CustomMinimumSize = new Vector2(112, 112), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+        TextureFilter = CanvasItem.TextureFilterEnum.Nearest, SizeFlagsVertical = Control.SizeFlags.ShrinkBegin, Visible = false,
+    };
+    private readonly Label _count = new() { Modulate = Dim, ClipText = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+    private readonly HBoxContainer _making = new();
+    private readonly Label _start = new() { Modulate = Dim };
+    private readonly LineEdit _key = new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, TooltipText = "The rest of the new record's ID, made from the name typed above until you change it. It can't change later." };
+    private readonly Button _make = new(), _copy = new();
+    private readonly Func<RecordId, Texture2D?> _pictures;
+    private readonly PickOffer _offer;
+    private string _keyMade = "";
+    private bool _done;
+
+    /// <param name="pictures">Where <see cref="PickItem.Picture"/> comes from.</param>
+    public PickList(PickOffer offer, Func<RecordId, Texture2D?> pictures)
+    {
+        (_offer, _pictures) = (offer, pictures);
+        _search.PlaceholderText = offer.Hint;
+        _rows.SetColumnExpandRatio(0, 5);
+        _rows.SetColumnExpandRatio(1, 6);
+        for (var c = 0; c < 2; c++)
+            _rows.SetColumnClipContent(c, true);
+        var body = new VBoxContainer();
+        body.AddThemeConstantOverride("separation", 4);
+        body.AddChild(_search);
+        var middle = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        middle.AddChild(_rows);
+        middle.AddChild(_picture);
+        body.AddChild(middle);
+        var foot = new HBoxContainer();
+        foot.AddChild(_count);
+        if (offer.Cleared is { } cleared)
+        {
+            var none = new Button { Text = "None", TooltipText = "Leave it empty.", FocusMode = Control.FocusModeEnum.None };
+            none.Pressed += () => Finish(cleared);
+            foot.AddChild(none);
+        }
+        body.AddChild(foot);
+        if (offer.Make is { } make)
+        {
+            _start.Text = make.Start;
+            _make.Text = $"New {make.What}";
+            _make.TooltipText = $"Makes {FieldWords.A(make.What)} called what's typed above, and puts it here (Ctrl+Enter).";
+            _copy.Text = "Copy it";
+            _copy.TooltipText = $"Makes {FieldWords.A(make.What)} called what's typed, as a copy of the one chosen in the list, and puts it here.";
+            _make.Pressed += () => Make(false);
+            _copy.Pressed += () => Make(true);
+            _key.TextSubmitted += _ => Make(false);
+        }
+        foreach (var control in new Control[] { _start, _key, _make, _copy })
+            _making.AddChild(control);
+        _making.Visible = offer.Make is not null;
+        body.AddChild(_making);
+        AddChild(body);
+        _search.TextChanged += _ => Fill();
+        _search.TextSubmitted += _ => PickChosen();
+        _search.GuiInput += OnSearchInput;
+        _rows.ItemSelected += ShowPicture;
+        _rows.GuiInput += e =>
+        {
+            // A click picks, once it's over, as picking takes the list away.
+            if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } click && _rows.GetItemAtPosition(click.Position) is { } row)
+            {
+                row.Select(0);
+                Callable.From(PickChosen).CallDeferred();
+            }
+        };
+        PopupHide += () =>
+        {
+            if (!_done)
+                Closed?.Invoke();
+            _done = true;
+            QueueFree();
+        };
+    }
+
+    /// <summary>It was left with nothing picked.</summary>
+    public event Action? Closed;
+
+    /// <summary>Opens it under a control, or over it where there's no room below.</summary>
+    /// <param name="typed">What's typed already, as someone typing on a link starts a search.</param>
+    public void Open(Control under, string typed = "")
+    {
+        under.AddChild(this);
+        _search.Text = typed;
+        Fill();
+        var size = new Vector2I(Math.Clamp((int)under.Size.X, 480, 620), _offer.Make is null ? 330 : 370);
+        var at = (Vector2I)under.GetScreenPosition() + new Vector2I(0, (int)under.Size.Y + 2);
+        var screen = DisplayServer.ScreenGetUsableRect(under.GetWindow().CurrentScreen);
+        if (at.Y + size.Y > screen.End.Y)
+            at.Y = Math.Max(screen.Position.Y, at.Y - size.Y - (int)under.Size.Y - 4);
+        at.X = Math.Clamp(at.X, screen.Position.X, Math.Max(screen.Position.X, screen.End.X - size.X));
+        Popup(new Rect2I(at, size));
+        _search.GrabFocus();
+        _search.CaretColumn = typed.Length;
+        if (typed.Length == 0 && _offer.Current is { } current && _rows.GetRoot()?.GetChildren().FirstOrDefault(r => r.GetMetadata(0).AsString() == current) is { } row)
+        {
+            row.Select(0);
+            _rows.ScrollToItem(row, true);
+        }
+    }
+
+    private void Fill()
+    {
+        var (items, found) = _offer.Find(_search.Text);
+        _rows.Clear();
+        var root = _rows.CreateItem();
+        foreach (var item in items.Take(Most))
+        {
+            var row = _rows.CreateItem(root);
+            row.SetText(0, item.Name);
+            row.SetTooltipText(0, $"{item.Name}\n{item.Key}");
+            row.SetText(1, item.Detail);
+            row.SetTooltipText(1, Wrapped(item.Detail));
+            row.SetCustomColor(1, Dim);
+            row.SetMetadata(0, item.Key);
+            row.SetMetadata(1, item.Picture?.ToString() ?? "");
+        }
+        if (root.GetFirstChild() is { } first && (_search.Text.Length > 0 || _offer.Current is null))
+            first.Select(0);
+        _count.Text = found == 0 ? "Nothing has that in its name, its text or its ID." : found > Math.Min(items.Count, Most) ? $"The first {Math.Min(items.Count, Most):N0} of {found:N0}. Type to find others." : $"{found:N0}";
+        if (_offer.Make is { } make)
+        {
+            if (_key.Text == _keyMade)
+                _key.Text = _keyMade = make.KeyFor(_search.Text);
+            ShowMaking();
+        }
+        ShowPicture();
+    }
+
+    private void ShowMaking() => _make.Disabled = _copy.Disabled = _search.Text.Trim().Length == 0;
+
+    /// <summary>A long text with its lines broken, as a tooltip doesn't by itself.</summary>
+    public static string Wrapped(string text, int width = 90)
+    {
+        var lines = new List<string>();
+        foreach (var paragraph in text.Split('\n'))
+        {
+            var line = "";
+            foreach (var word in paragraph.Split(' '))
+            {
+                if (line.Length > 0 && line.Length + word.Length >= width)
+                {
+                    lines.Add(line);
+                    line = "";
+                }
+                line = line.Length == 0 ? word : $"{line} {word}";
+            }
+            lines.Add(line);
+        }
+        return string.Join('\n', lines);
+    }
+
+    private void ShowPicture()
+    {
+        var picture = _rows.GetSelected()?.GetMetadata(1).AsString() is { Length: > 0 } text && RecordId.TryParse(text, out var id) ? _pictures(id) : null;
+        _picture.Texture = picture;
+        // Once there's been one the list keeps its width.
+        _picture.Visible |= picture is not null;
+    }
+
+    private void PickChosen()
+    {
+        if (_rows.GetSelected()?.GetMetadata(0).AsString() is { } key)
+            Finish(() => _offer.Picked(key));
+        else if (_offer.Make is not null && _search.Text.Trim().Length > 0)
+            Make(false);
+    }
+
+    private void Make(bool copy)
+    {
+        if (_offer.Make is not { } make || _make.Disabled)
+            return;
+        var (name, key, from) = (_search.Text.Trim(), _key.Text.Trim(), copy ? _rows.GetSelected()?.GetMetadata(0).AsString() : null);
+        Finish(() => make.Made(name, key, from));
+    }
+
+    private void Finish(Action action)
+    {
+        if (_done)
+            return;
+        _done = true;
+        Hide();
+        action();
+    }
+
+    private void OnSearchInput(InputEvent e)
+    {
+        if (e is not InputEventKey { Pressed: true } key)
+            return;
+        switch (key.Keycode)
+        {
+            case Key.Down:
+                Step(1);
+                break;
+            case Key.Up:
+                Step(-1);
+                break;
+            case Key.Pagedown:
+                Step(10);
+                break;
+            case Key.Pageup:
+                Step(-10);
+                break;
+            case Key.Enter or Key.KpEnter when key.CtrlPressed:
+                Make(false);
+                break;
+            case Key.Tab when _offer.Make is not null:
+                _key.GrabFocus();
+                _key.SelectAll();
+                break;
+            case Key.Escape:
+                Hide();
+                break;
+            default:
+                return;
+        }
+        _search.AcceptEvent();
+    }
+
+    private void Step(int by)
+    {
+        var row = _rows.GetSelected() ?? _rows.GetRoot()?.GetFirstChild();
+        for (var n = Math.Abs(by); n > 0 && row is not null && (by > 0 ? row.GetNext() : row.GetPrev()) is { } next; n--)
+            row = next;
+        if (row is null)
+            return;
+        row.Select(0);
+        _rows.ScrollToItem(row);
+    }
+}

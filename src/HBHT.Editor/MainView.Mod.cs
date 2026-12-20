@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 using Godot;
 
@@ -238,7 +239,8 @@ public partial class MainView
         var mod = session?.Mod;
         var remove = mod is not null && Workspace.Record is { } id && id.Type != RecordTypes.MapObject && mod.FilesOf(id).Count > 0
             ? id.Namespace == mod.Id ? $"Remove {id}" : $"Take out the changes to {id}" : null;
-        _bar.Show(session, remove, Workspace.Layout.ActiveTab is not null);
+        var copy = mod is not null && Workspace.Record is { } open && RecordTypes.TryInfo(open.Type) is { Class: not null, Singleton: false } && session!.Plugins.Contains(open) ? $"Copy {PluginCatalog.Truncate(RecordNames.Of(session.Catalog, open), 40)}…" : null;
+        _bar.Show(session, remove, copy, Workspace.Layout.ActiveTab is not null);
         _bar.ShowView(Workspace.CanGoBack, Workspace.CanGoForward, _dock.Open);
         if (IsInsideTree())
             GetWindow().Title = mod is null ? "HBHT Editor" : $"{mod.Manifest.Name}{(session!.HasUnsaved ? " *" : "")} - HBHT Editor";
@@ -249,8 +251,11 @@ public partial class MainView
     private void Choose(ModBar.Command command)
     {
         // One question at a time, as the keys still come through while one's being asked.
-        if (!_asking && !ModDialogs.BringUp())
-            _ = Report(DoAsync(command));
+        if (_asking || ModDialogs.BringUp())
+            return;
+        // What's being typed counts: it's saved with the rest, and it's what Undo takes back.
+        Workspace.CommitTyping();
+        _ = Report(DoAsync(command));
     }
 
     private async Task DoAsync(ModBar.Command command)
@@ -282,13 +287,11 @@ public partial class MainView
             case ModBar.Command.Redo:
                 session?.Redo();
                 break;
-            case ModBar.Command.NewRecord when session?.Mod is { } mod:
-                var from = Workspace.Layout.ActiveWindow.IsMain ? null : Workspace.Active;
-                ModDialogs.NewRecord(InUse, mod.Id, Workspace.Record, (id, copied) =>
-                {
-                    session.Create(id, copied);
-                    _ = Report(Workspace.Open(id, OpenIn.Kept, from, PageSlot.Json));
-                });
+            case ModBar.Command.NewRecord:
+                NewRecord(Workspace.Record?.Type ?? _list.PickedType, null);
+                break;
+            case ModBar.Command.CopyRecord when Workspace.Record is { } copied:
+                NewRecord(copied.Type, copied);
                 break;
             case ModBar.Command.Remove when Workspace.Record is { } current:
                 session?.Remove(current);
@@ -321,6 +324,22 @@ public partial class MainView
                 Workspace.ShowPage(command - ModBar.Command.Page);
                 break;
         }
+    }
+
+    /// <summary>Asks what to call a new record, of a type or a copy of another, makes it and opens it to fill in.</summary>
+    private void NewRecord(string? type, RecordId? copied)
+    {
+        if (_state?.Session is not { Mod: not null } session)
+        {
+            Say("Open a mod, or make one, to add a record to it.");
+            return;
+        }
+        var from = Workspace.Layout.ActiveWindow.IsMain ? null : Workspace.Active;
+        ModDialogs.NewRecord(InUse, session, type, copied, (id, original, name) =>
+        {
+            session.Create(id, original, name);
+            _ = Report(Workspace.Open(id, OpenIn.Kept, from, PageSlot.Fields));
+        });
     }
 
     private Window InUse => Workspace.WindowInUse;
@@ -366,6 +385,7 @@ public partial class MainView
     /// </summary>
     public async Task<bool> MayLeaveAsync(Window? over = null)
     {
+        Workspace.CommitTyping();
         if (_asking)
             return false;
         if (_state?.Session is not { Mod: { } mod } session)

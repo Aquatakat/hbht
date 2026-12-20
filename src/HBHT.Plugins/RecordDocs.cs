@@ -34,6 +34,9 @@ internal static class RecordDocs
     public static string? Of(PropertyInfo property) =>
         property.DeclaringType is { } type ? Members.Value.GetValueOrDefault($"P:{type.FullName!.Replace('+', '.')}.{property.Name}") : null;
 
+    /// <summary>An enum member's description, or null for none.</summary>
+    public static string? OfMember(Type type, string member) => Members.Value.GetValueOrDefault($"F:{type.FullName!.Replace('+', '.')}.{member}");
+
     /// <summary>A type's description, or null for none.</summary>
     public static string? Of(Type type) => Members.Value.GetValueOrDefault($"T:{type.FullName!.Replace('+', '.')}");
 

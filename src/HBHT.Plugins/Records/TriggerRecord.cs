@@ -32,10 +32,10 @@ namespace HBHT.Plugins.Records;
 /// </param>
 public sealed record TriggerRecord(
     RecordId Id,
-    string On,
+    [property: OneOf("event")] string On,
     [property: RefersTo(RecordTypes.Cinematic, RecordTypes.Script, RecordTypes.Spell, RecordTypes.Item, RecordTypes.Flag, RecordTypes.Chunk, RecordTypes.Journal, RecordTypes.Entity)] RecordId? Subject,
-    IReadOnlyList<ScriptOp>? If,
-    IReadOnlyList<ScriptOp> Do,
+    [property: OpPlace(OpUse.Condition | OpUse.EventCondition)] IReadOnlyList<ScriptOp>? If,
+    [property: OpPlace(OpUse.Trigger)] IReadOnlyList<ScriptOp> Do,
     int Priority = 0,
     bool Disabled = false);
 

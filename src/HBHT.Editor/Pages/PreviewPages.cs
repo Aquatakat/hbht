@@ -67,8 +67,12 @@ public partial class MapPage : RecordPage
 {
     public MapPage()
     {
-        View.Opened += id => Tab.Open(id);
         View.Picked += id => Tab.Pick(id);
+        View.Fields.Opened += id => Tab.Open(id);
+        View.Fields.ModWanted += isNew => Tab.Press(isNew ? ModBar.Command.New : ModBar.Command.Open);
+        View.Fields.UndoPressed += undo => Tab.PressUndo(undo);
+        View.Fields.Said += text => Tab.Say(text);
+        View.Fields.ElementRenamed += path => Tab.Pick(ChunkRecord.ObjectId(View.Fields.Form.Record, path.Name));
         AddChild(View);
     }
 
@@ -83,6 +87,7 @@ public partial class MapPage : RecordPage
 
     public override async Task ShowAsync(Showing showing)
     {
+        View.Session = State.Session;
         if (FocusOn(showing.Plugins, showing.Record) is { } focus)
             await View.ShowAsync(showing.Catalog, State.Models, State.Game, focus, showing.Again);
     }

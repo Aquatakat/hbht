@@ -330,30 +330,46 @@ public sealed class ModSession
     public string? GetText(RecordId id) => GetJson(id) is { } json ? JsonLayout.Lines(json, ModProject.DefaultStyle, "") : null;
 
     /// <summary>
-    /// Makes a record of the mod's, as one step: a copy of another of its type, or one that says nothing yet. What other plugins named in what it
+    /// Makes a record of the mod's, as one step: a copy of another of its type, or one with only what a record of its type can't be without. What other plugins named in what it
     /// copies, a script's nodes say, is named for the mod.
     /// </summary>
-    public SessionChange Create(RecordId id, RecordId? from = null)
+    /// <param name="name">What it's called, for a type whose records have a name or a label.</param>
+    public SessionChange Create(RecordId id, RecordId? from = null, string? name = null)
+    {
+        var json = Starting(id, from, name);
+        return Edit($"Add {NameOf(id, json)}", mod => mod.Set(id, json));
+    }
+
+    /// <summary>The JSON <see cref="Create"/> makes a record with, for a step that makes one with something else. One that can't be made is a <see cref="ModEditException"/>.</summary>
+    internal JsonObject Starting(RecordId id, RecordId? from, string? name)
     {
         if (Open().Contains(id))
             throw new ModEditException($"There's already a {id}.");
         if (id.Namespace != Open().Id)
             throw new ModEditException($"A new record of the mod's is in its namespace, {Open().Id}.");
-        var json = new JsonObject();
+        if (RecordTypes.ClassOf(id.Type) is not { } type)
+            throw new ModEditException($"{id} names an asset, which is a file rather than a record.");
+        JsonObject json;
         if (from is { } original)
         {
             if (original.Type != id.Type)
                 throw new ModEditException($"{original} isn't a {id.Type}.");
             json = GetJson(original) ?? throw new ModEditException($"There's no {original} to copy.");
-            foreach (var named in PositionalLists.Refs(json, RecordTypes.ClassOf(id.Type)!))
+            foreach (var named in PositionalLists.Refs(json, type))
             {
                 if (named.Value is JsonValue value && value.TryGetValue(out string? text) && PositionalLists.IsName(text, out var by) && by != id.Namespace)
                     named.Set($"{id.Namespace}:{text[(by.Length + 1)..]}");
             }
-            json.Remove("id");
         }
+        else
+        {
+            json = (JsonObject)Forms.FormEdits.Starting(Forms.FieldType.Of(type))!;
+        }
+        json.Remove("id");
         json.Insert(0, "id", id.ToString());
-        return Edit($"Add {NameOf(id, json)}", mod => mod.Set(id, json));
+        if (!string.IsNullOrWhiteSpace(name) && new[] { "name", "label" }.FirstOrDefault(f => RecordSchema.Find(type, f)?.Type == typeof(string)) is { } called)
+            Forms.FormEdits.Set(json, Forms.FieldType.Of(type), Forms.FieldPath.Root.Field(called), name.Trim());
+        return json;
     }
 
     /// <summary>

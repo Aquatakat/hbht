@@ -106,7 +106,7 @@ public partial class MapSetView : VBoxContainer
     };
     private readonly Lcg _random = new((uint)System.Random.Shared.Next());
     private Window? _lootWindow;
-    private readonly RecordFieldsView _fields = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
+    private readonly FormView _fields = new() { HasSearch = false };
 
     private readonly Dictionary<(int Row, int Column), ChunkScenery> _chunks = [];
     // The model each container's scene object was built showing, by chunk: only those not as placed.
@@ -216,13 +216,15 @@ public partial class MapSetView : VBoxContainer
             if (_set is { } set && _catalog is { } catalog && _models is { } models)
                 _ = BackgroundTask.Report(ShowAsync(catalog, models, _game, new Focus(set, [.. catalog.Plugins.ChunksIn(set.Id)])));
         };
-        _fields.Opened += id => Opened?.Invoke(id);
         _orbit.PointUnder = point => Cast(point)?.Point;
         _orbit.Near = 0.05f;
     }
 
-    /// <summary>A link was followed.</summary>
-    public event Action<RecordId>? Opened;
+    /// <summary>The picked object's fields, which its page listens to.</summary>
+    public FormView Fields => _fields;
+
+    /// <summary>What the picked object is changed in.</summary>
+    public HBHT.Plugins.Editing.ModSession? Session { get; set; }
 
     /// <summary>An object was picked, or with null let go of, for the view's tab to show that.</summary>
     public event Action<RecordId?>? Picked;
@@ -810,7 +812,8 @@ public partial class MapSetView : VBoxContainer
         _opened.Text = "";
         var there = Shown(o) ? "" : " It isn't there with these switches.";
         _title.Text = $"{catalog.Describe(o)}\nObject {o.Index} of {marked.Chunk.Id}, in {_set!.Label} {marked.Chunk.Name}.{there}";
-        _fields.Show(json, field => catalog.Plugins.Setters(marked.Chunk.Id, $"objects[{ChunkRecord.KeyOf(o)}].{field}"), id => catalog.Find(id) is not null || id.Type == RecordTypes.MapObject);
+        if (Session is { } session)
+            _fields.Show(session, marked.Id);
 
         var outOfView = _camera.IsPositionBehind(marked.Position) ||
             !new Rect2(Vector2.Zero, _container.Size).HasPoint(_camera.UnprojectPosition(marked.Position)) ||

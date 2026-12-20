@@ -1,0 +1,489 @@
+using System.Text.Json.Nodes;
+using HBHT.Plugins.Editing;
+using HBHT.Plugins.Records;
+
+namespace HBHT.Plugins.Forms;
+
+/// <summary>A field of a record, an element of one of its lists or a value of one of its maps, as a form shows it.</summary>
+/// <param name="Value">What it is now, the plugins' own: read it, don't change it. Null where the record leaves it out.</param>
+/// <param name="Name">What the JSON calls it: a field's name, an element's key or place, a map's key.</param>
+/// <param name="Label">What a person would.</param>
+/// <param name="Type">What can go there, or null for a field of the JSON that its type doesn't have, which the game refuses.</param>
+/// <param name="Description">What it's for, or null where the records don't say.</param>
+/// <param name="IsRequired">Whether the record can't be read without it: only so of what's in an object that's there.</param>
+/// <param name="Default">What it reads as where it's left out, if not none, nothing, zero or no.</param>
+public sealed record FormField(FieldPath Path, JsonNode? Value, string Name, string Label, FieldType? Type, string? Description = null, bool IsRequired = false, JsonNode? Default = null)
+{
+    public bool IsSet => Value is not null;
+
+    /// <summary>Whether the record can't be read until something's put here.</summary>
+    public bool IsMissing => IsRequired && Value is null;
+}
+
+/// <summary>What the mod makes of a field.</summary>
+/// <param name="Kind">How it differs from what's beneath.</param>
+/// <param name="Beneath">What it is without the mod, or null for nothing.</param>
+/// <param name="IsWithin">Whether it's only something in the field that differs, or on the other hand something around it, such as an element the mod added, so that there's nothing here to say or set back itself.</param>
+public sealed record FormMark(ChangeKind Kind, JsonNode? Beneath, bool IsWithin = false);
+
+/// <summary>A record picked for a link: one there is, or one to make in the same step.</summary>
+/// <param name="Name">What the new one is called, or null for a record there is.</param>
+/// <param name="From">What the new one is a copy of, or null to start it with as little as it can have.</param>
+public readonly record struct LinkPick(RecordId Id, string? Name = null, RecordId? From = null)
+{
+    public static implicit operator LinkPick(RecordId id) => new(id);
+}
+
+/// <summary>
+/// A record, or a part of one, as a form shows and changes it (docs/systems/editor.md#the-form): its fields with what the mod changes of them and what's wrong with them, and every gesture, each one
+/// step to undo. It has no Godot in it, so a test or a command line makes the same edits a person does. It shows the session as it is at each moment, and may be kept over any change.
+/// </summary>
+/// <remarks>What can't be done is a <see cref="ModEditException"/>, worded for whoever tried, and changes nothing.</remarks>
+public sealed class RecordForm
+{
+    private (RecordChange? Of, Dictionary<string, FieldChange> At, HashSet<string> Around) _marks = (null, [], []);
+    private (ValidationReport? Of, JsonObject? Record, ILookup<string, string> At) _problems = (null, null, Enumerable.Empty<string>().ToLookup(p => p));
+    private (PluginCatalog? Of, ValueWords? Words) _words;
+    private (PluginCatalog? Of, ILookup<string, string> At) _contested = (null, Enumerable.Empty<string>().ToLookup(p => p));
+
+    /// <param name="id">The record, or a map object, which is the part of its chunk's that's its own.</param>
+    public RecordForm(ModSession session, RecordId id) : this(session, id.Type == RecordTypes.MapObject ? ChunkRecord.ChunkOf(id) : id,
+        id.Type == RecordTypes.MapObject ? FieldPath.Root.Field("objects").Element(ChunkRecord.KeyOf(id), RecordSchema.Find(typeof(ChunkRecord), "objects")!.Keyed!) : FieldPath.Root)
+    {
+    }
+
+    /// <summary>A form over a part of a record, such as one node of a script.</summary>
+    public RecordForm(ModSession session, RecordId record, FieldPath part)
+    {
+        (Session, Record, Part) = (session, record, part);
+        Type = FieldType.Of(RecordTypes.ClassOf(record.Type) ?? throw new ArgumentException($"{record} has no record to show.", nameof(record)));
+    }
+
+    public ModSession Session { get; }
+
+    /// <summary>The record it changes: for a map object, its chunk.</summary>
+    public RecordId Record { get; }
+
+    /// <summary>Which part of the record it's of: the root for all of it.</summary>
+    public FieldPath Part { get; }
+
+    /// <summary>The record's type.</summary>
+    public FieldType Type { get; }
+
+    /// <summary>The record as it is now, the plugins' own, or null where there's none.</summary>
+    public JsonObject? Json => Session.Plugins.GetJson(Record);
+
+    /// <summary>Values in words, with the records' names as they are now.</summary>
+    public ValueWords Words
+    {
+        get
+        {
+            if (_words.Of != Session.Catalog)
+                _words = (Session.Catalog, new ValueWords(Session.Catalog));
+            return _words.Words!;
+        }
+    }
+
+    /// <summary>Why nothing here can be changed, in words, or null where it can be.</summary>
+    public string? WhyNot => Session.Mod is not { } mod ? "Open a mod, or make one, to change this."
+        : Json is null ? $"There's no {Record}."
+        : Record.Namespace != mod.Id && !mod.Beneath.Contains(Record) ? $"{Record} is of a plugin the mod doesn't need." : null;
+
+    // ---- What's in it ----------------------------------------------------------------------------------------------------
+
+    /// <summary>The part it's of, whose fields are <see cref="In"/> it. Null where it isn't there.</summary>
+    public FormField? Root => At(Part);
+
+    /// <summary>A field by its path, set or not, or null for one that its type lacks and the record doesn't have.</summary>
+    public FormField? At(FieldPath path)
+    {
+        var record = Json;
+        if (path.Parent is not { } parent)
+            return record is null ? null : new FormField(path, record, "", RecordNames.Of(Session.Catalog, Record), Type, FieldWords.Plain(RecordSchema.Description(Type.Type)));
+        if (record is null || FormEdits.TypeOf(record, Type, parent) is not { } holder)
+            return null;
+        var value = path.In(record);
+        if (holder.Kind != FieldKind.Object)
+            return value is null && parent.In(record) is not { } ? null : Held(path, value, holder);
+        return Field(path, value, holder.ConcreteOf(parent.In(record)), parent.In(record) is not null);
+    }
+
+    private static FormField? Field(FieldPath path, JsonNode? value, Type holder, bool isIn)
+    {
+        if (FormEdits.FactOf(holder, path.Name) is { } fact)
+            return new FormField(path, value, path.Name, fact.Label, fact.Type, fact.Description, isIn && fact.IsRequired, fact.Default);
+        return value is null ? null : new FormField(path, value, path.Name, path.Name, null);
+    }
+
+    private FormField Held(FieldPath path, JsonNode? value, FieldType holder) =>
+        new(path, value, path.Name, holder.Kind == FieldKind.Map ? Words.Key(path.Name, holder.Key!) : path.Name, holder.Element);
+
+    /// <summary>
+    /// What's in an object, a list or a map, in order: every field an object of its type may have, set or not, then any it has that its type lacks; a list's elements; a map's values.
+    /// </summary>
+    public IReadOnlyList<FormField> In(FormField field)
+    {
+        if (field.Type is not { } type)
+            return [];
+        var fields = new List<FormField>();
+        switch (type.Kind)
+        {
+            case FieldKind.Object:
+                var (concrete, o) = (type.ConcreteOf(field.Value), field.Value as JsonObject);
+                foreach (var property in FieldType.PropertiesOf(concrete))
+                    fields.Add(Field(field.Path.Field(property.Name), o?[property.Name], concrete, o is not null)!);
+                foreach (var (name, value) in o ?? [])
+                {
+                    if (RecordSchema.Find(concrete, name) is null && name != type.KindField && name != PluginSet.SchemaField)
+                        fields.Add(new FormField(field.Path.Field(name), value, name, name, null));
+                }
+                break;
+            case FieldKind.List when field.Value is JsonArray list:
+                // One that's found by a link has that link to say which it is, so it goes by its place.
+                var byLink = type.Keyed is { } k && FieldType.Of(RecordSchema.Find(k.ElementType, k.Keys[0])!).Kind == FieldKind.Link;
+                for (var i = 0; i < list.Count; i++)
+                {
+                    var element = Held(type.Keyed is { } keyed && keyed.KeyOf(list[i]) is { } key ? field.Path.Element(key, keyed) : field.Path.Item(i), list[i], type);
+                    fields.Add(byLink ? element with { Label = $"{i + 1}." } : element);
+                }
+                break;
+            case FieldKind.Map when field.Value is JsonObject map:
+                foreach (var (key, value) in map)
+                    fields.Add(Held(field.Path.Entry(key), value, type));
+                break;
+        }
+        return fields;
+    }
+
+    /// <summary>The keyed list's elements, or map's values, that the mod takes out, as they are beneath.</summary>
+    public IReadOnlyList<FormField> GoneFrom(FormField field)
+    {
+        if (field.Type is not { Kind: FieldKind.List, Keyed: not null } and not { Kind: FieldKind.Map } || Mark(field.Path) is null || _marks.Of is not { } changes)
+            return [];
+        var gone = new List<FormField>();
+        foreach (var change in changes.Fields.Where(c => c.Kind == ChangeKind.Removed && PluginSet.IsIn(c.Path, field.Path.Text) && c.Path.Length > field.Path.Text.Length))
+        {
+            var key = change.Path[(field.Path.Text.Length + 1)..].TrimEnd(']');
+            var path = field.Type.Keyed is { } keyed ? field.Path.Element(key, keyed) : field.Path.Entry(key);
+            if (path.Text == change.Path)
+                gone.Add(Held(path, change.Beneath, field.Type));
+        }
+        return gone;
+    }
+
+    // ---- What there is to say of a field ---------------------------------------------------------------------------------
+
+    /// <summary>What the mod makes of a field of another's record, or null where it's as it is beneath. A record of the mod's own has no marks: all of it is the mod's.</summary>
+    public FormMark? Mark(FieldPath path)
+    {
+        var change = Session.ChangeTo(Record);
+        if (_marks.Of != change)
+        {
+            var (at, around) = (new Dictionary<string, FieldChange>(), new HashSet<string>());
+            foreach (var field in change is { Kind: ChangeKind.Changed } ? change.Fields : [])
+            {
+                at[field.Path] = field;
+                for (var i = 0; i < field.Path.Length; i++)
+                {
+                    if (field.Path[i] is '.' or '[')
+                        around.Add(field.Path[..i]);
+                }
+            }
+            _marks = (change, at, around);
+        }
+        if (_marks.At.Count == 0)
+            return null;
+        if (_marks.At.TryGetValue(path.Text, out var exact))
+            return new FormMark(exact.Kind, exact.Beneath);
+        if (path.IsRoot || _marks.Around.Contains(path.Text))
+            return new FormMark(ChangeKind.Changed, null, IsWithin: true);
+        // An element of a plain list goes back with its list, but which it is can be said.
+        if (path.At is { } place && _marks.At.TryGetValue(path.Parent!.Text, out var list) && list.Elements.FirstOrDefault(e => e.Is == place) is { } element)
+            return new FormMark(element.Kind, element.Beneath, IsWithin: true);
+        return null;
+    }
+
+    /// <summary>What's wrong with a field, in words: what checking the record found there, or in something that isn't there to say it at.</summary>
+    public IReadOnlyList<string> ProblemsAt(FieldPath path)
+    {
+        var (report, record) = (Session.Check.Report, Json);
+        if (_problems.Of != report || _problems.Record != record)
+        {
+            _problems = (report, record, record is null ? Enumerable.Empty<string>().ToLookup(p => p)
+                : report.All.Where(p => p.About == Record).Select(p => (Path: FieldPath.Find(p is RecordProblem r ? r.Path : ((LoadProblem)p).Path, record, Type.Type), p.Message))
+                    .ToLookup(p => p.Path.Text, p => p.Message));
+        }
+        return [.. _problems.At[path.Text].Distinct()];
+    }
+
+    /// <summary>The fields that have problems, as <see cref="ProblemsAt"/> says them.</summary>
+    public IReadOnlyCollection<string> Problems
+    {
+        get
+        {
+            _ = ProblemsAt(FieldPath.Root);
+            return [.. _problems.At.Select(p => p.Key)];
+        }
+    }
+
+    /// <summary>The plugin whose value a player with everything installed here would have, where the mod sets the field and it isn't the mod's; or null.</summary>
+    public string? OverriddenBy(FieldPath path)
+    {
+        if (Session.Mod is not { } mod)
+            return null;
+        if (_contested.Of != Session.Catalog)
+            _contested = (Session.Catalog, mod.Contested(Record).Where(c => c.Winner != mod.Id).ToLookup(c => c.Path, c => c.Winner));
+        return _contested.At[path.Text].FirstOrDefault();
+    }
+
+    /// <summary>Whether an object lacks a field it can't be without, or has one that its type doesn't: what's said at those fields.</summary>
+    public static bool IsAmiss(FormField field) => field is { Type: { Kind: FieldKind.Object } type, Value: JsonObject o } && FormEdits.IsAmiss(type.ConcreteOf(o), type.KindField, o);
+
+    /// <summary>What's wrong with a link, or null for one that names something there is, of a type it may.</summary>
+    public string? Broken(FormField field)
+    {
+        if (field is not { Type.Kind: FieldKind.Link, Value: { } value })
+            return null;
+        if (!RecordId.TryParse(FieldText.Of(value, field.Type), out var id))
+            return "This isn't a record's ID.";
+        return field.Type.Targets is { } targets && !targets.Contains(id.Type) ? $"This is {FieldWords.A(FieldWords.TypeName(id.Type))}, where {FieldWords.Either(targets)} goes."
+            : !RecordNames.IsThere(Session.Catalog, id) ? $"There's no {id}." : null;
+    }
+
+    // ---- What can go in a field ------------------------------------------------------------------------------------------
+
+    private string? Event => Json is { } record && Type.Type == typeof(TriggerRecord) ? (record["on"] as JsonValue)?.ToString() : null;
+
+    /// <summary>The record types a link may name, which for what a trigger's event is about goes by the event.</summary>
+    public IReadOnlyList<string> TargetsAt(FormField field) =>
+        Type.Type == typeof(TriggerRecord) && field.Path.Text == "subject" && TriggerEvents.Of(Event) is { About: { Count: > 0 } about } ? about : field.Type?.Targets ?? [];
+
+    /// <summary>The kinds an object here may be, the ones that make sense here: an op that runs here, on a trigger's event.</summary>
+    /// <param name="type">The object's type: a field's, or a list's elements'.</param>
+    public IReadOnlyList<Word> KindsFor(FieldType type)
+    {
+        var allowed = type.Type == typeof(ScriptOp) ? OpWords.Allowed(type.Place, Event).ToHashSet() : null;
+        return [.. type.Kinds.Where(k => allowed?.Contains(k.Discriminator) != false)
+            .Select(k => new Word(k.Discriminator, FieldWords.KindName(type.Type, k.Discriminator), FieldWords.Plain(RecordSchema.Description(k.Type))))];
+    }
+
+    /// <summary>The elements a key may be of, each as its key with what the element is.</summary>
+    public IReadOnlyList<(string Key, string Words)> KeysFor(FieldType type) => type.KeyOf is { } list && RecordSchema.Find(Type.Type, list) is { } property && Json?[list] is JsonArray elements
+        ? [.. elements.Select(e => (property.Keyed!.KeyOf(e) ?? "", Words.Of(e, FieldType.Of(property).Element!)))] : [];
+
+    /// <summary>Whether the field is the number or the name its element is found by, which changes only by <see cref="Rename"/>.</summary>
+    public bool IsKey(FieldPath path) => !path.IsRoot && path.Parent is { Parent: { } list } && FormEdits.TypeOf(Json, Type, list)?.Keyed?.Keys.Contains(path.Name) == true
+        && At(path)?.Type?.Kind != FieldKind.Link;
+
+    /// <summary>Whether an element can go elsewhere in its list to some effect: in a plain list, or in one of the mod's own record that isn't found by number.</summary>
+    public bool CanMove(FieldPath path) => !path.IsRoot && FormEdits.TypeOf(Json, Type, path.Parent!) is { Kind: FieldKind.List } list
+        && (list.Keyed is null || Record.Namespace == Session.Mod?.Id && !list.Keyed.Positional);
+
+    /// <summary>What moving an element would cost, in words, or null for nothing: an element of another's plain list can't be moved but by writing the list whole.</summary>
+    public string? CostOfMoving(FieldPath path)
+    {
+        if (path.At is null || Record.Namespace == Session.Mod?.Id || path.In(Json) is not { } element)
+            return null;
+        var beneath = path.Parent!.In(Session.Mod?.GetJsonBeneath(Record)) as JsonArray;
+        return beneath?.Any(e => FieldText.Same(e, element)) == true ? "The mod now says this list whole, so what other mods add to it is lost." : null;
+    }
+
+    // ---- Changing it -----------------------------------------------------------------------------------------------------
+
+    /// <summary>What a path is in, in a step's words: the record, or one of a chunk's objects.</summary>
+    private string HolderOf(FieldPath path)
+    {
+        var record = RecordNames.Of(Session.Catalog, Record);
+        for (var at = path.Parent; at is not null; at = at.Parent)
+        {
+            if (IsObject(at) && At(at) is { Type: { } type, Value: { } value })
+                return $"{Words.Of(value, type)}, in {record}";
+        }
+        return record;
+    }
+
+    /// <summary>A field in a step's words: its label, and what it's in where that's not the record.</summary>
+    private string InWords(FieldPath path)
+    {
+        var labels = new List<string>();
+        for (var at = path; !at.IsRoot && labels.Count < 2; at = at.Parent!)
+        {
+            var holder = FormEdits.TypeOf(Json, Type, at.Parent!);
+            if (holder?.Kind != FieldKind.List)
+                labels.Insert(0, holder?.Kind == FieldKind.Map ? Words.Key(at.Name, holder.Key!) : labels.Count == 0 ? FieldWords.Label(at.Name) : FieldWords.Label(at.Name) + ",");
+        }
+        return labels.Count == 2 ? $"{labels[0]} {labels[1].ToLowerInvariant()}" : labels.FirstOrDefault() ?? "";
+    }
+
+    private SessionChange Edit(string what, FieldPath path, Action<JsonObject> change, LinkPick? link = null)
+    {
+        if (WhyNot is { } why)
+            throw new ModEditException(why);
+        // Worked out before the step, so that a record that can't be made leaves no trace of one.
+        var made = link is { Name: { } name } pick ? Session.Starting(pick.Id, pick.From, name) : null;
+        return Session.Edit($"{what} of {HolderOf(path)}", mod =>
+        {
+            if (made is not null)
+                mod.Set(link!.Value.Id, made);
+            mod.Change(Record, change);
+        });
+    }
+
+    private ElementNames Names => new(Session.Mod!.Id, Record.Namespace == Session.Mod.Id);
+
+    /// <summary>Puts a value in a field, or with none, clears it.</summary>
+    public SessionChange Set(FieldPath path, JsonNode? value) =>
+        Edit($"{(value is null ? "Clear" : "Set")} {InWords(path)}", path, r => FormEdits.Set(r, Type, path, value));
+
+    /// <summary>Puts what's typed in a field (<see cref="FieldText.Read"/>).</summary>
+    public SessionChange Write(FieldPath path, string text) => Set(path, FieldText.Read(text, FormEdits.TypeOf(Json, Type, path) ?? throw new ModEditException($"There's no field {path}.")));
+
+    /// <summary>Names a record in a link, making it first where it's a new one.</summary>
+    public SessionChange Link(FieldPath path, LinkPick link)
+    {
+        var field = At(path) ?? throw new ModEditException($"There's no field {path}.");
+        if (field.Type!.Kind == FieldKind.Object)
+            return Edit($"Set {InWords(path)}", path, r => FormEdits.Set(r, Type, path, FormEdits.Starting(field.Type, link: link.Id)), link);
+        if (TargetsAt(field) is { Count: > 0 } targets && !targets.Contains(link.Id.Type))
+            throw new ModEditException($"{link.Id} is {FieldWords.A(FieldWords.TypeName(link.Id.Type))}, and this is for {FieldWords.Either(targets)}.");
+        if (path.Parent is { Parent: { } list } element && FormEdits.TypeOf(Json, Type, list)?.Keyed is { } keyed && keyed.Keys.Contains(path.Name)
+            && link.Id.ToString() != element.Name && list.Element(link.Id.ToString(), keyed).In(Json) is not null)
+            throw new ModEditException($"{RecordNames.Of(Session.Catalog, link.Id)} is in the list already.");
+        return Edit($"Set {InWords(path)}", path, r => FormEdits.Set(r, Type, path, FieldText.Link(link.Id, field.Type)), link);
+    }
+
+    /// <summary>Makes an object that isn't there, with what it can't be without (<see cref="FormEdits.AsksFirst"/> says whether that's a link), or a list or map with nothing in it.</summary>
+    public SessionChange Make(FieldPath path, string? kind = null, LinkPick? link = null) =>
+        Edit($"Add {InWords(path)}", path, r => FormEdits.Set(r, Type, path, FormEdits.Starting(FormEdits.TypeOf(r, Type, path)!, kind, link?.Id)), link);
+
+    /// <summary>Adds an element to a list, and returns where it is.</summary>
+    /// <param name="kind">Which of its kinds it is, for a list of ops, effects or map objects.</param>
+    /// <param name="link">What it names, for a list of links, or one whose elements start with one (<see cref="FormEdits.AsksFirst"/>).</param>
+    public FieldPath Add(FieldPath list, string? kind = null, LinkPick? link = null)
+    {
+        var at = list;
+        Edit($"Add to {InWords(list)}", list, r => at = FormEdits.Add(r, Type, list, Names, kind, link?.Id), link);
+        return at;
+    }
+
+    /// <summary>Adds a value to a map, under a record's ID or any other key, and returns where it is.</summary>
+    public FieldPath AddEntry(FieldPath map, string key, LinkPick? link = null)
+    {
+        var at = map;
+        Edit($"Add to {InWords(map)}", map, r => at = FormEdits.AddEntry(r, Type, map, key), link);
+        return at;
+    }
+
+    /// <summary>Adds a copy of an element after it, and returns where it is.</summary>
+    public FieldPath Duplicate(FieldPath path)
+    {
+        var at = path;
+        Edit($"Copy one in {InWords(path.Parent!)}", path, r =>
+        {
+            at = FormEdits.Duplicate(r, Type, path, Names);
+            // A map object that names itself, as a wander node that's its own next does, has a copy that names itself.
+            if (IsObject(path) && at.In(r) is { } copy)
+                Replace(copy, ChunkRecord.ObjectId(Record, path.Name).ToString(), ChunkRecord.ObjectId(Record, at.Name).ToString());
+        });
+        return at;
+    }
+
+    /// <summary>Takes an element, a map's value or a field out.</summary>
+    public SessionChange Remove(FieldPath path) => path.Parent is { } parent && FormEdits.TypeOf(Json, Type, parent)?.Kind is FieldKind.List or FieldKind.Map
+        ? Edit($"Take one out {(parent.IsRoot ? "" : $"of {InWords(parent)}")}", path, r => FormEdits.Remove(r, Type, path))
+        : Edit($"Clear {InWords(path)}", path, r => FormEdits.Remove(r, Type, path));
+
+    /// <summary>Moves an element so many places down its list, or up, and returns where it is.</summary>
+    public FieldPath Move(FieldPath path, int by)
+    {
+        var at = path;
+        Edit($"Move one in {InWords(path.Parent!)}", path, r => at = FormEdits.Move(r, Type, path, by));
+        return at;
+    }
+
+    /// <summary>Makes an object another of its type's kinds, with what both have kept.</summary>
+    public SessionChange SetKind(FieldPath path, string kind, LinkPick? link = null) =>
+        Edit($"Change {(At(path)?.Type is { } t && t.Kinds.Count > 0 ? InWords(path) : "")}", path, r => FormEdits.SetKind(r, Type, path, kind, link?.Id), link);
+
+    /// <summary>Sets a field, or a section with everything in it, back to what it is without the mod.</summary>
+    public SessionChange SetBack(FieldPath path) => path.IsRoot ? Session.Remove(Record) : Session.SetBack(Record, path.Text);
+
+    private bool IsObject(FieldPath path) => Type.Type == typeof(ChunkRecord) && path.Parent?.Text == "objects";
+
+    /// <summary>What names one of the mod's own elements from outside its record, which keeps it from being given another name.</summary>
+    public IReadOnlyList<RecordId> Naming(FieldPath element) =>
+        IsObject(element) ? [.. Session.Catalog.ReferencesTo(ChunkRecord.ObjectId(Record, element.Name)).Select(r => r.From).Where(r => r != Record).Distinct()] : [];
+
+    /// <summary>
+    /// Gives an element of a keyed list another key, and whatever names it in the record with it, and returns where it is. Only the mod's own can have one, and only while no other record names it.
+    /// </summary>
+    public FieldPath Rename(FieldPath element, string key)
+    {
+        var list = FormEdits.TypeOf(Json, Type, element.Parent!) is { Keyed: { } keyed } of ? of : throw new ModEditException($"{element} has no name.");
+        key = key.Trim();
+        var isOwn = Record.Namespace == Session.Mod?.Id;
+        var name = RecordSchema.Find(list.Element!.ConcreteOf(element.In(Json)), list.Keyed!.Keys[0])!;
+        var type = FieldType.Of(name);
+        if (!isOwn && !element.Name.StartsWith($"{Session.Mod?.Id}:", StringComparison.Ordinal) && list.Keyed.Positional)
+            throw new ModEditException("It isn't the mod's own, and everything that names it goes by what it's called.");
+        if (type.Kind == FieldKind.Link)
+            throw new ModEditException("What an element is of is what it's found by: take it out and add another.");
+        // The mod's name goes before it by itself.
+        if (list.Keyed.Positional && !isOwn && !key.Contains(':', StringComparison.Ordinal))
+            key = $"{Session.Mod!.Id}:{ModSession.IdFor(key)}";
+        if (list.Keyed.Positional && !isOwn && (!PositionalLists.IsName(key, out var by) || by != Session.Mod!.Id))
+            throw new ModEditException($"It's named in the mod's namespace, such as {Session.Mod!.Id}:shrine.");
+        var value = FieldText.Read(key, type) ?? throw new ModEditException("It needs a name.");
+        if (Naming(element) is [var first, ..] users)
+            throw new ModEditException($"{RecordNames.Of(Session.Catalog, first)}{(users.Count > 1 ? $" and {users.Count - 1} more" : "")} name{(users.Count > 1 ? "" : "s")} it, so its name stays.");
+        if (key == element.Name)
+            return element;
+        var at = element.Parent!.Element(key, list.Keyed);
+        if (at.In(Json) is not null)
+            throw new ModEditException($"There's already {key} in the list.");
+        Edit($"Rename {element.Name} to {key}, one in {InWords(element.Parent!)}", element, r =>
+        {
+            var was = element.In(r)![name.Name]!.DeepClone();
+            if (list.Keyed.Positional)
+            {
+                foreach (var reference in PositionalLists.Refs(r, Type.Type).Where(k => k.List == element.Parent!.Name && FieldText.Same(k.Value, was)))
+                    reference.Set(value.DeepClone());
+            }
+            else
+            {
+                element.In(r)![name.Name] = value.DeepClone();
+            }
+            if (IsObject(element))
+            {
+                at.In(r)![name.Name] = value.DeepClone();
+                Replace(r, ChunkRecord.ObjectId(Record, element.Name).ToString(), ChunkRecord.ObjectId(Record, key).ToString());
+            }
+        });
+        return at;
+    }
+
+    private static void Replace(JsonNode node, string was, string now)
+    {
+        switch (node)
+        {
+            case JsonObject o:
+                foreach (var (name, value) in o.ToList())
+                {
+                    if (value is JsonValue v && v.TryGetValue(out string? text) && text == was)
+                        o[name] = now;
+                    else if (value is not null)
+                        Replace(value, was, now);
+                }
+                break;
+            case JsonArray a:
+                for (var i = 0; i < a.Count; i++)
+                {
+                    if (a[i] is JsonValue v && v.TryGetValue(out string? text) && text == was)
+                        a[i] = now;
+                    else if (a[i] is { } value)
+                        Replace(value, was, now);
+                }
+                break;
+        }
+    }
+}

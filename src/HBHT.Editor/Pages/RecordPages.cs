@@ -1,31 +1,48 @@
 using HBHT.Plugins;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 using Godot;
 
 namespace HBHT.Editor;
 
-/// <summary>The record as merged, as a tree, with who set each field (<see cref="RecordFieldsView"/>).</summary>
+/// <summary>The record's fields to read and change (<see cref="FormView"/>), or for an asset with none, what there is instead.</summary>
 public partial class FieldsPage : RecordPage
 {
-    private readonly RecordFieldsView _fields = new();
+    private readonly FormView _form = new();
+    private readonly Label _none = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 1, 1, 0.6f), Visible = false,
+    };
 
     public FieldsPage()
     {
-        _fields.Opened += id => Tab.Open(id);
-        AddChild(_fields);
+        _form.Opened += id => Tab.Open(id, id.Type is RecordTypes.Chunk or RecordTypes.MapObject ? PageSlot.Preview : PageSlot.Fields);
+        _form.ModWanted += isNew => Tab.Press(isNew ? ModBar.Command.New : ModBar.Command.Open);
+        _form.UndoPressed += undo => Tab.PressUndo(undo);
+        _form.Said += text => Tab.Say(text);
+        _form.ElementRenamed += path => Tab.Pick(ChunkRecord.ObjectId(_form.Form.Record, path.Name));
+        AddChild(_form);
+        AddChild(_none);
     }
+
+    /// <summary>The form, or null for a record with none.</summary>
+    public FormView? Form => _form.Visible ? _form : null;
+
+    /// <summary>Never, as it's quick, and shows what other records say: the names of those it links to, their being there, and what's wrong.</summary>
+    public override bool Stays => false;
+
+    /// <summary>What's wrong with a record may be found only as the rest is checked, behind the edit.</summary>
+    public override bool IsOfTheAtlas => true;
 
     public override Task ShowAsync(Showing showing)
     {
-        Look(() =>
-        {
-            var (plugins, id) = (showing.Plugins, showing.Record);
-            var isObject = id.Type == RecordTypes.MapObject;
-            // A map object's fields are its chunk record's.
-            var json = isObject ? MapObjects.Json(plugins, id) : plugins.GetJson(id);
-            _fields.Show(json, field => isObject ? plugins.Setters(ChunkRecord.ChunkOf(id), $"{MapObjects.PathOf(id)}.{field}") : plugins.Setters(id, field),
-                other => showing.Catalog.Find(other) is not null || other.Type == RecordTypes.MapObject, showing.Again);
-        });
+        var id = showing.Record;
+        var there = id.Type == RecordTypes.MapObject ? MapObjects.Json(showing.Plugins, id) is not null : RecordTypes.ClassOf(id.Type) is not null && showing.Plugins.GetJson(id) is not null;
+        (_form.Visible, _none.Visible) = (there, !there);
+        if (there)
+            _form.Show(State.Session, id);
+        else
+            _none.Text = showing.Catalog.Find(id) is not null ? $"{FieldWords.Label(FieldWords.TypeName(id.Type))} {id.ShortName} is a file, with no fields of its own." : $"There's no {id}.";
         return Task.CompletedTask;
     }
 }

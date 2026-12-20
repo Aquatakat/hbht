@@ -114,7 +114,7 @@ public sealed class ValidationTests : IDisposable
         Assert.Equal("aidyn:shop/0", problem.Record.ToString());
         Assert.Equal("shopkeper", problem.Path);
         Assert.Equal("mymod", problem.Plugin);
-        Assert.Contains("'shopkeper'", problem.Message, StringComparison.Ordinal);
+        Assert.Contains("\"shopkeper\"", problem.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("HBHT.Plugins.Records", problem.Message, StringComparison.Ordinal);
     }
 
@@ -158,7 +158,7 @@ public sealed class ValidationTests : IDisposable
         Assert.All(problems, p => Assert.Equal("mymod", p.Plugin));
         var map = Assert.Single(problems, p => p.Record.ToString() == "mymod:chunk/short");
         Assert.Equal("objects[0]", map.Path);
-        Assert.Contains("'position'", map.Message, StringComparison.Ordinal);
+        Assert.Contains("\"position\"", map.Message, StringComparison.Ordinal);
         Assert.Contains(problems, p => p.Path == "shopkeeper" && p.Message.Contains("null", StringComparison.Ordinal));
         var twice = Assert.Single(problems, p => p.Path == "stock[aidyn:item/0x0801]");
         Assert.Equal("Two elements of stock are keyed aidyn:item/0x0801.", twice.Message);

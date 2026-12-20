@@ -110,7 +110,7 @@ public record Effect
 /// </summary>
 /// <param name="Effects">The effects' types, as records write them: <c>heal</c>, <c>teleport</c>.</param>
 /// <param name="Says">What the battle says of a skill's action it refuses; with none, that it failed.</param>
-public sealed record EffectBar(IReadOnlyList<string> Effects, string? Says = null);
+public sealed record EffectBar([property: OneOf("effect")] IReadOnlyList<string> Effects, string? Says = null);
 
 /// <summary>
 /// Changes a stat's base and modified values while it lasts (<c>Entity.AddStat</c>, <c>CharStats::AddModdedMagic</c>), so

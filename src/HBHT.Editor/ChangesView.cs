@@ -1,8 +1,8 @@
 using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
 using Godot;
 
 namespace HBHT.Editor;
@@ -28,6 +28,7 @@ public partial class ChangesView : VBoxContainer
     private readonly Dictionary<TreeItem, (RecordChange Record, string? Path)> _about = [];
     private ModSession? _session;
     private bool _isStale;
+    private ValueWords? _words;
 
     public ChangesView()
     {
@@ -98,6 +99,7 @@ public partial class ChangesView : VBoxContainer
         (RecordId, string?)? selected = _rows.GetSelected() is { } was && _about.TryGetValue(was, out var picked) ? (picked.Record.Id, picked.Path) : null;
         _about.Clear();
         _rows.Clear();
+        _words = null;
         var changes = _session?.Changes ?? [];
         _rows.Visible = changes.Count > 0;
         _empty.Visible = changes.Count == 0;
@@ -113,6 +115,8 @@ public partial class ChangesView : VBoxContainer
     private void Add(TreeItem root, RecordChange change)
     {
         var own = change.Kind == ChangeKind.Added;
+        _words ??= new ValueWords(_session!.Catalog);
+        var type = change.Id.Type;
         var row = Row(root, change.Kind, $"{RecordTab.TitleOf(_session!.Catalog, change.Id)}  ({change.Id})", own ? "" : $"{change.Fields.Count:N0} {(change.Fields.Count == 1 ? "change" : "changes")}",
             own ? "a record of the mod's own" : "");
         if (!own && change.Fields.Count == 0)
@@ -121,7 +125,8 @@ public partial class ChangesView : VBoxContainer
         row.AddButton(3, Icons.Back, tooltipText: own ? $"Take {change.Id} out of the mod" : $"Take out every change to {change.Id}");
         foreach (var field in change.Fields.Take(MostFields))
         {
-            var line = Row(row, field.Kind, field.Path, own ? "" : Text(field.Beneath), Text(field.Now));
+            var line = Row(row, field.Kind, _words.Path(type, field.Path), own ? "" : _words.Of(field.Beneath, type, field.Path), _words.Of(field.Now, type, field.Path));
+            line.SetTooltipText(0, $"{field.Path}: {field.Kind.ToString().ToLowerInvariant()}");
             _about[line] = (change, field.Path);
             line.SetTooltipText(1, Whole(field.Beneath));
             line.SetTooltipText(2, Whole(field.Now));
@@ -129,7 +134,7 @@ public partial class ChangesView : VBoxContainer
                 line.AddButton(3, Icons.Back, tooltipText: field.Kind == ChangeKind.Added ? $"Take {field.Path} out again" : $"Set {field.Path} back to what it is beneath (Delete)");
             foreach (var element in field.Elements)
             {
-                var part = Row(line, element.Kind, $"[{element.Is ?? element.Was}]", Text(element.Beneath), Text(element.Now));
+                var part = Row(line, element.Kind, $"{(element.Is ?? element.Was) + 1}.", _words.Of(element.Beneath, type, $"{field.Path}[0]"), _words.Of(element.Now, type, $"{field.Path}[0]"));
                 _about[part] = (change, field.Path);
                 part.SetTooltipText(1, Whole(element.Beneath));
                 part.SetTooltipText(2, Whole(element.Now));
@@ -152,16 +157,6 @@ public partial class ChangesView : VBoxContainer
         row.SetCustomColor(1, Dim);
         return row;
     }
-
-    /// <summary>A value on one line: text as it is, and an object or a list as JSON.</summary>
-    private static string Text(JsonNode? value) => value switch
-    {
-        null => "none",
-        JsonValue v when v.TryGetValue(out string? text) => PluginCatalog.Truncate(text.Replace('\n', ' '), 300),
-        _ => PluginCatalog.Truncate(value.ToJsonString(OneLine), 300),
-    };
-
-    private static readonly JsonSerializerOptions OneLine = new(PluginJson.Options) { WriteIndented = false };
 
     private static string Whole(JsonNode? value)
     {

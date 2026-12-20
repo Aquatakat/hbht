@@ -13,7 +13,7 @@ public partial class ModBar : HBoxContainer
     /// <summary>What a menu's line does.</summary>
     public enum Command
     {
-        New, Open, Save, Close, Folder, Import, Undo, Redo, NewRecord, Remove,
+        New, Open, Save, Close, Folder, Import, Undo, Redo, NewRecord, CopyRecord, Remove,
         Find, Back, Forward, CloseTab, NextTab, PreviousTab, SplitRight, SplitDown, NextGroup, TearOff, Changes, Problems,
         /// <summary>The first of a tab's pages (<see cref="PageSlot.All"/>), the others after it.</summary>
         Page,
@@ -49,6 +49,7 @@ public partial class ModBar : HBoxContainer
         Add(edit, "Redo", Command.Redo, Ctrl | (KeyModifierMask)Key.Y);
         edit.AddSeparator();
         Add(edit, "New record…", Command.NewRecord, Ctrl | Shift | (KeyModifierMask)Key.N);
+        Add(edit, "Copy this record…", Command.CopyRecord, Ctrl | Shift | (KeyModifierMask)Key.D);
         Add(edit, "Remove", Command.Remove);
         edit.AddSeparator();
         Add(edit, "Find in the list", Command.Find, Ctrl | (KeyModifierMask)Key.F);
@@ -78,7 +79,7 @@ public partial class ModBar : HBoxContainer
         _mod.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _mod.ClipText = true;
         _mod.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        Show(null, null, false);
+        Show(null, null, null, false);
     }
 
     /// <summary>A menu's line was picked, or its keys pressed.</summary>
@@ -121,8 +122,9 @@ public partial class ModBar : HBoxContainer
 
     /// <param name="session">What's open, or null while nothing is.</param>
     /// <param name="remove">What taking the open record out of the mod is called, or null where the mod has nothing of it.</param>
+    /// <param name="copy">What making a copy of the open record is called, or null for one there's no copying.</param>
     /// <param name="hasTab">Whether there's a tab to do things to.</param>
-    public void Show(ModSession? session, string? remove, bool hasTab)
+    public void Show(ModSession? session, string? remove, string? copy, bool hasTab)
     {
         var mod = session?.Mod;
         var unsaved = session?.HasUnsaved == true;
@@ -133,6 +135,7 @@ public partial class ModBar : HBoxContainer
         Set(_edit, Command.Undo, mod?.Undoable is { } undo ? $"Undo: {undo}" : "Undo", mod?.Undoable is not null);
         Set(_edit, Command.Redo, mod?.Redoable is { } redo ? $"Redo: {redo}" : "Redo", mod?.Redoable is not null);
         Set(_edit, Command.NewRecord, "New record…", mod is not null);
+        Set(_edit, Command.CopyRecord, copy ?? "Copy this record…", copy is not null);
         Set(_edit, Command.Remove, remove ?? "Remove", remove is not null);
         foreach (var command in new[] { Command.CloseTab, Command.NextTab, Command.PreviousTab, Command.SplitRight, Command.SplitDown, Command.NextGroup, Command.TearOff }
                      .Concat(Enumerable.Range(0, PageSlot.All.Count).Select(i => Command.Page + i)))

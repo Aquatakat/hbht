@@ -97,7 +97,6 @@
 		"CollisionPolygon3D",
 		"CollisionShape2D",
 		"CollisionShape3D",
-		"ColorPicker",
 		"ColorPickerButton",
 		"ConeTwistJoint3D",
 		"ConvertTransformModifier3D",

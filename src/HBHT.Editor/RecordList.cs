@@ -21,6 +21,7 @@ public partial class RecordList : VBoxContainer
         TooltipText = "Choosing a record shows it in the tab that browsing goes on in. Double-click or press Enter to keep it open, and Ctrl+click to open it beside.",
     };
     private readonly Label _count = new() { HorizontalAlignment = HorizontalAlignment.Right, Modulate = new Color(1, 1, 1, 0.6f), ClipText = true };
+    private readonly Button _new = new() { Text = "New…", TooltipText = "Make a record of the type that's listed (Ctrl+Shift+N). Right-click one in the list to copy it." };
     private readonly Dictionary<RecordId, TreeItem> _rows = [];
     private readonly List<string> _typeNames = [];
 
@@ -36,6 +37,8 @@ public partial class RecordList : VBoxContainer
         var bar = new HBoxContainer();
         bar.AddChild(_types);
         bar.AddChild(_search);
+        _new.Pressed += () => NewPressed?.Invoke(PickedType, null);
+        bar.AddChild(_new);
         AddChild(bar);
         string[] titles = ["Record", "Borg", "Summary"];
         for (var c = 0; c < titles.Length; c++)
@@ -49,13 +52,28 @@ public partial class RecordList : VBoxContainer
         _list.SetColumnCustomMinimumWidth(1, 48);
         _list.ItemSelected += () =>
         {
-            if (!_selecting && Selected is { } id)
+            // A right-click is for the menu of what it's on, and opens nothing.
+            if (!_selecting && !Input.IsMouseButtonPressed(MouseButton.Right) && Selected is { } id)
                 Opened?.Invoke(id, Input.IsKeyPressed(Key.Ctrl) ? OpenIn.Beside : OpenIn.Reusable);
         };
         _list.ItemActivated += () =>
         {
             if (Selected is { } id)
                 Opened?.Invoke(id, OpenIn.Kept);
+        };
+        // A record is dragged from the list onto a link, and a right-click makes a copy.
+        _list.SetDragForwarding(Callable.From((Vector2 at) =>
+        {
+            if (_list.GetItemAtPosition(at)?.GetMetadata(0).AsString() is not { } text || !RecordId.TryParse(text, out var id))
+                return default;
+            _list.SetDragPreview(RecordButton.Preview(_catalog is null ? text : HBHT.Plugins.Forms.RecordNames.Of(_catalog, id)));
+            return RecordButton.DataOf(id);
+        }), Callable.From((Vector2 _, Variant _) => false), Callable.From((Vector2 _, Variant _) => { }));
+        _list.AllowRmbSelect = true;
+        _list.ItemMouseSelected += (_, button) =>
+        {
+            if (button == (long)MouseButton.Right && Selected is { } id)
+                ShowMenu(id);
         };
         AddChild(_list);
         AddChild(_count);
@@ -76,6 +94,30 @@ public partial class RecordList : VBoxContainer
             _list.GrabFocus();
             _search.AcceptEvent();
         };
+    }
+
+    /// <summary>A new record is wanted, of a type, or null for any, or as a copy of one.</summary>
+    public event Action<string?, RecordId?>? NewPressed;
+
+    private void ShowMenu(RecordId id)
+    {
+        var menu = new PopupMenu();
+        menu.AddItem("Open beside", 0);
+        if (RecordTypes.TryInfo(id.Type) is { Class: not null, Singleton: false })
+            menu.AddItem("New, as a copy of this…", 1);
+        menu.AddItem("Copy its ID", 2);
+        menu.IdPressed += pick =>
+        {
+            if (pick == 0)
+                Opened?.Invoke(id, OpenIn.Beside);
+            else if (pick == 1)
+                NewPressed?.Invoke(id.Type, id);
+            else
+                DisplayServer.ClipboardSet(id.ToString());
+        };
+        menu.PopupHide += menu.QueueFree;
+        AddChild(menu);
+        menu.Popup(new Rect2I(DisplayServer.MouseGetPosition(), Vector2I.Zero));
     }
 
     /// <summary>A record was chosen, and where to open it.</summary>
@@ -234,7 +276,8 @@ public partial class RecordList : VBoxContainer
         }
     }
 
-    private string? PickedType => _types.GetSelectedId() is > 0 and var t && t <= _typeNames.Count ? _typeNames[t - 1] : null;
+    /// <summary>The type that's listed, or null for all.</summary>
+    public string? PickedType => _types.GetSelectedId() is > 0 and var t && t <= _typeNames.Count ? _typeNames[t - 1] : null;
 
     /// <summary>Lists the types with how many there are of each, the one picked still picked.</summary>
     private void ShowTypes()

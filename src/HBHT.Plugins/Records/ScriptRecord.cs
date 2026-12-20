@@ -130,9 +130,9 @@ public sealed record ScriptNode(
     [property: JsonPropertyOrder(-1)] ScriptNodeKind Kind,
     string Text = "",
     [property: RefersTo(RecordTypes.Entity), JsonPropertyOrder(-1)] RecordId? Speaker = null,
-    IReadOnlyList<ScriptOp>? Setup = null,
-    ScriptOp? Condition = null,
-    ScriptOp? Effect = null,
+    [property: OpPlace(OpUse.Setup)] IReadOnlyList<ScriptOp>? Setup = null,
+    [property: OpPlace(OpUse.Condition)] ScriptOp? Condition = null,
+    [property: OpPlace(OpUse.Effect)] ScriptOp? Effect = null,
     [property: KeyOf("nodes")] IReadOnlyList<int>? Links = null,
     ScriptRange? Selects = null)
 {

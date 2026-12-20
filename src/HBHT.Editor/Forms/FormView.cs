@@ -1,0 +1,848 @@
+using System.Text.Json.Nodes;
+using HBHT.Plugins;
+using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
+using HBHT.Views;
+using Godot;
+
+namespace HBHT.Editor;
+
+/// <summary>
+/// A record, or a part of one, as a form (docs/systems/editor.md#the-form): <see cref="FormRows"/> drawn, with only the rows in sight made, and every gesture handed to <see cref="RecordForm"/>. What's
+/// typed and not yet the record's, what was refused, what's folded out and where it's scrolled stay over any edit, its own, another tab's or an undo.
+/// </summary>
+public partial class FormView : VBoxContainer
+{
+    // How far past what's in sight rows are made, so that the next one to go to is always there.
+    private const float Margin = 240;
+
+    private static readonly Dictionary<string, Texture2D?> Pictures = [];
+
+    /// <summary>What's kept of a record's form while another is shown.</summary>
+    private sealed class Kept(FormRows rows)
+    {
+        public FormRows Rows => rows;
+        // What's typed and not the record's yet, or was refused, by path, with why.
+        public Dictionary<string, (string? Text, string? Error)> Typed { get; } = [];
+        public int Scroll { get; set; }
+    }
+
+    private readonly HBoxContainer _bar = new(), _closed = new();
+    private readonly LineEdit _search = new() { PlaceholderText = "Find a field or a value", ClearButtonEnabled = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(90, 0) };
+    private readonly CheckBox _all = new() { Text = "Every field", TooltipText = "Show the fields that aren't set with the rest, instead of by name at the end of each section", FocusMode = FocusModeEnum.None };
+    private readonly Label _why = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 1, 1, 0.7f) };
+    private readonly Button _new = new() { Text = "New mod…" }, _open = new() { Text = "Open mod…" };
+    private readonly ScrollContainer _scroll = new() { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+    private readonly Control _canvas = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
+    private readonly Dictionary<string, FormRowView> _views = [];
+    private readonly Dictionary<RecordId, Kept> _kept = [];
+    private IReadOnlyList<FormRow> _rows = [];
+    private float[] _tops = [0];
+    private Kept? _now;
+    private bool _placing;
+    private FormRowView? _hovered;
+
+    public FormView()
+    {
+        (SizeFlagsHorizontal, SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ExpandFill);
+        Theme = EditorTheme.Form;
+        AddThemeConstantOverride("separation", 4);
+        _closed.AddChild(_why);
+        _closed.AddChild(_new);
+        _closed.AddChild(_open);
+        _bar.AddChild(_search);
+        _bar.AddChild(_all);
+        AddChild(_closed);
+        AddChild(_bar);
+        AddChild(_scroll);
+        _scroll.AddChild(_canvas);
+        _new.Pressed += () => ModWanted?.Invoke(true);
+        _open.Pressed += () => ModWanted?.Invoke(false);
+        _search.TextChanged += text =>
+        {
+            if (_now is null)
+                return;
+            _now.Rows.Search = text;
+            Refresh();
+            _scroll.ScrollVertical = 0;
+        };
+        _search.GuiInput += e =>
+        {
+            if (e is not InputEventKey { Pressed: true, Keycode: Key.Down or Key.Enter or Key.KpEnter })
+                return;
+            Go(-1, 1, rows: true);
+            _search.AcceptEvent();
+        };
+        _all.Toggled += on =>
+        {
+            if (_now is null)
+                return;
+            _now.Rows.ShowsAll = on;
+            Refresh();
+        };
+        _scroll.GetVScrollBar().ValueChanged += _ => Place();
+        _canvas.Resized += () =>
+        {
+            if (Math.Abs(_canvas.Size.X - _laidOut) > 0.5f)
+                Measure();
+            else
+                Place();
+        };
+        _scroll.Resized += Place;
+    }
+
+    private float _laidOut;
+
+    /// <summary>A link was followed.</summary>
+    public event Action<RecordId>? Opened;
+
+    /// <summary>With no mod open, one's wanted to change this in: a new one, or one there is.</summary>
+    public event Action<bool>? ModWanted;
+
+    /// <summary>Undo, or redo, was pressed with nothing typed to take back, so it's the mod's that's meant.</summary>
+    public event Action<bool>? UndoPressed;
+
+    /// <summary>Something's to be said of what was just done.</summary>
+    public event Action<string>? Said;
+
+    /// <summary>The record's object has another name, as a map object that's been renamed does.</summary>
+    public event Action<FieldPath>? ElementRenamed;
+
+    /// <summary>Whether it has the search over it. Without, it's only the rows.</summary>
+    public bool HasSearch { get; set; } = true;
+
+    public RecordForm Form => _now!.Rows.Form;
+
+    public bool CanChange => _now is not null && Form.WhyNot is null;
+
+    /// <summary>How wide the rows are.</summary>
+    public float RowWidth => _canvas.Size.X;
+
+    // ---- Showing ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>Shows a record, as it was left if it's been shown before, or the one that's shown as it is now.</summary>
+    public void Show(ModSession session, RecordId record)
+    {
+        if (_now is { } was && _shown == record && was.Rows.Form.Session == session)
+        {
+            Refresh();
+            return;
+        }
+        if (_now is not null)
+        {
+            CommitTyping();
+            _now.Scroll = _scroll.ScrollVertical;
+        }
+        if (!_kept.TryGetValue(record, out _now) || _now.Rows.Form.Session != session)
+        {
+            _kept[record] = _now = new Kept(new FormRows(new RecordForm(session, record)) { ShowsAll = _all.ButtonPressed });
+            _now.Rows.OpenSome();
+        }
+        _shown = record;
+        _search.Text = _now.Rows.Search;
+        _all.SetPressedNoSignal(_now.Rows.ShowsAll);
+        foreach (var view in _views.Values)
+            Free(view);
+        _views.Clear();
+        Refresh();
+        Scroll(_now.Scroll);
+    }
+
+    private RecordId? _shown;
+
+    /// <summary>Shows the record as it is now, with what's typed, folded out and focused left as it was.</summary>
+    public void Refresh()
+    {
+        if (_now is null)
+            return;
+        _closed.Visible = Form.WhyNot is not null;
+        _why.Text = Form.WhyNot ?? "";
+        _new.Visible = _open.Visible = Form.Session.Mod is null;
+        _bar.Visible = HasSearch;
+        var rows = new List<FormRow>();
+        foreach (var row in _now.Rows.Build())
+        {
+            rows.Add(row);
+            if (row.Kind is FormRowKind.Note)
+                continue;
+            foreach (var field in row.Kind == FormRowKind.Compact ? row.Parts.Prepend(row.Field) : [row.Field])
+            {
+                if (row.Kind is not FormRowKind.Add and not FormRowKind.Unset and not FormRowKind.Kind && _now.Typed.GetValueOrDefault(field.Path.Text).Error is { } error)
+                    rows.Add(new FormRow(FormRowKind.Note, field, row.Depth, [], Text: error));
+            }
+        }
+        _rows = rows;
+        Measure();
+    }
+
+    /// <summary>Works out again how tall each row is, as one that's typed in may have grown.</summary>
+    public void Measure()
+    {
+        if (_now is null)
+            return;
+        var width = _laidOut = RowWidth;
+        _tops = new float[_rows.Count + 1];
+        for (var i = 0; i < _rows.Count; i++)
+            _tops[i + 1] = _tops[i] + FormRowView.HeightOf(this, _rows[i], width);
+        _canvas.CustomMinimumSize = new Vector2(0, _tops[^1] + 12);
+        Place();
+    }
+
+    /// <summary>Makes the rows in sight, and a little past it, puts each where it goes, and lets go of the others.</summary>
+    private void Place()
+    {
+        if (_placing || _now is null || RowWidth < 1)
+            return;
+        _placing = true;
+        try
+        {
+            var (from, to) = (_scroll.ScrollVertical - Margin, _scroll.ScrollVertical + Math.Max(_scroll.Size.Y, 100) + Margin);
+            var first = Math.Max(0, Array.BinarySearch(_tops, from) is var at && at < 0 ? ~at - 1 : at);
+            var (there, refocus) = (new HashSet<string>(), (string?)null);
+            var focused = _views.FirstOrDefault(v => v.Value.Stops.Any(s => s.HasFocus()));
+            for (var i = first; i < _rows.Count && _tops[i] < to; i++)
+                there.Add(_rows[i].Key);
+            // The row that has the keys stays, wherever it's scrolled to.
+            if (focused.Value is not null)
+                there.Add(focused.Key);
+            foreach (var (key, view) in _views.Where(v => !there.Contains(v.Key)).ToList())
+            {
+                _views.Remove(key);
+                Free(view);
+            }
+            for (var i = 0; i < _rows.Count; i++)
+            {
+                var row = _rows[i];
+                if (!there.Contains(row.Key))
+                    continue;
+                if (_views.TryGetValue(row.Key, out var view) && view.Signature != FormRowView.SignatureOf(this, row))
+                {
+                    if (view == focused.Value)
+                        refocus = row.Key;
+                    Free(view);
+                    view = null;
+                }
+                if (view is null)
+                {
+                    _views[row.Key] = view = new FormRowView(this, row);
+                    _canvas.AddChild(view);
+                }
+                view.Position = new Vector2(0, _tops[i]);
+                view.Size = new Vector2(RowWidth, _tops[i + 1] - _tops[i]);
+                view.Show(row);
+            }
+            // One that's gone from the form altogether.
+            if (focused.Value is { } left && !_rows.Any(r => r.Key == focused.Key))
+            {
+                _views.Remove(focused.Key);
+                Free(left);
+            }
+            if (refocus is not null)
+                _views[refocus].Stops.FirstOrDefault()?.GrabFocus();
+        }
+        finally
+        {
+            _placing = false;
+        }
+    }
+
+    private void Free(FormRowView view)
+    {
+        if (_hovered == view)
+            _hovered = null;
+        // Not at once, as it may be what's telling of what took it away.
+        view.Visible = false;
+        _canvas.RemoveChild(view);
+        view.QueueFree();
+    }
+
+    private static readonly Font Font = ThemeDB.FallbackFont;
+
+    /// <summary>How large some text is in the form's font, on one line, or broken to a width.</summary>
+    public Vector2 TextSize(string text, float width)
+    {
+        var (font, size) = (_canvas.GetThemeDefaultFont() ?? Font, EditorTheme.FontSize);
+        return width < 0 ? font.GetStringSize(text, HorizontalAlignment.Left, -1, size) : font.GetMultilineStringSize(text, HorizontalAlignment.Left, width, size);
+    }
+
+    /// <summary>An image small enough for a row, or null for one no plugin has.</summary>
+    public Texture2D? Small(RecordId image) => Picture(image, 20);
+
+    private Texture2D? Picture(RecordId image, int height)
+    {
+        if (Form.Session.Plugins.FindAsset(image, "png") is not { } file)
+            return null;
+        var key = $"{height} {file}";
+        if (Pictures.TryGetValue(key, out var made))
+            return made;
+        if (Png.Load(file) is { } picture)
+        {
+            if (picture.GetHeight() > height)
+                picture.Resize(Math.Max(1, picture.GetWidth() * height / picture.GetHeight()), height, Image.Interpolation.Bilinear);
+            made = ImageTexture.CreateFromImage(picture);
+        }
+        return Pictures[key] = made;
+    }
+
+    // ---- Going about -----------------------------------------------------------------------------------------------------
+
+    /// <summary>Goes to a field: folds out what it's in, brings it into sight and gives it the keys.</summary>
+    public void GoTo(FieldPath path, bool focus = true)
+    {
+        if (_now is null)
+            return;
+        _now.Rows.Reveal(path);
+        _now.Rows.Search = _search.Text = "";
+        Refresh();
+        for (var at = path; at is not null; at = at.Parent)
+        {
+            if (_rows.ToList().FindIndex(r => r.Kind is FormRowKind.Value or FormRowKind.Compact or FormRowKind.Nest && r.Field.Path.Equals(at)) is >= 0 and var row)
+            {
+                BringIn(row);
+                if (focus)
+                    Focus(row, 1);
+                return;
+            }
+        }
+    }
+
+    private void BringIn(int row)
+    {
+        var (top, bottom) = (_tops[row], _tops[row + 1]);
+        if (top < _scroll.ScrollVertical)
+            Scroll((int)top - 4);
+        else if (bottom > _scroll.ScrollVertical + _scroll.Size.Y)
+            Scroll((int)(bottom - _scroll.Size.Y) + 4);
+        Place();
+    }
+
+    private void Scroll(int to)
+    {
+        // The canvas may be taller than it was, which the bar knows of only once it's laid out, and then it goes by what it knew.
+        var bar = _scroll.GetVScrollBar();
+        bar.MaxValue = Math.Max(bar.MaxValue, _canvas.CustomMinimumSize.Y);
+        _scroll.ScrollVertical = to;
+        Callable.From(() => _scroll.SetDeferred(ScrollContainer.PropertyName.ScrollVertical, to)).CallDeferred();
+    }
+
+    private bool Focus(int row, int direction)
+    {
+        BringIn(row);
+        if (!_views.TryGetValue(_rows[row].Key, out var view) || view.Stops is not { Count: > 0 } stops)
+            return false;
+        stops[direction > 0 ? 0 : stops.Count - 1].GrabFocus();
+        return true;
+    }
+
+    /// <summary>Gives the keys to the next row that takes them, or the one before.</summary>
+    /// <param name="rows">Whether sections count, as the arrow keys go, or only fields, as Tab does.</param>
+    private bool Go(int from, int direction, bool rows)
+    {
+        for (var i = from + direction; i >= 0 && i < _rows.Count; i += direction)
+        {
+            if (_rows[i].Kind is FormRowKind.Value or FormRowKind.Compact or FormRowKind.Kind || rows && _rows[i].Kind == FormRowKind.Nest)
+            {
+                if (Focus(i, direction))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    private int FocusedRow => _views.FirstOrDefault(v => v.Value.Stops.Any(s => s.HasFocus())).Key is { } key ? _rows.ToList().FindIndex(r => r.Key == key) : -1;
+
+    public override void _Input(InputEvent e)
+    {
+        if (!IsVisibleInTree())
+            return;
+        if (e is InputEventMouseMotion motion)
+        {
+            var at = _scroll.GetGlobalRect().HasPoint(motion.Position) ? _views.Values.FirstOrDefault(v => v.GetGlobalRect().HasPoint(motion.Position)) : null;
+            if (at == _hovered)
+                return;
+            _hovered?.Hover(false);
+            (_hovered = at)?.Hover(true);
+            return;
+        }
+        // The rows are made as they come into sight, so Godot's own order of them isn't theirs.
+        if (e is not InputEventKey { Pressed: true, Keycode: Key.Tab, CtrlPressed: false, AltPressed: false } key || FocusedRow is not (>= 0 and var row))
+            return;
+        var (stops, direction) = (_views[_rows[row].Key].Stops.ToList(), key.ShiftPressed ? -1 : 1);
+        var next = stops.FindIndex(s => s.HasFocus()) + direction;
+        if (next >= 0 && next < stops.Count)
+            stops[next].GrabFocus();
+        else if (!Go(row, direction, rows: false) && direction < 0)
+            _search.GrabFocus();
+        GetViewport().SetInputAsHandled();
+    }
+
+    /// <summary>The keys that mean the same in every box.</summary>
+    internal void BoxInput(InputEvent e, FieldEditor editor, Control box, bool isLong)
+    {
+        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true })
+        {
+            if (_views.Values.FirstOrDefault(v => v.IsAncestorOf(box)) is { } view)
+                ShowMenu(view.Row, null);
+            box.AcceptEvent();
+            return;
+        }
+        if (e is not InputEventKey { Pressed: true } key)
+            return;
+        var row = FocusedRow;
+        switch (key.Keycode)
+        {
+            case Key.Escape:
+                editor.PutBack();
+                Refresh();
+                break;
+            case Key.Z when key.CtrlPressed && !key.ShiftPressed:
+                if (editor.IsTyping)
+                {
+                    editor.PutBack();
+                    Refresh();
+                }
+                else
+                {
+                    UndoPressed?.Invoke(true);
+                }
+                break;
+            case Key.Y when key.CtrlPressed:
+            case Key.Z when key.CtrlPressed:
+                UndoPressed?.Invoke(false);
+                break;
+            case Key.Enter or Key.KpEnter when isLong && key.CtrlPressed:
+                editor.Commit();
+                break;
+            case Key.Up or Key.Down when key.AltPressed && row >= 0:
+                MoveElement(_rows[row], key.Keycode == Key.Up ? -1 : 1);
+                break;
+            case Key.Up or Key.Down when !key.ShiftPressed && !key.CtrlPressed && (box is not TextEdit text || IsAtEnd(text, key.Keycode == Key.Up)):
+                Go(row, key.Keycode == Key.Up ? -1 : 1, rows: true);
+                break;
+            case Key.D when key.CtrlPressed && row >= 0:
+                Duplicate(_rows[row]);
+                break;
+            default:
+                return;
+        }
+        box.AcceptEvent();
+
+        static bool IsAtEnd(TextEdit text, bool first) => first ? text.GetCaretLine() == 0 && text.GetCaretWrapIndex() == 0
+            : text.GetCaretLine() == text.GetLineCount() - 1 && text.GetCaretWrapIndex() == text.GetLineWrapCount(text.GetCaretLine());
+    }
+
+    /// <summary>The keys a section or an element takes while it's the one picked.</summary>
+    internal bool NestKey(InputEventKey key, FormRow row, Control view)
+    {
+        var at = _rows.ToList().FindIndex(r => r.Key == row.Key);
+        switch (key.Keycode)
+        {
+            case Key.Enter or Key.KpEnter or Key.Space when !row.Field.IsSet:
+                Start(row.Field, view);
+                return true;
+            case Key.Enter or Key.KpEnter or Key.Space:
+                Fold(row, !row.IsOpen);
+                return true;
+            case Key.Right when row.Field.IsSet && !row.IsOpen:
+                Fold(row, true);
+                return true;
+            case Key.Left when row.IsOpen:
+                Fold(row, false);
+                return true;
+            case Key.Up or Key.Down when key.AltPressed:
+                MoveElement(row, key.Keycode == Key.Up ? -1 : 1);
+                return true;
+            case Key.Up or Key.Down:
+                Go(at, key.Keycode == Key.Up ? -1 : 1, rows: true);
+                return true;
+            case Key.Delete when CanChange && CanRemove(row.Field):
+                Remove(row);
+                return true;
+            case Key.D when key.CtrlPressed:
+                Duplicate(row);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>The letter a key types, for what starts a search as it's typed at, or null for any other key.</summary>
+    internal string? StartsTyping(InputEvent e) => e is InputEventKey { Pressed: true, CtrlPressed: false, AltPressed: false, Unicode: > 32 and var letter } ? char.ConvertFromUtf32((int)letter) : null;
+
+    // ---- Typing ----------------------------------------------------------------------------------------------------------
+
+    /// <summary>What's typed in a field that isn't the record's yet, or null.</summary>
+    internal string? TypedAt(FieldPath path) => _now?.Typed.GetValueOrDefault(path.Text).Text;
+
+    internal void Typing(FieldPath path, string? text)
+    {
+        if (_placing || _now is null)
+            return;
+        if (text is null)
+            _now.Typed.Remove(path.Text);
+        else
+            // What was wrong with it may not be any more.
+            _now.Typed[path.Text] = (text, _now.Typed.GetValueOrDefault(path.Text).Error);
+    }
+
+    /// <summary>Makes what's being typed the record's, as the focus leaving it would: before the mod's saved, say.</summary>
+    public void CommitTyping() => _views.Values.FirstOrDefault(v => v.Stops.Any(s => s.HasFocus()))?.Editor?.Commit();
+
+    // ---- Changing --------------------------------------------------------------------------------------------------------
+
+    /// <summary>Does something to the record, and says at the field what's wrong where it can't be done, with what was typed kept.</summary>
+    private bool Try(FieldPath path, Action edit, string? typed = null)
+    {
+        if (_placing || _now is not { } now)
+            return false;
+        var had = now.Typed.Remove(path.Text);
+        try
+        {
+            edit();
+            // The page shows the change as it hears of it, unless there was none.
+            if (had && now == _now)
+                Refresh();
+            return true;
+        }
+        catch (ModEditException e)
+        {
+            now.Typed[path.Text] = (typed, e.Message);
+            now.Rows.Reveal(path);
+            Refresh();
+            return false;
+        }
+    }
+
+    internal void Write(FormField field, string text) => Try(field.Path, () =>
+    {
+        if (!Form.IsKey(field.Path))
+        {
+            Form.Write(field.Path, text);
+            return;
+        }
+        var (was, now) = (field.Path.Parent!, Form.Rename(field.Path.Parent!, text));
+        _now!.Rows.Open(now, _now.Rows.IsOpen(was));
+        if (Form.Part.Equals(was))
+            ElementRenamed?.Invoke(now);
+        else
+            Refresh();
+    }, text);
+
+    internal void Set(FormField field, JsonNode? value) => Try(field.Path, () => Form.Set(field.Path, value));
+
+    internal void Link(FormField field, LinkPick link) => Try(field.Path, () => Form.Link(field.Path, link));
+
+    internal bool CanRename(FieldPath element) => element.Name.StartsWith($"{Form.Session.Mod?.Id}:", StringComparison.Ordinal) || Form.Record.Namespace == Form.Session.Mod?.Id;
+
+    internal void Open(RecordId id) => Opened?.Invoke(id);
+
+    internal void Fold(FormRow row, bool open)
+    {
+        _now!.Rows.Open(row.Field.Path, open);
+        Refresh();
+    }
+
+    internal bool CanRemove(FormField field) => field.IsSet && !field.IsRequired && field.Path.Parent is { } parent && !Form.IsKey(field.Path) && !Form.Part.Equals(field.Path)
+        && (Form.At(parent)?.Type?.Kind != FieldKind.Object || field.Type is null or { Kind: FieldKind.Object or FieldKind.List or FieldKind.Map or FieldKind.Link });
+
+    internal void Remove(FormRow row)
+    {
+        var (path, at) = (row.Field.Path, FocusedRow);
+        if (!Try(path, () =>
+        {
+            Form.Remove(path);
+            if (path.At is { } gone)
+                _now!.Rows.Follow(path.Parent!, i => i == gone ? null : i > gone ? i - 1 : i);
+        }))
+            return;
+        Refresh();
+        if (at >= 0)
+            Go(Math.Min(at, _rows.Count) - 1, 1, rows: true);
+    }
+
+    internal void SetBack(FormRow row) => Try(row.Field.Path, () => Form.SetBack(row.Field.Path));
+
+    private void Duplicate(FormRow row)
+    {
+        if (!CanChange || Form.At(row.Field.Path.Parent ?? row.Field.Path)?.Type?.Kind != FieldKind.List)
+            return;
+        var (path, copy) = (row.Field.Path, (FieldPath?)null);
+        Try(path, () => copy = Form.Duplicate(path));
+        if (copy is null)
+            return;
+        if (path.At is { } from)
+            _now!.Rows.Follow(path.Parent!, i => i > from ? i + 1 : i);
+        GoTo(copy);
+    }
+
+    private void MoveElement(FormRow row, int by)
+    {
+        var path = row.Field.Path;
+        if (!CanChange || !Form.CanMove(path))
+            return;
+        var (cost, to) = (Form.CostOfMoving(path), (FieldPath?)null);
+        Try(path, () => to = Form.Move(path, by));
+        if (to is null)
+            return;
+        if (path.At is { } a && to.At is { } b)
+            _now!.Rows.Follow(path.Parent!, i => i == a ? b : i == b ? a : i);
+        GoTo(to);
+        if (cost is not null)
+            Said?.Invoke(cost);
+    }
+
+    /// <summary>Starts on a field that isn't set: makes an object with what it can't be without, adds a list's first, turns a switch on, and gives any other its row, to type or pick in.</summary>
+    internal void Start(FormField field, Control under)
+    {
+        switch (field.Type!.Kind)
+        {
+            case FieldKind.Switch:
+                _now!.Rows.Reveal(field.Path);
+                Set(field, JsonValue.Create(true));
+                break;
+            case FieldKind.List or FieldKind.Map:
+                Add(field, under);
+                break;
+            case FieldKind.Object when !FormRows.IsCompact(field.Type):
+                WithKind(field.Type, under, (kind, link) =>
+                {
+                    if (Try(field.Path, () => Form.Make(field.Path, kind, link)))
+                        GoIn(field.Path);
+                });
+                break;
+            case FieldKind.Link:
+                GoTo(field.Path);
+                PickLink(Form.TargetsAt(field), FocusOwner ?? under, pick => Link(field, pick), "", null, null);
+                break;
+            default:
+                GoTo(field.Path);
+                break;
+        }
+    }
+
+    private Control? FocusOwner => _views.Values.SelectMany(v => v.Stops).FirstOrDefault(s => s.HasFocus());
+
+    /// <summary>Goes to the first field in something just made, or with none, to itself.</summary>
+    private void GoIn(FieldPath path)
+    {
+        _now!.Rows.Open(path);
+        GoTo(path);
+        var at = _rows.ToList().FindIndex(r => r.Kind == FormRowKind.Nest && r.Field.Path.Equals(path));
+        for (var i = at + 1; at >= 0 && i < _rows.Count && _rows[i].Field.Path.IsIn(path); i++)
+        {
+            // What there's still to say comes first.
+            if (_rows[i].Kind is FormRowKind.Value or FormRowKind.Compact && !Form.IsKey(_rows[i].Field.Path) && Focus(i, 1))
+                break;
+        }
+    }
+
+    /// <summary>Adds to a list or a map, once what's added is picked where there's something to pick.</summary>
+    internal void Add(FormField list, Control under)
+    {
+        if (list.Type is not { } type)
+            return;
+        if (type.Kind == FieldKind.Map)
+        {
+            if (type.Key!.Targets is { } keys)
+            {
+                PickLink(keys, under, pick => Added(() => Form.AddEntry(list.Path, pick.Id.ToString(), pick)), "", null, null, id => list.Value is JsonObject map && map.ContainsKey(id.ToString()));
+                return;
+            }
+            Offer(new PickOffer("What it's under", text => (text.Length == 0 ? [] : [new PickItem(text, text, "")], text.Length == 0 ? 0 : 1), key => Added(() => Form.AddEntry(list.Path, key))), under, "");
+            return;
+        }
+        var element = type.Element!;
+        if (element.Kind == FieldKind.Link)
+            PickLink(element.Targets ?? [], under, pick => Added(() => Form.Add(list.Path, link: pick)), "", null, null);
+        else
+            WithKind(element, under, (kind, link) => Added(() => Form.Add(list.Path, kind, link)));
+
+        void Added(Func<FieldPath> add)
+        {
+            FieldPath? at = null;
+            _now!.Rows.Open(list.Path);
+            Try(list.Path, () => at = add());
+            if (at is not null)
+                GoIn(at);
+        }
+    }
+
+    internal void ChangeKind(FormRow row, Control under)
+    {
+        var field = row.Field;
+        OfferKinds(field.Type!, under, field.Value?[field.Type!.KindField!]?.ToString(), (kind, link) =>
+        {
+            if (Try(field.Path, () => Form.SetKind(field.Path, kind!, link)))
+                GoIn(field.Path);
+        });
+    }
+
+    // ---- Picking ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>Asks which kind something new is to be, where it may be several, then for the link it can't be without, where it has one.</summary>
+    private void WithKind(FieldType type, Control under, Action<string?, LinkPick?> then)
+    {
+        if (type.Kinds.Count > 0)
+            OfferKinds(type, under, null, then);
+        else
+            WithLink(type, null, under, then);
+    }
+
+    private void OfferKinds(FieldType type, Control under, string? current, Action<string?, LinkPick?> then)
+    {
+        var items = Form.KindsFor(type).Select(k => new PickItem(k.Value, k.Label, k.Description ?? "")).ToList();
+        Offer(new PickOffer("What kind", text => WordEditor.Match(items, text), kind => WithLink(type, kind, under, then)) { Current = current }, under, "");
+    }
+
+    private void WithLink(FieldType type, string? kind, Control under, Action<string?, LinkPick?> then)
+    {
+        if (type.Kind == FieldKind.Object && FormEdits.AsksFirst(type, kind) is { Targets: { } targets })
+            PickLink(targets, under, pick => then(kind, pick), "", null, null);
+        else
+            then(kind, null);
+    }
+
+    private (PluginCatalog? Of, string Types, RecordId Near, LinkSearch? Search) _links;
+
+    /// <summary>Offers the records a link may name, and to make one.</summary>
+    /// <param name="cleared">What picking none does, or null where there has to be one.</param>
+    /// <param name="isTaken">Which are left out, as they're there already.</param>
+    internal void PickLink(IReadOnlyList<string> types, Control under, Action<LinkPick> picked, string typed, string? current, Action? cleared, Func<RecordId, bool>? isTaken = null)
+    {
+        var session = Form.Session;
+        var (key, near) = (string.Join(' ', types), Form.Record);
+        // Kept while the records are as they are, as one for thousands of scenes takes a moment to make.
+        if (_links.Of != session.Catalog || _links.Types != key || _links.Near != near)
+            _links = (session.Catalog, key, near, new LinkSearch(session.Catalog, types, near));
+        var search = _links.Search!;
+        var makes = types.FirstOrDefault(t => RecordTypes.TryInfo(t) is { Class: not null, Singleton: false });
+        Offer(new PickOffer($"Find {FieldWords.Either(types)} by name, text or ID", text =>
+        {
+            var found = search.Find(text, 300, out var count);
+            return ([.. found.Where(c => isTaken?.Invoke(c.Id) != true).Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail, RecordNames.PictureOf(session.Catalog, c.Id)))], count);
+        }, id => picked(RecordId.Parse(id)))
+        {
+            Current = string.IsNullOrEmpty(current) ? null : current,
+            Cleared = cleared,
+            Make = makes is null || session.Mod is not { } mod ? null : new MakeOffer(FieldWords.TypeName(makes), $"{mod.Id}:{makes}/", name => RecordNames.KeyFor(session.Plugins, mod.Id, makes, name), (name, id, from) =>
+            {
+                if (RecordId.TryParse($"{mod.Id}:{makes}/{id}", out var made, out var error))
+                    picked(new LinkPick(made, name, from is not null && RecordId.TryParse(from, out var original) && original.Type == makes ? original : null));
+                else
+                    Said?.Invoke(id.Length == 0 ? "A new record needs an ID, of letters and digits." : $"{id} can't be a record's ID: {error}");
+            }),
+        }, under, typed);
+    }
+
+    /// <summary>Opens a list to pick from under a control. Where it was opened from has the keys again once it's gone.</summary>
+    internal void Offer(PickOffer offer, Control under, string typed) =>
+        // Once whatever led to it is over: the list before it going away, or the click.
+        Callable.From(() =>
+        {
+            if (IsInstanceValid(under) && under.IsInsideTree())
+                new PickList(offer, id => Picture(id, 112)).Open(under, typed);
+        }).CallDeferred();
+
+    // ---- The menu --------------------------------------------------------------------------------------------------------
+
+    private enum Pick
+    {
+        Open,
+        SetBack,
+        Clear,
+        Remove,
+        Duplicate,
+        Up,
+        Down,
+        Kind,
+        Rename,
+        CopyPath,
+    }
+
+    /// <summary>What can be done with a row, at the mouse or under a button.</summary>
+    internal void ShowMenu(FormRow row, Control? under)
+    {
+        var (field, menu) = (row.Field, new PopupMenu());
+        var isElement = field.Path.Parent is { } parent && Form.At(parent)?.Type?.Kind is FieldKind.List or FieldKind.Map;
+        void Item(Pick pick, string text, bool enabled = true, string? tooltip = null)
+        {
+            menu.AddItem(text, (int)pick);
+            menu.SetItemDisabled(menu.ItemCount - 1, !enabled);
+            menu.SetItemTooltip(menu.ItemCount - 1, tooltip ?? "");
+        }
+        if (field.Type?.Kind == FieldKind.Link && field.IsSet)
+            Item(Pick.Open, $"Open {Form.Words.Link(FieldText.Of(field.Value, field.Type))}");
+        if (CanChange)
+        {
+            if (Form.Mark(field.Path) is { } mark && field.Path.At is null)
+                Item(Pick.SetBack, mark.IsWithin ? "Set everything in it back" : "Set back to what's beneath");
+            if (isElement)
+            {
+                Item(Pick.Remove, "Take out\tDel");
+                if (field.Path.Parent is { } list && Form.At(list)!.Type!.Kind == FieldKind.List)
+                    Item(Pick.Duplicate, "Duplicate\tCtrl+D");
+                if (Form.CanMove(field.Path))
+                {
+                    var cost = Form.CostOfMoving(field.Path) is null ? "" : ", writing the whole list";
+                    const string why = "The list is another plugin's, which a mod edits piece by piece so that other mods' changes to it stay. Moving one of its own pieces can't be said so: the mod says the list whole instead, and what other mods do to it is lost.";
+                    Item(Pick.Up, $"Move up{cost}\tAlt+Up", tooltip: cost.Length == 0 ? null : PickList.Wrapped(why));
+                    Item(Pick.Down, $"Move down{cost}\tAlt+Down", tooltip: cost.Length == 0 ? null : PickList.Wrapped(why));
+                }
+                if (field.Path.Parent is { } keyed && Form.At(keyed)!.Type!.Keyed is { Positional: true } && CanRename(field.Path))
+                    Item(Pick.Rename, "Rename…", Form.Naming(field.Path).Count == 0, "Only while no other record names it");
+            }
+            else if (CanRemove(field) || field.IsSet && !field.IsRequired && !Form.IsKey(field.Path) && !Form.Part.Equals(field.Path))
+            {
+                Item(Pick.Clear, "Clear");
+            }
+            if (field.Type is { Kinds.Count: > 0 } && field.IsSet)
+                Item(Pick.Kind, "Make it another kind…");
+        }
+        Item(Pick.CopyPath, $"Copy its JSON name, {PluginCatalog.Truncate(field.Path.Text, 60)}");
+        menu.IdPressed += id =>
+        {
+            switch ((Pick)(int)id)
+            {
+                case Pick.Open when RecordId.TryParse(FieldText.Of(field.Value, field.Type!), out var target):
+                    Open(target);
+                    break;
+                case Pick.SetBack:
+                    SetBack(row);
+                    break;
+                case Pick.Clear:
+                    Set(field, null);
+                    break;
+                case Pick.Remove:
+                    Remove(row);
+                    break;
+                case Pick.Duplicate:
+                    Duplicate(row);
+                    break;
+                case Pick.Up or Pick.Down:
+                    MoveElement(row, (Pick)(int)id == Pick.Up ? -1 : 1);
+                    break;
+                case Pick.Kind:
+                    ChangeKind(row, _views.GetValueOrDefault(row.Key) is { } view ? view : this);
+                    break;
+                case Pick.Rename:
+                    GoTo(field.Path.Field(Form.At(field.Path.Parent!)!.Type!.Keyed!.Keys[0]));
+                    break;
+                case Pick.CopyPath:
+                    DisplayServer.ClipboardSet(field.Path.Text);
+                    break;
+            }
+        };
+        menu.PopupHide += menu.QueueFree;
+        AddChild(menu);
+        menu.Popup(new Rect2I(under is null ? DisplayServer.MouseGetPosition() : (Vector2I)under.GetScreenPosition() + new Vector2I(0, (int)under.Size.Y), Vector2I.Zero));
+    }
+
+    // ---- Dropping --------------------------------------------------------------------------------------------------------
+
+    /// <summary>Puts a record in the link at a point in the window, if there's one that takes it: a tab that's dragged here is its record.</summary>
+    public bool DropAt(Vector2 inWindow, RecordId record) => LinkAt(inWindow, record)?.Drop(record) == true;
+
+    /// <summary>The link at a point in the window that takes a record, or null.</summary>
+    public RecordButton? LinkAt(Vector2 inWindow, RecordId record) => IsVisibleInTree() && _scroll.GetGlobalRect().HasPoint(inWindow)
+        ? _views.Values.SelectMany(v => v.Links).FirstOrDefault(l => l.GetGlobalRect().HasPoint(inWindow) && l.Takes(record)) : null;
+}

@@ -1,6 +1,6 @@
-using System.Globalization;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
 using Godot;
 
 namespace HBHT.Editor;
@@ -71,44 +71,73 @@ internal static partial class ModDialogs
         dialog.Ask(list);
     }
 
-    /// <summary>Asks for a new record's type and name, and whether it starts as a copy of the one that's open.</summary>
-    public static void NewRecord(Window over, string mod, RecordId? open, Action<RecordId, RecordId?> make)
+    /// <summary>
+    /// Asks what a new record is to be called, which makes its ID, of what type it is, and which record it starts as a copy of, if any, and hands those to
+    /// <paramref name="make"/> with its name last.
+    /// </summary>
+    /// <param name="type">The type to start on, or null for a flag.</param>
+    /// <param name="copied">The record to start as a copy of.</param>
+    public static void NewRecord(Window over, ModSession session, string? type, RecordId? copied, Action<RecordId, RecordId?, string> make)
     {
-        var types = RecordTypes.Registry.Where(t => t is { Class: not null, Singleton: false }).Select(t => t.Name).Order(StringComparer.Ordinal).ToList();
-        var type = new OptionButton();
+        var mod = session.Mod!.Id;
+        var types = RecordTypes.Registry.Where(t => t is { Class: not null, Singleton: false }).Select(t => t.Name).OrderBy(FieldWords.TypeName, StringComparer.Ordinal).ToList();
+        var kind = new OptionButton { FitToLongestItem = false };
         foreach (var t in types)
-            type.AddItem(t);
-        var key = new LineEdit { CustomMinimumSize = new Vector2(320, 0), PlaceholderText = "met_maren", TooltipText = "Letters, digits and underscores." };
-        var id = new Label { Modulate = new Color(1, 1, 1, 0.7f) };
-        var copy = new CheckBox { Text = $"As a copy of {open}" };
-        if (open is { } of && types.IndexOf(of.Type) is >= 0 and var at)
+            kind.AddItem(FieldWords.Label(FieldWords.TypeName(t)));
+        kind.Select(Math.Max(0, types.IndexOf(type is not null && types.Contains(type) ? type : RecordTypes.Flag)));
+        var name = new LineEdit { CustomMinimumSize = new Vector2(380, 0), PlaceholderText = "Maren's Bow" };
+        var start = new Label { Modulate = new Color(1, 1, 1, 0.6f) };
+        var key = new LineEdit { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, PlaceholderText = "marens_bow", TooltipText = "The record's ID, made from its name until you change it. It can't change later, as everything that names the record goes by it." };
+        var id = new HBoxContainer();
+        id.AddThemeConstantOverride("separation", 0);
+        id.AddChild(start);
+        id.AddChild(key);
+        var from = new Button { Alignment = HorizontalAlignment.Left, ClipText = true, TooltipText = "Pick a record to start from a copy of, which is the quick way to one that works, or none, to start with only what it can't be without." };
+        // The ID follows the name until it's given one of its own.
+        var made = "";
+        string Type() => types[kind.Selected];
+        void Follow()
         {
-            type.Select(at);
-            copy.ButtonPressed = true;
+            start.Text = $"{mod}:{Type()}/";
+            if (copied?.Type != Type())
+                copied = null;
+            from.Text = copied is { } c ? $"A copy of {RecordNames.Of(session.Catalog, c)}" : "Nothing but what it needs";
+            if (key.Text == made)
+                key.Text = made = RecordNames.KeyFor(session.Plugins, mod, Type(), name.Text);
         }
-        else
+        kind.ItemSelected += _ => Follow();
+        name.TextChanged += _ => Follow();
+        from.Pressed += () =>
         {
-            type.Select(types.IndexOf(RecordTypes.Flag));
-        }
-        string Id() => string.Create(CultureInfo.InvariantCulture, $"{mod}:{types[type.Selected]}/{key.Text.Trim()}");
-        void Tell()
-        {
-            id.Text = Id();
-            copy.Visible = open?.Type == types[type.Selected];
-        }
-        type.ItemSelected += _ => Tell();
-        key.TextChanged += _ => Tell();
-        Tell();
-        var dialog = Form(over, "New record", "Make it", ("Type", type), ("Name", key), ("ID", id), ("", copy));
+            var search = new LinkSearch(session.Catalog, [Type()]);
+            new PickList(new PickOffer($"Find {FieldWords.A(FieldWords.TypeName(Type()))} to copy", text => ([.. search.Find(text, 300, out var found).Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail))], found), picked =>
+            {
+                copied = RecordId.Parse(picked);
+                Follow();
+            })
+            {
+                Current = copied?.ToString(),
+                Cleared = () =>
+                {
+                    copied = null;
+                    Follow();
+                },
+            }, _ => null).Open(from);
+        };
+        Follow();
+        var dialog = Form(over, "New record", "Make it", ("Type", kind), ("Name", name), ("ID", id), ("Starts as", from));
         dialog.Submitted = () =>
         {
-            if (!RecordId.TryParse(Id(), out var made, out var error))
-                throw new ModEditException(key.Text.Trim().Length == 0 ? "Give the record a name." : $"{Id()} can't be a record's ID: {error}.");
-            make(made, copy.Visible && copy.ButtonPressed ? open : null);
+            if (key.Text.Trim().Length == 0)
+                throw new ModEditException("Give the record a name.");
+            if (!RecordId.TryParse($"{start.Text}{key.Text.Trim()}", out var record, out var error))
+                throw new ModEditException($"{start.Text}{key.Text.Trim()} can't be a record's ID: {error}");
+            make(record, copied, name.Text.Trim());
             return Task.CompletedTask;
         };
+        dialog.RegisterTextEnter(name);
         dialog.RegisterTextEnter(key);
-        dialog.Ask(key);
+        dialog.Ask(name);
     }
 
     /// <summary>Asks a question with up to three answers. What it returns is the answer picked, or null where the window was just closed.</summary>
