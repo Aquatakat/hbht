@@ -230,7 +230,8 @@ internal sealed partial class PictureStudio(Func<Task> turn) : Node
                 return (null, 0);
             }
             camera.MakeCurrent();
-            stand.Sky.BackgroundColor = way is Way.Midway or Way.Late ? Dark : Behind;
+            var behind = way is Way.Midway or Way.Late ? Dark : Behind;
+            stand.Sky.BackgroundColor = behind;
             // From over the shoulder of whoever looks, wherever that is.
             N64Material.SetOwnLights(model.Node, new Color(0.5f, 0.5f, 0.5f), (new Color(0.6f, 0.6f, 0.58f), camera.GlobalBasis * new Vector3(-0.5f, 0.8f, 0.7f)), (new Color(0.12f, 0.12f, 0.15f), camera.GlobalBasis * new Vector3(0.9f, -0.1f, 0.3f)));
             Billboards.Face(model.Facings, camera.GlobalPosition);
@@ -238,8 +239,8 @@ internal sealed partial class PictureStudio(Func<Task> turn) : Node
             stand.World.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             var image = await ReadAsync(stand.World);
-            var behind = stand.Sky.BackgroundColor;
-            return (image, await Task.Run(() => Seen(image, behind)) is var seen && seen >= Nothing ? seen : 0);
+            var seen = await Task.Run(() => Seen(image, behind));
+            return (image, seen >= Nothing ? seen : 0);
         }
         finally
         {

@@ -31,7 +31,9 @@ public partial class Editor : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         GD.Print(JitReport.Line());
-        // The editor keeps linear light, so its own overlays draw as they are: no on-screen framebuffer (N64Material.OnScreenFramebuffer).
+        // The editor keeps linear light, so its own overlays draw as they are: no on-screen framebuffer (N64Material.OnScreenFramebuffer). But for Compatibility, which puts what's drawn on the
+        // screen as it is.
+        N64Material.OnScreenFramebuffer = RenderingServer.GetRenderingDevice() is null;
         _main.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_main);
         if (Play is null)
