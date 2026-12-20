@@ -34,9 +34,6 @@ public sealed record Walk(IReadOnlyList<Vector3> Way, float Length);
 /// <remarks>Not for more than one thread at a time. One may be kept while the plugins are the same.</remarks>
 public sealed class Footing
 {
-    // How far above another a floor is to be one of its own.
-    private const float Apart = 0.5f;
-
     // How a way between two places is looked for: how far to either side of the straight line, setting off from how many places and in how many ways. Near the line and roughly first, as
     // most are found so and going over the ground takes seconds, and then thoroughly: a way that's found is one he really ran, however he was sent.
     private static readonly (float Aside, float StartCell, int Ways)[] Searches = [(20, 4, 6), (60, 5, 8), (60, 2.5f, 12)];
@@ -69,7 +66,7 @@ public sealed class Footing
     public Stand Under(Vector3 at, float? near = null, float radius = PlayerMotion.Radius)
     {
         _chunks.Update(at);
-        var floors = FloorsAt(at);
+        var floors = MapGround.FloorsAt(_world, at);
         if (near is { } height && floors.Count > 0)
             near = floors.MinBy(f => MathF.Abs(f.Height - height))!.Height;
         var (ground, grounded) = Body.SetDown(_world, at, radius, null, near + radius);
@@ -79,19 +76,6 @@ public sealed class Footing
         // The floor itself where the body touches a wall or the edge of something beside it first.
         var rests = Reach.RestFrom(_plugins, _game, _world, ground with { Y = feet.Y + PlayerMotion.Radius });
         return new Stand(feet, rests is { } r ? r with { Y = r.Y - PlayerMotion.Radius } : null, floors);
-    }
-
-    private List<Floor> FloorsAt(Vector3 at)
-    {
-        const float Highest = 400, Point = 0.001f;
-        var floors = new List<Floor>();
-        var from = at with { Y = Highest };
-        while (SpherePhysics.SweepNearest(_world, from, at with { Y = -Highest }, Point, skipSeeThrough: true, minUp: 0.3f, out var point, out var normal))
-        {
-            floors.Add(new Floor(point.Y, MathF.Acos(Math.Clamp(normal.Y, -1, 1)) * 180 / MathF.PI, SpherePhysics.GroundSurface(_world, at with { Y = point.Y + 0.1f })));
-            from = at with { Y = point.Y - Apart };
-        }
-        return floors;
     }
 
     /// <summary>

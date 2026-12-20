@@ -1,0 +1,348 @@
+using System.Numerics;
+using System.Text.Json.Nodes;
+using HBHT.Core;
+using HBHT.Core.Chunks;
+using HBHT.Core.Movement;
+using HBHT.Core.Physics;
+using HBHT.Core.Trek;
+using HBHT.Plugins;
+using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
+using HBHT.Plugins.Records;
+
+namespace HBHT.Rom.Tests;
+
+/// <summary>Placing things on the real maps and moving them (docs/systems/editor.md#placing-on-the-map): what the map's gestures come to, without a map drawn.</summary>
+public sealed class MapEditsTests(Na10Import fixture)
+{
+    private static readonly RecordId Overworld = Id("aidyn:mapset/0"), I08 = Id("aidyn:chunk/0/I08"), J08 = Id("aidyn:chunk/0/J08"), K08 = Id("aidyn:chunk/0/K08");
+
+    private static RecordId Id(string id) => RecordId.Parse(id);
+
+    private ModSession New() => ModSession.New(Path.GetDirectoryName(fixture.Data.Dir)!, new PluginManifest("sample", "Maren the Ranger (sample mod)", "1.0.0", ["aidyn"]));
+
+    private static MapSetRecord Set(ModSession s) => s.Plugins.Get<MapSetRecord>(Overworld);
+
+    private static Vector3 At(ModSession s, RecordId id) => ChunkPlace.Of(s.Plugins, ChunkRecord.ChunkOf(id)) is { } place ? place.Set.Origin(place.Chunk) + place.Chunk.Object(id)!.Position : throw new KeyNotFoundException(id.ToString());
+
+    private static void IsFine(ModSession s) => Assert.Empty(s.CheckRest().Report.Problems);
+
+    /// <summary>Someone the mod makes, with a body and something to say.</summary>
+    private static (RecordId Who, LinkPick Says) Maren(ModSession s)
+    {
+        var (who, says) = (Id("sample:entity/maren"), Id("sample:script/maren"));
+        s.Create(who, Id("aidyn:entity/0x023F"), "Maren");
+        s.Edit("Say hello", mod => mod.Set(says, JsonNode.Parse("""{ "id": "sample:script/maren", "label": "Maren", "number": 0, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line", "speaker": "sample:entity/maren", "text": "Hello." }] }""")!.AsObject()));
+        return (who, says);
+    }
+
+    /// <summary>Drags something with what goes with it, as the map does: the pointer held over a place, and let go of there.</summary>
+    private static MapEdits.Moved Drag(ModSession s, RecordId id, Vector3 to)
+    {
+        var all = MapEdits.With(s.Plugins, id);
+        var ground = new MapGround(s.Plugins, Set(s));
+        ground.AddAbout(to);
+        var stays = MapEdits.Stays(s.Catalog, "sample", all);
+        var drag = new MapDrag(ground, [.. all.Select(i => new Dragged(At(s, i), ChunkRecord.Find(s.Plugins, i) is PartyObject or WanderNodeObject, Stays: stays))]);
+        var eye = to + new Vector3(3, 40, 8);
+        drag.Point(eye, to - eye);
+        return MapEdits.Move(s, all.Zip(drag.Places).ToDictionary(p => p.First, p => new MapPlace(p.Second)));
+    }
+
+    // ---- Where the game has them -----------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The editor stands each npc and encounter where trek makes its body as the chunk loads. Where the game's sweep down misses, at a crease or over a hole, it tries a little to the side, as a roll
+    /// has it, so there it's only near.
+    /// </summary>
+    [Fact]
+    public void TheyStandWhereTheGameStartsThem()
+    {
+        var plugins = fixture.Data.Set;
+        var (all, rolled) = (0, 0);
+        Parallel.ForEach(plugins.All<MapSetRecord>(RecordTypes.MapSet).ToList(), set =>
+        {
+            var ground = new MapGround(plugins, set);
+            foreach (var chunk in plugins.ChunksIn(set.Id).Where(c => c.Objects.OfType<PartyObject>().Any()).ToList())
+            {
+                var (game, world, wanderers) = (GameState.NewGame(plugins), new CollisionWorld(), new Wanderers(plugins));
+                var chunks = new ChunkStreamer(plugins, game, world, set);
+                chunks.Loaded += (_, map) => wanderers.Load(map, set.CellSize, world, game.Memory, game.Random.Wander);
+                chunks.Update(set.Origin(chunk) + new Vector3(set.CellSize / 2, 0, set.CellSize / 2));
+                foreach (var w in wanderers.All.Where(w => w.Map.Record.Id == chunk.Id))
+                {
+                    Interlocked.Increment(ref all);
+                    var at = set.Origin(chunk) + w.Party.Position;
+                    var feet = w.Body.Sphere.Position with { Y = w.Body.Sphere.Position.Y - w.Body.Sphere.Radius };
+                    var (stands, _) = ground.Stands(at, w.Look);
+                    if (Vector3.Distance(stands, feet) < 0.01f)
+                        continue;
+                    Interlocked.Increment(ref rolled);
+                    Assert.False(Body.SetDown(world, at, w.Look.Radius, null, at.Y).Grounded, $"{chunk.ObjectId(w.Party)} stands at {stands}, and starts at {feet}.");
+                    Assert.True(Vector2.Distance(new(stands.X, stands.Z), new(feet.X, feet.Z)) < 1, $"{chunk.ObjectId(w.Party)} stands at {stands}, and starts at {feet}.");
+                }
+            }
+        });
+        Assert.InRange(all, 700, 800);
+        Assert.InRange(rolled, 1, 25);
+    }
+
+    // ---- The sample ------------------------------------------------------------------------------------------------------
+
+    /// <summary>Maren by the start and her chest in K08, put there by pointing at the ground, are what the sample mod has.</summary>
+    [Fact]
+    public void TheSamplesObjectsArePlacedByPointing()
+    {
+        var s = New();
+        var (maren, says) = Maren(s);
+        s.Create(Id("sample:item/marens_bow"), Id("aidyn:item/0x0700"), "Maren's Bow");
+        var ground = new MapGround(s.Plugins, Set(s));
+        var person = MapEdits.Person(s, Pointed(I08, 17, 77), maren, says);
+        var chest = MapEdits.Container(s, Pointed(K08, 76, 48), Id("aidyn:containerkind/0"), Id("sample:item/marens_bow"));
+        Assert.Equal("aidyn:mapobject/0/I08/sample:maren", person.ToString());
+        Assert.Equal("aidyn:mapobject/0/K08/sample:chest", chest.ToString());
+        IsFine(s);
+        Assert.Equal("Opened the chest with Maren's Bow", s.Plugins.PeekString(Id("sample:flag/chest_opened"), "label"));
+
+        // Then the one thing that's the quest's: both are there once she's asked.
+        s.Create(Id("sample:flag/asked"), name: "Maren asked for her bow");
+        new RecordForm(s, chest).Make(new RecordForm(s, chest).Part.Field("visible"), link: Id("sample:flag/asked"));
+        Assert.True(MapEdits.LookIsLeft(s.Plugins, "sample", chest));
+        MapEdits.GateLook(s, chest);
+        Assert.False(MapEdits.LookIsLeft(s.Plugins, "sample", chest));
+
+        foreach (var (file, chunk) in new[] { ("i08.json", I08), ("k08.json", K08) })
+        {
+            var sample = JsonNode.Parse(File.ReadAllText(Path.Combine(TestRoms.RepoRoot(), "mods", "sample", "records", file)), documentOptions: new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip })!["objects"]!.AsArray();
+            var made = s.ChangeTo(chunk)!.Fields.Where(f => f.Kind == ChangeKind.Added).Select(f => f.Now!).ToDictionary(o => (string)o["index"]!);
+            Assert.Equal(sample.Select(o => (string)o!["index"]!).Order(), made.Keys.Order());
+            foreach (var o in sample)
+            {
+                var now = made[(string)o!["index"]!];
+                var (a, b) = (o["position"]!.AsArray(), now["position"]!.AsArray());
+                Assert.All(Enumerable.Range(0, 3), i => Assert.Equal((double)a[i]!, (double)b[i]!, i == 1 ? 0.05 : 0.011));
+                (o["position"], now["position"]) = (0, 0);
+                // Read as the game reads them, so that what's left out is what it's read as.
+                Assert.Equal(Read(o), Read(now));
+            }
+        }
+
+        MapSpot Pointed(RecordId chunk, float x, float z)
+        {
+            var origin = Set(s).Origin(s.Plugins.Get<ChunkRecord>(chunk));
+            var eye = origin + new Vector3(x + 10, 30, z + 12);
+            var over = origin + new Vector3(x, ground.HeightsAt(origin + new Vector3(x, 0, z)).Max(), z);
+            var at = ground.Pointed(over, eye, over - eye)!.Value;
+            return new MapSpot(chunk, at - origin);
+        }
+
+        static string Read(JsonNode o)
+        {
+            o = o.DeepClone();
+            o["position"] = new JsonArray(0, 0, 0);
+            var key = (string)o["index"]!;
+            o["index"] = 0;
+            return key + System.Text.Json.JsonSerializer.Serialize(System.Text.Json.JsonSerializer.Deserialize<MapObject>(o, PluginJson.Options), PluginJson.Options);
+        }
+    }
+
+    // ---- Crossing --------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void OverAChunksEdgeEverythingFollows()
+    {
+        var s = New();
+        var (maren, says) = Maren(s);
+        var person = MapEdits.Person(s, new MapSpot(I08, new(97, -20.7f, 90)), maren, says);
+        var post = Id("aidyn:mapobject/0/I08/sample:post");
+        s.Edit("Name her", mod =>
+        {
+            mod.SetLua("maren.lua", $"local her = \"{person}\"\nlocal other = \"{person}_2\"\n");
+            mod.Change(I08, json => json["objects"]!.AsArray().Add(JsonNode.Parse($$"""{ "type": "teleporter", "index": "sample:door", "position": [50, -20, 50], "radius": 2, "label": "x", "arrival": "aidyn:mapobject/0/I08/443" }""")));
+        });
+        var before = s.GetText(I08);
+        var moved = Drag(s, person, Set(s).Origin(10, 8) + new Vector3(6, Ground(s, 10, 8, 6, 90), 90));
+        var (now, nowPost) = (Id("aidyn:mapobject/0/J08/sample:maren"), Id("aidyn:mapobject/0/J08/sample:post"));
+        Assert.Equal(new Dictionary<RecordId, RecordId> { [person] = now, [post] = nowPost }, moved.Now);
+        Assert.Equal("Move Maren", moved.Change.What);
+        var npc = Assert.IsType<NpcObject>(ChunkRecord.Find(s.Plugins, now));
+        Assert.Equal((nowPost, 6f, 90f), (npc.Home!.Value, npc.Position.X, npc.Position.Z));
+        Assert.Equal([nowPost], Assert.IsType<WanderNodeObject>(ChunkRecord.Find(s.Plugins, nowPost)).Next);
+        Assert.Null(ChunkRecord.Find(s.Plugins, person));
+        Assert.Equal($"local her = \"{now}\"\nlocal other = \"{person}_2\"\n", s.Mod!.Lua("maren.lua"));
+        IsFine(s);
+
+        Assert.Equal("Move Maren", s.Undo()!.What);
+        Assert.Equal(before, s.GetText(I08));
+        Assert.Null(ChunkRecord.Find(s.Plugins, now));
+        s.Redo();
+        // And back, where she's called what she was.
+        var back = Drag(s, now, Set(s).Origin(9, 8) + new Vector3(90, Ground(s, 9, 8, 90, 90), 90));
+        Assert.Equal(person, back.Now[now]);
+        IsFine(s);
+        Assert.DoesNotContain(J08, s.Changes.Select(c => c.Id));
+    }
+
+    private static float Ground(ModSession s, int row, int column, float x, float z) => new MapGround(s.Plugins, Set(s)).HeightsAt(Set(s).Origin(row, column) + new Vector3(x, 0, z)).Max();
+
+    [Fact]
+    public void WhatNamesItFromElsewhereFollowsToo()
+    {
+        var s = New();
+        var (door, arrival) = MapEdits.Door(s, new MapSpot(I08, new(17, -20.7f, 70)), new(19, -20.7f, 70), Vector3.UnitX);
+        IsFine(s);
+        // The point it leads to is cut and put down in another map set, and the door leads there.
+        var castle = s.Plugins.Get<MapSetRecord>(Id("aidyn:mapset/8"));
+        var moved = MapEdits.Move(s, new Dictionary<RecordId, MapPlace> { [arrival] = new(castle.Origin(3, 5) + new Vector3(20, 0, 20), 0, castle) });
+        Assert.Equal("aidyn:mapobject/8/C05/sample:arrival", moved.Now[arrival].ToString());
+        Assert.Equal(moved.Now[arrival], Assert.IsType<TeleporterObject>(ChunkRecord.Find(s.Plugins, door)).Arrival);
+        IsFine(s);
+    }
+
+    [Fact]
+    public void WhatWorksTogetherGoesTogetherOrNotAtAll()
+    {
+        var s = New();
+        var (maren, says) = Maren(s);
+        var one = MapEdits.Person(s, new MapSpot(I08, new(97, -20.7f, 90)), maren, says);
+        var other = MapEdits.Person(s, new MapSpot(I08, new(95, -20.7f, 77)), maren, says);
+        Assert.Equal("aidyn:mapobject/0/I08/sample:maren2", other.ToString());
+        new RecordForm(s, other).Link(new RecordForm(s, other).Part.Field("home"), Id("aidyn:mapobject/0/I08/sample:post"));
+        Assert.Equal([one], MapEdits.With(s.Plugins, one));
+        var why = MapEdits.Stays(s.Catalog, "sample", MapEdits.With(s.Plugins, one));
+        Assert.Contains("pick both", why);
+        var to = Set(s).Origin(10, 8) + new Vector3(6, -20, 77);
+        Assert.Equal(why, Assert.Throws<ModEditException>(() => MapEdits.Move(s, new Dictionary<RecordId, MapPlace> { [one] = new(to) })).Message);
+        RecordId[] all = [one, other, Id("aidyn:mapobject/0/I08/sample:post")];
+        Assert.Null(MapEdits.Stays(s.Catalog, "sample", all));
+        Assert.Equal(3, MapEdits.Move(s, all.ToDictionary(i => i, _ => new MapPlace(to))).Now.Count);
+        Assert.Equal("Move 3 things", s.Mod!.Undoable);
+        IsFine(s);
+    }
+
+    // ---- The base game's -------------------------------------------------------------------------------------------------
+
+    /// <summary>Moving one of the game's is a patch to its chunk, which putting it back leaves nothing of.</summary>
+    [Fact]
+    public void OneOfTheGamesIsMovedInItsChunkAndPutBack()
+    {
+        var s = New();
+        var chunk = s.Plugins.Get<ChunkRecord>(I08);
+        var id = chunk.ObjectId(chunk.Objects.OfType<PartyObject>().First(p => MapEdits.With(s.Plugins, chunk.ObjectId(p)).Count > 1));
+        var all = MapEdits.With(s.Plugins, id);
+        var was = At(s, id);
+        Assert.Contains("the base game's", MapEdits.Stays(s.Catalog, "sample", all));
+        MapEdits.Move(s, all.ToDictionary(i => i, i => new MapPlace(At(s, i) + new Vector3(2, 0, 1))));
+        Assert.Equal(was + new Vector3(2, 0, 1), At(s, id), (a, b) => Vector3.Distance(a, b) < 0.011f);
+        Assert.True(MapEdits.IsMoved(s, id));
+        IsFine(s);
+        Assert.Throws<ModEditException>(() => MapEdits.Move(s, all.ToDictionary(i => i, i => new MapPlace(At(s, i) + new Vector3(100, 0, 0)))));
+        MapEdits.PutBack(s, all);
+        Assert.False(MapEdits.IsMoved(s, id));
+        Assert.Null(s.ChangeTo(I08));
+    }
+
+    /// <summary>A chest is found by the cells of where it was, so one that's moved is found by its own place, and its look and its turn go with it.</summary>
+    [Fact]
+    public void AChestIsStillFoundOnceItsMoved()
+    {
+        var s = New();
+        var chunk = s.Plugins.ChunksIn(Overworld).First(c => c.Objects.OfType<ContainerObject>().Any(o => o.Cells is not null && o.Position is { X: > 20 and < 80, Z: > 20 and < 80 }));
+        var chest = chunk.Objects.OfType<ContainerObject>().First(o => o.Cells is not null && o.Position is { X: > 20 and < 80, Z: > 20 and < 80 });
+        var id = chunk.ObjectId(chest);
+        var all = MapEdits.With(s.Plugins, id);
+        Assert.Equal([id, chest.Link!.Value], all);
+        Assert.Equal(id, MapEdits.ThingOf(s.Plugins, chest.Link!.Value));
+        MapEdits.Move(s, all.ToDictionary(i => i, i => new MapPlace(At(s, i) + new Vector3(15, 0, 10), MathF.PI / 2)), "Turn");
+        var now = s.Plugins.Get<ChunkRecord>(chunk.Id);
+        Assert.Null(now.Object(id)!.Cells);
+        Assert.Contains(now.Object(id)!.Index, now.ListedAt(now.Object(id)!.Position));
+        var (a, b) = ((SceneObject)chunk.Object(chest.Link!.Value)!, (SceneObject)now.Object(chest.Link!.Value)!);
+        Assert.True(MathF.Abs(MathF.IEEERemainder(b.Rotation.Y - a.Rotation.Y - MathF.PI / 2, MathF.Tau)) < 1e-3f);
+        IsFine(s);
+        MapEdits.PutBack(s, all);
+        Assert.Null(s.ChangeTo(chunk.Id));
+    }
+
+    [Fact]
+    public void ATurnAboutTheVerticalIsThatWhateverTheRotation()
+    {
+        foreach (var rotation in new Vector3[] { new(0, 0.5f, 0), new(0.3f, -0.8f, 1.2f), new(-2, 1.1f, 0), new(MathF.PI, 0.4f, MathF.PI) })
+        {
+            var (a, b) = (Turned(MapEdits.Turned(rotation, 0.7f)), Turned(rotation) * Matrix4x4.CreateRotationY(0.7f));
+            foreach (var v in new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ })
+                Assert.True(Vector3.Distance(Vector3.Transform(v, a), Vector3.Transform(v, b)) < 1e-3f, $"{rotation}");
+        }
+
+        static Matrix4x4 Turned(Vector3 r) => Matrix4x4.CreateRotationX(r.X) * Matrix4x4.CreateRotationY(r.Y) * Matrix4x4.CreateRotationZ(r.Z);
+    }
+
+    // ---- Making, copying and taking out ----------------------------------------------------------------------------------
+
+    /// <summary>Whatever's put in is whole: the game takes it as it is, and it's all gone with one undo.</summary>
+    [Fact]
+    public void WhateverIsPutInIsWhole()
+    {
+        var s = New();
+        var (maren, _) = Maren(s);
+        var spot = new MapSpot(I08, new(17, -20.7f, 77));
+        var before = s.Changes.Count;
+        RecordId[] links = [Id("aidyn:sequence/0x0729"), Id("aidyn:script/0x0364")];
+        foreach (var make in new Func<RecordId>[]
+        {
+            () => MapEdits.Person(s, spot, maren, new LinkPick(Id("sample:script/new"), "New words")), () => MapEdits.Enemy(s, spot, Id("aidyn:entity/0x026E")), () => MapEdits.Container(s, spot, Id("aidyn:containerkind/7"), Id("aidyn:item/0x0700")),
+            () => MapEdits.Container(s, spot, Id("aidyn:containerkind/4")), () => MapEdits.Container(s, spot, Id("aidyn:containerkind/1"), s.Plugins.IdsOf(RecordTypes.Loot).First()), () => MapEdits.Scenery(s, spot, Id("aidyn:scene/0x0B5C")),
+            () => MapEdits.Scenery(s, spot, Id("aidyn:scene/0x0907")), () => MapEdits.Door(s, spot, spot.At + Vector3.UnitX, Vector3.UnitX).Door,
+            () => MapEdits.Other(s, spot, "light"), () => MapEdits.Other(s, spot, "sound", links[0]), () => MapEdits.Other(s, spot, "savePoint"), () => MapEdits.Other(s, spot, "tripwire", new LinkPick(Id("sample:flag/tripped"), "Tripped")),
+            () => MapEdits.Other(s, spot, "script", links[1]), () => MapEdits.Other(s, spot, "referencePoint"), () => MapEdits.Other(s, spot, "wanderNode"),
+        })
+        {
+            var id = make();
+            Assert.NotNull(ChunkRecord.Find(s.Plugins, id));
+            // A conversation with nothing said is the one thing left to do.
+            Assert.DoesNotContain(s.CheckRest().Report.Problems, p => p.Record.Type != RecordTypes.Script);
+            s.Undo();
+            Assert.Equal(before, s.Changes.Count);
+        }
+        Assert.Throws<ModEditException>(() => MapEdits.Other(s, spot, "sound"));
+    }
+
+    [Fact]
+    public void ACopyIsOneOfItsOwn()
+    {
+        var s = New();
+        var chest = MapEdits.Container(s, new MapSpot(I08, new(17, -20.7f, 77)), Id("aidyn:containerkind/0"), Id("aidyn:item/0x0700"));
+        var at = At(s, chest) + new Vector3(3, 0, 0);
+        var copies = MapEdits.Paste(s, MapEdits.Copy(s, [chest]), Set(s), at, "Copy");
+        Assert.Equal(["sample:chest2", "sample:chest_look2"], copies.Select(ChunkRecord.KeyOf));
+        var (a, b) = ((ContainerObject)ChunkRecord.Find(s.Plugins, chest)!, (ContainerObject)ChunkRecord.Find(s.Plugins, copies[0])!);
+        Assert.Equal(copies[1], b.Link);
+        Assert.Equal(copies[0], ChunkRecord.Find(s.Plugins, copies[1])!.Link);
+        Assert.NotEqual(a.Opened, b.Opened);
+        Assert.True(s.Plugins.Contains(b.Opened!.Value));
+        IsFine(s);
+        // One of the game's people, whose home is others' too, into another chunk.
+        var chunk = s.Plugins.ChunksIn(Overworld).First(c => c.Objects.OfType<EncounterObject>().Any(p => MapEdits.With(s.Plugins, c.ObjectId(p)).Count == 1 && p.Used is not null));
+        var enemy = chunk.Objects.OfType<EncounterObject>().First(p => MapEdits.With(s.Plugins, chunk.ObjectId(p)).Count == 1 && p.Used is not null);
+        copies = MapEdits.Paste(s, MapEdits.Copy(s, [chunk.ObjectId(enemy)]), Set(s), at);
+        var copy = (EncounterObject)ChunkRecord.Find(s.Plugins, copies[0])!;
+        Assert.Equal(copies[1], copy.Home);
+        Assert.NotEqual(enemy.Used!.Flag, copy.Used!.Flag);
+        IsFine(s);
+    }
+
+    [Fact]
+    public void TakingOutTakesWhatWentWithItAndSaysWhatNamesIt()
+    {
+        var s = New();
+        var before = s.Changes.Count;
+        var chest = MapEdits.Container(s, new MapSpot(I08, new(17, -20.7f, 77)), Id("aidyn:containerkind/0"));
+        Assert.Empty(MapEdits.Remove(s, [chest]));
+        Assert.Equal(before, s.Changes.Count);
+        var (door, arrival) = MapEdits.Door(s, new MapSpot(I08, new(17, -20.7f, 77)), new(20, -20.7f, 77), Vector3.UnitX);
+        Assert.Equal([I08], MapEdits.Remove(s, [arrival]));
+        s.Undo();
+        Assert.Empty(MapEdits.Remove(s, [door, arrival]));
+        Assert.Equal(before, s.Changes.Count);
+    }
+}
