@@ -13,17 +13,18 @@ internal sealed class RecordPicks(Func<RecordForm> form, Func<RecordId, Texture2
 {
     /// <summary>Asks which kind something is to be, then for the link it can't be without, where it has one.</summary>
     /// <param name="isOffered">Which kinds are offered, or null for all that can go there.</param>
-    public void Kind(FieldType type, Control under, string? current, Action<string, LinkPick?> then, Func<string, bool>? isOffered = null)
+    /// <param name="first">Those to have before the others for its link: the likeliest.</param>
+    public void Kind(FieldType type, Control under, string? current, Action<string, LinkPick?> then, Func<string, bool>? isOffered = null, IReadOnlyList<RecordId>? first = null)
     {
         var items = form().KindsFor(type).Where(k => isOffered?.Invoke(k.Value) != false).Select(k => new PickItem(k.Value, k.Label, k.Description ?? "")).ToList();
-        Offer(new PickOffer("What kind", text => WordEditor.Match(items, text), kind => WithLink(type, kind, under, (k, link) => then(k!, link))) { Current = current }, under, "");
+        Offer(new PickOffer("What kind", text => WordEditor.Match(items, text), kind => WithLink(type, kind, under, (k, link) => then(k!, link), first)) { Current = current }, under, "");
     }
 
     /// <summary>Asks for the link that something can't be without, where it has one.</summary>
-    public void WithLink(FieldType type, string? kind, Control under, Action<string?, LinkPick?> then)
+    public void WithLink(FieldType type, string? kind, Control under, Action<string?, LinkPick?> then, IReadOnlyList<RecordId>? first = null)
     {
         if (type.Kind == FieldKind.Object && FormEdits.AsksFirst(type, kind) is { Targets: { } targets })
-            Link(targets, under, pick => then(kind, pick), "", null, null);
+            Link(targets, under, pick => then(kind, pick), "", null, null, first: first);
         else
             then(kind, null);
     }

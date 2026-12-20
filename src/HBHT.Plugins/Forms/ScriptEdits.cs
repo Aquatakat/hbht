@@ -397,7 +397,7 @@ public static class ScriptEdits
             return [];
         if (card.Head == step && card.Hang == ScriptHang.Beside && card.Under!.Tail.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case)
             return graph.Only(key);
-        return step.Kind == ScriptNodeKind.Line ? [step] : [step, .. card.Hung.Where(h => h.Hang == ScriptHang.Beside).SelectMany(h => graph.Only(h.Head.Key))];
+        return step.Kind == ScriptNodeKind.Line ? [step] : [step, .. card.Hung.Where(h => h is { Hang: ScriptHang.Beside, IsShared: false }).SelectMany(h => graph.Only(h.Head.Key))];
     }
 
     /// <summary>Takes a node out, with what <see cref="Going"/> says goes with it, and has what led to it lead on. Returns the key of the node to go on from, or null for none.</summary>

@@ -856,6 +856,8 @@ public partial class FormView : VBoxContainer
     {
         _now!.Rows.Open(path);
         GoTo(path);
+        if (AskRest(path))
+            return;
         var at = _rows.ToList().FindIndex(r => r.Kind == FormRowKind.Nest && r.Field.Path.Equals(path));
         for (var i = at + 1; at >= 0 && i < _rows.Count && _rows[i].Field.Path.IsIn(path); i++)
         {
@@ -863,6 +865,25 @@ public partial class FormView : VBoxContainer
             if (_rows[i].Kind is FormRowKind.Value or FormRowKind.Compact && !Form.IsKey(_rows[i].Field.Path) && Focus(i, 1))
                 break;
         }
+    }
+
+    /// <summary>
+    /// Asks for each link that something just made can't be without and hasn't yet, one after another, as an animation is of someone and one of theirs: until it has them the game can't read what it's in.
+    /// Returns false where it lacks none.
+    /// </summary>
+    /// <param name="then">What's done once the last is picked.</param>
+    public bool AskRest(FieldPath path, Action? then = null)
+    {
+        if (_now is null || Form.At(path) is not { } made || Form.In(made).FirstOrDefault(f => f.IsMissing && f.Type?.Kind == FieldKind.Link) is not { } lacks)
+            return false;
+        GoTo(lacks.Path);
+        PickLink(Form.TargetsAt(lacks), Focused ?? this, pick =>
+        {
+            Link(lacks, pick);
+            if (!AskRest(path, then))
+                then?.Invoke();
+        }, "", null, null);
+        return true;
     }
 
     /// <summary>Adds to a list or a map, once what's added is picked where there's something to pick.</summary>

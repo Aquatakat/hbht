@@ -16,7 +16,8 @@ public static class PreviewKinds
         RecordTypes.MapSet when state.Plugins.TryGet<MapSetRecord>(id) is not null => Map,
         RecordTypes.Chunk when ChunkPlace.Of(state.Plugins, id) is not null => Map,
         RecordTypes.MapObject when ChunkPlace.Of(state.Plugins, ChunkRecord.ChunkOf(id)) is not null => Map,
-        RecordTypes.Script when state.Plugins.TryGet<ScriptRecord>(id) is not null => Script,
+        // One that the game can't read yet, as while a step of it is half made, is there to be written all the same.
+        RecordTypes.Script when state.Plugins.GetJson(id) is not null => Script,
         RecordTypes.Actor when ModelPage.SceneOf(state.Plugins, id) is not null => Model,
         _ when state.Catalog.Find(id)?.Asset("glb") is not null => Model,
         _ => Panel,

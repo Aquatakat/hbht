@@ -202,10 +202,12 @@ public sealed partial class ModCommandTests(CommandPlugins plugins) : IClassFixt
         Assert.Contains("// Elemental", Does("show", "aidyn:spell/0x0303"), StringComparison.Ordinal);
         Assert.Equal("7.5", Does("show", "aidyn:mapobject/0/I08/20", "radius").Trim());
         // A long one is told in words, and a whole one is JSON that reads.
-        var long_ = Does("show", "aidyn:chunk/0/I08");
+        // From a mod of its own, as with none the mods that other tests made beside it are in it too.
+        New("looks");
+        var long_ = Does("show", "aidyn:chunk/0/I08", "-m", "looks");
         Assert.Contains("objects, 470 of them:", long_, StringComparison.Ordinal);
         Assert.True(long_.Length < 15_000, $"{long_.Length}");
-        Assert.Equal(470, JsonNode.Parse(Does("show", "aidyn:chunk/0/I08", "--all", "--plain"))!["objects"]!.AsArray().Count);
+        Assert.Equal(470, JsonNode.Parse(Does("show", "aidyn:chunk/0/I08", "--all", "--plain", "-m", "looks"))!["objects"]!.AsArray().Count);
         Assert.Contains("flag.set ", Does("fields", "trigger", "do"), StringComparison.Ordinal);
         Assert.DoesNotContain("camera.cutTo", Does("fields", "trigger", "do"), StringComparison.Ordinal);
         Assert.Contains("the ID of a flag, needed", Does("fields", "script", "nodes", "effect", "flag.set"), StringComparison.Ordinal);

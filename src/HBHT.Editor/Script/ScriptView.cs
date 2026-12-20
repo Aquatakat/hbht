@@ -672,21 +672,25 @@ public partial class ScriptView : VBoxContainer
             return;
         _picks.Kind(Conditions, Under(at), null, (kind, link) =>
         {
-            string? holds = null;
-            if (Try(() => holds = _form!.AddTest(at, kind, link).Holds))
-                Write(holds!);
-        }, OpWords.IsQuestion);
+            (string Test, string Holds) made = default;
+            if (Try(() => (made = _form!.AddTest(at, kind, link)).Holds) && !AskRest(made.Test!, "condition", () => Write(made.Holds!)))
+                Write(made.Holds!);
+        }, OpWords.IsQuestion, Likely(at));
     }
 
     private void GoByNumber()
     {
         if (!CanChange() || Leave() is null || Here is not { } at)
             return;
-        _picks.Kind(Conditions, Under(at), null, (kind, link) => Try(() =>
+        _picks.Kind(Conditions, Under(at), null, (kind, link) =>
         {
-            _form!.TurnToCase(at, kind, link);
-            return at;
-        }), kind => !OpWords.IsQuestion(kind));
+            if (Try(() =>
+            {
+                _form!.TurnToCase(at, kind, link);
+                return at;
+            }))
+                AskRest(at, "condition");
+        }, kind => !OpWords.IsQuestion(kind), Likely(at));
     }
 
     private void AddEffect()
@@ -696,14 +700,25 @@ public partial class ScriptView : VBoxContainer
         _picks.Kind(Effects, Under(at), null, (kind, link) =>
         {
             string? does = null;
-            if (!Try(() => does = _form!.AddEffect(at, kind, link)))
+            if (!Try(() => does = _form!.AddEffect(at, kind, link)) || AskRest(does!, "effect", _canvas.GrabFocus))
                 return;
             // What more there is to say of it, such as how much gold, is beside it.
             if (_form!.Graph[does!]?.Effect is { } op && FieldType.PropertiesOf(Effects.ConcreteOf(op)).FirstOrDefault(p => op[p.Name] is null && FieldType.Of(p).Kind is not FieldKind.Switch) is { } more)
                 Focus(does!, $"effect.{more.Name}");
             else
                 _canvas.GrabFocus();
-        });
+        }, first: Likely(at));
+    }
+
+    /// <summary>Who's likeliest to be who something's about: whoever speaks there, then the others in the talk.</summary>
+    private IReadOnlyList<RecordId> Likely(string key) => [.. new[] { _graph![key]?.Speaker }.Concat(_graph.Speakers).Distinct().Select(s => s is not null && RecordId.TryParse(s, out var id) ? id : (RecordId?)null).OfType<RecordId>()];
+
+    /// <summary>Asks for what else an op just made can't be without, in its form beside. Returns false where that's nothing.</summary>
+    private bool AskRest(string key, string field, Action? then = null)
+    {
+        Choose(key, brings: false);
+        _tabs.CurrentTab = 0;
+        return _line.AskRest(ScriptForm.PathOf(key).Field(field), then);
     }
 
     private void TakeOut()

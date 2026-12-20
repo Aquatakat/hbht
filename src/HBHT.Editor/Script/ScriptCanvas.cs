@@ -378,7 +378,12 @@ public partial class ScriptCanvas : Control
         {
             if (_layout!.Lined.TryGetValue(exit, out var shown))
             {
-                yield return (exit.Slot, view.At + (shown == WayShown.Round ? new Vector2(0, view.Size.Height - 14) : new Vector2(22, view.Size.Height)));
+                yield return (exit.Slot, view.At + shown switch
+                {
+                    WayShown.Round => new Vector2(0, view.Size.Height - 14),
+                    WayShown.Across => new Vector2(ScriptCards.Width, view.Size.Port),
+                    _ => new Vector2(22, view.Size.Height),
+                });
             }
             else if (!card.Leads(exit))
             {

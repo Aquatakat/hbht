@@ -25,7 +25,7 @@ public readonly record struct CardPlace(int Column, float X, float Y, float Heig
 /// <summary>How a way from a card to another is shown.</summary>
 public enum WayShown
 {
-    /// <summary>A line to the card beside it.</summary>
+    /// <summary>A line to the card beside it, or up to the one beside a test above, where this one goes there too.</summary>
     Across,
     /// <summary>A line straight down to the card under it.</summary>
     Down,
@@ -145,6 +145,10 @@ public sealed class ScriptLayout
         if (_lined is not null)
             return _lined.GetValueOrDefault(exit, WayShown.Named);
         var (a, b) = (this[from], this[to]);
+        // Tests one under another that go to the same card share the line to it, with nothing of their own between.
+        if (to.Head.Key == exit.To && to.IsShared && b.Column == a.Column + 1 && b.Y <= a.Y && a.Y - b.Y <= Gaps.Near
+            && !_places.Any(p => p.Column == b.Column && p.Y > b.Y && p.Y < a.Bottom))
+            return WayShown.Across;
         // Into the middle of a card, or back up, or far, a line would only be in the way.
         if (to.Head.Key != exit.To || b.Y + Gaps.Head < a.Bottom || b.Y - a.Bottom > Gaps.Near || from.Tail.Kind != Records.ScriptNodeKind.Line)
             return WayShown.Named;

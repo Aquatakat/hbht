@@ -106,6 +106,9 @@ public sealed class ScriptCard(IReadOnlyList<ScriptStep> steps)
     /// <summary>Whether an exit is the way to a card that's hung from this one, so that the layout shows it going there.</summary>
     public bool Leads(ScriptExit exit) => Hung.Any(h => h.Slot == exit.Slot);
 
+    /// <summary>Whether it's beside a test that isn't the only one to go there: others after it do, where they hold, and nothing else does.</summary>
+    public bool IsShared { get; internal set; }
+
     /// <summary>Whether it's one of the choices of the menu it's beside.</summary>
     public bool IsChoice => Hang == ScriptHang.Beside && Under?.Tail.Kind == ScriptNodeKind.Menu;
 }
@@ -305,9 +308,14 @@ public sealed class ScriptGraph
                 var slot = Enumerable.Range(0, links.Count).FirstOrDefault(l => links[l] == card.Head.Key, -1);
                 card.Slot = slot < 0 ? null : slot;
                 card.Hang = slot < 0 || under.Tail.Kind == ScriptNodeKind.Line || under.Tail.Kind == ScriptNodeKind.If && slot == 1 ? ScriptHang.Below : ScriptHang.Beside;
-                // A test may go straight to where its other way comes to by itself, which is after it, below.
+                // A test may go straight to where its other way comes to by itself, which is after it, below. But not where the only ways there are tests that hold, one after another: nothing goes on
+                // into it, so it's an aside of the first.
                 if (card.Hang == ScriptHang.Beside && under.Tail.Kind == ScriptNodeKind.If && links.Count > 1 && links[1] != card.Head.Key && LeadsTo(links[1], card, under))
-                    (card.Hang, card.Slot) = (ScriptHang.Below, null);
+                {
+                    card.IsShared = Into(card.Head.Key).All(f => f.Slot == 0 && this[f.From]!.Kind == ScriptNodeKind.If);
+                    if (!card.IsShared)
+                        (card.Hang, card.Slot) = (ScriptHang.Below, null);
+                }
             }
 
             void Walk(ScriptCard card)

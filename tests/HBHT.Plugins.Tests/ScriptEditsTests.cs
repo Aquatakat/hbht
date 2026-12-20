@@ -220,4 +220,35 @@ public sealed class ScriptEditsTests
         Assert.Equal([WayShown.Across, WayShown.Round, WayShown.Round, WayShown.Named],
             new[] { "0", "4", "5", "6" }.Select(k => layout.Shown(graph.CardOf(k)!, graph.CardOf(k)!.Exits[0])));
     }
+
+    /// <summary>A goodbye that two tests go to where they hold, and nothing else does, is beside the first, with a line from each, not left over at the end. Either test goes without it.</summary>
+    [Fact]
+    public void WhatOnlyTestsGoToIsBesideThem()
+    {
+        static string If(int index, string flag, int so, int otherwise) =>
+            $$"""{ "index": {{index}}, "kind": "If", "condition": { "op": "check.flag", "flag": "mine:flag/{{flag}}" }, "links": [{{so}}, {{otherwise}}] }""";
+        JsonObject Talk() => Script(If(0, "talewok", 5, 1), If(1, "saiid", 5, 2), Line(2, "Well who have we here?", To(3)), Line(3, "Where could you fish?", To(4, 6), "Menu"), Line(4, "By Talewok.", End),
+            Line(5, "I'm heading out soon, thanks again.", End), Line(6, "I don't know.", End));
+        var graph = new ScriptGraph(Talk());
+        var layout = ScriptLayout.Of(graph, (_, _) => new CardSize(40, 20));
+        CardPlace At(string key) => layout[graph.CardOf(key)!];
+        Assert.Equal((1, At("0").Y + 2), (At("5").Column, At("5").Y));
+        Assert.Equal([WayShown.Across, WayShown.Across], new[] { "0", "1" }.Select(k => layout.Shown(graph.CardOf(k)!, graph.CardOf(k)!.Exits[0])));
+        Assert.True(At("0").Bottom < At("1").Y && At("1").Bottom < At("2").Y);
+
+        foreach (var test in new[] { "0", "1" })
+        {
+            var script = Talk();
+            ScriptEdits.Remove(script, test);
+            var left = new ScriptGraph(script);
+            Assert.Equal("I'm heading out soon, thanks again.", left["5"]!.Text);
+            Assert.All(left.Cards, c => Assert.True(c.IsReached));
+        }
+
+        // Where a line goes on into it, it's where the talk comes together, and below.
+        var joined = Talk();
+        ScriptEdits.Go(joined, "4", 0, "5");
+        var below = new ScriptGraph(joined);
+        Assert.Equal((ScriptHang.Below, false), (below.CardOf("5")!.Hang, below.CardOf("5")!.IsShared));
+    }
 }
