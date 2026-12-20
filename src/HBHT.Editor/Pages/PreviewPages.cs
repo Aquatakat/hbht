@@ -45,7 +45,7 @@ public partial class ModelPage : RecordPage
             var actor = plugins.TryGet<ActorRecord>(id);
             var initial = actor?.InitialState ?? 0;
             return (of.Path, actor?.StateAt(initial) is { } state ? SceneNames.Animation(state.Animation) : null,
-                $"Scene {of.Scene.Key}, in its initial state ({initial})." + (plugins.GetJson(id)!["head"] is not null ? " Its head isn't drawn here yet." : ""),
+                $"Scene {of.Scene.Key}, in its initial state ({initial}).",
                 actor, actor?.Scene ?? of.Scene);
         });
         var glb = await File.ReadAllBytesAsync(path);

@@ -172,13 +172,8 @@ public sealed class Models(PluginSet plugins) : IDisposable
             return null;
         if (actor.Head is { } head && Instantiate(head.Scene) is { } headNode)
         {
-            // The original aligns the head with the locator but keeps it upright, and turns it
-            // toward things the player could use. Parenting it follows the neck, which is close.
-            var locatorName = SceneNames.Locator(head.Locator);
-            if (Nodes.FindAll<Node3D>(node).FirstOrDefault(n => n.Name == locatorName) is { } locator)
-                locator.AddChild(headNode);
-            else
-                GD.PushWarning($"{actor.Scene} has no {locatorName} for its head.");
+            if (!PutHead(node, head, headNode))
+                GD.PushWarning($"{actor.Scene} has no {SceneNames.Locator(head.Locator)} for its head.");
         }
         N64Material.SetLighting(node, lighting);
         var animator = motion is not null
@@ -192,6 +187,25 @@ public sealed class Models(PluginSet plugins) : IDisposable
                 animator.Particles = Particles?.For(actor, node);
         }
         return (node, animator);
+    }
+
+    /// <summary>
+    /// Puts an actor's head on its body, at the head's locator. Returns false, and frees the head, where the body has no such locator.
+    /// </summary>
+    /// <remarks>
+    /// The original aligns the head with the locator but keeps it upright, and turns it toward things the player could use. Parenting it
+    /// follows the neck, which is close.
+    /// </remarks>
+    public static bool PutHead(Node3D body, ActorHead head, Node3D headNode)
+    {
+        var name = SceneNames.Locator(head.Locator);
+        if (Nodes.FindAll<Node3D>(body).FirstOrDefault(n => n.Name == name) is not { } locator)
+        {
+            headNode.Free();
+            return false;
+        }
+        locator.AddChild(headNode);
+        return true;
     }
 
     /// <summary>The asset's glTF, for what Godot's importer doesn't keep, such as node extras.</summary>

@@ -294,7 +294,7 @@ public partial class PickList : PopupPanel
         if (glb is null)
             _model.Clear();
         else
-            _model.Show(glb, animation, null, null, chosen!.Value.Type == RecordTypes.Scene ? chosen : null);
+            _model.Show(glb, animation, null, null, chosen!.Value.Type == RecordTypes.Scene ? chosen : null, head: actor?.Head);
 
         (string?, string?, ActorRecord?) Actor(RecordId id) => ModelPage.SceneOf(plugins, id) is not { } of ? (null, null, null)
             : plugins.TryGet<ActorRecord>(id) is { } actor && actor.StateAt(actor.InitialState) is { } state ? (of.Path, SceneNames.Animation(state.Animation), actor) : (of.Path, null, null);

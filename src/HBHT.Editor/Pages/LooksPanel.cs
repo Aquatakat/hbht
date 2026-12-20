@@ -48,7 +48,7 @@ public partial class LooksPanel : Control
         }
         var of = actor is { } id ? ModelPage.SceneOf(plugins, id) : null;
         var record = actor is { } a ? plugins.TryGet<ActorRecord>(a) : null;
-        var now = $"{actor} {of?.Path} {record?.InitialState}";
+        var now = $"{actor} {of?.Path} {record?.InitialState} {record?.Head}";
         if (now == _shown)
             return;
         _shown = now;
@@ -59,6 +59,12 @@ public partial class LooksPanel : Control
     private async Task LoadAsync(PluginSet plugins, string? path, ActorRecord? actor, int asked)
     {
         var glb = path is null ? null : await File.ReadAllBytesAsync(path);
+        // The page may be filled before its panels are put on it, and a model is framed by where its nodes are, which they aren't anywhere until then.
+        while (IsInstanceValid(this) && asked == _asked && !IsInsideTree())
+        {
+            await ToSignal(this, SignalName.TreeEntered);
+            await ToSignal(Engine.GetMainLoop(), SceneTree.SignalName.ProcessFrame);
+        }
         if (asked != _asked || !IsInstanceValid(this))
             return;
         _model.Plugins = plugins;
@@ -66,7 +72,7 @@ public partial class LooksPanel : Control
             _model.Clear();
         else
         {
-            _model.Show(glb, actor?.StateAt(actor.InitialState) is { } state ? SceneNames.Animation(state.Animation) : null, null);
+            _model.Show(glb, actor?.StateAt(actor.InitialState) is { } state ? SceneNames.Animation(state.Animation) : null, null, head: actor?.Head);
             // A little to one side, to turn past face on.
             _model.TurnTo(-0.5f);
         }

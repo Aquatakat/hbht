@@ -42,7 +42,7 @@ public partial class ModelView : VBoxContainer
 
     // An actor's: its record, the root transform and its pivot, and the animator while driving.
     private ActorRecord? _actor;
-    private GlbScene? _glb;
+    private GlbScene? _glb, _headGlb;
     private Node3D? _root;
     private Vector3 _pivot, _motion;
     private ActorAnimator? _animator;
@@ -173,7 +173,8 @@ public partial class ModelView : VBoxContainer
         _particles?.Head.Clear();
         _root = null;
         _glb?.Dispose();
-        _glb = null;
+        _headGlb?.Dispose();
+        (_glb, _headGlb) = (null, null);
         _markers.Clear();
         _ground?.QueueFree();
         _ground = null;
@@ -195,12 +196,13 @@ public partial class ModelView : VBoxContainer
     /// <param name="actor">The actor whose scene this is, to show its states and drive it.</param>
     /// <param name="asset">The scene the binary is, whose emitters are marked.</param>
     /// <param name="followsEdit">Whether it's what's shown already, after an edit, so the view stays where it is.</param>
-    public void Show(byte[] glb, string? animation, string? note, ActorRecord? actor = null, HBHT.Plugins.RecordId? asset = null, bool followsEdit = false)
+    /// <param name="head">The head to put on it, the actor's where it has one (Alaron's is a scene of its own).</param>
+    public void Show(byte[] glb, string? animation, string? note, ActorRecord? actor = null, HBHT.Plugins.RecordId? asset = null, bool followsEdit = false, ActorHead? head = null)
     {
         followsEdit &= _content is not null;
         var from = _orbit.From;
         from.Target -= _motion;
-        ShowAfresh(glb, animation, note, actor, asset);
+        ShowAfresh(glb, animation, note, actor, asset, head ?? actor?.Head);
         if (followsEdit)
         {
             _orbit.From = from;
@@ -208,7 +210,7 @@ public partial class ModelView : VBoxContainer
         }
     }
 
-    private void ShowAfresh(byte[] glb, string? animation, string? note, ActorRecord? actor, HBHT.Plugins.RecordId? asset)
+    private void ShowAfresh(byte[] glb, string? animation, string? note, ActorRecord? actor, HBHT.Plugins.RecordId? asset, ActorHead? head)
     {
         Clear();
         Note(note ?? "");
@@ -231,6 +233,8 @@ public partial class ModelView : VBoxContainer
         }
         _content = scene;
         _glb = file;
+        if (head is not null)
+            PutHead(scene, head);
         _viewport.AddChild(scene);
         // Billboards are turned to the camera in world space, whatever their parents do (Models.Load does the same).
         _facings = Billboards.Facings(scene);
@@ -285,6 +289,23 @@ public partial class ModelView : VBoxContainer
             _ground = Ground(radius);
             _viewport.AddChild(_ground);
             ShowFrame();
+        }
+    }
+
+    private void PutHead(Node3D body, ActorHead head)
+    {
+        if (_plugins?.FindAsset(head.Scene, "glb") is not { } path)
+            return;
+        try
+        {
+            _headGlb = GlbScene.Parse(File.ReadAllBytes(path));
+            if (GlbFile.Load(_headGlb, out _) is { } node)
+                Models.PutHead(body, head, node);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            // The body is still worth seeing, and the head's own page says what's wrong with it.
+            GD.PushWarning($"{head.Scene} can't be shown as a head: {e.Message}");
         }
     }
 
