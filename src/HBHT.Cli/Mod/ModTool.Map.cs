@@ -48,6 +48,9 @@ internal sealed partial class ModTool
         return new Spot(mapSet, mapSet.Origin(chunk.Row, chunk.Column) + new Vector3(numbers[0], numbers.Count == 3 ? numbers[1] : 0, numbers[^1]), numbers.Count == 3, null);
     }
 
+    private static bool IsNumbers(string text) => text.Contains(',', StringComparison.Ordinal)
+        && text.Trim('[', ']', '(', ')').Split(',').All(n => float.TryParse(n, NumberStyles.Float, CultureInfo.InvariantCulture, out _));
+
     /// <summary>A chunk by less than its ID: the Overworld's by its name, another map set's by its number too.</summary>
     private static RecordId ShortChunk(string text) => RecordId.TryParse($"{RecordId.BaseNamespace}:{RecordTypes.Chunk}/{(text.Contains('/', StringComparison.Ordinal) ? text : "0/" + text)}", out var id) ? id
         : throw new ModEditException($"{text} isn't a chunk, such as I08, 8/C05 or aidyn:chunk/8/C05.");
@@ -150,7 +153,12 @@ internal sealed partial class ModTool
 
     private void WalkWay(ModArgs args)
     {
-        var (from, to) = (PlaceOf(args), PlaceOf(args));
+        var text = args.Need("a place, such as I08 17,77");
+        var from = PlaceOf(text, args);
+        // A second place that's numbers alone is in the first's chunk.
+        var second = args.Need("where to, such as I08 27,87, or 27,87 in the same chunk");
+        var chunk = from.Object is { } of ? ChunkRecord.ChunkOf(of).ToString() : text.Split(' ')[0];
+        var to = PlaceOf(IsNumbers(second) ? $"{chunk} {second}" : second, args);
         if (from.Set.Id != to.Set.Id)
             throw new ModEditException($"{from.Set.Label} and {to.Set.Label} are two map sets, with a door or a road between them: near --type teleporter finds one.");
         var ground = Ground(from.Set);

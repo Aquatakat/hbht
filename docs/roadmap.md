@@ -32,7 +32,7 @@ Agreed with the user Dec 19, 2026. What every slice holds to is in [the editor's
 | **E2 The workspace** | Records open in tabs that split side by side and tear off into windows of their own, and come back with the mod. A tab out of sight costs nothing. Panels for what the mod changes, each record and field with its way back, and for its problems ([the workspace](systems/editor.md#the-workspace)) | Done Dec 19, 2026 |
 | **E3 Forms** | A form for any record and map object, made from its type: fields by their meaning, what isn't set named at the end of each section, links picked, opened or made from the field, ops and effects in words, and new records by name ([the form](systems/editor.md#the-form)). A test makes the sample's records but its chunks, script and Lua by the form's gestures alone | Done Dec 19, 2026 |
 | **E3b Pages** | An entity laid out as a character sheet, with their model and what hangs on them, a shop as a table with what it asks and pays, and the mod's name, version and dependencies. A change or a problem opens its field ([pages of their own](systems/editor.md#pages-of-their-own)) | Done Dec 19, 2026 |
-| **E4 Tools for an AI** | `hbht mod`: make a mod, and find, show, change, check and screenshot records, with what a person reads off the screen as a question to ask, such as the ground's height at a point. An AI can write the JSON itself too. The editor watches the mod's folder, and a change from outside arrives as a step that undoes; where the same file has unsaved edits, it asks | |
+| **E4 Tools for an AI** | `hbht-cli mod`, over the editor's session and form: find, show, change and check records, many edits as one, questions of the map (the ground, what's near, whether he can walk there), conversations played as text, and pictures. `mod help` prints [the guide](modding-by-command.md) an AI starts from. The editor follows files changed outside as they change, as steps that undo. The packages carry it ([releases](systems/releases.md#the-command-line)) | Done Dec 19, 2026 |
 | **E5 Placing on the map** | Place and drag objects along the ground, up and down slopes, set down by the game's own collision (`Body.SetDown`). Npcs and encounters stand at their starting places, with how far they wander shown. What goes together is made together, in one step: an npc and its home node, a chest and its look. A mod's object can cross into another chunk, which changes its ID, so the mod's links to it follow; a base object stays in its chunk | |
 | **E6 Conversations** | The script graph, edited. Cards are laid out by the editor and flow again as they change; nobody drags one. Text is typed in the card, Enter adds the next line, and a link is dragged from card to card. The minimap stays in its corner. The riskiest slice: an early version goes to the user before it's polished. Scripts reach 244 nodes, with nine in ten at 87 or fewer | |
 | **E7 Lua** | A page for a mod's Lua files on Godot's `CodeEdit`, which highlights and shows completions. Mistakes come from Lua-CSharp's own parser, and completions from the API's ops and the mod's records. No other dependency | |
@@ -70,6 +70,11 @@ Beside them, when it's needed: renaming a record of the mod's own, with what nam
   - A body made by picking a model starts with no radius or height, so a copy is the way to a working character.
   - Alaron is said to train, as the import names him in the op of trainers no npc is found for.
   - A mod installed while another is open can't be made a dependency until that one is opened again.
+- **The command line for mods** (Dec 19, 2026, [editor](systems/editor.md#the-command-line-for-mods)) left these:
+  - No package has been made whole with `hbht-cli` in it, and Linux is untried.
+  - A trigger's Lua can't be tried by itself: something that fires an event over a game would do.
+  - `check` says nothing of a thing placed in the air or out of reach. `ground` and `walk` do, if asked.
+  - A record tells of its first unreadable field alone, so an AI finds a new record's missing fields one check at a time.
 - **The quest atlas** ([editor](systems/editor.md)): the world map pieces', the minimaps' and the camping record's flags aren't in it, nor an edge from a trigger to the script or cinematic it's about, and a disabled trigger isn't shown at all.
 - **Writing a mod's files** ([mod writer](systems/mod-writer.md#whats-left-out)): renaming a record, moving one to another file and a mod's assets aren't done. Moving an element within someone else's plain list writes the whole list, so other mods' edits to it can be lost.
 - **A broken mod in the editor** ([plugins](systems/plugins.md#when-a-mod-is-broken)): each record tells of its first unreadable field alone, so fixing one can bring up the next. With no mod open, a change on disk shows only once the plugins folder is picked again.
@@ -116,9 +121,9 @@ Each track ended with an exporter to an open format and a viewer in the editor.
 | **1B Animation** | Borg6 tracks, Borg7 actors, Borg5 particles | Done Sep 27, 2026 |
 | **1C Maps** | Map sets' chunks, Borg9 collision and map objects | Done Sep 27, 2026 |
 | **1D Audio** | Borg11 samples, Borg12 sequences, the audiokey table ([audio](systems/audio.md)) | Done Oct 10, 2026 |
-| **1E Quest atlas** | Borg13 scripts, the flag network, flag cross-references, journal links (`hbht flag <n>`, the editor's Atlas tab) | Done |
+| **1E Quest atlas** | Borg13 scripts, the flag network, flag cross-references, journal links (`hbht-cli flag <n>`, the editor's Atlas tab) | Done |
 | **1F Text & UI assets** | String tables, fonts, portraits, menu images | Done |
-| **1G Saves** | The original's Controller Pak saves (`hbht save from-pak`, [saves](systems/saves.md#the-originals-save)); no button for it, the user's choice | Done Oct 2026 |
+| **1G Saves** | The original's Controller Pak saves (`hbht-cli save from-pak`, [saves](systems/saves.md#the-originals-save)); no button for it, the user's choice | Done Oct 2026 |
 | **1H Hardcoded content** | Every piece of content in code, each given an [ADR 0008](adr/0008-content-logic-layers.md) layer ([code-tables](formats/code-tables.md)) | Done Oct 19, 2026; its log closed Dec 13, 2026 |
 
 ### Phase 2: Rules core (headless, test-driven)
@@ -156,7 +161,7 @@ Done Dec 11, 2026, on the user's word: their own playthrough end to end, and the
 
 #### The playthrough bot
 
-Done Nov 14, 2026. `hbht playthrough` plays the game headless from a start to a goal, the ending among them, and `cover` sets every flag reachable over a tree of saves. How it's built and what it found are in [playthrough](systems/playthrough.md).
+Done Nov 14, 2026. `hbht-cli playthrough` plays the game headless from a start to a goal, the ending among them, and `cover` sets every flag reachable over a tree of saves. How it's built and what it found are in [playthrough](systems/playthrough.md).
 
 ### Phase 5: Mod system and tools
 
@@ -180,7 +185,7 @@ Done:
 - **The data format audit** (Dec 14, 2026, importer 109): every record type gone over as one format ([plugins](systems/plugins.md), [ADR 0051](adr/0051-how-content-comes-out-of-the-code.md#names-and-values)); what it left is [above](#left-over-from-finished-work).
 - **Mods' namespaces** (Dec 15, 2026): a mod's keys are names, and what lists or numbers records takes a mod's (`PluginSet.InOrder`, `ModKeysTests`).
 - **Documentation and a sample mod** (Dec 15, 2026): [modding](modding.md) and `mods/sample`, played by `SampleModTests` and the playthrough bot.
-- **The plugin loader:** load order, dependencies, field-level merges, the conflict report (`PluginSet`, `hbht conflicts`, `hbht schema`).
+- **The plugin loader:** load order, dependencies, field-level merges, the conflict report (`PluginSet`, `hbht-cli conflicts`, `hbht-cli schema`).
 - **Edited ROMs and NA 1.1**, in the editor as in the CLI (Dec 13, 2026, [rom](formats/rom.md#edited-roms), [importer](systems/importer.md#edited-roms)): Aidyn Plus and Action Edition import. A hack that moves or resizes a DB table is refused, which no hack needs yet.
 - **Content out of code** (Dec 13, 2026): the [hardcoded content](hardcoded-content.md) log is closed, and how a record is shaped is [ADR 0051](adr/0051-how-content-comes-out-of-the-code.md).
 - **A mod's own skills and stats** (Dec 13, 2026, [characters](systems/characters.md#a-mods-own-stats-and-skills)): checked, offered, trained, shown and saved as the original's.

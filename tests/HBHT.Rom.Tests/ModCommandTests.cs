@@ -155,6 +155,8 @@ public sealed partial class ModCommandTests(CommandPlugins plugins) : IClassFixt
         // A place past a chunk's edge is the next one's.
         Assert.Contains("aidyn:chunk/0/K08 [76, -27, 48]", Does("ground", "J08", "176,48"), StringComparison.Ordinal);
         Assert.Contains("on foot", Does("walk", "I08 17,77", "I08 27,87"), StringComparison.Ordinal);
+        // In the first's chunk, where it says none.
+        Assert.Equal(Does("walk", "I08 17,77", "I08 27,87"), Does("walk", "I08", "17,77", "27,87"));
 
         // In a room of Port Saiid's, through its door to someone in it, and behind the wall.
         Assert.Contains("Someone can stand there", Does("ground", "aidyn:chunk/2/A07", "5,0,10"), StringComparison.Ordinal);

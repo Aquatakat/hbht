@@ -101,7 +101,7 @@ internal sealed partial class ModTool
         new("ground", "<place>", "the ground's height there, whether someone can stand there, and the position to write",
             "Asked of the game's own collision, as it sets a body down. With a height in the place, it's the floor nearest that, as in a house; without, what's hit from above.", (t, a) => t.Ground(a)),
         new("walk", "<place> <place>", "whether the player can walk from one place to another, how far it is and by what way",
-            "Both are in one map set, and neither goes through a door. It tries the ways he could run, so it takes some seconds over a few chunks, and longer to find there's none.", (t, a) => t.WalkWay(a)),
+            "Both are in one map set, and neither goes through a door: mod walk I08 17,77 J08 10,50, or mod walk I08 17,77 27,87 in one chunk. It tries the ways he could run, so it takes some seconds over a few chunks, and longer to find there's none.", (t, a) => t.WalkWay(a)),
 
         // Trying.
         new("talk", "<script, npc or entity> [--choose 1,2] [--set flags] [--clear flags] [--have items] [--game save] [--keep save]", "plays a conversation as text, over a new game or a save, and says what it did",
