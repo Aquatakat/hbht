@@ -11,7 +11,8 @@ namespace HBHT.Editor;
 /// <param name="Name">What it's called.</param>
 /// <param name="Detail">More about it, on the same line.</param>
 /// <param name="Picture">An image, or a scene or an actor, to show beside the list while it's the one chosen, or null for none.</param>
-public sealed record PickItem(string Key, string Name, string Detail, RecordId? Picture = null);
+/// <param name="IsTaken">Whether it's there already, so that it's shown and can't be picked again.</param>
+public sealed record PickItem(string Key, string Name, string Detail, RecordId? Picture = null, bool IsTaken = false);
 
 /// <summary>What a <see cref="PickList"/> offers.</summary>
 /// <param name="Hint">What's being picked, for the search box while it's empty.</param>
@@ -135,7 +136,7 @@ public partial class PickList : PopupPanel
         _rows.GuiInput += e =>
         {
             // A click picks, once it's over, as picking takes the list away.
-            if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } click && _rows.GetItemAtPosition(click.Position) is { } row)
+            if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } click && _rows.GetItemAtPosition(click.Position) is { } row && row.IsSelectable(0))
             {
                 row.Select(0);
                 Callable.From(PickChosen).CallDeferred();
@@ -205,8 +206,14 @@ public partial class PickList : PopupPanel
             row.SetCustomColor(1, Dim);
             row.SetMetadata(0, item.Key);
             row.SetMetadata(1, item.Picture?.ToString() ?? "");
+            if (!item.IsTaken)
+                continue;
+            row.SetText(1, $"there already · {item.Detail}");
+            row.SetCustomColor(0, Dim);
+            row.SetSelectable(0, false);
+            row.SetSelectable(1, false);
         }
-        if (root.GetFirstChild() is { } first && (_search.Text.Length > 0 || _offer.Current is null))
+        if (First is { } first && (_search.Text.Length > 0 || _offer.Current is null))
             first.Select(0);
         _count.Text = items.Count == 0 ? _search.Text.Trim().Length == 0 ? "There are none to pick." : _offer.Make is { } made ? $"Nothing is called that. Ctrl+Enter makes {FieldWords.A(made.What)}." : "Nothing is called that."
             : found > items.Count ? $"The first {items.Count:N0} of {found:N0}. Type more to find others." : $"{items.Count:N0}";
@@ -218,6 +225,17 @@ public partial class PickList : PopupPanel
             ShowMaking();
         }
         ShowPicture();
+    }
+
+    /// <summary>The first that can be picked.</summary>
+    private TreeItem? First => _rows.GetRoot()?.GetChildren().FirstOrDefault(r => r.IsSelectable(0));
+
+    private static TreeItem? After(TreeItem row, bool down)
+    {
+        var next = down ? row.GetNext() : row.GetPrev();
+        while (next is not null && !next.IsSelectable(0))
+            next = down ? next.GetNext() : next.GetPrev();
+        return next;
     }
 
     private void ShowMaking() => _make.Disabled = _copy.Disabled = _search.Text.Trim().Length == 0;
@@ -292,7 +310,7 @@ public partial class PickList : PopupPanel
             Finish(() => _offer.Picked(key));
             return;
         }
-        var (name, next) = (row.GetText(0), (row.GetNext() ?? row.GetPrev())?.GetMetadata(0).AsString());
+        var (name, next) = (row.GetText(0), (After(row, true) ?? After(row, false))?.GetMetadata(0).AsString());
         _offer.Picked(key);
         Added(name, next);
     }
@@ -302,7 +320,7 @@ public partial class PickList : PopupPanel
     {
         Fill();
         // What was typed may have been that one's name.
-        if (_rows.GetRoot()?.GetFirstChild() is null && _search.Text.Length > 0)
+        if (First is null && _search.Text.Length > 0)
         {
             _search.Text = "";
             Fill();
@@ -400,14 +418,14 @@ public partial class PickList : PopupPanel
 
     private void Step(int by)
     {
-        var row = _rows.GetSelected() ?? _rows.GetRoot()?.GetFirstChild();
+        var row = _rows.GetSelected() ?? First;
         // Down past the last is to making one, so that it's gone to rather than come by.
-        if (by == 1 && _offer.Make is not null && !_make.Disabled && row?.GetNext() is null)
+        if (by == 1 && _offer.Make is not null && !_make.Disabled && (row is null || After(row, true) is null))
         {
             _make.GrabFocus();
             return;
         }
-        for (var n = Math.Abs(by); n > 0 && row is not null && (by > 0 ? row.GetNext() : row.GetPrev()) is { } next; n--)
+        for (var n = Math.Abs(by); n > 0 && row is not null && After(row, by > 0) is { } next; n--)
             row = next;
         if (row is null)
             return;

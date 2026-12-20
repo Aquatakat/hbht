@@ -426,6 +426,9 @@ public partial class FormView : VBoxContainer
     private void BringIn(int row)
     {
         var (top, bottom) = (_places[row].Position.Y, _places[row].End.Y);
+        // A title is gone to for what's under it.
+        if (_rows[row].Kind is FormRowKind.Section or FormRowKind.Heading)
+            bottom = Math.Min(Math.Min(top + 220, top + _scroll.Size.Y), _places.Max(p => p.End.Y));
         if (top < _scroll.ScrollVertical)
             Scroll((int)top - 4);
         else if (bottom > _scroll.ScrollVertical + _scroll.Size.Y)
@@ -483,6 +486,12 @@ public partial class FormView : VBoxContainer
                 return;
             _hovered?.Hover(false);
             (_hovered = at)?.Hover(true);
+            return;
+        }
+        if (_dragged is not null && e is InputEventKey { Pressed: true, Keycode: Key.Escape })
+        {
+            Drop(false);
+            GetViewport().SetInputAsHandled();
             return;
         }
         if (e is not InputEventKey { Pressed: true } key || key.Keycode is not (Key.Tab or Key.D or Key.Up or Key.Down) || FocusedRow is not (>= 0 and var row))
@@ -727,11 +736,63 @@ public partial class FormView : VBoxContainer
         Try(path, () => to = Form.Move(path, by));
         if (to is null)
             return;
+        // Those it's gone past are each a place nearer to where it was.
         if (path.At is { } a && to.At is { } b)
-            _now!.Rows.Follow(path.Parent!, i => i == a ? b : i == b ? a : i);
+            _now!.Rows.Follow(path.Parent!, i => i == a ? b : a < b && i > a && i <= b ? i - 1 : b < a && i >= b && i < a ? i + 1 : i);
         GoTo(to);
         if (cost is not null)
             Said?.Invoke(cost);
+    }
+
+    // ---- Dragging an element to another place in its list ----------------------------------------------------------------
+
+    // Where it would go, made as one's first dragged.
+    private ColorRect? _line;
+    // The element that's being dragged, and how many places down it goes if it's let go.
+    private (FieldPath Element, int By)? _dragged;
+
+    /// <summary>Whether a list's elements can be put in another order to some effect.</summary>
+    internal bool IsOrdered(FieldPath list) => CanChange && Form.At(list)?.Type?.Kind == FieldKind.List && Form.CanMove(list.Item(0));
+
+    /// <summary>Shows where an element would go, with the mouse at a height in the window.</summary>
+    internal void Drag(FieldPath element, float at)
+    {
+        var rows = _rows.Select((r, i) => (Row: r, At: i)).Where(r => r.Row.IsField && r.Row.Field.Path.Parent?.Equals(element.Parent!) == true).ToList();
+        var from = rows.FindIndex(r => r.Row.Field.Path.Equals(element));
+        if (from < 0)
+            return;
+        var sight = _scroll.GetGlobalRect();
+        if (at < sight.Position.Y + 12 || at > sight.End.Y - 12)
+            _scroll.ScrollVertical += at < sight.Position.Y + 12 ? -14 : 14;
+        var y = at - _canvas.GlobalPosition.Y;
+        // Each reaches down over what's folded out of it, to the next.
+        float Top(int i) => i < rows.Count ? _places[rows[i].At].Position.Y : _places[Math.Min(_places.Length - 1, LastOf(rows[^1].At))].End.Y;
+        var to = Enumerable.Range(0, rows.Count).Count(i => (Top(i) + Top(i + 1)) / 2 < y);
+        _dragged = (element, to > from ? to - 1 - from : to - from);
+        if (_line is null)
+            _canvas.AddChild(_line = new ColorRect { Color = new Color(0.55f, 0.75f, 1), MouseFilter = MouseFilterEnum.Ignore, ZIndex = 1 });
+        _line.Visible = true;
+        (_line.Position, _line.Size) = (new Vector2(_places[rows[0].At].Position.X, Top(to) - 1), new Vector2(_places[rows[0].At].Size.X, 2));
+    }
+
+    /// <summary>The last row of what's in the same element as a row that starts one.</summary>
+    private int LastOf(int row)
+    {
+        var last = row;
+        while (last + 1 < _rows.Count && _rows[last + 1].Kind is not FormRowKind.Add && !_rows[last + 1].Field.Path.IsRoot && _rows[last + 1].Field.Path.IsIn(_rows[row].Field.Path))
+            last++;
+        return last;
+    }
+
+    /// <summary>Lets go of the element that's being dragged, where it is, or with false, leaves it where it was.</summary>
+    internal void Drop(bool moves)
+    {
+        var dragged = _dragged;
+        _dragged = null;
+        if (_line is not null)
+            _line.Visible = false;
+        if (moves && dragged is { By: not 0 } to)
+            MoveElement(to.Element, to.By);
     }
 
     /// <summary>Starts on a field that isn't set: makes an object with what it can't be without, adds a list's first, turns a switch on, and gives any other its row, to type or pick in.</summary>
@@ -870,7 +931,7 @@ public partial class FormView : VBoxContainer
 
     /// <summary>Offers the records a link may name, and to make one.</summary>
     /// <param name="cleared">What picking none does, or null where there has to be one.</param>
-    /// <param name="isTaken">Which are left out, as they're there already.</param>
+    /// <param name="isTaken">Which can't be picked, as they're there already.</param>
     /// <param name="left">What's done once the list is left, for one that stays up to pick several from; null for one that goes as one's picked.</param>
     internal void PickLink(IReadOnlyList<string> types, Control under, Action<LinkPick> picked, string typed, string? current, Action? cleared, Func<RecordId, bool>? isTaken = null, Action? left = null)
     {
@@ -886,7 +947,7 @@ public partial class FormView : VBoxContainer
         Offer(new PickOffer($"Find {FieldWords.Either(types)} by name, text or ID", text =>
         {
             var found = search.Find(text, PickList.Most(text), out var count);
-            return ([.. found.Where(c => isTaken?.Invoke(c.Id) != true).Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail, isModels ? c.Id : RecordNames.PictureOf(session.Catalog, c.Id)))], count);
+            return ([.. found.Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail, isModels ? c.Id : RecordNames.PictureOf(session.Catalog, c.Id), isTaken?.Invoke(c.Id) == true))], count);
         }, id => picked(RecordId.Parse(id)))
         {
             Current = string.IsNullOrEmpty(current) ? null : current,
@@ -922,6 +983,15 @@ public partial class FormView : VBoxContainer
         }).CallDeferred();
 
     private PickList? _list;
+
+    public override void _Notification(int what)
+    {
+        if (what != NotificationPredelete)
+            return;
+        // A page's controls that never had a place, as its record wasn't there, aren't in the tree to go with it.
+        foreach (var panel in Panels.Values.Where(p => IsInstanceValid(p.Control) && p.Control.GetParent() is null))
+            panel.Control.Free();
+    }
 
     // ---- The menu --------------------------------------------------------------------------------------------------------
 

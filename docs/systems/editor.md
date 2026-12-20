@@ -45,6 +45,9 @@ How long an edit takes to show, on the base game with a release build: about 15 
 - **The list** opens a record as it's chosen, with the arrow keys too. Enter or a double-click keeps it open, Ctrl+click opens it beside, and Ctrl+F goes to the search. **New…** makes a record of the type that's listed, a right-click makes a copy of one, and a record can be dragged from it onto a link.
 - **Changes** (`ChangesView`, F7) is everything the mod says against what's beneath it ([mod writer](mod-writer.md#what-a-mod-changes)): each record, then each field, in words (`ValueWords`), with what it is without the mod and what it is now, and what's added, changed and taken out told apart by sign and colour. Each record and each field has a button that sets it back (or Delete), as one step. A field of the mod's own record has nothing to go back to, so only the record whole can be taken out.
 - **Problems** (`ProblemsView`, F8): every problem the game would refuse the mods for, with its plugin, file and line, record and message. It opens by itself when what's opened has some.
+- **The mod** (`ModView`, F9, or a click on the mod's name) is [what the mod says of itself](#the-mods-own-page).
+
+A double-click on a change or a problem opens its record at the field, which lights up for a moment and has the keys (`Workspace.OpenAt`, `RecordPage.PointAt`): on the map's panel where the map is showing the object, and else on the Fields page. What the mod has taken out is gone to in its list, where it can be put back.
 
 ## The workspace
 
@@ -98,12 +101,15 @@ The **Fields** page is a form for any record, made from its type (`RecordSchema`
 - **What the mod changes** has a bar and a colour: amber for changed, green for added, red for taken out, faint for a section with a change in it. The arrow at the end sets it back, or a whole section. An element the mod takes out of a keyed list stays as a red row to put back. A field another installed mod sets after this one says so (`ModProject.Contested`).
 - **Problems** are said under the field, from what checking found (`SessionCheck`) and what the form sees itself: a field there has to be, one the game doesn't know, and a link to nothing.
 - **Links** (`LinkEditor`) show the target's name, and its picture where it has one, and a click opens it. Typing on one, Enter or its arrow opens the picker, Delete clears it, and a record dropped from the list, another link or a tab is taken where its type fits.
-- **The picker** (`PickList`, over `LinkSearch`) finds by name, label, text or ID, and an asset, which has no name, by what uses it; a scene or an actor is shown beside the list, as is an image or a portrait. New makes a record called what's typed, or a copy of the one chosen, in the same step as the link.
+- **The picker** (`PickList`, over `LinkSearch`) finds by name, label, text or ID, and an asset, which has no name, by what uses it; a scene or an actor is shown beside the list, as is an image or a portrait. New (Ctrl+Enter, or down past the last of the list) makes a record called what's typed, or a copy of the one chosen, in the same step as the link. Enter only picks: with nothing found it does nothing, and the list says so. What's in the list that's being added to already is shown and can't be picked.
 - **Lists.** An element has its buttons as the mouse or the keys are on it: take out (Delete), and a menu to duplicate (Ctrl+D), move (Alt+Up and Alt+Down), rename and change its kind. One whose order means nothing (a keyed list's in someone else's record) doesn't offer to move. Moving another plugin's element in a plain list writes the list whole ([mod writer](mod-writer.md#a-plain-list)), which the menu says, and so does the line at the bottom once it's done. A list of numbers is one box.
 - **A new element of someone else's keyed list** is named in the mod's namespace for what it names or is (`sample:maren`), and can be renamed while no other record names it: what names it in the same record follows. The mod's own records number theirs.
 - **Ops** (`OpWords`) are picked by name and description from those that can run in that place (`OpPlaceAttribute`, `ScriptOp.Use`), and for a trigger, on its event. What an op can't be without, such as the flag, is asked for straight after, so it's made whole. Changing the kind keeps the fields both have. A trigger's events are `TriggerEvents`, which a test holds to the core's `GameEvents`, and its subject is narrowed to what the event is about.
 - **A new record** (Ctrl+Shift+N, the list's New…, or from a link) is named, and its ID made from the name until it's given another. It starts with only what it can't be without, or as a copy (Ctrl+Shift+D for the open record).
 - **Keys.** Tab goes from field to field and the arrows from row to row, sections among them, which Left and Right or Enter fold.
+
+- **Putting in order.** An element whose order means something has a handle at its left as the mouse is on it, to drag it by (`FormView.Drag`); Escape leaves it where it was.
+- **What's typed and refused** is the window's (`TypedFields`), as JSON not applied is, so closing a tab loses none of it. Leaving the mod with some asks first, names the field and goes back to it.
 
 **How it's put together.** All that it knows and does is in `HBHT.Plugins.Forms`, without Godot, which tests use and a command line can:
 
@@ -115,15 +121,31 @@ The **Fields** page is a form for any record, made from its type (`RecordSchema`
 | `FormEdits` | Each gesture on a record's JSON, and what something new starts with |
 | `RecordForm` | A record, or a part of one, over a session: its fields, marks and problems, and each gesture as a step |
 | `FormRows` | Which rows it has: what's unfolded, what isn't set, the search |
+| `FormLayout` | Where a page of its own puts a record's fields ([below](#pages-of-their-own)) |
+| `EntityTies` | What hangs on an entity in other records, and making them a shop |
 | `FieldWords`, `ValueWords`, `OpWords`, `RecordNames`, `Vocabulary` | What fields, values, ops and records are called |
 
 `FormView` draws the rows, `FormRowView` one of them, and `FieldEditors.cs` has what each kind of value is changed by. A form has thousands of rows at most and makes only those in sight, each kept by its path from one showing to the next, which is how the focus, the caret and what's typed outlast any edit. So a row's height is worked out before it's made (`FormRowView.HeightOf`), and Tab is the form's own.
 
 How long it takes, with a debug build: showing I08 again, with its 472 objects unfolded, 15 ms; opening it 30 ms, and the combat record or the longest script, 244 nodes, under 120 ms with the tab. An edit to I08 takes 190 to 270 ms, nearly all of it the writer's and the game's, and to the others 80 to 110.
 
+## Pages of their own
+
+The records people edit most have a Fields page laid out as whoever makes one thinks of it. It's the form still: a `FormLayout` says which fields go where, and `FormRows` makes the same rows of them, so marks, setting back, problems, refusals, the keys, the search and going to a field are the form's. `PageSlot` picks the page by the record's type, and `OwnPages.cs` has both.
+
+- **A layout** has sections, which fold, each with columns that go side by side where there's room and one under another where there isn't, so a page works at 350 wide. A column has parts: a field by its path (`sheet.level`), a field only once it's set, what's in an object without a row for it, every record there is as a map's key, a list as a table, a control of the page's own (`FormPanel`), or something to say. **A field that no section has is in the last one**, so a new field needs nothing here and nothing's out of reach, which `PageTests` and `FormSampleTests` hold over every base entity and shop.
+- **An entity** (`EntityPage`): who they are, with their model turning and their portrait; what they're good at, every attribute, skill and weapon skill side by side with the spells they know; what they carry and wear; how they fight; and folded up, how they stand and sound, and joining and training. A skill with nothing in it says *can't*, as one a sheet leaves out can't be learnt, unless its record says what it starts as. One with no sheet is offered one. Beside them is what hangs on them (`EntityTies`): what their sheet comes to by the core's rules, the shop they keep or a button that makes one, what they train where a conversation of theirs opens training, what they say, where they stand, and a copy.
+- **A shop** (`ShopPage`): the keeper and which conversations open it, and the stock as a table, each item with its price, the multiplier, and what the shop asks and pays the editor's game's party, worked out as the game does (`ShopPrices`, on a copy of the party, as whoever barters pays Stamina). Whoever the player is talking to keeps the shop that a conversation opens, so it's by the npcs with the conversation that what opens it is found. Adding an item leaves the picker up for the next. A base shop's stock has no handles, as a patch can't keep its order ([mod writer](mod-writer.md)).
+
+## The mod's own page
+
+`ModView`, over `ModDetails`: the mod's name and version to type, and the mods installed to tick as those it needs, the base game always among them. Each change is a step that undoes (`ModProject.SetManifest`). A mod that needs this one can't be ticked. What the mod says of one that's unticked stays, and is a problem each for as long as it does: the panel says how many of its records, and leads to the problems.
+
+Where a link names a record of a mod that's installed and isn't needed, the problem at the field offers to have the mod need it, and so does the page of such a record (`ModDetails.Lacking`).
+
 ## Working on a mod
 
-- **File** has New mod, Open mod, Save (Ctrl+S) and Close mod. A new mod's ID is made from its name until the author types one, and it isn't on disk until it's saved. Beside the menus are the mod's name, whether it has unsaved changes, how many records it changes and what's known of its problems. Opening another mod, closing it or quitting asks about unsaved changes, and about JSON typed and not applied.
+- **File** has New mod, Open mod, Save (Ctrl+S) and Close mod. A new mod's ID is made from its name until the author types one, and it isn't on disk until it's saved. Beside the menus are the mod's name, whether it has unsaved changes, how many records it changes and what's known of its problems. Opening another mod, closing it or quitting asks about unsaved changes, about JSON typed and not applied, and about what's typed in a field and was refused.
 - **Edit** has Undo (Ctrl+Z) and Redo (Ctrl+Y or Ctrl+Shift+Z), which say what they'd undo, New record, copying the open one, and taking out the open record, or the mod's changes to it. Undoing goes to the tab that has what it changed, in whichever window, or opens one, unless some of it is in sight; where the step changed one of a chunk's map objects, that's what opens.
 - **Every window has the keys.** A key pressed in a torn-off window goes to the main one's menus (`ModBar.Press`), and a question comes up over the window in use (`Workspace.WindowInUse`).
 - **After an edit, everything stays where it was:** the records, the history, the list, the pages, what's unfolded and scrolled, a graph's place and a map's camera. A panel over the editor's game is made again, as the game is, and so is a script that has been played, which stops.
@@ -159,6 +181,8 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 - **What a click on a tab leads to waits** with `CallDeferred`: it may take away the row of tabs that's telling of it.
 - **A page's place isn't a container,** so that a page with much in it is cut off rather than pushing its group, or the window, larger. A page that may be wider or taller than a narrow tab scrolls, wraps or turns its split.
 - **A box that's left tells of it wherever that comes from:** the record being undone, the page going to another, the row being made again. So the form makes one edit at a time and none while it places its rows (`FormView.Try`), and a page must not count on a box's last words.
+- **A `LineEdit` stops taking letters once Enter is pressed in it,** while it still has the focus, unless it's told to go on (`KeepEditingOnTextSubmit`).
+- **A label that wraps is as tall as it was at its narrowest** until it's laid out again, so one that's given its size by hand clips its text (`ClipText`), and how tall it's to be is worked out from the font.
 - **A `PopupPanel` takes the focus of its window, not of the one under it,** where the field it came from still has the keys once it's gone. What's picked is done after it has closed, and the next list opens a frame later.
 - **Godot says nothing as a window is minimised.** `Workspace` and `WorkspaceWindow` look each frame.
 - **Many objects at once.** Every mesh the N64 material draws has instance uniforms, so the project raises Godot's global shader variable buffer (`rendering/limits/global_shader_variables/buffer_size`) for a whole map set's worth.
@@ -168,7 +192,7 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 
 `tools/godot.ps1 --path src/HBHT --edit --record aidyn:mapset/0 --tab preview --screenshot out/shot.png` opens a record, saves the window and quits. It gives up after a minute, so a hang can't block a script. `Editor` parses the options and takes the screenshot with the views' `CommandLine`, as the runtime does.
 
-- **The page:** `--mod <id>` opens that mod, `--record <id>`, `--tab preview|fields|json|used-by|atlas`, or `changes|problems` for a panel, `--data <plugins folder>`. A screenshot waits until everything has been checked and the atlas made.
+- **The page:** `--mod <id>` opens that mod, `--record <id>`, `--tab preview|fields|json|used-by|atlas`, or `changes|problems|mod` for a panel, `--data <plugins folder>`. A screenshot waits until everything has been checked and the atlas made.
 - **The import page**, with no current import, under `--edit` or as the game's first run (without `--edit`, ending with Play): `--rom <path>`, `--keep-mushroom 1`, `--keep-seams 1` and `--import 1` fill it in and press Import (in development, after `--`: the Godot editor's binary takes `--import` as its own, imports the project and quits, and PowerShell drops the `--` on the way through `tools/godot.ps1`, so start the binary itself, `tools/godot.ps1 -ExePath`), and a screenshot waits for the import, giving up after 15 minutes rather than one. Without `--import`, `--screenshot` saves the page as it opens, after `--wait <seconds>` if given (the edits notice for `--rom` comes a moment after).
 - **The game:** `--checkpoint <state>` or `--save <save>` loads that game; `--play <moves>` plays a script that many moves, taking first choices, with its conversation box.
 - **The UI screen** (the conversation box and the windows, `UiScreenOptions`): `--zoom <1-3>`, `--ui-filter pixels|videoout|smooth`, `--aspect 4:3|16:9`, `--ui-lines <n>`.

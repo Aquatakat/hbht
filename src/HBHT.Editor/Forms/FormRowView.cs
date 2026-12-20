@@ -30,6 +30,8 @@ public partial class FormRowView : Control
     private readonly List<(FieldEditor Editor, Label? Label)> _editors = [];
     private readonly List<Button> _chips = [];
     private readonly Button _back, _remove, _more;
+    // What an element of a list with an order is dragged by, made as it's first wanted.
+    private TextureRect? _grip;
     private bool _hovered;
 
     public FormRowView(FormView form, FormRow row)
@@ -147,10 +149,11 @@ public partial class FormRowView : Control
     private static float NoteAt(FormRow row, float width) => row.In is null ? ValueAt(row, width) : Start(row) + 8;
 
     /// <summary>Where a table's columns are, what each row is of first, and how wide each is.</summary>
-    private static IEnumerable<(TableColumn? Column, float X, float Width)> Cells(FormTable table, float width)
+    private IEnumerable<(TableColumn? Column, float X, float Width)> Cells(FormTable table, float width)
     {
         var there = table.Columns.Where(c => width >= c.From).ToList();
-        var x = (float)Bar;
+        // With room to drag by, where the order's to be had.
+        var x = (float)Bar + (_form.IsOrdered(Row.Kind == FormRowKind.TableHead ? Row.Field.Path : Row.Field.Path.Parent!) ? 12 : 0);
         var first = Math.Max(60, width - x - (width < 420 ? 24 : 46) - there.Sum(c => c.Width));
         yield return (null, x, first - 6);
         x += first;
@@ -248,7 +251,7 @@ public partial class FormRowView : Control
                 break;
             case FormRowKind.Heading:
                 _label.Text = row.Text;
-                _label.Modulate = mark is null ? Dim : Changed;
+                _label.Modulate = mark is null ? Dim : mark.Kind == ChangeKind.Added ? Added : Changed;
                 _label.Position = new Vector2(Inset(width), 0);
                 _label.Size = new Vector2(width - 24 - Inset(width), Line);
                 break;
@@ -367,6 +370,14 @@ public partial class FormRowView : Control
         }
         for (; n < _cells.Count; n++)
             _cells[n].Visible = false;
+        // A long one is added to from its top as well, as its end may be out of sight.
+        var isLong = _form.CanChange && (row.Field.Value as System.Text.Json.Nodes.JsonArray)?.Count > 10;
+        if (isLong || _chips.Count > 0)
+        {
+            var add = $"+ Add {FieldWords.A(NounOf(row.Field))}";
+            Chip(0, add, "", new Rect2(64, 0, _form.TextSize(add, -1).X + 12, Size.Y), () => _form.Add(Row.Field, _chips[0], several: true));
+            _chips[0].Visible = isLong;
+        }
     }
 
     private void ShowCells(FormRow row, FormTable table, float width)
@@ -501,6 +512,7 @@ public partial class FormRowView : Control
         // Where there's room for two, it's the menu that gives way, as a right-click has it too.
         _more.Visible = can && lit && Row.Kind != FormRowKind.Gone && !IsTight(Row) && !(Row.In is not null && _back.Visible && _remove.Visible) && !(Row.Kind is FormRowKind.Section or FormRowKind.Heading && Row.Field.Path.IsRoot);
         _more.TooltipText = "What else can be done with it";
+        ShowGrip(lit);
         var x = Size.X - 22;
         foreach (var button in new[] { _more, _remove, _back })
         {
@@ -509,6 +521,35 @@ public partial class FormRowView : Control
             if (Row.In is null || button.Visible)
                 x -= 22;
         }
+    }
+
+    private void ShowGrip(bool lit)
+    {
+        var there = lit && Row.IsField && Row.Field.Path.Parent is { } list && _form.IsOrdered(list);
+        if (!there && _grip is null)
+            return;
+        if (_grip is null)
+        {
+            _grip = new TextureRect
+            {
+                Texture = Icons.Grip, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.Vsize,
+                TooltipText = "Drag it to another place in the list (Alt+Up and Alt+Down)", Size = new Vector2(13, Inner),
+            };
+            _grip.GuiInput += e =>
+            {
+                if (e is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } drag)
+                    _form.Drag(Row.Field.Path, drag.GlobalPosition.Y);
+                else if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false })
+                    _form.Drop(true);
+                else if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left })
+                    return;
+                _grip.AcceptEvent();
+            };
+            AddChild(_grip);
+        }
+        _grip.Visible = there;
+        // In the space that the level above is indented by, beside the arrow of one that folds.
+        _grip.Position = new Vector2(Math.Max(Bar - 1, Start(Row) - Indent + (Row.Kind == FormRowKind.Nest ? 1 : 10)), 1);
     }
 
     private static bool Holds(Control control) => control.HasFocus() || control.GetChildren().OfType<Control>().Any(c => c.HasFocus());

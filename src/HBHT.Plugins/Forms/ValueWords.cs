@@ -43,7 +43,7 @@ public sealed class ValueWords(PluginCatalog catalog)
             if (end <= 0)
                 return path;
             var step = path[from..end];
-            labels.Add(isElement ? int.TryParse(step[1..^1], out var place) && holder?.Keyed is null ? $"{place + 1}." : step[1..^1]
+            labels.Add(isElement ? int.TryParse(step[1..^1], out var place) && holder?.Keyed is null ? $"{place + 1}." : Link(step[1..^1])
                 : holder?.Kind == FieldKind.Map ? Key(step, holder.Key!) : FieldWords.Label(step));
             (at, from) = (path[..end], end);
         }

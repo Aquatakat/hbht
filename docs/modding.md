@@ -12,6 +12,9 @@ A mod is a plugin, a folder of JSON the game loads after the base game. The base
 - **What a trigger or a conversation does** is picked by name, from what can happen there.
 - **What you change of someone else's record is marked**, and the arrow beside it sets it back. Changes (F7) lists everything the mod says.
 - **The quickest new record is a copy** of one like it: right-click it in the list, or Ctrl+Shift+D with it open.
+- **A character** has a page laid out as a character sheet, with their model beside it, and what hangs on them: the shop they keep, what they say and where they stand. *Make a copy…* there makes someone new from them, and *Give them a shop* a shop they keep. A skill left empty can never be learnt, which isn't the same as 0.
+- **A shop's stock** is a table, with what each item costs there. *Add an item* stays up as you pick, so type, Enter, type, Enter, and Escape when you're done. The shop opens once its keeper's conversation has an *Open a shop* step, and the page says when nothing opens it yet.
+- **The mod's name, version and the mods it needs** are in a panel of their own (F9, or a click on the mod's name at the top). A mod can change and name the records of those it needs, and no others.
 
 A conversation's nodes and a map's objects can be edited as fields for now; pages to write lines on and to place things on the map are coming ([roadmap](roadmap.md#the-editors-plan)). Lua is still written in files of its own.
 

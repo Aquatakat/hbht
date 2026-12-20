@@ -14,7 +14,8 @@ public sealed class ShopPrices
     public ShopPrices(ShopRecord record, EntityRecord keeper, Party party, ItemCatalog items)
     {
         var stamina = party.Members.Select(m => m.Stats.Modified(Stat.Stamina)).ToList();
-        (_shop, _least) = (Shop.Open(record, keeper, party, items), items.Rules.LeastSale);
+        // An item that isn't there has no price, and takes nothing from the others.
+        (_shop, _least) = (Shop.Open(record with { Stock = [.. record.Stock.Where(s => items.TryGet(s.Item) is not null)] }, keeper, party, items), items.Rules.LeastSale);
         Barterer = party.Members.Where((m, i) => stamina[i] != m.Stats.Modified(Stat.Stamina)).FirstOrDefault();
         Keeper = Shop.KeepersLevel(keeper, Skill.Merchant);
         (Buying, Selling) = (1 + _shop.Barter, (1 - _shop.Barter) * items.Rules.SellShare);
@@ -42,5 +43,5 @@ public sealed class ShopPrices
 
     /// <summary>Whom the prices are for and what they come of, in a sentence or two.</summary>
     public string Words(string party) => string.Create(CultureInfo.InvariantCulture,
-        $"For {party}, {(Barterer is { } who ? $"where {who.Name} barters with Merchant {who.Skills.Modified(Skill.Merchant)}" : "where no one can barter")}, against the keeper's Merchant of {Keeper}, it asks {Buying:0.##} times a price and pays {Selling:0.##} of one.");
+        $"For {party}, {(Barterer is { } who ? $"where {who.Name} barters with Merchant {who.Skills.Modified(Skill.Merchant)}" : "where no one can barter")}, against the keeper's Merchant of {Keeper}, it asks a price × {Buying:0.##}, and pays it × {Selling:0.##}.");
 }

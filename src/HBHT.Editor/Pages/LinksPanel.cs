@@ -73,7 +73,7 @@ public partial class LinksPanel : Control
     }
 
     // Words with no name have the whole width.
-    private static float StartOf((Label? Name, Control Control, Func<float, float> Height) line) => line is { Name: null, Control: Label } ? 6 : NameWidth;
+    private static float StartOf((Label? Name, Control Control, Func<float, float> Height) line) => line is { Name: null, Control: Label } ? 6 : line.Control is RecordButton ? NameWidth - 6 : NameWidth;
 
     public float HeightAt(float width) => _lines.Sum(l => l.Height(width - StartOf(l) - 4));
 
