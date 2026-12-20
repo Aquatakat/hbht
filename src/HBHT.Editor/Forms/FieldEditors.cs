@@ -66,7 +66,7 @@ public abstract class FieldEditor(FormView form)
 /// <summary>A line to type in: numbers, vectors, lists of numbers and short text.</summary>
 public sealed class TextEditor : FieldEditor
 {
-    private readonly LineEdit _box = new() { SelectAllOnFocus = true, ContextMenuEnabled = false };
+    private readonly LineEdit _box = new() { SelectAllOnFocus = true, ContextMenuEnabled = false, KeepEditingOnTextSubmit = true };
     private string _shown = "";
 
     public TextEditor(FormView form) : base(form)
@@ -108,6 +108,7 @@ public sealed class TextEditor : FieldEditor
         _box.PlaceholderText = Field.Type is null ? "" : Field.Default is { } normal ? FieldText.Of(normal, Field.Type) : Field.Type.Kind switch
         {
             _ when Field.IsMissing => "",
+            _ when Field.Blank is { } blank => blank,
             FieldKind.Whole or FieldKind.Number => Field.Type.IsNullable ? "none" : "0",
             _ => "none",
         };

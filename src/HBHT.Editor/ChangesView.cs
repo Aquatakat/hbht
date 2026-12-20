@@ -9,7 +9,7 @@ namespace HBHT.Editor;
 
 /// <summary>
 /// Everything the mod says against what's beneath it (<see cref="ModSession.Changes"/>): each record, and in it each field, what it is without the mod and what it is now.
-/// Each can be set back. Activating one opens its record.
+/// Each can be set back. Activating one opens its record at the field.
 /// </summary>
 public partial class ChangesView : VBoxContainer
 {
@@ -44,7 +44,7 @@ public partial class ChangesView : VBoxContainer
         _rows.ItemActivated += () =>
         {
             if (_rows.GetSelected() is { } item && _about.TryGetValue(item, out var about))
-                Callable.From(() => Opened?.Invoke(about.Path is { } path && MapObjects.At(about.Record.Id, path) is { } at ? at : about.Record.Id)).CallDeferred();
+                Callable.From(() => Opened?.Invoke(MapObjects.Within(about.Record.Id, about.Path), about.Path)).CallDeferred();
         };
         _rows.ButtonClicked += (item, _, _, button) =>
         {
@@ -68,8 +68,8 @@ public partial class ChangesView : VBoxContainer
         VisibilityChanged += CatchUp;
     }
 
-    /// <summary>A record, or an object of a chunk's, was double-clicked.</summary>
-    public event Action<RecordId>? Opened;
+    /// <summary>A record, or an object of a chunk's, was double-clicked, with the field's setter path in the record where it was a field.</summary>
+    public event Action<RecordId, string?>? Opened;
 
     /// <summary>A record, or a field of it, is to be set back, once whatever was clicked is done.</summary>
     public event Action<RecordId, string?>? SetBackPressed;

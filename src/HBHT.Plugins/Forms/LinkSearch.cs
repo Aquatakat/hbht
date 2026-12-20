@@ -18,6 +18,8 @@ public static class RecordNames
             return Object(catalog, id) is { } o ? OfObject(new ValueWords(catalog), o, ChunkRecord.KeyOf(id)) : null;
         if (id.Type == RecordTypes.Chunk)
             return ChunkPlace.Of(catalog.Plugins, id)?.ToString();
+        if (id.Type == RecordTypes.Shop)
+            return PluginCatalog.KeeperOf(catalog.Plugins, id) is { } keeper ? $"{keeper}'s shop" : null;
         if (RecordTypes.ClassOf(id.Type) is null)
             return null;
         foreach (var field in (ReadOnlySpan<string>)["name", "label", "text"])

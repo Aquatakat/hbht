@@ -22,8 +22,6 @@ public partial class FormView : VBoxContainer
     private sealed class Kept(FormRows rows)
     {
         public FormRows Rows => rows;
-        // What's typed and not the record's yet, or was refused, by path, with why.
-        public Dictionary<string, (string? Text, string? Error)> Typed { get; } = [];
         public int Scroll { get; set; }
     }
 
@@ -37,7 +35,9 @@ public partial class FormView : VBoxContainer
     private readonly Dictionary<string, FormRowView> _views = [];
     private readonly Dictionary<RecordId, Kept> _kept = [];
     private IReadOnlyList<FormRow> _rows = [];
-    private float[] _tops = [0];
+    // Where each row is, and how wide a page's columns came out.
+    private Rect2[] _places = [];
+    private readonly Dictionary<FormColumn, float> _wide = new(ReferenceEqualityComparer.Instance);
     private Kept? _now;
     private bool _placing, _trying;
     private FormRowView? _hovered;
@@ -93,6 +93,20 @@ public partial class FormView : VBoxContainer
 
     private float _laidOut;
 
+    /// <summary>For a page of its own, how it lays a record out; null for a form made from the record's type.</summary>
+    public Func<RecordForm, FormLayout>? Layout { get; init; }
+
+    /// <summary>The page's own controls, by what its layout calls them. They're put in the form as it's shown, where there's a place for them.</summary>
+    public Dictionary<string, FormPanel> Panels { get; } = [];
+
+    /// <summary>What a table's column that isn't a field says of an element, and more about it for a tooltip, by the column's title.</summary>
+    public Func<FormField, string, (string Text, string? Tooltip)>? Facts { get; init; }
+
+    /// <summary>What's typed and not yet the records', the window's.</summary>
+    public TypedFields Typed { get; set; } = new();
+
+    private Dictionary<string, (string? Text, string? Error)> TypedHere => Typed.Of(Form.Record);
+
     /// <summary>A link was followed.</summary>
     public event Action<RecordId>? Opened;
 
@@ -115,8 +129,11 @@ public partial class FormView : VBoxContainer
 
     public bool CanChange => _now is not null && Form.WhyNot is null;
 
-    /// <summary>How wide the rows are.</summary>
+    /// <summary>How wide the form is.</summary>
     public float RowWidth => _canvas.Size.X;
+
+    /// <summary>How wide a row is: all of it, or its column.</summary>
+    public float WidthOf(FormRow row) => row.In is { } column ? _wide.GetValueOrDefault(column, RowWidth) : RowWidth;
 
     // ---- Showing ---------------------------------------------------------------------------------------------------------
 
@@ -135,7 +152,7 @@ public partial class FormView : VBoxContainer
         }
         if (!_kept.TryGetValue(record, out _now) || _now.Rows.Form.Session != session)
         {
-            _kept[record] = _now = new Kept(new FormRows(new RecordForm(session, record)) { ShowsAll = _all.ButtonPressed });
+            _kept[record] = _now = new Kept(new FormRows(new RecordForm(session, record)) { ShowsAll = _all.ButtonPressed, Layout = Layout });
             _now.Rows.OpenSome();
         }
         _shown = record;
@@ -163,15 +180,16 @@ public partial class FormView : VBoxContainer
         _new.Visible = _open.Visible = Form.Session.Mod is null;
         _bar.Visible = HasSearch;
         var rows = new List<FormRow>();
+        var typed = TypedHere;
         foreach (var row in _now.Rows.Build())
         {
             rows.Add(row);
-            if (row.Kind is FormRowKind.Note)
+            if (!row.IsField && row.Kind is not FormRowKind.TableHead and not FormRowKind.Heading)
                 continue;
             foreach (var field in row.Kind == FormRowKind.Compact ? row.Parts.Prepend(row.Field) : [row.Field])
             {
-                if (row.Kind is not FormRowKind.Add and not FormRowKind.Unset and not FormRowKind.Kind && _now.Typed.GetValueOrDefault(field.Path.Text).Error is { } error)
-                    rows.Add(new FormRow(FormRowKind.Note, field, row.Depth, [], Text: error));
+                if (typed.GetValueOrDefault(field.Path.Text).Error is { } error)
+                    rows.Add(new FormRow(FormRowKind.Note, field, row.Depth, [], Text: error) { In = row.In });
             }
         }
         _rows = rows;
@@ -183,13 +201,74 @@ public partial class FormView : VBoxContainer
     {
         if (_now is null)
             return;
-        var width = _laidOut = RowWidth;
-        _tops = new float[_rows.Count + 1];
-        for (var i = 0; i < _rows.Count; i++)
-            _tops[i + 1] = _tops[i] + FormRowView.HeightOf(this, _rows[i], width);
-        _canvas.CustomMinimumSize = new Vector2(0, _tops[^1] + 12);
+        var (width, y) = (_laidOut = RowWidth, 0f);
+        _places = new Rect2[_rows.Count];
+        _wide.Clear();
+        for (var i = 0; i < _rows.Count;)
+        {
+            if (_rows[i].In is null)
+            {
+                _places[i] = new Rect2(0, y, width, HeightOf(_rows[i], width));
+                y += _places[i++].Size.Y;
+                continue;
+            }
+            var columns = new List<(FormColumn Column, int From, int To)>();
+            while (i < _rows.Count && _rows[i].In is { } column)
+            {
+                var from = i;
+                while (i < _rows.Count && ReferenceEquals(_rows[i].In, column))
+                    i++;
+                columns.Add((column, from, i));
+            }
+            y = MeasureColumns(columns, width, y);
+        }
+        _canvas.CustomMinimumSize = new Vector2(0, y + 12);
         Place();
     }
+
+    private const float ColumnGap = 18;
+
+    /// <summary>Puts a section's columns side by side, as many as there's room for, and the rest in lines under those. Returns where the last ends.</summary>
+    private float MeasureColumns(List<(FormColumn Column, int From, int To)> columns, float width, float y)
+    {
+        for (var at = 0; at < columns.Count;)
+        {
+            var line = new List<(FormColumn Column, int From, int To)> { columns[at++] };
+            while (at < columns.Count && line.Sum(c => c.Column.Least + ColumnGap) + columns[at].Column.Least <= width)
+                line.Add(columns[at++]);
+            // What's left of the width goes to those that have a use for it, as evenly as they can take it.
+            var wide = line.Select(c => Math.Min(c.Column.Least, width)).ToArray();
+            for (var spare = width - wide.Sum() - ColumnGap * (line.Count - 1); spare > 1;)
+            {
+                var takers = Enumerable.Range(0, wide.Length).Where(i => wide[i] < Math.Min(line[i].Column.Most, width)).ToList();
+                if (takers.Count == 0)
+                    break;
+                var share = spare / takers.Count;
+                foreach (var i in takers)
+                {
+                    var more = Math.Min(share, Math.Min(line[i].Column.Most, width) - wide[i]);
+                    (wide[i], spare) = (wide[i] + more, spare - more);
+                }
+            }
+            var (x, bottom) = (0f, y);
+            for (var c = 0; c < line.Count; c++)
+            {
+                _wide[line[c].Column] = wide[c];
+                var down = y;
+                for (var r = line[c].From; r < line[c].To; r++)
+                {
+                    _places[r] = new Rect2(x, down, wide[c], HeightOf(_rows[r], wide[c]));
+                    down += _places[r].Size.Y;
+                }
+                x += wide[c] + ColumnGap;
+                bottom = Math.Max(bottom, down);
+            }
+            y = bottom + 4;
+        }
+        return y;
+    }
+
+    private float HeightOf(FormRow row, float width) => row.Kind == FormRowKind.Panel ? Panels.TryGetValue(row.Text!, out var panel) ? panel.HeightAt(width) : 0 : FormRowView.HeightOf(this, row, width);
 
     /// <summary>Makes the rows in sight, and a little past it, puts each where it goes, and lets go of the others.</summary>
     private void Place()
@@ -200,14 +279,19 @@ public partial class FormView : VBoxContainer
         try
         {
             var (from, to) = (_scroll.ScrollVertical - Margin, _scroll.ScrollVertical + Math.Max(_scroll.Size.Y, 100) + Margin);
-            var first = Math.Max(0, Array.BinarySearch(_tops, from) is var at && at < 0 ? ~at - 1 : at);
             var (there, refocus) = (new HashSet<string>(), (string?)null);
             var focused = _views.FirstOrDefault(v => v.Value.Stops.Any(s => s.HasFocus()));
-            for (var i = first; i < _rows.Count && _tops[i] < to; i++)
-                there.Add(_rows[i].Key);
-            // The row that has the keys stays, wherever it's scrolled to.
+            for (var i = 0; i < _rows.Count; i++)
+            {
+                if (_places[i].Position.Y < to && _places[i].End.Y > from && _rows[i].Kind != FormRowKind.Panel)
+                    there.Add(_rows[i].Key);
+            }
+            PlacePanels(from, to);
+            // The row that has the keys stays, wherever it's scrolled to, and so does one that a list is open under.
             if (focused.Value is not null)
                 there.Add(focused.Key);
+            if (_list is { } list && IsInstanceValid(list) && _views.FirstOrDefault(v => v.Value.IsAncestorOf(list)).Key is { } under)
+                there.Add(under);
             foreach (var (key, view) in _views.Where(v => !there.Contains(v.Key)).ToList())
             {
                 _views.Remove(key);
@@ -230,8 +314,7 @@ public partial class FormView : VBoxContainer
                     _views[row.Key] = view = new FormRowView(this, row);
                     _canvas.AddChild(view);
                 }
-                view.Position = new Vector2(0, _tops[i]);
-                view.Size = new Vector2(RowWidth, _tops[i + 1] - _tops[i]);
+                (view.Position, view.Size) = (_places[i].Position, _places[i].Size);
                 view.Show(row);
             }
             // One that's gone from the form altogether.
@@ -246,6 +329,19 @@ public partial class FormView : VBoxContainer
         finally
         {
             _placing = false;
+        }
+    }
+
+    private void PlacePanels(float from, float to)
+    {
+        foreach (var (name, panel) in Panels)
+        {
+            if (panel.Control.GetParent() is null)
+                _canvas.AddChild(panel.Control);
+            var at = Enumerable.Range(0, _rows.Count).Where(i => _rows[i].Kind == FormRowKind.Panel && _rows[i].Text == name).Cast<int?>().FirstOrDefault();
+            panel.Control.Visible = at is { } row && _places[row].Position.Y < to && _places[row].End.Y > from;
+            if (at is { } i)
+                (panel.Control.Position, panel.Control.Size) = (_places[i].Position, _places[i].Size);
         }
     }
 
@@ -290,28 +386,46 @@ public partial class FormView : VBoxContainer
     // ---- Going about -----------------------------------------------------------------------------------------------------
 
     /// <summary>Goes to a field: folds out what it's in, brings it into sight and gives it the keys.</summary>
-    public void GoTo(FieldPath path, bool focus = true)
+    public void GoTo(FieldPath path, bool focus = true) => RowTo(path, focus);
+
+    /// <summary><see cref="GoTo"/>, with the row that it went to, or null for none.</summary>
+    private FormRowView? RowTo(FieldPath path, bool focus)
     {
         if (_now is null)
-            return;
+            return null;
         _now.Rows.Reveal(path);
         _now.Rows.Search = _search.Text = "";
         Refresh();
-        for (var at = path; at is not null; at = at.Parent)
+        for (var at = path; at is { IsRoot: false }; at = at.Parent)
         {
-            if (_rows.ToList().FindIndex(r => r.Kind is FormRowKind.Value or FormRowKind.Compact or FormRowKind.Nest && r.Field.Path.Equals(at)) is >= 0 and var row)
+            // Failing a row of its own, what it was, as it's been taken out, or the title of what it's in.
+            if (_rows.ToList().FindIndex(r => r.IsField && r.Field.Path.Equals(at)) is >= 0 and var row
+                || (row = _rows.ToList().FindIndex(r => r.Kind is FormRowKind.Gone or FormRowKind.Heading or FormRowKind.Section && r.Field.Path.Equals(at))) >= 0)
             {
                 BringIn(row);
                 if (focus)
-                    Focus(row, 1);
-                return;
+                    Focus(row, 1, path);
+                return _views.GetValueOrDefault(_rows[row].Key);
             }
         }
+        return null;
+    }
+
+    /// <summary>Goes to a field from elsewhere, such as the list of changes, and shows for a moment which it is.</summary>
+    /// <param name="path">A setter path in the record the form changes: for a map object, its chunk.</param>
+    public void PointAt(string path)
+    {
+        if (_now is null || Form.Json is not { } json)
+            return;
+        var field = FieldPath.Find(path, json, Form.Type.Type);
+        // An element that's been taken out is found as far as its list, which still says what it was.
+        var gone = Form.At(field) is { Type: not null } list ? Form.GoneFrom(list).FirstOrDefault(g => g.Path.Text == path)?.Path : null;
+        RowTo(gone ?? field, focus: true)?.Flash();
     }
 
     private void BringIn(int row)
     {
-        var (top, bottom) = (_tops[row], _tops[row + 1]);
+        var (top, bottom) = (_places[row].Position.Y, _places[row].End.Y);
         if (top < _scroll.ScrollVertical)
             Scroll((int)top - 4);
         else if (bottom > _scroll.ScrollVertical + _scroll.Size.Y)
@@ -328,12 +442,13 @@ public partial class FormView : VBoxContainer
         Callable.From(() => _scroll.SetDeferred(ScrollContainer.PropertyName.ScrollVertical, to)).CallDeferred();
     }
 
-    private bool Focus(int row, int direction)
+    /// <param name="path">The field in the row that's to have the keys, where the row has several.</param>
+    private bool Focus(int row, int direction, FieldPath? path = null)
     {
         BringIn(row);
         if (!_views.TryGetValue(_rows[row].Key, out var view) || view.Stops is not { Count: > 0 } stops)
             return false;
-        stops[direction > 0 ? 0 : stops.Count - 1].GrabFocus();
+        ((path is null ? null : view.StopFor(path)) ?? stops[direction > 0 ? 0 : stops.Count - 1]).GrabFocus();
         return true;
     }
 
@@ -341,11 +456,14 @@ public partial class FormView : VBoxContainer
     /// <param name="rows">Whether sections count, as the arrow keys go, or only fields, as Tab does.</param>
     private bool Go(int from, int direction, bool rows)
     {
+        // Up and down a table stay in the column.
+        var column = rows && from >= 0 && _rows[from].Kind == FormRowKind.Compact && _views.GetValueOrDefault(_rows[from].Key) is { } left
+            ? left.Stops.ToList().FindIndex(s => s.HasFocus()) is >= 0 and var stop && stop < _rows[from].Parts.Count ? _rows[from].Parts[stop].Name : null : null;
         for (var i = from + direction; i >= 0 && i < _rows.Count; i += direction)
         {
-            if (_rows[i].Kind is FormRowKind.Value or FormRowKind.Compact or FormRowKind.Kind || rows && _rows[i].Kind == FormRowKind.Nest)
+            if (_rows[i].Kind is FormRowKind.Value or FormRowKind.Compact or FormRowKind.Kind || rows && _rows[i].Kind is FormRowKind.Nest or FormRowKind.Section)
             {
-                if (Focus(i, direction))
+                if (Focus(i, direction, column is null ? null : _rows[i].Parts.FirstOrDefault(p => p.Name == column)?.Path))
                     return true;
             }
         }
@@ -476,7 +594,7 @@ public partial class FormView : VBoxContainer
             case Key.Up or Key.Down:
                 Go(at, key.Keycode == Key.Up ? -1 : 1, rows: true);
                 return true;
-            case Key.Delete when CanChange && CanRemove(row.Field):
+            case Key.Delete when CanChange && row.Kind != FormRowKind.Section && CanRemove(row.Field):
                 Remove(row);
                 return true;
             default:
@@ -490,17 +608,18 @@ public partial class FormView : VBoxContainer
     // ---- Typing ----------------------------------------------------------------------------------------------------------
 
     /// <summary>What's typed in a field that isn't the record's yet, or null.</summary>
-    internal string? TypedAt(FieldPath path) => _now?.Typed.GetValueOrDefault(path.Text).Text;
+    internal string? TypedAt(FieldPath path) => _now is null ? null : TypedHere.GetValueOrDefault(path.Text).Text;
 
     internal void Typing(FieldPath path, string? text)
     {
         if (_placing || _now is null)
             return;
+        var typed = TypedHere;
         if (text is null)
-            _now.Typed.Remove(path.Text);
+            typed.Remove(path.Text);
         else
             // What was wrong with it may not be any more.
-            _now.Typed[path.Text] = (text, _now.Typed.GetValueOrDefault(path.Text).Error);
+            typed[path.Text] = (text, typed.GetValueOrDefault(path.Text).Error);
     }
 
     /// <summary>Makes what's being typed the record's, as the focus leaving it would: before the mod's saved, say.</summary>
@@ -515,7 +634,7 @@ public partial class FormView : VBoxContainer
         if (_placing || _trying || _now is not { } now)
             return false;
         _trying = true;
-        var had = now.Typed.Remove(path.Text);
+        var (typedHere, had) = (TypedHere, TypedHere.Remove(path.Text));
         try
         {
             edit();
@@ -526,7 +645,7 @@ public partial class FormView : VBoxContainer
         }
         catch (ModEditException e)
         {
-            now.Typed[path.Text] = (typed, e.Message);
+            typedHere[path.Text] = (typed, e.Message);
             now.Rows.Reveal(path);
             Refresh();
             return false;
@@ -562,7 +681,7 @@ public partial class FormView : VBoxContainer
 
     internal void Fold(FormRow row, bool open)
     {
-        _now!.Rows.Open(row.Field.Path, open);
+        _now!.Rows.Open(row, open);
         Refresh();
     }
 
@@ -666,7 +785,8 @@ public partial class FormView : VBoxContainer
     }
 
     /// <summary>Adds to a list or a map, once what's added is picked where there's something to pick.</summary>
-    internal void Add(FormField list, Control under)
+    /// <param name="several">Whether the list to pick from stays up for another, as a shop's stock is filled, until it's left.</param>
+    internal void Add(FormField list, Control under, bool several = false)
     {
         if (list.Type is not { } type)
             return;
@@ -681,6 +801,21 @@ public partial class FormView : VBoxContainer
             return;
         }
         var element = type.Element!;
+        if (several && FormEdits.AsksFirst(element) is { Targets: { } named })
+        {
+            FieldPath? last = null;
+            PickLink(named, under, pick =>
+            {
+                _now!.Rows.Open(list.Path);
+                Try(list.Path, () => last = Form.Add(list.Path, link: pick));
+            }, "", null, null, id => type.Keyed is { } keyed && list.Path.Element(id.ToString(), keyed).In(Form.Json) is not null, left: () =>
+            {
+                // On to what there's to say of the last of them.
+                if (last is not null && Form.At(last) is { } added && Form.In(added) is [_, var next, ..])
+                    GoTo(next.Path);
+            });
+            return;
+        }
         if (element.Kind == FieldKind.Link)
             PickLink(element.Targets ?? [], under, pick => Added(() => Form.Add(list.Path, link: pick)), "", null, null);
         else
@@ -736,7 +871,8 @@ public partial class FormView : VBoxContainer
     /// <summary>Offers the records a link may name, and to make one.</summary>
     /// <param name="cleared">What picking none does, or null where there has to be one.</param>
     /// <param name="isTaken">Which are left out, as they're there already.</param>
-    internal void PickLink(IReadOnlyList<string> types, Control under, Action<LinkPick> picked, string typed, string? current, Action? cleared, Func<RecordId, bool>? isTaken = null)
+    /// <param name="left">What's done once the list is left, for one that stays up to pick several from; null for one that goes as one's picked.</param>
+    internal void PickLink(IReadOnlyList<string> types, Control under, Action<LinkPick> picked, string typed, string? current, Action? cleared, Func<RecordId, bool>? isTaken = null, Action? left = null)
     {
         var session = Form.Session;
         var (key, near) = (string.Join(' ', types), Form.Record);
@@ -755,6 +891,7 @@ public partial class FormView : VBoxContainer
         {
             Current = string.IsNullOrEmpty(current) ? null : current,
             Cleared = cleared,
+            Left = left,
             Make = makes is null || session.Mod is not { } mod ? null : new MakeOffer(FieldWords.TypeName(makes), $"{mod.Id}:{makes}/", name => RecordNames.KeyFor(session.Plugins, mod.Id, makes, name), (name, id, from) =>
             {
                 if (RecordId.TryParse($"{mod.Id}:{makes}/{id}", out var made, out var error))
@@ -791,6 +928,7 @@ public partial class FormView : VBoxContainer
     private enum Pick
     {
         Open,
+        OpenKey,
         SetBack,
         Clear,
         Remove,
@@ -802,10 +940,23 @@ public partial class FormView : VBoxContainer
         CopyPath,
     }
 
+    /// <summary>The record that a map's value is under, as a sheet's level in a skill is, or null.</summary>
+    internal RecordId? KeyOf(FormField field) => field.Path.Parent is { } parent && Form.At(parent)?.Type is { Kind: FieldKind.Map, Key.Kind: FieldKind.Link } && RecordId.TryParse(field.Name, out var id) ? id : null;
+
+    /// <summary>What would put a link to nothing right, where needing another mod would: what to call that, and doing it.</summary>
+    internal (string Text, Action Do)? FixOf(FormField field)
+    {
+        if (!CanChange || field.Type?.Kind != FieldKind.Link || !RecordId.TryParse(FieldText.Of(field.Value, field.Type), out var id) || ModDetails.Lacking(Form.Session, id) is not { } mod)
+            return null;
+        return ($"Have the mod need {mod.Name}", () => Try(field.Path, () => new ModDetails(Form.Session).Need(mod.Id, true)));
+    }
+
     /// <summary>What can be done with a row, at the mouse or under a button.</summary>
     internal void ShowMenu(FormRow row, Control? under)
     {
         var (field, menu) = (row.Field, new PopupMenu());
+        // A page's section is the whole of something whose fields are in others too, so it's said what that is.
+        var whole = row.Kind == FormRowKind.Section ? $" the whole {field.Label.ToLowerInvariant()}" : null;
         var isElement = field.Path.Parent is { } parent && Form.At(parent)?.Type?.Kind is FieldKind.List or FieldKind.Map;
         void Item(Pick pick, string text, bool enabled = true, string? tooltip = null)
         {
@@ -815,10 +966,12 @@ public partial class FormView : VBoxContainer
         }
         if (field.Type?.Kind == FieldKind.Link && field.IsSet)
             Item(Pick.Open, $"Open {Form.Words.Link(FieldText.Of(field.Value, field.Type))}");
+        else if (KeyOf(field) is { } key)
+            Item(Pick.OpenKey, $"Open {Form.Words.Link(key.ToString())}");
         if (CanChange)
         {
             if (Form.Mark(field.Path) is { } mark && field.Path.At is null)
-                Item(Pick.SetBack, mark.IsWithin ? "Set everything in it back" : "Set back to what's beneath");
+                Item(Pick.SetBack, whole is not null ? $"Set{whole} back" : mark.IsWithin ? "Set everything in it back" : "Set back to what's beneath");
             if (isElement)
             {
                 Item(Pick.Remove, "Take out\tDel");
@@ -836,7 +989,7 @@ public partial class FormView : VBoxContainer
             }
             else if (CanRemove(field) || field.IsSet && !field.IsRequired && !Form.IsKey(field.Path) && !Form.Part.Equals(field.Path))
             {
-                Item(Pick.Clear, "Clear");
+                Item(Pick.Clear, whole is not null ? $"Take out{whole}" : "Clear");
             }
             if (field.Type is { Kinds.Count: > 0 } && field.IsSet)
                 Item(Pick.Kind, "Make it another kind…");
@@ -848,6 +1001,9 @@ public partial class FormView : VBoxContainer
             {
                 case Pick.Open when RecordId.TryParse(FieldText.Of(field.Value, field.Type!), out var target):
                     Open(target);
+                    break;
+                case Pick.OpenKey:
+                    Open(KeyOf(field)!.Value);
                     break;
                 case Pick.SetBack:
                     SetBack(row);

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins;
@@ -296,6 +297,10 @@ public sealed class PluginCatalog
             case RecordTypes.Spell or RecordTypes.School or RecordTypes.Element or RecordTypes.Aspect or RecordTypes.Cinematic when json is not null:
                 parts.Add((string?)json["name"] ?? "");
                 break;
+            case RecordTypes.Shop when json is not null:
+                parts.Add(KeeperOf(plugins, id) is { } keeper ? $"{keeper}'s shop" : "nobody's shop");
+                parts.Add(json["stock"] is JsonArray { Count: > 0 } stock ? $"{Plural(stock.Count, "item")}" : "with nothing in it");
+                break;
             case RecordTypes.Loot or RecordTypes.Request when json is not null:
                 parts.Add((string?)json["label"] ?? "");
                 break;
@@ -321,15 +326,15 @@ public sealed class PluginCatalog
 
     /// <summary>
     /// When a trigger goes off and what it does: its event, what that must be about (the subject, or the cheat code it checks for), and its
-    /// ops, such as "on battle.ended about flag 978 (Met a goblin ambusher): flag.set, party.heal".
+    /// ops, such as "A battle is over, about flag 978 (Met a goblin ambusher): set flag, heal in full".
     /// </summary>
     private static string Describe(PluginSet plugins, TriggerRecord trigger, ChunkIndex chunks)
     {
-        var about = trigger.Subject is { } subject ? $" about {Named(subject)}"
-            : (trigger.If ?? []).OfType<ScriptOp.CheckName>().FirstOrDefault(n => n.Between is null) is { } typed ? $" about \"{typed.Text}\""
+        var about = trigger.Subject is { } subject ? $", about {Named(subject)}"
+            : (trigger.If ?? []).OfType<ScriptOp.CheckName>().FirstOrDefault(n => n.Between is null) is { } typed ? $" (“{typed.Text}”)"
             : "";
-        var does = trigger.Do.Count == 0 ? "does nothing" : string.Join(", ", trigger.Do.Select(o => o.Name ?? "an op this build doesn't know").Distinct());
-        return $"on {trigger.On}{about}{(trigger.Disabled ? ", disabled" : "")}: {does}";
+        var does = trigger.Do.Count == 0 ? "does nothing" : string.Join(", ", trigger.Do.Select(o => o.Name is { } op ? OpWords.Name(op) : "an op this build doesn't know").Distinct().Select(op => char.ToLowerInvariant(op[0]) + op[1..]));
+        return $"{TriggerEvents.Of(trigger.On)?.Label ?? $"on {trigger.On}"}{about}{(trigger.Disabled ? ", disabled" : "")}: {does}";
 
         string Named(RecordId id)
         {
@@ -339,6 +344,10 @@ public sealed class PluginCatalog
             return $"{id.Type} {id.ShortName}" + (string.IsNullOrEmpty(name) ? "" : $" ({Truncate(name, 60)})");
         }
     }
+
+    /// <summary>What a shop's keeper is called, or null where there's no telling.</summary>
+    internal static string? KeeperOf(PluginSet plugins, RecordId shop) =>
+        plugins.PeekString(shop, "shopkeeper") is { } text && RecordId.TryParse(text, out var keeper) && plugins.PeekString(keeper, "name") is { Length: > 0 } name ? name : null;
 
     /// <summary>The text cut to <paramref name="length"/> characters, with an ellipsis where it was.</summary>
     public static string Truncate(string text, int length) => text.Length <= length ? text : text[..(length - 1)] + "…";

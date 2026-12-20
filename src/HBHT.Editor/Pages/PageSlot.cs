@@ -16,14 +16,14 @@ public sealed record PageSlot(string Title, string Option, Func<EditorState, Rec
     /// <summary>Where in <see cref="All"/> each page is.</summary>
     public const int Preview = 0, Fields = 1, Json = 2, UsedBy = 3, Atlas = 4;
 
-    private static readonly PageKind FieldsPage = new(() => new FieldsPage()), JsonPage = new(() => new JsonPage()), UsedByPage = new(() => new UsedByPage()),
+    private static readonly PageKind FieldsPage = new(() => new FieldsPage()), EntityPage = new(() => new EntityPage()), ShopPage = new(() => new ShopPage()), JsonPage = new(() => new JsonPage()), UsedByPage = new(() => new UsedByPage()),
         AtlasPage = new(() => new AtlasPage());
 
     /// <summary>Every page, in their order along the tab.</summary>
     public static IReadOnlyList<PageSlot> All { get; } =
     [
         new("Preview", "preview", PreviewKinds.For),
-        new("Fields", "fields", (_, _) => FieldsPage),
+        new("Fields", "fields", (_, id) => id.Type switch { RecordTypes.Entity => EntityPage, RecordTypes.Shop => ShopPage, _ => FieldsPage }),
         new("JSON", "json", (_, _) => JsonPage),
         new("Used by", "used-by", (_, _) => UsedByPage, (state, id) => state.Catalog.ReferencesTo(id).Select(r => r.From).Distinct().Count()),
         new("Atlas", "atlas", (_, _) => AtlasPage, (state, id) => state.Session.Quests is { } quests ? AtlasView.CountOf(quests, AtlasView.KeysOf(state.Plugins, id)) : 0),

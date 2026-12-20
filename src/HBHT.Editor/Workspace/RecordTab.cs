@@ -1,4 +1,5 @@
 using HBHT.Plugins;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 using Godot;
 
@@ -67,6 +68,9 @@ public partial class RecordTab : VBoxContainer
 
     /// <summary>What's typed as JSON and not applied, the window's, as it outlives the tab.</summary>
     public TypedJson Typed => _workspace.Typed;
+
+    /// <summary>What's typed in forms and not the records' yet, the window's likewise.</summary>
+    public TypedFields TypedFields => _workspace.TypedFields;
 
     /// <summary>
     /// Opens a record, as a link does: in the tab that has it, else in the window's reusable one on its preview, or with Ctrl held, beside this one.
@@ -332,7 +336,7 @@ public partial class RecordTab : VBoxContainer
             return place.ToString();
         if (id.Type == RecordTypes.MapObject)
             return MapObjects.Json(catalog.Plugins, id) is null ? $"object {ChunkRecord.KeyOf(id)}" : catalog.Describe(ChunkRecord.Find(catalog.Plugins, id));
-        var name = catalog.Plugins.PeekString(id, "name") ?? catalog.Plugins.PeekString(id, "label");
+        var name = id.Type == RecordTypes.Shop ? RecordNames.Given(catalog, id) : catalog.Plugins.PeekString(id, "name") ?? catalog.Plugins.PeekString(id, "label");
         return string.IsNullOrWhiteSpace(name) ? $"{id.Type} {id.ShortName}" : $"{PluginCatalog.Truncate(name, 28)} · {id.Type}";
     }
 }

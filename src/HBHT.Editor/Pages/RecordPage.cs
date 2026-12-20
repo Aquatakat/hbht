@@ -40,6 +40,11 @@ public abstract partial class RecordPage : MarginContainer
     /// <summary>Whether it's of the quest atlas, which catches up a moment after a change to the records, so that it's asked again then.</summary>
     public virtual bool IsOfTheAtlas => false;
 
+    /// <summary>Goes to a field of what it shows, by its setter path in the record (a map object's chunk's), and shows which it is. A page with no fields does nothing.</summary>
+    public virtual void PointAt(string path)
+    {
+    }
+
     /// <summary>Whether something that happened in the editor's game, other than on this page, is to be shown.</summary>
     public virtual bool Follows(GameEvent happened) => false;
 

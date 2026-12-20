@@ -658,9 +658,9 @@ public sealed class QuestIndexTests : IDisposable
             { "id": "aidyn:trigger/2", "on": "combatant.joining", "subject": "aidyn:entity/0x0248", "do": [{ "op": "credits.roll" }] }
             """));
 
-        Assert.Equal("on battle.ended about flag 978 (Met a goblin ambusher): flag.set, party.addGold", catalog.Find(Trigger)!.Summary);
-        Assert.Equal("on cheat.entered about \"!bingo\", disabled: does nothing", catalog.Find(Id("aidyn:trigger/1"))!.Summary);
-        Assert.Equal("on combatant.joining about entity 0x0248 (Godric): credits.roll", catalog.Find(Id("aidyn:trigger/2"))!.Summary);
+        Assert.Equal("A battle is over, about flag 978 (Met a goblin ambusher): set flag, give gold", catalog.Find(Trigger)!.Summary);
+        Assert.Equal("A cheat code is entered (“!bingo”), disabled: does nothing", catalog.Find(Id("aidyn:trigger/1"))!.Summary);
+        Assert.Equal("An enemy joins a battle, about entity 0x0248 (Godric): roll the credits", catalog.Find(Id("aidyn:trigger/2"))!.Summary);
     }
 
     [Fact]

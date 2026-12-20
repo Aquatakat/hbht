@@ -98,6 +98,7 @@ public static class FormEdits
                 {
                     // Something's scale starts as its own size, where another vector starts at nothing.
                     var value = property.Name == "scale" && property.Type == typeof(Vector3) ? new JsonArray(1, 1, 1)
+                        : property.Name == "scale" && property.Type == typeof(float) ? JsonValue.Create(1)
                         : Starting(FieldType.Of(property), link: property == first ? link : null);
                     if (value is not null && !RecordJson.LeavesOut(concrete, property.Name, value))
                         made[property.Name] = value;

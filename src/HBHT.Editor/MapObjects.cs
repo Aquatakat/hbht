@@ -67,6 +67,9 @@ public static class MapObjects
     public static RecordId? At(RecordId chunk, string path) => chunk.Type == RecordTypes.Chunk && path.StartsWith("objects[", StringComparison.Ordinal) && path.IndexOf(']') is > 0 and var end
         ? ChunkRecord.ObjectId(chunk, path["objects[".Length..end]) : null;
 
+    /// <summary>What to open for a setter path of a record: for one in an object of a chunk's, the object, and else the record.</summary>
+    public static RecordId Within(RecordId record, string? path) => path is not null && At(record, path) is { } at ? at : record;
+
     /// <summary>An object's fields as its chunk record holds them.</summary>
     public static JsonObject? Json(PluginSet plugins, RecordId voxel)
     {

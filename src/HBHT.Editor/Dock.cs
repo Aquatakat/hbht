@@ -4,20 +4,23 @@ using Godot;
 
 namespace HBHT.Editor;
 
-/// <summary>The panels about the whole mod, along the bottom of the main window: what it changes, and what's wrong. It can be closed and brought back.</summary>
+/// <summary>The panels about the whole mod, along the bottom of the main window: what it changes, what's wrong, and what it says of itself. It can be closed and brought back.</summary>
 public partial class Dock : VBoxContainer
 {
     private readonly TabBar _bar = new() { ClipTabs = false, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private static readonly ModBar.Command[] Commands = [ModBar.Command.Changes, ModBar.Command.Problems, ModBar.Command.Details];
+
     private readonly Control[] _panels;
 
     public Dock()
     {
-        _panels = [Changes, Problems];
+        _panels = [Changes, Problems, Details];
         CustomMinimumSize = new Vector2(0, 90);
         AddThemeConstantOverride("separation", 4);
         var bar = new HBoxContainer();
         _bar.AddTab("Changes");
         _bar.AddTab("Problems");
+        _bar.AddTab("The mod");
         _bar.TabChanged += _ => ShowPanel();
         bar.AddChild(_bar);
         var close = new Button { Text = "×", Flat = true, TooltipText = "Close the panel", FocusMode = FocusModeEnum.None };
@@ -37,28 +40,32 @@ public partial class Dock : VBoxContainer
 
     public ProblemsView Problems { get; } = new();
 
+    public ModView Details { get; } = new();
+
     /// <summary>Its close button was pressed.</summary>
     public event Action? Closed;
 
     /// <summary>The panel that's open, as the menu's line for it, or null where none is.</summary>
     public ModBar.Command? Open
     {
-        get => !Visible ? null : _bar.CurrentTab == 0 ? ModBar.Command.Changes : ModBar.Command.Problems;
+        get => Visible ? Commands[_bar.CurrentTab] : null;
         set
         {
             if (value is { } panel)
-                _bar.CurrentTab = panel == ModBar.Command.Changes ? 0 : 1;
+                _bar.CurrentTab = Array.IndexOf(Commands, panel);
             Visible = value is not null;
         }
     }
 
-    /// <summary>Brings both up to a session, or to what it has now.</summary>
+    /// <summary>Brings each up to a session, or to what it has now.</summary>
     public void Show(ModSession? session)
     {
         Changes.Show(session);
         Problems.Show(session?.Check);
+        Details.Show(session);
         _bar.SetTabDisabled(0, session?.Mod is null);
-        if (session?.Mod is null && _bar.CurrentTab == 0)
+        _bar.SetTabDisabled(2, session?.Mod is null);
+        if (session?.Mod is null)
             _bar.CurrentTab = 1;
         var changed = session?.Touched.Count ?? 0;
         _bar.SetTabTitle(0, changed == 0 ? "Changes" : $"Changes ({changed:N0})");

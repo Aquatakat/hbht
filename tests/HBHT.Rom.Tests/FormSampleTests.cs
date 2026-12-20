@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HBHT.Core.Characters;
+using HBHT.Core.Items;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
@@ -194,6 +196,99 @@ public sealed class FormSampleTests(Na10Import fixture)
         {
         }
         Assert.Empty(session.Touched);
+    }
+
+    /// <summary>
+    /// Someone who keeps a shop, made from an empty mod by what their page and the shop's can do: a copy of another, changed, with a shop given them from their page, and its stock picked one after another,
+    /// which then asks what the game would.
+    /// </summary>
+    [Fact]
+    public async Task AKeeperAndTheirShopAreMadeFromTheirPages()
+    {
+        var session = New();
+        var commoner = Id("aidyn:entity/0x022F");
+        var tamsin = Id($"sample:entity/{RecordNames.KeyFor(session.Plugins, "sample", "entity", "Tamsin")}");
+        session.Create(tamsin, commoner, "Tamsin");
+        FormRows Page(RecordId id, Func<RecordForm, FormLayout> layout)
+        {
+            var rows = new FormRows(new RecordForm(session, id)) { Layout = layout };
+            rows.OpenSome();
+            return rows;
+        }
+        // By what's in sight on the page, as it opens.
+        static FieldPath On(FormRows rows, string path) => Assert.Single(rows.Build().SelectMany(r => r.Kind is FormRowKind.Compact or FormRowKind.Unset ? r.Parts : r.IsField ? [r.Field] : []), f => f.Path.Text == path).Path;
+        var who = Page(tamsin, FormLayouts.Entity);
+        who.Form.Write(On(who, "sheet.level"), "4");
+        who.Form.Write(On(who, "sheet.skills.aidyn:skill/5"), "6");
+        who.Form.Link(On(who, "sheet.armor"), Id("aidyn:item/0x0501"));
+        who.Form.Set(On(who, "combat.bystander"), true);
+        Assert.Null(EntityTies.Of(session.Catalog, tamsin).Shop);
+
+        var shop = EntityTies.MakeShop(session, tamsin);
+        Assert.Equal("sample:shop/tamsin", shop.ToString());
+        var stock = Page(shop, FormLayouts.Shop);
+        Assert.Equal(["shopkeeper"], stock.Build().Where(r => r.IsField).Select(r => r.Field.Path.Text));
+        foreach (var item in new[] { "Dagger", "Herb", "Healing Potion" })
+            stock.Form.Add(FieldPath.Root.Field("stock"), link: new LinkSearch(session.Catalog, ["item"]).Find(item, 1, out _)[0].Id);
+        var dagger = stock.Build().First(r => r.Kind == FormRowKind.Compact);
+        stock.Form.Write(dagger.Parts[1].Path, "1.5");
+        // An order of the mod's own can be changed.
+        Assert.True(stock.Form.CanMove(dagger.Field.Path));
+
+        await session.CatchUpAsync();
+        Assert.Empty(session.Check.Report.All);
+        Assert.Equal("Tamsin's shop, 3 items", session.Catalog.Find(shop)!.Summary);
+
+        var plugins = session.Plugins;
+        var (rules, items) = (CharacterRules.From(plugins), ItemCatalog.From(plugins));
+        var (record, keeper) = (plugins.Get<ShopRecord>(shop), plugins.Get<EntityRecord>(tamsin));
+        Party Alone()
+        {
+            var party = new Party(items);
+            party.Add(Character.Create(plugins.Get<EntityRecord>(Id("aidyn:entity/0x023F")), rules, plugins.Get<SpellRecord>, _ => false, items));
+            return party;
+        }
+        // Alaron has no Merchant to barter with, so it's the keeper's 6, at 0.05 a level.
+        var prices = new ShopPrices(record, keeper, Alone(), items);
+        Assert.Null(prices.Barterer);
+        Assert.Equal((6, 1.3, 0.35), (prices.Keeper, Math.Round(prices.Buying, 4), Math.Round(prices.Selling, 4)));
+        Assert.Equal((97, 17), prices.Of(record.Stock[0].Item));
+        Assert.Null(prices.Of(Id("aidyn:item/0x0501")));
+        // And it's what the game's own window asks.
+        var open = Shop.Open(record, keeper, Alone(), items);
+        Assert.Equal(open.Stock.Stacks.Select(s => open.BuyPrice(s.Instance)), record.Stock.Select(s => prices.Of(s.Item)!.Value.Asks));
+    }
+
+    /// <summary>Every base entity and shop is on its page whole: no field out of reach, none there twice.</summary>
+    [Fact]
+    public void EveryEntityAndShopFitsItsPage()
+    {
+        var session = New();
+        var gone = new List<string>();
+        foreach (var (type, layout) in new (string, Func<RecordForm, FormLayout>)[] { ("entity", FormLayouts.Entity), ("shop", FormLayouts.Shop) })
+        {
+            foreach (var id in session.Plugins.Ids.Where(i => i.Type == type).ToList())
+            {
+                var rows = new FormRows(new RecordForm(session, id)) { Layout = layout };
+                rows.OpenSome();
+                // As it opens, with nothing folded out, what's set is told of by a section's line at least.
+                foreach (var section in rows.Build().Where(r => r.Kind == FormRowKind.Section).ToList())
+                    rows.Open(section, true);
+                var built = rows.Build();
+                if (built.GroupBy(r => r.Key).FirstOrDefault(g => g.Count() > 1) is { } twice)
+                    gone.Add($"{id} has {twice.Key} twice");
+                var there = built.Where(r => r.IsField || r.Kind is FormRowKind.Heading or FormRowKind.TableHead).Select(r => r.Field.Path.Text).ToHashSet();
+                foreach (var path in Leaves(rows.Form.Root!, rows.Form))
+                {
+                    if (!there.Any(t => path == t || path.StartsWith(t + ".", StringComparison.Ordinal) || path.StartsWith(t + "[", StringComparison.Ordinal)))
+                        gone.Add($"{id} {path}");
+                }
+            }
+        }
+        Assert.Empty(gone);
+
+        static IEnumerable<string> Leaves(FormField field, RecordForm form) =>
+            form.In(field).Where(f => f.IsSet && f.Type?.Kind != FieldKind.Id).SelectMany(f => f.Type is { Kind: FieldKind.Object } ? Leaves(f, form) : [f.Path.Text]);
     }
 
     // With its fields in one order, as a form puts a field where its type has it and an author where they like.

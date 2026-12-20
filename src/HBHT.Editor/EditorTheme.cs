@@ -30,6 +30,8 @@ public static class EditorTheme
         }
         theme.SetColor("font_readonly_color", "TextEdit", new Color(0.88f, 0.88f, 0.88f, 0.85f));
         theme.SetConstant("line_spacing", "TextEdit", 0);
+        // A form works out how tall a text is before there's a label to ask.
+        theme.SetConstant("line_spacing", "Label", 0);
         theme.SetConstant("minimum_character_width", "LineEdit", 2);
         foreach (var type in new[] { "Button", "OptionButton" })
         {

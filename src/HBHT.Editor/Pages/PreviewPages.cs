@@ -78,6 +78,8 @@ public partial class MapPage : RecordPage
 
     public MapSetView View { get; } = new();
 
+    public override void PointAt(string path) => View.Fields.PointAt(path);
+
     public override bool IsKeptBehind => true;
 
     /// <summary>The map finds what an edit changed of what it has loaded itself, and is quick where that's nothing.</summary>
@@ -88,6 +90,7 @@ public partial class MapPage : RecordPage
     public override async Task ShowAsync(Showing showing)
     {
         View.Session = State.Session;
+        View.Fields.Typed = Tab.TypedFields;
         if (FocusOn(showing.Plugins, showing.Record) is { } focus)
             await View.ShowAsync(showing.Catalog, State.Models, State.Game, focus, showing.Again);
     }

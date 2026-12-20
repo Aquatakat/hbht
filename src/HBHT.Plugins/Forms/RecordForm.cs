@@ -14,6 +14,9 @@ namespace HBHT.Plugins.Forms;
 /// <param name="Default">What it reads as where it's left out, if not none, nothing, zero or no.</param>
 public sealed record FormField(FieldPath Path, JsonNode? Value, string Name, string Label, FieldType? Type, string? Description = null, bool IsRequired = false, JsonNode? Default = null)
 {
+    /// <summary>What it's said to be where it isn't set, in place of what its type would say, or null for that.</summary>
+    public string? Blank { get; init; }
+
     public bool IsSet => Value is not null;
 
     /// <summary>Whether the record can't be read until something's put here.</summary>
@@ -153,6 +156,19 @@ public sealed class RecordForm
                 break;
         }
         return fields;
+    }
+
+    /// <summary>What a map by records has for each record there is of its types, in their order, set or not, then what it has that names none of those.</summary>
+    /// <param name="blank">What one that isn't in the map reads as, where its record doesn't say what it starts as.</param>
+    public IReadOnlyList<FormField> EveryEntry(FormField map, string? blank = null)
+    {
+        var (there, targets) = (map.Value as JsonObject, map.Type!.Key?.Targets ?? []);
+        var all = Session.Catalog.Entries.Where(e => e.HasRecord && targets.Contains(e.Id.Type)).Select(e => e.Id.ToString()).ToList();
+        return [.. all.Concat(there?.Select(e => e.Key).Except(all) ?? []).Select(key =>
+        {
+            var record = RecordId.TryParse(key, out var id) ? Session.Plugins.GetJson(id) : null;
+            return Held(map.Path.Entry(key), there?[key], map.Type) with { Description = (string?)record?["description"], Blank = record?["starts"]?.ToString() ?? blank };
+        })];
     }
 
     /// <summary>The keyed list's elements, or map's values, that the mod takes out, as they are beneath.</summary>
@@ -301,6 +317,9 @@ public sealed class RecordForm
         }
         return record;
     }
+
+    /// <summary>A field by its label and what it's in, the record among that.</summary>
+    public string InWords(FieldPath path, bool whole) => whole ? $"{InWords(path)} of {HolderOf(path)}" : InWords(path);
 
     /// <summary>A field in a step's words: its label, and what it's in where that's not the record.</summary>
     private string InWords(FieldPath path)

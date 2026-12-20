@@ -27,6 +27,9 @@ public sealed record PickOffer(string Hint, Func<string, (IReadOnlyList<PickItem
 
     /// <summary>For a link, how to make a new record: what it's called, and the ID it's to have by the name typed.</summary>
     public MakeOffer? Make { get; init; }
+
+    /// <summary>For picking several, one after another: the list stays up as one's picked, and this is done once it's left. Null for a list that goes as one's picked.</summary>
+    public Action? Left { get; init; }
 }
 
 /// <summary>Making a record from a <see cref="PickList"/>.</summary>
@@ -50,7 +53,7 @@ public partial class PickList : PopupPanel
 
     private static readonly Color Dim = new(1, 1, 1, 0.6f);
 
-    private readonly LineEdit _search = new() { ClearButtonEnabled = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+    private readonly LineEdit _search = new() { ClearButtonEnabled = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, KeepEditingOnTextSubmit = true };
     private readonly Tree _rows = new()
     {
         Columns = 2, HideRoot = true, SelectMode = Tree.SelectModeEnum.Row, SizeFlagsVertical = Control.SizeFlags.ExpandFill, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, HideFolding = true,
@@ -61,6 +64,8 @@ public partial class PickList : PopupPanel
         CustomMinimumSize = new Vector2(112, 112), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
         TextureFilter = CanvasItem.TextureFilterEnum.Nearest, SizeFlagsVertical = Control.SizeFlags.ShrinkBegin, Visible = false,
     };
+    private static readonly Color Nothing = new(1, 0.72f, 0.5f), Done = new(0.6f, 0.86f, 0.6f);
+
     private readonly Label _count = new() { Modulate = Dim, ClipText = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
     private readonly HBoxContainer _making = new();
     private readonly Label _start = new() { Modulate = Dim };
@@ -73,6 +78,7 @@ public partial class PickList : PopupPanel
     private int _asked;
     private string _keyMade = "";
     private bool _done;
+    private int _picked;
 
     /// <param name="pictures">Where <see cref="PickItem.Picture"/> comes from.</param>
     public PickList(PickOffer offer, Func<RecordId, Texture2D?> pictures)
@@ -97,6 +103,12 @@ public partial class PickList : PopupPanel
             none.Pressed += () => Finish(cleared);
             foot.AddChild(none);
         }
+        if (offer.Left is not null)
+        {
+            var enough = new Button { Text = "Done", TooltipText = "Leave the list (Escape). Enter or a click adds one and stays for the next.", FocusMode = Control.FocusModeEnum.None };
+            enough.Pressed += Hide;
+            foot.AddChild(enough);
+        }
         body.AddChild(foot);
         if (offer.Make is { } make)
         {
@@ -108,6 +120,8 @@ public partial class PickList : PopupPanel
             _make.Pressed += () => Make(false);
             _copy.Pressed += () => Make(true);
             _key.TextSubmitted += _ => Make(false);
+            foreach (var button in new[] { _make, _copy })
+                button.GuiInput += e => OnMakeInput(e, button);
         }
         foreach (var control in new Control[] { _start, _key, _make, _copy })
             _making.AddChild(control);
@@ -130,7 +144,10 @@ public partial class PickList : PopupPanel
         PopupHide += () =>
         {
             if (!_done)
+            {
                 Closed?.Invoke();
+                _offer.Left?.Invoke();
+            }
             _done = true;
             QueueFree();
         };
@@ -191,7 +208,9 @@ public partial class PickList : PopupPanel
         }
         if (root.GetFirstChild() is { } first && (_search.Text.Length > 0 || _offer.Current is null))
             first.Select(0);
-        _count.Text = found == 0 ? "Nothing has that in its name, its text or its ID." : found > items.Count ? $"The first {items.Count:N0} of {found:N0}. Type more to find others." : $"{found:N0}";
+        _count.Text = items.Count == 0 ? _search.Text.Trim().Length == 0 ? "There are none to pick." : _offer.Make is { } made ? $"Nothing is called that. Ctrl+Enter makes {FieldWords.A(made.What)}." : "Nothing is called that."
+            : found > items.Count ? $"The first {items.Count:N0} of {found:N0}. Type more to find others." : $"{items.Count:N0}";
+        _count.Modulate = items.Count == 0 ? Nothing : Dim;
         if (_offer.Make is { } make)
         {
             if (_key.Text == _keyMade)
@@ -265,10 +284,38 @@ public partial class PickList : PopupPanel
 
     private void PickChosen()
     {
-        if (_rows.GetSelected()?.GetMetadata(0).AsString() is { } key)
+        // With nothing found there's nothing to pick. Making a record of what was typed takes saying so.
+        if (_rows.GetSelected() is not { } row || row.GetMetadata(0).AsString() is not { } key)
+            return;
+        if (_offer.Left is null)
+        {
             Finish(() => _offer.Picked(key));
-        else if (_offer.Make is not null && _search.Text.Trim().Length > 0)
-            Make(false);
+            return;
+        }
+        var (name, next) = (row.GetText(0), (row.GetNext() ?? row.GetPrev())?.GetMetadata(0).AsString());
+        _offer.Picked(key);
+        Added(name, next);
+    }
+
+    /// <summary>One of several was picked: on to the next, by what's typed or down the list.</summary>
+    private void Added(string name, string? next)
+    {
+        Fill();
+        // What was typed may have been that one's name.
+        if (_rows.GetRoot()?.GetFirstChild() is null && _search.Text.Length > 0)
+        {
+            _search.Text = "";
+            Fill();
+        }
+        if (next is not null && _rows.GetRoot()?.GetChildren().FirstOrDefault(r => r.GetMetadata(0).AsString() == next) is { } row)
+        {
+            row.Select(0);
+            _rows.ScrollToItem(row);
+        }
+        _count.Text = $"Added {name}{(++_picked > 1 ? $", {_picked} in all" : "")}.";
+        _count.Modulate = Done;
+        _search.GrabFocus();
+        _search.SelectAll();
     }
 
     private void Make(bool copy)
@@ -276,7 +323,36 @@ public partial class PickList : PopupPanel
         if (_offer.Make is not { } make || _make.Disabled)
             return;
         var (name, key, from) = (_search.Text.Trim(), _key.Text.Trim(), copy ? _rows.GetSelected()?.GetMetadata(0).AsString() : null);
-        Finish(() => make.Made(name, key, from));
+        if (_offer.Left is null)
+        {
+            Finish(() => make.Made(name, key, from));
+            return;
+        }
+        make.Made(name, key, from);
+        _search.Text = "";
+        Added(name, null);
+    }
+
+    /// <summary>The keys on the buttons that make one, which going down past the last of the list comes to.</summary>
+    private void OnMakeInput(InputEvent e, Button button)
+    {
+        if (e is not InputEventKey { Pressed: true } key)
+            return;
+        switch (key.Keycode)
+        {
+            case Key.Up:
+                _search.GrabFocus();
+                break;
+            case Key.Enter or Key.KpEnter:
+                Make(button == _copy);
+                break;
+            case Key.Escape:
+                Hide();
+                break;
+            default:
+                return;
+        }
+        button.AcceptEvent();
     }
 
     private void Finish(Action action)
@@ -325,6 +401,12 @@ public partial class PickList : PopupPanel
     private void Step(int by)
     {
         var row = _rows.GetSelected() ?? _rows.GetRoot()?.GetFirstChild();
+        // Down past the last is to making one, so that it's gone to rather than come by.
+        if (by == 1 && _offer.Make is not null && !_make.Disabled && row?.GetNext() is null)
+        {
+            _make.GrabFocus();
+            return;
+        }
         for (var n = Math.Abs(by); n > 0 && row is not null && (by > 0 ? row.GetNext() : row.GetPrev()) is { } next; n--)
             row = next;
         if (row is null)

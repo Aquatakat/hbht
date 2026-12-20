@@ -56,8 +56,9 @@ public partial class MainView : Control
         Workspace.CommandPressed += Choose;
         Workspace.KeyPressed += key => _bar.Press(key);
         _dock.Closed += () => OpenPanel(null);
-        _dock.Problems.Opened += id => _ = Report(Workspace.Open(id));
-        _dock.Changes.Opened += id => _ = Report(Workspace.Open(id));
+        _dock.Problems.Opened += (id, path) => _ = Report(path is null ? Workspace.Open(id) : Workspace.OpenAt(id, path));
+        _dock.Changes.Opened += (id, path) => _ = Report(path is null ? Workspace.Open(id) : Workspace.OpenAt(id, path));
+        _dock.Details.ProblemsPressed += () => OpenPanel(ModBar.Command.Problems);
         _dock.Changes.SetBackPressed += (id, path) => _ = Report(SetBackAsync(id, path));
     }
 
@@ -127,12 +128,12 @@ public partial class MainView : Control
     /// <summary>The page in front of the active tab, where it's one of this kind.</summary>
     public T? Page<T>() where T : RecordPage => Workspace.Active?.Page as T;
 
-    /// <summary>Shows the Preview, Fields, JSON, Used by or Atlas page, or the panel of changes or problems (<c>--tab</c>).</summary>
+    /// <summary>Shows the Preview, Fields, JSON, Used by or Atlas page, or the panel of changes, of problems or about the mod (<c>--tab</c>).</summary>
     public void SelectTab(string tab)
     {
         tab = tab.ToLowerInvariant();
-        if (tab is "problems" or "changes")
-            OpenPanel(tab == "problems" ? ModBar.Command.Problems : ModBar.Command.Changes);
+        if (tab is "problems" or "changes" or "mod")
+            OpenPanel(tab switch { "problems" => ModBar.Command.Problems, "changes" => ModBar.Command.Changes, _ => ModBar.Command.Details });
         else
             Workspace.ShowPage(Math.Max(0, PageSlot.All.ToList().FindIndex(s => s.Option == tab)));
     }

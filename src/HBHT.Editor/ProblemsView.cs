@@ -6,7 +6,7 @@ namespace HBHT.Editor;
 
 /// <summary>
 /// Everything wrong with the mods, as far as they've been checked (<see cref="SessionCheck"/>): each problem's plugin, file and line, record and
-/// message, what loading left out first. Activating one opens its record, if it has one.
+/// message, what loading left out first. Activating one opens its record, if it has one, at the field.
 /// </summary>
 public partial class ProblemsView : VBoxContainer
 {
@@ -36,8 +36,11 @@ public partial class ProblemsView : VBoxContainer
         }
         _problems.ItemActivated += () =>
         {
-            if (_problems.GetSelected()?.GetMetadata(0).AsString() is { } text && RecordId.TryParse(text, out var id))
-                Callable.From(() => Opened?.Invoke(id)).CallDeferred();
+            if (_problems.GetSelected() is { } row && RecordId.TryParse(row.GetMetadata(0).AsString(), out var id))
+            {
+                var path = row.GetMetadata(1).AsString() is { Length: > 0 } at ? at : null;
+                Callable.From(() => Opened?.Invoke(MapObjects.Within(id, path), path)).CallDeferred();
+            }
         };
         AddChild(_check);
         AddChild(_problems);
@@ -45,8 +48,8 @@ public partial class ProblemsView : VBoxContainer
         VisibilityChanged += CatchUp;
     }
 
-    /// <summary>A problem's record was double-clicked.</summary>
-    public event Action<RecordId>? Opened;
+    /// <summary>A problem was double-clicked: its record, or the object of a chunk's that it's in, and the field's setter path in the record, where that's known.</summary>
+    public event Action<RecordId, string?>? Opened;
 
     /// <summary>Shows what's known of the problems, once it's in sight.</summary>
     public void Show(SessionCheck? check)
@@ -79,6 +82,7 @@ public partial class ProblemsView : VBoxContainer
             }
             row.SetAutowrapMode(3, TextServer.AutowrapMode.WordSmart);
             row.SetMetadata(0, cells[2]);
+            row.SetMetadata(1, problem switch { RecordProblem r => r.Path, LoadProblem l => l.Path, _ => "" } ?? "");
         }
     }
 

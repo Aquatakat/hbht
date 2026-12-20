@@ -14,7 +14,7 @@ public partial class ModBar : HBoxContainer
     public enum Command
     {
         New, Open, Save, Close, Folder, Import, Undo, Redo, NewRecord, CopyRecord, Remove,
-        Find, Back, Forward, CloseTab, NextTab, PreviousTab, SplitRight, SplitDown, NextGroup, TearOff, Changes, Problems,
+        Find, Back, Forward, CloseTab, NextTab, PreviousTab, SplitRight, SplitDown, NextGroup, TearOff, Changes, Problems, Details,
         /// <summary>The first of a tab's pages (<see cref="PageSlot.All"/>), the others after it.</summary>
         Page,
     }
@@ -29,7 +29,7 @@ public partial class ModBar : HBoxContainer
     ];
 
     private readonly MenuButton _file = new() { Text = "File", Flat = true }, _edit = new() { Text = "Edit", Flat = true }, _view = new() { Text = "View", Flat = true };
-    private readonly Label _mod = new() { MouseFilter = MouseFilterEnum.Pass };
+    private readonly Label _mod = new() { MouseFilter = MouseFilterEnum.Stop };
     private readonly Button _back = Arrow("◀", "Back (Alt+Left)"), _forward = Arrow("▶", "Forward (Alt+Right)");
     private readonly LinkButton _changes = Link("What the mod changes"), _check = Link("What's wrong with the mods");
 
@@ -70,6 +70,12 @@ public partial class ModBar : HBoxContainer
         view.AddSeparator();
         Add(view, "Changes", Command.Changes, (KeyModifierMask)Key.F7, checks: true);
         Add(view, "Problems", Command.Problems, (KeyModifierMask)Key.F8, checks: true);
+        Add(view, "The mod's name, version and needs", Command.Details, (KeyModifierMask)Key.F9, checks: true);
+        _mod.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } && _hasMod)
+                Chosen?.Invoke(Command.Details);
+        };
         _changes.Pressed += () => Chosen?.Invoke(Command.Changes);
         _check.Pressed += () => Chosen?.Invoke(Command.Problems);
         _back.Pressed += () => Chosen?.Invoke(Command.Back);
@@ -81,6 +87,8 @@ public partial class ModBar : HBoxContainer
         _mod.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         Show(null, null, null, false);
     }
+
+    private bool _hasMod;
 
     /// <summary>A menu's line was picked, or its keys pressed.</summary>
     public event Action<Command>? Chosen;
@@ -141,8 +149,11 @@ public partial class ModBar : HBoxContainer
                      .Concat(Enumerable.Range(0, PageSlot.All.Count).Select(i => Command.Page + i)))
             Set(_view, command, null, hasTab);
         Set(_view, Command.Changes, null, mod is not null);
+        Set(_view, Command.Details, null, mod is not null);
+        _hasMod = mod is not null;
+        _mod.MouseDefaultCursorShape = _hasMod ? CursorShape.PointingHand : CursorShape.Arrow;
         _mod.Text = mod is null ? session is null ? "" : "No mod open" : $"{PluginCatalog.Truncate(mod.Manifest.Name, 60)}{(unsaved ? " (unsaved changes)" : "")}";
-        _mod.TooltipText = mod is null ? "" : $"{mod.Id}, in {mod.Directory}{(unsaved ? $"\nNot saved: {string.Join(", ", mod.Unsaved)}" : "")}";
+        _mod.TooltipText = mod is null ? "" : $"{mod.Id}, in {mod.Directory}{(unsaved ? $"\nNot saved: {string.Join(", ", mod.Unsaved)}" : "")}\nClick for its name, its version and the mods it needs (F9).";
         var changed = session?.Touched.Count ?? 0;
         _changes.Visible = mod is not null;
         _changes.Text = $"{changed:N0} {(changed == 1 ? "record" : "records")} changed";
@@ -156,7 +167,7 @@ public partial class ModBar : HBoxContainer
         Set(_view, Command.Back, null, back);
         Set(_view, Command.Forward, null, forward);
         (_back.Disabled, _forward.Disabled) = (!back, !forward);
-        foreach (var command in new[] { Command.Changes, Command.Problems })
+        foreach (var command in new[] { Command.Changes, Command.Problems, Command.Details })
             _view.GetPopup().SetItemChecked(_view.GetPopup().GetItemIndex((int)command), panel == command);
     }
 

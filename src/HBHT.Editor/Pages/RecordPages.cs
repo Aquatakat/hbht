@@ -1,4 +1,5 @@
 using HBHT.Plugins;
+using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 using Godot;
@@ -8,22 +9,62 @@ namespace HBHT.Editor;
 /// <summary>The record's fields to read and change (<see cref="FormView"/>), or for an asset with none, what there is instead.</summary>
 public partial class FieldsPage : RecordPage
 {
-    private readonly FormView _form = new();
+    private readonly FormView _form;
+    private readonly VBoxContainer _lacks = new() { Visible = false, Alignment = BoxContainer.AlignmentMode.Center };
+    private readonly Button _need = new() { SizeFlagsHorizontal = SizeFlags.ShrinkCenter, TooltipText = "Add it to the plugins the mod needs, so that its records can be named and changed." };
     private readonly Label _none = new()
     {
-        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 1, 1, 0.6f), Visible = false,
+        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 1, 1, 0.6f),
     };
+    private PluginManifest? _lacking;
 
-    public FieldsPage()
+    public FieldsPage() : this(new FormView())
     {
+    }
+
+    /// <summary>A page over a form that's laid out for it.</summary>
+    protected FieldsPage(FormView form)
+    {
+        _form = form;
         _form.Opened += id => Tab.Open(id, id.Type is RecordTypes.Chunk or RecordTypes.MapObject ? PageSlot.Preview : PageSlot.Fields);
         _form.ModWanted += isNew => Tab.Press(isNew ? ModBar.Command.New : ModBar.Command.Open);
         _form.UndoPressed += undo => Tab.PressUndo(undo);
         _form.Said += text => Tab.Say(text);
         _form.ElementRenamed += path => Tab.Pick(ChunkRecord.ObjectId(_form.Form.Record, path.Name));
+        _need.Pressed += () => Do(() => new ModDetails(State.Session).Need(_lacking!.Id, true));
         AddChild(_form);
-        AddChild(_none);
+        _lacks.AddChild(_none);
+        _lacks.AddChild(_need);
+        AddChild(_lacks);
     }
+
+    /// <summary>The form, for a page of its own to give it its controls.</summary>
+    protected FormView Fields => _form;
+
+    /// <summary>Brings a page's own controls up to the record, before the form is.</summary>
+    protected virtual void Fill(Showing showing)
+    {
+    }
+
+    /// <summary>Does something to the mod, and says along the bottom what's wrong where it can't be.</summary>
+    protected void Do(Action act)
+    {
+        try
+        {
+            act();
+        }
+        catch (ModEditException e)
+        {
+            Tab.Say(e.Message);
+        }
+    }
+
+    protected static RecordId? Link(System.Text.Json.Nodes.JsonNode? value) => RecordId.TryParse(value?.ToString(), out var id) ? id : null;
+
+    protected static string Count(int n, string one) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{n:N0} {one}{(n == 1 ? "" : "s")}");
+
+    /// <inheritdoc/>
+    public override void PointAt(string path) => Form?.PointAt(path);
 
     /// <summary>The form, or null for a record with none.</summary>
     public FormView? Form => _form.Visible ? _form : null;
@@ -38,11 +79,19 @@ public partial class FieldsPage : RecordPage
     {
         var id = showing.Record;
         var there = id.Type == RecordTypes.MapObject ? MapObjects.Json(showing.Plugins, id) is not null : RecordTypes.ClassOf(id.Type) is not null && showing.Plugins.GetJson(id) is not null;
-        (_form.Visible, _none.Visible) = (there, !there);
+        (_form.Visible, _lacks.Visible) = (there, !there);
         if (there)
+        {
+            _form.Typed = Tab.TypedFields;
+            Fill(showing);
             _form.Show(State.Session, id);
-        else
-            _none.Text = showing.Catalog.Find(id) is not null ? $"{FieldWords.Label(FieldWords.TypeName(id.Type))} {id.ShortName} is a file, with no fields of its own." : $"There's no {id}.";
+            return Task.CompletedTask;
+        }
+        _lacking = showing.Catalog.Find(id) is null ? ModDetails.Lacking(State.Session, id) : null;
+        _none.Text = showing.Catalog.Find(id) is not null ? $"{FieldWords.Label(FieldWords.TypeName(id.Type))} {id.ShortName} is a file, with no fields of its own."
+            : _lacking is { } mod ? $"{id} is of {mod.Name}, which is installed but which the mod doesn't say it needs." : $"There's no {id}.";
+        _need.Visible = _lacking is not null;
+        _need.Text = $"Have the mod need {_lacking?.Name}";
         return Task.CompletedTask;
     }
 }

@@ -56,6 +56,9 @@ public partial class Workspace : MarginContainer
     /// <summary>What's typed as JSON and not applied, whatever tabs are open.</summary>
     public TypedJson Typed { get; } = new();
 
+    /// <summary>What's typed in forms and not the records' yet. Once what's being typed is taken (<see cref="CommitTyping"/>), it's what was refused.</summary>
+    public TypedFields TypedFields { get; } = new();
+
     /// <summary>The tab in front that was last used, or null.</summary>
     public RecordTab? Active => Layout.ActiveTab is { } tab ? _views.GetValueOrDefault(tab) : null;
 
@@ -140,6 +143,25 @@ public partial class Workspace : MarginContainer
             foreach (var view in _views.Values)
                 view.Follow(happened, page);
         }).CallDeferred();
+    }
+
+    /// <summary>Opens a record at a field, by its setter path in it (a map object's chunk's), on the page in front where that has it, as a map has its picked object's, and else on its fields'.</summary>
+    public async Task OpenAt(RecordId record, string path)
+    {
+        // An object that the mod has taken out of its chunk is told of by the chunk.
+        if (record.Type == RecordTypes.MapObject && !IsThere(record))
+            record = PlaceOf(record);
+        await Open(record, page: PageSlot.Fields);
+        if (Active is not { } tab || tab.Record != record)
+            return;
+        if (tab.PageAt != PageSlot.Fields && !(tab.PageAt == PageSlot.Preview && record.Type == RecordTypes.MapObject && tab.Page is MapPage))
+        {
+            tab.PageAt = PageSlot.Fields;
+            await tab.Shown;
+        }
+        // Once the double-click that came here is over, as its end gives the keys to what it was on.
+        if (tab.Page is { } page)
+            Callable.From(() => Callable.From(() => page.PointAt(path)).CallDeferred()).CallDeferred();
     }
 
     /// <summary>

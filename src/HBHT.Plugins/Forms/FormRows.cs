@@ -21,18 +21,37 @@ public enum FormRowKind
     Gone,
     /// <summary>Something to say of the field over it: what's wrong with it, or that another mod has it otherwise.</summary>
     Note,
+    /// <summary>The title of a page's section (<see cref="FormSection"/>), which folds.</summary>
+    Section,
+    /// <summary>The title of a column in a section.</summary>
+    Heading,
+    /// <summary>What's over a table's columns (<see cref="FormTable"/>), whose rows are <see cref="Compact"/>.</summary>
+    TableHead,
+    /// <summary>A control of the page's own, by the name in <see cref="FormRow.Text"/>.</summary>
+    Panel,
+    /// <summary>Something a page has to say (<see cref="FormRow.Text"/>).</summary>
+    Hint,
 }
 
 /// <summary>A row of a form.</summary>
 /// <param name="Field">The field it's of. For an <see cref="FormRowKind.Add"/> or <see cref="FormRowKind.Unset"/> row, what's added to.</param>
 /// <param name="Depth">How far in it is.</param>
 /// <param name="IsOpen">Whether a nest's own rows follow it.</param>
-/// <param name="Text">What a note says.</param>
+/// <param name="Text">What a note says, a title is, or a page's control is called.</param>
 /// <param name="HasProblems">Whether something in a folded nest is wrong.</param>
 public sealed record FormRow(FormRowKind Kind, FormField Field, int Depth, IReadOnlyList<FormField> Parts, bool IsOpen = false, string? Text = null, bool HasProblems = false)
 {
     /// <summary>The same for the same row from one time it's made to the next, whatever its value.</summary>
-    public string Key => Kind == FormRowKind.Note ? $"{Kind} {Field.Path}: {Text}" : Kind is FormRowKind.Value or FormRowKind.Compact or FormRowKind.Nest ? Field.Path.Text : $"{Kind} {Field.Path}";
+    public string Key => IsField ? Field.Path.Text : Text is null ? $"{Kind} {Field.Path}" : $"{Kind} {Field.Path}: {Text}";
+
+    /// <summary>Whether it's a field itself, rather than something about one or the end of one.</summary>
+    public bool IsField => Kind is FormRowKind.Value or FormRowKind.Compact or FormRowKind.Nest;
+
+    /// <summary>The column of a page it's in, or null for the whole width.</summary>
+    public FormColumn? In { get; init; }
+
+    /// <summary>The table it's a row of, or null.</summary>
+    public FormTable? Table { get; init; }
 }
 
 /// <summary>
@@ -50,8 +69,13 @@ public sealed class FormRows(RecordForm form)
     private static readonly FormField[] None = [];
 
     private readonly HashSet<string> _open = [], _shown = [];
+    // A page's sections that have been folded out or up, by their titles. The others are as the layout has them.
+    private readonly Dictionary<string, bool> _sections = [];
 
     public RecordForm Form => form;
+
+    /// <summary>How the record's page lays it out, as it is now, or null for a form made from its type alone.</summary>
+    public Func<RecordForm, FormLayout>? Layout { get; init; }
 
     /// <summary>Whether every field has a row, set or not.</summary>
     public bool ShowsAll { get; set; }
@@ -70,9 +94,20 @@ public sealed class FormRows(RecordForm form)
             _open.Remove(path.Text);
     }
 
+    /// <summary>Folds what a row is of out, or up.</summary>
+    public void Open(FormRow row, bool open)
+    {
+        if (row.Kind == FormRowKind.Section)
+            _sections[row.Text!] = open;
+        else
+            Open(row.Field.Path, open);
+    }
+
     /// <summary>Gives a field a row and folds out everything it's in, so that it can be gone to.</summary>
     public void Reveal(FieldPath path)
     {
+        if (Layout?.Invoke(form) is { } layout)
+            _sections[layout.Of(path)?.Title ?? layout.Rest] = true;
         _shown.Add(path.Text);
         for (var at = path.Parent; at is not null && !at.IsRoot; at = at.Parent)
         {
@@ -86,6 +121,10 @@ public sealed class FormRows(RecordForm form)
     {
         _open.Clear();
         _shown.Clear();
+        _sections.Clear();
+        // A page's sections say themselves which are folded.
+        if (Layout is not null)
+            return;
         var rows = Build();
         var next = new Queue<FormRow>(rows.Where(r => r is { Kind: FormRowKind.Nest, Field.IsSet: true }));
         var count = rows.Count;
@@ -132,7 +171,9 @@ public sealed class FormRows(RecordForm form)
         }
         var rows = new List<FormRow>();
         Notes(root, 0, rows);
-        if (root.Type?.Kind == FieldKind.Object && !IsCompact(root.Type))
+        if (Layout?.Invoke(form) is { } layout && root.Type?.Kind == FieldKind.Object)
+            Laid(layout, root, rows);
+        else if (root.Type?.Kind == FieldKind.Object && !IsCompact(root.Type))
             Fields(root, 0, rows);
         else
             Row(root, 0, rows);
@@ -167,7 +208,7 @@ public sealed class FormRows(RecordForm form)
         var rest = new List<FormField>();
         foreach (var field in fields)
         {
-            if (all || field.IsSet || field.IsRequired || _shown.Contains(field.Path.Text) || form.Mark(field.Path) is not null || form.ProblemsAt(field.Path).Count > 0)
+            if (all || HasRow(field))
                 Row(field, depth, rows);
             else
                 rest.Add(field);
@@ -176,6 +217,11 @@ public sealed class FormRows(RecordForm form)
         if (rest.Count > 0 && form.WhyNot is null)
             rows.Add(new FormRow(FormRowKind.Unset, holder, depth, rest));
     }
+
+    /// <summary>Whether a field has a row where those that aren't set don't.</summary>
+    private bool HasRow(FormField field) => field.IsSet || field.IsRequired || _shown.Contains(field.Path.Text) || form.Mark(field.Path) is not null || form.ProblemsAt(field.Path).Count > 0;
+
+    private bool HasProblemsIn(string path) => form.Problems.Any(p => p.Length > path.Length && PluginSet.IsIn(p, path));
 
     private void Row(FormField field, int depth, List<FormRow> rows)
     {
@@ -198,7 +244,7 @@ public sealed class FormRows(RecordForm form)
         else
         {
             var open = field.IsSet && IsOpen(field.Path);
-            rows.Add(new FormRow(FormRowKind.Nest, field, depth, None, open, HasProblems: !open && form.Problems.Any(p => p.Length > field.Path.Text.Length && PluginSet.IsIn(p, field.Path.Text))));
+            rows.Add(new FormRow(FormRowKind.Nest, field, depth, None, open, HasProblems: !open && HasProblemsIn(field.Path.Text)));
             Notes(field, depth, rows);
             if (open)
                 rows.AddRange(Inside(field, depth + 1));
@@ -220,6 +266,132 @@ public sealed class FormRows(RecordForm form)
         if (form.WhyNot is null)
             rows.Add(new FormRow(FormRowKind.Add, field, depth, None));
         return rows;
+    }
+
+    // ---- A page's --------------------------------------------------------------------------------------------------------
+
+    private void Laid(FormLayout layout, FormField root, List<FormRow> rows)
+    {
+        var claimed = layout.Sections.SelectMany(s => s.Columns.SelectMany(c => c.Parts).Where(p => p.IsFields).Select(p => p.Path)).ToHashSet();
+        // What's wrong with an object whose fields are here and there is said where the first of them are.
+        var noted = new HashSet<string> { "" };
+        foreach (var section in layout.Sections)
+        {
+            if (section.Of is { } of && form.At(PathOf(of)) is { IsSet: false } none)
+            {
+                Row(none, 0, rows);
+                continue;
+            }
+            var fields = section.Columns.SelectMany(c => c.Parts).Where(p => p.IsFields).Select(Labelled).OfType<FormField>().ToList();
+            if (!Titled(section.Title, section.IsFolded, section.Of is { } its ? form.At(PathOf(its))! : root, fields, rows))
+                continue;
+            if (section.Of is { } whole)
+                noted.Add(whole);
+            foreach (var holder in fields.Select(f => f.Path.Parent!).Where(p => !claimed.Contains(p.Text) && noted.Add(p.Text)).ToList())
+            {
+                if (form.At(holder) is { IsSet: true } held)
+                    Notes(held, 0, rows);
+            }
+            for (var i = 0; i < section.Columns.Length; i++)
+            {
+                var column = section.Columns[i];
+                var inside = Column(column, $"{section.Title} {i}", root, claimed);
+                rows.AddRange(section.Columns.Length == 1 && column.Most == int.MaxValue ? inside : inside.Select(r => r with { In = column }));
+            }
+        }
+        var rest = Unclaimed(root, claimed);
+        if (!rest.Any(f => f.IsSet || form.WhyNot is null) || !Titled(layout.Rest, true, root, rest, rows))
+            return;
+        foreach (var field in rest.Where(f => ShowsAll || HasRow(f)))
+            Row(field, 0, rows);
+        if (form.WhyNot is null && rest.Where(f => !(ShowsAll || HasRow(f))).ToList() is { Count: > 0 } unset)
+            rows.Add(new FormRow(FormRowKind.Unset, root, 0, unset, Text: layout.Rest));
+    }
+
+    /// <summary>Adds a section's title, and returns whether it's folded out.</summary>
+    private bool Titled(string title, bool isFolded, FormField of, IReadOnlyList<FormField> fields, List<FormRow> rows)
+    {
+        var open = _sections.GetValueOrDefault(title, !isFolded);
+        rows.Add(new FormRow(FormRowKind.Section, of, 0, fields, open, title, !open && fields.Any(f => form.ProblemsAt(f.Path).Count > 0 || HasProblemsIn(f.Path.Text))));
+        if (open && !of.Path.IsRoot)
+            Notes(of, 0, rows);
+        return open;
+    }
+
+    private static FieldPath PathOf(string path) => path.Split('.').Aggregate(FieldPath.Root, (at, name) => at.Field(name));
+
+    private FormField? Labelled(FormPart part) => form.At(PathOf(part.Path)) is not { } field ? null : part.Label is { } label ? field with { Label = label } : field;
+
+    private List<FormRow> Column(FormColumn column, string key, FormField root, HashSet<string> claimed)
+    {
+        var (rows, rest) = (new List<FormRow>(), new List<FormField>());
+        if (column.Title is { } title)
+        {
+            var of = column.Parts is [{ IsFields: true } only] ? Labelled(only) ?? root : root;
+            rows.Add(new FormRow(FormRowKind.Heading, of, 0, None, Text: title));
+            if (!of.Path.IsRoot)
+                Notes(of, 0, rows);
+        }
+        foreach (var part in column.Parts)
+        {
+            if (!part.IsFields)
+            {
+                rows.Add(new FormRow(part.Show == PartShow.Panel ? FormRowKind.Panel : FormRowKind.Hint, root, 0, None, Text: part.Path));
+                continue;
+            }
+            if (Labelled(part) is not { } field)
+                continue;
+            switch (part.Show)
+            {
+                case PartShow.Inside when field.Type!.Kind == FieldKind.Object:
+                    foreach (var inside in form.In(field).Where(f => !claimed.Contains(f.Path.Text)))
+                        Or(inside);
+                    break;
+                case PartShow.Inside:
+                    rows.AddRange(Inside(field, 0));
+                    break;
+                case PartShow.EveryKey:
+                    foreach (var entry in form.EveryEntry(field, part.Blank).Where(e => e.Name != part.Without && (e.IsSet || form.WhyNot is null)))
+                        Row(entry, 0, rows);
+                    break;
+                case PartShow.Table:
+                    rows.Add(new FormRow(FormRowKind.TableHead, field, 0, None) { Table = part.Table });
+                    Notes(field, 0, rows);
+                    rows.AddRange(Inside(field, 0).Select(r => r with { Table = part.Table }));
+                    break;
+                case PartShow.WhenSet:
+                    Or(field);
+                    break;
+                default:
+                    Row(field, 0, rows);
+                    break;
+            }
+        }
+        if (rest.Count > 0 && form.WhyNot is null)
+            rows.Add(new FormRow(FormRowKind.Unset, root, 0, rest, Text: key));
+        return rows;
+
+        void Or(FormField field)
+        {
+            if (ShowsAll || HasRow(field))
+                Row(field, 0, rows);
+            else
+                rest.Add(field);
+        }
+    }
+
+    /// <summary>The fields that no section has, out of an object some of whose fields one does.</summary>
+    private List<FormField> Unclaimed(FormField holder, HashSet<string> claimed)
+    {
+        var rest = new List<FormField>();
+        foreach (var field in form.In(holder).Where(f => f.Type?.Kind != FieldKind.Id && !claimed.Contains(f.Path.Text)))
+        {
+            if (field.Type?.Kind == FieldKind.Object && claimed.Any(c => c.StartsWith(field.Path.Text + ".", StringComparison.Ordinal)))
+                rest.AddRange(Unclaimed(field, claimed));
+            else
+                rest.Add(field);
+        }
+        return rest;
     }
 
     private void Notes(FormField field, int depth, List<FormRow> rows)

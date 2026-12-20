@@ -140,6 +140,23 @@ public partial class ModelView : VBoxContainer
         set => _note.Visible = _bar.Visible = !value;
     }
 
+    /// <summary>Whether what's shown turns round by itself.</summary>
+    public bool Turns { get; set; }
+
+    /// <summary>Turns it by a drag across it, after which it turns no more by itself.</summary>
+    public void Turn(float by)
+    {
+        Turns = false;
+        TurnTo(_orbit.Yaw - by * 0.01f);
+    }
+
+    /// <summary>Looks at it from a side, as an angle round it.</summary>
+    public void TurnTo(float yaw)
+    {
+        _orbit.Yaw = yaw;
+        _orbit.Apply(_camera);
+    }
+
     public void SetWireframe(bool on) => _wireframe.ButtonPressed = on;
 
     public void SetSceneCamera(bool on) => _sceneCamera.ButtonPressed = on;
@@ -294,6 +311,11 @@ public partial class ModelView : VBoxContainer
     {
         if (!IsVisibleInTree())
             return;
+        if (Turns && _content is not null)
+        {
+            _orbit.Yaw += (float)delta * 0.45f;
+            _orbit.Apply(_camera);
+        }
         Step(delta);
         // After the animation has moved them, and whether the scene plays or is held: the camera may be orbiting a still model.
         if (_facings.Count > 0)

@@ -112,6 +112,7 @@ public partial class MainView
         // Whatever is still being opened comes too late.
         _generation++;
         Workspace.Typed.Clear();
+        Workspace.TypedFields.Clear();
         if (go)
             Workspace.Layout.Clear();
         var state = _state;
@@ -254,7 +255,7 @@ public partial class MainView
         if (_asking || ModDialogs.BringUp())
             return;
         // What's being typed counts: it's saved with the rest, and it's what Undo takes back.
-        Workspace.CommitTyping();
+        CommitTyping();
         _ = Report(DoAsync(command));
     }
 
@@ -317,8 +318,10 @@ public partial class MainView
             case ModBar.Command.TearOff:
                 Workspace.TearOffActive();
                 break;
-            case ModBar.Command.Changes or ModBar.Command.Problems:
+            case ModBar.Command.Changes or ModBar.Command.Problems or ModBar.Command.Details:
                 OpenPanel(_dock.Open == command ? null : command);
+                if (_dock.Open == ModBar.Command.Details)
+                    _dock.Details.Start();
                 break;
             case >= ModBar.Command.Page:
                 Workspace.ShowPage(command - ModBar.Command.Page);
@@ -342,6 +345,24 @@ public partial class MainView
         });
     }
 
+    private void CommitTyping()
+    {
+        Workspace.CommitTyping();
+        _dock.Details.CommitTyping();
+    }
+
+    /// <summary>The fields with something typed in them that was refused, once what's being typed is taken. One that's gone, as its record is or the element it's in, has nothing to ask about.</summary>
+    private List<(RecordId Record, string Path, string Words)> Refused()
+    {
+        var refused = new List<(RecordId, string, string)>();
+        foreach (var (record, path) in _state?.Session is { Mod: not null } ? Workspace.TypedFields.All : [])
+        {
+            if (new RecordForm(_state!.Session, record) is { Json: { } json } form && FieldPath.Find(path, json, form.Type.Type) is var field && field.Text == path && form.At(field) is not null)
+                refused.Add((record, path, form.InWords(field, whole: true)));
+        }
+        return refused;
+    }
+
     private Window InUse => Workspace.WindowInUse;
 
     /// <summary>Sets a field of a record back to what it is without the mod, or with no path, takes everything the mod says of the record out.</summary>
@@ -363,7 +384,8 @@ public partial class MainView
             {
                 var files = session.Save();
                 Say($"Saved {string.Join(", ", files)}."
-                    + (Workspace.Typed.Records.Count > 0 ? $"\nWhat's typed on the JSON tab of {string.Join(", ", Workspace.Typed.Records)} isn't applied, so it isn't saved." : ""));
+                    + (Workspace.Typed.Records.Count > 0 ? $"\nWhat's typed on the JSON tab of {string.Join(", ", Workspace.Typed.Records)} isn't applied, so it isn't saved." : "")
+                    + (Refused() is { Count: > 0 } refused ? $"\nWhat's typed in {Listed(refused)} was refused, so it isn't saved." : ""));
                 return true;
             }
             catch (ModEditException e) when (e.ChangedOnDisk.Count > 0)
@@ -385,14 +407,26 @@ public partial class MainView
     /// </summary>
     public async Task<bool> MayLeaveAsync(Window? over = null)
     {
-        Workspace.CommitTyping();
+        CommitTyping();
         if (_asking)
             return false;
         if (_state?.Session is not { Mod: { } mod } session)
             return true;
-        var typed = Workspace.Typed.Records.Count == 0 ? "" : $"What's typed on the JSON tab of {string.Join(", ", Workspace.Typed.Records)} isn't applied, and would be lost.";
+        var refused = Refused();
+        var typed = string.Join(' ', new[]
+        {
+            Workspace.Typed.Records.Count == 0 ? "" : $"What's typed on the JSON tab of {string.Join(", ", Workspace.Typed.Records)} isn't applied, and would be lost.",
+            refused.Count == 0 ? "" : $"What's typed in {Listed(refused)} was refused, and would be lost.",
+        }.Where(t => t.Length > 0));
         if (!session.HasUnsaved)
-            return typed.Length == 0 || await AskAsync(over, "Typing not applied", typed, "Go back", "Lose it") == "Lose it";
+        {
+            if (typed.Length == 0 || await AskAsync(over, "Typing not applied", typed, "Go back", "Lose it") == "Lose it")
+                return true;
+            // Back to what's to be put right.
+            if (refused is [var first, ..])
+                _ = Report(Workspace.OpenAt(MapObjects.Within(first.Record, first.Path), first.Path));
+            return false;
+        }
         return await AskAsync(over, "Unsaved changes", $"{mod.Manifest.Name} has changes that aren't saved.{(typed.Length == 0 ? "" : $" {typed}")}", "Save", "Don't save") switch
         {
             "Save" => await SaveAsync(),
@@ -400,6 +434,8 @@ public partial class MainView
             _ => false,
         };
     }
+
+    private static string Listed(List<(RecordId Record, string Path, string Words)> refused) => refused.Count == 1 ? refused[0].Words : $"{refused[0].Words} and {refused.Count - 1} other {(refused.Count == 2 ? "field" : "fields")}";
 
     private async Task<string?> AskAsync(Window? over, string title, string question, params string[] answers)
     {
