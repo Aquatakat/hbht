@@ -265,6 +265,7 @@ public partial class MapSetView : VBoxContainer
         _ground = null;
         _objects.Clear();
         _placed.Clear();
+        _boxes.Clear();
         _chunkOfId.Clear();
         _setChunks = 0;
         SetStatus("", "");
@@ -448,7 +449,8 @@ public partial class MapSetView : VBoxContainer
     private void Forget(RecordId id)
     {
         _objects.Remove(id);
-        _placed.Remove(id);
+        if (_placed.Remove(id, out var placed))
+            _boxes.Remove(placed);
         TakeAway(id);
     }
 

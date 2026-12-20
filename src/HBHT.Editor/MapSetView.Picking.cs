@@ -72,6 +72,11 @@ public partial class MapSetView
         {
             foreach (var (id, placed) in _placed)
             {
+                // From further off than this a thing is a few pixels, and it's by its marker that it's picked.
+                const float Furthest = 400;
+                var at = (placed.Origin + placed.Object.Position).ToGodot();
+                if (at.DistanceSquaredTo(from) > Furthest * Furthest || !_live.ContainsKey(id) && !CollisionLayer.Meets(BoxAt(id, placed), from, way))
+                    continue;
                 if (placed.Node.Visible && placed.Levels.FirstOrDefault(l => l is { Alpha: > 0 }) is { } level)
                     Try(id, level.Meshes);
             }
@@ -101,6 +106,16 @@ public partial class MapSetView
     }
 
     private bool _keepsView;
+
+    // The boxes about scene objects where they stand, as they're first asked for: there are thousands, and asking Godot each time is slow.
+    private readonly Dictionary<PlacedObject, Aabb> _boxes = [];
+
+    private Aabb BoxAt(RecordId id, PlacedObject placed)
+    {
+        if (!_boxes.TryGetValue(placed, out var box))
+            _boxes[placed] = box = (BoxOf(placed.Levels.FirstOrDefault(l => l is { Alpha: > 0 })?.Meshes ?? []) ?? new Aabb(PlaceOf(_objects[id]), Vector3.Zero)).Grow(0.05f);
+        return box;
+    }
 
     // ---- What's picked ---------------------------------------------------------------------------------------------------
 

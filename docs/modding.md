@@ -78,7 +78,7 @@ Maren is a new entity: a name, a portrait, a body (an actor and its size) and a 
 
 She stands in the Overworld's I08, where a new game starts, as an `npc` object added to that chunk by a patch. Every npc wanders from a home node, a `wanderNode` with a small radius, also added there. Her `script` is her conversation.
 
-Place things on the ground. A chunk's positions are its own, from its corner; the base game's objects nearby, and the reference points the cut-scenes use, show where the ground is, and `hbht-cli mod ground I08 17,77` says how high it is. The playthrough bot (below) will tell you if something can't be reached.
+In the editor, **Go to…** and *Where a new game starts* shows the place, and dragging Maren from the list onto the ground makes both, with her conversation if she has one; after that she's picked by a click and dragged where she's wanted ([placing on the map](systems/editor.md#placing-on-the-map)). `hbht-cli mod place sample:entity/maren I08 17,77` does the same. By hand, place things on the ground: a chunk's positions are its own, from its corner, and `hbht-cli mod ground I08 17,77` says how high it is there. The playthrough bot (below) will tell you if something can't be reached.
 
 ### A quest: `quest.json`, `maren-talk.json`, `k08.json`
 
@@ -86,7 +86,7 @@ The quest's state is flags. A flag needs a record for anything to name it; one w
 
 Her conversation is a script: nodes from 0, each a `Line` (shows its text, runs its `effect` as it's left, goes to its one link), an `If` (tests its `condition`: 1 goes to the first link, anything else the second) or a `Menu` (offers its links as choices). Its opening `If`s go by the quest's flags: met, asked, returned. Ops such as `flag.set`, `check.item`, `party.addGold`, `party.addExperience` and `training.open` are listed in [scripts](systems/scripts.md#the-ops). An empty `Line` with only an effect runs one more op, as the base game does.
 
-The bow is in a chest in K08, two chunks on, which is there once she's asked (`"visible": { "flag": "sample:flag/asked" }`) and holds the bow (`item`). Its look is a separate `scene` object with a base chest's models, linked to the container both ways, as the base game's chests are.
+The bow is in a chest in K08, two chunks on, which is there once she's asked (`"visible": { "flag": "sample:flag/asked" }`) and holds the bow (`item`). Its look is a separate `scene` object with a base chest's models, linked to the container both ways, as the base game's chests are. Dropping the bow on the editor's map and picking *In a chest* makes both, and the flag that it's been opened. Once the chest is given its `visible`, a button over its fields gives its look the same.
 
 ### A bounty in Lua: `bounty.json`, `lua/bounty.lua`
 

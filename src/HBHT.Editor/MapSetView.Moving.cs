@@ -436,6 +436,7 @@ public partial class MapSetView
         if (marked.Object is not SceneObject scene || _placed.GetValueOrDefault(id) is not { } placed)
             return;
         var q = (scene with { Rotation = MapEdits.Turned(scene.Rotation, turn) }).Orientation();
+        _boxes.Remove(placed);
         placed.Node.Transform = new Transform3D(new Basis(new Quaternion(q.X, q.Y, q.Z, q.W)) * Basis.FromScale(scene.Scale.ToGodot()), at - _set!.Origin(marked.Chunk).ToGodot());
         // Its billboards are turned in the world's space, and have to be moved there.
         _facedChunks = -1;

@@ -8,7 +8,7 @@ namespace HBHT.Cli.Mod;
 internal sealed class ModArgs
 {
     /// <summary>The options that say nothing more.</summary>
-    private static readonly HashSet<string> Switches = new(["json", "all", "plain", "text", "long", "dry", "remove", "window"], StringComparer.Ordinal);
+    private static readonly HashSet<string> Switches = new(["json", "all", "plain", "text", "long", "dry", "remove", "window", "fights"], StringComparer.Ordinal);
 
     private readonly List<string> _words = [];
     private readonly Dictionary<string, string> _options = new(StringComparer.Ordinal);

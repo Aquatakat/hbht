@@ -139,10 +139,11 @@ The original's `0x80011a64` (`Actor::CheckCollision`, `player.cpp`) takes `(body
 
 ## What there is to stand on
 
-`Footing` answers for a place in a map set with nothing drawn, for whoever puts something there: `hbht-cli mod ground`, `near` and `walk`, and the editor as it comes to place things.
+`Footing` answers for a place in a map set with nothing drawn, for whoever puts something there: `hbht-cli mod ground`, `near` and `walk`, and the editor's check of where something's been put.
 
 - **`Under`** is the ground at a place: every floor there, by sweeping a point down from each to the next, where a body is set down (`Body.SetDown`), near a height if one's given, and whether the player stays there once he's let go (`Reach.RestFrom`), rather than slide or be pushed off. The height to write for an object is the floor's, as the base game's are: half its npcs, containers, scenes and nodes are exactly on it, and nearly all within 0.5.
 - **`Between`** is the way he walks from one place to another: the reachability check's runs, kept to the country about the straight line, a narrow strip and roughly first, then 60 to each side and thoroughly, and the shortest way over the cells they joined. A way that's found is one he ran. Ten units take half a second and three chunks five, and finding none takes longest. It goes through no doors and sets off no tripwires.
+- **`MapGround`** is the ground without a game or anyone to walk on it, quick enough to ask at each move of the mouse: the floors at a spot, the same floor followed up and down slopes and steps to another (`Follow`), the place on the ground that's pointed at (`Pointed`), and where trek would stand an npc or an encounter (`Stands`), which `MapEditsTests` holds to `Wanderers.Load` over every map. `MapDrag` moves things along it ([the editor](editor.md#placing-on-the-map)).
 
 ## Shadows
 

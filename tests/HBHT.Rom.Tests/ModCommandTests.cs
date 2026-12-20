@@ -341,6 +341,27 @@ public sealed partial class ModCommandTests(CommandPlugins plugins) : IClassFixt
         }
     }
 
+    /// <summary>What the editor's map puts down and moves, by command: whole, on the ground, and into another chunk with what names it.</summary>
+    [Fact]
+    public void ThingsArePlacedOnTheMapAndMoved()
+    {
+        New("placer");
+        string Placed(params string[] args) => Does([.. args, "--mod", "placer"]);
+        Placed("make", "placer:entity/odo", "Odo", "--from", "aidyn:entity/0x022F");
+        Assert.Contains("--says", Refuses("place", "placer:entity/odo", "I08", "17,77", "--mod", "placer"), StringComparison.Ordinal);
+        Assert.Contains("aidyn:mapobject/0/I08/placer:odo", Placed("place", "placer:entity/odo", "I08", "17,77", "--says", "aidyn:script/0x0372"), StringComparison.Ordinal);
+        Assert.Contains("[17, -20.7, 77]", Placed("near", "aidyn:mapobject/0/I08/placer:post", "--within", "1"), StringComparison.Ordinal);
+        var said = Placed("put", "aidyn:mapobject/0/I08/placer:odo", "J08", "8,90");
+        Assert.Contains("aidyn:mapobject/0/J08/placer:odo now", said, StringComparison.Ordinal);
+        Assert.Contains("\"home\": \"aidyn:mapobject/0/J08/placer:post\"", Placed("show", "aidyn:mapobject/0/J08/placer:odo", "--plain"), StringComparison.Ordinal);
+        Assert.Contains("placer:chest_look", Placed("place", "aidyn:item/0x0700", "K08", "76,48"), StringComparison.Ordinal);
+        Placed("put", "aidyn:mapobject/0/K08/placer:chest", "--turn", "90");
+        Assert.Contains("no way to face", Refuses("put", "aidyn:mapobject/0/J08/placer:odo", "--turn", "90", "--mod", "placer"), StringComparison.Ordinal);
+        Placed("place", "aidyn:entity/0x026E", "I08", "20,74", "--fights");
+        Assert.Contains("stays in", Refuses("put", "aidyn:mapobject/0/I08/18", "J08", "8,90", "--mod", "placer"), StringComparison.Ordinal);
+        Assert.Contains("isn't a record's ID", Refuses("place", "lamp", "I08", "20,74", "--mod", "placer"), StringComparison.Ordinal);
+    }
+
     /// <summary>The guide that help prints is the doc, and the commands it and the docs name are there.</summary>
     [Fact]
     public void TheGuideNamesCommandsThereAre()

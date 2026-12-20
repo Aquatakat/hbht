@@ -146,6 +146,54 @@ public sealed class MapEditsTests(Na10Import fixture)
         }
     }
 
+    /// <summary>Under the jungle's arch in K17 and on top of it, where one's twelve over the other: what's dragged stays on the one it's on.</summary>
+    [Fact]
+    public void ThingsStayOnTheirFloorUnderAnArch()
+    {
+        var s = New();
+        var ground = new MapGround(s.Plugins, Set(s));
+        var chunk = s.Plugins.ChunkAt(Overworld, 11, 17)!;
+        Vector3 On(float x, float z, bool over) => Set(s).Origin(chunk) + new Vector3(x, 0, z) is var at ? at with { Y = over ? ground.HeightsAt(at).Max() : ground.HeightsAt(at).Min() } : default;
+        Assert.InRange(On(19, 47, true).Y - On(19, 47, false).Y, 12, 14);
+        foreach (var over in new[] { true, false })
+        {
+            var drag = new MapDrag(ground, [new Dragged(On(15, 47, over))]);
+            foreach (var (x, z) in new[] { (17f, 47f), (19f, 47f), (21f, 43f), (25f, 37f), (27f, 33f) })
+            {
+                var eye = On(x, z, true) + new Vector3(6, 20, 14);
+                Assert.True(drag.Point(eye, On(x, z, over) - eye), $"{x}, {z}: {drag.Held}");
+                Assert.True(Vector3.Distance(drag.Places[0], On(x, z, over)) < 0.05f, $"{drag.Places[0]}, not {On(x, z, over)}");
+            }
+        }
+    }
+
+    /// <summary>What goes along with the game's own: every container's look, and a home node only where no one else goes to it.</summary>
+    [Fact]
+    public void OnlyWhatsTheirsGoesWithThem()
+    {
+        var plugins = fixture.Data.Set;
+        var (looks, homes, left) = (0, 0, 0);
+        foreach (var chunk in plugins.All<ChunkRecord>(RecordTypes.Chunk))
+        {
+            foreach (var o in chunk.Objects)
+            {
+                var with = o is PartyObject or ContainerObject ? MapEdits.With(plugins, chunk.ObjectId(o)).Skip(1).ToList() : [];
+                if (o is ContainerObject)
+                    looks += Assert.IsType<SceneObject>(chunk.Object(Assert.Single(with))) is not null ? 1 : 0;
+                if (o is not PartyObject party)
+                    continue;
+                (homes, left) = with.Count > 0 ? (homes + 1, left) : (homes, left + 1);
+                var others = chunk.Objects.Where(x => x != o && !with.Contains(chunk.ObjectId(x)));
+                if (with.Count > 0)
+                    Assert.Equal(party.Home, with[0]);
+                Assert.DoesNotContain(others.OfType<PartyObject>(), p => with.Contains(p.Home!.Value));
+                Assert.DoesNotContain(others.OfType<WanderNodeObject>(), n => n.Next.Any(with.Contains));
+            }
+        }
+        Assert.Equal(370, looks);
+        Assert.True(homes > 300 && left > 100, $"{homes} have nodes of their own, and {left} share");
+    }
+
     // ---- Crossing --------------------------------------------------------------------------------------------------------
 
     [Fact]

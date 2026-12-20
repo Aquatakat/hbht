@@ -91,7 +91,7 @@ A new mod isn't on disk until it's saved. `Create` refuses an ID that isn't `[a-
 
 ## What's left out
 
-- **Renaming a record**, which is refused by not being there. An ID is written in other records, other files' lists and map object names, Lua source, other mods and every save, and only the first few could be found and changed. Until a rename can say what it leaves behind, make a new record and remove the old; `Validate` lists what still names it. Renaming the mod is the same for all its records.
+- **Renaming a record**, which is refused by not being there. An ID is written in other records, other files' lists and map object names, Lua source, other mods and every save, and only the first few could be found and changed. Until a rename can say what it leaves behind, make a new record and remove the old; `Validate` lists what still names it. A map object of the mod's that goes into another chunk is the exception ([placing on the map](editor.md#placing-on-the-map)): its ID is its chunk's, and the editor changes everything the mod has that names it, and says that saves and other mods won't find it. Renaming the mod is the same for all its records.
 - Moving a record to another file, and the mod's assets.
 
 ## Tests

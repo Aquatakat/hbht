@@ -1,3 +1,5 @@
+using HBHT.Plugins;
+
 namespace HBHT.Editor.Tests;
 
 public sealed class RecordHistoryTests
@@ -25,6 +27,17 @@ public sealed class RecordHistoryTests
         Assert.Equal(Flag(2), history.Go(-1));
         history.Clear();
         Assert.Equal((false, false), (history.CanGoBack, history.CanGoForward));
+    }
+
+    [Fact]
+    public void TheLastOfAKindIsFound()
+    {
+        var history = new RecordHistory();
+        Assert.Null(history.Last(_ => true));
+        foreach (var id in new[] { Flag(1), Entity(2), Flag(3), Entity(4) })
+            history.Visit(id);
+        Assert.Equal(Flag(3), history.Last(r => r.Type == RecordTypes.Flag));
+        Assert.Null(history.Last(r => r.Type == RecordTypes.Chunk));
     }
 
     [Fact]
