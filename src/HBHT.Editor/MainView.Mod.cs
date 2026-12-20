@@ -228,7 +228,7 @@ public partial class MainView
         {
             SessionEvent.Undone => $"Undid: {change.What}.",
             SessionEvent.Redone => $"Redid: {change.What}.",
-            SessionEvent.Refreshed => "Read what changed in the mod's folder.",
+            SessionEvent.Refreshed => change.What is { } outside ? $"{outside}." : "",
             _ => "",
         };
         Say($"{said} {state.GameNote}".Trim());
@@ -450,52 +450,7 @@ public partial class MainView
         }
     }
 
-    // ---- The disk --------------------------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// Reads what something else changed in the mod's folder, as the window comes back to the front. Where a file has edits here too, the author
-    /// chooses. Returns whether nothing is left undecided.
-    /// </summary>
-    private async Task<bool> CheckFilesAsync()
-    {
-        if (_state?.Session is not { Mod: not null } session)
-            return true;
-        IReadOnlyList<string> both;
-        try
-        {
-            both = session.Refresh();
-        }
-        catch (ModEditException e)
-        {
-            Say(e.Message);
-            return false;
-        }
-        if (both.Count == 0)
-            return true;
-        var answer = await AskAsync(null, "Changed outside the editor",
-            $"{string.Join(", ", both)} {(both.Count == 1 ? "has" : "have")} been changed by something else, and {(both.Count == 1 ? "has" : "have")} changes here that aren't saved. "
-            + "Keeping yours writes over the other ones when you save. Taking the other ones loses yours, and what came before can't be undone.",
-            "Keep my changes", "Take the other ones");
-        if (answer is null || _state?.Session != session)
-            return false;
-        try
-        {
-            session.Settle(both, keepEdits: answer == "Keep my changes");
-            return true;
-        }
-        catch (ModEditException e)
-        {
-            Say(e.Message);
-            return false;
-        }
-    }
-
-    /// <summary>The window came back to the front: something may have changed the mod's files meanwhile.</summary>
-    private void OnFocusIn()
-    {
-        if (!_asking)
-            _ = Report(CheckFilesAsync());
-    }
+    // ---- The plugins folder ---------------------------------------------------------------------------------------------
 
     private void PickFolder()
     {

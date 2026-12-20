@@ -45,9 +45,14 @@ public partial class MainView : Control
         split.AddChild(right);
         root.AddChild(split);
         _message.Name = "Said";
-        root.AddChild(_message);
+        var line = new HBoxContainer();
+        _message.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        line.AddChild(_message);
+        line.AddChild(_both);
+        root.AddChild(line);
 
         _bar.Chosen += Choose;
+        _both.Pressed += AskOfBoth;
         _list.Opened += (id, how) => _ = Report(Workspace.Open(id, how));
         _list.NewPressed += (type, from) => NewRecord(type, from);
         Workspace.RecordChanged += OnRecordChanged;
@@ -72,6 +77,7 @@ public partial class MainView : Control
     /// </summary>
     public override void _Process(double delta)
     {
+        LookAtFiles(delta);
         if (_state?.Game?.Sky is not { } sky)
             return;
         sky.Apply();
