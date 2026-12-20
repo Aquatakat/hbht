@@ -220,8 +220,9 @@ public sealed class FormTests : IDisposable
         Assert.StartsWith("""{"type":"savePoint","index":"mm:savePoint","position":[0,0,0]""", At(chunk, "objects[mm:savePoint]"), StringComparison.Ordinal);
 
         var script = Form("mm:script/talk");
-        Assert.Equal("nodes[0]", script.Add(FieldPath.Root.Field("nodes")).Text);
+        // A new script has its first line already.
         Assert.Equal("nodes[1]", script.Add(FieldPath.Root.Field("nodes")).Text);
+        Assert.Equal("nodes[2]", script.Add(FieldPath.Root.Field("nodes")).Text);
         Assert.Equal("nodes[mm:node]", Form("aidyn:script/0x0001").Add(FieldPath.Root.Field("nodes")).Text);
 
         var shop = Form("aidyn:shop/0");
