@@ -80,6 +80,8 @@ public partial class MainView
         _state = state;
         state.Changed += OnChanged;
         Say(state.GameNote ?? "");
+        _pictures.Follow(state.Catalog, _pluginsDirectory);
+        TakeListChoices();
         _list.Show(state.Catalog, state.Session.Quests);
         _dock.Show(state);
         // What's wrong is shown as the plugins load, but for a panel picked on the command line.
@@ -99,6 +101,7 @@ public partial class MainView
         KeepLayout();
         Let(go: true);
         Say("");
+        _pictures.Follow(null, _pluginsDirectory);
         _list.Show(null, null);
         _dock.Show(null);
         _dock.Open = null;
@@ -149,7 +152,41 @@ public partial class MainView
     private static readonly JsonSerializerOptions LayoutFormat = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
 
     /// <summary>The file with a mod's layout: in the data folder, beside the plugins folder, as it's no part of the mod.</summary>
-    private string LayoutFile(string mod) => Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(_pluginsDirectory)))!, "editor", $"{mod}.json");
+    private string LayoutFile(string mod) => Path.Combine(DataPaths.Beside(_pluginsDirectory), "editor", $"{mod}.json");
+
+    /// <summary>The file with how the list is shown, whatever mod is open. No mod's ID has a hyphen, so none has its layout there.</summary>
+    private string ListFile => Path.Combine(DataPaths.Beside(_pluginsDirectory), "editor", "list-view.json");
+
+    private void KeepListChoices()
+    {
+        if (!RemembersLayout)
+            return;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(ListFile)!);
+            File.WriteAllText(ListFile, JsonSerializer.Serialize(_list.Choices, LayoutFormat));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // It's only how a list looks.
+            GD.PrintErr($"How the list is shown couldn't be kept: {e.Message}");
+        }
+    }
+
+    private void TakeListChoices()
+    {
+        if (!RemembersLayout || !File.Exists(ListFile))
+            return;
+        try
+        {
+            if (JsonSerializer.Deserialize<RecordList.ListChoices>(File.ReadAllText(ListFile), LayoutFormat) is { AsRows: not null } choices)
+                _list.Choices = choices;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            GD.PrintErr($"How the list was shown couldn't be read: {e.Message}");
+        }
+    }
 
     /// <summary>Notes which tabs are open in the mod that's open, for when it's opened again.</summary>
     private void KeepLayout()
@@ -221,7 +258,10 @@ public partial class MainView
         if (change.Event == SessionEvent.CaughtUp)
             _list.Follow(state.Session.Quests);
         else
+        {
+            _pictures.Follow(state.Catalog, _pluginsDirectory);
             _list.Follow(state.Catalog, change);
+        }
         _dock.Show(state);
         // A Lua file called something else, as by undoing its renaming, has its tab go on with it.
         if (before is not null && change.Records.Where(r => r.Type == RecordTypes.Lua).ToLookup(r => (before.Find(r) is not null, state.Catalog.Find(r) is not null)) is var files

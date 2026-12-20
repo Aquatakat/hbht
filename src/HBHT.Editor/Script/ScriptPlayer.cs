@@ -93,6 +93,9 @@ public partial class ScriptPlayer : VBoxContainer
     /// <summary>Whether it's been played and hasn't been stopped.</summary>
     public bool IsPlaying => _runner is not null;
 
+    /// <summary>Whether its box is coming or going, which is all that moves by itself: the rest waits to be answered.</summary>
+    public bool IsMoving => IsPlaying && _conversation is { } box && IsInstanceValid(box) && box.Box.Fading;
+
     /// <summary>
     /// Shows a script as it is now, over the editor's game as it is now. One that's being played goes on from the line it's at, as that now reads.
     /// </summary>

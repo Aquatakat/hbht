@@ -163,8 +163,10 @@ public static class DataPaths
     /// The ROM the editor's import page last imported from, a path on one line, which it offers again: beside the plugins folder
     /// it imported into, so in the data folder for the data folder's own.
     /// </summary>
-    public static string LastRomFor(string pluginsDirectory) =>
-        Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(pluginsDirectory))) ?? pluginsDirectory, "rom.txt");
+    public static string LastRomFor(string pluginsDirectory) => Path.Combine(Beside(pluginsDirectory), "rom.txt");
+
+    /// <summary>The folder a plugins folder is in, where what's kept about it goes: the data folder, for the data folder's own.</summary>
+    public static string Beside(string pluginsDirectory) => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(pluginsDirectory))) ?? pluginsDirectory;
 
     public static string Plugins => Path.Combine(Root, "plugins");
 

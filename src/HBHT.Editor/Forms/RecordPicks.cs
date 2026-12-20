@@ -47,15 +47,17 @@ internal sealed class RecordPicks(Func<RecordForm> form, Func<RecordId, Texture2
         var search = _links.Search!;
         // What has no name to go by is best seen.
         var isModels = types.All(t => t is RecordTypes.Scene or RecordTypes.Actor);
+        var isPictures = types.All(AssetUses.IsFor);
         var makes = types.FirstOrDefault(t => RecordTypes.TryInfo(t) is { Class: not null, Singleton: false });
         Offer(new PickOffer($"Find {FieldWords.Either(types)} by name, text or ID", text =>
         {
             var found = search.Find(text, PickList.Most(text), out var count);
             if (text.Trim().Length == 0 && first is not null)
                 found = [.. first.Select(id => found.FirstOrDefault(c => c.Id == id)).OfType<LinkChoice>(), .. found.Where(c => !first.Contains(c.Id))];
-            return ([.. found.Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail, isModels ? c.Id : RecordNames.PictureOf(session.Catalog, c.Id), isTaken?.Invoke(c.Id) == true))], count);
+            return ([.. found.Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail, isPictures ? c.Id : RecordNames.PictureOf(session.Catalog, c.Id), isTaken?.Invoke(c.Id) == true) { Use = c.Use })], count);
         }, id => picked(RecordId.Parse(id)))
         {
+            IsPictures = isPictures,
             Current = string.IsNullOrEmpty(current) ? null : current,
             Cleared = cleared,
             Left = left,

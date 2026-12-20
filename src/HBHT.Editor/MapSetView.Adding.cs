@@ -276,9 +276,10 @@ public partial class MapSetView
         Ask(new PickOffer(hint ?? $"Find {FieldWords.Either(types)} by name, text or ID", text =>
         {
             var found = search.Find(text, PickList.Most(text), out var count);
-            return ([.. found.Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail, isModels ? c.Id : RecordNames.PictureOf(session.Catalog, c.Id)))], count);
+            return ([.. found.Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail, isModels ? c.Id : RecordNames.PictureOf(session.Catalog, c.Id)) { Use = c.Use })], count);
         }, id => picked(RecordId.Parse(id)))
         {
+            IsPictures = isModels && types.All(AssetUses.IsFor),
             Make = makes is null ? null : new MakeOffer(FieldWords.TypeName(makes), $"{mod.Id}:{makes}/", name => RecordNames.KeyFor(session.Plugins, mod.Id, makes, name), (name, id, from) =>
             {
                 if (RecordId.TryParse($"{mod.Id}:{makes}/{id}", out var made, out var error))

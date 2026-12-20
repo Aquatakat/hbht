@@ -103,6 +103,11 @@ public partial class Editor : Control
                 GD.PrintErr($"Couldn't load the save {save}: {e.Message}");
             }
         }
+        if (png is not null && args.TryGetValue("sheet", out var sheet))
+        {
+            await Screenshot(png, await _main.ShowSheetAsync([.. sheet.Split(',').Select(RecordId.Parse)]));
+            return;
+        }
         if (args.TryGetValue("record", out var record))
             await _main.OpenAsync(RecordId.Parse(record));
         if (args.TryGetValue("play", out var moves))

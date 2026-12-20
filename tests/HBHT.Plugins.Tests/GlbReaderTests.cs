@@ -1,32 +1,12 @@
 using System.Buffers.Binary;
 using System.Numerics;
-using System.Text;
 using HBHT.Plugins.Assets;
 
 namespace HBHT.Plugins.Tests;
 
 public class GlbReaderTests
 {
-    /// <summary>A binary glTF of <paramref name="json"/> and, if given, a binary chunk.</summary>
-    private static byte[] Glb(string json, byte[]? bin = null)
-    {
-        var text = Encoding.UTF8.GetBytes(json.PadRight((json.Length + 3) / 4 * 4));
-        var length = 12 + 8 + text.Length + (bin is null ? 0 : 8 + bin.Length);
-        var glb = new byte[length];
-        BinaryPrimitives.WriteUInt32LittleEndian(glb, 0x46546C67);
-        BinaryPrimitives.WriteInt32LittleEndian(glb.AsSpan(4), 2);
-        BinaryPrimitives.WriteInt32LittleEndian(glb.AsSpan(8), length);
-        BinaryPrimitives.WriteInt32LittleEndian(glb.AsSpan(12), text.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(glb.AsSpan(16), 0x4E4F534A);
-        text.CopyTo(glb, 20);
-        if (bin is not null)
-        {
-            BinaryPrimitives.WriteInt32LittleEndian(glb.AsSpan(20 + text.Length), bin.Length);
-            BinaryPrimitives.WriteUInt32LittleEndian(glb.AsSpan(24 + text.Length), 0x004E4942);
-            bin.CopyTo(glb, 28 + text.Length);
-        }
-        return glb;
-    }
+    private static byte[] Glb(string json, byte[]? bin = null) => TestGlb.Of(json, bin);
 
     private static byte[] Floats(params float[] values)
     {
@@ -213,5 +193,25 @@ public class GlbReaderTests
         Assert.False(SceneNames.TryLocator(SceneNames.Emitter(3), out _));
         Assert.False(SceneNames.TryLocator("locator x", out _));
         Assert.False(SceneNames.TryLocator("locator", out _));
+    }
+
+    /// <summary>A pose needs one animation of a file's, and the rest of the file as it was.</summary>
+    [Fact]
+    public void OneAnimationIsKept()
+    {
+        var glb = Glb("""{ "nodes": [{ "name": "transform 1" }], "animations": [{ "name": "borg6 5" }, { "name": "borg6 6" }], "images": [{ "bufferView": 1 }], "bufferViews": [{ "byteLength": 4 }, { "byteOffset": 4, "byteLength": 4 }] }""",
+            Floats(1, 2));
+        string?[] Names(byte[] of)
+        {
+            using var file = GlbReader.Parse(of);
+            Assert.Equal("transform 1", file.Root.GetProperty("nodes")[0].GetProperty("name").GetString());
+            Assert.Equal(Floats(2), file.Image(0));
+            return file.Root.TryGetProperty("animations", out var all) ? [.. all.EnumerateArray().Select(a => a.GetProperty("name").GetString())] : [];
+        }
+        Assert.Equal(["borg6 6"], Names(GlbTrim.OneAnimation(glb, "borg6 6")));
+        Assert.Equal(["borg6 5"], Names(GlbTrim.OneAnimation(glb, null)));
+        // One the file hasn't got is none of them.
+        Assert.Empty(Names(GlbTrim.OneAnimation(glb, "borg6 7")));
+        Assert.Equal(GlbTrim.OneAnimation(glb, "borg6 6"), GlbTrim.OneAnimation(GlbTrim.OneAnimation(glb, "borg6 6"), "borg6 6"));
     }
 }

@@ -52,6 +52,9 @@ public partial class ScriptView : VBoxContainer
     /// <param name="Near">The node it was added from, to go back to if it comes to nothing.</param>
     private sealed record Draft(Func<JsonObject, string?, string> Add, Func<string, string?, string> Commit, string Near, string? Speaker);
 
+    /// <summary>Whether it's playing something that moves.</summary>
+    public bool IsMoving => _player.IsMoving;
+
     public ScriptView(RecordTab tab)
     {
         _tab = tab;

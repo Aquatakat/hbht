@@ -12,7 +12,11 @@ namespace HBHT.Editor;
 /// <param name="Detail">More about it, on the same line.</param>
 /// <param name="Picture">An image, or a scene or an actor, to show beside the list while it's the one chosen, or null for none.</param>
 /// <param name="IsTaken">Whether it's there already, so that it's shown and can't be picked again.</param>
-public sealed record PickItem(string Key, string Name, string Detail, RecordId? Picture = null, bool IsTaken = false);
+public sealed record PickItem(string Key, string Name, string Detail, RecordId? Picture = null, bool IsTaken = false)
+{
+    /// <summary>In a grid of pictures, what's written under the name: what it is.</summary>
+    public AssetUse? Use { get; init; }
+}
 
 /// <summary>What a <see cref="PickList"/> offers.</summary>
 /// <param name="Hint">What's being picked, for the search box while it's empty.</param>
@@ -20,6 +24,9 @@ public sealed record PickItem(string Key, string Name, string Detail, RecordId? 
 /// <param name="Picked">What to do with the one picked.</param>
 public sealed record PickOffer(string Hint, Func<string, (IReadOnlyList<PickItem> Items, int Found)> Find, Action<string> Picked)
 {
+    /// <summary>Whether they're scenes, actors, images or textures, which are known by how they look: they're a grid of pictures (<see cref="PictureGrid"/>), each by its <see cref="PickItem.Picture"/>.</summary>
+    public bool IsPictures { get; init; }
+
     /// <summary>The item that's picked already, which the list starts on.</summary>
     public string? Current { get; init; }
 
@@ -46,7 +53,7 @@ public sealed record MakeOffer(string What, string Start, Func<string, string> K
 
 /// <summary>
 /// A list to pick one thing from, under the field it's for: type to search it, the arrow keys or the mouse to choose, Enter or a click to pick, Escape or a click elsewhere to leave it. It's how
-/// links, kinds of op and events are picked. For a link it can make the record too.
+/// links, kinds of op and events are picked, and models and images, as a grid of pictures. For a link it can make the record too.
 /// </summary>
 public partial class PickList : PopupPanel
 {
@@ -64,6 +71,8 @@ public partial class PickList : PopupPanel
         Columns = 2, HideRoot = true, SelectMode = Tree.SelectModeEnum.Row, SizeFlagsVertical = Control.SizeFlags.ExpandFill, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, HideFolding = true,
         FocusMode = Control.FocusModeEnum.None,
     };
+    private readonly PictureGrid? _grid;
+    private IReadOnlyList<PickItem> _items = [];
     private readonly TextureRect _picture = new()
     {
         CustomMinimumSize = new Vector2(112, 112), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -98,6 +107,13 @@ public partial class PickList : PopupPanel
         body.AddThemeConstantOverride("separation", 4);
         body.AddChild(_search);
         _middle.AddChild(_rows);
+        if (offer.IsPictures)
+        {
+            _rows.Visible = false;
+            _middle.AddChild(_grid = new PictureGrid { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None, Drags = false });
+            // A click picks, as on a row.
+            _grid.Picked += (_, _) => Callable.From(PickChosen).CallDeferred();
+        }
         _middle.AddChild(_picture);
         body.AddChild(_middle);
         var foot = new HBoxContainer();
@@ -172,20 +188,18 @@ public partial class PickList : PopupPanel
         under.AddChild(this);
         _search.Text = typed;
         Fill();
-        var size = Models is null ? new Vector2I(Math.Clamp((int)under.Size.X, 480, 620), _offer.Make is null ? 330 : 370) : new Vector2I(760, 420);
+        var size = _grid is not null ? Models is null ? new Vector2I(580, 480) : new Vector2I(884, 560) : new Vector2I(Math.Clamp((int)under.Size.X, 480, 620), _offer.Make is null ? 330 : 370);
         var at = (Vector2I)under.GetScreenPosition() + new Vector2I(0, (int)under.Size.Y + 2);
         var screen = DisplayServer.ScreenGetUsableRect(under.GetWindow().CurrentScreen);
+        size = size.Clamp(Vector2I.One, screen.Size);
         if (at.Y + size.Y > screen.End.Y)
             at.Y = Math.Max(screen.Position.Y, at.Y - size.Y - (int)under.Size.Y - 4);
         at.X = Math.Clamp(at.X, screen.Position.X, Math.Max(screen.Position.X, screen.End.X - size.X));
         Popup(new Rect2I(at, size));
         _search.GrabFocus();
         _search.CaretColumn = typed.Length;
-        if (typed.Length == 0 && _offer.Current is { } current && _rows.GetRoot()?.GetChildren().FirstOrDefault(r => r.GetMetadata(0).AsString() == current) is { } row)
-        {
-            row.Select(0);
-            _rows.ScrollToItem(row, true);
-        }
+        if (typed.Length == 0 && _offer.Current is { } current)
+            Choose(_items.FirstOrDefault(i => i.Key == current));
     }
 
     /// <summary>Goes on with what's being typed, as the letters after the first may come to the field before the list has the keys.</summary>
@@ -199,9 +213,11 @@ public partial class PickList : PopupPanel
     private void Fill()
     {
         var (items, found) = _offer.Find(_search.Text);
+        _items = items;
+        _grid?.Show([.. items.Select(i => new PictureCell(i.Picture ?? default, i.Picture?.ShortName ?? i.Name, i.Use ?? AssetUse.None, i.IsTaken))], fromTop: true);
         _rows.Clear();
         var root = _rows.CreateItem();
-        foreach (var item in items)
+        foreach (var item in _grid is null ? items : [])
         {
             var row = _rows.CreateItem(root);
             row.SetText(0, item.Name);
@@ -219,7 +235,7 @@ public partial class PickList : PopupPanel
             row.SetSelectable(1, false);
         }
         if (First is { } first && (_search.Text.Length > 0 || _offer.Current is null))
-            first.Select(0);
+            Choose(first);
         _count.Text = items.Count == 0 ? _search.Text.Trim().Length == 0 ? "There are none to pick." : _offer.Make is { } made ? $"Nothing is called that. Ctrl+Enter makes {FieldWords.A(made.What)}." : "Nothing is called that."
             : found > items.Count ? $"The first {items.Count:N0} of {found:N0}. Type more to find others." : $"{items.Count:N0}";
         _count.Modulate = items.Count == 0 ? Nothing : Dim;
@@ -233,14 +249,36 @@ public partial class PickList : PopupPanel
     }
 
     /// <summary>The first that can be picked.</summary>
-    private TreeItem? First => _rows.GetRoot()?.GetChildren().FirstOrDefault(r => r.IsSelectable(0));
+    private PickItem? First => _items.FirstOrDefault(i => !i.IsTaken);
 
-    private static TreeItem? After(TreeItem row, bool down)
+    /// <summary>The one that's chosen, or null.</summary>
+    private PickItem? Chosen => _grid is null ? _rows.GetSelected()?.GetMetadata(0).AsString() is { } key ? _items.FirstOrDefault(i => i.Key == key) : null
+        : _grid.Current is { } id ? _items.FirstOrDefault(i => i.Picture == id) : null;
+
+    private void Choose(PickItem? item)
     {
-        var next = down ? row.GetNext() : row.GetPrev();
-        while (next is not null && !next.IsSelectable(0))
-            next = down ? next.GetNext() : next.GetPrev();
-        return next;
+        if (item is null)
+            return;
+        if (_grid is not null)
+        {
+            _grid.Choose(item.Picture);
+            ShowPicture();
+            return;
+        }
+        if (_rows.GetRoot()?.GetChildren().FirstOrDefault(r => r.GetMetadata(0).AsString() == item.Key) is not { } row)
+            return;
+        row.Select(0);
+        _rows.ScrollToItem(row);
+    }
+
+    private PickItem? After(PickItem item, bool down)
+    {
+        for (var i = _items.ToList().IndexOf(item) + (down ? 1 : -1); i >= 0 && i < _items.Count; i += down ? 1 : -1)
+        {
+            if (!_items[i].IsTaken)
+                return _items[i];
+        }
+        return null;
     }
 
     private void ShowMaking() => _make.Disabled = _copy.Disabled = _search.Text.Trim().Length == 0;
@@ -268,13 +306,14 @@ public partial class PickList : PopupPanel
 
     private void ShowPicture()
     {
-        RecordId? chosen = _rows.GetSelected()?.GetMetadata(1).AsString() is { Length: > 0 } text && RecordId.TryParse(text, out var id) ? id : null;
+        var chosen = Chosen?.Picture;
         if (Models is { } plugins)
         {
             _ = BackgroundTask.Report(ShowModelAsync(plugins, chosen, ++_asked));
             return;
         }
-        var picture = chosen is { } image ? _pictures(image) : null;
+        // A grid has it already.
+        var picture = chosen is { } image && _grid is null ? _pictures(image) : null;
         _picture.Texture = picture;
         // Once there's been one the list keeps its width.
         _picture.Visible |= picture is not null;
@@ -308,15 +347,15 @@ public partial class PickList : PopupPanel
     private void PickChosen()
     {
         // With nothing found there's nothing to pick. Making a record of what was typed takes saying so.
-        if (_rows.GetSelected() is not { } row || row.GetMetadata(0).AsString() is not { } key)
+        if (Chosen is not { IsTaken: false } item)
             return;
         if (_offer.Left is null)
         {
-            Finish(() => _offer.Picked(key));
+            Finish(() => _offer.Picked(item.Key));
             return;
         }
-        var (name, next) = (row.GetText(0), (After(row, true) ?? After(row, false))?.GetMetadata(0).AsString());
-        _offer.Picked(key);
+        var (name, next) = (item.Name, (After(item, true) ?? After(item, false))?.Key);
+        _offer.Picked(item.Key);
         Added(name, next);
     }
 
@@ -330,11 +369,8 @@ public partial class PickList : PopupPanel
             _search.Text = "";
             Fill();
         }
-        if (next is not null && _rows.GetRoot()?.GetChildren().FirstOrDefault(r => r.GetMetadata(0).AsString() == next) is { } row)
-        {
-            row.Select(0);
-            _rows.ScrollToItem(row);
-        }
+        if (next is not null)
+            Choose(_items.FirstOrDefault(i => i.Key == next));
         _count.Text = $"Added {name}{(++_picked > 1 ? $", {_picked} in all" : "")}.";
         _count.Modulate = Done;
         _search.GrabFocus();
@@ -345,7 +381,7 @@ public partial class PickList : PopupPanel
     {
         if (_offer.Make is not { } make || _make.Disabled)
             return;
-        var (name, key, from) = (_search.Text.Trim(), _key.Text.Trim(), copy ? _rows.GetSelected()?.GetMetadata(0).AsString() : null);
+        var (name, key, from) = (_search.Text.Trim(), _key.Text.Trim(), copy ? Chosen?.Key : null);
         if (_offer.Left is null)
         {
             Finish(() => make.Made(name, key, from));
@@ -391,6 +427,16 @@ public partial class PickList : PopupPanel
     {
         if (e is not InputEventKey { Pressed: true } key)
             return;
+        // Over a grid the arrows go all ways. With Shift or Ctrl they're the text's.
+        if (_grid is not null && PictureGrid.StepOf(key) is { } step && step is not (GridStep.First or GridStep.Last))
+        {
+            if (_grid.Go(step))
+                ShowPicture();
+            else if (step == GridStep.Down && _offer.Make is not null && !_make.Disabled)
+                _make.GrabFocus();
+            _search.AcceptEvent();
+            return;
+        }
         switch (key.Keycode)
         {
             case Key.Down:
@@ -423,7 +469,7 @@ public partial class PickList : PopupPanel
 
     private void Step(int by)
     {
-        var row = _rows.GetSelected() ?? First;
+        var row = Chosen ?? First;
         // Down past the last is to making one, so that it's gone to rather than come by.
         if (by == 1 && _offer.Make is not null && !_make.Disabled && (row is null || After(row, true) is null))
         {
@@ -434,7 +480,6 @@ public partial class PickList : PopupPanel
             row = next;
         if (row is null)
             return;
-        row.Select(0);
-        _rows.ScrollToItem(row);
+        Choose(row);
     }
 }

@@ -1,6 +1,7 @@
 using HBHT.Core.Playtest;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 using Godot;
 
@@ -19,6 +20,7 @@ public partial class MainView : Control
     private readonly ModBar _bar = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly RecordList _list = new();
     private readonly Dock _dock = new();
+    private readonly Pictures _pictures = new() { Name = "Pictures" };
     private readonly Label _message = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Pass, Modulate = new Color(1, 1, 1, 0.8f) };
 
     private EditorState? _state;
@@ -27,6 +29,9 @@ public partial class MainView : Control
 
     public override void _Ready()
     {
+        // Before the list, which looks for it as it comes into the tree.
+        _pictures.IsBusy = IsBusy;
+        AddChild(_pictures);
         var margin = new MarginContainer();
         margin.SetAnchorsPreset(LayoutPreset.FullRect);
         foreach (var side in new[] { "left", "top", "right", "bottom" })
@@ -56,6 +61,7 @@ public partial class MainView : Control
         _both.Pressed += AskOfBoth;
         _list.Opened += (id, how) => _ = Report(Workspace.Open(id, how));
         _list.NewPressed += (type, from) => NewRecord(type, from);
+        _list.ChoicesChanged += KeepListChoices;
         Workspace.RecordChanged += OnRecordChanged;
         Workspace.Said += Say;
         Workspace.UndoPressed += undo => Choose(undo ? ModBar.Command.Undo : ModBar.Command.Redo);
@@ -98,6 +104,9 @@ public partial class MainView : Control
             _state?.Dispose();
     }
 
+    /// <summary>Whether whoever's here is in the middle of something: holding a key or a button, as while dragging, or watching a script play.</summary>
+    private bool IsBusy() => Input.IsAnythingPressed() && !PictureGrid.IsScrolling || Workspace.IsPlaying;
+
     private Task Report(Task task) => BackgroundTask.Report(task, e => Say(e.Message));
 
     /// <summary>Says something along the bottom of the window, until something else is said.</summary>
@@ -136,6 +145,26 @@ public partial class MainView : Control
 
     /// <summary>Opens a record in the tab browsing goes on in. The task completes when it's shown.</summary>
     public Task OpenAsync(RecordId id) => Workspace.Open(id);
+
+    /// <summary>Covers the window with pictures of scenes, actors, images and textures, and returns what they're in once they've all come (<c>--sheet</c>).</summary>
+    public async Task<Control?> ShowSheetAsync(IReadOnlyList<RecordId> ids)
+    {
+        if (_state is not { } state)
+            return null;
+        var uses = await Task.Run(() => ids.Select(AssetUses.Of(state.Catalog).For).ToList());
+        var over = new ColorRect { Color = new Color(0.16f, 0.17f, 0.19f) };
+        AddChild(over);
+        over.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var grid = new PictureGrid();
+        over.AddChild(grid);
+        grid.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        grid.Show([.. ids.Select((id, i) => new PictureCell(id, id.ShortName, uses[i]))]);
+        while (!_pictures.Has(ids))
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        grid.SetAnchorsPreset(LayoutPreset.TopLeft);
+        grid.Size = new Vector2(grid.Size.X, Math.Min(grid.Size.Y, grid.Tall));
+        return grid;
+    }
 
     /// <summary>The page in front of the active tab, where it's one of this kind.</summary>
     public T? Page<T>() where T : RecordPage => Workspace.Active?.Page as T;

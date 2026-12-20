@@ -149,6 +149,14 @@ internal sealed partial class ModTool
               mod picture sample:item/marens_bow bow.png
               mod picture "I08 17,77" camp.png
             """, (t, a) => t.Picture(a)),
+        new("pictures", "<words> <file.png> [--type actor] [--from 0]", "many models, images or textures side by side with their numbers, found by what has them",
+            $"""
+            For choosing one: nearly all the game's have only a number. It finds as find does, by who or what has them and where they are, and draws the first {MostPictures}; --from goes on from there.
+            --type is scene, actor, image or texture, and several with commas between; without it, all but textures. With a --type the words can be left out. The first time some are drawn takes longer.
+              mod pictures goblin goblins.png
+              mod pictures container chests.png --type scene
+              mod pictures actors.png --type actor --from {MostPictures}
+            """, (t, a) => t.Sheet(a)),
         new("help", "[command]", "how to go about it, or all about one command", "", (t, a) => t.Help(a)),
     ];
 

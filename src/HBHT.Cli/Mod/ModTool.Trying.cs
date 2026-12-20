@@ -393,12 +393,42 @@ internal sealed partial class ModTool
             options.AddRange(["--record", chunk.Id.ToString(), "--tab", "preview", "--at", string.Create(CultureInfo.InvariantCulture, $"{local.X},{local.Y},{local.Z}")]);
         }
         options.AddRange(["--window", args.Get("size") ?? "1600x900"]);
+        Draw(program, options, file);
+        _out.WriteLine($"Drew {file}.");
+    }
+
+    private static void Draw(string program, IReadOnlyList<string> options, string file)
+    {
         File.Delete(file);
         if (!UnseenProcess.Run(program, options, DrawsWithin))
             throw new ModEditException("The editor took too long to draw it, and was stopped.");
         if (!File.Exists(file))
             throw new ModEditException("The editor drew nothing. It does as it would in its own window, so open the record there to see why.");
-        _out.WriteLine($"Drew {file}.");
+    }
+
+    /// <summary>As many pictures as go in a window of the size one is drawn in.</summary>
+    private const int MostPictures = 55;
+
+    private void Sheet(ModArgs args)
+    {
+        var (types, from, words) = (TypesOf(args), args.Number("from", 0), args.Rest());
+        if (types.FirstOrDefault(t => !AssetUses.IsFor(t)) is { } other)
+            throw new ModEditException($"There are pictures of scenes, actors, images and textures, not of the type {other}. An entity's model is found by the entity's name.");
+        if (words.Count == 0 || words.Count == 1 && types.Count == 0)
+            throw new ModEditException("It needs words to look for, or a --type, and then the picture's file, such as goblins.png.");
+        var file = Path.GetFullPath(Path.Combine(_folder, words[^1]));
+        var found = new LinkSearch(Catalog, types.Count > 0 ? types : [RecordTypes.Scene, RecordTypes.Actor, RecordTypes.Image]).Find(string.Join(' ', words.SkipLast(1)), int.MaxValue, out var count).Skip(from).Take(MostPictures).ToList();
+        if (found.Count == 0)
+            throw new ModEditException(count == 0 ? "Nothing with a picture is found by that." : $"There are {count:N0} in all, so none from {from:N0} on.");
+        var (program, start) = Program();
+        List<string> options = [.. start, "--edit", "--rendering-method", "forward_plus", "--data", Path.GetFullPath(_plugins), "--screenshot", file, "--window", "1600x900",
+            "--sheet", string.Join(',', found.Select(c => c.Id))];
+        if (_mod is not null)
+            options.AddRange(["--mod", _mod]);
+        Draw(program, options, file);
+        _out.WriteLine($"Drew {file}: {(count > found.Count ? $"{from + 1:N0} to {from + found.Count:N0} of {count:N0}" : $"{count:N0}")}, from left to right.{(from + found.Count < count ? $" --from {from + found.Count} has the next." : "")}");
+        foreach (var choice in found)
+            Row(choice.Id, choice.Use?.Line ?? "", "");
     }
 
     /// <summary>The variable that names Godot's program, for pictures in development where the checkout hasn't fetched one.</summary>

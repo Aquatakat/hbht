@@ -257,6 +257,9 @@ public partial class Workspace : MarginContainer
 
     public bool CanGoForward => _history.CanGoForward;
 
+    /// <summary>Whether a script in sight is playing something that moves.</summary>
+    public bool IsPlaying => _views.Values.Any(v => v.Page is GraphPage { Script.IsMoving: true } && v.IsInSight);
+
     /// <summary>Whether a record, or the chunk of one that's an object, is in a tab in sight.</summary>
     public bool IsInSight(RecordId record) => _views.Any(v => PlaceOf(v.Key.Record) == PlaceOf(record) && v.Value.IsInSight);
 
