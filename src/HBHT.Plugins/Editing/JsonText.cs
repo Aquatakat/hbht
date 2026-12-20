@@ -291,7 +291,7 @@ internal sealed class JsonRewriter(byte[] text, JsonStyle style)
     {
         var members = holder.Members;
         var kept = plan.Where(p => p.Old >= 0).ToDictionary(p => p.Old);
-        if (kept.Count == 0 && !Enumerable.Range(0, members.Count + 1).Any(i => HasComment(GapStart(holder, i), GapEnd(holder, i))))
+        if (kept.Count == 0 && !Enumerable.Range(0, members.Count + 1).Any(i => HasComment(GapStart(holder, i), GapEnd(holder, i))) || !inLine && Outgrows(holder, want))
         {
             Whole(holder, want, inLine);
             return;
@@ -342,6 +342,21 @@ internal sealed class JsonRewriter(byte[] text, JsonStyle style)
     }
 
     /// <summary>Makes a file of one object a list of it and another, the object's own text as it was.</summary>
+    /// <summary>
+    /// Whether what's short enough for its one line no longer will be, as a conversation that starts as one line of talk: it's then laid out over lines, as it would be if it were new. What its
+    /// author wrote longer than that on one line stays on it.
+    /// </summary>
+    private bool Outgrows(JsonSpan holder, JsonNode want)
+    {
+        var written = text.AsSpan(holder.Start, holder.End - holder.Start);
+        // A comment in it would be lost.
+        if (written.IndexOfAny((byte)'\n', (byte)'\r') >= 0 || written.IndexOf("/*"u8) >= 0 || holder.Members.Count == 0)
+            return false;
+        var column = Column(holder.Start);
+        return !JsonLayout.Fits(want, JsonLayout.OneLine(want), column)
+            && JsonNode.Parse(written, documentOptions: PluginJson.ModDocumentOptions) is { } was && JsonLayout.Fits(was, Encoding.UTF8.GetString(written), column);
+    }
+
     public void Wrap(JsonSpan root, JsonObject added)
     {
         Change(root.Start, root.Start, "[" + style.NewLine);

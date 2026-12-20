@@ -488,7 +488,8 @@ public partial class ScriptCanvas : Control
                 hint = hint[..end];
             var size = font.GetMultilineStringSize(hint, HorizontalAlignment.Left, room, ScriptCards.SmallSize);
             var at = new Vector2(10, Size.Y - size.Y - 12);
-            DrawRect(new Rect2(at - new Vector2(4, 3), size + new Vector2(8, 6)), Back with { A = 0.94f });
+            // A strip to the bottom, as a card's text showing round the words and under them can't be told from them.
+            DrawRect(new Rect2(0, at.Y - 8, _map.Visible ? _map.Position.X - 6 : Size.X, Size.Y - at.Y + 8), Back);
             DrawMultilineString(font, at + new Vector2(0, font.GetAscent(ScriptCards.SmallSize)), hint, HorizontalAlignment.Left, room, ScriptCards.SmallSize, modulate: ScriptCards.Dim);
         }
         if (HasFocus())

@@ -69,7 +69,7 @@ These are guesses at what the author would do, and a form can offer `FilesOf` th
 
 ## The author's text
 
-`JsonRewriter` makes a file say something else by replacing the bytes of what differs and no others. Comments, spacing, the order of fields, line endings, a byte order mark, trailing commas, the spelling of numbers and every other object, broken ones too, stay. New text is laid out as `mods/sample` is (`JsonLayout`), with the file's own indent and line ending: on one line up to 120 characters, not counting its longest string, which would be as long anywhere.
+`JsonRewriter` makes a file say something else by replacing the bytes of what differs and no others. Comments, spacing, the order of fields, line endings, a byte order mark, trailing commas, the spelling of numbers and every other object, broken ones too, stay. New text is laid out as `mods/sample` is (`JsonLayout`), with the file's own indent and line ending: on one line up to 120 characters, not counting its longest string, which would be as long anywhere. What was that short and outgrows its line, as a conversation that starts as one line of talk, is laid out afresh, unless there's a comment in it.
 
 - **What's taken out takes the comment on its own line with it.** One above it stays, since it may head what follows, as the sample's `// While she waits.` does.
 - An element that moves within the mod's own list keeps the comments inside it.

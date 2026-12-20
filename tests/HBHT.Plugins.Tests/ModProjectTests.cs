@@ -723,4 +723,41 @@ public sealed class ModProjectTests : IDisposable
         mod.Change(A, r => r["label"] = "C");
         Assert.Null(mod.Redoable);
     }
+
+    /// <summary>A conversation starts as a line of talk, short enough for one line of its file, and as it grows its nodes have a line each, as a new one's would.</summary>
+    [Fact]
+    public void WhatOutgrowsItsLineIsLaidOutOverLines()
+    {
+        Base();
+        var mod = New();
+        var talk = Id("mm:script/talk");
+        static JsonNode Node(int n) => JsonNode.Parse($$"""{ "index": {{n}}, "kind": "Line", "text": "Have you seen a goat? Brown, one horn, no manners.", "links": [{{n + 1}}] }""")!;
+        mod.Set(talk, Json($$"""{ "id": "mm:script/talk", "number": 0, "mode": "Conversation", "nodes": [{{Node(0).ToJsonString()}}] }"""));
+        Assert.Contains("\"nodes\": [{ \"index\": 0", Saved(), StringComparison.Ordinal);
+        for (var n = 1; n < 4; n++)
+            mod.Change(talk, r => ((JsonArray)r["nodes"]!).Add(Node(n)));
+        var text = Saved();
+        Assert.Contains("\"nodes\": [\n    { \"index\": 0", text, StringComparison.Ordinal);
+        Assert.Equal(4, text.Split('\n').Count(l => l.StartsWith("    { \"index\": ", StringComparison.Ordinal)));
+
+        string Saved()
+        {
+            mod.Save();
+            return Text("records/scripts/talk.json").ReplaceLineEndings("\n");
+        }
+    }
+
+    /// <summary>What its author wrote on one long line, or with a comment in it, stays as they have it.</summary>
+    [Theory]
+    [InlineData("""{ "id": "mm:flag/a", "label": "A", "journal": "mm:journal/a" }""", false)]
+    [InlineData("""{ "id": "mm:flag/a", /* mine */ "label": "A" }""", true)]
+    public void AnAuthorsLineWithACommentStaysOne(string flag, bool stays)
+    {
+        Base();
+        var mod = Open(("a.json", $"[\n  {flag}\n]\n"));
+        mod.Change(A, r => r["formula"] = Json("""{ "kind": "Flags", "op": "And", "operand": 1, "inputs": ["aidyn:flag/1", "aidyn:flag/2", "aidyn:flag/3", "aidyn:flag/4"] }"""));
+        mod.Save();
+        Assert.Equal(stays, Text("records/a.json").ReplaceLineEndings("\n").Split('\n').Length == 4);
+        Assert.Equal(stays, Text("records/a.json").Contains("/* mine */", StringComparison.Ordinal));
+    }
 }
