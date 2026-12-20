@@ -35,6 +35,16 @@ public static partial class FieldWords
 
     public static string A(string what) => ("aeiou".Contains(what[0], StringComparison.Ordinal) ? "an " : "a ") + what;
 
+    /// <summary>Several of a type by what one's called: "entities" for "entity".</summary>
+    public static string Many(string what) => what switch
+    {
+        "journal" => "journal entries",
+        "loot" or "ai" or "AI" => what,
+        _ when what.EndsWith('y') && what.Length > 1 && !"aeiou".Contains(what[^2], StringComparison.Ordinal) => what[..^1] + "ies",
+        _ when what.EndsWith('s') || what.EndsWith("ch", StringComparison.Ordinal) => what.EndsWith("gs", StringComparison.Ordinal) ? what : what + "es",
+        _ => what + "s",
+    };
+
     /// <summary>The types a link may name: "a scene or an actor".</summary>
     public static string Either(IReadOnlyList<string> types) => types.Count == 1 ? A(TypeName(types[0]))
         : string.Join(", ", types.Take(types.Count - 1).Select(t => A(TypeName(t)))) + " or " + A(TypeName(types[^1]));

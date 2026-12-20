@@ -21,6 +21,7 @@ public sealed partial class ModProject
         var files = Unsaved;
         if (files.Count == 0)
             return files;
+        CheckIsThere();
         var changed = files.Where(f => !Equal(OnDisk(f), _disk.GetValueOrDefault(f))).ToList();
         if (changed.Count > 0)
             throw new ModEditException($"Nothing was saved, as something else has changed {string.Join(", ", changed)} since {(changed.Count == 1 ? "it was" : "they were")} read.", changed);
@@ -63,64 +64,95 @@ public sealed partial class ModProject
     }
 
     /// <summary>
-    /// Reads again every file that something else changed, added or took away, but for those with edits that aren't saved, which are returned:
-    /// the author has to choose between the two (<see cref="Reload"/> takes the disk's for all of them). Once a file with edits in it has been
-    /// read again, they can no longer be undone.
+    /// Reads again every file that something else changed, added or took away, as one step to undo, but for those with edits that aren't saved, which are returned:
+    /// the author has to choose between the two (<see cref="Settle"/>).
     /// </summary>
+    /// <remarks>
+    /// Files that can't be read, as one that's still being written can't, are left as they were here, and so is a <c>plugin.json</c> that says nothing any more or is another
+    /// mod's. Once the rest are read, that's a <see cref="ModEditException"/>. With the mod's folder gone, so is everything: nothing is taken away here.
+    /// </remarks>
     public IReadOnlyList<string> Refresh()
     {
         var unsaved = Unsaved.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var conflicts = new List<string>();
-        foreach (var file in FilesOnDisk().Union(_disk.Keys, StringComparer.OrdinalIgnoreCase).ToList())
+        var (conflicts, taken) = (new List<string>(), new List<(string File, byte[]? Text)>());
+        ModEditException? unread = null;
+        CheckIsThere();
+        foreach (var file in NamesOnDisk().Union(_disk.Keys, StringComparer.OrdinalIgnoreCase).ToList())
         {
-            var text = OnDisk(file);
-            if (Equal(text, _disk.GetValueOrDefault(file)))
-                continue;
-            if (unsaved.Contains(file) && !Equal(text, _files.GetValueOrDefault(file)))
+            try
             {
-                conflicts.Add(file);
-                continue;
+                var text = OnDisk(file);
+                if (Equal(text, _disk.GetValueOrDefault(file)))
+                    continue;
+                if (file == PluginManifest.FileName)
+                    CheckManifestReads(text);
+                if (unsaved.Contains(file) && !Equal(text, _files.GetValueOrDefault(file)))
+                    conflicts.Add(file);
+                else
+                    taken.Add((file, text));
             }
-            if (file == PluginManifest.FileName)
-                CheckManifestReads(text);
-            Note(file, text);
-            TakeDisks(file, text);
+            catch (ModEditException e)
+            {
+                unread ??= e;
+            }
         }
-        return conflicts;
+        // Reading them took a moment, in which the whole folder may have gone.
+        CheckIsThere();
+        TakeDisks(taken);
+        return unread is null ? conflicts : throw unread;
     }
 
     /// <summary>
     /// Settles files that <see cref="Refresh"/> returned, changed both here and on disk: with <paramref name="keepEdits"/>, <see cref="Save"/>
-    /// writes the edits over what's on disk now, else the disk's are read in place of the edits, which can no longer be undone.
+    /// writes the edits over what's on disk now, else the disk's are read in place of the edits, as one step, which undone brings the edits back.
     /// </summary>
     public void Settle(IEnumerable<string> files, bool keepEdits)
     {
-        foreach (var file in files.ToList())
+        var texts = files.Select(f => (File: f, Text: OnDisk(f))).ToList();
+        foreach (var (_, text) in texts.Where(t => !keepEdits && t.File == PluginManifest.FileName))
+            CheckManifestReads(text);
+        if (!keepEdits)
         {
-            var text = OnDisk(file);
-            if (!keepEdits && file == PluginManifest.FileName)
-                CheckManifestReads(text);
-            Note(file, text);
-            if (!keepEdits)
-                TakeDisks(file, text);
+            TakeDisks(texts);
+            return;
         }
+        foreach (var (file, text) in texts)
+            Note(file, text);
     }
 
-    /// <summary>Takes the disk's text of a file. Steps that edited it can't be undone over another text, nor those they came after.</summary>
-    private void TakeDisks(string file, byte[]? text)
+    /// <summary>What a step that read files something else had changed is called, until whoever asked for it knows what came of it (<see cref="Call"/>).</summary>
+    internal const string Outside = "Files changed outside";
+
+    /// <summary>Takes the disk's texts of files, as one step.</summary>
+    private void TakeDisks(IReadOnlyList<(string File, byte[]? Text)> files)
     {
-        Take(file, text);
-        if (_done.Concat(_undone).Any(d => d.Files.ContainsKey(file)))
+        foreach (var (file, text) in files)
+            Note(file, text);
+        Step(Outside, () =>
         {
-            _done.Clear();
-            _undone.Clear();
-        }
+            foreach (var (file, text) in files)
+                Put(file, text);
+        });
+    }
+
+    /// <summary>The files the last step changed, which tell one step from another too; null with none.</summary>
+    internal IReadOnlyCollection<string>? LastStep => _done.LastOrDefault()?.Files.Keys;
+
+    /// <summary>Gives the last step another name.</summary>
+    internal void Call(string what) => _done[^1] = _done[^1] with { What = what };
+
+    /// <summary>Refuses to go by a folder that has gone, as while it's renamed or another branch is checked out, or the mod would be taken to have nothing in it.</summary>
+    private void CheckIsThere()
+    {
+        if (_disk.ContainsKey(PluginManifest.FileName) && !File.Exists(PathOf(PluginManifest.FileName)))
+            throw new ModEditException(System.IO.Directory.Exists(Directory) ? $"{Directory} has no {PluginManifest.FileName} any more. The mod is still here as it was: put the file back to go on."
+                : $"The mod's folder has gone: {Directory}. The mod is still here as it was: put the folder back to go on.");
     }
 
     /// <summary>Reads every file again and forgets every edit that isn't saved.</summary>
     public void Reload()
     {
-        var texts = FilesOnDisk().Distinct(StringComparer.OrdinalIgnoreCase).Select(f => (File: f, Text: OnDisk(f))).Where(f => f.Text is not null).ToList();
+        var texts = NamesOnDisk().Distinct(StringComparer.OrdinalIgnoreCase).Select(f => (File: f, Text: OnDisk(f))).Where(f => f.Text is not null).ToList();
         CheckManifestReads(texts.FirstOrDefault(f => f.File == PluginManifest.FileName).Text);
         _files.Clear();
         _disk.Clear();
@@ -171,6 +203,18 @@ public sealed partial class ModProject
         catch (Exception e) when (IsUnreadable(e))
         {
             throw new ModEditException($"{file} can't be read: {e.Message}", e);
+        }
+    }
+
+    private List<string> NamesOnDisk()
+    {
+        try
+        {
+            return [.. FilesOnDisk()];
+        }
+        catch (Exception e) when (IsUnreadable(e))
+        {
+            throw new ModEditException($"The mod's folder can't be read: {e.Message}", e);
         }
     }
 

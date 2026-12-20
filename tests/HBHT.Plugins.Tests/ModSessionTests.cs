@@ -309,6 +309,12 @@ public sealed class ModSessionTests : IDisposable
         Assert.Equal(1, heard);
         Assert.Equal("by hand", session.Plugins.Get<FlagRecord>(Met).Label);
         Holds(session);
+        // It's a step as any other is, and the one before it is still there.
+        Assert.Equal("Files changed outside: by hand", session.Mod!.Undoable);
+        session.Undo();
+        Assert.Equal((null, true, "Add mm:flag/met"), (session.Plugins.Get<FlagRecord>(Met).Label, session.HasUnsaved, session.Mod.Undoable));
+        session.Redo();
+        Assert.Equal(("by hand", false), (session.Plugins.Get<FlagRecord>(Met).Label, session.HasUnsaved));
 
         // Both ways: the edits stay, and are saved over the other's.
         session.Edit("Here", m => m.Change(Met, f => f["label"] = "here"));
@@ -317,7 +323,7 @@ public sealed class ModSessionTests : IDisposable
         Refused(() => session.Save());
         session.Settle(["records/flags.json"], keepEdits: true);
         Assert.Equal("here", session.Plugins.Get<FlagRecord>(Met).Label);
-        Assert.NotNull(session.Mod!.Undoable);
+        Assert.Equal("Here", session.Mod.Undoable);
         session.Save();
         Assert.Contains("here", File.ReadAllText(flags), StringComparison.Ordinal);
 
@@ -326,8 +332,66 @@ public sealed class ModSessionTests : IDisposable
         File.WriteAllText(flags, """[{ "id": "mm:flag/met", "label": "there" }]""");
         session.Settle(session.Refresh(), keepEdits: false);
         Assert.Equal("there", session.Plugins.Get<FlagRecord>(Met).Label);
-        Assert.Null(session.Mod.Undoable);
         Assert.False(session.HasUnsaved);
+        Holds(session);
+        session.Undo();
+        Assert.Equal("here again", session.Plugins.Get<FlagRecord>(Met).Label);
+        Holds(session);
+    }
+
+    [Fact]
+    public void WhatChangedOutsideIsNamedForWhatItCameTo()
+    {
+        var session = New();
+        session.Save();
+        var records = Directory.CreateDirectory(Path.Combine(_temp.Root, "mm", "records")).FullName;
+        File.WriteAllText(Path.Combine(records, "all.json"), """
+            [{ "id": "mm:flag/a" }, { "id": "mm:flag/b" }, { "patch": "aidyn:spell/0x0303", "stamina": 8 }]
+            """);
+        session.Refresh();
+        Assert.Equal("Files changed outside: 2 flags, Flames", session.Mod!.Undoable);
+        // A comment changes no record.
+        File.AppendAllText(Path.Combine(records, "all.json"), "// Mine.\n");
+        session.Refresh();
+        Assert.Equal("Files changed outside: records/all.json", session.Mod.Undoable);
+        // What was there before is called what it was.
+        File.Delete(Path.Combine(records, "all.json"));
+        Directory.CreateDirectory(Path.Combine(_temp.Root, "mm", "lua"));
+        File.WriteAllText(Path.Combine(_temp.Root, "mm", "lua", "a.lua"), "function f() end");
+        session.Refresh();
+        Assert.Contains("lua/a.lua", session.Mod.Undoable, StringComparison.Ordinal);
+        Assert.False(session.Plugins.Contains(Id("mm:flag/a")));
+        while (session.Undo() is not null)
+        {
+        }
+        Assert.Empty(session.Changes);
+        Holds(session);
+    }
+
+    /// <summary>A folder renamed, or another branch being checked out, isn't the mod emptied.</summary>
+    [Fact]
+    public void AFolderThatGoesTakesNothingWithIt()
+    {
+        var session = New();
+        session.Create(Met);
+        session.Save();
+        var (folder, away) = (Path.Combine(_temp.Root, "mm"), Path.Combine(_temp.Root, "elsewhere"));
+        Directory.Move(folder, away);
+        Assert.Contains("has gone", Refused(() => session.Refresh()), StringComparison.Ordinal);
+        session.Edit("Here", m => m.Change(Met, f => f["label"] = "here"));
+        Assert.Contains("has gone", Refused(() => session.Save()), StringComparison.Ordinal);
+        Assert.False(Directory.Exists(folder));
+        Assert.True(session.Plugins.Contains(Met));
+        Directory.Move(away, folder);
+        Assert.Empty(session.Refresh());
+        session.Save();
+
+        // One file that can't be read doesn't keep the rest from being.
+        File.WriteAllText(Path.Combine(folder, "plugin.json"), "{ \"id\": \"mm\", ");
+        File.WriteAllText(Path.Combine(folder, "records", "more.json"), """{ "id": "mm:flag/more" }""");
+        Assert.Contains("plugin.json", Refused(() => session.Refresh()), StringComparison.Ordinal);
+        Assert.True(session.Plugins.Contains(Id("mm:flag/more")));
+        Assert.Equal("mm", session.Mod!.Id);
         Holds(session);
     }
 

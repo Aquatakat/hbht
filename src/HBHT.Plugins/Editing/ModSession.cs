@@ -193,37 +193,56 @@ public sealed class ModSession
     }
 
     /// <summary>
-    /// Reads what else has changed in the mod's folder, as when the editor comes back to the front, and returns the files it left alone, as they have
-    /// edits that aren't saved too: <see cref="Settle"/> those as the author says.
+    /// Reads what else has changed in the mod's folder, as one step to undo, named for what it came to, "Files changed outside: Maren, 2 flags". Returns the files it left alone,
+    /// as they have edits that aren't saved too: <see cref="Settle"/> those as the author says. Where some can't be read, that's a <see cref="ModEditException"/>, and the rest are.
+    /// <see cref="ModWatch"/> says when there's something to read.
     /// </summary>
-    public IReadOnlyList<string> Refresh()
+    public IReadOnlyList<string> Refresh() => Mod is { } mod ? Read(mod, mod.Refresh) : [];
+
+    /// <summary>
+    /// Settles files changed both here and on disk: the edits stay and are to be saved over the disk's, or the disk's are read in their place, as a step that brings the edits back if
+    /// it's undone.
+    /// </summary>
+    public void Settle(IReadOnlyList<string> files, bool keepEdits) => Read(Open(), () =>
     {
-        if (Mod is not { } mod)
-            return [];
+        Open().Settle(files, keepEdits);
+        return files;
+    });
+
+    private IReadOnlyList<string> Read(ModProject mod, Func<IReadOnlyList<string>> read)
+    {
+        var before = mod.LastStep;
         try
         {
-            return mod.Refresh();
+            return read();
         }
         finally
         {
             // What it read before a file that can't be.
-            Update(SessionEvent.Refreshed, null);
+            Update(SessionEvent.Refreshed, null, mod.LastStep is { } files && files != before ? files : null);
         }
     }
 
-    /// <summary>Settles files changed both here and on disk: the edits stay and are to be saved over the disk's, or the disk's are read in their place.</summary>
-    public void Settle(IReadOnlyList<string> files, bool keepEdits)
+    /// <summary>What reading changed files came to, in words: the records by name, or so many of a type.</summary>
+    private string Outside(IReadOnlyList<RecordId> records, PluginCatalog was, IReadOnlyCollection<string> files)
     {
-        Open().Settle(files, keepEdits);
-        Update(SessionEvent.Refreshed, null);
+        const int Most = 4;
+        var parts = records.GroupBy(r => r.Type)
+            .Select(t => t.Count() > 1 ? $"{t.Count()} {Forms.FieldWords.Many(Forms.FieldWords.TypeName(t.Key))}" : Forms.RecordNames.Of(Catalog.Plugins.Contains(t.First()) ? Catalog : was, t.First()))
+            .Concat(files.Where(f => !ModPaths.IsRecords(f)).Order(StringComparer.Ordinal)).ToList();
+        if (parts.Count == 0)
+            parts = [.. files.Order(StringComparer.Ordinal)];
+        return $"{ModProject.Outside}: {string.Join(", ", parts.Take(parts.Count > Most ? Most - 1 : Most))}{(parts.Count > Most ? $" and {parts.Count - Most + 1} more" : "")}";
     }
 
     private ModProject Open() => Mod ?? throw new InvalidOperationException("No mod is open.");
 
     /// <summary>Brings everything up to what the mod says now, but for what's left to <see cref="CatchUpAsync"/>.</summary>
-    private SessionChange Update(SessionEvent why, string? what)
+    /// <param name="read">The files whose reading was a step, which is named for what it came to.</param>
+    private SessionChange Update(SessionEvent why, string? what, IReadOnlyCollection<string>? read = null)
     {
         var mod = Open();
+        var was = Catalog;
         var plugins = mod.Beneath.With(mod.Snapshot());
         var written = SameFiles(plugins.Plugins[^1].Files!, Plugins.Plugins[^1].Files!);
         if (plugins.Since(Plugins) is not { } change)
@@ -235,6 +254,7 @@ public sealed class ModSession
             _checks.Check([.. plugins.Ids.Where(id => plugins.Sources(id).Count > 0)]);
             (_check, _questsAreOld) = (null, true);
             _changes.Clear();
+            Name([]);
             return Tell(new SessionChange(why, what, [], Assets: true, Everything: true));
         }
         var assets = change.Named.Any(n => RecordTypes.ClassOf(n.Type) is null && n.Type != RecordTypes.MapObject);
@@ -252,7 +272,14 @@ public sealed class ModSession
             _changes.Remove(id);
         _questsAreOld |= !nothing;
         var records = change.Records.OrderBy(id => id, PluginCatalog.InOrder).ToList();
+        Name(records);
         return Tell(new SessionChange(why, what, records, assets));
+
+        void Name(IReadOnlyList<RecordId> changed)
+        {
+            if (read is not null)
+                mod.Call(what = Outside(changed, was, read));
+        }
     }
 
     private static bool SameFiles(IReadOnlyDictionary<string, byte[]> a, IReadOnlyDictionary<string, byte[]> b) =>
