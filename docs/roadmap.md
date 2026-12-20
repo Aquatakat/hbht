@@ -37,7 +37,7 @@ Agreed with the user Dec 19, 2026. What every slice holds to is in [the editor's
 | **E6 Conversations** | A script's page to write in: lines read down a card, what parts goes beside and what comes together below, long jumps are named, and nobody places a card. Text is typed in the card with Enter for the next, choices, tests and effects are added by key or button, and it plays from any line as it stands ([conversations](systems/editor.md#conversations)). The sample's talk is written by its gestures in a test and plays the same | An early version, Dec 19, 2026. The user wrote a talk in it and is pleased with how it reads; cut-scenes they'll judge by real edits |
 | **E7 Lua** | A mod's Lua files open in tabs, from the list, the op that calls one or a problem. Completions come from the API and the mod's records by name, mistakes are marked in a writer's words with a button where one can be put right, and F5 tries a handler over a copy of the editor's game ([Lua](systems/editor.md#lua)). `hbht-cli mod fire` tries a trigger by command | Done Dec 19, 2026 |
 | **E8 Thumbnails** | The list as a grid of pictures for scenes, actors, images and textures, made in the background and kept on disk. Entities stay a list of names | |
-| **E9 The sample, made by hand** | The user makes Maren's quest from an empty mod. "Play here" starts the game at a spot on the map, over the runtime's `--chunk`, `--at` and `--flags`. A test compares what was made with `mods/sample` | |
+| **E9 The sample, made by hand** | **Play here** (Dec 19, 2026) starts the game from the editor at a spot, in a window and a folder of its own, with the mod as it is, saved or not, and the editor's game's flags and party ([trying it in the game](systems/editor.md#trying-it-in-the-game)). Then the user makes Maren's quest from an empty mod, and what was made is compared with `mods/sample` | Play here done; the making is the user's |
 
 Beside them, when it's needed: renaming a record of the mod's own, with what names it in the mod ([mod writer](systems/mod-writer.md#whats-left-out)), as the editor makes IDs from names before the author has settled on them.
 
@@ -65,13 +65,12 @@ Beside them, when it's needed: renaming a record of the mod's own, with what nam
   - The map of a tab stays loaded until the tab closes, and browsing chunk by chunk adds to it.
   - The Changes panel says nothing of the mod's Lua, its name, version and dependencies, or its assets.
   - Tabs on a second monitor haven't been tried.
-  - The release's Godot template has `CodeEdit` and `CodeHighlighter` again (`hbht.gdbuild`), so the next package builds the template afresh. No package has been made with it yet.
+  - The release's Godot template has `CodeEdit`, `CodeHighlighter` and `ColorPicker` again (`hbht.gdbuild`), so the next package builds the template afresh. A Windows package made with Godot's own template runs the game, the editor and `hbht-cli` (Dec 19, 2026); one with HBHT's hasn't been made since, nor a Linux one.
 - **The form and the pages** (Dec 19, 2026, [editor](systems/editor.md#the-form)) left these:
   - A body made by picking a model starts with no radius or height, so a copy is the way to a working character.
   - Alaron is said to train, as the import names him in the op of trainers no npc is found for.
   - A mod installed while another is open can't be made a dependency until that one is opened again.
 - **The command line for mods** (Dec 19, 2026, [editor](systems/editor.md#the-command-line-for-mods)) left these:
-  - No package has been made whole with `hbht-cli` in it, and Linux is untried.
   - `check` says nothing of a thing placed in the air or out of reach. `ground` and `walk` do, if asked.
   - A record tells of its first unreadable field alone, so an AI finds a new record's missing fields one check at a time.
 - **Conversations** (Dec 19, 2026, [editor](systems/editor.md#conversations)) left these, for after the user has tried it:
@@ -89,6 +88,7 @@ Beside them, when it's needed: renaming a record of the mod's own, with what nam
 - **The Lua page** (Dec 19, 2026, [editor](systems/editor.md#lua)) left these:
   - An op's `reads` can't say "whoever the event's about", so a handler that reads the dead one's sheet has to list every entity that may be. That's the host's ([lua](systems/lua.md)).
   - A handler that nothing calls can't be tried, and who struck can't be picked for a trial.
+- **Play here** (Dec 19, 2026, [editor](systems/editor.md#trying-it-in-the-game)) left these: the game's window opens in the middle of the screen each time rather than where the last one was, and a message of the game's doesn't open a Lua file at its line.
 - **The quest atlas** ([editor](systems/editor.md)): the world map pieces', the minimaps' and the camping record's flags aren't in it, nor an edge from a trigger to the script or cinematic it's about, and a disabled trigger isn't shown at all.
 - **Writing a mod's files** ([mod writer](systems/mod-writer.md#whats-left-out)): renaming a record, moving one to another file and a mod's assets aren't done. Moving an element within someone else's plain list writes the whole list, so other mods' edits to it can be lost.
 - **A broken mod in the editor** ([plugins](systems/plugins.md#when-a-mod-is-broken)): each record tells of its first unreadable field alone, so fixing one can bring up the next. With no mod open, a change on disk shows only once the plugins folder is picked again.
