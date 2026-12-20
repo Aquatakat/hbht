@@ -157,6 +157,19 @@ public static partial class OpWords
         })
         : null;
 
+    // What a test that's either so or not asks, to follow "if". The rest are numbers, which a case goes by.
+    private static readonly FrozenDictionary<string, string> Questions = new Dictionary<string, string>
+    {
+        ["check.flag"] = "{flag}",
+        ["check.member"] = "{entity} is in the party",
+        ["check.item"] = "the party has {item}",
+        ["check.terrain"] = "the party is on {terrain}",
+    }.ToFrozenDictionary();
+
+    /// <summary>A condition that's either so or not as it would follow "if": "Maren asked for her bow" for a flag, which its name says. Null for one that's a number.</summary>
+    public static string? Question(string op, Func<string, string?> field) =>
+        Questions.TryGetValue(op, out var asks) ? Fields().Replace(asks, f => field(f.Groups[1].Value) ?? "nothing yet") : null;
+
     /// <summary>The fields each sentence asks for, for a test to look for them.</summary>
     internal static IEnumerable<(string Kind, string Field)> FieldsOf(Type type) =>
         Of(type).SelectMany(o => Fields().Matches(o.Value.Goes).Select(f => (o.Key, f.Groups[1].Value)));

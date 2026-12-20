@@ -89,7 +89,7 @@ public sealed class ModSession
     /// <summary>The mod <paramref name="id"/> in a plugins folder. One that can't be opened is a <see cref="ModEditException"/>.</summary>
     public static ModSession Open(string pluginsFolder, string id) => Over(pluginsFolder, ModProject.Open(pluginsFolder, id));
 
-    private static ModSession Over(string pluginsFolder, ModProject mod) => new(pluginsFolder, mod, mod.Beneath.With(mod.Snapshot()));
+    internal static ModSession Over(string pluginsFolder, ModProject mod) => new(pluginsFolder, mod, mod.Beneath.With(mod.Snapshot()));
 
     /// <summary>The mods in a plugins folder that can be opened, by ID: every plugin but the base game's whose <c>plugin.json</c> reads.</summary>
     public static IReadOnlyList<PluginManifest> ModsIn(string pluginsFolder)
@@ -403,6 +403,9 @@ public sealed class ModSession
         else
         {
             json = (JsonObject)Forms.FormEdits.Starting(Forms.FieldType.Of(type))!;
+            // A script starts with its first line, to write what it says.
+            if (type == typeof(Records.ScriptRecord))
+                Forms.ScriptEdits.Begin(json);
         }
         json.Remove("id");
         json.Insert(0, "id", id.ToString());
