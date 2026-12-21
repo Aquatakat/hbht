@@ -17,7 +17,7 @@ A mod is a plugin, a folder of JSON the game loads after the base game. The base
 - **A shop's stock** is a table, with what each item costs there. *Add an item* stays up as you pick, so type, Enter, type, Enter, and Escape when you're done. The shop opens once its keeper's conversation has an *Open a shop* step, and the page says when nothing opens it yet.
 - **The mod's name, version and the mods it needs** are in a panel of their own (F9, or a click on the mod's name at the top). A mod can change and name the records of those it needs, and no others.
 
-A map's objects are edited as fields for now; placing things on the map is coming ([roadmap](roadmap.md#the-editors-plan)).
+**What's on a map is placed by hand**: open a map set or a chunk, and drag someone, an item or a scene onto the ground from the list, or right-click where it goes. Click a thing to pick it, then drag it. [Placing on the map](systems/editor.md#placing-on-the-map) has every key.
 
 [Lua](#lua) is written in the editor too. Add a *Call Lua* to a trigger's *Do* or to a conversation's line, type a name for a function and press Ctrl+Enter, and it's made, with what it's given in a comment over it. Functions, records and what `e` has are offered as you type, records by their names; what's wrong is marked and said, with a button where it can be put right, such as a flag the op has to say it changes; and F5 tries it, with no need to play up to the battle it's for.
 
