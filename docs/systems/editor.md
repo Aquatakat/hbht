@@ -202,7 +202,7 @@ A map set, a chunk or a map object opens on its **Preview** as the map (`MapPage
 | Move | Drag it. It follows the ground under the mouse. The arrow keys move it 0.1 by the map's axes, 1 with Shift |
 | Lift | Drag the dot over it, or hold Z as it's dragged; Page Up and Page Down. F sets it down. Shift with Page Up or Page Down goes to the floor above or below |
 | Turn | Drag the dot on its ring, by fifteens with Ctrl; `,` and `.` turn it 15°, 1° with Shift. An npc has no way to face: they face how the game starts them, and then where they walk |
-| Type | X, height, Z and turn, over its fields |
+| Type | X, height, Z and turn, over its fields. Only a number that's been typed over is taken |
 | Put in | Right-click the ground, or **Add…** and click where; or drop an entity, item, loot table, scene, actor, sound, flag or script on the map, from the list or by its tab; or **Place them** on an entity's page |
 | Copy | Ctrl+D puts another beside it; Ctrl+C and Ctrl+V put one where the mouse is, in any map |
 | Take elsewhere | Ctrl+X and Ctrl+V: whatever the mod has that names it goes on naming it |
