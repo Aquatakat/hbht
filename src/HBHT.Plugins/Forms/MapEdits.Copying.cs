@@ -31,43 +31,71 @@ public static partial class MapEdits
     }
 
     /// <summary>
-    /// Puts a copy down, the first of it at a place and the rest as they were about it, as one step. Each copy is whole: what names another in it names that one's copy, and a container or an encounter is
-    /// opened or beaten by itself, with a flag of its own.
+    /// Puts a copy down, the first of it at a place and the rest as they were about it, each in the chunk that's there with what it works with, as one step. Each copy is whole: what names another in it
+    /// names that one's copy, and what's used up is used up by itself, by flags of its own.
     /// </summary>
     /// <returns>The copies, in the order of what they're of.</returns>
     public static IReadOnlyList<RecordId> Paste(ModSession session, MapCopy copy, MapSetRecord set, Vector3 at, string what = "Paste")
     {
-        var (plugins, mod, made) = (session.Plugins, NeedsMod(session), new List<RecordId>());
-        // All in the chunk the first is put in, as what works together has to be in one.
-        var chunk = ChunkAt(plugins, set, at) ?? throw new ModEditException("No chunk is there, so nothing can be.");
+        var (plugins, mod, by) = (session.Plugins, NeedsMod(session), at - copy.Objects[0].At);
+        var chunks = new Dictionary<RecordId, ChunkRecord>();
+        foreach (var group in Linked(copy.Objects.Select(o => o.Id), copy.Objects.SelectMany(o => Ties(o.Id, o.Json))))
+        {
+            var all = copy.Objects.Where(o => group.Contains(o.Id)).ToList();
+            var lead = all.Find(o => o.Json["type"]?.ToString() is "npc" or "encounter" or "container") is { Json: not null } main ? main : all[0];
+            var there = ChunkAt(plugins, set, lead.At + by) ?? throw new ModEditException(all.Exists(o => o.Id == copy.Objects[0].Id) ? "No chunk is there, so nothing can be."
+                : "Some of it would be where there's no chunk, so it can't go there.");
+            foreach (var id in group)
+                chunks[id] = there;
+        }
+        var made = new Dictionary<RecordId, RecordId>();
         session.Edit($"{what} {copy.Name}", project =>
         {
-            var flags = new List<JsonObject>();
-            project.Change(chunk.Id, json =>
+            var (names, flags) = (new Dictionary<string, string>(), new List<JsonObject>());
+            foreach (var (_, o, _) in copy.Objects)
             {
-                var (objects, names, added) = (ObjectsOf(json), new Dictionary<string, string>(), new List<JsonObject>());
-                foreach (var (id, was, stood) in copy.Objects)
+                foreach (var (flag, how) in UsedUpBy(o).Where(f => !names.ContainsKey(f.Flag.ToString())))
                 {
-                    var o = (JsonObject)was.DeepClone();
-                    o["index"] = KeyFor(objects, mod, chunk.Id, PositionalLists.IsName(ChunkRecord.KeyOf(id), out _) ? ChunkRecord.KeyOf(id) : KeyOfKind(session.Catalog, o));
-                    o["position"] = Place(at + (stood - copy.Objects[0].At) - set.Origin(chunk));
-                    o.Remove("cells");
-                    objects.Add(o);
-                    added.Add(o);
-                    made.Add(ChunkRecord.ObjectId(chunk.Id, Keyed.KeyOf(o)!));
-                    names[id.ToString()] = made[^1].ToString();
+                    var label = plugins.PeekString(flag, "label") ?? $"{MapObjectKinds.Name(o["type"]!.ToString())} {how}";
+                    flags.Add(Flag(session, mod, flag.Namespace == mod ? flag.Key.TrimEnd("_0123456789".ToCharArray()) : label, label, flags));
+                    names[flag.ToString()] = flags[^1]["id"]!.ToString();
                 }
-                foreach (var o in added)
+            }
+            var into = copy.Objects.GroupBy(o => chunks[o.Id].Id).ToList();
+            foreach (var chunk in into)
+            {
+                project.Change(chunk.Key, json =>
                 {
-                    Rename(o, names);
-                    Untie(o, i => made.Contains(i) || chunk.Object(i) is not null, ChunkRecord.ObjectId(chunk.Id, Keyed.KeyOf(o)!));
-                    OwnFlags(session, o, flags, mod);
-                }
-            });
+                    var objects = ObjectsOf(json);
+                    foreach (var (id, was, stood) in chunk)
+                    {
+                        var o = (JsonObject)was.DeepClone();
+                        o["index"] = KeyFor(objects, mod, chunk.Key, PositionalLists.IsName(ChunkRecord.KeyOf(id), out _) ? ChunkRecord.KeyOf(id) : KeyOfKind(session.Catalog, o));
+                        o["position"] = Place(stood + by - set.Origin(chunks[id]));
+                        o.Remove("cells");
+                        objects.Add(o);
+                        made[id] = ChunkRecord.ObjectId(chunk.Key, Keyed.KeyOf(o)!);
+                        names[id.ToString()] = made[id].ToString();
+                    }
+                });
+            }
+            var copies = made.Values.ToHashSet();
+            foreach (var chunk in into)
+            {
+                project.Change(chunk.Key, json =>
+                {
+                    foreach (var id in chunk.Select(o => made[o.Id]))
+                    {
+                        var o = (JsonObject)PathOf(id).In(json)!;
+                        Rename(o, names);
+                        Untie(o, copies.Contains, i => chunks[chunk.First().Id].Object(i) is not null, id);
+                    }
+                });
+            }
             foreach (var flag in flags)
-                project.Set(RecordId.Parse((string)flag["id"]!), flag);
+                project.Set(IdOf(flag), flag);
         });
-        return made;
+        return [.. copy.Objects.Select(o => made[o.Id])];
     }
 
     /// <summary>What a copy of an object without a name is named for: who it is, or what kind of thing.</summary>
@@ -81,37 +109,47 @@ public static partial class MapEdits
     private static string KeyOfRecord(PluginCatalog catalog, RecordId id) =>
         ModSession.IdFor(id.Namespace == RecordId.BaseNamespace ? RecordNames.Given(catalog, id) ?? FieldWords.TypeName(id.Type) : id.Key[(id.Key.LastIndexOf('/') + 1)..]);
 
-    /// <summary>Takes out what an object names in its chunk that isn't there. A wander node leads somewhere, if only back to itself.</summary>
-    private static void Untie(JsonObject o, Func<RecordId, bool> isThere, RecordId itself)
+    /// <summary>
+    /// Takes out what a copy names in its chunk that isn't there. A wander node leads somewhere, if only back to itself, and only to those copied with it: the ones the original leads to may be a long way
+    /// off, and would keep the copy in their chunk.
+    /// </summary>
+    private static void Untie(JsonObject o, Func<RecordId, bool> isCopy, Func<RecordId, bool> isThere, RecordId itself)
     {
         foreach (var (field, value) in o.Where(f => !Afar.Contains(f.Key)).ToList())
         {
-            if (Named(value, RecordTypes.MapObject).All(isThere))
+            if (Named(value, RecordTypes.MapObject).All(IsKept))
                 continue;
             if (value is JsonArray list)
             {
-                var kept = list.Where(v => Named(v, RecordTypes.MapObject).All(isThere)).Select(v => v!.DeepClone()).ToList();
+                var kept = list.Where(v => Named(v, RecordTypes.MapObject).All(IsKept)).Select(v => v!.DeepClone()).ToList();
                 o[field] = kept.Count > 0 ? new JsonArray([.. kept]) : new JsonArray(itself.ToString());
             }
             else
             {
                 o.Remove(field);
             }
+
+            bool IsKept(RecordId id) => isCopy(id) || field != "next" && isThere(id);
         }
     }
 
-    /// <summary>Gives a copied container or encounter flags of its own for having been opened or beaten: with the same ones, opening either would empty both.</summary>
-    private static void OwnFlags(ModSession session, JsonObject o, List<JsonObject> flags, string mod)
+    /// <summary>
+    /// The flags that an object sets as it's used up, each with how: opened, taken, blown up or beaten. Another with the same ones would be used up with it. One that it waits for before it's there is for
+    /// something else to set, whatever it does to it after.
+    /// </summary>
+    private static IEnumerable<(RecordId Flag, string How)> UsedUpBy(JsonObject o)
     {
-        foreach (var (holder, field) in new[] { (o, "opened"), (o, "exploded"), (o, "won"), (o["type"]?.ToString() == "encounter" ? o["used"] as JsonObject : null, "flag") })
+        var used = o["used"]?["clear"]?.GetValue<bool>() == true ? null : o["used"]?["flag"];
+        (JsonNode? Flag, string How)[] all = o["type"]?.ToString() switch
         {
-            // A scene object's opened is a model.
-            if (holder?[field] is not JsonValue value || !RecordId.TryParse(value.ToString(), out var was) || was.Type != RecordTypes.Flag)
-                continue;
-            var label = session.Plugins.PeekString(was, "label") ?? $"{MapObjectKinds.Name(o["type"]!.ToString())} {(field == "flag" ? "beaten" : field)}";
-            flags.Add(Flag(session, mod, was.Namespace == mod ? was.Key.TrimEnd("_0123456789".ToCharArray()) : label, label, flags));
-            holder[field] = flags[^1]["id"]!.ToString();
-        }
+            "container" => [(o["opened"], "opened"), (o["exploded"], "blown up"), (used, "taken")],
+            "encounter" => [(used, "beaten")],
+            "npc" => [(o["won"], "beaten")],
+            _ => [],
+        };
+        return from f in all
+               where f.Flag is not null && !new[] { o["visible"], o["enabled"] }.Any(g => g?["flag"]?.ToString() == f.Flag.ToString() && g["inverted"]?.GetValue<bool>() != true)
+               select (RecordId.Parse(f.Flag.ToString()), f.How);
     }
 
     /// <summary>A new flag, by a name that none has.</summary>
@@ -134,9 +172,12 @@ public static partial class MapEdits
         var (catalog, plugins, mod) = (session.Catalog, session.Plugins, NeedsMod(session));
         var all = With(plugins, ids);
         var chunks = all.GroupBy(ChunkRecord.ChunkOf).ToDictionary(c => c.Key, c => c.ToList());
-        var flags = all.SelectMany(i => Named(session.GetJson(i), RecordTypes.Flag)).Where(f => f.Namespace == mod).Distinct().Where(f => catalog.PeekReferences(f).All(IsIts)).ToList();
+        var lua = LuaOf(session.Mod!).Select(f => f.Source).ToList();
+        var flags = all.SelectMany(i => Named(session.GetJson(i), RecordTypes.Flag)).Where(f => f.Namespace == mod).Distinct()
+            .Where(f => catalog.PeekReferences(f).All(IsIts) && AnyOf([f.ToString()]) is var its && !lua.Exists(its.IsMatch)).ToList();
         var naming = all.SelectMany(catalog.ReferencesTo).Where(r => !IsIts(r)).Select(r => r.From).Distinct().ToList();
-        session.Edit($"Take out {NameOf(catalog, ids)}", project =>
+        var with = flags.Count switch { 0 => "", 1 => ", and the flag nothing else names", var n => $", and {n} flags nothing else names" };
+        session.Edit($"Take out {NameOf(catalog, ids)}{with}", project =>
         {
             foreach (var (chunk, objects) in chunks)
             {
