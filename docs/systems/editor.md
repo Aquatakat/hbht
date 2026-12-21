@@ -22,7 +22,7 @@ When the base plugin is missing or out of date (`BasePlugin.Diagnose`), the edit
 - **Importing** runs `BaseImporter.Import` off the main thread into the plugins folder's `aidyn.base`. Then it remembers the ROM's path in `rom.txt` beside the plugins folder (`DataPaths.LastRomFor`), and the page fills in that path, and the choices from the old import's manifest, next time.
 - **After.** As the game's first run, it shows **Play**, which starts the game in the same window (`Editor.Play`, which reloads the scene). Otherwise the editor goes on into its main view with the new plugins.
 
-**Import ROM…**, in the File menu, opens the same page in a window, into the plugins folder it shows, which it loads again once imported; the window won't close while the importer runs. A folder picked with **Plugins folder…** that has no current import shows `Diagnose`'s words instead of loading.
+**Import ROM…**, in the File menu, opens the same page in a window, into the plugins folder it shows, which it loads again once imported, with the mod that was open; the window won't close while the importer runs. A folder picked with **Plugins folder…** that has no current import shows `Diagnose`'s words instead of loading.
 
 ## The session
 
@@ -70,7 +70,7 @@ Records open in tabs. The tabs are in groups, which split side by side or one ab
 - **Ctrl** with a click on a link or in the list opens the record beside, in the next group or a new one.
 - **Moving.** A tab is dragged along its row, into another group, to a side of a group to split it that way, or out of every window into one of its own. Escape leaves it where it was. The tab's right-click menu, the View menu and the keys do the same: `Ctrl+\` and `Ctrl+Shift+\` split, Ctrl+Shift+W tears off, F6 goes to the next group, Ctrl+Tab and Ctrl+Shift+Tab to the next tab, Ctrl+1 to Ctrl+5 to a tab's pages, and Ctrl+W or a middle click closes one. A group goes with its last tab, and so does a window that isn't the main one.
 - **Closing a torn-off window closes its tabs.** Nothing is lost by it, as no work is in a tab: edits are the mod's, and what's typed as JSON is kept apart (`TypedJson`).
-- **Back and forward** (Alt+Left and Alt+Right, the arrows, the mouse's side buttons) go over the records gone to in any window (`RecordHistory`), each in the tab that has it or where it would open.
+- **Back and forward** (Alt+Left and Alt+Right, the arrows, the mouse's side buttons) go over the records gone to in any window (`RecordHistory`), each in the tab that has it or where it would open, passing over those that are gone.
 - **The tabs come back** with the mod they were left in, from `editor/<mod>.json` beside the plugins folder, never in the mod. A run given `--record` or `--screenshot` neither reads nor writes it.
 
 `WorkspaceLayout` is what's open where, as a tree without Godot in it: windows, each of `LayoutSplit`s with `TabGroup`s of `LayoutTab`s at the ends. Which tab an action opens in, and what moving or closing one does to the tree, are its, and `WorkspaceLayoutTests` (in `tests/HBHT.Editor.Tests`) holds it together through random ones. `DropSpot` is where in a group a point lands. `Workspace` makes Godot match: each change is made to the layout, then `Arrange` brings the windows (`WorkspaceWindow`), splits, rows of tabs (`TabGroupView`) and tabs (`RecordTab`) up to it. So a new gesture changes the layout and calls `Arrange`, and never moves a control itself.
@@ -270,7 +270,7 @@ Where a link names a record of a mod that's installed and isn't needed, the prob
 - **Fields** is [the form](#the-form), the way to change anything.
 - **JSON** (`JsonPanel`) is the open record whole, as the mod sees it, or a map object as its chunk has it. Apply (Ctrl+Enter) makes the record that, as one step. A refusal says why, and what's typed stays, record by record, until it's applied or put back, whether its tab is open or not. Comments are refused, as a patch has nowhere to keep them. It's the power user's way in, beside the form.
 - **Files changed outside** are read as they change (`MainView.Disk.cs`), whatever window is in front: by a text editor, git, or [the command line](#the-command-line-for-mods) with someone else at it. What's read at once is one step, named for what it came to (*Files changed outside: Maren, 2 flags*), shown as any edit is, and undone as any is: the mod then has unsaved changes, as the files say otherwise. `ModWatch` looks at the folder a few times a second and says when files have changed and come to rest, waiting a moment for one that's half written. A folder that goes, as while it's renamed, takes nothing with it.
-  - Where a file has unsaved changes here too, a button along the bottom says so, and the question comes as it's pressed, at a save, or as the window comes back to the front, so never over typing. Taking the other ones is a step, which undone brings the author's back.
+  - Where a file has unsaved changes here too, a button along the bottom says so, and the question comes as it's pressed, at a save, or, once for each file, as the window comes back to the front, so never over typing. Taking the other ones is a step, which undone brings the author's back.
 
 ## The editor's game
 

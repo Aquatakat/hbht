@@ -84,7 +84,7 @@ public sealed class LuaEditor : FieldEditor
     {
         if (e is not InputEventKey { Pressed: true } key || !Form.CanChange)
             return;
-        if (key.Keycode is Key.Enter or Key.KpEnter or Key.F4)
+        if (key.Keycode is Key.Enter or Key.KpEnter || key.GetKeycodeWithModifiers() == Key.F4)
         {
             _name.AcceptEvent();
             if (key.CtrlPressed)

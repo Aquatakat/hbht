@@ -126,8 +126,20 @@ public partial class ModBar : HBoxContainer
     /// </summary>
     public bool Press(InputEventKey key)
     {
-        if (key.Echo && key.GetKeycodeWithModifiers() is var held && held != (Key)(Ctrl | (KeyModifierMask)Key.Z) && held != (Key)(Ctrl | (KeyModifierMask)Key.Y))
-            return false;
+        if (key.Echo)
+        {
+            // Undo and redo go on for as long as they're held, which a menu's own keys don't.
+            Command? held = key.GetKeycodeWithModifiers() switch
+            {
+                (Key)(Ctrl | (KeyModifierMask)Key.Z) => Command.Undo,
+                (Key)(Ctrl | (KeyModifierMask)Key.Y) or (Key)(Ctrl | Shift | (KeyModifierMask)Key.Z) => Command.Redo,
+                _ => null,
+            };
+            if (held is not { } again || _edit.GetPopup() is var menu && menu.IsItemDisabled(menu.GetItemIndex((int)again)))
+                return false;
+            Chosen?.Invoke(again);
+            return true;
+        }
         if (new[] { _file, _edit, _view, _play }.Any(m => m.GetPopup().ActivateItemByEvent(key)))
             return true;
         foreach (var (keys, command) in Others)
@@ -151,7 +163,8 @@ public partial class ModBar : HBoxContainer
         var unsaved = session?.HasUnsaved == true;
         Set(_file, Command.New, "New mod…", session is not null);
         Set(_file, Command.Open, "Open mod…", session is not null);
-        Set(_file, Command.Save, "Save", unsaved);
+        // Whether or not anything's unsaved yet: what's being typed is the mod's only as it's saved, and a line that's off doesn't hear its keys.
+        Set(_file, Command.Save, "Save", mod is not null);
         Set(_file, Command.Close, "Close mod", mod is not null);
         Set(_file, Command.NewLua, null, mod is not null);
         Set(_edit, Command.Undo, mod?.Undoable is { } undo ? $"Undo: {undo}" : "Undo", mod?.Undoable is not null);

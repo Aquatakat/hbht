@@ -21,8 +21,9 @@ public partial class MainView
     /// </summary>
     public async Task LoadAsync(string pluginsDirectory, string? mod = null)
     {
-        _pluginsDirectory = pluginsDirectory;
+        // Its tabs are kept beside the folder it's in, before that's another.
         Forget("");
+        _pluginsDirectory = pluginsDirectory;
         if (!File.Exists(Path.Combine(pluginsDirectory, BasePlugin.Folder, PluginManifest.FileName)))
         {
             Forget($"No {BasePlugin.Folder} in {pluginsDirectory}. Import a ROM to make one.");
@@ -337,7 +338,10 @@ public partial class MainView
                 ShowImport();
                 break;
             case ModBar.Command.Save:
-                await SaveAsync();
+                if (session?.HasUnsaved == true)
+                    await SaveAsync();
+                else
+                    Say($"Everything's saved.{NotSaved()}");
                 break;
             case ModBar.Command.Undo:
                 session?.Undo();
@@ -463,11 +467,11 @@ public partial class MainView
     private Window InUse => Workspace.WindowInUse;
 
     /// <summary>Sets a field of a record back to what it is without the mod, or with no path, takes everything the mod says of the record out.</summary>
-    private Task SetBackAsync(RecordId id, string? path)
+    private async Task SetBackAsync(RecordId id, string? path)
     {
         if (_state?.Session is { } session)
             Say($"{(path is null ? session.Remove(id) : session.SetBack(id, path)).What}.");
-        return Task.CompletedTask;
+        await Task.CompletedTask;
     }
 
     /// <summary>Saves the mod. Returns whether it was, or had nothing to save.</summary>
@@ -480,9 +484,7 @@ public partial class MainView
             try
             {
                 var files = session.Save();
-                Say($"Saved {string.Join(", ", files)}."
-                    + (Workspace.Typed.Records.Count > 0 ? $"\nWhat's typed on the JSON tab of {string.Join(", ", Workspace.Typed.Records)} isn't applied, so it isn't saved." : "")
-                    + (Refused() is { Count: > 0 } refused ? $"\nWhat's typed in {Listed(refused)} was refused, so it isn't saved." : ""));
+                Say($"Saved {string.Join(", ", files)}.{NotSaved()}");
                 return true;
             }
             catch (ModEditException e) when (e.ChangedOnDisk.Count > 0)
@@ -497,6 +499,10 @@ public partial class MainView
             }
         }
     }
+
+    /// <summary>What's typed and isn't the mod's, so saving it leaves it out, in a line for each kind, or nothing.</summary>
+    private string NotSaved() => (Workspace.Typed.Records.Count > 0 ? $"\nWhat's typed on the JSON tab of {string.Join(", ", Workspace.Typed.Records)} isn't applied, so it isn't saved." : "")
+        + (Refused() is { Count: > 0 } refused ? $"\nWhat's typed in {Listed(refused)} was refused, so it isn't saved." : "");
 
     /// <summary>
     /// Whether what's open may be left, for another mod or to quit: at once with nothing to lose, else as the author answers, in a question over
@@ -573,6 +579,17 @@ public partial class MainView
         _folderDialog.PopupCentered(new Vector2I(800, 500));
     }
 
+    /// <summary>Loads the plugins folder again with what was imported, and the mod that's open. The windows torn off could be worked in meanwhile, so it's asked about again.</summary>
+    private async Task ImportedAsync()
+    {
+        // Once the page's window has gone, as a question can't come up over it.
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (await MayLeaveAsync())
+            await LoadAsync(_pluginsDirectory, _state?.Session.Mod is { } mod && Directory.Exists(mod.Directory) ? mod.Id : null);
+        else
+            Say("The new import is used once the mod is opened again.");
+    }
+
     /// <summary>The import page in a window, into the plugins folder shown, which is loaded again once it's imported.</summary>
     private void ShowImport()
     {
@@ -592,7 +609,7 @@ public partial class MainView
         page.Imported += () =>
         {
             window.QueueFree();
-            _ = Report(LoadAsync(_pluginsDirectory));
+            _ = Report(ImportedAsync());
         };
         AddChild(window);
         ModDialogs.PopUp(window, GetWindow());

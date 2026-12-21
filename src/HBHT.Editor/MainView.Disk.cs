@@ -23,6 +23,8 @@ public partial class MainView
     private string? _unread;
     // The files changed both here and outside that the author hasn't chosen between.
     private IReadOnlyList<string> _undecided = [];
+    // Those of them that have been asked about, and left so.
+    private IReadOnlyList<string> _asked = [];
 
     /// <summary>Looks, now and then and off the main thread, whether the mod's files have changed, and reads them once they've stopped.</summary>
     private void LookAtFiles(double delta)
@@ -84,6 +86,7 @@ public partial class MainView
     private void Undecided(IReadOnlyList<string> files)
     {
         _undecided = files;
+        _asked = [.. _asked.Intersect(files)];
         _both.Visible = files.Count > 0;
         if (files.Count == 0)
             return;
@@ -104,6 +107,7 @@ public partial class MainView
             return _watched?.Mod is null;
         if (_undecided is not { Count: > 0 } both)
             return true;
+        _asked = both;
         var answer = await AskAsync(null, "Changed outside the editor",
             $"{string.Join(", ", both)} {(both.Count == 1 ? "has" : "have")} been changed by something else, and {(both.Count == 1 ? "has" : "have")} changes here that aren't saved. "
             + "Keeping yours writes over the other ones when you save. Taking the other ones puts them in place of yours, which Undo brings back.",
@@ -128,9 +132,8 @@ public partial class MainView
     {
         if (_asking)
             return;
-        if (_undecided.Count > 0)
-            ReadFiles();
-        else
+        ReadFiles();
+        if (_undecided.Except(_asked).Any())
             AskOfBoth();
     }
 }

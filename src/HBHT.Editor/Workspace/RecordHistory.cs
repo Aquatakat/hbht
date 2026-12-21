@@ -20,10 +20,6 @@ public sealed class RecordHistory
     /// <summary>The last record gone to that's of some kind, or null where none was.</summary>
     public RecordId? Last(Func<RecordId, bool> which) => Enumerable.Reverse(_visits).Where(which).Select(r => (RecordId?)r).FirstOrDefault();
 
-    public bool CanGoBack => _at > 0;
-
-    public bool CanGoForward => _at < _visits.Count - 1;
-
     /// <summary>Notes a record gone to, after the one that's current, and forgets those that were ahead. Going to the one that's current is nothing.</summary>
     public void Visit(RecordId record)
     {
@@ -36,17 +32,24 @@ public sealed class RecordHistory
         _at = _visits.Count - 1;
     }
 
-    /// <summary>The record one back (-1) or forward (1), which is then the current one, or null where there's none.</summary>
-    public RecordId? Go(int by)
+    /// <summary>The nearest record back (-1) or forward (1) that's still there, or null where there's none.</summary>
+    public RecordId? Next(int by, Func<RecordId, bool> isThere) => Find(by, isThere) is { } at ? _visits[at] : null;
+
+    /// <summary>Goes to <see cref="Next"/>, which is then the current one.</summary>
+    public RecordId? Go(int by, Func<RecordId, bool> isThere)
     {
-        if (_at + by < 0 || _at + by >= _visits.Count)
+        if (Find(by, isThere) is not { } at)
             return null;
-        return _visits[_at += by];
+        return _visits[_at = at];
     }
 
-    public void Clear()
+    private int? Find(int by, Func<RecordId, bool> isThere)
     {
-        _visits.Clear();
-        _at = -1;
+        for (var at = _at + by; at >= 0 && at < _visits.Count; at += by)
+        {
+            if (isThere(_visits[at]))
+                return at;
+        }
+        return null;
     }
 }

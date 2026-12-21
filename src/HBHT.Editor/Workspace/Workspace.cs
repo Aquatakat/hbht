@@ -99,14 +99,15 @@ public partial class Workspace : MarginContainer
     /// <summary>Makes what's being typed in a form, in any window, the record's, as leaving the field would: before anything that goes by what the records are, such as saving.</summary>
     public void CommitTyping()
     {
-        foreach (var script in _views.Values.Where(v => v.IsInSight).SelectMany(Nodes.FindAll<ScriptView>).ToList())
+        // Those out of sight too: a window that's minimised keeps what was being typed in it.
+        foreach (var script in _views.Values.SelectMany(Nodes.FindAll<ScriptView>).ToList())
             script.CommitTyping();
         // What's typed there has no refusing, and may have been left a moment ago.
         TakeLua();
-        foreach (var form in _views.Values.Where(v => v.IsInSight).SelectMany(Nodes.FindAll<FormView>).ToList())
+        foreach (var form in _views.Values.SelectMany(Nodes.FindAll<FormView>).ToList())
             form.CommitTyping();
         // What the arrow keys have moved on a map is as good as typed.
-        foreach (var map in _views.Values.Where(v => v.IsInSight).SelectMany(Nodes.FindAll<MapSetView>).ToList())
+        foreach (var map in _views.Values.SelectMany(Nodes.FindAll<MapSetView>).ToList())
             map.FinishNudging();
     }
 
@@ -247,15 +248,15 @@ public partial class Workspace : MarginContainer
     public void Go(int by)
     {
         // With every tab closed, back is the last one there was.
-        if ((by < 0 && Record is null ? _history.Current : _history.Go(by)) is not { } record)
+        if ((by < 0 && Record is null && _history.Current is { } last && IsThere(last) ? last : _history.Go(by, IsThere)) is not { } record)
             return;
         // From a window torn off, it opens there if no tab has it.
         _ = Open(record, OpenIn.Reusable, Layout.ActiveWindow.IsMain ? null : Active);
     }
 
-    public bool CanGoBack => _history.CanGoBack || Record is null && _history.Current is not null;
+    public bool CanGoBack => _history.Next(-1, IsThere) is not null || Record is null && _history.Current is { } last && IsThere(last);
 
-    public bool CanGoForward => _history.CanGoForward;
+    public bool CanGoForward => _history.Next(1, IsThere) is not null;
 
     /// <summary>Whether a script in sight is playing something that moves.</summary>
     public bool IsPlaying => _views.Values.Any(v => v.Page is GraphPage { Script.IsMoving: true } && v.IsInSight);

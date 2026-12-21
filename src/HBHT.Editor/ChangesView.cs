@@ -55,7 +55,9 @@ public partial class ChangesView : VBoxContainer
         {
             if (e is not InputEventKey { Pressed: true, Keycode: Key.Delete } || _rows.GetSelected() is not { } item)
                 return;
-            SetBack(item);
+            // One of a list's elements isn't set back alone, and has no button that says it would be.
+            if (!(item.GetParent() is { } over && _about.TryGetValue(over, out var list) && list.Path is not null))
+                SetBack(item);
             _rows.AcceptEvent();
         };
         _rows.ItemCollapsed += item =>
