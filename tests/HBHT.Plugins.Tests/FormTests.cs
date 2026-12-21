@@ -169,6 +169,35 @@ public sealed class FormTests : IDisposable
         Assert.Empty(_session.Touched);
     }
 
+    /// <summary>A comma that may be a decimal's is refused, rather than read as another number, and one that can't be isn't.</summary>
+    [Theory]
+    [InlineData("1,5")]
+    [InlineData("-1,5")]
+    [InlineData("1,5; 2,5")]
+    [InlineData("1,5 2,5")]
+    [InlineData("1,5, 2,5")]
+    public void ADecimalCommaIsRefused(string text)
+    {
+        foreach (var type in new[] { FieldType.Of(RecordSchema.Find(typeof(SpawnPoint), "position")!), FieldType.Of(RecordSchema.Find(typeof(EnemyCounts), "trim")!) })
+            Assert.StartsWith("A decimal has a point", Refused(() => FieldText.Read(text, type)), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("1, 5", "[1,5]")]
+    [InlineData("1 5", "[1,5]")]
+    [InlineData("1.5,2", "[1.5,2]")]
+    [InlineData("1,-5", "[1,-5]")]
+    [InlineData("[1,5]", "[1,5]")]
+    [InlineData("1,5,2", "[1,5,2]")]
+    [InlineData("17,-20,77", "[17,-20,77]")]
+    [InlineData("17,-20.7,77", "[17,-20.7,77]")]
+    public void ACommaBetweenNumbersIsRead(string text, string json)
+    {
+        Assert.Equal(json, FieldText.Read(text, FieldType.Of(RecordSchema.Find(typeof(EnemyCounts), "trim")!))!.ToJsonString());
+        if (json.Count(c => c == ',') == 1)
+            Assert.Equal(json, FieldText.Read(text, FieldType.Of(RecordSchema.Find(typeof(SpawnPoint), "position")!))!.ToJsonString());
+    }
+
     // ---- Lists -------------------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -230,6 +259,13 @@ public sealed class FormTests : IDisposable
         Assert.Equal("""{"item":"aidyn:item/0x1301"}""", At(shop, "stock[aidyn:item/0x1301]"));
         Assert.Contains("already", Refused(() => shop.Add(Path(shop, "stock"), link: Id("aidyn:item/0x1300"))), StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("nodes.")]
+    [InlineData(".")]
+    [InlineData("label.")]
+    public void APathThatEndsWithADotIsRefused(string text) =>
+        Assert.Contains("ends with a dot", Refused(() => TypedPath.Read(text, null, Form("aidyn:script/0x0001").Type)), StringComparison.Ordinal);
 
     /// <summary>An element's name changes with what names it in its record, until another record does.</summary>
     [Fact]

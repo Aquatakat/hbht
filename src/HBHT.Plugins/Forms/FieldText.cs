@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using HBHT.Plugins.Editing;
 
 namespace HBHT.Plugins.Forms;
@@ -9,7 +10,7 @@ namespace HBHT.Plugins.Forms;
 /// Values as a person types them: numbers, vectors, colours and lists of numbers as text, and back. What can't be one is refused in words that say what can
 /// (<see cref="ModEditException"/>).
 /// </summary>
-public static class FieldText
+public static partial class FieldText
 {
     /// <summary>A value as it's typed, or an empty text for none.</summary>
     public static string Of(JsonNode? value, FieldType type) => value switch
@@ -35,8 +36,11 @@ public static class FieldText
             case FieldKind.Number:
                 return Number(text);
             case FieldKind.Numbers:
+                if (type.Element!.Kind == FieldKind.Number)
+                    RefuseDecimalCommas(text);
                 return new JsonArray([.. Parts(text).Select(p => Read(p, type.Element!))]);
             case FieldKind.Vector:
+                RefuseDecimalCommas(text);
                 var parts = Parts(text);
                 if (parts.Length != type.Count)
                     throw new ModEditException(type.Count == 2 ? "Two numbers go here, such as 1.5, -2." : "Three numbers go here, such as 1.5, 0, -2.");
@@ -78,6 +82,20 @@ public static class FieldText
     /// <summary>The members a flags field has on.</summary>
     public static IReadOnlySet<string> Flags(JsonNode? value) =>
         (value is JsonValue v && v.TryGetValue(out string? text) ? text : "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Refuses numbers with commas for their decimal points, as much of the world writes them, which would read as twice as many. A comma with a digit on both sides is only taken for one between
+    /// numbers where there's a point as well (1.5,2), or where there's nothing else between them, spaces among it, and more than one: 1,5,2 or 17,-20,77. In brackets it's JSON, whose commas are never points.
+    /// </summary>
+    private static void RefuseDecimalCommas(string text)
+    {
+        if (BetweenDigits().IsMatch(text) && !text.StartsWith('[') && !text.Contains('.', StringComparison.Ordinal)
+            && (text.Count(c => c == ',') == 1 || text.Any(c => c == ';' || char.IsWhiteSpace(c))))
+            throw new ModEditException("A decimal has a point, not a comma, so it can't be told what this is: type 1.5 for one and a half, or 1, 5 for one and five.");
+    }
+
+    [GeneratedRegex(@"(?<=\d),(?=\d)")]
+    private static partial Regex BetweenDigits();
 
     private static string[] Parts(string text) => text.Trim('[', ']', '(', ')').Split([',', ' ', ';', '\t', '\n'], StringSplitOptions.RemoveEmptyEntries);
 
