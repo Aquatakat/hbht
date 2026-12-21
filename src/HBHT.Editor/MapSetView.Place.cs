@@ -16,6 +16,9 @@ public partial class MapSetView
     {
         TooltipText = $"{t}. Enter moves it there, with what goes with it.", SizeFlagsHorizontal = SizeFlags.ExpandFill, SelectAllOnFocus = true, CustomMinimumSize = new Vector2(48, 24),
     })];
+    // What the numbers were filled with, and for what: only one that says something else has been typed.
+    private readonly string[] _filled = ["", "", "", ""];
+    private RecordId? _filledFor;
     private readonly Label _state = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly Label _found = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly Button _take = new() { Text = "Move it (M)" };
@@ -92,8 +95,7 @@ public partial class MapSetView
         foreach (var box in _numbers)
             box.Editable = hasMod && !isLocked;
         _numbers[3].Editable &= Facing(marked) is not null;
-        if (!_numbers.Any(n => n.HasFocus()))
-            FillNumbers();
+        FillNumbers(keepsTyped: _filledFor == marked.Id);
         _take.Visible = hasMod && isLocked;
         if (isLocked)
             _take.TooltipText = $"It's {MapEdits.OwnerOf(catalog, _picks.First(IsLocked))}'s, so it stays where it is until you say otherwise: then the mod moves it.";
@@ -177,24 +179,34 @@ public partial class MapSetView
         return (local.X, local.Y, local.Z, Mathf.RadToDeg(Mathf.Wrap(HeadingOf(marked) + turn, -Mathf.Pi, Mathf.Pi)));
     }
 
-    private void FillNumbers()
+    private bool IsTyped(int number) => _numbers[number].Text != _filled[number];
+
+    /// <summary>Has the numbers say where the thing is.</summary>
+    /// <param name="keepsTyped">Leaves one that's being typed as it is.</param>
+    private void FillNumbers(bool keepsTyped = false)
     {
         if (_selected is not { } marked)
             return;
         var (x, y, z, turn) = NumbersOf(marked);
-        foreach (var (box, value) in _numbers.Zip([x, y, z, turn]))
-            box.Text = (Math.Round(value, 2) + 0.0).ToString("0.##", CultureInfo.InvariantCulture);
-        if (Facing(marked) is null)
-            _numbers[3].Text = "–";
+        foreach (var (i, value) in new[] { x, y, z, turn }.Index())
+        {
+            var isTyping = keepsTyped && _numbers[i].HasFocus() && _numbers[i].Editable && IsTyped(i);
+            _filled[i] = i == 3 && Facing(marked) is null ? "–" : (Math.Round(value, 2) + 0.0).ToString("0.##", CultureInfo.InvariantCulture);
+            // Set only where it differs, as setting it moves the caret.
+            if (!isTyping && IsTyped(i))
+                _numbers[i].Text = _filled[i];
+        }
+        _filledFor = marked.Id;
     }
 
-    /// <summary>Moves what's picked to where the numbers say, if they say anywhere else than it is.</summary>
+    /// <summary>Moves what's picked to where the numbers that were typed say. The rest are only shown to the hundredth, and it stays as it is by those.</summary>
     private void TakeNumbers()
     {
-        if (_selected is not { } marked || !_numbers[0].Editable || _live.Count > 0)
+        if (_selected is not { } marked || _filledFor != marked.Id || !_numbers[0].Editable || _live.Count > 0 || !Enumerable.Range(0, 4).Any(IsTyped))
             return;
         var now = NumbersOf(marked);
-        var said = _numbers.Select(n => float.TryParse(n.Text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? (float?)v : null).ToList();
+        var said = new[] { now.X, now.Y, now.Z, now.Turn }.Select((n, i) => !IsTyped(i) ? n
+            : float.TryParse(_numbers[i].Text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? (float?)v : null).ToList();
         if (said.Take(3).Any(v => v is null))
         {
             Said?.Invoke("A place is three numbers.");
@@ -203,10 +215,13 @@ public partial class MapSetView
         }
         var to = new Vector3(said[0]!.Value, said[1]!.Value, said[2]!.Value);
         var turn = said[3] is { } degrees ? Mathf.DegToRad(degrees - now.Turn) : 0;
-        // What's shown is to the hundredth, which isn't a move.
-        var isMoved = to.DistanceTo(new Vector3(now.X, now.Y, now.Z)) > 0.011f;
+        // The same place typed another way isn't a move.
+        var isMoved = to.DistanceTo(new Vector3(now.X, now.Y, now.Z)) > 0.006f;
         if (!isMoved && Math.Abs(turn) < 0.001f || Begin(By.Ground) is not { } hold)
+        {
+            FillNumbers();
             return;
+        }
         hold.IsMoving = true;
         StartLive(hold);
         // A place typed as it's to be written, whatever is there.
@@ -217,7 +232,7 @@ public partial class MapSetView
             Said?.Invoke(held);
             return;
         }
-        hold.WentAcross = isMoved && new Vector2(to.X, to.Z).DistanceTo(new Vector2(now.X, now.Z)) > 0.011f;
+        hold.WentAcross = isMoved && new Vector2(to.X, to.Z).DistanceTo(new Vector2(now.X, now.Z)) > 0.006f;
         hold.Turn = Math.Abs(turn) < 0.001f ? 0 : turn;
         ShowLive(hold);
         Commit(hold);

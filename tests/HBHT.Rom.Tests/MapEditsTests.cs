@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using HBHT.Core;
 using HBHT.Core.Chunks;
+using HBHT.Core.MapObjects;
 using HBHT.Core.Movement;
 using HBHT.Core.Physics;
 using HBHT.Core.Trek;
@@ -268,6 +269,35 @@ public sealed class MapEditsTests(Na10Import fixture)
         IsFine(s);
     }
 
+    /// <summary>Two that go over an edge at once, where the second takes the name the first had: the mod's Lua goes on naming each.</summary>
+    [Fact]
+    public void LuaFollowsEachOfThoseThatChangeNames()
+    {
+        var s = New();
+        var (a, b) = (MapEdits.Other(s, new MapSpot(I08, new(50, -20, 50)), "savePoint"), MapEdits.Other(s, new MapSpot(J08, new(50, -20, 50)), "savePoint"));
+        s.Edit("Name them", mod => mod.SetLua("both.lua", $"local a = \"{a}\"\nlocal b = \"{b}\"\n"));
+        var now = MapEdits.Move(s, new[] { a, b }.ToDictionary(i => i, i => new MapPlace(At(s, i) + new Vector3(100, 0, 0)))).Now;
+        Assert.Equal(b, now[a]);
+        Assert.Equal($"local a = \"{now[a]}\"\nlocal b = \"{now[b]}\"\n", s.Mod!.Lua("both.lua"));
+        IsFine(s);
+    }
+
+    /// <summary>A cut-scene looks for its marks in the chunk it's staged in alone, and nothing names them by ID to follow: so it's said.</summary>
+    [Fact]
+    public void AMarkThatLeavesItsChunkIsSaid()
+    {
+        var s = New();
+        var point = MapEdits.Other(s, new MapSpot(I08, new(50, -20, 50)), "referencePoint");
+        MapEdits.Moved Over(RecordId id, float x) => MapEdits.Move(s, new Dictionary<RecordId, MapPlace> { [id] = new(At(s, id) + new Vector3(x, 0, 0)) });
+        Assert.Null(Over(point, 100).Lost);
+        s.Undo();
+        s.Edit("Mark it", mod => mod.Change(I08, json => json["objects"]!.AsArray().Single(o => o!["index"]!.ToString() == ChunkRecord.KeyOf(point))!["mark"] = 900));
+        Assert.Null(Over(point, 5).Lost);
+        var moved = Over(point, 100);
+        Assert.Contains("I08 won't find mark 900 there", moved.Lost);
+        Assert.Equal(J08, ChunkRecord.ChunkOf(moved.Now[point]));
+    }
+
     // ---- The base game's -------------------------------------------------------------------------------------------------
 
     /// <summary>Moving one of the game's is a patch to its chunk, which putting it back leaves nothing of.</summary>
@@ -310,6 +340,28 @@ public sealed class MapEditsTests(Na10Import fixture)
         IsFine(s);
         MapEdits.PutBack(s, all);
         Assert.Null(s.ChangeTo(chunk.Id));
+    }
+
+    /// <summary>What's only turned or lifted is where it was to the last digit, and found by the cells it was.</summary>
+    [Fact]
+    public void ATurnOrALiftLeavesItWhereItIs()
+    {
+        var s = New();
+        var chunk = s.Plugins.ChunksIn(Overworld).First(c => c.Objects.OfType<ContainerObject>().Any(IsFiner));
+        var (id, was) = (chunk.ObjectId(chunk.Objects.OfType<ContainerObject>().First(IsFiner)), chunk.Objects.OfType<ContainerObject>().First(IsFiner));
+        var all = MapEdits.With(s.Plugins, id);
+        MapEdits.Move(s, all.ToDictionary(i => i, i => new MapPlace(At(s, i), MathF.PI / 2)), "Turn");
+        Assert.All(s.ChangeTo(chunk.Id)!.Fields, f => Assert.Contains("rotation", f.Path));
+        Assert.Equal((was.Position, true), (ChunkRecord.Find(s.Plugins, id)!.Position, was.Cells!.SequenceEqual(ChunkRecord.Find(s.Plugins, id)!.Cells!)));
+        MapEdits.Move(s, all.ToDictionary(i => i, i => new MapPlace(At(s, i) + Vector3.UnitY)), "Lift");
+        var now = ChunkRecord.Find(s.Plugins, id)!;
+        Assert.Equal((was.Position.X, was.Position.Z), (now.Position.X, now.Position.Z));
+        Assert.Equal(was.Position.Y + 1, now.Position.Y, 0.011f);
+        Assert.Equal(was.Cells, now.Cells);
+        IsFine(s);
+
+        // One whose place says more than hundredths.
+        static bool IsFiner(ContainerObject o) => o.Cells is not null && Math.Abs(o.Position.X - Math.Round(o.Position.X, 2)) > 0.001 && Math.Abs(o.Position.Z - Math.Round(o.Position.Z, 2)) > 0.001;
     }
 
     [Fact]
@@ -379,14 +431,131 @@ public sealed class MapEditsTests(Na10Import fixture)
         IsFine(s);
     }
 
+    // ---- As they're played ------------------------------------------------------------------------------------------------
+
+    /// <summary>Takes a container, as pressing A by it does.</summary>
+    private static void Take(MapObjectPlay play, RecordId id) => play.Use.Use(Load(play, id), ChunkRecord.Find(play.Game.Plugins, id)!);
+
+    private static LoadedMap Load(MapObjectPlay play, RecordId id) => play.Load(play.Game.Plugins.Get<ChunkRecord>(ChunkRecord.ChunkOf(id)));
+
+    /// <summary>Whether a container is there, and its look, as its chunk is loaded again.</summary>
+    private static (bool It, bool Look) IsThere(MapObjectPlay play, RecordId id)
+    {
+        var map = Load(play, id);
+        return (map.IsActive(map.Record.PositionOf(id)!.Value), map.IsActive(map.Record.PositionOf(map.Record.Object(id)!.Link!.Value)!.Value));
+    }
+
+    /// <summary>The game's gems and its loose items are gone by the flag that taking them sets: a copy goes by its own.</summary>
+    [Theory]
+    [InlineData("aidyn:mapobject/0/B06/14")]
+    [InlineData("aidyn:mapobject/0/B06/18")]
+    public void TakingACopyLeavesTheOther(string of)
+    {
+        var s = New();
+        var id = Id(of);
+        var copy = MapEdits.Paste(s, MapEdits.Copy(s, [id]), Set(s), At(s, id) + new Vector3(3, 0, 0))[0];
+        IsFine(s);
+        foreach (var (taken, left) in new[] { (copy, id), (id, copy) })
+        {
+            var play = MapObjectPlay.NewGame(s.Plugins);
+            Assert.Equal(((true, true), (true, true)), (IsThere(play, taken), IsThere(play, left)));
+            Take(play, taken);
+            Assert.Equal(((false, false), (true, true)), (IsThere(play, taken), IsThere(play, left)));
+        }
+    }
+
+    /// <summary>Someone who's gone once beaten goes by the copy's flag too, but one who's only there once a flag is set, which beating them sets as well, waits for the game's.</summary>
+    [Theory]
+    [InlineData("aidyn:mapobject/0/A05/10", true)]
+    [InlineData("aidyn:mapobject/0/E22/9", false)]
+    public void BeatingACopyLeavesTheOther(string of, bool isGoneByIt)
+    {
+        var s = New();
+        var was = (NpcObject)ChunkRecord.Find(s.Plugins, Id(of))!;
+        Assert.Equal((was.Won!.Value, isGoneByIt), (was.Enabled!.Flag, was.Enabled.Inverted));
+        var made = MapEdits.Paste(s, MapEdits.Copy(s, [Id(of)]), Set(s), At(s, Id(of)) + new Vector3(3, 0, 0));
+        var copy = (NpcObject)ChunkRecord.Find(s.Plugins, made[0])!;
+        Assert.Equal((copy.Won!.Value, isGoneByIt), (copy.Enabled!.Flag, copy.Won != was.Won));
+        IsFine(s);
+    }
+
+    /// <summary>Herbs, spices and gems that a mod puts in are gone for good once they're gathered, as the game's are.</summary>
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void WhatsGatheredDoesntGrowBack(int kind)
+    {
+        var s = New();
+        var id = MapEdits.Container(s, new MapSpot(I08, new(17, -20.7f, 77)), RecordId.Decimal(RecordTypes.ContainerKind, kind));
+        IsFine(s);
+        Assert.False(MapEdits.LookIsLeft(s.Plugins, "sample", id));
+        var play = MapObjectPlay.NewGame(s.Plugins);
+        Assert.Equal((true, true), IsThere(play, id));
+        Take(play, id);
+        Assert.True(play.Game.Flags.IsSet(Assert.Single(s.Plugins.IdsOf(RecordTypes.Flag), f => f.Namespace == "sample")));
+        // What's only remembered as emptied is forgotten after ten loads.
+        for (var i = 0; i < 14; i++)
+            play.Game.Memory.Age();
+        Assert.Equal((false, false), IsThere(play, id));
+    }
+
+    /// <summary>Of several pasted by an edge, each is one of the chunk that it's in with what it works with, where the game finds it.</summary>
+    [Fact]
+    public void WhatsPastedOverAnEdgeIsInTheChunkThatsThere()
+    {
+        var s = New();
+        var chests = new[] { 17, 21 }.Select(x => MapEdits.Container(s, new MapSpot(I08, new(x, -20.7f, 77)), Id("aidyn:containerkind/0"), Id("aidyn:item/0x0700"))).ToList();
+        var copy = MapEdits.Copy(s, chests);
+        var made = MapEdits.Paste(s, copy, Set(s), Set(s).Origin(9, 8) + new Vector3(98, -20.7f, 90));
+        Assert.Equal([I08, I08, J08, J08], made.Select(ChunkRecord.ChunkOf));
+        Assert.Equal((98f, 2f), (ChunkRecord.Find(s.Plugins, made[0])!.Position.X, ChunkRecord.Find(s.Plugins, made[2])!.Position.X));
+        Assert.Equal([made[1], made[0], made[3], made[2]], made.Select(m => ChunkRecord.Find(s.Plugins, m)!.Link!.Value));
+        IsFine(s);
+        // Where there's no chunk for one of them, nothing is pasted.
+        var edge = s.Plugins.ChunksIn(Overworld).First(c => s.Plugins.ChunkAt(Overworld, c.Row, c.Column) == c && MapEdits.ChunkAt(s.Plugins, Set(s), Set(s).Origin(c) + new Vector3(102, 0, 50)) is null);
+        var before = s.GetText(edge.Id);
+        Assert.Contains("no chunk", Assert.Throws<ModEditException>(() => MapEdits.Paste(s, copy, Set(s), Set(s).Origin(edge) + new Vector3(98, 0, 50))).Message);
+        Assert.Equal(before, s.GetText(edge.Id));
+    }
+
+    /// <summary>The home of someone who goes on to nodes that others use leads a copy nowhere else, in its chunk as in another, so it can be taken over the edge.</summary>
+    [Fact]
+    public void ACopysNodesLeadToOnesCopiedWithIt()
+    {
+        var s = New();
+        var id = Id("aidyn:mapobject/0/I08/22");
+        var home = ((PartyObject)ChunkRecord.Find(s.Plugins, id)!).Home!.Value;
+        Assert.Contains(((WanderNodeObject)ChunkRecord.Find(s.Plugins, home)!).Next, n => n != home);
+        var copy = MapEdits.Copy(s, [id]);
+        foreach (var at in new[] { At(s, id) + new Vector3(3, 0, 0), Set(s).Origin(10, 8) + new Vector3(50, -20, 50) })
+        {
+            var made = MapEdits.Paste(s, copy, Set(s), at);
+            Assert.Equal(2, made.Count);
+            Assert.Equal([made[1]], ((WanderNodeObject)ChunkRecord.Find(s.Plugins, made[1])!).Next);
+            Assert.Equal(made, MapEdits.With(s.Plugins, made[0]));
+            Assert.Null(MapEdits.Stays(s.Catalog, "sample", made));
+        }
+        IsFine(s);
+    }
+
     [Fact]
     public void TakingOutTakesWhatWentWithItAndSaysWhatNamesIt()
     {
         var s = New();
         var before = s.Changes.Count;
         var chest = MapEdits.Container(s, new MapSpot(I08, new(17, -20.7f, 77)), Id("aidyn:containerkind/0"));
+        var flag = ((ContainerObject)ChunkRecord.Find(s.Plugins, chest)!).Opened!.Value;
         Assert.Empty(MapEdits.Remove(s, [chest]));
+        Assert.Equal("Take out chest, and the flag nothing else names", s.Mod!.Undoable);
         Assert.Equal(before, s.Changes.Count);
+        // One that the mod's Lua names is still of use.
+        s.Undo();
+        s.Edit("Name it", mod => mod.SetLua("chest.lua", $"local opened = \"{flag}\"\n"));
+        MapEdits.Remove(s, [chest]);
+        Assert.Equal("Take out chest", s.Mod.Undoable);
+        Assert.True(s.Plugins.Contains(flag));
+        s.Edit("Take the rest out", mod => { mod.SetLua("chest.lua", null); mod.Remove(flag); });
         var (door, arrival) = MapEdits.Door(s, new MapSpot(I08, new(17, -20.7f, 77)), new(20, -20.7f, 77), Vector3.UnitX);
         Assert.Equal([I08], MapEdits.Remove(s, [arrival]));
         s.Undo();

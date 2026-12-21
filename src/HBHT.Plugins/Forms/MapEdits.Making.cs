@@ -94,24 +94,39 @@ public static partial class MapEdits
 
     private static RecordId IdOf(JsonObject record) => RecordId.Parse((string)record["id"]!);
 
-    /// <summary>A container of a kind, with the look the base game gives that kind, and a flag for its having been opened.</summary>
+    /// <summary>
+    /// A container of a kind, with the look the base game gives that kind, and a flag for its having been opened. A source, herbs or gems, is gathered and never opened: as the base game's are, it and its look
+    /// are there until the flag that using it sets.
+    /// </summary>
     /// <param name="holds">An item it has in it, or a loot table it rolls, or null to leave it empty for now.</param>
     public static RecordId Container(ModSession session, MapSpot spot, RecordId kind, RecordId? holds = null)
     {
         var (catalog, name) = (session.Catalog, RecordNames.Of(session.Catalog, kind).ToLowerInvariant());
         var what = holds is { } inside ? $"{name} with {RecordNames.Of(catalog, inside)}" : name;
         var key = ModSession.IdFor(name);
-        var opened = Flag(session, NeedsMod(session), $"{key} opened", $"Opened the {(holds is null ? $"{name} in {RecordNames.Of(catalog, spot.Chunk)}" : what)}", []);
         var isSource = session.Plugins.TryGet<ContainerKindRecord>(kind)?.Harvest is not null;
+        var done = isSource ? "Gathered" : "Opened";
+        var flag = Flag(session, NeedsMod(session), $"{key} {done}", $"{done} the {(holds is null ? $"{name} in {RecordNames.Of(catalog, spot.Chunk)}" : what)}", []);
         var look = LookOf(session.Plugins, kind, holds);
         return Make(session, $"Place {what}", spot.Chunk, make =>
         {
-            var container = make.Add("container", key, spot.At, ("radius", 10), ("kind", Text(kind)), ("opened", opened["id"]!.DeepClone()), ("reach", 2),
+            var container = make.Add("container", key, spot.At, ("radius", 10), ("kind", Text(kind)), ("reach", 2),
                 ("item", holds is { Type: RecordTypes.Item } item && !isSource ? Text(item) : null), ("loot", holds is { Type: RecordTypes.Loot } loot ? Text(loot) : null), ("gold", isSource ? 1 : 0));
             var seen = make.Add("scene", $"{key}_look", spot.At, [.. look.Select(f => (f.Key, f.Value?.DeepClone())), ("link", Text(container))]);
             make.Link(container, "link", Text(seen));
+            var id = flag["id"]!.ToString();
+            if (isSource)
+            {
+                make.Link(container, "used", new JsonObject { ["flag"] = id });
+                foreach (var part in new[] { container, seen })
+                    make.Link(part, "visible", new JsonObject { ["flag"] = id, ["inverted"] = true });
+            }
+            else
+            {
+                make.Link(container, "opened", id);
+            }
             return container;
-        }, mod => mod.Set(IdOf(opened), opened));
+        }, mod => mod.Set(IdOf(flag), flag));
     }
 
     /// <summary>A model standing there, drawn as the base game draws the same one, if it does.</summary>

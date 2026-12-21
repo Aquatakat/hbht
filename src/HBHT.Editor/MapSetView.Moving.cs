@@ -502,7 +502,7 @@ public partial class MapSetView
                 _picks.AddRange(picks.Select(p => moved.Now.GetValueOrDefault(p, p)));
                 var lead = _picks[^1];
                 GoOnAs(lead);
-                Said?.Invoke($"{moved.Change.What}: it's in {RecordNames.Of(session.Catalog, ChunkRecord.ChunkOf(lead))} now, and whatever the mod has that names it follows. A save or another mod that does, by the old ID, won't find it.");
+                Said?.Invoke($"{moved.Change.What}: it's in {RecordNames.Of(session.Catalog, ChunkRecord.ChunkOf(lead))} now, and whatever the mod has that names it follows. A save or another mod that does, by the old ID, won't find it.{(moved.Lost is { } lost ? $" {lost}" : "")}");
             }
             else
             {

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Records;
 
@@ -97,11 +98,13 @@ public static partial class MapEdits
         {
             if (Keyed.KeyOf(o) is not { } key)
                 continue;
-            var from = ChunkRecord.ObjectId(chunk, key);
-            foreach (var to in o!.AsObject().Where(f => !Afar.Contains(f.Key)).SelectMany(f => Named(f.Value, RecordTypes.MapObject)).Where(t => t != from))
-                yield return (from, to);
+            foreach (var tie in Ties(ChunkRecord.ObjectId(chunk, key), o!.AsObject()))
+                yield return tie;
         }
     }
+
+    private static IEnumerable<(RecordId From, RecordId To)> Ties(RecordId from, JsonObject o) =>
+        o.Where(f => !Afar.Contains(f.Key)).SelectMany(f => Named(f.Value, RecordTypes.MapObject)).Where(to => to != from).Select(to => (from, to));
 
     /// <summary>The records of a type that a value names.</summary>
     private static IEnumerable<RecordId> Named(JsonNode? node, string type) => node switch
@@ -155,7 +158,8 @@ public static partial class MapEdits
 
     /// <summary>What <see cref="Move"/> did.</summary>
     /// <param name="Now">What each thing that went into another chunk is called now, by what it was.</param>
-    public sealed record Moved(SessionChange Change, IReadOnlyDictionary<RecordId, RecordId> Now);
+    /// <param name="Lost">What won't find something where it is now, in words, or null for nothing.</param>
+    public sealed record Moved(SessionChange Change, IReadOnlyDictionary<RecordId, RecordId> Now, string? Lost);
 
     private sealed record Going(RecordId Id, RecordId Chunk, Vector3 Local, float Turn);
 
@@ -169,7 +173,7 @@ public static partial class MapEdits
     {
         var (catalog, plugins, mod) = (session.Catalog, session.Plugins, NeedsMod(session));
         var going = new List<Going>();
-        foreach (var group in Groups(plugins, [.. to.Keys]))
+        foreach (var group in Linked(to.Keys, to.Keys.Select(ChunkRecord.ChunkOf).Distinct().SelectMany(c => Ties(plugins, c))))
         {
             var from = ChunkPlace.Of(plugins, ChunkRecord.ChunkOf(group[0])) ?? throw new ModEditException($"There's no {ChunkRecord.ChunkOf(group[0])}.");
             var lead = group.FirstOrDefault(i => from.Chunk.Object(i) is PartyObject or ContainerObject, group[0]);
@@ -186,6 +190,7 @@ public static partial class MapEdits
                 going.Add(new Going(id, there.Id, to[id].At - set.Origin(there), to[id].Turn));
         }
         var now = new Dictionary<RecordId, RecordId>();
+        var lost = LostMarks(catalog, going.Where(g => g.Chunk != ChunkRecord.ChunkOf(g.Id)).Select(g => g.Id));
         var change = session.Edit($"{what} {NameOf(catalog, [.. to.Keys])}", project =>
         {
             var taken = new Dictionary<RecordId, JsonObject>();
@@ -206,7 +211,15 @@ public static partial class MapEdits
             if (taken.Count > 0)
                 TakeOver(project, catalog, [.. going.Where(g => taken.ContainsKey(g.Id))], taken, now);
         });
-        return new Moved(change, now);
+        return new Moved(change, now, lost);
+    }
+
+    /// <summary>That cut-scenes won't find the points that leave a chunk, in words, or null where none do: a script names a point by its mark, and looks for it only in the chunk it's staged in.</summary>
+    private static string? LostMarks(PluginCatalog catalog, IEnumerable<RecordId> leaving)
+    {
+        var marks = leaving.Select(id => (Chunk: ChunkRecord.ChunkOf(id), (ChunkRecord.Find(catalog.Plugins, id) as ReferencePointObject)?.Mark)).Where(p => p.Mark is not null).GroupBy(p => p.Chunk, p => p.Mark)
+            .Select(c => $"Cut-scenes staged in {RecordNames.Of(catalog, c.Key)} won't find mark {string.Join(" or ", c.Order())} there any more.").ToList();
+        return marks.Count > 0 ? string.Join(" ", marks) : null;
     }
 
     /// <summary>Adds objects taken out of their chunks to those they're in now, and has whatever names them name them there.</summary>
@@ -229,29 +242,22 @@ public static partial class MapEdits
         var names = now.ToDictionary(n => n.Key.ToString(), n => n.Value.ToString());
         foreach (var record in going.Select(g => g.Chunk).Concat(now.Keys.SelectMany(catalog.PeekReferences).Select(r => r.From)).Distinct().Where(project.Contains).ToList())
             project.Change(record, json => Rename(json, names));
-        foreach (var file in project.Files.Where(f => f.StartsWith($"{LuaFiles.Folder}/", StringComparison.Ordinal)).Select(f => f[(LuaFiles.Folder.Length + 1)..]).ToList())
+        // All at once, as one may be called now what another was.
+        var any = AnyOf(names.Keys);
+        foreach (var (file, source) in LuaOf(project).ToList())
         {
-            if (project.Lua(file) is { } source && names.Aggregate(source, (text, n) => RenameIn(text, n.Key, n.Value)) is var renamed && renamed != source)
+            var renamed = any.Replace(source, m => names[m.Value]);
+            if (renamed != source)
                 project.SetLua(file, renamed);
         }
     }
 
-    /// <summary>An ID in a text as another: not where it's only the start of a longer one.</summary>
-    private static string RenameIn(string text, string was, string now)
-    {
-        for (var at = text.IndexOf(was, StringComparison.Ordinal); at >= 0; at = text.IndexOf(was, at, StringComparison.Ordinal))
-        {
-            var end = at + was.Length;
-            if (end < text.Length && (char.IsAsciiLetterOrDigit(text[end]) || text[end] is '_' or '/' or ':'))
-            {
-                at = end;
-                continue;
-            }
-            text = text[..at] + now + text[end..];
-            at += now.Length;
-        }
-        return text;
-    }
+    /// <summary>A mod's Lua files.</summary>
+    private static IEnumerable<(string File, string Source)> LuaOf(ModProject project) =>
+        project.Files.Where(f => f.StartsWith($"{LuaFiles.Folder}/", StringComparison.Ordinal)).Select(f => f[(LuaFiles.Folder.Length + 1)..]).Select(f => (f, project.Lua(f) ?? ""));
+
+    /// <summary>Finds IDs in a text: not where one's only the start of a longer one.</summary>
+    private static Regex AnyOf(IEnumerable<string> ids) => new($"(?:{string.Join('|', ids.Select(Regex.Escape))})(?![A-Za-z0-9_/:])");
 
     /// <summary>Has a record name others in place of some it names.</summary>
     private static void Rename(JsonNode node, IReadOnlyDictionary<string, string> names)
@@ -265,12 +271,13 @@ public static partial class MapEdits
                         o[name] = now;
                     else if (value is not null)
                         Rename(value, names);
-                    if (names.TryGetValue(name, out var key))
-                    {
-                        var held = o[name]?.DeepClone();
-                        o.Remove(name);
-                        o[key] = held;
-                    }
+                }
+                if (o.Any(p => names.ContainsKey(p.Key)))
+                {
+                    var held = o.ToList();
+                    o.Clear();
+                    foreach (var (name, value) in held)
+                        o[names.GetValueOrDefault(name, name)] = value;
                 }
                 break;
             case JsonArray a:
@@ -292,10 +299,17 @@ public static partial class MapEdits
         if (path.In(chunk) is not JsonObject o)
             throw new ModEditException($"There's no {g.Id} any more.");
         var at = Place(g.Local);
-        if (!FieldText.Same(o["position"], at))
+        var was = g.Chunk == ChunkRecord.ChunkOf(g.Id) ? o["position"] as JsonArray : null;
+        // The original's places are finer than ours are written, so what's only lifted or turned keeps the ones it had.
+        for (var i = 0; i < 3 && was is { Count: 3 }; i++)
+        {
+            if (Math.Abs((double)was[i]! - g.Local[i]) < 0.005)
+                at[i] = was[i]!.DeepClone();
+        }
+        if (was is null || !FieldText.Same(was, at))
         {
             // The cells the original lists it in are those about where it was (docs/formats/maps.md#the-grid-in-the-base-plugin). Without them it's found by its own place, as a mod's object is.
-            if (!(o["position"] is JsonArray { Count: 3 } was && FieldText.Same(was[0], at[0]) && FieldText.Same(was[2], at[2])))
+            if (!(was is { Count: 3 } && FieldText.Same(was[0], at[0]) && FieldText.Same(was[2], at[2])))
                 FormEdits.Set(chunk, Chunk, path.Field("cells"), null);
             FormEdits.Set(chunk, Chunk, path.Field("position"), at);
         }
@@ -325,20 +339,17 @@ public static partial class MapEdits
     // With nothing added, less than nothing that rounds to it would be written -0.
     private static JsonArray Numbers(Vector3 v, int digits) => [.. new[] { v.X, v.Y, v.Z }.Select(n => (JsonNode)(Math.Round((double)n, digits) + 0.0))];
 
-    /// <summary>What's to be moved, by what's linked in its chunk, as that has to come along.</summary>
-    private static List<List<RecordId>> Groups(PluginSet plugins, List<RecordId> ids)
+    /// <summary>Things by what they're tied to among them, as those have to be in one chunk.</summary>
+    private static List<List<RecordId>> Linked(IEnumerable<RecordId> ids, IEnumerable<(RecordId From, RecordId To)> ties)
     {
         var groups = ids.Select(i => new List<RecordId> { i }).ToList();
-        foreach (var chunk in ids.Select(ChunkRecord.ChunkOf).Distinct().ToList())
+        foreach (var (from, to) in ties)
         {
-            foreach (var (from, to) in Ties(plugins, chunk))
-            {
-                var (a, b) = (groups.Find(g => g.Contains(from)), groups.Find(g => g.Contains(to)));
-                if (a is null || b is null || a == b)
-                    continue;
-                a.AddRange(b);
-                groups.Remove(b);
-            }
+            var (a, b) = (groups.Find(g => g.Contains(from)), groups.Find(g => g.Contains(to)));
+            if (a is null || b is null || a == b)
+                continue;
+            a.AddRange(b);
+            groups.Remove(b);
         }
         return groups;
     }
