@@ -48,6 +48,8 @@ public sealed class RecordForm
     private (ValidationReport? Of, JsonObject? Record, ILookup<string, string> At) _problems = (null, null, Enumerable.Empty<string>().ToLookup(p => p));
     private (PluginCatalog? Of, ValueWords? Words) _words;
     private (PluginCatalog? Of, ILookup<string, string> At) _contested = (null, Enumerable.Empty<string>().ToLookup(p => p));
+    // The objects made only to hold a field that was set in them, in the record as setting it left it. Once anything else changes the record, nothing's known of them.
+    private (JsonObject? In, HashSet<string> Paths) _holders = (null, []);
 
     /// <param name="id">The record, or a map object, which is the part of its chunk's that's its own.</param>
     public RecordForm(ModSession session, RecordId id) : this(session, id.Type == RecordTypes.MapObject ? ChunkRecord.ChunkOf(id) : id,
@@ -266,6 +268,10 @@ public sealed class RecordForm
             : !RecordNames.IsThere(Session.Catalog, id) ? $"There's no {id}." : null;
     }
 
+    /// <summary>The first link that something can't be without and hasn't, in it or in an object in it, as a tripwire's flag is in what it does. Null where it lacks none.</summary>
+    public FormField? LacksLink(FieldPath path) => At(path) is not { IsSet: true, Type.Kind: FieldKind.Object } held ? null
+        : In(held).Select(f => f is { IsMissing: true, Type.Kind: FieldKind.Link } ? f : LacksLink(f.Path)).FirstOrDefault(f => f is not null);
+
     // ---- What can go in a field ------------------------------------------------------------------------------------------
 
     private string? Event => Json is { } record && Type.Type == typeof(TriggerRecord) ? (record["on"] as JsonValue)?.ToString() : null;
@@ -290,6 +296,36 @@ public sealed class RecordForm
     /// <summary>Whether the field is the number or the name its element is found by, which changes only by <see cref="Rename"/>.</summary>
     public bool IsKey(FieldPath path) => !path.IsRoot && path.Parent is { Parent: { } list } && FormEdits.TypeOf(Json, Type, list)?.Keyed?.Keys.Contains(path.Name) == true
         && At(path)?.Type?.Kind != FieldKind.Link;
+
+    /// <summary>Whether a list that has one of each, as a shop's stock does, has one for a record already.</summary>
+    public bool IsInList(FieldPath list, RecordId id) => FormEdits.TypeOf(Json, Type, list)?.Keyed is { } keyed && list.Element(id.ToString(), keyed).In(Json) is not null;
+
+    /// <summary>Whether a link can't name a record because it's what its element is found by, in a list that has another for that record.</summary>
+    public bool IsTaken(FieldPath link, RecordId id) => link.Parent is { Parent: { } list } element && FormEdits.TypeOf(Json, Type, list)?.Keyed?.Keys.Contains(link.Name) == true
+        && id.ToString() != element.Name && IsInList(list, id);
+
+    /// <summary>Whether an element's key can be another (<see cref="Rename"/>), so long as no other record names it (<see cref="Naming"/>).</summary>
+    public bool CanRename(FieldPath element) => WhyNot is null && WhyNotRename(element) is null;
+
+    private string? WhyNotRename(FieldPath element) => element.Parent is not { } parent || FormEdits.TypeOf(Json, Type, parent) is not { Keyed: { } keyed } list ? $"{element} has no name."
+        : FieldType.Of(RecordSchema.Find(list.Element!.ConcreteOf(element.In(Json)), keyed.Keys[0])!).Kind == FieldKind.Link ? "What an element is of is what it's found by: take it out and add another."
+        : !IsOwn && !IsAdded(element) ? "It isn't the mod's own, and everything that names it goes by what it's called." : null;
+
+    private bool IsOwn => Record.Namespace == Session.Mod?.Id;
+
+    /// <summary>Whether something in another's record is there only by the mod, by itself or with what it's in.</summary>
+    private bool IsAdded(FieldPath path)
+    {
+        // Which has the mod's changes looked up.
+        if (Mark(path) is null && _marks.At.Count == 0)
+            return false;
+        for (var at = path; at is { IsRoot: false }; at = at.Parent)
+        {
+            if (_marks.At.TryGetValue(at.Text, out var change))
+                return change.Kind == ChangeKind.Added;
+        }
+        return false;
+    }
 
     /// <summary>Whether an element can go elsewhere in its list to some effect: in a plain list, or in one of the mod's own record that isn't found by number.</summary>
     public bool CanMove(FieldPath path) => !path.IsRoot && FormEdits.TypeOf(Json, Type, path.Parent!) is { Kind: FieldKind.List } list
@@ -348,11 +384,32 @@ public sealed class RecordForm
         });
     }
 
-    private ElementNames Names => new(Session.Mod!.Id, Record.Namespace == Session.Mod.Id);
+    private ElementNames Names => new(Session.Mod!.Id, IsOwn);
 
-    /// <summary>Puts a value in a field, or with none, clears it.</summary>
-    public SessionChange Set(FieldPath path, JsonNode? value) =>
-        Edit($"{(value is null ? "Clear" : "Set")} {InWords(path)}", path, r => FormEdits.Set(r, Type, path, value));
+    /// <summary>Puts a value in a field, or with none, clears it. An object that was made only for a field to be set in it goes with the last of them.</summary>
+    public SessionChange Set(FieldPath path, JsonNode? value) => Put($"{(value is null ? "Clear" : "Set")} {InWords(path)}", path, value);
+
+    private SessionChange Put(string what, FieldPath path, JsonNode? value, LinkPick? link = null)
+    {
+        HashSet<string> holders = _holders.In == Json ? [.. _holders.Paths] : [];
+        var change = Edit(what, path, r =>
+        {
+            var lacking = new List<string>();
+            for (var at = path.Parent; at is { IsRoot: false } && at.In(r) is null; at = at.Parent)
+                lacking.Add(at.Text);
+            FormEdits.Set(r, Type, path, value);
+            holders.UnionWith(lacking);
+            for (var at = path; at.In(r) is null && at.Parent is { } holder && holders.Contains(holder.Text); at = holder)
+            {
+                if (holder.In(r) is JsonObject { Count: > 0 } left && !FieldText.Same(left, FormEdits.Starting(FormEdits.TypeOf(r, Type, holder)!)))
+                    break;
+                FormEdits.Set(r, Type, holder, null);
+                holders.Remove(holder.Text);
+            }
+        }, link);
+        _holders = (Json, holders);
+        return change;
+    }
 
     /// <summary>Puts what's typed in a field (<see cref="FieldText.Read"/>).</summary>
     public SessionChange Write(FieldPath path, string text) => Set(path, FieldText.Read(text, FormEdits.TypeOf(Json, Type, path) ?? throw new ModEditException($"There's no field {path}.")));
@@ -362,13 +419,12 @@ public sealed class RecordForm
     {
         var field = At(path) ?? throw new ModEditException($"There's no field {path}.");
         if (field.Type!.Kind == FieldKind.Object)
-            return Edit($"Set {InWords(path)}", path, r => FormEdits.Set(r, Type, path, FormEdits.Starting(field.Type, link: link.Id)), link);
+            return Put($"Set {InWords(path)}", path, FormEdits.Starting(field.Type, link: link.Id), link);
         if (TargetsAt(field) is { Count: > 0 } targets && !targets.Contains(link.Id.Type))
             throw new ModEditException($"{link.Id} is {FieldWords.A(FieldWords.TypeName(link.Id.Type))}, and this is for {FieldWords.Either(targets)}.");
-        if (path.Parent is { Parent: { } list } element && FormEdits.TypeOf(Json, Type, list)?.Keyed is { } keyed && keyed.Keys.Contains(path.Name)
-            && link.Id.ToString() != element.Name && list.Element(link.Id.ToString(), keyed).In(Json) is not null)
+        if (IsTaken(path, link.Id))
             throw new ModEditException($"{RecordNames.Of(Session.Catalog, link.Id)} is in the list already.");
-        return Edit($"Set {InWords(path)}", path, r => FormEdits.Set(r, Type, path, FieldText.Link(link.Id, field.Type)), link);
+        return Put($"Set {InWords(path)}", path, FieldText.Link(link.Id, field.Type), link);
     }
 
     /// <summary>Makes an object that isn't there, with what it can't be without (<see cref="FormEdits.AsksFirst"/> says whether that's a link), or a list or map with nothing in it.</summary>
@@ -434,25 +490,30 @@ public sealed class RecordForm
         IsObject(element) ? [.. Session.Catalog.ReferencesTo(ChunkRecord.ObjectId(Record, element.Name)).Select(r => r.From).Where(r => r != Record).Distinct()] : [];
 
     /// <summary>
-    /// Gives an element of a keyed list another key, and whatever names it in the record with it, and returns where it is. Only the mod's own can have one, and only while no other record names it.
+    /// Gives an element of a keyed list another key, and whatever names it in the record with it, and returns where it is. Only one the mod added can have another, or any in its own record, and only
+    /// while no other record names it. In another's record a name is in the mod's namespace, which goes before it by itself.
     /// </summary>
     public FieldPath Rename(FieldPath element, string key)
     {
-        var list = FormEdits.TypeOf(Json, Type, element.Parent!) is { Keyed: { } keyed } of ? of : throw new ModEditException($"{element} has no name.");
+        if ((WhyNot ?? WhyNotRename(element)) is { } why)
+            throw new ModEditException(why);
+        var list = FormEdits.TypeOf(Json, Type, element.Parent!)!;
         key = key.Trim();
-        var isOwn = Record.Namespace == Session.Mod?.Id;
+        if (key.Length == 0)
+            throw new ModEditException("It needs a name.");
         var name = RecordSchema.Find(list.Element!.ConcreteOf(element.In(Json)), list.Keyed!.Keys[0])!;
         var type = FieldType.Of(name);
-        if (!isOwn && !element.Name.StartsWith($"{Session.Mod?.Id}:", StringComparison.Ordinal) && list.Keyed.Positional)
-            throw new ModEditException("It isn't the mod's own, and everything that names it goes by what it's called.");
-        if (type.Kind == FieldKind.Link)
-            throw new ModEditException("What an element is of is what it's found by: take it out and add another.");
-        // The mod's name goes before it by itself.
-        if (list.Keyed.Positional && !isOwn && !key.Contains(':', StringComparison.Ordinal))
-            key = $"{Session.Mod!.Id}:{ModSession.IdFor(key)}";
-        if (list.Keyed.Positional && !isOwn && (!PositionalLists.IsName(key, out var by) || by != Session.Mod!.Id))
-            throw new ModEditException($"It's named in the mod's namespace, such as {Session.Mod!.Id}:shrine.");
-        var value = FieldText.Read(key, type) ?? throw new ModEditException("It needs a name.");
+        // What only a number can find has no name to put the mod's before.
+        if (!IsOwn && type.Kind != FieldKind.Whole)
+        {
+            if (!key.Contains(':', StringComparison.Ordinal))
+                key = $"{Session.Mod!.Id}:{ModSession.IdFor(key)}";
+            if (!PositionalLists.IsName(key, out var by) || by != Session.Mod!.Id)
+                throw new ModEditException($"It's named in the mod's namespace, such as {Session.Mod!.Id}:shrine.");
+        }
+        var value = FieldText.Read(key, type)!;
+        // As the list spells it: 7 for 07.
+        key = FieldText.Of(value, type);
         if (Naming(element) is [var first, ..] users)
             throw new ModEditException($"{RecordNames.Of(Session.Catalog, first)}{(users.Count > 1 ? $" and {users.Count - 1} more" : "")} name{(users.Count > 1 ? "" : "s")} it, so its name stays.");
         if (key == element.Name)
