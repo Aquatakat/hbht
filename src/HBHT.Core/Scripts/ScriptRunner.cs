@@ -156,6 +156,8 @@ public sealed class ScriptRunner
     private readonly ScriptStart _start;
     /// <summary>The condition ops and the effect ops that change the game's state, which triggers run too.</summary>
     private readonly ScriptOps _ops;
+    /// <summary>The first check of each skill, which is kept for the rest of the script (dialougeInstance's skill levels).</summary>
+    private readonly Dictionary<RecordId, int> _checks = [];
     private readonly IScriptProbe? _probe;
     private readonly Lua.LuaHost? _lua;
 
@@ -202,8 +204,7 @@ public sealed class ScriptRunner
         _random = random;
         _scripts = scripts;
         _start = start ?? new ScriptStart();
-        // The first check of each skill is kept for the rest of the script (dialougeInstance's skill levels).
-        _ops = new ScriptOps(flags, world, random, randomSkillChecks, host, new Dictionary<RecordId, int>(), _start.MapObject);
+        _ops = new ScriptOps(flags, world, random, randomSkillChecks, host, _checks, _start.MapObject);
         // Node i at position i; a node a plugin removed leaves its position empty (docs/systems/plugins.md#adding-to-a-conversation).
         _visited = new bool[script.Positions];
     }
@@ -253,7 +254,7 @@ public sealed class ScriptRunner
     }
 
     /// <summary>
-    /// Reaches a node as <see cref="Start"/> does node 0, for a tool that plays a script from anywhere in it, or goes on in one that's been changed as it played.
+    /// Reaches a node as <see cref="Start"/> does node 0, for a tool that plays a script from anywhere in it.
     /// </summary>
     /// <param name="visited">The nodes taken already, whose choices aren't offered again.</param>
     /// <param name="lastMenu">The menu or case that a line with no link goes back to.</param>
@@ -267,6 +268,43 @@ public sealed class ScriptRunner
             _visited[taken] = true;
         _lastMenu = lastMenu;
         Act(() => Begin(node));
+    }
+
+    /// <summary>
+    /// Goes on from where another runner is, for a tool whose script has been changed as it played: what was showing is shown as it now reads, or what it was waiting for is waited for still, with the
+    /// choices that were taken, the checks made, the enemies gathered and the actors spawned. What was done as the node was reached isn't done again.
+    /// </summary>
+    /// <param name="was">One that hasn't ended.</param>
+    /// <param name="now">Where a node of its script is in this one's, or null for one that's gone.</param>
+    /// <returns>Whether the node it was at is still there. Where it isn't, this one hasn't started.</returns>
+    public bool GoOnFrom(ScriptRunner was, Func<int, int?> now)
+    {
+        if (_started)
+            throw new InvalidOperationException("The script has already started.");
+        if (was.Ending is not null || (was._waitingNode ?? was._lines.FirstOrDefault()?.Node) is not { } at || now(at) is not { } node)
+            return false;
+        _started = true;
+        for (var n = 0; n < was._visited.Length; n++)
+        {
+            if (was._visited[n] && now(n) is { } taken)
+                _visited[taken] = true;
+        }
+        _lastMenu = was._lastMenu is { } menu ? now(menu) : null;
+        foreach (var (skill, value) in was._checks)
+            _checks[skill] = value;
+        _enemies.AddRange(was._enemies);
+        _spawned.UnionWith(was._spawned);
+        (_speaker, _cameraTime, _approach, _pace, _battlefield, _partnerJoined) = (was._speaker, was._cameraTime, was._approach, was._pace, was._battlefield, was._partnerJoined);
+        if (was._waitingNode is null)
+        {
+            Act(() => Begin(node, again: true));
+            return true;
+        }
+        ScriptLine Now(ScriptLine line) => line with { Node = now(line.Node) ?? node };
+        (_waitingNode, _wait, _timer) = (node, was._wait, was._timer);
+        _previous = was._previous is { } page ? new ScriptPage(Now(page.Line), [.. page.Choices.Select(Now)]) : null;
+        _lines.AddRange(was._lines.Select(Now));
+        return true;
     }
 
     /// <summary>The menu or case that a line with no link would go back to, or null for none yet.</summary>
@@ -385,16 +423,22 @@ public sealed class ScriptRunner
     }
 
     /// <summary>The start: a node, node 0 in the game, is reached, and shown or walked through (<c>DialogNode_func</c>).</summary>
-    private void Begin(int at)
+    /// <param name="again">Whether it was reached already and is only to be shown (<see cref="GoOnFrom"/>).</param>
+    private void Begin(int at, bool again = false)
     {
-        _visited[at] = true;
-        Setup(at);
+        if (!again)
+        {
+            _visited[at] = true;
+            Setup(at);
+        }
         var start = Node(at);
         switch (start.Kind)
         {
             case ScriptNodeKind.Line:
                 if (start.Text.Length == 0)
                     Advance(at);
+                else if (again)
+                    Push(at, start.Text);
                 else
                     Show(at);
                 break;
@@ -404,13 +448,37 @@ public sealed class ScriptRunner
                 break;
             case ScriptNodeKind.Case:
                 _lastMenu = at;
-                ShowCase(at, setUp: true);
+                ShowCase(at, setUp: true, again);
                 break;
             case ScriptNodeKind.Menu:
                 _lastMenu = at;
-                ShowMenu(at, setUp: true);
+                ShowMenu(at, setUp: true, again);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Reaches a node that the walk has come to, and shows it. False where it says nothing, to be walked through. A test, or a case with one match, that goes to a menu or a case is a mod's alone: no
+    /// base script has one, and 1.0 shows only its text there and crashes as that's left. Here it's as a line that goes to one.
+    /// </summary>
+    private bool Reach(int node)
+    {
+        switch (Node(node).Kind)
+        {
+            case ScriptNodeKind.Menu:
+                _lastMenu = node;
+                ShowMenu(node, setUp: false);
+                return true;
+            case ScriptNodeKind.Case:
+                _lastMenu = node;
+                ShowCase(node, setUp: false);
+                return true;
+        }
+        Setup(node);
+        if (Node(node).Text.Length == 0)
+            return false;
+        Show(node);
+        return true;
     }
 
     /// <summary>
@@ -444,12 +512,8 @@ public sealed class ScriptRunner
                 if (next is { } chosen)
                 {
                     _pendingCase = null;
-                    Setup(chosen);
-                    if (Node(chosen).Text.Length > 0)
-                    {
-                        Show(chosen);
+                    if (Reach(chosen))
                         return;
-                    }
                     node = chosen;
                     continue;
                 }
@@ -471,23 +535,8 @@ public sealed class ScriptRunner
                         Fault($"Node {node} has no link and there's no menu to go back to: the original reads past the script's nodes.");
                         return;
                     }
-                    switch (Node(next).Kind)
-                    {
-                        case ScriptNodeKind.Menu:
-                            _lastMenu = next;
-                            ShowMenu(next, setUp: false);
-                            return;
-                        case ScriptNodeKind.Case:
-                            _lastMenu = next;
-                            ShowCase(next, setUp: false);
-                            return;
-                    }
-                    Setup(next);
-                    if (Node(next).Text.Length > 0)
-                    {
-                        Show(next);
+                    if (Reach(next))
                         return;
-                    }
                     node = next;
                     continue;
                 default:
@@ -517,8 +566,8 @@ public sealed class ScriptRunner
     }
 
     /// <summary>
-    /// An If: exactly 1 takes the first link, anything else the second. The target is reached, and
-    /// shown if it has text; otherwise it's returned to walk through.
+    /// An If: exactly 1 takes the first link, anything else the second. The target is reached
+    /// (<see cref="Reach"/>), and returned where it says nothing, to walk through.
     /// </summary>
     private int? Branch(int node)
     {
@@ -528,15 +577,13 @@ public sealed class ScriptRunner
             Fault($"If node {node} has no link to take.");
             return null;
         }
-        Setup(target);
-        if (Node(target).Text.Length == 0)
-            return target;
-        Show(target);
-        return null;
+        return Reach(target) ? null : target;
     }
 
     /// <summary>Shows a menu's text and the choices not yet taken, each reached as it's added.</summary>
-    private void ShowMenu(int node, bool setUp)
+    /// <param name="setUp">Whether its setup has run.</param>
+    /// <param name="again">Whether its effect and its choices' setup have too (<see cref="GoOnFrom"/>).</param>
+    private void ShowMenu(int node, bool setUp, bool again = false)
     {
         var menu = Node(node);
         if (menu.Text.Length == 0)
@@ -546,7 +593,8 @@ public sealed class ScriptRunner
         }
         if (!setUp)
             Setup(node);
-        Effect(node);
+        if (!again)
+            Effect(node);
         if (Stopped)
             return;
         Push(node, menu.Text);
@@ -554,7 +602,8 @@ public sealed class ScriptRunner
         {
             if (Takeable(link))
             {
-                Setup(link);
+                if (!again)
+                    Setup(link);
                 Push(link, Node(link).Text);
             }
         }
@@ -564,7 +613,8 @@ public sealed class ScriptRunner
     /// Shows a case's text and evaluates it. With two or more matching links, those not yet taken
     /// are offered; otherwise the value waits for the player to move on, and the match is taken then.
     /// </summary>
-    private void ShowCase(int node, bool setUp)
+    /// <param name="setUp">As in <see cref="ShowMenu"/>, and so is <paramref name="again"/>.</param>
+    private void ShowCase(int node, bool setUp, bool again = false)
     {
         var @case = Node(node);
         if (@case.Text.Length == 0)
@@ -574,7 +624,8 @@ public sealed class ScriptRunner
         }
         if (!setUp)
             Setup(node);
-        Effect(node);
+        if (!again)
+            Effect(node);
         if (Stopped)
             return;
         Push(node, @case.Text);
@@ -589,7 +640,8 @@ public sealed class ScriptRunner
         {
             if (Selects(link, value) && Takeable(link))
             {
-                Setup(link);
+                if (!again)
+                    Setup(link);
                 Push(link, Node(link).Text);
             }
         }
@@ -734,10 +786,15 @@ public sealed class ScriptRunner
             case ScriptOp.ActorAnimate animate:
                 // In a conversation the original looks the actor up from the page it has just cleared (FUN_800591e4), so
                 // no one animates, and it waits for A with the line showing again. The port's fix plays it as the line
-                // shows instead (Show), and leaves nothing to wait for. Other scripts only animate actors they've
-                // spawned (FUN_80059ae8).
+                // shows instead (Show), and leaves nothing to wait for. A line that says nothing, which no base conversation
+                // animates, plays it as it's walked through, for what's shown next. Other scripts only animate actors
+                // they've spawned (FUN_80059ae8).
                 if (_script.Mode == ScriptMode.Conversation)
+                {
+                    if (Node(node) is { Kind: ScriptNodeKind.Line, Text.Length: 0 })
+                        _host.Cue(new AnimateCue(animate.Entity, Requests.Number(animate.Request)));
                     break;
+                }
                 var actor = _spawned.Contains(animate.Entity) ? animate.Entity : (RecordId?)null;
                 if (!animate.Continues)
                     WaitOn(node, actor is null ? ScriptWait.Player : ScriptWait.Animation);
