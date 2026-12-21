@@ -199,6 +199,150 @@ public sealed class ScriptEditsTests
         Assert.Equal(maren, Next(choice));
     }
 
+    // ---- What a gesture leaves as it was ---------------------------------------------------------------------------------
+
+    [Fact]
+    public void ALinesWayTakesItsEndWithIt()
+    {
+        // Where it goes on to a new line is as a line after it, whether it ended the talk or went back to the choices.
+        var script = Script(Line(0, "Hello.", End));
+        ScriptEdits.AddOn(script, "0", 0, Own, "And another thing.");
+        Assert.Equal("0:Hello.>1 1:And another thing.(script.end)", Read(script));
+        var hub = Hub();
+        var answer = ScriptEdits.AddOn(hub, "2", 0, Own, "Truly.");
+        Assert.Equal($"0:menu Ask away.>1,3 1:Who are you?>2 2:No one.>{answer} {answer}:Truly. 3:Bye.(script.end)", Read(hub));
+        // Past a menu's last way it's another choice.
+        ScriptEdits.AddOn(hub, "0", 2, Own, "Farewell.");
+        Assert.Equal(3, new ScriptGraph(hub)["0"]!.Links.Count);
+    }
+
+    /// <summary>A line with choices, one of whose answers goes back to them.</summary>
+    private static JsonObject Hub(string rest = "") => Script(Line(0, "Ask away.", To(1, 3) + rest, "Menu"), Line(1, "Who are you?", To(2)), Line(2, "No one."), Line(3, "Bye.", End));
+
+    [Fact]
+    public void WhatWentBackToTheChoicesOverALineStillDoes()
+    {
+        var script = Hub();
+        var really = ScriptEdits.AddChoice(script, "2", Own, "Really?");
+        ScriptEdits.AddAfter(script, really, Own, "Really.");
+        Assert.Equal("0:menu Ask away.>1,3 1:Who are you?>2 2:menu No one.>4 4:Really?>5 5:Really.>0 3:Bye.(script.end)", Read(script));
+        // Another choice goes where the first does, and a test or something done before the menu isn't gone through again from under it.
+        var (test, _) = ScriptEdits.AddTest(script, "0", Flag("check.flag"), Own);
+        var menu = new ScriptGraph(script)[test]!.Links[1];
+        Assert.Equal([menu], new ScriptGraph(script)["5"]!.Links);
+
+        var number = Hub();
+        ScriptEdits.TurnToCase(number, "2", Op("""{ "op": "check.gold" }"""), Own);
+        Assert.Equal("0:menu Ask away.>1,3 1:Who are you?>2 2:case No one.>4 4:>0 3:Bye.(script.end)", Read(number));
+
+        // An answer to either of two menus goes back to whichever it was, which no link can say.
+        var two = Script(Line(0, "One?", To(1, 4), "Menu"), Line(1, "Yes.", To(2)), Line(2, "Two?", To(3, 5), "Menu"), Line(3, "Yes.", To(6)), Line(4, "No.", To(6)), Line(5, "No.", End), Line(6, "Well."));
+        Assert.Contains("one line's choices or another's", Refused(() => ScriptEdits.AddChoice(two, "6", Own, "Well what?")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhatsDoneWhereThereAreChoicesIsDoneOnceBeforeThem()
+    {
+        const string gold = """{ "op": "party.addGold", "amount": 50 }""";
+        var script = Hub();
+        Assert.Equal("0", ScriptEdits.AddEffect(script, "0", Op(gold), Own));
+        Assert.Equal("0:(party.addGold)>4 4:menu Ask away.>1,3 1:Who are you?>2 2:No one. 3:Bye.(script.end)", Read(script));
+        // Further on, what comes back to the choices by a link goes past it.
+        var later = Script(Line(0, "Well met.", To(1)), Line(1, "Anything else?", To(2, 3), "Menu"), Line(2, "Who are you?", To(1)), Line(3, "Bye.", End));
+        var does = ScriptEdits.AddEffect(later, "1", Op(gold), Own);
+        ScriptEdits.AddEffect(later, "1", Flag(), Own);
+        Assert.Equal($"0:Well met.>{does} {does}:(party.addGold)>5 5:(flag.set)>1 1:menu Anything else?>2,3 2:Who are you?>1 3:Bye.(script.end)", Read(later));
+
+        // And a line that does something, once it has choices or goes on by a number.
+        var pays = Script(Line(0, "Well met.", To(1)), Line(1, "Here's 50 gold.", $"\"effect\": {gold}, {To(2)}"), Line(2, "Bye.", End));
+        var number = (JsonObject)pays.DeepClone();
+        ScriptEdits.AddChoice(pays, "1", Own, "Thanks.");
+        Assert.Equal("0:Well met.>4 4:(party.addGold)>1 1:menu Here's 50 gold.>3 3:Thanks.>2 2:Bye.(script.end)", Read(pays));
+        Assert.Equal("1", ScriptEdits.TurnToCase(number, "1", Op("""{ "op": "check.gold" }"""), Own));
+        Assert.Equal("0:Well met.>3 3:(party.addGold)>1 1:case Here's 50 gold.>2 2:Bye.(script.end)", Read(number));
+
+        // An end there would hide the choices.
+        Assert.Contains("can't end here", Refused(() => ScriptEdits.AddEffect(Hub(), "0", Op("""{ "op": "script.end" }"""), Own)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AChoiceIsSaidAndHasNoChoicesItself()
+    {
+        var script = Script(Line(0, "Ask away.", To(1, 2), "Menu"), Line(1, "Who are you?", To(3)), Line(2, "Bye.", End), Line(3, "No one. And you?", To(4), "Menu"), Line(4, "Me?", To(5)),
+            """{ "index": 5, "kind": "If", "condition": { "op": "check.flag", "flag": "mine:flag/met" }, "links": [2, 6] }""", Line(6, "", To(2)));
+        Assert.Contains("choices of its own", Refused(() => ScriptEdits.Go(script, "0", 2, "3")), StringComparison.Ordinal);
+        Assert.Contains("says nothing", Refused(() => ScriptEdits.Go(script, "0", 2, "5")), StringComparison.Ordinal);
+        Assert.Contains("says nothing", Refused(() => ScriptEdits.Go(script, "0", 2, "6")), StringComparison.Ordinal);
+        Assert.Contains("choices of its own", Refused(() => ScriptEdits.AddChoice(script, "1", Own, "Tell me.")), StringComparison.Ordinal);
+        Assert.Contains("by a number", Refused(() => ScriptEdits.TurnToCase(script, "1", Op("""{ "op": "check.gold" }"""), Own)), StringComparison.Ordinal);
+        // Two of a case's that hold the same number are choices too.
+        string Way(int key, int min) => Line(key, "So.", $$""" "selects": { "min": {{min}} }, {{End}} """);
+        var number = Script(Line(0, "How rich?", $$"""{{To(1, 2, 3)}}, "condition": { "op": "check.gold" }""", "Case"), Line(1, "Not.", $$""" "selects": { "min": 0, "max": 9 }, {{End}} """), Way(2, 10), Way(3, 20));
+        Assert.Contains("choices of its own", Refused(() => ScriptEdits.AddChoice(number, "2", Own, "Well?")), StringComparison.Ordinal);
+        ScriptEdits.AddChoice(number, "1", Own, "Well?");
+    }
+
+    [Fact]
+    public void WhatElseEndsATalkIsntDroppedUnsaid()
+    {
+        var script = Script(Line(0, "Look at my wares.", """ "effect": { "op": "shop.open", "keeper": "aidyn:entity/0x0001" } """), Line(1, "Bye.", End));
+        Assert.Contains("ends the talk", Refused(() => ScriptEdits.Go(script, "0", 0, "1")), StringComparison.Ordinal);
+        // It ends the talk already.
+        Assert.Equal("0", ScriptEdits.AddEffect(script, "0", Op("""{ "op": "script.end" }"""), Own));
+        Assert.Equal("shop.open", new ScriptGraph(script)["0"]!.Does);
+    }
+
+    [Fact]
+    public void TheEndOfWhatsTakenOutIsKept()
+    {
+        // A line that ends has a link that's never gone by, as some of the base game's do.
+        var script = Script(Line(0, "One.", To(1)), Line(1, "Two.", $"{End}, {To(2)}"), Line(2, "Never said.", End));
+        Assert.Equal("0", ScriptEdits.Remove(script, "1"));
+        Assert.Equal("0:One.(script.end) 2:Never said.(script.end)", Read(script));
+        // A menu whose choices each end the talk, after a line, a test and nothing.
+        var menu = Script(Line(0, "Hi.", To(1)), Line(1, "Shall we?", To(2, 3), "Menu"), Line(2, "Yes.", End), Line(3, "No.", End));
+        ScriptEdits.Remove(menu, "1");
+        Assert.Equal("0:Hi.(script.end)", Read(menu));
+        var test = Script("""{ "index": 0, "kind": "If", "condition": { "op": "check.flag", "flag": "mine:flag/met" }, "links": [1, 3] }""", Line(1, "Shall we?", To(2), "Menu"), Line(2, "Yes.", End), Line(3, "Hi.", End));
+        ScriptEdits.Remove(test, "1");
+        Assert.Equal("0:if>1,3 1:(script.end) 3:Hi.(script.end)", Read(test));
+        var first = Script(Line(0, "Shall we?", To(1), "Menu"), Line(1, "Yes.", End));
+        ScriptEdits.Remove(first, "0");
+        Assert.Equal("0:(script.end)", Read(first));
+    }
+
+    [Fact]
+    public void ACardSaysWhatWontPlay()
+    {
+        using var temp = new TempPlugins();
+        temp.Add("aidyn", null);
+        var plugins = PluginSet.Load([.. Directory.GetDirectories(temp.Root)]);
+        string[] Notes(JsonObject script) => [.. ScriptNotes.Of(new ScriptGraph(script), plugins).Select(n => $"{n.Key}: {n.Says}")];
+        Assert.Empty(Notes(Hub()));
+        // With no goodbye the choices run out, but for where they're offered again.
+        var stuck = Hub();
+        ScriptEdits.Remove(stuck, "3");
+        Assert.StartsWith("0: Once each choice is taken", Assert.Single(Notes(stuck)), StringComparison.Ordinal);
+        stuck["mode"] = "Backdrop";
+        Assert.Empty(Notes(stuck));
+        // One that leads on to other choices with an end is none.
+        Assert.Empty(Notes(Script(Line(0, "One?", To(1), "Menu"), Line(1, "Yes.", To(2)), Line(2, "Two?", To(3), "Menu"), Line(3, "Yes.", End))));
+
+        var many = Script(Line(0, "Pick.", End));
+        for (var i = 0; i < 8; i++)
+            ScriptEdits.AddChoice(many, "0", Own, $"Number {i}.");
+        Assert.Empty(Notes(many));
+        ScriptEdits.AddChoice(many, "0", Own, "One more.");
+        Assert.Contains("room for 8 choices, so the last isn't", Assert.Single(Notes(many)), StringComparison.Ordinal);
+
+        var silent = Hub();
+        Text(silent, "0", "");
+        Assert.Contains("write its text", Assert.Single(Notes(silent)), StringComparison.Ordinal);
+        silent = Hub();
+        Text(silent, "3", "");
+        Assert.Contains("says nothing", Assert.Single(Notes(silent)), StringComparison.Ordinal);
+    }
+
     // ---- The cards and where they go -------------------------------------------------------------------------------------
 
     [Fact]

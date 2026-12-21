@@ -83,6 +83,9 @@ public sealed class ScriptPageTests(Na10Import fixture)
                 ScriptNodeKind.Menu or ScriptNodeKind.Case => step.Links.Count > 0 && step.Links.Distinct().Count() == step.Links.Count,
                 _ => step.Links.Count < 2,
             }, $"{what}: {step.Key} is a {step.Kind} with {step.Links.Count}");
+            // What a menu offers is said, and is a line, as nothing else can be left once it's chosen.
+            if (step.Kind == ScriptNodeKind.Menu)
+                Assert.True(step.Links.All(l => graph[l] is { Kind: ScriptNodeKind.Line, Text.Length: > 0 }), $"{what}: {step.Key} offers something that isn't said");
         }
     }
 
@@ -93,7 +96,7 @@ public sealed class ScriptPageTests(Na10Import fixture)
     {
         var graph = new ScriptGraph(script);
         string Any() => graph.Steps[random.Next(graph.Steps.Count)].Key;
-        var (key, what) = (Any(), random.Next(12));
+        var (key, what) = (Any(), random.Next(14));
         mayLeave = what is 8 or 9;
         var step = graph[key]!;
         switch (what)
@@ -117,6 +120,10 @@ public sealed class ScriptPageTests(Na10Import fixture)
                 return key;
             case 10:
                 return ScriptEdits.RemoveEffect(script, key);
+            case 11:
+                return ScriptEdits.AddOn(script, key, random.Next(step.Kind == ScriptNodeKind.If ? 2 : step.Links.Count + 1), names, "On the way.");
+            case 12:
+                return ScriptEdits.TurnToCase(script, key, new JsonObject { ["op"] = "check.gold" }, names);
             default:
                 return random.Next(2) == 0 ? ScriptEdits.Move(script, key, random.Next(2) * 2 - 1, names) : ScriptEdits.Duplicate(script, key, names);
         }
@@ -154,6 +161,26 @@ public sealed class ScriptPageTests(Na10Import fixture)
             }
         }
         Assert.True(done > 3000, $"{done} were done");
+    }
+
+    /// <summary>
+    /// A gesture leaves the rest of how a script plays as it was: it's played before and after, with the same answers to its tests and the same choices, and but for what the gesture added or took out, the
+    /// same is said and done in the same order.
+    /// </summary>
+    [Fact]
+    public void AGestureLeavesTheRestOfAScriptPlayingAsItDid()
+    {
+        var (set, game) = (fixture.Data.Set, GameState.NewGame(fixture.Data.Set));
+        var ids = set.IdsOf(RecordTypes.Script).ToList();
+        var tried = new Dictionary<string, int>();
+        for (var seed = 0; seed < 3000; seed++)
+        {
+            if (ScriptReplay.Gesture(set, game, ids, seed) is not { } gesture)
+                continue;
+            Assert.True(gesture.Difference is null, $"seed {seed}, {gesture.What}: {gesture.Difference}");
+            tried[gesture.What] = tried.GetValueOrDefault(gesture.What) + 1;
+        }
+        Assert.All(new[] { "AddAfter", "AddBefore", "AddTest", "AddChoice", "AddEffect", "AddOn", "TurnToCase", "Remove" }, what => Assert.True(tried.GetValueOrDefault(what) > 150, $"{what}: {tried.GetValueOrDefault(what)}"));
     }
 
     [Fact]
@@ -208,6 +235,39 @@ public sealed class ScriptPageTests(Na10Import fixture)
         Assert.Equal("""{"$append":["work:any_work_for_me"]}""", nodes["0"]["links"]!.ToJsonString(new() { WriteIndented = false }));
         Assert.Equal((Player, "aidyn:entity/0x023E"), ((string?)nodes["work:any_work_for_me"]["speaker"], (string?)nodes["work:not_today"]["speaker"]));
         Assert.Equal("script.end", (string?)nodes["work:not_today"]["effect"]!["op"]);
+    }
+
+    [Fact]
+    public void WhatTheFontHasntIsAsItHasItOrIsSaidAndNoProblem()
+    {
+        var session = ModSession.New(Path.GetDirectoryName(fixture.Data.Dir)!, new PluginManifest("work", "Work", "1.0.0", ["aidyn"]));
+        var id = RecordId.Parse("work:script/talk");
+        session.Create(id, name: "Talk");
+        var form = new ScriptForm(session, id);
+        form.WriteFirst(ScriptText.Read("“It’s an inn—the best…” {A}"), null);
+        Assert.Equal("\"It's an inn--the best...\" \u007F", form.Graph[ScriptGraph.Start]!.Text);
+        Assert.Empty(ScriptNotes.Of(form.Graph, session.Plugins));
+        form.Write(ScriptGraph.Start, ScriptText.Read("The Café Ünique"));
+        Assert.Equal((ScriptGraph.Start, "The game's font has no é, Ü, so they're left out."), Assert.Single(ScriptNotes.Of(form.Graph, session.Plugins)));
+
+        // A field of any other record is read alike, and says it in its form.
+        var inn = RecordId.Parse("work:entity/keeper");
+        session.Create(inn, name: "Keeper");
+        var fields = new RecordForm(session, inn);
+        var name = FieldPath.Root.Field("name");
+        fields.Write(name, "André’s wife");
+        Assert.Equal("André's wife", (string?)fields.Json!["name"]);
+        Assert.Contains("no é,", fields.Unshown(fields.At(name)!), StringComparison.Ordinal);
+        Assert.Contains(new FormRows(fields).Build(), r => r.Kind == FormRowKind.Note && r.Text!.Contains("no é,", StringComparison.Ordinal));
+        // So does a line put in a base conversation, and the rest of that says nothing.
+        var talk = new ScriptForm(session, Script(0x0384));
+        var said = ScriptForm.PathOf(talk.AddChoice(ScriptGraph.Start, "Café?", null)).Field("text");
+        Assert.NotNull(talk.Form.Unshown(talk.Form.At(said)!));
+        Assert.Null(talk.Form.Unshown(talk.Form.At(ScriptForm.PathOf(ScriptGraph.Start).Field("text"))!));
+        Assert.Empty(session.Check.Report.All.Where(p => p.About is { Namespace: "work" } || p.About == talk.Script).Select(p => p.Message));
+
+        // The base game's scripts have nothing to say of them.
+        Assert.Empty(fixture.Data.Set.IdsOf(RecordTypes.Script).SelectMany(s => ScriptNotes.Of(new ScriptGraph(fixture.Data.Set.GetJson(s)!), fixture.Data.Set).Select(n => $"{s} {n}")));
     }
 
     // ---- The sample's, by hand ------------------------------------------------------------------------------------------

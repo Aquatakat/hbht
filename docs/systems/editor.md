@@ -112,6 +112,7 @@ The **Fields** page is a form for any record, made from its type (`RecordSchema`
 - **An edit is a step** as a box is left, Enter is pressed or a list closes, named as a person would say it: *Set Stamina of Flames*. What can't be is refused under the field, with what was typed kept, in whichever tab, until it's put right or Escape puts back the record's. Ctrl+Z with something typed takes that back, and otherwise the mod's last step. Anything the menus do first takes in what's being typed (`Workspace.CommitTyping`).
 - **What the mod changes** has a bar and a colour: amber for changed, green for added, red for taken out, faint for a section with a change in it. The arrow at the end sets it back, or a whole section. An element the mod takes out of a keyed list stays as a red row to put back. A field another installed mod sets after this one says so (`ModProject.Contested`).
 - **Problems** are said under the field, from what checking found (`SessionCheck`) and what the form sees itself: a field there has to be, one the game doesn't know, and a link to nothing.
+- **The game's font has a plain keyboard's characters.** Curly quotes, dashes and the ellipsis become `'`, `"`, `-`, `--` and `...` as any text is taken in (`GameText.Plain`). What's left that it has nothing for, an é say, the game leaves out, which is said under the field where the mod gave it, a label's aside. It's no problem to the loader, as the game refuses to start on those.
 - **Links** (`LinkEditor`) show the target's name, and its picture where it has one, and a click opens it. Typing on one, Enter or its arrow opens the picker, Delete clears it, and a record dropped from the list, another link or a tab is taken where its type fits.
 - **The picker** (`PickList`, over `LinkSearch`) finds by name, label, text or ID, and an asset, which has no name, by [what it is](#pictures). Scenes, actors, images and textures are a grid of pictures, which the arrow keys go over all ways, with the scene or the actor that's chosen turning beside it; an item's icon or a portrait is shown beside the list. New (Ctrl+Enter, or down past the last of the list) makes a record called what's typed, or a copy of the one chosen, in the same step as the link. Enter only picks: with nothing found it does nothing, and the list says so. What's in the list that's being added to already is shown and can't be picked.
 - **Lists.** An element has its buttons as the mouse or the keys are on it: take out (Delete), and a menu to duplicate (Ctrl+D), move (Alt+Up and Alt+Down), rename and change its kind. One whose order means nothing (a keyed list's in someone else's record) doesn't offer to move. Moving another plugin's element in a plain list writes the list whole ([mod writer](mod-writer.md#a-plain-list)), which the menu says, and so does the line at the bottom once it's done. A list of numbers is one box.
@@ -134,7 +135,8 @@ The **Fields** page is a form for any record, made from its type (`RecordSchema`
 | `RecordForm` | A record, or a part of one, over a session: its fields, marks and problems, and each gesture as a step |
 | `FormRows` | Which rows it has: what's unfolded, what isn't set, the search |
 | `FormLayout` | Where a page of its own puts a record's fields ([below](#pages-of-their-own)) |
-| `ScriptGraph`, `ScriptLayout`, `ScriptEdits`, `ScriptForm`, `ScriptText` | A script as cards, where they go, each gesture on them and as a step, and a text as it's typed ([below](#conversations)) |
+| `GameText` | Text in the characters the game's font has, and what it hasn't |
+| `ScriptGraph`, `ScriptLayout`, `ScriptEdits`, `ScriptForm`, `ScriptText`, `ScriptNotes` | A script as cards, where they go, each gesture on them and as a step, a text as it's typed, and what won't play as it may be meant to ([below](#conversations)) |
 | `LuaSource`, `LuaSyntax`, `LuaCaller`, `LuaFacts`, `LuaEdits`, `LuaTyping` | A Lua file taken apart, why it doesn't compile, what calls it and what that hands it, each gesture on it, and what its keys do by themselves ([below](#lua)) |
 | `EntityTies` | What hangs on an entity in other records, and making them a shop |
 | `FieldWords`, `ValueWords`, `OpWords`, `RecordNames`, `Vocabulary` | What fields, values, ops and records are called |
@@ -171,7 +173,7 @@ A script's first page, **Script**, is where it's written (`ScriptView`): its nod
 | Ctrl+E | Has something done as it's left |
 | Ctrl+L | Where it goes on: a line by what it says, the end, back to the choices, or a new line |
 | Ctrl+P, Tab | Who speaks: picked, those in the talk first, or the next of those |
-| Alt+Up, Alt+Down, Ctrl+D, Delete | Moves, copies and takes out |
+| Alt+Up, Alt+Down, Ctrl+D, Delete | Moves, copies and takes out. A key that makes something or takes it out does so once, however long it's held, and Backspace held down stops at an empty line |
 | Ctrl+F, F3 | Finds a line by its text, who says it or what it does |
 | Ctrl+wheel, Ctrl+0 | Zooms, and shows all of it. The wheel alone scrolls |
 | F5, Shift+F5 | Plays from the line, or from the start. Then Space goes on, 1 to 9 choose and Escape stops |
@@ -181,12 +183,19 @@ A right-click has them all, with going on by a number (a case) and setting a lin
 **What the gestures keep** (`ScriptEdits`, on the JSON; `ScriptForm`, as steps):
 
 - The mod's own nodes are numbered, and those in another's script are named for what they say (`sample:any_work_for_me`), so a reply in a base conversation is a patch with its nodes and one added link.
-- What ends a talk stays last: a line put after the end takes it over. A node does one thing, so what's done second is done by a node after it that says nothing.
+- What ends a talk stays last: a line put after the end takes it over, whether by Enter or by where the line goes on. A node does one thing, so what's done second is done by a node after it that says nothing. A shop, a battle or training ends the talk too, so a line that opens one goes nowhere until that's taken out.
+- What's done at a line with choices, or one that goes on by a number, is done by a node before it that says nothing, as the game does a menu's own effect each time the talk comes back to it. The base game's menus keep theirs. Nothing there can end the script, as the choices would never be offered.
 - A line's first choice goes on to where the line did, and a menu's next ends as the one before it does: the talk, back at the menu, or at the same line.
-- A line that's taken out is passed over. A choice goes with its answer, a test with what it holds for, and a menu with its choices; how many went is said at the bottom.
+- With no link a line goes back to the last choices shown, so once a line under a menu gets choices of its own, what went back to that menu from there links to it by name. Where it went back to one of several, by how the talk came, the gesture is refused. What's then put before the menu, a line, a test or something done, isn't gone through again by what comes back from under it.
+- A choice is a line that's said. It can't be a test, say nothing or have choices of its own, all of which the gestures refuse, as the game can't go on from there ([scripts](scripts.md#how-it-walks)).
+- A line that's taken out is passed over, and its end, or that of a menu's choices, goes to what led to it. A choice goes with its answer, a test with what it holds for, and a menu with its choices; how many went is said at the bottom.
 - The script starts at node 0, so a line or a test put before the first moves what the first says to a new node. In another's script that rewrites its node 0 in the patch.
 
-**Playing** (`ScriptPlayer`) is the core's runner over the editor's game, from any node (`ScriptRunner.StartAt`), with the line it's at lit. After an edit it goes on from the same line, as that now reads, with the choices taken and the menu it would go back to kept; what the line does as it's reached isn't done twice. It stops if the line is gone.
+`ScriptPageTests` holds the rest to be as it was: it plays base scripts before a gesture and after it, with the same answers and choices, and compares all that's said and done.
+
+**What a card says of itself** (`ScriptNotes`), in amber: a menu whose choices can all be taken with none that ends the talk or leads on, which breaks off then; a ninth choice, as eight fit; choices under a line with no text, or a choice with none; and what the game's font hasn't. None is a problem to the loader, which would keep the game from starting.
+
+**Playing** (`ScriptPlayer`) is the core's runner over the editor's game, from any node (`ScriptRunner.StartAt`), with the line it's at lit. After an edit it goes on from the same line, as that now reads, with the choices taken, the menu it would go back to, the checks made and the enemies gathered kept (`ScriptRunner.GoOnFrom`); what was done as the line was reached isn't done twice, and what was being waited for still is. It stops if the line is gone.
 
 **How it's drawn.** `ScriptCanvas` draws the cards, the lines and the map in the corner itself, with one text box, as hundreds of cards of controls are slow. `ScriptCards` says what each card has, as pieces of text with their places, and works out how tall it is. With a debug build, the longest script, 244 nodes, is laid out and drawn again in 25 ms and scrolls at 2 ms a frame; taking in a line is 120 ms there, nearly all of it the patch's, and 45 in a short talk. A letter lays nothing out again until the line grows.
 
