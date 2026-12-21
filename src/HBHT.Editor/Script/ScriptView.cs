@@ -537,7 +537,7 @@ public partial class ScriptView : VBoxContainer
             if (!drops && text.Trim().Length > 0)
                 Try(() => now = draft.Commit(text, draft.Speaker), (key, () => now));
         }
-        else if (!drops && _form.Graph[key] is { } step && step.Text != text)
+        else if (!drops && _form.Graph[key] is { } step && step.Text != text && ScriptText.Read(ScriptText.Typed(step.Text)) != text)
         {
             Try(() =>
             {
@@ -572,14 +572,18 @@ public partial class ScriptView : VBoxContainer
         var isEmpty = box.Text.Length == 0;
         switch (key.Keycode)
         {
+            case Key.Enter or Key.KpEnter when key is { ShiftPressed: true, CtrlPressed: false }:
+                box.InsertTextAtCaret("\n");
+                break;
+            case Key.Enter or Key.KpEnter when key.Echo:
+            case Key.Backspace when key.Echo && isEmpty:
+                // Held down to rub out what's written, it's not to go on and take out the lines above.
+                break;
             case Key.Enter or Key.KpEnter when key is { CtrlPressed: true, ShiftPressed: true }:
                 AddBefore();
                 break;
             case Key.Enter or Key.KpEnter when key.CtrlPressed:
                 AddChoice();
-                break;
-            case Key.Enter or Key.KpEnter when key.ShiftPressed:
-                box.InsertTextAtCaret("\n");
                 break;
             case Key.Enter or Key.KpEnter when isEmpty && _draft is not null:
                 // Enter twice is done.
@@ -692,12 +696,9 @@ public partial class ScriptView : VBoxContainer
             return;
         _picks.Kind(Conditions, Under(at), null, (kind, link) =>
         {
-            if (Try(() =>
-            {
-                _form!.TurnToCase(at, kind, link);
-                return at;
-            }))
-                AskRest(at, "condition");
+            string? turned = null;
+            if (Try(() => turned = _form!.TurnToCase(at, kind, link)))
+                AskRest(turned!, "condition");
         }, kind => !OpWords.IsQuestion(kind), Likely(at));
     }
 
@@ -1001,6 +1002,9 @@ public partial class ScriptView : VBoxContainer
     private bool OnKey(InputEventKey key)
     {
         var (ctrl, shift, alt) = (key.CtrlPressed, key.ShiftPressed, key.AltPressed);
+        // What makes something or takes it out does so once for a press, however long it's held.
+        if (key.Echo && key.Keycode is Key.Enter or Key.KpEnter or Key.F2 or Key.Delete or Key.Backspace or Key.D)
+            return true;
         switch (key.Keycode)
         {
             case Key.Up or Key.Down when alt && !ctrl:

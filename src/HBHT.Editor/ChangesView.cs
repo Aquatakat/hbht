@@ -53,7 +53,7 @@ public partial class ChangesView : VBoxContainer
         };
         _rows.GuiInput += e =>
         {
-            if (e is not InputEventKey { Pressed: true, Keycode: Key.Delete } || _rows.GetSelected() is not { } item)
+            if (e is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Delete } || _rows.GetSelected() is not { } item)
                 return;
             SetBack(item);
             _rows.AcceptEvent();
