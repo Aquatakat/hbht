@@ -16,5 +16,27 @@ public sealed class TypedFields
     /// <summary>Every text there is, with the field it's typed in.</summary>
     public IReadOnlyList<(RecordId Record, string Path)> All => [.. _typed.SelectMany(r => r.Value.Where(t => t.Value.Text is not null).Select(t => (r.Key, t.Key)))];
 
+    /// <summary>Follows an element that's been moved in its record (<see cref="Plugins.Forms.PathMoves"/>): what's typed in it goes with it, and with one that's gone, goes.</summary>
+    public void Follow(RecordId record, Func<string, string?> moved)
+    {
+        var typed = Of(record);
+        var now = typed.Select(t => (Path: moved(t.Key), t.Value)).Where(t => t.Path is not null).ToList();
+        typed.Clear();
+        foreach (var (path, value) in now)
+            typed[path!] = value;
+    }
+
+    /// <summary>Forgets what's said of gestures that were refused, with nothing typed to put right: they're over once something else is done. Returns whether there were any.</summary>
+    public bool ForgetSaid()
+    {
+        var any = false;
+        foreach (var typed in _typed.Values)
+        {
+            foreach (var path in typed.Where(t => t.Value.Text is null).Select(t => t.Key).ToList())
+                any |= typed.Remove(path);
+        }
+        return any;
+    }
+
     public void Clear() => _typed.Clear();
 }

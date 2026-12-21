@@ -474,9 +474,30 @@ public sealed class FormTests : IDisposable
         rows.Open(effects);
         rows.Open(effects.Item(1));
         form.Remove(effects.Item(0));
-        rows.Follow(effects, i => i == 0 ? null : i - 1);
+        rows.Follow(PathMoves.Out(effects.Item(0)));
         Assert.True(rows.IsOpen(effects.Item(0)));
         Assert.False(rows.IsOpen(effects.Item(1)));
+    }
+
+    /// <summary>A path goes where its element does, whatever's done to the list, and one like it elsewhere stays.</summary>
+    [Fact]
+    public void APathGoesWithItsElement()
+    {
+        var list = FieldPath.Root.Field("effects");
+        string?[] places = ["effects[0].amount", "effects[1].amount", "effects[2].amount", "effects[3]", "effectsToo[1].amount", "effects"];
+        Assert.Equal(["effects[0].amount", null, "effects[1].amount", "effects[2]", "effectsToo[1].amount", "effects"], places.Select(p => PathMoves.Out(list.Item(1))(p!)));
+        Assert.Equal(["effects[0].amount", "effects[1].amount", "effects[3].amount", "effects[4]", "effectsToo[1].amount", "effects"], places.Select(p => PathMoves.After(list.Item(1))(p!)));
+        Assert.Equal(["effects[2].amount", "effects[0].amount", "effects[1].amount", "effects[3]", "effectsToo[1].amount", "effects"], places.Select(p => PathMoves.To(list.Item(0), list.Item(2))(p!)));
+        Assert.Equal(["effects[1].amount", "effects[2].amount", "effects[0].amount", "effects[3]", "effectsToo[1].amount", "effects"], places.Select(p => PathMoves.To(list.Item(2), list.Item(0))(p!)));
+
+        var chunk = Form("aidyn:chunk/0/I08");
+        var node = chunk.Add(Path(chunk, "objects"), "wanderNode");
+        var post = chunk.Rename(node, "post");
+        var renamed = PathMoves.Renamed(node, post);
+        Assert.Equal("objects[mm:post].position", renamed($"{node}.position"));
+        Assert.Equal("objects[mm:wanderNode2].position", renamed("objects[mm:wanderNode2].position"));
+        Assert.Equal("objects[mm:post].position", node.Field("position").Following(node, post).Text);
+        Assert.Null(PathMoves.Out(post)("objects[mm:post].position"));
     }
 
     /// <summary>An element the mod takes out of another's keyed list stays in sight, to put back.</summary>

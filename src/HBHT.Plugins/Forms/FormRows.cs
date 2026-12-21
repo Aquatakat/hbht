@@ -143,21 +143,14 @@ public sealed class FormRows(RecordForm form)
         }
     }
 
-    /// <summary>Follows the elements of a plain list, whose paths are their places, as one's put in, taken out or moved: what was folded out of each still is.</summary>
-    /// <param name="moved">Where each one goes, or null for one that's gone.</param>
-    public void Follow(FieldPath list, Func<int, int?> moved)
+    /// <summary>Follows an element that's been moved in the record (<see cref="PathMoves"/>): what was folded out of it still is.</summary>
+    public void Follow(Func<string, string?> moved)
     {
-        var start = list.Text + "[";
         foreach (var paths in new[] { _open, _shown })
         {
-            var inside = paths.Where(p => p.StartsWith(start, StringComparison.Ordinal)).ToList();
-            paths.ExceptWith(inside);
-            foreach (var path in inside)
-            {
-                var end = path.IndexOf(']', start.Length);
-                if (int.TryParse(path[start.Length..end], out var at) && moved(at) is { } to)
-                    paths.Add($"{start}{to}{path[end..]}");
-            }
+            var now = paths.Select(moved).OfType<string>().ToList();
+            paths.Clear();
+            paths.UnionWith(now);
         }
     }
 
