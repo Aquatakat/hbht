@@ -65,6 +65,8 @@ internal sealed partial class ModTool
         Did();
         foreach (var (old, now) in moved.Now)
             Say($"{old} is {now} now, and what the mod has that names it follows.", matters: true);
+        if (moved.Lost is { } lost)
+            Say(lost, matters: true);
     }
 
     /// <summary>A place with the ground's height where none was given, and one given that isn't the ground's as it is.</summary>

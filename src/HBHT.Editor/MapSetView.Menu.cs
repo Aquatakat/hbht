@@ -207,7 +207,7 @@ public partial class MapSetView
             foreach (var (was, now) in moved.Now)
                 (_counterparts[was], _counterparts[now]) = (now, was);
             Pick(moved.Now.GetValueOrDefault(cut.Ids[0], cut.Ids[0]));
-            Said?.Invoke($"{moved.Change.What}.");
+            Said?.Invoke($"{moved.Change.What}.{(moved.Lost is { } lost ? $" {lost}" : "")}");
         });
     }
 
@@ -223,10 +223,9 @@ public partial class MapSetView
         var ids = Picks;
         Try(() =>
         {
-            var name = MapEdits.NameOf(_catalog!, ids);
             var still = MapEdits.Remove(Session!, ids).Select(n => RecordNames.Of(Session!.Catalog, n)).ToList();
             Pick(null);
-            Said?.Invoke($"Took out {name}.{(still.Count == 0 ? "" : $" {string.Join(", ", still.Take(3))}{(still.Count > 3 ? $" and {still.Count - 3} more" : "")} still name{(still.Count == 1 ? "s" : "")} it, which is a problem now.")} Ctrl+Z brings it back.");
+            Said?.Invoke($"{Session!.Mod!.Undoable}: done.{(still.Count == 0 ? "" : $" {string.Join(", ", still.Take(3))}{(still.Count > 3 ? $" and {still.Count - 3} more" : "")} still name{(still.Count == 1 ? "s" : "")} it, which is a problem now.")} Ctrl+Z brings it back.");
         });
     }
 }

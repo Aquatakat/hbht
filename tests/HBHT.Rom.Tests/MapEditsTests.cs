@@ -268,6 +268,35 @@ public sealed class MapEditsTests(Na10Import fixture)
         IsFine(s);
     }
 
+    /// <summary>Two that go over an edge at once, where the second takes the name the first had: the mod's Lua goes on naming each.</summary>
+    [Fact]
+    public void LuaFollowsEachOfThoseThatChangeNames()
+    {
+        var s = New();
+        var (a, b) = (MapEdits.Other(s, new MapSpot(I08, new(50, -20, 50)), "savePoint"), MapEdits.Other(s, new MapSpot(J08, new(50, -20, 50)), "savePoint"));
+        s.Edit("Name them", mod => mod.SetLua("both.lua", $"local a = \"{a}\"\nlocal b = \"{b}\"\n"));
+        var now = MapEdits.Move(s, new[] { a, b }.ToDictionary(i => i, i => new MapPlace(At(s, i) + new Vector3(100, 0, 0)))).Now;
+        Assert.Equal(b, now[a]);
+        Assert.Equal($"local a = \"{now[a]}\"\nlocal b = \"{now[b]}\"\n", s.Mod!.Lua("both.lua"));
+        IsFine(s);
+    }
+
+    /// <summary>A cut-scene looks for its marks in the chunk it's staged in alone, and nothing names them by ID to follow: so it's said.</summary>
+    [Fact]
+    public void AMarkThatLeavesItsChunkIsSaid()
+    {
+        var s = New();
+        var point = MapEdits.Other(s, new MapSpot(I08, new(50, -20, 50)), "referencePoint");
+        MapEdits.Moved Over(RecordId id, float x) => MapEdits.Move(s, new Dictionary<RecordId, MapPlace> { [id] = new(At(s, id) + new Vector3(x, 0, 0)) });
+        Assert.Null(Over(point, 100).Lost);
+        s.Undo();
+        s.Edit("Mark it", mod => mod.Change(I08, json => json["objects"]!.AsArray().Single(o => o!["index"]!.ToString() == ChunkRecord.KeyOf(point))!["mark"] = 900));
+        Assert.Null(Over(point, 5).Lost);
+        var moved = Over(point, 100);
+        Assert.Contains("I08 won't find mark 900 there", moved.Lost);
+        Assert.Equal(J08, ChunkRecord.ChunkOf(moved.Now[point]));
+    }
+
     // ---- The base game's -------------------------------------------------------------------------------------------------
 
     /// <summary>Moving one of the game's is a patch to its chunk, which putting it back leaves nothing of.</summary>
@@ -310,6 +339,28 @@ public sealed class MapEditsTests(Na10Import fixture)
         IsFine(s);
         MapEdits.PutBack(s, all);
         Assert.Null(s.ChangeTo(chunk.Id));
+    }
+
+    /// <summary>What's only turned or lifted is where it was to the last digit, and found by the cells it was.</summary>
+    [Fact]
+    public void ATurnOrALiftLeavesItWhereItIs()
+    {
+        var s = New();
+        var chunk = s.Plugins.ChunksIn(Overworld).First(c => c.Objects.OfType<ContainerObject>().Any(IsFiner));
+        var (id, was) = (chunk.ObjectId(chunk.Objects.OfType<ContainerObject>().First(IsFiner)), chunk.Objects.OfType<ContainerObject>().First(IsFiner));
+        var all = MapEdits.With(s.Plugins, id);
+        MapEdits.Move(s, all.ToDictionary(i => i, i => new MapPlace(At(s, i), MathF.PI / 2)), "Turn");
+        Assert.All(s.ChangeTo(chunk.Id)!.Fields, f => Assert.Contains("rotation", f.Path));
+        Assert.Equal((was.Position, true), (ChunkRecord.Find(s.Plugins, id)!.Position, was.Cells!.SequenceEqual(ChunkRecord.Find(s.Plugins, id)!.Cells!)));
+        MapEdits.Move(s, all.ToDictionary(i => i, i => new MapPlace(At(s, i) + Vector3.UnitY)), "Lift");
+        var now = ChunkRecord.Find(s.Plugins, id)!;
+        Assert.Equal((was.Position.X, was.Position.Z), (now.Position.X, now.Position.Z));
+        Assert.Equal(was.Position.Y + 1, now.Position.Y, 0.011f);
+        Assert.Equal(was.Cells, now.Cells);
+        IsFine(s);
+
+        // One whose place says more than hundredths.
+        static bool IsFiner(ContainerObject o) => o.Cells is not null && Math.Abs(o.Position.X - Math.Round(o.Position.X, 2)) > 0.001 && Math.Abs(o.Position.Z - Math.Round(o.Position.Z, 2)) > 0.001;
     }
 
     [Fact]
