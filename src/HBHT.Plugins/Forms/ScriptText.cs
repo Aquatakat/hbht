@@ -18,6 +18,6 @@ public static class ScriptText
     /// <summary>A record's text as it's typed.</summary>
     public static string Typed(string text) => text.Any(c => c is >= '\u007F' and <= '\u0089') ? Marks.Where(m => m.Is is not null).Aggregate(text, (t, m) => t.Replace(m.Is!.Value.ToString(), m.Typed, StringComparison.Ordinal)) : text;
 
-    /// <summary>What's typed as the record has it.</summary>
-    public static string Read(string typed) => typed.Contains('{', StringComparison.Ordinal) ? Marks.Where(m => m.Is is not null).Aggregate(typed, (t, m) => t.Replace(m.Typed, m.Is!.Value.ToString(), StringComparison.Ordinal)) : typed;
+    /// <summary>What's typed as the record has it, in what the game's font has (<see cref="GameText.Plain"/>).</summary>
+    public static string Read(string typed) => GameText.Plain(typed.Contains('{', StringComparison.Ordinal) ? Marks.Where(m => m.Is is not null).Aggregate(typed, (t, m) => t.Replace(m.Typed, m.Is!.Value.ToString(), StringComparison.Ordinal)) : typed);
 }

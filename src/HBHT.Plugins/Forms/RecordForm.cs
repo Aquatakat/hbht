@@ -252,6 +252,25 @@ public sealed class RecordForm
         return _contested.At[path.Text].FirstOrDefault();
     }
 
+    /// <summary>What the game leaves out of a text of the mod's (<see cref="GameText.Unshown"/>), or null for none. A label is the editor's, which shows it all.</summary>
+    public string? Unshown(FormField field) => field is { Type: { Kind: FieldKind.Text, Words: null }, Name: not "label", Value: { } value } && IsMods(field.Path)
+        ? GameText.Unshown(Session.Plugins, FieldText.Of(value, field.Type)) : null;
+
+    /// <summary>Whether the mod gave a field its value: in a record of its own, or in what it changes or adds in another's.</summary>
+    private bool IsMods(FieldPath path)
+    {
+        if (Session.ChangeTo(Record) is not { } change)
+            return false;
+        if (change.Kind == ChangeKind.Added)
+            return true;
+        for (var at = path; at is { IsRoot: false }; at = at.Parent)
+        {
+            if (Mark(at) is { IsWithin: false } or { Kind: ChangeKind.Added })
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>Whether an object lacks a field it can't be without, or has one that its type doesn't: what's said at those fields.</summary>
     public static bool IsAmiss(FormField field) => field is { Type: { Kind: FieldKind.Object } type, Value: JsonObject o } && FormEdits.IsAmiss(type.ConcreteOf(o), type.KindField, o);
 

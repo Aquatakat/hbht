@@ -407,6 +407,8 @@ public sealed class FormRows(RecordForm form)
             rows.Add(Note($"The game knows no “{field.Name}” here, so it refuses the record."));
         else if (said.Count == 0 && form.WhyNot is null && form.Broken(field) is { } broken)
             rows.Add(Note(broken));
+        else if (form.Unshown(field) is { } unshown)
+            rows.Add(Note(unshown));
         var lacks = said.Count > 0 && RecordForm.IsAmiss(field);
         foreach (var problem in said)
         {

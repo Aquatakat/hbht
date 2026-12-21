@@ -185,6 +185,26 @@ public sealed class ScriptGraph
         return null;
     }
 
+    /// <summary>Every menu and case whose choices a line with no link may go back to, by one way to it or another.</summary>
+    public IReadOnlyCollection<string> MenusTo(string key)
+    {
+        var (found, seen, next) = (new HashSet<string>(), new HashSet<string>(), new Stack<string>([key]));
+        while (next.TryPop(out var at))
+        {
+            if (!seen.Add(at))
+                continue;
+            // What's never come to brings no one here.
+            foreach (var from in Into(at).Select(f => this[f.From]!).Where(f => CardOf(f.Key)!.IsReached || !CardOf(key)!.IsReached))
+            {
+                if (from.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case)
+                    found.Add(from.Key);
+                else
+                    next.Push(from.Key);
+            }
+        }
+        return found;
+    }
+
     /// <summary>The node before one that has a single way to it, or null.</summary>
     public ScriptStep? Before(string key) => Into(key) is [var only] ? this[only.From] : null;
 

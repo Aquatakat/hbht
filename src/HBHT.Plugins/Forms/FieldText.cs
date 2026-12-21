@@ -20,11 +20,13 @@ public static class FieldText
         _ => value.ToJsonString(PluginJson.Options),
     };
 
-    /// <summary>The value that text is, or null for none, which an empty one is for all but text. One that can't be a value of the type throws.</summary>
+    /// <summary>
+    /// The value that text is, or null for none, which an empty one is for all but text. Text is kept in what the game's font has (<see cref="GameText.Plain"/>). One that can't be a value of the type throws.
+    /// </summary>
     public static JsonNode? Read(string text, FieldType type)
     {
         if (type.Kind == FieldKind.Text)
-            return JsonValue.Create(text);
+            return JsonValue.Create(GameText.Plain(text));
         text = text.Trim();
         if (text.Length == 0)
             return null;

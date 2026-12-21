@@ -35,7 +35,11 @@ public sealed record FontRecord(
     int CellHeight,
     IReadOnlyList<int> Widths,
     IReadOnlyDictionary<string, int> Glyphs,
-    IReadOnlyDictionary<string, Rgba>? ButtonColors = null);
+    IReadOnlyDictionary<string, Rgba>? ButtonColors = null)
+{
+    /// <summary>The glyph a character draws, or null if it isn't drawn. A glyph with no width isn't drawn either, nor a control character.</summary>
+    public int? GlyphOf(char c) => c >= ' ' && Glyphs.TryGetValue(c.ToString(), out var glyph) && glyph >= 0 && glyph < Widths.Count ? glyph : null;
+}
 
 /// <summary>
 /// One of the game's string tables (<c>RomString::Load</c>), numbered in the order they sit in the ROM,
