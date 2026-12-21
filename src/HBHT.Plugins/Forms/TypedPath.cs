@@ -23,6 +23,8 @@ public static partial class TypedPath
         while (rest.Length > 0)
         {
             rest = rest.TrimStart('.');
+            if (rest.Length == 0)
+                throw new ModEditException($"{text.Trim()} ends with a dot, so it doesn't say which field.");
             string step;
             switch (at.Kind)
             {

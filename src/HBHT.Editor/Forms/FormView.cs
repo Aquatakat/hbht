@@ -159,6 +159,7 @@ public partial class FormView : VBoxContainer
         if (_now is not null)
         {
             CommitTyping();
+            Typed.ForgetSaid();
             _now.Scroll = _scroll.ScrollVertical;
         }
         if (!_kept.TryGetValue(shows, out _now) || _now.Rows.Form.Session != session)
@@ -279,6 +280,16 @@ public partial class FormView : VBoxContainer
         }
         return y;
     }
+
+    /// <summary>Whether a text that's being typed in has a box of several lines, or null for one that isn't: it stays the box it is until it's left, as another would have neither the caret nor what's been picked.</summary>
+    internal bool? IsLongInUse(FormRow row) => _views.TryGetValue(row.Key, out var view) && view.Stops.Any(s => s.HasFocus()) ? view.Editor switch { LongTextEditor => true, TextEditor => false, _ => null } : null;
+
+    /// <summary>A row's box has been left, which may have waited for that to become one of another height.</summary>
+    internal void Left(FormRowView view) => Callable.From(() =>
+    {
+        if (IsInstanceValid(this) && IsInstanceValid(view) && _views.GetValueOrDefault(view.Row.Key) == view && view.Signature != FormRowView.SignatureOf(this, view.Row))
+            Measure();
+    }).CallDeferred();
 
     private float HeightOf(FormRow row, float width) => row.Kind == FormRowKind.Panel ? Panels.TryGetValue(row.Text!, out var panel) ? panel.HeightAt(width) : 0 : FormRowView.HeightOf(this, row, width);
 
@@ -515,7 +526,6 @@ public partial class FormView : VBoxContainer
         {
             if (ElementOf(_rows[row].Field.Path) is { } element)
             {
-                CommitTyping();
                 if (key.Keycode == Key.D)
                     Duplicate(element);
                 else
@@ -576,12 +586,12 @@ public partial class FormView : VBoxContainer
                 }
                 else
                 {
-                    UndoPressed?.Invoke(true);
+                    Undo(true);
                 }
                 break;
             case Key.Y when key.CtrlPressed:
             case Key.Z when key.CtrlPressed:
-                UndoPressed?.Invoke(false);
+                Undo(false);
                 break;
             case Key.Enter or Key.KpEnter when isLong && key.CtrlPressed:
                 editor.Commit();
@@ -593,6 +603,13 @@ public partial class FormView : VBoxContainer
                 return;
         }
         box.AcceptEvent();
+
+        void Undo(bool back)
+        {
+            if (Typed.ForgetSaid())
+                Refresh();
+            UndoPressed?.Invoke(back);
+        }
 
         static bool IsAtEnd(TextEdit text, bool first) => first ? text.GetCaretLine() == 0 && text.GetCaretWrapIndex() == 0
             : text.GetCaretLine() == text.GetLineCount() - 1 && text.GetCaretWrapIndex() == text.GetLineWrapCount(text.GetCaretLine());
@@ -652,14 +669,29 @@ public partial class FormView : VBoxContainer
 
     // ---- Changing --------------------------------------------------------------------------------------------------------
 
+    // What the last key that was typed for an element was, and is now.
+    private (FieldPath Was, FieldPath Now)? _renamed;
+
+    /// <summary>
+    /// Does something to the record that isn't typing, once what's being typed is taken in: it's kept by its path, which in a plain list is a place, and the gesture may be what puts another element there.
+    /// </summary>
+    /// <param name="edit">Does it, given where the path is by then, as what was typed may have been another key for what it's in.</param>
+    private bool Try(FieldPath path, Action<FieldPath> edit)
+    {
+        _renamed = null;
+        CommitTyping();
+        var at = _renamed is var (was, now) ? path.Following(was, now) : path;
+        return Edit(at, () => edit(at));
+    }
+
     /// <summary>Does something to the record, and says at the field what's wrong where it can't be done, with what was typed kept.</summary>
-    private bool Try(FieldPath path, Action edit, string? typed = null)
+    private bool Edit(FieldPath path, Action edit, string? typed = null)
     {
         // Nor while one's being made, as what it shows may take the keys from the field it's of, which would make it again.
         if (_placing || _trying || _now is not { } now)
             return false;
         _trying = true;
-        var (typedHere, had) = (TypedHere, TypedHere.Remove(path.Text));
+        var (typedHere, had) = (TypedHere, Typed.ForgetSaid() | TypedHere.Remove(path.Text));
         try
         {
             edit();
@@ -681,7 +713,14 @@ public partial class FormView : VBoxContainer
         }
     }
 
-    internal void Write(FormField field, string text) => Try(field.Path, () =>
+    /// <summary>What's kept by path, what's folded out and what's typed, goes where its element has.</summary>
+    private void Follow(Func<string, string?> moved)
+    {
+        _now!.Rows.Follow(moved);
+        Typed.Follow(Form.Record, moved);
+    }
+
+    internal void Write(FormField field, string text) => Edit(field.Path, () =>
     {
         if (!Form.IsKey(field.Path))
         {
@@ -689,25 +728,24 @@ public partial class FormView : VBoxContainer
             return;
         }
         var (was, now) = (field.Path.Parent!, Form.Rename(field.Path.Parent!, text));
-        _now!.Rows.Open(now, _now.Rows.IsOpen(was));
+        _renamed = (was, now);
+        Follow(PathMoves.Renamed(was, now));
         if (Form.Part.Equals(was))
             ElementRenamed?.Invoke(now);
         else
             Refresh();
     }, text);
 
-    internal void Set(FormField field, JsonNode? value) => Try(field.Path, () => Form.Set(field.Path, value));
+    internal void Set(FormField field, JsonNode? value) => Try(field.Path, at => Form.Set(at, value));
 
-    internal void Link(FormField field, LinkPick link) => Try(field.Path, () => Form.Link(field.Path, link));
-
-    internal bool CanRename(FieldPath element) => element.Name.StartsWith($"{Form.Session.Mod?.Id}:", StringComparison.Ordinal) || Form.Record.Namespace == Form.Session.Mod?.Id;
+    internal void Link(FormField field, LinkPick link) => Try(field.Path, at => Form.Link(at, link));
 
     internal void Open(RecordId id) => Opened?.Invoke(id);
 
     internal void OpenAt(RecordId file, string function) => OpenedAt?.Invoke(file, function);
 
     /// <summary>Makes an edit that's of a field and of more besides, as a function made for an op is.</summary>
-    internal void Change(FieldPath at, Action edit) => Try(at, edit);
+    internal void Change(FieldPath at, Action edit) => Try(at, _ => edit());
 
     internal void Fold(FormRow row, bool open)
     {
@@ -721,12 +759,12 @@ public partial class FormView : VBoxContainer
 
     internal void Remove(FormRow row)
     {
-        var (path, at) = (row.Field.Path, FocusedRow);
-        if (!Try(path, () =>
+        var at = -1;
+        if (!Try(row.Field.Path, path =>
         {
+            at = FocusedRow;
             Form.Remove(path);
-            if (path.At is { } gone)
-                _now!.Rows.Follow(path.Parent!, i => i == gone ? null : i > gone ? i - 1 : i);
+            Follow(PathMoves.Out(path));
         }))
             return;
         Refresh();
@@ -734,32 +772,41 @@ public partial class FormView : VBoxContainer
             Go(Math.Min(at, _rows.Count) - 1, 1, rows: true);
     }
 
-    internal void SetBack(FormRow row) => Try(row.Field.Path, () => Form.SetBack(row.Field.Path));
+    internal void SetBack(FormRow row) => Try(row.Field.Path, path =>
+    {
+        // What was being typed may have been what it is beneath.
+        if (Form.Mark(path) is not null)
+            Form.SetBack(path);
+    });
 
     private void Duplicate(FieldPath path)
     {
         if (!CanChange)
             return;
         var copy = (FieldPath?)null;
-        Try(path, () => copy = Form.Duplicate(path));
-        if (copy is null)
-            return;
-        if (path.At is { } from)
-            _now!.Rows.Follow(path.Parent!, i => i > from ? i + 1 : i);
-        GoTo(copy);
+        Try(path, at =>
+        {
+            copy = Form.Duplicate(at);
+            if (at.At is not null)
+                Follow(PathMoves.After(at));
+        });
+        if (copy is not null)
+            GoTo(copy);
     }
 
     private void MoveElement(FieldPath path, int by)
     {
         if (!CanChange || !Form.CanMove(path))
             return;
-        var (cost, to) = (Form.CostOfMoving(path), (FieldPath?)null);
-        Try(path, () => to = Form.Move(path, by));
+        var (cost, to) = ((string?)null, (FieldPath?)null);
+        Try(path, at =>
+        {
+            cost = Form.CostOfMoving(at);
+            to = Form.Move(at, by);
+            Follow(PathMoves.To(at, to));
+        });
         if (to is null)
             return;
-        // Those it's gone past are each a place nearer to where it was.
-        if (path.At is { } a && to.At is { } b)
-            _now!.Rows.Follow(path.Parent!, i => i == a ? b : a < b && i > a && i <= b ? i - 1 : b < a && i >= b && i < a ? i + 1 : i);
         GoTo(to);
         if (cost is not null)
             Said?.Invoke(cost);
@@ -838,10 +885,11 @@ public partial class FormView : VBoxContainer
             case FieldKind.Object when !FormRows.IsCompact(field.Type):
                 WithKind(field.Type, under, (kind, link) =>
                 {
-                    if (!Try(field.Path, () => Form.Make(field.Path, kind, link)))
+                    FieldPath? made = null;
+                    if (!Try(field.Path, at => Form.Make(made = at, kind, link)))
                         return;
-                    GoIn(field.Path);
-                    AskForLua(field.Path);
+                    GoIn(made!);
+                    AskForLua(made!);
                 });
                 break;
             case FieldKind.Object when FormEdits.AsksFirst(field.Type) is { Targets: { } targets }:
@@ -878,13 +926,14 @@ public partial class FormView : VBoxContainer
     }
 
     /// <summary>
-    /// Asks for each link that something just made can't be without and hasn't yet, one after another, as an animation is of someone and one of theirs: until it has them the game can't read what it's in.
+    /// Asks for each link that something just made can't be without and hasn't yet, one after another, as an animation is of someone and one of theirs, and a tripwire is made with a flag to set in what it
+    /// does: until it has them the game can't read what it's in.
     /// Returns false where it lacks none.
     /// </summary>
     /// <param name="then">What's done once the last is picked.</param>
     public bool AskRest(FieldPath path, Action? then = null)
     {
-        if (_now is null || Form.At(path) is not { } made || Form.In(made).FirstOrDefault(f => f.IsMissing && f.Type?.Kind == FieldKind.Link) is not { } lacks)
+        if (_now is null || Form.LacksLink(path) is not { } lacks)
             return false;
         GoTo(lacks.Path);
         PickLink(Form.TargetsAt(lacks), Focused ?? this, pick =>
@@ -906,10 +955,10 @@ public partial class FormView : VBoxContainer
         {
             if (type.Key!.Targets is { } keys)
             {
-                PickLink(keys, under, pick => Added(() => Form.AddEntry(list.Path, pick.Id.ToString(), pick)), "", null, null, id => list.Value is JsonObject map && map.ContainsKey(id.ToString()));
+                PickLink(keys, under, pick => Added(at => Form.AddEntry(at, pick.Id.ToString(), pick)), "", null, null, id => list.Value is JsonObject map && map.ContainsKey(id.ToString()));
                 return;
             }
-            Offer(new PickOffer("What it's under", text => (text.Length == 0 ? [] : [new PickItem(text, text, "")], text.Length == 0 ? 0 : 1), key => Added(() => Form.AddEntry(list.Path, key))), under, "");
+            Offer(new PickOffer("What it's under", text => (text.Length == 0 ? [] : [new PickItem(text, text, "")], text.Length == 0 ? 0 : 1), key => Added(at => Form.AddEntry(at, key))), under, "");
             return;
         }
         var element = type.Element!;
@@ -919,8 +968,8 @@ public partial class FormView : VBoxContainer
             PickLink(named, under, pick =>
             {
                 _now!.Rows.Open(list.Path);
-                Try(list.Path, () => last = Form.Add(list.Path, link: pick));
-            }, "", null, null, id => type.Keyed is { } keyed && list.Path.Element(id.ToString(), keyed).In(Form.Json) is not null, left: () =>
+                Try(list.Path, at => last = Form.Add(at, link: pick));
+            }, "", null, null, id => Form.IsInList(list.Path, id), left: () =>
             {
                 // On to what there's to say of the last of them.
                 if (last is not null && Form.At(last) is { } added && Form.In(added) is [_, var next, ..])
@@ -929,19 +978,22 @@ public partial class FormView : VBoxContainer
             return;
         }
         if (element.Kind == FieldKind.Link)
-            PickLink(element.Targets ?? [], under, pick => Added(() => Form.Add(list.Path, link: pick)), "", null, null);
+            PickLink(element.Targets ?? [], under, pick => Added(at => Form.Add(at, link: pick)), "", null, null);
         else
-            WithKind(element, under, (kind, link) => Added(() => Form.Add(list.Path, kind, link)));
+            WithKind(element, under, (kind, link) => Added(at => Form.Add(at, kind, link)), id => Form.IsInList(list.Path, id));
 
-        void Added(Func<FieldPath> add)
+        void Added(Func<FieldPath, FieldPath> add)
         {
-            FieldPath? at = null;
-            _now!.Rows.Open(list.Path);
-            Try(list.Path, () => at = add());
-            if (at is null)
+            FieldPath? added = null;
+            Try(list.Path, at =>
+            {
+                _now!.Rows.Open(at);
+                added = add(at);
+            });
+            if (added is null)
                 return;
-            GoIn(at);
-            AskForLua(at);
+            GoIn(added);
+            AskForLua(added);
         }
     }
 
@@ -950,10 +1002,11 @@ public partial class FormView : VBoxContainer
         var field = row.Field;
         OfferKinds(field.Type!, under, field.Value?[field.Type!.KindField!]?.ToString(), (kind, link) =>
         {
-            if (!Try(field.Path, () => Form.SetKind(field.Path, kind!, link)))
+            FieldPath? changed = null;
+            if (!Try(field.Path, at => Form.SetKind(changed = at, kind!, link)))
                 return;
-            GoIn(field.Path);
-            AskForLua(field.Path);
+            GoIn(changed!);
+            AskForLua(changed!);
         });
     }
 
@@ -967,17 +1020,15 @@ public partial class FormView : VBoxContainer
     // ---- Picking ---------------------------------------------------------------------------------------------------------
 
     /// <summary>Asks which kind something new is to be, where it may be several, then for the link it can't be without, where it has one.</summary>
-    private void WithKind(FieldType type, Control under, Action<string?, LinkPick?> then)
+    private void WithKind(FieldType type, Control under, Action<string?, LinkPick?> then, Func<RecordId, bool>? isTaken = null)
     {
         if (type.Kinds.Count > 0)
             OfferKinds(type, under, null, then);
         else
-            WithLink(type, null, under, then);
+            Picks.WithLink(type, null, under, then, isTaken: isTaken);
     }
 
     private void OfferKinds(FieldType type, Control under, string? current, Action<string?, LinkPick?> then) => Picks.Kind(type, under, current, (kind, link) => then(kind, link));
-
-    private void WithLink(FieldType type, string? kind, Control under, Action<string?, LinkPick?> then) => Picks.WithLink(type, kind, under, then);
 
     private RecordPicks? _picks;
 
@@ -1024,7 +1075,7 @@ public partial class FormView : VBoxContainer
     {
         if (!CanChange || field.Type?.Kind != FieldKind.Link || !RecordId.TryParse(FieldText.Of(field.Value, field.Type), out var id) || ModDetails.Lacking(Form.Session, id) is not { } mod)
             return null;
-        return ($"Have the mod need {mod.Name}", () => Try(field.Path, () => new ModDetails(Form.Session).Need(mod.Id, true)));
+        return ($"Have the mod need {mod.Name}", () => Try(field.Path, _ => new ModDetails(Form.Session).Need(mod.Id, true)));
     }
 
     /// <summary>What can be done with a row, at the mouse or under a button.</summary>
@@ -1060,7 +1111,7 @@ public partial class FormView : VBoxContainer
                     Item(Pick.Up, $"Move up{cost}\tAlt+Up", tooltip: cost.Length == 0 ? null : PickList.Wrapped(why));
                     Item(Pick.Down, $"Move down{cost}\tAlt+Down", tooltip: cost.Length == 0 ? null : PickList.Wrapped(why));
                 }
-                if (field.Path.Parent is { } keyed && Form.At(keyed)!.Type!.Keyed is { Positional: true } && CanRename(field.Path))
+                if (Form.CanRename(field.Path))
                     Item(Pick.Rename, "Rename…", Form.Naming(field.Path).Count == 0, "Only while no other record names it");
             }
             else if (CanRemove(field) || field.IsSet && !field.IsRequired && !Form.IsKey(field.Path) && !Form.Part.Equals(field.Path))

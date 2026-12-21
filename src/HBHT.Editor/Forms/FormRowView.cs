@@ -69,6 +69,8 @@ public partial class FormRowView : Control
             var stop = StopOf(editor);
             stop.FocusEntered += Light;
             stop.FocusExited += Light;
+            if (editor is TextEditor or LongTextEditor)
+                stop.FocusExited += () => _form.Left(this);
         }
         FocusEntered += Light;
         FocusExited += Light;
@@ -116,6 +118,8 @@ public partial class FormRowView : Control
     {
         if (row.Field.Type is not { Kind: FieldKind.Text, Words: null })
             return false;
+        if (form.IsLongInUse(row) is { } now)
+            return now;
         var text = form.TypedAt(row.Field.Path) ?? FieldText.Of(row.Field.Value, row.Field.Type);
         return row.Field.Name is "text" or "description" || text.Contains('\n') || form.WidthOf(row) is var width && form.TextSize(text, -1).X > width - ValueAt(row, width) - ButtonsOf(row) - 24;
     }

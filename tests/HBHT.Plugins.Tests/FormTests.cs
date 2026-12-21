@@ -24,7 +24,8 @@ public sealed class FormTests : IDisposable
           { "id": "aidyn:entity/0x0001", "name": "Ardra" }, { "id": "aidyn:entity/0x0002", "name": "Old Maren" }, { "id": "aidyn:item/0x1300", "name": "Hat", "icon": "aidyn:image/0x0001", "kind": "Helmet" },
           { "id": "aidyn:item/0x1301", "name": "Ring", "icon": "aidyn:image/0x0001", "kind": "Ring" },
           { "id": "aidyn:shop/0", "shopkeeper": "aidyn:entity/0x0001", "stock": [{ "item": "aidyn:item/0x1300", "priceMultiplier": 1 }] },
-          { "id": "aidyn:mapset/0", "label": "Overworld" },
+          { "id": "aidyn:mapset/0", "label": "Overworld", "spawns": [{ "portal": 1, "position": [4, 4] }] },
+          { "id": "aidyn:skill/9", "name": "Troubadour", "actions": [{ "key": "perform", "name": "Perform", "places": "Battle" }] },
           { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation", "label": "Keelin", "nodes": [
             { "index": 0, "kind": "Line", "speaker": "aidyn:entity/0x0001", "text": "Hello.", "effect": { "op": "flag.set", "flag": "aidyn:flag/1" }, "links": [1] }, { "index": 1, "kind": "Line", "text": "Bye." }] }
         ]
@@ -169,6 +170,52 @@ public sealed class FormTests : IDisposable
         Assert.Empty(_session.Touched);
     }
 
+    /// <summary>A comma that may be a decimal's is refused, rather than read as another number, and one that can't be isn't.</summary>
+    [Theory]
+    [InlineData("1,5")]
+    [InlineData("-1,5")]
+    [InlineData("1,5; 2,5")]
+    [InlineData("1,5 2,5")]
+    [InlineData("1,5, 2,5")]
+    public void ADecimalCommaIsRefused(string text)
+    {
+        foreach (var type in new[] { FieldType.Of(RecordSchema.Find(typeof(SpawnPoint), "position")!), FieldType.Of(RecordSchema.Find(typeof(EnemyCounts), "trim")!) })
+            Assert.StartsWith("A decimal has a point", Refused(() => FieldText.Read(text, type)), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("1, 5", "[1,5]")]
+    [InlineData("1 5", "[1,5]")]
+    [InlineData("1.5,2", "[1.5,2]")]
+    [InlineData("1,-5", "[1,-5]")]
+    [InlineData("[1,5]", "[1,5]")]
+    [InlineData("1,5,2", "[1,5,2]")]
+    [InlineData("17,-20,77", "[17,-20,77]")]
+    [InlineData("17,-20.7,77", "[17,-20.7,77]")]
+    public void ACommaBetweenNumbersIsRead(string text, string json)
+    {
+        Assert.Equal(json, FieldText.Read(text, FieldType.Of(RecordSchema.Find(typeof(EnemyCounts), "trim")!))!.ToJsonString());
+        if (json.Count(c => c == ',') == 1)
+            Assert.Equal(json, FieldText.Read(text, FieldType.Of(RecordSchema.Find(typeof(SpawnPoint), "position")!))!.ToJsonString());
+    }
+
+    /// <summary>What was only made to hold a field goes with it, and what was there, or was made for itself, stays.</summary>
+    [Fact]
+    public void WhatWasMadeToHoldAFieldGoesWithIt()
+    {
+        var form = Form("aidyn:spell/0x0303");
+        var evening = FieldPath.Root.Field("byPartOfDay").Field("evening");
+        form.Write(evening, "2");
+        form.Write(evening, "");
+        Assert.False(form.Json!.ContainsKey("byPartOfDay"));
+        Assert.Empty(_session.Touched);
+
+        form.Make(evening.Parent!);
+        form.Write(evening, "2");
+        form.Write(evening, "");
+        Assert.True(form.Json!.ContainsKey("byPartOfDay"));
+    }
+
     // ---- Lists -------------------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -230,6 +277,62 @@ public sealed class FormTests : IDisposable
         Assert.Equal("""{"item":"aidyn:item/0x1301"}""", At(shop, "stock[aidyn:item/0x1301]"));
         Assert.Contains("already", Refused(() => shop.Add(Path(shop, "stock"), link: Id("aidyn:item/0x1300"))), StringComparison.Ordinal);
     }
+
+    /// <summary>An action the mod gives another's skill is in the mod's namespace, so that two mods' are two; one that's found by number alone is numbered. Either can be renamed, and the skill's own can't.</summary>
+    [Fact]
+    public void WhatTheModAddsIsItsToRename()
+    {
+        var skill = Form("aidyn:skill/9");
+        var actions = Path(skill, "actions");
+        var perform = Path(skill, "actions[perform]");
+        Assert.Equal("actions[mm:perform]", skill.Duplicate(perform).Text);
+        var added = skill.Add(actions);
+        Assert.Equal("actions[mm:skill_action]", added.Text);
+        Assert.True(skill.CanRename(added));
+        Assert.False(skill.CanRename(perform));
+        Assert.Contains("isn't the mod's own", Refused(() => skill.Rename(perform, "sing")), StringComparison.Ordinal);
+        Assert.Equal("actions[mm:juggle]", skill.Rename(added, "Juggle").Text);
+        Assert.Equal("\"mm:juggle\"", At(skill, "actions[mm:juggle].key"));
+        Assert.Contains("needs a name", Refused(() => skill.Rename(Path(skill, "actions[mm:juggle]"), " ")), StringComparison.Ordinal);
+        Assert.Contains("in the mod's namespace", Refused(() => skill.Rename(Path(skill, "actions[mm:juggle]"), "other:juggle")), StringComparison.Ordinal);
+
+        var set = Form("aidyn:mapset/0");
+        var spawn = set.Add(Path(set, "spawns"));
+        Assert.Equal("spawns[2]", spawn.Text);
+        Assert.True(set.CanRename(spawn));
+        Assert.False(set.CanRename(Path(set, "spawns[1]")));
+        Assert.Contains("already", Refused(() => set.Rename(spawn, "1")), StringComparison.Ordinal);
+        Assert.Equal("spawns[7]", set.Rename(spawn, "07").Text);
+
+        var shop = Form("aidyn:shop/0");
+        Assert.False(shop.CanRename(shop.Add(Path(shop, "stock"), link: Id("aidyn:item/0x1301"))));
+        // Nor is what's taken offered for another's place, though its own is.
+        var item = Path(shop, "stock[aidyn:item/0x1301].item");
+        Assert.True(shop.IsTaken(item, Id("aidyn:item/0x1300")));
+        Assert.False(shop.IsTaken(item, Id("aidyn:item/0x1301")));
+        Assert.False(shop.IsTaken(Path(shop, "shopkeeper"), Id("aidyn:item/0x1300")));
+    }
+
+    /// <summary>What a new tripwire lacks is in what it does.</summary>
+    [Fact]
+    public void ALinkThatsLackingIsFoundInsideWhatsMade()
+    {
+        var chunk = Form("aidyn:chunk/0/I08");
+        var tripwire = chunk.Add(Path(chunk, "objects"), "tripwire");
+        if (At(chunk, $"{tripwire}.does") is null)
+            chunk.Make(tripwire.Field("does"), "setFlag");
+        var lacks = chunk.LacksLink(tripwire);
+        Assert.Equal($"{tripwire}.does.flag", lacks?.Path.Text);
+        chunk.Link(lacks!.Path, Id("aidyn:flag/1"));
+        Assert.Null(chunk.LacksLink(tripwire));
+    }
+
+    [Theory]
+    [InlineData("nodes.")]
+    [InlineData(".")]
+    [InlineData("label.")]
+    public void APathThatEndsWithADotIsRefused(string text) =>
+        Assert.Contains("ends with a dot", Refused(() => TypedPath.Read(text, null, Form("aidyn:script/0x0001").Type)), StringComparison.Ordinal);
 
     /// <summary>An element's name changes with what names it in its record, until another record does.</summary>
     [Fact]
@@ -371,9 +474,30 @@ public sealed class FormTests : IDisposable
         rows.Open(effects);
         rows.Open(effects.Item(1));
         form.Remove(effects.Item(0));
-        rows.Follow(effects, i => i == 0 ? null : i - 1);
+        rows.Follow(PathMoves.Out(effects.Item(0)));
         Assert.True(rows.IsOpen(effects.Item(0)));
         Assert.False(rows.IsOpen(effects.Item(1)));
+    }
+
+    /// <summary>A path goes where its element does, whatever's done to the list, and one like it elsewhere stays.</summary>
+    [Fact]
+    public void APathGoesWithItsElement()
+    {
+        var list = FieldPath.Root.Field("effects");
+        string?[] places = ["effects[0].amount", "effects[1].amount", "effects[2].amount", "effects[3]", "effectsToo[1].amount", "effects"];
+        Assert.Equal(["effects[0].amount", null, "effects[1].amount", "effects[2]", "effectsToo[1].amount", "effects"], places.Select(p => PathMoves.Out(list.Item(1))(p!)));
+        Assert.Equal(["effects[0].amount", "effects[1].amount", "effects[3].amount", "effects[4]", "effectsToo[1].amount", "effects"], places.Select(p => PathMoves.After(list.Item(1))(p!)));
+        Assert.Equal(["effects[2].amount", "effects[0].amount", "effects[1].amount", "effects[3]", "effectsToo[1].amount", "effects"], places.Select(p => PathMoves.To(list.Item(0), list.Item(2))(p!)));
+        Assert.Equal(["effects[1].amount", "effects[2].amount", "effects[0].amount", "effects[3]", "effectsToo[1].amount", "effects"], places.Select(p => PathMoves.To(list.Item(2), list.Item(0))(p!)));
+
+        var chunk = Form("aidyn:chunk/0/I08");
+        var node = chunk.Add(Path(chunk, "objects"), "wanderNode");
+        var post = chunk.Rename(node, "post");
+        var renamed = PathMoves.Renamed(node, post);
+        Assert.Equal("objects[mm:post].position", renamed($"{node}.position"));
+        Assert.Equal("objects[mm:wanderNode2].position", renamed("objects[mm:wanderNode2].position"));
+        Assert.Equal("objects[mm:post].position", node.Field("position").Following(node, post).Text);
+        Assert.Null(PathMoves.Out(post)("objects[mm:post].position"));
     }
 
     /// <summary>An element the mod takes out of another's keyed list stays in sight, to put back.</summary>

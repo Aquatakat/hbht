@@ -311,12 +311,15 @@ public static class FormEdits
     }
 }
 
-/// <summary>The keys that new elements of a record's keyed lists are given.</summary>
-/// <param name="mod">The mod whose elements they are, and whose namespace names them in another's record.</param>
-/// <param name="isOwn">Whether the record is the mod's own, whose elements may be numbered.</param>
+/// <summary>
+/// The keys that new elements of a record's keyed lists are given. In another's record they're names in the mod's namespace, so that two mods' elements are never one, wherever a name can be the key: a
+/// map set's spawn is found by a number alone.
+/// </summary>
+/// <param name="mod">The mod whose elements they are.</param>
+/// <param name="isOwn">Whether the record is the mod's own, whose elements are numbered, or named without its namespace.</param>
 public sealed class ElementNames(string mod, bool isOwn)
 {
-    /// <summary>A key no element has: the next number, or for an element the mod adds to another's record, a name in the mod's namespace made from what the element is or names.</summary>
+    /// <summary>A key no element has: the next number, or a name made from what the element is or names.</summary>
     /// <param name="copied">The key of the element it's a copy of.</param>
     public JsonNode Next(JsonArray elements, RecordSchema.KeyedList keyed, JsonObject element, RecordId? link, string? copied)
     {
@@ -329,7 +332,7 @@ public sealed class ElementNames(string mod, bool isOwn)
             name = ModSession.IdFor(to.Key);
         if (name.Length == 0)
             name = RecordSchema.DiscriminatorField(keyed.ElementType) is { } kind && element[kind] is { } said ? (string)said! : FieldWords.Label(keyed.ElementType.Name.Replace("Script", "", StringComparison.Ordinal)).ToLowerInvariant().Replace(' ', '_');
-        var start = type == typeof(int) ? $"{mod}:{name}" : name;
+        var start = isOwn ? name : $"{mod}:{name}";
         var free = start;
         for (var n = 2; taken.Contains(free); n++)
             free = string.Create(CultureInfo.InvariantCulture, $"{start}{n}");

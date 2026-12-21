@@ -57,6 +57,9 @@ public sealed class FieldPath : IEquatable<FieldPath>
     /// <summary>Whether this is <paramref name="other"/> or in it.</summary>
     public bool IsIn(FieldPath other) => _steps.Length >= other._steps.Length && !other._steps.Where((step, i) => step.Step != _steps[i].Step || step.Name != _steps[i].Name).Any();
 
+    /// <summary>Where this is once <paramref name="was"/> is at <paramref name="now"/>, as an element with another key is: the same for what isn't in it.</summary>
+    public FieldPath Following(FieldPath was, FieldPath now) => IsIn(was) ? _steps[was._steps.Length..].Aggregate(now, (path, step) => path.With(step)) : this;
+
     /// <summary>What's there in a record, or null for nothing.</summary>
     public JsonNode? In(JsonNode? record) => _steps.Aggregate(record, (at, step) => step.Step switch
     {

@@ -113,7 +113,7 @@ public sealed class TextEditor : FieldEditor
             FieldKind.Whole or FieldKind.Number => Field.Type.IsNullable ? "none" : "0",
             _ => "none",
         };
-        _box.Editable = Form.CanChange && Field.Type is not null && Field.Type.Kind is not FieldKind.Id && (!Form.Form.IsKey(Field.Path) || Form.CanRename(Field.Path.Parent!));
+        _box.Editable = Form.CanChange && Field.Type is not null && Field.Type.Kind is not FieldKind.Id && (!Form.Form.IsKey(Field.Path) || Form.Form.CanRename(Field.Path.Parent!));
         _box.FocusMode = _box.Editable ? Control.FocusModeEnum.All : Control.FocusModeEnum.Click;
     }
 
@@ -514,7 +514,8 @@ public sealed class LinkEditor : FieldEditor
     private void Open(string typed)
     {
         var field = Field;
-        Form.PickLink(Form.Form.TargetsAt(field), _row, pick => Form.Link(field, pick), typed, FieldText.Of(field.Value, field.Type!), field.IsSet && !field.IsRequired ? () => Form.Set(field, null) : null);
+        Form.PickLink(Form.Form.TargetsAt(field), _row, pick => Form.Link(field, pick), typed, FieldText.Of(field.Value, field.Type!), field.IsSet && !field.IsRequired ? () => Form.Set(field, null) : null,
+            id => Form.Form.IsTaken(field.Path, id));
     }
 }
 

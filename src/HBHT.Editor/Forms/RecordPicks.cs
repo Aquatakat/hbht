@@ -21,10 +21,10 @@ internal sealed class RecordPicks(Func<RecordForm> form, Func<RecordId, Texture2
     }
 
     /// <summary>Asks for the link that something can't be without, where it has one.</summary>
-    public void WithLink(FieldType type, string? kind, Control under, Action<string?, LinkPick?> then, IReadOnlyList<RecordId>? first = null)
+    public void WithLink(FieldType type, string? kind, Control under, Action<string?, LinkPick?> then, IReadOnlyList<RecordId>? first = null, Func<RecordId, bool>? isTaken = null)
     {
         if (type.Kind == FieldKind.Object && FormEdits.AsksFirst(type, kind) is { Targets: { } targets })
-            Link(targets, under, pick => then(kind, pick), "", null, null, first: first);
+            Link(targets, under, pick => then(kind, pick), "", null, null, isTaken, first: first);
         else
             then(kind, null);
     }
