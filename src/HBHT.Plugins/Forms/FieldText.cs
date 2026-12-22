@@ -40,7 +40,7 @@ public static partial class FieldText
                     RefuseDecimalCommas(text);
                 return new JsonArray([.. Parts(text).Select(p => Read(p, type.Element!))]);
             case FieldKind.Vector:
-                RefuseDecimalCommas(text);
+                RefuseDecimalCommas(text, type.Count);
                 var parts = Parts(text);
                 if (parts.Length != type.Count)
                     throw new ModEditException(type.Count == 2 ? "Two numbers go here, such as 1.5, -2." : "Three numbers go here, such as 1.5, 0, -2.");
@@ -87,10 +87,11 @@ public static partial class FieldText
     /// Refuses numbers with commas for their decimal points, as much of the world writes them, which would read as twice as many. A comma with a digit on both sides is only taken for one between
     /// numbers where there's a point as well (1.5,2), or where there's nothing else between them, spaces among it, and more than one: 1,5,2 or 17,-20,77. In brackets it's JSON, whose commas are never points.
     /// </summary>
-    private static void RefuseDecimalCommas(string text)
+    /// <param name="count">How many numbers there have to be, or 0 for any. Where it's two, a lone comma is between them: 100,200.</param>
+    private static void RefuseDecimalCommas(string text, int count = 0)
     {
         if (BetweenDigits().IsMatch(text) && !text.StartsWith('[') && !text.Contains('.', StringComparison.Ordinal)
-            && (text.Count(c => c == ',') == 1 || text.Any(c => c == ';' || char.IsWhiteSpace(c))))
+            && (text.Count(c => c == ',') == 1 && count != 2 || text.Any(c => c == ';' || char.IsWhiteSpace(c))))
             throw new ModEditException("A decimal has a point, not a comma, so it can't be told what this is: type 1.5 for one and a half, or 1, 5 for one and five.");
     }
 

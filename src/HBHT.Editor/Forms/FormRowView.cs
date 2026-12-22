@@ -603,7 +603,7 @@ public partial class FormRowView : Control
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } click when _openingKey && _label.GetRect().HasPoint(click.Position):
                 _form.Open(_form.KeyOf(Row.Field)!.Value);
                 break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } when Folds && Row.Field.IsSet:
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } click when Folds && Row.Field.IsSet && !IsOnButton(click.Position):
                 GrabFocus();
                 _form.Fold(Row, !Row.IsOpen);
                 break;
@@ -617,6 +617,9 @@ public partial class FormRowView : Control
         }
         AcceptEvent();
     }
+
+    /// <summary>Whether a press is on one of its own buttons, which let it through so that the mouse is still over the row: it's the button's, and doesn't fold the row as well.</summary>
+    private bool IsOnButton(Vector2 at) => new[] { _back, _remove, _more }.Any(b => b.Visible && b.GetRect().HasPoint(at));
 
     private float _flash;
 

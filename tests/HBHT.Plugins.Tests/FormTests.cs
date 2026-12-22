@@ -172,8 +172,6 @@ public sealed class FormTests : IDisposable
 
     /// <summary>A comma that may be a decimal's is refused, rather than read as another number, and one that can't be isn't.</summary>
     [Theory]
-    [InlineData("1,5")]
-    [InlineData("-1,5")]
     [InlineData("1,5; 2,5")]
     [InlineData("1,5 2,5")]
     [InlineData("1,5, 2,5")]
@@ -197,6 +195,16 @@ public sealed class FormTests : IDisposable
         Assert.Equal(json, FieldText.Read(text, FieldType.Of(RecordSchema.Find(typeof(EnemyCounts), "trim")!))!.ToJsonString());
         if (json.Count(c => c == ',') == 1)
             Assert.Equal(json, FieldText.Read(text, FieldType.Of(RecordSchema.Find(typeof(SpawnPoint), "position")!))!.ToJsonString());
+    }
+
+    /// <summary>A comma alone is a decimal's in a list of any length, and between the two where there have to be two.</summary>
+    [Theory]
+    [InlineData("1,5", "[1,5]")]
+    [InlineData("-100,200", "[-100,200]")]
+    public void ALoneCommaIsBetweenTwoNumbersWhereThereAreTwo(string text, string json)
+    {
+        Assert.StartsWith("A decimal has a point", Refused(() => FieldText.Read(text, FieldType.Of(RecordSchema.Find(typeof(EnemyCounts), "trim")!))), StringComparison.Ordinal);
+        Assert.Equal(json, FieldText.Read(text, FieldType.Of(RecordSchema.Find(typeof(SpawnPoint), "position")!))!.ToJsonString());
     }
 
     /// <summary>What was only made to hold a field goes with it, and what was there, or was made for itself, stays.</summary>
