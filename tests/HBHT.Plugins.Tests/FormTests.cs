@@ -113,6 +113,27 @@ public sealed class FormTests : IDisposable
         Assert.Equal("Up to 12 (or fewer).", FieldWords.Plain("Up to 12 (or fewer)."));
     }
 
+    /// <summary>Someone's way to face, which none of the game's have: in the form once it's asked for, typed, and cleared.</summary>
+    [Theory]
+    [InlineData("npc")]
+    [InlineData("encounter")]
+    public void AWayToFaceIsSetAndCleared(string kind)
+    {
+        const string There = "aidyn:mapobject/0/I08/mm:her";
+        _session.Edit("Put her in", mod => mod.Change(Id("aidyn:chunk/0/I08"), json => json["objects"]!.AsArray().Add(JsonNode.Parse($$"""
+            { "type": "{{kind}}", "index": "mm:her", "position": [2, 0, 2], "radius": 4, "entity": "aidyn:entity/0x0001", "flags": "Walks", {{(kind == "npc" ? "\"script\": \"aidyn:script/0x0001\"" : "\"enemies\": [], \"minSize\": 0, \"maxSize\": 0")}} }
+            """))));
+        var form = Form(There);
+        var field = Path(form, "objects[mm:her].facing");
+        Assert.Equal("Facing", FieldWords.Label(field.Name));
+        Assert.Null(((PartyObject)ChunkRecord.Find(_session.Plugins, Id(There))!).Facing);
+        form.Write(field, "[1, 0, 0]");
+        Assert.Equal(System.Numerics.Vector3.UnitX, ((PartyObject)ChunkRecord.Find(_session.Plugins, Id(There))!).Facing);
+        form.Set(field, null);
+        Assert.Null(((PartyObject)ChunkRecord.Find(_session.Plugins, Id(There))!).Facing);
+        Assert.Null(At(form, "objects[mm:her].facing"));
+    }
+
     // ---- Typing ------------------------------------------------------------------------------------------------------------
 
     [Theory]

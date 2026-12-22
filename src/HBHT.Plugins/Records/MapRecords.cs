@@ -824,6 +824,21 @@ public abstract record PartyObject(
     [JsonPropertyOrder(1)]
     [RefersTo(RecordTypes.Wanderers)]
     public RecordId? Wanderers { get; init; }
+
+    /// <summary>
+    /// The way they face, across the ground: as they appear, and again once they're left alone at their home node. Someone who only
+    /// stands there faces it instead of a node they'd turn to. None for the way the original has everyone appear, toward -X and -Z, and
+    /// then the way they last walked or turned. The port's own, which no base object has (docs/systems/wanderers.md#a-way-to-face).
+    /// </summary>
+    [JsonPropertyOrder(1)]
+    public Vector3? Facing { get; init; }
+
+    /// <summary><see cref="Facing"/> across the ground, in X and Z, or null without one, or with one that points nowhere across it.</summary>
+    [JsonIgnore]
+    public Vector2? Faces => Facing is { } way && new Vector2(way.X, way.Z) is var flat && flat.Length() > 1e-6f ? Vector2.Normalize(flat) : null;
+
+    /// <summary>The way everyone without a <see cref="Facing"/> appears: <c>Player.Reset</c>'s (<c>0x80011C90</c>), a body's first heading.</summary>
+    public static Vector3 FirstFacing { get; } = Vector3.Normalize(new Vector3(-1, 0, -1));
 }
 
 /// <summary>

@@ -88,7 +88,7 @@ To find what to patch by hand, browse the records in the editor, or read the bas
 
 Maren is a new entity: a name, a portrait, a body (an actor and its size) and a sheet. Her body and portrait are a base Female Commoner's, since a mod can't add models yet. **A trainer teaches what her sheet has above 0, up to her level in it**: Healer 4, Ranger 7, Stealth 5, Missile 8 and Thrown 3. A trainer charges gold unless the entity has `trainsFree`.
 
-She stands in the Overworld's I08, where a new game starts, as an `npc` object added to that chunk by a patch. Every npc wanders from a home node, a `wanderNode` with a small radius, also added there. Her `script` is her conversation.
+She stands in the Overworld's I08, where a new game starts, as an `npc` object added to that chunk by a patch. Every npc wanders from a home node, a `wanderNode` with a small radius, also added there. An npc or an encounter can have a `facing` too, such as `[0, 0, 1]` for toward +z, which they turn back to once they're left alone ([a way to face](systems/wanderers.md#a-way-to-face)). Her `script` is her conversation.
 
 In the editor, **Go to…** and *Where a new game starts* shows the place, and dragging Maren from the list onto the ground makes both, with her conversation if she has one; after that she's picked by a click and dragged where she's wanted ([placing on the map](systems/editor.md#placing-on-the-map)). `hbht-cli mod place sample:entity/maren I08 17,77` does the same. By hand, place things on the ground: a chunk's positions are its own, from its corner, and `hbht-cli mod ground I08 17,77` says how high it is there. The playthrough bot (below) will tell you if something can't be reached.
 
