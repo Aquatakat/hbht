@@ -170,6 +170,28 @@ public sealed class LuaEditsTests : LuaModTest
         Assert.Contains("has a go already", Assert.Throws<ModEditException>(() => LuaEdits.MakeHandler(form, op, "go", "hunt.lua")).Message, StringComparison.Ordinal);
     }
 
+    /// <summary>A file made from the field that names one has the function the op names, and Undo takes both back.</summary>
+    [Fact]
+    public void AFileIsMadeForAnOp()
+    {
+        var form = new RecordForm(Session, Kill);
+        Assert.Equal(["kill.lua", "the_bounty.lua", "hunt_2.lua", "what_now.lua"], new[] { "", "the bounty", "hunt", "what now?" }.Select(t => LuaEdits.PathFor(Session, t, Kill)));
+        var file = LuaEdits.MakeFor(form, Caller.Op, "bounty.lua");
+        Assert.Equal(("m:lua/bounty.lua", "m:bounty.lua", "onKill"), (file.ToString(), Caller.File, Caller.Handler));
+        Assert.True(LuaSource.Of(Text("bounty.lua")!).Has("onKill"));
+        Session.Undo();
+        Assert.Equal((null, "m:hunt.lua"), (Text("bounty.lua"), Caller.File));
+        Assert.Contains("already", Assert.Throws<ModEditException>(() => LuaEdits.MakeFor(form, Caller.Op, "hunt.lua")).Message, StringComparison.Ordinal);
+
+        // An op that names no function yet has a file with none, and its own is still to be asked for.
+        Trigger(""" "on": "combatant.died", "do": [{ "op": "lua", "file": "", "handler": "" }] """);
+        LuaEdits.MakeFor(form, Caller.Op, "kill.lua");
+        Assert.Equal(("m:kill.lua", ""), (Caller.File, Caller.Handler));
+        Assert.StartsWith("-- A trigger or a conversation calls", Text("kill.lua"), StringComparison.Ordinal);
+        Session.Undo();
+        Assert.Equal((null, ""), (Text("kill.lua"), Caller.File));
+    }
+
     /// <summary>A text box ends every line the same, and what isn't touched keeps its own.</summary>
     [Theory]
     [InlineData("a\r\nb\r\n", "a\nc\nb\n", "a\r\nc\r\nb\r\n")]

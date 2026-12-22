@@ -411,6 +411,42 @@ public sealed class FormTests : IDisposable
         Assert.Equal("", RecordNames.KeyFor(_session.Plugins, "mm", "flag", " ?! "));
     }
 
+    /// <summary>A record with no name that's made for another has its ID by it, and what was typed is what it says, or where it has nowhere for words is only not kept.</summary>
+    [Fact]
+    public void WhatHasNoNameIsKeyedByWhatItsFor()
+    {
+        const string Typed = "I agreed to help Maren find her father’s bow, so she’s waiting";
+        _session.Create(Id("mm:flag/agreed_to_find_marens_bow"), name: "Agreed to find Maren's bow");
+        var form = Form("mm:flag/agreed_to_find_marens_bow");
+        string Key(string type, string typed, string of) => RecordNames.KeyFor(_session.Catalog, "mm", type, typed, Id(of));
+        var key = Key("journal", Typed, "mm:flag/agreed_to_find_marens_bow");
+        Assert.Equal("agreed_to_find_marens_bow", key);
+        form.Link(Path(form, "journal"), new LinkPick(Id($"mm:journal/{key}"), Typed));
+        Assert.Equal("I agreed to help Maren find her father's bow, so she's waiting", (string?)_session.Plugins.GetJson(Id("mm:journal/agreed_to_find_marens_bow"))!["text"]);
+        Assert.Equal("agreed_to_find_marens_bow_2", Key("journal", "Another", "mm:flag/agreed_to_find_marens_bow"));
+        _session.Undo();
+        Assert.False(_session.Plugins.Contains(Id("mm:journal/agreed_to_find_marens_bow")));
+        Assert.Null(At(form, "journal"));
+
+        // One of the base game's goes by what it's called, a type with a name by the name, and one with no words needs none typed.
+        Assert.Equal("met_keelin", Key("journal", "", "aidyn:flag/1"));
+        Assert.Equal("marens_bow", Key("item", "Maren's Bow", "aidyn:flag/1"));
+        Assert.Equal("agreed_to_find_marens_bow", Key("actor", "", "mm:flag/agreed_to_find_marens_bow"));
+        // Made by itself, from no field, a text's first words are all there is, and they end where a word does.
+        Assert.Equal("i_agreed_to_help_maren_find_her", RecordNames.KeyFor(_session.Plugins, "mm", "journal", Typed));
+        _session.Create(Id("mm:journal/alone"), name: Typed);
+        Assert.StartsWith("I agreed", (string?)_session.Plugins.GetJson(Id("mm:journal/alone"))!["text"], StringComparison.Ordinal);
+    }
+
+    /// <summary>Where each type's words go, for every one that can be made. A new type with no name is one to settle here.</summary>
+    [Fact]
+    public void EveryTypeHasItsWordsSettled()
+    {
+        var types = RecordTypes.Registry.Where(t => t is { Class: not null, Singleton: false }).Select(t => t.Name).ToList();
+        Assert.Equal(["journal"], types.Where(t => RecordNames.WordsOf(t) == "text"));
+        Assert.Equal("actor ai backdrop emitters font footsteps recipe sequence shop strings terrain trigger wanderers", string.Join(" ", types.Where(t => RecordNames.WordsOf(t) is null).Order(StringComparer.Ordinal)));
+    }
+
     [Fact]
     public void ThePickerFindsTheLikeliestFirst()
     {

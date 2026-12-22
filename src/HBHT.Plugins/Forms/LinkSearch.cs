@@ -24,13 +24,25 @@ public static class RecordNames
             return id.Key;
         if (RecordTypes.ClassOf(id.Type) is null)
             return null;
-        foreach (var field in (ReadOnlySpan<string>)["name", "label", "text"])
+        foreach (var field in CalledBy)
         {
             if (catalog.Plugins.PeekString(id, field) is { } name && !string.IsNullOrWhiteSpace(name))
                 return PluginCatalog.Truncate(name.Trim().Replace('\n', ' '), 60);
         }
         return null;
     }
+
+    // The fields that say what a record is called, whichever of them its type has, the first first.
+    private static readonly string[] CalledBy = ["name", "label", "text"];
+
+    /// <summary>
+    /// The field of a type's records that has the words one's known by: its name or its label, or for a journal entry, which has neither, its text. Null for a type with nowhere to put any, as an actor
+    /// or a sequence, which goes by its ID alone.
+    /// </summary>
+    public static string? WordsOf(string type) => RecordTypes.ClassOf(type) is { } of ? CalledBy.FirstOrDefault(f => RecordSchema.Find(of, f)?.Type == typeof(string)) : null;
+
+    /// <summary>Whether a type's records have a name or a label, which is what a new one's ID is made from.</summary>
+    public static bool HasNames(string type) => WordsOf(type) is "name" or "label";
 
     /// <summary>A map object's, "Npc: Maren", or where its kind is all there is to say of it, with its number or name in its chunk.</summary>
     internal static string OfObject(ValueWords words, JsonNode? o, string key) =>
@@ -64,10 +76,24 @@ public static class RecordNames
         return null;
     }
 
-    /// <summary>The key a name makes, <c>marens_bow</c> for "Maren's Bow", with a number after it where the mod has a record by that; empty for a name with nothing to make it of.</summary>
+    /// <summary>What a record is called in the key of something that's for it: its own key where that's a name, <c>asked</c> for <c>sample:flag/asked</c>, or for the base game's, one made of what it's called.</summary>
+    public static string KeyOf(PluginCatalog catalog, RecordId id) => ModSession.IdFor(id.Namespace != RecordId.BaseNamespace ? id.Key[(id.Key.LastIndexOf('/') + 1)..]
+        : RecordTypes.TryInfo(id.Type)?.Singleton == true ? FieldWords.TypeName(id.Type) : Of(catalog, id));
+
+    /// <summary>
+    /// The key of a record that's made for another, from one of its links: the one its name makes, or for a type whose records have none, the key of what it's for, as a journal entry is
+    /// <c>agreed_to_help</c> for the flag that gives it. What it says makes a poor key.
+    /// </summary>
+    public static string KeyFor(PluginCatalog catalog, string mod, string type, string typed, RecordId of) => KeyFor(catalog.Plugins, mod, type, HasNames(type) ? typed : KeyOf(catalog, of));
+
+    /// <summary>The key a name makes, <c>marens_bow</c> for "Maren's Bow", with a number after it where the mod has a record by that; empty for a name with nothing to make it of. Of a text it's the first words.</summary>
     public static string KeyFor(PluginSet plugins, string mod, string type, string name)
     {
-        var key = ModSession.IdFor(PluginCatalog.Truncate(name.Trim(), 48).TrimEnd('…'));
+        const int Most = 48, MostOfText = 32;
+        name = name.Trim();
+        if (WordsOf(type) == "text" && name.Length > MostOfText && name.LastIndexOf(' ', MostOfText) is > 0 and var end)
+            name = name[..end];
+        var key = ModSession.IdFor(PluginCatalog.Truncate(name, Most).TrimEnd('…'));
         var free = key;
         for (var n = 2; key.Length > 0 && RecordId.TryParse($"{mod}:{type}/{free}", out var taken) && plugins.Contains(taken); n++)
             free = string.Create(CultureInfo.InvariantCulture, $"{key}_{n}");
