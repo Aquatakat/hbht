@@ -31,6 +31,10 @@ public static class LuaFacts
     /// <summary>Those that say which op is calling, for a handler that serves several to tell them apart by.</summary>
     public static IReadOnlyList<string> OfCaller { get; } = ["place", "event", "args", "script", "node"];
 
+    /// <summary>Those that are a record's ID.</summary>
+    public static IReadOnlyList<string> Ids { get; } =
+        [.. TriggerEvents.All.SelectMany(e => For(OpUse.Trigger, e.Name)).Concat(For(OpUse.Effect, null)).Where(f => f.Targets.Count > 0).Select(f => f.Name).Distinct()];
+
     /// <summary>What one caller gives.</summary>
     public static IReadOnlyList<LuaFact> For(LuaCaller caller) => For(caller.Place, caller.Event, caller.Args.Count > 0);
 

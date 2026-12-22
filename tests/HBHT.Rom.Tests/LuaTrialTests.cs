@@ -22,10 +22,12 @@ public sealed class LuaTrialTests(Na10Import fixture) : IDisposable
     private PluginSet Sample() => PluginSet.Load([fixture.Data.Dir, Path.Combine(TestRoms.RepoRoot(), "mods", "sample")]);
 
     /// <summary>The base game with a mod of one trigger that calls <c>go</c>.</summary>
-    private (PluginCatalog Catalog, TriggerRecord Trigger) Probe(string on, string body, string fields = "", string op = "")
+    private (PluginCatalog Catalog, TriggerRecord Trigger) Probe(string on, string body, string fields = "", string op = "") => ProbeFile(on, $"function go(e)\n{body}\nend\n", fields, op);
+
+    private (PluginCatalog Catalog, TriggerRecord Trigger) ProbeFile(string on, string text, string fields = "", string op = "")
     {
         var folder = _temp.Mod("probe", $$"""[{ "id": "probe:trigger/it", "on": "{{on}}", {{fields}} "do": [{ "op": "lua", "file": "probe:it.lua", "handler": "go"{{op}} }] }]""");
-        TempPlugins.Lua(folder, "it.lua", $"function go(e)\n{body}\nend\n");
+        TempPlugins.Lua(folder, "it.lua", text);
         var set = PluginSet.Load([fixture.Data.Dir, folder]);
         return (PluginCatalog.Build(set), set.Get<TriggerRecord>(RecordId.Parse("probe:trigger/it")));
     }
@@ -71,6 +73,74 @@ public sealed class LuaTrialTests(Na10Import fixture) : IDisposable
         // From the third round it's the bounty once, and for someone it has none for, nothing.
         Assert.Contains("Give gold: 3", Trial.Fire(game, catalog, trigger, facts with { Subject = Bat, Round = 3 }).Ran[0].Asked);
         Assert.Empty(Trial.Fire(game, catalog, trigger, facts with { Subject = set.Singleton<CombatRecord>().Fallback }).Ran[0].Asked);
+    }
+
+    private const string Alaron = "aidyn:entity/0x023F", Merged = "aidyn:flag/566", Herb = "aidyn:item/0x0112";
+
+    private const string Lists = $$""", "reads": ["{{Alaron}}", "aidyn:entity/0x026E"], "writes": ["{{Merged}}", "{{Herb}}"]""";
+
+    /// <summary>What runs with nothing wrong has nothing said of it, in the many ways a handler can be written.</summary>
+    [Theory]
+    [InlineData("local M = {} local function pay(n) return function(e) party.addGold(n) end end M.go = pay(3) return M")]
+    [InlineData("local M = {} function M.pay(e) party.addGold(e.round) end M.go = M.pay return M")]
+    [InlineData("local go function go(e) party.addGold(1) end return { go = go }")]
+    [InlineData("local M = {} for _, n in ipairs({ 'go', 'stop' }) do M[n] = function(e) print(n, e.round) end end return M")]
+    [InlineData("local M = {} M.__index = M function M.new() return setmetatable({ n = 2 }, M) end function M:pay() party.addGold(self.n) end function M.go(e) M.new():pay() end return M")]
+    [InlineData("local M = {} function M:go() print(self.round + 1) end return M")]
+    [InlineData("local flags = 'aidyn:flag/' function go(e) flag.set(flags .. 566) flag.set(string.format('aidyn:flag/%d', 566)) flag.set(('aidyn:%s/566'):format('flag')) flag.set(table.concat({ flags, 566 })) end")]
+    [InlineData("local kinds = { flag = 'aidyn:flag/', item = 'aidyn:item/' } function go(e) flag.set(kinds.flag .. '566') party.addItem(kinds['item'] .. '0x0112') end")]
+    [InlineData("function go(e) if e.subject:find('aidyn:entity/', 1, true) == 1 and e.subject:sub(1, 13) == 'aidyn:entity/' then print((e.subject:gsub('aidyn:entity/', ''))) end end")]
+    [InlineData("function go(e) local kind, key = e.subject:match('^aidyn:(%a+)/(.*)$') print('aidyn:' .. kind .. '/', key, #e.subject, e.subject .. '!') end")]
+    [InlineData("local start = 'aidyn:entity/0x02' function go(e) if e.subject:sub(1, #start) == start then print(start) end end")]
+    [InlineData("function go(e) local set, is = flag.set, flag.isSet set('aidyn:flag/566') print(is('aidyn:flag/566'), pcall(flag.set, 'aidyn:flag/566')) end")]
+    [InlineData("function go(e) if (e.damage or 0) > 5 or not e.text then print(e.hitsTaken >= 0, e.round % 2 == 0, -e.round) end end")]
+    [InlineData("function go(e) e = e or {} e.seen = true if e.seen then e.round = e.round + 1 print(e['round'], rawget(e, 'side')) end end")]
+    [InlineData("local function each(f, ...) for i = 1, select('#', ...) do f((select(i, ...))) end end function go(e) each(flag.set, 'aidyn:flag/566') each(print, 1, nil, 'x') end")]
+    [InlineData("function go(e) local t = {} t[#t + 1] = 'aidyn:flag/566' table.insert(t, 'aidyn:flag/566') for _, f in ipairs(t) do flag.set(f) end end")]
+    [InlineData("function go(e) local who = e.subject if not character.isPresent(who) then return end for i, s in ipairs(character.skills(who)) do if s == 'aidyn:skill/3' then print(i, character.skill(who, s)) end end end")]
+    [InlineData("local odd, even function odd(n) if n == 0 then return false end return even(n - 1) end function even(n) if n == 0 then return true end return odd(n - 1) end function go(e) print(odd(5), even(e.round)) end")]
+    [InlineData("function go(e) helper(e) end function helper(it) for i = 3, 1, -1 do if i == 2 then goto on end print(i, it.side) ::on:: end end")]
+    [InlineData("function go(e) local n = 0 repeat local m = n n = n + 1 until m > 3 while true do n = n - 1 if n < 0 then break end end assert(type(e) == 'table', 'no') message.show(n) party.addGold('5') end")]
+    [InlineData("function go(e) local t = { 3, 1, 2 } table.sort(t, function(a, b) return a > b end) print(table.unpack(t)) print(math.max(1, 2, 3), math.pi, math.huge, ('ab'):rep(2, ','), tostring(t)) end")]
+    [InlineData("local flags = { met = 'aidyn:flag/566' } function go(e) local flag = { set = function(self, f) party.addGold(1) end } flag:set(flags.met) flag.other = 1 end")]
+    [InlineData("function go(e) local ok, why = pcall(function() error({ code = 1 }) end) print(ok, type(why) == 'table' and why.code) end")]
+    [InlineData("_ENV.go = function(e) print(e.round) end")]
+    [InlineData("function go(e) local _ENV = { print = print } print(e.round) end")]
+    public void WhatsRightHasNothingSaidOfIt(string text)
+    {
+        var probe = ProbeFile("combatant.died", text, op: Lists);
+        var run = Assert.Single(Fire(probe).Ran);
+        Assert.Null(run.Problem);
+        Assert.Empty(Said(probe));
+    }
+
+    /// <summary>What the game stops, or what comes to nothing, is said before.</summary>
+    [Theory]
+    [InlineData("flag.set('aidyn:flag/')", "“aidyn:flag/” isn't a record's ID")]
+    [InlineData("local f = 'aidyn:flg/566' flag.set(f)", "“aidyn:flg/566” isn't a record's ID")]
+    [InlineData("flag.set('aidyn:item/0x0112')", "is an item")]
+    [InlineData("flag.clear('aidyn:flag/565')", "has to say that go changes")]
+    [InlineData("character.skill('aidyn:entity/0x023F', 'aidyn:skill/99')", "There's no aidyn:skill/99")]
+    [InlineData("for _, s in ipairs({ 'aidyn:skill/99' }) do character.skill('aidyn:entity/0x023F', s) end", "There's no aidyn:skill/99")]
+    [InlineData("local stats = { { id = 'aidyn:stat/99' } } for _, s in ipairs(stats) do character.stat('aidyn:entity/0x023F', s.id) end", "There's no aidyn:stat/99")]
+    [InlineData("local function level(s) return character.skill('aidyn:entity/0x023F', s) end level('aidyn:skill/99')", "There's no aidyn:skill/99")]
+    [InlineData("local spell = e.round and 'aidyn:spell/0x0FFF' character.spell('aidyn:entity/0x023F', spell)", "There's no aidyn:spell/0x0FFF")]
+    [InlineData("party.addgold(1)", "party has no addgold")]
+    [InlineData("party.addGold(-1)", "amount goes from 0 up")]
+    [InlineData("pay(1)", "Nothing here is called pay")]
+    [InlineData("print(e.damage + 1)", "e.damage is nil here")]
+    public void WhatTheGameStopsIsSaidBefore(string body, string said)
+    {
+        var probe = Probe("combatant.died", body, op: Lists);
+        Assert.NotNull(Assert.Single(Fire(probe).Ran).Problem);
+        Assert.Contains(Said(probe), m => m.Contains(said, StringComparison.Ordinal));
+    }
+
+    private static List<string> Said((PluginCatalog Catalog, TriggerRecord Trigger) probe)
+    {
+        var file = RecordId.Parse("probe:lua/it.lua");
+        var report = LuaCheck.Of(probe.Catalog, file, probe.Catalog.Plugins.Lua.SourceOf(file)!);
+        return [.. report.Mistakes.Select(m => m.Message), .. report.Lacks.Select(l => l.Message)];
     }
 
     /// <summary>What's offered and checked of a handler's argument on each event (<see cref="LuaFacts"/>) is what the game hands it there, and what's filled in has it go off.</summary>
