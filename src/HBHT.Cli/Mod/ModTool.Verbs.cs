@@ -114,7 +114,9 @@ internal sealed partial class ModTool
         new("put", "<map object> [place] [--turn degrees]", "moves something on the map, with what goes with it, or turns it",
             """
             An npc's own home node and a chest's look go along. One of the mod's can go into another chunk, which changes its ID, and whatever the mod has that names it follows; the base game's stays in its own.
+            --turn turns it that much further round, counterclockwise as seen from above: a scene, a chest by its look, or an npc or an encounter, who gets a facing by it if they had none.
               mod put aidyn:mapobject/0/I08/sample:maren I08 22,74
+              mod put aidyn:mapobject/0/I08/sample:maren --turn 90
             """, (t, a) => t.Put(a), Edits: true),
         new("walk", "<place> <place>", "whether the player can walk from one place to another, how far it is and by what way",
             "Both are in one map set, and neither goes through a door: mod walk I08 17,77 J08 10,50, or mod walk I08 17,77 27,87 in one chunk. It tries the ways he could run, so it takes some seconds over a few chunks, and longer to find there's none.", (t, a) => t.WalkWay(a)),

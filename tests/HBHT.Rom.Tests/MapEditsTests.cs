@@ -364,6 +364,36 @@ public sealed class MapEditsTests(Na10Import fixture)
         static bool IsFiner(ContainerObject o) => o.Cells is not null && Math.Abs(o.Position.X - Math.Round(o.Position.X, 2)) > 0.001 && Math.Abs(o.Position.Z - Math.Round(o.Position.Z, 2)) > 0.001;
     }
 
+    /// <summary>Someone of the game's has no way to face until they're turned: from the one they appear with, as one step that changes nothing else. A copy keeps it.</summary>
+    [Fact]
+    public void SomeoneTurnedHasAWayToFace()
+    {
+        var s = New();
+        var parties = s.Plugins.ChunksIn(Overworld).SelectMany(c => c.Objects.OfType<PartyObject>().Select(p => (Id: c.ObjectId(p), Party: p))).ToList();
+        Assert.All(parties, p => Assert.Null(p.Party.Facing));
+        foreach (var id in new[] { parties.First(p => p.Party is NpcObject).Id, parties.First(p => p.Party is EncounterObject).Id })
+        {
+            var all = MapEdits.With(s.Plugins, id);
+            void Turn(float by) => MapEdits.Move(s, all.ToDictionary(i => i, i => new MapPlace(At(s, i), by)), "Turn");
+            Turn(MathF.PI / 4);
+            Assert.StartsWith("Turn ", s.Mod!.Undoable, StringComparison.Ordinal);
+            Assert.EndsWith(".facing", Assert.Single(s.ChangeTo(ChunkRecord.ChunkOf(id))!.Fields).Path, StringComparison.Ordinal);
+            Vector2? Faces(RecordId who) => ((PartyObject)ChunkRecord.Find(s.Plugins, who)!).Faces;
+            // From toward -x and -z, an eighth round counterclockwise is toward -x.
+            Assert.True(Vector2.Distance(-Vector2.UnitX, Faces(id)!.Value) < 1e-3f, $"{Faces(id)}");
+            Turn(MathF.PI / 2);
+            Assert.True(Vector2.Distance(Vector2.UnitY, Faces(id)!.Value) < 1e-3f, $"{Faces(id)}");
+            Assert.True(MapEdits.IsMoved(s, id));
+            var copy = MapEdits.Paste(s, MapEdits.Copy(s, [id]), Set(s), At(s, id) + new Vector3(2, 0, 0))[0];
+            Assert.Equal(Faces(id), Faces(copy));
+            IsFine(s);
+            s.Undo();
+            MapEdits.PutBack(s, all);
+            Assert.Null(Faces(id));
+            Assert.Null(s.ChangeTo(ChunkRecord.ChunkOf(id)));
+        }
+    }
+
     [Fact]
     public void ATurnAboutTheVerticalIsThatWhateverTheRotation()
     {

@@ -435,7 +435,7 @@ public partial class MapSetView
             return;
         var (at, turn) = _live.TryGetValue(id, out var live) ? live : (marked.Position, 0);
         if (_standing.GetValueOrDefault(id) is { } person)
-            SetDown(person, at);
+            SetDown(person, at, HeadingOf(marked) + turn);
         if (marked.Object is not SceneObject scene || _placed.GetValueOrDefault(id) is not { } placed)
             return;
         var q = (scene with { Rotation = MapEdits.Turned(scene.Rotation, turn) }).Orientation();
@@ -542,6 +542,8 @@ public partial class MapSetView
     {
         SceneObject scene => scene.Rotation is { X: 0, Z: 0 } ? scene.Rotation.Y : System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitZ, scene.Orientation()) is var z ? Mathf.Atan2(z.X, z.Z) : 0,
         ReferencePointObject { Facing: { } way } => Mathf.Atan2(way.X, way.Z),
+        PartyObject { Faces: { } way } => Mathf.Atan2(way.X, way.Y),
+        PartyObject => Mathf.Atan2(PartyObject.FirstFacing.X, PartyObject.FirstFacing.Z),
         _ => 0,
     };
 
@@ -585,8 +587,13 @@ public partial class MapSetView
         lines.Circle(foot, width, Vector3.Right, Vector3.Back, colour);
         if (Math.Abs(at.Y - floor) > 0.05f)
             lines.Line(at, foot, colour);
+        var heading = HeadingOf(marked) + (_live.TryGetValue(marked.Id, out var live) ? live.Turn : 0);
+        var ahead = new Vector3(Mathf.Sin(heading), 0, Mathf.Cos(heading));
         if (locked)
         {
+            // Without the handle, still which way someone faces.
+            if (marked.Object is PartyObject)
+                lines.Line(foot, foot + ahead * (width + big * 0.5f), colour);
             _tip = at;
             return;
         }
@@ -596,8 +603,7 @@ public partial class MapSetView
         _overlay.AddChild(Points([_tip], colour, 13, 0.96f, over: 3));
         if (Facing(marked) is null)
             return;
-        var heading = HeadingOf(marked) + (_live.TryGetValue(marked.Id, out var live) ? live.Turn : 0);
-        _knob = foot + new Vector3(Mathf.Sin(heading), 0, Mathf.Cos(heading)) * (width + big * 0.5f);
+        _knob = foot + ahead * (width + big * 0.5f);
         lines.Line(foot, _knob.Value, colour);
         _overlay.AddChild(Points([_knob.Value], colour, 13, 0.96f, over: 3));
     }
