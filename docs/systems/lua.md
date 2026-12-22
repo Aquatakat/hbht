@@ -181,7 +181,7 @@ It's on the op rather than the trigger or a file per plugin. That way each place
 | `table` | `concat insert pack remove sort unpack` |
 | `math` | `abs acos asin atan atan2 ceil cos cosh deg exp floor fmod frexp huge ldexp log max min modf pi pow rad random sin sinh sqrt tan tanh` |
 | `bit32` | all twelve |
-| API | `flag`, `party`, `character`, `message`, `battle` |
+| API | `flag`, `party`, `character`, `message`, `world`, `battle` |
 
 - **Left out**: `io`, `os`, `debug`, `package`, `require`, `load`, `loadstring`, `loadfile`, `dofile`, `collectgarbage`, `string.dump`, `math.randomseed`, the global `unpack`, `_G`, and the coroutine library. A coroutine starts a fresh instruction count, and a handler can't wait anyway.
 - **Read-only**: a proxy's `__newindex` refuses, its metatable is hidden (so `setmetatable` refuses), `rawset` refuses a proxy, and `__pairs` walks the library without handing out the table. The string metatable is hidden too, and its `__index` is the string library as allowed, so `('x'):find(...)` reaches the budgeted `find` and nothing else.

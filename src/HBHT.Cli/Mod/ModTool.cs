@@ -206,13 +206,16 @@ internal sealed partial class ModTool
                 ["plugin"] = p.Plugin, ["file"] = p.File, ["line"] = p.Line, ["record"] = p.About?.ToString(), ["path"] = p is RecordProblem r ? r.Path : ((LoadProblem)p).Path, ["message"] = p.Message,
             }));
             Json(lua.Select(l => (JsonNode)new JsonObject { ["plugin"] = _mod, ["file"] = $"{LuaFiles.Folder}/{l.File.Key}", ["line"] = l.Line, ["record"] = l.File.ToString(), ["path"] = "", ["message"] = l.Message }));
+            Json(ScriptsNotes().Select(n => (JsonNode)new JsonObject { ["plugin"] = _mod, ["record"] = n.Script.ToString(), ["path"] = n.Path, ["message"] = n.Says, ["isNote"] = true }));
             return report.IsClean && lua.Count == 0;
         }
         if (report.IsClean && lua.Count == 0)
         {
             _out.WriteLine("No problems.");
+            SayNotes();
             return true;
         }
+        SayNotes();
         if (lua.Count > 0)
         {
             _out.WriteLine($"{lua.Count} {(lua.Count == 1 ? "mistake" : "mistakes")} in the Lua:");
@@ -233,6 +236,26 @@ internal sealed partial class ModTool
         if (report.DescribeFollowing() is { } following)
             _out.WriteLine($"  {following}");
         return false;
+    }
+
+    /// <summary>What in the scripts that the mod has or changes won't play as it may be meant to (<see cref="ScriptNotes"/>). None of it is a problem: the game starts with it.</summary>
+    private IEnumerable<(RecordId Script, string Path, string Says)> ScriptsNotes() =>
+        from id in Session.Touched.Where(i => i.Type == RecordTypes.Script).OrderBy(i => i, PluginCatalog.InOrder)
+        let script = Plugins.Contains(id) ? Session.GetJson(id) : null
+        where script is not null
+        from note in ScriptNotes.Of(new ScriptGraph(script), Plugins)
+        select (id, ScriptForm.PathOf(note.Key).Text, note.Says);
+
+    private void SayNotes()
+    {
+        var notes = ScriptsNotes().ToList();
+        if (notes.Count == 0)
+            return;
+        _out.WriteLine("Worth a look, though the game starts with it:");
+        foreach (var (script, path, says) in notes.Take(MostProblems))
+            _out.WriteLine($"  {script} {path}: {says}");
+        if (notes.Count > MostProblems)
+            _out.WriteLine($"  and {notes.Count - MostProblems} more.");
     }
 
     /// <summary>For a value that can't be read, which the reader says in its own terms, what goes there.</summary>

@@ -318,7 +318,7 @@ public sealed class PluginCatalog
                 parts.Add($"{(string?)json["mode"]}, {Count(nodes, "node")}" + (first is null ? "" : $": {Truncate(first.Replace("\n", " ", StringComparison.Ordinal), 60)}"));
                 break;
             case RecordTypes.Lua when plugins.Lua.SourceOf(id) is { } source:
-                parts.Add(LuaSource.Of(source).Handlers is { Count: > 0 } handlers ? string.Join(", ", handlers.Keys) : "no functions to call");
+                parts.Add(LuaSource.Of(source).Handlers is not { } handlers ? "functions that can't be told from here" : handlers.Count > 0 ? string.Join(", ", handlers.Keys) : "no functions to call");
                 parts.Add(usedBy == 0 ? "called by nothing" : $"called by {Plural(usedBy, "record")}");
                 break;
             case RecordTypes.Entity when json is not null:

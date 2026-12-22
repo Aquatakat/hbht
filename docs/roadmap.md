@@ -87,7 +87,6 @@ Beside them, when it's needed: renaming a record of the mod's own, with what nam
   - A line put before the first of another plugin's script rewrites its node 0 in the patch, over another mod's change to it.
   - Where a cut-scene's marks are isn't shown.
   - A line that goes back to the choices is one with no link, which goes to whichever were shown last. The gestures name the menu where one has to be told from another.
-  - The cards say what won't play as it may be meant to (`ScriptNotes`), and `hbht-cli mod check` doesn't.
 - **Placing on the map** (Dec 19, 2026, [editor](systems/editor.md#placing-on-the-map)) left these:
   - A record dropped on the map from the list hasn't been seen to work end to end: for the user to try.
   - Where a new game starts is marked and can't be dragged, and how far something reaches or someone wanders is a number with no handle.

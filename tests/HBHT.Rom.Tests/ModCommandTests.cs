@@ -98,6 +98,28 @@ public sealed partial class ModCommandTests(CommandPlugins plugins) : IClassFixt
         Assert.Contains("set hunts:flag/hunted (Hunted)", Does("fire", "hunts:trigger/kill", "--mod", "hunts"), StringComparison.Ordinal);
     }
 
+    /// <summary>What won't play as it may be meant to in a conversation is told of beside the problems, and isn't one.</summary>
+    [Fact]
+    public void ACheckTellsOfWhatWontPlayAsMeant()
+    {
+        New("notes");
+        var said = Run("""
+            { "id": "notes:script/caf", "mode": "Conversation", "number": 0, "nodes": [{ "index": 0, "kind": "Menu", "text": "Caf\u00E9?", "links": [1] }, { "index": 1, "kind": "Line", "text": "Yes." }] }
+            """, "write", "-m", "notes");
+        Assert.Equal(ModTool.Fine, said.Ended);
+        said = Run("", "check", "-m", "notes");
+        Assert.Equal(ModTool.Fine, said.Ended);
+        Assert.StartsWith("No problems.\nWorth a look", said.Said, StringComparison.Ordinal);
+        Assert.Contains("notes:script/caf nodes[0]: Once each choice is taken", said.Said, StringComparison.Ordinal);
+        Assert.Contains("The game's font has no \u00E9", said.Said, StringComparison.Ordinal);
+        Assert.Contains("\"isNote\":true", Does("check", "--json", "-m", "notes"), StringComparison.Ordinal);
+        said = Run("""
+            { "id": "notes:script/caf", "mode": "Conversation", "number": 0, "nodes": [{ "index": 0, "kind": "Menu", "text": "Coffee?", "links": [1] }, { "index": 1, "kind": "Line", "text": "Yes.", "effect": { "op": "script.end" } }] }
+            """, "write", "-m", "notes");
+        Assert.Contains("No problems.", said.Said, StringComparison.Ordinal);
+        Assert.DoesNotContain("Worth a look", said.Said, StringComparison.Ordinal);
+    }
+
     /// <summary>The sample mod's records, conversation, map objects and Lua made by commands load as mods/sample does, and its quest plays by them.</summary>
     [Fact]
     public void TheSampleModIsMadeByCommandsAndPlayedByThem()

@@ -44,7 +44,7 @@ internal sealed partial class ModTool
             """, (t, a) => t.Fields(a)),
         new("changes", "[id]", "everything the mod says, field by field, against what's beneath it", "", (t, a) => t.Changes(a)),
         new("check", "", "what's wrong with the mod, with its file, line and field",
-            $"Ends with {Fine} where nothing is and {HasProblems} where something is, as every command that changes the mod does; {Refused} is a command that was refused, which changed nothing, and {Broke} one that went wrong by a mistake of HBHT's own.", (t, a) => { t.Opened(); t._wantsCheck = true; }),
+            $"Ends with {Fine} where nothing is and {HasProblems} where something is, as every command that changes the mod does; {Refused} is a command that was refused, which changed nothing, and {Broke} one that went wrong by a mistake of HBHT's own. What it says is worth a look, such as choices that run out in a conversation, isn't a problem.", (t, a) => { t.Opened(); t._wantsCheck = true; }),
         new("list", "", "the mods that are installed", "", (t, a) => t.List()),
 
         // Changing.
