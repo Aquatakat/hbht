@@ -385,7 +385,9 @@ internal sealed partial class ModTool
             options.AddRange(["--mod", _mod]);
         if (RecordId.TryParse(what, out var id))
         {
-            options.AddRange(["--record", There(what).ToString(), "--tab", args.Get("tab") ?? "preview"]);
+            options.AddRange(["--record", There(what).ToString(), "--tab", args.Get("tab") ?? (args.Has("field") ? "fields" : "preview")]);
+            if (args.Get("field") is { } field)
+                options.AddRange(["--field", field]);
         }
         else
         {
