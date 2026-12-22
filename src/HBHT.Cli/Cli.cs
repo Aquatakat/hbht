@@ -33,6 +33,7 @@ internal static class Cli
     {ReachReport.Usage}
     {CompareReport.Usage}
     {PlaythroughReport.Usage}
+    {BattleReport.Usage}
     {ReplayReport.Usage}
       hbht-cli schema <dir>                  a JSON Schema per record type, for records (<type>.schema.json) and for
                                            patches to them (<type>.patch.schema.json), which editors validate mods by

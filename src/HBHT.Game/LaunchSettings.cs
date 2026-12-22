@@ -8,7 +8,7 @@ namespace HBHT.Game;
 
 /// <summary>
 /// The settings the command line sets for one run (<c>--sky</c>, <c>--object-distance</c>, <c>--draw-distance</c>, <c>--detail</c>,
-/// <c>--precipitation</c>, <c>--ui-lines</c>, <c>--spell-auras</c>, <c>--combat-turns</c>, <c>--camera</c>, <c>--pace</c> and <c>--movement</c>): a layer over the player's settings,
+/// <c>--precipitation</c>, <c>--ui-lines</c>, <c>--spell-auras</c>, <c>--combat-turns</c>, <c>--battle-ai</c>, <c>--camera</c>, <c>--pace</c> and <c>--movement</c>): a layer over the player's settings,
 /// which the runtime draws by (<see cref="Over"/>) and makes each tick's <see cref="SessionSettings"/> from
 /// (<see cref="Session"/>), never written into them, so <c>settings.json</c> only ever holds the player's own. Each holds for
 /// the run until the player changes that setting, in the options menu or with a debug key (<see cref="Changed"/>), and then the
@@ -40,6 +40,7 @@ public sealed class LaunchSettings
             new Override<int>(options.UiLines, s => s.UiLines, (s, v) => s.UiLines = v),
             new Override<AuraTurns>(options.SpellAuras, s => s.SpellAuras, (s, v) => s.SpellAuras = v),
             new Override<CombatTurns>(options.CombatTurns, s => s.CombatTurns, (s, v) => s.CombatTurns = v),
+            new Override<BattleAi>(options.BattleAi, s => s.BattleAi, (s, v) => s.BattleAi = v),
             new Override<CameraStyle>(options.Camera, s => s.TrekCamera, (s, v) => s.TrekCamera = v),
             new Override<CameraStyle>(options.Camera, s => s.CombatCamera, (s, v) => s.CombatCamera = v),
             new Override<MovementMode>(options.Movement, s => s.Movement, (s, v) => s.Movement = v),

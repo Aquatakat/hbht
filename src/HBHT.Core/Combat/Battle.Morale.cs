@@ -212,6 +212,7 @@ public sealed partial class Battle
     {
         if (c.Gone)
             return;
+        Watch?.Noted(c, TurnNote.Left);
         var (x, z) = Cell8(c);
         Grid.Vacate(x, z, c.Footprint);
         c.Flags |= CombatantFlags.Gone;

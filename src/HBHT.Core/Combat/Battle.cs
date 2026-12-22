@@ -57,6 +57,20 @@ public sealed partial class Battle
     public SearchTape? Searches { get; set; }
 
     /// <summary>
+    /// Takes the settings that change how a battle plays, for a session's and for a measured one (docs/systems/battle-balance.md#variants).
+    /// </summary>
+    public void Play(SessionSettings settings)
+    {
+        Pace = settings.Pace;
+        Movement = settings.Movement;
+        Turns = settings.CombatTurns;
+        AiMode = settings.BattleAi;
+    }
+
+    /// <summary>What's told of its turns, to measure it: none in play (<see cref="IBattleWatch"/>).</summary>
+    public IBattleWatch? Watch { get; set; }
+
+    /// <summary>
     /// How many animation ticks the body the player steers in a turn plays per tick (<see cref="Body.Pace"/>), 1 being the
     /// original's: the Pace setting's, which the session gives it as trek's player's. Every other body, and the steered one once
     /// it attacks, casts or its turn ends, plays at the original's.
@@ -283,7 +297,7 @@ public sealed partial class Battle
     private int _idle;
 
     /// <summary>Shows a line in the log box at once (<c>Combat.ShowLog</c>), which notes and cues it (<see cref="CombatLog"/>).</summary>
-    internal void Write(string line) => Lines.Show(line);
+    internal void Write(string line, LineKind kind = LineKind.Event) => Lines.Show(line, kind);
 
     /// <summary>
     /// Start in a turn (<c>Combat.HandleCancelAndPause</c>, <c>0x80083D34</c>): the pause menu with the Party tab and Flee (state 14),

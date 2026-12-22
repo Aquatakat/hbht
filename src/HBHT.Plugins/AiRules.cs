@@ -90,6 +90,28 @@ internal static class AiRules
             yield return ("arms.wields", "A combatant wields from a slot at least.");
         if (ai.Arms.Wields.Distinct().Count() != ai.Arms.Wields.Count)
             yield return ("arms.wields", "Each slot is tried once.");
+        foreach (var (path, message) in ai.Mind is { } mind ? Mind(mind) : [])
+            yield return ($"mind.{path}", message);
+    }
+
+    private static IEnumerable<(string, string)> Mind(MindRules mind)
+    {
+        if (mind.Clever <= mind.Dull)
+            yield return ("clever", "The cleverest have more Intelligence than the dullest: clever is above dull.");
+        foreach (var (name, number) in new[]
+        {
+            ("resolve", mind.Resolve), ("resolvePerMorale", mind.ResolvePerMorale), ("exposure", mind.Exposure), ("unsteady", mind.Unsteady), ("crowd", mind.Crowd), ("spent", mind.Spent), ("gathers", mind.Gathers), ("heavy", mind.Heavy), ("reel", mind.Reel), ("craft", mind.Craft), ("hurt", mind.Hurt),
+            ("friendFelled", mind.FriendFelled), ("leaderFelled", mind.LeaderFelled), ("greatSpell", mind.GreatSpell), ("success", mind.Success),
+            ("company", mind.Company), ("near", mind.Near), ("caution", mind.Caution), ("blur", mind.Blur), ("torn", mind.Torn),
+        })
+        {
+            if (!(number >= 0))
+                yield return (name, "It isn't below 0.");
+        }
+        if (mind.Recovery is not (>= 0 and <= 1))
+            yield return ("recovery", "It's a share, from 0 to 1.");
+        if (mind.MostHeld < 0)
+            yield return ("mostHeld", "It holds back no fewer than 0 turns running.");
     }
 
     private static IEnumerable<string> Row(MoraleRow row, bool arriving)

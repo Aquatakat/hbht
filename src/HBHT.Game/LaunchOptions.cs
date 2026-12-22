@@ -198,6 +198,11 @@ public sealed class LaunchOptions(Dictionary<string, string> values)
         ? turns == "early" ? Core.Combat.CombatTurns.StartEarly : Core.Combat.CombatTurns.Original
         : null;
 
+    /// <summary><c>--battle-ai enhanced</c>: the options' Battle AI.</summary>
+    public Core.Combat.BattleAi? BattleAi => Text("battle-ai") is { } ai
+        ? ai == "enhanced" ? Core.Combat.BattleAi.Enhanced : Core.Combat.BattleAi.Original
+        : null;
+
     /// <summary>
     /// <c>--camera original|enhanced</c>: the options' Trek Camera and Combat Camera alike. The cameras take nothing else
     /// from the command line: their numbers are the code's (<see cref="Core.Cameras.TrekCameraTuning"/>, <see cref="Core.Combat.CameraTuning"/>,

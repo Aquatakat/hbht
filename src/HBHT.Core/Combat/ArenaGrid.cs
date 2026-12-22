@@ -182,8 +182,10 @@ public sealed class ArenaGrid
     /// and the line is clear unchecked. The port keeps that, since it decides who can be attacked without the 3D line of sight
     /// (<see cref="Battle.CanAttack"/>). <paramref name="ownFootprint"/> is the walker's, from (x0, z0), whose cells don't count as
     /// taken: the port's fix for a caster whose own footprint blocks its cast (<see cref="Battle.CanCast(Combatant, Magic.SpellSource, Combatant, System.Numerics.Vector2, System.Numerics.Vector2)"/>).
+    /// With <paramref name="ownTaken"/> they do count, wherever the walker is now: what the line will be once it stands at (x0, z0), as an
+    /// attack's test has no such fix (docs/systems/combat-minds.md#traps).
     /// </remarks>
-    public bool WalkClear(int x0, int z0, int x1, int z1, int ownFootprint = 0)
+    public bool WalkClear(int x0, int z0, int x1, int z1, int ownFootprint = 0, bool ownTaken = false)
     {
         var (ownX, ownZ) = ((byte)x0, (byte)z0);
         (x0, z0, x1, z1) = ((byte)x0, (byte)z0, (byte)x1, (byte)z1);
@@ -211,7 +213,7 @@ public sealed class ArenaGrid
                 return false;
             (x, z) = (x & 0xFF, z & 0xFF);
             var own = x - ownX is >= 0 && x - ownX < ownFootprint && z - ownZ >= 0 && z - ownZ < ownFootprint;
-            if (!own && IsOccupied(x, z) && IsStep(x, z, x1, z1))
+            if ((own ? ownTaken : IsOccupied(x, z)) && IsStep(x, z, x1, z1))
                 return false;
             if (!IsStep(prevX, prevZ, x, z) && IsStep(prevX, prevZ, x1, z1))
                 return false;

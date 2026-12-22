@@ -55,6 +55,12 @@ public sealed class EnemyAI
     /// <summary>The AI it plays by (docs/systems/combat-ai.md#the-ai-record): its entity's, or the combat record's.</summary>
     public AiRecord Rules { get; }
 
+    /// <summary>
+    /// Whether it plays by the original's rules whatever the Battle AI setting (<see cref="Battle.AiMode"/>): the bot's party, so that what's
+    /// measured of the enemies' play doesn't change the party's with it (docs/systems/battle-balance.md).
+    /// </summary>
+    public bool KeepsToOriginal { get; internal set; }
+
     /// <summary>Whose record it is (<c>+0x14</c>).</summary>
     public Combatant Combatant { get; }
 
@@ -93,6 +99,9 @@ public sealed class EnemyAI
 
     /// <summary>A flight's turns left (<c>+0x18</c>).</summary>
     public int FlightLeft { get; internal set; }
+
+    /// <summary>What it carries in mind from turn to turn under the enhanced AI (docs/systems/combat-minds.md); the original's never reads it.</summary>
+    public Mind Mind { get; } = new();
 
     /// <summary>Whether it's fleeing (<c>EnemyAI.IsFleeing</c>, <c>0x8005B9AC</c>): on the hostile side, with the flag.</summary>
     public bool IsFleeing => Combatant.Hostile && Flags.HasFlag(AiFlags.Fleeing);
@@ -150,5 +159,6 @@ public sealed class EnemyAI
         Target = -1;
         PathPlace = -1;
         PathLength = 0;
+        Mind.Plan = null;
     }
 }

@@ -67,11 +67,11 @@ public sealed class CombatLog
     public bool Locked => _locked is not null;
 
     /// <summary>Shows a line at once (<c>Combat.ShowLog</c>, <c>0x8005E604</c>).</summary>
-    public void Show(string line)
+    public void Show(string line, LineKind kind = LineKind.Event)
     {
         if (!Locked)
             Shown = line;
-        Said();
+        Said(kind);
     }
 
     /// <summary>Queues a line, shown at the next flush; a second overwrites it (<c>Combat.QueueLog</c>, <c>0x8005E658</c>).</summary>
@@ -136,13 +136,13 @@ public sealed class CombatLog
     }
 
     /// <summary>The box's text, noted and cued if it has changed.</summary>
-    private void Said()
+    private void Said(LineKind kind = LineKind.Event)
     {
         var text = Text;
         if (text == _said)
             return;
         _said = text;
         _history.Add(text);
-        Cue?.Invoke(new LogLine(text));
+        Cue?.Invoke(new LogLine(text, kind));
     }
 }

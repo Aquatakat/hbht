@@ -198,6 +198,10 @@ A boss with a presence is what the base game's Shadow is, and yours can be one w
 
 A battle `battle.interrupt` ends has `check.outcome` `Interrupted` on `battle.ending` and `battle.ended`, and nothing is won. Set a flag as it ends to tell which of your endings it was, and a trigger on `battle.ended` that checks the flag can play a cinematic. The base game's are the last nine triggers of `aidyn.base/triggers.json`, with the cinematic's, `aidyn:trigger/13`.
 
+### A creature with a temper of its own
+
+Under Battle AI: Enhanced an enemy's Intelligence, Strength, morale, weapon and spells make how it fights, so its sheet is the first thing to change. For more, give its entity's `combat` an `ai` of its own, a copy of `aidyn:ai/0` with a `mind`: `{ "exposure": 2, "lines": { "shaken": "{name} snarls and gives ground" } }` makes one that seldom holds back, and words its own line when it does. Fields left out are the port's; [combat-minds](systems/combat-minds.md#the-levers) says what each does. A patch of `aidyn:ai/0`'s `mind` changes everyone.
+
 ### What Lua here doesn't have
 
 - No files, no clock, no `require` or `load`, no coroutines. One file can't use another's functions yet.

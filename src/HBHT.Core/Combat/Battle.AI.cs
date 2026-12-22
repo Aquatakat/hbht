@@ -72,6 +72,12 @@ public sealed partial class Battle
         }
         c.SyncFromBody(this);
         c.SaveStartPosition();
+        if (HasMind(ai) && (!ai.IsFleeing || NearestFleePoint(c) is null))
+        {
+            ai.Flags &= ~AiFlags.Fleeing;
+            Think(ai);
+            return;
+        }
         int x, z;
         bool done;
         if (!ai.IsFleeing)
@@ -83,7 +89,14 @@ public sealed partial class Battle
             FleeOrigin = c.Cell;
             done = BeginFleeWalk(ai, out x, out z);
         }
-        if (done || Act(ai, x, z) || WalkPath(ai))
+        if (done)
+            return;
+        if (AiMode == BattleAi.Enhanced && !ai.KeepsToOriginal)
+        {
+            WalkOrAct(ai, x, z);
+            return;
+        }
+        if (Act(ai, x, z) || WalkPath(ai))
             return;
         if (!ai.IsFleeing)
         {
@@ -110,6 +123,7 @@ public sealed partial class Battle
     {
         var (cx, cz) = Cell8(ai.Combatant);
         (x, z) = RunStyle(ai);
+        Watch?.Chose(ai.Combatant, (x, z));
         if (cx != x || cz != z)
             return false;
         Execute(ai);
@@ -125,6 +139,7 @@ public sealed partial class Battle
     {
         if (PlanPath(ai, x, z))
             return false;
+        Watch?.Noted(ai.Combatant, TurnNote.NoPath);
         if (!ai.IsFleeing)
         {
             if (!ApproachTarget(ai))
@@ -168,7 +183,7 @@ public sealed partial class Battle
         if (c.Freed)
             return false;
         var body = c.Body;
-        var (moved, blocked) = (false, false);
+        var (moved, blocked, atEdge) = (false, false, false);
         var (cx, cz) = Cell8(c);
         var footprint = c.Footprint;
         Grid.Vacate(cx, cz, footprint);
@@ -196,7 +211,7 @@ public sealed partial class Battle
                 var d = ArenaGrid.Distance(start.Item1, start.Item2, nx, nz) & 0xFF;
                 if (c.Radius < d)
                 {
-                    blocked = true;
+                    blocked = atEdge = true;
                     if (ClipToCircle(c.TurnStart, c.Radius, new Vector2(cx, cz), new Vector2(nx, nz)) is not { } edge)
                         break;
                     (nx, nz) = (Rounding.HalfAwayToByte(edge.X), Rounding.HalfAwayToByte(edge.Y));
@@ -214,6 +229,10 @@ public sealed partial class Battle
             }
         }
         Grid.Occupy(cx, cz, footprint);
+        if (!moved)
+            Watch?.Noted(c, TurnNote.FirstCornerBlocked);
+        else if (blocked)
+            Watch?.Noted(c, atEdge ? TurnNote.LegAtFieldEdge : TurnNote.LegBlocked);
         if (moved)
         {
             c.Cell = new Vector2(cx, cz);
@@ -230,6 +249,7 @@ public sealed partial class Battle
         NextState = State;
         State = CombatState.Moving;
         Stuck = StuckTicks;
+        SetWalk(c.Body, onWay: false);
         _walkedFrom = c.Body.Sphere.Position;
     }
 
@@ -366,6 +386,7 @@ public sealed partial class Battle
             Execute(ai);
             return true;
         }
+        Watch?.Noted(c, TurnNote.StraightAtTarget);
         StartWalkTo(ai, Local(c.Body.Sphere.Position), Local(t.Body.Sphere.Position), (distance - touching) / distance);
         return true;
     }
@@ -403,8 +424,15 @@ public sealed partial class Battle
             return;
         // EnemyAI.PrepareAction (0x8005B1D8): Fireball's centre, then the sets.
         AimAreaSpell(ai);
-        if (!PrepareTargetSets(ai) || !CanActOnTarget(ai))
+        if (!PrepareTargetSets(ai))
         {
+            Watch?.Noted(ai.Combatant, TurnNote.NoTarget);
+            EnterRest();
+            return;
+        }
+        if (!CanActOnTarget(ai))
+        {
+            Watch?.Noted(ai.Combatant, TurnNote.CannotActOnTarget);
             EnterRest();
             return;
         }
@@ -504,7 +532,10 @@ public sealed partial class Battle
     /// <summary>A tick of state 24 (<c>Combat.StateRest</c>, <c>0x80022898</c>): once rested, the turn ends.</summary>
     private void StepRest()
     {
-        if (--_rest <= 0 && Current is { } c)
+        if (Current is not { } c)
+            return;
+        StepLooks(c);
+        if (--_rest <= 0)
             EndTurn(c);
     }
 
@@ -540,13 +571,14 @@ public sealed partial class Battle
         var body = c.Body;
         var at = body.Sphere.Position;
         var moved = (int)(Vector3.Distance(at, _walkedFrom) * Cadence.FrameTicks * 100f);
-        if ((moved & 0xFF) < StuckMove)
+        if ((moved & 0xFF) < StuckMove && !_onWay)
             Stuck--;
         // The body's own giving up (30 ticks without coming nearer) clears its path in combat, and the timer with it.
         if (body.GaveUp)
         {
             body.GaveUp = false;
             Stuck = 0;
+            Watch?.Noted(c, TurnNote.WalkGivenUp);
         }
         _walkedFrom = at;
         if (!body.Moving && body.Queued.Count == 0)
@@ -565,6 +597,7 @@ public sealed partial class Battle
         }
         else if (Stuck < 1)
         {
+            Watch?.Noted(c, TurnNote.WalkGivenUp);
             body.ClearPath();
             if (c.Ai is { } ai)
                 FleeAdvance(ai);
@@ -585,7 +618,10 @@ public sealed partial class Battle
         c.SyncFromBody(this);
         if (!ai.IsFleeing)
         {
-            Execute(ai);
+            if (ai.Mind.Plan is { } plan)
+                Carry(ai, plan);
+            else
+                Execute(ai);
             return;
         }
         var left = false;
@@ -660,6 +696,7 @@ public sealed partial class Battle
         if (equipment.EquipWeapon(spare) != Items.EquipRefusal.None)
             equipment.Restore(spare);
         ai.Spare = held;
+        Watch?.Noted(c, TurnNote.ChangedWeapon);
         Write(Line(ChangesWeaponsLine, c));
         EnterRest();
         if (spare.Item.Weapon is { } w && AllowsMelee(w) && w.Range != 0)

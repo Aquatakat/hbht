@@ -39,6 +39,12 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     /// </summary>
     private static readonly bool OriginalTurnsMeasured = Environment.GetEnvironmentVariable("HBHT_ORIGINAL_TURNS") == "1";
 
+    /// <summary>
+    /// Env <c>HBHT_ENHANCED_AI=1</c>, for playing every test's fights by the enhanced battle AI (docs/systems/combat-paths.md), to see that
+    /// what it does is still drawn right. A test of one particular moment of a fight may not come to it so.
+    /// </summary>
+    private static readonly bool EnhancedAi = Environment.GetEnvironmentVariable("HBHT_ENHANCED_AI") == "1";
+
     /// <summary>The same for the fights a test plays on this flow (<see cref="OriginalTurnsFight"/>), which flows into a <c>Parallel.For</c>.</summary>
     private static readonly AsyncLocal<bool> OriginalTurnsHere = new();
 
@@ -452,6 +458,8 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         var audio = GameAudio.Silent(Set);
         var recorder = new BattleRecorder(audio);
         var built = build(recorder);
+        if (EnhancedAi)
+            built.Battle.AiMode = BattleAi.Enhanced;
         if (measuredOriginal)
             built.Battle.CombatCamera.Style = CameraStyle.Enhanced;
         // The camera's plans searched at once, not on the worker, whose landings hang on the clock: a run here steps ticks as fast as
@@ -612,7 +620,8 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     /// <summary>A in every AI's walk the drawing shows, while the battle doesn't take presses.</summary>
     private static void SkippingWalks(Run run)
     {
-        if (run.Drawing.Walking)
+        // The player's turn opened early over a walk that touches nothing it does: A is the turn's then.
+        if (run.Drawing.Walking && run.Drawing.Composer.Live is null)
             Assert.True(run.Drawing.Press(MenuAction.Accept));
     }
 
@@ -834,7 +843,9 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
             // The screen drawn, by the drawn tick; and the log's line beside the portrait its own tick had.
             Screen(f, _screenDrawn, "drawn", _screens++);
             if (f.Cues.LastOrDefault(c => c is LogLine) is LogLine line && _linePortraits.TryGetValue(line, out var portrait)
-                && (f.Gui.Log != line.Text || f.Gui.LogPortrait != portrait))
+                && (f.Gui.Log != line.Text || f.Gui.LogPortrait != portrait)
+                // A turn held back keeps its line a moment against another turn's (BattleComposer).
+                && !(line.Kind != LineKind.Event && drawing.Composer.LogKept))
                 _screenDrawn.Wrong.Add($"drawn tick {_screens}: '{f.Gui.Log}' beside {f.Gui.LogPortrait}, where '{line.Text}' was written beside {portrait}");
             foreach (var cue in f.Cues)
                 _drawn[cue] = _drawn.GetValueOrDefault(cue) + 1;

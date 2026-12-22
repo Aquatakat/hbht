@@ -84,8 +84,13 @@ public sealed partial class Combatant
             return false;
         SyncFromBody(battle);
         other.SyncFromBody(battle);
-        var reach = BodyReach(this) + BodyReach(other) + battle.Rules.Field.Reach;
-        return Vector2.Distance(Cell, other.Cell) <= reach;
+        return Vector2.Distance(Cell, other.Cell) <= Reach(other, battle.Rules);
+    }
+
+    /// <summary>How far apart it and <paramref name="other"/> are within reach of each other (<see cref="IsWithinReach"/>), centre to centre.</summary>
+    internal float Reach(Combatant other, CombatRecord rules)
+    {
+        return BodyReach(this) + BodyReach(other) + rules.Field.Reach;
 
         static float BodyReach(Combatant c) => Math.Max(c.Body.ScaledRadius, c.Body.Sphere.Radius);
     }

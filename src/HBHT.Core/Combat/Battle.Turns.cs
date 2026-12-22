@@ -75,7 +75,7 @@ public sealed partial class Battle
         if (Current is not { } first)
             return;
         CameraOwner = first;
-        Write(Line(BeginsAction, first));
+        Write(Line(BeginsAction, first), LineKind.Turn);
         Ring.Update(this, first);
         first.PlaceField(this);
         // The target sets, as the first idle poll builds them (Combat.Controls): the red tints of a caster's selected spell.
@@ -144,6 +144,10 @@ public sealed partial class Battle
     /// </remarks>
     public void EndTurn(Combatant combatant)
     {
+        Watch?.TurnEnding(combatant);
+        _turnsTaken++;
+        _looks.Clear();
+        _nextLook = 0;
         // CombatCamera.Reset: a glide stops.
         CombatCamera.Reset();
         Menu = null;
@@ -213,7 +217,11 @@ public sealed partial class Battle
             candidate.SaveStartPosition();
             candidate.UpdateActive(this);
             if (candidate.Sheet.IsDead || !candidate.Active || candidate.Gone)
+            {
+                if (!candidate.Sheet.IsDead && !candidate.Gone)
+                    Watch?.TurnPassed(candidate);
                 continue;
+            }
             next = candidate;
             break;
         }
@@ -382,7 +390,7 @@ public sealed partial class Battle
         }
         else
         {
-            Write(KeepsPerforming(combatant) ?? Line(BeginsAction, combatant));
+            Write(KeepsPerforming(combatant) ?? Line(BeginsAction, combatant), LineKind.Turn);
         }
         combatant.SyncFromBody(this);
         combatant.SaveStartPosition();
@@ -402,6 +410,7 @@ public sealed partial class Battle
         _stickCentred = true;
         if (!combatant.Fleeing)
             RebuildTargets(combatant);
+        Watch?.TurnBegan(combatant);
     }
 
     /// <summary>

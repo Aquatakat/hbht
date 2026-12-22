@@ -1,8 +1,10 @@
 # Combat: the AI (2.5, 2.6)
 
-The enemies' turns in a [battle](combat.md), and Sholeh's: what an enemy chooses, how it walks, why it rests, its morale and its flight. Read from 1.0's code (`0x80056E10`–`0x8005C0C0`, `aiInfo.cpp` and `aiscores.cpp`), and checked against 1.0's own functions run on its RAM and the user's logged battles (roadmap 2.9). Names are in the symbol map, prefixed `EnemyAI.`, `AiScores.` and `ArenaGrid.`. A spell's worth to the AI and what it may cast are [magic](magic.md#the-ais-values)'s.
+The enemies' turns in a [battle](combat.md), and Sholeh's: what an enemy chooses, how it walks, why it rests, its morale and its flight. Read from 1.0's code (`0x80056E10`–`0x8005C0C0`, `aiInfo.cpp` and `aiscores.cpp`), and checked against 1.0's own functions run on its RAM and the user's logged battles (roadmap 2.9). This is what Battle AI: Original plays; Enhanced changes how they walk ([combat-paths](combat-paths.md)) and what they choose ([combat-minds](combat-minds.md)), and keeps the morale and flight here. Names are in the symbol map, prefixed `EnemyAI.`, `AiScores.` and `ArenaGrid.`. A spell's worth to the AI and what it may cast are [magic](magic.md#the-ais-values)'s.
 
 The numbers below are 1.0's, which the base plugin's AI record holds ([below](#the-ai-record)): the port reads them from there.
+
+How often it fails to act, for whom and why, and how a change to it is measured, is [battle balance](battle-balance.md).
 
 ## The record
 
@@ -120,6 +122,7 @@ What the AI plays by is a plugin record, `aidyn:ai/0` for 1.0's (`AiRecord`, val
 
 - **The styles stay code**: what cells they try, how they sort, when they want the other weapon. The style table at `0x800E0B80` holds function pointers, so there's nothing in the ROM to read, and a new style is code. The record's `styles.table` picks one of the eleven named styles by weapon, spells, cleverness and near-and-far; an entity's `combat.style` names one outright, and `combat.restyle` swaps the table's (the bosses' 9 and 10 for the caster styles, so a boss without spells fights as anyone). The flank's geometry, the rest and stuck timers and the path's 144 cells are code too.
 - **Morale rows** add in whole numbers, so their order doesn't matter. Their sum is taken as a signed byte before the bounds in a combatant's check, and not in a reserve's, as 1.0's are. `own` marks the rows a combatant's own check counts but the leader's, worked out for it, doesn't. `CheckDue` (a weakness or a spell shook it since its morale was last worked out, which clears it) can only call a check, not be a row's condition. `EnemiesHalfOrFewer` (the check) and `EnemiesUnderHalf` (the term) are where 1.0's check and term part.
+- **`mind` is the port's**, optional, and read only under Enhanced ([combat-minds](combat-minds.md#the-levers)); the importer writes none.
 - **Arms are the AI's**, not each entity's: an entity's own choice is which weapon is in which slot; `arms` lists the slots tried to wield and the spare.
 
 `CombatAiTests` holds the imported record to the core's tests' hand-made copy (`AiData`).

@@ -62,6 +62,17 @@ public sealed partial class BattleComposer
     /// <summary>The tick <see cref="_log"/> was written on, and the line written latest of those played, with its portrait and tick.</summary>
     private int _logTick;
     private (int Seq, string Text, RecordId? Portrait, int Tick)? _newestLog;
+
+    /// <summary>
+    /// The drawn tick up to which a turn held back keeps its line (<see cref="StartEarlyPacing.LineLeast"/>), and the lines of turns
+    /// beginning and held back that wait for it. Anything that happens takes the box at once, and a line it cut short comes back after.
+    /// </summary>
+    private int _logKept;
+    private (LogLine Line, RecordId? Portrait, int Tick)? _heldLine;
+
+    /// <summary>Whether the line of a turn beginning would wait now for a turn held back's.</summary>
+    internal bool LogKept => _drawn < _logKept;
+    private readonly List<(LogLine Line, RecordId? Portrait, int Tick)> _logWaiting = [];
     private DrawnAction? _cameraFrom;
     private int _cameraLeft;
     private int _leadTick;
@@ -438,6 +449,9 @@ public sealed partial class BattleComposer
         _stamp++;
         Frame = drawn;
         (_log, _logPortrait) = (drawn.Gui.Log, drawn.Gui.LogPortrait);
+        _logKept = 0;
+        _heldLine = null;
+        _logWaiting.Clear();
         _search = null;
         var last = _actions.Last;
         for (var i = _unscheduled; i < _actions.Actions.Count; i++)
@@ -1090,7 +1104,10 @@ public sealed partial class BattleComposer
                     if (cue is LogLine line)
                     {
                         var portrait = item.Tick >= _actions.Kept && item.Tick <= _actions.Last ? _actions[item.Tick].Gui.LogPortrait ?? _logPortrait : _logPortrait;
-                        (_log, _logPortrait, _logTick) = (line.Text, portrait, item.Tick);
+                        if (_drawn < _logKept && line.Kind != LineKind.Event)
+                            _logWaiting.Add((line, portrait, item.Tick));
+                        else
+                            Put(line, portrait, item.Tick);
                         if (_newestLog is not { } newestLine || item.Seq > newestLine.Seq)
                             _newestLog = (item.Seq, line.Text, portrait, item.Tick);
                     }
@@ -1107,8 +1124,32 @@ public sealed partial class BattleComposer
         // An older line drawn after a newer one (an enemy's, from an action drawing on behind the player's turn opened early) stands
         // while what wrote it draws; then the newest is back, with its portrait. It stood on through the player's turn, the box beside
         // an enemy's portrait rather than Sholeh's.
-        if (_newestLog is { } latest && _logTick < latest.Tick && !DrawingNow().Any(a => a.First <= _logTick))
+        // A turn held back keeps its line a moment past its action's end, but never into the player's own turn.
+        if (_drawn < _logKept && _waits() && DrawingNow().All(a => a == Live))
+        {
+            _logKept = 0;
+            _heldLine = null;
+            _logWaiting.Clear();
+        }
+        if (_drawn >= _logKept && _logWaiting.Count > 0)
+        {
+            var next = _logWaiting.FindIndex(w => w.Line.Kind == LineKind.Held);
+            var (line, portrait, tick) = _logWaiting[next < 0 ? ^1 : next];
+            _logWaiting.RemoveRange(0, next < 0 ? _logWaiting.Count : next + 1);
+            Put(line, portrait, tick);
+        }
+        if (_newestLog is { } latest && _drawn >= _logKept && _logTick < latest.Tick && !DrawingNow().Any(a => a.First <= _logTick))
             (_log, _logPortrait, _logTick) = (latest.Text, latest.Portrait, latest.Tick);
+
+        void Put(LogLine line, RecordId? portrait, int tick)
+        {
+            (_log, _logPortrait, _logTick) = (line.Text, portrait, tick);
+            _logWaiting.RemoveAll(w => w.Line.Kind != LineKind.Held);
+            if (_heldLine is { } cut && _drawn < _logKept && line.Kind == LineKind.Event)
+                _logWaiting.Insert(0, cut);
+            _heldLine = line.Kind == LineKind.Held ? (line, portrait, tick) : null;
+            _logKept = _heldLine is not null || _logWaiting.Count > 0 ? _drawn + Pacing.LineLeast : 0;
+        }
 
         var newest = Newest();
         var lead = _actions[newest is null ? _actions.Last : Own(newest)];

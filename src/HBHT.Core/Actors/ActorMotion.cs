@@ -105,6 +105,12 @@ public sealed class ActorMotion : IActorMotion
     public Vector3 Root =>
         _actor.StateAt(Machine.State) is { } state && _clips.Clip(state.Animation)?.Root is { } root ? root[Math.Min(Machine.Clock - 1, root.Count - 1)] : Vector3.Zero;
 
+    /// <summary>How far the root still moves forward to the end of the state it's in, if nothing cuts it short.</summary>
+    internal float RootLeft =>
+        _actor.StateAt(Machine.State) is { } state && _clips.Clip(state.Animation)?.Root is { Count: > 0 } root
+            ? root[Math.Min(StateLength, root.Count) - 1].Z - Root.Z
+            : 0;
+
     /// <summary>
     /// One tick toward <paramref name="request"/>, returning how far the root moved forward, along the model's +Z
     /// (<c>Borg7Header.unk2c</c>).

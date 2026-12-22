@@ -404,6 +404,7 @@ public sealed class GameSession
         Battle?.Fx.Turns = settings.SpellAuras;
         Battle?.Pace = settings.Pace;
         Battle?.Turns = settings.CombatTurns;
+        Battle?.AiMode = settings.BattleAi;
         if (Battle is { } battle)
         {
             battle.CombatCamera.Style = settings.Camera;
@@ -976,9 +977,7 @@ public sealed class GameSession
         var battle = Battle = drawing.Battle;
         battle.Fx.Turns = _settings.SpellAuras;
         battle.Searches = Searches;
-        battle.Pace = _settings.Pace;
-        battle.Movement = _settings.Movement;
-        battle.Turns = _settings.CombatTurns;
+        battle.Play(_settings);
         battle.CombatCamera.Style = _settings.Camera;
         battle.CombatCamera.Tuning = _settings.CameraTuning ?? CameraTuning.Default;
         zone.Camera = drawing.Camera;

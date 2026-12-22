@@ -48,6 +48,9 @@ public sealed record SessionSettings
     /// <summary>How a battle's turns are drawn (<see cref="Battle.Turns"/>): the original's, or Start Early.</summary>
     public CombatTurns CombatTurns { get; init; }
 
+    /// <summary>How a battle's AI plays (<see cref="Battle.AiMode"/>): by the original's rules, or the enhanced ones.</summary>
+    public BattleAi BattleAi { get; init; }
+
     /// <summary>A battle's camera (<see cref="CombatCamera.Style"/>): the original's, or the enhanced one.</summary>
     public CameraStyle Camera { get; init; }
 
@@ -92,6 +95,7 @@ public sealed record SessionSettings
         Movement = settings.Movement,
         SpellAuras = settings.SpellAuras,
         CombatTurns = settings.CombatTurns,
+        BattleAi = settings.BattleAi,
         Camera = settings.CombatCamera,
         DialogueCamera = settings.TrekCamera,
         TrekCamera = settings.TrekCamera,

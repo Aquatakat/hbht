@@ -367,7 +367,7 @@ public sealed partial class Battle
         if (nudge)
             body.Sphere.Position = OnFloor(body.Sphere.Position, look.Radius);
         body.Heading = Directions[direction];
-        body.GiveUpTicks = 30;
+        body.GiveUpTicks = OriginalGiveUpTicks;
         body.StaysWhenStalled = true;
         var flags = CombatantFlags.Active | (hostile ? CombatantFlags.Hostile | CombatantFlags.FromEnemyList : 0);
         var combatant = new Combatant(slot, sheet, look, body, flags)
