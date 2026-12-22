@@ -52,7 +52,9 @@ public sealed record Plugin(string Directory, PluginManifest Manifest)
     /// <summary>Reads a folder's <c>plugin.json</c>. One that can't be read, or whose ID isn't one, throws what's wrong with it, without the file's name.</summary>
     public static Plugin Open(string directory)
     {
-        var manifest = JsonSerializer.Deserialize<PluginManifest>(PluginJson.ReadFile(Path.Combine(directory, PluginManifest.FileName)).Span, PluginJson.Options)
+        var text = PluginJson.ReadFile(Path.Combine(directory, PluginManifest.FileName));
+        PluginJson.CheckText(text);
+        var manifest = JsonSerializer.Deserialize<PluginManifest>(text.Span, PluginJson.Options)
             ?? throw new InvalidDataException("It holds nothing.");
         if (!RecordId.TryParse($"{manifest.Id}:flag/0", out _))
             throw new InvalidDataException($"\"{manifest.Id}\" isn't a valid plugin ID ([a-z0-9_]+).");

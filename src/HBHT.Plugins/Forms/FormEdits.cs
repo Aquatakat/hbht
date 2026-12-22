@@ -173,7 +173,8 @@ public static class FormEdits
     {
         var parent = path.Parent ?? throw new ModEditException("A record is changed a field at a time.");
         var holder = Typed(record, type, parent);
-        if (FieldText.Same(path.In(record), value))
+        // 7 over 7.0 isn't, as the game may refuse the one and not the other.
+        if (RecordJson.Identical(path.In(record), value))
             return;
         if (holder.Kind == FieldKind.Object)
         {

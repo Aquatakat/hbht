@@ -1,11 +1,14 @@
+using System.Buffers;
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Numerics;
 using System.Reflection;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using System.Text.Unicode;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins;
@@ -81,6 +84,44 @@ public static class PluginJson
 
     internal static ReadOnlyMemory<byte> WithoutMark(ReadOnlyMemory<byte> bytes) =>
         bytes.Span.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]) ? bytes[3..] : bytes;
+
+    /// <summary>
+    /// Refuses a file's text that parses but has strings in it that can't be read, which would otherwise throw only once something reads one: text that isn't UTF-8,
+    /// wherever it is in the file, and a <c>\u</c> escape that's half of a character. It's a <see cref="JsonException"/> with its line, as for text that doesn't parse.
+    /// </summary>
+    internal static void CheckText(ReadOnlyMemory<byte> file)
+    {
+        var text = WithoutMark(file).Span;
+        if (LineNotUtf8(text) is { } line)
+            throw new JsonException("A character here isn't UTF-8. In your text editor, save the file as UTF-8.", null, line - 1, null);
+        if (text.IndexOf("\\u"u8) < 0)
+            return;
+        var reader = new Utf8JsonReader(text, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+        while (reader.Read())
+        {
+            if (!reader.ValueIsEscaped)
+                continue;
+            try
+            {
+                _ = reader.GetString();
+            }
+            catch (InvalidOperationException e)
+            {
+                throw new JsonException("A \\u here spells half of a character. Write the character itself.", null, text[..(int)reader.TokenStartIndex].Count((byte)'\n'), null, e);
+            }
+        }
+    }
+
+    /// <summary>The first line, from 1, of a file's text with something in it that isn't UTF-8, or null for none, as in all that's been saved as UTF-8.</summary>
+    internal static int? LineNotUtf8(ReadOnlySpan<byte> text)
+    {
+        if (Utf8.IsValid(text))
+            return null;
+        var at = 0;
+        while (Rune.DecodeFromUtf8(text[at..], out _, out var length) == OperationStatus.Done)
+            at += length;
+        return text[..at].Count((byte)'\n') + 1;
+    }
 
     /// <summary>
     /// <see cref="Options"/> that refuse what those overlook: a field the record type lacks, a <c>type</c> discriminator none

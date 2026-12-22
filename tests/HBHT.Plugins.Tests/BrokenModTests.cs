@@ -67,6 +67,30 @@ public sealed class BrokenModTests : IDisposable
         Assert.Equal(["aidyn:flag/1", "aidyn:flag/2", "mm:flag/c"], set.IdsOf(RecordTypes.Flag).Select(i => i.ToString()));
     }
 
+    /// <summary>
+    /// A file that parses but whose text can't all be read, saved in Windows' old encoding or with half a character spelt out, costs that file and stops the game,
+    /// where it was once found only as something read the string.
+    /// </summary>
+    [Theory]
+    [InlineData("caf\u00E9", "save the file as UTF-8")]
+    [InlineData("\\uD83D!", "half of a character")]
+    [InlineData("ok\", // caf\u00E9\n\"journal\": \"mm:journal/a", "save the file as UTF-8")]
+    public void AFileWhoseTextCantBeReadCostsThatFileAndSaysItsLine(string label, string message)
+    {
+        Installed();
+        _temp.Add("mm", ["aidyn"], ("b.json", """{ "id": "mm:flag/c" }"""));
+        File.WriteAllBytes(Path.Combine(_temp.Root, "mm", "records", "a.json"),
+            System.Text.Encoding.Latin1.GetBytes($"[\r\n  {{ \"id\": \"mm:flag/a\" }},\r\n  {{ \"id\": \"mm:flag/b\", \"label\": \"{label}\" }}\r\n]"));
+        var set = PluginSet.LoadInstalledWithProblems(_temp.Root);
+
+        var problem = Assert.Single(set.LoadProblems);
+        Assert.Equal("mm records/a.json:3", Where(problem));
+        Assert.Contains(message, problem.Message, StringComparison.Ordinal);
+        Assert.Equal(["aidyn:flag/1", "aidyn:flag/2", "mm:flag/c"], set.IdsOf(RecordTypes.Flag).Select(i => i.ToString()));
+        Assert.NotNull(PluginCatalog.Build(set).Find(Id("mm:flag/c")));
+        Assert.Contains("records/a.json:3: ", Assert.Throws<InvalidDataException>(() => PluginSet.LoadInstalledChecked(_temp.Root)).Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("""{ "id": "mm:flg/a" }""", "\"flg\" isn't a record type", "")]
     [InlineData("""{ "id": "mm:flag/A name" }""", "isn't a record ID", "")]

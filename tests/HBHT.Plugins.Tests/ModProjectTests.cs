@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Tests;
@@ -165,6 +166,42 @@ public sealed class ModProjectTests : IDisposable
         Assert.Equal("[\r\n\t{ \"patch\": \"dep:flag/x\", \"label\": \"y\" }\r\n]\r\n", Text("records/flags.json"));
     }
 
+    /// <summary>Details with a field written twice load, by the last of them, but which is meant is the author's to say.</summary>
+    [Fact]
+    public void DetailsWithAFieldWrittenTwiceAreLeftToTheAuthor()
+    {
+        Base();
+        const string twice = """{ "id": "mm", "name": "Old", "name": "Newer", "version": "1" }""";
+        _temp.AddRaw("mm", twice);
+        var mod = ModProject.Open(_temp.Root, "mm");
+        var said = Refused(() => mod.SetManifest(mod.Manifest with { Version = "2" }));
+        Assert.Contains("plugin.json", said, StringComparison.Ordinal);
+        Assert.Contains("'name'", said, StringComparison.Ordinal);
+        Assert.Equal(("1", null), (mod.Manifest.Version, mod.Undoable));
+        Assert.Equal(twice, Text("plugin.json"));
+    }
+
+    /// <summary>A Lua file saved in Windows' old encoding isn't edited, as every accent in it would be lost, but it can be taken out or given another name.</summary>
+    [Fact]
+    public void ALuaFileThatIsntUtf8IsntEdited()
+    {
+        var mod = Open();
+        var lua = Path.Combine(mod.Directory, "lua", "old.lua");
+        var bytes = Encoding.Latin1.GetBytes("-- caf\u00E9\nfunction go() end\n");
+        Directory.CreateDirectory(Path.GetDirectoryName(lua)!);
+        File.WriteAllBytes(lua, bytes);
+        mod.Refresh();
+        var said = Refused(() => mod.SetLua("old.lua", mod.Lua("old.lua") + "x = 1\n"));
+        Assert.Contains("lua/old.lua", said, StringComparison.Ordinal);
+        Assert.Contains("line 1", said, StringComparison.Ordinal);
+        Assert.Contains("save the file as UTF-8", said, StringComparison.Ordinal);
+        Assert.Empty(mod.Unsaved);
+        mod.SetLua("old.lua", null);
+        mod.Undo();
+        Assert.Empty(mod.Unsaved);
+        Assert.Equal(bytes, File.ReadAllBytes(lua));
+    }
+
     // ---- What's refused --------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -232,6 +269,33 @@ public sealed class ModProjectTests : IDisposable
         Assert.Empty(mod.FilesOf(Flames));
         mod.Save();
         Assert.False(File.Exists(Path.Combine(mod.Directory, "records", "spells.json")));
+    }
+
+    /// <summary>
+    /// 7.0 is 7, but it isn't read as a whole number, so where the game wants one the loader refuses it: it's changed to 7 as any other mistake is. Where a fraction
+    /// can go, the two are the same.
+    /// </summary>
+    [Theory]
+    [InlineData("7.0", "7")]
+    [InlineData("7e0", "7")]
+    [InlineData("0.0", null)]
+    [InlineData("10.0", "10")]
+    public void AWholeNumberSpeltAsAFractionCanBePutRight(string spelt, string? right)
+    {
+        var mod = Open(("a.json", $$"""{ "patch": "aidyn:spell/0x0303", "stamina": {{spelt}}, "range": 5 }"""),
+            ("b.json", $$"""{ "id": "mm:spell/s", "name": "S", "stamina": {{spelt}}, "range": 5 }"""),
+            ("c.json", $$"""{ "id": "mm:item/i", "name": "I", "weapon": { "damage": {{spelt}} } }"""));
+        Assert.Contains(PluginSet.LoadInstalledWithProblems(_temp.Root).Validate().Problems, p => p.Record == Flames);
+        // Handed over as it is, it's no change.
+        Assert.False(mod.Set(Flames, mod.GetJson(Flames)!).Changed);
+        // As the form does it.
+        foreach (var id in new[] { Flames, Spell })
+            Assert.True(mod.Change(id, r => FormEdits.Set(r, FieldType.Of(typeof(SpellRecord)), FieldPath.Root.Field("stamina"), right is null ? null : JsonNode.Parse(right))).Changed);
+        Assert.True(mod.Change(Id("mm:item/i"), r => r["weapon"]!["damage"] = JsonNode.Parse(right ?? "0")).Changed);
+        mod.Save();
+        Assert.Equal(right switch { "7" => """{ "patch": "aidyn:spell/0x0303", "stamina": 7, "range": 5 }""", _ => right is null
+            ? """{ "patch": "aidyn:spell/0x0303", "stamina": null, "range": 5 }""" : """{ "patch": "aidyn:spell/0x0303", "range": 5 }""" }, Text("records/a.json"));
+        Assert.DoesNotContain(Loaded().Validate().Problems, p => p.Message.Contains("Int32", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -493,7 +557,9 @@ public sealed class ModProjectTests : IDisposable
         { "a record out", m => m.Remove(A), ["  { \"id\": \"mm:flag/a\", \"label\": \"A\" }, // the first\n", ""] },
         { "the last record out, with one of the blank lines it's between", m => m.Remove(C), [",\n\n  { \"id\": \"mm:flag/c\" }", ""] },
         { "a record more", m => m.Set(Id("mm:flag/d"), Json("{}")), ["\"mm:flag/c\" }", "\"mm:flag/c\" },\n  { \"id\": \"mm:flag/d\" }"] },
-        { "elements in another order, with their comments", m => m.Change(Spell, r => Swap(r["effects"]!.AsArray())), null! },
+        { "elements in another order, with their comments", m => m.Change(Spell, r => Swap(r["effects"]!.AsArray())), [
+            "      // Burns.\n      { \"type\": \"lua\", \"script\": \"mm\", \"handler\": \"x\" }, // now\n      { \"type\": \"lua\", \"script\": \"mm\", \"handler\": \"y\" }\n",
+            "      { \"type\": \"lua\", \"script\": \"mm\", \"handler\": \"y\" },\n      // Burns.\n      { \"type\": \"lua\", \"script\": \"mm\", \"handler\": \"x\" } // now\n"] },
     };
 
     private static JsonObject With(JsonObject o, string field, JsonNode value, string after)
@@ -511,7 +577,7 @@ public sealed class ModProjectTests : IDisposable
 
     [Theory]
     [MemberData(nameof(TextChanges))]
-    public void OnlyTheTextOfWhatChangedIsRewritten(string what, Action<ModProject> change, string[]? replaced)
+    public void OnlyTheTextOfWhatChangedIsRewritten(string what, Action<ModProject> change, string[] replaced)
     {
         Assert.NotEmpty(what);
         foreach (var newLine in new[] { "\n", "\r\n" })
@@ -526,7 +592,7 @@ public sealed class ModProjectTests : IDisposable
                 Assert.Equal(mark.Length > 0, now.StartsWith('\uFEFF'));
                 if (newLine == "\r\n")
                     Assert.DoesNotContain('\n', now.Replace("\r\n", "", StringComparison.Ordinal));
-                if (replaced is null || what == "every element out")
+                if (what == "every element out")
                 {
                     // Not a splice of one place: every comment is still there.
                     foreach (var comment in new[] { "// The quest.", "// Its flags.", "// the first", "/* why */", "// A spell.", "// its name", "// What it costs.", "// the end" })

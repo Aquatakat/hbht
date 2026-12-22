@@ -12,7 +12,7 @@ mod.Remove(RecordId.Parse("mymod:flag/old"));
 mod.Save();
 ```
 
-**The caller hands over the record as it should now be**, and the writer works out what the mod must say for the loader's merge to give that. A refusal is a `ModEditException` worded for the author, and changes nothing. Each edit is checked twice before it's taken: each changed field by the loader's own merge, then the file's new text, read again, for saying what was asked and for every other object's text being what it was.
+**The caller hands over the record as it should now be**, and the writer works out what the mod must say for the loader's merge to give that. A refusal is a `ModEditException` worded for the author, and changes nothing. Each edit is checked twice before it's taken: each changed field by the loader's own merge, then the file's new text, read again, for saying what was asked and for every other object's text being what it was. An edit that fails that is the writer's own mistake, and is refused like any other, saying so (`ModEditException.IsWriters`, which a test doesn't take for a refusal).
 
 ## What an edit is measured against
 
@@ -30,7 +30,7 @@ A record of a plugin the mod doesn't need is refused, saying to add it to the de
 
 `PatchWriter` mirrors `MergePatch`. For the mod's own record, the fields of its definition change. For another's:
 
-- A field that's as it is without the mod leaves the patch, and an empty patch goes. What a record leaves out by its rule (false, 0, an empty list, [plugins](plugins.md#how-records-are-written)) is the same as none, so a box ticked and cleared leaves nothing.
+- A field that's as it is without the mod leaves the patch, and an empty patch goes. What a record leaves out by its rule (false, 0, an empty list, [plugins](plugins.md#how-records-are-written)) is the same as none, so a box ticked and cleared leaves nothing. A number's spelling doesn't count, 1.50 or 1.5, but `7.0` in a whole number's field isn't 7: the loader refuses it, so writing 7 over it is a change that puts it right.
 - An object is patched field by field, but whole where its kind changes.
 - A **keyed list** says each element by its key: a new one whole, a changed one's key and changes, a removed one's key and `$remove`. A new node, map object or state needs a name in the mod's namespace, which the caller gives it (`"mymod:shrine"`), as other fields may name it. A patch can't order a keyed list: the mod's elements come after what's there. Where the caller's order differs and could be seen, such as a shop's stock, `RecordEdit.OrderNotKept` names the list.
 
@@ -71,11 +71,20 @@ These are guesses at what the author would do, and a form can offer `FilesOf` th
 
 `JsonRewriter` makes a file say something else by replacing the bytes of what differs and no others. Comments, spacing, the order of fields, line endings, a byte order mark, trailing commas, the spelling of numbers and every other object, broken ones too, stay. New text is laid out as `mods/sample` is (`JsonLayout`), with the file's own indent and line ending: on one line up to 120 characters, not counting its longest string, which would be as long anywhere. What was that short and outgrows its line, as a conversation that starts as one line of talk, is laid out afresh, unless there's a comment in it.
 
-- **What's taken out takes the comment on its own line with it.** One above it stays, since it may head what follows, as the sample's `// While she waits.` does.
-- An element that moves within the mod's own list keeps the comments inside it.
+**Whose a comment is**, in a list, goes by where it is:
+
+- **An element's own** are the ones inside it, the ones beside it to the end of its line, before its comma or after, and the ones right above it or before it on its line, with no blank line between.
+- **The list's** are the ones on the line that opens it, any above a blank line, and any on lines after the last element. So what heads a whole list, or a part of one, goes on the line of its `[` or has a blank line under it: right above the first element, it's that element's.
+
+By that:
+
+- **An element that moves within the mod's own list takes its comments along**, changed as it moves or not, as long as it can still be told: by being what it was, or by its key. The list's stay. One that has no key and is both moved and changed is a new element, and the old one is taken out.
+- **What's taken out takes the comments beside it and in it.** One above it stays, since it may head what follows, as the sample's `// While she waits.` does. The last element takes the field, and all that's in the list, with it.
 - A file whose last object goes is deleted, unless it has comments left, which stay with an empty list.
 
-**What can't be read is left alone.** A file that doesn't parse is never written, and neither is a record or patch that it seems to hold (`"id"` or `"patch"` with that ID): there would be two once it's put right. An object with a field written twice stays as it is, and its record can't be made elsewhere. A patch the loader refuses stays too, and the writer measures without it, as the loader does; an edit that would make it merge after all is refused, naming its file.
+**What can't be read is left alone.** A file that doesn't parse, or [isn't UTF-8](plugins.md#when-a-mod-is-broken), is never written, and neither is a record or patch that it seems to hold (`"id"` or `"patch"` with that ID): there would be two once it's put right. An object with a field written twice stays as it is, and its record can't be made elsewhere. A patch the loader refuses stays too, and the writer measures without it, as the loader does; an edit that would make it merge after all is refused, naming its file. `SetManifest` refuses a `plugin.json` with a field written twice, which reads but doesn't say which is meant.
+
+**A Lua file that isn't UTF-8** can be renamed, which keeps its bytes, and taken out, but not changed: `Lua` gives its text with each such character lost, to be shown, and writing that back would lose them all. **A Lua file's name** can't differ from another's only by large and small letters, nor be changed only by those until a save has it under some other name, as Windows has one file for both.
 
 ## Saving and undoing
 
@@ -96,4 +105,4 @@ A new mod isn't on disk until it's saved. `Create` refuses an ID that isn't `[a-
 
 ## Tests
 
-`ModProjectTests` has a case for each rule here, `ModWatchTests` for when files have come to rest, and `ModChangesTests` for what a mod changes. In Rom.Tests, `ModProjectSampleTests` makes `mods/sample` from an empty folder by handing over its records, and changes one value in each of its files. `ModProjectFuzzTests` makes random edits to real records of every type, saves them over each other, puts an author's comments and second patches in between, loads each save and compares it with what was asked for; run it longer with `HBHT_FUZZ=1500` after changing anything here.
+`ModProjectTests` has a case for each rule here, `ModWatchTests` for when files have come to rest, and `ModChangesTests` for what a mod changes. In Rom.Tests, `ModProjectSampleTests` makes `mods/sample` from an empty folder by handing over its records, and changes one value in each of its files. `ModProjectFuzzTests` makes random edits to real records of every type, saves them over each other, puts an author's comments and second patches in between, loads each save and compares it with what was asked for; run it longer with `HBHT_FUZZ=1500` after changing anything here. `CommentFuzzTests` moves, changes, adds and takes out the elements of lists laid out every way with comments all over them, and reads off the text whose each is, before and after; `HBHT_FUZZ=12000` takes it to the rarer layouts.

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Editing;
 
@@ -16,8 +17,8 @@ internal static class RecordJson
 
     /// <summary>
     /// Whether two values of a record's field read alike: a field's null, and what a record leaves out by its rule (false, 0, an empty list,
-    /// docs/systems/plugins.md#how-records-are-written), is the same as none, and so are two spellings of a number. A keyed list's order counts
-    /// only where <paramref name="ordered"/>, as a patch can't change it.
+    /// docs/systems/plugins.md#how-records-are-written), is the same as none, and so are two spellings of a number, but for a whole number's as a fraction
+    /// (<see cref="IsAmiss"/>). A keyed list's order counts only where <paramref name="ordered"/>, as a patch can't change it.
     /// </summary>
     public static bool SameField(Type? holder, string field, JsonNode? a, JsonNode? b, bool ordered = false) =>
         Field(holder, field, a, ordered) == Field(holder, field, b, ordered);
@@ -25,7 +26,10 @@ internal static class RecordJson
     /// <summary>Whether two values of a declared type read alike (<see cref="SameField"/>).</summary>
     public static bool Same(JsonNode? a, JsonNode? b, Type? type, bool ordered = false) => Canon(a, type, ordered) == Canon(b, type, ordered);
 
-    /// <summary>Whether two values say exactly the same, a field's null apart from no field, as it is in a patch. Spacing, the order of fields and a number's spelling don't count.</summary>
+    /// <summary>
+    /// Whether two values say exactly the same, a field's null apart from no field, as it is in a patch. Spacing, the order of fields and a number's spelling don't count, but
+    /// 7.0 isn't 7, as without a type there's no telling whether it's read as a whole number.
+    /// </summary>
     public static bool Identical(JsonNode? a, JsonNode? b) => Exact(a) == Exact(b);
 
     /// <summary>The text two values that read alike share.</summary>
@@ -78,7 +82,7 @@ internal static class RecordJson
                 text.Append('}');
                 break;
             case JsonArray a:
-                var element = type is null ? null : RecordSchema.ElementType(type);
+                var element = type is null ? null : type == typeof(Rgba) ? typeof(int) : RecordSchema.ElementType(type);
                 IEnumerable<JsonNode?> elements = keyed is null || ordered ? a : a.OrderBy(keyed.KeyOf, StringComparer.Ordinal);
                 text.Append('[');
                 foreach (var e in elements)
@@ -89,13 +93,22 @@ internal static class RecordJson
                 text.Append(']');
                 break;
             case JsonValue v when v.GetValueKind() == JsonValueKind.Number:
-                text.Append(Number(v.ToJsonString()));
+                var spelt = v.ToJsonString();
+                text.Append(Number(spelt));
+                if (nulls ? IsFraction(spelt) : IsAmiss(type, spelt))
+                    text.Append(".0");
                 break;
             default:
                 text.Append(node.ToJsonString());
                 break;
         }
     }
+
+    /// <summary>Whether a number is spelt as a fraction, 7.0 or 7e0, where the type is a whole one. Its reader refuses that, so it isn't the 7 it looks like, but a mistake to put right.</summary>
+    private static bool IsAmiss(Type? type, string spelt) => IsFraction(spelt) && type is not null && (Nullable.GetUnderlyingType(type) ?? type) is { IsEnum: false } of
+        && Type.GetTypeCode(of) is >= TypeCode.SByte and <= TypeCode.UInt64;
+
+    private static bool IsFraction(string spelt) => spelt.AsSpan().ContainsAny('.', 'e', 'E');
 
     // One spelling of a number: 7, 7.0 and 70e-1 are 7.
     private static string Number(string spelt)
@@ -115,7 +128,8 @@ internal static class RecordJson
             null => true,
             JsonArray a => a.Count == 0,
             JsonObject o => o.Count == 0,
-            JsonValue v => v.GetValueKind() == JsonValueKind.False || v.GetValueKind() == JsonValueKind.Number && Number(v.ToJsonString()) == "0",
+            JsonValue v => v.GetValueKind() == JsonValueKind.False
+                || v.GetValueKind() == JsonValueKind.Number && v.ToJsonString() is var spelt && Number(spelt) == "0" && !IsAmiss(RecordSchema.Find(type, field)?.Type, spelt),
             _ => false,
         };
         return none && LeftOut.GetOrAdd(type, static t =>
@@ -144,6 +158,10 @@ internal static class RecordJson
 
     // The fields that name an object of a file or a list, where it has one.
     private static readonly string[] Keys = ["id", "patch", "index", "key", "portal"];
+
+    /// <summary>Whether two values are objects with one key, so that they're one element, however it's changed.</summary>
+    public static bool HaveOneKey(JsonNode? a, JsonNode? b) =>
+        a is JsonObject x && b is JsonObject y && Keys.FirstOrDefault(k => x.ContainsKey(k) || y.ContainsKey(k)) is { } key && x[key] is not null && Identical(x[key], y[key]);
 
     private static double Share(JsonObject x, JsonObject y) =>
         x.Count == 0 || y.Count == 0 ? 0 : (double)x.Count(f => y.TryGetPropertyValue(f.Key, out var other) && Identical(f.Value, other)) / Math.Max(x.Count, y.Count);

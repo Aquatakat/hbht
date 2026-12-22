@@ -175,7 +175,7 @@ public sealed partial class ModProject
         }
         catch (System.Text.Json.JsonException e)
         {
-            throw new ModEditException($"The mod can't be read again, as its {PluginManifest.FileName} can't be: {e.Message}", e);
+            throw new ModEditException($"The mod can't be read again, as its {PluginManifest.FileName} can't be: {PluginSet.ReasonAndLine(e)}", e);
         }
         throw new ModEditException($"The mod can't be read again, as its {PluginManifest.FileName} is gone or is another mod's.");
     }

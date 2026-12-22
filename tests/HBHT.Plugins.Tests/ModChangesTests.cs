@@ -173,9 +173,11 @@ public sealed class ModChangesTests : IDisposable
     {
         // A change said in two places is one, and the last says it.
         var mod = Open(("a.json", """
-            [{ "patch": "aidyn:flag/1", "label": "one" }, { "patch": "aidyn:spell/0x0303", "stamina": 5 }, { "patch": "aidyn:spell/0x0303", "stamina": 6, "range": 4.0 }]
+            [{ "patch": "aidyn:flag/1", "label": "one" }, { "patch": "aidyn:spell/0x0303", "stamina": 5 }, { "patch": "aidyn:spell/0x0303", "stamina": 6, "range": 4 },
+             { "patch": "aidyn:chunk/0/I08", "objects": [{ "index": 0, "radius": 1.0 }] }]
             """));
-        Assert.Equal([(Id("aidyn:flag/1"), 0), (Flames, 1)], ModChanges.Of(mod).Select(c => (c.Id, c.Fields.Count)));
+        // However a number is spelt where a fraction can go. Where only a whole one can, 4.0 is a mistake, and so a change.
+        Assert.Equal([(Chunk, 0), (Id("aidyn:flag/1"), 0), (Flames, 1)], ModChanges.Of(mod).Select(c => (c.Id, c.Fields.Count)));
         Assert.Equal(["stamina Changed: 10 → 6"], Lines(mod, Flames));
     }
 

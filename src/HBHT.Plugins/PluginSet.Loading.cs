@@ -335,7 +335,7 @@ public sealed partial class PluginSet
 
     /// <summary>
     /// The objects of a record file, each with its place in the file's array, or null where the file is one object. What can't be read is
-    /// reported and left out: the file for a syntax error, or one object for a field written in it twice.
+    /// reported and left out: the file for a syntax error or text that isn't UTF-8, or one object for a field written in it twice.
     /// </summary>
     private List<(JsonObject Object, int? Index)> ReadObjects(RecordFile file)
     {
@@ -357,6 +357,15 @@ public sealed partial class PluginSet
         catch (Exception e) when (IsUnreadable(e))
         {
             Problem($"The file can't be read: {Reason(e)}", null);
+            return objects;
+        }
+        try
+        {
+            PluginJson.CheckText(json);
+        }
+        catch (JsonException e)
+        {
+            Unreadable(e);
             return objects;
         }
         JsonNode? root;
@@ -381,6 +390,12 @@ public sealed partial class PluginSet
         }
         return objects;
 
+        void Unreadable(JsonException e)
+        {
+            Problem($"The file can't be read: {Reason(e)}", LineOf(e));
+            _lost.AddText(Encoding.UTF8.GetString(json.Span));
+        }
+
         void ReadOneByOne(JsonException refused)
         {
             JsonDocument document;
@@ -390,8 +405,7 @@ public sealed partial class PluginSet
             }
             catch (JsonException)
             {
-                Problem($"The file can't be read: {Reason(refused)}", LineOf(refused));
-                _lost.AddText(Encoding.UTF8.GetString(json.Span));
+                Unreadable(refused);
                 return;
             }
             using (document)
@@ -586,4 +600,7 @@ public sealed partial class PluginSet
 
     /// <summary>What went wrong reading a file, without the place, which a problem has of its own.</summary>
     private static string Reason(Exception e) => e is JsonException ? TrimMessage(e.Message) : e.Message;
+
+    /// <summary>What went wrong reading a file and on which line, for a message that has nowhere else to say it.</summary>
+    internal static string ReasonAndLine(Exception e) => LineOf(e) is { } line ? $"line {line}: {Reason(e)}" : Reason(e);
 }
