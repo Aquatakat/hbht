@@ -49,6 +49,54 @@ public sealed record MakeOffer(string What, string Start, Func<string, string> K
 {
     /// <summary>Whether it can be a copy of the one that's chosen.</summary>
     public bool Copies { get; init; } = true;
+
+    /// <summary>What becomes of what's typed.</summary>
+    public MakeTyped Typed { get; init; } = MakeTyped.Name;
+
+    /// <summary>What the button that makes one does, in words.</summary>
+    public string Says(bool copy)
+    {
+        var what = $"Makes {FieldWords.A(What)}{Typed switch
+        {
+            MakeTyped.Name => " called what's typed above",
+            MakeTyped.Text => " that says what's typed above",
+            MakeTyped.File => ", with the function in it that's named here, if one is",
+            _ => "",
+        }}{(copy ? ", as a copy of the one chosen in the list" : "")}, and puts it here{(copy ? "" : " (Ctrl+Enter)")}.";
+        return Typed == MakeTyped.Nothing ? $"{what} It has no name, so it's told by its ID alone, and what's typed above isn't kept." : what;
+    }
+
+    /// <summary>What there is to say where nothing that's there is what's typed.</summary>
+    public string Missing => Typed switch
+    {
+        MakeTyped.Text => $"Nothing says that. Ctrl+Enter makes {FieldWords.A(What)} that does.",
+        MakeTyped.Nothing => $"Nothing is called that. Ctrl+Enter makes {FieldWords.A(What)}, by the ID below.",
+        _ => $"Nothing is called that. Ctrl+Enter makes {FieldWords.A(What)}.",
+    };
+
+    /// <summary>Where the ID's from, for its tooltip.</summary>
+    public string KeySays => Typed switch
+    {
+        MakeTyped.Name => "The rest of the new record's ID, made from the name typed above until you change it. It can't change later.",
+        MakeTyped.File => "The new file's name, as typed above until you change it.",
+        _ => "The rest of the new record's ID, made from that of the record it's for until you change it. It can't change later.",
+    };
+}
+
+/// <summary>What becomes of what's typed in a <see cref="PickList"/> as something's made from it.</summary>
+public enum MakeTyped
+{
+    /// <summary>It's what the new one is called.</summary>
+    Name,
+
+    /// <summary>It's what the new one says, as it has no name.</summary>
+    Text,
+
+    /// <summary>Nothing, as the new one has nowhere for words, so there needn't be any.</summary>
+    Nothing,
+
+    /// <summary>It's a file's name, and one is made up where there's nothing typed.</summary>
+    File,
 }
 
 /// <summary>
@@ -83,13 +131,15 @@ public partial class PickList : PopupPanel
     private readonly Label _count = new() { Modulate = Dim, ClipText = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
     private readonly HBoxContainer _making = new();
     private readonly Label _start = new() { Modulate = Dim };
-    private readonly LineEdit _key = new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, TooltipText = "The rest of the new record's ID, made from the name typed above until you change it. It can't change later." };
+    private readonly LineEdit _key = new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
     private readonly Button _make = new(), _copy = new();
     private readonly Func<RecordId, Texture2D?> _pictures;
     private readonly PickOffer _offer;
     private readonly HBoxContainer _middle = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
     private ModelView? _model;
     private int _asked;
+    // How large the pictures of the last one were made, for the next.
+    private static int _pictureSize = PictureSizes.Default;
     private string _keyMade = "";
     private bool _done;
     private int _picked;
@@ -110,13 +160,16 @@ public partial class PickList : PopupPanel
         if (offer.IsPictures)
         {
             _rows.Visible = false;
-            _middle.AddChild(_grid = new PictureGrid { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None, Drags = false });
+            _middle.AddChild(_grid = new PictureGrid { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None, Drags = false, PictureSize = _pictureSize });
             // A click picks, as on a row.
             _grid.Picked += (_, _) => Callable.From(PickChosen).CallDeferred();
+            _grid.Sized += size => _pictureSize = size;
         }
         _middle.AddChild(_picture);
         body.AddChild(_middle);
         var foot = new HBoxContainer();
+        if (_grid is not null)
+            foot.AddChild(new PictureSizer(_grid));
         foot.AddChild(_count);
         if (offer.Cleared is { } cleared)
         {
@@ -135,9 +188,10 @@ public partial class PickList : PopupPanel
         {
             _start.Text = make.Start;
             _make.Text = $"New {make.What}";
-            _make.TooltipText = $"Makes {FieldWords.A(make.What)} called what's typed above, and puts it here (Ctrl+Enter).";
+            _make.TooltipText = Wrapped(make.Says(false));
+            _key.TooltipText = make.KeySays;
             _copy.Text = "Copy it";
-            _copy.TooltipText = $"Makes {FieldWords.A(make.What)} called what's typed, as a copy of the one chosen in the list, and puts it here.";
+            _copy.TooltipText = Wrapped(make.Says(true));
             _make.Pressed += () => Make(false);
             _copy.Pressed += () => Make(true);
             _key.TextSubmitted += _ => Make(false);
@@ -236,7 +290,7 @@ public partial class PickList : PopupPanel
         }
         if (First is { } first && (_search.Text.Length > 0 || _offer.Current is null))
             Choose(first);
-        _count.Text = items.Count == 0 ? _search.Text.Trim().Length == 0 ? "There are none to pick." : _offer.Make is { } made ? $"Nothing is called that. Ctrl+Enter makes {FieldWords.A(made.What)}." : "Nothing is called that."
+        _count.Text = items.Count == 0 ? _search.Text.Trim().Length == 0 ? "There are none to pick." : _offer.Make is { } made ? made.Missing : "Nothing is called that."
             : found > items.Count ? $"The first {items.Count:N0} of {found:N0}. Type more to find others." : $"{items.Count:N0}";
         _count.Modulate = items.Count == 0 ? Nothing : Dim;
         if (_offer.Make is { } make)
@@ -281,7 +335,7 @@ public partial class PickList : PopupPanel
         return null;
     }
 
-    private void ShowMaking() => _make.Disabled = _copy.Disabled = _search.Text.Trim().Length == 0;
+    private void ShowMaking() => _make.Disabled = _copy.Disabled = _offer.Make?.Typed is MakeTyped.Name or MakeTyped.Text && _search.Text.Trim().Length == 0;
 
     /// <summary>A long text with its lines broken, as a tooltip doesn't by itself.</summary>
     public static string Wrapped(string text, int width = 90)

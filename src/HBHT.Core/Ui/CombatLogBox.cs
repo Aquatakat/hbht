@@ -1,4 +1,5 @@
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;

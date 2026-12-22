@@ -1,5 +1,6 @@
 using System.Numerics;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;
@@ -12,8 +13,7 @@ namespace HBHT.Core.Ui;
 public static class Compass
 {
     /// <summary>The letters, images rather than text. The decomp's names for them are wrong.</summary>
-    public static readonly RecordId North = MenuImages.Image(0x0018), South = MenuImages.Image(0x0019), West = MenuImages.Image(0x001A),
-        East = MenuImages.Image(0x0017);
+    public static readonly RecordId North = MenuImages.CompassNorth, South = MenuImages.CompassSouth, West = MenuImages.CompassWest, East = MenuImages.CompassEast;
 
     /// <summary>The centre, (271, 199), which the letters' centres circle 25 pixels out.</summary>
     public const float CentreX = 271, CentreY = 199, Radius = 25;

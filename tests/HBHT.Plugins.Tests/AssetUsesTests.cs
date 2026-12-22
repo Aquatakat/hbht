@@ -59,6 +59,19 @@ public sealed class AssetUsesTests : IDisposable
     [InlineData("texture/0x0041", "effect of Light")]
     public void WhatAnAssetIsIsWhatHasIt(string id, string line) => Assert.Equal(line, Said(id));
 
+    /// <summary>An image that no record names is what the game's own code draws it as, or nothing's.</summary>
+    [Fact]
+    public void AnImageTheCodeDrawsIsWhatTheCodeSays()
+    {
+        Assert.Equal("scroll-up arrow", Said("image/0x38D0"));
+        Assert.True(_uses[Id("aidyn:image/0x38D0")].Has("menu arrow"));
+        Assert.True(_uses[Id("aidyn:image/0x38D0")].Is("Arrow"));
+        Assert.False(_uses[Id("aidyn:image/0x38D0")].Is("row"));
+        Assert.Equal("nothing uses it", Said("image/0x0043"));
+        Assert.True(_uses[Id("aidyn:image/0x0043")].Has("unused"));
+        Assert.False(_uses[Id("aidyn:image/0x0043")].Has("menu"));
+    }
+
     [Fact]
     public void ItsFoundByAnythingThatHasIt()
     {

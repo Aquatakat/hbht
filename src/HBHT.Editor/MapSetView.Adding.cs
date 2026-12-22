@@ -280,13 +280,7 @@ public partial class MapSetView
         }, id => picked(RecordId.Parse(id)))
         {
             IsPictures = isModels && types.All(AssetUses.IsFor),
-            Make = makes is null ? null : new MakeOffer(FieldWords.TypeName(makes), $"{mod.Id}:{makes}/", name => RecordNames.KeyFor(session.Plugins, mod.Id, makes, name), (name, id, from) =>
-            {
-                if (RecordId.TryParse($"{mod.Id}:{makes}/{id}", out var made, out var error))
-                    picked(new LinkPick(made, name, from is not null && RecordId.TryParse(from, out var original) && original.Type == makes ? original : null));
-                else
-                    Said?.Invoke(id.Length == 0 ? "A new record needs an ID, of letters and digits." : $"{id} can't be a record's ID: {error}");
-            }),
+            Make = makes is null ? null : RecordPicks.MakeOf(session, mod.Id, makes, _set!.Id, picked, why => Said?.Invoke(why)),
         }, _add, typed, isModels);
     }
 

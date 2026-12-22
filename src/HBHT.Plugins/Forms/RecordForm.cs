@@ -30,7 +30,7 @@ public sealed record FormField(FieldPath Path, JsonNode? Value, string Name, str
 public sealed record FormMark(ChangeKind Kind, JsonNode? Beneath, bool IsWithin = false);
 
 /// <summary>A record picked for a link: one there is, or one to make in the same step.</summary>
-/// <param name="Name">What the new one is called, or null for a record there is.</param>
+/// <param name="Name">What the new one is called, or says where it has no name (<see cref="RecordNames.WordsOf"/>), or null for a record there is.</param>
 /// <param name="From">What the new one is a copy of, or null to start it with as little as it can have.</param>
 public readonly record struct LinkPick(RecordId Id, string? Name = null, RecordId? From = null)
 {

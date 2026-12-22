@@ -2,6 +2,7 @@ using HBHT.Core.Characters;
 using HBHT.Core.Items;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 using HBHT.Rom.Rig;
 using CharacterParty = HBHT.Core.Characters.Party;

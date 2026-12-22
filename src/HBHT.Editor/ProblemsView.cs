@@ -1,12 +1,13 @@
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
 using Godot;
 
 namespace HBHT.Editor;
 
 /// <summary>
 /// Everything wrong with the mods, as far as they've been checked (<see cref="SessionCheck"/>): each problem's plugin, file and line, record and
-/// message, what loading left out first. Activating one opens its record, if it has one, at the field.
+/// message, what loading left out first. What's only worth a look (<see cref="ModNotes"/>) is after them, dimmed. Activating one opens its record, if it has one, at the field.
 /// </summary>
 public partial class ProblemsView : VBoxContainer
 {
@@ -22,6 +23,7 @@ public partial class ProblemsView : VBoxContainer
     private readonly Label _following = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private SessionCheck? _shown, _now;
     private IReadOnlyList<(RecordId File, int Line, string Message)> _shownLua = [], _lua = [];
+    private IReadOnlyList<ModNote> _shownNotes = [], _notes = [];
 
     public ProblemsView()
     {
@@ -52,22 +54,24 @@ public partial class ProblemsView : VBoxContainer
     /// <summary>A problem was double-clicked: its record, or the object of a chunk's that it's in, and the field's setter path in the record, where that's known.</summary>
     public event Action<RecordId, string?>? Opened;
 
-    /// <summary>Shows what's known of the problems, once it's in sight, and what's wrong in the mod's Lua, which the game finds only as that runs.</summary>
-    public void Show(SessionCheck? check, IReadOnlyList<(RecordId File, int Line, string Message)> lua)
+    /// <summary>Shows what's known of the problems, once it's in sight, and what's wrong in the mod's Lua, which the game finds only as that runs, and what's worth a look.</summary>
+    public void Show(SessionCheck? check, IReadOnlyList<(RecordId File, int Line, string Message)> lua, IReadOnlyList<ModNote> notes)
     {
-        (_now, _lua) = (check, lua);
+        (_now, _lua, _notes) = (check, lua, notes);
         CatchUp();
     }
 
     private void CatchUp()
     {
-        if (_now == _shown && _lua == _shownLua || !IsVisibleInTree())
+        if (_now == _shown && _lua == _shownLua && _notes == _shownNotes || !IsVisibleInTree())
             return;
         var check = _shown = _now;
-        _shownLua = _lua;
+        (_shownLua, _shownNotes) = (_lua, _notes);
         var report = check?.Report;
         var inLua = _lua.Count == 0 ? "" : $"{_lua.Count:N0} {(_lua.Count == 1 ? "mistake" : "mistakes")} in the mod's Lua, which the game may find only as that runs.";
-        _check.Text = check is null ? "" : $"{(check.IsClean && _lua.Count > 0 ? "" : $"{check}. ")}{inLua}{(check.IsWhole ? "" : $" {check.Left:N0} records are still to be checked.")}";
+        string[] said = check is null ? [] : [check.IsClean && _lua.Count > 0 ? "" : $"{check}.", inLua, check.IsWhole ? "" : $"{check.Left:N0} records are still to be checked.",
+            _notes.Count == 0 ? "" : $"{_notes.Count:N0} {(_notes.Count == 1 ? "thing is" : "things are")} worth a look, though the game starts with {(_notes.Count == 1 ? "it" : "them")}."];
+        _check.Text = string.Join(' ', said.Where(s => s.Length > 0));
         _problems.Clear();
         _following.Text = report?.DescribeFollowing() ?? "";
         _following.Visible = _following.Text.Length > 0;
@@ -103,6 +107,21 @@ public partial class ProblemsView : VBoxContainer
             row.SetAutowrapMode(3, TextServer.AutowrapMode.WordSmart);
             row.SetMetadata(0, file.ToString());
             row.SetMetadata(1, line.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        foreach (var note in _notes)
+        {
+            var row = _problems.CreateItem(root);
+            string[] cells = ["", "", note.Record.ToString(), $"{note.Path}: {note.Says}"];
+            for (var c = 0; c < cells.Length; c++)
+            {
+                row.SetText(c, cells[c]);
+                row.SetTooltipText(c, c == 3 ? PickList.Wrapped($"Worth a look, though the game starts with it. {note.Says}") : cells[c]);
+                row.SetCustomColor(c, new Color(1, 1, 1, 0.6f));
+            }
+            row.SetText(0, "worth a look");
+            row.SetAutowrapMode(3, TextServer.AutowrapMode.WordSmart);
+            row.SetMetadata(0, note.Record.ToString());
+            row.SetMetadata(1, note.Path);
         }
     }
 

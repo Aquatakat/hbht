@@ -1,5 +1,6 @@
 using HBHT.Core.Ui;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 using Godot;
 
@@ -716,12 +717,12 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
     {
         var icons = new List<(RecordId, int)>();
         var x = IconsAt.X;
-        if (MenuImages.AspectIcon(member.Rules, member.Aspect) is { } aspect)
+        if (member.Rules.AspectIcon(member.Aspect) is { } aspect)
         {
             icons.Add((aspect, x));
             x += _ui.Size(aspect).X + 2;
         }
-        if (MenuImages.SchoolIcon(member.Rules, member.School) is { } school)
+        if (member.Rules.SchoolIcon(member.School) is { } school)
             icons.Add((school, x));
         return icons;
     }

@@ -67,21 +67,60 @@ public static class LuaEdits
     /// <summary>A file's path as it's typed, <c>bounty</c>, <c>quests/bounty.lua</c>, as one an op can name.</summary>
     public static string PathOf(string typed)
     {
-        var path = typed.Trim().Replace('\\', '/').Replace(' ', '_');
-        path = path.StartsWith(LuaFiles.Folder + "/", StringComparison.OrdinalIgnoreCase) ? path[(LuaFiles.Folder.Length + 1)..] : path;
-        path = path.EndsWith(".lua", StringComparison.OrdinalIgnoreCase) ? path[..^4] + ".lua" : path + ".lua";
+        var path = Spelt(typed);
         return LuaFiles.IsPath(path) ? path : throw new ModEditException(typed.Trim().Length == 0 ? "Give the file a name." : $"{path} can't be a Lua file's name: it has letters, digits, _ and -, and / for folders.");
     }
 
+    private static string Spelt(string typed)
+    {
+        var path = typed.Trim().Replace('\\', '/').Replace(' ', '_');
+        path = path.StartsWith(LuaFiles.Folder + "/", StringComparison.OrdinalIgnoreCase) ? path[(LuaFiles.Folder.Length + 1)..] : path;
+        return path.EndsWith(".lua", StringComparison.OrdinalIgnoreCase) ? path[..^4] + ".lua" : path + ".lua";
+    }
+
+    /// <summary>The path of a new file, by what's typed or with nothing typed by the record it's for (<see cref="FileNamedFor"/>), with a number where there's one by that already. Empty for what no name can be made of.</summary>
+    public static string PathFor(ModSession session, string typed, RecordId of)
+    {
+        var path = typed.Trim().Length == 0 ? FileNamedFor(of) : Spelt(typed);
+        if (!LuaFiles.IsPath(path))
+            path = ModSession.IdFor(typed) is { Length: > 0 } plain ? $"{plain}.lua" : "";
+        var free = path;
+        for (var n = 2; free.Length > 0 && IsTaken(session, free); n++)
+            free = $"{path[..^4]}_{n}.lua";
+        return free;
+    }
+
+    private static bool IsTaken(ModSession session, string path) => session.Catalog.Find(FileOf(session, path)) is not null || Mod(session).Files.Contains($"{LuaFiles.Folder}/{path}", StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The ID of a file of the mod's, there or not, by its path.</summary>
     public static RecordId FileOf(ModSession session, string path) => LuaFiles.IdOf($"{Mod(session).Id}:{path}") ?? throw new ModEditException($"{path} can't be a Lua file's name.");
+
+    private const string Bare = $"-- A trigger or a conversation calls the functions here, by a \"Call Lua\" that names this file and one of them.{NewLine}";
+
+    /// <summary>
+    /// Makes a file for an op to call, in a step with the op that names it: with the function the op names in it, as <see cref="MakeHandler"/> makes one, or where it names none yet, nothing but a word on
+    /// what it's for.
+    /// </summary>
+    /// <param name="op">Where the op is in the form's record.</param>
+    public static RecordId MakeFor(RecordForm form, FieldPath op, string path)
+    {
+        var file = Free(form.Session, path);
+        if ((op.In(form.Json) as JsonObject)?["handler"]?.ToString() is { Length: > 0 } handler)
+            return MakeHandler(form, op, handler, path);
+        form.Session.Edit($"Add {path}", mod =>
+        {
+            mod.Change(form.Record, record => (op.In(record) as JsonObject ?? throw new ModEditException($"There's no op at {op}."))["file"] = LuaFiles.NameOf(file));
+            mod.SetLua(path, Bare);
+        });
+        return file;
+    }
 
     /// <summary>Makes a file, with nothing in it but a word on what it's for, or as a copy of another.</summary>
     public static RecordId Make(ModSession session, string path, RecordId? from = null)
     {
         var file = Free(session, path);
         var source = from is { } copied ? session.Plugins.Lua.SourceOf(copied) ?? throw new ModEditException($"There's no {copied}.")
-            : $"-- A trigger or a conversation calls the functions here, by a \"Call Lua\" that names this file and one of them.{NewLine}";
+            : Bare;
         session.Edit($"Add {path}", mod => mod.SetLua(path, source));
         return file;
     }
@@ -89,7 +128,7 @@ public static class LuaEdits
     private static RecordId Free(ModSession session, string path)
     {
         var file = FileOf(session, path);
-        return session.Catalog.Find(file) is null && !Mod(session).Files.Contains($"{LuaFiles.Folder}/{path}", StringComparer.OrdinalIgnoreCase) ? file : throw new ModEditException($"There's already a {path}.");
+        return IsTaken(session, path) ? throw new ModEditException($"There's already a {path}.") : file;
     }
 
     /// <summary>Gives a file another name or folder, and has every op that names it name that.</summary>
@@ -157,7 +196,6 @@ public static class LuaEdits
 
     /// <summary>The file a record's handlers go in with no other say: <c>bounty.lua</c> for <c>sample:trigger/bounty</c>.</summary>
     public static string FileNamedFor(RecordId record) => $"{(record.Namespace == RecordId.BaseNamespace ? $"{record.Type}_" : "")}{record.Key.Split('/', ':')[^1]}.lua";
-
 
     private static LuaCaller Json(ModSession session, RecordId record, FieldPath op) => LuaCaller.In(session.Plugins, record).FirstOrDefault(c => c.Op.Equals(op)) ?? throw new ModEditException($"There's no call of Lua at {op}.");
 

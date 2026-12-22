@@ -101,6 +101,7 @@ internal static partial class ModDialogs
             start.Text = $"{mod}:{Type()}/";
             if (copied?.Type != Type())
                 copied = null;
+            name.PlaceholderText = RecordNames.WordsOf(Type()) switch { null => "It has no name, so this only makes its ID", "text" => "What it says", _ => "Maren's Bow" };
             from.Text = copied is { } c ? $"A copy of {RecordNames.Of(session.Catalog, c)}" : "Nothing but what it needs";
             if (key.Text == made)
                 key.Text = made = RecordNames.KeyFor(session.Plugins, mod, Type(), name.Text);

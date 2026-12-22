@@ -2,6 +2,7 @@ using HBHT.Core.Combat;
 using HBHT.Core.Items;
 using HBHT.Core.Characters;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;
@@ -52,7 +53,7 @@ public sealed class CombatMenu
     public static readonly Rgba PulseFrom = new(100, 100, 100, 100);
 
     /// <summary>A potion's icon (a flask). A skill's action shows its own, or its skill's (the Healer's red cross, the Troubadour's lute).</summary>
-    public static readonly RecordId PotionIcon = MenuImages.Image(0x35E5);
+    public static readonly RecordId PotionIcon = MenuImages.Potion;
 
     /// <summary>The scroll arrows, up and down, 5 × 8.</summary>
     public static readonly RecordId UpArrow = MenuImages.ScrollUp, DownArrow = MenuImages.ScrollDown;

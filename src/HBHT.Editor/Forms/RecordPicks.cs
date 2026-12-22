@@ -1,4 +1,5 @@
 using HBHT.Plugins;
+using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 using Godot;
@@ -61,15 +62,20 @@ internal sealed class RecordPicks(Func<RecordForm> form, Func<RecordId, Texture2
             Current = string.IsNullOrEmpty(current) ? null : current,
             Cleared = cleared,
             Left = left,
-            Make = makes is null || session.Mod is not { } mod ? null : new MakeOffer(FieldWords.TypeName(makes), $"{mod.Id}:{makes}/", name => RecordNames.KeyFor(session.Plugins, mod.Id, makes, name), (name, id, from) =>
-            {
-                if (RecordId.TryParse($"{mod.Id}:{makes}/{id}", out var made, out var error))
-                    picked(new LinkPick(made, name, from is not null && RecordId.TryParse(from, out var original) && original.Type == makes ? original : null));
-                else
-                    said(id.Length == 0 ? "A new record needs an ID, of letters and digits." : $"{id} can't be a record's ID: {error}");
-            }),
+            Make = makes is null || session.Mod is not { } mod ? null : MakeOf(session, mod.Id, makes, near, picked, said),
         }, under, typed, isModels);
     }
+
+    /// <summary>How a list for a link makes a record of a type.</summary>
+    /// <param name="of">What it's made for, which has the link and gives its ID to one with no name of its own (<see cref="RecordNames.KeyFor(PluginCatalog, string, string, string, RecordId)"/>).</param>
+    internal static MakeOffer MakeOf(ModSession session, string mod, string type, RecordId of, Action<LinkPick> picked, Action<string> said) =>
+        new(FieldWords.TypeName(type), $"{mod}:{type}/", typed => RecordNames.KeyFor(session.Catalog, mod, type, typed, of), (typed, id, from) =>
+        {
+            if (RecordId.TryParse($"{mod}:{type}/{id}", out var made, out var error))
+                picked(new LinkPick(made, typed, from is not null && RecordId.TryParse(from, out var original) && original.Type == type ? original : null));
+            else
+                said(id.Length == 0 ? "A new record needs an ID, of letters and digits." : $"{id} can't be a record's ID: {error}");
+        }) { Typed = RecordNames.WordsOf(type) switch { null => MakeTyped.Nothing, "text" => MakeTyped.Text, _ => MakeTyped.Name } };
 
     /// <summary>
     /// Opens a list to pick from under a control, once whatever led to it is over: the list before it going away, or the click. Where it was opened from has the keys again once it's gone.

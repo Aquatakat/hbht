@@ -2,6 +2,7 @@ using HBHT.Core.Characters;
 using HBHT.Core.Events;
 using HBHT.Core.Rng;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 
 namespace HBHT.Core.Ui;
 
@@ -48,7 +49,7 @@ public sealed class TrainingMenu : IPartyWindow
         Skills = Layout.List<SkillRow>([.. trainer.SkillsOffered.Select(s => new SkillRow(s, party.Shown!.Rules[s].Name,
             s.IsSkill ? party.Shown.Rules[s].Icon : null, trainer.Skills.Base(s), trainer.Skills.Modified(s) - trainer.Skills.Base(s)))]);
         Spells = Layout.List<SpellRow>([.. trainer.Spells.Select(s => new SpellRow(new LearnedSpell(s.Spell, s.Level),
-            MenuImages.AspectIcon(party.Shown!.Rules, s.Spell.NeedsAspect), MenuImages.SchoolIcon(party.Shown!.Rules, s.Spell.School), s.Spell.Icon))]);
+            party.Shown!.Rules.AspectIcon(s.Spell.NeedsAspect), party.Shown!.Rules.SchoolIcon(s.Spell.School), s.Spell.Icon))]);
         Party.ShowList(PartyList.Skills);
         Follow();
     }

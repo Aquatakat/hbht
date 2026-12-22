@@ -228,7 +228,7 @@ public static class MenuDetailsBuilder
 
     private static void AspectLine(List<DetailLine> lines, RecordId? aspect, MenuText text, Character? wearer)
     {
-        if (wearer is not null && MenuImages.AspectIcon(wearer.Rules, aspect) is { } icon)
+        if (wearer is not null && wearer.Rules.AspectIcon(aspect) is { } icon)
             lines.Add(new DetailLine([new DetailText(text[MenuText.Aspect], TextColor)], [new DetailImage(icon)]));
     }
 

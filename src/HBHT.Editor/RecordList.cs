@@ -26,7 +26,8 @@ public partial class RecordList : VBoxContainer
     };
     private readonly PictureGrid _grid;
     private readonly Button _look = new() { FocusMode = FocusModeEnum.None, Visible = false };
-    private readonly Label _count = new() { HorizontalAlignment = HorizontalAlignment.Right, Modulate = new Color(1, 1, 1, 0.6f), ClipText = true };
+    private readonly PictureSizer _sizer;
+    private readonly Label _count = new() { HorizontalAlignment = HorizontalAlignment.Right, SizeFlagsHorizontal = SizeFlags.ExpandFill, Modulate = new Color(1, 1, 1, 0.6f), ClipText = true };
     private readonly Button _new = new() { Text = "New…", TooltipText = "Make a record of the type that's listed (Ctrl+Shift+N). Right-click one in the list to copy it." };
     private readonly Dictionary<RecordId, TreeItem> _rows = [];
     private readonly List<string> _typeNames = [];
@@ -121,7 +122,10 @@ public partial class RecordList : VBoxContainer
             ChoicesChanged?.Invoke();
         };
         AddChild(_grid);
-        AddChild(_count);
+        var foot = new HBoxContainer();
+        foot.AddChild(_sizer = new PictureSizer(_grid));
+        foot.AddChild(_count);
+        AddChild(foot);
         _look.Pressed += () =>
         {
             if (PickedType is not { } type)
@@ -198,7 +202,7 @@ public partial class RecordList : VBoxContainer
         }
     }
 
-    private ListChoices _choices = new([], PictureStudio.Size);
+    private ListChoices _choices = new([], PictureSizes.Default);
 
     /// <summary>Another way of showing a list was chosen.</summary>
     public event Action? ChoicesChanged;
@@ -269,9 +273,9 @@ public partial class RecordList : VBoxContainer
         _count.Text = "";
         var type = PickedType;
         _look.Visible = type is not null && AssetUses.IsFor(type);
-        (_look.Icon, _look.TooltipText) = IsGrid ? (Icons.Rows, "List them as rows. Ctrl and the wheel make the pictures larger and smaller.") : (Icons.Pictures, "List them as pictures.");
+        (_look.Icon, _look.TooltipText) = IsGrid ? (Icons.Rows, "List them as rows.") : (Icons.Pictures, "List them as pictures.");
         var search = _search.Text.Trim();
-        (_grid.Visible, _list.Visible) = (IsGrid, !IsGrid);
+        (_grid.Visible, _sizer.Visible, _list.Visible) = (IsGrid, IsGrid, !IsGrid);
         if (_catalog is null)
         {
             _grid.Show([]);
@@ -359,7 +363,7 @@ public partial class RecordList : VBoxContainer
             if (entry.Id.Type != type || !Matches(entry, search))
                 continue;
             var use = _uses?[entry.Id] ?? AssetUse.None;
-            cells.Add((new PictureCell(entry.Id, entry.Id.ShortName, use), search.Length > 0 && (use.What.Contains(search, StringComparison.OrdinalIgnoreCase) || entry.Id.Key.Contains(search, StringComparison.OrdinalIgnoreCase))));
+            cells.Add((new PictureCell(entry.Id, entry.Id.ShortName, use), search.Length > 0 && (use.Is(search) || entry.Id.Key.Contains(search, StringComparison.OrdinalIgnoreCase))));
         }
         IReadOnlyList<PictureCell> all = [.. cells.Where(c => c.IsIt).Concat(cells.Where(c => !c.IsIt)).Select(c => c.Cell)];
         _shown.Clear();
@@ -440,7 +444,7 @@ public partial class RecordList : VBoxContainer
         || entry.Summary.Contains(search, StringComparison.OrdinalIgnoreCase)
         || (entry.Borg is { } borg && borg.ToString(CultureInfo.InvariantCulture).StartsWith(search, StringComparison.Ordinal))
         // Among all types, only those that are it: a camp has hundreds of things in it.
-        || AssetUses.IsFor(entry.Id.Type) && _uses?[entry.Id] is { } use && (PickedType is null ? use.What.Contains(search, StringComparison.OrdinalIgnoreCase) : use.Has(search));
+        || AssetUses.IsFor(entry.Id.Type) && _uses?[entry.Id] is { } use && (PickedType is null ? use.Is(search) : use.Has(search));
 
     /// <summary>Brings the list up to the catalog after an edit: only the lines that changed are touched, so it stays where it's scrolled to.</summary>
     public void Follow(PluginCatalog catalog, SessionChange change)

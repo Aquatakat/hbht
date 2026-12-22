@@ -52,6 +52,28 @@ public sealed class PicturesTests : IDisposable
         Assert.Null(ModelPicture.Of(catalog, Id("aidyn:flag/1")));
     }
 
+    /// <summary>The large ones are drawn only for a grid of those, and kept beside the small, which keep the names they've had.</summary>
+    [Fact]
+    public void ALargePictureIsKeptBesideTheSmall()
+    {
+        var what = ModelPicture.Of(Session().Catalog, Id("aidyn:scene/0x0022"))!;
+        var scene = File.ReadAllBytes(what.File);
+        Assert.Equal(32, what.Key(scene, null).Length);
+        Assert.Equal($"{what.Key(scene, null)}_256", what.Key(scene, null, PictureSizes.Had(192, isModel: true)));
+        Assert.Equal([128, 128, 128, 256, 256], PictureSizes.Shown.Select(s => PictureSizes.Had(s, isModel: true)));
+        Assert.Equal(PictureSizes.Shown, PictureSizes.Shown.Select(s => PictureSizes.Had(s, isModel: false)));
+    }
+
+    [Fact]
+    public void ThePicturesGoLargerAndSmallerAndStopAtTheEnds()
+    {
+        Assert.Contains(PictureSizes.Default, PictureSizes.Shown);
+        Assert.Equal((192, 96), (PictureSizes.Next(128, larger: true), PictureSizes.Next(128, larger: false)));
+        Assert.Equal((256, 64), (PictureSizes.Next(256, larger: true), PictureSizes.Next(64, larger: false)));
+        // As a size that was kept may be none of them, or absent.
+        Assert.Equal((64, 192, 256), (PictureSizes.Nearest(0), PictureSizes.Nearest(200), PictureSizes.Nearest(999)));
+    }
+
     [Fact]
     public void AnEditMakesAnotherPictureOnlyOfWhatItChanged()
     {

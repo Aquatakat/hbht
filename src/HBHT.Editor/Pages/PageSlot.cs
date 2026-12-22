@@ -1,4 +1,5 @@
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 
 namespace HBHT.Editor;
 
@@ -31,7 +32,7 @@ public sealed record PageSlot(string Title, string Option, Func<EditorState, Rec
         new("Preview", "preview", PreviewKinds.For),
         new("Fields", "fields", (_, id) => id.Type switch { RecordTypes.Entity => EntityPage, RecordTypes.Shop => ShopPage, _ => FieldsPage }),
         new("JSON", "json", (_, _) => JsonPage),
-        new("Used by", "used-by", (_, _) => UsedByPage, (state, id) => state.Catalog.ReferencesTo(id).Select(r => r.From).Distinct().Count()),
+        new("Used by", "used-by", (_, _) => UsedByPage, (state, id) => state.Catalog.ReferencesTo(id).Select(r => r.From).Distinct().Count() + (MenuImages.Of(id) is null ? 0 : 1)),
         new("Atlas", "atlas", (_, _) => AtlasPage, (state, id) => state.Session.Quests is { } quests ? AtlasView.CountOf(quests, AtlasView.KeysOf(state.Plugins, id)) : 0),
     ];
 }

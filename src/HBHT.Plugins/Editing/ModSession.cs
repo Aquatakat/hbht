@@ -421,7 +421,7 @@ public sealed class ModSession
     /// Makes a record of the mod's, as one step: a copy of another of its type, or one with only what a record of its type can't be without. What other plugins named in what it
     /// copies, a script's nodes say, is named for the mod.
     /// </summary>
-    /// <param name="name">What it's called, for a type whose records have a name or a label.</param>
+    /// <param name="name">What it's called, or for a type with no name, what it says (<see cref="Forms.RecordNames.WordsOf"/>).</param>
     /// <param name="isBare">Whether a script is left with no line, for whoever adds its nodes by number, rather than with a first one to write in.</param>
     public SessionChange Create(RecordId id, RecordId? from = null, string? name = null, bool isBare = false)
     {
@@ -459,8 +459,8 @@ public sealed class ModSession
         }
         json.Remove("id");
         json.Insert(0, "id", id.ToString());
-        if (!string.IsNullOrWhiteSpace(name) && new[] { "name", "label" }.FirstOrDefault(f => RecordSchema.Find(type, f)?.Type == typeof(string)) is { } called)
-            Forms.FormEdits.Set(json, Forms.FieldType.Of(type), Forms.FieldPath.Root.Field(called), name.Trim());
+        if (!string.IsNullOrWhiteSpace(name) && Forms.RecordNames.WordsOf(id.Type) is { } called)
+            Forms.FormEdits.Set(json, Forms.FieldType.Of(type), Forms.FieldPath.Root.Field(called), called == "label" ? name.Trim() : Forms.GameText.Plain(name.Trim()));
         return json;
     }
 

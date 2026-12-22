@@ -1,6 +1,7 @@
 using System.Numerics;
 using HBHT.Core.Combat;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;
@@ -192,10 +193,10 @@ public enum RadarAnchor
 public sealed class CombatGui
 {
     /// <summary>A large frame (28 × 26) and a small one (14 × 13), opaque: a white ring, a black one and grey within.</summary>
-    public static readonly RecordId LargeFrame = MenuImages.Image(0x01C6), SmallFrame = MenuImages.Image(0x01C7);
+    public static readonly RecordId LargeFrame = MenuImages.LargeFrame, SmallFrame = MenuImages.SmallFrame;
 
     /// <summary>The skull over the dead and fled (40 square, sized to the portrait).</summary>
-    public static readonly RecordId SkullImage = MenuImages.Image(0x016D);
+    public static readonly RecordId SkullImage = MenuImages.Skull;
 
     /// <summary>A portrait for an entity without one (<c>Entity.PortraitImage</c>, <c>0x8006C2D4</c>).</summary>
     public static readonly RecordId NoPortrait = MenuImages.NoPortrait;

@@ -139,7 +139,18 @@ public sealed class LuaEditor : FieldEditor
         })
         {
             Current = files ? named : $"{named} {now}",
-            Make = files ? null : new MakeOffer("function", $"in {into}: ", NameFor, (_, name, _) =>
+            Make = files ? new MakeOffer("Lua file", $"{LuaFiles.Folder}/", typed => LuaEdits.PathFor(session, typed, form.Form.Record), (_, path, _) =>
+            {
+                RecordId? made = null;
+                form.Change(op, () => made = LuaEdits.MakeFor(form.Form, op, LuaEdits.PathOf(path)));
+                if (made is not { } file)
+                    return;
+                // On to writing the function, or to saying which it's to be.
+                if (now.Length > 0)
+                    form.OpenAt(file, now);
+                else
+                    form.AskForLua(op);
+            }) { Copies = false, Typed = MakeTyped.File } : new MakeOffer("function", $"in {into}: ", NameFor, (_, name, _) =>
             {
                 RecordId? made = null;
                 form.Change(op, () => made = LuaEdits.MakeHandler(form.Form, op, name, into));

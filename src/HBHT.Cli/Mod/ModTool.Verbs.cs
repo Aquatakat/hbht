@@ -57,9 +57,10 @@ internal sealed partial class ModTool
             names. Nobody has to write the smallest patch, or say again what the mod says already: it's worked out, and goes where the mod has the record, or a new one in --to. All of it is one
             change. A record with "$from": "aidyn:entity/0x022F" starts as a copy of that, and says only what's different. Comments are left out: for those, write the mod's files yourself and run check.
             """, (t, a) => t.Write(a), Edits: true),
-        new("make", "<id> [name] [--from id] [field=value …]", "makes a record, with only what it can't be without or as a copy",
+        new("make", "<id> [name, or what a journal entry says] [--from id] [field=value …]", "makes a record, with only what it can't be without or as a copy",
             """
               mod make sample:flag/asked "Maren asked for her bow"
+              mod make sample:journal/asked "Maren wants her bow back."
               mod make sample:item/marens_bow "Maren's Bow" --from aidyn:item/0x0718 price=900 weapon.range=200
             """, (t, a) => t.Make(a), Edits: true),
         new("set", "<id> <field=value …>", "sets fields, by their paths",

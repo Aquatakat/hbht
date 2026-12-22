@@ -157,7 +157,8 @@ public partial class ModBar : HBoxContainer
     /// <param name="copy">What making a copy of the open record is called, or null for one there's no copying.</param>
     /// <param name="hasTab">Whether there's a tab to do things to.</param>
     /// <param name="lua">How many mistakes there are in the mod's Lua besides.</param>
-    public void Show(ModSession? session, string? remove, string? copy, bool hasTab, int lua = 0)
+    /// <param name="notes">How many things in it are worth a look.</param>
+    public void Show(ModSession? session, string? remove, string? copy, bool hasTab, int lua = 0, int notes = 0)
     {
         var mod = session?.Mod;
         var unsaved = session?.HasUnsaved == true;
@@ -189,6 +190,8 @@ public partial class ModBar : HBoxContainer
         _changes.Text = $"{changed - files:N0} {(changed - files == 1 ? "record" : "records")}{(files == 0 ? "" : files == 1 ? " and a Lua file" : $" and {files:N0} Lua files")} changed";
         var inLua = lua == 0 ? "" : $"{lua:N0} {(lua == 1 ? "mistake" : "mistakes")} in Lua";
         _check.Text = session is null ? "" : lua == 0 ? session.Check.ToString() : session.Check.IsClean ? inLua : $"{session.Check}, {inLua}";
+        if (notes > 0)
+            _check.Text += $", {notes:N0} worth a look";
         _check.Modulate = session?.Check.Report.IsClean == false || lua > 0 ? new Color(1, 0.65f, 0.4f) : new Color(1, 1, 1, 0.7f);
     }
 

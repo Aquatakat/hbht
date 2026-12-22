@@ -1,4 +1,5 @@
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
@@ -164,10 +165,24 @@ public partial class UsedByPage : RecordPage
                 row.SetTooltipText(1, string.Join("\n", paths.Take(40)) + (paths.Count > 40 ? "\n…" : ""));
                 row.SetText(2, showing.Catalog.Find(group.Key)?.Summary ?? "");
             }
+            // What no record has to name says so, so that it isn't taken for something left out.
+            if (MenuImages.Of(showing.Record) is { } drawn)
+                Say(root, "The game's own code", $"Draws it by its ID: {drawn}.");
+            else if (showing.Record.Type == RecordTypes.Image && root.GetChildCount() == 0)
+                Say(root, "Nothing", "Nothing in the game uses it.");
         });
         if (scroll is not null)
             Callable.From(() => scroll.SetDeferred(Godot.Range.PropertyName.Value, at)).CallDeferred();
         return Task.CompletedTask;
+    }
+
+    /// <summary>A row that's no record's, and opens nothing.</summary>
+    private void Say(TreeItem root, string who, string what)
+    {
+        var row = _rows.CreateItem(root);
+        row.SetText(0, who);
+        row.SetMetadata(0, "");
+        row.SetText(2, what);
     }
 }
 

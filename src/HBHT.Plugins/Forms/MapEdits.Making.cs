@@ -65,7 +65,7 @@ public static partial class MapEdits
         var said = script.Name is { } title ? session.Starting(script.Id, script.From, title) : null;
         return Make(session, $"Place {name}", spot.Chunk, make =>
         {
-            var person = make.Add("npc", KeyOfRecord(session.Catalog, who), spot.At, ("radius", 4), ("entity", Text(who)), ("flags", "Walks"), ("script", Text(script.Id)));
+            var person = make.Add("npc", RecordNames.KeyOf(session.Catalog, who), spot.At, ("radius", 4), ("entity", Text(who)), ("flags", "Walks"), ("script", Text(script.Id)));
             var post = make.Add("wanderNode", "post", spot.At, ("wanderRadius", 1), ("scatter", 1), ("wait", 240), ("flags", "Move"));
             make.Link(post, "next", new JsonArray(Text(post)));
             make.Link(person, "home", Text(post));
@@ -79,7 +79,7 @@ public static partial class MapEdits
         var name = BodyOf(session, who);
         if (session.Plugins.TryGet<EntityRecord>(who)?.Sheet is null)
             throw new ModEditException($"{name} has no character sheet, so they can't fight.");
-        var key = KeyOfRecord(session.Catalog, who);
+        var key = RecordNames.KeyOf(session.Catalog, who);
         var beaten = Flag(session, NeedsMod(session), $"{key} beaten", $"Beat the {name} in {RecordNames.Of(session.Catalog, spot.Chunk)}", []);
         return Make(session, $"Place {name}", spot.Chunk, make =>
         {

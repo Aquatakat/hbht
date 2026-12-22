@@ -1,5 +1,6 @@
 using HBHT.Core.Ui;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 using HBHT.Rom.Db;
 using HBHT.Rom.Engine;

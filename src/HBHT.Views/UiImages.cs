@@ -1,5 +1,6 @@
 using HBHT.Core.Ui;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using Godot;
 
 namespace HBHT.Views;
@@ -7,13 +8,6 @@ namespace HBHT.Views;
 /// <summary>UI images from the plugins, as textures, loaded once each.</summary>
 public sealed class UiImages(PluginSet plugins)
 {
-    // The pieces of the original's feathered popups (WidgetChoiceDia::SetImages), as the machine code
-    // loads them: the band, a 1 × 1 white texel of alpha 136, then the gradient above, below, left and
-    // right, and the corners from the top left clockwise. The decomp names three of the gradients wrongly.
-    private static readonly RecordId Band = RecordId.Hex(RecordTypes.Image, 0x01C4);
-    private static readonly RecordId[] Edges = [.. new[] { 0x01C3, 0x01C2, 0x01C0, 0x01C1 }.Select(i => RecordId.Hex(RecordTypes.Image, i))];
-    private static readonly RecordId[] Corners = [.. new[] { 0x01BC, 0x01BD, 0x01BE, 0x01BF }.Select(i => RecordId.Hex(RecordTypes.Image, i))];
-
     private readonly Dictionary<RecordId, Texture2D?> _textures = [];
 
     /// <summary>A UI image, or null if no plugin has it.</summary>
@@ -79,7 +73,7 @@ public sealed class UiImages(PluginSet plugins)
     /// </summary>
     private float[] EdgeRamp()
     {
-        if (Get(Edges[2])?.GetImage() is not { } data)
+        if (Get(MenuImages.PopupEdges[2])?.GetImage() is not { } data)
             return [1];
         data.Convert(Image.Format.Rgba8);
         var full = data.GetPixel(data.GetWidth() - 1, 0).A;
@@ -94,7 +88,7 @@ public sealed class UiImages(PluginSet plugins)
     {
         int Height(RecordId image) => Get(image) is { } t ? t.GetHeight() : 0;
         int Width(RecordId image) => Get(image) is { } t ? t.GetWidth() : 0;
-        return new FeatheredPanel(band, Height(Edges[0]), Height(Edges[1]), Width(Edges[2]), Width(Edges[3]));
+        return new FeatheredPanel(band, Height(MenuImages.PopupEdges[0]), Height(MenuImages.PopupEdges[1]), Width(MenuImages.PopupEdges[2]), Width(MenuImages.PopupEdges[3]));
     }
 
     /// <summary>Draws a feathered panel in black, as the original's popups are drawn, each piece scaled to fit, at an alpha.</summary>
@@ -103,15 +97,15 @@ public sealed class UiImages(PluginSet plugins)
         var tint = new Color(0, 0, 0, alpha);
         var b = panel.Band;
         var (left, top, right, bottom) = ((float)b.Left, (float)b.Top, (float)b.Right, (float)b.Bottom);
-        Piece(Band, new Rect2(left, top, right - left, bottom - top));
-        Piece(Edges[0], new Rect2(left, top - panel.Top, right - left, panel.Top));
-        Piece(Edges[1], new Rect2(left, bottom, right - left, panel.Bottom));
-        Piece(Edges[2], new Rect2(left - panel.Left, top, panel.Left, bottom - top));
-        Piece(Edges[3], new Rect2(right, top, panel.Right, bottom - top));
-        Piece(Corners[0], new Rect2(left - panel.Left, top - panel.Top, panel.Left, panel.Top));
-        Piece(Corners[1], new Rect2(right, top - panel.Top, panel.Right, panel.Top));
-        Piece(Corners[2], new Rect2(right, bottom, panel.Right, panel.Bottom));
-        Piece(Corners[3], new Rect2(left - panel.Left, bottom, panel.Left, panel.Bottom));
+        Piece(MenuImages.PopupBand, new Rect2(left, top, right - left, bottom - top));
+        Piece(MenuImages.PopupEdges[0], new Rect2(left, top - panel.Top, right - left, panel.Top));
+        Piece(MenuImages.PopupEdges[1], new Rect2(left, bottom, right - left, panel.Bottom));
+        Piece(MenuImages.PopupEdges[2], new Rect2(left - panel.Left, top, panel.Left, bottom - top));
+        Piece(MenuImages.PopupEdges[3], new Rect2(right, top, panel.Right, bottom - top));
+        Piece(MenuImages.PopupCorners[0], new Rect2(left - panel.Left, top - panel.Top, panel.Left, panel.Top));
+        Piece(MenuImages.PopupCorners[1], new Rect2(right, top - panel.Top, panel.Right, panel.Top));
+        Piece(MenuImages.PopupCorners[2], new Rect2(right, bottom, panel.Right, panel.Bottom));
+        Piece(MenuImages.PopupCorners[3], new Rect2(left - panel.Left, bottom, panel.Left, panel.Bottom));
 
         void Piece(RecordId image, Rect2 rect)
         {

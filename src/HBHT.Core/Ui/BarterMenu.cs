@@ -3,6 +3,7 @@ using HBHT.Core.Events;
 using HBHT.Core.Items;
 using HBHT.Core.Rng;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;

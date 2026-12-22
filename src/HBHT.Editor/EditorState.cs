@@ -3,6 +3,7 @@ using HBHT.Core.Items;
 using HBHT.Core.Lua;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
 
 namespace HBHT.Editor;
 
@@ -66,6 +67,19 @@ public sealed class EditorState : IDisposable
         }
     }
 
+    /// <summary>What in the mod is worth a look and isn't wrong (<see cref="ModNotes"/>), found again after each change as it's first asked for.</summary>
+    public IReadOnlyList<ModNote> Notes
+    {
+        get
+        {
+            if (_notesOf != Catalog)
+                (_notesOf, _notes) = (Catalog, ModNotes.Of(Session));
+            return _notes;
+        }
+    }
+
+    private PluginCatalog? _notesOf;
+    private IReadOnlyList<ModNote> _notes = [];
     private PluginCatalog? _luaOf;
     private IReadOnlyList<(RecordId File, int Line, string Message)> _lua = [];
 

@@ -101,13 +101,9 @@ public static partial class MapEdits
     /// <summary>What a copy of an object without a name is named for: who it is, or what kind of thing.</summary>
     private static string KeyOfKind(PluginCatalog catalog, JsonObject o)
     {
-        var of = (o["entity"] ?? o["kind"]) is JsonValue v && RecordId.TryParse(v.ToString(), out var id) ? KeyOfRecord(catalog, id) : "";
+        var of = (o["entity"] ?? o["kind"]) is JsonValue v && RecordId.TryParse(v.ToString(), out var id) ? RecordNames.KeyOf(catalog, id) : "";
         return of.Length > 0 ? of : o["type"]?.ToString() == "wanderNode" ? "post" : ModSession.IdFor(MapObjectKinds.Name(o["type"]?.ToString() ?? "object"));
     }
-
-    /// <summary>What an object is named for a record: the record's own key where that's a name, or one made from what it's called.</summary>
-    private static string KeyOfRecord(PluginCatalog catalog, RecordId id) =>
-        ModSession.IdFor(id.Namespace == RecordId.BaseNamespace ? RecordNames.Given(catalog, id) ?? FieldWords.TypeName(id.Type) : id.Key[(id.Key.LastIndexOf('/') + 1)..]);
 
     /// <summary>
     /// Takes out what a copy names in its chunk that isn't there. A wander node leads somewhere, if only back to itself, and only to those copied with it: the ones the original leads to may be a long way
