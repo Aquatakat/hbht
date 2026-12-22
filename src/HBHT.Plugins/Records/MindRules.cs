@@ -71,4 +71,4 @@ public sealed record MindLines(
     string NoRoom = "{name} waits for an opening",
     string Dithers = "{name} hesitates",
     string Regroups = "{name} falls back to regroup",
-    string Bides = "{name} bides its time");
+    string Bides = "{name} watches and waits");

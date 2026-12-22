@@ -68,7 +68,7 @@ A turn held back by choice has a reason (`HeldReason`). Each is told by where th
 | `NoRoom` | its friends are round whoever it's after | waits a step behind them | waits for an opening |
 | `Dithers` | dull, and drawn to two alike | looks from one to the other | hesitates |
 | `Regroups` | far from its friends | goes back toward them, never nearer a foe | falls back to regroup |
-| `Bides` | an archer or caster with no shot it dares | goes where it means to shoot from, or out of the way | bides its time |
+| `Bides` | an archer or caster with no shot it dares | goes where it means to shoot from, or out of the way | watches and waits |
 
 - **The words** are the port's own, since the original has no such turns, and are data: the AI record's `mind.lines`, with `{name}` for its name. They're written as the turn begins, over "begins action", and there's one a turn.
 - **The body** stands a second once it's there, turning to each thing it looks at. Regrouping and waiting for an opening, an actor that has a talking or gesturing animation plays it, for a second and a half at most. The attack requests (7 to 10) aren't used: Start Early reads them as beats.
