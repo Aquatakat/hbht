@@ -259,6 +259,13 @@ public sealed class ScriptPageTests(Na10Import fixture)
         Assert.Equal("André's wife", (string?)fields.Json!["name"]);
         Assert.Contains("no é,", fields.Unshown(fields.At(name)!), StringComparison.Ordinal);
         Assert.Contains(new FormRows(fields).Build(), r => r.Kind == FormRowKind.Note && r.Text!.Contains("no é,", StringComparison.Ordinal));
+        // A label is the editor's, and stays as it's typed.
+        var flag = RecordId.Parse("work:flag/met");
+        session.Create(flag, name: "Met");
+        var (met, label) = (new RecordForm(session, flag), FieldPath.Root.Field("label"));
+        met.Write(label, "Met André’s “wife”");
+        Assert.Equal("Met André’s “wife”", (string?)met.Json!["label"]);
+        Assert.Null(met.Unshown(met.At(label)!));
         // So does a line put in a base conversation, and the rest of that says nothing.
         var talk = new ScriptForm(session, Script(0x0384));
         var said = ScriptForm.PathOf(talk.AddChoice(ScriptGraph.Start, "Café?", null)).Field("text");

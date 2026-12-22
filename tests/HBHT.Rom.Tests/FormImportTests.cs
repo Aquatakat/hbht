@@ -242,7 +242,8 @@ public sealed class FormImportTests(Na10Import fixture, ITestOutputHelper output
             _ => "Words, “quoted”\nand more",
         };
         form.Write(field.Path, text);
-        return ($"write {type.Kind}", field.Path, FieldText.Read(text, type));
+        // In the font's marks, but for a label, which only the editor shows.
+        return ($"write {type.Kind}", field.Path, FieldText.Read(type.Kind == FieldKind.Text && field.Name != "label" ? "Words, \"quoted\"\nand more" : text, type));
     }
 
     /// <summary>How long the biggest records take, for the docs: it fails only where it's far from what a form needs.</summary>

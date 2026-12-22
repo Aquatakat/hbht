@@ -255,7 +255,7 @@ public sealed class RecordForm
     }
 
     /// <summary>What the game leaves out of a text of the mod's (<see cref="GameText.Unshown"/>), or null for none. A label is the editor's, which shows it all.</summary>
-    public string? Unshown(FormField field) => field is { Type: { Kind: FieldKind.Text, Words: null }, Name: not "label", Value: { } value } && IsMods(field.Path)
+    public string? Unshown(FormField field) => field is { Type: { Kind: FieldKind.Text, Words: null }, Value: { } value } && !IsLabel(field.Path) && IsMods(field.Path)
         ? GameText.Unshown(Session.Plugins, FieldText.Of(value, field.Type)) : null;
 
     /// <summary>Whether the mod gave a field its value: in a record of its own, or in what it changes or adds in another's.</summary>
@@ -405,8 +405,15 @@ public sealed class RecordForm
 
     private ElementNames Names => new(Session.Mod!.Id, IsOwn);
 
-    /// <summary>Puts a value in a field, or with none, clears it. An object that was made only for a field to be set in it goes with the last of them.</summary>
-    public SessionChange Set(FieldPath path, JsonNode? value) => Put($"{(value is null ? "Clear" : "Set")} {InWords(path)}", path, value);
+    /// <summary>
+    /// Puts a value in a field, or with none, clears it. An object that was made only for a field to be set in it goes with the last of them. Text is kept in what the game's font has
+    /// (<see cref="GameText.Plain"/>), but for a label.
+    /// </summary>
+    public SessionChange Set(FieldPath path, JsonNode? value) => Put($"{(value is null ? "Clear" : "Set")} {InWords(path)}", path,
+        value is JsonValue said && said.TryGetValue(out string? text) && !IsLabel(path) && FormEdits.TypeOf(Json, Type, path) is { Kind: FieldKind.Text } ? JsonValue.Create(GameText.Plain(text)) : value);
+
+    // The editor's own, which shows any character.
+    private static bool IsLabel(FieldPath path) => !path.IsRoot && path.Name == "label";
 
     private SessionChange Put(string what, FieldPath path, JsonNode? value, LinkPick? link = null)
     {
