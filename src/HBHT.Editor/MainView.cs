@@ -58,6 +58,7 @@ public partial class MainView : Control
         root.AddChild(line);
 
         _bar.Chosen += Choose;
+        GetWindow().FilesDropped += OnFilesDropped;
         _both.Pressed += AskOfBoth;
         _list.Opened += (id, how) => _ = Report(Workspace.Open(id, how));
         _list.NewPressed += (type, from) => NewRecord(type, from);

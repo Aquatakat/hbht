@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
@@ -138,7 +139,7 @@ public partial class MainView
         var conflicts = state.Plugins.Conflicts.Count();
         var lines = new List<string> { $"Loaded {plugins}." };
         if (conflicts > 0)
-            lines.Add($"{conflicts:N0} {(conflicts == 1 ? "field is" : "fields are")} patched by more than one plugin (hbht-cli conflicts lists them).");
+            lines.Add($"{conflicts:N0} {(conflicts == 1 ? "field or asset is" : "fields and assets are")} changed by more than one plugin (hbht-cli conflicts lists them).");
         if (state.Session.Check.Report is { IsClean: false } report)
             lines.Add($"{report.Count:N0} {(report.Count == 1 ? "problem" : "problems")} in the plugins, listed below. The game refuses to load them; the editor shows what it could load.");
         lines.Add("Choose a record in the list, or type an ID such as aidyn:mapset/0 over it and press Enter.");
@@ -293,12 +294,14 @@ public partial class MainView
         var session = _state?.Session;
         var mod = session?.Mod;
         var remove = mod is not null && Workspace.Record is { Type: RecordTypes.Lua } lua ? lua.Namespace == mod.Id && session!.Catalog.Find(lua) is not null ? $"Remove {lua.Key}" : null
+            : mod is not null && Workspace.Record is { } asset && AssetCheck.ExtensionOf(asset.Type) is not null
+            ? session!.ChangeTo(asset) is { Kind: var kind } ? kind == ChangeKind.Added ? $"Remove {asset}" : $"Take out the file for {asset}" : null
             : mod is not null && Workspace.Record is { } id && id.Type != RecordTypes.MapObject && mod.FilesOf(id).Count > 0
             ? id.Namespace == mod.Id ? $"Remove {id}" : $"Take out the changes to {id}" : null;
         var copy = mod is not null && Workspace.Record is { } open && RecordTypes.TryInfo(open.Type) is { Class: not null, Singleton: false } && session!.Plugins.Contains(open) ? $"Copy {PluginCatalog.Truncate(RecordNames.Of(session.Catalog, open), 40)}…" : null;
         if (mod is not null && Workspace.Record is { Type: RecordTypes.Lua } file && session!.Catalog.Find(file) is not null)
             copy = $"Copy {file.Key}…";
-        _bar.Show(session, remove, copy, Workspace.Layout.ActiveTab is not null, _state?.WrongInLua.Count ?? 0, _state?.Notes.Count ?? 0);
+        _bar.Show(session, remove, copy, Workspace.Layout.ActiveTab is not null, _state?.WrongInLua.Count ?? 0, _state?.Notes.Count ?? 0, Workspace.Record is { } shown && TakesFile(shown));
         _bar.ShowPlay(_playedAt is not null, _run is not null);
         _bar.ShowView(Workspace.CanGoBack, Workspace.CanGoForward, _dock.Open);
         if (IsInsideTree())
@@ -357,6 +360,12 @@ public partial class MainView
                 break;
             case ModBar.Command.CopyRecord when Workspace.Record is { } copied:
                 NewRecord(copied.Type, copied);
+                break;
+            case ModBar.Command.BringIn:
+                PickFiles(null);
+                break;
+            case ModBar.Command.ReplaceFile when Workspace.Record is { } replaced && TakesFile(replaced):
+                PickFiles(replaced);
                 break;
             case ModBar.Command.Remove when Workspace.Record is { } current:
                 var callers = session is not null && current.Type == RecordTypes.Lua ? LuaCaller.Of(session.Catalog, current).Count : 0;

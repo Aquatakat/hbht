@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
 using Godot;
@@ -119,11 +120,12 @@ public partial class ChangesView : VBoxContainer
         var own = change.Kind == ChangeKind.Added;
         _words ??= new ValueWords(_session!.Catalog);
         var type = change.Id.Type;
-        var row = Row(root, change.Kind, $"{RecordTab.TitleOf(_session!.Catalog, change.Id)}  ({change.Id})", own ? "" : $"{change.Fields.Count:N0} {(change.Fields.Count == 1 ? "change" : "changes")}",
-            type == RecordTypes.Lua ? "a Lua file of the mod's own" : own ? "a record of the mod's own" : "");
+        var isAsset = AssetCheck.ExtensionOf(type) is not null;
+        var row = Row(root, change.Kind, $"{RecordTab.TitleOf(_session!.Catalog, change.Id)}  ({change.Id})", own || isAsset ? "" : $"{change.Fields.Count:N0} {(change.Fields.Count == 1 ? "change" : "changes")}",
+            type == RecordTypes.Lua ? "a Lua file of the mod's own" : isAsset ? own ? "a file of the mod's own" : "the mod's file in its place" : own ? "a record of the mod's own" : "");
         if (type == RecordTypes.Lua)
             row.SetTooltipText(2, _session.Catalog.Find(change.Id)?.Summary ?? "");
-        if (!own && change.Fields.Count == 0)
+        if (!own && !isAsset && change.Fields.Count == 0)
             row.SetText(2, "a patch that says only what's so without it");
         _about[row] = (change, null);
         row.AddButton(3, Icons.Back, tooltipText: own ? $"Take {change.Id} out of the mod" : $"Take out every change to {change.Id}");
