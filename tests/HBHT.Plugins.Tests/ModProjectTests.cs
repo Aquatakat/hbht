@@ -557,7 +557,9 @@ public sealed class ModProjectTests : IDisposable
         { "a record out", m => m.Remove(A), ["  { \"id\": \"mm:flag/a\", \"label\": \"A\" }, // the first\n", ""] },
         { "the last record out, with one of the blank lines it's between", m => m.Remove(C), [",\n\n  { \"id\": \"mm:flag/c\" }", ""] },
         { "a record more", m => m.Set(Id("mm:flag/d"), Json("{}")), ["\"mm:flag/c\" }", "\"mm:flag/c\" },\n  { \"id\": \"mm:flag/d\" }"] },
-        { "elements in another order, with their comments", m => m.Change(Spell, r => Swap(r["effects"]!.AsArray())), null! },
+        { "elements in another order, with their comments", m => m.Change(Spell, r => Swap(r["effects"]!.AsArray())), [
+            "      // Burns.\n      { \"type\": \"lua\", \"script\": \"mm\", \"handler\": \"x\" }, // now\n      { \"type\": \"lua\", \"script\": \"mm\", \"handler\": \"y\" }\n",
+            "      { \"type\": \"lua\", \"script\": \"mm\", \"handler\": \"y\" },\n      // Burns.\n      { \"type\": \"lua\", \"script\": \"mm\", \"handler\": \"x\" } // now\n"] },
     };
 
     private static JsonObject With(JsonObject o, string field, JsonNode value, string after)
@@ -575,7 +577,7 @@ public sealed class ModProjectTests : IDisposable
 
     [Theory]
     [MemberData(nameof(TextChanges))]
-    public void OnlyTheTextOfWhatChangedIsRewritten(string what, Action<ModProject> change, string[]? replaced)
+    public void OnlyTheTextOfWhatChangedIsRewritten(string what, Action<ModProject> change, string[] replaced)
     {
         Assert.NotEmpty(what);
         foreach (var newLine in new[] { "\n", "\r\n" })
@@ -590,7 +592,7 @@ public sealed class ModProjectTests : IDisposable
                 Assert.Equal(mark.Length > 0, now.StartsWith('\uFEFF'));
                 if (newLine == "\r\n")
                     Assert.DoesNotContain('\n', now.Replace("\r\n", "", StringComparison.Ordinal));
-                if (replaced is null || what == "every element out")
+                if (what == "every element out")
                 {
                     // Not a splice of one place: every comment is still there.
                     foreach (var comment in new[] { "// The quest.", "// Its flags.", "// the first", "/* why */", "// A spell.", "// its name", "// What it costs.", "// the end" })

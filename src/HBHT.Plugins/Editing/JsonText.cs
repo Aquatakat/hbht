@@ -240,8 +240,8 @@ internal sealed class JsonRewriter(byte[] text, JsonStyle style)
     }
 
     /// <summary>A field or element as it's to be: one that's there, or with <paramref name="Old"/> -1, a new one.</summary>
-    /// <param name="Moved">For an element that's elsewhere in the list now, its text, comments and all.</param>
-    internal readonly record struct Planned(int Old, string? Name, JsonNode? Was, JsonNode? Want, string? Moved = null);
+    /// <param name="From">For an element that's elsewhere in the list now, where: it takes its text along, with the comments that are its own.</param>
+    internal readonly record struct Planned(int Old, string? Name, JsonNode? Was, JsonNode? Want, int From = -1);
 
     private List<Planned> Elements(JsonSpan span, JsonArray old, JsonArray want)
     {
@@ -254,27 +254,41 @@ internal sealed class JsonRewriter(byte[] text, JsonStyle style)
             tail++;
         var plan = Enumerable.Range(0, same).Select(i => new Planned(i, null, old[i], want[i])).ToList();
         var (left, right) = (was.Count - same - tail, now.Count - same - tail);
-        var matches = Alignment.Of(left, right, (i, j) => was[same + i] == now[same + j] ? 100 : 49 * RecordJson.Likeness(old[same + i], want[same + j]))
+        // One that's there still, only elsewhere, isn't made into another that's like it, or its comments would be about that.
+        var (before, after) = (Count(was, left), Count(now, right));
+        bool Stays(string element) => before.GetValueOrDefault(element) is > 0 and var n && after.GetValueOrDefault(element) >= n;
+        bool WasThere(string element) => after.GetValueOrDefault(element) is > 0 and var n && before.GetValueOrDefault(element) >= n;
+        var matches = Alignment.Of(left, right, (i, j) => was[same + i] == now[same + j] ? 100
+                : Stays(was[same + i]) || WasThere(now[same + j]) ? 0 : 49 * RecordJson.Likeness(old[same + i], want[same + j]))
             ?? [.. Enumerable.Range(0, Math.Min(left, right)).Select(i => (i, i))];
         var byNew = matches.ToDictionary(m => m.New, m => m.Old);
+        // What's moved, first as it is, then changed too, which only its key can tell.
         var leaving = Enumerable.Range(same, left).Except(byNew.Values.Select(i => same + i)).ToList();
+        var moved = new Dictionary<int, int>();
+        foreach (var isIt in new Func<int, int, bool>[] { (l, j) => was[l] == now[same + j], (l, j) => RecordJson.HaveOneKey(old[l], want[same + j]) })
+        {
+            foreach (var j in Enumerable.Range(0, right).Where(j => !byNew.ContainsKey(j) && !moved.ContainsKey(j)))
+            {
+                if (leaving.FindIndex(l => isIt(l, j)) is >= 0 and var at)
+                {
+                    moved[j] = leaving[at];
+                    leaving.RemoveAt(at);
+                }
+            }
+        }
         for (var j = 0; j < right; j++)
         {
             if (byNew.TryGetValue(j, out var i))
-            {
                 plan.Add(new Planned(same + i, null, old[same + i], want[same + j]));
-                continue;
-            }
-            string? text = null;
-            if (leaving.FindIndex(l => was[l] == now[same + j]) is var moved and >= 0)
-            {
-                text = TextOf(span.Members[leaving[moved]].Value);
-                leaving.RemoveAt(moved);
-            }
-            plan.Add(new Planned(-1, null, null, want[same + j], text));
+            else if (moved.TryGetValue(j, out var from))
+                plan.Add(new Planned(-1, null, old[from], want[same + j], from));
+            else
+                plan.Add(new Planned(-1, null, null, want[same + j]));
         }
         plan.AddRange(Enumerable.Range(0, tail).Reverse().Select(k => new Planned(was.Count - 1 - k, null, old[^(k + 1)], want[^(k + 1)])));
         return plan;
+
+        Dictionary<string, int> Count(List<string> elements, int count) => elements.Skip(same).Take(count).GroupBy(e => e).ToDictionary(g => g.Key, g => g.Count());
     }
 
     private void Whole(JsonSpan span, JsonNode? want, bool inLine)
@@ -285,7 +299,8 @@ internal sealed class JsonRewriter(byte[] text, JsonStyle style)
 
     /// <summary>
     /// Takes out, changes and adds an object's fields or a list's elements, in the order of <paramref name="plan"/>, where those that stay keep
-    /// theirs. A comment on the line of one that's taken out goes with it; one above it stays, as it may be about more.
+    /// theirs. A comment on the line of one that's taken out goes with it; one above it stays, as it may be about more. One that's moved takes both along
+    /// (<see cref="Lead"/>, <see cref="Beside"/>).
     /// </summary>
     private void Members(JsonSpan holder, IReadOnlyList<Planned> plan, JsonNode want, bool inLine)
     {
@@ -313,18 +328,20 @@ internal sealed class JsonRewriter(byte[] text, JsonStyle style)
     {
         var members = holder.Members;
         var kept = plan.Where(p => p.Old >= 0).ToDictionary(p => p.Old);
-        var oneLine = text.AsSpan(holder.Start, holder.End - holder.Start).IndexOfAny((byte)'\n', (byte)'\r') < 0;
+        var oneLine = OnOneLine(holder);
         foreach (var p in kept.Values)
             Value(members[p.Old].Value, p.Was, p.Want, oneLine);
 
         var trailing = members.Count > 0 && Comma(holder, members.Count - 1) >= 0;
         var lastKept = kept.Count == 0 ? -1 : kept.Keys.Max();
+        var moved = plan.Where(p => p.From >= 0).Select(p => p.From).ToHashSet();
         for (var i = 0; i < members.Count; i++)
         {
             if (!kept.ContainsKey(i))
-                Remove(holder, i, tail: i > lastKept);
+                Remove(holder, i, lastKept, moved.Contains(i));
         }
-        if (lastKept >= 0 && lastKept < members.Count - 1 && plan[^1].Old == lastKept && !trailing)
+        // But for a comma on a line of its own, which may be all that has the comments after it on a line of that one's.
+        if (lastKept >= 0 && lastKept < members.Count - 1 && plan[^1].Old == lastKept && !trailing && LinesIn(members[lastKept].End, Comma(holder, lastKept)) == 0)
             Change(Comma(holder, lastKept), Comma(holder, lastKept) + 1, "");
 
         for (var at = 0; at < plan.Count;)
@@ -341,7 +358,6 @@ internal sealed class JsonRewriter(byte[] text, JsonStyle style)
         }
     }
 
-    /// <summary>Makes a file of one object a list of it and another, the object's own text as it was.</summary>
     /// <summary>
     /// Whether what's short enough for its one line no longer will be, as a conversation that starts as one line of talk: it's then laid out over lines, as it would be if it were new. What its
     /// author wrote longer than that on one line stays on it.
@@ -357,6 +373,7 @@ internal sealed class JsonRewriter(byte[] text, JsonStyle style)
             && JsonNode.Parse(written, documentOptions: PluginJson.ModDocumentOptions) is { } was && JsonLayout.Fits(was, Encoding.UTF8.GetString(written), column);
     }
 
+    /// <summary>Makes a file of one object a list of it and another, the object's own text as it was.</summary>
     public void Wrap(JsonSpan root, JsonObject added)
     {
         Change(root.Start, root.Start, "[" + style.NewLine);
@@ -367,11 +384,10 @@ internal sealed class JsonRewriter(byte[] text, JsonStyle style)
     {
         var members = holder.Members;
         var comma = after >= 0 ? Comma(holder, after) : -1;
-        var from = after < 0 ? holder.Start + 1 : comma >= 0 ? comma + 1 : members[after].End;
-        var (lineEnds, end) = LineRest(from, GapEnd(holder, after + 1));
+        var (lineEnds, end) = after >= 0 ? Beside(holder, after) : LineRest(holder.Start + 1, GapEnd(holder, 0));
         var follows = after + 1 < members.Count;
-        // Beside what it follows: on a line of its own where that has one, else on the same line.
-        var ownLine = after < 0 ? lineEnds : follows ? lineEnds : StartsLine(text, members[after].Start);
+        // Beside what it follows: on a line of its own where that has one, or has a comment that would be taken for the new one's, else on the same line.
+        var ownLine = after < 0 || follows ? lineEnds : StartsLine(text, members[after].Start) || Comments(comma >= 0 ? comma + 1 : members[after].End, end).Any(c => comma >= 0 || c.ToLineEnd);
         var model = after >= 0 && StartsLine(text, members[after].Start) ? after : members.FindIndex(m => StartsLine(text, m.Start));
         var indent = model >= 0 ? LineIndent(text, members[model].Start) : LineIndent(text, holder.Start) + (ownLine ? style.Indent : "");
         var siblings = members.Where(m => m.Value.Kind is JsonTokenType.StartObject or JsonTokenType.StartArray).ToList();
@@ -379,8 +395,6 @@ internal sealed class JsonRewriter(byte[] text, JsonStyle style)
 
         string Text(Planned p)
         {
-            if (p.Moved is not null)
-                return p.Moved;
             var name = p.Name is null ? "" : JsonLayout.Name(p.Name) + ": ";
             var line = JsonLayout.OneLine(p.Want);
             if (ownLine ? alike && JsonLayout.Fits(p.Want, line, indent.Length - JsonLayout.Width) : after < 0 || OnOneLine(members[after]))
@@ -389,67 +403,121 @@ internal sealed class JsonRewriter(byte[] text, JsonStyle style)
         }
 
         var put = new StringBuilder();
+        // Whether what's put ends in a comment that takes the rest of its line, and whether it's at the start of a line.
+        var (inComment, atLine) = (false, false);
         for (var i = 0; i < added.Count; i++)
         {
             var separator = i == added.Count - 1 && last && !trailing ? "" : ",";
-            if (ownLine)
-                put.Append(style.NewLine).Append(indent).Append(Text(added[i])).Append(separator);
-            else if (after < 0)
-                put.Append(Text(added[i])).Append(separator.Length > 0 ? ", " : "");
+            var (above, body) = ("", "");
+            if (added[i].From >= 0)
+                (above, body, inComment) = Moved(holder, added[i], separator, ownLine);
             else
-                put.Append(comma < 0 && i == 0 ? ", " : " ").Append(Text(added[i])).Append(separator);
+                (body, inComment) = (Text(added[i]) + separator, false);
+            if (!ownLine && i == 0 && after >= 0 && comma < 0)
+                put.Append(',');
+            // A comment above it is on a line of its own still, as it would be taken for the last one's at the end of that's.
+            if (ownLine || above.AsSpan().ContainsAny('\n', '\r') && !atLine)
+                put.Append(style.NewLine).Append(indent);
+            else if (!atLine && (after >= 0 || i > 0))
+                put.Append(' ');
+            put.Append(above).Append(body);
+            atLine = !ownLine && inComment;
+            if (atLine)
+                put.Append(style.NewLine).Append(indent);
         }
         if (ownLine)
         {
             if (after >= 0 && comma < 0)
                 Change(members[after].End, members[after].End, ",");
+            // What closes the list, on the line of its last element, isn't to join a comment.
+            if (last && inComment && members.Count > 0 && !Beside(holder, members.Count - 1).LineEnds)
+                put.Append(style.NewLine).Append(LineIndent(text, holder.Start));
             if (after < 0 && members.Count == 0)
             {
                 // After the comments in an empty list.
                 end = LineStart(holder.End - 1) is var line && line > end ? NewLineBefore(line) : end;
             }
-            Change(lineEnds ? end : from, lineEnds ? end : from, put.ToString());
+            Change(end, end, put.ToString());
         }
         else if (after < 0)
         {
-            var at = members.Count > 0 ? members[0].Start : holder.End - 1;
-            Change(at, at, put + (members.Count == 0 ? " " : ""));
+            var at = members.Count > 0 ? Lead(holder, 0) : holder.End - 1;
+            Change(at, at, put + (atLine || last && members.Count > 0 ? "" : " "));
         }
         else
         {
-            Change(from, from, put.ToString());
+            Change(end, end, put.ToString());
         }
     }
 
-    private void Remove(JsonSpan holder, int index, bool tail)
+    /// <summary>
+    /// The text of an element that's elsewhere in the list now, changed as it's to be: the comments above it, itself with the comments beside it and the comma, and whether it ends in
+    /// a comment that takes the rest of the line.
+    /// </summary>
+    /// <param name="ownLine">Whether nothing else is to follow on its line. Something may otherwise, which a comment after the comma would be taken to be about.</param>
+    private (string Above, string Body, bool InComment) Moved(JsonSpan holder, Planned p, string separator, bool ownLine)
+    {
+        var member = holder.Members[p.From];
+        var rewriter = new JsonRewriter(text, style);
+        rewriter.Value(member.Value, p.Was, p.Want, OnOneLine(holder));
+        var changed = rewriter.Result();
+        var value = Encoding.UTF8.GetString(changed, member.Start, member.End - member.Start + changed.Length - text.Length);
+
+        var (above, comma, end) = (Lead(holder, p.From), Comma(holder, p.From), Beside(holder, p.From).End);
+        if (comma < 0 || Comments(member.End, comma).Count == 0)
+        {
+            var from = comma < 0 ? member.End : comma + 1;
+            var comments = Comments(from, end);
+            var toLineEnd = comments.Count > 0 && comments[^1].ToLineEnd;
+            var beside = comments.Count == 0 ? "" : Raw(from, comments[^1].End);
+            // A comment that something can follow goes before the comma, where it's about this one whatever does.
+            return (Raw(above, member.Start), toLineEnd || ownLine && comma >= 0 ? value + separator + beside : value + beside + separator, toLineEnd);
+        }
+        // Comments before the comma, which may be on a line of its own.
+        var (first, then) = (Comments(member.End, comma), Comments(comma + 1, end));
+        if (then.Count > 0)
+        {
+            var toLineEnd = then[^1].ToLineEnd;
+            // On a line of its own the comma stays, even where it's the last, as it's all that has the comments after it on a line of this one's. Nothing else is to be on that either.
+            if (LinesIn(member.End, comma) > 0)
+                return (Raw(above, member.Start), value + Raw(member.End, then[^1].End), toLineEnd || !ownLine);
+            var beside = Raw(comma + 1, then[^1].End);
+            return (Raw(above, member.Start), value + Raw(member.End, comma) + (toLineEnd || ownLine ? separator + beside : beside + separator), toLineEnd);
+        }
+        return separator.Length == 0 ? (Raw(above, member.Start), value + Raw(member.End, first[^1].End), first[^1].ToLineEnd)
+            : (Raw(above, member.Start), value + Raw(member.End, comma) + separator, false);
+    }
+
+    /// <summary>Takes a member out, with what's beside it, or where it <paramref name="moves"/>, what's above it too.</summary>
+    /// <param name="lastKept">The last of the members that stays where it is, or -1 for none.</param>
+    private void Remove(JsonSpan holder, int index, int lastKept, bool moves)
     {
         var member = holder.Members[index];
-        var comma = Comma(holder, index);
-        var from = comma >= 0 ? comma + 1 : member.End;
-        var gapEnd = GapEnd(holder, index + 1);
-        var (lineEnds, end) = LineRest(from, gapEnd);
-        if (StartsLine(text, member.Start) && (lineEnds || index == holder.Members.Count - 1))
+        var from = moves ? Lead(holder, index) : member.Start;
+        var isLast = index == holder.Members.Count - 1;
+        var (lineEnds, end) = Beside(holder, index);
+        if (StartsLine(text, from) && (lineEnds || isLast))
         {
-            var start = NewLineBefore(LineStart(member.Start));
-            // What follows can't join a line that ends in a comment.
-            if (!lineEnds && EndsLineComment(holder, index, start))
-                start = member.Start;
+            var start = NewLineBefore(LineStart(from));
+            // What closes the list can't join a line that ends in a comment.
+            if (!lineEnds && Enumerable.Range(lastKept + 1, index - lastKept).Any(i => Comments(GapStart(holder, i), i == index ? start : GapEnd(holder, i)).Any(c => c.ToLineEnd)))
+                start = from;
             // Not two blank lines, nor one before the end, where it stood between them.
             if (lineEnds && IsBlankLine(start) && (IsBlankAfter(end) || NextLineStart(end) is var next && SkipSpaces(next) == holder.End - 1))
                 start = NewLineBefore(LineStart(start));
-            Change(start, lineEnds ? end : from, "");
+            Change(start, end, "");
             return;
         }
-        if (tail)
+        if (index > lastKept)
         {
-            var start = member.Start;
+            var start = from;
             while (start > holder.Start + 1 && text[start - 1] is (byte)' ' or (byte)'\t')
                 start--;
-            Change(start, lineEnds ? end : from, "");
+            Change(start, end, "");
         }
         else
         {
-            Change(member.Start, lineEnds ? end : SkipSpaces(from), "");
+            Change(from, lineEnds ? end : SkipSpaces(end), "");
         }
     }
 
@@ -459,6 +527,63 @@ internal sealed class JsonRewriter(byte[] text, JsonStyle style)
     private static int GapStart(JsonSpan holder, int i) => i == 0 ? holder.Start + 1 : holder.Members[i - 1].End;
 
     private static int GapEnd(JsonSpan holder, int i) => i < holder.Members.Count ? holder.Members[i].Start : holder.End - 1;
+
+    /// <summary>
+    /// Where a member starts with the comments that are about it: those right above it, with no blank line between, or before it on its line. One above a blank line, or on the line that
+    /// opens the list, is about what's there rather than the one member.
+    /// </summary>
+    private int Lead(JsonSpan holder, int member)
+    {
+        var from = member > 0 ? Beside(holder, member - 1).End : LineRest(holder.Start + 1, GapEnd(holder, 0)) is (true, var line) ? line : holder.Start + 1;
+        var start = holder.Members[member].Start;
+        foreach (var comment in Enumerable.Reverse(Comments(from, start)))
+        {
+            if (LinesIn(comment.End, start) > 1)
+                break;
+            start = comment.Start;
+        }
+        return start;
+    }
+
+    /// <summary>
+    /// Where a member ends with its comma and the comments that are about it: those to the end of its line where nothing else is on it, and whether that's so. Before another member on the
+    /// line, a comment after the comma is about that one.
+    /// </summary>
+    private (bool LineEnds, int End) Beside(JsonSpan holder, int member)
+    {
+        var comma = Comma(holder, member);
+        var (from, limit) = (comma >= 0 ? comma + 1 : holder.Members[member].End, GapEnd(holder, member + 1));
+        var (lineEnds, end) = LineRest(from, limit);
+        return lineEnds ? (true, end) : (false, member == holder.Members.Count - 1 && Comments(from, limit) is [.., var comment] ? comment.End : from);
+    }
+
+    /// <summary>The comments between members, from one place to another.</summary>
+    private List<(int Start, int End, bool ToLineEnd)> Comments(int from, int to)
+    {
+        var comments = new List<(int, int, bool)>();
+        for (var at = from; at < to;)
+        {
+            if (text[at] != '/')
+            {
+                at++;
+                continue;
+            }
+            comments.Add((at, CommentEnd(at), text[at + 1] == '/'));
+            at = CommentEnd(at);
+        }
+        return comments;
+    }
+
+    /// <summary>How many lines end between two places.</summary>
+    private int LinesIn(int from, int to)
+    {
+        var lines = 0;
+        for (var at = from; at < to; at = text[at] is (byte)'\n' or (byte)'\r' ? NextLineStart(at) : at + 1)
+            lines += text[at] is (byte)'\n' or (byte)'\r' ? 1 : 0;
+        return lines;
+    }
+
+    private string Raw(int from, int to) => Encoding.UTF8.GetString(text, from, to - from);
 
     /// <summary>The comma after a member, outside any comment, or -1 for none.</summary>
     private int Comma(JsonSpan holder, int member)
@@ -483,19 +608,6 @@ internal sealed class JsonRewriter(byte[] text, JsonStyle style)
         return length < 0 ? text.Length : at + length;
     }
 
-    /// <summary>Whether a comment to the end of its line, before a member, ends at <paramref name="end"/>.</summary>
-    private bool EndsLineComment(JsonSpan holder, int member, int end)
-    {
-        for (var at = GapStart(holder, member); at < end;)
-        {
-            var next = text[at] == '/' ? CommentEnd(at) : at + 1;
-            if (next == end && text[at] == '/' && text[at + 1] == '/')
-                return true;
-            at = next;
-        }
-        return false;
-    }
-
     /// <summary>Whether nothing but comments follows on a line, and then where the line ends.</summary>
     private (bool LineEnds, int End) LineRest(int from, int limit)
     {
@@ -510,9 +622,9 @@ internal sealed class JsonRewriter(byte[] text, JsonStyle style)
         return (false, limit);
     }
 
-    private string TextOf(JsonSpan span) => Encoding.UTF8.GetString(text, span.Start, span.End - span.Start);
+    private bool OnOneLine(JsonMember member) => OnOneLine(member.Value);
 
-    private bool OnOneLine(JsonMember member) => text.AsSpan(member.Start, member.End - member.Start).IndexOfAny((byte)'\n', (byte)'\r') < 0;
+    private bool OnOneLine(JsonSpan span) => text.AsSpan(span.Start, span.End - span.Start).IndexOfAny((byte)'\n', (byte)'\r') < 0;
 
     private int LineStart(int at) => LineStart(text, at);
 
