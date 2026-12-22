@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using HBHT.Cli.Mod;
 using HBHT.Plugins;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Rom.Tests;
@@ -42,7 +43,7 @@ public sealed class CommandPlugins(Na10Import import) : IDisposable
 /// <c>hbht-cli mod</c> (docs/modding-by-command.md) as it's run: its words in, and what it says, what it ends with and the mod's files out. The sample mod is made by it from nothing, its
 /// quest is played, and the map is asked of places known from the sample and the base.
 /// </summary>
-public sealed partial class ModCommandTests(CommandPlugins plugins) : IClassFixture<CommandPlugins>
+public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import import) : IClassFixture<CommandPlugins>
 {
     private static string SampleFolder => Path.Combine(TestRoms.RepoRoot(), "mods", "sample");
 
@@ -118,6 +119,22 @@ public sealed partial class ModCommandTests(CommandPlugins plugins) : IClassFixt
             """, "write", "-m", "notes");
         Assert.Contains("No problems.", said.Said, StringComparison.Ordinal);
         Assert.DoesNotContain("Worth a look", said.Said, StringComparison.Ordinal);
+
+        // A journal entry with no words is worth a look once a flag gives it.
+        Does("make", "notes:journal/met", "-m", "notes");
+        Assert.DoesNotContain("Worth a look", Does("check", "-m", "notes"), StringComparison.Ordinal);
+        Does("make", "notes:flag/met", "Met Maren", "journal=notes:journal/met", "-m", "notes");
+        Assert.Contains("notes:journal/met text: It has no words, so the journal has an empty entry once Met Maren is set: write its text.", Does("check", "-m", "notes"), StringComparison.Ordinal);
+        Does("set", "notes:journal/met", "text=I met Maren.", "-m", "notes");
+        Assert.DoesNotContain("Worth a look", Does("check", "-m", "notes"), StringComparison.Ordinal);
+    }
+
+    /// <summary>Every entry of the base game's has its words, so none is told of falsely.</summary>
+    [Fact]
+    public void TheGamesJournalHasNoNotes()
+    {
+        var catalog = PluginCatalog.Build(import.Data.Set);
+        Assert.Empty(import.Data.Set.IdsOf(RecordTypes.Journal).Select(j => ModNotes.OfEntry(catalog, j)).OfType<ModNote>());
     }
 
     /// <summary>The sample mod's records, conversation, map objects and Lua made by commands load as mods/sample does, and its quest plays by them.</summary>
@@ -168,6 +185,8 @@ public sealed partial class ModCommandTests(CommandPlugins plugins) : IClassFixt
         Assert.Contains("started from Npc: Maren, in Overworld I08", Does("links", "sample:flag/asked", "--mod", "sample"), StringComparison.Ordinal);
         Assert.Contains("aidyn:mapobject/0/I08/sample:maren", Does("near", "I08", "16,76", "--type", "npc", "--mod", "sample"), StringComparison.Ordinal);
 
+        // It's told of nothing it does as it's meant to.
+        Assert.DoesNotContain("Worth a look", Does("check", "--mod", "sample"), StringComparison.Ordinal);
         // The same again changes nothing.
         Assert.Contains("Nothing changed", Does("write", Path.Combine(SampleFolder, "records", "quest.json"), "--mod", "sample"), StringComparison.Ordinal);
 

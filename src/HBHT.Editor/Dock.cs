@@ -65,7 +65,7 @@ public partial class Dock : VBoxContainer
     {
         var session = state?.Session;
         Changes.Show(session);
-        Problems.Show(session?.Check, state?.WrongInLua ?? []);
+        Problems.Show(session?.Check, state?.WrongInLua ?? [], state?.Notes ?? []);
         Details.Show(session);
         _bar.SetTabDisabled(0, session?.Mod is null);
         _bar.SetTabDisabled(2, session?.Mod is null);

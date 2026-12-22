@@ -1,0 +1,36 @@
+using HBHT.Plugins.Editing;
+using HBHT.Plugins.Records;
+
+namespace HBHT.Plugins.Forms;
+
+/// <summary>Something in a record that's worth a look and isn't a problem: the game starts with it.</summary>
+/// <param name="Path">The field it's about.</param>
+public sealed record ModNote(RecordId Record, string Path, string Says);
+
+/// <summary>
+/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), and a journal entry with no words that a flag gives. The Problems panel and
+/// <c>mod check</c> list them apart from what's wrong.
+/// </summary>
+public static class ModNotes
+{
+    /// <summary>The notes on every record that the open mod has or changes; none with no mod open.</summary>
+    public static IReadOnlyList<ModNote> Of(ModSession session)
+    {
+        var touched = session.Touched.OrderBy(i => i, PluginCatalog.InOrder).ToList();
+        // An entry is given by a flag, so one of either that the mod touches will do.
+        return [.. touched.Where(i => i.Type == RecordTypes.Script).SelectMany(s => OfScript(session.Plugins, s)),
+            .. touched.Where(i => i.Type is RecordTypes.Journal or RecordTypes.Flag).Select(i => i.Type == RecordTypes.Flag ? EntryOf(session.Plugins, i) : i).OfType<RecordId>().Distinct()
+                .Select(i => OfEntry(session.Catalog, i)).OfType<ModNote>()];
+    }
+
+    private static IEnumerable<ModNote> OfScript(PluginSet plugins, RecordId script) => plugins.Contains(script) && plugins.GetJson(script) is { } json
+        ? ScriptNotes.Of(new ScriptGraph(json), plugins).Select(n => new ModNote(script, ScriptForm.PathOf(n.Key).Text, n.Says)) : [];
+
+    /// <summary>What there is to say of a journal entry, or null for nothing.</summary>
+    public static ModNote? OfEntry(PluginCatalog catalog, RecordId entry) =>
+        catalog.Plugins.Contains(entry) && string.IsNullOrWhiteSpace(catalog.Plugins.PeekString(entry, "text"))
+        && catalog.ReferencesTo(entry).FirstOrDefault(r => r.From.Type == RecordTypes.Flag && r.Path == "journal") is { } by
+            ? new ModNote(entry, "text", $"It has no words, so the journal has an empty entry once {RecordNames.Of(catalog, by.From)} is set: write its text.") : null;
+
+    private static RecordId? EntryOf(PluginSet plugins, RecordId flag) => plugins.Contains(flag) && plugins.PeekString(flag, "journal") is { } entry && RecordId.TryParse(entry, out var id) ? id : null;
+}

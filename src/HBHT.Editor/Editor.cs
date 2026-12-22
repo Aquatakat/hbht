@@ -82,6 +82,9 @@ public partial class Editor : Control
         if (BasePlugin.Diagnose(plugins) is not null && !await ImportFirstAsync(plugins, args, png))
             return;
         await _main.LoadAsync(plugins, args.GetValueOrDefault("mod"));
+        // Opening one closes the panels, or opens the one it needs.
+        if (tab is not null)
+            _main.SelectTab(tab);
         // A bad checkpoint or save shouldn't stop the record opening, or a script waits for the watchdog.
         if (args.TryGetValue("checkpoint", out var checkpoint))
         {

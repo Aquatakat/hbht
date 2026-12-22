@@ -298,7 +298,7 @@ public partial class MainView
         var copy = mod is not null && Workspace.Record is { } open && RecordTypes.TryInfo(open.Type) is { Class: not null, Singleton: false } && session!.Plugins.Contains(open) ? $"Copy {PluginCatalog.Truncate(RecordNames.Of(session.Catalog, open), 40)}…" : null;
         if (mod is not null && Workspace.Record is { Type: RecordTypes.Lua } file && session!.Catalog.Find(file) is not null)
             copy = $"Copy {file.Key}…";
-        _bar.Show(session, remove, copy, Workspace.Layout.ActiveTab is not null, _state?.WrongInLua.Count ?? 0);
+        _bar.Show(session, remove, copy, Workspace.Layout.ActiveTab is not null, _state?.WrongInLua.Count ?? 0, _state?.Notes.Count ?? 0);
         _bar.ShowPlay(_playedAt is not null, _run is not null);
         _bar.ShowView(Workspace.CanGoBack, Workspace.CanGoForward, _dock.Open);
         if (IsInsideTree())
