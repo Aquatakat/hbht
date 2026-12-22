@@ -33,7 +33,7 @@ The editor is where a broken mod is fixed, so it opens with the base game and ev
 | A folder not named for its plugin's ID | nothing, unless another plugin has the ID |
 | A dependency that isn't installed | nothing but what needs it |
 | A cycle | nothing: it's broken at a plugin that's in it only by `loadAfter`, if there's one, else the first by ID |
-| A file that isn't JSON | the file |
+| A file that isn't JSON or isn't UTF-8, a comment in it included, or has a `\u` escape that's half of a character | the file |
 | A field written twice in an object, an ID that isn't one, a record in another's namespace or defined twice, a patch to a record no earlier plugin defines | the object |
 | Anything in a patch that can't merge | the patch, whole, with a problem for each field and element at fault |
 

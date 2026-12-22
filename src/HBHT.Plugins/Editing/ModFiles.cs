@@ -17,7 +17,7 @@ internal sealed partial class ModFile
 
     public byte[] Text { get; }
 
-    /// <summary>Why the file isn't JSON, or null.</summary>
+    /// <summary>Why the file can't be read, as it isn't JSON or isn't UTF-8, or null.</summary>
     public string? Error { get; private init; }
 
     public JsonSpan? Root { get; private init; }
@@ -32,11 +32,12 @@ internal sealed partial class ModFile
         JsonSpan root;
         try
         {
+            PluginJson.CheckText(text);
             root = JsonSpan.Read(text);
         }
         catch (JsonException e)
         {
-            return new ModFile(text) { Error = e.Message };
+            return new ModFile(text) { Error = PluginSet.ReasonAndLine(e) };
         }
         var objects = root.Kind == JsonTokenType.StartArray ? root.Members.Select(m => m.Value) : [root];
         return new ModFile(text) { Root = root, Objects = [.. objects.Select(o => Object(text, o))] };

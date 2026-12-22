@@ -60,7 +60,11 @@ public sealed partial class ModProject
     /// </summary>
     public Plugin Snapshot() => new(Directory, Manifest) { Files = new Dictionary<string, byte[]>(_files, StringComparer.OrdinalIgnoreCase) };
 
-    private static PluginManifest ReadManifest(byte[] text) => JsonSerializer.Deserialize<PluginManifest>(text.AsSpan(JsonSpan.Mark(text)), PluginJson.Options)!;
+    private static PluginManifest ReadManifest(byte[] text)
+    {
+        PluginJson.CheckText(text);
+        return JsonSerializer.Deserialize<PluginManifest>(text.AsSpan(JsonSpan.Mark(text)), PluginJson.Options)!;
+    }
 
     // ---- Making and opening ----------------------------------------------------------------------------------------------
 
@@ -117,7 +121,7 @@ public sealed partial class ModProject
         }
         catch (Exception e) when (e is JsonException or InvalidDataException || IsUnreadable(e))
         {
-            throw new ModEditException($"The mod can't be opened, as its {PluginManifest.FileName} can't be read: {e.Message}", e);
+            throw new ModEditException($"The mod can't be opened, as its {PluginManifest.FileName} can't be read: {PluginSet.ReasonAndLine(e)}", e);
         }
         CheckId(plugin.Manifest.Id);
         if (plugin.Manifest.Import is not null)
