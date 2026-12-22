@@ -168,7 +168,7 @@ public sealed class LinkSearch
         return choice.Named.StartsWith(text, StringComparison.Ordinal) ? 1
             : choice.Named.Contains(" " + text, StringComparison.Ordinal) ? 2
             : words.All(w => choice.Named.Contains(w, StringComparison.Ordinal)) ? 3
-            : id.Contains(text, StringComparison.OrdinalIgnoreCase) || choice.Choice.Use?.What.Contains(text, StringComparison.OrdinalIgnoreCase) == true ? 4
+            : id.Contains(text, StringComparison.OrdinalIgnoreCase) || choice.Choice.Use?.Is(text) == true ? 4
             // "male" is a word of "for Male Commoner", and only part of one of "for Female Commoner".
             : words.All(w => choice.All.StartsWith(w, StringComparison.Ordinal) || choice.All.Contains(" " + w, StringComparison.Ordinal)) ? 5 : 6;
     }

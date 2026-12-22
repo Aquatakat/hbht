@@ -4,6 +4,7 @@ using HBHT.Core.Flags;
 using HBHT.Core.Items;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 using static HBHT.Core.Tests.MenuSteps;
 

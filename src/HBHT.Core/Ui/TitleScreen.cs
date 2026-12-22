@@ -2,6 +2,7 @@ using System.Numerics;
 using HBHT.Core.Audio;
 using HBHT.Core.Cameras;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;
@@ -64,7 +65,7 @@ public sealed class TitleScreen
     public const int LeaveTicks = 20;
 
     /// <summary>The logo's shadow, the logo and PRESS START (<c>IntroMenu.ShowPressStart</c>).</summary>
-    public static readonly RecordId LogoShadow = MenuImages.Image(0x0104), Logo = MenuImages.Image(0x0103), PressStart = MenuImages.Image(0x0102);
+    public static readonly RecordId LogoShadow = MenuImages.LogoShadow, Logo = MenuImages.Logo, PressStart = MenuImages.PressStart;
 
     /// <summary>Where the logo's shadow, the logo and PRESS START are drawn in the 320 × 240 frame.</summary>
     public static readonly (int X, int Y) LogoShadowAt = (40, 20), LogoAt = (54, 20), PressStartAt = (123, 205);

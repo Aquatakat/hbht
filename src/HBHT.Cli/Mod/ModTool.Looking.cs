@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
@@ -134,6 +135,8 @@ internal sealed partial class ModTool
         foreach (var by in from.Take(most))
             _out.WriteLine($"  {by.Key,-30}  {NameOf(by.Key)}  at {string.Join(", ", by.Take(3).Select(r => Keyed(by.Key, r.Path)))}{(by.Count() > 3 ? $" and {by.Count() - 3} more places" : "")}");
         More(from.Count, Math.Min(most, from.Count), "name a --type");
+        if (MenuImages.Of(id) is { } drawn)
+            _out.WriteLine($"The game's own code draws it by its ID: {drawn}.");
         if (to.Count == 0)
             return;
         _out.WriteLine($"It names {to.Count:N0}:");

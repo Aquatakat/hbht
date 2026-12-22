@@ -262,6 +262,12 @@ public sealed class CharacterRules
     /// <summary>The record of an aspect, or null for none.</summary>
     public AspectRecord? AspectOf(RecordId? aspect) => aspect is { } id ? Aspects.GetValueOrDefault(id) : null;
 
+    /// <summary>An aspect's icon (<c>getAspectIcon</c>). An item or spell of no aspect has none.</summary>
+    public RecordId? AspectIcon(RecordId? aspect) => AspectOf(aspect)?.Icon;
+
+    /// <summary>A school's icon (<c>getSchoolIcon</c>). Unschooled has none.</summary>
+    public RecordId? SchoolIcon(RecordId school) => Schools.GetValueOrDefault(school)?.Icon;
+
     /// <summary>The unschooled, <c>aidyn:school/4</c>: anyone may learn its spells, and a dispel of it takes nothing off (<see cref="SchoolRecord.Undispellable"/>, the port's rule).</summary>
     public static readonly RecordId Unschooled = RecordId.Decimal(RecordTypes.School, 4);
 

@@ -359,7 +359,7 @@ public partial class RecordList : VBoxContainer
             if (entry.Id.Type != type || !Matches(entry, search))
                 continue;
             var use = _uses?[entry.Id] ?? AssetUse.None;
-            cells.Add((new PictureCell(entry.Id, entry.Id.ShortName, use), search.Length > 0 && (use.What.Contains(search, StringComparison.OrdinalIgnoreCase) || entry.Id.Key.Contains(search, StringComparison.OrdinalIgnoreCase))));
+            cells.Add((new PictureCell(entry.Id, entry.Id.ShortName, use), search.Length > 0 && (use.Is(search) || entry.Id.Key.Contains(search, StringComparison.OrdinalIgnoreCase))));
         }
         IReadOnlyList<PictureCell> all = [.. cells.Where(c => c.IsIt).Concat(cells.Where(c => !c.IsIt)).Select(c => c.Cell)];
         _shown.Clear();

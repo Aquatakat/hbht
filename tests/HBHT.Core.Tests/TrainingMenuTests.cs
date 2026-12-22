@@ -4,6 +4,7 @@ using CharacterParty = HBHT.Core.Characters.Party;
 using HBHT.Core.Flags;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Tests;

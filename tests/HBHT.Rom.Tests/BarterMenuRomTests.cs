@@ -5,6 +5,7 @@ using HBHT.Core.Items;
 using HBHT.Core.Rng;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 using HBHT.Rom.Import;
 

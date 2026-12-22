@@ -85,7 +85,7 @@ public static class PartyMenuRows
     /// <summary>The spells the character knows, in the order learnt (<c>WidgetSpellTrain::InitMenu</c>).</summary>
     public static IReadOnlyList<SpellRow> Spells(Character character) =>
     [
-        .. character.Spells.Select(s => new SpellRow(s, MenuImages.AspectIcon(character.Rules, s.Spell.NeedsAspect), MenuImages.SchoolIcon(character.Rules, s.Spell.School),
+        .. character.Spells.Select(s => new SpellRow(s, character.Rules.AspectIcon(s.Spell.NeedsAspect), character.Rules.SchoolIcon(s.Spell.School),
             s.Spell.Icon)),
     ];
 

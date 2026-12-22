@@ -2,6 +2,7 @@ using HBHT.Core.Characters;
 using HBHT.Core.Combat;
 using HBHT.Core.Rng;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 
 namespace HBHT.Core.Ui;
 

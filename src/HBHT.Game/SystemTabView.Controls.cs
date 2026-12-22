@@ -1,4 +1,5 @@
 using HBHT.Core.Ui;
+using HBHT.Plugins.Assets;
 using Godot;
 
 namespace HBHT.Game;

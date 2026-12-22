@@ -18,7 +18,13 @@ public sealed record AssetUse(string What, int More, string Words)
     /// <summary>Whether it's found by a search: it has each of the words that were typed.</summary>
     public bool Has(string search) => search.Length > 0 && search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => Words.Contains(w, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Whether it's what was typed, from the start of a word, and not only where it stands: an arrow is one, and the map of the Barrows and what's in GoblinCamp are no arrow and no goblin.</summary>
+    public bool Is(string search) => search.Length > 0 && !What.StartsWith("in ", StringComparison.Ordinal) && $" {What}".Contains($" {search}", StringComparison.OrdinalIgnoreCase);
+
     public static AssetUse None { get; } = new("", 0, "");
+
+    /// <summary>For an image, which is drawn only where a record names it or the game's own code does (<see cref="MenuImages"/>), that neither has it.</summary>
+    public static AssetUse Unused { get; } = new("nothing uses it", 0, "unused, nothing uses it");
 
     /// <summary>It in a few words: "Female Commoner and 3 more".</summary>
     public string Line => More == 0 ? What : string.Create(CultureInfo.InvariantCulture, $"{What} and {More:N0} more");
@@ -26,7 +32,8 @@ public sealed record AssetUse(string What, int More, string Words)
 
 /// <summary>
 /// What scenes, actors, images and textures are, told by what has them, as nearly all of them have only a number. It's followed up to something with a name: a scene is its actor's, which
-/// is an entity's, which is "Goblin Scout". Scenery is told by where it stands, a container's model by its kind, and a texture by what the scenes that have it are.
+/// is an entity's, which is "Goblin Scout". Scenery is told by where it stands, a container's model by its kind, a texture by what the scenes that have it are, and an image that the game's own code draws by
+/// what the code says it is (<see cref="MenuImages.Of"/>).
 /// </summary>
 /// <remarks>Each is worked out as it's first asked for, from any thread, and kept for the catalog (<see cref="Of"/>). Textures need every scene's file looked at, so the first takes a moment.</remarks>
 public sealed class AssetUses
@@ -81,7 +88,7 @@ public sealed class AssetUses
     {
         var uses = Uses(id, 0);
         if (uses.Count == 0)
-            return AssetUse.None;
+            return id.Type == RecordTypes.Image ? AssetUse.Unused : AssetUse.None;
         var best = uses.Min(u => u.Says);
         var first = uses.Where(u => u.Says == best).Select(u => u.Name).Distinct().ToList();
         return new AssetUse((best == Says.Where ? "in " : "") + first[0], first.Count - 1, string.Join(' ', uses.OrderBy(u => u.Says).Select(u => u.Name).Concat(uses.Select(u => u.Of)).Distinct()).ToLowerInvariant());
@@ -97,6 +104,8 @@ public sealed class AssetUses
         var uses = new List<Use>();
         foreach (var reference in _catalog.PeekReferences(id).OrderBy(r => r.From, PluginCatalog.InOrder))
             uses.AddRange(Told(reference, depth));
+        if (MenuImages.Of(id) is { } drawn)
+            uses.Add(new Use(Says.What, drawn, "menu"));
         if (id.Type == RecordTypes.Texture)
         {
             foreach (var scene in _scenesOf.Value[id])
