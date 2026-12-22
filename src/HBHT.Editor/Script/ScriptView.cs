@@ -35,7 +35,6 @@ public partial class ScriptView : VBoxContainer
     private readonly List<Button> _edits = [];
     private readonly LineEdit _find = new() { PlaceholderText = "Find a line (Ctrl+F)", ClearButtonEnabled = true, CustomMinimumSize = new Vector2(150, 0), KeepEditingOnTextSubmit = true };
     private readonly Label _found = new();
-    private readonly CheckBox _staging = new() { Text = "Staging", TooltipText = "Show every step that only moves cameras and actors, plays a sound or waits. Otherwise they're folded into a line.", FocusMode = FocusModeEnum.None };
     private readonly UiScreenOptions _screen;
     private readonly RecordPicks _picks;
 
@@ -102,7 +101,6 @@ public partial class ScriptView : VBoxContainer
         _bar.AddChild(gap);
         _bar.AddChild(_find);
         _bar.AddChild(_found);
-        _bar.AddChild(_staging);
         Look("−", "Smaller (Ctrl+− or Ctrl+wheel)", () => _canvas.ZoomBy(1 / 1.25f));
         Look("+", "Larger (Ctrl++ or Ctrl+wheel)", () => _canvas.ZoomBy(1.25f));
         Look("All", "All of it at once (Ctrl+0)", _canvas.ShowAll);
@@ -197,14 +195,6 @@ public partial class ScriptView : VBoxContainer
         };
         _player.HereWanted += PlayFromHere;
         _player.Over = key => _graph?.CardOf(key) is { } card ? _graph.MenuOver(card)?.Key : null;
-        _staging.Toggled += on =>
-        {
-            if (_canvas.Cards is { } cards)
-                cards.ShowsStaging = on;
-            Redraw();
-            if (_canvas.Here is { } key)
-                _canvas.Bring(key);
-        };
         _find.TextChanged += _ => Find(0);
         _find.GuiInput += e =>
         {
@@ -897,10 +887,6 @@ public partial class ScriptView : VBoxContainer
             case PieceKind.Speaker when _graph![key]!.Speaker is { } who && RecordId.TryParse(who, out var id):
                 _tab.Open(id);
                 break;
-            case PieceKind.Staging:
-                _canvas.Cards!.Opened.Add(key);
-                Redraw();
-                break;
             case PieceKind.Condition or PieceKind.Effect or PieceKind.Setup or PieceKind.Selects:
                 Focus(key, piece.Kind.ToString().ToLowerInvariant());
                 break;
@@ -1031,10 +1017,7 @@ public partial class ScriptView : VBoxContainer
                 AddLine();
                 return true;
             case Key.Enter or Key.KpEnter or Key.F2 when Here is { } at:
-                if (_canvas.IsFolded(at))
-                    Press(at, new CardPiece(PieceKind.Staging, new TextParagraph(), default, default));
-                else
-                    Write(at);
+                Write(at);
                 return true;
             case Key.Delete or Key.Backspace when !ctrl:
                 TakeOut();

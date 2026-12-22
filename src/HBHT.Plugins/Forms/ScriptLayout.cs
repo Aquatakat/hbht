@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace HBHT.Plugins.Forms;
 
 /// <summary>How tall a card is, and how far down it each way out leaves.</summary>
@@ -10,9 +12,17 @@ public readonly record struct CardSize(float Height, float Port);
 /// <param name="Down">Between a card and what's under it.</param>
 /// <param name="Head">How far down a card its way in is, which is level with the way out that leads to it.</param>
 /// <param name="Near">How far down a line goes to where ways come together: from further off there's only the name of where it goes.</param>
-public sealed record LayoutGaps(float Width = 360, float Across = 64, float Down = 34, float Head = 18, float Near = 520)
+/// <param name="Foot">From a card's left, where a way leaves its foot, and where one from the card above comes in at its top.</param>
+/// <param name="Side">From a card's right, where a way from the column beside comes in at its top.</param>
+/// <param name="Out">How far under a card a way to the column before turns to its lane.</param>
+/// <param name="In">How far over a card a way from the column beside turns to come in.</param>
+/// <param name="Lane">Between two lanes that ways go down side by side.</param>
+public sealed record LayoutGaps(float Width = 360, float Across = 64, float Down = 34, float Head = 18, float Near = 520, float Foot = 22, float Side = 40, float Out = 10, float In = 14, float Lane = 8)
 {
     public float Step => Width + Across;
+
+    /// <summary>From a card's right, where the ways to what's beside it part. The lanes are beyond.</summary>
+    public float Fork => Across * 0.45f;
 }
 
 /// <summary>Where a card is.</summary>
@@ -29,24 +39,33 @@ public enum WayShown
     Across,
     /// <summary>A line straight down to the card under it.</summary>
     Down,
-    /// <summary>A line from the foot of a card, down between the columns, to where ways come together a little further on.</summary>
+    /// <summary>A line from the foot of a card, down a lane between the columns, to where ways come together a little further on.</summary>
     Round,
     /// <summary>No line, only the name of where it goes: it goes back, or far.</summary>
     Named,
 }
 
+/// <summary>A way that's drawn as a line.</summary>
+/// <param name="Aside">For <see cref="WayShown.Round"/>, how far its lane is from the column it comes from. Ways to the same card share one.</param>
+public sealed record ScriptWay(ScriptCard From, ScriptExit Exit, ScriptCard To, WayShown Shown, float Aside = 0);
+
 /// <summary>
 /// Where a script's cards go, worked out from its <see cref="ScriptGraph"/> and how tall they are: the same every time, so nobody places one. A card beside another starts level with the way to it,
 /// and everything hung from a card is kept clear of what's hung before it, column by column, so nothing overlaps and an edit moves only what's under it or beyond.
 /// </summary>
+/// <remarks>
+/// The lines keep to a rule each, so that any one can be followed: a way leaves a card by its right side or its foot, and comes in at its left side or its top. What comes from the card above comes in
+/// at the top's left, and what comes from the column beside at the top's right, so nothing comes in where something leaves. Ways join only where they go to the same card.
+/// </remarks>
 public sealed class ScriptLayout
 {
     private readonly CardPlace[] _places;
+    private readonly CardSize[] _sizes;
     private readonly IReadOnlyDictionary<ScriptExit, WayShown>? _lined;
 
-    private ScriptLayout(ScriptGraph graph, LayoutGaps gaps, CardPlace[] places, IReadOnlyDictionary<ScriptExit, WayShown>? lined)
+    private ScriptLayout(ScriptGraph graph, LayoutGaps gaps, CardPlace[] places, CardSize[] sizes, IReadOnlyDictionary<ScriptExit, WayShown>? lined)
     {
-        (Graph, Gaps, _places, _lined) = (graph, gaps, places, lined);
+        (Graph, Gaps, _places, _sizes, _lined) = (graph, gaps, places, sizes, lined);
         (Width, Height) = (places.Select(p => p.X + gaps.Width).DefaultIfEmpty().Max(), places.Select(p => p.Bottom).DefaultIfEmpty().Max());
     }
 
@@ -104,7 +123,7 @@ public sealed class ScriptLayout
                 places[card.Place] = new CardPlace(column, column * by.Step, y + bottom, sizes[card.Place].Height);
             bottom += shape.Reach.Max(r => r.Bottom) + by.Down * 2;
         }
-        return new ScriptLayout(graph, by, places, lined);
+        return new ScriptLayout(graph, by, places, sizes, lined);
 
         Shape ShapeOf(ScriptCard card)
         {
@@ -149,11 +168,74 @@ public sealed class ScriptLayout
         if (to.Head.Key == exit.To && to.IsShared && b.Column == a.Column + 1 && b.Y <= a.Y && a.Y - b.Y <= Gaps.Near
             && !_places.Any(p => p.Column == b.Column && p.Y > b.Y && p.Y < a.Bottom))
             return WayShown.Across;
-        // Into the middle of a card, or back up, or far, a line would only be in the way.
-        if (to.Head.Key != exit.To || b.Y + Gaps.Head < a.Bottom || b.Y - a.Bottom > Gaps.Near || from.Tail.Kind != Records.ScriptNodeKind.Line)
+        // Into the middle of a card, or back up, or far, a line would only be in the way, and where it's nearly level there's no room for its turns.
+        if (to.Head.Key != exit.To || b.Y - Gaps.In < a.Bottom + Gaps.Out || b.Y - a.Bottom > Gaps.Near || from.Tail.Kind != Records.ScriptNodeKind.Line)
             return WayShown.Named;
         if (a.Column == b.Column + 1)
             return WayShown.Round;
         return a.Column == b.Column && b.Y > a.Bottom && !_places.Any(p => p.Column == a.Column && p.Y > a.Y && p.Y < b.Y) ? WayShown.Down : WayShown.Named;
+    }
+
+    // ---- The lines ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>The ways that are drawn as lines, in their cards' order.</summary>
+    public IReadOnlyList<ScriptWay> Ways => field ??= [.. FindWays()];
+
+    private List<ScriptWay> FindWays()
+    {
+        var ways = Graph.Cards.SelectMany(c => c.Exits.Select(e => (From: c, Exit: e, Shown: Shown(c, e)))).Where(w => w.Shown != WayShown.Named)
+            .Select(w => new ScriptWay(w.From, w.Exit, Graph.CardOf(w.Exit.To)!, w.Shown)).ToList();
+        var aside = new Dictionary<ScriptCard, float>();
+        foreach (var beside in ways.Where(w => w.Shown == WayShown.Round).GroupBy(w => this[w.To].Column))
+        {
+            // Ways that are side by side for a while have a lane each, those that go furthest nearest the cards they come from: one that turns off before then crosses nothing.
+            var lanes = new List<List<(float Top, float Bottom)>>();
+            var laneOf = new Dictionary<ScriptCard, int>();
+            foreach (var to in beside.GroupBy(w => w.To).OrderByDescending(t => this[t.Key].Y))
+            {
+                var (top, bottom) = (to.Min(w => this[w.From].Bottom), this[to.Key].Y);
+                var lane = lanes.FindIndex(l => l.All(o => o.Bottom <= top || o.Top >= bottom));
+                if (lane < 0)
+                {
+                    lane = lanes.Count;
+                    lanes.Add([]);
+                }
+                lanes[lane].Add((top, bottom));
+                laneOf[to.Key] = lane;
+            }
+            // However many there are, they're between where the ways to what's beside part and the arrows' heads.
+            var (first, last) = (Gaps.Across * 0.22f, Gaps.Across - Gaps.Fork - Gaps.Lane / 2);
+            var apart = Math.Min(Gaps.Lane, (last - first) / Math.Max(1, lanes.Count - 1));
+            foreach (var (to, lane) in laneOf)
+                aside[to] = first + lane * apart;
+        }
+        return [.. ways.Select(w => w.Shown == WayShown.Round ? w with { Aside = aside[w.To] } : w)];
+    }
+
+    /// <summary>Where a way leaves a card, from the card's top left.</summary>
+    public Vector2 LeavesAt(ScriptCard card, WayShown shown) => shown == WayShown.Across ? new Vector2(Gaps.Width, _sizes[card.Place].Port) : new Vector2(Gaps.Foot, _sizes[card.Place].Height);
+
+    /// <summary>Where a way comes in at a card, from the card's top left.</summary>
+    public Vector2 ComesInAt(WayShown shown) => shown switch
+    {
+        WayShown.Across => new Vector2(0, Gaps.Head),
+        WayShown.Down => new Vector2(Gaps.Foot, 0),
+        _ => new Vector2(Gaps.Width - Gaps.Side, 0),
+    };
+
+    /// <summary>The corners of a line, from where it leaves to where it comes in.</summary>
+    public IReadOnlyList<Vector2> Path(ScriptWay way) => Path(way, new Vector2(this[way.From].X, this[way.From].Y), new Vector2(this[way.To].X, this[way.To].Y));
+
+    /// <summary>The corners of a line between cards that are on their way to their places, given their top lefts.</summary>
+    public IReadOnlyList<Vector2> Path(ScriptWay way, Vector2 from, Vector2 to)
+    {
+        var (a, b) = (from + LeavesAt(way.From, way.Shown), to + ComesInAt(way.Shown));
+        var lane = to.X + Gaps.Step - way.Aside;
+        return way.Shown switch
+        {
+            WayShown.Across => [a, new Vector2(a.X + Gaps.Fork, a.Y), new Vector2(a.X + Gaps.Fork, b.Y), b],
+            WayShown.Down => [a, b],
+            _ => [a, a + new Vector2(0, Gaps.Out), new Vector2(lane, a.Y + Gaps.Out), new Vector2(lane, b.Y - Gaps.In), b - new Vector2(0, Gaps.In), b],
+        };
     }
 }
