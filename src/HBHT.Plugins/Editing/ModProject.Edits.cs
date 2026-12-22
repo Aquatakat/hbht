@@ -79,7 +79,7 @@ public sealed partial class ModProject
                 // A patch of the mod's that couldn't merge over the record as it was may over the record as it is.
                 if (refused.Count > 0)
                     throw new ModEditException($"{id} can't be made that while the mod has a patch to it that doesn't load, in {string.Join(", ", refused)}: put that right by hand first.");
-                throw new InvalidOperationException($"{id} didn't come out as it was to be.");
+                throw ModEditException.Writers(id.ToString());
             }
         });
         return new RecordEdit(id, changed, own ? [] : OrderNotKept(Look(id).Current!, want, type));
@@ -162,10 +162,19 @@ public sealed partial class ModProject
     public void SetManifest(PluginManifest manifest)
     {
         CheckManifest(manifest, Manifest);
+        var text = _files[PluginManifest.FileName];
+        JsonObject old;
+        try
+        {
+            old = (JsonObject)JsonNode.Parse(text.AsSpan(JsonSpan.Mark(text)), documentOptions: PluginJson.ModDocumentOptions)!;
+        }
+        catch (JsonException e)
+        {
+            // It reads, by the last of a field written twice, but which of them is meant isn't the writer's to say.
+            throw new ModEditException($"{PluginManifest.FileName} has to be put right by hand before it's changed here: {PluginSet.ReasonAndLine(e)}", e);
+        }
         Step("Change the mod's details", () =>
         {
-            var text = _files[PluginManifest.FileName];
-            var old = (JsonObject)JsonNode.Parse(text.AsSpan(JsonSpan.Mark(text)), documentOptions: PluginJson.DocumentOptions)!;
             var want = RecordJson.Copy(old);
             foreach (var (name, value) in new (string, JsonNode?)[]
             {
@@ -209,18 +218,50 @@ public sealed partial class ModProject
         }
     }
 
-    /// <summary>The text of one of the mod's Lua files, by its path in <c>lua/</c>, or null if there's none.</summary>
+    /// <summary>The text of one of the mod's Lua files, by its path in <c>lua/</c>, or null if there's none. What isn't UTF-8 in it is U+FFFD here, so it's to be shown and not edited.</summary>
     public string? Lua(string path) => _files.TryGetValue(LuaPath(path), out var text) ? Encoding.UTF8.GetString(text.AsSpan(JsonSpan.Mark(text))) : null;
 
-    /// <summary>Makes a Lua file of the mod's, by its path in <c>lua/</c> (<c>bounty.lua</c>), <paramref name="source"/> as it is, or with null takes it out.</summary>
+    /// <summary>
+    /// Makes a Lua file of the mod's, by its path in <c>lua/</c> (<c>bounty.lua</c>), <paramref name="source"/> as it is, or with null takes it out. One that isn't UTF-8 is
+    /// left to the author, as what's made of the text <see cref="Lua"/> gives would have lost every accent in it.
+    /// </summary>
     public void SetLua(string path, string? source)
     {
         var file = LuaPath(path);
+        if (source is not null)
+        {
+            CheckCase(file);
+            if (_files.TryGetValue(file, out var there) && PluginJson.LineNotUtf8(there) is { } line)
+                throw new ModEditException($"{file} can't be changed here, as it isn't UTF-8 (line {line}). In your text editor, save the file as UTF-8.");
+        }
         Step(source is null ? $"Remove {file}" : $"Change {file}", () =>
         {
             byte[] mark = _files.TryGetValue(file, out var was) ? was[..JsonSpan.Mark(was)] : [];
             Put(file, source is null ? null : [.. mark, .. Encoding.UTF8.GetBytes(source)]);
         });
+    }
+
+    /// <summary>Gives a Lua file of the mod's another path in <c>lua/</c>, byte for byte as it is.</summary>
+    public void RenameLua(string path, string to)
+    {
+        var (file, now) = (LuaPath(path), LuaPath(to));
+        if (!_files.TryGetValue(file, out var text))
+            throw new ModEditException($"There's no {file}.");
+        CheckCase(now);
+        if (_files.ContainsKey(now))
+            throw new ModEditException($"There's already a {now}.");
+        Step($"Rename {file} {now}", () =>
+        {
+            Put(file, null);
+            Put(now, text);
+        });
+    }
+
+    /// <summary>Refuses a file whose name differs from another's, here or still on disk, only by large and small letters, as either would be written over the other.</summary>
+    private void CheckCase(string file)
+    {
+        if (_files.Keys.Concat(_disk.Keys).FirstOrDefault(f => f != file && string.Equals(f, file, StringComparison.OrdinalIgnoreCase)) is { } there)
+            throw new ModEditException($"{there} and {file} are one file to Windows, which doesn't tell large letters from small. To change only those, give the file another name, save, and then give it this one.");
     }
 
     private static string LuaPath(string path) => ModPaths.Check($"{LuaFiles.Folder}/{path}", LuaFiles.Folder, ".lua");
@@ -349,7 +390,7 @@ public sealed partial class ModProject
             want.Add((null, added));
         if (now.Error is not null || now.Objects.Count != want.Count
             || now.Objects.Where((o, i) => want[i].Text is { } same ? TextOf(now, o) != same : !RecordJson.Identical(o.Json, want[i].Json)).Any())
-            throw new InvalidOperationException($"{file} didn't come out as it was to be.");
+            throw ModEditException.Writers(file);
         Put(file, want.Count == 0 && !JsonSpan.HasComment(text) ? null : text);
 
         static string TextOf(ModFile file, ModObject o) => Encoding.Latin1.GetString(file.Text, o.Span.Start, o.Span.End - o.Span.Start);
@@ -396,6 +437,30 @@ public sealed partial class ModProject
             Take(file, text(texts));
         to.Add(done);
         return true;
+    }
+
+    /// <summary>
+    /// Notes the mod as it is, its files, what was read of the disk and the steps, and hands back what puts it all back: for a session, which can find only after a step that it
+    /// can't be followed.
+    /// </summary>
+    internal Action Keep()
+    {
+        var (files, disk, done, undone) = (_files.ToList(), _disk.ToList(), _done.ToList(), _undone.ToList());
+        return () =>
+        {
+            foreach (var (now, was) in new[] { (_files, files), (_disk, disk) })
+            {
+                now.Clear();
+                foreach (var (file, text) in was)
+                    now[file] = text;
+            }
+            foreach (var (now, was) in new[] { (_done, done), (_undone, undone) })
+            {
+                now.Clear();
+                now.AddRange(was);
+            }
+            (_manifest, _byRecord) = (null, null);
+        };
     }
 
     /// <summary>Makes edits as one step, or where they throw, none of them.</summary>

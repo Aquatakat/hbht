@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using HBHT.Plugins.Records;
@@ -33,6 +34,14 @@ public sealed record SessionChange(SessionEvent Event, string? What, IReadOnlyLi
 /// <param name="Left">How many records haven't been checked yet. Only with none is a report without problems a clean one.</param>
 public sealed record SessionCheck(ValidationReport Report, int Left)
 {
+    /// <summary>What checks have found so far, while other threads may be going on with them.</summary>
+    internal static SessionCheck Of(PluginSet.SetChecks checks)
+    {
+        // How many are left first: what's checked between the two is then in the report and still counted as left, never the other way about.
+        var left = checks.Left;
+        return new SessionCheck(checks.Report(), left);
+    }
+
     public bool IsWhole => Left == 0;
 
     /// <summary>Whether the game would take the plugins: everything was checked, and nothing's wrong.</summary>
@@ -141,7 +150,7 @@ public sealed class ModSession
     public QuestIndex? Quests { get; private set; }
 
     /// <summary>The problems in <see cref="Plugins"/>, as far as they've been checked.</summary>
-    public SessionCheck Check => _check ??= new SessionCheck(_checks.Report(), _checks.Left);
+    public SessionCheck Check => _check ??= SessionCheck.Of(_checks);
 
     /// <summary>Everything the mod says, saved or not, against what's beneath it, record by record (<see cref="ModChanges"/>). Empty with no mod open.</summary>
     public IReadOnlyList<RecordChange> Changes => [.. Touched.OrderBy(id => id, PluginCatalog.InOrder).Select(ChangeTo).OfType<RecordChange>()];
@@ -172,20 +181,19 @@ public sealed class ModSession
 
     /// <summary>
     /// Makes edits to the mod, as one step to undo, named as a person would say it. A <see cref="ModEditException"/> from them is the caller's to show:
-    /// nothing has changed then.
+    /// nothing has changed then, nor has it where anything else is thrown.
     /// </summary>
     public SessionChange Edit(string what, Action<ModProject> edits)
     {
         var mod = Open();
-        mod.Together(what, () => edits(mod));
-        return Update(SessionEvent.Edited, what);
+        return Step(mod, SessionEvent.Edited, what, () => mod.Together(what, () => edits(mod)));
     }
 
     /// <summary>Undoes the last step, or returns null with none.</summary>
-    public SessionChange? Undo() => Mod?.Undoable is { } what && Mod.Undo() ? Update(SessionEvent.Undone, what) : null;
+    public SessionChange? Undo() => Mod is { Undoable: { } what } mod ? Step(mod, SessionEvent.Undone, what, () => mod.Undo()) : null;
 
     /// <summary>Makes the last step undone again, or returns null with none.</summary>
-    public SessionChange? Redo() => Mod?.Redoable is { } what && Mod.Redo() ? Update(SessionEvent.Redone, what) : null;
+    public SessionChange? Redo() => Mod is { Redoable: { } what } mod ? Step(mod, SessionEvent.Redone, what, () => mod.Redo()) : null;
 
     /// <summary>Writes the mod's files (<see cref="ModProject.Save"/>) and returns those written.</summary>
     public IReadOnlyList<string> Save()
@@ -214,24 +222,52 @@ public sealed class ModSession
 
     private IReadOnlyList<string> Read(ModProject mod, Func<IReadOnlyList<string>> read)
     {
-        var before = mod.LastStep;
+        IReadOnlyList<string> left = [];
+        ExceptionDispatchInfo? unread = null;
+        Step(mod, SessionEvent.Refreshed, null, () =>
+        {
+            try
+            {
+                left = read();
+            }
+            catch (ModEditException e)
+            {
+                // The rest was read all the same.
+                unread = ExceptionDispatchInfo.Capture(e);
+            }
+        });
+        unread?.Throw();
+        return left;
+    }
+
+    /// <summary>
+    /// Changes the mod and brings everything up to it, but for what's left to <see cref="CatchUpAsync"/>, then tells of it. Where either can't be done, both are left as they
+    /// were, so that a step that's said to have failed isn't there to be saved.
+    /// </summary>
+    private SessionChange Step(ModProject mod, SessionEvent why, string? what, Action change)
+    {
+        var (back, last) = (mod.Keep(), mod.LastStep);
+        Func<SessionChange> take;
         try
         {
-            return read();
+            change();
+            // Reading files is a step too, named for what it came to.
+            take = Follow(mod, why, what, why == SessionEvent.Refreshed && mod.LastStep != last ? mod.LastStep : null);
         }
-        finally
+        catch
         {
-            // What it read before a file that can't be.
-            Update(SessionEvent.Refreshed, null, mod.LastStep is { } files && files != before ? files : null);
+            back();
+            throw;
         }
+        return take();
     }
 
     /// <summary>What reading changed files came to, in words: the records by name, or so many of a type.</summary>
-    private string Outside(IReadOnlyList<RecordId> records, PluginCatalog was, IReadOnlyCollection<string> files)
+    private static string Outside(IReadOnlyList<RecordId> records, PluginCatalog was, PluginCatalog now, IReadOnlyCollection<string> files)
     {
         const int Most = 4;
-        var parts = records.GroupBy(r => (r.Type, IsThere: r.Type == RecordTypes.Lua ? Catalog.Find(r) is not null : Catalog.Plugins.Contains(r)))
-            .Select(t => (t.Count() > 1 ? $"{t.Count()} {Forms.FieldWords.Many(Forms.FieldWords.TypeName(t.Key.Type))}" : Forms.RecordNames.Of(t.Key.IsThere ? Catalog : was, t.First()))
+        var parts = records.GroupBy(r => (r.Type, IsThere: r.Type == RecordTypes.Lua ? now.Find(r) is not null : now.Plugins.Contains(r)))
+            .Select(t => (t.Count() > 1 ? $"{t.Count()} {Forms.FieldWords.Many(Forms.FieldWords.TypeName(t.Key.Type))}" : Forms.RecordNames.Of(t.Key.IsThere ? now : was, t.First()))
                 + (t.Key.IsThere ? "" : " taken out"))
             .Concat(files.Where(f => !ModPaths.IsRecords(f) && !IsLua(f)).Order(StringComparer.Ordinal)).ToList();
         if (parts.Count == 0)
@@ -239,52 +275,60 @@ public sealed class ModSession
         return $"{ModProject.Outside}: {string.Join(", ", parts.Take(parts.Count > Most ? Most - 1 : Most))}{(parts.Count > Most ? $" and {parts.Count - Most + 1} more" : "")}";
     }
 
-    private bool IsLua(string file) => file.StartsWith(LuaFiles.Folder + "/", StringComparison.Ordinal) && LuaFiles.IsPath(file[(LuaFiles.Folder.Length + 1)..]);
+    private static bool IsLua(string file) => file.StartsWith(LuaFiles.Folder + "/", StringComparison.Ordinal) && LuaFiles.IsPath(file[(LuaFiles.Folder.Length + 1)..]);
 
     private ModProject Open() => Mod ?? throw new InvalidOperationException("No mod is open.");
 
-    /// <summary>Brings everything up to what the mod says now, but for what's left to <see cref="CatchUpAsync"/>.</summary>
+    /// <summary>Works out what everything comes to with what the mod says now, and changes nothing here until what it returns is called, which doesn't fail.</summary>
     /// <param name="read">The files whose reading was a step, which is named for what it came to.</param>
-    private SessionChange Update(SessionEvent why, string? what, IReadOnlyCollection<string>? read = null)
+    private Func<SessionChange> Follow(ModProject mod, SessionEvent why, string? what, IReadOnlyCollection<string>? read)
     {
-        var mod = Open();
-        var was = Catalog;
         var plugins = mod.Beneath.With(mod.Snapshot());
         var written = SameFiles(plugins.Plugins[^1].Files!, Plugins.Plugins[^1].Files!);
         if (plugins.Since(Plugins) is not { } change)
         {
             // Over other plugins than it was, so nothing that was worked out stands.
-            _catchingUp?.Cancel();
-            (Plugins, Catalog) = (plugins, PluginCatalog.Build(plugins));
-            _checks = new PluginSet.SetChecks(plugins);
-            _checks.Check([.. plugins.Ids.Where(id => plugins.Sources(id).Count > 0)]);
-            (_check, _questsAreOld) = (null, true);
-            _changes.Clear();
-            Name([]);
-            return Tell(new SessionChange(why, what, [], Assets: true, Everything: true));
+            var (built, afresh) = (PluginCatalog.Build(plugins), new PluginSet.SetChecks(plugins));
+            afresh.Check([.. plugins.Ids.Where(id => plugins.Sources(id).Count > 0)]);
+            Name([], built);
+            return () =>
+            {
+                Take(built, afresh);
+                _questsAreOld = true;
+                _changes.Clear();
+                return Tell(new SessionChange(why, what, [], Assets: true, Everything: true));
+            };
         }
         var assets = change.Named.Any(n => RecordTypes.ClassOf(n.Type) is null && n.Type != RecordTypes.MapObject);
         var nothing = change.Records.Count == 0 && change.Named.Count == 0 && change.Lua.Count == 0;
         if (nothing && written)
-            return new SessionChange(why, what, []);
+            return () => new SessionChange(why, what, []);
         plugins.Adopt(Plugins, change);
         var catalog = nothing ? Catalog.Over(plugins) : Catalog.Update(plugins, change);
-        _catchingUp?.Cancel();
-        _checks = _checks.CarryTo(plugins, change, out var affected);
+        var checks = _checks.CarryTo(plugins, change, out var affected);
         // The mod's own records first. Where an edit affects very many others, as one to the battle rules might, they're left for later.
-        _checks.Check([.. affected.OrderBy(id => change.Records.Contains(id) ? 0 : 1).Take(change.Records.Count + MostAtOnce)]);
-        (Plugins, Catalog, _check) = (plugins, catalog, null);
-        foreach (var id in change.Records)
-            _changes.Remove(id);
-        _questsAreOld |= !nothing;
+        checks.Check([.. affected.OrderBy(id => change.Records.Contains(id) ? 0 : 1).Take(change.Records.Count + MostAtOnce)]);
         var records = change.Records.Concat(change.LuaFiles).OrderBy(id => id, PluginCatalog.InOrder).ToList();
-        Name(records);
-        return Tell(new SessionChange(why, what, records, assets));
+        Name(records, catalog);
+        return () =>
+        {
+            Take(catalog, checks);
+            foreach (var id in change.Records)
+                _changes.Remove(id);
+            _questsAreOld |= !nothing;
+            return Tell(new SessionChange(why, what, records, assets));
+        };
 
-        void Name(IReadOnlyList<RecordId> changed)
+        void Name(IReadOnlyList<RecordId> changed, PluginCatalog now)
         {
             if (read is not null)
-                mod.Call(what = Outside(changed, was, read));
+                mod.Call(what = Outside(changed, Catalog, now, read));
+        }
+
+        void Take(PluginCatalog catalog, PluginSet.SetChecks checks)
+        {
+            _catchingUp?.Cancel();
+            (Plugins, Catalog, _checks, _check) = (plugins, catalog, checks, null);
         }
     }
 
@@ -480,9 +524,10 @@ public sealed class ModSession
 
     private static JsonObject Parse(string text)
     {
+        JsonObject record;
         try
         {
-            return JsonNode.Parse(text, documentOptions: PluginJson.ModDocumentOptions with { CommentHandling = JsonCommentHandling.Disallow }) as JsonObject
+            record = JsonNode.Parse(text, documentOptions: PluginJson.ModDocumentOptions with { CommentHandling = JsonCommentHandling.Disallow }) as JsonObject
                 ?? throw new ModEditException("A record is one object, in { and }.");
         }
         catch (JsonException e)
@@ -497,6 +542,15 @@ public sealed class ModSession
             }
             throw new ModEditException($"{(e.LineNumber is { } line ? $"Line {line + 1}: " : "")}{message}", e);
         }
+        try
+        {
+            PluginJson.CheckText(System.Text.Encoding.UTF8.GetBytes(text));
+        }
+        catch (JsonException e)
+        {
+            throw new ModEditException($"Line {e.LineNumber + 1}: {e.Message}", e);
+        }
+        return record;
     }
 
     private static bool HasComments(string text)

@@ -12,7 +12,7 @@ mod.Remove(RecordId.Parse("mymod:flag/old"));
 mod.Save();
 ```
 
-**The caller hands over the record as it should now be**, and the writer works out what the mod must say for the loader's merge to give that. A refusal is a `ModEditException` worded for the author, and changes nothing. Each edit is checked twice before it's taken: each changed field by the loader's own merge, then the file's new text, read again, for saying what was asked and for every other object's text being what it was.
+**The caller hands over the record as it should now be**, and the writer works out what the mod must say for the loader's merge to give that. A refusal is a `ModEditException` worded for the author, and changes nothing. Each edit is checked twice before it's taken: each changed field by the loader's own merge, then the file's new text, read again, for saying what was asked and for every other object's text being what it was. An edit that fails that is the writer's own mistake, and is refused like any other, saying so (`ModEditException.IsWriters`, which a test doesn't take for a refusal).
 
 ## What an edit is measured against
 

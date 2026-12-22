@@ -134,6 +134,125 @@ public sealed class ModSessionTests : IDisposable
         Holds(session);
     }
 
+    /// <summary>A file saved in Windows' old encoding, there as the mod is opened or arriving while it's open, is a problem to put right, and the rest of the mod goes on.</summary>
+    [Fact]
+    public void AFileThatIsntUtf8IsAProblemRatherThanTheEnd()
+    {
+        _temp.Add("mm", ["aidyn"], ("a.json", """{ "id": "mm:flag/met" }"""));
+        var cafe = Path.Combine(_temp.Root, "mm", "records", "cafe.json");
+        File.WriteAllBytes(cafe, System.Text.Encoding.Latin1.GetBytes("{ \"id\": \"mm:flag/cafe\",\n\"label\": \"caf\u00E9\" }"));
+        Assert.Equal("mm records/cafe.json:2", Problem(ModSession.Browse(_temp.Root)));
+        var session = ModSession.Open(_temp.Root, "mm");
+        Assert.Equal("mm records/cafe.json:2", Problem(session));
+        Holds(session);
+
+        // Put right, and then wrong again while it's open.
+        var bad = File.ReadAllBytes(cafe);
+        File.WriteAllText(cafe, "{ \"id\": \"mm:flag/cafe\",\n\"label\": \"caf\u00E9\" }");
+        Assert.Empty(session.Refresh());
+        Assert.Equal("caf\u00E9", session.Plugins.Get<FlagRecord>(Id("mm:flag/cafe")).Label);
+        File.WriteAllBytes(cafe, bad);
+        Assert.Empty(session.Refresh());
+        Assert.Equal("mm records/cafe.json:2", Problem(session));
+        session.Edit("Label", m => m.Change(Met, r => r["label"] = "Met"));
+        Assert.Equal("Met", session.Plugins.Get<FlagRecord>(Met).Label);
+        Assert.Contains("save the file as UTF-8", Refused(() => session.Create(Id("mm:flag/cafe"))), StringComparison.Ordinal);
+        Holds(session);
+        session.Save();
+        Assert.Equal(bad, File.ReadAllBytes(cafe));
+
+        static string Problem(ModSession session) => Assert.Single(session.Plugins.LoadProblems) is var p ? $"{p.Plugin} {p.Where}" : "";
+    }
+
+    /// <summary>A step that the plugins can't be brought up to, here as the base game's own file is broken meanwhile, isn't taken: neither the mod, nor what can be undone, nor what's shown changes.</summary>
+    [Fact]
+    public void AStepThatCantBeFollowedIsntTaken()
+    {
+        _temp.Add("dep", ["aidyn"], ("a.json", """{ "id": "dep:flag/a" }"""));
+        var session = New();
+        session.Create(Met);
+        session.Save();
+        session.Edit("Label", m => m.Change(Met, r => r["label"] = "Met"));
+        session.Undo();
+
+        void Need() => session.Edit("Need dep", m => m.SetManifest(m.Manifest with { Dependencies = ["aidyn", "dep"] }));
+        FailsWhole(Need);
+        Need();
+        FailsWhole(() => session.Undo());
+        Assert.True(session.Undo()!.Everything);
+        FailsWhole(() => session.Redo());
+        Assert.True(session.Redo()!.Everything);
+        session.Undo();
+        session.Save();
+
+        // Nor is what's read from the disk, which is there to be read again.
+        var details = Path.Combine(_temp.Root, "mm", "plugin.json");
+        File.WriteAllText(details, TempPlugins.Manifest("mm", "aidyn", "dep"));
+        FailsWhole(() => session.Refresh());
+        Assert.Empty(session.Refresh());
+        Assert.NotNull(session.Catalog.Find(Id("dep:flag/a")));
+        Assert.False(session.HasUnsaved);
+        // A file with edits, settled for the disk's.
+        session.Edit("Name", m => m.SetManifest(m.Manifest with { Name = "Ours" }));
+        File.WriteAllText(details, TempPlugins.Manifest("mm", "aidyn"));
+        var both = session.Refresh();
+        Assert.Equal(["plugin.json"], both);
+        FailsWhole(() => session.Settle(both, keepEdits: false));
+        session.Settle(both, keepEdits: false);
+        Assert.Null(session.Catalog.Find(Id("dep:flag/a")));
+        Holds(session);
+
+        void FailsWhole(Action step)
+        {
+            var file = Path.Combine(_temp.Root, BasePlugin.Folder, "records", "base.json");
+            var was = File.ReadAllText(file);
+            var mod = session.Mod!;
+            var (files, plugins, catalog, check) = (mod.Snapshot().Files!, session.Plugins, session.Catalog, session.Check);
+            var steps = (mod.Undoable, mod.Redoable, mod.Manifest.Name, string.Join(' ', mod.Unsaved));
+            var told = 0;
+            void Tell(SessionChange change) => told++;
+            session.Changed += Tell;
+            File.WriteAllText(file, "[");
+            try
+            {
+                Assert.Throws<InvalidDataException>(step);
+            }
+            finally
+            {
+                File.WriteAllText(file, was);
+                session.Changed -= Tell;
+            }
+            Assert.Equal(0, told);
+            Assert.Equal(steps, (mod.Undoable, mod.Redoable, mod.Manifest.Name, string.Join(' ', mod.Unsaved)));
+            var now = mod.Snapshot().Files!;
+            Assert.True(files.Count == now.Count && files.All(f => now[f.Key].AsSpan().SequenceEqual(f.Value)));
+            Assert.Same(plugins, session.Plugins);
+            Assert.Same(catalog, session.Catalog);
+            Assert.Same(check, session.Check);
+        }
+    }
+
+    /// <summary>What's found is asked for while other threads go on checking, and "none left" is never said beside a report from before the last was found.</summary>
+    [Fact]
+    public async Task AMistakeIsntMissedWhileTheRestIsChecked()
+    {
+        var flags = Enumerable.Range(100, 300).Select(n => $$"""{ "id": "aidyn:flag/{{n}}" }""");
+        File.WriteAllText(Path.Combine(_temp.Root, BasePlugin.Folder, "records", "more.json"), $"[{string.Join(',', flags)}, {{ \"id\": \"aidyn:flag/999\", \"typo\": 1 }}]");
+        var set = PluginSet.LoadInstalledWithProblems(_temp.Root);
+        var problems = set.Validate().Count;
+        for (var round = 0; round < 300; round++)
+        {
+            var checks = new PluginSet.SetChecks(set);
+            var rest = Task.Run(() => checks.CheckRest(TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+            SessionCheck sofar;
+            do
+                sofar = SessionCheck.Of(checks);
+            while (!sofar.IsWhole);
+            Assert.Equal(problems, sofar.Report.Count);
+            await rest;
+        }
+    }
+
     [Fact]
     public void WhatANeededPluginHasWrongIsSaidOfIt()
     {
@@ -223,7 +342,7 @@ public sealed class ModSessionTests : IDisposable
     }
 
     [Fact]
-    public async Task AnEditMadeWhileItCatchesUpIsCaughtUpWithNext()
+    public void AnEditMadeWhileItCatchesUpIsCaughtUpWithNext() => OneThread.Run(async () =>
     {
         var session = New();
         var heard = new List<SessionEvent>();
@@ -236,6 +355,32 @@ public sealed class ModSessionTests : IDisposable
         Assert.Contains(SessionEvent.Edited, heard);
         Assert.Equal(SessionEvent.CaughtUp, heard[^1]);
         Holds(session);
+    });
+
+    /// <summary>One thread that what's awaited goes on on, as the editor's main one is: a session is one thread's.</summary>
+    private sealed class OneThread : SynchronizationContext
+    {
+        private readonly System.Collections.Concurrent.BlockingCollection<(SendOrPostCallback Do, object? With)> _left = [];
+
+        public override void Post(SendOrPostCallback d, object? state) => _left.Add((d, state));
+
+        public static void Run(Func<Task> work)
+        {
+            var (was, thread) = (Current, new OneThread());
+            SetSynchronizationContext(thread);
+            try
+            {
+                var done = work();
+                done.ContinueWith(_ => thread._left.CompleteAdding(), TaskScheduler.Default);
+                foreach (var (act, with) in thread._left.GetConsumingEnumerable())
+                    act(with);
+                done.GetAwaiter().GetResult();
+            }
+            finally
+            {
+                SetSynchronizationContext(was);
+            }
+        }
     }
 
     // ---- JSON by hand ----------------------------------------------------------------------------------------------------
@@ -249,6 +394,7 @@ public sealed class ModSessionTests : IDisposable
         Assert.Contains("Comments", Refused(() => session.SetJson(Flames, "{ \"stamina\": 7 // half\n}")), StringComparison.Ordinal);
         Assert.Contains("stamina", Refused(() => session.SetJson(Flames, """{ "stamina": 7, "stamina": 8 }""")), StringComparison.Ordinal);
         Assert.Contains("not aidyn:spell/0x0303", Refused(() => session.SetJson(Flames, """{ "id": "aidyn:spell/0x0304" }""")), StringComparison.Ordinal);
+        Assert.StartsWith("Line 2:", Refused(() => session.SetJson(Flames, "{\n  \"name\": \"\\uD83D!\" }")), StringComparison.Ordinal);
         Refused(() => session.SetJson(Id("other:flag/a"), "{}"));
         Assert.Null(session.Mod!.Undoable);
         Assert.Equal(10, (int?)session.Plugins.GetJson(Flames)!["stamina"]);

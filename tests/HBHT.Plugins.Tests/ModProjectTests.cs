@@ -166,6 +166,42 @@ public sealed class ModProjectTests : IDisposable
         Assert.Equal("[\r\n\t{ \"patch\": \"dep:flag/x\", \"label\": \"y\" }\r\n]\r\n", Text("records/flags.json"));
     }
 
+    /// <summary>Details with a field written twice load, by the last of them, but which is meant is the author's to say.</summary>
+    [Fact]
+    public void DetailsWithAFieldWrittenTwiceAreLeftToTheAuthor()
+    {
+        Base();
+        const string twice = """{ "id": "mm", "name": "Old", "name": "Newer", "version": "1" }""";
+        _temp.AddRaw("mm", twice);
+        var mod = ModProject.Open(_temp.Root, "mm");
+        var said = Refused(() => mod.SetManifest(mod.Manifest with { Version = "2" }));
+        Assert.Contains("plugin.json", said, StringComparison.Ordinal);
+        Assert.Contains("'name'", said, StringComparison.Ordinal);
+        Assert.Equal(("1", null), (mod.Manifest.Version, mod.Undoable));
+        Assert.Equal(twice, Text("plugin.json"));
+    }
+
+    /// <summary>A Lua file saved in Windows' old encoding isn't edited, as every accent in it would be lost, but it can be taken out or given another name.</summary>
+    [Fact]
+    public void ALuaFileThatIsntUtf8IsntEdited()
+    {
+        var mod = Open();
+        var lua = Path.Combine(mod.Directory, "lua", "old.lua");
+        var bytes = Encoding.Latin1.GetBytes("-- caf\u00E9\nfunction go() end\n");
+        Directory.CreateDirectory(Path.GetDirectoryName(lua)!);
+        File.WriteAllBytes(lua, bytes);
+        mod.Refresh();
+        var said = Refused(() => mod.SetLua("old.lua", mod.Lua("old.lua") + "x = 1\n"));
+        Assert.Contains("lua/old.lua", said, StringComparison.Ordinal);
+        Assert.Contains("line 1", said, StringComparison.Ordinal);
+        Assert.Contains("save the file as UTF-8", said, StringComparison.Ordinal);
+        Assert.Empty(mod.Unsaved);
+        mod.SetLua("old.lua", null);
+        mod.Undo();
+        Assert.Empty(mod.Unsaved);
+        Assert.Equal(bytes, File.ReadAllBytes(lua));
+    }
+
     // ---- What's refused --------------------------------------------------------------------------------------------------
 
     [Fact]

@@ -46,6 +46,39 @@ public sealed class LuaEditsTests : LuaModTest
         Assert.Equal("quests/the_hunt.lua", LuaEdits.PathOf(" lua\\quests/the hunt "));
     }
 
+    /// <summary>A name that differs only by large and small letters is the same file to Windows, so it isn't given one, nor is a file made beside another so.</summary>
+    [Fact]
+    public void AFileIsntRenamedByItsLettersCaseAlone()
+    {
+        Session.Save();
+        void Same(Action act) => Assert.Contains("one file to Windows", Assert.Throws<ModEditException>(act).Message, StringComparison.Ordinal);
+        Same(() => LuaEdits.Rename(Session, Hunt, "Hunt.lua"));
+        Same(() => Session.Edit("Set", m => m.SetLua("Hunt.lua", "x = 1")));
+        Assert.Equal(("m:hunt.lua", "function onKill(e)\nend\n", false), (Caller.File, Text(), Session.HasUnsaved));
+        // By way of another name, once that's saved.
+        var other = LuaEdits.Rename(Session, Hunt, "chase.lua");
+        Same(() => LuaEdits.Rename(Session, other, "Hunt.lua"));
+        Session.Save();
+        LuaEdits.Rename(Session, other, "Hunt.lua");
+        Session.Save();
+        Assert.Equal("m:Hunt.lua", Caller.File);
+        Assert.Equal(["Hunt.lua"], Directory.EnumerateFiles(Path.Combine(Session.Mod!.Directory, "lua")).Select(Path.GetFileName));
+    }
+
+    /// <summary>A file is given another name as it is, byte for byte, whatever it's written in.</summary>
+    [Fact]
+    public void AFileThatIsntUtf8IsRenamedAsItIs()
+    {
+        Session.Save();
+        var bytes = System.Text.Encoding.Latin1.GetBytes("-- caf\u00E9\nfunction onKill(e)\nend\n");
+        File.WriteAllBytes(Path.Combine(Session.Mod!.Directory, "lua", "hunt.lua"), bytes);
+        Session.Refresh();
+        Assert.Throws<ModEditException>(() => LuaEdits.RenameHandler(Session, Hunt, "onKill", "go"));
+        LuaEdits.Rename(Session, Hunt, "chase.lua");
+        Session.Save();
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(Session.Mod.Directory, "lua", "chase.lua")));
+    }
+
     [Theory]
     [InlineData("function onKill(e) onKill(e) local onKill = 1 return onKill end", "function go(e) go(e) local onKill = 1 return onKill end")]
     [InlineData("local M = { onKill = function() end } M.onKill() return M", "local M = { go = function() end } M.go() return M")]

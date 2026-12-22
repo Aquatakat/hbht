@@ -99,14 +99,12 @@ public static class LuaEdits
         Own(session, file);
         if (path == file.Key)
             return file;
-        // One whose letters are only larger or smaller is the same file to Windows.
+        // One whose letters are only larger or smaller is refused for what it is, rather than as there already.
         var now = string.Equals(path, file.Key, StringComparison.OrdinalIgnoreCase) ? FileOf(session, path) : Free(session, path);
         var callers = LuaCaller.Of(session.Catalog, file);
         session.Edit($"Rename {file.Key} {path}", mod =>
         {
-            var source = mod.Lua(file.Key) ?? throw new ModEditException($"There's no {file.Key}.");
-            mod.SetLua(file.Key, null);
-            mod.SetLua(path, source);
+            mod.RenameLua(file.Key, path);
             foreach (var by in callers.GroupBy(c => c.Record))
                 mod.Change(by.Key, record => Each(record, by, op => op["file"] = LuaFiles.NameOf(now)));
         });

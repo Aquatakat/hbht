@@ -109,7 +109,7 @@ public sealed class ModSessionFuzzTests : IDisposable
                 {
                     said.Add(Step(session, random));
                 }
-                catch (ModEditException e)
+                catch (ModEditException e) when (!e.IsWriters)
                 {
                     said.Add($"refused: {e.Message}");
                 }
