@@ -42,7 +42,7 @@ The scene export decodes vertex colours and untextured tints as sRGB, so they're
 
 A model that the importer didn't write ([models](plugins.md#models)) is drawn by the same shader, so the tint, the fog, the point lights and draw distance are what the scenery beside it has. What it lacks is the scenery's shading: the original's artists painted light into the vertex colours, and drew scenery unlit. An ordinary model has normals instead.
 
-- **Its shade** is worked out from them: a fixed light from above and one side, 0.74 with up to about 0.19 either way, so that a shape reads at noon, in shade and in a preview, and up to 0.35 of the sun's colour on what faces it. Then it's multiplied as the original's is, by the colour, the texture and the vertex colours. The sky's tint darkens it at night with the rest. It isn't Godot's lighting, which would light it apart from everything around it. An unlit material has only its colours, and a part without normals is shaded all alike.
+- **Its shade** is worked out from them: a fixed light from above and one side, 0.68 with up to about 0.19 either way, so that a shape reads at noon, in shade and in a preview, and up to 0.25 of the sun's colour on what faces it. Then it's multiplied as the original's is, by the colour, the texture and the vertex colours. The sky's tint darkens it at night with the rest. It isn't Godot's lighting, which would light it apart from everything around it. An unlit material has only its colours, and a part without normals is shaded all alike.
 - **Its colours** are glTF's, linear for the material's and the vertices', and are turned to on-screen values, which the shader works in.
 - **In a hand**, it's lit as the body is.
 

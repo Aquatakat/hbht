@@ -790,7 +790,7 @@ public static class N64Material
         var vertexShade = unlit ? "vec4(to_screen(COLOR.rgb), COLOR.a)" : ordinary ? "vec4(lit_shade * to_screen(COLOR.rgb), COLOR.a)" : "vec4(lit_shade, 1.0)";
         // The importer's lit scenery is white, as its shading was painted. An ordinary model's isn't, so it has a light of its own: brighter above than below, a little different on
         // each side, so that its shape shows indoors and in the shade too, and brightest where the sun is.
-        var scenery = ordinary ? "lit_shade = min(vec3(0.74 + dot(normal, vec3(0.12, 0.13, -0.07))) + n64_sun_color * 0.35 * max(dot(normal, n64_sun_direction), 0.0), vec3(1.0));" : "";
+        var scenery = ordinary ? "lit_shade = min(vec3(0.68 + dot(normal, vec3(0.12, 0.13, -0.07))) + n64_sun_color * 0.25 * max(dot(normal, n64_sun_direction), 0.0), vec3(1.0));" : "";
         // One without normals faces every way.
         var facing = ordinary ? "length(NORMAL) > 0.0 ? normalize(MODEL_NORMAL_MATRIX * NORMAL) : vec3(0.0, 1.0, 0.0)" : "normalize(MODEL_NORMAL_MATRIX * NORMAL)";
         var light = !unlit
