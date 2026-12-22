@@ -23,6 +23,8 @@ internal sealed partial class ModTool
         var id = There(args.Need("a script, or someone who has one"));
         var (script, talker) = ScriptOf(id);
         var record = Plugins.TryGet<ScriptRecord>(script) ?? throw new ModEditException($"{script} can't be read: mod check says why.");
+        // A mod's node in someone else's script goes by its name, not by the number it's given for the game.
+        var names = record.Nodes.DistinctBy(n => n.Index).ToDictionary(n => n.Index, n => PositionalLists.NameOf(n) ?? n.Index.ToString(CultureInfo.InvariantCulture));
         var game = GameFor(args);
         var choices = new Queue<string>(args.Many("choose"));
         var keep = args.Get("keep");
@@ -50,7 +52,7 @@ internal sealed partial class ModTool
             if (runner.Page is not { } page)
                 break;
             if (page.Line != last && page.Line.Text.Length > 0)
-                _out.WriteLine($"[{page.Line.Node}] {Speaker(page.Line)}{page.Line.Text}");
+                _out.WriteLine($"[{names[page.Line.Node]}] {Speaker(page.Line)}{page.Line.Text}");
             last = page.Line;
             if (page.Choices.Count == 0 || runner.Wait == ScriptWait.Player)
             {
@@ -58,7 +60,7 @@ internal sealed partial class ModTool
                 continue;
             }
             foreach (var (choice, i) in page.Choices.Select((c, i) => (c, i)))
-                _out.WriteLine($"    {i + 1}. [{choice.Node}] {choice.Text}");
+                _out.WriteLine($"    {i + 1}. [{names[choice.Node]}] {choice.Text}");
             if (!choices.TryDequeue(out var chosen))
             {
                 waits = $"It waits for a choice: --choose {string.Join(',', args.Many("choose").Append("<number>"))} goes on.";
@@ -81,6 +83,7 @@ internal sealed partial class ModTool
             _out.WriteLine($"  {line}");
         foreach (var problem in game.Lua.Started ? game.Lua.Problems : [])
             _out.WriteLine($"  Lua went wrong: {problem}");
+        _failed = game.Lua is { Started: true, Problems.Count: > 0 } || runner.Ending?.Fault is not null;
         Keep(game, keep);
     }
 
@@ -294,6 +297,7 @@ internal sealed partial class ModTool
         }
         args.Done();
         var (program, first) = Program();
+        PlaytestFolder.Sweep();
         var folder = PlaytestFolder.Make(Plugins, _mod is null ? "Everything installed" : Session.Mod!.Manifest.Name, start?.Save, DataPaths.Settings);
         if (picture is not null)
         {
@@ -301,6 +305,7 @@ internal sealed partial class ModTool
             return;
         }
         using var run = PlaytestRun.Start(program, first, folder);
+        SayAsItComes();
         _out.WriteLine("Playing it, until its window is closed. What it warns of comes here.");
         for (var isLast = false; !isLast;)
         {
@@ -311,6 +316,7 @@ internal sealed partial class ModTool
                 Thread.Sleep(250);
         }
         _out.WriteLine(run.Failed ? $"It stopped by itself, with error {run.ExitCode}." : "It was closed.");
+        _failed = run.Failed;
     }
 
     /// <summary>The game with the player at a place, or for someone, beside them and facing them.</summary>
@@ -351,12 +357,10 @@ internal sealed partial class ModTool
         try
         {
             Environment.SetEnvironmentVariable(DataPaths.Variable, folder.Path);
-            File.Delete(picture);
-            if (!UnseenProcess.Run(program, [.. first, .. PlaytestRun.ArgumentsFor(folder), "--screenshot", picture], DrawsWithin))
-                throw new ModEditException("The game took too long to draw it, and was stopped.");
+            Draw(program, at => [.. first, .. PlaytestRun.ArgumentsFor(folder), "--screenshot", at], picture, "The game took too long to draw it, and was stopped.", "The game drew nothing.");
             foreach (var message in File.Exists(folder.Log) ? new PlaytestLog().Take(File.ReadAllText(folder.Log)) : [])
                 _out.WriteLine($"{(message.IsError ? "Error" : "Warning")}: {message.Text}");
-            _out.WriteLine(File.Exists(picture) ? $"Drew {picture}." : throw new ModEditException("The game drew nothing."));
+            _out.WriteLine($"Drew {picture}.");
         }
         finally
         {
@@ -374,7 +378,7 @@ internal sealed partial class ModTool
         var what = args.Need("a record's ID, or a place in quotes, such as \"I08 17,77\"");
         var file = Path.GetFullPath(Path.Combine(_folder, args.Need("the picture's file, such as bow.png")));
         var (program, start) = Program();
-        List<string> options = [.. start, "--edit", "--rendering-method", "forward_plus", "--data", Path.GetFullPath(_plugins), "--screenshot", file];
+        List<string> options = [.. start, "--edit", "--rendering-method", "forward_plus", "--data", Path.GetFullPath(_plugins)];
         if (!args.Has("window"))
             options.Add("--page-only");
         if (_mod is not null)
@@ -397,13 +401,27 @@ internal sealed partial class ModTool
         _out.WriteLine($"Drew {file}.");
     }
 
-    private static void Draw(string program, IReadOnlyList<string> options, string file)
+    private static void Draw(string program, IReadOnlyList<string> options, string file) => Draw(program, at => [.. options, "--screenshot", at], file,
+        "The editor took too long to draw it, and was stopped.", "The editor drew nothing. It does as it would in its own window, so open the record there to see why.");
+
+    /// <summary>Has a program draw a picture, out of sight, beside the file it's for, which is replaced only once there's one.</summary>
+    /// <param name="options">The program's, given where it's to draw.</param>
+    private static void Draw(string program, Func<string, IReadOnlyList<string>> options, string file, string tooLong, string nothing)
     {
-        File.Delete(file);
-        if (!UnseenProcess.Run(program, options, DrawsWithin))
-            throw new ModEditException("The editor took too long to draw it, and was stopped.");
-        if (!File.Exists(file))
-            throw new ModEditException("The editor drew nothing. It does as it would in its own window, so open the record there to see why.");
+        var folder = Path.GetDirectoryName(file) is { } of && Directory.Exists(of) ? of : throw new ModEditException($"There's no folder for {file} to go in.");
+        var made = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(file)}.{Environment.ProcessId}.new{Path.GetExtension(file)}");
+        try
+        {
+            if (!UnseenProcess.Run(program, options(made), DrawsWithin))
+                throw new ModEditException(tooLong);
+            if (!File.Exists(made))
+                throw new ModEditException(nothing);
+            File.Move(made, file, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(made);
+        }
     }
 
     /// <summary>As many pictures as go in a window of the size one is drawn in.</summary>
@@ -421,7 +439,7 @@ internal sealed partial class ModTool
         if (found.Count == 0)
             throw new ModEditException(count == 0 ? "Nothing with a picture is found by that." : $"There are {count:N0} in all, so none from {from:N0} on.");
         var (program, start) = Program();
-        List<string> options = [.. start, "--edit", "--rendering-method", "forward_plus", "--data", Path.GetFullPath(_plugins), "--screenshot", file, "--window", "1600x900",
+        List<string> options = [.. start, "--edit", "--rendering-method", "forward_plus", "--data", Path.GetFullPath(_plugins), "--window", "1600x900",
             "--sheet", string.Join(',', found.Select(c => c.Id))];
         if (_mod is not null)
             options.AddRange(["--mod", _mod]);

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
@@ -75,10 +74,7 @@ public static partial class LuaCheck
         return found;
     }
 
-    [GeneratedRegex("^[a-z0-9_]+:[a-z]+/")]
-    private static partial Regex LooksLikeId();
-
-    private sealed class Looking(PluginCatalog catalog, LuaSource source, IReadOnlyList<LuaCaller> callers)
+    private sealed partial class Looking(PluginCatalog catalog, LuaSource source, IReadOnlyList<LuaCaller> callers)
     {
         private readonly List<LuaMistake> _mistakes = [];
         private readonly HashSet<string> _globals = [.. source.Assignments.Select(a => a.Target).OfType<LuaName>().Where(n => n.Local is null).Select(n => n.Name)];
@@ -96,7 +92,7 @@ public static partial class LuaCheck
                 Call(call);
             foreach (var text in source.Strings)
                 Id(text);
-            foreach (var name in source.Names)
+            foreach (var name in source.HasEnvironment ? [] : source.Names)
                 Name(name);
             var lacks = new List<LuaLack>();
             foreach (var by in callers.GroupBy(c => c.Handler))
@@ -106,7 +102,7 @@ public static partial class LuaCheck
                 if (handlers.TryGetValue(by.Key, out var function))
                     Handler(function, [.. by]);
                 else
-                    lacks.AddRange(by.Select(c => Lack(c, handlers)));
+                    lacks.AddRange(source.Has(by.Key) == false ? by.Select(c => Lack(c, handlers)) : []);
             }
             return new LuaReport([.. _mistakes.DistinctBy(m => (m.Start, m.End, m.Message)).OrderBy(m => m.Start)], lacks);
         }
@@ -273,28 +269,6 @@ public static partial class LuaCheck
 
         private string Called(RecordId id) => RecordNames.Given(catalog, id) is { } name ? $"{id} ({name})" : id.ToString();
 
-        // ---- IDs, wherever they are ----------------------------------------------------------------------------------------
-
-        private void Id(LuaString text)
-        {
-            // What's put together, and what another mod may or may not have, is for the game to find.
-            if (text.IsJoined || !LooksLikeId().IsMatch(text.Value) || !_plugins.Contains(text.Value[..text.Value.IndexOf(':')]))
-                return;
-            if (!RecordId.TryParse(text.Value, out var id, out var error))
-                Say(text, $"“{text.Value}” can't be a record's ID: {error}.");
-            else if (id.Type != RecordTypes.Lua && !RecordNames.IsThere(catalog, id))
-                Say(text, NoSuch(id), Likely(text, id));
-        }
-
-        private static string NoSuch(RecordId id) => $"There's no {id}.";
-
-        private LuaFix? Likely(LuaString text, RecordId id)
-        {
-            if (TypedPath.Nearest(id.Key, [.. catalog.Entries.Where(e => e.Id.Type == id.Type && e.Id.Namespace == id.Namespace && e.Id.Namespace != RecordId.BaseNamespace).Select(e => e.Id.Key)]) is not { } key)
-                return null;
-            return Instead($"{id.Namespace}:{id.Type}/{key}", text.Start + 1, text.End - 1);
-        }
-
         // ---- By what calls it ----------------------------------------------------------------------------------------------
 
         private void Handler(LuaFunction function, IReadOnlyList<LuaCaller> by)
@@ -302,6 +276,14 @@ public static partial class LuaCheck
             var facts = by.SelectMany(LuaFacts.For).ToLookup(f => f.Name);
             if (function.Parameters is [{ Changes: false } given, ..])
                 Given(given, by, facts);
+            // One that uses self, and never the other, has what it wants.
+            if (function is { IsMethod: true, Parameters: [var self, var missed, ..] } && function.Name!.LastIndexOf(':') is > 0 and var colon
+                && source.Names.Exists(n => n.Local == self) is var isUsed && (!isUsed || source.Names.Exists(n => n.Local == missed)))
+            {
+                // One that uses both can't be put right by the dot alone.
+                _mistakes.Add(new LuaMistake(function.NameAt, function.NameAt + function.Name.Length, $"The game hands {by[0].Handler} one thing, which with a : is self, so {missed.Name} is nil. It's to have a dot.",
+                    Fix: isUsed ? null : Instead($"{function.Name[..colon]}.{function.Name[(colon + 1)..]}", function.NameAt, function.NameAt + function.Name.Length)));
+            }
 
             var reached = Reached(function);
             var calls = source.Calls.Where(c => c.In is null || reached.Contains(c.In)).ToHashSet();

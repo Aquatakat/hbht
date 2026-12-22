@@ -125,6 +125,8 @@ internal sealed partial class ModTool
     {
         var spot = PlaceOf(args);
         var ground = Ground(spot.Set);
+        if (ground.ChunkAt(spot.At) is null)
+            throw new ModEditException($"{spot.Set.Label} has no chunk there.");
         var stand = ground.Under(spot.At, spot.HasHeight ? spot.At.Y : null);
         var at = stand.Floors.Count == 0 ? (Vector3?)null : spot.At with { Y = (stand.Feet is { } f ? stand.Floors.MinBy(l => MathF.Abs(l.Height - f.Y)) : stand.Floors[0])!.Height };
         if (_json)

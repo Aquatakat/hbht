@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text.Json;
 using HBHT.Plugins;
 using HBHT.Plugins.Saves;
@@ -123,9 +124,9 @@ public sealed class PlaytestFolder
                 if (At(path) is { } left && Installation.WaitForExit(left.Owner, TimeSpan.Zero))
                     TryDelete(path);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or Win32Exception)
             {
-                // Another user's, or one that's being made or deleted now.
+                // Another user's, or one that's being made or deleted now, or whose maker's number is a process's that can't be asked, as Windows gives it to another in time.
             }
         }
     }

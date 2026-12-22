@@ -75,15 +75,15 @@ internal sealed partial class ModTool
             foreach (var (node, i) in objects.Select((o, i) => (o, i)))
             {
                 var which = objects.Count == 1 ? "It" : $"The {Nth(i + 1)} object";
-                if (node is not JsonObject o || o.ContainsKey("id") == o.ContainsKey("patch"))
+                if (node is not JsonObject o || o["id"] is null == o["patch"] is null)
                     throw new ModEditException($"{which} isn't a record, with an \"id\", or a patch to one, with a \"patch\". Nothing was changed.");
                 var id = o["patch"] is { } patched ? Id(patched.ToString()) : Id(o["id"]!.ToString());
                 try
                 {
-                    if (o.ContainsKey("id") && id.Namespace != mod.Id)
+                    if (o["id"] is not null && id.Namespace != mod.Id)
                         throw new ModEditException($"{id} isn't the mod's: a new record's ID starts with {mod.Id}:, and to change someone else's, say \"patch\" where this says \"id\".");
                     var isNew = !mod.Contains(id);
-                    var edit = !o.ContainsKey("id") ? mod.Merge(id, o, to) : mod.Set(id, o[CopyField] is { } from ? CopyOf(mod, id, There(from.ToString()), o) : o, to);
+                    var edit = o["patch"] is not null ? mod.Merge(id, o, to) : mod.Set(id, o[CopyField] is { } from ? CopyOf(mod, id, There(from.ToString()), o) : o, to);
                     said.Add($"{(isNew ? "+" : edit.Changed ? "~" : "=")} {id}{(edit.Changed ? "" : ", as it was")}");
                     unordered.AddRange(edit.OrderNotKept.Select(l => $"{id} {l}"));
                 }
@@ -146,7 +146,7 @@ internal sealed partial class ModTool
     private RecordForm FormOf(ModArgs args)
     {
         Opened();
-        var form = new RecordForm(Session, There(args.Need("a record's ID")));
+        var form = FormOver(There(args.Need("a record's ID")));
         return form.WhyNot is { } why ? throw new ModEditException(why) : form;
     }
 
@@ -288,6 +288,8 @@ internal sealed partial class ModTool
         Opened();
         var id = Id(args.Need("a record's ID"));
         var typed = args.Next();
+        if (id.Type == RecordTypes.Lua && id.Namespace == _mod)
+            throw new ModEditException($"{id} is a file of Lua: mod lua {id.Key} --remove takes it out.");
         if (typed is null && id.Type != RecordTypes.MapObject)
         {
             if (id.Namespace != _mod)
@@ -301,7 +303,7 @@ internal sealed partial class ModTool
                 Say($"What names it still does: {string.Join(", ", left.Take(8))}{(left.Count > 8 ? $" and {left.Count - 8} more" : "")}.", matters: true);
             return;
         }
-        var form = new RecordForm(Session, There(id.ToString()));
+        var form = FormOver(There(id.ToString()));
         var path = typed is null ? form.Part : PathIn(form, typed).Path;
         if (form.At(path)?.Value is null)
             throw new ModEditException($"{path} isn't set, so there's nothing to take out.");
@@ -328,6 +330,8 @@ internal sealed partial class ModTool
         var form = FormOf(args);
         var typed = args.Need("an element's path, such as nodes[3], and its new name");
         var (path, name) = args.Next() is { } second ? (PathIn(form, typed).Path, second) : !form.Part.IsRoot ? (form.Part, typed) : throw new ModEditException("It needs the new name.");
+        if (path.IsRoot)
+            throw new ModEditException("It needs an element's path, such as nodes[3]. A record's own ID can't be changed: make a copy, and take the old one out.");
         Did(form.Rename(path, name).Text);
     }
 
@@ -337,7 +341,7 @@ internal sealed partial class ModTool
         var id = There(args.Need("a record's ID"));
         if (id.Namespace == _mod)
             throw new ModEditException($"{id} is the mod's own, so there's nothing for it to go back to. mod remove takes it out.");
-        var form = new RecordForm(Session, id);
+        var form = FormOver(id);
         var path = args.Next() is { } typed ? form.Part.IsRoot ? typed : $"{form.Part}.{typed}" : form.Part.Text;
         if (path.Length == 0)
             Session.Remove(id);
@@ -351,20 +355,26 @@ internal sealed partial class ModTool
     private void Lua(ModArgs args)
     {
         var mod = Opened().Mod!;
-        var path = args.Need("the file's path in lua/, such as bounty.lua");
-        path = path.StartsWith("lua/", StringComparison.Ordinal) ? path[4..] : path;
+        var typed = args.Need("the file's path in lua/, such as bounty.lua");
         if (args.Has("remove"))
         {
-            Session.Edit($"Remove lua/{path}", m => m.SetLua(path, null));
+            // One that got there some other way, by a name no op can say, goes by that.
+            var there = typed.StartsWith("lua/", StringComparison.Ordinal) ? typed[4..] : typed;
+            there = Has(there) ? there : LuaEdits.PathOf(typed);
+            if (!Has(there))
+                throw new ModEditException($"There's no lua/{there}.");
+            Session.Edit($"Remove lua/{there}", m => m.SetLua(there, null));
+            Did();
+            return;
         }
-        else
-        {
-            var source = Text(args.Next());
-            if (source.Length == 0)
-                throw new ModEditException("There's nothing to write: name a file, or give the Lua on standard input.");
-            Session.Edit($"{(mod.Lua(path) is null ? "Add" : "Change")} lua/{path}", m => m.SetLua(path, source));
-        }
+        var path = LuaEdits.PathOf(typed);
+        var source = Text(args.Next());
+        if (source.Length == 0)
+            throw new ModEditException("There's nothing to write: name a file, or give the Lua on standard input.");
+        Session.Edit($"{(mod.Lua(path) is null ? "Add" : "Change")} lua/{path}", m => m.SetLua(path, source));
         Say($"lua/{path}, which an op calls by \"file\": \"{mod.Id}:{path}\".");
+
+        bool Has(string file) => mod.Files.Contains($"{LuaFiles.Folder}/{file}", StringComparer.OrdinalIgnoreCase);
     }
 
     private void RunScript(ModArgs args)
@@ -378,7 +388,7 @@ internal sealed partial class ModTool
             var command = new ModArgs(words is ["hbht-cli", ..] ? words.Skip(1) : words);
             try
             {
-                var name = command.Next()!;
+                var name = command.Need("a command");
                 if (name == "mod")
                     name = command.Need("a command");
                 var verb = Find(name);

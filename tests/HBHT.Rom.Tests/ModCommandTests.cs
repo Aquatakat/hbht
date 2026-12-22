@@ -190,6 +190,9 @@ public sealed partial class ModCommandTests(CommandPlugins plugins) : IClassFixt
         // In a room of Port Saiid's, through its door to someone in it, and behind the wall.
         Assert.Contains("Someone can stand there", Does("ground", "aidyn:chunk/2/A07", "5,0,10"), StringComparison.Ordinal);
         Assert.Contains("has no ground under it", Does("ground", "2/A07", "40,40"), StringComparison.Ordinal);
+        // Off the map there's nothing to say of it.
+        Assert.Equal("Overworld has no chunk there.\n", Refuses("ground", "I08", "5000,77"));
+        Refuses("ground", "I08", "5000,77", "--json");
         Assert.Contains("on foot", Does("walk", "aidyn:mapobject/2/A07/4", "aidyn:mapobject/2/A07/9"), StringComparison.Ordinal);
 
         var near = Does("near", "aidyn:mapobject/2/A07/9", "--within", "8", "--type", "npc,teleporter", "--json").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => JsonNode.Parse(l)!).ToList();
@@ -263,6 +266,210 @@ public sealed partial class ModCommandTests(CommandPlugins plugins) : IClassFixt
         Assert.Equal(ModTool.Refused, ended);
         Assert.Contains("Line 2, set aidyn:spell/0x0303 stamna=7", said, StringComparison.Ordinal);
         Assert.Contains("says nothing yet", Does("changes", "-m", "slips"), StringComparison.Ordinal);
+    }
+
+    /// <summary>What has no fields is refused by every command that goes by them, and what should never happen is said in a line, with an ending of its own.</summary>
+    [Fact]
+    public void WhatHasNoFieldsIsRefused()
+    {
+        New("odd");
+        Assert.Equal(ModTool.Fine, Run("function onKill(e)\nend\n", "lua", "hunt.lua", "-m", "odd").Ended);
+        Assert.Contains("There's no type spel. Did you mean spell?", Refuses("fields", "spel"), StringComparison.Ordinal);
+        Assert.Contains("A file of Lua has no fields", Refuses("fields", "lua"), StringComparison.Ordinal);
+        Assert.Contains("A scene is an asset, a file with no fields.", Refuses("fields", "scene"), StringComparison.Ordinal);
+        const string byLua = "odd:lua/hunt.lua is a file of Lua, which has no fields. mod lua hunt.lua writes it, and mod lua hunt.lua --remove takes it out.";
+        foreach (var words in (string[][])[["set", "a=b"], ["add", "do", "flag.set"], ["move", "do[0]", "1"], ["rename", "do[0]", "x"]])
+        {
+            Assert.Equal(byLua, Refuses([words[0], "odd:lua/hunt.lua", .. words[1..], "-m", "odd"]).Trim());
+            Assert.Equal("aidyn:scene/0x07CC is an asset, a file with no fields.", Refuses([words[0], "aidyn:scene/0x07CC", .. words[1..], "-m", "odd"]).Trim());
+        }
+        Assert.Equal(byLua, Refuses("fields", "odd:lua/hunt.lua", "-m", "odd").Trim());
+        Assert.Contains("A record's own ID can't be changed", Refuses("rename", "aidyn:spell/0x0303", "", "x", "-m", "odd"), StringComparison.Ordinal);
+        Assert.Contains("needs a command", Run("hbht-cli", "run", "-m", "odd").Said, StringComparison.Ordinal);
+        Assert.Contains("isn't a record", Run("""{ "id": null }""", "write", "-m", "odd").Said, StringComparison.Ordinal);
+
+        // A file of Lua is taken out by the command that writes it, which is said whether it's there or not.
+        Assert.Contains("mod lua hunt.lua --remove takes it out", Refuses("remove", "odd:lua/hunt.lua", "-m", "odd"), StringComparison.Ordinal);
+        Assert.Contains("mod lua hnt.lua --remove takes it out", Refuses("remove", "odd:lua/hnt.lua", "-m", "odd"), StringComparison.Ordinal);
+        Assert.Contains("There's no lua/hnt.lua", Refuses("lua", "hnt.lua", "--remove", "-m", "odd"), StringComparison.Ordinal);
+        Assert.DoesNotContain("an op calls", Does("lua", "hunt.lua", "--remove", "-m", "odd"), StringComparison.Ordinal);
+
+        var said = new StringWriter { NewLine = "\n" };
+        Assert.Equal(ModTool.Broke, ModTool.Run(["write", "-m", "odd"], new Torn(), said, said, plugins.Folder, AppContext.BaseDirectory));
+        Assert.Equal("This went wrong in a way it shouldn't, which is a mistake of HBHT's own: InvalidOperationException, One and two.\n", said.ToString());
+    }
+
+    private sealed class Torn : StringReader
+    {
+        public Torn() : base("") { }
+
+        public override string ReadToEnd() => throw new InvalidOperationException("One\r\nand two.");
+    }
+
+    /// <summary>A Lua file has a name an op can call it by, as one the editor makes has.</summary>
+    [Fact]
+    public void ALuaFileIsNamedAsAnOpCallsIt()
+    {
+        New("named");
+        Assert.Contains("lua/a_b.lua, which an op calls by \"file\": \"named:a_b.lua\".", Run("x = 1", "lua", "a b.lua", "-m", "named").Said, StringComparison.Ordinal);
+        Assert.Contains("lua/fights/two.lua", Run("x = 1", "lua", "lua/fights/two", "-m", "named").Said, StringComparison.Ordinal);
+        Assert.Contains("can't be a Lua file's name", Run("x = 1", "lua", "é.lua", "-m", "named").Said, StringComparison.Ordinal);
+        // One that was put there by hand can still be taken out.
+        System.IO.File.WriteAllText(Path.Combine(plugins.Folder, "named", "lua", "c d.lua"), "x = 1");
+        Does("lua", "c d.lua", "--remove", "-m", "named");
+        Assert.Equal(["a_b.lua", "two.lua"], Directory.EnumerateFiles(Path.Combine(plugins.Folder, "named", "lua"), "*", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
+    }
+
+    /// <summary>Some programs begin what they write with a mark that says it's in UTF-8, which is no part of it.</summary>
+    [Fact]
+    public void AMarkAtTheBeginningIsDropped()
+    {
+        New("marked");
+        Assert.Equal(ModTool.Fine, Run("\uFEFF{ \"id\": \"marked:flag/a\", \"label\": \"Café\" }", "write", "-m", "marked").Ended);
+        Assert.Equal(ModTool.Fine, Run("\uFEFFmake marked:flag/b \"B\"\n", "run", "-m", "marked").Ended);
+        Assert.Equal(ModTool.Fine, Run("\uFEFFfunction go(e)\nend\n", "lua", "a.lua", "-m", "marked").Ended);
+        Assert.Contains("Café", File("marked", "records/flags.json"), StringComparison.Ordinal);
+        Assert.Equal("function go(e)\nend\n", File("marked", "lua/a.lua"));
+    }
+
+    // ---- Trying ----------------------------------------------------------------------------------------------------------
+
+    /// <summary>What's tried and fails ends as a mod with problems does, and a mod's own nodes have the names it gave them.</summary>
+    [Fact]
+    public void ATalkThatFailsEndsSo()
+    {
+        New("fails");
+        Run("""
+            [{ "id": "fails:script/torn", "mode": "Conversation", "number": 0, "nodes": [
+                { "index": 0, "kind": "Line", "text": "Well?", "effect": { "op": "lua", "file": "fails:a.lua", "handler": "go" }, "links": [1] },
+                { "index": 1, "kind": "Line", "text": "Well.", "effect": { "op": "script.end" } }] },
+              { "id": "fails:script/bare", "mode": "Conversation", "number": 0, "nodes": [{ "index": 0, "kind": "Menu", "text": "", "links": [1] }, { "index": 1, "kind": "Line", "text": "Well.", "effect": { "op": "script.end" } }] },
+              { "patch": "aidyn:script/0x0372", "nodes": [{ "index": 1, "links": ["fails:aside"] }, { "index": "fails:aside", "kind": "Line", "text": "Hm.", "links": [2] }] }]
+            """, "write", "-m", "fails");
+        Run("function go(e)\n  e.nothing.at = 1\nend\n", "lua", "a.lua", "-m", "fails");
+        var (ended, said) = Run("", "talk", "fails:script/torn", "-m", "fails");
+        Assert.Contains("Lua went wrong", said, StringComparison.Ordinal);
+        Assert.Equal(ModTool.HasProblems, ended);
+        (ended, said) = Run("", "talk", "fails:script/bare", "-m", "fails");
+        Assert.True(ended == ModTool.HasProblems, said);
+        Assert.Contains("[fails:aside] ", Does("talk", "aidyn:script/0x0372", "-m", "fails"), StringComparison.Ordinal);
+    }
+
+    /// <summary>What the game says comes as it says it, though it hasn't ended, and one that crashes ends as what's tried and fails does.</summary>
+    [Fact]
+    public void WhatTheGameSaysComesAsItPlays()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "What stands in for the game is a batch file.");
+        var heard = Path.Combine(plugins.Folder, "heard.txt");
+        // It says something, and crashes once that's been heard: if it's not, it ends well.
+        var said = As("""
+            @echo off
+            :next
+            if "%~1"=="--log-file" goto log
+            shift
+            goto next
+            :log
+            >>"%~2" echo WARNING: The lamp is out.
+            >>"%~2" echo    at: HBHT.Game.Lamps (Lamps.cs:1)
+            for /l %%i in (1,1,20) do (
+              if exist "%HEARD%" exit 5
+              ping -n 2 127.0.0.1 >nul
+            )
+            exit 0
+            """, ("HEARD", heard), () =>
+        {
+            var to = new Heard("The lamp is out.", () => System.IO.File.WriteAllText(heard, ""));
+            Assert.Equal(ModTool.HasProblems, ModTool.Run(["play", "I08", "17,77"], new StringReader(""), to, to, plugins.Folder, AppContext.BaseDirectory));
+            return to.ToString();
+        });
+        Assert.Equal(1, Regex.Count(said, "Playing it"));
+        Assert.Contains("It stopped by itself, with error 5.", said, StringComparison.Ordinal);
+    }
+
+    /// <summary>A picture that isn't drawn leaves the one that's there.</summary>
+    [Fact]
+    public void APictureIsReplacedOnceThereIsOne()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "What stands in for the editor is a batch file.");
+        var folder = Directory.CreateDirectory(Path.Combine(plugins.Folder, "..", $"drawn-{Guid.NewGuid():N}")).FullName;
+        try
+        {
+            var file = Path.Combine(folder, "bow.png");
+            System.IO.File.WriteAllText(file, "old");
+            string[][] all = [["picture", "aidyn:item/0x0701", file], ["pictures", "goblin", file], ["play", "I08", "17,77", "--picture", file]];
+            foreach (var words in all)
+            {
+                Assert.Contains("drew nothing", As("@exit 0", ("DRAWN", ""), () => Refuses(words)), StringComparison.Ordinal);
+                Assert.Equal("old", System.IO.File.ReadAllText(file));
+            }
+            foreach (var words in all)
+            {
+                System.IO.File.WriteAllText(file, "old");
+                As("""
+                    @echo off
+                    :next
+                    if "%~1"=="--screenshot" goto draw
+                    shift
+                    goto next
+                    :draw
+                    >"%~2" echo %DRAWN%
+                    exit 0
+                    """, ("DRAWN", "new"), () => Does(words));
+                Assert.Equal("new", System.IO.File.ReadAllText(file).Trim());
+                Assert.Equal([file], Directory.EnumerateFiles(folder));
+            }
+            Assert.Contains("no folder", As("@exit 0", ("DRAWN", ""), () => Refuses("picture", "aidyn:item/0x0701", Path.Combine(folder, "none", "bow.png"))), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>Runs something with a batch file for Godot.</summary>
+    private string As(string batch, (string Name, string Value) variable, Func<string> run)
+    {
+        var program = Path.Combine(plugins.Folder, "..", $"godot-{Guid.NewGuid():N}.cmd");
+        System.IO.File.WriteAllText(program, batch.ReplaceLineEndings("\r\n"));
+        lock (Godot)
+        {
+            Environment.SetEnvironmentVariable("HBHT_GODOT", program);
+            Environment.SetEnvironmentVariable(variable.Name, variable.Value);
+            try
+            {
+                return run();
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("HBHT_GODOT", null);
+                Environment.SetEnvironmentVariable(variable.Name, null);
+                System.IO.File.Delete(program);
+            }
+        }
+    }
+
+    private static readonly Lock Godot = new();
+
+    /// <summary>What's said, with something done as a part of it is.</summary>
+    private sealed class Heard(string part, Action act) : StringWriter
+    {
+        public override void Write(string? value)
+        {
+            base.Write(value);
+            Hear();
+        }
+
+        public override void WriteLine(string? value)
+        {
+            base.WriteLine(value);
+            Hear();
+        }
+
+        private void Hear()
+        {
+            if (ToString().Contains(part, StringComparison.Ordinal))
+                act();
+        }
     }
 
     // ---- Changing --------------------------------------------------------------------------------------------------------

@@ -133,11 +133,16 @@ public static class LuaEdits
         path ??= FileNamedFor(form.Record);
         var file = FileOf(session, path);
         var was = Mod(session).Lua(path);
-        if (was is not null && LuaSource.Of(was).Handlers is not { } there)
-            throw new ModEditException($"What {path} hands back can't be seen, so a function has to be added to it by hand.");
-        else if (was is not null && LuaSource.Of(was).Handlers!.ContainsKey(name))
-            throw new ModEditException($"{path} has a {name} already.");
+        if (was is not null && LuaSource.Of(was) is var there && there.Has(name) != false)
+        {
+            throw new ModEditException(there.Has(name) == true ? $"{path} has a {name} already." : there.Handlers is null ? $"What {path} hands back can't be seen, so a function has to be added to it by hand."
+                : $"{path} may have a {name} already, made in a way that can't be followed, so a function has to be added to it by hand.");
+        }
         var caller = Json(session, form.Record, op);
+        var now = With(was?.Replace("\r\n", NewLine, StringComparison.Ordinal) ?? "", name, caller);
+        // As where a local has the name, which it would be given to.
+        if (LuaSource.Of(now).Has(name) != true || was is not null && LuaSyntax.Wrong(LuaSource.Of(was)) is null && LuaSyntax.Wrong(LuaSource.Of(now)) is not null)
+            throw new ModEditException($"There's no place in {path} where a {name} would be one an op can call, so it has to be added by hand.");
         session.Edit($"Make {name} in {path}", mod =>
         {
             mod.Change(form.Record, record =>
@@ -145,7 +150,7 @@ public static class LuaEdits
                 var json = op.In(record) as JsonObject ?? throw new ModEditException($"There's no op at {op}.");
                 (json["file"], json["handler"]) = (LuaFiles.NameOf(file), name);
             });
-            mod.SetLua(path, Keeping(was, With(was?.Replace("\r\n", NewLine, StringComparison.Ordinal) ?? "", name, caller)));
+            mod.SetLua(path, Keeping(was, now));
         });
         return file;
     }
@@ -168,15 +173,20 @@ public static class LuaEdits
         // A file that hands back a table has its functions in that, before it does.
         if (returned?.Returned is LuaName { Local: { } module } handed)
         {
-            var at = returned.LineStart(returned.Tokens.Last(t => t.Is("return") && t.Start < handed.Start).Start);
-            return $"{source[..at]}{said}function {module.Name}.{name}({parameter}){NewLine}{body}end{NewLine}{NewLine}{source[at..]}";
+            var at = returned.Tokens.Last(t => t.Is("return") && t.Start < handed.Start).Start;
+            var line = returned.LineStart(at);
+            // Over the line it's on, or between it and what's before it there.
+            var isFirst = source[line..at].All(char.IsWhiteSpace);
+            at = isFirst ? line : at;
+            return $"{source[..at]}{(isFirst ? "" : NewLine)}{said}function {module.Name}.{name}({parameter}){NewLine}{body}end{NewLine}{NewLine}{source[at..]}";
         }
         if (returned?.Returned is LuaTableOf table)
         {
             var at = table.End - 1;
-            var comma = table.Fields.Count > 0 && source[..at].TrimEnd() is [.., not (',' or ';' or '{')] ? "," : "";
-            var before = source[..at].TrimEnd();
-            return $"{before}{comma}{NewLine}{said}  {name} = function({parameter}){NewLine}{body}  end,{NewLine}{source[at..]}";
+            // After the last word before the bracket, which a comment may come after.
+            var last = returned.Tokens.Last(t => t.End <= at);
+            var before = source[..last.End] + (last.Is(",") || last.Is(";") || last.Is("{") ? "" : ",") + source[last.End..at].TrimEnd();
+            return $"{before}{NewLine}{said}  {name} = function({parameter}){NewLine}{body}  end,{NewLine}{source[at..]}";
         }
         var gap = source.Length == 0 ? "" : source.EndsWith('\n') ? NewLine : NewLine + NewLine;
         return $"{source}{gap}{said}function {name}({parameter}){NewLine}{body}end{NewLine}";
@@ -194,6 +204,11 @@ public static class LuaEdits
             throw new ModEditException($"“{now}” can't be a function's name: it has letters, digits and _, starts with a letter, and isn't a word of Lua's.");
         if (source.Handlers.ContainsKey(now) || source.Names.Any(n => n.Name == now))
             throw new ModEditException($"{file.Key} has a {now} already.");
+        if (source.Unclear.Contains(now))
+            throw new ModEditException($"{file.Key} may have a {now} already, made in a way that can't be followed.");
+        // A global by the name of a local that's in sight where it's used would be that local.
+        if (source.Returned is null && PlacesOf(source, name).Select(at => source.VisibleAt(at).FirstOrDefault(v => v.Name == now)).FirstOrDefault(v => v is not null) is { } hidden)
+            throw new ModEditException($"{name} is used where {now} is something else, on line {source.LineOf(hidden.Start)}.");
         var made = new StringBuilder(text);
         foreach (var at in PlacesOf(source, name).Distinct().OrderDescending())
             made.Remove(at, name.Length).Insert(at, now);

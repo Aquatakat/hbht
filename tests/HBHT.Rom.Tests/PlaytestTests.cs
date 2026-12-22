@@ -157,6 +157,29 @@ public sealed class PlaytestTests(Na10Import import) : IDisposable
         }
     }
 
+    /// <summary>A folder whose maker's number has gone to a process that can't be asked about stays, and those after it are still cleared.</summary>
+    [Fact]
+    public void AProcessThatCantBeAskedDoesntStopTheClearing()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Process 4 is Windows itself.");
+        PlaytestFolder[] all = [.. Enumerable.Range(0, 3).Select(i => PlaytestFolder.Make(import.Data.Set, $"Left {i}", null, SettingsFile(new Settings())))];
+        try
+        {
+            foreach (var (folder, owner) in all.Zip([4, int.MaxValue, int.MaxValue]))
+            {
+                var file = Path.Combine(folder.Path, PlaytestFolder.FileName);
+                File.WriteAllText(file, File.ReadAllText(file).Replace($"\"owner\": {Environment.ProcessId}", $"\"owner\": {owner}", StringComparison.Ordinal));
+            }
+            PlaytestFolder.Sweep();
+            Assert.Equal([true, false, false], all.Select(f => Directory.Exists(f.Path)));
+        }
+        finally
+        {
+            foreach (var folder in all)
+                folder.Delete();
+        }
+    }
+
     /// <summary>The folder goes with the game, however it ends, and where it can't be started at all.</summary>
     [Fact]
     public void TheFolderGoesWithTheGame()
