@@ -633,7 +633,9 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         Assert.Contains("\"home\": \"aidyn:mapobject/0/J08/placer:post\"", Placed("show", "aidyn:mapobject/0/J08/placer:odo", "--plain"), StringComparison.Ordinal);
         Assert.Contains("placer:chest_look", Placed("place", "aidyn:item/0x0700", "K08", "76,48"), StringComparison.Ordinal);
         Placed("put", "aidyn:mapobject/0/K08/placer:chest", "--turn", "90");
-        Assert.Contains("no way to face", Refuses("put", "aidyn:mapobject/0/J08/placer:odo", "--turn", "90", "--mod", "placer"), StringComparison.Ordinal);
+        Placed("put", "aidyn:mapobject/0/J08/placer:odo", "--turn", "45");
+        Assert.Contains("\"facing\": [-1, 0, 0]", Placed("show", "aidyn:mapobject/0/J08/placer:odo", "--plain"), StringComparison.Ordinal);
+        Assert.Contains("no way to face", Refuses("put", "aidyn:mapobject/0/J08/placer:post", "--turn", "90", "--mod", "placer"), StringComparison.Ordinal);
         Placed("place", "aidyn:entity/0x026E", "I08", "20,74", "--fights");
         Assert.Contains("stays in", Refuses("put", "aidyn:mapobject/0/I08/18", "J08", "8,90", "--mod", "placer"), StringComparison.Ordinal);
         Assert.Contains("isn't a record's ID", Refuses("place", "lamp", "I08", "20,74", "--mod", "placer"), StringComparison.Ordinal);

@@ -20,6 +20,8 @@ public partial class MapSetView
     {
         public EntityBody Look => look;
         public Vector3 Feet { get; set; }
+        /// <summary>The way they face, about the vertical, in radians.</summary>
+        public float Turn { get; set; }
         /// <summary>Whether there's ground where they were put. The game has one with none fall.</summary>
         public bool IsGrounded { get; set; }
         public Node3D? Node { get; set; }
@@ -45,17 +47,20 @@ public partial class MapSetView
             return;
         var person = _standing[marked.Id] = _gone.Find(p => p.Look == look) ?? new Person(look);
         _gone.Remove(person);
-        SetDown(person, marked.Position);
+        SetDown(person, marked.Position, HeadingOf(marked));
         _makesPeople |= person.Node is null;
     }
 
-    /// <summary>Sets someone down where the game would with this for their place.</summary>
-    private void SetDown(Person person, Vector3 at)
+    /// <summary>Sets someone down where the game would with this for their place, facing a way.</summary>
+    private void SetDown(Person person, Vector3 at, float turn)
     {
         var (feet, grounded) = Ground.Stands(at.ToNumerics(), person.Look);
         (person.Feet, person.IsGrounded) = (feet.ToGodot(), grounded);
+        // The billboards among what they're made of are turned with the rest.
+        if (person.Turn != turn)
+            (person.Turn, _facedChunks) = (turn, -1);
         if (person.Node is { } node)
-            node.Position = person.Feet;
+            (node.Position, node.Rotation) = (person.Feet, new Vector3(0, turn, 0));
     }
 
     private void TakeAway(RecordId id)
@@ -134,14 +139,13 @@ public partial class MapSetView
         ShowPeople();
     }
 
-    /// <summary>Gives someone their model, idling, at their size, turned as the game starts a body.</summary>
+    /// <summary>Gives someone their model, idling, at their size, facing as the game has them appear.</summary>
     private void Make(RecordId id, Person person)
     {
         person.IsTried = true;
         if (_catalog!.Plugins.TryGet<ActorRecord>(person.Look.Actor) is not { } actor || _models!.InstantiateActor(actor, particles: false) is not var (node, _))
             return;
-        var heading = new Body(default, person.Look.Radius).Heading;
-        var turn = new Node3D { Name = $"Person {_standing.Count}", Scale = Vector3.One * person.Look.Scale, Rotation = new Vector3(0, Mathf.Atan2(heading.X, heading.Y), 0), Position = person.Feet };
+        var turn = new Node3D { Name = $"Person {_standing.Count}", Scale = Vector3.One * person.Look.Scale, Rotation = new Vector3(0, person.Turn, 0), Position = person.Feet };
         turn.AddChild(node);
         _peopleNode.AddChild(turn);
         person.Node = turn;

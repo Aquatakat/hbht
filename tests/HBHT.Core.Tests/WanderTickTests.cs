@@ -571,6 +571,163 @@ public class WanderTickTests
         s.Wanderer.Resume();
         Assert.False(s.Wanderer.Calmed);
     }
+
+    // A way to face, the port's own (docs/systems/wanderers.md#a-way-to-face).
+
+    private static readonly Vector2 South = Vector2.UnitY, West = -Vector2.UnitX;
+
+    /// <summary>Someone at home at node 0, there facing south if they've a way to face, and west if not, as their body is turned here.</summary>
+    private static Setup Faced(WanderNodeObject[] nodes, bool faced = true, float leash = 20, bool talks = true, Vector3 at = default)
+    {
+        var party = PartyAt(Vector3.Zero, leash, dialogue: talks ? RecordId.Hex(RecordTypes.Script, 1) : null);
+        var s = Make(faced ? party with { Facing = new Vector3(0, 0, 3) } : party, nodes, at + new Vector3(0, 0.5f, 0));
+        if (!faced)
+            s.Body.Heading = West;
+        return s;
+    }
+
+    /// <summary>Ticks as trek does: what they decide, then their step.</summary>
+    private static void Play(Setup s, int ticks, Vector3 player, Action? each = null)
+    {
+        for (var i = 0; i < ticks; i++)
+        {
+            Tick(s, player, random: Rolls);
+            s.Body.Step(s.World, new SteadyMotion(0.05f));
+            each?.Invoke();
+        }
+    }
+
+    private static readonly IRandom Rolls = new Lcg(5);
+
+    [Fact]
+    public void EveryoneAppearsAsTheirFieldSaysOrAsTheOriginalHasThem()
+    {
+        Assert.Equal(South, Faced([Node(0, default)]).Body.Heading);
+        var way = PartyObject.FirstFacing;
+        AssertNear(new Body(default, 0.5f).Heading, new Vector2(way.X, way.Z));
+        // One that points nowhere across the ground is none.
+        Assert.Null((PartyAt(default, 20) with { Facing = Vector3.UnitY }).Faces);
+    }
+
+    [Fact]
+    public void LeftAloneTheyTurnBackAtTheEnginesPaceWithTheirTimerStillRunning()
+    {
+        var s = Faced([Node(0, default, wait: 1000, next: 0)]);
+        Play(s, 60, Player(2));
+        AssertNear(Vector2.UnitX, s.Body.Heading);
+        Play(s, 1, Player(10));
+        Assert.True(s.Body.Turning);
+        Assert.Equal(5, MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.UnitX, s.Body.Heading), -1, 1)) * 180 / MathF.PI, 0.01f);
+        Play(s, 20, Player(10));
+        Assert.Equal(South, s.Body.Heading);
+        Assert.False(s.Body.Turning);
+        Assert.True(s.Wanderer.Timer > 900);
+    }
+
+    [Fact]
+    public void WithNoWayToFaceTheyStayAsTheyWereLeft()
+    {
+        var s = Faced([Node(0, default, wait: 50, next: 0)], faced: false);
+        Play(s, 60, Player(2));
+        Play(s, 300, Player(10), () => Assert.False(s.Body.Turning));
+        AssertNear(Vector2.UnitX, s.Body.Heading);
+    }
+
+    [Fact]
+    public void HeldInAConversationTheyDontTurnBack()
+    {
+        var s = Faced([Node(0, default, next: 0)]);
+        s.Body.Heading = West;
+        s.Body.Held = true;
+        Play(s, 30, Player(10));
+        Assert.Equal(West, s.Body.Heading);
+    }
+
+    /// <summary>A post and one node to turn to is the original's way to have someone face: theirs takes its place, however the two lead on.</summary>
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0, 1)]
+    [InlineData(30, 0)]
+    public void TheyDontTurnToTheOneNodeByTheirPost(int wait, int back)
+    {
+        WanderNodeObject[] nodes = [Node(0, default, wait: wait, next: 1), Node(1, new Vector3(-5, 0, 0), WanderFlags.Rotate, wait: wait, next: back)];
+        var s = Faced(nodes);
+        Play(s, 200, Player(10), () => Assert.Equal(South, s.Body.Heading));
+
+        // Those with none do, as in the original.
+        s = Faced(nodes, faced: false);
+        s.Body.Heading = South;
+        Play(s, 200, Player(10));
+        AssertNear(West, s.Body.Heading);
+    }
+
+    /// <summary>With more than one to turn to they look about, and face their way between.</summary>
+    [Fact]
+    public void WhoLooksAboutTurnsToEachNodeAndBackAtTheirPost()
+    {
+        var s = Faced([Node(0, default, wait: 60, next: 1), Node(1, new Vector3(-5, 0, 0), WanderFlags.Rotate, wait: 60, next: 2),
+            Node(2, new Vector3(5, 0, 0), WanderFlags.Rotate, wait: 60, next: 0)]);
+        var seen = new List<(int Node, Vector2 Way)>();
+        Play(s, 400, Player(10), () =>
+        {
+            if (!s.Body.Turning && (seen.Count == 0 || seen[^1].Node != s.Wanderer.Node!.Index))
+                seen.Add((s.Wanderer.Node!.Index, s.Body.Heading));
+        });
+        Assert.Equal([0, 1, 2, 0, 1, 2], seen.Take(6).Select(x => x.Node));
+        Assert.All(seen, x => AssertNear(x.Node switch { 0 => South, 1 => West, _ => -West }, x.Way));
+    }
+
+    /// <summary>Who goes about faces their way while they wait at home, and where they came to elsewhere. With their wait used up on the way they go straight on.</summary>
+    [Theory]
+    [InlineData(300, true)]
+    [InlineData(20, false)]
+    public void WhoGoesAboutTurnsToItOnlyAtHomeWithTimeLeftThere(int wait, bool turns)
+    {
+        var s = Faced([Node(0, default, wait: wait, next: 1), Node(1, new Vector3(-8, 0, 0), wait: 300, next: 0)]);
+        var (home, away) = (0, 0);
+        Play(s, 1500, Player(30), () =>
+        {
+            if (s.Body.Turning)
+                _ = s.Wanderer.Node!.Index == 0 ? home++ : away++;
+        });
+        Assert.Equal((turns, 0), (home > 0, away));
+    }
+
+    /// <summary>Stopped by the player on the way home, they go on home before they face their way.</summary>
+    [Fact]
+    public void StoppedOnTheirWayTheyGoHomeFirst()
+    {
+        var s = Faced([Node(0, default, wait: 100, next: 0)], at: new Vector3(-12, 0, 0));
+        s.Wanderer.Resume();
+        Play(s, 40, Player(30));
+        var at = s.Body.Sphere.Position;
+        Play(s, 40, at + Vector3.UnitZ * 2);
+        Assert.False(s.Body.Moving);
+        Assert.True(at.X < -5);
+        s.Body.Heading = West;
+        Play(s, 10, Player(30));
+        Assert.Equal(West, s.Body.Heading);
+        Play(s, 600, Player(30));
+        Assert.True(s.Body.Sphere.Position.X > -1.6f);
+        Assert.Equal(South, s.Body.Heading);
+    }
+
+    /// <summary>A hunter that gives up past its leash stands there as it came, and faces its way again once it's back.</summary>
+    [Fact]
+    public void AHunterFacesItsWayAgainOnceItsBackAtItsPost()
+    {
+        var s = Faced([Node(0, default, wait: 60, next: 1), Node(1, new Vector3(-5, 0, 0), WanderFlags.Rotate, wait: 60, next: 1)], leash: 10, talks: false);
+        s.Body.Heading = Vector2.UnitX;
+        Tick(s, Player(9));
+        Assert.True(s.Wanderer.Chasing);
+        s.Body.Sphere.Position.X = 12.5f;
+        Play(s, 1, Player(30));
+        Assert.True(s.Wanderer.GoesBack);
+        Play(s, 200, Player(30), () => Assert.Equal(Vector2.UnitX, s.Body.Heading));
+        Play(s, 800, Player(40));
+        Assert.True(s.Body.Sphere.Position.X < 1.6f);
+        Assert.Equal(South, s.Body.Heading);
+    }
 }
 
 /// <summary>Wanderers of a loaded chunk, from a plugin of one entity: <c>Wanderers.Tick</c> over them.</summary>

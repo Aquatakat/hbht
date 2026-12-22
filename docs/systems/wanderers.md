@@ -20,7 +20,7 @@ The port's records split the original's monster party by whether it has a script
 - **No limit.** 1.0 crashes at the 40th: `Wanderers.Alloc` (`0x8000f008`) has no bound (the debug build's raises "Too Many wanderers already allocated"), and `Players.Alloc` (`0x80014598`), at its 40 bodies, Alaron and 39, raises an error that the fault thread stops the game on. It never leaves a party out. The port gives every party a body, the user's choice: mods will add their own. It also loads the whole 3×3, byte 0x1A or not (the user's choice, [maps](../formats/maps.md#collision)), so it has the parties of neighbours 1.0 leaves unloaded too.
 - **Its look** is the party's entity's body ([actors](../formats/actors.md)): its actor, its collision radius, its scale and its height. The body is drawn at its scale, its animations carry it that much farther, and bodies push each other with spheres that much bigger; its sphere against the world keeps the radius as it is.
 - **Where.** At the party's position, set down near the party's height, its sphere's centre there, then from on high (`AllocWanderer` calls the original's set-down, `0x80011a64`, in mode 1 at `0x8000f1d4`; [movement](movement.md#setting-a-body-down)). Many parties are placed off their ground, a metre or two above or below it, so the body stands well away from the placement, set down from on high where the sweep from 1 above misses. The playthrough bot's world graph uses the set-down place ([playthrough](playthrough.md#the-world-graph)).
-- **The way it faces** is no part of a party's data. `Player.Reset` (`0x80011c90`) gives every body the same, 1 and 1 in the facing it keeps reversed (`0x80011d0c`, `0x80011d14`), so toward -x and -z (`Body.Heading`), until it walks or turns. Someone meant to face a way goes on from their post to a node to turn to: 51 of the 423 npcs do, 43 of them with nothing but the post and that.
+- **The way it faces** is no part of a party's data. `Player.Reset` (`0x80011c90`) gives every body the same, 1 and 1 in the facing it keeps reversed (`0x80011d0c`, `0x80011d14`), so toward -x and -z (`Body.Heading`), until it walks or turns. Someone meant to face a way goes on from their post to a node to turn to: 51 of the 423 npcs do, 43 of them with nothing but the post and that. A mod gives them [a way to face](#a-way-to-face) instead.
 - **Its home node** must be one that wanderers walk to; every party's is. It takes the node's values (`WanderGetNextNode`), and if it's further from the node than the node's radius it sets off for it (`FUN_80012d44`), **walking if the party has flag 0x2 and running otherwise**. The flag is the party's: 1.0's code reads `voxelObjs[VoxelIndex] + 0x58`. Most walk.
 - **Kept in its chunk.** A body other than the player's is kept 0.05 inside its chunk's edges (`Body.ChunkBounds`), since the original keeps it in its chunk's coordinates.
 
@@ -76,6 +76,21 @@ After each body moves, the player first, it's pushed out of the others in its ch
   - **A hunting npc**, which no base object is, would chase and never catch the player in 1.0, its script failing the ambush's test. The port's catches him by the ambush's test and talks to him, as using it would (`TrekLoop` takes `Wanderers.Tick`'s catch as `Talk`), and hunts no more, as an ambusher doesn't. An encounter that doesn't hunt faces the player as a talker does, and using it starts its battle.
 - **Flee** (`moveType` 2, running directly away to within 1) is in the code, but nothing sets it.
 - **Random numbers** come from the wandering stream. `GetFloat0ToX` (`0x80093428`) is 0 without a draw for 0, and otherwise `GetFloat0To1` (`0x800933d4`) × X in single precision: the new seed as an unsigned number, rounded to a float, × 2⁻³² (`0x2f800000`), which is X itself for the top 128 values.
+
+### A way to face
+
+An npc's or an encounter's **`facing`** is the port's own, for mods: a vector like a reference point's, of which only X and Z count. No base object has one, the importer writes none, and someone without one is as above, to the tick. One that points nowhere across the ground counts as none.
+
+Someone with one **appears** facing it (`Wanderer`'s constructor), and **turns back** to it once they're left alone at their post (`Wanderer.TurnBack`), at the 10° a frame that all turn at where they stand (`Body.Face`). Left alone is what lets a wanderer move on: not noticing or chasing the player, not turned to him by his being within 3, not held in a conversation, not walking and not turning. They don't wait out their timer for it, which may be long, and it runs on meanwhile. At their post is come to rest at their home node, so one stopped on the way there, or standing past its leash after a chase, goes home first. Nothing is drawn from the wander stream for any of it.
+
+What else would turn them is theirs or the node's, never both, by where their home node leads:
+
+- **Someone who only stands there**, whose home leads to nothing but itself and at most one node to turn to, always faces their way at it. They never go on to that node, as facing is all it's for: it's how the original has someone face a way, and without this, one of the 43 who's turned on the editor's map would turn away again in the game. So a guard who's to glance one way now and then needs two nodes to turn to.
+- **Someone who looks about**, with more than one node to turn to, turns to each in its time, and to their own way as they come back to the home node.
+- **Someone who goes about**, with another node to walk to, faces their way while they wait at home, and elsewhere stands as they came. If the walk home used up their wait there, they go straight on without turning.
+- **A home node that's itself one to turn to** keeps its turn for those two.
+
+A save keeps no wanderer's body, so after a load, a battle, a cut-scene or their chunk's loading again they appear facing their way, as they appear at their place. For a hunter it matters to the player too, as it notices from a point ahead of it.
 
 ## Talking
 

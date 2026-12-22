@@ -70,7 +70,7 @@ public sealed class WorldRegateTests : IDisposable
     private static string At(float x, float z) => FormattableString.Invariant($"[{x}, {Y}, {z}]");
 
     private static string Npc(string name, float x, float z, string gate) => $$"""
-        { "type": "npc", "index": "neighbours:{{name}}", "position": {{At(x, z)}}, "radius": 4, {{gate}} "entity": "aidyn:entity/0x022F",
+        { "type": "npc", "index": "neighbours:{{name}}", "position": {{At(x, z)}}, "radius": 4, {{gate}} "entity": "aidyn:entity/0x022F",{{(name == "host" ? """ "facing": [0, 0, 1],""" : "")}}
           "home": "aidyn:mapobject/0/I08/neighbours:{{name}}_home", "flags": "Walks", "script": "neighbours:script/{{name}}" },
         { "type": "wanderNode", "index": "neighbours:{{name}}_home", "position": {{At(x, z)}}, "wanderRadius": 1, "scatter": 0, "wait": 240, "flags": "Move",
           "next": ["aidyn:mapobject/0/I08/neighbours:{{name}}_home"] }
@@ -168,6 +168,33 @@ public sealed class WorldRegateTests : IDisposable
         Assert.Null(Body(trek, map, "friend"));
         Assert.NotNull(Body(trek, map, "host"));
         Assert.NotNull(Body(trek, map, "hermit"));
+    }
+
+    /// <summary>
+    /// The host has a way to face (docs/systems/wanderers.md#a-way-to-face): he appears with it, looks at the player while he's near, through
+    /// a talk and after, turns back once he's left, and has it again wherever trek starts anew, as from a save, which keeps no body's.
+    /// </summary>
+    [Fact]
+    public void TheHostFacesHisWayButWhileHesBeingTalkedTo()
+    {
+        var (trek, _, map) = Start(z: Z - 8);
+        Assert.Equal(Vector2.UnitY, Body(trek, map, "host")!.Body.Heading);
+
+        // The player's at -z of him.
+        (trek, _, map) = Start();
+        var host = Body(trek, map, "host")!.Body;
+        Talk(trek, map, "host", 1);
+        Tick(trek, 60);
+        Assert.True(Vector2.Dot(host.Heading, -Vector2.UnitY) > 0.95f, $"{host.Heading}");
+        trek.Player.Sphere.Position += new Vector3(0, 0, -6);
+        Tick(trek);
+        Assert.True(host.Turning);
+        Assert.NotEqual(Vector2.UnitY, host.Heading);
+        Tick(trek, 60);
+        Assert.Equal(Vector2.UnitY, host.Heading);
+
+        (trek, _, map) = Start(trek.Game, z: Z - 8);
+        Assert.Equal(Vector2.UnitY, Body(trek, map, "host")!.Body.Heading);
     }
 
     [Fact]

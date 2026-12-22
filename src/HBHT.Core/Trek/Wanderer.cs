@@ -24,6 +24,36 @@ public sealed class Wanderer
         Rules = rules;
         Hunts = party.Hunts;
         Home = new Vector2(party.Position.X, party.Position.Z) + new Vector2(map.Origin.X, map.Origin.Z);
+        if (party.Faces is not { } way)
+            return;
+        body.Heading = way;
+        _onlyStands = OnlyStands(map, party.Home);
+    }
+
+    /// <summary>
+    /// Whether it has a way to face (<see cref="PartyObject.Faces"/>) and never leaves its home node, but for a turn to one other at most,
+    /// which that takes the place of (docs/systems/wanderers.md#a-way-to-face).
+    /// </summary>
+    private readonly bool _onlyStands;
+
+    /// <summary>
+    /// Whether the nodes that lead on from a home are only itself and one to turn to at most, which is how the original has someone face
+    /// a way. More than one to turn to is looking about, and another to walk to is going about.
+    /// </summary>
+    private static bool OnlyStands(LoadedMap map, RecordId? home)
+    {
+        if (home is not { } id || map[id] is not WanderNodeObject node)
+            return false;
+        var all = new List<WanderNodeObject> { node };
+        for (var i = 0; i < all.Count; i++)
+        {
+            foreach (var next in all[i].Next)
+            {
+                if (map[next] is WanderNodeObject other && !all.Contains(other))
+                    all.Add(other);
+            }
+        }
+        return all.Count == 1 || all.Count == 2 && (all[1].Flags & (WanderFlags.Move | WanderFlags.Rotate)) == WanderFlags.Rotate;
     }
 
     /// <summary>The chunk it belongs to, which it stays in.</summary>
@@ -134,7 +164,8 @@ public sealed class Wanderer
             1 => node.Next[0],
             _ => node.Next[roll < node.Chance ? 1 : 0],
         };
-        var next = link is { } id ? Map[id] as WanderNodeObject ?? node : node;
+        // One who's to face a way and only stands there has no use for the node they'd turn to.
+        var next = !_onlyStands && link is { } id ? Map[id] as WanderNodeObject ?? node : node;
         Take(next);
         if ((next.Flags & WanderFlags.Move) == 0)
             return;
@@ -157,8 +188,23 @@ public sealed class Wanderer
             && Vector2.Distance(new Vector2(Body.Sphere.Position.X, Body.Sphere.Position.Z), Goal) > node.WanderRadius)
             Body.GoTo(Goal, node.WanderRadius, (Party.Flags & PartyFlags.Walks) != 0);
         // SetFacing(start_position), the way from the node to the body, in the original's reversed facing.
-        if ((node.Flags & WanderFlags.Rotate) != 0)
+        if ((node.Flags & WanderFlags.Rotate) != 0 && !_onlyStands)
             Body.Face(-Goal);
+    }
+
+    /// <summary>
+    /// Turns it back to the way it's to face, if it has one and has come to rest at its home node: with time left there, for one that
+    /// goes on from it or turns to other nodes. The port's own (docs/systems/wanderers.md#a-way-to-face).
+    /// </summary>
+    private void TurnBack()
+    {
+        if (Party.Faces is not { } way || GoesBack || Node is not { } node || Facing.Arrived(Body.Heading, way))
+            return;
+        if (Party.Home is not { } home || Map[home] != node || !_onlyStands && ((node.Flags & WanderFlags.Rotate) != 0 || (short)Timer <= 0))
+            return;
+        // Not where it was stopped on its way there, which it goes on from once its time is up.
+        if (Vector2.Distance(new Vector2(Body.Sphere.Position.X, Body.Sphere.Position.Z), Goal) <= node.WanderRadius + Body.ScaledRadius)
+            Body.Face(way);
     }
 
     /// <summary>
@@ -227,6 +273,8 @@ public sealed class Wanderer
                     Choose(tick.Random);
                 Resume();
             }
+            if (!Body.Moving && !Body.Turning && !Body.Held)
+                TurnBack();
             return false;
         }
 

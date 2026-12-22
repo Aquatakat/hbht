@@ -223,7 +223,7 @@ A right-click has them all, with going on by a number (a case) and setting a lin
 
 ## Placing on the map
 
-A map set, a chunk or a map object opens on its **Preview** as the map (`MapPage`, `MapSetView`). Npcs and encounters stand on it where the game first has them, as their own models, idling, and where a new game starts is marked. Anything there is picked by a click on the thing itself or its marker, and what's picked is moved by hand, with more put in beside it.
+A map set, a chunk or a map object opens on its **Preview** as the map (`MapPage`, `MapSetView`). Npcs and encounters stand on it where the game first has them, as their own models, idling and facing as they appear, and where a new game starts is marked. Anything there is picked by a click on the thing itself or its marker, and what's picked is moved by hand, with more put in beside it.
 
 **Looking round never changes anything.** A drag that starts anywhere but on what's picked already turns the view, as a right-drag pans it, the wheel zooms and W, A, S, D, Q and E fly. So moving something takes two acts, picking and then dragging it, and the mouse has to go 6 pixels before either a drag or a turn begins. What isn't the mod's takes a third: M, or **Move it**, after which it's the mod's to move until something else is picked, or for good once the mod has moved it. What's picked is ringed in green where it can be moved, amber where it can't yet, and red where it stands on nothing. Broken circles show how far someone who's picked wanders about each of their nodes, and in red, how far an encounter chases. Nothing is written until the mouse is let go, and Escape before that puts it back.
 
@@ -232,7 +232,7 @@ A map set, a chunk or a map object opens on its **Preview** as the map (`MapPage
 | Pick | Click it; Shift or Ctrl with a click adds another, or lets go of one. Escape, or a click on nothing, lets go of all |
 | Move | Drag it. It follows the ground under the mouse. The arrow keys move it 0.1 by the map's axes, 1 with Shift |
 | Lift | Drag the dot over it, or hold Z as it's dragged; Page Up and Page Down. F sets it down. Shift with Page Up or Page Down goes to the floor above or below |
-| Turn | Drag the dot on its ring, by fifteens with Ctrl; `,` and `.` turn it 15°, 1° with Shift. An npc has no way to face: they face how the game starts them, and then where they walk |
+| Turn | Drag the dot on its ring, by fifteens with Ctrl; `,` and `.` turn it 15°, 1° with Shift. An npc or an encounter gets a [`facing`](wanderers.md#a-way-to-face) by it, turned from the way they appear with none; clearing the field, or **Put back** for the base game's, takes it away |
 | Type | X, height, Z and turn, over its fields. Only a number that's been typed over is taken |
 | Put in | Right-click the ground, or **Add…** and click where; or drop an entity, item, loot table, scene, actor, sound, flag or script on the map, from the list or by its tab; or **Place them** on an entity's page |
 | Copy | Ctrl+D puts another beside it; Ctrl+C and Ctrl+V put one where the mouse is, in any map |
