@@ -55,6 +55,12 @@ public sealed class EnemyAI
     /// <summary>The AI it plays by (docs/systems/combat-ai.md#the-ai-record): its entity's, or the combat record's.</summary>
     public AiRecord Rules { get; }
 
+    /// <summary>
+    /// Whether it plays by the original's rules whatever the Battle AI setting (<see cref="Battle.AiMode"/>): the bot's party, so that what's
+    /// measured of the enemies' play doesn't change the party's with it (docs/systems/battle-balance.md).
+    /// </summary>
+    public bool KeepsToOriginal { get; internal set; }
+
     /// <summary>Whose record it is (<c>+0x14</c>).</summary>
     public Combatant Combatant { get; }
 
