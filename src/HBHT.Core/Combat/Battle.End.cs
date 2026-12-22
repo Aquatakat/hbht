@@ -26,7 +26,7 @@ public sealed partial class Battle
     {
         if (Game is null || !Game.Triggers.Heard(name))
             return;
-        Game.Triggers.Fire(Game, name, subject, _problems.Add, show: Write, outcome: outcome, battle: this, combatant: about);
+        Game.Triggers.Fire(Game, name, subject, _problems.Add, show: line => Write(line), outcome: outcome, battle: this, combatant: about);
     }
 
     /// <summary>The encounter flag, what the battle's events but a death are about, as <c>battle.ended</c> is.</summary>

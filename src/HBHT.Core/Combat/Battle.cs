@@ -297,7 +297,7 @@ public sealed partial class Battle
     private int _idle;
 
     /// <summary>Shows a line in the log box at once (<c>Combat.ShowLog</c>), which notes and cues it (<see cref="CombatLog"/>).</summary>
-    internal void Write(string line) => Lines.Show(line);
+    internal void Write(string line, LineKind kind = LineKind.Event) => Lines.Show(line, kind);
 
     /// <summary>
     /// Start in a turn (<c>Combat.HandleCancelAndPause</c>, <c>0x80083D34</c>): the pause menu with the Party tab and Flee (state 14),

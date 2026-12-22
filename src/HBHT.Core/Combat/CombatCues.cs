@@ -60,7 +60,21 @@ public sealed record SpellVisualEnded(SpellFxVisual Visual) : CombatCue;
 /// reinforcements' hold and the line it gives back, or the line it's locked on as the party falls. A line put up again over itself
 /// isn't one, as the box doesn't change.
 /// </summary>
-public sealed record LogLine(string Text) : CombatCue;
+/// <param name="Kind">What sort of line it is, by which Start Early, whose actions overlap, keeps a turn held back readable.</param>
+public sealed record LogLine(string Text, LineKind Kind = LineKind.Event) : CombatCue;
+
+/// <summary>What a line of the log's is of (<see cref="LogLine"/>).</summary>
+public enum LineKind
+{
+    /// <summary>Something that happened.</summary>
+    Event,
+
+    /// <summary>A turn beginning, which says nothing that the ring and the portrait don't.</summary>
+    Turn,
+
+    /// <summary>A turn held back by choice, which only its line tells (docs/systems/combat-minds.md#held-turns).</summary>
+    Held,
+}
 
 /// <summary>
 /// The battle pauses for its pause menu (states 14 and 27, once their two frames have passed): with the Party tab and Flee offered from a

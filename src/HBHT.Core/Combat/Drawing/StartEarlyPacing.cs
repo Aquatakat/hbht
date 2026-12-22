@@ -20,6 +20,12 @@ public sealed record StartEarlyPacing
     public int OutcomeHold { get; init; } = 60;
 
     /// <summary>
+    /// The fewest drawn ticks a turn held back has its line in the log, three quarters of a second, against the next turn's beginning,
+    /// which otherwise comes a tick or two behind it: nothing else says why the turn did nothing.
+    /// </summary>
+    public int LineLeast { get; init; } = 45;
+
+    /// <summary>
     /// How many drawn ticks past an earlier action's result's hold the composer still asks the framing for the camera's travel from it
     /// (<see cref="IBeatFraming.Travel"/>): no less than the longest travel the framing answers (the director's
     /// <see cref="CameraTuning.TravelMost"/>, 150).
