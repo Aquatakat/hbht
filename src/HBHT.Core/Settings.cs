@@ -134,6 +134,9 @@ public sealed class Settings
     /// </summary>
     public Combat.CombatTurns CombatTurns { get; set; }
 
+    /// <summary>How the enemies play a battle, and Sholeh: by the original's rules, or the port's enhanced ones (<see cref="Combat.BattleAi"/>).</summary>
+    public Combat.BattleAi BattleAi { get; set; }
+
     /// <summary>
     /// The Trek Camera setting: the original's camera in trek and in conversations, or the enhanced ones
     /// (<see cref="Cameras.EnhancedTrekCamera"/>, <see cref="Cameras.DialogueCamera"/>).

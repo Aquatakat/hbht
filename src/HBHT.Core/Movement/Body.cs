@@ -233,6 +233,24 @@ public sealed class Body
             NextPathStep();
     }
 
+    /// <summary>Whether it walks to the points queued rather than running: the port's, for an actor with no run.</summary>
+    public bool WalksPath { get; set; }
+
+    /// <summary>
+    /// Whether the points queued are a way to keep to, the port's (<see cref="Combat.ArenaPaths"/>), rather than corners to come to: it
+    /// steers at the next point whether or not it's coming nearer, and runs on from one it has run past the side of
+    /// (<see cref="Passed"/>). So a turn it takes wide, or a body that brushes it aside, only bends its way, where the original's rule
+    /// has it hold the way it last came nearer by and run off along it.
+    /// </summary>
+    public bool KeepsToPath { get; set; }
+
+    /// <summary>How far to the side of a point it may run by it and still have passed it.</summary>
+    private const float PassesWithin = 1;
+
+    /// <summary>Whether it has run past the point it's heading for: it's beyond it, on the way to the next, and near.</summary>
+    private bool Passed(Vector2 toGoal) =>
+        KeepsToPath && _queue.TryPeek(out var next) && toGoal.LengthSquared() < PassesWithin * PassesWithin && Vector2.Dot(toGoal, next.Goal - Goal) < 0;
+
     /// <summary>The points still to walk to after <see cref="Goal"/>.</summary>
     public IReadOnlyCollection<(Vector2 Goal, float Radius)> Queued => _queue;
 
@@ -249,7 +267,7 @@ public sealed class Body
     private void NextPathStep()
     {
         if (_queue.TryDequeue(out var next))
-            GoTo(next.Goal, next.Radius, walk: false);
+            GoTo(next.Goal, next.Radius, walk: WalksPath);
     }
 
     /// <summary>
@@ -688,6 +706,8 @@ public sealed class Body
             if (_nearest - distance > Nearer)
             {
                 _nearest = distance;
+                if (KeepsToPath)
+                    _stalled = 0;
                 Stick = Normalize(toGoal) * (Walks ? 0.5f : 0.95f);
             }
             else if (GiveUpTicks is { } most && (_stalled += Cadence.FrameTicks) >= most)
@@ -695,7 +715,11 @@ public sealed class Body
                 GiveUp(world);
                 return;
             }
-            if (distance < GoalRadius)
+            else if (KeepsToPath)
+            {
+                Stick = Normalize(toGoal) * (Walks ? 0.5f : 0.95f);
+            }
+            if (distance < GoalRadius || Passed(toGoal))
             {
                 Moving = false;
                 NextPathStep();

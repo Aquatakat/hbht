@@ -1,6 +1,6 @@
 # Combat: the AI (2.5, 2.6)
 
-The enemies' turns in a [battle](combat.md), and Sholeh's: what an enemy chooses, how it walks, why it rests, its morale and its flight. Read from 1.0's code (`0x80056E10`–`0x8005C0C0`, `aiInfo.cpp` and `aiscores.cpp`), and checked against 1.0's own functions run on its RAM and the user's logged battles (roadmap 2.9). Names are in the symbol map, prefixed `EnemyAI.`, `AiScores.` and `ArenaGrid.`. A spell's worth to the AI and what it may cast are [magic](magic.md#the-ais-values)'s.
+The enemies' turns in a [battle](combat.md), and Sholeh's: what an enemy chooses, how it walks, why it rests, its morale and its flight. Read from 1.0's code (`0x80056E10`–`0x8005C0C0`, `aiInfo.cpp` and `aiscores.cpp`), and checked against 1.0's own functions run on its RAM and the user's logged battles (roadmap 2.9). This is what Battle AI: Original plays; Enhanced changes how they walk ([combat-paths](combat-paths.md)). Names are in the symbol map, prefixed `EnemyAI.`, `AiScores.` and `ArenaGrid.`. A spell's worth to the AI and what it may cast are [magic](magic.md#the-ais-values)'s.
 
 The numbers below are 1.0's, which the base plugin's AI record holds ([below](#the-ai-record)): the port reads them from there.
 

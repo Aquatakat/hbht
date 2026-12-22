@@ -421,6 +421,7 @@ public sealed partial class OptionsMenu
             s.CombatTurns == Combat.CombatTurns.StartEarly
                 ? Choice("Combat Camera", ["Enhanced"], () => 0, _ => { })
                 : Choice("Combat Camera", ["Original", "Enhanced"], () => (int)s.CombatCamera, v => s.CombatCamera = (Cameras.CameraStyle)v),
+            Choice("Battle AI", ["Original", "Enhanced"], () => (int)s.BattleAi, v => s.BattleAi = (Combat.BattleAi)v),
         ];
     }
 

@@ -83,7 +83,14 @@ public sealed partial class Battle
             FleeOrigin = c.Cell;
             done = BeginFleeWalk(ai, out x, out z);
         }
-        if (done || Act(ai, x, z) || WalkPath(ai))
+        if (done)
+            return;
+        if (AiMode == BattleAi.Enhanced)
+        {
+            WalkOrAct(ai, x, z);
+            return;
+        }
+        if (Act(ai, x, z) || WalkPath(ai))
             return;
         if (!ai.IsFleeing)
         {
@@ -230,6 +237,7 @@ public sealed partial class Battle
         NextState = State;
         State = CombatState.Moving;
         Stuck = StuckTicks;
+        SetWalk(c.Body, onWay: false);
         _walkedFrom = c.Body.Sphere.Position;
     }
 
@@ -540,7 +548,7 @@ public sealed partial class Battle
         var body = c.Body;
         var at = body.Sphere.Position;
         var moved = (int)(Vector3.Distance(at, _walkedFrom) * Cadence.FrameTicks * 100f);
-        if ((moved & 0xFF) < StuckMove)
+        if ((moved & 0xFF) < StuckMove && !_onWay)
             Stuck--;
         // The body's own giving up (30 ticks without coming nearer) clears its path in combat, and the timer with it.
         if (body.GaveUp)

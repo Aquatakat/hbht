@@ -39,6 +39,12 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
     /// </summary>
     private static readonly bool OriginalTurnsMeasured = Environment.GetEnvironmentVariable("HBHT_ORIGINAL_TURNS") == "1";
 
+    /// <summary>
+    /// Env <c>HBHT_ENHANCED_AI=1</c>, for playing every test's fights by the enhanced battle AI (docs/systems/combat-paths.md), to see that
+    /// what it does is still drawn right. A test of one particular moment of a fight may not come to it so.
+    /// </summary>
+    private static readonly bool EnhancedAi = Environment.GetEnvironmentVariable("HBHT_ENHANCED_AI") == "1";
+
     /// <summary>The same for the fights a test plays on this flow (<see cref="OriginalTurnsFight"/>), which flows into a <c>Parallel.For</c>.</summary>
     private static readonly AsyncLocal<bool> OriginalTurnsHere = new();
 
@@ -452,6 +458,8 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         var audio = GameAudio.Silent(Set);
         var recorder = new BattleRecorder(audio);
         var built = build(recorder);
+        if (EnhancedAi)
+            built.Battle.AiMode = BattleAi.Enhanced;
         if (measuredOriginal)
             built.Battle.CombatCamera.Style = CameraStyle.Enhanced;
         // The camera's plans searched at once, not on the worker, whose landings hang on the clock: a run here steps ticks as fast as

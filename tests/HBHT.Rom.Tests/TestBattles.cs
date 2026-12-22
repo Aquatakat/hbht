@@ -48,10 +48,13 @@ internal static class TestBattles
     /// <paramref name="slot"/>'s party, as <see cref="Plain"/> builds the rats' in arena 3.
     /// </summary>
     public static Built InArena(PluginSet set, int arena, IReadOnlyList<PartyEnemy> enemies, ICombatHost? host = null, char slot = 'A',
+        uint seed = Seed) => InArena(set, Battlefield.Chunk(arena), enemies, host, slot, seed);
+
+    /// <summary>The same in the arena of a chunk.</summary>
+    public static Built InArena(PluginSet set, RecordId chunk, IReadOnlyList<PartyEnemy> enemies, ICombatHost? host = null, char slot = 'A',
         uint seed = Seed)
     {
         var game = StorySaves.Game(set, slot);
-        var chunk = Battlefield.Chunk(arena);
         var at = Arena.For(set, chunk)!;
         Assert.NotNull(at);
         var streamer = new ChunkStreamer(set, game, new CollisionWorld(), set.Get<MapSetRecord>(Arena.MapSet), new VisibleWorld());

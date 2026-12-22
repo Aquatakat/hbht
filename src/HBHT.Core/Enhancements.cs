@@ -11,7 +11,7 @@ public enum EnhancementPreset
     /// <summary>The N64's look and feel, with the menus through its video out.</summary>
     Original,
 
-    /// <summary>Every enhancement on, at its fullest, but the menus a step smaller rather than smallest.</summary>
+    /// <summary>Every enhancement on, at its fullest, but the menus a step smaller rather than smallest, and Battle AI the original's.</summary>
     Enhanced,
 
     /// <summary>Neither: the player's own mix.</summary>
@@ -24,7 +24,7 @@ public enum EnhancementPreset
 /// </summary>
 public sealed record Enhancements(bool ExtendedDrawDistance, float ObjectDistance, bool NearestDetail, float PrecipitationDensity,
     int UiLines, UiFilter UiFilter, bool BriskPace, MovementMode Movement, CameraStyle TrekCamera, AuraTurns SpellAuras,
-    CombatTurns CombatTurns, CameraStyle CombatCamera)
+    CombatTurns CombatTurns, CameraStyle CombatCamera, BattleAi BattleAi = BattleAi.Original)
 {
     /// <summary>The N64's.</summary>
     public static readonly Enhancements Original = new(ExtendedDrawDistance: false, ObjectDistance: 1, NearestDetail: false,
@@ -33,7 +33,8 @@ public sealed record Enhancements(bool ExtendedDrawDistance, float ObjectDistanc
 
     /// <summary>
     /// Every enhancement at its fullest, the user's choice, but for Menu Size at Smaller and the menus through the video out: a new
-    /// player's settings (<see cref="Settings()"/>).
+    /// player's settings (<see cref="Settings()"/>). Battle AI stays the original's, as it's how hard the game is, not how it looks or
+    /// feels, and the enhanced one's fights aren't balanced against the original's yet.
     /// </summary>
     public static readonly Enhancements Enhanced = new(ExtendedDrawDistance: true, ObjectDistance: 3, NearestDetail: true,
         PrecipitationDensity: 8, UiLines: 360, UiFilter: UiFilter.VideoOut, BriskPace: true, Movement: MovementMode.Modern,
@@ -49,7 +50,7 @@ public sealed record Enhancements(bool ExtendedDrawDistance, float ObjectDistanc
 
     /// <summary>The Enhancements page's settings as they are.</summary>
     public static Enhancements From(Settings s) => new(s.ExtendedDrawDistance, s.ObjectDistance, s.NearestDetail, s.PrecipitationDensity,
-        s.UiLines, s.UiFilter, s.BriskPace, s.Movement, s.TrekCamera, s.SpellAuras, s.CombatTurns, s.CombatCamera);
+        s.UiLines, s.UiFilter, s.BriskPace, s.Movement, s.TrekCamera, s.SpellAuras, s.CombatTurns, s.CombatCamera, s.BattleAi);
 
     public void ApplyTo(Settings s)
     {
@@ -65,6 +66,7 @@ public sealed record Enhancements(bool ExtendedDrawDistance, float ObjectDistanc
         s.SpellAuras = SpellAuras;
         s.CombatTurns = CombatTurns;
         s.CombatCamera = CombatCamera;
+        s.BattleAi = BattleAi;
     }
 
     /// <summary>The preset these match, or Custom.</summary>

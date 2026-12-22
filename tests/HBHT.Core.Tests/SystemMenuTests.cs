@@ -86,11 +86,11 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         options.Point(2);
         options.Accept();
         Assert.Equal(["Preset", "Draw Distance", "Object Distance", "Model Detail", "Rain and Snow", "Menu Size", "Menu Filter", "Pace",
-                "Movement", "Trek Camera", "Status Auras", "Combat Turns", "Combat Camera"],
+                "Movement", "Trek Camera", "Status Auras", "Combat Turns", "Combat Camera", "Battle AI"],
             options.Rows.Rows.Select(r => r.Label));
         // A new player's are the Enhanced preset's.
         Assert.Equal(["Enhanced", "Extended", "3x", "Highest", "8x", "Smaller", "Video Out", "Brisk", "Smoother", "Enhanced", "More Often", "Start Early",
-                "Enhanced"],
+                "Enhanced", "Original"],
             options.Rows.Rows.Select(r => r.ValueName));
     }
 
@@ -128,7 +128,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         ChangeRow(options, OptionsMenu.PresetLabel, 1);
         Assert.True(options.Changed);
         Assert.Equal(["Enhanced", "Extended", "3x", "Highest", "8x", "Smaller", "Video Out", "Brisk", "Smoother", "Enhanced", "More Often", "Start Early",
-                "Enhanced"],
+                "Enhanced", "Original"],
             options.Rows.Rows.Select(r => r.ValueName));
         ChangeRow(options, OptionsMenu.PresetLabel, 1);
         Assert.Equal(Enhancements.Original, Enhancements.From(settings));
