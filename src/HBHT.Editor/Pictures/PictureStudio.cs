@@ -14,9 +14,6 @@ namespace HBHT.Editor;
 /// <param name="turn">Waits for a moment to do a model's share of a frame in.</param>
 internal sealed partial class PictureStudio(Func<Task> turn) : Node
 {
-    /// <summary>A picture's width and height, in pixels.</summary>
-    public const int Size = 128;
-
     /// <summary>What's behind a model.</summary>
     public static readonly Color Behind = new(0.235f, 0.25f, 0.29f);
 
@@ -26,7 +23,8 @@ internal sealed partial class PictureStudio(Func<Task> turn) : Node
     // As much of a picture, of 1, as is nothing to see, and as is enough not to look for a better one.
     private const float Nothing = 0.0005f, Enough = 0.05f;
 
-    private readonly Stack<Stand> _free = [];
+    // By how large they draw.
+    private readonly Dictionary<int, Stack<Stand>> _free = [];
 
     public PictureStudio() : this(() => Task.CompletedTask)
     {
@@ -54,8 +52,9 @@ internal sealed partial class PictureStudio(Func<Task> turn) : Node
 
     /// <summary>Draws a model. Null is for one with nothing to see.</summary>
     /// <param name="scene">Its file, read.</param>
+    /// <param name="size">The picture's width and height, in pixels.</param>
     /// <exception cref="InvalidDataException">It can't be drawn, in words for whoever looks at the list.</exception>
-    public async Task<Image?> DrawAsync(ModelPicture what, PluginSet plugins, byte[] scene, byte[]? head)
+    public async Task<Image?> DrawAsync(ModelPicture what, PluginSet plugins, byte[] scene, byte[]? head, int size)
     {
         var model = await Task.Run(() => Read(what, scene, head));
         try
@@ -64,7 +63,7 @@ internal sealed partial class PictureStudio(Func<Task> turn) : Node
             var (best, most) = ((Image?)null, 0f);
             foreach (var way in Ways(what, model))
             {
-                var (image, seen) = await ShotAsync(what, plugins, model, way);
+                var (image, seen) = await ShotAsync(what, plugins, model, way, size);
                 if (seen > most)
                     (best, most) = (image, seen);
                 if (most >= Enough)
@@ -201,10 +200,12 @@ internal sealed partial class PictureStudio(Func<Task> turn) : Node
 
     // ---- On the window's -------------------------------------------------------------------------------------------------
 
-    private async Task<(Image? Image, float Seen)> ShotAsync(ModelPicture what, PluginSet plugins, Model model, Way way)
+    private async Task<(Image? Image, float Seen)> ShotAsync(ModelPicture what, PluginSet plugins, Model model, Way way, int size)
     {
         await turn();
-        var stand = _free.Count > 0 ? _free.Pop() : NewStand();
+        if (!_free.TryGetValue(size, out var free))
+            _free[size] = free = [];
+        var stand = free.Count > 0 ? free.Pop() : NewStand(size);
         ParticlesView? particles = null;
         try
         {
@@ -253,7 +254,7 @@ internal sealed partial class PictureStudio(Func<Task> turn) : Node
             if (model.Node.GetParent() is { } parent)
                 parent.RemoveChild(model.Node);
             particles?.QueueFree();
-            _free.Push(stand);
+            free.Push(stand);
         }
     }
 
@@ -294,9 +295,9 @@ internal sealed partial class PictureStudio(Func<Task> turn) : Node
         return points;
     }
 
-    private Stand NewStand()
+    private Stand NewStand(int size)
     {
-        var world = new SubViewport { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, Size = new Vector2I(Size, Size), RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled, HandleInputLocally = false, GuiDisableInput = true };
+        var world = new SubViewport { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, Size = new Vector2I(size, size), RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled, HandleInputLocally = false, GuiDisableInput = true };
         var sky = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color };
         world.AddChild(new WorldEnvironment { Environment = sky });
         // The project's physics interpolation would have the camera still on its way from the model before.
@@ -310,14 +311,14 @@ internal sealed partial class PictureStudio(Func<Task> turn) : Node
     /// <summary>What was drawn, once the graphics card has it ready: waiting on it there and then would hold the frame up.</summary>
     private static Task<Image> ReadAsync(SubViewport world)
     {
-        var texture = world.GetTexture();
+        var (texture, size) = (world.GetTexture(), world.Size);
         if (RenderingServer.GetRenderingDevice() is not { } device)
             return Task.FromResult(texture.GetImage());
         var read = new TaskCompletionSource<Image>(TaskCreationOptions.RunContinuationsAsynchronously);
         var error = device.TextureGetDataAsync(RenderingServer.TextureGetRdTexture(texture.GetRid()), 0, Callable.From((byte[] data) =>
         {
-            if (data.Length == Size * Size * 4)
-                read.TrySetResult(Image.CreateFromData(Size, Size, false, Image.Format.Rgba8, data));
+            if (data.Length == size.X * size.Y * 4)
+                read.TrySetResult(Image.CreateFromData(size.X, size.Y, false, Image.Format.Rgba8, data));
             else
                 read.TrySetException(new InvalidDataException($"The picture came as {data.Length} bytes."));
         }));
@@ -336,6 +337,6 @@ internal sealed partial class PictureStudio(Func<Task> turn) : Node
             if (apart > 9)
                 seen += Math.Min(apart / 80f, 1);
         }
-        return seen / (Size * Size);
+        return seen / (image.GetWidth() * image.GetHeight());
     }
 }

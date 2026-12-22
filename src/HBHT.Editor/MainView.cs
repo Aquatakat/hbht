@@ -159,7 +159,7 @@ public partial class MainView : Control
         over.AddChild(grid);
         grid.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         grid.Show([.. ids.Select((id, i) => new PictureCell(id, id.ShortName, uses[i]))]);
-        while (!_pictures.Has(ids))
+        while (!_pictures.Has(ids, grid.PictureSize))
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         grid.SetAnchorsPreset(LayoutPreset.TopLeft);
         grid.Size = new Vector2(grid.Size.X, Math.Min(grid.Size.Y, grid.Tall));

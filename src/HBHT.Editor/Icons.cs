@@ -5,7 +5,7 @@ namespace HBHT.Editor;
 /// <summary>The editor's few small icons, drawn from SVG as they're first asked for.</summary>
 public static class Icons
 {
-    private static Texture2D? _passing, _back, _down, _cross, _more, _grip, _pictures, _rows;
+    private static Texture2D? _passing, _back, _down, _cross, _more, _grip, _pictures, _picture, _rows;
 
     /// <summary>For the tab that the next record opens in.</summary>
     public static Texture2D Passing => _passing ??= Draw("<circle cx='7' cy='7' r='3.5' fill='none' stroke='#cfd6e6' stroke-width='1.5' stroke-dasharray='2.2 1.5'/>");
@@ -27,6 +27,9 @@ public static class Icons
 
     /// <summary>For a list as a grid of pictures.</summary>
     public static Texture2D Pictures => _pictures ??= Draw("<g fill='none' stroke='#cfd6e6' stroke-width='1.3'><rect x='1.5' y='1.5' width='4.5' height='4.5' rx='.8'/><rect x='8' y='1.5' width='4.5' height='4.5' rx='.8'/><rect x='1.5' y='8' width='4.5' height='4.5' rx='.8'/><rect x='8' y='8' width='4.5' height='4.5' rx='.8'/></g>");
+
+    /// <summary>For how large pictures are.</summary>
+    public static Texture2D Picture => _picture ??= Draw("<g fill='none' stroke='#cfd6e6' stroke-width='1.3' stroke-linejoin='round'><rect x='1.5' y='1.5' width='11' height='11' rx='1.5'/><path d='M2 11l3.5-4.5 2.5 3 1.5-1.5 2.5 3'/></g>");
 
     /// <summary>For a list as rows.</summary>
     public static Texture2D Rows => _rows ??= Draw("<path d='M1.5 3h11M1.5 7h11M1.5 11h11' stroke='#cfd6e6' stroke-width='1.5' stroke-linecap='round'/>");

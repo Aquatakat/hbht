@@ -14,14 +14,13 @@ public sealed record PictureCell(RecordId Id, string Name, AssetUse Use, bool Is
 
 /// <summary>
 /// A list as a grid of pictures, with what each is under it. It draws only what's in sight, so it's as quick with thousands, and asks for those pictures first (<see cref="Pictures"/>). One is chosen with
-/// the mouse or the arrow keys, opened, dragged and right-clicked, as a row of a list is. Ctrl with the wheel makes the pictures larger and smaller.
+/// the mouse or the arrow keys, opened, dragged and right-clicked, as a row of a list is. Ctrl with the wheel makes the pictures larger and smaller, as does a <see cref="PictureSizer"/>.
 /// </summary>
 public sealed partial class PictureGrid : Control
 {
     private const float Gap = 3, Margin = 4;
     private const int LineSize = 12;
 
-    private static readonly int[] Sizes = [64, 96, 128];
     private static readonly Color Chosen = new(0.45f, 0.66f, 1), Over = new(1, 1, 1, 0.12f), Dim = new(1, 1, 1, 0.55f), Plain = new(0.9f, 0.9f, 0.9f);
 
     private readonly VScrollBar _bar = new() { Step = 1 };
@@ -29,7 +28,7 @@ public sealed partial class PictureGrid : Control
     private IReadOnlyList<RecordId> _ids = [];
     private int _chosen = -1, _over = -1, _pressed = -1;
     private Pictures? _pictures;
-    private int _size = Sizes[^1];
+    private int _size = PictureSizes.Default;
 
     public PictureGrid()
     {
@@ -57,8 +56,11 @@ public sealed partial class PictureGrid : Control
     /// <summary>One was right-clicked.</summary>
     public event Action<RecordId>? MenuWanted;
 
-    /// <summary>The pictures were made another size.</summary>
+    /// <summary>Whoever's at it made the pictures another size.</summary>
     public event Action<int>? Sized;
+
+    /// <summary>The pictures are another size, whoever made them so.</summary>
+    public event Action? SizeSet;
 
     /// <summary>Whether a press that's let go picks what's under it only if it wasn't dragged, and one can be. Off where there's nowhere to drag it to.</summary>
     public bool Drags { get; init; } = true;
@@ -77,7 +79,7 @@ public sealed partial class PictureGrid : Control
         get => _size;
         set
         {
-            value = Sizes.MinBy(s => Math.Abs(s - value));
+            value = PictureSizes.Nearest(value);
             if (_size == value)
                 return;
             // What's in sight stays so.
@@ -85,7 +87,15 @@ public sealed partial class PictureGrid : Control
             _size = value;
             Fit();
             _bar.Value = Shape.Showing(_chosen >= 0 ? _chosen : first, Shape.At(first).Y);
+            SizeSet?.Invoke();
         }
+    }
+
+    /// <summary>Makes the pictures another size, as whoever's at it asks.</summary>
+    public void Resize(int size)
+    {
+        PictureSize = size;
+        Sized?.Invoke(_size);
     }
 
     /// <summary>How tall all of it is.</summary>
@@ -142,7 +152,10 @@ public sealed partial class PictureGrid : Control
 
     // ---- Laying out and drawing ------------------------------------------------------------------------------------------
 
-    private GridShape Shape => new(_cells.Count, Math.Max(1, Size.X - _bar.Size.X), Math.Max(1, Size.Y), _size + 2 * Gap, _size + 2 * Gap + NameHeight + LineHeight + 2);
+    private GridShape Shape => new(_cells.Count, Math.Max(1, Size.X - _bar.Size.X), Math.Max(1, Size.Y), Side + 2 * Gap, Side + 2 * Gap + NameHeight + LineHeight + 2);
+
+    /// <summary>How large a picture is here: as it's asked to be, or less where the grid isn't as wide as that.</summary>
+    private int Side => Math.Clamp((int)(Size.X - _bar.Size.X - 2 * Gap), 32, _size);
 
     private Font Font => GetThemeDefaultFont();
     private int NameSize => GetThemeDefaultFontSize();
@@ -173,7 +186,7 @@ public sealed partial class PictureGrid : Control
             return;
         }
         var (first, count) = Shape.InSight((float)_bar.Value);
-        _pictures.Want(this, _ids, first, count);
+        _pictures.Want(this, _ids, first, count, _size);
     }
 
     public override void _EnterTree()
@@ -205,7 +218,7 @@ public sealed partial class PictureGrid : Control
     {
         var (shape, scroll) = (Shape, (float)_bar.Value);
         var (first, count) = shape.InSight(scroll);
-        var font = Font;
+        var (font, side) = (Font, Side);
         for (var i = first; i < first + count; i++)
         {
             var cell = _cells[i];
@@ -215,7 +228,7 @@ public sealed partial class PictureGrid : Control
                 DrawRect(at.Grow(-1), Chosen with { A = HasFocus() ? 0.32f : 0.2f });
             else if (i == _over)
                 DrawRect(at.Grow(-1), Over);
-            var picture = new Rect2(MathF.Round(at.Position.X + (at.Size.X - _size) / 2), at.Position.Y + Gap, _size, _size);
+            var picture = new Rect2(MathF.Round(at.Position.X + (at.Size.X - side) / 2), at.Position.Y + Gap, side, side);
             DrawRect(picture, PictureStudio.Behind);
             DrawPicture(cell, picture, font);
             if (cell.IsTaken)
@@ -233,12 +246,12 @@ public sealed partial class PictureGrid : Control
 
     private void DrawPicture(PictureCell cell, Rect2 into, Font font)
     {
-        var (picture, why) = _pictures?.Of(cell.Id) ?? (null, null);
+        var (picture, why) = _pictures?.Of(cell.Id, _size) ?? (null, null);
         if (picture is not null)
         {
-            var size = picture.GetSize();
+            var (size, side) = (picture.GetSize(), into.Size.X);
             // A model's is drawn for the place. A texture's pixels are made larger in whole steps, and a large image is made smaller.
-            var by = cell.Id.Type is RecordTypes.Scene or RecordTypes.Actor ? _size / size.X : Math.Max(size.X, size.Y) is var longest && longest > _size ? _size / longest : MathF.Floor(_size / longest);
+            var by = cell.Id.Type is RecordTypes.Scene or RecordTypes.Actor ? side / size.X : Math.Max(size.X, size.Y) is var longest && longest > side ? side / longest : MathF.Floor(side / longest);
             DrawTextureRect(picture, new Rect2((into.Position + (into.Size - size * by) / 2).Round(), size * by), tile: false);
             return;
         }
@@ -303,8 +316,7 @@ public sealed partial class PictureGrid : Control
                 var up = wheel.ButtonIndex == MouseButton.WheelUp;
                 if (wheel.CtrlPressed)
                 {
-                    PictureSize = Sizes[Math.Clamp(Array.IndexOf(Sizes, _size) + (up ? 1 : -1), 0, Sizes.Length - 1)];
-                    Sized?.Invoke(_size);
+                    Resize(PictureSizes.Next(_size, up));
                 }
                 else
                 {

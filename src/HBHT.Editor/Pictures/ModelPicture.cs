@@ -51,14 +51,15 @@ public sealed record ModelPicture(RecordId Scene, string File, string? Animation
     }
 
     /// <summary>
-    /// What the picture is kept by: what's in the files, not where they are or when they came, so that the same model imported again has the one it had.
+    /// What the picture is kept by: what's in the files, not where they are or when they came, so that the same model imported again has the one it had. A larger one is kept beside it.
     /// </summary>
-    public string Key(byte[] scene, byte[]? head)
+    /// <param name="size">How large it's drawn (<see cref="PictureSizes.Had"/>).</param>
+    public string Key(byte[] scene, byte[]? head, int size = PictureSizes.Small)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(Encoding.UTF8.GetBytes($"{Way} {Animation} {Actor?.RootTransform} {Locator} {IsSomeone} {HasCamera} {scene.Length} {head?.Length}\n{(Emitters is null ? "" : JsonSerializer.Serialize(Emitters, PluginJson.Options))}\n"));
         hash.AppendData(scene);
         hash.AppendData(head ?? []);
-        return Convert.ToHexStringLower(hash.GetHashAndReset())[..32];
+        return Convert.ToHexStringLower(hash.GetHashAndReset())[..32] + (size == PictureSizes.Small ? "" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"_{size}"));
     }
 }

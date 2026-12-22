@@ -138,6 +138,8 @@ public partial class PickList : PopupPanel
     private readonly HBoxContainer _middle = new() { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
     private ModelView? _model;
     private int _asked;
+    // How large the pictures of the last one were made, for the next.
+    private static int _pictureSize = PictureSizes.Default;
     private string _keyMade = "";
     private bool _done;
     private int _picked;
@@ -158,13 +160,16 @@ public partial class PickList : PopupPanel
         if (offer.IsPictures)
         {
             _rows.Visible = false;
-            _middle.AddChild(_grid = new PictureGrid { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None, Drags = false });
+            _middle.AddChild(_grid = new PictureGrid { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None, Drags = false, PictureSize = _pictureSize });
             // A click picks, as on a row.
             _grid.Picked += (_, _) => Callable.From(PickChosen).CallDeferred();
+            _grid.Sized += size => _pictureSize = size;
         }
         _middle.AddChild(_picture);
         body.AddChild(_middle);
         var foot = new HBoxContainer();
+        if (_grid is not null)
+            foot.AddChild(new PictureSizer(_grid));
         foot.AddChild(_count);
         if (offer.Cleared is { } cleared)
         {

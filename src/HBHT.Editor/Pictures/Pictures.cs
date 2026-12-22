@@ -7,7 +7,7 @@ namespace HBHT.Editor;
 /// <summary>
 /// The pictures of scenes, actors, images and textures, for the list and for picking one. Whoever shows some says which are in sight (<see cref="Want"/>), asks for each as it draws (<see cref="Of"/>),
 /// and hears as one comes (<see cref="Came"/>). What's kept on disk is read (<see cref="PictureFolder"/>) and the rest drawn (<see cref="PictureStudio"/>), in sight first and then the others of the list,
-/// so that it's all there the next time.
+/// so that it's all there the next time. Larger ones (<see cref="PictureSizes.Large"/>) are drawn only as they're in sight, and the small one stands in until one comes.
 /// </summary>
 /// <remarks>
 /// It's the main window's, for all the windows. Reading, posing and packing are done on other threads. What has to be done on the window's is for one model a frame at most, and none while a key or a
@@ -15,8 +15,11 @@ namespace HBHT.Editor;
 /// </remarks>
 public sealed partial class Pictures : Node
 {
-    // How many are read, and drawn, at once; and how many are held in memory, at 64 KB each, besides those in sight.
-    private const int MostRead = 4, MostDrawn = 3, MostHeld = 400;
+    // How many are read, and drawn, at once.
+    private const int MostRead = 4, MostDrawn = 3;
+
+    // How many pixels are held in memory besides those in sight, at 4 bytes each: 400 small pictures, or 100 large.
+    private const int MostHeld = 400 * PictureSizes.Small * PictureSizes.Small;
 
     // How long a list is to have rested on what it shows before any is drawn, in seconds: going by fast leaves nothing half done.
     private const double Rests = 0.1;
@@ -28,9 +31,15 @@ public sealed partial class Pictures : Node
 
     private enum Step { Unknown, Missing, Kept, Found }
 
-    private sealed class Entry(RecordId id)
+    private sealed class Entry(RecordId id, int size)
     {
         public RecordId Id { get; } = id;
+
+        /// <summary>How large it's to be had (<see cref="PictureSizes.Had"/>).</summary>
+        public int Size { get; } = size;
+
+        /// <summary>How many pixels it holds.</summary>
+        public int Held => Texture is null ? 0 : Texture.GetWidth() * Texture.GetHeight();
 
         /// <summary>How far it's come: not looked for, to be drawn, on disk, or here.</summary>
         public Step Step { get; set; }
@@ -48,8 +57,8 @@ public sealed partial class Pictures : Node
         public long Wanted { get; set; }
     }
 
-    private readonly Dictionary<RecordId, Entry> _entries = [];
-    private readonly Dictionary<object, (IReadOnlyList<RecordId> All, int First, int Count)> _wants = [];
+    private readonly Dictionary<(RecordId Id, int Size), Entry> _entries = [];
+    private readonly Dictionary<object, (IReadOnlyList<RecordId> All, int First, int Count, int Size)> _wants = [];
     private readonly Queue<TaskCompletionSource> _turns = [];
     private readonly PictureStudio _studio;
     private PluginCatalog? _catalog;
@@ -58,7 +67,7 @@ public sealed partial class Pictures : Node
     private long _frame;
     private double _rested, _quiet;
     private bool _isGoingOver;
-    // Those of the rest of a list known to be on disk or drawn, and those that aren't.
+    // Those of the rest of a list known to be on disk or drawn, small, and those that aren't.
     private readonly HashSet<RecordId> _goneOver = [];
     // What each of those was of, so that after an edit only those it changed are looked for again.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<RecordId, object> _known = [];
@@ -85,8 +94,8 @@ public sealed partial class Pictures : Node
     /// <summary>A picture came, or what's to be said in place of one.</summary>
     public event Action<RecordId>? Came;
 
-    /// <summary>Whether each of these has come, or been found to have none.</summary>
-    public bool Has(IReadOnlyList<RecordId> ids) => ids.All(id => _entries.TryGetValue(id, out var entry) && entry is { Step: Step.Found, IsBusy: false });
+    /// <summary>Whether each of these has come, to be shown at a size, or been found to have none.</summary>
+    public bool Has(IReadOnlyList<RecordId> ids, int shown) => ids.All(id => _entries.TryGetValue((id, PictureSizes.Had(shown, IsModel(id))), out var entry) && entry is { Step: Step.Found, IsBusy: false });
 
     /// <summary>Goes by these records from now on, in a plugins folder's data folder. What was found stays while it's of the same files.</summary>
     public void Follow(PluginCatalog? catalog, string pluginsDirectory)
@@ -108,13 +117,23 @@ public sealed partial class Pictures : Node
         _missing.Clear();
     }
 
-    /// <summary>A picture, or why there's none, or neither while it's coming.</summary>
-    public (Texture2D? Picture, string? Why) Of(RecordId id) => _entries.TryGetValue(id, out var entry) ? (entry.Texture, entry.Why) : (null, null);
-
-    /// <summary>Says what's in sight of a list: <paramref name="count"/> of all from <paramref name="first"/>. Those come first, and then the others.</summary>
-    public void Want(object who, IReadOnlyList<RecordId> all, int first, int count)
+    /// <summary>A picture to be shown at a size, or why there's none, or neither while it's coming. One of another size stands in until then.</summary>
+    public (Texture2D? Picture, string? Why) Of(RecordId id, int shown)
     {
-        _wants[who] = (all, first, count);
+        if (_entries.TryGetValue((id, PictureSizes.Had(shown, IsModel(id))), out var entry) && (entry.Texture is not null || entry.Why is not null))
+            return (entry.Texture, entry.Why);
+        for (var i = PictureSizes.Shown.Count - 1; i >= 0; i--)
+        {
+            if (_entries.TryGetValue((id, PictureSizes.Shown[i]), out var other) && other.Texture is { } picture)
+                return (picture, null);
+        }
+        return (null, null);
+    }
+
+    /// <summary>Says what's in sight of a list: <paramref name="count"/> of all from <paramref name="first"/>, shown at a size. Those come first, and then the others.</summary>
+    public void Want(object who, IReadOnlyList<RecordId> all, int first, int count, int shown)
+    {
+        _wants[who] = (all, first, count, shown);
         _rested = 0;
     }
 
@@ -141,6 +160,9 @@ public sealed partial class Pictures : Node
                 break;
             if (!entry.IsBusy && (entry.Step is Step.Unknown or Step.Kept || entry.Catalog != catalog))
                 _ = BackgroundTask.Report(ReadAsync(entry, catalog, _folder));
+            // While a large one is to be drawn, the small one stands in for it, if it's there.
+            else if (entry is { Step: Step.Missing, Size: PictureSizes.Large } && EntryOf(entry.Id, PictureSizes.Small) is { IsBusy: false, Step: Step.Unknown or Step.Kept } small)
+                _ = BackgroundTask.Report(ReadAsync(small, catalog, _folder));
         }
         if (isBusy || _rested < Rests || _drawing >= MostDrawn)
             return;
@@ -153,7 +175,7 @@ public sealed partial class Pictures : Node
     /// <summary>Those in sight, and then those a screen further either way, which are read ahead.</summary>
     private IEnumerable<Entry> InSight()
     {
-        foreach (var (all, first, count) in _wants.Values)
+        foreach (var (all, first, count, shown) in _wants.Values)
         {
             for (var i = 0; i < count * 3; i++)
             {
@@ -161,12 +183,18 @@ public sealed partial class Pictures : Node
                 var at = first + (i < count * 2 ? i : count - 1 - i + count);
                 if (at < 0 || at >= all.Count)
                     continue;
-                if (!_entries.TryGetValue(all[at], out var entry))
-                    _entries[all[at]] = entry = new Entry(all[at]);
-                entry.Wanted = _frame;
-                yield return entry;
+                yield return EntryOf(all[at], PictureSizes.Had(shown, IsModel(all[at])));
             }
         }
+    }
+
+    /// <summary>One that's wanted now.</summary>
+    private Entry EntryOf(RecordId id, int size)
+    {
+        if (!_entries.TryGetValue((id, size), out var entry))
+            _entries[(id, size)] = entry = new Entry(id, size);
+        entry.Wanted = _frame;
+        return entry;
     }
 
     private static bool IsModel(RecordId id) => id.Type is RecordTypes.Scene or RecordTypes.Actor;
@@ -181,7 +209,7 @@ public sealed partial class Pictures : Node
         try
         {
             var known = entry.Step == Step.Found ? entry.Source : null;
-            var read = await Task.Run(() => ReadOne(entry.Id, catalog, folder, known));
+            var read = await Task.Run(() => ReadOne(entry.Id, entry.Size, catalog, folder, known));
             entry.Catalog = catalog;
             // As it was: the change was to something else.
             if (read is not { } now)
@@ -198,7 +226,7 @@ public sealed partial class Pictures : Node
     }
 
     /// <summary>Looks one up, on another thread. Null for one that's still of what it was of.</summary>
-    private static Read? ReadOne(RecordId id, PluginCatalog catalog, PictureFolder folder, object? known)
+    private static Read? ReadOne(RecordId id, int size, PluginCatalog catalog, PictureFolder folder, object? known)
     {
         try
         {
@@ -210,7 +238,7 @@ public sealed partial class Pictures : Node
                 if (source.Equals(known))
                     return null;
                 var image = Png.Load(file);
-                Fit(image);
+                Fit(image, size);
                 return new Read(Step.Found, source, image, image is null ? "Not a PNG" : null);
             }
             if (ModelPicture.Of(catalog, id) is not { } what)
@@ -219,7 +247,7 @@ public sealed partial class Pictures : Node
             if (of.Equals(known))
                 return null;
             var (scene, head) = FilesOf(what);
-            if (folder.Find(what.Key(scene, head)) is not { } kept)
+            if (folder.Find(what.Key(scene, head, size)) is not { } kept)
                 return new Read(Step.Missing, of, null, null);
             if (kept.Png is not { } png)
                 return new Read(Step.Found, of, null, kept.Why);
@@ -237,12 +265,12 @@ public sealed partial class Pictures : Node
     private static bool IsAboutTheFile(Exception e) => e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException or FormatException or InvalidOperationException
         or KeyNotFoundException or IndexOutOfRangeException or ArgumentException;
 
-    /// <summary>A picture that's larger than it'll be shown, brought down to it, so that a whole list takes little memory.</summary>
-    private static void Fit(Image? image)
+    /// <summary>A picture that's larger than it'll be shown, brought down to it, so that it's as sharp as it can be there and a whole list takes little memory.</summary>
+    private static void Fit(Image? image, int size)
     {
-        if (image is null || Math.Max(image.GetWidth(), image.GetHeight()) is var longest && longest <= PictureStudio.Size)
+        if (image is null || Math.Max(image.GetWidth(), image.GetHeight()) is var longest && longest <= size)
             return;
-        image.Resize(Math.Max(1, image.GetWidth() * PictureStudio.Size / longest), Math.Max(1, image.GetHeight() * PictureStudio.Size / longest), Image.Interpolation.Lanczos);
+        image.Resize(Math.Max(1, image.GetWidth() * size / longest), Math.Max(1, image.GetHeight() * size / longest), Image.Interpolation.Lanczos);
     }
 
     // ---- Drawing the rest ------------------------------------------------------------------------------------------------
@@ -258,7 +286,7 @@ public sealed partial class Pictures : Node
             try
             {
                 // Read again, as a file may have changed since it was looked for.
-                var (of, files, key) = await Task.Run(() => ModelPicture.Of(catalog, entry.Id) is { } w && FilesOf(w) is var f ? (w, f, w.Key(f.Scene, f.Head)) : default);
+                var (of, files, key) = await Task.Run(() => ModelPicture.Of(catalog, entry.Id) is { } w && FilesOf(w) is var f ? (w, f, w.Key(f.Scene, f.Head, entry.Size)) : default);
                 what = of;
                 if (of is null)
                 {
@@ -266,7 +294,7 @@ public sealed partial class Pictures : Node
                 }
                 else
                 {
-                    image = await _studio.DrawAsync(of, catalog.Plugins, files.Scene, files.Head);
+                    image = await _studio.DrawAsync(of, catalog.Plugins, files.Scene, files.Head, entry.Size);
                     why = image is null ? "Nothing to see" : null;
                     var kept = image;
                     await Task.Run(() => folder.Keep(key, new KeptPicture(kept?.SavePngToBuffer(), kept is null ? "Nothing to see" : null)));
@@ -278,9 +306,12 @@ public sealed partial class Pictures : Node
                 why = "Can't be drawn";
             }
             (entry.Source, entry.Catalog, entry.Step) = (what is null ? null : (what, File.GetLastWriteTimeUtc(what.File)), catalog, Step.Found);
-            _goneOver.Add(entry.Id);
-            if (entry.Source is { } source)
-                _known[entry.Id] = source;
+            if (entry.Size == PictureSizes.Small)
+            {
+                _goneOver.Add(entry.Id);
+                if (entry.Source is { } source)
+                    _known[entry.Id] = source;
+            }
             if (entry.Wanted >= _frame - 2)
                 Put(entry, image, why);
             else
@@ -296,11 +327,9 @@ public sealed partial class Pictures : Node
     {
         if (!IsInstanceValid(this))
             return;
-        if (entry.Texture is not null)
-            _held--;
+        _held -= entry.Held;
         (entry.Texture, entry.Why) = (image is null ? null : ImageTexture.CreateFromImage(image), why);
-        if (entry.Texture is not null)
-            _held++;
+        _held += entry.Held;
         LetGo();
         Came?.Invoke(entry.Id);
     }
@@ -308,12 +337,14 @@ public sealed partial class Pictures : Node
     /// <summary>Lets go of those longest out of sight, once there are many. They're read again as they're wanted.</summary>
     private void LetGo()
     {
-        if (_held <= MostHeld + 50)
+        if (_held <= MostHeld * 9L / 8)
             return;
-        foreach (var entry in _entries.Values.Where(e => e is { Texture: not null, IsBusy: false } && e.Wanted < _frame - 2).OrderBy(e => e.Wanted).Take(_held - MostHeld))
+        foreach (var entry in _entries.Values.Where(e => e is { Texture: not null, IsBusy: false } && e.Wanted < _frame - 2).OrderBy(e => e.Wanted))
         {
+            if (_held <= MostHeld)
+                break;
+            _held -= entry.Held;
             (entry.Texture, entry.Step, entry.Source) = (null, Step.Kept, null);
-            _held--;
         }
     }
 
@@ -322,8 +353,8 @@ public sealed partial class Pictures : Node
     {
         while (_missing.TryDequeue(out var id))
         {
-            if (!_entries.TryGetValue(id, out var entry))
-                _entries[id] = entry = new Entry(id);
+            if (!_entries.TryGetValue((id, PictureSizes.Small), out var entry))
+                _entries[(id, PictureSizes.Small)] = entry = new Entry(id, PictureSizes.Small);
             if (entry is { IsBusy: false, Step: Step.Unknown or Step.Missing })
                 return entry;
         }
@@ -337,7 +368,7 @@ public sealed partial class Pictures : Node
     {
         const int Some = 24;
         var ids = new List<RecordId>();
-        foreach (var (all, first, _) in _wants.Values)
+        foreach (var (all, first, _, _) in _wants.Values)
             ids.AddRange(all.Skip(first).Concat(all.Take(first)).Where(id => IsModel(id) && !_goneOver.Contains(id)));
         if (ids.Count == 0)
             return;
