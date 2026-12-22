@@ -25,6 +25,9 @@ namespace HBHT.Plugins.Records;
 /// How far apart the party's blast spells make the enemies keep, read from the combat record's AI only, as the party's danger is the
 /// battle's. Its flasks' is their items' (<see cref="ItemRecord.AiSpread"/>).
 /// </param>
+/// <param name="Mind">
+/// How it thinks under the Enhanced battle AI (docs/systems/combat-minds.md#the-levers), which the original has nothing of: left out, by the port's defaults.
+/// </param>
 public sealed record AiRecord(
     RecordId Id,
     AiStyles Styles,
@@ -34,7 +37,8 @@ public sealed record AiRecord(
     FlightRules Flight,
     float Approach,
     ArmsRule Arms,
-    PartyDanger Danger);
+    PartyDanger Danger,
+    MindRules? Mind = null);
 
 /// <summary>
 /// The AI's attack styles, each its own engine code, by 1.0's numbers (<c>EnemyAI.StyleTable</c>, <c>0x800E0B80</c>, a function every

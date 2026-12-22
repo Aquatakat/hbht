@@ -510,6 +510,7 @@ public sealed partial class Battle
             damage = a.Healing ? ResolveHealer(a, t) : ResolveAction(a, t);
         }
         damage = BeforeLanding(a, t, damage, spell ? _cast?.Spell.Id : null);
+        NoteAct(a, t, spell, damage);
         CheckDeath(t, damage);
         a.Moves = 1;
         if (spell || a.Action != CombatAction.Flask)
@@ -771,7 +772,13 @@ public sealed partial class Battle
         if (Target < 0 || _slots[Target] is not { } t)
             return;
         // A flask bursts first (Combatant.FlaskExplosion), then the target's own share lands as a blow, showing what the blast took too.
-        var taken = Current is { Action: CombatAction.Flask } thrower ? FlaskExplosion(thrower, t, thrower.Damage) : 0;
+        var taken = 0;
+        if (Current is { Action: CombatAction.Flask } thrower)
+        {
+            var before = Combatants.Where(c => !c.Sheet.IsDead).ToDictionary(c => c, c => c.Sheet.Hp);
+            taken = FlaskExplosion(thrower, t, thrower.Damage);
+            NoteBurst(thrower, t, before);
+        }
         Land(t, taken);
     }
 

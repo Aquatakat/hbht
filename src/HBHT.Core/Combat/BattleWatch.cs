@@ -34,6 +34,17 @@ public enum TurnNote
 
     /// <summary>It left the field, fleeing.</summary>
     Left,
+
+    /// <summary>It set out toward someone too far off to get at this turn (the enhanced AI's).</summary>
+    Approached,
+
+    /// <summary>It held back by choice, a <see cref="HeldReason"/> each (docs/systems/combat-minds.md#held-turns).</summary>
+    Shaken,
+    Wary,
+    NoRoom,
+    Dithers,
+    Regroups,
+    Bides,
 }
 
 /// <summary>
@@ -59,6 +70,11 @@ public interface IBattleWatch
     }
 
     void Noted(Combatant c, TurnNote note)
+    {
+    }
+
+    /// <summary>A mind has decided its turn, and how (the enhanced AI's).</summary>
+    void Thought(Thought thought)
     {
     }
 

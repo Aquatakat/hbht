@@ -1,8 +1,8 @@
 # Combat: the enhanced AI's paths
 
-The options' **Battle AI** (Original, Enhanced) says whose rules the enemies play a [battle](combat.md) by, and Sholeh. Under Original they're [1.0's](combat-ai.md), to the tick and the draw. Under Enhanced they choose what they do as 1.0's do, and get there by a path finder of the port's own: over the ground a body can really stand on, round the bodies really there, along a curve. 1.0's plans over a grid of 1-unit cells that knows neither, and about a quarter of its walks stop short of where they were going, [stuck](combat-ai.md#stuck-and-resting-for-no-visible-reason).
+The options' **Battle AI** (Original, Enhanced) says whose rules the enemies play a [battle](combat.md) by, and Sholeh. Under Original they're [1.0's](combat-ai.md), to the tick and the draw. Under Enhanced they [decide by minds of their own](combat-minds.md), and get there by a path finder of the port's own: over the ground a body can really stand on, round the bodies really there, along a curve. 1.0's plans over a grid of 1-unit cells that knows neither, and about a quarter of its walks stop short of where they were going, [stuck](combat-ai.md#stuck-and-resting-for-no-visible-reason).
 
-An enemy that always gets there acts far more often: in fights the AI played both sides of, the turns only rested through fell from 42% to 7%, with about 10% walked and then rested through under either. 1.0's balance leans on those rests, so until the enhanced AI has reasons of its own to hold back, Enhanced is a harder game. So it isn't in the Enhanced preset, and Original is what a new player gets.
+An enemy that always gets there acts far more often: in fights the AI played both sides of, the turns only rested through fell from 42% to 7%, with about 10% walked and then rested through under either. 1.0's balance leans on those rests, so the minds hold back by choice. Enhanced is still somewhat harder, so it isn't in the Enhanced preset, and Original is what a new player gets.
 
 ## The setting
 
@@ -28,10 +28,10 @@ A plan takes about a quarter of a millisecond in a battle. One to somewhere that
 
 ## The walk
 
-`Battle.Paths.cs` takes over from `Act` and `WalkPath` once a style has chosen its goal (`WalkOrAct`).
+`Battle.Paths.cs` takes over from `Act` and `WalkPath` once a goal is chosen: a mind's, or for those without one a style's (`WalkOrAct`).
 
 - **Who's in the way** (`WalkerFor`): everyone on the field where their body is; where one still running out its last step or stepping back from a blow's lunge will be (`ActorMotion.RootLeft`); and the cell of one whose body isn't there, so a friend's chosen end is kept for it.
-- **Where to:** within reach of an opponent the style chose, 0.3 inside it, on the side it chose; else the place.
+- **Where to:** a mind's place; or within reach of an opponent the style chose, 0.3 inside it, on the side it chose; else the place.
 - **The leg** (`Leg`) is the way as far as the field holds the body, a sphere about where the turn began ([combat](combat.md#a-turn)), and to an aura's edge. It then acts if anything's in reach, as 1.0's does after its leg.
 - **The body** runs through the leg's points. An enhanced walk (`Body.KeepsToPath`) always steers at its next point, where 1.0's steers only while it comes nearer, and passes one it has run by. It gives up after 60 ticks with no progress, over 1.0's 30, and the battle's stuck timer doesn't count.
 - **The rules' place** is the leg's end from the start, on the grid too, as 1.0's is. Target sets, spells and footprints read it as ever.

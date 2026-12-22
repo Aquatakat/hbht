@@ -55,6 +55,8 @@ public sealed partial class Battle
             var (cell, direction) = ChooseSpawn(Footprint(look), slot - PartySize, look);
             var newcomer = Make(slot, sheet, hostile: true, party: false, cell, direction);
             GiveAi(newcomer, spare);
+            Deeds.Taken(slot);
+            newcomer.Ai?.Mind.Joins(_turnsTaken);
             newcomer.Seeks = seeks;
             newcomer.Flags |= CombatantFlags.Newcomer;
             newcomer.Joining = true;

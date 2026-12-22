@@ -5,6 +5,7 @@ The original's combat, read from 1.0's code and checked in the combat checkpoint
 - [combat-actions](combat-actions.md): an attack, spells, potions and skills in a turn, what spells look like, and what the bodies hold.
 - [combat-ai](combat-ai.md): the enemy AI, its morale and fleeing.
 - [combat-paths](combat-paths.md): the Battle AI setting, and how the enhanced AI walks.
+- [combat-minds](combat-minds.md): how the enhanced AI decides, and why it holds back.
 - [magic](magic.md): casting's rules, and where spells', potions' and flasks' effects land.
 
 Addresses are 1.0's. Names are in the symbol map, prefixed `Combat.`, `Combatant.`, `TurnOrder.`, `ArenaGrid.`, `TargetSet.`, `EnemyAI.`, `AiScores.`, `CombatGui.`, `CombatMenu.`, `CombatMarkers.`, `CombatSpellFx.`, `CombatCamera.`, `CombatRadar.` and so on, all coined but `ProcessCombatCamera`. Fields marked **checked** were read in the combat checkpoints ([rig](../reference-rig.md#checkpoint-library)), one battle against ten rats; the rest are read from the code.

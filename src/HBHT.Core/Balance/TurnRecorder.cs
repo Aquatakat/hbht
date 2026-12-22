@@ -71,6 +71,27 @@ public enum IdleReason
 
     /// <summary>Its turn ended before it could act, such as by dying in it.</summary>
     CutShort,
+
+    /// <summary>It went toward someone too far off to get at in one turn (the enhanced AI's).</summary>
+    OutOfReach,
+
+    /// <summary>It held back by choice (<see cref="HeldReason"/>, docs/systems/combat-minds.md#held-turns), hurt or having seen a friend fall.</summary>
+    Shaken,
+
+    /// <summary>By choice, at the edge of its opponents' reach.</summary>
+    Wary,
+
+    /// <summary>By choice, behind the friends who had whoever it was after.</summary>
+    NoRoom,
+
+    /// <summary>By choice, unable to pick between two.</summary>
+    Dithers,
+
+    /// <summary>By choice, alone, to go back to its friends.</summary>
+    Regroups,
+
+    /// <summary>By choice, waiting for a shot it dared.</summary>
+    Bides,
 }
 
 /// <summary>One turn of an enemy's.</summary>
@@ -258,6 +279,12 @@ internal sealed class TurnRecorder : IBattleWatch
     {
         if (c.Sheet.IsDead)
             return IdleReason.CutShort;
+        // What it chose comes before what went wrong.
+        foreach (var (note, reason) in Chosen)
+        {
+            if (_notes.Contains(note))
+                return reason;
+        }
         if (_engaged && !walked)
             return IdleReason.Engaged;
         if (_notes.Contains(TurnNote.StraightAtTarget))
@@ -278,6 +305,12 @@ internal sealed class TurnRecorder : IBattleWatch
             return walked ? IdleReason.ArrivedNothingInReach : IdleReason.StoodNothingInReach;
         return IdleReason.CutShort;
     }
+
+    private static readonly (TurnNote, IdleReason)[] Chosen =
+    [
+        (TurnNote.Shaken, IdleReason.Shaken), (TurnNote.Wary, IdleReason.Wary), (TurnNote.NoRoom, IdleReason.NoRoom), (TurnNote.Dithers, IdleReason.Dithers),
+        (TurnNote.Regroups, IdleReason.Regroups), (TurnNote.Bides, IdleReason.Bides), (TurnNote.Approached, IdleReason.OutOfReach),
+    ];
 
     private static bool IsEnemy(Combatant c) => c.Hostile && !c.Party;
 

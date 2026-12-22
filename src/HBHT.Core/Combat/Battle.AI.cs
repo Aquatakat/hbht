@@ -72,6 +72,12 @@ public sealed partial class Battle
         }
         c.SyncFromBody(this);
         c.SaveStartPosition();
+        if (HasMind(ai) && (!ai.IsFleeing || NearestFleePoint(c) is null))
+        {
+            ai.Flags &= ~AiFlags.Fleeing;
+            Think(ai);
+            return;
+        }
         int x, z;
         bool done;
         if (!ai.IsFleeing)
@@ -526,7 +532,10 @@ public sealed partial class Battle
     /// <summary>A tick of state 24 (<c>Combat.StateRest</c>, <c>0x80022898</c>): once rested, the turn ends.</summary>
     private void StepRest()
     {
-        if (--_rest <= 0 && Current is { } c)
+        if (Current is not { } c)
+            return;
+        StepLooks(c);
+        if (--_rest <= 0)
             EndTurn(c);
     }
 
@@ -609,7 +618,10 @@ public sealed partial class Battle
         c.SyncFromBody(this);
         if (!ai.IsFleeing)
         {
-            Execute(ai);
+            if (ai.Mind.Plan is { } plan)
+                Carry(ai, plan);
+            else
+                Execute(ai);
             return;
         }
         var left = false;

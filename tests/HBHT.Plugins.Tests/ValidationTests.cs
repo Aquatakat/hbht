@@ -632,6 +632,23 @@ public sealed class ValidationTests : IDisposable
                 .OrderBy(p => p.Item1, StringComparer.Ordinal).ThenBy(p => p.Path, StringComparer.Ordinal));
     }
 
+    [Fact]
+    public void AnAisMindIsCheckedAndItsLeftOutFieldsAreThePorts()
+    {
+        AiRecord With(int n, MindRules? mind) => AiData.Ai with { Id = RecordId.Parse($"mymod:ai/{n}"), Mind = mind };
+        var set = PluginSet.Load([_temp.Add("mymod", null, ("ai.json", System.Text.Json.JsonSerializer.Serialize(new[]
+        {
+            With(0, null), With(1, new MindRules()),
+            With(2, new MindRules(Dull: 12, Clever: 12, Exposure: -1, Recovery: 1.5f, MostHeld: -1, Blur: float.NegativeZero)),
+        }, PluginJson.Options)), ("patch.json", """[{ "patch": "mymod:ai/0", "mind": { "exposure": 2, "lines": { "shaken": "{name} snarls" } } }]"""))]);
+        var patched = set.Get<AiRecord>(RecordId.Parse("mymod:ai/0")).Mind!;
+        Assert.Equal(new MindRules(Exposure: 2, Lines: new MindLines(Shaken: "{name} snarls")), patched);
+        Assert.Equal(new MindLines().Wary, patched.Says.Wary);
+        Assert.Equal(["mind.clever", "mind.exposure", "mind.mostHeld", "mind.recovery"],
+            set.ValidateHeld().Problems.Where(p => p.Path.StartsWith("mind", StringComparison.Ordinal)).Select(p => p.Path).Order(StringComparer.Ordinal));
+        Assert.All(set.ValidateHeld().Problems.Where(p => p.Path.StartsWith("mind", StringComparison.Ordinal)), p => Assert.Equal("mymod:ai/2", p.Record.ToString()));
+    }
+
     /// <summary>1.0's AI (<see cref="AiData"/>) as <c>mymod:ai/0</c>, in a plugin's file.</summary>
     private static string AiJson => System.Text.Json.JsonSerializer.Serialize(
         new[] { AiData.Ai with { Id = RecordId.Parse("mymod:ai/0") } }, PluginJson.Options);

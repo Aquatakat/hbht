@@ -100,6 +100,9 @@ public sealed class EnemyAI
     /// <summary>A flight's turns left (<c>+0x18</c>).</summary>
     public int FlightLeft { get; internal set; }
 
+    /// <summary>What it carries in mind from turn to turn under the enhanced AI (docs/systems/combat-minds.md); the original's never reads it.</summary>
+    public Mind Mind { get; } = new();
+
     /// <summary>Whether it's fleeing (<c>EnemyAI.IsFleeing</c>, <c>0x8005B9AC</c>): on the hostile side, with the flag.</summary>
     public bool IsFleeing => Combatant.Hostile && Flags.HasFlag(AiFlags.Fleeing);
 
@@ -156,5 +159,6 @@ public sealed class EnemyAI
         Target = -1;
         PathPlace = -1;
         PathLength = 0;
+        Mind.Plan = null;
     }
 }
