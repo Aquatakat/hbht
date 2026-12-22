@@ -184,9 +184,9 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
     /// the tape keeps no landings of the worker's: for a replay under another camera, whose plans begin on other ticks than the tape's,
     /// which a replay reports as a problem where the tape has landings to keep to, and whether it has hangs on this machine's clock.</param>
     private (string Tape, List<long> Cues, List<string> Drew, long Ticks) RecordBattle(SessionRecording recording, bool walks, bool jitter, int cutsWanted = 0,
-        bool atOnce = false)
+        bool atOnce = false, BattleAi ai = BattleAi.Original)
     {
-        var playing = SessionSettings.From(new Settings { CombatTurns = CombatTurns.StartEarly });
+        var playing = SessionSettings.From(new Settings { CombatTurns = CombatTurns.StartEarly, BattleAi = ai });
         if (atOnce)
             playing = playing with { CameraTuning = CameraTuning.Default with { PlannerThread = 2 } };
         var host = HeadlessHost.From(StorySaves.Game(Data.Set, 'C'), HeadlessOptions.Default with { Settings = playing }, opening: false,
@@ -236,6 +236,36 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
     }
 
     private const int MostBattles = 4;
+
+    [Fact]
+    public void ABattleByTheEnhancedAiPlaysAgainFromItsTapeToTheBit()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hbht-tape-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var recording = SessionRecording.Start(root);
+            var (tape, cues, drew, _) = RecordBattle(recording, walks: true, jitter: true, ai: BattleAi.Enhanced);
+
+            // The tape says whose rules the AI played by.
+            var modes = new HashSet<BattleAi>();
+            var again = new List<string>();
+            var result = TapeReplay.Run(Data.Set, tape, visit: (host, tick) =>
+            {
+                again.Add(Drawn(host));
+                if (host.Session.Battle is { } battle)
+                    modes.Add(battle.AiMode);
+                if (cues.Contains(tick.Tick))
+                    host.Session.CueBattle(Scouts(host));
+            });
+            Assert.True(result.Matched, result.ToString());
+            Assert.Equal([BattleAi.Enhanced], modes);
+            Assert.Equal(drew, again);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
 
     [Fact]
     public void ABattleUnderStartEarlyRecordedPlaysAgainFromItsTapeToTheBit()
