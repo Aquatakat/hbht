@@ -145,8 +145,8 @@ internal sealed partial class ModTool
     /// <summary>What a record names, with where.</summary>
     private IEnumerable<(RecordId To, string Path)> Named(RecordId id)
     {
-        var form = new RecordForm(Session, id);
-        return form.Root is { } root ? In(root) : [];
+        // An asset names nothing.
+        return RecordTypes.ClassOf(id.Type) is null && id.Type != RecordTypes.MapObject || new RecordForm(Session, id) is not { Root: { } root } form ? [] : In(root);
 
         IEnumerable<(RecordId, string)> In(FormField field)
         {
@@ -285,7 +285,7 @@ internal sealed partial class ModTool
         JsonNode? set = null;
         if (what.Contains(':', StringComparison.Ordinal))
         {
-            form = new RecordForm(Session, There(what));
+            form = FormOver(There(what));
             (type, set) = (form.Root!.Type!, form.Root.Value);
         }
         else
@@ -297,8 +297,8 @@ internal sealed partial class ModTool
                 what = RecordTypes.Chunk;
                 words.Insert(0, "objects");
             }
-            type = FieldType.Of(RecordTypes.ClassOf(what) ?? throw new ModEditException(RecordTypes.TryInfo(what) is null
-                ? $"There's no type {what}.{TypedPath.Likely(what, [.. RecordTypes.Names])}" : $"{FieldWords.A(what)} is an asset, a file with no fields."));
+            var info = RecordTypes.TryInfo(what) ?? throw new ModEditException($"There's no type {what}.{TypedPath.Likely(what, [.. RecordTypes.Names])}");
+            type = FieldType.Of(info.Class ?? throw new ModEditException(what == RecordTypes.Lua ? "A file of Lua has no fields: mod help lua says what goes in one." : $"{MapEdits.Capital(FieldWords.A(what))} is an asset, a file with no fields."));
         }
         // Each word goes on from where the last got to: a path, or which of the kinds there.
         var (list, concrete, kind) = (type, type.ConcreteOf(set), (string?)null);

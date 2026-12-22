@@ -44,14 +44,14 @@ internal sealed partial class ModTool
             """, (t, a) => t.Fields(a)),
         new("changes", "[id]", "everything the mod says, field by field, against what's beneath it", "", (t, a) => t.Changes(a)),
         new("check", "", "what's wrong with the mod, with its file, line and field",
-            $"Ends with {Fine} where nothing is and {HasProblems} where something is, as every command that changes the mod does; {Refused} is a command that was refused, which changed nothing.", (t, a) => { t.Opened(); t._wantsCheck = true; }),
+            $"Ends with {Fine} where nothing is and {HasProblems} where something is, as every command that changes the mod does; {Refused} is a command that was refused, which changed nothing, and {Broke} one that went wrong by a mistake of HBHT's own.", (t, a) => { t.Opened(); t._wantsCheck = true; }),
         new("list", "", "the mods that are installed", "", (t, a) => t.List()),
 
         // Changing.
         new("new", "<id> <name> [--needs other,mods] [--version 1.0.0]", "makes a mod",
             "The ID is the namespace of every record it will have, such as sample in sample:entity/maren, and can't be changed. --needs names other mods whose records it's to change or name.", (t, a) => t.New(a), Edits: true),
         new("about", "[--name n] [--version v] [--needs a,b]", "the mod's name, version and what it needs, or changes them", "--needs is all it needs, aidyn aside; --needs none is nothing.", (t, a) => t.About(a), Edits: true),
-        new("write", "[file or -] [--to records/quest.json]", "takes records and patches as JSON, as a mod's files have them, from a file or standard input",
+        new("write", "[file or -] [--to records/quest.json]", "takes records and patches as JSON, as a mod's files have them, from a file (in UTF-8) or standard input",
             """
             One object or a list: { "id": "sample:flag/met", … } is a record whole, new or in place of what it was, and { "patch": "aidyn:chunk/0/I08", "objects": […] } changes only what it
             names. Nobody has to write the smallest patch, or say again what the mod says already: it's worked out, and goes where the mod has the record, or a new one in --to. All of it is one
@@ -120,9 +120,9 @@ internal sealed partial class ModTool
 
         // Trying.
         new("talk", "<script, npc or entity> [--choose 1,2] [--set flags] [--clear flags] [--have items] [--game save] [--keep save]", "plays a conversation as text, over a new game or a save, and says what it did",
-            """
+            $"""
             It goes on by itself to a choice, which --choose answers by number, in turn, and stops at one that has no answer. --set, --clear and --have start it with flags set or cleared and
-            with items. --keep writes the game as it left it, and --game starts from one, so that a quest can be played on from talk to talk with the same file for both.
+            with items. It ends with {HasProblems} where its Lua failed or it stopped on a mistake of its own. --keep writes the game as it left it, and --game starts from one, so that a quest can be played on from talk to talk with the same file for both.
               mod talk sample:script/maren --choose 1
               mod talk sample:script/maren --have sample:item/marens_bow --set sample:flag/met_maren,sample:flag/asked
             """, (t, a) => t.Talk(a)),
@@ -135,9 +135,9 @@ internal sealed partial class ModTool
               mod fire combatant.died --about aidyn:entity/0x026D --round 3 --set sample:flag/returned
             """, (t, a) => t.Fire(a)),
         new("play", "[place] [--new] [--set flags] [--clear flags] [--have items] [--game save] [--picture file.png]", "starts the game with the mod, where you say",
-            """
+            $"""
             The player stands at the place, or beside someone and facing them, in a new game whose opening is over, or a save's. It has the mod, what it needs and nothing else that's installed,
-            and what's saved in it is gone once it's closed. Its window is for the author to play in: the command goes on until that's closed, and says what the game warns of meanwhile. With
+            and what's saved in it is gone once it's closed. Its window is for the author to play in: the command goes on until that's closed, and says what the game warns of meanwhile, and ends with {HasProblems} if the game crashed. With
             --picture it's a picture of how the game looks there instead, with no window. --new is a new game from its opening.
               mod play aidyn:mapobject/0/I08/sample:maren --set sample:flag/returned
               mod play I08 17,77 --picture camp.png
@@ -162,7 +162,7 @@ internal sealed partial class ModTool
 
     /// <summary>What help says of a mod's Lua: everything a handler can call.</summary>
     private static string LuaInHelp => $"""
-        With --remove it takes the file out instead. The files are in the mod's folder to read. Afterwards it says what's wrong, as check does: what doesn't compile, a name or an ID there isn't, a record
+        With --remove it takes the file out instead. A path has letters, digits, _ and - in it, with / between folders, and .lua is put on where it's left out. The files are in the mod's folder to read. Afterwards it says what's wrong, as check does: what doesn't compile, a name or an ID there isn't, a record
         that the op doesn't list in its reads or writes. fire tries one.
 
         A handler is a function with one argument, what it's called for: {string.Join(", ", LuaFacts.Names.Select(n => $"e.{n}"))}, each where it's so (mod fields trigger on says what each event

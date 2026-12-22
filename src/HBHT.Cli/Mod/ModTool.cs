@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using HBHT.Core.Lua;
@@ -22,8 +23,11 @@ internal sealed record ModVerb(string Name, string Takes, string Does, string Mo
 /// </summary>
 internal sealed partial class ModTool
 {
-    /// <summary>What a run ends with: it did it and the mod has no problems; it was refused, and nothing changed; or it did it, and the mod has problems.</summary>
-    public const int Fine = 0, Refused = 1, HasProblems = 2;
+    /// <summary>
+    /// What a run ends with: it did it and the mod has no problems; it was refused, and nothing changed; it did it, and the mod has problems, or what was tried went wrong; or the command itself
+    /// went wrong, which is HBHT's mistake.
+    /// </summary>
+    public const int Fine = 0, Refused = 1, HasProblems = 2, Broke = 3;
 
     /// <summary>The environment variable that names the mod to work on.</summary>
     public const string ModVariable = "HBHT_MOD";
@@ -33,7 +37,9 @@ internal sealed partial class ModTool
     private static readonly JsonSerializerOptions AsJson = new(PluginJson.Options) { WriteIndented = false };
 
     private readonly TextReader _in;
-    private readonly TextWriter _out;
+    // What's said, which is held until it's done, or goes straight to whoever reads it (SayAsItComes).
+    private TextWriter _out;
+    private readonly TextWriter _reader;
     private readonly string _folder;
     private string _plugins;
     private string? _mod;
@@ -41,32 +47,47 @@ internal sealed partial class ModTool
     private ValueWords? _words;
     private bool _json;
     private bool _wantsCheck;
-    // A handler that was tried failed.
+    // What was tried failed: a handler, a conversation or the game.
     private bool _failed;
     private bool _isOneOfMany;
 
     private ModTool(TextReader input, TextWriter output, string? plugins, string? folder) =>
-        (_in, _out, _plugins, _folder) = (input, output, plugins ?? DataPaths.Plugins, folder ?? Environment.CurrentDirectory);
+        (_in, _reader, _out, _plugins, _folder) = (input, output, new StringWriter { NewLine = output.NewLine }, plugins ?? DataPaths.Plugins, folder ?? Environment.CurrentDirectory);
 
     /// <summary>Runs a command, such as <c>["set", "aidyn:spell/0x0303", "stamina=7", "--mod", "sample"]</c>.</summary>
     /// <param name="plugins">The plugins folder, or the data folder's.</param>
     /// <param name="folder">The folder it's run in, which picks the mod where that's in one.</param>
     public static int Run(IReadOnlyList<string> args, TextReader input, TextWriter output, TextWriter error, string? plugins = null, string? folder = null)
     {
-        // Said once it's done: of what's refused only why is, as what it had said by then, "Place Maren", isn't so.
-        var said = new StringWriter { NewLine = output.NewLine };
-        var tool = new ModTool(input, said, plugins, folder);
+        var tool = new ModTool(input, output, plugins, folder);
         try
         {
             var ended = tool.Run(new ModArgs(args));
-            output.Write(said);
+            // Said once it's done: of what's refused only why is, as what it had said by then, "Place Maren", isn't so.
+            tool.SayAsItComes();
             return ended;
         }
-        catch (Exception e) when (e is ModEditException or IOException or UnauthorizedAccessException or InvalidDataException or JsonException or FormatException)
+        catch (Exception e) when (e is ModEditException or IOException or UnauthorizedAccessException or InvalidDataException or JsonException or FormatException or Win32Exception)
         {
+            // The last is a program, the game's or the editor's, that can't be started.
             error.WriteLine(e.Message);
             return Refused;
         }
+        catch (Exception e)
+        {
+            error.WriteLine($"This went wrong in a way it shouldn't, which is a mistake of HBHT's own: {e.GetType().Name}, {string.Join(' ', e.Message.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))}");
+            return Broke;
+        }
+    }
+
+    /// <summary>Says what's been said so far, and the rest as it comes.</summary>
+    private void SayAsItComes()
+    {
+        if (_out == _reader)
+            return;
+        _reader.Write(_out);
+        _reader.Flush();
+        _out = _reader;
     }
 
     private int Run(ModArgs args)
@@ -230,6 +251,13 @@ internal sealed partial class ModTool
             _out.WriteLine(row.ToJsonString(AsJson));
     }
 
-    /// <summary>What a command is handed in a file, or on standard input for <c>-</c> or nothing.</summary>
-    private string Text(string? file) => file is null or "-" ? _in.ReadToEnd() : File.ReadAllText(Path.Combine(_folder, file));
+    /// <summary>What a command is handed in a file, or on standard input for <c>-</c> or nothing, without the mark that some programs put first to say it's in UTF-8.</summary>
+    private string Text(string? file) => (file is null or "-" ? _in.ReadToEnd() : File.ReadAllText(Path.Combine(_folder, file))).TrimStart('\uFEFF');
+
+    /// <summary>A form over a record that's there, or a refusal for what has no fields: a file of Lua, or an asset.</summary>
+    private RecordForm FormOver(RecordId id) => id.Type == RecordTypes.Lua ? throw new ModEditException($"{id} is a file of Lua, which has no fields. {ByLua(id)}")
+        : id.Type != RecordTypes.MapObject && RecordTypes.ClassOf(id.Type) is null ? throw new ModEditException($"{id} is an asset, a file with no fields.") : new RecordForm(Session, id);
+
+    /// <summary>How a Lua file is written and taken out.</summary>
+    private static string ByLua(RecordId file) => $"mod lua {file.Key} writes it, and mod lua {file.Key} --remove takes it out.";
 }
