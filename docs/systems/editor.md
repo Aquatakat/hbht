@@ -181,7 +181,7 @@ A script's first page, **Script**, is where it's written (`ScriptView`): its nod
 | Ctrl+wheel, Ctrl+0 | Zooms, and shows all of it. The wheel alone scrolls |
 | F5, Shift+F5 | Plays from the line, or from the start. Then Space goes on, 1 to 9 choose and Escape stops |
 
-A right-click has them all, with going on by a number (a case) and setting a line back to what it was. A way out is dragged by its ring to a card.
+A right-click has them all, with going on by a number (a case) and setting a line back to what it was. The keys beside them are Godot's accelerators only to be drawn as in the window's menus: a `PopupMenu` that's no `MenuButton`'s hears none, and `ScriptView.OnKey` is what does them. A way out is dragged by its ring to a card.
 
 **What the gestures keep** (`ScriptEdits`, on the JSON; `ScriptForm`, as steps):
 
@@ -199,6 +199,10 @@ A right-click has them all, with going on by a number (a case) and setting a lin
 **What a card says of itself** (`ScriptNotes`), in amber: a menu whose choices can all be taken with none that ends the talk or leads on, which breaks off then; a ninth choice, as eight fit; choices under a line with no text, or a choice with none; and what the game's font hasn't. None is a problem to the loader, which would keep the game from starting.
 
 **Playing** (`ScriptPlayer`) is the core's runner over the editor's game, from any node (`ScriptRunner.StartAt`), with the line it's at lit. After an edit it goes on from the same line, as that now reads, with the choices taken, the menu it would go back to, the checks made and the enemies gathered kept (`ScriptRunner.GoOnFrom`); what was done as the line was reached isn't done twice, and what was being waited for still is. It stops if the line is gone.
+
+**What the script checks** is answered under the player, in the editor's game: who's in the party, the items it has, the flags that are set, what a skill check comes to and the party's gold. A flag's box is the one its own page has (`FlagPanel.Tick`), and either follows the other, as both follow what a play or anything else changes in the game. A derived flag can't be ticked: it says what it's worked out from and what that comes to, and a click opens its page, where its inputs are.
+
+**The game's box** fills the pane it's in, in the shape chosen (4:3 or 16:9), whatever width the pane's dragged to, and at one that isn't a whole number of times the game's screen its pixels are still all as wide as one another (`UiScreen.IsEven`). It leaves the tabs under it their room, and the bar between them makes it smaller, or larger over the tabs. In a narrow window the pane is under the cards with the tabs beside the box, and in a narrower one the box is there only on **Play**.
 
 **How it's drawn.** `ScriptCanvas` draws the cards, the lines and the map in the corner itself, with one text box, as hundreds of cards of controls are slow. `ScriptCards` says what each card has, as pieces of text with their places, and works out how tall it is. With a debug build, the longest script, 244 nodes, is laid out and drawn again in 25 ms and scrolls at 2 ms a frame; taking in a line is 120 ms there, nearly all of it the patch's, and 45 in a short talk. A letter lays nothing out again until the line grows.
 
@@ -363,7 +367,7 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 - **A sheet:** `--sheet <ids>`, with commas between, and `--screenshot` saves the pictures of those scenes, actors, images and textures.
 - **The import page**, with no current import, under `--edit` or as the game's first run (without `--edit`, ending with Play): `--rom <path>`, `--keep-mushroom 1`, `--keep-seams 1` and `--import 1` fill it in and press Import (in development, after `--`: the Godot editor's binary takes `--import` as its own, imports the project and quits, and PowerShell drops the `--` on the way through `tools/godot.ps1`, so start the binary itself, `tools/godot.ps1 -ExePath`), and a screenshot waits for the import, giving up after 15 minutes rather than one. Without `--import`, `--screenshot` saves the page as it opens, after `--wait <seconds>` if given (the edits notice for `--rom` comes a moment after).
 - **The game:** `--checkpoint <state>` or `--save <save>` loads that game; `--play <moves>` plays a script that many moves, taking first choices, with its conversation box.
-- **The UI screen** (the conversation box and the windows, `UiScreenOptions`): `--zoom <1-3>`, `--ui-filter pixels|videoout|smooth`, `--aspect 4:3|16:9`, `--ui-lines <n>`.
+- **The UI screen** (the conversation box and the windows, `UiScreenOptions`): `--zoom <1-3>` for the windows, `--ui-filter pixels|videoout|smooth`, `--aspect 4:3|16:9`, `--ui-lines <n>`.
 - **Scenes and maps:** `--drive <request>` drives an actor; `--wireframe 1` and `--scene-camera 1` set those switches; `--collision surface|role` colours a map's collision; `--look 1` looks through a camera object's camera, and `--at 17,-20.7,77` puts the view over a place in the `--record`'s chunk.
 - **The Party tab and windows:** `--member <slot>`, `--list inventory|spells|skills|stats`, `--row <n>`, `--details 1`; `--roll 1` rolls a loot table or opens a container's loot window; `--press a,b,up,down` presses a window's buttons in turn, with `left` and `right` in the loot window, `cup` in a shop's and `cleft` and `cright` in a training window.
 - **Screenshots:** `--wait <seconds>` waits first; `--window 1600x900` is the window's size, and `--page-only` cuts the picture to the page; `--ui-screenshot <png>` saves the UI screen too, in its own pixels.

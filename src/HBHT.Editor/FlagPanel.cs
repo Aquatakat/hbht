@@ -154,14 +154,9 @@ public partial class FlagPanel : VBoxContainer
         var heading = $"{(value ? "Set" : "Clear")}{ConsoleNote(handle)}" + (handle is FlagNetwork.False or FlagNetwork.True ? ", always" : "");
         if (!network.IsDerived(handle) && handle > FlagNetwork.True)
         {
-            var toggle = new CheckBox { Text = heading, ButtonPressed = value, TooltipText = "Set or clear it, and see what follows." };
-            toggle.Toggled += on =>
-            {
-                network.Set(handle, on);
-                _state.Edited(this);
-                Refresh();
-            };
-            _body.AddChild(toggle);
+            var tick = Tick(_state, _id, heading, this, Refresh);
+            tick.TooltipText = "Set or clear it, and see what follows.";
+            _body.AddChild(tick);
         }
         else
         {
@@ -176,23 +171,11 @@ public partial class FlagPanel : VBoxContainer
         }
         else if (formula.Kind == FlagFormulaKind.Check)
         {
-            var now = formula.Check is ScriptOp.Check check && network.Numbers is { } numbers ? numbers(check) : 0;
-            Line($"Derived: {formula.Describe()}. Now {now}.");
+            Line(Derived(network, formula));
         }
         else
         {
-            var bits = 0;
-            for (var i = 0; i < formula.Inputs.Count; i++)
-                bits |= network.Get(formula.Inputs[i]) ? 1 << i : 0;
-            var count = formula.Inputs.Count(network.Get);
-            var now = formula.Kind switch
-            {
-                FlagFormulaKind.Count => $"{count} set",
-                _ when formula.Operation == FlagOperation.Mask || formula.Kind == FlagFormulaKind.Value =>
-                    $"{bits} (0b{Convert.ToString(bits, 2).PadLeft(formula.Inputs.Count, '0')})",
-                _ => $"{count} of {formula.Inputs.Count} set",
-            };
-            Line($"Derived: {formula.Describe()}. Now {now}. Inputs, the first the lowest bit:");
+            Line($"{Derived(network, formula)} Inputs, the first the lowest bit:");
             _body.AddChild(Inputs(formula.Inputs));
         }
 
@@ -201,6 +184,40 @@ public partial class FlagPanel : VBoxContainer
             Line("The journal lists this entry while it's set; turning on adds it, and raises the new-entry flag:");
             Link(journal, _catalog.Plugins.TryGet<JournalRecord>(journal)?.Text ?? "(no such entry)");
         }
+    }
+
+    /// <summary>A plain flag's value as a box to tick, which sets or clears it in the editor's game and tells the other pages.</summary>
+    /// <param name="page">Whose box it is.</param>
+    /// <param name="then">What the page does after.</param>
+    internal static CheckBox Tick(EditorGame game, RecordId flag, string text, Node page, Action then)
+    {
+        var tick = new CheckBox { Text = text, ButtonPressed = game.Network.IsSet(flag) };
+        tick.Toggled += on =>
+        {
+            game.Network.TrySetAndProcess(flag, on);
+            game.Edited(page);
+            then();
+        };
+        return tick;
+    }
+
+    /// <summary>What a derived flag is worked out from, and what that comes to now.</summary>
+    internal static string Derived(FlagNetwork network, FlagFormula formula)
+    {
+        if (formula.Kind == FlagFormulaKind.Check)
+            return $"Derived: {formula.Describe()}. Now {(formula.Check is ScriptOp.Check check && network.Numbers is { } numbers ? numbers(check) : 0)}.";
+        var bits = 0;
+        for (var i = 0; i < formula.Inputs.Count; i++)
+            bits |= network.Get(formula.Inputs[i]) ? 1 << i : 0;
+        var count = formula.Inputs.Count(network.Get);
+        var now = formula.Kind switch
+        {
+            FlagFormulaKind.Count => $"{count} set",
+            _ when formula.Operation == FlagOperation.Mask || formula.Kind == FlagFormulaKind.Value =>
+                $"{bits} (0b{Convert.ToString(bits, 2).PadLeft(formula.Inputs.Count, '0')})",
+            _ => $"{count} of {formula.Inputs.Count} set",
+        };
+        return $"Derived: {formula.Describe()}. Now {now}.";
     }
 
     private void ShowJournal()

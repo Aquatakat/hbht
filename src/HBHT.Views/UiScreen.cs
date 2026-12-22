@@ -31,24 +31,36 @@ public partial class UiScreen : Control
         render_mode blend_premul_alpha;
 
         uniform int mode = 1;
+        uniform bool even = false;
 
         vec4 texel(sampler2D screen, ivec2 at, ivec2 size) {
             return texelFetch(screen, clamp(at, ivec2(0), size - 1), 0);
         }
 
+        // A pixel of what's scaled up: the screen's, or for the video output, which has two for each of those across.
+        vec4 pixel(sampler2D screen, ivec2 at, ivec2 size) {
+            if (mode == 0) {
+                return texel(screen, at, size);
+            }
+            int column = max(at.x, 0);
+            vec4 left = texel(screen, ivec2(column / 2, at.y), size);
+            return column % 2 == 0 ? left : (left + texel(screen, ivec2(column / 2 + 1, at.y), size)) * 0.5;
+        }
+
         void fragment() {
             ivec2 size = textureSize(TEXTURE, 0);
-            vec2 at = UV * vec2(size);
-            int y = int(at.y);
-            if (mode == 0) {
-                COLOR = texel(TEXTURE, ivec2(int(at.x), y), size);
-            } else if (mode == 1) {
-                int column = int(at.x * 2.0);
-                int x = column / 2;
-                vec4 left = texel(TEXTURE, ivec2(x, y), size);
-                COLOR = column % 2 == 0 ? left : (left + texel(TEXTURE, ivec2(x + 1, y), size)) * 0.5;
-            } else {
+            vec2 at = UV * vec2(size) * vec2(mode == 1 ? 2.0 : 1.0, 1.0);
+            if (mode == 2) {
                 COLOR = texture(TEXTURE, UV);
+            } else if (even) {
+                // The seam it's nearest, and how much of what's drawn here is beyond it.
+                vec2 seam = floor(at + 0.5);
+                vec2 beyond = clamp((at - seam) / max(fwidth(at), vec2(0.0001)) + 0.5, 0.0, 1.0);
+                ivec2 to = ivec2(seam);
+                COLOR = mix(mix(pixel(TEXTURE, to - 1, size), pixel(TEXTURE, to - ivec2(0, 1), size), beyond.x),
+                    mix(pixel(TEXTURE, to - ivec2(1, 0), size), pixel(TEXTURE, to, size), beyond.x), beyond.y);
+            } else {
+                COLOR = pixel(TEXTURE, ivec2(at), size);
             }
         }
         """;
@@ -106,6 +118,20 @@ public partial class UiScreen : Control
         {
             _filter = value;
             _material.SetShaderParameter("mode", (int)value);
+        }
+    }
+
+    /// <summary>
+    /// Whether a pixel at the edge of two of the screen's is some of each, so that at a size that isn't a whole number of times the screen's they're all as wide as one another: off by default, and on
+    /// for a preview that's any size, whose letters would be uneven.
+    /// </summary>
+    public bool IsEven
+    {
+        get;
+        set
+        {
+            field = value;
+            _material.SetShaderParameter("even", value);
         }
     }
 

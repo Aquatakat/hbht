@@ -19,6 +19,9 @@ public partial class ScriptView : VBoxContainer
     // Under this wide the rest goes under the graph, and under this the game's box is there only to play in.
     private const int Narrow = 860, Tight = 570;
 
+    // What the box leaves the tabs by itself, under it and beside it; less in a short pane, where it's no smaller than the game's own; and what's left of either however it's dragged.
+    private const int TabsHigh = 230, TabsWide = 330, Short = 120, Least = 80;
+
     private static readonly FieldType Effects = FieldType.Of(RecordSchema.Find(typeof(ScriptNode), "effect")!), Conditions = FieldType.Of(RecordSchema.Find(typeof(ScriptNode), "condition")!);
 
     private readonly RecordTab _tab;
@@ -30,7 +33,8 @@ public partial class ScriptView : VBoxContainer
     private readonly Label _about = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly TabContainer _tabs = new() { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly SplitContainer _split = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
-    private readonly BoxContainer _side = new() { Vertical = true, CustomMinimumSize = new Vector2(330, 250), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly SplitContainer _side = new() { Vertical = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+    private readonly AspectRatioContainer _box = new() { AlignmentVertical = AspectRatioContainer.AlignmentMode.Begin };
     private readonly HFlowContainer _bar = new();
     private readonly List<Button> _edits = [];
     private readonly LineEdit _find = new() { PlaceholderText = "Find a line (Ctrl+F)", ClearButtonEnabled = true, CustomMinimumSize = new Vector2(150, 0), KeepEditingOnTextSubmit = true };
@@ -61,7 +65,7 @@ public partial class ScriptView : VBoxContainer
         (SizeFlagsHorizontal, SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ExpandFill);
         _player = new ScriptPlayer(id => _tab.Open(id)) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _picks = new RecordPicks(() => _form!.Form, id => _facts.Picture(id, 112), text => _tab.Say(text));
-        _screen = new UiScreenOptions(_player.Screen, "on a wider one the box floats at the bottom centre.");
+        _screen = new UiScreenOptions(_player.Screen, "on a wider one the box floats at the bottom centre.", fills: true);
         MakeBar();
         AddChild(_bar);
         _canvas.AddChild(_anchor);
@@ -71,7 +75,6 @@ public partial class ScriptView : VBoxContainer
         _split.AddChild(_side);
         AddChild(_split);
         _split.SplitOffsets = [0];
-        _canvas.SizeFlagsStretchRatio = 3;
         Resized += Arrange;
         _tabs.TabChanged += _ => Arrange();
         Listen();
@@ -123,7 +126,8 @@ public partial class ScriptView : VBoxContainer
 
     private void MakeSide()
     {
-        _side.AddChild(_player.Screen);
+        _box.AddChild(_player.Screen);
+        _side.AddChild(_box);
         _side.AddChild(_tabs);
         var line = new VBoxContainer { Name = "Line" };
         line.AddChild(_about);
@@ -138,15 +142,40 @@ public partial class ScriptView : VBoxContainer
         _tabs.AddChild(line);
         _tabs.AddChild(play);
         _tabs.AddChild(_facts);
+        _side.Resized += FitBox;
+        _side.Dragged += to =>
+        {
+            _dragged = Math.Min(1, to / BoxAtMost);
+            FitBox();
+        };
+        _screen.Reshaped += FitBox;
+    }
+
+    /// <summary>How much of its most the box was dragged to, or null where it wasn't.</summary>
+    private float? _dragged;
+
+    /// <summary>How far the box goes, down or across, where it has the whole of the pane's width, or of its height with the tabs beside it.</summary>
+    private float BoxAtMost => Math.Max(1, _side.Vertical ? _side.Size.X / _screen.Shape : _side.Size.Y * _screen.Shape);
+
+    /// <summary>Has the game's box fill the pane, in its own shape, as far as that leaves the tabs their room, or as it was dragged.</summary>
+    private void FitBox()
+    {
+        _box.Ratio = _screen.Shape;
+        var room = _side.Vertical ? _side.Size.Y : _side.Size.X;
+        var most = _dragged is not null ? room - Least : _side.Vertical ? Math.Max(room - TabsHigh, Math.Min(UiScreen.Height, room - Short)) : room - Math.Min(TabsWide, room / 2);
+        int[] at = [(int)Math.Max(Math.Min(BoxAtMost * (_dragged ?? 1), most), Math.Min(Least, room / 2))];
+        if (!_side.SplitOffsets.SequenceEqual(at))
+            _side.SplitOffsets = at;
     }
 
     /// <summary>Beside the graph where there's room, and else under it, with the box to its left, or where there's no room for that, only while it's for playing.</summary>
     private void Arrange()
     {
         var (isNarrow, isTight) = (Size.X < Narrow, Size.X < Tight);
-        _player.Screen.Visible = !isTight || _tabs.CurrentTab == 1;
+        _box.Visible = !isTight || _tabs.CurrentTab == 1;
         _side.Vertical = !isNarrow || isTight;
-        (_canvas.SizeFlagsStretchRatio, _side.CustomMinimumSize) = isTight ? (2, new Vector2(200, _tabs.CurrentTab == 1 ? 380 : 190)) : isNarrow ? (2, new Vector2(200, 244)) : (3, new Vector2(330, 250));
+        (_canvas.SizeFlagsStretchRatio, _side.CustomMinimumSize) = isTight ? (2, new Vector2(200, _tabs.CurrentTab == 1 ? 380 : 190)) : isNarrow ? (2, new Vector2(200, 244)) : (2.5f, new Vector2(330, 250));
+        FitBox();
         if (_split.Vertical == isNarrow)
             return;
         _split.Vertical = isNarrow;
@@ -926,27 +955,27 @@ public partial class ScriptView : VBoxContainer
         var (menu, acts) = (new PopupMenu(), new List<Action>());
         if (_form!.WhyNot is null)
         {
-            Add("Write in it\tEnter", () => Write(key), step.Kind != ScriptNodeKind.If);
-            Add("Who speaks…\tCtrl+P", () => PickSpeaker(), step.Kind != ScriptNodeKind.If);
-            Add("Put in a mark or a name…\tCtrl+M", PickMark, step.Kind != ScriptNodeKind.If);
+            Add("Write in it", () => Write(key), step.Kind != ScriptNodeKind.If, Key.Enter);
+            Add("Who speaks…", () => PickSpeaker(), step.Kind != ScriptNodeKind.If, Key.P, KeyModifierMask.MaskCtrl);
+            Add("Put in a mark or a name…", PickMark, step.Kind != ScriptNodeKind.If, Key.M, KeyModifierMask.MaskCtrl);
             menu.AddSeparator();
-            Add("Line after\tShift+Enter", AddLine);
-            Add("Line before\tCtrl+Shift+Enter", AddBefore);
-            Add("Choice\tCtrl+Enter", AddChoice, step.Kind != ScriptNodeKind.If);
-            Add("Test before it…\tCtrl+T", AddTest);
+            Add("Line after", AddLine, keys: Key.Enter, with: KeyModifierMask.MaskShift);
+            Add("Line before", AddBefore, keys: Key.Enter, with: KeyModifierMask.MaskCtrl | KeyModifierMask.MaskShift);
+            Add("Choice", AddChoice, step.Kind != ScriptNodeKind.If, Key.Enter, KeyModifierMask.MaskCtrl);
+            Add("Test before it…", AddTest, keys: Key.T, with: KeyModifierMask.MaskCtrl);
             Add("Go on by a number…", GoByNumber, step is { Kind: ScriptNodeKind.Line, Text.Length: > 0 });
-            Add("Does…\tCtrl+E", AddEffect, step.Kind != ScriptNodeKind.If);
+            Add("Does…", AddEffect, step.Kind != ScriptNodeKind.If, Key.E, KeyModifierMask.MaskCtrl);
             Add("Take out what it does", () => Do(() => _form.RemoveEffect(key)), step.Effect is not null && step.Does != "script.end");
             menu.AddSeparator();
             if (step.Kind == ScriptNodeKind.If)
                 Add("Goes, where it's so, to…", () => PickWay(key, 0));
-            Add(step.Kind == ScriptNodeKind.If ? "Goes, where it isn't, to…\tCtrl+L" : step.Kind == ScriptNodeKind.Line ? "Goes to…\tCtrl+L" : "Offers also…\tCtrl+L", () => PickWay());
+            Add(step.Kind == ScriptNodeKind.If ? "Goes, where it isn't, to…" : step.Kind == ScriptNodeKind.Line ? "Goes to…" : "Offers also…", () => PickWay(), keys: Key.L, with: KeyModifierMask.MaskCtrl);
             Add("Ends after it", () => Do(() => _form.End(key)), step.Kind == ScriptNodeKind.Line && !step.Ends);
             menu.AddSeparator();
-            Add("Copy\tCtrl+D", Copy, step.Kind == ScriptNodeKind.Line);
-            Add("Move up\tAlt+Up", () => Shift(-1));
-            Add("Move down\tAlt+Down", () => Shift(1));
-            Add("Take out\tDelete", TakeOut);
+            Add("Copy", Copy, step.Kind == ScriptNodeKind.Line, Key.D, KeyModifierMask.MaskCtrl);
+            Add("Move up", () => Shift(-1), keys: Key.Up, with: KeyModifierMask.MaskAlt);
+            Add("Move down", () => Shift(1), keys: Key.Down, with: KeyModifierMask.MaskAlt);
+            Add("Take out", TakeOut, keys: Key.Delete);
             if (_form.Form.Mark(ScriptForm.PathOf(key)) is { IsWithin: false, Kind: ChangeKind.Changed } or { IsWithin: true, Kind: ChangeKind.Changed })
                 Add("Set back to what it was", () => Do(() =>
                 {
@@ -955,14 +984,15 @@ public partial class ScriptView : VBoxContainer
                 }));
             menu.AddSeparator();
         }
-        Add("Play from here\tF5", PlayFromHere);
+        Add("Play from here", PlayFromHere, keys: Key.F5);
         menu.IdPressed += i => acts[(int)i]();
         PopUp(menu, at);
 
-        void Add(string text, Action act, bool isOn = true)
+        // The keys are only to be read here: a menu that's no button's hears none of its own, so the page's (OnKey) are all that does anything by them.
+        void Add(string text, Action act, bool isOn = true, Key keys = Key.None, KeyModifierMask with = 0)
         {
             if (isOn)
-                menu.AddItem(text, acts.Count);
+                menu.AddItem(text, acts.Count, (Key)((KeyModifierMask)keys | with));
             acts.Add(act);
         }
     }

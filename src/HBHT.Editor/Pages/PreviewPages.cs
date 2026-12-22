@@ -142,11 +142,13 @@ public partial class GraphPage : RecordPage
     /// <summary>What's wrong with a record may be found only as the rest is checked, behind the edit.</summary>
     public override bool IsOfTheAtlas => true;
 
-    /// <summary>Another game has another party and other flags, so what was being played stops.</summary>
+    /// <summary>Another game has another party and other flags, so what was being played stops. One that's changed has only what the script checks shown again.</summary>
     public override bool Follows(GameEvent happened)
     {
         if (happened == GameEvent.Replaced)
             Script?.OtherGame();
+        else
+            Script?.Player.ShowGame();
         return happened == GameEvent.Replaced;
     }
 

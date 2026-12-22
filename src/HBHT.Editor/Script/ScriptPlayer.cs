@@ -25,7 +25,8 @@ public partial class ScriptPlayer : VBoxContainer
     private readonly VBoxContainer _answers = new();
     private readonly ItemList _log = new() { SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 130) };
     private readonly Label _party = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-    private Dictionary<RecordId, CheckBox> _members = [], _held = [];
+    private Dictionary<RecordId, CheckBox> _members = [], _held = [], _flags = [];
+    private Dictionary<RecordId, Button> _derived = [];
     private readonly Button _play = new() { Text = "▶ Play", TooltipText = "Play the script from its start with the game's own rules, against the editor's game: its flags and party (Shift+F5)." };
     private readonly Button _here = new() { Text = "Play from here", TooltipText = "Play from the line that's chosen (F5)." };
     private readonly Button _stop = new() { Text = "Stop", TooltipText = "End it, and show the line that's chosen again." };
@@ -65,7 +66,7 @@ public partial class ScriptPlayer : VBoxContainer
         reset.Pressed += () =>
         {
             _game?.ResetParty();
-            ShowParty();
+            ShowGame();
             Log("The party is reset");
         };
         var row = new HBoxContainer();
@@ -81,7 +82,7 @@ public partial class ScriptPlayer : VBoxContainer
     }
 
     /// <summary>The screen the game's box is drawn on, for whoever holds this to place.</summary>
-    public UiScreen Screen { get; } = new() { CustomMinimumSize = new Vector2(UiScreen.Width, UiScreen.Height), Backdrop = new Color(0.22f, 0.25f, 0.3f) };
+    public UiScreen Screen { get; } = new() { IsEven = true, Backdrop = new Color(0.22f, 0.25f, 0.3f) };
 
     /// <summary>It's come to another node, by its key, or to none.</summary>
     public event Action<string?>? CameTo;
@@ -117,7 +118,7 @@ public partial class ScriptPlayer : VBoxContainer
         _places = _keys.ToDictionary(k => k.Value, k => k.Key);
         _world = game is null ? null : new EditorWorld(game, Log, NameOf) { FixedChecks = isOther ? [] : _world?.FixedChecks ?? [] };
         BuildAnswers();
-        ShowParty();
+        ShowGame();
         if (was is null || isOther)
             Stop();
         else
@@ -252,12 +253,12 @@ public partial class ScriptPlayer : VBoxContainer
         return label;
     }
 
-    /// <summary>The party, and a control for each thing the script checks other than flags.</summary>
+    /// <summary>A control for each thing the script checks.</summary>
     private void BuildAnswers()
     {
         foreach (var child in _answers.GetChildren())
             child.QueueFree();
-        (_gold, _members, _held) = (null, [], []);
+        (_gold, _members, _held, _flags, _derived) = (null, [], [], [], []);
         var ops = (_script?.Nodes ?? []).SelectMany(n => n.Ops).ToList();
         foreach (var member in ops.OfType<ScriptOp.CheckMember>().Select(o => o.Entity).Distinct())
         {
@@ -270,13 +271,15 @@ public partial class ScriptPlayer : VBoxContainer
                     _world.Party.Remove(member);
                 else if (!_world.Join(member))
                     Log($"{NameOf(member)} can't join: the party is full, or there's no character record");
-                ShowParty();
+                Answered();
             };
             _members[member] = box;
             _answers.AddChild(box);
         }
         foreach (var item in ops.OfType<ScriptOp.CheckItem>().Select(o => o.Item).Distinct())
             _answers.AddChild(_held[item] = HeldItem(item));
+        foreach (var flag in ops.OfType<ScriptOp.CheckFlag>().Select(o => o.Flag).Distinct())
+            AddFlag(flag);
         foreach (var skill in ops.OfType<ScriptOp.CheckSkill>().Select(o => SkillId.TryOf(o.Skill)).OfType<SkillId>()
                      .Select(s => s.Record).Distinct())
             _answers.AddChild(FixedCheck(skill));
@@ -287,14 +290,46 @@ public partial class ScriptPlayer : VBoxContainer
             _gold.ValueChanged += v =>
             {
                 _world?.Party.Gold = (uint)v;
-                ShowParty();
+                ShowGame();
             };
             row.AddChild(new Label { Text = "Gold", SizeFlagsHorizontal = SizeFlags.ExpandFill });
             row.AddChild(_gold);
             _answers.AddChild(row);
         }
-        if (_members.Count + _held.Count == 0 && _gold is null && !ops.Any(o => o is ScriptOp.CheckSkill))
-            _answers.AddChild(Dimmed("Nothing but flags and the party."));
+        if (_answers.GetChildren().All(c => c.IsQueuedForDeletion()))
+            _answers.AddChild(Dimmed("Nothing that can be set here."));
+    }
+
+    /// <summary>A flag the script tests, to tick as on its own page (<see cref="FlagPanel"/>), or for a derived one, what it's worked out from, which opens that page.</summary>
+    private void AddFlag(RecordId flag)
+    {
+        var record = _catalog.Plugins.TryGet<FlagRecord>(flag);
+        var name = record?.Label ?? NameOf(flag);
+        if (_game is null || !_game.Network.TryHandle(flag, out _))
+        {
+            _answers.AddChild(Dimmed($"{name}: the game hasn't this flag, so it's never set."));
+            return;
+        }
+        var isPlain = _game.Network.IsWritable(flag);
+        var box = isPlain ? FlagPanel.Tick(_game, flag, name, this, ShowGame) : new CheckBox { Text = name, Disabled = true };
+        (box.AutowrapMode, box.TooltipText) = (TextServer.AutowrapMode.WordSmart, $"Whether the flag {flag} is set{(isPlain ? "" : ". It can't be set by hand")}.");
+        _flags[flag] = box;
+        _answers.AddChild(box);
+        if (record?.Formula is null)
+            return;
+        var from = _derived[flag] = new Button { Flat = true, Alignment = HorizontalAlignment.Left, AutowrapMode = TextServer.AutowrapMode.WordSmart, TooltipText = "Open it, for the flags it's worked out from, which can be set." };
+        from.AddThemeColorOverride("font_color", Dim);
+        from.Pressed += () => _open(flag);
+        _answers.AddChild(from);
+    }
+
+    /// <summary>Something was answered by hand: what follows from it is shown, here and on the other pages.</summary>
+    private void Answered()
+    {
+        // A key item sets or clears its flags, and so does who's in the party.
+        _game?.Network.Process();
+        _game?.Edited(this);
+        ShowGame();
     }
 
     /// <summary>A skill check's result: rolled with the party's skills as the original rolls it, or fixed to see a branch.</summary>
@@ -323,8 +358,8 @@ public partial class ScriptPlayer : VBoxContainer
 
     private static string SkillName(PluginSet plugins, RecordId skill) => plugins.TryGet<SkillRecord>(skill)?.Name ?? skill.ToString();
 
-    /// <summary>Shows the party, its gold and the stats the script checks, after it or the answers change them.</summary>
-    private void ShowParty()
+    /// <summary>Shows the party, its gold and what the script checks as the game now has them, after it, the answers or another page change them.</summary>
+    public void ShowGame()
     {
         if (_world is null)
         {
@@ -354,6 +389,10 @@ public partial class ScriptPlayer : VBoxContainer
         foreach (var (item, box) in _held)
             box.SetPressedNoSignal(party.HasItem(item));
         _gold?.SetValueNoSignal(party.Gold);
+        foreach (var (flag, box) in _flags)
+            box.SetPressedNoSignal(_world.Game.Flags.IsSet(flag));
+        foreach (var (flag, from) in _derived)
+            from.Text = FlagPanel.Derived(_world.Game.Flags, _catalog.Plugins.TryGet<FlagRecord>(flag)!.Formula!);
     }
 
     /// <summary>
@@ -375,9 +414,7 @@ public partial class ScriptPlayer : VBoxContainer
                 {
                 }
             }
-            // A key item sets or clears its flags.
-            _game?.Network.Process();
-            ShowParty();
+            Answered();
         };
         return box;
     }
@@ -396,7 +433,7 @@ public partial class ScriptPlayer : VBoxContainer
         move();
         _stop.Disabled = false;
         network.Process();
-        ShowParty();
+        ShowGame();
         var changed = Enumerable.Range(2, network.Count - 2).Where(h => !network.IsDerived(h) && network.Peek(h) != _before[h]).ToList();
         foreach (var h in changed)
             Log($"Flag {network.Id(h).ShortName} {(network.Peek(h) ? "set" : "cleared")}: {NameOf(network.Id(h))}");
