@@ -144,6 +144,7 @@ public sealed partial class Battle
     /// </remarks>
     public void EndTurn(Combatant combatant)
     {
+        Watch?.TurnEnding(combatant);
         // CombatCamera.Reset: a glide stops.
         CombatCamera.Reset();
         Menu = null;
@@ -213,7 +214,11 @@ public sealed partial class Battle
             candidate.SaveStartPosition();
             candidate.UpdateActive(this);
             if (candidate.Sheet.IsDead || !candidate.Active || candidate.Gone)
+            {
+                if (!candidate.Sheet.IsDead && !candidate.Gone)
+                    Watch?.TurnPassed(candidate);
                 continue;
+            }
             next = candidate;
             break;
         }
@@ -402,6 +407,7 @@ public sealed partial class Battle
         _stickCentred = true;
         if (!combatant.Fleeing)
             RebuildTargets(combatant);
+        Watch?.TurnBegan(combatant);
     }
 
     /// <summary>

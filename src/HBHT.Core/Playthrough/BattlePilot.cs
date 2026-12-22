@@ -101,16 +101,22 @@ public sealed class BattlePilot : IBattlePolicy
             _diedNext = false;
             return;
         }
+        HandToAi(battle, CastsBlasts);
+    }
+
+    /// <summary>Hands every member's turns to the original's AI (<see cref="Battle.PlayByAi"/>), without their blasts unless <paramref name="castsBlasts"/>.</summary>
+    internal static void HandToAi(Battle battle, bool castsBlasts)
+    {
         foreach (var member in battle.Combatants.Where(c => c.Party).ToList())
         {
-            if (!battle.PlayByAi(member) || CastsBlasts || member.Ai is not { } ai)
+            if (!battle.PlayByAi(member) || castsBlasts || member.Ai is not { } ai)
                 continue;
             // The AI aims a blast (Fireball) at the opponents' midst whatever of its own side stands there, and its score for one that
             // catches more of its own than of theirs wraps round as a byte to the best of all (EnemyAI.ScoreSpellCells): an enemy's
             // Fireball takes its fellows with it, and a member's would take the party. So members don't cast them.
             for (var i = 0; i < ai.Slots.Length; i++)
             {
-                if (ai.Slots[i] is { } spell && host.Game.Plugins.TryGet<Plugins.Records.SpellRecord>(spell)?.Targeting.Blast == true)
+                if (ai.Slots[i] is { } spell && battle.Game.Plugins.TryGet<Plugins.Records.SpellRecord>(spell)?.Targeting.Blast == true)
                     ai.Slots[i] = null;
             }
         }

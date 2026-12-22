@@ -496,6 +496,7 @@ public sealed partial class Battle
         if (a.Performing)
             a.StopPerforming(this);
         a.LastTarget = t.Slot;
+        Watch?.Acting(a, t, spell ? a.CurrentSpell(this)?.Spell.Id : null);
         _cast = null;
         int damage;
         if (spell)

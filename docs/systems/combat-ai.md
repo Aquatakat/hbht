@@ -4,6 +4,8 @@ The enemies' turns in a [battle](combat.md), and Sholeh's: what an enemy chooses
 
 The numbers below are 1.0's, which the base plugin's AI record holds ([below](#the-ai-record)): the port reads them from there.
 
+How often it fails to act, for whom and why, and how a change to it is measured, is [battle balance](battle-balance.md).
+
 ## The record
 
 0x1C bytes, a combatant's `+0x44` (`EnemyAI.Init`, `0x8005BA7C`; `EnemyAI.Free`, `0x8005BD90`).
