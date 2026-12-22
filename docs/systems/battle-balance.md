@@ -24,7 +24,7 @@ A battle is played by its fight, seed, policy and variant alone, so a run gives 
 
 1. **What the bot never met.** For each kind of enemy it didn't fight, an encounter of the base data that has it is added, with the party from the bot's nearest fight on that map set.
 2. **A party that can win.** Each fight is tried eight times by both policies. The bot walks into places a player would come back to, and hardly trains, so a fight nobody won is tried again with the party the bot had later, up to the run's last. The fight says whose party it has (`partyOf`) and takes that party's stage.
-3. **Left out**, each with its reason in `fights.json`: the Goblin Ambush and the Shadow's battle, which the story means to be lost or no blow can win; a fight no party of the bot's ever won, the dryads' six at Overworld H12/1 among them; the same encounter met again; and the rest, for being like others that are in.
+3. **Left out**, each with its reason in `fights.json`: the Goblin Ambush and the Shadow's battle, which the story means to be lost or no blow can win; a fight no party of the bot's ever won (the dryads at Overworld H12/1, Lugash, the Firelord, the Marquis, the hellhounds at P23/2 and Pochanargat); the same encounter met again; and the rest, for being like others that are in.
 4. **60 are taken**, 20 each from the early, middle and late game (thirds of the run), one at a time, each the one that adds the most of what the set has least of: kinds of enemies, AI styles, how many come, ambushes, and fights that can go either way.
 
 Every AI style an encounter uses is in. No encounter uses 7 (`ArcherCaster`).
@@ -52,7 +52,7 @@ Fights count alike, so a group's number is the mean of its fights' means, and it
 
 ## Variants
 
-`Variants` names the settings a run can play under, each a `SessionSettings`. A battle takes what it plays by from them in `Battle.Play`, as a session's does. **Another enemy AI** is a setting on `SessionSettings`, a line in `Battle.Play` and a line in `Variants`, and what it does on purpose with a turn is a `TurnNote` of its own that `TurnRecorder.Why` reads.
+`Variants` names the settings a run can play under, each a `SessionSettings`. A battle takes what it plays by from them in `Battle.Play`, as a session's does. **Another enemy AI** is a setting on `SessionSettings`, a line in `Battle.Play` and a line in `Variants` (with its name in `BattleReport.Usage`), and what it does on purpose with a turn is a `TurnNote` of its own that `TurnRecorder.Why` reads.
 
 A comparison is of the same fights and seeds, the second less the first. Playing the same seed takes away little of the noise, since the battles part at the first draw that differs.
 
@@ -60,7 +60,7 @@ A comparison is of the same fights and seeds, the second less the first. Playing
 
 Over the whole set by one policy, a change of 5 points in the win rate takes about 10 seeds a fight to be seen four times in five, and one of 5% in the damage taken about 25, so the 40 a run takes unless told are enough. A stage is a third of the fights and needs three times as many, about 75. `balance` works both out for each run from its own spread. It prints many differences, and one in twenty clears its 95% interval by chance, so a lone star among them says little.
 
-60 fights by both policies for 40 seeds are 4,800 battles, about three minutes on 16 threads.
+60 fights by both policies for 40 seeds are 4,800 battles, a minute and a half to three on 16 threads.
 
 ## What today's AI does
 
@@ -74,7 +74,7 @@ From 100 seeds of every fight under Original movement, what the roadmap's enhanc
 - **A crowd idles more than one alone:** 13% and 10% for a lone enemy, 30% and 25% where there are five or more, reserves included.
 - **They go for the nearest** (76%, 73%, where 30% would be chance), and the weakest and the last to hurt them somewhat more than chance (43%, and 52–53%), much of which is that the nearest is often both.
 
-**Smoother movement** hardly changes the balance: 1 to 2 points fewer idle turns, and over the set neither the wins nor the damage by more than 2%.
+**Smoother movement** hardly changes the balance: about one point fewer idle turns, and over the set neither the wins nor the damage by more than 2%.
 
 ## Limits
 
