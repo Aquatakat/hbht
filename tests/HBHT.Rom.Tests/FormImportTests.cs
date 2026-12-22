@@ -246,6 +246,54 @@ public sealed class FormImportTests(Na10Import fixture, ITestOutputHelper output
         return ($"write {type.Kind}", field.Path, FieldText.Read(type.Kind == FieldKind.Text && field.Name != "label" ? "Words, \"quoted\"\nand more" : text, type));
     }
 
+    /// <summary>One record in seven of each type, folded out as it's first shown, at a panel's width, a narrow page's and a wide one's: every row goes somewhere, inside the form, and none is over another.</summary>
+    [Fact]
+    public void EveryRowHasAPlaceOfItsOwn()
+    {
+        var session = New();
+        var ruler = new SevenWide();
+        foreach (var type in session.Catalog.Entries.Select(e => e.Id).Where(id => RecordTypes.ClassOf(id.Type) is not null && session.Plugins.GetJson(id) is not null).GroupBy(id => id.Type))
+        {
+            foreach (var id in type.Where((_, i) => i % 7 == 0).Take(60))
+            {
+                var made = new FormRows(new RecordForm(session, id));
+                made.OpenSome();
+                var rows = made.Build();
+                foreach (var width in new[] { 240f, 520f, 1960f })
+                {
+                    var spots = new FormFlow(rows, width, ruler).Spots;
+                    for (var i = 0; i < spots.Count; i++)
+                    {
+                        var (at, body) = (spots[i].Place, spots[i].Body);
+                        Assert.True(at is { X: >= 0, Y: >= 0, Height: > 0 } && at.Right <= width + 0.5f && body.Right <= at.Width + 0.5f, $"{id} {rows[i].Key} at {width}: {spots[i]}");
+                        // What's in reading order goes along a line and then down, so only its neighbours could be under it.
+                        for (var j = i + 1; j < spots.Count && spots[j].Line <= spots[i].Line + 1; j++)
+                        {
+                            var other = spots[j].Place;
+                            Assert.False(at.X < other.Right - 0.5f && other.X < at.Right - 0.5f && at.Y < other.Bottom - 0.5f && other.Y < at.Bottom - 0.5f, $"{id} at {width}: {rows[i].Key} is over {rows[j].Key}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>A font whose every character is as wide as the next.</summary>
+    private sealed class SevenWide : IFormRuler
+    {
+        public float WidthOf(string text, FormText kind) => text.Length * 7;
+
+        public float HeightOf(string text, float width, FormText kind) => 18 * text.Split('\n').Sum(l => 1 + (int)(l.Length * 7 / width));
+
+        public string? TypedIn(FormField field) => null;
+
+        public FormSpot? Held(FormRow row) => null;
+
+        public float PanelHeight(string name, float width) => 100;
+
+        public bool HasFix(FormRow note) => false;
+    }
+
     /// <summary>How long the biggest records take, for the docs: it fails only where it's far from what a form needs.</summary>
     [Fact]
     public void TheBiggestRecordsAreQuick()

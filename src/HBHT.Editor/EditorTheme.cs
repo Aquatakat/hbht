@@ -1,3 +1,4 @@
+using HBHT.Plugins.Forms;
 using Godot;
 
 namespace HBHT.Editor;
@@ -6,6 +7,15 @@ namespace HBHT.Editor;
 public static class EditorTheme
 {
     public const int FontSize = 14;
+
+    /// <summary>A section's title.</summary>
+    public const int TitleSize = 16;
+
+    // By brightness as well as by size, a value is what's seen first in a form, then its name, then what there is to say of it.
+    public static readonly Color Name = new(1, 1, 1, 0.68f), Unset = new(1, 1, 1, 0.42f), Help = new(1, 1, 1, 0.5f);
+
+    /// <summary>How large a form's text is (<see cref="FormText"/>).</summary>
+    public static int SizeOf(FormText kind) => kind switch { FormText.Name => 12, FormText.Help => 13, _ => FontSize };
 
     private static Theme? _form;
 

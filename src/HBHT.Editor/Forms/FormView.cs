@@ -11,7 +11,7 @@ namespace HBHT.Editor;
 /// A record, or a part of one, as a form (docs/systems/editor.md#the-form): <see cref="FormRows"/> drawn, with only the rows in sight made, and every gesture handed to <see cref="RecordForm"/>. What's
 /// typed and not yet the record's, what was refused, what's folded out and where it's scrolled stay over any edit, its own, another tab's or an undo.
 /// </summary>
-public partial class FormView : VBoxContainer
+public partial class FormView : VBoxContainer, IFormRuler
 {
     // How far past what's in sight rows are made, so that the next one to go to is always there.
     private const float Margin = 240;
@@ -26,7 +26,7 @@ public partial class FormView : VBoxContainer
     }
 
     private readonly HBoxContainer _bar = new(), _closed = new();
-    private readonly LineEdit _search = new() { PlaceholderText = "Find a field or a value", ClearButtonEnabled = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(90, 0) };
+    private readonly LineEdit _search = new() { PlaceholderText = "Find a field or a value", ClearButtonEnabled = true, CustomMinimumSize = new Vector2(90, 0) };
     private readonly CheckBox _all = new() { Text = "Every field", TooltipText = "Show the fields that aren't set with the rest, instead of by name at the end of each section", FocusMode = FocusModeEnum.None };
     private readonly Label _why = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 1, 1, 0.7f) };
     private readonly Button _new = new() { Text = "New mod…" }, _open = new() { Text = "Open mod…" };
@@ -35,15 +35,15 @@ public partial class FormView : VBoxContainer
     private readonly Dictionary<string, FormRowView> _views = [];
     private readonly Dictionary<(RecordId Record, string? Part), Kept> _kept = [];
     private IReadOnlyList<FormRow> _rows = [];
-    // Where each row is, and how wide a page's columns came out.
-    private Rect2[] _places = [];
-    private readonly Dictionary<FormColumn, float> _wide = new(ReferenceEqualityComparer.Instance);
+    // Where each of them goes.
+    private FormFlow _flow;
     private Kept? _now;
     private bool _placing, _trying;
     private FormRowView? _hovered;
 
     public FormView()
     {
+        _flow = new FormFlow([], 0, this);
         (SizeFlagsHorizontal, SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ExpandFill);
         Theme = EditorTheme.Form;
         AddThemeConstantOverride("separation", 4);
@@ -88,7 +88,10 @@ public partial class FormView : VBoxContainer
             else
                 Place();
         };
+        _canvas.Draw += DrawGuides;
         _scroll.Resized += Place;
+        // The search is as wide as what's typed in it needs, with its tick beside it.
+        Resized += () => _search.CustomMinimumSize = new Vector2(Math.Clamp(Size.X - _all.GetCombinedMinimumSize().X - 8, 90, FormColumns.Widest), 0);
     }
 
     private float _laidOut;
@@ -138,11 +141,9 @@ public partial class FormView : VBoxContainer
 
     public bool CanChange => _now is not null && Form.WhyNot is null;
 
-    /// <summary>How wide the form is.</summary>
-    public float RowWidth => _canvas.Size.X;
+    private float RowWidth => _canvas.Size.X;
 
-    /// <summary>How wide a row is: all of it, or its column.</summary>
-    public float WidthOf(FormRow row) => row.In is { } column ? _wide.GetValueOrDefault(column, RowWidth) : RowWidth;
+    private FormPlace PlaceOf(int row) => _flow.Spots[row].Place;
 
     // ---- Showing ---------------------------------------------------------------------------------------------------------
 
@@ -209,89 +210,62 @@ public partial class FormView : VBoxContainer
         Measure();
     }
 
-    /// <summary>Works out again how tall each row is, as one that's typed in may have grown.</summary>
+    /// <summary>Works out again where each row goes, as one that's typed in may have grown.</summary>
     public void Measure()
     {
         if (_now is null)
             return;
-        var (width, y) = (_laidOut = RowWidth, 0f);
-        _places = new Rect2[_rows.Count];
-        _wide.Clear();
-        for (var i = 0; i < _rows.Count;)
-        {
-            if (_rows[i].In is null)
-            {
-                _places[i] = new Rect2(0, y, width, HeightOf(_rows[i], width));
-                y += _places[i++].Size.Y;
-                continue;
-            }
-            var columns = new List<(FormColumn Column, int From, int To)>();
-            while (i < _rows.Count && _rows[i].In is { } column)
-            {
-                var from = i;
-                while (i < _rows.Count && ReferenceEquals(_rows[i].In, column))
-                    i++;
-                columns.Add((column, from, i));
-            }
-            y = MeasureColumns(columns, width, y);
-        }
-        _canvas.CustomMinimumSize = new Vector2(0, y + 12);
+        _flow = new FormFlow(_rows, _laidOut = RowWidth, this);
+        _canvas.CustomMinimumSize = new Vector2(0, _flow.Height + 12);
+        _canvas.QueueRedraw();
         Place();
     }
 
-    private const float ColumnGap = 18;
-
-    /// <summary>Puts a section's columns side by side, as many as there's room for, and the rest in lines under those. Returns where the last ends.</summary>
-    private float MeasureColumns(List<(FormColumn Column, int From, int To)> columns, float width, float y)
+    private void DrawGuides()
     {
-        for (var at = 0; at < columns.Count;)
-        {
-            var line = new List<(FormColumn Column, int From, int To)> { columns[at++] };
-            while (at < columns.Count && line.Sum(c => c.Column.Least + ColumnGap) + columns[at].Column.Least <= width)
-                line.Add(columns[at++]);
-            // What's left of the width goes to those that have a use for it, as evenly as they can take it.
-            var wide = line.Select(c => Math.Min(c.Column.Least, width)).ToArray();
-            for (var spare = width - wide.Sum() - ColumnGap * (line.Count - 1); spare > 1;)
-            {
-                var takers = Enumerable.Range(0, wide.Length).Where(i => wide[i] < Math.Min(line[i].Column.Most, width)).ToList();
-                if (takers.Count == 0)
-                    break;
-                var share = spare / takers.Count;
-                foreach (var i in takers)
-                {
-                    var more = Math.Min(share, Math.Min(line[i].Column.Most, width) - wide[i]);
-                    (wide[i], spare) = (wide[i] + more, spare - more);
-                }
-            }
-            var (x, bottom) = (0f, y);
-            for (var c = 0; c < line.Count; c++)
-            {
-                _wide[line[c].Column] = wide[c];
-                var down = y;
-                for (var r = line[c].From; r < line[c].To; r++)
-                {
-                    _places[r] = new Rect2(x, down, wide[c], HeightOf(_rows[r], wide[c]));
-                    down += _places[r].Size.Y;
-                }
-                x += wide[c] + ColumnGap;
-                bottom = Math.Max(bottom, down);
-            }
-            y = bottom + 4;
-        }
-        return y;
+        foreach (var (x, top, bottom) in _flow.Guides)
+            _canvas.DrawLine(new Vector2(x, top), new Vector2(x, bottom), new Color(1, 1, 1, 0.08f));
     }
 
-    /// <summary>Whether a text that's being typed in has a box of several lines, or null for one that isn't: it stays the box it is until it's left, as another would have neither the caret nor what's been picked.</summary>
-    internal bool? IsLongInUse(FormRow row) => _views.TryGetValue(row.Key, out var view) && view.Stops.Any(s => s.HasFocus()) ? view.Editor switch { LongTextEditor => true, TextEditor => false, _ => null } : null;
-
-    /// <summary>A row's box has been left, which may have waited for that to become one of another height.</summary>
+    /// <summary>A row's box has been left, which may have waited for that to become one of another size.</summary>
     internal void Left(FormRowView view) => Callable.From(() =>
     {
-        if (IsInstanceValid(this) && IsInstanceValid(view) && _views.GetValueOrDefault(view.Row.Key) == view && view.Signature != FormRowView.SignatureOf(this, view.Row))
+        if (IsInstanceValid(this) && IsInstanceValid(view) && _views.GetValueOrDefault(view.Row.Key) == view)
             Measure();
     }).CallDeferred();
 
-    private float HeightOf(FormRow row, float width) => row.Kind == FormRowKind.Panel ? Panels.TryGetValue(row.Text!, out var panel) ? panel.HeightAt(width) : 0 : FormRowView.HeightOf(this, row, width);
+    // ---- What the layout asks (IFormRuler) -------------------------------------------------------------------------------
+
+    private static readonly Font Font = ThemeDB.FallbackFont;
+
+    // How wide the texts are that a form has over and over: names, members and what's short.
+    private static readonly Dictionary<(string, FormText), float> Widths = [];
+
+    private Font TextFont => _canvas.GetThemeDefaultFont() ?? Font;
+
+    public float WidthOf(string text, FormText kind)
+    {
+        if (Widths.TryGetValue((text, kind), out var wide))
+            return wide;
+        wide = TextFont.GetStringSize(text, HorizontalAlignment.Left, -1, EditorTheme.SizeOf(kind)).X;
+        if (text.Length > 40)
+            return wide;
+        if (Widths.Count > 20000)
+            Widths.Clear();
+        return Widths[(text, kind)] = wide;
+    }
+
+    public float HeightOf(string text, float width, FormText kind) => TextFont.GetMultilineStringSize(text, HorizontalAlignment.Left, width, EditorTheme.SizeOf(kind)).Y;
+
+    string? IFormRuler.TypedIn(FormField field) => TypedAt(field.Path);
+
+    FormSpot? IFormRuler.Held(FormRow row) => _views.GetValueOrDefault(row.Key) is { Editor: TextEditor or LongTextEditor } view && view.Stops.Any(s => s.HasFocus()) ? view.Spot : null;
+
+    float IFormRuler.PanelHeight(string name, float width) => Panels.TryGetValue(name, out var panel) ? panel.HeightAt(width) : 0;
+
+    bool IFormRuler.HasFix(FormRow note) => FixOf(note.Field) is not null;
+
+    // ---- Making the rows in sight ----------------------------------------------------------------------------------------
 
     /// <summary>Makes the rows in sight, and a little past it, puts each where it goes, and lets go of the others.</summary>
     private void Place()
@@ -306,7 +280,7 @@ public partial class FormView : VBoxContainer
             var focused = _views.FirstOrDefault(v => v.Value.Stops.Any(s => s.HasFocus()));
             for (var i = 0; i < _rows.Count; i++)
             {
-                if (_places[i].Position.Y < to && _places[i].End.Y > from && _rows[i].Kind != FormRowKind.Panel)
+                if (PlaceOf(i).Y < to && PlaceOf(i).Bottom > from && _rows[i].Kind != FormRowKind.Panel)
                     there.Add(_rows[i].Key);
             }
             PlacePanels(from, to);
@@ -324,10 +298,10 @@ public partial class FormView : VBoxContainer
             }
             for (var i = 0; i < _rows.Count; i++)
             {
-                var row = _rows[i];
+                var (row, spot) = (_rows[i], _flow.Spots[i]);
                 if (!there.Contains(row.Key))
                     continue;
-                if (_views.TryGetValue(row.Key, out var view) && view.Signature != FormRowView.SignatureOf(this, row))
+                if (_views.TryGetValue(row.Key, out var view) && view.Signature != FormRowView.SignatureOf(this, row, spot))
                 {
                     if (view == focused.Value)
                         refocus = row.Key;
@@ -336,11 +310,11 @@ public partial class FormView : VBoxContainer
                 }
                 if (view is null)
                 {
-                    _views[row.Key] = view = new FormRowView(this, row);
+                    _views[row.Key] = view = new FormRowView(this, row, spot);
                     _canvas.AddChild(view);
                 }
-                (view.Position, view.Size) = (_places[i].Position, _places[i].Size);
-                view.Show(row);
+                (view.Position, view.Size) = (new Vector2(spot.Place.X, spot.Place.Y), new Vector2(spot.Place.Width, spot.Place.Height));
+                view.Show(row, spot);
             }
             // One that's gone from the form altogether.
             if (focused.Value is { } left && !_rows.Any(r => r.Key == focused.Key))
@@ -364,9 +338,9 @@ public partial class FormView : VBoxContainer
             if (panel.Control.GetParent() is null)
                 _canvas.AddChild(panel.Control);
             var at = Enumerable.Range(0, _rows.Count).Where(i => _rows[i].Kind == FormRowKind.Panel && _rows[i].Text == name).Cast<int?>().FirstOrDefault();
-            panel.Control.Visible = at is { } row && _places[row].Position.Y < to && _places[row].End.Y > from;
+            panel.Control.Visible = at is { } row && PlaceOf(row).Y < to && PlaceOf(row).Bottom > from;
             if (at is { } i)
-                (panel.Control.Position, panel.Control.Size) = (_places[i].Position, _places[i].Size);
+                (panel.Control.Position, panel.Control.Size) = (new Vector2(PlaceOf(i).X, PlaceOf(i).Y), new Vector2(PlaceOf(i).Width, PlaceOf(i).Height));
         }
     }
 
@@ -378,15 +352,6 @@ public partial class FormView : VBoxContainer
         view.Visible = false;
         _canvas.RemoveChild(view);
         view.QueueFree();
-    }
-
-    private static readonly Font Font = ThemeDB.FallbackFont;
-
-    /// <summary>How large some text is in the form's font, on one line, or broken to a width.</summary>
-    public Vector2 TextSize(string text, float width)
-    {
-        var (font, size) = (_canvas.GetThemeDefaultFont() ?? Font, EditorTheme.FontSize);
-        return width < 0 ? font.GetStringSize(text, HorizontalAlignment.Left, -1, size) : font.GetMultilineStringSize(text, HorizontalAlignment.Left, width, size);
     }
 
     /// <summary>An image small enough for a row, or null for one no plugin has.</summary>
@@ -450,10 +415,13 @@ public partial class FormView : VBoxContainer
 
     private void BringIn(int row)
     {
-        var (top, bottom) = (_places[row].Position.Y, _places[row].End.Y);
+        var (top, bottom) = (PlaceOf(row).Y, PlaceOf(row).Bottom);
+        // With what's said of it under it.
+        for (var i = row + 1; i < _rows.Count && _rows[i].Kind == FormRowKind.Note; i++)
+            bottom = Math.Max(bottom, PlaceOf(i).Bottom);
         // A title is gone to for what's under it.
         if (_rows[row].Kind is FormRowKind.Section or FormRowKind.Heading)
-            bottom = Math.Min(Math.Min(top + 220, top + _scroll.Size.Y), _places.Max(p => p.End.Y));
+            bottom = Math.Min(Math.Min(top + 220, top + _scroll.Size.Y), _flow.Height);
         if (top < _scroll.ScrollVertical)
             Scroll((int)top - 4);
         else if (bottom > _scroll.ScrollVertical + _scroll.Size.Y)
@@ -487,7 +455,8 @@ public partial class FormView : VBoxContainer
         // Up and down a table stay in the column.
         var column = rows && from >= 0 && _rows[from].Kind == FormRowKind.Compact && _views.GetValueOrDefault(_rows[from].Key) is { } left
             ? left.Stops.ToList().FindIndex(s => s.HasFocus()) is >= 0 and var stop && stop < _rows[from].Parts.Count ? _rows[from].Parts[stop].Name : null : null;
-        for (var i = from + direction; i >= 0 && i < _rows.Count; i += direction)
+        // Tab goes as it's read, along a line and on to the next, and the arrows to what's over or under.
+        foreach (var i in rows ? _flow.Along(from, direction) : direction > 0 ? Enumerable.Range(from + 1, _rows.Count - from - 1) : Enumerable.Range(0, from).Reverse())
         {
             if (_rows[i].Kind is FormRowKind.Value or FormRowKind.Compact or FormRowKind.Kind || rows && _rows[i].Kind is FormRowKind.Nest or FormRowKind.Section)
             {
@@ -496,6 +465,16 @@ public partial class FormView : VBoxContainer
             }
         }
         return false;
+    }
+
+    /// <summary>Gives the keys to the first row that takes them from a place on, sections among them.</summary>
+    private void GoOn(int from)
+    {
+        for (var i = Math.Min(from, _rows.Count); i < _rows.Count; i++)
+        {
+            if (_rows[i].Kind is FormRowKind.Value or FormRowKind.Compact or FormRowKind.Kind or FormRowKind.Nest or FormRowKind.Section && Focus(i, 1))
+                return;
+        }
     }
 
     private int FocusedRow => _views.FirstOrDefault(v => v.Value.Stops.Any(s => s.HasFocus())).Key is { } key ? _rows.ToList().FindIndex(r => r.Key == key) : -1;
@@ -771,7 +750,7 @@ public partial class FormView : VBoxContainer
             return;
         Refresh();
         if (at >= 0)
-            Go(Math.Min(at, _rows.Count) - 1, 1, rows: true);
+            GoOn(at);
     }
 
     internal void SetBack(FormRow row) => Try(row.Field.Path, path =>
@@ -841,13 +820,13 @@ public partial class FormView : VBoxContainer
             _scroll.ScrollVertical += at < sight.Position.Y + 12 ? -14 : 14;
         var y = at - _canvas.GlobalPosition.Y;
         // Each reaches down over what's folded out of it, to the next.
-        float Top(int i) => i < rows.Count ? _places[rows[i].At].Position.Y : _places[Math.Min(_places.Length - 1, LastOf(rows[^1].At))].End.Y;
+        float Top(int i) => i < rows.Count ? PlaceOf(rows[i].At).Y : PlaceOf(LastOf(rows[^1].At)).Bottom;
         var to = Enumerable.Range(0, rows.Count).Count(i => (Top(i) + Top(i + 1)) / 2 < y);
         _dragged = (element, to > from ? to - 1 - from : to - from);
         if (_line is null)
             _canvas.AddChild(_line = new ColorRect { Color = new Color(0.55f, 0.75f, 1), MouseFilter = MouseFilterEnum.Ignore, ZIndex = 1 });
         _line.Visible = true;
-        (_line.Position, _line.Size) = (new Vector2(_places[rows[0].At].Position.X, Top(to) - 1), new Vector2(_places[rows[0].At].Size.X, 2));
+        (_line.Position, _line.Size) = (new Vector2(PlaceOf(rows[0].At).X, Top(to) - 1), new Vector2(PlaceOf(rows[0].At).Width, 2));
     }
 
     /// <summary>The last row of what's in the same element as a row that starts one.</summary>

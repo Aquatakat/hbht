@@ -19,9 +19,6 @@ public abstract class FieldEditor(FormView form)
     /// <summary>The control, which takes the focus.</summary>
     public abstract Control Control { get; }
 
-    /// <summary>How wide it's of use, and the least it can do with.</summary>
-    public virtual (float Least, float Most) Width => (60, 110);
-
     /// <summary>Whether something's typed that isn't the record's yet.</summary>
     public virtual bool IsTyping => false;
 
@@ -84,14 +81,6 @@ public sealed class TextEditor : FieldEditor
 
     public override Control Control => _box;
 
-    public override (float Least, float Most) Width => Field.Type?.Kind switch
-    {
-        FieldKind.Whole or FieldKind.Number => (48, 90),
-        FieldKind.Key => (60, 200),
-        FieldKind.Vector => (110, 210),
-        _ => (80, 900),
-    };
-
     public override bool IsTyping => _box.Text != _shown;
 
     protected override void Show()
@@ -152,8 +141,6 @@ public sealed class LongTextEditor : FieldEditor
 
     public override Control Control => _box;
 
-    public override (float Least, float Most) Width => (80, 900);
-
     public override bool IsTyping => _box.Text != _shown;
 
     public string Text => _box.Text;
@@ -209,7 +196,14 @@ public sealed class TickEditor : FieldEditor
 
     public override Control Control => _box;
 
-    public override (float Least, float Most) Width => (26, 26);
+    /// <summary>Turns it on or off, as a press on it does.</summary>
+    public void Turn()
+    {
+        if (_box.Disabled)
+            return;
+        _box.GrabFocus();
+        _box.ButtonPressed = !_box.ButtonPressed;
+    }
 
     protected override void Show()
     {
@@ -235,8 +229,6 @@ public sealed class ChoiceEditor : FieldEditor
     }
 
     public override Control Control => _menu;
-
-    public override (float Least, float Most) Width => (90, 200);
 
     protected override void Show()
     {
@@ -277,8 +269,6 @@ public sealed class FlagsEditor : FieldEditor
     public FlagsEditor(FormView form) : base(form) => _button.Pressed += Open;
 
     public override Control Control => _button;
-
-    public override (float Least, float Most) Width => (90, 360);
 
     protected override void Show()
     {
@@ -335,8 +325,6 @@ public sealed class WordEditor : FieldEditor
 
     public override Control Control => _button;
 
-    public override (float Least, float Most) Width => (100, 460);
-
     private IReadOnlyList<PickItem> Items => Field.Type!.Words is { } words ? [.. Vocabulary.Of(words).Select(w => new PickItem(w.Value, w.Label, w.Description ?? ""))]
         : [.. Form.Form.KeysFor(Field.Type).Select(k => new PickItem(k.Key, k.Key, k.Words))];
 
@@ -392,8 +380,6 @@ public sealed class ColourEditor : FieldEditor
 
     /// <summary>The box to type in, which is what takes the focus.</summary>
     public TextEditor Text => _text;
-
-    public override (float Least, float Most) Width => (150, 230);
 
     public override bool IsTyping => _text.IsTyping;
 
@@ -464,8 +450,6 @@ public sealed class LinkEditor : FieldEditor
 
     /// <summary>What takes the focus, and a record that's dropped.</summary>
     public RecordButton Name => _name;
-
-    public override (float Least, float Most) Width => (110, 380);
 
     private RecordId? Target => RecordId.TryParse(FieldText.Of(Field.Value, Field.Type!), out var id) ? id : null;
 

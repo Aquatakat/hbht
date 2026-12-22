@@ -7,20 +7,13 @@ namespace HBHT.Editor;
 
 /// <summary>
 /// One row of a form drawn (<see cref="FormRow"/>): what the field's called, what it's changed by, and what else can be done to it, which comes up as the mouse is over it. <see cref="FormView"/> makes
-/// one for each row in sight and puts it where it goes.
+/// one for each row in sight and puts it where <see cref="FormFlow"/> says. All there is to a field is by it: the buttons follow its name, or what a line says, rather than standing at the form's far side.
 /// </summary>
 public partial class FormRowView : Control
 {
-    /// <summary>How tall a row of one line is, and the control in it.</summary>
-    public const int Line = 27, Inner = 25;
+    private const int NumberWidth = 46, ButtonWidth = 19;
 
-    // The bar that says what the mod changes, the arrow that folds and how far each level goes in.
-    private const int Bar = 4, Arrow = 16, Indent = 14, Gap = 6;
-
-    // A page's section's title, and a column's.
-    private const int SectionHeight = 36, SectionFont = 16, NumberWidth = 46;
-
-    private static readonly Color Dim = new(1, 1, 1, 0.55f), Faint = new(1, 1, 1, 0.35f);
+    private static readonly Color Dim = EditorTheme.Help, LinkColour = new(0.55f, 0.75f, 1);
     public static readonly Color Added = new(0.6f, 0.86f, 0.6f), Changed = new(0.95f, 0.85f, 0.6f), Removed = new(0.95f, 0.62f, 0.58f), Wrong = new(1, 0.6f, 0.45f);
 
     private readonly FormView _form;
@@ -33,16 +26,20 @@ public partial class FormRowView : Control
     // What an element of a list with an order is dragged by, made as it's first wanted.
     private TextureRect? _grip;
     private bool _hovered;
+    // Where what it says ends, which its buttons follow, how far they may go, and the label that gives way to them.
+    private float _end, _most;
+    private Label? _gives;
 
-    public FormRowView(FormView form, FormRow row)
+    public FormRowView(FormView form, FormRow row, FormSpot spot)
     {
-        (_form, Row) = (form, row);
-        Signature = SignatureOf(form, row);
+        (_form, Row, Spot) = (form, row, spot);
+        Signature = SignatureOf(form, row, spot);
         MouseFilter = MouseFilterEnum.Stop;
         ClipContents = true;
         FocusMode = Folds ? FocusModeEnum.All : FocusModeEnum.None;
-        if (row.Kind == FormRowKind.Section)
-            _label.AddThemeFontSizeOverride("font_size", SectionFont);
+        // A name over its box is small and quiet, and a title isn't.
+        _label.AddThemeFontSizeOverride("font_size", LabelSize = row.Kind == FormRowKind.Section ? EditorTheme.TitleSize : EditorTheme.SizeOf(spot.IsCell ? FormText.Name : row.Kind == FormRowKind.Unset ? FormText.Help : FormText.Value));
+        _words.AddThemeFontSizeOverride("font_size", EditorTheme.SizeOf(row.IsElement ? FormText.Value : FormText.Help));
         AddChild(_label);
         AddChild(_words);
         _back = Small(Icons.Back);
@@ -54,11 +51,11 @@ public partial class FormRowView : Control
         switch (row.Kind)
         {
             case FormRowKind.Value:
-                _editors.Add((FieldEditor.For(form, row.Field, IsLong(form, row)), null));
+                _editors.Add((FieldEditor.For(form, row.Field, spot.IsLong), null));
                 break;
             case FormRowKind.Compact:
-                foreach (var part in row.Parts)
-                    _editors.Add((FieldEditor.For(form, part, false), row.Table is null ? Part(part, part == row.Parts[0]) : null));
+                for (var i = 0; i < row.Parts.Count; i++)
+                    _editors.Add((FieldEditor.For(form, row.Parts[i], false), row.Table is null && FormFlow.HasName(row, i) ? Part(row.Parts[i]) : null));
                 break;
         }
         foreach (var (editor, label) in _editors)
@@ -78,86 +75,46 @@ public partial class FormRowView : Control
 
     public FormRow Row { get; private set; }
 
+    public FormSpot Spot { get; private set; }
+
+    private int LabelSize { get; }
+
     /// <summary>Whether it's what folds others out: an object's, a list's or a section's row.</summary>
     private bool Folds => Row.Kind is FormRowKind.Nest or FormRowKind.Section;
 
     /// <summary>Whether it's a name and a number in a narrow column, as a sheet's skills are.</summary>
     private static bool IsTight(FormRow row) => row is { In.IsTight: true, Kind: FormRowKind.Value };
 
-    /// <summary>What the buttons at a row's end take: three of them, two in a column, where the rest is in the menu, and one for a number.</summary>
-    private static int ButtonsOf(FormRow row) => IsTight(row) ? 24 : row.In is not null ? 46 : 70;
-
     /// <summary>What its controls are made for: a row that has the same can be shown by this one.</summary>
     public string Signature { get; }
 
-    public static string SignatureOf(FormView form, FormRow row) => $"{row.Kind} {row.Field.Type?.Kind} {row.Field.Type?.Type.Name} {row.Field.Type?.Words} {row.Parts.Count} {row.Kind == FormRowKind.Value && IsLong(form, row)} {row.Table is not null} {row.Field.Type?.Kind == FieldKind.Text && LuaEditor.IsFor(form, row.Field)}";
+    public static string SignatureOf(FormView form, FormRow row, FormSpot spot) => $"{row.Kind} {row.Field.Type?.Kind} {row.Field.Type?.Type.Name} {row.Field.Type?.Words} {row.Parts.Count} {spot.IsLong} {spot.IsCell} {row.Table is not null} {row.Field.Type?.Kind == FieldKind.Text && LuaEditor.IsFor(form, row.Field)}";
 
     private Button Small(Texture2D icon)
     {
-        var button = new Button { Icon = icon, IconAlignment = HorizontalAlignment.Center, Flat = true, FocusMode = FocusModeEnum.None, Visible = false, Size = new Vector2(20, Inner), MouseFilter = MouseFilterEnum.Pass };
+        var button = new Button { Icon = icon, IconAlignment = HorizontalAlignment.Center, Flat = true, FocusMode = FocusModeEnum.None, Visible = false, Size = new Vector2(ButtonWidth, FormFlow.Name), MouseFilter = MouseFilterEnum.Pass };
         AddChild(button);
         return button;
     }
 
-    /// <summary>A part's own label in a compact row, but for a link that comes first, which says what the rest are of.</summary>
-    private static Label? Part(FormField part, bool isFirst) => isFirst && part.Type!.Kind is FieldKind.Link or FieldKind.Choice ? null
-        : new Label { Text = part.Label.ToLowerInvariant(), Modulate = Dim, VerticalAlignment = VerticalAlignment.Center, TooltipText = About(part), MouseFilter = MouseFilterEnum.Pass };
+    private static Label Part(FormField part)
+    {
+        var label = new Label { Text = part.Label.ToLowerInvariant(), Modulate = Dim, VerticalAlignment = VerticalAlignment.Center, TooltipText = About(part), MouseFilter = MouseFilterEnum.Pass };
+        label.AddThemeFontSizeOverride("font_size", EditorTheme.SizeOf(FormText.Name));
+        return label;
+    }
 
     // ---- Where things go -------------------------------------------------------------------------------------------------
 
-    private static float Start(FormRow row) => Bar + row.Depth * Indent;
-
-    /// <summary>Where a row's value starts, the same down a form but for what's far in.</summary>
-    private static float ValueAt(FormRow row, float width) => IsTight(row) ? width - ButtonsOf(row) - NumberWidth
-        : Mathf.Clamp(width * 0.32f, row.In is null ? 116 : 106, row.In is null ? 230 : 150) + Math.Max(0, row.Depth - 1) * Indent;
-
     /// <summary>Where a name starts in a narrow column: under those of the wider ones, but where there's no room for that.</summary>
-    private static float Inset(float width) => width < 185 ? 8 : Bar + Arrow;
-
-    private static bool IsLong(FormView form, FormRow row)
-    {
-        if (row.Field.Type is not { Kind: FieldKind.Text, Words: null })
-            return false;
-        if (form.IsLongInUse(row) is { } now)
-            return now;
-        var text = form.TypedAt(row.Field.Path) ?? FieldText.Of(row.Field.Value, row.Field.Type);
-        return row.Field.Name is "text" or "description" || text.Contains('\n') || form.WidthOf(row) is var width && form.TextSize(text, -1).X > width - ValueAt(row, width) - ButtonsOf(row) - 24;
-    }
-
-    /// <summary>How tall a row is at a width.</summary>
-    public static float HeightOf(FormView form, FormRow row, float width)
-    {
-        switch (row.Kind)
-        {
-            case FormRowKind.Value when IsLong(form, row):
-                var text = form.TypedAt(row.Field.Path) ?? FieldText.Of(row.Field.Value, row.Field.Type!);
-                return Math.Max(Line, form.TextSize(text + " ", Math.Max(60, Math.Min(900, width - ValueAt(row, width) - ButtonsOf(row)) - 17)).Y + 7);
-            case FormRowKind.Note:
-                return form.TextSize(row.Text!, Math.Max(60, width - NoteAt(row, width) - 14)).Y + 6 + (form.FixOf(row.Field) is null ? 0 : Line);
-            case FormRowKind.Hint:
-                return form.TextSize(row.Text!, Math.Max(60, width - Start(row) - 14)).Y + 8;
-            case FormRowKind.Section:
-                return SectionHeight;
-            case FormRowKind.TableHead:
-                return 22;
-            case FormRowKind.Compact when row.Table is null:
-                return Lines(form, row, width, null) * Line;
-            case FormRowKind.Unset:
-                return Flow(form, row, width, null) + 6;
-            default:
-                return Line;
-        }
-    }
-
-    /// <summary>Where what's wrong is said: under the value, but in a column, where there's less room, under the name.</summary>
-    private static float NoteAt(FormRow row, float width) => row.In is null ? ValueAt(row, width) : Start(row) + 8;
+    private static float Inset(float width) => width < 185 ? 8 : FormFlow.Bar + FormFlow.Arrow;
 
     /// <summary>Where a table's columns are, what each row is of first, and how wide each is.</summary>
     private IEnumerable<(TableColumn? Column, float X, float Width)> Cells(FormTable table, float width)
     {
         var there = table.Columns.Where(c => width >= c.From).ToList();
-        // With room to drag by, where the order's to be had.
-        var x = (float)Bar + (_form.IsOrdered(Row.Kind == FormRowKind.TableHead ? Row.Field.Path : Row.Field.Path.Parent!) ? 12 : 0);
+        // Under the other fields where there's room, and with room to drag by in any case, where the order's to be had.
+        var x = width >= 420 ? FormFlow.Bar + FormFlow.Arrow : (float)FormFlow.Bar + (_form.IsOrdered(Row.Kind == FormRowKind.TableHead ? Row.Field.Path : Row.Field.Path.Parent!) ? 12 : 0);
         var first = Math.Max(60, width - x - (width < 420 ? 24 : 46) - there.Sum(c => c.Width));
         yield return (null, x, first - 6);
         x += first;
@@ -168,172 +125,144 @@ public partial class FormRowView : Control
         }
     }
 
-    /// <summary>Puts a compact row's parts in lines, and returns how many it takes.</summary>
-    private static int Lines(FormView form, FormRow row, float width, Action<int, Rect2, Rect2>? place)
-    {
-        var (start, end) = (ValueAt(row, width), width - ButtonsOf(row));
-        var (x, line, first) = (start, 0, 0);
-        var parts = row.Parts.Select((p, i) =>
-        {
-            var kind = p.Type!.Kind;
-            var label = i == 0 && kind is FieldKind.Link or FieldKind.Choice ? 0 : form.TextSize(p.Label.ToLowerInvariant(), -1).X + 5;
-            return (Label: label, Least: kind switch { FieldKind.Link => 130f, FieldKind.Choice => 100f, FieldKind.Switch => 26f, _ => 54f }, Most: kind switch { FieldKind.Link => 300f, FieldKind.Choice => 160f, FieldKind.Switch => 26f, _ => 76f });
-        }).ToList();
-        for (var i = 0; i <= parts.Count; i++)
-        {
-            if (i < parts.Count && (i == first || x + parts[i].Label + parts[i].Least <= end))
-            {
-                x += parts[i].Label + parts[i].Least + 10;
-                continue;
-            }
-            // What's left of the line goes to those with a use for it.
-            var (spare, at) = (Math.Max(0, end - x + 10), start);
-            for (var j = first; j < i; j++)
-            {
-                var wide = Math.Min(parts[j].Most, parts[j].Least + spare);
-                if (j == first && i == first + 1)
-                    wide = Math.Min(wide, Math.Max(26, end - start - parts[j].Label));
-                spare -= wide - parts[j].Least;
-                place?.Invoke(j, new Rect2(at, line * Line + 1, parts[j].Label, Inner), new Rect2(at + parts[j].Label, line * Line + 1, wide, Inner));
-                at += parts[j].Label + wide + 10;
-            }
-            if (i == parts.Count)
-                break;
-            (first, x) = (i, start);
-            line++;
-            i--;
-        }
-        return line + 1;
-    }
-
-    /// <summary>Puts the names of the fields that aren't set in lines, and returns how tall they are.</summary>
-    private static float Flow(FormView form, FormRow row, float width, Action<int, Rect2>? place)
-    {
-        const int height = 20;
-        var (start, x, y) = (Start(row) + Arrow, Start(row) + Arrow + form.TextSize("Not set:", -1).X + 8, 2f);
-        for (var i = 0; i < row.Parts.Count; i++)
-        {
-            var wide = form.TextSize(row.Parts[i].Label, -1).X + 12;
-            if (x + wide > width - 6 && x > start)
-                (x, y) = (start, y + height);
-            place?.Invoke(i, new Rect2(x, y, wide, height));
-            x += wide;
-        }
-        return y + height;
-    }
-
     // ---- Showing ---------------------------------------------------------------------------------------------------------
 
     /// <summary>Shows a row as it is now, at the size it's been given.</summary>
-    public void Show(FormRow row)
+    public void Show(FormRow row, FormSpot spot)
     {
-        Row = row;
-        var (field, width) = (row.Field, Size.X);
-        var (start, value) = (Start(row) + Arrow, ValueAt(row, width));
+        (Row, Spot) = (row, spot);
+        var (field, width, start, body) = (row.Field, Size.X, FormFlow.StartOf(row), spot.Body);
         var mark = MarkOf();
         TooltipText = row.IsField ? About(field) : "";
-        _label.Text = field.Path.At is { } at ? $"{at + 1}." : field.Label;
-        _label.Modulate = mark is null ? field.IsSet || row.Kind == FormRowKind.Kind ? Colors.White : Dim : mark.Kind switch { ChangeKind.Added => Added, ChangeKind.Removed => Removed, _ => mark.IsWithin ? Colors.White : Changed };
-        _label.Position = new Vector2(start, 0);
-        _label.Size = new Vector2(Math.Max(20, value - start - Gap), Line);
+        _label.Text = FormFlow.NameOf(row);
+        _label.Modulate = mark is null || mark is { IsWithin: true, Kind: ChangeKind.Changed } ? !field.IsSet && row.Kind != FormRowKind.Kind ? EditorTheme.Unset : spot.IsCell || row.IsElement || IsTight(row) ? EditorTheme.Name : Colors.White
+            : mark.Kind switch { ChangeKind.Added => Added, ChangeKind.Removed => Removed, _ => Changed };
         _words.Visible = false;
-        var room = width - value - ButtonsOf(row);
+        if (spot.IsCell)
+            ShowName(row, body);
+        else
+            Title(start, 0, FormFlow.Line, width - start - 6);
         switch (row.Kind)
         {
             case FormRowKind.Section:
                 _label.Text = row.Text;
                 _label.Modulate = row.HasProblems ? Wrong : Colors.White;
-                _label.Position = new Vector2(start, 4);
-                _label.Size = new Vector2(width - start, SectionHeight - 8);
+                Title(start, 4, FormFlow.Section - 8, width - start - 8);
                 // What's in one that's folded up, so that it can be told without unfolding it.
                 if (!row.IsOpen)
-                {
-                    var from = start + _label.GetThemeFont("font").GetStringSize(row.Text, HorizontalAlignment.Left, -1, SectionFont).X + 14;
-                    Words(string.Join(", ", row.Parts.Where(p => p.IsSet).Select(p => p.Type is { IsNest: false } type ? $"{p.Label.ToLowerInvariant()} {_form.Form.Words.Of(p.Value, type)}" : p.Label.ToLowerInvariant())), from, width - from - 8, Faint);
-                    _words.Position = new Vector2(from, 6);
-                }
+                    Words(string.Join(", ", row.Parts.Where(p => p.IsSet).Select(p => p.Type is { IsNest: false } type ? $"{p.Label.ToLowerInvariant()} {_form.Form.Words.Of(p.Value, type)}" : p.Label.ToLowerInvariant())), _end + 14, width - 8, EditorTheme.Unset, 6);
                 break;
             case FormRowKind.Heading:
                 _label.Text = row.Text;
-                _label.Modulate = mark is null ? Dim : mark.Kind == ChangeKind.Added ? Added : Changed;
-                _label.Position = new Vector2(Inset(width), 0);
-                _label.Size = new Vector2(width - 24 - Inset(width), Line);
+                _label.Modulate = mark is null ? Colors.White : mark.Kind == ChangeKind.Added ? Added : Changed;
+                Title(Inset(width), 0, FormFlow.Line, width - Inset(width) - 8);
                 break;
             case FormRowKind.Hint:
                 _label.Visible = false;
-                _words.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-                _words.ClipText = false;
-                Words(row.Text!, Start(row) + 4, width - Start(row) - 14, Dim);
-                _words.Size = new Vector2(width - Start(row) - 14, Size.Y);
+                Wrap(row.Text!, start, width - start - 6, Size.Y, Dim);
                 break;
             case FormRowKind.TableHead:
                 _label.Visible = false;
                 ShowHead(row, width);
                 break;
-            case FormRowKind.Value:
-                if (IsTight(row))
-                {
-                    _label.Position = new Vector2(Inset(width), 0);
-                    _label.Size = new Vector2(value - Inset(width) - 2, Line);
-                }
+            case FormRowKind.Value when IsTight(row):
+                var number = width - 24 - NumberWidth;
+                Title(Inset(width), 0, FormFlow.Line, number - Inset(width) - 2);
                 _editors[0].Editor.Show(field);
-                var (least, most) = _editors[0].Editor.Width;
-                Put(_editors[0].Editor.Control, new Rect2(value, 1, IsTight(row) ? NumberWidth : Mathf.Clamp(room, Math.Min(least, width - value - 4), most), Size.Y - 2));
+                Put(_editors[0].Editor.Control, new Rect2(number, 1, NumberWidth, FormFlow.Inner));
+                (_end, _most, _gives) = (number + NumberWidth, width, null);
+                break;
+            case FormRowKind.Value:
+                _editors[0].Editor.Show(field);
+                Put(_editors[0].Editor.Control, new Rect2(body.X, body.Y, FormFlow.IsBeside(row) ? FormFlow.Tick : body.Width, body.Height));
+                After(row, body.Right);
                 break;
             case FormRowKind.Compact when row.Table is { } table:
                 _label.Visible = false;
                 ShowCells(row, table, width);
+                (_end, _most, _gives) = (width - 46, width, null);
                 break;
             case FormRowKind.Compact:
                 for (var i = 0; i < _editors.Count; i++)
                     _editors[i].Editor.Show(row.Parts[i]);
-                Lines(_form, row, width, (i, label, box) =>
+                var end = 0f;
+                FormFlow.Parts(row, body.Width, _form, (i, name, box) =>
                 {
                     if (_editors[i].Label is { } l)
-                        (l.Position, l.Size) = (label.Position, label.Size);
-                    Put(_editors[i].Editor.Control, box);
+                        (l.Position, l.Size) = (new Vector2(body.X + name.X, body.Y + name.Y), new Vector2(name.Width, name.Height));
+                    Put(_editors[i].Editor.Control, new Rect2(body.X + box.X, body.Y + box.Y, box.Width, box.Height));
+                    end = Math.Max(end, body.X + box.Right);
                 });
+                After(row, end);
                 break;
             case FormRowKind.Nest:
-                ShowNest(row, start, value, width);
+                ShowNest(row, body, width);
                 break;
             case FormRowKind.Kind:
-                _label.Text = "Kind";
                 var kind = field.Value?[field.Type!.KindField!]?.ToString() ?? "";
                 Chip(0, kind.Length == 0 ? "pick one" : FieldWords.KindName(field.Type!.Type, kind), PickList.Wrapped(FieldWords.Plain(RecordSchema.Description(field.Type!.ConcreteOf(field.Value))) ?? ""),
-                    new Rect2(value, 1, Math.Min(300, room), Inner), () => _form.ChangeKind(Row, this), isBox: true);
+                    new Rect2(body.X, body.Y, body.Width, body.Height), () => _form.ChangeKind(Row, this), isBox: true);
                 break;
             case FormRowKind.Add:
                 _label.Visible = false;
-                Chip(0, $"+ Add {FieldWords.A(NounOf(field))}", "", new Rect2(start - 4, 1, Math.Min(width - start, _form.TextSize($"+ Add {FieldWords.A(NounOf(field))}", -1).X + 12), Inner), () => _form.Add(Row.Field, _chips[0], several: Row.Table is not null));
+                var add = $"+ Add {FieldWords.A(NounOf(field))}";
+                Chip(0, add, "", new Rect2(start - 6, 1, Math.Min(width - start, _form.WidthOf(add, FormText.Value) + 13), FormFlow.Inner), () => _form.Add(Row.Field, _chips[0], several: Row.Table is not null));
                 break;
             case FormRowKind.Unset:
-                _label.Text = "Not set:";
-                _label.Modulate = Faint;
-                _label.Size = new Vector2(width, 22);
-                Flow(_form, row, width, (i, box) => Chip(i, row.Parts[i].Label, About(row.Parts[i]), box, () => _form.Start(Row.Parts[i], _chips[i])));
+                _label.Text = FormFlow.NotSet;
+                _label.Modulate = EditorTheme.Unset;
+                Title(start, 2, 20, width - start);
+                FormFlow.Names(row, width, _form, (i, box) =>
+                    Chip(i, row.Parts[i].Label, About(row.Parts[i]), new Rect2(box.X, box.Y, box.Width, box.Height), () => _form.Start(Row.Parts[i], _chips[i])));
                 break;
             case FormRowKind.Gone:
                 _label.Modulate = Removed;
-                Words($"taken out: {_form.Form.Words.Of(field.Value, field.Type!)}", value, room, Dim);
+                Words($"taken out: {_form.Form.Words.Of(field.Value, field.Type!)}", _end + 8, width - ButtonWidth - 6, Dim);
                 break;
             case FormRowKind.Note:
-                value = NoteAt(row, width);
                 _label.Visible = false;
-                _words.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-                _words.ClipText = false;
-                Words(row.Text!, value, width - value - 8, Wrong);
                 var fix = _form.FixOf(field);
-                _words.Size = new Vector2(width - value - 8, Size.Y - (fix is null ? 0 : Line));
-                _words.VerticalAlignment = VerticalAlignment.Top;
+                Wrap(row.Text!, body.X, body.Width, Size.Y - (fix is null ? 0 : FormFlow.Line), Wrong);
                 if (fix is { } way)
-                    Chip(0, way.Text, "Add it to the plugins the mod needs, so that its records can be named and changed. The mod can then only be played with it.", new Rect2(value - 4, Size.Y - Line, Math.Min(width - value, _form.TextSize(way.Text, -1).X + 14), Inner), () => _form.FixOf(Row.Field)?.Do());
+                    Chip(0, way.Text, "Add it to the plugins the mod needs, so that its records can be named and changed. The mod can then only be played with it.", new Rect2(body.X - 6, Size.Y - FormFlow.Line, Math.Min(width - body.X + 6, _form.WidthOf(way.Text, FormText.Value) + 14), FormFlow.Inner), () => _form.FixOf(Row.Field)?.Do());
                 break;
         }
         if (_openingKey = row is { Kind: FormRowKind.Value, In.IsTight: not true } && _form.KeyOf(field) is not null)
-            _label.Modulate = mark is null ? new Color(0.55f, 0.75f, 1) : _label.Modulate;
+            _label.Modulate = mark is null ? LinkColour : _label.Modulate;
         ShowButtons(mark);
         QueueRedraw();
+    }
+
+    /// <summary>A field's name over its box, or beside its tick, with what its numbers are where it has three.</summary>
+    private void ShowName(FormRow row, FormPlace body)
+    {
+        if (FormFlow.IsBeside(row))
+        {
+            Title(body.X + FormFlow.Tick, 0, FormFlow.Inner, Size.X - body.X - FormFlow.Tick);
+            return;
+        }
+        Title(body.X, 0, FormFlow.Name, Size.X - body.X);
+        if (row is not { Kind: FormRowKind.Value, Field.Type: { Kind: FieldKind.Vector, Count: 3 } })
+            return;
+        var most = _most;
+        Words("x, y, z", _end + 7, most, EditorTheme.Unset, 0, FormFlow.Name);
+        (_most, _gives) = (most, _label);
+    }
+
+    /// <summary>Puts the name at a place, as wide as it is and no wider than there's room for. The buttons come after it.</summary>
+    private void Title(float x, float y, float height, float room)
+    {
+        var wide = Math.Min(MathF.Ceiling(LabelSize == EditorTheme.TitleSize ? _label.GetThemeFont("font").GetStringSize(_label.Text, HorizontalAlignment.Left, -1, LabelSize).X
+            : _form.WidthOf(_label.Text, LabelSize == EditorTheme.FontSize ? FormText.Value : LabelSize == EditorTheme.SizeOf(FormText.Name) ? FormText.Name : FormText.Help)) + 1, Math.Max(20, room));
+        (_label.Position, _label.Size) = (new Vector2(x, y), new Vector2(wide, height));
+        (_end, _most, _gives) = (x + wide, x + room, _label);
+    }
+
+    /// <summary>For an element, whose box is beside its place in the list, the buttons come after the box. Any other's come after its name.</summary>
+    private void After(FormRow row, float end)
+    {
+        if (!Spot.IsCell && row.Table is null)
+            (_end, _most, _gives) = (end, Math.Max(Size.X, end + 3 * ButtonWidth), null);
     }
 
     // Whether its name is a record's, which a click on it opens.
@@ -379,7 +308,7 @@ public partial class FormRowView : Control
         if (isLong || _chips.Count > 0)
         {
             var add = $"+ Add {FieldWords.A(NounOf(row.Field))}";
-            Chip(0, add, "", new Rect2(64, 0, _form.TextSize(add, -1).X + 12, Size.Y), () => _form.Add(Row.Field, _chips[0], several: true));
+            Chip(0, add, "", new Rect2(64, 0, _form.WidthOf(add, FormText.Value) + 13, Size.Y), () => _form.Add(Row.Field, _chips[0], several: true));
             _chips[0].Visible = isLong;
         }
     }
@@ -393,17 +322,17 @@ public partial class FormRowView : Control
         {
             if (column is null)
             {
-                Put(_editors[0].Editor.Control, new Rect2(x, 1, wide, Inner));
+                Put(_editors[0].Editor.Control, new Rect2(x, 1, wide, FormFlow.Inner));
                 continue;
             }
             if (column.Field is { } name && row.Parts.ToList().FindIndex(p => p.Name == name) is >= 0 and var part)
             {
-                Put(_editors[part].Editor.Control, new Rect2(x + 4, 1, wide - 8, Inner));
+                Put(_editors[part].Editor.Control, new Rect2(x + 4, 1, wide - 8, FormFlow.Inner));
                 continue;
             }
             var (cell, fact) = (Cell(n++), _form.Facts?.Invoke(row.Field, column.Title) ?? ("", null));
             (cell.Text, cell.TooltipText, cell.Visible) = (fact.Text, fact.Tooltip ?? "", true);
-            (cell.Position, cell.Size) = (new Vector2(x, 0), new Vector2(wide - 8, Line));
+            (cell.Position, cell.Size) = (new Vector2(x, 0), new Vector2(wide - 8, FormFlow.Line));
         }
         for (; n < _cells.Count; n++)
             _cells[n].Visible = false;
@@ -414,31 +343,40 @@ public partial class FormRowView : Control
         (control.Position, control.Size) = (box.Position, box.Size);
     }
 
-    private void Words(string text, float x, float width, Color colour)
+    /// <summary>Says something on one line from a place, up to another, with the buttons after it.</summary>
+    private void Words(string text, float x, float most, Color colour, float y = 0, float height = FormFlow.Line)
     {
-        (_words.Visible, _words.Text, _words.Position, _words.Size, _words.Modulate) = (true, text, new Vector2(x, 0), new Vector2(Math.Max(0, width), Line), colour);
+        text = text.Replace('\n', ' ');
+        var wide = Math.Clamp(MathF.Ceiling(_form.WidthOf(text, Row.IsElement ? FormText.Value : FormText.Help)) + 1, 0, Math.Max(0, most - x));
+        (_words.Visible, _words.Text, _words.Position, _words.Size, _words.Modulate) = (true, text, new Vector2(x, y), new Vector2(wide, height), colour);
+        (_end, _most, _gives) = (x + wide, most, _words);
     }
 
-    private void ShowNest(FormRow row, float start, float value, float width)
+    private void Wrap(string text, float x, float width, float height, Color colour)
+    {
+        (_words.AutowrapMode, _words.ClipText, _words.VerticalAlignment) = (TextServer.AutowrapMode.WordSmart, false, VerticalAlignment.Top);
+        (_words.Visible, _words.Text, _words.Position, _words.Size, _words.Modulate) = (true, text, new Vector2(x, 1), new Vector2(Math.Max(0, width), height), colour);
+    }
+
+    private void ShowNest(FormRow row, FormPlace body, float width)
     {
         var (field, type) = (row.Field, row.Field.Type!);
-        var isElement = _form.Form.At(field.Path.Parent ?? field.Path)?.Type?.Kind == FieldKind.List;
         var count = field.Value switch { System.Text.Json.Nodes.JsonArray a => a.Count, System.Text.Json.Nodes.JsonObject o when type.Kind == FieldKind.Map => o.Count, _ => -1 };
         if (!field.IsSet)
         {
-            Words("none", value, 60, Faint);
+            // A field among the others, until there's something in it to fold out.
             if (_form.CanChange)
-                Chip(0, type.Kind == FieldKind.Object ? "+ Make one" : "+ Add", "", new Rect2(value + 44, 1, 96, Inner), () => _form.Start(Row.Field, _chips[0]));
+                Chip(0, type.Kind == FieldKind.Object ? "+ Make one" : "+ Add", "", new Rect2(body.X - 6, body.Y, Math.Min(body.Width + 6, 96), body.Height), () => _form.Start(Row.Field, _chips[0]));
+            else
+                Words("none", body.X, width, EditorTheme.Unset, body.Y, body.Height);
             return;
         }
-        // An element is what it says, so the words have the row.
-        var x = isElement ? start + Math.Min(_form.TextSize(_label.Text, -1).X + 8, 190) : value;
-        _label.Size = new Vector2(x - start - Gap, Line);
+        // An element is what it says, so the words are as bright as a value.
+        var x = _end + 8;
         if (row.IsOpen && type.Kind != FieldKind.Object)
-            Words($"{count:N0}", x, width - x - ButtonsOf(row), Dim);
-        else if (!row.IsOpen || isElement)
-            Words(count >= 0 ? $"{count:N0}: {_form.Form.Words.Of(field.Value, type)}" : _form.Form.Words.Of(field.Value, type), x, width - x - ButtonsOf(row), isElement ? new Color(1, 1, 1, 0.85f) : Dim);
-        _words.Text = _words.Text.Replace('\n', ' ');
+            Words($"{count:N0}", x, width - 6, Dim);
+        else if (!row.IsOpen || row.IsElement)
+            Words(count >= 0 ? $"{count:N0}: {_form.Form.Words.Of(field.Value, type)}" : _form.Form.Words.Of(field.Value, type), x, width - 6, row.IsElement ? new Color(1, 1, 1, 0.88f) : Dim);
     }
 
     private void Chip(int at, string text, string tooltip, Rect2 box, Action pressed, bool isBox = false)
@@ -456,6 +394,8 @@ public partial class FormRowView : Control
             {
                 (made.Icon, made.IconAlignment) = (Icons.Down, HorizontalAlignment.Right);
             }
+            if (Row.Kind == FormRowKind.Unset)
+                made.AddThemeFontSizeOverride("font_size", EditorTheme.SizeOf(FormText.Help));
             made.Pressed += () => _chipActions[i]();
             _chips.Add(made);
             AddChild(made);
@@ -513,17 +453,19 @@ public partial class FormRowView : Control
         var isElement = Row.Field.Path.Parent is { } holder && _form.Form.At(holder)?.Type?.Kind is FieldKind.List or FieldKind.Map;
         _remove.Visible = can && lit && Row.IsField && !IsTight(Row) && _form.CanRemove(Row.Field) && mark is not { Kind: ChangeKind.Added, IsWithin: false } && (Row.In is null || isElement);
         _remove.TooltipText = Row.Field.Path.Parent is { } parent && _form.Form.At(parent)?.Type?.Kind is FieldKind.List or FieldKind.Map ? "Take it out (Delete)" : "Clear it";
-        // Where there's room for two, it's the menu that gives way, as a right-click has it too.
-        _more.Visible = can && lit && Row.Kind != FormRowKind.Gone && !IsTight(Row) && !(Row.In is not null && _back.Visible && _remove.Visible) && !(Row.Kind is FormRowKind.Section or FormRowKind.Heading && Row.Field.Path.IsRoot);
+        // A table's row has room for two, and it's the menu that gives way, as a right-click has it too.
+        _more.Visible = can && lit && Row.Kind != FormRowKind.Gone && !IsTight(Row) && !(Row.Table is not null && _back.Visible && _remove.Visible) && !(Row.Kind is FormRowKind.Section or FormRowKind.Heading && Row.Field.Path.IsRoot);
         _more.TooltipText = "What else can be done with it";
         ShowGrip(lit);
-        var x = Size.X - 22;
-        foreach (var button in new[] { _more, _remove, _back })
+        var there = new[] { _back, _remove, _more }.Where(b => b.Visible).ToList();
+        // What they follow is cut short where there'd be no room for them.
+        var x = Math.Min(_end + 3, Math.Max(_most - there.Count * ButtonWidth, 0));
+        if (_gives is not null)
+            _gives.Size = new Vector2(Math.Max(0, (there.Count == 0 ? _end : Math.Min(_end, x)) - _gives.Position.X), _gives.Size.Y);
+        foreach (var button in there)
         {
-            button.Position = new Vector2(x, Row.Kind == FormRowKind.Section ? 5 : 1);
-            // In a column they stand together at its end, as there's no room kept for each.
-            if (Row.In is null || button.Visible)
-                x -= 22;
+            (button.Position, button.Size) = (new Vector2(x, Row.Kind == FormRowKind.Section ? 5 : Spot.IsCell && !FormFlow.IsBeside(Row) ? 0 : 1), new Vector2(ButtonWidth, Spot.IsCell && !FormFlow.IsBeside(Row) ? FormFlow.Name : FormFlow.Inner));
+            x += ButtonWidth;
         }
     }
 
@@ -538,7 +480,7 @@ public partial class FormRowView : Control
             _grip = new TextureRect
             {
                 Texture = Icons.Grip, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.Vsize,
-                TooltipText = "Drag it to another place in the list (Alt+Up and Alt+Down)", Size = new Vector2(13, Inner),
+                TooltipText = "Drag it to another place in the list (Alt+Up and Alt+Down)", Size = new Vector2(13, FormFlow.Inner),
             };
             _grip.GuiInput += e =>
             {
@@ -556,7 +498,7 @@ public partial class FormRowView : Control
         }
         _grip.Visible = there;
         // In the space that the level above is indented by, beside the arrow of one that folds.
-        _grip.Position = new Vector2(Math.Max(Bar - 1, Start(Row) - Indent + (Row.Kind == FormRowKind.Nest ? 1 : 10)), 1);
+        _grip.Position = new Vector2(Math.Max(FormFlow.Bar - 1, FormFlow.StartOf(Row) - FormFlow.Arrow - FormFlow.Indent + (Row.Kind == FormRowKind.Nest ? 1 : 10)), 1);
     }
 
     private static bool Holds(Control control) => control.HasFocus() || control.GetChildren().OfType<Control>().Any(c => c.HasFocus());
@@ -607,6 +549,10 @@ public partial class FormRowView : Control
                 GrabFocus();
                 _form.Fold(Row, !Row.IsOpen);
                 break;
+            // A tick's name is as good as its box to press.
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } click when Row.Kind == FormRowKind.Value && Editor is TickEditor tick && _label.GetRect().HasPoint(click.Position):
+                tick.Turn();
+                break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } when Stops.Count > 0:
                 Stops[0].GrabFocus();
                 break;
@@ -637,9 +583,9 @@ public partial class FormRowView : Control
     public override void _Draw()
     {
         if (Row.Kind == FormRowKind.Section)
-            DrawLine(new Vector2(Bar, SectionHeight - 5), new Vector2(Size.X, SectionHeight - 5), new Color(1, 1, 1, 0.13f));
+            DrawLine(new Vector2(FormFlow.Bar, FormFlow.Section - 5), new Vector2(Size.X, FormFlow.Section - 5), new Color(1, 1, 1, 0.13f));
         if (Row.Kind == FormRowKind.Heading)
-            DrawLine(new Vector2(Inset(Size.X), Line - 2), new Vector2(Size.X - 8, Line - 2), new Color(1, 1, 1, 0.07f));
+            DrawLine(new Vector2(Inset(Size.X), FormFlow.Line - 2), new Vector2(Size.X - 8, FormFlow.Line - 2), new Color(1, 1, 1, 0.07f));
         if (_hovered && (Row.IsField || Row.Kind is FormRowKind.Gone or FormRowKind.Add or FormRowKind.Kind or FormRowKind.Section))
             DrawRect(new Rect2(Vector2.Zero, Size), new Color(1, 1, 1, 0.035f));
         if (_flash > 0)
@@ -649,13 +595,12 @@ public partial class FormRowView : Control
         if (MarkOf() is { } mark)
         {
             var colour = mark.Kind switch { ChangeKind.Added => Added, ChangeKind.Removed => Removed, _ => Changed };
-            DrawRect(new Rect2(0, 2, Bar - 1, Size.Y - (Row.Kind == FormRowKind.Section ? 8 : 4)), mark.IsWithin ? new Color(colour, 0.35f) : colour);
+            // By what it's of, however far in that is.
+            DrawRect(new Rect2(Spot.IsCell ? 0 : Row.Depth * FormFlow.Indent, 2, FormFlow.Bar - 1, Size.Y - (Row.Kind == FormRowKind.Section ? 8 : 4)), mark.IsWithin ? new Color(colour, 0.35f) : colour);
         }
-        for (var d = 0; d < Row.Depth; d++)
-            DrawLine(new Vector2(Bar + d * Indent + 5.5f, 0), new Vector2(Bar + d * Indent + 5.5f, Size.Y), new Color(1, 1, 1, 0.06f));
         if (!Folds || !Row.Field.IsSet)
             return;
-        var c = new Vector2(Start(Row) + 6, Row.Kind == FormRowKind.Section ? SectionHeight / 2f : Line / 2f);
+        var c = new Vector2(FormFlow.StartOf(Row) - FormFlow.Arrow + 6, Row.Kind == FormRowKind.Section ? FormFlow.Section / 2f : FormFlow.Line / 2f);
         var shape = Row.IsOpen ? new[] { c + new Vector2(-4, -2.5f), c + new Vector2(4, -2.5f), c + new Vector2(0, 3) } : [c + new Vector2(-2.5f, -4), c + new Vector2(3, 0), c + new Vector2(-2.5f, 4)];
         DrawColoredPolygon(shape, Row.HasProblems ? Wrong : Dim);
     }

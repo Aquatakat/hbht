@@ -38,6 +38,12 @@ public sealed class FieldPath : IEquatable<FieldPath>
     /// <summary>The place of an element of a plain list, or null for anything else.</summary>
     public int? At => !IsRoot && _steps[^1].Step == Step.Item ? int.Parse(_steps[^1].Name, CultureInfo.InvariantCulture) : null;
 
+    /// <summary>Whether it's an element of a list, rather than a field or a map's value.</summary>
+    public bool IsElement => !IsRoot && _steps[^1].Step is Step.Element or Step.Item;
+
+    /// <summary>Whether it's one of the fields that the element of a keyed list it's in is found by.</summary>
+    public bool IsKey => _steps.Length > 1 && _steps[^2] is { Step: Step.Element, Keyed: { } keyed } && keyed.Keys.Contains(Name);
+
     public int Depth => _steps.Length;
 
     public FieldPath Field(string name) => With((Step.Field, name, null));
