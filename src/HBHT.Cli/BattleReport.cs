@@ -4,6 +4,7 @@ using HBHT.Core.Balance;
 using HBHT.Core.Headless;
 using HBHT.Core.Playthrough;
 using HBHT.Plugins;
+using HBHT.Plugins.Saves;
 
 /// <summary>
 /// <c>hbht-cli battle</c>: how hard the game's battles are (docs/systems/battle-balance.md): the fights the playthrough bot meets on its
@@ -21,6 +22,9 @@ internal static class BattleReport
                                                way and what the enemies' turns come to; with two variants, how the second
                                                differs. Seeds are 40 a fight unless said.
                                                Variants: original, smoother, enhanced. Policies: ai, player
+          hbht-cli battle tell <fight> [--fights <dir>] [--seed <n>] [--variant <name>] [--party <policy>] [--as-cued]
+                                               plays one battle of a fight and tells it turn by turn: the log's lines, and what
+                                               each enemy knew, weighed, dared and did. Enhanced and player unless said
         """;
 
     private const string DefaultFights = "out/battle-balance/fights";
@@ -36,6 +40,7 @@ internal static class BattleReport
                 ["fights"] => Collect(plugins, DefaultFights),
                 ["fights", "--out", var dir] => Collect(plugins, dir),
                 ["balance", .. var rest] => Balance(plugins, rest),
+                ["tell", var fight, .. var rest] => Tell(plugins, fight, rest),
                 _ => throw new ArgumentException(Usage),
             };
         }
@@ -96,6 +101,57 @@ internal static class BattleReport
             var cells = BalanceRun.Play(plugins, met, plan);
             return [.. fights.Select((_, i) => (IReadOnlyList<FightResult>)[.. cells.SelectMany(c => c.Fights[i])])];
         }
+    }
+
+    private static int Tell(PluginSet plugins, string name, string[] args)
+    {
+        var (folder, seed, variant, policy, rested) = (DefaultFights, 1u, "enhanced", "player", true);
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--fights" when i + 1 < args.Length:
+                    folder = args[++i];
+                    break;
+                case "--seed" when i + 1 < args.Length && uint.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var n):
+                    (seed, i) = (n, i + 1);
+                    break;
+                case "--variant" when i + 1 < args.Length && Variants.All.ContainsKey(args[i + 1]):
+                    variant = args[++i];
+                    break;
+                case "--party" when i + 1 < args.Length && PartyPolicies.All.ContainsKey(args[i + 1]):
+                    policy = args[++i];
+                    break;
+                case "--as-cued":
+                    rested = false;
+                    break;
+                default:
+                    throw new ArgumentException(Usage);
+            }
+        }
+        FightSet set;
+        try
+        {
+            set = FightSet.Read(folder);
+        }
+        catch (FileNotFoundException e)
+        {
+            Console.Error.WriteLine(e.Message);
+            return 1;
+        }
+        if (set.Fights.FirstOrDefault(f => f.Id.Contains(name, StringComparison.OrdinalIgnoreCase)) is not { } fight)
+        {
+            Console.Error.WriteLine($"No fight in {folder} is called {name}.");
+            return 1;
+        }
+        BattleTale? tale = null;
+        var result = FightRunner.Play(plugins, SaveFile.Parse(set.SaveOf(fight), plugins), fight.Setup, seed, PartyPolicies.All[policy](), Variants.All[variant],
+            rested, begin: battle => tale = new BattleTale(battle));
+        Console.WriteLine($"{fight.Id}, seed {seed}, {variant}, the party by {policy}");
+        foreach (var line in tale!.Lines)
+            Console.WriteLine(line);
+        Console.WriteLine($"{result.End} in {result.Rounds} rounds: the party took {result.Taken} of its {result.PartyHp}, and dealt {result.Dealt} of {result.EnemyHp}");
+        return 0;
     }
 
     /// <summary>A few of the machine's threads are left for whoever's at it.</summary>

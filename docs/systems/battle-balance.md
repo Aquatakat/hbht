@@ -52,9 +52,17 @@ Fights count alike, so a group's number is the mean of its fights' means, and it
 
 ## Variants
 
-`Variants` names the settings a run can play under, each a `SessionSettings`. A battle takes what it plays by from them in `Battle.Play`, as a session's does. **Another enemy AI** is a setting on `SessionSettings`, a line in `Battle.Play` and a line in `Variants` (with its name in `BattleReport.Usage`), and what it does on purpose with a turn is a `TurnNote` of its own that `TurnRecorder.Why` reads.
+`Variants` names the settings a run can play under, each a `SessionSettings`. A battle takes what it plays by from them in `Battle.Play`, as a session's does. **Another enemy AI** is a setting on `SessionSettings`, a line in `Battle.Play` and a line in `Variants` (with its name in `BattleReport.Usage`), and what it does on purpose with a turn is a `TurnNote` of its own that `TurnRecorder.Why` reads. The enhanced AI's are its [held turns](combat-minds.md#held-turns), each an `IdleReason`, and `OutOfReach`, a walk toward someone it couldn't have got at that turn.
 
 A comparison is of the same fights and seeds, the second less the first. Playing the same seed takes away little of the noise, since the battles part at the first draw that differs.
+
+## A battle told
+
+```
+hbht-cli battle tell 013 --seed 1 --party player
+```
+
+plays one battle of a fight and prints it turn by turn (`BattleTale`): the log's lines, and for each combatant with a mind what it knew, its wits, might and resolve with what has moved it, its best plans with what each is worth and asks, what it chose, and how that went. It's for judging whether a player could tell why an enemy did what it did, so read the quoted lines and the places first and the numbers after. A chosen strike or cast with no "acts on" or "casts" after it is one the battle didn't allow.
 
 ## Seeds
 

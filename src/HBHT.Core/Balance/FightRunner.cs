@@ -38,8 +38,10 @@ public static class FightRunner
     /// The party starts with all its hit points and Stamina, dead members left dead, rather than as the bot came to the fight.
     /// </param>
     /// <param name="watch">Whether its turns are written down, which a test turns off to show nothing else changes.</param>
+    /// <param name="end">Called with the battle once it's over.</param>
+    /// <param name="begin">Called with the battle before its first tick, such as to tell it (<see cref="BattleTale"/>).</param>
     public static FightResult Play(PluginSet plugins, SaveGame save, FightSetup setup, uint seed, IPartyPolicy policy, SessionSettings settings,
-        bool rested = true, bool watch = true, Action<Battle>? end = null)
+        bool rested = true, bool watch = true, Action<Battle>? end = null, Action<Battle>? begin = null)
     {
         var game = GameState.Load(plugins, save);
         if (rested)
@@ -59,6 +61,7 @@ public static class FightRunner
         var members = battle.Combatants.Count(c => c.Party);
         policy.Begin(battle);
         var recorder = watch ? new TurnRecorder(battle) : null;
+        begin?.Invoke(battle);
         var ticks = 0;
         var (hp, quiet) = (-1, 0);
         var stalemate = false;
