@@ -717,7 +717,7 @@ public enum WanderFlags
     None = 0,
     /// <summary>Wanderers walk to the node. A party's home node must have it.</summary>
     Move = 0x1,
-    /// <summary>Wanderers turn to face away from the node instead.</summary>
+    /// <summary>Wanderers turn to face the node, from where they are, instead.</summary>
     Rotate = 0x2,
 }
 

@@ -54,7 +54,7 @@ public static partial class MapEdits
             var (names, flags) = (new Dictionary<string, string>(), new List<JsonObject>());
             foreach (var (_, o, _) in copy.Objects)
             {
-                foreach (var (flag, how) in UsedUpBy(o).Where(f => !names.ContainsKey(f.Flag.ToString())))
+                foreach (var (flag, how) in UsedUpBy(session.Catalog, o).Where(f => !names.ContainsKey(f.Flag.ToString())))
                 {
                     var label = plugins.PeekString(flag, "label") ?? $"{MapObjectKinds.Name(o["type"]!.ToString())} {how}";
                     flags.Add(Flag(session, mod, flag.Namespace == mod ? flag.Key.TrimEnd("_0123456789".ToCharArray()) : label, label, flags));
@@ -130,22 +130,27 @@ public static partial class MapEdits
     }
 
     /// <summary>
-    /// The flags that an object sets as it's used up, each with how: opened, taken, blown up or beaten. Another with the same ones would be used up with it. One that it waits for before it's there is for
-    /// something else to set, whatever it does to it after.
+    /// The flags that an object sets as it's used up, each with how: opened, taken, blown up, beaten or talked to, and for a door found, picked or disarmed. Another with the same ones would be used up
+    /// with it. One that it waits for before it's there, or before a door is open, is for something else to set, whatever it does to it after. That someone's been talked to or beaten is their conversation's
+    /// where it asks, unless they're gone by it: the copy has that conversation too, which would never hear of another flag.
     /// </summary>
-    private static IEnumerable<(RecordId Flag, string How)> UsedUpBy(JsonObject o)
+    private static IEnumerable<(RecordId Flag, string How)> UsedUpBy(PluginCatalog catalog, JsonObject o)
     {
         var used = o["used"]?["clear"]?.GetValue<bool>() == true ? null : o["used"]?["flag"];
         (JsonNode? Flag, string How)[] all = o["type"]?.ToString() switch
         {
             "container" => [(o["opened"], "opened"), (o["exploded"], "blown up"), (used, "taken")],
             "encounter" => [(used, "beaten")],
-            "npc" => [(o["won"], "beaten")],
+            "npc" => [(Its(o["won"]), "beaten"), (Its(used), "talked to")],
+            "teleporter" => [(o["found"], "found"), (o["picked"], "picked"), (o["disarmed"], "disarmed")],
             _ => [],
         };
         return from f in all
                where f.Flag is not null && !new[] { o["visible"], o["enabled"] }.Any(g => g?["flag"]?.ToString() == f.Flag.ToString() && g["inverted"]?.GetValue<bool>() != true)
                select (RecordId.Parse(f.Flag.ToString()), f.How);
+
+        JsonNode? Its(JsonNode? flag) => flag is null || new[] { o["visible"], o["enabled"] }.Any(g => g?["flag"]?.ToString() == flag.ToString())
+            || !catalog.ReferencesTo(RecordId.Parse(flag.ToString())).Any(r => r.From.ToString() == o["script"]?.ToString()) ? flag : null;
     }
 
     /// <summary>A new flag, by a name that none has.</summary>

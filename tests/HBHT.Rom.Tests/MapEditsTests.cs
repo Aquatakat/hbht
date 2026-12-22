@@ -479,6 +479,48 @@ public sealed class MapEditsTests(Na10Import fixture)
         IsFine(s);
     }
 
+    /// <summary>A door that's picked, found or disarmed leaves its copy as it was, but one that only a quest unlocks is unlocked with its copy.</summary>
+    [Fact]
+    public void OpeningACopiedDoorLeavesTheOther()
+    {
+        var s = New();
+        var doors = s.Plugins.All<ChunkRecord>(RecordTypes.Chunk).SelectMany(c => c.Objects.OfType<TeleporterObject>().Select(d => (Id: c.ObjectId(d), Door: d))).ToList();
+        TeleporterObject CopyOf((RecordId Id, TeleporterObject Door) of)
+        {
+            var made = MapEdits.Paste(s, MapEdits.Copy(s, [of.Id]), Set(s), Set(s).Origin(s.Plugins.Get<ChunkRecord>(I08)) + new Vector3(17, -20.7f, 77));
+            return (TeleporterObject)ChunkRecord.Find(s.Plugins, made[0])!;
+        }
+        var picked = doors.First(d => d.Door.Picked is not null && d.Door.Picked == d.Door.Unlocked);
+        var copy = CopyOf(picked);
+        Assert.NotEqual(picked.Door.Picked, copy.Picked);
+        Assert.Equal(copy.Picked, copy.Unlocked);
+        var hidden = doors.First(d => d.Door.Found is not null);
+        Assert.NotEqual(hidden.Door.Found, CopyOf(hidden).Found);
+        var trapped = doors.First(d => d.Door.Disarmed is not null && d.Door.Disarmed == d.Door.TrapDisarmed);
+        copy = CopyOf(trapped);
+        Assert.NotEqual(trapped.Door.Disarmed, copy.Disarmed);
+        Assert.Equal(copy.Disarmed, copy.TrapDisarmed);
+        var waiting = doors.First(d => d.Door is { Unlocked: not null, Picked: null });
+        Assert.Equal(waiting.Door.Unlocked, CopyOf(waiting).Unlocked);
+        IsFine(s);
+    }
+
+    /// <summary>A copied npc hasn't been talked to because the first has, unless their conversation asks, which is one that both have.</summary>
+    [Theory]
+    [InlineData("aidyn:mapobject/0/I19/4", false)]
+    [InlineData("aidyn:mapobject/0/C08/34", false)]
+    [InlineData("aidyn:mapobject/0/H08/8", true)]
+    public void TalkingToACopyLeavesTheOther(string of, bool isAsked)
+    {
+        var s = New();
+        var was = (NpcObject)ChunkRecord.Find(s.Plugins, Id(of))!;
+        Assert.Equal(isAsked, s.Catalog.ReferencesTo(was.Used!.Flag).Any(r => r.From == was.Script));
+        var made = MapEdits.Paste(s, MapEdits.Copy(s, [Id(of)]), Set(s), At(s, Id(of)) + new Vector3(3, 0, 0));
+        var copy = (NpcObject)ChunkRecord.Find(s.Plugins, made[0])!;
+        Assert.Equal((was.Script, isAsked), (copy.Script, copy.Used!.Flag == was.Used.Flag));
+        IsFine(s);
+    }
+
     /// <summary>Herbs, spices and gems that a mod puts in are gone for good once they're gathered, as the game's are.</summary>
     [Theory]
     [InlineData(4)]

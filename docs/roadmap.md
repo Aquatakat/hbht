@@ -90,7 +90,8 @@ Beside them, when it's needed: renaming a record of the mod's own, with what nam
   - Where a new game starts is marked and can't be dragged, and how far something reaches or someone wanders is a number with no handle.
   - Trigger triangles stay where they are when what they set off is moved, as they're the chunk's collision.
   - Camera objects aren't in the Add menu, and nothing shows what's been cut and not yet pasted.
-  - A copied door shares its unlocked, found and trap flags with the first, a copied npc its having been talked to, and a copied reference point its mark, where a container's, an encounter's and what's gathered are their own.
+  - A copied npc has the first one's conversation, so they share what it remembers, and a copied reference point has the same mark.
+  - **People can't be given a way to face.** The original has none in an npc's or an encounter's data: every body appears facing the same way (`Body.Heading`), toward −x and −z. Someone who's to face a way has a second wander node with `Rotate` to turn to, which only 51 of the base's 423 npcs do, 43 of them with nothing but a post and that ([wanderers](systems/wanderers.md)). A `facing` on both kinds would be the port's own: they'd appear with it and turn back to it once left alone, the base's staying as they are, and on the map it'd turn by the handle that turns scenes.
   - A tripwire takes along only a scene within half a unit of it, which leaves 30 of the base game's behind as they're moved.
   - `place` and `put` with no height take the highest floor there is and don't say there were others.
 - **The Lua page** (Dec 19, 2026, [editor](systems/editor.md#lua)) left these:
