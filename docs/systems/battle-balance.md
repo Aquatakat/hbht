@@ -70,9 +70,9 @@ Over the whole set by one policy, a change of 5 points in the win rate takes abo
 
 60 fights by both policies for 40 seeds are 4,800 battles, a minute and a half to three on 16 threads.
 
-## What today's AI does
+## What the original's AI does
 
-From 100 seeds of every fight under Original movement, what the roadmap's enhanced AI is to be tuned against; `ai`'s number first, then `player`'s.
+From 100 seeds of every fight under Original movement, which the enhanced AI is tuned against; `ai`'s number first, then `player`'s.
 
 - **A quarter of the enemies' turns are idle** (27%, 23%), and with weapon swaps and holds a third or a quarter do nothing to anyone. In the mean fight it's a fifth (21%, 22%).
 - **Half of that is bad pathing.** Of the idle turns, 47% and 44% had a cell in reach to act from: 13% and 10% of all turns. An AI that only pathed well would act in about a fifth and a seventh more of its turns than now. The rest are the field's size: nobody could be got at that turn.
@@ -83,6 +83,25 @@ From 100 seeds of every fight under Original movement, what the roadmap's enhanc
 - **They go for the nearest** (76%, 73%, where 30% would be chance), and the weakest and the last to hurt them somewhat more than chance (43%, and 52–53%), much of which is that the nearest is often both.
 
 **Smoother movement** hardly changes the balance: about one point fewer idle turns, and over the set neither the wins nor the damage by more than 2%.
+
+## Where the enhanced AI stands
+
+The aim is to be near enough the original's that the game needn't be rebalanced: wins within 5 points, damage taken within a tenth, fights' length within a seventh. [Its levers](combat-minds.md#the-levers) are global, with none for a monster or an encounter, and what a player can read in an enemy comes before the last point. Enhanced less Original, from 40 seeds (from 1001) that it wasn't tuned on:
+
+| | `ai`: wins | taken | rounds | `player`: wins | taken | rounds |
+| --- | --- | --- | --- | --- | --- | --- |
+| all | −7 | +18% | +3% | −1 | −1% | −12% |
+| early | −3 | +10% | −1% | 0 | +5% | +8% |
+| middle | −7 | +17% | −12% | 0 | 0% | −6% |
+| late | −12 | +29% | +17% | −3 | −4% | −26% |
+
+- **Under `player` it's there**, but for the late game's fights being shorter: the wraiths and wyverns that stalemate under Original (J18/12) no longer do.
+- **Under `ai` it's harder, and more so the later.** The party there is the original's AI, which wards, casts and stands about while its enemies are stuck too; Enhanced's enemies aren't. The gap is a few fights', the middle one being 2 points of damage worse: the two elementals at 9/D01 (won 90%, now none; and none for 47% by `player`), the bandit bosses at J18/10, Sheridan. None of the levers tried closed it.
+- **The two gryphons on the boat** (`087`) are far harder: `player` won all of 40 and now 42%, taking 90% of the party's life for 22%; `ai` stalemated them all without a blow either way, and now loses them all. The original's gryphons mostly can't get at anybody there. None of the levers tried brought it near without spoiling the rest.
+- **The two Dracoverns at Q19/3** (`046`) are too, under both: won 68% to 18% by `player`. The original's reach nobody in three turns of four.
+- **By style**, casters fall short of the original's harm under `player` (the wraiths and the skirmishing casters, by a fifth to a quarter), and the few clever, skirmishing and boss archers' fights are harder under both.
+
+`202` (Chaos Isle's E01) can't be met in play, since no ground the player reaches is near it. Both variants play it alike, so it only dilutes a total.
 
 ## Limits
 

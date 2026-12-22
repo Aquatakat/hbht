@@ -6,13 +6,13 @@ Morale and flight stay the original's ([combat-ai](combat-ai.md#morale)). Sholeh
 
 ## The turn
 
-`Battle.Think` (`Battle.Minds.cs`) has a `MindScene` made, `Mind.Decide` choose a `Plan` from it, the walk set off, and `Carry` do the rest where the walk ends. A strike or a cast goes through the battle's own target sets and `CanAttack`, so a mind can't do what the rules don't allow; if someone has come between, it takes whoever else it can.
+`Battle.Think` (`Battle.Minds.cs`) has a `MindScene` made, `Mind.Decide` choose a `Plan` from it, the walk set off, and `Carry` do the rest where the walk ends. A strike or a cast goes through the battle's own target sets and `CanAttack`, so a mind can't do what the rules don't allow; if someone has come between, it takes whoever else it can. In a mind's turn nobody beyond the target, nor behind the looker, blocks a line (`Battle.HasSight`), as they do in the original's, where a friend past the target stops a blow with nobody between.
 
 1. **Notice.** What has been done since its last turn moves its resolve ([below](#resolve)).
 2. **Weigh.** For every foe, the best place to strike or shoot from among all it can reach (`Paths.Reaches`); for every spell it can cast, whom or where to cast it; the other weapon; and if none of those, the way toward someone.
 3. **Dare.** Every plan asks something of its resolve. It does the best plan it dares. If that isn't the best, it has to be worth at least 0.4 of it; else it holds back. Where it may not hold back ([the guards](#the-guards)), it does what it dares or its best.
 
-Plans are weighed in **lives**: the share of all the target's hit points a blow should take, by its chance, plus 0.35 for felling them. To that come how it's drawn to the target (`Pull`), the harm the place lays it open to (as far as its wits go), the walk, and a spell's cost.
+Plans are weighed in **lives**: the share of all the target's hit points a blow should take, by its chance, plus 0.35 for felling them. To that come how it's drawn to the target (`Pull`), the harm the place lays it open to (as far as its wits go), the walk, and a spell's cost. Binding, weakening, shielding and warding do no harm to weigh, so the lever `craft` says what they're worth beside it, and a hex the less for each it has already cast from that school at the same foe.
 
 ## What it knows
 
@@ -51,11 +51,14 @@ An enemy's resolve (`Mind.Steady`) is what its morale gives, a little for might,
 - a friend felled in its sight, or its leader wherever it is;
 - the first great spell it sees: one that catches several, or takes a third of a life;
 - a friend near, up to three, the leader counting twice; or being left alone after having had company;
-- a blow of its own that lands, and twice that for felling someone.
+- a blow of its own that lands, and twice that for felling someone;
+- a turn held back that nobody hurt it in, or one it reeled through: it gathers itself, and so comes on again after a turn or two by its own resolve.
 
-Half of what it has lost comes back each turn that nobody hurts it.
+A third of what it has lost comes back each turn that nobody hurts it.
 
-A plan **asks** for resolve by the harm it lays the mind open to by the end of the round (`Open`): who could get at it there, by what it knows of their blows. The clever ask more of themselves for it than the dull, the weak more than the strong. A shot, a cast and a weak one's blow ask more after a walk; a blow at someone its friends are round already asks more, a shot into them twice that; and a harmful spell asks more on the turn after another. Someone at grips asks nothing of itself to fight on, but a cast there asks as ever.
+A plan **asks** for resolve by the harm it lays the mind open to by the end of the round (`Open`): who could get at it there, by what it knows of their blows. Half of what it would be laid open to anyway, holding back, is forgiven. The clever ask more of themselves for it than the dull, the weak more than the strong. A shot, a cast and a weak one's blow ask more after a walk; a blow at someone its friends are round already asks more, a shot into them twice that; and a harmful spell asks more on the turn after another, as does a shot, by how long it is for its bow. Someone at grips asks nothing of itself to fight on, but for a cast, which asks as ever, and after a heavy blow ([reeling](#reeling)).
+
+The two are on one scale. `Asked` turns all that a plan asks into a share of the most anything could, from 0 to 1, and an ordinary healthy enemy's resolve is about 0.6 to 1. So it dares nearly all it would like to, one hurt or bereaved often doesn't, and however bad the odds are, what has been done to it still counts.
 
 ## Held turns
 
@@ -69,20 +72,32 @@ A turn held back by choice has a reason (`HeldReason`). Each is told by where th
 | `Dithers` | dull, and drawn to two alike | looks from one to the other | hesitates |
 | `Regroups` | far from its friends | goes back toward them, never nearer a foe | falls back to regroup |
 | `Bides` | an archer or caster with no shot it dares | goes where it means to shoot from, or out of the way | watches and waits |
+| `Reels` | at grips, and a heavy blow or its leader's fall was too much for it | stays where it is, facing whoever did it | reels |
+
+One at grips who can get at nobody and has no other plan says it waits for an opening too, where it stands. That isn't by choice, and isn't counted as held back.
 
 - **The words** are the port's own, since the original has no such turns, and are data: the AI record's `mind.lines`, with `{name}` for its name. They're written as the turn begins, over "begins action", and there's one a turn.
 - **The body** stands a second once it's there, turning to each thing it looks at. Regrouping and waiting for an opening, an actor that has a talking or gesturing animation plays it, for a second and a half at most. The attack requests (7 to 10) aren't used: Start Early reads them as beats.
 - **Under Start Early** a turn with nothing to strike lets the next begin at once, and its line was gone in a tick or two. A line of `LineKind.Held` therefore stands for `StartEarlyPacing.LineLeast` (45 drawn ticks) against another turn's beginning, or another held turn's line, which waits. Anything that happens takes the box at once, and the line it cut short comes back. The player's turn ends all that, as the box then shows the battle's own line (`BattleComposer`, `StartEarlyTests.ATurnHeldBackIsToldAndSoonOver`).
 
+### Reeling
+
+What a player does reaches an enemy at grips through `Mind.Reels`. A single blow since its last turn that took at least `heavy` of its life (more for the strong, half as much again for a boss), or its leader's fall, asks for resolve to fight on through, by the blow's size and far more of the weak than the strong. With too little, it loses the turn.
+
+- **Small blows never add up to it.** They wear its resolve down, so a heavy one after them tells the more.
+- **Never two turns running,** nor after any other turn held back, so nobody is locked down.
+- **The strong stand on their strength** when their heart is gone: their resolve counts as no less than half their might. A boss is asked about a third of what another is, and the fearless never reel.
+- **A leader's fall never staggers all of a side in a round,** but a blow does whomever it's dealt, the last of them included: it isn't a choice of theirs, and a lone enemy that couldn't be staggered would be the one enemy it's worth most to stagger.
+
 ### The guards
 
 - No more than `mostHeld` (2) turns running by one enemy.
-- Never by someone at grips, nor cornered: with nowhere to give ground to, it fights.
-- Never by all of a side in one round. The last able one acts, so one alone never holds back.
-- One hurt from afar who can't answer ends its turn out of the shooter's sight, or goes for them.
+- By someone at grips only to [reel](#reeling), and never by one cornered: with nowhere to give ground to, it fights.
+- Never by all of a side in one round. The last able one acts, so one alone never holds back, though a blow may stagger it.
+- One hurt from afar who can't answer ends its turn out of the shooter's sight, or goes for them, unless it reels.
 - A boss has more resolve, and a plan asks about a third of it that it asks of another, so it seldom holds back.
 
-`BattleMindsTests` counts them all over 48 real battles.
+`BattleMindsTests` counts them all over 64 real battles.
 
 ## The levers
 
@@ -90,15 +105,18 @@ A turn held back by choice has a reason (`HeldReason`). Each is told by where th
 
 What each does is on the record. For tuning:
 
-- `resolve` and `exposure` set how often enemies hold back, and past a quarter of the turns idle hardly move the damage: those who hold back are the ones who'd have done least.
-- `unsteady`, `crowd` and `spent` move the damage more, since they take away the good turns: long charges, ganging up and shooting into it, and a spell every turn.
-- `caution`, `blur` and `torn` change how it looks more than how hard it is.
+- **How often, and why.** `resolvePerMorale`, `resolve` and `exposure` set how often enemies hold back at all. `hurt`, `friendFelled`, `leaderFelled`, `greatSpell` and `recovery` set how much of that is what was done to them. The damage hardly moves for any of them, since those who hold back are the ones who'd have done least.
+- **`gathers`** keeps plans from being forced: without it an enemy past its allowed turns does what it doesn't dare.
+- **`heavy` and `reel`** say how big a blow staggers and how surely.
+- **`craft` moves the damage most.** The original's casters spend much of the fight on hexes and shields, and enemies that only blast are a harder game.
+- **`unsteady`, `crowd` and `spent`** take away good turns: long charges, ganging up and shooting into it, and a spell or a long shot every turn.
+- `caution`, `blur`, `torn`, `company` and `success` change how it looks more than how hard it is.
 
 `hbht-cli battle balance` measures them and `hbht-cli battle tell` shows them at work ([battle-balance](battle-balance.md#a-battle-told)).
 
 ## Traps
 
 - **A mind's chance is its own stream**, seeded from the combat stream at the first decision (`_whims`), so a tape replays and nothing it weighs moves the battle's draws.
-- **What a mind thinks it can do and what the battle allows must agree.** A blow's line and a bow's is the grid's (`WalkClear`) or failing that sight's, as a spell's is; but a spell's leaves out its own body while a weapon's doesn't: the cells a wide body takes up can stand in its own blow's way, and then a friend beyond the target does too, as `HasSight`'s line runs on past its ends. Where it stands, the mind asks `CanAttack` itself. `battle tell` shows a disagreement as a plan with nothing after it.
+- **What a mind thinks it can do and what the battle allows must agree.** A blow's line and a bow's is the grid's (`WalkClear`) or failing that sight's, as a spell's is; but a spell's leaves out its own body while a weapon's doesn't, so the cells a wide body takes up can stand in its own blow's way. Where it stands, the mind asks `CanAttack` itself. `battle tell` shows a disagreement as a plan with nothing after it.
 - `Combatant.Cell` runs ahead of the body on a walk; the scene goes by bodies.
 - A decision takes 0.4 ms at the middle and 1.1 at the 95th percentile over the balance set's fights, and up to about 14 with a wide body in the open.
