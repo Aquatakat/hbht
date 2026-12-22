@@ -365,6 +365,33 @@ public sealed class ScriptEditsTests
             new[] { "0", "4", "5", "6" }.Select(k => layout.Shown(graph.CardOf(k)!, graph.CardOf(k)!.Exits[0])));
     }
 
+    /// <summary>
+    /// A way leaves by a card's right side or its foot and comes in at its left side or its top. Ways to the same card share a lane, and those to different ones that are side by side for a while have
+    /// one each, clear of where the choices part.
+    /// </summary>
+    [Fact]
+    public void WaysThatGoDownSideBySideHaveALaneEach()
+    {
+        // The choices of a menu: the first and the last go to one place, and the others to another above it.
+        var script = Script(Line(0, "Which?", To(1, 2, 6, 3), "Menu"), Line(1, "This.", To(5)), Line(2, "That.", To(4)), Line(6, "Or that.", To(4)), Line(3, "The other.", To(5)), Line(4, "So.", To(5)),
+            Line(5, "Well, then.", End));
+        var graph = new ScriptGraph(script);
+        var layout = ScriptLayout.Of(graph, (_, _) => new CardSize(40, 20));
+        ScriptWay From(string key) => Assert.Single(layout.Ways, w => w.From.Head.Key == key);
+        Assert.Equal([WayShown.Round, WayShown.Round, WayShown.Round, WayShown.Down], new[] { "1", "2", "3", "4" }.Select(k => From(k).Shown));
+        Assert.Equal(From("1").Aside, From("3").Aside);
+        Assert.Equal(From("2").Aside, From("6").Aside);
+        Assert.Equal(From("1").Aside + layout.Gaps.Lane, From("2").Aside, 0.01f);
+        Assert.True(From("2").Aside < layout.Gaps.Across - layout.Gaps.Fork);
+
+        CardPlace At(string key) => layout[graph.CardOf(key)!];
+        var path = layout.Path(From("1"));
+        Assert.Equal((At("1").X + layout.Gaps.Foot, At("1").Bottom), (path[0].X, path[0].Y));
+        Assert.Equal((At("5").X + layout.Gaps.Width - layout.Gaps.Side, At("5").Y), (path[^1].X, path[^1].Y));
+        // And what's straight above comes in apart from it.
+        Assert.Equal(At("5").X + layout.Gaps.Foot, layout.Path(From("4"))[^1].X);
+    }
+
     /// <summary>A goodbye that two tests go to where they hold, and nothing else does, is beside the first, with a line from each, not left over at the end. Either test goes without it.</summary>
     [Fact]
     public void WhatOnlyTestsGoToIsBesideThem()

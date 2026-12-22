@@ -40,7 +40,7 @@ public partial class ScriptCanvas : Control
         {
             _map.Place();
             // What was chosen and in sight still is.
-            if (Here is { } key && _wasInSight)
+            if (Here is { } key && (_wasInSight || _flight is not null))
                 Bring(key, instantly: true);
             Redraw();
         };
@@ -132,7 +132,7 @@ public partial class ScriptCanvas : Control
 
     internal ScriptLayout? Layout => _layout;
 
-    /// <summary>How the cards are made, which has whether staging is shown.</summary>
+    /// <summary>How the cards are made.</summary>
     public ScriptCards? Cards => _cards;
 
     /// <summary>
@@ -144,7 +144,7 @@ public partial class ScriptCanvas : Control
         if (_cards?.Form != form)
         {
             // Another script has nodes of its own by the same keys.
-            _cards = new ScriptCards(form, GetThemeDefaultFont()) { ShowsStaging = _cards?.ShowsStaging ?? false };
+            _cards = new ScriptCards(form, GetThemeDefaultFont());
             _rows.Clear();
             (Here, _flight, _over) = (null, null, null);
         }
@@ -153,7 +153,7 @@ public partial class ScriptCanvas : Control
             Here = renamed;
         _cards.Start(graph);
         var views = new CardView[graph.Cards.Count];
-        _layout = ScriptLayout.Of(graph, (c, lined) => (views[c.Place] = _cards.Make(graph, c, lined)).Size, new LayoutGaps(ScriptCards.Width, Across: 56));
+        _layout = ScriptLayout.Of(graph, (c, lined) => (views[c.Place] = _cards.Make(graph, c, lined)).Size, new LayoutGaps(ScriptCards.Width));
         _views = [.. views];
         _rows.Clear();
         foreach (var view in _views)
@@ -301,9 +301,6 @@ public partial class ScriptCanvas : Control
     /// <summary>Scrolls by so much of the screen.</summary>
     public void ScrollBy(Vector2 by) => Looks = (_zoom, _scroll + by / _zoom);
 
-    /// <summary>Whether a node is in a line of steps that only stage a scene.</summary>
-    public bool IsFolded(string key) => _rows.TryGetValue(key, out var at) && at.Row.IsFolded;
-
     /// <summary>Whether a node is in sight, where it can be read.</summary>
     public bool Sees(string key) => _rows.TryGetValue(key, out var at) && _zoom > 0.4f
         && new Rect2(_scroll, Size / _zoom).Intersects(new Rect2(at.Card.Place + new Vector2(0, at.Row.Y), ScriptCards.Width, at.Row.Height).Grow(-8));
@@ -314,7 +311,7 @@ public partial class ScriptCanvas : Control
     public void Choose(string? key, bool brings = true)
     {
         // An end that's said with the line before it is that line's.
-        if (key is not null && _rows.TryGetValue(key, out var at) && !at.Row.IsFolded)
+        if (key is not null && _rows.TryGetValue(key, out var at))
             key = at.Row.Step.Key;
         Here = key;
         if (key is not null && brings)
@@ -376,27 +373,15 @@ public partial class ScriptCanvas : Control
         var (card, last) = (view.Card, view.Rows[^1]);
         foreach (var exit in card.Exits)
         {
-            if (_layout!.Lined.TryGetValue(exit, out var shown))
+            // A menu's ways part at the one that another choice is drawn from.
+            if (_layout!.Shown(card, exit) is not WayShown.Named and var shown)
             {
-                yield return (exit.Slot, view.At + shown switch
-                {
-                    WayShown.Round => new Vector2(0, view.Size.Height - 14),
-                    WayShown.Across => new Vector2(ScriptCards.Width, view.Size.Port),
-                    _ => new Vector2(22, view.Size.Height),
-                });
+                if (card.Tail.Kind is not (ScriptNodeKind.Menu or ScriptNodeKind.Case))
+                    yield return (exit.Slot, view.At + Of(_layout.LeavesAt(card, shown)));
             }
-            else if (!card.Leads(exit))
+            else if (last.Pieces.FirstOrDefault(p => p.Exit == exit) is { } said)
             {
-                if (last.Pieces.FirstOrDefault(p => p.Exit == exit) is { } said)
-                    yield return (exit.Slot, view.At + new Vector2(ScriptCards.Width - 10, last.Y + said.At.GetCenter().Y));
-            }
-            else if (card.Tail.Kind == ScriptNodeKind.Line || card.Tail.Kind == ScriptNodeKind.If && exit.Slot == 1)
-            {
-                yield return (exit.Slot, view.At + new Vector2(22, view.Size.Height));
-            }
-            else if (card.Tail.Kind == ScriptNodeKind.If)
-            {
-                yield return (exit.Slot, view.At + new Vector2(ScriptCards.Width, view.Size.Port));
+                yield return (exit.Slot, view.At + new Vector2(ScriptCards.Width - 10, last.Y + said.At.GetCenter().Y));
             }
         }
         // Another choice.
@@ -404,43 +389,35 @@ public partial class ScriptCanvas : Control
             yield return (card.Tail.Links.Count, view.At + new Vector2(ScriptCards.Width, view.Size.Port));
     }
 
+    private static Vector2 Of(System.Numerics.Vector2 at) => new(at.X, at.Y);
+
+    private static System.Numerics.Vector2 Of(Vector2 at) => new(at.X, at.Y);
+
     private void DrawWays()
     {
-        var gaps = _layout!.Gaps;
-        foreach (var view in _views)
+        // What goes down between the columns goes over what crosses there, with a break in that about it, so that neither can be taken for turning into the other.
+        foreach (var to in _layout!.Ways.GroupBy(w => w.Shown == WayShown.Round ? w.To : null).OrderBy(g => g.Key?.Place ?? -1))
         {
-            foreach (var exit in view.Card.Exits)
+            var ways = to.Select(w => (Way: w, IsLit: Here is { } key && _rows.TryGetValue(key, out var at) && (at.Card.Card == w.From || at.Card.Card == w.To),
+                Points: Rounded([.. _layout.Path(w, Of(_views[w.From.Place].At), Of(_views[w.To.Place].At)).Select(Of)]))).OrderBy(w => w.IsLit).ToList();
+            if (to.Key is not null)
             {
-                var shown = _layout.Shown(view.Card, exit);
-                if (shown == WayShown.Named || Graph!.CardOf(exit.To) is not { } card)
-                    continue;
-                var to = _views[card.Place];
-                var lit = Here is { } key && _rows.TryGetValue(key, out var at) && (at.Card == view || at.Card == to);
-                var colour = view.Card.Tail.Kind switch { ScriptNodeKind.Menu => ScriptCards.Offers, ScriptNodeKind.If or ScriptNodeKind.Case => ScriptCards.Asks, _ => Line } with { A = lit ? 0.95f : shown == WayShown.Round ? 0.4f : 0.6f };
-                Vector2[] path;
-                switch (shown)
-                {
-                    case WayShown.Across:
-                        var (from, into) = (view.At + new Vector2(ScriptCards.Width, view.Size.Port), to.At + new Vector2(0, gaps.Head));
-                        path = [from, new Vector2(from.X + gaps.Across * 0.45f, from.Y), new Vector2(from.X + gaps.Across * 0.45f, into.Y), into];
-                        break;
-                    case WayShown.Down:
-                        path = [view.At + new Vector2(22, view.Size.Height), to.At + new Vector2(22, 0)];
-                        break;
-                    default:
-                        var (foot, side) = (view.At + new Vector2(0, view.Size.Height - 14), to.At + new Vector2(ScriptCards.Width, gaps.Head));
-                        path = [foot, new Vector2(foot.X - gaps.Across * 0.28f, foot.Y), new Vector2(foot.X - gaps.Across * 0.28f, side.Y), side];
-                        break;
-                }
-                Stroke(path, colour, lit ? 2.5f : 1.8f);
-                if (view.Card.Tail.Kind == ScriptNodeKind.If && _zoom > Legible)
-                    Say(exit.Slot == 0 ? "so" : "else", shown == WayShown.Across ? path[0] + new Vector2(6, -16) : path[0] + new Vector2(6, 4), ScriptCards.Asks with { A = 0.8f });
+                foreach (var (_, _, points) in ways)
+                    DrawPolyline(points, Back, 9);
+            }
+            foreach (var (way, isLit, points) in ways)
+            {
+                // Over the back rather than let through, as ways that join are drawn over one another.
+                var colour = Back.Lerp(way.From.Tail.Kind switch { ScriptNodeKind.Menu => ScriptCards.Offers, ScriptNodeKind.If or ScriptNodeKind.Case => ScriptCards.Asks, _ => Line }, isLit ? 0.95f : 0.65f);
+                Stroke(points, colour, isLit ? 2.5f : 1.8f);
+                if (way.From.Tail.Kind == ScriptNodeKind.If && _zoom > Legible)
+                    Say(way.Exit.Slot == 0 ? "so" : "else", way.Shown == WayShown.Across ? points[0] + new Vector2(6, -16) : points[0] + new Vector2(6, 4), ScriptCards.Asks with { A = 0.8f });
             }
         }
     }
 
-    /// <summary>A line with its corners rounded and an arrow at its end.</summary>
-    private void Stroke(Vector2[] path, Color colour, float width)
+    /// <summary>A line's corners, rounded.</summary>
+    private static Vector2[] Rounded(Vector2[] path)
     {
         var points = new List<Vector2> { path[0] };
         for (var i = 1; i < path.Length - 1; i++)
@@ -456,10 +433,15 @@ public partial class ScriptCanvas : Control
             points.Add(from);
         }
         points.Add(path[^1]);
+        return [.. points];
+    }
+
+    /// <summary>A line with an arrow at its end.</summary>
+    private void Stroke(Vector2[] points, Color colour, float width)
+    {
         var way = (points[^1] - points[^2]).Normalized();
-        var wide = Math.Max(width, 1.2f / _zoom);
-        DrawPolyline([.. points], colour, wide, antialiased: true);
-        var (tip, across) = (path[^1], way.Orthogonal() * 4.5f);
+        DrawPolyline(points, colour, Math.Max(width, 1.2f / _zoom), antialiased: true);
+        var (tip, across) = (points[^1], way.Orthogonal() * 4.5f);
         DrawColoredPolygon([tip, tip - way * 9 + across, tip - way * 9 - across], colour);
     }
 

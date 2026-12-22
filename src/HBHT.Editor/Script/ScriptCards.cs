@@ -20,8 +20,6 @@ public enum PieceKind
     Setup,
     /// <summary>What's done as it's left.</summary>
     Effect,
-    /// <summary>Steps that only stage a scene, folded into a line.</summary>
-    Staging,
     /// <summary>Where the card goes, where the layout doesn't show it.</summary>
     Exit,
     /// <summary>How many ways lead to the card, where no line shows them.</summary>
@@ -50,12 +48,9 @@ public sealed class CardPiece(PieceKind kind, TextParagraph text, Color colour, 
     public string? Tip { get; init; }
 }
 
-/// <summary>A node of a card, or several that only stage a scene, folded into one line.</summary>
+/// <summary>A node of a card, with those after it that say and do nothing.</summary>
 public sealed class CardRow(IReadOnlyList<ScriptStep> steps)
 {
-    /// <summary>Whether it's several nodes, or one that says nothing, as a line about them.</summary>
-    public bool IsFolded { get; init; }
-
     public IReadOnlyList<ScriptStep> Steps => steps;
 
     public ScriptStep Step => steps[0];
@@ -101,7 +96,8 @@ public sealed class ScriptCards(ScriptForm form, Font font)
 {
     public const float Width = 344, Pad = 12, TextWidth = Width - 2 * Pad - 4;
     public const int FontSize = 14, SmallSize = 12;
-    private const float Gap = 3, RowPad = 6;
+    // Steps that only stage a scene are nearer to one another, as there are many in a run.
+    private const float Gap = 3, RowPad = 6, StagingPad = 2;
 
     public static readonly Color Ink = new(0.92f, 0.92f, 0.92f), Dim = new(0.62f, 0.64f, 0.68f), Does = new(0.62f, 0.84f, 0.62f), Asks = new(0.95f, 0.77f, 0.42f), Offers = new(0.5f, 0.72f, 1f), Wrong = new(1, 0.5f, 0.45f);
 
@@ -114,12 +110,6 @@ public sealed class ScriptCards(ScriptForm form, Font font)
     private Dictionary<string, Color> _voices = [];
 
     public ScriptForm Form => form;
-
-    /// <summary>Whether what only stages a scene is shown step by step.</summary>
-    public bool ShowsStaging { get; set; }
-
-    /// <summary>The folded steps that were opened, by the first of each.</summary>
-    public HashSet<string> Opened { get; } = [];
 
     /// <summary>What's being typed in a node, and how tall the box it's typed in is.</summary>
     public (string Key, string Text, float Height)? Typing { get; set; }
@@ -160,27 +150,13 @@ public sealed class ScriptCards(ScriptForm form, Font font)
         for (var i = 0; i < card.Steps.Count;)
         {
             var count = 1;
-            var first = card.Steps[i];
-            if (IsFolding(first))
-            {
-                while (i + count < card.Steps.Count && IsFolding(card.Steps[i + count]) && !Opened.Contains(card.Steps[i + count].Key))
-                    count++;
-            }
-            var isFolded = IsFolding(first) && !Opened.Contains(first.Key);
-            if (!isFolded)
-            {
-                count = 1;
-                while (i + count < card.Steps.Count && Adds(card, i + count))
-                    count++;
-            }
-            var row = new CardRow([.. card.Steps.Skip(i).Take(count)]) { IsFolded = isFolded, Y = y };
-            var at = new Pen(this, row);
+            while (i + count < card.Steps.Count && Adds(card, i + count))
+                count++;
+            var row = new CardRow([.. card.Steps.Skip(i).Take(count)]) { Y = y };
+            var at = new Pen(this, row) { Y = i > 0 && IsRun(i - 1, i) ? StagingPad : RowPad };
             if (i == 0 && waysIn is not null)
                 at.Say(PieceKind.WaysIn, waysIn, card.IsReached ? Dim : Asks, SmallSize);
-            if (isFolded)
-                Fold(row, at);
-            else
-                Fill(graph, row, at);
+            Fill(graph, row, at);
             Judge(row, at, _problems);
             i += count;
             if (i == card.Steps.Count)
@@ -188,13 +164,15 @@ public sealed class ScriptCards(ScriptForm form, Font font)
                 foreach (var exit in card.Exits.Where(e => !card.Leads(e) && !lined.ContainsKey(e)))
                     Way(graph, card, exit, at);
             }
-            row.Height = at.Y + RowPad;
+            row.Height = at.Y + (i < card.Steps.Count && IsRun(i - 1, i) ? StagingPad : RowPad);
             y += row.Height;
             view.Rows.Add(row);
         }
         var last = view.Rows[^1];
         view.Size = new CardSize(y, last.Y + 18);
         return view;
+
+        bool IsRun(int step, int next) => card.Steps[step].IsStaging && card.Steps[next].IsStaging;
     }
 
     /// <summary>Whether a step only ends the script, or does nothing at all, so that it's of the row of the one before it: it's nothing to anyone but the game.</summary>
@@ -204,7 +182,7 @@ public sealed class ScriptCards(ScriptForm form, Font font)
     /// <summary>Puts text in a row, one under another.</summary>
     private sealed class Pen(ScriptCards cards, CardRow row)
     {
-        public float Y { get; set; } = RowPad;
+        public float Y { get; set; }
 
         public CardPiece Say(PieceKind kind, string text, Color colour, int size = FontSize, float indent = 0, ScriptExit? exit = null, string? tip = null, float? height = null)
         {
@@ -215,29 +193,9 @@ public sealed class ScriptCards(ScriptForm form, Font font)
             Y += tall + Gap;
             return piece;
         }
-
-        /// <summary>At the right of the piece said last.</summary>
-        public void Beside(PieceKind kind, string text, Color colour, string? tip)
-        {
-            var (laid, last) = (cards.Laid(text, SmallSize, -1), row.Pieces[^1].At);
-            var wide = laid.GetSize().X;
-            row.Pieces.Add(new CardPiece(kind, laid, colour, new Rect2(Width - Pad - wide, last.Position.Y, wide, last.Size.Y)) { Tip = tip });
-        }
     }
 
-    private bool IsFolding(ScriptStep step) => !ShowsStaging && step.IsStaging && Typing?.Key != step.Key;
-
-    private void Fold(CardRow row, Pen at)
-    {
-        var all = row.Steps.SelectMany(OpsOf).Select(form.Does).ToList();
-        var (said, tip) = all.Count == 0 ? (row.Steps.Count == 1 ? "· nothing ·" : $"· {row.Steps.Count} with nothing in them ·", "Nothing is said or done here.")
-            : ($"▸ {(all.Count == 1 ? "" : $"{all.Count} steps of staging: ")}{all[0]}", string.Join('\n', all));
-        at.Say(PieceKind.Staging, OneLine(said), Dim, SmallSize, tip: $"{tip}\nA click folds it out.");
-    }
-
-    private static IEnumerable<System.Text.Json.Nodes.JsonObject> OpsOf(ScriptStep step) => step.Effect is { } effect ? step.Setup.Append(effect) : step.Setup;
-
-    private string OneLine(string text, float width = TextWidth, int size = SmallSize)
+    private string OneLine(string text, float width, int size = SmallSize)
     {
         if (font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X <= width)
             return text;
@@ -265,35 +223,23 @@ public sealed class ScriptCards(ScriptForm form, Font font)
         }
         var isTyped = Typing?.Key == step.Key;
         var says = isTyped ? Typing!.Value.Text : ScriptText.Typed(step.Text).Trim();
-        var staging = step.Setup.Count(IsStaging);
+        foreach (var before in step.Setup)
+            at.Say(PieceKind.Setup, $"◇ {form.Does(before)}", IsStaging(before) ? Dim : Does, SmallSize, tip: "What's done as it's reached.");
         if (says.Length > 0 || isTyped || step.Speaker is not null)
         {
             if (step.Speaker is not null || graph.Speakers.Count > 0 || isTyped)
                 at.Say(PieceKind.Speaker, step.Speaker is { } who ? form.Form.Words.Link(who) : graph.Speakers.Count == 0 ? "Who speaks? (Ctrl+P)" : "No one", VoiceOf(step.Speaker), SmallSize, tip: "Who says it. A click picks someone else.");
-            if (staging > 0 && !ShowsStaging && row.Pieces.Count > 0)
-                at.Beside(PieceKind.Setup, $"{staging} of staging", Dim, string.Join('\n', step.Setup.Select(form.Does)));
-            Before();
             if (says.Length > 0 || isTyped)
                 at.Say(PieceKind.Text, says, Ink, height: isTyped ? Typing!.Value.Height : null);
             else
                 at.Say(PieceKind.Text, "says nothing yet", Dim);
-        }
-        else
-        {
-            Before();
         }
         if (step.Kind == ScriptNodeKind.Case)
             at.Say(PieceKind.Condition, $"goes by: {(step.Condition is { } by ? form.Does(by) : "nothing yet")}", Asks, SmallSize);
         if (step.Effect is { } op && step.Does != "script.end")
             at.Say(PieceKind.Effect, $"◆ {form.Does(op)}", IsStaging(op) ? Dim : Does, SmallSize, tip: "What's done as it's left. A click goes to it.");
         if (row.Pieces.All(p => p.Kind is PieceKind.WaysIn or PieceKind.Selects) && step.Does != "script.end")
-            at.Say(PieceKind.Text, "nothing said or done", Dim, SmallSize);
-
-        void Before()
-        {
-            foreach (var before in step.Setup.Where(o => ShowsStaging || !IsStaging(o) || says.Length == 0 && !isTyped))
-                at.Say(PieceKind.Setup, $"◇ {form.Does(before)}", IsStaging(before) ? Dim : Does, SmallSize, tip: "What's done as it's reached.");
-        }
+            at.Say(PieceKind.Text, "· nothing said or done ·", Dim, SmallSize);
     }
 
     private static bool IsStaging(System.Text.Json.Nodes.JsonObject op) => ScriptEdits.IsStaging((string?)op["op"] ?? "");

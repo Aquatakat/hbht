@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Numerics;
 using System.Text.Json.Nodes;
 using HBHT.Core;
 using HBHT.Core.Scripts;
@@ -19,7 +20,7 @@ public sealed class ScriptPageTests(Na10Import fixture)
     /// <summary>About how tall a card is, by how much it says.</summary>
     private static CardSize SizeOf(ScriptCard card, IReadOnlyDictionary<ScriptExit, WayShown> lined)
     {
-        var rows = card.Steps.Select(s => 24f + 18 * (s.Text.Length / 48) + (s.Effect is null ? 0 : 18) + (s.Speaker is null ? 0 : 16)).ToList();
+        var rows = card.Steps.Select(s => 24f + 18 * (s.Text.Length / 48) + (s.Effect is null ? 0 : 18) + (s.Speaker is null ? 0 : 16) + 18 * s.Setup.Count).ToList();
         return new CardSize(rows.Sum() + 12 + 20 * card.Exits.Count(e => !card.Leads(e) && !lined.ContainsKey(e)), rows.Take(rows.Count - 1).Sum() + 18);
     }
 
@@ -48,10 +49,51 @@ public sealed class ScriptPageTests(Na10Import fixture)
                 // Wherever it goes, either the layout shows it or the card names it.
                 Assert.All(card.Exits, e => Assert.Equal(card.Leads(e) ? layout.Shown(card, e) is WayShown.Across or WayShown.Down : layout.Lined.ContainsKey(e), layout.Shown(card, e) != WayShown.Named));
                 // And a line that goes round does so beside the cards: on down, from one column to the one before.
-                Assert.All(card.Exits.Where(e => layout.Shown(card, e) == WayShown.Round), e => Assert.True(layout[graph.CardOf(e.To)!] is var to && to.Column == layout[card].Column - 1 && to.Y + layout.Gaps.Head >= layout[card].Bottom, $"{id} {card.Head.Key}"));
+                Assert.All(card.Exits.Where(e => layout.Shown(card, e) == WayShown.Round), e => Assert.True(layout[graph.CardOf(e.To)!] is var to && to.Column == layout[card].Column - 1 && to.Y > layout[card].Bottom, $"{id} {card.Head.Key}"));
             }
             var again = ScriptLayout.Of(new ScriptGraph((JsonObject)json.DeepClone()), SizeOf);
             Assert.Equal(graph.Cards.Select(c => layout[c]), again.Graph.Cards.Select(c => again[c]));
+        }
+    }
+
+    /// <summary>
+    /// Nothing comes in at a card near where anything leaves one, and no line goes along another, but for those from one card or to one, which part or join: so any one can be followed by eye.
+    /// </summary>
+    [Fact]
+    public void EveryLineCanBeFollowed()
+    {
+        var round = 0;
+        foreach (var id in fixture.Data.Set.IdsOf(RecordTypes.Script))
+        {
+            var layout = ScriptLayout.Of(new ScriptGraph(fixture.Data.Set.GetJson(id)!), SizeOf);
+            var lines = layout.Ways.Select(w => (Way: w, Path: layout.Path(w))).ToList();
+            round += lines.Count(l => l.Way.Shown == WayShown.Round);
+            foreach (var (way, path) in lines)
+            {
+                var what = $"{id} {way.From.Head.Key} to {way.To.Head.Key}";
+                Assert.All(lines, l => Assert.True(Vector2.Distance(l.Path[0], path[^1]) >= 24, $"{what} comes in where {l.Way.From.Head.Key} leaves"));
+                // Down, across and in, never back on itself, and between the cards.
+                Assert.All(path.Zip(path.Skip(1)), s => Assert.True(s.First.X == s.Second.X || s.First.Y == s.Second.Y, what));
+                foreach (var (other, along) in lines.Where(l => l.Way.To != way.To && l.Way.From != way.From))
+                    Assert.False(path.Zip(path.Skip(1)).Any(a => along.Zip(along.Skip(1)).Any(b => GoAlong(a, b))), $"{what} goes along {other.From.Head.Key} to {other.To.Head.Key}");
+                foreach (var card in layout.Graph.Cards)
+                {
+                    var at = layout[card];
+                    Assert.False(path.Zip(path.Skip(1)).Any(s => Math.Max(s.First.X, s.Second.X) > at.X && Math.Min(s.First.X, s.Second.X) < at.X + layout.Gaps.Width
+                        && Math.Max(s.First.Y, s.Second.Y) > at.Y && Math.Min(s.First.Y, s.Second.Y) < at.Bottom), $"{what} goes over {card.Head.Key}");
+                }
+            }
+        }
+        Assert.True(round > 500, $"{round}");
+
+        // Whether two pieces of lines go the same way within a few pixels of each other, for longer than a corner.
+        static bool GoAlong((Vector2 First, Vector2 Second) a, (Vector2 First, Vector2 Second) b)
+        {
+            return a.First.X == a.Second.X && b.First.X == b.Second.X ? Are(a.First.X, b.First.X, a.First.Y, a.Second.Y, b.First.Y, b.Second.Y)
+                : a.First.Y == a.Second.Y && b.First.Y == b.Second.Y && Are(a.First.Y, b.First.Y, a.First.X, a.Second.X, b.First.X, b.Second.X);
+
+            static bool Are(float at, float other, float from, float to, float otherFrom, float otherTo) =>
+                Math.Abs(at - other) < 6 && Math.Min(Math.Max(from, to), Math.Max(otherFrom, otherTo)) - Math.Max(Math.Min(from, to), Math.Min(otherFrom, otherTo)) > 4;
         }
     }
 
