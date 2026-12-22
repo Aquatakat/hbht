@@ -98,9 +98,10 @@ public sealed partial class Battle
         Watch?.Thought(new Thought(c, scene.Temper, ai.Mind.Resolve, ai.Mind.Tells(scene), why, plans, chosen));
         ai.Mind.Plan = chosen;
         ai.Target = chosen.Target;
-        if (chosen is { Kind: PlanKind.Hold, Reason: { } reason })
+        if (chosen.Reason is { } reason)
         {
-            _heldTurns[c.Hostile ? 1 : 0]++;
+            if (chosen.Kind == PlanKind.Hold)
+                _heldTurns[c.Hostile ? 1 : 0]++;
             Watch?.Noted(c, HeldNotes[(int)reason]);
             Write(HeldLine(scene.Rules.Says, reason).Replace("{name}", c.Sheet.Name, StringComparison.Ordinal), LineKind.Held);
         }
@@ -116,7 +117,7 @@ public sealed partial class Battle
     }
 
     private static readonly TurnNote[] HeldNotes =
-        [TurnNote.Shaken, TurnNote.Wary, TurnNote.NoRoom, TurnNote.Dithers, TurnNote.Regroups, TurnNote.Bides];
+        [TurnNote.Shaken, TurnNote.Wary, TurnNote.NoRoom, TurnNote.Dithers, TurnNote.Regroups, TurnNote.Bides, TurnNote.Reels];
 
     private static string HeldLine(MindLines lines, HeldReason reason) => reason switch
     {
@@ -125,6 +126,7 @@ public sealed partial class Battle
         HeldReason.NoRoom => lines.NoRoom,
         HeldReason.Dithers => lines.Dithers,
         HeldReason.Regroups => lines.Regroups,
+        HeldReason.Reels => lines.Reels,
         _ => lines.Bides,
     };
 
@@ -173,7 +175,7 @@ public sealed partial class Battle
         c.SyncFromBody(this);
         switch (plan.Kind)
         {
-            case PlanKind.Hold:
+            case PlanKind.Hold or PlanKind.Nothing when plan.Reason is not null:
                 HoldBack(c, plan);
                 return;
             case PlanKind.Swap:

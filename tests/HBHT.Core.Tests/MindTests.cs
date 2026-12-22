@@ -21,7 +21,8 @@ public sealed class MindTests
     private static readonly SpellMeans Fire = Bolt with { Choice = new(SpellSourceKind.Known, 2), Name = "Fire", Placed = true, Radius = 4, Targets = 8 };
 
     /// <summary>The levers these spots were made with, and no blur, so tuning the port's defaults doesn't move them.</summary>
-    private static readonly MindRules Steady = new(Exposure: 4, Unsteady: 1.5f, Crowd: 0.4f, Spent: 1, Blur: 0, Resolve: 0.2f);
+    private static readonly MindRules Steady = new(Resolve: 0.2f, ResolvePerMorale: 0.05f, Exposure: 12, Unsteady: 1.5f, Crowd: 0.8f, Spent: 3, Recovery: 0.5f, Hurt: 1,
+        FriendFelled: 0.15f, LeaderFelled: 0.35f, Craft: 1, Blur: 0);
 
     /// <summary>A bare floor: everyone's in sight but over <see cref="Hidden"/>.</summary>
     private sealed class Floor(Spotted s) : IMindGround
@@ -265,7 +266,11 @@ public sealed class MindTests
     [Fact]
     public void OneBlowOfItsOwnThatLandsGivesHeart()
     {
-        Assert.True((Middling with { Deeds = All(Did(4, 0, 10)) }).Resolve() > Middling.Resolve() + 0.05f);
+        // The blow is done in the turn it decided on, and heartens it in the next.
+        var lands = Middling with { Mind = new(), Deeds = new() };
+        var before = lands.Resolve();
+        lands.Deeds.Add(Did(4, 0, 10));
+        Assert.True((lands with { Turn = 2 }).Resolve() > before + 0.03f);
     }
 
     // ---- Held turns, and the guards ----
@@ -317,8 +322,58 @@ public sealed class MindTests
         shaken.Deeds.Add(Did(0, 4, 10, turn: 3));
         Assert.Equal(PlanKind.Strike, (shaken with { Turn = 3 }).Decide().Kind);
         Assert.Equal(PlanKind.Strike, (Middling with { Morale = 0, Deeds = All(Did(0, 4, 40)), MayHold = false }).Decide().Kind);
-        var grips = Middling with { Morale = 0, Deeds = All(Did(0, 4, 40)), Engaged = true, Others = [Foe(0, 50, 48)] };
+        // At grips it fights on however low its resolve, but for a heavy blow (below).
+        var grips = Middling with { Morale = 0, Deeds = All(Did(0, 4, 6), Did(1, 4, 6), Did(2, 4, 6)), Engaged = true, Others = [Foe(0, 50, 48)] };
         Assert.Equal(PlanKind.Strike, grips.Decide().Kind);
+    }
+
+    /// <summary>One of middling wits and nerve at grips with one foe, two friends by it.</summary>
+    private static Spotted AtGrips => Middling with { Engaged = true, Others = [Foe(0, 50, 48), Friend(5, 47, 51), Friend(6, 53, 51)] };
+
+    [Fact]
+    public void AHeavyBlowAtGripsMakesItReelOnceWhereItStands()
+    {
+        var hit = AtGrips with { Deeds = All(Did(0, 4, 27)) };
+        var plan = hit.Decide();
+        Assert.Equal((PlanKind.Hold, HeldReason.Reels, 0), (plan.Kind, plan.Reason, plan.Target));
+        Assert.Equal(hit.At, plan.Place.At);
+        Assert.Equal([new(50, 48)], plan.Looks);
+        // Never two turns running, however hard it's hit.
+        hit.Deeds.Add(Did(0, 4, 27, turn: 2));
+        Assert.Equal(PlanKind.Strike, (hit with { Turn = 2 }).Decide().Kind);
+        // As much in small blows doesn't do it.
+        var worn = AtGrips with { Deeds = All(Did(0, 4, 9), Did(1, 4, 9), Did(2, 4, 9)) };
+        Assert.Equal(PlanKind.Strike, worn.Decide().Kind);
+    }
+
+    [Fact]
+    public void TheStrongAndTheFearlessFightOnThroughWhatStaggersAnother()
+    {
+        var hit = AtGrips with { Deeds = All(Did(0, 4, 27)) };
+        Assert.Equal(PlanKind.Strike, (hit with { Mind = new(), Strength = 45 }).Decide().Kind);
+        Assert.Equal(PlanKind.Strike, (hit with { Mind = new(), Morale = 12 }).Decide().Kind);
+        Assert.Equal(HeldReason.Reels, (hit with { Mind = new(), Strength = 5 }).Decide().Reason);
+    }
+
+    [Fact]
+    public void ItsLeadersFallStaggersOneAtGripsAndABlowEvenTheLastOfItsSide()
+    {
+        var bereft = AtGrips with { Strength = 10, Deeds = All(Did(1, 7, 30, felled: true, leader: true, near: 0)) };
+        bereft = bereft with { Others = [.. bereft.Others, Foe(1, 60, 50)] };
+        var plan = bereft.Decide();
+        Assert.Equal((HeldReason.Reels, 1), (plan.Reason, plan.Target));
+        // Not all of a side at once, but a blow staggers whomever it's dealt.
+        Assert.Equal(PlanKind.Strike, (bereft with { Mind = new(), MayHold = false }).Decide().Kind);
+        var last = AtGrips with { MayHold = false, Deeds = All(Did(0, 4, 27)) };
+        Assert.Equal(HeldReason.Reels, last.Decide().Reason);
+    }
+
+    [Fact]
+    public void OneAtGripsWithNobodyItCanGetAtSaysItWaits()
+    {
+        var blocked = AtGrips with { Hidden = (_, _) => true };
+        var plan = blocked.Decide();
+        Assert.Equal((PlanKind.Nothing, HeldReason.NoRoom), (plan.Kind, plan.Reason));
     }
 
     [Fact]

@@ -183,7 +183,9 @@ public sealed partial class Battle
     /// <summary>
     /// Whether a line from <paramref name="from"/> to <paramref name="to"/> is clear (<c>ArenaGrid.HasSight</c>, <c>0x800684C4</c>):
     /// a sphere of 0.1 swept along it meets no collision, see-through triangles included, and no other living body in play is
-    /// within its own radius of the line, which runs on past either end.
+    /// within its own radius of the line, which runs on past either end. In the turn of a mind of the port's own
+    /// (docs/systems/combat-minds.md#the-turn) nobody beyond the target or behind the looker is in the way: 1.0's line has a friend past
+    /// the target stop a blow with nobody between.
     /// </summary>
     public bool HasSight(Vector3 from, Vector3 to, int fromSlot, int toSlot)
     {
@@ -194,13 +196,14 @@ public sealed partial class Battle
         var way = delta / length;
         if (Physics.SpherePhysics.Sweep(World, from, to, 0.1f, skipSeeThrough: false, out _, out _))
             return false;
+        var minds = Current?.Ai is { } ai && HasMind(ai);
         for (var i = 0; i < InPlay; i++)
         {
             if (i == fromSlot || i == toSlot || _slots[i] is not { } u || u.Sheet.IsDead || u.Gone || u.Freed)
                 continue;
             var at = u.Body.Sphere.Position;
             var t = Vector3.Dot(delta, at - from);
-            if (t == 0)
+            if (t == 0 || minds && (t > length * length || t < 0 && i != Current!.Slot))
                 continue;
             var closest = way * (t / length) + from;
             if (Vector3.Distance(closest, at) <= u.Body.Sphere.Radius)

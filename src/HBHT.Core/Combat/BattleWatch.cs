@@ -45,6 +45,7 @@ public enum TurnNote
     Dithers,
     Regroups,
     Bides,
+    Reels,
 }
 
 /// <summary>

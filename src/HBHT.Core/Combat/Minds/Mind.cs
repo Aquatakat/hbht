@@ -25,6 +25,9 @@ public enum HeldReason
 
     /// <summary>An archer or a caster has no shot it dares, and waits for one.</summary>
     Bides,
+
+    /// <summary>At grips, a heavy blow or its leader's fall has staggered it, and its turn is gone.</summary>
+    Reels,
 }
 
 public enum PlanKind
@@ -95,6 +98,9 @@ public sealed class Mind
     /// <summary>A plan worth less than this share of the best isn't one to fall back on.</summary>
     private const float Settles = 0.4f;
 
+    /// <summary>How much of the harm that holding back would lay it open to a plan isn't asked for.</summary>
+    private const float Spares = 0.5f;
+
     /// <summary>
     /// The most ground one that holds back gives, in units: enough to see, and little enough that whoever drove it back gets something for it.
     /// A side that keeps running from a party is no reprieve but a chase.
@@ -119,7 +125,11 @@ public sealed class Mind
     /// <summary>What it's about, between its walk and what it walks to do.</summary>
     internal Plan? Plan { get; set; }
 
-    private bool _spent, _awed, _dithered, _swapped, _hadCompany;
+    private bool _spent, _shot, _awed, _dithered, _swapped, _hadCompany, _reeled;
+
+    /// <summary>The heaviest blow since its last turn, as a share of its life, and whose; and who felled its leader since, or −1.</summary>
+    private (float Share, int By) _blow;
+    private int _bereft;
 
     // The decision going on.
     private MindScene _s = null!;
@@ -148,8 +158,10 @@ public sealed class Mind
         var chosen = Dare(plans);
         LastTurn = turn;
         Holding = chosen.Kind == PlanKind.Hold ? Holding + 1 : 0;
+        _reeled = chosen.Reason == HeldReason.Reels;
         _dithered = chosen.Reason == HeldReason.Dithers;
         _swapped = chosen.Kind == PlanKind.Swap;
+        _shot = chosen.Kind == PlanKind.Shoot;
         _spent = chosen.Spell?.Use == SpellUse.Harm;
         return (chosen, plans, string.Join(", ", _why));
     }
@@ -162,18 +174,29 @@ public sealed class Mind
     private float Steady()
     {
         var hurt = 0f;
+        (_blow, _bereft) = ((0, -1), -1);
         foreach (var d in _s.Knows.Hurts)
+        {
             hurt += d.Harm;
-        if (hurt == 0)
-            Heart *= 1 - Rules.Recovery;
+            if ((float)d.Harm / Self.Life > _blow.Share)
+                _blow = ((float)d.Harm / Self.Life, d.Actor);
+        }
+        if (hurt > 0)
+            Move(-Rules.Hurt * (1.4f - 0.8f * _s.Temper.Might) * hurt / Self.Life, "hurt");
         else
-            Move(-Rules.Hurt * hurt / Self.Life, "hurt");
+            Heart *= 1 - Rules.Recovery;
+        if (Holding > 0 && (hurt == 0 || _reeled))
+            Move(Rules.Gathers, "gathers itself");
         foreach (var d in _s.Knows.News)
         {
             if (d.Actor == Self.Slot && d is { Hostile: true, Harm: > 0 })
                 Move(d.Felled ? 2 * Rules.Success : Rules.Success, d.Felled ? "felled one" : "landed a blow");
             else if (d.Felled && d.Target != Self.Slot && d.TargetSide == Self.Side)
+            {
+                if (d.FelledLeader)
+                    _bereft = d.Actor;
                 Move(-(d.FelledLeader ? Rules.LeaderFelled : d.SeenBy(Self.Slot) ? Rules.FriendFelled : 0), d.FelledLeader ? "its leader fell" : "a friend fell");
+            }
             if (d.Great && d.TargetSide == Self.Side && !_awed && (d.Target == Self.Slot || d.SeenBy(Self.Slot)))
             {
                 _awed = true;
@@ -283,6 +306,7 @@ public sealed class Mind
         _nearest = Foes.Select(f => Vector2.Distance(f.At, Self.At)).DefaultIfEmpty(0).Min();
         _pull = Foes.ToDictionary(f => f.Slot, Pull);
         _open = [.. _s.Places.Select(p => Open(p.At))];
+        _least = _open.Where((_, i) => _s.Places[i].Walk <= GivesGround).Min();
         var plans = new List<Plan>();
         foreach (var foe in Foes)
         {
@@ -298,10 +322,19 @@ public sealed class Mind
         if (!plans.Any(p => p.Kind is PlanKind.Strike or PlanKind.Shoot || p is { Kind: PlanKind.Cast, Score: > 0.05f }))
             Approach(plans);
         plans.Sort((a, b) => b.Score.CompareTo(a.Score));
-        return Self.Boss ? [.. plans.Select(p => p with { Asks = p.Asks * BossAsks })] : plans;
+        return [.. plans.Select(p => p with { Asks = Asked(p.Asks) * (Self.Boss ? BossAsks : 1) })];
     }
 
     private float[] _open = [];
+
+    /// <summary>The least harm it could lay itself open to by holding back.</summary>
+    private float _least;
+
+    /// <summary>
+    /// What a plan asks of its resolve, all told: a share of the most that anything could, so the worst of them asks about what the
+    /// steadiest have, and being hurt or heartened always counts.
+    /// </summary>
+    private static float Asked(float dread) => 1 - MathF.Exp(-Math.Max(0, dread));
     private float _nearest;
 
     /// <summary>What a life's worth of harm it lays itself open to asks of it: a dull one hardly thinks of it, and a strong one makes less of it.</summary>
@@ -313,7 +346,8 @@ public sealed class Mind
     {
         if (Self.Engaged && !cast)
             return 0;
-        var asks = _open[place] * Dread;
+        // Holding back lays it open too, so what that would is half forgiven: someone in the thick of it already has less to lose by a blow.
+        var asks = (_open[place] - Spares * _least) * Dread;
         if (target is not null)
             asks *= (1 - 0.3f * (1 - target.Health)) * (target.Held ? 0.6f : 1);
         return asks + (aims ? Rules.Unsteady * Unsettled(place) : 0) + (cast && _spent ? Rules.Spent : 0);
@@ -388,8 +422,9 @@ public sealed class Mind
                 return Blow(foe, _s.Ground.Chance(foe, true, false, distance), _s.Ground.Blow(true, false)) - Costs(i) - 0.05f * Unsettled(i);
             }, i => _s.Ground.Sees(_s.Places[i].At, foe.Slot, false)) is not var (place, worth))
             return null;
-        // A shot into its friends' fight asks for more than joining it does.
-        return new Plan(PlanKind.Shoot, foe.Slot, _s.Places[place], worth + _pull[foe.Slot], Asks(place, foe, aims: true) + 2 * Rules.Crowd * Round(foe));
+        // A shot into its friends' fight asks for more than joining it does, and a long one wants its time on the turn after another.
+        var again = _shot ? Rules.Spent * Vector2.Distance(_s.Places[place].At, foe.At) / Self.Range : 0;
+        return new Plan(PlanKind.Shoot, foe.Slot, _s.Places[place], worth + _pull[foe.Slot], Asks(place, foe, aims: true) + 2 * Rules.Crowd * Round(foe) + again);
     }
 
     /// <summary>The other weapon taken in hand, for what it could do with it: worth part of that, as it spends the turn.</summary>
@@ -434,8 +469,8 @@ public sealed class Mind
     private float Worth(SpellMeans spell, Seen foe) => spell.Use switch
     {
         SpellUse.Harm => Blow(foe, spell.Chance * 0.75f, spell.Strength, learns: false),
-        SpellUse.Bind => foe.Held ? 0 : spell.Chance * 0.65f * (0.2f + Math.Min(0.4f, _threat[foe.Slot]) + 0.15f * foe.Health),
-        _ => spell.Chance * 0.65f * 0.2f,
+        SpellUse.Bind => foe.Held ? 0 : Rules.Craft * spell.Chance * 0.65f * (0.2f + Math.Min(0.4f, _threat[foe.Slot]) + 0.15f * foe.Health),
+        _ => Rules.Craft * spell.Chance * 0.65f * 0.2f / (1 + _s.Knows.OwnCasts(spell.School, foe.Slot)),
     };
 
     private void AtFoes(SpellMeans spell, List<Plan> plans)
@@ -507,7 +542,7 @@ public sealed class Mind
             SpellUse.Lift when spell.Needed => 0.25f,
             SpellUse.Light when spell.Needed => 0.12f,
             _ => 0,
-        } * spell.Chance / (1 + _s.Knows.OwnCasts(spell.School));
+        } * (spell.Use is SpellUse.Shield or SpellUse.Rouse or SpellUse.Ward ? Rules.Craft : 1) * spell.Chance / (1 + _s.Knows.OwnCasts(spell.School));
         if (each == 0)
             return;
         var (sum, n, target) = (0f, 0, -1);
@@ -548,7 +583,7 @@ public sealed class Mind
                 continue;
             var turns = 1 + lead.Left / Math.Max(1, Self.Stride);
             var worth = (blow || spell > 0 ? 0.12f : 0.03f) / turns;
-            var asks = Self.Engaged ? 0 : Open(leg.End) * Dread;
+            var asks = Self.Engaged ? 0 : (Open(leg.End) - Spares * _least) * Dread;
             plans.Add(new Plan(PlanKind.Approach, foe.Slot, new Spot(-1, leg.End, leg.Length), worth + _pull[foe.Slot] * 0.2f, asks) { Leg = leg });
             if (lead.Arrives)
                 break;
@@ -566,8 +601,12 @@ public sealed class Mind
     {
         var acts = plans.Where(p => p.Score > 0 || p.Kind is PlanKind.Strike or PlanKind.Shoot).ToList();
         var best = acts.Count > 0 ? acts[0] : plans.FirstOrDefault();
+        if (Reels() is { } reels)
+            return reels;
         if (Torn(best) is { } torn)
             return torn;
+        if (best is null && Self.Engaged && Nearest() is { } at)
+            return new Plan(PlanKind.Nothing, at.Slot, Here, 0) { Reason = HeldReason.NoRoom, Looks = [at.At] };
         if (best is null)
             return NoRoom() ?? new Plan(PlanKind.Nothing, -1, Here, 0) { Looks = Nearest() is { } near ? [near.At] : [] };
         if (best.Kind == PlanKind.Approach && NoRoom() is { } waits)
@@ -580,6 +619,25 @@ public sealed class Mind
                 return plan;
         }
         return Hold(best) ?? acts.FirstOrDefault(p => p.Asks <= _resolve) ?? best;
+    }
+
+    /// <summary>
+    /// At grips it fights on whatever its resolve, but a heavy blow since its last turn, or its leader's fall, asks for resolve to fight
+    /// on through: with too little it stands there staggered, facing whoever did it. Never two turns running, and its leader's fall never
+    /// staggers all of a side in one round; a blow does whomever it's dealt.
+    /// </summary>
+    private Plan? Reels()
+    {
+        if (!Self.Engaged || Self.Fearless || Holding > 0)
+            return null;
+        // What's heavy to a rat is nothing to a troll, and less to a boss.
+        var heavy = Rules.Heavy * (0.5f + _s.Temper.Might) * (Self.Boss ? 1.5f : 1);
+        var (blow, fall) = (_blow.Share >= heavy ? Rules.Reel * _blow.Share : 0, _bereft >= 0 && _s.MayHold ? Rules.Reel * Rules.LeaderFelled : 0);
+        // And the strong stand on their strength when their heart is gone.
+        var stands = Math.Max(_resolve, 0.5f * _s.Temper.Might);
+        if (Asked(Math.Max(blow, fall) * (2.2f - 2 * _s.Temper.Might)) * (Self.Boss ? BossAsks : 1) <= stands || (Of(blow >= fall ? _blow.By : _bereft) ?? Nearest()) is not { } by)
+            return null;
+        return new Plan(PlanKind.Hold, by.Slot, Here, 0) { Reason = HeldReason.Reels, Looks = [by.At] };
     }
 
     private bool MayHold => _s.MayHold && !Self.Engaged && Holding < Rules.MostHeld;

@@ -639,12 +639,12 @@ public sealed class ValidationTests : IDisposable
         var set = PluginSet.Load([_temp.Add("mymod", null, ("ai.json", System.Text.Json.JsonSerializer.Serialize(new[]
         {
             With(0, null), With(1, new MindRules()),
-            With(2, new MindRules(Dull: 12, Clever: 12, Exposure: -1, Recovery: 1.5f, MostHeld: -1, Blur: float.NegativeZero)),
+            With(2, new MindRules(Dull: 12, Clever: 12, Exposure: -1, Recovery: 1.5f, MostHeld: -1, Blur: float.NegativeZero, Gathers: -0.1f, Heavy: -1, Reel: -1, Craft: -1)),
         }, PluginJson.Options)), ("patch.json", """[{ "patch": "mymod:ai/0", "mind": { "exposure": 2, "lines": { "shaken": "{name} snarls" } } }]"""))]);
         var patched = set.Get<AiRecord>(RecordId.Parse("mymod:ai/0")).Mind!;
         Assert.Equal(new MindRules(Exposure: 2, Lines: new MindLines(Shaken: "{name} snarls")), patched);
         Assert.Equal(new MindLines().Wary, patched.Says.Wary);
-        Assert.Equal(["mind.clever", "mind.exposure", "mind.mostHeld", "mind.recovery"],
+        Assert.Equal(["mind.clever", "mind.craft", "mind.exposure", "mind.gathers", "mind.heavy", "mind.mostHeld", "mind.recovery", "mind.reel"],
             set.ValidateHeld().Problems.Where(p => p.Path.StartsWith("mind", StringComparison.Ordinal)).Select(p => p.Path).Order(StringComparer.Ordinal));
         Assert.All(set.ValidateHeld().Problems.Where(p => p.Path.StartsWith("mind", StringComparison.Ordinal)), p => Assert.Equal("mymod:ai/2", p.Record.ToString()));
     }

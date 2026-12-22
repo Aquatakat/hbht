@@ -98,12 +98,18 @@ public sealed class BattleMindsTests(Na10Import fixture, ITestOutputHelper outpu
             _running[t.Who] = held ? _running.GetValueOrDefault(t.Who) + 1 : 0;
             if (_running[t.Who] > 2)
                 Broken.Add($"{t.Who.Sheet.Name} held back three turns running");
-            if (held && t.Who.Engaged)
+            var reels = t.Chosen.Reason == HeldReason.Reels;
+            if (reels && _running[t.Who] > 1)
+                Broken.Add($"{t.Who.Sheet.Name} reeled with its turn before held back too");
+            if (reels && !t.Who.Engaged)
+                Broken.Add($"{t.Who.Sheet.Name} reeled with nobody at it");
+            if (held && !reels && t.Who.Engaged)
                 Broken.Add($"{t.Who.Sheet.Name} held back at grips");
             if (!held)
                 return;
             _held.Add(t.Who);
-            if (battle.Combatants.Where(c => c.Hostile == t.Who.Hostile && !c.Gone && !c.Sheet.IsDead && c.Active).All(_held.Contains))
+            // The last of them may still be staggered by a blow, which is no choice.
+            if (!reels && battle.Combatants.Where(c => c.Hostile == t.Who.Hostile && !c.Gone && !c.Sheet.IsDead && c.Active).All(_held.Contains))
                 Broken.Add($"round {_round}: the whole side held back");
         }
 
@@ -129,7 +135,7 @@ public sealed class BattleMindsTests(Na10Import fixture, ITestOutputHelper outpu
         var set = Set;
         var save = SaveFile.Parse(SaveFile.Serialize(StorySaves.Game(set, 'A').Save()), set);
         var guards = new ConcurrentBag<(string Name, Guard Guard)>();
-        Parallel.ForEach(from mix in Mixes from arena in new[] { 3, 5, 9 } from policy in PartyPolicies.All.Keys select (mix, arena, policy), job =>
+        Parallel.ForEach(from mix in Mixes from arena in new[] { 3, 5, 9, 14 } from policy in PartyPolicies.All.Keys select (mix, arena, policy), job =>
         {
             var enemies = job.mix.Enemies.Select(e => new PartyEnemy(RecordId.Hex(RecordTypes.Entity, e), 1, 1)).ToList();
             var setup = new FightSetup(BattleSource.Wanderer, null, null, null, enemies, Battlefield.Chunk(job.arena), Ambush: false, CutScene: false, EncounterFlag: null,
@@ -177,9 +183,10 @@ public sealed class BattleMindsTests(Na10Import fixture, ITestOutputHelper outpu
         // Alaron and Sholeh with bows, all played by minds of their own: whoever they hit from afar comes at them, answers, or ends out of the
         // sight of the one who hit it.
         var (stood, shot) = (0, 0);
-        foreach (var arena in new[] { 3, 5, 9, 14, 17, 24 })
+        foreach (var (arena, enemies) in from arena in new[] { 3, 5, 9, 14, 17, 24 }
+                 from enemies in new int[][] { [0x21A, 0x21A, 0x21A, 0x21A, 0x215, 0x215], [0x215, 0x215, 0x215, 0x215, 0x215, 0x215], [0x27A, 0x27A, 0x21A, 0x21A] } select (arena, enemies))
         {
-            var built = InArena(Set, arena, Enemies(0x21A, 0x21A, 0x21A, 0x21A, 0x215, 0x215));
+            var built = InArena(Set, arena, Enemies(enemies));
             built.Battle.AiMode = BattleAi.Enhanced;
             foreach (var c in built.Battle.Combatants.Where(c => !c.Hostile).ToList())
             {
@@ -218,12 +225,37 @@ public sealed class BattleMindsTests(Na10Import fixture, ITestOutputHelper outpu
 
         void IBattleWatch.TurnEnding(Combatant c)
         {
-            if (_now is not { Chosen.Kind: PlanKind.Hold } || _now.Who != c || _shooter < 0 || battle.Slots[_shooter] is not { Sheet.IsDead: false } by)
+            // One staggered at grips stays where it is, whoever else can see it.
+            if (_now is not { Chosen: { Kind: PlanKind.Hold, Reason: not HeldReason.Reels } } || _now.Who != c || _shooter < 0 || battle.Slots[_shooter] is not { Sheet.IsDead: false } by)
                 return;
             static Vector3 Head(Combatant o) => o.Body.Sphere.Position with { Y = o.Body.Sphere.Position.Y - o.Body.ScaledRadius + o.Tall };
             if (battle.HasSight(Head(by), Head(c), by.Slot, c.Slot))
                 stood();
         }
+    }
+
+    [Fact]
+    public void NobodyBeyondItsTargetIsInAMindsWay()
+    {
+        // 1.0's line runs on past its ends, so a friend beyond the target stops a blow (docs/systems/combat-minds.md#traps).
+        var built = InArena(Set, 3, Enemies(0x21A, 0x21A, 0x215, 0x215));
+        var (battle, zone) = (built.Battle, Zone(built));
+        battle.AiMode = BattleAi.Enhanced;
+        foreach (var c in battle.Combatants.Where(c => !c.Hostile).ToList())
+            battle.PlayByAi(c);
+        for (var i = 0; i < 6000 && battle.Current is not { Hostile: true }; i++)
+            battle.Tick(zone);
+        var looker = Assert.IsType<Combatant>(battle.Current);
+        // Round whoever has nobody near, so it's them alone that stand past the line's end or in it.
+        var others = battle.Combatants.Where(c => c != looker && !c.Gone && c.Active).ToList();
+        var at = others.MaxBy(c => others.Where(o => o != c).Min(o => Vector3.Distance(o.Body.Sphere.Position, c.Body.Sphere.Position)))!.Body.Sphere.Position;
+        var around = Enumerable.Range(0, 16).Select(i => new Vector3(MathF.Cos(i * MathF.PI / 8), 0, MathF.Sin(i * MathF.PI / 8))).ToList();
+        bool Sees(float from, float to, Vector3 way) => battle.HasSight(at + from * way, at + to * way, looker.Slot, -1);
+
+        Assert.Contains(around, way => Sees(-4, -1.5f, way));
+        Assert.DoesNotContain(around, way => Sees(-1.5f, 1.5f, way));
+        battle.AiMode = BattleAi.Original;
+        Assert.DoesNotContain(around, way => Sees(-4, -1.5f, way));
     }
 
     [Fact]

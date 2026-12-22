@@ -92,6 +92,9 @@ public enum IdleReason
 
     /// <summary>By choice, waiting for a shot it dared.</summary>
     Bides,
+
+    /// <summary>Staggered at grips by a heavy blow or its leader's fall.</summary>
+    Reels,
 }
 
 /// <summary>One turn of an enemy's.</summary>
@@ -309,7 +312,7 @@ internal sealed class TurnRecorder : IBattleWatch
     private static readonly (TurnNote, IdleReason)[] Chosen =
     [
         (TurnNote.Shaken, IdleReason.Shaken), (TurnNote.Wary, IdleReason.Wary), (TurnNote.NoRoom, IdleReason.NoRoom), (TurnNote.Dithers, IdleReason.Dithers),
-        (TurnNote.Regroups, IdleReason.Regroups), (TurnNote.Bides, IdleReason.Bides), (TurnNote.Approached, IdleReason.OutOfReach),
+        (TurnNote.Regroups, IdleReason.Regroups), (TurnNote.Bides, IdleReason.Bides), (TurnNote.Reels, IdleReason.Reels), (TurnNote.Approached, IdleReason.OutOfReach),
     ];
 
     private static bool IsEnemy(Combatant c) => c.Hostile && !c.Party;

@@ -100,7 +100,7 @@ internal static class AiRules
             yield return ("clever", "The cleverest have more Intelligence than the dullest: clever is above dull.");
         foreach (var (name, number) in new[]
         {
-            ("resolve", mind.Resolve), ("resolvePerMorale", mind.ResolvePerMorale), ("exposure", mind.Exposure), ("unsteady", mind.Unsteady), ("crowd", mind.Crowd), ("spent", mind.Spent), ("hurt", mind.Hurt),
+            ("resolve", mind.Resolve), ("resolvePerMorale", mind.ResolvePerMorale), ("exposure", mind.Exposure), ("unsteady", mind.Unsteady), ("crowd", mind.Crowd), ("spent", mind.Spent), ("gathers", mind.Gathers), ("heavy", mind.Heavy), ("reel", mind.Reel), ("craft", mind.Craft), ("hurt", mind.Hurt),
             ("friendFelled", mind.FriendFelled), ("leaderFelled", mind.LeaderFelled), ("greatSpell", mind.GreatSpell), ("success", mind.Success),
             ("company", mind.Company), ("near", mind.Near), ("caution", mind.Caution), ("blur", mind.Blur), ("torn", mind.Torn),
         })

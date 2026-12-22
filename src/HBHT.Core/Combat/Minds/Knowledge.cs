@@ -90,13 +90,13 @@ public sealed class Knowledge
         {
             if (d.Target == me || d.Actor == me || temper.Clever || !_dull && d.SeenBy(me))
                 _known.Add(d);
-            // Someone falling beside it, or its leader, the dullest sees.
-            if (d.Turn > since && (d.Target == me || d.Actor == me || d.SeenBy(me) || d.FelledLeader || temper.Clever))
+            // Someone falling beside it, or its leader, the dullest sees. What it did itself, it did in that last turn.
+            if ((d.Turn > since || d.Turn == since && d.Actor == me) && (d.Target == me || d.Actor == me || d.SeenBy(me) || d.FelledLeader || temper.Clever))
                 News.Add(d);
         }
     }
 
-    /// <summary>What has been done since it last had a turn, that it saw or felt.</summary>
+    /// <summary>What has been done since it last had a turn, that it saw or felt, and what it did in that turn.</summary>
     public List<Deed> News { get; } = [];
 
     /// <summary>All it goes by, the oldest first.</summary>
@@ -157,6 +157,9 @@ public sealed class Knowledge
 
     /// <summary>Whether anyone has been seen to cast from a school at a side.</summary>
     public bool Seen(RecordId school, bool side) => _known.Any(d => d.School == school && d.Hostile && d.TargetSide == side);
+
+    /// <summary>How many times it has cast from a school at a foe.</summary>
+    public int OwnCasts(RecordId school, int slot) => _known.Count(d => d.Actor == _me && d.Hostile && d.Target == slot && d.School == school);
 
     /// <summary>How many times it has cast from a school at its own side.</summary>
     public int OwnCasts(RecordId school) => _known.Count(d => d.Actor == _me && !d.Hostile && d.School == school);
