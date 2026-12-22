@@ -108,9 +108,21 @@ The **Fields** page is a form for any record, made from its type (`RecordSchema`
 
 **How a record unfolds.** The outermost sections open first for as long as there's about a screenful, so a spell opens whole and a chunk as a list of what's in it. A folded row says in words what's in it (`ValueWords`), and for an op, an effect, a node or a map object what it does: *Set flag: Maren asked for her bow*.
 
+### How it's laid out
+
+A field has its name over it, and fields go across in columns, as many as there's room for: one in a side panel, two on a narrow page, and four at the most, about 1,330 pixels, as a longer line is hard to follow back. The rest of a wide window is left empty. `FormFlow` works out where each row goes, without Godot, from the rows and how wide their texts are.
+
+- **A field is as wide as what it holds.** A column is 220 to 320 wide and has two halves (`FormColumns`). A number, a tick or a choice of short words takes a half, so two numbers that belong together share a column, a link or a short text takes a column, and a long text two, in a box as tall as it needs. What has a whole column starts where one does, so boxes line up down the page. A text keeps its box and width until it's left.
+- **All there is to a field is by it.** Its buttons (set back, take out, more) follow its name; for an object, a list or an element they follow what its line says, and for a value in a list, its box. The bar that says it's changed is at its left, however far in it is. What's wrong is under it, and gives a number a column of room without a wider box.
+- **What holds others has a line to itself:** an object or a list, with its fields across under it, and each element of a list, as a list is read down. The fields with a value come before those that hold others (`FormRows`), so that it's plain which are whose. An object or a list with nothing in it is a field among the rest, with *+ Add*.
+- **Small numbers that go together** read as one: a small object's are across in one field, each named beside its box, a position's box says *x, y, z* by its name, and a character sheet's attributes and skills are columns of a name and a number, which names over them would only stretch.
+- **What a text is shows in its size and its brightness** (`EditorTheme`): a section's title 16 and white over a line, an object's or a list's title and values 14, a field's name 12 and greyer, dimmer still where it isn't set, and what there is to say 13.
+
+### What can be done
+
 - **Fields go by their meaning**, "Stop reach" for `stopReach`, from the JSON name (`FieldWords`). Hovering gives the description, the JSON path, what it is beneath the mod and which plugins set it. Descriptions are the records' doc comments with the asides that are for this project's readers (addresses, docs, command numbers) left out.
 - **An edit is a step** as a box is left, Enter is pressed or a list closes, named as a person would say it: *Set Stamina of Flames*. What can't be is refused under the field, with what was typed kept, in whichever tab, until it's put right or Escape puts back the record's. It goes with its element as the list changes or the element is renamed (`PathMoves`), as what's folded out does. Numbers whose commas may be decimal points are refused, *1,5* in a list or *1,5; 2,5* anywhere, and *1, 5*, *1,5,2* and *1,5* where there have to be two numbers aren't. Ctrl+Z with something typed takes that back, and otherwise the mod's last step. Anything the menus do first takes in what's being typed (`Workspace.CommitTyping`), and so does every gesture on the form (`FormView.Try`), which may move the element that's being typed in.
-- **What the mod changes** has a bar and a colour: amber for changed, green for added, red for taken out, faint for a section with a change in it. The arrow at the end sets it back, or a whole section. An element the mod takes out of a keyed list stays as a red row to put back. A field another installed mod sets after this one says so (`ModProject.Contested`).
+- **What the mod changes** has a bar and a colour: amber for changed, green for added, red for taken out, faint for a section with a change in it. The arrow by its name sets it back, or a whole section. An element the mod takes out of a keyed list stays as a red row to put back. A field another installed mod sets after this one says so (`ModProject.Contested`).
 - **Problems** are said under the field, from what checking found (`SessionCheck`) and what the form sees itself: a field there has to be, one the game doesn't know, and a link to nothing.
 - **The game's font has a plain keyboard's characters.** Curly quotes, dashes and the ellipsis become `'`, `"`, `-`, `--` and `...` as any text but a label is taken in (`GameText.Plain`). What's left that it has nothing for, an é say, the game leaves out, which is said under the field where the mod gave it, a label's aside. It's no problem to the loader, as the game refuses to start on those.
 - **Links** (`LinkEditor`) show the target's name, and its picture where it has one, and a click opens it. Typing on one, Enter or its arrow opens the picker, Delete clears it, and a record dropped from the list, another link or a tab is taken where its type fits.
@@ -119,13 +131,14 @@ The **Fields** page is a form for any record, made from its type (`RecordSchema`
 - **A new element of someone else's keyed list** is named in the mod's namespace for what it names or is (`sample:maren`), a skill's action as much as a map object, so that two mods' are two. A map set's spawn is found by a number alone, so it has the next one, which another mod's may have too. The mod's own records number theirs, or name them without the namespace. Whatever the mod added can be renamed, and only that in someone else's record (`RecordForm.CanRename`), while no other record names it: what names it in the same record follows.
 - **Ops** (`OpWords`) are picked by name and description from those that can run in that place (`OpPlaceAttribute`, `ScriptOp.Use`), and for a trigger, on its event. What an op can't be without, such as the flag, is asked for straight after, so it's made whole, and so is what's lacking in an object inside something new, as a tripwire's flag is (`RecordForm.LacksLink`). Changing the kind keeps the fields both have. A “Call Lua” (`LuaEditor`) asks which function it's to call, of any file there is, and one that's typed and isn't there is made with Ctrl+Enter, in a file named for the record ([Lua](#lua)); its file and its function open there. A trigger's events are `TriggerEvents`, which a test holds to the core's `GameEvents`, and its subject is narrowed to what the event is about.
 - **A new record** (Ctrl+Shift+N, the list's New…, or from a link) is named, and its ID made from the name until it's given another. It starts with only what it can't be without, or as a copy (Ctrl+Shift+D for the open record).
-- **Keys.** Tab goes from field to field and the arrows from row to row, sections among them, which Left and Right or Enter fold.
-
+- **Keys.** Tab goes from field to field as they're read, along a line and on to the next. Up and Down go to what's over or under (`FormFlow.Along`), sections among them, which Left and Right or Enter fold.
 - **Putting in order.** An element whose order means something has a handle at its left as the mouse is on it, to drag it by (`FormView.Drag`); Escape leaves it where it was.
 - **What's typed and refused** is the window's (`TypedFields`), as JSON not applied is, so closing a tab loses none of it. Leaving the mod with some asks first, names the field and goes back to it.
 - **An object made only to hold a field** that was typed in it goes with the last of them as they're cleared (`RecordForm.Set`). One that was made by itself, by Enter on it or its name, stays, empty, until it's taken out.
 
-**How it's put together.** All that it knows and does is in `HBHT.Plugins.Forms`, without Godot, which tests use and a command line can:
+### How it's put together
+
+All that it knows and does is in `HBHT.Plugins.Forms`, without Godot, which tests use and a command line can:
 
 | Class | Is |
 | --- | --- |
@@ -136,6 +149,7 @@ The **Fields** page is a form for any record, made from its type (`RecordSchema`
 | `FormEdits` | Each gesture on a record's JSON, and what something new starts with |
 | `RecordForm` | A record, or a part of one, over a session: its fields, marks and problems, and each gesture as a step |
 | `FormRows` | Which rows it has: what's unfolded, what isn't set, the search |
+| `FormFlow` | Where each row goes at a width ([above](#how-its-laid-out)), given how wide texts are (`IFormRuler`) |
 | `FormLayout` | Where a page of its own puts a record's fields ([below](#pages-of-their-own)) |
 | `GameText` | Text in the characters the game's font has, and what it hasn't |
 | `ScriptGraph`, `ScriptLayout`, `ScriptEdits`, `ScriptForm`, `ScriptText`, `ScriptNotes` | A script as cards, where they go, each gesture on them and as a step, a text as it's typed, and what won't play as it may be meant to ([below](#conversations)) |
@@ -143,7 +157,7 @@ The **Fields** page is a form for any record, made from its type (`RecordSchema`
 | `EntityTies` | What hangs on an entity in other records, and making them a shop |
 | `FieldWords`, `ValueWords`, `OpWords`, `RecordNames`, `Vocabulary` | What fields, values, ops and records are called |
 
-`FormView` draws the rows, `FormRowView` one of them, and `FieldEditors.cs` has what each kind of value is changed by. A form has thousands of rows at most and makes only those in sight, each kept by its path from one showing to the next, which is how the focus, the caret and what's typed outlast any edit. A text's box is of one line or of several by its length, and changes only once it's left (`FormView.IsLongInUse`). So a row's height is worked out before it's made (`FormRowView.HeightOf`), and Tab is the form's own.
+`FormView` draws the rows, `FormRowView` one of them, and `FieldEditors.cs` has what each kind of value is changed by. A form has thousands of rows at most and makes only those in sight, each kept by its path from one showing to the next, which is how the focus, the caret and what's typed outlast any edit. So where a row goes is worked out before it's made (`FormFlow`), and Tab is the form's own.
 
 How long it takes, with a debug build: showing I08 again, with its 472 objects unfolded, 15 ms; opening it 30 ms, and the combat record or the longest script, 244 nodes, under 120 ms with the tab. An edit to I08 takes 190 to 270 ms, nearly all of it the writer's and the game's, and to the others 80 to 110.
 
@@ -363,7 +377,7 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 
 `tools/godot.ps1 --path src/HBHT --edit --record aidyn:mapset/0 --tab preview --screenshot out/shot.png` opens a record, saves the window and quits. It gives up after a minute, so a hang can't block a script. `Editor` parses the options and takes the screenshot with the views' `CommandLine`, as the runtime does.
 
-- **The page:** `--mod <id>` opens that mod, `--record <id>` (a Lua file by its entry's, `sample:lua/bounty.lua`), `--tab preview|fields|json|used-by|atlas`, or `changes|problems|mod` for a panel, `--data <plugins folder>`. A screenshot waits until everything has been checked and the atlas made.
+- **The page:** `--mod <id>` opens that mod, `--record <id>` (a Lua file by its entry's, `sample:lua/bounty.lua`), `--tab preview|fields|json|used-by|atlas`, or `changes|problems|mod` for a panel, `--field effects[0]` goes to a field on that page, `--data <plugins folder>`. A screenshot waits until everything has been checked and the atlas made.
 - **A sheet:** `--sheet <ids>`, with commas between, and `--screenshot` saves the pictures of those scenes, actors, images and textures.
 - **The import page**, with no current import, under `--edit` or as the game's first run (without `--edit`, ending with Play): `--rom <path>`, `--keep-mushroom 1`, `--keep-seams 1` and `--import 1` fill it in and press Import (in development, after `--`: the Godot editor's binary takes `--import` as its own, imports the project and quits, and PowerShell drops the `--` on the way through `tools/godot.ps1`, so start the binary itself, `tools/godot.ps1 -ExePath`), and a screenshot waits for the import, giving up after 15 minutes rather than one. Without `--import`, `--screenshot` saves the page as it opens, after `--wait <seconds>` if given (the edits notice for `--rom` comes a moment after).
 - **The game:** `--checkpoint <state>` or `--save <save>` loads that game; `--play <moves>` plays a script that many moves, taking first choices, with its conversation box.

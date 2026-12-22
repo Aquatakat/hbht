@@ -142,9 +142,9 @@ internal sealed partial class ModTool
               mod play aidyn:mapobject/0/I08/sample:maren --set sample:flag/returned
               mod play I08 17,77 --picture camp.png
             """, (t, a) => t.Play(a)),
-        new("picture", "<id or place> <file.png> [--tab preview] [--size 1600x900] [--window]", "a picture of a record as the editor shows it, or of a place on the map",
+        new("picture", "<id or place> <file.png> [--tab preview] [--field effects[0]] [--size 1600x900] [--window]", "a picture of a record as the editor shows it, or of a place on the map",
             """
-            The editor draws it, out of sight, in some seconds. --tab is preview, fields, json, used-by or atlas. --size is the editor's window's, of which the page is the most part, and --window
+            The editor draws it, out of sight, in some seconds. --tab is preview, fields, json, used-by or atlas, and --field goes to a field there, folded out. --size is the editor's window's, of which the page is the most part, and --window
             has all of it in.
               mod picture sample:item/marens_bow bow.png
               mod picture "I08 17,77" camp.png

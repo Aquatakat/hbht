@@ -45,8 +45,6 @@ public sealed class LuaEditor : FieldEditor
     /// <summary>What takes the focus.</summary>
     public Button Name => _name;
 
-    public override (float Least, float Most) Width => (110, 320);
-
     private bool IsFile => Field.Name == "file";
 
     private string Text => Field.Value?.ToString() ?? "";

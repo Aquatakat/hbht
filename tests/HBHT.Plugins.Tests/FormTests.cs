@@ -443,13 +443,13 @@ public sealed class FormTests : IDisposable
 
     private static string Shape(IEnumerable<FormRow> rows) => string.Join(' ', rows.Select(r => $"{new string('.', r.Depth)}{(r.Kind is FormRowKind.Value ? "" : r.Kind + ":")}{(r.Kind == FormRowKind.Unset ? string.Join(',', r.Parts.Select(p => p.Name)) : r.Field.Name)}"));
 
-    /// <summary>A section shows what's set and what there must be, with the rest by name at its end; a field that's had a row keeps it.</summary>
+    /// <summary>A section shows what's set and what there must be, its objects and lists after its other fields, with the rest by name at its end; a field that's had a row keeps it.</summary>
     [Fact]
     public void WhatIsntSetIsNamedAtTheEnd()
     {
         var form = Form("aidyn:spell/0x0303");
         var rows = new FormRows(form);
-        Assert.Equal("name school stamina Nest:targeting special Nest:effects Unset:wizard,range,reagent,trainingCost,icon,description,order,duration,aspect,resisted,notResistedBy,filter,appeal,presentation,strike,needsAspect,byPartOfDay",
+        Assert.Equal("name school stamina special Nest:targeting Nest:effects Unset:wizard,range,reagent,trainingCost,icon,description,order,duration,aspect,resisted,appeal,strike,needsAspect,notResistedBy,filter,presentation,byPartOfDay",
             Shape(rows.Build()));
         form.Set(Path(form, "stamina"), null);
         Assert.Contains(" stamina ", Shape(rows.Build()), StringComparison.Ordinal);
@@ -460,7 +460,7 @@ public sealed class FormTests : IDisposable
         // A section with few fields shows them all, one small enough in a row.
         rows.ShowsAll = false;
         rows.Open(Path(form, "targeting"));
-        Assert.Contains("Nest:targeting .kind .targets .placed .blast .Compact:radius .reachesAnyDistance special range ", Shape(rows.Build()), StringComparison.Ordinal);
+        Assert.Contains("special range Nest:targeting .kind .targets .placed .blast .Compact:radius .reachesAnyDistance Nest:effects ", Shape(rows.Build()), StringComparison.Ordinal);
     }
 
     [Fact]

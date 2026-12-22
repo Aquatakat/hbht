@@ -47,6 +47,9 @@ public sealed record FormRow(FormRowKind Kind, FormField Field, int Depth, IRead
     /// <summary>Whether it's a field itself, rather than something about one or the end of one.</summary>
     public bool IsField => Kind is FormRowKind.Value or FormRowKind.Compact or FormRowKind.Nest;
 
+    /// <summary>Whether it's an element of a list, whole.</summary>
+    public bool IsElement => IsField && Field.Path.IsElement;
+
     /// <summary>The column of a page it's in, or null for the whole width.</summary>
     public FormColumn? In { get; init; }
 
@@ -57,6 +60,7 @@ public sealed record FormRow(FormRowKind Kind, FormField Field, int Depth, IRead
 /// <summary>
 /// Which rows a form has: what's folded out, and of the many fields a record could set and doesn't, which are in sight (docs/systems/editor.md#the-form). A section shows what's set and what there must
 /// be, and the rest by name at its end, unless it has only a few fields, when all have rows. A field that's had a row keeps it while the form shows the record, so that clearing one moves nothing.
+/// The fields with a value come first, in their order, and after them the objects and lists, so that the ones go across in columns together and it's plain what each of the others holds.
 /// </summary>
 public sealed class FormRows(RecordForm form)
 {
@@ -199,7 +203,7 @@ public sealed class FormRows(RecordForm form)
         if (holder.Type!.Kinds.Count > 0)
             rows.Add(new FormRow(FormRowKind.Kind, holder, depth, None));
         // The record's ID is in its tab's line, and can't be changed.
-        var fields = form.In(holder).Where(f => f.Type?.Kind != FieldKind.Id && !(depth == 0 && Without?.Invoke(f) == true)).ToList();
+        var fields = NestsLast(form.In(holder).Where(f => f.Type?.Kind != FieldKind.Id && !(depth == 0 && Without?.Invoke(f) == true))).ToList();
         var all = ShowsAll || fields.Count <= Few && form.WhyNot is null;
         var rest = new List<FormField>();
         foreach (var field in fields)
@@ -213,6 +217,8 @@ public sealed class FormRows(RecordForm form)
         if (rest.Count > 0 && form.WhyNot is null)
             rows.Add(new FormRow(FormRowKind.Unset, holder, depth, rest));
     }
+
+    private static IEnumerable<FormField> NestsLast(IEnumerable<FormField> fields) => fields.OrderBy(f => f.Type is { IsNest: true } type && !IsCompact(type));
 
     /// <summary>Whether a field has a row where those that aren't set don't.</summary>
     private bool HasRow(FormField field) => field.IsSet || field.IsRequired || _shown.Contains(field.Path.Text) || form.Mark(field.Path) is not null || form.ProblemsAt(field.Path).Count > 0;
@@ -295,7 +301,7 @@ public sealed class FormRows(RecordForm form)
                 rows.AddRange(section.Columns.Length == 1 && column.Most == int.MaxValue ? inside : inside.Select(r => r with { In = column }));
             }
         }
-        var rest = Unclaimed(root, claimed);
+        var rest = NestsLast(Unclaimed(root, claimed)).ToList();
         if (!rest.Any(f => f.IsSet || form.WhyNot is null) || !Titled(layout.Rest, true, root, rest, rows))
             return;
         foreach (var field in rest.Where(f => ShowsAll || HasRow(f)))
@@ -340,7 +346,7 @@ public sealed class FormRows(RecordForm form)
             switch (part.Show)
             {
                 case PartShow.Inside when field.Type!.Kind == FieldKind.Object:
-                    foreach (var inside in form.In(field).Where(f => !claimed.Contains(f.Path.Text)))
+                    foreach (var inside in NestsLast(form.In(field).Where(f => !claimed.Contains(f.Path.Text))))
                         Or(inside);
                     break;
                 case PartShow.Inside:

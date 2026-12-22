@@ -112,6 +112,8 @@ public partial class Editor : Control
         }
         if (args.TryGetValue("record", out var record))
             await _main.OpenAsync(RecordId.Parse(record));
+        if (args.TryGetValue("field", out var field))
+            _main.Workspace.Active?.Page?.PointAt(field);
         if (args.TryGetValue("play", out var moves))
             _main.PlayScript(int.Parse(moves, CultureInfo.InvariantCulture));
         if (args.GetValueOrDefault("roll") == "1")
