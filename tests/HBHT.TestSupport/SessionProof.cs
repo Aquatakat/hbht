@@ -22,13 +22,11 @@ public static class SessionProof
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllBytes(path, text);
         }
-        // Its assets are only ever the folder's.
-        var assets = Path.Combine(mod.Directory, "assets");
-        foreach (var asset in Directory.Exists(assets) ? Directory.EnumerateFiles(assets, "*", SearchOption.AllDirectories) : [])
+        foreach (var (file, asset) in mod.Assets!)
         {
-            var path = Path.Combine(directory, "assets", Path.GetRelativePath(assets, asset));
+            var path = Path.Combine(directory, file);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.Copy(asset, path);
+            File.Copy(asset.Path, path);
         }
         return directory;
     }
@@ -52,6 +50,10 @@ public static class SessionProof
                 Assert.Equal(saved.Setters(id, path), held.Setters(id, path));
         }
         Assert.Equal(Conflicts(saved), Conflicts(held));
+        Assert.Equal(Assets(saved), Assets(held));
+
+        static IEnumerable<string> Assets(PluginSet set) =>
+            set.Assets().OrderBy(a => a.Id.ToString(), StringComparer.Ordinal).Select(a => $"{a.Id} {a.Extension} {a.Plugin} {new FileInfo(a.Path).Length}");
 
         static IEnumerable<string> Sources(PluginSet set, RecordId id) =>
             set.Sources(id).Select(s => $"{s.Plugin.Manifest.Id} {s.File} {s.Index} {s.IsPatch} {string.Join(' ', s.Paths)}");

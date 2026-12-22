@@ -1,4 +1,5 @@
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Editing;
 using Godot;
 
@@ -13,7 +14,7 @@ public partial class ModBar : HBoxContainer
     /// <summary>What a menu's line does.</summary>
     public enum Command
     {
-        New, Open, Save, Close, NewLua, Folder, Import, Undo, Redo, NewRecord, CopyRecord, Remove,
+        New, Open, Save, Close, NewLua, Folder, Import, Undo, Redo, NewRecord, CopyRecord, BringIn, ReplaceFile, Remove,
         Find, Back, Forward, CloseTab, NextTab, PreviousTab, SplitRight, SplitDown, NextGroup, TearOff, Changes, Problems, Details,
         Play, PlayAgain, PlayNewGame, StopPlaying, GameSaid,
         /// <summary>The first of a tab's pages (<see cref="PageSlot.All"/>), the others after it.</summary>
@@ -54,6 +55,8 @@ public partial class ModBar : HBoxContainer
         edit.AddSeparator();
         Add(edit, "New record…", Command.NewRecord, Ctrl | Shift | (KeyModifierMask)Key.N);
         Add(edit, "Copy this record…", Command.CopyRecord, Ctrl | Shift | (KeyModifierMask)Key.D);
+        Add(edit, "Bring in pictures and models…", Command.BringIn, Ctrl | Shift | (KeyModifierMask)Key.I);
+        Add(edit, "Put a file in this one's place…", Command.ReplaceFile);
         Add(edit, "Remove", Command.Remove);
         edit.AddSeparator();
         Add(edit, "Find in the list", Command.Find, Ctrl | (KeyModifierMask)Key.F);
@@ -158,7 +161,8 @@ public partial class ModBar : HBoxContainer
     /// <param name="hasTab">Whether there's a tab to do things to.</param>
     /// <param name="lua">How many mistakes there are in the mod's Lua besides.</param>
     /// <param name="notes">How many things in it are worth a look.</param>
-    public void Show(ModSession? session, string? remove, string? copy, bool hasTab, int lua = 0, int notes = 0)
+    /// <param name="takesFile">Whether what's open is a picture or a model, which another file can be put in place of.</param>
+    public void Show(ModSession? session, string? remove, string? copy, bool hasTab, int lua = 0, int notes = 0, bool takesFile = false)
     {
         var mod = session?.Mod;
         var unsaved = session?.HasUnsaved == true;
@@ -172,6 +176,8 @@ public partial class ModBar : HBoxContainer
         Set(_edit, Command.Redo, mod?.Redoable is { } redo ? $"Redo: {redo}" : "Redo", mod?.Redoable is not null);
         Set(_edit, Command.NewRecord, "New record…", mod is not null);
         Set(_edit, Command.CopyRecord, copy ?? "Copy this record…", copy is not null);
+        Set(_edit, Command.BringIn, null, mod is not null);
+        Set(_edit, Command.ReplaceFile, null, mod is not null && takesFile);
         Set(_edit, Command.Remove, remove ?? "Remove", remove is not null);
         foreach (var command in new[] { Command.CloseTab, Command.NextTab, Command.PreviousTab, Command.SplitRight, Command.SplitDown, Command.NextGroup, Command.TearOff }
                      .Concat(Enumerable.Range(0, PageSlot.All.Count).Select(i => Command.Page + i)))
@@ -187,7 +193,11 @@ public partial class ModBar : HBoxContainer
         var changed = session?.Touched.Count ?? 0;
         _changes.Visible = mod is not null;
         var files = session?.Touched.Count(r => r.Type == RecordTypes.Lua) ?? 0;
-        _changes.Text = $"{changed - files:N0} {(changed - files == 1 ? "record" : "records")}{(files == 0 ? "" : files == 1 ? " and a Lua file" : $" and {files:N0} Lua files")} changed";
+        var art = session?.Touched.Count(r => AssetCheck.ExtensionOf(r.Type) is not null) ?? 0;
+        var records = changed - files - art;
+        string[] parts = [$"{records:N0} {(records == 1 ? "record" : "records")}", .. files == 0 ? [] : new[] { files == 1 ? "a Lua file" : $"{files:N0} Lua files" },
+            .. art == 0 ? [] : new[] { art == 1 ? "an asset" : $"{art:N0} assets" }];
+        _changes.Text = $"{(parts.Length == 1 ? parts[0] : $"{string.Join(", ", parts[..^1])} and {parts[^1]}")} changed";
         var inLua = lua == 0 ? "" : $"{lua:N0} {(lua == 1 ? "mistake" : "mistakes")} in Lua";
         _check.Text = session is null ? "" : lua == 0 ? session.Check.ToString() : session.Check.IsClean ? inLua : $"{session.Check}, {inLua}";
         if (notes > 0)

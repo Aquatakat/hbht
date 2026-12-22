@@ -23,7 +23,8 @@ public static class GlbFile
     /// Loads the binary as Godot's glTF import does, then replaces its materials with
     /// <see cref="N64Material"/>'s. Null, with the reason in <paramref name="error"/>, if Godot can't.
     /// </summary>
-    public static Node3D? Load(GlbScene glb, out Error error)
+    /// <param name="textures">What mods have in place of the base game's textures (<see cref="HBHT.Plugins.PluginSet.ReplacedTextures"/>).</param>
+    public static Node3D? Load(GlbScene glb, ReplacedTextures textures, out Error error)
     {
         var document = new GltfDocument();
         // The materials' own images are made with them (N64Material.Apply).
@@ -40,7 +41,7 @@ public static class GlbFile
             error = Error.Failed;
             return null;
         }
-        N64Material.Apply(glb.Reader, state, scene);
+        N64Material.Apply(glb.Reader, textures, state, scene);
         return scene;
     }
 

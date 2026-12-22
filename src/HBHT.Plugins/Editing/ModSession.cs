@@ -155,8 +155,8 @@ public sealed class ModSession
     /// <summary>Everything the mod says, saved or not, against what's beneath it, record by record (<see cref="ModChanges"/>). Empty with no mod open.</summary>
     public IReadOnlyList<RecordChange> Changes => [.. Touched.OrderBy(id => id, PluginCatalog.InOrder).Select(ChangeTo).OfType<RecordChange>()];
 
-    /// <summary>The records the mod says anything of, its own and others', and its Lua files, in no order.</summary>
-    public IReadOnlyCollection<RecordId> Touched => Mod is null ? [] : [.. Plugins.Touched, .. Plugins.Lua.All.Where(f => f.Plugin == Mod.Id).Select(f => f.Id)];
+    /// <summary>The records the mod says anything of, its own and others', its Lua files and its assets, in no order.</summary>
+    public IReadOnlyCollection<RecordId> Touched => Mod is null ? [] : [.. Plugins.Touched, .. Plugins.Lua.All.Where(f => f.Plugin == Mod.Id).Select(f => f.Id), .. Plugins.LastAssetIds];
 
     /// <summary>What the mod makes of a record, or null for one it says nothing of. Its values are the plugins' own: read them, don't change them.</summary>
     public RecordChange? ChangeTo(RecordId id)
@@ -164,6 +164,8 @@ public sealed class ModSession
         // A mod's Lua is all its own: nothing can say anything of another's.
         if (id.Type == RecordTypes.Lua)
             return id.Namespace == Mod?.Id && Catalog.Peek(id) is not null ? new RecordChange(id, ChangeKind.Added, []) : null;
+        if (IsAsset(id))
+            return Mod is not null && Plugins.LastAssetIds.Contains(id) ? new RecordChange(id, id.Namespace == Mod.Id ? ChangeKind.Added : ChangeKind.Changed, []) : null;
         if (Mod is not { } mod || !Plugins.Sources(id).Any(s => s.Plugin.Manifest.Id == mod.Id) || Plugins.GetJson(id) is not { } now)
             return null;
         if (!_changes.TryGetValue(id, out var change))
@@ -266,14 +268,16 @@ public sealed class ModSession
     private static string Outside(IReadOnlyList<RecordId> records, PluginCatalog was, PluginCatalog now, IReadOnlyCollection<string> files)
     {
         const int Most = 4;
-        var parts = records.GroupBy(r => (r.Type, IsThere: r.Type == RecordTypes.Lua ? now.Find(r) is not null : now.Plugins.Contains(r)))
+        var parts = records.GroupBy(r => (r.Type, IsThere: r.Type == RecordTypes.Lua || IsAsset(r) ? now.Find(r) is not null : now.Plugins.Contains(r)))
             .Select(t => (t.Count() > 1 ? $"{t.Count()} {Forms.FieldWords.Many(Forms.FieldWords.TypeName(t.Key.Type))}" : Forms.RecordNames.Of(t.Key.IsThere ? now : was, t.First()))
                 + (t.Key.IsThere ? "" : " taken out"))
-            .Concat(files.Where(f => !ModPaths.IsRecords(f) && !IsLua(f)).Order(StringComparer.Ordinal)).ToList();
+            .Concat(files.Where(f => !ModPaths.IsRecords(f) && !IsLua(f) && !ModPaths.IsAsset(f)).Order(StringComparer.Ordinal)).ToList();
         if (parts.Count == 0)
             parts = [.. files.Order(StringComparer.Ordinal)];
         return $"{ModProject.Outside}: {string.Join(", ", parts.Take(parts.Count > Most ? Most - 1 : Most))}{(parts.Count > Most ? $" and {parts.Count - Most + 1} more" : "")}";
     }
+
+    private static bool IsAsset(RecordId id) => RecordTypes.ClassOf(id.Type) is null && id.Type is not (RecordTypes.MapObject or RecordTypes.Lua);
 
     private static bool IsLua(string file) => file.StartsWith(LuaFiles.Folder + "/", StringComparison.Ordinal) && LuaFiles.IsPath(file[(LuaFiles.Folder.Length + 1)..]);
 
@@ -284,7 +288,7 @@ public sealed class ModSession
     private Func<SessionChange> Follow(ModProject mod, SessionEvent why, string? what, IReadOnlyCollection<string>? read)
     {
         var plugins = mod.Beneath.With(mod.Snapshot());
-        var written = SameFiles(plugins.Plugins[^1].Files!, Plugins.Plugins[^1].Files!);
+        var written = SameFiles(plugins.Plugins[^1], Plugins.Plugins[^1]);
         if (plugins.Since(Plugins) is not { } change)
         {
             // Over other plugins than it was, so nothing that was worked out stands.
@@ -299,7 +303,7 @@ public sealed class ModSession
                 return Tell(new SessionChange(why, what, [], Assets: true, Everything: true));
             };
         }
-        var assets = change.Named.Any(n => RecordTypes.ClassOf(n.Type) is null && n.Type != RecordTypes.MapObject);
+        var assets = change.Named.Any(IsAsset);
         var nothing = change.Records.Count == 0 && change.Named.Count == 0 && change.Lua.Count == 0;
         if (nothing && written)
             return () => new SessionChange(why, what, []);
@@ -308,7 +312,7 @@ public sealed class ModSession
         var checks = _checks.CarryTo(plugins, change, out var affected);
         // The mod's own records first. Where an edit affects very many others, as one to the battle rules might, they're left for later.
         checks.Check([.. affected.OrderBy(id => change.Records.Contains(id) ? 0 : 1).Take(change.Records.Count + MostAtOnce)]);
-        var records = change.Records.Concat(change.LuaFiles).OrderBy(id => id, PluginCatalog.InOrder).ToList();
+        var records = change.Records.Concat(change.LuaFiles).Concat(change.Named.Where(IsAsset)).Distinct().OrderBy(id => id, PluginCatalog.InOrder).ToList();
         Name(records, catalog);
         return () =>
         {
@@ -332,8 +336,11 @@ public sealed class ModSession
         }
     }
 
-    private static bool SameFiles(IReadOnlyDictionary<string, byte[]> a, IReadOnlyDictionary<string, byte[]> b) =>
-        a.Count == b.Count && a.All(f => b.TryGetValue(f.Key, out var other) && f.Value.AsSpan().SequenceEqual(other));
+    private static bool SameFiles(Plugin a, Plugin b) =>
+        Same(a.Files!, b.Files!, (x, y) => ReferenceEquals(x, y) || x.AsSpan().SequenceEqual(y)) && Same(a.Assets!, b.Assets!, (x, y) => x.Hash == y.Hash);
+
+    private static bool Same<T>(IReadOnlyDictionary<string, T> a, IReadOnlyDictionary<string, T> b, Func<T, T, bool> same) =>
+        a.Count == b.Count && a.All(f => b.TryGetValue(f.Key, out var other) && same(f.Value, other));
 
     private SessionChange Tell(SessionChange change)
     {
@@ -437,7 +444,7 @@ public sealed class ModSession
         if (id.Namespace != Open().Id)
             throw new ModEditException($"A new record of the mod's is in its namespace, {Open().Id}.");
         if (RecordTypes.ClassOf(id.Type) is not { } type)
-            throw new ModEditException($"{id} names an asset, which is a file rather than a record.");
+            throw new ModEditException($"{id} names an asset, which is a file: bring one in.");
         JsonObject json;
         if (from is { } original)
         {
@@ -490,11 +497,16 @@ public sealed class ModSession
     }
 
     /// <summary>Takes a record of the mod's out, or the mod's changes to another's, as one step.</summary>
-    public SessionChange Remove(RecordId id) => Edit(id.Namespace == Open().Id ? $"Remove {NameOf(id)}" : $"Take out the changes to {NameOf(id)}", mod =>
+    public SessionChange Remove(RecordId id) => Edit(id.Namespace == Open().Id ? $"Remove {NameOf(id)}" : IsAsset(id) ? $"Take out the file for {id}" : $"Take out the changes to {NameOf(id)}", mod =>
     {
         if (id.Type == RecordTypes.Lua && id.Namespace == mod.Id)
         {
             mod.SetLua(id.Key, null);
+            return;
+        }
+        if (IsAsset(id))
+        {
+            mod.SetAsset(id, null);
             return;
         }
         if (!mod.Remove(id))

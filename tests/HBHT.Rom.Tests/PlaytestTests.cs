@@ -50,6 +50,27 @@ public sealed class PlaytestTests(Na10Import import) : IDisposable
 
     private static Dictionary<string, byte[]> FilesOf(string folder) => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).ToDictionary(f => f, File.ReadAllBytes);
 
+    /// <summary>A picture that's been brought in is in the game that's tried, saved or not.</summary>
+    [Fact]
+    public void ThePicturesInItAreTheOnesBeingEdited()
+    {
+        var session = Sample();
+        var (hat, icon) = (RecordId.Parse("sample:image/hat"), RecordId.Parse("aidyn:image/0x0108"));
+        session.Edit("Bring in a hat", m => { m.SetAsset(hat, TestArt.Png(20, 20)); m.SetAsset(icon, TestArt.Png(30, 30)); });
+        var made = PlaytestFolder.Make(session.Plugins, "The mod", PlaytestStart.Of(session.Plugins, GameState.NewGame(session.Plugins).Save()).Save, SettingsFile(new Settings()));
+        try
+        {
+            var played = PlaytestFolder.At(made.Path)!.LoadPlugins();
+            Assert.Equal(TestArt.Png(20, 20), File.ReadAllBytes(played.FindAsset(hat, "png")!));
+            Assert.Equal(TestArt.Png(30, 30), File.ReadAllBytes(played.FindAsset(icon, "png")!));
+            Assert.False(Directory.Exists(Path.Combine(_temp.Root, "sample", "assets", "sample")));
+        }
+        finally
+        {
+            Directory.Delete(made.Path, recursive: true);
+        }
+    }
+
     // ---- What it's handed ------------------------------------------------------------------------------------------------
 
     /// <summary>The game plays the mod as it's being edited, over what it needs and nothing else that's installed, and nothing that was there is touched.</summary>

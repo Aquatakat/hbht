@@ -163,6 +163,8 @@ public sealed class ModSessionFuzzTests : IDisposable
         "aidyn:mapobject/0/I09/mm:a", "mm:mapobject/isle/0", "mm:mapobject/rock/0", "mm:scene/a", "aidyn:scene/0x0001", "aidyn:element/5",
     ];
 
+    private static readonly byte[][] Huts = [TestArt.Hut(), TestArt.Hut(image: TestArt.Png(4, 4))];
+
     private static string Any(Random random) => random.Next(3) switch { 0 => Pick(random, Bases), 1 => Pick(random, Owns), _ => Pick(random, Others) };
 
     private static T Pick<T>(Random random, IReadOnlyList<T> from) => from[random.Next(from.Count)];
@@ -170,8 +172,12 @@ public sealed class ModSessionFuzzTests : IDisposable
     private static string Step(ModSession session, Random random)
     {
         var mod = session.Mod!;
-        switch (random.Next(16))
+        switch (random.Next(17))
         {
+            case 16:
+                var (asset, model) = (RecordId.Parse(Pick(random, ["mm:scene/a", "aidyn:scene/0x0001"])), random.Next(4) == 0 ? null : Pick(random, Huts));
+                session.Edit("model", m => m.SetAsset(asset, model));
+                return $"model {asset} {model?.Length}";
             case 0:
                 return $"undo {session.Undo()?.What}";
             case 1:
@@ -346,7 +352,7 @@ public sealed class ModSessionFuzzTests : IDisposable
                 break;
             case 4:
                 Directory.CreateDirectory(Path.GetDirectoryName(asset)!);
-                File.WriteAllText(asset, "");
+                File.WriteAllBytes(asset, random.Next(3) == 0 ? [] : Pick(random, Huts));
                 said = "an asset";
                 break;
             default:

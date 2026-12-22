@@ -10,7 +10,13 @@ public static class PngHeader
     {
         Span<byte> header = stackalloc byte[24];
         using var file = File.OpenRead(path);
-        if (file.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) < header.Length || header[12..16].SequenceCompareTo("IHDR"u8) != 0)
+        return file.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) < header.Length ? null : Size(header);
+    }
+
+    /// <summary>As <see cref="Size(string)"/>, of a PNG's bytes, or of its first 24.</summary>
+    public static (int Width, int Height)? Size(ReadOnlySpan<byte> header)
+    {
+        if (header.Length < 24 || header[12..16].SequenceCompareTo("IHDR"u8) != 0)
             return null;
         return (BinaryPrimitives.ReadInt32BigEndian(header[16..]), BinaryPrimitives.ReadInt32BigEndian(header[20..]));
     }

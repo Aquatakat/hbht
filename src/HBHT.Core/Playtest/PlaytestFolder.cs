@@ -26,7 +26,8 @@ public sealed class PlaytestFolder
 
     /// <param name="Folder">The plugin's own, with its assets.</param>
     /// <param name="Files">The folder in this one with its text files as they're being edited, or null for those in its own.</param>
-    private sealed record Listed(string Folder, string? Files = null);
+    /// <param name="Assets">With those, where each of its asset files is, by its name (<see cref="Plugin.Assets"/>).</param>
+    private sealed record Listed(string Folder, string? Files = null, IReadOnlyDictionary<string, PluginAsset>? Assets = null);
 
     private PlaytestFolder(string path, Contents contents) => (Path, _contents) = (path, contents);
 
@@ -68,7 +69,7 @@ public sealed class PlaytestFolder
                     Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)!);
                     File.WriteAllBytes(file, text);
                 }
-                listed.Add(new Listed(System.IO.Path.GetFullPath(plugin.Directory), files));
+                listed.Add(new Listed(System.IO.Path.GetFullPath(plugin.Directory), files, plugin.Assets));
             }
             var folder = new PlaytestFolder(path, new Contents(Environment.ProcessId, name, listed));
             File.WriteAllText(System.IO.Path.Combine(path, FileName), JsonSerializer.Serialize(folder._contents, PluginJson.Options));
@@ -99,7 +100,7 @@ public sealed class PlaytestFolder
 
     /// <summary>The plugins to play, checked as the installed ones are (<see cref="PluginSet.LoadInstalledChecked"/>): these alone, whatever else is installed.</summary>
     public PluginSet LoadPlugins() => PluginSet.LoadChecked([.. _contents.Plugins.Select(p => p.Files is null ? Plugin.Open(p.Folder)
-        : Plugin.Open(System.IO.Path.Combine(Path, p.Files)) with { Directory = p.Folder, Files = FilesIn(System.IO.Path.Combine(Path, p.Files)) })]);
+        : Plugin.Open(System.IO.Path.Combine(Path, p.Files)) with { Directory = p.Folder, Files = FilesIn(System.IO.Path.Combine(Path, p.Files)), Assets = p.Assets })]);
 
     private static Dictionary<string, byte[]> FilesIn(string folder) => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
         .ToDictionary(f => System.IO.Path.GetRelativePath(folder, f).Replace(System.IO.Path.DirectorySeparatorChar, '/'), File.ReadAllBytes, StringComparer.OrdinalIgnoreCase);

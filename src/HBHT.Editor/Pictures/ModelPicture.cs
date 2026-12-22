@@ -20,7 +20,8 @@ namespace HBHT.Editor;
 /// <param name="IsSomeone">Whether it's an entity's body, to look in the face.</param>
 /// <param name="HasCamera">Whether it's a cinematic's or the title's, which is seen through its own camera.</param>
 /// <param name="Emitters">What it gives off, or null for nothing.</param>
-public sealed record ModelPicture(RecordId Scene, string File, string? Animation, ActorRecord? Actor, string? Head, int Locator, bool IsSomeone, bool HasCamera, EmittersRecord? Emitters)
+/// <param name="Textures">What mods have in place of the game's textures, some of which it may have.</param>
+public sealed record ModelPicture(RecordId Scene, string File, string? Animation, ActorRecord? Actor, string? Head, int Locator, bool IsSomeone, bool HasCamera, EmittersRecord? Emitters, ReplacedTextures Textures)
 {
     /// <summary>The way pictures are drawn, counted up as that's changed, so that the ones that were kept are drawn again.</summary>
     public const int Way = 1;
@@ -44,7 +45,7 @@ public sealed record ModelPicture(RecordId Scene, string File, string? Animation
         var animation = state is not null ? Name(state.Animation)
             : shot is { From.Type: RecordTypes.Cinematic } ? plugins.TryGet<CinematicRecord>(shot.From)?.Shots.FirstOrDefault(c => c.Scene == s) is { } c ? Name(c.Animation) : null : null;
         return new ModelPicture(s, file, animation, actor, head.Item1, head.Item2, actor is not null && catalog.ReferencesTo(actor.Id).Any(r => r.From.Type == RecordTypes.Entity), shot is not null,
-            plugins.TryGet<EmittersRecord>(EmittersRecord.IdOf(s)));
+            plugins.TryGet<EmittersRecord>(EmittersRecord.IdOf(s)), plugins.ReplacedTextures);
 
         // A mod's own animation has no number to find it in the file by.
         static string? Name(RecordId animation) => animation.Namespace == RecordId.BaseNamespace ? SceneNames.Animation(animation) : null;
@@ -60,6 +61,8 @@ public sealed record ModelPicture(RecordId Scene, string File, string? Animation
         hash.AppendData(Encoding.UTF8.GetBytes($"{Way} {Animation} {Actor?.RootTransform} {Locator} {IsSomeone} {HasCamera} {scene.Length} {head?.Length}\n{(Emitters is null ? "" : JsonSerializer.Serialize(Emitters, PluginJson.Options))}\n"));
         hash.AppendData(scene);
         hash.AppendData(head ?? []);
+        foreach (var texture in Textures.In(scene).Concat(Textures.In(head ?? [])))
+            hash.AppendData(System.IO.File.ReadAllBytes(texture));
         return Convert.ToHexStringLower(hash.GetHashAndReset())[..32] + (size == PictureSizes.Small ? "" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"_{size}"));
     }
 }

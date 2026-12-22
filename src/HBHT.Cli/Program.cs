@@ -145,9 +145,11 @@ static int Conflicts()
     var plugins = InstalledPlugins();
     var conflicts = plugins.Conflicts.ToList();
     foreach (var c in conflicts)
-        Console.WriteLine($"{c.Record} {c.Path}: {string.Join(", ", c.Plugins)}; {c.Winner} wins (defined by {plugins.DefinedBy(c.Record)})");
+        Console.WriteLine(c.Path == FieldConflict.File
+            ? $"{c.Record}: {string.Join(", ", c.Plugins)} each have a file for it; {c.Winner}'s is used"
+            : $"{c.Record} {c.Path}: {string.Join(", ", c.Plugins)}; {c.Winner} wins (defined by {plugins.DefinedBy(c.Record)})");
     var loaded = string.Join(", ", plugins.Plugins.Select(p => p.Manifest.Id));
-    Console.WriteLine(conflicts.Count == 0 ? $"No field is patched by more than one plugin ({loaded})." : $"{conflicts.Count} fields are patched by more than one plugin ({loaded}).");
+    Console.WriteLine(conflicts.Count == 0 ? $"No field or asset is changed by more than one plugin ({loaded})." : $"{conflicts.Count} {(conflicts.Count == 1 ? "field or asset is" : "fields and assets are")} changed by more than one plugin ({loaded}).");
     return 0;
 }
 

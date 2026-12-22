@@ -24,6 +24,17 @@ public sealed class SkyGradient
             _texels[i] = new Vector3(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]) / 255;
     }
 
+    /// <summary>The gradient in an image of any size, as a mod's in place of the game's may be: a texel is what's at the middle of its share of it.</summary>
+    public static SkyGradient Of(int width, int height, byte[] rgba)
+    {
+        if ((width, height) == (Columns, Rows))
+            return new SkyGradient(rgba);
+        var texels = new byte[Columns * Rows * 4];
+        for (var i = 0; i < Columns * Rows; i++)
+            rgba.AsSpan(((2 * (i / Columns) + 1) * height / (2 * Rows) * width + (2 * (i % Columns) + 1) * width / (2 * Columns)) * 4, 4).CopyTo(texels.AsSpan(i * 4));
+        return new SkyGradient(texels);
+    }
+
     public Vector3 this[int column, int row] => _texels[row * Columns + column];
 
     /// <summary>

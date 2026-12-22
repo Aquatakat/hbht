@@ -225,7 +225,7 @@ public partial class ModelView : VBoxContainer
             Note($"Not a glTF binary ({e.Message}).");
             return;
         }
-        if (GlbFile.Load(file, out var error) is not { } scene)
+        if (GlbFile.Load(file, Replaced, out var error) is not { } scene)
         {
             file.Dispose();
             Note($"Godot couldn't load the glTF ({error}).");
@@ -292,6 +292,8 @@ public partial class ModelView : VBoxContainer
         }
     }
 
+    private ReplacedTextures Replaced => _plugins?.ReplacedTextures ?? ReplacedTextures.None;
+
     private void PutHead(Node3D body, ActorHead head)
     {
         if (_plugins?.FindAsset(head.Scene, "glb") is not { } path)
@@ -299,7 +301,7 @@ public partial class ModelView : VBoxContainer
         try
         {
             _headGlb = GlbScene.Parse(File.ReadAllBytes(path));
-            if (GlbFile.Load(_headGlb, out _) is { } node)
+            if (GlbFile.Load(_headGlb, Replaced, out _) is { } node)
                 Models.PutHead(body, head, node);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)

@@ -15,13 +15,24 @@ public sealed class UiImages(PluginSet plugins)
     {
         if (_textures.TryGetValue(image, out var texture))
             return texture;
-        if (plugins.FindAsset(image, "png") is { } png)
-            texture = Png.Texture(png);
-        else
-        {
+        texture = Png.Texture(plugins, image);
+        if (texture is null)
             GD.PushWarning($"No asset for {image}.");
-        }
         return _textures[image] = texture;
+    }
+
+    /// <summary>How large an image is drawn, in the original's pixels (<see cref="PluginSet.ImageSize"/>).</summary>
+    private Vector2I Drawn(RecordId image) => plugins.ImageSize(image) is var (width, height) ? new Vector2I(width, height) : Vector2I.Zero;
+
+    /// <summary>An image's pixels, as many as it's drawn at, for what's worked out over them, or null if no plugin has it.</summary>
+    private Image? Pixels(RecordId image)
+    {
+        if (Get(image)?.GetImage() is not { } data)
+            return null;
+        data.Convert(Image.Format.Rgba8);
+        if (Drawn(image) is var drawn && drawn != data.GetSize() && drawn != Vector2I.Zero)
+            data.Resize(drawn.X, drawn.Y, Image.Interpolation.Lanczos);
+        return data;
     }
 
     // Keyed by the patches list too (by reference: each view passes one static list), so one image patched two ways is two textures.
@@ -35,9 +46,8 @@ public sealed class UiImages(PluginSet plugins)
     {
         if (_plain.TryGetValue((image, patches), out var plain))
             return plain;
-        if (Get(image)?.GetImage() is { } data)
+        if (Pixels(image) is { } data)
         {
-            data.Convert(Image.Format.Rgba8);
             var (width, height) = (data.GetWidth(), data.GetHeight());
             var bytes = data.GetData();
             PlainImage.Apply(bytes, width, height, patches);
@@ -56,9 +66,8 @@ public sealed class UiImages(PluginSet plugins)
     {
         if (_feathered.TryGetValue((image, left, top, right, bottom), out var feathered))
             return feathered;
-        if (Get(image)?.GetImage() is { } data)
+        if (Pixels(image) is { } data)
         {
-            data.Convert(Image.Format.Rgba8);
             var (width, height) = (data.GetWidth(), data.GetHeight());
             var bytes = data.GetData();
             EdgeFeather.Apply(bytes, width, height, left, top, right, bottom, EdgeRamp());
@@ -73,9 +82,8 @@ public sealed class UiImages(PluginSet plugins)
     /// </summary>
     private float[] EdgeRamp()
     {
-        if (Get(MenuImages.PopupEdges[2])?.GetImage() is not { } data)
+        if (Pixels(MenuImages.PopupEdges[2]) is not { } data)
             return [1];
-        data.Convert(Image.Format.Rgba8);
         var full = data.GetPixel(data.GetWidth() - 1, 0).A;
         return [.. Enumerable.Range(0, data.GetWidth()).Select(x => Math.Min(1, data.GetPixel(x, 0).A / full))];
     }

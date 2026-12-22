@@ -1,3 +1,4 @@
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Records;
 
@@ -8,7 +9,7 @@ namespace HBHT.Plugins.Forms;
 public sealed record ModNote(RecordId Record, string Path, string Says);
 
 /// <summary>
-/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), and a journal entry with no words that a flag gives. The Problems panel and
+/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, and what of its models isn't drawn. The Problems panel and
 /// <c>mod check</c> list them apart from what's wrong.
 /// </summary>
 public static class ModNotes
@@ -20,7 +21,20 @@ public static class ModNotes
         // An entry is given by a flag, so one of either that the mod touches will do.
         return [.. touched.Where(i => i.Type == RecordTypes.Script).SelectMany(s => OfScript(session.Plugins, s)),
             .. touched.Where(i => i.Type is RecordTypes.Journal or RecordTypes.Flag).Select(i => i.Type == RecordTypes.Flag ? EntryOf(session.Plugins, i) : i).OfType<RecordId>().Distinct()
-                .Select(i => OfEntry(session.Catalog, i)).OfType<ModNote>()];
+                .Select(i => OfEntry(session.Catalog, i)).OfType<ModNote>(),
+            .. touched.SelectMany(i => OfAsset(session.Plugins, i))];
+    }
+
+    /// <summary>What of a mod's picture or model isn't drawn, or not as it is.</summary>
+    private static IEnumerable<ModNote> OfAsset(PluginSet plugins, RecordId id)
+    {
+        if (!AssetCheck.IsReady(id.Type) || plugins.FindAsset(id, AssetCheck.ExtensionOf(id.Type)!) is not { } file)
+            return [];
+        var notes = AssetCheck.Notes(id.Type, file).Select(n => new ModNote(id, "", n));
+        if (id.Type == RecordTypes.Image && PngHeader.Size(file) is var (width, height) && plugins.ImageSize(id) is { Width: > 0, Height: > 0 } drawn
+            && Math.Abs(width * drawn.Height / (float)(height * drawn.Width) - 1) > 0.1f)
+            notes = notes.Append(new ModNote(id, "", $"It's {width} × {height}, and is drawn {drawn.Width} × {drawn.Height}, so it's stretched."));
+        return notes;
     }
 
     private static IEnumerable<ModNote> OfScript(PluginSet plugins, RecordId script) => plugins.Contains(script) && plugins.GetJson(script) is { } json

@@ -238,8 +238,8 @@ public sealed class SkyDirector
     {
         if (_gradients.TryGetValue(image, out var gradient))
             return gradient;
-        if (_plugins.FindAsset(image, "png") is { } png && PngImage.Read(png) is { Width: SkyGradient.Columns, Height: SkyGradient.Rows } data)
-            gradient = new SkyGradient(data.Rgba);
+        if (_plugins.ImageSize(image) == (SkyGradient.Columns, SkyGradient.Rows) && _plugins.FindAsset(image, "png") is { } png && PngImage.Read(png) is { } data)
+            gradient = SkyGradient.Of(data.Width, data.Height, data.Rgba);
         return _gradients[image] = gradient;
     }
 }

@@ -79,10 +79,26 @@ internal sealed partial class ModFile
 /// <summary>The names of a mod's files, from its folder with forward slashes, and which can be one.</summary>
 internal static class ModPaths
 {
-    public const string Records = "records";
+    public const string Records = "records", Assets = "assets";
+
+    // What an asset is, and what an author may take to be one, which the loader then says something of. Other files, such as an image editor's, are the author's own.
+    private static readonly string[] AssetExtensions = [".png", ".glb", ".wav", ".dcm", ".jpg", ".jpeg", ".gltf"];
 
     /// <summary>Whether a file of a mod's, by its name, holds records.</summary>
     public static bool IsRecords(string file) => file.StartsWith(Records + "/", StringComparison.Ordinal);
+
+    /// <summary>Whether a file of a mod's, by its name, is an asset.</summary>
+    public static bool IsAsset(string file) => file.StartsWith(Assets + "/", StringComparison.Ordinal);
+
+    /// <summary>The asset files of a plugin's folder, by their names from it.</summary>
+    public static IEnumerable<string> AssetNames(string directory)
+    {
+        var assets = Path.Combine(directory, Assets);
+        return Directory.Exists(assets)
+            ? Directory.EnumerateFiles(assets, "*", SearchOption.AllDirectories).Where(f => AssetExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
+                .Select(f => Path.GetRelativePath(directory, f).Replace('\\', '/'))
+            : [];
+    }
 
     /// <summary>The loader's order of record files, which is the order their patches merge in.</summary>
     public static IComparer<string> LoadOrder { get; } = Comparer<string>.Create((a, b) =>

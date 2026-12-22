@@ -115,6 +115,8 @@ public partial class Editor : Control
         }
         if (args.TryGetValue("record", out var record))
             await _main.OpenAsync(RecordId.Parse(record));
+        if (args.TryGetValue("drop", out var dropped))
+            await _main.DropAsync(dropped.Split(','));
         if (args.TryGetValue("field", out var field))
             _main.Workspace.Active?.Page?.PointAt(field);
         if (args.TryGetValue("play", out var moves))
