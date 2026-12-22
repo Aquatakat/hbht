@@ -60,6 +60,9 @@ Beside them, when it's needed: renaming a record of the mod's own, with what nam
 - **The mod session** (Dec 19, 2026, [editor](systems/editor.md#the-session)) left these:
   - A change on disk to a mod that this one depends on shows only once this one is opened again.
   - A flag that the editor's game lost with its record doesn't come back as that's undone.
+  - Files changed outside are a step, so reading them clears what could be redone.
+  - Edits made in the second or two while a mod is closing are lost.
+  - The game loads a Lua file that isn't UTF-8 with its accents gone and says nothing, though the editor won't edit one.
 - **The workspace** (Dec 19, 2026, [editor](systems/editor.md#the-workspace)) left these:
   - A preview that plays over the editor's game (an item, a shop, a character, the Party tab) is made again at every edit, which closes a shop's window open in it.
   - The map of a tab stays loaded until the tab closes, and browsing chunk by chunk adds to it.
@@ -69,6 +72,9 @@ Beside them, when it's needed: renaming a record of the mod's own, with what nam
 - **The form and the pages** (Dec 19, 2026, [editor](systems/editor.md#the-form)) left these:
   - A body made by picking a model starts with no radius or height, so a copy is the way to a working character.
   - Alaron is said to train, as the import names him in the op of trainers no npc is found for.
+  - The form offers what the check always refuses: a formula for a Logic flag's check, a weapon on an amulet, and `lockLevels` where nothing checks the lock.
+  - A map set's spawn is found by a number alone, so two mods that add one can pick the same, and giving one another number doesn't change the teleporters that lead to it.
+  - What was typed and refused in a plain list's element doesn't go back with it as a change to the list is undone.
   - A mod installed while another is open can't be made a dependency until that one is opened again.
 - **The command line for mods** (Dec 19, 2026, [editor](systems/editor.md#the-command-line-for-mods)) left these:
   - `check` says nothing of a thing placed in the air or out of reach. `ground` and `walk` do, if asked.
@@ -80,16 +86,21 @@ Beside them, when it's needed: renaming a record of the mod's own, with what nam
   - The form offers a condition's *Between* on a node, where the game refuses it.
   - A line put before the first of another plugin's script rewrites its node 0 in the patch, over another mod's change to it.
   - Where a cut-scene's marks are isn't shown.
+  - A line that goes back to the choices is one with no link, which goes to whichever were shown last. The gestures name the menu where one has to be told from another.
+  - The cards say what won't play as it may be meant to (`ScriptNotes`), and `hbht-cli mod check` doesn't.
 - **Placing on the map** (Dec 19, 2026, [editor](systems/editor.md#placing-on-the-map)) left these:
   - A record dropped on the map from the list hasn't been seen to work end to end: for the user to try.
   - Where a new game starts is marked and can't be dragged, and how far something reaches or someone wanders is a number with no handle.
   - Trigger triangles stay where they are when what they set off is moved, as they're the chunk's collision.
   - Camera objects aren't in the Add menu, and nothing shows what's been cut and not yet pasted.
+  - A copied door shares its unlocked, found and trap flags with the first, a copied npc its having been talked to, and a copied reference point its mark, where a container's, an encounter's and what's gathered are their own.
+  - A tripwire takes along only a scene within half a unit of it, which leaves 30 of the base game's behind as they're moved.
+  - `place` and `put` with no height take the highest floor there is and don't say there were others.
 - **The Lua page** (Dec 19, 2026, [editor](systems/editor.md#lua)) left these:
   - An op's `reads` can't say "whoever the event's about", so a handler that reads the dead one's sheet has to list every entity that may be. That's the host's ([lua](systems/lua.md)).
   - A handler that nothing calls can't be tried, and who struck can't be picked for a trial.
 - **Play here** (Dec 19, 2026, [editor](systems/editor.md#trying-it-in-the-game)) left these: the game's window opens in the middle of the screen each time rather than where the last one was, and a message of the game's doesn't open a Lua file at its line.
-- **Thumbnails** (Dec 19, 2026, [editor](systems/editor.md#pictures)) left these: scenery is told only by where it stands, as nothing in the data says "bush"; a picture dragged to a form's field hasn't been tried, nor a picker in a torn-off window. A model's images have to be PNGs inside its file, as the importer writes them (`N64Material.Apply`), which a mod's own models will have to keep to or the loader will have to learn more.
+- **Thumbnails** (Dec 19, 2026, [editor](systems/editor.md#pictures)) left these: scenery is told only by where it stands, as nothing in the data says "bush"; a picture dragged to a form's field hasn't been tried, nor a picker in a torn-off window; pictures are drawn while the main window's keys and mouse are still, whatever's done in a torn-off one; and a model that fails to draw in a way that isn't foreseen is tried again without end. A model's images have to be PNGs inside its file, as the importer writes them (`N64Material.Apply`), which a mod's own models will have to keep to or the loader will have to learn more.
 - **The quest atlas** ([editor](systems/editor.md)): the world map pieces', the minimaps' and the camping record's flags aren't in it, nor an edge from a trigger to the script or cinematic it's about, and a disabled trigger isn't shown at all.
 - **Writing a mod's files** ([mod writer](systems/mod-writer.md#whats-left-out)): renaming a record, moving one to another file and a mod's assets aren't done. Moving an element within someone else's plain list writes the whole list, so other mods' edits to it can be lost.
 - **A broken mod in the editor** ([plugins](systems/plugins.md#when-a-mod-is-broken)): each record tells of its first unreadable field alone, so fixing one can bring up the next. With no mod open, a change on disk shows only once the plugins folder is picked again.
