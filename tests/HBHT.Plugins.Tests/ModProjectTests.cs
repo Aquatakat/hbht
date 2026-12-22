@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Tests;
@@ -232,6 +233,33 @@ public sealed class ModProjectTests : IDisposable
         Assert.Empty(mod.FilesOf(Flames));
         mod.Save();
         Assert.False(File.Exists(Path.Combine(mod.Directory, "records", "spells.json")));
+    }
+
+    /// <summary>
+    /// 7.0 is 7, but it isn't read as a whole number, so where the game wants one the loader refuses it: it's changed to 7 as any other mistake is. Where a fraction
+    /// can go, the two are the same.
+    /// </summary>
+    [Theory]
+    [InlineData("7.0", "7")]
+    [InlineData("7e0", "7")]
+    [InlineData("0.0", null)]
+    [InlineData("10.0", "10")]
+    public void AWholeNumberSpeltAsAFractionCanBePutRight(string spelt, string? right)
+    {
+        var mod = Open(("a.json", $$"""{ "patch": "aidyn:spell/0x0303", "stamina": {{spelt}}, "range": 5 }"""),
+            ("b.json", $$"""{ "id": "mm:spell/s", "name": "S", "stamina": {{spelt}}, "range": 5 }"""),
+            ("c.json", $$"""{ "id": "mm:item/i", "name": "I", "weapon": { "damage": {{spelt}} } }"""));
+        Assert.Contains(PluginSet.LoadInstalledWithProblems(_temp.Root).Validate().Problems, p => p.Record == Flames);
+        // Handed over as it is, it's no change.
+        Assert.False(mod.Set(Flames, mod.GetJson(Flames)!).Changed);
+        // As the form does it.
+        foreach (var id in new[] { Flames, Spell })
+            Assert.True(mod.Change(id, r => FormEdits.Set(r, FieldType.Of(typeof(SpellRecord)), FieldPath.Root.Field("stamina"), right is null ? null : JsonNode.Parse(right))).Changed);
+        Assert.True(mod.Change(Id("mm:item/i"), r => r["weapon"]!["damage"] = JsonNode.Parse(right ?? "0")).Changed);
+        mod.Save();
+        Assert.Equal(right switch { "7" => """{ "patch": "aidyn:spell/0x0303", "stamina": 7, "range": 5 }""", _ => right is null
+            ? """{ "patch": "aidyn:spell/0x0303", "stamina": null, "range": 5 }""" : """{ "patch": "aidyn:spell/0x0303", "range": 5 }""" }, Text("records/a.json"));
+        Assert.DoesNotContain(Loaded().Validate().Problems, p => p.Message.Contains("Int32", StringComparison.Ordinal));
     }
 
     [Fact]

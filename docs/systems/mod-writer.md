@@ -30,7 +30,7 @@ A record of a plugin the mod doesn't need is refused, saying to add it to the de
 
 `PatchWriter` mirrors `MergePatch`. For the mod's own record, the fields of its definition change. For another's:
 
-- A field that's as it is without the mod leaves the patch, and an empty patch goes. What a record leaves out by its rule (false, 0, an empty list, [plugins](plugins.md#how-records-are-written)) is the same as none, so a box ticked and cleared leaves nothing.
+- A field that's as it is without the mod leaves the patch, and an empty patch goes. What a record leaves out by its rule (false, 0, an empty list, [plugins](plugins.md#how-records-are-written)) is the same as none, so a box ticked and cleared leaves nothing. A number's spelling doesn't count, 1.50 or 1.5, but `7.0` in a whole number's field isn't 7: the loader refuses it, so writing 7 over it is a change that puts it right.
 - An object is patched field by field, but whole where its kind changes.
 - A **keyed list** says each element by its key: a new one whole, a changed one's key and changes, a removed one's key and `$remove`. A new node, map object or state needs a name in the mod's namespace, which the caller gives it (`"mymod:shrine"`), as other fields may name it. A patch can't order a keyed list: the mod's elements come after what's there. Where the caller's order differs and could be seen, such as a shop's stock, `RecordEdit.OrderNotKept` names the list.
 

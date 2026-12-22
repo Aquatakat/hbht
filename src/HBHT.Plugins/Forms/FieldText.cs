@@ -112,5 +112,5 @@ public static class FieldText
     }
 
     /// <summary>Whether two values are the same, however they're spelt.</summary>
-    public static bool Same(JsonNode? a, JsonNode? b) => a is null ? b is null : b is not null && (JsonNode.DeepEquals(a, b) || RecordJson.Identical(a, b));
+    public static bool Same(JsonNode? a, JsonNode? b) => a is null ? b is null : b is not null && (JsonNode.DeepEquals(a, b) || RecordJson.Canon(a, null) == RecordJson.Canon(b, null));
 }
