@@ -67,7 +67,6 @@ Beside them, when it's needed: renaming a record of the mod's own, with what nam
   - A preview that plays over the editor's game (an item, a shop, a character, the Party tab) is made again at every edit, which closes a shop's window open in it.
   - The map of a tab stays loaded until the tab closes, and browsing chunk by chunk adds to it.
   - The Changes panel says nothing of the mod's Lua, its name, version and dependencies, or its assets.
-  - Tabs on a second monitor haven't been tried.
   - The release's Godot template has `CodeEdit`, `CodeHighlighter` and `ColorPicker` again (`hbht.gdbuild`), so the next package builds the template afresh. A Windows package made with Godot's own template runs the game, the editor and `hbht-cli` (Dec 19, 2026); one with HBHT's hasn't been made since, nor a Linux one.
 - **The form and the pages** (Dec 19, 2026, [editor](systems/editor.md#the-form)) left these:
   - A body made by picking a model starts with no radius or height, so a copy is the way to a working character.
@@ -88,7 +87,6 @@ Beside them, when it's needed: renaming a record of the mod's own, with what nam
   - Where a cut-scene's marks are isn't shown.
   - A line that goes back to the choices is one with no link, which goes to whichever were shown last. The gestures name the menu where one has to be told from another.
 - **Placing on the map** (Dec 19, 2026, [editor](systems/editor.md#placing-on-the-map)) left these:
-  - A record dropped on the map from the list hasn't been seen to work end to end: for the user to try.
   - Where a new game starts is marked and can't be dragged, and how far something reaches or someone wanders is a number with no handle.
   - Trigger triangles stay where they are when what they set off is moved, as they're the chunk's collision.
   - Camera objects aren't in the Add menu, and nothing shows what's been cut and not yet pasted.
