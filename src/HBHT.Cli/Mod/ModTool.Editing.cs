@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
@@ -294,7 +295,7 @@ internal sealed partial class ModTool
         {
             if (id.Namespace != _mod)
                 throw new ModEditException($"{id} isn't the mod's, so it can't be taken out. mod revert takes out what the mod changes of it.");
-            if (!Session.Mod!.Contains(id))
+            if (!Session.Mod!.Contains(id) && Session.ChangeTo(id) is null)
                 throw new ModEditException(Missing(id));
             var left = Catalog.ReferencesTo(id).Where(r => r.From != id).Select(r => r.From).Distinct().ToList();
             Session.Remove(id);
@@ -341,6 +342,12 @@ internal sealed partial class ModTool
         var id = There(args.Need("a record's ID"));
         if (id.Namespace == _mod)
             throw new ModEditException($"{id} is the mod's own, so there's nothing for it to go back to. mod remove takes it out.");
+        if (AssetCheck.ExtensionOf(id.Type) is not null)
+        {
+            Session.Remove(id);
+            Did();
+            return;
+        }
         var form = FormOver(id);
         var path = args.Next() is { } typed ? form.Part.IsRoot ? typed : $"{form.Part}.{typed}" : form.Part.Text;
         if (path.Length == 0)
@@ -375,6 +382,19 @@ internal sealed partial class ModTool
         Say($"lua/{path}, which an op calls by \"file\": \"{mod.Id}:{path}\".");
 
         bool Has(string file) => mod.Files.Contains($"{LuaFiles.Folder}/{file}", StringComparer.OrdinalIgnoreCase);
+    }
+
+    private void Bring(ModArgs args)
+    {
+        var mod = Opened().Mod!;
+        var file = Path.Combine(_folder, args.Need("a file: a .png, a .glb or a .gltf"));
+        var types = BringIn.TypesFor(file);
+        var id = args.Next() is { } typed ? Id(typed) : RecordId.Parse($"{mod.Id}:{types[0]}/{BringIn.NameFor(file, types[0])}");
+        if (!types.Contains(id.Type))
+            throw new ModEditException($"{Path.GetFileName(file)} can be {string.Join(" or ", types.Select(t => $"{(t[0] is 'i' ? "an" : "a")} {t}"))}, and {id} isn't one.");
+        var isThere = mod.Asset(id) is not null;
+        BringIn.Bring(Session, file, id);
+        Say($"{(isThere ? "Changed" : id.Namespace == mod.Id ? "Brought in" : "Replaced")} {id}.");
     }
 
     private void RunScript(ModArgs args)

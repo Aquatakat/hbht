@@ -295,6 +295,7 @@ public sealed partial class PluginSet
                 _lost.AddMissing(dependency);
         }
         AddRecords(plugin);
+        AddAssets(plugin, loaded);
     }
 
     /// <summary>

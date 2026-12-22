@@ -31,12 +31,19 @@ public static class SceneMesh
 
     /// <summary>A scene's triangles, from the plugin that provides its asset, or none if no plugin has one.</summary>
     public static IReadOnlyList<SceneTriangle> For(PluginSet plugins, RecordId scene) =>
-        plugins.FindAsset(scene, "glb") is { } path ? Read(File.ReadAllBytes(path)) : [];
+        plugins.FindAsset(scene, "glb") is { } path ? Read(OrdinaryModel.ReadFile(path)) : [];
 
     public static IReadOnlyList<SceneTriangle> Read(byte[] glb)
     {
         using var file = GlbReader.Parse(glb);
-        var reader = new Gltf(file, SceneExtras.Read(file));
+        return Read(file, SceneExtras.Read(file));
+    }
+
+    internal static IReadOnlyList<SceneTriangle> Read(SceneAsset scene) => Read(scene.Reader, scene.Extras);
+
+    private static List<SceneTriangle> Read(GlbReader file, SceneExtras extras)
+    {
+        var reader = new Gltf(file, extras);
         var triangles = new List<SceneTriangle>();
         if (!file.Root.TryGetProperty("nodes", out var nodes) || file.Scene is not { } scene || !scene.TryGetProperty("nodes", out var roots))
             return triangles;
@@ -107,21 +114,22 @@ public static class SceneMesh
 
         private static Vector3 Position(float[] p, int v, Matrix4x4 world) =>
             Vector3.Transform(new Vector3(p[3 * v], p[3 * v + 1], p[3 * v + 2]), world);
+    }
 
-        private static Matrix4x4 Local(JsonElement node)
+    /// <summary>What a glTF node does to what's in it.</summary>
+    internal static Matrix4x4 Local(JsonElement node)
+    {
+        if (node.TryGetProperty("matrix", out var matrix))
         {
-            if (node.TryGetProperty("matrix", out var matrix))
-            {
-                // glTF's matrices are column-major for column vectors, which is System.Numerics' row-vector layout read row by row.
-                var m = matrix.EnumerateArray().Select(e => e.GetSingle()).ToArray();
-                return new Matrix4x4(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]);
-            }
-            var scale = node.TryGetProperty("scale", out var s) ? new Vector3(s[0].GetSingle(), s[1].GetSingle(), s[2].GetSingle()) : Vector3.One;
-            var rotation = node.TryGetProperty("rotation", out var r)
-                ? new Quaternion(r[0].GetSingle(), r[1].GetSingle(), r[2].GetSingle(), r[3].GetSingle())
-                : Quaternion.Identity;
-            var translation = node.TryGetProperty("translation", out var t) ? new Vector3(t[0].GetSingle(), t[1].GetSingle(), t[2].GetSingle()) : Vector3.Zero;
-            return Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(translation);
+            // glTF's matrices are column-major for column vectors, which is System.Numerics' row-vector layout read row by row.
+            var m = matrix.EnumerateArray().Select(e => e.GetSingle()).ToArray();
+            return new Matrix4x4(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]);
         }
+        var scale = node.TryGetProperty("scale", out var s) ? new Vector3(s[0].GetSingle(), s[1].GetSingle(), s[2].GetSingle()) : Vector3.One;
+        var rotation = node.TryGetProperty("rotation", out var r)
+            ? new Quaternion(r[0].GetSingle(), r[1].GetSingle(), r[2].GetSingle(), r[3].GetSingle())
+            : Quaternion.Identity;
+        var translation = node.TryGetProperty("translation", out var t) ? new Vector3(t[0].GetSingle(), t[1].GetSingle(), t[2].GetSingle()) : Vector3.Zero;
+        return Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(translation);
     }
 }

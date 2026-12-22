@@ -217,11 +217,25 @@ public sealed class Models(PluginSet plugins) : IDisposable
             if (!_files.TryGetValue(scene, out file))
             {
                 _files[scene] = file = new Lazy<GlbScene?>(
-                    () => _plugins.FindAsset(scene, "glb") is { } path ? GlbScene.Parse(File.ReadAllBytes(path)) : null,
+                    () => Read(scene),
                     LazyThreadSafetyMode.ExecutionAndPublication);
             }
         }
         return file.Value;
+    }
+
+    /// <summary>A scene's file, or null with a warning where it can't be read, as a mod's may have been changed since the plugins were checked.</summary>
+    private GlbScene? Read(RecordId scene)
+    {
+        try
+        {
+            return _plugins.FindAsset(scene, "glb") is { } path ? GlbScene.Parse(File.ReadAllBytes(path)) : null;
+        }
+        catch (Exception e) when (scene.Namespace != RecordId.BaseNamespace && e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            GD.PushWarning($"{scene} can't be read: {e.Message}");
+            return null;
+        }
     }
 
     /// <summary>Lets go of the packed templates. Nothing may be building from them.</summary>
@@ -252,7 +266,7 @@ public sealed class Models(PluginSet plugins) : IDisposable
         // particle-only actor's locators place its emitters.
         if (!glb.HasBinaryChunk)
             return GlbFile.LoadNodes(glb, scene.ToString().Replace(':', '_').Replace('/', '_'));
-        if (GlbFile.Load(glb, out _) is not { } node)
+        if (GlbFile.Load(glb, _plugins.ReplacedTextures, out _) is not { } node)
         {
             GD.PushWarning($"Godot couldn't load {scene}'s glTF.");
             return null;

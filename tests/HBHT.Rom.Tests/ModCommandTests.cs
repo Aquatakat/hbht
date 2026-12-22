@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using HBHT.Cli.Mod;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 
@@ -322,7 +323,7 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         foreach (var words in (string[][])[["set", "a=b"], ["add", "do", "flag.set"], ["move", "do[0]", "1"], ["rename", "do[0]", "x"]])
         {
             Assert.Equal(byLua, Refuses([words[0], "odd:lua/hunt.lua", .. words[1..], "-m", "odd"]).Trim());
-            Assert.Equal("aidyn:scene/0x07CC is an asset, a file with no fields.", Refuses([words[0], "aidyn:scene/0x07CC", .. words[1..], "-m", "odd"]).Trim());
+            Assert.Equal("aidyn:scene/0x07CC is an asset, a file with no fields: mod bring takes another in its place.", Refuses([words[0], "aidyn:scene/0x07CC", .. words[1..], "-m", "odd"]).Trim());
         }
         Assert.Equal(byLua, Refuses("fields", "odd:lua/hunt.lua", "-m", "odd").Trim());
         Assert.Contains("A record's own ID can't be changed", Refuses("rename", "aidyn:spell/0x0303", "", "x", "-m", "odd"), StringComparison.Ordinal);
@@ -643,6 +644,40 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         Assert.Equal(before, File("placer", "records/chunks/0/K08.json"));
     }
 
+    /// <summary>Pictures and models are brought in by command, as new ones and in place of the base's, used, and taken out again.</summary>
+    [Fact]
+    public void PicturesAndModelsAreBroughtIn()
+    {
+        New("artful");
+        var art = Path.Combine(plugins.Folder, "artful", "art");
+        Directory.CreateDirectory(art);
+        System.IO.File.WriteAllBytes(Path.Combine(art, "Red Hat.png"), TestArt.Png(64, 64));
+        System.IO.File.WriteAllBytes(Path.Combine(art, "hut.glb"), TestArt.Hut());
+        System.IO.File.WriteAllBytes(Path.Combine(art, "torn.png"), TestArt.Png(64, 64)[..90]);
+        string Assets(string name) => Path.Combine(plugins.Folder, "artful", "assets", name);
+
+        Assert.Contains("artful:image/red_hat", Does("bring", Path.Combine(art, "Red Hat.png"), "-m", "artful"), StringComparison.Ordinal);
+        Does("bring", Path.Combine(art, "hut.glb"), "artful:scene/hut", "-m", "artful");
+        Does("make", "artful:item/hat", "Red Hat", "--from", "aidyn:item/0x0719", "icon=artful:image/red_hat", "model=artful:scene/hut", "-m", "artful");
+        Assert.Contains("artful:item/hat", Does("links", "artful:scene/hut", "-m", "artful"), StringComparison.Ordinal);
+        Assert.Contains("No problems", Does("check", "-m", "artful"), StringComparison.Ordinal);
+
+        // One of the base's is put back by reverting it.
+        Does("bring", Path.Combine(art, "Red Hat.png"), "aidyn:image/0x0108", "-m", "artful");
+        Assert.True(System.IO.File.Exists(Assets("aidyn/image/0x0108.png")));
+        Assert.Contains("assets/aidyn/image/0x0108.png", Does("changes", "-m", "artful"), StringComparison.Ordinal);
+        Does("revert", "aidyn:image/0x0108", "-m", "artful");
+        Assert.False(System.IO.File.Exists(Assets("aidyn/image/0x0108.png")));
+
+        Assert.Contains("cut short", Refuses("bring", Path.Combine(art, "torn.png"), "-m", "artful"), StringComparison.Ordinal);
+        Refuses("bring", Path.Combine(art, "hut.glb"), "artful:image/hut", "-m", "artful");
+        // One that's still named is taken out, and the check says what misses it.
+        var (ended, said) = Run("", "remove", "artful:scene/hut", "-m", "artful");
+        Assert.Equal(ModTool.HasProblems, ended);
+        Assert.Contains("artful:scene/hut names an asset no plugin has", said, StringComparison.Ordinal);
+        Assert.Contains("No problems", Does("remove", "artful:item/hat", "-m", "artful"), StringComparison.Ordinal);
+    }
+
     /// <summary>The guide that help prints is the doc, and the commands it and the docs name are there.</summary>
     [Fact]
     public void TheGuideNamesCommandsThereAre()
@@ -660,7 +695,7 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         // The examples of what's in records are of records there are.
         var set = PluginSet.Load([Path.Combine(plugins.Folder, BasePlugin.Folder)]);
         foreach (Match id in BaseIds().Matches(help + string.Join('\n', ModTool.Verbs.Select(v => v.More))))
-            Assert.True(id.Value.StartsWith("aidyn:mapobject/", StringComparison.Ordinal) || set.Contains(Id(id.Value)), id.Value);
+            Assert.True(id.Value.StartsWith("aidyn:mapobject/", StringComparison.Ordinal) || set.Contains(Id(id.Value)) || AssetCheck.ExtensionOf(Id(id.Value).Type) is { } file && set.FindAsset(Id(id.Value), file) is not null, id.Value);
     }
 
     [GeneratedRegex(@"(?:hbht-cli mod|^ +mod|`mod) ([a-z]+)", RegexOptions.Multiline)]

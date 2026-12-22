@@ -218,12 +218,12 @@ public sealed partial class ModProject
         }
     }
 
-    /// <summary>The files a project edits: the manifest, the records and the Lua.</summary>
+    /// <summary>The files a project edits: the manifest, the records, the Lua and the assets.</summary>
     private IEnumerable<string> FilesOnDisk()
     {
         var lua = Path.Combine(Directory, LuaFiles.Folder);
         return [PluginManifest.FileName, .. ModFile.Names(Directory), .. System.IO.Directory.Exists(lua)
-            ? System.IO.Directory.EnumerateFiles(lua, "*.lua", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(Directory, f).Replace('\\', '/')) : []];
+            ? System.IO.Directory.EnumerateFiles(lua, "*.lua", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(Directory, f).Replace('\\', '/')) : [], .. ModPaths.AssetNames(Directory)];
     }
 
     private static void Write(string path, byte[] text)

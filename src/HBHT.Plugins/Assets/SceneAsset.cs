@@ -14,15 +14,16 @@ public class SceneAsset : IDisposable
 
     protected SceneAsset(byte[] glb)
     {
-        Bytes = glb;
+        // A mod's model may be anyone's glTF.
+        Bytes = glb = OrdinaryModel.Read(glb);
         Reader = GlbReader.Parse(glb);
         Extras = SceneExtras.Read(Reader);
     }
 
-    /// <summary>Parses a binary glTF. Throws <see cref="InvalidDataException"/> if it isn't one.</summary>
+    /// <summary>Parses a binary glTF. Throws <see cref="InvalidDataException"/> if it isn't one, or is a mod's that can't be drawn (<see cref="OrdinaryModel"/>).</summary>
     public static SceneAsset Parse(byte[] glb) => new(glb);
 
-    /// <summary>The binary, for Godot's own glTF import.</summary>
+    /// <summary>The binary, for Godot's own glTF import: the file's, or what <see cref="OrdinaryModel"/> made of it.</summary>
     public byte[] Bytes { get; }
 
     /// <summary>The binary's JSON and accessors.</summary>
@@ -40,6 +41,17 @@ public class SceneAsset : IDisposable
     /// </summary>
     public bool HasAnimator =>
         Extras.StillAnimations.Count > 0 || Reader.Root.TryGetProperty("animations", out var animations) && animations.GetArrayLength() > 0;
+
+    /// <summary>Refuses, as an <see cref="InvalidDataException"/>, a file with an image that can't be drawn.</summary>
+    internal void CheckImages()
+    {
+        var count = Reader.Root.TryGetProperty("images", out var images) ? images.GetArrayLength() : 0;
+        for (var i = 0; i < count; i++)
+        {
+            if (ImageHeader.Problem(Reader.Image(i)) is { } problem)
+                throw new InvalidDataException($"Its image {i}: {problem}");
+        }
+    }
 
     /// <summary>The scene's animations for an actor rooted at <paramref name="rootTransform"/>, read once.</summary>
     public ActorClips Clips(int rootTransform)

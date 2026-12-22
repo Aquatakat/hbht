@@ -145,9 +145,11 @@ public static class N64Material
     private enum Blend { Opaque, Mask, Blend, Fade }
 
     /// <summary>What a material's shader was made from, so its faded and mirrored copies are made from the same.</summary>
-    private sealed record Spec(bool Unlit, bool Cull, bool Nearest, Blend Blend, bool Textured, bool TexGen, bool Mirrored)
+    /// <param name="Ordinary">Whether it's of a mod's model (<see cref="OrdinaryModel"/>), rather than one the importer wrote.</param>
+    /// <param name="Shifts">Whether its texture moves by the <c>texel_shift</c> it's given, as it isn't the one the importer had, rather than by half a texel of its own.</param>
+    private sealed record Spec(bool Unlit, bool Cull, bool Nearest, Blend Blend, bool Textured, bool TexGen, bool Mirrored, bool Ordinary, bool Shifts)
     {
-        public Shader Shader() => ShaderFor(Unlit, Cull, Nearest, Blend, Textured, TexGen, Mirrored);
+        public Shader Shader() => ShaderFor(this);
     }
 
     /// <summary>Per instance: how faded its model is, 1 whole (<see cref="SetFade"/>).</summary>
@@ -298,21 +300,23 @@ public static class N64Material
     /// Replaces the imported materials of <paramref name="scene"/>, loaded from the glTF <paramref name="file"/>. Its images are read here, from the file, with their mipmaps, which Godot's import at run
     /// time leaves out. Taking them back from the textures the import made, to add those, had the renderer stop for each one until the graphics card had done all it was given.
     /// </summary>
-    public static void Apply(GlbReader file, GltfState state, Node scene)
+    /// <param name="replaced">What mods have in place of the base game's textures.</param>
+    public static void Apply(GlbReader file, ReplacedTextures replaced, GltfState state, Node scene)
     {
         DeclareGlobals();
         var root = file.Root;
         if (!root.TryGetProperty("materials", out var materials))
             return;
 
-        var textures = new Dictionary<int, Texture2D>();
+        var ordinary = OrdinaryModel.IsOrdinary(root);
+        var textures = new Dictionary<int, (Texture2D Texture, Vector2? Shift)>();
         var imported = state.GetMaterials();
         var replacements = new Dictionary<Material, Material>();
         var i = 0;
         foreach (var material in materials.EnumerateArray())
         {
             if (i < imported.Count && imported[i] is { } godot)
-                replacements[godot] = Create(root, material, Texture);
+                replacements[godot] = Create(root, material, Texture, ordinary);
             i++;
         }
 
@@ -331,15 +335,28 @@ public static class N64Material
             }
         }
 
-        Texture2D Texture(int image)
+        (Texture2D, Vector2?) Texture(int image)
         {
             if (textures.TryGetValue(image, out var texture))
                 return texture;
-            var data = new Image();
-            if (data.LoadPngFromBuffer(file.Image(image)) != Error.Ok)
-                throw new InvalidDataException($"The glTF's image {image} isn't a PNG.");
+            var own = file.Image(image);
+            Vector2? shift = ordinary ? Vector2.Zero : null;
+            Image? data = null;
+            if (!ordinary && replaced.For(root.GetProperty("images")[image].TryGetProperty("name", out var name) ? name.GetString() : null) is { } other)
+            {
+                data = Png.TryLoad(other);
+                // The model's coordinates are for the original's texels, whatever the size of what's in its place.
+                if (data is not null && PngHeader.Size(own) is var (width, height))
+                    shift = new Vector2(0.5f / width, 0.5f / height);
+            }
+            if (data is null)
+            {
+                data = new Image();
+                if ((ImageHeader.IsJpeg(own) ? data.LoadJpgFromBuffer(own) : data.LoadPngFromBuffer(own)) != Error.Ok)
+                    throw new InvalidDataException($"The glTF's image {image} isn't a PNG{(ordinary ? " or a JPEG" : "")}.");
+            }
             data.GenerateMipmaps();
-            return textures[image] = ImageTexture.CreateFromImage(data);
+            return textures[image] = (ImageTexture.CreateFromImage(data), shift);
         }
     }
 
@@ -637,7 +654,7 @@ public static class N64Material
         return meshes;
     }
 
-    private static ShaderMaterial Create(JsonElement root, JsonElement m, Func<int, Texture2D> texture)
+    private static ShaderMaterial Create(JsonElement root, JsonElement m, Func<int, (Texture2D Texture, Vector2? Shift)> texture, bool ordinary)
     {
         var unlit = m.TryGetProperty("extensions", out var extensions) && extensions.TryGetProperty("KHR_materials_unlit", out _);
         var cull = !(m.TryGetProperty("doubleSided", out var doubleSided) && doubleSided.GetBoolean());
@@ -650,6 +667,7 @@ public static class N64Material
 
         var factor = new Color(1, 1, 1);
         Texture2D? albedo = null;
+        Vector2? shift = null;
         (Wrap S, Wrap T) wrap = (Wrap.Repeat, Wrap.Repeat);
         var nearest = false;
         if (m.TryGetProperty("pbrMetallicRoughness", out var pbr))
@@ -659,7 +677,7 @@ public static class N64Material
             if (pbr.TryGetProperty("baseColorTexture", out var info))
             {
                 var t = root.GetProperty("textures")[info.GetProperty("index").GetInt32()];
-                albedo = texture(t.GetProperty("source").GetInt32());
+                (albedo, shift) = texture(t.GetProperty("source").GetInt32());
                 if (t.TryGetProperty("sampler", out var samplerIndex))
                 {
                     var sampler = root.GetProperty("samplers")[samplerIndex.GetInt32()];
@@ -672,7 +690,8 @@ public static class N64Material
         // A lit display list with G_TEXTURE_GEN (Borg2 flag 0x1) takes its texture coordinates from its normals.
         var texgen = albedo is not null && !unlit && m.TryGetProperty("extras", out var flagExtras) &&
             flagExtras.TryGetProperty(ExtrasKeys.Borg2Flags, out var borg2Flags) && (borg2Flags.GetUInt32() & EnvironmentMapFlag) != 0;
-        var material = new ShaderMaterial { Shader = ShaderFor(unlit, cull, nearest, blend, albedo is not null, texgen) };
+        var spec = new Spec(unlit, cull, nearest, blend, albedo is not null, texgen, Mirrored: false, ordinary, shift is not null);
+        var material = new ShaderMaterial { Shader = spec.Shader() };
         // Back to on-screen values; alpha was never gamma-encoded.
         var onScreen = factor.LinearToSrgb();
         // A Vector4, not a Color: Duplicate() resets a Color set on a vec4 uniform to the default,
@@ -683,13 +702,15 @@ public static class N64Material
         if (albedo is not null)
         {
             material.SetShaderParameter("albedo_texture", albedo);
+            if (shift is { } moves)
+                material.SetShaderParameter("texel_shift", moves);
             material.SetShaderParameter("wrap", new Vector2I((int)wrap.S, (int)wrap.T));
         }
         if (m.TryGetProperty("alphaCutoff", out var cutoff))
             material.SetShaderParameter("alpha_scissor", cutoff.GetSingle());
         if (m.TryGetProperty("extras", out var extras) && extras.TryGetProperty(ExtrasKeys.Borg1, out var borg1))
             material.SetMeta(Borg1Meta, borg1.GetInt32());
-        Specs.AddOrUpdate(material, new Spec(unlit, cull, nearest, blend, albedo is not null, texgen, Mirrored: false));
+        Specs.AddOrUpdate(material, spec);
         return material;
 
         static Wrap ToWrap(JsonElement sampler, string name) =>
@@ -723,10 +744,10 @@ public static class N64Material
         """;
 
     /// <summary>A shader for a material's fixed state. Each combination is compiled once.</summary>
-    private static Shader ShaderFor(bool unlit, bool cull, bool nearest, Blend blend, bool textured, bool texgen, bool mirrored = false)
+    private static Shader ShaderFor(Spec spec)
     {
         var onScreen = OnScreenFramebuffer;
-        var key = $"{unlit} {onScreen} {cull} {nearest} {blend} {textured} {texgen} {mirrored}";
+        var key = $"{spec} {onScreen}";
         // Scenery is built off the main thread too (docs/adr/0025-chunks-load-off-the-main-thread.md). The lock is held for the
         // cache alone, never while the renderer compiles, which another thread may have to wait on the main thread for: two
         // threads wanting a new shader at once each compile one, and the first kept is used from then on.
@@ -735,13 +756,14 @@ public static class N64Material
             if (Shaders.TryGetValue(key, out var cached))
                 return cached;
         }
-        var shader = CompileShader(unlit, onScreen, cull, nearest, blend, textured, texgen, mirrored);
+        var shader = CompileShader(spec, onScreen);
         lock (Shaders)
             return Shaders.TryAdd(key, shader) ? shader : Shaders[key];
     }
 
-    private static Shader CompileShader(bool unlit, bool onScreen, bool cull, bool nearest, Blend blend, bool textured, bool texgen, bool mirrored)
+    private static Shader CompileShader(Spec spec, bool onScreen)
     {
+        var (unlit, cull, nearest, blend, textured, texgen, mirrored, ordinary, shifts) = spec;
         Shader shader;
 
         // Godot turns the culling round for a mirrored instance; a mirrored copy turns it back (see MirroredMeshes).
@@ -749,12 +771,14 @@ public static class N64Material
         if (blend is Blend.Blend or Blend.Fade)
             modes.Add("depth_draw_opaque");
 
+        // Half a texel of the texture's own, but for one that isn't the importer's.
+        var move = shifts ? "texel_shift" : "half_texel";
         var texel = textured
-            ? """
+            ? $$"""
                 vec2 half_texel = 0.5 / vec2(textureSize(albedo_texture, 0));
                 	// The RDP centres texel k on coordinate k, where the GPU centres it on k + 0.5, so the coordinates move
                 	// half a texel: at a shape's edge the filter blends the texel beside it, not the far side's wrapped round.
-                	vec2 at = UV + half_texel;
+                	vec2 at = UV + {{move}};
                 	// A scrolling texture's image wraps round within the texture, after the tile's own wrapping.
                 	vec2 uv = vec2(wrap_axis(at.x, wrap.x, half_texel.x) - scroll, wrap_axis(at.y, wrap.y, half_texel.y));
                 	// The unwrapped coordinates' gradients, so the mip level doesn't jump at a seam.
@@ -762,12 +786,18 @@ public static class N64Material
                 """
             : "vec4 texel = vec4(1.0);";
         // The shade at each vertex, in on-screen values: the vertex colour on unlit lists, the RSP's lighting on lit ones.
-        var vertexShade = unlit ? "vec4(to_screen(COLOR.rgb), COLOR.a)" : "vec4(lit_shade, 1.0)";
+        // An ordinary model's may have both.
+        var vertexShade = unlit ? "vec4(to_screen(COLOR.rgb), COLOR.a)" : ordinary ? "vec4(lit_shade * to_screen(COLOR.rgb), COLOR.a)" : "vec4(lit_shade, 1.0)";
+        // The importer's lit scenery is white, as its shading was painted. An ordinary model's isn't, so it has a light of its own: brighter above than below, a little different on
+        // each side, so that its shape shows indoors and in the shade too, and brightest where the sun is.
+        var scenery = ordinary ? "lit_shade = min(vec3(0.74 + dot(normal, vec3(0.12, 0.13, -0.07))) + n64_sun_color * 0.35 * max(dot(normal, n64_sun_direction), 0.0), vec3(1.0));" : "";
+        // One without normals faces every way.
+        var facing = ordinary ? "length(NORMAL) > 0.0 ? normalize(MODEL_NORMAL_MATRIX * NORMAL) : vec3(0.0, 1.0, 0.0)" : "normalize(MODEL_NORMAL_MATRIX * NORMAL)";
         var light = !unlit
-            ? """
+            ? $$"""
 
                 	// The RSP's lighting, per vertex, in on-screen values.
-                	vec3 normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+                	vec3 normal = {{facing}};
                 	vec3 ambient = lighting == 1 ? (body_ambient.a > 0.0 ? body_ambient.rgb : n64_body_ambient) : lighting == 2 ? n64_tint
                 		: lighting == 3 ? own_ambient : vec3(1.0);
                 	vec3 lights = lighting == 0 ? vec3(0.0)
@@ -777,7 +807,7 @@ public static class N64Material
                 	// The engine's lights (a body's, an actor's) reach only the first vertex of each pair the RSP loads; UV2's x is 1 on
                 	// the second, which takes the ambient alone. A scene's own lights fill both copies and reach every vertex.
                 	float reach = lighting == 3 ? 1.0 : 1.0 - UV2.x;
-                	vec3 lit_shade = min(ambient + lights * reach, vec3(1.0));
+                	vec3 lit_shade = min(ambient + lights * reach, vec3(1.0));{{(scenery.Length == 0 ? "" : $"\n\tif (lighting == 0) {{\n\t\t{scenery}\n\t}}")}}
                 """
             : "";
         var fog = onScreen ? "ALBEDO = mix(color, behind, fog);" : "ALBEDO = to_linear(mix(color, behind, fog));";
@@ -842,7 +872,7 @@ public static class N64Material
                 // Per axis: 0 repeat, 1 clamp, 2 mirror.
                 uniform ivec2 wrap;
                 // How far a scrolling texture's image has moved toward +S, as a share of its width.
-                uniform float scroll = 0.0;
+                uniform float scroll = 0.0;{{(shifts ? "\n// How far the coordinates move, as a share of the texture.\nuniform vec2 texel_shift = vec2(0.0);" : "")}}
                 uniform float alpha_scissor = 0.5;
 
                 // The shade and the fog times the vertex's clip-space w, and that w. Dividing them again undoes Godot's
@@ -931,7 +961,7 @@ public static class N64Material
                 	vec3 tint = scene_tint.a > 0.0 ? scene_tint.rgb
                 		: lighting != 0 ? vec3(1.0) : (object_tint.a > 0.0 ? (n64_tint + object_tint.rgb) * 0.5 : n64_tint);
                 	vec3 color = texel.rgb * shade.rgb * prim.rgb * tint;
-                	float alpha = {{(textured ? "texel.a" : "shade.a")}} * prim.a;
+                	float alpha = {{(!textured ? "shade.a" : ordinary ? "texel.a * shade.a" : "texel.a")}} * prim.a;
                 	vec3 behind = fog > 0.0 ? fog_toward(VERTEX, SCREEN_UV, INV_VIEW_MATRIX) : n64_fog_color;
                 	{{fog}}
                 	{{alpha}}

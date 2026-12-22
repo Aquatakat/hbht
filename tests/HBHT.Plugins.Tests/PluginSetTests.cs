@@ -263,7 +263,7 @@ public sealed class PluginSetTests : IDisposable
         foreach (var dir in new[] { baseDir, modDir })
         {
             Directory.CreateDirectory(Path.Combine(dir, "assets", "aidyn", "scene"));
-            File.WriteAllText(Path.Combine(dir, "assets", "aidyn", "scene", "0x0A0E.glb"), "");
+            File.WriteAllBytes(Path.Combine(dir, "assets", "aidyn", "scene", "0x0A0E.glb"), dir == baseDir ? [] : TestArt.Hut());
         }
         Directory.CreateDirectory(Path.Combine(baseDir, "assets", "aidyn", "mapobject", "0", "I08"));
         File.WriteAllText(Path.Combine(baseDir, "assets", "aidyn", "mapobject", "0", "I08", "12.png"), "");
@@ -310,7 +310,7 @@ public sealed class PluginSetTests : IDisposable
         }
         Asset(baseDir, "aidyn/scene/0x0B48.glb", []);
         Asset(baseDir, "aidyn/collision/0x0E87.glb", []);
-        Asset(modDir, "aidyn/scene/0x0B48.glb", []);
+        Asset(modDir, "aidyn/scene/0x0B48.glb", TestArt.Hut());
         Asset(baseDir, "aidyn/scene/0x0B49.glb", []);
         Asset(baseDir, "aidyn/image/0x019F.png", [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, .. "IHDR"u8, 0, 0, 0, 12, 0, 0, 0, 37]);
         Asset(baseDir, "aidyn/scene/not-an-id.glb", []);

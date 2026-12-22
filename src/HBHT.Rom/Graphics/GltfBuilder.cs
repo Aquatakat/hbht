@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Numerics;
 using System.Text;
 using System.Text.Json.Nodes;
+using HBHT.Plugins.Assets;
 
 namespace HBHT.Rom.Graphics;
 
@@ -119,7 +120,7 @@ public sealed class GltfBuilder
         if (sceneExtras is not null)
             scene["extras"] = sceneExtras;
 
-        var root = new JsonObject { ["asset"] = new JsonObject { ["version"] = "2.0", ["generator"] = "hbht HBHT.Rom" } };
+        var root = new JsonObject { ["asset"] = new JsonObject { ["version"] = "2.0", ["generator"] = OrdinaryModel.Importer } };
         if (_extensionsUsed.Count > 0)
             root["extensionsUsed"] = new JsonArray(_extensionsUsed.Select(e => (JsonNode)e).ToArray());
         if (_lights.Count > 0)

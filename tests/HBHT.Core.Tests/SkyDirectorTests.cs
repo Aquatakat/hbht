@@ -76,6 +76,23 @@ public sealed class SkyDirectorTests : IDisposable
 
     private static Weather Weather() => new(WeatherTests.Rules with { RainSky = RecordIds.Image(Rain) });
 
+    /// <summary>A mod's sky can be painted larger than the game's: each of the game's texels is what's at the middle of its share.</summary>
+    [Fact]
+    public void ASkyOfAnotherSizeIsReadAtTheGames()
+    {
+        const int Times = 5;
+        var (width, height) = (SkyGradient.Columns * Times, SkyGradient.Rows * Times);
+        var rgba = new byte[width * height * 4];
+        for (var i = 0; i < width * height; i++)
+            (rgba[i * 4], rgba[i * 4 + 1]) = ((byte)(i % width / Times), (byte)(i / width / Times));
+        var sky = SkyGradient.Of(width, height, rgba);
+        for (var row = 0; row < SkyGradient.Rows; row++)
+        {
+            for (var column = 0; column < SkyGradient.Columns; column++)
+                Assert.Equal((column, row), ((int)MathF.Round(sky[column, row].X * 255), (int)MathF.Round(sky[column, row].Y * 255)));
+        }
+    }
+
     [Fact]
     public void AChunkChoosesItsTerrainsSkyAtOnceAndTheNextTerrainsOverSixHundredTicks()
     {

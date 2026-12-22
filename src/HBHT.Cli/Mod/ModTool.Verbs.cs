@@ -84,6 +84,15 @@ internal sealed partial class ModTool
         new("rename", "<id> <path> <name>", "gives an element of the mod's another number or name, with what names it in the record", "A record's own ID can't be changed: make a copy, and take the old one out.", (t, a) => t.Rename(a), Edits: true),
         new("revert", "<id> [path]", "makes someone else's record, or a part of it, what it is without the mod", "", (t, a) => t.Revert(a), Edits: true),
         new("lua", "<path> [file or -] [--remove]", "writes a Lua file of the mod's, by its path in lua/, from a file or standard input", LuaInHelp, (t, a) => t.Lua(a), Edits: true),
+        new("bring", "<file> [id]", "brings a picture (.png) or a model (.glb, or .gltf with its files beside it) into the mod",
+            """
+            It's copied into the mod's assets folder, and named for its file unless the ID says otherwise: hat.png is my_mod:image/hat, which a record's icon or portrait then names, and hut.glb is
+            my_mod:scene/hut. A picture is an image, for the menus, unless the ID says it's a texture. With one of the game's IDs it takes that one's place wherever the game has it. Bringing it in
+            again takes the new file. What can't be drawn is refused with the reason. remove takes one of the mod's out, and revert gives back one of the game's.
+              mod bring art/bow.png my_mod:image/bow_icon
+              mod bring hut.glb
+              mod bring grass.png aidyn:texture/0x0CDB
+            """, (t, a) => t.Bring(a), Edits: true),
         new("run", "[file or -] [--all]", "does many of these, a line each, as one change: all of them, or none if one's refused",
             """
             Each line is a command that changes the mod without its mod: set …, add …, make …. Values with spaces go in "…", with \" and \n in it, or '…'; JSON goes as it is, over lines if need be;

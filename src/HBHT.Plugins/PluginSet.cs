@@ -14,9 +14,23 @@ public sealed record Plugin(string Directory, PluginManifest Manifest)
     /// <summary>
     /// The plugin's text files as they're to be, the manifest, records and Lua, by their names from its folder with forward slashes, for a mod
     /// with edits that aren't saved (<see cref="Editing.ModProject.Snapshot"/>): all of them, so the folder's own aren't looked at and
-    /// needn't be there. Null for a plugin read from its folder. Its assets are the folder's either way.
+    /// needn't be there. Null for a plugin read from its folder.
     /// </summary>
     public IReadOnlyDictionary<string, byte[]>? Files { get; init; }
+
+    /// <summary>
+    /// The plugin's asset files as they're to be, by their names from its folder (<c>assets/mymod/image/hat.png</c>), each with where it's to be read, for a mod
+    /// with edits that aren't saved. Null for those in its folder.
+    /// </summary>
+    public IReadOnlyDictionary<string, PluginAsset>? Assets { get; init; }
+
+    /// <summary>The asset files, by their names from the plugin's folder, in order.</summary>
+    internal IEnumerable<(string Name, string Path)> AssetFiles()
+    {
+        if (Assets is { } assets)
+            return assets.OrderBy(a => a.Key, StringComparer.Ordinal).Select(a => (a.Key, a.Value.Path));
+        return Editing.ModPaths.AssetNames(Directory).Order(StringComparer.Ordinal).Select(n => (n, System.IO.Path.Combine(Directory, n.Replace('/', System.IO.Path.DirectorySeparatorChar))));
+    }
 
     /// <summary>The record files' names, in the order their objects are merged.</summary>
     internal IEnumerable<string> RecordFiles() => Files is { } files
@@ -64,6 +78,11 @@ public sealed record Plugin(string Directory, PluginManifest Manifest)
     }
 }
 
+/// <summary>An asset file of a mod that's being edited.</summary>
+/// <param name="Path">Where to read it: in the mod's folder, or for one that isn't saved, a copy in the temporary files.</param>
+/// <param name="Hash">Of what's in it, which tells it from what it was.</param>
+public sealed record PluginAsset(string Path, string Hash);
+
 /// <summary>
 /// A field that more than one plugin patched, and which one won (ADR 0005's conflict report). The record's definer isn't
 /// among them: the base plugin sets every field of its records, and one mod patching a field is a patch, not a conflict.
@@ -71,11 +90,14 @@ public sealed record Plugin(string Directory, PluginManifest Manifest)
 /// <param name="Path">
 /// A field, such as <c>damage</c>, one of a nested object, such as <c>weapon.hit</c>, or through a keyed list (<see cref="KeyedListAttribute"/>)
 /// a keyed element or a field in one: <c>objects[12]</c>, <c>objects[12].position</c>, <c>chunks[9,8].music</c>. A nested object a patch
-/// replaces, as it had none or changed its kind, is set as a whole.
+/// replaces, as it had none or changed its kind, is set as a whole. For an asset, whose file more than one plugin replaces, it's <see cref="File"/>.
 /// </param>
 /// <param name="Plugins">The plugins that patched it, in load order; the last one's value holds.</param>
 public sealed record FieldConflict(RecordId Record, string Path, IReadOnlyList<string> Plugins)
 {
+    /// <summary>The <see cref="Path"/> of a conflict over an asset, which is its file as a whole.</summary>
+    public const string File = "(file)";
+
     public string Winner => Plugins[^1];
 }
 
@@ -139,6 +161,7 @@ public sealed partial class PluginSet
         _lazy = below._lazy;
         (_setters, _definedBy, _addedBy, _layouts, _sources, _earlier) =
             (new(below._setters), new(below._definedBy), new(below._addedBy), new(below._layouts), new(below._sources), new(below._earlier ?? []));
+        _modAssets = new(below._modAssets);
     }
 
     private static Dictionary<string, int> IndexOf(IReadOnlyList<Plugin> plugins) =>
@@ -185,6 +208,7 @@ public sealed partial class PluginSet
     public IEnumerable<FieldConflict> Conflicts => _setters
         .SelectMany(r => r.Value.Where(s => !s.Key.EndsWith(ListOps.SetterSuffix, StringComparison.Ordinal)).Select(s => new FieldConflict(r.Key, s.Key,
             ConflictingSetters(r.Value, s.Key, s.Value.Where(p => p != _definedBy.GetValueOrDefault(r.Key))))))
+        .Concat(AssetConflicts)
         .Where(c => c.Plugins.Count > 1)
         .OrderBy(c => c.Record.ToString(), StringComparer.Ordinal).ThenBy(c => c.Path, StringComparer.Ordinal);
 
@@ -714,52 +738,6 @@ public sealed partial class PluginSet
         yield return path;
     }
 
-    /// <summary>
-    /// Every asset file, from the plugin that <see cref="FindAsset"/> would take it from. Files whose
-    /// path isn't a record ID are left out.
-    /// </summary>
-    public IEnumerable<AssetFile> Assets()
-    {
-        SetReads.Now?.NoteEverything();
-        return AssetFiles.Values;
-    }
-
-    private Dictionary<(RecordId, string), AssetFile>? _assetFiles;
-    private HashSet<RecordId>? _assetIds;
-
-    // Listed once: a set is what it was when it loaded.
-    private Dictionary<(RecordId, string), AssetFile> AssetFiles => LazyInitializer.EnsureInitialized(ref _assetFiles, ListAssets);
-
-    /// <summary>The IDs with an asset, or for a set with one more plugin (<see cref="With"/>), those that plugin has one for.</summary>
-    internal HashSet<RecordId> AssetIds => LazyInitializer.EnsureInitialized(ref _assetIds, () => [.. AssetFiles.Values
-        .Where(a => _below is null || a.Plugin == Plugins[^1].Manifest.Id).Select(a => a.Id)]);
-
-    private bool HasAsset(RecordId id) => AssetIds.Contains(id) || _below?.HasAsset(id) == true;
-
-    private Dictionary<(RecordId, string), AssetFile> ListAssets()
-    {
-        var found = _below is { } below ? new Dictionary<(RecordId, string), AssetFile>(below.AssetFiles) : [];
-        foreach (var plugin in _below is null ? Plugins : [Plugins[^1]])
-        {
-            var root = Path.Combine(plugin.Directory, "assets");
-            if (!Directory.Exists(root))
-                continue;
-            foreach (var path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
-            {
-                // assets/<namespace>/<type>/<key>.<extension>, with nested keys as folders.
-                var parts = Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                var extension = Path.GetExtension(path);
-                if (parts.Length < 3 || extension.Length < 2)
-                    continue;
-                parts[^1] = Path.GetFileNameWithoutExtension(parts[^1]);
-                if (!RecordId.TryParse($"{parts[0]}:{parts[1]}/{string.Join('/', parts[2..])}", out var id))
-                    continue;
-                found[(id, extension[1..])] = new AssetFile(id, extension[1..], path, plugin.Manifest.Id);
-            }
-        }
-        return found;
-    }
-
     /// <summary>The merged record as JSON, read now if it hadn't been. It's the set's own: read it, don't change it.</summary>
     public JsonObject? GetJson(RecordId id)
     {
@@ -955,37 +933,6 @@ public sealed partial class PluginSet
     {
         if (!RecordTypes.Info(type).Reads(typeof(T)))
             throw new ArgumentException($"A {type} record doesn't read as {typeof(T).Name}.", nameof(T));
-    }
-
-    /// <summary>
-    /// The file that provides <paramref name="id"/>'s asset, from the last plugin that has one:
-    /// <c>assets/&lt;namespace&gt;/&lt;type&gt;/&lt;key&gt;.&lt;extension&gt;</c>.
-    /// </summary>
-    public string? FindAsset(RecordId id, string extension)
-    {
-        SetReads.Now?.Named.Add(id);
-        var relative = Path.Combine([id.Namespace, id.Type, .. id.Key.Split('/')]) + "." + extension;
-        for (var i = Plugins.Count - 1; i >= 0; i--)
-        {
-            var path = Path.Combine(Plugins[i].Directory, "assets", relative);
-            if (File.Exists(path))
-                return path;
-        }
-        return null;
-    }
-
-    private readonly ConcurrentDictionary<RecordId, (int Width, int Height)> _imageSizes = new();
-
-    /// <summary>
-    /// An image asset's width and height in pixels, from its PNG's header, read once; 0 × 0 if no plugin has it. The
-    /// core places sprites and centres the minimap's pieces by it.
-    /// </summary>
-    public (int Width, int Height) ImageSize(RecordId image)
-    {
-        SetReads.Now?.Named.Add(image);
-        // Looked up before it's added: the sky asks every frame, and the factory is a new delegate each call.
-        return _imageSizes.TryGetValue(image, out var known) ? known
-            : _imageSizes.GetOrAdd(image, id => FindAsset(id, "png") is { } png && HBHT.Plugins.Assets.PngHeader.Size(png) is { } size ? size : (0, 0));
     }
 }
 

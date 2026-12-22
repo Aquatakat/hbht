@@ -19,6 +19,8 @@ A mod is a plugin, a folder of JSON the game loads after the base game. The base
 
 **What's on a map is placed by hand**: open a map set or a chunk, and drag someone, an item or a scene onto the ground from the list, or right-click where it goes. Click a thing to pick it, then drag it. [Placing on the map](systems/editor.md#placing-on-the-map) has every key.
 
+**Your own pictures and models** are dropped on the window, or picked with Edit, *Bring in pictures and models…* ([your own art](#your-own-art)).
+
 [Lua](#lua) is written in the editor too. Add a *Call Lua* to a trigger's *Do* or to a conversation's line, type a name for a function and press Ctrl+Enter, and it's made, with what it's given in a comment over it. Functions, records and what `e` has are offered as you type, records by their names; what's wrong is marked and said, with a button where it can be put right, such as a flag the op has to say it changes; and F5 tries it, with no need to play up to the battle it's for.
 
 ### Trying it in the game
@@ -49,7 +51,7 @@ The talk reads down, with what's chosen or what a test holds for beside it. The 
 sample/
   plugin.json        its ID, name, version and what it depends on
   records/           records and patches, in any files and folders you like
-  assets/            models, textures and sounds (overriding the base game's isn't ready yet)
+  assets/            pictures and models ([your own art](#your-own-art))
   lua/               Lua handlers, for what records can't say
 ```
 
@@ -208,6 +210,43 @@ A battle `battle.interrupt` ends has `check.outcome` `Interrupted` on `battle.en
 
 When a handler goes wrong, the problem names your plugin, the file, the line and what happened, and the game goes on without the handler's changes: the game's warnings show it. A file that doesn't compile or isn't there stops the game from starting, as a record's mistake does.
 
+## Your own art
+
+A picture is a PNG, and a model a glTF, as Blender exports it. Drop the file on the editor's window, or run `hbht-cli mod bring hat.png -m mymod`: it's copied into your mod, and has an ID by its name, `mymod:image/hat`. Then name it where the game has one, by typing its name in the link's box:
+
+```jsonc
+{ "id": "mymod:item/hat", "name": "Straw Hat", "icon": "mymod:image/hat", "model": "mymod:scene/hat", … }
+```
+
+There's no record to write. An asset is a file in the mod's `assets` folder, and where it is says what it is: `assets/<namespace>/<type>/<name>`. So you can put one there by hand as well, or save over it from your paint program with the editor open, which shows it as you do.
+
+| | Type | File |
+| --- | --- | --- |
+| A picture in the menus: an icon, a portrait, a menu's own | `image` | `assets/mymod/image/hat.png` |
+| A picture on a model, or a particle's | `texture` | `assets/mymod/texture/spark.png` |
+| A model | `scene` | `assets/mymod/scene/hut.glb` |
+
+**To replace one of the base game's**, give the file the base game's ID: `assets/aidyn/image/0x0108.png`. In the editor, open the old one and drop yours on it, or use Edit, *Put a file in this one's place…*; by command, `mod bring grass.png aidyn:texture/0x0CDB`. A texture is replaced in every model that has it. Taking your file out (Edit, *Take out the file*, or `mod revert`) brings the old one back. Where two mods replace the same one, the one that loads later is used, and `hbht-cli conflicts` says so.
+
+### Pictures
+
+- **PNG, of any size** up to 4096 a side, with transparency if you like. A JPEG has to be saved as a PNG.
+- **It's drawn at the size the game has for it**, however many pixels it has: one in place of the game's at the old one's size, an item's icon at 16 × 16 of the menus' pixels, a portrait at 40 × 40, and the icon of a spell, a school or a skill at 10 × 10. So a portrait of 320 × 320 is a sharper one, not a larger one. Keep the shape: a wide picture in a square's place is squashed, and the Problems panel says so.
+- **A texture** in place of the game's lies on the model as the old one did, whatever its size, and is see-through where the old one was drawn that way.
+
+### Models
+
+In Blender: File, Export, glTF 2.0, as **glTF Binary (.glb)**, with Data, Compression off. A `.gltf` with its files beside it can be brought in too, which makes one file of them.
+
+- **One unit is a unit of the map**, and a person is about 1.7 tall, so Blender's metres are right. Its origin is what stands on the ground. For a weapon, the origin is the grip, and the blade goes up (Blender's Z).
+- **What's drawn** is each material's colour, its texture (a PNG or JPEG), and vertex colours, times each other, with cut-out and blended transparency, and one- or two-sided faces. The sun, the time of day and the fog light it with the scenery around it. A material exported as unlit isn't shaded by its shape.
+- **What's left out**, and said in the Problems panel as worth a look: normal, roughness, metal, occlusion and glow maps, cameras, lights, shape keys, animations, loose edges, and a second set of vertex colours.
+- **What's refused, with what to do about it**: a model moved by an armature, a texture moved by a Mapping node, compressed models (Draco, meshopt), and WebP or KTX images.
+
+**Put it on the map** by dragging it from the list onto the ground, or `mod place mymod:scene/hut K08 72,40`. It isn't solid: what's solid is the chunk's collision, which a mod can't change yet, so people walk through it. Stand a hut where nobody can go, or against something solid.
+
+**A file that can't be used** is a problem like a record's, named with the file and the reason, and the game doesn't start with it. Your files are found only in your mod's folder, and a model has everything it needs inside its one file.
+
 ## Checking a mod
 
 - **Loading checks everything.** The game reads every file and record of every mod strictly as it starts, and refuses to start with a mod that has a problem: a file that isn't JSON, an unknown field, a misspelt value, a reference to a record no plugin has, or a rule two fields break together. It lists every problem at once, each with your plugin, the file and line, the record and the path to the field. A mistake can hide another: one unreadable field is reported per record, and what only follows from something that couldn't be loaded, such as a reference to a record in a file with a missing comma, is counted rather than listed.
@@ -237,6 +276,6 @@ When a handler goes wrong, the problem names your plugin, the file, the line and
 
 ## Not ready yet
 
-- **Models, animations, textures and sounds of your own**, and overriding the base game's. A mod's entity uses a base actor; a mod's actor plays the base game's clips, and naming an animation of your own is refused as the mod loads.
+- **Animated models, sounds, music, fonts and collision of your own**, and overriding the base game's ([pictures and still models](#your-own-art) are ready). A mod's entity uses a base actor; a mod's actor plays the base game's clips, and naming an animation of your own is refused as the mod loads.
 - **More of the battle**: an effect before it lands, choosing whom an enemy can target, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.
 - **In the editor**: placing on the map, and showing where a cut-scene's cameras and actors go ([roadmap](roadmap.md#the-editors-plan)). Their records can be changed as fields.

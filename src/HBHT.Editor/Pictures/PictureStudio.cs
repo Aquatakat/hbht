@@ -99,12 +99,12 @@ internal sealed partial class PictureStudio(Func<Task> turn) : Node
     {
         // A spell's light may go on to another of its animations to have something to show.
         var file = GlbScene.Parse(what.IsSomeone || what.Actor is null ? GlbTrim.OneAnimation(scene, what.Animation) : scene);
-        var node = file.HasBinaryChunk ? GlbFile.Load(file, out var error) ?? throw new InvalidDataException($"Godot can't read it ({error}).") : GlbFile.LoadNodes(file, "scene");
+        var node = file.HasBinaryChunk ? GlbFile.Load(file, what.Textures, out var error) ?? throw new InvalidDataException($"Godot can't read it ({error}).") : GlbFile.LoadNodes(file, "scene");
         GlbScene? headFile = null;
         if (head is not null)
         {
             headFile = GlbScene.Parse(head);
-            if (GlbFile.Load(headFile, out _) is { } headNode)
+            if (GlbFile.Load(headFile, what.Textures, out _) is { } headNode)
                 Models.PutHead(node, new ActorHead(what.Scene, what.Locator), headNode);
         }
         var animator = what.Actor is { } actor && file.HasAnimator ? ActorAnimator.Create(node, actor, file, new Lcg(0)) : null;

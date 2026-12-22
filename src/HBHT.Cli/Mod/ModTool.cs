@@ -245,7 +245,7 @@ internal sealed partial class ModTool
             return;
         _out.WriteLine("Worth a look, though the game starts with it:");
         foreach (var (record, path, says) in notes.Take(MostProblems))
-            _out.WriteLine($"  {record} {path}: {says}");
+            _out.WriteLine($"  {$"{record} {path}".TrimEnd()}: {says}");
         if (notes.Count > MostProblems)
             _out.WriteLine($"  and {notes.Count - MostProblems} more.");
     }
@@ -271,7 +271,7 @@ internal sealed partial class ModTool
 
     /// <summary>A form over a record that's there, or a refusal for what has no fields: a file of Lua, or an asset.</summary>
     private RecordForm FormOver(RecordId id) => id.Type == RecordTypes.Lua ? throw new ModEditException($"{id} is a file of Lua, which has no fields. {ByLua(id)}")
-        : id.Type != RecordTypes.MapObject && RecordTypes.ClassOf(id.Type) is null ? throw new ModEditException($"{id} is an asset, a file with no fields.") : new RecordForm(Session, id);
+        : id.Type != RecordTypes.MapObject && RecordTypes.ClassOf(id.Type) is null ? throw new ModEditException($"{id} is an asset, a file with no fields: mod bring takes another in its place.") : new RecordForm(Session, id);
 
     /// <summary>How a Lua file is written and taken out.</summary>
     private static string ByLua(RecordId file) => $"mod lua {file.Key} writes it, and mod lua {file.Key} --remove takes it out.";

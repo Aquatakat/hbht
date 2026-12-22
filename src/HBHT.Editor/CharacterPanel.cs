@@ -267,18 +267,15 @@ public partial class CharacterPanel : PagePanel
         var c = _character;
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 12);
-        if (_entity.Portrait is { } portrait && Catalog.Find(portrait)?.Asset("png") is { } png)
+        if (_entity.Portrait is { } portrait && Icon(portrait) is { } image)
         {
-            if (Png.Load(png.Path) is { } image)
+            row.AddChild(new TextureRect
             {
-                row.AddChild(new TextureRect
-                {
-                    Texture = ImageTexture.CreateFromImage(image),
-                    TextureFilter = TextureFilterEnum.Nearest,
-                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                    CustomMinimumSize = new Vector2(image.GetWidth(), image.GetHeight()) * 2,
-                });
-            }
+                Texture = image,
+                TextureFilter = TextureFilterEnum.Nearest,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                CustomMinimumSize = image.GetSize() * 2,
+            });
         }
         var text = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var name = new Label { Text = c.Name };

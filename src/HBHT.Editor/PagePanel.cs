@@ -104,7 +104,7 @@ public partial class PagePanel : ScrollContainer
     {
         if (_icons.TryGetValue(id, out var texture))
             return texture;
-        texture = Catalog.Find(id)?.Asset("png") is { } png ? Png.Texture(png.Path) : null;
+        texture = Png.Texture(Plugins, id);
         return _icons[id] = texture;
     }
 

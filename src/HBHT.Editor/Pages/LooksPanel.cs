@@ -43,7 +43,7 @@ public partial class LooksPanel : Control
         if (face != _portraitShown)
         {
             _portraitShown = face ?? "";
-            _portrait.Texture = face is null ? null : Png.Texture(face);
+            _portrait.Texture = face is null ? null : Png.Texture(plugins, portrait!.Value);
             _portrait.Size = _portrait.Texture is { } picture ? picture.GetSize() * Math.Max(1, MathF.Floor(72 / picture.GetHeight())) : Vector2.Zero;
         }
         var of = actor is { } id ? ModelPage.SceneOf(plugins, id) : null;

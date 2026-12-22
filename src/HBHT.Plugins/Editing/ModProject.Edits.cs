@@ -515,5 +515,5 @@ public sealed partial class ModProject
             _manifest = null;
     }
 
-    private static bool Equal(byte[]? a, byte[]? b) => a is null ? b is null : b is not null && a.AsSpan().SequenceEqual(b);
+    private static bool Equal(byte[]? a, byte[]? b) => a is null ? b is null : b is not null && (ReferenceEquals(a, b) || a.AsSpan().SequenceEqual(b));
 }

@@ -95,8 +95,7 @@ public sealed partial class PluginSet
                     named.Add(id);
             }
         }
-        // One that takes the place of another's is there either way, but it's another file.
-        named.UnionWith(AssetIds.Except(before.AssetIds).Concat(before.AssetIds.Except(AssetIds)));
+        named.UnionWith(AssetsSince(before));
         return new SetChange(records, named, LuaSince(before), !_lost.Same(before._lost));
 
         static HashSet<string> Objects(JsonObject? chunk) =>
