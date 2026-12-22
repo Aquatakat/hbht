@@ -13,6 +13,9 @@ public abstract class LuaExpression
 
     /// <summary>The function it's in, or null at the file's top level.</summary>
     public LuaFunction? In { get; internal init; }
+
+    /// <summary>The expression it's a part of, or null for the whole of one.</summary>
+    public LuaExpression? Within { get; internal set; }
 }
 
 /// <summary>A name by itself: a local, or with none of that name in sight, a global.</summary>
@@ -102,7 +105,7 @@ public sealed class LuaBrackets(LuaExpression inner) : LuaExpression
 
 public sealed class LuaTableOf : LuaExpression
 {
-    /// <summary>What it holds: the name, where one's written, with where that is, and the value.</summary>
+    /// <summary>What it holds: the name, where one's written, with where that is, and the value. One whose name is worked out, <c>[name] = 1</c>, has a place and no name, and one of a list neither.</summary>
     public List<(string? Name, int NameAt, LuaExpression Value)> Fields { get; } = [];
 }
 
@@ -118,7 +121,14 @@ public sealed class LuaFunction : LuaExpression
     /// <summary>Where what it does starts, after its arguments.</summary>
     public int BodyAt { get; internal set; }
 
+    /// <summary>Its parameters, with <c>self</c> before those that are written where it's a method.</summary>
     public List<LuaVariable> Parameters { get; } = [];
+
+    /// <summary>Whether it's defined with a colon, <c>function M:onKill(e)</c>.</summary>
+    public bool IsMethod { get; internal init; }
+
+    /// <summary>The first thing that each of its <c>return</c>s hands back.</summary>
+    public List<LuaExpression> Returns { get; } = [];
 
     public LuaBlock Body { get; internal set; } = null!;
 }
@@ -149,6 +159,12 @@ public sealed class LuaVariable
 
     /// <summary>What it starts as, where that's written, else null.</summary>
     public LuaExpression? Value { get; internal set; }
+
+    /// <summary>What a <c>for</c> takes it from, <c>pairs(bounties)</c>, or null for one that counts and what isn't a loop's.</summary>
+    public LuaExpression? Over { get; internal init; }
+
+    /// <summary>Which of a <c>for</c>'s it is, from 0.</summary>
+    public int Place { get; internal init; }
 
     /// <summary>Whether it's made something else later.</summary>
     public bool Changes { get; internal set; }

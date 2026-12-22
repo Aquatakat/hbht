@@ -57,10 +57,8 @@ public sealed class LuaEditor : FieldEditor
 
     private RecordId? File => LuaFiles.IdOf(FileName) is { } id && Form.Form.Session.Catalog.Find(id) is not null ? id : null;
 
-    private IReadOnlyDictionary<string, LuaFunction>? Handlers(RecordId file) => Form.Form.Session.Plugins.Lua.SourceOf(file) is { } source ? LuaSource.Of(source).Handlers : null;
-
-    // One whose functions can't be seen isn't said to lack any.
-    private bool IsThere => File is { } file && (IsFile || Handlers(file) is not { } handlers || handlers.ContainsKey(Text));
+    // One that can't be told to be there or not isn't said to be lacking.
+    private bool IsThere => File is { } file && (IsFile || Form.Form.Session.Plugins.Lua.SourceOf(file) is not { } source || LuaSource.Of(source).Has(Text) != false);
 
     protected override void Show()
     {

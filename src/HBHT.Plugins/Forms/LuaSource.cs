@@ -14,6 +14,7 @@ public sealed class LuaSource
         Tokens = [.. All.Where(t => t.Kind != LuaTokenKind.Comment)];
         Body = new LuaBlock(null) { End = text.Length };
         Returned = new LuaParser(this).Parse();
+        _callable = new(FindHandlers);
     }
 
     public static LuaSource Of(string text) => new(text);
@@ -44,6 +45,9 @@ public sealed class LuaSource
 
     public List<LuaFunction> Functions { get; } = [];
 
+    /// <summary>Every local, parameters and loops' among them.</summary>
+    public List<LuaVariable> Variables { get; } = [];
+
     /// <summary>What each <c>if</c> and loop goes by.</summary>
     public List<LuaExpression> Conditions { get; } = [];
 
@@ -53,42 +57,60 @@ public sealed class LuaSource
     /// <summary>What the file hands back at its end, or null where it hands back nothing.</summary>
     public LuaExpression? Returned { get; }
 
+    /// <summary>Whether it may hand back something before its end, or nothing: with a <c>return</c> in an <c>if</c>.</summary>
+    public bool MayReturnEarly { get; internal set; }
+
+    /// <summary>Whether it names <c>_ENV</c>, what globals are fields of, so that what one is, or whether there is one, can't be told by its name.</summary>
+    public bool HasEnvironment => Names.Exists(n => n.Name == "_ENV") || Variables.Exists(v => v.Name == "_ENV");
+
     // ---- What an op can call ---------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The functions an op can call (docs/systems/lua.md#the-op), by name: the fields of the table the file returns, or where it returns none, its globals. Null where they can't be seen, as where
-    /// the table comes from something else.
+    /// The functions an op can call (docs/systems/lua.md#the-op), by name: the fields of the table the file returns, or where it returns none, its globals. Only those that can be seen: a name
+    /// that isn't among them may still be there (<see cref="Has"/>). Null where none can be, as where the table comes from something else.
     /// </summary>
-    public IReadOnlyDictionary<string, LuaFunction>? Handlers => _handlers ??= FindHandlers();
+    public IReadOnlyDictionary<string, LuaFunction>? Handlers => Callable?.Seen;
 
-    private Dictionary<string, LuaFunction>? _handlers;
+    /// <summary>The names an op could call that are given what may be a function and may not: <c>M.onKill = pay(3)</c>.</summary>
+    public IReadOnlySet<string> Unclear => Callable?.Unclear ?? [];
 
-    private Dictionary<string, LuaFunction>? FindHandlers()
+    /// <summary>Whether there's a function of a name that an op can call, or null where that can't be told: it's among the <see cref="Unclear"/>, or any name may be there.</summary>
+    public bool? Has(string handler) => Callable is not { } all || all.Unclear.Contains(handler) ? null : all.Seen.ContainsKey(handler) ? true : all.IsAll ? false : null;
+
+    /// <param name="IsAll">Whether there are no names but these, as none is worked out and the table isn't handed to anything that could give it more.</param>
+    private sealed record Found(Dictionary<string, LuaFunction> Seen, HashSet<string> Unclear, bool IsAll);
+
+    private readonly Lazy<Found?> _callable;
+
+    private Found? Callable => _callable.Value;
+
+    private Found? FindHandlers()
     {
-        var named = new Dictionary<string, LuaFunction>(StringComparer.Ordinal);
-        if (Returned is null)
-        {
-            foreach (var (target, value) in Assignments)
-            {
-                if (target is LuaName { Local: null } global && FunctionOf(value) is { } function)
-                    named[global.Name] = function;
-            }
-            return named;
-        }
-        var module = (Returned as LuaName)?.Local;
-        if ((module is null ? Returned : module.Value) is not LuaTableOf made)
+        if (MayReturnEarly)
             return null;
-        foreach (var (name, _, value) in made.Fields)
+        if (Returned is null)
+            return Of(Assignments.Where(a => a.Target is LuaName { Local: null }).Select(a => (((LuaName)a.Target).Name, a.Value)), !HasEnvironment);
+        var module = (Returned as LuaName)?.Local;
+        if (module is { Changes: true } || (module is null ? Returned : module.Value) is not LuaTableOf made)
+            return null;
+        var set = module is null ? [] : Assignments.Where(a => a.Target is LuaField { Of: LuaName of, Name: { Length: > 0 } } && of.Local == module).Select(a => (((LuaField)a.Target).Name!, a.Value));
+        return Of(made.Fields.Where(f => f.Name is not null).Select(f => (f.Name!, (LuaExpression?)f.Value)).Concat(set),
+            made.Fields.TrueForAll(f => f.Name is not null || f.NameAt == 0) && (module is null || IsAllSeen(module)));
+
+        Found Of(IEnumerable<(string Name, LuaExpression? Value)> given, bool isAll)
         {
-            if (name is not null && FunctionOf(value) is { } function)
-                named[name] = function;
+            var found = new Found(new(StringComparer.Ordinal), new(StringComparer.Ordinal), isAll);
+            foreach (var (name, value) in given)
+            {
+                if (FunctionOf(value) is { } function)
+                    found.Seen[name] = function;
+                else if (ConstantOf(value) is not (LuaConstant or LuaNumber or LuaString or LuaTableOf))
+                    found.Unclear.Add(name);
+            }
+            foreach (var name in found.Unclear)
+                found.Seen.Remove(name);
+            return found;
         }
-        foreach (var (target, value) in Assignments)
-        {
-            if (module is not null && target is LuaField { Of: LuaName of, Name: { Length: > 0 } name } && of.Local == module && FunctionOf(value) is { } function)
-                named[name] = function;
-        }
-        return named;
     }
 
     /// <summary>The function something stands for, where that can be seen.</summary>
@@ -97,6 +119,8 @@ public sealed class LuaSource
         LuaFunction function => function,
         LuaBrackets brackets => FunctionOf(brackets.Inner),
         LuaName { Local: { Changes: false } local } => local.Value is LuaName self && self.Local == local ? null : FunctionOf(local.Value),
+        // One that's named first and made further on, as two that call each other are.
+        LuaName { Local: { Value: LuaConstant { Word: "nil" } } later } when Assignments.Where(a => a.Target is LuaName { Local: { } l } && l == later).ToList() is [{ Value: LuaFunction only }] => only,
         LuaName { Local: null } global when Assignments.Where(a => a.Target is LuaName { Local: null } g && g.Name == global.Name).ToList() is [{ Value: LuaFunction only }] => only,
         _ => null,
     };
@@ -122,9 +146,16 @@ public sealed class LuaSource
     };
 
     /// <summary>Whether the table a local is may have had a field set, or been handed to something that could.</summary>
-    private bool IsChanged(LuaVariable table) =>
-        Assignments.Any(a => a.Target is LuaField { Of: LuaName { Local: { } of } } && of == table || a.Value is LuaName { Local: { } other } && other == table)
-        || Calls.Any(c => c.Arguments.Any(a => a is LuaName { Local: { } given } && given == table) && c.Function is not LuaName { Local: null, Name: "pairs" or "ipairs" or "next" or "type" or "tostring" });
+    private bool IsChanged(LuaVariable table) => !IsAllSeen(table) || Assignments.Any(a => a.Target is LuaField { Of: LuaName { Local: { } of } } && of == table);
+
+    /// <summary>Whether whatever's put in the table a local is, is put there by that name with the field's own written: it goes by no other name, and isn't handed to anything that could set more.</summary>
+    private bool IsAllSeen(LuaVariable table) => !table.Changes && Names.Where(n => n.Local == table && n != Returned).All(n => n.Within switch
+    {
+        LuaField field => field.Of == n && (field.Name is not null || !Assignments.Any(a => a.Target == field)),
+        LuaCallExpression call => call.Function is LuaName { Local: null, Name: "pairs" or "ipairs" or "next" or "type" or "tostring" or "print" or "rawget" or "rawlen" },
+        LuaOperation operation => operation.Operator is not ("and" or "or"),
+        _ => Conditions.Contains(n),
+    });
 
     /// <summary>The table that something is or starts as, where that's written in the file, else null. Where which of a table's is meant is worked out, it's the first, as they're mostly alike.</summary>
     private LuaTableOf? TableOf(LuaExpression? value, int deep = 0) => deep > 8 ? null : value switch

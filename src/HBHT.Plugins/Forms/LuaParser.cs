@@ -157,8 +157,12 @@ internal sealed class LuaParser(LuaSource source)
             case "return":
                 var returned = Closes || Now.Is(";") || IsOver ? [] : Expressions();
                 Take(";");
-                if (_in is null)
+                if (_in is not null)
+                    _in.Returns.AddRange(returned.Take(1));
+                else if (_block == source.Body)
                     _returned = returned.FirstOrDefault();
+                else
+                    source.MayReturnEarly = true;
                 break;
             case "goto":
                 Name();
@@ -194,21 +198,27 @@ internal sealed class LuaParser(LuaSource source)
     private void For()
     {
         var names = NameList();
-        if (Take("=") || Take("in"))
+        LuaExpression? over = null;
+        if (Take("="))
             Expressions();
+        else if (Take("in"))
+            over = Expressions()[0];
         Take("do");
         Block(End, () =>
         {
-            foreach (var name in names)
-                Declare(name, LuaVariableKind.Loop, Last);
+            foreach (var (place, name) in names.Index())
+                Declare(new LuaVariable { Name = name.Value, Kind = LuaVariableKind.Loop, Start = name.Start, From = Last, Over = over, Place = place });
         });
         Take("end");
     }
 
-    private LuaVariable Declare(LuaToken name, LuaVariableKind kind, int from, LuaExpression? value = null)
+    private LuaVariable Declare(LuaToken name, LuaVariableKind kind, int from, LuaExpression? value = null) =>
+        Declare(new LuaVariable { Name = name.Value, Kind = kind, Start = name.Start, From = from, Value = value });
+
+    private LuaVariable Declare(LuaVariable variable)
     {
-        var variable = new LuaVariable { Name = name.Value, Kind = kind, Start = name.Start, From = from, Value = value };
         _block.Variables.Add(variable);
+        source.Variables.Add(variable);
         return variable;
     }
 
@@ -331,6 +341,9 @@ internal sealed class LuaParser(LuaSource source)
         foreach (var part in op == ".." ? new[] { left, right }.OfType<LuaString>() : [])
             part.IsJoined = true;
         var made = new LuaOperation(op, left, right) { Start = start, End = right.End, In = _in };
+        right.Within = made;
+        if (left is not null)
+            left.Within = made;
         source.Operations.Add(made);
         return made;
     }
@@ -389,6 +402,7 @@ internal sealed class LuaParser(LuaSource source)
         var field = new LuaField(of, isThere ? Now.Value : "", isThere ? Now.Start : Last, null) { Start = of.Start, End = isThere ? Now.End : Last, In = _in };
         if (isThere)
             _at++;
+        of.Within = field;
         source.Fields.Add(field);
         return field;
     }
@@ -405,7 +419,7 @@ internal sealed class LuaParser(LuaSource source)
         {
             var inner = Expression();
             Take(")");
-            value = new LuaBrackets(inner) { Start = token.Start, End = Last, In = _in };
+            value = inner.Within = new LuaBrackets(inner) { Start = token.Start, End = Last, In = _in };
         }
         else
         {
@@ -422,6 +436,7 @@ internal sealed class LuaParser(LuaSource source)
                 var key = Expression();
                 Take("]");
                 var field = new LuaField(value, (key as LuaString)?.Value, key.Start, key) { Start = value.Start, End = Last, In = _in };
+                value.Within = key.Within = field;
                 source.Fields.Add(field);
                 value = field;
             }
@@ -446,6 +461,7 @@ internal sealed class LuaParser(LuaSource source)
     private LuaCallExpression Call(LuaExpression function, string? method)
     {
         var call = new LuaCallExpression(function, method) { Start = function.Start, End = Last, In = _in };
+        function.Within = call;
         source.Calls.Add(call);
         if (Now.Kind == LuaTokenKind.String)
         {
@@ -477,6 +493,8 @@ internal sealed class LuaParser(LuaSource source)
                 call.Arguments.Clear();
         }
         call.End = Last;
+        foreach (var argument in call.Arguments)
+            argument.Within = call;
         return call;
     }
 
@@ -493,6 +511,7 @@ internal sealed class LuaParser(LuaSource source)
                 var key = Expression();
                 Take("]");
                 Take("=");
+                key.Within = table;
                 table.Fields.Add(((key as LuaString)?.Value, key.Start + 1, Expression()));
             }
             else if (Now.Kind == LuaTokenKind.Name && _at + 1 < _tokens.Count && _tokens[_at + 1].Is("="))
@@ -512,12 +531,14 @@ internal sealed class LuaParser(LuaSource source)
         }
         Take("}");
         table.End = Last;
+        foreach (var (_, _, value) in table.Fields)
+            value.Within = table;
         return table;
     }
 
     private LuaFunction Function(int start, string? name, int nameAt, bool isMethod = false)
     {
-        var function = new LuaFunction { Start = start, Name = name, NameAt = nameAt, In = _in };
+        var function = new LuaFunction { Start = start, Name = name, NameAt = nameAt, In = _in, IsMethod = isMethod };
         source.Functions.Add(function);
         var (outer, from, parameters) = (_in, Last, new List<LuaToken>());
         if (Take("("))

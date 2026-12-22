@@ -58,6 +58,38 @@ public sealed class LuaEditsTests : LuaModTest
         Assert.Equal((now, "go"), (Text(), Caller.Handler));
     }
 
+    /// <summary>A global by the name of an argument or a local that's in sight where it's used would be that.</summary>
+    [Fact]
+    public void AHandlerIsntRenamedToWhatHidesIt()
+    {
+        const string text = "function onKill(e, more)\n  if e then onKill() end\nend\n";
+        LuaEdits.Write(Session, Hunt, text);
+        Assert.Contains("onKill is used where more is something else, on line 1", Assert.Throws<ModEditException>(() => LuaEdits.RenameHandler(Session, Hunt, "onKill", "more")).Message, StringComparison.Ordinal);
+        Assert.Equal(text, Text());
+        // A field is no local, whatever's in sight.
+        LuaEdits.Write(Session, Hunt, "local M = {} function M.onKill(e, more) M.onKill() end return M");
+        LuaEdits.RenameHandler(Session, Hunt, "onKill", "more");
+        Assert.Equal("local M = {} function M.more(e, more) M.more() end return M", Text());
+        LuaEdits.Write(Session, Hunt, "local M = {} function M.more(e) end M.go = select(1, print) return M");
+        Assert.Contains("may have a go already", Assert.Throws<ModEditException>(() => LuaEdits.RenameHandler(Session, Hunt, "more", "go")).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A function that may be there, by a way that can't be followed, would be replaced by the empty one that's made.</summary>
+    [Theory]
+    [InlineData("local M = {}\nfunction M.pay(e)\nend\nM.go = M.pay\nreturn M\n", "may have a go already")]
+    [InlineData("local function pay(n) return function(e) end end\ngo = pay(3)\n", "may have a go already")]
+    [InlineData("local M = {}\nfor _, n in ipairs({ 'go' }) do M[n] = function(e) end end\nreturn M\n", "may have a go already")]
+    [InlineData("return setmetatable({}, {})", "can't be seen")]
+    // It would be made the local's, which no op can call.
+    [InlineData("local function go(e)\nend\n", "There's no place in hunt.lua")]
+    [InlineData("function onKill(e)\nend\nreturn\n", "There's no place in hunt.lua")]
+    public void AHandlerThatMayBeThereIsntMadeAgain(string text, string why)
+    {
+        LuaEdits.Write(Session, Hunt, text);
+        Assert.Contains(why, Assert.Throws<ModEditException>(() => LuaEdits.MakeHandler(new RecordForm(Session, Kill), Caller.Op, "go", "hunt.lua")).Message, StringComparison.Ordinal);
+        Assert.Equal((text, "onKill"), (Text(), Caller.Handler));
+    }
+
     [Fact]
     public void AnOpWithNoHandlerHasOneMadeForIt()
     {
@@ -90,13 +122,18 @@ public sealed class LuaEditsTests : LuaModTest
         LuaEdits.MakeHandler(form, op, "go", "hunt.lua");
         Assert.StartsWith("function onKill(e)\nend\n\n-- As someone dies in a battle.", Text(), StringComparison.Ordinal);
         Assert.Equal(["onKill", "go"], LuaSource.Of(Text()!).Handlers!.Keys);
-        foreach (var held in new[] { "return { a = 1 }", "return {\n  a = 1,\n}\n", "local M = {}\nreturn M\n", "return {}" })
+        foreach (var held in new[] { "return { a = 1 }", "return {\n  a = 1,\n}\n", "local M = {}\nreturn M\n", "return {}", "local M = {} return M", "return {\n  a = 1 -- the first\n}\n", "return {\n  a = 1, -- the first\n}\n", "return {\n  -- none yet\n}\n" })
         {
             LuaEdits.Write(Session, Hunt, held);
             LuaEdits.MakeHandler(form, op, "go", "hunt.lua");
             Assert.Null(LuaSyntax.Wrong(LuaSource.Of(Text()!)));
             Assert.Equal(["go"], LuaSource.Of(Text()!).Handlers!.Keys);
         }
+        // What's said of the last one stays beside it.
+        LuaEdits.Write(Session, Hunt, "return {\n  other = function(e) end -- the other\n}\n");
+        LuaEdits.MakeHandler(form, op, "go", "hunt.lua");
+        Assert.StartsWith("return {\n  other = function(e) end, -- the other\n-- As someone dies", Text(), StringComparison.Ordinal);
+        Assert.Equal(["other", "go"], LuaSource.Of(Text()!).Handlers!.Keys);
         Assert.Contains("has a go already", Assert.Throws<ModEditException>(() => LuaEdits.MakeHandler(form, op, "go", "hunt.lua")).Message, StringComparison.Ordinal);
     }
 
