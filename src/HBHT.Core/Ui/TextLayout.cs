@@ -35,9 +35,8 @@ public sealed class TextLayout(FontRecord font)
     /// <summary>How far apart lines are.</summary>
     public int LineHeight(float scaleY = 1) => (int)(Font.CellHeight * scaleY + 2f);
 
-    /// <summary>The glyph a character draws, or none if it isn't drawn. A glyph the font has no width for isn't drawn either.</summary>
-    public int? Glyph(char c) =>
-        c >= ' ' && Font.Glyphs.TryGetValue(c.ToString(), out var glyph) && glyph >= 0 && glyph < Font.Widths.Count ? glyph : null;
+    /// <summary>The glyph a character draws, or none if it isn't drawn (<see cref="FontRecord.GlyphOf"/>).</summary>
+    public int? Glyph(char c) => Font.GlyphOf(c);
 
     /// <summary>How far a character moves the pen (<c>GetCharWidthScaled</c>).</summary>
     public int Advance(char c, float scaleX = 1) => Glyph(c) is { } glyph ? (int)(Font.Widths[glyph] * scaleX) : 0;

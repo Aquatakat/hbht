@@ -28,6 +28,8 @@ public enum PieceKind
     WaysIn,
     /// <summary>What's wrong.</summary>
     Problem,
+    /// <summary>What won't play as it may be meant to (<see cref="ScriptNotes"/>).</summary>
+    Note,
 }
 
 /// <summary>Some text of a card, and where in the card it is.</summary>
@@ -131,9 +133,11 @@ public sealed class ScriptCards(ScriptForm form, Font font)
         var voices = new[] { form.Player }.OfType<string>().Concat(graph.Speakers.Order(StringComparer.Ordinal)).Distinct().ToList();
         _voices = voices.Select((v, i) => (v, i)).ToDictionary(v => v.v, v => Voices[v.i % Voices.Length]);
         _problems = form.Form.Problems;
+        _notes = ScriptNotes.Of(graph, form.Session.Plugins).ToLookup(n => n.Key, n => n.Says);
     }
 
     private IReadOnlyCollection<string> _problems = [];
+    private ILookup<string, string> _notes = Enumerable.Empty<string>().ToLookup(n => n);
 
     private TextParagraph Laid(string text, int size, float width)
     {
@@ -324,6 +328,8 @@ public sealed class ScriptCards(ScriptForm form, Font font)
             var path = ScriptForm.PathOf(step.Key);
             var mark = form.Form.Mark(path);
             row.Mark = mark is null ? row.Mark : mark.Kind == ChangeKind.Added ? ChangeKind.Added : ChangeKind.Changed;
+            foreach (var note in _notes[step.Key])
+                at.Say(PieceKind.Note, note, Asks, SmallSize);
             if (problems.Count == 0)
                 continue;
             foreach (var wrong in problems.Where(p => FieldPath.Find(p, form.Graph.Json, typeof(ScriptRecord)).IsIn(path)).SelectMany(p => form.Form.ProblemsAt(FieldPath.Find(p, form.Graph.Json, typeof(ScriptRecord)))).Distinct())

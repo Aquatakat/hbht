@@ -40,7 +40,6 @@ public partial class ScriptPlayer : VBoxContainer
     private Dictionary<string, int> _places = [];
     private Dictionary<int, string> _keys = [];
     private bool[]? _before;
-    private bool _isQuiet;
 
     /// <param name="open">Goes to a record.</param>
     public ScriptPlayer(Action<RecordId> open)
@@ -132,20 +131,17 @@ public partial class ScriptPlayer : VBoxContainer
     {
         if (was.Status == ScriptStatus.Ended)
             return;
-        int? Now(int? at) => at is { } place && keys.TryGetValue(place, out var key) && _places.TryGetValue(key, out var now) ? now : null;
-        var at = was.Page?.Line.Node ?? was.WaitingNode;
-        if (_game is null || _world is null || _script is null || Now(at) is not { } node)
+        int? Now(int at) => keys.TryGetValue(at, out var key) && _places.TryGetValue(key, out var now) ? now : null;
+        var isThere = false;
+        if (_game is not null && _world is not null && _script is not null)
         {
-            Stop();
-            _status.Text = "It stopped, as the line it was at has gone.";
-            return;
+            _runner = _game.Game.RunScript(_script, new Host(cue => Log(Describe(cue))), world: _world);
+            Act(() => isThere = _runner.GoOnFrom(was, Now));
         }
-        var visited = Enumerable.Range(0, was.Script.Positions).Where(n => was.Script.NodeAt(n) is not null && was.Visited(n)).Select(n => Now(n)).OfType<int>().ToList();
-        // What the line does as it's reached was done already.
-        _isQuiet = true;
-        _runner = _game.Game.RunScript(_script, new Host(cue => Cued(cue)), world: _world);
-        Act(() => _runner.StartAt(node, visited, Now(was.LastMenu)));
-        _isQuiet = false;
+        if (isThere)
+            return;
+        Stop();
+        _status.Text = "It stopped, as the line it was at has gone.";
     }
 
     /// <summary>Plays from a node, by its key, or from the start.</summary>
@@ -154,7 +150,7 @@ public partial class ScriptPlayer : VBoxContainer
         if (_game is null || _world is null || _script is null)
             return;
         _log.Clear();
-        _runner = _game.Game.RunScript(_script, new Host(cue => Cued(cue)), world: _world);
+        _runner = _game.Game.RunScript(_script, new Host(cue => Log(Describe(cue))), world: _world);
         Act(from is not null && _places.TryGetValue(from, out var node) ? () => _runner.StartAt(node, lastMenu: Over?.Invoke(from) is { } menu && _places.TryGetValue(menu, out var at) ? at : null) : _runner.Start);
     }
 
@@ -184,13 +180,17 @@ public partial class ScriptPlayer : VBoxContainer
         else if (choice is { } taken && runner.Page is { } page && taken < page.Choices.Count)
             Act(() => runner.Choose(taken));
         else if (choice is null)
-            Act(() =>
-            {
-                if (_conversation is { } box)
-                    box.Accept(runner);
-                else if (!DialogueBox.PicksChoice(runner))
-                    runner.Continue();
-            });
+            Act(() => PressA(runner));
+    }
+
+    /// <summary>A on the page: brings up the choices behind a line that shows alone first, or goes on from it.</summary>
+    private void PressA(ScriptRunner runner)
+    {
+        // Waiting for A with nothing on the box, as where it's played from an animation that no one's there for.
+        if (_conversation is { } box && runner.Page is not null)
+            box.Accept(runner);
+        else if (!DialogueBox.PicksChoice(runner))
+            runner.Continue();
     }
 
     /// <summary>Shows a line in the game's box as it's written, while nothing's being played.</summary>
@@ -209,12 +209,6 @@ public partial class ScriptPlayer : VBoxContainer
         _conversation.Show(new ScriptPage(Named(page.Line), [.. page.Choices.Select(Named)]));
         if (choice is { } on)
             _conversation.Point(on);
-    }
-
-    private void Cued(ScriptCue cue)
-    {
-        if (!_isQuiet)
-            Log(Describe(cue));
     }
 
     /// <summary>Makes a number of moves as a player might: moves on, takes the first choice, or finishes a wait (<c>--play</c>).</summary>
@@ -466,7 +460,15 @@ public partial class ScriptPlayer : VBoxContainer
                 return;
         }
 
-        var page = runner.Page!;
+        if (runner.Page is not { } page)
+        {
+            _conversation?.Visible = false;
+            _shown = null;
+            _status.Text = "Waiting for A, with nothing showing.";
+            CameTo?.Invoke(runner.WaitingNode is { } on ? _keys.GetValueOrDefault(on) : null);
+            AddNext();
+            return;
+        }
         if (!ReferenceEquals(page, _shown))
         {
             _shown = page;
@@ -497,14 +499,13 @@ public partial class ScriptPlayer : VBoxContainer
         }
         else
         {
+            AddNext();
+        }
+
+        void AddNext()
+        {
             var next = new Button { Text = "Continue (A)" };
-            next.Pressed += () => Act(() =>
-            {
-                if (_conversation is { } box)
-                    box.Accept(runner);
-                else
-                    runner.Continue();
-            });
+            next.Pressed += () => Act(() => PressA(runner));
             _page.AddChild(next);
         }
     }

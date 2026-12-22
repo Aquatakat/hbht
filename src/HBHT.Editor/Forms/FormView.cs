@@ -637,7 +637,9 @@ public partial class FormView : VBoxContainer
                 Go(at, key.Keycode == Key.Up ? -1 : 1, rows: true);
                 return true;
             case Key.Delete when CanChange && row.Kind != FormRowKind.Section && CanRemove(row.Field):
-                Remove(row);
+                // Once for a press, or holding it down would empty the list.
+                if (!key.Echo)
+                    Remove(row);
                 return true;
             default:
                 return false;

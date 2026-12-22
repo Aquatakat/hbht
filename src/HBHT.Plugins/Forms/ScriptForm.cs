@@ -142,8 +142,8 @@ public sealed class ScriptForm
         return Talker;
     }
 
-    /// <summary>Has a line go on by a number (<see cref="ScriptEdits.TurnToCase"/>).</summary>
-    public void TurnToCase(string key, string kind, LinkPick? link = null) => Edit($"Have {Says(key)} go on by a number", r => ScriptEdits.TurnToCase(r, key, Op(kind, link), Names), link);
+    /// <summary>Has a line go on by a number (<see cref="ScriptEdits.TurnToCase"/>) and returns the key it has then.</summary>
+    public string TurnToCase(string key, string kind, LinkPick? link = null) => Edit($"Have {Says(key)} go on by a number", r => ScriptEdits.TurnToCase(r, key, Op(kind, link), Names), link);
 
     /// <summary>Has something done as a node is left (<see cref="ScriptEdits.AddEffect"/>) and returns the key of the node that does it.</summary>
     public string AddEffect(string key, string kind, LinkPick? link = null) => Edit($"“{OpWords.Name(kind)}” after {Says(key)}", r => ScriptEdits.AddEffect(r, key, Op(kind, link), Names), link);

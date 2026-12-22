@@ -53,7 +53,7 @@ public partial class ChangesView : VBoxContainer
         };
         _rows.GuiInput += e =>
         {
-            if (e is not InputEventKey { Pressed: true, Keycode: Key.Delete } || _rows.GetSelected() is not { } item)
+            if (e is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Delete } || _rows.GetSelected() is not { } item)
                 return;
             // One of a list's elements isn't set back alone, and has no button that says it would be.
             if (!(item.GetParent() is { } over && _about.TryGetValue(over, out var list) && list.Path is not null))
