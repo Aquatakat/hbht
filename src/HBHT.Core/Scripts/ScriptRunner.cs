@@ -58,6 +58,8 @@ public enum ScriptWait
     Timer,
     /// <summary>The scripted camera finishing its move.</summary>
     Camera,
+    /// <summary>A side track, or a signal (<see cref="ScriptOp.TrackWait"/>), which the runner itself sees to.</summary>
+    Track,
     /// <summary>
     /// The player pressing A: a random line is showing, or a cut-scene's animation with no actor has the last
     /// line showing again.
@@ -140,6 +142,10 @@ public sealed record ScriptEnding(ScriptEndKind Kind, RecordId? Speaker, BattleS
 /// A script can run others (<see cref="ScriptOp.ScriptCall"/>, docs/systems/scripts.md#calling-a-script), each in a <see cref="ScriptFrame"/> of its own over the one that called it, and names
 /// those in the party by their places as they were when it started (<see cref="ScriptCast"/>).
 /// </para>
+/// <para>
+/// A cut-scene can have parts of itself, or others, run beside it (<see cref="ScriptOp.TrackStart"/>, docs/systems/scripts.md#tracks), each a <see cref="ScriptTrack"/> with a runner of its own that walks
+/// as this one does and shares what the scene has gathered. They move in the order they were started, after the script itself, and whatever moves one sees to those that wait for it before it's done.
+/// </para>
 /// </remarks>
 public sealed class ScriptRunner
 {
@@ -161,6 +167,12 @@ public sealed class ScriptRunner
     /// <summary>How many scripts can be in one another, the first among them: far more than any needs, so one that runs itself comes to it.</summary>
     public const int MaxFrames = 16;
 
+    /// <summary>How many side tracks can run at once.</summary>
+    public const int MaxTracks = 8;
+
+    /// <summary>The longest the script itself waits for a side track or a signal, in ticks: two minutes, with nothing for the player to do.</summary>
+    public const int MaxTrackWait = 7200;
+
     private readonly ScriptRecord _script;
     private readonly FlagNetwork _flags;
     private readonly IScriptWorld _world;
@@ -171,7 +183,7 @@ public sealed class ScriptRunner
     /// <summary>The condition ops and the effect ops that change the game's state, which triggers run too.</summary>
     private readonly ScriptOps _ops;
     /// <summary>The first check of each skill, which is kept for the rest of the script (dialougeInstance's skill levels).</summary>
-    private readonly Dictionary<RecordId, int> _checks = [];
+    private readonly Dictionary<RecordId, int> _checks;
     private readonly IScriptProbe? _probe;
     private readonly Lua.LuaHost? _lua;
 
@@ -188,7 +200,7 @@ public sealed class ScriptRunner
     private readonly List<ScriptLine> _lines = new(MaxLines);
     private readonly List<RecordId> _enemies = [];
     /// <summary>The script's actors spawned so far, which actor ops can move (<c>ActorAndID::pPlayer</c>).</summary>
-    private readonly HashSet<RecordId> _spawned = [];
+    private readonly HashSet<RecordId> _spawned;
     /// <summary>The speaker of the last line shown.</summary>
     private RecordId? _speaker;
     private int _cameraTime = 60;
@@ -203,6 +215,20 @@ public sealed class ScriptRunner
     private ScriptPage? _previous;
     private bool _partnerJoined;
     private bool _started;
+
+    // ---- Side tracks. A track's runner has the script's for its main, which has them all.
+    private readonly ScriptRunner? _main;
+    private readonly ScriptTrack? _track;
+    private readonly List<ScriptTrack> _tracks = [];
+    /// <summary>The latest track of each name, done or not.</summary>
+    private readonly Dictionary<string, ScriptTrack> _named = [];
+    private readonly HashSet<string> _signals = [];
+    private readonly List<string> _problems = [];
+    /// <summary>What a <see cref="ScriptWait.Track"/> is for: a signal, or a track with the rounds it had made; with neither, for nothing any more.</summary>
+    private (string? Signal, ScriptTrack? Track, int Rounds) _awaits;
+    private int _awaited;
+    /// <summary>How many times the walk has been moved on.</summary>
+    private int _moves;
 
     /// <param name="scripts">Finds another script, for <see cref="ScriptOp.ScriptRandomLine"/> and <see cref="ScriptOp.ScriptCall"/>.</param>
     /// <param name="random">The stream skill rolls and random lines draw from.</param>
@@ -222,8 +248,24 @@ public sealed class ScriptRunner
         _random = random;
         _scripts = scripts;
         _start = start ?? new ScriptStart();
+        (_checks, _spawned) = ([], []);
         _ops = new ScriptOps(flags, world, random, randomSkillChecks, host, _checks, _start.MapObject);
         _frames.Add(new ScriptFrame(script, ScriptCast.Of(world, _start.About), _start.Marks));
+    }
+
+    /// <summary>A side track's walk, over what the script has gathered. Its camera's time starts as it is where the track was started, and is its own.</summary>
+    private ScriptRunner(ScriptRunner main, ScriptTrack track, ScriptFrame frame, int cameraTime)
+    {
+        (_main, _track) = (main, track);
+        (_script, _flags, _world, _random, _scripts, _start, _ops, _lua) = (main._script, main._flags, main._world, main._random, main._scripts, main._start, main._ops, main._lua);
+        (_checks, _spawned, _cameraTime) = (main._checks, main._spawned, cameraTime);
+        _host = new Beside(main._host, track);
+        _frames.Add(frame);
+    }
+
+    private sealed class Beside(IScriptHost host, ScriptTrack track) : IScriptHost
+    {
+        public void Cue(ScriptCue cue) => host.Cue(cue with { Track = track });
     }
 
     /// <summary>The script it was made for, whatever others that runs.</summary>
@@ -266,6 +308,12 @@ public sealed class ScriptRunner
 
     /// <summary>Where it starts from, and the map object that started it.</summary>
     public ScriptStart Origin => _start;
+
+    /// <summary>The side tracks that are running, in the order they were started.</summary>
+    public IReadOnlyList<ScriptTrack> Tracks => _tracks;
+
+    /// <summary>What went wrong beside the script, which went on without it.</summary>
+    public IReadOnlyList<string> Problems => _problems;
 
     /// <summary>Whether a node of the script's own has been taken, which hides it as a choice.</summary>
     public bool Visited(int node) => _frames[0].Visited(node);
@@ -334,6 +382,8 @@ public sealed class ScriptRunner
         _enemies.AddRange(was._enemies);
         _spawned.UnionWith(was._spawned);
         (_speaker, _cameraTime, _approach, _pace, _battlefield, _partnerJoined) = (was._speaker, was._cameraTime, was._approach, was._pace, was._battlefield, was._partnerJoined);
+        // Side tracks go no further, and nothing waits for them.
+        _signals.UnionWith(was._signals);
         if (was._waitingNode is null)
         {
             Act(() => Walk(Begin(node, again: true)));
@@ -414,10 +464,18 @@ public sealed class ScriptRunner
     /// </summary>
     private void Act(Action move)
     {
+        var script = _main ?? this;
+        script._steps = 0;
+        MoveOn(move);
+        script.SeeToTracks();
+    }
+
+    private void MoveOn(Action move)
+    {
+        _moves++;
         _previous = Page;
         _lines.Clear();
         _wait = null;
-        _steps = 0;
         move();
         if (Ending is null && _wait is null && _lines.Count == 0)
             Fault("Nothing to show: the original would be left with no text on screen.");
@@ -481,6 +539,8 @@ public sealed class ScriptRunner
     /// <returns>The node to walk on from (<see cref="Walk"/>), or null where something shows.</returns>
     private int? Begin(int at, bool again = false)
     {
+        if (SpeaksBeside(at))
+            return null;
         if (!again)
         {
             Now.Visit(at);
@@ -515,6 +575,8 @@ public sealed class ScriptRunner
     /// </summary>
     private bool Reach(int node)
     {
+        if (SpeaksBeside(node))
+            return true;
         switch (Node(node).Kind)
         {
             case ScriptNodeKind.Menu:
@@ -573,9 +635,9 @@ public sealed class ScriptRunner
     {
         for (; ; hasLeft = false)
         {
-            if (_steps++ == MaxSteps)
+            if ((_main ?? this)._steps++ >= MaxSteps)
             {
-                Fault($"Walked {MaxSteps} nodes without showing anything, from node {node}.");
+                Fault(TooManySteps(node));
                 return;
             }
             if (!hasLeft && Leave(node))
@@ -622,7 +684,7 @@ public sealed class ScriptRunner
                             _turn = Turn.Return;
                             return;
                         }
-                        if (_start.IsCalled)
+                        if (_start.IsCalled || _main is not null)
                         {
                             End(ScriptEndKind.Ended);
                             return;
@@ -647,6 +709,9 @@ public sealed class ScriptRunner
     /// </summary>
     private bool Leave(int node)
     {
+        // A track that its own node has stopped.
+        if (_main is not null && Ending is not null)
+            return true;
         if (_waitingNode is null)
         {
             Effect(node);
@@ -755,6 +820,11 @@ public sealed class ScriptRunner
         foreach (var named in ops)
         {
             var op = named.With(Now.Cast.Places);
+            if (_main is not null && op is not null && !op.RunsBeside(OpUse.Setup))
+            {
+                Fault($"Node {node} has {op.Name}, which only the script itself can run, not a side track.");
+                return;
+            }
             switch (op)
             {
                 case ScriptOp.CameraTime time:
@@ -784,13 +854,25 @@ public sealed class ScriptRunner
                     _host.Cue(new CameraCue(CameraShot.CutTo, Mark(cut.Mark), cut.Entity, 1));
                     break;
                 case ScriptOp.CameraLookAt look:
-                    _host.Cue(new CameraCue(CameraShot.LookAt, Mark(look.Mark), look.Entity, 1));
+                    _host.Cue(new CameraCue(CameraShot.LookAt, Mark(look.Mark), look.Entity, 1, And: look.And));
                     break;
                 case ScriptOp.CameraTurnTo turn:
-                    _host.Cue(new CameraCue(CameraShot.TurnTo, Mark(turn.Mark), turn.Entity, turn.Ticks ?? _cameraTime, turn.Steady));
+                    _host.Cue(new CameraCue(CameraShot.TurnTo, Mark(turn.Mark), turn.Entity, turn.Ticks ?? _cameraTime, turn.Steady, turn.And));
                     break;
                 case ScriptOp.CameraMoveTo move:
                     _host.Cue(new CameraCue(CameraShot.MoveTo, Mark(move.Mark), move.Entity, move.Ticks ?? _cameraTime));
+                    break;
+                case ScriptOp.CameraGoRound round when _script.Mode == ScriptMode.Cutscene:
+                    _host.Cue(new GoRoundCue(Mark(round.Mark), round.Entity, round.And, round.Degrees, round.Ticks ?? _cameraTime, round.Distance, round.Height, round.Steady, round.Loops));
+                    break;
+                case ScriptOp.TrackStart start:
+                    StartTrack(node, start);
+                    break;
+                case ScriptOp.TrackStop stop:
+                    (_main ?? this).StopTrack(stop.Track);
+                    break;
+                case ScriptOp.TrackSignal signal:
+                    (_main ?? this)._signals.Add(signal.Signal);
                     break;
                 case ScriptOp.CameraFollow follow:
                     _host.Cue(new CameraCue(CameraShot.Follow, null, follow.Entity, _cameraTime));
@@ -854,6 +936,11 @@ public sealed class ScriptRunner
         // One about a place that no one has does nothing, and waits for nothing.
         if (Node(node).Effect?.With(Now.Cast.Places) is not { } op)
             return;
+        if (_main is not null && !op.RunsBeside(OpUse.Effect))
+        {
+            Fault($"Node {node} has {op.Name}, which only the script itself can run, not a side track.");
+            return;
+        }
         if (ScriptOps.ChangesState(op))
         {
             // A member joining a conversation leaves the map with the party.
@@ -904,7 +991,8 @@ public sealed class ScriptRunner
                         _host.Cue(new AnimateCue(animate.Entity, Requests.Number(animate.Request)));
                     break;
                 }
-                var actor = _spawned.Contains(animate.Entity) ? animate.Entity : (RecordId?)null;
+                // A side track has no A to wait for, so the stage says who isn't there.
+                var actor = _main is not null || _spawned.Contains(animate.Entity) ? animate.Entity : (RecordId?)null;
                 if (!animate.Continues)
                     WaitOn(node, actor is null ? ScriptWait.Player : ScriptWait.Animation);
                 _host.Cue(new AnimateCue(actor, Requests.Number(animate.Request)));
@@ -944,6 +1032,12 @@ public sealed class ScriptRunner
             case ScriptOp.CameraWait:
                 WaitOn(node, ScriptWait.Camera);
                 break;
+            // A tool that walks a script's ways starts none.
+            case ScriptOp.TrackWait wait when _script.Mode == ScriptMode.Cutscene && _probe is null:
+                _awaits = wait.Signal is { } signal ? (signal, null, 0) : (_main ?? this)._named.GetValueOrDefault(wait.Track ?? "") is { } track && track != _track ? (null, track, track.Rounds) : default;
+                _awaited = 0;
+                WaitOn(node, ScriptWait.Track);
+                break;
         }
     }
 
@@ -953,7 +1047,7 @@ public sealed class ScriptRunner
         _wait = wait;
     }
 
-    private bool IsActor(RecordId entity) => _frames.Exists(f => f.Script.Entities?.Contains(entity) == true);
+    private bool IsActor(RecordId entity) => _main?.IsActor(entity) == true || _frames.Exists(f => f.Script.Entities?.Contains(entity) == true);
 
     private bool InParty(int node, RecordId entity) => _probe is not null ? _probe.Condition(Playing, node, new ScriptOp.CheckMember(entity)) == 1 : _world.InParty(entity);
 
@@ -1034,16 +1128,200 @@ public sealed class ScriptRunner
         Ending = new ScriptEnding(kind, keeper ?? _speaker, battle, hours, _script.Rests, _partnerJoined, fault);
         _waitingNode = null;
         _wait = null;
+        // What a side track runs says nothing in the game, not even that it's been.
+        if (_main is not null)
+            return;
+        foreach (var track in _tracks)
+            track.IsDone = true;
+        _tracks.Clear();
         for (var i = _frames.Count - 1; i >= 0; i--)
             SetDone(_frames[i].Script);
     }
 
     private void SetDone(ScriptRecord script)
     {
+        if (_main is not null)
+            return;
         // A probe sees to its own script's.
         if (script.Done is { } done && !(script != _script && _probe?.Effect(-1, new ScriptOp.FlagSet(done)) == true))
             _flags.TrySet(done, true);
     }
 
     private void Fault(string why) => End(ScriptEndKind.Ended, why);
+
+    // ---- Side tracks (docs/systems/scripts.md#tracks) --------------------------------------------------------------------
+
+    /// <summary>A side track that comes to a node that says something, which is a fault: there's one box, and the player's A is the script's own.</summary>
+    private bool SpeaksBeside(int node)
+    {
+        if (_main is null || Node(node) is { Kind: ScriptNodeKind.If } or { Kind: ScriptNodeKind.Line, Text.Length: 0 })
+            return false;
+        Fault($"Node {node} says something, which only the script itself can, not a side track.");
+        return true;
+    }
+
+    /// <summary>Starts a side track, which begins once the move that started it is done (<see cref="SeeToTracks"/>).</summary>
+    private void StartTrack(int node, ScriptOp.TrackStart start)
+    {
+        // Only a cut-scene has a stage for one, and a tool that walks a script's ways has no use for what changes nothing.
+        if (_script.Mode != ScriptMode.Cutscene || _probe is not null)
+            return;
+        var main = _main ?? this;
+        var (script, at) = start.Script is { } other ? (_scripts(other), 0) : (Playing, start.Node ?? -1);
+        var id = start.Script ?? Playing.Id;
+        if (main._named.GetValueOrDefault(start.Track) is { IsDone: false } there && there.Script == id && there.Node == at)
+            return;
+        main.StopTrack(start.Track);
+        var why = script is null ? $"{id} isn't loaded"
+            : script.Mode != ScriptMode.Cutscene ? $"{id} is a {script.Mode}, and only a cut-scene can run beside one"
+            : script.NodeAt(at) is null ? $"{id} has no node {at}"
+            : main._tracks.Count >= MaxTracks ? $"{MaxTracks} are running already"
+            : null;
+        if (why is not null)
+        {
+            main._problems.Add($"In {Playing.Id}: node {node} can't start the track {start.Track}: {why}.");
+            return;
+        }
+        // As they are now, for every round of it.
+        var (cast, marks, time) = (start.Script is null ? Now.Cast : Now.Cast.About(start.About ?? Now.Cast.Subject), Now.Marks + (start.Script is null ? 0 : start.Marks), _cameraTime);
+        var track = new ScriptTrack(start.Track, id, at, start.Loops, t => new ScriptRunner(main, t, new ScriptFrame(script!, cast, marks), time));
+        main._named[start.Track] = track;
+        main._tracks.Add(track);
+    }
+
+    /// <summary>Stops a track where it is, and what it left going even where it's done.</summary>
+    private void StopTrack(string name)
+    {
+        if (!_named.Remove(name, out var track))
+            return;
+        track.IsDone = true;
+        _tracks.Remove(track);
+        track.Runner.End(ScriptEndKind.Ended);
+        _host.Cue(new TrackStopCue(track));
+    }
+
+    /// <summary>
+    /// After anything has moved: begins the tracks that were started, in their order, and moves on whatever was waiting for what's now come about, until nothing more follows. All the nodes walked on the
+    /// way count together, so that lines that keep setting one another off come to a fault.
+    /// </summary>
+    private void SeeToTracks()
+    {
+        for (var moved = _tracks.Count > 0 || _wait == ScriptWait.Track; moved && Ending is null;)
+        {
+            moved = false;
+            foreach (var track in _tracks.ToArray())
+            {
+                var runner = track.Runner;
+                if (track.IsDone || track.Rests)
+                    continue;
+                if (runner._started ? runner.IsMet(this) : runner.Ending is null)
+                {
+                    moved = true;
+                    if (runner._started)
+                        runner.MoveOn(() => runner.Walk(runner._waitingNode));
+                    else
+                        runner.BeginBeside(track.Node);
+                }
+                if (track.IsDone || runner.Ending is not { } ending)
+                    continue;
+                moved = true;
+                if (ending.Fault is { } fault)
+                    _problems.Add($"The track {track.Name} stopped. {fault}");
+                track.CameRound();
+                if (track.IsDone)
+                    _tracks.Remove(track);
+            }
+            if (Ending is not null || _wait != ScriptWait.Track)
+                continue;
+            if (!moved && !IsMet(this) && _tracks.TrueForAll(t => !t.Rests && t.Runner._wait == ScriptWait.Track))
+                LetGo("nothing that's running can bring it about");
+            if (!moved && IsMet(this))
+            {
+                moved = true;
+                MoveOn(() => Walk(_waitingNode));
+            }
+        }
+    }
+
+    private void BeginBeside(int node)
+    {
+        _started = true;
+        // Tracks that start one another do it as they begin, before any node's left.
+        if (_main!._steps++ >= MaxSteps)
+            Fault(TooManySteps(node));
+        else
+            MoveOn(() => Walk(Begin(node)));
+    }
+
+    private static string TooManySteps(int node) => $"Walked {MaxSteps} nodes without showing anything, from node {node}.";
+
+    /// <summary>Whether it waits for a track or a signal that needn't be waited for any more.</summary>
+    private bool IsMet(ScriptRunner main) => _wait == ScriptWait.Track
+        && (_awaits.Signal is { } signal ? main._signals.Contains(signal) : _awaits.Track is not { IsDone: false } track || track.Rounds > _awaits.Rounds);
+
+    /// <summary>The script goes on without what it was waiting for, as the player would be left with nothing to do.</summary>
+    private void LetGo(string why)
+    {
+        _problems.Add($"In {Playing.Id}: node {_waitingNode} waits for {(_awaits.Signal is { } signal ? $"the signal {signal}" : $"the track {_awaits.Track?.Name}")}, and {why}. It went on.");
+        _awaits = default;
+    }
+
+    /// <summary>A tick for the side tracks' rounds, and for how long the script waits for one. Their waits are the stage's to end, by their own runners.</summary>
+    public void TickTracks()
+    {
+        if (Ending is not null)
+            return;
+        var rested = false;
+        foreach (var track in _tracks)
+        {
+            rested |= track.Rests;
+            track.Rests = false;
+        }
+        var isLong = _wait == ScriptWait.Track && ++_awaited > MaxTrackWait;
+        if (isLong)
+            LetGo($"it hasn't come about in {MaxTrackWait / 3600} minutes");
+        if (!rested && !isLong)
+            return;
+        _steps = 0;
+        SeeToTracks();
+    }
+
+    /// <summary>
+    /// For a tool that plays a script with no stage: lets time pass, each side track finishing the one thing it's waiting for, or going round again. Whether any did.
+    /// </summary>
+    public bool PassBeside()
+    {
+        var moved = false;
+        foreach (var track in _tracks.ToArray())
+        {
+            if (track.IsDone)
+                continue;
+            moved |= track.Rests || track.Runner is { Status: ScriptStatus.Waiting, _wait: not ScriptWait.Track };
+            if (track.Runner is { Status: ScriptStatus.Waiting, _wait: not ScriptWait.Track } runner)
+                runner.FinishWait();
+        }
+        TickTracks();
+        return moved;
+    }
+
+    /// <summary>For a tool that plays a script with no stage: what it's waiting for is done. For a side track or a signal, the tracks are played on until it is.</summary>
+    public void FinishWait()
+    {
+        if (_wait == ScriptWait.Timer)
+        {
+            Step(int.MaxValue);
+            return;
+        }
+        if (_wait == ScriptWait.Track)
+        {
+            var moves = _moves;
+            for (var passes = 0; passes < MaxSteps && PassBeside(); passes++)
+            {
+                if (_moves != moves)
+                    return;
+            }
+        }
+        if (Status == ScriptStatus.Waiting)
+            Resume();
+    }
 }

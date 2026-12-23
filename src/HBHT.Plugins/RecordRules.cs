@@ -157,6 +157,8 @@ internal static class RecordRules
                             yield return ($"{at}.effect", problem);
                     }
                 }
+                foreach (var problem in TrackRules.Of(script, set))
+                    yield return problem;
                 break;
             case ChunkRecord chunk:
                 if (ChunkRecord.PlaceOf(chunk.Id) is { } place && place != (chunk.MapSet, chunk.Row, chunk.Column))
@@ -264,7 +266,7 @@ internal static class RecordRules
                 : $"A {Named(script.Mode)} can't run a {Named(called.Mode)}, which {id} is: only one of its own kind{(script.Mode == ScriptMode.Cutscene ? ", or a conversation" : "")}.";
     }
 
-    private static string Named(ScriptMode mode) => mode switch { ScriptMode.Cutscene => "cut-scene", ScriptMode.Help => "help menu", _ => mode.ToString().ToLowerInvariant() };
+    internal static string Named(ScriptMode mode) => mode switch { ScriptMode.Cutscene => "cut-scene", ScriptMode.Help => "help menu", _ => mode.ToString().ToLowerInvariant() };
 
     /// <summary>The Level's stat record.</summary>
     private static readonly RecordId Level = RecordId.Decimal(RecordTypes.Stat, 6);

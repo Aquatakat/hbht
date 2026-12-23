@@ -31,9 +31,58 @@ public static class ScriptNotes
             }
             if (!graph.IsCalled && AboutSomeone(step))
                 yield return (step.Key, "Nothing runs this script yet, so it's about no one, and what's said or done by whoever it's about is passed over: have another script run it, or make it someone's farewell.");
+            foreach (var says in OfTracks(graph, step))
+                yield return (step.Key, says);
             if (GameText.Unshown(plugins, step.Text) is { } unshown)
                 yield return (step.Key, unshown);
         }
+    }
+
+    /// <summary>What of a node's side tracks, and of the camera's going round, won't play as it may be meant to (docs/systems/scripts.md#tracks).</summary>
+    private static IEnumerable<string> OfTracks(ScriptGraph graph, ScriptStep step)
+    {
+        foreach (var op in step.Setup)
+        {
+            if ((string?)op["op"] == "camera.goRound" && op["loops"]?.ToString() != "true" && step.Text.Length > 0)
+                yield return "A does nothing until the camera has gone round. To have the player read on under it, have it go on and on, or start a side track that has it go round.";
+        }
+        var starts = step.Setup.Where(op => (string?)op["op"] == "track.start").ToList();
+        if (starts.Count > 0 && graph.Into(step.Key).Any(f => graph[f.From]!.Kind == ScriptNodeKind.Menu))
+            yield return "It starts its side track as the choices show, not as this one's taken: for that, start it from the line after.";
+        foreach (var (track, node, loops) in step.Starts)
+        {
+            if (loops && graph[node] is not null && !WaitsInside(graph, node))
+                yield return $"The track “{track}” goes round and round and waits for nothing in it, so it does all it does again each tick.";
+        }
+        if (graph.IsCalled || (string?)graph.Json["mode"] != "Cutscene")
+            yield break;
+        // What another script starts or gives isn't known from here.
+        var isAlone = !graph.Steps.Any(s => s.Calls is not null || s.Setup.Any(op => (string?)op["op"] == "track.start" && op["script"] is not null));
+        var started = graph.Steps.SelectMany(s => s.Setup).Where(op => (string?)op["op"] == "track.start").Select(op => op["track"]?.ToString()).ToHashSet();
+        foreach (var name in step.Setup.Where(op => (string?)op["op"] == "track.stop").Append(step.Does == "track.wait" ? step.Effect! : null).Select(op => op?["track"]?.ToString()))
+        {
+            if (isAlone && name is { Length: > 0 } && !started.Contains(name))
+                yield return $"Nothing here starts a track called “{name}”, so this does nothing.";
+        }
+        if (isAlone && step.Does == "track.wait" && step.Effect!["signal"]?.ToString() is { Length: > 0 } signal
+            && !graph.Steps.Any(s => s.Setup.Any(op => (string?)op["op"] == "track.signal" && op["signal"]?.ToString() == signal)))
+            yield return $"Nothing here gives the signal “{signal}”, so nothing is waited for.";
+    }
+
+    /// <summary>Whether anything from a node on takes time.</summary>
+    private static bool WaitsInside(ScriptGraph graph, string from)
+    {
+        var (seen, next) = (new HashSet<string>(), new Stack<string>([from]));
+        while (next.TryPop(out var key))
+        {
+            if (!seen.Add(key) || graph[key] is not { } step)
+                continue;
+            if (step.Does is "script.wait" or "camera.wait" or "track.wait" or "script.call" || step.Does is "actor.walkTo" or "actor.runTo" or "actor.animate" && step.Effect!["continues"]?.ToString() != "true")
+                return true;
+            foreach (var to in step.Goes)
+                next.Push(to);
+        }
+        return false;
     }
 
     private static bool AboutSomeone(ScriptStep step)

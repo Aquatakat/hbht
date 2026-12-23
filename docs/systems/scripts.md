@@ -22,11 +22,15 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | Op | Parameters | Where | 1.0's command |
 | --- | --- | --- | --- |
 | `camera.cutTo` | `mark` or `entity` | setup | 4 CameraCutTo, 5 CameraCutToActor (a point of view: hides the actor) |
-| `camera.lookAt` | `mark` or `entity` | setup | 6 CameraOn, 7 CameraOnActor |
-| `camera.turnTo` | `mark` or `entity`, `ticks`?, `steady`? | setup | 10 CameraPanTo and 9 CameraAngleToActor (eased); 8 CameraAngleTo and 11 CameraPanToActor (`steady`) |
+| `camera.lookAt` | `mark` or `entity` (`and`?) | setup | 6 CameraOn, 7 CameraOnActor |
+| `camera.turnTo` | `mark` or `entity` (`and`?), `ticks`?, `steady`? | setup | 10 CameraPanTo and 9 CameraAngleToActor (eased); 8 CameraAngleTo and 11 CameraPanToActor (`steady`) |
 | `camera.moveTo` | `mark` or `entity`, `ticks`? | setup | 12 CameraSineTo, 13 CameraSineToActor |
 | `camera.follow` | `entity` | setup | 14 CameraTrackOn (the speaker; no base script uses it) |
+| `camera.goRound` | `mark` or `entity` (`and`?), `degrees`, `ticks`?, `distance`?, `height`?, `steady`?, `loops`? | setup | none: [the port's](#going-round) |
 | `camera.time` | `ticks` | setup | 15 CameraTime |
+| `track.start` | `track`, `node` or `script` (`about`?, `marks`?), `loops`? | setup | none: [the port's](#tracks) |
+| `track.stop` | `track` | setup | none: the port's |
+| `track.signal` | `signal` | setup | none: the port's |
 | `actor.spawn` | `entity`, `mark` | setup | 18 CreateActor |
 | `actor.face` | `entity`, `mark` | setup | 17 FaceRefPoint |
 | `battle.addEnemy` | `entity` | setup | 16 AddEnemy |
@@ -81,6 +85,7 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `character.raiseProtection` | `entity`?, `by` or `to` | the same | (the same) |
 | `script.wait` | `ticks` | effect | 57 Wait |
 | `camera.wait` | | effect | 58 WaitForCamera |
+| `track.wait` | `track` or `signal` | effect | none: [the port's](#tracks) |
 | `cinematic.play` | `cinematic` | trigger | (engine code: [events](events.md)) |
 | `script.start` | `scriptObject` | trigger | (engine code) |
 | `credits.roll` | `final`? | trigger | (engine code) |
@@ -171,13 +176,69 @@ A recruiting scene asks each place in turn: a line that runs `script.farewell` a
 
 **Why the companions are asked in the party's order.** 1.0's twelve scenes ask by a fixed list of names, each with a mark of their own. A place needs three marks for the companions however many there are, and takes in those the scene has never heard of.
 
+### Tracks
+
+A cut-scene can start a part of itself, or another cut-scene, to run beside the rest: a **side track**. The rest is the **main line**, which alone talks to the player. The base game has none.
+
+```jsonc
+{ "index": 0, "kind": "Line", "speaker": "aidyn:entity/0x0243", "text": "Something's wrong.", "links": [1],
+  "setup": [ { "op": "track.start", "track": "folk", "node": 20, "loops": true } ] },
+// … the talk goes on, and a line of it has { "op": "track.stop", "track": "folk" }
+{ "index": 20, "kind": "Line", "effect": { "op": "actor.runTo", "entity": "aidyn:entity/0x022F", "mark": 2006 }, "links": [21] },
+{ "index": 21, "kind": "Line", "effect": { "op": "actor.runTo", "entity": "aidyn:entity/0x022F", "mark": 2005 } }
+```
+
+- **`track.start`** names the track, and where it's written: a `node` of this script or a `script` of its own, from its node 0, with `about` and `marks` as a [call](#calling-a-script) has them. It begins once the move that started it is done, in the same tick.
+- **It ends** at a line with no link, at `script.end`, or as it's stopped. It has no choices to go back to. One that `loops` starts over with the next tick instead. What it had going as it ended goes on.
+- **Its waits are its own**, for what it set going: `script.wait`, a walk, an animation, `camera.wait`.
+- **`track.wait`** holds the line that runs it until a `track` is done, or a `signal` is given by `track.signal`. A signal stays given to the end of the cut-scene, so it doesn't matter which comes first. For a track that loops it waits to the end of the round it's in, and for one that isn't running it doesn't wait. So two strike together by each giving a signal as they arrive and waiting for the other's.
+- **`track.stop`** ends it where it is: whoever it's walking stands, its camera moves end, and an animation plays out. It also stops what a finished track left going, such as the camera going round.
+- **Started again** under the same name from the same place while it runs, it runs on, as a menu's setup is run each time the talk comes back to it. From another place, the new one takes the old one's place.
+
+**Only the main line says, asks or changes anything.** How far a side track has got depends on how fast the player reads, and what the game remembers can't. So a side track takes the ops that stage a scene (`ScriptOp.IsStaging`), Ifs and their checks, `script.call` of a script that only stages, `script.end` and the `track.*` ops. `TrackRules` refuses a line with text, a menu, a case or any other op wherever a track can come to one, in what it calls too, and names the node. The runner ends a track that comes to one anyhow. The `done` flags of what a track runs aren't set.
+
+**The player reads on.** Only the main line's own waits and camera moves drop a press. `camera.goRound` that `loops` never does, even on the main line, as it has no end to wait for.
+
+**The main line's end is the scene's**: a battle, a shop, `Skip` or a fault ends every track, and what's moving goes on moving under the fade, as the main line's does. A track can't end the scene.
+
+#### Whose an actor and the camera are
+
+The last line to do something with an actor has them (`CutSceneActor.SentBy`), and so with the camera's place, and with its aim. A line whose actor or camera has been taken stops waiting for it and goes on. Nothing is queued, refused or blended: a rule of rank between tracks would be one more thing to know, and the last word is how 1.0's ops treat one another. So the cut that ends a talk takes the camera from the track that has been moving it, and needs no `track.stop`.
+
+- A press asks its speaker to talk ([the box](#the-world-it-plays-in)), but not one whom a side track is walking or animating.
+- In a tick the main line comes first, then the tracks in the order they were started, so a scene plays the same each time.
+
+#### When something's wrong
+
+A mistake ends in a message, never a hang. A track's fault ends that track alone: the scene goes on without it, and what's wrong is in `ScriptRunner.Problems`, which the session warns of.
+
+- **Eight tracks at once** (`MaxTracks`). A ninth isn't started.
+- **10,000 nodes** in one move without showing anything, counted across all the lines, is a fault as before. A track that loops and waits for nothing goes round once a tick, so it's no hang, and the script's page notes it.
+- **A wait that nothing can end**, each line waiting for another, is let go at once. One that something may yet end is let go after two minutes (`MaxTrackWait`).
+
+**A conversation in trek has none of this.** It has no stage: the world goes on round it, whoever's about belongs to their wandering, and its cameras are the player's setting's, the original's or the enhanced. Tracks and `camera.goRound` in one are refused, as `and` is, with a message to make it a cut-scene. A conversation that a cut-scene *calls* is read over the cut-scene's tracks.
+
+`ScriptRunner` has a runner for each track (`ScriptTrack.Runner`) and gives each cue its track; `CutScene` keeps the waits by line and `ScriptCameras` the moves. With no track each of them does as it did.
+
+### Going round
+
+`{ "op": "camera.goRound", "entity": "aidyn:who/leader", "and": "mymod:entity/tam", "degrees": 90, "ticks": 900, "loops": true }` takes the camera round someone, a `mark`, or the middle between two.
+
+- **From where it is**, at the distance and height it has, unless `distance` (across the ground) or `height` (over their eyes, or over the mark) says what they come to be by its end. A cut in the same setup comes first. The aim eases to the middle over a second, so `camera.lookAt` the same two beforehand has it still.
+- **`degrees`** is clockwise seen from above, and less than 0 the other way. 0 stays with them at one side, for people who walk.
+- **`ticks`** is how long it takes, or `camera.time`'s. It eases in and out over a second at each end, unless it's `steady`. One that `loops` goes on at that speed until another move takes the camera or its track is stopped.
+- **It follows them** as they move, an eighth of the way a tick, so that no one's step shows in it.
+- **It goes through what's in its way**, as every scripted move does.
+
+`and` is a second person for `camera.lookAt` and `camera.turnTo` too. Where one of the two is a [place](#places-in-the-party) no one has, it's the other alone.
+
 ## Its boundary
 
 - **Rules** go to the flag network, and to `IScriptWorld` for the party, inventory, gold, skills, stats and experience ([characters](characters.md)). Where the debug build crashes on a failed call (taking an item the party doesn't have, adding to a full party, giving experience to a non-member), retail carries on, and so does the runner.
 - **Presentation** goes out as cues on `IScriptHost` (ADR 0003): cameras, spawning, facing, walking and running, animations, held items, sounds and the fade. The runtime carries them out, and tests record them.
 - **The player** answers the page: `Continue` moves on from a line, `Choose` takes a choice, and `Skip` ends the script, as the debug build's B does; 1.0 has no skip. While the scripted camera moves, the original drops input (see [cut-scenes](#cut-scenes)).
 - **The player's name.** The runner replaces `{player}` (`ScriptRunner.PlayerToken`) in every line, choice and random line with the party leader's name as the page is made, so a rename ([ui](pause-menu.md#renaming-alaron)) shows on the next page. With no one in the party it's the name of whom a new game starts with (`GameState.PlayerName`).
-- **Waits** end with `Resume` from the runtime: an actor arriving, an animation ending or the camera stopping. `Step(ticks)` counts down `Wait`, whose operand is in ticks.
+- **Waits** end with `Resume` from the runtime, on the runner of the line that waits: an actor arriving, an animation ending or the camera stopping. `Step(ticks)` counts down `Wait`, whose operand is in ticks.
 - **Map objects remember** a skill check's result and a random line's roll (the original's `VoxelChart`, the port's `MapObjectMemory`: [saves](saves.md#map-objects-memory)), through `IScriptWorld.TryRecall` and `Remember`. So talking to someone again can't reroll a check or a rumour. Troubadour checks aren't remembered.
 - **Randomness** comes from an `IRandom` stream (ADR 0006). `Lcg` is the original's generator, and `Range` is `Random::Range`.
 - **Gating again.** The flags gate a map's objects as its chunk loads, in 1.0 as in the port, so what a plain conversation or sign changes shows when the chunk next loads ([wanderers](wanderers.md#talking)), or at once with `world.regate`. After a cut-scene, backdrop or help script trek's world is built again (`Conversation.RebuildsTrek`), as 1.0 builds it. [Map objects](map-objects.md#gating-again) has what 1.0's reloads keep and what the op does.
@@ -258,5 +319,5 @@ Left as 1.0 has it, as the bugfix mod is for what crashed or softlocked: after t
 
 ### In the port
 
-`CutScene` carries out each cue on its `CutSceneStage` as it comes. **A wait waits on the stage,** not on the cue that started it: on the actors being steered or the cameras moving. So scripts could share a stage and run side by side.
+`CutScene` carries out each cue on its `CutSceneStage` as it comes. **A wait waits on the stage,** not on the cue that started it: on the actors being steered or the cameras moving, of those that its own line set going ([tracks](#whose-an-actor-and-the-camera-are)). With no side track that's all of them, as in 1.0.
 

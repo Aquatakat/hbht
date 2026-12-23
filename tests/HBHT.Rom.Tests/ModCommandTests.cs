@@ -403,7 +403,7 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
     {
         var guide = System.IO.File.ReadAllText(Path.Combine(TestRoms.RepoRoot(), "docs", "modding.md")).ReplaceLineEndings("\n");
         var from = guide.IndexOf("## A companion", StringComparison.Ordinal);
-        var blocks = JsonBlock().Matches(guide[from..guide.IndexOf("\n## Lua", from, StringComparison.Ordinal)]).Select(m => m.Groups[1].Value);
+        var blocks = JsonBlock().Matches(guide[from..guide.IndexOf("\n## ", from + 1, StringComparison.Ordinal)]).Select(m => m.Groups[1].Value);
         var records = string.Join(",\n", blocks.SelectMany(b => RecordStart().Split(b)).Where(r => r.TrimStart().StartsWith('{'))).Replace("\"id\": \"band:entity/tam\",", "\"id\": \"band:entity/tam\", \"$from\": \"aidyn:entity/0x024D\",", StringComparison.Ordinal);
         New("band");
         var flags = string.Concat(new[] { "tam_joined", "tam_left", "tam_died" }.Select(f => $"{{ \"id\": \"band:flag/{f}\" }},"));
@@ -420,6 +420,18 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         // By itself, a farewell is about whoever's it is, or whom it's said to be.
         Assert.Contains("[0] Tam: Shall", Does("talk", "band:script/tam_farewell", "-m", "band"), StringComparison.Ordinal);
         Assert.Contains("[0] Ivo: Shall", Does("talk", "band:script/tam_farewell", "-m", "band", "--about", "band:entity/ivo"), StringComparison.Ordinal);
+    }
+
+    /// <summary>docs/modding.md's cut-scene with side tracks, as text. <see cref="CutSceneTrackTests"/> plays it on its stage.</summary>
+    [Fact]
+    public void TheGuidesSideTracksAreSaidBesideTheTalk()
+    {
+        New("road");
+        var (ended, said) = Run(CutSceneTrackTests.Guide(), "write", "-m", "road");
+        Assert.True(ended == ModTool.Fine, said);
+        var talk = Does("talk", "road:script/talk", "-m", "road");
+        Assert.Contains("[2] Brenna: And if they won't have us in?\n[3] Alaron: They will.\nIt ends.", talk, StringComparison.Ordinal);
+        Assert.Contains("Beside it ran the side tracks camera, folk.", talk, StringComparison.Ordinal);
     }
 
     [GeneratedRegex(@"```jsonc\n(.*?)```", RegexOptions.Singleline)]

@@ -194,6 +194,9 @@ public sealed class ScriptForm
     /// <summary>Has something done as a node is left (<see cref="ScriptEdits.AddEffect"/>) and returns the key of the node that does it.</summary>
     public string AddEffect(string key, string kind, LinkPick? link = null) => Edit($"“{OpWords.Name(kind)}” after {Says(key)}", r => ScriptEdits.AddEffect(r, key, Op(kind, link), Names), link);
 
+    /// <summary>Starts a side track as a node is reached (<see cref="ScriptEdits.AddTrack"/>) and returns the key of its first line.</summary>
+    public string AddTrack(string key, string? track = null) => Edit($"Start a side track at {Says(key)}", r => ScriptEdits.AddTrack(r, key, Names, track));
+
     /// <summary>Takes out what a node does (<see cref="ScriptEdits.RemoveEffect"/>).</summary>
     public string? RemoveEffect(string key) => Edit($"Take out {(Graph[key]?.Effect is { } op ? $"“{Does(op)}”" : "nothing")}", r => ScriptEdits.RemoveEffect(r, key));
 

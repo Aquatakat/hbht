@@ -17,7 +17,11 @@ public interface IScriptHost
 }
 
 /// <summary>Something a script asks the runtime to show or play.</summary>
-public abstract record ScriptCue;
+public abstract record ScriptCue
+{
+    /// <summary>The side track that asks for it (docs/systems/scripts.md#tracks), or null for the script itself.</summary>
+    public ScriptTrack? Track { get; init; }
+}
 
 /// <summary>What a scripted camera move does (<c>DialoguePreCallback</c>'s camera ops).</summary>
 public enum CameraShot
@@ -39,7 +43,14 @@ public enum CameraShot
 /// <param name="Actor">For a move to an actor, or one that follows it.</param>
 /// <param name="Ticks">How long the move takes: 1 for cuts, otherwise the op's or the latest <see cref="ScriptOp.CameraTime"/>.</param>
 /// <param name="Steady">A turn at a steady speed rather than eased.</param>
-public sealed record CameraCue(CameraShot Shot, int? Mark, RecordId? Actor, int Ticks, bool Steady = false) : ScriptCue;
+/// <param name="And">Another actor, for a turn or a look at the middle of the two.</param>
+public sealed record CameraCue(CameraShot Shot, int? Mark, RecordId? Actor, int Ticks, bool Steady = false, RecordId? And = null) : ScriptCue;
+
+/// <summary>The camera goes round a mark of the stage, an actor, or the middle of two (<see cref="ScriptOp.CameraGoRound"/>).</summary>
+public sealed record GoRoundCue(int? Mark, RecordId? Actor, RecordId? And, float Degrees, int Ticks, float? Distance, float? Height, bool Steady, bool Loops) : ScriptCue;
+
+/// <summary>A side track is stopped, so what it left going ends: its camera moves, and its actors' walks (<see cref="ScriptOp.TrackStop"/>).</summary>
+public sealed record TrackStopCue(ScriptTrack Stopped) : ScriptCue;
 
 /// <summary>An actor turns to face a mark of the stage.</summary>
 public sealed record FaceCue(RecordId Actor, int Mark) : ScriptCue;

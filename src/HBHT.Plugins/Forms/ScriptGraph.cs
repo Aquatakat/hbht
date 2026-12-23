@@ -36,6 +36,10 @@ public sealed record ScriptStep(string Key, JsonObject Json)
     /// <summary>The script that it runs and goes on from (<see cref="ScriptOp.ScriptCall"/>), or for one who's asked to leave what's run where they've no farewell, as it's written; null for none.</summary>
     public string? Calls => Does switch { "script.call" => (string?)Effect!["script"], "script.farewell" => (string?)Effect!["otherwise"], _ => null };
 
+    /// <summary>The side tracks it starts at nodes of its own script (<see cref="ScriptOp.TrackStart"/>), in order.</summary>
+    public IReadOnlyList<(string Track, string Node, bool Loops)> Starts { get; } = [.. (Json["setup"] as JsonArray ?? []).OfType<JsonObject>().Where(op => (string?)op["op"] == "track.start" && op["node"] is not null)
+        .Select(op => (op["track"]?.ToString() ?? "", op["node"]!.ToString(), op["loops"]?.ToString() == "true"))];
+
     /// <summary>Whether what it does is to end the script, so that it goes nowhere after.</summary>
     public bool Ends => Does is not null && ScriptEdits.Enders.Contains(Does);
 
@@ -58,6 +62,8 @@ public enum ScriptGoes
     Nowhere,
     /// <summary>The same, in a script that another runs: back to that one, which goes on.</summary>
     Returns,
+    /// <summary>A side track is done there, or goes round again where it loops, and the rest of the scene goes on.</summary>
+    TrackDone,
 }
 
 /// <summary>One way out of a card: its last node's link, one of them, or the want of one.</summary>
@@ -73,6 +79,8 @@ public enum ScriptHang
     Root,
     /// <summary>To the right: a menu's choice, a case's, or where a test goes when it holds.</summary>
     Beside,
+    /// <summary>To the right of the one that starts it: a side track, which runs beside the rest.</summary>
+    Track,
     /// <summary>Under it: where a test goes when it doesn't hold, and where the ways that part here come together again.</summary>
     Below,
 }
@@ -102,7 +110,13 @@ public sealed class ScriptCard(IReadOnlyList<ScriptStep> steps)
     /// <summary>Which of the exits of the card it's under leads straight to it, or null where none does, as where ways come together.</summary>
     public int? Slot { get; internal set; }
 
-    /// <summary>Those hung from it: first those beside it, in order, then those below.</summary>
+    /// <summary>The side track it's in: its first card, itself for that one. Null for what the script comes to itself.</summary>
+    public ScriptCard? InTrack { get; internal set; }
+
+    /// <summary>For the first card of a side track, what the track's called and whether it goes round again once it's done. Null for any other.</summary>
+    public (string Name, bool Loops)? Track { get; internal set; }
+
+    /// <summary>Those hung from it: first those beside it, in order, then the side tracks it starts, then those below.</summary>
     public IReadOnlyList<ScriptCard> Hung { get; internal set; } = [];
 
     /// <summary>Whether a script that's played from its start can come to it.</summary>
@@ -130,6 +144,7 @@ public sealed class ScriptGraph
     private readonly Dictionary<string, ScriptStep> _steps = [];
     private readonly Dictionary<string, ScriptCard> _cardOf = [];
     private readonly Dictionary<string, List<(string From, int Slot)>> _into = [];
+    private readonly HashSet<string> _starts = [];
 
     /// <param name="isCalled">Whether another script runs it, so that where it has nowhere to go it goes back to that one.</param>
     public ScriptGraph(JsonObject script, bool isCalled = false)
@@ -150,6 +165,7 @@ public sealed class ScriptGraph
                 into.Add((step.Key, i));
             }
         }
+        _starts.UnionWith(Steps.SelectMany(s => s.Starts).Select(s => s.Node));
         Cards = Gather();
         foreach (var card in Cards)
         {
@@ -186,7 +202,8 @@ public sealed class ScriptGraph
     /// <summary>The menu or case that a line with no link goes back to, as far as the way to it tells: the nearest that every way to it passes.</summary>
     public ScriptStep? MenuOver(ScriptCard card)
     {
-        for (var at = card.Under; at is not null; at = at.Under)
+        // A side track has none to go back to.
+        for (var at = card.InTrack is null ? card.Under : null; at is not null; at = at.Under)
         {
             if (at.Tail.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case)
                 return at.Tail;
@@ -223,7 +240,8 @@ public sealed class ScriptGraph
         if (CardOf(key) is not { } card)
             return [];
         var found = card.Steps.SkipWhile(s => s.Key != key).ToList();
-        var next = new Queue<ScriptCard>(card.Hung);
+        // A side track goes with the line that starts it.
+        var next = new Queue<ScriptCard>(card.Hung.Where(h => h.Hang != ScriptHang.Track || found.Exists(s => s.Starts.Any(t => t.Node == h.Head.Key))));
         while (next.TryDequeue(out var at))
         {
             found.AddRange(at.Steps);
@@ -236,7 +254,7 @@ public sealed class ScriptGraph
     // ---- Cards -------------------------------------------------------------------------------------------------------------
 
     /// <summary>Whether a node goes on in the card of the one that leads to it: a line's only way on, to what has no other way to it.</summary>
-    private bool GoesOn(string key) => key != Start && Into(key) is [var only] && this[only.From] is { Kind: ScriptNodeKind.Line, Goes.Count: 1 } from && from.Key != key;
+    private bool GoesOn(string key) => key != Start && !_starts.Contains(key) && Into(key) is [var only] && this[only.From] is { Kind: ScriptNodeKind.Line, Goes.Count: 1 } from && from.Key != key;
 
     private List<ScriptCard> Gather()
     {
@@ -260,7 +278,9 @@ public sealed class ScriptGraph
         var tail = card.Tail;
         if (tail.Kind == ScriptNodeKind.Line)
         {
-            if (tail.Ends)
+            if (card.InTrack is not null && (tail.Does == "script.end" || !tail.Ends && tail.Links.Count == 0))
+                yield return new ScriptExit(0, ScriptGoes.TrackDone, null);
+            else if (tail.Ends)
                 yield return new ScriptExit(0, ScriptGoes.Ends, null);
             else if (tail.Links.Count > 0)
                 yield return To(0, tail.Links[0]);
@@ -284,22 +304,45 @@ public sealed class ScriptGraph
     {
         var order = new List<ScriptCard>();
         var hung = Cards.ToDictionary(c => c, _ => new List<ScriptCard>());
+        var looked = 0;
         if (CardOf(Start) is { } first)
             HangFrom(first, isReached: true);
+        HangTracks(isReached: true);
         // Then what nothing that's played leads to, starting where nothing at all does.
         foreach (var card in Cards.Where(c => Into(c.Head.Key).Count == 0).Concat(Cards).ToList())
         {
-            if (!order.Contains(card))
-                HangFrom(card, isReached: false);
+            if (order.Contains(card))
+                continue;
+            HangFrom(card, isReached: false);
+            HangTracks(isReached: false);
         }
         foreach (var (card, under) in hung)
-            card.Hung = [.. under.Where(c => c.Hang == ScriptHang.Beside).OrderBy(c => c.Slot), .. under.Where(c => c.Hang == ScriptHang.Below).OrderBy(c => c.Slot ?? int.MaxValue).ThenBy(order.IndexOf)];
+            card.Hung = [.. under.Where(c => c.Hang == ScriptHang.Beside).OrderBy(c => c.Slot), .. under.Where(c => c.Hang == ScriptHang.Track), .. under.Where(c => c.Hang == ScriptHang.Below).OrderBy(c => c.Slot ?? int.MaxValue).ThenBy(order.IndexOf)];
         Cards = order.Select((c, i) => Placed(c, i)).ToList();
 
         static ScriptCard Placed(ScriptCard card, int place)
         {
             card.Place = place;
             return card;
+        }
+
+        // Each side track is beside the first that starts it, unless the script comes to where it starts by itself.
+        void HangTracks(bool isReached)
+        {
+            for (; looked < order.Count; looked++)
+            {
+                foreach (var (track, node, loops) in order[looked].Steps.SelectMany(s => s.Starts))
+                {
+                    if (CardOf(node) is not { } card || order.Contains(card))
+                        continue;
+                    var before = order.Count;
+                    HangFrom(card, isReached);
+                    foreach (var part in order.Skip(before))
+                        part.InTrack = card;
+                    (card.Under, card.Hang, card.Track) = (order[looked], ScriptHang.Track, (track, loops));
+                    hung[order[looked]].Add(card);
+                }
+            }
         }
 
         void HangFrom(ScriptCard root, bool isReached)

@@ -132,7 +132,7 @@ public sealed class ScriptLayout
             foreach (var hung in card.Hung)
             {
                 var its = ShapeOf(hung);
-                var across = hung.Hang == ScriptHang.Beside ? 1 : 0;
+                var across = hung.Hang is ScriptHang.Beside or ScriptHang.Track ? 1 : 0;
                 // Level with the way to it; or straight under; or, where ways come together, under all that they were.
                 var least = across == 1 ? port - by.Head
                     : hung.Slot is not null ? height + by.Down

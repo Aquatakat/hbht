@@ -331,6 +331,9 @@ public sealed class QuestIndex
                 case ScriptOp.ScriptCall call:
                     starters.Add(new ScriptStarter(call.Script, by, at));
                     break;
+                case ScriptOp.TrackStart { Script: { } beside }:
+                    starters.Add(new ScriptStarter(beside, by, at));
+                    break;
                 case ScriptOp.ScriptFarewell asks:
                     if (asks.Otherwise is { } otherwise)
                         starters.Add(new ScriptStarter(otherwise, by, at));

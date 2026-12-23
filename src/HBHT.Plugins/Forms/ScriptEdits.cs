@@ -19,7 +19,7 @@ public static class ScriptEdits
     public static FrozenSet<string> Enders { get; } = FrozenSet.Create("script.end", "shop.open", "battle.start", "training.open", "party.campHeal");
 
     /// <summary>Whether an op only stages a scene: cameras, actors, sounds and waits, which change nothing in the game.</summary>
-    public static bool IsStaging(string op) => op.StartsWith("camera.", StringComparison.Ordinal) || op.StartsWith("actor.", StringComparison.Ordinal) || op is "script.wait" or "screen.dip" or "sound.play";
+    public static bool IsStaging(string op) => ScriptOp.Stages(op);
 
     // ---- Nodes ------------------------------------------------------------------------------------------------------------
 
@@ -58,6 +58,9 @@ public static class ScriptEdits
         return node;
     }
 
+    /// <summary>The ops of a node that start a side track at another node.</summary>
+    private static IEnumerable<JsonObject> Starts(JsonObject node) => (node["setup"] as JsonArray ?? []).OfType<JsonObject>().Where(op => (string?)op["op"] == "track.start" && op["node"] is not null);
+
     private static JsonObject End() => new() { ["op"] = "script.end" };
 
     private static bool Ends(JsonObject node) => (string?)(node["effect"] as JsonObject)?["op"] is { } op && Enders.Contains(op);
@@ -79,6 +82,8 @@ public static class ScriptEdits
             if (Links(node) is var links && links.Contains(from))
                 // A menu offers a choice once.
                 Link(node, links.Contains(to) && (string?)node["kind"] != "If" ? links.Where(l => l != from) : links.Select(l => l == from ? to : l));
+            foreach (var start in Starts(node).Where(s => s["node"]!.ToString() == from))
+                start["node"] = Key(to);
         }
     }
 
@@ -93,6 +98,8 @@ public static class ScriptEdits
         }
         foreach (var node in nodes.OfType<JsonObject>())
         {
+            if (Starts(node).Where(s => keys.Contains(s["node"]!.ToString())).ToList() is { Count: > 0 } starts)
+                Put(node, "setup", ((JsonArray)node["setup"]!).Where(op => !starts.Contains(op)).Select(op => op?.DeepClone()).ToArray() is { Length: > 0 } stays ? new JsonArray(stays) : null);
             if (Links(node) is not { Count: > 0 } links || !links.Any(keys.Contains))
                 continue;
             var left = links.Where(l => !keys.Contains(l)).ToList();
@@ -423,6 +430,25 @@ public static class ScriptEdits
         return made;
     }
 
+    /// <summary>
+    /// Starts a side track as a node is reached (docs/systems/scripts.md#tracks), at a line made for it that says and does nothing yet, and returns that one's key. With no name given it's the first of
+    /// beside, beside2 and so on that the script hasn't.
+    /// </summary>
+    public static string AddTrack(JsonObject script, string key, ScriptNames names, string? track = null)
+    {
+        if ((string?)script["mode"] != "Cutscene")
+            throw new ModEditException("Only a cut-scene has side tracks, as it has a stage of its own.");
+        var node = Find(script, key);
+        var taken = Nodes(script).OfType<JsonObject>().SelectMany(Starts).Select(s => s["track"]?.ToString()).ToHashSet();
+        for (var i = 1; track is null; i++)
+            track = (i == 1 ? "beside" : $"beside{i}") is var name && !taken.Contains(name) ? name : null;
+        var made = Made(script, names, "", null, null);
+        var setup = (JsonArray?)node["setup"]?.DeepClone() ?? [];
+        setup.Add(new JsonObject { ["op"] = "track.start", ["track"] = track, ["node"] = Key(KeyOf(made)) });
+        Put(node, "setup", setup);
+        return KeyOf(made);
+    }
+
     // ---- Where it goes -----------------------------------------------------------------------------------------------------
 
     /// <summary>
@@ -485,7 +511,7 @@ public static class ScriptEdits
     // ---- Taking out --------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// What <see cref="Remove"/> would take out: the node alone, or with what only it leads to. A line goes alone, as what led to it then leads on. A choice goes with its answer, a test with
+    /// What <see cref="Remove"/> would take out: the node alone, or with what only it leads to. A line goes alone, as what led to it then leads on, but for a side track that it starts. A choice goes with its answer, a test with
     /// what it goes to when it holds, and a menu with its choices.
     /// </summary>
     public static IReadOnlyList<ScriptStep> Going(ScriptGraph graph, string key)
@@ -494,7 +520,10 @@ public static class ScriptEdits
             return [];
         if (card.Head == step && card.Hang == ScriptHang.Beside && card.Under!.Tail.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case)
             return graph.Only(key);
-        return step.Kind == ScriptNodeKind.Line ? [step] : [step, .. card.Hung.Where(h => h is { Hang: ScriptHang.Beside, IsShared: false }).SelectMany(h => graph.Only(h.Head.Key))];
+        // A side track goes with the line that starts it, where nothing else does.
+        if (step.Kind == ScriptNodeKind.Line)
+            return [step, .. card.Hung.Where(h => h.Hang == ScriptHang.Track && step.Starts.Any(s => s.Node == h.Head.Key) && !graph.Steps.Any(s => s != step && s.Starts.Any(t => t.Node == h.Head.Key))).SelectMany(h => graph.Only(h.Head.Key))];
+        return [step, .. card.Hung.Where(h => h is { Hang: ScriptHang.Beside, IsShared: false }).SelectMany(h => graph.Only(h.Head.Key))];
     }
 
     /// <summary>Takes a node out, with what <see cref="Going"/> says goes with it, and has what led to it lead on. Returns the key of the node to go on from, or null for none.</summary>
