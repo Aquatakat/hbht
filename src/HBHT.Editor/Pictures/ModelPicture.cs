@@ -13,7 +13,7 @@ namespace HBHT.Editor;
 /// as it was.
 /// </summary>
 /// <param name="Scene">The scene.</param>
-/// <param name="File">Its file.</param>
+/// <param name="File">Its file, with the mods' animations that play on it.</param>
 /// <param name="Animation">The animation it stands in, by its name in the file, or null for the file's first.</param>
 /// <param name="Actor">The actor it stands as: itself, or for a scene, the first that has it. Null for a scene of no actor's.</param>
 /// <param name="Head">The file of the head to put on it, and <paramref name="Locator"/> where.</param>
@@ -21,7 +21,7 @@ namespace HBHT.Editor;
 /// <param name="HasCamera">Whether it's a cinematic's or the title's, which is seen through its own camera.</param>
 /// <param name="Emitters">What it gives off, or null for nothing.</param>
 /// <param name="Textures">What mods have in place of the game's textures, some of which it may have.</param>
-public sealed record ModelPicture(RecordId Scene, string File, string? Animation, ActorRecord? Actor, string? Head, int Locator, bool IsSomeone, bool HasCamera, EmittersRecord? Emitters, ReplacedTextures Textures)
+public sealed record ModelPicture(RecordId Scene, SceneFile File, string? Animation, ActorRecord? Actor, string? Head, int Locator, bool IsSomeone, bool HasCamera, EmittersRecord? Emitters, ReplacedTextures Textures)
 {
     /// <summary>The way pictures are drawn, counted up as that's changed, so that the ones that were kept are drawn again.</summary>
     public const int Way = 1;
@@ -37,18 +37,15 @@ public sealed record ModelPicture(RecordId Scene, string File, string? Animation
         else if (id.Type == RecordTypes.Scene && uses.FirstOrDefault(r => r.From.Type == RecordTypes.Actor && r.Path == "scene") is { } of)
             actor = plugins.TryGet<ActorRecord>(of.From);
         var scene = id.Type == RecordTypes.Scene ? id : actor?.Scene;
-        if (scene is not { } s || plugins.FindAsset(s, "glb") is not { } file)
+        if (scene is not { } s || plugins.SceneFile(s) is not { } file)
             return null;
         var state = actor?.StateAt(actor.InitialState);
         var head = id.Type == RecordTypes.Actor && actor?.Head is { } h && plugins.FindAsset(h.Scene, "glb") is { } headFile ? (File: headFile, h.Locator) : (null, 0);
         var shot = uses.FirstOrDefault(r => r.From.Type is RecordTypes.Cinematic or RecordTypes.Title);
-        var animation = state is not null ? Name(state.Animation)
-            : shot is { From.Type: RecordTypes.Cinematic } ? plugins.TryGet<CinematicRecord>(shot.From)?.Shots.FirstOrDefault(c => c.Scene == s) is { } c ? Name(c.Animation) : null : null;
+        var animation = state is not null ? SceneNames.Animation(state.Animation)
+            : shot is { From.Type: RecordTypes.Cinematic } ? plugins.TryGet<CinematicRecord>(shot.From)?.Shots.FirstOrDefault(c => c.Scene == s) is { } c ? SceneNames.Animation(c.Animation) : null : null;
         return new ModelPicture(s, file, animation, actor, head.Item1, head.Item2, actor is not null && catalog.ReferencesTo(actor.Id).Any(r => r.From.Type == RecordTypes.Entity), shot is not null,
             plugins.TryGet<EmittersRecord>(EmittersRecord.IdOf(s)), plugins.ReplacedTextures);
-
-        // A mod's own animation has no number to find it in the file by.
-        static string? Name(RecordId animation) => animation.Namespace == RecordId.BaseNamespace ? SceneNames.Animation(animation) : null;
     }
 
     /// <summary>

@@ -13,6 +13,7 @@ public sealed partial class PluginSet
     private HashSet<RecordId>? _assetIds, _lastAssetIds;
     private ReplacedTextures? _replacedTextures;
     private Dictionary<RecordId, (int, int)>? _slots;
+    private Dictionary<RecordId, List<RecordId>>? _clipsOf;
     private readonly ConcurrentDictionary<RecordId, (int Width, int Height)> _imageSizes = new();
 
     // ---- Loading ---------------------------------------------------------------------------------------------------------
@@ -60,6 +61,8 @@ public sealed partial class PluginSet
             }
             if (parsed.Namespace != mod && !IsThere(parsed, extension))
             {
+                if (parsed is { Type: RecordTypes.Animation, Namespace: RecordId.BaseNamespace })
+                    return AssetCheck.GamesAnimation;
                 return parsed.Namespace == RecordId.BaseNamespace || loaded.Contains(parsed.Namespace)
                     ? $"There's no {parsed} to replace. A new one of the mod's goes in assets/{mod}/{parsed.Type}."
                     : $"There's no {parsed} to replace, as {parsed.Namespace} {(_loadIndex.ContainsKey(parsed.Namespace) ? "loads after this mod: add it to loadAfter or the dependencies" : "isn't installed")}.";
@@ -164,6 +167,60 @@ public sealed partial class PluginSet
     /// <summary>The assets whose file more than one plugin has, besides one in its own namespace: the last one's is what's drawn.</summary>
     private IEnumerable<FieldConflict> AssetConflicts => _modAssets.Values
         .Select(files => new FieldConflict(files[0].Id, FieldConflict.File, [.. files.Select(f => f.Plugin).Where(p => p != files[0].Id.Namespace)]));
+
+    // ---- Scenes and mods' animations -------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A scene's file with the animations of mods' own that a record plays on it: an actor's state, a cinematic's shot or the title's (docs/formats/animation.md#a-mods-animations). Null where no plugin has
+    /// the scene.
+    /// </summary>
+    /// <param name="and">One more to put in, for showing one that nothing plays yet.</param>
+    public SceneFile? SceneFile(RecordId scene, RecordId? and = null)
+    {
+        if (FindAsset(scene, "glb") is not { } path)
+            return null;
+        IEnumerable<RecordId> clips = ClipsOf.GetValueOrDefault(scene) ?? [];
+        if (and is { } more)
+            clips = clips.Append(more).Distinct();
+        return new SceneFile(scene, path) { Clips = [.. clips.OrderBy(c => c.ToString(), StringComparer.Ordinal).Select(c => (c, FindAsset(c, "glb")!)).Where(c => c.Item2 is not null)] };
+    }
+
+    /// <summary>The mods' animations that records play on each scene. Only what mods say can name one, so the game's own records needn't be read.</summary>
+    private Dictionary<RecordId, List<RecordId>> ClipsOf => LazyInitializer.EnsureInitialized(ref _clipsOf, () =>
+    {
+        var clips = new Dictionary<RecordId, List<RecordId>>();
+        if (!_modAssets.Keys.Any(k => k.Id.Type == RecordTypes.Animation))
+            return clips;
+        foreach (var id in _sources.Keys.Where(i => i.Type is RecordTypes.Actor or RecordTypes.Cinematic or RecordTypes.Title))
+            Look(Peek(id), null);
+        return clips;
+
+        // An actor names its scene once and an animation in each of its states; a shot and a fly-through name both.
+        void Look(System.Text.Json.Nodes.JsonNode? node, RecordId? scene)
+        {
+            if (node is System.Text.Json.Nodes.JsonArray list)
+            {
+                foreach (var element in list)
+                    Look(element, scene);
+            }
+            else if (node is System.Text.Json.Nodes.JsonObject o)
+            {
+                scene = IdIn(o, "scene") ?? scene;
+                if (scene is { } of && IdIn(o, "animation") is { Type: RecordTypes.Animation } clip && clip.Namespace != RecordId.BaseNamespace)
+                {
+                    if (!clips.TryGetValue(of, out var has))
+                        clips[of] = has = [];
+                    if (!has.Contains(clip))
+                        has.Add(clip);
+                }
+                foreach (var (_, value) in o)
+                    Look(value, scene);
+            }
+        }
+
+        static RecordId? IdIn(System.Text.Json.Nodes.JsonObject o, string name) =>
+            o[name] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue(out string? text) && RecordId.TryParse(text, out var id) ? id : null;
+    });
 
     // ---- Textures and images ---------------------------------------------------------------------------------------------
 

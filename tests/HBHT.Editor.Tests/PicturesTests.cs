@@ -33,7 +33,7 @@ public sealed class PicturesTests : IDisposable
         return ModSession.Open(_temp.Root, "mm");
     }
 
-    private static string KeyOf(ModelPicture what) => what.Key(File.ReadAllBytes(what.File), what.Head is { } head ? File.ReadAllBytes(head) : null);
+    private static string KeyOf(ModelPicture what) => what.Key(File.ReadAllBytes(what.File.Path), what.Head is { } head ? File.ReadAllBytes(head) : null);
 
     [Fact]
     public void AnActorStandsAsItsFirstStateHasIt()
@@ -57,7 +57,7 @@ public sealed class PicturesTests : IDisposable
     public void ALargePictureIsKeptBesideTheSmall()
     {
         var what = ModelPicture.Of(Session().Catalog, Id("aidyn:scene/0x0022"))!;
-        var scene = File.ReadAllBytes(what.File);
+        var scene = File.ReadAllBytes(what.File.Path);
         Assert.Equal(32, what.Key(scene, null).Length);
         Assert.Equal($"{what.Key(scene, null)}_256", what.Key(scene, null, PictureSizes.Had(192, isModel: true)));
         Assert.Equal([128, 128, 128, 256, 256], PictureSizes.Shown.Select(s => PictureSizes.Had(s, isModel: true)));
@@ -97,10 +97,10 @@ public sealed class PicturesTests : IDisposable
     {
         var what = ModelPicture.Of(Session().Catalog, Id("aidyn:scene/0x0022"))!;
         var key = KeyOf(what);
-        File.WriteAllBytes(what.File, File.ReadAllBytes(what.File));
-        File.SetLastWriteTimeUtc(what.File, DateTime.UtcNow.AddDays(3));
+        File.WriteAllBytes(what.File.Path, File.ReadAllBytes(what.File.Path));
+        File.SetLastWriteTimeUtc(what.File.Path, DateTime.UtcNow.AddDays(3));
         Assert.Equal(key, KeyOf(what with { File = what.File }));
-        File.WriteAllBytes(what.File, TestGlb.Of("""{ "nodes": [{ "name": "crate" }] }"""));
+        File.WriteAllBytes(what.File.Path, TestGlb.Of("""{ "nodes": [{ "name": "crate" }] }"""));
         Assert.NotEqual(key, KeyOf(what));
     }
 

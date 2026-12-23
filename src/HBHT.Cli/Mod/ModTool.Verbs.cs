@@ -47,6 +47,14 @@ internal sealed partial class ModTool
             $"Ends with {Fine} where nothing is and {HasProblems} where something is, as every command that changes the mod does; {Refused} is a command that was refused, which changed nothing, and {Broke} one that went wrong by a mistake of HBHT's own. What it says is worth a look, such as choices that run out in a conversation, isn't a problem.", (t, a) => { t.Opened(); t._wantsCheck = true; }),
         new("list", "", "the mods that are installed", "", (t, a) => t.List()),
 
+        new("model", "<actor, entity or scene> <file.glb>", "writes one of the game's models out, to make an animation for it in Blender",
+            """
+            Its parts are there by the names the game has them by, transform 3 and so on, each at the joint it turns about, with the animations the model has, all under an empty called by its ID, which says
+            what model it is when the animation is brought back: leave those names as they are. bring takes the animation alone. It's the game's own model, for this computer, and never goes in a mod.
+              mod model aidyn:actor/0x2A58 guard.glb
+              mod model aidyn:entity/0x0206 guard.glb
+            """, (t, a) => t.Model(a)),
+
         // Changing.
         new("new", "<id> <name> [--needs other,mods] [--version 1.0.0]", "makes a mod",
             "The ID is the namespace of every record it will have, such as sample in sample:entity/maren, and can't be changed. --needs names other mods whose records it's to change or name.", (t, a) => t.New(a), Edits: true),
@@ -84,13 +92,16 @@ internal sealed partial class ModTool
         new("rename", "<id> <path> <name>", "gives an element of the mod's another number or name, with what names it in the record", "A record's own ID can't be changed: make a copy, and take the old one out.", (t, a) => t.Rename(a), Edits: true),
         new("revert", "<id> [path]", "makes someone else's record, or a part of it, what it is without the mod", "", (t, a) => t.Revert(a), Edits: true),
         new("lua", "<path> [file or -] [--remove]", "writes a Lua file of the mod's, by its path in lua/, from a file or standard input", LuaInHelp, (t, a) => t.Lua(a), Edits: true),
-        new("bring", "<file> [id]", "brings a picture (.png) or a model (.glb, or .gltf with its files beside it) into the mod",
+        new("bring", "<file> [id] [--animation name]", "brings a picture (.png), a model or an animation (.glb, or .gltf with its files beside it) into the mod",
             """
             It's copied into the mod's assets folder, and named for its file unless the ID says otherwise: hat.png is my_mod:image/hat, which a record's icon or portrait then names, and hut.glb is
             my_mod:scene/hut. A picture is an image, for the menus, unless the ID says it's a texture. With one of the game's IDs it takes that one's place wherever the game has it. Bringing it in
             again takes the new file. What can't be drawn is refused with the reason. remove takes one of the mod's out, and revert gives back one of the game's.
+            A file that began as mod model's is an animation: that alone is taken from it, as my_mod:animation/fall, for a state of an actor to name. The one that's new is taken, or where there are
+            several the one that --animation names.
               mod bring art/bow.png my_mod:image/bow_icon
               mod bring hut.glb
+              mod bring fall.glb
               mod bring grass.png aidyn:texture/0x0CDB
             """, (t, a) => t.Bring(a), Edits: true),
         new("run", "[file or -] [--all]", "does many of these, a line each, as one change: all of them, or none if one's refused",

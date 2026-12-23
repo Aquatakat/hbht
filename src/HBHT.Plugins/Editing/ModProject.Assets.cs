@@ -33,7 +33,7 @@ public sealed partial class ModProject
         {
             CheckCase(file);
             if (id.Namespace != Id && Beneath.FindAsset(id, AssetCheck.ExtensionOf(id.Type)!) is null)
-                throw new ModEditException(NotThere(id));
+                throw new ModEditException(id.Type == RecordTypes.Animation && id.Namespace == RecordId.BaseNamespace ? AssetCheck.GamesAnimation : NotThere(id));
             if (AssetCheck.IsReady(id.Type) && AssetCheck.Of(id.Type, content).Problem is { } problem)
                 throw new ModEditException(problem);
         }

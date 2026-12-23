@@ -106,7 +106,7 @@ The sample mod has none of this. An npc can be found in a **pose**, which they h
 
 - `aidyn:request/9` is Dying: they lie as its fall ends, from the moment they're seen, and the player walks over them. Talking to them starts their `script`, for last words. With `"flags": "Silent"` there's nothing to use, which suits most bodies; the `script` still has to be named, and never plays.
 - `"repeats": true` has them go on playing the animation instead: `{ "request": "aidyn:request/4", "repeats": true }` is someone who can't stop talking. They don't turn to the player or walk off.
-- **Their model has to have the animation.** Nearly everyone you can fight can die: bandits, companions, monsters. Its town guards and nearly all its townsfolk can't, so give a fallen guard the `body` of someone who can, such as the Human Bandit's (`aidyn:entity/0x021B`). In the editor, **Pose** under the npc's fields offers just what theirs has, and the map shows them in it. `hbht-cli mod check` tells you of a pose that won't show.
+- **Their model has to have the animation.** Nearly everyone you can fight can die: bandits, companions, monsters. Its town guards and nearly all its townsfolk can't: [make them a fall](#animations), or give a fallen guard the `body` of someone who has one, such as the Human Bandit's (`aidyn:entity/0x021B`). In the editor, **Pose** under the npc's fields offers just what theirs has, and the map shows them in it. `hbht-cli mod check` tells you of a pose that won't show.
 - With `enabled`, they're there once the flag is set and their chunk loads, or at once if whatever sets it runs `world.regate` after. Gate the same person standing by the flag's opposite (`"inverted": true`) to have them alive until then.
 
 ### A quest: `quest.json`, `maren-talk.json`, `k08.json`
@@ -314,10 +314,36 @@ In Blender: File, Export, glTF 2.0, as **glTF Binary (.glb)**, with Data, Compre
 
 - **One unit is a unit of the map**, and a person is about 1.7 tall, so Blender's metres are right. Its origin is what stands on the ground. For a weapon, the origin is the grip, and the blade goes up (Blender's Z).
 - **What's drawn** is each material's colour, its texture (a PNG or JPEG), and vertex colours, times each other, with cut-out and blended transparency, and one- or two-sided faces. The sun, the time of day and the fog light it with the scenery around it. A material exported as unlit isn't shaded by its shape.
-- **What's left out**, and said in the Problems panel as worth a look: normal, roughness, metal, occlusion and glow maps, cameras, lights, shape keys, animations, loose edges, and a second set of vertex colours.
+- **What's left out**, and said in the Problems panel as worth a look: normal, roughness, metal, occlusion and glow maps, cameras, lights, shape keys, animations of a model of your own, loose edges, and a second set of vertex colours.
 - **What's refused, with what to do about it**: a model moved by an armature, a texture moved by a Mapping node, compressed models (Draco, meshopt), and WebP or KTX images.
 
 **Put it on the map** by dragging it from the list onto the ground, or `mod place mymod:scene/hut K08 72,40`. It isn't solid: what's solid is the chunk's collision, which a mod can't change yet, so people walk through it. Stand a hut where nobody can go, or against something solid.
+
+### Animations
+
+You can make an animation for any person, creature or thing the game has: a fall for a town guard, who has none, someone asleep, a wave. **What you ship is the animation alone. A mod must never ship the base game's models or textures**, so the model you write out is for your own computer, and bringing it back takes only how it moves.
+
+1. **Write the model out.** Open the town guard's actor (`aidyn:actor/0x2A58`), or the guard himself, and use Edit, *Write this model out to animate…*; by command, `hbht-cli mod model aidyn:actor/0x2A58 guard.glb`. Keep it outside your mod.
+2. **Open it in Blender.** In a new file, set Output, Frame Rate to 60 (30 or 24 will do), then File, Import, glTF 2.0. He's in pieces, as the game has him: each part is an object called `transform` and a number, set at the joint it turns about, all under an empty called `aidyn:scene/0x2A46`. **Leave the names and what's under what as they are**: that's how the game knows them. There are no bones, so you work in Object Mode.
+3. **See what he does already.** The animations he has are in the file, named for what they're for, `borg6 10838 standing`, each a track in the Nonlinear Animation editor. Star one to play it. Take the tracks out before you start on yours, or they'll play under it.
+4. **Animate.** Turn and move the parts and key them (I, *Location & Rotation*). `transform 2` is the whole of him, and `transform 3`, under it, is mostly the hips: lower that for a fall. Start from how he stands, as the game goes from one animation to the next at once, and end on just the pose he's to be left in, with a key there. For someone who's only ever found in it, one keyframe is enough. The ground is at 0.
+5. **Export** with File, Export, glTF 2.0: **glTF Binary (.glb)**, Transform *+Y Up* on, Animation on, and Animation mode *Active Actions merged*, so all the parts make one animation.
+6. **Bring it in**: drop it on the editor's window, or `hbht-cli mod bring fall.glb`. It's `mymod:animation/fall`, and its page plays it. What was changed or left out is said in the Problems panel. If the file has several of yours, you're asked which.
+7. **Give it to him.** An actor's `states` say which animation plays for which request. This gives every guard with this actor a fall, for Dying:
+
+```json
+{ "patch": "aidyn:actor/0x2A58", "states": [
+  { "index": "mymod:fall", "animation": "mymod:animation/fall", "branches": [{ "chance": 100, "state": 0 }] },
+  { "index": 0, "branches": { "$prepend": [{ "request": "aidyn:request/9", "chance": 100, "interrupts": true, "state": "mymod:fall" }] } } ] }
+```
+
+The first is the new state, which goes back to standing (state 0) when it's over. The second is a way into it from standing. Dying is held at its end by itself. Now `"pose": { "request": "aidyn:request/9" }` on an npc has them [lying there](#someone-lying-where-they-fell), a cut-scene's `actor.animate` has them fall, and so does a battle.
+
+- **To change one guard and not the rest**, copy the actor (`mod make mymod:actor/doomed_guard --from aidyn:actor/0x2A58`), change the copy, and give it to an entity of yours as its `body`'s `actor`.
+- **One animation does for every model put together the same way**: this one is all three town guards' (`0x2A58`, `0x2A82` and `0x2AAE`), so patch each. Where it doesn't fit, `mod check` says which part is missing.
+- **For something that isn't dying**, add a request of your own and use it in place of `aidyn:request/9`: `{ "id": "mymod:request/asleep", "label": "asleep", "onGround": true }`. `onGround` says that whoever's found in it is down on the ground, lying or sitting, so the player walks over them and the camera looks down there.
+- **To have it go on**, as breathing does, end it as it began, give its state a branch back to itself for the request, ahead of the way out (`{ "request": "mymod:request/asleep", "chance": 100, "interrupts": false, "state": "mymod:sleep" }`), and `"repeats": true` in the `pose`.
+- **Going forward is walking.** What `transform 2` does along the way he faces (Blender's −Y) carries him over the ground. Up, down and sideways only move how he's drawn.
 
 **A file that can't be used** is a problem like a record's, named with the file and the reason, and the game doesn't start with it. Your files are found only in your mod's folder, and a model has everything it needs inside its one file.
 
@@ -350,6 +376,6 @@ In Blender: File, Export, glTF 2.0, as **glTF Binary (.glb)**, with Data, Compre
 
 ## Not ready yet
 
-- **Animated models, sounds, music, fonts and collision of your own**, and overriding the base game's ([pictures and still models](#your-own-art) are ready). A mod's entity uses a base actor; a mod's actor plays the base game's clips, and naming an animation of your own is refused as the mod loads.
+- **People and creatures with a model of your own**, and sounds, music, fonts and collision, yours or in place of the base game's. [Pictures, still models, and animations for the game's models](#your-own-art) are ready.
 - **More of the battle**: an effect before it lands, choosing whom an enemy can target, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.
 - **In the editor**: placing on the map, and showing where a cut-scene's cameras and actors go ([roadmap](roadmap.md#the-editors-plan)). Their records can be changed as fields.

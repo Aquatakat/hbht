@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace HBHT.Plugins.Assets;
 
 /// <summary>One of a scene's animations as an actor plays it.</summary>
-/// <param name="Length">One loop of it in ticks: the Borg6's length, which the exporter keeps in its extras.</param>
+/// <param name="Length">One loop of it in ticks: the Borg6's length, or a mod's clip's, which is kept in its extras.</param>
 /// <param name="Root">
 /// Where the actor's root transform stands at each tick, from time 1 at index 0 to time <c>Length + 1</c>, which is time
 /// 1 again: the glTF's sample, its translation plus its pivot turned and scaled by the sample's rotation and scale, as
@@ -19,9 +19,9 @@ public sealed record ActorClip(int Length, IReadOnlyList<Vector3>? Root);
 /// </summary>
 public sealed class ActorClips
 {
-    private readonly Dictionary<int, ActorClip> _clips;
+    private readonly Dictionary<RecordId, ActorClip> _clips;
 
-    private ActorClips(Dictionary<int, ActorClip> clips, Vector3 pivot, bool animated)
+    private ActorClips(Dictionary<RecordId, ActorClip> clips, Vector3 pivot, bool animated)
     {
         _clips = clips;
         Pivot = pivot;
@@ -34,13 +34,12 @@ public sealed class ActorClips
     /// <summary>Whether the scene has a glTF animation, without which Godot gives it no player.</summary>
     public bool Animated { get; }
 
-    /// <summary>The Borg6 <paramref name="animation"/>'s clip, or null if the scene has none of it.</summary>
-    public ActorClip? Clip(RecordId animation) =>
-        _clips.GetValueOrDefault(animation.HexValue);
+    /// <summary>The <paramref name="animation"/>'s clip, one of the game's or a mod's, or null if the scene has none of it.</summary>
+    public ActorClip? Clip(RecordId animation) => _clips.GetValueOrDefault(animation);
 
     /// <summary>The scene's clips for an actor rooted at <paramref name="rootTransform"/>, or null if no plugin has its asset.</summary>
     public static ActorClips? For(PluginSet plugins, RecordId scene, int rootTransform) =>
-        plugins.FindAsset(scene, "glb") is { } path ? Read(File.ReadAllBytes(path), rootTransform) : null;
+        plugins.SceneFile(scene) is { } file ? Read(file.Read(), rootTransform) : null;
 
     public static ActorClips Read(byte[] glb, int rootTransform)
     {
@@ -68,20 +67,19 @@ public sealed class ActorClips
             }
         }
 
-        var clips = new Dictionary<int, ActorClip>();
+        var clips = new Dictionary<RecordId, ActorClip>();
         var animated = false;
         if (root.TryGetProperty("animations", out var animations))
         {
             foreach (var animation in animations.EnumerateArray())
             {
                 animated = true;
-                var animationExtras = animation.GetProperty("extras");
-                var length = animationExtras.GetProperty(ExtrasKeys.Length).GetInt32();
-                clips[animationExtras.GetProperty(ExtrasKeys.Borg6).GetInt32()] = new ActorClip(length, RootTrack(animation));
+                if (GlbReader.AnimationOf(animation) is { } id)
+                    clips[id] = new ActorClip(animation.GetProperty("extras").GetProperty(ExtrasKeys.Length).GetInt32(), RootTrack(animation));
             }
         }
         foreach (var still in extras.StillAnimations)
-            clips[still.Borg6] = new ActorClip(still.Length, null);
+            clips[still.Animation] = new ActorClip(still.Length, null);
         return new ActorClips(clips, pivot, animated);
 
         Vector3[]? RootTrack(JsonElement animation)

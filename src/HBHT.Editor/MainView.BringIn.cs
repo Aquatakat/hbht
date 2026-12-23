@@ -6,21 +6,53 @@ using Godot;
 
 namespace HBHT.Editor;
 
-// Pictures and models brought into the mod from anywhere (docs/systems/editor.md#bringing-in-pictures-and-models): picked, or dropped on the window.
+// Pictures, models and animations brought into the mod from anywhere (docs/systems/editor.md#bringing-in-pictures-and-models): picked, or dropped on the window. And the game's models written out to animate.
 public partial class MainView
 {
     private FileDialog? _bringDialog;
     private RecordId? _bringTo;
 
-    /// <summary>Whether a record is a picture or a model, which a file can be brought in for.</summary>
+    /// <summary>Whether a record is a picture, a model or an animation, which a file can be brought in for.</summary>
     private static bool TakesFile(RecordId id) => AssetCheck.IsReady(id.Type);
+
+    // The most animations of a file that are asked about, a button each.
+    private const int MostToAsk = 8;
+
+    private FileDialog? _writeDialog;
+    private RecordId _writing;
+
+    /// <summary>Whether a record has one of the game's models, which can be written out to animate.</summary>
+    private bool HasModel(RecordId id) => _state is { } state && AnimatedModel.SceneOf(state.Plugins, id) is { } scene && SceneJoints.For(state.Plugins, scene) is { All.Count: > 0 };
+
+    /// <summary>Asks where to put the model of what's open, for the author to animate.</summary>
+    private void PickWhereToWrite(RecordId id)
+    {
+        if (_writeDialog is null)
+        {
+            _writeDialog = new FileDialog { Access = FileDialog.AccessEnum.Filesystem, UseNativeDialog = true, FileMode = FileDialog.FileModeEnum.SaveFile, Title = "Write the model out to animate", Filters = ["*.glb;glTF Binary"] };
+            _writeDialog.FileSelected += file => _ = Report(WriteOutAsync(_writing, file));
+            AddChild(_writeDialog);
+        }
+        _writing = id;
+        _writeDialog.CurrentFile = _state is { } state ? $"{RecordNames.KeyOf(state.Catalog, id)}.glb" : "model.glb";
+        _writeDialog.PopupCentered(new Vector2I(800, 500));
+    }
+
+    private async Task WriteOutAsync(RecordId id, string file)
+    {
+        if (_state is not { } state)
+            return;
+        var glb = AnimatedModel.Write(state.Plugins, id, r => RecordNames.Of(state.Catalog, r));
+        await File.WriteAllBytesAsync(file, glb);
+        Say($"Wrote {file}: animate it in Blender, and bring in what you export. It's the game's own model, so don't put it in a mod.");
+    }
 
     /// <summary>Asks for files to bring in as new ones, or for the one to put in place of <paramref name="to"/>.</summary>
     private void PickFiles(RecordId? to)
     {
         if (_state?.Session is not { Mod: not null })
         {
-            Say("Open a mod, or make one, to bring pictures and models into it.");
+            Say("Open a mod, or make one, to bring pictures, models and animations into it.");
             return;
         }
         if (_bringDialog is null)
@@ -32,8 +64,8 @@ public partial class MainView
         }
         _bringTo = to;
         _bringDialog.FileMode = to is null ? FileDialog.FileModeEnum.OpenFiles : FileDialog.FileModeEnum.OpenFile;
-        _bringDialog.Title = to is { } id ? $"A file for {id}" : "Pictures and models to bring into the mod";
-        _bringDialog.Filters = to is null ? ["*.png, *.glb, *.gltf;Pictures and models"] : to.Value.Type == RecordTypes.Scene ? ["*.glb, *.gltf;Models"] : ["*.png;Pictures"];
+        _bringDialog.Title = to is { } id ? $"A file for {id}" : "Pictures, models and animations to bring into the mod";
+        _bringDialog.Filters = to is null ? ["*.png, *.glb, *.gltf;Pictures, models and animations"] : to.Value.Type == RecordTypes.Scene ? ["*.glb, *.gltf;Models"] : to.Value.Type == RecordTypes.Animation ? ["*.glb, *.gltf;Animations"] : ["*.png;Pictures"];
         _bringDialog.PopupCentered(new Vector2I(800, 500));
     }
 
@@ -53,7 +85,7 @@ public partial class MainView
     {
         if (_state?.Session is not { Mod: { } mod } session)
         {
-            Say("Open a mod, or make one, to bring pictures and models into it.");
+            Say("Open a mod, or make one, to bring pictures, models and animations into it.");
             return;
         }
         if (files.Length == 1 && Workspace.Record is { } open && TakesFile(open) && BringIn.TypesFor(files[0]).Contains(open.Type))
@@ -76,14 +108,33 @@ public partial class MainView
             return;
         IReadOnlyList<RecordId> made;
         var replaces = to is { } there && session.Catalog.Find(there) is not null;
-        if (to is { } id)
+        string? animation = null;
+        while (true)
         {
-            BringIn.Bring(session, files[0], id);
-            made = [id];
-        }
-        else
-        {
-            (_, made) = BringIn.BringAll(session, files);
+            try
+            {
+                if (to is { } id)
+                {
+                    BringIn.Bring(session, files[0], id, animation);
+                    made = [id];
+                }
+                else
+                {
+                    (_, made) = BringIn.BringAll(session, files, animation);
+                }
+                break;
+            }
+            catch (WhichAnimationException e) when (files.Length == 1 && animation is null && e.Names.Count <= MostToAsk)
+            {
+                // Told here, where there's someone to ask.
+                animation = await AskAsync(null, "Bring in an animation", $"{Path.GetFileName(files[0])} has several animations. Which one?", [.. e.Names]);
+                if (animation is null)
+                    return;
+            }
+            catch (WhichAnimationException e)
+            {
+                throw new ModEditException($"{Path.GetFileName(files[0])} can't be used. {e.Message}", e);
+            }
         }
         await Workspace.Open(made[0], OpenIn.Kept);
         var notes = ModNotes.Of(session).Where(n => made.Contains(n.Record)).Select(n => n.Says).ToList();

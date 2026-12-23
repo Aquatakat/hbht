@@ -53,12 +53,12 @@ public partial class LooksPanel : Control
             return;
         _shown = now;
         _none.Text = of is not null ? "" : actor is null ? "No model yet." : "The model has no scene.";
-        _ = BackgroundTask.Report(LoadAsync(plugins, of?.Path, record, ++_asked));
+        _ = BackgroundTask.Report(LoadAsync(plugins, of, record, ++_asked));
     }
 
-    private async Task LoadAsync(PluginSet plugins, string? path, ActorRecord? actor, int asked)
+    private async Task LoadAsync(PluginSet plugins, SceneFile? file, ActorRecord? actor, int asked)
     {
-        var glb = path is null ? null : await File.ReadAllBytesAsync(path);
+        var glb = file is null ? null : await Task.Run(file.Read);
         // The page may be filled before its panels are put on it, and a model is framed by where its nodes are, which they aren't anywhere until then.
         while (IsInstanceValid(this) && asked == _asked && !IsInsideTree())
         {

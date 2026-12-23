@@ -13,10 +13,10 @@ public sealed class SceneSkeleton
 {
     private readonly Node[] _nodes;
     private readonly int[] _locators;
-    private readonly Dictionary<int, Dictionary<int, Channels>> _animations;
+    private readonly Dictionary<RecordId, Dictionary<int, Channels>> _animations;
     private readonly Dictionary<string, int> _byName;
 
-    private SceneSkeleton(Node[] nodes, Dictionary<int, Dictionary<int, Channels>> animations)
+    private SceneSkeleton(Node[] nodes, Dictionary<RecordId, Dictionary<int, Channels>> animations)
     {
         _nodes = nodes;
         _animations = animations;
@@ -58,12 +58,12 @@ public sealed class SceneSkeleton
                     rest.Translation, rest.Rotation, rest.Scale));
             }
         }
-        var animations = new Dictionary<int, Dictionary<int, Channels>>();
+        var animations = new Dictionary<RecordId, Dictionary<int, Channels>>();
         if (root.TryGetProperty("animations", out var list))
         {
             foreach (var animation in list.EnumerateArray())
             {
-                if (!animation.TryGetProperty("extras", out var extras) || !extras.TryGetProperty(ExtrasKeys.Borg6, out var borg6))
+                if (GlbReader.AnimationOf(animation) is not { } id)
                     continue;
                 var driven = new Dictionary<int, Channels>();
                 foreach (var channel in GlbReader.Channels(animation))
@@ -78,7 +78,7 @@ public sealed class SceneSkeleton
                         _ => c,
                     };
                 }
-                animations[borg6.GetInt32()] = driven;
+                animations[id] = driven;
             }
         }
         return new SceneSkeleton([.. nodes], animations);
@@ -87,15 +87,15 @@ public sealed class SceneSkeleton
     /// <summary>Whether the scene has locator <paramref name="locator"/>.</summary>
     public bool HasLocator(int locator) => locator is >= 0 and < Locators && _locators[locator] >= 0;
 
-    /// <summary>Whether the Borg6 <paramref name="borg6"/> moves the scene: a glTF animation, which the views' player has, rather than a still one.</summary>
-    public bool Animates(int borg6) => _animations.ContainsKey(borg6);
+    /// <summary>Whether <paramref name="animation"/> moves the scene: a glTF animation, which the views' player has, rather than a still one.</summary>
+    public bool Animates(RecordId animation) => _animations.ContainsKey(animation);
 
     /// <summary>The node named <paramref name="name"/>, or −1.</summary>
     public int Find(string name) => _byName.GetValueOrDefault(name, -1);
 
     /// <summary>
     /// Where locator <paramref name="locator"/> is in the scene's space, as a matrix (System.Numerics' row vectors, so its translation is
-    /// the locator's place), with the scene posed at key <paramref name="key"/> of the Borg6 <paramref name="borg6"/>, or at rest for
+    /// the locator's place), with the scene posed at key <paramref name="key"/> of <paramref name="animation"/>, or at rest for
     /// none; null if the scene has no such locator.
     /// </summary>
     /// <param name="key">The key, from 0, the views' clock less 1; past the last, the last, as Godot's player holds it.</param>
@@ -104,11 +104,11 @@ public sealed class SceneSkeleton
     /// translation is the pivot, scaled and turned as it's posed, negated. −1 for none, or an actor not yet posed by an animation.
     /// </param>
     /// <param name="pivot">The root transform's pivot (<see cref="SceneExtras.Pivots"/>).</param>
-    public Matrix4x4? Locator(int locator, int? borg6, int key, int heldRoot = -1, Vector3 pivot = default)
+    public Matrix4x4? Locator(int locator, RecordId? animation, int key, int heldRoot = -1, Vector3 pivot = default)
     {
         if (!HasLocator(locator))
             return null;
-        var driven = borg6 is { } b ? _animations.GetValueOrDefault(b) : null;
+        var driven = animation is { } a ? _animations.GetValueOrDefault(a) : null;
         var world = Matrix4x4.Identity;
         for (var i = _locators[locator]; i >= 0; i = _nodes[i].Parent)
         {

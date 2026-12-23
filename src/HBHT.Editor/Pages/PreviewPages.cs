@@ -25,7 +25,7 @@ public static class PreviewKinds
     };
 }
 
-/// <summary>A scene or an actor in 3D (<see cref="ModelView"/>).</summary>
+/// <summary>A scene or an actor in 3D, or a mod's animation on the scene it was made for (<see cref="ModelView"/>).</summary>
 public partial class ModelPage : RecordPage
 {
     public ModelPage() => AddChild(View);
@@ -33,24 +33,26 @@ public partial class ModelPage : RecordPage
     public ModelView View { get; } = new();
 
     /// <summary>An actor's scene and its file, or null where either isn't there.</summary>
-    internal static (RecordId Scene, string Path)? SceneOf(PluginSet plugins, RecordId actor) =>
-        (string?)plugins.GetJson(actor)?["scene"] is { } text && RecordId.TryParse(text, out var scene) && plugins.FindAsset(scene, "glb") is { } path ? (scene, path) : null;
+    internal static SceneFile? SceneOf(PluginSet plugins, RecordId actor) =>
+        (string?)plugins.GetJson(actor)?["scene"] is { } text && RecordId.TryParse(text, out var scene) ? plugins.SceneFile(scene) : null;
 
     public override async Task ShowAsync(Showing showing)
     {
-        var (path, animation, note, actor, scene) = Look<(string, string?, string?, ActorRecord?, RecordId?)>(() =>
+        var (file, animation, note, actor, scene) = Look<(SceneFile, string?, string?, ActorRecord?, RecordId?)>(() =>
         {
             var (plugins, id) = (showing.Plugins, showing.Record);
+            if (id.Type == RecordTypes.Animation && ModClip.For(plugins, id) is { } clip && plugins.SceneFile(clip.Scene, id) is { } on)
+                return (on, SceneNames.Animation(id), $"On {clip.Scene}, which it was made for.", null, clip.Scene);
             if (id.Type != RecordTypes.Actor || SceneOf(plugins, id) is not { } of)
-                return (showing.Catalog.Find(id)!.Asset("glb")!.Path, null, null, null, id.Type == RecordTypes.Scene ? id : null);
+                return (id.Type == RecordTypes.Scene && plugins.SceneFile(id) is { } own ? own : new SceneFile(id, showing.Catalog.Find(id)!.Asset("glb")!.Path), null, null, null, id.Type == RecordTypes.Scene ? id : null);
             // An actor is its scene, playing its initial state's animation. Read as the engine reads it, a mod's named states given their positions.
             var actor = plugins.TryGet<ActorRecord>(id);
             var initial = actor?.InitialState ?? 0;
-            return (of.Path, actor?.StateAt(initial) is { } state ? SceneNames.Animation(state.Animation) : null,
+            return (of, actor?.StateAt(initial) is { } state ? SceneNames.Animation(state.Animation) : null,
                 $"Scene {of.Scene.Key}, in its initial state ({initial}).",
                 actor, actor?.Scene ?? of.Scene);
         });
-        var glb = await File.ReadAllBytesAsync(path);
+        var glb = await Task.Run(file.Read);
         if (showing.IsOver)
             return;
         Look(() =>

@@ -229,7 +229,7 @@ public sealed class Models(PluginSet plugins) : IDisposable
     {
         try
         {
-            return _plugins.FindAsset(scene, "glb") is { } path ? GlbScene.Parse(File.ReadAllBytes(path)) : null;
+            return _plugins.SceneFile(scene) is { } file ? GlbScene.Parse(file.Read()) : null;
         }
         catch (Exception e) when (scene.Namespace != RecordId.BaseNamespace && e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {

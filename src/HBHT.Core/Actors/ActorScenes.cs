@@ -27,7 +27,7 @@ public sealed class ActorScenes
         {
             if (_scenes.TryGetValue(scene, out var found))
                 return found;
-            return _scenes[scene] = _plugins.FindAsset(scene, "glb") is { } path ? SceneAsset.Parse(File.ReadAllBytes(path)) : null;
+            return _scenes[scene] = _plugins.SceneFile(scene) is { } file ? SceneAsset.Parse(file.Read()) : null;
         }
     }
 }

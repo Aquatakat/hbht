@@ -262,7 +262,7 @@ public partial class ModelView : VBoxContainer
             foreach (var name in names)
             {
                 _player.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
-                _animations.AddItem($"{name} ({Ticks(name)} ticks)");
+                _animations.AddItem($"{(SceneNames.TryAnimation(name, out var own) && own.Namespace != HBHT.Plugins.RecordId.BaseNamespace ? own.ToString() : name)} ({Ticks(name)} ticks)");
                 _animations.SetItemMetadata(_animations.ItemCount - 1, name);
             }
             if (names.Count > 0)
@@ -515,9 +515,9 @@ public partial class ModelView : VBoxContainer
     {
         if (_ownCamera is null)
             return;
-        var shot = Plugins is null || !SceneNames.TryAnimation(animation, out var borg6) ? null
+        var shot = Plugins is null || !SceneNames.TryAnimation(animation, out var id) ? null
             : Plugins.All<CinematicRecord>(HBHT.Plugins.RecordTypes.Cinematic).SelectMany(c => c.Shots)
-                .FirstOrDefault(s => s.Animation.HexValue == borg6);
+                .FirstOrDefault(s => s.Animation == id);
         (_ownCamera.Near, _ownCamera.Far) = shot is null ? (_ownNear, _ownFar) : (shot.Near, shot.Far);
     }
 

@@ -1,6 +1,7 @@
 using HBHT.Core.Actors;
 using HBHT.Core.Particles;
 using HBHT.Core.Rng;
+using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 using Godot;
@@ -26,12 +27,12 @@ public sealed class ActorAnimator : IActorMotion
     private readonly Node3D? _root;
     private readonly Vector3 _pivot;
     private readonly MirroredMeshes? _mirroring;
-    private readonly HashSet<int> _still;
+    private readonly HashSet<RecordId> _still;
     private readonly DrivenNodes _driven;
     private double _fraction;
     private int _warned = -1;
 
-    private ActorAnimator(ActorMotion motion, AnimationPlayer? player, Node3D? root, MirroredMeshes? mirroring, HashSet<int> still, DrivenNodes driven)
+    private ActorAnimator(ActorMotion motion, AnimationPlayer? player, Node3D? root, MirroredMeshes? mirroring, HashSet<RecordId> still, DrivenNodes driven)
     {
         Motion = motion;
         _driven = driven;
@@ -109,7 +110,7 @@ public sealed class ActorAnimator : IActorMotion
         var rootName = SceneNames.Transform(motion.Machine.Actor.RootTransform);
         var root = FindNode(instance, n => n is Node3D && n.Name == rootName) as Node3D;
         return new ActorAnimator(motion, Find<AnimationPlayer>(instance), root, MirroredMeshes.For(instance, glb.Extras),
-            [.. glb.Extras.StillAnimations.Select(a => a.Borg6)], glb.Driven);
+            [.. glb.Extras.StillAnimations.Select(a => a.Animation)], glb.Driven);
     }
 
     /// <summary>
@@ -310,7 +311,7 @@ public sealed class ActorAnimator : IActorMotion
         if (_player is null || !animation.Has)
         {
             // A still animation leaves the scene as it is.
-            if (_warned != index && !_still.Contains(state.Animation.HexValue))
+            if (_warned != index && !_still.Contains(state.Animation))
                 GD.PushWarning($"{Machine.Actor.Id} has no animation {animation.Name}.");
             _warned = index;
             return;
@@ -347,7 +348,7 @@ public sealed class ActorAnimator : IActorMotion
         return position;
     }
 
-    /// <summary>The name the importer gives a state's animation in the scene's glTF.</summary>
+    /// <summary>What a state's animation is called in the scene's glTF.</summary>
     public static string AnimationName(ActorState state) => SceneNames.Animation(state.Animation);
 
     private static T? Find<T>(Node root) where T : Node => FindNode(root, n => n is T) as T;

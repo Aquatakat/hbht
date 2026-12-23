@@ -11,7 +11,10 @@ namespace HBHT.Plugins.Assets;
 public readonly record struct ScrollingTexture(int Borg1, int Width, byte Move, int Loads);
 
 /// <summary>An animation that only holds its scene still for its length, which glTF can't have an empty animation of.</summary>
-public readonly record struct StillAnimation(int Borg6, int Length);
+public readonly record struct StillAnimation(int Borg6, int Length)
+{
+    public RecordId Animation => RecordId.Hex(RecordTypes.Animation, Borg6);
+}
 
 /// <summary>
 /// What the importer keeps in a scene's glTF extras (docs/formats/scenes.md), read once: the scene's scrolling textures,
