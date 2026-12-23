@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using Godot;
 
-namespace HBHT.Game;
+namespace HBHT.Views;
 
 /// <summary>
 /// The thread that builds trek's chunks' scenery off the main thread, and reads ahead what the next crossing could load

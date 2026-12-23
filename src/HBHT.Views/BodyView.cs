@@ -9,7 +9,7 @@ using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 using Godot;
 
-namespace HBHT.Game;
+namespace HBHT.Views;
 
 /// <summary>
 /// Draws a body that isn't the player (<c>renderPlayers</c>): its entity's actor at its scale, standing at

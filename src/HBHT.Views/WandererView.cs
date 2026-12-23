@@ -2,7 +2,7 @@ using HBHT.Core.Movement;
 using HBHT.Core.Trek;
 using Godot;
 
-namespace HBHT.Game;
+namespace HBHT.Views;
 
 /// <summary>
 /// Draws a wanderer's body: its entity's actor at its scale, standing at the body's feet and facing

@@ -4,7 +4,7 @@ using HBHT.Core.Scripts;
 using HBHT.Plugins;
 using Godot;
 
-namespace HBHT.Game;
+namespace HBHT.Views;
 
 /// <summary>
 /// Draws a cut-scene's actor (<c>renderPlayers</c>): its entity's actor at its scale, standing at its
@@ -18,8 +18,9 @@ namespace HBHT.Game;
 /// </remarks>
 public partial class CutSceneActorView : BodyView
 {
-    public CutSceneActorView(CutSceneActor actor, PluginSet plugins, Models models, Texture2D? shadow)
-        : base($"Actor {actor.Entity}", actor.Body, actor.Look, plugins, models, shadow)
+    /// <param name="owned">Its motion, for one that's only posed where a film has it (<see cref="Pose"/>), rather than stepped.</param>
+    public CutSceneActorView(CutSceneActor actor, PluginSet plugins, Models models, Texture2D? shadow, Core.Actors.ActorMotion? owned = null)
+        : base($"Actor {actor.Entity}", actor.Body, actor.Look, plugins, models, shadow, owned: owned)
     {
         Actor = actor;
         Sync();
@@ -31,6 +32,13 @@ public partial class CutSceneActorView : BodyView
     }
 
     public CutSceneActor Actor { get; }
+
+    /// <summary>Poses it at a state of its animations and a tick of that, as a film has it.</summary>
+    public void Pose(int state, int clock)
+    {
+        if (state >= 0)
+            Follow(state, clock, []);
+    }
 
     /// <summary>Moves the node to where the body is, and puts what it holds in its hand. Call after each tick.</summary>
     public override void Sync()

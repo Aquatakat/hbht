@@ -1,7 +1,7 @@
 using HBHT.Core.Sky;
 using Godot;
 
-namespace HBHT.Game;
+namespace HBHT.Views;
 
 /// <summary>
 /// Draws what the original draws behind the scenery each frame: the sky's gradient
@@ -80,7 +80,7 @@ public partial class SkyBackdropView : Control
         var layer = new CanvasLayer { Name = "Sky", Layer = Layer };
         layer.AddChild(new SkyBackdropView(sky));
         // The scene is drawn in on-screen values (OnScreenOutput), and so must the backdrop be.
-        if (OnScreenOutput.BackgroundEncoded)
+        if (N64Material.OnScreenFramebuffer && OnScreenOutput.BackgroundEncoded)
             layer.AddChild(OnScreenOutput.BackgroundEncoder());
         return layer;
     }

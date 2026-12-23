@@ -3,7 +3,7 @@ using HBHT.Core.Sky;
 using HBHT.Plugins;
 using Godot;
 
-namespace HBHT.Game;
+namespace HBHT.Views;
 
 /// <summary>
 /// Shows the core's sky (<see cref="SkyDirector"/>): the colours it gives the scenery, its tint and fog, and the ambient

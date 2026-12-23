@@ -1,7 +1,7 @@
 using HBHT.Core.Movement;
 using Godot;
 
-namespace HBHT.Game;
+namespace HBHT.Views;
 
 /// <summary>
 /// Draws a body's <see cref="BodyShadow"/> on the ground: as a decal, or under Compatibility, which draws no decals, as the

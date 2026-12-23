@@ -74,6 +74,12 @@ public static class N64Material
     /// is then measured along instead of the depth; 0 for the original's depth and far plane.
     /// </summary>
     public const string RadialParameter = "n64_radial";
+
+    /// <summary>
+    /// Global: the layers of the cameras that see the sky's tint and its fog, or 0, as in the game, for every camera. The editor has a cut-scene seen through its own camera beside views that have no
+    /// sky, and these are the whole program's.
+    /// </summary>
+    public const string SkyLayersParameter = "n64_sky_layers";
     /// <summary>
     /// Global: the sky's gradient as the backdrop draws it behind the scenery this frame, a column of lines in on-screen
     /// values from the top down, laid as <see cref="SkyBehindParameter"/> says.
@@ -179,6 +185,7 @@ public static class N64Material
         RenderingServer.GlobalShaderParameterAdd(FogColorParameter, RenderingServer.GlobalShaderParameterType.Vec3, new Vector3(1, 1, 1));
         RenderingServer.GlobalShaderParameterAdd(FogParameter, RenderingServer.GlobalShaderParameterType.Vec4, new Vector4(0, 1000, 0, 0));
         RenderingServer.GlobalShaderParameterAdd(RadialParameter, RenderingServer.GlobalShaderParameterType.Float, 0f);
+        RenderingServer.GlobalShaderParameterAdd(SkyLayersParameter, RenderingServer.GlobalShaderParameterType.Uint, 0u);
         RenderingServer.GlobalShaderParameterAdd(SkyLinesParameter, RenderingServer.GlobalShaderParameterType.Sampler2D,
             ImageTexture.CreateFromImage(Image.CreateEmpty(1, 1, false, Image.Format.Rgb8)));
         RenderingServer.GlobalShaderParameterAdd(SkyBehindParameter, RenderingServer.GlobalShaderParameterType.Int, (int)SkyBehind.None);
@@ -208,6 +215,13 @@ public static class N64Material
         RenderingServer.GlobalShaderParameterSet(Names.FogParameter, new Vector4(sky.SceneryFogStart, 1000, near, far));
         RenderingServer.GlobalShaderParameterSet(Names.RadialParameter, radial);
         SetSkyLight(sky);
+    }
+
+    /// <summary>Has only the cameras that draw one of these layers see the sky (<see cref="SkyLayersParameter"/>).</summary>
+    public static void SetSkyLayers(uint layers)
+    {
+        DeclareGlobals();
+        RenderingServer.GlobalShaderParameterSet(SkyLayersParameter, layers);
     }
 
     /// <summary>
@@ -433,6 +447,9 @@ public static class N64Material
         foreach (var mesh in meshes)
             mesh.SetInstanceShaderParameter(Names.FadeParameter, alpha);
     }
+
+    /// <summary>Whether a surface is seen from its front alone.</summary>
+    public static bool IsOneSided(Material? material) => material is not null && Specs.TryGetValue(material, out var spec) && spec.Cull;
 
     /// <summary>
     /// The material to draw a surface with while its world matrix mirrors it, or null if it's the same one: a
@@ -798,7 +815,7 @@ public static class N64Material
 
                 	// The RSP's lighting, per vertex, in on-screen values.
                 	vec3 normal = {{facing}};
-                	vec3 ambient = lighting == 1 ? (body_ambient.a > 0.0 ? body_ambient.rgb : n64_body_ambient) : lighting == 2 ? n64_tint
+                	vec3 ambient = lighting == 1 ? (body_ambient.a > 0.0 ? body_ambient.rgb : n64_body_ambient) : lighting == 2 ? sky_tint
                 		: lighting == 3 ? own_ambient : vec3(1.0);
                 	vec3 lights = lighting == 0 ? vec3(0.0)
                 		: (lighting == 3 ? vec3(0.0) : n64_sun_color * max(dot(normal, n64_sun_direction), 0.0))
@@ -835,6 +852,8 @@ public static class N64Material
                 global uniform vec4 n64_fog;
                 // Draw Distance's Extended: nothing past this distance from the eye, which the fog goes by; or 0.
                 global uniform float n64_radial;
+                // The cameras that see the sky's tint and its fog, by the layers they draw, or 0 for every camera.
+                global uniform uint n64_sky_layers;
                 // The sky's gradient behind the scenery, and how it lies: 0 not drawn, 1 by the screen's lines, 2 as a dome.
                 global uniform sampler2D n64_sky_lines;
                 global uniform int n64_sky_behind;
@@ -882,6 +901,8 @@ public static class N64Material
                 varying float clip_w;
                 // 1 where the fog is drawn at all.
                 varying float fog_on;
+                // The scenery's tint, or white for a camera that doesn't see the sky's.
+                varying flat vec3 sky_tint;
 
                 {{ShaderGlsl.ToScreen}}
 
@@ -938,7 +959,9 @@ public static class N64Material
                 	// By the depth, or under Draw Distance's Extended by the distance from the eye, so the fog doesn't shift as the
                 	// camera turns; Extended's is worked out again for each pixel (fragment).
                 	vec3 seen = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-                	fog_on = n64_fog.w > n64_fog.z && lighting != 3 && unfogged == 0.0 ? 1.0 : 0.0;
+                	bool sees_sky = n64_sky_layers == 0u || (CAMERA_VISIBLE_LAYERS & n64_sky_layers) != 0u;
+                	sky_tint = sees_sky ? n64_tint : vec3(1.0);
+                	fog_on = sees_sky && n64_fog.w > n64_fog.z && lighting != 3 && unfogged == 0.0 ? 1.0 : 0.0;
                 	float fog = fog_on > 0.0 ? fog_at(n64_radial > 0.0 ? length(seen) : -seen.z) : 0.0;{{light}}{{(texgen ? TexGen : "")}}
                 	clip_w = max((PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0))).w, 0.0001);
                 	shade_w = {{vertexShade}} * clip_w;
@@ -959,7 +982,7 @@ public static class N64Material
                 	{{texel}}
                 	vec4 shade = shade_w / clip_w;
                 	vec3 tint = scene_tint.a > 0.0 ? scene_tint.rgb
-                		: lighting != 0 ? vec3(1.0) : (object_tint.a > 0.0 ? (n64_tint + object_tint.rgb) * 0.5 : n64_tint);
+                		: lighting != 0 ? vec3(1.0) : (object_tint.a > 0.0 ? (sky_tint + object_tint.rgb) * 0.5 : sky_tint);
                 	vec3 color = texel.rgb * shade.rgb * prim.rgb * tint;
                 	float alpha = {{(!textured ? "shade.a" : ordinary ? "texel.a * shade.a" : "texel.a")}} * prim.a;
                 	vec3 behind = fog > 0.0 ? fog_toward(VERTEX, SCREEN_UV, INV_VIEW_MATRIX) : n64_fog_color;

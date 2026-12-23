@@ -1,6 +1,6 @@
 using Godot;
 
-namespace HBHT.Game;
+namespace HBHT.Views;
 
 /// <summary>
 /// Lets the 3D image hold on-screen values: Godot's output encodes it for the screen as if it were
@@ -13,7 +13,7 @@ namespace HBHT.Game;
 /// Godot's blender mixes them as the N64's does. Godot applies an environment's colour correction
 /// after encoding, so a correction that decodes sRGB hands the screen the values as they were.
 /// </remarks>
-internal static class OnScreenOutput
+public static class OnScreenOutput
 {
     private const int Entries = 4096;
 

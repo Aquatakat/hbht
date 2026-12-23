@@ -1,7 +1,7 @@
 using HBHT.Core;
 using Godot;
 
-namespace HBHT.Game;
+namespace HBHT.Views;
 
 /// <summary>
 /// Godot's renderer: the one the game runs with, and the player's choice of it (<see cref="Settings.Renderer"/>), which Godot
@@ -13,7 +13,7 @@ namespace HBHT.Game;
 /// choice is written there, and a run's <c>--rendering-method</c> still goes over it. Godot falls back to Compatibility on its
 /// own on a machine without Vulkan or Direct3D 12, whatever was chosen (<c>rendering/rendering_device/fallback_to_opengl3</c>).
 /// </remarks>
-internal static class Renderers
+public static class Renderers
 {
     /// <summary>The file the project reads over its settings as it starts, which holds the player's renderer.</summary>
     public const string OverridePath = "user://renderer.cfg";

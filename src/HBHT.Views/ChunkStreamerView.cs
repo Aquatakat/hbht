@@ -10,7 +10,7 @@ using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using Godot;
 
-namespace HBHT.Game;
+namespace HBHT.Views;
 
 /// <summary>
 /// Draws the chunks the core's <see cref="ChunkStreamer"/> has loaded: each chunk's scenery, its
@@ -199,6 +199,13 @@ public partial class ChunkStreamerView : Node3D
     {
         foreach (var scenery in Drawn)
             scenery.Fade(view, range);
+    }
+
+    /// <summary>Shows every object whole, at its nearest level of detail, for a view that looks on from anywhere.</summary>
+    public void ShowAll()
+    {
+        foreach (var placed in Drawn.SelectMany(c => c.Objects))
+            placed.Levels.FirstOrDefault(l => l is not null)?.Show(0xFF);
     }
 
     /// <summary>

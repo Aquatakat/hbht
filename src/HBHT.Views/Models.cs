@@ -21,19 +21,30 @@ namespace HBHT.Views;
 /// waits on the main thread from another thread: a chunk's scenery built off the main thread took as many frames as it made
 /// copies of meshes (runtime.md#loading-chunks). An instantiation only sets the properties packed, which waits on nothing.</para>
 /// </remarks>
-public sealed class Models(PluginSet plugins) : IDisposable
+public sealed class Models : IDisposable
 {
-    private PluginSet _plugins = plugins;
+    private readonly Models? _of;
+    private PluginSet _own;
+    private readonly Dictionary<RecordId, Template> _templates;
+    private readonly Dictionary<RecordId, Lazy<GlbScene?>> _files;
+    private readonly int _mainThread;
 
-    private readonly Dictionary<RecordId, Template> _templates = [];
-    private readonly Dictionary<RecordId, Lazy<GlbScene?>> _files = [];
-    private readonly int _mainThread = System.Environment.CurrentManagedThreadId;
+    public Models(PluginSet plugins) =>
+        (_own, _templates, _files, _mainThread, Scrolls) = (plugins, [], [], System.Environment.CurrentManagedThreadId, new TextureScrolls());
+
+    private Models(Models of, ParticlesView? particles) =>
+        (_of, _own, _templates, _files, _mainThread, Scrolls, Particles) = (of, of._own, of._templates, of._files, of._mainThread, of.Scrolls, particles);
+
+    private PluginSet Now => _of?.Now ?? _own;
+
+    /// <summary>The same models, whose copies made by this have their emitters start in particles of their own, as each of the editor's stages has. These aren't to be disposed of.</summary>
+    public Models With(ParticlesView? particles) => new(this, particles);
 
     /// <summary>
     /// Goes on over the plugins as the editor's edit left them, with the scenes parsed so far, where it changed no asset. Copies made already are as
     /// they were. Only while nothing is building on another thread.
     /// </summary>
-    public void Follow(PluginSet edited) => _plugins = edited;
+    public void Follow(PluginSet edited) => _own = edited;
 
     /// <summary>The particles actors' emitters start in, if any are drawn.</summary>
     public ParticlesView? Particles { get; set; }
@@ -45,7 +56,7 @@ public sealed class Models(PluginSet plugins) : IDisposable
     public Core.Rng.IRandom BodyRolls { get; init; } = new Core.Rng.Lcg(0);
 
     /// <summary>The scenes' scrolling textures, which each copy of a scene has its own of.</summary>
-    public TextureScrolls Scrolls { get; } = new();
+    public TextureScrolls Scrolls { get; }
 
     /// <summary>A new copy of the scene's nodes, or null if no plugin has its asset.</summary>
     public Node3D? Instantiate(RecordId scene)
@@ -62,7 +73,7 @@ public sealed class Models(PluginSet plugins) : IDisposable
     {
         if (scene.Type == RecordTypes.Actor)
         {
-            if (_plugins.TryGet<ActorRecord>(scene) is not { } actor)
+            if (Now.TryGet<ActorRecord>(scene) is not { } actor)
                 return;
             Warm(actor.Scene);
             if (actor.Head is { } head)
@@ -229,7 +240,7 @@ public sealed class Models(PluginSet plugins) : IDisposable
     {
         try
         {
-            return _plugins.SceneFile(scene) is { } file ? GlbScene.Parse(file.Read()) : null;
+            return Now.SceneFile(scene) is { } file ? GlbScene.Parse(file.Read()) : null;
         }
         catch (Exception e) when (scene.Namespace != RecordId.BaseNamespace && e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {
@@ -266,7 +277,7 @@ public sealed class Models(PluginSet plugins) : IDisposable
         // particle-only actor's locators place its emitters.
         if (!glb.HasBinaryChunk)
             return GlbFile.LoadNodes(glb, scene.ToString().Replace(':', '_').Replace('/', '_'));
-        if (GlbFile.Load(glb, _plugins.ReplacedTextures, out _) is not { } node)
+        if (GlbFile.Load(glb, Now.ReplacedTextures, out _) is not { } node)
         {
             GD.PushWarning($"Godot couldn't load {scene}'s glTF.");
             return null;
