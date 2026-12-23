@@ -245,6 +245,10 @@ public partial class MainView
         while (_state is { } state && !state.Behind.IsCompleted)
             await state.Behind;
         await Workspace.SettledAsync();
+        // A cut-scene's line is played to behind its page, once the page is in sight, which one that was just opened is a frame later.
+        await CommandLine.Frames(this, 2);
+        while (Page<GraphPage>()?.Script is { Stage.IsWorking: true })
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }
 
     // ---- What changed ----------------------------------------------------------------------------------------------------

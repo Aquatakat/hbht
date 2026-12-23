@@ -132,6 +132,9 @@ public partial class ScriptCanvas : Control
 
     internal ScriptLayout? Layout => _layout;
 
+    /// <summary>What's wrong with nodes on the stage they play on, by their keys. The cards say it as they're next shown.</summary>
+    public ILookup<string, string> Faults { get; set; } = Enumerable.Empty<string>().ToLookup(n => n);
+
     /// <summary>How the cards are made.</summary>
     public ScriptCards? Cards => _cards;
 
@@ -151,6 +154,7 @@ public partial class ScriptCanvas : Control
         var before = _rows.ToDictionary(r => now is var (was, key) && r.Key == was ? key : r.Key, r => r.Value.Card.At + new Vector2(0, r.Value.Row.Y));
         if (now is var (old, renamed) && Here == old)
             Here = renamed;
+        _cards.Faults = Faults;
         _cards.Start(graph);
         var views = new CardView[graph.Cards.Count];
         _layout = ScriptLayout.Of(graph, (c, lined) => (views[c.Place] = _cards.Make(graph, c, lined)).Size, new LayoutGaps(ScriptCards.Width));

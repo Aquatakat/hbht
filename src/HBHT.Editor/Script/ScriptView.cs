@@ -20,7 +20,7 @@ public partial class ScriptView : VBoxContainer
     private const int Narrow = 860, Tight = 570;
 
     // What the box leaves the tabs by itself, under it and beside it; less in a short pane, where it's no smaller than the game's own; and what's left of either however it's dragged.
-    private const int TabsHigh = 230, TabsWide = 330, Short = 120, Least = 80;
+    private const int TabsHigh = 230, TabsWide = 330, StripHigh = 60, Short = 120, Least = 80;
 
     private static readonly FieldType Effects = FieldType.Of(RecordSchema.Find(typeof(ScriptNode), "effect")!), Conditions = FieldType.Of(RecordSchema.Find(typeof(ScriptNode), "condition")!);
 
@@ -29,6 +29,7 @@ public partial class ScriptView : VBoxContainer
     // What opens over the canvas opens under this, put where it's about.
     private readonly Control _anchor = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly ScriptPlayer _player;
+    private readonly StagePane _stage;
     private readonly FormView _line, _facts = new() { Without = field => field.Name is "nodes" or "number" };
     private readonly Label _about = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly TabContainer _tabs = new() { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -56,7 +57,7 @@ public partial class ScriptView : VBoxContainer
     private sealed record Draft(Func<JsonObject, string?, string> Add, Func<string, string?, string> Commit, string Near, string? Speaker);
 
     /// <summary>Whether it's playing something that moves.</summary>
-    public bool IsMoving => _player.IsMoving;
+    public bool IsMoving => _player.IsMoving || _stage.IsPlaying;
 
     public ScriptView(RecordTab tab)
     {
@@ -64,6 +65,7 @@ public partial class ScriptView : VBoxContainer
         _line = new FormView { HasSearch = false, Without = IsElsewhere };
         (SizeFlagsHorizontal, SizeFlagsVertical) = (SizeFlags.ExpandFill, SizeFlags.ExpandFill);
         _player = new ScriptPlayer(id => _tab.Open(id)) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _stage = new StagePane(_player.Screen, _player.Log);
         _picks = new RecordPicks(() => _form!.Form, id => _facts.Picture(id, 112), text => _tab.Say(text));
         _screen = new UiScreenOptions(_player.Screen, "on a wider one the box floats at the bottom centre.", fills: true);
         MakeBar();
@@ -126,9 +128,12 @@ public partial class ScriptView : VBoxContainer
 
     private void MakeSide()
     {
-        _box.AddChild(_player.Screen);
+        _box.AddChild(_stage);
         _side.AddChild(_box);
-        _side.AddChild(_tabs);
+        var under = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        under.AddChild(_stage.Strip);
+        under.AddChild(_tabs);
+        _side.AddChild(under);
         var line = new VBoxContainer { Name = "Line" };
         line.AddChild(_about);
         line.AddChild(_line);
@@ -162,7 +167,7 @@ public partial class ScriptView : VBoxContainer
     {
         _box.Ratio = _screen.Shape;
         var room = _side.Vertical ? _side.Size.Y : _side.Size.X;
-        var most = _dragged is not null ? room - Least : _side.Vertical ? Math.Max(room - TabsHigh, Math.Min(UiScreen.Height, room - Short)) : room - Math.Min(TabsWide, room / 2);
+        var most = _dragged is not null ? room - Least : _side.Vertical ? Math.Max(room - TabsHigh - (_stage.IsStaged ? StripHigh : 0), Math.Min(UiScreen.Height, room - Short)) : room - Math.Min(TabsWide, room / 2);
         int[] at = [(int)Math.Max(Math.Min(BoxAtMost * (_dragged ?? 1), most), Math.Min(Least, room / 2))];
         if (!_side.SplitOffsets.SequenceEqual(at))
             _side.SplitOffsets = at;
@@ -174,7 +179,9 @@ public partial class ScriptView : VBoxContainer
         var (isNarrow, isTight) = (Size.X < Narrow, Size.X < Tight);
         _box.Visible = !isTight || _tabs.CurrentTab == 1;
         _side.Vertical = !isNarrow || isTight;
-        (_canvas.SizeFlagsStretchRatio, _side.CustomMinimumSize) = isTight ? (2, new Vector2(200, _tabs.CurrentTab == 1 ? 380 : 190)) : isNarrow ? (2, new Vector2(200, 244)) : (2.5f, new Vector2(330, 250));
+        // A scene is looked at as much as its words are.
+        var share = _stage.IsStaged ? 1.15f : 2.5f;
+        (_canvas.SizeFlagsStretchRatio, _side.CustomMinimumSize) = isTight ? (2, new Vector2(200, _tabs.CurrentTab == 1 ? 380 : 190)) : isNarrow ? (2, new Vector2(200, 244)) : (share, new Vector2(330, 250));
         FitBox();
         if (_split.Vertical == isNarrow)
             return;
@@ -223,6 +230,7 @@ public partial class ScriptView : VBoxContainer
                 _canvas.Bring(key);
         };
         _player.HereWanted += PlayFromHere;
+        ListenToStage();
         _player.IsBeside = key => _graph?.CardOf(key)?.InTrack is not null;
         _player.Over = key => _graph?.CardOf(key) is { } card ? _graph.MenuOver(card)?.Key : null;
         _find.TextChanged += _ => Find(0);
@@ -271,7 +279,12 @@ public partial class ScriptView : VBoxContainer
             button.Visible = canChange;
         _facts.Show(state.Session, script);
         if (isPlayed)
+        {
+            _isFollowing = true;
             _player.Show(state.Catalog, state.Game, Read(state.Plugins, script));
+            _stage.Follow(state, Read(state.Plugins, script), _player.FixedChecks);
+            _isFollowing = false;
+        }
         if (isOther)
         {
             Choose(ScriptGraph.Start, brings: false);
@@ -294,6 +307,7 @@ public partial class ScriptView : VBoxContainer
     public void OtherGame()
     {
         _player.Stop();
+        _stage.Stop();
         _shown = default;
     }
 
@@ -386,8 +400,10 @@ public partial class ScriptView : VBoxContainer
     {
         if (_form is null || _graph is null || _canvas.Here is not { } key)
             return;
+        // Its own picture first, as what the box has over it goes by that.
+        _stage.Look(key);
         ShowBox(key);
-        _canvas.Hint = _player.IsPlaying ? PlayKeys : _form.WhyNot is not null ? ReadKeys : _writing is not null ? WritingKeys : CardKeys;
+        _canvas.Hint = IsPlaying ? PlayKeys : _form.WhyNot is not null ? ReadKeys : _writing is not null ? WritingKeys : CardKeys;
         var step = _graph[key];
         // What isn't the script's yet has nothing more to it.
         (_line.Visible, _about.Text) = (step is not null && _draft is null, step is null ? "" : _draft is not null ? "A new line, the script's once something's written" : $"{step.Kind switch { ScriptNodeKind.If => "Test", ScriptNodeKind.Menu => "Line with choices", ScriptNodeKind.Case => "Line that goes by a number", _ => "Line" }}: {_form.Says(step)}");
@@ -399,15 +415,22 @@ public partial class ScriptView : VBoxContainer
     /// <summary>A line as the game shows it, with its choices; a choice, among its menu's.</summary>
     private void ShowBox(string key)
     {
-        if (_player.IsPlaying || _graph?[key] is not { } step)
+        if (IsPlaying || _graph?[key] is not { } step)
             return;
+        // On its stage, only while it's up. A line that says nothing leaves up what was said before it.
+        var frame = _stage.IsStaged ? _stage.Frame : null;
+        if (frame is { Page: null })
+        {
+            _player.Preview(null);
+            return;
+        }
         ScriptLine Line(ScriptStep s) => new(0, s.Speaker is { } who && RecordId.TryParse(who, out var id) ? id : null, s.Key == _writing ? ScriptText.Read(_canvas.Text.Text) : s.Text);
         var card = _graph.CardOf(key)!;
         var isChoice = card.IsChoice && card.Head == step;
         var top = isChoice ? card.Under!.Tail : step;
         if (Line(top).Text.Length == 0)
         {
-            _player.Preview(null);
+            _player.Preview(frame?.Page);
             return;
         }
         var choices = top.Kind == ScriptNodeKind.Menu ? top.Links.Select(l => _graph[l]).OfType<ScriptStep>().Take(8).Select(Line).ToList() : [];
@@ -850,13 +873,96 @@ public partial class ScriptView : VBoxContainer
         }) { Current = step.Links.ElementAtOrDefault(which) }, Under(at, PieceKind.Exit));
     }
 
-    private void PlayFromHere()
+    public void PlayFromHere()
     {
         Leave();
         _tabs.CurrentTab = 1;
         _player.Play(_canvas.Here);
         _canvas.Hint = PlayKeys;
         _canvas.GrabFocus();
+    }
+
+    // ---- On its stage ---------------------------------------------------------------------------------------------------------------
+
+    private bool _isFollowing;
+
+    /// <summary>The picture of a cut-scene on its stage.</summary>
+    public StagePane Stage => _stage;
+
+    private bool IsPlaying => _player.IsPlaying || _stage.IsPlaying;
+
+    private void Press(int? choice = null)
+    {
+        if (_stage.IsPlaying)
+            _stage.Press(choice);
+        else
+            _player.Press(choice);
+    }
+
+    private void ListenToStage()
+    {
+        _player.OnStage = from =>
+        {
+            if (!_stage.IsStaged)
+                return false;
+            _stage.Play(from);
+            return true;
+        };
+        _player.Stopped += _stage.Stop;
+        _player.Answers += () =>
+        {
+            if (!_isFollowing)
+                _stage.FollowGame(_player.FixedChecks);
+        };
+        _stage.PlayWanted += PlayFromHere;
+        _stage.KeyPressed += key => OnKey(key);
+        _stage.Asks = key => _graph?[key] is { } step ? _form!.Holds(step) : null;
+        _stage.Staged += Arrange;
+        _stage.Judged += faults =>
+        {
+            if (_canvas.Faults.SelectMany(f => f.Select(t => (f.Key, t))).SequenceEqual(faults.SelectMany(f => f.Select(t => (f.Key, t)))))
+                return;
+            _canvas.Faults = faults;
+            if (_form is not null && _graph is not null)
+                _canvas.Show(_form, _graph);
+        };
+        _stage.CameTo += key =>
+        {
+            _canvas.PlaysAt = key;
+            if (key is not null)
+                _canvas.Bring(key);
+            else
+                _canvas.Hint = _form?.WhyNot is not null ? ReadKeys : CardKeys;
+        };
+        _stage.Shown += () =>
+        {
+            if (_player.Conversation is not { } box)
+                return;
+            // The scene's own box while it plays, which it brings up, fades and moves the cursor of.
+            if (_stage.Run is { } run)
+            {
+                if (_ownBox?.View != box)
+                    _ownBox = (box, box.Box);
+                (box.Box, box.StepsBox, box.Visible) = (run.Scene.Box, false, run.Scene.Box.Visible);
+                box.QueueRedraw();
+                return;
+            }
+            // An edit can have made another view of it meanwhile.
+            if (_ownBox is var (view, own) && view == box)
+                (box.Box, box.StepsBox) = (own, true);
+            _ownBox = null;
+            if (_canvas.Here is { } key && _graph?[key] is not null)
+                ShowBox(key);
+        };
+    }
+
+    private (ConversationBoxView View, DialogueBox Box)? _ownBox;
+
+    /// <summary>Chooses a line by its node's key, for a script that drives the editor.</summary>
+    public void ChooseLine(string key)
+    {
+        if (_graph?[key] is not null)
+            Choose(key);
     }
 
     /// <summary>Plays it from its start.</summary>
@@ -1082,14 +1188,15 @@ public partial class ScriptView : VBoxContainer
             case Key.F3:
                 Find(shift ? -1 : 1);
                 return true;
-            case Key.Space when _player.IsPlaying:
-                _player.Press();
+            case Key.Space when IsPlaying:
+                Press();
                 return true;
-            case >= Key.Key1 and <= Key.Key9 when _player.IsPlaying && !ctrl:
-                _player.Press((int)(key.Keycode - Key.Key1));
+            case >= Key.Key1 and <= Key.Key9 when IsPlaying && !ctrl:
+                Press((int)(key.Keycode - Key.Key1));
                 return true;
-            case Key.Escape when _player.IsPlaying:
+            case Key.Escape when IsPlaying:
                 _player.Stop();
+                _stage.Stop();
                 _tabs.CurrentTab = 0;
                 ShowLine();
                 return true;
@@ -1098,6 +1205,9 @@ public partial class ScriptView : VBoxContainer
                 return true;
             case Key.F5 when !ctrl:
                 PlayFromHere();
+                return true;
+            case Key.F6 when _stage.IsStaged:
+                _stage.Turn();
                 return true;
             case Key.Key0 or Key.Kp0 when ctrl:
                 _canvas.ShowAll();

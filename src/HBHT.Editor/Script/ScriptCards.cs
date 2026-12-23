@@ -132,6 +132,9 @@ public sealed class ScriptCards(ScriptForm form, Font font)
     private IReadOnlyCollection<string> _problems = [];
     private ILookup<string, string> _notes = Enumerable.Empty<string>().ToLookup(n => n);
 
+    /// <inheritdoc cref="ScriptCanvas.Faults"/>
+    public ILookup<string, string> Faults { get; set; } = Enumerable.Empty<string>().ToLookup(n => n);
+
     private TextParagraph Laid(string text, int size, float width)
     {
         if (_texts.TryGetValue((text, size, width), out var there))
@@ -285,6 +288,8 @@ public sealed class ScriptCards(ScriptForm form, Font font)
             row.Mark = mark is null ? row.Mark : mark.Kind == ChangeKind.Added ? ChangeKind.Added : ChangeKind.Changed;
             foreach (var note in _notes[step.Key])
                 at.Say(PieceKind.Note, note, Asks, SmallSize);
+            foreach (var fault in Faults[step.Key])
+                at.Say(PieceKind.Note, fault, Wrong, SmallSize);
             if (problems.Count == 0)
                 continue;
             foreach (var wrong in problems.Where(p => FieldPath.Find(p, form.Graph.Json, typeof(ScriptRecord)).IsIn(path)).SelectMany(p => form.Form.ProblemsAt(FieldPath.Find(p, form.Graph.Json, typeof(ScriptRecord)))).Distinct())

@@ -56,7 +56,11 @@ public partial class ScriptPlayer : VBoxContainer
             bar.AddChild(button);
         _play.Pressed += () => Play(null);
         _here.Pressed += () => HereWanted?.Invoke();
-        _stop.Pressed += Stop;
+        _stop.Pressed += () =>
+        {
+            Stopped?.Invoke();
+            Stop();
+        };
         AddChild(bar);
         AddChild(_status);
         AddChild(_page);
@@ -93,6 +97,21 @@ public partial class ScriptPlayer : VBoxContainer
 
     /// <summary>Play from what's chosen was pressed.</summary>
     public event Action? HereWanted;
+
+    /// <summary>Plays a cut-scene on its stage instead, from a line or the start, where it has one. Whether it does.</summary>
+    public Func<string?, bool>? OnStage { get; set; }
+
+    /// <summary>What the script checks may come to something else: the game was changed, or a skill check was fixed.</summary>
+    public event Action? Answers;
+
+    /// <summary>Stop was pressed.</summary>
+    public event Action? Stopped;
+
+    /// <summary>What a skill check comes to, for those that are fixed.</summary>
+    public IReadOnlyDictionary<RecordId, int> FixedChecks => _world?.FixedChecks ?? [];
+
+    /// <summary>The box, which a scene that's played on its stage shows its own in.</summary>
+    public ConversationBoxView? Conversation => _conversation;
 
     /// <summary>Whether it's been played and hasn't been stopped.</summary>
     public bool IsPlaying => _runner is not null;
@@ -157,6 +176,19 @@ public partial class ScriptPlayer : VBoxContainer
         if (_game is null || _world is null || _script is null)
             return;
         _log.Clear();
+        if (OnStage?.Invoke(from) == true)
+        {
+            _stop.Disabled = false;
+            _status.Text = "Playing on its stage, over a copy of the game, which is left as it is.";
+            return;
+        }
+        Run(from);
+    }
+
+    private void Run(string? from)
+    {
+        if (_game is null || _world is null || _script is null)
+            return;
         _told = 0;
         // By itself a side track's line ends where the track would, as one that's run by another script does.
         _runner = _game.Game.RunScript(_script, new Host(cue => Log(Told(cue))), from is not null && IsBeside?.Invoke(from) == true ? _start with { IsCalled = true } : _start, _world);
@@ -220,7 +252,12 @@ public partial class ScriptPlayer : VBoxContainer
         var cast = _world is null ? null : ScriptCast.Of(_world, _start.About);
         _conversation.Show(new ScriptPage(Filled(page.Line), [.. page.Choices.Select(Filled)]));
         if (choice is { } on)
+        {
+            // A line of whoever has the choices shows alone, and the choices once it's been read.
+            if (_conversation.Box.ShowsLineBeforeChoices)
+                _conversation.Box.ShowChoices();
             _conversation.Point(on);
+        }
 
         // A place that no one has now is left as it's written.
         ScriptLine Filled(ScriptLine line)
@@ -233,7 +270,8 @@ public partial class ScriptPlayer : VBoxContainer
     /// <summary>Makes a number of moves as a player might: moves on, takes the first choice, or finishes a wait (<c>--play</c>).</summary>
     public void Play(int moves)
     {
-        Play(null);
+        _log.Clear();
+        Run(null);
         for (var i = 0; i < moves && _runner is { Status: not ScriptStatus.Ended } runner; i++)
         {
             if (runner.Status == ScriptStatus.Waiting)
@@ -399,6 +437,7 @@ public partial class ScriptPlayer : VBoxContainer
                 _world.FixedChecks[skill] = step;
             else
                 _world.FixedChecks.Remove(skill);
+            Answers?.Invoke();
         };
         row.AddChild(new Label { Text = $"{SkillName(_catalog.Plugins, skill)} check", SizeFlagsHorizontal = SizeFlags.ExpandFill });
         row.AddChild(choice);
@@ -442,6 +481,7 @@ public partial class ScriptPlayer : VBoxContainer
             box.SetPressedNoSignal(_world.Game.Flags.IsSet(flag));
         foreach (var (flag, from) in _derived)
             from.Text = FlagPanel.Derived(_world.Game.Flags, _catalog.Plugins.TryGet<FlagRecord>(flag)!.Formula!);
+        Answers?.Invoke();
     }
 
     /// <summary>
@@ -604,7 +644,7 @@ public partial class ScriptPlayer : VBoxContainer
         }
     }
 
-    private void Log(string line) => _log.AddItem(line);
+    public void Log(string line) => _log.AddItem(line);
 
     private string Told(ScriptCue cue) => cue.Track is { } track ? $"Beside, {track.Name}: {Describe(cue)}" : Describe(cue);
 

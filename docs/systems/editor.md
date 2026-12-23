@@ -196,6 +196,7 @@ A script's first page, **Script**, is where it's written (`ScriptView`): its nod
 | Ctrl+F, F3 | Finds a line by its text, who says it or what it does |
 | Ctrl+wheel, Ctrl+0 | Zooms, and shows all of it. The wheel alone scrolls |
 | F5, Shift+F5 | Plays from the line, or from the start. Then Space goes on, 1 to 9 choose and Escape stops |
+| F6 | In a cut-scene, has the view [from outside](#a-cut-scene-on-its-stage) large, or the one through its camera |
 
 A right-click has them all, with going on by a number (a case) and setting a line back to what it was. The keys beside them are Godot's accelerators only to be drawn as in the window's menus: a `PopupMenu` that's no `MenuButton`'s hears none, and `ScriptView.OnKey` is what does them. A way out is dragged by its ring to a card.
 
@@ -223,6 +224,42 @@ A right-click has them all, with going on by a number (a case) and setting a lin
 **The game's box** fills the pane it's in, in the shape chosen (4:3 or 16:9), whatever width the pane's dragged to, and at one that isn't a whole number of times the game's screen its pixels are still all as wide as one another (`UiScreen.IsEven`). It leaves the tabs under it their room, and the bar between them makes it smaller, or larger over the tabs. In a narrow window the pane is under the cards with the tabs beside the box, and in a narrower one the box is there only on **Play**.
 
 **How it's drawn.** `ScriptCanvas` draws the cards, the lines and the map in the corner itself, with one text box, as hundreds of cards of controls are slow. `ScriptCards` says what each card has, as pieces of text with their places, and works out how tall it is. With a debug build, the longest script, 244 nodes, is laid out and drawn again in 25 ms and scrolls at 2 ms a frame; taking in a line is 120 ms there, nearly all of it the patch's, and 45 in a short talk. A letter lays nothing out again until the line grows.
+
+## A cut-scene on its stage
+
+Beside a cut-scene's script is the scene itself at the line that's chosen, where a conversation has the box alone: large, what the player sees, through the script's camera with the box over it, and small in its corner, the same moment from outside. F6, or a click on the small one, has them change places. The cards stay in reach, so the arrow keys leaf through the scene as through a storyboard. Under the picture are the time within the line, which can be dragged; ▶; what's to be said of the line, if anything; and which stage it's on.
+
+**From outside** (`StageOutside`) are everyone with their names, the camera with what it sees and what it's aimed at, and the marks. Those that the line uses are large and say what for ("7 Alaron goes here"), the script's others are small with their numbers, and the mouse over one says every use the script has for it. Arrows show where people and the camera go in the line, on side tracks too, and a circle shows what a `camera.goRound` goes along. It's flown as [the map](#placing-on-the-map) is. The view is the author's: it moves by itself only when something the line is about is out of sight or far off, and then it turns no further than it has to for no tree or wall to stand before the people and the camera (`StageOutside.Frame`). **Frame** does the same when it's asked.
+
+**What's wrong is said in red** on the card at fault and under the picture (`StageNote`): a mark the chunk hasn't got, someone who's told to do something and hasn't come in, and a line said before the camera has been put anywhere.
+
+**Where everyone is at a line can only be known by playing to it**, as walks take the time they take and side tracks run on beside what's read. So the scene is played with nothing drawn, on its real stage, and filmed (`HBHT.Core.Staging`):
+
+- **A film** (`StageFilm`) has each tick's camera, page and bodies with their animations, and for each node when it was come to and left. `StageRun` makes one with the game's own `CutScene`, over a copy of the editor's game, reading each page for ¾ s and 3 ticks a letter. A line is shown as its page is about to be turned, when everyone has done what they do in it and the camera has moved. A line that says nothing and waits for nothing is over at once, and has no length to drag through. A choice is shown on the page that offers it.
+- **Drawn as the game does.** `StageWorld` and `StageScreen`, in the views, draw a frame with the runtime's own chunks, actors, shadows, lights, sky and fades, which moved there from the game for it.
+- **On a thread of its own** (`StageDirector`): it plays on to the scene's end once the line is there, so the lines after it are there already. The window never waits for it. What was shown stays till there's something newer, with a word that it's being worked out.
+- **After an edit** only the way that's looked at is played again. Lines before the node that changed are shown from the old film meanwhile, as nothing in them can differ. An edit that nothing in the scene uses leaves the films as they are.
+- **Out of sight** nothing is played or drawn, and it's caught up as the page is seen.
+
+`StagingTests` holds a sample of the base game's cut-scenes to the headless game, tick by tick, and jumps and edits to what a fresh run gives.
+
+### Which way led here
+
+A line may be come to by several ways: choices, who's in the party, flags. The scene goes by the editor's game and by [what the script checks](#conversations), which the author sets, taking first choices. Where that doesn't come to the line, `StageRoutes` finds the way that supposes least: any number of choices before one test that would have to come out otherwise. What's supposed is said in amber under the picture, "To come here it's supposed that Brenna is in the party", and she is, for the lines after. A line that nothing leads to says so.
+
+**The stage** is that of the script object or npc that starts the script, with its `marks`. Where several do, the picker under the picture has them. A script that only another one runs is on its caller's stage, at the moment it's run, and a side track's line at the moment the track comes to it. For one that nothing starts yet, a chunk that the mod has changed and that has the marks is tried, or any that's picked by *Try it on another chunk…*, for as long as the editor is open.
+
+### Playing it there
+
+**F5** plays it from the line, and **Shift+F5** from the start, at the game's pace, with Space and 1 to 9 the player's presses, through its camera or from outside. The card it's at is lit. It's played over a copy of the game, so nothing it does stays. An edit meanwhile plays it again from the line it's at. A side track that was started before the line is as far on as the film had it.
+
+### What it hasn't got
+
+Rain and snow, sound, and particles that an actor's animation started before the line. Things half seen through, such as the box, come out a little lighter than in the game, as the editor blends in linear light. The player's camera settings don't bear on it: a cut-scene's camera is the script's own.
+
+### How long it takes
+
+With a debug build, on a busy machine: the first picture 0.3 s on a short scene and up to 1.2 s on the longest, half of that the stage's scenery, on another thread; the next line, or back, or any other that's been played, 4 to 17 ms; a jump to a line that needs another way 65 to 450 ms. After an edit the picture is there 60 to 260 ms after the edit itself is taken in, or up to 1 s for the last line of the longest, and at once for lines before it.
 
 ## Placing on the map
 
@@ -379,6 +416,7 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 - **It says little**, as whoever reads it pays by the word: a long record is told in words, a line for each part (`ValueWords`), links have their names beside them as comments, and one mistake that many places have is said once.
 - **The map** is asked of `Footing` ([movement](movement.md#what-there-is-to-stand-on)), and **a conversation** is run by `GameState.RunScript`, over a new game or a save. `place` and `put` are [the map's gestures](#placing-on-the-map), by the same `MapEdits`.
 - **The game** is started by `play`, as [the editor's Play](#trying-it-in-the-game) does, over a new game or a save, with what it says written out as it comes; with `--picture` it's a picture of the game itself. Every other command says what it has to once it's done, as of what's refused only why is said.
+- **A cut-scene's line** is drawn by `picture <script> <png> --line <key>`, through its camera or `--outside`, with what [the page](#a-cut-scene-on-its-stage) says of it in words: where it plays, where the camera and everyone are, the marks it uses, what it supposes and what's wrong.
 - **A picture** is the editor's own, by the options below, and so is a sheet of them (`mod pictures`), which has those [that are found](#pictures) side by side with their numbers, 55 to a sheet. On Windows it's drawn on a desktop of its own (`UnseenProcess`): a window on the author's, even off its edge, takes the keys from whatever they're typing in. It's drawn beside the file it's for, which is replaced once there's something to replace it with.
 
 ## The command line
@@ -393,4 +431,5 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 - **The UI screen** (the conversation box and the windows, `UiScreenOptions`): `--zoom <1-3>` for the windows, `--ui-filter pixels|videoout|smooth`, `--aspect 4:3|16:9`, `--ui-lines <n>`.
 - **Scenes and maps:** `--drive <request>` drives an actor; `--wireframe 1` and `--scene-camera 1` set those switches; `--collision surface|role` colours a map's collision; `--look 1` looks through a camera object's camera, and `--at 17,-20.7,77` puts the view over a place in the `--record`'s chunk.
 - **The Party tab and windows:** `--member <slot>`, `--list inventory|spells|skills|stats`, `--row <n>`, `--details 1`; `--roll 1` rolls a loot table or opens a container's loot window; `--press a,b,up,down` presses a window's buttons in turn, with `left` and `right` in the loot window, `cup` in a shop's and `cleft` and `cright` in a training window.
+- **A cut-scene's line:** `--record <script> --line <key>`, with `--view camera|outside` for the one that's large, or `--stage-only 1` for that one alone in the whole window; `--play-line <n>` plays from there with A pressed n times.
 - **Screenshots:** `--wait <seconds>` waits first; `--window 1600x900` is the window's size, and `--page-only` cuts the picture to the page; `--ui-screenshot <png>` saves the UI screen too, in its own pixels.

@@ -119,6 +119,26 @@ public partial class Editor : Control
             await _main.DropAsync(dropped.Split(','));
         if (args.TryGetValue("field", out var field))
             _main.Workspace.Active?.Page?.PointAt(field);
+        if (_main.Page<GraphPage>()?.Script is { } script)
+        {
+            if (args.TryGetValue("line", out var line))
+                script.ChooseLine(line);
+            if (args.TryGetValue("view", out var view))
+                script.Stage.SetOutside(view == "outside");
+            if (args.GetValueOrDefault("stage-only") == "1")
+                script.Stage.FillWindow(view == "outside");
+        }
+        // Played on its stage from the line that's chosen, with A pressed so many times, a second or so apart.
+        if (args.TryGetValue("play-line", out var plays) && _main.Page<GraphPage>()?.Script is { Stage.IsStaged: true } played)
+        {
+            await _main.SettledAsync();
+            played.PlayFromHere();
+            for (var left = int.Parse(plays, CultureInfo.InvariantCulture); left > 0; left--)
+            {
+                await ToSignal(GetTree().CreateTimer(1.2), SceneTreeTimer.SignalName.Timeout);
+                played.Stage.Press();
+            }
+        }
         if (args.TryGetValue("play", out var moves))
             _main.PlayScript(int.Parse(moves, CultureInfo.InvariantCulture));
         if (args.GetValueOrDefault("roll") == "1")

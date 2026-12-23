@@ -223,7 +223,7 @@ Lines come one after another. To have something go on whatever line is being rea
 - **`camera.goRound`** goes from where the camera is. `distance` and `height` have it come nearer or rise on its way, and fewer `degrees` over the `ticks`, with no `loops`, is one sweep that ends.
 - **Only cut-scenes have these.** In a conversation the world goes on by itself, and the camera is the game's.
 
-In the editor, right-click a line for *Start a side track*. `mod talk` reads the scene as text and says what ran beside it. [Scripts](systems/scripts.md#tracks) has the whole of how they work.
+In the editor, the scene is beside the script at the line you're on, through its camera and from outside, with its marks' numbers. Go through the lines with the arrow keys, F6 has the other view large, and F5 plays it. What's in red is missing: a mark, someone who hasn't come in, a camera. If the line needs something, such as someone in the party, it says what it supposed ([more](systems/editor.md#a-cut-scene-on-its-stage)). Right-click a line for *Start a side track*. `mod talk` reads the scene as text and says what ran beside it. [Scripts](systems/scripts.md#tracks) has the whole of how they work.
 
 ## Lua
 
@@ -423,4 +423,4 @@ The first is the new state, which goes back to standing (state 0) when it's over
 
 - **People and creatures with a model of your own**, and sounds, music, fonts and collision, yours or in place of the base game's. [Pictures, still models, and animations for the game's models](#your-own-art) are ready.
 - **More of the battle**: an effect before it lands, choosing whom an enemy can target, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.
-- **In the editor**: placing on the map, and showing where a cut-scene's cameras and actors go ([roadmap](roadmap.md#the-editors-plan)). Their records can be changed as fields.
+- **In the editor**: setting a cut-scene's camera by flying to where it should be, and dragging its marks about on its stage ([roadmap](roadmap.md#the-editors-plan)). For now the marks are placed on the map and named by number.
