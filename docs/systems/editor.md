@@ -199,6 +199,8 @@ A script's first page, **Script**, is where it's written (`ScriptView`): its nod
 
 A right-click has them all, with going on by a number (a case) and setting a line back to what it was. The keys beside them are Godot's accelerators only to be drawn as in the window's menus: a `PopupMenu` that's no `MenuButton`'s hears none, and `ScriptView.OnKey` is what does them. A way out is dragged by its ring to a card.
 
+**A side track** ([tracks](scripts.md#tracks)) is cards of its own to the right of the line that starts it, under whatever else is beside that line, with a dashed line to them and the track's name at their head. The arrow right from that line goes to it. **Start a side track** in a cut-scene's right-click menu makes one with its first line, a line taken out takes the tracks that only it starts, and the pickers there offer only what a track may do. Playing from a line further on, the tracks started before it aren't running. After an edit they go no further. The player steps a side track as it steps the talk, without the time each takes.
+
 **What the gestures keep** (`ScriptEdits`, on the JSON; `ScriptForm`, as steps):
 
 - The mod's own nodes are numbered, and those in another's script are named for what they say (`sample:any_work_for_me`), so a reply in a base conversation is a patch with its nodes and one added link.

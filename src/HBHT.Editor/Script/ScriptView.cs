@@ -223,6 +223,7 @@ public partial class ScriptView : VBoxContainer
                 _canvas.Bring(key);
         };
         _player.HereWanted += PlayFromHere;
+        _player.IsBeside = key => _graph?.CardOf(key)?.InTrack is not null;
         _player.Over = key => _graph?.CardOf(key) is { } card ? _graph.MenuOver(card)?.Key : null;
         _find.TextChanged += _ => Find(0);
         _find.GuiInput += e =>
@@ -968,6 +969,7 @@ public partial class ScriptView : VBoxContainer
             Add("Test before it…", AddTest, keys: Key.T, with: KeyModifierMask.MaskCtrl);
             Add("Go on by a number…", GoByNumber, step is { Kind: ScriptNodeKind.Line, Text.Length: > 0 });
             Add("Does…", AddEffect, step.Kind != ScriptNodeKind.If, Key.E, KeyModifierMask.MaskCtrl);
+            Add("Start a side track", () => Do(() => _form.AddTrack(key)), (string?)_graph.Json["mode"] == "Cutscene");
             Add("Take out what it does", () => Do(() => _form.RemoveEffect(key)), step.Effect is not null && step.Does != "script.end");
             menu.AddSeparator();
             if (step.Kind == ScriptNodeKind.If)

@@ -42,6 +42,8 @@ public partial class ScriptPlayer : VBoxContainer
     private Dictionary<string, int> _places = [];
     private Dictionary<int, string> _keys = [];
     private bool[]? _before;
+    /// <summary>How many of what went wrong beside the script have been said.</summary>
+    private int _told;
     private ScriptStart _start = new();
 
     /// <param name="open">Goes to a record.</param>
@@ -139,7 +141,8 @@ public partial class ScriptPlayer : VBoxContainer
         var isThere = false;
         if (_game is not null && _world is not null && _script is not null)
         {
-            _runner = _game.Game.RunScript(_script, new Host(cue => Log(Describe(cue))), _start, _world);
+            _told = 0;
+            _runner = _game.Game.RunScript(_script, new Host(cue => Log(Told(cue))), _start, _world);
             Act(() => isThere = _runner.GoOnFrom(was, Now));
         }
         if (isThere)
@@ -154,12 +157,17 @@ public partial class ScriptPlayer : VBoxContainer
         if (_game is null || _world is null || _script is null)
             return;
         _log.Clear();
-        _runner = _game.Game.RunScript(_script, new Host(cue => Log(Describe(cue))), _start, _world);
+        _told = 0;
+        // By itself a side track's line ends where the track would, as one that's run by another script does.
+        _runner = _game.Game.RunScript(_script, new Host(cue => Log(Told(cue))), from is not null && IsBeside?.Invoke(from) == true ? _start with { IsCalled = true } : _start, _world);
         Act(from is not null && _places.TryGetValue(from, out var node) ? () => _runner.StartAt(node, lastMenu: Over?.Invoke(from) is { } menu && _places.TryGetValue(menu, out var at) ? at : null) : _runner.Start);
     }
 
     /// <summary>The menu that a line with no link goes back to, for one that's played from after it.</summary>
     public Func<string, string?>? Over { get; set; }
+
+    /// <summary>Whether a line is a side track's.</summary>
+    public Func<string, bool>? IsBeside { get; set; }
 
     /// <summary>Stops, so that the screen's for what's being written.</summary>
     public void Stop()
@@ -180,7 +188,7 @@ public partial class ScriptPlayer : VBoxContainer
         if (_runner is not { Status: not ScriptStatus.Ended } runner)
             return;
         if (runner.Status == ScriptStatus.Waiting)
-            Act(runner.Wait == ScriptWait.Timer ? () => runner.Step(int.MaxValue) : runner.Resume);
+            Act(runner.FinishWait);
         else if (choice is { } taken && runner.Page is { } page && taken < page.Choices.Count)
             Act(() => runner.Choose(taken));
         else if (choice is null)
@@ -229,7 +237,7 @@ public partial class ScriptPlayer : VBoxContainer
         for (var i = 0; i < moves && _runner is { Status: not ScriptStatus.Ended } runner; i++)
         {
             if (runner.Status == ScriptStatus.Waiting)
-                Act(runner.Wait == ScriptWait.Timer ? () => runner.Step(int.MaxValue) : runner.Resume);
+                Act(runner.FinishWait);
             else if (DialogueBox.PicksChoice(runner))
                 Act(() => runner.Choose(0));
             else
@@ -278,6 +286,7 @@ public partial class ScriptPlayer : VBoxContainer
                     ScriptOp.ScriptFarewell asks => [asks.Otherwise, .. (Who.Is(asks.Entity) ? _game?.Game.Party.Members.Select(m => m.Entity) ?? [] : [asks.Entity]).Select(e => _catalog.Plugins.TryGet<EntityRecord>(e)?.Farewell)],
                     _ => [],
                 };
+                runs = [.. runs, .. scripts[i].Nodes.SelectMany(n => n.Setup ?? []).OfType<ScriptOp.TrackStart>().Select(s => s.Script)];
                 scripts.AddRange(runs.OfType<RecordId>().Distinct().Where(r => !scripts.Exists(s => s.Id == r)).Select(r => _catalog.Plugins.TryGet<ScriptRecord>(r)).OfType<ScriptRecord>());
             }
         }
@@ -470,7 +479,15 @@ public partial class ScriptPlayer : VBoxContainer
             _before = new bool[network.Count];
         for (var h = 0; h < network.Count; h++)
             _before[h] = network.Peek(h);
+        var beside = _runner.Tracks.ToList();
         move();
+        // With no stage to say when a side track's walks and moves are done, each is by the player's next.
+        if (beside.Count > 0)
+            _runner.PassBeside();
+        foreach (var (track, isNew) in _runner.Tracks.Except(beside).Select(t => (t, true)).Concat(beside.Except(_runner.Tracks).Select(t => (t, false))))
+            Log($"The side track {track.Name} {(isNew ? "is running" : "is done")}");
+        for (; _told < _runner.Problems.Count; _told++)
+            Log(_runner.Problems[_told]);
         _stop.Disabled = false;
         network.Process();
         ShowGame();
@@ -532,7 +549,7 @@ public partial class ScriptPlayer : VBoxContainer
                 _status.Text = $"Waiting: {runner.Wait}.";
                 CameTo?.Invoke(runner.WaitingNode is { } waits ? At(runner, waits) : null);
                 var resume = new Button { Text = runner.Wait == ScriptWait.Timer ? "Let the time pass" : $"{runner.Wait} done" };
-                resume.Pressed += () => Act(runner.Wait == ScriptWait.Timer ? () => runner.Step(int.MaxValue) : runner.Resume);
+                resume.Pressed += () => Act(runner.FinishWait);
                 _page.AddChild(resume);
                 return;
         }
@@ -554,7 +571,7 @@ public partial class ScriptPlayer : VBoxContainer
         // A line from the speaker of the choices under it shows alone first, and A brings them up.
         var lineFirst = _conversation?.Box.ShowsLineBeforeChoices == true;
         CameTo?.Invoke(At(runner, page.Line.Node));
-        _status.Text = (runner.Wait == ScriptWait.Player ? "Waiting for A" : "Playing") + (runner.Playing.Id != runner.Script.Id ? $", in {NameOf(runner.Playing.Id)}, which this one runs." : ".");
+        _status.Text = (runner.Wait == ScriptWait.Player ? "Waiting for A" : "Playing") + (runner.Playing.Id != runner.Script.Id ? $", in {NameOf(runner.Playing.Id)}, which this one runs." : ".") + (runner.Tracks.Count > 0 ? $" Beside it: {string.Join(", ", runner.Tracks.Select(t => t.Name))}." : "");
         _page.AddChild(Dimmed(page.Line.Speaker is { } speaker ? NameOf(speaker) : "No speaker"));
         _page.AddChild(new Label { Text = page.Line.Text, AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill });
         if (DialogueBox.PicksChoice(runner) && !lineFirst)
@@ -589,9 +606,13 @@ public partial class ScriptPlayer : VBoxContainer
 
     private void Log(string line) => _log.AddItem(line);
 
+    private string Told(ScriptCue cue) => cue.Track is { } track ? $"Beside, {track.Name}: {Describe(cue)}" : Describe(cue);
+
     private string Describe(ScriptCue cue) => cue switch
     {
-        CameraCue c => $"Camera {c.Shot}{(c.Steady ? ", steady," : "")}" + (c.Mark is { } p ? $" mark {p}" : "") + (c.Actor is { } a ? $" {NameOf(a)}" : "") + $", {c.Ticks} ticks",
+        GoRoundCue g => $"Camera goes round{(g.Mark is { } m ? $" mark {m}" : $" {Named(g.Actor)}")}{(g.And is { } and ? $" and {NameOf(and)}" : "")}, by {g.Degrees:0.#}° in {g.Ticks} ticks{(g.Loops ? ", on and on" : "")}",
+        TrackStopCue t => $"The side track {t.Stopped.Name} is stopped",
+        CameraCue c => $"Camera {c.Shot}{(c.Steady ? ", steady," : "")}" + (c.Mark is { } p ? $" mark {p}" : "") + (c.Actor is { } a ? $" {NameOf(a)}" : "") + (c.And is { } and ? $" and {NameOf(and)}" : "") + $", {c.Ticks} ticks",
         FaceCue f => $"{Named(f.Actor)} faces mark {f.Mark}",
         SpawnCue s => $"{Named(s.Actor)} spawns at mark {s.Mark}",
         MoveCue m => $"{Named(m.Actor)} {(m.Run ? "runs" : "walks")} to mark {m.Mark}",

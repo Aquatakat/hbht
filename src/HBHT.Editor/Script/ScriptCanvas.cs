@@ -19,7 +19,7 @@ public partial class ScriptCanvas : Control
         Playing = new(0.5f, 0.9f, 0.5f), Found = new(0.95f, 0.8f, 0.3f, 0.2f), Line = new(0.55f, 0.58f, 0.64f), Added = new(0.45f, 0.8f, 0.45f), Changed = new(0.95f, 0.75f, 0.35f);
 
     private readonly ScriptMap _map;
-    private readonly StyleBoxFlat _face = Box(Face, Edge, 5), _choice = Box(Face, ScriptCards.Offers with { A = 0.5f }, 5), _test = Box(Face, ScriptCards.Asks with { A = 0.45f }, 5), _unled = Box(Face, ScriptCards.Wrong with { A = 0.6f }, 5);
+    private readonly StyleBoxFlat _face = Box(Face, Edge, 5), _choice = Box(Face, ScriptCards.Offers with { A = 0.5f }, 5), _test = Box(Face, ScriptCards.Asks with { A = 0.45f }, 5), _beside = Box(Face, ScriptCards.Beside with { A = 0.5f }, 5), _unled = Box(Face, ScriptCards.Wrong with { A = 0.6f }, 5);
     private readonly Dictionary<string, (CardView Card, CardRow Row)> _rows = [];
     private ScriptCards? _cards;
     private ScriptLayout? _layout;
@@ -350,7 +350,7 @@ public partial class ScriptCanvas : Control
         }
         if (way.X < 0)
             return card.Under is { } under ? _views[under.Place].Rows[^1].Step.Key : null;
-        return card.Hung.FirstOrDefault(h => h.Hang == ScriptHang.Beside)?.Head.Key ?? card.Exits.FirstOrDefault(e => e.Goes == ScriptGoes.On && Graph![e.To] is not null)?.To;
+        return card.Hung.FirstOrDefault(h => h.Hang is ScriptHang.Beside or ScriptHang.Track)?.Head.Key ?? card.Exits.FirstOrDefault(e => e.Goes == ScriptGoes.On && Graph![e.To] is not null)?.To;
     }
 
     /// <summary>What's at a place on the canvas.</summary>
@@ -416,6 +416,20 @@ public partial class ScriptCanvas : Control
         }
     }
 
+    /// <summary>Dashes from the row that starts a side track to the track, as nothing goes that way: both go on.</summary>
+    private void DrawTracks()
+    {
+        foreach (var view in _views.Where(v => v.Card.Hang == ScriptHang.Track))
+        {
+            var by = _views[view.Card.Under!.Place];
+            var row = by.Rows.FirstOrDefault(r => r.Steps.Any(s => s.Starts.Any(t => t.Node == view.Card.Head.Key))) ?? by.Rows[^1];
+            var (from, to) = (by.At + new Vector2(ScriptCards.Width, row.Y + 18), view.At + new Vector2(0, 18));
+            var turn = new Vector2(from.X + (to.X - from.X) / 2, from.Y);
+            foreach (var (a, b) in new[] { (from, turn), (turn, turn with { Y = to.Y }), (turn with { Y = to.Y }, to) })
+                DrawDashedLine(a, b, ScriptCards.Beside with { A = 0.8f }, Math.Max(1.6f, 1.2f / _zoom), 5, antialiased: true);
+        }
+    }
+
     /// <summary>A line's corners, rounded.</summary>
     private static Vector2[] Rounded(Vector2[] path)
     {
@@ -459,6 +473,7 @@ public partial class ScriptCanvas : Control
         DrawSetTransform(-_scroll * _zoom, 0, new Vector2(_zoom, _zoom));
         var sight = new Rect2(_scroll, Size / _zoom);
         DrawWays();
+        DrawTracks();
         foreach (var view in _views)
         {
             if (view.Rect.Grow(20).Intersects(sight))
@@ -486,7 +501,7 @@ public partial class ScriptCanvas : Control
     private void DrawCard(CardView view, Rect2 sight)
     {
         var card = view.Card;
-        DrawStyleBox(!card.IsReached ? _unled : card.IsChoice ? _choice : card.Hang == ScriptHang.Beside ? _test : _face, view.Rect);
+        DrawStyleBox(!card.IsReached ? _unled : card.IsChoice ? _choice : card.InTrack is not null ? _beside : card.Hang == ScriptHang.Beside ? _test : _face, view.Rect);
         foreach (var row in view.Rows)
         {
             var at = new Rect2(view.At + new Vector2(0, row.Y), ScriptCards.Width, row.Height);
@@ -736,7 +751,7 @@ public partial class ScriptCanvas : Control
             DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.09f, 0.095f, 0.105f, 0.94f));
             foreach (var view in _of.Views)
             {
-                var colour = !view.Card.IsReached ? ScriptCards.Wrong : view.Card.IsChoice ? ScriptCards.Offers : view.Card.Hang == ScriptHang.Beside ? ScriptCards.Asks : new Color(0.75f, 0.77f, 0.8f);
+                var colour = !view.Card.IsReached ? ScriptCards.Wrong : view.Card.IsChoice ? ScriptCards.Offers : view.Card.InTrack is not null ? ScriptCards.Beside : view.Card.Hang == ScriptHang.Beside ? ScriptCards.Asks : new Color(0.75f, 0.77f, 0.8f);
                 var at = new Rect2((view.At - from) * scale, Math.Max(2, ScriptCards.Width * scale), Math.Max(1.5f, view.Size.Height * scale));
                 DrawRect(at, colour with { A = 0.55f });
                 foreach (var row in view.Rows)

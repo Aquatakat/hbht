@@ -52,12 +52,11 @@ internal sealed partial class ModTool
                 throw new ModEditException("It goes round and round: it was stopped after 5,000 lines.");
             if (runner.Status == ScriptStatus.Waiting)
             {
-                if (runner.Wait == ScriptWait.Timer)
-                    runner.Step(int.MaxValue);
-                else
-                    runner.Resume();
+                runner.FinishWait();
                 continue;
             }
+            // Side tracks get on by a step for each thing the player does, as there's no stage to say how long theirs take.
+            runner.PassBeside();
             if (runner.Page is not { } page)
                 break;
             if (page.Line != last && page.Line.Text.Length > 0)
@@ -83,6 +82,10 @@ internal sealed partial class ModTool
         _out.WriteLine(waits ?? EndOf(runner, game));
         if (host.Staged > 0)
             _out.WriteLine($"(It also moves the camera or the actors {host.Staged} {(host.Staged == 1 ? "time" : "times")}, which text can't show: mod picture, or the editor's Play.)");
+        if (host.Beside.Count > 0)
+            _out.WriteLine($"(Beside it ran the side track{(host.Beside.Count == 1 ? "" : "s")} {string.Join(", ", host.Beside)}. In the game each keeps its own time.)");
+        foreach (var problem in runner.Problems)
+            _out.WriteLine($"Something went wrong: {problem}");
         if (choices.Count > 0)
             _out.WriteLine($"It had no use for {choices.Count} more of the choices given.");
         game.Flags.Process();
@@ -92,7 +95,7 @@ internal sealed partial class ModTool
             _out.WriteLine($"  {line}");
         foreach (var problem in game.Lua.Started ? game.Lua.Problems : [])
             _out.WriteLine($"  Lua went wrong: {problem}");
-        _failed = game.Lua is { Started: true, Problems.Count: > 0 } || runner.Ending?.Fault is not null;
+        _failed = game.Lua is { Started: true, Problems.Count: > 0 } || runner.Ending?.Fault is not null || runner.Problems.Count > 0;
         Keep(game, keep);
     }
 
@@ -279,9 +282,14 @@ internal sealed partial class ModTool
         /// <summary>How often it moved the camera or someone, which a conversation in text lacks.</summary>
         public int Staged { get; private set; }
 
+        /// <summary>The side tracks that did something, in the order they first did.</summary>
+        public List<string> Beside { get; } = [];
+
         public void Cue(ScriptCue cue)
         {
-            if (cue is not (SoundCue or AnimateCue))
+            if (cue.Track is { } track && !Beside.Contains(track.Name))
+                Beside.Add(track.Name);
+            if (cue is not (SoundCue or AnimateCue or TrackStopCue))
                 Staged++;
         }
     }
