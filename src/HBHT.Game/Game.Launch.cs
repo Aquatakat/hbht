@@ -227,7 +227,7 @@ public partial class Game
         if (id.Type == RecordTypes.Script && _plugins!.TryGet<ScriptRecord>(id) is { } script)
         {
             var ops = script.Nodes.SelectMany(n => n.Ops).ToList();
-            var enemies = ops.OfType<ScriptOp.BattleAddEnemy>().Select(o => o.Entity).Take(12);
+            var enemies = ops.OfType<ScriptOp.BattleAddEnemy>().Select(o => o.Entity).Where(e => !Who.Is(e)).Take(12);
             var field = ops.OfType<ScriptOp.BattleArena>().LastOrDefault()?.Arena;
             var (at, kind) = Trek!.Here();
             var scripted = Core.Combat.BattleSetup.Scripted(enemies, field,

@@ -236,7 +236,7 @@ public sealed class ScriptWays
             for (var hop = 0; hop < MaxDetour && at != skips && script.NodeAt(at) is { } n; hop++)
             {
                 if (n.Kind != ScriptNodeKind.Line || n.Links is not [var next] || (n.Ops ?? []).Any(op => ScriptOps.ChangesState(op) || op is ScriptOp.Check
-                    or ScriptOp.ScriptEnd or ScriptOp.StartScript))
+                    or ScriptOp.ScriptEnd or ScriptOp.StartScript or ScriptOp.ScriptCall or ScriptOp.ScriptFarewell))
                     break;
                 at = next;
             }
@@ -429,12 +429,12 @@ public sealed class ScriptWays
 
         // IScriptProbe.
 
-        public int Condition(int node, ScriptOp.Check check)
+        public int Condition(ScriptRecord script, int node, ScriptOp.Check check)
         {
             // A condition whose holding only takes a detour that changes nothing goes the short way, unasked.
-            if (owner.Detours(script!).Contains(node))
+            if (owner.Detours(script).Contains(node))
                 return 0;
-            var at = script!.NodeAt(node)!;
+            var at = script.NodeAt(node)!;
             IEnumerable<ScriptRange> ranges = at.Kind == ScriptNodeKind.Case
                 ? (at.Links ?? []).Select(l => script.NodeAt(l)?.Selects).OfType<ScriptRange>()
                 : [new ScriptRange(1, 1)];
@@ -624,11 +624,18 @@ public sealed class ScriptWays
             }
             h.Add(-1);
             // A backdrop's or the help menu's choices can be taken again, so what's been taken changes nothing.
-            if (script!.Mode is not (ScriptMode.Backdrop or ScriptMode.Help))
+            foreach (var frame in runner.Frames)
             {
-                for (var i = 0; i < script.Positions; i++)
+                // In a script that's called, which and from where.
+                if (frame != runner.Frames[0])
+                    h.Add(frame.Script.Id.GetHashCode());
+                if (frame.Calling is { } calling)
+                    h.Add(calling + 200_000);
+                if (script!.Mode is ScriptMode.Backdrop or ScriptMode.Help)
+                    continue;
+                for (var i = 0; i < frame.Script.Positions; i++)
                 {
-                    if (runner.Visited(i))
+                    if (frame.Visited(i))
                         h.Add(i);
                 }
             }
@@ -670,6 +677,9 @@ public sealed class ScriptWays
 
         // IScriptWorld: the probe answers conditions and takes effects, so the runner only asks for these.
 
+        // Only the leader is known to be in the party, so what a script does for a companion by their place isn't planned for.
+        IReadOnlyList<RecordId> IScriptWorld.Members => owner._plugins.TrySingleton<NewGameRecord>()?.Leader is { } leader ? [leader] : [];
+        RecordId? IScriptWorld.FarewellOf(RecordId entity) => owner._plugins.TryGet<EntityRecord>(entity)?.Farewell;
         bool IScriptWorld.InParty(RecordId entity) => false;
         bool IScriptWorld.HasItem(RecordId item) => false;
         int IScriptWorld.SkillCheck(RecordId skill, IRandom random) => 0;

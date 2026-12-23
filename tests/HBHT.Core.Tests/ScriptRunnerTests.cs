@@ -24,6 +24,11 @@ public class ScriptRunnerTests
     internal sealed class World : IScriptWorld
     {
         public HashSet<RecordId> Members { get; } = [];
+        IReadOnlyList<RecordId> IScriptWorld.Members => [.. Members];
+        public Dictionary<RecordId, string> Names { get; } = [];
+        public Dictionary<RecordId, RecordId> Farewells { get; } = [];
+        public string? NameOf(RecordId entity) => Names.GetValueOrDefault(entity);
+        public RecordId? FarewellOf(RecordId entity) => Farewells.TryGetValue(entity, out var script) ? script : null;
         public HashSet<RecordId> Items { get; } = [];
         public Dictionary<int, int> Skills { get; } = [];
         public Dictionary<Memory, int> Memory { get; } = [];

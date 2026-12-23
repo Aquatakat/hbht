@@ -332,7 +332,7 @@ public sealed class CutScene
         Fade.Out(FadePerTick);
     }
 
-    private void Problem(string what) => _problems.Add($"{Runner.Script.Id}: {what}");
+    private void Problem(string what) => _problems.Add($"{Runner.Playing.Id}: {what}");
 
     /// <summary>Carries out a cue on the stage (<c>DialoguePreCallback</c>, <c>DialogCallbackC</c>).</summary>
     private void Cue(ScriptCue cue)

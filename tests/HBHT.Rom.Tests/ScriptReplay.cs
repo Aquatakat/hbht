@@ -107,7 +107,7 @@ internal static class ScriptReplay
     private static List<string> Play(ScriptRecord script, GameState game, Tape tape, string from, string? over)
     {
         var log = new List<string>();
-        var runner = new ScriptRunner(script, game.Flags, game, new Host(log), new Lcg(1), _ => null, probe: new Probe(script, tape, log));
+        var runner = new ScriptRunner(script, game.Flags, game, new Host(log), new Lcg(1), _ => null, probe: new Probe(tape, log));
         if (over is null)
             runner.Start();
         else
@@ -145,9 +145,9 @@ internal static class ScriptReplay
     }
 
     /// <summary>Answers a script's tests from the tape, an added one that it doesn't hold, and writes down what's done.</summary>
-    private sealed class Probe(ScriptRecord script, Tape tape, List<string> log) : IScriptProbe
+    private sealed class Probe(Tape tape, List<string> log) : IScriptProbe
     {
-        public int Condition(int node, ScriptOp.Check check)
+        public int Condition(ScriptRecord script, int node, ScriptOp.Check check)
         {
             var asks = check.ToString();
             var at = script.NodeAt(node)!;

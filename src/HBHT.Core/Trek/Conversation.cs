@@ -175,7 +175,7 @@ public sealed class Conversation
             TalkingBody.At(p, _player.Body.ScaledRadius, toNpc, _game.LeaderRecord?.Body),
             TalkingBody.At(n, With.Body.ScaledRadius, -toNpc, With.Look), others);
         var page = Runner.Page is { } shown
-            ? new DialoguePage(shown.Line.Node, DialoguePlanner.TalkerOf(shown.Line.Speaker, _game.Leader), shown.Line.Text, shown.Choices.Count)
+            ? DialoguePlanner.PageOf(shown, _game.Leader)
             : (DialoguePage?)null;
         director.Step(camera, scene, page, Runner.Page?.Line);
     }

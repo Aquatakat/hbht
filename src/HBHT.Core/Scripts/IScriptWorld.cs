@@ -65,6 +65,15 @@ public interface IScriptWorld
 
     int PartySize { get; }
 
+    /// <summary>Those in the party, the leader first, whose places a script names them by (<see cref="ScriptCast"/>). Whom a new game starts with, where there's no one.</summary>
+    IReadOnlyList<RecordId> Members => [];
+
+    /// <summary>What someone is called: a party member by their own name, which the leader's can be changed to, and anyone else by their record's; null for no one any plugin has.</summary>
+    string? NameOf(RecordId entity) => null;
+
+    /// <summary>The script in which someone is asked to leave the party (<see cref="EntityRecord.Farewell"/>), or null for none.</summary>
+    RecordId? FarewellOf(RecordId entity) => null;
+
     /// <summary>
     /// The first party member's name as it stands, which a page shows where its text says
     /// <see cref="ScriptRunner.PlayerToken"/>; null with no one in the party.
