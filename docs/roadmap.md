@@ -49,11 +49,11 @@ Agreed with the user Dec 22, 2026, from going over what someone might do with Gw
 | --- | --- | --- |
 | **T1 Shared scripts and party slots** | A script calls another on the same stage and goes on when it returns, with flags to say how it went. A script names whoever is in the party by their place in it (the leader and up to three companions) where it names an entity today, so it needs a mark a place rather than one for each person who might come. A companion's farewell is their own, so any recruiting scene can ask for it | |
 | **T2 The recruiting scenes over T1** | Twelve base scenes each carry a copy of every companion's dismissal (1,979 nodes, 45% of their lines repeats, 12 marks in most), so a mod's companion would have to patch them all. The import writes them over T1's calls, if they can be shown to play the same | |
-| **T3 Held poses** | Someone placed on the map can hold the end of an animation, such as a body lying where it fell | |
+| **T3 Held poses** | Someone placed on the map can hold the end of an animation, such as a body lying where it fell ([a pose](systems/wanderers.md#a-pose)). No town guard or commoner has a fall to hold, so theirs waits for T7 | Done Dec 22, 2026 |
 | **T4 Errands** | A wander node has whoever arrives do something: play an animation, take up or put away an item, set a flag. A woman fills her bucket at the well and carries it down again. Over T1's way to name whoever it's about | |
 | **T5 Tracks** | Part of a cut-scene runs beside the rest, so the camera pans or people move while the player reads at their own pace, and the two can wait for each other. Today a wait is the whole stage's, and A is dropped while the camera moves. With it, a camera move that goes round a point | |
 | **T6 Staging in the editor** | A cut-scene on its map: its actors, marks and cameras shown at the line that's chosen, a camera set from the view (**Use this view**) with its marks made by the editor, and played on the map from any line | |
-| **T7 A mod's own animations** | Animations and animated actors from a glTF, the next of [a mod's own assets](#phase-5-mod-system-and-tools) | |
+| **T7 A mod's own animations** | An animation from a glTF for a model the base game has, such as a guard's fall; then animated actors of a mod's own, the next of [a mod's own assets](#phase-5-mod-system-and-tools) | |
 
 Smaller, found on the way: a placed model of a mod's isn't solid, a mod has no sounds or music of its own, a record can't be renamed, and several lines of a script can't be copied at once.
 
