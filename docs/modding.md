@@ -94,6 +94,21 @@ She stands in the Overworld's I08, where a new game starts, as an `npc` object a
 
 In the editor, **Go to…** and *Where a new game starts* shows the place, and dragging Maren from the list onto the ground makes both, with her conversation if she has one; after that she's picked by a click and dragged where she's wanted ([placing on the map](systems/editor.md#placing-on-the-map)). `hbht-cli mod place sample:entity/maren I08 17,77` does the same. By hand, place things on the ground: a chunk's positions are its own, from its corner, and `hbht-cli mod ground I08 17,77` says how high it is there. The playthrough bot (below) will tell you if something can't be reached.
 
+### Someone lying where they fell
+
+The sample mod has none of this. An npc can be found in a **pose**, which they hold: a body on the ground, or someone who goes on with one thing ([a pose](systems/wanderers.md#a-pose)). It's a field on the `npc`, and `facing` says which way they lie:
+
+```json
+{ "type": "npc", "index": "my_mod:fallen", "position": [43.7, -26, 45], "radius": 4, "entity": "my_mod:entity/fallen_guard",
+  "home": "aidyn:mapobject/0/M07/my_mod:fallen_post", "flags": "Walks", "script": "my_mod:script/last_words",
+  "facing": [0, 0, 1], "pose": { "request": "aidyn:request/9" }, "enabled": { "flag": "my_mod:flag/town_fell" } }
+```
+
+- `aidyn:request/9` is Dying: they lie as its fall ends, from the moment they're seen, and the player walks over them. Talking to them starts their `script`, for last words. With `"flags": "Silent"` there's nothing to use, which suits most bodies; the `script` still has to be named, and never plays.
+- `"repeats": true` has them go on playing the animation instead: `{ "request": "aidyn:request/4", "repeats": true }` is someone who can't stop talking. They don't turn to the player or walk off.
+- **Their model has to have the animation.** Nearly everyone you can fight can die: bandits, companions, monsters. Its town guards and nearly all its townsfolk can't, so give a fallen guard the `body` of someone who can, such as the Human Bandit's (`aidyn:entity/0x021B`). In the editor, **Pose** under the npc's fields offers just what theirs has, and the map shows them in it. `hbht-cli mod check` tells you of a pose that won't show.
+- With `enabled`, they're there once the flag is set and their chunk loads, or at once if whatever sets it runs `world.regate` after. Gate the same person standing by the flag's opposite (`"inverted": true`) to have them alive until then.
+
 ### A quest: `quest.json`, `maren-talk.json`, `k08.json`
 
 The quest's state is flags. A flag needs a record for anything to name it; one with a `journal` adds that journal entry when it's set. Her bow is a new item, a weapon of the Missile skill.

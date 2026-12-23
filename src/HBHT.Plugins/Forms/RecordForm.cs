@@ -299,6 +299,17 @@ public sealed class RecordForm
     public IReadOnlyList<string> TargetsAt(FormField field) =>
         Type.Type == typeof(TriggerRecord) && field.Path.Text == "subject" && TriggerEvents.Of(Event) is { About: { Count: > 0 } about } ? about : field.Type?.Targets ?? [];
 
+    /// <summary>
+    /// Which records are offered for a link, or for an object that starts with one, where only some would do anything: for an npc's pose, the requests that their model has an animation for.
+    /// Null for all of the types it may name.
+    /// </summary>
+    public IReadOnlyList<RecordId>? OfferedAt(FieldPath path)
+    {
+        var pose = path is { IsRoot: false, Name: "request" } ? path.Parent! : path;
+        return pose is { IsRoot: false, Name: "pose", Parent: { } npc } && FormEdits.TypeOf(Json, Type, pose)?.Type == typeof(NpcPose)
+            && npc.In(Json)?["entity"]?.ToString() is { } who && RecordId.TryParse(who, out var entity) ? Poses.For(Session.Plugins, entity) : null;
+    }
+
     /// <summary>The kinds an object here may be, the ones that make sense here: an op that runs here, on a trigger's event.</summary>
     /// <param name="type">The object's type: a field's, or a list's elements'.</param>
     public IReadOnlyList<Word> KindsFor(FieldType type)

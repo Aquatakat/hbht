@@ -9,7 +9,7 @@ namespace HBHT.Plugins.Forms;
 public sealed record ModNote(RecordId Record, string Path, string Says);
 
 /// <summary>
-/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, and what of its models isn't drawn. The Problems panel and
+/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, someone in a pose their model can't take, and what of its models isn't drawn. The Problems panel and
 /// <c>mod check</c> list them apart from what's wrong.
 /// </summary>
 public static class ModNotes
@@ -22,7 +22,21 @@ public static class ModNotes
         return [.. touched.Where(i => i.Type == RecordTypes.Script).SelectMany(s => OfScript(session.Plugins, s)),
             .. touched.Where(i => i.Type is RecordTypes.Journal or RecordTypes.Flag).Select(i => i.Type == RecordTypes.Flag ? EntryOf(session.Plugins, i) : i).OfType<RecordId>().Distinct()
                 .Select(i => OfEntry(session.Catalog, i)).OfType<ModNote>(),
+            .. touched.Where(i => i.Type == RecordTypes.Chunk).SelectMany(i => OfChunk(session.Catalog, i)),
             .. touched.SelectMany(i => OfAsset(session.Plugins, i))];
+    }
+
+    /// <summary>Who in a chunk is to be found in a pose that their model has no animation for (docs/systems/wanderers.md#a-pose).</summary>
+    private static IEnumerable<ModNote> OfChunk(PluginCatalog catalog, RecordId id)
+    {
+        if (catalog.Plugins.TryGet<ChunkRecord>(id) is not { } chunk)
+            yield break;
+        foreach (var npc in chunk.Objects.OfType<NpcObject>())
+        {
+            if (npc.Pose is { } pose && Poses.For(catalog.Plugins, npc.Entity) is { } has && !has.Contains(pose.Request))
+                yield return new ModNote(id, $"objects[{ChunkRecord.KeyOf(chunk.ObjectId(npc))}].pose", $"{RecordNames.Of(catalog, npc.Entity)}'s model has no {RecordNames.Of(catalog, pose.Request)}, so they stand and wander as if they had no pose. "
+                    + $"It has {string.Join(", ", has.Select(r => RecordNames.Of(catalog, r)))}.");
+        }
     }
 
     /// <summary>What of a mod's picture or model isn't drawn, or not as it is.</summary>

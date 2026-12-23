@@ -636,6 +636,10 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         Placed("put", "aidyn:mapobject/0/K08/placer:chest", "--turn", "90");
         Placed("put", "aidyn:mapobject/0/J08/placer:odo", "--turn", "45");
         Assert.Contains("\"facing\": [-1, 0, 0]", Placed("show", "aidyn:mapobject/0/J08/placer:odo", "--plain"), StringComparison.Ordinal);
+        Placed("set", "aidyn:mapobject/0/J08/placer:odo", "pose.request=aidyn:request/4", "pose.repeats=true");
+        Assert.Contains("\"pose\": { \"request\": \"aidyn:request/4\", \"repeats\": true }", Placed("show", "aidyn:mapobject/0/J08/placer:odo", "--plain"), StringComparison.Ordinal);
+        Assert.DoesNotContain("Worth a look", Placed("check"), StringComparison.Ordinal);
+        Assert.Contains("model has no Dying", Placed("set", "aidyn:mapobject/0/J08/placer:odo", "pose={ \"request\": \"aidyn:request/9\" }"), StringComparison.Ordinal);
         Assert.Contains("no way to face", Refuses("put", "aidyn:mapobject/0/J08/placer:post", "--turn", "90", "--mod", "placer"), StringComparison.Ordinal);
         Placed("place", "aidyn:entity/0x026E", "I08", "20,74", "--fights");
         Assert.Contains("stays in", Refuses("put", "aidyn:mapobject/0/I08/18", "J08", "8,90", "--mod", "placer"), StringComparison.Ordinal);

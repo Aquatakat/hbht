@@ -364,6 +364,46 @@ public sealed class MapEditsTests(Na10Import fixture)
         static bool IsFiner(ContainerObject o) => o.Cells is not null && Math.Abs(o.Position.X - Math.Round(o.Position.X, 2)) > 0.001 && Math.Abs(o.Position.Z - Math.Round(o.Position.Z, 2)) > 0.001;
     }
 
+    /// <summary>
+    /// Someone's pose, from their form: made by picking its animation, of which only those their model has are offered, and kept by a copy. One that a change of who they are leaves them without
+    /// is worth a look, and no problem.
+    /// </summary>
+    [Fact]
+    public void APoseIsPickedOfWhatTheirModelHas()
+    {
+        var s = New();
+        var (dying, talk) = (Id("aidyn:request/9"), Id("aidyn:request/4"));
+        s.Create(Id("sample:entity/guard"), Id("aidyn:entity/0x021B"), "Fallen Guard");
+        var (_, says) = Maren(s);
+        var guard = MapEdits.Person(s, new MapSpot(I08, new Vector3(17, -20.7f, 77)), Id("sample:entity/guard"), says);
+        var form = new RecordForm(s, guard);
+        var pose = form.Part.Field("pose");
+        Assert.Contains(dying, form.OfferedAt(pose)!);
+        Assert.DoesNotContain(Id("aidyn:request/19"), form.OfferedAt(pose)!);
+        Assert.Null(form.OfferedAt(form.Part.Field("entity")));
+        form.Make(pose, link: dying);
+        Assert.Equal(new NpcPose(dying), Npc(guard).Pose);
+        Assert.Equal("Dying", form.Words.Of(pose.In(form.Json), RecordTypes.Chunk, pose.Text));
+        Assert.Equal(form.OfferedAt(pose), form.OfferedAt(pose.Field("request")));
+        IsFine(s);
+        Assert.Empty(ModNotes.Of(s));
+        var copy = MapEdits.Paste(s, MapEdits.Copy(s, [guard]), Set(s), At(s, guard) + new Vector3(2, 0, 0))[0];
+        Assert.Equal(new NpcPose(dying), Npc(copy).Pose);
+
+        form.Link(form.Part.Field("entity"), Id("aidyn:entity/0x0206"));
+        Assert.DoesNotContain(dying, form.OfferedAt(pose)!);
+        Assert.Contains(talk, form.OfferedAt(pose)!);
+        IsFine(s);
+        var note = Assert.Single(ModNotes.Of(s));
+        Assert.Equal((I08, "objects[sample:guard].pose"), (note.Record, note.Path));
+        Assert.StartsWith("Town Guard's model has no Dying, so they stand", note.Says, StringComparison.Ordinal);
+        form.Set(pose, null);
+        Assert.Null(Npc(guard).Pose);
+        Assert.Empty(ModNotes.Of(s));
+
+        NpcObject Npc(RecordId id) => (NpcObject)ChunkRecord.Find(s.Plugins, id)!;
+    }
+
     /// <summary>Someone of the game's has no way to face until they're turned: from the one they appear with, as one step that changes nothing else. A copy keeps it.</summary>
     [Fact]
     public void SomeoneTurnedHasAWayToFace()

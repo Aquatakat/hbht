@@ -22,10 +22,10 @@ internal sealed class RecordPicks(Func<RecordForm> form, Func<RecordId, Texture2
     }
 
     /// <summary>Asks for the link that something can't be without, where it has one.</summary>
-    public void WithLink(FieldType type, string? kind, Control under, Action<string?, LinkPick?> then, IReadOnlyList<RecordId>? first = null, Func<RecordId, bool>? isTaken = null)
+    public void WithLink(FieldType type, string? kind, Control under, Action<string?, LinkPick?> then, IReadOnlyList<RecordId>? first = null, Func<RecordId, bool>? isTaken = null, IReadOnlyList<RecordId>? only = null)
     {
         if (type.Kind == FieldKind.Object && FormEdits.AsksFirst(type, kind) is { Targets: { } targets })
-            Link(targets, under, pick => then(kind, pick), "", null, null, isTaken, first: first);
+            Link(targets, under, pick => then(kind, pick), "", null, null, isTaken, first: first, only: only);
         else
             then(kind, null);
     }
@@ -37,8 +37,9 @@ internal sealed class RecordPicks(Func<RecordForm> form, Func<RecordId, Texture2
     /// <param name="isTaken">Which can't be picked, as they're there already.</param>
     /// <param name="left">What's done once the list is left, for one that stays up to pick several from; null for one that goes as one's picked.</param>
     /// <param name="first">Those to have before the others while nothing's typed: the likeliest.</param>
+    /// <param name="only">Those that would do anything, where the rest of their types aren't offered (<see cref="RecordForm.OfferedAt"/>).</param>
     public void Link(IReadOnlyList<string> types, Control under, Action<LinkPick> picked, string typed, string? current, Action? cleared, Func<RecordId, bool>? isTaken = null, Action? left = null,
-        IReadOnlyList<RecordId>? first = null)
+        IReadOnlyList<RecordId>? first = null, IReadOnlyList<RecordId>? only = null)
     {
         var session = form().Session;
         var (key, near) = (string.Join(' ', types), form().Record);
@@ -52,7 +53,9 @@ internal sealed class RecordPicks(Func<RecordForm> form, Func<RecordId, Texture2
         var makes = types.FirstOrDefault(t => RecordTypes.TryInfo(t) is { Class: not null, Singleton: false });
         Offer(new PickOffer($"Find {FieldWords.Either(types)} by name, text or ID", text =>
         {
-            var found = search.Find(text, PickList.Most(text), out var count);
+            var found = search.Find(text, only is null ? PickList.Most(text) : int.MaxValue, out var count);
+            if (only is not null)
+                (found, count) = ([.. found.Where(c => only.Contains(c.Id))], found.Count(c => only.Contains(c.Id)));
             if (text.Trim().Length == 0 && first is not null)
                 found = [.. first.Select(id => found.FirstOrDefault(c => c.Id == id)).OfType<LinkChoice>(), .. found.Where(c => !first.Contains(c.Id))];
             return ([.. found.Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail, isPictures ? c.Id : RecordNames.PictureOf(session.Catalog, c.Id), isTaken?.Invoke(c.Id) == true) { Use = c.Use })], count);
@@ -62,7 +65,7 @@ internal sealed class RecordPicks(Func<RecordForm> form, Func<RecordId, Texture2
             Current = string.IsNullOrEmpty(current) ? null : current,
             Cleared = cleared,
             Left = left,
-            Make = makes is null || session.Mod is not { } mod ? null : MakeOf(session, mod.Id, makes, near, picked, said),
+            Make = only is not null || makes is null || session.Mod is not { } mod ? null : MakeOf(session, mod.Id, makes, near, picked, said),
         }, under, typed, isModels);
     }
 

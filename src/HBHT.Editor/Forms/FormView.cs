@@ -871,15 +871,15 @@ public partial class FormView : VBoxContainer, IFormRuler
                         return;
                     GoIn(made!);
                     AskForLua(made!);
-                });
+                }, only: Form.OfferedAt(field.Path));
                 break;
             case FieldKind.Object when FormEdits.AsksFirst(field.Type) is { Targets: { } targets }:
                 GoTo(field.Path);
-                PickLink(targets, Focused ?? under, pick => Link(field, pick), "", null, null);
+                PickLink(targets, Focused ?? under, pick => Link(field, pick), "", null, null, only: Form.OfferedAt(field.Path));
                 break;
             case FieldKind.Link:
                 GoTo(field.Path);
-                PickLink(Form.TargetsAt(field), Focused ?? under, pick => Link(field, pick), "", null, null);
+                PickLink(Form.TargetsAt(field), Focused ?? under, pick => Link(field, pick), "", null, null, only: Form.OfferedAt(field.Path));
                 break;
             default:
                 GoTo(field.Path);
@@ -922,7 +922,7 @@ public partial class FormView : VBoxContainer, IFormRuler
             Link(lacks, pick);
             if (!AskRest(path, then))
                 then?.Invoke();
-        }, "", null, null);
+        }, "", null, null, only: Form.OfferedAt(lacks.Path));
         return true;
     }
 
@@ -1001,12 +1001,12 @@ public partial class FormView : VBoxContainer, IFormRuler
     // ---- Picking ---------------------------------------------------------------------------------------------------------
 
     /// <summary>Asks which kind something new is to be, where it may be several, then for the link it can't be without, where it has one.</summary>
-    private void WithKind(FieldType type, Control under, Action<string?, LinkPick?> then, Func<RecordId, bool>? isTaken = null)
+    private void WithKind(FieldType type, Control under, Action<string?, LinkPick?> then, Func<RecordId, bool>? isTaken = null, IReadOnlyList<RecordId>? only = null)
     {
         if (type.Kinds.Count > 0)
             OfferKinds(type, under, null, then);
         else
-            Picks.WithLink(type, null, under, then, isTaken: isTaken);
+            Picks.WithLink(type, null, under, then, isTaken: isTaken, only: only);
     }
 
     private void OfferKinds(FieldType type, Control under, string? current, Action<string?, LinkPick?> then) => Picks.Kind(type, under, current, (kind, link) => then(kind, link));
@@ -1016,8 +1016,8 @@ public partial class FormView : VBoxContainer, IFormRuler
     private RecordPicks Picks => _picks ??= new RecordPicks(() => Form, id => Picture(id, 112), text => Said?.Invoke(text));
 
     /// <inheritdoc cref="RecordPicks.Link"/>
-    internal void PickLink(IReadOnlyList<string> types, Control under, Action<LinkPick> picked, string typed, string? current, Action? cleared, Func<RecordId, bool>? isTaken = null, Action? left = null) =>
-        Picks.Link(types, under, picked, typed, current, cleared, isTaken, left);
+    internal void PickLink(IReadOnlyList<string> types, Control under, Action<LinkPick> picked, string typed, string? current, Action? cleared, Func<RecordId, bool>? isTaken = null, Action? left = null,
+        IReadOnlyList<RecordId>? only = null) => Picks.Link(types, under, picked, typed, current, cleared, isTaken, left, only: only);
 
     /// <inheritdoc cref="RecordPicks.Offer"/>
     internal void Offer(PickOffer offer, Control under, string typed, bool isModels = false) => Picks.Offer(offer, under, typed, isModels);

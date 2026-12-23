@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using HBHT.Core.Actors;
 using HBHT.Core.Movement;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -16,9 +17,11 @@ public partial class MapSetView
     private const int MakingTime = 6;
 
     /// <summary>Someone who stands there: where the game sets them down, and their model once they've been near enough to be seen.</summary>
-    private sealed class Person(EntityBody look)
+    private sealed class Person(EntityBody look, BodyPose? pose)
     {
         public EntityBody Look => look;
+        /// <summary>The pose the game has them in, or null for one who stands.</summary>
+        public BodyPose? Pose => pose;
         public Vector3 Feet { get; set; }
         /// <summary>The way they face, about the vertical, in radians.</summary>
         public float Turn { get; set; }
@@ -45,7 +48,8 @@ public partial class MapSetView
     {
         if (_catalog!.Plugins.TryGet<DbRecord>(party.Entity)?.Body is not { } look)
             return;
-        var person = _standing[marked.Id] = _gone.Find(p => p.Look == look) ?? new Person(look);
+        var pose = BodyPose.Of(_catalog.Plugins, party);
+        var person = _standing[marked.Id] = _gone.Find(p => p.Look == look && p.Pose == pose) ?? new Person(look, pose);
         _gone.Remove(person);
         SetDown(person, marked.Position, HeadingOf(marked));
         _makesPeople |= person.Node is null;
@@ -74,10 +78,11 @@ public partial class MapSetView
     {
         foreach (var (id, marked) in _objects.Where(o => o.Value.Object is PartyObject).ToList())
         {
-            if (_catalog!.Plugins.TryGet<DbRecord>(((PartyObject)marked.Object).Entity)?.Body == _standing.GetValueOrDefault(id)?.Look)
+            var (party, there) = ((PartyObject)marked.Object, _standing.GetValueOrDefault(id));
+            if (_catalog!.Plugins.TryGet<DbRecord>(party.Entity)?.Body == there?.Look && BodyPose.Of(_catalog.Plugins, party) == there?.Pose)
                 continue;
             TakeAway(id);
-            Stand(marked, (PartyObject)marked.Object);
+            Stand(marked, party);
         }
         ShowPeople();
     }
@@ -98,7 +103,7 @@ public partial class MapSetView
 
     /// <summary>Where an object's marker is: over someone's head, as their feet are in the grass, and else where it is.</summary>
     private Vector3 MarkerOf(Marked marked) => _people.ButtonPressed && _standing.GetValueOrDefault(marked.Id) is { } person
-        ? person.Feet + new Vector3(0, Math.Max(person.Look.Height, 0.5f) * person.Look.Scale + 0.35f, 0) : _live.TryGetValue(marked.Id, out var live) ? live.At : marked.Position;
+        ? person.Feet + new Vector3(0, (person.Pose is { Lies: true } ? 0.5f : Math.Max(person.Look.Height, 0.5f)) * person.Look.Scale + 0.35f, 0) : _live.TryGetValue(marked.Id, out var live) ? live.At : marked.Position;
 
     /// <summary>Shows those who are near and there with the switches as they are, and makes models for those who have come near.</summary>
     private void ShowPeople()
@@ -139,12 +144,19 @@ public partial class MapSetView
         ShowPeople();
     }
 
-    /// <summary>Gives someone their model, idling, at their size, facing as the game has them appear.</summary>
+    /// <summary>Gives someone their model, idling or in their pose, at their size, facing as the game has them appear.</summary>
     private void Make(RecordId id, Person person)
     {
         person.IsTried = true;
-        if (_catalog!.Plugins.TryGet<ActorRecord>(person.Look.Actor) is not { } actor || _models!.InstantiateActor(actor, particles: false) is not var (node, _))
+        if (_catalog!.Plugins.TryGet<ActorRecord>(person.Look.Actor) is not { } actor || _models!.InstantiateActor(actor, particles: false) is not var (node, animator))
             return;
+        if (person.Pose is { } pose && animator is not null)
+        {
+            animator.Motion.Strike(pose);
+            // Held, it's never ticked; one that repeats ticks with the frame, as one who idles does.
+            animator.Driven = !pose.Repeats;
+            animator.Follow();
+        }
         var turn = new Node3D { Name = $"Person {_standing.Count}", Scale = Vector3.One * person.Look.Scale, Rotation = new Vector3(0, person.Turn, 0), Position = person.Feet };
         turn.AddChild(node);
         _peopleNode.AddChild(turn);

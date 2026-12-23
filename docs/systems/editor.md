@@ -223,7 +223,7 @@ A right-click has them all, with going on by a number (a case) and setting a lin
 
 ## Placing on the map
 
-A map set, a chunk or a map object opens on its **Preview** as the map (`MapPage`, `MapSetView`). Npcs and encounters stand on it where the game first has them, as their own models, idling and facing as they appear, and where a new game starts is marked. Anything there is picked by a click on the thing itself or its marker, and what's picked is moved by hand, with more put in beside it.
+A map set, a chunk or a map object opens on its **Preview** as the map (`MapPage`, `MapSetView`). Npcs and encounters stand on it where the game first has them, as their own models, idling or in their [pose](wanderers.md#a-pose) and facing as they appear, and where a new game starts is marked. Anything there is picked by a click on the thing itself or its marker, and what's picked is moved by hand, with more put in beside it.
 
 **Looking round never changes anything.** A drag that starts anywhere but on what's picked already turns the view, as a right-drag pans it, the wheel zooms and W, A, S, D, Q and E fly. So moving something takes two acts, picking and then dragging it, and the mouse has to go 6 pixels before either a drag or a turn begins. What isn't the mod's takes a third: M, or **Move it**, after which it's the mod's to move until something else is picked, or for good once the mod has moved it. What's picked is ringed in green where it can be moved, amber where it can't yet, and red where it stands on nothing. Broken circles show how far someone who's picked wanders about each of their nodes, and in red, how far an encounter chases. Nothing is written until the mouse is let go, and Escape before that puts it back.
 

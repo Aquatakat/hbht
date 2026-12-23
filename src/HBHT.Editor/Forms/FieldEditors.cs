@@ -499,7 +499,7 @@ public sealed class LinkEditor : FieldEditor
     {
         var field = Field;
         Form.PickLink(Form.Form.TargetsAt(field), _row, pick => Form.Link(field, pick), typed, FieldText.Of(field.Value, field.Type!), field.IsSet && !field.IsRequired ? () => Form.Set(field, null) : null,
-            id => Form.Form.IsTaken(field.Path, id));
+            id => Form.Form.IsTaken(field.Path, id), only: Form.Form.OfferedAt(field.Path));
     }
 }
 
