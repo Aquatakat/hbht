@@ -303,15 +303,26 @@ public sealed class RecordForm
             : [.. (field.Type?.Targets ?? []).Where(t => t != RecordTypes.Who)];
 
     /// <summary>
-    /// Which records are offered for a link, or for an object that starts with one, where only some would do anything: for an npc's pose, the requests that their model has an animation for.
-    /// Null for all of the types it may name.
+    /// Which records are offered for a link, or for an object that starts with one, where only some would do anything: for an npc's pose, the requests that their model has an animation for, and
+    /// for a step of a wander node's errand those that anyone who comes there has, and whoever comes for whom it's about. Null for all of the types it may name.
     /// </summary>
     public IReadOnlyList<RecordId>? OfferedAt(FieldPath path)
     {
+        if (path is { IsRoot: false, Parent: { IsRoot: false } step } && FormEdits.TypeOf(Json, Type, step) is { Place: OpUse.Errand, Kind: FieldKind.Object })
+            return path.Name == "entity" ? [Who.Subject] : path.Name == "request" ? PlayedAt(step.Parent!) : null;
         var pose = path is { IsRoot: false, Name: "request" } ? path.Parent! : path;
         return pose is { IsRoot: false, Name: "pose", Parent: { } npc } && FormEdits.TypeOf(Json, Type, pose)?.Type == typeof(NpcPose)
             && npc.In(Json)?["entity"]?.ToString() is { } who && RecordId.TryParse(who, out var entity) ? Poses.For(Session.Plugins, entity) : null;
     }
+
+    /// <summary>Which records are offered for what a new element of a list asks for first, as <see cref="OfferedAt"/> says for one that's there.</summary>
+    /// <param name="kind">Which of its kinds the element is to be.</param>
+    public IReadOnlyList<RecordId>? OfferedFor(FieldPath list, string? kind) =>
+        FormEdits.TypeOf(Json, Type, list)?.Element is { Place: OpUse.Errand } step && FormEdits.AsksFirst(step, kind)?.Name == "request" ? PlayedAt(list) : null;
+
+    /// <summary>What can be played at a wander node, by its errand's path.</summary>
+    private IReadOnlyList<RecordId>? PlayedAt(FieldPath errand) => Session.Plugins.TryGet<ChunkRecord>(Record.Type == RecordTypes.Chunk ? Record : ChunkRecord.ChunkOf(Record)) is { } chunk
+        && errand.Parent!.In(Json)?["index"]?.ToString() is { } key && chunk.Object(ChunkRecord.ObjectId(chunk.Id, key)) is WanderNodeObject node ? Errands.Playable(Session.Plugins, chunk, node) : null;
 
     /// <summary>The kinds an object here may be, the ones that make sense here: an op that runs here, on a trigger's event.</summary>
     /// <param name="type">The object's type: a field's, or a list's elements'.</param>

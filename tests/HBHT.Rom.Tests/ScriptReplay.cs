@@ -111,7 +111,7 @@ internal static class ScriptReplay
         if (over is null)
             runner.Start();
         else
-            runner.StartAt(int.Parse(from, CultureInfo.InvariantCulture), lastMenu: int.Parse(over, CultureInfo.InvariantCulture));
+            runner.StartAt(int.Parse(from, CultureInfo.InvariantCulture), back: [(int.Parse(over, CultureInfo.InvariantCulture), 0)]);
         while (runner.Ending is null && log.Count < Most)
         {
             if (runner.Wait == ScriptWait.Timer)

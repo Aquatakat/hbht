@@ -1,6 +1,6 @@
 # 0004. Record ID scheme
 
-Status: Accepted · Sep 27, 2026 · Revised Dec 14, 2026
+Status: Accepted · Sep 27, 2026 · Revised Dec 22, 2026
 
 ## Context
 
@@ -25,7 +25,7 @@ A record ID is a string:
 <namespace>:<type>/<key>
 ```
 
-- **Namespace:** `[a-z0-9_]+`. `aidyn` is reserved for the base game. Each plugin owns one namespace, its plugin ID ([0005](0005-plugin-format.md)).
+- **Namespace:** `[a-z0-9_]+`. `aidyn` is reserved for the base game, and `hbht` for what the engine itself defines, which no plugin has a record of: whom a script means by their place, `hbht:who/leader` ([scripts](../systems/scripts.md#places-in-the-party)). No plugin can have either for its ID, but for the importer's, which has `aidyn`. Each plugin owns one namespace, its plugin ID ([0005](0005-plugin-format.md)).
 - **Type:** a record type from a fixed registry in `HBHT.Plugins`, such as `entity`, `item`, `flag`, `script`, `texture` or `chunk`. A type is what a modder would call one kind of thing: weapons, armor and the rest are all `item`, and everyone who stands, talks or fights is an `entity` ([0051](0051-how-content-comes-out-of-the-code.md)).
 - **Key:** one or more `/`-separated segments. In mod namespaces, keys are names in `[a-z0-9_]+`, for example `mymod:flag/met_the_hermit`. In `aidyn`, keys mirror the original numbering, in one canonical spelling per type:
 

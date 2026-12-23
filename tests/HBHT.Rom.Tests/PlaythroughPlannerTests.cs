@@ -41,7 +41,7 @@ public sealed class PlaythroughPlannerTests(Na10Import fixture)
         var ways = Model.Ways[Ids.Script(0x036F)].Ways;
         Assert.True(ways.Count <= 6, $"{ways.Count} ways");
         Assert.All(ways, w => Assert.Equal(w.Choices.Distinct().Count(), w.Choices.Count));
-        Assert.Contains(ways, w => w.Choices.SequenceEqual([19, 24]) && w.Effects.Contains(new SetFlag(Ids.Flag(23), true)));
+        Assert.Contains(ways, w => w.Choices.Select(c => c.Choice).SequenceEqual([19, 24]) && w.Effects.Contains(new SetFlag(Ids.Flag(23), true)));
         Assert.DoesNotContain(Model.Actions, a => a.Choices.Distinct().Count() != a.Choices.Count);
     }
 
@@ -443,7 +443,7 @@ public sealed class PlaythroughPlannerTests(Na10Import fixture)
         var marks = o is ScriptObject play ? play.Marks : 0;
         var runner = game.RunScript(script, new NoHost(), new ScriptStart(marks, step.Place));
         runner.Start();
-        var choices = new Queue<int>(step.Choices);
+        var choices = new Queue<ChoiceWanted>(step.Choices);
         for (var pages = 0; runner.Status != ScriptStatus.Ended; pages++)
         {
             if (pages == 5000)
@@ -461,7 +461,7 @@ public sealed class PlaythroughPlannerTests(Na10Import fixture)
             {
                 if (!choices.TryDequeue(out var node))
                     return $"a page of choices {string.Join(" ", page.Choices.Select(c => c.Node))} comes after the step's last";
-                var index = page.Choices.ToList().FindIndex(c => c.Node == node);
+                var index = page.Choices.ToList().FindIndex(c => new ChoiceWanted(runner.Playing.Id, page.Line.Node, c.Node) == node);
                 if (index < 0)
                     return $"choice {node} isn't among {string.Join(" ", page.Choices.Select(c => c.Node))}";
                 runner.Choose(index);

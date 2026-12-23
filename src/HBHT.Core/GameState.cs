@@ -446,8 +446,6 @@ public sealed class GameState : IScriptWorld
 
     string? IScriptWorld.NameOf(RecordId entity) => Party.Get(entity)?.Name ?? Plugins.TryGet<DbRecord>(entity)?.Name;
 
-    RecordId? IScriptWorld.FarewellOf(RecordId entity) => Plugins.TryGet<EntityRecord>(entity)?.Farewell;
-
     string? IScriptWorld.PlayerName => PlayerName;
 
     uint IScriptWorld.Gold

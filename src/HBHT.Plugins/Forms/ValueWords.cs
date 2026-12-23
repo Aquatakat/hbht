@@ -90,7 +90,9 @@ public sealed class ValueWords(PluginCatalog catalog)
     private string Object(JsonObject o, FieldType type, int depth)
     {
         var concrete = type.ConcreteOf(o);
-        string? Field(string name) => RecordSchema.Find(concrete, name) is { } property && o[name] is { } value ? Say(value, FieldType.Of(property), depth + 1) : null;
+        // An errand is all one person's, whoever comes, so its steps needn't say whose they are.
+        string? Field(string name) => RecordSchema.Find(concrete, name) is { } property && o[name] is { } value && !(type.Place == OpUse.Errand && value.ToString() == Who.Subject.ToString())
+            ? Say(value, FieldType.Of(property), depth + 1) : null;
         string Number(string name) => o[name] is JsonValue v ? v.ToJsonString() : "0";
         if (type.KindField is { } kindField)
         {
@@ -152,7 +154,8 @@ public sealed class ValueWords(PluginCatalog catalog)
     {
         string[] tells = type == typeof(SceneObject) ? ["models"] : type == typeof(ContainerObject) ? ["kind", "item", "loot"] : type == typeof(SoundObject) ? ["sound"]
             : typeof(PartyObject).IsAssignableFrom(type) ? ["entity"] : type == typeof(ReferencePointObject) ? ["key"] : type == typeof(TripwireObject) ? ["does"]
-            : type == typeof(TeleporterObject) ? ["label", "destination"] : type == typeof(ScriptObject) ? ["label", "plays"] : [];
+            : type == typeof(TeleporterObject) ? ["label", "destination"] : type == typeof(ScriptObject) ? ["label", "plays"]
+            : type == typeof(WanderNodeObject) ? ["errand"] : [];
         var said = string.Join(", ", tells.Select(field).Where(t => !string.IsNullOrEmpty(t)).Distinct());
         return said.Length == 0 ? name : $"{name}: {said}";
     }

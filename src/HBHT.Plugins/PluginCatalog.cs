@@ -256,6 +256,7 @@ public sealed class PluginCatalog
         },
         ReferencePointObject r => $"Reference point {r.Key}",
         SceneObject s => s.Models.Count > 0 ? $"Scene object: {s.Models[0].Model}" : "Scene object",
+        WanderNodeObject { Errand.Count: > 0 } n => $"{MapObjectKinds.Name(n)} with an errand",
         { } other => MapObjectKinds.Name(other),
         null => "Object",
     };

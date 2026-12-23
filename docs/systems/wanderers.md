@@ -121,6 +121,56 @@ Someone whose actor hasn't the request stands and wanders as if they had no pose
 
 **An encounter has no pose.** Encounters notice, chase and catch, and someone in a pose does none of it. Someone lying there who fights as they're used is an npc whose script starts the battle.
 
+### Errands
+
+A wander node's **`errand`** is the port's own as well, for mods: what whoever comes there does before they go on. No base node has one, and someone whose round has none on it, from their home by every `next`, is as above to the tick, draws included (whether there is one is worked out once, as they appear).
+
+```json
+"errand": [
+  { "op": "actor.animate", "entity": "hbht:who/subject", "request": "village_life:request/fill" },
+  { "op": "actor.hold", "entity": "hbht:who/subject", "item": "village_life:item/full_bucket" } ]
+```
+
+It's a list of the scripts' own ops, in a place of its own (`OpUse.Errand`), done one after another by `Wanderer` (`Wanderer.Errands.cs`). `hbht:who/subject` is whoever has come, and no one else can be named. The ops are those that are one body's business, or that it does to the world in passing:
+
+| Op | At a node |
+| --- | --- |
+| `actor.face` | Turns to a mark of the node's chunk, and waits till they've turned |
+| `actor.animate` | Seen through before the next step. With `continues`, kept up while they do the rest and wait out the node's time, until they go on or the errand plays something else |
+| `actor.hold`, `actor.putAway` | What's in their hand from then on, wherever they go: the item's model on their actor's locator 0, as in a cut-scene |
+| `script.wait` | Ticks |
+| `sound.play` | From where they stand, for the five seconds a script's lasts, as loud and as far to the side as a voice from there. It has slots of its own (`Wanderer.ErrandAudio`), so footsteps don't cut it short, and draws nothing |
+| `flag.set`, `flag.clear`, `world.regate` | As a script's. Trek does these and the sound (`Wanderers.Does`) |
+
+Everything else is refused, Lua too, by a message that lists these (`WandererRules`). Walking is what nodes are for, conditions are `next` and `chance`, and an errand happens with nobody asking for it, over and over, so nothing in it gives, takes or starts anything.
+
+**The round.**
+
+- **It begins once they've come and stand still**, or at a node that's turned to, once they've turned. So the way to face a thing is to put a `Rotate` node on it, after the one beside it.
+- **The node's `wait` counts from its end**, where without an errand it counts from setting off for the node, as 1.0's does. With none on a node there's no stop at it.
+- **Each time round it's done again**, at a node that names itself as its `next` too.
+- **Several people can share a node.** The errand is the node's, and how far each has got and what each holds is their own. Nobody waits for anyone.
+- **An animation is over with the last frame of its state** (`Body.Played`), whatever's on the way into it or out. It's asked for only from a state that has a branch for it, as the last step of a walk hasn't, and passed over if that never comes. One their actor hasn't got at all is passed over at once.
+- **Far from the player nothing goes on.** Bodies step within `Wanderers.Reach` of the camera's aim, and an errand waits where its body does.
+
+**As they appear, they're as their home's errand leaves them.** A chunk that loads again, a save, a battle and a cut-scene all put people back at their home, whatever they were doing, and nothing is kept of where they'd got to. So home's errand counts as just done: what's in the hand, the way they face and what they keep up are so from the first frame, with nothing played or heard, and its flags are written on their first tick. That gives an author one rule: **home's errand says everything a round starts with**, what's in their hands and which flags are clear. One that takes something up along the way and says nothing of hands at home gets a note. Someone placed away from their home walks there with empty hands and does it for real.
+
+A flag an errand writes is a flag like any other: kept in a save, set until something clears it, and written again each time round. So it's for how things stand (the lamp is lit) and not for counting, and it may be left set by a round that was broken off, till they next appear or come home.
+
+**When something gets in the way**, they take up what they were at again. Everything already done stays done.
+
+- **Talked to**, they turn to the player, and afterward turn back to the way they were, start the animation or the turn they were in from its beginning, and go on with a wait from where it was. In a conversation what they hold stays in their hand.
+- **The player near by** makes anyone who doesn't hunt stop and face him, on the way between nodes as in the original, and they stand as long as he's there. At their work they don't look up.
+- **Pushed off the place**, or stopped on the way, they walk to the node they were at or going to, where someone without errands goes on to the next. Past their `radius` nobody with an errand to do stands about for five seconds as the player leaves, as 1.0's do.
+- **A hunter** drops it for the player and goes back to it once they've given up, with what they held.
+- **In a pose** nobody does an errand, but they hold what their home's leaves them.
+
+**Not everyone has a hand.** Locator 0 is where the original puts a weapon, so everyone who fights with one has it, and the town guards. Most townsfolk's models have none, and what they hold isn't drawn, in a cut-scene either. Of the women, `aidyn:actor/0x279C` has. `ModNotes` says so (`SceneJoints.HasHand`), and of an animation their model hasn't got, a mark the chunk hasn't, an item with no model and a node nobody comes to (`Errands`).
+
+**A hand turns what it holds**, as it does a sword: a bucket swings out with the arm at each step, full or empty.
+
+**By the time of day.** Nothing here keeps hours, and no event says that one has come. A derived flag can be worked out from the part of the day ([flags](flags.md#the-engines-numbers)), and two npcs gated by it and by its opposite are one person's day and night. Gates are looked at as the chunk loads and at a `world.regate`, which an errand may run ([making a mod](../modding.md#a-woman-at-the-well)).
+
 ## Talking
 
 - **What A reaches** (`obj_ref_func`, `0x80004654`): the player's nearest body joins the map objects A weighs, first in the list, if it passes (`0x80004480`): it's a wanderer's (`findWandererFromPlayerName`; the nearest body only, so a wanderer just behind another body isn't reached), the push loop's distance across the ground to it (`unk108`, a tick old) is at most its scaled radius plus the player's plus 0.5 (`0x80004520`–`453c`), they're less than 2 apart in height (`0x800cd134`), and its party isn't silent (flag 0x4), hunters' included. Alone it's used; among others it's scored with that distance and its body's position, and loses a tie as the first. Facing counts only in the score.

@@ -36,11 +36,10 @@ public sealed record StageStart(RecordId Script, ScriptStart Start, RecordId Sta
         return found;
     }
 
-    /// <summary>Whether a script runs another, as a call, a farewell or a side track.</summary>
+    /// <summary>Whether a script runs another, as a call or a side track.</summary>
     private static bool Runs(ScriptRecord script, RecordId other) => script.Nodes.SelectMany(n => n.Ops).Any(op => op switch
     {
         ScriptOp.ScriptCall call => call.Script == other,
-        ScriptOp.ScriptFarewell farewell => farewell.Otherwise == other,
         ScriptOp.TrackStart track => track.Script == other,
         _ => false,
     });

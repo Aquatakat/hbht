@@ -13,6 +13,12 @@ public readonly record struct RecordId
     /// <summary>The base game's namespace, which only the importer writes.</summary>
     public const string BaseNamespace = "aidyn";
 
+    /// <summary>The engine's own namespace, for what it defines itself rather than any plugin: whom a script means by a place (<see cref="Records.Who"/>). No plugin can have it.</summary>
+    public const string EngineNamespace = "hbht";
+
+    /// <summary>Why no plugin can be called <see cref="EngineNamespace"/>.</summary>
+    internal const string EnginesOwn = $"\"{EngineNamespace}\" can't be a plugin's ID, as it's the namespace of what HBHT itself defines, such as hbht:who/leader";
+
     private RecordId(string ns, string type, string key)
     {
         Namespace = ns;
@@ -123,7 +129,9 @@ public readonly record struct RecordId
         if (info.Key == KeyKind.File)
             return LuaFiles.IsPath(key) ? null : $"a {info.Name} file's key is its path, of letters, digits, _ and -, ending .lua, such as quests/bounty.lua";
         if (info.Key == KeyKind.Who)
-            return ns == BaseNamespace && Records.Who.Keys.Contains(key) ? null : $"it's one of {string.Join(", ", Records.Who.All)}";
+            return ns == EngineNamespace && Records.Who.Keys.Contains(key) ? null : $"it's one of {string.Join(", ", Records.Who.All)}";
+        if (ns == EngineNamespace)
+            return $"{EngineNamespace} is HBHT's own namespace, which no plugin's records are in: it has {string.Join(", ", Records.Who.All)}";
         var segments = key.Split('/');
         var mod = ns != BaseNamespace;
         // A chunk's segments, before a map object's index.

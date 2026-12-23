@@ -14,7 +14,7 @@ namespace HBHT.Core.Playthrough;
 /// that way, and what it does, in order, with what the events it fires do after it (its done flag, a cut-scene's
 /// <c>script.ended</c> triggers and the cinematics they play).
 /// </summary>
-/// <param name="Choices">The nodes of the choices taken, in order: what the pilot picks on each page with choices.</param>
+/// <param name="Choices">The choices taken, in order, on the script's pages or those of one it runs: what the pilot picks on each page with choices.</param>
 /// <param name="Requires">What the state must be as the script starts, for its conditions to go this way.</param>
 /// <param name="Effects">What it does, in order.</param>
 /// <param name="End">How it ended.</param>
@@ -22,7 +22,7 @@ namespace HBHT.Core.Playthrough;
 /// <param name="Enemies">The enemies of the battle it ends in, in order, by its <c>battle.addEnemy</c>s.</param>
 /// <param name="Fault">Why it stopped where the original would crash, if it did.</param>
 public sealed record ScriptWay(
-    IReadOnlyList<int> Choices,
+    IReadOnlyList<ChoiceWanted> Choices,
     IReadOnlyList<Literal> Requires,
     IReadOnlyList<Effect> Effects,
     ScriptEndKind End,
@@ -31,7 +31,7 @@ public sealed record ScriptWay(
     string? Fault)
 {
     /// <summary>Other choices that go the same way, with the same requirements and effects.</summary>
-    public IReadOnlyList<IReadOnlyList<int>> OtherChoices { get; init; } = [];
+    public IReadOnlyList<IReadOnlyList<ChoiceWanted>> OtherChoices { get; init; } = [];
 }
 
 /// <summary>Every way through a script that differs in what it needs or does, and whether the search was cut short.</summary>
@@ -142,7 +142,7 @@ public sealed class ScriptWays
         foreach (var group in ways.GroupBy(w => $"{w.End}|{w.Keeper}|{string.Join(",", w.Enemies)}|{string.Join(";", w.Effects.Select(e => e.Describe()))}"))
         {
             // By their requirements, written out in order; a worklist joins each with its partner across one literal.
-            var sets = new Dictionary<string, (SortedDictionary<string, Literal> Requires, ScriptWay Way, List<IReadOnlyList<int>> Others)>();
+            var sets = new Dictionary<string, (SortedDictionary<string, Literal> Requires, ScriptWay Way, List<IReadOnlyList<ChoiceWanted>> Others)>();
             var work = new Queue<string>();
             foreach (var way in group)
             {
@@ -236,7 +236,7 @@ public sealed class ScriptWays
             for (var hop = 0; hop < MaxDetour && at != skips && script.NodeAt(at) is { } n; hop++)
             {
                 if (n.Kind != ScriptNodeKind.Line || n.Links is not [var next] || (n.Ops ?? []).Any(op => ScriptOps.ChangesState(op) || op is ScriptOp.Check
-                    or ScriptOp.ScriptEnd or ScriptOp.StartScript or ScriptOp.ScriptCall or ScriptOp.ScriptFarewell))
+                    or ScriptOp.ScriptEnd or ScriptOp.StartScript or ScriptOp.ScriptCall))
                     break;
                 at = next;
             }
@@ -295,7 +295,7 @@ public sealed class ScriptWays
         private readonly Dictionary<Atom, int> _written = [];
         private readonly HashSet<Atom> _implied = [];
         private readonly List<Effect> _effects = [];
-        private readonly List<int> _choices = [];
+        private readonly List<ChoiceWanted> _choices = [];
         private int _partyDelta, _goldDelta;
         private bool _tookOver;
 
@@ -328,7 +328,7 @@ public sealed class ScriptWays
                     continue;
                 }
                 var choice = Decide(page!.Choices.Count);
-                _choices.Add(page.Choices[choice].Node);
+                _choices.Add(new ChoiceWanted(runner.Playing.Id, page.Line.Node, page.Choices[choice].Node));
                 runner.Choose(choice);
             }
             var ending = runner.Ending!;
@@ -631,6 +631,12 @@ public sealed class ScriptWays
                     h.Add(frame.Script.Id.GetHashCode());
                 if (frame.Calling is { } calling)
                     h.Add(calling + 200_000);
+                // How far each in-turn node has got.
+                foreach (var (node, gone) in frame.Back.Where(b => frame.Script.NodeAt(b.Node)?.Kind == ScriptNodeKind.InTurn))
+                {
+                    h.Add(node + 300_000);
+                    h.Add(gone);
+                }
                 if (script!.Mode is ScriptMode.Backdrop or ScriptMode.Help)
                     continue;
                 for (var i = 0; i < frame.Script.Positions; i++)
@@ -679,7 +685,6 @@ public sealed class ScriptWays
 
         // Only the leader is known to be in the party, so what a script does for a companion by their place isn't planned for.
         IReadOnlyList<RecordId> IScriptWorld.Members => owner._plugins.TrySingleton<NewGameRecord>()?.Leader is { } leader ? [leader] : [];
-        RecordId? IScriptWorld.FarewellOf(RecordId entity) => owner._plugins.TryGet<EntityRecord>(entity)?.Farewell;
         bool IScriptWorld.InParty(RecordId entity) => false;
         bool IScriptWorld.HasItem(RecordId item) => false;
         int IScriptWorld.SkillCheck(RecordId skill, IRandom random) => 0;

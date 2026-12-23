@@ -250,18 +250,13 @@ public sealed class StageRun
 
     private static readonly RecordId[] Places = [Who.Leader, Who.Companion1, Who.Companion2, Who.Companion3];
 
-    /// <summary>Whoever the route supposes is in the party joins it, as they'd have a place in it then, and lines and a farewell of their own.</summary>
+    /// <summary>Whoever the route supposes is in the party joins it, as they'd have a place in it then, and lines of their own. It's supposed once, at the first test that asks.</summary>
     private void Join(StageRoute route)
     {
         foreach (var answer in route.Main.Concat(route.Beside).OfType<StageStep.Answer>().Where(a => a.Value == 1))
         {
             if (answer.Asks is not ScriptOp.CheckMember asks || ((IScriptWorld)Game).InParty(asks.Entity) || Who.Is(asks.Entity) && Array.IndexOf(Places, asks.Entity) is >= 0 and var at && at < Game.Party.Count)
-            {
-                // One who joined for an earlier test is there for this one too.
-                if (_joined.Any(j => (j.Asks as ScriptOp.CheckMember)?.Entity == (answer.Asks as ScriptOp.CheckMember)?.Entity))
-                    _joined.Add(answer);
                 continue;
-            }
             _joined.Add(answer);
             if (!Who.Is(asks.Entity) && !Game.Party.Contains(asks.Entity))
                 Game.AddMember(asks.Entity);

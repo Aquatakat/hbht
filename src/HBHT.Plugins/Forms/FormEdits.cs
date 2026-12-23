@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using HBHT.Plugins.Editing;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Forms;
 
@@ -54,8 +55,11 @@ public static class FormEdits
         if (type.Kind != FieldKind.Object)
             return null;
         var concrete = kind is null ? type.Type : type.Kinds.FirstOrDefault(k => k.Discriminator == kind).Type ?? type.Type;
-        return FieldType.PropertiesOf(concrete).FirstOrDefault(p => FieldType.Of(p).Kind == FieldKind.Link && IsRequired(concrete, p.Name));
+        return FieldType.PropertiesOf(concrete).FirstOrDefault(p => FieldType.Of(p).Kind == FieldKind.Link && IsRequired(concrete, p.Name) && !IsWhoeverComes(type, p));
     }
+
+    /// <summary>Whether a field is whom an errand's step is about, which is always whoever comes to the node (docs/systems/wanderers.md#errands).</summary>
+    private static bool IsWhoeverComes(FieldType type, RecordSchema.Property property) => type.Place == OpUse.Errand && property.Targets?.Contains(RecordTypes.Who) == true;
 
     /// <summary>
     /// What something new starts as: an object with the fields it can't be without, each as little as it can be, so that it reads as soon as may be. A link it needs is
@@ -99,7 +103,7 @@ public static class FormEdits
                     // Something's scale starts as its own size, where another vector starts at nothing.
                     var value = property.Name == "scale" && property.Type == typeof(Vector3) ? new JsonArray(1, 1, 1)
                         : property.Name == "scale" && property.Type == typeof(float) ? JsonValue.Create(1)
-                        : Starting(FieldType.Of(property), link: property == first ? link : null);
+                        : Starting(FieldType.Of(property), link: IsWhoeverComes(type, property) ? Who.Subject : property == first ? link : null);
                     if (value is not null && !RecordJson.LeavesOut(concrete, property.Name, value))
                         made[property.Name] = value;
                 }

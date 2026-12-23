@@ -26,11 +26,15 @@ public static class ScriptNotes
                     yield return (step.Key, $"The game has room for {MostChoices} choices, so the {(step.Links.Count == MostChoices + 1 ? "last isn't" : $"last {step.Links.Count - MostChoices} aren't")} there until others are taken.");
                 if (step.Links.Any(l => graph[l] is { Text.Length: 0 }))
                     yield return (step.Key, "One of its choices says nothing, so there's an empty line for it.");
+                if (OnlyComesBack(graph, step))
+                    yield return (step.Key, "None of its choices leads on to the next in turn: one with nowhere to go on to comes back here for the others. Have the one that's to go on go to the node that goes in turn.");
                 if (!offersAgain && !Ends(graph, step))
                     yield return (step.Key, "Once each choice is taken there's nowhere to go, and the talk breaks off: have one end it, or lead on.");
             }
+            if (step is { Kind: ScriptNodeKind.InTurn, Then: { } then } && step.Links.Contains(then))
+                yield return (step.Key, "One of those it goes to is also what it goes on to after them, so those after that one are never come to.");
             if (!graph.IsCalled && AboutSomeone(step))
-                yield return (step.Key, "Nothing runs this script yet, so it's about no one, and what's said or done by whoever it's about is passed over: have another script run it, or make it someone's farewell.");
+                yield return (step.Key, "Nothing runs this script yet, so it's about no one, and what's said or done by whoever it's about is passed over: have another script run it.");
             foreach (var says in OfTracks(graph, step))
                 yield return (step.Key, says);
             if (GameText.Unshown(plugins, step.Text) is { } unshown)
@@ -92,6 +96,28 @@ public static class ScriptNotes
             || step.Setup.Append(step.Condition).Append(step.Effect).OfType<System.Text.Json.Nodes.JsonObject>().Any(op => op.Any(f => f.Value?.ToString() == who));
     }
 
+    /// <summary>
+    /// Whether a menu that's come to in turn has an answer that comes back to it and none that goes on to the next: with one that ends the script the others are likely meant to go on.
+    /// </summary>
+    private static bool OnlyComesBack(ScriptGraph graph, ScriptStep menu)
+    {
+        if (graph.MenuOver(graph.CardOf(menu.Key)!) is not { Kind: ScriptNodeKind.InTurn } over)
+            return false;
+        var (seen, next, comesBack) = (new HashSet<string> { menu.Key }, new Stack<string>(menu.Links), false);
+        while (next.TryPop(out var key))
+        {
+            // What's after those gone to in turn is a way on too.
+            if (key == over.Key || key == over.Then)
+                return false;
+            if (!seen.Add(key) || graph[key] is not { } step)
+                continue;
+            comesBack |= graph.CardOf(key) is { } card && card.Tail == step && card.Exits.Any(e => e.Goes == ScriptGoes.Back && e.To == menu.Key);
+            foreach (var to in step.Goes)
+                next.Push(to);
+        }
+        return comesBack;
+    }
+
     /// <summary>Whether anything a menu leads to, by whatever way, ends the script, or has its choices offered again.</summary>
     private static bool Ends(ScriptGraph graph, ScriptStep menu)
     {
@@ -102,10 +128,15 @@ public static class ScriptNotes
                 continue;
             if (step.Ends || step.Setup.Any(op => (string?)op["op"] == "script.resetChoices"))
                 return true;
-            var over = step.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case ? step.Key : at.Menu;
+            var over = step.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case or ScriptNodeKind.InTurn ? step.Key : at.Menu;
+            // Through with its links and with nothing over it, it's done, or its own card says that it has nowhere to go.
+            if (step is { Kind: ScriptNodeKind.InTurn, Then: null } && graph.MenuOver(graph.CardOf(step.Key)!) is null)
+                return true;
             // With no link it's back to the last choices.
-            foreach (var to in step is { Kind: ScriptNodeKind.Line, Links.Count: 0 } ? [over] : step.Goes)
+            foreach (var to in step is { Kind: ScriptNodeKind.Line, Links.Count: 0 } or { Kind: ScriptNodeKind.If, Links.Count: < 2 } ? [.. step.Links, over] : step.Goes)
                 next.Push((to, over));
+            if (step is { Kind: ScriptNodeKind.InTurn, Then: null })
+                next.Push((graph.MenuOver(graph.CardOf(step.Key)!)!.Key, over));
         }
         return false;
     }

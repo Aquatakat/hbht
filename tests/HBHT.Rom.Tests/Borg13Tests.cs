@@ -25,7 +25,8 @@ public class Borg13Tests
         Assert.Equal(26_837 - 153, nodes.Count);
         Assert.Equal([596, 211, 78, 6, 1],
             Enum.GetValues<ScriptMode>().Select(m => scripts.Count(s => s.StartMode == m)));
-        Assert.Equal([23_641 + 1_314, 937, 118, 674],
+        // The port's own kind is none of theirs.
+        Assert.Equal([23_641 + 1_314, 937, 118, 674, 0],
             Enum.GetValues<ScriptNodeKind>().Select(k => nodes.Count(n => n.Kind == k)));
         Assert.All(scripts, s => Assert.Equal(s.StartMode == ScriptMode.Backdrop, s.Backdrop != 14));
     }

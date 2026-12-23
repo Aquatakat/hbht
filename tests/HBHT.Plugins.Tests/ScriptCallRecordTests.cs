@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 
@@ -39,9 +40,19 @@ public sealed class ScriptCallRecordTests : IDisposable
     [Fact]
     public void OnlyThePlacesThereAreCanBeWritten()
     {
-        Assert.Equal("aidyn:who/companion1", Who.Companion1.ToString());
-        Assert.False(RecordId.TryParse("aidyn:who/companion4", out _));
+        Assert.Equal("hbht:who/companion/1", Who.Companion1.ToString());
+        Assert.False(RecordId.TryParse("hbht:who/companion/4", out _));
         Assert.False(RecordId.TryParse("my:who/leader", out _));
+        Assert.False(RecordId.TryParse("aidyn:who/leader", out _));
+    }
+
+    [Fact]
+    public void TheEnginesNamespaceIsNoPlugins()
+    {
+        Assert.False(RecordId.TryParse("hbht:flag/met", out _, out var why));
+        Assert.Contains("HBHT's own namespace", why, StringComparison.Ordinal);
+        Assert.Contains("the namespace of what HBHT itself defines", Assert.Throws<InvalidDataException>(() => Plugin.Open(_temp.Mod("hbht", "[]"))).Message, StringComparison.Ordinal);
+        Assert.Contains("the namespace of what HBHT itself defines", Assert.Throws<ModEditException>(() => ModProject.Create(_temp.Root, new PluginManifest("hbht", "Mine", "1"))).Message, StringComparison.Ordinal);
     }
 
     private string[] Problems(string json)
@@ -57,15 +68,15 @@ public sealed class ScriptCallRecordTests : IDisposable
     [Fact]
     public void WhatCantBeRunIsRefused()
     {
-        const string call = """{ "op": "script.call", "script": "my:script/talk" }""", farewell = """{ "op": "script.farewell", "entity": "aidyn:who/companion1", "otherwise": "my:script/scene" }""";
+        const string call = """{ "op": "script.call", "script": "my:script/talk" }""";
         Assert.Empty(Problems($"{Script("talk", "Conversation", "Line", """{ "op": "script.end" }""")}, {Script("scene", "Cutscene", "Line", call)}"));
         var wrong = Problems($$"""
-            {{Script("talk", "Conversation", "Menu", call, ", \"links\": [1]")}}, {{Script("scene", "Cutscene", "Line", farewell)}},
+            {{Script("talk", "Conversation", "Menu", call, ", \"links\": [1]")}}, {{Script("calls", "Conversation", "Line", """{ "op": "script.call", "script": "my:script/scene" }""")}}, {{Script("scene", "Cutscene", "Line", call)}},
             {{Script("back", "Backdrop", "Line", call)}},
-            { "id": "my:trigger/t", "on": "game.started", "do": [{ "op": "party.removeMember", "entity": "aidyn:who/companion1" }] }
+            { "id": "my:trigger/t", "on": "game.started", "do": [{ "op": "party.removeMember", "entity": "hbht:who/companion/1" }] }
             """);
         Assert.Contains(wrong, p => p.StartsWith("talk nodes[0].effect", StringComparison.Ordinal) && p.Contains("Only a line runs another script", StringComparison.Ordinal));
-        Assert.Contains(wrong, p => p.StartsWith("scene nodes[0].effect", StringComparison.Ordinal) && p.Contains("is a cut-scene", StringComparison.Ordinal));
+        Assert.Contains(wrong, p => p.StartsWith("calls nodes[0].effect", StringComparison.Ordinal) && p.Contains("A conversation can't run a cut-scene", StringComparison.Ordinal));
         Assert.Contains(wrong, p => p.StartsWith("back nodes[0].effect", StringComparison.Ordinal) && p.Contains("A backdrop can't run a conversation", StringComparison.Ordinal));
         Assert.Contains(wrong, p => p.StartsWith("t do[0]", StringComparison.Ordinal) && p.Contains("name an entity", StringComparison.Ordinal));
         Assert.True(wrong.Count(p => !p.StartsWith("back backdrop", StringComparison.Ordinal)) == 4, string.Join("\n", wrong));
@@ -74,15 +85,15 @@ public sealed class ScriptCallRecordTests : IDisposable
     private PluginSet Band() => _temp.Aidyn(("band.json", """
         [
           { "id": "aidyn:flag/10" }, { "id": "aidyn:flag/11" }, { "id": "aidyn:flag/12" },
-          { "id": "aidyn:entity/0x0201", "name": "Ana", "farewell": "aidyn:script/0x0002", "member": { "joined": "aidyn:flag/10", "left": "aidyn:flag/11", "died": "aidyn:flag/12" } },
+          { "id": "aidyn:entity/0x0201", "name": "Ana", "member": { "joined": "aidyn:flag/10", "left": "aidyn:flag/11", "died": "aidyn:flag/12" } },
           { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation", "nodes": [
-            { "index": 0, "kind": "Line", "effect": { "op": "script.farewell", "entity": "aidyn:who/companion1", "otherwise": "aidyn:script/0x0004" }, "links": [1] },
-            { "index": 1, "kind": "Line", "text": "Well.", "effect": { "op": "script.call", "script": "aidyn:script/0x0004", "about": "aidyn:entity/0x0201" } }] },
+            { "index": 0, "kind": "Line", "effect": { "op": "script.call", "script": "aidyn:script/0x0002", "about": "aidyn:entity/0x0201" }, "links": [1] },
+            { "index": 1, "kind": "Line", "text": "Well.", "effect": { "op": "script.call", "script": "aidyn:script/0x0004", "about": "hbht:who/companion/1" } }] },
           { "id": "aidyn:script/0x0002", "number": 2, "mode": "Conversation", "nodes": [
-            { "index": 0, "kind": "Line", "speaker": "aidyn:who/subject", "text": "Bye.", "effect": { "op": "script.call", "script": "aidyn:script/0x0003" } }] },
+            { "index": 0, "kind": "Line", "speaker": "hbht:who/subject", "text": "Bye.", "effect": { "op": "script.call", "script": "aidyn:script/0x0003" } }] },
           { "id": "aidyn:script/0x0003", "number": 3, "mode": "Conversation", "nodes": [
-            { "index": 0, "kind": "Line", "effect": { "op": "party.removeMember", "entity": "aidyn:who/subject" } }] },
-          { "id": "aidyn:script/0x0004", "number": 4, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line", "speaker": "aidyn:who/subject", "text": "No." }] },
+            { "index": 0, "kind": "Line", "effect": { "op": "party.removeMember", "entity": "hbht:who/subject" } }] },
+          { "id": "aidyn:script/0x0004", "number": 4, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line", "speaker": "hbht:who/subject", "text": "No." }] },
         ]
         """));
 
@@ -91,10 +102,10 @@ public sealed class ScriptCallRecordTests : IDisposable
     {
         var index = QuestIndex.Build(Band());
         static RecordId Id(int n) => RecordId.Hex(RecordTypes.Script, n);
-        Assert.Equal([(RecordId.Hex(RecordTypes.Entity, 0x0201), null)], index.StartersOf(Id(2)).Select(s => (s.By, s.At)));
+        Assert.Equal([(Id(1), (int?)0)], index.StartersOf(Id(2)).Select(s => (s.By, s.At)));
         Assert.Equal([(Id(2), (int?)0)], index.StartersOf(Id(3)).Select(s => (s.By, s.At)));
-        Assert.Equal([(Id(1), (int?)0), (Id(1), 1)], index.StartersOf(Id(4)).Select(s => (s.By, s.At)));
-        // What's run from her farewell takes her out, whom it's about being handed on to it.
+        Assert.Equal([(Id(1), (int?)1)], index.StartersOf(Id(4)).Select(s => (s.By, s.At)));
+        // What's run from the one about her takes her out, whom it's about being handed on to it.
         var leaves = Assert.Single(index.UsesOf(Flag(11)), u => u.Role == FlagRole.MemberRemoved);
         Assert.Equal((Id(3), FlagAccess.Set), (leaves.By, leaves.Access));
     }
@@ -107,15 +118,14 @@ public sealed class ScriptCallRecordTests : IDisposable
         Assert.Empty(ScriptForm.CallersOf(catalog, Id(1)));
         Assert.Equal([Id(1)], ScriptForm.CallersOf(catalog, Id(4)));
         Assert.Equal(RecordId.Hex(RecordTypes.Entity, 0x0201), ScriptForm.AboutOf(catalog, Id(2)));
-        Assert.Equal(RecordId.Hex(RecordTypes.Entity, 0x0201), ScriptForm.AboutOf(catalog, Id(4)));
+        // Whoever has a place isn't known.
+        Assert.Null(ScriptForm.AboutOf(catalog, Id(4)));
 
         var json = catalog.Plugins.GetJson(Id(4))!;
         ScriptGoes Goes(bool isCalled) => Assert.Single(new ScriptGraph(json, isCalled).CardOf("0")!.Exits).Goes;
         Assert.Equal((ScriptGoes.Returns, ScriptGoes.Nowhere), (Goes(true), Goes(false)));
         Assert.Empty(ScriptNotes.Of(new ScriptGraph(json, true), catalog.Plugins));
         Assert.Contains("about no one", Assert.Single(ScriptNotes.Of(new ScriptGraph(json), catalog.Plugins)).Says, StringComparison.Ordinal);
-        // Her conversations have her farewell, which needn't name her.
-        Assert.Contains(EntityTies.Of(catalog, RecordId.Hex(RecordTypes.Entity, 0x0201)).Conversations, c => c.Script == Id(2));
     }
 
     [Fact]

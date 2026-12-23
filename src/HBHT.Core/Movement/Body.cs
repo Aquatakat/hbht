@@ -888,6 +888,8 @@ public sealed class Body
 
         public int Frame => animation.Frame;
 
+        public int State => animation.State;
+
         public bool Entered { get; private set; }
 
         public float Tick(int request)

@@ -404,6 +404,71 @@ public sealed class MapEditsTests(Na10Import fixture)
         NpcObject Npc(RecordId id) => (NpcObject)ChunkRecord.Find(s.Plugins, id)!;
     }
 
+    /// <summary>
+    /// A round is laid out a node at a time, each after the last, and what's done at a node is picked in its form: whose it is goes without saying, and only what those who come can play is offered. A copy of
+    /// someone has their round and its errands.
+    /// </summary>
+    [Fact]
+    public void ARoundIsLaidOutANodeAtATimeWithWhatsDoneThere()
+    {
+        var s = New();
+        var maren = MapEdits.Person(s, new MapSpot(I08, new Vector3(17, -20.7f, 77)), Id("aidyn:entity/0x020E"), Maren(s).Says);
+        var home = MapEdits.With(s.Plugins, maren)[1];
+        var up = MapEdits.GoOn(s, new MapSpot(I08, new Vector3(20, -20.7f, 77)), maren);
+        var top = MapEdits.GoOn(s, new MapSpot(I08, new Vector3(23, -20.7f, 77)), up);
+        Assert.Equal([home, up, top], Round());
+        Assert.Equal([home], Node(top).Next);
+        Assert.Equal([maren, home, up, top], MapEdits.With(s.Plugins, maren));
+        // One laid in after the first goes between it and the next.
+        var between = MapEdits.GoOn(s, new MapSpot(I08, new Vector3(18, -20.7f, 77)), maren);
+        Assert.Equal([home, between, up, top], Round());
+        Assert.Contains("in another", Assert.Throws<ModEditException>(() => MapEdits.GoOn(s, new MapSpot(Id("aidyn:chunk/0/M07"), new Vector3(44, -26, 45)), maren)).Message, StringComparison.Ordinal);
+        Assert.Contains("nobody goes on", Assert.Throws<ModEditException>(() => MapEdits.GoOn(s, new MapSpot(I08, new Vector3(20, -20.7f, 77)),
+            MapEdits.Other(s, new MapSpot(I08, new Vector3(20, -20.7f, 77)), "light"))).Message, StringComparison.Ordinal);
+        IsFine(s);
+
+        var form = new RecordForm(s, top);
+        var errand = form.Part.Field("errand");
+        Assert.Equal(["actor.animate", "actor.face", "actor.hold", "actor.putAway", "flag.clear", "flag.set", "script.wait", "sound.play", "world.regate"],
+            form.KindsFor(form.At(errand)!.Type!.Element!).Select(k => k.Value).Order(StringComparer.Ordinal));
+        var talk = Id("aidyn:request/4");
+        Assert.Contains(talk, form.OfferedFor(errand, "actor.animate")!);
+        Assert.DoesNotContain(Id("aidyn:request/9"), form.OfferedFor(errand, "actor.animate")!);
+        Assert.Null(form.OfferedFor(errand, "actor.hold"));
+        var plays = form.Add(errand, "actor.animate", talk);
+        Assert.Equal([Who.Subject], form.OfferedAt(plays.Field("entity")));
+        Assert.Equal(form.OfferedFor(errand, "actor.animate"), form.OfferedAt(plays.Field("request")));
+        form.Add(errand, "actor.putAway");
+        Assert.Equal([new ScriptOp.ActorAnimate(Who.Subject, talk), new ScriptOp.ActorPutAway(Who.Subject)], Node(top).Errand!);
+        IsFine(s);
+        Assert.Empty(ModNotes.Of(s));
+        Assert.Equal("Wander node with an errand", s.Catalog.Describe(Node(top)));
+
+        // What they've none of, and what they'd come back to without.
+        form.Link(plays.Field("request"), Id("aidyn:request/9"));
+        form.Add(errand, "actor.hold", s.Plugins.All<ItemRecord>(RecordTypes.Item).First(i => i.Model is not null).Id);
+        form.Add(errand, "actor.face");
+        var notes = ModNotes.Of(s).ToDictionary(n => n.Path, n => n.Says);
+        var at = $"objects[{ChunkRecord.KeyOf(top)}].errand";
+        Assert.Equal([$"{at}[0].request", $"{at}[2]", $"{at}[3].mark", $"objects[{ChunkRecord.KeyOf(home)}].errand"], notes.Keys.Order(StringComparer.Ordinal));
+        Assert.Contains("has no Dying", notes[$"{at}[0].request"], StringComparison.Ordinal);
+        Assert.Contains("no hand", notes[$"{at}[2]"], StringComparison.Ordinal);
+        IsFine(s);
+
+        var copy = MapEdits.Paste(s, MapEdits.Copy(s, [maren]), Set(s), At(s, maren) + new Vector3(0, 0, 2));
+        Assert.Equal(5, copy.Count);
+        var copied = copy.Select(i => ChunkRecord.Find(s.Plugins, i)).OfType<WanderNodeObject>().ToList();
+        Assert.Equal(Node(top).Errand!, Assert.Single(copied, n => n.Errand is not null).Errand!);
+        Assert.Empty(copied.SelectMany(n => n.Next).Intersect(Round()));
+
+        WanderNodeObject Node(RecordId id) => (WanderNodeObject)ChunkRecord.Find(s.Plugins, id)!;
+        List<RecordId> Round()
+        {
+            var chunk = s.Plugins.Get<ChunkRecord>(I08);
+            return [.. Errands.Round(chunk, (PartyObject)chunk.Object(maren)!).Select(chunk.ObjectId)];
+        }
+    }
+
     /// <summary>Someone of the game's has no way to face until they're turned: from the one they appear with, as one step that changes nothing else. A copy keeps it.</summary>
     [Fact]
     public void SomeoneTurnedHasAWayToFace()

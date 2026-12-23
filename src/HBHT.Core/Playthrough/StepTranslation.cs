@@ -60,10 +60,9 @@ public static class StepTranslation
         {
             target = place;
         }
-        var choices = Choices(action, model.Plugins, notes);
         var expect = Expect(action, model, game);
         var picks = reach?.Picks(place) == true || PicksOnTheWay(graph, game, target);
-        var step = new PilotStep(target, UseOf(action.Kind), choices, expect)
+        var step = new PilotStep(target, UseOf(action.Kind), action.Choices, expect)
         {
             // A way with no choices of its own may stand for others that take some: the female dryads' fight (0x03FA) is node 7's choice
             // 13 before flag 229 is set, and no choice after.
@@ -108,42 +107,6 @@ public static class StepTranslation
             .OrderBy(o => System.Numerics.Vector3.Distance(o.Position with { Y = 0 }, middle))
             .Select(o => (RecordId?)chunk.ObjectId(o.Index))
             .FirstOrDefault();
-    }
-
-    /// <summary>
-    /// The choices an action takes, as the pages that offer them: each choice's node is found among the links of the script's menus
-    /// and cases, or of those it runs, the first that offers it. One no menu offers is noted and left out.
-    /// </summary>
-    public static IReadOnlyList<ChoiceWanted> Choices(PlayerAction action, PluginSet plugins, List<string> notes)
-    {
-        if (action.Choices.Count == 0)
-            return [];
-        if (action.Script is not { } scriptId || plugins.TryGet<ScriptRecord>(scriptId) is not { } script)
-        {
-            notes.Add($"choices {string.Join(" ", action.Choices)} with no script to offer them");
-            return [];
-        }
-        var scripts = new List<ScriptRecord> { script };
-        for (var i = 0; i < scripts.Count; i++)
-        {
-            scripts.AddRange(scripts[i].Nodes.SelectMany(n => n.Effect switch
-            {
-                ScriptOp.ScriptCall call => [call.Script],
-                ScriptOp.ScriptFarewell asks => new[] { Who.Is(asks.Entity) ? null : plugins.TryGet<EntityRecord>(asks.Entity)?.Farewell, asks.Otherwise }.OfType<RecordId>(),
-                _ => (IEnumerable<RecordId>)[],
-            }).Distinct().Select(plugins.TryGet<ScriptRecord>).OfType<ScriptRecord>().Where(s => !scripts.Exists(k => k.Id == s.Id)).ToList());
-        }
-        var wanted = new List<ChoiceWanted>();
-        foreach (var choice in action.Choices)
-        {
-            var menu = scripts.SelectMany(s => s.Nodes.Where(n => n.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case && (n.Links ?? []).Contains(choice))
-                .Select(n => new ChoiceWanted(s.Id, n.Index, choice))).FirstOrDefault();
-            if (menu is null)
-                notes.Add($"choice {choice}: no menu of {scriptId} offers it");
-            else
-                wanted.Add(menu);
-        }
-        return wanted;
     }
 
     /// <summary>

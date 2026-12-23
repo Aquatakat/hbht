@@ -127,7 +127,7 @@ public sealed class StageDirector : IDisposable
         {
             foreach (var op in StageStart.Read(plugins, all[i])?.Nodes.SelectMany(n => n.Ops) ?? [])
             {
-                if (op switch { ScriptOp.ScriptCall c => c.Script, ScriptOp.TrackStart t => t.Script, ScriptOp.ScriptFarewell f => f.Otherwise, _ => null } is { } other && !all.Contains(other))
+                if (op switch { ScriptOp.ScriptCall c => c.Script, ScriptOp.TrackStart t => t.Script, _ => null } is { } other && !all.Contains(other))
                     all.Add(other);
             }
         }

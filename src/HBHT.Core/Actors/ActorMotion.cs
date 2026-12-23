@@ -82,6 +82,8 @@ public sealed class ActorMotion : IActorMotion
 
     public int Frame => Machine.Clock;
 
+    public int State => Machine.State;
+
     public bool Entered { get; private set; }
 
     /// <summary>

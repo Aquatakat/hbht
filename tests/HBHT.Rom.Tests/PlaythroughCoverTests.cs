@@ -109,14 +109,14 @@ public sealed class PlaythroughCoverTests(Na10Import fixture, ITestOutputHelper 
         // The male dryad (G12/7, 0x03F9) offends only while 226 is clear: "Ardra sent me" (choice 45) sets it, so the fight that sets
         // 3663 can't come after it.
         var male = Ids.MapObject(0, "G12", 7);
-        var ardra = Way(model, male, a => a.Choices.SequenceEqual([45]));
+        var ardra = Way(model, male, a => a.Choices.Select(c => c.Choice).SequenceEqual([45]));
         Assert.True(state.CanDo(ardra), $"{state.Blocker(ardra)}");
         Assert.Contains(new SetFlag(Ids.Flag(226), true), ardra.Effects);
         Assert.Equal([Handle(3663)], LossCheck.Lost(relaxation, state, ardra, live));
 
         // Offending them (choice 10, the song failed) loses nothing the relaxation can tell: their scene at G12/5 makes peace again once
         // the Gorgon's task is done (its way for 229 clears it and sets 226).
-        var offend = Way(model, male, a => a.Choices.SequenceEqual([10]));
+        var offend = Way(model, male, a => a.Choices.Select(c => c.Choice).SequenceEqual([10]));
         Assert.Contains(new SetFlag(Ids.Flag(229), true), offend.Effects);
         Assert.Empty(LossCheck.Lost(relaxation, state, offend, live));
 

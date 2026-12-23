@@ -98,7 +98,7 @@ internal static class TrackRules
                 Runs(call.Script);
             if (node.Effect is ScriptOp.ScriptEnd)
                 continue;
-            foreach (var link in node.Links ?? [])
+            foreach (var link in node.Goes)
                 next.Push((at.Script, link));
         }
         return found;

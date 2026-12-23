@@ -109,6 +109,73 @@ The sample mod has none of this. An npc can be found in a **pose**, which they h
 - **Their model has to have the animation.** Nearly everyone you can fight can die: bandits, companions, monsters. Its town guards and nearly all its townsfolk can't: [make them a fall](#animations), or give a fallen guard the `body` of someone who has one, such as the Human Bandit's (`aidyn:entity/0x021B`). In the editor, **Pose** under the npc's fields offers just what theirs has, and the map shows them in it. `hbht-cli mod check` tells you of a pose that won't show.
 - With `enabled`, they're there once the flag is set and their chunk loads, or at once if whatever sets it runs `world.regate` after. Gate the same person standing by the flag's opposite (`"inverted": true`) to have them alive until then.
 
+### A woman at the well
+
+The sample mod has none of this either. Everyone on a map walks round **wander nodes**: from their home to the node its `next` names, and on from there. A node can have an **errand** too, a list of things that whoever comes there does before they go on ([errands](systems/wanderers.md#errands)). Here a woman carries a bucket up to the well on Gwernia's hill, fills it, and comes back down with it. Call the mod `village_life`, or put your own ID for that all through.
+
+**What she carries and does** is three files of your own: a [model](#models) of a bucket and one of the same bucket full, each with its origin at the top of the handle and the bucket hanging below it, and an [animation](#animations) of her filling it, about four seconds long. `hbht-cli mod model aidyn:actor/0x279C woman.glb` writes her out to animate. Bring them in as `bucket.glb`, `full_bucket.glb` and `fill.glb`. The buckets are items, as what's held in a hand is an item's `model`, though nobody will ever have them in their pack:
+
+```json
+[
+  { "id": "village_life:item/bucket", "name": "Bucket", "icon": "aidyn:image/0x0108", "price": 0, "kind": "Misc", "model": "village_life:scene/bucket" },
+  { "id": "village_life:item/full_bucket", "name": "Full Bucket", "icon": "aidyn:image/0x0108", "price": 0, "kind": "Misc", "model": "village_life:scene/full_bucket" },
+  { "id": "village_life:request/fill", "label": "filling a bucket" },
+  { "id": "village_life:entity/goodwife", "name": "Goodwife", "portrait": "aidyn:image/0x0124", "body": { "actor": "aidyn:actor/0x279C", "radius": 0.5, "scale": 1, "height": 1.7 }, "sounds": { "footsteps": "aidyn:footsteps/2" } },
+  { "id": "village_life:script/goodwife", "label": "Goodwife", "number": 0, "mode": "Conversation", "nodes": [
+    { "index": 0, "kind": "Line", "speaker": "village_life:entity/goodwife", "text": "Up the hill, down the hill. You'd think someone would dig a well at the bottom.", "effect": { "op": "script.end" } } ] },
+  { "patch": "aidyn:actor/0x279C", "states": [
+    { "index": "village_life:fill", "animation": "village_life:animation/fill", "branches": [{ "chance": 100, "state": 0 }] },
+    { "index": 0, "branches": { "$prepend": [{ "request": "village_life:request/fill", "chance": 100, "interrupts": true, "state": "village_life:fill" }] } } ] }
+]
+```
+
+**Her round** is an `npc` with a home, and a node at each corner of the way:
+
+```json
+{ "patch": "aidyn:chunk/0/M07", "objects": [
+  { "type": "npc", "index": "village_life:goodwife", "position": [44, -26.02, 45], "radius": 4, "entity": "village_life:entity/goodwife",
+    "home": "aidyn:mapobject/0/M07/village_life:door", "flags": "Walks", "script": "village_life:script/goodwife" },
+  { "type": "wanderNode", "index": "village_life:door", "position": [44, -26.02, 45], "wanderRadius": 1, "wait": 60, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:up1"],
+    "errand": [
+      { "op": "actor.putAway", "entity": "hbht:who/subject" },
+      { "op": "script.wait", "ticks": 240 },
+      { "op": "actor.hold", "entity": "hbht:who/subject", "item": "village_life:item/bucket" } ] },
+  { "type": "wanderNode", "index": "village_life:up1", "position": [54, -25.29, 42.2], "wanderRadius": 1, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:up2"] },
+  { "type": "wanderNode", "index": "village_life:up2", "position": [58.5, -24.36, 42.2], "wanderRadius": 1, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:up3"] },
+  { "type": "wanderNode", "index": "village_life:up3", "position": [65.5, -21.54, 36.8], "wanderRadius": 1, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:up4"] },
+  { "type": "wanderNode", "index": "village_life:up4", "position": [72.6, -19.78, 36.6], "wanderRadius": 0.5, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:up5"] },
+  { "type": "wanderNode", "index": "village_life:up5", "position": [72.7, -19.46, 41], "wanderRadius": 1, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:beside_well"] },
+  { "type": "wanderNode", "index": "village_life:beside_well", "position": [72.3, -18.97, 46.6], "wanderRadius": 0.4, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:well"] },
+  { "type": "wanderNode", "index": "village_life:well", "position": [74, -18.9, 48.5], "wanderRadius": 1, "flags": "Rotate", "next": ["aidyn:mapobject/0/M07/village_life:down1"],
+    "errand": [
+      { "op": "actor.animate", "entity": "hbht:who/subject", "request": "village_life:request/fill" },
+      { "op": "actor.hold", "entity": "hbht:who/subject", "item": "village_life:item/full_bucket" } ] },
+  { "type": "wanderNode", "index": "village_life:down1", "position": [72.1, -19.47, 41], "wanderRadius": 1, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:down2"] },
+  { "type": "wanderNode", "index": "village_life:down2", "position": [72.6, -19.78, 36.6], "wanderRadius": 0.5, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:down3"] },
+  { "type": "wanderNode", "index": "village_life:down3", "position": [65.3, -21.56, 36.2], "wanderRadius": 1, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:down4"] },
+  { "type": "wanderNode", "index": "village_life:down4", "position": [58.3, -24.32, 41.4], "wanderRadius": 1, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:down5"] },
+  { "type": "wanderNode", "index": "village_life:down5", "position": [53.8, -25.26, 41.5], "wanderRadius": 1, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:door"] }
+] }
+```
+
+- **`next`** is where they go from a node, straight, so every turn of the way needs a node, with a small `wanderRadius` where it's round a wall: they turn as soon as they're that near. A `wait` is in ticks, 60 a second, and counts from the end of the errand. With no `wait` they walk on without stopping.
+- **A `Rotate` node** is turned to and not walked to. Hers is in the middle of the well, so she turns to it from the node beside it, and has her errand once she faces it.
+- **An errand's steps** come one after another: play an animation and see it through (`actor.animate`), take something up or put it away, wait, turn to a mark (`actor.face`), make a sound, set or clear a flag. `hbht:who/subject` is whoever has come. With `"continues": true` an animation is kept up instead, over and over, while they do the rest and wait, which is how a smith goes on hammering.
+- **Have the round come right from home.** Whoever's chunk loads is back at their home node, wherever they had got to. They're found there as its errand leaves them, so hers ends with the empty bucket in her hand. A flag that's set on the round is cleared at home the same way.
+- **She isn't in the way of being talked to.** Talked to in the middle, she turns to the player, and afterward goes back to what she was at from its start.
+- **She has to have a hand.** Most townsfolk's models have nothing that marks it, and what they hold isn't seen. The woman in blue's (`aidyn:actor/0x279C`), the town guards' and those of everyone who fights with a weapon do. `hbht-cli mod check` says so, as it does of an animation their model hasn't got.
+- **Nothing happens far from the player.** People stand still beyond 30 or so from where he is, and go on when he's near.
+
+**In the editor**, put her on the map, and with her picked, right-click and choose *Where they go next…* and click on the ground. That puts a node there and picks it, so the next corner is the same again, and the last leads back home. A node's **Errand** is in its form, and one that has one is marked with a white middle. By command, `hbht-cli mod walk "M07 44,45" "M07 72.3,46.6" --corners` says where the way turns, and each node is `hbht-cli mod place wanderNode "M07 54,42" --after` the one before.
+
+**Something at a time of day** needs no more than a flag that's worked out from it:
+
+```json
+{ "id": "village_life:flag/evening", "label": "Evening or night", "formula": { "kind": "Check", "operation": "Greater", "operand": 2, "check": { "op": "check.world", "value": "PartOfDay" } } }
+```
+
+The parts of the day count from 0: morning, midday, afternoon, evening and night. An npc with `"enabled": { "flag": "village_life:flag/evening" }` is there from six in the evening to six in the morning, and one with `"inverted": true` in that is there the rest of the day. So two npcs with rounds of their own are one person who's at the well by day and by the fire at night. Who's there is looked at as their chunk loads, and again whenever something runs `world.regate`, which an errand's step can: with that on the round of someone nearby, they change over while the player is about, though all at once.
+
 ### A quest: `quest.json`, `maren-talk.json`, `k08.json`
 
 The quest's state is flags. A flag needs a record for anything to name it; one with a `journal` adds that journal entry when it's set. Her bow is a new item, a weapon of the Missile skill.
@@ -127,58 +194,61 @@ In 1.0, Dragon Flames does what Lightning does for 10 Stamina against 3. The pat
 
 ## A companion
 
-Someone who can join is an entity with a `sheet` and a `member`: three flags of yours, set as they join, leave and die, and `kept` to have them come back as they left. **Give them a `farewell`**, the conversation in which they're asked to go. Any recruiting scene written as below then asks them, whoever's mod it's in.
+Someone who can join is an entity with a `sheet` and a `member`: three flags of yours, set as they join, leave and die, and `kept` to have them come back as they left. The party has room for four, so whoever would join a full one has to have someone leave first. That's asked in **one shared script, which every companion's mod adds their own lines to**, and any recruiting scene runs it. No scene has to know who might be in the party.
+
+### The shared script, and a scene that runs it
+
+These are a mod called `camp`'s:
 
 ```jsonc
-{ "id": "band:entity/tam", "name": "Tam", "farewell": "band:script/tam_farewell",
-  "member": { "joined": "band:flag/tam_joined", "left": "band:flag/tam_left", "died": "band:flag/tam_died", "kept": true },
-  /* portrait, body and sheet, as Maren's */ }
+[ // Asks each who's here whether they'd go. It has no one in it: each companion's mod adds theirs.
+  { "id": "camp:script/make_room", "number": 0, "mode": "Conversation", "nodes": [ { "index": 0, "kind": "InTurn", "links": [] } ] },
 
-{ "id": "band:script/tam_farewell", "number": 0, "mode": "Conversation", "nodes": [
-  { "index": 0, "kind": "Menu", "speaker": "aidyn:who/subject", "text": "Shall I make room, {player}?", "links": [1, 3] },
-  { "index": 1, "kind": "Line", "speaker": "aidyn:who/leader", "text": "If you would, Tam.", "links": [2] },
-  { "index": 2, "kind": "Line", "speaker": "aidyn:who/subject", "text": "Until next time, then.",
-    "effect": { "op": "party.removeMember", "entity": "aidyn:who/subject" }, "links": [4] },
-  { "index": 3, "kind": "Line", "speaker": "aidyn:who/leader", "text": "No, stay.", "effect": { "op": "script.end" } },
-  { "index": 4, "kind": "Line", "effect": { "op": "script.end" } } ] }
+  { "id": "camp:script/ivo_joins", "number": 0, "mode": "Cutscene", "entities": ["aidyn:entity/0x023F", "camp:entity/ivo"], "nodes": [
+    { "index": 0, "kind": "Case", "speaker": "camp:entity/ivo", "text": "I'd come along, {player}, if you've room.", "condition": { "op": "check.partySize" }, "links": [1, 3], "setup": [
+      { "op": "actor.spawn", "entity": "camp:entity/ivo", "mark": 2001 }, { "op": "actor.spawn", "entity": "hbht:who/leader", "mark": 2002 },
+      { "op": "actor.spawn", "entity": "hbht:who/companion/1", "mark": 2003 }, { "op": "actor.spawn", "entity": "hbht:who/companion/2", "mark": 2004 },
+      { "op": "actor.spawn", "entity": "hbht:who/companion/3", "mark": 2005 }, { "op": "camera.lookAt", "entity": "camp:entity/ivo" } ] },
+    // Three or fewer, so there's room.
+    { "index": 1, "kind": "Line", "selects": { "min": 0, "max": 3 }, "speaker": "camp:entity/ivo", "text": "Then I'm with you.", "effect": { "op": "party.addMember", "entity": "camp:entity/ivo" }, "links": [2] },
+    { "index": 2, "kind": "Line", "effect": { "op": "script.end" } },
+    // Four, so they're asked, and then it looks again.
+    { "index": 3, "kind": "Line", "selects": { "min": 4 }, "effect": { "op": "script.call", "script": "camp:script/make_room", "about": "camp:entity/ivo" }, "links": [4] },
+    { "index": 4, "kind": "Case", "speaker": "camp:entity/ivo", "text": "What's it to be?", "condition": { "op": "check.partySize" }, "links": [1, 5] },
+    { "index": 5, "kind": "Line", "selects": { "min": 4 }, "speaker": "camp:entity/ivo", "text": "Another time, then.", "effect": { "op": "script.end" } } ] } ]
 ```
 
-`aidyn:who/subject` is whom the script is about, here Tam. A farewell says goodbye and takes them out; one who won't go just says so and ends. **End it with `script.end`**: after a last line without one, a script goes back to its own choices.
-
-### Their recruiting scene
-
-A scene doesn't know who'll be in the party, so it names them by their places: `aidyn:who/leader`, and `aidyn:who/companion1` to `companion3`. Three marks do for everyone, and a place with no one in it is passed over, with all it would have said or done. In a text they're `{player}` and `{companion1}` to `{companion3}`.
-
-```jsonc
-{ "id": "band:script/ivo_joins", "number": 0, "mode": "Cutscene", "entities": ["aidyn:entity/0x023F", "band:entity/ivo"], "nodes": [
-  { "index": 0, "kind": "Line", "speaker": "band:entity/ivo", "text": "I'd come along, {player}, if you've room.", "links": [1], "setup": [
-    { "op": "actor.spawn", "entity": "band:entity/ivo", "mark": 900 }, { "op": "actor.spawn", "entity": "aidyn:who/leader", "mark": 901 },
-    { "op": "actor.spawn", "entity": "aidyn:who/companion1", "mark": 902 }, { "op": "actor.spawn", "entity": "aidyn:who/companion2", "mark": 903 },
-    { "op": "actor.spawn", "entity": "aidyn:who/companion3", "mark": 904 }, { "op": "camera.lookAt", "entity": "band:entity/ivo" } ] },
-  // With no companion 3 there's room.
-  { "index": 1, "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:who/companion3" }, "links": [2, 9] },
-  // Each is asked in turn, until someone has gone.
-  { "index": 2, "kind": "Line", "effect": { "op": "script.farewell", "entity": "aidyn:who/companion1", "otherwise": "band:script/would_stay" }, "links": [3] },
-  { "index": 3, "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:who/companion1" }, "links": [4, 9] },
-  { "index": 4, "kind": "Line", "effect": { "op": "script.farewell", "entity": "aidyn:who/companion2", "otherwise": "band:script/would_stay" }, "links": [5] },
-  { "index": 5, "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:who/companion2" }, "links": [6, 9] },
-  { "index": 6, "kind": "Line", "effect": { "op": "script.farewell", "entity": "aidyn:who/companion3", "otherwise": "band:script/would_stay" }, "links": [7] },
-  { "index": 7, "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:who/companion3" }, "links": [8, 9] },
-  { "index": 8, "kind": "Line", "speaker": "band:entity/ivo", "text": "Another time, then.", "effect": { "op": "script.end" } },
-  { "index": 9, "kind": "Line", "speaker": "band:entity/ivo", "text": "Then I'm with you.", "effect": { "op": "party.addMember", "entity": "band:entity/ivo" }, "links": [10] },
-  { "index": 10, "kind": "Line", "effect": { "op": "script.end" } } ] }
-
-// What someone with no farewell says, one line about whoever it is.
-{ "id": "band:script/would_stay", "number": 0, "mode": "Conversation", "nodes": [
-  { "index": 0, "kind": "Line", "speaker": "aidyn:who/subject", "text": "I'd sooner stay." } ] }
-```
-
-- **Whoever leaves keeps their place** until the scene ends, so companion 2 can still be spoken to as they go, and companion 3 is still companion 3. `check.member` says whether they're still in the party. The new one has no place: name them.
-- **`script.call` runs any script** in the same way, and the talk goes on from there when it's done: `{ "op": "script.call", "script": "band:script/oath", "about": "aidyn:who/companion1" }`. Set a flag in it to say how it went. A shop, training or a battle inside one ends the whole scene.
+- **An `InTurn` goes to each of its links, one after another.** A line with nowhere to go on to comes back to it, and it goes to the next. After the last it goes on to its `then`, or with none it's done, which here is back to the scene.
+- **`script.call` runs a script and goes on when it's done.** `about` is whom it's about, who is `hbht:who/subject` and `{subject}` in it: here, who'd like to join.
+- **A scene names the party by their places**, `hbht:who/leader` and `hbht:who/companion/1` to `/3`, in a text `{player}` and `{companion1}` to `{companion3}`. Three marks do for everyone, and a place with no one in it is passed over, with all it would have said or done. Whoever leaves keeps their place until the scene ends, so they can still be spoken to.
 - **The marks** are `referencePoint`s in the chunk where it's staged, which an npc's or a script object's `script` starts it in. Give each a `mark` that no other in the chunk has, or the first of the two is taken: the base game's go up to 1057, in I08, so from 2001 is safe.
-- **The base game's own companions have no farewell yet**, nor do its own recruiting scenes ask for one, so until they do yours is asked only in a mod's scenes, and Brenna or Rheda in yours says what `otherwise` does.
 
-In the editor, the places are at the top wherever you pick who speaks or who something's about, and **Does…** has *Ask to leave* and *Run a script*. `hbht-cli mod talk band:script/ivo_joins --join aidyn:entity/0x0243,band:entity/tam,aidyn:entity/0x024C --choose 1` plays it as text with a full party. [Scripts](systems/scripts.md#places-in-the-party) has the whole of how they work.
+### A companion's own lines
+
+Tam's mod needs `camp` in its `dependencies`, and adds his lines to the shared script:
+
+```jsonc
+[ { "id": "tam:entity/tam", "name": "Tam",
+    "member": { "joined": "tam:flag/joined", "left": "tam:flag/left", "died": "tam:flag/died", "kept": true },
+    /* portrait, body and sheet, as Maren's */ },
+  { "id": "tam:flag/joined" }, { "id": "tam:flag/left" }, { "id": "tam:flag/died" },
+
+  { "patch": "camp:script/make_room", "nodes": [
+    { "index": 0, "links": { "$append": ["tam:here"] } },
+    { "index": "tam:here", "kind": "If", "condition": { "op": "check.member", "entity": "tam:entity/tam" }, "links": ["tam:asks"] },
+    { "index": "tam:asks", "kind": "Menu", "speaker": "tam:entity/tam", "text": "Shall I make room for {subject}?", "links": ["tam:go", "tam:stay"] },
+    { "index": "tam:go", "kind": "Line", "speaker": "hbht:who/leader", "text": "If you would, Tam.", "links": ["tam:bye"] },
+    { "index": "tam:bye", "kind": "Line", "speaker": "tam:entity/tam", "text": "Until next time, then.", "effect": { "op": "party.removeMember", "entity": "tam:entity/tam" }, "links": ["tam:gone"] },
+    { "index": "tam:gone", "kind": "Line", "effect": { "op": "script.end" } },
+    { "index": "tam:stay", "kind": "Line", "speaker": "hbht:who/leader", "text": "No, stay.", "links": [0] } ] } ]
+```
+
+- **Add to the links with `$append`**, so that another mod's companion is asked as well as yours.
+- **Start with a test** for whether they're in the party. With no second link, it's on to the next where they aren't.
+- **Once they've gone, `script.end`**, so that no one else is asked. **If they stay, go to node 0**: after a menu, a line with nowhere to go goes back to the menu's own choices.
+- One who'd never go needs only a line that says so, and one with no lines here isn't asked and stays. That's so of the base game's own companions until a mod writes theirs, and the base game's own recruiting scenes ask in their own way, about their own.
+
+In the editor, **+ In turn** makes the node, and with it chosen **+ Choice** adds another that it goes to and **+ Test…** before that one says when. In another mod's script those are a patch, as above. The places are at the top wherever you pick who speaks, and **Does…** has *Run a script*. `hbht-cli mod talk camp:script/ivo_joins --join aidyn:entity/0x0243,tam:entity/tam,aidyn:entity/0x024C --choose 1` plays it as text with a full party. [Scripts](systems/scripts.md#in-turn) has the whole of how they work.
 
 ## A cut-scene where things happen at once
 

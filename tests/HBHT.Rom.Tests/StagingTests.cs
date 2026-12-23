@@ -194,9 +194,9 @@ public sealed class StagingTests(Na10Import fixture) : IDisposable
             { "type": "script", "index": "play:stage", "position": [17, -20.7, 77], "radius": 4, "tangible": true, "plays": "play:script/scene", "stage": "aidyn:chunk/0/I08", "marks": 3000, "label": "x" } ] },
         """;
 
-    private (PluginSet Set, StageDirector Director, ScriptRecord Script) Scene(string nodes)
+    private (PluginSet Set, StageDirector Director, ScriptRecord Script) Scene(string nodes, string more = "")
     {
-        var set = fixture.Data.With(_temp, ("play", $$"""[ {{Stage}} { "id": "play:script/scene", "number": 0, "mode": "Cutscene", "entities": ["aidyn:entity/0x023F", "aidyn:entity/0x0243"], "nodes": [ {{nodes}} ] } ]"""));
+        var set = fixture.Data.With(_temp, ("play", $$"""[ {{Stage}} {{more}} { "id": "play:script/scene", "number": 0, "mode": "Cutscene", "entities": ["aidyn:entity/0x023F", "aidyn:entity/0x0243"], "nodes": [ {{nodes}} ] } ]"""));
         Assert.True(set.ValidateHeld(unread: false).IsClean, set.ValidateHeld(unread: false).Describe());
         var script = set.Get<ScriptRecord>(RecordId.Parse("play:script/scene"));
         return (set, Fresh(set, StageStart.Of(PluginCatalog.Build(set), script.Id)[0]), script);
@@ -225,6 +225,56 @@ public sealed class StagingTests(Na10Import fixture) : IDisposable
         Assert.True(other.Span.Choice);
         Assert.Equal(2, other.Frame!.Page!.Choices.Count);
         Assert.Contains("Nothing", Look(director, script.Id, "7").Why, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A line in a later way of an in-turn node, and one that it goes on to after its last, are come to through the ways before, with the menu in one of them gone back out of. So is one in a script
+    /// that the scene calls, where each way asks after someone of the party, who's supposed to be there.
+    /// </summary>
+    [Fact]
+    public void ALineIsComeToThroughWhatGoesInTurn()
+    {
+        var (_, director, script) = Scene("""
+            { "index": 0, "kind": "Line", "links": [1], "setup": [ { "op": "actor.spawn", "entity": "aidyn:entity/0x023F", "mark": 1 }, { "op": "camera.cutTo", "mark": 3 }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" } ] },
+            { "index": 1, "kind": "InTurn", "links": [2, 5, 6], "then": 8 },
+            { "index": 2, "kind": "Menu", "speaker": "aidyn:entity/0x023F", "text": "First?", "links": [3, 4] },
+            { "index": 3, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "Ask again." },
+            { "index": 4, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "Go on.", "links": [1] },
+            { "index": 5, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "Second." },
+            { "index": 6, "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:entity/0x0243" }, "links": [7] },
+            { "index": 7, "kind": "Line", "speaker": "aidyn:entity/0x0243", "text": "Third." },
+            { "index": 8, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "That's all.", "links": [9] },
+            { "index": 9, "kind": "Line", "effect": { "op": "script.call", "script": "play:script/room" }, "links": [10] },
+            { "index": 10, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "After the call.", "effect": { "op": "script.end" } }
+            """, """
+            { "id": "play:script/room", "number": 0, "mode": "Conversation", "nodes": [
+              { "index": 0, "kind": "InTurn", "links": [1, 3] },
+              { "index": 1, "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:entity/0x0243" }, "links": [2] },
+              { "index": 2, "kind": "Line", "speaker": "aidyn:entity/0x0243", "text": "Shall I go?" },
+              { "index": 3, "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:entity/0x023E" }, "links": [4] },
+              { "index": 4, "kind": "Line", "speaker": "aidyn:entity/0x023E", "text": "Or I?" } ] },
+            """);
+        using var _d = director;
+        var room = RecordId.Parse("play:script/room");
+        Assert.Equal([], Shown(script.Id, "5", "Second."));
+        Assert.Equal([], Shown(script.Id, "8", "That's all."));
+        Assert.Equal([], Shown(script.Id, "10", "After the call."));
+        Assert.Equal([(script.Id, 6)], Shown(script.Id, "7", "Third."));
+        // She's there for both that ask, and that's one thing supposed.
+        Assert.Equal([(script.Id, 6)], Shown(room, "2", "Shall I go?"));
+        Assert.Equal([(room, 3)], Shown(room, "4", "Or I?"));
+        using (var fresh = Fresh(director.Given!.Plugins, director.Start!))
+            Assert.Equal([(script.Id, 6)], Look(fresh, room, "2").Film!.Supposed.ToList().Select(s => (s.Script, s.Node)));
+        // What's supposed for a line further on isn't for one before it.
+        Assert.Equal([], Shown(script.Id, "3", "First?"));
+
+        List<(RecordId, int)> Shown(RecordId of, string key, string text)
+        {
+            var look = Look(director, of, key);
+            Assert.Null(look.Why);
+            Assert.Equal(text, look.Frame!.Page!.Line.Text);
+            return [.. look.Film!.SupposedBy(look.Span).Select(s => (s.Script, s.Node))];
+        }
     }
 
     /// <summary>What's missing is noted at the line that asks for it.</summary>

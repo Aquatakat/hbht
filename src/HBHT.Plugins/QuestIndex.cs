@@ -100,6 +100,8 @@ public enum FlagRole
     SecretFound,
     /// <summary>A tripwire that sets a flag.</summary>
     TripwireSets,
+    /// <summary>What whoever comes to a wander node does there (<see cref="WanderNodeObject.Errand"/>). <see cref="FlagUse.By"/> is the node.</summary>
+    Errand,
     /// <summary>A boss's flag, which winning a battle with the entity (<see cref="FlagUse.By"/>) among the enemy list's first four sets.</summary>
     BossFlag,
     /// <summary>A cinematic's done flag, set when it ends or is skipped. <see cref="FlagUse.By"/> is the cinematic.</summary>
@@ -119,8 +121,8 @@ public enum FlagRole
     Lua,
     /// <summary>
     /// Not a use of a flag, but an edge of the graph: from a map object to the script it starts, from a
-    /// trigger to the script or cinematic it starts, from a script to one that it runs or that its RandomLine op takes a
-    /// line from, or from an entity to their farewell (<see cref="ScriptStarter"/>).
+    /// trigger to the script or cinematic it starts, or from a script to one that it runs or that its RandomLine op takes a
+    /// line from (<see cref="ScriptStarter"/>).
     /// Its access is <see cref="FlagAccess.Set"/>.
     /// </summary>
     StartsScript,
@@ -137,7 +139,7 @@ public sealed record FlagUse(RecordId Flag, RecordId By, FlagAccess Access, Flag
 
 /// <summary>
 /// What starts a script: a script object or an npc (<c>aidyn:mapobject/…</c>), a trigger whose <c>script.start</c> names a
-/// script object that plays it, an entity whose farewell it is, or another script, whose op at node <see cref="At"/> runs it or takes a line from it. Or what
+/// script object that plays it, or another script, whose op at node <see cref="At"/> runs it or takes a line from it. Or what
 /// plays a cinematic, which <see cref="Script"/> then is: a trigger's <c>cinematic.play</c>.
 /// </summary>
 public sealed record ScriptStarter(RecordId Script, RecordId By, int? At = null);
@@ -183,30 +185,20 @@ public sealed class QuestIndex
     }
 
     /// <summary>
-    /// Whom each script that's called is about, as far as the records say (<see cref="Who.Subject"/>): whoever a call names, whoever has it for a farewell, and through a call that hands its own
+    /// Whom each script that's called is about, as far as the records say (<see cref="Who.Subject"/>): whoever a call names, and through a call that hands its own
     /// subject on, theirs. One that's called about a place in the party is about whoever has it, which isn't known.
     /// </summary>
     public static IReadOnlyDictionary<RecordId, IReadOnlySet<RecordId>> SubjectsOf(PluginSet plugins)
     {
         var about = new Dictionary<RecordId, HashSet<RecordId>>();
         var handed = new List<(RecordId From, RecordId To)>();
-        foreach (var entity in plugins.All<EntityRecord>(RecordTypes.Entity))
-        {
-            if (entity.Farewell is { } farewell)
-                Add(farewell, entity.Id);
-        }
         foreach (var script in plugins.All<ScriptRecord>(RecordTypes.Script))
         {
             foreach (var node in script.Nodes)
             {
-                var (called, who) = node.Effect switch
-                {
-                    ScriptOp.ScriptCall call => (call.Script, call.About ?? Who.Subject),
-                    ScriptOp.ScriptFarewell { Otherwise: { } otherwise } asks => (otherwise, asks.Entity),
-                    _ => ((RecordId?)null, Who.Subject),
-                };
-                if (called is not { } to)
+                if (node.Effect is not ScriptOp.ScriptCall { Script: var to } call)
                     continue;
+                var who = call.About ?? Who.Subject;
                 if (who == Who.Subject)
                     handed.Add((script.Id, to));
                 else if (!Who.Is(who))
@@ -301,12 +293,6 @@ public sealed class QuestIndex
         foreach (var cinematic in plugins.All<CinematicRecord>(RecordTypes.Cinematic))
             Use(cinematic.Done, cinematic.Id, FlagAccess.Set, FlagRole.CinematicDone);
 
-        foreach (var entity in plugins.All<EntityRecord>(RecordTypes.Entity))
-        {
-            if (entity.Farewell is { } farewell)
-                starters.Add(new ScriptStarter(farewell, entity.Id));
-        }
-
         // Whose flags an op on a member writes: theirs, or where it's whoever a called script is about, those of everyone it's known to be about. Who has a place in the party isn't known.
         IEnumerable<MemberFlags> MembersMeant(RecordId entity, RecordId by) => (entity == Who.Subject ? subjects.GetValueOrDefault(by) ?? new HashSet<RecordId>() : new HashSet<RecordId> { entity })
             .Where(members.ContainsKey).Select(m => members[m]);
@@ -333,12 +319,6 @@ public sealed class QuestIndex
                     break;
                 case ScriptOp.TrackStart { Script: { } beside }:
                     starters.Add(new ScriptStarter(beside, by, at));
-                    break;
-                case ScriptOp.ScriptFarewell asks:
-                    if (asks.Otherwise is { } otherwise)
-                        starters.Add(new ScriptStarter(otherwise, by, at));
-                    if (!Who.Is(asks.Entity) && plugins.TryGet<EntityRecord>(asks.Entity)?.Farewell is { } farewell)
-                        starters.Add(new ScriptStarter(farewell, by, at));
                     break;
                 case ScriptOp.ScriptRandomLine lines:
                     starters.Add(new ScriptStarter(lines.Script, by, at));
@@ -465,6 +445,10 @@ public sealed class QuestIndex
                     }
                     Use(t.Found, voxel, FlagAccess.Read, FlagRole.SecretFound);
                     Use(t.Found, voxel, FlagAccess.Set, FlagRole.SecretFound);
+                    break;
+                case WanderNodeObject { Errand: { } errand }:
+                    foreach (var op in errand)
+                        AddOp(op, voxel, FlagRole.Errand);
                     break;
                 case ScriptObject d:
                     starters.Add(new ScriptStarter(d.Plays, voxel));

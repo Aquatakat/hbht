@@ -352,12 +352,11 @@ public partial class StagePane : Control
             text = "Working out what's changed…";
         else if (_key is { } key && _notes[key].Any())
             (text, colour) = (string.Join(". ", _notes[key]) + ".", ScriptCards.Wrong);
-        else if (_look is { Film: { Supposed.Count: > 0 } film, Span: var span })
+        else if (_look is { Film: { } film, Span: var span } && film.SupposedBy(span) is { Count: > 0 } all)
         {
-            // Those past it don't bear on it.
             var plugins = _director.Given!.Plugins;
-            var supposed = film.Supposed.ToList().Select(s => StageStart.Read(plugins, s.Script)?.NodeAt(s.Node) is { } node && s.Script == _script!.Id ? Supposed(node, s.Value) : null)
-                .Select(s => s ?? "a test in a script that it's run by goes another way").Distinct().ToList();
+            var supposed = all.Select(s => StageStart.Read(plugins, s.Script)?.NodeAt(s.Node) is { } node && s.Script == _script!.Id ? Supposed(node, s.Value) : null)
+                .Select(s => s ?? "a test in another script of the scene goes another way").Distinct().ToList();
             (text, colour) = ($"To come here it's supposed that {string.Join(", and that ", supposed.Take(3))}{(supposed.Count > 3 ? $", and {supposed.Count - 3} more" : "")}.", ScriptCards.Asks);
         }
         else if (_look is { Span.Track: { } track })

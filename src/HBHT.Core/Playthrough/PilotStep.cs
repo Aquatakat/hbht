@@ -85,7 +85,7 @@ public sealed record PilotStep(RecordId MapObject, UseKind How = UseKind.Auto, I
     /// (<see cref="PlayerAction.OtherChoices"/>). The pilot takes, on each of the script's pages, the next choice of the first way it
     /// has kept to that the page offers, so a way the state doesn't take is left for one it does.
     /// </summary>
-    public (RecordId Script, IReadOnlyList<IReadOnlyList<int>> Choices)? Ways { get; init; }
+    public (RecordId Script, IReadOnlyList<IReadOnlyList<ChoiceWanted>> Choices)? Ways { get; init; }
 
     /// <summary>
     /// The choices wanted in story triggers the step's way opens, which play as its consequence where the player stands within their

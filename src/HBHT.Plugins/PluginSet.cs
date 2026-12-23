@@ -70,6 +70,8 @@ public sealed record Plugin(string Directory, PluginManifest Manifest)
         PluginJson.CheckText(text);
         var manifest = JsonSerializer.Deserialize<PluginManifest>(text.Span, PluginJson.Options)
             ?? throw new InvalidDataException("It holds nothing.");
+        if (manifest.Id == RecordId.EngineNamespace)
+            throw new InvalidDataException($"{RecordId.EnginesOwn}.");
         if (!RecordId.TryParse($"{manifest.Id}:flag/0", out _))
             throw new InvalidDataException($"\"{manifest.Id}\" isn't a valid plugin ID ([a-z0-9_]+).");
         if ((manifest.Dependencies ?? []).Concat(manifest.LoadAfter ?? []).Any(id => id is null))

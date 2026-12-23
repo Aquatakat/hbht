@@ -40,7 +40,7 @@ internal sealed partial class ModTool
         if (talker is { Visible: { } gate } && !game.Flags.Holds(gate))
             _out.WriteLine($"(In this game they aren't there to talk to: they are while {gate.Flag} ({NameOf(gate.Flag)}) {(gate.Inverted ? "isn't" : "is")} set.)");
         var host = new Quiet();
-        // One that others run is played as they'd run it: about whom it's said, or whoever's it is.
+        // One that others run is played as they'd run it: about whom it's said, or whom one of them runs it about.
         var isCalled = ScriptForm.CallersOf(Catalog, script).Count > 0;
         var about = args.Get("about") is { } named ? There(named) : isCalled ? ScriptForm.AboutOf(Catalog, script) : null;
         var runner = game.RunScript(record, host, new ScriptStart(talker?.Marks ?? 0, talker?.Id, about, isCalled));
@@ -465,8 +465,11 @@ internal sealed partial class ModTool
         }
         foreach (var mark in StageDiagram.Of(film, span, Plugins, record, node).Marks.Where(m => m.Here.Count > 0))
             _out.WriteLine($"Mark {mark.Mark} is {mark.Object}, at {At(mark.Position)}.");
-        foreach (var supposed in film.Supposed.ToList().Where(s => s.Script == script))
-            _out.WriteLine($"To come here it's supposed that what line {StageDirector.KeyOf(record.NodeAt(supposed.Node)!)} asks, {supposed.Asks.Name}, {(record.NodeAt(supposed.Node)!.Kind == ScriptNodeKind.Case ? $"comes to {supposed.Value}" : supposed.Value == 1 ? "is so" : "isn't so")}.");
+        foreach (var supposed in film.SupposedBy(span))
+        {
+            var asks = Plugins.Get<ScriptRecord>(supposed.Script).NodeAt(supposed.Node)!;
+            _out.WriteLine($"To come here it's supposed that what line {StageDirector.KeyOf(asks)}{(supposed.Script == script ? "" : $" of {supposed.Script}")} asks, {supposed.Asks.Name}, {(asks.Kind == ScriptNodeKind.Case ? $"comes to {supposed.Value}" : supposed.Value == 1 ? "is so" : "isn't so")}.");
+        }
         foreach (var note in StageNote.Of(Plugins, record, start.Stage, span.Marks, director.Films).Where(n => n.Node == node))
             _out.WriteLine($"Wrong: {note.Fault switch { StageFault.NoMark => $"there's no mark {note.Mark} in the chunk", StageFault.NoActor => $"{(note.Who is { } who ? RecordNames.Of(Catalog, who) : "whoever it's for")} hasn't come in", StageFault.NoCamera => "the camera hasn't been put anywhere", _ => note.Says }}.");
     }

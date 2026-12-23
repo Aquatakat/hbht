@@ -32,6 +32,8 @@ public partial class MapSetView
                 Do(Item.SetDown, "Set down on the ground\tF");
             if (hasMod && _picks.Any(p => !MapEdits.IsOwn(Mod, p) && MapEdits.IsMoved(Session!, p)))
                 Do(Item.PutBack, "Put back where it was");
+            if (on.Object is WanderNodeObject or PartyObject { Home: not null })
+                Do(Item.GoOn, "Where they go next…");
             Do(Item.Another, "Make another\tCtrl+D");
             Do(Item.Copy, "Copy\tCtrl+C");
             if (WhyStill() is null)
@@ -92,6 +94,9 @@ public partial class MapSetView
                 break;
             case Item.PutBack:
                 PutBack();
+                break;
+            case Item.GoOn:
+                PutNext();
                 break;
             case Item.Another:
                 MakeAnother();

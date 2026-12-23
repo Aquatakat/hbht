@@ -78,6 +78,15 @@ public sealed class StageFilm
     /// <summary>The conditions that were answered otherwise than the game would have, in order.</summary>
     public Growing<StageStep.Answer> Supposed { get; } = new(4);
 
+    /// <summary>What was supposed by the end of a line. What's supposed for one further on doesn't bear on how it's come to.</summary>
+    public IReadOnlyList<StageStep.Answer> SupposedBy(StageSpan span)
+    {
+        if (Supposed.Count == 0)
+            return [];
+        var come = Events.ToList().Where(e => e.First <= span.Last).Select(e => (e.Script, e.Node)).ToHashSet();
+        return [.. Supposed.ToList().Where(s => come.Contains((s.Script, s.Node)))];
+    }
+
     /// <summary>What was settled on the way: each condition and each choice, in order.</summary>
     public Growing<StageStep> Steps { get; } = new(16);
 

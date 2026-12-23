@@ -835,6 +835,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
             view.ScrollHeld();
         foreach (var view in _actorViews.Values)
             view.ScrollHeld();
+        foreach (var view in _chunks?.Wanderers ?? [])
+            view.ScrollHeld();
         _ringView?.Draw();
         _spellFxView?.Draw();
         _aimView?.Draw();
@@ -925,7 +927,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         foreach (var view in _chunks.Wanderers)
         {
             view.Sync();
-            view.Draw(_world, aim, ownAim, _objectDistance.Bodies);
+            view.Draw(_world, aim, ownAim, _objectDistance.Bodies, Trek.Camera.Position, Trek.Zone.Sky.Colors.Tint);
         }
     }
 

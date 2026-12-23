@@ -54,6 +54,8 @@ public sealed class ActorAnimator : IActorMotion
 
     public int Frame => Motion.Frame;
 
+    public int State => Motion.State;
+
     public bool Entered => Motion.Entered;
 
     /// <summary>The animation the actor is asked for.</summary>
