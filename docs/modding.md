@@ -175,10 +175,55 @@ A scene doesn't know who'll be in the party, so it names them by their places: `
 
 - **Whoever leaves keeps their place** until the scene ends, so companion 2 can still be spoken to as they go, and companion 3 is still companion 3. `check.member` says whether they're still in the party. The new one has no place: name them.
 - **`script.call` runs any script** in the same way, and the talk goes on from there when it's done: `{ "op": "script.call", "script": "band:script/oath", "about": "aidyn:who/companion1" }`. Set a flag in it to say how it went. A shop, training or a battle inside one ends the whole scene.
-- **The marks** are `referencePoint`s in the chunk where it's staged, which an npc's or a script object's `script` starts it in.
+- **The marks** are `referencePoint`s in the chunk where it's staged, which an npc's or a script object's `script` starts it in. Give each a `mark` that no other in the chunk has, or the first of the two is taken: the base game's go up to 1057, in I08, so from 2001 is safe.
 - **The base game's own companions have no farewell yet**, nor do its own recruiting scenes ask for one, so until they do yours is asked only in a mod's scenes, and Brenna or Rheda in yours says what `otherwise` does.
 
 In the editor, the places are at the top wherever you pick who speaks or who something's about, and **Does…** has *Ask to leave* and *Run a script*. `hbht-cli mod talk band:script/ivo_joins --join aidyn:entity/0x0243,band:entity/tam,aidyn:entity/0x024C --choose 1` plays it as text with a full party. [Scripts](systems/scripts.md#places-in-the-party) has the whole of how they work.
+
+## A cut-scene where things happen at once
+
+Lines come one after another. To have something go on whatever line is being read, start a **side track**: nodes of the same script, or another cut-scene, that run beside the talk. Here the camera goes slowly round two who talk, for as long as the player takes, and townsfolk run past behind them.
+
+```jsonc
+[ { "patch": "aidyn:chunk/0/I08", "objects": [
+    { "type": "referencePoint", "index": "road:alaron", "position": [15.8, -20.7, 77], "radius": 1, "mark": 2001, "key": "" },
+    { "type": "referencePoint", "index": "road:brenna", "position": [18.2, -20.7, 77], "radius": 1, "mark": 2002, "key": "" },
+    { "type": "referencePoint", "index": "road:camera", "position": [17, -18.6, 72.4], "radius": 1, "mark": 2003, "key": "" },
+    { "type": "referencePoint", "index": "road:close", "position": [17.6, -18.9, 75.4], "radius": 1, "mark": 2004, "key": "" },
+    { "type": "referencePoint", "index": "road:here", "position": [29, -20.6, 80.5], "radius": 1, "mark": 2005, "key": "" },
+    { "type": "referencePoint", "index": "road:there", "position": [15, -20.7, 82], "radius": 1, "mark": 2006, "key": "" },
+    // It plays as the player walks up.
+    { "type": "script", "index": "road:stage", "position": [17, -20.7, 77], "radius": 4, "tangible": true, "plays": "road:script/talk", "stage": "aidyn:chunk/0/I08", "marks": 0, "label": "The road" } ] },
+
+  { "id": "road:script/talk", "number": 0, "mode": "Cutscene", "entities": ["aidyn:entity/0x023F", "aidyn:entity/0x0243", "aidyn:entity/0x022F"], "nodes": [
+    { "index": 0, "kind": "Line", "speaker": "aidyn:entity/0x0243", "text": "Something's wrong. They're all running for the gate.", "links": [1], "setup": [
+      { "op": "actor.spawn", "entity": "aidyn:entity/0x023F", "mark": 2001 }, { "op": "actor.spawn", "entity": "aidyn:entity/0x0243", "mark": 2002 },
+      { "op": "actor.face", "entity": "aidyn:entity/0x023F", "mark": 2002 }, { "op": "actor.face", "entity": "aidyn:entity/0x0243", "mark": 2001 },
+      { "op": "actor.spawn", "entity": "aidyn:entity/0x022F", "mark": 2005 },
+      { "op": "camera.cutTo", "mark": 2003 }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F", "and": "aidyn:entity/0x0243" },
+      { "op": "track.start", "track": "camera", "node": 10 }, { "op": "track.start", "track": "folk", "node": 20, "loops": true } ] },
+    { "index": 1, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "Then we'd best be there before they shut it.", "links": [2] },
+    { "index": 2, "kind": "Line", "speaker": "aidyn:entity/0x0243", "text": "And if they won't have us in?", "links": [3] },
+    // The cut takes the camera from the track.
+    { "index": 3, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "They will.", "effect": { "op": "script.end" }, "setup": [
+      { "op": "track.stop", "track": "folk" }, { "op": "camera.cutTo", "mark": 2004 }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x023F" } ] },
+
+    // The camera: once round in 40 seconds, on and on.
+    { "index": 10, "kind": "Line", "setup": [ { "op": "camera.goRound", "entity": "aidyn:entity/0x023F", "and": "aidyn:entity/0x0243", "degrees": 360, "ticks": 2400, "loops": true } ] },
+    // The townsfolk: past and back, and over again.
+    { "index": 20, "kind": "Line", "effect": { "op": "actor.runTo", "entity": "aidyn:entity/0x022F", "mark": 2006 }, "links": [21] },
+    { "index": 21, "kind": "Line", "effect": { "op": "actor.runTo", "entity": "aidyn:entity/0x022F", "mark": 2005 } } ] } ]
+```
+
+- **A side track stages, and that's all.** It moves people and the camera, plays animations and sounds, and waits. Whatever is said, asked or changed in the game goes in the talk, as how far a track has got is up to how fast the player reads.
+- **Something three seconds in** is a track that waits first: a node with the effect `{ "op": "script.wait", "ticks": 180 }`, then the one that does it. A second is 60 ticks. A door in a cut-scene is someone to spawn, an entity whose `body` has a door's `actor`, such as `aidyn:actor/0x0CD9`, and `{ "op": "actor.animate", "entity": "road:entity/door", "request": "aidyn:request/2" }` opens it.
+- **Two at the same moment**: give each a track. Where they're to meet, one's node has the setup `{ "op": "track.signal", "signal": "he's there" }` and the effect `{ "op": "track.wait", "signal": "she's there" }`, and the other's the same the other way round.
+- **To hold the talk** until a track is done, end a line on `{ "op": "track.wait", "track": "folk" }`.
+- **Whoever moved someone last has them**, and the camera too. Stop a track to have its people stand.
+- **`camera.goRound`** goes from where the camera is. `distance` and `height` have it come nearer or rise on its way, and fewer `degrees` over the `ticks`, with no `loops`, is one sweep that ends.
+- **Only cut-scenes have these.** In a conversation the world goes on by itself, and the camera is the game's.
+
+In the editor, right-click a line for *Start a side track*. `mod talk` reads the scene as text and says what ran beside it. [Scripts](systems/scripts.md#tracks) has the whole of how they work.
 
 ## Lua
 
