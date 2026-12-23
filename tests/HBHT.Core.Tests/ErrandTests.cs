@@ -167,7 +167,7 @@ public sealed class ErrandTests : IDisposable
     }
 
     [Fact]
-    public void SheAppearsAsHerHomesErrandLeavesHerAndComesRoundRightWhenverHerChunkLoads()
+    public void SheAppearsAsHerHomesErrandLeavesHerAndComesRoundRightWheneverHerChunkLoads()
     {
         var stage = new Stage(_plugins, [.. Round(), Npc()]);
         Assert.Equal(EmptyModel, stage.One.Held);
@@ -267,7 +267,7 @@ public sealed class ErrandTests : IDisposable
     // ---- What gets in the way --------------------------------------------------------------------------------------------
 
     [Fact]
-    public void TalkedToInTheMiddleSheStartsWhatSheWasAtAgainTheWayShewasFacing()
+    public void TalkedToInTheMiddleSheStartsWhatSheWasAtAgainTheWaySheWasFacing()
     {
         var stage = new Stage(_plugins, [.. Round(Sets, Plays(Fill), Holds(Full)), Npc()]);
         stage.Until(() => stage.MotionOf(stage.One).Fills == 1);

@@ -83,6 +83,19 @@ public class AudioKeysTests
     // AudioKeys.PlayEntityKey: a key with no sounds of its own plays the weapon's (AudioKeys.WeaponSound), and with none, nothing,
     // and no later key either.
     [Fact]
+    public void AnErrandsSoundIsHeardFromWhereItsMadeForFiveSecondsAndNotFromAfar()
+    {
+        var (keys, audio) = Make();
+        (keys.Eye, keys.Aim) = (new Vector3(0, 0, 5), Vector3.Zero);
+        keys.Sound(new BodyAudio(), Ouch, new Vector3(0, 0, -500));
+        Assert.False(Heard(audio));
+        keys.Sound(new BodyAudio(), Ouch, Vector3.Zero);
+        Assert.True(Heard(audio));
+        audio.Render(new short[2 * 44100 * 6]);
+        Assert.False(Heard(audio));
+    }
+
+    [Fact]
     public void AKeyWithNoSoundsPlaysTheWeaponsAndWithoutAWeaponNothing()
     {
         var swing = new BodySounds(Kind, [new SoundKey(0, RecordIds.Request(12), []), new SoundKey(0, RecordIds.Request(12), [Step])]);

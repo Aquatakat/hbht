@@ -124,7 +124,7 @@ public sealed partial class ErrandPlayTests : IDisposable
                 Assert.True(_woman.Held == Full || IsBy(44, 45));
                 return _woman.Held is null;
             });
-            // Indoors, or as good as, for the errand's four seconds.
+            // With empty hands at her door for the four seconds its errand waits.
             Assert.InRange(Until(trek, () => _woman.Held == Bucket), 238, 243);
         }
     }
