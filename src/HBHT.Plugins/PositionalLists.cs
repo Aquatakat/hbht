@@ -76,11 +76,12 @@ public static partial class PositionalLists
     internal static List<KeyRef> Refs(JsonObject json, Type type)
     {
         var refs = new List<KeyRef>();
-        Walk(json, type, "", refs);
+        Walk(json, type, "", refs, null);
         return refs;
     }
 
-    private static void Walk(JsonObject json, Type type, string prefix, List<KeyRef> refs)
+    /// <param name="of">The list that it's an element of, or null for none.</param>
+    private static void Walk(JsonObject json, Type type, string prefix, List<KeyRef> refs, RecordSchema.KeyedList? of)
     {
         type = RecordSchema.Concrete(type, json);
         foreach (var (field, value) in json)
@@ -90,8 +91,8 @@ public static partial class PositionalLists
             var path = prefix + field;
             if (property.KeyOf is { } list)
             {
-                // The list's own key field, in one of its elements.
-                var own = prefix.StartsWith(list + "[", StringComparison.Ordinal) && prefix.IndexOf('.', StringComparison.Ordinal) == prefix.Length - 1;
+                // The list's own key field, in one of its elements, rather than another field that names one, such as a node's then.
+                var own = of?.Keys[0] == field && prefix.StartsWith(list + "[", StringComparison.Ordinal) && prefix.IndexOf('.', StringComparison.Ordinal) == prefix.Length - 1;
                 if (value is JsonArray keys)
                 {
                     for (var i = 0; i < keys.Count; i++)
@@ -107,7 +108,7 @@ public static partial class PositionalLists
                 for (var i = 0; i < elements.Count; i++)
                 {
                     if (elements[i] is JsonObject o)
-                        Walk(o, elementType, $"{path}[{property.Keyed?.KeyOf(o) ?? i.ToString(System.Globalization.CultureInfo.InvariantCulture)}].", refs);
+                        Walk(o, elementType, $"{path}[{property.Keyed?.KeyOf(o) ?? i.ToString(System.Globalization.CultureInfo.InvariantCulture)}].", refs, property.Keyed);
                 }
             }
             else if (value is JsonObject nested && RecordSchema.DictionaryTypes(Nullable.GetUnderlyingType(property.Type) ?? property.Type) is { } map)
@@ -115,12 +116,12 @@ public static partial class PositionalLists
                 foreach (var (key, item) in nested)
                 {
                     if (item is JsonObject o)
-                        Walk(o, map.Value, $"{path}.{key}.", refs);
+                        Walk(o, map.Value, $"{path}.{key}.", refs, null);
                 }
             }
             else if (value is JsonObject o)
             {
-                Walk(o, Nullable.GetUnderlyingType(property.Type) ?? property.Type, path + ".", refs);
+                Walk(o, Nullable.GetUnderlyingType(property.Type) ?? property.Type, path + ".", refs, null);
             }
         }
     }

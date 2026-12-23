@@ -45,9 +45,6 @@ public sealed record EntityTies(RecordId? Shop, IReadOnlyList<Conversation> Conv
                     own.Add(script);
             }
         }
-        // Their farewell has them by whom it's about, so it needn't name them.
-        if (plugins.PeekString(entity, "farewell") is { } asked && RecordId.TryParse(asked, out var farewell) && !own.Contains(farewell) && !others.Exists(o => o.Script == farewell))
-            others.Add((farewell, false, false));
         // What they only speak in is a cut-scene or someone else's conversation.
         return new EntityTies(plugins.ShopOf(entity)?.Id,
         [

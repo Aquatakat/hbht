@@ -27,10 +27,6 @@ namespace HBHT.Plugins.Records;
 /// mod's sheetless trainer. The base plugin sets it on none: 1.0's slip that had Fyrsil teach as STUG02 isn't kept. Null for one
 /// with a sheet, which teaches from its own, and for one that teaches nothing.
 /// </param>
-/// <param name="Farewell">
-/// The conversation in which they're asked to leave the party, which a script that needs room for someone runs (<see cref="ScriptOp.ScriptFarewell"/>). They're
-/// <c>hbht:who/subject</c> in it, and it has them leave, or stay.
-/// </param>
 public sealed record EntityRecord(
     RecordId Id,
     string Name,
@@ -42,8 +38,7 @@ public sealed record EntityRecord(
     MemberFlags? Member = null,
     EntityCombat? Combat = null,
     bool TrainsFree = false,
-    [property: RefersTo(RecordTypes.Entity)] RecordId? TrainsAs = null,
-    [property: RefersTo(RecordTypes.Script)] RecordId? Farewell = null)
+    [property: RefersTo(RecordTypes.Entity)] RecordId? TrainsAs = null)
 {
     /// <summary>
     /// The perception of one from the original's dialogue entity table, which the importer gives those entities, and of a wanderer whose

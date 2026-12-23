@@ -222,7 +222,7 @@ public sealed class ScriptCallTests
             Line(0, "", 1, new ScriptOp.ActorSpawn(Who.Companion2, 1), new ScriptOp.ActorWalkTo(Who.Companion2, 2)),
             Says(1, Who.Companion2, "Not said.", 2, new ScriptOp.FlagSet(Flag(5))),
             Line(2, "Nor of {companion3}.", 3, new ScriptOp.ScriptCall(Other, Who.Companion3)),
-            Line(3, "", 4, new ScriptOp.ScriptFarewell(Who.Companion2, Other)),
+            Line(3, "", 4),
             Parts(ScriptNodeKind.Menu, 4, "Who goes?", [5, 6, 7]), Says(5, Who.Companion1, "Me.", null, End), Says(6, Who.Companion2, "Me too.", null, End), Line(7, "{companion3}?", null, End));
         Has(Other, ScriptMode.Conversation, Line(0, "In.", null));
         Assert.Equal(["Who goes? [Me.]", "Ended"], Rest(Started()));
@@ -239,46 +239,6 @@ public sealed class ScriptCallTests
         Has(Main, ScriptMode.Conversation, Parts(ScriptNodeKind.Case, 0, "How many?", [1, 2], new ScriptOp.CheckPartySize()), Says(1, Who.Companion2, "Three.", null, End) with { Selects = alone },
             Says(2, Who.Companion1, "Two.", null, End) with { Selects = alone });
         Assert.Equal(["How many?", "Two.", "Ended"], Rest(Started()));
-    }
-
-    // ---- Farewells ----------------------------------------------------------------------------------------------------------
-
-    private void AsksEach(RecordId? otherwise = null)
-    {
-        Has(Main, ScriptMode.Cutscene, Line(0, "", 1, new ScriptOp.ScriptFarewell(Who.Companion1, otherwise)), Parts(ScriptNodeKind.If, 1, "", [2, 9], new ScriptOp.CheckMember(Who.Companion1)),
-            Line(2, "", 3, new ScriptOp.ScriptFarewell(Who.Companion2, otherwise)), Parts(ScriptNodeKind.If, 3, "", [4, 9], new ScriptOp.CheckMember(Who.Companion2)), Line(4, "No room.", null, End),
-            Line(9, "Then there's room.", 10, new ScriptOp.PartyAddMember(Maren)), Line(10, "", null, End));
-    }
-
-    [Fact]
-    public void EachIsAskedByTheirOwnFarewellUntilSomeoneGoes()
-    {
-        Party(Alaron, Ana, Bo, Cy);
-        Has(Other, ScriptMode.Conversation, Says(0, Who.Subject, "I'd rather not.", null));
-        Has(Third, ScriptMode.Conversation, Parts(ScriptNodeKind.Menu, 0, "Shall I, {subject}, go?", [1, 2]) with { Speaker = Who.Subject }, Line(1, "Yes.", 3, new ScriptOp.PartyRemoveMember(Who.Subject)), Line(2, "No.", null, End), Line(3, "", null, End));
-        (_world.Farewells[Ana], _world.Farewells[Bo]) = (Other, Third);
-        AsksEach();
-        var runner = Started();
-        Assert.Equal(Ana, runner.Page!.Line.Speaker);
-        runner.Continue();
-        Assert.Equal(Bo, runner.Page!.Line.Speaker);
-        Assert.Equal(["Shall I, Bo, go? [Yes.] [No.]", "Then there's room.", "Ended"], Rest(runner));
-        Assert.DoesNotContain(Bo, _world.Members);
-    }
-
-    [Fact]
-    public void WithNoFarewellTheScenesOwnIsRunAboutThemOrNothing()
-    {
-        Party(Alaron, Ana, Bo);
-        Has(Other, ScriptMode.Conversation, Says(0, Who.Subject, "{subject} nods.", null));
-        AsksEach(Other);
-        Assert.Equal(["Ana nods.", "Bo nods.", "No room.", "Ended"], Rest(Started()));
-        AsksEach();
-        Assert.Equal(["No room.", "Ended"], Rest(Started()));
-        // Someone who isn't in the party isn't asked.
-        _world.Farewells[Maren] = Other;
-        Has(Main, ScriptMode.Conversation, Line(0, "", 1, new ScriptOp.ScriptFarewell(Maren)), Line(1, "Not here.", null, End));
-        Assert.Equal(["Not here.", "Ended"], Rest(Started()));
     }
 
     [Fact]

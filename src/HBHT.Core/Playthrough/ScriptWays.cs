@@ -631,6 +631,12 @@ public sealed class ScriptWays
                     h.Add(frame.Script.Id.GetHashCode());
                 if (frame.Calling is { } calling)
                     h.Add(calling + 200_000);
+                // How far each in-turn node has got.
+                foreach (var (node, gone) in frame.Back.Where(b => frame.Script.NodeAt(b.Node)?.Kind == ScriptNodeKind.InTurn))
+                {
+                    h.Add(node + 300_000);
+                    h.Add(gone);
+                }
                 if (script!.Mode is ScriptMode.Backdrop or ScriptMode.Help)
                     continue;
                 for (var i = 0; i < frame.Script.Positions; i++)

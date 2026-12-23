@@ -127,58 +127,61 @@ In 1.0, Dragon Flames does what Lightning does for 10 Stamina against 3. The pat
 
 ## A companion
 
-Someone who can join is an entity with a `sheet` and a `member`: three flags of yours, set as they join, leave and die, and `kept` to have them come back as they left. **Give them a `farewell`**, the conversation in which they're asked to go. Any recruiting scene written as below then asks them, whoever's mod it's in.
+Someone who can join is an entity with a `sheet` and a `member`: three flags of yours, set as they join, leave and die, and `kept` to have them come back as they left. The party has room for four, so whoever would join a full one has to have someone leave first. That's asked in **one shared script, which every companion's mod adds their own lines to**, and any recruiting scene runs it. No scene has to know who might be in the party.
+
+### The shared script, and a scene that runs it
+
+These are a mod called `camp`'s:
 
 ```jsonc
-{ "id": "band:entity/tam", "name": "Tam", "farewell": "band:script/tam_farewell",
-  "member": { "joined": "band:flag/tam_joined", "left": "band:flag/tam_left", "died": "band:flag/tam_died", "kept": true },
-  /* portrait, body and sheet, as Maren's */ }
+[ // Asks each who's here whether they'd go. It has no one in it: each companion's mod adds theirs.
+  { "id": "camp:script/make_room", "number": 0, "mode": "Conversation", "nodes": [ { "index": 0, "kind": "InTurn", "links": [] } ] },
 
-{ "id": "band:script/tam_farewell", "number": 0, "mode": "Conversation", "nodes": [
-  { "index": 0, "kind": "Menu", "speaker": "hbht:who/subject", "text": "Shall I make room, {player}?", "links": [1, 3] },
-  { "index": 1, "kind": "Line", "speaker": "hbht:who/leader", "text": "If you would, Tam.", "links": [2] },
-  { "index": 2, "kind": "Line", "speaker": "hbht:who/subject", "text": "Until next time, then.",
-    "effect": { "op": "party.removeMember", "entity": "hbht:who/subject" }, "links": [4] },
-  { "index": 3, "kind": "Line", "speaker": "hbht:who/leader", "text": "No, stay.", "effect": { "op": "script.end" } },
-  { "index": 4, "kind": "Line", "effect": { "op": "script.end" } } ] }
+  { "id": "camp:script/ivo_joins", "number": 0, "mode": "Cutscene", "entities": ["aidyn:entity/0x023F", "camp:entity/ivo"], "nodes": [
+    { "index": 0, "kind": "Case", "speaker": "camp:entity/ivo", "text": "I'd come along, {player}, if you've room.", "condition": { "op": "check.partySize" }, "links": [1, 3], "setup": [
+      { "op": "actor.spawn", "entity": "camp:entity/ivo", "mark": 2001 }, { "op": "actor.spawn", "entity": "hbht:who/leader", "mark": 2002 },
+      { "op": "actor.spawn", "entity": "hbht:who/companion/1", "mark": 2003 }, { "op": "actor.spawn", "entity": "hbht:who/companion/2", "mark": 2004 },
+      { "op": "actor.spawn", "entity": "hbht:who/companion/3", "mark": 2005 }, { "op": "camera.lookAt", "entity": "camp:entity/ivo" } ] },
+    // Three or fewer, so there's room.
+    { "index": 1, "kind": "Line", "selects": { "min": 0, "max": 3 }, "speaker": "camp:entity/ivo", "text": "Then I'm with you.", "effect": { "op": "party.addMember", "entity": "camp:entity/ivo" }, "links": [2] },
+    { "index": 2, "kind": "Line", "effect": { "op": "script.end" } },
+    // Four, so they're asked, and then it looks again.
+    { "index": 3, "kind": "Line", "selects": { "min": 4 }, "effect": { "op": "script.call", "script": "camp:script/make_room", "about": "camp:entity/ivo" }, "links": [4] },
+    { "index": 4, "kind": "Case", "speaker": "camp:entity/ivo", "text": "What's it to be?", "condition": { "op": "check.partySize" }, "links": [1, 5] },
+    { "index": 5, "kind": "Line", "selects": { "min": 4 }, "speaker": "camp:entity/ivo", "text": "Another time, then.", "effect": { "op": "script.end" } } ] } ]
 ```
 
-`hbht:who/subject` is whom the script is about, here Tam. A farewell says goodbye and takes them out; one who won't go just says so and ends. **End it with `script.end`**: after a last line without one, a script goes back to its own choices.
-
-### Their recruiting scene
-
-A scene doesn't know who'll be in the party, so it names them by their places: `hbht:who/leader`, and `hbht:who/companion/1` to `companion3`. Three marks do for everyone, and a place with no one in it is passed over, with all it would have said or done. In a text they're `{player}` and `{companion1}` to `{companion3}`.
-
-```jsonc
-{ "id": "band:script/ivo_joins", "number": 0, "mode": "Cutscene", "entities": ["aidyn:entity/0x023F", "band:entity/ivo"], "nodes": [
-  { "index": 0, "kind": "Line", "speaker": "band:entity/ivo", "text": "I'd come along, {player}, if you've room.", "links": [1], "setup": [
-    { "op": "actor.spawn", "entity": "band:entity/ivo", "mark": 900 }, { "op": "actor.spawn", "entity": "hbht:who/leader", "mark": 901 },
-    { "op": "actor.spawn", "entity": "hbht:who/companion/1", "mark": 902 }, { "op": "actor.spawn", "entity": "hbht:who/companion/2", "mark": 903 },
-    { "op": "actor.spawn", "entity": "hbht:who/companion/3", "mark": 904 }, { "op": "camera.lookAt", "entity": "band:entity/ivo" } ] },
-  // With no companion 3 there's room.
-  { "index": 1, "kind": "If", "condition": { "op": "check.member", "entity": "hbht:who/companion/3" }, "links": [2, 9] },
-  // Each is asked in turn, until someone has gone.
-  { "index": 2, "kind": "Line", "effect": { "op": "script.farewell", "entity": "hbht:who/companion/1", "otherwise": "band:script/would_stay" }, "links": [3] },
-  { "index": 3, "kind": "If", "condition": { "op": "check.member", "entity": "hbht:who/companion/1" }, "links": [4, 9] },
-  { "index": 4, "kind": "Line", "effect": { "op": "script.farewell", "entity": "hbht:who/companion/2", "otherwise": "band:script/would_stay" }, "links": [5] },
-  { "index": 5, "kind": "If", "condition": { "op": "check.member", "entity": "hbht:who/companion/2" }, "links": [6, 9] },
-  { "index": 6, "kind": "Line", "effect": { "op": "script.farewell", "entity": "hbht:who/companion/3", "otherwise": "band:script/would_stay" }, "links": [7] },
-  { "index": 7, "kind": "If", "condition": { "op": "check.member", "entity": "hbht:who/companion/3" }, "links": [8, 9] },
-  { "index": 8, "kind": "Line", "speaker": "band:entity/ivo", "text": "Another time, then.", "effect": { "op": "script.end" } },
-  { "index": 9, "kind": "Line", "speaker": "band:entity/ivo", "text": "Then I'm with you.", "effect": { "op": "party.addMember", "entity": "band:entity/ivo" }, "links": [10] },
-  { "index": 10, "kind": "Line", "effect": { "op": "script.end" } } ] }
-
-// What someone with no farewell says, one line about whoever it is.
-{ "id": "band:script/would_stay", "number": 0, "mode": "Conversation", "nodes": [
-  { "index": 0, "kind": "Line", "speaker": "hbht:who/subject", "text": "I'd sooner stay." } ] }
-```
-
-- **Whoever leaves keeps their place** until the scene ends, so companion 2 can still be spoken to as they go, and companion 3 is still companion 3. `check.member` says whether they're still in the party. The new one has no place: name them.
-- **`script.call` runs any script** in the same way, and the talk goes on from there when it's done: `{ "op": "script.call", "script": "band:script/oath", "about": "hbht:who/companion/1" }`. Set a flag in it to say how it went. A shop, training or a battle inside one ends the whole scene.
+- **An `InTurn` goes to each of its links, one after another.** A line with nowhere to go on to comes back to it, and it goes to the next. After the last it goes on to its `then`, or with none it's done, which here is back to the scene.
+- **`script.call` runs a script and goes on when it's done.** `about` is whom it's about, who is `hbht:who/subject` and `{subject}` in it: here, who'd like to join.
+- **A scene names the party by their places**, `hbht:who/leader` and `hbht:who/companion/1` to `/3`, in a text `{player}` and `{companion1}` to `{companion3}`. Three marks do for everyone, and a place with no one in it is passed over, with all it would have said or done. Whoever leaves keeps their place until the scene ends, so they can still be spoken to.
 - **The marks** are `referencePoint`s in the chunk where it's staged, which an npc's or a script object's `script` starts it in. Give each a `mark` that no other in the chunk has, or the first of the two is taken: the base game's go up to 1057, in I08, so from 2001 is safe.
-- **The base game's own companions have no farewell yet**, nor do its own recruiting scenes ask for one, so until they do yours is asked only in a mod's scenes, and Brenna or Rheda in yours says what `otherwise` does.
 
-In the editor, the places are at the top wherever you pick who speaks or who something's about, and **Does…** has *Ask to leave* and *Run a script*. `hbht-cli mod talk band:script/ivo_joins --join aidyn:entity/0x0243,band:entity/tam,aidyn:entity/0x024C --choose 1` plays it as text with a full party. [Scripts](systems/scripts.md#places-in-the-party) has the whole of how they work.
+### A companion's own lines
+
+Tam's mod needs `camp` in its `dependencies`, and adds his lines to the shared script:
+
+```jsonc
+[ { "id": "tam:entity/tam", "name": "Tam",
+    "member": { "joined": "tam:flag/joined", "left": "tam:flag/left", "died": "tam:flag/died", "kept": true },
+    /* portrait, body and sheet, as Maren's */ },
+  { "id": "tam:flag/joined" }, { "id": "tam:flag/left" }, { "id": "tam:flag/died" },
+
+  { "patch": "camp:script/make_room", "nodes": [
+    { "index": 0, "links": { "$append": ["tam:here"] } },
+    { "index": "tam:here", "kind": "If", "condition": { "op": "check.member", "entity": "tam:entity/tam" }, "links": ["tam:asks"] },
+    { "index": "tam:asks", "kind": "Menu", "speaker": "tam:entity/tam", "text": "Shall I make room for {subject}?", "links": ["tam:go", "tam:stay"] },
+    { "index": "tam:go", "kind": "Line", "speaker": "hbht:who/leader", "text": "If you would, Tam.", "links": ["tam:bye"] },
+    { "index": "tam:bye", "kind": "Line", "speaker": "tam:entity/tam", "text": "Until next time, then.", "effect": { "op": "party.removeMember", "entity": "tam:entity/tam" }, "links": ["tam:gone"] },
+    { "index": "tam:gone", "kind": "Line", "effect": { "op": "script.end" } },
+    { "index": "tam:stay", "kind": "Line", "speaker": "hbht:who/leader", "text": "No, stay.", "links": [0] } ] } ]
+```
+
+- **Add to the links with `$append`**, so that another mod's companion is asked as well as yours.
+- **Start with a test** for whether they're in the party. With no second link, it's on to the next where they aren't.
+- **Once they've gone, `script.end`**, so that no one else is asked. **If they stay, go to node 0**: after a menu, a line with nowhere to go goes back to the menu's own choices.
+- One who'd never go needs only a line that says so, and one with no lines here isn't asked and stays. That's so of the base game's own companions until a mod writes theirs, and the base game's own recruiting scenes ask in their own way, about their own.
+
+In the editor, **+ In turn** makes the node, and with it chosen **+ Choice** adds another that it goes to and **+ Test…** before that one says when. In another mod's script those are a patch, as above. The places are at the top wherever you pick who speaks, and **Does…** has *Run a script*. `hbht-cli mod talk camp:script/ivo_joins --join aidyn:entity/0x0243,tam:entity/tam,aidyn:entity/0x024C --choose 1` plays it as text with a full party. [Scripts](systems/scripts.md#in-turn) has the whole of how they work.
 
 ## A cut-scene where things happen at once
 

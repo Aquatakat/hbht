@@ -11,13 +11,14 @@ using HBHT.Plugins.Records;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// A mod's recruiting scene over NA 1.0's import (docs/modding.md#a-companion): Ivo would join, and the party's full, with Tam, another companion the base game hasn't, in it. The scene names no one but
-/// Ivo: the rest are by their places, and each is asked by their own farewell.
+/// A mod's recruiting scene over NA 1.0's import (docs/modding.md#a-companion), in three plugins: camp has the scene, in which Ivo would join, and the shared script it runs in a full party, which asks
+/// each who's there to leave, in turn, and names no one. Tam's mod and Lil's each add theirs to it, and neither knows of the other.
 /// </summary>
-public sealed class RecruitingSceneTests(Na10Import fixture, ITestOutputHelper output) : IDisposable
+public sealed class RecruitingSceneTests(Na10Import fixture, CommandPlugins plugins, ITestOutputHelper output) : IClassFixture<CommandPlugins>, IDisposable
 {
-    private static readonly RecordId Tam = RecordId.Parse("band:entity/tam"), Ivo = RecordId.Parse("band:entity/ivo"), Scene = RecordId.Parse("band:script/ivo_joins");
-    private static readonly RecordId First = Entity(0x0243), Last = Entity(0x024C);
+    private static readonly RecordId Tam = RecordId.Parse("tam:entity/tam"), Lil = RecordId.Parse("lil:entity/lil"), Ivo = RecordId.Parse("camp:entity/ivo"), Scene = RecordId.Parse("camp:script/ivo_joins"),
+        Room = RecordId.Parse("camp:script/make_room");
+    private static readonly RecordId Brenna = Entity(0x0243), Other = Entity(0x024C);
 
     /// <summary>Where it's staged: a script object of the import's in I08, with reference points beside it.</summary>
     private static readonly RecordId Stage = RecordId.Parse("aidyn:chunk/0/I08");
@@ -29,67 +30,74 @@ public sealed class RecruitingSceneTests(Na10Import fixture, ITestOutputHelper o
     /// <summary>The first five reference points of the stage: the companions', Ivo's and the leader's.</summary>
     private int[] Marks => [.. fixture.Data.Chunk(Stage).Objects.OfType<ReferencePointObject>().Select(p => p.Mark).OfType<int>().Distinct().Take(5)];
 
-    /// <summary>A companion of the mod's, who looks and fights as one of the base game's does.</summary>
-    private JsonObject Companion(string key, string name, RecordId like)
+    /// <summary>A companion of a mod's, who looks and fights as one of the base game's does.</summary>
+    private string Companion(string mod, string key, string name, RecordId like)
     {
         var record = (JsonObject)fixture.Data.Set.GetJson(like)!.DeepClone();
-        (record["id"], record["name"]) = ($"band:entity/{key}", name);
-        record["member"] = new JsonObject { ["joined"] = $"band:flag/{key}_joined", ["left"] = $"band:flag/{key}_left", ["died"] = $"band:flag/{key}_died" };
-        return record;
+        (record["id"], record["name"]) = ($"{mod}:entity/{key}", name);
+        record["member"] = new JsonObject { ["joined"] = $"{mod}:flag/joined", ["left"] = $"{mod}:flag/left", ["died"] = $"{mod}:flag/died" };
+        return $$"""{{record.ToJsonString()}}, { "id": "{{mod}}:flag/joined" }, { "id": "{{mod}}:flag/left" }, { "id": "{{mod}}:flag/died" }""";
     }
 
-    private string Band()
+    private string Camp()
     {
-        var (tam, ivo) = (Companion("tam", "Tam", Entity(0x024D)), Companion("ivo", "Ivo", Entity(0x0239)));
-        tam["farewell"] = "band:script/tam_farewell";
         var marks = Marks;
-        var flags = string.Concat(new[] { "tam", "ivo" }.SelectMany(k => new[] { "joined", "left", "died" }.Select(f => $$"""{ "id": "band:flag/{{k}}_{{f}}" }, """)));
         return $$"""
             [
-              {{tam.ToJsonString()}}, {{ivo.ToJsonString()}}, {{flags}}
-              { "id": "band:script/tam_farewell", "number": 0, "mode": "Conversation", "nodes": [
-                { "index": 0, "kind": "Menu", "speaker": "hbht:who/subject", "text": "Shall I make room, {player}?", "links": [1, 2] },
-                { "index": 1, "kind": "Line", "speaker": "hbht:who/leader", "text": "If you would, {subject}.", "links": [3] },
-                { "index": 2, "kind": "Line", "speaker": "hbht:who/leader", "text": "No, stay.", "effect": { "op": "script.end" } },
-                { "index": 3, "kind": "Line", "speaker": "hbht:who/subject", "text": "Farewell, then.", "effect": { "op": "party.removeMember", "entity": "hbht:who/subject" }, "links": [4] },
-                { "index": 4, "kind": "Line", "effect": { "op": "script.end" } } ] },
-              { "id": "band:script/no_farewell", "number": 0, "mode": "Conversation", "nodes": [
-                { "index": 0, "kind": "Line", "speaker": "hbht:who/subject", "text": "I'd sooner stay." } ] },
-              { "id": "band:script/ivo_joins", "number": 0, "mode": "Cutscene", "entities": ["aidyn:entity/0x023F", "band:entity/ivo"], "nodes": [
-                { "index": 0, "kind": "Line", "speaker": "band:entity/ivo", "text": "I'd come along, {player}, if there's room.", "links": [1], "setup": [
-                  { "op": "actor.spawn", "entity": "hbht:who/leader", "mark": {{marks[4]}} }, { "op": "actor.spawn", "entity": "band:entity/ivo", "mark": {{marks[3]}} },
+              {{Companion("camp", "ivo", "Ivo", Entity(0x0239))}},
+              { "id": "camp:script/make_room", "number": 0, "mode": "Conversation", "nodes": [ { "index": 0, "kind": "InTurn", "links": [] } ] },
+              { "id": "camp:script/ivo_joins", "number": 0, "mode": "Cutscene", "entities": ["aidyn:entity/0x023F", "camp:entity/ivo"], "nodes": [
+                { "index": 0, "kind": "Case", "speaker": "camp:entity/ivo", "text": "Have you room for one more?", "condition": { "op": "check.partySize" }, "links": [1, 3], "setup": [
+                  { "op": "actor.spawn", "entity": "hbht:who/leader", "mark": {{marks[4]}} }, { "op": "actor.spawn", "entity": "camp:entity/ivo", "mark": {{marks[3]}} },
                   { "op": "actor.spawn", "entity": "hbht:who/companion/1", "mark": {{marks[0]}} }, { "op": "actor.spawn", "entity": "hbht:who/companion/2", "mark": {{marks[1]}} },
-                  { "op": "actor.spawn", "entity": "hbht:who/companion/3", "mark": {{marks[2]}} }, { "op": "camera.lookAt", "entity": "band:entity/ivo" } ] },
-                { "index": 1, "kind": "If", "condition": { "op": "check.member", "entity": "hbht:who/companion/3" }, "links": [2, 9] },
-                { "index": 2, "kind": "Line", "effect": { "op": "script.farewell", "entity": "hbht:who/companion/1", "otherwise": "band:script/no_farewell" }, "links": [3] },
-                { "index": 3, "kind": "If", "condition": { "op": "check.member", "entity": "hbht:who/companion/1" }, "links": [4, 9] },
-                { "index": 4, "kind": "Line", "effect": { "op": "script.farewell", "entity": "hbht:who/companion/2", "otherwise": "band:script/no_farewell" }, "links": [5] },
-                { "index": 5, "kind": "If", "condition": { "op": "check.member", "entity": "hbht:who/companion/2" }, "links": [6, 9] },
-                { "index": 6, "kind": "Line", "effect": { "op": "script.farewell", "entity": "hbht:who/companion/3", "otherwise": "band:script/no_farewell" }, "links": [7] },
-                { "index": 7, "kind": "If", "condition": { "op": "check.member", "entity": "hbht:who/companion/3" }, "links": [8, 9] },
-                { "index": 8, "kind": "Line", "speaker": "band:entity/ivo", "text": "Another time.", "effect": { "op": "script.end" } },
-                { "index": 9, "kind": "Line", "speaker": "hbht:who/companion/3", "text": "{companion2} will be missed.", "links": [10] },
-                { "index": 10, "kind": "Line", "speaker": "band:entity/ivo", "text": "Then I'm with you.", "effect": { "op": "party.addMember", "entity": "band:entity/ivo" }, "links": [11] },
-                { "index": 11, "kind": "Line", "effect": { "op": "script.end" } } ] },
+                  { "op": "actor.spawn", "entity": "hbht:who/companion/3", "mark": {{marks[2]}} }, { "op": "camera.lookAt", "entity": "camp:entity/ivo" } ] },
+                { "index": 1, "kind": "Line", "selects": { "min": 0, "max": 3 }, "speaker": "camp:entity/ivo", "text": "Then I'm with you.", "effect": { "op": "party.addMember", "entity": "camp:entity/ivo" }, "links": [2] },
+                { "index": 2, "kind": "Line", "effect": { "op": "script.end" } },
+                { "index": 3, "kind": "Line", "selects": { "min": 4 }, "effect": { "op": "script.call", "script": "camp:script/make_room", "about": "camp:entity/ivo" }, "links": [4] },
+                { "index": 4, "kind": "Case", "speaker": "camp:entity/ivo", "text": "Well?", "condition": { "op": "check.partySize" }, "links": [1, 5] },
+                { "index": 5, "kind": "Line", "selects": { "min": 4 }, "speaker": "camp:entity/ivo", "text": "Another time.", "effect": { "op": "script.end" } } ] },
             ]
             """;
     }
 
-    private sealed class Take(int choice) : IConversationPolicy
+    /// <summary>A mod with a companion, and their lines in the shared script.</summary>
+    private string Joins(string key, string name, RecordId like) => $$"""
+        [
+          {{Companion(key, key, name, like)}},
+          { "patch": "camp:script/make_room", "nodes": [
+            { "index": 0, "links": { "$append": ["{{key}}:here"] } },
+            { "index": "{{key}}:here", "kind": "If", "condition": { "op": "check.member", "entity": "{{key}}:entity/{{key}}" }, "links": ["{{key}}:asks"] },
+            { "index": "{{key}}:asks", "kind": "Menu", "speaker": "{{key}}:entity/{{key}}", "text": "Shall I make room for {subject}?", "links": ["{{key}}:go", "{{key}}:stay"] },
+            { "index": "{{key}}:go", "kind": "Line", "speaker": "hbht:who/leader", "text": "If you would, {{name}}.", "links": ["{{key}}:bye"] },
+            { "index": "{{key}}:bye", "kind": "Line", "speaker": "{{key}}:entity/{{key}}", "text": "Goodbye, then.", "effect": { "op": "party.removeMember", "entity": "{{key}}:entity/{{key}}" }, "links": ["{{key}}:gone"] },
+            { "index": "{{key}}:gone", "kind": "Line", "effect": { "op": "script.end" } },
+            { "index": "{{key}}:stay", "kind": "Line", "speaker": "hbht:who/leader", "text": "No, stay.", "links": [0] } ] }
+        ]
+        """;
+
+    private PluginSet Three()
+    {
+        var set = fixture.Data.With(_temp, ("camp", Camp()), ("tam", Joins("tam", "Tam", Entity(0x024D))), ("lil", Joins("lil", "Lil", Entity(0x024D))));
+        Assert.True(set.ValidateHeld(unread: false).IsClean, set.ValidateHeld(unread: false).Describe());
+        return set;
+    }
+
+    /// <summary>Has those who are to go do so, and the rest stay.</summary>
+    private sealed class Take(RecordId? goes) : IConversationPolicy
     {
         public int ReadTicks => 0;
 
-        public int Choose(ChoiceContext page) => Math.Min(choice, page.Page.Choices.Count - 1);
+        public int Choose(ChoiceContext page) => page.Page.Line.Speaker == goes ? 0 : 1;
     }
 
     /// <summary>A new game in trek, with a party, and the scene come to.</summary>
-    private (HeadlessHost Host, CutScene Scene, List<(string Script, string Who, string Text)> Said) Cued(PluginSet set, int choice, params RecordId[] companions)
+    private (HeadlessHost Host, CutScene Scene, List<(string Script, string Who, string Text)> Said) Cued(PluginSet set, RecordId? goes, params RecordId[] companions)
     {
         var host = HeadlessHost.NewGame(set);
         Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
         foreach (var companion in companions)
             Assert.True(host.Game.AddMember(companion), companion.ToString());
-        host.Conversations = new Take(choice);
+        host.Conversations = new Take(goes);
         host.Session.Cue(set.Get<ScriptRecord>(Scene), new ScriptStart(), Stage);
         CutScene? scene = null;
         Assert.Equal(HostRun.Done, host.RunUntil(h => (scene = h.Transitions.Select(t => t.Transition).OfType<Transition.StartCutScene>().LastOrDefault()?.Scene) is { Page: not null } s && s.Runner.Script.Id == Scene, 2_000));
@@ -117,14 +125,12 @@ public sealed class RecruitingSceneTests(Na10Import fixture, ITestOutputHelper o
     }
 
     [Fact]
-    public void InAFullPartyOneLeavesByTheirOwnFarewellAndTheNewOneJoins()
+    public void InAFullPartyEachIsAskedOneLeavesAndTheNewOneJoins()
     {
-        var set = fixture.Data.With(_temp, ("band", Band()));
-        Assert.True(set.ValidateHeld(unread: false).IsClean, set.ValidateHeld(unread: false).Describe());
-        var (host, scene, said) = Cued(set, 0, First, Tam, Last);
+        var (host, scene, said) = Cued(Three(), Lil, Tam, Brenna, Lil);
 
         // Each at their place's mark, though the script lists none of them.
-        foreach (var (who, mark) in new[] { First, Tam, Last }.Zip(Marks))
+        foreach (var (who, mark) in new[] { Tam, Brenna, Lil }.Zip(Marks))
         {
             var actor = scene.Actor(who);
             Assert.True(actor is not null, who.ToString());
@@ -132,112 +138,163 @@ public sealed class RecruitingSceneTests(Na10Import fixture, ITestOutputHelper o
             Assert.InRange(Vector2.Distance(new(at.X, at.Z), new(point.X, point.Z)), 0, 1.5f);
         }
         PlayOut(host, scene, said);
-        var leader = host.Game.PlayerName;
         Assert.Equal(
         [
-            ("ivo_joins", Ivo.ToString(), $"I'd come along, {leader}, if there's room."),
-            ("no_farewell", First.ToString(), "I'd sooner stay."),
-            ("tam_farewell", Tam.ToString(), $"Shall I make room, {leader}?"),
-            ("tam_farewell", Tam.ToString(), "Farewell, then."),
-            // He's gone and is still companion 2, and who stood after him is still companion 3.
-            ("ivo_joins", Last.ToString(), "Tam will be missed."),
+            ("ivo_joins", Ivo.ToString(), "Have you room for one more?"),
+            ("make_room", Tam.ToString(), "Shall I make room for Ivo?"),
+            // Brenna has no lines in it, so she isn't asked.
+            ("make_room", Lil.ToString(), "Shall I make room for Ivo?"),
+            ("make_room", Lil.ToString(), "Goodbye, then."),
+            ("ivo_joins", Ivo.ToString(), "Well?"),
             ("ivo_joins", Ivo.ToString(), "Then I'm with you."),
         ], said);
-        Assert.Equal([Ids.Alaron, First, Last, Ivo], host.Game.Party.Members.Select(m => m.Entity));
-        Assert.True(host.Game.Flags.IsSet(RecordId.Parse("band:flag/tam_left")) && host.Game.Flags.IsSet(RecordId.Parse("band:flag/ivo_joined")));
-        Assert.False(host.Game.Flags.IsSet(RecordId.Parse("band:flag/tam_joined")));
-        // The page of the farewell's is recorded as that script's.
-        var choice = Assert.Single(host.Choices);
-        Assert.Equal((RecordId.Parse("band:script/tam_farewell"), 0, 1), (choice.Script, choice.Node, choice.ChoiceNode!.Value));
+        Assert.Equal([Ids.Alaron, Tam, Brenna, Ivo], host.Game.Party.Members.Select(m => m.Entity));
+        Assert.True(host.Game.Flags.IsSet(RecordId.Parse("lil:flag/left")) && host.Game.Flags.IsSet(RecordId.Parse("camp:flag/joined")) && !host.Game.Flags.IsSet(RecordId.Parse("tam:flag/left")));
+        // The pages of the shared script's are recorded as its own.
+        Assert.Equal([Room, Room], host.Choices.Select(c => c.Script));
+
+        // Once someone goes, no one else is asked.
+        (host, scene, said) = Cued(Three(), Tam, Lil, Tam, Brenna);
+        PlayOut(host, scene, said);
+        Assert.DoesNotContain(said, l => l.Who == Lil.ToString());
+        Assert.Equal([Ids.Alaron, Lil, Brenna, Ivo], host.Game.Party.Members.Select(m => m.Entity));
     }
 
     [Fact]
-    public void WhereNoOneGoesThereIsNoRoomAndWithAPlaceEmptyNoOneIsAsked()
+    public void WhereNoOneGoesThereIsNoRoomAndWithRoomNoOneIsAsked()
     {
-        var set = fixture.Data.With(_temp, ("band", Band()));
-        var (host, scene, said) = Cued(set, 1, First, Tam, Last);
+        var set = Three();
+        var (host, scene, said) = Cued(set, null, Lil, Brenna, Tam);
         PlayOut(host, scene, said);
-        Assert.Equal("Another time.", said[^1].Text);
-        Assert.Equal([Ids.Alaron, First, Tam, Last], host.Game.Party.Members.Select(m => m.Entity));
+        Assert.Equal(["Have you room for one more?", "Shall I make room for Ivo?", "Shall I make room for Ivo?", "Well?", "Another time."], said.Select(l => l.Text));
+        Assert.Equal([Ids.Alaron, Lil, Brenna, Tam], host.Game.Party.Members.Select(m => m.Entity));
 
-        (host, scene, said) = Cued(set, 0, Tam);
-        Assert.Equal(3, scene.Actors.Count);
+        // Of those that the shared script has no lines for, no one is asked.
+        (host, scene, said) = Cued(set, null, Brenna, Other, Entity(0x024D));
         PlayOut(host, scene, said);
-        // Nor is what companion 3 would say said.
-        Assert.Equal(2, said.Count);
-        Assert.Equal([Ids.Alaron, Tam, Ivo], host.Game.Party.Members.Select(m => m.Entity));
+        Assert.Equal(["Have you room for one more?", "Well?", "Another time."], said.Select(l => l.Text));
+
+        (host, scene, said) = Cued(set, null, Tam, Lil);
+        Assert.Equal(4, scene.Actors.Count);
+        PlayOut(host, scene, said);
+        Assert.Equal(["Have you room for one more?", "Then I'm with you."], said.Select(l => l.Text));
+        Assert.Equal([Ids.Alaron, Tam, Lil, Ivo], host.Game.Party.Members.Select(m => m.Entity));
     }
 
     [Fact]
     public void TheBotPlansTheSceneThroughWhatItRuns()
     {
-        var set = fixture.Data.With(_temp, ("band", Band()), ("asks", """
-            { "id": "asks:script/tam", "number": 0, "mode": "Cutscene", "nodes": [
-              { "index": 0, "kind": "Line", "effect": { "op": "script.farewell", "entity": "band:entity/tam" }, "links": [1] },
-              { "index": 1, "kind": "Line", "text": "So.", "effect": { "op": "script.end" } } ] }
-            """));
-        var ways = new Core.Playthrough.ScriptWays(set, new Core.Playthrough.FlagModel(set), new Core.Events.Triggers(set)).Explore(set.Get<ScriptRecord>(RecordId.Parse("asks:script/tam"))).Ways;
-        // Whoever's named is planned for: with Tam there, he's asked, and goes or stays.
-        var goes = Assert.Single(ways, w => w.Effects.Any(e => e is Core.Playthrough.Leave { Entity: var who } && who == Tam));
-        Assert.Contains(goes.Requires, r => r is Core.Playthrough.MemberIs { In: true });
-        Assert.Equal([1], goes.Choices);
-        Assert.DoesNotContain(ways, w => w.Fault is not null);
+        var set = Three();
+        var result = new Core.Playthrough.ScriptWays(set, new Core.Playthrough.FlagModel(set), new Core.Events.Triggers(set)).Explore(set.Get<ScriptRecord>(Scene));
+        Assert.False(result.Truncated);
+        Assert.DoesNotContain(result.Ways, w => w.Fault is not null);
+        foreach (var who in new[] { Tam, Lil })
+        {
+            var goes = result.Ways.Where(w => w.Effects.Any(e => e is Core.Playthrough.Leave { Entity: var left } && left == who)).ToList();
+            Assert.NotEmpty(goes);
+            Assert.All(goes, w => Assert.Contains(w.Requires, r => r is Core.Playthrough.MemberIs { In: true, Entity: var needed } && needed == who));
+            Assert.All(goes, w => Assert.Contains(w.Effects, e => e is Core.Playthrough.Join { Entity: var joins } && joins == Ivo));
+            Assert.All(goes, w => Assert.All(w.Choices, c => Assert.Equal(Room, c.Script)));
+        }
+        // With both there, Lil goes only after Tam has stayed, which is one way with that of Tam not being there.
+        var room = set.Get<ScriptRecord>(Room);
+        Assert.Contains(result.Ways.SelectMany(w => w.OtherChoices.Prepend(w.Choices)), w => w.Select(c => room.NodeAt(c.Choice)!.Text).SequenceEqual(["No, stay.", "If you would, Lil."]));
     }
 
-    /// <summary>The scene made as a person makes it, in the script page's gestures and the pickers' links.</summary>
+    /// <summary>The same made as people make it, in the script page's gestures and the pickers' links, each mod in a session of its own over those that are there.</summary>
     [Fact]
     public void TheSameIsMadeInTheEditorsSession()
     {
-        var plugins = Path.GetDirectoryName(fixture.Data.Dir)!;
-        var session = ModSession.New(plugins, new PluginManifest("maker", "Maker", "1.0.0", ["aidyn"]));
-        RecordId Made(string id, string name)
+        ModSession New(string id, string name, params string[] needs) => ModSession.New(plugins.Folder, new PluginManifest(id, name, "1.0.0", ["aidyn", .. needs]));
+        RecordId Made(ModSession session, string id, string name)
         {
             var made = RecordId.Parse(id);
             session.Create(made, name: name);
             return made;
         }
+        void Member(ModSession session, string key, string name) => session.Edit($"Make {name}", mod =>
+        {
+            foreach (var record in JsonNode.Parse($"[{Companion(session.Mod!.Id, key, name, Entity(0x024D))}]")!.AsArray())
+                mod.Set(RecordId.Parse((string)record!["id"]!), (JsonObject)record.DeepClone());
+        });
+        static string Wrong(ModSession session) => string.Join("\n", session.Check.Report.All.Select(p => $"{p.About}: {p.Message}").Concat(ModNotes.Of(session).Select(n => $"{n.Record}: {n.Says}")));
 
-        var (ivo, farewell, scene) = (Made("maker:entity/ivo", "Ivo"), Made("maker:script/farewell", "Farewell"), Made("maker:script/ivo_joins", "Ivo joins"));
-        // The farewell: whoever it's about offers to go, and goes.
-        var form = new ScriptForm(session, farewell);
-        form.WriteFirst("Shall I make room?", Who.Subject.ToString());
-        var yes = form.AddChoice(ScriptGraph.Start, "If you would.", Who.Leader.ToString());
-        form.AddEffect(yes, "party.removeMember", new LinkPick(Who.Subject));
-        form.End(form.AddChoice(ScriptGraph.Start, "No, stay.", Who.Leader.ToString()));
+        var camp = New("camp", "Camp");
+        Member(camp, "ivo", "Ivo");
+        // The shared script is the one node.
+        var room = new ScriptForm(camp, Made(camp, Room.ToString(), "Make room"));
+        room.Begin();
+        Assert.Equal(ScriptGraph.Start, room.AddInTurn(ScriptGraph.Start));
+        // Ivo asks, and goes by how many there are.
+        var scene = new ScriptForm(camp, Made(camp, Scene.ToString(), "Ivo joins"));
+        void Set(string node, string field, JsonNode value) => scene.Form.Set(ScriptForm.PathOf(node).Field(field), value);
+        scene.WriteFirst("Have you room for one more?", Ivo.ToString());
+        scene.TurnToCase(ScriptGraph.Start, "check.partySize");
+        var joins = Assert.Single(scene.Graph[ScriptGraph.Start]!.Links);
+        scene.Write(joins, "Then I'm with you.");
+        Set(joins, "speaker", Ivo.ToString());
+        Set(joins, "selects", new JsonObject { ["min"] = 0, ["max"] = 3 });
+        scene.AddEffect(joins, "party.addMember", new LinkPick(Ivo));
+        scene.End(joins);
+        var full = scene.AddChoice(ScriptGraph.Start, "", null);
+        Assert.Equal(full, scene.AddEffect(full, "script.call", new LinkPick(Room)));
+        scene.Form.Set(ScriptForm.PathOf(full).Field("effect").Field("about"), Ivo.ToString());
+        var well = scene.AddAfter(full, "Well?", Ivo.ToString());
+        scene.TurnToCase(well, "check.partySize");
+        scene.Go(well, 0, joins);
+        var no = scene.AddChoice(well, "Another time.", Ivo.ToString());
+        Assert.Equal("4", scene.Graph[no]!.Selects!["min"]!.ToString());
+        if (!scene.Graph[no]!.Ends)
+            scene.End(no);
+        Assert.Equal("", Wrong(camp));
+        camp.Save();
 
-        // The scene: Ivo asks, whoever's companion 1 is asked, and the talk goes on.
-        form = new ScriptForm(session, scene);
-        form.WriteFirst("I'd come along, {player}.", ivo.ToString());
-        var asked = form.AddEffect(ScriptGraph.Start, "script.farewell", new LinkPick(Who.Companion1));
-        form.Form.Set(ScriptForm.PathOf(asked).Field("effect").Field("otherwise"), farewell.ToString());
-        var said = form.AddAfter(asked, "So be it, {companion1}.", Who.Companion1.ToString());
-        form.AddTest(said, "check.member", new LinkPick(Who.Companion1));
-        Assert.Empty(session.Check.Report.All.Select(p => $"{p.About}: {p.Message}"));
-        Assert.Equal("Ask to leave: Companion 1", form.Does(form.Graph[asked]!.Effect!));
-        Assert.Equal(farewell, form.Called(asked));
-        var test = form.Graph.Steps.Single(s => s.Kind == ScriptNodeKind.If);
-        Assert.Contains("Companion 1", form.Holds(test), StringComparison.Ordinal);
-        Assert.Equal("Companion 1", form.Form.Words.Link(Who.Companion1.ToString()));
+        foreach (var (key, name) in new[] { ("tam", "Tam"), ("lil", "Lil") })
+        {
+            // Neither is made with the other there.
+            var session = New(key, name, "camp");
+            Member(session, key, name);
+            var who = RecordId.Parse($"{key}:entity/{key}");
+            var form = new ScriptForm(session, Room);
+            var asks = form.AddChoice(ScriptGraph.Start, "Shall I make room for {subject}?", who.ToString());
+            var (test, holds) = form.AddTest(asks, "check.member", new LinkPick(who));
+            Assert.Equal(asks, holds);
+            var goes = form.AddChoice(asks, $"If you would, {name}.", Who.Leader.ToString());
+            var stays = form.AddChoice(asks, "No, stay.", Who.Leader.ToString());
+            var bye = form.AddAfter(goes, "Goodbye, then.", who.ToString());
+            form.AddEffect(bye, "party.removeMember", new LinkPick(who));
+            form.End(bye);
+            Assert.Equal("“in turn: one so far”", form.Says(form.Graph.MenuOver(form.Graph.CardOf(test)!)!));
+            Assert.Equal([ScriptGraph.Start], form.Graph[stays]!.Links);
+            Assert.Equal("", Wrong(session));
+            session.Save();
+            var written = string.Concat(Directory.EnumerateFiles(Path.Combine(plugins.Folder, key), "*.json", SearchOption.AllDirectories).Where(f => !f.EndsWith("plugin.json", StringComparison.Ordinal)).Select(File.ReadAllText));
+            output.WriteLine(written[Math.Max(0, written.IndexOf("\"patch\"", StringComparison.Ordinal))..]);
+            Assert.Matches(@"""\$append"": \[\s*""" + test, written);
+            // Out of the way of the next, and read from there.
+            Directory.CreateDirectory(_temp.Root);
+            Directory.Move(Path.Combine(plugins.Folder, key), Path.Combine(_temp.Root, key));
+        }
 
-        // It's played as it's written, to where she's left.
-        var game = GameState.NewGame(session.Plugins);
-        Assert.True(game.AddMember(First));
-        var runner = game.RunScript(session.Plugins.Get<ScriptRecord>(scene), new CueLog());
+        var set = PluginSet.Load([Path.Combine(plugins.Folder, BasePlugin.Folder), Path.Combine(plugins.Folder, "camp"), Path.Combine(_temp.Root, "tam"), Path.Combine(_temp.Root, "lil")]);
+        Assert.True(set.ValidateHeld(unread: false).IsClean, set.ValidateHeld(unread: false).Describe());
+        Assert.Empty(set.Conflicts);
+        var game = GameState.NewGame(set);
+        foreach (var companion in new[] { Tam, Brenna, Lil })
+            Assert.True(game.AddMember(companion));
+        var runner = game.RunScript(set.Get<ScriptRecord>(Scene), new CueLog());
         var pages = new List<string>();
         for (runner.Start(); runner.Ending is null;)
         {
-            pages.Add(runner.Page!.Line.Text);
-            if (runner.Page.Choices.Count > 0)
-                runner.Choose(0);
+            var page = runner.Page!;
+            pages.Add(page.Line.Text);
+            if (page.Choices.Count > 0)
+                runner.Choose(page.Line.Speaker == Tam ? 1 : 0);
             else
                 runner.Continue();
         }
         Assert.Null(runner.Ending.Fault);
-        Assert.Equal("Shall I make room?", pages[1]);
-        Assert.False(game.Party.Contains(First));
-        // The farewell's page knows it's run by another, so that nothing's wrong with where it stops.
-        var card = new ScriptForm(session, farewell);
-        Assert.True(card.IsCalled);
-        Assert.DoesNotContain(ModNotes.Of(session), n => n.Record == farewell);
+        Assert.Equal(["Have you room for one more?", "Shall I make room for Ivo?", "Shall I make room for Ivo?", "Goodbye, then.", "Well?", "Then I'm with you."], pages);
+        Assert.Equal([Ids.Alaron, Tam, Brenna, Ivo], game.Party.Members.Select(m => m.Entity));
     }
 }

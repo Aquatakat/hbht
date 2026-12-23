@@ -135,7 +135,6 @@ public enum WorldValue
 [JsonDerivedType(typeof(PartyRemoveMember), "party.removeMember")]
 [JsonDerivedType(typeof(ScriptRandomLine), "script.randomLine")]
 [JsonDerivedType(typeof(ScriptCall), "script.call")]
-[JsonDerivedType(typeof(ScriptFarewell), "script.farewell")]
 [JsonDerivedType(typeof(ActorHold), "actor.hold")]
 [JsonDerivedType(typeof(ActorPutAway), "actor.putAway")]
 [JsonDerivedType(typeof(PartyCampHeal), "party.campHeal")]
@@ -714,21 +713,6 @@ public partial record ScriptOp
     public sealed record ScriptCall(
         [property: RefersTo(RecordTypes.Script)] RecordId Script,
         [property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId? About = null,
-        int Marks = 0) : ScriptOp
-    {
-        protected override OpUse Places() => OpUse.Effect;
-    }
-
-    /// <summary>
-    /// Asks a party member to leave: runs their own script for it (<see cref="EntityRecord.Farewell"/>) as <see cref="ScriptCall"/> does, about them, and goes on
-    /// from here once it ends. Whether they left is whether they're still in the party. For someone who isn't in it, it does nothing.
-    /// </summary>
-    /// <param name="Entity">Who's asked.</param>
-    /// <param name="Otherwise">The script to run, about them, where they have no farewell of their own. With neither, nothing's said and they stay.</param>
-    /// <param name="Marks">What its marks count from, on top of what this script's do.</param>
-    public sealed record ScriptFarewell(
-        [property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId Entity,
-        [property: RefersTo(RecordTypes.Script)] RecordId? Otherwise = null,
         int Marks = 0) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;

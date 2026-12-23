@@ -91,7 +91,6 @@ public partial record ScriptOp
             CharacterRaise { Entity: { } e } o => At(e) is var x && x == e ? o : o with { Entity = x },
             ScriptCall { About: { } e } o => At(e) is var x && x == e ? o : o with { About = x },
             TrackStart { About: { } e } o => At(e) is var x && x == e ? o : o with { About = x },
-            ScriptFarewell o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
             Lua o when Named(o).Any() => o with
             {
                 Reads = o.Reads is null ? null : [.. o.Reads.Select(At)],

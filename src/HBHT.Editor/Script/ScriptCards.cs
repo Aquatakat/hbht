@@ -99,7 +99,7 @@ public sealed class ScriptCards(ScriptForm form, Font font)
     // Steps that only stage a scene are nearer to one another, as there are many in a run.
     private const float Gap = 3, RowPad = 6, StagingPad = 2;
 
-    public static readonly Color Ink = new(0.92f, 0.92f, 0.92f), Dim = new(0.62f, 0.64f, 0.68f), Does = new(0.62f, 0.84f, 0.62f), Asks = new(0.95f, 0.77f, 0.42f), Offers = new(0.5f, 0.72f, 1f), Beside = new(0.72f, 0.62f, 0.95f), Wrong = new(1, 0.5f, 0.45f);
+    public static readonly Color Ink = new(0.92f, 0.92f, 0.92f), Dim = new(0.62f, 0.64f, 0.68f), Does = new(0.62f, 0.84f, 0.62f), Asks = new(0.95f, 0.77f, 0.42f), Offers = new(0.5f, 0.72f, 1f), InTurn = new(0.45f, 0.85f, 0.8f), Beside = new(0.72f, 0.62f, 0.95f), Wrong = new(1, 0.5f, 0.45f);
 
     // Told apart by hue, as far as a talk has voices. The player's is the first of them wherever they speak.
     private static readonly Color[] Voices =
@@ -227,6 +227,14 @@ public sealed class ScriptCards(ScriptForm form, Font font)
             return;
         }
         var isTyped = Typing?.Key == step.Key;
+        if (step.Kind == ScriptNodeKind.InTurn)
+        {
+            foreach (var before in step.Setup)
+                at.Say(PieceKind.Setup, $"◇ {form.Does(before)}", IsStaging(before) ? Dim : Does, SmallSize, tip: "What's done as it's come to first.");
+            at.Say(PieceKind.Text, step.Links.Count switch { 0 => "in turn: nothing yet", 1 => "in turn: one so far", var n => $"each of {n} in turn" }, InTurn,
+                tip: "It goes to each of those beside it, from the top. One that comes to nowhere to go on to comes back here, for the next. Ctrl+Enter adds another, as other mods can.");
+            return;
+        }
         var says = isTyped ? Typing!.Value.Text : ScriptText.Typed(step.Text).Trim();
         foreach (var before in step.Setup)
             at.Say(PieceKind.Setup, $"◇ {form.Does(before)}", ((string?)before["op"])?.StartsWith("track.", StringComparison.Ordinal) == true ? Beside : IsStaging(before) ? Dim : Does, SmallSize, tip: "What's done as it's reached.");
@@ -241,7 +249,7 @@ public sealed class ScriptCards(ScriptForm form, Font font)
         }
         if (step.Kind == ScriptNodeKind.Case)
             at.Say(PieceKind.Condition, $"goes by: {(step.Condition is { } by ? form.Does(by) : "nothing yet")}", Asks, SmallSize);
-        if (step.Effect is { } call && step.Does is "script.call" or "script.farewell")
+        if (step.Effect is { } call && step.Does == "script.call")
             at.Say(PieceKind.Effect, $"▶ {form.Does(call)}", Offers, SmallSize, tip: form.Called(step.Key) is { } runs ? $"Runs {form.Form.Words.Link(runs.ToString())} and goes on from here once that's done. A click opens it." : "Runs another script, and goes on from here once that's done.");
         else if (step.Effect is { } op && step.Does != "script.end")
             at.Say(PieceKind.Effect, $"◆ {form.Does(op)}", step.Does == "track.wait" ? Beside : IsStaging(op) ? Dim : Does, SmallSize, tip: "What's done as it's left. A click goes to it.");
@@ -253,15 +261,17 @@ public sealed class ScriptCards(ScriptForm form, Font font)
 
     private void Way(ScriptGraph graph, ScriptCard card, ScriptExit exit, Pen at)
     {
-        var by = card.Tail.Kind switch { ScriptNodeKind.If => exit.Slot == 0 ? "if so " : "else ", ScriptNodeKind.Menu => "also offers ", ScriptNodeKind.Case => "or ", _ => "" };
+        var by = card.Tail.Kind switch { ScriptNodeKind.If => exit.Slot == 0 ? "if so " : "else ", ScriptNodeKind.Menu => "also offers ", ScriptNodeKind.Case => "or ", ScriptNodeKind.InTurn => exit.Slot == ScriptStep.After ? "after them " : "and in turn ", _ => "" };
         var (said, colour, tip) = exit switch
         {
             { IsBroken: true } => ($"{by}→ nothing: what it went to isn't there", Wrong, "Pick where it goes."),
+            { Goes: ScriptGoes.On } when graph.Over(card).Any(o => o.Step.Kind == ScriptNodeKind.InTurn && o.Step.Key == exit.To) => ($"{by}↩ on to the next in turn", InTurn, $"It goes back to {form.Says(graph[exit.To]!)}, which goes on to the next."),
             { Goes: ScriptGoes.On } => ($"{by}→ {form.Says(graph[exit.To]!)}", Offers, "Where it goes on. A click goes there."),
+            { Goes: ScriptGoes.Back } when graph[exit.To]!.Kind == ScriptNodeKind.InTurn => ($"{by}↩ on to the next in turn", InTurn, $"With nowhere to go on to, it goes back to {form.Says(graph[exit.To]!)}, which goes on to the next."),
             { Goes: ScriptGoes.TrackDone } => card.InTrack?.Track?.Loops == true ? ("↻ round again", Dim, "The track starts again, until it's stopped or the cut-scene ends.") : ("■ the track's done", Dim, "What it set going goes on, and so does the rest."),
-            { Goes: ScriptGoes.Returns } or { Goes: ScriptGoes.Ends } when graph.IsCalled => ("↩ back to what runs it", Dim, "It's done here, and the script that runs it goes on."),
+            { Goes: ScriptGoes.Returns } or { Goes: ScriptGoes.Ends } when graph.IsCalled => ($"{by}↩ back to what runs it", Dim, "It's done here, and the script that runs it goes on."),
             { Goes: ScriptGoes.Ends } => (card.Tail.Does == "script.end" ? "■ ends" : "■ and that ends it", Dim, "The script ends here."),
-            { Goes: ScriptGoes.Back } => ($"↩ back to {form.Says(graph[exit.To]!)}", Dim, "With nowhere to go on to, it goes back to the last menu, for the choices not yet taken."),
+            { Goes: ScriptGoes.Back } => ($"{by}↩ back to {form.Says(graph[exit.To]!)}", Dim, "With nowhere to go on to, it goes back to the last menu, for the choices not yet taken."),
             _ => ($"{by}→ nowhere: pick where, or end it here", Wrong, "With nowhere to go on to and no menu to go back to, the original breaks off here."),
         };
         at.Say(PieceKind.Exit, OneLine(said, TextWidth - 14), colour, SmallSize, exit: exit, tip: tip);

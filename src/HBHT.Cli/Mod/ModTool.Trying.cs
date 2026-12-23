@@ -39,7 +39,7 @@ internal sealed partial class ModTool
         if (talker is { Visible: { } gate } && !game.Flags.Holds(gate))
             _out.WriteLine($"(In this game they aren't there to talk to: they are while {gate.Flag} ({NameOf(gate.Flag)}) {(gate.Inverted ? "isn't" : "is")} set.)");
         var host = new Quiet();
-        // One that others run is played as they'd run it: about whom it's said, or whoever's it is.
+        // One that others run is played as they'd run it: about whom it's said, or whom one of them runs it about.
         var isCalled = ScriptForm.CallersOf(Catalog, script).Count > 0;
         var about = args.Get("about") is { } named ? There(named) : isCalled ? ScriptForm.AboutOf(Catalog, script) : null;
         var runner = game.RunScript(record, host, new ScriptStart(talker?.Marks ?? 0, talker?.Id, about, isCalled));

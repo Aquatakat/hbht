@@ -12,6 +12,7 @@ A `script` record (`ScriptRecord`, `aidyn:script/0xHHHH`) holds its nodes (`Scri
 - **The speaker is the node's.** Who says a line, whose portrait shows and who talks for the press that shows it. A node with none shows the fallback portrait, as books, signs, rumours and the help menu do. `ScriptRunner.Speaker` is the speaker of the last line shown (a menu's last choice), and `ScriptEnding.Speaker` is a shop's keeper or a training's trainer by the op, or else that.
 - **Ops name what they act on.** An actor op names its actor, and the shop, training, experience and member-stat ops their entity. Nothing reads a speaker but the box. 1.0's ops act on "the speaker", whom the latest SetSpeaker named, so an op's actor could only be read by walking the graph back to it; naming the actor makes a node readable alone and lets one node move two actors. The runner still runs a node's effect and then waits for one wait.
 - **Setup ops run in their order** as the node is reached. 1.0 runs the ones that set something up for later (`camera.time`, `battle.*`, `script.resetChoices`) in a pass before the cameras and actors (`Dialoug_commands`), and the importer writes them first.
+- **A node's kind** is `Line`, `If`, `Menu` or `Case`, which are 1.0's, or `InTurn`, [the port's](#in-turn).
 - **The condition** is what an If or a Case evaluates; on a Line or a Menu it's never read (one base node has one, kept as the data has it). **The effect** runs as a line is left, or at once for a menu or case.
 - **Where an op can run** is its type's (`ScriptOp.Use`: setup, condition, effect, trigger), and `PluginSet.Validate` refuses it anywhere else, as it does a camera move with both or neither of `mark` and `entity`, and a range on a node's condition. An op no build knows loads as a plain `ScriptOp`, which does nothing; validation reports it. `lua` runs in every place, a plugin's Lua handler that asks for the ops its place allows ([lua](lua.md)): in a setup or a condition it only reads, and as a condition its return is the value.
 
@@ -63,7 +64,6 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `flag.set`, `flag.clear` | `flag` | effect, trigger | 32 SetFlag, 33 ClearFlag |
 | `script.end` | | effect | 34 EndDialogue |
 | `script.call` | `script`, `about`?, `marks`? | effect of a line | none: [the port's](#calling-a-script) |
-| `script.farewell` | `entity`, `otherwise`?, `marks`? | effect of a line | none: [the port's](#a-farewell) |
 | `screen.dip` | | effect | 35 FadeOut |
 | `party.addGold`, `party.takeGold` | `amount` | effect, trigger | 36 AddGold, 37 TakeGold |
 | `party.addItem`, `party.takeItem` | `item` | effect, trigger | 38 AddItem, 39 TakeItem |
@@ -135,10 +135,10 @@ Wherever a script names an entity it can name someone by their place instead (`W
 | ID | Is | In a text |
 | --- | --- | --- |
 | `hbht:who/leader` | whoever leads the party | `{player}` |
-| `hbht:who/companion/1` to `companion3` | those with the leader, in the party's order | `{companion1}` to `{companion3}` |
+| `hbht:who/companion/1`, `/2` and `/3` | those with the leader, in the party's order | `{companion1}` to `{companion3}` |
 | `hbht:who/subject` | whom a [called](#calling-a-script) script is about | `{subject}` |
 
-They're IDs of a type, `who`, that has no records, so everything that reads an entity's ID, the schema, `RefersTo`, the forms and the atlas among it, takes one with no case of its own, and `{ "op": "actor.spawn", "entity": "hbht:who/companion/1", "mark": 902 }` says what it means. `RecordId` knows the five keys, so a misspelt one is refused as the file is read. The runner puts the entity in an op's place at one point (`ScriptOp.With`), before it's carried out, so a cue, the box and a battle only ever have entities. An op that gains an entity field needs its line there, which `ScriptCallRecordTests` checks. Because a `who` has no class, `PluginSet.TryGet<EntityRecord>` of one throws: code that reads an op as it's written asks `Who.Is` first.
+The places are the engine's and not the game's, so they're in `hbht`, a namespace no plugin can have ([ADR 0004](../adr/0004-record-ids.md)). They're IDs of a type, `who`, that has no records, so everything that reads an entity's ID, the schema, `RefersTo`, the forms and the atlas among it, takes one with no case of its own, and `{ "op": "actor.spawn", "entity": "hbht:who/companion/1", "mark": 902 }` says what it means. `RecordId` knows the five keys, so a misspelt one is refused as the file is read. The runner puts the entity in an op's place at one point (`ScriptOp.With`), before it's carried out, so a cue, the box and a battle only ever have entities. An op that gains an entity field needs its line there, which `ScriptCallRecordTests` checks. Because a `who` has no class, `PluginSet.TryGet<EntityRecord>` of one throws: code that reads an op as it's written asks `Who.Is` first.
 
 - **Who has them is settled as the script starts** (`ScriptCast`) and is the same to its end, in whatever it calls. Someone who leaves keeps their place: they're still on the stage, and may have something to say. No one moves up. So `check.member` of a place asks whether whoever has it is in the party *now*, which is how a scene sees that they left. Someone who joins on the way gets no place, as the scene that has them join knows them by name.
 - **A place that no one has is quiet**, so that a scene can be written for a full party and played with any. An op about it does nothing and waits for nothing, a check of it is 0, and a `lua` op that names it isn't called. A line it says, or that names it in its text, isn't said, but what the node does is done, and its link is gone on by. A choice it would say isn't offered, a case doesn't count one among its matches unless there's no other, and a random line isn't shown. A menu or a case it says is shown with no speaker, as the talk can't go on without one.
@@ -149,8 +149,8 @@ They're IDs of a type, `who`, that has no records, so everything that reads an e
 
 `{ "op": "script.call", "script": "mymod:script/oath", "about": "hbht:who/companion/1" }` runs another script on the same stage as its line is left, and the walk goes on from that line when it's done. Flags say how it went; nothing is handed back. Each script being run is a `ScriptFrame` over its caller's (`ScriptRunner.Frames`, the last of them `Playing`).
 
-- **It's done** at `script.end`, or at a line with no link where it has shown no menu or case of its own to go back to. Going back to the choices never crosses into the caller's. So a called script with a menu ends as any conversation does, by `script.end`.
-- **Its own:** the nodes that have been taken and the last menu, both fresh at each call, so its choices are all there the second time; `script.resetChoices` clears only its own. **Shared,** as they're about the scene: skill checks made and what the map object remembers (a check isn't rolled again by being asked in another script), the actors spawned, `camera.time`, the enemies gathered with their arena, approach and pace, and the party's places.
+- **It's done** at `script.end`, or at a line with no link where it has nothing of its own to go back to, no menu, case or [InTurn](#in-turn). Going back never crosses into the caller's. So a called script with a menu ends as any conversation does, by `script.end`.
+- **Its own:** the nodes that have been taken and what a line goes back to, both fresh at each call, so its choices are all there the second time; `script.resetChoices` clears only its own. **Shared,** as they're about the scene: skill checks made and what the map object remembers (a check isn't rolled again by being asked in another script), the actors spawned, `camera.time`, the enemies gathered with their arena, approach and pace, and the party's places.
 - **`about`** is whom it's about, its `hbht:who/subject`. Without it, that's whom the caller is about. About a place no one has, it isn't run.
 - **Marks** count from where the caller's do, and the call's `marks` on top.
 - **Its `done` flag** is set as it comes back, before the caller goes on.
@@ -159,22 +159,39 @@ They're IDs of a type, `who`, that has no records, so everything that reads an e
 - **Only a line can call.** A menu's and a case's effects run before they show, and again each time the talk comes back, and an If's never does as the first node.
 - **One that calls itself** faults at sixteen deep (`MaxFrames`). One that goes round without showing anything still faults at 10,000 nodes, counted across all of them.
 
-By itself, as `mod talk` and the editor's Play have it, a script that others run is about whoever's farewell it is or whom a caller names, and ends where it would go back (`ScriptStart.About`, `IsCalled`). The game starts none so.
+By itself, as `mod talk` and the editor's Play have it, a script that others run is about the first whom a caller names, and ends where it would go back (`ScriptStart.About`, `IsCalled`). The game starts none so.
 
 The playthrough bot plans through calls (`ScriptWays`). It plans with no one but the leader in the party, so what's done by a companion's place isn't planned for, and what's done by name is.
 
-### A farewell
+### In turn
 
-An entity's `farewell` is the conversation in which they're asked to leave the party, a script about them (`hbht:who/subject`), so one can serve several. `script.farewell` runs the farewell of whoever it names, as `script.call` would:
+A node of kind `InTurn` goes to each of its `links`, one after another. It's the port's, for a list that several mods add to: whoever's to be asked, each topic of a report, everyone who has something to say at a fire.
 
-- **Someone with none** is asked by the op's `otherwise`, about them, and with neither nothing happens and they stay. A mod's companion is asked by their own in any scene written so, and one who forgot theirs doesn't break it.
-- **Someone who isn't in the party**, or a place no one has, isn't asked.
-- **Whether they left** is `check.member` after. The farewell takes them out itself, with `party.removeMember`, as only it knows whether they'd go.
-- It's always a conversation, so that a conversation and a cut-scene can both run it.
+```jsonc
+{ "index": 0, "kind": "InTurn", "links": [1, 5], "then": 9 }
+```
 
-A recruiting scene asks each place in turn: a line that runs `script.farewell` and an If on `check.member`. Where companion 3's place is empty there's room, and no one need be asked. [Making a mod](../modding.md#a-companion) has one whole, and `RecruitingSceneTests` plays another over the import.
+- **It goes to its first link. A line with no link comes back to it**, as one comes back to a menu, and it goes to the next. A link that names it does the same. Its ways may be any nodes: a line, a menu, an If, another InTurn.
+- **After the last it goes on to `then`.** With no `then` it does as a line with no link does: goes back to what it was itself come to from, or, with nothing to go back to, a called script or a side track is done and a script by itself faults. With no links it goes there at once.
+- **A way that shouldn't come back** ends the script, or goes to what `then` names, which passes over the rest.
+- **It says and does nothing itself.** A text, speaker, condition or effect on one is refused. Its `setup` runs once, as it's begun.
+- **An If in a way needs no second link.** With no link to take, an If goes back as a line does. Outside any menu or InTurn that's the fault it always was. Every base If has both its links, so none plays differently.
+- **A way whose speaker isn't there**, a [place](#places-in-the-party) no one has, is gone through unsaid, and comes back.
+- **A side track** may go in turn too, to what only stages.
 
-**Why the companions are asked in the party's order.** 1.0's twelve scenes ask by a fixed list of names, each with a mark of their own. A place needs three marks for the companions however many there are, and takes in those the scene has never heard of.
+**What a line goes back to** is the last of what the script is in the middle of (`ScriptFrame.Back`): the menus and cases it has shown and the InTurns it isn't through, each once. Coming to one that's there already, by a link or for want of one, drops those begun since. So:
+
+- **Under a menu in a way**, a line with no link goes back to the menu, as under any menu. The answer that's done with it links to the InTurn: "No, stay" has `"links": [0]`.
+- **One inside another** goes back to the outer when it's through, and a way of the inner that links to the outer leaves the inner.
+- **Reached again once it's through**, it begins again from its first. The choices taken stay taken, as everywhere: `script.resetChoices` in its `setup` offers them again.
+
+For a script with menus and cases alone this is 1.0's rule, the last one shown.
+
+**Why a node, and not a chain of Ifs.** 1.0's recruiting scenes ask by a chain: is he here, else is she here, else. Two mods that each add someone to a chain both rewrite the last If's second link, and one is lost. Links are a list, which `$append` merges. `then` is a field of its own, and not the last link, for the same reason: what a mod appends would come after it. And a scene with nothing in its shared script yet is still a script that plays.
+
+**The use it's made for** is making room in a full party ([a companion](../modding.md#a-companion)): a recruiting scene checks `check.partySize`, runs a shared script about whoever would join, and checks again. The shared script is one InTurn, to which each companion's mod appends a test for its own companion and what they say. The scene needn't know who was asked or who left. The order is the mods' load order. `RecruitingSceneTests` plays it with three plugins over the import, and makes it through the editor's session. The base game's twelve scenes keep their own chains, as the ROM has them.
+
+The playthrough bot plans through one as through the rest (`ScriptWays`), how far it has got being part of where the walk is.
 
 ### Tracks
 
@@ -189,13 +206,13 @@ A cut-scene can start a part of itself, or another cut-scene, to run beside the 
 ```
 
 - **`track.start`** names the track, and where it's written: a `node` of this script or a `script` of its own, from its node 0, with `about` and `marks` as a [call](#calling-a-script) has them. It begins once the move that started it is done, in the same tick.
-- **It ends** at a line with no link, at `script.end`, or as it's stopped. It has no choices to go back to. One that `loops` starts over with the next tick instead. What it had going as it ended goes on.
+- **It ends** at a line with no link that isn't in an [InTurn](#in-turn), at `script.end`, or as it's stopped. It has no choices to go back to. One that `loops` starts over with the next tick instead. What it had going as it ended goes on.
 - **Its waits are its own**, for what it set going: `script.wait`, a walk, an animation, `camera.wait`.
 - **`track.wait`** holds the line that runs it until a `track` is done, or a `signal` is given by `track.signal`. A signal stays given to the end of the cut-scene, so it doesn't matter which comes first. For a track that loops it waits to the end of the round it's in, and for one that isn't running it doesn't wait. So two strike together by each giving a signal as they arrive and waiting for the other's.
 - **`track.stop`** ends it where it is: whoever it's walking stands, its camera moves end, and an animation plays out. It also stops what a finished track left going, such as the camera going round.
 - **Started again** under the same name from the same place while it runs, it runs on, as a menu's setup is run each time the talk comes back to it. From another place, the new one takes the old one's place.
 
-**Only the main line says, asks or changes anything.** How far a side track has got depends on how fast the player reads, and what the game remembers can't. So a side track takes the ops that stage a scene (`ScriptOp.IsStaging`), Ifs and their checks, `script.call` of a script that only stages, `script.end` and the `track.*` ops. `TrackRules` refuses a line with text, a menu, a case or any other op wherever a track can come to one, in what it calls too, and names the node. The runner ends a track that comes to one anyhow. The `done` flags of what a track runs aren't set.
+**Only the main line says, asks or changes anything.** How far a side track has got depends on how fast the player reads, and what the game remembers can't. So a side track takes the ops that stage a scene (`ScriptOp.IsStaging`), Ifs and their checks, InTurns, `script.call` of a script that only stages, `script.end` and the `track.*` ops. `TrackRules` refuses a line with text, a menu, a case or any other op wherever a track can come to one, in what it calls too, and names the node. The runner ends a track that comes to one anyhow. The `done` flags of what a track runs aren't set.
 
 **The player reads on.** Only the main line's own waits and camera moves drop a press. `camera.goRound` that `loops` never does, even on the main line, as it has no end to wait for.
 
@@ -250,8 +267,8 @@ A mistake ends in a message, never a hang. A track's fault ends that track alone
 
 A node is **reached** when the walk arrives at it, and its setup ops run in order. It's **left** when the player moves on from it, and leaving runs its effect. 1.0's condition and effect checks (`dialoug_func_b_check`, `dialoug_func_c_check`) stop at the first one, which is why a node has one of each; ops 55, 59 and 60 aren't effects in the jump table. Where the walk can go on without the player, through an If or a line with no text, it does so at once. The condition ops, and the effect ops that change the game's state (the flags, gold, items, members and experience, with their sounds), are `ScriptOps`, which the plugins' triggers run too ([events](events.md)); the runner gives it its kept skill checks and the map object that started it.
 
-- **Lines** show their text. Leaving one goes to its link. With no link, it goes back to the last menu or case, which is reached again: its setup and effect run again, and it's shown with the choices not yet taken.
-- **Ifs** take their first link when the condition is **exactly 1** (`bne v0, 1`, not nonzero), and their second otherwise. Every base-game condition in an If is 0 or 1, so this only matters for mods.
+- **Lines** show their text. Leaving one goes to its link. With no link, it goes back to the last menu or case (or [InTurn](#in-turn), which goes on to its next), which is reached again: its setup and effect run again, and it's shown with the choices not yet taken.
+- **Ifs** take their first link when the condition is **exactly 1** (`bne v0, 1`, not nonzero), and their second otherwise. Every base-game condition in an If is 0 or 1, so this only matters for mods. With no link to take, one goes back as a line does.
 - **A menu or a case is reached as one whatever leads to it**, a line, a test or a case's one match, and is then what a line with no link goes back to. No base script has a test or a case that leads to one: 1.0 would show its text with no choices and crash on the next A. The port goes on, for mods, as "if they've met say this, otherwise the menu" is the commonest talk there is. As a choice of another menu it still can't be left, and faults.
 - **Cases** show their text and evaluate their condition. They count the links whose own range holds the value (each link's, not the case node's), taken or not. With two or more, the untaken matches are offered as choices. With fewer, the value is kept, and when the player moves on, the first untaken match is taken. The value is kept whole; 1.0 keeps 16 bits, with 65535 its mark for none.
 - **Menus** show their text and their untaken choices. Each choice is reached as it's added, so its setup ops run then, and a page's choices can have different speakers. Backdrops and the help menu offer taken choices again, and a backdrop's choice loop tests the next choice's slot after moving on, so it shows every choice.
@@ -273,7 +290,7 @@ A page is the line and the choices under it, as the original's `diags` list hold
 
 ## Faults
 
-Where the original crashes, or reads past its nodes, the runner ends the script as `script.end` would and puts the reason in `Ending.Fault` (the debug build sets `borg13End` after its crash message). The faults are: a menu or case with no text, leaving a menu or case (one whose choices are all taken, a case with no match left, or one offered as a choice), a line with no link and no menu to go back to, an If with no link to take, a thirteenth enemy, a random line from a script that isn't there, a move on that leaves nothing to show and nothing to wait for, a call that can't be made ([calling a script](#calling-a-script)), and a walk through 10,000 nodes without showing anything.
+Where the original crashes, or reads past its nodes, the runner ends the script as `script.end` would and puts the reason in `Ending.Fault` (the debug build sets `borg13End` after its crash message). The faults are: a menu or case with no text, leaving a menu or case (one whose choices are all taken, a case with no match left, or one offered as a choice), a line, or an If, with no link to take and nothing to go back to, a thirteenth enemy, a random line from a script that isn't there, a move on that leaves nothing to show and nothing to wait for, a call that can't be made ([calling a script](#calling-a-script)), and a walk through 10,000 nodes without showing anything.
 
 One script's data softlocks 1.0:
 

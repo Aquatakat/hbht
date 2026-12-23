@@ -145,7 +145,7 @@ internal sealed partial class ModTool
         new("talk", "<script, npc or entity> [--choose 1,2] [--join entities] [--about entity] [--set flags] [--clear flags] [--have items] [--game save] [--keep save]", "plays a conversation as text, over a new game or a save, and says what it did",
             $"""
             It goes on by itself to a choice, which --choose answers by number, in turn, and stops at one that has no answer. --set, --clear and --have start it with flags set or cleared and
-            with items, and --join with others in the party, in that order, who have its companions' places. A farewell, or another script that others run, is about whoever's it is, or whom --about says. It ends with {HasProblems} where its Lua failed or it stopped on a mistake of its own. --keep writes the game as it left it, and --game starts from one, so that a quest can be played on from talk to talk with the same file for both.
+            with items, and --join with others in the party, in that order, who have its companions' places. A script that others run is about whom --about says, or else whom one of them runs it about. It ends with {HasProblems} where its Lua failed or it stopped on a mistake of its own. --keep writes the game as it left it, and --game starts from one, so that a quest can be played on from talk to talk with the same file for both.
               mod talk sample:script/maren --choose 1
               mod talk sample:script/maren --have sample:item/marens_bow --set sample:flag/met_maren,sample:flag/asked
               mod talk sample:script/maren_joins --join aidyn:entity/0x0243,aidyn:entity/0x024C --choose 2,1
