@@ -166,12 +166,16 @@ internal sealed partial class ModTool
               mod play aidyn:mapobject/0/I08/sample:maren --set sample:flag/returned
               mod play I08 17,77 --picture camp.png
             """, (t, a) => t.Play(a)),
-        new("picture", "<id or place> <file.png> [--tab preview] [--field effects[0]] [--size 1600x900] [--window]", "a picture of a record as the editor shows it, or of a place on the map",
+        new("picture", "<id or place> <file.png> [--tab preview] [--field effects[0]] [--line 12] [--outside] [--size 1600x900] [--window]", "a picture of a record as the editor shows it, of a place on the map, or of a cut-scene at a line",
             """
             The editor draws it, out of sight, in some seconds. --tab is preview, fields, json, used-by or atlas, and --field goes to a field there, folded out. --size is the editor's window's, of which the page is the most part, and --window
             has all of it in.
               mod picture sample:item/marens_bow bow.png
               mod picture "I08 17,77" camp.png
+            With --line, a cut-scene is played to that line on its stage, and the picture is what the player sees there, through its camera; with --outside, the stage from outside, with the marks the script uses and what for, what the camera
+            sees and where everyone goes. It says too where the camera and everyone are, in the chunk's own coordinates as show has a map object's, and what's wrong there. A line is by its node's index, as show has it.
+              mod picture aidyn:script/0x039B gwernia.png --line 17
+              mod picture my_mod:script/coronation stage.png --line vows --outside
             """, (t, a) => t.Picture(a)),
         new("pictures", "<words> <file.png> [--type actor] [--from 0]", "many models, images or textures side by side with their numbers, found by what has them",
             $"""

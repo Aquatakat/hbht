@@ -6,6 +6,7 @@ using HBHT.Core.Events;
 using HBHT.Core.Lua;
 using HBHT.Core.Playtest;
 using HBHT.Core.Scripts;
+using HBHT.Core.Staging;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
@@ -401,7 +402,7 @@ internal sealed partial class ModTool
         var file = Path.GetFullPath(Path.Combine(_folder, args.Need("the picture's file, such as bow.png")));
         var (program, start) = Program();
         List<string> options = [.. start, "--edit", "--rendering-method", "forward_plus", "--data", Path.GetFullPath(_plugins)];
-        if (!args.Has("window"))
+        if (!args.Has("window") && !args.Has("line"))
             options.Add("--page-only");
         if (_mod is not null)
             options.AddRange(["--mod", _mod]);
@@ -410,6 +411,13 @@ internal sealed partial class ModTool
             options.AddRange(["--record", There(what).ToString(), "--tab", args.Get("tab") ?? (args.Has("field") ? "fields" : "preview")]);
             if (args.Get("field") is { } field)
                 options.AddRange(["--field", field]);
+            if (args.Get("line") is { } line)
+            {
+                Line(id, line);
+                options.AddRange(["--line", line, "--view", args.Has("outside") ? "outside" : "camera"]);
+                if (!args.Has("window"))
+                    options.AddRange(["--stage-only", "1"]);
+            }
         }
         else
         {
@@ -420,9 +428,47 @@ internal sealed partial class ModTool
             var (chunk, local) = ground.ChunkAt(at) ?? throw new ModEditException($"{spot.Set.Label} has no chunk there.");
             options.AddRange(["--record", chunk.Id.ToString(), "--tab", "preview", "--at", string.Create(CultureInfo.InvariantCulture, $"{local.X},{local.Y},{local.Z}")]);
         }
-        options.AddRange(["--window", args.Get("size") ?? "1600x900"]);
+        options.AddRange(["--window", args.Get("size") ?? (args.Has("line") && !args.Has("window") ? "1200x900" : "1600x900")]);
         Draw(program, options, file);
         _out.WriteLine($"Drew {file}.");
+    }
+
+    /// <summary>Says what a cut-scene's line has in it, on its stage: what a picture shows, and what it can't.</summary>
+    private void Line(RecordId script, string key)
+    {
+        var record = Plugins.TryGet<ScriptRecord>(script) ?? throw new ModEditException($"{script} isn't a script, and only a cut-scene's has lines on a stage.");
+        if (StageDirector.NodeOf(Plugins, script, key) is not { } node)
+            throw new ModEditException($"{script} has no line {key}. show says what it has.");
+        if (record.Mode != ScriptMode.Cutscene)
+            throw new ModEditException($"{script} isn't a cut-scene, so it has no stage of its own.");
+        var start = StageStart.Of(Catalog, script).FirstOrDefault() ?? StageStart.Guess(Plugins, record, Session.Touched.Where(t => t.Type == RecordTypes.Chunk))
+            ?? throw new ModEditException($"Nothing starts {script} on a stage yet: a script object on the map does, or someone there whose script it is.");
+        using var director = new StageDirector();
+        using var more = new AutoResetEvent(false);
+        director.Changed += () => more.Set();
+        director.Follow(new StageGiven(Plugins, GameState.NewGame(Plugins).Save() with { Plugins = [] }, new Dictionary<RecordId, int>(), Settings.Load(DataPaths.Settings).Movement), start);
+        StageLook look;
+        while ((look = director.Look(script, key)).IsWorking)
+            more.WaitOne(1000);
+        if (look is not { Film: { } film, Span: var span })
+            throw new ModEditException(look.Why ?? "The line can't be come to.");
+        var frame = film.Frames[span.Moment];
+        var place = film.Stage;
+        string At(System.Numerics.Vector3 at) => string.Create(CultureInfo.InvariantCulture, $"{at.X - place.Origin.X:0.##},{at.Y:0.##},{at.Z - place.Origin.Z:0.##}");
+        _out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"In {ChunkPlace.Of(Plugins, start.Stage)}{(start.By is { } by ? $", as {MapEdits.NameOf(Catalog, by)} starts it" : ", to try it")}, {span.Moment / 60f:0.0} s in; the line lasts {(span.Last - span.First) / 60f:0.0} s."));
+        _out.WriteLine(frame.HasCamera ? $"The camera is at {At(frame.Eye)} and looks at {At(frame.Aim)}{(frame.Middle is { } middle ? $", going round {At(middle)}" : "")}." : "The camera hasn't been put anywhere yet.");
+        for (var i = 0; i < frame.Bodies.Length; i++)
+        {
+            var (from, to) = (film.Frames[span.First].Bodies is { } first && i < first.Length ? first[i].Position : frame.Bodies[i].Position, film.Frames[span.Last].Bodies[i].Position);
+            var feet = new System.Numerics.Vector3(0, film.Actors[i].Radius, 0);
+            _out.WriteLine($"{RecordNames.Of(Catalog, film.Actors[i].Entity)} stands at {At(frame.Bodies[i].Position - feet)}{(System.Numerics.Vector3.Distance(from, to) > 0.15f ? $", going from {At(from - feet)} to {At(to - feet)}" : "")}{(frame.Bodies[i].IsHidden ? ", unseen, as the camera looks out of their eyes" : "")}.");
+        }
+        foreach (var mark in StageDiagram.Of(film, span, Plugins, record, node).Marks.Where(m => m.Here.Count > 0))
+            _out.WriteLine($"Mark {mark.Mark} is {mark.Object}, at {At(mark.Position)}.");
+        foreach (var supposed in film.Supposed.ToList().Where(s => s.Script == script))
+            _out.WriteLine($"To come here it's supposed that what line {StageDirector.KeyOf(record.NodeAt(supposed.Node)!)} asks, {supposed.Asks.Name}, {(record.NodeAt(supposed.Node)!.Kind == ScriptNodeKind.Case ? $"comes to {supposed.Value}" : supposed.Value == 1 ? "is so" : "isn't so")}.");
+        foreach (var note in StageNote.Of(Plugins, record, start.Stage, span.Marks, director.Films).Where(n => n.Node == node))
+            _out.WriteLine($"Wrong: {note.Fault switch { StageFault.NoMark => $"there's no mark {note.Mark} in the chunk", StageFault.NoActor => $"{(note.Who is { } who ? RecordNames.Of(Catalog, who) : "whoever it's for")} hasn't come in", StageFault.NoCamera => "the camera hasn't been put anywhere", _ => note.Says }}.");
     }
 
     private static void Draw(string program, IReadOnlyList<string> options, string file) => Draw(program, at => [.. options, "--screenshot", at], file,
