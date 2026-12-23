@@ -296,7 +296,8 @@ public partial class ScriptPlayer : VBoxContainer
         var nodes = Played();
         var ops = nodes.SelectMany(n => n.Ops).ToList();
         // One that goes by the companions' places asks of whoever can have them.
-        var hasPlaces = nodes.Any(n => (n.Speaker is { } s && Who.Is(s)) || Who.Tokens.Any(t => n.Text.Contains(t.Token, StringComparison.Ordinal)) || n.Ops.Any(o => o.NamedByPlace is { } p && p != Who.Leader));
+        var hasPlaces = nodes.Any(n => IsCompanion(n.Speaker) || Who.Tokens.Any(t => IsCompanion(t.Who) && n.Text.Contains(t.Token, StringComparison.Ordinal)) || n.Ops.Any(o => IsCompanion(o.NamedByPlace)));
+        static bool IsCompanion(RecordId? who) => who is { } id && Who.Is(id) && id != Who.Leader && id != Who.Subject;
         var members = ops.OfType<ScriptOp.CheckMember>().Select(o => o.Entity).Where(e => !Who.Is(e))
             .Concat(hasPlaces ? _catalog.Plugins.All<EntityRecord>(RecordTypes.Entity).Where(e => e.Member is not null && e.Id != _game?.Game.Leader).Select(e => e.Id) : []);
         foreach (var member in members.Distinct())
