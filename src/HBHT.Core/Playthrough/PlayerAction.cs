@@ -41,7 +41,7 @@ public enum ActionKind
 /// <param name="Index">Its place in <see cref="QuestModel.Actions"/>.</param>
 /// <param name="Place">The map object it uses, or for <see cref="ActionKind.Enter"/> the chunk, or for an event none.</param>
 /// <param name="Script">The script it plays, if any.</param>
-/// <param name="Choices">The nodes of the choices to take, in order, on the pages that offer choices.</param>
+/// <param name="Choices">The choices to take, in order, on the pages that offer choices.</param>
 /// <param name="Presence">The object's gates, and that the player can reach it.</param>
 /// <param name="Requires">What its script's conditions need for it to go this way, and what code decides (<see cref="CodeGate"/>).</param>
 /// <param name="Effects">What it does, in order.</param>
@@ -53,7 +53,7 @@ public sealed record PlayerAction(
     ActionKind Kind,
     RecordId? Place,
     RecordId? Script,
-    IReadOnlyList<int> Choices,
+    IReadOnlyList<ChoiceWanted> Choices,
     IReadOnlyList<Literal> Presence,
     IReadOnlyList<Literal> Requires,
     IReadOnlyList<Effect> Effects,
@@ -65,7 +65,7 @@ public sealed record PlayerAction(
     /// Other choices that go the same way: where ways through the script were one across a condition that changed nothing, each
     /// branch's. The pilot takes whichever the pages offer.
     /// </summary>
-    public IReadOnlyList<IReadOnlyList<int>> OtherChoices { get; init; } = [];
+    public IReadOnlyList<IReadOnlyList<ChoiceWanted>> OtherChoices { get; init; } = [];
 
     /// <summary>The way through its script it takes, for an action that plays one.</summary>
     public ScriptWay? Way { get; init; }
@@ -101,7 +101,7 @@ public sealed record PlayerAction(
         if (Script is { } script)
             what += $" ({script.Key})";
         if (Choices.Count > 0)
-            what += $", choosing {string.Join(" ", Choices)}";
+            what += $", choosing {string.Join(" ", Choices.Select(c => c.Script == Script ? $"{c.Choice}" : $"{c.Script.Key}:{c.Choice}"))}";
         if (Buys is { } item)
             what += $", buying {item}";
         if (Leaves is { } left)

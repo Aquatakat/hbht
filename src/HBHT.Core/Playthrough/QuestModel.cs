@@ -635,9 +635,9 @@ public sealed class QuestModel
     private bool Leavable(RecordId item) =>
         _unwanted.Contains(item) && Plugins.TryGet<ItemRecord>(item) is { } record && record.Traits?.MustTake != true;
 
-    private PlayerAction? Add(ActionKind kind, RecordId? place, RecordId? script, IReadOnlyList<int> choices, List<Literal>? presence,
+    private PlayerAction? Add(ActionKind kind, RecordId? place, RecordId? script, IReadOnlyList<ChoiceWanted> choices, List<Literal>? presence,
         IReadOnlyList<Literal> requires, IReadOnlyList<Effect> effects, bool wins = false, RecordId? buys = null, string? fault = null,
-        IReadOnlyList<IReadOnlyList<int>>? others = null, ScriptWay? way = null, RecordId? leaves = null)
+        IReadOnlyList<IReadOnlyList<ChoiceWanted>>? others = null, ScriptWay? way = null, RecordId? leaves = null)
     {
         if (presence is null || !Consistent(presence.Concat(requires)))
             return null;

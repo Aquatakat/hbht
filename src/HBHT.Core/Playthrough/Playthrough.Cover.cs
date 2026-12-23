@@ -517,7 +517,7 @@ public sealed partial class Playthrough
         }
         foreach (var (trigger, play) in Triggers.Opened(state, action, Worth))
         {
-            wanted.AddRange(StepTranslation.Choices(play, Model.Plugins, notes));
+            wanted.AddRange(play.Choices);
             Progress?.Invoke($"     the step opens {trigger.Id}; if it plays, it goes by {play.Describe()}");
         }
         return wanted;

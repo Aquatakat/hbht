@@ -16,7 +16,7 @@ namespace HBHT.Core.Playthrough;
 /// before), and the way it keeps may be the one the state doesn't take: the pages say which.
 /// </remarks>
 public sealed class WantedChoices(IEnumerable<ChoiceWanted> wanted, IConversationPolicy? fallback = null,
-    (RecordId Script, IReadOnlyList<IReadOnlyList<int>> Choices)? ways = null) : IConversationPolicy
+    (RecordId Script, IReadOnlyList<IReadOnlyList<ChoiceWanted>> Choices)? ways = null) : IConversationPolicy
 {
     private readonly Dictionary<(RecordId Script, int Node), List<ChoiceWanted>> _wanted = wanted
         .GroupBy(w => (w.Script, w.Node)).ToDictionary(g => g.Key, g => g.ToList());
@@ -24,7 +24,7 @@ public sealed class WantedChoices(IEnumerable<ChoiceWanted> wanted, IConversatio
     private readonly List<ChoiceWanted> _taken = [];
     private readonly List<ChoiceMiss> _missed = [];
     private readonly HashSet<ChoiceWanted> _asked = [];
-    private readonly List<int> _path = [];
+    private readonly List<ChoiceWanted> _path = [];
     private bool _offWays;
 
     public IConversationPolicy Fallback { get; } = fallback ?? FirstChoice.Instance;
@@ -53,10 +53,10 @@ public sealed class WantedChoices(IEnumerable<ChoiceWanted> wanted, IConversatio
                     continue;
                 for (var i = 0; i < page.Page.Choices.Count; i++)
                 {
-                    if (page.Page.Choices[i].Node != choices[_path.Count])
-                        continue;
-                    _path.Add(choices[_path.Count]);
                     var hit = new ChoiceWanted(page.Script.Id, page.Page.Line.Node, page.Page.Choices[i].Node);
+                    if (hit != choices[_path.Count])
+                        continue;
+                    _path.Add(hit);
                     _asked.Add(hit);
                     _taken.Add(hit);
                     return i;
