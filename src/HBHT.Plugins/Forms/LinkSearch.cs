@@ -56,8 +56,8 @@ public static class RecordNames
     public static bool IsThere(PluginCatalog catalog, RecordId id) => id.Type switch
     {
         RecordTypes.MapObject => Object(catalog, id) is not null,
-        // A clip is in its scene's file, with none of its own.
-        RecordTypes.Animation => id.Namespace == RecordId.BaseNamespace,
+        // One of the game's is in its scene's file, with none of its own.
+        RecordTypes.Animation when id.Namespace == RecordId.BaseNamespace => true,
         _ => catalog.Find(id) is not null,
     };
 

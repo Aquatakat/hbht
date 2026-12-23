@@ -26,7 +26,7 @@ internal sealed partial class ModTool
         var found = 0;
         if (!texts)
         {
-            var choices = new LinkSearch(Catalog, types.Count > 0 ? types : [.. Catalog.Types.Except([RecordTypes.Animation])]).Find(words, most, out found);
+            var choices = new LinkSearch(Catalog, types.Count > 0 ? types : [.. Catalog.Types]).Find(words, most, out found);
             foreach (var choice in choices)
                 Row(choice.Id, NameOf(choice.Id) is var called && called.StartsWith(choice.Name, StringComparison.Ordinal) ? called : choice.Name, choice.Detail.Replace(choice.Id.ToString(), "", StringComparison.Ordinal).TrimEnd(' ', '·'));
             More(found, choices.Count, "name more words, or a --type");
@@ -113,6 +113,18 @@ internal sealed partial class ModTool
     }
 
     // ---- What names what -------------------------------------------------------------------------------------------------
+
+    /// <summary>Writes one of the game's models out for its author to animate.</summary>
+    private void Model(ModArgs args)
+    {
+        var id = Id(args.Need("whose model it is: an actor, an entity or a scene"));
+        var typed = args.Need("the file to write, a .glb");
+        var file = Path.Combine(_folder, typed.EndsWith(".glb", StringComparison.OrdinalIgnoreCase) ? typed : typed + ".glb");
+        if (Catalog.Find(id) is null)
+            throw new ModEditException(Missing(id));
+        File.WriteAllBytes(file, AnimatedModel.Write(Catalog.Plugins, id, r => RecordNames.Of(Catalog, r)));
+        _out.WriteLine($"{file} has {AnimatedModel.SceneOf(Catalog.Plugins, id)}, its parts and its animations. Animate it, and bring in what you export. It's the game's own model, so don't put it in a mod.");
+    }
 
     private void Links(ModArgs args)
     {

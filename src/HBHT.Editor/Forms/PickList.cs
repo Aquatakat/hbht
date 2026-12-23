@@ -385,8 +385,8 @@ public partial class PickList : PopupPanel
         bool IsOver() => asked != _asked || !IsInstanceValid(this) || _done;
         if (IsOver())
             return;
-        var (file, animation, actor) = chosen is not { } id ? (null, null, null) : id.Type == RecordTypes.Scene ? (plugins.FindAsset(id, "glb"), null, null) : Actor(id);
-        var glb = file is null ? null : await File.ReadAllBytesAsync(file);
+        var (file, animation, actor) = chosen is not { } id ? (null, null, null) : id.Type == RecordTypes.Scene ? (plugins.SceneFile(id), null, null) : Actor(id);
+        var glb = file is null ? null : await Task.Run(file.Read);
         if (IsOver())
             return;
         if (glb is null)
@@ -394,8 +394,8 @@ public partial class PickList : PopupPanel
         else
             _model.Show(glb, animation, null, null, chosen!.Value.Type == RecordTypes.Scene ? chosen : null, head: actor?.Head);
 
-        (string?, string?, ActorRecord?) Actor(RecordId id) => ModelPage.SceneOf(plugins, id) is not { } of ? (null, null, null)
-            : plugins.TryGet<ActorRecord>(id) is { } actor && actor.StateAt(actor.InitialState) is { } state ? (of.Path, SceneNames.Animation(state.Animation), actor) : (of.Path, null, null);
+        (SceneFile?, string?, ActorRecord?) Actor(RecordId id) => ModelPage.SceneOf(plugins, id) is not { } of ? (null, null, null)
+            : plugins.TryGet<ActorRecord>(id) is { } actor && actor.StateAt(actor.InitialState) is { } state ? (of, SceneNames.Animation(state.Animation), actor) : (of, null, null);
     }
 
     private void PickChosen()

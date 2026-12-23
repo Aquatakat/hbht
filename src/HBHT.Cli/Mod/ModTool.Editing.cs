@@ -393,7 +393,14 @@ internal sealed partial class ModTool
         if (!types.Contains(id.Type))
             throw new ModEditException($"{Path.GetFileName(file)} can be {string.Join(" or ", types.Select(t => $"{(t[0] is 'i' ? "an" : "a")} {t}"))}, and {id} isn't one.");
         var isThere = mod.Asset(id) is not null;
-        BringIn.Bring(Session, file, id);
+        try
+        {
+            BringIn.Bring(Session, file, id, args.Get("animation"));
+        }
+        catch (WhichAnimationException e)
+        {
+            throw new ModEditException($"{Path.GetFileName(file)} can't be used. {e.Message}", e);
+        }
         Say($"{(isThere ? "Changed" : id.Namespace == mod.Id ? "Brought in" : "Replaced")} {id}.");
     }
 

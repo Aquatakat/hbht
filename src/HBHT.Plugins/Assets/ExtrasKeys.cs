@@ -27,6 +27,8 @@ public static class ExtrasKeys
 
     /// <summary>An animation's, or a still animation's, extras: the Borg6's archive index.</summary>
     public const string Borg6 = "borg6";
+    /// <summary>A mod's animation's extras, in place of a Borg6: its ID.</summary>
+    public const string Animation = "animation";
     /// <summary>An animation's, or a still animation's, extras: its length in ticks.</summary>
     public const string Length = "length";
 

@@ -684,6 +684,43 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         Assert.Contains("No problems", Does("remove", "artful:item/hat", "-m", "artful"), StringComparison.Ordinal);
     }
 
+    /// <summary>The town guard is written out, a fall made for him is brought back, and he's given it and lies there by it.</summary>
+    [Fact]
+    public void AnAnimationIsMadeForOneOfTheGamesModels()
+    {
+        New("moves");
+        var art = Path.Combine(plugins.Folder, "moves", "art");
+        Directory.CreateDirectory(art);
+        string At(string name) => Path.Combine(art, name);
+
+        Assert.Contains("never goes in a mod", Does("help", "model"), StringComparison.Ordinal);
+        Does("model", "aidyn:entity/0x0206", At("guard.glb"));
+        Refuses("model", "aidyn:item/0x0719", At("hat.glb"));
+        // As it was written out there's nothing new in it, and it's no model for the mod to have.
+        Refuses("bring", At("guard.glb"), "-m", "moves");
+        Refuses("bring", At("guard.glb"), "moves:scene/guard", "-m", "moves");
+
+        var made = new BlenderFile(System.IO.File.ReadAllBytes(At("guard.glb")));
+        made.Animate("Fall", GuardFall.Channels(made));
+        System.IO.File.WriteAllBytes(At("fall.glb"), made.Save());
+        Assert.Contains("moves:animation/fall", Does("bring", At("fall.glb"), "-m", "moves"), StringComparison.Ordinal);
+        made.Animate("Sway", [("transform 21", "rotation", [0, 1], [0, 0, 0, 1, 0.5f, 0, 0, 0.8660254f])]);
+        System.IO.File.WriteAllBytes(At("two.glb"), made.Save());
+        var which = Refuses("bring", At("two.glb"), "-m", "moves");
+        Assert.Contains("Fall", which, StringComparison.Ordinal);
+        Assert.Contains("Sway", which, StringComparison.Ordinal);
+        Assert.Contains("moves:animation/sway", Does("bring", At("two.glb"), "moves:animation/sway", "--animation", "Sway", "-m", "moves"), StringComparison.Ordinal);
+
+        var (ended, said) = Run("""
+            { "patch": "aidyn:actor/0x2A58", "states": [
+              { "index": "moves:fall", "animation": "moves:animation/fall", "branches": [{ "chance": 100, "state": 0 }] },
+              { "index": 0, "branches": { "$prepend": [{ "request": "aidyn:request/9", "chance": 100, "interrupts": true, "state": "moves:fall" }] } } ] }
+            """, "write", "-m", "moves");
+        Assert.True(ended == ModTool.Fine, said);
+        Assert.Contains("aidyn:actor/0x2A58", Does("links", "moves:animation/fall", "-m", "moves"), StringComparison.Ordinal);
+        Assert.Contains("No problems", Does("check", "-m", "moves"), StringComparison.Ordinal);
+    }
+
     /// <summary>The guide that help prints is the doc, and the commands it and the docs name are there.</summary>
     [Fact]
     public void TheGuideNamesCommandsThereAre()

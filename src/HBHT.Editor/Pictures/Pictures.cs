@@ -243,7 +243,7 @@ public sealed partial class Pictures : Node
             }
             if (ModelPicture.Of(catalog, id) is not { } what)
                 return new Read(Step.Found, null, null, "No model");
-            var of = (what, File.GetLastWriteTimeUtc(what.File));
+            var of = (what, what.File.Written);
             if (of.Equals(known))
                 return null;
             var (scene, head) = FilesOf(what);
@@ -260,7 +260,7 @@ public sealed partial class Pictures : Node
         }
     }
 
-    private static (byte[] Scene, byte[]? Head) FilesOf(ModelPicture what) => (File.ReadAllBytes(what.File), what.Head is { } head ? File.ReadAllBytes(head) : null);
+    private static (byte[] Scene, byte[]? Head) FilesOf(ModelPicture what) => (what.File.Read(), what.Head is { } head ? File.ReadAllBytes(head) : null);
 
     private static bool IsAboutTheFile(Exception e) => e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException or FormatException or InvalidOperationException
         or KeyNotFoundException or IndexOutOfRangeException or ArgumentException;
@@ -305,7 +305,7 @@ public sealed partial class Pictures : Node
                 GD.PushWarning($"{entry.Id} has no picture: {e.Message}");
                 why = "Can't be drawn";
             }
-            (entry.Source, entry.Catalog, entry.Step) = (what is null ? null : (what, File.GetLastWriteTimeUtc(what.File)), catalog, Step.Found);
+            (entry.Source, entry.Catalog, entry.Step) = (what is null ? null : (what, what.File.Written), catalog, Step.Found);
             if (entry.Size == PictureSizes.Small)
             {
                 _goneOver.Add(entry.Id);
@@ -385,7 +385,7 @@ public sealed partial class Pictures : Node
                     var isThere = true;
                     try
                     {
-                        if (ModelPicture.Of(catalog, id) is { } what && (what, File.GetLastWriteTimeUtc(what.File)) is var of && !(_known.TryGetValue(id, out var known) && of.Equals(known)))
+                        if (ModelPicture.Of(catalog, id) is { } what && (what, what.File.Written) is var of && !(_known.TryGetValue(id, out var known) && of.Equals(known)))
                         {
                             var (scene, head) = FilesOf(what);
                             if (isThere = folder.Has(what.Key(scene, head)))

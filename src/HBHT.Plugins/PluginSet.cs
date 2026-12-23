@@ -328,8 +328,7 @@ public sealed partial class PluginSet
     /// What a record's references name, for <see cref="Validate"/> (docs/systems/plugins.md#references): an ID of a type its field allows
     /// (<see cref="RefersToAttribute"/>), and one some plugin has. A type with a class is had as a record; a map object as an element of its
     /// chunk's objects; an asset (a scene, texture, image, sample, collision or fill) as a file under a plugin's <c>assets/</c>, of any
-    /// extension; an animation, a clip in its scene's glTF with no file of its own, by its type alone, since finding it means reading its scene.
-    /// A mod's own animation is refused: the engine finds a clip by its number (<c>SceneNames.Animation</c>), which a mod's key isn't.
+    /// extension, a mod's animation among them; one of the game's animations, a clip in its scene's glTF with no file of its own, by its type alone, since finding it means reading its scene.
     /// </summary>
     private sealed class ReferenceTargets(PluginSet set)
     {
@@ -347,8 +346,6 @@ public sealed partial class PluginSet
                     continue;
                 if (!allowed.Contains(to.Type))
                     yield return (reference.Path, to, $"{to} is {Article(to.Type)}, where {reference.Property.Name} names {Either(allowed)}.", ProblemKind.Reference);
-                else if (to.Type == RecordTypes.Animation && to.Namespace != RecordId.BaseNamespace)
-                    yield return (reference.Path, to, $"{to} names a mod's own animation, which the engine can't play yet: an actor plays the base game's clips, aidyn:animation/0xHHHH, by their numbers.", ProblemKind.Dangling);
                 else if (!Has(to) && EngineNumbers.Of(to) is { } number)
                     yield return (reference.Path, to, number.Instead(to), ProblemKind.Dangling);
                 else if (!Has(to))
@@ -380,7 +377,7 @@ public sealed partial class PluginSet
                 }
                 return indexes?.Contains(ChunkRecord.KeyOf(id)) == true;
             }
-            if (id.Type == RecordTypes.Animation)
+            if (id.Type == RecordTypes.Animation && id.Namespace == RecordId.BaseNamespace)
                 return true;
             return set.HasAsset(id);
         }

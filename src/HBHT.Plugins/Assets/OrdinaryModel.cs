@@ -161,7 +161,7 @@ public static class OrdinaryModel
 
     // ---- The file --------------------------------------------------------------------------------------------------------
 
-    private static (JsonObject Root, byte[] Bin) Open(byte[] glb)
+    internal static (JsonObject Root, byte[] Bin) Open(byte[] glb)
     {
         if (glb.Length < 20 || BinaryPrimitives.ReadUInt32LittleEndian(glb) != Magic)
         {
@@ -198,7 +198,7 @@ public static class OrdinaryModel
             throw new InvalidDataException("It isn't glTF 2.0. Export it again as glTF 2.0.");
     }
 
-    private static byte[] Written(JsonObject root, byte[] bin)
+    internal static byte[] Written(JsonObject root, byte[] bin)
     {
         var json = Encoding.UTF8.GetBytes(root.ToJsonString());
         var (jsonLength, binLength) = ((json.Length + 3) & ~3, (bin.Length + 3) & ~3);
@@ -217,7 +217,7 @@ public static class OrdinaryModel
     }
 
     /// <summary>Does something with a file that may be put together in any way at all: what's thrown where it isn't a glTF's way is an <see cref="InvalidDataException"/> too.</summary>
-    private static T Guarded<T>(Func<T> work)
+    internal static T Guarded<T>(Func<T> work)
     {
         try
         {
@@ -230,7 +230,7 @@ public static class OrdinaryModel
         }
     }
 
-    private static int? Whole(JsonNode? number) => number is null ? null
+    internal static int? Whole(JsonNode? number) => number is null ? null
         : number.GetValueKind() == JsonValueKind.Number ? checked((int)double.Parse(number.ToJsonString(), CultureInfo.InvariantCulture)) : throw new FormatException();
 
     // ---- Making it ready -------------------------------------------------------------------------------------------------

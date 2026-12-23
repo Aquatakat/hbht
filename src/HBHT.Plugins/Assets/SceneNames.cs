@@ -20,7 +20,7 @@ public static class SceneNames
     public const string FacingSuffix = " facing";
 
     private const string TransformPrefix = "transform ", LightPrefix = "light ", EmitterPrefix = "emitter ",
-        LocatorPrefix = "locator ", AnimationPrefix = "borg6 ", ImagePrefix = "borg1 ";
+        LocatorPrefix = "locator ", AnimationPrefix = "borg6 ", ImagePrefix = "borg1 ", ModPrefix = "mod ", ModSuffix = " clip";
 
     /// <summary>A transform's node (Borg5 transform <paramref name="transform"/>).</summary>
     public static string Transform(int transform) => Name(TransformPrefix, transform);
@@ -52,8 +52,12 @@ public static class SceneNames
     /// <summary>An animation (Borg6 <paramref name="borg6"/>, its archive index).</summary>
     public static string Animation(int borg6) => Name(AnimationPrefix, borg6);
 
-    /// <summary>An animation record's node name (<see cref="RecordId.HexValue"/>, so a mod's named animation throws).</summary>
-    public static string Animation(RecordId animation) => Animation(animation.HexValue);
+    /// <summary>
+    /// What an animation is called in its scene's glTF: one of the game's by its number, and a mod's by its ID (<see cref="ModClip.AddTo"/>), spelt with nothing that Godot changes in an
+    /// animation's name (<c>: / , [</c>) and not ending in <c>loop</c> or <c>cycle</c>, which it takes for a wish to loop.
+    /// </summary>
+    public static string Animation(RecordId animation) =>
+        animation.Namespace == RecordId.BaseNamespace ? Animation(animation.HexValue) : $"{ModPrefix}{animation.Namespace} {animation.Key}{ModSuffix}";
 
     /// <summary>
     /// How many samples a second an animation has: one a tick, the original's values at each. The exporter writes
@@ -77,8 +81,21 @@ public static class SceneNames
     /// <summary>The number of a locator node's name.</summary>
     public static bool TryLocator(string name, out int locator) => TryNumber(name, LocatorPrefix, out locator);
 
-    /// <summary>The archive index of an animation's name.</summary>
-    public static bool TryAnimation(string name, out int borg6) => TryNumber(name, AnimationPrefix, out borg6);
+    /// <summary>The number of a transform node's name.</summary>
+    public static bool TryTransform(string name, out int transform) => TryNumber(name, TransformPrefix, out transform);
+
+    /// <summary>The animation a name is (<see cref="Animation(RecordId)"/>), one of the game's or a mod's.</summary>
+    public static bool TryAnimation(string name, out RecordId animation)
+    {
+        animation = default;
+        if (TryNumber(name, AnimationPrefix, out var borg6) && borg6 is >= 0 and <= 0xFFFF)
+        {
+            animation = RecordId.Hex(RecordTypes.Animation, borg6);
+            return true;
+        }
+        return name.StartsWith(ModPrefix, StringComparison.Ordinal) && name.EndsWith(ModSuffix, StringComparison.Ordinal) && name.Length > ModPrefix.Length + ModSuffix.Length
+            && name[ModPrefix.Length..^ModSuffix.Length].Split(' ') is [var ns, var key] && RecordId.TryParse($"{ns}:{RecordTypes.Animation}/{key}", out animation);
+    }
 
     /// <summary>The archive index of a texture's image's name.</summary>
     public static bool TryImage(string name, out int borg1) => TryNumber(name, ImagePrefix, out borg1);

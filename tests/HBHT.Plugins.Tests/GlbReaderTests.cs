@@ -187,8 +187,8 @@ public class GlbReaderTests
         Assert.Equal(12, emitter);
         Assert.True(SceneNames.TryLight(SceneNames.Light(0), out var light));
         Assert.Equal(0, light);
-        Assert.True(SceneNames.TryAnimation(SceneNames.Animation(99), out var borg6));
-        Assert.Equal(99, borg6);
+        Assert.True(SceneNames.TryAnimation(SceneNames.Animation(99), out var animation));
+        Assert.Equal("aidyn:animation/0x0063", animation.ToString());
 
         Assert.False(SceneNames.TryLocator(SceneNames.Emitter(3), out _));
         Assert.False(SceneNames.TryLocator("locator x", out _));

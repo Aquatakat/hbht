@@ -75,6 +75,16 @@ public sealed class GlbReader : IDisposable
         }
     }
 
+    /// <summary>Which animation one of the file's is, by its extras: one of the game's by its Borg6, or a mod's by its ID; null for one that says neither.</summary>
+    public static RecordId? AnimationOf(JsonElement animation)
+    {
+        if (!animation.TryGetProperty("extras", out var extras) || extras.ValueKind != JsonValueKind.Object)
+            return null;
+        if (extras.TryGetProperty(ExtrasKeys.Borg6, out var borg6))
+            return RecordId.Hex(RecordTypes.Animation, borg6.GetInt32());
+        return extras.TryGetProperty(ExtrasKeys.Animation, out var id) && RecordId.TryParse(id.GetString(), out var mods) ? mods : null;
+    }
+
     /// <summary>A node's rest transform, from its <c>translation</c>, <c>rotation</c> and <c>scale</c>.</summary>
     public static GlbRest Rest(JsonElement node) => new(
         node.TryGetProperty(Translation, out var t) ? Vec3(t) : Vector3.Zero,

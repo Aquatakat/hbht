@@ -108,7 +108,7 @@ public sealed class ModKeysTests(Na10Import fixture) : IDisposable
     }
 
     [Fact]
-    public void AModsActorPlaysTheBasesAnimationsAndValidationRefusesAModsOwn()
+    public void AModsActorPlaysTheBasesAnimationsAndValidationRefusesOneThatIsntThere()
     {
         var actor = Base.IdsOf(RecordTypes.Actor).First();
         var copy = Base.GetJson(actor)!.DeepClone().AsObject();
@@ -118,12 +118,12 @@ public sealed class ModKeysTests(Na10Import fixture) : IDisposable
         Assert.NotNull(ActorMotion.AsDrawn(set, record, new Lcg(0)));
         Assert.Equal(EmittersRecord.IdOf(record.Scene), RecordId.Parse($"{record.Scene.Namespace}:emitters/{record.Scene.Key}"));
 
-        // A clip of the mod's own: the engine finds clips by their numbers, so loading refuses it rather than playing crashes.
+        // A clip of the mod's own needs its file (ModAnimationPlayTests has those that have one).
         var state = copy["states"]!.AsArray()[0]!.AsObject();
         state["animation"] = $"{Mod}:animation/wave";
         var own = PluginSet.Load([fixture.Data.Dir, _temp.Add("ownclip", ["aidyn"], ("actor.json", copy.ToJsonString().Replace($"\"{Mod}:", "\"ownclip:", StringComparison.Ordinal)))]);
         var problem = Assert.Single(own.Validate(unread: false).Problems);
         Assert.Equal((ProblemKind.Dangling, "ownclip"), (problem.Kind, problem.Plugin));
-        Assert.Contains("a mod's own animation", problem.Message, StringComparison.Ordinal);
+        Assert.Contains("ownclip:animation/wave names an asset no plugin has", problem.Message, StringComparison.Ordinal);
     }
 }

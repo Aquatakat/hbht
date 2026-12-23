@@ -17,14 +17,17 @@ public static class AssetCheck
     public static string? ExtensionOf(string type) => type switch
     {
         RecordTypes.Image or RecordTypes.Texture => "png",
-        RecordTypes.Scene or RecordTypes.Collision or RecordTypes.Fill => "glb",
+        RecordTypes.Scene or RecordTypes.Animation or RecordTypes.Collision or RecordTypes.Fill => "glb",
         RecordTypes.Sample => "wav",
         RecordTypes.Sequence => "dcm",
         _ => null,
     };
 
-    /// <summary>Whether a mod's files of a type are known to work, and so are checked: images, textures and still models.</summary>
-    public static bool IsReady(string type) => type is RecordTypes.Image or RecordTypes.Texture or RecordTypes.Scene;
+    /// <summary>Whether a mod's files of a type are known to work, and so are checked: images, textures, still models and animations.</summary>
+    public static bool IsReady(string type) => type is RecordTypes.Image or RecordTypes.Texture or RecordTypes.Scene or RecordTypes.Animation;
+
+    /// <summary>What to do instead of putting a file in place of one of the game's animations, which have none.</summary>
+    internal const string GamesAnimation = "The game's own animations are inside its models, so there's no file to replace. Give yours a name of the mod's, and name it in the actor's states in place of the game's.";
 
     /// <summary>What's wrong with a file of a type, as a sentence, or null for nothing.</summary>
     public static string? Problem(string type, string path) => Of(type, path).Problem;
@@ -60,6 +63,8 @@ public static class AssetCheck
             case RecordTypes.Image or RecordTypes.Texture:
                 return (ImageHeader.PngProblem(file), []);
             case RecordTypes.Scene:
+                if (AnimationReader.SceneIn(file) is { } games)
+                    return ($"It has the parts of the game's own {games}, which was written out to be animated and isn't the mod's to have: only the animation is. Bring it in as an animation.", []);
                 try
                 {
                     // One the importer wrote, which a mod may have changed, is read as the game reads it.
@@ -75,6 +80,15 @@ public static class AssetCheck
                 catch (Exception e) when (e is not OutOfMemoryException)
                 {
                     return ("It says the importer made it, but it isn't put together as the importer's are. Export it again.", []);
+                }
+            case RecordTypes.Animation:
+                try
+                {
+                    return (null, ModClip.Read(file).Notes);
+                }
+                catch (InvalidDataException e)
+                {
+                    return (e.Message, []);
                 }
             default:
                 return (null, []);

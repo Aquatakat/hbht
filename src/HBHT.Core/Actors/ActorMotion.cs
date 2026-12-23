@@ -19,6 +19,10 @@ public sealed class ActorMotion : IActorMotion
     private readonly ActorClips _clips;
     private readonly SceneSkeleton? _skeleton;
     private readonly int _heldRoot;
+
+    // Each state's clip by its position, and whether it moves the scene, found once, as they're asked for every tick.
+    private readonly ActorClip?[] _byState;
+    private readonly bool[] _moves;
     private Vector3 _lastRoot;
     private bool _made;
     private ActorParticles? _particles;
@@ -34,6 +38,13 @@ public sealed class ActorMotion : IActorMotion
         _clips = clips;
         _skeleton = skeleton;
         _heldRoot = skeleton?.Find(SceneNames.Transform(actor.RootTransform)) ?? -1;
+        _byState = new ActorClip?[actor.Positions];
+        _moves = new bool[actor.Positions];
+        for (var i = 0; i < _byState.Length; i++)
+        {
+            if (actor.StateAt(i) is { } state)
+                (_byState[i], _moves[i]) = (clips.Clip(state.Animation), skeleton?.Animates(state.Animation) == true);
+        }
         Machine = new ActorStateMachine(actor, Length, rolls);
         _lastRoot = Root;
         Posed();
@@ -109,11 +120,11 @@ public sealed class ActorMotion : IActorMotion
     /// root, or that the scene doesn't have, leaves it at the origin, which moves nothing.
     /// </summary>
     public Vector3 Root =>
-        _actor.StateAt(Machine.State) is { } state && _clips.Clip(state.Animation)?.Root is { } root ? root[Math.Min(Machine.Clock - 1, root.Count - 1)] : Vector3.Zero;
+        ClipOf(Machine.State)?.Root is { } root ? root[Math.Min(Machine.Clock - 1, root.Count - 1)] : Vector3.Zero;
 
     /// <summary>How far the root still moves forward to the end of the state it's in, if nothing cuts it short.</summary>
     internal float RootLeft =>
-        _actor.StateAt(Machine.State) is { } state && _clips.Clip(state.Animation)?.Root is { Count: > 0 } root
+        ClipOf(Machine.State)?.Root is { Count: > 0 } root
             ? root[Math.Min(StateLength, root.Count) - 1].Z - Root.Z
             : 0;
 
@@ -211,7 +222,7 @@ public sealed class ActorMotion : IActorMotion
             return null;
         if (_posed is not var (state, clock))
             return _skeleton.Locator(locator, null, 0);
-        return _skeleton.Locator(locator, Borg6(state), clock - 1, _heldRoot, _clips.Pivot);
+        return _skeleton.Locator(locator, _actor.StateAt(state)!.Animation, clock - 1, _heldRoot, _clips.Pivot);
     }
 
     /// <summary>Whether its scene has locator <paramref name="locator"/>.</summary>
@@ -220,12 +231,12 @@ public sealed class ActorMotion : IActorMotion
     /// <summary>The views pose the scene where it stands now if its state's animation moves it; a still one leaves the last pose.</summary>
     private void Posed()
     {
-        if (_skeleton is not null && _skeleton.Animates(Borg6(Machine.State)))
+        if (_moves[Machine.State])
             _posed = (Machine.State, Machine.Clock);
     }
 
-    private int Borg6(int state) => _actor.StateAt(state)!.Animation.HexValue;
+    private ActorClip? ClipOf(int state) => state >= 0 && state < _byState.Length ? _byState[state] : null;
 
     /// <summary>A state's length in ticks: its clip's, or 1 for an animation the scene doesn't have.</summary>
-    private int Length(int state) => _actor.StateAt(state) is { } s ? _clips.Clip(s.Animation)?.Length ?? 1 : 1;
+    private int Length(int state) => ClipOf(state)?.Length ?? 1;
 }
