@@ -133,7 +133,11 @@ public sealed record ContainerKindRecord(RecordId Id, string Name, bool Stays = 
 /// whether it interrupts; the request is its name, and docs/formats/actors.md says what the engine asks it for.
 /// </summary>
 /// <param name="Label">What it's called (<c>idle</c>, <c>walk</c>), for tools.</param>
-public sealed record RequestRecord(RecordId Id, string Label);
+/// <param name="OnGround">
+/// Whether someone found in it (an npc's <c>pose</c>) is down on the ground, lying, slumped or sitting: the player walks over them, and the camera looks for them down there. Dying, held, is so without
+/// saying it.
+/// </param>
+public sealed record RequestRecord(RecordId Id, string Label, bool OnGround = false);
 
 /// <summary>
 /// The numbers requests are played by (ADR 0004's handles): a base request's is its key, the original's number, and a mod's is
