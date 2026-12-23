@@ -18,7 +18,7 @@ This is the one list of what's open. A task's status is in its phase's table bel
 
 The game plays end to end (M1–M5), Phase 4 is done, the [hardcoded content](hardcoded-content.md) log is closed (Dec 13, 2026), the data format audit is done (Dec 14, 2026), and the sample mod plays (Dec 15, 2026, [modding](modding.md)). What's left is the rest of [Phase 5](#phase-5-mod-system-and-tools):
 
-**The editor** in earnest, by [the plan below](#the-editors-plan), its first goal the sample mod made in it from an empty folder to finished, equal to `mods/sample` as it loads. Then the kinds of mods people will want, worked out with the user, and what each needs. The ground under it was gone over first (Dec 19, 2026): it opens past a broken mod, the atlas sees triggers, `world.regate` brings objects out on the spot, the menus hold a mod's stats and skills, and a mod's files can be written without disturbing what their author wrote ([mod writer](systems/mod-writer.md)).
+**The editor** in earnest, by [the plan below](#the-editors-plan), its first goal the sample mod made in it from an empty folder to finished, equal to `mods/sample` as it loads. Then [what mods need next](#what-mods-need-next), worked out with the user from the kinds of mods people will want. The ground under it was gone over first (Dec 19, 2026): it opens past a broken mod, the atlas sees triggers, `world.regate` brings objects out on the spot, the menus hold a mod's stats and skills, and a mod's files can be written without disturbing what their author wrote ([mod writer](systems/mod-writer.md)).
 
 The **enhanced battle AI** ([Phase 6](#phase-6-enhancements-optional-post-parity)) and **the rest of a mod's own assets** (animations and animated actors, sounds, music, collision and fonts; pictures and still models are done) are independent of it and can go at any time.
 
@@ -40,6 +40,22 @@ Agreed with the user Dec 19, 2026. What every slice holds to is in [the editor's
 | **E9 The sample, made by hand** | **Play here** (Dec 19, 2026) starts the game from the editor at a spot, in a window and a folder of its own, with the mod as it is, saved or not, and the editor's game's flags and party ([trying it in the game](systems/editor.md#trying-it-in-the-game)). The user made Maren's quest from an empty mod with it and played it through (Dec 21, 2026); it loads with no problems, and does what `mods/sample`'s does in words and numbers of its own | Done |
 
 Beside them, when it's needed: renaming a record of the mod's own, with what names it in the mod ([mod writer](systems/mod-writer.md#whats-left-out)), as the editor makes IDs from names before the author has settled on them.
+
+### What mods need next
+
+Agreed with the user Dec 22, 2026, from going over what someone might do with Gwernia: a new ending, playing on after the crown, villagers with small errands, another start, new companions. Most of that can be made today; these are what stands in the way. They go roughly in this order.
+
+| Slice | What | Status |
+| --- | --- | --- |
+| **T1 Shared scripts and party slots** | A script calls another on the same stage and goes on when it returns, with flags to say how it went. A script names whoever is in the party by their place in it (the leader and up to three companions) where it names an entity today, so it needs a mark a place rather than one for each person who might come. A companion's farewell is their own, so any recruiting scene can ask for it | |
+| **T2 The recruiting scenes over T1** | Twelve base scenes each carry a copy of every companion's dismissal (1,979 nodes, 45% of their lines repeats, 12 marks in most), so a mod's companion would have to patch them all. The import writes them over T1's calls, if they can be shown to play the same | |
+| **T3 Held poses** | Someone placed on the map can hold the end of an animation, such as a body lying where it fell | |
+| **T4 Errands** | A wander node has whoever arrives do something: play an animation, take up or put away an item, set a flag. A woman fills her bucket at the well and carries it down again. Over T1's way to name whoever it's about | |
+| **T5 Tracks** | Part of a cut-scene runs beside the rest, so the camera pans or people move while the player reads at their own pace, and the two can wait for each other. Today a wait is the whole stage's, and A is dropped while the camera moves. With it, a camera move that goes round a point | |
+| **T6 Staging in the editor** | A cut-scene on its map: its actors, marks and cameras shown at the line that's chosen, a camera set from the view (**Use this view**) with its marks made by the editor, and played on the map from any line | |
+| **T7 A mod's own animations** | Animations and animated actors from a glTF, the next of [a mod's own assets](#phase-5-mod-system-and-tools) | |
+
+Smaller, found on the way: a placed model of a mod's isn't solid, a mod has no sounds or music of its own, a record can't be renamed, and several lines of a script can't be copied at once.
 
 ### Left over from finished work
 
