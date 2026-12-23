@@ -109,6 +109,73 @@ The sample mod has none of this. An npc can be found in a **pose**, which they h
 - **Their model has to have the animation.** Nearly everyone you can fight can die: bandits, companions, monsters. Its town guards and nearly all its townsfolk can't: [make them a fall](#animations), or give a fallen guard the `body` of someone who has one, such as the Human Bandit's (`aidyn:entity/0x021B`). In the editor, **Pose** under the npc's fields offers just what theirs has, and the map shows them in it. `hbht-cli mod check` tells you of a pose that won't show.
 - With `enabled`, they're there once the flag is set and their chunk loads, or at once if whatever sets it runs `world.regate` after. Gate the same person standing by the flag's opposite (`"inverted": true`) to have them alive until then.
 
+### A woman at the well
+
+The sample mod has none of this either. Everyone on a map walks round **wander nodes**: from their home to the node its `next` names, and on from there. A node can have an **errand** too, a list of things that whoever comes there does before they go on ([errands](systems/wanderers.md#errands)). Here a woman carries a bucket up to the well on Gwernia's hill, fills it, and comes back down with it. Call the mod `village_life`, or put your own ID for that all through.
+
+**What she carries and does** is three files of your own: a [model](#models) of a bucket and one of the same bucket full, each with its origin at the top of the handle and the bucket hanging below it, and an [animation](#animations) of her filling it, about four seconds long. `hbht-cli mod model aidyn:actor/0x279C woman.glb` writes her out to animate. Bring them in as `bucket.glb`, `full_bucket.glb` and `fill.glb`. The buckets are items, as what's held in a hand is an item's `model`, though nobody will ever have them in their pack:
+
+```json
+[
+  { "id": "village_life:item/bucket", "name": "Bucket", "icon": "aidyn:image/0x0108", "price": 0, "kind": "Misc", "model": "village_life:scene/bucket" },
+  { "id": "village_life:item/full_bucket", "name": "Full Bucket", "icon": "aidyn:image/0x0108", "price": 0, "kind": "Misc", "model": "village_life:scene/full_bucket" },
+  { "id": "village_life:request/fill", "label": "filling a bucket" },
+  { "id": "village_life:entity/goodwife", "name": "Goodwife", "portrait": "aidyn:image/0x0124", "body": { "actor": "aidyn:actor/0x279C", "radius": 0.5, "scale": 1, "height": 1.7 }, "sounds": { "footsteps": "aidyn:footsteps/2" } },
+  { "id": "village_life:script/goodwife", "label": "Goodwife", "number": 0, "mode": "Conversation", "nodes": [
+    { "index": 0, "kind": "Line", "speaker": "village_life:entity/goodwife", "text": "Up the hill, down the hill. You'd think someone would dig a well at the bottom.", "effect": { "op": "script.end" } } ] },
+  { "patch": "aidyn:actor/0x279C", "states": [
+    { "index": "village_life:fill", "animation": "village_life:animation/fill", "branches": [{ "chance": 100, "state": 0 }] },
+    { "index": 0, "branches": { "$prepend": [{ "request": "village_life:request/fill", "chance": 100, "interrupts": true, "state": "village_life:fill" }] } } ] }
+]
+```
+
+**Her round** is an `npc` with a home, and a node at each corner of the way:
+
+```json
+{ "patch": "aidyn:chunk/0/M07", "objects": [
+  { "type": "npc", "index": "village_life:goodwife", "position": [44, -26.02, 45], "radius": 4, "entity": "village_life:entity/goodwife",
+    "home": "aidyn:mapobject/0/M07/village_life:door", "flags": "Walks", "script": "village_life:script/goodwife" },
+  { "type": "wanderNode", "index": "village_life:door", "position": [44, -26.02, 45], "wanderRadius": 1, "wait": 60, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:up1"],
+    "errand": [
+      { "op": "actor.putAway", "entity": "aidyn:who/subject" },
+      { "op": "script.wait", "ticks": 240 },
+      { "op": "actor.hold", "entity": "aidyn:who/subject", "item": "village_life:item/bucket" } ] },
+  { "type": "wanderNode", "index": "village_life:up1", "position": [54, -25.29, 42.2], "wanderRadius": 1, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:up2"] },
+  { "type": "wanderNode", "index": "village_life:up2", "position": [58.5, -24.36, 42.2], "wanderRadius": 1, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:up3"] },
+  { "type": "wanderNode", "index": "village_life:up3", "position": [65.5, -21.54, 36.8], "wanderRadius": 1, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:up4"] },
+  { "type": "wanderNode", "index": "village_life:up4", "position": [72.6, -19.78, 36.6], "wanderRadius": 0.5, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:up5"] },
+  { "type": "wanderNode", "index": "village_life:up5", "position": [72.7, -19.46, 41], "wanderRadius": 1, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:beside_well"] },
+  { "type": "wanderNode", "index": "village_life:beside_well", "position": [72.3, -18.97, 46.6], "wanderRadius": 0.4, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:well"] },
+  { "type": "wanderNode", "index": "village_life:well", "position": [74, -18.9, 48.5], "wanderRadius": 1, "flags": "Rotate", "next": ["aidyn:mapobject/0/M07/village_life:down1"],
+    "errand": [
+      { "op": "actor.animate", "entity": "aidyn:who/subject", "request": "village_life:request/fill" },
+      { "op": "actor.hold", "entity": "aidyn:who/subject", "item": "village_life:item/full_bucket" } ] },
+  { "type": "wanderNode", "index": "village_life:down1", "position": [72.1, -19.47, 41], "wanderRadius": 1, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:down2"] },
+  { "type": "wanderNode", "index": "village_life:down2", "position": [72.6, -19.78, 36.6], "wanderRadius": 0.5, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:down3"] },
+  { "type": "wanderNode", "index": "village_life:down3", "position": [65.3, -21.56, 36.2], "wanderRadius": 1, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:down4"] },
+  { "type": "wanderNode", "index": "village_life:down4", "position": [58.3, -24.32, 41.4], "wanderRadius": 1, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:down5"] },
+  { "type": "wanderNode", "index": "village_life:down5", "position": [53.8, -25.26, 41.5], "wanderRadius": 1, "flags": "Move", "next": ["aidyn:mapobject/0/M07/village_life:door"] }
+] }
+```
+
+- **`next`** is where they go from a node, straight, so every turn of the way needs a node, with a small `wanderRadius` where it's round a wall: they turn as soon as they're that near. A `wait` is in ticks, 60 a second, and counts from the end of the errand. With no `wait` they walk on without stopping.
+- **A `Rotate` node** is turned to and not walked to. Hers is in the middle of the well, so she turns to it from the node beside it, and has her errand once she faces it.
+- **An errand's steps** come one after another: play an animation and see it through (`actor.animate`), take something up or put it away, wait, turn to a mark (`actor.face`), make a sound, set or clear a flag. `aidyn:who/subject` is whoever has come. With `"continues": true` an animation is kept up instead, over and over, while they do the rest and wait, which is how a smith goes on hammering.
+- **Have the round come right from home.** Whoever's chunk loads is back at their home node, wherever they had got to. They're found there as its errand leaves them, so hers ends with the empty bucket in her hand. A flag that's set on the round is cleared at home the same way.
+- **She isn't in the way of being talked to.** Talked to in the middle, she turns to the player, and afterward goes back to what she was at from its start.
+- **She has to have a hand.** Most townsfolk's models have nothing that marks it, and what they hold isn't seen. The woman in blue's (`aidyn:actor/0x279C`), the town guards' and those of everyone who fights with a weapon do. `hbht-cli mod check` says so, as it does of an animation their model hasn't got.
+- **Nothing happens far from the player.** People stand still beyond 30 or so from where he is, and go on when he's near.
+
+**In the editor**, put her on the map, and with her picked, right-click and choose *Where they go next…* and click on the ground. That puts a node there and picks it, so the next corner is the same again, and the last leads back home. A node's **Errand** is in its form, and one that has one is marked with a white middle. By command, `hbht-cli mod walk "M07 44,45" "M07 72.3,46.6" --corners` says where the way turns, and each node is `hbht-cli mod place wanderNode "M07 54,42" --after` the one before.
+
+**Something at a time of day** needs no more than a flag that's worked out from it:
+
+```json
+{ "id": "village_life:flag/evening", "label": "Evening or night", "formula": { "kind": "Check", "operation": "Greater", "operand": 2, "check": { "op": "check.world", "value": "PartOfDay" } } }
+```
+
+The parts of the day count from 0: morning, midday, afternoon, evening and night. An npc with `"enabled": { "flag": "village_life:flag/evening" }` is there from six in the evening to six in the morning, and one with `"inverted": true` in that is there the rest of the day. So two npcs with rounds of their own are one person who's at the well by day and by the fire at night. Who's there is looked at as their chunk loads, and again whenever something runs `world.regate`, which an errand's step can: with that on the round of someone nearby, they change over while the player is about, though all at once.
+
 ### A quest: `quest.json`, `maren-talk.json`, `k08.json`
 
 The quest's state is flags. A flag needs a record for anything to name it; one with a `journal` adds that journal entry when it's set. Her bow is a new item, a weapon of the Missile skill.
