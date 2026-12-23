@@ -66,17 +66,17 @@ A turn held back by choice has a reason (`HeldReason`). Each is told by where th
 
 | Reason | When | What it does | The line |
 | --- | --- | --- | --- |
-| `Shaken` | its resolve is under what it came with, by hurt or loss | gives a little ground, facing them | shrinks back |
-| `Wary` | the odds are bad | stops at the edge of their reach, and sidles | hangs back warily |
-| `NoRoom` | its friends are round whoever it's after | waits a step behind them | waits for an opening |
+| `Shaken` | its resolve is under what it came with, by hurt or loss | gives a little ground, facing them | backs away |
+| `Wary` | the odds are bad | stops at the edge of their reach, and sidles | hangs back |
+| `NoRoom` | its friends are round whoever it's after | waits a step behind them | can't get close |
 | `Dithers` | dull, and drawn to two alike | looks from one to the other | hesitates |
-| `Regroups` | far from its friends | goes back toward them, never nearer a foe | falls back to regroup |
-| `Bides` | an archer or caster with no shot it dares | goes where it means to shoot from, or out of the way | watches and waits |
-| `Reels` | at grips, and a heavy blow or its leader's fall was too much for it | stays where it is, facing whoever did it | reels |
+| `Regroups` | far from its friends | goes back toward them, never nearer a foe | falls back |
+| `Bides` | an archer or caster with no shot it dares | goes where it means to shoot from, or out of the way | waits |
+| `Reels` | at grips, and a heavy blow or its leader's fall was too much for it | stays where it is, facing whoever did it | staggers |
 
-One at grips who can get at nobody and has no other plan says it waits for an opening too, where it stands. That isn't by choice, and isn't counted as held back.
+One at grips who can get at nobody and has no other plan says it can't get close too, where it stands. That isn't by choice, and isn't counted as held back.
 
-- **The words** are the port's own, since the original has no such turns, and are data: the AI record's `mind.lines`, with `{name}` for its name. They're written as the turn begins, over "begins action", and there's one a turn.
+- **The words** are the port's own, since the original has no such turns, as blunt as its lines are (the user's wording), and are data: the AI record's `mind.lines`, with `{name}` for its name. They're written as the turn begins, over "begins action", and there's one a turn.
 - **The body** stands a second once it's there, turning to each thing it looks at. Regrouping and waiting for an opening, an actor that has a talking or gesturing animation plays it, for a second and a half at most. The attack requests (7 to 10) aren't used: Start Early reads them as beats.
 - **Under Start Early** a turn with nothing to strike lets the next begin at once, and its line was gone in a tick or two. A line of `LineKind.Held` therefore stands for `StartEarlyPacing.LineLeast` (45 drawn ticks) against another turn's beginning, or another held turn's line, which waits. Anything that happens takes the box at once, and the line it cut short comes back. The player's turn ends all that, as the box then shows the battle's own line (`BattleComposer`, `StartEarlyTests.ATurnHeldBackIsToldAndSoonOver`).
 

@@ -75,10 +75,10 @@ public sealed record MindRules(
 /// <param name="Bides">An archer or a caster has no shot it dares, and takes its aim for the next.</param>
 /// <param name="Reels">At grips, a heavy blow or its leader's fall has staggered it.</param>
 public sealed record MindLines(
-    string Shaken = "{name} shrinks back",
-    string Wary = "{name} hangs back warily",
-    string NoRoom = "{name} waits for an opening",
+    string Shaken = "{name} backs away",
+    string Wary = "{name} hangs back",
+    string NoRoom = "{name} can't get close",
     string Dithers = "{name} hesitates",
-    string Regroups = "{name} falls back to regroup",
-    string Bides = "{name} watches and waits",
-    string Reels = "{name} reels");
+    string Regroups = "{name} falls back",
+    string Bides = "{name} waits",
+    string Reels = "{name} staggers");
