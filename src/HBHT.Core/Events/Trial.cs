@@ -137,8 +137,11 @@ public static partial class Trial
     /// <param name="place">What it runs as there: its setup, its condition or its effect.</param>
     public static TrialReport Run(GameState game, PluginCatalog catalog, ScriptOp.Lua op, OpUse place, RecordId script, int node) => Watch(game, catalog, null, watch =>
     {
+        // Who's in the party has their places, as where the script starts now.
+        if (op.With(ScriptCast.Of(game).Places) is not ScriptOp.Lua placed)
+            return (false, [$"{RecordNames.Of(catalog, op.NamedByPlace!.Value)} is no one here, so the script passes it over"], null);
         var ops = new ScriptOps(game.Flags, game, game.Random.World, game.StateFlagsRecord.RandomSkillChecks, null);
-        foreach (var asked in game.Lua.Run(op, new LuaCall(place, Script: script, Node: node)).Ops.Where(ScriptOps.ChangesState))
+        foreach (var asked in game.Lua.Run(placed, new LuaCall(place, Script: script, Node: node)).Ops.Where(ScriptOps.ChangesState))
             ops.Effect(asked);
         return (true, [], null);
     });

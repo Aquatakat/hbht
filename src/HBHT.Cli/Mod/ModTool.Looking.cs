@@ -196,6 +196,11 @@ internal sealed partial class ModTool
     {
         var id = There(args.Need("a record's ID"));
         var (typed, all, plain, find) = (args.Next(), args.Has("all"), args.Has("plain") || _json, args.Get("find"));
+        if (Who.Is(id))
+        {
+            _out.WriteLine($"{id} is a place in the party, which a script names someone by, and no record. {Who.Means(id)}");
+            return;
+        }
         if (RecordTypes.ClassOf(id.Type) is null && id.Type != RecordTypes.MapObject)
         {
             _out.WriteLine($"{id} is an asset, a file and not a record: {string.Join(", ", Catalog.Find(id)?.Assets.Select(a => a.Path) ?? [])}. {Catalog.Find(id)?.Summary}");

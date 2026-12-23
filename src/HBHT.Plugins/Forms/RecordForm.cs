@@ -297,7 +297,10 @@ public sealed class RecordForm
 
     /// <summary>The record types a link may name, which for what a trigger's event is about goes by the event.</summary>
     public IReadOnlyList<string> TargetsAt(FormField field) =>
-        Type.Type == typeof(TriggerRecord) && field.Path.Text == "subject" && TriggerEvents.Of(Event) is { About: { Count: > 0 } about } ? about : field.Type?.Targets ?? [];
+        Type.Type != typeof(TriggerRecord) ? field.Type?.Targets ?? []
+            : field.Path.Text == "subject" && TriggerEvents.Of(Event) is { About: { Count: > 0 } about } ? about
+            // Only a script knows who has which place in the party.
+            : [.. (field.Type?.Targets ?? []).Where(t => t != RecordTypes.Who)];
 
     /// <summary>
     /// Which records are offered for a link, or for an object that starts with one, where only some would do anything: for an npc's pose, the requests that their model has an animation for.

@@ -125,6 +125,61 @@ Once Maren has her bow back, she pays for every beast the party kills: more for 
 
 In 1.0, Dragon Flames does what Lightning does for 10 Stamina against 3. The patch sets its Stamina and description, and replaces its one effect with one whose dice grow with its rank. It uses list operations rather than an array, so an effect another mod adds to the spell stays.
 
+## A companion
+
+Someone who can join is an entity with a `sheet` and a `member`: three flags of yours, set as they join, leave and die, and `kept` to have them come back as they left. **Give them a `farewell`**, the conversation in which they're asked to go. Any recruiting scene written as below then asks them, whoever's mod it's in.
+
+```jsonc
+{ "id": "band:entity/tam", "name": "Tam", "farewell": "band:script/tam_farewell",
+  "member": { "joined": "band:flag/tam_joined", "left": "band:flag/tam_left", "died": "band:flag/tam_died", "kept": true },
+  /* portrait, body and sheet, as Maren's */ }
+
+{ "id": "band:script/tam_farewell", "number": 0, "mode": "Conversation", "nodes": [
+  { "index": 0, "kind": "Menu", "speaker": "aidyn:who/subject", "text": "Shall I make room, {player}?", "links": [1, 3] },
+  { "index": 1, "kind": "Line", "speaker": "aidyn:who/leader", "text": "If you would, Tam.", "links": [2] },
+  { "index": 2, "kind": "Line", "speaker": "aidyn:who/subject", "text": "Until next time, then.",
+    "effect": { "op": "party.removeMember", "entity": "aidyn:who/subject" }, "links": [4] },
+  { "index": 3, "kind": "Line", "speaker": "aidyn:who/leader", "text": "No, stay.", "effect": { "op": "script.end" } },
+  { "index": 4, "kind": "Line", "effect": { "op": "script.end" } } ] }
+```
+
+`aidyn:who/subject` is whom the script is about, here Tam. A farewell says goodbye and takes them out; one who won't go just says so and ends. **End it with `script.end`**: after a last line without one, a script goes back to its own choices.
+
+### Their recruiting scene
+
+A scene doesn't know who'll be in the party, so it names them by their places: `aidyn:who/leader`, and `aidyn:who/companion1` to `companion3`. Three marks do for everyone, and a place with no one in it is passed over, with all it would have said or done. In a text they're `{player}` and `{companion1}` to `{companion3}`.
+
+```jsonc
+{ "id": "band:script/ivo_joins", "number": 0, "mode": "Cutscene", "entities": ["aidyn:entity/0x023F", "band:entity/ivo"], "nodes": [
+  { "index": 0, "kind": "Line", "speaker": "band:entity/ivo", "text": "I'd come along, {player}, if you've room.", "links": [1], "setup": [
+    { "op": "actor.spawn", "entity": "band:entity/ivo", "mark": 900 }, { "op": "actor.spawn", "entity": "aidyn:who/leader", "mark": 901 },
+    { "op": "actor.spawn", "entity": "aidyn:who/companion1", "mark": 902 }, { "op": "actor.spawn", "entity": "aidyn:who/companion2", "mark": 903 },
+    { "op": "actor.spawn", "entity": "aidyn:who/companion3", "mark": 904 }, { "op": "camera.lookAt", "entity": "band:entity/ivo" } ] },
+  // With no companion 3 there's room.
+  { "index": 1, "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:who/companion3" }, "links": [2, 9] },
+  // Each is asked in turn, until someone has gone.
+  { "index": 2, "kind": "Line", "effect": { "op": "script.farewell", "entity": "aidyn:who/companion1", "otherwise": "band:script/would_stay" }, "links": [3] },
+  { "index": 3, "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:who/companion1" }, "links": [4, 9] },
+  { "index": 4, "kind": "Line", "effect": { "op": "script.farewell", "entity": "aidyn:who/companion2", "otherwise": "band:script/would_stay" }, "links": [5] },
+  { "index": 5, "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:who/companion2" }, "links": [6, 9] },
+  { "index": 6, "kind": "Line", "effect": { "op": "script.farewell", "entity": "aidyn:who/companion3", "otherwise": "band:script/would_stay" }, "links": [7] },
+  { "index": 7, "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:who/companion3" }, "links": [8, 9] },
+  { "index": 8, "kind": "Line", "speaker": "band:entity/ivo", "text": "Another time, then.", "effect": { "op": "script.end" } },
+  { "index": 9, "kind": "Line", "speaker": "band:entity/ivo", "text": "Then I'm with you.", "effect": { "op": "party.addMember", "entity": "band:entity/ivo" }, "links": [10] },
+  { "index": 10, "kind": "Line", "effect": { "op": "script.end" } } ] }
+
+// What someone with no farewell says, one line about whoever it is.
+{ "id": "band:script/would_stay", "number": 0, "mode": "Conversation", "nodes": [
+  { "index": 0, "kind": "Line", "speaker": "aidyn:who/subject", "text": "I'd sooner stay." } ] }
+```
+
+- **Whoever leaves keeps their place** until the scene ends, so companion 2 can still be spoken to as they go, and companion 3 is still companion 3. `check.member` says whether they're still in the party. The new one has no place: name them.
+- **`script.call` runs any script** in the same way, and the talk goes on from there when it's done: `{ "op": "script.call", "script": "band:script/oath", "about": "aidyn:who/companion1" }`. Set a flag in it to say how it went. A shop, training or a battle inside one ends the whole scene.
+- **The marks** are `referencePoint`s in the chunk where it's staged, which an npc's or a script object's `script` starts it in.
+- **The base game's own companions have no farewell yet**, nor do its own recruiting scenes ask for one, so until they do yours is asked only in a mod's scenes, and Brenna or Rheda in yours says what `otherwise` does.
+
+In the editor, the places are at the top wherever you pick who speaks or who something's about, and **Does…** has *Ask to leave* and *Run a script*. `hbht-cli mod talk band:script/ivo_joins --join aidyn:entity/0x0243,band:entity/tam,aidyn:entity/0x024C --choose 1` plays it as text with a full party. [Scripts](systems/scripts.md#places-in-the-party) has the whole of how they work.
+
 ## Lua
 
 For what records and triggers can't say: arithmetic, a table to look things up in, a choice among many. A handler is a function in a file in your plugin's `lua/` folder, called by a `lua` op. [Lua](systems/lua.md) has the whole of it.

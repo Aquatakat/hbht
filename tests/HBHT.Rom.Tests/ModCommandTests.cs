@@ -397,6 +397,37 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         Assert.Contains("[fails:aside] ", Does("talk", "aidyn:script/0x0372", "-m", "fails"), StringComparison.Ordinal);
     }
 
+    /// <summary>docs/modding.md's companion and their recruiting scene, as it has them, played with a full party.</summary>
+    [Fact]
+    public void TheGuidesCompanionIsAskedInItsRecruitingScene()
+    {
+        var guide = System.IO.File.ReadAllText(Path.Combine(TestRoms.RepoRoot(), "docs", "modding.md")).ReplaceLineEndings("\n");
+        var from = guide.IndexOf("## A companion", StringComparison.Ordinal);
+        var blocks = JsonBlock().Matches(guide[from..guide.IndexOf("\n## Lua", from, StringComparison.Ordinal)]).Select(m => m.Groups[1].Value);
+        var records = string.Join(",\n", blocks.SelectMany(b => RecordStart().Split(b)).Where(r => r.TrimStart().StartsWith('{'))).Replace("\"id\": \"band:entity/tam\",", "\"id\": \"band:entity/tam\", \"$from\": \"aidyn:entity/0x024D\",", StringComparison.Ordinal);
+        New("band");
+        var flags = string.Concat(new[] { "tam_joined", "tam_left", "tam_died" }.Select(f => $"{{ \"id\": \"band:flag/{f}\" }},"));
+        var (ended, said) = Run($"[{flags} {{ \"id\": \"band:entity/ivo\", \"$from\": \"aidyn:entity/0x0239\", \"name\": \"Ivo\" }}, {records}]", "write", "-m", "band");
+        Assert.True(ended == ModTool.Fine, said);
+
+        string[] party = ["talk", "band:script/ivo_joins", "-m", "band", "--join", "aidyn:entity/0x0243,band:entity/tam,aidyn:entity/0x024C"];
+        Assert.Contains("[band:script/tam_farewell 0] Tam: Shall I make room, Alaron?\n    1. [band:script/tam_farewell 1] If you would, Tam.", Does(party), StringComparison.Ordinal);
+        var goes = Does([.. party, "--choose", "1"]);
+        Assert.Contains("[band:script/would_stay 0] Brenna: I'd sooner stay.", goes, StringComparison.Ordinal);
+        Assert.Contains("Tam left the party", goes, StringComparison.Ordinal);
+        Assert.Contains("[8] Ivo: Another time, then.", Does([.. party, "--choose", "2"]), StringComparison.Ordinal);
+        Assert.Contains("[0] Ivo: I'd come along, Alaron, if you've room.\n[9] Ivo: Then I'm with you.", Does("talk", "band:script/ivo_joins", "-m", "band", "--join", "band:entity/tam"), StringComparison.Ordinal);
+        // By itself, a farewell is about whoever's it is, or whom it's said to be.
+        Assert.Contains("[0] Tam: Shall", Does("talk", "band:script/tam_farewell", "-m", "band"), StringComparison.Ordinal);
+        Assert.Contains("[0] Ivo: Shall", Does("talk", "band:script/tam_farewell", "-m", "band", "--about", "band:entity/ivo"), StringComparison.Ordinal);
+    }
+
+    [GeneratedRegex(@"```jsonc\n(.*?)```", RegexOptions.Singleline)]
+    private static partial Regex JsonBlock();
+
+    [GeneratedRegex(@"\n(?=\{|//)")]
+    private static partial Regex RecordStart();
+
     /// <summary>What the game says comes as it says it, though it hasn't ended, and one that crashes ends as what's tried and fails does.</summary>
     [Fact]
     public void WhatTheGameSaysComesAsItPlays()
@@ -701,7 +732,7 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         // The examples of what's in records are of records there are.
         var set = PluginSet.Load([Path.Combine(plugins.Folder, BasePlugin.Folder)]);
         foreach (Match id in BaseIds().Matches(help + string.Join('\n', ModTool.Verbs.Select(v => v.More))))
-            Assert.True(id.Value.StartsWith("aidyn:mapobject/", StringComparison.Ordinal) || set.Contains(Id(id.Value)) || AssetCheck.ExtensionOf(Id(id.Value).Type) is { } file && set.FindAsset(Id(id.Value), file) is not null, id.Value);
+            Assert.True(id.Value.StartsWith("aidyn:mapobject/", StringComparison.Ordinal) || Who.Is(Id(id.Value)) || set.Contains(Id(id.Value)) || AssetCheck.ExtensionOf(Id(id.Value).Type) is { } file && set.FindAsset(Id(id.Value), file) is not null, id.Value);
     }
 
     [GeneratedRegex(@"(?:hbht-cli mod|^ +mod|`mod) ([a-z]+)", RegexOptions.Multiline)]

@@ -13,17 +13,23 @@ namespace HBHT.Core.Scripts;
 /// reference point whose <see cref="ReferencePointObject.Mark"/> is this plus the op's is the one meant.
 /// </param>
 /// <param name="MapObject">The map object that started it, which remembers skill checks and random lines. None when the engine starts it.</param>
-public sealed record ScriptStart(int Marks = 0, RecordId? MapObject = null);
+/// <param name="About">Whom the script is about (<see cref="Who.Subject"/>), for a tool that plays by itself one that others run. No one in the game.</param>
+/// <param name="IsCalled">Whether it's such a script, which ends where it would go back to the one that runs it rather than being at fault there.</param>
+public sealed record ScriptStart(int Marks = 0, RecordId? MapObject = null, RecordId? About = null, bool IsCalled = false);
 
 /// <summary>A line of text a script shows, as a line or a choice.</summary>
 /// <param name="Node">The node it comes from, which choosing it leaves.</param>
-/// <param name="Speaker">Who says it, for the portrait: its node's <see cref="ScriptNode.Speaker"/>.</param>
+/// <param name="Speaker">Who says it, for the portrait: its node's <see cref="ScriptNode.Speaker"/>, or who has the place that names.</param>
 /// <param name="Text">
 /// With <see cref="ScriptRunner.PlayerToken"/> replaced by the first party member's name as it stood
 /// when the page was made. A page's line has its leading spaces trimmed, as the original trims
 /// them; choices keep theirs.
 /// </param>
-public sealed record ScriptLine(int Node, RecordId? Speaker, string Text);
+public sealed record ScriptLine(int Node, RecordId? Speaker, string Text)
+{
+    /// <summary>The script its <see cref="Node"/> is of, where that's one the runner's script runs (<see cref="ScriptOp.ScriptCall"/>), or null where it's the runner's own.</summary>
+    public RecordId? Called { get; init; }
+}
 
 /// <summary>
 /// What a script shows: a line, and choices under it if it's a menu. When the first choice has the
@@ -79,8 +85,9 @@ public enum ScriptEndKind
 /// </summary>
 public interface IScriptProbe
 {
-    /// <summary>The value of node <paramref name="node"/>'s condition, in place of the game's.</summary>
-    int Condition(int node, ScriptOp.Check check);
+    /// <summary>The value of a condition of node <paramref name="node"/> of <paramref name="script"/>, in place of the game's, with entities where it names places.</summary>
+    /// <param name="script">The runner's script, or one it runs.</param>
+    int Condition(ScriptRecord script, int node, ScriptOp.Check check);
 
     /// <summary>Node <paramref name="node"/>'s effect, taken in place of the game; true where it worked.</summary>
     bool Effect(int node, ScriptOp op);
@@ -129,6 +136,10 @@ public sealed record ScriptEnding(ScriptEndKind Kind, RecordId? Speaker, BattleS
 /// runs its handler on the game's Lua host (docs/systems/lua.md) and carries out what it asks as the node's own ops; with no host, as for a
 /// tool walking a script's ways, it does nothing.
 /// </para>
+/// <para>
+/// A script can run others (<see cref="ScriptOp.ScriptCall"/>, docs/systems/scripts.md#calling-a-script), each in a <see cref="ScriptFrame"/> of its own over the one that called it, and names
+/// those in the party by their places as they were when it started (<see cref="ScriptCast"/>).
+/// </para>
 /// </remarks>
 public sealed class ScriptRunner
 {
@@ -147,6 +158,9 @@ public sealed class ScriptRunner
     /// <summary>Steps through nodes without the player before the runner gives up on a loop.</summary>
     private const int MaxSteps = 10_000;
 
+    /// <summary>How many scripts can be in one another, the first among them: far more than any needs, so one that runs itself comes to it.</summary>
+    public const int MaxFrames = 16;
+
     private readonly ScriptRecord _script;
     private readonly FlagNetwork _flags;
     private readonly IScriptWorld _world;
@@ -161,8 +175,16 @@ public sealed class ScriptRunner
     private readonly IScriptProbe? _probe;
     private readonly Lua.LuaHost? _lua;
 
+    /// <summary>The script's own frame, and over it those of the scripts being run, the last of them playing.</summary>
+    private readonly List<ScriptFrame> _frames = [];
+    /// <summary>A step into a script that's called, or out of one, which the walk takes next (<see cref="Walk"/>).</summary>
+    private Turn _turn;
+    /// <summary>The nodes walked since the player, or the runtime, last moved the script on.</summary>
+    private int _steps;
+
+    private enum Turn { None, Call, Return }
+
     // The original's dialougeInstance.
-    private readonly bool[] _visited;
     private readonly List<ScriptLine> _lines = new(MaxLines);
     private readonly List<RecordId> _enemies = [];
     /// <summary>The script's actors spawned so far, which actor ops can move (<c>ActorAndID::pPlayer</c>).</summary>
@@ -173,10 +195,6 @@ public sealed class ScriptRunner
     private int _approach, _pace;
     /// <summary>The battle's arena, if a <see cref="ScriptOp.BattleArena"/> named one.</summary>
     private RecordId? _battlefield;
-    /// <summary>A case's value, when fewer than two of its links matched (<c>unk10e</c>).</summary>
-    private int? _pendingCase;
-    /// <summary>The menu or case a line with no link goes back to (<c>unk116</c>).</summary>
-    private int? _lastMenu;
     /// <summary>The node whose effect is waiting, which is left when it's done (<c>unk110</c>).</summary>
     private int? _waitingNode;
     private ScriptWait? _wait;
@@ -186,7 +204,7 @@ public sealed class ScriptRunner
     private bool _partnerJoined;
     private bool _started;
 
-    /// <param name="scripts">Finds another script, for <see cref="ScriptOp.ScriptRandomLine"/>.</param>
+    /// <param name="scripts">Finds another script, for <see cref="ScriptOp.ScriptRandomLine"/> and <see cref="ScriptOp.ScriptCall"/>.</param>
     /// <param name="random">The stream skill rolls and random lines draw from.</param>
     /// <param name="randomSkillChecks">While this flag is set, skill checks roll 0–21 (<see cref="StateFlagsRecord.RandomSkillChecks"/>).</param>
     /// <param name="probe">Answers the conditions and takes the state-changing effects in the game's place, for a tool that walks a script's ways.</param>
@@ -205,11 +223,19 @@ public sealed class ScriptRunner
         _scripts = scripts;
         _start = start ?? new ScriptStart();
         _ops = new ScriptOps(flags, world, random, randomSkillChecks, host, _checks, _start.MapObject);
-        // Node i at position i; a node a plugin removed leaves its position empty (docs/systems/plugins.md#adding-to-a-conversation).
-        _visited = new bool[script.Positions];
+        _frames.Add(new ScriptFrame(script, ScriptCast.Of(world, _start.About), _start.Marks));
     }
 
+    /// <summary>The script it was made for, whatever others that runs.</summary>
     public ScriptRecord Script => _script;
+
+    /// <summary>The script that's playing: <see cref="Script"/>, or one it runs.</summary>
+    public ScriptRecord Playing => Now.Script;
+
+    /// <summary>The scripts it's in: its own first, then each that the one before runs, the last of them playing.</summary>
+    public IReadOnlyList<ScriptFrame> Frames => _frames;
+
+    private ScriptFrame Now => _frames[^1];
 
     public ScriptStatus Status => Ending is not null ? ScriptStatus.Ended
         : _wait is null or ScriptWait.Player ? ScriptStatus.Showing
@@ -241,8 +267,8 @@ public sealed class ScriptRunner
     /// <summary>Where it starts from, and the map object that started it.</summary>
     public ScriptStart Origin => _start;
 
-    /// <summary>Whether a node has been taken, which hides it as a choice.</summary>
-    public bool Visited(int node) => _visited[node];
+    /// <summary>Whether a node of the script's own has been taken, which hides it as a choice.</summary>
+    public bool Visited(int node) => _frames[0].Visited(node);
 
     /// <summary>Reaches node 0 and walks on until the script shows something, waits or ends (<c>DialogNode_func</c>).</summary>
     public void Start()
@@ -250,7 +276,7 @@ public sealed class ScriptRunner
         if (_started)
             throw new InvalidOperationException("The script has already started.");
         _started = true;
-        Act(() => Begin(0));
+        Act(() => Walk(Begin(0)));
     }
 
     /// <summary>
@@ -265,14 +291,15 @@ public sealed class ScriptRunner
         _ = Node(node);
         _started = true;
         foreach (var taken in visited ?? [])
-            _visited[taken] = true;
-        _lastMenu = lastMenu;
-        Act(() => Begin(node));
+            Now.Visit(taken);
+        Now.LastMenu = lastMenu;
+        Act(() => Walk(Begin(node)));
     }
 
     /// <summary>
     /// Goes on from where another runner is, for a tool whose script has been changed as it played: what was showing is shown as it now reads, or what it was waiting for is waited for still, with the
-    /// choices that were taken, the checks made, the enemies gathered and the actors spawned. What was done as the node was reached isn't done again.
+    /// choices that were taken, the checks made, the enemies gathered, the actors spawned and the party's places as they were. What was done as the node was reached isn't done again. A script
+    /// that it was running goes on where it was, unless that has changed as well.
     /// </summary>
     /// <param name="was">One that hasn't ended.</param>
     /// <param name="now">Where a node of its script is in this one's, or null for one that's gone.</param>
@@ -281,15 +308,27 @@ public sealed class ScriptRunner
     {
         if (_started)
             throw new InvalidOperationException("The script has already started.");
-        if (was.Ending is not null || (was._waitingNode ?? was._lines.FirstOrDefault()?.Node) is not { } at || now(at) is not { } node)
+        if (was.Ending is not null || (was._waitingNode ?? was._lines.FirstOrDefault()?.Node) is not { } at)
+            return false;
+        var frames = new List<ScriptFrame>();
+        foreach (var from in was._frames)
+        {
+            var isOwn = frames.Count == 0;
+            // Only the script's own nodes are known to have moved.
+            if ((isOwn ? _script : _scripts(from.Script.Id)) is not { } script || !isOwn && script.Positions != from.Script.Positions)
+                return false;
+            var calling = from.Calling is { } calls ? Place(calls, isOwn) : null;
+            if (from.Calling is not null && calling is null)
+                return false;
+            var frame = new ScriptFrame(script, from.Cast, from.Marks) { Calling = calling };
+            frame.GoOnFrom(from, n => Place(n, isOwn));
+            frames.Add(frame);
+        }
+        if (Place(at, frames.Count == 1) is not { } node)
             return false;
         _started = true;
-        for (var n = 0; n < was._visited.Length; n++)
-        {
-            if (was._visited[n] && now(n) is { } taken)
-                _visited[taken] = true;
-        }
-        _lastMenu = was._lastMenu is { } menu ? now(menu) : null;
+        _frames.Clear();
+        _frames.AddRange(frames);
         foreach (var (skill, value) in was._checks)
             _checks[skill] = value;
         _enemies.AddRange(was._enemies);
@@ -297,20 +336,22 @@ public sealed class ScriptRunner
         (_speaker, _cameraTime, _approach, _pace, _battlefield, _partnerJoined) = (was._speaker, was._cameraTime, was._approach, was._pace, was._battlefield, was._partnerJoined);
         if (was._waitingNode is null)
         {
-            Act(() => Begin(node, again: true));
+            Act(() => Walk(Begin(node, again: true)));
             return true;
         }
-        ScriptLine Now(ScriptLine line) => line with { Node = now(line.Node) ?? node };
         (_waitingNode, _wait, _timer) = (node, was._wait, was._timer);
-        _previous = was._previous is { } page ? new ScriptPage(Now(page.Line), [.. page.Choices.Select(Now)]) : null;
-        _lines.AddRange(was._lines.Select(Now));
+        _previous = was._previous is { } page ? new ScriptPage(Moved(page.Line), [.. page.Choices.Select(Moved)]) : null;
+        _lines.AddRange(was._lines.Select(Moved));
         return true;
+
+        int? Place(int n, bool isOwn) => isOwn ? now(n) : n;
+        ScriptLine Moved(ScriptLine line) => line with { Node = Place(line.Node, line.Called is null) ?? node };
     }
 
-    /// <summary>The menu or case that a line with no link would go back to, or null for none yet.</summary>
-    public int? LastMenu => _lastMenu;
+    /// <summary>The menu or case that a line with no link would go back to, in the script that's playing, or null for none yet.</summary>
+    public int? LastMenu => Now.LastMenu;
 
-    /// <summary>The node whose effect it's waiting on, or null where it isn't waiting.</summary>
+    /// <summary>The node of the script that's playing whose effect it's waiting on, or null where it isn't waiting.</summary>
     public int? WaitingNode => _waitingNode;
 
     /// <summary>The player moves on from the line on screen (A). Menus need <see cref="Choose"/>.</summary>
@@ -321,7 +362,7 @@ public sealed class ScriptRunner
         if (Page is { Choices.Count: > 0 } && _waitingNode is null)
             throw new InvalidOperationException("The page has choices; choose one.");
         var node = _waitingNode ?? _lines[0].Node;
-        Act(() => Advance(node));
+        Act(() => Walk(node));
     }
 
     /// <summary>The player takes one of the page's choices.</summary>
@@ -330,7 +371,7 @@ public sealed class ScriptRunner
         if (Page is not { } page || choice < 0 || choice >= page.Choices.Count)
             throw new ArgumentOutOfRangeException(nameof(choice), $"The page has {Page?.Choices.Count ?? 0} choices.");
         var node = _waitingNode ?? page.Choices[choice].Node;
-        Act(() => Advance(node));
+        Act(() => Walk(node));
     }
 
     /// <summary>The runtime has finished what the script is waiting for (<c>DialougeClass::m8004f264</c>).</summary>
@@ -338,7 +379,7 @@ public sealed class ScriptRunner
     {
         if (Status != ScriptStatus.Waiting || _waitingNode is not { } node)
             throw new InvalidOperationException($"The script isn't waiting ({Status}).");
-        Act(() => Advance(node));
+        Act(() => Walk(node));
     }
 
     /// <summary>Counts down a <see cref="ScriptWait.Timer"/> wait, and moves on when it runs out (<c>FUN_80058b30</c>).</summary>
@@ -356,7 +397,7 @@ public sealed class ScriptRunner
     }
 
     /// <summary>
-    /// Ends the script at once, as <see cref="ScriptOp.ScriptEnd"/> does: the debug build's B.
+    /// Ends the script at once, with whatever others it's running, as <see cref="ScriptOp.ScriptEnd"/> does: the debug build's B.
     /// 1.0 has no skip: the decomp's R + A + Z + B isn't in it (<c>cutScene_control_func</c> at
     /// <c>0x80051378</c> only tests B, which does nothing).
     /// </summary>
@@ -376,28 +417,41 @@ public sealed class ScriptRunner
         _previous = Page;
         _lines.Clear();
         _wait = null;
+        _steps = 0;
         move();
         if (Ending is null && _wait is null && _lines.Count == 0)
             Fault("Nothing to show: the original would be left with no text on screen.");
     }
 
-    private ScriptNode Node(int index) => _script.NodeAt(index) ??
-        throw new InvalidDataException($"{_script.Id} has no node {index}.");
+    /// <summary>A node of the script that's playing.</summary>
+    private ScriptNode Node(int index) => Playing.NodeAt(index) ??
+        throw new InvalidDataException($"{Playing.Id} has no node {index}.");
 
     private static IReadOnlyList<int> Links(ScriptNode node) => node.Links ?? [];
 
     private static int? Link(ScriptNode node, int i) => node.Links is { } links && i < links.Count ? links[i] : null;
 
-    /// <summary>Whether a choice can be offered: not yet taken, or the script lets choices be taken again.</summary>
-    private bool Takeable(int node) => !_visited[node] || _script.Mode is ScriptMode.Backdrop or ScriptMode.Help;
+    /// <summary>Whether a choice can be taken: not yet, or the script lets choices be taken again.</summary>
+    private bool Takeable(int node) => !Now.Visited(node) || _script.Mode is ScriptMode.Backdrop or ScriptMode.Help;
 
-    private bool Selects(int node, int value) => Node(node).Selects?.Holds(value) == true;
+    /// <summary>The links of a case that a value selects, taken or not. One whose line is no one's (<see cref="IsUnsaid"/>) isn't among them unless there's no other.</summary>
+    private List<int> Selected(ScriptNode @case, int value)
+    {
+        var all = Links(@case).Where(l => Node(l).Selects?.Holds(value) == true).ToList();
+        return all.Exists(l => !IsUnsaid(l)) ? all.FindAll(l => !IsUnsaid(l)) : all;
+    }
 
-    private bool Stopped => Ending is not null || _waitingNode is not null;
+    private bool Stopped => Ending is not null || _waitingNode is not null || _turn != Turn.None;
+
+    /// <summary>Whether a node's line isn't said, as whoever says it, or someone it names, is a place that no one has (<see cref="Who"/>).</summary>
+    private bool IsUnsaid(int node) => Node(node) is var n && (n.Speaker is { } speaker && Now.Cast.At(speaker) is null || Now.Cast.NamesNoOne(n.Text));
+
+    /// <summary>What a line says: nothing where no one's there to say it, or to be named in it.</summary>
+    private string Says(int node) => Node(node).Text is { Length: > 0 } text && !IsUnsaid(node) ? text : "";
 
     /// <summary>
     /// Adds a line under its node's speaker (<c>FUN_800b6b54</c>), the player's name in place of
-    /// <see cref="PlayerToken"/>. The original has room for nine.
+    /// <see cref="PlayerToken"/> and others' where it says so (<see cref="Who.Tokens"/>). The original has room for nine.
     /// </summary>
     private void Push(int node, string text)
     {
@@ -405,8 +459,8 @@ public sealed class ScriptRunner
         {
             if (_world.PlayerName is { } name)
                 text = Named(text, name);
-            _speaker = Node(node).Speaker;
-            _lines.Add(new ScriptLine(node, _speaker, text));
+            _speaker = Node(node).Speaker is { } speaker ? Now.Cast.At(speaker) : null;
+            _lines.Add(new ScriptLine(node, _speaker, Now.Cast.Named(text)) { Called = _frames.Count > 1 ? Playing.Id : null });
         }
     }
 
@@ -418,42 +472,40 @@ public sealed class ScriptRunner
     private void Show(int node)
     {
         Push(node, Node(node).Text);
-        if (_script.Mode == ScriptMode.Conversation && Node(node).Effect is ScriptOp.ActorAnimate animate)
+        if (_script.Mode == ScriptMode.Conversation && Node(node).Effect?.With(Now.Cast.Places) is ScriptOp.ActorAnimate animate)
             _host.Cue(new AnimateCue(animate.Entity, Requests.Number(animate.Request)));
     }
 
     /// <summary>The start: a node, node 0 in the game, is reached, and shown or walked through (<c>DialogNode_func</c>).</summary>
     /// <param name="again">Whether it was reached already and is only to be shown (<see cref="GoOnFrom"/>).</param>
-    private void Begin(int at, bool again = false)
+    /// <returns>The node to walk on from (<see cref="Walk"/>), or null where something shows.</returns>
+    private int? Begin(int at, bool again = false)
     {
         if (!again)
         {
-            _visited[at] = true;
+            Now.Visit(at);
             Setup(at);
         }
-        var start = Node(at);
-        switch (start.Kind)
+        switch (Node(at).Kind)
         {
             case ScriptNodeKind.Line:
-                if (start.Text.Length == 0)
-                    Advance(at);
-                else if (again)
-                    Push(at, start.Text);
+                if (Says(at).Length == 0)
+                    return at;
+                if (again)
+                    Push(at, Node(at).Text);
                 else
                     Show(at);
-                break;
+                return null;
             case ScriptNodeKind.If:
-                if (Branch(at) is { } through)
-                    Advance(through);
-                break;
+                return Branch(at);
             case ScriptNodeKind.Case:
-                _lastMenu = at;
+                Now.LastMenu = at;
                 ShowCase(at, setUp: true, again);
-                break;
-            case ScriptNodeKind.Menu:
-                _lastMenu = at;
+                return null;
+            default:
+                Now.LastMenu = at;
                 ShowMenu(at, setUp: true, again);
-                break;
+                return null;
         }
     }
 
@@ -466,44 +518,76 @@ public sealed class ScriptRunner
         switch (Node(node).Kind)
         {
             case ScriptNodeKind.Menu:
-                _lastMenu = node;
+                Now.LastMenu = node;
                 ShowMenu(node, setUp: false);
                 return true;
             case ScriptNodeKind.Case:
-                _lastMenu = node;
+                Now.LastMenu = node;
                 ShowCase(node, setUp: false);
                 return true;
         }
         Setup(node);
-        if (Node(node).Text.Length == 0)
+        if (Says(node).Length == 0)
             return false;
         Show(node);
         return true;
     }
 
+    /// <summary>Walks on from a node, into the scripts it runs and out of them again, until something shows, the script waits, or it ends.</summary>
+    /// <param name="from">The node, or null where something shows already.</param>
+    private void Walk(int? from)
+    {
+        var hasLeft = false;
+        while (true)
+        {
+            if (from is { } node)
+                Advance(node, hasLeft);
+            if (Ending is not null)
+                return;
+            // A step into a script or out of one starts the walk again from there rather than within, so that a run of them takes no stack.
+            switch (_turn)
+            {
+                case Turn.Call:
+                    (_turn, hasLeft) = (Turn.None, false);
+                    from = Begin(0);
+                    break;
+                case Turn.Return:
+                    _turn = Turn.None;
+                    SetDone(Playing);
+                    _frames.RemoveAt(_frames.Count - 1);
+                    (from, hasLeft) = (Now.Calling, true);
+                    Now.Calling = null;
+                    break;
+                default:
+                    return;
+            }
+        }
+    }
+
     /// <summary>
-    /// Leaves a node and walks on until something shows, the script waits, or it ends
+    /// Leaves a node and walks on until something shows, the script waits, it ends, or it comes to go into another or out of it
     /// (<c>dialogNode_func_2</c>). The original recurses where this loops.
     /// </summary>
-    private void Advance(int node)
+    /// <param name="hasLeft">Whether its effect has run already: a call, which has now come back.</param>
+    private void Advance(int node, bool hasLeft)
     {
-        for (var steps = 0; ; steps++)
+        for (; ; hasLeft = false)
         {
-            if (steps == MaxSteps)
+            if (_steps++ == MaxSteps)
             {
                 Fault($"Walked {MaxSteps} nodes without showing anything, from node {node}.");
                 return;
             }
-            if (Leave(node))
+            if (!hasLeft && Leave(node))
                 return;
-            _visited[node] = true;
+            Now.Visit(node);
 
-            if (_pendingCase is { } value)
+            if (Now.PendingCase is { } value)
             {
                 int? next = null;
-                foreach (var link in Links(Node(node)))
+                foreach (var link in Selected(Node(node), value))
                 {
-                    if (Selects(link, value) && Takeable(link))
+                    if (Takeable(link))
                     {
                         next = link;
                         break;
@@ -511,7 +595,7 @@ public sealed class ScriptRunner
                 }
                 if (next is { } chosen)
                 {
-                    _pendingCase = null;
+                    Now.PendingCase = null;
                     if (Reach(chosen))
                         return;
                     node = chosen;
@@ -530,8 +614,19 @@ public sealed class ScriptRunner
                     }
                     return;
                 case ScriptNodeKind.Line:
-                    if ((Link(current, 0) ?? _lastMenu) is not { } next)
+                    if ((Link(current, 0) ?? Now.LastMenu) is not { } next)
                     {
+                        // Back to the script that runs this one, whose own choices are never gone back to from here.
+                        if (_frames.Count > 1)
+                        {
+                            _turn = Turn.Return;
+                            return;
+                        }
+                        if (_start.IsCalled)
+                        {
+                            End(ScriptEndKind.Ended);
+                            return;
+                        }
                         Fault($"Node {node} has no link and there's no menu to go back to: the original reads past the script's nodes.");
                         return;
                     }
@@ -562,7 +657,7 @@ public sealed class ScriptRunner
         {
             _waitingNode = null;
         }
-        return Ending is not null;
+        return Ending is not null || _turn != Turn.None;
     }
 
     /// <summary>
@@ -600,7 +695,7 @@ public sealed class ScriptRunner
         Push(node, menu.Text);
         foreach (var link in Links(menu))
         {
-            if (Takeable(link))
+            if (Takeable(link) && !IsUnsaid(link))
             {
                 if (!again)
                     Setup(link);
@@ -631,14 +726,15 @@ public sealed class ScriptRunner
         Push(node, @case.Text);
         var value = Condition(node);
         // The match count ignores whether a link has been taken.
-        if (Links(@case).Count(l => Selects(l, value)) < 2)
+        var selected = Selected(@case, value);
+        if (selected.Count < 2)
         {
-            _pendingCase = value;
+            Now.PendingCase = value;
             return;
         }
-        foreach (var link in Links(@case))
+        foreach (var link in selected)
         {
-            if (Selects(link, value) && Takeable(link))
+            if (Takeable(link))
             {
                 if (!again)
                     Setup(link);
@@ -650,14 +746,15 @@ public sealed class ScriptRunner
     /// <summary>
     /// Runs a node's setup ops as it's reached (<c>Dialoug_commands</c>), in order. 1.0 runs the ones that set something up
     /// for later (the camera's time, the battle's enemies and bytes, the choices reset) in a pass before the cameras and
-    /// actors, and the importer writes them first.
+    /// actors, and the importer writes them first. One about a place that no one has does nothing (<see cref="ScriptOp.With"/>).
     /// </summary>
     private void Setup(int node)
     {
         if (Node(node).Setup is not { } ops)
             return;
-        foreach (var op in ops)
+        foreach (var named in ops)
         {
+            var op = named.With(Now.Cast.Places);
             switch (op)
             {
                 case ScriptOp.CameraTime time:
@@ -681,7 +778,7 @@ public sealed class ScriptRunner
                     _pace = pace.Pace & 0xFF;
                     break;
                 case ScriptOp.ScriptResetChoices:
-                    Array.Clear(_visited);
+                    Now.Forget();
                     break;
                 case ScriptOp.CameraCutTo cut:
                     _host.Cue(new CameraCue(CameraShot.CutTo, Mark(cut.Mark), cut.Entity, 1));
@@ -702,7 +799,8 @@ public sealed class ScriptRunner
                     _host.Cue(new FaceCue(face.Entity, Mark(face.Mark)));
                     break;
                 case ScriptOp.ActorSpawn spawn:
-                    if (IsActor(spawn.Entity))
+                    // Whoever has a place in the party can be brought in without being listed, as who that is isn't known.
+                    if (named.NamedByPlace is not null || IsActor(spawn.Entity))
                         _spawned.Add(spawn.Entity);
                     _host.Cue(new SpawnCue(spawn.Entity, Mark(spawn.Mark)));
                     break;
@@ -713,8 +811,8 @@ public sealed class ScriptRunner
         }
     }
 
-    /// <summary>A mark of the stage: the script's, counted from the number it was started with.</summary>
-    private int Mark(int mark) => (mark + _start.Marks) & 0xFFFF;
+    /// <summary>A mark of the stage: the script's, counted from the number it was started with, or where it's called from its caller's and what the call adds.</summary>
+    private int Mark(int mark) => (mark + Now.Marks) & 0xFFFF;
 
     private int? Mark(int? mark) => mark is { } m ? Mark(m) : null;
 
@@ -722,9 +820,9 @@ public sealed class ScriptRunner
     /// Evaluates a node's condition, or 0 if it has none (<c>DialogEvalCallback</c>, <see cref="ScriptOps.Condition"/>):
     /// a skill check's first result is kept for the rest of the script, and the map object that started it remembers it.
     /// </summary>
-    private int Condition(int node) => Node(node).Condition switch
+    private int Condition(int node) => Node(node).Condition?.With(Now.Cast.Places) switch
     {
-        ScriptOp.Check check when _probe is not null => _probe.Condition(node, check),
+        ScriptOp.Check check when _probe is not null => _probe.Condition(Playing, node, check),
         ScriptOp.Lua lua => RunLua(lua, OpUse.Condition, node),
         ScriptOp.Check check => _ops.Condition(check),
         _ => 0,
@@ -738,7 +836,7 @@ public sealed class ScriptRunner
     {
         if (_lua is null)
             return 0;
-        var result = _lua.Run(lua, new Lua.LuaCall(place, Script: _script.Id, Node: node), _world);
+        var result = _lua.Run(lua, new Lua.LuaCall(place, Script: Playing.Id, Node: node), _world);
         foreach (var op in result.Ops)
         {
             if (ScriptOps.ChangesState(op) && _ops.Effect(op) && op is ScriptOp.PartyAddMember && _script.Mode == ScriptMode.Conversation)
@@ -753,7 +851,8 @@ public sealed class ScriptRunner
     /// </summary>
     private void Effect(int node)
     {
-        if (Node(node).Effect is not { } op)
+        // One about a place that no one has does nothing, and waits for nothing.
+        if (Node(node).Effect?.With(Now.Cast.Places) is not { } op)
             return;
         if (ScriptOps.ChangesState(op))
         {
@@ -767,8 +866,18 @@ public sealed class ScriptRunner
             case ScriptOp.Lua lua:
                 RunLua(lua, OpUse.Effect, node);
                 break;
+            case ScriptOp.ScriptEnd when _frames.Count > 1:
+                _turn = Turn.Return;
+                break;
             case ScriptOp.ScriptEnd:
                 End(ScriptEndKind.Ended);
+                break;
+            case ScriptOp.ScriptCall call:
+                Call(node, call.Script, call.About ?? Now.Cast.Subject, call.Marks);
+                break;
+            case ScriptOp.ScriptFarewell farewell when InParty(node, farewell.Entity):
+                if ((_world.FarewellOf(farewell.Entity) ?? farewell.Otherwise) is { } asks)
+                    Call(node, asks, farewell.Entity, farewell.Marks);
                 break;
             case ScriptOp.ScreenDip:
                 _host.Cue(new FadeOutCue());
@@ -791,7 +900,7 @@ public sealed class ScriptRunner
                 // they've spawned (FUN_80059ae8).
                 if (_script.Mode == ScriptMode.Conversation)
                 {
-                    if (Node(node) is { Kind: ScriptNodeKind.Line, Text.Length: 0 })
+                    if (Node(node).Kind == ScriptNodeKind.Line && Says(node).Length == 0)
                         _host.Cue(new AnimateCue(animate.Entity, Requests.Number(animate.Request)));
                     break;
                 }
@@ -811,6 +920,8 @@ public sealed class ScriptRunner
                 break;
             case ScriptOp.TrainingOpen training:
                 End(ScriptEndKind.Train, keeper: training.Trainer);
+                break;
+            case ScriptOp.ScriptRandomLine when IsUnsaid(node):
                 break;
             case ScriptOp.ScriptRandomLine random:
                 WaitOn(node, ScriptWait.Player);
@@ -842,7 +953,32 @@ public sealed class ScriptRunner
         _wait = wait;
     }
 
-    private bool IsActor(RecordId entity) => _script.Entities?.Contains(entity) == true;
+    private bool IsActor(RecordId entity) => _frames.Exists(f => f.Script.Entities?.Contains(entity) == true);
+
+    private bool InParty(int node, RecordId entity) => _probe is not null ? _probe.Condition(Playing, node, new ScriptOp.CheckMember(entity)) == 1 : _world.InParty(entity);
+
+    /// <summary>
+    /// Goes into another script as a node is left (docs/systems/scripts.md#calling-a-script): the walk goes on at its start (<see cref="Walk"/>), and from this node once it ends or has nowhere to go.
+    /// </summary>
+    private void Call(int node, RecordId id, RecordId? about, int marks)
+    {
+        if (Node(node).Kind != ScriptNodeKind.Line)
+            Fault($"Node {node} runs {id}, which only a line can.");
+        else if (_scripts(id) is not { } script)
+            Fault($"Node {node} runs {id}, which isn't loaded.");
+        else if (!ScriptRecord.CanCall(Playing.Mode, script.Mode))
+            Fault($"Node {node} runs {id}, a {script.Mode}, which a {Playing.Mode} can't.");
+        else if (script.NodeAt(0) is null)
+            Fault($"Node {node} runs {id}, which has no node 0 to start at.");
+        else if (_frames.Count == MaxFrames)
+            Fault($"Node {node} runs {id}, with {MaxFrames} scripts in one another already, as where one runs itself.");
+        else
+        {
+            Now.Calling = node;
+            _frames.Add(new ScriptFrame(script, Now.Cast.About(about), Now.Marks + marks));
+            _turn = Turn.Call;
+        }
+    }
 
     /// <summary>
     /// Shows a line of another script, chosen by a roll of 0–100 that the map object remembers
@@ -878,7 +1014,8 @@ public sealed class ScriptRunner
 
     /// <summary>
     /// Ends the script (<c>DialogCallbackC</c>'s ends, then the mode's end, such as
-    /// <c>FUN_80059c70</c>): cut-scenes, backdrops and the help menu set their done flag.
+    /// <c>FUN_80059c70</c>): cut-scenes, backdrops and the help menu set their done flag. What ends it in a script it runs, a shop, a battle or a fault, ends them all, the inmost first, and a
+    /// battle is by the rules of the script that starts it.
     /// </summary>
     /// <param name="keeper">Who keeps the shop or trains, by the op.</param>
     /// <param name="hours">How long a camp heal took.</param>
@@ -890,12 +1027,21 @@ public sealed class ScriptRunner
         if (kind == ScriptEndKind.Battle)
         {
             battle = BattleSetup.Scripted(_enemies, _battlefield, _approach, _pace,
-                _script.Mode == ScriptMode.Cutscene, _script.Won, _script.BattleRules);
+                _script.Mode == ScriptMode.Cutscene, Playing.Won ?? _script.Won, Playing.BattleRules ?? _script.BattleRules);
         }
+        if (fault is not null && _frames.Count > 1)
+            fault = $"In {Playing.Id}: {fault}";
         Ending = new ScriptEnding(kind, keeper ?? _speaker, battle, hours, _script.Rests, _partnerJoined, fault);
         _waitingNode = null;
         _wait = null;
-        if (_script.Done is { } done)
+        for (var i = _frames.Count - 1; i >= 0; i--)
+            SetDone(_frames[i].Script);
+    }
+
+    private void SetDone(ScriptRecord script)
+    {
+        // A probe sees to its own script's.
+        if (script.Done is { } done && !(script != _script && _probe?.Effect(-1, new ScriptOp.FlagSet(done)) == true))
             _flags.TrySet(done, true);
     }
 

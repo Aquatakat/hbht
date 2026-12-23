@@ -120,8 +120,11 @@ public sealed class ScriptCards(ScriptForm form, Font font)
     public void Start(ScriptGraph graph)
     {
         (_last, _texts) = (_texts, []);
-        var voices = new[] { form.Player }.OfType<string>().Concat(graph.Speakers.Order(StringComparer.Ordinal)).Distinct().ToList();
+        // The party's leader is the player, by either name.
+        var leader = Who.Leader.ToString();
+        var voices = new[] { form.Player }.OfType<string>().Concat(graph.Speakers.Order(StringComparer.Ordinal)).Where(v => v != leader).Distinct().ToList();
         _voices = voices.Select((v, i) => (v, i)).ToDictionary(v => v.v, v => Voices[v.i % Voices.Length]);
+        _voices[leader] = Voices[0];
         _problems = form.Form.Problems;
         _notes = ScriptNotes.Of(graph, form.Session.Plugins).ToLookup(n => n.Key, n => n.Says);
     }
@@ -236,7 +239,9 @@ public sealed class ScriptCards(ScriptForm form, Font font)
         }
         if (step.Kind == ScriptNodeKind.Case)
             at.Say(PieceKind.Condition, $"goes by: {(step.Condition is { } by ? form.Does(by) : "nothing yet")}", Asks, SmallSize);
-        if (step.Effect is { } op && step.Does != "script.end")
+        if (step.Effect is { } call && step.Does is "script.call" or "script.farewell")
+            at.Say(PieceKind.Effect, $"▶ {form.Does(call)}", Offers, SmallSize, tip: form.Called(step.Key) is { } runs ? $"Runs {form.Form.Words.Link(runs.ToString())} and goes on from here once that's done. A click opens it." : "Runs another script, and goes on from here once that's done.");
+        else if (step.Effect is { } op && step.Does != "script.end")
             at.Say(PieceKind.Effect, $"◆ {form.Does(op)}", IsStaging(op) ? Dim : Does, SmallSize, tip: "What's done as it's left. A click goes to it.");
         if (row.Pieces.All(p => p.Kind is PieceKind.WaysIn or PieceKind.Selects) && step.Does != "script.end")
             at.Say(PieceKind.Text, "· nothing said or done ·", Dim, SmallSize);
@@ -251,6 +256,7 @@ public sealed class ScriptCards(ScriptForm form, Font font)
         {
             { IsBroken: true } => ($"{by}→ nothing: what it went to isn't there", Wrong, "Pick where it goes."),
             { Goes: ScriptGoes.On } => ($"{by}→ {form.Says(graph[exit.To]!)}", Offers, "Where it goes on. A click goes there."),
+            { Goes: ScriptGoes.Returns } or { Goes: ScriptGoes.Ends } when graph.IsCalled => ("↩ back to what runs it", Dim, "It's done here, and the script that runs it goes on."),
             { Goes: ScriptGoes.Ends } => (card.Tail.Does == "script.end" ? "■ ends" : "■ and that ends it", Dim, "The script ends here."),
             { Goes: ScriptGoes.Back } => ($"↩ back to {form.Says(graph[exit.To]!)}", Dim, "With nowhere to go on to, it goes back to the last menu, for the choices not yet taken."),
             _ => ($"{by}→ nowhere: pick where, or end it here", Wrong, "With nowhere to go on to and no menu to go back to, the original breaks off here."),

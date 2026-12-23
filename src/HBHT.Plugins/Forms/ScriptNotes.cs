@@ -29,9 +29,18 @@ public static class ScriptNotes
                 if (!offersAgain && !Ends(graph, step))
                     yield return (step.Key, "Once each choice is taken there's nowhere to go, and the talk breaks off: have one end it, or lead on.");
             }
+            if (!graph.IsCalled && AboutSomeone(step))
+                yield return (step.Key, "Nothing runs this script yet, so it's about no one, and what's said or done by whoever it's about is passed over: have another script run it, or make it someone's farewell.");
             if (GameText.Unshown(plugins, step.Text) is { } unshown)
                 yield return (step.Key, unshown);
         }
+    }
+
+    private static bool AboutSomeone(ScriptStep step)
+    {
+        var who = Who.Subject.ToString();
+        return step.Speaker == who || step.Text.Contains(Who.TokenOf(Who.Subject), StringComparison.Ordinal)
+            || step.Setup.Append(step.Condition).Append(step.Effect).OfType<System.Text.Json.Nodes.JsonObject>().Any(op => op.Any(f => f.Value?.ToString() == who));
     }
 
     /// <summary>Whether anything a menu leads to, by whatever way, ends the script, or has its choices offered again.</summary>

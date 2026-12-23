@@ -51,13 +51,17 @@ public enum PageSource
 /// <summary>
 /// A page with choices to take, as the host asks a policy which.
 /// </summary>
-/// <param name="Script">The script showing it.</param>
+/// <param name="Script">The script showing it: the one that started, or one that it runs.</param>
 /// <param name="Page">Its line and its choices.</param>
 /// <param name="Taken">
 /// The nodes of the choices already taken at this page's node since the script started (<see cref="ScriptLine.Node"/>): a loop back to the
 /// page brings up again those a backdrop or the help menu shows, where a conversation hides them.
 /// </param>
-public sealed record ChoiceContext(HeadlessHost Host, PageSource Source, ScriptRecord Script, ScriptPage Page, IReadOnlySet<int> Taken);
+public sealed record ChoiceContext(HeadlessHost Host, PageSource Source, ScriptRecord Script, ScriptPage Page, IReadOnlySet<int> Taken)
+{
+    /// <summary>The script that started, which <see cref="Script"/> is unless that's one it runs.</summary>
+    public RecordId Started { get; init; } = Script.Id;
+}
 
 /// <summary>
 /// How conversations, signs, backdrops and cut-scenes' pages are read: how long each shows before it's pressed on, and which choice a

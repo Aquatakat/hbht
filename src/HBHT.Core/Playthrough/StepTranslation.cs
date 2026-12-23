@@ -112,7 +112,7 @@ public static class StepTranslation
 
     /// <summary>
     /// The choices an action takes, as the pages that offer them: each choice's node is found among the links of the script's menus
-    /// and cases, the first that offers it. One no menu offers is noted and left out.
+    /// and cases, or of those it runs, the first that offers it. One no menu offers is noted and left out.
     /// </summary>
     public static IReadOnlyList<ChoiceWanted> Choices(PlayerAction action, PluginSet plugins, List<string> notes)
     {
@@ -123,14 +123,25 @@ public static class StepTranslation
             notes.Add($"choices {string.Join(" ", action.Choices)} with no script to offer them");
             return [];
         }
+        var scripts = new List<ScriptRecord> { script };
+        for (var i = 0; i < scripts.Count; i++)
+        {
+            scripts.AddRange(scripts[i].Nodes.SelectMany(n => n.Effect switch
+            {
+                ScriptOp.ScriptCall call => [call.Script],
+                ScriptOp.ScriptFarewell asks => new[] { Who.Is(asks.Entity) ? null : plugins.TryGet<EntityRecord>(asks.Entity)?.Farewell, asks.Otherwise }.OfType<RecordId>(),
+                _ => (IEnumerable<RecordId>)[],
+            }).Distinct().Select(plugins.TryGet<ScriptRecord>).OfType<ScriptRecord>().Where(s => !scripts.Exists(k => k.Id == s.Id)).ToList());
+        }
         var wanted = new List<ChoiceWanted>();
         foreach (var choice in action.Choices)
         {
-            var menu = script.Nodes.FirstOrDefault(n => n.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case && (n.Links ?? []).Contains(choice));
+            var menu = scripts.SelectMany(s => s.Nodes.Where(n => n.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case && (n.Links ?? []).Contains(choice))
+                .Select(n => new ChoiceWanted(s.Id, n.Index, choice))).FirstOrDefault();
             if (menu is null)
                 notes.Add($"choice {choice}: no menu of {scriptId} offers it");
             else
-                wanted.Add(new ChoiceWanted(scriptId, menu.Index, choice));
+                wanted.Add(menu);
         }
         return wanted;
     }

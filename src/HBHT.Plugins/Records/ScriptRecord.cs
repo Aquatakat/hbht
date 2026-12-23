@@ -48,6 +48,12 @@ public sealed record ScriptRecord(
     bool Rests = false,
     BattleRules? BattleRules = null)
 {
+    /// <summary>
+    /// Whether a script of one mode can call one of another (<see cref="ScriptOp.ScriptCall"/>): of its own mode, as it plays where the caller does, or a
+    /// conversation from a cut-scene, which shows lines as one does.
+    /// </summary>
+    public static bool CanCall(ScriptMode caller, ScriptMode called) => caller == called || caller == ScriptMode.Cutscene && called == ScriptMode.Conversation;
+
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ScriptRecord, ScriptNode?[]> _byPosition = new();
 
     /// <summary>
@@ -114,11 +120,12 @@ public enum ScriptNodeKind
 /// <param name="Kind">What it does once reached.</param>
 /// <param name="Text">
 /// What it shows, with line breaks. <c>{player}</c> stands for the name of the party's first
-/// member, and characters U+007F–U+0087 are the font's button pictures.
+/// member, <c>{companion1}</c> to <c>{companion3}</c> for those who are with them, <c>{subject}</c> for whom a called script is about (<see cref="Who"/>), and
+/// characters U+007F–U+0087 are the font's button pictures. A line that names someone who isn't there isn't said.
 /// </param>
 /// <param name="Speaker">
 /// Who says its line, whose portrait shows and who talks as it does. None draws the fallback portrait, as the narrator,
-/// books and signs do. Only a node that shows a line has one: one with text, or one whose effect is a random line.
+/// books and signs do. A place in the party that no one has says nothing (<see cref="Who"/>). Only a node that shows a line has one: one with text, or one whose effect is a random line.
 /// </param>
 /// <param name="Setup">Run in order when the node is reached: the camera, the actors, the battle to come.</param>
 /// <param name="Condition">What an If or Case evaluates. Other kinds never do.</param>
@@ -129,7 +136,7 @@ public sealed record ScriptNode(
     [property: KeyOf("nodes"), JsonPropertyOrder(-1)] int Index,
     [property: JsonPropertyOrder(-1)] ScriptNodeKind Kind,
     string Text = "",
-    [property: RefersTo(RecordTypes.Entity), JsonPropertyOrder(-1)] RecordId? Speaker = null,
+    [property: RefersTo(RecordTypes.Entity, RecordTypes.Who), JsonPropertyOrder(-1)] RecordId? Speaker = null,
     [property: OpPlace(OpUse.Setup)] IReadOnlyList<ScriptOp>? Setup = null,
     [property: OpPlace(OpUse.Condition)] ScriptOp? Condition = null,
     [property: OpPlace(OpUse.Effect)] ScriptOp? Effect = null,

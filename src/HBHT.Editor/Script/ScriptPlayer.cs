@@ -6,6 +6,7 @@ using HBHT.Core.Rng;
 using HBHT.Core.Scripts;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 using Godot;
 
@@ -41,6 +42,7 @@ public partial class ScriptPlayer : VBoxContainer
     private Dictionary<string, int> _places = [];
     private Dictionary<int, string> _keys = [];
     private bool[]? _before;
+    private ScriptStart _start = new();
 
     /// <param name="open">Goes to a record.</param>
     public ScriptPlayer(Action<RecordId> open)
@@ -116,6 +118,7 @@ public partial class ScriptPlayer : VBoxContainer
         (_catalog, _game, _script) = (catalog, game, script);
         _keys = (script?.Nodes ?? []).DistinctBy(n => n.Index).ToDictionary(n => n.Index, n => PositionalLists.NameOf(n) ?? n.Index.ToString(System.Globalization.CultureInfo.InvariantCulture));
         _places = _keys.ToDictionary(k => k.Value, k => k.Key);
+        _start = new ScriptStart(About: script is null ? null : ScriptForm.AboutOf(catalog, script.Id), IsCalled: script is not null && ScriptForm.CallersOf(catalog, script.Id).Count > 0);
         _world = game is null ? null : new EditorWorld(game, Log, NameOf) { FixedChecks = isOther ? [] : _world?.FixedChecks ?? [] };
         BuildAnswers();
         ShowGame();
@@ -136,7 +139,7 @@ public partial class ScriptPlayer : VBoxContainer
         var isThere = false;
         if (_game is not null && _world is not null && _script is not null)
         {
-            _runner = _game.Game.RunScript(_script, new Host(cue => Log(Describe(cue))), world: _world);
+            _runner = _game.Game.RunScript(_script, new Host(cue => Log(Describe(cue))), _start, _world);
             Act(() => isThere = _runner.GoOnFrom(was, Now));
         }
         if (isThere)
@@ -151,7 +154,7 @@ public partial class ScriptPlayer : VBoxContainer
         if (_game is null || _world is null || _script is null)
             return;
         _log.Clear();
-        _runner = _game.Game.RunScript(_script, new Host(cue => Log(Describe(cue))), world: _world);
+        _runner = _game.Game.RunScript(_script, new Host(cue => Log(Describe(cue))), _start, _world);
         Act(from is not null && _places.TryGetValue(from, out var node) ? () => _runner.StartAt(node, lastMenu: Over?.Invoke(from) is { } menu && _places.TryGetValue(menu, out var at) ? at : null) : _runner.Start);
     }
 
@@ -206,10 +209,17 @@ public partial class ScriptPlayer : VBoxContainer
             return;
         }
         var name = _world?.PlayerName;
-        ScriptLine Named(ScriptLine line) => name is null ? line : line with { Text = ScriptRunner.Named(line.Text, name) };
-        _conversation.Show(new ScriptPage(Named(page.Line), [.. page.Choices.Select(Named)]));
+        var cast = _world is null ? null : ScriptCast.Of(_world, _start.About);
+        _conversation.Show(new ScriptPage(Filled(page.Line), [.. page.Choices.Select(Filled)]));
         if (choice is { } on)
             _conversation.Point(on);
+
+        // A place that no one has now is left as it's written.
+        ScriptLine Filled(ScriptLine line)
+        {
+            var text = name is null ? line.Text : ScriptRunner.Named(line.Text, name);
+            return cast is null ? line with { Text = text } : line with { Text = cast.NamesNoOne(text) ? text : cast.Named(text), Speaker = line.Speaker is { } who ? cast.At(who) ?? who : null };
+        }
     }
 
     /// <summary>Makes a number of moves as a player might: moves on, takes the first choice, or finishes a wait (<c>--play</c>).</summary>
@@ -253,16 +263,46 @@ public partial class ScriptPlayer : VBoxContainer
         return label;
     }
 
+    /// <summary>The nodes that playing the script can come to: its own, and those of the scripts it runs.</summary>
+    private List<ScriptNode> Played()
+    {
+        var scripts = _script is null ? [] : new List<ScriptRecord> { _script };
+        for (var i = 0; i < scripts.Count; i++)
+        {
+            foreach (var effect in scripts[i].Nodes.Select(n => n.Effect))
+            {
+                RecordId?[] runs = effect switch
+                {
+                    ScriptOp.ScriptCall call => [call.Script],
+                    // A place's is anyone's, and those in the party are who it can be of.
+                    ScriptOp.ScriptFarewell asks => [asks.Otherwise, .. (Who.Is(asks.Entity) ? _game?.Game.Party.Members.Select(m => m.Entity) ?? [] : [asks.Entity]).Select(e => _catalog.Plugins.TryGet<EntityRecord>(e)?.Farewell)],
+                    _ => [],
+                };
+                scripts.AddRange(runs.OfType<RecordId>().Distinct().Where(r => !scripts.Exists(s => s.Id == r)).Select(r => _catalog.Plugins.TryGet<ScriptRecord>(r)).OfType<ScriptRecord>());
+            }
+        }
+        return [.. scripts.SelectMany(s => s.Nodes)];
+    }
+
+    /// <summary>The card of the script's that playing it is at: in a script that it runs, the one that runs that.</summary>
+    private string? At(ScriptRunner runner, int node) => _keys.GetValueOrDefault(runner.Frames[0].Calling ?? node);
+
     /// <summary>A control for each thing the script checks.</summary>
     private void BuildAnswers()
     {
         foreach (var child in _answers.GetChildren())
             child.QueueFree();
         (_gold, _members, _held, _flags, _derived) = (null, [], [], [], []);
-        var ops = (_script?.Nodes ?? []).SelectMany(n => n.Ops).ToList();
-        foreach (var member in ops.OfType<ScriptOp.CheckMember>().Select(o => o.Entity).Distinct())
+        var nodes = Played();
+        var ops = nodes.SelectMany(n => n.Ops).ToList();
+        // One that goes by the companions' places asks of whoever can have them.
+        var hasPlaces = nodes.Any(n => IsCompanion(n.Speaker) || Who.Tokens.Any(t => IsCompanion(t.Who) && n.Text.Contains(t.Token, StringComparison.Ordinal)) || n.Ops.Any(o => IsCompanion(o.NamedByPlace)));
+        static bool IsCompanion(RecordId? who) => who is { } id && Who.Is(id) && id != Who.Leader && id != Who.Subject;
+        var members = ops.OfType<ScriptOp.CheckMember>().Select(o => o.Entity).Where(e => !Who.Is(e))
+            .Concat(hasPlaces ? _catalog.Plugins.All<EntityRecord>(RecordTypes.Entity).Where(e => e.Member is not null && e.Id != _game?.Game.Leader).Select(e => e.Id) : []);
+        foreach (var member in members.Distinct())
         {
-            var box = new CheckBox { Text = $"{NameOf(member)} is in the party" };
+            var box = new CheckBox { Text = $"{NameOf(member)} is in the party", TooltipText = hasPlaces ? "Who has which place among the companions is settled as the script starts, in the order they joined." : "" };
             box.Toggled += on =>
             {
                 if (_world is null)
@@ -369,7 +409,7 @@ public partial class ScriptPlayer : VBoxContainer
         var party = _world.Party;
         var members = party.Members.Select(m => $"{m.Name} ({m.Level}, {m.Hp}/{m.MaxHp} HP)").ToList();
         var text = $"The game's party, by level and hit points: {(members.Count == 0 ? "no one" : string.Join(", ", members))}. {party.Gold:N0} gold.";
-        var stats = (_script?.Nodes ?? []).SelectMany(n => n.Ops)
+        var stats = Played().SelectMany(n => n.Ops)
             .Select(o => o switch
             {
                 ScriptOp.CheckBestStat best => best.Stat,
@@ -490,7 +530,7 @@ public partial class ScriptPlayer : VBoxContainer
                 return;
             case ScriptStatus.Waiting:
                 _status.Text = $"Waiting: {runner.Wait}.";
-                CameTo?.Invoke(runner.WaitingNode is { } waits ? _keys.GetValueOrDefault(waits) : null);
+                CameTo?.Invoke(runner.WaitingNode is { } waits ? At(runner, waits) : null);
                 var resume = new Button { Text = runner.Wait == ScriptWait.Timer ? "Let the time pass" : $"{runner.Wait} done" };
                 resume.Pressed += () => Act(runner.Wait == ScriptWait.Timer ? () => runner.Step(int.MaxValue) : runner.Resume);
                 _page.AddChild(resume);
@@ -502,7 +542,7 @@ public partial class ScriptPlayer : VBoxContainer
             _conversation?.Visible = false;
             _shown = null;
             _status.Text = "Waiting for A, with nothing showing.";
-            CameTo?.Invoke(runner.WaitingNode is { } on ? _keys.GetValueOrDefault(on) : null);
+            CameTo?.Invoke(runner.WaitingNode is { } on ? At(runner, on) : null);
             AddNext();
             return;
         }
@@ -513,8 +553,8 @@ public partial class ScriptPlayer : VBoxContainer
         }
         // A line from the speaker of the choices under it shows alone first, and A brings them up.
         var lineFirst = _conversation?.Box.ShowsLineBeforeChoices == true;
-        CameTo?.Invoke(_keys.GetValueOrDefault(page.Line.Node));
-        _status.Text = runner.Wait == ScriptWait.Player ? "Waiting for A." : "Playing.";
+        CameTo?.Invoke(At(runner, page.Line.Node));
+        _status.Text = (runner.Wait == ScriptWait.Player ? "Waiting for A" : "Playing") + (runner.Playing.Id != runner.Script.Id ? $", in {NameOf(runner.Playing.Id)}, which this one runs." : ".");
         _page.AddChild(Dimmed(page.Line.Speaker is { } speaker ? NameOf(speaker) : "No speaker"));
         _page.AddChild(new Label { Text = page.Line.Text, AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill });
         if (DialogueBox.PicksChoice(runner) && !lineFirst)
@@ -552,17 +592,17 @@ public partial class ScriptPlayer : VBoxContainer
     private string Describe(ScriptCue cue) => cue switch
     {
         CameraCue c => $"Camera {c.Shot}{(c.Steady ? ", steady," : "")}" + (c.Mark is { } p ? $" mark {p}" : "") + (c.Actor is { } a ? $" {NameOf(a)}" : "") + $", {c.Ticks} ticks",
-        FaceCue f => $"{Who(f.Actor)} faces mark {f.Mark}",
-        SpawnCue s => $"{Who(s.Actor)} spawns at mark {s.Mark}",
-        MoveCue m => $"{Who(m.Actor)} {(m.Run ? "runs" : "walks")} to mark {m.Mark}",
+        FaceCue f => $"{Named(f.Actor)} faces mark {f.Mark}",
+        SpawnCue s => $"{Named(s.Actor)} spawns at mark {s.Mark}",
+        MoveCue m => $"{Named(m.Actor)} {(m.Run ? "runs" : "walks")} to mark {m.Mark}",
         AnimateCue a => a.Actor is { } actor ? $"{NameOf(actor)} plays animation {a.Request}" : $"Animation {a.Request} with no actor: nothing plays",
-        HoldCue h => h.Item is { } item ? $"{Who(h.Actor)} holds {NameOf(item)}" : $"{Who(h.Actor)} puts it away",
+        HoldCue h => h.Item is { } item ? $"{Named(h.Actor)} holds {NameOf(item)}" : $"{Named(h.Actor)} puts it away",
         SoundCue s => s.Named is { } named ? $"Sound {named}" : $"Sound: {s.Sound}",
         FadeOutCue => "Fade out",
         _ => cue.ToString(),
     };
 
-    private string Who(RecordId? actor) => actor is { } id ? NameOf(id) : "No one";
+    private string Named(RecordId? actor) => actor is { } id ? NameOf(id) : "No one";
 
     private sealed class Host(Action<ScriptCue> log) : IScriptHost
     {
@@ -584,6 +624,9 @@ public partial class ScriptPlayer : VBoxContainer
         public Dictionary<RecordId, int> FixedChecks { get; init; } = [];
         public int PartySize => World.PartySize;
         public string? PlayerName => World.PlayerName;
+        public IReadOnlyList<RecordId> Members => World.Members;
+        public string? NameOf(RecordId entity) => World.NameOf(entity);
+        public RecordId? FarewellOf(RecordId entity) => World.FarewellOf(entity);
 
         public uint Gold
         {

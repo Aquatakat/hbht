@@ -380,7 +380,8 @@ public sealed partial class PluginSet
                 }
                 return indexes?.Contains(ChunkRecord.KeyOf(id)) == true;
             }
-            if (id.Type == RecordTypes.Animation)
+            // One that parses is one of the few there are.
+            if (id.Type is RecordTypes.Animation or RecordTypes.Who)
                 return true;
             return set.HasAsset(id);
         }

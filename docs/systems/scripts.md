@@ -58,6 +58,8 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `check.hitsTaken` | | a trigger's `if` | (the port's: how many blows have hurt the combatant the event is about in this battle, before this one on `blow.landing`; the Goblin Ambush's count, `Combat.ShadowTurnsLeft`) |
 | `flag.set`, `flag.clear` | `flag` | effect, trigger | 32 SetFlag, 33 ClearFlag |
 | `script.end` | | effect | 34 EndDialogue |
+| `script.call` | `script`, `about`?, `marks`? | effect of a line | none: [the port's](#calling-a-script) |
+| `script.farewell` | `entity`, `otherwise`?, `marks`? | effect of a line | none: [the port's](#a-farewell) |
 | `screen.dip` | | effect | 35 FadeOut |
 | `party.addGold`, `party.takeGold` | `amount` | effect, trigger | 36 AddGold, 37 TakeGold |
 | `party.addItem`, `party.takeItem` | `item` | effect, trigger | 38 AddItem, 39 TakeItem |
@@ -121,6 +123,54 @@ Elsewhere where the ways disagree, the importer takes the speaker of the lowest-
 
 What a speaker on the node can't follow: 1.0 shows a choice that has no SetSpeaker under whoever the choice before it set, which with that one taken and hidden is the menu's; the port shows the first showing's. And an effect run as a choice is left reads the speaker the last choice set up; the port's names the chosen choice's. No base script's choices differ that way.
 
+### Places in the party
+
+Wherever a script names an entity it can name someone by their place instead (`Who`): a node's speaker, an actor op, a camera, `check.member` and `check.stat`, joining and leaving, experience and raises, a shop's keeper, an enemy, and what a `lua` op reads and writes. The base game's scripts name none.
+
+| ID | Is | In a text |
+| --- | --- | --- |
+| `aidyn:who/leader` | whoever leads the party | `{player}` |
+| `aidyn:who/companion1` to `companion3` | those with the leader, in the party's order | `{companion1}` to `{companion3}` |
+| `aidyn:who/subject` | whom a [called](#calling-a-script) script is about | `{subject}` |
+
+They're IDs of a type, `who`, that has no records, so everything that reads an entity's ID, the schema, `RefersTo`, the forms and the atlas among it, takes one with no case of its own, and `{ "op": "actor.spawn", "entity": "aidyn:who/companion1", "mark": 902 }` says what it means. `RecordId` knows the five keys, so a misspelt one is refused as the file is read. The runner puts the entity in an op's place at one point (`ScriptOp.With`), before it's carried out, so a cue, the box and a battle only ever have entities. An op that gains an entity field needs its line there, which `ScriptCallRecordTests` checks. Because a `who` has no class, `PluginSet.TryGet<EntityRecord>` of one throws: code that reads an op as it's written asks `Who.Is` first.
+
+- **Who has them is settled as the script starts** (`ScriptCast`) and is the same to its end, in whatever it calls. Someone who leaves keeps their place: they're still on the stage, and may have something to say. No one moves up. So `check.member` of a place asks whether whoever has it is in the party *now*, which is how a scene sees that they left. Someone who joins on the way gets no place, as the scene that has them join knows them by name.
+- **A place that no one has is quiet**, so that a scene can be written for a full party and played with any. An op about it does nothing and waits for nothing, a check of it is 0, and a `lua` op that names it isn't called. A line it says, or that names it in its text, isn't said, but what the node does is done, and its link is gone on by. A choice it would say isn't offered, a case doesn't count one among its matches unless there's no other, and a random line isn't shown. A menu or a case it says is shown with no speaker, as the talk can't go on without one.
+- **An actor by place is on the stage** whether or not the script's `entities` lists them (which 1.0's scenes do for who may be spawned), as the script can't know who they'll be.
+- **A trigger has no places**, as nothing has fixed them. `PluginSet.Validate` refuses one there.
+
+### Calling a script
+
+`{ "op": "script.call", "script": "mymod:script/oath", "about": "aidyn:who/companion1" }` runs another script on the same stage as its line is left, and the walk goes on from that line when it's done. Flags say how it went; nothing is handed back. Each script being run is a `ScriptFrame` over its caller's (`ScriptRunner.Frames`, the last of them `Playing`).
+
+- **It's done** at `script.end`, or at a line with no link where it has shown no menu or case of its own to go back to. Going back to the choices never crosses into the caller's. So a called script with a menu ends as any conversation does, by `script.end`.
+- **Its own:** the nodes that have been taken and the last menu, both fresh at each call, so its choices are all there the second time; `script.resetChoices` clears only its own. **Shared,** as they're about the scene: skill checks made and what the map object remembers (a check isn't rolled again by being asked in another script), the actors spawned, `camera.time`, the enemies gathered with their arena, approach and pace, and the party's places.
+- **`about`** is whom it's about, its `aidyn:who/subject`. Without it, that's whom the caller is about. About a place no one has, it isn't run.
+- **Marks** count from where the caller's do, and the call's `marks` on top.
+- **Its `done` flag** is set as it comes back, before the caller goes on.
+- **What ends a script in the runtime** ends them all: a shop, training, a battle or a camp heal inside a call has nowhere to come back to. Every `done` flag is set, the inmost first, and a battle is by the `won` and `battleRules` of the script that starts it, else the first's. `Skip` and a fault end them all too, and a fault says which script it was in.
+- **Which can call which** (`ScriptRecord.CanCall`): one of its own mode, or a conversation from a cut-scene, which shows lines as one does. A cut-scene can't be called from a conversation, having no stage there. It's all played as the first one's mode, so `script.ended` is fired for the first alone.
+- **Only a line can call.** A menu's and a case's effects run before they show, and again each time the talk comes back, and an If's never does as the first node.
+- **One that calls itself** faults at sixteen deep (`MaxFrames`). One that goes round without showing anything still faults at 10,000 nodes, counted across all of them.
+
+By itself, as `mod talk` and the editor's Play have it, a script that others run is about whoever's farewell it is or whom a caller names, and ends where it would go back (`ScriptStart.About`, `IsCalled`). The game starts none so.
+
+The playthrough bot plans through calls (`ScriptWays`). It plans with no one but the leader in the party, so what's done by a companion's place isn't planned for, and what's done by name is.
+
+### A farewell
+
+An entity's `farewell` is the conversation in which they're asked to leave the party, a script about them (`aidyn:who/subject`), so one can serve several. `script.farewell` runs the farewell of whoever it names, as `script.call` would:
+
+- **Someone with none** is asked by the op's `otherwise`, about them, and with neither nothing happens and they stay. A mod's companion is asked by their own in any scene written so, and one who forgot theirs doesn't break it.
+- **Someone who isn't in the party**, or a place no one has, isn't asked.
+- **Whether they left** is `check.member` after. The farewell takes them out itself, with `party.removeMember`, as only it knows whether they'd go.
+- It's always a conversation, so that a conversation and a cut-scene can both run it.
+
+A recruiting scene asks each place in turn: a line that runs `script.farewell` and an If on `check.member`. Where companion 3's place is empty there's room, and no one need be asked. [Making a mod](../modding.md#a-companion) has one whole, and `RecruitingSceneTests` plays another over the import.
+
+**Why the companions are asked in the party's order.** 1.0's twelve scenes ask by a fixed list of names, each with a mark of their own. A place needs three marks for the companions however many there are, and takes in those the scene has never heard of.
+
 ## Its boundary
 
 - **Rules** go to the flag network, and to `IScriptWorld` for the party, inventory, gold, skills, stats and experience ([characters](characters.md)). Where the debug build crashes on a failed call (taking an item the party doesn't have, adding to a full party, giving experience to a non-member), retail carries on, and so does the runner.
@@ -162,7 +212,7 @@ A page is the line and the choices under it, as the original's `diags` list hold
 
 ## Faults
 
-Where the original crashes, or reads past its nodes, the runner ends the script as `script.end` would and puts the reason in `Ending.Fault` (the debug build sets `borg13End` after its crash message). The faults are: a menu or case with no text, leaving a menu or case (one whose choices are all taken, a case with no match left, or one offered as a choice), a line with no link and no menu to go back to, an If with no link to take, a thirteenth enemy, a random line from a script that isn't there, a move on that leaves nothing to show and nothing to wait for, and a walk through 10,000 nodes without showing anything.
+Where the original crashes, or reads past its nodes, the runner ends the script as `script.end` would and puts the reason in `Ending.Fault` (the debug build sets `borg13End` after its crash message). The faults are: a menu or case with no text, leaving a menu or case (one whose choices are all taken, a case with no match left, or one offered as a choice), a line with no link and no menu to go back to, an If with no link to take, a thirteenth enemy, a random line from a script that isn't there, a move on that leaves nothing to show and nothing to wait for, a call that can't be made ([calling a script](#calling-a-script)), and a walk through 10,000 nodes without showing anything.
 
 One script's data softlocks 1.0:
 

@@ -45,7 +45,7 @@ public sealed class WantedChoices(IEnumerable<ChoiceWanted> wanted, IConversatio
 
     public int Choose(ChoiceContext page)
     {
-        if (ways is { } w && page.Script.Id == w.Script && !_offWays)
+        if (ways is { } w && page.Started == w.Script && !_offWays)
         {
             foreach (var choices in w.Choices)
             {

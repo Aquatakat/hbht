@@ -354,7 +354,7 @@ public partial class ScriptView : VBoxContainer
         {
             var with = (JsonObject)json.DeepClone();
             _writing = draft.Add(with, draft.Speaker);
-            _graph = new ScriptGraph(with);
+            _graph = new ScriptGraph(with, _form.IsCalled);
         }
         else
         {
@@ -806,7 +806,7 @@ public partial class ScriptView : VBoxContainer
         if (!CanChange() || (key ?? _writing ?? Here) is not { } at || _graph?[at] is not { Kind: not ScriptNodeKind.If } step)
             return;
         var first = _graph.Speakers.Append(_form!.Player).OfType<string>().Distinct().Select(s => RecordId.TryParse(s, out var id) ? id : (RecordId?)null).OfType<RecordId>().ToList();
-        _picks.Link([RecordTypes.Entity], Under(at, PieceKind.Speaker), pick => Speak(at, pick), "", step.Speaker, () => Speak(at, null), first: first);
+        _picks.Link([RecordTypes.Entity, RecordTypes.Who], Under(at, PieceKind.Speaker), pick => Speak(at, pick), "", step.Speaker, () => Speak(at, null), first: first);
     }
 
     private const string ToEnd = "\u0001end", ToMenu = "\u0001menu", ToNew = "\u0001new";
@@ -913,8 +913,11 @@ public partial class ScriptView : VBoxContainer
             case PieceKind.Speaker when _form!.WhyNot is null:
                 PickSpeaker(key);
                 break;
-            case PieceKind.Speaker when _graph![key]!.Speaker is { } who && RecordId.TryParse(who, out var id):
+            case PieceKind.Speaker when _graph![key]!.Speaker is { } who && RecordId.TryParse(who, out var id) && !Who.Is(id):
                 _tab.Open(id);
+                break;
+            case PieceKind.Effect when _form!.Called(key) is { } script:
+                _tab.Open(script);
                 break;
             case PieceKind.Condition or PieceKind.Effect or PieceKind.Setup or PieceKind.Selects:
                 Focus(key, piece.Kind.ToString().ToLowerInvariant());

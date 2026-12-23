@@ -270,7 +270,11 @@ public sealed partial class DialoguePlanner(ScriptRecord script, RecordId? playe
     /// Goblin or Commoner, or a dialogue entity such as Baldric's, is the npc's body speaking), or no one, the narrator.
     /// </summary>
     public static Talker TalkerOf(RecordId? speaker, RecordId? player) =>
-        speaker is not { Type: RecordTypes.Entity } entity ? Talker.None : entity == player ? Talker.Player : Talker.Npc;
+        speaker is not { Type: RecordTypes.Entity or RecordTypes.Who } entity ? Talker.None : entity == player || entity == Who.Leader ? Talker.Player : Talker.Npc;
+
+    /// <summary>A runner's page as the planner reads it. One of a script that the conversation's runs has no node here, as the planner reads ahead in the conversation's own.</summary>
+    public static DialoguePage PageOf(Scripts.ScriptPage page, RecordId? player) =>
+        new(page.Line.Called is null ? page.Line.Node : -1, TalkerOf(page.Line.Speaker, player), page.Line.Text, page.Choices.Count);
 
     /// <summary>The shot for a new page, shown from <paramref name="tick"/>.</summary>
     public DialogueShot Next(DialoguePage page, long tick)
@@ -447,7 +451,7 @@ public sealed partial class DialoguePlanner(ScriptRecord script, RecordId? playe
             }
             if (runner.Page is not { } page)
                 break;
-            pages.Add(new DialoguePage(page.Line.Node, TalkerOf(page.Line.Speaker, game.Leader), page.Line.Text, page.Choices.Count));
+            pages.Add(PageOf(page, game.Leader));
             if (page.Choices.Count > 0)
             {
                 var choice = choices is not null && menus < choices.Count ? choices[menus] : 0;

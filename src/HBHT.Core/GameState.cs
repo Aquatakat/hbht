@@ -442,6 +442,12 @@ public sealed class GameState : IScriptWorld
 
     int IScriptWorld.PartySize => Party.Count;
 
+    IReadOnlyList<RecordId> IScriptWorld.Members => Party.Count > 0 ? [.. Party.Members.Select(m => m.Entity)] : Leader is { } leader ? [leader] : [];
+
+    string? IScriptWorld.NameOf(RecordId entity) => Party.Get(entity)?.Name ?? Plugins.TryGet<DbRecord>(entity)?.Name;
+
+    RecordId? IScriptWorld.FarewellOf(RecordId entity) => Plugins.TryGet<EntityRecord>(entity)?.Farewell;
+
     string? IScriptWorld.PlayerName => PlayerName;
 
     uint IScriptWorld.Gold

@@ -131,14 +131,15 @@ internal sealed partial class ModTool
             "Both are in one map set, and neither goes through a door: mod walk I08 17,77 J08 10,50, or mod walk I08 17,77 27,87 in one chunk. It tries the ways he could run, so it takes some seconds over a few chunks, and longer to find there's none.", (t, a) => t.WalkWay(a)),
 
         // Trying.
-        new("talk", "<script, npc or entity> [--choose 1,2] [--set flags] [--clear flags] [--have items] [--game save] [--keep save]", "plays a conversation as text, over a new game or a save, and says what it did",
+        new("talk", "<script, npc or entity> [--choose 1,2] [--join entities] [--about entity] [--set flags] [--clear flags] [--have items] [--game save] [--keep save]", "plays a conversation as text, over a new game or a save, and says what it did",
             $"""
             It goes on by itself to a choice, which --choose answers by number, in turn, and stops at one that has no answer. --set, --clear and --have start it with flags set or cleared and
-            with items. It ends with {HasProblems} where its Lua failed or it stopped on a mistake of its own. --keep writes the game as it left it, and --game starts from one, so that a quest can be played on from talk to talk with the same file for both.
+            with items, and --join with others in the party, in that order, who have its companions' places. A farewell, or another script that others run, is about whoever's it is, or whom --about says. It ends with {HasProblems} where its Lua failed or it stopped on a mistake of its own. --keep writes the game as it left it, and --game starts from one, so that a quest can be played on from talk to talk with the same file for both.
               mod talk sample:script/maren --choose 1
               mod talk sample:script/maren --have sample:item/marens_bow --set sample:flag/met_maren,sample:flag/asked
+              mod talk sample:script/maren_joins --join aidyn:entity/0x0243,aidyn:entity/0x024C --choose 2,1
             """, (t, a) => t.Talk(a)),
-        new("fire", "<trigger or event> [--about id] [--side Enemies] [--round 1] [--outcome Won] [--hits 0] [--damage 5] [--spell id] [--typed name] [--anyway] [--set flags] [--clear flags] [--have items] [--game save] [--keep save]",
+        new("fire", "<trigger or event> [--about id] [--side Enemies] [--round 1] [--outcome Won] [--hits 0] [--damage 5] [--spell id] [--typed name] [--anyway] [--join entities] [--set flags] [--clear flags] [--have items] [--game save] [--keep save]",
             "fires an event for one trigger by itself, and says what it did, what its Lua asked for and where it went wrong",
             """
             Over a new game or a save, as talk is. What isn't said of the event is filled in by what the trigger checks for, and said. One inside a battle has a battle begun for it, with the party against
@@ -146,7 +147,7 @@ internal sealed partial class ModTool
               mod fire sample:trigger/bounty --set sample:flag/returned
               mod fire combatant.died --about aidyn:entity/0x026D --round 3 --set sample:flag/returned
             """, (t, a) => t.Fire(a)),
-        new("play", "[place] [--new] [--set flags] [--clear flags] [--have items] [--game save] [--picture file.png]", "starts the game with the mod, where you say",
+        new("play", "[place] [--new] [--join entities] [--set flags] [--clear flags] [--have items] [--game save] [--picture file.png]", "starts the game with the mod, where you say",
             $"""
             The player stands at the place, or beside someone and facing them, in a new game whose opening is over, or a save's. It has the mod, what it needs and nothing else that's installed,
             and what's saved in it is gone once it's closed. Its window is for the author to play in: the command goes on until that's closed, and says what the game warns of meanwhile, and ends with {HasProblems} if the game crashed. With

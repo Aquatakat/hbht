@@ -1,5 +1,6 @@
 using System.Numerics;
 using HBHT.Core.Controls;
+using HBHT.Plugins;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Scripts;
 using HBHT.Core.Ui;
@@ -16,7 +17,7 @@ public sealed partial class HeadlessHost
     private (object Key, int Age, int? Choice)? _page;
 
     /// <summary>The nodes of the choices taken at each page's node, for each script run.</summary>
-    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ScriptRunner, Dictionary<int, HashSet<int>>> _taken = [];
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ScriptRunner, Dictionary<(RecordId Script, int Node), HashSet<int>>> _taken = [];
 
     /// <summary>Ticks the pause menu has been open, and since the last press in it or on a popup.</summary>
     private int _menuOpen, _sincePress;
@@ -139,7 +140,7 @@ public sealed partial class HeadlessHost
     {
         var page = runner.Page!;
         var alone = box?.ShowsLineBeforeChoices ?? false;
-        var key = (runner, page.Line.Node, page.Line.Text, page.Choices.Count, alone);
+        var key = (runner, page.Line.Called, page.Line.Node, page.Line.Text, page.Choices.Count, alone);
         if (_page is not { } reading || !reading.Key.Equals(key))
             reading = (key, 0, null);
         reading.Age++;
@@ -157,11 +158,11 @@ public sealed partial class HeadlessHost
             if (Press(MenuAction.Accept) == PressOutcome.Ignored)
                 return;
             _page = null;
-            _pages.Add(new PageTurned(_now, source, runner.Script.Id, page.Line.Node));
+            _pages.Add(new PageTurned(_now, source, runner.Playing.Id, page.Line.Node));
             return;
         }
         var taken = Taken(runner, page.Line.Node);
-        var choice = reading.Choice ??= Math.Clamp(Conversations.Choose(new ChoiceContext(this, source, runner.Script, page, taken)), 0,
+        var choice = reading.Choice ??= Math.Clamp(Conversations.Choose(new ChoiceContext(this, source, runner.Playing, page, taken) { Started = runner.Script.Id }), 0,
             page.Choices.Count - 1);
         _page = reading;
         var at = box?.Highlight ?? backdrop!.Highlight;
@@ -175,15 +176,15 @@ public sealed partial class HeadlessHost
         _page = null;
         var chosen = page.Choices[choice];
         taken.Add(chosen.Node);
-        _pages.Add(new PageTurned(_now, source, runner.Script.Id, page.Line.Node, choice, page.Choices.Count, chosen.Node, chosen.Text));
+        _pages.Add(new PageTurned(_now, source, runner.Playing.Id, page.Line.Node, choice, page.Choices.Count, chosen.Node, chosen.Text));
     }
 
     /// <summary>The nodes of the choices taken at a page's node in this run of a script.</summary>
     private HashSet<int> Taken(ScriptRunner runner, int node)
     {
         var nodes = _taken.GetValue(runner, _ => []);
-        if (!nodes.TryGetValue(node, out var taken))
-            nodes[node] = taken = [];
+        if (!nodes.TryGetValue((runner.Playing.Id, node), out var taken))
+            nodes[(runner.Playing.Id, node)] = taken = [];
         return taken;
     }
 }

@@ -19,7 +19,7 @@ public static class ModNotes
     {
         var touched = session.Touched.OrderBy(i => i, PluginCatalog.InOrder).ToList();
         // An entry is given by a flag, so one of either that the mod touches will do.
-        return [.. touched.Where(i => i.Type == RecordTypes.Script).SelectMany(s => OfScript(session.Plugins, s)),
+        return [.. touched.Where(i => i.Type == RecordTypes.Script).SelectMany(s => OfScript(session.Catalog, s)),
             .. touched.Where(i => i.Type is RecordTypes.Journal or RecordTypes.Flag).Select(i => i.Type == RecordTypes.Flag ? EntryOf(session.Plugins, i) : i).OfType<RecordId>().Distinct()
                 .Select(i => OfEntry(session.Catalog, i)).OfType<ModNote>(),
             .. touched.Where(i => i.Type == RecordTypes.Chunk).SelectMany(i => OfChunk(session.Catalog, i)),
@@ -51,8 +51,8 @@ public static class ModNotes
         return notes;
     }
 
-    private static IEnumerable<ModNote> OfScript(PluginSet plugins, RecordId script) => plugins.Contains(script) && plugins.GetJson(script) is { } json
-        ? ScriptNotes.Of(new ScriptGraph(json), plugins).Select(n => new ModNote(script, ScriptForm.PathOf(n.Key).Text, n.Says)) : [];
+    private static IEnumerable<ModNote> OfScript(PluginCatalog catalog, RecordId script) => catalog.Plugins.Contains(script) && catalog.Plugins.GetJson(script) is { } json
+        ? ScriptNotes.Of(new ScriptGraph(json, ScriptForm.CallersOf(catalog, script).Count > 0), catalog.Plugins).Select(n => new ModNote(script, ScriptForm.PathOf(n.Key).Text, n.Says)) : [];
 
     /// <summary>What there is to say of a journal entry, or null for nothing.</summary>
     public static ModNote? OfEntry(PluginCatalog catalog, RecordId entry) =>

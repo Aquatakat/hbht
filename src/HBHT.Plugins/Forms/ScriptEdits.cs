@@ -710,7 +710,7 @@ public sealed class ScriptNames(string mod, bool isOwn)
         var taken = (script["nodes"] as JsonArray ?? []).Select(n => (n as JsonObject)?["index"]?.ToString()).OfType<string>().ToHashSet(StringComparer.Ordinal);
         if (isOwn)
             return (taken.Select(t => int.TryParse(t, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : -1).DefaultIfEmpty(-1).Max() + 1).ToString(CultureInfo.InvariantCulture);
-        var words = ModSession.IdFor(text.Replace("{player}", "", StringComparison.Ordinal)).Split('_', StringSplitOptions.RemoveEmptyEntries);
+        var words = ModSession.IdFor(ScriptText.WithoutNames(text)).Split('_', StringSplitOptions.RemoveEmptyEntries);
         var name = $"{mod}:{(words.Length == 0 ? "line" : string.Join('_', words.Take(4)))}";
         var free = name;
         for (var n = 2; taken.Contains(free); n++)
