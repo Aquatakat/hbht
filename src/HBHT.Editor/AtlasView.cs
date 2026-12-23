@@ -210,6 +210,7 @@ public partial class AtlasView : VBoxContainer
             FlagRole.TrapDisarmed => "disarming it",
             FlagRole.SecretFound => use.Access == FlagAccess.Read ? "a secret door, found while set" : "finding the secret door",
             FlagRole.TripwireSets => "a tripwire",
+            FlagRole.Errand => "whoever comes to a wander node",
             FlagRole.BossFlag => "winning a battle with the boss",
             FlagRole.Engine => "the engine",
             FlagRole.ChunkEntered => "entering a chunk in the region",

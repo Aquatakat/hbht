@@ -9,7 +9,7 @@ namespace HBHT.Plugins.Forms;
 public sealed record ModNote(RecordId Record, string Path, string Says);
 
 /// <summary>
-/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, someone in a pose their model can't take, and what of its models isn't drawn. The Problems panel and
+/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, someone in a pose their model can't take, an errand that can't be done as it's written, and what of its models isn't drawn. The Problems panel and
 /// <c>mod check</c> list them apart from what's wrong.
 /// </summary>
 public static class ModNotes
@@ -26,7 +26,7 @@ public static class ModNotes
             .. touched.SelectMany(i => OfAsset(session.Plugins, i))];
     }
 
-    /// <summary>Who in a chunk is to be found in a pose that their model has no animation for (docs/systems/wanderers.md#a-pose).</summary>
+    /// <summary>Who in a chunk is to be found in a pose that their model has no animation for (docs/systems/wanderers.md#a-pose), and what of its errands won't be done (<see cref="Errands"/>).</summary>
     private static IEnumerable<ModNote> OfChunk(PluginCatalog catalog, RecordId id)
     {
         if (catalog.Plugins.TryGet<ChunkRecord>(id) is not { } chunk)
@@ -37,6 +37,8 @@ public static class ModNotes
                 yield return new ModNote(id, $"objects[{ChunkRecord.KeyOf(chunk.ObjectId(npc))}].pose", $"{RecordNames.Of(catalog, npc.Entity)}'s model has no {RecordNames.Of(catalog, pose.Request)}, so they stand and wander as if they had no pose. "
                     + $"It has {string.Join(", ", has.Select(r => RecordNames.Of(catalog, r)))}.");
         }
+        foreach (var note in Errands.Notes(catalog, chunk))
+            yield return note;
     }
 
     /// <summary>What of a mod's picture or model isn't drawn, or not as it is.</summary>

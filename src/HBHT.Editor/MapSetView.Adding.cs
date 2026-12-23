@@ -26,7 +26,7 @@ public partial class MapSetView
     {
         Person, Enemy, Scenery, Door, OtherFirst = 10, ContainerFirst = 40,
         // What's done to what's there, from here on.
-        Another = 100, Copy, Cut, Paste, TakeOut, Take, PutBack, SetDown, Frame, Pick, Play,
+        Another = 100, Copy, Cut, Paste, TakeOut, Take, PutBack, SetDown, Frame, Pick, Play, GoOn,
     }
 
     private void MakeAdding(Container bar)
@@ -169,6 +169,14 @@ public partial class MapSetView
 
     private void PutOther(string kind, string name, LinkPick? needs, Spot? spot) =>
         Place(new Placing($"the {FieldWords.Label(name).ToLowerInvariant()}", at => Made(() => MapEdits.Other(Session!, at.In, kind, needs))), spot);
+
+    /// <summary>Asks where whoever is picked goes next, or whoever comes to the node that is: a click puts a node there, and picks it for the one after.</summary>
+    private void PutNext()
+    {
+        if (NeedsMod() || _selected is not { } from)
+            return;
+        Place(new Placing("where they go next", at => Made(() => MapEdits.GoOn(Session!, at.In, from.Id), "They go there, and then on to where they went before. Its errand, in the form, is what they do there.")), null);
+    }
 
     private void PutContainer(ContainerKindRecord kind, RecordId? holds, Spot? spot) =>
         Place(new Placing($"the {kind.Name.ToLowerInvariant()}", at => Made(() => MapEdits.Container(Session!, at.In, kind.Id, holds))), spot);

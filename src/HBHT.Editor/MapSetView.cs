@@ -657,6 +657,9 @@ public partial class MapSetView : VBoxContainer
                 continue;
             _shown.AddRange(marked);
             _markerNode.AddChild(Points(marked.Select(MarkerOf).ToArray(), kind.Colour, MarkerPixels, 0.995f));
+            // A node where there's something to do has a light middle.
+            if (type == typeof(WanderNodeObject) && marked.Where(m => m.Object is WanderNodeObject { Errand.Count: > 0 }).Select(MarkerOf).ToArray() is { Length: > 0 } errands)
+                _markerNode.AddChild(Points(errands, Colors.White, MarkerPixels * 0.5f, 0.99f));
         }
         MarkStart();
         RebuildLegend();

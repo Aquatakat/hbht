@@ -1,4 +1,5 @@
 using HBHT.Core.Movement;
+using HBHT.Core.Combat;
 using HBHT.Core.Trek;
 using Godot;
 
@@ -26,6 +27,13 @@ public partial class WandererView : BodyView
 
     public Wanderer Wanderer { get; }
 
+    /// <summary>Moves the node to where the body is, and puts what an errand has in its hand there (<see cref="Wanderer.Held"/>). Call after each tick.</summary>
+    public override void Sync()
+    {
+        base.Sync();
+        Hold(Wanderer?.Held is { } scene ? [new HeldModel(scene, 0)] : []);
+    }
+
     /// <summary>
     /// Fades the body by its distance from the camera's aim (<c>PlayerShadowAlpha</c>), and places its
     /// shadow, which shows only within <see cref="BodyShadow.OthersDistance"/> of the aim.
@@ -37,7 +45,9 @@ public partial class WandererView : BodyView
     /// chunks between them, so its shadow seldom shows.
     /// </param>
     /// <param name="distance">How far from the aim it's drawn (<see cref="Core.Scenes.ObjectDistance.Bodies"/>).</param>
-    public void Draw(Core.Physics.CollisionWorld world, System.Numerics.Vector3 aim, System.Numerics.Vector3 ownAim, float distance)
+    /// <param name="eye">The camera's place, which what it holds turns its billboards to.</param>
+    /// <param name="scenery">The scenery's tint, in on-screen values, which what it holds is tinted by (<see cref="BodyView.TintHeld"/>).</param>
+    public void Draw(Core.Physics.CollisionWorld world, System.Numerics.Vector3 aim, System.Numerics.Vector3 ownAim, float distance, System.Numerics.Vector3 eye, System.Numerics.Vector3 scenery)
     {
         var (alpha, fromAim) = Fade(aim, distance: distance);
         PoseOnlyWhenSeen(alpha);
@@ -45,5 +55,9 @@ public partial class WandererView : BodyView
         StartsEmitters(fromAim <= MathF.Max(distance, Core.Movement.Body.StepDistance));
         var own = BodyShadow.OwnDistance(Body.Sphere.Position, Wanderer.Map.Origin, ownAim);
         PlaceShadow(world, BodyShadow.DrawAlpha(distance, fromAim, player: false, ownAim: own));
+        if (Wanderer.Held is null)
+            return;
+        FaceHeld(eye.ToGodot());
+        TintHeld(new Color(scenery.X, scenery.Y, scenery.Z));
     }
 }

@@ -176,6 +176,8 @@ public sealed class AudioKeys(ISoundOutput audio, Func<RecordId, FootstepsRecord
 
         public int Frame => animation.Frame;
 
+        public int State => animation.State;
+
         public bool Entered => animation.Entered;
 
         public void Restart() => animation.Restart();
@@ -216,12 +218,25 @@ public sealed class AudioKeys(ISoundOutput audio, Func<RecordId, FootstepsRecord
     /// <c>AllocPlayerAudio</c> (1.0 <c>0x80012610</c>): one of the sounds at random, in the slot after the last, stopping
     /// what played there, once, at the sound volume, where the body is now.
     /// </summary>
-    private void Play(BodyAudio body, IReadOnlyList<RecordId> choices, byte volume, byte pan)
+    private void Play(BodyAudio body, IReadOnlyList<RecordId> choices, byte volume, byte pan) => Play(body, choices[(int)random.Below((uint)choices.Count)], volume, pan);
+
+    private void Play(BodyAudio body, RecordId sequence, byte volume, byte pan, int durationMs = -1)
     {
-        var sequence = choices[(int)random.Below((uint)choices.Count)];
         var scaled = (byte)(int)(volume * Output.SoundVolume);
         body.Slot ^= 1;
         Output.Stop(body.Slots[body.Slot]);
-        body.Slots[body.Slot] = scaled == 0 ? default : Output.Start(sequence, scaled, pan, loop: false);
+        body.Slots[body.Slot] = scaled == 0 ? default : Output.Start(sequence, scaled, pan, loop: false, durationMs);
     }
+
+    /// <summary>
+    /// Plays a sound that something someone does makes, the port's own (docs/systems/wanderers.md#errands): from where they are, as loud and as far to the side as their voice would be, for the five seconds
+    /// a script's lasts.
+    /// </summary>
+    public void Sound(BodyAudio body, RecordId sequence, Vector3 position)
+    {
+        var (volume, pan) = VolumeAndPan(position, Eye, Aim);
+        Play(body, sequence, volume, pan, ErrandMs);
+    }
+
+    private const int ErrandMs = 5000;
 }

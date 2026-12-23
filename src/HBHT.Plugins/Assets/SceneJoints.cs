@@ -38,6 +38,9 @@ public sealed class SceneJoints
     /// <summary>The joints by their transform's number, in its order.</summary>
     public IReadOnlyDictionary<int, SceneJoint> All { get; }
 
+    /// <summary>Whether the scene has a hand to hold something in: locator 0, where weapons and a script's <c>actor.hold</c> put it. Most townsfolk have none.</summary>
+    public bool HasHand { get; private init; }
+
     /// <summary>The pivot of what a joint is under, zero for one at the top.</summary>
     public Vector3 ParentPivot(SceneJoint joint) => joint.Parent is { } parent ? All[parent].Pivot : Vector3.Zero;
 
@@ -68,6 +71,7 @@ public sealed class SceneJoints
             return new SceneJoints(joints);
         var parents = new Dictionary<int, int>();
         var transforms = new Dictionary<int, int>();
+        var hasHand = false;
         for (var i = 0; i < nodes.GetArrayLength(); i++)
         {
             if (nodes[i].TryGetProperty("children", out var children))
@@ -75,6 +79,7 @@ public sealed class SceneJoints
                 foreach (var child in children.EnumerateArray())
                     parents[child.GetInt32()] = i;
             }
+            hasHand |= nodes[i].TryGetProperty("name", out var named) && named.GetString() == SceneNames.Locator(0);
             // A billboard's other nodes are of its transform too, by names of their own.
             if (nodes[i].TryGetProperty("extras", out var extras) && extras.ValueKind == JsonValueKind.Object && extras.TryGetProperty(ExtrasKeys.Transform, out var t)
                 && nodes[i].TryGetProperty("name", out var name) && name.GetString() == SceneNames.Transform(t.GetInt32()))
@@ -88,6 +93,6 @@ public sealed class SceneJoints
             var joint = new SceneJoint(t, parent, node, pivots.GetValueOrDefault(t), Vector3.Zero, rest.Rotation, rest.Scale);
             joints[t] = joint with { Place = joint.PlaceAt(rest.Translation, rest.Rotation, rest.Scale, parent is { } under ? pivots.GetValueOrDefault(under) : Vector3.Zero) };
         }
-        return new SceneJoints(joints);
+        return new SceneJoints(joints) { HasHand = hasHand };
     }
 }

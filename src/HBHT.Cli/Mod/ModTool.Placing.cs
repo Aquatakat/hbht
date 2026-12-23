@@ -14,7 +14,9 @@ internal sealed partial class ModTool
     {
         Opened();
         var what = args.Need("what to place: an entity, an item, a scene, or light, savePoint, referencePoint or wanderNode");
-        var (says, kind, fights) = (args.Get("says"), args.Get("in"), args.Has("fights"));
+        var (says, kind, fights, after) = (args.Get("says"), args.Get("in"), args.Has("fights"), args.Get("after"));
+        if (after is not null && what != "wanderNode")
+            throw new ModEditException("Only a wanderNode is placed --after another, for whoever goes on to it.");
         var at = OnGround(PlaceOf(args));
         var spot = SpotOf(at);
         RecordId made;
@@ -35,7 +37,7 @@ internal sealed partial class ModTool
         }
         else if (MapEdits.Others.FirstOrDefault(o => o.Kind == what) is { Kind: { } other, Needs: var needs })
         {
-            made = needs is null ? MapEdits.Other(Session, spot, other) : throw new ModEditException($"A {other} is placed by the {FieldWords.TypeName(needs)} it needs: give that's ID.");
+            made = after is not null ? MapEdits.GoOn(Session, spot, Id(after)) : needs is null ? MapEdits.Other(Session, spot, other) : throw new ModEditException($"A {other} is placed by the {FieldWords.TypeName(needs)} it needs: give that's ID.");
         }
         else
         {

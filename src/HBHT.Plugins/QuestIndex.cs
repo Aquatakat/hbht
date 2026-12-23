@@ -100,6 +100,8 @@ public enum FlagRole
     SecretFound,
     /// <summary>A tripwire that sets a flag.</summary>
     TripwireSets,
+    /// <summary>What whoever comes to a wander node does there (<see cref="WanderNodeObject.Errand"/>). <see cref="FlagUse.By"/> is the node.</summary>
+    Errand,
     /// <summary>A boss's flag, which winning a battle with the entity (<see cref="FlagUse.By"/>) among the enemy list's first four sets.</summary>
     BossFlag,
     /// <summary>A cinematic's done flag, set when it ends or is skipped. <see cref="FlagUse.By"/> is the cinematic.</summary>
@@ -443,6 +445,10 @@ public sealed class QuestIndex
                     }
                     Use(t.Found, voxel, FlagAccess.Read, FlagRole.SecretFound);
                     Use(t.Found, voxel, FlagAccess.Set, FlagRole.SecretFound);
+                    break;
+                case WanderNodeObject { Errand: { } errand }:
+                    foreach (var op in errand)
+                        AddOp(op, voxel, FlagRole.Errand);
                     break;
                 case ScriptObject d:
                     starters.Add(new ScriptStarter(d.Plays, voxel));

@@ -961,7 +961,7 @@ public partial class FormView : VBoxContainer, IFormRuler
         if (element.Kind == FieldKind.Link)
             PickLink(element.Targets ?? [], under, pick => Added(at => Form.Add(at, link: pick)), "", null, null);
         else
-            WithKind(element, under, (kind, link) => Added(at => Form.Add(at, kind, link)), id => Form.IsInList(list.Path, id));
+            WithKind(element, under, (kind, link) => Added(at => Form.Add(at, kind, link)), id => Form.IsInList(list.Path, id), into: list.Path);
 
         void Added(Func<FieldPath, FieldPath> add)
         {
@@ -1001,15 +1001,17 @@ public partial class FormView : VBoxContainer, IFormRuler
     // ---- Picking ---------------------------------------------------------------------------------------------------------
 
     /// <summary>Asks which kind something new is to be, where it may be several, then for the link it can't be without, where it has one.</summary>
-    private void WithKind(FieldType type, Control under, Action<string?, LinkPick?> then, Func<RecordId, bool>? isTaken = null, IReadOnlyList<RecordId>? only = null)
+    /// <param name="into">The list it's to go in, if it's to.</param>
+    private void WithKind(FieldType type, Control under, Action<string?, LinkPick?> then, Func<RecordId, bool>? isTaken = null, IReadOnlyList<RecordId>? only = null, FieldPath? into = null)
     {
         if (type.Kinds.Count > 0)
-            OfferKinds(type, under, null, then);
+            OfferKinds(type, under, null, then, into);
         else
             Picks.WithLink(type, null, under, then, isTaken: isTaken, only: only);
     }
 
-    private void OfferKinds(FieldType type, Control under, string? current, Action<string?, LinkPick?> then) => Picks.Kind(type, under, current, (kind, link) => then(kind, link));
+    private void OfferKinds(FieldType type, Control under, string? current, Action<string?, LinkPick?> then, FieldPath? into = null) =>
+        Picks.Kind(type, under, current, (kind, link) => then(kind, link), only: into is null ? null : kind => Form.OfferedFor(into, kind));
 
     private RecordPicks? _picks;
 

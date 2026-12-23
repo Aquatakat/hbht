@@ -24,6 +24,11 @@ public enum OpUse
     /// playing with, so it can run while one is.
     /// </summary>
     InBattle = 0x40,
+    /// <summary>
+    /// A wander node's <see cref="WanderNodeObject.Errand"/>: what whoever comes there does (docs/systems/wanderers.md#errands). An op that names an actor is theirs, and names them by
+    /// <see cref="Who.Subject"/>.
+    /// </summary>
+    Errand = 0x80,
 }
 
 /// <summary>Which side of a battle a combatant fights on, as <see cref="ScriptOp.CheckSubjectSide"/> asks.</summary>
@@ -309,7 +314,7 @@ public partial record ScriptOp
     /// <param name="Mark">The mark it faces.</param>
     public sealed record ActorFace([property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId Entity, [property: KeepZero] int Mark) : ScriptOp
     {
-        protected override OpUse Places() => OpUse.Setup;
+        protected override OpUse Places() => OpUse.Setup | OpUse.Errand;
     }
 
     /// <summary>Adds an enemy to the battle <see cref="BattleStart"/> starts, up to 12 (16).</summary>
@@ -568,14 +573,14 @@ public partial record ScriptOp
     /// <param name="Flag">The flag.</param>
     public sealed record FlagSet([property: RefersTo(RecordTypes.Flag)] RecordId Flag) : ScriptOp
     {
-        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger | OpUse.InBattle;
+        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger | OpUse.InBattle | OpUse.Errand;
     }
 
     /// <summary>Clears the flag.</summary>
     /// <param name="Flag">The flag.</param>
     public sealed record FlagClear([property: RefersTo(RecordTypes.Flag)] RecordId Flag) : ScriptOp
     {
-        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger | OpUse.InBattle;
+        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger | OpUse.InBattle | OpUse.Errand;
     }
 
     /// <summary>Ends the script (34).</summary>
@@ -638,21 +643,22 @@ public partial record ScriptOp
 
     /// <summary>
     /// The actor plays the request's animation, and a cut-scene waits until it ends unless it <see cref="Continues"/> (42). In a
-    /// conversation the speaker of the line plays it as the line shows, in place of the talk, and nothing waits: the port's fix.
+    /// conversation the speaker of the line plays it as the line shows, in place of the talk, and nothing waits: the port's fix. In an errand they
+    /// see it through before the next thing, or where it <see cref="Continues"/> keep it up while they do the rest, until they go on.
     /// </summary>
     /// <param name="Entity">The actor that plays it.</param>
     /// <param name="Request">The request (<c>aidyn:request/n</c>) whose animation it plays.</param>
-    /// <param name="Continues">A cut-scene goes on at once rather than waiting until it ends, as the original always waits.</param>
+    /// <param name="Continues">A cut-scene goes on at once rather than waiting until it ends, as the original always waits. In an errand they go on doing it, over and over, until they leave.</param>
     public sealed record ActorAnimate([property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId Entity, [property: RefersTo(RecordTypes.Request)] RecordId Request, bool Continues = false) : ScriptOp
     {
-        protected override OpUse Places() => OpUse.Effect;
+        protected override OpUse Places() => OpUse.Effect | OpUse.Errand;
     }
 
     /// <summary>Plays a sound for five seconds (43): 1.0's operand is an entry of its script sound table (<c>dialoug_SFX</c>), which the importer names.</summary>
     /// <param name="Sound">What it plays (<c>aidyn:sequence/…</c>).</param>
     public sealed record SoundPlay([property: RefersTo(RecordTypes.Sequence)] RecordId Sound) : ScriptOp
     {
-        protected override OpUse Places() => OpUse.Effect;
+        protected override OpUse Places() => OpUse.Effect | OpUse.Errand;
     }
 
     /// <summary>Ends the script and opens the keeper's shop (44). Talking to a wanderer, the wanderer keeps it.</summary>
@@ -723,14 +729,14 @@ public partial record ScriptOp
     /// <param name="Item">The item whose model it holds.</param>
     public sealed record ActorHold([property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId Entity, [property: RefersTo(RecordTypes.Item)] RecordId Item) : ScriptOp
     {
-        protected override OpUse Places() => OpUse.Effect;
+        protected override OpUse Places() => OpUse.Effect | OpUse.Errand;
     }
 
     /// <summary>The actor holds nothing (52).</summary>
     /// <param name="Entity">The actor that puts it away.</param>
     public sealed record ActorPutAway([property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId Entity) : ScriptOp
     {
-        protected override OpUse Places() => OpUse.Effect;
+        protected override OpUse Places() => OpUse.Effect | OpUse.Errand;
     }
 
     /// <summary>Heals the party and ends the script, and hours pass (54).</summary>
@@ -756,7 +762,7 @@ public partial record ScriptOp
     /// <param name="Ticks">How many ticks it waits.</param>
     public sealed record ScriptWait(int Ticks) : ScriptOp
     {
-        protected override OpUse Places() => OpUse.Effect;
+        protected override OpUse Places() => OpUse.Effect | OpUse.Errand;
     }
 
     /// <summary>Waits for a side track to be done, or one that loops to come to the end of its round, or for a signal. One of the two.</summary>
@@ -835,7 +841,7 @@ public partial record ScriptOp
     /// </summary>
     public sealed record WorldRegate : ScriptOp
     {
-        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger | OpUse.InBattle;
+        protected override OpUse Places() => OpUse.Effect | OpUse.Trigger | OpUse.InBattle | OpUse.Errand;
     }
 
     // ---- A trigger's alone ---------------------------------------------------------------------------------------------------
