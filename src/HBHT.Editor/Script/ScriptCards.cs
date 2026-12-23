@@ -120,8 +120,11 @@ public sealed class ScriptCards(ScriptForm form, Font font)
     public void Start(ScriptGraph graph)
     {
         (_last, _texts) = (_texts, []);
-        var voices = new[] { form.Player }.OfType<string>().Concat(graph.Speakers.Order(StringComparer.Ordinal)).Distinct().ToList();
+        // The party's leader is the player, by either name.
+        var leader = Who.Leader.ToString();
+        var voices = new[] { form.Player }.OfType<string>().Concat(graph.Speakers.Order(StringComparer.Ordinal)).Where(v => v != leader).Distinct().ToList();
         _voices = voices.Select((v, i) => (v, i)).ToDictionary(v => v.v, v => Voices[v.i % Voices.Length]);
+        _voices[leader] = Voices[0];
         _problems = form.Form.Problems;
         _notes = ScriptNotes.Of(graph, form.Session.Plugins).ToLookup(n => n.Key, n => n.Says);
     }

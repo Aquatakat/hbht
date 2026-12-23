@@ -137,7 +137,7 @@ internal sealed partial class ModTool
             with items, and --join with others in the party, in that order, who have its companions' places. A farewell, or another script that others run, is about whoever's it is, or whom --about says. It ends with {HasProblems} where its Lua failed or it stopped on a mistake of its own. --keep writes the game as it left it, and --game starts from one, so that a quest can be played on from talk to talk with the same file for both.
               mod talk sample:script/maren --choose 1
               mod talk sample:script/maren --have sample:item/marens_bow --set sample:flag/met_maren,sample:flag/asked
-              mod talk sample:script/a_place_for_maren --join aidyn:entity/0x0090,aidyn:entity/0x0092 --choose 2,1
+              mod talk sample:script/maren_joins --join aidyn:entity/0x0243,aidyn:entity/0x024C --choose 2,1
             """, (t, a) => t.Talk(a)),
         new("fire", "<trigger or event> [--about id] [--side Enemies] [--round 1] [--outcome Won] [--hits 0] [--damage 5] [--spell id] [--typed name] [--anyway] [--join entities] [--set flags] [--clear flags] [--have items] [--game save] [--keep save]",
             "fires an event for one trigger by itself, and says what it did, what its Lua asked for and where it went wrong",

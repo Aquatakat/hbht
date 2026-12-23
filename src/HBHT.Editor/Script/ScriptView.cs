@@ -913,7 +913,7 @@ public partial class ScriptView : VBoxContainer
             case PieceKind.Speaker when _form!.WhyNot is null:
                 PickSpeaker(key);
                 break;
-            case PieceKind.Speaker when _graph![key]!.Speaker is { } who && RecordId.TryParse(who, out var id):
+            case PieceKind.Speaker when _graph![key]!.Speaker is { } who && RecordId.TryParse(who, out var id) && !Who.Is(id):
                 _tab.Open(id);
                 break;
             case PieceKind.Effect when _form!.Called(key) is { } script:
