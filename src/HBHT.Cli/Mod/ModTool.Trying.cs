@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using HBHT.Core;
+using HBHT.Core.Characters;
 using HBHT.Core.Events;
 using HBHT.Core.Lua;
 using HBHT.Core.Playtest;
@@ -24,7 +25,12 @@ internal sealed partial class ModTool
         var (script, talker) = ScriptOf(id);
         var record = Plugins.TryGet<ScriptRecord>(script) ?? throw new ModEditException($"{script} can't be read: mod check says why.");
         // A mod's node in someone else's script goes by its name, not by the number it's given for the game.
-        var names = record.Nodes.DistinctBy(n => n.Index).ToDictionary(n => n.Index, n => PositionalLists.NameOf(n) ?? n.Index.ToString(CultureInfo.InvariantCulture));
+        string At(ScriptLine line)
+        {
+            var node = (line.Called is { } other ? Plugins.TryGet<ScriptRecord>(other) : record)?.NodeAt(line.Node);
+            var name = (node is null ? null : PositionalLists.NameOf(node)) ?? line.Node.ToString(CultureInfo.InvariantCulture);
+            return line.Called is { } called ? $"{called} {name}" : name;
+        }
         var game = GameFor(args);
         var choices = new Queue<string>(args.Many("choose"));
         var keep = args.Get("keep");
@@ -33,7 +39,10 @@ internal sealed partial class ModTool
         if (talker is { Visible: { } gate } && !game.Flags.Holds(gate))
             _out.WriteLine($"(In this game they aren't there to talk to: they are while {gate.Flag} ({NameOf(gate.Flag)}) {(gate.Inverted ? "isn't" : "is")} set.)");
         var host = new Quiet();
-        var runner = game.RunScript(record, host, new ScriptStart(talker?.Marks ?? 0, talker?.Id));
+        // One that others run is played as they'd run it: about whom it's said, or whoever's it is.
+        var isCalled = ScriptForm.CallersOf(Catalog, script).Count > 0;
+        var about = args.Get("about") is { } named ? There(named) : isCalled ? ScriptForm.AboutOf(Catalog, script) : null;
+        var runner = game.RunScript(record, host, new ScriptStart(talker?.Marks ?? 0, talker?.Id, about, isCalled));
         runner.Start();
         ScriptLine? last = null;
         string? waits = null;
@@ -52,7 +61,7 @@ internal sealed partial class ModTool
             if (runner.Page is not { } page)
                 break;
             if (page.Line != last && page.Line.Text.Length > 0)
-                _out.WriteLine($"[{names[page.Line.Node]}] {Speaker(page.Line)}{page.Line.Text}");
+                _out.WriteLine($"[{At(page.Line)}] {Speaker(page.Line)}{page.Line.Text}");
             last = page.Line;
             if (page.Choices.Count == 0 || runner.Wait == ScriptWait.Player)
             {
@@ -60,7 +69,7 @@ internal sealed partial class ModTool
                 continue;
             }
             foreach (var (choice, i) in page.Choices.Select((c, i) => (c, i)))
-                _out.WriteLine($"    {i + 1}. [{names[choice.Node]}] {choice.Text}");
+                _out.WriteLine($"    {i + 1}. [{At(choice)}] {choice.Text}");
             if (!choices.TryDequeue(out var chosen))
             {
                 waits = $"It waits for a choice: --choose {string.Join(',', args.Many("choose").Append("<number>"))} goes on.";
@@ -103,6 +112,11 @@ internal sealed partial class ModTool
         {
             if (item.Type != RecordTypes.Item || !game.Party.Inventory.Add(item))
                 throw new ModEditException($"The party can't have {item}.");
+        }
+        foreach (var member in args.Many("join").Select(There))
+        {
+            if (member.Type != RecordTypes.Entity || !game.AddMember(member))
+                throw new ModEditException($"{NameOf(member)} can't join the party: {(game.Party.Count == Party.MaxSize ? "it's full" : "they've no sheet to join with")}.");
         }
         game.Flags.Process();
         return game;
