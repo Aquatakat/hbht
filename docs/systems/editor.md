@@ -259,7 +259,7 @@ Rain and snow, sound, and particles that an actor's animation started before the
 
 ### How long it takes
 
-With a debug build, on a busy machine: the first picture 0.3 s on a short scene and up to 1.2 s on the longest, half of that the stage's scenery, on another thread; the next line, or back, or any other that's been played, 4 to 17 ms; a jump to a line that needs another way 65 to 450 ms. After an edit the picture is there 60 to 260 ms after the edit itself is taken in, or up to 1 s for the last line of the longest, and at once for lines before it.
+With a debug build, on a busy machine: the first picture 0.3 to 1.2 s after the script is opened, more by how much stage there is than by how long the scene is; the next line, or back, or any other that's been played, 4 to 17 ms; a jump to a line that needs another way 65 to 450 ms. After an edit the picture is there 60 to 260 ms after the edit itself is taken in, or up to 1 s for the last line of the longest, and at once for lines before it.
 
 ## Placing on the map
 
