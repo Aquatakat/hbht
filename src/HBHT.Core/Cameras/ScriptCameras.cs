@@ -43,6 +43,9 @@ public sealed class ScriptCameras
     /// <summary>How many moves are running.</summary>
     public int Count => _count + (_round is null ? 0 : 1);
 
+    /// <summary>What the camera's going round, if it is.</summary>
+    public Vector3? RoundWhat => _round is { Move.HasPlace: true } round ? round.Move.Middle : null;
+
     /// <summary>
     /// Whether the camera was moved lately (<c>counter1</c>): a script waiting for the camera waits, and
     /// the conversation box takes no input.

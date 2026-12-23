@@ -30,6 +30,9 @@ public sealed class CameraRound(Func<Vector3> middle, float degrees, int ticks, 
     private Vector3 _middle, _aimOff;
     private float _from, _distance, _height;
 
+    /// <summary>What it's going round, where the camera has it.</summary>
+    public Vector3 Middle => _middle;
+
     /// <summary>Whether it still has the camera's place, which another move can take from it.</summary>
     public bool HasPlace { get; private set; } = true;
 

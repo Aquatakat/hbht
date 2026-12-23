@@ -1,0 +1,122 @@
+using System.Numerics;
+using HBHT.Core.Actors;
+using HBHT.Core.Cameras;
+using HBHT.Core.Chunks;
+using HBHT.Core.Movement;
+using HBHT.Core.Particles;
+using HBHT.Core.Physics;
+using HBHT.Core.Rng;
+using HBHT.Core.Scripts;
+using HBHT.Plugins;
+using HBHT.Plugins.Records;
+
+namespace HBHT.Core.Staging;
+
+/// <summary>
+/// A cut-scene's stage to draw a film on: its chunks, lights and sky as they are when it begins, over a copy of the game of its own, so that the film can go on being made meanwhile. Making it reads
+/// the chunks, so it's for another thread, and then it's the one's that draws it.
+/// </summary>
+public sealed class StageScene
+{
+    /// <param name="particles">Where the stage's emitters and those of its actors are, or null for none.</param>
+    public StageScene(StageGiven given, StageStart start, ParticleHead? particles = null)
+    {
+        Given = given;
+        Start = start;
+        var game = GameState.Load(given.Plugins, given.Game);
+        Zone = Set(game, start, particles);
+        Stage = CutSceneStage.For(given.Plugins, start.Stage, Zone.World)!;
+        Zone.Camera = Camera;
+    }
+
+    public StageGiven Given { get; }
+
+    public StageStart Start { get; }
+
+    public CutSceneStage Stage { get; }
+
+    public ZoneEngine Zone { get; }
+
+    /// <summary>The camera of the frame that's shown.</summary>
+    public FollowCamera Camera { get; } = new(Vector3.Zero, Vector2.UnitX);
+
+    /// <summary>A stage as <see cref="GameSession"/> sets it for a cut-scene that begins.</summary>
+    internal static ZoneEngine Set(GameState game, StageStart start, ParticleHead? particles)
+    {
+        var plugins = game.Plugins;
+        var world = new CollisionWorld();
+        var stage = CutSceneStage.For(plugins, start.Stage, world) ?? throw new InvalidDataException($"{start.Script} plays in {start.Stage}, a chunk no plugin has.");
+        var zone = new ZoneEngine(game, new ChunkStreamer(plugins, game, world, stage.Set, particles is null ? null : new VisibleWorld()), particles: particles);
+        zone.Chunks.Update(stage.Origin + new Vector3(stage.Set.CellSize / 2, 0, stage.Set.CellSize / 2));
+        zone.EnterRegion(stage.Chunk);
+        zone.Sky.Enter(stage.Chunk);
+        zone.Sky.CutScene = true;
+        zone.Sky.Apply();
+        return zone;
+    }
+
+    /// <summary>
+    /// Whether another looks the same: the same chunks with the same things in them, under the same sky. What a script checks can be set without the stage being any other, and a view of one
+    /// takes a while to make.
+    /// </summary>
+    public bool IsLike(StageScene other)
+    {
+        if (Start.Stage != other.Start.Stage || Zone.Sky.TimeOfDay != other.Zone.Sky.TimeOfDay || Zone.Sky.Weather.WantsRainSky != other.Zone.Sky.Weather.WantsRainSky)
+            return false;
+        var (mine, theirs) = (Zone.Chunks.All.ToList(), other.Zone.Chunks.All.ToDictionary(c => c.Map.Key));
+        return mine.Count == theirs.Count && mine.TrueForAll(c => theirs.TryGetValue(c.Map.Key, out var there) && ReferenceEquals(there.Chunk, c.Chunk)
+            && c.Chunk.Objects.OfType<SceneObject>().All(o => c.Map.IsActive(o.Index) == there.Map.IsActive(o.Index) && c.Map.Look(o.Index) == there.Map.Look(o.Index)));
+    }
+
+    /// <summary>Puts the camera where it is in a frame. One the script hasn't placed yet is left where it was.</summary>
+    public void Show(StageFrame frame)
+    {
+        Camera.PlaceAt(frame.Eye);
+        Camera.AimAt(frame.Aim);
+    }
+}
+
+/// <summary>The actors of a film as a view draws them, each a body put where a frame has it, with a motion that's only posed.</summary>
+public sealed class StageCast(PluginSet plugins)
+{
+    private readonly List<(CutSceneActor Actor, ActorMotion? Motion)> _all = [];
+    private readonly Lcg _rolls = new(1);
+    private StageFilm? _film;
+
+    /// <summary>Those that have come in by the frame shown, in the film's order.</summary>
+    public IReadOnlyList<(CutSceneActor Actor, ActorMotion? Motion)> All => _all;
+
+    /// <summary>Has one that the camera looks out of the eyes of seen, by whoever looks on.</summary>
+    public void Unhide(int actor) => _all[actor].Actor.Hidden = false;
+
+    /// <summary>Puts everyone where a frame has them. Whoever isn't there by then is let go of, and so is everyone where it's another film with another cast.</summary>
+    public void Show(StageFilm film, int frame)
+    {
+        var bodies = film.Frames[frame].Bodies;
+        if (!ReferenceEquals(_film, film))
+        {
+            _film = film;
+            for (var i = 0; i < _all.Count; i++)
+            {
+                if (i < film.Actors.Count && film.Actors[i] is var now && now.Entity == _all[i].Actor.Entity && now.Look == _all[i].Actor.Look)
+                    continue;
+                _all.RemoveRange(i, _all.Count - i);
+            }
+        }
+        if (_all.Count > bodies.Length)
+            _all.RemoveRange(bodies.Length, _all.Count - bodies.Length);
+        for (var i = 0; i < bodies.Length; i++)
+        {
+            if (i == _all.Count)
+            {
+                var (entity, look) = (film.Actors[i].Entity, film.Actors[i].Look);
+                _all.Add((new CutSceneActor(entity, look, new Body(bodies[i].Position, look.Radius, look.Scale)),
+                    plugins.TryGet<ActorRecord>(look.Actor) is { } record ? ActorMotion.AsDrawn(plugins, record, _rolls) : null));
+            }
+            var (actor, at) = (_all[i].Actor, bodies[i]);
+            actor.Body.Sphere.Position = at.Position;
+            actor.Body.Heading = at.Heading;
+            (actor.Hidden, actor.Held) = (at.IsHidden, at.Held);
+        }
+    }
+}

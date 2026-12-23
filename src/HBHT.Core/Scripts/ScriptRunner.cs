@@ -95,6 +95,13 @@ public interface IScriptProbe
     bool Effect(int node, ScriptOp op);
 }
 
+/// <summary>A node a script has come to, for a tool that follows it (<see cref="ScriptRunner.Reached"/>).</summary>
+/// <param name="Track">The side track that has, or null for the script itself.</param>
+/// <param name="Script">The script the node is of: the runner's, or one it runs.</param>
+/// <param name="Marks">What that script's marks count from.</param>
+/// <param name="IsOffered">Whether it's only shown among a menu's or a case's choices. One that's then taken is reached.</param>
+public readonly record struct NodeReached(ScriptTrack? Track, RecordId Script, int Node, int Marks, bool IsOffered);
+
 /// <summary>How a script ended, for the runtime to carry on from.</summary>
 /// <param name="Speaker">
 /// The keeper of a shop or the trainer the op names, or else the speaker of the last line shown. In a conversation with
@@ -312,6 +319,16 @@ public sealed class ScriptRunner
     /// <summary>The side tracks that are running, in the order they were started.</summary>
     public IReadOnlyList<ScriptTrack> Tracks => _tracks;
 
+    /// <summary>Hears of each node as it's come to, a side track's too, before what it sets up is done, for a tool that says where a script has got to.</summary>
+    public Action<NodeReached>? Reached { get; set; }
+
+    /// <summary>
+    /// Has the last word on a node's condition, for a tool that leads a script somewhere: given the script it's in, the node, what's asked and what the game says to it, what it comes to.
+    /// </summary>
+    public Func<RecordId, int, ScriptOp, int, int>? Answers { get; set; }
+
+    private void Tell(int node, bool isOffered = false) => (_main ?? this).Reached?.Invoke(new NodeReached(_track, Playing.Id, node, Now.Marks, isOffered));
+
     /// <summary>What went wrong beside the script, which went on without it.</summary>
     public IReadOnlyList<string> Problems => _problems;
 
@@ -421,6 +438,8 @@ public sealed class ScriptRunner
         if (Page is not { } page || choice < 0 || choice >= page.Choices.Count)
             throw new ArgumentOutOfRangeException(nameof(choice), $"The page has {Page?.Choices.Count ?? 0} choices.");
         var node = _waitingNode ?? page.Choices[choice].Node;
+        if (_waitingNode is null)
+            Tell(node);
         Act(() => Walk(node));
     }
 
@@ -543,6 +562,7 @@ public sealed class ScriptRunner
             return null;
         if (!again)
         {
+            Tell(at);
             Now.Visit(at);
             Setup(at);
         }
@@ -577,6 +597,7 @@ public sealed class ScriptRunner
     {
         if (SpeaksBeside(node))
             return true;
+        Tell(node);
         switch (Node(node).Kind)
         {
             case ScriptNodeKind.Menu:
@@ -763,7 +784,10 @@ public sealed class ScriptRunner
             if (Takeable(link) && !IsUnsaid(link))
             {
                 if (!again)
+                {
+                    Tell(link, isOffered: true);
                     Setup(link);
+                }
                 Push(link, Node(link).Text);
             }
         }
@@ -802,7 +826,10 @@ public sealed class ScriptRunner
             if (Takeable(link))
             {
                 if (!again)
+                {
+                    Tell(link, isOffered: true);
                     Setup(link);
+                }
                 Push(link, Node(link).Text);
             }
         }
@@ -902,13 +929,18 @@ public sealed class ScriptRunner
     /// Evaluates a node's condition, or 0 if it has none (<c>DialogEvalCallback</c>, <see cref="ScriptOps.Condition"/>):
     /// a skill check's first result is kept for the rest of the script, and the map object that started it remembers it.
     /// </summary>
-    private int Condition(int node) => Node(node).Condition?.With(Now.Cast.Places) switch
+    private int Condition(int node)
     {
-        ScriptOp.Check check when _probe is not null => _probe.Condition(Playing, node, check),
-        ScriptOp.Lua lua => RunLua(lua, OpUse.Condition, node),
-        ScriptOp.Check check => _ops.Condition(check),
-        _ => 0,
-    };
+        var op = Node(node).Condition?.With(Now.Cast.Places);
+        var value = op switch
+        {
+            ScriptOp.Check check when _probe is not null => _probe.Condition(Playing, node, check),
+            ScriptOp.Lua lua => RunLua(lua, OpUse.Condition, node),
+            ScriptOp.Check check => _ops.Condition(check),
+            _ => 0,
+        };
+        return (_main ?? this).Answers is { } answers && Node(node).Condition is { } asked ? answers(Playing.Id, node, asked, value) : value;
+    }
 
     /// <summary>
     /// Runs a <c>lua</c> op's handler (docs/systems/lua.md) and carries out the ops it asked for as the node's own, in order: here only those
@@ -1049,7 +1081,12 @@ public sealed class ScriptRunner
 
     private bool IsActor(RecordId entity) => _main?.IsActor(entity) == true || _frames.Exists(f => f.Script.Entities?.Contains(entity) == true);
 
-    private bool InParty(int node, RecordId entity) => _probe is not null ? _probe.Condition(Playing, node, new ScriptOp.CheckMember(entity)) == 1 : _world.InParty(entity);
+    private bool InParty(int node, RecordId entity)
+    {
+        var asks = new ScriptOp.CheckMember(entity);
+        return _probe is not null ? _probe.Condition(Playing, node, asks) == 1
+            : Answers is { } answers ? answers(Playing.Id, node, asks, _world.InParty(entity) ? 1 : 0) == 1 : _world.InParty(entity);
+    }
 
     /// <summary>
     /// Goes into another script as a node is left (docs/systems/scripts.md#calling-a-script): the walk goes on at its start (<see cref="Walk"/>), and from this node once it ends or has nowhere to go.
