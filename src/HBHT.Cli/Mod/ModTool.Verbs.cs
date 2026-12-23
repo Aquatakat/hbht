@@ -123,13 +123,15 @@ internal sealed partial class ModTool
             """, (t, a) => t.Near(a)),
         new("ground", "<place>", "the ground's height there, whether someone can stand there, and the position to write",
             "Asked of the game's own collision, as it sets a body down. With a height in the place, it's the floor nearest that, as in a house; without, what's hit from above.", (t, a) => t.Ground(a)),
-        new("place", "<entity, item, scene… or light> <place> [--says script] [--fights] [--in containerkind]", "puts something on the map whole, with what it can't do without",
+        new("place", "<entity, item, scene… or light> <place> [--says script] [--fights] [--in containerkind] [--after node]", "puts something on the map whole, with what it can't do without",
             """
             An entity is an npc with a home node, who has what they say already unless --says gives it, or with --fights an encounter with a flag for having been beaten. An item or a loot table is in a chest
             with its look and the flag that it's been opened, or --in another kind of container. A flag is a tripwire that sets it, a script a spot that starts it, a sequence a sound; light, savePoint,
             referencePoint and wanderNode are words. With no height it's on the ground.
+            A wanderNode --after another, or after someone, is where they go next, and then on to where they went before: a round is made a node at a time.
               mod place sample:entity/maren I08 17,77
               mod place sample:item/marens_bow K08 76,48
+              mod place wanderNode I08 22,80 --after aidyn:mapobject/0/I08/sample:maren
             """, (t, a) => t.Place(a), Edits: true),
         new("put", "<map object> [place] [--turn degrees]", "moves something on the map, with what goes with it, or turns it",
             """
@@ -138,8 +140,8 @@ internal sealed partial class ModTool
               mod put aidyn:mapobject/0/I08/sample:maren I08 22,74
               mod put aidyn:mapobject/0/I08/sample:maren --turn 90
             """, (t, a) => t.Put(a), Edits: true),
-        new("walk", "<place> <place>", "whether the player can walk from one place to another, how far it is and by what way",
-            "Both are in one map set, and neither goes through a door: mod walk I08 17,77 J08 10,50, or mod walk I08 17,77 27,87 in one chunk. It tries the ways he could run, so it takes some seconds over a few chunks, and longer to find there's none.", (t, a) => t.WalkWay(a)),
+        new("walk", "<place> <place> [--corners]", "whether the player can walk from one place to another, how far it is and by what way",
+            "Both are in one map set, and neither goes through a door: mod walk I08 17,77 J08 10,50, or mod walk I08 17,77 27,87 in one chunk. It tries the ways he could run, so it takes some seconds over a few chunks, and longer to find there's none. --corners says where the way turns: whoever goes round wander nodes walks straight from one to the next, so that's where they need one.", (t, a) => t.WalkWay(a)),
 
         // Trying.
         new("talk", "<script, npc or entity> [--choose 1,2] [--join entities] [--about entity] [--set flags] [--clear flags] [--have items] [--game save] [--keep save]", "plays a conversation as text, over a new game or a save, and says what it did",

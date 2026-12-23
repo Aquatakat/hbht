@@ -153,6 +153,23 @@ internal sealed partial class ModTool
             _out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"There are floors at {string.Join(", ", stand.Floors.Select(l => l.Height.ToString("0.##", CultureInfo.InvariantCulture)))}: give a height for another than this."));
     }
 
+    /// <summary>Where a way turns: what's left of it when each stretch that keeps within a distance of a straight line is one.</summary>
+    private static List<Vector3> Corners(IReadOnlyList<Vector3> way, float within)
+    {
+        var (from, to) = (way[0], way[^1]);
+        var along = new Vector2(to.X - from.X, to.Z - from.Z);
+        var length = along.Length();
+        var (most, at) = (within, -1);
+        for (var i = 1; i < way.Count - 1; i++)
+        {
+            var off = new Vector2(way[i].X - from.X, way[i].Z - from.Z);
+            var part = length == 0 ? 0 : Math.Clamp(Vector2.Dot(off, along) / (length * length), 0, 1);
+            if (Vector2.Distance(off, along * part) is var far && far > most)
+                (most, at) = (far, i);
+        }
+        return at < 0 ? [] : [.. Corners([.. way.Take(at + 1)], within), way[at], .. Corners([.. way.Skip(at)], within)];
+    }
+
     private void WalkWay(ModArgs args)
     {
         var text = args.Need("a place, such as I08 17,77");
@@ -189,6 +206,11 @@ internal sealed partial class ModTool
         }
         if (by.Count > 0)
             _out.WriteLine($"By way of {string.Join(", ", by.Take(12))}.");
+        if (args.Has("corners"))
+        {
+            var corners = Corners(walk.Way, 0.5f);
+            _out.WriteLine(corners.Count == 0 ? "It's straight all the way." : $"It turns at {string.Join(", ", corners.Select(c => Where(ground, c)))}.");
+        }
 
         Vector3 Feet(Spot spot) => ground.Under(spot.At, spot.HasHeight ? spot.At.Y : null).Feet ?? throw new ModEditException($"{Where(ground, spot.At)} has no ground to stand on.");
     }

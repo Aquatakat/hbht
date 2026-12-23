@@ -188,6 +188,30 @@ public static partial class MapEdits
         }, made is null ? null : mod => mod.Set(needs!.Value.Id, made));
     }
 
+    /// <summary>
+    /// A wander node that someone goes on to from another, or from the home of an npc or an encounter, laid into the way they go: it leads on to where that one led, and that one to it alone. One that
+    /// only led back to itself makes a round of two, so a round is laid out by adding each node after the last. They don't stop at it till it's given a wait or an errand, as most are corners.
+    /// </summary>
+    public static RecordId GoOn(ModSession session, MapSpot spot, RecordId from)
+    {
+        var plugins = session.Plugins;
+        var node = ChunkRecord.Find(plugins, from) is PartyObject { Home: { } home } ? home : from;
+        if (ChunkRecord.Find(plugins, node) is not WanderNodeObject last)
+            throw new ModEditException($"{Capital(NameOf(session.Catalog, from))} is neither a wander node nor someone with one for a home, so nobody goes on from there.");
+        if (ChunkRecord.ChunkOf(node) != spot.Chunk)
+            throw new ModEditException("People go from node to node in the chunk they're in, and that's in another.");
+        return Make(session, "Place where they go next", spot.Chunk, make =>
+        {
+            var id = make.Add("wanderNode", "post", spot.At, ("wanderRadius", 0.5), ("scatter", 0), ("wait", 0), ("flags", "Move"));
+            RecordId[] on = last.Next.Count == 0 ? [node] : [.. last.Next];
+            make.Link(id, "next", new JsonArray([.. on.Select(Text)]));
+            if (on.Length > 1 && last.Chance != 0)
+                make.Link(id, "chance", JsonValue.Create(last.Chance));
+            make.Link(node, "next", new JsonArray(Text(id)));
+            return id;
+        });
+    }
+
     // ---- As the base game has them ---------------------------------------------------------------------------------------
 
     /// <summary>What a container of a kind looks like in the base game: for a loose item, as that item does lying about.</summary>

@@ -236,6 +236,7 @@ A map set, a chunk or a map object opens on its **Preview** as the map (`MapPage
 | Turn | Drag the dot on its ring, by fifteens with Ctrl; `,` and `.` turn it 15°, 1° with Shift. An npc or an encounter gets a [`facing`](wanderers.md#a-way-to-face) by it, turned from the way they appear with none; clearing the field, or **Put back** for the base game's, takes it away |
 | Type | X, height, Z and turn, over its fields. Only a number that's been typed over is taken |
 | Put in | Right-click the ground, or **Add…** and click where; or drop an entity, item, loot table, scene, actor, sound, flag or script on the map, from the list or by its tab; or **Place them** on an entity's page |
+| Lay out a round | **Where they go next…** in the menu on someone, or on a wander node, and a click on the ground: a node goes in there after that one, leading on to where it led, and is picked for the one after ([errands](wanderers.md#errands)). A node with an errand has a white middle |
 | Copy | Ctrl+D puts another beside it; Ctrl+C and Ctrl+V put one where the mouse is, in any map |
 | Take elsewhere | Ctrl+X and Ctrl+V: whatever the mod has that names it goes on naming it |
 | Take out | Delete |
