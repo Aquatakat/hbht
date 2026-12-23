@@ -36,6 +36,9 @@ public sealed class CutSceneActor
 
     public Body Body { get; }
 
+    /// <summary>The side track that last sent or turned it (docs/systems/scripts.md#tracks), whose wait it's now, or null for the script itself.</summary>
+    public ScriptTrack? SentBy { get; internal set; }
+
     /// <summary>What its footsteps and voice keep between ticks.</summary>
     public Audio.BodyAudio Audio { get; } = new();
 
@@ -57,11 +60,12 @@ public sealed class CutSceneActor
     {
         get
         {
-            var at = Body.Sphere.Position;
-            var height = Look.Height * Look.Scale - EyeBelowTop - Body.ScaledRadius;
-            return new Vector3(at.X + Body.Heading.X * EyeForward, at.Y + height, at.Z + Body.Heading.Y * EyeForward);
+            return Head + new Vector3(Body.Heading.X * EyeForward, 0, Body.Heading.Y * EyeForward);
         }
     }
+
+    /// <summary>Over its middle at the height of its eyes, which doesn't move as it turns.</summary>
+    public Vector3 Head => Body.Sphere.Position + new Vector3(0, Look.Height * Look.Scale - EyeBelowTop - Body.ScaledRadius, 0);
 
     /// <summary>Asks it for an animation the script plays, which it keeps for <paramref name="ticks"/> (<c>ApplyStimulus</c>).</summary>
     internal void Stimulate(int request, int ticks)

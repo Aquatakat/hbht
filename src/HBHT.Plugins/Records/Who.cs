@@ -70,6 +70,7 @@ public partial record ScriptOp
         var isEmpty = false;
         var op = this switch
         {
+            CameraAim { And: { } and } o when Who.Is(and) || o.Entity is { } first && Who.Is(first) => Two(o, and),
             CameraMove { Entity: { } e } o => At(e) is var x && x == e ? o : o with { Entity = x },
             CameraFollow o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
             ActorSpawn o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
@@ -89,6 +90,7 @@ public partial record ScriptOp
             PartyAddExperience { Member: { } e } o => At(e) is var x && x == e ? o : o with { Member = x },
             CharacterRaise { Entity: { } e } o => At(e) is var x && x == e ? o : o with { Entity = x },
             ScriptCall { About: { } e } o => At(e) is var x && x == e ? o : o with { About = x },
+            TrackStart { About: { } e } o => At(e) is var x && x == e ? o : o with { About = x },
             ScriptFarewell o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
             Lua o when Named(o).Any() => o with
             {
@@ -108,6 +110,16 @@ public partial record ScriptOp
             isEmpty |= there is null;
             return there ?? id;
         }
+
+        // Of two that the camera's aimed at, one whose place no one has leaves the other.
+        CameraAim Two(CameraAim o, RecordId and)
+        {
+            var (one, other) = (o.Entity is { } e ? Whoever(e) : null, Whoever(and));
+            isEmpty |= other is null && one is null;
+            return o.Entity is not null && one is null ? o with { Entity = other, And = null } : o with { Entity = one, And = other };
+        }
+
+        RecordId? Whoever(RecordId id) => Who.Is(id) ? who(id) : id;
 
         static IEnumerable<RecordId> Named(Lua o) => (o.Reads ?? []).Concat(o.Writes ?? [])
             .Concat((o.Args?.Values ?? []).Select(v => RecordId.TryParse(v, out var id) ? id : default)).Where(id => id != default && Who.Is(id));

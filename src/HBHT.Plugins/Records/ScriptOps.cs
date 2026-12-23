@@ -80,6 +80,7 @@ public enum WorldValue
 [JsonDerivedType(typeof(CameraTurnTo), "camera.turnTo")]
 [JsonDerivedType(typeof(CameraMoveTo), "camera.moveTo")]
 [JsonDerivedType(typeof(CameraFollow), "camera.follow")]
+[JsonDerivedType(typeof(CameraGoRound), "camera.goRound")]
 [JsonDerivedType(typeof(CameraTime), "camera.time")]
 [JsonDerivedType(typeof(ActorSpawn), "actor.spawn")]
 [JsonDerivedType(typeof(ActorFace), "actor.face")]
@@ -88,6 +89,9 @@ public enum WorldValue
 [JsonDerivedType(typeof(BattleApproach), "battle.approach")]
 [JsonDerivedType(typeof(BattlePace), "battle.pace")]
 [JsonDerivedType(typeof(ScriptResetChoices), "script.resetChoices")]
+[JsonDerivedType(typeof(TrackStart), "track.start")]
+[JsonDerivedType(typeof(TrackStop), "track.stop")]
+[JsonDerivedType(typeof(TrackSignal), "track.signal")]
 // Conditions.
 [JsonDerivedType(typeof(CheckMember), "check.member")]
 [JsonDerivedType(typeof(CheckFlag), "check.flag")]
@@ -138,6 +142,7 @@ public enum WorldValue
 [JsonDerivedType(typeof(PartyAddExperience), "party.addExperience")]
 [JsonDerivedType(typeof(ScriptWait), "script.wait")]
 [JsonDerivedType(typeof(CameraWait), "camera.wait")]
+[JsonDerivedType(typeof(TrackWait), "track.wait")]
 // A character's sheet.
 [JsonDerivedType(typeof(CharacterRaiseStat), "character.raiseStat")]
 [JsonDerivedType(typeof(CharacterRaiseSkill), "character.raiseSkill")]
@@ -205,6 +210,21 @@ public partial record ScriptOp
         .GetCustomAttributes(typeof(JsonDerivedTypeAttribute), false).Cast<JsonDerivedTypeAttribute>()
         .ToDictionary(a => a.DerivedType, a => (string)a.TypeDiscriminator!);
 
+    /// <summary>Whether it only stages a scene: cameras, actors, sounds, waits and tracks, which change nothing in the game.</summary>
+    [JsonIgnore]
+    public bool IsStaging => Name is { } name && Stages(name);
+
+    /// <summary>Whether the op of a name only stages a scene (<see cref="IsStaging"/>).</summary>
+    public static bool Stages(string name) => name.StartsWith("camera.", StringComparison.Ordinal) || name.StartsWith("actor.", StringComparison.Ordinal) || name.StartsWith("track.", StringComparison.Ordinal)
+        || name is "script.wait" or "screen.dip" or "sound.play";
+
+    /// <summary>
+    /// Whether a side track can run it (docs/systems/scripts.md#tracks): it stages the scene, asks something, or runs another script. What changes the game, or ends the scene, is the main line's, as how far a
+    /// track has got goes by how fast the player reads.
+    /// </summary>
+    /// <param name="place">Where the node has it.</param>
+    public bool RunsBeside(OpUse place) => IsStaging || place == OpUse.Condition && this is Check || this is ScriptCall or ScriptEnd;
+
     // ---- Setup -------------------------------------------------------------------------------------------------------------
 
     /// <summary>A move of the cut-scene's camera: to a mark, or to an actor's eyes. Exactly one of the two.</summary>
@@ -221,8 +241,16 @@ public partial record ScriptOp
     /// <summary>The camera jumps to the mark, or to the actor's eyes, hiding the actor (Borg13 4 and 5).</summary>
     public sealed record CameraCutTo : CameraMove;
 
+    /// <summary>A camera move that aims it, which can be at the middle of two actors.</summary>
+    public abstract record CameraAim : CameraMove
+    {
+        /// <summary>A second actor, for the middle of the two. In a cut-scene alone. Where it's a place that no one has, it's the first by themself.</summary>
+        [RefersTo(RecordTypes.Entity, RecordTypes.Who)]
+        public RecordId? And { get; init; }
+    }
+
     /// <summary>The camera turns at once to look at the mark or the actor (6 and 7).</summary>
-    public sealed record CameraLookAt : CameraMove;
+    public sealed record CameraLookAt : CameraAim;
 
     /// <summary>
     /// The camera turns to look at the mark or the actor over <see cref="Ticks"/>, eased, or at a steady speed if
@@ -232,7 +260,7 @@ public partial record ScriptOp
     /// <param name="Steady">It turns at a steady speed rather than eased.</param>
     public sealed record CameraTurnTo(
         int? Ticks = null,
-        bool Steady = false) : CameraMove;
+        bool Steady = false) : CameraAim;
 
     /// <summary>The camera moves to the mark or the actor's eyes over <see cref="Ticks"/>, eased (12 and 13).</summary>
     /// <param name="Ticks">How long it takes; without, the latest <see cref="CameraTime"/>'s.</param>
@@ -244,6 +272,23 @@ public partial record ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
+
+    /// <summary>
+    /// The camera goes round the mark, the actor or the middle of two, from where it is, aimed at them all the way and going with them as they walk (docs/systems/scripts.md#going-round). In a cut-scene alone.
+    /// </summary>
+    /// <param name="Degrees">How far round it goes: clockwise as seen from above, and the other way below 0. With 0 it only stays with them.</param>
+    /// <param name="Ticks">How long that takes; without, the latest <see cref="CameraTime"/>'s.</param>
+    /// <param name="Distance">How far from them it comes to be, across the ground; without, as far as it is.</param>
+    /// <param name="Height">How high over what it's aimed at, the actors' eyes or the mark, it comes to be; without, as high as it is.</param>
+    /// <param name="Steady">It goes at a steady speed rather than easing in and out.</param>
+    /// <param name="Loops">It goes on at that pace, as far again each time, until another move takes the camera or its track is stopped. Nothing waits for it, and the player reads on.</param>
+    public sealed record CameraGoRound(
+        float Degrees = 0,
+        int? Ticks = null,
+        float? Distance = null,
+        float? Height = null,
+        bool Steady = false,
+        bool Loops = false) : CameraAim;
 
     /// <summary>How long the camera moves after it take, until another says otherwise, across nodes. It starts at 60 (15).</summary>
     /// <param name="Ticks">How many ticks later camera moves take.</param>
@@ -301,6 +346,41 @@ public partial record ScriptOp
 
     /// <summary>Every choice counts as not taken again (60).</summary>
     public sealed record ScriptResetChoices : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Setup;
+    }
+
+    /// <summary>
+    /// Starts a side track: nodes of this script, or another cut-scene, that run beside the rest from here on, with waits of their own (docs/systems/scripts.md#tracks). A track that's running already from
+    /// the same place runs on, and one of the same name from elsewhere is stopped for it.
+    /// </summary>
+    /// <param name="Track">What it's called, to wait for it or stop it by.</param>
+    /// <param name="Node">The node of this script that it starts at. This or a script.</param>
+    /// <param name="Script">The cut-scene that it runs, from its start. This or a node.</param>
+    /// <param name="About">For a script, whom it's about, who is <c>aidyn:who/subject</c> in it; without, whoever this script is about.</param>
+    /// <param name="Marks">For a script, what its marks count from, on top of what this script's do.</param>
+    /// <param name="Loops">It starts again each time it's done, until it's stopped or the cut-scene ends.</param>
+    public sealed record TrackStart(
+        string Track,
+        [property: KeyOf("nodes")] int? Node = null,
+        [property: RefersTo(RecordTypes.Script)] RecordId? Script = null,
+        [property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId? About = null,
+        int Marks = 0,
+        bool Loops = false) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Setup;
+    }
+
+    /// <summary>Stops a side track where it is: its camera moves end there, whoever it has walking stands, and an animation plays out. For one that's done, what it left going.</summary>
+    /// <param name="Track">Which.</param>
+    public sealed record TrackStop(string Track) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Setup;
+    }
+
+    /// <summary>Says that the script has come this far, for a track that waits for it (<see cref="TrackWait"/>). It stays said to the end of the cut-scene.</summary>
+    /// <param name="Signal">What the signal's called.</param>
+    public sealed record TrackSignal(string Signal) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
     }
@@ -691,6 +771,14 @@ public partial record ScriptOp
     /// <summary>Waits this many ticks (57).</summary>
     /// <param name="Ticks">How many ticks it waits.</param>
     public sealed record ScriptWait(int Ticks) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Effect;
+    }
+
+    /// <summary>Waits for a side track to be done, or one that loops to come to the end of its round, or for a signal. One of the two.</summary>
+    /// <param name="Track">The track it waits for. One that isn't running isn't waited for.</param>
+    /// <param name="Signal">The signal it waits for (<see cref="TrackSignal"/>). One that's been given isn't waited for.</param>
+    public sealed record TrackWait(string? Track = null, string? Signal = null) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }

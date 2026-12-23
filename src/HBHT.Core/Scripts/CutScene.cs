@@ -64,8 +64,10 @@ public sealed record CutSceneStage(MapSetRecord Set, ChunkRecord Chunk, Collisio
 /// </para>
 /// <para>
 /// Each cue is carried out on the stage as it comes, and what a wait waits for is a state of the stage
-/// (the actors steered, the cameras moving), not of the cue. So scripts could one day share a stage and
-/// run side by side.
+/// (the actors steered, the cameras moving), not of the cue. A script's side tracks (<see cref="ScriptTrack"/>, docs/systems/scripts.md#tracks)
+/// share the stage with it, so each actor is its who last sent or turned them, and each camera move its who made it, and a wait is on
+/// one's own. With no tracks they're all the script's, as in the original. Each tick sees to the script first, then the tracks in the
+/// order they were started.
 /// </para>
 /// </remarks>
 public sealed class CutScene
@@ -92,15 +94,39 @@ public sealed class CutScene
     private readonly IScriptHost? _host;
     private readonly List<CutSceneActor> _actors = [];
     private readonly List<string> _problems = [];
-    private int _still;
-    /// <summary>The actor whose animation the script waits for, until its length is taken after the next step.</summary>
-    private CutSceneActor? _animating;
-    /// <summary>Ticks left of an animation's wait (<c>timer</c>, with <c>timerFlag</c>).</summary>
-    private int? _animationTimer;
     private readonly SpeakerTalk _talk = new();
-    /// <summary>The script's animation has no actor to play it, so its wait ends as soon as the script lets go.</summary>
-    private bool _resumeNow;
     private bool _ending;
+    private bool _isCounting;
+
+    /// <summary>What the script's own waits go by, and what each side track's do.</summary>
+    private readonly Waits _own = new();
+    private readonly Dictionary<ScriptTrack, Waits> _beside = [];
+
+    /// <summary>What the waits of the script, or of one side track, go by: what it has set going itself.</summary>
+    private sealed class Waits
+    {
+        /// <summary>Whether an actor it sent was steered this tick, and how many ticks it's been since one was.</summary>
+        public bool Steered;
+        public int Still;
+        /// <summary>The actor whose animation it waits for, until its length is taken after the next step.</summary>
+        public CutSceneActor? Animating;
+        /// <summary>Ticks left of an animation's wait (<c>timer</c>, with <c>timerFlag</c>), and who plays it.</summary>
+        public int? AnimationTimer;
+        public CutSceneActor? Animated;
+        /// <summary>Its animation has no actor to play it, so its wait ends as soon as its walk lets go.</summary>
+        public bool ResumeNow;
+        /// <summary>For a side track, that it set something going since the actors last stepped, so that what they're doing isn't yet that.</summary>
+        public bool IsFresh;
+    }
+
+    private Waits WaitsOf(ScriptTrack? track)
+    {
+        if (track is null)
+            return _own;
+        if (!_beside.TryGetValue(track, out var waits))
+            _beside[track] = waits = new Waits();
+        return waits;
+    }
 
     /// <param name="host">Where sounds go, and every cue for the record.</param>
     public CutScene(GameState game, ScriptRecord script, ScriptStart start, CutSceneStage stage, IScriptHost? host = null)
@@ -135,7 +161,7 @@ public sealed class CutScene
     public IReadOnlyList<CutSceneActor> Actors => _actors;
 
     /// <summary>What the original would crash on, or read past, that the port steps over.</summary>
-    public IReadOnlyList<string> Problems => _problems;
+    public IReadOnlyList<string> Problems => Runner.Problems is { Count: > 0 } beside ? [.. _problems, .. beside] : _problems;
 
     /// <summary>Whether the script has ended and the screen faded out, so trek should come back.</summary>
     public bool Over => _ending && !Fade.Fading;
@@ -152,8 +178,11 @@ public sealed class CutScene
     /// <summary>The line the box was last laid out with, so a page is shown once, and again when its line changes.</summary>
     private ScriptLine? _shownLine;
 
-    /// <summary>Whether a press reaches the box (<c>cutScene_control_func</c>): not while it fades, the script waits or the camera moves.</summary>
-    public bool Accepts => !Fade.Fading && Runner.Status == ScriptStatus.Showing && !Cameras.Busy;
+    /// <summary>
+    /// Whether a press reaches the box (<c>cutScene_control_func</c>): not while it fades, the script waits or the camera moves. What a side track waits for or moves the camera by is nothing to
+    /// the player, who reads on.
+    /// </summary>
+    public bool Accepts => !Fade.Fading && Runner.Status == ScriptStatus.Showing && !Cameras.IsBusy(null);
 
     /// <summary>The actor that is an entity, the latest spawned (<c>DialougGetActorAndID</c>).</summary>
     public CutSceneActor? Actor(RecordId? entity) => entity is { } id ? _actors.FindLast(a => a.Entity == id) : null;
@@ -230,11 +259,15 @@ public sealed class CutScene
     {
         if (!Accepts)
             return false;
-        if (_talk.Press(advance) && Runner.Status == ScriptStatus.Showing && Actor(Runner.Speaker) is { } speaker)
+        // One whom a side track has walking, or in an animation, goes on with that: a talk would hold them where they are.
+        if (_talk.Press(advance) && Runner.Status == ScriptStatus.Showing && Actor(Runner.Speaker) is { } speaker && !IsBusyBeside(speaker))
             speaker.Body.Request = Body.Talk;
         CheckEnd();
         return true;
     }
+
+    private bool IsBusyBeside(CutSceneActor actor) => actor.SentBy is not null && actor.Body.Steered
+        || _beside.Values.Any(w => w.Animating == actor || w.AnimationTimer is not null && w.Animated == actor);
 
     /// <summary>
     /// One tick on its stage as the zone engine draws it (<c>CutScene.PlayFrame</c>, <c>0x80050f50</c>): the actors are
@@ -266,7 +299,6 @@ public sealed class CutScene
     /// <param name="motion">Each actor's animations.</param>
     public void Tick(Func<CutSceneActor, IActorMotion> motion)
     {
-        var steered = false;
         foreach (var actor in _actors)
         {
             var body = actor.Body;
@@ -276,7 +308,8 @@ public sealed class CutScene
             // The Movement setting, at the original's pace: a cut-scene is timed by its script, and never plays brisk.
             body.Movement = Movement;
             body.Pace = 1;
-            steered |= body.Steered;
+            if (body.Steered)
+                WaitsOf(actor.SentBy).Steered = true;
             // ProcessPlayers holds a death's last frame for every body (Body.Mortal).
             body.Step(Stage.World, body.Mortal(motion(actor)));
         }
@@ -284,33 +317,63 @@ public sealed class CutScene
 
         if (!_ending)
         {
-            // ProcessPlayers counts the ticks since an actor was steered, and a walk's wait ends at 30.
-            _still = steered ? 0 : _still + 1;
-            if (_still >= StillTicks && Runner.Wait == ScriptWait.Move && !Cameras.Busy)
-                Runner.Resume();
-            if (_animating is { } animating)
-            {
-                _animationTimer = motion(animating).StateLength;
-                _animating = null;
-            }
-            if (_animationTimer is { } left)
-            {
-                _animationTimer = left > 1 ? left - 1 : null;
-                if (_animationTimer is null && Runner.Wait == ScriptWait.Animation)
-                    Runner.Resume();
-            }
-            Runner.Step(1);
+            _isCounting = true;
+            Count(null, motion);
+            foreach (var track in Runner.Tracks.ToArray())
+                Count(track, motion);
+            Runner.TickTracks();
+            _isCounting = false;
+            foreach (var waits in _beside.Values)
+                waits.IsFresh = false;
         }
         Fade.Step();
         foreach (var actor in _actors)
             actor.Settle();
         // funcs1 at the start of the next frame: the camera's wait ends once it's still.
-        if (!_ending && Runner.Wait == ScriptWait.Camera && !Cameras.Busy)
-            Runner.Resume();
+        if (!_ending)
+        {
+            EndCameraWait(null);
+            foreach (var track in Runner.Tracks.ToArray())
+                EndCameraWait(track);
+        }
         CheckEnd();
         ShowPage(force: false);
         Box.Step();
     }
+
+    /// <summary>Counts a tick of the script's own waits, or a side track's, and moves it on where one's over.</summary>
+    private void Count(ScriptTrack? track, Func<CutSceneActor, IActorMotion> motion)
+    {
+        var waits = WaitsOf(track);
+        // ProcessPlayers counts the ticks since an actor was steered, and a walk's wait ends at 30.
+        waits.Still = waits.Steered || waits.IsFresh ? 0 : waits.Still + 1;
+        waits.Steered = false;
+        if (track?.IsDone == true)
+            return;
+        if (waits.Still >= StillTicks && Walk(track).Wait == ScriptWait.Move && !Cameras.IsBusy(track))
+            Walk(track).Resume();
+        if (waits.Animating is { } animating && !waits.IsFresh)
+        {
+            (waits.AnimationTimer, waits.Animated) = (motion(animating).StateLength, animating);
+            waits.Animating = null;
+        }
+        if (waits.AnimationTimer is { } left)
+        {
+            waits.AnimationTimer = left > 1 ? left - 1 : null;
+            if (waits.AnimationTimer is null && Walk(track).Wait == ScriptWait.Animation)
+                Walk(track).Resume();
+        }
+        Walk(track).Step(1);
+    }
+
+    private void EndCameraWait(ScriptTrack? track)
+    {
+        if (Walk(track).Wait == ScriptWait.Camera && !Cameras.IsBusy(track))
+            Walk(track).Resume();
+    }
+
+    /// <summary>The script's walk, or a side track's in the round it's in now.</summary>
+    private ScriptRunner Walk(ScriptTrack? track) => track?.Runner ?? Runner;
 
     /// <summary>
     /// After the script moves: an animation with no actor is waited for no longer, and once the script ends, its
@@ -318,12 +381,9 @@ public sealed class CutScene
     /// </summary>
     private void CheckEnd()
     {
-        while (_resumeNow && Runner.Wait == ScriptWait.Animation)
-        {
-            _resumeNow = false;
-            Runner.Resume();
-        }
-        _resumeNow = false;
+        EndEmptyWait(null);
+        foreach (var track in Runner.Tracks.ToArray())
+            EndEmptyWait(track);
         if (_ending || Runner.Status != ScriptStatus.Ended)
             return;
         _ending = true;
@@ -332,16 +392,41 @@ public sealed class CutScene
         Fade.Out(FadePerTick);
     }
 
+    private const int MostEmptyWaits = 100;
+
+    private void EndEmptyWait(ScriptTrack? track)
+    {
+        var waits = WaitsOf(track);
+        // A walk that goes round such animations goes on with the next tick, rather than for ever.
+        for (var i = 0; i < MostEmptyWaits && waits.ResumeNow && Walk(track).Wait == ScriptWait.Animation; i++)
+        {
+            waits.ResumeNow = false;
+            Walk(track).Resume();
+        }
+        waits.ResumeNow &= Walk(track).Wait == ScriptWait.Animation;
+    }
+
     private void Problem(string what) => _problems.Add($"{Runner.Playing.Id}: {what}");
 
     /// <summary>Carries out a cue on the stage (<c>DialoguePreCallback</c>, <c>DialogCallbackC</c>).</summary>
     private void Cue(ScriptCue cue)
     {
         _host?.Cue(cue);
+        // One that begins or goes on while the waits are counted is counted from the next tick, as the actors have yet to do what it asks. The script itself isn't, as the original's isn't.
+        if (cue.Track is { } by && _isCounting)
+            WaitsOf(by).IsFresh = true;
         switch (cue)
         {
             case CameraCue camera:
                 Move(camera);
+                break;
+            case GoRoundCue round:
+                GoRound(round);
+                break;
+            case TrackStopCue { Stopped: var stopped }:
+                Cameras.Stop(stopped);
+                foreach (var left in _actors.Where(a => a.SentBy == stopped))
+                    left.Body.Stop();
                 break;
             case SpawnCue spawn:
                 Spawn(spawn);
@@ -351,24 +436,29 @@ public sealed class CutScene
                 {
                     var at = turner.Body.Sphere.Position;
                     turner.Body.Face(new Vector2(toward.X - at.X, toward.Z - at.Z));
+                    turner.SentBy = cue.Track;
                 }
                 break;
             case MoveCue move:
                 if (Speaker(move.Actor, "walk") is { } walker && Point(move.Mark) is { } to)
+                {
                     walker.Body.GoTo(new Vector2(to.X, to.Z), ArriveRadius, walk: !move.Run);
+                    walker.SentBy = cue.Track;
+                }
                 break;
             case AnimateCue { Actor: { } animated } animate:
-                _talk.Animated();
+                if (cue.Track is null)
+                    _talk.Animated();
                 if (Speaker(animated, "animate") is { } actor)
                 {
                     actor.Stimulate(animate.Request, StimulusTicks);
-                    _animating = actor;
+                    WaitsOf(cue.Track).Animating = actor;
                 }
                 // Its spawn failed on a mark the stage doesn't have, where the original reads garbage:
                 // there's nothing to wait for.
                 else
                 {
-                    _resumeNow = true;
+                    WaitsOf(cue.Track).ResumeNow = true;
                 }
                 break;
             case HoldCue hold:
@@ -441,9 +531,35 @@ public sealed class CutScene
             if (cue.Shot == CameraShot.CutTo)
                 subject.Hidden = true;
             focus = cue.Shot == CameraShot.Follow ? subject.Body.Sphere.Position : subject.Eyes;
+            if (cue.And is { } and && Speaker(and, $"have the camera ({cue.Shot})") is { } other)
+                focus = (focus + other.Eyes) / 2;
         }
-        if (!Cameras.Start(flags, point, focus, cue.Ticks))
+        if (!Cameras.Start(flags, point, focus, cue.Ticks, cue.Track))
             Problem($"starts an eighth camera move, where the original crashes (\"No Free Cameras!\").");
+    }
+
+    /// <summary>
+    /// Has the camera go round a mark, an actor or the middle of two (<see cref="CameraRound"/>), which it keeps to as they move. An actor's hidden no longer, as it's no longer out of their eyes
+    /// that it looks.
+    /// </summary>
+    private void GoRound(GoRoundCue cue)
+    {
+        Func<Vector3> middle;
+        if (cue.Mark is { } mark)
+        {
+            if (Point(mark) is not { } at)
+                return;
+            middle = () => at;
+        }
+        else
+        {
+            if (Speaker(cue.Actor, "have the camera go round them") is not { } one)
+                return;
+            var other = cue.And is { } and ? Speaker(and, "have the camera go round them") : null;
+            middle = other is null ? () => one.Head : () => (one.Head + other.Head) / 2;
+        }
+        Unhide();
+        Cameras.GoRound(new CameraRound(middle, cue.Degrees, cue.Ticks, cue.Distance, cue.Height, cue.Steady, cue.Loops), cue.Track);
     }
 
     private void Unhide()
