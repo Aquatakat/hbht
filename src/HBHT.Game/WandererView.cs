@@ -13,7 +13,7 @@ public partial class WandererView : BodyView
 {
     /// <param name="builder">What builds its actor's scene off the main thread, or none to build it at once.</param>
     public WandererView(Wanderer wanderer, HBHT.Plugins.PluginSet plugins, Models models, Texture2D? shadow, ChunkBuilder? builder = null)
-        : base($"Wanderer {wanderer.Party.Index}", wanderer.Body, wanderer.Look, plugins, models, shadow, builder)
+        : base($"Wanderer {wanderer.Party.Index}", wanderer.Body, wanderer.Look, plugins, models, shadow, builder, pose: wanderer.Pose)
     {
         Wanderer = wanderer;
         Sync();

@@ -187,9 +187,9 @@ public sealed partial class HeadlessHost
     /// An actor's animations as the runtime's views make them (<c>Models.InstantiateActor</c>), on the game's animation stream: none, so
     /// it stands, for a scene with no animations.
     /// </summary>
-    private IActorMotion MotionOf(ActorRecord actor) => ActorMotion.AsDrawn(_plugins, actor, Game.Random.Animation) ?? IActorMotion.Still;
+    private IActorMotion MotionOf(ActorRecord actor, BodyPose? pose = null) => ActorMotion.AsDrawn(_plugins, actor, Game.Random.Animation, pose) ?? IActorMotion.Still;
 
-    private IActorMotion MotionOf(RecordId actor) => _plugins.TryGet<ActorRecord>(actor) is { } record ? MotionOf(record) : IActorMotion.Still;
+    private IActorMotion MotionOf(RecordId actor, BodyPose? pose = null) => _plugins.TryGet<ActorRecord>(actor) is { } record ? MotionOf(record, pose) : IActorMotion.Still;
 
     /// <summary>
     /// One tick, as the runtime's: the presses the policies ask for go to the mode that runs, then the session ticks with the stick, then

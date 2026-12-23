@@ -28,6 +28,7 @@ public abstract partial class BodyView : Node3D
     private Level? _model;
     private Node3D? _turn;
     private PendingBody? _pending;
+    private readonly BodyPose? _pose;
     private readonly ShadowView? _shadow;
     private readonly Models? _models;
 
@@ -48,9 +49,11 @@ public abstract partial class BodyView : Node3D
     /// recording has it (<see cref="ActorAnimator.Follow(int, int)"/>), with emitters of its own the recording starts; none for a body
     /// whose view makes its motion.
     /// </param>
+    /// <param name="pose">The pose it's in from the first time it's drawn, or none (<see cref="Core.Trek.Wanderer.Pose"/>).</param>
     protected BodyView(string name, Body body, EntityBody look, PluginSet plugins, Models models, Texture2D? shadow, ChunkBuilder? builder = null,
-        ActorMotion? owned = null)
+        ActorMotion? owned = null, BodyPose? pose = null)
     {
+        _pose = pose;
         Body = body;
         Name = name;
         _models = models;
@@ -70,7 +73,14 @@ public abstract partial class BodyView : Node3D
             {
                 Attach(node, animator);
                 if (animator is not null)
+                {
+                    if (pose is not null)
+                    {
+                        animator.Motion.Strike(pose);
+                        animator.Follow();
+                    }
                     Motion = animator;
+                }
             }
         }
         if (shadow is not null)
@@ -106,6 +116,9 @@ public abstract partial class BodyView : Node3D
             return;
         pending.Taken = true;
         Attach(node, animator);
+        // A pose that's held is never ticked, which is what poses the scene.
+        if (_pose is not null)
+            animator?.Follow();
         Sync();
         // Only an animator of the motion made beforehand: the game never waits on the build for how the body moves.
         if (animator is not null && pending.Plays)
@@ -133,6 +146,8 @@ public abstract partial class BodyView : Node3D
     private void Build(ActorRecord actor, GlbScene glb, Models models, ChunkBuilder builder)
     {
         var motion = ActorAnimator.Animated(glb) ? ActorAnimator.MotionFor(actor, glb, models.BodyRolls) : null;
+        if (_pose is not null)
+            motion?.Strike(_pose);
         var pending = _pending = new PendingBody(actor, motion);
         if (motion is not null)
             Motion = pending;

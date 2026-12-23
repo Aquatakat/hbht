@@ -592,7 +592,7 @@ public sealed class Pilot : IInputPolicy
         foreach (var w in trek.Wanderers.All)
         {
             var id = w.Map.Record.ObjectId(w.Party);
-            if (id == walk.Step.MapObject || !Stands(w))
+            if (id == walk.Step.MapObject || w.Pose is { Lies: true } || !Stands(w))
                 continue;
             var feet = w.Body.Sphere.Position - new Vector3(0, w.Body.ScaledRadius, 0);
             bodies.Add((id, new RouteZone(new Place(set, feet), w.Body.ScaledRadius + radius)));
@@ -603,6 +603,8 @@ public sealed class Pilot : IInputPolicy
     /// <summary>Whether a wanderer never sets off from where its body stands (<see cref="Wanderer.Resume"/> walks only to a node it's further from than its radius).</summary>
     internal static bool Stands(Wanderer w)
     {
+        if (w.Pose is not null)
+            return true;
         if (w.Hunts || w.Chasing || w.Node is not { } first)
             return !w.Hunts && !w.Chasing;
         var at = new Vector2(w.Body.Sphere.Position.X, w.Body.Sphere.Position.Z);

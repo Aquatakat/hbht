@@ -69,13 +69,13 @@ public sealed class ActorStateMachine
     /// <summary>The state's animation length in ticks.</summary>
     public int Length(int state) => Math.Max(1, _length(state));
 
-    /// <summary>Starts a state from its first tick, as a branch does.</summary>
-    public void Enter(int state)
+    /// <summary>Starts a state from its first tick, as a branch does, or from <paramref name="clock"/>, up to its last.</summary>
+    public void Enter(int state, int clock = 1)
     {
         if (_actor.StateAt(state) is null)
             throw new ArgumentOutOfRangeException(nameof(state), state, $"{_actor.Id} has no state at {state}.");
         State = state;
-        Clock = 1;
+        Clock = clock == 1 ? 1 : Math.Clamp(clock, 1, Length(state));
     }
 
     /// <summary>
@@ -87,8 +87,7 @@ public sealed class ActorStateMachine
     {
         var branch = _actor.StateAt(State)!.Branches.FirstOrDefault(b => b.Number == request)
             ?? throw new ArgumentException($"{_actor.Id}'s state {State} has no branch for request {request}.", nameof(request));
-        Enter(branch.State);
-        Clock = Math.Clamp(clock, 1, Length(State));
+        Enter(branch.State, clock);
     }
 
     /// <summary>Advances a tick. Returns whether it entered a state, by a branch or by restarting.</summary>

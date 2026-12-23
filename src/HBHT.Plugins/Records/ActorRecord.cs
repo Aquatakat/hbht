@@ -37,6 +37,16 @@ public sealed record ActorRecord(RecordId Id, [property: RefersTo(RecordTypes.Sc
     [JsonIgnore]
     public int Positions => ByPosition.Length;
 
+    /// <summary>
+    /// The state that standing leads to for a request, the first of them where there are several, or null for a request the actor can't take from there. Idle is the initial state where no
+    /// branch names it.
+    /// </summary>
+    public int? StateFor(int request)
+    {
+        var state = StateAt(InitialState)?.Branches.FirstOrDefault(b => b.Number == request)?.State ?? (request == 0 ? InitialState : -1);
+        return StateAt(state) is null ? null : state;
+    }
+
     private ActorState?[] ByPosition => _byPosition.GetValue(this, static actor =>
     {
         var states = new ActorState?[actor.States.Count == 0 ? 0 : Math.Max(0, actor.States.Max(s => s.Index) + 1)];

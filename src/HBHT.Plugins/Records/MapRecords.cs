@@ -930,6 +930,12 @@ public sealed record NpcObject(
     [RefersTo(RecordTypes.MapObject)]
     public RecordId? MarksFrom { get; init; }
 
+    /// <summary>
+    /// How they're found as their chunk loads, and stay: a body lying where it fell, or someone who goes on with one thing. They keep to where they're placed, and don't walk, turn or notice
+    /// anyone, though they can still be talked to. None for someone who stands and wanders. The port's own, which no base npc has (docs/systems/wanderers.md#a-pose).
+    /// </summary>
+    public NpcPose? Pose { get; init; }
+
     [JsonIgnore]
     public override IReadOnlyList<PartyEnemy> Fighters => Enemies ?? [];
 
@@ -948,6 +954,17 @@ public sealed record NpcObject(
     /// <summary>An npc doesn't hunt unless it says so; one that does talks to the player as it catches him (docs/systems/wanderers.md#wandering-noticing-and-chasing).</summary>
     [JsonPropertyOrder(-1)]
     public override bool Hunts { get; init; }
+}
+
+/// <summary>What an npc is found doing (<see cref="NpcObject.Pose"/>).</summary>
+/// <param name="Request">
+/// The animation, one their model has: with Dying, they lie on the ground, and the player walks over them. Many townsfolk and guards have no Dying. Someone whose model hasn't the animation
+/// stands and wanders as if they had no pose.
+/// </param>
+public sealed record NpcPose([property: RefersTo(RecordTypes.Request)] RecordId Request)
+{
+    /// <summary>Whether they go on playing it, with its sounds, rather than hold still at its end.</summary>
+    public bool Repeats { get; init; }
 }
 
 /// <summary>A named point that teleporters, cameras and scripts refer to. Most sit in clusters where cut-scenes place their cameras.</summary>

@@ -18,7 +18,7 @@ namespace HBHT.Core.Trek;
 /// <remarks>
 /// <para>
 /// Talking to a wanderer holds it: it's calmed, its body held, both are asked to stand, and each
-/// turns to face the other. The camera frames the two (<see cref="FollowCamera.Frame"/>). Each
+/// turns to face the other, but for a wanderer in a pose, who keeps it (<see cref="Wanderer.Pose"/>). The camera frames the two (<see cref="FollowCamera.Frame"/>). Each
 /// press moves the script on and asks the speaker for its talking for a tick (<see cref="SpeakerTalk"/>):
 /// Alaron for his lines, and the wanderer for anyone else's, unless the script played an animation itself.
 /// A line that plays one (<see cref="ScriptOp.ActorAnimate"/>) asks the same body for its request
@@ -96,7 +96,8 @@ public sealed class Conversation
         conversation.Hold();
         var body = wanderer.Body;
         var toBody = new Vector2(body.Sphere.Position.X - player.Sphere.Position.X, body.Sphere.Position.Z - player.Sphere.Position.Z);
-        body.Face(-toBody);
+        if (wanderer.Pose is null)
+            body.Face(-toBody);
         player.Face(toBody);
         // IMapObjectHost.Talk (0x800109fc) writes flag B and reads 5626, a flag in the slot or not.
         game.Flags.TrySetAndProcess(party.Used?.Flag, true);
@@ -165,7 +166,7 @@ public sealed class Conversation
         var others = new List<ShotSubject>();
         foreach (var w in nearby ?? [])
         {
-            if (w != With && w.Body.Sphere.Position is var at && Vector3.DistanceSquared(at, With.Body.Sphere.Position) < 400)
+            if (w != With && w.Pose is not { Lies: true } && w.Body.Sphere.Position is var at && Vector3.DistanceSquared(at, With.Body.Sphere.Position) < 400)
                 others.Add(new ShotSubject(at, w.Body.ScaledRadius));
         }
         // Each placed facing the other, as they will once they've turned, so the first shot is right while they turn.
@@ -173,7 +174,12 @@ public sealed class Conversation
         var toNpc = SafeNormalize.Of(new Vector2(n.X - p.X, n.Z - p.Z), _player.Heading);
         var scene = new DialogueScene(world, visible,
             TalkingBody.At(p, _player.Body.ScaledRadius, toNpc, _game.LeaderRecord?.Body),
-            TalkingBody.At(n, With.Body.ScaledRadius, -toNpc, With.Look), others);
+            With.Pose switch
+            {
+                null => TalkingBody.At(n, With.Body.ScaledRadius, -toNpc, With.Look),
+                { Lies: true } => TalkingBody.Lying(n, With.Body.ScaledRadius),
+                _ => TalkingBody.At(n, With.Body.ScaledRadius, With.Body.Heading, With.Look),
+            }, others);
         var page = Runner.Page is { } shown
             ? new DialoguePage(shown.Line.Node, DialoguePlanner.TalkerOf(shown.Line.Speaker, _game.Leader), shown.Line.Text, shown.Choices.Count)
             : (DialoguePage?)null;

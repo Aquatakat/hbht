@@ -44,10 +44,16 @@ public sealed class ActorMotion : IActorMotion
     /// or still, which the views give an animator; null for one without, or with no asset, which they draw still. The core owns it, and
     /// the views pose its scene where it stands (Start Early).
     /// </summary>
-    public static ActorMotion? AsDrawn(PluginSet plugins, ActorRecord actor, IRandom rolls) =>
-        ActorScenes.Of(plugins).Get(actor.Scene) is { HasAnimator: true } scene
-            ? new ActorMotion(actor, scene.Clips(actor.RootTransform), rolls, scene.Skeleton)
-            : null;
+    /// <param name="pose">The pose it's in from the first, or null for one that stands (<see cref="Strike"/>).</param>
+    public static ActorMotion? AsDrawn(PluginSet plugins, ActorRecord actor, IRandom rolls, BodyPose? pose = null)
+    {
+        if (ActorScenes.Of(plugins).Get(actor.Scene) is not { HasAnimator: true } scene)
+            return null;
+        var motion = new ActorMotion(actor, scene.Clips(actor.RootTransform), rolls, scene.Skeleton);
+        if (pose is not null)
+            motion.Strike(pose);
+        return motion;
+    }
 
     public ActorStateMachine Machine { get; }
 
@@ -177,6 +183,20 @@ public sealed class ActorMotion : IActorMotion
     public void Join(int request, int clock)
     {
         Machine.Join(request, clock);
+        Posed();
+    }
+
+    /// <summary>
+    /// Puts it in a pose at once, with nothing played on the way there: at the last tick of the pose's state, which is held by not ticking it, or at the first of one that
+    /// repeats, which goes on by ticking it toward the pose's request. It rolls nothing and starts no emitters (docs/systems/wanderers.md#a-pose).
+    /// </summary>
+    public void Strike(BodyPose pose)
+    {
+        if (Machine.Actor.StateFor(pose.Request) is not { } state)
+            return;
+        Request = pose.Request;
+        Machine.Enter(state, pose.Repeats ? 1 : int.MaxValue);
+        _lastRoot = Root;
         Posed();
     }
 

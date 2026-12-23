@@ -1,4 +1,5 @@
 using System.Numerics;
+using HBHT.Core.Actors;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Movement;
 using HBHT.Core.Physics;
@@ -14,7 +15,7 @@ namespace HBHT.Core.Trek;
 /// </summary>
 public sealed class Wanderer
 {
-    internal Wanderer(LoadedMap map, PartyObject party, EntityBody look, Body body, int perception, WanderRules rules)
+    internal Wanderer(LoadedMap map, PartyObject party, EntityBody look, Body body, int perception, WanderRules rules, BodyPose? pose = null)
     {
         Map = map;
         Party = party;
@@ -22,7 +23,8 @@ public sealed class Wanderer
         Body = body;
         Perception = perception;
         Rules = rules;
-        Hunts = party.Hunts;
+        Pose = pose;
+        Hunts = party.Hunts && pose is null;
         Home = new Vector2(party.Position.X, party.Position.Z) + new Vector2(map.Origin.X, map.Origin.Z);
         if (party.Faces is not { } way)
             return;
@@ -68,6 +70,9 @@ public sealed class Wanderer
 
     /// <summary>Its entity's footsteps and voice, if any.</summary>
     public BodySounds? Sounds { get; init; }
+
+    /// <summary>The pose it's found in and keeps (docs/systems/wanderers.md#a-pose), or null for one who stands and wanders.</summary>
+    public BodyPose? Pose { get; }
 
     /// <summary>What its sounds keep between ticks.</summary>
     public Audio.BodyAudio Audio { get; } = new();
@@ -182,7 +187,7 @@ public sealed class Wanderer
     internal void Resume()
     {
         Calmed = false;
-        if (Node is not { } node)
+        if (Pose is not null || Node is not { } node)
             return;
         if ((node.Flags & WanderFlags.Move) != 0
             && Vector2.Distance(new Vector2(Body.Sphere.Position.X, Body.Sphere.Position.Z), Goal) > node.WanderRadius)
@@ -215,6 +220,9 @@ public sealed class Wanderer
     /// </summary>
     internal bool Tick(in WanderTick tick)
     {
+        // It keeps to its place and its way, whoever comes.
+        if (Pose is not null)
+            return false;
         var notice = Rules.Notice;
         var chase = Rules.Chase;
         Timer--;

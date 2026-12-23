@@ -118,7 +118,7 @@ public sealed partial class HeadlessHost : ITrekHost, IPauseMenuHost, ICombatHos
     }
 
     /// <summary>A wanderer's animations, which move its body: its actor's, made as the runtime's view makes them.</summary>
-    IRootMotion ITrekHost.Motion(Wanderer wanderer) => _wanderers.GetValue(wanderer, w => MotionOf(w.Look.Actor));
+    IRootMotion ITrekHost.Motion(Wanderer wanderer) => _wanderers.GetValue(wanderer, w => MotionOf(w.Look.Actor, w.Pose));
 
     /// <summary>
     /// A scene object's actor asked for an animation (a tripwire's): the runtime's animator plays it. Nothing in the rules waits on a map

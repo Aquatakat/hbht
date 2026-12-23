@@ -17,6 +17,9 @@ public readonly record struct TalkingBody(Vector3 Centre, float Radius, Vector3 
         var forward = heading * Scripts.CutSceneActor.EyeForward;
         return new TalkingBody(at, radius, new Vector3(at.X + forward.X, at.Y + height, at.Z + forward.Y));
     }
+
+    /// <summary>Someone who lies on the ground about where their sphere is (<see cref="Actors.BodyPose.Lies"/>), so it's the sphere's centre the shots look at.</summary>
+    public static TalkingBody Lying(Vector3 at, float radius) => new(at, radius, at);
 }
 
 /// <summary>What a conversation's shots are fitted against: the collision, the drawn world if the host has one, the two talkers and anyone else nearby.</summary>

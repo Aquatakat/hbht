@@ -92,6 +92,33 @@ What else would turn them is theirs or the node's, never both, by where their ho
 
 A save keeps no wanderer's body, so after a load, a battle, a cut-scene or their chunk's loading again they appear facing their way, as they appear at their place. For a hunter it matters to the player too, as it notices from a point ahead of it.
 
+### A pose
+
+An npc's **`pose`** is the port's own too, for mods: how they're found as their chunk loads, and stay. No base npc has one, and those without are as above, to the tick, draws included.
+
+```json
+"pose": { "request": "aidyn:request/9" }
+"pose": { "request": "aidyn:request/4", "repeats": true }
+```
+
+`request` is an animation to ask their actor for, and they hold the last tick of the state it leads to, as a fallen body lies at the end of Dying. With `repeats` they go on asking for it instead, as someone who never stops talking. `BodyPose.Of` works out the pose, `Wanderers.Load` gives it to the `Wanderer`, and `ActorMotion.Strike` puts the actor in it.
+
+**Someone in a pose keeps to where they're placed and the way they face, whatever happens.** That's one rule for the lying and the standing, so that the field stays small:
+
+- **From the first frame.** `Strike` enters the state that the initial state's first branch for the request leads to (`ActorRecord.StateFor`), at its last tick, or at its first for one that repeats. Nothing is played on the way there and nothing is rolled. A held pose is never ticked, so none of its animation's sounds or particles start. A repeated one is ticked as any body's animation is, within the same distance of the camera's aim, and does make its sounds and particles, as they're part of what it goes on doing.
+- **Where they lie is where they're placed.** They're set down on the ground as any npc is, and then the body isn't stepped at all: no gravity, no steering, no root motion. In a fight or a cut-scene the fall's root motion carries a body off, 1 or 2 units for most and over 3 for some, so an npc that takes over from an actor who died in a cut-scene goes where that actor came to rest, not on the mark they stood on. A body lies level, whatever the slope.
+- **They don't wander, turn or notice.** `Wanderer.Tick` returns at once, and `hunts` counts for nothing. They still need a `home`, as every npc does, and never go to it.
+- **They can be talked to**, unless they're Silent. The player turns to them, and they don't turn to him, play the talk or play an `actor.animate` of the script's. Someone who's to get up is two npcs, one in the pose and one not, gated by a flag each way.
+- **A body on the ground is walked over.** A held Dying (`BodyPose.Lies`) pushes nobody, the player or a wanderer, so it doesn't block an alley, and one that a regate brings needn't wait for the player to step off its place. It's still weighed for the body nearest the player, which is what A reaches, unless it's Silent: then it's left out, or a corpse would hide whoever kneels beside it. The enhanced conversation camera looks for one who's talking down there rather than at a standing head (`TalkingBody.Lying`), and doesn't frame round the rest. Anyone in another pose is as solid as someone standing.
+- **They come and go as any npc does**: with their chunk, by their flags, and by `world.regate`. A save keeps nothing of them.
+- **Not in a cut-scene.** The world's npcs go as one starts and are back as it ends, so a body that's to be seen in it is an actor of its own that the script has die.
+
+**Who can.** An actor can take what its initial state has a branch for, and Idle always. Nearly everyone the original has fight has a Dying: the party's companions, bandits, goblins, the Chaos and the beasts, about half of all entities. **The town guards and nearly all the townsfolk have none**, as nothing in the original fights them, and only about one placed npc in five has one. They have little beside walking and Talk; the guards and some of the women have a Helped and an Open Container that only idle. An animation belongs to its own scene's skeleton, and no guard or commoner shares one with anybody who dies, so theirs can't be borrowed. A mod's fallen guard is an entity with the body of someone who can die, until a mod can bring animations of its own.
+
+Someone whose actor hasn't the request stands and wanders as if they had no pose. That isn't a problem that stops the game, as another mod may have changed their model: it's a note in the Problems panel and `mod check` (`ModNotes`), which names what they do have. The form offers only what they have (`RecordForm.OfferedAt`, `Poses`).
+
+**An encounter has no pose.** Encounters notice, chase and catch, and someone in a pose does none of it. Someone lying there who fights as they're used is an npc whose script starts the battle.
+
 ## Talking
 
 - **What A reaches** (`obj_ref_func`, `0x80004654`): the player's nearest body joins the map objects A weighs, first in the list, if it passes (`0x80004480`): it's a wanderer's (`findWandererFromPlayerName`; the nearest body only, so a wanderer just behind another body isn't reached), the push loop's distance across the ground to it (`unk108`, a tick old) is at most its scaled radius plus the player's plus 0.5 (`0x80004520`–`453c`), they're less than 2 apart in height (`0x800cd134`), and its party isn't silent (flag 0x4), hunters' included. Alone it's used; among others it's scored with that distance and its body's position, and loses a tie as the first. Facing counts only in the score.

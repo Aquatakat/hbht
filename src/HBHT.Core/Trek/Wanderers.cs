@@ -1,4 +1,5 @@
 using System.Numerics;
+using HBHT.Core.Actors;
 using HBHT.Core.Characters;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Movement;
@@ -94,7 +95,7 @@ public sealed class Wanderers(PluginSet plugins)
         var entity = plugins.TryGet<EntityRecord>(party.Entity);
         var perception = rules.Notice.Stat is { } stat && entity?.Sheet is { } sheet ? sheet.Attribute(stat)
             : entity?.Perception ?? EntityRecord.DialoguePerception;
-        var wanderer = new Wanderer(map, party, look, body, perception, rules) { Sounds = record.Sounds };
+        var wanderer = new Wanderer(map, party, look, body, perception, rules, BodyPose.Of(plugins, party)) { Sounds = record.Sounds };
         wanderer.Take(home);
         wanderer.Resume();
         _all.Add(wanderer);
@@ -108,7 +109,7 @@ public sealed class Wanderers(PluginSet plugins)
     /// </summary>
     public bool HasRoom(LoadedMap map, PartyObject party, CollisionSphere player)
     {
-        if (plugins.TryGet<DbRecord>(party.Entity)?.Body is not { } look)
+        if (plugins.TryGet<DbRecord>(party.Entity)?.Body is not { } look || BodyPose.Of(plugins, party) is { Lies: true })
             return true;
         var away = map.Origin + party.Position - player.Position;
         return MathF.Abs(away.Y) > Crowd.Height || new Vector2(away.X, away.Z).Length() >= look.Radius * look.Scale;
@@ -210,7 +211,11 @@ public sealed class Wanderers(PluginSet plugins)
         _crowd.Clear();
         _crowd.Add(new CrowdMember(player, 1, playerChunk));
         foreach (var w in _all)
-            _crowd.Add(new CrowdMember(w.Body.Sphere, w.Body.Scale, w.Map.Key));
+        {
+            // A silent one who lies there is nothing to anyone, and mustn't be the nearest in place of whoever kneels by them.
+            var lies = w.Pose is { Lies: true };
+            _crowd.Add(lies && (w.Party.Flags & PartyFlags.Silent) != 0 ? null : new CrowdMember(w.Body.Sphere, w.Body.Scale, w.Map.Key, lies));
+        }
 
         var (nearest, distance) = Crowd.Push(_crowd, 0, playerStart);
         for (var i = 0; i < _all.Count; i++)
@@ -218,6 +223,13 @@ public sealed class Wanderers(PluginSet plugins)
             var body = _all[i].Body;
             if (!body.Near(aim, Reach))
                 continue;
+            // One in a pose stays where it was set down: only a repeated one's animation plays, in place, whatever its root does.
+            if (_all[i].Pose is { } pose)
+            {
+                if (pose.Repeats)
+                    animation(_all[i]).Tick(pose.Request);
+                continue;
+            }
             var start = body.Sphere.Position;
             body.Movement = Movement;
             body.Step(world, animation(_all[i]));
