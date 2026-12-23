@@ -22,6 +22,8 @@ public static class RecordNames
             return PluginCatalog.KeeperOf(catalog.Plugins, id) is { } keeper ? $"{keeper}'s shop" : null;
         if (id.Type == RecordTypes.Lua)
             return id.Key;
+        if (Who.Is(id))
+            return Who.NameOf(id);
         if (RecordTypes.ClassOf(id.Type) is null)
             return null;
         foreach (var field in CalledBy)
@@ -58,6 +60,7 @@ public static class RecordNames
         RecordTypes.MapObject => Object(catalog, id) is not null,
         // A clip is in its scene's file, with none of its own.
         RecordTypes.Animation => id.Namespace == RecordId.BaseNamespace,
+        RecordTypes.Who => true,
         _ => catalog.Find(id) is not null,
     };
 
@@ -125,6 +128,12 @@ public sealed class LinkSearch
     /// </param>
     public LinkSearch(PluginCatalog catalog, IReadOnlyList<string> types, RecordId? near = null)
     {
+        // Those who go by a place come first, as they're few and there's no list to see them in.
+        if (types.Contains(RecordTypes.Who))
+        {
+            foreach (var who in Who.All)
+                Add(new LinkChoice(who, Who.NameOf(who), $"{Who.Means(who)} · {who}"));
+        }
         foreach (var entry in catalog.Entries.Where(e => types.Contains(e.Id.Type)))
         {
             var given = RecordNames.Given(catalog, entry.Id);

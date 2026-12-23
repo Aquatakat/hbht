@@ -14,7 +14,7 @@ public static partial class FieldWords
     {
         ["id"] = "ID", ["ai"] = "AI", ["aiSpread"] = "AI spread", ["on"] = "On event", ["handler"] = "Function",
         ["mapobject"] = "map object", ["mapset"] = "map set", ["weaponskill"] = "weapon skill", ["containerkind"] = "container kind", ["newgame"] = "new game",
-        ["stateflags"] = "state flags", ["lua"] = "Lua file", ["worldmap"] = "world map", ["r"] = "Red", ["g"] = "Green", ["b"] = "Blue", ["a"] = "Solid",
+        ["stateflags"] = "state flags", ["lua"] = "Lua file", ["who"] = "place in the party", ["worldmap"] = "world map", ["r"] = "Red", ["g"] = "Green", ["b"] = "Blue", ["a"] = "Solid",
     };
 
     /// <summary>A field's name as a label: "Stop reach" for <c>stopReach</c>.</summary>
@@ -29,6 +29,9 @@ public static partial class FieldWords
     private static string Split(string name) => Humps().Replace(name, static m => $" {m.Value.ToLowerInvariant()}");
 
     private static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+
+    /// <summary>A name that starts with a capital as it goes in a sentence.</summary>
+    internal static string Mid(string text) => text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
 
     [GeneratedRegex("(?<=[a-z0-9])[A-Z]")]
     private static partial Regex Humps();

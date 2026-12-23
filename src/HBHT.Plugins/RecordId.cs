@@ -71,6 +71,7 @@ public readonly record struct RecordId
         KeyKind.Decimal => "a decimal index",
         KeyKind.Chunk => "its map set's number then its cell's name",
         KeyKind.File => "its path",
+        KeyKind.Who => "one of a few names",
         _ => "its chunk's key then its key, a decimal or a plugin's name",
     };
 
@@ -121,6 +122,8 @@ public readonly record struct RecordId
     {
         if (info.Key == KeyKind.File)
             return LuaFiles.IsPath(key) ? null : $"a {info.Name} file's key is its path, of letters, digits, _ and -, ending .lua, such as quests/bounty.lua";
+        if (info.Key == KeyKind.Who)
+            return ns == BaseNamespace && Records.Who.Keys.Contains(key) ? null : $"it's one of {string.Join(", ", Records.Who.All)}";
         var segments = key.Split('/');
         var mod = ns != BaseNamespace;
         // A chunk's segments, before a map object's index.

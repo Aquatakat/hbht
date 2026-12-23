@@ -14,7 +14,7 @@ public sealed class ScriptForm
 {
     private static readonly RecordSchema.KeyedList NodeKeys = RecordSchema.Find(typeof(ScriptRecord), "nodes")!.Keyed!;
 
-    private (JsonObject? Of, ScriptGraph? Graph) _graph;
+    private (JsonObject? Of, bool IsCalled, ScriptGraph? Graph) _graph;
 
     public ScriptForm(ModSession session, RecordId script) => (Session, Script, Form) = (session, script, new RecordForm(session, script));
 
@@ -33,10 +33,56 @@ public sealed class ScriptForm
     {
         get
         {
-            if (Form.Json is { } json && _graph.Of != json)
-                _graph = (json, new ScriptGraph(json));
+            var isCalled = IsCalled;
+            if (Form.Json is { } json && (_graph.Of != json || _graph.IsCalled != isCalled))
+                _graph = (json, isCalled, new ScriptGraph(json, isCalled));
             return _graph.Graph ?? throw new ModEditException($"There's no {Script}.");
         }
+    }
+
+    private (PluginCatalog? Of, bool Is) _isCalled;
+
+    /// <summary>Whether another script runs this one, or it's someone's farewell.</summary>
+    public bool IsCalled
+    {
+        get
+        {
+            if (Session.Catalog is var catalog && _isCalled.Of != catalog)
+                _isCalled = (catalog, CallersOf(catalog, Script).Count > 0);
+            return _isCalled.Is;
+        }
+    }
+
+    /// <summary>Someone a script is about where it's played by itself (<see cref="Who.Subject"/>): the first whose farewell it is, or whom a script runs it about by name. Null for no one known.</summary>
+    public static RecordId? AboutOf(PluginCatalog catalog, RecordId script)
+    {
+        var callers = CallersOf(catalog, script);
+        return callers.Where(c => c.Type == RecordTypes.Entity).Cast<RecordId?>().FirstOrDefault() ?? callers.Where(c => c.Type == RecordTypes.Script)
+            .SelectMany(c => (catalog.Plugins.GetJson(c)?["nodes"] as JsonArray ?? []).OfType<JsonObject>()).Select(n => n["effect"]).OfType<JsonObject>()
+            .Where(e => (string?)e["script"] == script.ToString() || (string?)e["otherwise"] == script.ToString())
+            .Select(e => RecordId.TryParse((string?)e["about"] ?? (string?)e["entity"], out var who) && who.Type == RecordTypes.Entity ? who : (RecordId?)null).FirstOrDefault(w => w is not null);
+    }
+
+    /// <summary>What runs a script and goes on after it: other scripts, and whoever has it for their farewell. One that only takes a random line from it doesn't.</summary>
+    public static IReadOnlyList<RecordId> CallersOf(PluginCatalog catalog, RecordId script)
+    {
+        return [.. catalog.ReferencesTo(script).Where(r => r.From.Type == RecordTypes.Entity ? r.Path == "farewell" : r.From.Type == RecordTypes.Script).Select(r => r.From).Distinct()
+            .Where(from => from.Type == RecordTypes.Entity || Runs(from))];
+
+        // A reference says which record it's in, and one that's a script's may be a random line's.
+        bool Runs(RecordId from) => (catalog.Plugins.GetJson(from)?["nodes"] as JsonArray ?? []).OfType<JsonObject>()
+            .Any(n => (string?)n["index"]?.ToString() is { } key && new ScriptStep(key, n).Calls == script.ToString());
+    }
+
+    /// <summary>The script a node's effect runs, where it's plain which: the one a call names, or the farewell of whoever is asked to leave, or what's run where they have none. Null for none.</summary>
+    public RecordId? Called(string key)
+    {
+        if (Graph[key] is not { Effect: { } effect } step)
+            return null;
+        if (step.Does == "script.farewell" && RecordId.TryParse((string?)effect["entity"], out var who) && Session.Plugins.Contains(who)
+            && Session.Plugins.PeekString(who, "farewell") is { } own && RecordId.TryParse(own, out var farewell))
+            return farewell;
+        return RecordId.TryParse(step.Calls, out var script) ? script : null;
     }
 
     /// <summary>Where a node is in the record.</summary>

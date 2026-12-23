@@ -119,8 +119,8 @@ public enum FlagRole
     Lua,
     /// <summary>
     /// Not a use of a flag, but an edge of the graph: from a map object to the script it starts, from a
-    /// trigger to the script or cinematic it starts, or from a script to the one its RandomLine op takes a
-    /// line from (<see cref="ScriptStarter"/>).
+    /// trigger to the script or cinematic it starts, from a script to one that it runs or that its RandomLine op takes a
+    /// line from, or from an entity to their farewell (<see cref="ScriptStarter"/>).
     /// Its access is <see cref="FlagAccess.Set"/>.
     /// </summary>
     StartsScript,
@@ -137,7 +137,7 @@ public sealed record FlagUse(RecordId Flag, RecordId By, FlagAccess Access, Flag
 
 /// <summary>
 /// What starts a script: a script object or an npc (<c>aidyn:mapobject/…</c>), a trigger whose <c>script.start</c> names a
-/// script object that plays it, or another script, whose RandomLine op at node <see cref="At"/> takes a line from it. Or what
+/// script object that plays it, an entity whose farewell it is, or another script, whose op at node <see cref="At"/> runs it or takes a line from it. Or what
 /// plays a cinematic, which <see cref="Script"/> then is: a trigger's <c>cinematic.play</c>.
 /// </summary>
 public sealed record ScriptStarter(RecordId Script, RecordId By, int? At = null);
@@ -182,6 +182,56 @@ public sealed class QuestIndex
         _outOf = edges.OrderBy(e => e, Comparer<QuestEdge>.Create((a, b) => CompareEdges(a, b, a.To, b.To))).ToLookup(e => e.From);
     }
 
+    /// <summary>
+    /// Whom each script that's called is about, as far as the records say (<see cref="Who.Subject"/>): whoever a call names, whoever has it for a farewell, and through a call that hands its own
+    /// subject on, theirs. One that's called about a place in the party is about whoever has it, which isn't known.
+    /// </summary>
+    public static IReadOnlyDictionary<RecordId, IReadOnlySet<RecordId>> SubjectsOf(PluginSet plugins)
+    {
+        var about = new Dictionary<RecordId, HashSet<RecordId>>();
+        var handed = new List<(RecordId From, RecordId To)>();
+        foreach (var entity in plugins.All<EntityRecord>(RecordTypes.Entity))
+        {
+            if (entity.Farewell is { } farewell)
+                Add(farewell, entity.Id);
+        }
+        foreach (var script in plugins.All<ScriptRecord>(RecordTypes.Script))
+        {
+            foreach (var node in script.Nodes)
+            {
+                var (called, who) = node.Effect switch
+                {
+                    ScriptOp.ScriptCall call => (call.Script, call.About ?? Who.Subject),
+                    ScriptOp.ScriptFarewell { Otherwise: { } otherwise } asks => (otherwise, asks.Entity),
+                    _ => ((RecordId?)null, Who.Subject),
+                };
+                if (called is not { } to)
+                    continue;
+                if (who == Who.Subject)
+                    handed.Add((script.Id, to));
+                else if (!Who.Is(who))
+                    Add(to, who);
+            }
+        }
+        for (var changed = handed.Count > 0; changed;)
+        {
+            changed = false;
+            foreach (var (from, to) in handed)
+            {
+                foreach (var who in about.TryGetValue(from, out var known) ? known.ToList() : [])
+                    changed |= Add(to, who);
+            }
+        }
+        return about.ToDictionary(a => a.Key, a => (IReadOnlySet<RecordId>)a.Value);
+
+        bool Add(RecordId script, RecordId who)
+        {
+            if (!about.TryGetValue(script, out var all))
+                about[script] = all = [];
+            return all.Add(who);
+        }
+    }
+
     /// <summary>Reads every script, trigger, flag, journal entry, map and the state flags. The base plugin takes a second or two.</summary>
     public static QuestIndex Build(PluginSet plugins)
     {
@@ -217,6 +267,7 @@ public sealed class QuestIndex
             }
         }
 
+        var subjects = SubjectsOf(plugins);
         foreach (var script in plugins.All<ScriptRecord>(RecordTypes.Script))
         {
             foreach (var node in script.Nodes)
@@ -250,6 +301,16 @@ public sealed class QuestIndex
         foreach (var cinematic in plugins.All<CinematicRecord>(RecordTypes.Cinematic))
             Use(cinematic.Done, cinematic.Id, FlagAccess.Set, FlagRole.CinematicDone);
 
+        foreach (var entity in plugins.All<EntityRecord>(RecordTypes.Entity))
+        {
+            if (entity.Farewell is { } farewell)
+                starters.Add(new ScriptStarter(farewell, entity.Id));
+        }
+
+        // Whose flags an op on a member writes: theirs, or where it's whoever a called script is about, those of everyone it's known to be about. Who has a place in the party isn't known.
+        IEnumerable<MemberFlags> MembersMeant(RecordId entity, RecordId by) => (entity == Who.Subject ? subjects.GetValueOrDefault(by) ?? new HashSet<RecordId>() : new HashSet<RecordId> { entity })
+            .Where(members.ContainsKey).Select(m => members[m]);
+
         // What an op does with flags and what it starts, wherever it runs: a script's node, which at is, or a trigger.
         void AddOp(ScriptOp op, RecordId by, FlagRole own, int? at = null)
         {
@@ -266,6 +327,15 @@ public sealed class QuestIndex
                     break;
                 case ScriptOp.FlagClear clear:
                     Use(clear.Flag, by, FlagAccess.Clear, own, at: at);
+                    break;
+                case ScriptOp.ScriptCall call:
+                    starters.Add(new ScriptStarter(call.Script, by, at));
+                    break;
+                case ScriptOp.ScriptFarewell asks:
+                    if (asks.Otherwise is { } otherwise)
+                        starters.Add(new ScriptStarter(otherwise, by, at));
+                    if (!Who.Is(asks.Entity) && plugins.TryGet<EntityRecord>(asks.Entity)?.Farewell is { } farewell)
+                        starters.Add(new ScriptStarter(farewell, by, at));
                     break;
                 case ScriptOp.ScriptRandomLine lines:
                     starters.Add(new ScriptStarter(lines.Script, by, at));
@@ -285,13 +355,19 @@ public sealed class QuestIndex
                 case ScriptOp.PartyTakeItem taken when keyItems.TryGetValue(taken.Item, out var lost):
                     Use(lost.Held, by, FlagAccess.Clear, FlagRole.ItemTaken, at: at);
                     break;
-                case ScriptOp.PartyAddMember joins when members.TryGetValue(joins.Entity, out var flags):
-                    Use(flags.Joined, by, FlagAccess.Set, FlagRole.MemberAdded, at: at);
-                    Use(flags.Left, by, FlagAccess.Clear, FlagRole.MemberAdded, at: at);
+                case ScriptOp.PartyAddMember joins:
+                    foreach (var flags in MembersMeant(joins.Entity, by))
+                    {
+                        Use(flags.Joined, by, FlagAccess.Set, FlagRole.MemberAdded, at: at);
+                        Use(flags.Left, by, FlagAccess.Clear, FlagRole.MemberAdded, at: at);
+                    }
                     break;
-                case ScriptOp.PartyRemoveMember leaves when members.TryGetValue(leaves.Entity, out var flags):
-                    Use(flags.Joined, by, FlagAccess.Clear, FlagRole.MemberRemoved, at: at);
-                    Use(flags.Left, by, FlagAccess.Set, FlagRole.MemberRemoved, at: at);
+                case ScriptOp.PartyRemoveMember leaves:
+                    foreach (var flags in MembersMeant(leaves.Entity, by))
+                    {
+                        Use(flags.Joined, by, FlagAccess.Clear, FlagRole.MemberRemoved, at: at);
+                        Use(flags.Left, by, FlagAccess.Set, FlagRole.MemberRemoved, at: at);
+                    }
                     break;
                 // What it says its handler reads and writes: the handler's own code isn't read.
                 case ScriptOp.Lua lua:

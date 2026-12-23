@@ -78,6 +78,8 @@ internal static class RecordRules
     /// </summary>
     public static IEnumerable<(string Path, string Message)> Problems(object? record, PluginSet set)
     {
+        if (record is EntityRecord { Farewell: { Type: RecordTypes.Script } farewell } && set.TryGet<ScriptRecord>(farewell) is { Mode: not ScriptMode.Conversation and var other })
+            yield return ("farewell", $"A farewell is a conversation, so that a cut-scene and a conversation can both run it, and {farewell} is a {Named(other)}.");
         if (record is EntityRecord { Body.TrekRadius: not > 0 })
             yield return ("body.trekRadius", "The player's sphere needs a size: a trek radius is above 0.");
         switch (record)
@@ -151,6 +153,8 @@ internal static class RecordRules
                             yield return ($"{at}.effect", problem);
                         if (effect is ScriptOp.CharacterRaiseStat { Stat: var stat } && stat == Level)
                             yield return ($"{at}.effect", LevelRaised);
+                        foreach (var problem in CallRules(script, node, effect, set))
+                            yield return ($"{at}.effect", problem);
                     }
                 }
                 break;
@@ -242,6 +246,26 @@ internal static class RecordRules
             yield return "Only a condition has a between.";
     }
 
+    /// <summary>
+    /// What's wrong with a node's call of another script (docs/systems/scripts.md#calling-a-script): on anything but a line, as a menu's and a case's effect runs before they show and a test's
+    /// before it asks, or of a script that can't play where this one does.
+    /// </summary>
+    private static IEnumerable<string> CallRules(ScriptRecord script, ScriptNode node, ScriptOp effect, PluginSet set)
+    {
+        if (effect is not (ScriptOp.ScriptCall or ScriptOp.ScriptFarewell))
+            yield break;
+        if (node.Kind != ScriptNodeKind.Line)
+            yield return $"Only a line runs another script, as it's left, and this is {(node.Kind == ScriptNodeKind.If ? "a test" : $"a {node.Kind.ToString().ToLowerInvariant()}")}: put a line before it that does.";
+        if (effect is ScriptOp.ScriptFarewell && !ScriptRecord.CanCall(script.Mode, ScriptMode.Conversation))
+            yield return $"Someone is asked to leave in a conversation or a cut-scene, and this is a {Named(script.Mode)}.";
+        else if ((effect is ScriptOp.ScriptCall call ? call.Script : ((ScriptOp.ScriptFarewell)effect).Otherwise) is { Type: RecordTypes.Script } id && set.TryGet<ScriptRecord>(id) is { } called
+            && !ScriptRecord.CanCall(effect is ScriptOp.ScriptFarewell ? ScriptMode.Conversation : script.Mode, called.Mode))
+            yield return effect is ScriptOp.ScriptFarewell ? $"What's run for someone with no farewell is a conversation, as a farewell is, and {id} is a {Named(called.Mode)}."
+                : $"A {Named(script.Mode)} can't run a {Named(called.Mode)}, which {id} is: only one of its own kind{(script.Mode == ScriptMode.Cutscene ? ", or a conversation" : "")}.";
+    }
+
+    private static string Named(ScriptMode mode) => mode switch { ScriptMode.Cutscene => "cut-scene", ScriptMode.Help => "help menu", _ => mode.ToString().ToLowerInvariant() };
+
     /// <summary>The Level's stat record.</summary>
     private static readonly RecordId Level = RecordId.Decimal(RecordTypes.Stat, 6);
 
@@ -255,6 +279,8 @@ internal static class RecordRules
         else if ((op.Use & place) == 0)
             yield return $"{op.Name} can't run in {where}" + ((op.Use & OpUse.Trigger) == 0 && place == OpUse.Trigger
                 ? ": it needs a stage, an actor or a running script." : ".");
+        if (place != OpUse.Setup && place != OpUse.Condition && place != OpUse.Effect && op.NamedByPlace is { } who)
+            yield return $"{who} is someone's place in a script, which {where} has none of: name an entity.";
         if (op is ScriptOp.CameraMove move && (move.Mark is null) == (move.Entity is null))
             yield return $"{op.Name} needs a mark or an entity, and not both.";
         switch (op)

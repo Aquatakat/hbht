@@ -297,7 +297,10 @@ public sealed class RecordForm
 
     /// <summary>The record types a link may name, which for what a trigger's event is about goes by the event.</summary>
     public IReadOnlyList<string> TargetsAt(FormField field) =>
-        Type.Type == typeof(TriggerRecord) && field.Path.Text == "subject" && TriggerEvents.Of(Event) is { About: { Count: > 0 } about } ? about : field.Type?.Targets ?? [];
+        Type.Type != typeof(TriggerRecord) ? field.Type?.Targets ?? []
+            : field.Path.Text == "subject" && TriggerEvents.Of(Event) is { About: { Count: > 0 } about } ? about
+            // Only a script knows who has which place in the party.
+            : [.. (field.Type?.Targets ?? []).Where(t => t != RecordTypes.Who)];
 
     /// <summary>The kinds an object here may be, the ones that make sense here: an op that runs here, on a trigger's event.</summary>
     /// <param name="type">The object's type: a field's, or a list's elements'.</param>

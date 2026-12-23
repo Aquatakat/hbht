@@ -23,6 +23,8 @@ public enum KeyKind
     MapObject,
     /// <summary>A file's: its path in the plugin's folder for them, whatever plugin that is: <c>mymod:lua/quests/bounty.lua</c> (<see cref="LuaFiles.IdOf"/>).</summary>
     File,
+    /// <summary>One of a fixed few: whom a script means by a place rather than by name, <c>aidyn:who/companion1</c> (<see cref="Records.Who"/>).</summary>
+    Who,
 }
 
 /// <summary>What the registry knows of a record type.</summary>
@@ -226,6 +228,12 @@ public static class RecordTypes
     /// </summary>
     public const string Lua = "lua";
 
+    /// <summary>
+    /// Whom a script means by a place rather than by name: the party's leader, a companion, or whoever a called script is about (<see cref="Records.Who"/>). Only
+    /// scripts name one, where an entity goes, and there's no record of any.
+    /// </summary>
+    public const string Who = "who";
+
     private static readonly Type[] DbViews = [typeof(DbRecord)];
 
     /// <summary>Every type, in the registry's order: the DB records, the flags, the Borgs, then the rest as they were added.</summary>
@@ -287,6 +295,7 @@ public static class RecordTypes
         new(Wanderers, typeof(WanderersRecord), KeyKind.Decimal),
         new(Backdrop, typeof(BackdropRecord), KeyKind.Decimal),
         new(Lua, null, KeyKind.File),
+        new(Who, null, KeyKind.Who),
     ];
 
     private static readonly Dictionary<string, RecordTypeInfo> ByName = Registry.ToDictionary(t => t.Name, StringComparer.Ordinal);

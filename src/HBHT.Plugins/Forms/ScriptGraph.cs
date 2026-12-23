@@ -33,6 +33,9 @@ public sealed record ScriptStep(string Key, JsonObject Json)
     /// <summary>What its effect is called, or null for none.</summary>
     public string? Does { get; } = (string?)(Json["effect"] as JsonObject)?["op"];
 
+    /// <summary>The script that it runs and goes on from (<see cref="ScriptOp.ScriptCall"/>), or for one who's asked to leave what's run where they've no farewell, as it's written; null for none.</summary>
+    public string? Calls => Does switch { "script.call" => (string?)Effect!["script"], "script.farewell" => (string?)Effect!["otherwise"], _ => null };
+
     /// <summary>Whether what it does is to end the script, so that it goes nowhere after.</summary>
     public bool Ends => Does is not null && ScriptEdits.Enders.Contains(Does);
 
@@ -53,6 +56,8 @@ public enum ScriptGoes
     Back,
     /// <summary>Nowhere, with no menu to go back to: the original breaks off there, and the port ends the script.</summary>
     Nowhere,
+    /// <summary>The same, in a script that another runs: back to that one, which goes on.</summary>
+    Returns,
 }
 
 /// <summary>One way out of a card: its last node's link, one of them, or the want of one.</summary>
@@ -126,9 +131,10 @@ public sealed class ScriptGraph
     private readonly Dictionary<string, ScriptCard> _cardOf = [];
     private readonly Dictionary<string, List<(string From, int Slot)>> _into = [];
 
-    public ScriptGraph(JsonObject script)
+    /// <param name="isCalled">Whether another script runs it, so that where it has nowhere to go it goes back to that one.</param>
+    public ScriptGraph(JsonObject script, bool isCalled = false)
     {
-        Json = script;
+        (Json, IsCalled) = (script, isCalled);
         foreach (var node in (script["nodes"] as JsonArray ?? []).OfType<JsonObject>())
         {
             if (node["index"]?.ToString() is { } key)
@@ -157,6 +163,9 @@ public sealed class ScriptGraph
 
     /// <summary>The script it's of.</summary>
     public JsonObject Json { get; }
+
+    /// <summary>Whether another script runs it (<see cref="ScriptForm.CallersOf"/>).</summary>
+    public bool IsCalled { get; }
 
     /// <summary>The nodes, as the record lists them.</summary>
     public IReadOnlyList<ScriptStep> Steps { get; }
@@ -256,7 +265,7 @@ public sealed class ScriptGraph
             else if (tail.Links.Count > 0)
                 yield return To(0, tail.Links[0]);
             else
-                yield return MenuOver(card) is { } menu ? new ScriptExit(0, ScriptGoes.Back, menu.Key) : new ScriptExit(0, ScriptGoes.Nowhere, null);
+                yield return MenuOver(card) is { } menu ? new ScriptExit(0, ScriptGoes.Back, menu.Key) : new ScriptExit(0, IsCalled ? ScriptGoes.Returns : ScriptGoes.Nowhere, null);
             yield break;
         }
         for (var i = 0; i < Math.Max(tail.Links.Count, tail.Kind == ScriptNodeKind.If ? 2 : 0); i++)
