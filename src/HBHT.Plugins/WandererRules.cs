@@ -5,7 +5,7 @@ namespace HBHT.Plugins;
 /// <summary>
 /// What a wanderers record asks of its fields together (docs/systems/wanderers.md#wandering-noticing-and-chasing), and what an npc or encounter that plays by one asks: requests,
 /// a skill and a stat where they're named, a sneak the core can work out, a wait the wanderer's timer
-/// holds, and a wanderers record where one is named or, where none is, the default.
+/// holds, and a wanderers record where one is named or, where none is, the default. And of a wander node's errand, that whoever comes there can do what it says.
 /// </summary>
 internal static class WandererRules
 {
@@ -21,6 +21,14 @@ internal static class WandererRules
 
     private static IEnumerable<(string, string)> Chunk(ChunkRecord chunk, PluginSet set)
     {
+        foreach (var node in chunk.Objects.OfType<WanderNodeObject>())
+        {
+            foreach (var (i, op) in (node.Errand ?? []).Index())
+            {
+                foreach (var problem in Errand(op))
+                    yield return ($"objects[{ChunkRecord.KeyOf(chunk.ObjectId(node))}].errand[{i}]", problem);
+            }
+        }
         var unnamed = false;
         foreach (var party in chunk.Objects.OfType<PartyObject>())
         {
@@ -29,6 +37,28 @@ internal static class WandererRules
         }
         if (unnamed && set.TryGet<WanderersRecord>(WanderersRecord.Default) is null)
             yield return ("objects", $"Its npcs and encounters that name no wanderers play by {WanderersRecord.Default}, which no plugin has.");
+    }
+
+    /// <summary>What's wrong with an op of a node's errand (docs/systems/wanderers.md#errands).</summary>
+    private static IEnumerable<string> Errand(ScriptOp op)
+    {
+        if (op.Use == OpUse.None)
+            yield return "An errand has an op this build doesn't know, which does nothing.";
+        else if ((op.Use & OpUse.Errand) == 0)
+            yield return $"{op.Name} can't run in an errand. Whoever comes to a node can turn (actor.face), play an animation (actor.animate), take something up and put it away (actor.hold, actor.putAway), "
+                + "wait (script.wait), make a sound (sound.play), set and clear flags (flag.set, flag.clear) and have the map go by them again (world.regate). Give anything else to a script, or a trigger.";
+        var who = op switch
+        {
+            ScriptOp.ActorFace face => face.Entity,
+            ScriptOp.ActorAnimate animate => animate.Entity,
+            ScriptOp.ActorHold hold => hold.Entity,
+            ScriptOp.ActorPutAway away => away.Entity,
+            _ => Who.Subject,
+        };
+        if (who != Who.Subject)
+            yield return $"An errand is done by whoever comes to the node, {Who.Subject}, and not by {who}.";
+        if (op is ScriptOp.ScriptWait { Ticks: < 0 })
+            yield return "A wait is 0 ticks or more.";
     }
 
     private static IEnumerable<(string, string)> Wanderers(WanderersRecord w)

@@ -230,6 +230,8 @@ public abstract partial class BodyView : Node3D
 
         public int Frame => motion!.Frame;
 
+        public int State => motion!.State;
+
         public bool Entered => motion!.Entered;
 
         public float Tick(int request) => Animator?.Tick(request) ?? motion!.Tick(request);

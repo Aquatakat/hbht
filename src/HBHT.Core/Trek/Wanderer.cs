@@ -13,7 +13,7 @@ namespace HBHT.Core.Trek;
 /// An npc's or encounter's body in the world, wandering from node to node (the original's <c>Wanderer</c>):
 /// an NPC to talk to, or the leader of a group of enemies, which the player sees alone.
 /// </summary>
-public sealed class Wanderer
+public sealed partial class Wanderer
 {
     internal Wanderer(LoadedMap map, PartyObject party, EntityBody look, Body body, int perception, WanderRules rules, BodyPose? pose = null)
     {
@@ -26,10 +26,12 @@ public sealed class Wanderer
         Pose = pose;
         Hunts = party.Hunts && pose is null;
         Home = new Vector2(party.Position.X, party.Position.Z) + new Vector2(map.Origin.X, map.Origin.Z);
+        var round = RoundOf(map, party.Home);
+        _hasErrands = round.Exists(n => n.Errand is { Count: > 0 });
         if (party.Faces is not { } way)
             return;
         body.Heading = way;
-        _onlyStands = OnlyStands(map, party.Home);
+        _onlyStands = OnlyStands(round);
     }
 
     /// <summary>
@@ -40,23 +42,10 @@ public sealed class Wanderer
 
     /// <summary>
     /// Whether the nodes that lead on from a home are only itself and one to turn to at most, which is how the original has someone face
-    /// a way. More than one to turn to is looking about, and another to walk to is going about.
+    /// a way. More than one to turn to is looking about, and another to walk to is going about. One to turn to with an errand is there to be turned to.
     /// </summary>
-    private static bool OnlyStands(LoadedMap map, RecordId? home)
-    {
-        if (home is not { } id || map[id] is not WanderNodeObject node)
-            return false;
-        var all = new List<WanderNodeObject> { node };
-        for (var i = 0; i < all.Count; i++)
-        {
-            foreach (var next in all[i].Next)
-            {
-                if (map[next] is WanderNodeObject other && !all.Contains(other))
-                    all.Add(other);
-            }
-        }
-        return all.Count == 1 || all.Count == 2 && (all[1].Flags & (WanderFlags.Move | WanderFlags.Rotate)) == WanderFlags.Rotate;
-    }
+    private static bool OnlyStands(List<WanderNodeObject> round) =>
+        round.Count == 1 || round.Count == 2 && (round[1].Flags & (WanderFlags.Move | WanderFlags.Rotate)) == WanderFlags.Rotate && round[1].Errand is not { Count: > 0 };
 
     /// <summary>The chunk it belongs to, which it stays in.</summary>
     public LoadedMap Map { get; }
@@ -144,6 +133,7 @@ public sealed class Wanderer
     /// </summary>
     internal void Take(WanderNodeObject node)
     {
+        Leave();
         Node = node;
         Timer = (ushort)node.Wait;
         GoesBack = false;
@@ -187,6 +177,7 @@ public sealed class Wanderer
     internal void Resume()
     {
         Calmed = false;
+        _again = true;
         if (Pose is not null || Node is not { } node)
             return;
         if ((node.Flags & WanderFlags.Move) != 0
@@ -203,7 +194,7 @@ public sealed class Wanderer
     /// </summary>
     private void TurnBack()
     {
-        if (Party.Faces is not { } way || GoesBack || Node is not { } node || Facing.Arrived(Body.Heading, way))
+        if (Party.Faces is not { } way || GoesBack || _keeps is not null || Node is not { } node || Turns(node) || Facing.Arrived(Body.Heading, way))
             return;
         if (Party.Home is not { } home || Map[home] != node || !_onlyStands && ((node.Flags & WanderFlags.Rotate) != 0 || (short)Timer <= 0))
             return;
@@ -223,6 +214,12 @@ public sealed class Wanderer
         // It keeps to its place and its way, whoever comes.
         if (Pose is not null)
             return false;
+        if (_first is { } first)
+        {
+            _first = null;
+            foreach (var op in first)
+                tick.Does?.Invoke(this, op);
+        }
         var notice = Rules.Notice;
         var chase = Rules.Chase;
         Timer--;
@@ -245,7 +242,8 @@ public sealed class Wanderer
         var bothOut = Leash <= bodyOut && Leash <= playerOut;
         if (((most <= perceived || bothOut) && Chasing) || (notice.Watch * Perception <= perceived && Ranges is not null))
         {
-            if (bothOut)
+            // Someone who goes about an errand has no reason to stand still because the player has gone, as the original's talkers do past their leash.
+            if (bothOut && (Hunts || !_hasErrands))
             {
                 Body.Stop();
                 Timer = (ushort)chase.Stands;
@@ -265,7 +263,8 @@ public sealed class Wanderer
         var noticed = Hunts && !tick.Peaceful && bodyOut <= Leash && !Calmed && perceived <= (Ranges is { } ranges ? ranges.For(tick.PlayerRequest) : 0);
         Noticed = noticed;
 
-        if (!Hunts && playerProx < Rules.Face)
+        var faces = !Hunts && playerProx < Rules.Face && !IsBusy;
+        if (faces)
         {
             Body.Request = Body.Idle;
             Body.Face(new Vector2(tick.Player.X - at.X, tick.Player.Z - at.Z));
@@ -273,6 +272,8 @@ public sealed class Wanderer
 
         if (!noticed && !Chasing)
         {
+            if (RunErrand(tick, faces))
+                return false;
             if (!Body.Moving && !Body.Turning && !Body.Held && (short)Timer <= 0)
             {
                 if (GoesBack)
@@ -339,5 +340,12 @@ public readonly record struct NoticeRanges(float Walking, float Sneak, WanderRul
 /// <param name="PlayerRequest">What he's doing: the animation he asks for.</param>
 /// <param name="Sneak">What the party's best skill at hiding leaves, by a wanderer's rules (<see cref="WanderRules.SneakFor"/>).</param>
 /// <param name="FogTime">How thick the weather's fog is, 0 to 1.</param>
+/// <param name="Aim">What the camera looks at, or null where every body steps.</param>
+/// <param name="Reach">How far from it bodies step.</param>
+/// <param name="Does">Carries out what an errand does beyond the body: its flags and sounds (<see cref="Wanderers.Does"/>).</param>
 internal readonly record struct WanderTick(CollisionWorld World, Vector3 Player, int PlayerRequest, Func<WanderRules, float> Sneak, float FogTime, IRandom Random,
-    bool Peaceful = false);
+    bool Peaceful = false, Vector3? Aim = null, float Reach = Body.StepDistance, Action<Wanderer, ScriptOp>? Does = null)
+{
+    /// <summary>Whether a body steps this tick, which an errand waits for.</summary>
+    public bool Near(Body body) => Aim is not { } aim || body.Near(aim, Reach);
+}

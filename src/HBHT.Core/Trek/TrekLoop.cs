@@ -119,7 +119,7 @@ public sealed partial class TrekLoop : IMapObjectHost
         Zone = zone;
         Player = player;
         Camera = camera;
-        Wanderers = new Wanderers(game.Plugins);
+        Wanderers = new Wanderers(game.Plugins) { Does = DoErrand };
         Use = new MapObjectUse(game, MenuText.From(game.Plugins), this) { World = zone.World, Camera = camera, PlayerRadius = player.Sphere.Radius };
         Hud = new TrekHud(game);
         Box = DialogueBox.For(game);
@@ -388,7 +388,7 @@ public sealed partial class TrekLoop : IMapObjectHost
         if (playing && Use.Popup is null && !talking)
         {
             foreach (var w in Wanderers.Tick(world, motion.Sphere.Position, motion.Request, Game.Party, Game.Random.Wander,
-                Game.Weather.FogTime, Peaceful))
+                Game.Weather.FogTime, Peaceful, Camera.Aim))
             {
                 // A hunting npc, a mod's (docs/systems/wanderers.md#wandering-noticing-and-chasing), talks to him as it catches him, as using it would.
                 if (w.Talks)
@@ -428,6 +428,26 @@ public sealed partial class TrekLoop : IMapObjectHost
         if (_drawFrame.Tick())
             PutOut();
         return TrekStep.Ran;
+    }
+
+    /// <summary>What someone's errand does beyond their own body (<see cref="Trek.Wanderers.Does"/>): a flag, the map gated again, a sound heard from where they stand.</summary>
+    private void DoErrand(Wanderer who, ScriptOp op)
+    {
+        switch (op)
+        {
+            case ScriptOp.FlagSet set:
+                Game.Flags.TrySet(set.Flag, true);
+                break;
+            case ScriptOp.FlagClear clear:
+                Game.Flags.TrySet(clear.Flag, false);
+                break;
+            case ScriptOp.WorldRegate:
+                ((IScriptWorld)Game).Regate();
+                break;
+            case ScriptOp.SoundPlay play:
+                Zone.Keys.Sound(who.ErrandAudio, play.Sound, who.Body.Sphere.Position);
+                break;
+        }
     }
 
     /// <summary>

@@ -741,7 +741,16 @@ public sealed record WanderNodeObject(
     float Chance,
     int Wait,
     WanderFlags Flags,
-    [property: RefersTo(RecordTypes.MapObject)] IReadOnlyList<RecordId> Next) : MapObject(Index, Position, Radius, Visible);
+    [property: RefersTo(RecordTypes.MapObject)] IReadOnlyList<RecordId> Next) : MapObject(Index, Position, Radius, Visible)
+{
+    /// <summary>
+    /// What whoever comes to the node does there, one thing after another, before they wait and go on: with an animation, something in their hand, a sound, a flag. Whoever has it for their home is found as
+    /// they'd be once it's done. None for a node they only wait at, as every base node is (docs/systems/wanderers.md#errands).
+    /// </summary>
+    [JsonPropertyOrder(1)]
+    [OpPlace(OpUse.Errand)]
+    public IReadOnlyList<ScriptOp>? Errand { get; init; }
+}
 
 /// <summary>One kind of enemy in a party.</summary>
 /// <param name="Entity">The kind of enemy (<c>aidyn:entity/0x…</c>).</param>

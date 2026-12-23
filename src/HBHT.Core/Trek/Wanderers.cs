@@ -39,6 +39,12 @@ public sealed class Wanderers(PluginSet plugins)
     /// <summary>How the wanderers move: the Movement setting (<see cref="SessionSettings.Movement"/>).</summary>
     public MovementMode Movement { get; set; }
 
+    /// <summary>
+    /// Carries out the ops of a node's errand that aren't the body's own (docs/systems/wanderers.md#errands): <see cref="ScriptOp.FlagSet"/>, <see cref="ScriptOp.FlagClear"/>,
+    /// <see cref="ScriptOp.WorldRegate"/> and <see cref="ScriptOp.SoundPlay"/>, by whoever does them. Trek's.
+    /// </summary>
+    public Action<Wanderer, ScriptOp>? Does { get; set; }
+
     private readonly List<Wanderer> _all = [];
     private readonly List<CrowdMember?> _crowd = [];
     private readonly Dictionary<RecordId, WanderRules> _rules = [];
@@ -95,9 +101,10 @@ public sealed class Wanderers(PluginSet plugins)
         var entity = plugins.TryGet<EntityRecord>(party.Entity);
         var perception = rules.Notice.Stat is { } stat && entity?.Sheet is { } sheet ? sheet.Attribute(stat)
             : entity?.Perception ?? EntityRecord.DialoguePerception;
-        var wanderer = new Wanderer(map, party, look, body, perception, rules, BodyPose.Of(plugins, party)) { Sounds = record.Sounds };
+        var wanderer = new Wanderer(map, party, look, body, perception, rules, BodyPose.Of(plugins, party)) { Sounds = record.Sounds, Plugins = plugins };
         wanderer.Take(home);
         wanderer.Resume();
+        wanderer.Appear();
         _all.Add(wanderer);
         return wanderer;
     }
@@ -166,14 +173,15 @@ public sealed class Wanderers(PluginSet plugins)
     /// <param name="random">The wandering stream.</param>
     /// <param name="fogTime">How thick the weather's fog is, 0 to 1.</param>
     /// <param name="peaceful">No hunter notices him (<see cref="SessionSettings.Peaceful"/>).</param>
+    /// <param name="aim">What the camera looks at, past <see cref="Reach"/> of which errands wait as bodies do, or null for none that do.</param>
     /// <returns>
     /// The hunters that catch the player: an encounter's ambush, starting a battle, or a hunting npc's talk (<see cref="PartyObject.Hunts"/>,
     /// the port's own).
     /// </returns>
     public IReadOnlyList<Wanderer> Tick(CollisionWorld world, Vector3 player, int playerRequest, Party? party, IRandom random, float fogTime = 0,
-        bool peaceful = false)
+        bool peaceful = false, Vector3? aim = null)
     {
-        var tick = new WanderTick(world, player, playerRequest, rules => rules.SneakFor(party), fogTime, random, peaceful);
+        var tick = new WanderTick(world, player, playerRequest, rules => rules.SneakFor(party), fogTime, random, peaceful, aim, Reach, Does);
         List<Wanderer>? ambushes = null;
         foreach (var w in _all)
         {
@@ -232,7 +240,9 @@ public sealed class Wanderers(PluginSet plugins)
             }
             var start = body.Sphere.Position;
             body.Movement = Movement;
-            body.Step(world, animation(_all[i]));
+            var motion = animation(_all[i]);
+            body.Step(world, motion);
+            _all[i].Stepped(motion);
             Crowd.Push(_crowd, i + 1, start);
         }
         return nearest > 0 ? (_all[nearest - 1], distance) : (null, distance);

@@ -17,7 +17,7 @@ public static class Who
     public static RecordId Companion1 { get; }
     public static RecordId Companion2 { get; }
     public static RecordId Companion3 { get; }
-    /// <summary>Whom a called script is about, as the call said.</summary>
+    /// <summary>Whom a called script is about, as the call said, and whoever does a wander node's errand.</summary>
     public static RecordId Subject { get; }
 
     /// <summary>What the IDs' keys may be, in <see cref="All"/>'s order.</summary>
@@ -54,7 +54,7 @@ public static class Who
 
     /// <summary>What one means, for whoever picks it.</summary>
     public static string Means(RecordId who) => who == Leader ? "Whoever leads the party as the script starts, who is the player."
-        : who == Subject ? "Whom the call that runs this script says it's about. No one, in a script that isn't called."
+        : who == Subject ? "Whom the call that runs this script says it's about. No one, in a script that isn't called. At a wander node, whoever comes there."
         : "Whoever has this place in the party as the script starts. They keep it if they leave on the way. Where there's no one, what they'd say or do is passed over.";
 }
 
