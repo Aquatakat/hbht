@@ -134,11 +134,11 @@ Wherever a script names an entity it can name someone by their place instead (`W
 
 | ID | Is | In a text |
 | --- | --- | --- |
-| `aidyn:who/leader` | whoever leads the party | `{player}` |
-| `aidyn:who/companion1` to `companion3` | those with the leader, in the party's order | `{companion1}` to `{companion3}` |
-| `aidyn:who/subject` | whom a [called](#calling-a-script) script is about | `{subject}` |
+| `hbht:who/leader` | whoever leads the party | `{player}` |
+| `hbht:who/companion/1` to `companion3` | those with the leader, in the party's order | `{companion1}` to `{companion3}` |
+| `hbht:who/subject` | whom a [called](#calling-a-script) script is about | `{subject}` |
 
-They're IDs of a type, `who`, that has no records, so everything that reads an entity's ID, the schema, `RefersTo`, the forms and the atlas among it, takes one with no case of its own, and `{ "op": "actor.spawn", "entity": "aidyn:who/companion1", "mark": 902 }` says what it means. `RecordId` knows the five keys, so a misspelt one is refused as the file is read. The runner puts the entity in an op's place at one point (`ScriptOp.With`), before it's carried out, so a cue, the box and a battle only ever have entities. An op that gains an entity field needs its line there, which `ScriptCallRecordTests` checks. Because a `who` has no class, `PluginSet.TryGet<EntityRecord>` of one throws: code that reads an op as it's written asks `Who.Is` first.
+They're IDs of a type, `who`, that has no records, so everything that reads an entity's ID, the schema, `RefersTo`, the forms and the atlas among it, takes one with no case of its own, and `{ "op": "actor.spawn", "entity": "hbht:who/companion/1", "mark": 902 }` says what it means. `RecordId` knows the five keys, so a misspelt one is refused as the file is read. The runner puts the entity in an op's place at one point (`ScriptOp.With`), before it's carried out, so a cue, the box and a battle only ever have entities. An op that gains an entity field needs its line there, which `ScriptCallRecordTests` checks. Because a `who` has no class, `PluginSet.TryGet<EntityRecord>` of one throws: code that reads an op as it's written asks `Who.Is` first.
 
 - **Who has them is settled as the script starts** (`ScriptCast`) and is the same to its end, in whatever it calls. Someone who leaves keeps their place: they're still on the stage, and may have something to say. No one moves up. So `check.member` of a place asks whether whoever has it is in the party *now*, which is how a scene sees that they left. Someone who joins on the way gets no place, as the scene that has them join knows them by name.
 - **A place that no one has is quiet**, so that a scene can be written for a full party and played with any. An op about it does nothing and waits for nothing, a check of it is 0, and a `lua` op that names it isn't called. A line it says, or that names it in its text, isn't said, but what the node does is done, and its link is gone on by. A choice it would say isn't offered, a case doesn't count one among its matches unless there's no other, and a random line isn't shown. A menu or a case it says is shown with no speaker, as the talk can't go on without one.
@@ -147,11 +147,11 @@ They're IDs of a type, `who`, that has no records, so everything that reads an e
 
 ### Calling a script
 
-`{ "op": "script.call", "script": "mymod:script/oath", "about": "aidyn:who/companion1" }` runs another script on the same stage as its line is left, and the walk goes on from that line when it's done. Flags say how it went; nothing is handed back. Each script being run is a `ScriptFrame` over its caller's (`ScriptRunner.Frames`, the last of them `Playing`).
+`{ "op": "script.call", "script": "mymod:script/oath", "about": "hbht:who/companion/1" }` runs another script on the same stage as its line is left, and the walk goes on from that line when it's done. Flags say how it went; nothing is handed back. Each script being run is a `ScriptFrame` over its caller's (`ScriptRunner.Frames`, the last of them `Playing`).
 
 - **It's done** at `script.end`, or at a line with no link where it has shown no menu or case of its own to go back to. Going back to the choices never crosses into the caller's. So a called script with a menu ends as any conversation does, by `script.end`.
 - **Its own:** the nodes that have been taken and the last menu, both fresh at each call, so its choices are all there the second time; `script.resetChoices` clears only its own. **Shared,** as they're about the scene: skill checks made and what the map object remembers (a check isn't rolled again by being asked in another script), the actors spawned, `camera.time`, the enemies gathered with their arena, approach and pace, and the party's places.
-- **`about`** is whom it's about, its `aidyn:who/subject`. Without it, that's whom the caller is about. About a place no one has, it isn't run.
+- **`about`** is whom it's about, its `hbht:who/subject`. Without it, that's whom the caller is about. About a place no one has, it isn't run.
 - **Marks** count from where the caller's do, and the call's `marks` on top.
 - **Its `done` flag** is set as it comes back, before the caller goes on.
 - **What ends a script in the runtime** ends them all: a shop, training, a battle or a camp heal inside a call has nowhere to come back to. Every `done` flag is set, the inmost first, and a battle is by the `won` and `battleRules` of the script that starts it, else the first's. `Skip` and a fault end them all too, and a fault says which script it was in.
@@ -165,7 +165,7 @@ The playthrough bot plans through calls (`ScriptWays`). It plans with no one but
 
 ### A farewell
 
-An entity's `farewell` is the conversation in which they're asked to leave the party, a script about them (`aidyn:who/subject`), so one can serve several. `script.farewell` runs the farewell of whoever it names, as `script.call` would:
+An entity's `farewell` is the conversation in which they're asked to leave the party, a script about them (`hbht:who/subject`), so one can serve several. `script.farewell` runs the farewell of whoever it names, as `script.call` would:
 
 - **Someone with none** is asked by the op's `otherwise`, about them, and with neither nothing happens and they stay. A mod's companion is asked by their own in any scene written so, and one who forgot theirs doesn't break it.
 - **Someone who isn't in the party**, or a place no one has, isn't asked.
@@ -222,7 +222,7 @@ A mistake ends in a message, never a hang. A track's fault ends that track alone
 
 ### Going round
 
-`{ "op": "camera.goRound", "entity": "aidyn:who/leader", "and": "mymod:entity/tam", "degrees": 90, "ticks": 900, "loops": true }` takes the camera round someone, a `mark`, or the middle between two.
+`{ "op": "camera.goRound", "entity": "hbht:who/leader", "and": "mymod:entity/tam", "degrees": 90, "ticks": 900, "loops": true }` takes the camera round someone, a `mark`, or the middle between two.
 
 - **From where it is**, at the distance and height it has, unless `distance` (across the ground) or `height` (over their eyes, or over the mark) says what they come to be by its end. A cut in the same setup comes first. The aim eases to the middle over a second, so `camera.lookAt` the same two beforehand has it still.
 - **`degrees`** is clockwise seen from above, and less than 0 the other way. 0 stays with them at one side, for people who walk.

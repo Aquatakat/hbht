@@ -48,27 +48,27 @@ public sealed class RecruitingSceneTests(Na10Import fixture, ITestOutputHelper o
             [
               {{tam.ToJsonString()}}, {{ivo.ToJsonString()}}, {{flags}}
               { "id": "band:script/tam_farewell", "number": 0, "mode": "Conversation", "nodes": [
-                { "index": 0, "kind": "Menu", "speaker": "aidyn:who/subject", "text": "Shall I make room, {player}?", "links": [1, 2] },
-                { "index": 1, "kind": "Line", "speaker": "aidyn:who/leader", "text": "If you would, {subject}.", "links": [3] },
-                { "index": 2, "kind": "Line", "speaker": "aidyn:who/leader", "text": "No, stay.", "effect": { "op": "script.end" } },
-                { "index": 3, "kind": "Line", "speaker": "aidyn:who/subject", "text": "Farewell, then.", "effect": { "op": "party.removeMember", "entity": "aidyn:who/subject" }, "links": [4] },
+                { "index": 0, "kind": "Menu", "speaker": "hbht:who/subject", "text": "Shall I make room, {player}?", "links": [1, 2] },
+                { "index": 1, "kind": "Line", "speaker": "hbht:who/leader", "text": "If you would, {subject}.", "links": [3] },
+                { "index": 2, "kind": "Line", "speaker": "hbht:who/leader", "text": "No, stay.", "effect": { "op": "script.end" } },
+                { "index": 3, "kind": "Line", "speaker": "hbht:who/subject", "text": "Farewell, then.", "effect": { "op": "party.removeMember", "entity": "hbht:who/subject" }, "links": [4] },
                 { "index": 4, "kind": "Line", "effect": { "op": "script.end" } } ] },
               { "id": "band:script/no_farewell", "number": 0, "mode": "Conversation", "nodes": [
-                { "index": 0, "kind": "Line", "speaker": "aidyn:who/subject", "text": "I'd sooner stay." } ] },
+                { "index": 0, "kind": "Line", "speaker": "hbht:who/subject", "text": "I'd sooner stay." } ] },
               { "id": "band:script/ivo_joins", "number": 0, "mode": "Cutscene", "entities": ["aidyn:entity/0x023F", "band:entity/ivo"], "nodes": [
                 { "index": 0, "kind": "Line", "speaker": "band:entity/ivo", "text": "I'd come along, {player}, if there's room.", "links": [1], "setup": [
-                  { "op": "actor.spawn", "entity": "aidyn:who/leader", "mark": {{marks[4]}} }, { "op": "actor.spawn", "entity": "band:entity/ivo", "mark": {{marks[3]}} },
-                  { "op": "actor.spawn", "entity": "aidyn:who/companion1", "mark": {{marks[0]}} }, { "op": "actor.spawn", "entity": "aidyn:who/companion2", "mark": {{marks[1]}} },
-                  { "op": "actor.spawn", "entity": "aidyn:who/companion3", "mark": {{marks[2]}} }, { "op": "camera.lookAt", "entity": "band:entity/ivo" } ] },
-                { "index": 1, "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:who/companion3" }, "links": [2, 9] },
-                { "index": 2, "kind": "Line", "effect": { "op": "script.farewell", "entity": "aidyn:who/companion1", "otherwise": "band:script/no_farewell" }, "links": [3] },
-                { "index": 3, "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:who/companion1" }, "links": [4, 9] },
-                { "index": 4, "kind": "Line", "effect": { "op": "script.farewell", "entity": "aidyn:who/companion2", "otherwise": "band:script/no_farewell" }, "links": [5] },
-                { "index": 5, "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:who/companion2" }, "links": [6, 9] },
-                { "index": 6, "kind": "Line", "effect": { "op": "script.farewell", "entity": "aidyn:who/companion3", "otherwise": "band:script/no_farewell" }, "links": [7] },
-                { "index": 7, "kind": "If", "condition": { "op": "check.member", "entity": "aidyn:who/companion3" }, "links": [8, 9] },
+                  { "op": "actor.spawn", "entity": "hbht:who/leader", "mark": {{marks[4]}} }, { "op": "actor.spawn", "entity": "band:entity/ivo", "mark": {{marks[3]}} },
+                  { "op": "actor.spawn", "entity": "hbht:who/companion/1", "mark": {{marks[0]}} }, { "op": "actor.spawn", "entity": "hbht:who/companion/2", "mark": {{marks[1]}} },
+                  { "op": "actor.spawn", "entity": "hbht:who/companion/3", "mark": {{marks[2]}} }, { "op": "camera.lookAt", "entity": "band:entity/ivo" } ] },
+                { "index": 1, "kind": "If", "condition": { "op": "check.member", "entity": "hbht:who/companion/3" }, "links": [2, 9] },
+                { "index": 2, "kind": "Line", "effect": { "op": "script.farewell", "entity": "hbht:who/companion/1", "otherwise": "band:script/no_farewell" }, "links": [3] },
+                { "index": 3, "kind": "If", "condition": { "op": "check.member", "entity": "hbht:who/companion/1" }, "links": [4, 9] },
+                { "index": 4, "kind": "Line", "effect": { "op": "script.farewell", "entity": "hbht:who/companion/2", "otherwise": "band:script/no_farewell" }, "links": [5] },
+                { "index": 5, "kind": "If", "condition": { "op": "check.member", "entity": "hbht:who/companion/2" }, "links": [6, 9] },
+                { "index": 6, "kind": "Line", "effect": { "op": "script.farewell", "entity": "hbht:who/companion/3", "otherwise": "band:script/no_farewell" }, "links": [7] },
+                { "index": 7, "kind": "If", "condition": { "op": "check.member", "entity": "hbht:who/companion/3" }, "links": [8, 9] },
                 { "index": 8, "kind": "Line", "speaker": "band:entity/ivo", "text": "Another time.", "effect": { "op": "script.end" } },
-                { "index": 9, "kind": "Line", "speaker": "aidyn:who/companion3", "text": "{companion2} will be missed.", "links": [10] },
+                { "index": 9, "kind": "Line", "speaker": "hbht:who/companion/3", "text": "{companion2} will be missed.", "links": [10] },
                 { "index": 10, "kind": "Line", "speaker": "band:entity/ivo", "text": "Then I'm with you.", "effect": { "op": "party.addMember", "entity": "band:entity/ivo" }, "links": [11] },
                 { "index": 11, "kind": "Line", "effect": { "op": "script.end" } } ] },
             ]

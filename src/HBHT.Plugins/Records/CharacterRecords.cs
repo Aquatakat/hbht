@@ -29,7 +29,7 @@ namespace HBHT.Plugins.Records;
 /// </param>
 /// <param name="Farewell">
 /// The conversation in which they're asked to leave the party, which a script that needs room for someone runs (<see cref="ScriptOp.ScriptFarewell"/>). They're
-/// <c>aidyn:who/subject</c> in it, and it has them leave, or stay.
+/// <c>hbht:who/subject</c> in it, and it has them leave, or stay.
 /// </param>
 public sealed record EntityRecord(
     RecordId Id,

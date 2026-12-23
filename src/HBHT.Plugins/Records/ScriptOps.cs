@@ -357,7 +357,7 @@ public partial record ScriptOp
     /// <param name="Track">What it's called, to wait for it or stop it by.</param>
     /// <param name="Node">The node of this script that it starts at. This or a script.</param>
     /// <param name="Script">The cut-scene that it runs, from its start. This or a node.</param>
-    /// <param name="About">For a script, whom it's about, who is <c>aidyn:who/subject</c> in it; without, whoever this script is about.</param>
+    /// <param name="About">For a script, whom it's about, who is <c>hbht:who/subject</c> in it; without, whoever this script is about.</param>
     /// <param name="Marks">For a script, what its marks count from, on top of what this script's do.</param>
     /// <param name="Loops">It starts again each time it's done, until it's stopped or the cut-scene ends.</param>
     public sealed record TrackStart(
@@ -709,7 +709,7 @@ public partial record ScriptOp
     /// found out it says in flags. About someone whose place no one has, it does nothing.
     /// </summary>
     /// <param name="Script">The script it runs: one of the same mode, or a conversation in a cut-scene.</param>
-    /// <param name="About">Whom it's about, who is <c>aidyn:who/subject</c> in it; without, whoever this script is about.</param>
+    /// <param name="About">Whom it's about, who is <c>hbht:who/subject</c> in it; without, whoever this script is about.</param>
     /// <param name="Marks">What its marks count from, on top of what this script's do: with 20, its mark 1 is this script's 21.</param>
     public sealed record ScriptCall(
         [property: RefersTo(RecordTypes.Script)] RecordId Script,

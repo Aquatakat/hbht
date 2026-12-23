@@ -39,9 +39,19 @@ public sealed class ScriptCallRecordTests : IDisposable
     [Fact]
     public void OnlyThePlacesThereAreCanBeWritten()
     {
-        Assert.Equal("aidyn:who/companion1", Who.Companion1.ToString());
-        Assert.False(RecordId.TryParse("aidyn:who/companion4", out _));
+        Assert.Equal("hbht:who/companion/1", Who.Companion1.ToString());
+        Assert.False(RecordId.TryParse("hbht:who/companion/4", out _));
         Assert.False(RecordId.TryParse("my:who/leader", out _));
+        Assert.False(RecordId.TryParse("aidyn:who/leader", out _));
+    }
+
+    [Fact]
+    public void TheEnginesNamespaceIsNoPlugins()
+    {
+        Assert.False(RecordId.TryParse("hbht:flag/met", out _, out var why));
+        Assert.Contains("HBHT's own namespace", why, StringComparison.Ordinal);
+        Assert.Contains("the namespace of what HBHT itself defines", Assert.Throws<InvalidDataException>(() => Plugin.Open(_temp.Mod("hbht", "[]"))).Message, StringComparison.Ordinal);
+        Assert.Contains("the namespace of what HBHT itself defines", Assert.Throws<ModEditException>(() => ModProject.Create(_temp.Root, new PluginManifest("hbht", "Mine", "1"))).Message, StringComparison.Ordinal);
     }
 
     private string[] Problems(string json)
@@ -57,12 +67,12 @@ public sealed class ScriptCallRecordTests : IDisposable
     [Fact]
     public void WhatCantBeRunIsRefused()
     {
-        const string call = """{ "op": "script.call", "script": "my:script/talk" }""", farewell = """{ "op": "script.farewell", "entity": "aidyn:who/companion1", "otherwise": "my:script/scene" }""";
+        const string call = """{ "op": "script.call", "script": "my:script/talk" }""", farewell = """{ "op": "script.farewell", "entity": "hbht:who/companion/1", "otherwise": "my:script/scene" }""";
         Assert.Empty(Problems($"{Script("talk", "Conversation", "Line", """{ "op": "script.end" }""")}, {Script("scene", "Cutscene", "Line", call)}"));
         var wrong = Problems($$"""
             {{Script("talk", "Conversation", "Menu", call, ", \"links\": [1]")}}, {{Script("scene", "Cutscene", "Line", farewell)}},
             {{Script("back", "Backdrop", "Line", call)}},
-            { "id": "my:trigger/t", "on": "game.started", "do": [{ "op": "party.removeMember", "entity": "aidyn:who/companion1" }] }
+            { "id": "my:trigger/t", "on": "game.started", "do": [{ "op": "party.removeMember", "entity": "hbht:who/companion/1" }] }
             """);
         Assert.Contains(wrong, p => p.StartsWith("talk nodes[0].effect", StringComparison.Ordinal) && p.Contains("Only a line runs another script", StringComparison.Ordinal));
         Assert.Contains(wrong, p => p.StartsWith("scene nodes[0].effect", StringComparison.Ordinal) && p.Contains("is a cut-scene", StringComparison.Ordinal));
@@ -76,13 +86,13 @@ public sealed class ScriptCallRecordTests : IDisposable
           { "id": "aidyn:flag/10" }, { "id": "aidyn:flag/11" }, { "id": "aidyn:flag/12" },
           { "id": "aidyn:entity/0x0201", "name": "Ana", "farewell": "aidyn:script/0x0002", "member": { "joined": "aidyn:flag/10", "left": "aidyn:flag/11", "died": "aidyn:flag/12" } },
           { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation", "nodes": [
-            { "index": 0, "kind": "Line", "effect": { "op": "script.farewell", "entity": "aidyn:who/companion1", "otherwise": "aidyn:script/0x0004" }, "links": [1] },
+            { "index": 0, "kind": "Line", "effect": { "op": "script.farewell", "entity": "hbht:who/companion/1", "otherwise": "aidyn:script/0x0004" }, "links": [1] },
             { "index": 1, "kind": "Line", "text": "Well.", "effect": { "op": "script.call", "script": "aidyn:script/0x0004", "about": "aidyn:entity/0x0201" } }] },
           { "id": "aidyn:script/0x0002", "number": 2, "mode": "Conversation", "nodes": [
-            { "index": 0, "kind": "Line", "speaker": "aidyn:who/subject", "text": "Bye.", "effect": { "op": "script.call", "script": "aidyn:script/0x0003" } }] },
+            { "index": 0, "kind": "Line", "speaker": "hbht:who/subject", "text": "Bye.", "effect": { "op": "script.call", "script": "aidyn:script/0x0003" } }] },
           { "id": "aidyn:script/0x0003", "number": 3, "mode": "Conversation", "nodes": [
-            { "index": 0, "kind": "Line", "effect": { "op": "party.removeMember", "entity": "aidyn:who/subject" } }] },
-          { "id": "aidyn:script/0x0004", "number": 4, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line", "speaker": "aidyn:who/subject", "text": "No." }] },
+            { "index": 0, "kind": "Line", "effect": { "op": "party.removeMember", "entity": "hbht:who/subject" } }] },
+          { "id": "aidyn:script/0x0004", "number": 4, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line", "speaker": "hbht:who/subject", "text": "No." }] },
         ]
         """));
 

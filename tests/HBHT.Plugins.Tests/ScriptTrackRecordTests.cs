@@ -65,7 +65,7 @@ public sealed class ScriptTrackRecordTests : IDisposable
     {
         var wrong = Problems(Script(string.Join(", ",
             Line("0", "Hi.", $$"""{{Start}}, { "op": "camera.goRound", "mark": 1, "degrees": 90, "ticks": 60 }""", """{ "op": "track.wait", "track": "a" }""", "1"),
-            Line("1", "Bye.", """{ "op": "camera.lookAt", "entity": "aidyn:who/leader", "and": "aidyn:who/companion1" }""", End), Line("5", effect: Wait)), "Conversation"));
+            Line("1", "Bye.", """{ "op": "camera.lookAt", "entity": "hbht:who/leader", "and": "hbht:who/companion/1" }""", End), Line("5", effect: Wait)), "Conversation"));
         Assert.Contains(wrong, p => p.StartsWith("scene nodes[0].setup[0]: Only a cut-scene has side tracks: a conversation plays with the world going on round it", StringComparison.Ordinal));
         Assert.Contains(wrong, p => p.StartsWith("scene nodes[0].setup[1]: Only a cut-scene's camera can go round something", StringComparison.Ordinal));
         Assert.Contains(wrong, p => p.StartsWith("scene nodes[0].effect: Only a cut-scene has side tracks", StringComparison.Ordinal));
@@ -79,8 +79,8 @@ public sealed class ScriptTrackRecordTests : IDisposable
     [InlineData("""{ "op": "track.start", "track": "a", "node": 5, "marks": 5 }""", "another script's to be told")]
     [InlineData("""{ "op": "track.start", "track": "a", "script": "my:script/talk" }""", "is a conversation")]
     [InlineData("""{ "op": "track.start", "track": "", "node": 5 }""", "has a name")]
-    [InlineData("""{ "op": "camera.goRound", "mark": 1, "entity": "aidyn:who/leader", "ticks": 60 }""", "a mark or an entity")]
-    [InlineData("""{ "op": "camera.goRound", "mark": 1, "and": "aidyn:who/leader", "ticks": 60 }""", "needs an entity")]
+    [InlineData("""{ "op": "camera.goRound", "mark": 1, "entity": "hbht:who/leader", "ticks": 60 }""", "a mark or an entity")]
+    [InlineData("""{ "op": "camera.goRound", "mark": 1, "and": "hbht:who/leader", "ticks": 60 }""", "needs an entity")]
     [InlineData("""{ "op": "camera.goRound", "mark": 1, "ticks": 0 }""", "a tick or more")]
     [InlineData("""{ "op": "camera.goRound", "mark": 1, "distance": 0 }""", "more than 0")]
     [InlineData("""{ "op": "track.wait", "track": "a" }""", "can't run in a node's setup")]
@@ -158,7 +158,7 @@ public sealed class ScriptTrackRecordTests : IDisposable
         string[] Notes(params string[] nodes) => [.. ScriptNotes.Of(Graph(Script(string.Join(", ", nodes))), set).Select(n => $"{n.Key} {n.Says}")];
         Assert.Empty(Notes(Line("0", "Hi.", Start + """, { "op": "camera.goRound", "mark": 1, "degrees": 90, "ticks": 60, "loops": true }""", """{ "op": "track.wait", "track": "a" }""", "1"), Line("1", "Bye.", """{ "op": "track.stop", "track": "a" }""", End), Line("5", effect: Wait)));
         Assert.Contains("0 A does nothing until the camera has gone round", Assert.Single(Notes(Line("0", "Hi.", """{ "op": "camera.goRound", "mark": 1, "degrees": 90, "ticks": 60 }""", End))));
-        Assert.Contains("0 The track “a” goes round and round and waits for nothing", Assert.Single(Notes(Line("0", "Hi.", """{ "op": "track.start", "track": "a", "node": 5, "loops": true }""", End), Line("5", "", """{ "op": "actor.face", "entity": "aidyn:who/leader", "mark": 1 }"""))));
+        Assert.Contains("0 The track “a” goes round and round and waits for nothing", Assert.Single(Notes(Line("0", "Hi.", """{ "op": "track.start", "track": "a", "node": 5, "loops": true }""", End), Line("5", "", """{ "op": "actor.face", "entity": "hbht:who/leader", "mark": 1 }"""))));
         Assert.Contains("called “b”", Assert.Single(Notes(Line("0", "Hi.", Start, """{ "op": "track.wait", "track": "b" }""", "1"), Line("1", "Bye.", effect: End), Line("5", effect: Wait))));
         Assert.Contains("gives the signal “go”", Assert.Single(Notes(Line("0", "Hi.", null, """{ "op": "track.wait", "signal": "go" }""", "1"), Line("1", "Bye.", effect: End))));
         Assert.Contains("1 It starts its side track as the choices show", Assert.Single(Notes("""{ "index": 0, "kind": "Menu", "text": "Well?", "links": [1] }""", Line("1", "So.", Start, End), Line("5", effect: Wait))));
@@ -173,7 +173,7 @@ public sealed class ScriptTrackRecordTests : IDisposable
         string Does(string op) => words.Of((JsonObject)JsonNode.Parse(op)!, FieldType.Of(typeof(ScriptOp)));
         Assert.Equal("Start a side track: “a”", Does(Start));
         Assert.Equal("Wait for the signal “go”", Does("""{ "op": "track.wait", "signal": "go" }"""));
-        Assert.Equal("Take the camera round The party's leader and Companion 1, by 90°, over 60 ticks", Does("""{ "op": "camera.goRound", "entity": "aidyn:who/leader", "and": "aidyn:who/companion1", "degrees": 90, "ticks": 60 }"""));
+        Assert.Equal("Take the camera round The party's leader and Companion 1, by 90°, over 60 ticks", Does("""{ "op": "camera.goRound", "entity": "hbht:who/leader", "and": "hbht:who/companion/1", "degrees": 90, "ticks": 60 }"""));
         Assert.Contains("track.start", OpWords.Allowed(OpUse.Setup));
         Assert.Contains("track.wait", OpWords.Allowed(OpUse.Effect));
     }

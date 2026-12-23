@@ -4,7 +4,7 @@ namespace HBHT.Plugins.Records;
 
 /// <summary>
 /// Whom a script means by a place rather than by name, which it can write wherever it names an entity (docs/systems/scripts.md#places-in-the-party): the party's leader,
-/// one of the up to three companions, or whoever a called script is about. Each is an ID, <c>aidyn:who/companion1</c>, with no record.
+/// one of the up to three companions, or whoever a called script is about. Each is an ID in the engine's own namespace, <c>hbht:who/companion/1</c>, with no record.
 /// </summary>
 /// <remarks>
 /// Who has each place in the party is settled as a script starts and holds until it ends, through whatever it calls: someone who leaves on the way keeps theirs, and someone who joins has none.
@@ -21,7 +21,7 @@ public static class Who
     public static RecordId Subject { get; }
 
     /// <summary>What the IDs' keys may be, in <see cref="All"/>'s order.</summary>
-    public static IReadOnlyList<string> Keys { get; } = ["leader", "companion1", "companion2", "companion3", "subject"];
+    public static IReadOnlyList<string> Keys { get; } = ["leader", "companion/1", "companion/2", "companion/3", "subject"];
 
     /// <summary>Every one there is.</summary>
     public static IReadOnlyList<RecordId> All { get; }
@@ -34,12 +34,12 @@ public static class Who
     static Who()
     {
         // IDs are read against Keys, which is set by now.
-        All = [.. Keys.Select(k => RecordId.Parse($"{RecordId.BaseNamespace}:{RecordTypes.Who}/{k}"))];
+        All = [.. Keys.Select(k => RecordId.Parse($"{RecordId.EngineNamespace}:{RecordTypes.Who}/{k}"))];
         (Leader, Companion1, Companion2, Companion3, Subject) = (All[0], All[1], All[2], All[3], All[4]);
         Tokens = [("{companion1}", Companion1), ("{companion2}", Companion2), ("{companion3}", Companion3), ("{subject}", Subject)];
         Names = new Dictionary<string, string>
         {
-            ["leader"] = "The party's leader", ["companion1"] = "Companion 1", ["companion2"] = "Companion 2", ["companion3"] = "Companion 3", ["subject"] = "Whoever it's about",
+            ["leader"] = "The party's leader", ["companion/1"] = "Companion 1", ["companion/2"] = "Companion 2", ["companion/3"] = "Companion 3", ["subject"] = "Whoever it's about",
         }.ToFrozenDictionary();
     }
 

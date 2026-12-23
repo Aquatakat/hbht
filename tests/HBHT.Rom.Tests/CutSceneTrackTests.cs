@@ -431,8 +431,8 @@ public sealed class CutSceneTrackTests(Na10Import fixture) : IDisposable
     public void OfTwoGoneRoundOneMayNotBeThere()
     {
         var scene = Scene($$"""
-            { "index": 0, "kind": "Line", "speaker": "aidyn:who/leader", "text": "Alone.", "effect": { "op": "script.end" }, "setup": [ { "op": "actor.spawn", "entity": "aidyn:who/leader", "mark": 1 }, { "op": "camera.cutTo", "mark": 3 },
-              { "op": "camera.lookAt", "entity": "aidyn:who/leader", "and": "aidyn:who/companion1" }, { "op": "camera.goRound", "entity": "aidyn:who/companion1", "and": "aidyn:who/leader", "degrees": 0, "ticks": 60, "distance": 3, "height": 1, "loops": true } ] }
+            { "index": 0, "kind": "Line", "speaker": "hbht:who/leader", "text": "Alone.", "effect": { "op": "script.end" }, "setup": [ { "op": "actor.spawn", "entity": "hbht:who/leader", "mark": 1 }, { "op": "camera.cutTo", "mark": 3 },
+              { "op": "camera.lookAt", "entity": "hbht:who/leader", "and": "hbht:who/companion/1" }, { "op": "camera.goRound", "entity": "hbht:who/companion/1", "and": "hbht:who/leader", "degrees": 0, "ticks": 60, "distance": 3, "height": 1, "loops": true } ] }
             """);
         Tick(scene, 200);
         var head = scene.Actor(Alaron)!.Head;

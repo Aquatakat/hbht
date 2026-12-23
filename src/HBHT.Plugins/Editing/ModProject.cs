@@ -138,6 +138,8 @@ public sealed partial class ModProject
 
     private static void CheckId(string? id)
     {
+        if (id == RecordId.EngineNamespace)
+            throw new ModEditException($"{RecordId.EnginesOwn}.");
         if (!IsPluginId(id))
             throw new ModEditException($"\"{id}\" can't be a mod's ID: it's lower-case letters, digits and underscores.");
         if (id == RecordId.BaseNamespace)

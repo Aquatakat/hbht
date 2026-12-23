@@ -23,7 +23,7 @@ public enum KeyKind
     MapObject,
     /// <summary>A file's: its path in the plugin's folder for them, whatever plugin that is: <c>mymod:lua/quests/bounty.lua</c> (<see cref="LuaFiles.IdOf"/>).</summary>
     File,
-    /// <summary>One of a fixed few: whom a script means by a place rather than by name, <c>aidyn:who/companion1</c> (<see cref="Records.Who"/>).</summary>
+    /// <summary>One of a fixed few: whom a script means by a place rather than by name, <c>hbht:who/companion/1</c> (<see cref="Records.Who"/>).</summary>
     Who,
 }
 
