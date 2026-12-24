@@ -66,7 +66,7 @@ public sealed class ModSessionImportTests(Na10Import fixture)
         var session = New();
         await session.CatchUpAsync();
         var random = new Random(1);
-        var types = RecordTypes.Registry.Where(t => t.Class is not null).ToList();
+        var types = RecordTypes.Registry.Where(t => t.Class is not null && fixture.Data.Set.IdsOf(t.Name).Count > 0).ToList();
         for (var round = 0; round < rounds; round++)
         {
             var said = new List<RecordId>();

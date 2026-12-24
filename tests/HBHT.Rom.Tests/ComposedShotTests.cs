@@ -20,7 +20,7 @@ public sealed class ComposedShotTests(Na10Import fixture) : IDisposable
     private static RecordId Of(string id) => RecordId.Parse(id);
 
     /// <summary>docs/modding.md's example, as it has it.</summary>
-    private static string Guide()
+    internal static string Guide()
     {
         var guide = File.ReadAllText(Path.Combine(TestRoms.RepoRoot(), "docs", "modding.md")).ReplaceLineEndings("\n");
         var from = guide.IndexOf("```jsonc\n", guide.IndexOf("## A shot of your own", StringComparison.Ordinal), StringComparison.Ordinal) + "```jsonc\n".Length;
@@ -230,6 +230,28 @@ public sealed class ComposedShotTests(Na10Import fixture) : IDisposable
                 Look(play, tick);
         }
         Assert.Equal((before, animation), (SaveFile.Serialize(game.Save()), game.Random.Animation.Seed));
+    }
+
+    /// <summary>One that's made in the editor starts as a place, no one and a camera to fill in, and says what it lacks rather than breaking anything.</summary>
+    [Fact]
+    public void ANewOneSaysWhatItLacks()
+    {
+        var plugins = Path.GetDirectoryName(fixture.Data.Dir)!;
+        var mod = Path.Combine(plugins, "fresh");
+        try
+        {
+            var session = ModSession.New(plugins, new PluginManifest("fresh", "Fresh", "1", ["aidyn"]));
+            var id = Of("fresh:shot/first");
+            session.Create(id, name: "The first");
+            Assert.Equal("The first", session.Plugins.Get<ShotRecord>(id).Label);
+            Assert.NotEmpty(session.Plugins.ValidateHeld(unread: false).Problems);
+            Assert.All(session.Plugins.ValidateHeld(unread: false).Problems, p => Assert.Equal(id, p.Record));
+        }
+        finally
+        {
+            if (Directory.Exists(mod))
+                Directory.Delete(mod, recursive: true);
+        }
     }
 
     /// <summary>In play, composed and baked shots follow one another on the same clock, and the game's the same after but for the cinematic's own flag.</summary>
