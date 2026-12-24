@@ -154,10 +154,14 @@ A mod's animation moves a model of the game's and has nothing of it in its file.
 
 `OrdinaryModel` reads a glTF that the importer didn't write, told by its generator, and makes one of it with only what's drawn left in: nodes, triangles and each material's colour, texture and blending. Everything that reads a model (`SceneAsset`, `SceneMesh`, `GlbFile`) reads through it, so none of them has two cases, and nothing in the file is taken for the importer's names or extras but a node called for a locator.
 
-- **It refuses** what it would draw wrong, with what to do instead: a mesh moved by an armature, a moved texture (`KHR_texture_transform`), Draco, meshopt, quantized or sparse data, WebP and KTX images, strips and fans, files outside it, an extension it needs that isn't known, and anything that isn't there or isn't a number. **It notes** what it leaves out, which `ModNotes` shows as worth a look. The words are in the class.
+- **It refuses** what it would draw wrong, with what to do instead: a mesh moved by an armature that was put in the folder by hand (brought in, it's made into [an actor](#models-that-move)), a moved texture (`KHR_texture_transform`), Draco, meshopt, quantized or sparse data, WebP and KTX images, strips and fans, files outside it, an extension it needs that isn't known, and anything that isn't there or isn't a number. **It notes** what it leaves out, which `ModNotes` shows as worth a look. The words are in the class.
 - **It has no files outside it.** `Pack` puts a `.gltf`'s files in it as it's brought in, and takes none by an absolute path or from above its folder, so loading a mod never follows a path that a file gives.
 - **How it's lit** is in [rendering](rendering.md#a-mods-models).
 - **It isn't solid.** The base's scene objects aren't either: what's solid is the chunk's collision, a file of its own that the original made with the scenery. Making a model solid by its faces would put it beside that in the zone engine, the wanderers' paths and the reachability check, and needs the way it shuts in a body thought about, so it goes with a mod's collision.
+
+### Models that move
+
+A model on an armature, or in parts with animations, is made ready as it's brought in, and the mod keeps what was made: a scene, an animation for each of the file's and an `actor` record, which an entity's `body` names. [A mod's actors](../formats/animation.md#a-mods-actors) has what's in them. `OrdinaryModel` hands such a scene on as it is, and `AssetCheck` checks that its skins name joints that are there, so a file changed by hand is a problem and never reaches the renderer. What was wrong with the artist's file is kept in it (`asset.extras.notes`), and said by `mod check` and the Problems panel.
 
 ## The JSON Schema
 

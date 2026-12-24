@@ -44,6 +44,7 @@ A model that the importer didn't write ([models](plugins.md#models)) is drawn by
 
 - **Its shade** is worked out from them: a fixed light from above and one side, 0.68 with up to about 0.19 either way, so that a shape reads at noon, in shade and in a preview, and up to 0.25 of the sun's colour on what faces it. Then it's multiplied as the original's is, by the colour, the texture and the vertex colours. The sky's tint darkens it at night with the rest. It isn't Godot's lighting, which would light it apart from everything around it. An unlit material has only its colours, and a part without normals is shaded all alike.
 - **Its colours** are glTF's, linear for the material's and the vertices', and are turned to on-screen values, which the shader works in.
+- **One that moves** ([a mod's actors](../formats/animation.md#a-mods-actors)) is lit as the bodies are ([bodies' light](#bodies-light)), and shaded by its normals as they're bent. Its shadow is the round one that every body has.
 - **In a hand**, it's lit as the body is.
 
 ## The sky's colours

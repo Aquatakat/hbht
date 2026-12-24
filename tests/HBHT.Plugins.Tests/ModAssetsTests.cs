@@ -272,7 +272,7 @@ public sealed class ModAssetsTests : IDisposable
         BringIn.Bring(session, Desktop("a.png", TestArt.Png(16, 16)), Icon);
         Assert.Equal(ChangeKind.Changed, session.ChangeTo(Icon)!.Kind);
         var first = session.Plugins.FindAsset(Icon, "png");
-        var change = BringIn.Bring(session, Desktop("a.png", TestArt.Png(16, 16, 0x00FF00FFu)), Icon);
+        var change = BringIn.Bring(session, Desktop("a.png", TestArt.Png(16, 16, 0x00FF00FFu)), Icon).Change;
         Assert.Equal([Icon], change.Records);
         Assert.NotEqual(first, session.Plugins.FindAsset(Icon, "png"));
         session.Save();

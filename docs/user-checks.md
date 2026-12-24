@@ -23,6 +23,8 @@ Asked for by the user: what Claude built while they were away and wants a person
 - **By the road** (`road`, Overworld I08, beside 17,77). Walk up and it plays: a woman runs past and the camera goes round while they talk. Read slowly, then hurry through it. Does the camera's pace suit a conversation? Does anything jump when you skip ahead? ([tracks](systems/scripts.md#tracks))
 - **The fallen** (`ending`, M07, around 42,47, and `fallen`, M07, around 45,41). Bodies on the ground, one of whom can still talk, and a town guard whose fall was made for him. Do they look like people who fell there? Talk to one: is the view down at him good? ([a pose](systems/wanderers.md#a-pose))
 
+- **Wat and the beetles** (`folk`, I08, around 38,76, near a new game's start). A woman and two beetles made in Blender, not from the ROM. Watch her walk: do her feet stay put, and does she turn naturally? Talk to her, take her along and fight the beetles: do blows land when they connect, and do the sword and shield sit right? Does she look as if she belongs beside Alaron, or too smooth or too flat? ([a mod's actors](formats/animation.md#a-mods-actors))
+
 ### In the editor
 
 - **Leafing through a scene.** Open script `0x039B`, Sheridan's welcome, and go through it with the arrow keys. Is the picture where you want it and big enough? Does it keep up with you? ([the stage](systems/editor.md#a-cut-scene-on-its-stage))
@@ -33,4 +35,5 @@ Asked for by the user: what Claude built while they were away and wants a person
 
 ### In Blender
 
-- **A real animation.** Follow [the guide's steps](modding.md#animations) once with a base model: write it out, move a few parts, bring it back. The steps are written from knowledge of Blender and nobody has done them, so note where they're wrong.
+- **An animation.** Follow [the guide's steps](modding.md#animations) once with a base model: write it out, move a few parts, bring it back. A script has done it in Blender and nobody has by hand, so note where the steps are wrong or don't match the menus.
+- **A person or a creature.** The same for [people and creatures](modding.md#people-and-creatures), with anything you like: a box with legs will do. Do the messages as it's brought in make sense?

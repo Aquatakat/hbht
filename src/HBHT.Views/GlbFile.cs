@@ -42,6 +42,7 @@ public static class GlbFile
             return null;
         }
         N64Material.Apply(glb.Reader, textures, state, scene);
+        SkinnedMeshes.Build(scene, glb.Extras);
         return scene;
     }
 

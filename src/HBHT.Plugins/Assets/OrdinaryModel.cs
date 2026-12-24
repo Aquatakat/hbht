@@ -28,10 +28,11 @@ public static class OrdinaryModel
     /// <summary>Whether a glTF is the importer's, by its generator.</summary>
     public static bool IsImporters(JsonElement root) => GeneratorOf(root) == Importer;
 
-    /// <summary>Whether a glTF is what <see cref="Read"/> makes.</summary>
-    public static bool IsOrdinary(JsonElement root) => GeneratorOf(root) == Generator;
+    /// <summary>Whether a glTF is what's made of an artist's: by <see cref="Read"/>, or by <see cref="MovingModel"/> of one that moves.</summary>
+    public static bool IsOrdinary(JsonElement root) => GeneratorOf(root) is Generator or MovingModel.Generator;
 
-    private static string? GeneratorOf(JsonElement root) =>
+    /// <summary>What a glTF says wrote it.</summary>
+    internal static string? GeneratorOf(JsonElement root) =>
         root.TryGetProperty("asset", out var asset) && asset.ValueKind == JsonValueKind.Object && asset.TryGetProperty("generator", out var by) && by.ValueKind == JsonValueKind.String ? by.GetString() : null;
 
     /// <summary>A scene's file as its readers take it: an importer's as it is, and any other's made ready. One that can't be drawn is an <see cref="InvalidDataException"/>.</summary>
@@ -41,8 +42,17 @@ public static class OrdinaryModel
     public static byte[] Read(byte[] glb) => SaysImporter(glb) ? glb : Guarded(() =>
     {
         var (root, bin) = Open(glb);
-        return (string?)root["asset"]?["generator"] == Importer ? glb : new Reader(root, bin, []).Made();
+        return IsReady(root) ? glb : new Reader(root, bin, []).Made();
     });
+
+    /// <summary>Whether a file is read as it is: the importer's, or a moving model's, which was made ready as it was brought in.</summary>
+    private static bool IsReady(JsonObject root) => (string?)root["asset"]?["generator"] is Importer or MovingModel.Generator;
+
+    /// <summary>
+    /// What an artist's model draws, for <see cref="MovingModel"/> to put on what moves it: its materials and pictures as <see cref="Read"/> makes them, and the mesh there of each node that has one. Those an armature
+    /// moves have its joints and weights still.
+    /// </summary>
+    internal static (JsonObject Made, IReadOnlyDictionary<int, int> MeshOf, IReadOnlySet<int> Seen) Drawn(JsonObject root, byte[] bin, List<string> notes) => new Reader(root, bin, notes, moves: true).Drawn();
 
     /// <summary>
     /// Whether a file begins as every one of the importer's does, with who wrote it, so that the base game's thousand and more aren't read twice. One with it elsewhere is found by reading it.
@@ -57,8 +67,8 @@ public static class OrdinaryModel
             return Guarded<IReadOnlyList<string>>(() =>
             {
                 var (root, bin) = Open(glb);
-                if ((string?)root["asset"]?["generator"] == Importer)
-                    return [];
+                if (IsReady(root))
+                    return root["asset"]!["extras"]?["notes"] is JsonArray said ? [.. said.Select(n => (string)n!)] : [];
                 var notes = new List<string>();
                 new Reader(root, bin, notes).Made();
                 return [.. notes.Distinct()];
@@ -248,17 +258,26 @@ public static class OrdinaryModel
     private static readonly HashSet<string> Unread =
         ["KHR_draco_mesh_compression", "EXT_meshopt_compression", "KHR_meshopt_compression", "KHR_mesh_quantization", "KHR_texture_basisu", "EXT_mesh_gpu_instancing"];
 
-    private sealed class Reader(JsonObject root, byte[] bin, List<string> notes)
+    private sealed class Reader(JsonObject root, byte[] bin, List<string> notes, bool moves = false)
     {
         private readonly JsonArray _nodes = [], _meshes = [], _materials = [], _textures = [], _images = [];
         private readonly Dictionary<int, int> _meshOf = [], _imageOf = [];
         private readonly Dictionary<int, (int Index, int Uv, bool Textured)> _materialOf = [];
         private readonly HashSet<int> _seen = [];
+        private readonly Dictionary<int, int> _drawn = [];
         private int? _plain;
         private long _faces;
         private Vector3 _least = new(float.MaxValue), _most = new(float.MinValue);
 
-        public byte[] Made()
+        public (JsonObject, IReadOnlyDictionary<int, int>, IReadOnlySet<int>) Drawn()
+        {
+            var made = Root();
+            return (made, _drawn, _seen);
+        }
+
+        public byte[] Made() => Written(Root(), bin);
+
+        private JsonObject Root()
         {
             foreach (var needed in List(root, "extensionsRequired").Select(e => (string)e!))
             {
@@ -278,13 +297,13 @@ public static class OrdinaryModel
             if (_faces == 0)
                 throw new InvalidDataException("There's nothing in it to draw: it has no mesh with faces. Check that what you exported was selected and visible.");
 
-            if (List(root, "animations").Count > 0)
-                notes.Add("Its animations aren't played: a mod's model is still, for now.");
-            if (List(root, "skins").Count > 0)
+            if (!moves && List(root, "animations").Count > 0)
+                notes.Add("Its animations aren't played, as it was copied here as it is. For one that moves, bring it in with the editor or mod bring, which makes it an actor.");
+            if (!moves && List(root, "skins").Count > 0)
                 notes.Add("It has an armature that moves none of it, which is left out.");
             var size = _most - _least;
             var longest = Math.Max(size.X, Math.Max(size.Y, size.Z));
-            if (longest is < 0.05f or > 400)
+            if (!moves && longest is (< 0.05f or > 400))
                 notes.Add(string.Create(CultureInfo.InvariantCulture, $"It's {longest:0.###} units at its longest, where a person is about 1.7 tall: check its scale."));
 
             var made = new JsonObject
@@ -301,7 +320,7 @@ public static class OrdinaryModel
             }
             if (_materials.Any(m => m!["extensions"] is not null))
                 made["extensionsUsed"] = new JsonArray("KHR_materials_unlit");
-            return Written(made, bin);
+            return made;
         }
 
         private static JsonArray List(JsonObject of, string name) => of[name] as JsonArray ?? [];
@@ -327,10 +346,10 @@ public static class OrdinaryModel
             var world = SceneMesh.Local(element.RootElement) * parent;
             if (Whole(node["mesh"]) is { } mesh)
             {
-                if (node["skin"] is not null)
-                    throw new InvalidDataException("It's moved by an armature, and a mod's model is still, for now. In Blender, apply the Armature modifier, take the armature out and export it again.");
+                if (node["skin"] is not null && !moves)
+                    throw new InvalidDataException("It's moved by an armature, so it has to be made ready for the game: bring it in with the editor or mod bring, rather than copying it here.");
                 if (Mesh(mesh, world) is { } drawn)
-                    made["mesh"] = drawn;
+                    made["mesh"] = _drawn[index] = drawn;
             }
             var at = _nodes.Count;
             _nodes.Add(made);
@@ -418,11 +437,16 @@ public static class OrdinaryModel
             made["material"] = material;
             if (!Take("NORMAL", "NORMAL", "VEC3"))
                 notes.Add("Part of it has no normals, so light doesn't shade it: export it with them.");
-            Take("COLOR_0", "COLOR_0", "VEC3", "VEC4");
+            var painted = Take("COLOR_0", "COLOR_0", "VEC3", "VEC4");
+            // Blender leaves a picture out without a word where it can't find its file, and a colour out where it's white.
+            if (!textured && !painted && attributes.ContainsKey("TEXCOORD_0") && Whole(primitive["material"]) is { } named && (root["materials"]![named]!["pbrMetallicRoughness"] as JsonObject)?["baseColorFactor"] is null)
+                notes.Add($"\"{NameOf(root["materials"]![named]!.AsObject(), named)}\" is plain white, with no picture. If it should have one, Blender couldn't find its file: use File, External Data, Find Missing Files, and export it again.");
             if (textured && !Take($"TEXCOORD_{uv}", "TEXCOORD_0", "VEC2"))
                 notes.Add("Part of it has a texture and no UV map, so the texture is one colour there.");
             if (attributes.ContainsKey("COLOR_1"))
                 notes.Add("Only the first of its colour attributes is drawn.");
+            foreach (var (name, _) in moves ? attributes.Where(a => a.Key.StartsWith("JOINTS_", StringComparison.Ordinal) || a.Key.StartsWith("WEIGHTS_", StringComparison.Ordinal)).ToList() : [])
+                Take(name, name, "VEC4");
             if (List(primitive, "targets").Count > 0)
                 notes.Add("Its shape keys are left out, and it's drawn in its basis shape.");
             return made;

@@ -23,7 +23,7 @@ public static class AssetCheck
         _ => null,
     };
 
-    /// <summary>Whether a mod's files of a type are known to work, and so are checked: images, textures, still models and animations.</summary>
+    /// <summary>Whether a mod's files of a type are known to work, and so are checked: images, textures, models and animations.</summary>
     public static bool IsReady(string type) => type is RecordTypes.Image or RecordTypes.Texture or RecordTypes.Scene or RecordTypes.Animation;
 
     /// <summary>What to do instead of putting a file in place of one of the game's animations, which have none.</summary>
@@ -70,6 +70,7 @@ public static class AssetCheck
                     // One the importer wrote, which a mod may have changed, is read as the game reads it.
                     using var scene = SceneAsset.Parse(file);
                     SceneMesh.Read(scene);
+                    MovingModel.Check(scene.Reader, scene.Extras);
                     scene.CheckImages();
                     return (null, OrdinaryModel.Notes(file));
                 }
@@ -79,7 +80,7 @@ public static class AssetCheck
                 }
                 catch (Exception e) when (e is not OutOfMemoryException)
                 {
-                    return ("It says the importer made it, but it isn't put together as the importer's are. Export it again.", []);
+                    return ("It says it was made ready for the game, but it isn't put together as it should be. Export it again, and bring it in.", []);
                 }
             case RecordTypes.Animation:
                 try

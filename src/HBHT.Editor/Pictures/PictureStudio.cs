@@ -119,6 +119,7 @@ internal sealed partial class PictureStudio(Func<Task> turn) : Node
                 player.Play(what.Animation is { } own && player.HasAnimation(own) ? own : first);
                 player.Seek(0, update: true);
                 TransformTracks.Apply(player, file.Driven);
+                SkinnedMeshes.For(node, file.Extras)?.Update();
             }
         }
         N64Material.SetLighting(node, N64Material.Lighting.Own);

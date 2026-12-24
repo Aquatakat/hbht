@@ -118,17 +118,17 @@ public sealed class GlbReader : IDisposable
         return values;
     }
 
-    /// <summary>An index accessor's values, whichever unsigned width it has.</summary>
-    public int[] Indices(int accessorIndex)
+    /// <summary>A whole-number accessor's values, whichever unsigned size they have: an index's, or with <paramref name="width"/> to each vertex, its joints.</summary>
+    public int[] Indices(int accessorIndex, int width = 1)
     {
         var accessor = Root.GetProperty("accessors")[accessorIndex];
         var type = accessor.GetProperty("componentType").GetInt32();
         var size = type switch { UnsignedByte => 1, UnsignedShort => 2, UnsignedInt => 4, _ => throw new InvalidDataException($"Unexpected index type {type}.") };
-        var (offset, stride) = Locate(accessor, size);
-        var values = new int[accessor.GetProperty("count").GetInt32()];
+        var (offset, stride) = Locate(accessor, size * width);
+        var values = new int[accessor.GetProperty("count").GetInt32() * width];
         for (var i = 0; i < values.Length; i++)
         {
-            var at = _glb.AsSpan(offset + i * stride);
+            var at = _glb.AsSpan(offset + i / width * stride + i % width * size);
             values[i] = size switch { 1 => at[0], 2 => BinaryPrimitives.ReadUInt16LittleEndian(at), _ => (int)BinaryPrimitives.ReadUInt32LittleEndian(at) };
         }
         return values;

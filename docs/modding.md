@@ -429,10 +429,48 @@ In Blender: File, Export, glTF 2.0, as **glTF Binary (.glb)**, with Data, Compre
 
 - **One unit is a unit of the map**, and a person is about 1.7 tall, so Blender's metres are right. Its origin is what stands on the ground. For a weapon, the origin is the grip, and the blade goes up (Blender's Z).
 - **What's drawn** is each material's colour, its texture (a PNG or JPEG), and vertex colours, times each other, with cut-out and blended transparency, and one- or two-sided faces. The sun, the time of day and the fog light it with the scenery around it. A material exported as unlit isn't shaded by its shape.
-- **What's left out**, and said in the Problems panel as worth a look: normal, roughness, metal, occlusion and glow maps, cameras, lights, shape keys, animations of a model of your own, loose edges, and a second set of vertex colours.
-- **What's refused, with what to do about it**: a model moved by an armature, a texture moved by a Mapping node, compressed models (Draco, meshopt), and WebP or KTX images.
+- **What's left out**, and said in the Problems panel as worth a look: normal, roughness, metal, occlusion and glow maps, cameras, lights, shape keys, loose edges, and a second set of vertex colours.
+- **What's refused, with what to do about it**: a texture moved by a Mapping node, compressed models (Draco, meshopt), and WebP or KTX images.
 
 **Put it on the map** by dragging it from the list onto the ground, or `mod place mymod:scene/hut K08 72,40`. It isn't solid: what's solid is the chunk's collision, which a mod can't change yet, so people walk through it. Stand a hut where nobody can go, or against something solid.
+
+### People and creatures
+
+A person or a creature of your own is one `.glb` with the model and its animations in it. You bring it in, and it's an actor that anyone on the map, in a cut-scene or in a battle can have.
+
+1. **Model it standing on the ground at 0, facing Blender's −Y** (toward you in the front view), about 1.7 tall for a person. Then apply the scale (Ctrl+A, Scale).
+2. **Make it move** in either way:
+   - **On an armature**, for a person or anything soft. Parent the mesh to it (Ctrl+P, *With Automatic Weights*), and see that no more than four bones move any corner (Weights, *Limit Total*). Several meshes on one armature are fine.
+   - **In parts**, for a beetle, a golem or a cart: objects parented one to another, each with its origin at the joint it turns about, animated in Object Mode.
+3. **Name what holds things.** A bone called `hand.R` is where a weapon goes, `hand.L` a bow, `forearm.L` a shield, and `head` where the spells on it show. To choose the place and the turn yourself, put an empty there called `weapon`, `bow` or `shield`, parented to the bone (Ctrl+P, *Bone*), with its Z the way the blade goes.
+4. **Animate**, one action for each thing, named for it:
+
+   | Name | |
+   | --- | --- |
+   | `Idle` | Standing. End it as it begins. |
+   | `Walk`, `Run` | One stride, ending as it begins. On the spot, or going forward: either way the body goes as fast as the feet do. |
+   | `Talk` | A second or two of talking with the hands, as each line comes up. |
+   | `Attack` | A blow. `Swing`, `Thrust`, `Shoot`, `Throw`, `Bite` and `Breath` are for those kinds of weapon, and `Attack` for every one that has none of its own. |
+   | `Hit`, `Dodge`, `Die` | `Die` ends as the body is to be left lying. |
+   | `Cast`, `Gesture`, `Sneak`, `Use`, `Open` | If you like. |
+
+   **Idle and Walk are enough.** What's missing is made up for, and you're told how: with no Run it walks, with no Die it topples over. An animation called what a request of your mod is called (its `label`) plays for that. With an armature, keep each action by its *Fake User* (the shield beside its name), or push it down to a track of its own, so that they're all exported.
+5. **Export** with File, Export, glTF 2.0: **glTF Binary (.glb)**, Transform *+Y Up* on, Compression off, Animation on, and Animation mode *Actions*, or *NLA Tracks* if that's how you keep them.
+6. **Bring it in**: drop it on the editor's window, or `hbht-cli mod bring beetle.glb`. That makes `mymod:scene/beetle`, its animations, and `mymod:actor/beetle`, whose page plays each and says which is for what. Read what it says: what it took each animation for, how fast it walks, what it lacks, and anything to put right in Blender.
+7. **Give it to someone**, by the `body` it told you:
+
+```json
+{ "id": "mymod:entity/beetle", "$from": "aidyn:entity/0x026E", "name": "Wood Beetle",
+  "body": { "actor": "mymod:actor/beetle", "radius": 0.7, "scale": 1, "height": 0.7 } }
+```
+
+That's for `hbht-cli mod write`, which begins it as a copy of the game's giant rat, so it can fight. For someone to talk to, start from a commoner (`aidyn:entity/0x022F`). Then [put them on the map](#a-trainer-marenjson-i08json).
+
+- **After a change in Blender**, export it again and drop it with the actor's page open, or `hbht-cli mod bring beetle.glb mymod:scene/beetle`. A new animation gets its state, one that's gone loses it, and what you've changed of the actor yourself stays.
+- **`radius` is how much room it takes.** Nobody comes nearer than that, and in a battle it's how near one has to be to strike. For something long it's best less than half its length.
+- **When a blow lands** is the body's `strike`, as a share of the attack's length: 0.5 is halfway through. Set it to where yours connects.
+- **Talk is for those with a sheet.** Someone whose entity has no `sheet` stands still as they speak, as in the original.
+- **For something the names don't cover**, change the actor's `states`, as [below](#animations).
 
 ### Animations
 
@@ -491,6 +529,6 @@ The first is the new state, which goes back to standing (state 0) when it's over
 
 ## Not ready yet
 
-- **People and creatures with a model of your own**, and sounds, music, fonts and collision, yours or in place of the base game's. [Pictures, still models, and animations for the game's models](#your-own-art) are ready.
+- **Sounds, music, fonts and collision**, yours or in place of the base game's, and a model that moves in place of one of the game's, though you can give anyone [an actor of your own](#people-and-creatures). [Pictures, models and animations](#your-own-art) are ready.
 - **More of the battle**: an effect before it lands, choosing whom an enemy can target, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.
 - **In the editor**: setting a cut-scene's camera by flying to where it should be, and dragging its marks about on its stage ([roadmap](roadmap.md#the-editors-plan)). For now the marks are placed on the map and named by number.
