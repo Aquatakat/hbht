@@ -43,6 +43,10 @@ public class SceneAsset : IDisposable
     public bool HasAnimator =>
         Extras.StillAnimations.Count > 0 || Reader.Root.TryGetProperty("animations", out var animations) && animations.GetArrayLength() > 0;
 
+    /// <summary>The scene's animations by their records, moving or still.</summary>
+    public IEnumerable<RecordId> Animations => (Reader.Root.TryGetProperty("animations", out var animations) ? animations.EnumerateArray().Select(GlbReader.AnimationOf).OfType<RecordId>() : [])
+        .Concat(Extras.StillAnimations.Select(a => a.Animation));
+
     /// <summary>Refuses, as an <see cref="InvalidDataException"/>, a file with an image that can't be drawn.</summary>
     internal void CheckImages()
     {

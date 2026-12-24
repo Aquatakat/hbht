@@ -1,7 +1,9 @@
+using HBHT.Core;
 using HBHT.Core.Audio;
 using HBHT.Core.Cinematics;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using HBHT.Plugins.Saves;
 using Godot;
 
 namespace HBHT.Game;
@@ -15,6 +17,8 @@ public partial class CinematicLayer : CanvasLayer
     private readonly CinematicScreen _picture;
     private readonly GameAudio? _audio;
     private SoundHandle _music;
+    private CinematicRecord? _playing;
+    private SaveGame? _game;
 
     public CinematicLayer(PluginSet plugins, Models models, GameAudio? audio)
     {
@@ -22,7 +26,7 @@ public partial class CinematicLayer : CanvasLayer
         Layer = PauseMenuView.MenuLayer + 1;
         Visible = false;
         _audio = audio;
-        _picture = new CinematicScreen(plugins, models);
+        _picture = new CinematicScreen(() => plugins, models, () => _game ?? throw new InvalidOperationException("No cinematic is playing."));
         _picture.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_picture);
     }
@@ -33,9 +37,17 @@ public partial class CinematicLayer : CanvasLayer
     /// <summary>The 3D view, whose antialiasing the game sets.</summary>
     public SubViewport Viewport => _picture.Viewport;
 
+    /// <summary>Whether a cinematic has shots made of the game's places, under skies of their own.</summary>
+    public static bool HasComposed(CinematicRecord cinematic) => cinematic.Shots.Any(s => s.Shot is not null);
+
     /// <summary>Shows a cinematic the session has started, framed to its aspect ratio, with nothing drawn yet.</summary>
-    public void Play(CinematicRecord cinematic)
+    /// <param name="game">The game it's played in, which its composed shots are shown in copies of.</param>
+    /// <param name="placement">How the game's sky places what's in it.</param>
+    public void Play(CinematicRecord cinematic, GameState game, Core.Sky.SkyPlacement placement)
     {
+        (_playing, _game) = (cinematic, HasComposed(cinematic) ? game.Save() : null);
+        _picture.Shots.Placement = placement;
+        _picture.MakeReady(cinematic, -1);
         _picture.Aspect = cinematic.Aspect;
         _picture.SetOver(null, default);
         Visible = true;
@@ -69,6 +81,8 @@ public partial class CinematicLayer : CanvasLayer
             StopMusic();
         if (player.Drew)
             _picture.Pose(player.Time, player.Caption, player.Fade);
+        if (_playing is { } cinematic && player.Shot is not null)
+            _picture.MakeReady(cinematic, player.ShotIndex);
     }
 
     /// <summary>The cinematic has ended: its music stops, its picture goes and the layer hides.</summary>
@@ -76,6 +90,7 @@ public partial class CinematicLayer : CanvasLayer
     {
         StopMusic();
         _picture.Show(null);
+        (_playing, _game) = (null, null);
         Visible = false;
     }
 

@@ -12,7 +12,7 @@ namespace HBHT.Views;
 public partial class StageScreen : Control
 {
     /// <summary>The layer that only this camera sees, by which the material knows whose sky it is (<see cref="N64Material.SkyLayersParameter"/>). Godot's cameras see the first twenty.</summary>
-    private const uint SkyLayer = 1u << 20;
+    internal const uint SkyLayer = 1u << 20;
 
     /// <summary>How much a cut-scene's camera sees from top to bottom, in degrees, whatever shape the screen is.</summary>
     public const float Fov = 45;

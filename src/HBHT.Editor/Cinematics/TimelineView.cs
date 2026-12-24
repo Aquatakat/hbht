@@ -226,6 +226,7 @@ public sealed partial class TimelineView : VBoxContainer
             _timeline = new CinematicTimeline(record, leader);
         _tick = Math.Clamp(_tick, 0, Math.Max(0, (_timeline?.Length ?? 1) - 1));
         var here = _canvas.Here is { } was && _timeline is { } t && CinematicEdits.Has(t.Cinematic, was) ? _canvas.Here : null;
+        ForgetChanged(_timeline);
         Redraw(_timeline, here);
         _screen!.Aspect = _timeline?.Cinematic.Aspect is > 0 and var aspect ? aspect : CinematicRecord.ConsoleAspect;
         var canChange = _of.WhyNot is null;
@@ -314,7 +315,7 @@ public sealed partial class TimelineView : VBoxContainer
 
     private void ListenToCanvas()
     {
-        _canvas.PictureOf = scene => Pictures.For(this)?.Of(scene, PictureSizes.Small).Picture;
+        _canvas.PictureOf = shot => PlaceOf(shot) is { } scene ? Pictures.For(this)?.Of(scene, PictureSizes.Small).Picture : null;
         _canvas.SaysOf = shot => shot < _saysOf.Count ? _saysOf[shot] : "";
         _canvas.CanChange = CanChange;
         _canvas.MusicOf = id => RecordNames.Of(_tab.State.Catalog, id);
@@ -684,8 +685,8 @@ public sealed partial class TimelineView : VBoxContainer
         var items = sources.Select((s, i) =>
         {
             var said = s.Said is { } words ? $", “{words.Trim()}”" : "";
-            return (Item: new PickItem(i.ToString(System.Globalization.CultureInfo.InvariantCulture), s.Name, said, s.Record.Scene) { IsNamed = true, Use = new AssetUse($"{CinematicTimeline.Seconds(s.Record.Length)}{said}", 0, "") },
-                Words: $"{s.Name} {string.Join(' ', s.Record.Captions.Select(c => c.Text))} {s.Record.Scene}");
+            return (Item: new PickItem(i.ToString(System.Globalization.CultureInfo.InvariantCulture), s.Name, said, PlaceOf(s.Record)) { IsNamed = true, Use = new AssetUse($"{CinematicTimeline.Seconds(s.Record.Length)}{said}", 0, "") },
+                Words: $"{s.Name} {string.Join(' ', s.Record.Captions.Select(c => c.Text))} {s.Record.Shot ?? s.Record.Scene}");
         }).ToList();
         Callable.From(() => new PickList(new PickOffer("Find a shot by its cinematic or by what's said in it", typed =>
         {

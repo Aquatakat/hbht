@@ -1,3 +1,4 @@
+using HBHT.Core;
 using HBHT.Core.Audio;
 using HBHT.Core.Cinematics;
 using HBHT.Plugins;
@@ -12,7 +13,9 @@ public sealed partial class TimelineView
     private CinematicScreen? _screen;
     private Models? _models;
     // The shot that the picture has, by what it's drawn from.
-    private (RecordId Scene, RecordId Animation, float Near, float Far)? _posed;
+    private (RecordId? Scene, RecordId? Animation, float Near, float Far, string? Shot)? _posed;
+    // What the composed shots that are made were made from, as text: once it's otherwise they're made again.
+    private readonly Dictionary<RecordId, string> _made = [];
     private readonly HashSet<RecordId> _warm = [];
     private RecordId? _warming;
     private int _warmings;
@@ -34,11 +37,12 @@ public sealed partial class TimelineView
         _screen?.QueueFree();
         _models = state.Models;
         _warm.Clear();
+        _made.Clear();
         (_posed, _waitsFor) = (null, null);
         _warmings++;
         _warming = null;
         // Any tick may come after any other, so the camera isn't smoothed from one to the next.
-        _screen = new CinematicScreen(state.Plugins, state.Models, isSmoothed: false);
+        _screen = new CinematicScreen(() => _tab.State.Plugins, state.Models, () => (_tab.State.Game?.Game ?? GameState.NewGame(_tab.State.Plugins)).Save(), isSmoothed: false);
         _screen.Viewport.Msaa3D = Viewport.Msaa.Msaa4X;
         _screen.Screen.IsEven = true;
         _screen.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -66,22 +70,64 @@ public sealed partial class TimelineView
             return;
         }
         var its = timeline.Cinematic.Shots[now.Shot];
-        if (!_warm.Contains(its.Scene))
+        var made = its.Shot is { } composed ? MadeFrom(composed) : null;
+        var drawn = (its.Scene, its.Animation, its.Near, its.Far, made);
+        if (its.Shot is { } shown ? _posed != drawn && !_screen.IsReady(shown) : its.Scene is { } scene && !_warm.Contains(scene))
         {
             // Till it's there the picture before it stays, and it's said that it's coming.
-            _waitsFor = its.Scene;
+            _waitsFor = its.Shot ?? its.Scene;
             _waits.Text = "Reading the shot…";
-            WarmAll();
+            if (its.Shot is { } wanted)
+                _ = BackgroundTask.Report(MakeAsync(wanted, _warmings));
+            else
+                WarmAll();
             return;
         }
         (_waitsFor, _waits.Text) = (null, "");
-        var drawn = (its.Scene, its.Animation, its.Near, its.Far);
         if (_posed != drawn)
         {
             _screen.Show(its);
             _posed = drawn;
         }
         _screen.Pose(now.Time, now.Caption, now.Fade);
+        _screen.MakeReady(timeline.Cinematic, now.Shot);
+    }
+
+    /// <summary>What a composed shot is made from, as text: its record, and the chunk it's in.</summary>
+    private string MadeFrom(RecordId shot)
+    {
+        var plugins = _tab.State.Plugins;
+        var json = plugins.GetJson(shot);
+        var chunk = (string?)json?["place"]?["chunk"] is { } text && RecordId.TryParse(text, out var id) ? plugins.GetJson(id) : null;
+        return $"{shot} {json?.ToJsonString()} {chunk?.ToJsonString()}";
+    }
+
+    /// <summary>Lets go of the composed shots that are made if any of them would be made otherwise now, by an edit to it or by another game.</summary>
+    private void ForgetChanged(CinematicTimeline? timeline)
+    {
+        var now = (timeline?.Cinematic.Shots ?? []).Select(s => s.Shot).OfType<RecordId>().Distinct().ToDictionary(s => s, MadeFrom);
+        if (_madeIn == _tab.State.Game && _made.All(m => !now.TryGetValue(m.Key, out var from) || from == m.Value))
+        {
+            foreach (var (shot, from) in now)
+                _made[shot] = from;
+            return;
+        }
+        _screen?.Forget();
+        _made.Clear();
+        foreach (var (shot, from) in now)
+            _made[shot] = from;
+        if (_madeIn != _tab.State.Game && _posed?.Shot is not null)
+            _posed = null;
+        _madeIn = _tab.State.Game;
+    }
+
+    private object? _madeIn;
+
+    private async Task MakeAsync(RecordId shot, int id)
+    {
+        await _screen!.Shots.Making(shot);
+        if (IsInstanceValid(this) && id == _warmings && _waitsFor == shot)
+            ShowTick();
     }
 
     /// <summary>
@@ -123,7 +169,7 @@ public sealed partial class TimelineView
             var from = Math.Max(0, timeline.ShotAt(_tick));
             for (var i = 0; i < timeline.Shots.Count; i++)
             {
-                if (timeline.Cinematic.Shots[(from + i) % timeline.Shots.Count].Scene is var scene && !_warm.Contains(scene))
+                if (timeline.Cinematic.Shots[(from + i) % timeline.Shots.Count].Scene is { } scene && !_warm.Contains(scene))
                     return scene;
             }
             return null;
@@ -144,8 +190,17 @@ public sealed partial class TimelineView
             _pictures = pictures;
             pictures.Came += OnPicture;
         }
-        var scenes = timeline.Cinematic.Shots.Select(s => s.Scene).Distinct().ToList();
+        var scenes = timeline.Cinematic.Shots.Select(PlaceOf).OfType<RecordId>().Distinct().ToList();
         _pictures?.Want(this, scenes, 0, scenes.Count, PictureSizes.Small);
+    }
+
+    /// <summary>The scene that stands for a shot in a small picture: a baked one's, or a composed one's place.</summary>
+    private RecordId? PlaceOf(CinematicShot shot)
+    {
+        if (shot.Shot is not { } its)
+            return shot.Scene;
+        var place = _tab.State.Plugins.TryGet<ShotRecord>(its)?.Place;
+        return place?.Chunk is { } chunk ? _tab.State.Plugins.TryGet<ChunkRecord>(chunk)?.Scene : place?.Scene;
     }
 
     private void OnPicture(RecordId id) => _canvas.QueueRedraw();

@@ -278,6 +278,27 @@ public sealed class FlagNetwork
     public void MarkOutOfDate() => Dirty = true;
 
     /// <summary>
+    /// Has flags be what a composed shot supposes of them (docs/systems/cinematics.md#composed-shots), over a game of its own that nothing else plays: a plain one is written, and a derived one is that whatever it's
+    /// computed from, as long as this network lasts. One no plugin has is passed over.
+    /// </summary>
+    internal void Suppose(IReadOnlyDictionary<RecordId, bool> flags)
+    {
+        foreach (var (id, value) in flags)
+        {
+            if (!TryHandle(id, out var handle))
+                continue;
+            if (IsDerived(handle))
+                (_supposed ??= [])[handle] = value;
+            else
+                Set(handle, value);
+        }
+        Dirty = true;
+        Process();
+    }
+
+    private Dictionary<int, bool>? _supposed;
+
+    /// <summary>
     /// Every flag as a new game starts: plain flags at their initial values and derived flags
     /// evaluated from them (<c>load_gamestateFunnel</c>).
     /// </summary>
@@ -340,7 +361,7 @@ public sealed class FlagNetwork
         {
             Dirty = false;
             foreach (var handle in _derived)
-                Write(handle, Evaluate(_formulas[handle]!.Value));
+                Write(handle, _supposed?.TryGetValue(handle, out var supposed) == true ? supposed : Evaluate(_formulas[handle]!.Value));
             SeeJournal();
         }
     }

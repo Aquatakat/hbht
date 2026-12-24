@@ -335,7 +335,7 @@ public sealed class PluginCatalog
                 parts.Add(KeeperOf(plugins, id) is { } keeper ? $"{keeper}'s shop" : "nobody's shop");
                 parts.Add(json["stock"] is JsonArray { Count: > 0 } stock ? $"{Plural(stock.Count, "item")}" : "with nothing in it");
                 break;
-            case RecordTypes.Loot or RecordTypes.Request when json is not null:
+            case RecordTypes.Loot or RecordTypes.Request or RecordTypes.Shot when json is not null:
                 parts.Add((string?)json["label"] ?? "");
                 break;
             case RecordTypes.Stat when json is not null:

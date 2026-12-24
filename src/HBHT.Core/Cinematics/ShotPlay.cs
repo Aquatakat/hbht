@@ -1,0 +1,92 @@
+using System.Numerics;
+using HBHT.Plugins;
+using HBHT.Plugins.Records;
+
+namespace HBHT.Core.Cinematics;
+
+/// <summary>What a composed shot's camera sees on a tick.</summary>
+/// <param name="Eye">Where it is, in the map set.</param>
+/// <param name="Aim">What it's aimed at.</param>
+/// <param name="Fov">How much it sees from top to bottom, in degrees.</param>
+/// <param name="Roll">How far it's leant over to its right, in degrees.</param>
+public readonly record struct ShotView(Vector3 Eye, Vector3 Aim, float Fov, float Roll);
+
+/// <summary>
+/// A composed shot on its stage (docs/systems/cinematics.md#composed-shots): where everyone is, what they're doing and what the camera sees on any tick, each by the tick alone, so that a tick that's gone straight to is as
+/// playing to it has it.
+/// </summary>
+public sealed class ShotPlay
+{
+    /// <summary>What a camera sees from top to bottom where no key says, as every camera of the game's does.</summary>
+    public const float UsualFov = 45;
+
+    /// <summary>How near the camera sees, and how far: as far as trek's, and nearer than it, for somebody's face.</summary>
+    public const float Near = 0.1f, Far = Sky.SkyDirector.TrekFar;
+
+    private readonly ShotTrack _eye, _aim, _fov, _roll;
+
+    public ShotPlay(PluginSet plugins, ShotStage stage, ShotRecord shot)
+    {
+        (Stage, Shot) = (stage, shot);
+        Cast = [.. shot.Cast.Select((m, i) => new ShotActor(plugins, m, stage.Cast, stage.GroundAt, stage.Origin, (uint)(i + 1) * 104729))];
+        var keys = Followed(shot.Camera.Path.OrderBy(k => k.Tick).ToList());
+        var cuts = keys.Where(k => k.Cut).Select(k => k.Tick).ToList();
+        _eye = Track(k => k.Position is { } at ? _ => stage.Origin + at : null);
+        _aim = Track(AimOf);
+        _fov = Track(k => (k.Fov ?? Before(k, c => c.Fov, UsualFov)) is { } fov ? _ => new Vector3(fov, 0, 0) : null);
+        _roll = Track(k => (k.Roll ?? Before(k, c => c.Roll, 0)) is { } roll ? _ => new Vector3(roll, 0, 0) : null);
+
+        // What the first key has of what nothing says till after a cut: as it usually is, as what comes after a cut says nothing of what's before it.
+        float? Before(ShotCameraKey key, Func<ShotCameraKey, float?> of, float usual) =>
+            key == keys[0] && keys.FindIndex(k => of(k) is not null) is > 0 and var said && keys.Take(said + 1).Any(k => k.Cut) ? usual : null;
+
+        ShotTrack Track(Func<ShotCameraKey, Func<int, Vector3>?> of) =>
+            new(keys.Select(k => (Key: k, Value: of(k))).Where(k => k.Value is not null).Select(k => new TrackKey(k.Key.Tick, k.Value!, k.Key.Cut, k.Key.Steady)), cuts);
+    }
+
+    public ShotStage Stage { get; }
+
+    public ShotRecord Shot { get; }
+
+    /// <summary>The cast, in the record's order, those among them who aren't there.</summary>
+    public IReadOnlyList<ShotActor> Cast { get; }
+
+    /// <summary>
+    /// The keys the camera goes by: those that are aimed at someone who isn't there are passed over whole, cuts among them, so a shot of a party of one has no look at an empty place. Where that leaves nothing to look
+    /// at or nowhere to look from, they're all kept, and it looks where they'd be.
+    /// </summary>
+    private List<ShotCameraKey> Followed(List<ShotCameraKey> keys)
+    {
+        var kept = keys.Where(k => k.AimAt is not { } who || Cast.All(a => a.Key != who || a.IsThere)).ToList();
+        return kept.Exists(k => k.Position is not null) && kept.Exists(k => k.Aim is not null || k.AimAt is not null) ? kept : keys;
+    }
+
+    private Func<int, Vector3>? AimOf(ShotCameraKey key)
+    {
+        if (key.Aim is { } spot)
+            return _ => Stage.Origin + spot;
+        return key.AimAt is { } who && Cast.FirstOrDefault(a => a.Key == who) is { } actor ? actor.AimAt : null;
+    }
+
+    /// <summary>What the camera sees on a tick.</summary>
+    public ShotView ViewAt(int tick)
+    {
+        var eye = _eye.IsEmpty ? Stage.Origin : _eye.At(tick);
+        var aim = _aim.IsEmpty ? eye + Vector3.UnitZ : _aim.At(tick);
+        // From right where it looks there's no way to look.
+        if (Vector3.DistanceSquared(eye, aim) < 1e-8f)
+            aim = eye + Vector3.UnitZ;
+        return new ShotView(eye, aim, _fov.IsEmpty ? UsualFov : _fov.At(tick).X, _roll.IsEmpty ? 0 : _roll.At(tick).X);
+    }
+
+    /// <summary>Whether the camera jumps on a tick, so that nothing drawn between it and the one before is to be made up out of the two.</summary>
+    public bool CutsAt(int tick) => Shot.Camera.Path.Any(k => k.Cut && k.Tick == tick) || Cast.Any(a => a.Member.Path.Any(k => k.Cut && k.Tick == tick));
+
+    /// <summary>Has the stage's sky and lights as they are on a tick, and says what the camera sees.</summary>
+    public ShotView Show(int tick)
+    {
+        var view = ViewAt(tick);
+        Stage.Show(tick, view);
+        return view;
+    }
+}

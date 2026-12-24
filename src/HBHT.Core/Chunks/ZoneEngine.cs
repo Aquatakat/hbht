@@ -193,12 +193,24 @@ public sealed class ZoneEngine
     /// </summary>
     public void BeginLightFrame(float fade)
     {
+        SetLights(fade);
+        Lights.BeginFrame(1);
+    }
+
+    /// <summary>As <see cref="BeginLightFrame"/>, with the chunks' lights as they are on a tick of a composed shot (<see cref="WorldLights.BeginFrameAt"/>).</summary>
+    internal void BeginLightFrameAt(int tick)
+    {
+        SetLights(1);
+        Lights.BeginFrameAt(tick);
+    }
+
+    private void SetLights(float fade)
+    {
         var outdoor = Sky.Drawn;
         Lights.Fade = fade;
         Lights.Eye = Camera!.Position;
         Lights.Sun = outdoor;
         Lights.Moon = outdoor ? Sky.Moon : null;
-        Lights.BeginFrame(1);
     }
 
     /// <summary>

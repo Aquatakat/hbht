@@ -286,12 +286,13 @@ public partial class Game
 
     /// <summary>
     /// Plays a cinematic from the command line (<c>--cinematic 0</c>, or <c>--cinematic 0,5,300</c> to start at shot 5's
-    /// time 300, and <c>--cinematic 0,5,300,hold</c> to stand still there), as from the Theatre but without the menu after.
+    /// time 300, and <c>--cinematic 0,5,300,hold</c> to stand still there; a mod's by its ID), as from the Theatre but without the menu after.
     /// </summary>
     private void CinematicFromCommandLine(string arg)
     {
         var parts = arg.Split(',');
-        if (_plugins!.TryGet<CinematicRecord>(RecordId.Decimal(RecordTypes.Cinematic, int.Parse(parts[0], CultureInfo.InvariantCulture))) is not { } cinematic)
+        var id = parts[0].Contains(':', StringComparison.Ordinal) ? RecordId.Parse(parts[0]) : RecordId.Decimal(RecordTypes.Cinematic, int.Parse(parts[0], CultureInfo.InvariantCulture));
+        if (_plugins!.TryGet<CinematicRecord>(id) is not { } cinematic)
         {
             Say($"There's no cinematic {parts[0]}.");
             return;

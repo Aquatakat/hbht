@@ -204,7 +204,8 @@ public sealed class ImportTests(Na10Import fixture)
         Assert.All(cinematics.SelectMany(c => c.Shots), s => Assert.NotNull(set.TryGet<SequenceRecord>(s.Music!.Value)));
         Assert.DoesNotContain(cinematics.SelectMany(c => c.Shots), s => s.MusicGoesOn);
         Assert.Equal(["Gabrion's Search", "Shadow Self Merge", "Rooughah Naming", "Coronation of Alaron"], cinematics.Select(c => c.Name));
-        Assert.All(cinematics.SelectMany(c => c.Shots), s => Assert.NotNull(set.FindAsset(s.Scene, "glb")));
+        Assert.All(cinematics.SelectMany(c => c.Shots), s => Assert.NotNull(set.FindAsset(s.Scene!.Value, "glb")));
+        Assert.All(cinematics.SelectMany(c => c.Shots), s => Assert.Null(s.Shot));
         // The opening's door hinges are environment-mapped (Borg2 flag 0x1), and keep their texture for it.
         var glb = File.ReadAllBytes(set.FindAsset(RecordId.Hex(RecordTypes.Scene, 0x2218), "glb")!);
         using (var json = System.Text.Json.JsonDocument.Parse(glb.AsMemory(20, BitConverter.ToInt32(glb, 12))))

@@ -62,6 +62,21 @@ public sealed class Clouds
         }
     }
 
+    /// <summary>Puts the clouds where they are <paramref name="tick"/> ticks after they set off from where the sky has them first, whatever was shown before: a composed shot's.</summary>
+    internal void ShowAt(int tick)
+    {
+        if (tick < _shown || _shown < 0)
+        {
+            for (var i = 0; i < _at.Length; i++)
+                _at[i] = new Vector2(_sky.Clouds[i].X, _sky.Clouds[i].Z);
+            _shown = 0;
+        }
+        for (; _shown < tick; _shown++)
+            Step();
+    }
+
+    private int _shown = -1;
+
     /// <summary>Adds this frame's cloud sprites to <paramref name="sprites"/>, in the order they're drawn.</summary>
     /// <param name="look">The way the camera looks, normalised.</param>
     /// <param name="color">The sky's cloud colour (<see cref="SkyColors.Cloud"/>).</param>

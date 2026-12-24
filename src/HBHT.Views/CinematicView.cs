@@ -5,7 +5,7 @@ using Godot;
 namespace HBHT.Views;
 
 /// <summary>
-/// Draws a cinematic's shot: its scene in a world of its own, posed by its animation at the shot's time and seen through
+/// Draws a cinematic's baked shot: its scene in a world of its own, posed by its animation at the shot's time and seen through
 /// the scene's own camera with the shot's planes, lit by the scene's own lights as its animation turns them. Its
 /// billboards face the camera, and its scrolling textures move a step each picture, as each draw of a scene moves them.
 /// </summary>
@@ -48,7 +48,7 @@ public partial class CinematicView : SubViewportContainer
     public void Show(CinematicShot shot)
     {
         Clear();
-        if (_models.Instantiate(shot.Scene) is not { } scene)
+        if (shot is not { Scene: { } its, Animation: { } animation } || _models.Instantiate(its) is not { } scene)
             return;
         _scene = scene;
         // Godot's physics interpolation would blend each node's translation and rotation apart between ticks, which takes a
@@ -57,11 +57,11 @@ public partial class CinematicView : SubViewportContainer
         // stands on its ticks' poses, as the original's frames do, and only its camera is smoothed.
         scene.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         _viewport.AddChild(scene);
-        _lights = new OwnLights(scene, _models.Glb(shot.Scene)!.Extras);
-        _scrolling = _models.Scrolls.Attach(shot.Scene, scene);
-        _mirroring = MirroredMeshes.For(scene, _models.Glb(shot.Scene)!.Extras);
-        _skinned = SkinnedMeshes.For(scene, _models.Glb(shot.Scene)!.Extras);
-        _driven = _models.Glb(shot.Scene)!.Driven;
+        _lights = new OwnLights(scene, _models.Glb(its)!.Extras);
+        _scrolling = _models.Scrolls.Attach(its, scene);
+        _mirroring = MirroredMeshes.For(scene, _models.Glb(its)!.Extras);
+        _skinned = SkinnedMeshes.For(scene, _models.Glb(its)!.Extras);
+        _driven = _models.Glb(its)!.Driven;
         _facings = Billboards.Facings(scene);
         _camera = Nodes.FindAll<Camera3D>(scene).FirstOrDefault();
         if (_camera is not null)
@@ -71,7 +71,7 @@ public partial class CinematicView : SubViewportContainer
             _camera.MakeCurrent();
         }
         _player = Nodes.FindAll<AnimationPlayer>(scene).FirstOrDefault();
-        _animation = SceneNames.Animation(shot.Animation);
+        _animation = SceneNames.Animation(animation);
         if (_player is not null && _player.HasAnimation(_animation))
         {
             // Posed here by the shot's time, not Godot's clock.

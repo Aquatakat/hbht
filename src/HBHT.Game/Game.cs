@@ -61,6 +61,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     /// <summary>The texture of bodies' shadows (<c>BORG1_PlayerShadow</c>).</summary>
     private Texture2D? _shadowTexture;
     private SkyView? _sky;
+    private CanvasLayer? _skyBackdrop;
     private readonly FrameGate _textureFrame = new(Core.Cadence.TextureFrameTicks);
     private ObjectDistance _objectDistance = ObjectDistance.Original;
     private PluginSet? _plugins;
@@ -330,7 +331,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     {
         _sky = new SkyView(plugins, sky);
         AddChild(_sky);
-        AddChild(SkyBackdropView.Create(_sky));
+        AddChild(_skyBackdrop = SkyBackdropView.Create(_sky));
         AddChild(LensFlareView.Create(_sky));
         sky.SkyShows = SkyShows;
         _sky.Push();

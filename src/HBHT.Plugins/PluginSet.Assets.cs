@@ -171,7 +171,7 @@ public sealed partial class PluginSet
     // ---- Scenes and mods' animations -------------------------------------------------------------------------------------
 
     /// <summary>
-    /// A scene's file with the animations of mods' own that a record plays on it: an actor's state, a cinematic's shot or the title's (docs/formats/animation.md#a-mods-animations). Null where no plugin has
+    /// A scene's file with the animations of mods' own that a record plays on it: an actor's state, a cinematic's shot, a thing's in a composed shot or the title's (docs/formats/animation.md#a-mods-animations). Null where no plugin has
     /// the scene.
     /// </summary>
     /// <param name="and">One more to put in, for showing one that nothing plays yet.</param>
@@ -191,11 +191,11 @@ public sealed partial class PluginSet
         var clips = new Dictionary<RecordId, List<RecordId>>();
         if (!_modAssets.Keys.Any(k => k.Id.Type == RecordTypes.Animation))
             return clips;
-        foreach (var id in _sources.Keys.Where(i => i.Type is RecordTypes.Actor or RecordTypes.Cinematic or RecordTypes.Title))
+        foreach (var id in _sources.Keys.Where(i => i.Type is RecordTypes.Actor or RecordTypes.Cinematic or RecordTypes.Shot or RecordTypes.Title))
             Look(Peek(id), null);
         return clips;
 
-        // An actor names its scene once and an animation in each of its states; a shot and a fly-through name both.
+        // An actor names its scene once and an animation in each of its states; a shot and a fly-through name both, and a thing in a composed shot its model.
         void Look(System.Text.Json.Nodes.JsonNode? node, RecordId? scene)
         {
             if (node is System.Text.Json.Nodes.JsonArray list)
@@ -205,7 +205,7 @@ public sealed partial class PluginSet
             }
             else if (node is System.Text.Json.Nodes.JsonObject o)
             {
-                scene = IdIn(o, "scene") ?? scene;
+                scene = IdIn(o, "scene") ?? (IdIn(o, "model") is { Type: RecordTypes.Scene } model ? model : scene);
                 if (scene is { } of && IdIn(o, "animation") is { Type: RecordTypes.Animation } clip && clip.Namespace != RecordId.BaseNamespace)
                 {
                     if (!clips.TryGetValue(of, out var has))

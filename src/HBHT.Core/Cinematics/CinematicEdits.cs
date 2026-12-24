@@ -8,10 +8,11 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Cinematics;
 
-/// <summary>A shot that some cinematic has, to put in another.</summary>
-/// <param name="Name">What it's called: its cinematic's name and its number there, from 1.</param>
+/// <summary>A shot to put in a cinematic: one that some cinematic has, or a composed one that none plays yet.</summary>
+/// <param name="Cinematic">The cinematic that has it, and <paramref name="Shot"/> its place there; null for one that none has.</param>
+/// <param name="Name">What it's called: its cinematic's name and its number there, from 1, or a composed shot's own name.</param>
 /// <param name="Said">The first of its captions, or null for one that says nothing.</param>
-public sealed record CinematicSource(RecordId Cinematic, int Shot, string Name, string? Said, CinematicShot Record);
+public sealed record CinematicSource(RecordId? Cinematic, int Shot, string Name, string? Said, CinematicShot Record);
 
 /// <summary>When something on a timeline is to be: its shot, and its times by that shot's clock.</summary>
 /// <param name="Length">How long a caption is up, or how long a fade takes to come to its colour.</param>
@@ -27,6 +28,9 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
 {
     /// <summary>How long a new caption and a new fade are.</summary>
     public const int CaptionLength = 120, FadeLength = 60;
+
+    /// <summary>The least that a composed shot is long as it's first put in a cinematic.</summary>
+    public const int ShotLength = 300;
 
     private readonly RecordForm _form = new(session, cinematic);
 
@@ -72,22 +76,45 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
         return Read(copy);
     }
 
-    /// <summary>Every shot there is to use, the game's first, each scene with an animation once, whichever cinematics have it.</summary>
+    /// <summary>
+    /// Every shot there is to use, the game's first, each scene with an animation once, whichever cinematics have it, and each composed shot once, those that none has yet at the end.
+    /// </summary>
     public static IReadOnlyList<CinematicSource> Sources(PluginCatalog catalog)
     {
         var sources = new List<CinematicSource>();
-        var had = new HashSet<(RecordId, RecordId)>();
+        var had = new HashSet<(RecordId?, RecordId?, RecordId?)>();
         foreach (var id in catalog.Entries.Where(e => e.Id.Type == RecordTypes.Cinematic).Select(e => e.Id).OrderBy(id => id.Namespace == RecordId.BaseNamespace ? 0 : 1))
         {
             if (Read(catalog.Plugins.GetJson(id)) is not { } record)
                 continue;
             for (var i = 0; i < record.Shots.Count; i++)
             {
-                if (had.Add((record.Shots[i].Scene, record.Shots[i].Animation)))
+                if (had.Add((record.Shots[i].Scene, record.Shots[i].Animation, record.Shots[i].Shot)))
                     sources.Add(new CinematicSource(id, i, NameOf(catalog, id, i), record.Shots[i].Captions.FirstOrDefault()?.Text, record.Shots[i]));
             }
         }
+        foreach (var id in catalog.Entries.Where(e => e.Id.Type == RecordTypes.Shot).Select(e => e.Id))
+        {
+            if (had.Add((null, null, id)))
+                sources.Add(new CinematicSource(null, 0, RecordNames.Of(catalog, id), null, new CinematicShot(null, null, LengthFor(catalog.Plugins.GetJson(id)), null, 0, 0, [], [], Shot: id)));
+        }
         return sources;
+    }
+
+    /// <summary>How long a composed shot that nothing plays yet is to be: to its last key, and never less than <see cref="ShotLength"/>.</summary>
+    private static int LengthFor(JsonObject? shot)
+    {
+        var last = ShotLength;
+        Look(shot);
+        return last;
+
+        void Look(JsonNode? node)
+        {
+            foreach (var value in node is JsonObject o ? o.Select(f => f.Value) : node as JsonArray ?? [])
+                Look(value);
+            if (node?.GetValueKind() == JsonValueKind.Object && node["tick"] is JsonValue tick && tick.TryGetValue(out int at))
+                last = Math.Max(last, at);
+        }
     }
 
     private static string NameOf(PluginCatalog catalog, RecordId id, int shot) => string.Create(CultureInfo.InvariantCulture, $"Shot {shot + 1} of {RecordNames.Of(catalog, id)}");
@@ -132,10 +159,18 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
     /// <returns>Where it is.</returns>
     public int AddShot(int before, CinematicSource source)
     {
-        var json = session.Plugins.GetJson(source.Cinematic)?["shots"]?[source.Shot]?.DeepClone() as JsonObject ?? throw new ModEditException($"There's no {source.Name}.");
-        SetMusic(json, Heard((JsonArray)session.Plugins.GetJson(source.Cinematic)!["shots"]!, source.Shot));
-        json.Remove("captions");
-        json.Remove("fades");
+        JsonObject json;
+        if (source.Cinematic is { } from)
+        {
+            json = session.Plugins.GetJson(from)?["shots"]?[source.Shot]?.DeepClone() as JsonObject ?? throw new ModEditException($"There's no {source.Name}.");
+            SetMusic(json, Heard((JsonArray)session.Plugins.GetJson(from)!["shots"]!, source.Shot));
+            json.Remove("captions");
+            json.Remove("fades");
+        }
+        else
+        {
+            json = new JsonObject { ["shot"] = source.Record.Shot!.Value.ToString(), ["length"] = source.Record.Length };
+        }
         var at = 0;
         Edit($"Add {source.Name}, to {Name}", r => PutIn(Shots(r), at = Math.Clamp(before, 0, Shots(r).Count), json));
         return at;

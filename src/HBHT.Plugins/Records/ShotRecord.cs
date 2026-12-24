@@ -1,0 +1,142 @@
+using System.Numerics;
+using System.Text.Json.Serialization;
+
+namespace HBHT.Plugins.Records;
+
+/// <summary>
+/// A shot made of the game's own places and people, which a cinematic plays in place of a baked scene (<see cref="CinematicShot.Shot"/>, docs/systems/cinematics.md#composed-shots): where it is, who's in it and
+/// what they do, and what the camera sees of that, each by the tick. The port's own; the base game has none. How long it lasts, its music, its captions and its fades are the cinematic's.
+/// </summary>
+/// <remarks>
+/// Every tick is from the shot's start, on the clock its captions and fades go by. One before 0 is before the shot has begun, for someone who's already on the move in its first picture.
+/// </remarks>
+/// <param name="Label">What the tools call it.</param>
+/// <param name="Place">Where it is, at what time and in what weather.</param>
+/// <param name="Cast">Everyone and everything that's put in the place for it.</param>
+/// <param name="Camera">What it's seen through.</param>
+/// <param name="Supposes">
+/// What it has flags be, set (true) or clear (false), over the game's own: a cinematic is seen again long after the story has moved on, when what it shows may have gone. Nothing in the game changes.
+/// </param>
+public sealed record ShotRecord(
+    RecordId Id,
+    ShotPlace Place,
+    [property: KeyedList(nameof(ShotMember.Key))] IReadOnlyList<ShotMember> Cast,
+    ShotCamera Camera,
+    [property: RefersTo(RecordTypes.Flag)] IReadOnlyDictionary<RecordId, bool>? Supposes = null,
+    string? Label = null);
+
+/// <summary>Where a shot is: a chunk of the map with those around it, or a scene by itself.</summary>
+/// <param name="Chunk">The chunk. Every place in the shot is in its coordinates, as its map objects' are.</param>
+/// <param name="Scene">The scene, in place of a chunk. It has no sky, so no hour or weather, and no ground: everyone stands at the height they're put.</param>
+/// <param name="Hour">The time of day, from 0 to 24, which stands still. Noon where it's left out.</param>
+/// <param name="Weather">What the sky and the fog are. Clear where it's left out. What falls isn't drawn.</param>
+public sealed record ShotPlace(
+    [property: RefersTo(RecordTypes.Chunk)] RecordId? Chunk = null,
+    [property: RefersTo(RecordTypes.Scene)] RecordId? Scene = null,
+    float? Hour = null,
+    ShotWeather? Weather = null);
+
+/// <summary>A shot's weather, by its sky and its fog.</summary>
+public enum ShotWeather
+{
+    /// <summary>The place's own sky, with no fog.</summary>
+    Clear,
+
+    /// <summary>The place's own sky, in thick fog.</summary>
+    Fog,
+
+    /// <summary>The sky it rains from, with a little fog.</summary>
+    Rain,
+
+    /// <summary>The sky it snows from, which is the rain's, with a little fog.</summary>
+    Snow,
+}
+
+/// <summary>Someone or something in a shot.</summary>
+/// <param name="Key">What the shot calls them, which the camera aims at them by: <c>oriana</c>.</param>
+/// <param name="Entity">Who it is, or a place in the party (<c>hbht:who/companion/1</c>), who isn't there where no one has it.</param>
+/// <param name="Model">The actor or the scene it is, for something that's no entity's, such as a sail.</param>
+/// <param name="Scale">How many times its own size it is, where it isn't that.</param>
+/// <param name="Flies">
+/// They go through the air, at the height they're put, and not on the ground under it. Something with a <paramref name="Model"/> is always where it's put.
+/// </param>
+/// <param name="Path">Where they are and which way they face, by the tick.</param>
+/// <param name="Cues">The animations they play, by the tick each starts. Between them they stand, and walk or run as their path takes them somewhere.</param>
+/// <param name="Holds">What's in their hand, by the tick they take it up.</param>
+public sealed record ShotMember(
+    [property: JsonPropertyOrder(-1)] string Key,
+    [property: KeyedList(nameof(ShotPathKey.Tick))] IReadOnlyList<ShotPathKey> Path,
+    [property: RefersTo(RecordTypes.Entity, RecordTypes.Who), JsonPropertyOrder(-1)] RecordId? Entity = null,
+    [property: RefersTo(RecordTypes.Actor, RecordTypes.Scene), JsonPropertyOrder(-1)] RecordId? Model = null,
+    float? Scale = null,
+    bool Flies = false,
+    [property: KeyedList(nameof(ShotCue.Tick))] IReadOnlyList<ShotCue>? Cues = null,
+    [property: KeyedList(nameof(ShotHold.Tick))] IReadOnlyList<ShotHold>? Holds = null);
+
+/// <summary>
+/// Where someone is on a tick, or which way they face, or both: what it leaves out goes on as the keys about it have it. On foot they go from one place to the next in a straight line at a steady pace, facing the way
+/// they go; what flies, or is a thing, goes smoothly through its places.
+/// </summary>
+/// <param name="Tick">The tick they're there.</param>
+/// <param name="Position">Where: across, the height and along, as a map object's. On foot it's the ground nearest that height.</param>
+/// <param name="Facing">
+/// The way they face, across the ground, as a reference point's. Someone on foot faces the way they walk, turns to this once they're there, and turns from one to the next while they stand.
+/// </param>
+/// <param name="Cut">They're there at once on this tick, and were where they were until then, as for a cut of the camera's.</param>
+/// <param name="Steady">What flies, or is a thing, comes to this from the key before at a steady speed and in a straight line.</param>
+public sealed record ShotPathKey(int Tick, Vector3? Position = null, Vector3? Facing = null, bool Cut = false, bool Steady = false);
+
+/// <summary>An animation that someone plays, over their standing or walking.</summary>
+/// <param name="Tick">The tick it starts.</param>
+/// <param name="Request">For an entity or an actor, the request that its actor is asked for, as <c>actor.animate</c> asks. Idle has them stand again.</param>
+/// <param name="Animation">For a scene, the animation that's played on it.</param>
+/// <param name="Mode">What comes once it has played.</param>
+public sealed record ShotCue(
+    int Tick,
+    [property: RefersTo(RecordTypes.Request)] RecordId? Request = null,
+    [property: RefersTo(RecordTypes.Animation)] RecordId? Animation = null,
+    ShotCueMode Mode = ShotCueMode.Once);
+
+/// <summary>What becomes of an animation in a shot once it has played.</summary>
+public enum ShotCueMode
+{
+    /// <summary>They stand again, or walk on.</summary>
+    Once,
+
+    /// <summary>It's played over and over, until the next.</summary>
+    Repeated,
+
+    /// <summary>They stay as it left them, until the next: fallen, or with a hand held out.</summary>
+    Held,
+}
+
+/// <summary>What someone has in their hand from a tick on.</summary>
+/// <param name="Tick">The tick they take it up.</param>
+/// <param name="Item">The item whose model it is, or none to put away what they had.</param>
+public sealed record ShotHold(int Tick, [property: RefersTo(RecordTypes.Item)] RecordId? Item = null);
+
+/// <summary>What a shot is seen through.</summary>
+/// <param name="Path">Where the camera is, what it's aimed at and how it's turned, by the tick.</param>
+public sealed record ShotCamera([property: KeyedList(nameof(ShotCameraKey.Tick))] IReadOnlyList<ShotCameraKey> Path);
+
+/// <summary>
+/// What the camera comes to by a tick. What a key leaves out goes on between the keys about it that say it, so the camera can be turned at one pace and moved at another. It goes smoothly through its keys, setting off and
+/// coming to rest gently.
+/// </summary>
+/// <param name="Tick">The tick it has come to it.</param>
+/// <param name="Position">Where the camera is.</param>
+/// <param name="Aim">The spot it's aimed at.</param>
+/// <param name="AimAt">Whom of the cast it's aimed at, in place of a spot, by their key: at their eyes, wherever they go, or for a thing, at where it's put. A key that's aimed at someone who isn't there is passed over.</param>
+/// <param name="Fov">How much it sees from top to bottom, in degrees. Where no key says, it's 45, as everywhere in the game.</param>
+/// <param name="Roll">How far it's leant over to its right, in degrees.</param>
+/// <param name="Cut">It's there at once on this tick, and stays as it was until then.</param>
+/// <param name="Steady">It comes to this from the key before at a steady speed, in a straight line.</param>
+public sealed record ShotCameraKey(
+    int Tick,
+    Vector3? Position = null,
+    Vector3? Aim = null,
+    string? AimAt = null,
+    float? Fov = null,
+    float? Roll = null,
+    bool Cut = false,
+    bool Steady = false);

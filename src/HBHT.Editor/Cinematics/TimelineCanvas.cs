@@ -66,7 +66,7 @@ public sealed partial class TimelineCanvas : Control
     public bool Snaps { get; set; } = true;
 
     /// <summary>A shot's picture, or null while there's none.</summary>
-    public Func<RecordId, Texture2D?> PictureOf { get; set; } = _ => null;
+    public Func<CinematicShot, Texture2D?> PictureOf { get; set; } = _ => null;
 
     /// <summary>What to call a shot under its number, by its place.</summary>
     public Func<int, string> SaysOf { get; set; } = _ => "";
@@ -320,7 +320,7 @@ public sealed partial class TimelineCanvas : Control
         var from = CinematicTimeline.Clock(bar.First);
         return PickList.Wrapped(pick.Lane switch
         {
-            CinematicLane.Shots => $"Shot {pick.Shot + 1}, {CinematicTimeline.Seconds(shot.Length)} from {from}\n{SaysOf(pick.Shot)}\n{shot.Scene}\nDrag it to another place among the shots.",
+            CinematicLane.Shots => $"Shot {pick.Shot + 1}, {CinematicTimeline.Seconds(shot.Length)} from {from}\n{SaysOf(pick.Shot)}\n{shot.Shot ?? shot.Scene}\nDrag it to another place among the shots.",
             CinematicLane.Captions => $"“{shot.Captions[pick.At].Text.Trim()}”\n{CinematicTimeline.Seconds(shot.Captions[pick.At].End - shot.Captions[pick.At].Start)} from {from}{wrong}",
             CinematicLane.Fades => $"{NameOf(shot.Fades[pick.At].Color)}, over {CinematicTimeline.Seconds(shot.Fades[pick.At].Length)} from {from}{wrong}",
             CinematicLane.Music when shot.Music is { } music => $"{MusicOf(music)}\nFrom shot {pick.Shot + 1}, {CinematicTimeline.Seconds(bar.End - bar.First)} from {from}. Double-click to pick another.",
@@ -416,7 +416,7 @@ public sealed partial class TimelineCanvas : Control
         var isOver = false;
         var left = Math.Clamp(-at.Position.X, 0, Math.Max(0, at.Size.X - 150));
         var room = at.Size.X - left;
-        if (PictureOf(its.Scene) is { } picture)
+        if (PictureOf(its) is { } picture)
         {
             var side = Math.Min(at.Size.Y, room);
             DrawTextureRectRegion(picture, new Rect2(at.Position.X + left, at.Position.Y, side, at.Size.Y), new Rect2(0, 0, picture.GetWidth() * side / at.Size.Y, picture.GetHeight()), isHeld ? new Color(1, 1, 1, 0.5f) : Colors.White);

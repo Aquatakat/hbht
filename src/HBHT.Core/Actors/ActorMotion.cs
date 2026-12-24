@@ -30,6 +30,9 @@ public sealed class ActorMotion : IActorMotion
     /// <summary>The state and clock the views last posed its scene at: the last a moving animation played, as a still one leaves it be.</summary>
     private (int State, int Clock)? _posed;
 
+    /// <summary>What the views are to pose its scene at for it to be as it stands, whatever they last posed it at, or null where nothing has moved it yet.</summary>
+    internal (int State, int Clock)? Pose => _posed;
+
     /// <param name="rolls">The stream its branches roll on (<see cref="ActorStateMachine"/>).</param>
     /// <param name="skeleton">Its scene's transforms, which its locators are posed by (<see cref="Locator"/>); none for no locators.</param>
     public ActorMotion(ActorRecord actor, ActorClips clips, IRandom rolls, SceneSkeleton? skeleton = null)

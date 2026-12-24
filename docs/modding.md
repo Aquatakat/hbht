@@ -311,6 +311,49 @@ Make a cinematic with New…, or open one of the game's. It opens on its **Timel
 
 What's in red never shows, as it's set to start after its shot has ended: drag it back over the shot. Ctrl+Z takes back any of it. [The timeline](systems/editor.md#a-cinematics-timeline) has every key. Play one from a trigger or a script with the `cinematic.play` op.
 
+## A shot of your own
+
+A cinematic's shot can be one you compose, of the game's own places and people. It's a record of its own, a `shot`, and the cinematic says when it's on and for how long, with its music, captions and fades as for any other:
+
+```jsonc
+// records/farewell.json. The shot starts at tick 0, and 60 ticks are a second.
+[
+  { "id": "gate:flag/seen", "label": "Seen the farewell" },
+  { "id": "gate:cinematic/farewell", "name": "The farewell", "done": "gate:flag/seen", "shots": [
+    { "shot": "gate:shot/farewell", "length": 420, "captions": [ { "start": 240, "end": 400, "text": "You'll want a coat, {player}." } ] } ] },
+  { "id": "gate:shot/farewell",
+    "place": { "chunk": "aidyn:chunk/0/I08", "hour": 7, "weather": "Fog" },
+    // What the shot needs to be so, whatever has happened in the game.
+    "supposes": { "gate:flag/seen": false },
+    "cast": [
+      // She comes along the road in three seconds, and turns to him. The height is only to say which floor: she's put on it.
+      { "key": "brenna", "entity": "aidyn:entity/0x0243",
+        "path": [
+          { "tick": 0, "position": [22.6, -20, 78.6] },
+          { "tick": 180, "position": [17.4, -20, 77], "facing": [-1, 0, 0] } ],
+        "cues": [ { "tick": 240, "request": "aidyn:request/4", "mode": "Repeated" } ] },
+      { "key": "leader", "entity": "hbht:who/leader", "path": [ { "tick": 0, "position": [15.8, -20, 77], "facing": [1, 0, 0] } ] },
+      // Only there with a second companion in the party.
+      { "key": "friend", "entity": "hbht:who/companion/2", "path": [ { "tick": 0, "position": [15.2, -20, 78.4], "facing": [1, 0, 0] } ] } ],
+    "camera": { "path": [
+      { "tick": 0, "position": [14, -18.2, 74], "aimAt": "brenna" },
+      { "tick": 180, "position": [16, -18.8, 74], "aimAt": "brenna" },
+      // Straight to him, nearer and closer in.
+      { "tick": 300, "position": [17.8, -19, 76.2], "aimAt": "leader", "fov": 30, "cut": true } ] } }
+]
+```
+
+- **A key says what's so by its tick,** and what it leaves out goes on between the keys that say it. So the camera can move by some keys and zoom by others, and another mod can change one key of yours.
+- **Places are in the chunk's own coordinates,** as its map objects' are: the map shows them as you point at it.
+- **Walking.** From one position to the next they walk, or run if that's nearer the speed, and their feet keep to the ground. At their own pace nobody's steps are hurried: Alaron walks 1.4 a second and runs 4.2, and Brenna 1.9 and 5.5. `"flies": true` has someone go through the air.
+- **`model`** in place of `entity` puts in a thing: an actor, or a scene, whose cues name one of its animations with `animation`.
+- **`mode`** is what comes after an animation: `Once` has them stand again, `Repeated` goes on till the next cue and `Held` leaves them as it ended.
+- **`holds`** puts an item in their hand: `[ { "tick": 60, "item": "aidyn:item/0x0710" } ]`, and with no `item` puts it away.
+- **The camera** moves gently from key to key. `steady` has it come to one at one speed, `cut` has it there at once, and `roll` leans it. One aimed at someone who isn't in the party is passed over.
+- **A tick before 0** is before the shot starts, for someone who's walking already in its first picture.
+
+The shot plays the same each time, and nothing in the game changes but the cinematic's `done` flag. `mod check` says what's wrong with one, such as a key past its end. It plays on the cinematic's timeline in the editor, where it's cut among the others, and what's in it is changed in its form. No rain or snow falls in one yet, no fires burn and there are no sounds but the music. [Cinematics](systems/cinematics.md#composed-shots) has the whole of it.
+
 ## Music across a cinematic's shots
 
 A cinematic is a list of `shots`, and each starts its own `music`, which stops at the cut. To have one piece play on over several, name it on the first of them and give the rest `musicGoesOn` in place of `music`:

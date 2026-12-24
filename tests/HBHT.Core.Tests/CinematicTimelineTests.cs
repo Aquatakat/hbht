@@ -287,7 +287,7 @@ public sealed class CinematicTimelineTests : IDisposable
     {
         var s = Session();
         var edits = new CinematicEdits(s, Old);
-        List<string> Scenes() => [.. Read(s, Old).Shots.Select(x => x.Scene.Key[^1..])];
+        List<string> Scenes() => [.. Read(s, Old).Shots.Select(x => x.Scene!.Value.Key[^1..])];
 
         IsOneStep(s, () => Assert.Equal(1, edits.MoveShot(0, 2)));
         Assert.Equal(["3", "1", "5"], Scenes());

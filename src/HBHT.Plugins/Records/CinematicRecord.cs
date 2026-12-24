@@ -19,32 +19,37 @@ public sealed record CinematicRecord(RecordId Id, string? Name, IReadOnlyList<Ci
     public const float ConsoleAspect = 4f / 3;
 }
 
-/// <summary>A cinematic's shot. Its times are in ticks from the shot's start.</summary>
-/// <param name="Scene">The scene the animation drives, whose camera the shot is seen through.</param>
-/// <param name="Animation">The Borg6 that animates the shot.</param>
+/// <summary>
+/// A cinematic's shot. Its times are in ticks from the shot's start. It's either baked, one of the original's: a scene and the animation that drives all of it, camera and all; or composed of the game's own places and
+/// people, a <see cref="ShotRecord"/>, which is the port's.
+/// </summary>
+/// <param name="Scene">The scene the animation drives, whose camera the shot is seen through. A baked shot's.</param>
+/// <param name="Animation">The Borg6 that animates the shot. A baked shot's.</param>
 /// <param name="Length">How long the shot lasts.</param>
 /// <param name="Music">The sequence that starts with the shot and plays through it, or null for none of its own.</param>
 /// <param name="Near">
-/// The camera's near plane, which the table sets for the shot in place of its scene's Borg3 camera's (0.1, 0.01 or
+/// The camera's near plane, a baked shot's, which the table sets for the shot in place of its scene's Borg3 camera's (0.1, 0.01 or
 /// 0.25).
 /// </param>
-/// <param name="Far">The camera's far plane, in place of the Borg3's (1000 or 25).</param>
+/// <param name="Far">The camera's far plane, a baked shot's, in place of the Borg3's (1000 or 25).</param>
 /// <param name="Captions">What's said, shown in the caption box at the foot of the screen.</param>
 /// <param name="Fades">The screen fading to a colour and back.</param>
 /// <param name="MusicGoesOn">
 /// Whether the music of the shot before plays on through the cut into this one, with no break. Only a shot after the first, with no
 /// music of its own, has this. The port's own: each of the original's shots starts its music.
 /// </param>
+/// <param name="Shot">What's shown, for a composed shot, in place of a scene, an animation and planes.</param>
 public sealed record CinematicShot(
-    [property: RefersTo(RecordTypes.Scene)] RecordId Scene,
-    [property: RefersTo(RecordTypes.Animation)] RecordId Animation,
+    [property: RefersTo(RecordTypes.Scene)] RecordId? Scene,
+    [property: RefersTo(RecordTypes.Animation)] RecordId? Animation,
     int Length,
     [property: RefersTo(RecordTypes.Sequence)] RecordId? Music,
     float Near,
     float Far,
     IReadOnlyList<CinematicCaption> Captions,
     IReadOnlyList<CinematicFade> Fades,
-    bool MusicGoesOn = false);
+    bool MusicGoesOn = false,
+    [property: RefersTo(RecordTypes.Shot)] RecordId? Shot = null);
 
 /// <summary>A caption: a line shown from <paramref name="Start"/> until <paramref name="End"/>.</summary>
 /// <param name="Start">The tick of the shot it appears.</param>
