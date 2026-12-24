@@ -254,6 +254,9 @@ public sealed class CinematicLanes
         _ => MusicHigh,
     };
 
+    /// <summary>Where the middle of a key's mark is, on a tick of the timeline: in the middle of that, once it's wide enough to tell, and where all of the first of them can be seen.</summary>
+    public float KeyX(int tick) => X(tick) + (float)Math.Min(Zoom / 2, 4) is var x && tick == 0 && Scroll <= 0 ? Math.Max(x, KeyWide / 2) : x;
+
     /// <summary>Where a bar is: its left, top, width and height.</summary>
     public (float X, float Y, float Width, float Height) PlaceOf(CinematicBar bar)
     {
@@ -261,7 +264,7 @@ public sealed class CinematicLanes
         var lane = bar.Pick.Lane;
         // A key is a moment, so its mark is about it.
         if (lane == CinematicLane.Camera)
-            return (x + (float)Math.Min(Zoom / 2, 4) - KeyWide / 2, TopOf(lane), KeyWide, KeysHigh);
+            return (KeyX(bar.First) - KeyWide / 2, TopOf(lane), KeyWide, KeysHigh);
         return (x, TopOf(lane) + bar.Row * RowHigh, Math.Max(end - x, 2), lane is CinematicLane.Captions or CinematicLane.Fades ? RowHigh - 2 : HeightOf(lane));
     }
 

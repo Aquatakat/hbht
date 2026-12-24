@@ -86,6 +86,12 @@ public partial class CinematicScreen : Control
     /// <summary>The composed shots it has been asked to make ready.</summary>
     public ComposedShots Shots => _shots;
 
+    /// <summary>The composed shot that's on, or null for a baked one or none.</summary>
+    public ComposedView? Composed => _composed;
+
+    /// <summary>What a composed shot that's on is seen through in place of its own camera, as while that's being set, or null for its own.</summary>
+    public ShotView? Through { get; set; }
+
     /// <summary>Shows a shot, from its first tick, or none.</summary>
     public void Show(CinematicShot? shot)
     {
@@ -187,7 +193,7 @@ public partial class CinematicScreen : Control
         if (_composed is not null)
         {
             Match(_composed.Viewport);
-            _composed.Pose(time - 1);
+            _composed.Pose(time - 1, Through);
         }
         else
             _view.Pose(time);

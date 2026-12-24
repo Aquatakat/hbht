@@ -96,6 +96,16 @@ public sealed class ShotKeys
         return moved;
     }
 
+    /// <summary>Where a key goes that's moved on by so many ticks, or back for less than nothing: past any that are in its way, and no further than the shot's pictures.</summary>
+    public int Nudged(int tick, int by)
+    {
+        var to = Free(tick + by, tick);
+        // Beside one that's in its way it's no further on, so on past that.
+        for (var more = tick + by + Math.Sign(by); Math.Sign(to - tick) != Math.Sign(by) && more >= 1 && more <= Last; more += Math.Sign(by))
+            to = Free(more, tick);
+        return Math.Sign(to - tick) == Math.Sign(by) || tick > Last || tick < 1 ? to : tick;
+    }
+
     public static ShotKeyWay WayOf(ShotCameraKey key) => key.Cut ? ShotKeyWay.Cut : key.Steady ? ShotKeyWay.Steady : ShotKeyWay.Eased;
 
     /// <summary>What a key says, in words: "place, aimed at Oriana, lens 30°".</summary>

@@ -269,6 +269,9 @@ public partial class Workspace : MarginContainer
     /// <summary>Whether a cut-scene is in sight on a chunk, with its marks.</summary>
     public bool IsStageInSight(RecordId chunk) => _views.Values.Any(v => v.IsInSight && v.Page is GraphPage { Script.Stage: { IsStaged: true } stage } && stage.On == chunk);
 
+    /// <summary>Whether a cinematic is in sight, on its timeline, that plays a composed shot.</summary>
+    public bool IsShotInSight(RecordId shot) => _views.Values.Any(v => v.IsInSight && v.Page is TimelinePage { View: { } timeline } && timeline.Plays(shot));
+
     private static RecordId PlaceOf(RecordId id) => id.Type == RecordTypes.MapObject ? ChunkRecord.ChunkOf(id) : id;
 
     /// <summary>Completes once every tab in sight has shown what it's to.</summary>

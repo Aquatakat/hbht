@@ -78,13 +78,15 @@ public static class ShotOpening
         var right = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY));
         var up = Vector3.Cross(right, ahead);
         var score = 0f;
+        // Under the sky it's the sky that's wanted over the ground, rather than a cliff or the back of a house.
+        var isOut = !Hits(world, eye, Vector3.UnitY, 200, out _);
         for (var i = 0; i < Wide * High; i++)
         {
             var (x, y) = ((i % Wide / (Wide - 1f) - 0.5f) * 1.05f, (0.5f - i / Wide / (High - 1f)) * 0.8f);
             if (Hits(world, eye, Vector3.Normalize(ahead + right * x + up * y), 60, out var far))
-                score += far < 1.2f ? -2 : far < 2.5f ? 0.2f : far < 25 ? 1 : 0.6f;
+                score += far < 1.2f ? -2 : far < 2.5f ? 0.2f : isOut && y > 0 && far < 15 ? -0.3f : far < 25 ? 1 : 0.6f;
             else
-                score += y > 0 ? 0.4f : -1.5f;
+                score += y > 0 ? isOut ? 0.8f : 0.4f : -1.5f;
         }
         return score;
     }

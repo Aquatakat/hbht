@@ -81,13 +81,20 @@ public partial class ShotWorld : Node3D
 
     public ShotWorld() => Play = null!;
 
-    public ShotPlay Play { get; }
+    public ShotPlay Play { get; private set; }
+
+    /// <summary>Whether anything in it is flat and turned to whoever looks, as many trees are.</summary>
+    public bool HasFlat => _facings.Count > 0;
+
+    /// <summary>Goes on with another camera, everything else staying as it is.</summary>
+    public void SetCamera(ShotCamera camera) => Play = Play.WithCamera(camera);
 
     /// <summary>Has everything as it is on a tick, and says what the camera sees.</summary>
+    /// <param name="through">What it's seen through in place of the shot's camera, or null for that.</param>
     /// <param name="jumps">Whether it isn't gone on to from the tick before, so that nothing is to be smoothed on the way.</param>
-    public ShotView Show(int tick, bool jumps)
+    public ShotView Show(int tick, bool jumps, ShotView? through = null)
     {
-        var view = Play.Show(tick);
+        var view = Play.Show(tick, through);
         var since = Math.Max(0, tick);
         var draws = since / Cadence.TextureFrameTicks;
         foreach (var scene in _scrolling)

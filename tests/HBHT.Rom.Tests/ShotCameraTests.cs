@@ -217,6 +217,9 @@ public sealed class ShotCameraTests(Na10Import fixture)
         var right = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY));
         var off = Enumerable.Range(-2, 5).Select(i => play.Stage.HitFrom(seen.Eye, Vector3.Normalize(ahead + right * 0.2f * i - Vector3.UnitY * 0.15f))).ToList();
         Assert.True(off.Count(f => f is > 1 and < 60) >= 4, $"{view}: {string.Join(" ", off)}");
+        // Under the sky there's some of it to see, and no cliff in the way.
+        if (play.Stage.HitFrom(seen.Eye, Vector3.UnitY) is null)
+            Assert.Contains(Enumerable.Range(-2, 5), i => play.Stage.HitFrom(seen.Eye, Vector3.Normalize(ahead + right * 0.2f * i + Vector3.UnitY * 0.4f)) is null or > 15);
         // Someone could stand there.
         Assert.InRange(play.Stage.HitFrom(seen.Eye, -Vector3.UnitY) ?? 0, 1, 3);
     }

@@ -1,5 +1,6 @@
 using HBHT.Core.Cinematics;
 using HBHT.Plugins;
+using HBHT.Plugins.Records;
 using Godot;
 
 namespace HBHT.Views;
@@ -52,6 +53,25 @@ public partial class ComposedView : SubViewportContainer
 
     public SubViewport Viewport => _viewport;
 
+    /// <summary>The camera it's seen by.</summary>
+    public Camera3D Camera => _camera;
+
+    /// <summary>The shot's place and cast.</summary>
+    public ShotWorld World => _world;
+
+    /// <summary>Whom what's flat in it is turned to in place of its own camera, as when it's looked on from outside; null for its own.</summary>
+    public Camera3D? Onlooker { get; set; }
+
+    /// <summary>Goes on with another camera, from the next tick that's shown, with nothing made again. The one it has already does nothing.</summary>
+    public void SetCamera(ShotCamera camera)
+    {
+        if (Play.Shot.Camera != camera)
+            _world.SetCamera(camera);
+    }
+
+    /// <summary>Turns what's flat to whoever looks now.</summary>
+    public void Face() => _world.Face((Onlooker ?? _camera).GetGlobalTransformInterpolated().Origin);
+
     /// <summary>What isn't seen sets no sky for what is, and does nothing.</summary>
     private void Rest()
     {
@@ -79,11 +99,12 @@ public partial class ComposedView : SubViewportContainer
     }
 
     /// <summary>Shows a tick of the shot, any after any other.</summary>
-    public void Pose(int tick)
+    /// <param name="through">What it's seen through in place of the shot's camera, as while that's being set, or null for that.</param>
+    public void Pose(int tick, ShotView? through = null)
     {
         var jumps = _tick != tick - 1 || Play.CutsAt(tick);
         _tick = tick;
-        var view = _world.Show(tick, jumps);
+        var view = _world.Show(tick, jumps, through);
         var (eye, way) = (view.Eye.ToGodot(), (view.Aim - view.Eye).ToGodot().Normalized());
         // Looking straight up or down, north is up.
         var basis = Basis.LookingAt(way, Mathf.Abs(way.Y) > 0.9999f ? Vector3.Forward : Vector3.Up);
@@ -91,8 +112,9 @@ public partial class ComposedView : SubViewportContainer
         _camera.Fov = Math.Clamp(view.Fov, 1, 179);
         if (jumps)
             _camera.ResetPhysicsInterpolation();
-        _world.Face(eye);
+        if (Onlooker is null)
+            _world.Face(eye);
     }
 
-    public override void _Process(double delta) => _world.Face(_camera.GetGlobalTransformInterpolated().Origin);
+    public override void _Process(double delta) => Face();
 }

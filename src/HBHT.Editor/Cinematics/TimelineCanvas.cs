@@ -16,7 +16,7 @@ public sealed partial class TimelineCanvas : Control
     private const int Small = 12;
 
     private static readonly Color Back = new(0.15f, 0.155f, 0.17f), Lane = new(0.215f, 0.22f, 0.24f), Edge = new(1, 1, 1, 0.16f), Words = new(1, 1, 1, 0.85f), Dim = new(1, 1, 1, 0.5f), Chosen = new(0.55f, 0.76f, 1),
-        Shot = new(0.27f, 0.31f, 0.38f), Caption = new(0.29f, 0.42f, 0.36f), Music = new(0.38f, 0.31f, 0.46f), Wrong = new(1, 0.45f, 0.4f), Short = new(1, 0.75f, 0.35f), Head = new(1, 0.83f, 0.35f), Guide = new(0.45f, 0.95f, 1);
+        Shot = new(0.27f, 0.31f, 0.38f), Caption = new(0.29f, 0.42f, 0.36f), Music = new(0.38f, 0.31f, 0.46f), Camera = new(0.85f, 0.7f, 0.35f), Wrong = new(1, 0.45f, 0.4f), Short = new(1, 0.75f, 0.35f), Head = new(1, 0.83f, 0.35f), Guide = new(0.45f, 0.95f, 1);
 
     private readonly Over _over;
     private Vector2 _pressedAt;
@@ -74,6 +74,9 @@ public sealed partial class TimelineCanvas : Control
     /// <summary>What to call a piece of music.</summary>
     public Func<RecordId, string> MusicOf { get; set; } = id => id.ShortName;
 
+    /// <summary>What one of a shot's cast is called, by their key.</summary>
+    public Func<string, string> CastOf { get; set; } = key => key;
+
     /// <summary>Whether what's there can be changed; where not, that's said, and nothing's dragged.</summary>
     public Func<bool> CanChange { get; set; } = () => true;
 
@@ -108,9 +111,10 @@ public sealed partial class TimelineCanvas : Control
     public bool IsDragging => _drag is not null || _isScrubbing;
 
     /// <summary>Shows a cinematic as it is, or as it would be with what's dragged let go.</summary>
-    public void Show(CinematicTimeline timeline, CinematicPick? here)
+    /// <param name="camera">The keys of the composed shot whose camera has the lane, or null for none.</param>
+    public void Show(CinematicTimeline timeline, CinematicPick? here, ShotKeys? camera = null)
     {
-        Lanes.Show(timeline);
+        Lanes.Show(timeline, camera);
         Here = here;
         CustomMinimumSize = new Vector2(120, Lanes.Height);
         Moved();
@@ -321,12 +325,17 @@ public sealed partial class TimelineCanvas : Control
         return PickList.Wrapped(pick.Lane switch
         {
             CinematicLane.Shots => $"Shot {pick.Shot + 1}, {CinematicTimeline.Seconds(shot.Length)} from {from}\n{SaysOf(pick.Shot)}\n{shot.Shot ?? shot.Scene}\nDrag it to another place among the shots.",
+            CinematicLane.Camera when Lanes.Camera is { } camera && camera.At(pick.At) is { } mark =>
+                $"The camera at {CinematicTimeline.Seconds(pick.At)}: {ShotKeys.Says(mark.Key, CastOf)}\n{SaysWay(mark)}{(camera.Why(pick.At, CastOf) is { } why ? $"\n{why}" : "")}\nDrag it to another time. A double-click goes to it.",
             CinematicLane.Captions => $"“{shot.Captions[pick.At].Text.Trim()}”\n{CinematicTimeline.Seconds(shot.Captions[pick.At].End - shot.Captions[pick.At].Start)} from {from}{wrong}",
             CinematicLane.Fades => $"{NameOf(shot.Fades[pick.At].Color)}, over {CinematicTimeline.Seconds(shot.Fades[pick.At].Length)} from {from}{wrong}",
             CinematicLane.Music when shot.Music is { } music => $"{MusicOf(music)}\nFrom shot {pick.Shot + 1}, {CinematicTimeline.Seconds(bar.End - bar.First)} from {from}. Double-click to pick another.",
             _ => "",
         });
     }
+
+    /// <summary>How the camera comes to a key, in words.</summary>
+    public static string SaysWay(ShotKeyMark mark) => mark.IsFirst ? "It's there from the start." : mark.Way switch { ShotKeyWay.Cut => "It cuts to it.", ShotKeyWay.Steady => "It comes to it at a steady speed.", _ => "It comes to it gently." };
 
     /// <summary>What a fade does, by its colour.</summary>
     public static string NameOf(CinematicFadeColor color) => color switch
@@ -356,13 +365,13 @@ public sealed partial class TimelineCanvas : Control
         {
             var (x, y, width, height) = Lanes.PlaceOf(bar);
             // One that never shows is joined to its shot, which may be out of sight.
-            if (bar.Fault == CinematicFault.Never)
+            if (bar.Fault == CinematicFault.Never && bar.Pick.Lane != CinematicLane.Camera)
             {
                 var end = Lanes.X(timeline.Shots[bar.Pick.Shot].End);
                 DrawDashedLine(new Vector2(end, y + height / 2), new Vector2(x, y + height / 2), Wrong with { A = 0.6f }, 1, 4);
                 DrawLine(new Vector2(end, y), new Vector2(end, y + height), Wrong with { A = 0.6f }, 1);
             }
-            if (x > Size.X || x + width < 0)
+            if (x > Size.X || x + width < 0 || bar.Pick.Lane == CinematicLane.Camera)
                 continue;
             var at = new Rect2(x, y, width, height);
             switch (bar.Pick.Lane)
@@ -386,6 +395,7 @@ public sealed partial class TimelineCanvas : Control
             if (bar.Pick == Here)
                 DrawRect(at.Grow(-0.5f), HasFocus() ? Chosen : Chosen.Darkened(0.25f), false, 2);
         }
+        DrawCamera(timeline);
         foreach (var cut in Lanes.Cuts())
             DrawCut(new Vector2(Lanes.X(cut.Tick), Lanes.TopOf(CinematicLane.Music) + CinematicLanes.MusicHigh / 2), cut.GoesOn);
         // Where a shot that's held would go.
@@ -395,6 +405,72 @@ public sealed partial class TimelineCanvas : Control
             DrawRect(new Rect2(Lanes.X(gap) - 2, Lanes.TopOf(CinematicLane.Shots) - 3, 4, CinematicLanes.ShotHigh + 6), drag.IsChange ? Guide : Dim);
         }
     }
+
+    /// <summary>The camera's keys, with how it comes to each: a curve gently, a straight line steadily, and a cut with nothing before it. Under each is what it says.</summary>
+    private void DrawCamera(CinematicTimeline timeline)
+    {
+        if (!Lanes.HasCamera)
+            return;
+        var top = Lanes.TopOf(CinematicLane.Camera);
+        if (Lanes.Camera is not { } camera)
+        {
+            Write("This shot's camera is its animation's", new Vector2(10, top + 21), Size.X - 20, Dim);
+            return;
+        }
+        var span = timeline.Shots[camera.Shot];
+        var (from, to) = (Lanes.X(span.First), Lanes.X(span.End));
+        // The shot it's of, among the rest.
+        DrawRect(new Rect2(0, top, Math.Max(0, from), CinematicLanes.KeysHigh), Back with { A = 0.6f });
+        DrawRect(new Rect2(to, top, Math.Max(0, Size.X - to), CinematicLanes.KeysHigh), Back with { A = 0.6f });
+        var y = top + 11;
+        float At(int tick) => Lanes.KeyX(CinematicLanes.TickOf(timeline, camera.Shot, tick));
+        ShotKeyMark? before = null;
+        foreach (var mark in camera.Marks.Where(m => m.Fault != ShotKeyFault.PassedOver))
+        {
+            var (a, b) = (before is null ? 0 : At(before.Tick), At(mark.Tick));
+            var colour = mark.Tick > camera.Last ? Wrong with { A = 0.6f } : Camera;
+            if (before is not null && mark.Way == ShotKeyWay.Steady)
+                DrawLine(new Vector2(a, y), new Vector2(b, y), colour, 2);
+            else if (before is not null && mark.Way == ShotKeyWay.Eased)
+            {
+                // From rest to rest.
+                const int Parts = 16;
+                var points = Enumerable.Range(0, Parts + 1).Select(i => (float)i / Parts).Select(u => new Vector2(Mathf.Lerp(a, b, u), y + 4 - 8 * u * u * (3 - 2 * u))).ToArray();
+                DrawPolyline(points, colour, 1.5f, true);
+            }
+            else if (before is not null)
+            {
+                // It stays as it was till then.
+                DrawDashedLine(new Vector2(a, y), new Vector2(b, y), colour with { A = 0.45f }, 1, 3);
+                DrawLine(new Vector2(b, top + 1), new Vector2(b, top + CinematicLanes.KeysHigh - 1), Words, 1);
+            }
+            before = mark;
+        }
+        foreach (var mark in camera.Marks.OrderBy(m => new CinematicPick(CinematicLane.Camera, camera.Shot, m.Tick) == Here))
+        {
+            var at = new Vector2(At(mark.Tick), y);
+            if (at.X < -20 || at.X > Size.X + 20)
+                continue;
+            var isHere = new CinematicPick(CinematicLane.Camera, camera.Shot, mark.Tick) == Here;
+            var colour = mark.Fault != ShotKeyFault.None ? Wrong : isHere ? Chosen : Camera.Lightened(0.35f);
+            DrawColoredPolygon(KeyShape(at, mark.Way, isHere ? 9 : 7.5f), isHere ? Colors.White : Back);
+            DrawColoredPolygon(KeyShape(at, mark.Way, 6), colour);
+            if (mark.Fault != ShotKeyFault.None)
+                DrawLine(at + new Vector2(-7, 7), at + new Vector2(7, -7), Wrong, 2, true);
+            // Place, aim, lens and lean, each lit where it says it.
+            var says = new[] { mark.Key.Position is not null, mark.Key.Aim is not null || mark.Key.AimAt is not null, mark.Key.Fov is not null, mark.Key.Roll is not null };
+            for (var i = 0; i < says.Length; i++)
+                DrawRect(new Rect2(at.X - 8 + i * 4, top + 24, 3, 7), says[i] ? colour : new Color(1, 1, 1, 0.14f));
+        }
+    }
+
+    /// <summary>A key's mark: a diamond, a square for a cut, and an arrow for one that's come to steadily.</summary>
+    internal static Vector2[] KeyShape(Vector2 at, ShotKeyWay way, float r) => way switch
+    {
+        ShotKeyWay.Cut => [at + new Vector2(-r, -r) * 0.85f, at + new Vector2(r, -r) * 0.85f, at + new Vector2(r, r) * 0.85f, at + new Vector2(-r, r) * 0.85f],
+        ShotKeyWay.Steady => [at + new Vector2(-r, -r), at + new Vector2(r, 0), at + new Vector2(-r, r)],
+        _ => [at + new Vector2(0, -r * 1.15f), at + new Vector2(r * 1.15f, 0), at + new Vector2(0, r * 1.15f), at + new Vector2(-r * 1.15f, 0)],
+    };
 
     private void DrawRuler(CinematicTimeline timeline)
     {

@@ -130,9 +130,11 @@ public sealed partial class Pictures : Node
         return (null, null);
     }
 
-    /// <summary>Says what's in sight of a list: <paramref name="count"/> of all from <paramref name="first"/>, shown at a size. Those come first, and then the others.</summary>
+    /// <summary>Says what's in sight of a list: <paramref name="count"/> of all from <paramref name="first"/>, shown at a size. Those come first, and then the others. One that has none to show says so by no ID.</summary>
     public void Want(object who, IReadOnlyList<RecordId> all, int first, int count, int shown)
     {
+        if (all.Contains(default))
+            (all, first, count) = ([.. all.Where(id => id != default)], all.Take(first).Count(id => id != default), all.Skip(first).Take(count).Count(id => id != default));
         _wants[who] = (all, first, count, shown);
         _rested = 0;
     }

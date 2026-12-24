@@ -2,6 +2,14 @@ using System.Numerics;
 
 namespace HBHT.Core.Cinematics;
 
+/// <summary>What the keys that fly a view are held for: each from −1 to 1.</summary>
+/// <param name="Widen">The lens, to see more.</param>
+/// <param name="Lean">To its right.</param>
+public readonly record struct ShotFlying(float Right = 0, float Up = 0, float Ahead = 0, float TurnRight = 0, float TurnUp = 0, float Widen = 0, float Lean = 0, bool IsFast = false)
+{
+    public bool IsStill => this with { IsFast = false } == default;
+}
+
 /// <summary>
 /// A composed shot's picture, let go of and flown (docs/systems/editor.md#setting-it-from-the-view): turned about what it looks at, moved and drawn nearer as the editor's other views are, and besides, turned where it
 /// stands, with its lens and its lean. Until something's done to it, it's the view it was let go of at.
@@ -101,6 +109,35 @@ public sealed class ShotFlight(ShotView from)
         var way = Right * right + Vector3.UnitY * up + Way * ahead;
         if (way.LengthSquared() > 1e-6f)
             _eye += Vector3.Normalize(way) * Math.Clamp(_far, 1.5f, 200) * (isFast ? 3 : 1) * seconds;
+    }
+
+    /// <summary>Turns where it stands to look at a place.</summary>
+    public void LookAt(Vector3 at)
+    {
+        var way = at - _eye;
+        if (way.LengthSquared() < 1e-6f)
+            return;
+        (_yaw, _pitch) = (MathF.Atan2(-way.X, -way.Z), Math.Clamp(MathF.Asin(way.Y / way.Length()), -Steepest, Steepest));
+        (_far, _isTurned) = (way.Length(), true);
+    }
+
+    /// <summary>Does what's held on the keyboard for so many seconds.</summary>
+    /// <returns>Whether anything was.</returns>
+    public bool Step(ShotFlying held, float seconds)
+    {
+        if (held.IsStill)
+            return false;
+        // As fast as the lens has it seem.
+        const float Turns = 60, Leans = 30, Widens = 6;
+        var fast = held.IsFast ? 3 : 1;
+        Fly(held.Right, held.Up, held.Ahead, held.IsFast, seconds);
+        if (held.TurnRight != 0 || held.TurnUp != 0)
+            TurnBy(held.TurnRight * Turns * fast * seconds * Fov / ShotPlay.UsualFov, held.TurnUp * Turns * fast * seconds * Fov / ShotPlay.UsualFov);
+        if (held.Widen != 0)
+            Widen(held.Widen * Widens * fast * seconds);
+        if (held.Lean != 0)
+            Lean(held.Lean * Leans * fast * seconds);
+        return true;
     }
 
     /// <summary>Has the lens see more, or for less than nothing, less: a tenth for each.</summary>

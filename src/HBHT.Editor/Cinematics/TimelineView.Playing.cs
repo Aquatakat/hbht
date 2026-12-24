@@ -34,7 +34,6 @@ public sealed partial class TimelineView
     {
         if (_screen is not null && _models == state.Models)
             return;
-        _screen?.QueueFree();
         _models = state.Models;
         _warm.Clear();
         _made.Clear();
@@ -45,9 +44,7 @@ public sealed partial class TimelineView
         _screen = new CinematicScreen(() => _tab.State.Plugins, state.Models, () => (_tab.State.Game?.Game ?? GameState.NewGame(_tab.State.Plugins)).Save(), isSmoothed: false);
         _screen.Viewport.Msaa3D = Viewport.Msaa.Msaa4X;
         _screen.Screen.IsEven = true;
-        _screen.SetAnchorsPreset(LayoutPreset.FullRect);
-        _stage.AddChild(_screen);
-        _stage.MoveChild(_screen, 1);
+        _pane.Use(_screen);
     }
 
     /// <summary>Shows what the game would on the playhead's tick.</summary>
@@ -66,6 +63,7 @@ public sealed partial class TimelineView
         {
             (_posed, _waitsFor) = (null, null);
             _screen.Show(null);
+            ShowCamera(null, 0);
             _waits.Text = timeline.Cinematic.Shots.Count == 0 ? "No shots yet" : "";
             return;
         }
@@ -81,6 +79,7 @@ public sealed partial class TimelineView
                 _ = BackgroundTask.Report(MakeAsync(wanted, _warmings));
             else
                 WarmAll();
+            ShowPlan();
             return;
         }
         (_waitsFor, _waits.Text) = (null, "");
@@ -89,18 +88,30 @@ public sealed partial class TimelineView
             _screen.Show(its);
             _posed = drawn;
         }
+        BeforePose(its.Shot, now.Shot);
         _screen.Pose(now.Time, now.Caption, now.Fade);
         _screen.MakeReady(timeline.Cinematic, now.Shot);
+        ShowCamera(timeline, now.Shot);
     }
 
-    /// <summary>What a composed shot is made from, as text: its record, and the chunk it's in.</summary>
+    /// <summary>
+    /// What a composed shot is made from, as text: its record, and the chunk it's in. Not its camera, which another is put in place of with nothing made again, nor its label. It's asked for at every tick, so it's kept
+    /// while the records are the same.
+    /// </summary>
     private string MadeFrom(RecordId shot)
     {
         var plugins = _tab.State.Plugins;
         var json = plugins.GetJson(shot);
         var chunk = (string?)json?["place"]?["chunk"] is { } text && RecordId.TryParse(text, out var id) ? plugins.GetJson(id) : null;
-        return $"{shot} {json?.ToJsonString()} {chunk?.ToJsonString()}";
+        if (_madeOf.TryGetValue(shot, out var was) && was.Shot == json && was.Chunk == chunk)
+            return was.Text;
+        var parts = json?.Where(f => f.Key is not ("camera" or "label")).Select(f => $"{f.Key} {f.Value?.ToJsonString()}") ?? [];
+        var made = $"{shot} {string.Join(" ", parts)} {chunk?.ToJsonString()}";
+        _madeOf[shot] = (json, chunk, made);
+        return made;
     }
+
+    private readonly Dictionary<RecordId, (System.Text.Json.Nodes.JsonObject? Shot, System.Text.Json.Nodes.JsonObject? Chunk, string Text)> _madeOf = [];
 
     /// <summary>Lets go of the composed shots that are made if any of them would be made otherwise now, by an edit to it or by another game.</summary>
     private void ForgetChanged(CinematicTimeline? timeline)
@@ -241,6 +252,7 @@ public sealed partial class TimelineView
         if (_timeline is not { Shots.Count: > 0 } timeline)
             return;
         Leave();
+        _pane.Return();
         if (_tick >= timeline.Shots[^1].End - 1)
             GoToTick(0);
         (_isPlaying, _ticks, _play.Icon) = (true, 0, Icons.Pause);
@@ -282,6 +294,7 @@ public sealed partial class TimelineView
         _tick = Math.Min(_tick + by, timeline.Length - 1);
         _canvas.Playhead = _tick;
         _canvas.Bring(_tick, isPlayed: true);
+        FollowLane();
         ShowTick();
         Hear();
         if (_tick == timeline.Length - 1)

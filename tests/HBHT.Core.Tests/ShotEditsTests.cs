@@ -354,4 +354,46 @@ public sealed class ShotEditsTests : IDisposable
         Assert.True(Vector3.Distance(new Vector3(3, 2.5f, 0), move.At) < 1e-5f);
         Assert.True(move.HasMoved);
     }
+
+    [Fact]
+    public void AKeyIsNudgedPastOnesInItsWay()
+    {
+        static ShotKeys Keys(params int[] ticks) => new(new ShotRecord(Pier, new ShotPlace(), [], new ShotCamera([.. ticks.Select(t => new ShotCameraKey(t, new Vector3(t, 0, 0)))])), 0, 50, _ => true);
+        var keys = Keys(1, 10, 11, 12, 49, 50, 80);
+        Assert.Equal(9, keys.Nudged(10, -1));
+        Assert.Equal(13, keys.Nudged(10, 1));
+        Assert.Equal(9, keys.Nudged(12, -1));
+        Assert.Equal(20, keys.Nudged(10, 10));
+        // With none free that way it stays.
+        Assert.Equal(1, keys.Nudged(1, -1));
+        Assert.Equal(49, keys.Nudged(49, 1));
+        // One past the shot's end comes back into it.
+        Assert.Equal(48, keys.Nudged(80, -1));
+    }
+
+    [Fact]
+    public void AViewIsFlownByTheKeysHeldDown()
+    {
+        var flight = new ShotFlight(From);
+        Assert.False(flight.Step(default, 0.1f));
+        Assert.False(flight.HasMoved);
+        flight.LookAt(new Vector3(3, 1, -8));
+        Assert.True(flight.HasMoved);
+        Assert.Equal(From.Eye, flight.View.Eye);
+        Assert.True(Vector3.Distance(new Vector3(3, 1, -8), flight.View.Aim) < 1e-3f);
+
+        // A second in one go or in ten is as far, and faster is further.
+        static ShotView Held(ShotFlying held, int parts)
+        {
+            var flown = new ShotFlight(From);
+            for (var i = 0; i < parts; i++)
+                Assert.True(flown.Step(held, 1f / parts));
+            return flown.View;
+        }
+        var (one, ten, fast) = (Held(new ShotFlying(Ahead: 1), 1), Held(new ShotFlying(Ahead: 1), 10), Held(new ShotFlying(Ahead: 1, IsFast: true), 1));
+        Assert.True(Vector3.Distance(one.Eye, ten.Eye) < 1e-3f, $"{one} {ten}");
+        Assert.True(Vector3.Distance(From.Eye, fast.Eye) > 2 * Vector3.Distance(From.Eye, one.Eye));
+        Assert.True(Held(new ShotFlying(Lean: 1), 4).Roll > From.Roll);
+        Assert.True(Held(new ShotFlying(Widen: 1), 4).Fov > From.Fov);
+    }
 }

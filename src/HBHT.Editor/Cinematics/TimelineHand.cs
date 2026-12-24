@@ -16,7 +16,9 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
     /// <param name="steps">
     /// With semicolons between: <c>scrub TICK</c>, <c>cut SHOT</c>, the one before it on the music lane, <c>click WHAT</c>, <c>double WHAT</c>, <c>drag WHAT TICKS</c> and <c>hold WHAT TICKS</c>, by so many, <c>key Ctrl+Z</c>, <c>type WORDS</c>, <c>button WORDS</c>, by
     /// what's on it or the start of its tooltip, <c>menu WORDS</c>, of the menu that's up, or with <c>menu WHAT WORDS</c> of the one a right-click there brings, <c>pick WORDS</c>, from the list that's up, <c>play SECONDS</c>, <c>sweep TICKS</c>, which times showing one tick in so many, and
-    /// <c>picture FILE</c>, of its window. What's taken hold of is <c>shot:2</c>, or <c>caption:2.1</c> or <c>fade:2.1</c>, by the shot and its place there, from 1, with <c>:start</c>, <c>:end</c> or <c>:full</c> after it for an edge.
+    /// <c>picture FILE</c>, of its window. Of a composed shot's camera: <c>look EYE AIM</c> flies the picture to a view, or the one from outside where that's large, by the shot's own coordinates, <c>turn X Y</c> drags the large view by so many
+    /// pixels, or with a button or a key before them, <c>Right</c> or <c>Ctrl</c>, <c>wheel N</c> turns the wheel there, <c>lens DEGREES</c> and <c>lean DEGREES</c> type in their boxes, <c>carry X Y</c> drags the key that's picked from outside and <c>lift Y</c>
+    /// its dot, <c>on TICK</c> clicks a key there, <c>press KEY</c> is a key to whatever has the keys, and <c>answer N</c> picks an answer to what's asked. What's taken hold of is <c>shot:2</c>, <c>key:2.60</c>, by the shot and the key's tick, or <c>caption:2.1</c> or <c>fade:2.1</c>, by the shot and its place there, from 1, with <c>:start</c>, <c>:end</c> or <c>:full</c> after it for an edge.
     /// </param>
     public async Task DoAsync(string steps)
     {
@@ -63,8 +65,46 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
                 await DragAsync(Of(words[0]), Whole(words[1]), step[0] == "drag");
                 break;
             case "key":
-                var names = what.Split('+');
-                Canvas.GetViewport().PushInput(new InputEventKey { Keycode = Enum.Parse<Key>(names[^1]), Pressed = true, ShiftPressed = names.Contains("Shift"), CtrlPressed = names.Contains("Ctrl"), AltPressed = names.Contains("Alt") });
+                Push(what);
+                break;
+            case "press":
+                Push(what);
+                break;
+            case "look":
+                var (eye, aim) = (Place(what.Split(' ')[0]) + page.Origin, Place(what.Split(' ')[1]) + page.Origin);
+                if (page.Pane.IsOutside)
+                    page.Pane.Outside.LookFrom(eye.ToGodot(), aim.ToGodot());
+                else
+                    page.Pane.FlyFrom(new ShotView(eye, aim, page.Pane.Flight?.Fov ?? ShotPlay.UsualFov, page.Pane.Flight?.Roll ?? 0));
+                break;
+            case "turn":
+                var turns = what.Split(' ');
+                await DragAsync(page.Pane.Middle, page.Pane.Middle + new Vector2(Whole(turns[^2]), Whole(turns[^1])), true, turns[0] == "Right" ? MouseButton.Right : MouseButton.Left, turns[0] == "Ctrl");
+                break;
+            case "wheel":
+                for (var i = 0; i < Math.Abs(Whole(what)); i++)
+                {
+                    PressAt(page.Pane.Middle, true, button: Whole(what) > 0 ? MouseButton.WheelUp : MouseButton.WheelDown);
+                    PressAt(page.Pane.Middle, false, button: Whole(what) > 0 ? MouseButton.WheelUp : MouseButton.WheelDown);
+                }
+                break;
+            case "lens" or "lean":
+                Find<SpinBox>(page).First(b => b.Prefix.Equals(step[0], StringComparison.OrdinalIgnoreCase)).Value = double.Parse(what, CultureInfo.InvariantCulture);
+                break;
+            case "on":
+                var handle = page.Pane.Outside.ScreenOf(Whole(what)) ?? throw new ArgumentException($"There's no key at {what} in sight.");
+                PressAt(handle, true);
+                PressAt(handle, false);
+                break;
+            case "carry" or "lift":
+                var held = page.Pane.Outside.ScreenOf(step[0] == "lift" ? null : page.Pane.Outside.Picked) ?? throw new ArgumentException("No key's picked.");
+                var by = what.Split(' ');
+                await DragAsync(held, held + (step[0] == "lift" ? new Vector2(0, -Whole(by[0])) : new Vector2(Whole(by[0]), Whole(by[1]))), true);
+                break;
+            case "answer":
+                var dialog = Find<AcceptDialog>(page.GetTree().Root).Last(d => d.Visible);
+                GD.Print($"hand: asked: {dialog.DialogText}");
+                Find<Button>(dialog, isInternal: true).Where(b => b.Visible && b.Text.Length > 0).ElementAt(Whole(what) - 1).EmitSignal(BaseButton.SignalName.Pressed);
                 break;
             case "type":
                 foreach (var c in what)
@@ -126,23 +166,44 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
 
     private async Task DragAsync(Vector2 from, int ticks, bool letsGo)
     {
-        var to = from + new Vector2((float)(ticks * Lanes.Zoom), 0);
-        Press(from, true);
-        const int Parts = 12;
-        for (var i = 1; i <= Parts; i++)
-        {
-            var at = Canvas.GlobalPosition + from.Lerp(to, (float)i / Parts);
-            Canvas.GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at, Relative = (to - from) / Parts, ButtonMask = MouseButtonMask.Left });
-            await Frames(1);
-        }
-        if (letsGo)
-            Press(to, false);
+        from += Canvas.GlobalPosition;
+        await DragAsync(from, from + new Vector2((float)(ticks * Lanes.Zoom), 0), letsGo);
     }
 
-    private void Press(Vector2 at, bool isDown, bool twice = false, MouseButton button = MouseButton.Left)
+    /// <summary>Drags from a place in the window to another, and says how long the page took over each move and over letting go.</summary>
+    private async Task DragAsync(Vector2 from, Vector2 to, bool letsGo, MouseButton button = MouseButton.Left, bool ctrl = false)
     {
-        at += Canvas.GlobalPosition;
-        Canvas.GetViewport().PushInput(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = button, Pressed = isDown, DoubleClick = twice, ButtonMask = isDown ? MouseButtonMask.Left : 0 });
+        PressAt(from, true, button: button);
+        const int Parts = 24;
+        var (took, watch) = (new List<double>(), new System.Diagnostics.Stopwatch());
+        for (var i = 1; i <= Parts; i++)
+        {
+            var at = from.Lerp(to, (float)i / Parts);
+            watch.Restart();
+            Canvas.GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at, Relative = (to - from) / Parts, ButtonMask = button == MouseButton.Right ? MouseButtonMask.Right : MouseButtonMask.Left, CtrlPressed = ctrl });
+            took.Add(watch.Elapsed.TotalMilliseconds);
+            await Frames(1);
+        }
+        took.Sort();
+        watch.Restart();
+        if (letsGo)
+            PressAt(to, false, button: button);
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"hand: {took[took.Count / 2]:0.0} ms a move, {took[^1]:0.0} at most, and {watch.Elapsed.TotalMilliseconds:0.0} to let go"));
+    }
+
+    private void Push(string what)
+    {
+        var names = what.Split('+');
+        Canvas.GetViewport().PushInput(new InputEventKey { Keycode = Enum.Parse<Key>(names[^1]), Pressed = true, ShiftPressed = names.Contains("Shift"), CtrlPressed = names.Contains("Ctrl"), AltPressed = names.Contains("Alt") });
+    }
+
+    private static System.Numerics.Vector3 Place(string text) => CommandLine.Floats(text) is [var x, var y, var z] ? new System.Numerics.Vector3(x, y, z) : throw new ArgumentException($"{text} isn't a place.");
+
+    private void Press(Vector2 at, bool isDown, bool twice = false, MouseButton button = MouseButton.Left) => PressAt(at + Canvas.GlobalPosition, isDown, twice, button);
+
+    private void PressAt(Vector2 at, bool isDown, bool twice = false, MouseButton button = MouseButton.Left)
+    {
+        Canvas.GetViewport().PushInput(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = button, Pressed = isDown, DoubleClick = twice, ButtonMask = !isDown ? 0 : button == MouseButton.Right ? MouseButtonMask.Right : MouseButtonMask.Left });
     }
 
     /// <summary>Where something is on the timeline, scrolled to where it can be seen.</summary>
@@ -150,8 +211,8 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
     {
         var parts = what.Split(':');
         var place = parts[1].Split('.').Select(Whole).ToList();
-        var lane = parts[0] switch { "shot" => CinematicLane.Shots, "caption" => CinematicLane.Captions, "fade" => CinematicLane.Fades, "music" => CinematicLane.Music, _ => throw new ArgumentException($"{parts[0]} isn't on a timeline.") };
-        var bar = Lanes.BarOf(new CinematicPick(lane, place[0] - 1, place.Count > 1 ? place[1] - 1 : 0)) ?? throw new ArgumentException($"There's no {what}.");
+        var lane = parts[0] switch { "shot" => CinematicLane.Shots, "caption" => CinematicLane.Captions, "fade" => CinematicLane.Fades, "music" => CinematicLane.Music, "key" => CinematicLane.Camera, _ => throw new ArgumentException($"{parts[0]} isn't on a timeline.") };
+        var bar = Lanes.BarOf(new CinematicPick(lane, place[0] - 1, place.Count > 1 ? lane == CinematicLane.Camera ? place[1] : place[1] - 1 : 0)) ?? throw new ArgumentException($"There's no {what}.");
         var edge = parts.ElementAtOrDefault(2);
         Canvas.Bring(edge == "end" ? bar.End : edge == "full" ? bar.Full : bar.First);
         var (x, y, width, height) = Lanes.PlaceOf(bar);
@@ -162,5 +223,5 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
 
     private async Task Frames(int many) => await CommandLine.Frames(page, many);
 
-    private static IEnumerable<T> Find<T>(Node node) where T : Node => node.GetChildren().SelectMany(c => (c is T found ? new[] { found } : []).Concat(Find<T>(c)));
+    private static IEnumerable<T> Find<T>(Node node, bool isInternal = false) where T : Node => node.GetChildren(isInternal).SelectMany(c => (c is T found ? new[] { found } : []).Concat(Find<T>(c, isInternal)));
 }

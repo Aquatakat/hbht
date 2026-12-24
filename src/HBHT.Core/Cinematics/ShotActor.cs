@@ -107,6 +107,10 @@ public sealed class ShotActor
     /// <summary>Whether there's anyone to be seen: not where it's a place in the party that no one has.</summary>
     public bool IsThere => Look is not null || Scene is not null;
 
+    /// <summary>Whether someone or something of a shot is there to be seen, with the party as it is.</summary>
+    public static bool IsThereIn(PluginSet plugins, ShotMember member, ScriptCast cast) =>
+        member.Entity is { } entity ? cast.At(entity) is { } who && plugins.TryGet<DbRecord>(who)?.Body is not null : member.Model is not null;
+
     /// <summary>What its actor's animations are, for posing it by, or null for none.</summary>
     public ActorMotion? Motion => _motion;
 
