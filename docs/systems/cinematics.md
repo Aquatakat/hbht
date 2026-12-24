@@ -91,7 +91,7 @@ Everything that happens is a key with its `tick`, on the clock captions go by (t
 
 - **Everything is a function of the tick,** so a tick gone straight to is what playing to it shows. Where that can't be worked out from the keys, as an actor's animations come of all the ticks before, the shot is played for each of the cast from their first key as far as is asked for, once, and kept (`ShotActor`; `ActorTape` for the place's own actors). Clouds and lamps are worked out for the tick (`Clouds.ShowAt`, `WorldLights.BeginFrameAt`). Every roll is from a fixed seed.
 - **Nothing in the game changes.** A shot has a `GameState` of its own, loaded from a save of the game (`ShotStage`), with a new game's date and its own chunks. The cinematic's done flag is all that's left after.
-- **`ShotPlay`** is a shot over its stage, `ShotView` what the camera has on a tick. **`ShotWorld`** draws it with trek's own views, everything whole and at its nearest detail, and **`ComposedView`** has it in a viewport with a sky. `CinematicScreen` holds both kinds, for the game and the timeline.
+- **`ShotPlay`** is a shot over its stage, `ShotView` what the camera has on a tick. Another camera over the same stage and cast is only `WithCamera`, which is what the editor's drags are. **`ShotWorld`** draws it with trek's own views, everything whole and at its nearest detail, and **`ComposedView`** has it in a viewport with a sky. `CinematicScreen` holds both kinds, for the game and the timeline.
 - **The next shot is made before its cut** (`ComposedShots`): the next two are started on, on another thread, as soon as a shot is on, and the next is drawn once out of sight. On the user's PC with a debug build a cut to a composed shot that's ready takes 1 to 4 ms, and the frame at the cut 20 to 23 in place of 17. Drawing it ahead takes up to 16 ms, once, during the shot before, which can hold a frame there. One that isn't, as the first shot never is and one after a very short shot may not be, holds the picture for 95 ms (the ship) to 215 (Oriana's hut). A baked shot's scene is read ahead too: its cut takes 9 ms, from 52.
 
 ### Traps
@@ -105,7 +105,7 @@ Everything that happens is a key with its `tick`, on the clock captions go by (t
 - Particles, such as fires and smoke, and rain or snow falling; `weather` is the sky and the fog. No sounds but the music, no shaking and no crossfades.
 - Ground beyond the 3×3 chunks round the place, so a high camera sees the edge.
 - Lamps among the map's objects don't light the cast, as in cut-scenes. What hangs from a held item doesn't swing, stars don't twinkle and there's no lens flare.
-- Lanes for the camera and the cast on [the timeline](editor.md#a-cinematics-timeline): they're keyed in the shot's fields or its JSON.
+- Lanes for the cast on the timeline, where [the camera](editor.md#a-composed-shots-camera) has one: they're keyed in the shot's fields or its JSON.
 
 ## The Theatre
 

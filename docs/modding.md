@@ -304,7 +304,7 @@ In the editor, the scene is beside the script at the line you're on, through its
 Make a cinematic with New…, or open one of the game's. It opens on its **Timeline**.
 
 1. **Make its flag** with the button at the top. It's set once the cinematic has been seen, and a trigger or a talk can test it.
-2. **+ Shot** offers every shot that any cinematic has. Each has its own scene, people and camera, which can't be changed here; [a shot of your own](#a-shot-of-your-own) is offered too. Drag shots along to put them in order.
+2. **+ Shot** offers every shot that any cinematic has. Each has its own scene, people and camera, which can't be changed here. The first it offers is a new one, [a shot of your own](#a-shot-of-your-own). Drag shots along to put them in order.
 3. **Put the playhead where you want something** by dragging in the ruler, then press C to write a caption or F for a fade. Drag either to move it, and its ends to stretch it.
 4. **The circles on the Music lane** have one piece go on through a cut, or start again after it. A double-click on a piece picks another.
 5. **Space plays it** from the playhead, with its music.
@@ -313,7 +313,9 @@ What's in red never shows, as it's set to start after its shot has ended: drag i
 
 ## A shot of your own
 
-A cinematic's shot can be one you compose, of the game's own places and people. It's a record of its own, a `shot`, and the cinematic says when it's on and for how long, with its music, captions and fades as for any other:
+A cinematic's shot can be one you compose, of the game's own places and people. It's a record of its own, a `shot`, and the cinematic says when it's on and for how long, with its music, captions and fades as for any other.
+
+**In the editor,** **+ Shot** and then *A new shot…* asks where it is, a chunk of the map or a scene, and opens on something there. To set its camera, put the playhead where you want it, drag the picture until it's as it should be, and press **Set the camera**, or F4. The line under the picture says what that will do: a new key, or a change to the one that's there, aimed at someone in the middle of the view or else at that spot. Do the same further on and the camera goes from the one to the other. On the **Camera** lane, drag a key to another time, or press 1, 2 or 3 for it to be come to gently, steadily or by a cut. F6 shows the place from outside, where a key is clicked and then dragged, and raised by the dot over it. Its hour, weather and the flags it supposes are beside the picture, under **The shot** ([more](systems/editor.md#a-composed-shots-camera)). The cast is written in the fields or the file for now:
 
 ```jsonc
 // records/farewell.json. The shot starts at tick 0, and 60 ticks are a second.
@@ -352,7 +354,7 @@ A cinematic's shot can be one you compose, of the game's own places and people. 
 - **The camera** moves gently from key to key. `steady` has it come to one at one speed, `cut` has it there at once, and `roll` leans it. One aimed at someone who isn't in the party is passed over.
 - **A tick before 0** is before the shot starts, for someone who's walking already in its first picture.
 
-The shot plays the same each time, and nothing in the game changes but the cinematic's `done` flag. `mod check` says what's wrong with one, such as a key past its end. It plays on the cinematic's timeline in the editor, where it's cut among the others, and what's in it is changed in its form. No rain or snow falls in one yet, no fires burn and there are no sounds but the music. [Cinematics](systems/cinematics.md#composed-shots) has the whole of it.
+The shot plays the same each time, and nothing in the game changes but the cinematic's `done` flag. `mod check` says what's wrong with one, such as a key past its end. No rain or snow falls in one yet, no fires burn and there are no sounds but the music. [Cinematics](systems/cinematics.md#composed-shots) has the whole of it.
 
 ## Music across a cinematic's shots
 
