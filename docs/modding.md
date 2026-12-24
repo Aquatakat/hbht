@@ -304,7 +304,7 @@ In the editor, the scene is beside the script at the line you're on, through its
 Make a cinematic with New…, or open one of the game's. It opens on its **Timeline**.
 
 1. **Make its flag** with the button at the top. It's set once the cinematic has been seen, and a trigger or a talk can test it.
-2. **+ Shot** offers every shot that any cinematic has. Each has its own scene, people and camera, which can't be changed here. Drag shots along to put them in order.
+2. **+ Shot** offers every shot that any cinematic has. Each has its own scene, people and camera, which can't be changed here; [a shot of your own](#a-shot-of-your-own) is offered too. Drag shots along to put them in order.
 3. **Put the playhead where you want something** by dragging in the ruler, then press C to write a caption or F for a fade. Drag either to move it, and its ends to stretch it.
 4. **The circles on the Music lane** have one piece go on through a cut, or start again after it. A double-click on a piece picks another.
 5. **Space plays it** from the playhead, with its music.

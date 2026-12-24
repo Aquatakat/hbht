@@ -1,6 +1,6 @@
 # Cinematics and the Theatre (roadmap M2)
 
-How the port plays the four pre-animated cinematics, and the System tab's Theater, which plays them again. Addresses are 1.0's: `Cinematic.Load` `0x80053880`, `Cinematic.Tick` `0x80053934`, `Cinematic.StartShot` `0x80053e4c`, `Cinematic.EndCase` `0x80053c20`, the captions in `cinematictext.cpp` (`0x800545d0`–`0x80054ca0`), the box `TextBand` (`0x80055800`), and the menu in `theatermenu.cpp` (`Theatre.Build` `0x80044444`). The symbol map has the rest. The tables themselves are in [hardcoded-content](../formats/code-tables.md#scripts-and-cinematics).
+How the port plays the four pre-animated cinematics, a mod's own with [shots composed](#composed-shots) of the game's places and people, and the System tab's Theater, which plays them again. Addresses are 1.0's: `Cinematic.Load` `0x80053880`, `Cinematic.Tick` `0x80053934`, `Cinematic.StartShot` `0x80053e4c`, `Cinematic.EndCase` `0x80053c20`, the captions in `cinematictext.cpp` (`0x800545d0`–`0x80054ca0`), the box `TextBand` (`0x80055800`), and the menu in `theatermenu.cpp` (`Theatre.Build` `0x80044444`). The symbol map has the rest. The tables themselves are in [hardcoded-content](../formats/code-tables.md#scripts-and-cinematics).
 
 `CinematicPlayer` (`HBHT.Core.Cinematics`) is one playing, which the session steps a tick at a time and ends itself (`GameSession.Cinematic`, its `EndCinematic` transition going out before what follows); `CinematicLayer` draws what each tick left in the runtime and plays the music it says; `CinematicScreen`, with the shot's `CinematicView` in it, is the picture, which [the editor's timeline](editor.md#a-cinematics-timeline) draws with too (`HBHT.Views`); and `TheatreMenu` is the page.
 
@@ -59,6 +59,53 @@ The table's fades (`Cinematic.StepFades`, `0x800541f0`) run on a clock from each
 It's a `TextBand` with its grow flag (`TextBand.Create`, made by `Cinematic.CaptionsCreate` `0x800545d0`), a widget of its own that only the captions and the battle's log box use ([ui](ui.md#the-log-box)), not the conversation box's: the band `0x1C4` from (0, 200) to (300, 230) and the gradient `0x1C3` 11 tall above it, with the text at 25 across and 5 down, in the main font, (225, 225, 225, 200), wrapping at 295. It grows upward (`TextBand.SetText`, `0x80055a80`): when the text with 5 above and below is taller than 30, the top is 230 less that, so two lines put it at 198, three at 187 and four at 176. On the console the left bar hides its left end and the bottom bar its foot, so it touches the screen's bottom and left. It stops 4 short of the right bar because `SetText` lays it out again to the rectangle's right, 300, where the constructor had 320.
 
 **The port** (`CaptionBox`) doesn't keep the right edge's slip, and lays the box out in the original's frame anchored to the screen's foot, so the text wraps as authored at any of the UI's sizes, the user's choice. The battle's log box is the same widget, but the port floats it as the conversation box instead ([ui](ui.md#the-log-box)).
+
+## Composed shots
+
+**The port's own.** A cinematic's shot is baked, a scene with its animation, as all of the base game's are, or composed: a `shot` record of its own, made of the game's own places and people, which the cinematic's shot names in place of the two. `length`, `music`, `captions` and `fades` are the cinematic's for both kinds, and one cinematic can mix them. [Modding](../modding.md#a-shot-of-your-own) has an example to copy, which a test plays.
+
+### The record
+
+`ShotRecord` has every field's meaning. In outline:
+
+- **`place`**: a `chunk`, drawn with those around it, or a `scene` by itself; `hour` (noon) and `weather` (clear), which don't go by the game's, so that a shot looks the same whenever it plays.
+- **`supposes`**: flags and what they're to be, over the game's own. Shamsuk's tower stands in a shot that supposes 458 clear, long after it has come down. A derived flag can be supposed too, and is then what's said whatever it's worked out from.
+- **`cast`**, by `key`: an `entity`, a place in the party (`hbht:who/companion/1`) or the `model` of a thing, with its `path`, `cues` and `holds`.
+- **`camera`**: a `path` of `position`, `aim` or `aimAt`, `fov` and `roll`.
+
+Everything that happens is a key with its `tick`, on the clock captions go by (the scene's time less 1, so a shot's pictures are ticks 1 to `length` − 3), and every list is keyed by its tick, so that two mods can each patch one key of the same path. **A key says only what it changes.** What it leaves out goes on between the keys about it that do say it, so a camera turns at one pace and moves at another.
+
+`ShotRules` says what's wrong: a place that's neither or both, an entity with no body, an animation the actor hasn't got, an `aimAt` that's no one in the cast, and a key past the end of the longest shot that plays it.
+
+### Why it's so
+
+- **A shot is its own record,** not part of the cinematic's, so that two cinematics can show it at different lengths, and an edit to it leaves the order, the captions and the music alone.
+- **On foot the ground gives the height,** and the one that's typed only says which floor, as in a house, where the roof is ground too. So walking follows the lie of the land with no keys for it, and nobody's feet hang or sink. `flies` puts someone at the height that's typed; a thing always is.
+- **Nobody's feet slide.** The walk isn't played by the clock but by the way they go: each tick it's moved on until its steps have come as far as they have. They take the walk or the run, whichever's own pace is nearer what the keys ask, ease into it and out over 15 ticks, and their steps are made a little longer or shorter so that the last ends where they do. So a pace far from their own hurries or slows the steps rather than sliding them. `ShotActor.PacesOf` gives anyone's own: Alaron 1.4 and 4.2 a second, Brenna 1.9 and 5.5, Shamsuk 0.9 for both.
+- **They face the way they walk,** then turn to the key's `facing`, 10° a tick. Someone who'd have to walk backwards or sidle needs `flies`.
+- **A cue starts on its own tick,** breaking off what they were doing, where the original waits for an animation's next way out. In a shot the time is what the author has.
+- **The camera** goes through its keys on a cubic whose slopes never overshoot (`ShotTrack`), from rest to rest. `steady` is a straight line and `cut` a cut: nothing before one leads up to it, and what a cut leaves out stays as it was and goes on from there. What only a later cut says first, the lens or the lean, is the usual until then.
+- **Aimed at someone who isn't there,** a companion's place that no one has, a key is passed over, and the camera goes by those about it. A camera with no other aim looks at where they'd be, at a man's eye level, so an author need only think of an empty place where it matters. An author who wants a shot without them gives it another key.
+
+### How it's shown
+
+- **Everything is a function of the tick,** so a tick gone straight to is what playing to it shows. Where that can't be worked out from the keys, as an actor's animations come of all the ticks before, the shot is played for each of the cast from their first key as far as is asked for, once, and kept (`ShotActor`; `ActorTape` for the place's own actors). Clouds and lamps are worked out for the tick (`Clouds.ShowAt`, `WorldLights.BeginFrameAt`). Every roll is from a fixed seed.
+- **Nothing in the game changes.** A shot has a `GameState` of its own, loaded from a save of the game (`ShotStage`), with a new game's date and its own chunks. The cinematic's done flag is all that's left after.
+- **`ShotPlay`** is a shot over its stage, `ShotView` what the camera has on a tick. **`ShotWorld`** draws it with trek's own views, everything whole and at its nearest detail, and **`ComposedView`** has it in a viewport with a sky. `CinematicScreen` holds both kinds, for the game and the timeline.
+- **The next shot is made before its cut** (`ComposedShots`): the next two are started on, on another thread, as soon as a shot is on, and the next is drawn once out of sight. On the user's PC with a debug build a cut to a composed shot that's ready takes 1 to 4 ms, and the frame at the cut 20 to 23 in place of 17. Drawing it ahead takes up to 16 ms, once, during the shot before, which can hold a frame there. One that isn't, as the first shot never is and one after a very short shot may not be, holds the picture for 95 ms (the ship) to 215 (Oriana's hut). A baked shot's scene is read ahead too: its cut takes 9 ms, from 52.
+
+### Traps
+
+- **One sky at a time.** The sky's tint and fog are the renderer's globals, so two composed shots drawn at once would share one, and trek's own sky rests while a cinematic with composed shots plays (`Game.PlayCinematic`). A crossfade has this to solve.
+- **Godot crashes where two threads pack a scene at once,** so `Models.Pack` lets one at a time.
+- **A scene off the main thread may wait on the renderer,** so the main thread mustn't wait for it without answering: `ComposedShots.Take` syncs as it waits.
+
+### What it hasn't got
+
+- Particles, such as fires and smoke, and rain or snow falling; `weather` is the sky and the fog. No sounds but the music, no shaking and no crossfades.
+- Ground beyond the 3×3 chunks round the place, so a high camera sees the edge.
+- Lamps among the map's objects don't light the cast, as in cut-scenes. What hangs from a held item doesn't swing, stars don't twinkle and there's no lens flare.
+- Lanes for the camera and the cast on [the timeline](editor.md#a-cinematics-timeline): they're keyed in the shot's fields or its JSON.
 
 ## The Theatre
 
