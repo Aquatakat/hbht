@@ -188,8 +188,10 @@ internal static partial class ModDialogs
             dialog.AddButton(answer, right: true, action: answer);
         void Answer(string? answer)
         {
-            picked.TrySetResult(answer);
+            // It goes first, as what waits for the answer goes on at once, and may ask something else, which would be put over this and go with it.
+            dialog.Hide();
             dialog.QueueFree();
+            picked.TrySetResult(answer);
         }
         dialog.Confirmed += () => Answer(answers[0]);
         dialog.CustomAction += action => Answer(action.ToString());
