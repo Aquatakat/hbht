@@ -62,6 +62,9 @@ namespace HBHT.Plugins.Records;
 /// <param name="KeptAfterBattle">
 /// A potion's effects outlast the battle it's drunk in, where every other battle effect ends with it.
 /// </param>
+/// <param name="Hangs">
+/// Its model hangs upright from the hand that holds it, by its origin, and sways a little, as a bucket or a lantern does. Without, it's fixed to the hand and turns with it, as a sword is.
+/// </param>
 public sealed record ItemRecord(
     RecordId Id,
     string Name,
@@ -87,7 +90,8 @@ public sealed record ItemRecord(
     int AiSpread = 0,
     bool Refused = false,
     [property: RefersTo(RecordTypes.Item)] RecordId? Becomes = null,
-    bool KeptAfterBattle = false)
+    bool KeptAfterBattle = false,
+    bool Hangs = false)
 {
     /// <summary>The least base value of <paramref name="stat"/> it needs, 0 for none.</summary>
     public int Requires(RecordId stat) => Requirements?.GetValueOrDefault(stat) ?? 0;

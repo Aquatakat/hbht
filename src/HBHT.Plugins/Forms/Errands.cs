@@ -28,8 +28,6 @@ public static class Errands
         return has.Count == 0 ? null : [.. has.SelectMany(r => r).Distinct().OrderBy(r => r, PluginCatalog.InOrder)];
     }
 
-    private const string Holds = "The woman in blue, aidyn:actor/0x279C, has one, and so do the town guards and everyone who fights with a weapon.";
-
     /// <summary>What of a chunk's errands won't be done, or may not come round right.</summary>
     internal static IEnumerable<ModNote> Notes(PluginCatalog catalog, ChunkRecord chunk)
     {
@@ -52,7 +50,7 @@ public static class Errands
                         break;
                     case ScriptOp.ActorHold:
                         foreach (var entity in who.Select(p => p.Entity).Distinct().Where(e => !HasHand(plugins, e)))
-                            yield return Note(node, at, $"{RecordNames.Of(catalog, entity)}'s model has no hand to hold anything in, as most townsfolk's haven't, so nothing's seen in it. {Holds}");
+                            yield return Note(node, at, $"{RecordNames.Of(catalog, entity)}'s model has no hand that can be told, so nothing's seen in it. Its actor's hands.right.joint says which part of the model it is.");
                         break;
                     case ScriptOp.ActorAnimate animate:
                         foreach (var entity in who.Select(p => p.Entity).Distinct())
@@ -74,7 +72,7 @@ public static class Errands
         }
 
         static bool HasHand(PluginSet plugins, RecordId entity) => plugins.TryGet<DbRecord>(entity)?.Body is not { } body || plugins.TryGet<ActorRecord>(body.Actor) is not { } actor
-            || SceneJoints.For(plugins, actor.Scene) is not { } joints || joints.HasHand;
+            || SceneJoints.For(plugins, actor.Scene) is not { } joints || SceneHands.Has(actor, joints, SceneHands.Right);
 
         ModNote Note(WanderNodeObject node, string field, string says) => new(chunk.Id, $"objects[{ChunkRecord.KeyOf(chunk.ObjectId(node))}].{field}", says);
     }

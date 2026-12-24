@@ -17,9 +17,13 @@ namespace HBHT.Plugins.Records;
 /// name in its namespace (<see cref="PositionalLists"/>). Read, state <i>i</i> is at position <i>i</i>; find one with <see cref="StateAt"/>.
 /// </param>
 /// <param name="Head">A head drawn on the actor, which it turns to look at things nearby.</param>
+/// <param name="Hands">
+/// Where it holds things, for a model that marks no hand or marks it wrong. With none, that's where the model marks it, or else where its arms are found to end.
+/// </param>
 public sealed record ActorRecord(RecordId Id, [property: RefersTo(RecordTypes.Scene)] RecordId Scene, [property: KeepZero] int RootTransform, [property: KeepZero, KeyOf("states")] int InitialState,
     [property: KeyedList(nameof(ActorState.Index), Positional = true)] IReadOnlyList<ActorState> States,
-    ActorHead? Head = null)
+    ActorHead? Head = null,
+    ActorHands? Hands = null)
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ActorRecord, ActorState?[]> _byPosition = new();
 
@@ -66,6 +70,19 @@ public sealed record ActorRecord(RecordId Id, [property: RefersTo(RecordTypes.Sc
 /// <param name="Scene">The head's scene (<c>aidyn:scene/0x…</c>).</param>
 /// <param name="Locator">The locator of the actor's scene it sits on, and faces along.</param>
 public sealed record ActorHead([property: RefersTo(RecordTypes.Scene)] RecordId Scene, [property: KeepZero] int Locator);
+
+/// <summary>Where an actor holds things, by its author's word, over what its model says (docs/formats/actors.md#hands). The base game's say nothing.</summary>
+/// <param name="Right">The hand for a weapon, a flask and what a script or an errand has it hold.</param>
+/// <param name="Left">The hand for a bow.</param>
+public sealed record ActorHands(ActorHand? Right = null, ActorHand? Left = null);
+
+/// <summary>One of an actor's hands. Each field left out is as it's without.</summary>
+/// <param name="Joint">
+/// The part of the model that's the hand, by its name: <c>transform 17</c> in one of the game's, or what its author called the bone in a model of a mod's own.
+/// </param>
+/// <param name="Offset">How far to move what's held from the middle of the hand: to its side, up it and to its front, as it lies in the hand.</param>
+/// <param name="Turn">How to turn what's held, in degrees about its side, its up and its front.</param>
+public sealed record ActorHand(string? Joint = null, System.Numerics.Vector3? Offset = null, System.Numerics.Vector3? Turn = null);
 
 /// <summary>One animation state of an actor.</summary>
 /// <param name="Index">
