@@ -23,7 +23,7 @@ public sealed class CameraMove
     /// <summary>The longest a move may be: five minutes, as an animation.</summary>
     public const int MostTicks = ModClip.MostTicks;
 
-    /// <summary>What a glTF's animation names a camera's lens by, with its number for the {0}: the extension that Blender writes with <i>Export Animation Pointer</i>.</summary>
+    /// <summary>What a glTF's animation names a camera's lens by: the extension that Blender writes with <i>Export Animation Pointer</i>.</summary>
     internal const string Pointer = "KHR_animation_pointer";
 
     // A jump from one tick to the next that's so many times the steps about it, and so far or so much of a turn at least, is a cut.

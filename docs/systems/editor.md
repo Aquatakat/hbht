@@ -345,6 +345,15 @@ The small picture is the place from outside (`ShotOutside`), with the cast where
 
 **What it hasn't got:** the keys' aims aren't handles.
 
+#### A move from Blender
+
+A camera that goes by [a move made in Blender](cinematics.md#a-move-from-blender) has one bar on its lane, with the move's name and length, and a dotted line where it waits before it or rests after it. What of it the shot is over before is faint. From outside, the way it goes is drawn as the keys' is, with no handles.
+
+- **Blender…**, beside the camera's buttons, writes the shot out, brings a move in or a newer one, and goes back to keys. A `.glb` with a camera dropped on the window with a timeline in front is for the shot it was written out of, or else the one at the playhead (`TimelineView.Move.cs`). With a move there already it asks whether it goes in its place or is another.
+- **The file and the record change in one step** (`ShotEdits.Bring`), so undoing has the older move and where it began. A move draws nothing, so the page's models are kept over it.
+- **The bar is dragged** to begin at another tick, before the shot's first too, and `,` and `.` nudge it. Something of it is always left to be seen. Delete goes back to keys (`BackToKeys`): those that were there, or five along the move where they don't say where the camera is and what it looks at.
+- **What's for keys says why it does nothing**: F4, 1, 2, 3 and Ctrl+D. `[` and `]` go to the bar. The picture can still be flown, to look about.
+
 ### A composed shot's cast
 
 Under the camera's lane is a row for each of the cast, of the same shot. One row is open, of whoever's chosen or was last: their marks, what they do, and what they hold, one under another. The rest are folded to a line. No more than five rows are in sight, or fewer in a low window, down to the open one, so the lanes under them stay where they are. The wheel over the names goes through the rest, and choosing someone brings their row.
@@ -491,7 +500,7 @@ Where a link names a record of a mod that's installed and isn't needed, the prob
 
 ### Bringing in pictures and models
 
-Dropping files on the window brings them in (`MainView.BringIn.cs`, over `BringIn` in the plugin library), as does Edit, *Bring in pictures and models…* (Ctrl+Shift+I): each is copied into the mod and named for its file, all as one step, and the first is opened. With a picture or a model open that the file could be, dropping asks whether it goes in that one's place; *Put a file in this one's place…* does so without asking. A model that began as one of the game's, written out to be animated, is brought in as [an animation](../formats/animation.md#a-mods-animations), and asks which if there are several. A model that moves is brought in with its animations and [an actor](../formats/animation.md#a-mods-actors), whose page is what's opened: it plays each and drives them by request. With that page open, dropping the model's file again asks whether it goes in its place. *Write this model out to animate…*, in the same menu, writes it from an actor, a scene or someone with a body, with or without a mod open. An animation's own page plays it on the model it was made for. A new picture is an image, or a texture if it's dropped on a texture and brought in as a new one. The Changes panel lists assets with the records, and *Remove*, or *Take out the file*, takes one out.
+Dropping files on the window brings them in (`MainView.BringIn.cs`, over `BringIn` in the plugin library), as does Edit, *Bring in pictures and models…* (Ctrl+Shift+I): each is copied into the mod and named for its file, all as one step, and the first is opened. With a picture or a model open that the file could be, dropping asks whether it goes in that one's place; *Put a file in this one's place…* does so without asking. A model that began as one of the game's, written out to be animated, is brought in as [an animation](../formats/animation.md#a-mods-animations), and asks which if there are several. A camera with nothing to draw, or a shot that was written out, is [a camera's move](#a-move-from-blender). A model that moves is brought in with its animations and [an actor](../formats/animation.md#a-mods-actors), whose page is what's opened: it plays each and drives them by request. With that page open, dropping the model's file again asks whether it goes in its place. *Write this model out to animate…*, in the same menu, writes it from an actor, a scene or someone with a body, with or without a mod open. An animation's own page plays it on the model it was made for. A new picture is an image, or a texture if it's dropped on a texture and brought in as a new one. The Changes panel lists assets with the records, and *Remove*, or *Take out the file*, takes one out.
 
 ## The editor's game
 

@@ -357,9 +357,38 @@ In the file it's this:
 - **Stepping back,** staggering or being shoved is an animation of your own: walking, they always face the way they go. One that ends somewhere else than it began takes them there, and they go on from there ([how](#a-step-back)). `"carries": "Always"` on a cue takes them along with one that comes back again, such as a blow that sends them reeling, and `"Never"` plays any on the spot.
 - **`holds`** puts an item in their hand: `[ { "tick": 60, "item": "aidyn:item/0x0710" } ]`, and with no `item` puts it away.
 - **The camera** moves gently from key to key. `steady` has it come to one at one speed, `cut` has it there at once, and `roll` leans it. One aimed at someone who isn't in the party is passed over.
+  A move with more in it than keys give can be [made in Blender](#a-camera-moved-in-blender).
 - **A tick before 0** is before the shot starts, for someone who's walking already in its first picture.
 
 The shot plays the same each time, and nothing in the game changes but the cinematic's `done` flag. `mod check` says what's wrong with one, such as a key past its end. No rain or snow falls in one yet, no fires burn and there are no sounds but the music. [Cinematics](systems/cinematics.md#composed-shots) has the whole of it.
+
+### A camera moved in Blender
+
+A crane, a handheld drift or a long flight is easier made where there's a rig and a curve to work on. Write the shot out, move its camera there, and bring that camera back. **The file you write out has the base game's place and people in it, so it's for your own computer and never for a mod.** What comes back into your mod is the camera's move alone.
+
+1. **Write the shot out.** With the playhead in it, **Blender…** and then *Write the shot out for Blender…*; by command, `hbht-cli mod model gate:shot/farewell farewell.glb`. Keep it outside your mod, which it's refused in.
+2. **Open it in Blender.** In a new file, set Output, **Frame Rate to 60 first**, so that a frame there is a tick here, then File, Import, glTF 2.0. Set the scene's end to the shot's last picture, its length less 3. The place is there with everyone in it, going about the shot as you scrub, and `shot camera` has the way it goes now. With 24 or 30 it works too, and what's between the frames is filled in evenly.
+3. **Look through it**: select `shot camera`, and View, Cameras, *Set Active Object as Camera*. Set Output, Resolution to 4 by 3, such as 1440 by 1080, as a cinematic's picture is, or what you see at the sides isn't what will be seen.
+4. **Move it.** To begin again, take its keys off with only it selected and Object, Animation, *Clear Keyframes…*; it stays where it is. Then key it, put it under an empty and turn that, or have it follow somebody by a constraint. Its lens is *Focal Length*, or *Field of View*, in its own properties, with a key there as for anything. Don't rename the empty called `gate:shot/farewell`, which says what shot it is and where its coordinates start. Anything else can be moved, hidden or taken out: none of it comes back.
+5. **Export it** with File, Export, glTF 2.0, as **glTF Binary (.glb)**. Three things there are off or otherwise until you set them:
+   - **Data, Cameras: on.** Without it there's no camera in the file.
+   - **Animation, Animation mode: *Active actions merged*.**
+   - **Animation, *Animation Pointer (Experimental)*: on,** if the lens changes. Without it the lens stays as it is on the first frame, and Blender doesn't say so.
+
+   And one more for a camera that a constraint, a path or a driver moves: **Animation, *Bake All Objects Animations*: on**. Without it, it comes out as if it had none. Leave *+Y Up* on.
+6. **Bring it in**: drop the file on the timeline, or **Blender…**, *Bring in a camera's move…*; by command, `hbht-cli mod bring crane.glb`. The camera's lane has it as one bar, with its name and how long it is, and what's said tells you its lens and how it goes with the shot's length. If the file has several cameras, you're asked which.
+7. **Go back and forth.** Change it in Blender, export it over the old file and drop it again: *Put it in its place* has the shot go by the new one, begun where you'd put the old one. Writing the shot out again has the camera as it goes now.
+
+In the file it's this, and the move is `assets/gate/cameramove/crane.glb`:
+
+```json
+"camera": { "move": "gate:cameramove/crane" }
+```
+
+- **It begins on the frame you had it begin on.** Drag the bar, or `"moveStart": 61`, for another tick. Before it begins the camera waits where it begins, and once it's over it stays where it ends. A `moveStart` under 1 has the shot come in on it part-way.
+- **It's the whole of the camera,** so keys can't change its aim or lens. Those the camera had are kept and not followed. For some of each, make two shots of the one, with a cut between.
+- **Back to keys**: Delete with the bar chosen, or **Blender…**, *Go back to keys*. The old keys are gone by again, or a few made along the move where there were none. The move stays in the mod until you take it out.
+- **What isn't in the file**: what people hold, the sky, fires and smoke, and light, so it's all plainly lit. Someone with [an armature of your own](#people-and-creatures) stands as they were made. Trees that are flat cards don't turn to your camera. In Blender's Solid view leaves are filled in where the game has gaps; Material Preview has the gaps.
 
 ## Music across a cinematic's shots
 
@@ -575,8 +604,11 @@ You can make an animation for any person, creature or thing the game has: a fall
 
 1. **Write the model out.** Open the town guard's actor (`aidyn:actor/0x2A58`), or the guard himself, and use Edit, *Write this model out to animate…*; by command, `hbht-cli mod model aidyn:actor/0x2A58 guard.glb`. Keep it outside your mod.
 2. **Open it in Blender.** In a new file, set Output, Frame Rate to 60 (30 or 24 will do), then File, Import, glTF 2.0. He's in pieces, as the game has him: each part is an object called `transform` and a number, set at the joint it turns about, all under an empty called `aidyn:scene/0x2A46`. **Leave the names and what's under what as they are**: that's how the game knows them. There are no bones, so you work in Object Mode.
-3. **See what he does already.** The animations he has are in the file, named for what they're for, `borg6 10838 standing`, each a track in the Nonlinear Animation editor. Star one to play it. Take the tracks out before you start on yours, or they'll play under it.
-4. **Animate.** Turn and move the parts and key them (I, *Location & Rotation*). `transform 2` is the whole of him, and `transform 3`, under it, is mostly the hips: lower that for a fall. Start from how he stands, as the game goes from one animation to the next at once, and end on just the pose he's to be left in, with a key there. For someone who's only ever found in it, one keyframe is enough. The ground is at 0.
+3. **See what he does already.** The animations he has are in the file, named for what they're for, `borg6 10838 standing`, each a track in the Nonlinear Animation editor. Beside those, every part comes in playing the first of them, for a guard `borg6 10823 sneak`, and **what you key goes into that one, with the rest of him sneaking under it**, until you put him in a pose of your own:
+   - Before you import, turn on Edit, Preferences, Add-ons, glTF 2.0, *Animation UI*. Then the Dope Sheet's sidebar (N) has a **glTF** tab that lists his animations, and the star beside one has all of him play it. (The Nonlinear Animation editor's own stars are for a part at a time.)
+   - Star `borg6 10838 standing`, and go to frame 1.
+   - Select everything (A), and Object, Animation, *Bake Action…*, from frame 1 to 1, with *Overwrite Current Action* off. Now each part has an action of its own, which has it standing on frame 1 and nothing else. The tracks can stay: they don't play.
+4. **Animate.** Turn and move the parts and key them (I, *Location & Rotation*). `transform 2` is the whole of him, and `transform 3`, under it, is mostly the hips: lower that for a fall. He starts from how he stands, as you've baked it, since the game goes from one animation to the next at once. End on just the pose he's to be left in, with a key there. For someone who's only ever found in it, one keyframe is enough. The ground is at 0.
 5. **Export** with File, Export, glTF 2.0: **glTF Binary (.glb)**, Transform *+Y Up* on, Animation on, and Animation mode *Active Actions merged*, so all the parts make one animation.
 6. **Bring it in**: drop it on the editor's window, or `hbht-cli mod bring fall.glb`. It's `mymod:animation/fall`, and its page plays it. What was changed or left out is said in the Problems panel. If the file has several of yours, you're asked which.
 7. **Give it to him.** An actor's `states` say which animation plays for which request. This gives every guard with this actor a fall, for Dying:
@@ -599,11 +631,11 @@ The first is the new state, which goes back to standing (state 0) when it's over
 
 For someone in [a shot of your own](#a-shot-of-your-own) to back away from something, make them a step back and give it to their actor under a name. Every scene can use it then. For the town guard:
 
-1. **Write him out and open him in Blender**, as above.
-2. **Move him back by `transform 2`**: key its place where it is on the first frame, and half a unit along Blender's +Y, which is behind him, on the last, a second later. That's all of him, sliding.
-3. **Give him feet.** Turn the thighs (`transform 4` and `transform 5`) and the shins and feet under them, so that one foot is lifted and set down behind him, and then the other. While a foot is down it has to stay where it is on the ground as he goes back over it. Lower `transform 3` a little, or his legs are too straight to reach.
-4. **End as he stands**, half a unit further back, as he goes back to standing at once. For more than a step, have him do it over and over in the shot.
-5. **Export it and bring it in** as `mymod:animation/step_back`.
+1. **Write him out, open him in Blender and have him stand**, as above.
+2. **Move him back by `transform 2`**: key its place where it is on the first frame, and half a unit along Blender's +Y, which is behind him, on the last, frame 61, a second later. That's all of him, sliding.
+3. **Give him feet.** His left leg is `transform 4`, with its shin, `transform 7`, and its foot, `transform 15`; his right is `5`, `8` and `16`. Turn each about its own X (R, X, X), so that one foot is lifted and set down half a unit behind where it was, and then the other. While a foot is down it has to stay where it is on the ground as he goes back over it: an empty put at the ankle shows whether it does. Keys three to five frames apart are enough. Lower `transform 3` by 0.05 in the middle, or his legs are too straight to reach.
+4. **End as he stands**, half a unit further back, as he goes back to standing at once: before you turn anything, select it all and key it on the last frame too. For more than a step, have him do it over and over in the shot.
+5. **Export it**, *Active Actions merged*, **and bring it in** as `mymod:animation/step_back`.
 6. **Name it and give it to him.** The request's `label` is what the editor calls it:
 
 ```json

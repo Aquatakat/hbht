@@ -71,7 +71,7 @@ It's a `TextBand` with its grow flag (`TextBand.Create`, made by `Cinematic.Capt
 - **`place`**: a `chunk`, drawn with those around it, or a `scene` by itself; `hour` (noon) and `weather` (clear), which don't go by the game's, so that a shot looks the same whenever it plays.
 - **`supposes`**: flags and what they're to be, over the game's own. Shamsuk's tower stands in a shot that supposes 458 clear, long after it has come down. A derived flag can be supposed too, and is then what's said whatever it's worked out from.
 - **`cast`**, by `key`: an `entity`, a place in the party (`hbht:who/companion/1`) or the `model` of a thing, with its `path`, `cues` and `holds`.
-- **`camera`**: a `path` of `position`, `aim` or `aimAt`, `fov` and `roll`.
+- **`camera`**: a `path` of `position`, `aim` or `aimAt`, `fov` and `roll`, or a `move` [from Blender](#a-move-from-blender) in place of it.
 
 Everything that happens is a key with its `tick`, on the clock captions go by (the scene's time less 1, so a shot's pictures are ticks 1 to `length` − 3), and every list is keyed by its tick, so that two mods can each patch one key of the same path. **A key says only what it changes.** What it leaves out goes on between the keys about it that do say it, so a camera turns at one pace and moves at another.
 
@@ -132,6 +132,34 @@ Where someone goes is then no longer known from the keys alone, since how they f
 
 A shot could carry both, but only if the clip kept them. That's for `AnimationReader.Settle` to write beside what it does now, the root's place across and its turn a tick, as extras of the clip: trek and battles move a body by the root's Z alone and draw the root's turn, so the root's own track has to stay as it is. `ShotActor` would then go by both, take the turn off what's drawn and give it to the way they face, and leave them facing so.
 
+### A move from Blender
+
+A camera that wants more than keys give is moved in Blender, against the shot written out for it, and brought back. [Modding](../modding.md#a-camera-moved-in-blender) has the steps, and [the editor](editor.md#a-move-from-blender) what the timeline does.
+
+**The move is an asset of its own type,** `mymod:cameramove/crane`, `assets/<mod>/cameramove/<name>.glb`, which the shot's camera names: `"camera": { "move": "mymod:cameramove/crane", "moveStart": 61 }`. It's a glTF with one camera and one animation, a sample a tick of its place, its turn and, if it changes, its lens (`CameraMove`). Only whole ticks are ever shown, so nothing of it is lost. A minute is about 130 KB.
+
+- **Not keys in the record.** A key a tick would be hundreds to a shot, which nobody could read, merge or drag, and fewer would lose what the move was made for. As an asset, a newer file takes the older one's place without the record changing, and another mod can put its own in, or move `moveStart`, by one field. It isn't an `animation`, as those move a model's joints and are looked for by the scene they fit.
+- **It's in the shot's own coordinates,** from its chunk's corner, as keys are.
+- **`moveStart`** is the shot's tick that the first sample is on. Left out, it's when the file has it, by its own clock at 60 a second, so that a move made against the shot is where it was made to be. Under 1, the shot comes in on it part-way.
+- **A length that differs is no fault.** Before a move the camera waits at its first sample, and after it rests at its last. `ShotRules` says only where none of it would be seen, and bringing one in says how the two go together (`ShotEdits.Fits`).
+- **It's the whole of the camera.** Keys beside it are kept, not followed: a key that overrode one thing of a move for a while would need its own rules for blending in and out, and two shots of the one, with a cut between, do the same plainly.
+- **A cut** in a move is a jump of over eight times the steps on either side of it (`CameraMove.Cuts`), which the view then goes straight to. In a film of fewer frames than ticks it's on the later frame, with nothing in between.
+
+**Written out** (`ShotOut`, `ShotModel`; `mod model <shot>`): under an empty named by the shot's ID, `place` has what the chunks draw, `cast` each of the cast by name, and `shot camera` the camera as it goes now, keys or move. It's all one animation, a pose a tick from tick 1, as Blender plays only the first of several on opening a file. The cast do in it all that they do in the shot, parts posed by the core's own `SceneSkeleton`, so that a camera can be timed to a turn of the head. What's in their hands, the sky, particles and light aren't there, and a mod's own model on an armature stands at rest. Every mesh's name begins `hbht shot `, so that the game's models are known for what they are wherever the file comes back: it's refused as a scene, and never written into a mod's folder (`BringIn.WhyNotThere`).
+
+**Brought back** (`CameraMoveReader`, behind `BringIn`). Only the camera and what carries it is read, up to the shot's empty and relative to it, so an author can move or turn that out of the way. What Blender 5.3's exporter does, tried by script with real exports, each compared with what Blender said of the camera on all 300 ticks:
+
+| In Blender | In the file | So |
+| --- | --- | --- |
+| *Cameras* is off until it's turned on | no camera | refused, saying which box |
+| A lens with keys | nothing, without a word, unless *Animation Pointer (Experimental)* is on. Then `KHR_animation_pointer` to `/cameras/0/perspective/yfov`, a value a frame, turned to the picture's height by the render's shape | read; without it the lens is the first frame's, and what's said on bringing it in names it |
+| Its cameras look along −Z with +Y up, as glTF's do, in a world that's Z up | the turn is in the camera's own node, under an empty too | nothing to do. *+Y Up* turned off is told by the empty `up`, and refused |
+| *Active actions merged*, *Actions*, *Scene* | one animation, or one for each object and one for the lens | those that move different parts are put together |
+| A constraint | nothing of it, in the first two, unless *Bake All Objects Animations* is on | a camera that doesn't move is said to, with that box named |
+| 24 or 30 frames a second | keys at those times, frame 1 at a twenty-fourth | even between frames, off by up to 0.001 of a unit and 0.02° |
+
+At 60 frames a second a crane with a lean and a changing lens came back within 0.0001 of a unit, 0.0005° in how it's turned and 0.0001° in its lens. The tests' files are Blender's too, of nothing of the game's (`make_camera.py`).
+
 ### How it's shown
 
 - **Everything is a function of the tick,** so a tick gone straight to is what playing to it shows. Where that can't be worked out from the keys, as an actor's animations come of all the ticks before, the shot is played for each of the cast from their first key as far as is asked for, once, and kept (`ShotActor`; `ActorTape` for the place's own actors). Clouds and lamps are worked out for the tick (`Clouds.ShowAt`, `WorldLights.BeginFrameAt`). Every roll is from a fixed seed.
@@ -147,6 +175,7 @@ A shot could carry both, but only if the clip kept them. That's for `AnimationRe
 
 ### What it hasn't got
 
+- A cast moved in Blender in the same file: only the camera comes back.
 - Particles, such as fires and smoke, and rain or snow falling; `weather` is the sky and the fog. No sounds but the music, no shaking and no crossfades.
 - Ground beyond the 3×3 chunks round the place, so a high camera sees the edge.
 - Lamps among the map's objects don't light the cast, as in cut-scenes. What hangs from a held item doesn't swing, stars don't twinkle and there's no lens flare.
