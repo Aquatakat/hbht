@@ -36,7 +36,7 @@ public sealed record ShotGoPlan(string Who, ShotGoWay Way, int Tick, IReadOnlyLi
     public string Says(string name)
     {
         if (!IsChange)
-            return $"{name} is there already";
+            return Mark > Tick ? $"{name} is on the way there already" : $"{name} is there already";
         var at = CinematicTimeline.Seconds(Tick);
         var instead = Gone.Count > 0 ? ", in place of where they were going" : "";
         if (IsStart)
@@ -131,6 +131,9 @@ public static class ShotGo
         var ends = After() is not { Cut: false } later || Far(to, later.Position!.Value) < Stir;
         List<ShotPathKey> way_ = on is null ? [new ShotPathKey(tick, here)] : [];
         way_.Add(new ShotPathKey(there, to));
+        // It's what they do as it is.
+        if (on is not null && gone is [var only] && only == there && places.First(k => k.Tick == only) is { Cut: false } same && Vector3.Distance(same.Position!.Value, to) < 1e-3f)
+            return Plan([], [], there, null) with { IsChange = false };
         return Plan(way_, gone, there, actor.OnFoot ? new ShotWalk(on?.Tick ?? tick, there, Far(here, to), (fresh ? 1 : 0) + (ends ? 1 : 0), walk, run) : null);
 
         Vector3 Local(Vector3 at) => ShotSight.Round(at - origin);

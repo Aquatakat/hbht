@@ -440,8 +440,7 @@ public sealed class ShotActor
         var (walk, run) = (OwnPace(ref _walk, Movement.Body.Walk), OwnPace(ref _run, Movement.Body.Run));
         if (walk <= 0 && run <= 0)
             return null;
-        // By ratio: twice as fast as the one is as far off as half as fast as the other.
-        return run <= 0 || walk > 0 && pace * pace <= walk * run ? (Movement.Body.Walk, walk) : (Movement.Body.Run, run);
+        return ShotWalk.Runs(walk, run, pace) ? (Movement.Body.Run, run) : (Movement.Body.Walk, walk);
     }
 
     private float? _walk, _run;

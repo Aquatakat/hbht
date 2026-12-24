@@ -123,7 +123,7 @@ public sealed partial class ShotOutside : SubViewportContainer
     public Func<InputEventKey, bool>? KeyPressed { get; set; }
 
     /// <summary>Whether a key's being moved.</summary>
-    public bool IsMoving => _hold is { IsMoving: true } || _nudged is not null;
+    public bool IsMoving => _hold is { IsMoving: true } || _castHold is { IsMoving: true } || _nudged is not null || _castNudged is not null;
 
     /// <summary>Looks on a shot at a tick, or with null, on nothing.</summary>
     /// <param name="view">What its camera sees there.</param>
@@ -150,7 +150,7 @@ public sealed partial class ShotOutside : SubViewportContainer
         if (!IsVisibleInTree() || _of is null)
             return;
         Fly(delta);
-        if (_nudged is not null && (_sinceNudge += delta) > Rests)
+        if ((_nudged is not null || _castNudged is not null) && (_sinceNudge += delta) > Rests)
             FinishNudging();
     }
 
@@ -278,6 +278,8 @@ public sealed partial class ShotOutside : SubViewportContainer
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } press:
                 FinishNudging();
                 (_pressedAt, _isTurning) = (press.Position, false);
+                if (TakeMark(press.Position))
+                    return true;
                 // As on the map, only what's picked already is dragged.
                 if (PickedHandle is not { } held)
                     return true;
@@ -288,6 +290,11 @@ public sealed partial class ShotOutside : SubViewportContainer
                 _hold = new Hold(held, press.Position, press.Position - new Vector2(on.X, on.Y), lifts);
                 return true;
             case InputEventMouseMotion motion when (motion.ButtonMask & MouseButtonMask.Left) != 0:
+                if (_castHold is { } mark)
+                {
+                    DragMark(mark, motion);
+                    return true;
+                }
                 if (_hold is { } hold)
                 {
                     Drag(hold, motion.Position);
@@ -299,10 +306,13 @@ public sealed partial class ShotOutside : SubViewportContainer
                 return false;
             case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } release:
                 var (wasPressed, wasTurning, let) = (_pressedAt is not null, _isTurning, _hold);
-                (_pressedAt, _isTurning, _hold) = (null, false, null);
-                if (let is { IsMoving: true })
+                var letMark = _castHold;
+                (_pressedAt, _isTurning, _hold, _castHold) = (null, false, null, null);
+                if (letMark is { IsMoving: true })
+                    LetGo(letMark);
+                else if (let is { IsMoving: true })
                     LetGo(let);
-                else if (wasPressed && !wasTurning)
+                else if (wasPressed && !wasTurning && !PickCast(release.Position, release.ShiftPressed || release.CtrlPressed))
                     KeyPicked?.Invoke(HandleAt(release.Position)?.Tick);
                 return true;
             default:
@@ -320,9 +330,7 @@ public sealed partial class ShotOutside : SubViewportContainer
         }
         if (hold.Lifts || Input.IsKeyPressed(Key.Z))
         {
-            var deep = (hold.Move.At.ToGodot() - _camera.GlobalPosition).Dot(-_camera.GlobalBasis.Z);
-            var perPixel = 2 * Mathf.Max(0.1f, deep) * Mathf.Tan(Mathf.DegToRad(_camera.Fov / 2)) / Math.Max(1, Size.Y);
-            hold.Move.Lift((hold.Last.Y - point.Y) * perPixel / Math.Max(0.35f, Mathf.Cos(_orbit.Pitch)));
+            hold.Move.Lift((hold.Last.Y - point.Y) * PerPixel(hold.Move.At.ToGodot()));
         }
         else
         {
@@ -331,6 +339,13 @@ public sealed partial class ShotOutside : SubViewportContainer
         }
         hold.Last = point;
         Held?.Invoke(hold.Held.Tick, hold.Move.At);
+    }
+
+    /// <summary>How much higher somewhere is for each pixel it's further up.</summary>
+    private float PerPixel(Vector3 at)
+    {
+        var deep = (at - _camera.GlobalPosition).Dot(-_camera.GlobalBasis.Z);
+        return 2 * Mathf.Max(0.1f, deep) * Mathf.Tan(Mathf.DegToRad(_camera.Fov / 2)) / Math.Max(1, Size.Y) / Math.Max(0.35f, Mathf.Cos(_orbit.Pitch));
     }
 
     private void LetGo(Hold hold)
@@ -349,11 +364,12 @@ public sealed partial class ShotOutside : SubViewportContainer
         (_hold, _nudged, _pressedAt) = (null, null, null);
         if (held is not null)
             Held?.Invoke(held.Held.Tick, null);
+        PutMarkBack();
     }
 
     private bool TakeKey(InputEventKey key)
     {
-        if (_hold is { IsMoving: true })
+        if (_hold is { IsMoving: true } || _castHold is { IsMoving: true })
         {
             // Nothing else while something's held, such as undoing the step before.
             if (key.Keycode == Key.Escape)
@@ -370,6 +386,10 @@ public sealed partial class ShotOutside : SubViewportContainer
             LookFrom(_view.Eye.ToGodot(), _view.Aim.ToGodot());
             return true;
         }
+        if (_castNudged is not null && key.Keycode == Key.Escape)
+            return PutMarkBack();
+        if (TakeCastKey(key))
+            return true;
         if (PickedHandle is not { } held)
             return false;
         var by = key.ShiftPressed ? 1 : 0.1f;
@@ -408,6 +428,11 @@ public sealed partial class ShotOutside : SubViewportContainer
     /// <summary>Has done what the keys have, as before anything that goes by what the records are.</summary>
     public void FinishNudging()
     {
+        if (_castNudged is { } mark)
+        {
+            _castNudged = null;
+            LetGo(mark);
+        }
         if (_nudged is not { } nudged)
             return;
         _nudged = null;
@@ -467,13 +492,14 @@ public sealed partial class ShotOutside : SubViewportContainer
                 _over.DrawCircle(tip, 5, colour);
             }
         }
+        DrawCast(over, diagram);
         if (small)
             return;
         foreach (var actor in _of.Play.Cast.Where(a => a.IsThere))
         {
             var name = NameOf(actor.Key);
             if (over.Seen(actor.AimAt(_tick).ToGodot() + new Vector3(0, 0.3f, 0)) is { } head)
-                over.Say(head - new Vector2(GetThemeDefaultFont().GetStringSize(name, fontSize: 13).X / 2, 0), name, Colors.White, 13);
+                over.Say(head - new Vector2(GetThemeDefaultFont().GetStringSize(name, fontSize: 13).X / 2, 0), name, _chosen.Contains(actor.Key) ? CastColour : Colors.White, 13);
         }
         if (HasFocus())
             OverPlace.Cross(_over, Size / 2, CameraColour with { A = 0.5f });

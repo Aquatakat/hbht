@@ -425,8 +425,8 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
     {
         CinematicLane.Captions => pick.At < record.Shots[pick.Shot].Captions.Count,
         CinematicLane.Fades => pick.At < record.Shots[pick.Shot].Fades.Count,
-        // Its keys are in the shot's own record.
-        CinematicLane.Camera => false,
+        // Its keys and its cast are in the shot's own record.
+        CinematicLane.Camera or CinematicLane.Cast => false,
         _ => pick.At == 0,
     };
 

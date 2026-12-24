@@ -34,7 +34,7 @@ public sealed partial class TimelineView
     {
         if (_screen is not null && _models == state.Models)
             return;
-        _models = state.Models;
+        (_models, _assets, _ground) = (state.Models, state.Plugins, null);
         _warm.Clear();
         _made.Clear();
         (_posed, _waitsFor) = (null, null);
@@ -95,7 +95,7 @@ public sealed partial class TimelineView
     }
 
     /// <summary>
-    /// What a composed shot is made from, as text: its record, and the chunk it's in. Not its camera, which another is put in place of with nothing made again, nor its label. It's asked for at every tick, so it's kept
+    /// What a composed shot is made from, as text: its record, and the chunk it's in. Not its camera or its cast, of which only what's otherwise is made again, nor its label. It's asked for at every tick, so it's kept
     /// while the records are the same.
     /// </summary>
     private string MadeFrom(RecordId shot)
@@ -105,7 +105,7 @@ public sealed partial class TimelineView
         var chunk = (string?)json?["place"]?["chunk"] is { } text && RecordId.TryParse(text, out var id) ? plugins.GetJson(id) : null;
         if (_madeOf.TryGetValue(shot, out var was) && was.Shot == json && was.Chunk == chunk)
             return was.Text;
-        var parts = json?.Where(f => f.Key is not ("camera" or "label")).Select(f => $"{f.Key} {f.Value?.ToJsonString()}") ?? [];
+        var parts = json?.Where(f => f.Key is not ("camera" or "cast" or "label")).Select(f => $"{f.Key} {f.Value?.ToJsonString()}") ?? [];
         var made = $"{shot} {string.Join(" ", parts)} {chunk?.ToJsonString()}";
         _madeOf[shot] = (json, chunk, made);
         return made;
@@ -272,6 +272,8 @@ public sealed partial class TimelineView
 
     public override void _Process(double delta)
     {
+        if (!_isPlaying)
+            StepShown(delta);
         // It waits for a shot that isn't there yet.
         if (!_isPlaying || _timeline is not { } timeline)
             return;

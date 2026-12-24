@@ -32,7 +32,15 @@ public sealed record ShotWalk(int From, int To, float Length, int Rests, float W
     public float Pace => Length / Math.Max(1, To - From - Rests * Math.Min(ShotActor.Ease, (To - From) / 4) / 2f) * Cadence.TicksPerSecond;
 
     /// <summary>Whether they run it, as whichever is nearer.</summary>
-    public bool IsRun => Run > 0 && !(Walk > 0 && Pace * Pace <= Walk * Run);
+    public bool IsRun => Runs(Walk, Run, Pace);
+
+    /// <summary>
+    /// Whether a run is nearer to a pace than a walk is, by ratio: twice as fast as the one is as far off as half as fast as the other. Whose run is no faster than their walk, as some have only the one, walks.
+    /// </summary>
+    internal static bool Runs(float walk, float run, float pace) => run > 0 && (walk <= 0 || run > walk * 1.05f && pace * pace > walk * run);
+
+    /// <summary>Whether they've a run that's another thing than their walk.</summary>
+    public bool HasRun => Run > 0 && (Walk <= 0 || Run > Walk * 1.05f);
 
     public ShotPace Fit
     {
@@ -68,8 +76,8 @@ public sealed record ShotWalk(int From, int To, float Length, int Rests, float W
             return $"{way}.";
         if (Fit == ShotPace.Own)
             return $"{name} {(IsRun ? "runs" : "walks")} it, {way}.";
-        var is_ = Fit switch { ShotPace.Slow => $"slower than {name} {(Walk > 0 ? "walks" : "runs")}", ShotPace.Fast => $"faster than {name} {(Run > 0 ? "runs" : "walks")}", _ => $"between {name}'s walk and run" };
-        var own = string.Join(" and ", new[] { Walk > 0 ? $"a walk takes {CinematicTimeline.Seconds(TicksAt(Walk))}" : null, Run > 0 ? $"a run {(Walk > 0 ? "" : "takes ")}{CinematicTimeline.Seconds(TicksAt(Run))}" : null }.OfType<string>());
+        var is_ = Fit switch { ShotPace.Slow => $"slower than {name} {(Walk > 0 ? "walks" : "runs")}", ShotPace.Fast => $"faster than {name} {(HasRun ? "runs" : "walks")}", _ => $"between {name}'s walk and run" };
+        var own = string.Join(" and ", new[] { Walk > 0 ? $"a walk takes {CinematicTimeline.Seconds(TicksAt(Walk))}" : null, HasRun ? $"a run {(Walk > 0 ? "" : "takes ")}{CinematicTimeline.Seconds(TicksAt(Run))}" : null }.OfType<string>());
         return $"{way} is {is_}: {own}.";
     }
 }

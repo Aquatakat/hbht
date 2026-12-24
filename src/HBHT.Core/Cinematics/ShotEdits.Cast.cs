@@ -57,11 +57,17 @@ public sealed partial class ShotEdits
     /// <summary>What to call someone new: their name, or a thing's type, with a number after it where there's one of that name. In another's shot it's in the mod's namespace, as any mod may put someone in.</summary>
     private string NameFor(IReadOnlyList<ShotMember> cast, RecordId what)
     {
-        var name = ModSession.IdFor(Who.Is(what) ? what.Key.Replace('/', '_') : RecordNames.Given(session.Catalog, what) ?? (AssetUses.IsFor(what.Type) ? AssetUses.Of(session.Catalog)[what].What : ""));
+        return Free(cast, KeyOf(session.Catalog, what), _own is not null || Shot.Namespace == session.Mod?.Id ? "" : $"{session.Mod?.Id}:");
+    }
+
+    /// <summary>The name that's made for someone, of what they're called.</summary>
+    internal static string KeyOf(PluginCatalog catalog, RecordId what)
+    {
+        var name = ModSession.IdFor(Who.Is(what) ? what.Key.Replace('/', '_') : RecordNames.Given(catalog, what) ?? (AssetUses.IsFor(what.Type) ? AssetUses.Of(catalog)[what].What : ""));
         // Of a long one the first few words do.
         if (name.Length > 20 && name.LastIndexOf('_', 20) is > 0 and var end)
             name = name[..end];
-        return Free(cast, name.Length == 0 ? FieldWords.TypeName(what.Type) : name, _own is not null || Shot.Namespace == session.Mod?.Id ? "" : $"{session.Mod?.Id}:");
+        return name.Length == 0 ? FieldWords.TypeName(what.Type) : name;
     }
 
     private static string Free(IReadOnlyList<ShotMember> cast, string name, string before)
@@ -150,13 +156,18 @@ public sealed partial class ShotEdits
             Key(List(record, put.Who, ShotCastPart.Mark), put.Tick)["position"] = Place(put.To);
     }
 
-    /// <summary>Has marks say which way they face.</summary>
+    /// <summary>Has marks say which way they face, or where there's none on a tick, has them turn there.</summary>
     public void Turn(IReadOnlyList<ShotTurn> turns) => Edit($"Turn {Whom([.. turns.Select(p => p.Who).Distinct()])}{(turns.Count == 1 ? $" at {At(turns[0].Tick)}" : "")} of {Name}", r => Turn(r, turns));
 
     public static void Turn(JsonObject record, IReadOnlyList<ShotTurn> turns)
     {
         foreach (var turn in turns)
-            Key(List(record, turn.Who, ShotCastPart.Mark), turn.Tick)["facing"] = Facing(turn.Way);
+        {
+            var path = List(record, turn.Who, ShotCastPart.Mark);
+            if (path.OfType<JsonObject>().FirstOrDefault(k => TickOf(k) == turn.Tick) is not { } key)
+                PutIn(path, key = new JsonObject { ["tick"] = turn.Tick });
+            key["facing"] = Facing(turn.Way);
+        }
     }
 
     /// <summary>Has someone come to a mark another way. On foot they only walk or are there at once.</summary>
@@ -280,6 +291,13 @@ public sealed partial class ShotEdits
         if (part != ShotCastPart.Mark && list.Count == 0)
             Member(r, who).Remove(ListOf(part));
     });
+
+    /// <summary>Has something on someone's lane not be there.</summary>
+    public static void TakeOff(JsonObject record, string who, ShotCastPart part, int tick)
+    {
+        var list = List(record, who, part);
+        list.Remove(Key(list, tick));
+    }
 
     /// <summary>What part of a lane something is on, in a word.</summary>
     public static string WordOf(ShotCastPart part) => part switch { ShotCastPart.Mark => "mark", ShotCastPart.Cue => "cue", ShotCastPart.Hold => "what they hold", _ => "lane" };

@@ -21,6 +21,9 @@ public partial class ShotWorld : Node3D
     private readonly List<(ActorAnimator Animator, ActorTape Tape)> _placed = [];
     private readonly List<ScrollingScene> _scrolling = [];
     private readonly List<Node3D> _facings = [];
+    private readonly Models _models = null!;
+    private readonly Texture2D? _shadow;
+    private readonly PhysicsInterpolationModeEnum _mode;
     private readonly List<CastView> _cast = [];
     private readonly List<(ShotActor Actor, PosedScene Scene)> _things = [];
 
@@ -32,6 +35,7 @@ public partial class ShotWorld : Node3D
         Play = play;
         // Nothing's emitters start: theirs go on by themselves (docs/systems/cinematics.md#composed-shots).
         models = models.With(null);
+        (_models, _shadow, _mode) = (models, shadow, isSmoothed ? PhysicsInterpolationModeEnum.On : PhysicsInterpolationModeEnum.Off);
         var stage = play.Stage;
         if (stage.Zone is { } zone)
         {
@@ -60,22 +64,24 @@ public partial class ShotWorld : Node3D
             AddChild(set.Node);
             _facings.AddRange(set.Facings);
         }
-        var mode = isSmoothed ? PhysicsInterpolationModeEnum.On : PhysicsInterpolationModeEnum.Off;
         foreach (var actor in play.Cast)
+            PutIn(plugins, actor);
+    }
+
+    private void PutIn(PluginSet plugins, ShotActor actor)
+    {
+        if (actor.Look is { } look)
         {
-            if (actor.Look is { } look)
-            {
-                var view = new CastView(actor, look, plugins, models, actor.Entity is null || stage.Zone is null ? null : shadow) { PhysicsInterpolationMode = mode };
-                _cast.Add(view);
-                AddChild(view);
-            }
-            else if (actor.Scene is { } model && PosedScene.Of(models, model) is { } thing)
-            {
-                thing.Node.PhysicsInterpolationMode = mode;
-                _things.Add((actor, thing));
-                AddChild(thing.Node);
-                _facings.AddRange(thing.Facings);
-            }
+            var view = new CastView(actor, look, plugins, _models, actor.Entity is null || Play.Stage.Zone is null ? null : _shadow) { PhysicsInterpolationMode = _mode };
+            _cast.Add(view);
+            AddChild(view);
+        }
+        else if (actor.Scene is { } model && PosedScene.Of(_models, model) is { } thing)
+        {
+            thing.Node.PhysicsInterpolationMode = _mode;
+            _things.Add((actor, thing));
+            AddChild(thing.Node);
+            _facings.AddRange(thing.Facings);
         }
     }
 
@@ -86,8 +92,47 @@ public partial class ShotWorld : Node3D
     /// <summary>Whether anything in it is flat and turned to whoever looks, as many trees are.</summary>
     public bool HasFlat => _facings.Count > 0;
 
-    /// <summary>Goes on with another camera, everything else staying as it is.</summary>
-    public void SetCamera(ShotCamera camera) => Play = Play.WithCamera(camera);
+    /// <summary>
+    /// Goes on with the shot as its record is now, its place staying as it is (<see cref="ShotPlay.With"/>). Whoever of the cast is otherwise is only posed by what they do now, and drawn anew only where they look otherwise.
+    /// </summary>
+    public void Set(PluginSet plugins, ShotRecord shot)
+    {
+        var was = Play.Cast;
+        Play = Play.With(plugins, shot);
+        if (Play.Cast == was)
+            return;
+        var gone = was.Except(Play.Cast).ToList();
+        foreach (var actor in Play.Cast.Except(was))
+        {
+            // Under another name they're the same to look at.
+            if (gone.OrderBy(a => a.Key != actor.Key).FirstOrDefault(a => LooksLike(a, actor)) is { } before)
+            {
+                gone.Remove(before);
+                if (_cast.Find(v => v.Actor == before) is { } view)
+                    view.Actor = actor;
+                else if (_things.FindIndex(t => t.Actor == before) is >= 0 and var at)
+                    _things[at] = (actor, _things[at].Scene);
+                continue;
+            }
+            PutIn(plugins, actor);
+        }
+        foreach (var actor in gone)
+        {
+            if (_cast.Find(v => v.Actor == actor) is { } view)
+            {
+                _cast.Remove(view);
+                view.QueueFree();
+            }
+            else if (_things.FindIndex(t => t.Actor == actor) is >= 0 and var at)
+            {
+                _facings.RemoveAll(_things[at].Scene.Facings.Contains);
+                _things[at].Scene.Node.QueueFree();
+                _things.RemoveAt(at);
+            }
+        }
+    }
+
+    private static bool LooksLike(ShotActor a, ShotActor b) => (a.Entity, a.Member.Model, a.Scale, a.Look?.Actor, a.Look?.Radius, a.Look?.Alpha) == (b.Entity, b.Member.Model, b.Scale, b.Look?.Actor, b.Look?.Radius, b.Look?.Alpha);
 
     /// <summary>Has everything as it is on a tick, and says what the camera sees.</summary>
     /// <param name="through">What it's seen through in place of the shot's camera, or null for that.</param>
@@ -135,20 +180,21 @@ public partial class ShotWorld : Node3D
     /// <summary>One of the cast, drawn as a cut-scene's actor is.</summary>
     private sealed partial class CastView : BodyView
     {
-        private readonly ShotActor _actor;
+        /// <summary>Whom it's posed as.</summary>
+        public ShotActor Actor { get; set; }
 
         public CastView(ShotActor actor, EntityBody look, PluginSet plugins, Models models, Texture2D? shadow)
             : base($"Cast {actor.Key}", new Body(default, look.Radius, actor.Scale), look, plugins, models, shadow, owned: actor.Motion)
         {
-            _actor = actor;
+            Actor = actor;
             HoldsStill = true;
         }
 
-        public CastView() => _actor = null!;
+        public CastView() => Actor = null!;
 
         public void Show(ShotStage stage, int tick, System.Numerics.Vector3 eye)
         {
-            var pose = _actor.At(tick);
+            var pose = Actor.At(tick);
             Place(pose.Feet, pose.Heading, MovementMode.Modern);
             Body.Sphere.Position = pose.Feet + new System.Numerics.Vector3(0, Body.Sphere.Radius + 0.01f, 0);
             Body.Heading = pose.Heading;
@@ -156,7 +202,7 @@ public partial class ShotWorld : Node3D
                 Follow(pose.State, pose.Clock, []);
             Hold(pose.Held is { } held ? [InHand(held)] : []);
             // Whole, however far from what the camera looks at.
-            Fade(Body.Sphere.Position, bodyAlpha: _actor.Look!.Alpha);
+            Fade(Body.Sphere.Position, bodyAlpha: Actor.Look!.Alpha);
             FaceHeld(eye.ToGodot());
             if (stage.Zone is not { } zone)
                 return;

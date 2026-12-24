@@ -16,7 +16,7 @@ public sealed partial class TimelineCanvas : Control
     private const int Small = 12;
 
     private static readonly Color Back = new(0.15f, 0.155f, 0.17f), Lane = new(0.215f, 0.22f, 0.24f), Edge = new(1, 1, 1, 0.16f), Words = new(1, 1, 1, 0.85f), Dim = new(1, 1, 1, 0.5f), Chosen = new(0.55f, 0.76f, 1),
-        Shot = new(0.27f, 0.31f, 0.38f), Caption = new(0.29f, 0.42f, 0.36f), Music = new(0.38f, 0.31f, 0.46f), Camera = new(0.85f, 0.7f, 0.35f), Wrong = new(1, 0.45f, 0.4f), Short = new(1, 0.75f, 0.35f), Head = new(1, 0.83f, 0.35f), Guide = new(0.45f, 0.95f, 1);
+        Shot = new(0.27f, 0.31f, 0.38f), Caption = new(0.29f, 0.42f, 0.36f), Music = new(0.38f, 0.31f, 0.46f), Camera = new(0.85f, 0.7f, 0.35f), Cast = new(0.45f, 0.78f, 0.6f), Cue = new(0.24f, 0.44f, 0.5f), Held = new(0.45f, 0.38f, 0.28f), Wrong = new(1, 0.45f, 0.4f), Short = new(1, 0.75f, 0.35f), Head = new(1, 0.83f, 0.35f), Guide = new(0.45f, 0.95f, 1);
 
     private readonly Over _over;
     private Vector2 _pressedAt;
@@ -50,6 +50,23 @@ public sealed partial class TimelineCanvas : Control
 
     /// <summary>What's chosen, or null.</summary>
     public CinematicPick? Here { get; private set; }
+
+    /// <summary>Who of the cast is chosen beside the one whose row is open.</summary>
+    public IReadOnlyList<string> Also
+    {
+        get;
+        set
+        {
+            field = value;
+            QueueRedraw();
+        }
+    } = [];
+
+    /// <summary>What an animation or an item is called.</summary>
+    public Func<RecordId, string> NameOfAny { get; set; } = id => id.ShortName;
+
+    /// <summary>Someone's row was pressed where there's nothing on it, and whether they're to be chosen with whoever is already.</summary>
+    public event Action<int, string, bool>? RowPicked;
 
     /// <summary>The tick that's shown.</summary>
     public int Playhead
@@ -112,10 +129,13 @@ public sealed partial class TimelineCanvas : Control
 
     /// <summary>Shows a cinematic as it is, or as it would be with what's dragged let go.</summary>
     /// <param name="camera">The keys of the composed shot whose camera has the lane, or null for none.</param>
-    public void Show(CinematicTimeline timeline, CinematicPick? here, ShotKeys? camera = null)
+    /// <param name="cast">Its cast.</param>
+    /// <param name="most">How many the largest cast of the cinematic's shots has.</param>
+    public void Show(CinematicTimeline timeline, CinematicPick? here, ShotKeys? camera = null, ShotCast? cast = null, int most = 0)
     {
-        Lanes.Show(timeline, camera);
+        Lanes.Show(timeline, camera, cast, most);
         Here = here;
+        OpenRow();
         CustomMinimumSize = new Vector2(120, Lanes.Height);
         Moved();
     }
@@ -123,7 +143,15 @@ public sealed partial class TimelineCanvas : Control
     public void Choose(CinematicPick? here)
     {
         Here = here;
+        OpenRow();
         QueueRedraw();
+    }
+
+    /// <summary>Whoever's chosen has their row open.</summary>
+    private void OpenRow()
+    {
+        if (Here is { Lane: CinematicLane.Cast, Who: { } who } here && Lanes.Cast is { } cast && cast.Shot == here.Shot && cast.Of(who) is not null)
+            Lanes.Open(who);
     }
 
     /// <summary>It's scrolled or zoomed, by whatever.</summary>
@@ -201,7 +229,9 @@ public sealed partial class TimelineCanvas : Control
         if (hit.Bar is not { } bar)
         {
             // Where there's nothing it's the playhead that's meant.
-            if (hit.Lane != CinematicLane.Ruler)
+            if (hit is { Lane: CinematicLane.Cast, Who: { } who })
+                RowPicked?.Invoke(Lanes.Cast!.Shot, who, press.ShiftPressed || press.CtrlPressed);
+            else if (hit.Lane != CinematicLane.Ruler)
                 Picked?.Invoke(null);
             _isScrubbing = true;
             Scrubbed?.Invoke(Tick(press.Position.X));
@@ -327,6 +357,7 @@ public sealed partial class TimelineCanvas : Control
             CinematicLane.Shots => $"Shot {pick.Shot + 1}, {CinematicTimeline.Seconds(shot.Length)} from {from}\n{SaysOf(pick.Shot)}\n{shot.Shot ?? shot.Scene}\nDrag it to another place among the shots.",
             CinematicLane.Camera when Lanes.Camera is { } camera && camera.At(pick.At) is { } mark =>
                 $"The camera at {CinematicTimeline.Seconds(pick.At)}: {ShotKeys.Says(mark.Key, CastOf)}\n{SaysWay(mark)}{(camera.Why(pick.At, CastOf) is { } why ? $"\n{why}" : "")}\nDrag it to another time. A double-click goes to it.",
+            CinematicLane.Cast when Lanes.Cast?.Of(pick.Who) is { } lane => $"{lane.Says(pick.Part, pick.At, CastOf(pick.Who!), NameOfAny).Text}\nDrag it to another time. A double-click goes to it.",
             CinematicLane.Captions => $"“{shot.Captions[pick.At].Text.Trim()}”\n{CinematicTimeline.Seconds(shot.Captions[pick.At].End - shot.Captions[pick.At].Start)} from {from}{wrong}",
             CinematicLane.Fades => $"{NameOf(shot.Fades[pick.At].Color)}, over {CinematicTimeline.Seconds(shot.Fades[pick.At].Length)} from {from}{wrong}",
             CinematicLane.Music when shot.Music is { } music => $"{MusicOf(music)}\nFrom shot {pick.Shot + 1}, {CinematicTimeline.Seconds(bar.End - bar.First)} from {from}. Double-click to pick another.",
@@ -365,13 +396,13 @@ public sealed partial class TimelineCanvas : Control
         {
             var (x, y, width, height) = Lanes.PlaceOf(bar);
             // One that never shows is joined to its shot, which may be out of sight.
-            if (bar.Fault == CinematicFault.Never && bar.Pick.Lane != CinematicLane.Camera)
+            if (bar.Fault == CinematicFault.Never && bar.Pick.Lane is not (CinematicLane.Camera or CinematicLane.Cast))
             {
                 var end = Lanes.X(timeline.Shots[bar.Pick.Shot].End);
                 DrawDashedLine(new Vector2(end, y + height / 2), new Vector2(x, y + height / 2), Wrong with { A = 0.6f }, 1, 4);
                 DrawLine(new Vector2(end, y), new Vector2(end, y + height), Wrong with { A = 0.6f }, 1);
             }
-            if (x > Size.X || x + width < 0 || bar.Pick.Lane == CinematicLane.Camera)
+            if (x > Size.X || x + width < 0 || bar.Pick.Lane is CinematicLane.Camera or CinematicLane.Cast)
                 continue;
             var at = new Rect2(x, y, width, height);
             switch (bar.Pick.Lane)
@@ -396,6 +427,7 @@ public sealed partial class TimelineCanvas : Control
                 DrawRect(at.Grow(-0.5f), HasFocus() ? Chosen : Chosen.Darkened(0.25f), false, 2);
         }
         DrawCamera(timeline);
+        DrawCast(timeline);
         foreach (var cut in Lanes.Cuts())
             DrawCut(new Vector2(Lanes.X(cut.Tick), Lanes.TopOf(CinematicLane.Music) + CinematicLanes.MusicHigh / 2), cut.GoesOn);
         // Where a shot that's held would go.
@@ -462,6 +494,147 @@ public sealed partial class TimelineCanvas : Control
             for (var i = 0; i < says.Length; i++)
                 DrawRect(new Rect2(at.X - 8 + i * 4, top + 24, 3, 7), says[i] ? colour : new Color(1, 1, 1, 0.14f));
         }
+    }
+
+    /// <summary>
+    /// The cast's rows: their marks, with a line where they walk between two, double where they run, what they do as bars and what they hold. Whoever isn't in the party is faint.
+    /// </summary>
+    private void DrawCast(CinematicTimeline timeline)
+    {
+        if (!Lanes.HasCamera)
+            return;
+        var top = Lanes.TopOf(CinematicLane.Cast);
+        if (Lanes.Cast is not { } cast)
+        {
+            Write("This shot's cast is in its animation", new Vector2(10, top + 13), Size.X - 20, Dim);
+            return;
+        }
+        if (cast.Lanes.Count == 0)
+        {
+            Write("No one yet: + Someone puts them in where the view looks", new Vector2(10, top + 13), Size.X - 20, Dim);
+            return;
+        }
+        var span = timeline.Shots[cast.Shot];
+        var (from, to) = (Lanes.X(span.First), Lanes.X(span.End));
+        DrawRect(new Rect2(0, top, Math.Max(0, from), Lanes.HeightOf(CinematicLane.Cast)), Back with { A = 0.6f });
+        DrawRect(new Rect2(to, top, Math.Max(0, Size.X - to), Lanes.HeightOf(CinematicLane.Cast)), Back with { A = 0.6f });
+        foreach (var row in Lanes.Rows)
+            DrawRow(timeline, cast.Lanes[row.At], row, span.First);
+    }
+
+    private void DrawRow(CinematicTimeline timeline, ShotCastLane lane, CinematicRow row, int first)
+    {
+        var isChosen = Here is { Lane: CinematicLane.Cast } here && here.Who == row.Who || Also.Contains(row.Who);
+        if (isChosen)
+            DrawRect(new Rect2(0, row.Y, Size.X, row.High - 1), Chosen with { A = 0.1f });
+        DrawLine(new Vector2(0, row.Y + row.High - 0.5f), new Vector2(Size.X, row.Y + row.High - 0.5f), Back);
+        var faint = lane.IsThere ? 1 : 0.35f;
+        if (!lane.IsThere)
+            Write("isn't in this party", new Vector2(Math.Max(0, Lanes.X(first)) + 26, row.Y + 13), 160, Dim, 11);
+        CinematicBar? Of(ShotCastPart part, int tick) => Lanes.BarOf(new CinematicPick(CinematicLane.Cast, Lanes.Cast!.Shot, tick, row.Who, part));
+        foreach (var cue in lane.Cues)
+        {
+            if (Of(ShotCastPart.Cue, cue.Tick) is not { } bar || !Placed(bar, out var at))
+                continue;
+            var isNever = cue.Fault is ShotCueFault.Lacks or ShotCueFault.Past;
+            var colour = isNever ? Wrong with { A = 0.25f } : Cue with { A = faint };
+            // What goes on past its own length is fainter, with a line for each time it begins again.
+            var once = cue.Length is > 0 and var length ? Math.Min(at.Size.X, Lanes.X(CinematicLanes.TickOf(timeline, Lanes.Cast!.Shot, cue.Tick + length)) - at.Position.X) : at.Size.X;
+            DrawRect(at, colour with { A = colour.A * 0.45f });
+            DrawRect(new Rect2(at.Position, new Vector2(once, at.Size.Y)), colour);
+            if (cue.Cue.Mode == ShotCueMode.Repeated && once > 3)
+            {
+                for (var x = at.Position.X + once; x < Math.Min(at.End.X, Size.X); x += once)
+                    DrawLine(new Vector2(x, at.Position.Y), new Vector2(x, at.End.Y), Edge, 1);
+            }
+            if (row.IsOpen)
+            {
+                var off = Math.Max(0, -at.Position.X);
+                Write((cue.Cue.Request ?? cue.Cue.Animation) is { } id ? cue.Length == 0 ? "" : NameOfAny(id) : "", at.Position + new Vector2(off + 4, 12), at.Size.X - off - 6, isNever ? Wrong.Lightened(0.35f) : Words with { A = 0.85f * faint }, 11);
+            }
+            // It's cut short, or goes on over a walk.
+            if (cue.Fault == ShotCueFault.Short)
+                DrawRect(new Rect2(at.End.X - 3, at.Position.Y, 3, at.Size.Y), Short);
+            else if (cue is { Fault: ShotCueFault.OnTheWay, By: { } by })
+            {
+                var x = Math.Max(at.Position.X, Lanes.X(CinematicLanes.TickOf(timeline, Lanes.Cast!.Shot, by)));
+                DrawRect(new Rect2(x, at.End.Y - 3, Math.Max(3, at.End.X - x), 3), Short);
+            }
+            DrawEdge(bar, at);
+        }
+        foreach (var hold in lane.Holds)
+        {
+            if (!row.IsOpen || Of(ShotCastPart.Hold, hold.Tick) is not { } bar || !Placed(bar, out var at))
+                continue;
+            if (hold.Hold.Item is { } item)
+            {
+                DrawRect(at, hold.IsPast ? Wrong with { A = 0.25f } : Held with { A = faint });
+                var off = Math.Max(0, -at.Position.X);
+                Write(NameOfAny(item), at.Position + new Vector2(off + 4, 11), at.Size.X - off - 6, Words with { A = 0.85f * faint }, 11);
+            }
+            else
+            {
+                // Empty-handed from there.
+                DrawRect(new Rect2(at.Position, new Vector2(Math.Min(at.Size.X, 6), at.Size.Y)), Held with { A = 0.6f * faint });
+            }
+            DrawEdge(bar, hold.Hold.Item is null ? new Rect2(at.Position, new Vector2(Math.Min(at.Size.X, 6), at.Size.Y)) : at);
+        }
+        var y = row.Y + (row.IsOpen ? CinematicLanes.MarksHigh / 2 : CinematicLanes.FoldedHigh / 4 + 0.5f);
+        float At(int tick) => Lanes.KeyX(CinematicLanes.TickOf(timeline, Lanes.Cast!.Shot, tick));
+        ShotMark? before = null;
+        foreach (var mark in lane.Marks.Where(m => m.Key.Position is not null))
+        {
+            if (before is not null && !mark.Key.Cut)
+            {
+                var (a, b) = (new Vector2(At(before.Tick), y), new Vector2(At(mark.Tick), y));
+                if (mark.Walk is { } walk)
+                {
+                    var colour = (walk.Fit == ShotPace.Own ? Cast : Short) with { A = faint };
+                    if (walk.IsRun && row.IsOpen)
+                        foreach (var side in new[] { -2, 2 })
+                            DrawLine(a + new Vector2(0, side), b + new Vector2(0, side), colour, 1.5f);
+                    else
+                        DrawLine(a, b, colour, row.IsOpen ? 3 : 2);
+                }
+                else if (!lane.OnFoot && before.Key.Position != mark.Key.Position)
+                {
+                    DrawLine(a, b, Cast with { A = 0.8f * faint }, 1.5f);
+                }
+                else
+                {
+                    DrawLine(a, b, Dim with { A = 0.2f * faint }, 1);
+                }
+            }
+            before = mark;
+        }
+        foreach (var mark in lane.Marks)
+        {
+            if (Of(ShotCastPart.Mark, mark.Tick) is not { } bar || At(mark.Tick) is var x && (x < -20 || x > Size.X + 20))
+                continue;
+            var isHere = bar.Pick == Here;
+            var colour = (mark.IsPast ? Wrong : isHere ? Chosen : Cast.Lightened(0.3f)) with { A = isHere ? 1 : faint };
+            var at = new Vector2(x, y);
+            var r = row.IsOpen ? 5.5f : 3.5f;
+            // One that only turns them is a ring.
+            if (mark.Key.Position is null)
+            {
+                DrawCircle(at, r, isHere ? Colors.White : Back);
+                DrawArc(at, r - 1.5f, 0, Mathf.Tau, 16, colour, 2, true);
+                continue;
+            }
+            var shape = mark.Key.Cut ? ShotKeyWay.Cut : mark.Key.Steady && !lane.OnFoot ? ShotKeyWay.Steady : ShotKeyWay.Eased;
+            DrawColoredPolygon(KeyShape(at, shape, r + (isHere ? 3 : 1.5f)), isHere ? Colors.White : Back);
+            DrawColoredPolygon(KeyShape(at, shape, r), colour);
+        }
+
+        bool Placed(CinematicBar bar, out Rect2 at)
+        {
+            var (x, y, width, high) = Lanes.PlaceOf(bar);
+            at = new Rect2(x, y, width, high);
+            return high > 0 && x <= Size.X && x + width >= 0;
+        }
+
+        void DrawEdge(CinematicBar bar, Rect2 at) => DrawRect(at.Grow(-0.5f), bar.Pick != Here ? Edge : HasFocus() ? Chosen : Chosen.Darkened(0.25f), false, bar.Pick == Here ? 2 : 1);
     }
 
     /// <summary>A key's mark: a diamond, a square for a cut, and an arrow for one that's come to steadily.</summary>

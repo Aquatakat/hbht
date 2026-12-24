@@ -1,6 +1,8 @@
 using System.Globalization;
+using HBHT.Core.Actors;
 using HBHT.Core.Scripts;
 using HBHT.Plugins;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Cinematics;
@@ -80,7 +82,7 @@ public sealed class ShotCastLane
             var length = actor.LengthOf(cue);
             // Standing again is a moment, as they stand till something else anyway.
             var goesOn = cue.Mode != ShotCueMode.Once && length > 0;
-            var end = Math.Max(cue.Tick + 1, Math.Min(next ?? int.MaxValue, goesOn ? Math.Max(last + 1, cue.Tick + 1) : cue.Tick + (length ?? 0)));
+            var end = Math.Max(cue.Tick + 1, Math.Min(Math.Min(next ?? int.MaxValue, Math.Max(last, cue.Tick) + 1), goesOn ? int.MaxValue : cue.Tick + (length ?? 0)));
             if (length is null && actor.IsThere)
                 return new ShotCueBar(cue, length, end, ShotCueFault.Lacks);
             if (cue.Tick > last)
@@ -159,13 +161,13 @@ public sealed class ShotCastLane
                 var what = (cue.Cue.Request ?? cue.Cue.Animation) is { } id ? nameOf(id) : "nothing";
                 if (cue.Length == 0)
                     return ($"{name} stands again at {at}, or walks on.{(cue.Fault == ShotCueFault.Past ? past : "")}", cue.Fault == ShotCueFault.Past);
-                var plays = $"{name} at {at}: {what}, {(cue.Length is { } length ? CinematicTimeline.Seconds(length) : "")}{cue.Cue.Mode switch { ShotCueMode.Repeated => ", over and over", ShotCueMode.Held => ", and stays as it ends", _ => "" }}.";
+                var plays = $"{name} at {at}: {what}, {(cue.Length is { } length ? CinematicTimeline.Seconds(length) : "")}{cue.Cue.Mode switch { ShotCueMode.Repeated => ", over and over", ShotCueMode.Held => ", and stays as it ends", _ => "" }}.{(cue is { Fault: ShotCueFault.None, Cue.Mode: not ShotCueMode.Repeated } && cue.Tick + cue.Length - Last - 1 is > 0 and var more ? $" The shot ends {CinematicTimeline.Seconds(more)} before it's over." : "")}";
                 return cue.Fault switch
                 {
                     ShotCueFault.Lacks => ($"{name} at {at}: {what}, which {name} has no animation for, so nothing's seen of it.", true),
                     ShotCueFault.Past => (plays + past, true),
                     ShotCueFault.Short => ($"{plays} The next begins at {CinematicTimeline.Seconds(cue.By!.Value)}, {CinematicTimeline.Seconds(cue.Tick + cue.Length!.Value - cue.By.Value)} before it's over.", true),
-                    ShotCueFault.OnTheWay => ($"{plays} It goes on over the walk that begins at {CinematicTimeline.Seconds(cue.By!.Value)}, so {name} glides along till it's over.", true),
+                    ShotCueFault.OnTheWay => (cue.By <= cue.Tick ? $"{plays} {name} is on the way somewhere by then, and glides along till it's over." : $"{plays} It goes on over the walk that begins at {CinematicTimeline.Seconds(cue.By!.Value)}, so {name} glides along till it's over.", true),
                     _ => (plays, false),
                 };
             case ShotCastPart.Hold when Hold(tick) is { } hold:
@@ -213,6 +215,25 @@ public sealed class ShotCast
     public IReadOnlyList<ShotCastLane> Lanes { get; }
 
     public ShotCastLane? Of(string? who) => Lanes.FirstOrDefault(l => l.Key == who);
+
+    /// <summary>
+    /// What one of a cast is called where it's shown: whoever it is, while the shot's own name for them is one made of that and no one else is the same, and otherwise that name.
+    /// </summary>
+    public static string NameOf(PluginCatalog catalog, IReadOnlyList<ShotMember> cast, string key)
+    {
+        var its = key[(key.IndexOf(':', StringComparison.Ordinal) + 1)..];
+        if (cast.FirstOrDefault(m => m.Key == key) is not { Entity: { } entity } || cast.Count(m => m.Entity == entity) > 1)
+            return its;
+        var name = RecordNames.Of(catalog, entity);
+        return its == ShotEdits.KeyOf(catalog, entity) ? name : its;
+    }
+
+    /// <summary>Reads what an actor or a scene does, for whoever is to have it in a cast: it's kept, and it can be on another thread.</summary>
+    public static void Warm(PluginSet plugins, RecordId look)
+    {
+        if ((look.Type == RecordTypes.Actor ? plugins.TryGet<ActorRecord>(look)?.Scene : look) is { } scene)
+            ActorScenes.Of(plugins).Get(scene);
+    }
 
     /// <summary>Whether two of a cast are the same in all that they say.</summary>
     public static bool IsSame(ShotMember a, ShotMember b) => ReferenceEquals(a, b) || a.Key == b.Key && a.Entity == b.Entity && a.Model == b.Model && a.Scale == b.Scale && a.Flies == b.Flies && a.Path.SequenceEqual(b.Path)

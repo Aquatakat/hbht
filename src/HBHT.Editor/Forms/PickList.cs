@@ -33,6 +33,9 @@ public sealed record PickOffer(string Hint, Func<string, (IReadOnlyList<PickItem
     /// <summary>The item that's picked already, which the list starts on.</summary>
     public string? Current { get; init; }
 
+    /// <summary>What to do as the list comes to one, before it's picked, by its key; and with null, once the list's gone, whether one was picked or not.</summary>
+    public Action<string?>? Shown { get; init; }
+
     /// <summary>Picks nothing at all, for what may be none.</summary>
     public Action? Cleared { get; init; }
 
@@ -145,6 +148,7 @@ public partial class PickList : PopupPanel
     private static int _pictureSize = PictureSizes.Default;
     private string _keyMade = "";
     private bool _done;
+    private string? _shownAt;
     private int _picked;
 
     /// <param name="pictures">Where <see cref="PickItem.Picture"/> comes from.</param>
@@ -228,6 +232,7 @@ public partial class PickList : PopupPanel
                 _offer.Left?.Invoke();
             }
             _done = true;
+            _offer.Shown?.Invoke(null);
             QueueFree();
         };
     }
@@ -363,6 +368,8 @@ public partial class PickList : PopupPanel
 
     private void ShowPicture()
     {
+        if (!_done && Chosen?.Key is { } at && at != _shownAt)
+            _offer.Shown?.Invoke(_shownAt = at);
         var chosen = Chosen?.Picture;
         if (Models is { } plugins)
         {

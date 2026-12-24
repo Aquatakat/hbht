@@ -62,11 +62,17 @@ public partial class ComposedView : SubViewportContainer
     /// <summary>Whom what's flat in it is turned to in place of its own camera, as when it's looked on from outside; null for its own.</summary>
     public Camera3D? Onlooker { get; set; }
 
-    /// <summary>Goes on with another camera, from the next tick that's shown, with nothing made again. The one it has already does nothing.</summary>
-    public void SetCamera(ShotCamera camera)
+    /// <summary>
+    /// Goes on with the shot as its record is now, from the next tick that's shown, where its place, hour, weather and what it supposes are as they were: only those of the cast who are otherwise are made again
+    /// (<see cref="ShotWorld.Set"/>). The one it has already does nothing.
+    /// </summary>
+    public void Set(PluginSet plugins, ShotRecord shot)
     {
-        if (Play.Shot.Camera != camera)
-            _world.SetCamera(camera);
+        if (Play.Shot == shot)
+            return;
+        _world.Set(plugins, shot);
+        // Whoever was drawn on the last tick may be elsewhere on this.
+        _tick = null;
     }
 
     /// <summary>Turns what's flat to whoever looks now.</summary>

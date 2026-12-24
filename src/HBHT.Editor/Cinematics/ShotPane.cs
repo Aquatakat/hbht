@@ -22,7 +22,11 @@ public sealed partial class ShotPane : Control
     private readonly Panel _edge = new() { MouseFilter = MouseFilterEnum.Ignore };
     private CinematicScreen? _screen;
     private ComposedView? _of;
+    // How far the mouse goes before a press turns the view.
+    private const float Slack = 4;
+
     private bool _isOutside, _isTurning;
+    private float _moved;
     private int _tick, _frame;
 
     public ShotPane()
@@ -59,6 +63,22 @@ public sealed partial class ShotPane : Control
 
     /// <summary>The two views have changed places.</summary>
     public event Action? Swapped;
+
+    /// <summary>One of the cast was clicked in the picture, and whether they're to be chosen with whoever is already.</summary>
+    public event Action<string, bool>? PersonPicked;
+
+    /// <summary>Where on the ground whoever's chosen would be sent, in the map set, or null for nowhere.</summary>
+    public System.Numerics.Vector3? Spot
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = Outside.Spot = value;
+            _over.QueueRedraw();
+        }
+    }
 
     /// <summary>A key of the keyboard that it has no use for. Whether whoever listens had.</summary>
     public Func<InputEventKey, bool>? KeyPressed { get; set; }
@@ -245,15 +265,21 @@ public sealed partial class ShotPane : Control
         {
             case InputEventMouseButton { Pressed: true, DoubleClick: true, ButtonIndex: MouseButton.Left } twice:
                 // To look someone in the eyes is to have the camera aim at them.
-                if (WhoIsAt(InPicture(twice.Position)) is { } who)
+                if (WhoIsAt(_of, _of.Camera, _tick, InPicture(twice.Position)) is { } who)
                     Fly(f => f.LookAt(who.AimAt(_tick)));
                 _isTurning = false;
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Right or MouseButton.Middle } press:
-                _isTurning = press.Pressed;
+                // A click that turns nothing is on whoever's there.
+                if (press is { Pressed: false, ButtonIndex: MouseButton.Left } && _isTurning && _moved < Slack && WhoIsAt(_of, _of.Camera, _tick, InPicture(press.Position)) is { } person)
+                    PersonPicked?.Invoke(person.Key, press.ShiftPressed || press.CtrlPressed);
+                (_isTurning, _moved) = (press.Pressed, 0);
                 break;
             case InputEventMouseMotion motion when _isTurning && motion.ButtonMask != 0:
                 var (x, y) = (motion.Relative.X, motion.Relative.Y);
+                // Not till it's gone far enough to be meant.
+                if ((_moved += motion.Relative.Length()) < Slack)
+                    break;
                 Fly(f =>
                 {
                     if ((motion.ButtonMask & MouseButtonMask.Left) == 0)
@@ -285,12 +311,30 @@ public sealed partial class ShotPane : Control
         _through.AcceptEvent();
     }
 
-    private ShotActor? WhoIsAt(Vector2 point)
+    /// <summary>Whether someone's to be seen well in the large view: all of them in it, not from far, and behind nothing.</summary>
+    public bool IsInSight(string who)
     {
-        var camera = _of!.Camera;
-        return _of.Play.Cast.Where(a => a.IsThere).Select(a =>
+        if (_of is not { } of || of.Play.Cast.FirstOrDefault(a => a.Key == who) is not { IsThere: true } actor)
+            return false;
+        var (camera, size) = IsOutside ? (Outside.Camera, Outside.Size) : (of.Camera, of.Size);
+        var (feet, eyes) = (actor.At(_tick).Feet, actor.AimAt(_tick));
+        var frame = new Rect2(Vector2.Zero, size);
+        foreach (var at in new[] { feet, eyes })
         {
-            var (feet, eyes) = (a.At(_tick).Feet.ToGodot(), a.AimAt(_tick).ToGodot());
+            if (camera.IsPositionBehind(at.ToGodot()) || !frame.HasPoint(camera.UnprojectPosition(at.ToGodot())))
+                return false;
+        }
+        var eye = camera.GlobalPosition.ToNumerics();
+        var chest = System.Numerics.Vector3.Lerp(feet, eyes, 0.7f);
+        return camera.UnprojectPosition(feet.ToGodot()).DistanceTo(camera.UnprojectPosition(eyes.ToGodot())) > size.Y * 0.2f && !(of.Play.Stage.HitFrom(eye, chest - eye) < System.Numerics.Vector3.Distance(eye, chest) - 0.2f);
+    }
+
+    /// <summary>The one of a shot's cast who's at a point of a view, the nearest of several, or null.</summary>
+    internal static ShotActor? WhoIsAt(ComposedView of, Camera3D camera, int tick, Vector2 point)
+    {
+        return of.Play.Cast.Where(a => a.IsThere).Select(a =>
+        {
+            var (feet, eyes) = (a.At(tick).Feet.ToGodot(), a.AimAt(tick).ToGodot());
             if (camera.IsPositionBehind(feet) || camera.IsPositionBehind(eyes))
                 return (Actor: a, IsAt: false, Far: 0f);
             var (foot, head) = (camera.UnprojectPosition(feet), camera.UnprojectPosition(eyes));
@@ -308,6 +352,12 @@ public sealed partial class ShotPane : Control
             return;
         var frame = new Rect2(of.GlobalPosition - _through.GlobalPosition, of.Size);
         var camera = of.Camera;
+        if (Spot is { } spot)
+        {
+            _over.DrawSetTransform(frame.Position);
+            new OverPlace(_over, camera).Ring(spot.ToGodot() + Vector3.Up * 0.02f, 0.3f, ShotOutside.CastColour, 2);
+            _over.DrawSetTransform(Vector2.Zero);
+        }
         _over.DrawRect(frame.Grow(-1), CameraColour, false, 2);
         OverPlace.Cross(_over, frame.GetCenter(), CameraColour with { A = 0.9f });
         if (Aimed.Who is null || camera.IsPositionBehind(Aimed.At.ToGodot()))
@@ -325,6 +375,15 @@ public sealed partial class ShotPane : Control
             return;
         for (var i = 0; i < 4; i++)
             _over.DrawLine(frame.Position + camera.UnprojectPosition(corners[i]), frame.Position + camera.UnprojectPosition(corners[(i + 1) % 4]), CameraColour with { A = 0.7f }, 2, true);
+    }
+
+    /// <summary>Where one of the cast is in the large view on the screen, for whoever drives the editor.</summary>
+    internal Vector2? ScreenOf(string who)
+    {
+        if (_of?.Play.Cast.FirstOrDefault(a => a.Key == who) is not { IsThere: true } actor)
+            return null;
+        var at = actor.At(_tick).Feet.ToGodot().Lerp(actor.AimAt(_tick).ToGodot(), 0.6f);
+        return IsOutside ? Outside.GlobalPosition + Outside.Camera.UnprojectPosition(at) : _of.GlobalPosition + _of.Camera.UnprojectPosition(at);
     }
 
     /// <summary>Where the middle of the shot's picture is on the screen, for whoever drives the editor.</summary>
