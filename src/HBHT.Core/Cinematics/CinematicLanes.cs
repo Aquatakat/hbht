@@ -5,12 +5,15 @@ public enum CinematicLane
 {
     Ruler,
     Shots,
+
+    /// <summary>The keys of a composed shot's camera, for the one that's chosen or under the playhead.</summary>
+    Camera,
     Captions,
     Fades,
     Music,
 }
 
-/// <summary>What there is on a timeline to pick, by its shot and, for a caption or a fade, its place in the shot's list.</summary>
+/// <summary>What there is on a timeline to pick, by its shot and, for a caption or a fade, its place in the shot's list; for a key of the shot's camera, <paramref name="At"/> is its tick in the shot.</summary>
 public readonly record struct CinematicPick(CinematicLane Lane, int Shot, int At = 0)
 {
     public (int, int) Place => (Shot, At);
@@ -50,7 +53,10 @@ public readonly record struct CinematicHit(CinematicLane? Lane, CinematicPart Pa
 /// </summary>
 public sealed class CinematicLanes
 {
-    public const float RulerHigh = 22, ShotHigh = 60, RowHigh = 24, MusicHigh = 22, Gap = 4;
+    public const float RulerHigh = 22, ShotHigh = 60, RowHigh = 24, KeysHigh = 34, MusicHigh = 22, Gap = 4;
+
+    /// <summary>How wide a key's mark is, about its tick.</summary>
+    public const float KeyWide = 13;
 
     /// <summary>As near as a tick is wide enough to see and to put things on.</summary>
     public const double ZoomMost = 8;
@@ -70,6 +76,12 @@ public sealed class CinematicLanes
 
     public CinematicTimeline? Timeline => _timeline;
 
+    /// <summary>The keys of the composed shot whose camera has the lane, or null for none.</summary>
+    public ShotKeys? Camera { get; private set; }
+
+    /// <summary>Whether there's a lane for a camera, which there is while the cinematic has a composed shot at all, so that nothing moves as the playhead goes from one shot to the next.</summary>
+    public bool HasCamera => _timeline?.Cinematic.Shots.Any(s => s.Shot is not null) == true;
+
     public float Width { get; private set; }
 
     /// <summary>How many pixels a tick is.</summary>
@@ -85,12 +97,18 @@ public sealed class CinematicLanes
     public float Height => TopOf(CinematicLane.Music) + MusicHigh + Gap;
 
     /// <summary>Shows a cinematic, or the same one after a change, from where it's zoomed and scrolled to; all of it is in sight until it's been zoomed.</summary>
-    public void Show(CinematicTimeline timeline)
+    /// <param name="camera">The keys of the composed shot that's worked on.</param>
+    public void Show(CinematicTimeline timeline, ShotKeys? camera = null)
     {
-        _timeline = timeline;
+        (_timeline, Camera) = (timeline, camera);
         var bars = new List<CinematicBar>();
         for (var i = 0; i < timeline.Shots.Count; i++)
             bars.Add(new CinematicBar(new CinematicPick(CinematicLane.Shots, i), timeline.Shots[i].First, timeline.Shots[i].End, timeline.Shots[i].End, 0));
+        foreach (var mark in camera?.Marks ?? [])
+        {
+            var tick = TickOf(timeline, camera!.Shot, mark.Tick);
+            bars.Add(new CinematicBar(new CinematicPick(CinematicLane.Camera, camera.Shot, mark.Tick), tick, tick, tick + 1, 0, mark.Fault == ShotKeyFault.None ? CinematicFault.None : CinematicFault.Never));
+        }
         _captionRows = Put(CinematicLane.Captions, timeline.Captions);
         _fadeRows = Put(CinematicLane.Fades, timeline.Fades);
         foreach (var piece in timeline.Music)
@@ -121,6 +139,9 @@ public sealed class CinematicLanes
             return ends.Count + 1;
         }
     }
+
+    /// <summary>The tick of the timeline that a composed shot's tick is at: its first for one before its first picture, and after its last, past its end.</summary>
+    public static int TickOf(CinematicTimeline timeline, int shot, int tick) => timeline.Shots[shot].First + Math.Max(tick, 1) - 1;
 
     public CinematicBar? BarOf(CinematicPick pick)
     {
@@ -217,7 +238,8 @@ public sealed class CinematicLanes
     {
         CinematicLane.Ruler => 0,
         CinematicLane.Shots => RulerHigh + Gap,
-        CinematicLane.Captions => TopOf(CinematicLane.Shots) + ShotHigh + Gap,
+        CinematicLane.Camera => TopOf(CinematicLane.Shots) + ShotHigh + Gap,
+        CinematicLane.Captions => TopOf(CinematicLane.Camera) + (HasCamera ? KeysHigh + Gap : 0),
         CinematicLane.Fades => TopOf(CinematicLane.Captions) + _captionRows * RowHigh + Gap,
         _ => TopOf(CinematicLane.Fades) + _fadeRows * RowHigh + Gap,
     };
@@ -226,6 +248,7 @@ public sealed class CinematicLanes
     {
         CinematicLane.Ruler => RulerHigh,
         CinematicLane.Shots => ShotHigh,
+        CinematicLane.Camera => HasCamera ? KeysHigh : 0,
         CinematicLane.Captions => _captionRows * RowHigh,
         CinematicLane.Fades => _fadeRows * RowHigh,
         _ => MusicHigh,
@@ -236,6 +259,9 @@ public sealed class CinematicLanes
     {
         var (x, end) = (X(bar.First), X(bar.End));
         var lane = bar.Pick.Lane;
+        // A key is a moment, so its mark is about it.
+        if (lane == CinematicLane.Camera)
+            return (x + (float)Math.Min(Zoom / 2, 4) - KeyWide / 2, TopOf(lane), KeyWide, KeysHigh);
         return (x, TopOf(lane) + bar.Row * RowHigh, Math.Max(end - x, 2), lane is CinematicLane.Captions or CinematicLane.Fades ? RowHigh - 2 : HeightOf(lane));
     }
 
@@ -305,6 +331,8 @@ public sealed class CinematicLanes
     // Shots aren't stretched: a shot is as long as its length says.
     private (CinematicPart Part, float Off) PartAt(CinematicBar bar, float x, float left, float width)
     {
+        if (bar.Pick.Lane == CinematicLane.Camera)
+            return (CinematicPart.Body, Math.Abs(x - left - width / 2));
         var isIn = x >= left && x < left + width;
         if (bar.Pick.Lane is CinematicLane.Captions or CinematicLane.Fades)
         {
@@ -346,7 +374,12 @@ public sealed class CinematicLanes
             // One that never shows is where nothing else is.
             if (bar.Pick == moved || bar.Fault == CinematicFault.Never)
                 continue;
+            // Two keys can't be on one tick.
+            if (bar.Pick.Lane == CinematicLane.Camera && moved?.Lane == CinematicLane.Camera)
+                continue;
             ticks.Add(bar.First);
+            if (bar.Pick.Lane == CinematicLane.Camera)
+                continue;
             if (bar.Pick.Lane == CinematicLane.Fades)
                 ticks.Add(bar.Full);
             else

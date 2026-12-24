@@ -26,7 +26,10 @@ public sealed class CinematicDrag
             _was = Timing = CinematicEdits.TimingOf(_timeline.Cinematic, Bar.Pick);
         }
         Before = Bar.Pick.Shot;
+        (_keys, KeyTick) = (lanes.Camera, Bar.Pick.At);
     }
+
+    private readonly ShotKeys? _keys;
 
     public CinematicBar Bar { get; }
 
@@ -38,11 +41,22 @@ public sealed class CinematicDrag
     /// <summary>For a shot, which it's to go before.</summary>
     public int Before { get; private set; }
 
+    /// <summary>For a key of a shot's camera, the tick of the shot it's to be at.</summary>
+    public int KeyTick { get; private set; }
+
+    /// <summary>For a key, whether another has the tick it was put on, so that it's beside that.</summary>
+    public bool IsBeside { get; private set; }
+
     /// <summary>What it's been snapped to, a tick, or null for nothing.</summary>
     public int? On { get; private set; }
 
     /// <summary>Whether letting go now would change anything.</summary>
-    public bool IsChange => Bar.Pick.Lane == CinematicLane.Shots ? Before != Bar.Pick.Shot && Before != Bar.Pick.Shot + 1 : Timing != _was;
+    public bool IsChange => Bar.Pick.Lane switch
+    {
+        CinematicLane.Shots => Before != Bar.Pick.Shot && Before != Bar.Pick.Shot + 1,
+        CinematicLane.Camera => KeyTick != Bar.Pick.At,
+        _ => Timing != _was,
+    };
 
     /// <summary>The mouse is somewhere else.</summary>
     public void To(CinematicLanes lanes, float x, bool snaps)
@@ -56,7 +70,19 @@ public sealed class CinematicDrag
         var by = lanes.EdgeAt(x) - _from;
         if (by == 0)
         {
-            Timing = _was;
+            (Timing, KeyTick, IsBeside) = (_was, Bar.Pick.At, false);
+            return;
+        }
+        if (Bar.Pick.Lane == CinematicLane.Camera)
+        {
+            // It stays in its shot, among the ticks that are seen.
+            var to = Bar.First + by;
+            Snap(ref to, to);
+            var want = to - _timeline.Shots[Bar.Pick.Shot].First + 1;
+            KeyTick = _keys!.Free(want, Bar.Pick.At);
+            IsBeside = KeyTick != Math.Clamp(want, 1, Math.Max(1, _keys.Last));
+            if (KeyTick != want)
+                On = null;
             return;
         }
         if (Part == CinematicPart.Body)

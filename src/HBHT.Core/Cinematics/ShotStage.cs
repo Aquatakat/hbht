@@ -103,6 +103,12 @@ public sealed class ShotStage
         return floors.Count == 0 ? null : floors.MinBy(f => MathF.Abs(f.Height - at.Y))!.Height;
     }
 
+    /// <summary>How far off the first thing is that a line meets, on the ground or whatever else there is, or null for nothing.</summary>
+    public float? HitFrom(Vector3 eye, Vector3 way) =>
+        Zone is not null && SpherePhysics.SweepNearest(Zone.World, eye, eye + Vector3.Normalize(way) * Far, 0.02f, false, -1, out var at, out _) ? Vector3.Distance(eye, at) : null;
+
+    private const float Far = 500;
+
     /// <summary>Whether there's ground near enough under a place for a shadow to fall on.</summary>
     public bool HasGroundUnder(Vector3 feet) =>
         Zone is not null && MapGround.FloorsAt(Zone.World, feet).Any(f => f.Height <= feet.Y + 1 && f.Height >= feet.Y - BodyShadow.Reach);

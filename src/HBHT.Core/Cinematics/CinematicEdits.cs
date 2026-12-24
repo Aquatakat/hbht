@@ -176,6 +176,36 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
         return at;
     }
 
+    /// <summary>
+    /// Makes a composed shot, with no one in it yet, and puts it in: a record of the mod's own, as long as <see cref="ShotLength"/>, in one step.
+    /// </summary>
+    /// <param name="place">The chunk it's in, or the scene it is by itself.</param>
+    /// <param name="opening">What its camera sees, in its own coordinates (<see cref="ShotOpening"/>).</param>
+    /// <returns>Where it is, and the shot.</returns>
+    public (int At, RecordId Shot) NewShot(int before, RecordId place, ShotView opening)
+    {
+        if (WhyNot is { } why)
+            throw new ModEditException(why);
+        var name = $"{Name}, {RecordNames.Of(session.Catalog, place)}";
+        var shot = RecordId.Parse($"{session.Mod!.Id}:{RecordTypes.Shot}/{RecordNames.KeyFor(session.Catalog, session.Mod.Id, RecordTypes.Shot, name, cinematic)}");
+        var key = new JsonObject { ["tick"] = 1, ["position"] = ShotEdits.Place(opening.Eye), ["aim"] = ShotEdits.Place(opening.Aim) };
+        var json = new JsonObject
+        {
+            ["id"] = shot.ToString(),
+            ["label"] = name,
+            ["place"] = new JsonObject { [place.Type == RecordTypes.Scene ? "scene" : "chunk"] = place.ToString() },
+            ["cast"] = new JsonArray(),
+            ["camera"] = new JsonObject { ["path"] = new JsonArray { key } },
+        };
+        var at = 0;
+        session.Edit($"Add a shot in {RecordNames.Of(session.Catalog, place)} to {Name}", mod =>
+        {
+            mod.Set(shot, json);
+            mod.Change(cinematic, r => PutIn(Shots(r), at = Math.Clamp(before, 0, Shots(r).Count), new JsonObject { ["shot"] = shot.ToString(), ["length"] = ShotLength }));
+        });
+        return (at, shot);
+    }
+
     /// <summary>Puts a copy of a shot after it, with what it says and its fades.</summary>
     /// <returns>Where the copy is.</returns>
     public int CopyShot(int shot)
@@ -395,6 +425,8 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
     {
         CinematicLane.Captions => pick.At < record.Shots[pick.Shot].Captions.Count,
         CinematicLane.Fades => pick.At < record.Shots[pick.Shot].Fades.Count,
+        // Its keys are in the shot's own record.
+        CinematicLane.Camera => false,
         _ => pick.At == 0,
     };
 

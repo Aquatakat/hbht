@@ -26,10 +26,15 @@ public sealed class ShotPlay
     private readonly ShotTrack _eye, _aim, _fov, _roll;
 
     public ShotPlay(PluginSet plugins, ShotStage stage, ShotRecord shot)
+        : this(stage, shot, [.. shot.Cast.Select((m, i) => new ShotActor(plugins, m, stage.Cast, stage.GroundAt, stage.Origin, (uint)(i + 1) * 104729))])
     {
-        (Stage, Shot) = (stage, shot);
-        Cast = [.. shot.Cast.Select((m, i) => new ShotActor(plugins, m, stage.Cast, stage.GroundAt, stage.Origin, (uint)(i + 1) * 104729))];
-        var keys = Followed(shot.Camera.Path.OrderBy(k => k.Tick).ToList());
+    }
+
+    private ShotPlay(ShotStage stage, ShotRecord shot, IReadOnlyList<ShotActor> cast)
+    {
+        (Stage, Shot, Cast) = (stage, shot, cast);
+        var keys = FollowedOf([.. shot.Camera.Path.OrderBy(k => k.Tick)], who => Cast.FirstOrDefault(a => a.Key == who)?.IsThere != false);
+        Followed = keys;
         var cuts = keys.Where(k => k.Cut).Select(k => k.Tick).ToList();
         _eye = Track(k => k.Position is { } at ? _ => stage.Origin + at : null);
         _aim = Track(AimOf);
@@ -51,13 +56,20 @@ public sealed class ShotPlay
     /// <summary>The cast, in the record's order, those among them who aren't there.</summary>
     public IReadOnlyList<ShotActor> Cast { get; }
 
+    /// <summary>The keys the camera goes by, in the order of their ticks.</summary>
+    public IReadOnlyList<ShotCameraKey> Followed { get; }
+
+    /// <summary>The same shot on the same stage, with the same cast as far as they've been played, seen through another camera: it takes no time, where another shot has all of that to make.</summary>
+    public ShotPlay WithCamera(ShotCamera camera) => new(Stage, Shot with { Camera = camera }, Cast);
+
     /// <summary>
-    /// The keys the camera goes by: those that are aimed at someone who isn't there are passed over whole, cuts among them, so a shot of a party of one has no look at an empty place. Where that leaves nothing to look
+    /// The keys a camera goes by: those that are aimed at someone who isn't there are passed over whole, cuts among them, so a shot of a party of one has no look at an empty place. Where that leaves nothing to look
     /// at or nowhere to look from, they're all kept, and it looks where they'd be.
     /// </summary>
-    private List<ShotCameraKey> Followed(List<ShotCameraKey> keys)
+    /// <param name="isThere">Whether one of the cast is there, by their key.</param>
+    internal static List<ShotCameraKey> FollowedOf(List<ShotCameraKey> keys, Func<string, bool> isThere)
     {
-        var kept = keys.Where(k => k.AimAt is not { } who || Cast.All(a => a.Key != who || a.IsThere)).ToList();
+        var kept = keys.Where(k => k.AimAt is not { } who || isThere(who)).ToList();
         return kept.Exists(k => k.Position is not null) && kept.Exists(k => k.Aim is not null || k.AimAt is not null) ? kept : keys;
     }
 
@@ -83,9 +95,10 @@ public sealed class ShotPlay
     public bool CutsAt(int tick) => Shot.Camera.Path.Any(k => k.Cut && k.Tick == tick) || Cast.Any(a => a.Member.Path.Any(k => k.Cut && k.Tick == tick));
 
     /// <summary>Has the stage's sky and lights as they are on a tick, and says what the camera sees.</summary>
-    public ShotView Show(int tick)
+    /// <param name="through">What it's seen through in place of the shot's camera, as while that's being set, or null for the shot's.</param>
+    public ShotView Show(int tick, ShotView? through = null)
     {
-        var view = ViewAt(tick);
+        var view = through ?? ViewAt(tick);
         Stage.Show(tick, view);
         return view;
     }

@@ -63,17 +63,23 @@ public static class StageShot
     public static ShotAim Of(Vector3 eye, Vector3 way, IReadOnlyList<ShotAim> targets, float? hit)
     {
         way = Vector3.Normalize(way);
-        ShotAim? best = null;
-        var least = float.MaxValue;
-        foreach (var target in targets)
+        return InMiddle(eye, way, [.. targets.Select(t => t.At)]) is >= 0 and var at ? targets[at] : ShotAim.Spot(eye + way * Math.Clamp(hit ?? Furthest, Nearest, Furthest));
+    }
+
+    /// <summary>Which of some places a view looks at, the one nearest its middle, or −1 for none.</summary>
+    /// <param name="way">Which way it looks, one long.</param>
+    internal static int InMiddle(Vector3 eye, Vector3 way, IReadOnlyList<Vector3> places)
+    {
+        var (best, least) = (-1, float.MaxValue);
+        for (var i = 0; i < places.Count; i++)
         {
-            var to = target.At - eye;
+            var to = places[i] - eye;
             var along = Vector3.Dot(to, way);
             var off = (to - way * along).Length();
             if (along < 0.3f || off > Math.Max(Beside, along * Off) || off / along >= least)
                 continue;
-            (best, least) = (target, off / along);
+            (best, least) = (i, off / along);
         }
-        return best ?? ShotAim.Spot(eye + way * Math.Clamp(hit ?? Furthest, Nearest, Furthest));
+        return best;
     }
 }
