@@ -91,11 +91,26 @@ public sealed record ShotPathKey(int Tick, Vector3? Position = null, Vector3? Fa
 /// <param name="Request">For an entity or an actor, the request that its actor is asked for, as <c>actor.animate</c> asks. Idle has them stand again.</param>
 /// <param name="Animation">For a scene, the animation that's played on it.</param>
 /// <param name="Mode">What comes once it has played.</param>
+/// <param name="Carries">Whether it takes an entity or an actor over the ground as its root goes, the way they faced as it began. They stay where it leaves them, until a key of their path has them somewhere else.</param>
 public sealed record ShotCue(
     int Tick,
     [property: RefersTo(RecordTypes.Request)] RecordId? Request = null,
     [property: RefersTo(RecordTypes.Animation)] RecordId? Animation = null,
-    ShotCueMode Mode = ShotCueMode.Once);
+    ShotCueMode Mode = ShotCueMode.Once,
+    ShotCarries Carries = ShotCarries.AsItEnds);
+
+/// <summary>Whether an animation in a shot takes whoever plays it over the ground.</summary>
+public enum ShotCarries
+{
+    /// <summary>It does if it ends somewhere else than it began, as a step back does and a fall may. One that comes back to where it began, as a gesture does, is played where they stand, and so is a walk or a run.</summary>
+    AsItEnds,
+
+    /// <summary>It does all the way through, though it only goes out and back, or is a walk.</summary>
+    Always,
+
+    /// <summary>It's played where they stand.</summary>
+    Never,
+}
 
 /// <summary>What becomes of an animation in a shot once it has played.</summary>
 public enum ShotCueMode

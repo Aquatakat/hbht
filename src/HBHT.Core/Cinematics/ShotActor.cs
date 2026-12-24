@@ -24,9 +24,9 @@ public readonly record struct ShotPose(Vector3 Feet, Vector2 Heading, int State,
 /// </summary>
 /// <remarks>
 /// On foot their feet are kept from sliding by playing the walk by the way they go rather than by the clock: each tick it's moved on until its own steps have come as far. They take the walk or the run, whichever's own pace is
-/// nearer what their keys ask, and their steps are made a little longer or shorter so that the last ends where they do.
+/// nearer what their keys ask, and their steps are made a little longer or shorter so that the last ends where they do. An animation that carries them is the other way about: it's played by the clock, and they go as it does.
 /// </remarks>
-public sealed class ShotActor
+public sealed partial class ShotActor
 {
     /// <summary>How far they turn in a tick, in radians: 10°.</summary>
     private const float Turn = 10 * MathF.PI / 180;
@@ -162,10 +162,14 @@ public sealed class ShotActor
     {
         var first = tick == _first;
         var cut = first || Member.Path.Any(k => k.Cut && k.Tick == tick);
-        var (feet, walk) = _onFoot ? Trodden(tick, cut) : (_place.IsEmpty ? _origin : _place.At(tick), null);
+        // What carries them says where they are, so it's played before that's known.
+        var performs = _motion is not null && Performs(tick, first);
+        var by = Carried(tick, performs);
+        var (feet, walk) = _onFoot ? OverTheGround(tick, cut, by) : InTheAir(tick, by);
         var moved = first ? Vector2.Zero : new Vector2(feet.X - _feet.X, feet.Z - _feet.Z);
         _feet = feet;
-        _heading = Face(tick, cut, moved, walk);
+        _heading = Face(tick, cut, _onFoot || first ? moved : _wayInTheAir, walk);
+        Follow(tick, cut, walk);
         var held = HeldAt(tick);
         if (Scene is not null)
         {
@@ -174,7 +178,8 @@ public sealed class ShotActor
         }
         if (_motion is null)
             return new ShotPose(_feet, _heading, -1, 0, held);
-        Animate(tick, first, walk, cut ? 0 : moved.Length());
+        if (!performs)
+            Animate(walk, cut ? 0 : moved.Length());
         var (state, clock) = _motion.Pose ?? (-1, 0);
         return new ShotPose(_feet, _heading, state, clock, held);
     }
@@ -182,13 +187,19 @@ public sealed class ShotActor
     /// <summary>A way that's walked, from one place to the next.</summary>
     /// <param name="Left">How far it still is to where they stop, over this way and any that follow without a rest.</param>
     /// <param name="Pace">How far they go in a tick.</param>
-    private sealed record Walk(Vector2 Way, float Left, float Pace);
+    /// <param name="Gone">How far they've come from where they set off, and <paramref name="Length"/> how far it is from there.</param>
+    /// <param name="From">The tick they set off, and <paramref name="To"/> the one they're to be there.</param>
+    /// <param name="SetsOff">Whether they were at rest before it, and <paramref name="Stops"/> whether they are after.</param>
+    private sealed record Walk(Vector2 Way, float Left, float Pace, float Gone, float Length, int From, int To, bool SetsOff, bool Stops);
 
     private float Length(int leg)
     {
         var way = _places[leg + 1].Position!.Value - _places[leg].Position!.Value;
         return new Vector2(way.X, way.Z).Length();
     }
+
+    /// <summary>Whether two places are far enough apart to be walked between.</summary>
+    internal static bool IsApart(Vector3 a, Vector3 b) => new Vector2(b.X - a.X, b.Z - a.Z).Length() >= Stride;
 
     /// <summary>Whether they walk from a place to the next.</summary>
     private bool IsWalked(int leg) => leg >= 0 && leg + 1 < _places.Count && !_places[leg + 1].Cut && Length(leg) >= Stride;
@@ -200,7 +211,7 @@ public sealed class ShotActor
     private bool Stops(int leg) => !IsWalked(leg + 1);
 
     /// <summary>The ways they walk or run, from one place to the next, in order. What flies or is a thing has none.</summary>
-    public IReadOnlyList<ShotWalk> Walks => _walks ??= !_onFoot ? [] : [.. Enumerable.Range(0, Math.Max(0, _places.Count - 1)).Where(IsWalked)
+    public IReadOnlyList<ShotWalk> Walks => _walks ??= !_onFoot ? [] : MayBeCarried ? WalksPlayed() : [.. Enumerable.Range(0, Math.Max(0, _places.Count - 1)).Where(IsWalked)
         .Select(leg => new ShotWalk(_places[leg].Tick, _places[leg + 1].Tick, Length(leg), (SetsOff(leg) ? 1 : 0) + (Stops(leg) ? 1 : 0), Paces.Walk, Paces.Run))];
 
     private IReadOnlyList<ShotWalk>? _walks;
@@ -209,10 +220,14 @@ public sealed class ShotActor
     public (float Walk, float Run) Paces => _motion is null ? (0, 0) : (OwnPace(ref _walk, Movement.Body.Walk) * Cadence.TicksPerSecond, OwnPace(ref _run, Movement.Body.Run) * Cadence.TicksPerSecond);
 
     /// <summary>
-    /// The way they go, in the map set, as a line for each stretch between cuts: what flies as it curves, and on foot straight from place to place over the ground. It's worked out from the keys, without playing anything.
+    /// The way they go, in the map set, as a line for each stretch between cuts: what flies as it curves, and on foot straight from place to place over the ground. It's worked out from the keys, without playing anything, but for
+    /// someone who's carried, whose ways are those between.
     /// </summary>
-    public IReadOnlyList<IReadOnlyList<Vector3>> Ways()
+    /// <param name="last">The tick of the shot's last picture.</param>
+    public IReadOnlyList<IReadOnlyList<Vector3>> Ways(int last)
     {
+        if (MayBeCarried)
+            return WaysPlayed(last);
         const float Apart = 0.4f;
         const int Most = 40;
         var (ways, way) = (new List<IReadOnlyList<Vector3>>(), new List<Vector3>());
@@ -280,21 +295,28 @@ public sealed class ShotActor
         var along = tick - _places[leg].Tick;
         if (!IsWalked(leg))
             return (Grounded(Vector3.Lerp(from, to, (float)along / ticks), along == 0 || cut, cut), null);
-        // From rest and to it over a few ticks, and as fast as makes up for them between.
-        float up = SetsOff(leg) ? Math.Min(Ease, ticks / 4) : 0, down = Stops(leg) ? Math.Min(Ease, ticks / 4) : 0;
-        var pace = Length(leg) / (ticks - (up + down) / 2);
-        var gone = along < up ? pace * along * along / (2 * up)
-            : along <= ticks - down ? pace * (along - up / 2)
-            : Length(leg) - pace * (ticks - along) * (ticks - along) / (2 * down);
-        var left = Length(leg) - gone;
+        var after = 0f;
         for (var next = leg + 1; IsWalked(next); next++)
-            left += Length(next);
-        var at = Vector3.Lerp(from, to, Math.Clamp(gone / Length(leg), 0, 1));
+            after += Length(next);
+        var (at, walk) = Along(from, to, Length(leg), _places[leg].Tick, _places[leg + 1].Tick, tick, SetsOff(leg), Stops(leg), after);
         // Which floor is by the height they've come at, as stairs don't climb as the crow flies.
         if (along > 0 && !cut && _played.Count > 0)
             at.Y = _feet.Y;
-        var way = new Vector2(to.X - from.X, to.Z - from.Z) / Length(leg);
-        return (Grounded(at, along == 0 || cut, cut), new Walk(way, left, pace));
+        return (Grounded(at, along == 0 || cut, cut), walk);
+    }
+
+    /// <summary>Where they are on a way from one place to another, from rest and to it over a few ticks, and as fast as makes up for them between.</summary>
+    /// <param name="after">How far they go after it without a rest.</param>
+    private static (Vector3 At, Walk Walk) Along(Vector3 from, Vector3 to, float length, int start, int end, int tick, bool setsOff, bool stops, float after)
+    {
+        var (ticks, along) = (end - start, tick - start);
+        float up = setsOff ? Math.Min(Ease, ticks / 4) : 0, down = stops ? Math.Min(Ease, ticks / 4) : 0;
+        var pace = length / (ticks - (up + down) / 2);
+        var gone = along < up ? pace * along * along / (2 * up)
+            : along <= ticks - down ? pace * (along - up / 2)
+            : length - pace * (ticks - along) * (ticks - along) / (2 * down);
+        var way = new Vector2(to.X - from.X, to.Z - from.Z) / length;
+        return (Vector3.Lerp(from, to, Math.Clamp(gone / length, 0, 1)), new Walk(way, length - gone + after, pace, gone, length, start, end, setsOff, stops));
     }
 
     /// <summary>A place on the ground nearest its height. They step up or down to it no quicker than legs do, unless it's a cut.</summary>
@@ -315,16 +337,17 @@ public sealed class ShotActor
                 return WayOf(_way.At(tick).X);
             if (Member.Flies && _places.Count > 1)
             {
-                // The way it's going, or before it goes anywhere, the way it will.
+                // The way it's going, or before it goes anywhere, the way it will. Less than this is only what's lost in rounding, as a map set's far places are thousands from its first.
+                const float Stirs = 1e-6f;
                 var ahead = _place.At(tick + 1) - _place.At(tick);
-                var flat = moved.LengthSquared() > 1e-8f ? moved : new Vector2(ahead.X, ahead.Z);
-                if (flat.LengthSquared() > 1e-8f)
+                var flat = moved.LengthSquared() > Stirs ? moved : new Vector2(ahead.X, ahead.Z);
+                if (flat.LengthSquared() > Stirs)
                     return Vector2.Normalize(flat);
                 return _played.Count > 0 ? _heading : Vector2.UnitY;
             }
             return Vector2.UnitY;
         }
-        var want = walk?.Way ?? Standing(tick);
+        var want = walk?.Way ?? (IsHeldUp(tick) ? HeldUp(tick) : Standing(tick));
         if (cut || _played.Count == 0)
             return want;
         var (is_, to) = (MathF.Atan2(_heading.X, _heading.Y), MathF.Atan2(want.X, want.Y));
@@ -342,11 +365,14 @@ public sealed class ShotActor
             if (!IsWalked(leg))
                 continue;
             var way = _places[leg + 1].Position!.Value - _places[leg].Position!.Value;
-            if (_places[leg + 1].Tick <= tick)
+            if (_places[leg + 1].Tick <= tick && !MayBeCarried)
                 (since, came) = (_places[leg + 1].Tick, Vector2.Normalize(new Vector2(way.X, way.Z)));
             else if (_places[leg].Tick >= tick && going is null)
                 (until, going) = (_places[leg].Tick, Vector2.Normalize(new Vector2(way.X, way.Z)));
         }
+        // Someone who's carried may not have gone as the keys have it.
+        if (_came is var (at, theirs))
+            (since, came) = (at, theirs);
         var last = _ways.FindLastIndex(k => k.Tick <= tick);
         var said = last >= 0 && _ways[last].Tick >= since ? _ways[last] : null;
         var next = last + 1 < _ways.Count && _ways[last + 1].Tick <= until ? _ways[last + 1] : null;
@@ -381,19 +407,25 @@ public sealed class ShotActor
 
     // ---- An actor's animations ---------------------------------------------------------------------------------------
 
-    private void Animate(int tick, bool first, Walk? walk, float moved)
+    /// <summary>Plays the cue they're at on a tick, if there's one that isn't over. Whether there is.</summary>
+    private bool Performs(int tick, bool first)
     {
-        if (CueAt(tick) is { Request: { } request } cue)
-        {
-            if (cue != _cue)
-                (_cue, _isBegun, _isDone) = (cue, false, request == Requests.Id(0) || _motion!.Machine.Actor.StateFor(Requests.Number(request)) is null);
-            if (!_isDone)
-            {
-                (_due, _isFresh, _stopping) = (0, true, false);
-                Perform(cue, Requests.Number(request), first);
-                return;
-            }
-        }
+        if (CueAt(tick) is not { Request: { } request } cue)
+            return false;
+        if (cue != _cue)
+            (_cue, _isBegun, _isDone) = (cue, false, request == Requests.Id(0) || _motion!.Machine.Actor.StateFor(Requests.Number(request)) is null);
+        // Being carried over and over is over once they've somewhere to go.
+        if (cue.Mode == ShotCueMode.Repeated && _carrying?.Cue == cue && _motion!.Frame >= _motion.StateLength && IsDue(tick))
+            _isDone = true;
+        if (_isDone)
+            return false;
+        (_due, _isFresh, _stopping) = (0, true, false);
+        Perform(cue, Requests.Number(request), first);
+        return true;
+    }
+
+    private void Animate(Walk? walk, float moved)
+    {
         if (walk is null || moved <= 0 || GaitFor(walk.Pace) is not { } gait)
         {
             (_due, _isFresh, _stopping, _stretch) = (0, true, false, 1);

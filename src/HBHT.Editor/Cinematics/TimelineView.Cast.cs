@@ -547,7 +547,7 @@ public sealed partial class TimelineView
         }
         var items = choices.Select(c => new PickItem(c.Id.ToString(), c.Name, ShotCues.Says(c))).ToList();
         var was = lane.Cue(tick);
-        var pose = _pane.IsInSight(lane.Key) ? null : (ShotView?)ShotCues.InFront(_now!.Value.Play, lane.Key, tick);
+        var (isInSight, before) = (_pane.IsInSight(lane.Key), _now!.Value.Play);
         _picks.Offer(new PickOffer($"What {name} does at {CinematicTimeline.Seconds(tick)}", text => WordEditor.Match(items, text), key =>
         {
             var choice = choices.First(c => c.Id.ToString() == key);
@@ -578,7 +578,7 @@ public sealed partial class TimelineView
                 foreach (var later in lane.Cues.Where(c => c.Tick > tick))
                     ShotEdits.TakeOff(r, lane.Key, ShotCastPart.Cue, later.Tick);
             });
-            _shows = new Preview_(tick, Math.Max(1, choice.Length), pose);
+            _shows = new Preview_(tick, Math.Max(1, choice.Length), isInSight ? null : ShotCues.InFront(before, lane.Key, tick, choice.Goes ?? 0));
             SetProcess(true);
         }
     }
@@ -615,8 +615,34 @@ public sealed partial class TimelineView
 
     // ---- Changing what's on a row ----------------------------------------------------------------------------------------------------------------
 
+    /// <summary>Has a cue carry them over the ground or be played where they stand, whichever it doesn't do. What it does by itself isn't said.</summary>
+    private void SwitchCarry()
+    {
+        if (Here is not { Who: { } who } here || _canvas.Lanes.Cast?.Of(who) is not { } lane || lane.Cue(here.At) is not { Length: > 0, Cue: { Request: not null } cue })
+            return;
+        var isCarried = lane.IsCarriedBy(cue);
+        var want = isCarried ? ShotCarries.Never : ShotCarries.Always;
+        if (!isCarried && !lane.IsCarriedBy(cue with { Carries = want }))
+        {
+            _tab.Say($"It goes nowhere, so there's nothing to carry {NameOf(who)} by.");
+            return;
+        }
+        if (lane.IsCarriedBy(cue with { Carries = ShotCarries.AsItEnds }) != isCarried)
+            want = ShotCarries.AsItEnds;
+        EditCast(e =>
+        {
+            e.SetCarries(who, here.At, want);
+            return here;
+        });
+    }
+
     private void SetPace(bool isRun)
     {
+        if (Here is { Lane: CinematicLane.Cast, Part: ShotCastPart.Cue } && !isRun)
+        {
+            SwitchCarry();
+            return;
+        }
         if (Here is not { Lane: CinematicLane.Cast, Part: ShotCastPart.Mark, Who: { } who } here || _canvas.Lanes.Cast?.Of(who)?.Mark(here.At)?.Walk is not { } walk)
         {
             _tab.Say("Choose a mark that someone walks to first: [ and ] go from one to the next.");
@@ -716,6 +742,8 @@ public sealed partial class TimelineView
         else if (lane.Cue(pick.At) is { } cue && pick.Part == ShotCastPart.Cue)
         {
             Ways(("Do it once", Key.Key1, cue.Cue.Mode == ShotCueMode.Once), ("Do it over and over", Key.Key2, cue.Cue.Mode == ShotCueMode.Repeated), ("Stay as it ends", Key.Key3, cue.Cue.Mode == ShotCueMode.Held));
+            if (cue is { Length: > 0, Cue.Request: not null })
+                add(lane.IsCarriedBy(cue.Cue) ? "Play it where they stand" : "Have it carry them", SwitchCarry, Key.Key4, 0);
             add("Pick another…", PickCue, Key.Y, 0);
         }
         else if (pick.Part == ShotCastPart.Hold)

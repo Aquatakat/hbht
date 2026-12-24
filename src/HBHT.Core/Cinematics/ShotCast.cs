@@ -39,12 +39,16 @@ public enum ShotCueFault
 
     /// <summary>They're on the way somewhere while it plays, so they glide.</summary>
     OnTheWay,
+
+    /// <summary>It carries them as the time of a mark they were to be at comes, so they don't get there.</summary>
+    Misses,
 }
 
 /// <summary>A key of where someone is, as their lane has it.</summary>
 /// <param name="Walk">The way they come to it on foot, or null for none.</param>
 /// <param name="IsPast">Whether it's after the shot's last picture.</param>
-public sealed record ShotMark(ShotPathKey Key, ShotWalk? Walk, bool IsPast)
+/// <param name="Missed">The tick of the cue that carries them as they were to be there, so that they aren't, or null.</param>
+public sealed record ShotMark(ShotPathKey Key, ShotWalk? Walk, bool IsPast, int? Missed = null)
 {
     public int Tick => Key.Tick;
 }
@@ -52,8 +56,9 @@ public sealed record ShotMark(ShotPathKey Key, ShotWalk? Walk, bool IsPast)
 /// <summary>A cue, as their lane has it.</summary>
 /// <param name="Length">How many ticks it plays for, once through: 0 for standing again, or null for one they haven't got.</param>
 /// <param name="End">The tick it's over by, or where the next takes over.</param>
-/// <param name="By">What's in its way: the tick of the next cue, or of the mark they set off from.</param>
-public sealed record ShotCueBar(ShotCue Cue, int? Length, int End, ShotCueFault Fault, int? By = null)
+/// <param name="By">What's in its way: the tick of the next cue, of the mark they set off from, or of the one they miss.</param>
+/// <param name="Carry">Where it takes them, or null where it's played on the spot.</param>
+public sealed record ShotCueBar(ShotCue Cue, int? Length, int End, ShotCueFault Fault, int? By = null, ShotCarry? Carry = null)
 {
     public int Tick => Cue.Tick;
 }
@@ -70,14 +75,35 @@ public sealed class ShotCastLane
     internal ShotCastLane(ShotActor actor, int last)
     {
         (Actor, Last) = (actor, last);
-        var walks = actor.Walks;
-        Marks = [.. actor.Member.Path.OrderBy(k => k.Tick).Select(k => new ShotMark(k, walks.FirstOrDefault(w => w.To == k.Tick && k.Position is not null), k.Tick > last))];
+        var walks = Walks = actor.Walks;
+        var carries = actor.Carries(last);
+        var path = actor.Member.Path.OrderBy(k => k.Tick).ToList();
+        Marks = [.. path.Select(k => new ShotMark(k, walks.FirstOrDefault(w => w.To == k.Tick && w.Goal == k.Tick && k.Position is not null), k.Tick > last, MissedBy(k)))];
         var cues = (actor.Member.Cues ?? []).OrderBy(c => c.Tick).ToList();
         Cues = [.. cues.Select((c, i) => BarOf(c, i + 1 < cues.Count ? cues[i + 1].Tick : null))];
         var holds = (actor.Member.Holds ?? []).OrderBy(h => h.Tick).ToList();
         Holds = [.. holds.Select((h, i) => new ShotHoldBar(h, Math.Max(h.Tick + 1, i + 1 < holds.Count ? holds[i + 1].Tick : last + 1), h.Tick > last))];
 
+        // They don't get to a mark that's somewhere else than the one before if they're being carried as its time comes.
+        int? MissedBy(ShotPathKey key) => key is { Position: { } at, Cut: false } && actor.OnFoot && path.LastOrDefault(k => k.Tick < key.Tick && k.Position is not null)?.Position is { } from
+            && ShotActor.IsApart(from, at) && carries.FirstOrDefault(c => c.From < key.Tick && key.Tick <= c.To && !walks.Any(w => w.To == key.Tick)) is { } by ? by.From : null;
+
         ShotCueBar BarOf(ShotCue cue, int? next)
+        {
+            var bar = PlainBarOf(cue, next);
+            if (carries.FirstOrDefault(c => c.From == cue.Tick) is not { } carry)
+                return bar;
+            // What carries them stops them walking till it's over. One that's held after goes on over a walk as any does.
+            if (bar.Fault == ShotCueFault.OnTheWay)
+                bar = cue.Mode == ShotCueMode.Held && walks.FirstOrDefault(w => w.From >= carry.To && w.From < bar.End) is { } walk ? bar with { By = walk.From } : 
+                    next < cue.Tick + bar.Length && cue.Mode != ShotCueMode.Repeated ? bar with { Fault = ShotCueFault.Short, By = next } : bar with { Fault = ShotCueFault.None, By = null };
+            if (Marks.FirstOrDefault(m => m.Missed == cue.Tick) is { } mark)
+                bar = bar with { Fault = ShotCueFault.Misses, By = mark.Tick };
+            // Over and over, it's over once they've somewhere to go.
+            return bar with { Carry = carry, End = cue.Mode == ShotCueMode.Repeated && carry.HoldsUp ? Math.Min(bar.End, Math.Max(cue.Tick + 1, carry.To + 1)) : bar.End };
+        }
+
+        ShotCueBar PlainBarOf(ShotCue cue, int? next)
         {
             var length = actor.LengthOf(cue);
             // Standing again is a moment, as they stand till something else anyway.
@@ -110,9 +136,15 @@ public sealed class ShotCastLane
 
     public IReadOnlyList<ShotMark> Marks { get; }
 
+    /// <summary>The ways they walk, those that something carries them off among them.</summary>
+    public IReadOnlyList<ShotWalk> Walks { get; }
+
     public IReadOnlyList<ShotCueBar> Cues { get; }
 
     public IReadOnlyList<ShotHoldBar> Holds { get; }
+
+    /// <summary>Whether something they might do would carry them.</summary>
+    public bool IsCarriedBy(ShotCue cue) => Actor.GoesBy(cue) is not null;
 
     /// <summary>The ticks that one of its lists has keys at, in order.</summary>
     public IReadOnlyList<int> TicksOf(ShotCastPart part) => part switch
@@ -141,7 +173,7 @@ public sealed class ShotCastLane
     /// <summary>
     /// The mark that has them where they are on a tick, which is what's moved by moving them there: the last they've come to, or while they're on their way, the one they're going to. Null where none says a place.
     /// </summary>
-    public ShotMark? MarkAt(int tick) => Marks.FirstOrDefault(m => m.Walk is { } w && w.From < tick && tick <= w.To) ?? Marks.LastOrDefault(m => m.Key.Position is not null && m.Tick <= Math.Max(tick, 0))
+    public ShotMark? MarkAt(int tick) => Marks.FirstOrDefault(m => m.Key.Position is not null && m.Missed is null && m.Tick >= tick && Walks.Any(w => w.Goal == m.Tick && w.From < tick)) ?? Marks.LastOrDefault(m => m.Key.Position is not null && m.Tick <= Math.Max(tick, 0))
         ?? Marks.FirstOrDefault(m => m.Key.Position is not null);
 
     /// <summary>
@@ -173,20 +205,25 @@ public sealed class ShotCastLane
             case ShotCastPart.Mark when Mark(tick) is { } mark:
                 var says = $"{name} at {at}: {(mark.Key.Position is null ? "turns" : mark.Key.Cut ? "is there at once" : mark.Walk is null ? Marks.FirstOrDefault(m => m.Key.Position is not null) == mark || OnFoot ? "is there" : "comes to it" : "gets there")}"
                     + $"{(mark.Key is { Position: not null, Facing: not null } ? ", and turns to face a way" : "")}.";
+                if (mark.Missed is { } by)
+                    return ($"{name} doesn't get to their mark at {at}: what they do at {CinematicTimeline.Seconds(by)} carries them then. Move one or the other.{(mark.IsPast ? past : "")}", true);
                 return ($"{says}{(mark.Walk is { } walk ? $" {walk.Says(name)}" : "")}{(mark.IsPast ? past : "")}", mark.IsPast || mark.Walk is { Fit: not ShotPace.Own });
             case ShotCastPart.Cue when Cue(tick) is { } cue:
                 var what = (cue.Cue.Request ?? cue.Cue.Animation) is { } id ? nameOf(id) : "nothing";
                 if (cue.Length == 0)
                     return ($"{name} stands again at {at}, or walks on.{(cue.Fault == ShotCueFault.Past ? past : "")}", cue.Fault == ShotCueFault.Past);
-                var plays = $"{name} at {at}: {what}, {(cue.Length is { } length ? CinematicTimeline.Seconds(length) : "")}{cue.Cue.Mode switch { ShotCueMode.Repeated => ", over and over", ShotCueMode.Held => ", and stays as it ends", _ => "" }}.{(cue is { Fault: ShotCueFault.None, Cue.Mode: not ShotCueMode.Repeated } && cue.Tick + cue.Length - Last - 1 is > 0 and var more ? $" The shot ends {CinematicTimeline.Seconds(more)} before it's over." : "")}";
+                var plays = $"{name} at {at}: {what}, {(cue.Length is { } length ? CinematicTimeline.Seconds(length) : "")}{cue.Cue.Mode switch { ShotCueMode.Repeated => ", over and over", ShotCueMode.Held => ", and stays as it ends", _ => "" }}.{(cue is { Fault: ShotCueFault.None, Cue.Mode: not ShotCueMode.Repeated } && cue.Tick + cue.Length - Last - 1 is > 0 and var more ? $" The shot ends {CinematicTimeline.Seconds(more)} before it's over." : "")}{(cue.Carry is { } carry ? SaysCarried(carry) : "")}";
                 return cue.Fault switch
                 {
                     ShotCueFault.Lacks => ($"{name} at {at}: {what}, which {name} has no animation for, so nothing's seen of it.", true),
                     ShotCueFault.Past => (plays + past, true),
                     ShotCueFault.Short => ($"{plays} The next begins at {CinematicTimeline.Seconds(cue.By!.Value)}, {CinematicTimeline.Seconds(cue.Tick + cue.Length!.Value - cue.By.Value)} before it's over.", true),
                     ShotCueFault.OnTheWay => (cue.By <= cue.Tick ? $"{plays} {name} is on the way somewhere by then, and glides along till it's over." : $"{plays} It goes on over the walk that begins at {CinematicTimeline.Seconds(cue.By!.Value)}, so {name} glides along till it's over.", true),
+                    ShotCueFault.Misses => ($"{plays} So {name} doesn't get to the mark at {CinematicTimeline.Seconds(cue.By!.Value)}.", true),
                     _ => (plays, false),
                 };
+
+                string SaysCarried(ShotCarry carry) => $" It takes {name} {ShotCues.SaysWay(carry.Goes)}{(cue.Cue.Mode == ShotCueMode.Repeated ? " by the end" : "")}{(cue.Fault == ShotCueFault.Misses ? "" : carry.BreaksOff ? ", stopping on the way, to go on from there" : carry.HoldsUp ? ", before setting off" : "")}.";
             case ShotCastPart.Hold when Hold(tick) is { } hold:
                 return ($"{(hold.Hold.Item is { } item ? $"{name} holds {nameOf(item)} from {at}" : $"{name} puts away what they had at {at}")}.{(hold.IsPast ? past : "")}", hold.IsPast);
             default:

@@ -531,6 +531,18 @@ public sealed partial class TimelineCanvas : Control
             DrawRow(timeline, cast.Lanes[row.At], row, span.First);
     }
 
+    /// <summary>That a cue carries them: a line along the top of its bar for as long as it does, with an arrow the way it goes, ahead or back.</summary>
+    private void DrawCarry(Rect2 bar, float to, bool isBack, bool isOpen, Color colour)
+    {
+        var y = bar.Position.Y + 1;
+        to = Math.Clamp(to, bar.Position.X, bar.End.X);
+        DrawLine(new Vector2(bar.Position.X, y), new Vector2(to, y), colour, 2);
+        var size = isOpen ? 4.5f : 3;
+        var (tip, tail) = isBack ? (Math.Max(bar.Position.X, 0) + 1, 1) : (Math.Min(to, Size.X) - 1, -1);
+        if (to - bar.Position.X > size * 2 && to > 0)
+            DrawColoredPolygon([new Vector2(tip, y), new Vector2(tip + tail * size * 1.6f, y - 1), new Vector2(tip + tail * size * 1.6f, y + size)], colour);
+    }
+
     private void DrawRow(CinematicTimeline timeline, ShotCastLane lane, CinematicRow row, int first)
     {
         var isChosen = Here is { Lane: CinematicLane.Cast } here && here.Who == row.Who || Also.Contains(row.Who);
@@ -561,8 +573,11 @@ public sealed partial class TimelineCanvas : Control
                 var off = Math.Max(0, -at.Position.X);
                 Write((cue.Cue.Request ?? cue.Cue.Animation) is { } id ? cue.Length == 0 ? "" : NameOfAny(id) : "", at.Position + new Vector2(off + 4, 12), at.Size.X - off - 6, isNever ? Wrong.Lightened(0.35f) : Words with { A = 0.85f * faint }, 11);
             }
-            // It's cut short, or goes on over a walk.
-            if (cue.Fault == ShotCueFault.Short)
+            // It carries them, for as long as this is.
+            if (cue.Carry is { } carry)
+                DrawCarry(at, Lanes.X(CinematicLanes.TickOf(timeline, Lanes.Cast!.Shot, carry.To)), carry.Goes < 0, row.IsOpen, Cast with { A = faint });
+            // It's cut short, has them miss a mark, or goes on over a walk.
+            if (cue.Fault is ShotCueFault.Short or ShotCueFault.Misses)
                 DrawRect(new Rect2(at.End.X - 3, at.Position.Y, 3, at.Size.Y), Short);
             else if (cue is { Fault: ShotCueFault.OnTheWay, By: { } by })
             {
@@ -595,9 +610,14 @@ public sealed partial class TimelineCanvas : Control
         {
             if (before is not null && !mark.Key.Cut)
             {
+                // Where something carries them, they walk only before it and after.
+                var walks = lane.Walks.Where(w => w.Goal == mark.Tick).ToList();
+                if (walks.Count != 1 || walks[0].From > before.Tick || mark.Missed is not null)
+                    DrawLine(new Vector2(At(before.Tick), y), new Vector2(At(mark.Tick), y), mark.Missed is null ? Dim with { A = 0.2f * faint } : Short with { A = 0.6f * faint }, 1);
                 var (a, b) = (new Vector2(At(before.Tick), y), new Vector2(At(mark.Tick), y));
-                if (mark.Walk is { } walk)
+                foreach (var walk in walks)
                 {
+                    (a, b) = (new Vector2(At(walk.From), y), new Vector2(At(walk.To), y));
                     var colour = (walk.Fit == ShotPace.Own ? Cast : Short) with { A = faint };
                     if (walk.IsRun && row.IsOpen)
                         foreach (var side in new[] { -2, 2 })
@@ -605,11 +625,11 @@ public sealed partial class TimelineCanvas : Control
                     else
                         DrawLine(a, b, colour, row.IsOpen ? 3 : 2);
                 }
-                else if (!lane.OnFoot && before.Key.Position != mark.Key.Position)
+                if (!lane.OnFoot && before.Key.Position != mark.Key.Position)
                 {
                     DrawLine(a, b, Cast with { A = 0.8f * faint }, 1.5f);
                 }
-                else
+                else if (walks.Count == 0 && mark.Missed is null)
                 {
                     DrawLine(a, b, Dim with { A = 0.2f * faint }, 1);
                 }
@@ -621,7 +641,7 @@ public sealed partial class TimelineCanvas : Control
             if (Of(ShotCastPart.Mark, mark.Tick) is not { } bar || At(mark.Tick) is var x && (x < -20 || x > Size.X + 20))
                 continue;
             var isHere = bar.Pick == Here;
-            var colour = (mark.IsPast ? Wrong : isHere ? Chosen : Cast.Lightened(0.3f)) with { A = isHere ? 1 : faint };
+            var colour = (mark.IsPast ? Wrong : mark.Missed is not null && !isHere ? Short : isHere ? Chosen : Cast.Lightened(0.3f)) with { A = isHere ? 1 : faint };
             var at = new Vector2(x, y);
             var r = row.IsOpen ? 5.5f : 3.5f;
             // One that only turns them is a ring.

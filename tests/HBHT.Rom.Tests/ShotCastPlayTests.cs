@@ -273,7 +273,7 @@ public sealed class ShotCastPlayTests(Na10Import fixture)
         var who = edits.Add(Shamsuk, Door, Vector2.UnitY);
         var plan = Go(edits, Play(s, edits), who, 30, Table, ShotGoWay.SetOff);
         var play = Play(s, edits);
-        var way = Assert.Single(play.Cast[0].Ways());
+        var way = Assert.Single(play.Cast[0].Ways(Last));
         for (var tick = 30; tick <= plan.Mark; tick += 7)
         {
             var at = play.Cast[0].At(tick).Feet;

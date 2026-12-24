@@ -228,9 +228,13 @@ public sealed partial class ShotEdits
         var cues = List(record, who, ShotCastPart.Cue);
         if (cues.OfType<JsonObject>().FirstOrDefault(k => TickOf(k) == tick) is not { } cue)
             PutIn(cues, cue = new JsonObject { ["tick"] = tick });
+        var field = what.Type == RecordTypes.Request ? "request" : "animation";
+        // Whether it was to carry them was said of the one that it was.
+        if ((string?)cue[field] != what.ToString())
+            cue.Remove("carries");
         cue.Remove("request");
         cue.Remove("animation");
-        cue[what.Type == RecordTypes.Request ? "request" : "animation"] = what.ToString();
+        cue[field] = what.ToString();
         SetMode(cue, mode);
     }
 
@@ -246,6 +250,20 @@ public sealed partial class ShotEdits
     {
         if (MemberOf(who)?.Cues?.FirstOrDefault(c => c.Tick == tick) is { } cue && cue.Mode != mode)
             Edit($"Have {Called(who)} {mode switch { ShotCueMode.Repeated => "do it over and over", ShotCueMode.Held => "stay as it ends", _ => "do it once" }} at {At(tick)} of {Name}", r => SetMode(Key(List(r, who, ShotCastPart.Cue), tick), mode));
+    }
+
+    /// <summary>Has a cue carry them over the ground, or be played where they stand; or with <see cref="ShotCarries.AsItEnds"/>, whichever its animation is for.</summary>
+    public void SetCarries(string who, int tick, ShotCarries carries)
+    {
+        if (MemberOf(who)?.Cues?.FirstOrDefault(c => c.Tick == tick) is not { } cue || cue.Carries == carries)
+            return;
+        Edit($"Have what {Called(who)} does at {At(tick)} of {Name} {carries switch { ShotCarries.Always => "carry them", ShotCarries.Never => "be on the spot", _ => "carry them if it goes anywhere" }}", r =>
+        {
+            var its = Key(List(r, who, ShotCastPart.Cue), tick);
+            its.Remove("carries");
+            if (carries != ShotCarries.AsItEnds)
+                its["carries"] = carries.ToString();
+        });
     }
 
     /// <summary>Puts something in someone's hand from a tick, or with null, has them put away what's there.</summary>

@@ -13,7 +13,8 @@ namespace HBHT.Core.Cinematics;
 /// <param name="What">What it's for, in words.</param>
 /// <param name="Length">How many ticks it plays for, or 0 for standing again.</param>
 /// <param name="Mode">What's best after it, unless the author says otherwise.</param>
-public sealed record ShotCueChoice(RecordId Id, string Name, string What, int Length, ShotCueMode Mode = ShotCueMode.Once);
+/// <param name="Goes">How far ahead it takes them over the ground, or back for less than nothing; null for one that's played on the spot.</param>
+public sealed record ShotCueChoice(RecordId Id, string Name, string What, int Length, ShotCueMode Mode = ShotCueMode.Once, float? Goes = null);
 
 /// <summary>What someone in a composed shot can do, for picking a cue by what it's for (docs/systems/editor.md#what-they-do).</summary>
 public static class ShotCues
@@ -52,21 +53,25 @@ public static class ShotCues
             }
             var known = ranks.TryGetValue(number, out var rank);
             // A mod's own come first of all, as it has them for something.
-            choices.Add((known ? rank : -1, new ShotCueChoice(id, RecordNames.Of(catalog, id), known ? Known[rank].What : "", length, number == Dying ? ShotCueMode.Held : ShotCueMode.Once)));
+            choices.Add((known ? rank : -1, new ShotCueChoice(id, RecordNames.Of(catalog, id), known ? Known[rank].What : "", length, number == Dying ? ShotCueMode.Held : ShotCueMode.Once, actor.GoesBy(new ShotCue(0, id)))));
         }
         return [.. choices.OrderBy(c => c.Rank).Select(c => c.Choice)];
     }
 
     /// <summary>One in words, for a list: "0.8 s · talks, as in a conversation".</summary>
-    public static string Says(ShotCueChoice choice) => string.Join(" · ", new[] { choice.Length > 0 ? string.Create(CultureInfo.InvariantCulture, $"{CinematicTimeline.Seconds(choice.Length)}") : "", choice.What }.Where(w => w.Length > 0));
+    public static string Says(ShotCueChoice choice) => string.Join(" · ", new[] { choice.Length > 0 ? string.Create(CultureInfo.InvariantCulture, $"{CinematicTimeline.Seconds(choice.Length)}") : "", choice.What, choice.Goes is { } goes ? $"goes {SaysWay(goes)}" : "" }.Where(w => w.Length > 0));
+
+    /// <summary>How far something takes someone, in words: "0.8 back".</summary>
+    public static string SaysWay(float goes) => MathF.Abs(goes) < 0.05f ? "out and back" : string.Create(CultureInfo.InvariantCulture, $"{MathF.Abs(goes):0.0#} {(goes < 0 ? "back" : "ahead")}");
 
     /// <summary>A view of someone from in front, for seeing what they'd do where the shot's camera doesn't show them: as they stand on a tick, and clear of what's behind the view.</summary>
-    public static ShotView InFront(ShotPlay play, string who, int tick)
+    /// <param name="goes">How far ahead of them it takes them, all of which is to be in it.</param>
+    public static ShotView InFront(ShotPlay play, string who, int tick, float goes = 0)
     {
         var actor = play.Cast.First(a => a.Key == who);
         var (at, pose) = (actor.AimAt(tick), actor.At(tick));
-        var middle = Vector3.Lerp(pose.Feet, at, 0.6f);
-        var size = Math.Max(0.8f, Vector3.Distance(pose.Feet, at));
+        var middle = Vector3.Lerp(pose.Feet, at, 0.6f) + new Vector3(pose.Heading.X, 0, pose.Heading.Y) * (goes / 2);
+        var size = Math.Max(0.8f, Vector3.Distance(pose.Feet, at)) + MathF.Abs(goes) / 2;
         var far = size / 2 / MathF.Tan(ShotPlay.UsualFov / 2 * MathF.PI / 180) * 1.9f;
         var ahead = new Vector3(pose.Heading.X, 0, pose.Heading.Y);
         var side = new Vector3(ahead.Z, 0, -ahead.X);

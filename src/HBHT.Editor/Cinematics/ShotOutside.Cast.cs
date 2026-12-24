@@ -10,7 +10,7 @@ public sealed partial class ShotOutside
     // How far from a mark its dot for turning is, in the place, and how far someone's ring is about them.
     private const float Reach = 0.75f, Room = 0.3f;
 
-    internal static readonly Color CastColour = new(0.6f, 0.95f, 0.75f);
+    internal static readonly Color CastColour = new(0.6f, 0.95f, 0.75f), CarryColour = new(0.55f, 0.85f, 1);
 
     private enum By { Ground, Lift, Turn }
 
@@ -240,6 +240,37 @@ public sealed partial class ShotOutside
         _ => (who is null ? PickedMark : _diagram?.Of(who).Handles.FirstOrDefault(h => h.Tick == tick)) is { } mark && Seen(mark.At) is { } on ? new Vector2(on.X, on.Y) : null,
     }) is { } at ? GlobalPosition + at : null;
 
+    /// <summary>The way something they do carries them: dashed, with an arrow at where it leaves them and a ring about it.</summary>
+    private static void DrawCarry(OverPlace over, ShotCarry carry, bool small)
+    {
+        const float Dash = 0.09f;
+        var up = Vector3.Up * 0.035f;
+        var (from, end) = (carry.Way[0].ToGodot() + up, carry.Way[^1].ToGodot() + up);
+        var (along, start) = (0f, from);
+        for (var i = 1; i < carry.Way.Count; i++)
+        {
+            var to = carry.Way[i].ToGodot() + up;
+            var before = along;
+            along += start.DistanceTo(to);
+            // A line for every other length of it.
+            if ((int)(before / Dash) % 2 == 0)
+                over.Line(start, to, CarryColour, small ? 1.5f : 3);
+            start = to;
+        }
+        if (small || along < 0.05f)
+            return;
+        over.Ring(end, Room * 0.6f, CarryColour, 1.5f);
+        // As it came to its end.
+        var last = Enumerable.Range(1, carry.Way.Count - 1).Select(i => carry.Way[^(i + 1)].ToGodot() + up).FirstOrDefault(p => p.DistanceTo(end) > 0.02f, from);
+        var way = (end - last) with { Y = 0 };
+        if (way.Length() < 1e-4f)
+            return;
+        way = way.Normalized() * 0.12f;
+        var side = way.Cross(Vector3.Up);
+        over.Line(end, end - way + side, CarryColour, 3);
+        over.Line(end, end - way - side, CarryColour, 3);
+    }
+
     private void DrawCast(OverPlace over, ShotDiagram diagram)
     {
         var small = IsSmall;
@@ -255,6 +286,8 @@ public sealed partial class ShotOutside
                 for (var i = 1; i < way.Count; i++)
                     over.Line(way[i - 1].ToGodot() + Vector3.Up * 0.03f, way[i].ToGodot() + Vector3.Up * 0.03f, CastColour with { A = 0.85f }, small ? 1.5f : 2.5f);
             }
+            foreach (var carry in diagram.CarriesOf(who))
+                DrawCarry(over, carry, small);
             foreach (var handle in handles.OrderBy(h => (h.Who, h.Tick) == _mark))
             {
                 var isPicked = (handle.Who, handle.Tick) == _mark;

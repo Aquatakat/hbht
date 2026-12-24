@@ -11,7 +11,9 @@ public sealed record ShotHandle(int Tick, Vector3 At, ShotKeyWay Way, ShotKeyFau
 /// <param name="At">Where it is, in the map set: on foot, on the ground there.</param>
 /// <param name="Facing">The way it has them face, or null where it doesn't say.</param>
 /// <param name="IsCut">Whether they're there at once.</param>
-public sealed record ShotCastHandle(string Who, int Tick, Vector3 At, Vector2? Facing, bool IsCut, bool IsPast);
+/// <param name="Off">How far that is from the place its key says, for one that only has them stay where an animation has carried them.</param>
+/// <param name="Said">The place its key says, in the shot's coordinates.</param>
+public sealed record ShotCastHandle(string Who, int Tick, Vector3 At, Vector2? Facing, bool IsCut, bool IsPast, Vector3 Off = default, Vector3 Said = default);
 
 /// <summary>A composed shot seen from outside (docs/systems/editor.md#the-shot-from-outside): the way its camera goes with its keys as handles, and the same of any of its cast.</summary>
 public sealed class ShotDiagram
@@ -67,13 +69,17 @@ public sealed class ShotDiagram
             return ([], []);
         var handles = actor.Member.Path.Where(k => k.Position is not null).OrderBy(k => k.Tick).Select(k =>
         {
-            var at = Play.Stage.Origin + k.Position!.Value;
+            var said = Play.Stage.Origin + k.Position!.Value;
             if (actor.OnFoot)
-                at.Y = Play.Stage.GroundAt(at) ?? at.Y;
-            return new ShotCastHandle(who, k.Tick, at, k.Facing is { } f && new Vector2(f.X, f.Z) is var way && way.Length() > 1e-6f ? Vector2.Normalize(way) : null, k.Cut, k.Tick > _last);
+                said.Y = Play.Stage.GroundAt(said) ?? said.Y;
+            var at = actor.PlaceOf(k);
+            return new ShotCastHandle(who, k.Tick, at, k.Facing is { } f && new Vector2(f.X, f.Z) is var way && way.Length() > 1e-6f ? Vector2.Normalize(way) : null, k.Cut, k.Tick > _last, at - said, k.Position.Value);
         }).ToList();
-        return _cast[who] = (handles, actor.Ways());
+        return _cast[who] = (handles, actor.Ways(_last));
     }
+
+    /// <summary>When one of the cast is carried by what they do, with the way it takes them.</summary>
+    public IReadOnlyList<ShotCarry> CarriesOf(string who) => Play.Cast.FirstOrDefault(a => a.Key == who)?.Carries(_last) ?? [];
 
     /// <summary>The mark of some of the cast at a point of a view, or null. Of several in one place, the one that's picked already, and else the nearest to the tick that's shown.</summary>
     public ShotCastHandle? CastAt(Vector2 point, Func<Vector3, Vector2?> seen, IEnumerable<string> whos, (string Who, int Tick)? picked, int tick)

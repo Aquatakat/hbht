@@ -28,6 +28,12 @@ public sealed record ShotGoPlan(string Who, ShotGoWay Way, int Tick, IReadOnlyLi
     /// <summary>Whether it changes anything.</summary>
     public bool IsChange { get; init; } = true;
 
+    /// <summary>The tick they can set off on, where that's later, as something they do carries them till then.</summary>
+    public int? Leaves { get; init; }
+
+    /// <summary>Why they can't be there by then, in words after their name, or null where they can.</summary>
+    public string? Cant { get; init; }
+
     /// <summary>Whether it's where they are from the start, or till they first go anywhere.</summary>
     public bool IsStart { get; init; }
 
@@ -35,6 +41,8 @@ public sealed record ShotGoPlan(string Who, ShotGoWay Way, int Tick, IReadOnlyLi
     /// <param name="name">What they're called.</param>
     public string Says(string name)
     {
+        if (Cant is not null)
+            return $"{name} {Cant}";
         if (!IsChange)
             return Mark > Tick ? $"{name} is on the way there already" : $"{name} is there already";
         var at = CinematicTimeline.Seconds(Tick);
@@ -43,6 +51,8 @@ public sealed record ShotGoPlan(string Who, ShotGoWay Way, int Tick, IReadOnlyLi
             return $"{name} is there from the start";
         if (Way == ShotGoWay.AtOnce)
             return $"{name} is there at once at {at}, and where they were till then";
+        if (Way == ShotGoWay.SetOff && Leaves is { } leaves)
+            return $"{name} sets off at {CinematicTimeline.Seconds(leaves)}, once what carries them is over, and is {(Mark > Last ? "still on the way as the shot ends" : $"there at {CinematicTimeline.Seconds(Mark)}")}{instead}";
         if (Way == ShotGoWay.SetOff)
             return Mark > Last ? $"{name} sets off at {at}{instead}, and is still on the way as the shot ends" : $"{name} sets off at {at} and is there at {CinematicTimeline.Seconds(Mark)}{instead}";
         return Walk is null ? $"{name} is there by {at}" : $"{name} is there by {at}, setting off at {CinematicTimeline.Seconds(Math.Max(0, Walk.From))}{(Walk.Fit == ShotPace.Own ? "" : $": {Walk.Says(name).TrimEnd('.')}")}";
@@ -90,20 +100,28 @@ public static class ShotGo
             List<ShotPathKey> keys = [new ShotPathKey(at, to, Cut: true)];
             // What they were on the way to comes after the cut, so they go as far as they'd have come.
             if (on is null && isGoing && tick - 1 > before!.Tick)
-                keys.Insert(0, new ShotPathKey(tick - 1, Local(actor.At(tick - 1).Feet)));
+                keys.InsertRange(0, actor.KeysTill(tick - 1, before));
             return Plan(keys, [], at, null) with { IsChange = on is null || !on.Cut || Vector3.Distance(on.Position!.Value, to) > 1e-3f };
         }
         if (way == ShotGoWay.ThereBy)
         {
             var at = on?.Tick ?? tick;
-            var length = Far(before!.Position!.Value, to);
+            // They'll have been carried from there by whatever does that till then, and can't set off before it's over.
+            var carries = actor.Carries(at).Where(c => c.To > before!.Tick && c.From < at).ToList();
+            var stood = Local(carries.Exists(c => c.From < before!.Tick) ? actor.FreeAt(before!.Tick).Feet : actor.PlaceOf(before!)) is var kept && Far(kept, before!.Position!.Value) < 1e-3f ? before.Position.Value : kept;
+            foreach (var carry in carries.Where(c => c.From >= before.Tick))
+                stood += carry.Way[^1] - carry.Way[0];
+            var free = carries.Count == 0 ? before!.Tick : actor.FreeAt(carries[^1].From).Tick;
+            if (actor.OnFoot && carries.Count > 0 && free >= at)
+                return Plan([], [], at, null) with { IsChange = false, Cant = $"can't be there by {CinematicTimeline.Seconds(at)}: what they do carries them till {CinematicTimeline.Seconds(free)}" };
+            var length = Far(stood, to);
             var stops = next is null || next.Cut || Far(to, next.Position!.Value) < Stir;
             List<ShotPathKey> keys = [new ShotPathKey(at, to)];
-            var setsOff = before.Tick;
+            var setsOff = Math.Max(before!.Tick, free);
             if (actor.OnFoot && on is null && length >= Stir)
             {
                 // They stand till they've to go. Where there's no time for that, they go from where they last were at once.
-                var late = at - ShotWalk.TicksFor(length, own, stops ? 2 : 1);
+                var late = Math.Max(at - ShotWalk.TicksFor(length, own, stops ? 2 : 1), carries.Count > 0 ? free : int.MinValue);
                 if (late > before.Tick + 1)
                 {
                     keys.Insert(0, new ShotPathKey(late, before.Position));
@@ -116,25 +134,27 @@ public static class ShotGo
         }
 
         // From where they are, whatever they were about to do.
+        var (leaves, set) = actor.FreeAt(tick);
+        here = Local(set);
         if (Far(here, to) < Stir && Math.Abs(here.Y - to.Y) < Stir)
             return Plan([], [], tick, null) with { IsChange = false };
         var gone = isGoing ? new List<int> { next!.Tick } : [];
         if (before is null && on is null && next is not null)
             gone = [next.Tick];
-        var fresh = on is not null ? !actor.Walks.Any(w => w.To == on.Tick) : !isGoing;
-        int Arrives(bool stops) => tick + (actor.OnFoot ? ShotWalk.TicksFor(Far(here, to), own, (fresh ? 1 : 0) + (stops ? 1 : 0)) : Math.Clamp((int)(Vector3.Distance(here, to) / Glide * Cadence.TicksPerSecond), 30, 600));
+        var fresh = leaves > tick || (on is not null ? !actor.Walks.Any(w => w.To == on.Tick) : !isGoing);
+        int Arrives(bool stops) => leaves + (actor.OnFoot ? ShotWalk.TicksFor(Far(here, to), own, (fresh ? 1 : 0) + (stops ? 1 : 0)) : Math.Clamp((int)(Vector3.Distance(here, to) / Glide * Cadence.TicksPerSecond), 30, 600));
         var there = Arrives(stops: true);
         ShotPathKey? After() => places.FirstOrDefault(k => k.Tick > there && !gone.Contains(k.Tick));
         if (After() is { Cut: false } then && Far(to, then.Position!.Value) >= Stir)
             there = Arrives(stops: false);
         gone.AddRange(places.Select(k => k.Tick).Where(t => t > tick && t <= there && !gone.Contains(t)));
         var ends = After() is not { Cut: false } later || Far(to, later.Position!.Value) < Stir;
-        List<ShotPathKey> way_ = on is null ? [new ShotPathKey(tick, here)] : [];
+        List<ShotPathKey> way_ = on is not null ? [] : before is null ? [new ShotPathKey(tick, here)] : actor.KeysTill(tick, before);
         way_.Add(new ShotPathKey(there, to));
         // It's what they do as it is.
         if (on is not null && gone is [var only] && only == there && places.First(k => k.Tick == only) is { Cut: false } same && Vector3.Distance(same.Position!.Value, to) < 1e-3f)
             return Plan([], [], there, null) with { IsChange = false };
-        return Plan(way_, gone, there, actor.OnFoot ? new ShotWalk(on?.Tick ?? tick, there, Far(here, to), (fresh ? 1 : 0) + (ends ? 1 : 0), walk, run) : null);
+        return Plan(way_, gone, there, actor.OnFoot ? new ShotWalk(leaves > tick ? leaves : on?.Tick ?? tick, there, Far(here, to), (fresh ? 1 : 0) + (ends ? 1 : 0), walk, run) : null) with { Leaves = leaves > tick ? leaves : null };
 
         Vector3 Local(Vector3 at) => ShotSight.Round(at - origin);
         ShotGoPlan Plan(IReadOnlyList<ShotPathKey> keys, IReadOnlyList<int> goes, int mark, ShotWalk? walked) => new(who, way, tick, keys, goes, mark, walked, last);

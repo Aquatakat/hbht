@@ -86,7 +86,13 @@ public sealed class ShotCastMove
 
     /// <summary>Where each is put, as an edit has it.</summary>
     /// <param name="origin">Where the shot's coordinates start.</param>
-    public IReadOnlyList<ShotPut> Puts(Vector3 origin) => [.. Marks.Zip(Places, (m, at) => new ShotPut(m.Who, m.Tick, at - origin))];
+    public IReadOnlyList<ShotPut> Puts(Vector3 origin)
+    {
+        var puts = Marks.Zip(Places, (m, at) => (Mark: m, Put: new ShotPut(m.Who, m.Tick, at - m.Off - origin))).ToList();
+        // One that has them stay in the place another does says the same place after, though they've been carried between the two.
+        return [.. puts.Select(p => p.Mark.Off == default || puts.Find(o => o.Mark.Off == default && (o.Mark.Who, o.Mark.Said) == (p.Mark.Who, p.Mark.Said)).Mark is not { } like ? p.Put
+            : p.Put with { To = puts.Find(o => o.Mark == like).Put.To })];
+    }
 
     /// <summary>The way to face for a handle that's turned to a place, or null for one it's at.</summary>
     /// <param name="step">To the nearest of so many degrees, or 0 for just that way.</param>

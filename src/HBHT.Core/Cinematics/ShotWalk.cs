@@ -25,6 +25,9 @@ public enum ShotPace
 /// <param name="Walk">How far they walk in a second at their own pace, and <paramref name="Run"/> run; 0 for what they can't.</param>
 public sealed record ShotWalk(int From, int To, float Length, int Rests, float Walk, float Run)
 {
+    /// <summary>The tick of the mark they're on the way to, which is after <see cref="To"/> where an animation that carries them breaks the way off.</summary>
+    public int Goal { get; init; } = To;
+
     // How much slower or faster than their own a pace is still as good as that, as their steps are only a little longer or shorter for it.
     private const float Slower = 0.72f, Faster = 1.4f;
 

@@ -350,7 +350,7 @@ public sealed partial class TimelineView : VBoxContainer
                 var keys = one.Part switch
                 {
                     ShotCastPart.Mark => lane.Mark(one.At)?.Walk is null ? "U and O turn them · , and . nudge it · [ and ] go to what's beside it" : "4 and 5 set its time by their walk or run · , and . nudge it · [ and ] go to what's beside it",
-                    ShotCastPart.Cue => "1, 2 and 3 have it be once, over and over, or stay as it ends · Y picks another",
+                    ShotCastPart.Cue => $"1, 2 and 3 have it be once, over and over, or stay as it ends{(lane.Cue(one.At) is { Length: > 0, Cue.Request: not null } cue ? cue.Carry is null ? " · 4 has it carry them" : " · 4 has it be on the spot" : "")} · Y picks another",
                     ShotCastPart.Hold => "H picks something else",
                     _ => "B sends them where you look, Y has them do something, H hold something · U and O turn them · N goes to the next, with Shift as well",
                 };
