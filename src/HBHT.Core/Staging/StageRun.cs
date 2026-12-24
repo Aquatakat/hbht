@@ -43,6 +43,8 @@ public sealed class StageRun
     private int _read;
     private bool _isInTick, _isChoosing, _hasEnded, _hasCamera;
     private (RecordId Script, int Node) _node;
+    // The node that the script itself, by this, and each side track is at.
+    private readonly Dictionary<object, NodeReached> _at = [];
 
     /// <param name="particles">Where the rain falls and the stage's emitters are, or null for none.</param>
     public StageRun(StageGiven given, StageStart start, StageRoute route, ParticleHead? particles = null)
@@ -279,7 +281,8 @@ public sealed class StageRun
     {
         Told();
         _node = (node.Script, node.Node);
-        Film.Events.Add(new StageEvent(node.IsOffered ? StageEventKind.Offered : _isChoosing ? StageEventKind.Chosen : StageEventKind.Came, Film.Frames.Count, First, node.Track?.Name, node.Script, node.Node, node.Marks));
+        Film.Events.Add(new StageEvent(node.IsOffered ? StageEventKind.Offered : _isChoosing ? StageEventKind.Chosen : StageEventKind.Came, Film.Frames.Count, First, node.Track?.Name, node.Script, node.Node, node.Marks, node.Cast));
+        _at[(object?)node.Track ?? this] = node;
         _isChoosing = false;
     }
 
@@ -317,6 +320,18 @@ public sealed class StageRun
 
     private sealed class Heard(StageRun run) : IScriptHost
     {
-        public void Cue(ScriptCue cue) => run._hasCamera |= cue is CameraCue { Shot: CameraShot.CutTo or CameraShot.MoveTo } or GoRoundCue;
+        public void Cue(ScriptCue cue)
+        {
+            run._hasCamera |= cue is CameraCue { Shot: CameraShot.CutTo or CameraShot.MoveTo } or GoRoundCue;
+            if (!run._at.TryGetValue((object?)cue.Track ?? run, out var at))
+                return;
+            var first = run.First;
+            if (cue is SpawnCue spawn)
+                run.Film.Sent.Add(new StageSent(spawn.Actor, true, first, at.Script, at.Node, spawn.Mark, at.Marks));
+            else if (cue is MoveCue move)
+                run.Film.Sent.Add(new StageSent(move.Actor, false, first, at.Script, at.Node, move.Mark, at.Marks));
+            else if (cue is CameraCue { Shot: CameraShot.CutTo or CameraShot.MoveTo } placed)
+                run.Film.Placed.Add(new StagePlaced(first, placed.Shot == CameraShot.CutTo ? first : first + placed.Ticks, cue.Track?.Name, at.Script, at.Node));
+        }
     }
 }

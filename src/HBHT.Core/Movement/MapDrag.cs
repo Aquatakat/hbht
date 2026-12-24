@@ -8,7 +8,8 @@ namespace HBHT.Core.Movement;
 /// <param name="Stands">Whether it's someone, or where they go, whom the game sets down whatever height they're given: one that was placed off its ground comes to it as it's dragged.</param>
 /// <param name="Feet">The floor it's on, where that isn't the one under it: someone's whom the game sets down on another.</param>
 /// <param name="Stays">Why it can't leave its chunk, in words, or null where it can.</param>
-public sealed record Dragged(Vector3 At, bool Stands = false, float? Feet = null, string? Stays = null);
+/// <param name="Edge">How far inside its chunk's edges it stays then: a hair, as a place on the edge is the next chunk's, or whatever the game keeps it by.</param>
+public sealed record Dragged(Vector3 At, bool Stands = false, float? Feet = null, string? Stays = null, float Edge = 0.01f);
 
 /// <summary>
 /// Things being dragged along the ground of a map set, or nudged, or lifted off it: the one that's held goes where it's pointed at (<see cref="MapGround.Pointed"/>), and the rest as far, each on its own
@@ -46,10 +47,8 @@ public sealed class MapDrag
         (Vector2, Vector2)? within = null;
         if (d.Stays is not null && _ground.ChunkAt(d.At) is { } chunk)
         {
-            // A hair inside, as a place on the edge is the next chunk's.
-            const float Inside = 0.01f;
             var corner = _ground.Set.Origin(chunk.Row, chunk.Column);
-            var (least, most) = (new Vector2(corner.X, corner.Z), new Vector2(corner.X + _ground.Set.CellSize - Inside, corner.Z + _ground.Set.CellSize - Inside));
+            var (least, most) = (new Vector2(corner.X + d.Edge, corner.Z + d.Edge), new Vector2(corner.X + _ground.Set.CellSize - d.Edge, corner.Z + _ground.Set.CellSize - d.Edge));
             within = (least, most);
         }
         return new Thing { Was = d, Foot = d.At with { Y = floor ?? d.At.Y }, Over = floor is { } f && !d.Stands ? d.At.Y - f : 0, Within = within };

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Nodes;
 using HBHT.Core.Actors;
 using HBHT.Core.Cameras;
 using HBHT.Core.Chunks;
@@ -64,8 +65,17 @@ public sealed class StageScene
         if (Start.Stage != other.Start.Stage || Zone.Sky.TimeOfDay != other.Zone.Sky.TimeOfDay || Zone.Sky.Weather.WantsRainSky != other.Zone.Sky.Weather.WantsRainSky)
             return false;
         var (mine, theirs) = (Zone.Chunks.All.ToList(), other.Zone.Chunks.All.ToDictionary(c => c.Map.Key));
-        return mine.Count == theirs.Count && mine.TrueForAll(c => theirs.TryGetValue(c.Map.Key, out var there) && ReferenceEquals(there.Chunk, c.Chunk)
+        return mine.Count == theirs.Count && mine.TrueForAll(c => theirs.TryGetValue(c.Map.Key, out var there) && LooksLike(there.Chunk, other.Given.Plugins, c.Chunk, Given.Plugins)
             && c.Chunk.Objects.OfType<SceneObject>().All(o => c.Map.IsActive(o.Index) == there.Map.IsActive(o.Index) && c.Map.Look(o.Index) == there.Map.Look(o.Index)));
+    }
+
+    /// <summary>Whether a chunk is as it was but for what's not to be seen of it, such as a mark that was moved.</summary>
+    private static bool LooksLike(ChunkRecord one, PluginSet of, ChunkRecord other, PluginSet its)
+    {
+        return ReferenceEquals(one, other) || one.Id == other.Id && of.GetJson(one.Id) is { } a && its.GetJson(other.Id) is { } b
+            && a.Count == b.Count && a.All(f => f.Key == "objects" || JsonNode.DeepEquals(f.Value, b[f.Key])) && Seen(a) is var was && Seen(b) is var now && was.Count == now.Count && was.Zip(now).All(o => JsonNode.DeepEquals(o.First, o.Second));
+
+        static List<JsonNode?> Seen(JsonObject chunk) => [.. (chunk["objects"] as JsonArray ?? []).Where(o => o?["type"]?.ToString() is not ("referencePoint" or "wanderNode" or "script" or "npc" or "encounter"))];
     }
 
     /// <summary>Puts the camera where it is in a frame. One the script hasn't placed yet is left where it was.</summary>
@@ -85,6 +95,9 @@ public sealed class StageCast(PluginSet plugins)
 
     /// <summary>Those that have come in by the frame shown, in the film's order.</summary>
     public IReadOnlyList<(CutSceneActor Actor, ActorMotion? Motion)> All => _all;
+
+    /// <summary>How far some of them are from where the film has them, by their places in it, as while they're dragged. Null for none.</summary>
+    public IReadOnlyDictionary<int, Vector3>? Shifted { get; set; }
 
     /// <summary>Has one that the camera looks out of the eyes of seen, by whoever looks on.</summary>
     public void Unhide(int actor) => _all[actor].Actor.Hidden = false;
@@ -114,7 +127,7 @@ public sealed class StageCast(PluginSet plugins)
                     plugins.TryGet<ActorRecord>(look.Actor) is { } record ? ActorMotion.AsDrawn(plugins, record, _rolls) : null));
             }
             var (actor, at) = (_all[i].Actor, bodies[i]);
-            actor.Body.Sphere.Position = at.Position;
+            actor.Body.Sphere.Position = at.Position + (Shifted?.GetValueOrDefault(i) ?? Vector3.Zero);
             actor.Body.Heading = at.Heading;
             (actor.Hidden, actor.Held) = (at.IsHidden, at.Held);
         }

@@ -295,6 +295,10 @@ Lines come one after another. To have something go on whatever line is being rea
 
 In the editor, the scene is beside the script at the line you're on, through its camera and from outside, with its marks' numbers. Go through the lines with the arrow keys, F6 has the other view large, and F5 plays it. What's in red is missing: a mark, someone who hasn't come in, a camera. If the line needs something, such as someone in the party, it says what it supposed ([more](systems/editor.md#a-cut-scene-on-its-stage)). Right-click a line for *Start a side track*. `mod talk` reads the scene as text and says what ran beside it. [Scripts](systems/scripts.md#tracks) has the whole of how they work.
 
+**To set a shot**, press F6 for the view from outside and fly to where the camera should be, as on the map. Then press **Use this view**, or F4, and the line's camera is there. The marks are made and numbered for you. Beside the button is what it will be aimed at: someone in the middle of the view, whom the shot goes with if you move them later, or else that spot. A double-click on someone looks straight at them.
+
+**To move someone**, click them in that view and then drag them; marks are moved the same way, and raised by the dot over them. If another line uses the same mark, you're asked whether to move it for all of them or give this line its own. A mark that's missing has a button that makes it where you're looking. A scene that's staged in two places needs its marks in both, and the editor says where one is still to be made. Ctrl+Z takes back any of it ([more](systems/editor.md#changing-it-there)).
+
 ## Lua
 
 For what records and triggers can't say: arithmetic, a table to look things up in, a choice among many. A handler is a function in a file in your plugin's `lua/` folder, called by a `lua` op. [Lua](systems/lua.md) has the whole of it.
@@ -531,4 +535,3 @@ The first is the new state, which goes back to standing (state 0) when it's over
 
 - **Sounds, music, fonts and collision**, yours or in place of the base game's, and a model that moves in place of one of the game's, though you can give anyone [an actor of your own](#people-and-creatures). [Pictures, models and animations](#your-own-art) are ready.
 - **More of the battle**: an effect before it lands, choosing whom an enemy can target, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.
-- **In the editor**: setting a cut-scene's camera by flying to where it should be, and dragging its marks about on its stage ([roadmap](roadmap.md#the-editors-plan)). For now the marks are placed on the map and named by number.

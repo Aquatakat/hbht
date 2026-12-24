@@ -14,9 +14,12 @@ public partial class StageScreen : Control
     /// <summary>The layer that only this camera sees, by which the material knows whose sky it is (<see cref="N64Material.SkyLayersParameter"/>). Godot's cameras see the first twenty.</summary>
     private const uint SkyLayer = 1u << 20;
 
+    /// <summary>How much a cut-scene's camera sees from top to bottom, in degrees, whatever shape the screen is.</summary>
+    public const float Fov = 45;
+
     private readonly SubViewportContainer _container = new() { Stretch = true, MouseFilter = MouseFilterEnum.Ignore };
     private readonly SubViewport _viewport = new() { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X };
-    private readonly Camera3D _camera = new() { Fov = 45, Near = CutScene.Near, Far = CutScene.Far };
+    private readonly Camera3D _camera = new() { Fov = Fov, Near = CutScene.Near, Far = CutScene.Far };
     private readonly ColorRect _fade = new() { Color = Colors.Black, MouseFilter = MouseFilterEnum.Ignore, Visible = false };
     private readonly StageWorld _world;
     private readonly SkyView _sky;
@@ -36,6 +39,8 @@ public partial class StageScreen : Control
         if (N64Material.OnScreenFramebuffer)
             OnScreenOutput.Apply(environment);
         _viewport.AddChild(new WorldEnvironment { Environment = environment });
+        // A film's frames are shown as they are, by hand or as they come.
+        _viewport.PhysicsInterpolationMode = _camera.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         _viewport.AddChild(_camera);
         _viewport.AddChild(_sky = new SkyView(plugins, scene.Zone.Sky));
         _viewport.AddChild(SkyBackdropView.Create(_sky));

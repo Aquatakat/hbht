@@ -276,8 +276,9 @@ public partial class MainView
         Workspace.Follow(change);
         if (change.Event == SessionEvent.CaughtUp || Workspace.IsTakingLua)
             return;
-        // Undoing an edit goes to what it changed, unless some of that is in sight.
-        if (change.Event is SessionEvent.Undone or SessionEvent.Redone && change.Records.Count > 0 && !change.Everything && !change.Records.Any(Workspace.IsInSight))
+        // Undoing an edit goes to what it changed, unless some of that is in sight, as a stage's marks are.
+        if (change.Event is SessionEvent.Undone or SessionEvent.Redone && change.Records.Count > 0 && !change.Everything && !change.Records.Any(r => Workspace.IsInSight(r)
+            || r.Type == RecordTypes.Chunk && Workspace.IsStageInSight(r) && before is not null && MapObjects.OnlyMarksChanged(before.Plugins, state.Plugins, r)))
         {
             var changed = change.Records.FirstOrDefault(r => Workspace.Layout.Find(r) is not null, change.Records[0]);
             _ = Report(Workspace.Open(changed.Type == RecordTypes.Chunk && before is not null && MapObjects.OnlyChanged(before.Plugins, state.Plugins, changed) is { } one ? one : changed,

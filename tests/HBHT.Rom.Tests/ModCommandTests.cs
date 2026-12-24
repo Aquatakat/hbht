@@ -215,6 +215,46 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
     [GeneratedRegex(@"^(-?\d+)\.0+$")]
     private static partial Regex Number();
 
+    /// <summary>A scene's camera and marks are set by commands, which say what they made, and refuse to move what others use till they're told how (docs/systems/editor.md#changing-it-there).</summary>
+    [Fact]
+    public void AScenesCameraAndMarksAreSetByCommands()
+    {
+        New("stand");
+        var (ended, said) = Run("""
+            [ { "patch": "aidyn:chunk/0/I08", "objects": [
+                { "type": "referencePoint", "index": "stand:a", "position": [17, -20.7, 77], "radius": 1, "mark": 2001, "key": "" },
+                { "type": "referencePoint", "index": "stand:eye", "position": [17, -18.6, 72.4], "radius": 1, "mark": 2002, "key": "" },
+                { "type": "script", "index": "stand:one", "position": [17, -20.7, 77], "radius": 4, "tangible": true, "plays": "stand:script/talk", "stage": "aidyn:chunk/0/I08", "marks": 0, "label": "One" } ] },
+              { "id": "stand:script/talk", "label": "Talk", "number": 0, "mode": "Cutscene", "entities": ["aidyn:entity/0x0243"], "nodes": [
+                { "index": 0, "kind": "Line", "speaker": "aidyn:entity/0x0243", "text": "One.", "links": [1], "setup": [
+                  { "op": "actor.spawn", "entity": "aidyn:entity/0x0243", "mark": 2001 }, { "op": "camera.cutTo", "mark": 2002 }, { "op": "camera.lookAt", "entity": "aidyn:entity/0x0243" } ] },
+                { "index": 1, "kind": "Line", "speaker": "aidyn:entity/0x0243", "text": "Two.", "setup": [ { "op": "camera.cutTo", "mark": 2002 } ] } ] } ]
+            """, "write", "-", "--mod", "stand");
+        Assert.True(ended == ModTool.Fine, said);
+
+        Assert.Contains("--shared new", Refuses("--mod", "stand", "shot", "stand:script/talk", "1", "--from", "20,-18,71", "--at", "aidyn:entity/0x0243"), StringComparison.Ordinal);
+        Assert.Contains("new mark 2003", Does("--mod", "stand", "shot", "stand:script/talk", "1", "--from", "20,-18,71", "--at", "aidyn:entity/0x0243", "--shared", "new"), StringComparison.Ordinal);
+        Assert.Contains("needs its height", Refuses("--mod", "stand", "shot", "stand:script/talk", "1", "--from", "20,71", "--at", "17,77"), StringComparison.Ordinal);
+        Assert.Contains("isn't there", Refuses("--mod", "stand", "shot", "stand:script/talk", "1", "--from", "20,-18,71", "--at", "aidyn:entity/0x023F"), StringComparison.Ordinal);
+        // By whoever stands there, by its number, and one that isn't there yet.
+        Assert.Contains("moved mark 2001", Does("--mod", "stand", "mark", "stand:script/talk", "aidyn:entity/0x0243", "18,78", "--line", "1"), StringComparison.Ordinal);
+        Assert.Contains("moved mark 2003", Does("--mod", "stand", "mark", "stand:script/talk", "2003", "20,-17,71"), StringComparison.Ordinal);
+        Assert.Contains("new mark 2050", Does("--mod", "stand", "mark", "stand:script/talk", "2050", "19,79"), StringComparison.Ordinal);
+        Refuses("--mod", "stand", "mark", "aidyn:script/0x0548", "1", "19,79");
+
+        // Staged in a second chunk, it's told of there, and a place that names the chunk is on that stage.
+        (ended, said) = Run("""
+            { "patch": "aidyn:chunk/0/K08", "objects": [
+                { "type": "referencePoint", "index": "stand:b", "position": [76, -27, 48], "radius": 1, "mark": 2001, "key": "" },
+                { "type": "script", "index": "stand:two", "position": [76, -27, 48], "radius": 4, "tangible": true, "plays": "stand:script/talk", "stage": "aidyn:chunk/0/K08", "marks": 0, "label": "Two" } ] }
+            """, "write", "-", "--mod", "stand");
+        Assert.True(ended == ModTool.Fine, said);
+        Assert.Contains("Overworld K08 too, which has no mark 2004 yet: mark stand:script/talk 2004 \"K08 17,77\" makes one there.",
+            Does("--mod", "stand", "shot", "stand:script/talk", "0", "--from", "I08 20,-18,71", "--at", "17,-20,77"), StringComparison.Ordinal);
+        Assert.Contains("new mark 2004", Does("--mod", "stand", "mark", "stand:script/talk", "2004", "K08 76,-25,43"), StringComparison.Ordinal);
+        Assert.Contains("nobody leaves Overworld I08", Refuses("--mod", "stand", "mark", "stand:script/talk", "2001", "-9,-20.7,52", "--shared", "all"), StringComparison.Ordinal);
+    }
+
     // ---- The map ---------------------------------------------------------------------------------------------------------
 
     /// <summary>The sample's places, which its author found by playing: where she stands and where the chest is, the ground there, and the way between.</summary>

@@ -27,6 +27,9 @@ public partial class MainView : Control
     private string _pluginsDirectory = DataPaths.Plugins;
     private int _generation;
 
+    /// <summary>What was said last along the bottom, for a script that drives the editor.</summary>
+    internal string LastSaid => _message.Text;
+
     public override void _Ready()
     {
         // Before the list, which looks for it as it comes into the tree.

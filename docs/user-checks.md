@@ -30,6 +30,8 @@ Asked for by the user: what Claude built while they were away and wants a person
 - **Leafing through a scene.** Open script `0x039B`, Sheridan's welcome, and go through it with the arrow keys. Is the picture where you want it and big enough? Does it keep up with you? ([the stage](systems/editor.md#a-cut-scene-on-its-stage))
 - **From outside.** F6, then fly about. Does flying feel like it does on the map? Are the marks and the camera's frame readable, or is it clutter?
 - **Playing it there.** F5 from a line, Shift+F5 from the start, with Space, the numbers and Escape. Do the keys go where you expect after you've clicked on a card?
+- **Setting a shot.** With the `road` mod open, go to `road:script/talk`, press F6 and pick a line. Fly to a shot and press F4. Is it easy to get where you want, and is the shot what you expected? Aim near two people standing together: does it pick the one you meant? ([changing it there](systems/editor.md#changing-it-there))
+- **Moving people and marks.** In the same view, click someone and drag them across a slope and past a tree. Do they stay under the mouse, and does letting go feel smooth? Raise a camera's mark by the dot over it: is the dot easy to find and grab? Move a mark that two lines share: is the question clear the first time you read it? Do you notice what it says under the picture, and is that enough?
 - **Laying out a round.** On a map, right-click a wander node, choose **Where they go next…** and lay three or four corners. Is it plain what it's asking of you?
 - **In turn.** In a new conversation, press **+ In turn**, then **+ Choice** twice. Does the card say what it does without the guide?
 

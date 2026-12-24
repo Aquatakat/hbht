@@ -9,7 +9,7 @@ namespace HBHT.Plugins.Forms;
 public sealed record ModNote(RecordId Record, string Path, string Says);
 
 /// <summary>
-/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, someone in a pose their model can't take, an errand that can't be done as it's written, and what of its models isn't drawn. The Problems panel and
+/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, someone in a pose their model can't take, an errand that can't be done as it's written, a mark that its chunk has already, and what of its models isn't drawn. The Problems panel and
 /// <c>mod check</c> list them apart from what's wrong.
 /// </summary>
 public static class ModNotes
@@ -39,6 +39,27 @@ public static class ModNotes
         }
         foreach (var note in Errands.Notes(catalog, chunk))
             yield return note;
+        foreach (var note in RepeatedMarks(catalog, chunk))
+            yield return note;
+    }
+
+    /// <summary>Marks that the mod gives to a second reference point of a chunk: a cut-scene finds the first that has one. What the plugins beneath it repeat by themselves is theirs.</summary>
+    private static IEnumerable<ModNote> RepeatedMarks(PluginCatalog catalog, ChunkRecord chunk)
+    {
+        var points = chunk.Objects.OfType<ReferencePointObject>().Where(p => p.Mark is not null).ToLookup(p => p.Mark!.Value);
+        var beneath = catalog.Plugins.Below?.TryGet<ChunkRecord>(chunk.Id) is { } was ? was.Objects.OfType<ReferencePointObject>().Where(p => p.Mark is not null).Select(p => (was.ObjectId(p), p.Mark!.Value)).ToHashSet() : [];
+        foreach (var same in points.Where(p => p.Count() > 1))
+        {
+            var free = Enumerable.Range(Math.Max(same.Key, MapEdits.FirstMark), int.MaxValue - 0x20000).First(n => !points.Contains(n));
+            var first = chunk.ObjectId(same.First());
+            var (repeats, isFirst) = same.Skip(1).Select(p => chunk.ObjectId(p)).Where(id => !beneath.Contains((id, same.Key))).ToList() is { Count: > 0 } later ? (later, false) : beneath.Contains((first, same.Key)) ? ([], false) : ([first], true);
+            foreach (var id in repeats)
+            {
+                yield return new ModNote(chunk.Id, $"objects[{ChunkRecord.KeyOf(id)}].mark", isFirst
+                    ? $"Mark {same.Key} is {MapEdits.NameOf(catalog, chunk.ObjectId(same.ElementAt(1)))}'s too, and cut-scenes staged here find this one now, as it comes first. {free} is free."
+                    : $"Mark {same.Key} is {MapEdits.NameOf(catalog, first)}'s already, and a cut-scene finds the first that has it, so never this one. {free} is free.");
+            }
+        }
     }
 
     /// <summary>What of a mod's picture or model isn't drawn, or not as it is.</summary>
