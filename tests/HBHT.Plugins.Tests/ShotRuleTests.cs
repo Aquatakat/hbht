@@ -46,6 +46,33 @@ public sealed class ShotRuleTests : IDisposable
         Assert.True(problems.Contains((path, message)), string.Join("\n", problems));
     }
 
+    // ---- A move in place of keys -------------------------------------------------------------------------------------------------
+
+    /// <summary>A shot whose camera goes by a move of so many ticks, beginning when its file says.</summary>
+    private List<(string Path, string Message)> OfMove(string camera, int begins = 1, int length = 60)
+    {
+        var at = Path.Combine(_temp.Root, "mymod", "assets", "mymod", "cameramove", "crane.glb");
+        Directory.CreateDirectory(Path.GetDirectoryName(at)!);
+        File.WriteAllBytes(at, HBHT.Plugins.Assets.CameraMove.Write(begins, [.. Enumerable.Range(0, length).Select(i => new HBHT.Plugins.Assets.CameraSample(new Vector3(i, 0, 0), Quaternion.Identity, 45))]));
+        return Problems(Load(Shot().Replace("\"camera\": { \"path\": [ { \"tick\": 0, \"position\": [0, 2, 0], \"aim\": [0, 1, 5] } ] }", $"\"camera\": {camera}", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void AMoveNeedsNoKeysAndItsTimeIsLookedAt()
+    {
+        Assert.Empty(OfMove("""{ "move": "mymod:cameramove/crane" }"""));
+        Assert.Empty(OfMove("""{ "move": "mymod:cameramove/crane", "moveStart": -30 }"""));
+        // Keys that aren't followed may say anything, and are kept.
+        Assert.Empty(OfMove("""{ "move": "mymod:cameramove/crane", "path": [ { "tick": 5, "fov": 30 } ] }"""));
+        // A still one stands for the whole shot.
+        Assert.Empty(OfMove("""{ "move": "mymod:cameramove/crane" }""", 0, 1));
+        Assert.Contains(OfMove("""{ "move": "mymod:cameramove/crane", "moveStart": 101 }"""), p => p.Path.EndsWith("camera.moveStart", StringComparison.Ordinal));
+        Assert.NotEmpty(OfMove("""{ "move": "mymod:cameramove/crane" }""", 200));
+        Assert.Contains(OfMove("""{ "move": "mymod:cameramove/crane", "moveStart": -60 }"""), p => p.Path.EndsWith("camera.moveStart", StringComparison.Ordinal));
+        Assert.Contains(OfMove("""{ "moveStart": 5, "path": [ { "tick": 0, "position": [0, 2, 0], "aim": [0, 1, 5] } ] }"""), p => p.Path.EndsWith("camera.moveStart", StringComparison.Ordinal));
+        Assert.NotEmpty(OfMove("{ }"));
+    }
+
     [Fact]
     public void AGoodOneIsRight()
     {

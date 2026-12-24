@@ -8,6 +8,8 @@
   <!-- What Blender exported of Models/make.py's models. -->
   <ItemGroup>
     <EmbeddedResource Include="Models\*.glb" LogicalName="%(Filename)" />
+    <!-- What Blender had the camera of Models/make_camera.py's be. -->
+    <EmbeddedResource Include="Models\*.json" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

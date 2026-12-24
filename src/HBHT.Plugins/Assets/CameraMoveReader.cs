@@ -96,7 +96,8 @@ public static partial class CameraMoveReader
             var camera = _root["cameras"]![number]!;
             if ((string?)camera["type"] != "perspective" || camera["perspective"] is not JsonObject seen)
                 throw new InvalidDataException($"{name} is an orthographic camera, and the game has none: in Blender, set its lens's Type to Perspective.");
-            var shot = Enumerable.Range(0, _motion.Nodes.Count).Where(n => ShotOf(_motion.Name(n)) is not null).Select(n => (int?)n).FirstOrDefault();
+            // The one it's under, where the shot was opened twice in the one scene.
+            var shot = _motion.Above(node).Concat(Enumerable.Range(0, _motion.Nodes.Count)).Where(n => ShotOf(_motion.Name(n)) is not null).Select(n => (int?)n).FirstOrDefault();
             CheckUp(shot);
 
             var lens = Play(name, node, number, shot, wanted);

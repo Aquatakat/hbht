@@ -137,5 +137,5 @@ public sealed partial class ShotEdits
     }
 
     /// <summary>The last picture of the longest that any cinematic has of a shot, or null where none plays it.</summary>
-    public static int? LastOf(PluginSet plugins, RecordId shot) => UsesOf(plugins, shot).Select(u => (int?)(int?)plugins.GetJson(u.Cinematic)!["shots"]![u.Shot]!["length"] - 3).Max() is { } last ? Math.Max(1, last) : null;
+    public static int? LastOf(PluginSet plugins, RecordId shot) => UsesOf(plugins, shot).Select(u => (int?)plugins.GetJson(u.Cinematic)!["shots"]![u.Shot]!["length"] - 3).Max() is { } last ? Math.Max(1, last) : null;
 }
