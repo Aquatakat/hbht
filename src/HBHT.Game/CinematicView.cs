@@ -18,6 +18,7 @@ public partial class CinematicView : SubViewportContainer
     private Camera3D? _camera;
     private ScrollingScene? _scrolling;
     private MirroredMeshes? _mirroring;
+    private SkinnedMeshes? _skinned;
     private List<Node3D> _facings = [];
     private AnimationPlayer? _player;
     private string? _animation;
@@ -54,6 +55,7 @@ public partial class CinematicView : SubViewportContainer
         _lights = new OwnLights(scene, _models.Glb(shot.Scene)!.Extras);
         _scrolling = _models.Scrolls.Attach(shot.Scene, scene);
         _mirroring = MirroredMeshes.For(scene, _models.Glb(shot.Scene)!.Extras);
+        _skinned = SkinnedMeshes.For(scene, _models.Glb(shot.Scene)!.Extras);
         _driven = _models.Glb(shot.Scene)!.Driven;
         _facings = Billboards.Facings(scene);
         _camera = Nodes.FindAll<Camera3D>(scene).FirstOrDefault();
@@ -92,6 +94,7 @@ public partial class CinematicView : SubViewportContainer
             TransformTracks.Apply(_player, _driven!);
         }
         _mirroring?.Update();
+        _skinned?.Update();
         _scrolling?.Draw();
         if (_camera is not null)
         {
@@ -107,6 +110,7 @@ public partial class CinematicView : SubViewportContainer
         _camera = null;
         _scrolling = null;
         _mirroring = null;
+        _skinned = null;
         _facings = [];
         _player = null;
         _lights = null;

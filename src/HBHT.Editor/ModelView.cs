@@ -37,6 +37,7 @@ public partial class ModelView : VBoxContainer
     private float _ownNear, _ownFar;
     private AnimationPlayer? _player;
     private MirroredMeshes? _mirroring;
+    private SkinnedMeshes? _skinned;
     private bool _playing = true;
     private readonly Orbit _orbit = new();
 
@@ -253,6 +254,7 @@ public partial class ModelView : VBoxContainer
         MarkEmitters(asset is { } id ? _plugins?.TryGet<EmittersRecord>(EmittersRecord.IdOf(id)) : null, scene, _orbit.Distance / 90);
 
         _mirroring = MirroredMeshes.For(scene, file.Extras);
+        _skinned = SkinnedMeshes.For(scene, file.Extras);
         _player = Nodes.FindAll<AnimationPlayer>(scene).FirstOrDefault();
         if (_player is not null)
         {
@@ -391,6 +393,7 @@ public partial class ModelView : VBoxContainer
             if (_root is not null && _animator is null && _actorPanel.InPlace)
                 ActorAnimator.HoldRoot(_root, _pivot);
             _mirroring?.Update();
+            _skinned?.Update();
             tick = (int)Math.Round(_player.CurrentAnimationPosition * 60);
             _time.SetValueNoSignal(tick);
         }

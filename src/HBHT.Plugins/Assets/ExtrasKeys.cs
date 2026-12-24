@@ -25,6 +25,13 @@ public static class ExtrasKeys
     /// <summary>A node's extras: set on a billboard's facing node.</summary>
     public const string Facing = "facing";
 
+    /// <summary>A node's extras in a model of a mod's own: what its author called the bone or the part that the transform is.</summary>
+    public const string Bone = "bone";
+    /// <summary>The extras of a node whose mesh an armature moves, in a model of a mod's own: the transforms its vertices are bound to, by their numbers.</summary>
+    public const string Joints = "joints";
+    /// <summary>The extras of a node whose mesh an armature moves: what takes a vertex to each of its <see cref="Joints"/>, as twelve numbers, three of each row.</summary>
+    public const string Binds = "binds";
+
     /// <summary>An animation's, or a still animation's, extras: the Borg6's archive index.</summary>
     public const string Borg6 = "borg6";
     /// <summary>A mod's animation's extras, in place of a Borg6: its ID.</summary>

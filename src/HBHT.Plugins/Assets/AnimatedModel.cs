@@ -56,6 +56,8 @@ public static class AnimatedModel
     {
         using var file = GlbReader.Parse(OrdinaryModel.Read(glb));
         var joints = SceneJoints.Read(file);
+        if (joints.All.Values.Any(j => j.Bone is not null))
+            throw new InvalidDataException($"{scene} is a mod's own model: animate it in the file it was made in, and bring that in again.");
         if (joints.All.Count == 0)
             throw new InvalidDataException($"{scene} has no parts to move: only the game's own models can be animated so.");
         var made = new GlbParts(glb);

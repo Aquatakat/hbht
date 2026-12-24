@@ -10,8 +10,12 @@ namespace HBHT.Plugins.Assets;
 /// <param name="Node">Its node in the scene's glTF.</param>
 /// <param name="Pivot">What it turns about, in the coordinates of what it draws.</param>
 /// <param name="Place">Where its pivot is at rest, from its parent's pivot. The turn and the size at rest are the node's own.</param>
-public sealed record SceneJoint(int Transform, int? Parent, int Node, Vector3 Pivot, Vector3 Place, Quaternion Rotation, Vector3 Scale)
+/// <param name="Bone">What it's called by the author of a model of a mod's own, whose numbers are only the order its bones came in. Null in the game's.</param>
+public sealed record SceneJoint(int Transform, int? Parent, int Node, Vector3 Pivot, Vector3 Place, Quaternion Rotation, Vector3 Scale, string? Bone = null)
 {
+    /// <summary>What an artist knows it by.</summary>
+    public string Name => Bone ?? SceneNames.Transform(Transform);
+
     /// <summary>The node's translation that has the joint at <paramref name="place"/>, turned and sized so, given its parent's pivot.</summary>
     public Vector3 Translation(Vector3 place, Quaternion rotation, Vector3 scale, Vector3 parentPivot) =>
         place + parentPivot - Vector3.Transform(Pivot * scale, rotation);
@@ -22,7 +26,7 @@ public sealed record SceneJoint(int Transform, int? Parent, int Node, Vector3 Pi
 }
 
 /// <summary>
-/// The transforms of an importer's scene as joints (docs/formats/animation.md#a-mods-animations). In the glTF a transform's node has its pivot folded into its translation, and what it draws is in
+/// The transforms of an importer's scene, or of a model of a mod's own that moves, as joints (docs/formats/animation.md#a-mods-animations). In the glTF a transform's node has its pivot folded into its translation, and what it draws is in
 /// the whole model's coordinates, so nearly every node stands at the model's feet: nothing to turn a limb by. As joints they stand at the shoulder and the knee, and an animation told by them fits any
 /// scene with the same ones, whatever its proportions.
 /// </summary>
@@ -33,7 +37,14 @@ public sealed class SceneJoints
 
     private static readonly ConcurrentDictionary<(string Path, long Size, DateTime Written), SceneJoints> Known = [];
 
-    private SceneJoints(IReadOnlyDictionary<int, SceneJoint> all) => All = all;
+    private readonly Dictionary<string, SceneJoint> _byBone = [];
+
+    private SceneJoints(IReadOnlyDictionary<int, SceneJoint> all)
+    {
+        All = all;
+        foreach (var joint in all.Values.Where(j => j.Bone is not null))
+            _byBone.TryAdd(joint.Bone!, joint);
+    }
 
     /// <summary>The joints by their transform's number, in its order.</summary>
     public IReadOnlyDictionary<int, SceneJoint> All { get; }
@@ -44,7 +55,10 @@ public sealed class SceneJoints
     /// <summary>The pivot of what a joint is under, zero for one at the top.</summary>
     public Vector3 ParentPivot(SceneJoint joint) => joint.Parent is { } parent ? All[parent].Pivot : Vector3.Zero;
 
-    /// <summary>A scene's, read once for a file, or null where no plugin has it or it can't be read. One the importer didn't write has none.</summary>
+    /// <summary>The joint that a bone of the author's is, or null for none.</summary>
+    public SceneJoint? Find(string bone) => _byBone.GetValueOrDefault(bone);
+
+    /// <summary>A scene's, read once for a file, or null where no plugin has it or it can't be read. A mod's still model has none.</summary>
     public static SceneJoints? For(PluginSet plugins, RecordId scene)
     {
         if (plugins.FindAsset(scene, "glb") is not { } path)
@@ -67,10 +81,11 @@ public sealed class SceneJoints
     public static SceneJoints Read(GlbReader file)
     {
         var joints = new SortedDictionary<int, SceneJoint>();
-        if (OrdinaryModel.IsOrdinary(file.Root) || !file.Root.TryGetProperty("nodes", out var nodes))
+        if (OrdinaryModel.GeneratorOf(file.Root) == OrdinaryModel.Generator || !file.Root.TryGetProperty("nodes", out var nodes))
             return new SceneJoints(joints);
         var parents = new Dictionary<int, int>();
         var transforms = new Dictionary<int, int>();
+        var bones = new Dictionary<int, string?>();
         var hasHand = false;
         for (var i = 0; i < nodes.GetArrayLength(); i++)
         {
@@ -83,14 +98,17 @@ public sealed class SceneJoints
             // A billboard's other nodes are of its transform too, by names of their own.
             if (nodes[i].TryGetProperty("extras", out var extras) && extras.ValueKind == JsonValueKind.Object && extras.TryGetProperty(ExtrasKeys.Transform, out var t)
                 && nodes[i].TryGetProperty("name", out var name) && name.GetString() == SceneNames.Transform(t.GetInt32()))
+            {
                 transforms[i] = t.GetInt32();
+                bones[i] = extras.TryGetProperty(ExtrasKeys.Bone, out var bone) ? bone.GetString() : null;
+            }
         }
         var pivots = SceneExtras.Read(file).Pivots;
         foreach (var (node, t) in transforms)
         {
             int? parent = parents.TryGetValue(node, out var p) && transforms.TryGetValue(p, out var of) ? of : null;
             var rest = GlbReader.Rest(nodes[node]);
-            var joint = new SceneJoint(t, parent, node, pivots.GetValueOrDefault(t), Vector3.Zero, rest.Rotation, rest.Scale);
+            var joint = new SceneJoint(t, parent, node, pivots.GetValueOrDefault(t), Vector3.Zero, rest.Rotation, rest.Scale, bones[node]);
             joints[t] = joint with { Place = joint.PlaceAt(rest.Translation, rest.Rotation, rest.Scale, parent is { } under ? pivots.GetValueOrDefault(under) : Vector3.Zero) };
         }
         return new SceneJoints(joints) { HasHand = hasHand };

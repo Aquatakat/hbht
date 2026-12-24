@@ -106,22 +106,14 @@ public partial class MainView
     {
         if (_state?.Session is not { Mod: not null } session || files.Length == 0)
             return;
-        IReadOnlyList<RecordId> made;
+        Brought brought;
         var replaces = to is { } there && session.Catalog.Find(there) is not null;
         string? animation = null;
         while (true)
         {
             try
             {
-                if (to is { } id)
-                {
-                    BringIn.Bring(session, files[0], id, animation);
-                    made = [id];
-                }
-                else
-                {
-                    (_, made) = BringIn.BringAll(session, files, animation);
-                }
+                brought = to is { } id ? BringIn.Bring(session, files[0], id, animation) : BringIn.BringAll(session, files, animation);
                 break;
             }
             catch (WhichAnimationException e) when (files.Length == 1 && animation is null && e.Names.Count <= MostToAsk)
@@ -136,8 +128,10 @@ public partial class MainView
                 throw new ModEditException($"{Path.GetFileName(files[0])} can't be used. {e.Message}", e);
             }
         }
-        await Workspace.Open(made[0], OpenIn.Kept);
-        var notes = ModNotes.Of(session).Where(n => made.Contains(n.Record)).Select(n => n.Says).ToList();
-        Say($"{(made.Count > 1 ? $"Brought in {made.Count} files" : replaces ? $"{Path.GetFileName(files[0])} is in place of {made[0]}" : $"Brought in {made[0]}")}. {string.Join(" ", notes)}".Trim());
+        var made = brought.Made;
+        // Someone who moves is seen as their actor, which can be driven there.
+        await Workspace.Open(files.Length == 1 && made.FirstOrDefault(m => m.Type == RecordTypes.Actor) is { Type: RecordTypes.Actor } actor ? actor : made[0], OpenIn.Kept);
+        var notes = ModNotes.Of(session).Where(n => made.Contains(n.Record)).Select(n => n.Says).Concat(brought.Says).ToList();
+        Say($"{(files.Length > 1 ? $"Brought in {files.Length} files" : replaces ? $"{Path.GetFileName(files[0])} is in place of {made[0]}" : $"Brought in {made[0]}")}. {string.Join(" ", notes)}".Trim());
     }
 }

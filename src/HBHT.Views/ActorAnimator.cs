@@ -27,12 +27,13 @@ public sealed class ActorAnimator : IActorMotion
     private readonly Node3D? _root;
     private readonly Vector3 _pivot;
     private readonly MirroredMeshes? _mirroring;
+    private readonly SkinnedMeshes? _skinned;
     private readonly HashSet<RecordId> _still;
     private readonly DrivenNodes _driven;
     private double _fraction;
     private int _warned = -1;
 
-    private ActorAnimator(ActorMotion motion, AnimationPlayer? player, Node3D? root, MirroredMeshes? mirroring, HashSet<RecordId> still, DrivenNodes driven)
+    private ActorAnimator(ActorMotion motion, AnimationPlayer? player, Node3D? root, MirroredMeshes? mirroring, SkinnedMeshes? skinned, HashSet<RecordId> still, DrivenNodes driven)
     {
         Motion = motion;
         _driven = driven;
@@ -41,6 +42,7 @@ public sealed class ActorAnimator : IActorMotion
         _root = root;
         _pivot = motion.Clips.Pivot.ToGodot();
         _mirroring = mirroring;
+        _skinned = skinned;
         Show(Machine.State, 0);
     }
 
@@ -111,7 +113,7 @@ public sealed class ActorAnimator : IActorMotion
     {
         var rootName = SceneNames.Transform(motion.Machine.Actor.RootTransform);
         var root = FindNode(instance, n => n is Node3D && n.Name == rootName) as Node3D;
-        return new ActorAnimator(motion, Find<AnimationPlayer>(instance), root, MirroredMeshes.For(instance, glb.Extras),
+        return new ActorAnimator(motion, Find<AnimationPlayer>(instance), root, MirroredMeshes.For(instance, glb.Extras), SkinnedMeshes.For(instance, glb.Extras),
             [.. glb.Extras.StillAnimations.Select(a => a.Animation)], glb.Driven);
     }
 
@@ -221,6 +223,7 @@ public sealed class ActorAnimator : IActorMotion
             if (mixed.Basis.Determinant() is var d && float.IsFinite(d) && Mathf.Abs(d) > 1e-6f && mixed.Origin.IsFinite())
                 node.Transform = mixed;
         }
+        _skinned?.Update();
     }
 
     /// <summary>
@@ -334,6 +337,7 @@ public sealed class ActorAnimator : IActorMotion
         if (_root is not null)
             HoldRoot(_root, _pivot);
         _mirroring?.Update();
+        _skinned?.Update();
     }
 
     /// <summary>

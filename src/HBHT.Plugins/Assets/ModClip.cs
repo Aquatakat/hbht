@@ -69,21 +69,31 @@ public sealed class ModClip
     /// <summary>Whether a file is one of these, by its generator.</summary>
     public static bool IsClip(JsonObject root) => (root["asset"]?["generator"] as JsonValue)?.TryGetValue(out string? by) == true && by == Generator;
 
+    /// <summary>The names of the joints that those it moves are under, for a model of a mod's own.</summary>
+    private Dictionary<int, string> _under = [];
+
+    /// <summary>The joint of a scene that one of the clip's is: by its bone's name for a model of a mod's own, and by its number for the game's.</summary>
+    private static SceneJoint? In(SceneJoints joints, SceneJoint joint) => joint.Bone is { } bone ? joints.Find(bone) : joints.All.GetValueOrDefault(joint.Transform);
+
     /// <summary>Why it can't play on a scene, as a sentence, or null where it can: every joint it moves has to be there, under the same one.</summary>
     public string? Misfit(SceneJoints joints, RecordId scene)
     {
         foreach (var track in Tracks.Values.OrderBy(t => t.Rest.Transform))
         {
-            var name = SceneNames.Transform(track.Rest.Transform);
-            var why = !joints.All.TryGetValue(track.Rest.Transform, out var there) ? $"has no {name}"
-                : there.Parent != track.Rest.Parent ? $"has its {name} {Under(there.Parent)}, not {Under(track.Rest.Parent)}" : null;
+            var (name, was) = (track.Rest.Name, _under.GetValueOrDefault(track.Rest.Transform));
+            var there = In(joints, track.Rest);
+            var now = there?.Parent is { } parent ? joints.All[parent].Name : null;
+            var why = there is null ? $"has no {name}" : now != was ? $"has its {name} {Under(now)}, not {Under(was)}" : null;
             if (why is not null)
-                return $"It was made for {Scene}, and {scene} {why}, so it can't play there: write that model out and animate it.";
+                return $"It was made for {Scene}, and {scene} {why}, so it can't play there: {(track.Rest.Bone is null && joints.All.Values.All(j => j.Bone is null) ? "write that model out and animate it" : "animate that model, and bring it in from there")}.";
         }
         return null;
 
-        static string Under(int? parent) => parent is { } p ? $"under {SceneNames.Transform(p)}" : "at the top";
+        static string Under(string? parent) => parent is not null ? $"under {parent}" : "at the top";
     }
+
+    /// <summary>Its tracks by the numbers of a scene that it fits, which for a model of a mod's own may be others since it was made.</summary>
+    private IEnumerable<(SceneJoint Joint, ClipTrack Track)> On(SceneJoints joints) => Tracks.Values.Select(t => (Joint: In(joints, t.Rest)!, Track: t)).OrderBy(t => t.Joint.Transform);
 
     // ---- The file --------------------------------------------------------------------------------------------------------
 
@@ -100,6 +110,8 @@ public sealed class ModClip
         foreach (var joint in joints.All.Values)
         {
             var node = new JsonObject { ["name"] = SceneNames.Transform(joint.Transform), ["translation"] = GlbParts.Json(joint.Place), ["rotation"] = GlbParts.Json(joint.Rotation), ["scale"] = GlbParts.Json(joint.Scale) };
+            if (joint.Bone is { } bone)
+                node["extras"] = new JsonObject { [ExtrasKeys.Bone] = bone };
             if (Children(joint.Transform) is { Count: > 0 } children)
                 node["children"] = children;
             nodes.Add(node);
@@ -143,15 +155,17 @@ public sealed class ModClip
                     parents.Add(numbers[child.GetInt32()], numbers[i]);
             }
         }
+        string? BoneOf(int node) => nodes[node].TryGetProperty("extras", out var said) && said.TryGetProperty(ExtrasKeys.Bone, out var bone) ? bone.GetString() : null;
+        var names = Enumerable.Range(1, numbers.Length - 1).ToDictionary(i => numbers[i], i => BoneOf(i) ?? SceneNames.Transform(numbers[i]));
         var tracks = new Dictionary<int, ClipTrack>();
         foreach (var channels in GlbReader.Channels(animation).GroupBy(c => c.Node))
         {
             var rest = GlbReader.Rest(nodes[channels.Key]);
-            var joint = new SceneJoint(numbers[channels.Key], parents.TryGetValue(numbers[channels.Key], out var parent) ? parent : null, channels.Key, Vector3.Zero, rest.Translation, rest.Rotation, rest.Scale);
+            var joint = new SceneJoint(numbers[channels.Key], parents.TryGetValue(numbers[channels.Key], out var parent) ? parent : null, channels.Key, Vector3.Zero, rest.Translation, rest.Rotation, rest.Scale, BoneOf(channels.Key));
             var by = channels.ToDictionary(c => c.Path, c => file.Floats(c.Keys));
             tracks.Add(joint.Transform, new ClipTrack(joint, Vectors(by[GlbReader.Translation]), Turns(by[GlbReader.Rotation]), Vectors(by[GlbReader.Scale])));
         }
-        return new ModClip(scene, length, tracks, file.Root.GetProperty("asset").TryGetProperty("extras", out var extras) && extras.TryGetProperty("notes", out var notes) ? [.. notes.EnumerateArray().Select(n => n.GetString()!)] : []);
+        return new ModClip(scene, length, tracks, file.Root.GetProperty("asset").TryGetProperty("extras", out var extras) && extras.TryGetProperty("notes", out var notes) ? [.. notes.EnumerateArray().Select(n => n.GetString()!)] : []) { _under = parents.ToDictionary(p => p.Key, p => names[p.Value]) };
 
         Vector3[] Vectors(float[] f) => Checked([.. Enumerable.Range(0, f.Length / 3).Select(i => new Vector3(f[3 * i], f[3 * i + 1], f[3 * i + 2]))], v => v.X + v.Y + v.Z);
         Quaternion[] Turns(float[] f) => Checked([.. Enumerable.Range(0, f.Length / 4).Select(i => new Quaternion(f[4 * i], f[4 * i + 1], f[4 * i + 2], f[4 * i + 3]))], q => 1 / q.LengthSquared());
@@ -202,7 +216,8 @@ public sealed class ModClip
             var count = of.Length + 1;
             var every = glb.AddTicks(count);
             var ends = Ends(of.Length);
-            foreach (var (t, track) in of.Tracks.OrderBy(t => t.Key))
+            var tracks = of.On(joints).ToDictionary(t => t.Joint.Transform, t => t.Track);
+            foreach (var (t, track) in tracks)
             {
                 var joint = joints.All[t];
                 var samples = track.IsStill ? 2 : count;
@@ -219,7 +234,7 @@ public sealed class ModClip
                 Drive(animation, joint.Node, track.IsStill ? ends : every, translations, rotations, scales);
             }
             // A billboard isn't under its transform's node, so it's put where that would have it.
-            foreach (var (t, node) in billboards.Where(b => Line(joints, b.Transform).Any(of.Tracks.ContainsKey)))
+            foreach (var (t, node) in billboards.Where(b => Line(joints, b.Transform).Any(tracks.ContainsKey)))
             {
                 var (translations, scales) = (new Vector3[count], new Vector3[count]);
                 for (var i = 0; i < count; i++)
@@ -227,7 +242,7 @@ public sealed class ModClip
                     var world = Matrix4x4.Identity;
                     foreach (var joint in Line(joints, t).Select(j => joints.All[j]))
                     {
-                        var (place, rotation, scale) = of.Tracks.TryGetValue(joint.Transform, out var track) ? Posed(joint, track, i % of.Length) : (joint.Place, joint.Rotation, joint.Scale);
+                        var (place, rotation, scale) = tracks.TryGetValue(joint.Transform, out var track) ? Posed(joint, track, i % of.Length) : (joint.Place, joint.Rotation, joint.Scale);
                         world *= Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(joint.Translation(place, rotation, scale, joints.ParentPivot(joint)));
                         if (joint.Transform == t)
                             scales[i] = scale;

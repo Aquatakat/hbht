@@ -56,6 +56,25 @@ internal sealed class GlbParts
         return accessors.Count - 1;
     }
 
+    /// <summary>A view of bytes as they are, such as a picture's file.</summary>
+    public int AddView(ReadOnlySpan<byte> bytes)
+    {
+        while (_bin.Length % 4 != 0)
+            _bin.WriteByte(0);
+        var views = List("bufferViews");
+        views.Add(new JsonObject { ["buffer"] = 0, ["byteOffset"] = _bin.Length, ["byteLength"] = bytes.Length });
+        _bin.Write(bytes);
+        return views.Count - 1;
+    }
+
+    /// <summary>An accessor of whole numbers, so many to each: an index, or a vertex's joints.</summary>
+    public int Add(ReadOnlySpan<ushort> values, int width)
+    {
+        var accessors = List("accessors");
+        accessors.Add(new JsonObject { ["bufferView"] = AddView(MemoryMarshal.AsBytes(values)), ["componentType"] = 5123, ["count"] = values.Length / width, ["type"] = width == 1 ? "SCALAR" : "VEC4" });
+        return accessors.Count - 1;
+    }
+
     /// <summary>The times of so many samples, one a tick from 0.</summary>
     public int AddTicks(int count)
     {
