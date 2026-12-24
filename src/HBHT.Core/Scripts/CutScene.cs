@@ -164,7 +164,17 @@ public sealed class CutScene
     public IReadOnlyList<string> Problems => Runner.Problems is { Count: > 0 } beside ? [.. _problems, .. beside] : _problems;
 
     /// <summary>Whether the script has ended and the screen faded out, so trek should come back.</summary>
-    public bool Over => _ending && !Fade.Fading;
+    public bool Over => _ending && !Fade.Fading && _stays == 0;
+
+    /// <summary>
+    /// Whether what follows it dissolves in from its last picture, asked once its script has ended, so that it's left there and not faded out. None does in the base game.
+    /// </summary>
+    public Func<bool>? IsDissolvedFrom { get; init; }
+
+    // How many ticks more it stays, with nothing said, for a picture without the conversation box to have been drawn even where few are.
+    private int _stays;
+
+    private const int StaysFor = 10;
 
     /// <summary>What the conversation box shows: nothing while the screen fades or the script waits.</summary>
     public ScriptPage? Page => Fade.Fading ? null : Runner.Page;
@@ -327,6 +337,7 @@ public sealed class CutScene
                 waits.IsFresh = false;
         }
         Fade.Step();
+        _stays = Math.Max(0, _stays - 1);
         foreach (var actor in _actors)
             actor.Settle();
         // funcs1 at the start of the next frame: the camera's wait ends once it's still.
@@ -389,7 +400,10 @@ public sealed class CutScene
         _ending = true;
         if (Runner.Ending?.Fault is { } fault)
             _problems.Add(fault);
-        Fade.Out(FadePerTick);
+        if (IsDissolvedFrom?.Invoke() == true)
+            _stays = StaysFor;
+        else
+            Fade.Out(FadePerTick);
     }
 
     private const int MostEmptyWaits = 100;

@@ -190,9 +190,15 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
                 var (from, began) = (page.Tick, System.Diagnostics.Stopwatch.StartNew());
                 page.Play();
                 var started = began.Elapsed.TotalMilliseconds;
-                await page.ToSignal(page.GetTree().CreateTimer(double.Parse(what, CultureInfo.InvariantCulture)), SceneTreeTimer.SignalName.Timeout);
+                var (seconds, frames) = (double.Parse(what, CultureInfo.InvariantCulture), new List<double>());
+                for (var last = began.Elapsed; last.TotalSeconds < seconds; last = began.Elapsed)
+                {
+                    await Frames(1);
+                    frames.Add((began.Elapsed - last).TotalMilliseconds);
+                }
                 var heard = page.Sounds;
                 page.Hold();
+                GD.Print(string.Create(CultureInfo.InvariantCulture, $"hand: {frames.Count} frames, {frames.Average():0.0} ms on average, {string.Join(", ", frames.OrderDescending().Take(4).Select(f => $"{f:0.0}"))} at most"));
                 GD.Print(string.Create(CultureInfo.InvariantCulture, $"hand: {page.Tick - from} ticks in {began.Elapsed.TotalSeconds:0.00} s, begun in {started:0} ms, sounding {heard?.ToString() ?? "nothing"}"));
                 break;
             case "sweep":

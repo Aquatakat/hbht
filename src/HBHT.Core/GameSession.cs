@@ -853,7 +853,7 @@ public sealed class GameSession
         zone.Chunks.Update(stage.Origin + new Vector3(stage.Set.CellSize / 2, 0, stage.Set.CellSize / 2));
         if (_trekZones)
             zone.EnterRegion(stage.Chunk);
-        var scene = Scene = new CutScene(Game, script, start, stage, _relay) { Movement = _settings.Movement };
+        var scene = Scene = new CutScene(Game, script, start, stage, _relay) { Movement = _settings.Movement, IsDissolvedFrom = () => Triggers.GoesOnToDissolve(Game, GameEvents.ScriptEnded, script.Id) };
         zone.Camera = scene.Camera;
         scene.Start();
         Send(new Transition.StartCutScene(scene, zone));

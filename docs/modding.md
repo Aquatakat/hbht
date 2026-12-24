@@ -307,9 +307,12 @@ Make a cinematic with New…, or open one of the game's. It opens on its **Timel
 2. **+ Shot** offers every shot that any cinematic has. Each has its own scene, people and camera, which can't be changed here. The first it offers is a new one, [a shot of your own](#a-shot-of-your-own). Drag shots along to put them in order.
 3. **Put the playhead where you want something** by dragging in the ruler, then press C to write a caption or F for a fade. Drag either to move it, and its ends to stretch it.
 4. **The circles on the Music lane** have one piece go on through a cut, or start again after it. A double-click on a piece picks another.
-5. **Space plays it** from the playhead, with its music.
+5. **The circles where two shots meet** have the later one dissolve in from the one before, over a second. Drag either end of the dissolve for longer or shorter, and Delete has it be a cut again. Both shots go on moving through it, and the cinematic is that much shorter.
+6. **Space plays it** from the playhead, with its music.
 
-What's in red never shows, as it's set to start after its shot has ended: drag it back over the shot. Ctrl+Z takes back any of it. [The timeline](systems/editor.md#a-cinematics-timeline) has every key. Play one from a trigger or a script with the `cinematic.play` op.
+What's in red never shows, as it's set to start after its shot has ended: drag it back over the shot. Ctrl+Z takes back any of it. [The timeline](systems/editor.md#a-cinematics-timeline) has every key. Play one from a trigger with the `cinematic.play` op.
+
+**In the file** a dissolve is `"dissolve": 60` on the shot that comes in, in ticks. On the first shot it's from the game as it was: from the last picture of the cut-scene whose end plays the cinematic, by a trigger on `script.ended`, so that someone in a doorway goes over into a memory. After the last shot the game always comes back from black.
 
 ## A shot of your own
 
@@ -356,6 +359,7 @@ In the file it's this:
 - **`mode`** is what comes after an animation: `Once` has them stand again, `Repeated` goes on till the next cue and `Held` leaves them as it ended.
 - **Stepping back,** staggering or being shoved is an animation of your own: walking, they always face the way they go. One that ends somewhere else than it began takes them there, and they go on from there ([how](#a-step-back)). `"carries": "Always"` on a cue takes them along with one that comes back again, such as a blow that sends them reeling, and `"Never"` plays any on the spot.
 - **`holds`** puts an item in their hand: `[ { "tick": 60, "item": "aidyn:item/0x0710" } ]`, and with no `item` puts it away.
+- **The camera shakes** by `shakes`, beside its `path`: `"shakes": [ { "tick": 60, "length": 90, "strength": 2.5, "speed": 4 } ]` is the ground shaking for a second and a half. `strength` is how far it turns the view, in degrees, and `speed` how many times it swings in a second. A ship in a storm is about 4 and 0.2, and a camera held by hand 0.6 and 0.4. It comes in and dies away by itself. In the editor K puts one in, Up and Down make it stronger or weaker, and its bar is dragged.
 - **The camera** moves gently from key to key. `steady` has it come to one at one speed, `cut` has it there at once, and `roll` leans it. One aimed at someone who isn't in the party is passed over.
   A move with more in it than keys give can be [made in Blender](#a-camera-moved-in-blender).
 - **A tick before 0** is before the shot starts, for someone who's walking already in its first picture.

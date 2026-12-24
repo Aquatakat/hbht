@@ -13,7 +13,7 @@ How the port plays the four pre-animated cinematics, a mod's own with [shots com
 The original runs a cinematic as game mode 0xE, stepped by the frame's ticks, uncapped. The port steps it a tick at a time, so it plays at 60 frames a second.
 
 - **It starts** (`Cinematic.Load`, `Cinematic.Begin` `0x80053b74`) by clearing every sound and stopping trek's music, asking for it again so it starts over afterwards, copying the leader's name for the captions, freeing the HUD and making the caption box. Presses made before it are drained.
-- **A shot** (`Cinematic.StartShot`) loads its scene with the clock at 1 and the table's planes on its camera, and plays its music. The scene steps before it draws, so the first picture is time 2, and it draws while the time it would step to is under the length − 1 (`0x80053a28`): the last picture is length − 2. The tick that fails draws nothing and frees the shot and its music (`Cinematic.FreeShot`, `0x80053ad8`); the next starts the next shot and draws it. So there's one tick between shots with nothing drawn, which the port shows as the last picture held, and nothing else between them: no fade but the table's.
+- **A shot** (`Cinematic.StartShot`) loads its scene with the clock at 1 and the table's planes on its camera, and plays its music. The scene steps before it draws, so the first picture is time 2, and it draws while the time it would step to is under the length − 1 (`0x80053a28`): the last picture is length − 2. The tick that fails draws nothing and frees the shot and its music (`Cinematic.FreeShot`, `0x80053ad8`); the next starts the next shot and draws it. So there's one tick between shots with nothing drawn, which the port shows as the last picture held, and nothing else between them: no fade but the table's, and in a mod's, [a dissolve](#dissolves).
 - **The end:** after the last shot, two more undrawn ticks pass before `EndCase`.
 - **B or Start**, newly pressed, skip the rest of it, from its first tick (`Cinematic.ReadInput`, `0x80053d18`); nothing else is taken. The press frees the shot at once, and the end comes the tick after. In the port B skips so (`CinematicPlayer.Skip`), and Start brings up [the short pause](pause-menu.md#the-short-pause) with Skip, Options and Quit Game, its cursor on Skip, so Start then A still skips. While it's up the cinematic holds its shot and time, and its music holds with it (`GameAudio.Hold`), so it resumes in step; closing it goes on from there.
 - **The music** is the shot's sequence, looped and centred, at the louder of the sound and music volumes as they are when it starts, each × `255.0f` and truncated (`0x80053f48`), with the pan the literal 0x80 (`0x80053ed4`), the engine's centre. Each shot stops its own, so nothing plays across shots or after the end.
@@ -27,6 +27,19 @@ The original runs a cinematic as game mode 0xE, stepped by the frame's ticks, un
 - **`musicGoesOn` on the first shot, or beside `music`,** is a problem (`RecordRules`). Played anyway, the first shot is silent and `music` wins.
 - **`CinematicPlayer` decides:** after each tick `Music` is what sounds and `MusicStarted` whether it starts then, and `CinematicLayer` only does as they say.
 - **`CinematicMusic.At(cinematic, shot, time)`** works the same out from the record, with the ticks it has been playing, each cut's undrawn tick among them: for starting midway (`--cinematic`, by `GameAudio.StartMidway`) and for scrubbing. Times are the scene's, as `CinematicPlayer.Time` has them, so a shot's first picture is 2, and one after its last picture, its length − 2, is the undrawn tick.
+
+### Dissolves
+
+**The port's own,** for mods. A shot with `dissolve` comes in through the one before it over that many ticks, as a video editor's cross dissolve does, both going on moving. None of the base game's shots has one, and a cinematic without is played as the rest of this says.
+
+- **The one that's going plays its own last ticks,** and the next starts that much sooner, so a dissolve shortens the cinematic: by its length, and by the undrawn tick between two shots, of which there's none here. It couldn't go on past its length, as a baked scene has nothing there. An author who wants more of it makes the shot longer.
+- **How much is seen of each** goes by even steps. On the i-th of D ticks the next is i/(D + 1) of the picture (`CinematicLeaving.Seen` is the other's), so that the ticks on either side are the first and the last step, and no picture is there twice.
+- **Never more than two at once.** One is played over no more than the pictures the next has, nor than the last has left once it has dissolved in itself, or all but one where it cut in, as it's to be seen first (`CinematicShot.Dissolves`). `ShotRules` says when that's less than was asked for, and which shot is too short.
+- **Captions and fades are due by their own shot's clock** all through, so what's timed to someone's words stays with them. There's still one caption and one fade at a time, over both pictures: a new one takes the last's place, and where both shots have one on a tick it's the newer shot's. What the last shot has left to say once it's gone is never seen.
+- **Music** that the next shot starts, starts as the shot does. One that goes on goes on. One with neither leaves the last's playing till that's gone.
+- **In the timeline** a tick in one is of the shot that's more to be seen, so what's put in there goes in that one's list (`CinematicTimeline.ShotAt`).
+- **The first shot's** is from the game as it was: `CinematicLayer.Play` keeps what was on the window, which fades over the picture and under the captions. A cut-scene ends in black, so one whose end goes on to such a cinematic (`script.ended`, by `Triggers.GoesOnToDissolve`) stays as it is for 10 ticks more, with the conversation box gone, and isn't faded out. Where a condition on that trigger is Lua, which isn't run to find out, it fades as ever and the shot comes in from black. After a battle and in a new game there's only black.
+- **Out of the last shot into the world isn't done.** `TrekLoop.Resume` and `CutScene.Start` each fade in from black at their own rate, with trek's world built afresh where it had gone, and a cut-scene's box and presses wait for the fade. It would take a flag on the cinematic that has whichever comes next begin with no fade, the last picture kept over it by the runtime till the world has been drawn once, and presses held till it's gone.
 
 ### Captions
 
@@ -71,7 +84,7 @@ It's a `TextBand` with its grow flag (`TextBand.Create`, made by `Cinematic.Capt
 - **`place`**: a `chunk`, drawn with those around it, or a `scene` by itself; `hour` (noon) and `weather` (clear), which don't go by the game's, so that a shot looks the same whenever it plays.
 - **`supposes`**: flags and what they're to be, over the game's own. Shamsuk's tower stands in a shot that supposes 458 clear, long after it has come down. A derived flag can be supposed too, and is then what's said whatever it's worked out from.
 - **`cast`**, by `key`: an `entity`, a place in the party (`hbht:who/companion/1`) or the `model` of a thing, with its `path`, `cues` and `holds`.
-- **`camera`**: a `path` of `position`, `aim` or `aimAt`, `fov` and `roll`, or a `move` [from Blender](#a-move-from-blender) in place of it.
+- **`camera`**: a `path` of `position`, `aim` or `aimAt`, `fov` and `roll`, or a `move` [from Blender](#a-move-from-blender) in place of it, and its [`shakes`](#a-camera-that-shakes).
 
 Everything that happens is a key with its `tick`, on the clock captions go by (the scene's time less 1, so a shot's pictures are ticks 1 to `length` − 3), and every list is keyed by its tick, so that two mods can each patch one key of the same path. **A key says only what it changes.** What it leaves out goes on between the keys about it that do say it, so a camera turns at one pace and moves at another.
 
@@ -165,18 +178,36 @@ At 60 frames a second a crane with a lean and a changing lens came back within 0
 - **Everything is a function of the tick,** so a tick gone straight to is what playing to it shows. Where that can't be worked out from the keys, as an actor's animations come of all the ticks before, the shot is played for each of the cast from their first key as far as is asked for, once, and kept (`ShotActor`; `ActorTape` for the place's own actors). Clouds and lamps are worked out for the tick (`Clouds.ShowAt`, `WorldLights.BeginFrameAt`). Every roll is from a fixed seed.
 - **Nothing in the game changes.** A shot has a `GameState` of its own, loaded from a save of the game (`ShotStage`), with a new game's date and its own chunks. The cinematic's done flag is all that's left after.
 - **`ShotPlay`** is a shot over its stage, `ShotView` what the camera has on a tick. `With` is the shot as its record is now over the same stage, with only those of the cast made again who are otherwise, which is what the editor's edits and drags are. **`ShotWorld`** draws it with trek's own views, everything whole and at its nearest detail, and **`ComposedView`** has it in a viewport with a sky. `CinematicScreen` holds both kinds, for the game and the timeline.
-- **The next shot is made before its cut** (`ComposedShots`): the next two are started on, on another thread, as soon as a shot is on, and the next is drawn once out of sight. On the user's PC with a debug build a cut to a composed shot that's ready takes 1 to 4 ms, and the frame at the cut 20 to 23 in place of 17. Drawing it ahead takes up to 16 ms, once, during the shot before, which can hold a frame there. One that isn't, as the first shot never is and one after a very short shot may not be, holds the picture for 95 ms (the ship) to 215 (Oriana's hut). A baked shot's scene is read ahead too: its cut takes 9 ms, from 52.
+- **The next shot is made before its cut** (`ComposedShots`): the next two are started on, on another thread, as soon as a shot is on, and the next is drawn once out of sight. On the user's PC with a debug build a cut to a composed shot that's ready takes 1 to 4 ms, and the frame at the cut 20 to 23 in place of 17. Drawing it ahead takes up to 16 ms, once, during the shot before, which can hold a frame there. A dissolve costs no more to start than a cut. While it lasts the game drew a frame in 2.6 ms with both of two shots in the woods, and 1.7 and 1.5 with each alone. One that isn't, as the first shot never is and one after a very short shot may not be, holds the picture for 95 ms (the ship) to 215 (Oriana's hut). A baked shot's scene is read ahead too: its cut takes 9 ms, from 52.
+
+### Two skies at once
+
+The sky's tint, fog and light are the renderer's globals, which every world shares, and a night shot that dissolves into a day one needs both. So there are two sets of them. `N64Material.SetOtherSky` sets the second, and the shader takes it for a camera whose layers have the one that `SetOtherSkyLayers` names, as it already tells a camera that sees no sky. A `ComposedView` that's the other of two (`IsOther`) has that layer on its camera and its `SkyView` sets those. No layer is named but while a cinematic with composed shots plays, so in trek, battles and cut-scenes the shader's choice is always the usual set.
+
+Each picture is drawn whole in a viewport of its own, and `CinematicScreen` puts the one that's going over the other with its share as its alpha. So a baked shot and a composed one go together in any way, and a dissolve's picture is its two shots' own, mixed: within one step of 255 on every pixel of a night into a day, under Forward+ and OpenGL.
+
+### A camera that shakes
+
+`camera.shakes` is when it shakes, each with its `length`, `strength` in degrees and `speed` in swings a second (2). They're over whatever the camera does, by keys or by a move from Blender, and those that are on together add up.
+
+- **It turns the view, and hardly moves it:** up and down most, less to the sides and in leaning over, and a hundredth of a unit for each degree. It never turns the way it looks by more than the strength (`ShotShaking`). The little that it moves stops 0.15 short of the ground or a wall, as far as those can be known: a scene by itself has none.
+- **Weight:** it swings from one side to the other, no two as far, and slows at each end as something heavy does. Each way it goes has a pace of its own, and over them is a little of a quicker tremble. Noise at every tick looks like a fault in the picture.
+- **It comes in** over a seventh of its length, half a second at the most, and dies away over the last two fifths, two seconds at the most. For one that's there already in the first picture, its tick is before 0.
+- **By the tick alone,** from fixed numbers, so it's the same however a tick is reached and on any machine. A change to those changes every mod's shakes, and a test holds them.
+- **`ShotPlay.ViewAt` is the camera without them, and `SeenAt` with.** What reads the view back takes the first: setting the camera from the view (F4), flying from it, the camera from outside and the file for Blender. With the second it would be in the keys or the move, and shake twice. Nor is a shake a cut.
 
 ### Traps
 
-- **One sky at a time.** The sky's tint and fog are the renderer's globals, so two composed shots drawn at once would share one, and trek's own sky rests while a cinematic with composed shots plays (`Game.PlayCinematic`). A crossfade has this to solve.
+- **Trek's own sky rests** while a cinematic with composed shots plays (`Game.PlayCinematic`), as both would set the same colours.
+- **Setting a global texture each frame has Godot remake every material,** so only the usual sky's backdrop does (`SkyBackdropView`). The other's needn't, as that's for fog toward the sky, which only trek's extended draw distance has.
+- **A scene by itself sets that it has no sky** each frame that it's shown: its cast was lit by whichever sky had been set last.
 - **Godot crashes where two threads pack a scene at once,** so `Models.Pack` lets one at a time.
 - **A scene off the main thread may wait on the renderer,** so the main thread mustn't wait for it without answering: `ComposedShots.Take` syncs as it waits.
 
 ### What it hasn't got
 
 - A cast moved in Blender in the same file: only the camera comes back.
-- Particles, such as fires and smoke, and rain or snow falling; `weather` is the sky and the fog. No sounds but the music, no shaking and no crossfades.
+- Particles, such as fires and smoke, and rain or snow falling; `weather` is the sky and the fog. No sounds but the music, no way to go from one shot to the next but a cut and a dissolve.
 - Ground beyond the 3×3 chunks round the place, so a high camera sees the edge.
 - Lamps among the map's objects don't light the cast, as in cut-scenes. What hangs from a held item doesn't swing, stars don't twinkle and there's no lens flare.
 - Sidling, and turning by an animation: what one does to the side or turns is only how they're drawn ([below](#to-the-side-and-turning)). A mod's own model on an armature isn't carried by any animation but its walk and run, as nothing else its root does is taken for going anywhere (`MovingModel`).
