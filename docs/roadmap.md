@@ -1,6 +1,6 @@
 # Aidyn Chronicles Reimplementation: Roadmap
 
-Sep 26, 2026 · Updated Dec 19, 2026
+Sep 26, 2026 · Updated Dec 24, 2026
 
 ## Summary
 
@@ -58,6 +58,20 @@ Agreed with the user Dec 22, 2026, from going over what someone might do with Gw
 | **T9 Hands for the townsfolk** | Everyone in the game with arms can hold something: their hands are found from how the model was drawn, and an actor's `hands` can correct them ([hands](formats/actors.md#hands)). An item with `hangs` stays upright as it's carried ([what hangs](systems/items.md#what-hangs)) | Done Dec 24, 2026. Left: a script's hold is the right hand's alone, and no shield arm is found |
 
 Smaller, found on the way: a placed model of a mod's isn't solid, a mod has no sounds or music of its own, a record can't be renamed, and several lines of a script can't be copied at once.
+
+### Composed shots
+
+Agreed with the user Dec 24, 2026, from five scenes they'd like to add one day. A cinematic's shot today is one baked animation in a sealed scene of its own, which a mod can recut and can't make. A composed shot is made of the game's own parts: a place on the map, a cast with their moves and animations, and a camera, all to the shot's clock. Cut-scenes stay as they are, at the player's pace, and a trigger leads from one to the other. Each slice builds on the one before, on a branch the user looks at before it's merged.
+
+| Slice | What | Status |
+| --- | --- | --- |
+| **C0 The timeline** | A cinematic's page as a video editor has it: shots, captions, fades and music in lanes under the game's picture, played and scrubbed. Music that goes on across a cut | Under way |
+| **C1 Composed shots, played** | The format, and the game and the timeline's picture playing it: a place, a cast that can name whoever is in the party, and a keyed camera, where any tick can be shown without playing to it | Under way |
+| **C2 Made in the timeline** | Lanes for the camera and for each of the cast, and the keys set in the view | |
+| **C3 A camera from Blender** | A camera's move brought in from a glTF, as animations are | |
+| **C4 Crossfades and shake** | One shot dissolving into the next with both moving, and a camera that shakes | |
+| **C5 Weather, effects and sounds** | Rain, wind, particles and sound effects, in lanes | |
+| **C6 A mod's own sounds and music** | Brought in from a file, for anything in a mod that plays one | |
 
 ### Left over from finished work
 
