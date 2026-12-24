@@ -1,3 +1,4 @@
+using System.Globalization;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Cinematics;
@@ -174,6 +175,33 @@ public sealed class CinematicTimeline
 
     // Past its end, each tick counts.
     private int Drawn(int tick) => tick > Length ? _drawn[^1] + tick - Length : _drawn[Math.Max(0, tick)];
+
+    /// <summary>What becomes of a caption that isn't what it says, or of a fade, in words; null for one that shows as it's set.</summary>
+    public string? Says(CinematicPick pick)
+    {
+        var isCaption = pick.Lane == CinematicLane.Captions;
+        foreach (var m in isCaption ? Captions : Fades)
+        {
+            if ((m.Shot, m.At) != pick.Place)
+                continue;
+            var (start, drawn) = (isCaption ? Cinematic.Shots[m.Shot].Captions[m.At].Start : Cinematic.Shots[m.Shot].Fades[m.At].Start, _shots[m.Shot].Drawn);
+            return m.Fault switch
+            {
+                CinematicFault.Never when start > drawn => $"It never shows: it's set to start {Seconds(start - drawn)} after its shot has ended.",
+                CinematicFault.Never => $"It never shows: nothing's drawn from when it's set to start, or one before it in the shot's list comes later.",
+                CinematicFault.Cut => $"It's cut short after {Seconds(Between(m.First, m.End))}, by {(m.By is not { } by ? "the cinematic's end" : isCaption ? $"“{Cinematic.Shots[by.Shot].Captions[by.At].Text.Trim()}”" : "the next fade")}.",
+                CinematicFault.Late => $"It comes {Seconds(Between(m.From, m.First))} later than it's set to, as one before it in the shot's list comes first.",
+                _ => null,
+            };
+        }
+        return null;
+    }
+
+    /// <summary>So many ticks as seconds: "2.5 s".</summary>
+    public static string Seconds(int ticks) => string.Create(CultureInfo.InvariantCulture, $"{ticks / 60f:0.0#} s");
+
+    /// <summary>A tick as a clock has it: "1:05.3".</summary>
+    public static string Clock(int tick) => string.Create(CultureInfo.InvariantCulture, $"{tick / 3600}:{tick % 3600 / 60:00}.{tick % 60 / 6}");
 
     private sealed class Shown
     {

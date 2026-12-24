@@ -25,10 +25,11 @@ public partial class FormView : VBoxContainer, IFormRuler
         public int Scroll { get; set; }
     }
 
-    private readonly HBoxContainer _bar = new(), _closed = new();
+    private readonly HBoxContainer _bar = new();
+    private readonly HFlowContainer _closed = new();
     private readonly LineEdit _search = new() { PlaceholderText = "Find a field or a value", ClearButtonEnabled = true, CustomMinimumSize = new Vector2(90, 0) };
     private readonly CheckBox _all = new() { Text = "Every field", TooltipText = "Show the fields that aren't set with the rest, instead of by name at the end of each section", FocusMode = FocusModeEnum.None };
-    private readonly Label _why = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 1, 1, 0.7f) };
+    private readonly Label _why = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(100, 0), Modulate = new Color(1, 1, 1, 0.7f) };
     private readonly Button _new = new() { Text = "New mod…" }, _open = new() { Text = "Open mod…" };
     private readonly ScrollContainer _scroll = new() { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
     private readonly Control _canvas = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };

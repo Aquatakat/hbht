@@ -135,7 +135,8 @@ public sealed class CinematicLanes
     /// <summary>The edge between two ticks that's nearest to a place across: that before the tick it's told by.</summary>
     public int EdgeAt(float x) => (int)Math.Round(x / Zoom + Scroll);
 
-    private int Length => Math.Max(_timeline?.Length ?? 0, 60);
+    // Half a minute where there's nothing yet.
+    private int Length => _timeline is { Shots.Count: > 0 } ? Math.Max(_timeline.Length, 60) : 1800;
 
     private double ZoomLeast => Math.Max(1e-4, Math.Max(40, Width - Beyond) / Length);
 
@@ -269,7 +270,7 @@ public sealed class CinematicLanes
             var inside = Math.Min(Edge, width * EdgeShare);
             var full = X(bar.Full);
             // Where a fade is gone as it comes to its colour, it's how long it takes that's changed.
-            if (bar.Pick.Lane == CinematicLane.Fades && Math.Abs(x - full) <= inside && full > left + inside)
+            if (bar.Pick.Lane == CinematicLane.Fades && Math.Abs(x - full) <= inside && full > left + inside && width >= 4 * Edge)
                 return (CinematicPart.Full, Math.Abs(x - full));
             if (x >= left + width - inside)
                 return (CinematicPart.End, Math.Abs(x - left - width));

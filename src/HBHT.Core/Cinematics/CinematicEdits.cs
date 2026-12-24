@@ -90,7 +90,7 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
         return sources;
     }
 
-    private static string NameOf(PluginCatalog catalog, RecordId id, int shot) => string.Create(CultureInfo.InvariantCulture, $"{RecordNames.Of(catalog, id)}, shot {shot + 1}");
+    private static string NameOf(PluginCatalog catalog, RecordId id, int shot) => string.Create(CultureInfo.InvariantCulture, $"Shot {shot + 1} of {RecordNames.Of(catalog, id)}");
 
     // ---- Shots -----------------------------------------------------------------------------------------------------------------
 

@@ -31,7 +31,9 @@ public partial class CinematicView : SubViewportContainer
         Stretch = true;
         MouseFilter = MouseFilterEnum.Ignore;
         var environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = Colors.Black };
-        OnScreenOutput.Apply(environment);
+        // The editor keeps linear light, which needs none of this.
+        if (N64Material.OnScreenFramebuffer)
+            OnScreenOutput.Apply(environment);
         _viewport.AddChild(new WorldEnvironment { Environment = environment });
         AddChild(_viewport);
     }

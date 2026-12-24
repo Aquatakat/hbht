@@ -102,6 +102,8 @@ public partial class Workspace : MarginContainer
         // Those out of sight too: a window that's minimised keeps what was being typed in it.
         foreach (var script in _views.Values.SelectMany(Nodes.FindAll<ScriptView>).ToList())
             script.CommitTyping();
+        foreach (var timeline in _views.Values.SelectMany(Nodes.FindAll<TimelineView>).ToList())
+            timeline.CommitTyping();
         // What's typed there has no refusing, and may have been left a moment ago.
         TakeLua();
         foreach (var form in _views.Values.SelectMany(Nodes.FindAll<FormView>).ToList())

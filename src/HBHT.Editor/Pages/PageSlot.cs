@@ -15,7 +15,7 @@ public sealed record PageKind(Func<RecordPage> Make);
 public sealed record PageSlot(string Title, string Option, Func<EditorState, RecordId, PageKind> KindFor, Func<EditorState, RecordId, int>? Count = null)
 {
     /// <summary>The name on a record's tab: a script's first page is where it's written, not only looked at.</summary>
-    public string TitleFor(RecordId record) => Option != "preview" ? Title : record.Type switch { RecordTypes.Script => "Script", RecordTypes.Lua => "Lua", _ => Title };
+    public string TitleFor(RecordId record) => Option != "preview" ? Title : record.Type switch { RecordTypes.Script => "Script", RecordTypes.Cinematic => "Timeline", RecordTypes.Lua => "Lua", _ => Title };
 
     /// <summary>Whether a record's tab has the page: a Lua file is written on its own, and has no fields, JSON or atlas.</summary>
     public bool IsFor(RecordId record) => record.Type != RecordTypes.Lua || Option is "preview" or "used-by";

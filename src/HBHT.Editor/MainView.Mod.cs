@@ -245,9 +245,9 @@ public partial class MainView
         while (_state is { } state && !state.Behind.IsCompleted)
             await state.Behind;
         await Workspace.SettledAsync();
-        // A cut-scene's line is played to behind its page, once the page is in sight, which one that was just opened is a frame later.
+        // A cut-scene's line is played to behind its page, and a cinematic's shot read, once the page is in sight, which one that was just opened is a frame later.
         await CommandLine.Frames(this, 2);
-        while (Page<GraphPage>()?.Script is { Stage.IsWorking: true })
+        while (Page<GraphPage>()?.Script is { Stage.IsWorking: true } || Page<TimelinePage>()?.View is { IsWorking: true })
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }
 
@@ -458,8 +458,8 @@ public partial class MainView
         ModDialogs.NewRecord(InUse, session, type, copied, (id, original, name) =>
         {
             session.Create(id, original, name);
-            // A script is written on its own page, from its first line.
-            _ = Report(Workspace.Open(id, OpenIn.Kept, from, id.Type == RecordTypes.Script ? PageSlot.Preview : PageSlot.Fields));
+            // A script is written on its own page, from its first line, and a cinematic put together on its.
+            _ = Report(Workspace.Open(id, OpenIn.Kept, from, id.Type is RecordTypes.Script or RecordTypes.Cinematic ? PageSlot.Preview : PageSlot.Fields));
         });
     }
 

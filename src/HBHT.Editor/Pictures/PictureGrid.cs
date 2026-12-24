@@ -73,6 +73,9 @@ public sealed partial class PictureGrid : Control
     /// <summary>The one that's chosen, or null.</summary>
     public RecordId? Current => _chosen >= 0 && _chosen < _cells.Count ? _cells[_chosen].Id : null;
 
+    /// <summary>Where the one that's chosen is among them, or -1. It tells two of one picture apart.</summary>
+    public int At => _chosen < _cells.Count ? _chosen : -1;
+
     /// <summary>How large the pictures are, in pixels: one of a few sizes.</summary>
     public int PictureSize
     {
@@ -115,9 +118,12 @@ public sealed partial class PictureGrid : Control
     }
 
     /// <summary>Chooses one, or none, without telling of it, and has it in sight.</summary>
-    public bool Choose(RecordId? id)
+    public bool Choose(RecordId? id) => ChooseAt(id is { } one ? IndexOf(one) : -1);
+
+    /// <summary>Chooses the one at a place among them.</summary>
+    public bool ChooseAt(int at)
     {
-        _chosen = id is { } one ? IndexOf(one) : -1;
+        _chosen = at;
         if (_chosen >= 0)
             _bar.Value = Shape.Showing(_chosen, (float)_bar.Value);
         QueueRedraw();
@@ -330,7 +336,7 @@ public sealed partial class PictureGrid : Control
                 _pressed = IndexAt(press.Position);
                 if (_pressed < 0 || _cells[_pressed].IsTaken)
                     break;
-                Choose(_cells[_pressed].Id);
+                ChooseAt(_pressed);
                 if (press.DoubleClick)
                 {
                     _pressed = -1;
@@ -345,7 +351,7 @@ public sealed partial class PictureGrid : Control
                     Picked?.Invoke(_cells[index].Id, let.CtrlPressed);
                 break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } menu when IndexAt(menu.Position) is >= 0 and var on:
-                Choose(_cells[on].Id);
+                ChooseAt(on);
                 MenuWanted?.Invoke(_cells[on].Id);
                 break;
             case InputEventKey { Pressed: true, Keycode: Key.Enter or Key.KpEnter, Echo: false } when Current is { } open:

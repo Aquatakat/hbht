@@ -100,6 +100,19 @@ public sealed class CinematicTimelineTests : IDisposable
     }
 
     [Fact]
+    public void WhatsWrongWithSomethingIsSaidInWords()
+    {
+        var t = Timeline(Session());
+
+        Assert.Null(t.Says(Caption(0, 0)));
+        Assert.Equal("It's cut short after 1.13 s, by “Second, {player}.”.", t.Says(Caption(0, 1)));
+        // The third shot's last picture is at 99, and it's set to start at 120.
+        Assert.StartsWith("It never shows: it's set to start 0.", t.Says(Caption(2, 0)));
+        Assert.StartsWith("It never shows", t.Says(Fade(2, 0)));
+        Assert.Equal("1:05.3", CinematicTimeline.Clock(65 * 60 + 18));
+    }
+
+    [Fact]
     public void ALengthOfAnySizeIsFollowedOnlySoFar()
     {
         var shot = Read(Session(), Old).Shots[0];
@@ -296,7 +309,7 @@ public sealed class CinematicTimelineTests : IDisposable
         var s = Session();
         s.Create(New, name: "Mine");
         var sources = CinematicEdits.Sources(s.Catalog);
-        Assert.Equal(["The Old One, shot 1", "The Old One, shot 2", "The Old One, shot 3"], sources.Select(x => x.Name));
+        Assert.Equal(["Shot 1 of The Old One", "Shot 2 of The Old One", "Shot 3 of The Old One"], sources.Select(x => x.Name));
 
         var edits = new CinematicEdits(s, New);
         Assert.Equal(0, edits.AddShot(5, sources[1]));
