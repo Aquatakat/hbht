@@ -437,7 +437,10 @@ public static class OrdinaryModel
             made["material"] = material;
             if (!Take("NORMAL", "NORMAL", "VEC3"))
                 notes.Add("Part of it has no normals, so light doesn't shade it: export it with them.");
-            Take("COLOR_0", "COLOR_0", "VEC3", "VEC4");
+            var painted = Take("COLOR_0", "COLOR_0", "VEC3", "VEC4");
+            // Blender leaves a picture out without a word where it can't find its file, and a colour out where it's white.
+            if (!textured && !painted && attributes.ContainsKey("TEXCOORD_0") && Whole(primitive["material"]) is { } named && (root["materials"]![named]!["pbrMetallicRoughness"] as JsonObject)?["baseColorFactor"] is null)
+                notes.Add($"\"{NameOf(root["materials"]![named]!.AsObject(), named)}\" is plain white, with no picture. If it should have one, Blender couldn't find its file: use File, External Data, Find Missing Files, and export it again.");
             if (textured && !Take($"TEXCOORD_{uv}", "TEXCOORD_0", "VEC2"))
                 notes.Add("Part of it has a texture and no UV map, so the texture is one colour there.");
             if (attributes.ContainsKey("COLOR_1"))

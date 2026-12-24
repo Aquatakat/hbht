@@ -2,6 +2,7 @@ using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
+using HBHT.Plugins.Records;
 using Godot;
 
 namespace HBHT.Editor;
@@ -22,7 +23,7 @@ public partial class MainView
     private RecordId _writing;
 
     /// <summary>Whether a record has one of the game's models, which can be written out to animate.</summary>
-    private bool HasModel(RecordId id) => _state is { } state && AnimatedModel.SceneOf(state.Plugins, id) is { } scene && SceneJoints.For(state.Plugins, scene) is { All.Count: > 0 };
+    private bool HasModel(RecordId id) => _state is { } state && AnimatedModel.SceneOf(state.Plugins, id) is { } scene && SceneJoints.For(state.Plugins, scene) is { All.Count: > 0, HasBones: false };
 
     /// <summary>Asks where to put the model of what's open, for the author to animate.</summary>
     private void PickWhereToWrite(RecordId id)
@@ -88,7 +89,9 @@ public partial class MainView
             Say("Open a mod, or make one, to bring pictures, models and animations into it.");
             return;
         }
-        if (files.Length == 1 && Workspace.Record is { } open && TakesFile(open) && BringIn.TypesFor(files[0]).Contains(open.Type))
+        // With the actor of a model of the mod's open, it's the model that another file is for.
+        var shown = Workspace.Record is { Type: RecordTypes.Actor } actor && session.Plugins.TryGet<ActorRecord>(actor) is { } made && BringIn.ActorOf(made.Scene) == actor ? made.Scene : Workspace.Record;
+        if (files.Length == 1 && shown is { } open && TakesFile(open) && BringIn.TypesFor(files[0]).Contains(open.Type))
         {
             const string Instead = "Put it in its place", New = "Bring it in as a new one";
             var answer = await AskAsync(null, "Bring in a file", $"{Path.GetFileName(files[0])}: put it in place of {open}, which is open, or bring it in as a new one of {mod.Manifest.Name}'s?", Instead, New);

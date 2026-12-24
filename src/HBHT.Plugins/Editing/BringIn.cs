@@ -164,7 +164,7 @@ public static class BringIn
         if (was is not null)
             record = (string?)was["scene"] == id.ToString() ? ActorMaking.Merge(was, record, gone.Select(g => g.ToString()).ToHashSet()) : throw new ModEditException($"There's already a {actor}, of another model. Call the file something else.");
 
-        var says = new List<string> { $"{(was is null ? "Made" : "Brought up")} {actor} of it, which plays {string.Join(", ", model.Clips.Where(c => c.Name is not null).Select(c => c.Name))}{(model.Clips.All(c => c.Name is null) ? "nothing of its own" : "")}." };
+        var says = new List<string> { $"{(was is null ? "Made" : "Updated")} {actor} of it, which plays {string.Join(", ", model.Clips.Where(c => c.Name is not null).Select(c => c.Name))}{(model.Clips.All(c => c.Name is null) ? "nothing of its own" : "")}." };
         says.AddRange(model.Says);
         if (was is null)
             says.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"For whoever is to look so: \"body\": {{ \"actor\": \"{actor}\", \"radius\": {Math.Clamp(model.Width / 2, 0.5f, 1.5f):0.##}, \"scale\": 1, \"height\": {model.Height:0.##} }}."));

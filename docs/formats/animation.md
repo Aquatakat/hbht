@@ -36,4 +36,48 @@ A mod can have animations of its own for the models the game has. One is an asse
 
 A transform an animation doesn't drive keeps what the last one left (above). The base's animations of one actor all drive the same ones, so it never shows, but a mod's may move others. So in a scene with a mod's animations, each animation holds at rest what only another moves. The base's keep every key they had, and a still one becomes one that holds.
 
-**Untried with a file from Blender itself.** The tests' files are made by code in the shape its exporter writes (`BlenderFile`).
+**With Blender itself**, 5.3, the town guard was written out, imported, keyed by a script and exported with *Active Actions merged*, and the fall came back and played with nothing to say of it. A person working by hand in its window hasn't been through it. The tests' files are made by code in the shape its exporter writes (`BlenderFile`).
+
+## A mod's actors
+
+A mod can have people and creatures of its own, on an armature or put together of parts. How to make one is in [making a mod](../modding.md#people-and-creatures). `MovingModel` takes an artist's glTF and makes what the importer writes of one of the game's: a scene of numbered transforms (`assets/<mod>/scene/<name>.glb`, generator `hbht moving model`) and [a clip](#a-mods-animations) of each animation (`<mod>:animation/<name>_walk`). `ActorMaking` makes the actor of them. After that nothing that plays an actor knows it for a mod's, but for the views' `SkinnedMeshes`.
+
+**The scene.** `transform 2` is new, and stands at the model's origin: it's the root that moves the body. The file's nodes that draw something, bend something or mark a place are under it, numbered from 3 as they come, with all that they're under. The rest, such as an armature's IK targets, are left out. Each node keeps what its author called it in its extras (`bone`), and its rest is how the file has it standing.
+
+**A mesh on an armature is kept whole.** The game's own people are stiff parts, and a skin could have been cut up into those, each triangle to the bone it follows most. That opens at every elbow and knee, which the original's artists hid by overlapping the parts and an artist with an armature hasn't. Keeping it costs a skeleton for each such body, and none of the base's has one. In the file:
+
+- The mesh is a node of its own, `skin 0`, beside `transform 2` and not under it, with `JOINTS_0` as 16 bits and `WEIGHTS_0` as floats. Its extras say which transforms its `joints` are and the `binds` that take a vertex to each, twelve numbers a joint, rows of three as System.Numerics has them. It isn't a glTF skin, as Godot's importer would put the bones in a skeleton of its own, where nothing that poses an actor by its nodes would find them.
+- Its vertices are where they stand as the file rests, so that whoever reads a scene without its extras (`SceneMesh`) sees the model standing.
+- **Four bones to a vertex**, the four that move it the most, made up to a whole. A vertex with none stays with `transform 2`. Both are said.
+
+`SkinnedMeshes` (Views) gives such a scene a `Skeleton3D` of the same bones as it's loaded, and copies each node's pose to its bone after anything poses the scene: `ActorAnimator`, the editor's model page and pictures, and the cinematics. So locators, blending and what's held at rest are by nodes, as they were. The GPU bends the mesh ahead of the N64 material's vertex stage, so the tint, the fog and the point lights are the same shader's ([rendering](../systems/rendering.md#a-mods-models)).
+
+**Bones are known by name.** A clip of a mod's own model says which bone each of its tracks is, and is matched to the scene by that (`SceneJoints.Find`), as the numbers change when its author adds a bone.
+
+**What an animation is for** is told by its name (`ModelWords.For`). One that's just what a request is called, a mod's own request too, is for that. Otherwise the words of the name are looked for in a list, the most telling first, so that *Run Attack* is an attack and *Hit and Die* a death. What programs put about a name (`Armature|`, `mixamo.com|`, `_Cycle`, `.001`) is ignored. Of two for the same thing the plainer name is taken, unless they move different parts, when they're one animation in pieces, as Blender exports each object's action by itself.
+
+**What's missing** is made up for, and said, so that a model with an Idle and a Walk is enough:
+
+| Without | |
+| --- | --- |
+| Idle | It stands as it was exported, which is a note as well, as that's with its arms out |
+| Walk | It runs, or with neither it glides as it stands |
+| Run, Sneak | It walks |
+| One of the seven attacks | Any attack there is |
+| Cast | Its gesture, its talk or its attack |
+| Die | It topples stiff, on its back, or on its side where it's longer than it's tall |
+| Talk, Hit, Dodge, any attack | It goes on standing. A battle goes on without: its blows land and its spells are cast all the same |
+
+**The actor** has a state for each clip: 0 is standing, as in the game's, and the others are named for their clips (`mymod:walk`), so that they're the same ones when the model is brought in again. Standing leads to every request at once. What goes on (walk, run) leads back to itself, and at once to anything else. What's done once goes back to standing at its end, and a blow, a hit and a death give way to nothing before that, as the game's don't. A talk or a gesture gives way to anything but standing, since a speaker is asked to talk for a single tick.
+
+**How fast it goes.** The body goes as fast as the walk has it, or the feet slide. An author who has the model going forward in the walk has said how fast. That's taken off what's drawn, as the body goes instead. In a walk on the spot, the foot on the ground goes back as fast as the ground should: so the speed is the middle of how fast the lowest fortieth of the model goes back, over the ticks that have something there. Where nothing says (a ghost, a snake), it's 1.3 a second walking and 4 running for someone 1.7 tall, about what the game's own do, and in proportion. A body isn't moved in the tick a state starts again nor the two after ([actors](actors.md)), so `transform 2` goes `L / (L − 3)` as fast in a clip of `L` ticks, to have come as far as the feet by the end. A loop that ends on the pose it began with loses that tick.
+
+**Where things go on it** are the game's [locators](../systems/combat-actions.md#what-the-bodies-hold), found by name (`ModelWords.Places`): 0 what's in the right hand, 1 the bow, 2 the shield, 3 the head.
+
+- **An empty** is the author's own word: `weapon`, `bow`, `shield`, `head`, or `locator 0`, at its place and by its turn, a blade up its Z in Blender. Its size is ignored, as a rig in hundredths would hold a sword of a hundredth.
+- **A bone or a part** says only where: `hand.R` or `RightHand` for the weapon, the left hand for the bow, the left forearm (else hand) for the shield, `head`. Which way a bone lies is a matter of how it was drawn, so what's held is turned to suit as the model stands: a blade ahead, a shield facing out. It's put in the middle of what the bone moves, which is the fist.
+- Fingers, IK controls and end bones aren't taken for a hand or a head.
+
+**Tried with real exports.** The tests' person and creature are what Blender 5.3 exported (`tests/HBHT.TestSupport/Models`, with `make.py`, which builds them): the person again on an armature a hundred times too large, turned and shrunk, and the creature with an action to each part. What Blender doesn't write (more than four bones, 16-bit joints, cubic curves) is by hand (`MovingModels.Post`).
+
+**What isn't done**: shape keys, which are left out as a still model's are; a second skin on one node; and replacing one of the game's models with one that moves, whose animations belong to the old one, so its actor is what to change.

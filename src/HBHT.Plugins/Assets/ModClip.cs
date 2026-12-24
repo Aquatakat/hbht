@@ -85,7 +85,7 @@ public sealed class ModClip
             var now = there?.Parent is { } parent ? joints.All[parent].Name : null;
             var why = there is null ? $"has no {name}" : now != was ? $"has its {name} {Under(now)}, not {Under(was)}" : null;
             if (why is not null)
-                return $"It was made for {Scene}, and {scene} {why}, so it can't play there: {(track.Rest.Bone is null && joints.All.Values.All(j => j.Bone is null) ? "write that model out and animate it" : "animate that model, and bring it in from there")}.";
+                return $"It was made for {Scene}, and {scene} {why}, so it can't play there: {(track.Rest.Bone is null && !joints.HasBones ? "write that model out and animate it" : "animate that model, and bring it in from there")}.";
         }
         return null;
 

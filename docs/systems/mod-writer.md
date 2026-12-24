@@ -104,12 +104,13 @@ The mod's asset files are kept as its records and Lua are, as bytes by their nam
 
 - **What reads an asset reads a file**, so one that isn't saved yet has a copy in the temporary files, in `hbht-assets`, named for its hash. The same bytes are always the same file and none is ever changed, so two editors, a game being tried and a save in the middle of it can all read them. What's a week old is swept as the program starts.
 - **`BringIn`** brings files from anywhere in, for the editor and the command line: it names them for their files, puts a `.gltf`'s files in it, takes the animation alone from a model of the game's ([animation](../formats/animation.md#a-mods-animations)), and does several as one step, or none if one is refused.
+- **A model that moves** comes as several assets and a record in one step ([a mod's actors](../formats/animation.md#a-mods-actors)), the actor having the model's name. Brought in again in its own place, its scene and clips are replaced, a clip whose animation is gone is taken out with its state, and one that's new gets a state and the ways into it (`ActorMaking.Merge`). Whatever else its author did to the actor stays. It says what it made of the file (`Brought.Says`), which is told once and not kept.
 
 ## What's left out
 
 - **Renaming a record**, which is refused by not being there. An ID is written in other records, other files' lists and map object names, Lua source, other mods and every save, and only the first few could be found and changed. Until a rename can say what it leaves behind, make a new record and remove the old; `Validate` lists what still names it. A map object of the mod's that goes into another chunk is the exception ([placing on the map](editor.md#placing-on-the-map)): its ID is its chunk's, and the editor changes everything the mod has that names it, and says that saves and other mods won't find it. Renaming the mod is the same for all its records.
 - Moving a record to another file.
-- Bringing in what isn't a picture, a still model or an animation for one of the game's.
+- Bringing in what isn't a picture, a model or an animation for one of the game's: sounds, music, fonts and collision.
 
 ## Tests
 

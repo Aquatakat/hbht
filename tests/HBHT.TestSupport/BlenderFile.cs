@@ -6,7 +6,7 @@ namespace HBHT.TestSupport;
 
 /// <summary>
 /// A glTF opened, changed and saved again as Blender's exporter would write it: its generator, the nodes children first, nobody's extras, keyframes at the scene's frame rate from its frame 1, and names kept. Made by
-/// code, as there's no Blender here, so what it does is what Blender's exporter is known to do and no proof of it.
+/// code, so what it does is what Blender's exporter is known to do and no proof of it. What it did export is in <see cref="MovingModels"/>.
 /// </summary>
 public sealed class BlenderFile
 {

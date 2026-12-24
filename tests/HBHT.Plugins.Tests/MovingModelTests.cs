@@ -292,6 +292,19 @@ public sealed class MovingModelTests : IDisposable
         }
     }
 
+    /// <summary>Blender leaves out a picture it can't find the file of, and says so only in its console.</summary>
+    [Fact]
+    public void APictureThatWasLeftOutIsSaid()
+    {
+        static void Lose(JsonObject json)
+        {
+            json["materials"]![0]!["pbrMetallicRoughness"]!.AsObject().Remove("baseColorTexture");
+            json["meshes"]![0]!["primitives"]![0]!["attributes"]!.AsObject().Remove("COLOR_0");
+        }
+        Assert.Contains(AssetCheck.Of(RecordTypes.Scene, TestArt.Hut(Lose)).Notes, n => n.Contains("is plain white") && n.Contains("Find Missing Files"));
+        Assert.DoesNotContain(AssetCheck.Of(RecordTypes.Scene, TestArt.Hut()).Notes, n => n.Contains("white"));
+    }
+
     // ---- What it does ----------------------------------------------------------------------------------------------------
 
     private static RecordId[] For(ReadModel model, string key) => [.. model.Clips.Single(c => c.Key == key).For];
@@ -452,7 +465,7 @@ public sealed class MovingModelTests : IDisposable
         var actor = session.Plugins.Get<ActorRecord>(Actor);
         Assert.Equal(["attack", "die", "idle", "walk"], actor.States.Select(s => s.Animation.Key["person_".Length..]).Order());
         Assert.Null(session.Plugins.FindAsset(Animation("person_talk"), "glb"));
-        Assert.Contains("Brought up", again.Says[0]);
+        Assert.Contains("Updated", again.Says[0]);
         var edited = session.Plugins.GetJson(Actor)!["states"]!.AsArray().Single(s => (string?)s!["animation"] == "mymod:animation/person_walk")!["branches"]!.AsArray();
         Assert.Contains(edited, b => (string?)b!["request"] == "aidyn:request/10");
         foreach (var state in session.Plugins.GetJson(Actor)!["states"]!.AsArray().Where(s => (string?)s!["animation"] is "mymod:animation/person_walk" or "mymod:animation/person_idle"))

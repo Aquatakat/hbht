@@ -55,6 +55,9 @@ public sealed class SceneJoints
     /// <summary>The pivot of what a joint is under, zero for one at the top.</summary>
     public Vector3 ParentPivot(SceneJoint joint) => joint.Parent is { } parent ? All[parent].Pivot : Vector3.Zero;
 
+    /// <summary>Whether it's a model of a mod's own, whose joints are known by what their author called them.</summary>
+    public bool HasBones => _byBone.Count > 0;
+
     /// <summary>The joint that a bone of the author's is, or null for none.</summary>
     public SceneJoint? Find(string bone) => _byBone.GetValueOrDefault(bone);
 

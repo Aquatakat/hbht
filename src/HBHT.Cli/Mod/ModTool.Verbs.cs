@@ -99,9 +99,12 @@ internal sealed partial class ModTool
             again takes the new file. What can't be drawn is refused with the reason. remove takes one of the mod's out, and revert gives back one of the game's.
             A file that began as mod model's is an animation: that alone is taken from it, as my_mod:animation/fall, for a state of an actor to name. The one that's new is taken, or where there are
             several the one that --animation names.
+            A model that moves, on an armature or in parts, comes with its animations and an actor of them, my_mod:actor/beetle, for an entity's body to name. What its animations are for is told by their names
+            (Idle, Walk, Run, Talk, Attack, Hit, Die …), and it says what it made of them. Bring it in again with its ID, my_mod:scene/beetle, and the actor is brought up to it, with what you changed of it kept.
               mod bring art/bow.png my_mod:image/bow_icon
               mod bring hut.glb
               mod bring fall.glb
+              mod bring beetle.glb
               mod bring grass.png aidyn:texture/0x0CDB
             """, (t, a) => t.Bring(a), Edits: true),
         new("run", "[file or -] [--all]", "does many of these, a line each, as one change: all of them, or none if one's refused",
