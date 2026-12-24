@@ -1,0 +1,217 @@
+using HBHT.Core.Movement;
+using HBHT.Core.Staging;
+using HBHT.Plugins;
+using HBHT.Plugins.Forms;
+using HBHT.Plugins.Editing;
+using HBHT.Plugins.Records;
+using Godot;
+
+namespace HBHT.Editor;
+
+// Changing the scene on its stage (docs/systems/editor.md#changing-it-there): the camera set from the view, what's dragged there, and a mark that's missing made. What each does is StageEdits'.
+public partial class StagePane
+{
+    private readonly HBoxContainer _changes = new();
+    private readonly Button _use = new() { Text = "Use this view", TooltipText = "Have the line's camera be where you're looking from (F4). It's aimed at whoever is in the middle, and otherwise at the spot, as it is with Shift", FocusMode = FocusModeEnum.None };
+    private readonly Button _makeIt = new() { FocusMode = FocusModeEnum.None };
+    private ModSession? _session;
+    private MapGround? _ground;
+    private int? _missing;
+    // The shot that was set last, to be seen once the scene has been played with it.
+    private (string Key, ShotWay Way, Vector3 Eye, Vector3 At)? _set;
+    private bool _isOwn;
+
+    /// <summary>The view from outside, for a script that drives the editor.</summary>
+    internal StageOutside Outside => _outside;
+
+    /// <summary>Something to say along the bottom of the window.</summary>
+    public event Action<string>? Said;
+
+    /// <summary>Makes an edit as the page makes its own, and says why where it's refused. Whether it was made.</summary>
+    public Func<Action, bool> Does { get; set; } = act =>
+    {
+        act();
+        return true;
+    };
+
+    private void MakeChanges()
+    {
+        _changes.AddChild(_use);
+        _changes.AddChild(_makeIt);
+        _use.Pressed += () => UseView(Input.IsKeyPressed(Key.Shift));
+        _makeIt.Pressed += MakeMissing;
+        _outside.Ground = () =>
+        {
+            if (_catalog is not { } catalog || _look?.Film is not { Stage: var stage })
+                return null;
+            if (_ground?.Set.Id != stage.Set.Id)
+                _ground = new MapGround(catalog.Plugins, stage.Set);
+            _ground.Follow(catalog.Plugins);
+            _ground.AddAbout(stage.Origin + new System.Numerics.Vector3(stage.Set.CellSize, 0, stage.Set.CellSize) / 2);
+            return _ground;
+        };
+        _outside.Moved += (held, to) => _ = BackgroundTask.Report(MoveAsync(held, to));
+        _outside.Said += text => Said?.Invoke(text);
+    }
+
+    /// <summary>Has the view from outside do what it can to the line that's shown, or nothing while that's being worked out.</summary>
+    private void Equip()
+    {
+        StageHandles? tools = null;
+        if (!IsPlaying && _drawn is { } drawn && _look is { IsWorking: false, Film: { } film } && drawn.Film == film && _session is { } session && _script is { } script && _key is { } key)
+        {
+            tools = _outside.Tools is { } now && now.Film == film && now.Key == key ? now : new StageHandles(session, script, key, film, _look.Span, drawn.Diagram);
+            _outside.WhyNot = tools.Edits.WhyNot;
+        }
+        _outside.Tools = tools;
+        ShowChanges();
+    }
+
+    private void ShowChanges()
+    {
+        var missing = _key is { } key ? _missingAt[key].Select(m => (int?)m).FirstOrDefault() : null;
+        _missing = IsPlaying ? null : missing;
+        _makeIt.Visible = IsStaged && _missing is not null;
+        _makeIt.Text = _isOutside ? $"Make mark {_missing} here" : $"Make mark {_missing}…";
+        _makeIt.TooltipText = "Where you're looking from outside: at what's in the middle, or for a camera, where you're looking from";
+        _use.Visible = IsStaged && _isOutside && !IsPlaying;
+        _changes.Visible = _use.Visible || _makeIt.Visible;
+    }
+
+    private ILookup<string, int> _missingAt = Enumerable.Empty<string>().ToLookup(n => n, _ => 0);
+
+    /// <summary>What can be done to the line, or null with why not said.</summary>
+    private StageHandles? Tools()
+    {
+        if (IsPlaying)
+            Said?.Invoke("It's playing: Escape stops it.");
+        else if (_outside.Tools is not { } tools)
+            Said?.Invoke(_look is { Why: { } why } ? why : "It's still being worked out.");
+        else if (_outside.WhyNot is { } not)
+            Said?.Invoke(not);
+        else
+            return tools;
+        return null;
+    }
+
+    /// <summary>Has the line's camera be the view from outside.</summary>
+    /// <param name="spot">Whether it's aimed at the spot, whoever is there.</param>
+    public void UseView(bool spot)
+    {
+        if (!IsStaged)
+            return;
+        if (!_isOutside)
+        {
+            Swap();
+            Said?.Invoke("Fly to where the camera's to be, and then F4 uses the view.");
+            return;
+        }
+        _outside.FinishNudging();
+        if (Tools() is { } tools)
+            _ = BackgroundTask.Report(UseAsync(tools, _outside.Aim(spot), _outside.Camera.GlobalPosition));
+    }
+
+    private async Task UseAsync(StageHandles tools, ShotAim aim, Vector3 eye)
+    {
+        if (await SharedAsync(tools.Edits.ShotOthers(tools.Plan, aim), hasOwn: true) is not { } shared)
+            return;
+        StageDone? done = null;
+        var plan = tools.Plan;
+        if (Do(() => done = tools.Edits.SetCamera(plan, eye.ToNumerics(), aim, shared), (tools.Key, plan.Way, eye, aim.At.ToGodot())))
+            Say($"The camera is set{(plan.Way == ShotWay.Round ? "" : $", {_outside.Says(aim)}")}", done!);
+    }
+
+    private async Task MoveAsync(StageHandle held, System.Numerics.Vector3 to)
+    {
+        if (_outside.Tools is not { } tools)
+        {
+            _outside.PutBack();
+            return;
+        }
+        var shared = await SharedAsync(tools.Others(held), held.Mine.Count > 0);
+        StageDone? done = null;
+        if (shared is not { } how || !Do(() => done = tools.Edits.MoveMark(held.Mark, to, held.Mine, how, $"Move {held.Name} in {RecordNames.Of(_catalog!, _script!.Id)}")))
+        {
+            _outside.PutBack();
+            return;
+        }
+        if (held.Actor is null && done!.Made is [var made])
+            _outside.PickMark(made);
+        Say($"{held.Name} is moved", done!);
+    }
+
+    private void MakeMissing()
+    {
+        if (_missing is not { } mark || _script is not { } script)
+            return;
+        if (!_isOutside)
+        {
+            Swap();
+            Said?.Invoke($"Look at where mark {mark} is to be, and then make it there.");
+            return;
+        }
+        if (Tools() is not { } tools)
+            return;
+        // A camera is where it's seen from, and anything else is what's looked at.
+        var isCamera = StageMarks.Of(script).FirstOrDefault(m => m.Mark == mark && StageDirector.KeyOf(script.NodeAt(m.Node)!) == tools.Key).Use == MarkUse.Camera;
+        var at = isCamera ? _outside.Camera.GlobalPosition : _outside.Middle;
+        if (at is not { } there)
+        {
+            Said?.Invoke("There's nothing in the middle of the view to make it on.");
+            return;
+        }
+        if (Do(() => tools.Edits.MakeMark(mark, there.ToNumerics())))
+            Said?.Invoke($"Mark {mark} is there now. Ctrl+Z takes it out again.");
+    }
+
+    /// <summary>Asks what's to be done with a mark that others use. Null where it's to be left as it is.</summary>
+    /// <param name="others">Who does, in words, or null for no one, and it isn't asked.</param>
+    private async Task<SharedMark?> SharedAsync(string? others, bool hasOwn)
+    {
+        if (others is null)
+            return SharedMark.Ask;
+        const string New = "One of its own for this line", All = "Move it for all of them", Leave = "Leave it";
+        var answer = await ModDialogs.Ask(GetWindow(), "Others use that mark", $"{others} {(hasOwn ? "This line can have one of its own, and the rest stay as they are." : "Moving it moves it for all of them.")}", hasOwn ? [New, All, Leave] : [All, Leave]);
+        return answer switch { New => SharedMark.New, All => SharedMark.Move, _ => null };
+    }
+
+    private bool Do(Action act, (string, ShotWay, Vector3, Vector3)? set = null)
+    {
+        (_isOwn, _set) = (true, set);
+        var isDone = Does(act);
+        if (!isDone)
+            (_isOwn, _set) = (false, null);
+        return isDone;
+    }
+
+    private void Say(string what, StageDone done)
+    {
+        // Another stage that it plays on has marks of its own.
+        var elsewhere = done.Made.Count == 0 || _script is not { } script ? [] : _starts.Where(s => s.By is not null && s.Script == script.Id && s.Stage != _director.Start?.Stage).Select(s => ChunkPlace.Of(_catalog!.Plugins, s.Stage)?.ToString() ?? "").Distinct().ToList();
+        Said?.Invoke($"{what}{(done.Words.Length > 0 ? $", by {done.Words}" : "")}. Ctrl+Z takes it back.{(elsewhere.Count > 0 ? $" It plays in {string.Join(" and ", elsewhere)} too, which hasn't the new mark." : "")}");
+    }
+
+    /// <summary>The scene has been played with the shot that was set: the view is it, to the last hair, or something else in the line has the camera by the time it's shown, which is said.</summary>
+    private void SeeSet()
+    {
+        if (_look is not { IsWorking: false } look)
+            return;
+        _isOwn = false;
+        if (_set is not var (key, way, eye, at) || key != _key)
+            return;
+        _set = null;
+        if (look.Film is not { } film)
+            return;
+        // One that goes round is there as it begins.
+        if (way == ShotWay.Round)
+            ShowFrame(look.Span.First, follows: false);
+        if (Frame is not { } frame)
+            return;
+        // It looks at what it goes round, whatever the view was of.
+        var isIt = frame.Eye.ToGodot().DistanceTo(eye) < 0.3f && (way == ShotWay.Round || (frame.Aim - frame.Eye).ToGodot().Normalized().Dot((at - eye).Normalized()) > 0.99f);
+        if (isIt)
+            _outside.LookFrom(frame.Eye.ToGodot(), frame.Aim.ToGodot());
+        else
+            Said?.Invoke("The camera is set, and something else has it by the time the line is shown: a later part of the line, a side track, or a choice that sets it as it's offered.");
+    }
+}

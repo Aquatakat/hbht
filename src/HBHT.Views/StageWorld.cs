@@ -49,6 +49,11 @@ public partial class StageWorld : Node3D
     /// <summary>The actors, in the film's order.</summary>
     public IReadOnlyList<CutSceneActorView> Actors => _actors;
 
+    /// <summary>Has some of the actors so far from where the film has them, from the next frame that's shown.</summary>
+    public void Shift(IReadOnlyDictionary<int, System.Numerics.Vector3>? by) => _cast.Shifted = by;
+
+    public System.Numerics.Vector3 ShiftOf(int actor) => _cast.Shifted?.GetValueOrDefault(actor) ?? default;
+
     /// <summary>The stage without its actors.</summary>
     public ChunkStreamerView Scenery => _chunks;
 

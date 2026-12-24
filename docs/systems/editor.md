@@ -199,6 +199,7 @@ A script's first page, **Script**, is where it's written (`ScriptView`): its nod
 | Ctrl+wheel, Ctrl+0 | Zooms, and shows all of it. The wheel alone scrolls |
 | F5, Shift+F5 | Plays from the line, or from the start. Then Space goes on, 1 to 9 choose and Escape stops |
 | F6 | In a cut-scene, has the view [from outside](#a-cut-scene-on-its-stage) large, or the one through its camera |
+| F4 | In a cut-scene, [sets the line's camera](#changing-it-there) from the view from outside |
 
 A right-click has them all, with going on by a number (a case) and setting a line back to what it was. The keys beside them are Godot's accelerators only to be drawn as in the window's menus: a `PopupMenu` that's no `MenuButton`'s hears none, and `ScriptView.OnKey` is what does them. A way out is dragged by its ring to a card.
 
@@ -256,6 +257,32 @@ A line may be come to by several ways: choices, who's in the party, flags. The s
 ### Playing it there
 
 **F5** plays it from the line, and **Shift+F5** from the start, at the game's pace, with Space and 1 to 9 the player's presses, through its camera or from outside. The card it's at is lit. It's played over a copy of the game, so nothing it does stays. An edit meanwhile plays it again from the line it's at. A side track that was started before the line is as far on as the film had it.
+
+### Changing it there
+
+With the view [from outside](#a-cut-scene-on-its-stage) large, the line's camera is set from it, and people and marks are moved in it. What's done is the open mod's, one step each to undo, and a base scene's lines and marks become patches; with no mod open it says to open one.
+
+| To | Do |
+| --- | --- |
+| Set the line's camera | **Use this view**, or F4: it's where you're looking from. Shift has it aimed at the spot, whoever is there |
+| Look at someone | Double-click them: the view turns to their eyes. C goes to the line's own shot |
+| Pick | Click someone or a mark; Escape, or a click on nothing, lets go. M first for a mark that isn't the mod's, as [on the map](#placing-on-the-map) |
+| Move | Drag what's picked over the ground. Escape while it's held puts it back |
+| Raise and lower | Drag the dot over a mark, or hold Z; Page Up and Page Down, a whole unit with Shift; F sets it on the ground |
+| Make a mark that's missing | **Make mark 77 here**, under the picture where one is: at what's in the middle of the view, or for a camera's, where the view is from |
+
+- **What's seen is what's got.** The view has the script camera's field of view (`StageScreen.Fov`) and its pane's shape. What F4 would do is under the picture before it's pressed. Where being aimed at someone turns the shot a little from the view, the shot's edges are drawn. After it, the view goes to the shot exactly.
+- **What it's aimed at** (`StageShot`): someone near the middle, or two who stand either side of it, and otherwise the spot. `camera.lookAt` with a person looks once, as the line begins, at where their eyes are then. So the shot goes with them if their mark is moved, but not as they walk, and someone who walks in the line isn't offered. A spot is a mark 3 to 12 units off, whatever is seen further away, as the game keeps still whoever is over 30 from what the camera is aimed at.
+- **Which of the line's ops change** (`StageEdits.PlanOf`): its last cut or move, and its last aim; with neither, a cut and an aim are added. A move goes on gliding, in the time it had, and one that goes round something begins from the view. A choice's camera is its menu's line's, as what a choice does as it's reached is done as the menu is offered. A line come to while a move from a step before is still going (the base game's scenes put these on lines that say nothing) has that step's changed, as a cut of its own would break off the move. The label says so for both.
+- **If something else has the camera** by the time the line is shown, such as a side track, that's said once it has been played.
+- **Marks** (`MapEdits.SetMarks`) are the mod's reference points in the stage's chunk, wherever they're put, as a scene looks for its marks nowhere else. They're numbered on the stage from 2001, passing over any that the chunk has, and the script says that less its `marks`. One that only this line uses is moved, and one that nothing uses after the edit is taken out if the mod made it.
+- **Moving someone moves the mark that put them there** (`StageMove`): their coming in, or their last walk by the frame that's shown. What in the same line faces or looks at that mark goes along without asking. People stay in the stage's chunk, as the game keeps them there; a camera may leave it.
+- **A mark that others use** (`StageEdits.Others`), in this scene or any other staged there, asks first, saying who: one of its own for this line, which is the first button as it changes nothing else, or moved for all. What the line doesn't use can only be moved for all.
+- **What's held** is only drawn elsewhere (`StageCast.Shifted`), and stays where it's let go until the scene has been played with it there. A moved mark leaves the scenery's view as it is (`StageScene.IsLike`), as making it again would have it flicker.
+
+`StageHandles` (core) is what a view of a line can do, `StageOutside.Moving` the mouse and the keys, and `StagePane.Changing` the asking and the edits. `StageEditsTests` plays each edit afresh and compares what's shown. A chunk's marks that repeat one it has already are noted for a mod (`ModNotes`), and not for the base game, whose chunks have some.
+
+**A conversation that a cut-scene runs** is on the cut-scene's stage too, at the moment it's run, and is changed there the same way.
 
 ### What it hasn't got
 
@@ -405,7 +432,7 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 - **A `CodeEdit` hears of typing a moment after it's done:** `TextChanged` is told once the frame's keys are in, so what's read of the box at a key is read from it and not from what was last heard. What's put in at the caret goes in place of what's picked, even where the caret's been moved since. And `GetVersion` is what it was again once something's taken back, which is how `TypingSteps` knows where the box is.
 - **A step made while the page is being left** shows every tab again in the middle of arranging them, so a Lua page takes in its typing once that's over (`LuaView.TakeLater`), and what it undoes of its own takes nobody to it (`Workspace.IsTakingLua`).
 - **Godot says nothing as a window is minimised.** `Workspace` and `WorkspaceWindow` look each frame.
-- **A viewport that's drawn once has physics interpolation in it** unless it's turned off there: the project has it on for the game, and a camera that's moved and drawn the same frame is seen still on its way. `PictureStudio` turns it off for its own.
+- **A viewport that's drawn once has physics interpolation in it** unless it's turned off there: the project has it on for the game, and a camera that's moved and drawn the same frame is seen still on its way. `PictureStudio` turns it off for its own, and so do a stage's views, where what's drawn over the picture would be out of step with it.
 - **Compatibility puts what's drawn on the screen as it is,** so there the N64 material writes on-screen values (`N64Material.OnScreenFramebuffer`, set as the editor starts), as the game's does on every renderer. On the others the editor keeps linear light.
 - **Many objects at once.** Every mesh the N64 material draws has instance uniforms, so the project raises Godot's global shader variable buffer (`rendering/limits/global_shader_variables/buffer_size`) for a whole map set's worth.
 - **Freeing what's out of the tree.** Godot frees only what's in the tree when it quits, and reports everything else leaked, one by one, slow enough after a map set to look like a hang. A tab's pages stay in the tree, hidden. `Models` keeps each scene's parsed template out of it, so `MainView` disposes the state, and the models with it, when it's deleted, as `Game` disposes its models. Anything else kept out of the tree needs the same.
@@ -421,7 +448,7 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 - **It says little**, as whoever reads it pays by the word: a long record is told in words, a line for each part (`ValueWords`), links have their names beside them as comments, and one mistake that many places have is said once.
 - **The map** is asked of `Footing` ([movement](movement.md#what-there-is-to-stand-on)), and **a conversation** is run by `GameState.RunScript`, over a new game or a save. `place` and `put` are [the map's gestures](#placing-on-the-map), by the same `MapEdits`.
 - **The game** is started by `play`, as [the editor's Play](#trying-it-in-the-game) does, over a new game or a save, with what it says written out as it comes; with `--picture` it's a picture of the game itself. Every other command says what it has to once it's done, as of what's refused only why is said.
-- **A cut-scene's line** is drawn by `picture <script> <png> --line <key>`, through its camera or `--outside`, with what [the page](#a-cut-scene-on-its-stage) says of it in words: where it plays, where the camera and everyone are, the marks it uses, what it supposes and what's wrong.
+- **A cut-scene's line** is drawn by `picture <script> <png> --line <key>`, through its camera or `--outside`, with what [the page](#a-cut-scene-on-its-stage) says of it in words: where it plays, where the camera and everyone are, the marks it uses, what it supposes and what's wrong. `shot` sets its camera and `mark` moves or makes a mark, [as the page does](#changing-it-there); where others use the mark they're refused till `--shared` says all or new.
 - **A picture** is the editor's own, by the options below, and so is a sheet of them (`mod pictures`), which has those [that are found](#pictures) side by side with their numbers, 55 to a sheet. On Windows it's drawn on a desktop of its own (`UnseenProcess`): a window on the author's, even off its edge, takes the keys from whatever they're typing in. It's drawn beside the file it's for, which is replaced once there's something to replace it with.
 
 ## The command line
@@ -437,4 +464,5 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 - **Scenes and maps:** `--drive <request>` drives an actor; `--wireframe 1` and `--scene-camera 1` set those switches; `--collision surface|role` colours a map's collision; `--look 1` looks through a camera object's camera, and `--at 17,-20.7,77` puts the view over a place in the `--record`'s chunk.
 - **The Party tab and windows:** `--member <slot>`, `--list inventory|spells|skills|stats`, `--row <n>`, `--details 1`; `--roll 1` rolls a loot table or opens a container's loot window; `--press a,b,up,down` presses a window's buttons in turn, with `left` and `right` in the loot window, `cup` in a shop's and `cleft` and `cright` in a training window.
 - **A cut-scene's line:** `--record <script> --line <key>`, with `--view camera|outside` for the one that's large, or `--stage-only 1` for that one alone in the whole window; `--play-line <n>` plays from there with A pressed n times.
+- **A hand on the stage:** `--hand "look 14,-18.6,73 17,-20,79; double Brenna; key F4; drag Brenna 17,-20.7,81; answer 1; key Ctrl+Z"` does as a person would with the mouse and the keys, and writes what was said after each (`StageHand` has all it takes). Places are in the stage's chunk.
 - **Screenshots:** `--wait <seconds>` waits first; `--window 1600x900` is the window's size, and `--page-only` cuts the picture to the page; `--ui-screenshot <png>` saves the UI screen too, in its own pixels.

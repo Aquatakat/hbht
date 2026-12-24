@@ -127,6 +127,11 @@ public partial class Editor : Control
                 script.Stage.SetOutside(view == "outside");
             if (args.GetValueOrDefault("stage-only") == "1")
                 script.Stage.FillWindow(view == "outside");
+            if (args.TryGetValue("hand", out var steps))
+            {
+                await _main.SettledAsync();
+                await new StageHand(script, _main).DoAsync(steps);
+            }
         }
         // Played on its stage from the line that's chosen, with A pressed so many times, a second or so apart.
         if (args.TryGetValue("play-line", out var plays) && _main.Page<GraphPage>()?.Script is { Stage.IsStaged: true } played)

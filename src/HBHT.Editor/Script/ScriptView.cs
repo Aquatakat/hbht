@@ -609,6 +609,7 @@ public partial class ScriptView : VBoxContainer
     public void CommitTyping()
     {
         Leave();
+        _stage.Outside.FinishNudging();
         _line.CommitTyping();
         _facts.CommitTyping();
     }
@@ -925,6 +926,16 @@ public partial class ScriptView : VBoxContainer
         };
         _stage.PlayWanted += PlayFromHere;
         _stage.KeyPressed += key => OnKey(key);
+        _stage.Said += _tab.Say;
+        _stage.Does = act =>
+        {
+            Leave();
+            return Try(() =>
+            {
+                act();
+                return _canvas.Here;
+            });
+        };
         _stage.Asks = key => _graph?[key] is { } step ? _form!.Holds(step) : null;
         _stage.Staged += Arrange;
         _stage.Judged += faults =>
@@ -1085,6 +1096,7 @@ public partial class ScriptView : VBoxContainer
             Add("Several in turn after it", AddInTurn, step.Kind is not (ScriptNodeKind.Menu or ScriptNodeKind.Case), Key.I, KeyModifierMask.MaskCtrl);
             Add("Go on by a number…", GoByNumber, step is { Kind: ScriptNodeKind.Line, Text.Length: > 0 });
             Add("Does…", AddEffect, step.Kind != ScriptNodeKind.If, Key.E, KeyModifierMask.MaskCtrl);
+            Add("Set its camera from the view", () => _stage.UseView(false), _stage.IsStaged, Key.F4);
             Add("Start a side track", () => Do(() => _form.AddTrack(key)), (string?)_graph.Json["mode"] == "Cutscene");
             Add("Take out what it does", () => Do(() => _form.RemoveEffect(key)), step.Effect is not null && step.Does != "script.end");
             menu.AddSeparator();
@@ -1220,6 +1232,10 @@ public partial class ScriptView : VBoxContainer
                 return true;
             case Key.F5 when !ctrl:
                 PlayFromHere();
+                return true;
+            case Key.F4 when _stage.IsStaged && !ctrl && !alt:
+                Leave();
+                _stage.UseView(shift);
                 return true;
             case Key.F6 when _stage.IsStaged:
                 _stage.Turn();

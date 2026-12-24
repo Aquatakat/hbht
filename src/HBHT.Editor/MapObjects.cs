@@ -39,30 +39,38 @@ public static class MapObjects
     /// <summary>The one thing of a chunk that differs between two sets of plugins, an object with what goes with it (<see cref="MapEdits.With(PluginSet, RecordId)"/>), or null where that's none or several, or more of the chunk does.</summary>
     public static RecordId? OnlyChanged(PluginSet before, PluginSet after, RecordId chunk)
     {
-        var (was, now) = (Texts(before), Texts(after));
+        var (was, now) = (Texts(before, chunk), Texts(after, chunk));
         var changed = was.Keys.Union(now.Keys).Where(k => was.GetValueOrDefault(k) != now.GetValueOrDefault(k)).ToList();
         if (changed.Count == 0 || changed.Contains(""))
             return null;
         var ids = changed.Select(k => ChunkRecord.ObjectId(chunk, k)).ToList();
         // What's gone has nothing to look at but where it was.
         return ids.Where(i => now.ContainsKey(ChunkRecord.KeyOf(i))).Select(i => MapEdits.ThingOf(after, i)).Distinct().Select(i => (RecordId?)i).FirstOrDefault(i => MapEdits.With(after, i!.Value) is var all && ids.All(all.Contains));
+    }
 
-        // Each object's text by its key, and the rest of the chunk's under none.
-        Dictionary<string, string> Texts(PluginSet plugins)
+    /// <summary>Whether all that differs of a chunk is its reference points, as where a cut-scene's marks were moved.</summary>
+    public static bool OnlyMarksChanged(PluginSet before, PluginSet after, RecordId chunk)
+    {
+        var (was, now) = (Texts(before, chunk), Texts(after, chunk));
+        return was.Keys.Union(now.Keys).Where(k => was.GetValueOrDefault(k) != now.GetValueOrDefault(k)).All(k => k.Length > 0
+            && new[] { before, after }.Select(p => ChunkRecord.Find(p, ChunkRecord.ObjectId(chunk, k))).All(o => o is null or ReferencePointObject));
+    }
+
+    // Each object's text by its key, and the rest of the chunk's under none.
+    private static Dictionary<string, string> Texts(PluginSet plugins, RecordId chunk)
+    {
+        var texts = new Dictionary<string, string>();
+        foreach (var (field, value) in plugins.GetJson(chunk) ?? [])
         {
-            var texts = new Dictionary<string, string>();
-            foreach (var (field, value) in plugins.GetJson(chunk) ?? [])
+            if (field != "objects" || value is not JsonArray objects)
             {
-                if (field != "objects" || value is not JsonArray objects)
-                {
-                    texts[""] = $"{texts.GetValueOrDefault("")}{field}:{value?.ToJsonString()},";
-                    continue;
-                }
-                foreach (var o in objects.OfType<JsonObject>())
-                    texts[(o["index"] as JsonValue)?.ToString() ?? ""] = o.ToJsonString();
+                texts[""] = $"{texts.GetValueOrDefault("")}{field}:{value?.ToJsonString()},";
+                continue;
             }
-            return texts;
+            foreach (var o in objects.OfType<JsonObject>())
+                texts[(o["index"] as JsonValue)?.ToString() ?? ""] = o.ToJsonString();
         }
+        return texts;
     }
 
     /// <summary>An object's place in its chunk record, as a setter path: <c>objects[12]</c>.</summary>

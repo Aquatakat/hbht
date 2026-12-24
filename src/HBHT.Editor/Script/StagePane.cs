@@ -74,6 +74,8 @@ public partial class StagePane : Control
         foreach (var control in new Control[] { _play, _time, _clock, _frameIt, _swap })
             row.AddChild(control);
         Strip.AddChild(row);
+        MakeChanges();
+        Strip.AddChild(_changes);
         Strip.AddChild(_says);
         _where.AddChild(_stages);
         Strip.AddChild(_where);
@@ -105,11 +107,14 @@ public partial class StagePane : Control
     /// <summary>What goes under the picture.</summary>
     public VBoxContainer Strip { get; } = new() { Visible = false };
 
-    /// <summary>Whether it's a cut-scene's script, which has a stage to be on.</summary>
-    public bool IsCutScene => _script is { Mode: ScriptMode.Cutscene };
+    /// <summary>Whether it's a cut-scene's script, which has a stage to be on, or one that a cut-scene runs, which is on the cut-scene's.</summary>
+    public bool IsCutScene => _script is { Mode: ScriptMode.Cutscene } || _starts.Count > 0;
 
     /// <summary>Whether there's a stage to see it on.</summary>
     public bool IsStaged { get; private set; }
+
+    /// <summary>The chunk that it's on.</summary>
+    public RecordId? On => _director.Start?.Stage;
 
     /// <summary>Whether what's shown is still being worked out, or drawn for the first time. Out of sight, nothing is.</summary>
     public bool IsWorking => IsStaged && !_isBehind && _key is not null && (_look is null or { IsWorking: true } || _making is not null || _screen is null && _look.Film is not null);
@@ -151,8 +156,8 @@ public partial class StagePane : Control
         }
         if (_models != state.Models)
             Unmake();
-        (_catalog, _game, _models, _script, _checks) = (state.Catalog, state.Game, state.Models, script, checks);
-        _starts = script is { Mode: ScriptMode.Cutscene } && _game is not null ? StageStart.Of(_catalog, script.Id) : [];
+        (_catalog, _session, _game, _models, _script, _checks) = (state.Catalog, state.Session, state.Game, state.Models, script, checks);
+        _starts = script is not null && _game is not null ? StageStart.Of(_catalog, script.Id) : [];
         if (_starts.Count == 0 && IsCutScene && StageStart.Guess(state.Plugins, script!, state.Session.Touched.Where(t => t.Type == RecordTypes.Chunk)) is { } guess)
             _starts = [guess];
         if (script is not null && Tried.TryGetValue(script.Id, out var tried))
@@ -271,12 +276,15 @@ public partial class StagePane : Control
                 _drawn = (film, span, StageDiagram.Of(film, span, plugins, script, StageDirector.NodeOf(plugins, script.Id, key) ?? 0));
             }
             FillTime(span, span.Moment);
-            ShowFrame(span.Moment, follows: true);
+            // What was done by hand here leaves the view where it was.
+            ShowFrame(span.Moment, follows: !_isOwn);
+            SeeSet();
         }
         else
         {
             Shown?.Invoke();
         }
+        Equip();
         Say();
     }
 
@@ -324,7 +332,9 @@ public partial class StagePane : Control
         if (marks is not { } from || StageStart.Read(given.Plugins, script.Id) is not { } read)
             return;
         var place = ChunkPlace.Of(catalog.Plugins, start.Stage)?.ToString() ?? start.Stage.ToString();
-        _notes = StageNote.Of(given.Plugins, read, start.Stage, from, films).Where(n => read.NodeAt(n.Node) is not null).ToLookup(n => StageDirector.KeyOf(read.NodeAt(n.Node)!), n => n.Fault switch
+        var notes = StageNote.Of(given.Plugins, read, start.Stage, from, films).Where(n => read.NodeAt(n.Node) is not null).ToList();
+        _missingAt = notes.Where(n => n is { Fault: StageFault.NoMark, Mark: not null }).ToLookup(n => StageDirector.KeyOf(read.NodeAt(n.Node)!), n => n.Mark!.Value);
+        _notes = notes.ToLookup(n => StageDirector.KeyOf(read.NodeAt(n.Node)!), n => n.Fault switch
         {
             StageFault.NoMark => $"There's no mark {n.Mark} in {place}, where it plays",
             StageFault.NoActor => $"{(n.Who is { } who ? RecordNames.Of(catalog, who) : "Whoever it's for")} hasn't come in by now, so nothing's done",
@@ -332,6 +342,7 @@ public partial class StagePane : Control
             _ => n.Says ?? "",
         });
         Judged?.Invoke(_notes);
+        ShowChanges();
         Say();
     }
 
@@ -480,6 +491,7 @@ public partial class StagePane : Control
         _through.MouseDefaultCursorShape = _isOutside ? CursorShape.PointingHand : CursorShape.Arrow;
         (_swap.Text, _swap.TooltipText) = _isOutside ? ("Its camera", "What the player sees, large (F6)") : ("From outside", "The stage from outside, large, to fly round (F6)");
         _frameIt.Visible = _isOutside && IsStaged;
+        ShowChanges();
     }
 
     // ---- Playing it --------------------------------------------------------------------------------------------------------------------
@@ -513,6 +525,7 @@ public partial class StagePane : Control
         Stop();
         var id = ++_playId;
         (_isPlaying, _playing, _play.Text, _time.Editable) = (true, from, "■", false);
+        Equip();
         Say();
         // A line that hasn't been worked out is, first.
         StageLook? look = null;

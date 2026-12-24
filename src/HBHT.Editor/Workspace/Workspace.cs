@@ -264,6 +264,9 @@ public partial class Workspace : MarginContainer
     /// <summary>Whether a record, or the chunk of one that's an object, is in a tab in sight.</summary>
     public bool IsInSight(RecordId record) => _views.Any(v => PlaceOf(v.Key.Record) == PlaceOf(record) && v.Value.IsInSight);
 
+    /// <summary>Whether a cut-scene is in sight on a chunk, with its marks.</summary>
+    public bool IsStageInSight(RecordId chunk) => _views.Values.Any(v => v.IsInSight && v.Page is GraphPage { Script.Stage: { IsStaged: true } stage } && stage.On == chunk);
+
     private static RecordId PlaceOf(RecordId id) => id.Type == RecordTypes.MapObject ? ChunkRecord.ChunkOf(id) : id;
 
     /// <summary>Completes once every tab in sight has shown what it's to.</summary>

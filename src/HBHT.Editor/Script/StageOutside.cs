@@ -16,11 +16,13 @@ public partial class StageOutside : SubViewportContainer
     private static readonly Color CameraColour = new(1, 0.82f, 0.35f), WalkColour = new(0.55f, 0.85f, 1), BesideColour = new(0.8f, 0.68f, 1), MarkColour = new(0.75f, 0.78f, 0.82f), Shadow = new(0, 0, 0, 0.75f);
 
     private readonly SubViewport _viewport = new() { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X };
-    private readonly Camera3D _camera = new() { Fov = 50 };
+    // As the script's camera has it, so that what's seen here is what a shot from here would be.
+    private readonly Camera3D _camera = new() { Fov = StageScreen.Fov };
     private readonly Orbit _orbit = new() { Yaw = 0.6f, Pitch = -0.6f, Near = 0.05f, Far = 2000 };
     private readonly Control _over = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly Label _where = new() { MouseFilter = MouseFilterEnum.Ignore, Position = new Vector2(8, 5) };
     private readonly Label _at = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+    private readonly Label _hint = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private StageWorld? _world;
     private StageScene? _scene;
     private StageFilm? _film;
@@ -38,13 +40,15 @@ public partial class StageOutside : SubViewportContainer
         {
             Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0.125f, 0.133f, 0.165f) },
         });
+        // Or what's drawn over it goes by where the camera was, as it's seen on its way there.
+        _viewport.PhysicsInterpolationMode = _camera.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         _viewport.AddChild(_camera);
         AddChild(_viewport);
         _over.SetAnchorsPreset(LayoutPreset.FullRect);
         _over.Draw += DrawOver;
         // Beside the viewport's picture, not in it, so that it's drawn at the screen's own sharpness.
         AddChild(_over);
-        foreach (var label in new[] { _where, _at })
+        foreach (var label in new[] { _where, _at, _hint })
         {
             label.AddThemeConstantOverride("outline_size", 6);
             label.AddThemeColorOverride("font_outline_color", Shadow);
@@ -61,7 +65,7 @@ public partial class StageOutside : SubViewportContainer
         {
             field = value;
             _where.Visible = !value;
-            _at.Visible = false;
+            _at.Visible = _hint.Visible = false;
             MouseDefaultCursorShape = value ? CursorShape.PointingHand : CursorShape.Arrow;
             _over.QueueRedraw();
         }
@@ -96,6 +100,9 @@ public partial class StageOutside : SubViewportContainer
     public void Show(PluginCatalog catalog, StageFilm film, int frame, StageDiagram? diagram, bool follows)
     {
         (_catalog, _film, _frame, _diagram) = (catalog, film, frame, diagram);
+        // It's been played with what was moved where it was put.
+        if (_left is { } left && left.Film != film)
+            PutBack();
         _where.Text = ChunkPlace.Of(catalog.Plugins, film.Stage.Chunk.Id)?.ToString() ?? "";
         _world?.Show(film, frame);
         if (follows)
@@ -109,6 +116,7 @@ public partial class StageOutside : SubViewportContainer
             return;
         _world?.Draw(_camera, Size.X / Math.Max(1, Size.Y), delta);
         Fly(delta);
+        StepMoving(delta);
     }
 
     // ---- Looking about ---------------------------------------------------------------------------------------------------------
@@ -142,12 +150,11 @@ public partial class StageOutside : SubViewportContainer
         if (points.Count == 0)
             return;
         var size = Size;
-        var isSeen = _isPlaced && points.TrueForAll(p => !_camera.IsPositionBehind(p) && new Rect2(size * 0.04f, size * 0.92f).HasPoint(_camera.UnprojectPosition(p)));
+        var isSeen = _isPlaced && points.TrueForAll(p => IsHere(p) || !_camera.IsPositionBehind(p) && new Rect2(size * 0.04f, size * 0.92f).HasPoint(_camera.UnprojectPosition(p)));
         if (isSeen)
         {
-            var on = points.Select(_camera.UnprojectPosition).ToList();
-            var spread = Math.Max(on.Max(p => p.X) - on.Min(p => p.X), on.Max(p => p.Y) - on.Min(p => p.Y));
-            if (spread > size.Y * 0.3f || points.Count == 1)
+            var on = points.Where(p => !IsHere(p)).Select(_camera.UnprojectPosition).ToList();
+            if (on.Count < 2 || Math.Max(on.Max(p => p.X) - on.Min(p => p.X), on.Max(p => p.Y) - on.Min(p => p.Y)) > size.Y * 0.3f)
                 return;
         }
         if (!_isPlaced && _film!.Frames[_frame] is { HasCamera: true } frame)
@@ -158,6 +165,9 @@ public partial class StageOutside : SubViewportContainer
         }
         _isPlaced = true;
         Frame();
+
+        // The scene's camera, where the view is through it.
+        bool IsHere(Vector3 at) => at.DistanceTo(_camera.Position) < 0.8f;
     }
 
     // How far to turn, and how steeply to look, to see past a tree or a wall, the least first.
@@ -259,6 +269,8 @@ public partial class StageOutside : SubViewportContainer
         {
             if (key.Keycode is Key.W or Key.A or Key.S or Key.D or Key.Q or Key.E && !key.CtrlPressed)
                 AcceptEvent();
+            else if (!IsSmall && TakeKey(key))
+                AcceptEvent();
             else
                 KeyPressed?.Invoke(key);
             return;
@@ -274,6 +286,11 @@ public partial class StageOutside : SubViewportContainer
         }
         if (e is InputEventMouseMotion { ButtonMask: 0 } motion)
             Hover(motion.Position);
+        if (TakeMouse(e))
+        {
+            AcceptEvent();
+            return;
+        }
         if (!_orbit.Handle(e, _camera))
             return;
         _over.QueueRedraw();
@@ -285,8 +302,7 @@ public partial class StageOutside : SubViewportContainer
     /// <summary>Says what a mark under the mouse is for.</summary>
     private void Hover(Vector2 at)
     {
-        var near = _diagram?.Marks.Where(m => !_camera.IsPositionBehind(m.Position.ToGodot())).Select(m => (Mark: m, Off: _camera.UnprojectPosition(m.Position.ToGodot()).DistanceTo(at)))
-            .Where(m => m.Off < 14).OrderBy(m => m.Off).Select(m => m.Mark).FirstOrDefault();
+        var near = MarkAt(at);
         _at.Visible = near is not null;
         if (near is null)
             return;
@@ -296,6 +312,9 @@ public partial class StageOutside : SubViewportContainer
         var size = _at.GetCombinedMinimumSize();
         _at.Position = new Vector2(Math.Min(at.X + 14, Size.X - size.X - 4), Math.Min(at.Y + 10, Size.Y - size.Y - 4));
     }
+
+    private DiagramMark? MarkAt(Vector2 at, float within = Grasp) => _diagram?.Marks.Where(m => !_camera.IsPositionBehind(m.Position.ToGodot())).Select(m => (Mark: m, Off: _camera.UnprojectPosition(m.Position.ToGodot() + By(m.Object)).DistanceTo(at)))
+        .Where(m => m.Off < within).OrderBy(m => m.Off).Select(m => m.Mark).FirstOrDefault();
 
     private string UseOf(NamedMark mark)
     {
@@ -324,14 +343,18 @@ public partial class StageOutside : SubViewportContainer
         {
             if (frame.Middle is { } middle)
                 Circle(frame.Eye.ToGodot(), middle.ToGodot(), small);
-            Eye(frame.Eye.ToGodot(), frame.Aim.ToGodot(), small);
+            // Seen through itself it's the view's own edges.
+            var by = ShotBy();
+            if (small || frame.Eye.ToGodot().DistanceTo(_camera.GlobalPosition) > 0.3f)
+                Eye(frame.Eye.ToGodot() + by.Eye, frame.Aim.ToGodot() + by.Aim, small);
         }
         if (small)
             return;
+        DrawTools();
         // The line's own marks first, as what's said later gives way.
         foreach (var mark in (_diagram?.Marks ?? []).OrderBy(m => m.Here.Count == 0))
         {
-            var at = mark.Position.ToGodot();
+            var at = mark.Position.ToGodot() + By(mark.Object);
             if (_camera.IsPositionBehind(at))
                 continue;
             var on = _camera.UnprojectPosition(at);
@@ -351,7 +374,7 @@ public partial class StageOutside : SubViewportContainer
         for (var i = 0; i < frame.Bodies.Length; i++)
         {
             var actor = film.Actors[i];
-            var head = frame.Bodies[i].Position.ToGodot() + new Vector3(0, actor.Look.Height * actor.Look.Scale - actor.Radius + 0.15f, 0);
+            var head = frame.Bodies[i].Position.ToGodot() + new Vector3(0, actor.Look.Height * actor.Look.Scale - actor.Radius + 0.15f, 0) + (_world?.ShiftOf(i).ToGodot() ?? Vector3.Zero);
             if (_camera.IsPositionBehind(head))
                 continue;
             var name = RecordNames.Of(_catalog!, actor.Entity);
