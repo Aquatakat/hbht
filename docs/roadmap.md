@@ -67,8 +67,8 @@ Agreed with the user Dec 24, 2026, from five scenes they'd like to add one day. 
 | --- | --- | --- |
 | **C0 The timeline** | A cinematic's page as a video editor has it: shots, captions, fades and music in lanes under the game's picture, played and scrubbed. Music that goes on across a cut | Built Dec 24, 2026, on a branch, for the user to look at and listen to. Left: the Problems panel says nothing of a caption that never shows, and a mod's own animation put on a shot by its fields may not show until the mod is opened again |
 | **C1 Composed shots, played** | The format, and the game and the timeline's picture playing it: a place, a cast that can name whoever is in the party, and a keyed camera, where any tick can be shown without playing to it | Built Dec 24, 2026, on a branch that has C0's in it, for the user to look at. Left: whoever walks faces the way they go, so no one can back away or sidle on foot, and a first shot holds the picture for up to a fifth of a second as it's made |
-| **C2 The camera, made in the timeline** | A composed shot made from the page, its camera's keys in a lane, and the camera set from the view, with the shot seen from outside | Under way |
-| **C2b The cast, made in the timeline** | A lane for each of the cast, with where they go and what they play and hold, and people put in and moved in the view | |
+| **C2 The camera, made in the timeline** | A composed shot made from the page, its camera's keys in a lane, and the camera set from the view, with the shot seen from outside | Built Dec 24, 2026, on a branch that has C0's and C1's in it, for the user to try by hand. Left: what the camera is aimed at has no handle from outside |
+| **C2b The cast, made in the timeline** | A lane for each of the cast, with where they go and what they play and hold, and people put in and moved in the view | Under way |
 | **C3 A camera from Blender** | A camera's move brought in from a glTF, as animations are | |
 | **C4 Crossfades and shake** | One shot dissolving into the next with both moving, and a camera that shakes | |
 | **C5 Weather, effects and sounds** | Rain, wind, particles and sound effects, in lanes | |
