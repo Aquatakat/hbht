@@ -354,6 +354,7 @@ In the file it's this:
 - **Walking.** From one position to the next they walk, or run if that's nearer the speed, and their feet keep to the ground. At their own pace nobody's steps are hurried: Alaron walks 1.4 a second and runs 4.2, and Brenna 1.9 and 5.5. `"flies": true` has someone go through the air.
 - **`model`** in place of `entity` puts in a thing: an actor, or a scene, whose cues name one of its animations with `animation`.
 - **`mode`** is what comes after an animation: `Once` has them stand again, `Repeated` goes on till the next cue and `Held` leaves them as it ended.
+- **Stepping back,** staggering or being shoved is an animation of your own: walking, they always face the way they go. One that ends somewhere else than it began takes them there, and they go on from there ([how](#a-step-back)). `"carries": "Always"` on a cue takes them along with one that comes back again, such as a blow that sends them reeling, and `"Never"` plays any on the spot.
 - **`holds`** puts an item in their hand: `[ { "tick": 60, "item": "aidyn:item/0x0710" } ]`, and with no `item` puts it away.
 - **The camera** moves gently from key to key. `steady` has it come to one at one speed, `cut` has it there at once, and `roll` leans it. One aimed at someone who isn't in the party is passed over.
 - **A tick before 0** is before the shot starts, for someone who's walking already in its first picture.
@@ -592,7 +593,31 @@ The first is the new state, which goes back to standing (state 0) when it's over
 - **One animation does for every model put together the same way**: this one is all three town guards' (`0x2A58`, `0x2A82` and `0x2AAE`), so patch each. Where it doesn't fit, `mod check` says which part is missing.
 - **For something that isn't dying**, add a request of your own and use it in place of `aidyn:request/9`: `{ "id": "mymod:request/asleep", "label": "asleep", "onGround": true }`. `onGround` says that whoever's found in it is down on the ground, lying or sitting, so the player walks over them and the camera looks down there.
 - **To have it go on**, as breathing does, end it as it began, give its state a branch back to itself for the request, ahead of the way out (`{ "request": "mymod:request/asleep", "chance": 100, "interrupts": false, "state": "mymod:sleep" }`), and `"repeats": true` in the `pose`.
-- **Going forward is walking.** What `transform 2` does along the way he faces (Blender's −Y) carries him over the ground. Up, down and sideways only move how he's drawn.
+- **Going forward is walking.** What `transform 2` does along the way he faces (Blender's −Y) carries him over the ground, ahead or back. Up, down and sideways only move how he's drawn, and so does turning it.
+
+#### A step back
+
+For someone in [a shot of your own](#a-shot-of-your-own) to back away from something, make them a step back and give it to their actor under a name. Every scene can use it then. For the town guard:
+
+1. **Write him out and open him in Blender**, as above.
+2. **Move him back by `transform 2`**: key its place where it is on the first frame, and half a unit along Blender's +Y, which is behind him, on the last, a second later. That's all of him, sliding.
+3. **Give him feet.** Turn the thighs (`transform 4` and `transform 5`) and the shins and feet under them, so that one foot is lifted and set down behind him, and then the other. While a foot is down it has to stay where it is on the ground as he goes back over it. Lower `transform 3` a little, or his legs are too straight to reach.
+4. **End as he stands**, half a unit further back, as he goes back to standing at once. For more than a step, have him do it over and over in the shot.
+5. **Export it and bring it in** as `mymod:animation/step_back`.
+6. **Name it and give it to him.** The request's `label` is what the editor calls it:
+
+```json
+[
+  { "id": "mymod:request/step_back", "label": "Step back" },
+  { "patch": "aidyn:actor/0x2A58", "states": [
+    { "index": "mymod:step_back", "animation": "mymod:animation/step_back", "branches": [{ "chance": 100, "state": 0 }] },
+    { "index": 0, "branches": { "$prepend": [{ "request": "mymod:request/step_back", "chance": 100, "interrupts": true, "state": "mymod:step_back" }] } } ] }
+]
+```
+
+7. **Use it.** In the timeline, choose him, put the playhead where he's to step back, and press **Do…**, or Y. *Step back* is first in the list, says how far it goes, and you see him do it. Its bar has an arrow to the left. **Send there** afterwards has him walk from where he's come to. In the file it's a cue: `{ "tick": 60, "request": "mymod:request/step_back" }`.
+
+A shove or a stumble is made the same way, ahead or back. One to the side is seen, but he's back in his place when it's over: turn him first, so that it's behind him. For someone else's actor, make one for them, or patch each actor whose model is put together the same way.
 
 **A file that can't be used** is a problem like a record's, named with the file and the reason, and the game doesn't start with it. Your files are found only in your mod's folder, and a model has everything it needs inside its one file.
 

@@ -57,6 +57,17 @@ public sealed class ShotRuleTests : IDisposable
         Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(set.GetJson(Walk)!["cast"], JsonSerializer.SerializeToNode(shot, PluginJson.Options)!["cast"]), JsonSerializer.Serialize(shot, PluginJson.Options));
     }
 
+    /// <summary>Whether what they do carries them is theirs to say, and not a scene's, which its animation moves.</summary>
+    [Fact]
+    public void OnlySomeoneIsCarried()
+    {
+        var set = Load(Shot(Member(""", "cues": [ { "tick": 10, "request": "aidyn:request/4", "carries": "Never" }, { "tick": 50, "request": "aidyn:request/4" } ]""")));
+        Assert.Empty(Problems(set));
+        Assert.Equal([ShotCarries.Never, ShotCarries.AsItEnds], set.Get<ShotRecord>(Walk).Cast[0].Cues!.Select(c => c.Carries));
+        Says("cast[sail].cues[10].carries", "A scene is never carried: its animation moves it about where it's put. Only an entity or an actor is.",
+            Shot("""{ "key": "sail", "model": "aidyn:scene/0x0011", "path": [ { "tick": 0, "position": [0, 0, 0] } ], "cues": [ { "tick": 10, "animation": "aidyn:animation/0x0012", "carries": "Always" } ] }"""));
+    }
+
     /// <summary>One mod has her come from further off and the other has the camera nearer in and somebody else there, and both have their way.</summary>
     [Fact]
     public void TwoModsEachChangeAKeyOfOne()

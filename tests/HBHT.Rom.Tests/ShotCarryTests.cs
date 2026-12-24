@@ -180,6 +180,23 @@ public sealed class ShotCarryTests(Na10Import fixture) : IDisposable
         IsAt(Local(sent, 150), Play(s.Plugins, Now()).Cast[0], 150);
     }
 
+    /// <summary>The guide's step back, given to the guard as docs/modding.md has it, is right, and is what he's offered.</summary>
+    [Fact]
+    public void TheGuidesStepBackIsRight()
+    {
+        var guide = File.ReadAllText(Path.Combine(TestRoms.RepoRoot(), "docs", "modding.md")).ReplaceLineEndings("\n");
+        var from = guide.IndexOf("```json\n", guide.IndexOf("#### A step back", StringComparison.Ordinal), StringComparison.Ordinal) + "```json\n".Length;
+        var mod = _temp.Add("mymod", ["aidyn"], ("step.json", guide[from..guide.IndexOf("```", from, StringComparison.Ordinal)]));
+        var file = new BlenderFile(AnimatedModel.Write(fixture.Data.Set, Actor, _ => "")).Without();
+        file.Animate("Step back", GuardStep.Channels(file));
+        var folder = Path.Combine(mod, "assets", "mymod", "animation");
+        Directory.CreateDirectory(folder);
+        File.WriteAllBytes(Path.Combine(folder, "step_back.glb"), AnimationReader.Read(file.Save(), null, s => SceneJoints.For(fixture.Data.Set, s)).Clip);
+        var set = PluginSet.Load([fixture.Data.Dir, mod]);
+        Assert.Equal("", set.ValidateHeld(unread: false) is { IsClean: false } report ? report.Describe() : "");
+        Assert.Equal("Step back", ShotCues.Of(PluginCatalog.Build(set), Lane(set, Played(set, [Key(1, Floor)])))[0].Name);
+    }
+
     // ---- What becomes of the rest of what they do ------------------------------------------------------------------------------------
 
     [Fact]

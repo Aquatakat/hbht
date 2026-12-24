@@ -531,16 +531,22 @@ public sealed partial class TimelineCanvas : Control
             DrawRow(timeline, cast.Lanes[row.At], row, span.First);
     }
 
-    /// <summary>That a cue carries them: a line along the top of its bar for as long as it does, with an arrow the way it goes, ahead or back.</summary>
+    /// <summary>How much of a cue's bar the arrow that says it carries them takes, before its name.</summary>
+    private const float CarryWide = 15;
+
+    /// <summary>That a cue carries them: a line under its bar's top for as long as it does, and with room for it, an arrow the way it goes, ahead or back.</summary>
     private void DrawCarry(Rect2 bar, float to, bool isBack, bool isOpen, Color colour)
     {
-        var y = bar.Position.Y + 1;
+        var from = Math.Max(bar.Position.X, 0);
         to = Math.Clamp(to, bar.Position.X, bar.End.X);
-        DrawLine(new Vector2(bar.Position.X, y), new Vector2(to, y), colour, 2);
-        var size = isOpen ? 4.5f : 3;
-        var (tip, tail) = isBack ? (Math.Max(bar.Position.X, 0) + 1, 1) : (Math.Min(to, Size.X) - 1, -1);
-        if (to - bar.Position.X > size * 2 && to > 0)
-            DrawColoredPolygon([new Vector2(tip, y), new Vector2(tip + tail * size * 1.6f, y - 1), new Vector2(tip + tail * size * 1.6f, y + size)], colour);
+        DrawLine(new Vector2(bar.Position.X, bar.Position.Y + 2), new Vector2(to, bar.Position.Y + 2), colour, 2);
+        if (!isOpen || bar.End.X - from < CarryWide + 4)
+            return;
+        var y = bar.Position.Y + bar.Size.Y / 2 + 1;
+        var (tail, tip) = isBack ? (from + CarryWide, from + 4) : (from + 4, from + CarryWide);
+        var back = isBack ? 4.5f : -4.5f;
+        DrawLine(new Vector2(tail, y), new Vector2(tip, y), colour, 2);
+        DrawColoredPolygon([new Vector2(tip, y), new Vector2(tip + back, y - 4), new Vector2(tip + back, y + 4)], colour);
     }
 
     private void DrawRow(CinematicTimeline timeline, ShotCastLane lane, CinematicRow row, int first)
@@ -570,7 +576,7 @@ public sealed partial class TimelineCanvas : Control
             }
             if (row.IsOpen)
             {
-                var off = Math.Max(0, -at.Position.X);
+                var off = Math.Max(0, -at.Position.X) + (cue.Carry is null ? 0 : CarryWide);
                 Write((cue.Cue.Request ?? cue.Cue.Animation) is { } id ? cue.Length == 0 ? "" : NameOfAny(id) : "", at.Position + new Vector2(off + 4, 12), at.Size.X - off - 6, isNever ? Wrong.Lightened(0.35f) : Words with { A = 0.85f * faint }, 11);
             }
             // It carries them, for as long as this is.

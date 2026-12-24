@@ -351,6 +351,7 @@ Under the camera's lane is a row for each of the cast, of the same shot. One row
 
 - **A mark** is a key of their path: a diamond, a square where they're there at once, and a ring for one that only turns them. A line between two is a walk, a double one a run, and amber where its time suits neither.
 - **A cue's bar** is as long as the animation plays. What goes on past that, held or over and over, is fainter. It's cut off at the next cue, with an amber end if that cuts it short, has an amber foot where it goes on over a walk, and is red where they've no such animation. Choosing one says which.
+- **A cue that [carries them](cinematics.md#carried-by-an-animation)** has a green line along its top for as long as it does, and before its name an arrow, to the left where it takes them back. A walk that it breaks off or holds up is drawn only where they walk, and a mark that it keeps them from is amber, as is the end of its bar.
 - **Someone who isn't in the editor's own party** has a faint row that says so.
 
 `ShotCast` is the rows, and needs no stage. `ShotEdits` has each edit, through the same step and the same asking as the camera's. What's on a row is picked, dragged, nudged and copied by the camera's gestures and keys, among its own list's ticks; `[` and `]` go along the row.
@@ -363,6 +364,7 @@ Under the camera's lane is a row for each of the cast, of the same shot. One row
 | Put | **Put there** (Shift+B): there at once |
 | Turn | U and O, by 15°, or 1° with Shift, at the mark that's chosen or else from the playhead on |
 | Have do | **Do…** (Y), then 1, 2 or 3 for once, over and over, or staying as it ends |
+| Have it carry them, or not | 4 on a cue. What its animation does by itself needs no saying |
 | Have hold | **Hold…** (H): any item with a model, or None to put it away |
 | Time a walk | **Walk it** (4) or **Run it** (5) |
 | Call | F2: the name the shot has for them, over their fields |
@@ -376,6 +378,7 @@ The line under the picture says what B and Shift+B would do before they're press
 
 - **The spot** is the ground where the view looks. At a wall it's the floor before it. A scene by itself has no ground, so there it's level with them.
 - **What they were doing till then stays.** Someone standing gets a mark at the playhead, to set off from. Someone on the way turns off where they've got to, and where they were going goes, with any mark they'd have come to before they're there.
+- **Someone who's being carried** sets off once that's over, and the line says when. They go from where it leaves them: the mark they set off from is put in the place they were carried from, which only has them stay, so that a step made longer or taken out later leaves the walk whole. They can't be had there by a tick that comes sooner, which it says.
 - **On the first picture** putting them there is where they are from the start.
 - **What flies or is a thing** stays as high over the ground as it was, and goes 2 a second.
 - **Several** go as they stand to each other, each at their own walk, so they get there one after another.
@@ -388,13 +391,15 @@ Whoever's chosen has their marks there as handles, with the way between them. Th
 
 What goes with it (`ShotCast.MovedWith`): the marks beside it in the same place, as someone who waits there is there by two, and the same of anyone chosen with them, by where they are then. So a group keeps its shape.
 
+The way something carries them is dashed, with an arrow at its end and a ring where it leaves them. A mark that only has them stay is where they stand by then, not where it says, and dragging it moves the place they were carried from by as much (`ShotCastHandle.Off`).
+
 #### What they do
 
-Do… lists what that one's actor has an animation for, by what it's for (`ShotCues`), and for a scene its animations. As the list comes to one it's played in the picture, from in front of them where the view doesn't show them well, and leaving the list leaves the shot as it was. Falling comes held. *Stand again* ends what goes on, which walking doesn't: whoever's sent off while a cue goes on glides.
+Do… lists what that one's actor has an animation for, by what it's for (`ShotCues`), and for a scene its animations. As the list comes to one it's played in the picture, from in front of them where the view doesn't show them well, and leaving the list leaves the shot as it was. What takes them somewhere says how far, "goes 0.54 back", and they're seen to go. A mod's own come first, by the names of their requests. Falling comes held. *Stand again* ends what goes on, which walking doesn't: whoever's sent off while a cue goes on glides.
 
 #### What a drag costs
 
-Whoever is changed is made again and nobody else, over the same stage, and drawn by the model they had. With a debug build a move of the mouse takes the page 2 ms early in a shot and 3.5 ms 500 ticks in, as they're played from the start to the playhead; it's the same for a cast of one and of eight. The first move of a drag takes 10 to 16. Eight moved together 500 ticks in take 18 ms. Letting go takes 35 to 125 ms.
+Whoever is changed is made again and nobody else, over the same stage, and drawn by the model they had. With a debug build a move of the mouse takes the page 2 ms early in a shot and 3.5 ms 500 ticks in, as they're played from the start to the playhead; it's the same for a cast of one and of eight. Someone who's carried is played to their last mark for their row as well. The first move of a drag takes 10 to 16. Eight moved together 500 ticks in take 18 ms. Letting go takes 35 to 125 ms.
 
 **What it hasn't got:** marks, cues or items of several at once on the rows, only sending, putting, turning and moving; scale and flying, which are in the fields; and offering what a companion who isn't in the party can do.
 

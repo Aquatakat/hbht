@@ -82,10 +82,55 @@ Everything that happens is a key with its `tick`, on the clock captions go by (t
 - **A shot is its own record,** not part of the cinematic's, so that two cinematics can show it at different lengths, and an edit to it leaves the order, the captions and the music alone.
 - **On foot the ground gives the height,** and the one that's typed only says which floor, as in a house, where the roof is ground too. So walking follows the lie of the land with no keys for it, and nobody's feet hang or sink. `flies` puts someone at the height that's typed; a thing always is.
 - **Nobody's feet slide.** The walk isn't played by the clock but by the way they go: each tick it's moved on until its steps have come as far as they have. They take the walk or the run, whichever's own pace is nearer what the keys ask (the walk, for the few whose run is no faster), ease into it and out over 15 ticks, and their steps are made a little longer or shorter so that the last ends where they do. So a pace far from their own hurries or slows the steps rather than sliding them. `ShotActor.PacesOf` gives anyone's own: Alaron 1.4 and 4.2 a second, Brenna 1.9 and 5.5, Shamsuk 0.9 for both.
-- **They face the way they walk,** then turn to the key's `facing`, 10° a tick. Someone who'd have to walk backwards or sidle needs `flies`.
+- **They face the way they walk,** then turn to the key's `facing`, 10° a tick. They never walk backwards or sidle, the user's choice, as the game's animations have no such steps: a step back is an animation that [carries them](#carried-by-an-animation).
 - **A cue starts on its own tick,** breaking off what they were doing, where the original waits for an animation's next way out. In a shot the time is what the author has.
 - **The camera** goes through its keys on a cubic whose slopes never overshoot (`ShotTrack`), from rest to rest. `steady` is a straight line and `cut` a cut: nothing before one leads up to it, and what a cut leaves out stays as it was and goes on from there. What only a later cut says first, the lens or the lean, is the usual until then.
 - **Aimed at someone who isn't there,** a companion's place that no one has, a key is passed over, and the camera goes by those about it. A camera with no other aim looks at where they'd be, at a man's eye level, so an author need only think of an empty place where it matters. An author who wants a shot without them gives it another key.
+
+### Carried by an animation
+
+A step back, a stagger or a shove is an animation, made for whoever does it, whose root (`transform 2`) goes where they go. A cue that plays one takes them over the ground by just as much as the root has gone by each tick, at their scale, along the way they faced as it began. So a foot the author has planted stays planted (`ShotActor.Carried.cs`).
+
+**Whether a cue carries follows from its animation:** it does if the animation ends 0.1 or more from where it began, ahead or back, at the actor's own size. So an author who brings in a step back has one with nothing to set. Over the 104 actors that the game's entities have:
+
+| | Where the root ends, at their size in the game | How far it goes meanwhile | Carry |
+| --- | --- | --- | --- |
+| Idle, Talk, Cast, Gesture, Helped, Use, Gesture 20 and 21 | within 0.04 of where it began | up to 0.94 | none |
+| Hit | the same for the middle one, up to 0.58 off (the Darkenbat's) | 0.35 for the middle one, up to 5.3 | 5 of 66 |
+| Dodge | within 0.08 | 0.32 for the middle one, up to 2.3 | none of 66 |
+| Attacks | within 0.06 of where it began, but for the Gorgon's swing (0.10) and three thrusts (0.2 to 0.64) | up to 2.9 | 3 |
+| Gesture 22 | the same, but Farris's goes 2.15 ahead | | Farris's |
+| Dying | 0.66 off for the middle one, up to 3.3, back or ahead | | 50 of 68 |
+| Walk, Run, Sneak | a step or two ahead | | none |
+
+By any rule that carried whatever moves its root, a gesture would stop someone on their way, and one cut short would leave them aside. By this one nobody drifts by talking or gesturing, and someone who dies ends where their body falls, as in a battle. Walking, running and sneaking are on the spot as cues, whatever their roots do, as their path is what walks them.
+
+`carries` on the cue says otherwise: `Always` carries all the way through, for a lunge that comes back or a blow that sends someone reeling, whose feet slide without it; `Never` plays it on the spot.
+
+**What becomes of the rest of their path.** An animation is of a piece, and half a step is no step, so it's their walk that gives way:
+
+- **They stay where it leaves them,** until a key has them somewhere else. A key in the same place as the one before only says that they stay, so it leaves them there. A walk from it starts from where they are.
+- **A walk that's to start meanwhile** starts once it's over, and is there by its mark's tick all the same, a little faster. Until then they face as they did.
+- **A walk under way as it begins** stops where they've got to, they're carried from there, and they walk on to the same mark by its tick.
+- **A mark whose time comes meanwhile** isn't reached: they'd have to jump to it in the middle of a step. They stay where they're left until the next mark that's somewhere else. The timeline says so, in amber.
+- **A key that has them there at once** does, and what's left of the animation carries them on from there, the way they face there.
+- **One that only turns them** turns them, and they still go the way they were going.
+- **Another cue that cuts it short** leaves them as far as they'd got, and carries them from there if it does.
+- **Over and over,** each time starts where the last ended, until another cue, or until they've somewhere to walk to: then they finish the one they're at and walk. Another cue that's repeated goes on over a walk, and they glide; a step back over a walk ahead would be neither.
+- **Held,** they stay where and as it ends. Sent off, they glide in that pose, as from any that's held, until they're told to stand again.
+
+On foot the ground gives the height on the way, as in walking, and nothing stops them at a wall, as nothing does when they walk. What flies, or is an actor by itself, goes on along its path meanwhile and is as far off it as it's been carried. It makes that up on its way to the next place, and is just there at its tick. A scene isn't carried: its animation moves it about where it's put.
+
+Where someone goes is then no longer known from the keys alone, since how they face as a cue begins comes of all before it. So `Walks`, `Ways` and `Carries` play an actor who has such a cue as far as is asked, and nobody else.
+
+#### To the side and turning
+
+[An animation that's brought in](../formats/animation.md#a-mods-animations) has its root go only ahead and back. What the author gave it to the side is given to the parts under it, and its turn stays as it's drawn. So in a shot:
+
+- **A stagger to the side** is seen to go there, with their shadow and the camera's aim left behind, and they're back over their place on the tick it's over. Held, they stay as they're seen.
+- **One that turns them** is seen to turn, and they face as before the tick after. It takes them as far back or ahead as the root went along the way they faced at first, and none of what it went to the side.
+
+A shot could carry both, but only if the clip kept them. That's for `AnimationReader.Settle` to write beside what it does now, the root's place across and its turn a tick, as extras of the clip: trek and battles move a body by the root's Z alone and draw the root's turn, so the root's own track has to stay as it is. `ShotActor` would then go by both, take the turn off what's drawn and give it to the way they face, and leave them facing so.
 
 ### How it's shown
 
@@ -105,7 +150,7 @@ Everything that happens is a key with its `tick`, on the clock captions go by (t
 - Particles, such as fires and smoke, and rain or snow falling; `weather` is the sky and the fog. No sounds but the music, no shaking and no crossfades.
 - Ground beyond the 3×3 chunks round the place, so a high camera sees the edge.
 - Lamps among the map's objects don't light the cast, as in cut-scenes. What hangs from a held item doesn't swing, stars don't twinkle and there's no lens flare.
-- Backing away or sidling: on foot they face the way they walk, and gliding along through a cue is all that's otherwise.
+- Sidling, and turning by an animation: what one does to the side or turns is only how they're drawn ([below](#to-the-side-and-turning)). A mod's own model on an armature isn't carried by any animation but its walk and run, as nothing else its root does is taken for going anywhere (`MovingModel`).
 
 ## The Theatre
 
