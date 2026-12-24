@@ -42,6 +42,8 @@ public sealed class CinematicPlayer
     private int? _due;
     private int _captionClock, _captionLeft;
     private string? _caption;
+    private int _captionsShot;
+    private (int Shot, int At) _captionPlace, _fadePlace;
 
     // The fades (0x800e09a8 on): the next entry, the shot clock, the overlay's colour, how long it stays, its progress
     // and its rate a tick.
@@ -77,8 +79,14 @@ public sealed class CinematicPlayer
     /// <summary>The caption the last picture showed, with the leader's name in it, or null.</summary>
     public string? Caption { get; private set; }
 
+    /// <summary>Which caption that is, by its shot and its place in the shot's list, or null with none. It may be an earlier shot's.</summary>
+    public (int Shot, int At)? CaptionPlace => Caption is null ? null : _captionPlace;
+
     /// <summary>The fade's colour over everything, captions too; its alpha is 0 when nothing fades.</summary>
     public Rgba Fade { get; private set; }
+
+    /// <summary>Which fade that is, from its start until it stops being drawn, by its shot and its place in the shot's list, or null with none. It may be an earlier shot's.</summary>
+    public (int Shot, int At)? FadePlace { get; private set; }
 
     /// <summary>Whether it has ended, so its done flag is set and the game goes on.</summary>
     public bool Ended => _state == State.Ended;
@@ -167,6 +175,7 @@ public sealed class CinematicPlayer
     private void SelectCaptions(IReadOnlyList<CinematicCaption> captions)
     {
         _captions = captions;
+        _captionsShot = ShotIndex;
         _nextCaption = 0;
         ReadCaption();
         _captionClock = 0;
@@ -186,6 +195,7 @@ public sealed class CinematicPlayer
             {
                 _caption = ScriptRunner.Named(caption.Text, _leader);
                 _captionLeft = length;
+                _captionPlace = (_captionsShot, _nextCaption - 1);
             }
             ReadCaption();
         }
@@ -196,6 +206,12 @@ public sealed class CinematicPlayer
 
     // ---- Fades (Cinematic.StepFades, 0x800541f0) ---------------------------------------------------------------------
 
+    /// <summary>
+    /// How many ticks a fade takes to come to its colour, and how many it's drawn after that. The ramp is the length less 4 ticks, and the overlay stays 64 more after its hold; a fade of under 5
+    /// in the table, under 10 ticks (the Shadow's lightning), ramps for its length and stops at once.
+    /// </summary>
+    public static (int Ramp, int Stays) FadeTicks(CinematicFade fade) => fade.Length < 10 ? (fade.Length, fade.Hold) : (fade.Length - 4, fade.Hold + 0x40);
+
     private void StepFades(CinematicShot shot)
     {
         var ticks = 1;
@@ -204,11 +220,7 @@ public sealed class CinematicPlayer
         if (_fadeShot == shot && _fadeNext < shot.Fades.Count && shot.Fades[_fadeNext] is var fade &&
             before <= fade.Start && fade.Start <= _fadeClock)
         {
-            // The ramp is the length less 4 ticks, and the overlay stays 64 more after its hold; a fade of under 5 in
-            // the table, under 10 ticks (the Shadow's lightning), ramps for its length and stops at once.
-            var quick = fade.Length < 10;
-            var ramp = quick ? fade.Length : fade.Length - 4;
-            var stays = quick ? fade.Hold : fade.Hold + 0x40;
+            var (ramp, stays) = FadeTicks(fade);
             // The tick it starts on takes the ticks since it was due as well as the tick's own.
             ticks = (ticks + _fadeClock - fade.Start) & 0xFFFF;
             _fadeLeft = stays + ramp;
@@ -230,13 +242,16 @@ public sealed class CinematicPlayer
                     (_r, _g, _b, _fadeProgress) = (255, 0, 0, 0);
                     break;
             }
+            _fadePlace = (ShotIndex, _fadeNext);
             _fadeNext++;
         }
         if (_fadeLeft == 0)
         {
             Fade = new Rgba(_r, _g, _b, 0);
+            FadePlace = null;
             return;
         }
+        FadePlace = _fadePlace;
         _fadeLeft = Math.Max(0, _fadeLeft - ticks);
         _fadeProgress = Math.Clamp(_fadeProgress + _fadeRate * ticks, 0, 1);
         Fade = new Rgba(_r, _g, _b, ColorBytes.Single(_fadeProgress * 255f));

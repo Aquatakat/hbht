@@ -1,0 +1,355 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using HBHT.Plugins;
+using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
+using HBHT.Plugins.Records;
+
+namespace HBHT.Core.Cinematics;
+
+/// <summary>A shot that some cinematic has, to put in another.</summary>
+/// <param name="Name">What it's called: its cinematic's name and its number there, from 1.</param>
+/// <param name="Said">The first of its captions, or null for one that says nothing.</param>
+public sealed record CinematicSource(RecordId Cinematic, int Shot, string Name, string? Said, CinematicShot Record);
+
+/// <summary>When something on a timeline is to be: its shot, and its times by that shot's clock.</summary>
+/// <param name="Length">How long a caption is up, or how long a fade takes to come to its colour.</param>
+/// <param name="Hold">How much longer a fade's colour stays.</param>
+public readonly record struct CinematicTiming(int Shot, int Start, int Length, int Hold = 0);
+
+/// <summary>
+/// Each thing that's done to a cinematic on its timeline (docs/systems/editor.md#a-cinematics-timeline), as one step of the session's to undo. A static one of the same name says what it does to the record's
+/// JSON, for a drag to be seen before it's let go. What can't be done is a <see cref="ModEditException"/>, and changes nothing.
+/// </summary>
+/// <remarks>The game reads a shot's captions and fades in order, each once the one before has come on, so a list is kept in the order of its starts.</remarks>
+public sealed class CinematicEdits(ModSession session, RecordId cinematic)
+{
+    /// <summary>How long a new caption and a new fade are.</summary>
+    public const int CaptionLength = 120, FadeLength = 60;
+
+    private readonly RecordForm _form = new(session, cinematic);
+
+    public ModSession Session => session;
+
+    public RecordId Cinematic => cinematic;
+
+    /// <summary>Why nothing can be changed, in words, or null where it can.</summary>
+    public string? WhyNot => _form.WhyNot;
+
+    /// <summary>The record as it is, the plugins' own: read it, don't change it.</summary>
+    public JsonObject? Json => _form.Json;
+
+    private string Name => RecordNames.Of(session.Catalog, cinematic);
+
+    // ---- Reading it ----------------------------------------------------------------------------------------------------------
+
+    /// <summary>A cinematic from its JSON, one that has no done flag yet among them, as a new one hasn't, or null for one that can't be read.</summary>
+    public static CinematicRecord? Read(JsonObject? json)
+    {
+        if (json is null)
+            return null;
+        try
+        {
+            var whole = (JsonObject)json.DeepClone();
+            whole["done"] ??= $"{RecordId.BaseNamespace}:{RecordTypes.Flag}/0";
+            whole["shots"] ??= new JsonArray();
+            return whole.Deserialize<CinematicRecord>(PluginJson.Options);
+        }
+        catch (Exception e) when (e is JsonException or InvalidDataException or FormatException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>What the record would be with something done to it, or null where it couldn't be read.</summary>
+    public CinematicRecord? Try(Action<JsonObject> change)
+    {
+        if (Json is not { } json)
+            return null;
+        var copy = (JsonObject)json.DeepClone();
+        change(copy);
+        return Read(copy);
+    }
+
+    /// <summary>Every shot there is to use, the game's first, each scene with an animation once, whichever cinematics have it.</summary>
+    public static IReadOnlyList<CinematicSource> Sources(PluginCatalog catalog)
+    {
+        var sources = new List<CinematicSource>();
+        var had = new HashSet<(RecordId, RecordId)>();
+        foreach (var id in catalog.Entries.Where(e => e.Id.Type == RecordTypes.Cinematic).Select(e => e.Id).OrderBy(id => id.Namespace == RecordId.BaseNamespace ? 0 : 1))
+        {
+            if (Read(catalog.Plugins.GetJson(id)) is not { } record)
+                continue;
+            for (var i = 0; i < record.Shots.Count; i++)
+            {
+                if (had.Add((record.Shots[i].Scene, record.Shots[i].Animation)))
+                    sources.Add(new CinematicSource(id, i, NameOf(catalog, id, i), record.Shots[i].Captions.FirstOrDefault()?.Text, record.Shots[i]));
+            }
+        }
+        return sources;
+    }
+
+    private static string NameOf(PluginCatalog catalog, RecordId id, int shot) => string.Create(CultureInfo.InvariantCulture, $"{RecordNames.Of(catalog, id)}, shot {shot + 1}");
+
+    // ---- Shots -----------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Puts a shot before another, or after them all, by where it is among them now.</summary>
+    /// <returns>Where it is then.</returns>
+    public int MoveShot(int shot, int before)
+    {
+        var to = 0;
+        if (before == shot || before == shot + 1)
+            return shot;
+        Edit($"Move shot {shot + 1} of {Name}", r => to = MoveShot(r, shot, before));
+        return to;
+    }
+
+    public static int MoveShot(JsonObject record, int shot, int before)
+    {
+        var shots = Shots(record);
+        var moved = Shot(shots, shot);
+        shots.RemoveAt(shot);
+        var to = Math.Clamp(before > shot ? before - 1 : before, 0, shots.Count);
+        shots.Insert(to, moved);
+        return to;
+    }
+
+    /// <summary>What moving a shot costs, in words, or null for nothing: another's shots can't be put in order but by writing them all.</summary>
+    public string? CostOfMoving(int shot) => _form.CostOfMoving(FieldPath.Root.Field("shots").Item(shot));
+
+    public void RemoveShot(int shot) => Edit($"Take shot {shot + 1} out of {Name}", r =>
+    {
+        _ = Shot(Shots(r), shot);
+        Shots(r).RemoveAt(shot);
+    });
+
+    /// <summary>Puts in a shot that some cinematic has: its scene and animation, with its length, its music and how far its camera sees. What it says there and its fades are that cinematic's own.</summary>
+    /// <returns>Where it is.</returns>
+    public int AddShot(int before, CinematicSource source)
+    {
+        var json = session.Plugins.GetJson(source.Cinematic)?["shots"]?[source.Shot]?.DeepClone() as JsonObject ?? throw new ModEditException($"There's no {source.Name}.");
+        json.Remove("captions");
+        json.Remove("fades");
+        var at = 0;
+        Edit($"Add {source.Name}, to {Name}", r => Shots(r).Insert(at = Math.Clamp(before, 0, Shots(r).Count), json));
+        return at;
+    }
+
+    /// <summary>Puts a copy of a shot after it, with what it says and its fades.</summary>
+    /// <returns>Where the copy is.</returns>
+    public int CopyShot(int shot)
+    {
+        Edit($"Copy shot {shot + 1} of {Name}", r => Shots(r).Insert(shot + 1, Shot(Shots(r), shot).DeepClone()));
+        return shot + 1;
+    }
+
+    // ---- Captions and fades ------------------------------------------------------------------------------------------------------
+
+    /// <summary>When a caption or a fade is, by its shot's clock.</summary>
+    public static CinematicTiming TimingOf(CinematicRecord record, CinematicPick pick)
+    {
+        if (pick.Lane == CinematicLane.Fades)
+            return record.Shots[pick.Shot].Fades[pick.At] is var f ? new CinematicTiming(pick.Shot, f.Start, f.Length, f.Hold) : default;
+        return record.Shots[pick.Shot].Captions[pick.At] is var c ? new CinematicTiming(pick.Shot, c.Start, c.End - c.Start) : default;
+    }
+
+    /// <summary>Has a caption or a fade come at another time, or go on longer, in whichever shot that's in.</summary>
+    /// <returns>Where it is then.</returns>
+    public CinematicPick Retime(CinematicPick pick, CinematicTiming to)
+    {
+        if (Read(Json) is { } record && Has(record, pick) && TimingOf(record, pick) == to)
+            return pick;
+        var now = pick;
+        Edit($"{(to.Shot != pick.Shot || Read(Json) is { } was && TimingOf(was, pick).Start != to.Start && TimingOf(was, pick).Length == to.Length ? "Move" : "Stretch")} {Called(pick)}", r => now = Retime(r, pick, to));
+        return now;
+    }
+
+    public static CinematicPick Retime(JsonObject record, CinematicPick pick, CinematicTiming to)
+    {
+        var list = List(record, pick.Shot, pick.Lane);
+        var item = Item(list, pick.At);
+        list.RemoveAt(pick.At);
+        Tidy(record, pick.Shot, pick.Lane);
+        item["start"] = Math.Max(0, to.Start);
+        if (pick.Lane == CinematicLane.Captions)
+        {
+            item["end"] = Math.Max(0, to.Start) + Math.Max(1, to.Length);
+        }
+        else
+        {
+            item["length"] = Math.Max(1, to.Length);
+            if (to.Hold > 0)
+                item["hold"] = to.Hold;
+            else
+                item.Remove("hold");
+        }
+        return Insert(record, pick.Lane, to.Shot, item);
+    }
+
+    /// <summary>Adds a caption, which is up for a length or until the shot's next.</summary>
+    /// <returns>Where it is.</returns>
+    public CinematicPick AddCaption(int shot, int start, string text, int length = CaptionLength)
+    {
+        var at = default(CinematicPick);
+        var said = GameText.Plain(text.Trim());
+        if (said.Length == 0)
+            throw new ModEditException("A caption needs something to say.");
+        Edit($"Add “{PluginCatalog.Truncate(said, 40)}” to {Name}", r => at = AddCaption(r, shot, start, said, length));
+        return at;
+    }
+
+    public static CinematicPick AddCaption(JsonObject record, int shot, int start, string text, int length = CaptionLength)
+    {
+        // One that's there already goes on till this comes, and this till the next, if there's time to read it.
+        if (Next(record, shot, CinematicLane.Captions, start) is { } next && next - start is >= CaptionLength / 4 and var room)
+            length = Math.Min(length, room);
+        return Insert(record, CinematicLane.Captions, shot, new JsonObject { ["start"] = start, ["end"] = start + length, ["text"] = text });
+    }
+
+    /// <summary>Adds a fade to a colour, or with <see cref="CinematicFadeColor.Clear"/>, from the one that's showing back to the picture.</summary>
+    /// <returns>Where it is.</returns>
+    public CinematicPick AddFade(int shot, int start, CinematicFadeColor color, int length = FadeLength)
+    {
+        var at = default(CinematicPick);
+        Edit($"Add a fade to {Name}", r => at = Insert(r, CinematicLane.Fades, shot, new JsonObject { ["color"] = color.ToString(), ["start"] = start, ["length"] = length }));
+        return at;
+    }
+
+    /// <summary>Has a caption say something else. With nothing to say, it's taken out.</summary>
+    public void SetText(CinematicPick caption, string text)
+    {
+        var said = GameText.Plain(text.Trim());
+        if (said.Length == 0)
+            Remove(caption);
+        else if ((string?)Json?["shots"]?[caption.Shot]?["captions"]?[caption.At]?["text"] != said)
+            Edit($"Write “{PluginCatalog.Truncate(said, 40)}” in {Name}", r => Item(List(r, caption.Shot, CinematicLane.Captions), caption.At)["text"] = said);
+    }
+
+    public void SetColor(CinematicPick fade, CinematicFadeColor color)
+    {
+        if (Read(Json) is { } record && Has(record, fade) && record.Shots[fade.Shot].Fades[fade.At].Color == color)
+            return;
+        Edit($"Set the colour of {Called(fade)}", r => Item(List(r, fade.Shot, CinematicLane.Fades), fade.At)["color"] = color.ToString());
+    }
+
+    /// <summary>Takes out a shot, a caption or a fade.</summary>
+    public void Remove(CinematicPick pick)
+    {
+        if (pick.Lane == CinematicLane.Shots)
+        {
+            RemoveShot(pick.Shot);
+            return;
+        }
+        Edit($"Take out {Called(pick)}", r =>
+        {
+            var list = List(r, pick.Shot, pick.Lane);
+            _ = Item(list, pick.At);
+            list.RemoveAt(pick.At);
+            Tidy(r, pick.Shot, pick.Lane);
+        });
+    }
+
+    // ---- A new one ---------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Makes the flag that a cinematic sets as it's over, and has it set that, as one step.</summary>
+    /// <returns>The flag.</returns>
+    public RecordId MakeFlag()
+    {
+        var mod = session.Mod?.Id ?? throw new ModEditException(WhyNot!);
+        var name = $"{Name} has been seen";
+        var flag = RecordId.Parse($"{mod}:{RecordTypes.Flag}/{RecordNames.KeyFor(session.Catalog, mod, RecordTypes.Flag, name, cinematic)}");
+        _form.Link(FieldPath.Root.Field("done"), new LinkPick(flag, name));
+        return flag;
+    }
+
+    public void SetName(string name) => _form.Set(FieldPath.Root.Field("name"), name.Trim().Length == 0 ? null : name.Trim());
+
+    // ---- What it's made of -------------------------------------------------------------------------------------------------------
+
+    /// <summary>Whether there's such a thing in a cinematic.</summary>
+    public static bool Has(CinematicRecord record, CinematicPick pick) => pick.Shot >= 0 && pick.Shot < record.Shots.Count && pick.At >= 0 && pick.Lane switch
+    {
+        CinematicLane.Captions => pick.At < record.Shots[pick.Shot].Captions.Count,
+        CinematicLane.Fades => pick.At < record.Shots[pick.Shot].Fades.Count,
+        _ => pick.At == 0,
+    };
+
+    /// <summary>Where something is in the record, for its fields.</summary>
+    public static FieldPath PathOf(CinematicPick pick)
+    {
+        var shot = FieldPath.Root.Field("shots").Item(pick.Shot);
+        return pick.Lane is CinematicLane.Captions or CinematicLane.Fades ? shot.Field(FieldOf(pick.Lane)).Item(pick.At) : shot;
+    }
+
+    /// <summary>What a field of the record is part of, or null for the record's own.</summary>
+    public static CinematicPick? PickOf(FieldPath path)
+    {
+        var steps = new List<FieldPath>();
+        for (var at = path; !at.IsRoot; at = at.Parent!)
+            steps.Insert(0, at);
+        if (steps.Count < 2 || steps[0].Name != "shots" || steps[1].At is not { } shot)
+            return null;
+        return steps.Count > 3 && steps[2].Name is ("captions" or "fades") && steps[3].At is { } its
+            ? new CinematicPick(steps[2].Name == "captions" ? CinematicLane.Captions : CinematicLane.Fades, shot, its) : new CinematicPick(CinematicLane.Shots, shot);
+    }
+
+    /// <summary>What a step calls a caption or a fade.</summary>
+    private string Called(CinematicPick pick)
+    {
+        var what = pick.Lane == CinematicLane.Captions && (string?)Json?["shots"]?[pick.Shot]?["captions"]?[pick.At]?["text"] is { } text ? $"“{PluginCatalog.Truncate(text.Trim(), 40)}”" : "a fade";
+        return $"{what} in shot {pick.Shot + 1} of {Name}";
+    }
+
+    private void Edit(string what, Action<JsonObject> change)
+    {
+        if (WhyNot is { } why)
+            throw new ModEditException(why);
+        session.Edit(what, mod => mod.Change(cinematic, change));
+    }
+
+    private static string FieldOf(CinematicLane lane) => lane == CinematicLane.Captions ? "captions" : "fades";
+
+    private static JsonArray Shots(JsonObject record)
+    {
+        if (record["shots"] is JsonArray shots)
+            return shots;
+        record["shots"] = shots = [];
+        return shots;
+    }
+
+    private static JsonObject Shot(JsonArray shots, int shot) => shot >= 0 && shot < shots.Count && shots[shot] is JsonObject its ? its : throw new ModEditException($"There's no shot {shot + 1}.");
+
+    private static JsonArray List(JsonObject record, int shot, CinematicLane lane)
+    {
+        var its = Shot(Shots(record), shot);
+        if (its[FieldOf(lane)] is JsonArray list)
+            return list;
+        its[FieldOf(lane)] = list = [];
+        return list;
+    }
+
+    // A shot with none leaves the list out, as the game's own do.
+    private static void Tidy(JsonObject record, int shot, CinematicLane lane)
+    {
+        if (List(record, shot, lane).Count == 0)
+            Shot(Shots(record), shot).Remove(FieldOf(lane));
+    }
+
+    private static JsonObject Item(JsonArray list, int at) => at >= 0 && at < list.Count && list[at] is JsonObject item ? item : throw new ModEditException("It isn't there any more.");
+
+    private static int StartOf(JsonNode? item) => item?["start"] is JsonValue value && value.TryGetValue(out int start) ? start : 0;
+
+    private static CinematicPick Insert(JsonObject record, CinematicLane lane, int shot, JsonObject item)
+    {
+        var list = List(record, shot, lane);
+        var at = 0;
+        while (at < list.Count && StartOf(list[at]) <= StartOf(item))
+            at++;
+        list.Insert(at, item);
+        return new CinematicPick(lane, shot, at);
+    }
+
+    private static int? Next(JsonObject record, int shot, CinematicLane lane, int start) =>
+        (Shot(Shots(record), shot)[FieldOf(lane)] as JsonArray)?.Select(StartOf).Where(s => s > start).Select(s => (int?)s).Min();
+}
