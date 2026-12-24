@@ -116,6 +116,9 @@ public sealed partial class TimelineCanvas : Control
     /// <summary>A cut on the music lane was pressed.</summary>
     public event Action<CinematicCut>? CutPressed;
 
+    /// <summary>Where a shot meets the one before it was pressed, to have it dissolve in.</summary>
+    public event Action<int>? MeetPressed;
+
     /// <summary>A menu was asked for, at a place on this.</summary>
     public event Action<CinematicHit, Vector2>? MenuWanted;
 
@@ -234,6 +237,11 @@ public sealed partial class TimelineCanvas : Control
             CutPressed?.Invoke(cut);
             return;
         }
+        if (Lanes.MeetAt(press.Position.X, press.Position.Y) is { } meets)
+        {
+            MeetPressed?.Invoke(meets);
+            return;
+        }
         if (hit.Bar is not { } bar)
         {
             // Where there's nothing it's the playhead that's meant.
@@ -274,7 +282,7 @@ public sealed partial class TimelineCanvas : Control
         if (_drag is null && _pressed is { Bar: { } held } hit && motion.Position.DistanceTo(_pressedAt) > Holds)
         {
             // Music goes with its shot.
-            if (held.Pick.Lane == CinematicLane.Music || !CanChange())
+            if (held.Pick.Lane == CinematicLane.Music || held.Pick.IsDissolve && hit.Part == CinematicPart.Body || !CanChange())
             {
                 _pressed = null;
                 return;
@@ -289,7 +297,7 @@ public sealed partial class TimelineCanvas : Control
             return;
         }
         var over = Lanes.At(motion.Position.X, motion.Position.Y, Here);
-        MouseDefaultCursorShape = Lanes.CutAt(motion.Position.X, motion.Position.Y) is not null ? CursorShape.PointingHand : over.Part switch
+        MouseDefaultCursorShape = Lanes.CutAt(motion.Position.X, motion.Position.Y) is not null || Lanes.MeetAt(motion.Position.X, motion.Position.Y) is not null ? CursorShape.PointingHand : over.Part switch
         {
             CinematicPart.Start or CinematicPart.End or CinematicPart.Full => CursorShape.Hsize,
             _ => CursorShape.Arrow,
@@ -356,6 +364,8 @@ public sealed partial class TimelineCanvas : Control
     {
         if (Lanes.CutAt(atPosition.X, atPosition.Y) is { } cut)
             return PickList.Wrapped(cut.GoesOn ? $"The music goes on into shot {cut.Shot + 1}. Click to have that start it again instead." : $"Click to have the music go on into shot {cut.Shot + 1}, in place of what that has.");
+        if (Lanes.MeetAt(atPosition.X, atPosition.Y) is { } meets)
+            return PickList.Wrapped($"Click to have shot {meets + 1} dissolve in from shot {meets}, in place of the cut (D, with it chosen).");
         if (Lanes.Timeline is not { } timeline || Lanes.At(atPosition.X, atPosition.Y, Here) is not { Bar: { Pick: var pick } bar })
             return "";
         var shot = timeline.Cinematic.Shots[pick.Shot];
@@ -363,6 +373,7 @@ public sealed partial class TimelineCanvas : Control
         var from = CinematicTimeline.Clock(bar.First);
         return PickList.Wrapped(pick.Lane switch
         {
+            CinematicLane.Shots when pick.IsDissolve => $"Shot {pick.Shot + 1} dissolves in from {(pick.Shot == 0 ? "the game as it was" : $"shot {pick.Shot}")} over {CinematicTimeline.Seconds(bar.End - bar.First)}, from {from}{(pick.Shot == 0 ? "" : ", and both go on meanwhile")}.\nDrag either end to have it be longer or shorter.",
             CinematicLane.Shots => $"Shot {pick.Shot + 1}, {CinematicTimeline.Seconds(shot.Length)} from {from}\n{SaysOf(pick.Shot)}\n{shot.Shot ?? shot.Scene}\nDrag it to another place among the shots.",
             CinematicLane.Camera when pick.IsMove && Lanes.Camera is { Move: { } move } of => $"{move.Id}: {move.Says(of.Last)}\nDrag it to have it begin at another time.",
             CinematicLane.Camera when Lanes.Camera is { } camera && camera.At(pick.At) is { } mark =>
@@ -417,6 +428,9 @@ public sealed partial class TimelineCanvas : Control
             var at = new Rect2(x, y, width, height);
             switch (bar.Pick.Lane)
             {
+                case CinematicLane.Shots when bar.Pick.IsDissolve:
+                    DrawDissolve(bar.Pick.Shot, at);
+                    break;
                 case CinematicLane.Shots:
                     DrawShot(timeline, bar.Pick.Shot, at);
                     break;
@@ -436,12 +450,14 @@ public sealed partial class TimelineCanvas : Control
             if (bar.Pick == Here)
                 DrawRect(at.Grow(-0.5f), HasFocus() ? Chosen : Chosen.Darkened(0.25f), false, 2);
         }
+        foreach (var (_, tick) in Lanes.Meets())
+            DrawMeet(new Vector2(Lanes.X(tick), Lanes.TopOf(CinematicLane.Shots) + CinematicLanes.MeetsAt));
         DrawCamera(timeline);
         DrawCast(timeline);
         foreach (var cut in Lanes.Cuts())
             DrawCut(new Vector2(Lanes.X(cut.Tick), Lanes.TopOf(CinematicLane.Music) + CinematicLanes.MusicHigh / 2), cut.GoesOn);
         // Where a shot that's held would go.
-        if (_drag is { Bar.Pick.Lane: CinematicLane.Shots } drag)
+        if (_drag is { Bar.Pick: { Lane: CinematicLane.Shots, IsDissolve: false } } drag)
         {
             var gap = drag.Before < timeline.Shots.Count ? timeline.Shots[drag.Before].First : timeline.Shots[^1].End;
             DrawRect(new Rect2(Lanes.X(gap) - 2, Lanes.TopOf(CinematicLane.Shots) - 3, 4, CinematicLanes.ShotHigh + 6), drag.IsChange ? Guide : Dim);
@@ -762,6 +778,29 @@ public sealed partial class TimelineCanvas : Control
             Write(SaysOf(shot), start + new Vector2(0, 34), room - 10, Words with { A = 0.7f }, 11);
         }
         DrawRect(at.Grow(-0.5f), Edge, false);
+    }
+
+    /// <summary>A dissolve: the shot that's going out from under one corner to the other, and the one that's coming in its place.</summary>
+    private void DrawDissolve(int shot, Rect2 at)
+    {
+        var (a, b, c, d) = (at.Position, new Vector2(at.End.X, at.Position.Y), at.End, new Vector2(at.Position.X, at.End.Y));
+        var (goes, comes) = (shot % 2 == 1 ? Shot : Shot.Darkened(0.12f), shot % 2 == 0 ? Shot : Shot.Darkened(0.12f));
+        if (at.Size.X >= 1)
+        {
+            DrawColoredPolygon([a, b, d], shot == 0 ? Back : goes.Lightened(0.12f));
+            DrawColoredPolygon([b, c, d], comes.Lightened(0.3f));
+        }
+        DrawLine(d, b, Words, 1.5f, true);
+        DrawRect(at.Grow(-0.5f), Words with { A = 0.45f }, false);
+        Write(CinematicTimeline.Seconds(Lanes.Timeline!.Shots[shot].Dissolve), a + new Vector2(5, 14), at.Size.X - 8, Words, 11);
+    }
+
+    /// <summary>What's pressed where two shots meet, to have the later dissolve in.</summary>
+    private void DrawMeet(Vector2 at)
+    {
+        DrawCircle(at, 7, Back);
+        DrawArc(at, 7, 0, Mathf.Tau, 20, Dim, 1, true);
+        DrawLine(at + new Vector2(-3.5f, 3.5f), at + new Vector2(3.5f, -3.5f), Words, 1.5f, true);
     }
 
     private void DrawCaption(CinematicTimeline timeline, CinematicBar bar, Rect2 at)

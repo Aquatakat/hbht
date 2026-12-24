@@ -39,6 +39,10 @@ public sealed record CinematicRecord(RecordId Id, string? Name, IReadOnlyList<Ci
 /// music of its own, has this. The port's own: each of the original's shots starts its music.
 /// </param>
 /// <param name="Shot">What's shown, for a composed shot, in place of a scene, an animation and planes.</param>
+/// <param name="Dissolve">
+/// How many ticks it dissolves in over from the shot before it, which goes on through its own last ticks meanwhile, so that this one starts as much sooner and the cinematic is as much shorter. The first shot dissolves in from
+/// the game as it was. Left out, it's a cut. The port's own: the original's shots all cut.
+/// </param>
 public sealed record CinematicShot(
     [property: RefersTo(RecordTypes.Scene)] RecordId? Scene,
     [property: RefersTo(RecordTypes.Animation)] RecordId? Animation,
@@ -49,7 +53,27 @@ public sealed record CinematicShot(
     IReadOnlyList<CinematicCaption> Captions,
     IReadOnlyList<CinematicFade> Fades,
     bool MusicGoesOn = false,
-    [property: RefersTo(RecordTypes.Shot)] RecordId? Shot = null);
+    [property: RefersTo(RecordTypes.Shot)] RecordId? Shot = null,
+    int Dissolve = 0)
+{
+    /// <summary>How many pictures it draws: its scene's times 2 to its length less 2, as the original's do.</summary>
+    public int Pictures() => (int)Math.Clamp((long)Length - 3, 0, int.MaxValue);
+
+    /// <summary>
+    /// How many ticks each of a cinematic's shots does dissolve in over: what it says, as far as its own pictures and those of the shot before it go, less those it dissolves in over itself, so that there are never more
+    /// than two at once. One that's dissolved from is seen by itself for a picture at least.
+    /// </summary>
+    public static IReadOnlyList<int> Dissolves(IReadOnlyList<CinematicShot> shots)
+    {
+        var ticks = new int[shots.Count];
+        for (var i = 0; i < ticks.Length; i++)
+        {
+            var most = i == 0 ? shots[0].Pictures() : Math.Min(shots[i].Pictures(), shots[i - 1].Pictures() - Math.Max(1, ticks[i - 1]));
+            ticks[i] = Math.Clamp(shots[i].Dissolve, 0, Math.Max(0, most));
+        }
+        return ticks;
+    }
+}
 
 /// <summary>A caption: a line shown from <paramref name="Start"/> until <paramref name="End"/>.</summary>
 /// <param name="Start">The tick of the shot it appears.</param>

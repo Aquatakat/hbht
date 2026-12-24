@@ -29,6 +29,9 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
     /// <summary>How long a new caption and a new fade are.</summary>
     public const int CaptionLength = 120, FadeLength = 60;
 
+    /// <summary>How long a new dissolve is, where there are pictures enough on both sides of it.</summary>
+    public const int DissolveLength = 60;
+
     /// <summary>The least that a composed shot is long as it's first put in a cinematic.</summary>
     public const int ShotLength = 300;
 
@@ -132,9 +135,10 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
         return to;
     }
 
-    public static int MoveShot(JsonObject record, int shot, int before)
+    public static int MoveShot(JsonObject record, int shot, int before) => Arrange(record, shots => MoveShot(shots, shot, before));
+
+    private static int MoveShot(JsonArray shots, int shot, int before)
     {
-        var shots = Shots(record);
         var moved = Shot(shots, shot);
         // Which shots its music was heard over, and what that was: it stays one of them while it's beside one.
         var (with, heard) = (Run(shots, shot), Heard(shots, shot));
@@ -147,10 +151,11 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
     /// <summary>What moving a shot costs, in words, or null for nothing: another's shots can't be put in order but by writing them all.</summary>
     public string? CostOfMoving(int shot) => _form.CostOfMoving(FieldPath.Root.Field("shots").Item(shot));
 
-    public void RemoveShot(int shot) => Edit($"Take shot {shot + 1} out of {Name}", r =>
+    public void RemoveShot(int shot) => Edit($"Take shot {shot + 1} out of {Name}", r => Arrange(r, shots =>
     {
-        TakeOut(Shots(r), shot);
-    });
+        TakeOut(shots, shot);
+        return 0;
+    }));
 
     /// <summary>
     /// Puts in a shot that some cinematic has: its scene and animation, with its length, how far its camera sees and what's heard over it there, unless music goes on where it's put. What it says there and its
@@ -166,13 +171,14 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
             SetMusic(json, Heard((JsonArray)session.Plugins.GetJson(from)!["shots"]!, source.Shot));
             json.Remove("captions");
             json.Remove("fades");
+            json.Remove("dissolve");
         }
         else
         {
             json = new JsonObject { ["shot"] = source.Record.Shot!.Value.ToString(), ["length"] = source.Record.Length };
         }
         var at = 0;
-        Edit($"Add {source.Name}, to {Name}", r => PutIn(Shots(r), at = Math.Clamp(before, 0, Shots(r).Count), json));
+        Edit($"Add {source.Name}, to {Name}", r => at = Arrange(r, shots => PutIn(shots, Math.Clamp(before, 0, shots.Count), json)));
         return at;
     }
 
@@ -201,17 +207,96 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
         session.Edit($"Add a shot in {RecordNames.Of(session.Catalog, place)} to {Name}", mod =>
         {
             mod.Set(shot, json);
-            mod.Change(cinematic, r => PutIn(Shots(r), at = Math.Clamp(before, 0, Shots(r).Count), new JsonObject { ["shot"] = shot.ToString(), ["length"] = ShotLength }));
+            mod.Change(cinematic, r => at = Arrange(r, shots => PutIn(shots, Math.Clamp(before, 0, shots.Count), new JsonObject { ["shot"] = shot.ToString(), ["length"] = ShotLength })));
         });
         return (at, shot);
     }
 
-    /// <summary>Puts a copy of a shot after it, with what it says and its fades.</summary>
+    /// <summary>Puts a copy of a shot after it, with what it says and its fades. It cuts in, as how the shot itself comes in is about the one before that.</summary>
     /// <returns>Where the copy is.</returns>
     public int CopyShot(int shot)
     {
-        Edit($"Copy shot {shot + 1} of {Name}", r => PutIn(Shots(r), shot + 1, (JsonObject)Shot(Shots(r), shot).DeepClone()));
+        Edit($"Copy shot {shot + 1} of {Name}", r => Arrange(r, shots =>
+        {
+            var copy = (JsonObject)Shot(shots, shot).DeepClone();
+            copy.Remove("dissolve");
+            return PutIn(shots, shot + 1, copy);
+        }));
         return shot + 1;
+    }
+
+    // ---- Dissolves ---------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Has a shot dissolve in from the one before it over so many ticks, or the first from the game as it was; or with none, cut in.</summary>
+    /// <returns>How many it does over, which is no more than there are pictures for on either side.</returns>
+    public int SetDissolve(int shot, int ticks)
+    {
+        if (Read(Json) is not { } record || shot < 0 || shot >= record.Shots.Count)
+            throw new ModEditException($"There's no shot {shot + 1}.");
+        var most = MostDissolve(record.Shots, shot);
+        if (ticks > 0 && most <= 0)
+            throw new ModEditException($"There aren't the pictures for shot {shot + 1} to dissolve in: it {(shot == 0 ? "is" : "or the one before it is")} too short, or has other dissolves over all of it.");
+        ticks = Math.Clamp(ticks, 0, Math.Max(0, most));
+        if (record.Shots[shot].Dissolve != ticks)
+            Edit(ticks == 0 ? $"Have shot {shot + 1} of {Name} cut in" : $"Have shot {shot + 1} of {Name} dissolve in over {CinematicTimeline.Seconds(ticks)}", r => SetDissolve(r, shot, ticks));
+        return ticks;
+    }
+
+    public static void SetDissolve(JsonObject record, int shot, int ticks) => SetDissolve(Shot(Shots(record), shot), ticks);
+
+    private static void SetDissolve(JsonObject shot, int ticks)
+    {
+        if (ticks > 0)
+            shot["dissolve"] = ticks;
+        else
+            shot.Remove("dissolve");
+    }
+
+    /// <summary>The most ticks that a shot can dissolve in over with the dissolves on either side of it left as they are.</summary>
+    public static int MostDissolve(IReadOnlyList<CinematicShot> shots, int shot)
+    {
+        var its = CinematicShot.Dissolves(shots);
+        var own = shots[shot].Pictures() - (shot + 1 < shots.Count ? its[shot + 1] : 0);
+        return shot == 0 ? own : Math.Min(own, shots[shot - 1].Pictures() - Math.Max(1, its[shot - 1]));
+    }
+
+    private static int DissolveOf(JsonNode? shot) => shot?["dissolve"] is JsonValue value && value.TryGetValue(out int ticks) ? ticks : 0;
+
+    /// <summary>
+    /// Changes which shots there are, or their order. A dissolve goes with the shot it brings in, from whichever is before that by then, but for the one from the game as it was, which stays the cinematic's beginning. One that
+    /// there aren't the pictures for any more is shorter.
+    /// </summary>
+    private static int Arrange(JsonObject record, Func<JsonArray, int> change)
+    {
+        var shots = Shots(record);
+        var begins = DissolveOf(shots.FirstOrDefault());
+        if (shots.FirstOrDefault() is JsonObject first)
+            first.Remove("dissolve");
+        var were = TooLong();
+        var at = change(shots);
+        if (shots.FirstOrDefault() is JsonObject now)
+            SetDissolve(now, begins);
+        foreach (var (shot, ticks) in TooLong())
+        {
+            if (!were.ContainsKey(shot))
+                SetDissolve((JsonObject)shot, ticks);
+        }
+        return at;
+
+        // Those that say more than they can be played over, with how many that is.
+        Dictionary<JsonNode, int> TooLong()
+        {
+            var all = new Dictionary<JsonNode, int>(ReferenceEqualityComparer.Instance);
+            if (Read(record) is not { } read)
+                return all;
+            var plays = CinematicShot.Dissolves(read.Shots);
+            for (var i = 0; i < plays.Count; i++)
+            {
+                if (read.Shots[i].Dissolve > plays[i])
+                    all[shots[i]!] = plays[i];
+            }
+            return all;
+        }
     }
 
     // ---- Music -------------------------------------------------------------------------------------------------------------------
@@ -288,13 +373,15 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
     /// <summary>Puts in a shot. Among those that one piece plays through it's another of them; at the start it has nothing to go on from, so it starts what was heard over it.</summary>
     /// <param name="isOfRun">Whether it was one of those that the shot before plays its music with.</param>
     /// <param name="heard">What was heard over it.</param>
-    private static void PutIn(JsonArray shots, int at, JsonObject shot, bool isOfRun = false, string? heard = null)
+    /// <returns>Where it is.</returns>
+    private static int PutIn(JsonArray shots, int at, JsonObject shot, bool isOfRun = false, string? heard = null)
     {
         if (at > 0 && (isOfRun || at < shots.Count && GoesOn(shots[at])))
             GoOn(shot);
         else if (at == 0 && GoesOn(shot))
             SetMusic(shot, heard);
         shots.Insert(at, shot);
+        return at;
     }
 
     // ---- Captions and fades ------------------------------------------------------------------------------------------------------
@@ -386,9 +473,14 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
         Edit($"Set the colour of {Called(fade)}", r => Item(List(r, fade.Shot, CinematicLane.Fades), fade.At)["color"] = color.ToString());
     }
 
-    /// <summary>Takes out a shot, a caption or a fade.</summary>
+    /// <summary>Takes out a shot, a dissolve, a caption or a fade.</summary>
     public void Remove(CinematicPick pick)
     {
+        if (pick.IsDissolve)
+        {
+            SetDissolve(pick.Shot, 0);
+            return;
+        }
         if (pick.Lane == CinematicLane.Shots)
         {
             RemoveShot(pick.Shot);
@@ -425,6 +517,7 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
     {
         CinematicLane.Captions => pick.At < record.Shots[pick.Shot].Captions.Count,
         CinematicLane.Fades => pick.At < record.Shots[pick.Shot].Fades.Count,
+        CinematicLane.Shots when pick.IsDissolve => record.Shots[pick.Shot].Dissolve > 0,
         // Its keys and its cast are in the shot's own record.
         CinematicLane.Camera or CinematicLane.Cast => false,
         _ => pick.At == 0,

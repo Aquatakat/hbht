@@ -33,7 +33,7 @@ public sealed partial class TimelineView : VBoxContainer
     private readonly HScrollBar _scroll = new() { Step = 0 };
     private readonly Label _clock = new() { CustomMinimumSize = new Vector2(250, 0), VerticalAlignment = VerticalAlignment.Center }, _says = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Stop };
     private readonly FormView _fields;
-    private readonly Button _play, _addShot, _addCaption, _addFade, _copy, _takeOut, _makeFlag, _firstShot;
+    private readonly Button _play, _addShot, _addCaption, _addFade, _addDissolve, _copy, _takeOut, _makeFlag, _firstShot;
     private readonly List<Button> _edits = [];
 
     private CinematicEdits? _of;
@@ -72,6 +72,7 @@ public sealed partial class TimelineView : VBoxContainer
         _addShot = Edits("+ Shot", "Put in a shot, a new one or one there is, after the one at the playhead (Insert)", () => PickShot());
         _addCaption = Edits("+ Caption", "Write a caption at the playhead (C)", WriteNew);
         _addFade = Edits("+ Fade", "Put a fade at the playhead (F)", () => OfferFades(_addFade!));
+        _addDissolve = Edits("Dissolve", "Have the shot that's chosen, or the one that starts nearest the playhead, dissolve in from the one before it, or cut in again (D)", TurnDissolve);
         _copy = Edits("Copy", "Put a copy of the shot after it (Ctrl+D)", CopyShot);
         _takeOut = Edits("Take out", "Take out what's chosen (Delete)", TakeOut);
         var snap = new Button { Icon = Icons.Snap, ToggleMode = true, ButtonPressed = true, TooltipText = "Have what's dragged go to the playhead and to what's near it (S; Alt turns it about while it's held)", FocusMode = FocusModeEnum.None };
@@ -311,10 +312,11 @@ public sealed partial class TimelineView : VBoxContainer
             return;
         _isFilling = true;
         var composed = _canvas.Here is { Lane: CinematicLane.Shots or CinematicLane.Camera or CinematicLane.Cast } of ? ComposedAt(of.Shot) : null;
-        _which.Visible = _canvas.Here is { Lane: CinematicLane.Shots } && composed is not null;
+        _which.Visible = _canvas.Here is { Lane: CinematicLane.Shots, IsDissolve: false } && composed is not null;
         var (record, part) = _canvas.Here switch
         {
             null => (_of.Cinematic, null),
+            { IsDissolve: true } into => (_of.Cinematic, CinematicEdits.PathOf(into)),
             { IsMove: true } when composed is { } its => (its, FieldPath.Root.Field("camera")),
             { Lane: CinematicLane.Camera } key when composed is { } its => (its, ShotEdits.PathOf(key.At)),
             { Lane: CinematicLane.Cast } one when composed is { } its => (its, ShotEdits.PathOf(one.Who!, one.Part, one.At)),
@@ -327,7 +329,7 @@ public sealed partial class TimelineView : VBoxContainer
         if (_naming.Visible)
             _called.Text = ShortOf(_canvas.Here!.Value.Who!);
         _isFilling = false;
-        _copy.Disabled = _canvas.Here is not ({ Lane: CinematicLane.Shots or CinematicLane.Camera } or { Lane: CinematicLane.Cast, Part: not ShotCastPart.Member });
+        _copy.Disabled = _canvas.Here is { IsDissolve: true } or not ({ Lane: CinematicLane.Shots or CinematicLane.Camera } or { Lane: CinematicLane.Cast, Part: not ShotCastPart.Member });
         _takeOut.Disabled = _canvas.Here is null;
     }
 
@@ -340,6 +342,8 @@ public sealed partial class TimelineView : VBoxContainer
             var wrong = timeline.Captions.Concat(timeline.Fades).Count(m => m.Fault == CinematicFault.Never);
             if (_canvas.Here is { Lane: CinematicLane.Captions or CinematicLane.Fades } here && timeline.Says(here) is { } says)
                 (text, colour) = (says, Wrong);
+            else if (_canvas.Here is { IsDissolve: true } into)
+                (text, colour) = ($"{SaysDissolve(timeline, into.Shot)} Drag either end to have it be longer or shorter, or , and . do by a tick · Delete has it be a cut", Dim);
             else if (_canvas.Here is { IsMove: true } && _canvas.Lanes.Camera is { Move: { } move } of_)
                 (text, colour) = ($"{char.ToUpperInvariant(move.Says(of_.Last)[0])}{move.Says(of_.Last)[1..]} Drag it to another time, or , and . nudge it · Delete goes back to keys", move.Length == 0 || move.Start > of_.Last ? Wrong : Dim);
             else if (_canvas.Here is { Lane: CinematicLane.Camera } key && _canvas.Lanes.Camera is { } camera && camera.At(key.At) is { } mark)
@@ -365,7 +369,7 @@ public sealed partial class TimelineView : VBoxContainer
                 (text, colour) = (wrong == 1 ? "One thing in it never shows, in red under the others." : $"{wrong} things in it never show, in red under the others.", Wrong);
             else
                 text = _of?.WhyNot is not null ? "Space plays · the arrows step by a tick · Page Up and Page Down by a shot"
-                    : $"Space plays · arrows step, Page Up and Down by shots · C writes a caption, F adds a fade, Insert a shot, M picks its music{(_canvas.Lanes.HasCamera ? ", F4 sets the camera, N goes through the cast" : "")} · , and . nudge what's chosen";
+                    : $"Space plays · arrows step, Page Up and Down by shots · C writes a caption, F adds a fade, D a dissolve, Insert a shot, M picks its music{(_canvas.Lanes.HasCamera ? ", F4 sets the camera, N goes through the cast" : "")} · , and . nudge what's chosen";
         }
         (_says.Text, _says.TooltipText) = (text, text);
         _says.AddThemeColorOverride("font_color", colour);
@@ -400,6 +404,7 @@ public sealed partial class TimelineView : VBoxContainer
             _of!.SetGoesOn(cut.Shot, !cut.GoesOn);
             return Here;
         });
+        _canvas.MeetPressed += shot => SetDissolve(shot, CinematicEdits.DissolveLength);
         _canvas.Scrubbed += tick =>
         {
             Hold();
@@ -437,7 +442,7 @@ public sealed partial class TimelineView : VBoxContainer
             else
                 Drop(drag);
         };
-        void Drop(CinematicDrag drag) => Do(() => drag.Bar.Pick.Lane == CinematicLane.Shots ? new CinematicPick(CinematicLane.Shots, MoveShot(drag.Bar.Pick.Shot, drag.Before)) : _of!.Retime(drag.Bar.Pick, drag.Timing));
+        void Drop(CinematicDrag drag) => Do(() => drag.Bar.Pick.IsDissolve ? Dissolved(drag.Bar.Pick.Shot, drag.Dissolve) : drag.Bar.Pick.Lane == CinematicLane.Shots ? new CinematicPick(CinematicLane.Shots, MoveShot(drag.Bar.Pick.Shot, drag.Before)) : _of!.Retime(drag.Bar.Pick, drag.Timing));
         _canvas.MenuWanted += ShowMenu;
         _canvas.KeyPressed = OnKey;
         _canvas.Scrolled += () =>
@@ -489,7 +494,7 @@ public sealed partial class TimelineView : VBoxContainer
         }
         // Where it would go it may be another by its place, which it isn't yet.
         _held = drag.Bar.Pick;
-        if (drag.Bar.Pick.Lane == CinematicLane.Shots)
+        if (drag.Bar.Pick is { Lane: CinematicLane.Shots, IsDissolve: false })
             return;
         var pick = drag.Bar.Pick;
         if (IsOfShot(pick))
@@ -513,7 +518,13 @@ public sealed partial class TimelineView : VBoxContainer
             ShowTick();
             return;
         }
-        if (_of!.Try(r => pick = CinematicEdits.Retime(r, drag.Bar.Pick, drag.Timing)) is not { } record)
+        if (_of!.Try(r =>
+        {
+            if (pick.IsDissolve)
+                CinematicEdits.SetDissolve(r, pick.Shot, drag.Dissolve);
+            else
+                pick = CinematicEdits.Retime(r, pick, drag.Timing);
+        }) is not { } record)
             return;
         Redraw(new CinematicTimeline(record, _leader), pick);
         ShowTick();
@@ -533,6 +544,9 @@ public sealed partial class TimelineView : VBoxContainer
         FollowLane();
         _names.QueueRedraw();
         ShowPicked();
+        // Of two in the picture it's the chosen one that's worked on.
+        if (!_isDoing && _canvas.Lanes.Timeline?.At(_tick)?.Leaving is not null)
+            ShowTick();
         ShowFields();
         Say();
         ShowPlan();
@@ -569,11 +583,7 @@ public sealed partial class TimelineView : VBoxContainer
         Hold();
         if (_timeline is not { Shots.Count: > 0 } timeline)
             return;
-        var shot = timeline.ShotAt(_tick);
-        if (way > 0)
-            GoToTick(shot + 1 < timeline.Shots.Count ? timeline.Shots[shot + 1].First : timeline.Length - 1);
-        else
-            GoToTick(timeline.Shots[_tick == timeline.Shots[shot].First ? Math.Max(0, shot - 1) : shot].First);
+        GoToTick(way > 0 ? timeline.Shots.Select(s => s.First).Where(f => f > _tick).DefaultIfEmpty(timeline.Length - 1).First() : timeline.Shots.Select(s => s.First).Where(f => f < _tick).DefaultIfEmpty(0).Last());
     }
 
     private void Zoom(double factor)
@@ -672,6 +682,9 @@ public sealed partial class TimelineView : VBoxContainer
             case Key.F when !key.Echo:
                 OfferFades(_canvas);
                 break;
+            case Key.D when !key.Echo:
+                TurnDissolve();
+                break;
             case Key.Delete when !key.Echo:
                 TakeOut();
                 break;
@@ -764,7 +777,7 @@ public sealed partial class TimelineView : VBoxContainer
             CopyKey(key);
         else if (Here is { Lane: CinematicLane.Cast } one)
             CopyCast(one);
-        else if (Here is { Lane: CinematicLane.Shots } shot)
+        else if (Here is { Lane: CinematicLane.Shots, IsDissolve: false } shot)
             Do(() => new CinematicPick(CinematicLane.Shots, _of!.CopyShot(shot.Shot)));
     }
 
@@ -819,6 +832,14 @@ public sealed partial class TimelineView : VBoxContainer
     {
         if (Here is not { } pick || _timeline is not { } timeline || !CanChange())
             return;
+        if (pick.IsDissolve)
+        {
+            // By its start, as its end is the other shot's.
+            var ticks = timeline.Shots[pick.Shot].Dissolve - by;
+            if (ticks > 0)
+                SetDissolve(pick.Shot, ticks);
+            return;
+        }
         if (pick.Lane == CinematicLane.Shots)
         {
             Do(() => new CinematicPick(CinematicLane.Shots, MoveShot(pick.Shot, by < 0 ? Math.Max(0, pick.Shot - 1) : Math.Min(timeline.Shots.Count, pick.Shot + 2))));
@@ -850,6 +871,40 @@ public sealed partial class TimelineView : VBoxContainer
         // By its own shot's clock, which it stays in.
         var timing = CinematicEdits.TimingOf(timeline.Cinematic, pick);
         Do(() => _of!.Retime(pick, timing with { Start = Math.Max(0, timing.Start + by) }));
+    }
+
+    // ---- Dissolves ----------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>What a dissolve is, in words.</summary>
+    private static string SaysDissolve(CinematicTimeline timeline, int shot) => $"Shot {shot + 1} dissolves in from {(shot == 0 ? "the game as it was, which is black here," : $"shot {shot}")} over {CinematicTimeline.Seconds(timeline.Shots[shot].Dissolve)}.";
+
+    private CinematicPick? Dissolved(int shot, int ticks) => _of!.SetDissolve(shot, ticks) > 0 ? CinematicPick.DissolveInto(shot) : new CinematicPick(CinematicLane.Shots, shot);
+
+    /// <summary>Has a shot dissolve in over so many ticks, with what's shown staying the same place in its shot.</summary>
+    private void SetDissolve(int shot, int ticks)
+    {
+        var had = 0;
+        if (!Do(() =>
+        {
+            var pick = Dissolved(shot, ticks);
+            had = _timeline!.Shots[shot].First;
+            return pick;
+        }))
+            return;
+        if (_timeline is { } timeline && _tick >= had)
+            GoToTick(_tick + timeline.Shots[shot].First - had);
+    }
+
+    /// <summary>Has the shot that's chosen dissolve in, or the one that starts nearest the playhead, or cut in where it dissolves already.</summary>
+    private void TurnDissolve()
+    {
+        if (!CanChange() || _timeline is not { Shots.Count: > 0 } timeline)
+            return;
+        Hold();
+        var shot = Here is { Lane: CinematicLane.Shots } chosen ? chosen.Shot : Enumerable.Range(1, timeline.Shots.Count - 1).DefaultIfEmpty(0).MinBy(i => Math.Abs(timeline.Shots[i].First - _tick));
+        SetDissolve(shot, timeline.Shots[shot].Dissolve > 0 ? 0 : CinematicEdits.DissolveLength);
+        if (_timeline!.Shots[shot].Dissolve > 0)
+            _tab.Say($"{SaysDissolve(_timeline, shot)} Ctrl+Z takes it back.");
     }
 
     /// <summary>Offers every shot there is, as pictures, to put one in: after the one at the playhead, or where it's said.</summary>
@@ -976,7 +1031,14 @@ public sealed partial class TimelineView : VBoxContainer
         {
             switch (pick.Lane)
             {
+                case CinematicLane.Shots when pick.IsDissolve:
+                    foreach (var ticks in new[] { 30, 60, 120, 180 })
+                        Add($"Over {CinematicTimeline.Seconds(ticks)}", () => SetDissolve(pick.Shot, ticks));
+                    break;
                 case CinematicLane.Shots:
+                    Add(pick.Shot == 0 ? "Dissolve in from the game as it was" : $"Dissolve in from shot {pick.Shot}", TurnDissolve, Key.D);
+                    menu.SetItemAsCheckable(menu.ItemCount - 1, true);
+                    menu.SetItemChecked(menu.ItemCount - 1, _timeline!.Shots[pick.Shot].Dissolve > 0);
                     Add("Put a shot before it…", () => PickShot(pick.Shot));
                     Add("Put a shot after it…", () => PickShot(pick.Shot + 1), Key.Insert);
                     Add("Copy", CopyShot, Key.D, KeyModifierMask.MaskCtrl);
@@ -1012,7 +1074,7 @@ public sealed partial class TimelineView : VBoxContainer
                     Add("Have it start at the playhead", () => StartHere(pick));
                     break;
             }
-            Add("Take out", TakeOut, Key.Delete);
+            Add(pick.IsDissolve ? "Have it be a cut" : "Take out", TakeOut, Key.Delete);
             menu.AddSeparator();
         }
         else if (canChange && hit is { Lane: CinematicLane.Cast, Who: { } who } && _canvas.Lanes.Cast is { } cast)

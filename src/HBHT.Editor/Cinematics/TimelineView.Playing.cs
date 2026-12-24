@@ -13,7 +13,9 @@ public sealed partial class TimelineView
     private CinematicScreen? _screen;
     private Models? _models;
     // The shot that the picture has, by what it's drawn from.
-    private (RecordId? Scene, RecordId? Animation, float Near, float Far, string? Shot)? _posed;
+    private (Drawn Shot, Drawn? Leaving)? _posed;
+
+    private readonly record struct Drawn(RecordId? Scene, RecordId? Animation, float Near, float Far, string? Shot);
     // What the composed shots that are made were made from, as text: once it's otherwise they're made again.
     private readonly Dictionary<RecordId, string> _made = [];
     private readonly HashSet<RecordId> _warm = [];
@@ -68,14 +70,14 @@ public sealed partial class TimelineView
             return;
         }
         var its = timeline.Cinematic.Shots[now.Shot];
-        var made = its.Shot is { } composed ? MadeFrom(composed) : null;
-        var drawn = (its.Scene, its.Animation, its.Near, its.Far, made);
-        if (its.Shot is { } shown ? _posed != drawn && !_screen.IsReady(shown) : its.Scene is { } scene && !_warm.Contains(scene))
+        var from = now.Leaving is { } leaving ? timeline.Cinematic.Shots[leaving.Shot] : null;
+        (Drawn Shot, Drawn? Leaving) drawn = (DrawnOf(its), from is null ? null : DrawnOf(from));
+        if ((_posed == drawn ? null : new[] { its, from }.FirstOrDefault(IsToCome) ?? (_screen.AreReady(its, from) ? null : its)) is { } wants)
         {
             // Till it's there the picture before it stays, and it's said that it's coming.
-            _waitsFor = its.Shot ?? its.Scene;
+            _waitsFor = wants.Shot ?? wants.Scene;
             _waits.Text = "Reading the shot…";
-            if (its.Shot is { } wanted)
+            if (wants.Shot is { } wanted)
                 _ = BackgroundTask.Report(MakeAsync(wanted, _warmings));
             else
                 WarmAll();
@@ -85,14 +87,24 @@ public sealed partial class TimelineView
         (_waitsFor, _waits.Text) = (null, "");
         if (_posed != drawn)
         {
-            _screen.Show(its);
+            _screen.Show(its, from);
             _posed = drawn;
         }
-        BeforePose(its.Shot, now.Shot);
-        _screen.Pose(now.Time, now.Caption, now.Fade);
+        BeforePose(timeline, now, WorkedOn(timeline, now));
+        _screen.Pose(now.Time, now.Caption, now.Fade, now.Leaving, now.GameSeen);
         _screen.MakeReady(timeline.Cinematic, now.Shot);
-        ShowCamera(timeline, now.Shot);
+        ShowCamera(timeline, WorkedOn(timeline, now));
     }
+
+    private Drawn DrawnOf(CinematicShot shot) => new(shot.Scene, shot.Animation, shot.Near, shot.Far, shot.Shot is { } composed ? MadeFrom(composed) : null);
+
+    /// <summary>Whether a shot that isn't in the picture yet is still to be read.</summary>
+    private bool IsToCome(CinematicShot? shot) =>
+        shot is not null && (shot.Shot is { } ? !_screen!.AreReady(shot) : shot.Scene is { } scene && !_warm.Contains(scene));
+
+    /// <summary>Which of the shots in the picture is worked on: of two that dissolve, the one that the lanes are of, if it's either, or else the one that's more to be seen.</summary>
+    private int WorkedOn(CinematicTimeline timeline, CinematicMoment now) =>
+        now.Leaving is not { } leaving ? now.Shot : ShotOfLanes(timeline, Here) is var of && (of == now.Shot || of == leaving.Shot) ? of : timeline.ShotAt(_tick);
 
     /// <summary>
     /// What a composed shot is made from, as text: its record, and the chunk it's in. Not its camera or its cast, of which only what's otherwise is made again, nor its label. It's asked for at every tick, so it's kept

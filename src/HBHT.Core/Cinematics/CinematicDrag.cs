@@ -25,6 +25,12 @@ public sealed class CinematicDrag
             _mark = (Bar.Pick.Lane == CinematicLane.Captions ? _timeline.Captions : _timeline.Fades).First(m => (m.Shot, m.At) == Bar.Pick.Place);
             _was = Timing = CinematicEdits.TimingOf(_timeline.Cinematic, Bar.Pick);
         }
+        if (Bar.Pick.IsDissolve)
+        {
+            (Dissolve, _most) = (_wasDissolve = _timeline.Shots[Bar.Pick.Shot].Dissolve, CinematicEdits.MostDissolve(_timeline.Cinematic.Shots, Bar.Pick.Shot));
+            // It ends where the shot before it does, and what's after that moves as it's made longer.
+            _snaps = [.. _snaps.Where(t => t != Bar.First && t < Bar.End)];
+        }
         Before = Bar.Pick.Shot;
         KeyTick = Bar.Pick.At;
         if (Bar.Pick.IsMove && lanes.Camera is { Move: { } move } of)
@@ -40,6 +46,7 @@ public sealed class CinematicDrag
         _wasAt = KeyTick;
     }
 
+    private readonly int _wasDissolve, _most;
     private readonly Func<int, int, int>? _free;
     private readonly int _wasAt;
     private readonly int _last, _least = 1;
@@ -54,6 +61,9 @@ public sealed class CinematicDrag
     /// <summary>For a shot, which it's to go before.</summary>
     public int Before { get; private set; }
 
+    /// <summary>For a dissolve, how many ticks it's to be over: none for a cut.</summary>
+    public int Dissolve { get; private set; }
+
     /// <summary>For a key of a shot's camera or something of its cast's, the tick of the shot it's to be at.</summary>
     public int KeyTick { get; private set; }
 
@@ -66,6 +76,7 @@ public sealed class CinematicDrag
     /// <summary>Whether letting go now would change anything.</summary>
     public bool IsChange => Bar.Pick.Lane switch
     {
+        _ when Bar.Pick.IsDissolve => Dissolve != _wasDissolve,
         CinematicLane.Shots => Before != Bar.Pick.Shot && Before != Bar.Pick.Shot + 1,
         CinematicLane.Camera or CinematicLane.Cast => KeyTick != _wasAt,
         _ => Timing != _was,
@@ -75,6 +86,19 @@ public sealed class CinematicDrag
     public void To(CinematicLanes lanes, float x, bool snaps)
     {
         On = null;
+        if (Bar.Pick.IsDissolve)
+        {
+            // Longer as either end's taken away from its middle. Its end stays where the shot before is over.
+            var further = lanes.EdgeAt(x) - _from;
+            if (Part == CinematicPart.Start && further != 0)
+            {
+                var start = Bar.First + further;
+                Snap(ref start, start);
+                further = start - Bar.First;
+            }
+            Dissolve = Math.Clamp(_wasDissolve + (Part == CinematicPart.End ? further : -further), 0, Math.Max(_most, _wasDissolve));
+            return;
+        }
         if (Bar.Pick.Lane == CinematicLane.Shots)
         {
             Before = lanes.GapAt(x);

@@ -29,6 +29,11 @@ public readonly record struct CinematicPick(CinematicLane Lane, int Shot, int At
 
     public bool IsMove => Part == ShotCastPart.Move;
 
+    /// <summary>A shot's dissolving in from the one before it.</summary>
+    public static CinematicPick DissolveInto(int shot) => new(CinematicLane.Shots, shot, 0, null, ShotCastPart.Dissolve);
+
+    public bool IsDissolve => Part == ShotCastPart.Dissolve;
+
     public (int, int) Place => (Shot, At);
 }
 
@@ -133,6 +138,12 @@ public sealed class CinematicLanes
         var bars = new List<CinematicBar>();
         for (var i = 0; i < timeline.Shots.Count; i++)
             bars.Add(new CinematicBar(new CinematicPick(CinematicLane.Shots, i), timeline.Shots[i].First, timeline.Shots[i].End, timeline.Shots[i].End, 0));
+        // Over the shots, as it's of two of them.
+        for (var i = 0; i < timeline.Shots.Count; i++)
+        {
+            if (timeline.Shots[i] is { Dissolve: > 0 and var over, First: var from })
+                bars.Add(new CinematicBar(CinematicPick.DissolveInto(i), from, from, from + over, 0));
+        }
         if (camera?.Move is { } move)
         {
             var (from, to) = (TickOf(timeline, camera.Shot, move.Start), TickOf(timeline, camera.Shot, move.End));
@@ -470,6 +481,38 @@ public sealed class CinematicLanes
         return null;
     }
 
+    /// <summary>Where shots meet with a cut, by the later of the two, with room there to press on it to have that dissolve in.</summary>
+    public IEnumerable<(int Shot, int Tick)> Meets()
+    {
+        if (_timeline is not { } timeline)
+            yield break;
+        var last = float.MinValue;
+        for (var i = 1; i < timeline.Shots.Count; i++)
+        {
+            var x = X(timeline.Shots[i].First);
+            if (timeline.Shots[i].Dissolve > 0 || x - last < 3 * CutNear)
+                continue;
+            last = x;
+            yield return (i, timeline.Shots[i].First);
+        }
+    }
+
+    /// <summary>How far down the shots' lane what's pressed to have two dissolve is, and how far about that it's taken as on it.</summary>
+    public const float MeetsAt = ShotHigh - 10;
+
+    /// <summary>The shot whose meeting with the one before a point is on, or null.</summary>
+    public int? MeetAt(float x, float y)
+    {
+        if (Math.Abs(y - TopOf(CinematicLane.Shots) - MeetsAt) > CutNear)
+            return null;
+        foreach (var (shot, tick) in Meets())
+        {
+            if (Math.Abs(x - X(tick)) <= CutNear)
+                return shot;
+        }
+        return null;
+    }
+
     /// <summary>How far either side of a cut is taken as on it.</summary>
     public const float CutNear = 8;
 
@@ -514,6 +557,11 @@ public sealed class CinematicLanes
         if (bar.Pick.Lane == CinematicLane.Cast)
             return (CinematicPart.Body, x >= left && x < left + width ? 0 : Edge);
         var isIn = x >= left && x < left + width;
+        if (bar.Pick.IsDissolve)
+        {
+            var inside = Math.Min(Edge, width * EdgeShare);
+            return x < left + inside ? (CinematicPart.Start, Math.Abs(x - left)) : x >= left + width - inside ? (CinematicPart.End, Math.Abs(x - left - width)) : (CinematicPart.Body, Edge - 1);
+        }
         if (bar.Pick.Lane is CinematicLane.Captions or CinematicLane.Fades)
         {
             var inside = Math.Min(Edge, width * EdgeShare);

@@ -38,6 +38,7 @@ public partial class Game
         {
             _sky.ProcessMode = _skyBackdrop!.ProcessMode = ProcessModeEnum.Inherit;
             N64Material.SetSkyLayers(0);
+            N64Material.SetOtherSkyLayers(0);
             _sky.Push();
         }
         ResetInterpolation();

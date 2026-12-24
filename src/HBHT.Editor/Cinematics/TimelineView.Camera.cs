@@ -188,27 +188,34 @@ public sealed partial class TimelineView
     private string NameOf(string key) => ShotCast.NameOf(_tab.State.Catalog, (_canvas.Lanes.Camera?.Record ?? _now?.Play.Shot)?.Cast ?? [], key);
 
     /// <summary>Has the picture's camera and cast be the record's, or what it's tried as, before it's posed.</summary>
-    private void BeforePose(RecordId? composed, int shot)
+    private void BeforePose(CinematicTimeline timeline, CinematicMoment now, int shot)
     {
         if (_flownIn != shot)
             _pane.Return(isTold: false);
         _flownIn = shot;
-        if (composed is { } id && _screen!.Composed is { } view)
-            view.Set(_tab.State.Plugins, _tried is { } tried && tried.Shot == id ? tried.Record : _tab.State.Plugins.TryGet<ShotRecord>(id) ?? view.Play.Shot);
-        _screen!.Through = _pane.Flight?.View;
+        Set(_screen!.Composed, now.Shot);
+        if (now.Leaving is { } leaving)
+            Set(_screen.ComposedLeaving, leaving.Shot);
+        (_screen.IsWorkedOnLeaving, _screen.Through) = (now.Leaving?.Shot == shot, _pane.Flight?.View);
+
+        void Set(ComposedView? view, int which)
+        {
+            if (view is not null && timeline.Cinematic.Shots[which].Shot is { } id)
+                view.Set(_tab.State.Plugins, _tried is { } tried && tried.Shot == id ? tried.Record : _tab.State.Plugins.TryGet<ShotRecord>(id) ?? view.Play.Shot);
+        }
     }
 
     /// <summary>Shows what there is to do to the camera of the shot at the playhead, and it from outside.</summary>
     private void ShowCamera(CinematicTimeline? timeline, int shot)
     {
-        if (timeline is null || _screen?.Composed is not { } view || ComposedAt(shot) is not { } id)
+        if (timeline is null || (_screen?.IsWorkedOnLeaving == true ? _screen.ComposedLeaving : _screen?.Composed) is not { } view || ComposedAt(shot) is not { } id)
         {
             _now = null;
             _pane.Show(null, null, default, 0);
             ShowPlan();
             return;
         }
-        var tick = Math.Clamp(timeline.At(_tick)!.Value.Time - 1, 1, Math.Max(1, timeline.Shots[shot].Drawn));
+        var tick = Math.Clamp((timeline.PosedAt(shot, _tick) ?? 1) - 1, 1, Math.Max(1, timeline.Shots[shot].Drawn));
         _now = (shot, id, view.Play, tick);
         if (_diagram is not { } was || was.Play != view.Play || was.Shot != shot || was.Last != timeline.Shots[shot].Drawn)
         {

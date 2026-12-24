@@ -24,6 +24,9 @@ public enum ShotCastPart
 
     /// <summary>Of the camera, not of anyone: the move it goes by in place of its keys.</summary>
     Move,
+
+    /// <summary>Of a shot, not of anyone: its dissolving in from the one before.</summary>
+    Dissolve,
 }
 
 /// <summary>Why a cue doesn't play as it says.</summary>

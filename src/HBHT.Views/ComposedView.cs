@@ -9,7 +9,10 @@ namespace HBHT.Views;
 /// Draws a composed shot (docs/systems/cinematics.md#composed-shots): its place and cast (<see cref="ShotWorld"/>) in a world of its own, under its own sky, through its camera. Each shot has one, so the next can be ready, hidden,
 /// while the last is still on.
 /// </summary>
-/// <remarks>The sky's colours reach the material as parameters that all of Godot's worlds share, so only one that's shown sets them, and whatever else does so in the game is to rest meanwhile.</remarks>
+/// <remarks>
+/// The sky's colours reach the material as parameters that all of Godot's worlds share, so only one that's shown sets them, and whatever else does so in the game is to rest meanwhile. Of two that are shown, as one dissolves into the
+/// other, one has a second set of them (<see cref="IsOther"/>).
+/// </remarks>
 public partial class ComposedView : SubViewportContainer
 {
     private readonly SubViewport _viewport = new() { OwnWorld3D = true, HandleInputLocally = false };
@@ -33,8 +36,8 @@ public partial class ComposedView : SubViewportContainer
             _sky = new SkyView(plugins, zone.Sky);
             _viewport.AddChild(_sky);
             _viewport.AddChild(SkyBackdropView.Create(_sky));
-            _camera.CullMask |= StageScreen.SkyLayer;
         }
+        SetLayers();
         // The editor keeps linear light, which needs none of this.
         if (N64Material.OnScreenFramebuffer)
             OnScreenOutput.Apply(environment);
@@ -78,6 +81,35 @@ public partial class ComposedView : SubViewportContainer
     /// <summary>Turns what's flat to whoever looks now.</summary>
     public void Face() => _world.Face((Onlooker ?? _camera).GetGlobalTransformInterpolated().Origin);
 
+    /// <summary>Whether another is seen with it, which has the sky's usual colours, so that its own are the others (docs/systems/cinematics.md#two-skies-at-once).</summary>
+    public bool IsOther
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            SetLayers();
+            PushSky();
+        }
+    }
+
+    // A scene by itself sees no sky, but as the other its light is still to be told from that of the one it's seen with.
+    private void SetLayers()
+    {
+        _sky?.IsOther = IsOther;
+        _camera.CullMask = _camera.CullMask & ~(StageScreen.SkyLayer | StageScreen.OtherSkyLayer) | (IsOther ? StageScreen.OtherSkyLayer : _sky is null ? 0 : StageScreen.SkyLayer);
+    }
+
+    private void PushSky()
+    {
+        if (_sky is null)
+            N64Material.SetNoSky(IsOther);
+        else
+            _sky.Push();
+    }
+
     /// <summary>What isn't seen sets no sky for what is, and does nothing.</summary>
     private void Rest()
     {
@@ -86,7 +118,8 @@ public partial class ComposedView : SubViewportContainer
         if (!isSeen)
             return;
         N64Material.SetSkyLayers(StageScreen.SkyLayer);
-        _sky?.Push();
+        N64Material.SetOtherSkyLayers(StageScreen.OtherSkyLayer);
+        PushSky();
     }
 
     /// <summary>Draws it once though it's hidden, so that what drawing it first costs, its textures and materials reaching the renderer, is spent before its cut.</summary>
@@ -122,5 +155,11 @@ public partial class ComposedView : SubViewportContainer
             _world.Face(eye);
     }
 
-    public override void _Process(double delta) => Face();
+    public override void _Process(double delta)
+    {
+        Face();
+        // Whatever else lights bodies by a sky does so each frame.
+        if (_sky is null)
+            PushSky();
+    }
 }

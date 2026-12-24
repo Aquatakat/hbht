@@ -50,6 +50,8 @@ public partial class CinematicLayer : CanvasLayer
         _picture.MakeReady(cinematic, -1);
         _picture.Aspect = cinematic.Aspect;
         _picture.SetOver(null, default);
+        // What's on the screen now is the game as it was till this tick, which a cinematic may dissolve in from.
+        _picture.Held = cinematic.Shots is [{ Dissolve: > 0 }, ..] && GetViewport().GetTexture().GetImage() is { } was ? ImageTexture.CreateFromImage(was) : null;
         Visible = true;
     }
 
@@ -60,27 +62,29 @@ public partial class CinematicLayer : CanvasLayer
             player.Step();
         if (player.Shot is not { } current)
             return;
-        _picture.Show(current);
+        _picture.Show(current, LeavingOf(player));
         StopMusic();
         if (CinematicMusic.At(player.Cinematic, player.ShotIndex, player.Time) is { Sequence: { } music, Ticks: var ticks })
             StartMusic(music, ticks);
-        _picture.Pose(player.Time, player.Caption, player.Fade);
+        _picture.Pose(player.Time, player.Caption, player.Fade, player.Leaving, player.GameSeen);
     }
 
+    private static CinematicShot? LeavingOf(CinematicPlayer player) => player.Leaving is { } leaving ? player.Cinematic.Shots[leaving.Shot] : null;
+
     /// <summary>
-    /// Draws the tick the session stepped: a shot that started shows, a shot freed leaves its picture holding until the
+    /// Draws the tick the session stepped: a shot that started shows, over the one it's dissolving in from if it is, a shot freed leaves its picture holding until the
     /// next, music starts, plays on or stops as the player says, and a tick that drew poses the shot at its time with its caption and fade.
     /// </summary>
     public void Draw(CinematicPlayer player)
     {
         if (player.ShotStarted && player.Shot is { } shot)
-            _picture.Show(shot);
+            _picture.Show(shot, LeavingOf(player));
         if (player is { MusicStarted: true, Music: { } music })
             StartMusic(music);
         else if (player.Music is null)
             StopMusic();
         if (player.Drew)
-            _picture.Pose(player.Time, player.Caption, player.Fade);
+            _picture.Pose(player.Time, player.Caption, player.Fade, player.Leaving, player.GameSeen);
         if (_playing is { } cinematic && player.Shot is not null)
             _picture.MakeReady(cinematic, player.ShotIndex);
     }

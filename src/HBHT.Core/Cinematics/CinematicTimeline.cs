@@ -12,11 +12,14 @@ namespace HBHT.Core.Cinematics;
 /// <param name="CaptionPlace">Which caption that is (<see cref="CinematicPlayer.CaptionPlace"/>).</param>
 /// <param name="Fade">The colour over everything.</param>
 /// <param name="FadePlace">Which fade that is (<see cref="CinematicPlayer.FadePlace"/>).</param>
-public readonly record struct CinematicMoment(int Shot, int Time, bool Drew, string? Caption, (int Shot, int At)? CaptionPlace, Rgba Fade, (int Shot, int At)? FadePlace);
+/// <param name="Leaving">The shot that <paramref name="Shot"/> is dissolving in from, or null while there's only one.</param>
+/// <param name="GameSeen">How much of the picture is the game's as it was, which the first shot may dissolve in from (<see cref="CinematicPlayer.GameSeen"/>).</param>
+public readonly record struct CinematicMoment(int Shot, int Time, bool Drew, string? Caption, (int Shot, int At)? CaptionPlace, Rgba Fade, (int Shot, int At)? FadePlace, CinematicLeaving? Leaving = null, float GameSeen = 0);
 
-/// <summary>A shot on the clock: from the tick it starts on, to the one the next does.</summary>
+/// <summary>A shot on the clock: from the tick it starts on, to the one the next does, or where that dissolves in, to the one it's gone on.</summary>
 /// <param name="Drawn">How many of them draw a picture.</param>
-public readonly record struct CinematicSpan(int First, int End, int Drawn)
+/// <param name="Dissolve">How many of them, its first, it dissolves in over.</param>
+public readonly record struct CinematicSpan(int First, int End, int Drawn, int Dissolve = 0)
 {
     public int Ticks => End - First;
 }
@@ -69,20 +72,23 @@ public sealed class CinematicTimeline
         Cinematic = cinematic;
         var player = new CinematicPlayer(cinematic, leader);
         var moments = new List<CinematicMoment>(Math.Clamp(cinematic.Shots.Sum(s => (long)Math.Max(0, s.Length)), 0, Most) is var length ? (int)length + 16 : 16);
-        var shots = new List<CinematicSpan>();
+        var (shots, dissolves) = (new List<CinematicSpan>(), CinematicShot.Dissolves(cinematic.Shots));
         var pieces = new List<CinematicPiece>();
         var (captions, fades) = (new Dictionary<(int, int), Shown>(), new Dictionary<(int, int), Shown>());
-        var (now, first, count, isIn) = (new CinematicMoment(-1, 1, false, null, null, default, null), 0, 0, false);
+        var now = new CinematicMoment(-1, 1, false, null, null, default, null);
+        var isIn = false;
         while (!player.Ended && moments.Count < Most)
         {
             player.Step();
             var tick = moments.Count;
             if (player.ShotStarted)
-                (first, count, isIn) = (tick, 0, true);
+                shots.Add(new CinematicSpan(tick, tick, 0, dissolves[player.ShotIndex]));
             if (player.Drew)
             {
-                now = new CinematicMoment(player.ShotIndex, player.Time, true, player.Caption, player.CaptionPlace, player.Fade, player.FadePlace);
-                count++;
+                now = new CinematicMoment(player.ShotIndex, player.Time, true, player.Caption, player.CaptionPlace, player.Fade, player.FadePlace, player.Leaving, player.GameSeen);
+                Draw(player.ShotIndex);
+                if (player.Leaving is { } leaving)
+                    Draw(leaving.Shot);
                 Note(captions, now.CaptionPlace, tick);
                 Note(fades, now.FadePlace, tick);
             }
@@ -95,15 +101,14 @@ public sealed class CinematicTimeline
                 pieces.Add(new CinematicPiece(music, player.ShotIndex, tick, tick + 1));
             else if (player.Music is not null)
                 pieces[^1] = pieces[^1] with { End = tick + 1 };
-            if (isIn && player.Shot is null)
-            {
-                shots.Add(new CinematicSpan(first, tick + 1, count));
-                isIn = false;
-            }
+            // The tick that frees it draws nothing, and is still its own.
+            if ((isIn || player.ShotStarted) && player.Shot is null)
+                shots[^1] = shots[^1] with { End = tick + 1 };
+            isIn = player.Shot is not null;
+
+            void Draw(int shot) => shots[shot] = shots[shot] with { End = tick + 1, Drawn = shots[shot].Drawn + 1 };
         }
         (IsWhole, Music) = (player.Ended, pieces);
-        if (isIn)
-            shots.Add(new CinematicSpan(first, moments.Count, count));
         // Those that were never come to.
         while (shots.Count < cinematic.Shots.Count)
             shots.Add(new CinematicSpan(moments.Count, moments.Count, 0));
@@ -156,16 +161,19 @@ public sealed class CinematicTimeline
     /// <summary>What's shown at a tick, or at the nearest there is; null for one with nothing in it.</summary>
     public CinematicMoment? At(int tick) => _moments.Length == 0 ? null : _moments[Math.Clamp(tick, 0, _moments.Length - 1)];
 
-    /// <summary>The shot that a tick is in, the last for one after them all, or −1 with none.</summary>
+    /// <summary>The shot that a tick is in, the last for one after them all, or −1 with none. Of two that dissolve it's the one that's more to be seen.</summary>
     public int ShotAt(int tick)
     {
         for (var i = 0; i < _shots.Length; i++)
         {
-            if (tick < _shots[i].End)
+            if (tick < (i + 1 < _shots.Length ? _shots[i + 1].First + _shots[i + 1].Dissolve / 2 : _shots[i].End))
                 return i;
         }
         return _shots.Length - 1;
     }
+
+    /// <summary>The time a shot's scene is posed at on a tick, or null where it isn't in the picture then.</summary>
+    public int? PosedAt(int shot, int tick) => At(tick) is not { } now ? null : now.Shot == shot ? now.Time : now.Leaving is { } leaving && leaving.Shot == shot ? leaving.Time : null;
 
     /// <summary>The tick on which a shot's captions and fades are at a time of theirs. The shot's end doesn't stop it: they count what's drawn after it too.</summary>
     public int TickAt(int shot, int time) => time <= 1 ? _shots[shot].First : After(_shots[shot].First, time) - 1;

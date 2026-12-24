@@ -17,7 +17,7 @@ internal static class ShotRules
 
     public static IEnumerable<(string Path, string Message)> Problems(object? record, PluginSet set) => record switch
     {
-        CinematicRecord cinematic => cinematic.Shots.SelectMany(Of),
+        CinematicRecord cinematic => cinematic.Shots.SelectMany(Of).Concat(DissolveProblems(cinematic.Shots)),
         ShotRecord shot => PlaceProblems(shot.Place).Concat(SupposedProblems(shot)).Concat(shot.Cast.SelectMany(m => MemberProblems(m, set))).Concat(CameraProblems(shot)).Concat(PastTheEnd(shot, set)),
         _ => [],
     };
@@ -43,6 +43,25 @@ internal static class ShotRules
             yield return ($"{at}.near", "A composed shot's camera sees as far as the game's does: near is for a scene's.");
         if (shot.Far != 0)
             yield return ($"{at}.far", "A composed shot's camera sees as far as the game's does: far is for a scene's.");
+    }
+
+    /// <summary>A dissolve that's longer than there are pictures for, on either side of it. It's played over as many as there are (<see cref="CinematicShot.Dissolves"/>).</summary>
+    private static IEnumerable<(string, string)> DissolveProblems(IReadOnlyList<CinematicShot> shots)
+    {
+        var plays = CinematicShot.Dissolves(shots);
+        for (var i = 0; i < shots.Count; i++)
+        {
+            var (at, wants, its) = ($"shots[{i}].dissolve", shots[i].Dissolve, shots[i].Pictures());
+            if (wants < 0)
+                yield return (at, "A dissolve is as many ticks as it takes. Leave it out for a cut.");
+            if (wants <= plays[i])
+                continue;
+            var before = i == 0 ? 0 : shots[i - 1].Pictures();
+            var why = its == plays[i] ? $"the shot itself has only {its} pictures"
+                : plays[i - 1] == 0 ? $"the shot before it has only {before} pictures, and is to be seen first"
+                : $"the shot before it has only {plays[i]} of its {before} pictures left once it has dissolved in itself";
+            yield return (at, string.Create(CultureInfo.InvariantCulture, $"It's to dissolve in over {wants} ticks, and {why}, so it's {(plays[i] == 0 ? "a cut" : $"played over {plays[i]}")}. Make the dissolve shorter, or that shot longer."));
+        }
     }
 
     private static IEnumerable<(string, string)> PlaceProblems(ShotPlace place)
