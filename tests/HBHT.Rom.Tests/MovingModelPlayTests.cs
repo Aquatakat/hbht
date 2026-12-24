@@ -58,7 +58,8 @@ public sealed class MovingModelPlayTests : IDisposable
               { "type": "npc", "index": "folk:lying", "position": [{{X - 4}}, {{Y}}, {{Z}}], "radius": 4, "entity": "folk:entity/wat", "pose": { "request": "aidyn:request/9" }, "home": "aidyn:mapobject/0/I08/folk:c", "flags": "Walks", "script": "folk:script/wat" },
               { "type": "wanderNode", "index": "folk:c", "position": [{{X - 4}}, {{Y}}, {{Z}}], "wanderRadius": 1, "wait": 240, "flags": "Move", "next": ["aidyn:mapobject/0/I08/folk:c"] } ] }
             """);
-        var beetle = fixture.Data.Set.GetJson(TestBattles.Rat)!;
+        // A copy, as the import is every test's.
+        var beetle = fixture.Data.Set.GetJson(TestBattles.Rat)!.DeepClone();
         beetle["id"] = Beetle.ToString();
         beetle["body"]!["actor"] = Creature.ToString();
         File.WriteAllText(Path.Combine(folk, "records", "beetle.json"), beetle.ToJsonString());
