@@ -778,16 +778,7 @@ public static class MovingModel
                 if (own.Length > 0)
                     place = Mean(own);
             }
-            var (up, front) = locator switch
-            {
-                ModelWords.Hand => (new Vector3(0, 0.26f, 0.97f), new Vector3(0, -0.97f, 0.26f)),
-                ModelWords.BowHand => (new Vector3(0, 0.71f, 0.71f), new Vector3(0, -0.71f, 0.71f)),
-                ModelWords.ShieldArm => (new Vector3(0, 0.97f, 0.26f), new Vector3(1, 0, 0)),
-                _ => (Vector3.UnitY, Vector3.UnitZ),
-            };
-            (up, front) = (Vector3.Normalize(up), Vector3.Normalize(front));
-            var side = Vector3.Cross(up, front);
-            var held = new Matrix4x4(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, front.X, front.Y, front.Z, 0, place.X, place.Y, place.Z, 1) * back;
+            var held = SceneHands.Standing(locator) * Matrix4x4.CreateTranslation(place) * back;
             return Matrix4x4.Decompose(held, out var scale, out var turn, out var at) ? new GltfPose(at, turn, scale) : GltfPose.None with { Scale = Vector3.One / size };
         }
 

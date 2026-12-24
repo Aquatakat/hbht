@@ -31,7 +31,7 @@ public partial class WandererView : BodyView
     public override void Sync()
     {
         base.Sync();
-        Hold(Wanderer?.Held is { } scene ? [new HeldModel(scene, 0)] : []);
+        Hold(Wanderer?.Held is { } scene ? [InHand(scene)] : []);
     }
 
     /// <summary>

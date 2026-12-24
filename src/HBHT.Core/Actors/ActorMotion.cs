@@ -227,6 +227,14 @@ public sealed class ActorMotion : IActorMotion
         return _skeleton.Locator(locator, _actor.StateAt(state)!.Animation, clock - 1, _heldRoot, _clips.Pivot);
     }
 
+    /// <summary>Where a hand is that isn't one of its scene's locators (<see cref="SceneHands"/>), as <see cref="Locator"/> has one that is.</summary>
+    public Matrix4x4? At(HandPlace hand)
+    {
+        if (_skeleton?.Find(SceneNames.Transform(hand.Transform)) is not (>= 0 and var node))
+            return null;
+        return hand.Matrix * (_posed is var (state, clock) ? _skeleton.At(node, _actor.StateAt(state)!.Animation, clock - 1, _heldRoot, _clips.Pivot) : _skeleton.At(node, null, 0));
+    }
+
     /// <summary>Whether its scene has locator <paramref name="locator"/>.</summary>
     public bool HasLocator(int locator) => _skeleton?.HasLocator(locator) == true;
 

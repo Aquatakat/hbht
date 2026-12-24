@@ -33,7 +33,16 @@ public abstract partial class BodyView : Node3D
     private readonly Models? _models;
 
     /// <summary>What it holds in each attachment slot, the model drawn for it, and its billboards' facing nodes (body <c>+0x730</c>).</summary>
-    private readonly (HeldModel Held, Level Level, List<Node3D> Facings)?[] _held = new (HeldModel, Level, List<Node3D>)?[3];
+    private readonly (HeldModel Held, Level Level, List<Node3D> Facings, Sway? Hangs)?[] _held = new (HeldModel, Level, List<Node3D>, Sway?)?[3];
+
+    /// <summary>The nodes made for the hands its scene doesn't mark.</summary>
+    private readonly Dictionary<HandPlace, Node3D> _hands = [];
+
+    private readonly PluginSet? _plugins;
+    private readonly ActorRecord? _actor;
+
+    /// <summary>Its right hand, where that isn't its scene's locator 0, once something's been put in it.</summary>
+    private (HandPlace? Place, bool Known) _right;
 
     /// <summary>The meshes of its actor and of what it holds, made again as what it holds changes.</summary>
     private GeometryInstance3D[]? _meshes;
@@ -57,8 +66,10 @@ public abstract partial class BodyView : Node3D
         Body = body;
         Name = name;
         _models = models;
+        _plugins = plugins;
         if (plugins.TryGet<ActorRecord>(look.Actor) is { } actor)
         {
+            _actor = actor;
             if (owned is not null)
             {
                 if (models.InstantiateActor(actor, motion: owned, recorded: true) is var (ownedNode, follower))
@@ -307,12 +318,21 @@ public abstract partial class BodyView : Node3D
     protected IReadOnlyList<GeometryInstance3D> Meshes =>
         _meshes ??= _model is null ? [] : [.. _model.Meshes, .. _held.Where(h => h is not null).SelectMany(h => h!.Value.Level.Meshes)];
 
+    /// <summary>A model in its right hand, as a script or an errand puts one there: at its scene's locator 0, or where its record says the hand is or it's found (<see cref="SceneHands.For"/>).</summary>
+    protected HeldModel InHand(RecordId scene)
+    {
+        if (!_right.Known)
+            _right = (_actor is { } actor ? SceneHands.For(actor, _models!.Glb(actor.Scene)?.Joints, SceneHands.Right) : null, true);
+        return new HeldModel(scene, SceneHands.Right, Place: _right.Place);
+    }
+
     /// <summary>
     /// Puts in its actor's hands what it holds, slot by slot (<c>RenderPlayers</c>, <c>0x80013DCC</c>): each model on its locator's
     /// attachment node, turned by the locator model's rotation and moved and scaled with the transform it's on as the animation
     /// poses it, lit and faded as the body. A locator the actor doesn't have draws nothing, as the original's
     /// <c>Scene.HasLocator</c> skips it. Each held scene has its own copy of its scrolling textures, which <see cref="ScrollHeld"/>
-    /// moves on, and its billboards, which <see cref="FaceHeld"/> turns to the camera, as the Troubadour's notes need. Call after each tick.
+    /// moves on, and its billboards, which <see cref="FaceHeld"/> turns to the camera, as the Troubadour's notes need. A model that hangs
+    /// (<see cref="HangingItems"/>, the port's own) goes with the hand and stays upright, facing as the body does. Call after each tick.
     /// </summary>
     protected void Hold(IReadOnlyList<HeldModel?> held)
     {
@@ -325,19 +345,25 @@ public abstract partial class BodyView : Node3D
                     old.Level.Node.QueueFree();
                 _held[slot] = null;
                 _meshes = null;
-                if (want is { } h && Attachment(h.Locator) is { } parent && _models!.Instantiate(h.Scene) is { } item)
+                if (want is { } h && (h.Place is { } place ? HandNode(place) : Attachment(h.Locator)) is { } parent && _models!.Instantiate(h.Scene) is { } item)
                 {
                     N64Material.SetLighting(item, N64Material.Lighting.Body);
                     ShadowView.MarkBody(item);
                     parent.AddChild(item);
                     var level = new Level(item, _models.Scrolls.Attach(h.Scene, item));
                     level.Show(_model!.Alpha);
-                    _held[slot] = (h, level, Billboards.Facings(item));
+                    _held[slot] = (h, level, Billboards.Facings(item), HangingItems.Hangs(_plugins!, h.Scene) ? new Sway() : null);
                 }
             }
             // Only the Troubadour's notes are raised, in the world's Y, after they're placed on their locator.
-            if (_held[slot] is ({ Raise: not 0 } raised, var shown, _) && shown.Node.IsInsideTree() && shown.Node.GetParent() is Node3D on)
+            if (_held[slot] is ({ Raise: not 0 } raised, var shown, _, _) && shown.Node.IsInsideTree() && shown.Node.GetParent() is Node3D on)
                 shown.Node.GlobalPosition = on.GlobalPosition + new Vector3(0, raised.Raise, 0);
+            if (_held[slot] is (_, var hung, _, { } sway) && hung.Node.IsInsideTree() && hung.Node.GetParent() is Node3D hand)
+            {
+                hung.Node.TopLevel = true;
+                var at = hand.GlobalPosition;
+                hung.Node.GlobalTransform = new Transform3D(new Basis(sway.Step(at.ToNumerics()).ToGodot()) * _turn!.GlobalBasis, at);
+            }
         }
     }
 
@@ -390,6 +416,18 @@ public abstract partial class BodyView : Node3D
         return Own(SceneNames.Attachment(locator)) ?? Own(SceneNames.Locator(locator));
 
         Node3D? Own(string name) => nodes.FirstOrDefault(n => n.Name == name && LocatorsAbove(n, model) <= 1);
+    }
+
+    /// <summary>A node for a hand its scene has no locator for, made once and gone with the scene.</summary>
+    private Node3D? HandNode(HandPlace place)
+    {
+        if (_hands.TryGetValue(place, out var made))
+            return made;
+        if (Model is not { } model || Nodes.FindAll<Node3D>(model).FirstOrDefault(n => n.Name == SceneNames.Transform(place.Transform) && LocatorsAbove(n, model) == 0) is not { } joint)
+            return null;
+        var node = new Node3D { Position = place.Position.ToGodot(), Quaternion = place.Rotation.ToGodot(), Scale = place.Scale.ToGodot() };
+        joint.AddChild(node);
+        return _hands[place] = node;
     }
 
     /// <summary>How many locators <paramref name="node"/> is or is under, up to <paramref name="root"/>: more than one is in a scene hung from another.</summary>

@@ -11,6 +11,7 @@ public class SceneAsset : IDisposable
     private readonly Dictionary<int, ActorClips> _clips = [];
     private SceneSkeleton? _skeleton;
     private DrivenNodes? _driven;
+    private SceneJoints? _joints;
 
     protected SceneAsset(byte[] glb)
     {
@@ -72,6 +73,16 @@ public class SceneAsset : IDisposable
         {
             lock (_clips)
                 return _skeleton ??= SceneSkeleton.Read(Reader);
+        }
+    }
+
+    /// <summary>The scene's transforms as joints, with its hands, read once.</summary>
+    public SceneJoints Joints
+    {
+        get
+        {
+            lock (_clips)
+                return _joints ??= SceneJoints.Read(Reader);
         }
     }
 

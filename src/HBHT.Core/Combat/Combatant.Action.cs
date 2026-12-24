@@ -1,6 +1,7 @@
 using HBHT.Core.Characters;
 using System.Numerics;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Combat;
@@ -32,7 +33,8 @@ public enum CombatAction : byte
 /// <param name="Scene">The scene drawn.</param>
 /// <param name="Locator">The locator of the body's actor it's drawn at; none on the actor draws nothing.</param>
 /// <param name="Raise">How far it's raised in the world's Y after it's placed: the Troubadour's notes' (<see cref="CombatVisuals.NotesRaise"/>, 1.0's 1).</param>
-public readonly record struct HeldModel(RecordId Scene, int Locator, float Raise = 0);
+/// <param name="Place">Where it's held in place of the locator, for a hand the actor's record says or a mod's body whose model marks none (<see cref="SceneHands"/>).</param>
+public readonly record struct HeldModel(RecordId Scene, int Locator, float Raise = 0, HandPlace? Place = null);
 
 public sealed partial class Combatant
 {
@@ -88,9 +90,9 @@ public sealed partial class Combatant
             }
         }
         if (arm is { } a)
-            _held[ArmSlot] = new HeldModel(a, armLocator);
+            _held[ArmSlot] = new HeldModel(a, armLocator, Place: PlaceOf(armLocator));
         if (hand is { } h && !Look.WeaponsModelled)
-            _held[HandSlot] = new HeldModel(h, handLocator);
+            _held[HandSlot] = new HeldModel(h, handLocator, Place: PlaceOf(handLocator));
         HandLocator = handLocator;
     }
 
@@ -109,6 +111,14 @@ public sealed partial class Combatant
 
     /// <summary>The locator the hand's slot holds at (<c>+0x88</c>), which an arrow, flask or thrown weapon leaves from.</summary>
     public int HandLocator { get; private set; }
+
+    /// <summary>The hands it holds things in where those aren't its scene's locators, right and left (<see cref="SceneHands.For"/>): none in the base game.</summary>
+    internal (HandPlace? Right, HandPlace? Left) Places { get; init; }
+
+    private HandPlace? PlaceOf(int locator) => locator switch { SceneHands.Right => Places.Right, SceneHands.Left => Places.Left, _ => null };
+
+    /// <summary>Where the hand's slot is held (<see cref="HandLocator"/>), as <see cref="LocatorAt"/>. Null for a body with no such hand.</summary>
+    public Matrix4x4? HandAt => PlaceOf(HandLocator) is { } place ? Actor?.At(place) is { } local ? local * BodyTransform : null : LocatorAt(HandLocator);
 
     /// <summary>
     /// Its actor's animations, which the battle steps its body by and the views pose its scene where they stand, or null for a body the

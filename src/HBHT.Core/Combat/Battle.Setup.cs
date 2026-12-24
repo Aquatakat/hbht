@@ -4,6 +4,7 @@ using HBHT.Core.Movement;
 using HBHT.Core.Physics;
 using HBHT.Core.Rng;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Combat;
@@ -381,6 +382,7 @@ public sealed partial class Battle
             Footprint = footprint,
             Party = party,
             Sounds = sheet.Record.Sounds,
+            Places = PlacesOf(sheet.Entity, look),
         };
         Grid.Occupy((int)cell.X, (int)cell.Y, footprint);
         combatant.SetDefaultAction(_rules, AllowsMelee);
@@ -399,6 +401,18 @@ public sealed partial class Battle
         combatant.OnField = true;
         Cue(new CombatantJoined(combatant));
         return combatant;
+    }
+
+    /// <summary>
+    /// The hands someone has beyond their model's locators: what their actor's record says, and for a mod's own entity, where they're found. One of the base game's whose model marks none fights as 1.0 draws them, which
+    /// is Zaratas with his sabre unseen.
+    /// </summary>
+    private (HandPlace?, HandPlace?) PlacesOf(RecordId entity, EntityBody look)
+    {
+        var finds = entity.Namespace != RecordId.BaseNamespace;
+        if (Game.Plugins.TryGet<ActorRecord>(look.Actor) is not { } actor || !finds && actor.Hands is null || Actors.ActorScenes.Of(Game.Plugins).Get(actor.Scene)?.Joints is not { } joints)
+            return default;
+        return (SceneHands.For(actor, joints, SceneHands.Right, finds), SceneHands.For(actor, joints, SceneHands.Left, finds));
     }
 
     /// <summary>How many cells across a body stands on: twice its scaled radius, rounded half away from zero, at least 1.</summary>

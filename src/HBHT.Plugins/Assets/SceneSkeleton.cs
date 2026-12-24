@@ -106,11 +106,15 @@ public sealed class SceneSkeleton
     /// <param name="pivot">The root transform's pivot (<see cref="SceneExtras.Pivots"/>).</param>
     public Matrix4x4? Locator(int locator, RecordId? animation, int key, int heldRoot = -1, Vector3 pivot = default)
     {
-        if (!HasLocator(locator))
-            return null;
+        return HasLocator(locator) ? At(_locators[locator], animation, key, heldRoot, pivot) : null;
+    }
+
+    /// <summary>Where a node is in the scene's space (<see cref="Find"/>), posed as <see cref="Locator"/> has it.</summary>
+    public Matrix4x4 At(int node, RecordId? animation, int key, int heldRoot = -1, Vector3 pivot = default)
+    {
         var driven = animation is { } a ? _animations.GetValueOrDefault(a) : null;
         var world = Matrix4x4.Identity;
-        for (var i = _locators[locator]; i >= 0; i = _nodes[i].Parent)
+        for (var i = node; i >= 0; i = _nodes[i].Parent)
         {
             var n = _nodes[i];
             var (t, r, s) = (n.Translation, n.Rotation, n.Scale);
