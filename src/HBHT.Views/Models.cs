@@ -126,7 +126,16 @@ public sealed class Models : IDisposable
                 n.Owner = node;
         }
         var packed = new PackedScene();
-        var error = packed.Pack(node);
+        Error error;
+        EnterPacking();
+        try
+        {
+            error = packed.Pack(node);
+        }
+        finally
+        {
+            Monitor.Exit(Packing);
+        }
         var name = node.Name;
         node.Free();
         if (error == Error.Ok)
@@ -134,6 +143,23 @@ public sealed class Models : IDisposable
         GD.PushWarning($"Godot couldn't pack {name}: {error}.");
         return null;
     }
+
+    /// <summary>
+    /// Waits for no other thread to be packing. Godot crashes where two pack at once, as a cinematic's shots do that are made ready beside one another or beside the chunks read ahead. The main thread answers the
+    /// renderer meanwhile, which the thread that's packing may be waiting on.
+    /// </summary>
+    private static void EnterPacking()
+    {
+        if (OS.GetThreadCallerId() != OS.GetMainThreadId())
+        {
+            Monitor.Enter(Packing);
+            return;
+        }
+        while (!Monitor.TryEnter(Packing))
+            RenderingServer.ForceSync();
+    }
+
+    private static readonly object Packing = new();
 
     /// <summary>A scene's packed nodes, once whichever thread parses them has.</summary>
     private sealed class Template

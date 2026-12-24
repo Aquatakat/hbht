@@ -68,7 +68,11 @@ public sealed class ComposedShots(Func<PluginSet> now, Models models, bool isSmo
             // Some of what makes it waits for the renderer, which answers on this thread.
             RenderingServer.ForceSync();
         }
-        return making.GetAwaiter().GetResult() is { } world ? new ComposedView(now(), world, isSmoothed) : null;
+        if (making.GetAwaiter().GetResult() is { } world)
+            return new ComposedView(now(), world, isSmoothed);
+        // It isn't tried again till what it's made from has changed.
+        _making[shot] = making;
+        return null;
     }
 
     /// <summary>Lets go of what was asked for and not taken, now or as soon as it's made.</summary>

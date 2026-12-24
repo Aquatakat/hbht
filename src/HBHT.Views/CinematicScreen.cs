@@ -18,9 +18,14 @@ public partial class CinematicScreen : Control
     private readonly CinematicView _view;
     private readonly Control _picture;
     private readonly ComposedShots _shots;
+    private readonly Models _models;
+    // The baked shots' scenes it has had parsed ahead.
+    private readonly HashSet<RecordId> _warmed = [];
     private readonly Dictionary<RecordId, ComposedView> _ready = [];
     private ComposedView? _composed;
     private RecordId? _composedOf;
+    // Whether the one that's on was made from what has since changed.
+    private bool _isStale;
     // How many composed shots it keeps, hidden, once they've been shown.
     private readonly int _keeps;
     private readonly UiScreen _screen = new();
@@ -40,6 +45,7 @@ public partial class CinematicScreen : Control
     {
         Name = "Screen";
         var plugins = now();
+        _models = models;
         _keeps = isSmoothed ? 0 : 4;
         MouseFilter = MouseFilterEnum.Ignore;
         var backdrop = new ColorRect { Name = "Backdrop", Color = Colors.Black, MouseFilter = MouseFilterEnum.Ignore };
@@ -102,19 +108,22 @@ public partial class CinematicScreen : Control
                 _view.Show(shot);
         }
         old?.Visible = false;
-        if (old is not null && (shot is null || _ready.Count >= _keeps || !_ready.TryAdd(oldOf!.Value, old)))
+        var isStale = _isStale || oldOf == _composedOf;
+        _isStale = false;
+        if (old is not null && (shot is null || isStale || _ready.Count >= _keeps || !_ready.TryAdd(oldOf!.Value, old)))
             old.QueueFree();
         if (shot is null)
             Forget();
     }
 
-    /// <summary>Lets go of every composed shot but the one that's on, as when what they're made from has changed.</summary>
+    /// <summary>Lets go of every composed shot but the one that's on, which is let go of once another is, as when what they're made from has changed.</summary>
     public void Forget()
     {
         foreach (var view in _ready.Values)
             view.QueueFree();
         _ready.Clear();
         _shots.Clear();
+        _isStale = _composed is not null;
     }
 
     /// <summary>Whether a composed shot can be shown at once.</summary>
@@ -132,9 +141,11 @@ public partial class CinematicScreen : Control
             DrawAhead(cinematic.Shots[shot + 1]);
     }
 
-    /// <summary>Starts making a composed shot, which is to come, on another thread.</summary>
+    /// <summary>Starts making a composed shot, which is to come, on another thread, or a baked one's scene.</summary>
     private void Prepare(CinematicShot shot)
     {
+        if (shot.Scene is { } scene && _warmed.Add(scene))
+            Task.Run(() => _models.Warm(scene));
         if (shot.Shot is { } its && !_ready.ContainsKey(its) && !(_keeps > 0 && _composedOf == its))
             _shots.Prepare(its);
     }
