@@ -109,9 +109,11 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
     {
         var shots = Shots(record);
         var moved = Shot(shots, shot);
-        shots.RemoveAt(shot);
+        // Which shots its music was heard over, and what that was: it stays one of them while it's beside one.
+        var (with, heard) = (Run(shots, shot), Heard(shots, shot));
+        TakeOut(shots, shot);
         var to = Math.Clamp(before > shot ? before - 1 : before, 0, shots.Count);
-        shots.Insert(to, moved);
+        PutIn(shots, to, moved, to > 0 && with.Contains(shots[to - 1]!), heard);
         return to;
     }
 
@@ -120,19 +122,22 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
 
     public void RemoveShot(int shot) => Edit($"Take shot {shot + 1} out of {Name}", r =>
     {
-        _ = Shot(Shots(r), shot);
-        Shots(r).RemoveAt(shot);
+        TakeOut(Shots(r), shot);
     });
 
-    /// <summary>Puts in a shot that some cinematic has: its scene and animation, with its length, its music and how far its camera sees. What it says there and its fades are that cinematic's own.</summary>
+    /// <summary>
+    /// Puts in a shot that some cinematic has: its scene and animation, with its length, how far its camera sees and what's heard over it there, unless music goes on where it's put. What it says there and its
+    /// fades are that cinematic's own.
+    /// </summary>
     /// <returns>Where it is.</returns>
     public int AddShot(int before, CinematicSource source)
     {
         var json = session.Plugins.GetJson(source.Cinematic)?["shots"]?[source.Shot]?.DeepClone() as JsonObject ?? throw new ModEditException($"There's no {source.Name}.");
+        SetMusic(json, Heard((JsonArray)session.Plugins.GetJson(source.Cinematic)!["shots"]!, source.Shot));
         json.Remove("captions");
         json.Remove("fades");
         var at = 0;
-        Edit($"Add {source.Name}, to {Name}", r => Shots(r).Insert(at = Math.Clamp(before, 0, Shots(r).Count), json));
+        Edit($"Add {source.Name}, to {Name}", r => PutIn(Shots(r), at = Math.Clamp(before, 0, Shots(r).Count), json));
         return at;
     }
 
@@ -140,8 +145,91 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
     /// <returns>Where the copy is.</returns>
     public int CopyShot(int shot)
     {
-        Edit($"Copy shot {shot + 1} of {Name}", r => Shots(r).Insert(shot + 1, Shot(Shots(r), shot).DeepClone()));
+        Edit($"Copy shot {shot + 1} of {Name}", r => PutIn(Shots(r), shot + 1, (JsonObject)Shot(Shots(r), shot).DeepClone()));
         return shot + 1;
+    }
+
+    // ---- Music -------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Has a shot start a piece of music, or with null, have none.</summary>
+    public void SetMusic(int shot, RecordId? sequence)
+    {
+        var what = sequence is { } piece ? $"Have {RecordNames.Of(session.Catalog, piece)} play from shot {shot + 1} of {Name}" : $"Have no music in shot {shot + 1} of {Name}";
+        if (Read(Json) is { } record && shot >= 0 && shot < record.Shots.Count && record.Shots[shot] is { MusicGoesOn: false } its && its.Music == sequence)
+            return;
+        Edit(what, r => SetMusic(Shot(Shots(r), shot), sequence?.ToString()));
+    }
+
+    /// <summary>Has the music of the shot before go on into a shot, or not, when that starts the same piece over.</summary>
+    public void SetGoesOn(int shot, bool goesOn)
+    {
+        if (goesOn && shot == 0)
+            throw new ModEditException("The first shot has none before it whose music could go on.");
+        Edit(goesOn ? $"Have the music go on into shot {shot + 1} of {Name}" : $"Have shot {shot + 1} of {Name} start its music", r =>
+        {
+            var its = Shot(Shots(r), shot);
+            if (goesOn)
+                GoOn(its);
+            else
+                SetMusic(its, Heard(Shots(r), shot));
+        });
+    }
+
+    private static bool GoesOn(JsonNode? shot) => shot is JsonObject { } its && its["music"] is null && its["musicGoesOn"] is JsonValue value && value.TryGetValue(out bool on) && on;
+
+    private static void GoOn(JsonObject shot)
+    {
+        shot.Remove("music");
+        shot["musicGoesOn"] = true;
+    }
+
+    private static void SetMusic(JsonObject shot, string? sequence)
+    {
+        shot.Remove("musicGoesOn");
+        if (sequence is null)
+            shot.Remove("music");
+        else
+            shot["music"] = sequence;
+    }
+
+    /// <summary>What's heard over a shot, its own or what goes on into it, or null for nothing.</summary>
+    private static string? Heard(JsonArray shots, int shot)
+    {
+        while (shot > 0 && GoesOn(shots[shot]))
+            shot--;
+        return (string?)shots[shot]?["music"];
+    }
+
+    /// <summary>The shots that one piece plays through, this one among them.</summary>
+    private static HashSet<JsonNode> Run(JsonArray shots, int shot)
+    {
+        var run = new HashSet<JsonNode>(ReferenceEqualityComparer.Instance) { shots[shot]! };
+        for (var i = shot; i > 0 && GoesOn(shots[i]); i--)
+            run.Add(shots[i - 1]!);
+        for (var i = shot + 1; i < shots.Count && GoesOn(shots[i]); i++)
+            run.Add(shots[i]!);
+        return run;
+    }
+
+    /// <summary>Takes out a shot. Where the music it starts goes on into the next, that starts it.</summary>
+    private static void TakeOut(JsonArray shots, int shot)
+    {
+        var its = Shot(shots, shot);
+        if (!GoesOn(its) && shot + 1 < shots.Count && GoesOn(shots[shot + 1]))
+            SetMusic((JsonObject)shots[shot + 1]!, (string?)its["music"]);
+        shots.RemoveAt(shot);
+    }
+
+    /// <summary>Puts in a shot. Among those that one piece plays through it's another of them; at the start it has nothing to go on from, so it starts what was heard over it.</summary>
+    /// <param name="isOfRun">Whether it was one of those that the shot before plays its music with.</param>
+    /// <param name="heard">What was heard over it.</param>
+    private static void PutIn(JsonArray shots, int at, JsonObject shot, bool isOfRun = false, string? heard = null)
+    {
+        if (at > 0 && (isOfRun || at < shots.Count && GoesOn(shots[at])))
+            GoOn(shot);
+        else if (at == 0 && GoesOn(shot))
+            SetMusic(shot, heard);
+        shots.Insert(at, shot);
     }
 
     // ---- Captions and fades ------------------------------------------------------------------------------------------------------

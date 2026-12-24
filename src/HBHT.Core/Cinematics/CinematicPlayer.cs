@@ -1,4 +1,5 @@
 using HBHT.Core.Scripts;
+using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Cinematics;
@@ -76,6 +77,15 @@ public sealed class CinematicPlayer
     /// <summary>The shot's scene's time, from 1, which its animation is posed at.</summary>
     public int Time { get; private set; }
 
+    /// <summary>
+    /// The sequence that sounds as this tick leaves it, or null for silence: the shot's own, or the one before's where the shot goes on
+    /// with it (<see cref="CinematicShot.MusicGoesOn"/>), which plays on through the undrawn tick between them.
+    /// </summary>
+    public RecordId? Music { get; private set; }
+
+    /// <summary>Whether <see cref="Music"/> starts from its beginning on this tick, though the same sequence may have been playing.</summary>
+    public bool MusicStarted { get; private set; }
+
     /// <summary>The caption the last picture showed, with the leader's name in it, or null.</summary>
     public string? Caption { get; private set; }
 
@@ -112,7 +122,7 @@ public sealed class CinematicPlayer
     /// <summary>One 60 Hz tick.</summary>
     public void Step()
     {
-        ShotStarted = Drew = false;
+        ShotStarted = Drew = MusicStarted = false;
         switch (_state)
         {
             case State.Playing:
@@ -127,13 +137,17 @@ public sealed class CinematicPlayer
                         Draw(shot);
                     else
                     {
+                        // Cinematic.FreeShot (0x80053ad8) frees its music with it; the port keeps what the next goes on with.
                         Shot = null;
                         _startPending = true;
+                        if (!CinematicMusic.GoesOnInto(_cinematic.Shots, _next))
+                            StopMusic();
                     }
                 }
                 break;
             case State.Stopping:
                 Shot = null;
+                StopMusic();
                 _state = State.Ending;
                 break;
             case State.Ending:
@@ -150,6 +164,11 @@ public sealed class CinematicPlayer
             _state = State.Stopping;
             return;
         }
+        if (!CinematicMusic.GoesOnInto(_cinematic.Shots, _next))
+        {
+            Music = _cinematic.Shots[_next].Music;
+            MusicStarted = Music is not null;
+        }
         Shot = _cinematic.Shots[_next++];
         ShotStarted = true;
         Time = 1;
@@ -159,6 +178,12 @@ public sealed class CinematicPlayer
         _fadeClock = 0;
         _fadeShot = Shot;
         _fadeNext = 0;
+    }
+
+    private void StopMusic()
+    {
+        Music = null;
+        MusicStarted = false;
     }
 
     private void Draw(CinematicShot shot)

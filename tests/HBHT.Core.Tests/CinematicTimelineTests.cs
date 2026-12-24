@@ -343,6 +343,107 @@ public sealed class CinematicTimelineTests : IDisposable
         Assert.Equal(new CinematicCaption(30, 150, "Hello."), record.Shots[0].Captions.Single());
     }
 
+    /// <summary>The numbers of the music that's heard over each shot, with + for what goes on from the shot before.</summary>
+    private static string Heard(ModSession s)
+    {
+        var record = Read(s, Old);
+        Assert.DoesNotContain(s.CheckRest().Report.All, p => p.Message.Contains("music", StringComparison.Ordinal));
+        return string.Join(' ', record.Shots.Select((x, i) => $"{(x.MusicGoesOn ? "+" : "")}{CinematicMusic.At(record, i, 2).Sequence?.Key[^1..] ?? "-"}"));
+    }
+
+    [Fact]
+    public void MusicIsHadGoOnStartAndStop()
+    {
+        var s = Session();
+        var edits = new CinematicEdits(s, Old);
+
+        Assert.Equal("1 2 3", Heard(s));
+        IsOneStep(s, () => edits.SetGoesOn(1, true));
+        IsOneStep(s, () => edits.SetGoesOn(2, true));
+        Assert.Equal("1 +1 +1", Heard(s));
+        // It's one piece from the first tick to the last picture.
+        Assert.Equal([new CinematicPiece(RecordId.Parse("aidyn:sequence/0x0001"), 0, 0, 396)], Timeline(s).Music);
+        IsOneStep(s, () => edits.SetGoesOn(1, false));
+        Assert.Equal("1 1 +1", Heard(s));
+        Assert.Equal([0, 99], Timeline(s).Music.Select(m => m.First));
+        IsOneStep(s, () => edits.SetMusic(1, RecordId.Parse("aidyn:sequence/0x0002")));
+        IsOneStep(s, () => edits.SetMusic(0, null));
+        Assert.Equal("- 2 +2", Heard(s));
+        Assert.Throws<ModEditException>(() => edits.SetGoesOn(0, true));
+    }
+
+    [Fact]
+    public void ShotsKeepWhatsHeardOverThem()
+    {
+        var s = Session();
+        var edits = new CinematicEdits(s, Old);
+        edits.SetGoesOn(1, true);
+
+        // The one that starts it is moved after the other, and then away from it.
+        edits.MoveShot(0, 2);
+        Assert.Equal("1 +1 3", Heard(s));
+        edits.MoveShot(1, 3);
+        Assert.Equal("1 3 +3", Heard(s));
+        s.Undo();
+        // The one that goes on comes first, and what's left has its own.
+        edits.MoveShot(1, 0);
+        Assert.Equal("1 1 3", Heard(s));
+        s.Undo();
+        edits.RemoveShot(0);
+        Assert.Equal("1 3", Heard(s));
+        s.Undo();
+        // What's put between them is one of them, and what's put before isn't.
+        edits.MoveShot(2, 1);
+        Assert.Equal("1 +1 +1", Heard(s));
+        s.Undo();
+        edits.AddShot(1, CinematicEdits.Sources(s.Catalog)[2]);
+        Assert.Equal("1 +1 +1 3", Heard(s));
+        edits.CopyShot(0);
+        Assert.Equal("1 +1 +1 +1 3", Heard(s));
+        edits.AddShot(0, CinematicEdits.Sources(s.Catalog)[1]);
+        Assert.Equal("1 1 +1 +1 +1 3", Heard(s));
+    }
+
+    [Fact]
+    public void ACutIsWhereMusicCanGoOn()
+    {
+        var s = Session();
+        new CinematicEdits(s, Old).SetGoesOn(1, true);
+        var lanes = Lanes(Timeline(s));
+        var y = lanes.TopOf(CinematicLane.Music) + 5;
+
+        Assert.Equal([new CinematicCut(1, 99, true), new CinematicCut(2, 298, false)], lanes.Cuts());
+        Assert.Equal(1, lanes.CutAt(lanes.X(99) + 3, y)!.Value.Shot);
+        Assert.Null(lanes.CutAt(lanes.X(99) + 3, y - CinematicLanes.MusicHigh));
+        Assert.Null(lanes.CutAt(lanes.X(200), y));
+        Assert.Equal(new CinematicPick(CinematicLane.Music, 0), lanes.At(lanes.X(200), y).Bar!.Value.Pick);
+        new CinematicEdits(s, Old).SetMusic(0, null);
+        // Going on from nothing is there to be taken off, and there's nothing to go on after it.
+        Assert.Equal([new CinematicCut(1, 99, true)], Lanes(Timeline(s)).Cuts());
+    }
+
+    [Fact]
+    public void WhatsHeardOnATickIsWhatThePlayerPlays()
+    {
+        var s = Session();
+        new CinematicEdits(s, Old).SetGoesOn(1, true);
+        HearsWhatThePlayerPlays(Timeline(s));
+    }
+
+    private static void HearsWhatThePlayerPlays(CinematicTimeline t)
+    {
+        var (player, began) = (new CinematicPlayer(t.Cinematic, "Brian"), 0);
+        for (var tick = 0; tick < t.Length; tick++)
+        {
+            player.Step();
+            if (player.MusicStarted)
+                began = tick;
+            Assert.Equal(new CinematicMusic(player.Music, player.Music is null ? 0 : tick - began), t.MusicAt(tick));
+            var piece = t.Music.Where(m => tick >= m.First && tick < m.End).ToList();
+            Assert.Equal(player.Music, piece.Count == 0 ? null : piece.Single().Sequence);
+        }
+    }
+
     [Fact]
     public void CaptionsAndFadesStayInTheOrderTheGameReadsThemIn()
     {

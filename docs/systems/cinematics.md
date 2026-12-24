@@ -2,7 +2,7 @@
 
 How the port plays the four pre-animated cinematics, and the System tab's Theater, which plays them again. Addresses are 1.0's: `Cinematic.Load` `0x80053880`, `Cinematic.Tick` `0x80053934`, `Cinematic.StartShot` `0x80053e4c`, `Cinematic.EndCase` `0x80053c20`, the captions in `cinematictext.cpp` (`0x800545d0`–`0x80054ca0`), the box `TextBand` (`0x80055800`), and the menu in `theatermenu.cpp` (`Theatre.Build` `0x80044444`). The symbol map has the rest. The tables themselves are in [hardcoded-content](../formats/code-tables.md#scripts-and-cinematics).
 
-`CinematicPlayer` (`HBHT.Core.Cinematics`) is one playing, which the session steps a tick at a time and ends itself (`GameSession.Cinematic`, its `EndCinematic` transition going out before what follows); `CinematicLayer` and `CinematicView` draw what each tick left in the runtime and play each shot's music; and `TheatreMenu` is the page.
+`CinematicPlayer` (`HBHT.Core.Cinematics`) is one playing, which the session steps a tick at a time and ends itself (`GameSession.Cinematic`, its `EndCinematic` transition going out before what follows); `CinematicLayer` and `CinematicView` draw what each tick left in the runtime and play the music it says; and `TheatreMenu` is the page.
 
 ## The records
 
@@ -17,6 +17,16 @@ The original runs a cinematic as game mode 0xE, stepped by the frame's ticks, un
 - **The end:** after the last shot, two more undrawn ticks pass before `EndCase`.
 - **B or Start**, newly pressed, skip the rest of it, from its first tick (`Cinematic.ReadInput`, `0x80053d18`); nothing else is taken. The press frees the shot at once, and the end comes the tick after. In the port B skips so (`CinematicPlayer.Skip`), and Start brings up [the short pause](pause-menu.md#the-short-pause) with Skip, Options and Quit Game, its cursor on Skip, so Start then A still skips. While it's up the cinematic holds its shot and time, and its music holds with it (`GameAudio.Hold`), so it resumes in step; closing it goes on from there.
 - **The music** is the shot's sequence, looped and centred, at the louder of the sound and music volumes as they are when it starts, each × `255.0f` and truncated (`0x80053f48`), with the pan the literal 0x80 (`0x80053ed4`), the engine's centre. Each shot stops its own, so nothing plays across shots or after the end.
+
+### Music across cuts
+
+**The port's own,** for mods that recut shots: one piece can play on over several. The original always starts a shot's music with it, and none of the base game's shots use this.
+
+- **A shot does one of three things:** with `music` it starts that from its beginning, even where the same sequence was playing; with `musicGoesOn` what the shot before was playing plays on, at the volume it started at; with neither it's silent. A chain of shots that go on carries one piece through them all, and going on from a silent shot is silence.
+- **The undrawn tick between shots** keeps the music only if the next shot goes on with it. A skip and the end stop it whatever comes next, and the short pause holds it as any.
+- **`musicGoesOn` on the first shot, or beside `music`,** is a problem (`RecordRules`). Played anyway, the first shot is silent and `music` wins.
+- **`CinematicPlayer` decides:** after each tick `Music` is what sounds and `MusicStarted` whether it starts then, and `CinematicLayer` only does as they say.
+- **`CinematicMusic.At(cinematic, shot, time)`** works the same out from the record, with the ticks it has been playing, each cut's undrawn tick among them: for starting midway (`--cinematic`, by `GameAudio.StartMidway`) and for scrubbing. Times are the scene's, as `CinematicPlayer.Time` has them, so a shot's first picture is 2, and one after its last picture, its length − 2, is the undrawn tick.
 
 ### Captions
 

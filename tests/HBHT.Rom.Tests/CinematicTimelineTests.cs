@@ -20,7 +20,7 @@ public sealed class CinematicTimelineTests(Na10Import fixture)
         {
             var timeline = new CinematicTimeline(cinematic, "Brian");
             var player = new CinematicPlayer(cinematic, "Brian");
-            var starts = new List<int>();
+            var (starts, began) = (new List<int>(), 0);
             for (var tick = 0; tick < timeline.Length; tick++)
             {
                 Assert.False(player.Ended);
@@ -32,6 +32,8 @@ public sealed class CinematicTimelineTests(Na10Import fixture)
                 // The picture, the caption and the fade are the last that were drawn, as they are here.
                 Assert.Equal((player.ShotIndex, player.Time, player.Caption, player.Fade), (now.Shot, now.Time, now.Caption, now.Fade));
                 Assert.Equal(starts.Count - 1, timeline.ShotAt(tick));
+                began = player.MusicStarted ? tick : began;
+                Assert.Equal(new CinematicMusic(player.Music, player.Music is null ? 0 : tick - began), timeline.MusicAt(tick));
             }
             Assert.True(player.Ended && timeline.IsWhole);
             Assert.Equal(starts, timeline.Shots.Select(s => s.First));

@@ -1,4 +1,5 @@
 using System.Globalization;
+using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Cinematics;
@@ -44,6 +45,10 @@ public enum CinematicFault
 /// <param name="By">What cuts it short, of the same kind, or null for the cinematic's end.</param>
 public readonly record struct CinematicMark(int Shot, int At, int From, int Full, int To, int First, int End, CinematicFault Fault, (int Shot, int At)? By = null);
 
+/// <summary>A piece of music on the clock, from the tick it starts on to the one it stops on, through however many shots go on with it.</summary>
+/// <param name="Shot">The shot that starts it.</param>
+public readonly record struct CinematicPiece(RecordId Sequence, int Shot, int First, int End);
+
 /// <summary>
 /// A cinematic on one clock, tick by tick from its first (docs/systems/editor.md#a-cinematics-timeline). It's the game's own <see cref="CinematicPlayer"/> played through once and written down, so what's at a
 /// tick here is what the game shows there, with what earlier shots leave over it and the ticks between shots that draw nothing. Playing one through takes a few milliseconds, so there's a new one for each change.
@@ -65,6 +70,7 @@ public sealed class CinematicTimeline
         var player = new CinematicPlayer(cinematic, leader);
         var moments = new List<CinematicMoment>(Math.Clamp(cinematic.Shots.Sum(s => (long)Math.Max(0, s.Length)), 0, Most) is var length ? (int)length + 16 : 16);
         var shots = new List<CinematicSpan>();
+        var pieces = new List<CinematicPiece>();
         var (captions, fades) = (new Dictionary<(int, int), Shown>(), new Dictionary<(int, int), Shown>());
         var (now, first, count, isIn) = (new CinematicMoment(-1, 1, false, null, null, default, null), 0, 0, false);
         while (!player.Ended && moments.Count < Most)
@@ -85,13 +91,17 @@ public sealed class CinematicTimeline
                 now = now with { Drew = false };
             }
             moments.Add(now);
+            if (player is { MusicStarted: true, Music: { } music })
+                pieces.Add(new CinematicPiece(music, player.ShotIndex, tick, tick + 1));
+            else if (player.Music is not null)
+                pieces[^1] = pieces[^1] with { End = tick + 1 };
             if (isIn && player.Shot is null)
             {
                 shots.Add(new CinematicSpan(first, tick + 1, count));
                 isIn = false;
             }
         }
-        IsWhole = player.Ended;
+        (IsWhole, Music) = (player.Ended, pieces);
         if (isIn)
             shots.Add(new CinematicSpan(first, moments.Count, count));
         // Those that were never come to.
@@ -134,6 +144,14 @@ public sealed class CinematicTimeline
 
     /// <summary>Every shot's fades, in order.</summary>
     public IReadOnlyList<CinematicMark> Fades { get; }
+
+    /// <summary>Every piece of music that plays, in order.</summary>
+    public IReadOnlyList<CinematicPiece> Music { get; }
+
+    /// <summary>What's heard on a tick, and how long it has been playing.</summary>
+    public CinematicMusic MusicAt(int tick) =>
+        // A tick that draws nothing is after all the shot's times.
+        At(tick) is { } now ? CinematicMusic.At(Cinematic, now.Shot, now.Drew ? now.Time : int.MaxValue) : default;
 
     /// <summary>What's shown at a tick, or at the nearest there is; null for one with nothing in it.</summary>
     public CinematicMoment? At(int tick) => _moments.Length == 0 ? null : _moments[Math.Clamp(tick, 0, _moments.Length - 1)];

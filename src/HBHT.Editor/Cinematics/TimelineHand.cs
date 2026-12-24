@@ -14,7 +14,7 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
     private CinematicLanes Lanes => Canvas.Lanes;
 
     /// <param name="steps">
-    /// With semicolons between: <c>scrub TICK</c>, <c>click WHAT</c>, <c>double WHAT</c>, <c>drag WHAT TICKS</c> and <c>hold WHAT TICKS</c>, by so many, <c>key Ctrl+Z</c>, <c>type WORDS</c>, <c>button WORDS</c>, by
+    /// With semicolons between: <c>scrub TICK</c>, <c>cut SHOT</c>, the one before it on the music lane, <c>click WHAT</c>, <c>double WHAT</c>, <c>drag WHAT TICKS</c> and <c>hold WHAT TICKS</c>, by so many, <c>key Ctrl+Z</c>, <c>type WORDS</c>, <c>button WORDS</c>, by
     /// what's on it or the start of its tooltip, <c>menu WORDS</c>, of the menu that's up, or with <c>menu WHAT WORDS</c> of the one a right-click there brings, <c>pick WORDS</c>, from the list that's up, <c>play SECONDS</c>, <c>sweep TICKS</c>, which times showing one tick in so many, and
     /// <c>picture FILE</c>, of its window. What's taken hold of is <c>shot:2</c>, or <c>caption:2.1</c> or <c>fade:2.1</c>, by the shot and its place there, from 1, with <c>:start</c>, <c>:end</c> or <c>:full</c> after it for an edge.
     /// </param>
@@ -52,6 +52,12 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
                     Press(at, false);
                 }
                 break;
+            case "cut":
+                var cut = Lanes.Cuts().First(c => c.Shot == Whole(what) - 1);
+                var on = new Vector2(Lanes.X(cut.Tick), Lanes.TopOf(CinematicLane.Music) + CinematicLanes.MusicHigh / 2);
+                Press(on, true);
+                Press(on, false);
+                break;
             case "drag" or "hold":
                 var words = what.Split(' ');
                 await DragAsync(Of(words[0]), Whole(words[1]), step[0] == "drag");
@@ -68,9 +74,9 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
                 Find<Button>(page).First(b => b.IsVisibleInTree() && !b.Disabled && (b.Text.StartsWith(what, StringComparison.Ordinal) || b.TooltipText.StartsWith(what, StringComparison.Ordinal))).EmitSignal(BaseButton.SignalName.Pressed);
                 break;
             case "menu":
-                if (what.Split(' ', 2) is [var on, var line] && on.Contains(':', StringComparison.Ordinal))
+                if (what.Split(' ', 2) is [var over, var line] && over.Contains(':', StringComparison.Ordinal))
                 {
-                    Press(Of(on), true, button: MouseButton.Right);
+                    Press(Of(over), true, button: MouseButton.Right);
                     await Frames(4);
                     what = line;
                 }
@@ -88,11 +94,13 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
                 search.EmitSignal(LineEdit.SignalName.TextSubmitted, what);
                 break;
             case "play":
-                page.Play();
                 var (from, began) = (page.Tick, System.Diagnostics.Stopwatch.StartNew());
+                page.Play();
+                var started = began.Elapsed.TotalMilliseconds;
                 await page.ToSignal(page.GetTree().CreateTimer(double.Parse(what, CultureInfo.InvariantCulture)), SceneTreeTimer.SignalName.Timeout);
+                var heard = page.Sounds;
                 page.Hold();
-                GD.Print(string.Create(CultureInfo.InvariantCulture, $"hand: {page.Tick - from} ticks in {began.Elapsed.TotalSeconds:0.00} s"));
+                GD.Print(string.Create(CultureInfo.InvariantCulture, $"hand: {page.Tick - from} ticks in {began.Elapsed.TotalSeconds:0.00} s, begun in {started:0} ms, sounding {heard?.ToString() ?? "nothing"}"));
                 break;
             case "sweep":
                 // How long each tick's picture takes, over all of it.

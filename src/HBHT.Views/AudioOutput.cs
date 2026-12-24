@@ -1,7 +1,7 @@
 using HBHT.Core.Audio;
 using Godot;
 
-namespace HBHT.Game;
+namespace HBHT.Views;
 
 /// <summary>
 /// Plays what the core's <see cref="GameAudio"/> mixes, through a Godot generator stream at the mixer's own rate. A

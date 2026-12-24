@@ -153,6 +153,21 @@ public sealed class GameAudio : ISoundOutput
     }
 
     /// <summary>
+    /// Starts a looped sequence as <see cref="Start"/> does, <paramref name="ticks"/> into it, as if they had played
+    /// (<see cref="AudioEngine.Advance"/>): the port's, for a cinematic started midway.
+    /// </summary>
+    public SoundHandle StartMidway(RecordId sequence, byte volume, byte pan, int ticks)
+    {
+        // Under one lock, so its beginning is never heard.
+        lock (_sync)
+        {
+            var handle = Start(sequence, volume, pan, loop: true);
+            Engine.Advance(handle, ticks / 60.0);
+            return handle;
+        }
+    }
+
+    /// <summary>
     /// How long a sequence plays once, in the sequencer's milliseconds (<see cref="AudioEngine.StopsAfter"/>), or null if there's no such
     /// sequence, which <see cref="Start"/> plays nothing for: what a battle's recording books a sound it takes by.
     /// </summary>

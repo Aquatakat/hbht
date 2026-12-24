@@ -1,3 +1,4 @@
+using HBHT.Core.Audio;
 using HBHT.Core.Cinematics;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -188,6 +189,7 @@ public sealed partial class TimelineView
         if (_tick >= timeline.Shots[^1].End - 1)
             GoToTick(0);
         (_isPlaying, _ticks, _play.Icon) = (true, 0, Icons.Pause);
+        Hear();
         SetProcess(true);
     }
 
@@ -197,16 +199,27 @@ public sealed partial class TimelineView
         if (!_isPlaying)
             return;
         (_isPlaying, _play.Icon) = (false, Icons.Play);
+        Silence();
         SetProcess(false);
     }
 
     public override void _Process(double delta)
     {
         // It waits for a shot that isn't there yet.
-        if (!_isPlaying || _waitsFor is not null || _timeline is not { } timeline)
+        if (!_isPlaying || _timeline is not { } timeline)
             return;
-        // A shot that took a while to come isn't made up for, as the game's isn't.
-        _ticks = Math.Min(_ticks + delta * 60, 6);
+        if (_waitsFor is not null)
+        {
+            Hush();
+            return;
+        }
+        // A shot that took a while to come isn't made up for, as the game's isn't. Its music isn't left ahead of it, though.
+        _ticks += delta * 60;
+        if (_ticks > Most)
+        {
+            _ahead += _ticks - Most;
+            _ticks = Most;
+        }
         var by = (int)_ticks;
         if (by == 0)
             return;
@@ -215,7 +228,65 @@ public sealed partial class TimelineView
         _canvas.Playhead = _tick;
         _canvas.Bring(_tick, isPlayed: true);
         ShowTick();
+        Hear();
         if (_tick == timeline.Length - 1)
             Hold();
+    }
+
+    // The most ticks that one frame shows, and how many the music may be ahead of the picture by before it's put right.
+    private const double Most = 6, Loose = 6;
+
+    // ---- Its music -------------------------------------------------------------------------------------------------------------------------------
+
+    private GameAudio? _audio;
+    private PluginSet? _audioOf;
+    private AudioOutput? _output;
+    private SoundHandle _music;
+    // What's sounding, by the tick it began on, or null for nothing.
+    private (RecordId Sequence, int Began)? _sounds;
+    private bool _isHeard = true;
+    private double _ahead;
+
+    /// <summary>What's sounding, for a script to tell.</summary>
+    internal RecordId? Sounds => _sounds?.Sequence;
+
+    /// <summary>Has what sounds be what the game would play on the playhead's tick, starting it as far in as it would be. What's sounding already goes on.</summary>
+    private void Hear()
+    {
+        if (!_isPlaying || !_isHeard || _timeline?.MusicAt(_tick) is not { Sequence: { } sequence, Ticks: var ticks })
+        {
+            Hush();
+            return;
+        }
+        var now = (sequence, _tick - ticks);
+        if (_sounds == now && _ahead <= Loose)
+            return;
+        Hush();
+        if (_audio is null || _audioOf != _tab.State.Plugins)
+        {
+            Silence();
+            _audioOf = _tab.State.Plugins;
+            _audio = new GameAudio(new SoundBank(_audioOf), AudioOutput.MixRate);
+        }
+        if (_output is null)
+            AddChild(_output = new AudioOutput(_audio));
+        // As loud as the game has it (CinematicLayer).
+        _music = _audio.StartMidway(sequence, Math.Max(GameAudio.Volume(_audio.SoundVolume), GameAudio.Volume(_audio.MusicVolume)), 0x80, ticks);
+        _sounds = now;
+    }
+
+    private void Hush()
+    {
+        if (_sounds is not null)
+            _audio?.Stop(_music);
+        (_sounds, _ahead) = (null, 0);
+    }
+
+    /// <summary>Stops the sound and what plays it, which is only there while the cinematic's played.</summary>
+    private void Silence()
+    {
+        Hush();
+        _output?.QueueFree();
+        _output = null;
     }
 }

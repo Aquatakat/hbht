@@ -9,7 +9,7 @@ using Godot;
 namespace HBHT.Editor;
 
 /// <summary>
-/// Where a cinematic is put together (docs/systems/editor.md#a-cinematics-timeline): the game's own picture of it at the playhead, its shots, captions and fades under that along the clock, and the fields of what's
+/// Where a cinematic is put together (docs/systems/editor.md#a-cinematics-timeline): the game's own picture of it at the playhead, its shots, captions and fades under that along the clock with its music, and the fields of what's
 /// chosen beside them. What it knows of time and what each gesture does are <see cref="CinematicTimeline"/>'s, <see cref="CinematicLanes"/>'s and <see cref="CinematicEdits"/>'s.
 /// </summary>
 public sealed partial class TimelineView : VBoxContainer
@@ -74,6 +74,13 @@ public sealed partial class TimelineView : VBoxContainer
         snap.Toggled += on => _canvas.Snaps = on;
         _snap = snap;
         _bar.AddChild(snap);
+        var sound = new Button { Icon = Icons.Sound, ToggleMode = true, ButtonPressed = true, TooltipText = "Hear its music as it's played", FocusMode = FocusModeEnum.None };
+        sound.Toggled += on =>
+        {
+            _isHeard = on;
+            Hear();
+        };
+        _bar.AddChild(sound);
         IconButton(Icons.Far, "Further off (-, or Ctrl with the wheel)", () => Zoom(0.7));
         IconButton(Icons.All, "All of it (Ctrl+0)", Fit);
         IconButton(Icons.Near, "Nearer (+, or Ctrl with the wheel)", () => Zoom(1.4));
@@ -88,6 +95,7 @@ public sealed partial class TimelineView : VBoxContainer
         });
         _firstShot.Pressed += () => PickShot(under: _firstShot);
 
+        _picks = new RecordPicks(() => new RecordForm(_of!.Session, _of.Cinematic), _ => null, text => _tab.Say(text));
         _names.Draw += DrawNames;
         _lanes.AddThemeConstantOverride("separation", 0);
         _lanes.AddChild(_names);
@@ -117,6 +125,7 @@ public sealed partial class TimelineView : VBoxContainer
     {
     }
 
+    private readonly RecordPicks _picks;
     private readonly Button _snap;
     private readonly Label _lacking;
 
@@ -279,7 +288,7 @@ public sealed partial class TimelineView : VBoxContainer
                 (text, colour) = (wrong == 1 ? "One thing in it never shows, in red under the others." : $"{wrong} things in it never show, in red under the others.", Wrong);
             else
                 text = _of?.WhyNot is not null ? "Space plays · the arrows step by a tick · Page Up and Page Down by a shot"
-                    : "Space plays · arrows step, Page Up and Down by shots · C writes a caption, F adds a fade, Insert a shot · , and . nudge what's chosen";
+                    : "Space plays · arrows step, Page Up and Down by shots · C writes a caption, F adds a fade, Insert a shot, M picks its music · , and . nudge what's chosen";
         }
         (_says.Text, _says.TooltipText) = (text, text);
         _says.AddThemeColorOverride("font_color", colour);
@@ -308,6 +317,12 @@ public sealed partial class TimelineView : VBoxContainer
         _canvas.PictureOf = scene => Pictures.For(this)?.Of(scene, PictureSizes.Small).Picture;
         _canvas.SaysOf = shot => shot < _saysOf.Count ? _saysOf[shot] : "";
         _canvas.CanChange = CanChange;
+        _canvas.MusicOf = id => RecordNames.Of(_tab.State.Catalog, id);
+        _canvas.CutPressed += cut => Do(() =>
+        {
+            _of!.SetGoesOn(cut.Shot, !cut.GoesOn);
+            return Here;
+        });
         _canvas.Scrubbed += tick =>
         {
             Hold();
@@ -325,6 +340,8 @@ public sealed partial class TimelineView : VBoxContainer
             GoTo(pick);
             if (pick.Lane == CinematicLane.Captions)
                 Write(pick);
+            else if (pick.Lane == CinematicLane.Music)
+                PickMusic(pick.Shot);
         };
         _canvas.Dragged += Preview;
         _canvas.Dropped += drag => Do(() => drag.Bar.Pick.Lane == CinematicLane.Shots ? new CinematicPick(CinematicLane.Shots, MoveShot(drag.Bar.Pick.Shot, drag.Before)) : _of!.Retime(drag.Bar.Pick, drag.Timing));
@@ -517,6 +534,12 @@ public sealed partial class TimelineView : VBoxContainer
             case Key.C when !key.Echo:
                 WriteNew();
                 break;
+            case Key.M when !key.Echo:
+                if (key.ShiftPressed)
+                    TurnMusic();
+                else
+                    PickMusic();
+                break;
             case Key.F when !key.Echo:
                 OfferFades(_canvas);
                 break;
@@ -612,7 +635,16 @@ public sealed partial class TimelineView : VBoxContainer
 
     private void TakeOut()
     {
-        if (Here is { Lane: not CinematicLane.Music } pick)
+        if (Here is { Lane: CinematicLane.Music } piece)
+        {
+            if (Do(() =>
+                {
+                    _of!.SetMusic(piece.Shot, null);
+                    return null;
+                }))
+                Choose(null);
+        }
+        else if (Here is { } pick)
         {
             var isOut = Do(() =>
             {
@@ -669,6 +701,47 @@ public sealed partial class TimelineView : VBoxContainer
         }).CallDeferred()) { IsPictures = true }, _ => null).Open(under ?? _addShot)).CallDeferred();
     }
 
+    /// <summary>The shot that music is for: the one that's chosen, or at the playhead.</summary>
+    private int ShotForMusic => Here is { Lane: CinematicLane.Shots or CinematicLane.Music } chosen ? chosen.Shot : _timeline?.ShotAt(_tick) ?? -1;
+
+    /// <summary>Offers every piece of music there is, those of the cinematics first, for a shot to start.</summary>
+    private void PickMusic(int? shot = null)
+    {
+        if (!CanChange() || (shot ?? ShotForMusic) is not (>= 0 and var of) || _timeline is not { } timeline)
+            return;
+        Hold();
+        var first = CinematicEdits.Sources(_tab.State.Catalog).Select(s => s.Record.Music).OfType<RecordId>().Distinct().ToList();
+        // Under the lane, at the shot.
+        var at = new Control { Position = new Vector2(Math.Clamp(_canvas.Lanes.X(timeline.Shots[of].First), 0, _canvas.Size.X - 40), _canvas.Lanes.TopOf(CinematicLane.Music)), Size = new Vector2(40, CinematicLanes.MusicHigh), MouseFilter = MouseFilterEnum.Ignore };
+        _canvas.AddChild(at);
+        _picks.Link([RecordTypes.Sequence], at, pick => Set(pick.Id), "", timeline.Cinematic.Shots[of].Music?.ToString(), () => Set(null), first: first);
+        if (_picks.Up is { } list)
+            list.TreeExited += at.QueueFree;
+
+        void Set(RecordId? music)
+        {
+            Do(() =>
+            {
+                _of!.SetMusic(of, music);
+                return Here;
+            });
+            _canvas.GrabFocus();
+        }
+    }
+
+    /// <summary>Has the music go on into the shot, or not.</summary>
+    private void TurnMusic(int? shot = null)
+    {
+        if (_timeline is { } timeline && (shot ?? ShotForMusic) is >= 0 and var of)
+        {
+            Do(() =>
+            {
+                _of!.SetGoesOn(of, !timeline.Cinematic.Shots[of].MusicGoesOn);
+                return Here;
+            });
+        }
+    }
+
     private static readonly CinematicFadeColor[] Colours = [CinematicFadeColor.Clear, CinematicFadeColor.Black, CinematicFadeColor.White, CinematicFadeColor.Red];
 
     /// <summary>Offers the kinds of fade, to put one at the playhead.</summary>
@@ -695,7 +768,25 @@ public sealed partial class TimelineView : VBoxContainer
     {
         var (menu, acts) = (new PopupMenu(), new List<Action>());
         var canChange = _of?.WhyNot is null;
-        if (canChange && hit.Bar is { Pick: var pick })
+        if (canChange && hit.Lane == CinematicLane.Music && _timeline is { Shots.Count: > 0 } heard)
+        {
+            // Of the shot that was pointed at, which may have none or go on with another's.
+            var of = heard.ShotAt(Math.Max(0, hit.Tick));
+            Add($"Pick the music that shot {of + 1} starts…", () => PickMusic(of), Key.M);
+            if (of > 0)
+            {
+                Add("Have it go on from the shot before", () => TurnMusic(of), Key.M, KeyModifierMask.MaskShift);
+                menu.SetItemAsCheckable(menu.ItemCount - 1, true);
+                menu.SetItemChecked(menu.ItemCount - 1, heard.Cinematic.Shots[of].MusicGoesOn);
+            }
+            Add($"No music in shot {of + 1}", () => Do(() =>
+            {
+                _of!.SetMusic(of, null);
+                return null;
+            }));
+            menu.AddSeparator();
+        }
+        else if (canChange && hit.Bar is { Pick: var pick })
         {
             switch (pick.Lane)
             {
@@ -705,6 +796,7 @@ public sealed partial class TimelineView : VBoxContainer
                     Add("Copy", CopyShot, Key.D, KeyModifierMask.MaskCtrl);
                     Add("Move it earlier", () => Nudge(-1), Key.Comma);
                     Add("Move it later", () => Nudge(1), Key.Period);
+                    Add("Pick its music…", () => PickMusic(pick.Shot), Key.M);
                     break;
                 case CinematicLane.Captions:
                     Add("Write in it", () => Write(pick), Key.Enter);

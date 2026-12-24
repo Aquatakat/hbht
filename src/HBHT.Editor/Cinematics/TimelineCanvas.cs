@@ -16,7 +16,7 @@ public sealed partial class TimelineCanvas : Control
     private const int Small = 12;
 
     private static readonly Color Back = new(0.15f, 0.155f, 0.17f), Lane = new(0.215f, 0.22f, 0.24f), Edge = new(1, 1, 1, 0.16f), Words = new(1, 1, 1, 0.85f), Dim = new(1, 1, 1, 0.5f), Chosen = new(0.55f, 0.76f, 1),
-        Shot = new(0.27f, 0.31f, 0.38f), Caption = new(0.29f, 0.42f, 0.36f), Wrong = new(1, 0.45f, 0.4f), Short = new(1, 0.75f, 0.35f), Head = new(1, 0.83f, 0.35f), Guide = new(0.45f, 0.95f, 1);
+        Shot = new(0.27f, 0.31f, 0.38f), Caption = new(0.29f, 0.42f, 0.36f), Music = new(0.38f, 0.31f, 0.46f), Wrong = new(1, 0.45f, 0.4f), Short = new(1, 0.75f, 0.35f), Head = new(1, 0.83f, 0.35f), Guide = new(0.45f, 0.95f, 1);
 
     private readonly Over _over;
     private Vector2 _pressedAt;
@@ -71,6 +71,9 @@ public sealed partial class TimelineCanvas : Control
     /// <summary>What to call a shot under its number, by its place.</summary>
     public Func<int, string> SaysOf { get; set; } = _ => "";
 
+    /// <summary>What to call a piece of music.</summary>
+    public Func<RecordId, string> MusicOf { get; set; } = id => id.ShortName;
+
     /// <summary>Whether what's there can be changed; where not, that's said, and nothing's dragged.</summary>
     public Func<bool> CanChange { get; set; } = () => true;
 
@@ -88,6 +91,9 @@ public sealed partial class TimelineCanvas : Control
 
     /// <summary>What was held was let go of there.</summary>
     public event Action<CinematicDrag>? Dropped;
+
+    /// <summary>A cut on the music lane was pressed.</summary>
+    public event Action<CinematicCut>? CutPressed;
 
     /// <summary>A menu was asked for, at a place on this.</summary>
     public event Action<CinematicHit, Vector2>? MenuWanted;
@@ -183,6 +189,11 @@ public sealed partial class TimelineCanvas : Control
     {
         GrabFocus();
         var hit = Lanes.At(press.Position.X, press.Position.Y, Here);
+        if (Lanes.CutAt(press.Position.X, press.Position.Y) is { } cut)
+        {
+            CutPressed?.Invoke(cut);
+            return;
+        }
         if (hit.Bar is not { } bar)
         {
             // Where there's nothing it's the playhead that's meant.
@@ -235,7 +246,7 @@ public sealed partial class TimelineCanvas : Control
             return;
         }
         var over = Lanes.At(motion.Position.X, motion.Position.Y, Here);
-        MouseDefaultCursorShape = over.Part switch
+        MouseDefaultCursorShape = Lanes.CutAt(motion.Position.X, motion.Position.Y) is not null ? CursorShape.PointingHand : over.Part switch
         {
             CinematicPart.Start or CinematicPart.End or CinematicPart.Full => CursorShape.Hsize,
             _ => CursorShape.Arrow,
@@ -300,6 +311,8 @@ public sealed partial class TimelineCanvas : Control
 
     public override string _GetTooltip(Vector2 atPosition)
     {
+        if (Lanes.CutAt(atPosition.X, atPosition.Y) is { } cut)
+            return PickList.Wrapped(cut.GoesOn ? $"The music goes on into shot {cut.Shot + 1}. Click to have that start it again instead." : $"Click to have the music go on into shot {cut.Shot + 1}, in place of what that has.");
         if (Lanes.Timeline is not { } timeline || Lanes.At(atPosition.X, atPosition.Y, Here) is not { Bar: { Pick: var pick } bar })
             return "";
         var shot = timeline.Cinematic.Shots[pick.Shot];
@@ -310,6 +323,7 @@ public sealed partial class TimelineCanvas : Control
             CinematicLane.Shots => $"Shot {pick.Shot + 1}, {CinematicTimeline.Seconds(shot.Length)} from {from}\n{SaysOf(pick.Shot)}\n{shot.Scene}\nDrag it to another place among the shots.",
             CinematicLane.Captions => $"“{shot.Captions[pick.At].Text.Trim()}”\n{CinematicTimeline.Seconds(shot.Captions[pick.At].End - shot.Captions[pick.At].Start)} from {from}{wrong}",
             CinematicLane.Fades => $"{NameOf(shot.Fades[pick.At].Color)}, over {CinematicTimeline.Seconds(shot.Fades[pick.At].Length)} from {from}{wrong}",
+            CinematicLane.Music when shot.Music is { } music => $"{MusicOf(music)}\nFrom shot {pick.Shot + 1}, {CinematicTimeline.Seconds(bar.End - bar.First)} from {from}. Double-click to pick another.",
             _ => "",
         });
     }
@@ -362,10 +376,18 @@ public sealed partial class TimelineCanvas : Control
                 case CinematicLane.Fades:
                     DrawFade(timeline, bar, at);
                     break;
+                case CinematicLane.Music when timeline.Cinematic.Shots[bar.Pick.Shot].Music is { } music:
+                    DrawRect(at, Music);
+                    var off = Math.Max(0, -at.Position.X);
+                    Write(MusicOf(music), at.Position + new Vector2(off + 12, 15), at.Size.X - off - 20, Words);
+                    DrawRect(at.Grow(-0.5f), Edge, false);
+                    break;
             }
             if (bar.Pick == Here)
                 DrawRect(at.Grow(-0.5f), HasFocus() ? Chosen : Chosen.Darkened(0.25f), false, 2);
         }
+        foreach (var cut in Lanes.Cuts())
+            DrawCut(new Vector2(Lanes.X(cut.Tick), Lanes.TopOf(CinematicLane.Music) + CinematicLanes.MusicHigh / 2), cut.GoesOn);
         // Where a shot that's held would go.
         if (_drag is { Bar.Pick.Lane: CinematicLane.Shots } drag)
         {
@@ -463,6 +485,18 @@ public sealed partial class TimelineCanvas : Control
         DrawRect(at.Grow(-0.5f), color.Luminance > 0.4f ? Edge : new Color(1, 1, 1, 0.3f), false);
         if (bar.Fault != CinematicFault.None)
             DrawRect(new Rect2(at.End.X - 3, at.Position.Y, 3, at.Size.Y), Short);
+    }
+
+    /// <summary>A cut on the music lane: joined where the music goes on through it, and else in two.</summary>
+    private void DrawCut(Vector2 at, bool goesOn)
+    {
+        DrawCircle(at, 6.5f, Back);
+        DrawArc(at, 6.5f, 0, Mathf.Tau, 20, goesOn ? Chosen : Dim, 1, true);
+        if (goesOn)
+            DrawLine(at - new Vector2(4, 0), at + new Vector2(4, 0), Chosen, 2);
+        else
+            foreach (var side in new[] { -2, 2 })
+                DrawLine(at + new Vector2(side, -3), at + new Vector2(side, 3), Dim, 1);
     }
 
     private Font Font => GetThemeDefaultFont();

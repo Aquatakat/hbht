@@ -22,6 +22,11 @@ public readonly record struct CinematicPick(CinematicLane Lane, int Shot, int At
 /// <param name="Row">How many rows down its lane it is: those that never show are under the others.</param>
 public readonly record struct CinematicBar(CinematicPick Pick, int First, int Full, int End, int Row, CinematicFault Fault = CinematicFault.None);
 
+/// <summary>Where one shot follows another, on the music lane, where the music of the first can go on into the second.</summary>
+/// <param name="Shot">The shot after it.</param>
+/// <param name="GoesOn">Whether it does.</param>
+public readonly record struct CinematicCut(int Shot, int Tick, bool GoesOn);
+
 /// <summary>What part of a bar is at a point.</summary>
 public enum CinematicPart
 {
@@ -88,6 +93,8 @@ public sealed class CinematicLanes
             bars.Add(new CinematicBar(new CinematicPick(CinematicLane.Shots, i), timeline.Shots[i].First, timeline.Shots[i].End, timeline.Shots[i].End, 0));
         _captionRows = Put(CinematicLane.Captions, timeline.Captions);
         _fadeRows = Put(CinematicLane.Fades, timeline.Fades);
+        foreach (var piece in timeline.Music)
+            bars.Add(new CinematicBar(new CinematicPick(CinematicLane.Music, piece.Shot), piece.First, piece.End, piece.End, 0));
         Bars = bars;
         Refit();
 
@@ -231,6 +238,40 @@ public sealed class CinematicLanes
         var lane = bar.Pick.Lane;
         return (x, TopOf(lane) + bar.Row * RowHigh, Math.Max(end - x, 2), lane is CinematicLane.Captions or CinematicLane.Fades ? RowHigh - 2 : HeightOf(lane));
     }
+
+    /// <summary>The cuts that music can go on through or does: those after a shot that has any. Where they're too near each other to press, only the first is one.</summary>
+    public IEnumerable<CinematicCut> Cuts()
+    {
+        if (_timeline is not { } timeline)
+            yield break;
+        var last = float.MinValue;
+        for (var i = 1; i < timeline.Shots.Count; i++)
+        {
+            var (tick, shot) = (timeline.Shots[i].First, timeline.Cinematic.Shots[i]);
+            var x = X(tick);
+            // What's heard till the cut, but for the tick before it, which draws nothing.
+            if (x - last < 2 * CutNear || !shot.MusicGoesOn && CinematicMusic.At(timeline.Cinematic, i - 1, 2).Sequence is null)
+                continue;
+            last = x;
+            yield return new CinematicCut(i, tick, shot is { MusicGoesOn: true, Music: null });
+        }
+    }
+
+    /// <summary>The cut that a point on the music lane is on, or null.</summary>
+    public CinematicCut? CutAt(float x, float y)
+    {
+        if (y < TopOf(CinematicLane.Music) || y >= TopOf(CinematicLane.Music) + MusicHigh)
+            return null;
+        foreach (var cut in Cuts())
+        {
+            if (Math.Abs(x - X(cut.Tick)) <= CutNear)
+                return cut;
+        }
+        return null;
+    }
+
+    /// <summary>How far either side of a cut is taken as on it.</summary>
+    public const float CutNear = 8;
 
     /// <summary>What's at a point. Near an edge it's the edge, though never so much of a short bar that it couldn't be moved.</summary>
     /// <param name="chosen">What's chosen, whose edges come before those of what's beside it.</param>
