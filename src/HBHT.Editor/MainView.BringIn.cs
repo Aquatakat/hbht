@@ -44,11 +44,6 @@ public partial class MainView
     {
         if (_state is not { } state)
             return;
-        if (BringIn.WhyNotThere(file, DataPaths.Plugins) is { } why)
-        {
-            Say(why);
-            return;
-        }
         var glb = AnimatedModel.Write(state.Plugins, id, r => RecordNames.Of(state.Catalog, r));
         await File.WriteAllBytesAsync(file, glb);
         Say($"Wrote {file}: animate it in Blender, and bring in what you export. It's the game's own model, so don't put it in a mod.");

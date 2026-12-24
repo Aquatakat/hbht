@@ -780,6 +780,43 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         Assert.Contains("No problems", Does("remove", "artful:item/hat", "-m", "artful"), StringComparison.Ordinal);
     }
 
+    /// <summary>A composed shot goes out with everything in it and never into the mod, and its camera's move comes back by itself, for the shot it was written out of or the one that's said.</summary>
+    [Fact]
+    public void AShotsCameraIsMovedInBlender()
+    {
+        New("filmed");
+        var (ended, said) = Run("""
+            [ { "id": "filmed:shot/hut", "place": { "chunk": "aidyn:chunk/6/E03" }, "cast": [ { "key": "guard", "entity": "aidyn:entity/0x0206", "path": [ { "tick": 0, "position": [4.4, 0, 7] } ] } ],
+                "camera": { "path": [ { "tick": 1, "position": [2, 1, 7], "aimAt": "guard" } ] } },
+              { "id": "filmed:flag/seen", "label": "seen" },
+              { "id": "filmed:cinematic/hut", "name": "Hut", "done": "filmed:flag/seen", "shots": [ { "shot": "filmed:shot/hut", "length": 123 } ] } ]
+            """, "write", "-m", "filmed");
+        Assert.True(ended == ModTool.Fine, said);
+        var art = Path.Combine(Path.GetDirectoryName(plugins.Folder)!, "art-" + Path.GetFileName(plugins.Folder));
+        Directory.CreateDirectory(art);
+        try
+        {
+            string At(string name) => Path.Combine(art, name);
+            Assert.Contains("which a mod must never have", Refuses("model", "filmed:shot/hut", Path.Combine(plugins.Folder, "filmed", "hut.glb"), "-m", "filmed"), StringComparison.Ordinal);
+            Assert.Contains("for 120 ticks", Does("model", "filmed:shot/hut", At("hut.glb"), "-m", "filmed"), StringComparison.Ordinal);
+            Refuses("bring", At("hut.glb"), "filmed:scene/hut", "-m", "filmed");
+
+            var made = new BlenderFile(System.IO.File.ReadAllBytes(At("hut.glb"))).Without();
+            made.Animate("Crane", [(ShotModel.Camera, "translation", [1 / 60f, 2], [2, 1, 7, 2, 3, 7])]);
+            System.IO.File.WriteAllBytes(At("crane.glb"), made.Save());
+            Assert.Contains("which the camera of filmed:shot/hut goes by", Does("bring", At("crane.glb"), "-m", "filmed"), StringComparison.Ordinal);
+            Assert.Contains("filmed:cameramove/crane", Does("show", "filmed:shot/hut", "camera", "-m", "filmed"), StringComparison.Ordinal);
+            Assert.Contains("Changed filmed:cameramove/crane", Does("bring", At("crane.glb"), "filmed:cameramove/crane", "--shot", "filmed:shot/hut", "-m", "filmed"), StringComparison.Ordinal);
+            Refuses("bring", At("crane.glb"), "--camera", "other", "-m", "filmed");
+            Refuses("bring", At("crane.glb"), "--shot", "filmed:cinematic/hut", "-m", "filmed");
+            Assert.Contains("No problems", Does("check", "-m", "filmed"), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(art, true);
+        }
+    }
+
     /// <summary>The town guard is written out, a fall made for him is brought back, and he's given it and lies there by it.</summary>
     [Fact]
     public void AnAnimationIsMadeForOneOfTheGamesModels()

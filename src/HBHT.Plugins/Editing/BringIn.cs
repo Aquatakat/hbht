@@ -204,7 +204,7 @@ public static class BringIn
     }
 
     /// <summary>
-    /// Why the game's models can't be written out to a file, as a sentence, or null where they can: never into the folder of a mod, which they'd be given to others with, nor anywhere among the plugins.
+    /// Why a shot, with the game's models in it, can't be written out to a file, as a sentence, or null where they can: never into the folder of a mod, which they'd be given to others with, nor anywhere among the plugins.
     /// </summary>
     /// <param name="plugins">The plugins' folder.</param>
     public static string? WhyNotThere(string file, string plugins)

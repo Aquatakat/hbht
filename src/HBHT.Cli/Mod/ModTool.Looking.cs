@@ -123,10 +123,10 @@ internal sealed partial class ModTool
         var file = Path.Combine(_folder, typed.EndsWith(".glb", StringComparison.OrdinalIgnoreCase) ? typed : typed + ".glb");
         if (Catalog.Find(id) is null)
             throw new ModEditException(Missing(id));
-        if (BringIn.WhyNotThere(file, _plugins) is { } why)
-            throw new ModEditException(why);
         if (id.Type == RecordTypes.Shot)
         {
+            if (BringIn.WhyNotThere(file, _plugins) is { } why)
+                throw new ModEditException(why);
             ShotOutTo(file, id, args);
             return;
         }
