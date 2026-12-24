@@ -151,7 +151,26 @@ public sealed class ShotPlay
     /// <summary>Where the camera is on a tick, for whoever asks no more: whom it's aimed at may have a long way to be played.</summary>
     internal Vector3 EyeAt(int tick) => Move is { } move ? Stage.Origin + move.At(tick - MoveStart).Place : _eye.IsEmpty ? Stage.Origin : _eye.At(tick);
 
-    /// <summary>What the camera sees on a tick.</summary>
+    // How far it's moved for each degree it's turned, and how near to a wall or the ground that may take it.
+    private const float ShiftOfDegree = 0.01f, Clear = 0.15f;
+
+    /// <summary>What's seen on a tick: what the camera does (<see cref="ViewAt"/>), with its shakes over that.</summary>
+    public ShotView SeenAt(int tick)
+    {
+        var view = ViewAt(tick);
+        var turn = ShotShaking.At(Shot.Camera.Shakes, tick);
+        if (turn == Vector3.Zero)
+            return view;
+        var (was, by) = (view.Turn, turn * (MathF.PI / 180));
+        // It's moved a little the way it's turned, as what's held or stands on something that shakes is.
+        var shift = Vector3.Transform(new Vector3(-turn.Y, turn.X, 0) * ShiftOfDegree, was);
+        var far = shift.Length();
+        if (far > 1e-6f && Stage.HitFrom(view.Eye, shift) is { } hit && hit < far + Clear)
+            shift *= Math.Max(0, hit - Clear) / far;
+        return ShotView.Of(view.Eye + shift, Quaternion.Normalize(was * Quaternion.CreateFromYawPitchRoll(by.Y, by.X, by.Z)), view.Fov);
+    }
+
+    /// <summary>What the camera does on a tick, without its shakes: what it's set by, and what's written out of it, which would shake twice with them.</summary>
     public ShotView ViewAt(int tick)
     {
         if (Move is { } move)
@@ -174,7 +193,7 @@ public sealed class ShotPlay
     /// <param name="through">What it's seen through in place of the shot's camera, as while that's being set, or null for the shot's.</param>
     public ShotView Show(int tick, ShotView? through = null)
     {
-        var view = through ?? ViewAt(tick);
+        var view = through ?? SeenAt(tick);
         Stage.Show(tick, view);
         return view;
     }

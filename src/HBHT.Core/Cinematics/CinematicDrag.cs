@@ -43,8 +43,17 @@ public sealed class CinematicDrag
             (_free, _last) = (lanes.Camera!.Free, lanes.Camera.Last);
         else if (Bar.Pick.Lane == CinematicLane.Cast && lanes.Cast!.Of(Bar.Pick.Who) is { } lane)
             (_free, _last) = ((tick, moved) => lane.Free(Bar.Pick.Part, tick, moved), lane.Last);
+        else if (Bar.Pick.Lane == CinematicLane.Shakes && lanes.Camera is { } shaken)
+        {
+            // One may begin before the shot does, and be over after it, so long as some of it is seen.
+            Length = _wasLength = shaken.Record.Camera.Shakes!.First(s => s.Tick == Bar.Pick.At).Length;
+            (_others, _last) = ([.. shaken.Record.Camera.Shakes!.Select(s => s.Tick).Where(t => t != Bar.Pick.At)], shaken.Last);
+        }
         _wasAt = KeyTick;
     }
+
+    private readonly int _wasLength;
+    private readonly HashSet<int> _others = [];
 
     private readonly int _wasDissolve, _most;
     private readonly Func<int, int, int>? _free;
@@ -67,6 +76,9 @@ public sealed class CinematicDrag
     /// <summary>For a key of a shot's camera or something of its cast's, the tick of the shot it's to be at.</summary>
     public int KeyTick { get; private set; }
 
+    /// <summary>For a shake, how many ticks it's to last, from <see cref="KeyTick"/>.</summary>
+    public int Length { get; private set; }
+
     /// <summary>For a key, whether another has the tick it was put on, so that it's beside that.</summary>
     public bool IsBeside { get; private set; }
 
@@ -78,6 +90,7 @@ public sealed class CinematicDrag
     {
         _ when Bar.Pick.IsDissolve => Dissolve != _wasDissolve,
         CinematicLane.Shots => Before != Bar.Pick.Shot && Before != Bar.Pick.Shot + 1,
+        CinematicLane.Shakes => (KeyTick, Length) != (_wasAt, _wasLength),
         CinematicLane.Camera or CinematicLane.Cast => KeyTick != _wasAt,
         _ => Timing != _was,
     };
@@ -107,7 +120,7 @@ public sealed class CinematicDrag
         var by = lanes.EdgeAt(x) - _from;
         if (by == 0)
         {
-            (Timing, KeyTick, IsBeside) = (_was, _wasAt, false);
+            (Timing, KeyTick, Length, IsBeside) = (_was, _wasAt, _wasLength, false);
             return;
         }
         if (Bar.Pick.Lane is CinematicLane.Camera or CinematicLane.Cast)
@@ -123,6 +136,29 @@ public sealed class CinematicDrag
             IsBeside = KeyTick != Math.Clamp(want, _least, Math.Max(1, _last));
             if (KeyTick != want)
                 On = null;
+            return;
+        }
+        if (Bar.Pick.Lane == CinematicLane.Shakes)
+        {
+            var from = _timeline.Shots[Bar.Pick.Shot].First - 1;
+            var (starts, over) = (_wasAt + from, _wasAt + _wasLength + from);
+            // Which of its ends goes with the mouse, the other staying where it is, or both.
+            var to = Part == CinematicPart.End ? over + by : starts + by;
+            if (Part == CinematicPart.Body)
+                Snap(ref to, to, to + _wasLength);
+            else
+                Snap(ref to, to);
+            if (Part == CinematicPart.End)
+            {
+                Length = Math.Max(Math.Max(1, 2 - _wasAt), to - starts);
+                return;
+            }
+            var (least, most) = Part == CinematicPart.Body ? (2 - _wasLength, _last) : (int.MinValue, Math.Min(_last, _wasAt + _wasLength - 1));
+            KeyTick = Math.Clamp(to - from, least, Math.Max(least, most));
+            // Two can't begin on one tick.
+            while (_others.Contains(KeyTick))
+                KeyTick += by > 0 ? -1 : 1;
+            Length = Part == CinematicPart.Body ? _wasLength : _wasAt + _wasLength - KeyTick;
             return;
         }
         if (Part == CinematicPart.Body)

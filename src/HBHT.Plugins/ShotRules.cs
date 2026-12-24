@@ -18,7 +18,7 @@ internal static class ShotRules
     public static IEnumerable<(string Path, string Message)> Problems(object? record, PluginSet set) => record switch
     {
         CinematicRecord cinematic => cinematic.Shots.SelectMany(Of).Concat(DissolveProblems(cinematic.Shots)),
-        ShotRecord shot => PlaceProblems(shot.Place).Concat(SupposedProblems(shot)).Concat(shot.Cast.SelectMany(m => MemberProblems(m, set))).Concat(CameraProblems(shot)).Concat(PastTheEnd(shot, set)),
+        ShotRecord shot => PlaceProblems(shot.Place).Concat(SupposedProblems(shot)).Concat(shot.Cast.SelectMany(m => MemberProblems(m, set))).Concat(CameraProblems(shot)).Concat(ShakeProblems(shot)).Concat(PastTheEnd(shot, set)),
         _ => [],
     };
 
@@ -201,6 +201,25 @@ internal static class ShotRules
         }
     }
 
+    /// <summary>The most a camera is turned by a shake, in degrees, and the most times it swings in a second: any quicker, and it's no swing that's seen but a blur of ticks.</summary>
+    private const float StrongestShake = 30, QuickestShake = 10;
+
+    private static IEnumerable<(string, string)> ShakeProblems(ShotRecord shot)
+    {
+        foreach (var shake in shot.Camera.Shakes ?? [])
+        {
+            var at = $"camera.shakes[{shake.Tick}]";
+            if (shake.Length < 1)
+                yield return ($"{at}.length", "A shake lasts for a tick at the least.");
+            else if (shake.Tick + shake.Length <= 1)
+                yield return (at, string.Create(CultureInfo.InvariantCulture, $"It's over at tick {shake.Tick + shake.Length - 1}, before the shot's first picture, so nothing of it is seen."));
+            if (!(shake.Strength is > 0 and <= StrongestShake))
+                yield return ($"{at}.strength", string.Create(CultureInfo.InvariantCulture, $"A shake turns the view by more than 0 degrees, and by {StrongestShake} at the most."));
+            if (shake.Speed is { } speed && !(speed is > 0 and <= QuickestShake))
+                yield return ($"{at}.speed", string.Create(CultureInfo.InvariantCulture, $"A shake swings more than 0 times in a second, and {QuickestShake} at the most."));
+        }
+    }
+
     /// <summary>What's keyed after the shot is over, by the longest that any cinematic plays it for.</summary>
     private static IEnumerable<(string, string)> PastTheEnd(ShotRecord shot, PluginSet set)
     {
@@ -249,6 +268,8 @@ internal static class ShotRules
         }
         foreach (var key in shot.Camera.Path)
             yield return ($"camera.path[{key.Tick}]", key.Tick);
+        foreach (var shake in shot.Camera.Shakes ?? [])
+            yield return ($"camera.shakes[{shake.Tick}]", shake.Tick);
     }
 
     private static bool IsFinite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);

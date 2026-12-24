@@ -43,7 +43,7 @@ public sealed record ShotKeyPlan(int Tick, int? Was, Vector3? Position, Vector3?
             Fov = Fov ?? key.Fov,
             Roll = Roll ?? key.Roll,
         });
-        return new ShotCamera([.. keys.OrderBy(k => k.Tick)]);
+        return camera with { Path = [.. keys.OrderBy(k => k.Tick)] };
     }
 
     /// <summary>What it would do, in words: "New key at 2.0 s: place, aimed at Oriana".</summary>

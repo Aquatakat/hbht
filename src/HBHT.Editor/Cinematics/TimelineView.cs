@@ -311,7 +311,7 @@ public sealed partial class TimelineView : VBoxContainer
         if (_of is null)
             return;
         _isFilling = true;
-        var composed = _canvas.Here is { Lane: CinematicLane.Shots or CinematicLane.Camera or CinematicLane.Cast } of ? ComposedAt(of.Shot) : null;
+        var composed = _canvas.Here is { Lane: CinematicLane.Shots or CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Cast } of ? ComposedAt(of.Shot) : null;
         _which.Visible = _canvas.Here is { Lane: CinematicLane.Shots, IsDissolve: false } && composed is not null;
         var (record, part) = _canvas.Here switch
         {
@@ -319,6 +319,7 @@ public sealed partial class TimelineView : VBoxContainer
             { IsDissolve: true } into => (_of.Cinematic, CinematicEdits.PathOf(into)),
             { IsMove: true } when composed is { } its => (its, FieldPath.Root.Field("camera")),
             { Lane: CinematicLane.Camera } key when composed is { } its => (its, ShotEdits.PathOf(key.At)),
+            { Lane: CinematicLane.Shakes } one when composed is { } its => (its, ShotEdits.PathOfShake(one.At)),
             { Lane: CinematicLane.Cast } one when composed is { } its => (its, ShotEdits.PathOf(one.Who!, one.Part, one.At)),
             { Lane: CinematicLane.Shots } when composed is { } its && _showsShot => (its, null),
             { } here => (_of.Cinematic, CinematicEdits.PathOf(here)),
@@ -329,7 +330,7 @@ public sealed partial class TimelineView : VBoxContainer
         if (_naming.Visible)
             _called.Text = ShortOf(_canvas.Here!.Value.Who!);
         _isFilling = false;
-        _copy.Disabled = _canvas.Here is { IsDissolve: true } or not ({ Lane: CinematicLane.Shots or CinematicLane.Camera } or { Lane: CinematicLane.Cast, Part: not ShotCastPart.Member });
+        _copy.Disabled = _canvas.Here is { IsDissolve: true } or not ({ Lane: CinematicLane.Shots or CinematicLane.Camera or CinematicLane.Shakes } or { Lane: CinematicLane.Cast, Part: not ShotCastPart.Member });
         _takeOut.Disabled = _canvas.Here is null;
     }
 
@@ -344,6 +345,9 @@ public sealed partial class TimelineView : VBoxContainer
                 (text, colour) = (says, Wrong);
             else if (_canvas.Here is { IsDissolve: true } into)
                 (text, colour) = ($"{SaysDissolve(timeline, into.Shot)} Drag either end to have it be longer or shorter, or , and . do by a tick · Delete has it be a cut", Dim);
+            else if (ShakeHere is { } shake)
+                (text, colour) = _canvas.Lanes.BarOf(_canvas.Here!.Value) is { Fault: CinematicFault.Never } ? ($"{SaysShake(shake)} None of it is seen, as it's {(shake.Tick < 1 ? "over before the shot's first picture" : "after the shot's last picture")}.", Wrong)
+                    : ($"{SaysShake(shake)} Up and Down have it be stronger or weaker · 1, 2 and 3 have it be by hand, a ship's or the ground's · drag it or its ends · , and . nudge it", Dim);
             else if (_canvas.Here is { IsMove: true } && _canvas.Lanes.Camera is { Move: { } move } of_)
                 (text, colour) = ($"{char.ToUpperInvariant(move.Says(of_.Last)[0])}{move.Says(of_.Last)[1..]} Drag it to another time, or , and . nudge it · Delete goes back to keys", move.Length == 0 || move.Start > of_.Last ? Wrong : Dim);
             else if (_canvas.Here is { Lane: CinematicLane.Camera } key && _canvas.Lanes.Camera is { } camera && camera.At(key.At) is { } mark)
@@ -369,7 +373,7 @@ public sealed partial class TimelineView : VBoxContainer
                 (text, colour) = (wrong == 1 ? "One thing in it never shows, in red under the others." : $"{wrong} things in it never show, in red under the others.", Wrong);
             else
                 text = _of?.WhyNot is not null ? "Space plays · the arrows step by a tick · Page Up and Page Down by a shot"
-                    : $"Space plays · arrows step, Page Up and Down by shots · C writes a caption, F adds a fade, D a dissolve, Insert a shot, M picks its music{(_canvas.Lanes.HasCamera ? ", F4 sets the camera, N goes through the cast" : "")} · , and . nudge what's chosen";
+                    : $"Space plays · arrows step, Page Up and Down by shots · C writes a caption, F adds a fade, D a dissolve, Insert a shot, M picks its music{(_canvas.Lanes.HasCamera ? ", F4 sets the camera, K shakes it, N goes through the cast" : "")} · , and . nudge what's chosen";
         }
         (_says.Text, _says.TooltipText) = (text, text);
         _says.AddThemeColorOverride("font_color", colour);
@@ -433,6 +437,8 @@ public sealed partial class TimelineView : VBoxContainer
         {
             if (drag.Bar.Pick.Lane == CinematicLane.Camera)
                 DropKey(drag);
+            else if (drag.Bar.Pick.Lane == CinematicLane.Shakes)
+                TimeShake(drag.Bar.Pick, drag.KeyTick, drag.Length);
             else if (drag.Bar.Pick is { Lane: CinematicLane.Cast } one)
                 EditCast(e =>
                 {
@@ -506,6 +512,8 @@ public sealed partial class TimelineView : VBoxContainer
             {
                 if (pick.IsMove)
                     ShotEdits.StartMove(r, drag.KeyTick);
+                else if (pick.Lane == CinematicLane.Shakes)
+                    ShotEdits.TimeShake(r, pick.At, drag.KeyTick, drag.Length);
                 else
                     ShotEdits.Move(r, pick.At, drag.KeyTick);
             }) is { } camera ? was with { Camera = camera } : null;
@@ -775,6 +783,8 @@ public sealed partial class TimelineView : VBoxContainer
     {
         if (Here is { Lane: CinematicLane.Camera } key)
             CopyKey(key);
+        else if (Here is { Lane: CinematicLane.Shakes } shake)
+            CopyShake(shake);
         else if (Here is { Lane: CinematicLane.Cast } one)
             CopyCast(one);
         else if (Here is { Lane: CinematicLane.Shots, IsDissolve: false } shot)
@@ -801,6 +811,14 @@ public sealed partial class TimelineView : VBoxContainer
             EditKeys(key.Shot, e =>
             {
                 e.Remove(key.At);
+                return null;
+            }, () => Choose(null));
+        }
+        else if (Here is { Lane: CinematicLane.Shakes } shake)
+        {
+            EditKeys(shake.Shot, e =>
+            {
+                e.RemoveShake(shake.At);
                 return null;
             }, () => Choose(null));
         }
@@ -848,6 +866,11 @@ public sealed partial class TimelineView : VBoxContainer
         if (pick.IsMove)
         {
             NudgeMove(pick, by);
+            return;
+        }
+        if (pick.Lane == CinematicLane.Shakes)
+        {
+            NudgeShake(pick, by);
             return;
         }
         if (pick.Lane == CinematicLane.Camera && _canvas.Lanes.Camera is { } camera && camera.Nudged(pick.At, by) is var to && to != pick.At)
@@ -1051,6 +1074,9 @@ public sealed partial class TimelineView : VBoxContainer
                 case CinematicLane.Camera:
                     AddKeyLines(pick, Add, menu);
                     break;
+                case CinematicLane.Shakes:
+                    AddShakeLines(Add, menu);
+                    break;
                 case CinematicLane.Cast:
                     AddCastLines(pick, Add, menu);
                     break;
@@ -1093,6 +1119,7 @@ public sealed partial class TimelineView : VBoxContainer
             if (ComposedAt(timeline.ShotAt(tick)) is not null)
             {
                 Add("Set the camera here", () => At(tick, () => SetCamera()), Key.F4);
+                AddShakeLines((text, act, press, with) => Add(text, () => At(tick, act), press, with));
                 Add("Put someone in…", () => At(tick, () => PickSomeone(isThing: false)), Key.Insert, KeyModifierMask.MaskShift);
                 Add("Put a thing in…", () => At(tick, () => PickSomeone(isThing: true)), Key.Insert, KeyModifierMask.MaskCtrl);
             }

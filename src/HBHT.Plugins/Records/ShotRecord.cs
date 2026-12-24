@@ -134,11 +134,25 @@ public sealed record ShotHold(int Tick, [property: RefersTo(RecordTypes.Item)] R
 /// <param name="Path">Where the camera is, what it's aimed at and how it's turned, by the tick. Beside a <paramref name="Move"/> they're kept and not gone by.</param>
 /// <param name="Move">A move of its own that an artist's program made: its place, the way it looks, its lens and its lean on every tick.</param>
 /// <param name="MoveStart">The tick the move begins on. Until then the camera is where it begins, and once it's over, where it ends. Left out, it's when the file it was brought in from has it.</param>
-public sealed record ShotCamera(IReadOnlyList<ShotCameraKey> Path = null!, [property: RefersTo(RecordTypes.CameraMove)] RecordId? Move = null, int? MoveStart = null)
+/// <param name="Shakes">When it shakes, over its keys or its move. Those that are on together add up.</param>
+public sealed record ShotCamera(
+    IReadOnlyList<ShotCameraKey> Path = null!,
+    [property: RefersTo(RecordTypes.CameraMove)] RecordId? Move = null,
+    int? MoveStart = null,
+    [property: KeyedList(nameof(ShotShake.Tick))] IReadOnlyList<ShotShake>? Shakes = null)
 {
     [KeyedList(nameof(ShotCameraKey.Tick))]
     public IReadOnlyList<ShotCameraKey> Path { get; init; } = Path ?? [];
 }
+
+/// <summary>
+/// A shake of the camera's: it comes in quickly, and dies away. It turns the view much more than it moves the camera, which never goes through what it's near.
+/// </summary>
+/// <param name="Tick">The tick it begins on.</param>
+/// <param name="Length">How many ticks it lasts, those it comes in and dies away over among them.</param>
+/// <param name="Strength">How far it turns the view at its most, in degrees: 0.6 for a camera that's held by hand, and 4 for a ship in a storm.</param>
+/// <param name="Speed">How many times it swings there and back in a second. Left out, it's 2: the ground shakes quicker than that, and a ship rolls slower.</param>
+public sealed record ShotShake(int Tick, int Length, float Strength, float? Speed = null);
 
 /// <summary>
 /// What the camera comes to by a tick. What a key leaves out goes on between the keys about it that say it, so the camera can be turned at one pace and moved at another. It goes smoothly through its keys, setting off and

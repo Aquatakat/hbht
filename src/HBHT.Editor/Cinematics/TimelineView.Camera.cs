@@ -136,6 +136,8 @@ public sealed partial class TimelineView
             return false;
         if (pick.IsMove)
             return record.Camera.Move is not null;
+        if (pick.Lane == CinematicLane.Shakes)
+            return record.Camera.Shakes?.Any(s => s.Tick == pick.At) == true;
         if (pick.Lane == CinematicLane.Camera)
             return record.Camera.Move is null && record.Camera.Path.Any(k => k.Tick == pick.At);
         return record.Cast.FirstOrDefault(m => m.Key == pick.Who) is { } member && pick.Part switch
@@ -149,7 +151,7 @@ public sealed partial class TimelineView
 
     /// <summary>Which of the shots the camera's and the cast's lanes are of: the composed one that's chosen, or else the one at the playhead.</summary>
     private int ShotOfLanes(CinematicTimeline timeline, CinematicPick? here) =>
-        here is { Lane: CinematicLane.Shots or CinematicLane.Camera or CinematicLane.Cast } chosen && ComposedAt(chosen.Shot) is not null ? chosen.Shot : timeline.ShotAt(_tick);
+        here is { Lane: CinematicLane.Shots or CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Cast } chosen && ComposedAt(chosen.Shot) is not null ? chosen.Shot : timeline.ShotAt(_tick);
 
     private void ShowLanes(CinematicTimeline timeline, CinematicPick? here)
     {
@@ -476,6 +478,8 @@ public sealed partial class TimelineView
     {
         if (!_canvas.Lanes.HasCamera)
             return false;
+        if (OnShakeKey(key))
+            return true;
         switch (key.Keycode)
         {
             case Key.F4 when !key.Echo:

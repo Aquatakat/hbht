@@ -9,6 +9,9 @@ public enum CinematicLane
     /// <summary>The keys of a composed shot's camera, for the one that's chosen or under the playhead.</summary>
     Camera,
 
+    /// <summary>When that camera shakes.</summary>
+    Shakes,
+
     /// <summary>The same shot's cast, a row for each.</summary>
     Cast,
     Captions,
@@ -16,7 +19,7 @@ public enum CinematicLane
     Music,
 }
 
-/// <summary>What there is on a timeline to pick, by its shot and, for a caption or a fade, its place in the shot's list; for a key of the shot's camera or of one of its cast, <paramref name="At"/> is its tick in the shot.</summary>
+/// <summary>What there is on a timeline to pick, by its shot and, for a caption or a fade, its place in the shot's list; for a key or a shake of the shot's camera or something of one of its cast, <paramref name="At"/> is its tick in the shot.</summary>
 /// <param name="Who">Whose it is, of the shot's cast, by their key.</param>
 /// <param name="Part">What of theirs it is.</param>
 public readonly record struct CinematicPick(CinematicLane Lane, int Shot, int At = 0, string? Who = null, ShotCastPart Part = ShotCastPart.Member)
@@ -77,7 +80,7 @@ public readonly record struct CinematicRow(int At, string Who, bool IsOpen, floa
 /// </summary>
 public sealed class CinematicLanes
 {
-    public const float RulerHigh = 22, ShotHigh = 60, RowHigh = 24, KeysHigh = 34, MusicHigh = 22, Gap = 4;
+    public const float RulerHigh = 22, ShotHigh = 60, RowHigh = 24, KeysHigh = 34, ShakesHigh = 18, MusicHigh = 22, Gap = 4;
 
     /// <summary>How tall one of the cast's row is, folded, and open: their marks, what they do and what they hold, one under another. However many there are, no more than <see cref="CastMost"/> of them is in sight.</summary>
     public const float FoldedHigh = 18, MarksHigh = 18, CuesHigh = 17, HoldsHigh = 15, OpenHigh = MarksHigh + CuesHigh + HoldsHigh, CastMost = OpenHigh + 4 * FoldedHigh;
@@ -153,6 +156,11 @@ public sealed class CinematicLanes
         {
             var tick = TickOf(timeline, camera!.Shot, mark.Tick);
             bars.Add(new CinematicBar(new CinematicPick(CinematicLane.Camera, camera.Shot, mark.Tick), tick, tick, tick + 1, 0, mark.Fault == ShotKeyFault.None ? CinematicFault.None : CinematicFault.Never));
+        }
+        foreach (var shake in camera?.Record.Camera.Shakes ?? [])
+        {
+            var (from, to) = (TickOf(timeline, camera!.Shot, shake.Tick), TickOf(timeline, camera.Shot, shake.Tick + shake.Length));
+            bars.Add(new CinematicBar(new CinematicPick(CinematicLane.Shakes, camera.Shot, shake.Tick), from, from, Math.Max(to, from + 1), 0, shake.Tick > camera.Last || shake.Tick + shake.Length <= 1 ? CinematicFault.Never : CinematicFault.None));
         }
         foreach (var (lane, row) in (cast?.Lanes ?? []).Select((l, i) => (l, i)))
         {
@@ -299,7 +307,8 @@ public sealed class CinematicLanes
         CinematicLane.Ruler => 0,
         CinematicLane.Shots => RulerHigh + Gap,
         CinematicLane.Camera => TopOf(CinematicLane.Shots) + ShotHigh + Gap,
-        CinematicLane.Cast => TopOf(CinematicLane.Camera) + (HasCamera ? KeysHigh + Gap : 0),
+        CinematicLane.Shakes => TopOf(CinematicLane.Camera) + (HasCamera ? KeysHigh + Gap : 0),
+        CinematicLane.Cast => TopOf(CinematicLane.Shakes) + (HasCamera ? ShakesHigh + Gap : 0),
         CinematicLane.Captions => TopOf(CinematicLane.Cast) + (HasCamera ? CastHigh + Gap : 0),
         CinematicLane.Fades => TopOf(CinematicLane.Captions) + _captionRows * RowHigh + Gap,
         _ => TopOf(CinematicLane.Fades) + _fadeRows * RowHigh + Gap,
@@ -310,6 +319,7 @@ public sealed class CinematicLanes
         CinematicLane.Ruler => RulerHigh,
         CinematicLane.Shots => ShotHigh,
         CinematicLane.Camera => HasCamera ? KeysHigh : 0,
+        CinematicLane.Shakes => HasCamera ? ShakesHigh : 0,
         CinematicLane.Cast => HasCamera ? CastHigh : 0,
         CinematicLane.Captions => _captionRows * RowHigh,
         CinematicLane.Fades => _fadeRows * RowHigh,
@@ -562,7 +572,7 @@ public sealed class CinematicLanes
             var inside = Math.Min(Edge, width * EdgeShare);
             return x < left + inside ? (CinematicPart.Start, Math.Abs(x - left)) : x >= left + width - inside ? (CinematicPart.End, Math.Abs(x - left - width)) : (CinematicPart.Body, Edge - 1);
         }
-        if (bar.Pick.Lane is CinematicLane.Captions or CinematicLane.Fades)
+        if (bar.Pick.Lane is CinematicLane.Captions or CinematicLane.Fades or CinematicLane.Shakes)
         {
             var inside = Math.Min(Edge, width * EdgeShare);
             var full = X(bar.Full);

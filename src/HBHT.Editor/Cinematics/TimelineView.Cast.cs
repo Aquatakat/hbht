@@ -79,7 +79,7 @@ public sealed partial class TimelineView
             if (now.Parent?.Text == "cast")
                 Choose(CinematicPick.Of(cast.Shot, now.Name));
             else if (int.TryParse(now.Name, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var tick) && now.Parent is { } list)
-                Choose(list.Text == "camera.path" ? new CinematicPick(CinematicLane.Camera, cast.Shot, tick)
+                Choose(list.Text == "camera.shakes" ? new CinematicPick(CinematicLane.Shakes, cast.Shot, tick) : list.Text == "camera.path" ? new CinematicPick(CinematicLane.Camera, cast.Shot, tick)
                     : list.Parent is { Parent.Text: "cast" } of ? new CinematicPick(CinematicLane.Cast, cast.Shot, tick, of.Name, list.Name switch { "path" => ShotCastPart.Mark, "cues" => ShotCastPart.Cue, _ => ShotCastPart.Hold }) : Here);
         };
 
@@ -118,7 +118,7 @@ public sealed partial class TimelineView
     internal IReadOnlyList<string> Chosen => Here is { Lane: CinematicLane.Cast, Who: { } who } ? [who, .. _others.Where(o => o != who)] : [];
 
     /// <summary>Whether something that's chosen is of a composed shot itself.</summary>
-    private static bool IsOfShot(CinematicPick pick) => pick.Lane is CinematicLane.Camera or CinematicLane.Cast;
+    private static bool IsOfShot(CinematicPick pick) => pick.Lane is CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Cast;
 
     /// <summary>The party of the editor's game.</summary>
     private ScriptCast Party

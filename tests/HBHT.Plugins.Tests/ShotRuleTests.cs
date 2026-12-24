@@ -73,6 +73,38 @@ public sealed class ShotRuleTests : IDisposable
         Assert.NotEmpty(OfMove("{ }"));
     }
 
+    // ---- Dissolves and shakes ------------------------------------------------------------------------------------------------------
+
+    /// <summary>What's said of a cinematic's dissolves, whose shots are all the same one, by how long each is and what it dissolves in over.</summary>
+    private List<(string Path, string Message)> OfDissolves(params (int Length, int Dissolve)[] shots) =>
+        Problems(Load(Shot(), string.Join(", ", shots.Select(s => $$"""{ "shot": "mymod:shot/walk", "length": {{s.Length}}, "dissolve": {{s.Dissolve}} }"""))));
+
+    [Fact]
+    public void ADissolveThatsTooLongSaysWhichShotIsTooShort()
+    {
+        // A shot of 103 ticks has 100 pictures.
+        Assert.Empty(OfDissolves((103, 100), (103, 0)));
+        Assert.Empty(OfDissolves((103, 0), (103, 60), (103, 40)));
+        Assert.Equal([("shots[1].dissolve", "It's to dissolve in over 90 ticks, and the shot itself has only 60 pictures, so it's played over 60. Make the dissolve shorter, or that shot longer.")], OfDissolves((103, 0), (63, 90)));
+        Assert.Equal([("shots[1].dissolve", "It's to dissolve in over 70 ticks, and the shot before it has only 60 pictures, and is to be seen first, so it's played over 59. Make the dissolve shorter, or that shot longer.")], OfDissolves((63, 0), (103, 70)));
+        Assert.Equal([("shots[2].dissolve", "It's to dissolve in over 50 ticks, and the shot before it has only 40 of its 100 pictures left once it has dissolved in itself, so it's played over 40. Make the dissolve shorter, or that shot longer.")], OfDissolves((103, 0), (103, 60), (103, 50)));
+        Assert.Equal([("shots[0].dissolve", "It's to dissolve in over 101 ticks, and the shot itself has only 100 pictures, so it's played over 100. Make the dissolve shorter, or that shot longer.")], OfDissolves((103, 101)));
+        Assert.Equal([("shots[1].dissolve", "A dissolve is as many ticks as it takes. Leave it out for a cut.")], OfDissolves((103, 0), (103, -1)));
+    }
+
+    [Fact]
+    public void AShakeThatCantBeOneSaysSo()
+    {
+        List<(string Path, string Message)> Of(string shake) => Problems(Load(Shot().Replace("\"camera\": {", $"\"camera\": {{ \"shakes\": [ {shake} ], ", StringComparison.Ordinal)));
+        Assert.Empty(Of("""{ "tick": -29, "length": 250, "strength": 0.6 }, { "tick": 40, "length": 30, "strength": 30, "speed": 10 }"""));
+        Assert.Equal([("camera.shakes[5].strength", "A shake turns the view by more than 0 degrees, and by 30 at the most.")], Of("""{ "tick": 5, "length": 20, "strength": 0 }"""));
+        Assert.Equal([("camera.shakes[5].strength", "A shake turns the view by more than 0 degrees, and by 30 at the most.")], Of("""{ "tick": 5, "length": 20, "strength": 31 }"""));
+        Assert.Equal([("camera.shakes[5].length", "A shake lasts for a tick at the least.")], Of("""{ "tick": 5, "length": 0, "strength": 1 }"""));
+        Assert.Equal([("camera.shakes[5].speed", "A shake swings more than 0 times in a second, and 10 at the most.")], Of("""{ "tick": 5, "length": 20, "strength": 1, "speed": 0 }"""));
+        Assert.Equal([("camera.shakes[-30]", "It's over at tick -1, before the shot's first picture, so nothing of it is seen.")], Of("""{ "tick": -30, "length": 30, "strength": 1 }"""));
+        Assert.Equal([("camera.shakes[101]", "It's at tick 101, and the shot is over at 100.")], Of("""{ "tick": 101, "length": 30, "strength": 1 }"""));
+    }
+
     [Fact]
     public void AGoodOneIsRight()
     {

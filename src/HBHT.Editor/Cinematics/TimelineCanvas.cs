@@ -378,6 +378,7 @@ public sealed partial class TimelineCanvas : Control
             CinematicLane.Camera when pick.IsMove && Lanes.Camera is { Move: { } move } of => $"{move.Id}: {move.Says(of.Last)}\nDrag it to have it begin at another time.",
             CinematicLane.Camera when Lanes.Camera is { } camera && camera.At(pick.At) is { } mark =>
                 $"The camera at {CinematicTimeline.Seconds(pick.At)}: {ShotKeys.Says(mark.Key, CastOf)}\n{SaysWay(mark)}{(camera.Why(pick.At, CastOf) is { } why ? $"\n{why}" : "")}\nDrag it to another time. A double-click goes to it.",
+            CinematicLane.Shakes when Lanes.Camera?.Record.Camera.Shakes?.FirstOrDefault(s => s.Tick == pick.At) is { } shake => $"{TimelineView.SaysShake(shake)}\nDrag it to another time, or either end to have it be longer or shorter. Up and Down, with it chosen, have it be stronger or weaker.",
             CinematicLane.Cast when Lanes.Cast?.Of(pick.Who) is { } lane => $"{lane.Says(pick.Part, pick.At, CastOf(pick.Who!), NameOfAny).Text}\nDrag it to another time. A double-click goes to it.",
             CinematicLane.Captions => $"“{shot.Captions[pick.At].Text.Trim()}”\n{CinematicTimeline.Seconds(shot.Captions[pick.At].End - shot.Captions[pick.At].Start)} from {from}{wrong}",
             CinematicLane.Fades => $"{NameOf(shot.Fades[pick.At].Color)}, over {CinematicTimeline.Seconds(shot.Fades[pick.At].Length)} from {from}{wrong}",
@@ -417,13 +418,13 @@ public sealed partial class TimelineCanvas : Control
         {
             var (x, y, width, height) = Lanes.PlaceOf(bar);
             // One that never shows is joined to its shot, which may be out of sight.
-            if (bar.Fault == CinematicFault.Never && bar.Pick.Lane is not (CinematicLane.Camera or CinematicLane.Cast))
+            if (bar.Fault == CinematicFault.Never && bar.Pick.Lane is not (CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Cast))
             {
                 var end = Lanes.X(timeline.Shots[bar.Pick.Shot].End);
                 DrawDashedLine(new Vector2(end, y + height / 2), new Vector2(x, y + height / 2), Wrong with { A = 0.6f }, 1, 4);
                 DrawLine(new Vector2(end, y), new Vector2(end, y + height), Wrong with { A = 0.6f }, 1);
             }
-            if (x > Size.X || x + width < 0 || bar.Pick.Lane is CinematicLane.Camera or CinematicLane.Cast)
+            if (x > Size.X || x + width < 0 || bar.Pick.Lane is CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Cast)
                 continue;
             var at = new Rect2(x, y, width, height);
             switch (bar.Pick.Lane)
@@ -453,6 +454,7 @@ public sealed partial class TimelineCanvas : Control
         foreach (var (_, tick) in Lanes.Meets())
             DrawMeet(new Vector2(Lanes.X(tick), Lanes.TopOf(CinematicLane.Shots) + CinematicLanes.MeetsAt));
         DrawCamera(timeline);
+        DrawShakes(timeline);
         DrawCast(timeline);
         foreach (var cut in Lanes.Cuts())
             DrawCut(new Vector2(Lanes.X(cut.Tick), Lanes.TopOf(CinematicLane.Music) + CinematicLanes.MusicHigh / 2), cut.GoesOn);
@@ -524,6 +526,40 @@ public sealed partial class TimelineCanvas : Control
             var says = new[] { mark.Key.Position is not null, mark.Key.Aim is not null || mark.Key.AimAt is not null, mark.Key.Fov is not null, mark.Key.Roll is not null };
             for (var i = 0; i < says.Length; i++)
                 DrawRect(new Rect2(at.X - 8 + i * 4, top + 24, 3, 7), says[i] ? colour : new Color(1, 1, 1, 0.14f));
+        }
+    }
+
+    /// <summary>The camera's shakes: a bar for each, with how much of it there is all along, by how strong it is, and faint where the shot isn't on.</summary>
+    private void DrawShakes(CinematicTimeline timeline)
+    {
+        if (!Lanes.HasCamera || Lanes.Camera is not { } camera)
+            return;
+        var (span, top) = (timeline.Shots[camera.Shot], Lanes.TopOf(CinematicLane.Shakes));
+        var (from, to) = (Lanes.X(span.First), Lanes.X(span.End));
+        DrawRect(new Rect2(0, top, Math.Max(0, from), CinematicLanes.ShakesHigh), Back with { A = 0.6f });
+        DrawRect(new Rect2(to, top, Math.Max(0, Size.X - to), CinematicLanes.ShakesHigh), Back with { A = 0.6f });
+        foreach (var shake in (camera.Record.Camera.Shakes ?? []).OrderBy(s => new CinematicPick(CinematicLane.Shakes, camera.Shot, s.Tick) == Here))
+        {
+            if (Lanes.BarOf(new CinematicPick(CinematicLane.Shakes, camera.Shot, shake.Tick)) is not { } bar)
+                continue;
+            var (x, y, width, high) = Lanes.PlaceOf(bar);
+            if (x > Size.X || x + width < 0)
+                continue;
+            var colour = bar.Fault == CinematicFault.Never ? Wrong.Darkened(0.35f) : Camera.Darkened(0.5f);
+            var seen = Math.Clamp(to, x, x + width);
+            DrawRect(new Rect2(seen, y, x + width - seen, high), colour with { A = 0.35f });
+            DrawRect(new Rect2(x, y, seen - x, high), colour);
+            // As far to either side of the middle as there is of it, and no further than there's room for.
+            var (middle, most) = (y + high / 2, Math.Min(high / 2 - 1, 2 + shake.Strength * 1.5f));
+            var (left, right) = (Math.Max(x, 0), Math.Min(x + width, Size.X));
+            for (var at = left; at < right; at += 3)
+            {
+                var off = Math.Max(0.5f, most * ShotShaking.ShareAt(shake, Lanes.TickAt(at) - span.First + 1));
+                DrawLine(new Vector2(at + 0.5f, middle - off), new Vector2(at + 0.5f, middle + off), Camera with { A = at < to ? 0.6f : 0.2f }, 1);
+            }
+            var isHere = bar.Pick == Here;
+            DrawRect(new Rect2(x, y, width, high).Grow(-0.5f), isHere ? HasFocus() ? Chosen : Chosen.Darkened(0.25f) : Edge, false, isHere ? 2 : 1);
+            Write($"{shake.Strength:0.##}°", new Vector2(left + 6, middle + 4), right - left - 8, Words, 11);
         }
     }
 
@@ -748,7 +784,9 @@ public sealed partial class TimelineCanvas : Control
         var its = timeline.Cinematic.Shots[shot];
         // What's to be read stays in sight as a long one is scrolled past.
         var isOver = false;
-        var left = Math.Clamp(-at.Position.X, 0, Math.Max(0, at.Size.X - 150));
+        // It's beside what the shot dissolves in over, if there's room.
+        var over = Lanes.X(timeline.Shots[shot].First + timeline.Shots[shot].Dissolve) - at.Position.X is var x && x < at.Size.X - 24 ? x : 0;
+        var left = Math.Max(over, Math.Clamp(-at.Position.X, 0, Math.Max(0, at.Size.X - 150)));
         var room = at.Size.X - left;
         if (PictureOf(its) is { } picture)
         {
