@@ -24,6 +24,11 @@ public readonly record struct CinematicPick(CinematicLane Lane, int Shot, int At
     /// <summary>One of a shot's cast.</summary>
     public static CinematicPick Of(int shot, string who) => new(CinematicLane.Cast, shot, 0, who);
 
+    /// <summary>The move that a shot's camera goes by in place of its keys.</summary>
+    public static CinematicPick MoveOf(int shot) => new(CinematicLane.Camera, shot, 0, null, ShotCastPart.Move);
+
+    public bool IsMove => Part == ShotCastPart.Move;
+
     public (int, int) Place => (Shot, At);
 }
 
@@ -128,6 +133,11 @@ public sealed class CinematicLanes
         var bars = new List<CinematicBar>();
         for (var i = 0; i < timeline.Shots.Count; i++)
             bars.Add(new CinematicBar(new CinematicPick(CinematicLane.Shots, i), timeline.Shots[i].First, timeline.Shots[i].End, timeline.Shots[i].End, 0));
+        if (camera?.Move is { } move)
+        {
+            var (from, to) = (TickOf(timeline, camera.Shot, move.Start), TickOf(timeline, camera.Shot, move.End));
+            bars.Add(new CinematicBar(CinematicPick.MoveOf(camera.Shot), from, to, to + 1, 0, move.Length == 0 || move.Start > camera.Last ? CinematicFault.Never : CinematicFault.None));
+        }
         foreach (var mark in camera?.Marks ?? [])
         {
             var tick = TickOf(timeline, camera!.Shot, mark.Tick);
@@ -415,6 +425,8 @@ public sealed class CinematicLanes
         var (x, end) = (X(bar.First), X(bar.End));
         var lane = bar.Pick.Lane;
         // A key is a moment, so its mark is about it.
+        if (bar.Pick.IsMove)
+            return (x, TopOf(lane) + 4, Math.Max(end - x, 6), KeysHigh - 8);
         if (lane == CinematicLane.Camera)
             return (KeyX(bar.First) - KeyWide / 2, TopOf(lane), KeyWide, KeysHigh);
         if (lane == CinematicLane.Cast)
@@ -494,6 +506,8 @@ public sealed class CinematicLanes
     // Shots aren't stretched: a shot is as long as its length says.
     private (CinematicPart Part, float Off) PartAt(CinematicBar bar, float x, float left, float width)
     {
+        if (bar.Pick.IsMove)
+            return x >= left && x < left + width ? (CinematicPart.Body, 0) : (CinematicPart.None, 0);
         if (bar.Pick is { Lane: CinematicLane.Camera } or { Lane: CinematicLane.Cast, Part: ShotCastPart.Mark })
             return (CinematicPart.Body, Math.Abs(x - left - width / 2));
         // One that's over almost at once is still to be taken hold of.
@@ -545,7 +559,7 @@ public sealed class CinematicLanes
                 continue;
             ticks.Add(bar.First);
             // What's held or goes on is over only as the shot is, or as what comes next begins.
-            if (bar.Pick.Lane == CinematicLane.Camera || bar.Pick is { Lane: CinematicLane.Cast, Part: not ShotCastPart.Cue })
+            if (bar.Pick is { Lane: CinematicLane.Camera, IsMove: false } || bar.Pick is { Lane: CinematicLane.Cast, Part: not ShotCastPart.Cue })
                 continue;
             if (bar.Pick.Lane == CinematicLane.Fades)
                 ticks.Add(bar.Full);

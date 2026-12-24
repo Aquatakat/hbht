@@ -21,6 +21,8 @@ public static class PreviewKinds
         // So is a cinematic, as one with no flag is yet.
         RecordTypes.Cinematic when state.Plugins.GetJson(id) is not null => Timeline,
         RecordTypes.Lua => Lua,
+        // It has nothing to draw: it's seen on the timeline.
+        RecordTypes.CameraMove => Panel,
         RecordTypes.Actor when ModelPage.SceneOf(state.Plugins, id) is not null => Model,
         _ when state.Catalog.Find(id)?.Asset("glb") is not null => Model,
         _ => Panel,

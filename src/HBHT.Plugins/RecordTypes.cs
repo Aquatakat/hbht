@@ -183,6 +183,9 @@ public static class RecordTypes
     /// <summary>A cinematic's shot that's made of the game's places and people (docs/systems/cinematics.md#composed-shots). Only mods have them.</summary>
     public const string Shot = "shot";
 
+    /// <summary>A composed shot's camera's move, made elsewhere and brought in: an asset alone (docs/systems/cinematics.md#a-move-from-blender). Only mods have them.</summary>
+    public const string CameraMove = "cameramove";
+
     /// <summary>The credits' cards. There's one, <c>aidyn:credits/0</c>.</summary>
     public const string Credits = "credits";
 
@@ -280,6 +283,7 @@ public static class RecordTypes
         new(Emitters, typeof(EmittersRecord), KeyKind.Borg, LazyFolder: "emitters"),
         new(Cinematic, typeof(CinematicRecord), KeyKind.Decimal),
         new(Shot, typeof(ShotRecord), KeyKind.Decimal),
+        new(CameraMove, null, KeyKind.Decimal),
         new(Credits, typeof(CreditsRecord), KeyKind.Decimal, Singleton: true),
         new(NewGame, typeof(NewGameRecord), KeyKind.Decimal, Singleton: true),
         new(Title, typeof(TitleRecord), KeyKind.Decimal, Singleton: true),

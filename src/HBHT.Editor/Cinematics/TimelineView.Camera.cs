@@ -2,6 +2,7 @@ using HBHT.Core;
 using HBHT.Core.Cinematics;
 using HBHT.Core.Scripts;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 using Godot;
@@ -53,8 +54,9 @@ public sealed partial class TimelineView
 
     private void MakeCamera()
     {
-        foreach (var control in new Control[] { _set, _aim, _lens, _lean, _back, _swap, _frameIt })
+        foreach (var control in new Control[] { _set, _aim, _lens, _lean, _back, _swap, _frameIt, _blender })
             _cameraBar.AddChild(control);
+        MakeMove();
         _set.Pressed += () => SetCamera(Input.IsKeyPressed(Key.Shift));
         _back.Pressed += () => _pane.Return();
         _swap.Pressed += () =>
@@ -121,8 +123,8 @@ public sealed partial class TimelineView
     /// <summary>The composed shot that one of the cinematic's is, or null for a baked one.</summary>
     private RecordId? ComposedAt(int shot) => _timeline is { } timeline && shot >= 0 && shot < timeline.Cinematic.Shots.Count ? timeline.Cinematic.Shots[shot].Shot : null;
 
-    /// <summary>Whether a composed shot is one of the cinematic's.</summary>
-    public bool Plays(RecordId shot) => _timeline?.Cinematic.Shots.Any(s => s.Shot == shot) == true;
+    /// <summary>Whether a composed shot is one of the cinematic's, or a move is what one of them has its camera go by.</summary>
+    public bool Plays(RecordId shot) => _timeline?.Cinematic.Shots.Any(s => s.Shot == shot || shot.Type == RecordTypes.CameraMove && s.Shot is { } its && _tab.State.Plugins.TryGet<ShotRecord>(its)?.Camera.Move == shot) == true;
 
     private bool Has(CinematicPick pick)
     {
@@ -132,8 +134,10 @@ public sealed partial class TimelineView
             return CinematicEdits.Has(timeline.Cinematic, pick);
         if (ComposedAt(pick.Shot) is not { } shot || _tab.State.Plugins.TryGet<ShotRecord>(shot) is not { } record)
             return false;
+        if (pick.IsMove)
+            return record.Camera.Move is not null;
         if (pick.Lane == CinematicLane.Camera)
-            return record.Camera.Path.Any(k => k.Tick == pick.At);
+            return record.Camera.Move is null && record.Camera.Path.Any(k => k.Tick == pick.At);
         return record.Cast.FirstOrDefault(m => m.Key == pick.Who) is { } member && pick.Part switch
         {
             ShotCastPart.Mark => member.Path.Any(k => k.Tick == pick.At),
@@ -160,7 +164,7 @@ public sealed partial class TimelineView
     {
         var shot = ShotOfLanes(timeline, here);
         return shot < 0 || shot >= timeline.Cinematic.Shots.Count || timeline.Cinematic.Shots[shot].Shot is not { } id || _tab.State.Plugins.TryGet<ShotRecord>(id) is not { } record ? null
-            : new ShotKeys(_tried is { } tried && tried.Shot == id ? tried.Record : record, shot, timeline.Shots[shot].Drawn, who => record.Cast.FirstOrDefault(m => m.Key == who) is not { } member || IsThere(member));
+            : new ShotKeys(_tried is { } tried && tried.Shot == id ? tried.Record : record, shot, timeline.Shots[shot].Drawn, who => record.Cast.FirstOrDefault(m => m.Key == who) is not { } member || IsThere(member), record.Camera.Move is { } move ? CameraMove.For(_tab.State.Plugins, move) : null);
     }
 
     /// <summary>Has the lane be another shot's, as what's chosen or the playhead has gone to one.</summary>
@@ -208,7 +212,7 @@ public sealed partial class TimelineView
         _now = (shot, id, view.Play, tick);
         if (_diagram is not { } was || was.Play != view.Play || was.Shot != shot || was.Last != timeline.Shots[shot].Drawn)
         {
-            var keys = new ShotKeys(view.Play.Shot, shot, timeline.Shots[shot].Drawn, who => view.Play.Cast.FirstOrDefault(a => a.Key == who)?.IsThere != false);
+            var keys = new ShotKeys(view.Play.Shot, shot, timeline.Shots[shot].Drawn, who => view.Play.Cast.FirstOrDefault(a => a.Key == who)?.IsThere != false, view.Play.Move);
             _diagram = (view.Play, shot, timeline.Shots[shot].Drawn, new ShotDiagram(view.Play, keys));
         }
         ShowPicked();
@@ -220,7 +224,7 @@ public sealed partial class TimelineView
     private void ShowPicked()
     {
         var isHere = Here is { } here && here.Shot == _now?.Shot;
-        _pane.Outside.Picked = isHere && Here is { Lane: CinematicLane.Camera } key ? key.At : null;
+        _pane.Outside.Picked = isHere && Here is { Lane: CinematicLane.Camera, IsMove: false } key ? key.At : null;
         _pane.Outside.Choose(isHere ? Chosen : [], isHere && Here is { Lane: CinematicLane.Cast, Who: { } who } && MarkOf(who) is { } mark ? (who, mark) : null);
     }
 
@@ -244,7 +248,9 @@ public sealed partial class TimelineView
         // While a shot's still being made, the picture is another's.
         if (_now is { } now && _waitsFor is null && _pane.ViewOf(now.Play, now.Tick) is { } view)
         {
-            aimed = Plan(now.Play, now.Tick, view);
+            // A move has no keys to plan any of.
+            if (now.Play.Shot.Camera.Move is null)
+                aimed = Plan(now.Play, now.Tick, view);
             _isFilling = true;
             (_lens.Value, _lean.Value) = (view.Fov, view.Roll);
             _isFilling = false;
@@ -257,11 +263,12 @@ public sealed partial class TimelineView
         foreach (var control in new Control[] { _set, _aim, _lens, _lean })
             control.Visible = canChange && _plans is not null && (going is null || control == _set);
         _back.Visible = _pane.Flight is not null && !_pane.IsOutside;
-        _swap.Visible = _now is not null;
+        _swap.Visible = _blender.Visible = _now is not null;
         _frameIt.Visible = _pane.IsOutside;
         (_swap.Text, _swap.TooltipText) = _pane.IsOutside ? ("Its picture", "What the shot shows, large (F6)") : ("From outside", "The place from outside, large, with the way the camera goes and its keys to move (F6)");
         var isFlown = _pane.Flight is not null || _pane.IsOutside;
-        var text = _plans is not { } plan ? ComposedAt(_canvas.Lanes.Timeline?.ShotAt(_tick) ?? -1) is null ? "This shot's camera is its animation's, and can't be set." : ""
+        var text = _plans is not { } plan ? ComposedAt(_canvas.Lanes.Timeline?.ShotAt(_tick) ?? -1) is null ? "This shot's camera is its animation's, and can't be set."
+                : going ?? (MoveHere is not { } move ? "" : isFlown && canChange ? ShotEdits.WhyNoKeys(move.Id) : $"The camera goes by {ShotEdits.NameOf(move.Id)}, made in Blender. Blender… writes the shot out again, brings in a newer one, or goes back to keys.")
             : !canChange ? _of!.WhyNot!
             : going is not null ? going
             : isFlown ? $"F4: {Lower(plan.Says(NameOf))}"
@@ -300,6 +307,8 @@ public sealed partial class TimelineView
     public void SetCamera(bool spot = false)
     {
         if (!CanChange())
+            return;
+        if (HasNoKeys())
             return;
         Hold();
         _pane.Outside.FinishNudging();
@@ -371,7 +380,15 @@ public sealed partial class TimelineView
         ShowTick();
     }
 
-    private void DropKey(CinematicDrag drag) => EditKeys(drag.Bar.Pick.Shot, e =>
+    private void DropKey(CinematicDrag drag)
+    {
+        if (drag.Bar.Pick.IsMove)
+            DropMove(drag);
+        else
+            MoveKey(drag);
+    }
+
+    private void MoveKey(CinematicDrag drag) => EditKeys(drag.Bar.Pick.Shot, e =>
     {
         e.Move(drag.Bar.Pick.At, drag.KeyTick);
         return drag.Bar.Pick with { At = drag.KeyTick };
@@ -379,6 +396,8 @@ public sealed partial class TimelineView
 
     private void CopyKey(CinematicPick key)
     {
+        if (HasNoKeys())
+            return;
         if (_now is not { } now || now.Shot != key.Shot || ShotKeys.KeyAt(now.Play.Shot.Camera.Path, now.Tick) is not null)
         {
             _tab.Say("Put the playhead where the copy's to be, in the same shot and where there's no key yet.");
@@ -393,6 +412,8 @@ public sealed partial class TimelineView
 
     private void SetWay(ShotKeyWay way)
     {
+        if (HasNoKeys())
+            return;
         if (Here is not { Lane: CinematicLane.Camera } key)
         {
             _tab.Say("Choose one of the camera's keys first: [ and ] go from one to the next.");
@@ -411,6 +432,14 @@ public sealed partial class TimelineView
         Hold();
         if (_canvas.Lanes is not { Camera: { } camera, Timeline: { } timeline })
             return;
+        // The one thing there is to go to.
+        if (camera.Move is not null)
+        {
+            var its = CinematicPick.MoveOf(camera.Shot);
+            Choose(its);
+            GoTo(its);
+            return;
+        }
         var from = Here is { Lane: CinematicLane.Camera } key ? key.At : _tick - timeline.Shots[camera.Shot].First + 1;
         if (camera.Beside(from, way) is not { } next)
             return;
@@ -421,7 +450,9 @@ public sealed partial class TimelineView
 
     private void AddKeyLines(CinematicPick key, Action<string, Action, Key, KeyModifierMask> add, PopupMenu menu)
     {
-        if (_canvas.Lanes.Camera?.At(key.At) is not { } mark)
+        if (key.IsMove)
+            AddMoveLines(key.Shot, add);
+        if (key.IsMove || _canvas.Lanes.Camera?.At(key.At) is not { } mark)
             return;
         foreach (var (way, says, press) in new[] { (ShotKeyWay.Eased, "Come to it gently", Key.Key1), (ShotKeyWay.Steady, "Come to it at a steady speed", Key.Key2), (ShotKeyWay.Cut, "Cut to it", Key.Key3) })
         {

@@ -1,4 +1,6 @@
 using System.Globalization;
+using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Cinematics;
@@ -39,6 +41,20 @@ public sealed record ShotKeyMark(ShotCameraKey Key, ShotKeyWay Way, bool IsFirst
     public int Tick => Key.Tick;
 }
 
+/// <summary>A move that a composed shot's camera goes by in place of its keys, as its lane has it.</summary>
+/// <param name="Start">The tick of the shot it begins on, which may be before its first picture.</param>
+/// <param name="Length">How many ticks it lasts, or 0 for one that can't be read.</param>
+public sealed record ShotMoveMark(RecordId Id, int Start, int Length)
+{
+    /// <summary>The tick it's come to its end on.</summary>
+    public int End => Start + Math.Max(1, Length) - 1;
+
+    /// <summary>What there is to say of it: its name, how long it is, and how that goes with the shot.</summary>
+    /// <param name="last">The tick of the shot's last picture.</param>
+    public string Says(int last) => Length == 0 ? $"{Id} can't be read, so the camera has nothing to go by: Problems says why."
+        : $"{ShotEdits.NameOf(Id)}, a move of {CinematicTimeline.Seconds(Length)} from Blender{(Start > last ? $", begins {CinematicTimeline.Seconds(Start - last)} after the shot's last picture, so the camera only stands where it begins." : ShotEdits.Fits(Start, Length, last) is { } fits ? $". {fits}" : ".")}";
+}
+
 /// <summary>
 /// A composed shot's camera as a lane of its cinematic's timeline (docs/systems/editor.md#a-composed-shots-camera): its keys, how it comes to each, and which of them do nothing.
 /// </summary>
@@ -48,9 +64,15 @@ public sealed class ShotKeys
     /// <param name="shot">Which of the cinematic's shots it is.</param>
     /// <param name="last">The tick of its last picture there.</param>
     /// <param name="isThere">Whether one of the cast is there, by their key, as a companion may not be.</param>
-    public ShotKeys(ShotRecord record, int shot, int last, Func<string, bool> isThere)
+    /// <param name="move">The move its camera names, or null for none, or for one that can't be read.</param>
+    public ShotKeys(ShotRecord record, int shot, int last, Func<string, bool> isThere, CameraMove? move = null)
     {
         (Record, Shot, Last) = (record, shot, last);
+        if (record.Camera.Move is { } id)
+        {
+            Move = new ShotMoveMark(id, record.Camera.MoveStart ?? move?.Begins ?? 1, move?.Length ?? 0);
+            return;
+        }
         var keys = record.Camera.Path.OrderBy(k => k.Tick).ToList();
         var followed = ShotPlay.FollowedOf(keys, who => record.Cast.All(m => m.Key != who) || isThere(who));
         Marks = [.. keys.Select(k => new ShotKeyMark(k, WayOf(k), k == followed.FirstOrDefault(), k.AimAt is { } who && record.Cast.All(m => m.Key != who) ? ShotKeyFault.Unknown
@@ -65,8 +87,11 @@ public sealed class ShotKeys
     /// <summary>The tick of its last picture.</summary>
     public int Last { get; }
 
-    /// <summary>Its keys, in order.</summary>
-    public IReadOnlyList<ShotKeyMark> Marks { get; }
+    /// <summary>The move it goes by, or null where it goes by its keys.</summary>
+    public ShotMoveMark? Move { get; }
+
+    /// <summary>Its keys, in order; none while it goes by a move, as they wait till that's gone.</summary>
+    public IReadOnlyList<ShotKeyMark> Marks { get; } = [];
 
     public ShotKeyMark? At(int tick) => Marks.FirstOrDefault(m => m.Tick == tick);
 

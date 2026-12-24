@@ -21,6 +21,9 @@ public enum ShotCastPart
 
     /// <summary>What they hold.</summary>
     Hold,
+
+    /// <summary>Of the camera, not of anyone: the move it goes by in place of its keys.</summary>
+    Move,
 }
 
 /// <summary>Why a cue doesn't play as it says.</summary>

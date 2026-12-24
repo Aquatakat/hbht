@@ -315,6 +315,7 @@ public sealed partial class TimelineView : VBoxContainer
         var (record, part) = _canvas.Here switch
         {
             null => (_of.Cinematic, null),
+            { IsMove: true } when composed is { } its => (its, FieldPath.Root.Field("camera")),
             { Lane: CinematicLane.Camera } key when composed is { } its => (its, ShotEdits.PathOf(key.At)),
             { Lane: CinematicLane.Cast } one when composed is { } its => (its, ShotEdits.PathOf(one.Who!, one.Part, one.At)),
             { Lane: CinematicLane.Shots } when composed is { } its && _showsShot => (its, null),
@@ -339,6 +340,8 @@ public sealed partial class TimelineView : VBoxContainer
             var wrong = timeline.Captions.Concat(timeline.Fades).Count(m => m.Fault == CinematicFault.Never);
             if (_canvas.Here is { Lane: CinematicLane.Captions or CinematicLane.Fades } here && timeline.Says(here) is { } says)
                 (text, colour) = (says, Wrong);
+            else if (_canvas.Here is { IsMove: true } && _canvas.Lanes.Camera is { Move: { } move } of_)
+                (text, colour) = ($"{char.ToUpperInvariant(move.Says(of_.Last)[0])}{move.Says(of_.Last)[1..]} Drag it to another time, or , and . nudge it · Delete goes back to keys", move.Length == 0 || move.Start > of_.Last ? Wrong : Dim);
             else if (_canvas.Here is { Lane: CinematicLane.Camera } key && _canvas.Lanes.Camera is { } camera && camera.At(key.At) is { } mark)
             {
                 (text, colour) = (camera.Why(key.At, NameOf) is { } why ? ($"{why} It says: {ShotKeys.Says(mark.Key, NameOf)}.", Wrong)
@@ -494,11 +497,17 @@ public sealed partial class TimelineView : VBoxContainer
             if (ComposedAt(pick.Shot) is not { } shot || _tab.State.Plugins.TryGet<ShotRecord>(shot) is not { } was)
                 return;
             var edits = new ShotEdits(_of!.Session, shot);
-            var tried = pick.Lane == CinematicLane.Cast ? edits.TryAll(r => ShotEdits.Move(r, pick.Who!, pick.Part, pick.At, drag.KeyTick)) : edits.Try(r => ShotEdits.Move(r, pick.At, drag.KeyTick)) is { } camera ? was with { Camera = camera } : null;
+            var tried = pick.Lane == CinematicLane.Cast ? edits.TryAll(r => ShotEdits.Move(r, pick.Who!, pick.Part, pick.At, drag.KeyTick)) : edits.Try(r =>
+            {
+                if (pick.IsMove)
+                    ShotEdits.StartMove(r, drag.KeyTick);
+                else
+                    ShotEdits.Move(r, pick.At, drag.KeyTick);
+            }) is { } camera ? was with { Camera = camera } : null;
             if (tried is null)
                 return;
             _tried = (shot, tried);
-            Redraw(_timeline, pick with { At = drag.KeyTick });
+            Redraw(_timeline, pick.IsMove ? pick : pick with { At = drag.KeyTick });
             if (drag.IsBeside)
                 (_says.Text, _says.TooltipText) = ("There's one there already, and there can be only one on a tick: it goes beside it.", "");
             ShowTick();
@@ -770,6 +779,10 @@ public sealed partial class TimelineView : VBoxContainer
                 }))
                 Choose(null);
         }
+        else if (Here is { IsMove: true } move)
+        {
+            BackToKeys(move.Shot);
+        }
         else if (Here is { Lane: CinematicLane.Camera } key)
         {
             EditKeys(key.Shot, e =>
@@ -809,6 +822,11 @@ public sealed partial class TimelineView : VBoxContainer
         if (pick.Lane == CinematicLane.Shots)
         {
             Do(() => new CinematicPick(CinematicLane.Shots, MoveShot(pick.Shot, by < 0 ? Math.Max(0, pick.Shot - 1) : Math.Min(timeline.Shots.Count, pick.Shot + 2))));
+            return;
+        }
+        if (pick.IsMove)
+        {
+            NudgeMove(pick, by);
             return;
         }
         if (pick.Lane == CinematicLane.Camera && _canvas.Lanes.Camera is { } camera && camera.Nudged(pick.At, by) is var to && to != pick.At)

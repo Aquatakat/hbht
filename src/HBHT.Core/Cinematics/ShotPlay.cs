@@ -1,5 +1,6 @@
 using System.Numerics;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Cinematics;
@@ -9,7 +10,44 @@ namespace HBHT.Core.Cinematics;
 /// <param name="Aim">What it's aimed at.</param>
 /// <param name="Fov">How much it sees from top to bottom, in degrees.</param>
 /// <param name="Roll">How far it's leant over to its right, in degrees.</param>
-public readonly record struct ShotView(Vector3 Eye, Vector3 Aim, float Fov, float Roll);
+public readonly record struct ShotView(Vector3 Eye, Vector3 Aim, float Fov, float Roll)
+{
+    // How far off what it looks at is said to be, where only the way it looks is known.
+    private const float Ahead = 5;
+
+    /// <summary>The way it looks, one long.</summary>
+    private Vector3 Way => Vector3.Normalize(Aim - Eye);
+
+    /// <summary>What's up to a camera with no lean that looks some way. Straight up or down there's no up to go by, so it's north, as the views have it.</summary>
+    private static (Vector3 Right, Vector3 Up) Level(Vector3 way)
+    {
+        var right = Vector3.Normalize(Vector3.Cross(way, MathF.Abs(way.Y) > 0.9999f ? -Vector3.UnitZ : Vector3.UnitY));
+        return (right, Vector3.Cross(right, way));
+    }
+
+    /// <summary>How it's turned, as a glTF's camera is, which looks along its −Z with its +Y up.</summary>
+    public Quaternion Turn
+    {
+        get
+        {
+            var way = Way;
+            var (right, up) = Level(way);
+            var level = Quaternion.CreateFromRotationMatrix(new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, -way.X, -way.Y, -way.Z, 0, 0, 0, 0, 1));
+            return Quaternion.Normalize(Quaternion.CreateFromAxisAngle(way, Roll * MathF.PI / 180) * level);
+        }
+    }
+
+    /// <summary>What a camera sees that's turned some way (<see cref="Turn"/>).</summary>
+    public static ShotView Of(Vector3 eye, Quaternion turn, float fov)
+    {
+        var aim = eye + Vector3.Normalize(Vector3.Transform(-Vector3.UnitZ, turn)) * Ahead;
+        // By the way that's left once it's a place, as that's what it's drawn by.
+        var view = new ShotView(eye, aim, fov, 0);
+        var (right, up) = Level(view.Way);
+        var top = Vector3.Transform(Vector3.UnitY, turn);
+        return view with { Roll = MathF.Atan2(Vector3.Dot(top, right), Vector3.Dot(top, up)) * 180 / MathF.PI };
+    }
+}
 
 /// <summary>
 /// A composed shot on its stage (docs/systems/cinematics.md#composed-shots): where everyone is, what they're doing and what the camera sees on any tick, each by the tick alone, so that a tick that's gone straight to is as
@@ -24,9 +62,10 @@ public sealed class ShotPlay
     public const float Near = 0.1f, Far = Sky.SkyDirector.TrekFar;
 
     private readonly ShotTrack _eye, _aim, _fov, _roll;
+    private readonly PluginSet _plugins;
 
     public ShotPlay(PluginSet plugins, ShotStage stage, ShotRecord shot)
-        : this(stage, shot, [.. shot.Cast.Select((m, i) => Make(plugins, stage, m, i))])
+        : this(plugins, stage, shot, [.. shot.Cast.Select((m, i) => Make(plugins, stage, m, i))])
     {
     }
 
@@ -35,9 +74,11 @@ public sealed class ShotPlay
     /// <summary>What someone's animations roll from, by their place in the cast.</summary>
     internal static uint SeedOf(int place) => (uint)(place + 1) * 104729;
 
-    private ShotPlay(ShotStage stage, ShotRecord shot, IReadOnlyList<ShotActor> cast)
+    private ShotPlay(PluginSet plugins, ShotStage stage, ShotRecord shot, IReadOnlyList<ShotActor> cast)
     {
-        (Stage, Shot, Cast) = (stage, shot, cast);
+        (_plugins, Stage, Shot, Cast) = (plugins, stage, shot, cast);
+        Move = MoveOf(plugins, shot.Camera);
+        MoveStart = shot.Camera.MoveStart ?? Move?.Begins ?? 0;
         var keys = FollowedOf([.. shot.Camera.Path.OrderBy(k => k.Tick)], who => Cast.FirstOrDefault(a => a.Key == who)?.IsThere != false);
         Followed = keys;
         var cuts = keys.Where(k => k.Cut).Select(k => k.Tick).ToList();
@@ -61,11 +102,22 @@ public sealed class ShotPlay
     /// <summary>The cast, in the record's order, those among them who aren't there.</summary>
     public IReadOnlyList<ShotActor> Cast { get; }
 
-    /// <summary>The keys the camera goes by, in the order of their ticks.</summary>
+    /// <summary>The move the camera goes by in place of its keys, or null where it has none.</summary>
+    public CameraMove? Move { get; }
+
+    /// <summary>The tick its move begins on.</summary>
+    public int MoveStart { get; }
+
+    private static CameraMove? MoveOf(PluginSet plugins, ShotCamera camera) => camera.Move is { } id ? CameraMove.For(plugins, id) : null;
+
+    /// <summary>Whether it's just what a record is, with the plugins as they are now: a move is a file, which may be another under the same name.</summary>
+    public bool IsOf(PluginSet plugins, ShotRecord shot) => Shot == shot && Move == MoveOf(plugins, shot.Camera);
+
+    /// <summary>The keys the camera goes by, in the order of their ticks, or would but for its move.</summary>
     public IReadOnlyList<ShotCameraKey> Followed { get; }
 
     /// <summary>The same shot on the same stage, with the same cast as far as they've been played, seen through another camera: it takes no time, where another shot has all of that to make.</summary>
-    public ShotPlay WithCamera(ShotCamera camera) => new(Stage, Shot with { Camera = camera }, Cast);
+    public ShotPlay WithCamera(ShotCamera camera) => new(_plugins, Stage, Shot with { Camera = camera }, Cast);
 
     /// <summary>
     /// The shot as its record is now, on the same stage: only those of the cast who are otherwise are made again, and the rest are as far as they've been played. It's what the shot made afresh is, so long as where it is and
@@ -75,7 +127,7 @@ public sealed class ShotPlay
     public ShotPlay With(PluginSet plugins, ShotRecord shot)
     {
         var cast = shot.Cast.Select((m, i) => Cast.FirstOrDefault(a => a.Key == m.Key) is { } was && was.Seed == SeedOf(i) && ShotCast.IsSame(was.Member, m) ? was : Make(plugins, Stage, m, i)).ToList();
-        return new ShotPlay(Stage, shot, cast.Count == Cast.Count && cast.Zip(Cast).All(p => p.First == p.Second) ? Cast : cast);
+        return new ShotPlay(plugins, Stage, shot, cast.Count == Cast.Count && cast.Zip(Cast).All(p => p.First == p.Second) ? Cast : cast);
     }
 
     /// <summary>
@@ -97,11 +149,16 @@ public sealed class ShotPlay
     }
 
     /// <summary>Where the camera is on a tick, for whoever asks no more: whom it's aimed at may have a long way to be played.</summary>
-    internal Vector3 EyeAt(int tick) => _eye.IsEmpty ? Stage.Origin : _eye.At(tick);
+    internal Vector3 EyeAt(int tick) => Move is { } move ? Stage.Origin + move.At(tick - MoveStart).Place : _eye.IsEmpty ? Stage.Origin : _eye.At(tick);
 
     /// <summary>What the camera sees on a tick.</summary>
     public ShotView ViewAt(int tick)
     {
+        if (Move is { } move)
+        {
+            var sample = move.At(tick - MoveStart);
+            return ShotView.Of(Stage.Origin + sample.Place, sample.Turn, sample.Fov);
+        }
         var eye = EyeAt(tick);
         var aim = _aim.IsEmpty ? eye + Vector3.UnitZ : _aim.At(tick);
         // From right where it looks there's no way to look.
@@ -111,7 +168,7 @@ public sealed class ShotPlay
     }
 
     /// <summary>Whether the camera jumps on a tick, so that nothing drawn between it and the one before is to be made up out of the two.</summary>
-    public bool CutsAt(int tick) => Shot.Camera.Path.Any(k => k.Cut && k.Tick == tick) || Cast.Any(a => a.Member.Path.Any(k => k.Cut && k.Tick == tick));
+    public bool CutsAt(int tick) => (Move is { } move ? move.Cuts.Contains(tick - MoveStart) : Shot.Camera.Path.Any(k => k.Cut && k.Tick == tick)) || Cast.Any(a => a.Member.Path.Any(k => k.Cut && k.Tick == tick));
 
     /// <summary>Has the stage's sky and lights as they are on a tick, and says what the camera sees.</summary>
     /// <param name="through">What it's seen through in place of the shot's camera, as while that's being set, or null for the shot's.</param>

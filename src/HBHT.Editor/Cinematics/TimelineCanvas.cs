@@ -364,6 +364,7 @@ public sealed partial class TimelineCanvas : Control
         return PickList.Wrapped(pick.Lane switch
         {
             CinematicLane.Shots => $"Shot {pick.Shot + 1}, {CinematicTimeline.Seconds(shot.Length)} from {from}\n{SaysOf(pick.Shot)}\n{shot.Shot ?? shot.Scene}\nDrag it to another place among the shots.",
+            CinematicLane.Camera when pick.IsMove && Lanes.Camera is { Move: { } move } of => $"{move.Id}: {move.Says(of.Last)}\nDrag it to have it begin at another time.",
             CinematicLane.Camera when Lanes.Camera is { } camera && camera.At(pick.At) is { } mark =>
                 $"The camera at {CinematicTimeline.Seconds(pick.At)}: {ShotKeys.Says(mark.Key, CastOf)}\n{SaysWay(mark)}{(camera.Why(pick.At, CastOf) is { } why ? $"\n{why}" : "")}\nDrag it to another time. A double-click goes to it.",
             CinematicLane.Cast when Lanes.Cast?.Of(pick.Who) is { } lane => $"{lane.Says(pick.Part, pick.At, CastOf(pick.Who!), NameOfAny).Text}\nDrag it to another time. A double-click goes to it.",
@@ -465,6 +466,11 @@ public sealed partial class TimelineCanvas : Control
         DrawRect(new Rect2(to, top, Math.Max(0, Size.X - to), CinematicLanes.KeysHigh), Back with { A = 0.6f });
         var y = top + 11;
         float At(int tick) => Lanes.KeyX(CinematicLanes.TickOf(timeline, camera.Shot, tick));
+        if (camera.Move is { } move)
+        {
+            DrawMove(camera, move, from, to);
+            return;
+        }
         ShotKeyMark? before = null;
         foreach (var mark in camera.Marks.Where(m => m.Fault != ShotKeyFault.PassedOver))
         {
@@ -503,6 +509,34 @@ public sealed partial class TimelineCanvas : Control
             for (var i = 0; i < says.Length; i++)
                 DrawRect(new Rect2(at.X - 8 + i * 4, top + 24, 3, 7), says[i] ? colour : new Color(1, 1, 1, 0.14f));
         }
+    }
+
+    /// <summary>A move that was brought in: a bar with its name and how long it is, a line where the camera waits for it or rests after it, and faint where the shot is over before it.</summary>
+    private void DrawMove(ShotKeys camera, ShotMoveMark move, float from, float to)
+    {
+        if (Lanes.BarOf(CinematicPick.MoveOf(camera.Shot)) is not { } bar)
+            return;
+        var isHere = CinematicPick.MoveOf(camera.Shot) == Here;
+        var isWrong = bar.Fault == CinematicFault.Never;
+        var (x, y, width, high) = Lanes.PlaceOf(bar);
+        var middle = y + high / 2;
+        // It stands still there.
+        if (x > from)
+            DrawDashedLine(new Vector2(from, middle), new Vector2(x, middle), Camera with { A = 0.45f }, 1, 3);
+        if (x + width < to)
+            DrawDashedLine(new Vector2(x + width, middle), new Vector2(to, middle), Camera with { A = 0.45f }, 1, 3);
+        var colour = isWrong ? Wrong.Darkened(0.35f) : Camera.Darkened(0.5f);
+        var seen = Math.Clamp(to, x, x + width);
+        DrawRect(new Rect2(seen, y, x + width - seen, high), colour with { A = 0.35f });
+        DrawRect(new Rect2(x, y, seen - x, high), colour);
+        DrawRect(new Rect2(x, y, 3, high), Camera);
+        // One that the shot comes in on part-way has its beginning cut off.
+        if (move.Start < 1)
+            DrawDashedLine(new Vector2(x + 1, y), new Vector2(x + 1, y + high), Back, 3, 4);
+        if (isHere)
+            DrawRect(new Rect2(x, y, width, high), Chosen, false, 2);
+        var left = Math.Max(x, 0) + 9;
+        Write($"{ShotEdits.NameOf(move.Id)}   {(move.Length == 0 ? "can't be read" : CinematicTimeline.Seconds(move.Length))}", new Vector2(left, middle + 5), Math.Min(x + width, Size.X) - left - 4, Words);
     }
 
     /// <summary>

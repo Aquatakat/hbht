@@ -158,9 +158,13 @@ internal static class ShotRules
     private static IEnumerable<(string, string)> CameraProblems(ShotRecord shot)
     {
         var path = shot.Camera.Path;
-        if (!path.Any(k => k.Position is not null))
+        // A move is all of what a camera needs, and the keys beside it wait till it's gone.
+        var hasMove = shot.Camera.Move is not null;
+        if (!hasMove && shot.Camera.MoveStart is not null)
+            yield return ("camera.moveStart", "It says when the camera's move begins, and there's none: name one in move.");
+        if (!hasMove && !path.Any(k => k.Position is not null))
             yield return ("camera.path", "Nothing says where the camera is: one of its keys needs a position.");
-        if (!path.Any(k => k.Aim is not null || k.AimAt is not null))
+        if (!hasMove && !path.Any(k => k.Aim is not null || k.AimAt is not null))
             yield return ("camera.path", "Nothing says what the camera looks at: one of its keys needs an aim, or someone to aimAt.");
         foreach (var key in path)
         {
@@ -188,6 +192,13 @@ internal static class ShotRules
             if (tick > length)
                 yield return (path, string.Create(CultureInfo.InvariantCulture, $"It's at tick {tick}, and the shot is over at {length}."));
         }
+        if (shot.Camera.Move is not { } id || CameraMove.For(set, id) is not { } move)
+            yield break;
+        var (at, starts) = (shot.Camera.MoveStart is null ? "camera.move" : "camera.moveStart", shot.Camera.MoveStart ?? move.Begins);
+        if (starts > length)
+            yield return (at, string.Create(CultureInfo.InvariantCulture, $"The move begins at tick {starts}{(shot.Camera.MoveStart is null ? ", as its file has it" : "")}, and the shot is over at {length}: moveStart says when it's to begin."));
+        else if (move.Length > 1 && starts + move.Length <= 1)
+            yield return (at, string.Create(CultureInfo.InvariantCulture, $"The move is over at tick {starts + move.Length - 1}, before the shot's first picture, so nothing of it is seen: moveStart says when it's to begin."));
     }
 
     /// <summary>How long the longest of the cinematics' shots that play one is, or null where none does. As JSON, as one that can't be read is a problem of its own.</summary>

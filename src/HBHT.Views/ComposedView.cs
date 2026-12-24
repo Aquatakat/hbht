@@ -68,7 +68,7 @@ public partial class ComposedView : SubViewportContainer
     /// </summary>
     public void Set(PluginSet plugins, ShotRecord shot)
     {
-        if (Play.Shot == shot)
+        if (Play.IsOf(plugins, shot))
             return;
         _world.Set(plugins, shot);
         // Whoever was drawn on the last tick may be elsewhere on this.

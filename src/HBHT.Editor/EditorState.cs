@@ -105,7 +105,8 @@ public sealed class EditorState : IDisposable
             else
                 Game = game;
             ReadRules();
-            if (change.Everything || change.Assets || change.Records.Any(r => r.Type == RecordTypes.Actor))
+            // A camera's move draws nothing, so the models are what they were.
+            if (change.Everything || change.Assets && change.Records.All(r => r.Type != RecordTypes.CameraMove) || change.Records.Any(r => r.Type is RecordTypes.Actor or RecordTypes.Scene or RecordTypes.Animation or RecordTypes.Image or RecordTypes.Texture))
             {
                 Models.Dispose();
                 Models = new Models(Plugins);

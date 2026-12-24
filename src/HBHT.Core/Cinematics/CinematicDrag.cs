@@ -27,14 +27,22 @@ public sealed class CinematicDrag
         }
         Before = Bar.Pick.Shot;
         KeyTick = Bar.Pick.At;
-        if (Bar.Pick.Lane == CinematicLane.Camera)
+        if (Bar.Pick.IsMove && lanes.Camera is { Move: { } move } of)
+        {
+            // Anywhere that some of it is seen.
+            (KeyTick, _last, _least) = (move.Start, of.Last, 2 - Math.Max(1, move.Length));
+            _free = (tick, _) => Math.Clamp(tick, _least, _last);
+        }
+        else if (Bar.Pick.Lane == CinematicLane.Camera)
             (_free, _last) = (lanes.Camera!.Free, lanes.Camera.Last);
         else if (Bar.Pick.Lane == CinematicLane.Cast && lanes.Cast!.Of(Bar.Pick.Who) is { } lane)
             (_free, _last) = ((tick, moved) => lane.Free(Bar.Pick.Part, tick, moved), lane.Last);
+        _wasAt = KeyTick;
     }
 
     private readonly Func<int, int, int>? _free;
-    private readonly int _last;
+    private readonly int _wasAt;
+    private readonly int _last, _least = 1;
 
     public CinematicBar Bar { get; }
 
@@ -59,7 +67,7 @@ public sealed class CinematicDrag
     public bool IsChange => Bar.Pick.Lane switch
     {
         CinematicLane.Shots => Before != Bar.Pick.Shot && Before != Bar.Pick.Shot + 1,
-        CinematicLane.Camera or CinematicLane.Cast => KeyTick != Bar.Pick.At,
+        CinematicLane.Camera or CinematicLane.Cast => KeyTick != _wasAt,
         _ => Timing != _was,
     };
 
@@ -75,20 +83,20 @@ public sealed class CinematicDrag
         var by = lanes.EdgeAt(x) - _from;
         if (by == 0)
         {
-            (Timing, KeyTick, IsBeside) = (_was, Bar.Pick.At, false);
+            (Timing, KeyTick, IsBeside) = (_was, _wasAt, false);
             return;
         }
         if (Bar.Pick.Lane is CinematicLane.Camera or CinematicLane.Cast)
         {
             // It stays in its shot, among the ticks that are seen. A cue may end on something as well as begin on it.
-            var to = Bar.First + by;
-            if (Bar.Pick.Part == ShotCastPart.Cue && Bar.Full > Bar.First + 1)
+            var to = (Bar.Pick.IsMove ? _timeline.Shots[Bar.Pick.Shot].First + _wasAt - 1 : Bar.First) + by;
+            if (Bar.Pick.Part is ShotCastPart.Cue or ShotCastPart.Move && Bar.Full > Bar.First + 1)
                 Snap(ref to, to, Bar.Full + by);
             else
                 Snap(ref to, to);
             var want = to - _timeline.Shots[Bar.Pick.Shot].First + 1;
             KeyTick = _free!(want, Bar.Pick.At);
-            IsBeside = KeyTick != Math.Clamp(want, 1, Math.Max(1, _last));
+            IsBeside = KeyTick != Math.Clamp(want, _least, Math.Max(1, _last));
             if (KeyTick != want)
                 On = null;
             return;

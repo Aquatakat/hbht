@@ -18,9 +18,9 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
     /// what's on it or the start of its tooltip, <c>menu WORDS</c>, of the menu that's up, or with <c>menu WHAT WORDS</c> of the one a right-click there brings, <c>pick WORDS</c>, from the list that's up, <c>play SECONDS</c>, <c>sweep TICKS</c>, which times showing one tick in so many, and
     /// <c>picture FILE</c>, of its window. Of a composed shot's camera: <c>look EYE AIM</c> flies the picture to a view, or the one from outside where that's large, by the shot's own coordinates, <c>turn X Y</c> drags the large view by so many
     /// pixels, or with a button or a key before them, <c>Right</c> or <c>Ctrl</c>, <c>wheel N</c> turns the wheel there, <c>lens DEGREES</c> and <c>lean DEGREES</c> type in their boxes, <c>carry X Y</c> drags the key that's picked from outside and <c>lift Y</c>
-    /// its dot, <c>on TICK</c> clicks a key there, <c>press KEY</c> is a key to whatever has the keys, and <c>answer N</c> picks an answer to what's asked. Of its cast: <c>person KEY</c> clicks someone in the large view, with <c>+</c> before it adding them, <c>on KEY.TICK</c> a mark of whoever's chosen, <c>carry</c> and <c>lift</c> move the
+    /// its dot, <c>on TICK</c> clicks a key there, <c>press KEY</c> is a key to whatever has the keys, and <c>answer N</c> picks an answer to what's asked. <c>out FILE</c> writes the shot out for Blender, and <c>bring FILE</c> drops a file on the window. Of its cast: <c>person KEY</c> clicks someone in the large view, with <c>+</c> before it adding them, <c>on KEY.TICK</c> a mark of whoever's chosen, <c>carry</c> and <c>lift</c> move the
     /// mark that's picked and <c>spin X Y</c> its dot for turning, <c>call NAME</c> gives them another name, <c>find WORDS</c> has the list that's up come to something and <c>leave</c> leaves it, <c>wait SECONDS</c> waits, <c>tell</c> says what's on their rows, and <c>page FILE</c> is a picture
-    /// of the page with a list up. On the lanes they're <c>who:KEY</c>, <c>mark:KEY.TICK</c>, <c>cue:KEY.TICK</c> and <c>hold:KEY.TICK</c>. What's taken hold of is <c>shot:2</c>, <c>key:2.60</c>, by the shot and the key's tick, or <c>caption:2.1</c> or <c>fade:2.1</c>, by the shot and its place there, from 1, with <c>:start</c>, <c>:end</c> or <c>:full</c> after it for an edge.
+    /// of the page with a list up. On the lanes they're <c>who:KEY</c>, <c>mark:KEY.TICK</c>, <c>cue:KEY.TICK</c> and <c>hold:KEY.TICK</c>. What's taken hold of is <c>shot:2</c>, <c>key:2.60</c>, by the shot and the key's tick, <c>move:2</c>, the move its camera goes by, or <c>caption:2.1</c> or <c>fade:2.1</c>, by the shot and its place there, from 1, with <c>:start</c>, <c>:end</c> or <c>:full</c> after it for an edge.
     /// </param>
     public async Task DoAsync(string steps)
     {
@@ -68,6 +68,14 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
                 break;
             case "key":
                 Push(what);
+                break;
+            case "out":
+                await page.WriteOutAsync(Lanes.Camera!.Shot, what);
+                break;
+            case "bring":
+                // As dropping it does, which may ask, so it isn't waited for.
+                _ = main.DropAsync([what]);
+                await Frames(20);
                 break;
             case "press":
                 Push(what);
@@ -249,8 +257,10 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
         if (parts[0] is "who" or "mark" or "cue" or "hold")
             return OfCast(parts[0], parts[1]);
         var place = parts[1].Split('.').Select(Whole).ToList();
-        var lane = parts[0] switch { "shot" => CinematicLane.Shots, "caption" => CinematicLane.Captions, "fade" => CinematicLane.Fades, "music" => CinematicLane.Music, "key" => CinematicLane.Camera, _ => throw new ArgumentException($"{parts[0]} isn't on a timeline.") };
-        var bar = Lanes.BarOf(new CinematicPick(lane, place[0] - 1, place.Count > 1 ? lane == CinematicLane.Camera ? place[1] : place[1] - 1 : 0)) ?? throw new ArgumentException($"There's no {what}.");
+        var lane = parts[0] switch { "shot" => CinematicLane.Shots, "caption" => CinematicLane.Captions, "fade" => CinematicLane.Fades, "music" => CinematicLane.Music, "key" or "move" => CinematicLane.Camera, _ => throw new ArgumentException($"{parts[0]} isn't on a timeline.") };
+        var bar = Lanes.BarOf(new CinematicPick(lane, place[0] - 1, place.Count > 1 ? lane == CinematicLane.Camera ? place[1] : place[1] - 1 : 0)) ?? (parts[0] == "move" ? default : throw new ArgumentException($"There's no {what}."));
+        if (parts[0] == "move")
+            bar = Lanes.BarOf(CinematicPick.MoveOf(place[0] - 1)) ?? throw new ArgumentException($"There's no {what}.");
         var edge = parts.ElementAtOrDefault(2);
         Canvas.Bring(edge == "end" ? bar.End : edge == "full" ? bar.Full : bar.First);
         var (x, y, width, height) = Lanes.PlaceOf(bar);

@@ -28,25 +28,39 @@ public sealed class ShotDiagram
     public ShotDiagram(ShotPlay play, ShotKeys keys)
     {
         (Play, _last) = (play, keys.Last);
+        if (play.Move is { } move)
+        {
+            // From where it begins to where it ends, as far as the shot has pictures: before and after, it stands still.
+            var (from, to) = (Math.Clamp(play.MoveStart, 1, Math.Max(1, keys.Last)), Math.Clamp(play.MoveStart + move.Length - 1, 1, Math.Max(1, keys.Last)));
+            Ways = Drawn(from, to, [.. move.Cuts.Select(c => c + play.MoveStart)], []);
+            return;
+        }
         Handles = [.. keys.Marks.Where(m => m.Key.Position is not null).Select(m => new ShotHandle(m.Tick, play.Stage.Origin + m.Key.Position!.Value, m.Way, m.Fault))];
         var placed = play.Followed.Where(k => k.Position is not null).ToList();
         if (placed.Count < 2)
             return;
         var (first, last) = (Math.Max(1, placed[0].Tick), Math.Min(keys.Last, placed[^1].Tick));
-        var step = Math.Max(1, (last - first) / Most);
         var cuts = play.Followed.Where(k => k.Cut).Select(k => k.Tick).ToHashSet();
-        var marks = placed.Select(k => k.Tick).Concat(cuts).Concat(cuts.Select(c => c - 1)).ToHashSet();
+        Ways = Drawn(first, last, cuts, [.. placed.Select(k => k.Tick)]);
+    }
+
+    /// <summary>The way it goes between two ticks, a line from each cut to the next.</summary>
+    /// <param name="marks">Those that a line has to go through, however long the way is.</param>
+    private List<IReadOnlyList<Vector3>> Drawn(int first, int last, HashSet<int> cuts, IEnumerable<int> marks)
+    {
+        var step = Math.Max(1, (last - first) / Most);
+        var through = marks.Concat(cuts).Concat(cuts.Select(c => c - 1)).ToHashSet();
         var ways = new List<IReadOnlyList<Vector3>>();
         var way = new List<Vector3>();
         for (var tick = first; tick <= last; tick++)
         {
             if (cuts.Contains(tick))
                 End();
-            if ((tick - first) % step == 0 || tick == last || marks.Contains(tick))
-                way.Add(play.EyeAt(tick));
+            if ((tick - first) % step == 0 || tick == last || through.Contains(tick))
+                way.Add(Play.EyeAt(tick));
         }
         End();
-        Ways = ways;
+        return ways;
 
         void End()
         {

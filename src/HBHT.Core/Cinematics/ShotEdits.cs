@@ -189,13 +189,18 @@ public sealed partial class ShotEdits(ModSession session, RecordId shot, ShotUse
 
     private static string At(int tick) => CinematicTimeline.Seconds(tick);
 
-    private void Edit(string what, Action<JsonObject> change)
+    /// <param name="also">What's done to the mod besides, in the same step.</param>
+    private void Edit(string what, Action<JsonObject> change, Action<ModProject>? also = null)
     {
         if (WhyNot is { } why)
             throw new ModEditException(why);
         if (_own is not { } own)
         {
-            session.Edit(what, mod => mod.Change(Shot, change));
+            session.Edit(what, mod =>
+            {
+                also?.Invoke(mod);
+                mod.Change(Shot, change);
+            });
             return;
         }
         var json = (JsonObject?)Json?.DeepClone() ?? throw new ModEditException($"There's no {Shot}.");
@@ -207,6 +212,7 @@ public sealed partial class ShotEdits(ModSession session, RecordId shot, ShotUse
         json["label"] = name;
         session.Edit(what, m =>
         {
+            also?.Invoke(m);
             m.Set(copy, json);
             m.Change(own.Cinematic, r =>
             {

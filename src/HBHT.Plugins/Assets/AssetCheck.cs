@@ -17,14 +17,14 @@ public static class AssetCheck
     public static string? ExtensionOf(string type) => type switch
     {
         RecordTypes.Image or RecordTypes.Texture => "png",
-        RecordTypes.Scene or RecordTypes.Animation or RecordTypes.Collision or RecordTypes.Fill => "glb",
+        RecordTypes.Scene or RecordTypes.Animation or RecordTypes.CameraMove or RecordTypes.Collision or RecordTypes.Fill => "glb",
         RecordTypes.Sample => "wav",
         RecordTypes.Sequence => "dcm",
         _ => null,
     };
 
-    /// <summary>Whether a mod's files of a type are known to work, and so are checked: images, textures, models and animations.</summary>
-    public static bool IsReady(string type) => type is RecordTypes.Image or RecordTypes.Texture or RecordTypes.Scene or RecordTypes.Animation;
+    /// <summary>Whether a mod's files of a type are known to work, and so are checked: images, textures, models, animations and cameras' moves.</summary>
+    public static bool IsReady(string type) => type is RecordTypes.Image or RecordTypes.Texture or RecordTypes.Scene or RecordTypes.Animation or RecordTypes.CameraMove;
 
     /// <summary>What to do instead of putting a file in place of one of the game's animations, which have none.</summary>
     internal const string GamesAnimation = "The game's own animations are inside its models, so there's no file to replace. Give yours a name of the mod's, and name it in the actor's states in place of the game's.";
@@ -65,6 +65,8 @@ public static class AssetCheck
             case RecordTypes.Scene:
                 if (AnimationReader.SceneIn(file) is { } games)
                     return ($"It has the parts of the game's own {games}, which was written out to be animated and isn't the mod's to have: only the animation is. Bring it in as an animation.", []);
+                if (CameraMoveReader.IsOfShot(file))
+                    return ("It has the place and the people of a shot in it, which were written out to move its camera among and are the game's, not the mod's to have: only the camera's move is. Bring it in as one.", []);
                 try
                 {
                     // One the importer wrote, which a mod may have changed, is read as the game reads it.
@@ -86,6 +88,15 @@ public static class AssetCheck
                 try
                 {
                     return (null, ModClip.Read(file).Notes);
+                }
+                catch (InvalidDataException e)
+                {
+                    return (e.Message, []);
+                }
+            case RecordTypes.CameraMove:
+                try
+                {
+                    return (null, CameraMove.Read(file).Notes);
                 }
                 catch (InvalidDataException e)
                 {

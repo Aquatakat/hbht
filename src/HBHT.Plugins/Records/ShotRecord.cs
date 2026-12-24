@@ -130,9 +130,15 @@ public enum ShotCueMode
 /// <param name="Item">The item whose model it is, or none to put away what they had.</param>
 public sealed record ShotHold(int Tick, [property: RefersTo(RecordTypes.Item)] RecordId? Item = null);
 
-/// <summary>What a shot is seen through.</summary>
-/// <param name="Path">Where the camera is, what it's aimed at and how it's turned, by the tick.</param>
-public sealed record ShotCamera([property: KeyedList(nameof(ShotCameraKey.Tick))] IReadOnlyList<ShotCameraKey> Path);
+/// <summary>What a shot is seen through: its keys, or a move that was made elsewhere, which is all of what the camera does while there is one.</summary>
+/// <param name="Path">Where the camera is, what it's aimed at and how it's turned, by the tick. Beside a <paramref name="Move"/> they're kept and not gone by.</param>
+/// <param name="Move">A move of its own that an artist's program made: its place, the way it looks, its lens and its lean on every tick.</param>
+/// <param name="MoveStart">The tick the move begins on. Until then the camera is where it begins, and once it's over, where it ends. Left out, it's when the file it was brought in from has it.</param>
+public sealed record ShotCamera(IReadOnlyList<ShotCameraKey> Path = null!, [property: RefersTo(RecordTypes.CameraMove)] RecordId? Move = null, int? MoveStart = null)
+{
+    [KeyedList(nameof(ShotCameraKey.Tick))]
+    public IReadOnlyList<ShotCameraKey> Path { get; init; } = Path ?? [];
+}
 
 /// <summary>
 /// What the camera comes to by a tick. What a key leaves out goes on between the keys about it that say it, so the camera can be turned at one pace and moved at another. It goes smoothly through its keys, setting off and
