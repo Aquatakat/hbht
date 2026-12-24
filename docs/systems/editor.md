@@ -77,7 +77,7 @@ Records open in tabs. The tabs are in groups, which split side by side or one ab
 
 ## A page
 
-A record's tab has the pages in `PageSlot.All`: **Preview**, **Fields**, **JSON**, **Used by** and **Atlas**, the same for every record, though a script's first is called **Script**. A Lua file has only its first, **Lua**, and **Used by** (`PageSlot.IsFor`). Which kind of page each is may go by the record: `PreviewKinds` picks a model, a map, a script's cards or a panel. To give some records a page of their own, write a `RecordPage` and pick it there (`PageSlot.KindFor`).
+A record's tab has the pages in `PageSlot.All`: **Preview**, **Fields**, **JSON**, **Used by** and **Atlas**, the same for every record, though a script's first is called **Script** and a cinematic's **Timeline**. A Lua file has only its first, **Lua**, and **Used by** (`PageSlot.IsFor`). Which kind of page each is may go by the record: `PreviewKinds` picks a model, a map, a script's cards or a panel. To give some records a page of their own, write a `RecordPage` and pick it there (`PageSlot.KindFor`).
 
 ```csharp
 public partial class UsedByPage : RecordPage
@@ -293,6 +293,27 @@ Rain and snow, sound, and particles that an actor's animation started before the
 
 With a debug build, on a busy machine: the first picture 0.3 to 1.2 s after the script is opened, more by how much stage there is than by how long the scene is; the next line, or back, or any other that's been played, 4 to 17 ms; a jump to a line that needs another way 65 to 450 ms. After an edit the picture is there 60 to 260 ms after the edit itself is taken in, or up to 1 s for the last line of the longest, and at once for lines before it.
 
+## A cinematic's timeline
+
+A cinematic opens on a page like a video editor's: the game's picture at the playhead, and under it a ruler with a lane each for the shots, captions, fades and music. The fields of what's chosen are beside the picture, or under the lanes where the page is narrow. [Cinematics](cinematics.md) has what the game does with one. A shot's scene, camera and people are its baked animation's, so the page puts shots together and doesn't change what's in them; a shot's length is a field, not an edge to drag.
+
+What's worked out is in plain classes in `HBHT.Core.Cinematics`, which the tests reach, and the page (`TimelineView`, with `TimelineCanvas` for the lanes) is thin over them.
+
+- **The clock is the game's.** `CinematicTimeline` steps a real `CinematicPlayer` through the whole record and notes each tick: shot, time, caption and fade. So what's shown at a tick is what playing to it shows, with what earlier shots leave over it and the undrawn tick at each cut, and there are no rules of the player's written twice. It takes 0.3 to 7 ms for the game's own, so there's a new one after each edit and at each step of a drag. It follows no more than an hour.
+- **A caption or a fade is told apart by what becomes of it** (`CinematicFault`): shown as set; cut short, by which; late; or never shown, as it's set past its shot's end. Those that never show are in red on a row of their own, joined to their shot by a dashed line, and choosing one says why. The game's ending has two.
+- **Where things are and what's under the mouse** is `CinematicLanes`: zoom, scroll, bars, edges and what they snap to. **A drag** is `CinematicDrag`, by the timeline as it was when taken hold of. It's seen in the lanes and the picture as it goes, by making the edit on a copy of the JSON (`CinematicEdits.Try`), and Escape lets go of it.
+- **A caption or a fade belongs to the shot whose time it's put in**, so dragging one over a cut moves it to the other shot's list. The game reads each list in order and stops at the first that isn't due, so `CinematicEdits` keeps a list in the order of its starts.
+- **Every edit is one step** (`CinematicEdits`, through `ModSession.Edit`). A small one to the game's own cinematic writes the changed shot whole, by `$remove` and `$after`, and leaves the other shots to other mods. Moving a shot writes the whole list, as a patch can't say an order, and that's said as it's done.
+- **Shots to add** are every shot of every cinematic in the loaded plugins, each scene with an animation once. One comes with its length, its planes and what's heard over it, and without its captions and fades, which are about the cinematic it's from. Copy keeps them.
+- **Music that goes on** through cuts is one bar, with a control at each cut to have it go on or start again. Moving, adding and taking out shots keeps what's heard: a run whose first shot goes has the next start the piece, a shot put inside a run joins it, and one that's put first starts what was heard over it. So `musicGoesOn` is never left on the first shot.
+- **The picture** is `CinematicScreen`, the game's, without the smoothing of its camera, as any tick may follow any other. Scenes are read on another thread, the playhead's first; until one's there the last picture stays and it's said. After that a tick takes about 1 ms, and going to another shot up to 60.
+- **Playing** goes by the time that's passed, at most 6 ticks a frame. What sounds is `CinematicMusic.At`'s, started as far in as the playhead is, by the runtime's `AudioOutput`, which is there only while it plays.
+- **A new cinematic** has a line across the top with what it lacks: a flag to set once it's seen, which a button makes, and its first shot.
+
+The keys, on the lanes: Space plays, Left and Right step a tick (ten with Shift), Page Up and Page Down a shot, Home and End. C writes a caption at the playhead, Enter or F2 writes in the one that's chosen, and Tab there goes on to the next. F adds a fade, Insert a shot, M picks the music and Shift+M has it go on from the shot before. `,` and `.` nudge what's chosen, Ctrl+D copies a shot, Delete takes out. S turns snapping on and off, and Alt does while something's held. +, - and Ctrl+0 zoom, as Ctrl with the wheel does.
+
+**What it hasn't got:** a warning in Problems for what never shows, as the player that knows is the core's and `ModNotes` is the plugins'. An animation of the mod's own that's put on a shot in its fields may not show until the mod is opened again, as `Models` is made anew only when an actor or an asset changes. Like the rest of the editor it blends in linear light, so fades and what's half seen through differ a little from the game's.
+
 ## Placing on the map
 
 A map set, a chunk or a map object opens on its **Preview** as the map (`MapPage`, `MapSetView`). Npcs and encounters stand on it where the game first has them, as their own models, idling or in their [pose](wanderers.md#a-pose) and facing as they appear, and where a new game starts is marked. Anything there is picked by a click on the thing itself or its marker, and what's picked is moved by hand, with more put in beside it.
@@ -466,4 +487,5 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 - **The Party tab and windows:** `--member <slot>`, `--list inventory|spells|skills|stats`, `--row <n>`, `--details 1`; `--roll 1` rolls a loot table or opens a container's loot window; `--press a,b,up,down` presses a window's buttons in turn, with `left` and `right` in the loot window, `cup` in a shop's and `cleft` and `cright` in a training window.
 - **A cut-scene's line:** `--record <script> --line <key>`, with `--view camera|outside` for the one that's large, or `--stage-only 1` for that one alone in the whole window; `--play-line <n>` plays from there with A pressed n times.
 - **A hand on the stage:** `--hand "look 14,-18.6,73 17,-20,79; double Brenna; key F4; drag Brenna 17,-20.7,81; answer 1; key Ctrl+Z"` does as a person would with the mouse and the keys, and writes what was said after each (`StageHand` has all it takes). Places are in the stage's chunk.
+- **A cinematic:** `--tick <n>` puts its playhead there, and `--hand "scrub 900; drag caption:6.2 60; key C; type Hello; key Enter; cut 3; play 2; picture out/a.png"` works its timeline as the stage's hand does its own (`TimelineHand` has all it takes).
 - **Screenshots:** `--wait <seconds>` waits first; `--window 1600x900` is the window's size, and `--page-only` cuts the picture to the page; `--ui-screenshot <png>` saves the UI screen too, in its own pixels.

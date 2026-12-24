@@ -299,6 +299,18 @@ In the editor, the scene is beside the script at the line you're on, through its
 
 **To move someone**, click them in that view and then drag them; marks are moved the same way, and raised by the dot over them. If another line uses the same mark, you're asked whether to move it for all of them or give this line its own. A mark that's missing has a button that makes it where you're looking. A scene that's staged in two places needs its marks in both, and the editor says where one is still to be made. Ctrl+Z takes back any of it ([more](systems/editor.md#changing-it-there)).
 
+## Putting a cinematic together
+
+Make a cinematic with New…, or open one of the game's. It opens on its **Timeline**.
+
+1. **Make its flag** with the button at the top. It's set once the cinematic has been seen, and a trigger or a talk can test it.
+2. **+ Shot** offers every shot that any cinematic has. Each has its own scene, people and camera, which can't be changed here. Drag shots along to put them in order.
+3. **Put the playhead where you want something** by dragging in the ruler, then press C to write a caption or F for a fade. Drag either to move it, and its ends to stretch it.
+4. **The circles on the Music lane** have one piece go on through a cut, or start again after it. A double-click on a piece picks another.
+5. **Space plays it** from the playhead, with its music.
+
+What's in red never shows, as it's set to start after its shot has ended: drag it back over the shot. Ctrl+Z takes back any of it. [The timeline](systems/editor.md#a-cinematics-timeline) has every key. Play one from a trigger or a script with the `cinematic.play` op.
+
 ## Music across a cinematic's shots
 
 A cinematic is a list of `shots`, and each starts its own `music`, which stops at the cut. To have one piece play on over several, name it on the first of them and give the rest `musicGoesOn` in place of `music`:

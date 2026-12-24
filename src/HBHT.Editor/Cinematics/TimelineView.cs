@@ -866,6 +866,7 @@ public sealed partial class TimelineView : VBoxContainer
     // What's being written: a caption there is, or a new one, by where it's to come.
     private (CinematicPick? Is, int Shot, int Start)? _writing;
     private bool _isLeaving;
+    private string _began = "";
 
     /// <summary>What's being written is the record's, as leaving it would have it.</summary>
     public void CommitTyping()
@@ -899,7 +900,7 @@ public sealed partial class TimelineView : VBoxContainer
     private void Begin((CinematicPick?, int, int) writing, string text)
     {
         _writing = writing;
-        _canvas.Text.Text = text;
+        _canvas.Text.Text = _began = text;
         _canvas.Text.PlaceholderText = "What it says";
         _canvas.Text.Visible = true;
         PlaceText();
@@ -978,6 +979,9 @@ public sealed partial class TimelineView : VBoxContainer
             _canvas.Text.Visible = false;
             if (had && keepsFocus)
                 _canvas.GrabFocus();
+            // One that's left as it was is no edit, though the game's own have spaces that wouldn't be typed.
+            if (text == _began)
+                takes = false;
             if (takes && caption is { } pick)
             {
                 Do(() =>
