@@ -26,7 +26,7 @@ public sealed partial class TimelineView
     private void MakeMove()
     {
         var menu = _blender.GetPopup();
-        menu.IndexPressed += i => _moveLines[(int)i].Act();
+        menu.IdPressed += i => _moveLines[(int)i].Act();
         _blender.AboutToPopup += () =>
         {
             menu.Clear();

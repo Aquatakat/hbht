@@ -155,7 +155,11 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
                     Canvas.GetViewport().PushInput(new InputEventKey { Unicode = c, Pressed = true });
                 break;
             case "button":
-                Find<Button>(page).First(b => b.IsVisibleInTree() && !b.Disabled && (b.Text.StartsWith(what, StringComparison.Ordinal) || b.TooltipText.StartsWith(what, StringComparison.Ordinal))).EmitSignal(BaseButton.SignalName.Pressed);
+                var button = Find<Button>(page).First(b => b.IsVisibleInTree() && !b.Disabled && (b.Text.StartsWith(what, StringComparison.Ordinal) || b.TooltipText.StartsWith(what, StringComparison.Ordinal)));
+                if (button is MenuButton has)
+                    has.ShowPopup();
+                else
+                    button.EmitSignal(BaseButton.SignalName.Pressed);
                 break;
             case "menu":
                 if (what.Split(' ', 2) is [var over, var line] && over.Contains(':', StringComparison.Ordinal))
@@ -164,7 +168,7 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
                     await Frames(4);
                     what = line;
                 }
-                var menu = Find<PopupMenu>(page).Last(m => m.Visible);
+                var menu = Find<PopupMenu>(page, isInternal: true).Last(m => m.Visible);
                 var item = Enumerable.Range(0, menu.ItemCount).First(i => menu.GetItemText(i).StartsWith(what, StringComparison.Ordinal));
                 menu.EmitSignal(PopupMenu.SignalName.IdPressed, menu.GetItemId(item));
                 menu.Hide();
