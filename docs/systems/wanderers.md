@@ -137,7 +137,7 @@ It's a list of the scripts' own ops, in a place of its own (`OpUse.Errand`), don
 | --- | --- |
 | `actor.face` | Turns to a mark of the node's chunk, and waits till they've turned |
 | `actor.animate` | Seen through before the next step. With `continues`, kept up while they do the rest and wait out the node's time, until they go on or the errand plays something else |
-| `actor.hold`, `actor.putAway` | What's in their hand from then on, wherever they go: the item's model on their actor's locator 0, as in a cut-scene |
+| `actor.hold`, `actor.putAway` | What's in their hand from then on, wherever they go: the item's model in their right hand ([hands](../formats/actors.md#hands)), as in a cut-scene |
 | `script.wait` | Ticks |
 | `sound.play` | From where they stand, for the five seconds a script's lasts, as loud and as far to the side as a voice from there. It has slots of its own (`Wanderer.ErrandAudio`), so footsteps don't cut it short, and draws nothing |
 | `flag.set`, `flag.clear`, `world.regate` | As a script's. Trek does these and the sound (`Wanderers.Does`) |
@@ -165,9 +165,9 @@ A flag an errand writes is a flag like any other: kept in a save, set until some
 - **A hunter** drops it for the player and goes back to it once they've given up, with what they held.
 - **In a pose** nobody does an errand, but they hold what their home's leaves them.
 
-**Not everyone has a hand.** Locator 0 is where the original puts a weapon, so everyone who fights with one has it, and the town guards. Most townsfolk's models have none, and what they hold isn't drawn, in a cut-scene either. Of the women, `aidyn:actor/0x279C` has. `ModNotes` says so (`SceneJoints.HasHand`), and of an animation their model hasn't got, a mark the chunk hasn't, an item with no model and a node nobody comes to (`Errands`).
+**Whoever has arms has a hand** ([hands](../formats/actors.md#hands)), though most townsfolk's models mark none. `ModNotes` says so of a creature without, and of an animation their model hasn't got, a mark the chunk hasn't, an item with no model and a node nobody comes to (`Errands`).
 
-**A hand turns what it holds**, as it does a sword: a bucket swings out with the arm at each step, full or empty.
+**A hand turns what it holds**, as it does a sword, unless the item [hangs](items.md#what-hangs).
 
 **By the time of day.** Nothing here keeps hours, and no event says that one has come. A derived flag can be worked out from the part of the day ([flags](flags.md#the-engines-numbers)), and two npcs gated by it and by its opposite are one person's day and night. Gates are looked at as the chunk loads and at a `world.regate`, which an errand may run ([making a mod](../modding.md#a-woman-at-the-well)).
 

@@ -113,12 +113,12 @@ The sample mod has none of this. An npc can be found in a **pose**, which they h
 
 The sample mod has none of this either. Everyone on a map walks round **wander nodes**: from their home to the node its `next` names, and on from there. A node can have an **errand** too, a list of things that whoever comes there does before they go on ([errands](systems/wanderers.md#errands)). Here a woman carries a bucket up to the well on Gwernia's hill, fills it, and comes back down with it. Call the mod `village_life`, or put your own ID for that all through.
 
-**What she carries and does** is three files of your own: a [model](#models) of a bucket and one of the same bucket full, each with its origin at the top of the handle and the bucket hanging below it, and an [animation](#animations) of her filling it, about four seconds long. `hbht-cli mod model aidyn:actor/0x279C woman.glb` writes her out to animate. Bring them in as `bucket.glb`, `full_bucket.glb` and `fill.glb`. The buckets are items, as what's held in a hand is an item's `model`, though nobody will ever have them in their pack:
+**What she carries and does** is three files of your own: a [model](#models) of a bucket and one of the same bucket full, each with its origin at the top of the handle and the bucket hanging below it, and an [animation](#animations) of her filling it, about four seconds long. `hbht-cli mod model aidyn:actor/0x279C woman.glb` writes her out to animate. Bring them in as `bucket.glb`, `full_bucket.glb` and `fill.glb`. The buckets are items, as what's held in a hand is an item's `model`, though nobody will ever have them in their pack. `hangs` keeps them upright by the handle, swaying a little as she walks; without it a thing turns with the hand, as a sword should:
 
 ```json
 [
-  { "id": "village_life:item/bucket", "name": "Bucket", "icon": "aidyn:image/0x0108", "price": 0, "kind": "Misc", "model": "village_life:scene/bucket" },
-  { "id": "village_life:item/full_bucket", "name": "Full Bucket", "icon": "aidyn:image/0x0108", "price": 0, "kind": "Misc", "model": "village_life:scene/full_bucket" },
+  { "id": "village_life:item/bucket", "name": "Bucket", "icon": "aidyn:image/0x0108", "price": 0, "kind": "Misc", "model": "village_life:scene/bucket", "hangs": true },
+  { "id": "village_life:item/full_bucket", "name": "Full Bucket", "icon": "aidyn:image/0x0108", "price": 0, "kind": "Misc", "model": "village_life:scene/full_bucket", "hangs": true },
   { "id": "village_life:request/fill", "label": "filling a bucket" },
   { "id": "village_life:entity/goodwife", "name": "Goodwife", "portrait": "aidyn:image/0x0124", "body": { "actor": "aidyn:actor/0x279C", "radius": 0.5, "scale": 1, "height": 1.7 }, "sounds": { "footsteps": "aidyn:footsteps/2" } },
   { "id": "village_life:script/goodwife", "label": "Goodwife", "number": 0, "mode": "Conversation", "nodes": [
@@ -163,7 +163,7 @@ The sample mod has none of this either. Everyone on a map walks round **wander n
 - **An errand's steps** come one after another: play an animation and see it through (`actor.animate`), take something up or put it away, wait, turn to a mark (`actor.face`), make a sound, set or clear a flag. `hbht:who/subject` is whoever has come. With `"continues": true` an animation is kept up instead, over and over, while they do the rest and wait, which is how a smith goes on hammering.
 - **Have the round come right from home.** Whoever's chunk loads is back at their home node, wherever they had got to. They're found there as its errand leaves them, so hers ends with the empty bucket in her hand. A flag that's set on the round is cleared at home the same way.
 - **She isn't in the way of being talked to.** Talked to in the middle, she turns to the player, and afterward goes back to what she was at from its start.
-- **She has to have a hand.** Most townsfolk's models have nothing that marks it, and what they hold isn't seen. The woman in blue's (`aidyn:actor/0x279C`), the town guards' and those of everyone who fights with a weapon do. `hbht-cli mod check` says so, as it does of an animation their model hasn't got.
+- **Anyone with arms can do it.** Everyone in the game who has a pair can hold things, and nothing need be said about their hands. For a creature that hasn't, `hbht-cli mod check` says so, as it does of an animation their model hasn't got. [Hands](#hands) is how to say or change where something's held.
 - **Nothing happens far from the player.** People stand still beyond 30 or so from where he is, and go on when he's near.
 
 **In the editor**, put her on the map, and with her picked, right-click and choose *Where they go next…* and click on the ground. That puts a node there and picks it, so the next corner is the same again, and the last leads back home. A node's **Errand** is in its form, and one that has one is marked with a white middle. By command, `hbht-cli mod walk "M07 44,45" "M07 72.3,46.6" --corners` says where the way turns, and each node is `hbht-cli mod place wanderNode "M07 54,42" --after` the one before.
@@ -471,6 +471,22 @@ That's for `hbht-cli mod write`, which begins it as a copy of the game's giant r
 - **When a blow lands** is the body's `strike`, as a share of the attack's length: 0.5 is halfway through. Set it to where yours connects.
 - **Talk is for those with a sheet.** Someone whose entity has no `sheet` stands still as they speak, as in the original.
 - **For something the names don't cover**, change the actor's `states`, as [below](#animations).
+
+### Hands
+
+What someone holds goes in their right hand: a weapon in a battle, and what a scene or an errand puts there (`actor.hold`). A bow goes in the left. The game knows where the hands of its own people are, and a model of your own has them by [the names of its bones](#people-and-creatures). To say otherwise, change the `actor`, in the editor under **Hands** or in a file:
+
+```json
+{ "patch": "aidyn:actor/0x27B0", "hands": { "right": { "offset": [0, -0.05, 0], "turn": [0, 0, 30] } } }
+```
+
+- **`joint`** is the part of the model that's the hand: `transform 17` in one of the game's, or the bone's own name in yours. Leave it out to keep the hand there is, and only move what's in it. `hbht-cli mod check` lists a model's parts if you name one it hasn't got, and `hbht-cli mod model <actor> out.glb` writes a model of the game's out to look at in Blender, where each part has its name.
+- **`offset`** moves what's held, and **`turn`** turns it, in degrees. Both go by the thing itself as its model was made: across it, up it, and out of its front. So `[0, -0.05, 0]` holds a sword a little further up its blade.
+- **`left`** is the same for the other hand, where a bow goes. A shield has a place of its own on the arm, which only a model can have.
+
+It holds for everyone with that actor, everywhere. In a battle, one of the game's own people whose model has no mark for a hand shows nothing in it, as in the original: Brenna with a bow shows her arrow alone, until you say her `left`, `{ "left": { "joint": "transform 21" } }`. Your own people always show what they hold.
+
+**An item hangs** with `"hangs": true`. It stays upright whatever the hand does, facing as whoever has it, and sways a little. Make its model hang from its origin, as a bucket or a lantern does from its handle.
 
 ### Animations
 

@@ -450,9 +450,8 @@ public sealed class MapEditsTests(Na10Import fixture)
         form.Add(errand, "actor.face");
         var notes = ModNotes.Of(s).ToDictionary(n => n.Path, n => n.Says);
         var at = $"objects[{ChunkRecord.KeyOf(top)}].errand";
-        Assert.Equal([$"{at}[0].request", $"{at}[2]", $"{at}[3].mark", $"objects[{ChunkRecord.KeyOf(home)}].errand"], notes.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal([$"{at}[0].request", $"{at}[3].mark", $"objects[{ChunkRecord.KeyOf(home)}].errand"], notes.Keys.Order(StringComparer.Ordinal));
         Assert.Contains("has no Dying", notes[$"{at}[0].request"], StringComparison.Ordinal);
-        Assert.Contains("no hand", notes[$"{at}[2]"], StringComparison.Ordinal);
         IsFine(s);
 
         var copy = MapEdits.Paste(s, MapEdits.Copy(s, [maren]), Set(s), At(s, maren) + new Vector3(0, 0, 2));

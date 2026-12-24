@@ -174,7 +174,7 @@ In a battle each body holds its weapon and shield; in trek no body holds anythin
 
 **The port** keeps the slots in the core (`Combatant.Held`), drawn by `BodyView.Hold`, with its own copy of each scene's scrolling textures stepped at the textures' frame (`Game.ScrollTextures`); a cut-scene's actors draw what `ShowItem` shows the same way (`CutSceneActorView`).
 
-Of the entities that carry a weapon, only Zaratas has no locators, so draws nothing; Brenna, Donovan, Godric and Niesen have no locator 2 (none of them can use a shield), and Jundar, Yuli, Edur, Phelan, Pandara, Txomin and Yeraza carry shields their actors have no arm for.
+Of the entities that carry a weapon, only Zaratas has no locators, so draws nothing; Brenna, Donovan, Godric and Niesen have no locator 2 (none of them can use a shield), and Jundar, Yuli, Edur, Phelan, Pandara, Txomin and Yeraza carry shields their actors have no arm for. The port leaves them all so. A mod's own entity, or one whose actor's record says its `hands`, holds a weapon or a bow where [the hands](../formats/actors.md#hands) are (`HeldModel.Place`, `Battle.PlacesOf`), and its missiles leave from there (`Combatant.HandAt`).
 
 ## The port
 

@@ -404,8 +404,8 @@ public sealed partial class Battle
     }
 
     /// <summary>
-    /// The hands someone has beyond their model's locators: what their actor's record says, and for a mod's own entity, where they're found. One of the base game's whose model marks none fights as 1.0 draws them, which
-    /// is Zaratas with his sabre unseen.
+    /// The hands someone has beyond their model's locators: what their actor's record says, and for a mod's own entity, where they're found. One of the base game's whose model marks none fights as 1.0 draws them:
+    /// Brenna, given a bow, shows her arrow alone.
     /// </summary>
     private (HandPlace?, HandPlace?) PlacesOf(RecordId entity, EntityBody look)
     {

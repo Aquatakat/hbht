@@ -25,6 +25,14 @@ Each type's fields are its declaration in `HBHT.Plugins.Records`; what follows i
 
 `PluginSet.Validate` refuses what can't play (`TradeRules`). What stays the engine's: the equip slots, two rings and three scrolls, which the menus are laid out by; a pile's 64 stacks; the seven lines of an appraisal; and that a trap leaves everyone a point of Endurance, since trek has no game over.
 
+### What hangs
+
+An item with `hangs`, the port's own, hangs upright from the hand by its model's origin: it goes where the hand does, faces as the body does, and sways. No base item has it, and all of those turn with the hand, as in 1.0. It's for wherever a body holds something, a cut-scene, an errand and a battle (`BodyView.Hold`), but not for what flies.
+
+The sway (`Sway`) is a weight on a cord of half a unit, stepped a tick at a time from where the hand is, and it's drawn alone: nothing in the game reads it. The walks swing an arm by up to half a unit, which would throw a real bucket about, so a fifth of the swing is shown, and 12° at the most.
+
+A body holds a model and not an item, as 1.0's attachments do, so it's the model that's asked (`HangingItems`): of two items with one model, both hang if either does.
+
 ## Equipment
 
 A character (`Character.Equipment`) wields a weapon and wears body armor, a shield and up to 12 pieces of gear. Equipping applies what an item does to the sheet, and taking it off undoes it (`Entity::ApplyEquipment`, which applies the item's own stat bonus when it isn't given one).

@@ -77,6 +77,7 @@ A mod can have people and creatures of its own, on an armature or put together o
 - **An empty** is the author's own word: `weapon`, `bow`, `shield`, `head`, or `locator 0`, at its place and by its turn, a blade up its Z in Blender. Its size is ignored, as a rig in hundredths would hold a sword of a hundredth.
 - **A bone or a part** says only where: `hand.R` or `RightHand` for the weapon, the left hand for the bow, the left forearm (else hand) for the shield, `head`. Which way a bone lies is a matter of how it was drawn, so what's held is turned to suit as the model stands: a blade ahead, a shield facing out. It's put in the middle of what the bone moves, which is the fist.
 - Fingers, IK controls and end bones aren't taken for a hand or a head.
+- The actor's record can say another place for the two hands ([hands](actors.md#hands)).
 
 **Tried with real exports.** The tests' person and creature are what Blender 5.3 exported (`tests/HBHT.TestSupport/Models`, with `make.py`, which builds them): the person again on an armature a hundred times too large, turned and shrunk, and the creature with an action to each part. What Blender doesn't write (more than four bones, 16-bit joints, cubic curves) is by hand (`MovingModels.Post`).
 
