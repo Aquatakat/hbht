@@ -121,6 +121,13 @@ public sealed partial class TimelineView : VBoxContainer
         _side.AddChild(_fields);
         _top.AddChild(_side);
         Resized += Arrange;
+        // Their buttons take another line, or one less, as someone's chosen.
+        foreach (var bar in new Control[] { _cameraBar, _bar, _sharedBar })
+            bar.MinimumSizeChanged += () => Callable.From(() =>
+            {
+                if (IsInstanceValid(this) && _canvas.Lanes.Timeline is not null)
+                    KeepInSight();
+            }).CallDeferred();
         SetProcess(false);
         VisibilityChanged += () =>
         {
@@ -174,6 +181,19 @@ public sealed partial class TimelineView : VBoxContainer
         }
         ShowNames();
         Split();
+        if (_canvas.Lanes.Timeline is not null)
+            KeepInSight();
+    }
+
+    /// <summary>Has the cast's rows leave the lanes under them in sight, with a picture that's still to be made out.</summary>
+    private void KeepInSight()
+    {
+        var others = _under.GetCombinedMinimumSize().Y - _canvas.Lanes.HeightOf(CinematicLane.Cast);
+        var fields = _side.GetParent() == _all ? FieldsHigh : 0;
+        if (Size.Y < 1 || !_canvas.Lanes.SetCastRoom(Size.Y - others - fields - _stage.CustomMinimumSize.Y - (_lacks.Visible ? _lacks.Size.Y : 0) - 24))
+            return;
+        _canvas.Grown();
+        _names.QueueRedraw();
     }
 
     /// <summary>The lanes' names are beside them where there's room, or someone among them who's told by theirs.</summary>

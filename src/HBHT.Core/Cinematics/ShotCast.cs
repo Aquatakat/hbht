@@ -144,6 +144,23 @@ public sealed class ShotCastLane
     public ShotMark? MarkAt(int tick) => Marks.FirstOrDefault(m => m.Walk is { } w && w.From < tick && tick <= w.To) ?? Marks.LastOrDefault(m => m.Key.Position is not null && m.Tick <= Math.Max(tick, 0))
         ?? Marks.FirstOrDefault(m => m.Key.Position is not null);
 
+    /// <summary>
+    /// The marks that go with one that's moved, itself among them: those before and after it that have them stay in the one place, as someone who waits before they set off is there by two.
+    /// </summary>
+    public IReadOnlyList<int> StandsBy(int tick)
+    {
+        var places = Marks.Where(m => m.Key.Position is not null).ToList();
+        var at = places.FindIndex(m => m.Tick == tick);
+        if (at < 0)
+            return [];
+        var (from, to) = (at, at);
+        while (from > 0 && places[from - 1].Key.Position == places[at].Key.Position)
+            from--;
+        while (to + 1 < places.Count && places[to + 1].Key.Position == places[at].Key.Position)
+            to++;
+        return [.. places[from..(to + 1)].Select(m => m.Tick)];
+    }
+
     /// <summary>What there is to say of something on it, and whether something's wrong.</summary>
     /// <param name="name">What they're called.</param>
     /// <param name="nameOf">What a request, an animation or an item is called.</param>
@@ -213,6 +230,11 @@ public sealed class ShotCast
 
     /// <summary>One for each of the cast, in the record's order.</summary>
     public IReadOnlyList<ShotCastLane> Lanes { get; }
+
+    /// <summary>What else is moved as someone's mark is: where they stay in the one place all of the marks that have them there, and the same of whoever goes with them, by the mark they're at on its tick or on the way to.</summary>
+    public IReadOnlyList<(string Who, int Tick)> MovedWith(string who, int tick, IEnumerable<string> others) =>
+        [.. others.Where(o => o != who).Prepend(who).Select(w => (Lane: Of(w), Tick: w == who ? tick : Of(w)?.MarkAt(tick)?.Tick)).Where(m => m is { Lane: not null, Tick: not null })
+            .SelectMany(m => m.Lane!.StandsBy(m.Tick!.Value).Select(t => (m.Lane.Key, t))).Where(m => m != (who, tick))];
 
     public ShotCastLane? Of(string? who) => Lanes.FirstOrDefault(l => l.Key == who);
 

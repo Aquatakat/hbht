@@ -152,6 +152,7 @@ public sealed partial class TimelineView
         var keys = KeysFor(timeline, here);
         _canvas.Show(timeline, here, keys, CastFor(keys), MostOf(timeline));
         ShowNames();
+        KeepInSight();
     }
 
     /// <summary>The keys that the camera's lane has: those of the composed shot that's chosen, or else at the playhead.</summary>

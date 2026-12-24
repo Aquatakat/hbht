@@ -315,7 +315,7 @@ public sealed partial class ShotEdits
     private ShotMember? MemberOf(string who) => Read(Json)?.Cast.FirstOrDefault(m => m.Key == who);
 
     /// <summary>What someone's called in a step's words.</summary>
-    private string Called(string who) => MemberOf(who) is { Entity: { } entity } ? RecordNames.Of(session.Catalog, entity) : who;
+    private string Called(string who) => ShotCast.NameOf(session.Catalog, Read(Json)?.Cast ?? [], who);
 
     private string Whom(IReadOnlyList<string> whos) => whos.Count == 1 ? Called(whos[0]) : $"{whos.Count} of the cast";
 

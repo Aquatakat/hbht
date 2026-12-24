@@ -20,6 +20,7 @@ public sealed partial class TimelineCanvas : Control
 
     private readonly Over _over;
     private Vector2 _pressedAt;
+    private float _at;
     private CinematicHit? _pressed;
     private CinematicDrag? _drag;
     private bool _isScrubbing, _isPanning;
@@ -136,6 +137,12 @@ public sealed partial class TimelineCanvas : Control
         Lanes.Show(timeline, camera, cast, most);
         Here = here;
         OpenRow();
+        Grown();
+    }
+
+    /// <summary>The lanes are taller or lower than they were.</summary>
+    public void Grown()
+    {
         CustomMinimumSize = new Vector2(120, Lanes.Height);
         Moved();
     }
@@ -220,6 +227,7 @@ public sealed partial class TimelineCanvas : Control
     private void Press(InputEventMouseButton press)
     {
         GrabFocus();
+        _at = press.Position.X;
         var hit = Lanes.At(press.Position.X, press.Position.Y, Here);
         if (Lanes.CutAt(press.Position.X, press.Position.Y) is { } cut)
         {
@@ -251,6 +259,7 @@ public sealed partial class TimelineCanvas : Control
 
     private void Move(InputEventMouseMotion motion)
     {
+        _at = motion.Position.X;
         if (_isPanning)
         {
             Lanes.ScrollBy(-motion.Relative.X);
@@ -328,7 +337,7 @@ public sealed partial class TimelineCanvas : Control
     // What's held past an edge goes on that way.
     public override void _Process(double delta)
     {
-        var x = GetLocalMousePosition().X;
+        var x = _at;
         var by = x < 0 ? x : x > Size.X ? x - Size.X : 0;
         if (by == 0 || !IsDragging)
             return;
@@ -529,8 +538,8 @@ public sealed partial class TimelineCanvas : Control
             DrawRect(new Rect2(0, row.Y, Size.X, row.High - 1), Chosen with { A = 0.1f });
         DrawLine(new Vector2(0, row.Y + row.High - 0.5f), new Vector2(Size.X, row.Y + row.High - 0.5f), Back);
         var faint = lane.IsThere ? 1 : 0.35f;
-        if (!lane.IsThere)
-            Write("isn't in this party", new Vector2(Math.Max(0, Lanes.X(first)) + 26, row.Y + 13), 160, Dim, 11);
+        if (!lane.IsThere && row.IsOpen)
+            Write($"{CastOf(row.Who)} isn't in this party, so no one's seen there", new Vector2(Math.Max(0, Lanes.X(first)) + 8, row.Y + CinematicLanes.MarksHigh + CinematicLanes.CuesHigh + 11), 400, Dim, 11);
         CinematicBar? Of(ShotCastPart part, int tick) => Lanes.BarOf(new CinematicPick(CinematicLane.Cast, Lanes.Cast!.Shot, tick, row.Who, part));
         foreach (var cue in lane.Cues)
         {

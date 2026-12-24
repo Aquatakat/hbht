@@ -97,6 +97,11 @@ public sealed class ShotCastTests : IDisposable
             Assert.All(lanes.Rows, r => Assert.True(r.Y >= lanes.TopOf(CinematicLane.Cast) && r.Y + r.High <= lanes.TopOf(CinematicLane.Captions)));
             Assert.Equal(30, lanes.Hidden.Over + lanes.Rows.Count + lanes.Hidden.Under);
         }
+        // With little room it's only the open one, and the rest are to be got to still.
+        Assert.True(lanes.SetCastRoom(20));
+        Assert.Equal((CinematicLanes.OpenHigh, "m3"), (lanes.HeightOf(CinematicLane.Cast), Assert.Single(lanes.Rows).Who));
+        Assert.False(lanes.SetCastRoom(CinematicLanes.OpenHigh + 3));
+        Assert.True(lanes.SetCastRoom(1000));
         while (lanes.ScrollCast(-1))
         {
         }
@@ -136,6 +141,21 @@ public sealed class ShotCastTests : IDisposable
         var lane = Lanes(Session()).Cast!.Of("ada")!;
         Assert.Equal([(20, 200), (200, 301)], lane.Holds.Select(h => (h.Tick, h.End)));
         Assert.Equal([false, false, false, true], lane.Marks.Select(m => m.IsPast));
+    }
+
+    /// <summary>Someone who waits somewhere is moved whole, and those who go with them are by where they are then.</summary>
+    [Fact]
+    public void WhoeverWaitsIsMovedWhole()
+    {
+        var s = Session();
+        ShotPathKey At(int tick, float x) => new(tick, new Vector3(x, 0, 0));
+        var shot = Shot(s) with { Cast = [new ShotMember("a", [At(1, 0), At(40, 0), new ShotPathKey(50, Facing: Vector3.UnitX), At(120, 3)], RecordId.Parse("aidyn:entity/0x0001")), new ShotMember("b", [At(1, 5), At(40, 5), At(90, 8)], RecordId.Parse("aidyn:entity/0x0002"))] };
+        var cast = Lanes(s, shot).Cast!;
+        Assert.Equal([1, 40], cast.Of("a")!.StandsBy(40));
+        Assert.Equal([120], cast.Of("a")!.StandsBy(120));
+        Assert.Equal([("a", 1), ("b", 1), ("b", 40)], cast.MovedWith("a", 40, ["a", "b"]));
+        Assert.Equal([("b", 90)], cast.MovedWith("a", 120, ["a", "b"]));
+        Assert.Empty(cast.MovedWith("a", 120, ["a"]));
     }
 
     // ---- Dragging ---------------------------------------------------------------------------------------------------------------------
@@ -270,6 +290,40 @@ public sealed class ShotCastTests : IDisposable
                 Assert.InRange(new ShotWalk(0, ticks, length, rests, 1.4f, 4).Pace, 1.3f, 1.5f);
             }
         }
+    }
+
+    /// <summary>Whose run is no faster than their walk only walks, and at twice that they're hurried.</summary>
+    [Fact]
+    public void WhoHasNoRunOfTheirOwnWalks()
+    {
+        var walk = new ShotWalk(0, ShotWalk.TicksFor(3, 1.8f, 2), 3, 2, 0.9f, 0.9f);
+        Assert.Equal((false, false, ShotPace.Fast), (walk.IsRun, walk.HasRun, walk.Fit));
+        var other = walk with { Walk = 0.9f, Run = 1.8f };
+        Assert.Equal((true, true, ShotPace.Own), (other.IsRun, other.HasRun, other.Fit));
+    }
+
+    /// <summary>Turned where they've no mark, they get one that only says which way they face.</summary>
+    [Fact]
+    public void TurningWhereTheresNoMarkMakesOne()
+    {
+        var s = Session();
+        IsOneStep(s, () => new ShotEdits(s, Pier).Turn([new ShotTurn("ada", 75, Vector2.UnitX)]));
+        Assert.Equal([1, 60, 75, 90, 400], Of(s, "ada").Path.Select(k => k.Tick).Order());
+        Assert.Equal(new ShotPathKey(75, Facing: Vector3.UnitX), Of(s, "ada").Path.Single(k => k.Tick == 75));
+        IsOneStep(s, () => new ShotEdits(s, Pier).Turn([new ShotTurn("ada", 90, Vector2.UnitX)]));
+        Assert.Equal(5, Of(s, "ada").Path.Count);
+    }
+
+    /// <summary>Someone goes by who they are, until the shot calls them something else or has two of them.</summary>
+    [Fact]
+    public void TheyreCalledWhatTellsThemApart()
+    {
+        var s = Session();
+        string Name(string key, params string[] keys) => ShotCast.NameOf(s.Catalog, [.. keys.Select(k => new ShotMember(k, [], RecordId.Parse("aidyn:entity/0x0002")))], key);
+        Assert.Equal("Bo", Name("bo", "bo"));
+        Assert.Equal("Bo", Name("mm:bo", "mm:bo"));
+        Assert.Equal("guest", Name("guest", "guest"));
+        Assert.Equal("bo_2", Name("bo_2", "bo", "bo_2"));
     }
 
     [Fact]

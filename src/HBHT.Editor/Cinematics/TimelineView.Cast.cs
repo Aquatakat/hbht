@@ -443,7 +443,7 @@ public sealed partial class TimelineView
         // The party and whoever the cinematic has already come first.
         List<RecordId> first = isThing ? [] : [.. Who.All.Where(w => w != Who.Subject)];
         first.AddRange(_timeline!.Cinematic.Shots.Select(s => s.Shot).OfType<RecordId>().Distinct().SelectMany(s => plugins.TryGet<ShotRecord>(s)?.Cast ?? []).Select(m => isThing ? m.Model : m.Entity).OfType<RecordId>().Where(id => !first.Contains(id)).Distinct());
-        List<RecordId> only = isThing ? [.. plugins.IdsOf(RecordTypes.Scene), .. plugins.IdsOf(RecordTypes.Actor)]
+        List<RecordId> only = isThing ? [.. _tab.State.Catalog.Entries.Select(e => e.Id).Where(id => id.Type is RecordTypes.Scene or RecordTypes.Actor)]
             : [.. Who.All.Where(w => w != Who.Subject), .. plugins.IdsOf(RecordTypes.Entity).Where(id => plugins.TryGet<DbRecord>(id)?.Body is not null)];
         _picks.Link(isThing ? [RecordTypes.Scene, RecordTypes.Actor] : [RecordTypes.Entity, RecordTypes.Who], button, pick => _ = BackgroundTask.Report(AddAsync(now.Id, pick.Id)), "", null, null, first: first, only: only);
     }
@@ -797,8 +797,8 @@ public sealed partial class TimelineView
     private int? MarkOf(string who) => Here is { Lane: CinematicLane.Cast, Part: ShotCastPart.Mark } mark && mark.Who == who && _canvas.Lanes.Cast?.Of(who)?.Mark(mark.At)?.Key.Position is not null ? mark.At
         : _now is { } now ? _canvas.Lanes.Cast?.Of(who)?.MarkAt(now.Tick)?.Tick : null;
 
-    /// <summary>What goes with a mark that's moved: those of the others who are chosen.</summary>
-    private IReadOnlyList<(string Who, int Tick)> MarksWith(string held) => [.. Chosen.Where(w => w != held).Select(w => (w, MarkOf(w))).Where(m => m.Item2 is not null).Select(m => (m.w, m.Item2!.Value))];
+    /// <summary>What goes with a mark that's moved (<see cref="ShotCast.MovedWith"/>).</summary>
+    private IReadOnlyList<(string Who, int Tick)> MarksWith(string held, int tick) => _canvas.Lanes.Cast?.MovedWith(held, tick, Chosen) ?? [];
 
     /// <summary>The ground about somewhere in the shot's map set, or null in a scene by itself.</summary>
     private MapGround? GroundFor(System.Numerics.Vector3 at)

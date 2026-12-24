@@ -189,6 +189,12 @@ public sealed class ShotCastPlayTests(Na10Import fixture)
         var cut = Lanes(s, edits).Of(who)!.Cues[0];
         Assert.Equal((ShotCueFault.Short, 20 + length / 2, 20 + length / 2), (cut.Fault, cut.By, cut.End));
         edits.Remove(who, ShotCastPart.Cue, 20 + length / 2);
+        // One that the shot ends before the end of says so, and its bar stops there.
+        edits.SetCue(who, Last - 5, Talk, ShotCueMode.Once);
+        var late = Lanes(s, edits).Of(who)!;
+        Assert.True(late.Cues[^1].End <= Last + 1);
+        Assert.Contains("before it's over", late.Says(ShotCastPart.Cue, Last - 5, "Alaron", id => "Talk").Text, StringComparison.Ordinal);
+        edits.Remove(who, ShotCastPart.Cue, Last - 5);
         edits.SetMode(who, 20, ShotCueMode.Repeated);
         Go(edits, Play(s, edits), who, 200, Table, ShotGoWay.SetOff);
         Assert.Equal((ShotCueFault.OnTheWay, 200), (Lanes(s, edits).Of(who)!.Cues[0].Fault, Lanes(s, edits).Of(who)!.Cues[0].By));

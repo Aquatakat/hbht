@@ -35,7 +35,7 @@ public sealed partial class ShotOutside
     public Func<System.Numerics.Vector3, MapGround?> GroundOf { get; set; } = _ => null;
 
     /// <summary>What else is moved with someone's mark.</summary>
-    public Func<string, IReadOnlyList<(string Who, int Tick)>> MovedWith { get; set; } = _ => [];
+    public Func<string, int, IReadOnlyList<(string Who, int Tick)>> MovedWith { get; set; } = (_, _) => [];
 
     /// <summary>One of the cast was clicked, and whether they're to be chosen with whoever is already.</summary>
     public event Action<string, bool>? PersonPicked;
@@ -95,7 +95,7 @@ public sealed partial class ShotOutside
     {
         if (_of is null || _diagram is not { } diagram)
             return null;
-        List<ShotCastHandle> marks = [held, .. MovedWith(held.Who).Select(m => diagram.Of(m.Who).Handles.FirstOrDefault(h => h.Tick == m.Tick)).OfType<ShotCastHandle>()];
+        List<ShotCastHandle> marks = [held, .. MovedWith(held.Who, held.Tick).Select(m => diagram.Of(m.Who).Handles.FirstOrDefault(h => h.Tick == m.Tick)).OfType<ShotCastHandle>()];
         MapGround? ground = null;
         foreach (var mark in marks)
             ground = GroundOf(mark.At);
@@ -245,6 +245,8 @@ public sealed partial class ShotOutside
         var small = IsSmall;
         if (Spot is { } spot && !small)
             over.Ring(spot.ToGodot() + Vector3.Up * 0.02f, Room, CastColour with { A = 0.9f }, 2);
+        // Of several, only what would be moved is told by its time, as there's no room for more.
+        var told = _chosen.Count > 1 && _mark is var (held, on_) ? MovedWith(held, on_).Append((held, on_)).ToHashSet() : null;
         foreach (var who in _chosen)
         {
             var (handles, ways) = diagram.Of(who);
@@ -278,7 +280,8 @@ public sealed partial class ShotOutside
                 if (over.Seen(place) is not { } on || !new Rect2(Vector2.Zero, Size).Grow(20).HasPoint(on))
                     continue;
                 DrawKey(on, handle.IsCut ? ShotKeyWay.Cut : ShotKeyWay.Eased, colour);
-                over.Say(on + new Vector2(11, 14), _chosen.Count > 1 ? $"{CinematicTimeline.Seconds(handle.Tick)} {NameOf(who)}" : CinematicTimeline.Seconds(handle.Tick), colour, isPicked ? 14 : 12);
+                if (told?.Contains((handle.Who, handle.Tick)) != false)
+                    over.Say(on + new Vector2(11, 14), _chosen.Count > 1 ? $"{CinematicTimeline.Seconds(handle.Tick)} {NameOf(who)}" : CinematicTimeline.Seconds(handle.Tick), colour, isPicked ? 14 : 12);
                 if (isPicked && CastTip is { } top)
                 {
                     _over.DrawLine(top, top + new Vector2(0, Tall - 8), colour, 2, true);

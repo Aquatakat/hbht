@@ -300,7 +300,22 @@ public sealed class CinematicLanes
     private int _most, _firstRow;
     private string? _open;
 
-    private float CastHigh => Math.Max(FoldedHigh, Math.Min(CastMost, _most == 0 ? 0 : OpenHigh + (_most - 1) * FoldedHigh));
+    // By whole rows, so that a little more or less room moves nothing.
+    private float CastHigh => _most == 0 ? FoldedHigh : OpenHigh + Math.Min(_most - 1, (int)Math.Clamp((_room - OpenHigh) / FoldedHigh, 0, (CastMost - OpenHigh) / FoldedHigh)) * FoldedHigh;
+
+    private float _room = CastMost;
+
+    /// <summary>Has the cast's rows keep to the room there is, so that the lanes under them stay in sight in a low window: whoever's is open is seen however little that is.</summary>
+    /// <returns>Whether that's more or less than it was, and everything under them elsewhere.</returns>
+    public bool SetCastRoom(float room)
+    {
+        var was = CastHigh;
+        _room = room;
+        if (CastHigh == was)
+            return false;
+        LayRows(bringsOpen: true);
+        return true;
+    }
 
     /// <summary>The rows of the cast that are in sight, whole, from the top. One of them's always open, so that choosing another only has the two change places.</summary>
     public IReadOnlyList<CinematicRow> Rows { get; private set; } = [];
