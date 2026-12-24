@@ -252,8 +252,8 @@ public sealed partial class ShotEdits
             Edit($"Have {Called(who)} {mode switch { ShotCueMode.Repeated => "do it over and over", ShotCueMode.Held => "stay as it ends", _ => "do it once" }} at {At(tick)} of {Name}", r => SetMode(Key(List(r, who, ShotCastPart.Cue), tick), mode));
     }
 
-    /// <summary>Has a cue carry them over the ground, or be played where they stand; or with <see cref="ShotCarries.AsItEnds"/>, whichever its animation is for.</summary>
-    public void SetCarries(string who, int tick, ShotCarries carries)
+    /// <summary>Has a cue carry them over the ground, or be played where they stand; or with null, whichever its animation is for.</summary>
+    public void SetCarries(string who, int tick, ShotCarries? carries)
     {
         if (MemberOf(who)?.Cues?.FirstOrDefault(c => c.Tick == tick) is not { } cue || cue.Carries == carries)
             return;
@@ -261,7 +261,7 @@ public sealed partial class ShotEdits
         {
             var its = Key(List(r, who, ShotCastPart.Cue), tick);
             its.Remove("carries");
-            if (carries != ShotCarries.AsItEnds)
+            if (carries is not null)
                 its["carries"] = carries.ToString();
         });
     }

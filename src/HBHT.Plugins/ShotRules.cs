@@ -127,7 +127,7 @@ internal static class ShotRules
                     yield return ($"{its}.animation", "It doesn't say which of the scene's animations to play.");
                 else if (set.SceneFile(scene) is { } file && !(clips ??= AnimationsOf(file)).Contains(animation))
                     yield return ($"{its}.animation", $"{scene} has no {animation}.");
-                if (cue.Carries != ShotCarries.AsItEnds)
+                if (cue.Carries is not null)
                     yield return ($"{its}.carries", "A scene is never carried: its animation moves it about where it's put. Only an entity or an actor is.");
                 continue;
             }

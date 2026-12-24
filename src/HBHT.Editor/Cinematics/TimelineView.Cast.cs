@@ -621,14 +621,14 @@ public sealed partial class TimelineView
         if (Here is not { Who: { } who } here || _canvas.Lanes.Cast?.Of(who) is not { } lane || lane.Cue(here.At) is not { Length: > 0, Cue: { Request: not null } cue })
             return;
         var isCarried = lane.IsCarriedBy(cue);
-        var want = isCarried ? ShotCarries.Never : ShotCarries.Always;
+        ShotCarries? want = isCarried ? ShotCarries.Never : ShotCarries.Always;
         if (!isCarried && !lane.IsCarriedBy(cue with { Carries = want }))
         {
             _tab.Say($"It goes nowhere, so there's nothing to carry {NameOf(who)} by.");
             return;
         }
-        if (lane.IsCarriedBy(cue with { Carries = ShotCarries.AsItEnds }) != isCarried)
-            want = ShotCarries.AsItEnds;
+        if (lane.IsCarriedBy(cue with { Carries = null }) != isCarried)
+            want = null;
         EditCast(e =>
         {
             e.SetCarries(who, here.At, want);

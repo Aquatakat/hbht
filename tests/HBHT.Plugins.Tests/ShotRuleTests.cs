@@ -63,7 +63,7 @@ public sealed class ShotRuleTests : IDisposable
     {
         var set = Load(Shot(Member(""", "cues": [ { "tick": 10, "request": "aidyn:request/4", "carries": "Never" }, { "tick": 50, "request": "aidyn:request/4" } ]""")));
         Assert.Empty(Problems(set));
-        Assert.Equal([ShotCarries.Never, ShotCarries.AsItEnds], set.Get<ShotRecord>(Walk).Cast[0].Cues!.Select(c => c.Carries));
+        Assert.Equal([ShotCarries.Never, null], set.Get<ShotRecord>(Walk).Cast[0].Cues!.Select(c => c.Carries));
         Says("cast[sail].cues[10].carries", "A scene is never carried: its animation moves it about where it's put. Only an entity or an actor is.",
             Shot("""{ "key": "sail", "model": "aidyn:scene/0x0011", "path": [ { "tick": 0, "position": [0, 0, 0] } ], "cues": [ { "tick": 10, "animation": "aidyn:animation/0x0012", "carries": "Always" } ] }"""));
     }
