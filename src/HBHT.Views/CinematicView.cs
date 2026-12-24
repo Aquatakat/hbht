@@ -2,7 +2,7 @@ using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 using Godot;
 
-namespace HBHT.Game;
+namespace HBHT.Views;
 
 /// <summary>
 /// Draws a cinematic's shot: its scene in a world of its own, posed by its animation at the shot's time and seen through
@@ -36,6 +36,9 @@ public partial class CinematicView : SubViewportContainer
         AddChild(_viewport);
     }
 
+    /// <summary>Whether Godot smooths the camera between ticks, where it's drawn more often than they come.</summary>
+    public bool IsSmoothed { get; init; } = true;
+
     /// <summary>The 3D view, whose antialiasing and resolution the game sets as its own.</summary>
     public SubViewport Viewport => _viewport;
 
@@ -62,7 +65,7 @@ public partial class CinematicView : SubViewportContainer
         if (_camera is not null)
         {
             (_camera.Near, _camera.Far) = (shot.Near, shot.Far);
-            _camera.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.On;
+            _camera.PhysicsInterpolationMode = IsSmoothed ? PhysicsInterpolationModeEnum.On : PhysicsInterpolationModeEnum.Off;
             _camera.MakeCurrent();
         }
         _player = Nodes.FindAll<AnimationPlayer>(scene).FirstOrDefault();
@@ -82,7 +85,8 @@ public partial class CinematicView : SubViewportContainer
 
     /// <summary>
     /// Poses the scene at a time of its animation, from 1: the clip is baked from time 1, a sample a tick (see
-    /// docs/formats/animation.md), so time <paramref name="time"/> is <c>(time − 1) / 60</c> seconds in.
+    /// docs/formats/animation.md), so time <paramref name="time"/> is <c>(time − 1) / 60</c> seconds in. A picture
+    /// is drawn at each time, so its scrolling textures have been drawn as many times, and any time can come after any other.
     /// </summary>
     public void Pose(int time)
     {
@@ -95,7 +99,7 @@ public partial class CinematicView : SubViewportContainer
         }
         _mirroring?.Update();
         _skinned?.Update();
-        _scrolling?.Draw();
+        _scrolling?.DrawTo(time);
         if (_camera is not null)
         {
             Billboards.Face(_facings, _camera.GlobalPosition);

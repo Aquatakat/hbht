@@ -1,6 +1,5 @@
 using HBHT.Core.Audio;
 using HBHT.Core.Cinematics;
-using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using Godot;
@@ -8,25 +7,12 @@ using Godot;
 namespace HBHT.Game;
 
 /// <summary>
-/// A cinematic over everything (game mode 0xE): the shot (<see cref="CinematicView"/>), the caption box on a UI screen
-/// of its own, and the fade over both, as the original draws them (<c>Cinematic.DrawShot</c>, <c>0x80053d94</c>, then
-/// <c>Cinematic.StepFades</c>). Each shot's music plays through it. The session steps it a tick at a time and carries out
-/// its end (<see cref="Core.GameSession.Cinematic"/>); this draws what each tick left (<see cref="Draw"/>). All three are
-/// framed to the cinematic's aspect ratio, 4:3 for the original's, with black beside or above and below, since the sets
-/// end beyond the console's screen.
+/// A cinematic over everything (game mode 0xE): its picture (<see cref="CinematicScreen"/>), with each shot's music playing through it. The session steps it a tick at a time and carries out
+/// its end (<see cref="Core.GameSession.Cinematic"/>); this draws what each tick left (<see cref="Draw"/>).
 /// </summary>
 public partial class CinematicLayer : CanvasLayer
 {
-    private readonly CinematicView _view;
-    private readonly UiScreen _screen = new();
-    private readonly CaptionView _captions;
-    private readonly ColorRect _fade = new() { Name = "Fade", Color = Colors.Transparent, MouseFilter = Control.MouseFilterEnum.Ignore };
-    private readonly AspectRatioContainer _frame = new()
-    {
-        Name = "Frame",
-        StretchMode = AspectRatioContainer.StretchModeEnum.Fit,
-        MouseFilter = Control.MouseFilterEnum.Ignore,
-    };
+    private readonly CinematicScreen _picture;
     private readonly GameAudio? _audio;
     private SoundHandle _music;
 
@@ -36,39 +22,22 @@ public partial class CinematicLayer : CanvasLayer
         Layer = PauseMenuView.MenuLayer + 1;
         Visible = false;
         _audio = audio;
-        var backdrop = new ColorRect { Name = "Backdrop", Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore };
-        backdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        AddChild(backdrop);
-        _frame.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        AddChild(_frame);
-        // The container sizes only its own children, so the shot, captions and fade fill one that it sizes.
-        var picture = new Control { Name = "Picture", MouseFilter = Control.MouseFilterEnum.Ignore };
-        _frame.AddChild(picture);
-        _view = new CinematicView(models);
-        _view.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        picture.AddChild(_view);
-        _screen.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        _screen.MouseFilter = Control.MouseFilterEnum.Ignore;
-        picture.AddChild(_screen);
-        _captions = new CaptionView(plugins);
-        _captions.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        _screen.Canvas.AddChild(_captions);
-        _fade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        picture.AddChild(_fade);
+        _picture = new CinematicScreen(plugins, models);
+        _picture.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        AddChild(_picture);
     }
 
     /// <summary>The UI screen the captions are on, whose lines and filter the game sets.</summary>
-    public UiScreen Screen => _screen;
+    public UiScreen Screen => _picture.Screen;
 
     /// <summary>The 3D view, whose antialiasing the game sets.</summary>
-    public SubViewport Viewport => _view.Viewport;
+    public SubViewport Viewport => _picture.Viewport;
 
     /// <summary>Shows a cinematic the session has started, framed to its aspect ratio, with nothing drawn yet.</summary>
     public void Play(CinematicRecord cinematic)
     {
-        _frame.Ratio = cinematic.Aspect;
-        _captions.Caption = null;
-        _fade.Color = Colors.Transparent;
+        _picture.Aspect = cinematic.Aspect;
+        _picture.SetOver(null, default);
         Visible = true;
     }
 
@@ -79,11 +48,9 @@ public partial class CinematicLayer : CanvasLayer
             player.Step();
         if (player.Shot is not { } current)
             return;
-        _view.Show(current);
+        _picture.Show(current);
         StartMusic(current);
-        _view.Pose(player.Time);
-        _captions.Caption = player.Caption;
-        _fade.Color = Color.Color8(player.Fade.R, player.Fade.G, player.Fade.B, player.Fade.A);
+        _picture.Pose(player.Time, player.Caption, player.Fade);
     }
 
     /// <summary>
@@ -94,7 +61,7 @@ public partial class CinematicLayer : CanvasLayer
     {
         if (player.ShotStarted && player.Shot is { } shot)
         {
-            _view.Show(shot);
+            _picture.Show(shot);
             StartMusic(shot);
         }
         else if (player.Shot is null)
@@ -103,19 +70,14 @@ public partial class CinematicLayer : CanvasLayer
             StopMusic();
         }
         if (player.Drew)
-        {
-            _view.Pose(player.Time);
-            _captions.Caption = player.Caption;
-            var f = player.Fade;
-            _fade.Color = Color.Color8(f.R, f.G, f.B, f.A);
-        }
+            _picture.Pose(player.Time, player.Caption, player.Fade);
     }
 
     /// <summary>The cinematic has ended: its music stops, its picture goes and the layer hides.</summary>
     public void End()
     {
         StopMusic();
-        _view.Clear();
+        _picture.Show(null);
         Visible = false;
     }
 
@@ -136,47 +98,5 @@ public partial class CinematicLayer : CanvasLayer
         if (_audio is not null && !_music.Equals(default(SoundHandle)))
             _audio.Stop(_music);
         _music = default;
-    }
-
-    /// <summary>The caption box (<see cref="CaptionBox"/>) and its caption, in the main font.</summary>
-    private sealed partial class CaptionView : Control
-    {
-        private readonly UiPainter _ui;
-        private string? _caption;
-
-        public CaptionView(PluginSet plugins)
-        {
-            _ui = new UiPainter(plugins);
-            Name = "Captions";
-            MouseFilter = MouseFilterEnum.Ignore;
-        }
-
-        public string? Caption
-        {
-            get => _caption;
-            set
-            {
-                if (_caption == value)
-                    return;
-                _caption = value;
-                QueueRedraw();
-            }
-        }
-
-        public override void _Notification(int what)
-        {
-            if (what == NotificationResized)
-                QueueRedraw();
-        }
-
-        public override void _Draw()
-        {
-            if (_caption is null)
-                return;
-            var layout = CaptionBox.Layout(_ui.Main.Layout, _caption, (int)Size.X, (int)Size.Y);
-            _ui.Images.DrawPanel(this, layout.Panel);
-            var text = layout.Text;
-            _ui.Text(this, _ui.Main, text.Text, text.X, text.Y, text.Bounds, CaptionBox.TextColor);
-        }
     }
 }
