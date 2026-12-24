@@ -26,9 +26,14 @@ public sealed class ShotPlay
     private readonly ShotTrack _eye, _aim, _fov, _roll;
 
     public ShotPlay(PluginSet plugins, ShotStage stage, ShotRecord shot)
-        : this(stage, shot, [.. shot.Cast.Select((m, i) => new ShotActor(plugins, m, stage.Cast, stage.GroundAt, stage.Origin, (uint)(i + 1) * 104729))])
+        : this(stage, shot, [.. shot.Cast.Select((m, i) => Make(plugins, stage, m, i))])
     {
     }
+
+    private static ShotActor Make(PluginSet plugins, ShotStage stage, ShotMember member, int place) => new(plugins, member, stage.Cast, stage.GroundAt, stage.Origin, SeedOf(place), stage.Plugins);
+
+    /// <summary>What someone's animations roll from, by their place in the cast.</summary>
+    internal static uint SeedOf(int place) => (uint)(place + 1) * 104729;
 
     private ShotPlay(ShotStage stage, ShotRecord shot, IReadOnlyList<ShotActor> cast)
     {
@@ -63,6 +68,17 @@ public sealed class ShotPlay
     public ShotPlay WithCamera(ShotCamera camera) => new(Stage, Shot with { Camera = camera }, Cast);
 
     /// <summary>
+    /// The shot as its record is now, on the same stage: only those of the cast who are otherwise are made again, and the rest are as far as they've been played. It's what the shot made afresh is, so long as where it is and
+    /// what it supposes are the same.
+    /// </summary>
+    /// <param name="plugins">The plugins as they are now. The files of the actors' scenes are those the stage was made from.</param>
+    public ShotPlay With(PluginSet plugins, ShotRecord shot)
+    {
+        var cast = shot.Cast.Select((m, i) => Cast.FirstOrDefault(a => a.Key == m.Key) is { } was && was.Seed == SeedOf(i) && ShotCast.IsSame(was.Member, m) ? was : Make(plugins, Stage, m, i)).ToList();
+        return new ShotPlay(Stage, shot, cast.Count == Cast.Count && cast.Zip(Cast).All(p => p.First == p.Second) ? Cast : cast);
+    }
+
+    /// <summary>
     /// The keys a camera goes by: those that are aimed at someone who isn't there are passed over whole, cuts among them, so a shot of a party of one has no look at an empty place. Where that leaves nothing to look
     /// at or nowhere to look from, they're all kept, and it looks where they'd be.
     /// </summary>
@@ -80,10 +96,13 @@ public sealed class ShotPlay
         return key.AimAt is { } who && Cast.FirstOrDefault(a => a.Key == who) is { } actor ? actor.AimAt : null;
     }
 
+    /// <summary>Where the camera is on a tick, for whoever asks no more: whom it's aimed at may have a long way to be played.</summary>
+    internal Vector3 EyeAt(int tick) => _eye.IsEmpty ? Stage.Origin : _eye.At(tick);
+
     /// <summary>What the camera sees on a tick.</summary>
     public ShotView ViewAt(int tick)
     {
-        var eye = _eye.IsEmpty ? Stage.Origin : _eye.At(tick);
+        var eye = EyeAt(tick);
         var aim = _aim.IsEmpty ? eye + Vector3.UnitZ : _aim.At(tick);
         // From right where it looks there's no way to look.
         if (Vector3.DistanceSquared(eye, aim) < 1e-8f)

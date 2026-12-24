@@ -78,13 +78,18 @@ public sealed class ShotKeys
 
     /// <summary>The nearest tick to one that no other key has, of the shot's pictures; the earlier of two.</summary>
     /// <param name="moved">The key that's to go there, whose own is free.</param>
-    public int Free(int tick, int moved)
+    public int Free(int tick, int moved) => Free(Marks.Select(m => m.Tick), Last, tick, moved);
+
+    /// <summary>The nearest tick to one that no other key of a list has, of a shot's pictures; the earlier of two.</summary>
+    /// <param name="ticks">Those of the list, the one that's moved among them.</param>
+    /// <param name="last">The tick of the shot's last picture.</param>
+    public static int Free(IEnumerable<int> ticks, int last, int tick, int moved)
     {
-        var taken = Marks.Select(m => m.Tick).Where(t => t != moved).ToHashSet();
+        var taken = ticks.Where(t => t != moved).ToHashSet();
         // Where the first picture is taken by a key at 0, which it's as good as.
         if (taken.Contains(0))
             taken.Add(1);
-        var most = Math.Max(1, Last);
+        var most = Math.Max(1, last);
         tick = Math.Clamp(tick, 1, most);
         for (var off = 0; off <= most; off++)
         {
@@ -97,13 +102,16 @@ public sealed class ShotKeys
     }
 
     /// <summary>Where a key goes that's moved on by so many ticks, or back for less than nothing: past any that are in its way, and no further than the shot's pictures.</summary>
-    public int Nudged(int tick, int by)
+    public int Nudged(int tick, int by) => Nudged([.. Marks.Select(m => m.Tick)], Last, tick, by);
+
+    /// <summary>The same for a key of any list.</summary>
+    public static int Nudged(IReadOnlyList<int> ticks, int last, int tick, int by)
     {
-        var to = Free(tick + by, tick);
+        var to = Free(ticks, last, tick + by, tick);
         // Beside one that's in its way it's no further on, so on past that.
-        for (var more = tick + by + Math.Sign(by); Math.Sign(to - tick) != Math.Sign(by) && more >= 1 && more <= Last; more += Math.Sign(by))
-            to = Free(more, tick);
-        return Math.Sign(to - tick) == Math.Sign(by) || tick > Last || tick < 1 ? to : tick;
+        for (var more = tick + by + Math.Sign(by); Math.Sign(to - tick) != Math.Sign(by) && more >= 1 && more <= last; more += Math.Sign(by))
+            to = Free(ticks, last, more, tick);
+        return Math.Sign(to - tick) == Math.Sign(by) || tick > last || tick < 1 ? to : tick;
     }
 
     public static ShotKeyWay WayOf(ShotCameraKey key) => key.Cut ? ShotKeyWay.Cut : key.Steady ? ShotKeyWay.Steady : ShotKeyWay.Eased;

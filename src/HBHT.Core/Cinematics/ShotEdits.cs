@@ -12,13 +12,13 @@ namespace HBHT.Core.Cinematics;
 public readonly record struct ShotUse(RecordId Cinematic, int Shot);
 
 /// <summary>
-/// Each thing that's done to a composed shot's camera (docs/systems/editor.md#a-composed-shots-camera), as one step of the session's to undo. A static one of the same name says what it does to the shot's JSON, for a drag to
+/// Each thing that's done to a composed shot's camera and its cast (docs/systems/editor.md#a-composed-shots-camera), as one step of the session's to undo. A static one of the same name says what it does to the shot's JSON, for a drag to
 /// be seen before it's let go. What can't be done is a <see cref="ModEditException"/>, and changes nothing.
 /// </summary>
 /// <param name="own">
 /// Where the shot is to have a record of its own, made in the same step as the edit, so that whatever else plays it is left alone; or null to change it wherever it's played.
 /// </param>
-public sealed class ShotEdits(ModSession session, RecordId shot, ShotUse? own = null)
+public sealed partial class ShotEdits(ModSession session, RecordId shot, ShotUse? own = null)
 {
     private readonly RecordForm _form = new(session, shot);
     private ShotUse? _own = own;
@@ -237,7 +237,7 @@ public sealed class ShotEdits(ModSession session, RecordId shot, ShotUse? own = 
             key["tick"] = other;
         var tick = TickOf(key);
         if (path.Any(k => TickOf(k) == tick))
-            throw new ModEditException($"The camera has a key at {At(tick)} already, and there can be only one on a tick.");
+            throw new ModEditException($"There's one at {At(tick)} already, and there can be only one on a tick.");
         var at = 0;
         while (at < path.Count && TickOf(path[at]) < tick)
             at++;

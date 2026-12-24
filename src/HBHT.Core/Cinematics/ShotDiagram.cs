@@ -7,7 +7,13 @@ namespace HBHT.Core.Cinematics;
 /// <param name="At">Where, in the map set.</param>
 public sealed record ShotHandle(int Tick, Vector3 At, ShotKeyWay Way, ShotKeyFault Fault);
 
-/// <summary>A composed shot's camera seen from outside (docs/systems/editor.md#the-shot-from-outside): the way it goes and its keys as handles.</summary>
+/// <summary>A mark of one of a composed shot's cast, to take hold of from outside.</summary>
+/// <param name="At">Where it is, in the map set: on foot, on the ground there.</param>
+/// <param name="Facing">The way it has them face, or null where it doesn't say.</param>
+/// <param name="IsCut">Whether they're there at once.</param>
+public sealed record ShotCastHandle(string Who, int Tick, Vector3 At, Vector2? Facing, bool IsCut, bool IsPast);
+
+/// <summary>A composed shot seen from outside (docs/systems/editor.md#the-shot-from-outside): the way its camera goes with its keys as handles, and the same of any of its cast.</summary>
 public sealed class ShotDiagram
 {
     /// <summary>How near a handle's mark a point is on it, in pixels.</summary>
@@ -19,7 +25,7 @@ public sealed class ShotDiagram
     /// <param name="keys">Its keys, of the same shot.</param>
     public ShotDiagram(ShotPlay play, ShotKeys keys)
     {
-        Play = play;
+        (Play, _last) = (play, keys.Last);
         Handles = [.. keys.Marks.Where(m => m.Key.Position is not null).Select(m => new ShotHandle(m.Tick, play.Stage.Origin + m.Key.Position!.Value, m.Way, m.Fault))];
         var placed = play.Followed.Where(k => k.Position is not null).ToList();
         if (placed.Count < 2)
@@ -35,7 +41,7 @@ public sealed class ShotDiagram
             if (cuts.Contains(tick))
                 End();
             if ((tick - first) % step == 0 || tick == last || marks.Contains(tick))
-                way.Add(play.ViewAt(tick).Eye);
+                way.Add(play.EyeAt(tick));
         }
         End();
         Ways = ways;
@@ -49,6 +55,37 @@ public sealed class ShotDiagram
     }
 
     public ShotPlay Play { get; }
+
+    private readonly Dictionary<string, (IReadOnlyList<ShotCastHandle> Handles, IReadOnlyList<IReadOnlyList<Vector3>> Ways)> _cast = [];
+
+    /// <summary>The marks of one of the cast that say where they are, to take hold of, with the way they go between them.</summary>
+    public (IReadOnlyList<ShotCastHandle> Handles, IReadOnlyList<IReadOnlyList<Vector3>> Ways) Of(string who)
+    {
+        if (_cast.TryGetValue(who, out var known))
+            return known;
+        if (Play.Cast.FirstOrDefault(a => a.Key == who) is not { } actor)
+            return ([], []);
+        var handles = actor.Member.Path.Where(k => k.Position is not null).OrderBy(k => k.Tick).Select(k =>
+        {
+            var at = Play.Stage.Origin + k.Position!.Value;
+            if (actor.OnFoot)
+                at.Y = Play.Stage.GroundAt(at) ?? at.Y;
+            return new ShotCastHandle(who, k.Tick, at, k.Facing is { } f && new Vector2(f.X, f.Z) is var way && way.Length() > 1e-6f ? Vector2.Normalize(way) : null, k.Cut, k.Tick > _last);
+        }).ToList();
+        return _cast[who] = (handles, actor.Ways());
+    }
+
+    /// <summary>The mark of some of the cast at a point of a view, or null. Of several in one place, the one that's picked already, and else the nearest to the tick that's shown.</summary>
+    public ShotCastHandle? CastAt(Vector2 point, Func<Vector3, Vector2?> seen, IEnumerable<string> whos, (string Who, int Tick)? picked, int tick)
+    {
+        var near = whos.SelectMany(w => Of(w).Handles).Select(h => (Handle: h, Off: seen(h.At) is { } on ? Vector2.Distance(on, point) : float.MaxValue)).Where(h => h.Off <= Grasp).ToList();
+        if (near.Count == 0)
+            return null;
+        var least = near.Min(h => h.Off);
+        return near.Where(h => h.Off <= least + 2).Select(h => h.Handle).OrderBy(h => (h.Who, h.Tick) != picked).ThenBy(h => Math.Abs(h.Tick - tick)).First();
+    }
+
+    private readonly int _last;
 
     /// <summary>Its keys that say where it is, in the order of their ticks.</summary>
     public IReadOnlyList<ShotHandle> Handles { get; } = [];

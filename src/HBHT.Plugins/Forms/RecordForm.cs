@@ -583,6 +583,8 @@ public sealed class RecordForm
             else
             {
                 element.In(r)![name.Name] = value.DeepClone();
+                if (Type.Type == typeof(ShotRecord) && element.Parent!.Text == "cast")
+                    ShotNames.Follow(r, element.Name, key);
             }
             if (IsObject(element))
             {

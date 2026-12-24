@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using HBHT.Core.Actors;
 using HBHT.Core.Rng;
 using HBHT.Core.Scripts;
@@ -33,7 +35,7 @@ public sealed class ShotActor
     private const float Stride = 0.05f;
 
     /// <summary>How long they take to get up to their pace and to slow from it, in ticks, or a quarter of the way if that's less.</summary>
-    private const int Ease = 15;
+    internal const int Ease = 15;
 
     /// <summary>How steeply they take a step: this much up or down for each unit along, and a little besides. Anything higher than a step is a drop, which they're at the foot of at once.</summary>
     private const float Steepest = 1.5f, Least = 0.02f, Highest = 1;
@@ -45,7 +47,7 @@ public sealed class ShotActor
     private readonly ShotTrack _place, _way;
     private readonly ActorMotion? _motion;
     private readonly ActorClips? _clips;
-    private readonly PluginSet _plugins;
+    private readonly PluginSet _plugins, _assets;
     private readonly bool _onFoot;
     private readonly List<ShotPose> _played = [];
     private readonly int _first;
@@ -62,9 +64,10 @@ public sealed class ShotActor
     /// <param name="cast">Who has the places in the party.</param>
     /// <param name="ground">The ground nearest a height at a place in the map set, or null for none.</param>
     /// <param name="origin">Where the shot's coordinates start in the map set.</param>
-    internal ShotActor(PluginSet plugins, ShotMember member, ScriptCast cast, Func<Vector3, float?> ground, Vector3 origin, uint seed)
+    /// <param name="assets">Where its scene is read from, which has been already: an edit gives the records a new set, and leaves the files. The same as <paramref name="plugins"/> where it's left out.</param>
+    internal ShotActor(PluginSet plugins, ShotMember member, ScriptCast cast, Func<Vector3, float?> ground, Vector3 origin, uint seed, PluginSet? assets = null)
     {
-        (_plugins, Member, _ground, _origin) = (plugins, member, ground, origin);
+        (_plugins, Member, _ground, _origin, Seed, _assets) = (plugins, member, ground, origin, seed, assets ?? plugins);
         if (member.Entity is { } entity)
         {
             Entity = cast.At(entity);
@@ -78,10 +81,10 @@ public sealed class ShotActor
         else
         {
             Scene = member.Model;
-            _clips = Scene is { } scene ? ActorScenes.Of(plugins).Get(scene)?.Clips(0) : null;
+            _clips = Scene is { } scene ? ActorScenes.Of(_assets).Get(scene)?.Clips(0) : null;
         }
         if (Look is not null && plugins.TryGet<ActorRecord>(Look.Actor) is { } record)
-            _motion = ActorMotion.AsDrawn(plugins, record, new Lcg(seed));
+            _motion = ActorMotion.AsDrawn(_assets, record, new Lcg(seed));
         _onFoot = member is { Entity: not null, Flies: false };
         _places = [.. member.Path.Where(k => k.Position is not null).OrderBy(k => k.Tick)];
         _ways = [.. member.Path.Where(k => k.Facing is { } f && new Vector2(f.X, f.Z).LengthSquared() > 1e-12f).OrderBy(k => k.Tick)];
@@ -92,6 +95,12 @@ public sealed class ShotActor
 
     /// <summary>What its record says.</summary>
     public ShotMember Member { get; }
+
+    /// <summary>What its animations' branches roll from.</summary>
+    internal uint Seed { get; }
+
+    /// <summary>Whether they go over the ground, rather than wherever they're put.</summary>
+    public bool OnFoot => _onFoot;
 
     public string Key => Member.Key;
 
@@ -153,7 +162,7 @@ public sealed class ShotActor
     {
         var first = tick == _first;
         var cut = first || Member.Path.Any(k => k.Cut && k.Tick == tick);
-        var (feet, walk) = _onFoot ? OnFoot(tick, cut) : (_place.IsEmpty ? _origin : _place.At(tick), null);
+        var (feet, walk) = _onFoot ? Trodden(tick, cut) : (_place.IsEmpty ? _origin : _place.At(tick), null);
         var moved = first ? Vector2.Zero : new Vector2(feet.X - _feet.X, feet.Z - _feet.Z);
         _feet = feet;
         _heading = Face(tick, cut, moved, walk);
@@ -184,7 +193,81 @@ public sealed class ShotActor
     /// <summary>Whether they walk from a place to the next.</summary>
     private bool IsWalked(int leg) => leg >= 0 && leg + 1 < _places.Count && !_places[leg + 1].Cut && Length(leg) >= Stride;
 
-    private (Vector3 Feet, Walk? Walk) OnFoot(int tick, bool cut)
+    /// <summary>Whether they set off on a way from rest, rather than go on from the one before.</summary>
+    private bool SetsOff(int leg) => !IsWalked(leg - 1) || _places[leg].Cut;
+
+    /// <summary>Whether they come to rest at the end of one.</summary>
+    private bool Stops(int leg) => !IsWalked(leg + 1);
+
+    /// <summary>The ways they walk or run, from one place to the next, in order. What flies or is a thing has none.</summary>
+    public IReadOnlyList<ShotWalk> Walks => _walks ??= !_onFoot ? [] : [.. Enumerable.Range(0, Math.Max(0, _places.Count - 1)).Where(IsWalked)
+        .Select(leg => new ShotWalk(_places[leg].Tick, _places[leg + 1].Tick, Length(leg), (SetsOff(leg) ? 1 : 0) + (Stops(leg) ? 1 : 0), Paces.Walk, Paces.Run))];
+
+    private IReadOnlyList<ShotWalk>? _walks;
+
+    /// <summary>How far they walk and run in a second at their own pace, 0 for what they can't or for someone who isn't there.</summary>
+    public (float Walk, float Run) Paces => _motion is null ? (0, 0) : (OwnPace(ref _walk, Movement.Body.Walk) * Cadence.TicksPerSecond, OwnPace(ref _run, Movement.Body.Run) * Cadence.TicksPerSecond);
+
+    /// <summary>
+    /// The way they go, in the map set, as a line for each stretch between cuts: what flies as it curves, and on foot straight from place to place over the ground. It's worked out from the keys, without playing anything.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<Vector3>> Ways()
+    {
+        const float Apart = 0.4f;
+        const int Most = 40;
+        var (ways, way) = (new List<IReadOnlyList<Vector3>>(), new List<Vector3>());
+        for (var leg = 0; leg + 1 < _places.Count; leg++)
+        {
+            var (start, end) = (_origin + _places[leg].Position!.Value, _origin + _places[leg + 1].Position!.Value);
+            if (_places[leg + 1].Cut)
+            {
+                End();
+                continue;
+            }
+            var parts = Math.Clamp((int)(Vector3.Distance(start, end) / Apart), 1, Most);
+            if (way.Count == 0)
+                way.Add(_onFoot ? start with { Y = _ground(start) ?? start.Y } : start);
+            for (var i = 1; i <= parts; i++)
+            {
+                var share = (float)i / parts;
+                if (!_onFoot)
+                {
+                    way.Add(_place.At((int)MathF.Round(_places[leg].Tick + (_places[leg + 1].Tick - _places[leg].Tick) * share)));
+                    continue;
+                }
+                var at = Vector3.Lerp(start, end, share);
+                if (i < parts)
+                    at.Y = way[^1].Y;
+                way.Add(at with { Y = _ground(at) ?? at.Y });
+            }
+        }
+        End();
+        return ways;
+
+        void End()
+        {
+            if (way.Count > 1 && way.Exists(p => Vector3.Distance(p, way[0]) > 0.01f))
+                ways.Add(way);
+            way = [];
+        }
+    }
+
+    /// <summary>For a scene, the animations it has.</summary>
+    internal IReadOnlyList<RecordId> Animations => Scene is { } scene ? ActorScenes.Of(_assets).Get(scene)?.Animations.ToList() ?? [] : [];
+
+    /// <summary>How many ticks one of their cues plays for, once through: null for an animation they haven't got, and 0 for standing again.</summary>
+    public int? LengthOf(ShotCue cue)
+    {
+        if (Scene is not null)
+            return cue.Animation is { } animation && _clips?.Clip(animation) is { } clip ? Math.Max(1, clip.Length) : null;
+        if (cue.Request is not { } request)
+            return null;
+        if (request == Requests.Id(0))
+            return 0;
+        return _motion?.Machine is { } machine && machine.Actor.StateFor(Requests.Number(request)) is { } state ? machine.Length(state) : null;
+    }
+
+    private (Vector3 Feet, Walk? Walk) Trodden(int tick, bool cut)
     {
         if (_places.Count == 0)
             return (_origin, null);
@@ -198,7 +281,7 @@ public sealed class ShotActor
         if (!IsWalked(leg))
             return (Grounded(Vector3.Lerp(from, to, (float)along / ticks), along == 0 || cut, cut), null);
         // From rest and to it over a few ticks, and as fast as makes up for them between.
-        float up = IsWalked(leg - 1) && !_places[leg].Cut ? 0 : Math.Min(Ease, ticks / 4), down = IsWalked(leg + 1) ? 0 : Math.Min(Ease, ticks / 4);
+        float up = SetsOff(leg) ? Math.Min(Ease, ticks / 4) : 0, down = Stops(leg) ? Math.Min(Ease, ticks / 4) : 0;
         var pace = Length(leg) / (ticks - (up + down) / 2);
         var gone = along < up ? pace * along * along / (2 * up)
             : along <= ticks - down ? pace * (along - up / 2)
@@ -354,7 +437,7 @@ public sealed class ShotActor
     /// <summary>The walk or the run, whichever goes at more nearly the pace, or null where they have neither.</summary>
     private (int Request, float Pace)? GaitFor(float pace)
     {
-        var (walk, run) = (_walk ??= PaceOf(_motion!, Movement.Body.Walk) * Scale, _run ??= PaceOf(_motion!, Movement.Body.Run) * Scale);
+        var (walk, run) = (OwnPace(ref _walk, Movement.Body.Walk), OwnPace(ref _run, Movement.Body.Run));
         if (walk <= 0 && run <= 0)
             return null;
         // By ratio: twice as fast as the one is as far off as half as fast as the other.
@@ -362,6 +445,12 @@ public sealed class ShotActor
     }
 
     private float? _walk, _run;
+
+    // Each actor's paces at its own size, by the set its scene is from, as finding one plays it for a while and an edit in hand makes someone again at each move of the mouse.
+    private static readonly ConditionalWeakTable<PluginSet, ConcurrentDictionary<(RecordId Actor, int Request), float>> Found = [];
+
+    private float OwnPace(ref float? known, int request) =>
+        known ??= Found.GetValue(_assets, _ => []).GetOrAdd((_motion!.Machine.Actor.Id, request), _ => PaceOf(_motion!, request)) * Scale;
 
     /// <summary>How far an actor of its own size goes in a tick of a request's animation, once it's well under way; 0 where it goes nowhere.</summary>
     private static float PaceOf(ActorMotion actor, int request)

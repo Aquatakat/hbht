@@ -26,6 +26,7 @@ public sealed class ShotStage
     /// <exception cref="InvalidDataException">No plugin has its chunk, or it has none and no scene either.</exception>
     public ShotStage(PluginSet plugins, SaveGame game, ShotRecord shot)
     {
+        Plugins = plugins;
         var place = shot.Place;
         // What was saved with what isn't said again: nothing of this is kept.
         Game = GameState.Load(plugins, game with { Plugins = [] });
@@ -51,6 +52,9 @@ public sealed class ShotStage
         Zone.Sky.Enter(stage.Chunk);
         Zone.Sky.Apply();
     }
+
+    /// <summary>What it was made from.</summary>
+    internal PluginSet Plugins { get; }
 
     /// <summary>The copy of the game.</summary>
     public GameState Game { get; }
@@ -95,7 +99,7 @@ public sealed class ShotStage
     /// <summary>
     /// The ground nearest a height at a place, or null where there's none or it's a scene by itself: as in a house, whose floor and roof are both over the ground, it's the height that says which.
     /// </summary>
-    internal float? GroundAt(Vector3 at)
+    public float? GroundAt(Vector3 at)
     {
         if (Zone is null)
             return null;

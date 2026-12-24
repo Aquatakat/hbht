@@ -26,10 +26,15 @@ public sealed class CinematicDrag
             _was = Timing = CinematicEdits.TimingOf(_timeline.Cinematic, Bar.Pick);
         }
         Before = Bar.Pick.Shot;
-        (_keys, KeyTick) = (lanes.Camera, Bar.Pick.At);
+        KeyTick = Bar.Pick.At;
+        if (Bar.Pick.Lane == CinematicLane.Camera)
+            (_free, _last) = (lanes.Camera!.Free, lanes.Camera.Last);
+        else if (Bar.Pick.Lane == CinematicLane.Cast && lanes.Cast!.Of(Bar.Pick.Who) is { } lane)
+            (_free, _last) = ((tick, moved) => lane.Free(Bar.Pick.Part, tick, moved), lane.Last);
     }
 
-    private readonly ShotKeys? _keys;
+    private readonly Func<int, int, int>? _free;
+    private readonly int _last;
 
     public CinematicBar Bar { get; }
 
@@ -41,7 +46,7 @@ public sealed class CinematicDrag
     /// <summary>For a shot, which it's to go before.</summary>
     public int Before { get; private set; }
 
-    /// <summary>For a key of a shot's camera, the tick of the shot it's to be at.</summary>
+    /// <summary>For a key of a shot's camera or something of its cast's, the tick of the shot it's to be at.</summary>
     public int KeyTick { get; private set; }
 
     /// <summary>For a key, whether another has the tick it was put on, so that it's beside that.</summary>
@@ -54,7 +59,7 @@ public sealed class CinematicDrag
     public bool IsChange => Bar.Pick.Lane switch
     {
         CinematicLane.Shots => Before != Bar.Pick.Shot && Before != Bar.Pick.Shot + 1,
-        CinematicLane.Camera => KeyTick != Bar.Pick.At,
+        CinematicLane.Camera or CinematicLane.Cast => KeyTick != Bar.Pick.At,
         _ => Timing != _was,
     };
 
@@ -73,14 +78,17 @@ public sealed class CinematicDrag
             (Timing, KeyTick, IsBeside) = (_was, Bar.Pick.At, false);
             return;
         }
-        if (Bar.Pick.Lane == CinematicLane.Camera)
+        if (Bar.Pick.Lane is CinematicLane.Camera or CinematicLane.Cast)
         {
-            // It stays in its shot, among the ticks that are seen.
+            // It stays in its shot, among the ticks that are seen. A cue may end on something as well as begin on it.
             var to = Bar.First + by;
-            Snap(ref to, to);
+            if (Bar.Pick.Part == ShotCastPart.Cue && Bar.Full > Bar.First + 1)
+                Snap(ref to, to, Bar.Full + by);
+            else
+                Snap(ref to, to);
             var want = to - _timeline.Shots[Bar.Pick.Shot].First + 1;
-            KeyTick = _keys!.Free(want, Bar.Pick.At);
-            IsBeside = KeyTick != Math.Clamp(want, 1, Math.Max(1, _keys.Last));
+            KeyTick = _free!(want, Bar.Pick.At);
+            IsBeside = KeyTick != Math.Clamp(want, 1, Math.Max(1, _last));
             if (KeyTick != want)
                 On = null;
             return;

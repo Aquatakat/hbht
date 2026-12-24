@@ -1,0 +1,227 @@
+using System.Globalization;
+using HBHT.Core.Scripts;
+using HBHT.Plugins;
+using HBHT.Plugins.Records;
+
+namespace HBHT.Core.Cinematics;
+
+/// <summary>What of one of a composed shot's cast something on their lane is.</summary>
+public enum ShotCastPart
+{
+    /// <summary>They themselves.</summary>
+    Member,
+
+    /// <summary>A key of where they are or which way they face.</summary>
+    Mark,
+
+    /// <summary>An animation they play.</summary>
+    Cue,
+
+    /// <summary>What they hold.</summary>
+    Hold,
+}
+
+/// <summary>Why a cue doesn't play as it says.</summary>
+public enum ShotCueFault
+{
+    None,
+
+    /// <summary>It's after the shot's last picture.</summary>
+    Past,
+
+    /// <summary>They've no such animation.</summary>
+    Lacks,
+
+    /// <summary>The next begins before it's over.</summary>
+    Short,
+
+    /// <summary>They're on the way somewhere while it plays, so they glide.</summary>
+    OnTheWay,
+}
+
+/// <summary>A key of where someone is, as their lane has it.</summary>
+/// <param name="Walk">The way they come to it on foot, or null for none.</param>
+/// <param name="IsPast">Whether it's after the shot's last picture.</param>
+public sealed record ShotMark(ShotPathKey Key, ShotWalk? Walk, bool IsPast)
+{
+    public int Tick => Key.Tick;
+}
+
+/// <summary>A cue, as their lane has it.</summary>
+/// <param name="Length">How many ticks it plays for, once through: 0 for standing again, or null for one they haven't got.</param>
+/// <param name="End">The tick it's over by, or where the next takes over.</param>
+/// <param name="By">What's in its way: the tick of the next cue, or of the mark they set off from.</param>
+public sealed record ShotCueBar(ShotCue Cue, int? Length, int End, ShotCueFault Fault, int? By = null)
+{
+    public int Tick => Cue.Tick;
+}
+
+/// <summary>What they hold from a tick to another.</summary>
+public sealed record ShotHoldBar(ShotHold Hold, int End, bool IsPast)
+{
+    public int Tick => Hold.Tick;
+}
+
+/// <summary>One of a composed shot's cast as a lane of its cinematic's timeline.</summary>
+public sealed class ShotCastLane
+{
+    internal ShotCastLane(ShotActor actor, int last)
+    {
+        (Actor, Last) = (actor, last);
+        var walks = actor.Walks;
+        Marks = [.. actor.Member.Path.OrderBy(k => k.Tick).Select(k => new ShotMark(k, walks.FirstOrDefault(w => w.To == k.Tick && k.Position is not null), k.Tick > last))];
+        var cues = (actor.Member.Cues ?? []).OrderBy(c => c.Tick).ToList();
+        Cues = [.. cues.Select((c, i) => BarOf(c, i + 1 < cues.Count ? cues[i + 1].Tick : null))];
+        var holds = (actor.Member.Holds ?? []).OrderBy(h => h.Tick).ToList();
+        Holds = [.. holds.Select((h, i) => new ShotHoldBar(h, Math.Max(h.Tick + 1, i + 1 < holds.Count ? holds[i + 1].Tick : last + 1), h.Tick > last))];
+
+        ShotCueBar BarOf(ShotCue cue, int? next)
+        {
+            var length = actor.LengthOf(cue);
+            // Standing again is a moment, as they stand till something else anyway.
+            var goesOn = cue.Mode != ShotCueMode.Once && length > 0;
+            var end = Math.Max(cue.Tick + 1, Math.Min(next ?? int.MaxValue, goesOn ? Math.Max(last + 1, cue.Tick + 1) : cue.Tick + (length ?? 0)));
+            if (length is null && actor.IsThere)
+                return new ShotCueBar(cue, length, end, ShotCueFault.Lacks);
+            if (cue.Tick > last)
+                return new ShotCueBar(cue, length, end, ShotCueFault.Past);
+            if (length > 0 && walks.FirstOrDefault(w => w.From < end && w.To > cue.Tick) is { } walk)
+                return new ShotCueBar(cue, length, end, ShotCueFault.OnTheWay, walk.From);
+            return next < cue.Tick + length && cue.Mode != ShotCueMode.Repeated ? new ShotCueBar(cue, length, end, ShotCueFault.Short, next) : new ShotCueBar(cue, length, end, ShotCueFault.None);
+        }
+    }
+
+    internal ShotActor Actor { get; }
+
+    /// <summary>The tick of the shot's last picture.</summary>
+    public int Last { get; }
+
+    public ShotMember Member => Actor.Member;
+
+    public string Key => Actor.Key;
+
+    /// <summary>Whether they're there with the party as it is: not where it's a place that no one has.</summary>
+    public bool IsThere => Actor.IsThere;
+
+    /// <summary>Whether they go over the ground.</summary>
+    public bool OnFoot => Actor.OnFoot;
+
+    public IReadOnlyList<ShotMark> Marks { get; }
+
+    public IReadOnlyList<ShotCueBar> Cues { get; }
+
+    public IReadOnlyList<ShotHoldBar> Holds { get; }
+
+    /// <summary>The ticks that one of its lists has keys at, in order.</summary>
+    public IReadOnlyList<int> TicksOf(ShotCastPart part) => part switch
+    {
+        ShotCastPart.Mark => [.. Marks.Select(m => m.Tick)],
+        ShotCastPart.Cue => [.. Cues.Select(c => c.Tick)],
+        ShotCastPart.Hold => [.. Holds.Select(h => h.Tick)],
+        _ => [],
+    };
+
+    /// <summary>What there is on it, in order, for going from one to the next.</summary>
+    public IEnumerable<(ShotCastPart Part, int Tick)> All => new[] { ShotCastPart.Mark, ShotCastPart.Cue, ShotCastPart.Hold }.SelectMany(p => TicksOf(p).Select(t => (p, t))).OrderBy(k => k.t).ThenBy(k => k.p);
+
+    public ShotMark? Mark(int tick) => Marks.FirstOrDefault(m => m.Tick == tick);
+
+    public ShotCueBar? Cue(int tick) => Cues.FirstOrDefault(c => c.Tick == tick);
+
+    public ShotHoldBar? Hold(int tick) => Holds.FirstOrDefault(h => h.Tick == tick);
+
+    /// <summary>The nearest tick to one that nothing else on the same list has (<see cref="ShotKeys.Free(IEnumerable{int}, int, int, int)"/>).</summary>
+    public int Free(ShotCastPart part, int tick, int moved) => ShotKeys.Free(TicksOf(part), Last, tick, moved);
+
+    /// <summary>Where something on it goes that's moved on or back by so many ticks (<see cref="ShotKeys.Nudged(IReadOnlyList{int}, int, int, int)"/>).</summary>
+    public int Nudged(ShotCastPart part, int tick, int by) => ShotKeys.Nudged(TicksOf(part), Last, tick, by);
+
+    /// <summary>
+    /// The mark that has them where they are on a tick, which is what's moved by moving them there: the last they've come to, or while they're on their way, the one they're going to. Null where none says a place.
+    /// </summary>
+    public ShotMark? MarkAt(int tick) => Marks.FirstOrDefault(m => m.Walk is { } w && w.From < tick && tick <= w.To) ?? Marks.LastOrDefault(m => m.Key.Position is not null && m.Tick <= Math.Max(tick, 0))
+        ?? Marks.FirstOrDefault(m => m.Key.Position is not null);
+
+    /// <summary>What there is to say of something on it, and whether something's wrong.</summary>
+    /// <param name="name">What they're called.</param>
+    /// <param name="nameOf">What a request, an animation or an item is called.</param>
+    public (string Text, bool IsWrong) Says(ShotCastPart part, int tick, string name, Func<RecordId, string> nameOf)
+    {
+        var at = CinematicTimeline.Seconds(tick);
+        var past = $" The shot is over by then: it's {CinematicTimeline.Seconds(tick - Last)} after its last picture.";
+        switch (part)
+        {
+            case ShotCastPart.Mark when Mark(tick) is { } mark:
+                var says = $"{name} at {at}: {(mark.Key.Position is null ? "turns" : mark.Key.Cut ? "is there at once" : mark.Walk is null ? Marks.FirstOrDefault(m => m.Key.Position is not null) == mark || OnFoot ? "is there" : "comes to it" : "gets there")}"
+                    + $"{(mark.Key is { Position: not null, Facing: not null } ? ", and turns to face a way" : "")}.";
+                return ($"{says}{(mark.Walk is { } walk ? $" {walk.Says(name)}" : "")}{(mark.IsPast ? past : "")}", mark.IsPast || mark.Walk is { Fit: not ShotPace.Own });
+            case ShotCastPart.Cue when Cue(tick) is { } cue:
+                var what = (cue.Cue.Request ?? cue.Cue.Animation) is { } id ? nameOf(id) : "nothing";
+                if (cue.Length == 0)
+                    return ($"{name} stands again at {at}, or walks on.{(cue.Fault == ShotCueFault.Past ? past : "")}", cue.Fault == ShotCueFault.Past);
+                var plays = $"{name} at {at}: {what}, {(cue.Length is { } length ? CinematicTimeline.Seconds(length) : "")}{cue.Cue.Mode switch { ShotCueMode.Repeated => ", over and over", ShotCueMode.Held => ", and stays as it ends", _ => "" }}.";
+                return cue.Fault switch
+                {
+                    ShotCueFault.Lacks => ($"{name} at {at}: {what}, which {name} has no animation for, so nothing's seen of it.", true),
+                    ShotCueFault.Past => (plays + past, true),
+                    ShotCueFault.Short => ($"{plays} The next begins at {CinematicTimeline.Seconds(cue.By!.Value)}, {CinematicTimeline.Seconds(cue.Tick + cue.Length!.Value - cue.By.Value)} before it's over.", true),
+                    ShotCueFault.OnTheWay => ($"{plays} It goes on over the walk that begins at {CinematicTimeline.Seconds(cue.By!.Value)}, so {name} glides along till it's over.", true),
+                    _ => (plays, false),
+                };
+            case ShotCastPart.Hold when Hold(tick) is { } hold:
+                return ($"{(hold.Hold.Item is { } item ? $"{name} holds {nameOf(item)} from {at}" : $"{name} puts away what they had at {at}")}.{(hold.IsPast ? past : "")}", hold.IsPast);
+            default:
+                return (IsThere ? "" : $"{name} isn't in this party, so no one's seen there.", !IsThere);
+        }
+    }
+}
+
+/// <summary>
+/// A composed shot's cast as lanes of its cinematic's timeline (docs/systems/editor.md#a-composed-shots-cast), one for each: where they are and when, the ways they walk between, what they do and for how long, and what they
+/// hold. It needs no stage, so it's there before the shot has been made, and while something's dragged only who that changes is worked out again.
+/// </summary>
+public sealed class ShotCast
+{
+    /// <param name="shot">Which of the cinematic's shots it is.</param>
+    /// <param name="last">The tick of its last picture there.</param>
+    /// <param name="party">Who has the places in the party.</param>
+    /// <param name="assets">Where the actors' scenes are read from: what they were read from last, while no file has changed.</param>
+    /// <param name="before">The lanes as they were, for those whom nothing has changed.</param>
+    public ShotCast(PluginSet plugins, ShotRecord record, int shot, int last, ScriptCast party, PluginSet? assets = null, ShotCast? before = null)
+    {
+        (Record, Shot, Last, _party, _assets) = (record, shot, last, party, assets ?? plugins);
+        var isLike = before is not null && before._party == party && before._assets == _assets;
+        Lanes = [.. record.Cast.Select((m, i) =>
+        {
+            var was = isLike ? before!.Lanes.FirstOrDefault(l => l.Key == m.Key && IsSame(l.Member, m)) : null;
+            return was is not null && was.Last == last ? was : new ShotCastLane(was?.Actor ?? new ShotActor(plugins, m, party, _ => null, default, ShotPlay.SeedOf(i), _assets), last);
+        })];
+    }
+
+    private readonly ScriptCast _party;
+    private readonly PluginSet _assets;
+
+    public ShotRecord Record { get; }
+
+    /// <summary>Which of the cinematic's shots it is.</summary>
+    public int Shot { get; }
+
+    /// <summary>The tick of its last picture.</summary>
+    public int Last { get; }
+
+    /// <summary>One for each of the cast, in the record's order.</summary>
+    public IReadOnlyList<ShotCastLane> Lanes { get; }
+
+    public ShotCastLane? Of(string? who) => Lanes.FirstOrDefault(l => l.Key == who);
+
+    /// <summary>Whether two of a cast are the same in all that they say.</summary>
+    public static bool IsSame(ShotMember a, ShotMember b) => ReferenceEquals(a, b) || a.Key == b.Key && a.Entity == b.Entity && a.Model == b.Model && a.Scale == b.Scale && a.Flies == b.Flies && a.Path.SequenceEqual(b.Path)
+        && (a.Cues ?? []).SequenceEqual(b.Cues ?? []) && (a.Holds ?? []).SequenceEqual(b.Holds ?? []);
+
+    /// <summary>The ticks that the camera is aimed at someone from, in words: "1.0 s and 3.5 s"; or null for none.</summary>
+    public static string? AimedAt(ShotCamera camera, string who)
+    {
+        var at = camera.Path.Where(k => k.AimAt == who).Select(k => CinematicTimeline.Seconds(k.Tick)).ToList();
+        return at.Count switch { 0 => null, 1 => at[0], _ => string.Create(CultureInfo.InvariantCulture, $"{string.Join(", ", at.SkipLast(1))} and {at[^1]}") };
+    }
+}

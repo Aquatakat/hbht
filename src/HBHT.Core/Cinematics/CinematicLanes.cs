@@ -8,14 +8,22 @@ public enum CinematicLane
 
     /// <summary>The keys of a composed shot's camera, for the one that's chosen or under the playhead.</summary>
     Camera,
+
+    /// <summary>The same shot's cast, a row for each.</summary>
+    Cast,
     Captions,
     Fades,
     Music,
 }
 
-/// <summary>What there is on a timeline to pick, by its shot and, for a caption or a fade, its place in the shot's list; for a key of the shot's camera, <paramref name="At"/> is its tick in the shot.</summary>
-public readonly record struct CinematicPick(CinematicLane Lane, int Shot, int At = 0)
+/// <summary>What there is on a timeline to pick, by its shot and, for a caption or a fade, its place in the shot's list; for a key of the shot's camera or of one of its cast, <paramref name="At"/> is its tick in the shot.</summary>
+/// <param name="Who">Whose it is, of the shot's cast, by their key.</param>
+/// <param name="Part">What of theirs it is.</param>
+public readonly record struct CinematicPick(CinematicLane Lane, int Shot, int At = 0, string? Who = null, ShotCastPart Part = ShotCastPart.Member)
 {
+    /// <summary>One of a shot's cast.</summary>
+    public static CinematicPick Of(int shot, string who) => new(CinematicLane.Cast, shot, 0, who);
+
     public (int, int) Place => (Shot, At);
 }
 
@@ -45,7 +53,13 @@ public enum CinematicPart
 
 /// <summary>What's at a point of a timeline.</summary>
 /// <param name="Tick">The tick that's over or under it.</param>
-public readonly record struct CinematicHit(CinematicLane? Lane, CinematicPart Part, CinematicBar? Bar, int Tick);
+/// <param name="Who">Whose row it's on, for one of the cast's.</param>
+public readonly record struct CinematicHit(CinematicLane? Lane, CinematicPart Part, CinematicBar? Bar, int Tick, string? Who = null);
+
+/// <summary>A row of the cast's lane: one of them, folded to a line or open.</summary>
+/// <param name="At">Their place in the cast.</param>
+/// <param name="Y">From the timeline's top.</param>
+public readonly record struct CinematicRow(int At, string Who, bool IsOpen, float Y, float High);
 
 /// <summary>
 /// Where everything on a cinematic's timeline is drawn, and what's at a point of it (docs/systems/editor.md#a-cinematics-timeline): a ruler with a lane under it for each of the shots, captions, fades and music, zoomed
@@ -54,6 +68,9 @@ public readonly record struct CinematicHit(CinematicLane? Lane, CinematicPart Pa
 public sealed class CinematicLanes
 {
     public const float RulerHigh = 22, ShotHigh = 60, RowHigh = 24, KeysHigh = 34, MusicHigh = 22, Gap = 4;
+
+    /// <summary>How tall one of the cast's row is, folded, and open: their marks, what they do and what they hold, one under another. However many there are, no more than <see cref="CastMost"/> of them is in sight.</summary>
+    public const float FoldedHigh = 18, MarksHigh = 18, CuesHigh = 17, HoldsHigh = 15, OpenHigh = MarksHigh + CuesHigh + HoldsHigh, CastMost = OpenHigh + 4 * FoldedHigh;
 
     /// <summary>How wide a key's mark is, about its tick.</summary>
     public const float KeyWide = 13;
@@ -79,6 +96,9 @@ public sealed class CinematicLanes
     /// <summary>The keys of the composed shot whose camera has the lane, or null for none.</summary>
     public ShotKeys? Camera { get; private set; }
 
+    /// <summary>The same shot's cast, or null for none.</summary>
+    public ShotCast? Cast { get; private set; }
+
     /// <summary>Whether there's a lane for a camera, which there is while the cinematic has a composed shot at all, so that nothing moves as the playhead goes from one shot to the next.</summary>
     public bool HasCamera => _timeline?.Cinematic.Shots.Any(s => s.Shot is not null) == true;
 
@@ -98,9 +118,13 @@ public sealed class CinematicLanes
 
     /// <summary>Shows a cinematic, or the same one after a change, from where it's zoomed and scrolled to; all of it is in sight until it's been zoomed.</summary>
     /// <param name="camera">The keys of the composed shot that's worked on.</param>
-    public void Show(CinematicTimeline timeline, ShotKeys? camera = null)
+    /// <param name="cast">Its cast.</param>
+    /// <param name="most">How many the largest cast of the cinematic's shots has, for which there's room whichever shot it is, so that nothing moves as one goes to the next.</param>
+    public void Show(CinematicTimeline timeline, ShotKeys? camera = null, ShotCast? cast = null, int most = 0)
     {
-        (_timeline, Camera) = (timeline, camera);
+        (_timeline, Camera, Cast) = (timeline, camera, cast);
+        _most = Math.Max(most, cast?.Lanes.Count ?? 0);
+        LayRows();
         var bars = new List<CinematicBar>();
         for (var i = 0; i < timeline.Shots.Count; i++)
             bars.Add(new CinematicBar(new CinematicPick(CinematicLane.Shots, i), timeline.Shots[i].First, timeline.Shots[i].End, timeline.Shots[i].End, 0));
@@ -108,6 +132,21 @@ public sealed class CinematicLanes
         {
             var tick = TickOf(timeline, camera!.Shot, mark.Tick);
             bars.Add(new CinematicBar(new CinematicPick(CinematicLane.Camera, camera.Shot, mark.Tick), tick, tick, tick + 1, 0, mark.Fault == ShotKeyFault.None ? CinematicFault.None : CinematicFault.Never));
+        }
+        foreach (var (lane, row) in (cast?.Lanes ?? []).Select((l, i) => (l, i)))
+        {
+            foreach (var cue in lane.Cues)
+                PutCast(ShotCastPart.Cue, cue.Tick, cue.End, cue.Fault switch { ShotCueFault.None => CinematicFault.None, ShotCueFault.Short or ShotCueFault.OnTheWay => CinematicFault.Cut, _ => CinematicFault.Never });
+            foreach (var hold in lane.Holds)
+                PutCast(ShotCastPart.Hold, hold.Tick, hold.End, hold.IsPast ? CinematicFault.Never : CinematicFault.None);
+            foreach (var mark in lane.Marks)
+                PutCast(ShotCastPart.Mark, mark.Tick, mark.Tick, mark.IsPast ? CinematicFault.Never : CinematicFault.None);
+
+            void PutCast(ShotCastPart part, int tick, int until, CinematicFault fault)
+            {
+                var (from, end) = (TickOf(timeline, cast!.Shot, tick), TickOf(timeline, cast.Shot, until));
+                bars.Add(new CinematicBar(new CinematicPick(CinematicLane.Cast, cast.Shot, tick, lane.Key, part), from, end, Math.Max(end, from + 1), row, fault));
+            }
         }
         _captionRows = Put(CinematicLane.Captions, timeline.Captions);
         _fadeRows = Put(CinematicLane.Fades, timeline.Fades);
@@ -239,7 +278,8 @@ public sealed class CinematicLanes
         CinematicLane.Ruler => 0,
         CinematicLane.Shots => RulerHigh + Gap,
         CinematicLane.Camera => TopOf(CinematicLane.Shots) + ShotHigh + Gap,
-        CinematicLane.Captions => TopOf(CinematicLane.Camera) + (HasCamera ? KeysHigh + Gap : 0),
+        CinematicLane.Cast => TopOf(CinematicLane.Camera) + (HasCamera ? KeysHigh + Gap : 0),
+        CinematicLane.Captions => TopOf(CinematicLane.Cast) + (HasCamera ? CastHigh + Gap : 0),
         CinematicLane.Fades => TopOf(CinematicLane.Captions) + _captionRows * RowHigh + Gap,
         _ => TopOf(CinematicLane.Fades) + _fadeRows * RowHigh + Gap,
     };
@@ -249,10 +289,107 @@ public sealed class CinematicLanes
         CinematicLane.Ruler => RulerHigh,
         CinematicLane.Shots => ShotHigh,
         CinematicLane.Camera => HasCamera ? KeysHigh : 0,
+        CinematicLane.Cast => HasCamera ? CastHigh : 0,
         CinematicLane.Captions => _captionRows * RowHigh,
         CinematicLane.Fades => _fadeRows * RowHigh,
         _ => MusicHigh,
     };
+
+    // ---- The cast's rows ----------------------------------------------------------------------------------------------------
+
+    private int _most, _firstRow;
+    private string? _open;
+
+    private float CastHigh => Math.Max(FoldedHigh, Math.Min(CastMost, _most == 0 ? 0 : OpenHigh + (_most - 1) * FoldedHigh));
+
+    /// <summary>The rows of the cast that are in sight, whole, from the top. One of them's always open, so that choosing another only has the two change places.</summary>
+    public IReadOnlyList<CinematicRow> Rows { get; private set; } = [];
+
+    /// <summary>How many of the cast are over those in sight, and how many under them.</summary>
+    public (int Over, int Under) Hidden => Rows.Count == 0 ? (0, Cast?.Lanes.Count ?? 0) : (Rows[0].At, Cast!.Lanes.Count - Rows[^1].At - 1);
+
+    /// <summary>Opens one of the cast's row, which brings it in sight.</summary>
+    public void Open(string who)
+    {
+        if (_open == who && Rows.Any(r => r.Who == who))
+            return;
+        _open = who;
+        LayRows(bringsOpen: true);
+    }
+
+    /// <summary>Scrolls the cast by rows.</summary>
+    /// <returns>Whether there was any further to go.</returns>
+    public bool ScrollCast(int by)
+    {
+        var was = _firstRow;
+        _firstRow = Math.Clamp(_firstRow + by, 0, Math.Max(0, (Cast?.Lanes.Count ?? 0) - 1));
+        // No further than has the last of them at the bottom.
+        while (by > 0 && _firstRow > was && Fits(_firstRow - 1) == Cast!.Lanes.Count - _firstRow + 1)
+            _firstRow--;
+        LayRows();
+        return _firstRow != was;
+    }
+
+    /// <summary>How many rows are in sight from one of them on.</summary>
+    private int Fits(int from)
+    {
+        var (many, high) = (0, 0f);
+        for (var i = from; i < Cast!.Lanes.Count && high + HighOf(i) <= CastHigh + 0.5f; i++)
+            (many, high) = (many + 1, high + HighOf(i));
+        return many;
+    }
+
+    private float HighOf(int row) => Cast!.Lanes[row].Key == _open ? OpenHigh : FoldedHigh;
+
+    private void LayRows(bool bringsOpen = false)
+    {
+        if (Cast is not { Lanes: { Count: > 0 } lanes })
+        {
+            Rows = [];
+            return;
+        }
+        if (Cast.Of(_open) is null)
+            _open = lanes[0].Key;
+        var open = lanes.ToList().FindIndex(l => l.Key == _open);
+        _firstRow = Math.Clamp(_firstRow, 0, lanes.Count - 1);
+        if (bringsOpen)
+        {
+            _firstRow = Math.Min(_firstRow, open);
+            while (_firstRow < open && _firstRow + Fits(_firstRow) <= open)
+                _firstRow++;
+        }
+        // Room that's left at the bottom is the rows' above.
+        while (_firstRow > 0 && _firstRow - 1 + Fits(_firstRow - 1) >= lanes.Count)
+            _firstRow--;
+        var y = TopOf(CinematicLane.Cast);
+        var rows = new List<CinematicRow>();
+        for (var i = _firstRow; i < _firstRow + Fits(_firstRow); i++)
+        {
+            rows.Add(new CinematicRow(i, lanes[i].Key, i == open, y, HighOf(i)));
+            y += HighOf(i);
+        }
+        Rows = rows;
+    }
+
+    private (float Y, float High)? PlaceOf(string who, ShotCastPart part)
+    {
+        foreach (var row in Rows)
+        {
+            if (row.Who != who)
+                continue;
+            return (row.IsOpen, part) switch
+            {
+                (true, ShotCastPart.Mark) => (row.Y, MarksHigh),
+                (true, ShotCastPart.Cue) => (row.Y + MarksHigh, CuesHigh - 1),
+                (true, _) => (row.Y + MarksHigh + CuesHigh, HoldsHigh - 2),
+                (_, ShotCastPart.Mark) => (row.Y, FoldedHigh / 2 + 1),
+                (_, ShotCastPart.Cue) => (row.Y + FoldedHigh / 2 + 1, FoldedHigh / 2 - 2),
+                // What's held is only to be seen where there's room to say it.
+                _ => null,
+            };
+        }
+        return null;
+    }
 
     /// <summary>Where the middle of a key's mark is, on a tick of the timeline: in the middle of that, once it's wide enough to tell, and where all of the first of them can be seen.</summary>
     public float KeyX(int tick) => X(tick) + (float)Math.Min(Zoom / 2, 4) is var x && tick == 0 && Scroll <= 0 ? Math.Max(x, KeyWide / 2) : x;
@@ -265,6 +402,13 @@ public sealed class CinematicLanes
         // A key is a moment, so its mark is about it.
         if (lane == CinematicLane.Camera)
             return (KeyX(bar.First) - KeyWide / 2, TopOf(lane), KeyWide, KeysHigh);
+        if (lane == CinematicLane.Cast)
+        {
+            // One that's out of sight is nowhere.
+            if (PlaceOf(bar.Pick.Who!, bar.Pick.Part) is not var (y, high))
+                return (x, 0, 0, 0);
+            return bar.Pick.Part == ShotCastPart.Mark ? (KeyX(bar.First) - KeyWide / 2, y, KeyWide, high) : (x, y, Math.Max(end - x, 6), high);
+        }
         return (x, TopOf(lane) + bar.Row * RowHigh, Math.Max(end - x, 2), lane is CinematicLane.Captions or CinematicLane.Fades ? RowHigh - 2 : HeightOf(lane));
     }
 
@@ -313,7 +457,8 @@ public sealed class CinematicLanes
                 lane = l;
         }
         var tick = TickAt(x);
-        var best = new CinematicHit(lane, CinematicPart.None, null, tick);
+        var who = lane == CinematicLane.Cast ? Rows.Where(r => y >= r.Y && y < r.Y + r.High).Select(r => r.Who).FirstOrDefault() : null;
+        var best = new CinematicHit(lane, CinematicPart.None, null, tick, who);
         var (nearest, isChosen) = (float.MaxValue, false);
         foreach (var bar in Bars)
         {
@@ -334,8 +479,11 @@ public sealed class CinematicLanes
     // Shots aren't stretched: a shot is as long as its length says.
     private (CinematicPart Part, float Off) PartAt(CinematicBar bar, float x, float left, float width)
     {
-        if (bar.Pick.Lane == CinematicLane.Camera)
+        if (bar.Pick is { Lane: CinematicLane.Camera } or { Lane: CinematicLane.Cast, Part: ShotCastPart.Mark })
             return (CinematicPart.Body, Math.Abs(x - left - width / 2));
+        // One that's over almost at once is still to be taken hold of.
+        if (bar.Pick.Lane == CinematicLane.Cast)
+            return (CinematicPart.Body, x >= left && x < left + width ? 0 : Edge);
         var isIn = x >= left && x < left + width;
         if (bar.Pick.Lane is CinematicLane.Captions or CinematicLane.Fades)
         {
@@ -367,7 +515,7 @@ public sealed class CinematicLanes
 
     // ---- Snapping -----------------------------------------------------------------------------------------------------------
 
-    /// <summary>What there is to snap to: the playhead, where shots begin, and where the other captions and fades come and go.</summary>
+    /// <summary>What there is to snap to: the playhead, where shots begin, where the other captions and fades come and go, the camera's keys, and what the cast do.</summary>
     /// <param name="moved">What's being moved, which isn't snapped to itself.</param>
     public IReadOnlyList<int> Snaps(int playhead, CinematicPick? moved)
     {
@@ -378,10 +526,11 @@ public sealed class CinematicLanes
             if (bar.Pick == moved || bar.Fault == CinematicFault.Never)
                 continue;
             // Two keys can't be on one tick.
-            if (bar.Pick.Lane == CinematicLane.Camera && moved?.Lane == CinematicLane.Camera)
+            if (bar.Pick.Lane is CinematicLane.Camera or CinematicLane.Cast && moved is { } its && (its.Lane, its.Who, its.Part) == (bar.Pick.Lane, bar.Pick.Who, bar.Pick.Part))
                 continue;
             ticks.Add(bar.First);
-            if (bar.Pick.Lane == CinematicLane.Camera)
+            // What's held or goes on is over only as the shot is, or as what comes next begins.
+            if (bar.Pick.Lane == CinematicLane.Camera || bar.Pick is { Lane: CinematicLane.Cast, Part: not ShotCastPart.Cue })
                 continue;
             if (bar.Pick.Lane == CinematicLane.Fades)
                 ticks.Add(bar.Full);

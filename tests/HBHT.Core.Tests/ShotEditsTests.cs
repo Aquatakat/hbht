@@ -123,7 +123,8 @@ public sealed class ShotEditsTests : IDisposable
         Assert.False(lanes.HasCamera);
         var without = lanes.Height;
         lanes.Show(new CinematicTimeline(record, ""));
-        Assert.Equal(without + CinematicLanes.KeysHigh + CinematicLanes.Gap, lanes.Height);
+        // With one for the cast under it, if only to put someone in.
+        Assert.Equal(without + CinematicLanes.KeysHigh + CinematicLanes.FoldedHigh + 2 * CinematicLanes.Gap, lanes.Height);
     }
 
     // ---- Dragging a key ------------------------------------------------------------------------------------------------------------
