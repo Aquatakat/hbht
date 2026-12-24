@@ -167,6 +167,102 @@ public class CinematicTests
         Assert.Equal(4f / 3, record.Aspect);
     }
 
+    // The music.
+
+    private static readonly RecordId Tune = RecordId.Hex(RecordTypes.Sequence, 0x0601), Other = RecordId.Hex(RecordTypes.Sequence, 0x0602);
+
+    private static CinematicShot Playing(int length, RecordId? music) => Shot(length) with { Music = music };
+
+    private static CinematicShot GoingOn(int length) => Shot(length) with { Music = null, MusicGoesOn = true };
+
+    /// <summary>What sounds after each tick, and how long it has played, as the player's cues have it.</summary>
+    private static List<(RecordId? Music, int Ticks)> Heard(CinematicPlayer player)
+    {
+        var heard = new List<(RecordId?, int)>();
+        var ticks = 0;
+        while (!player.Ended)
+        {
+            player.Step();
+            ticks = player.MusicStarted || player.Music is null ? 0 : ticks + 1;
+            heard.Add((player.Music, ticks));
+        }
+        return heard;
+    }
+
+    [Fact]
+    public void AShotsMusicStartsWithItAndStopsAtTheCutEvenWhereTheNextHasTheSame()
+    {
+        var heard = Heard(Player(Playing(6, Tune), Playing(6, Tune), Playing(6, null)));
+
+        // Three pictures and the undrawn tick, each shot; then the end's silence.
+        Assert.Equal([(Tune, 0), (Tune, 1), (Tune, 2), (null, 0), (Tune, 0), (Tune, 1), (Tune, 2), (null, 0)], heard[..8]);
+        Assert.All(heard[8..], h => Assert.Null(h.Music));
+    }
+
+    [Fact]
+    public void MusicGoesOnThroughAChainOfCutsAndStopsWithTheLast()
+    {
+        var heard = Heard(Player(Playing(6, Tune), GoingOn(6), GoingOn(6), Playing(6, Other)));
+
+        // Two cuts' undrawn ticks are counted, and the third shot's own is silent, as another piece follows.
+        Assert.Equal([.. Enumerable.Range(0, 11).Select(t => ((RecordId?)Tune, t)), (null, 0), (Other, 0), (Other, 1), (Other, 2), (null, 0)], heard[..16]);
+        Assert.All(heard[16..], h => Assert.Null(h.Music));
+    }
+
+    [Fact]
+    public void ThereIsSilenceWhereNothingGoesOn()
+    {
+        Assert.All(Heard(Player(GoingOn(6), GoingOn(6))), h => Assert.Null(h.Music));
+        Assert.All(Heard(Player(Playing(6, null), GoingOn(6))), h => Assert.Null(h.Music));
+    }
+
+    [Fact]
+    public void AShotsOwnMusicComesBeforeTheLastShotsGoingOn()
+    {
+        var heard = Heard(Player(Playing(6, Tune) with { MusicGoesOn = true }, Playing(6, Other) with { MusicGoesOn = true }));
+
+        Assert.Equal([(Tune, 0), (Tune, 1), (Tune, 2), (null, 0), (Other, 0)], heard[..5]);
+    }
+
+    [Fact]
+    public void ASkipStopsTheMusicThatWouldHaveGoneOn()
+    {
+        var player = Player(Playing(6, Tune), GoingOn(6));
+        for (var i = 0; i < 4; i++)
+            player.Step();
+        Assert.Equal((null, Tune), (player.Shot, player.Music));
+        player.Skip();
+        player.Step();
+        Assert.Null(player.Music);
+    }
+
+    [Fact]
+    public void WhatSoundsAtAMomentIsWhatThePlayerHasThere()
+    {
+        // Every state and the ways between them, with shots too short to draw anything, one of them starting music that goes on.
+        CinematicShot[] shots = [GoingOn(6), Playing(10, Tune), GoingOn(3), GoingOn(12), Playing(8, Tune), Playing(7, null), GoingOn(7), Playing(2, Other), GoingOn(9),
+            Playing(3, Tune), Playing(9, Other) with { MusicGoesOn = true }, GoingOn(4)];
+        var player = Player(shots);
+        var ticks = 0;
+        var seen = new HashSet<int>();
+        while (true)
+        {
+            player.Step();
+            if (player.ShotIndex == shots.Length - 1 && player.Shot is null && !player.ShotStarted && !seen.Add(-1))
+                break;
+            ticks = player.MusicStarted || player.Music is null ? 0 : ticks + 1;
+            // The undrawn tick is the time after the last picture.
+            var time = player.Shot is null ? player.Time + 1 : player.Time;
+            Assert.Equal(new CinematicMusic(player.Music, ticks), CinematicMusic.At(player.Cinematic, player.ShotIndex, time));
+            seen.Add(player.ShotIndex);
+        }
+
+        Assert.Equal(shots.Length + 1, seen.Count);
+        Assert.Equal(default, CinematicMusic.At(player.Cinematic, -1, 2));
+        Assert.Equal(default, CinematicMusic.At(player.Cinematic, shots.Length, 2));
+        Assert.Equal(new CinematicMusic(Tune, 0), CinematicMusic.At(player.Cinematic, 1, 0));
+    }
+
     // The caption box.
 
     private static TextLayout Font() => new(TextLayoutTests.Font());

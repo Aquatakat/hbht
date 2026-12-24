@@ -74,6 +74,7 @@ internal static class RecordRules
     /// A battle's visuals, a flask's skill and the weapon skills that strike in melee are <see cref="CombatVisualRules"/>' (docs/systems/combat-actions.md#what-the-bodies-hold).
     /// Containers', items' charges and batteries, and shops' numbers are <see cref="TradeRules"/>' (docs/systems/items.md).
     /// The calendar's, a new game's date, a camp's hours, the title's, the help script's and the thunder's are <see cref="WorldRules"/>' (docs/systems/weather.md#the-calendar).
+    /// A cinematic's shot has the music go on only from a shot before it, with none of its own (docs/systems/cinematics.md#music-across-cuts).
     /// A new game's leader is an entity who can fight and walk the world (ADR 0049), and the player's sphere has a size (docs/systems/movement.md).
     /// </summary>
     public static IEnumerable<(string Path, string Message)> Problems(object? record, PluginSet set)
@@ -174,6 +175,17 @@ internal static class RecordRules
                     else if (o.Cells is { } cells && (chunk.Grid is not { } grid || cells.Any(c => c < 0 || c >= grid.Columns * grid.Rows)))
                         yield return ($"objects[{ChunkRecord.KeyOf(o)}].cells",
                             chunk.Grid is null ? "A chunk without a grid has no cells." : $"The grid's cells are 0 to {chunk.Grid.Columns * chunk.Grid.Rows - 1}.");
+                }
+                break;
+            case CinematicRecord cinematic:
+                for (var i = 0; i < cinematic.Shots.Count; i++)
+                {
+                    if (!cinematic.Shots[i].MusicGoesOn)
+                        continue;
+                    if (i == 0)
+                        yield return ("shots[0].musicGoesOn", "The first shot has none before it whose music could go on.");
+                    if (cinematic.Shots[i].Music is not null)
+                        yield return ($"shots[{i}].musicGoesOn", "A shot starts music of its own or has the last shot's go on, not both.");
                 }
                 break;
             case CombatRecord { Hitting: null }:

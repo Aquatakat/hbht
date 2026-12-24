@@ -299,6 +299,21 @@ In the editor, the scene is beside the script at the line you're on, through its
 
 **To move someone**, click them in that view and then drag them; marks are moved the same way, and raised by the dot over them. If another line uses the same mark, you're asked whether to move it for all of them or give this line its own. A mark that's missing has a button that makes it where you're looking. A scene that's staged in two places needs its marks in both, and the editor says where one is still to be made. Ctrl+Z takes back any of it ([more](systems/editor.md#changing-it-there)).
 
+## Music across a cinematic's shots
+
+A cinematic is a list of `shots`, and each starts its own `music`, which stops at the cut. To have one piece play on over several, name it on the first of them and give the rest `musicGoesOn` in place of `music`:
+
+```jsonc
+// The rest of each shot, its scene, animation, length, near and far, is as ever.
+"shots": [
+  { "music": "aidyn:sequence/0x0601", … },
+  { "musicGoesOn": true, … },  // The same piece, without a break.
+  { … }                        // Neither, so it's silent.
+]
+```
+
+Naming the same `music` again starts it over. The first shot has nothing to go on from, and a shot can't have both: `mod check` says so. [Cinematics](systems/cinematics.md#music-across-cuts) has the rest.
+
 ## Lua
 
 For what records and triggers can't say: arithmetic, a table to look things up in, a choice among many. A handler is a function in a file in your plugin's `lua/` folder, called by a `lua` op. [Lua](systems/lua.md) has the whole of it.

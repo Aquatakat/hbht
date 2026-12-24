@@ -10,7 +10,8 @@ namespace HBHT.Game;
 /// <summary>
 /// A cinematic over everything (game mode 0xE): the shot (<see cref="CinematicView"/>), the caption box on a UI screen
 /// of its own, and the fade over both, as the original draws them (<c>Cinematic.DrawShot</c>, <c>0x80053d94</c>, then
-/// <c>Cinematic.StepFades</c>). Each shot's music plays through it. The session steps it a tick at a time and carries out
+/// <c>Cinematic.StepFades</c>). It plays the music the player says (<see cref="CinematicPlayer.Music"/>). The session
+/// steps it a tick at a time and carries out
 /// its end (<see cref="Core.GameSession.Cinematic"/>); this draws what each tick left (<see cref="Draw"/>). All three are
 /// framed to the cinematic's aspect ratio, 4:3 for the original's, with black beside or above and below, since the sets
 /// end beyond the console's screen.
@@ -80,28 +81,26 @@ public partial class CinematicLayer : CanvasLayer
         if (player.Shot is not { } current)
             return;
         _view.Show(current);
-        StartMusic(current);
+        StopMusic();
+        if (CinematicMusic.At(player.Cinematic, player.ShotIndex, player.Time) is { Sequence: { } music, Ticks: var ticks })
+            StartMusic(music, ticks);
         _view.Pose(player.Time);
         _captions.Caption = player.Caption;
         _fade.Color = Color.Color8(player.Fade.R, player.Fade.G, player.Fade.B, player.Fade.A);
     }
 
     /// <summary>
-    /// Draws the tick the session stepped: a shot that started shows with its music, a shot freed stops its music, the
-    /// picture holding until the next, and a tick that drew poses the shot at its time with its caption and fade.
+    /// Draws the tick the session stepped: a shot that started shows, a shot freed leaves its picture holding until the
+    /// next, music starts, plays on or stops as the player says, and a tick that drew poses the shot at its time with its caption and fade.
     /// </summary>
     public void Draw(CinematicPlayer player)
     {
         if (player.ShotStarted && player.Shot is { } shot)
-        {
             _view.Show(shot);
-            StartMusic(shot);
-        }
-        else if (player.Shot is null)
-        {
-            // The shot is freed with its music (Cinematic.FreeShot, 0x80053ad8); the picture holds until the next.
+        if (player is { MusicStarted: true, Music: { } music })
+            StartMusic(music);
+        else if (player.Music is null)
             StopMusic();
-        }
         if (player.Drew)
         {
             _view.Pose(player.Time);
@@ -120,15 +119,15 @@ public partial class CinematicLayer : CanvasLayer
     }
 
     /// <summary>
-    /// The shot's music, looped and centred (the pan 0x80, <c>0x80053ed4</c>) at the louder of the two volumes as they are now (<c>Cinematic.StartShot</c>).
+    /// Starts a shot's music, <paramref name="ticks"/> in, looped and centred (the pan 0x80, <c>0x80053ed4</c>) at the louder of the two volumes as they are now (<c>Cinematic.StartShot</c>).
     /// </summary>
-    private void StartMusic(CinematicShot shot)
+    private void StartMusic(RecordId sequence, int ticks = 0)
     {
         StopMusic();
         if (_audio is null)
             return;
         var volume = Math.Max(GameAudio.Volume(_audio.SoundVolume), GameAudio.Volume(_audio.MusicVolume));
-        _music = _audio.Start(shot.Music, volume, 0x80, loop: true);
+        _music = _audio.StartMidway(sequence, volume, 0x80, ticks);
     }
 
     private void StopMusic()

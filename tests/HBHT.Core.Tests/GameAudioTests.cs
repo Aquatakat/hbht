@@ -80,6 +80,30 @@ public class GameAudioTests
     }
 
     [Fact]
+    public void ASequenceStartedMidwayPlaysAsOneThatHasPlayedThatLong()
+    {
+        // A saw that never repeats within the test, so where in it the sequence is shows.
+        var saw = new Sequence(1, [new Instrument([.. Enumerable.Range(0, 200_000).Select(i => (short)(i % 3000))], null)], [0x7A, 0x22, 0x76, 0xFF, 0x80, 0x00, .. new byte[1000]]);
+        short[] Heard(Func<GameAudio, SoundHandle> start)
+        {
+            var bank = AudioData.Bank();
+            bank.Add(Tune, saw);
+            var audio = new GameAudio(bank, 44100) { Settings = SessionSettings.Original };
+            Assert.True(audio.IsPlaying(start(audio)));
+            var frames = new short[2 * 441];
+            audio.Render(frames);
+            return frames;
+        }
+
+        var plain = Heard(a => a.Start(Tune, 0xFF, 0x80, loop: true));
+        Assert.Equal(plain, Heard(a => a.StartMidway(Tune, 0xFF, 0x80, 0)));
+        Assert.Equal(
+            Heard(a => { var handle = a.Start(Tune, 0xFF, 0x80, loop: true); a.Engine.Advance(handle, 0.5); return handle; }),
+            Heard(a => a.StartMidway(Tune, 0xFF, 0x80, 30)));
+        Assert.NotEqual(plain, Heard(a => a.StartMidway(Tune, 0xFF, 0x80, 30)));
+    }
+
+    [Fact]
     public void MusicStartsWhenAskedForAndStopsWhenNotAsWhatsAskedForChanges()
     {
         var audio = Audio();
