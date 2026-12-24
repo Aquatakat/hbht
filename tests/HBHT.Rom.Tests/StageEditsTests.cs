@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json.Nodes;
 using HBHT.Core;
+using HBHT.Core.Movement;
 using HBHT.Core.Staging;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
@@ -300,5 +301,81 @@ public sealed class StageEditsTests(Na10Import fixture)
         Assert.True(Scene().IsLike(before));
         s.Edit("Move a thing", mod => mod.Change(I08, json => json["objects"]!.AsArray().First(o => (string?)o!["type"] == "scene")!["position"]![0] = 1));
         Assert.False(Scene().IsLike(before));
+    });
+
+    /// <summary>Someone who's dragged over the edge of the stage's chunk stops inside it, with why said, and is where they were let go of as the scene is played. No edit puts them past it either.</summary>
+    [Fact]
+    public void NobodyIsPutPastTheEdgeOfTheStage() => With(Two, s =>
+    {
+        var origin = Origin(s);
+        // By the west edge, where the ground goes on into the next chunk.
+        Edits(s).MoveMark(3002, origin + new Vector3(5, -20.7f, 52), [], SharedMark.Move, "Move it there");
+        var (film, span) = Film(s, "0");
+        var script = s.Plugins.Get<ScriptRecord>(Talk);
+        var handles = new StageHandles(s, script, "0", film, span, StageDiagram.Of(film, span, s.Plugins, script, 0));
+        var brenna = Enumerable.Range(0, film.Frames[span.Moment].Bodies.Length).First(i => film.Actors[i].Entity == Brenna);
+        var held = handles.Actor(brenna, span.Moment)!;
+        var drag = handles.Drag(new MapGround(s.Plugins, film.Stage.Set), held);
+        var (eye, to) = (origin + new Vector3(9, -8, 45), origin + new Vector3(-9, -20.7f, 52));
+        Assert.True(drag.Point(eye, Vector3.Normalize(to - eye)));
+        Assert.Equal("Nobody leaves Overworld I08 in this scene, as it's staged there.", drag.Held);
+        Assert.Equal(Body.EdgeMargin, drag.Places[0].X - origin.X, 3);
+
+        Edits(s).MoveMark(held.Mark, drag.Places[0], held.Mine, SharedMark.Move, "Let go of her");
+        IsFine(s);
+        (film, span) = Film(s, "0");
+        var (stands, mark) = (film.Frames[span.Moment].Bodies[brenna].Position, film.Stage.PointAt(3002)!.Value);
+        Assert.True(Vector2.Distance(new(stands.X, stands.Z), new(mark.X, mark.Z)) < 0.01f, $"at {stands - origin}, not {mark - origin}");
+
+        Assert.Throws<ModEditException>(() => Edits(s).MoveMark(3002, to, [], SharedMark.Move, "Past it"));
+        // A camera may be anywhere, and its mark is the stage's all the same.
+        Edits(s).MoveMark(3003, to, [], SharedMark.Move, "Past it");
+        Assert.True(Vector3.Distance(to, Shown(s, "0").Eye) < 0.02f);
+    });
+
+    /// <summary>A scene that's staged in two chunks, each with marks of its own: a new mark's number is free in both, the one that hasn't it is told of, and making it there has the shot there too.</summary>
+    [Fact]
+    public void AnotherStageIsToldOfAndPutRight() => With(Two, s =>
+    {
+        var k08 = RecordId.Parse("aidyn:chunk/0/K08");
+        var other = ChunkPlace.Of(s.Plugins, k08)! is var there ? there.Set.Origin(there.Chunk) : default;
+        s.Edit("Stage it in K08 too", mod => mod.Merge(k08, (JsonObject)JsonNode.Parse("""
+            { "objects": [
+              { "type": "referencePoint", "index": "shots:c", "position": [74.8, -27, 48], "radius": 1, "mark": 5001, "key": "" },
+              { "type": "referencePoint", "index": "shots:d", "position": [77.2, -27, 48], "radius": 1, "mark": 5002, "key": "" },
+              { "type": "referencePoint", "index": "shots:e", "position": [76, -24.9, 43.4], "radius": 1, "mark": 5003, "key": "" },
+              { "type": "referencePoint", "index": "shots:f", "position": [76, -25, 48], "radius": 1, "mark": 5004, "key": "" },
+              { "type": "referencePoint", "index": "shots:taken", "position": [70, -27, 48], "radius": 1, "mark": 5005, "key": "" },
+              { "type": "script", "index": "shots:three", "position": [76, -27, 48], "radius": 4, "tangible": true, "plays": "shots:script/talk", "stage": "aidyn:chunk/0/K08", "marks": 5000, "label": "Three" } ] }
+            """)!));
+        IsFine(s);
+        var starts = StageStart.Of(s.Catalog, Talk);
+        var (here, second) = (starts.Single(t => t.Stage == I08), starts.Single(t => t.Stage == k08));
+        (StageFilm, StageSpan) On(StageStart start)
+        {
+            var run = new StageRun(new StageGiven(s.Plugins, GameState.NewGame(s.Plugins).Save() with { Plugins = [] }, new Dictionary<RecordId, int>()), start, StageRoute.Natural);
+            while (run.Step())
+            {
+            }
+            return (run.Film, run.Film.Find(Talk, 1)!.Value);
+        }
+
+        var (film, span) = On(here);
+        var edits = new StageEdits(s, Talk, I08, 3000);
+        var done = edits.SetCamera(edits.PlanOf("1", film, span), Origin(s) + new Vector3(20, -18, 71), ShotAim.Spot(Origin(s) + new Vector3(17, -20, 77)), SharedMark.Ask);
+        // 5 is free in I08 and some other mark in K08.
+        Assert.Equal([6, 7], done.Made);
+        Assert.Equal([k08], done.Without);
+        Assert.Equal("It's staged in Overworld K08 too, which has no mark 6 or 7 yet", done.SaysWithout(s.Plugins));
+
+        IEnumerable<int?> Missing() => StageNote.Of(s.Plugins, s.Plugins.Get<ScriptRecord>(Talk), k08, 5000, []).Where(n => n.Fault == StageFault.NoMark).Select(n => n.Mark).Where(m => m != 77);
+        Assert.Equal([6, 7], Missing());
+        var eye = other + new Vector3(80, -23, 42);
+        Assert.Empty(new StageEdits(s, Talk, k08, 5000).MakeMark(6, eye).Without);
+        new StageEdits(s, Talk, k08, 5000).MakeMark(7, other + new Vector3(76, -26, 48));
+        Assert.Empty(Missing());
+        IsFine(s);
+        (film, span) = On(second);
+        Assert.True(Vector3.Distance(eye, film.Frames[span.Moment].Eye) < 0.02f);
     });
 }

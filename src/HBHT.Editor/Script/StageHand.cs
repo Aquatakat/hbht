@@ -15,7 +15,7 @@ internal sealed class StageHand(ScriptView page, MainView main)
 
     /// <param name="steps">
     /// With semicolons between: <c>look FROM AT</c>, <c>line KEY</c>, <c>click WHAT</c>, <c>double WHAT</c>, <c>drag WHAT PLACE</c>, <c>hold WHAT PLACE</c>, <c>lift PIXELS</c>, <c>key F4</c>,
-    /// <c>button TEXT</c>, <c>answer N</c>, the button of what's asked, and <c>picture FILE</c>, of its window. What's taken hold of is someone by name, with _ for a space, a mark by its number, or <c>dot</c>.
+    /// <c>button TEXT</c>, <c>stage N</c>, the one it's staged by, <c>answer N</c>, the button of what's asked, and <c>picture FILE</c>, of its window. What's taken hold of is someone by name, with _ for a space, a mark by its number, or <c>dot</c>.
     /// </param>
     public async Task DoAsync(string steps)
     {
@@ -63,6 +63,12 @@ internal sealed class StageHand(ScriptView page, MainView main)
                 break;
             case "button":
                 Find<Button>(page).First(b => b.IsVisibleInTree() && b.Text.StartsWith(string.Join(' ', words[1..]), StringComparison.Ordinal)).EmitSignal(BaseButton.SignalName.Pressed);
+                break;
+            case "stage":
+                // The one under the picture that says which stage it's on.
+                var stages = Find<OptionButton>(page.Stage.Strip).First();
+                stages.Select(int.Parse(words[1], CultureInfo.InvariantCulture) - 1);
+                stages.EmitSignal(OptionButton.SignalName.ItemSelected, stages.Selected);
                 break;
             case "picture":
                 await Frames(6);

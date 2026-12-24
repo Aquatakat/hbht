@@ -151,7 +151,8 @@ internal sealed partial class ModTool
         new("mark", "<script> <mark or entity> <place> [--line key] [--shared all or new]", "puts a mark of a cut-scene somewhere, there already or not, or whoever stands at a line",
             """
             The mark is by the number that the script has for it, and the place in the chunk that it's staged in: 17,77 is on the ground there. An entity at a --line is moved by what put them there, their
-            coming in or their last walk. --shared is shot's; a mark's --line says which line --shared new gives one of its own.
+            coming in or their last walk. --shared is shot's; a mark's --line says which line --shared new gives one of its own. A scene that's staged in several chunks has marks in each: K08 17,77 is in
+            K08's stage.
               mod mark my_mod:script/coronation 2004 17.6,-18.9,75.4
               mod mark my_mod:script/coronation my_mod:entity/brenna 18,77 --line vows
             """, (t, a) => t.Mark(a), Edits: true),

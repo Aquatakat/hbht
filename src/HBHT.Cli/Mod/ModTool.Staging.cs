@@ -21,20 +21,22 @@ internal sealed partial class ModTool
         public void Dispose() => Director.Dispose();
     }
 
-    private (ScriptRecord Script, StageStart Start) StagedOf(RecordId script)
+    /// <param name="on">The chunk to have it staged in, where it's staged in several, or null for the first.</param>
+    private (ScriptRecord Script, StageStart Start) StagedOf(RecordId script, RecordId? on = null)
     {
         var record = Plugins.TryGet<ScriptRecord>(script) ?? throw new ModEditException($"{script} isn't a script, and only a cut-scene's has lines on a stage.");
         // One that a cut-scene runs is on the cut-scene's stage, whatever kind it is.
-        var start = StageStart.Of(Catalog, script).FirstOrDefault();
+        var starts = StageStart.Of(Catalog, script);
+        var start = starts.FirstOrDefault(s => s.Stage == on) ?? starts.FirstOrDefault();
         if (start is null && record.Mode != ScriptMode.Cutscene)
             throw new ModEditException($"{script} isn't a cut-scene, and none runs it, so it has no stage.");
         return (record, start ?? StageStart.Guess(Plugins, record, Session.Touched.Where(t => t.Type == RecordTypes.Chunk))
             ?? throw new ModEditException($"Nothing starts {script} on a stage yet: a script object on the map does, or someone there whose script it is."));
     }
 
-    private StagedLine LineOf(RecordId script, string key)
+    private StagedLine LineOf(RecordId script, string key, RecordId? on = null)
     {
-        var (record, start) = StagedOf(script);
+        var (record, start) = StagedOf(script, on);
         if (StageDirector.NodeOf(Plugins, script, key) is not { } node)
             throw new ModEditException($"{script} has no line {key}. show says what it has.");
         var director = new StageDirector();
@@ -68,12 +70,22 @@ internal sealed partial class ModTool
     private Spot PlaceOn(MapSetRecord set, ChunkRecord chunk, string text, ModArgs args) => PlaceOf(IsNumbers(text) ? $"{chunk.Id} {text}" : text, args) is var spot && spot.Set.Id == set.Id ? spot
         : throw new ModEditException($"It's staged in {set.Label} {chunk.Name}, and that's in {spot.Set.Label}.");
 
+    /// <summary>The chunk that a place names, or null for one that leaves it to the stage.</summary>
+    private RecordId? ChunkIn(string text, ModArgs args) => !IsNumbers(text) && PlaceOf(text, args) is var spot && Ground(spot.Set).ChunkAt(spot.At) is var (chunk, _) ? chunk.Id : null;
+
+    /// <summary>Says which other stages of the scene haven't a mark that was made.</summary>
+    private void SayWithout(RecordId script, StageDone done)
+    {
+        if (done.SaysWithout(Plugins) is { } says)
+            Say($"{says}: mark {script} {done.Made[0]} \"{ChunkPlace.Of(Plugins, done.Without[0])?.Chunk.Name} 17,77\" makes one there.", matters: true);
+    }
+
     private void Shot(ModArgs args)
     {
         Opened();
         var (script, key) = (There(args.Need("a cut-scene's script")), args.Need("which line: its node's index, as show has it"));
         var (from, at, shared) = (args.Get("from") ?? throw new ModEditException("It needs --from, where the camera is, such as 17,-18.6,72.4."), args.Get("at") ?? throw new ModEditException("It needs --at, whom or what it's aimed at."), SharedOf(args));
-        using var line = LineOf(script, key);
+        using var line = LineOf(script, key, ChunkIn(from, args));
         var stage = line.Film.Stage;
         var eye = PlaceOn(stage.Set, stage.Chunk, from, args);
         if (!eye.HasHeight)
@@ -104,6 +116,7 @@ internal sealed partial class ModTool
         Say($"The camera {plan.Way switch { ShotWay.Move => "goes", ShotWay.Round => "goes round from", _ => "is" }} there{(done.Words.Length > 0 ? $", by {done.Words}" : "")}.", matters: true);
         if (plan.Line != key)
             Say($"It's line {plan.Line} that says so, as {(edits.IsChoice(key) ? "that's what's shown while the choices are" : "its move was still going when this one was come to")}.", matters: true);
+        SayWithout(script, done);
         if (stirs is not null)
             Say(stirs, matters: true);
     }
@@ -114,9 +127,10 @@ internal sealed partial class ModTool
         var script = There(args.Need("a cut-scene's script"));
         var what = args.Need("a mark's number, or whoever stands at the --line");
         var (key, shared) = (args.Get("line"), SharedOf(args));
-        var (record, start) = StagedOf(script);
+        var where = args.Need("where in the chunk it's staged in, such as 17,77");
+        var (record, start) = StagedOf(script, ChunkIn(where, args));
         var place = ChunkPlace.Of(Plugins, start.Stage)!;
-        var to = OnGround(PlaceOn(place.Set, place.Chunk, args.Need("where in the chunk it's staged in, such as 17,77"), args)).At;
+        var to = OnGround(PlaceOn(place.Set, place.Chunk, where, args)).At;
         StageDone done;
         if (int.TryParse(what, NumberStyles.None, CultureInfo.InvariantCulture, out var mark))
         {
@@ -124,7 +138,7 @@ internal sealed partial class ModTool
             // One that others run counts from what they do.
             if (start.Script != script)
             {
-                using var line = LineOf(script, key ?? ScriptGraph.Start);
+                using var line = LineOf(script, key ?? ScriptGraph.Start, start.Stage);
                 marks = line.Span.Marks;
             }
             var edits = new StageEdits(Session, script, start.Stage, marks);
@@ -147,7 +161,7 @@ internal sealed partial class ModTool
         else
         {
             var who = There(what);
-            using var line = LineOf(script, key ?? throw new ModEditException("Whoever it is stands somewhere at a line: say which, --line."));
+            using var line = LineOf(script, key ?? throw new ModEditException("Whoever it is stands somewhere at a line: say which, --line."), start.Stage);
             var entity = line.Film.CastAt(script, line.Node)?.At(who);
             List<StageActor> actors = [.. line.Film.Actors.ToList()];
             var actor = actors.FindLastIndex(a => a.Entity == entity);
@@ -159,5 +173,6 @@ internal sealed partial class ModTool
         Did();
         if (done.Words.Length > 0)
             Say($"It has {done.Words}.", matters: true);
+        SayWithout(script, done);
     }
 }

@@ -22,7 +22,6 @@ public partial class StageOutside : SubViewportContainer
     private readonly Control _over = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly Label _where = new() { MouseFilter = MouseFilterEnum.Ignore, Position = new Vector2(8, 5) };
     private readonly Label _at = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-    private readonly Label _hint = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private StageWorld? _world;
     private StageScene? _scene;
     private StageFilm? _film;
@@ -48,7 +47,7 @@ public partial class StageOutside : SubViewportContainer
         _over.Draw += DrawOver;
         // Beside the viewport's picture, not in it, so that it's drawn at the screen's own sharpness.
         AddChild(_over);
-        foreach (var label in new[] { _where, _at, _hint })
+        foreach (var label in new[] { _where, _at })
         {
             label.AddThemeConstantOverride("outline_size", 6);
             label.AddThemeColorOverride("font_outline_color", Shadow);
@@ -65,7 +64,7 @@ public partial class StageOutside : SubViewportContainer
         {
             field = value;
             _where.Visible = !value;
-            _at.Visible = _hint.Visible = false;
+            _at.Visible = false;
             MouseDefaultCursorShape = value ? CursorShape.PointingHand : CursorShape.Arrow;
             _over.QueueRedraw();
         }

@@ -54,6 +54,13 @@ public sealed record ShotPlan(string Line, ShotWay Way, int? PlaceAt, int? AimAt
 /// <param name="Moved">The marks that were moved.</param>
 public sealed record StageDone(IReadOnlyList<int> Made, IReadOnlyList<int> Moved)
 {
+    /// <summary>The other chunks it's staged in where one of the new marks isn't, which each has to have of its own.</summary>
+    public IReadOnlyList<RecordId> Without { get; init; } = [];
+
+    /// <summary>What to say of those, or null for none.</summary>
+    public string? SaysWithout(PluginSet plugins) => Without.Count == 0 ? null
+        : $"It's staged in {string.Join(" and ", Without.Select(w => ChunkPlace.Of(plugins, w)?.ToString() ?? w.ToString()))} too, which {(Without.Count == 1 ? "has" : "have")} no mark {string.Join(" or ", Made)} yet";
+
     /// <summary>In words, to follow what it was done for. Empty for nothing to tell.</summary>
     public string Words => string.Join(", ", new[] { Say("new mark", Made), Say("moved mark", Moved) }.Where(w => w.Length > 0));
 
@@ -111,6 +118,26 @@ public sealed class StageEdits
     /// <param name="mark">Its number on the stage.</param>
     public IReadOnlyList<MarkUser> UsersOf(int mark) => [.. Users[mark]];
 
+    /// <summary>Whether anyone comes in at a mark or goes to it, which the game keeps in the stage's chunk.</summary>
+    public bool StandsAt(int mark) => Users[mark].Any(IsStood);
+
+    private static bool IsStood(MarkUser user) => user.Use.Use is MarkUse.Spawn or MarkUse.Walk;
+
+    /// <summary>Refuses a place out of the stage's chunk for a mark that someone's to stand at.</summary>
+    private void Inside(IEnumerable<MarkUser> uses, Vector3 at)
+    {
+        var place = ChunkPlace.Of(Session.Plugins, Stage)!;
+        var (x, z, size) = (at.X - Origin.X, at.Z - Origin.Z, place.Set.CellSize);
+        if ((x < 0 || z < 0 || x >= size || z >= size) && uses.Any(IsStood))
+            throw new ModEditException($"Someone's to stand at that mark, and nobody leaves {place} in the scene, as it's staged there.");
+    }
+
+    // ---- Its other stages --------------------------------------------------------------------------------------------------------
+
+    /// <summary>Everywhere else that a script is staged, with what its marks count from there.</summary>
+    private List<(RecordId Stage, int Marks)> Elsewhere(RecordId script, int marks) => [.. StageStart.Of(Session.Catalog, script).Select(s => s.Stage).Distinct()
+        .SelectMany(stage => StageStart.On(Session.Catalog, stage).Where(s => s.Script == script).Select(s => (stage, s.Marks))).Where(s => s != (Stage, marks)).Distinct()];
+
     /// <summary>What the script's node does with a mark.</summary>
     public MarkUser User(NamedMark use) => new(_form.Script, _marks, use);
 
@@ -141,12 +168,15 @@ public sealed class StageEdits
 
     /// <summary>The next number for a mark there: from 2001, that no mark of the chunk has and no script staged in it names, whether or not it's there.</summary>
     /// <param name="from">What the marks of those that are to use it count from, as a script's own numbers start at 1.</param>
-    private int FreeMark(ICollection<int> taken, int from)
+    /// <param name="by">The scripts that are to write it, with what their marks count from. It's free on their other stages too, or it would be some other mark there with no one told.</param>
+    private int FreeMark(ICollection<int> taken, int from, IReadOnlyCollection<(RecordId Script, int Marks)> by)
     {
         var there = StageMarks.On(Session.Plugins, Stage);
+        var elsewhere = by.SelectMany(b => Elsewhere(b.Script, b.Marks).Select(s => (Off: s.Marks - b.Marks, Marks: StageMarks.On(Session.Plugins, s.Stage),
+            Named: StageStart.On(Session.Catalog, s.Stage).SelectMany(o => StageStart.Read(Session.Plugins, o.Script) is { } script ? StageMarks.Of(script).Select(m => m.Mark + o.Marks & 0xFFFF) : []).ToHashSet()))).ToList();
         for (var mark = Math.Max(MapEdits.FirstMark, from + 1); mark <= 0xFFFF; mark++)
         {
-            if (!there.ContainsKey(mark) && !Users.Contains(mark) && !taken.Contains(mark))
+            if (!there.ContainsKey(mark) && !Users.Contains(mark) && !taken.Contains(mark) && elsewhere.TrueForAll(e => (mark + e.Off & 0xFFFF) is var its && !e.Marks.ContainsKey(its) && !e.Named.Contains(its)))
                 return mark;
         }
         throw new ModEditException("The chunk has no number left for another mark.");
@@ -307,7 +337,8 @@ public sealed class StageEdits
             if (shared == SharedMark.New && new RecordForm(Session, script).WhyNot is { } not)
                 throw new ModEditException(not);
         }
-        var marks = new Marks(this);
+        Inside(shared == SharedMark.New && others is not null ? mine : Users[mark], to);
+        var marks = new Marks(this, [.. mine.Select(m => (m.Script, m.Marks)).Distinct()]);
         var now = others is null || shared == SharedMark.Move ? marks.Move(mark, to) : marks.Make(to, mine.Max(m => m.Marks));
         Session.Edit(what, mod =>
         {
@@ -329,6 +360,7 @@ public sealed class StageEdits
         var number = mark + _marks & 0xFFFF;
         if (PointOf(number) is not null)
             throw new ModEditException($"There's a mark {mark} there already.");
+        Inside(Users[number], at);
         var marks = new Marks(this);
         marks.Make(at, number, isGiven: true);
         Session.Edit($"Make mark {mark} of {RecordNames.Of(Session.Catalog, _form.Script)}", marks.Do);
@@ -358,8 +390,10 @@ public sealed class StageEdits
     }
 
     /// <summary>The marks that a step makes, moves and takes out.</summary>
-    private sealed class Marks(StageEdits on)
+    /// <param name="by">The scripts that write the new ones, with what their marks count from, or null for the one that's looked at.</param>
+    private sealed class Marks(StageEdits on, IReadOnlyCollection<(RecordId Script, int Marks)>? by = null)
     {
+        private readonly IReadOnlyCollection<(RecordId Script, int Marks)> _by = by ?? [(on._form.Script, on._marks)];
         private readonly List<(int Mark, Vector3 At)> _made = [];
         private readonly List<(int Mark, RecordId Point, Vector3 At)> _moved = [];
         private readonly List<RecordId> _gone = [];
@@ -392,7 +426,7 @@ public sealed class StageEdits
         public int Make(Vector3 at, int number, bool isGiven = false)
         {
             if (!isGiven)
-                number = on.FreeMark([.. _made.Select(m => m.Mark)], number);
+                number = on.FreeMark([.. _made.Select(m => m.Mark)], number, _by);
             _made.Add((number, at));
             return number;
         }
@@ -410,7 +444,11 @@ public sealed class StageEdits
             MapEdits.SetMarks(mod, on.Stage, [.. _made.Select(m => (m.Mark, m.At - origin))], [.. _moved.Select(m => (m.Point, m.At - origin))], _gone);
         }
 
-        public StageDone Done => new([.. _made.Select(m => m.Mark - on._marks)], [.. _moved.Select(m => m.Mark - on._marks)]);
+        public StageDone Done => new([.. _made.Select(m => m.Mark - on._marks)], [.. _moved.Select(m => m.Mark - on._marks)])
+        {
+            Without = _made.Count == 0 ? [] : [.. _by.SelectMany(b => on.Elsewhere(b.Script, b.Marks).Where(s => s.Stage != on.Stage && _made.Any(m => !StageMarks.On(on.Session.Plugins, s.Stage).ContainsKey(m.Mark - b.Marks + s.Marks & 0xFFFF)))
+                .Select(s => s.Stage)).Distinct()],
+        };
     }
 }
 

@@ -241,6 +241,18 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         Assert.Contains("moved mark 2003", Does("--mod", "stand", "mark", "stand:script/talk", "2003", "20,-17,71"), StringComparison.Ordinal);
         Assert.Contains("new mark 2050", Does("--mod", "stand", "mark", "stand:script/talk", "2050", "19,79"), StringComparison.Ordinal);
         Refuses("--mod", "stand", "mark", "aidyn:script/0x0548", "1", "19,79");
+
+        // Staged in a second chunk, it's told of there, and a place that names the chunk is on that stage.
+        (ended, said) = Run("""
+            { "patch": "aidyn:chunk/0/K08", "objects": [
+                { "type": "referencePoint", "index": "stand:b", "position": [76, -27, 48], "radius": 1, "mark": 2001, "key": "" },
+                { "type": "script", "index": "stand:two", "position": [76, -27, 48], "radius": 4, "tangible": true, "plays": "stand:script/talk", "stage": "aidyn:chunk/0/K08", "marks": 0, "label": "Two" } ] }
+            """, "write", "-", "--mod", "stand");
+        Assert.True(ended == ModTool.Fine, said);
+        Assert.Contains("Overworld K08 too, which has no mark 2004 yet: mark stand:script/talk 2004 \"K08 17,77\" makes one there.",
+            Does("--mod", "stand", "shot", "stand:script/talk", "0", "--from", "I08 20,-18,71", "--at", "17,-20,77"), StringComparison.Ordinal);
+        Assert.Contains("new mark 2004", Does("--mod", "stand", "mark", "stand:script/talk", "2004", "K08 76,-25,43"), StringComparison.Ordinal);
+        Assert.Contains("nobody leaves Overworld I08", Refuses("--mod", "stand", "mark", "stand:script/talk", "2001", "-9,-20.7,52", "--shared", "all"), StringComparison.Ordinal);
     }
 
     // ---- The map ---------------------------------------------------------------------------------------------------------

@@ -14,7 +14,7 @@ public partial class StageOutside
     private const float Slack = 6, Grasp = 14;
     private const double Rests = 0.6;
 
-    private static readonly Color Loose = new(0.3f, 0.95f, 0.4f), Locked = new(1, 0.72f, 0.2f);
+    private static readonly Color Loose = new(0.3f, 0.95f, 0.4f), Locked = new(1, 0.72f, 0.2f), Wrong = new(1, 0.36f, 0.3f);
 
     private sealed class Hold(StageHandle held, MapDrag drag, Vector2 pressed, Vector2 offset, bool lifts)
     {
@@ -49,6 +49,9 @@ public partial class StageOutside
 
     /// <summary>Something to say along the bottom of the window.</summary>
     public event Action<string>? Said;
+
+    /// <summary>What the view would do to the line, and what's to be said of what's picked or held, with its colour where it's not the usual, for under the picture: over it they'd lie on whoever is being moved.</summary>
+    public event Action<string, string, Color?>? Told;
 
     /// <summary>The ground of the stage's map set, for what's dragged over it.</summary>
     public Func<MapGround?> Ground { get; set; } = () => null;
@@ -438,14 +441,13 @@ public partial class StageOutside
     private void DrawTools()
     {
         if (_tools is null && _left is null)
-        {
-            _hint.Visible = false;
             return;
-        }
-        var lines = new List<string>();
+        var (aims, holds, says) = ("", "", (Color?)null);
         if (_handle is { } held)
         {
-            var colour = _tools is not null && WhyStill(held) is not null ? Locked : Loose;
+            var why = Live?.Drag.Held;
+            var still = _tools is not null ? WhyStill(held) : null;
+            var colour = why is not null ? Wrong : still is not null ? Locked : Loose;
             var at = held.At.ToGodot() + By(held.Point);
             Ring(at, colour);
             if (held.Actor is { } actor && _film is { } film && actor < film.Frames[_frame].Bodies.Length)
@@ -457,42 +459,54 @@ public partial class StageOutside
                 _over.DrawCircle(tip, 5, colour);
             }
             var local = at.ToNumerics() - _film!.Stage.Origin;
-            lines.Add(FormattableString.Invariant($"{held.Name}{(held.Actor is null ? "" : $", by mark {held.Mark - _film.Start.Start.Marks}")}: {local.X:0.0}, {local.Y:0.0}, {local.Z:0.0}. ") + (Live is { } live && live.Drag.Held is { } why ? why
-                : _hold is { IsMoving: true } ? "Escape puts it back." : _tools is not null && WhyStill(held) is { } still ? still : held.Stands ? "Drag it over the ground." : "Drag it over the ground, or up and down by its dot."));
+            // Why it won't go comes first, as where it is can be seen.
+            holds = why ?? still ?? FormattableString.Invariant($"{held.Name}: {local.X:0.0}, {local.Y:0.0}, {local.Z:0.0}. ")
+                + (_hold is { IsMoving: true } ? "Escape puts it back." : held.Stands ? "Drag to move." : "Drag to move, or its dot to lift.");
+            says = why is not null ? Wrong : still is not null ? Locked : null;
+        }
+        else
+        {
+            holds = "Click, then drag, to move. Double-click looks at someone.";
         }
         if (_hold is null && _tools is { } tools)
         {
-            if (WhyNot is not null)
+            if (WhyNot is { } not)
             {
-                lines.Add(WhyNot);
+                (aims, holds) = (not, "");
             }
             else
             {
-                var isSpot = Input.IsKeyPressed(Key.Shift);
-                var aim = Aim(isSpot);
+                var aim = Aim(Input.IsKeyPressed(Key.Shift));
                 DrawShot(aim, tools.Plan.Way);
-                lines.Add($"F4 uses this view: {Says(tools.Plan, aim)}.");
+                aims = Says(tools.Plan, aim);
             }
-            if (_handle is null)
-                lines.Add("Click moves someone or a mark, a double-click looks at someone, C is the line's own shot.");
         }
-        _hint.Text = string.Join('\n', lines);
-        _hint.Visible = lines.Count > 0;
-        var size = _hint.GetCombinedMinimumSize();
-        (_hint.Size, _hint.Position) = (new Vector2(Size.X - 16, size.Y), new Vector2(8, Size.Y - size.Y - 5));
+        // While it's worked out, and while something's held, what it said stays.
+        Tell(aims.Length > 0 ? aims : _told.Aim, holds, says);
     }
 
-    /// <summary>What the view would do to a line, in words.</summary>
-    private string Says(ShotPlan plan, ShotAim aim) => (_tools is { } tools && plan.Line != tools.Key ? tools.Edits.IsChoice(tools.Key) ? "for the line with these choices, " : "for the step before, whose move is still going, " : "") + plan.Way switch
+    private (string Aim, string Held, Color? Colour) _told = ("", "", null);
+
+    private void Tell(string aim, string held, Color? colour)
     {
-        ShotWay.Round => "the camera goes round from here",
-        ShotWay.Added => $"the line gets a camera here, {Says(aim)}",
-        ShotWay.Move => $"the camera moves to here, {Says(aim)}",
-        _ => $"the camera is here, {Says(aim)}",
-    };
+        if (_told == (aim, held, colour))
+            return;
+        _told = (aim, held, colour);
+        Told?.Invoke(aim, held, colour);
+    }
+
+    /// <summary>What the view would do to a line, in words: what it's aimed at, and what of the line's changes where that isn't its camera's cut.</summary>
+    private string Says(ShotPlan plan, ShotAim aim)
+    {
+        var way = plan.Way switch { ShotWay.Round => "It goes round from here", ShotWay.Added => $"New camera, {Says(aim)}", ShotWay.Move => $"It moves here, {Says(aim)}", _ => Capital(Says(aim)) };
+        // Another line's comes first, or it would be what a narrow pane cuts off.
+        return _tools is { } tools && plan.Line != tools.Key ? $"{(tools.Edits.IsChoice(tools.Key) ? "The line with the choices" : "The step before")}: {char.ToLowerInvariant(way[0])}{way[1..]}" : way;
+    }
+
+    private static string Capital(string text) => char.ToUpperInvariant(text[0]) + text[1..];
 
     /// <summary>What a camera is aimed at, in words.</summary>
-    public string Says(ShotAim aim) => aim is not { Who: { } who } ? "aimed at this spot" : aim.And is { } and ? $"aimed between {NameOf(who)} and {NameOf(and)}" : $"aimed at {NameOf(aim.Entity ?? who)}, wherever they're moved";
+    public string Says(ShotAim aim) => aim is not { Who: { } who } ? "aimed at this spot" : aim.And is { } and ? $"aimed between {NameOf(who)} and {NameOf(and)}" : $"aimed at {NameOf(aim.Entity ?? who)} wherever they're put";
 
     private string NameOf(RecordId who) => RecordNames.Of(_catalog!, who);
 

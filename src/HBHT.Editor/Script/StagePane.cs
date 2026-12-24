@@ -76,6 +76,7 @@ public partial class StagePane : Control
         Strip.AddChild(row);
         MakeChanges();
         Strip.AddChild(_changes);
+        Strip.AddChild(_held);
         Strip.AddChild(_says);
         _where.AddChild(_stages);
         Strip.AddChild(_where);

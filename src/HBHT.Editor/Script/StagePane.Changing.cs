@@ -13,6 +13,9 @@ public partial class StagePane
 {
     private readonly HBoxContainer _changes = new();
     private readonly Button _use = new() { Text = "Use this view", TooltipText = "Have the line's camera be where you're looking from (F4). It's aimed at whoever is in the middle, and otherwise at the spot, as it is with Shift", FocusMode = FocusModeEnum.None };
+    // A line each, whatever they say, so that nothing under them moves as the view does.
+    private readonly Label _aim = new() { TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true, MouseFilter = MouseFilterEnum.Stop };
+    private readonly Label _held = new() { TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true, MouseFilter = MouseFilterEnum.Stop };
     private readonly Button _makeIt = new() { FocusMode = FocusModeEnum.None };
     private ModSession? _session;
     private MapGround? _ground;
@@ -37,7 +40,14 @@ public partial class StagePane
     private void MakeChanges()
     {
         _changes.AddChild(_use);
+        _changes.AddChild(_aim);
         _changes.AddChild(_makeIt);
+        _aim.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _outside.Told += (aim, held, colour) =>
+        {
+            (_aim.Text, _aim.TooltipText, _held.Text, _held.TooltipText) = (aim, aim, held, held);
+            _held.AddThemeColorOverride("font_color", colour ?? ScriptCards.Dim);
+        };
         _use.Pressed += () => UseView(Input.IsKeyPressed(Key.Shift));
         _makeIt.Pressed += MakeMissing;
         _outside.Ground = () =>
@@ -75,6 +85,7 @@ public partial class StagePane
         _makeIt.Text = _isOutside ? $"Make mark {_missing} here" : $"Make mark {_missing}…";
         _makeIt.TooltipText = "Where you're looking from outside: at what's in the middle, or for a camera, where you're looking from";
         _use.Visible = IsStaged && _isOutside && !IsPlaying;
+        _aim.Visible = _held.Visible = _use.Visible;
         _changes.Visible = _use.Visible || _makeIt.Visible;
     }
 
@@ -154,14 +165,16 @@ public partial class StagePane
             return;
         // A camera is where it's seen from, and anything else is what's looked at.
         var isCamera = StageMarks.Of(script).FirstOrDefault(m => m.Mark == mark && StageDirector.KeyOf(script.NodeAt(m.Node)!) == tools.Key).Use == MarkUse.Camera;
-        var at = isCamera ? _outside.Camera.GlobalPosition : _outside.Middle;
+        var isAim = StageMarks.Of(script).Any(m => m.Mark == mark && m.Use is MarkUse.Aim && StageDirector.KeyOf(script.NodeAt(m.Node)!) == tools.Key);
+        var at = isCamera ? _outside.Camera.GlobalPosition : isAim ? _outside.Aim(spot: true).At.ToGodot() : _outside.Middle;
         if (at is not { } there)
         {
             Said?.Invoke("There's nothing in the middle of the view to make it on.");
             return;
         }
-        if (Do(() => tools.Edits.MakeMark(mark, there.ToNumerics())))
-            Said?.Invoke($"Mark {mark} is there now. Ctrl+Z takes it out again.");
+        StageDone? done = null;
+        if (Do(() => done = tools.Edits.MakeMark(mark, there.ToNumerics())))
+            Said?.Invoke($"Mark {mark} is there now.{(Elsewhere(done!) is { } more ? $" {more}" : "")} Ctrl+Z takes it out again.");
     }
 
     /// <summary>Asks what's to be done with a mark that others use. Null where it's to be left as it is.</summary>
@@ -184,12 +197,13 @@ public partial class StagePane
         return isDone;
     }
 
-    private void Say(string what, StageDone done)
-    {
-        // Another stage that it plays on has marks of its own.
-        var elsewhere = done.Made.Count == 0 || _script is not { } script ? [] : _starts.Where(s => s.By is not null && s.Script == script.Id && s.Stage != _director.Start?.Stage).Select(s => ChunkPlace.Of(_catalog!.Plugins, s.Stage)?.ToString() ?? "").Distinct().ToList();
-        Said?.Invoke($"{what}{(done.Words.Length > 0 ? $", by {done.Words}" : "")}. Ctrl+Z takes it back.{(elsewhere.Count > 0 ? $" It plays in {string.Join(" and ", elsewhere)} too, which hasn't the new mark." : "")}");
-    }
+    private void Say(string what, StageDone done) =>
+        Said?.Invoke($"{what}{(done.Words.Length > 0 ? $", by {done.Words}" : "")}.{(Elsewhere(done) is { } more ? $" {more}" : "")} Ctrl+Z takes it back.");
+
+    /// <summary>What to do about its other stages, each of which has marks of its own, or null for nothing.</summary>
+    private string? Elsewhere(StageDone done) => _elsewhere = done.SaysWithout(_session!.Plugins) is { } says ? $"{says}: pick that stage under the picture, and make {(done.Made.Count == 1 ? "it" : "them")} there." : null;
+
+    private string? _elsewhere;
 
     /// <summary>The scene has been played with the shot that was set: the view is it, to the last hair, or something else in the line has the camera by the time it's shown, which is said.</summary>
     private void SeeSet()
@@ -212,6 +226,6 @@ public partial class StagePane
         if (isIt)
             _outside.LookFrom(frame.Eye.ToGodot(), frame.Aim.ToGodot());
         else
-            Said?.Invoke("The camera is set, and something else has it by the time the line is shown: a later part of the line, a side track, or a choice that sets it as it's offered.");
+            Said?.Invoke($"The camera is set, and something else has it by the time the line is shown: a later part of the line, a side track, or a choice that sets it as it's offered.{(_elsewhere is { } more ? $" {more}" : "")}");
     }
 }

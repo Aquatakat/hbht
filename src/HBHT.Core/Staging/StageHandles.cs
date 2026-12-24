@@ -71,7 +71,7 @@ public sealed class StageHandles
     {
         var place = new ChunkPlace(_film.Stage.Set, _film.Stage.Chunk);
         // The game keeps a cut-scene's people in the chunk it's staged in, and nothing keeps its camera there.
-        return new MapDrag(ground, [new Dragged(held.At, held.Stands, Stays: Edits.UsersOf(held.Mark).Any(u => u.Use.Use is MarkUse.Spawn or MarkUse.Walk) ? $"In a cut-scene nobody leaves {place}, where it's staged." : null)]);
+        return new MapDrag(ground, [new Dragged(held.At, held.Stands, Stays: Edits.StandsAt(held.Mark) ? $"Nobody leaves {place} in this scene, as it's staged there." : null, Edge: Body.EdgeMargin)]);
     }
 
     /// <summary>What a mark is to be moved for, with the others that use it, in words to ask by, or null where it's no one's but the line's.</summary>
