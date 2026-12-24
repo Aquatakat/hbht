@@ -100,7 +100,8 @@ public interface IScriptProbe
 /// <param name="Script">The script the node is of: the runner's, or one it runs.</param>
 /// <param name="Marks">What that script's marks count from.</param>
 /// <param name="IsOffered">Whether it's only shown among a menu's or a case's choices. One that's then taken is reached.</param>
-public readonly record struct NodeReached(ScriptTrack? Track, RecordId Script, int Node, int Marks, bool IsOffered);
+/// <param name="Cast">Who has the places it names someone by.</param>
+public readonly record struct NodeReached(ScriptTrack? Track, RecordId Script, int Node, int Marks, bool IsOffered, ScriptCast Cast);
 
 /// <summary>How a script ended, for the runtime to carry on from.</summary>
 /// <param name="Speaker">
@@ -327,7 +328,7 @@ public sealed class ScriptRunner
     /// </summary>
     public Func<RecordId, int, ScriptOp, int, int>? Answers { get; set; }
 
-    private void Tell(int node, bool isOffered = false) => (_main ?? this).Reached?.Invoke(new NodeReached(_track, Playing.Id, node, Now.Marks, isOffered));
+    private void Tell(int node, bool isOffered = false) => (_main ?? this).Reached?.Invoke(new NodeReached(_track, Playing.Id, node, Now.Marks, isOffered, Now.Cast));
 
     /// <summary>What went wrong beside the script, which went on without it.</summary>
     public IReadOnlyList<string> Problems => _problems;

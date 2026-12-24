@@ -25,7 +25,20 @@ public sealed record StageActor(RecordId Entity, EntityBody Look, float Radius, 
 /// <summary>What a cut-scene came to, and when.</summary>
 /// <param name="At">The frame that was being made.</param>
 /// <param name="First">The first frame that shows it.</param>
-public readonly record struct StageEvent(StageEventKind Kind, int At, int First, string? Track, RecordId Script, int Node, int Marks);
+/// <param name="Cast">Who has the places that the node's script names someone by.</param>
+public readonly record struct StageEvent(StageEventKind Kind, int At, int First, string? Track, RecordId Script, int Node, int Marks, ScriptCast? Cast = null);
+
+/// <summary>The camera was put somewhere, or set moving there.</summary>
+/// <param name="First">The first frame that shows it.</param>
+/// <param name="Until">The frame by which it's there.</param>
+public readonly record struct StagePlaced(int First, int Until, string? Track, RecordId Script, int Node);
+
+/// <summary>Someone was brought in at a mark, or sent to one.</summary>
+/// <param name="First">The first frame that shows it.</param>
+/// <param name="Script">The script that did, by one of its nodes.</param>
+/// <param name="Mark">The mark's number on the stage.</param>
+/// <param name="Marks">What the script's marks count from.</param>
+public readonly record struct StageSent(RecordId Entity, bool ComesIn, int First, RecordId Script, int Node, int Mark, int Marks);
 
 public enum StageEventKind
 {
@@ -72,6 +85,12 @@ public sealed class StageFilm
     public Growing<StageActor> Actors { get; } = new(8);
 
     public Growing<StageEvent> Events { get; } = new(64);
+
+    /// <summary>Everyone's comings in and walks, in order.</summary>
+    public Growing<StageSent> Sent { get; } = new(16);
+
+    /// <summary>Each time that the camera was put somewhere or sent there, in order.</summary>
+    public Growing<StagePlaced> Placed { get; } = new(16);
 
     public Growing<StageProblem> Problems { get; } = new(4);
 
@@ -143,6 +162,36 @@ public sealed class StageFilm
         var shown = Of(menu);
         return shown with { Choice = true, Marks = Events[at].Marks, Last = taken is { } own && Of(own) is var after && after.Last > after.First ? after.Last : shown.Last };
     }
+
+    /// <summary>What put an actor where they are in a frame, or has them on their way: how they came in, or the last place they were sent to since. Null for no mark that the stage has.</summary>
+    public StageSent? SentTo(int actor, int frame)
+    {
+        var entity = Actors[actor].Entity;
+        // Someone brought in again leaves the first standing.
+        var which = Enumerable.Range(0, actor).Count(i => Actors[i].Entity == entity);
+        StageSent? last = null;
+        var came = -1;
+        for (var i = 0; i < Sent.Count && Sent[i].First <= frame; i++)
+        {
+            var sent = Sent[i];
+            if (sent.Entity != entity || Stage.Point(sent.Mark) is null)
+                continue;
+            came += sent.ComesIn ? 1 : 0;
+            if (came == which)
+                last = sent;
+        }
+        return last;
+    }
+
+    /// <summary>Where a camera that's put on an actor is, or looks: their eyes, as <see cref="CutSceneActor.Eyes"/> has them.</summary>
+    public Vector3 EyesOf(int actor, int frame)
+    {
+        var (who, body) = (Actors[actor], Frames[frame].Bodies[actor]);
+        return body.Position + new Vector3(body.Heading.X * CutSceneActor.EyeForward, who.Look.Height * who.Look.Scale - CutSceneActor.EyeBelowTop - who.Radius * who.Look.Scale, body.Heading.Y * CutSceneActor.EyeForward);
+    }
+
+    /// <summary>Who has the places that a node's script names someone by, once it's been come to.</summary>
+    public ScriptCast? CastAt(RecordId script, int node) => Events.ToList().Where(e => e.Script == script && e.Node == node && e.Cast is not null).Select(e => e.Cast).FirstOrDefault();
 
     /// <summary>The node of the script itself that a frame is at.</summary>
     public (RecordId Script, int Node)? At(int frame)

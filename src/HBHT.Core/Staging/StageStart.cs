@@ -61,6 +61,33 @@ public sealed record StageStart(RecordId Script, ScriptStart Start, RecordId Sta
         }
     }
 
+    /// <summary>Every cut-scene that's staged in a chunk, with what its marks count from there: what the things on the map start on it, and what those run.</summary>
+    public static IReadOnlyList<(RecordId Script, int Marks)> On(PluginCatalog catalog, RecordId stage)
+    {
+        var plugins = catalog.Plugins;
+        var found = new List<(RecordId Script, int Marks)>();
+        // One that's started elsewhere names the chunk as its stage.
+        foreach (var chunk in catalog.ReferencesTo(stage).Select(r => r.From).Where(f => f.Type == RecordTypes.Chunk).Append(stage).Distinct())
+        {
+            foreach (var script in plugins.TryGet<ChunkRecord>(chunk)?.Objects.Select(o => o switch { ScriptObject plays => (RecordId?)plays.Plays, NpcObject talks => talks.Script, _ => null }).OfType<RecordId>().Distinct() ?? [])
+            {
+                if (Read(plugins, script) is { Mode: ScriptMode.Cutscene } record)
+                    found.AddRange(InChunk(plugins, record, chunk).Where(s => s.Stage == stage).Select(s => (script, s.Start.Marks)));
+            }
+        }
+        found = [.. found.Distinct()];
+        for (var i = 0; i < found.Count; i++)
+        {
+            foreach (var op in Read(plugins, found[i].Script)?.Nodes.SelectMany(n => n.Ops) ?? [])
+            {
+                if (op switch { ScriptOp.ScriptCall call => (call.Script, call.Marks), ScriptOp.TrackStart { Script: { } other } track => (other, track.Marks), _ => ((RecordId, int)?)null } is var (id, marks)
+                    && (id, found[i].Marks + marks) is var next && !found.Contains(next) && found.Count < 1000)
+                    found.Add(next);
+            }
+        }
+        return found;
+    }
+
     /// <summary>For a cut-scene that nothing starts yet: the first of some chunks that has a mark it names, so that it can be tried there.</summary>
     public static StageStart? Guess(PluginSet plugins, ScriptRecord script, IEnumerable<RecordId> chunks)
     {

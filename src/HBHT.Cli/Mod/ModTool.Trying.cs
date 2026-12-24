@@ -436,22 +436,8 @@ internal sealed partial class ModTool
     /// <summary>Says what a cut-scene's line has in it, on its stage: what a picture shows, and what it can't.</summary>
     private void Line(RecordId script, string key)
     {
-        var record = Plugins.TryGet<ScriptRecord>(script) ?? throw new ModEditException($"{script} isn't a script, and only a cut-scene's has lines on a stage.");
-        if (StageDirector.NodeOf(Plugins, script, key) is not { } node)
-            throw new ModEditException($"{script} has no line {key}. show says what it has.");
-        if (record.Mode != ScriptMode.Cutscene)
-            throw new ModEditException($"{script} isn't a cut-scene, so it has no stage of its own.");
-        var start = StageStart.Of(Catalog, script).FirstOrDefault() ?? StageStart.Guess(Plugins, record, Session.Touched.Where(t => t.Type == RecordTypes.Chunk))
-            ?? throw new ModEditException($"Nothing starts {script} on a stage yet: a script object on the map does, or someone there whose script it is.");
-        using var director = new StageDirector();
-        using var more = new AutoResetEvent(false);
-        director.Changed += () => more.Set();
-        director.Follow(new StageGiven(Plugins, GameState.NewGame(Plugins).Save() with { Plugins = [] }, new Dictionary<RecordId, int>(), Settings.Load(DataPaths.Settings).Movement), start);
-        StageLook look;
-        while ((look = director.Look(script, key)).IsWorking)
-            more.WaitOne(1000);
-        if (look is not { Film: { } film, Span: var span })
-            throw new ModEditException(look.Why ?? "The line can't be come to.");
+        using var line = LineOf(script, key);
+        var (record, node, start, film, span) = (line.Script, line.Node, line.Start, line.Film, line.Span);
         var frame = film.Frames[span.Moment];
         var place = film.Stage;
         string At(System.Numerics.Vector3 at) => string.Create(CultureInfo.InvariantCulture, $"{at.X - place.Origin.X:0.##},{at.Y:0.##},{at.Z - place.Origin.Z:0.##}");
@@ -470,7 +456,7 @@ internal sealed partial class ModTool
             var asks = Plugins.Get<ScriptRecord>(supposed.Script).NodeAt(supposed.Node)!;
             _out.WriteLine($"To come here it's supposed that what line {StageDirector.KeyOf(asks)}{(supposed.Script == script ? "" : $" of {supposed.Script}")} asks, {supposed.Asks.Name}, {(asks.Kind == ScriptNodeKind.Case ? $"comes to {supposed.Value}" : supposed.Value == 1 ? "is so" : "isn't so")}.");
         }
-        foreach (var note in StageNote.Of(Plugins, record, start.Stage, span.Marks, director.Films).Where(n => n.Node == node))
+        foreach (var note in StageNote.Of(Plugins, record, start.Stage, span.Marks, line.Director.Films).Where(n => n.Node == node))
             _out.WriteLine($"Wrong: {note.Fault switch { StageFault.NoMark => $"there's no mark {note.Mark} in the chunk", StageFault.NoActor => $"{(note.Who is { } who ? RecordNames.Of(Catalog, who) : "whoever it's for")} hasn't come in", StageFault.NoCamera => "the camera hasn't been put anywhere", _ => note.Says }}.");
     }
 

@@ -140,6 +140,21 @@ internal sealed partial class ModTool
               mod put aidyn:mapobject/0/I08/sample:maren I08 22,74
               mod put aidyn:mapobject/0/I08/sample:maren --turn 90
             """, (t, a) => t.Put(a), Edits: true),
+        new("shot", "<script> <line> --from <place> --at <entity or place> [--shared all or new]", "sets where a cut-scene's camera is at a line, and what it's aimed at",
+            """
+            The places are in the chunk that it's staged in, with their heights, as picture --line says them: 17,-18.6,72. The marks are made, numbered and moved for you. Aimed at someone who's there, by an
+            entity or a place in the party, the shot goes with them if they're moved; two with a comma between are aimed at between them. A line whose camera glides there still does, and one that goes round
+            something begins from there. Where another line uses the mark too it's refused, and says who: --shared all moves it for all of them, and --shared new gives this line one of its own.
+              mod shot my_mod:script/coronation vows --from 17,-18.6,72.4 --at my_mod:entity/brenna
+              mod shot my_mod:script/coronation vows --from 17,-18.6,72.4 --at 15,-20,80 --shared new
+            """, (t, a) => t.Shot(a), Edits: true),
+        new("mark", "<script> <mark or entity> <place> [--line key] [--shared all or new]", "puts a mark of a cut-scene somewhere, there already or not, or whoever stands at a line",
+            """
+            The mark is by the number that the script has for it, and the place in the chunk that it's staged in: 17,77 is on the ground there. An entity at a --line is moved by what put them there, their
+            coming in or their last walk. --shared is shot's; a mark's --line says which line --shared new gives one of its own.
+              mod mark my_mod:script/coronation 2004 17.6,-18.9,75.4
+              mod mark my_mod:script/coronation my_mod:entity/brenna 18,77 --line vows
+            """, (t, a) => t.Mark(a), Edits: true),
         new("walk", "<place> <place> [--corners]", "whether the player can walk from one place to another, how far it is and by what way",
             "Both are in one map set, and neither goes through a door: mod walk I08 17,77 J08 10,50, or mod walk I08 17,77 27,87 in one chunk. It tries the ways he could run, so it takes some seconds over a few chunks, and longer to find there's none. --corners says where the way turns: whoever goes round wander nodes walks straight from one to the next, so that's where they need one.", (t, a) => t.WalkWay(a)),
 
