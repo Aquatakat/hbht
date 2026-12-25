@@ -41,6 +41,18 @@ The original runs a cinematic as game mode 0xE, stepped by the frame's ticks, un
 - **The first shot's** is from the game as it was: `CinematicLayer.Play` keeps what was on the window, which fades over the picture and under the captions. A cut-scene ends in black, so one whose end goes on to such a cinematic (`script.ended`, by `Triggers.GoesOnToDissolve`) stays as it is for 10 ticks more, with the conversation box gone, and isn't faded out. Where a condition on that trigger is Lua, which isn't run to find out, it fades as ever and the shot comes in from black. After a battle and in a new game there's only black.
 - **Out of the last shot into the world isn't done.** `TrekLoop.Resume` and `CutScene.Start` each fade in from black at their own rate, with trek's world built afresh where it had gone, and a cut-scene's box and presses wait for the fade. It would take a flag on the cinematic that has whichever comes next begin with no fade, the last picture kept over it by the runtime till the world has been drawn once, and presses held till it's gone.
 
+### Sounds
+
+**The port's own.** A shot's `sounds` are what its author has heard in it, beside its music: `sound`, any sequence there is, at `start`, by the clock its captions go by. The base game's cinematics have none, and for a cinematic with none and no [composed shot](#composed-shots) nothing here is made (`CinematicSounds.HasAny`), so they're heard as they were.
+
+- **The list is the cinematic's shot's, as captions and music are,** for baked and composed shots alike. A list in the `shot` record, as effects have, would leave baked shots without any, or be a second list with a second lane. The cost is that a composed shot played by two cinematics has its sounds in each.
+- **`length`** left out, it plays once. With one, what's over sooner begins again, and what's longer is cut short.
+- **`volume`** is a share of 1. The engine's gain goes by its square, as for all it plays, so 0.5 is a quarter of the height. **`fadeIn`** and **`fadeOut`** are ticks, and one that's cut short dies away over two at the least, so that it doesn't click.
+- **It goes on past its shot,** over a cut and through a dissolve, in full, till it's over or the cinematic's last picture is. Its length is counted in every tick, those that draw nothing among them. One set to begin after its shot's last picture is never heard, which `ShotRules` says.
+- **`on`** someone or something of a composed shot's cast, or at a `position` in it (both: that far from them, turned as they are), it's heard from the shot's camera ([how](#heard-from-the-camera)), each tick anew. With the shot gone it stays as it was last. Otherwise it's in the middle.
+
+`CinematicSounds.At` says what's heard on any tick, from the tick alone, and `CinematicSoundMixer` has `GameAudio` play it: what comes on starts as far in as it is, what's there has its loudness and side set, and what's gone stops. It goes by what each sound is (`CinematicSoundId`), so nothing plays twice, and stops only what it started. So playing from the middle, scrubbing and playing again are the same, a skip, an end and the editor's pause stop all of it, and the game's short pause holds it with the rest (`GameAudio.Hold`).
+
 ### Captions
 
 - **A shot's list** replaces the last and starts its clock at 0 (`Cinematic.SelectCaptions`, `0x80054ca0`); a shot without one leaves the last list and its clock as they were. The clock counts the drawn ticks, so it's the scene's time less 1.
@@ -86,6 +98,7 @@ It's a `TextBand` with its grow flag (`TextBand.Create`, made by `Cinematic.Capt
 - **`cast`**, by `key`: an `entity`, a place in the party (`hbht:who/companion/1`) or the `model` of a thing, with its `path`, `cues` and `holds`.
 - **`camera`**: a `path` of `position`, `aim` or `aimAt`, `fov` and `roll`, or a `move` [from Blender](#a-move-from-blender) in place of it, and its [`shakes`](#a-camera-that-shakes).
 - **`effects`**, by `key`: [what burns and bursts](#effects) in it.
+- **`silent`**: which of [what it's heard to do](#what-a-composed-shot-is-heard-to-do) by itself isn't.
 - **`weather`**: how [the weather and the wind](#weather-wind-and-lightning) change over it, by a `path` of keys, and `lightning`.
 
 Everything that happens is a key with its `tick`, on the clock captions go by (the scene's time less 1, so a shot's pictures are ticks 1 to `length` − 3), and every list is keyed by its tick, so that two mods can each patch one key of the same path. **A key says only what it changes.** What it leaves out goes on between the keys about it that do say it, so a camera turns at one pace and moves at another.
@@ -225,6 +238,24 @@ What burns, bursts and falls is played with the engine's own particles, which ar
 - **`scale`** is of everything: how large, how far and how fast.
 - **Its light** falls on the cast and on the place's actors, not on the ground or walls, as the game's lights do.
 
+### What a composed shot is heard to do
+
+A composed shot is heard by itself, as the place would be in the game, without anything being asked for. Each part is on, and `silent` turns it off: `rain`, `thunder`, `steps`, `voices`, `effects`, `place`. A cast member's own `silent` is for their steps, voice and weapon. `ShotSounds` has all of it, by the tick.
+
+- **Rain** is the game's loop, as loud as the game has it for how hard it falls (full from two thirds of the game's hardest). Past the hardest, up to three more are laid over it, each from another part of the loop. Snow and wind are silent: the game has no sound for either. So is all weather where no sky is drawn, as none falls there.
+- **Thunder** comes `thunder` ticks after its lightning, 45 where it isn't said, one of the game's four, and softer the later: half as loud after five seconds. A stroke within a second of another is a flicker of it, with none unless it says so. It's heard to its end over a cut.
+- **The cast's steps** are by the ground under each foot, and **their voices and weapons** by the audio keys of what they do, as in trek and battles (`AudioKeys`), heard from where they were. Each has two sounds at once: a third stops the first, as in the game. What's walked by an animation is heard as much as what goes by the path.
+- **Effects:** an explosion has one of the game's four, and a spell's actor the sound that spell has as it's cast, each time it begins again. Potions, flasks and emitters have none in the game, nor has a fire. Put one in by hand.
+- **Its place** has the sounds its map has there by the hour and what it supposes: those that go on, and those that come now and then, by waits of their own length on the cinematic's clock. Not the map's music, nor the few (30) that play once as the player walks up.
+
+**In a dissolve** what a shot makes itself is heard as far as it's seen, by its power, so that two as loud make one as loud. What both have, the same rain or the same place, is one sound that goes on, as it does over a cut. The first shot's comes in with it from the game.
+
+What's picked at random is by the shot's own numbers, from its ID and its cast's places, never the game's: it's the same each time. Nothing of the game's audio or weather is touched.
+
+#### Heard from the camera
+
+Trek hears from what its camera looks at, which is the player. A shot's camera may look at anything, and a move from Blender has only a point 5 in front of it, so a shot is heard from where the camera is: all of it within 5, and none from 35 off (`ShotSounds.From`, trek's reach). It's on the side it's seen on, less so within 5. A place's own sounds have their own radius for both.
+
 ### A camera that shakes
 
 `camera.shakes` is when it shakes, each with its `length`, `strength` in degrees and `speed` in swings a second (2). They're over whatever the camera does, by keys or by a move from Blender, and those that are on together add up.
@@ -246,7 +277,7 @@ What burns, bursts and falls is played with the engine's own particles, which ar
 ### What it hasn't got
 
 - A cast moved in Blender in the same file: only the camera comes back.
-- Sounds but the music: rain, thunder, fires and spells are silent. No way to go from one shot to the next but a cut and a dissolve.
+- A sound for wind, snow or a fire, which the game has none of, and a mod's own sound files. A shot's sounds have no echo for their place. No way to go from one shot to the next but a cut and a dissolve.
 - Ground beyond the 3×3 chunks round the place, so a high camera sees the edge.
 - Lamps among the map's objects don't light the cast, as in cut-scenes. What hangs from a held item doesn't swing, stars don't twinkle and there's no lens flare.
 - Sidling, and turning by an animation: what one does to the side or turns is only how they're drawn ([below](#to-the-side-and-turning)). A mod's own model on an armature isn't carried by any animation but its walk and run, as nothing else its root does is taken for going anywhere (`MovingModel`).

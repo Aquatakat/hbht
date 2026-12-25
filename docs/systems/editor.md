@@ -316,6 +316,19 @@ The keys, on the lanes: Space plays, Left and Right step a tick (ten with Shift)
 
 **What it hasn't got:** a warning in Problems for what never shows, as the player that knows is the core's and `ModNotes` is the plugins'. An animation of the mod's own that's put on a shot in its fields may not show until the mod is opened again, as `Models` is made anew only when an actor or an asset changes. Like the rest of the editor it blends in linear light, so fades and what's half seen through differ a little from the game's.
 
+### A cinematic's sounds
+
+[What an author has heard](cinematics.md#sounds) has a lane between the fades and the music, which is there once any shot has a sound, with up to three rows for those that go on at once. It's of all the shots, baked and composed.
+
+- **+ Sound** (X) lists every sound there is, and plays each as the list comes to it, unless the page's sound button is off. The game's have only numbers, so `CinematicSoundChoices` names each by the first thing that plays it: weather, explosions, steps by the ground, voices by whose and what for, weapons, spells, chests and gold, menus, places by where and when, then music. The 117 that nothing is known to play are last, by number. They're read on another thread as a session's first timeline opens (a second and a half).
+- **It goes in at the playhead,** to play once, or to the shot's end where the game plays it over and over.
+- **A bar** is as high as it's loud, and slopes where it comes in and dies away. A broken end is one that plays once. It's dragged like a caption, over a cut into the next shot's list, where it's no longer on anyone unless that's the same composed shot. Either end has it go on for longer or shorter. Red is never heard.
+- **With one chosen:** Up and Down are its loudness, 1 plays it once, 2 to the shot's end, 3 has it come in and die away, Y or a double-click picks another, B has it come from the middle of the view and H from someone. `,` and `.` nudge it, `[` and `]` go to those beside it, Ctrl+D copies it to the playhead, Delete takes it out.
+- **Shift+X** has what a composed shot is heard to do by itself, each to be silent or heard. One of the cast's own is in their menu.
+- **Someone who's called something else** keeps their sounds, in every cinematic that plays the shot. Taken out, those are heard everywhere the same. A key changed in the fields isn't followed into the cinematic, and Problems says so.
+
+`CinematicEdits` has the edits and `TimelineView.Sounds.cs` the page's part. Playing hears all of it with the music, by the game's own `CinematicSoundMixer`, and begins again from the playhead where the picture was held up.
+
 ### A composed shot's camera
 
 The lanes have one more for the camera once any of the cinematic's shots is composed. It has the keys of the composed shot that's chosen, or else of the one at the playhead. A diamond is come to gently, along a curve; an arrow steadily, along a straight line; and a square is a cut, with a broken line before it, as the camera stays as it was till then. The four marks under each are what it says of place, aim, lens and lean. In red, and said why when it's chosen, is a key past the shot's end, and one that's passed over as it's aimed at someone who isn't there with the editor's own party. The way the camera goes is drawn without the second, as the game goes.

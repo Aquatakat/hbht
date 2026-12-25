@@ -366,7 +366,7 @@ In the file it's this:
   A move with more in it than keys give can be [made in Blender](#a-camera-moved-in-blender).
 - **A tick before 0** is before the shot starts, for someone who's walking already in its first picture.
 
-The shot plays the same each time, and nothing in the game changes but the cinematic's `done` flag. `mod check` says what's wrong with one, such as a key past its end. There are no sounds in one yet but the music: rain, thunder and fires are silent. [Cinematics](systems/cinematics.md#composed-shots) has the whole of it.
+The shot plays the same each time, and nothing in the game changes but the cinematic's `done` flag. `mod check` says what's wrong with one, such as a key past its end. [What's heard in it](#sounds-in-a-cinematic) is its place, its cast and its weather, and what you put in. [Cinematics](systems/cinematics.md#composed-shots) has the whole of it.
 
 ### Fire, weather and lightning
 
@@ -409,6 +409,24 @@ In the file they're beside the shot's `cast` and `camera`:
 ```
 
 It gives off one particle every `interval` ticks for `lifetime`, or `burst` of them at once. Each leaves along `direction`, with a `speed` of 1 going about a third of a unit in a second, and lives for `particleLifetime`, over which `Fade` has it go to `fadeColor` and `Scales` to `endScale`. `acceleration`, times `accelerationScale`, is added to its speed each tick, which is how sparks fall. Its picture is a `texture`, the game's or [your own](#pictures). + Effect lists it under your mods' own. All of a record's emitters start at once, where the effect is; an emitter's `delay` has it wait.
+
+### Sounds in a cinematic
+
+**A shot you compose is heard by itself**: rain as hard as it falls, thunder after lightning, footsteps by the ground, voices and weapons as people are struck or swing, explosions and spells, and what the place sounds like. In the editor Shift+X turns any of them off, and in the record it's `"silent": { "place": true }`, with `rain`, `thunder`, `steps`, `voices`, `effects` and `place`. `"silent": true` on one of the cast is for theirs. Lightning's thunder comes three quarters of a second after it: `{ "tick": 330, "thunder": 180 }` has it three seconds off, and softer.
+
+**Any other sound** goes in with **+ Sound**, or X, at the playhead. The list says what each is, by what plays it in the game, and plays it as you come to it. It works in the game's own shots too. In the record it's in the cinematic's shot, beside `captions`:
+
+```jsonc
+{ "shot": "gate:shot/farewell", "length": 420, "sounds": [
+  // Once, for as long as it lasts.
+  { "sound": "aidyn:sequence/0x0729", "start": 90, "on": "brenna" },
+  // Over and over for five seconds, at half its loudness, coming in and dying away.
+  { "sound": "aidyn:sequence/0x0575", "start": 0, "length": 300, "volume": 0.5, "fadeIn": 60, "fadeOut": 90 } ] }
+```
+
+- **`on`** someone of the cast, or at a `position`, it's heard from the camera: softer further off, and on the side it's seen on. With neither it's everywhere the same.
+- **It goes on over a cut** till its length is up. Take that off, and it plays once.
+- **The game has no sound** for wind, snow or a fire, so those are quiet unless you put something in. Sound files of your own can't be used yet.
 
 ### A camera moved in Blender
 
