@@ -10,6 +10,8 @@
     <EmbeddedResource Include="Models\*.glb" LogicalName="%(Filename)" />
     <!-- What Blender had the camera of Models/make_camera.py's be. -->
     <EmbeddedResource Include="Models\*.json" LogicalName="%(Filename)%(Extension)" />
+    <!-- Tones, of Sounds/make.sh. -->
+    <EmbeddedResource Include="Sounds\*.ogg" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

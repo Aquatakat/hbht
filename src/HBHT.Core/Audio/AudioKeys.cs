@@ -230,12 +230,12 @@ public sealed class AudioKeys(ISoundOutput audio, Func<RecordId, FootstepsRecord
 
     /// <summary>
     /// Plays a sound that something someone does makes, the port's own (docs/systems/wanderers.md#errands): from where they are, as loud and as far to the side as their voice would be, for the five seconds
-    /// a script's lasts.
+    /// a script's lasts, or a mod's file to its end.
     /// </summary>
     public void Sound(BodyAudio body, RecordId sequence, Vector3 position)
     {
         var (volume, pan) = VolumeAndPan(position, Eye, Aim);
-        Play(body, sequence, volume, pan, ErrandMs);
+        Play(body, sequence, volume, pan, Output is GameAudio game && game.IsRecording(sequence) ? -1 : ErrandMs);
     }
 
     private const int ErrandMs = 5000;
