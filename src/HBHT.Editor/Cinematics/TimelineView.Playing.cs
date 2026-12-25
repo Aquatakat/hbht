@@ -2,6 +2,7 @@ using HBHT.Core;
 using HBHT.Core.Audio;
 using HBHT.Core.Cinematics;
 using HBHT.Plugins;
+using HBHT.Plugins.Editing;
 using HBHT.Plugins.Records;
 using Godot;
 
@@ -332,36 +333,86 @@ public sealed partial class TimelineView
     /// <summary>What's sounding, for a script to tell.</summary>
     internal RecordId? Sounds => _sounds?.Sequence;
 
+    private CinematicSoundMixer? _mixer;
+    private (CinematicTimeline Of, PluginSet Plugins, CinematicSounds Sounds)? _heard;
+
     /// <summary>Has what sounds be what the game would play on the playhead's tick, starting it as far in as it would be. What's sounding already goes on.</summary>
     private void Hear()
     {
-        if (!_isPlaying || !_isHeard || _timeline?.MusicAt(_tick) is not { Sequence: { } sequence, Ticks: var ticks })
+        if (!_isPlaying || !_isHeard || _timeline is not { } timeline)
         {
             Hush();
             return;
         }
-        var now = (sequence, _tick - ticks);
-        if (_sounds == now && _ahead <= Loose)
+        // What has gone on while the picture waited is begun again from where that is.
+        if (_ahead > Loose)
+            Hush();
+        HearSounds(timeline);
+        if (timeline.MusicAt(_tick) is not { Sequence: { } sequence, Ticks: var ticks })
+        {
+            HushMusic();
             return;
-        Hush();
+        }
+        var now = (sequence, _tick - ticks);
+        if (_sounds == now)
+            return;
+        HushMusic();
+        MakeAudio();
+        // As loud as the game has it (CinematicLayer).
+        _music = _audio!.StartMidway(sequence, Math.Max(GameAudio.Volume(_audio.SoundVolume), GameAudio.Volume(_audio.MusicVolume)), 0x80, ticks);
+        _sounds = now;
+    }
+
+    /// <summary>What's heard beside the music.</summary>
+    private void HearSounds(CinematicTimeline timeline)
+    {
+        if (!CinematicSounds.HasAny(timeline.Cinematic))
+        {
+            _mixer?.Stop();
+            return;
+        }
+        MakeAudio();
+        var plugins = _tab.State.Plugins;
+        if (_heard is not { } heard || heard.Of != timeline || heard.Plugins != plugins)
+            _heard = heard = (timeline, plugins, new CinematicSounds(plugins, timeline, LengthOf));
+        _mixer!.Hear(_tick, heard.Sounds.At(_tick, shot => timeline.Cinematic.Shots[shot].Shot is { } its ? _screen!.PlayOf(its) : null));
+    }
+
+    private void MakeAudio()
+    {
         if (_audio is null || _audioOf != _tab.State.Plugins)
         {
             Silence();
             _audioOf = _tab.State.Plugins;
             _audio = new GameAudio(new SoundBank(_audioOf), AudioOutput.MixRate);
+            _mixer = new CinematicSoundMixer(_audio);
         }
         if (_output is null)
             AddChild(_output = new AudioOutput(_audio));
-        // As loud as the game has it (CinematicLayer).
-        _music = _audio.StartMidway(sequence, Math.Max(GameAudio.Volume(_audio.SoundVolume), GameAudio.Volume(_audio.MusicVolume)), 0x80, ticks);
-        _sounds = now;
+    }
+
+    // How long the plugins' sounds are, by the plugins as they were when that was asked first: an edit of the timeline's changes no sound.
+    private (ModSession Of, Func<RecordId, int?> Lengths)? _lengths;
+
+    private int? LengthOf(RecordId sound)
+    {
+        if (_lengths is not { } known || known.Of != _of!.Session)
+            _lengths = known = (_of!.Session, CinematicSounds.LengthsOf(new SoundBank(_tab.State.Plugins)));
+        return known.Lengths(sound);
+    }
+
+    private void HushMusic()
+    {
+        if (_sounds is not null)
+            _audio?.Stop(_music);
+        _sounds = null;
     }
 
     private void Hush()
     {
-        if (_sounds is not null)
-            _audio?.Stop(_music);
-        (_sounds, _ahead) = (null, 0);
+        HushMusic();
+        _mixer?.Stop();
+        _ahead = 0;
     }
 
     /// <summary>Stops the sound and what plays it, which is only there while the cinematic's played.</summary>

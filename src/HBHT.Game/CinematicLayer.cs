@@ -9,14 +9,19 @@ using Godot;
 namespace HBHT.Game;
 
 /// <summary>
-/// A cinematic over everything (game mode 0xE): its picture (<see cref="CinematicScreen"/>), and the music the player says (<see cref="CinematicPlayer.Music"/>). The session steps it a tick at a time and carries out
+/// A cinematic over everything (game mode 0xE): its picture (<see cref="CinematicScreen"/>), the music the player says (<see cref="CinematicPlayer.Music"/>), and what else is heard in it (<see cref="CinematicSounds"/>). The session steps it a tick at a time and carries out
 /// its end (<see cref="Core.GameSession.Cinematic"/>); this draws what each tick left (<see cref="Draw"/>).
 /// </summary>
 public partial class CinematicLayer : CanvasLayer
 {
     private readonly CinematicScreen _picture;
     private readonly GameAudio? _audio;
+    private readonly CinematicSoundMixer? _mixer;
     private SoundHandle _music;
+    // What's heard beside the music, by the tick, or null for one of the game's own, which have nothing.
+    private CinematicSounds? _sounds;
+    private CinematicTimeline? _clock;
+    private int _tick;
     private CinematicRecord? _playing;
     private SaveGame? _game;
 
@@ -26,6 +31,7 @@ public partial class CinematicLayer : CanvasLayer
         Layer = PauseMenuView.MenuLayer + 1;
         Visible = false;
         _audio = audio;
+        _mixer = audio is null ? null : new CinematicSoundMixer(audio);
         _picture = new CinematicScreen(() => plugins, models, () => _game ?? throw new InvalidOperationException("No cinematic is playing."));
         _picture.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_picture);
@@ -47,6 +53,12 @@ public partial class CinematicLayer : CanvasLayer
     public void Play(CinematicRecord cinematic, GameState game, Core.Sky.SkyPlacement placement, float density)
     {
         (_playing, _game) = (cinematic, HasComposed(cinematic) ? game.Save() : null);
+        (_sounds, _clock, _tick) = (null, null, -1);
+        if (_audio is not null && CinematicSounds.HasAny(cinematic))
+        {
+            _clock = new CinematicTimeline(cinematic, "");
+            _sounds = new CinematicSounds(game.Plugins, _clock, CinematicSounds.LengthsOf(_audio.Bank));
+        }
         (_picture.Shots.Placement, _picture.Shots.RainDensity) = (placement, density);
         _picture.MakeReady(cinematic, -1);
         _picture.Aspect = cinematic.Aspect;
@@ -68,6 +80,7 @@ public partial class CinematicLayer : CanvasLayer
         if (CinematicMusic.At(player.Cinematic, player.ShotIndex, player.Time) is { Sequence: { } music, Ticks: var ticks })
             StartMusic(music, ticks);
         _picture.Pose(player.Time, player.Caption, player.Fade, player.Leaving, player.GameSeen);
+        Hear(player);
     }
 
     private static CinematicShot? LeavingOf(CinematicPlayer player) => player.Leaving is { } leaving ? player.Cinematic.Shots[leaving.Shot] : null;
@@ -86,16 +99,33 @@ public partial class CinematicLayer : CanvasLayer
             StopMusic();
         if (player.Drew)
             _picture.Pose(player.Time, player.Caption, player.Fade, player.Leaving, player.GameSeen);
+        Hear(player);
         if (_playing is { } cinematic && player.Shot is not null)
             _picture.MakeReady(cinematic, player.ShotIndex);
+    }
+
+    /// <summary>What's heard on the tick that's shown, beside the music: nothing once it's been skipped.</summary>
+    private void Hear(CinematicPlayer player)
+    {
+        if (_sounds is not { } sounds || _clock is not { } clock)
+            return;
+        if (player.Skipped || player.ShotIndex < 0)
+        {
+            _mixer!.Stop();
+            return;
+        }
+        // A tick that draws nothing is the one after the last that did.
+        _tick = player.Drew || player.Shot is not null ? clock.Shots[player.ShotIndex].First + player.Time - 2 : _tick + 1;
+        _mixer!.Hear(_tick, sounds.At(_tick, shot => player.Cinematic.Shots[shot].Shot is { } its ? _picture.PlayOf(its) : null));
     }
 
     /// <summary>The cinematic has ended: its music stops, its picture goes and the layer hides.</summary>
     public void End()
     {
         StopMusic();
+        _mixer?.Stop();
         _picture.Show(null);
-        (_playing, _game) = (null, null);
+        (_playing, _game, _sounds, _clock) = (null, null, null, null);
         Visible = false;
     }
 

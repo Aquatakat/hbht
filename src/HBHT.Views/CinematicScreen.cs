@@ -119,6 +119,10 @@ public partial class CinematicScreen : Control
     /// <summary>The composed shot that the one that's on is dissolving in from, or null for a baked one or none.</summary>
     public ComposedView? ComposedLeaving => _leaving?.Composed;
 
+    /// <summary>A composed shot as it's played, one that's hidden among them, or null for one that isn't made or has been let go of.</summary>
+    public ShotPlay? PlayOf(RecordId shot) =>
+        new[] { _on, _leaving }.FirstOrDefault(o => o is { IsStale: false, Composed: not null } && o.Shot.Shot == shot)?.Composed!.Play ?? _ready.Find(r => r.Of == shot).View?.Play;
+
     /// <summary>
     /// The game's picture as it was, over the whole of this, which the cinematic's first shot may dissolve in from, or null for none, and then it does from black. It's let go of once it isn't seen any more.
     /// </summary>

@@ -79,7 +79,7 @@ public sealed partial class TimelineView : VBoxContainer
         snap.Toggled += on => _canvas.Snaps = on;
         _snap = snap;
         _bar.AddChild(snap);
-        var sound = new Button { Icon = Icons.Sound, ToggleMode = true, ButtonPressed = true, TooltipText = "Hear its music as it's played", FocusMode = FocusModeEnum.None };
+        var sound = new Button { Icon = Icons.Sound, ToggleMode = true, ButtonPressed = true, TooltipText = "Hear its music and its sounds as it's played", FocusMode = FocusModeEnum.None };
         sound.Toggled += on =>
         {
             _isHeard = on;

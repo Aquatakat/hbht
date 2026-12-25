@@ -17,7 +17,7 @@ internal static class ShotRules
 
     public static IEnumerable<(string Path, string Message)> Problems(object? record, PluginSet set) => record switch
     {
-        CinematicRecord cinematic => cinematic.Shots.SelectMany(Of).Concat(DissolveProblems(cinematic.Shots)),
+        CinematicRecord cinematic => cinematic.Shots.SelectMany(Of).Concat(DissolveProblems(cinematic.Shots)).Concat(cinematic.Shots.SelectMany((s, i) => SoundProblems(s, i, set))),
         ShotRecord shot => PlaceProblems(shot.Place).Concat(SupposedProblems(shot)).Concat(shot.Cast.SelectMany(m => MemberProblems(m, set))).Concat(CameraProblems(shot)).Concat(ShakeProblems(shot)).Concat(shot.Effects?.SelectMany(e => EffectProblems(e, shot, set)) ?? []).Concat(WeatherProblems(shot, set)).Concat(PastTheEnd(shot, set)),
         _ => [],
     };
@@ -61,6 +61,42 @@ internal static class ShotRules
                 : plays[i - 1] == 0 ? $"the shot before it has only {before} pictures, and is to be seen first"
                 : $"the shot before it has only {plays[i]} of its {before} pictures left once it has dissolved in itself";
             yield return (at, string.Create(CultureInfo.InvariantCulture, $"It's to dissolve in over {wants} ticks, and {why}, so it's {(plays[i] == 0 ? "a cut" : $"played over {plays[i]}")}. Make the dissolve shorter, or that shot longer."));
+        }
+    }
+
+    private static IEnumerable<(string, string)> SoundProblems(CinematicShot shot, int i, PluginSet set)
+    {
+        var its = shot.Shot is { } id ? set.TryGet<ShotRecord>(id) : null;
+        foreach (var (sound, n) in (shot.Sounds ?? []).Select((s, n) => (s, n)))
+        {
+            var at = $"shots[{i}].sounds[{n}]";
+            if (sound.Start < 0)
+                yield return ($"{at}.start", "A sound begins with its shot at the soonest. For one that's heard before the cut, give it to the shot before.");
+            else if (sound.Start > shot.Pictures())
+                yield return ($"{at}.start", string.Create(CultureInfo.InvariantCulture, $"It's never heard: it's to begin at tick {sound.Start}, and the shot's last picture is at {shot.Pictures()}."));
+            if (sound.Length < 1)
+                yield return ($"{at}.length", "A sound goes on for a tick at the least. Left out, it plays once, for as long as it lasts.");
+            if (sound.Volume is { } volume && volume is not (>= 0 and <= 1))
+                yield return ($"{at}.volume", "It's a share, from 0 for silence to 1 for as loud as the game's own sounds are.");
+            if (sound.FadeIn < 0)
+                yield return ($"{at}.fadeIn", "It comes in over so many ticks, or none.");
+            if (sound.FadeOut < 0)
+                yield return ($"{at}.fadeOut", "It dies away over so many ticks, or none.");
+            if (sound.Length is { } length && length >= 1 && (long)Math.Max(0, sound.FadeIn) + Math.Max(0, sound.FadeOut) > length)
+                yield return (at, string.Create(CultureInfo.InvariantCulture, $"It's never as loud as it's to be: it comes in and dies away over {(long)Math.Max(0, sound.FadeIn) + Math.Max(0, sound.FadeOut)} ticks, and goes on for {length}."));
+            if (shot.Shot is null)
+            {
+                foreach (var (field, isSaid) in new[] { ("on", sound.On is not null), ("position", sound.Position is not null) })
+                {
+                    if (isSaid)
+                        yield return ($"{at}.{field}", "Only a shot you compose has a place for a sound to come from. In one of the game's it's heard everywhere the same.");
+                }
+                continue;
+            }
+            if (sound.On is { } who && its is not null && its.Cast.All(m => m.Key != who))
+                yield return ($"{at}.on", NoOneCalled(who, its));
+            if (sound.Position is { } p && !IsFinite(p))
+                yield return ($"{at}.position", "A position is three ordinary numbers.");
         }
     }
 
@@ -271,6 +307,11 @@ internal static class ShotRules
         // Where the terrain has none, nothing of the weather is drawn in the game either.
         if (set.TryGet<ChunkRecord>(shot.Place.Chunk.Value) is { Terrain: var terrain } && set.TryGet<TerrainRecord>(terrain) is { SkyDrawn: false })
             yield return ("weather", $"{shot.Place.Chunk} has no sky over it, so nothing falls there, no wind's seen and no lightning strikes: it's inside or under ground.");
+        foreach (var stroke in weather.Lightning ?? [])
+        {
+            if (stroke.Thunder < 0)
+                yield return ($"weather.lightning[{stroke.Tick}].thunder", "Thunder comes with its lightning or after it, by so many ticks. Leave it out for thunder that's near.");
+        }
         foreach (var key in weather.Path)
         {
             var at = $"weather.path[{key.Tick}]";

@@ -140,6 +140,9 @@ public sealed class ShotStage
         return floors.Count == 0 ? null : floors.MinBy(f => MathF.Abs(f.Height - at.Y))!.Height;
     }
 
+    /// <summary>What the ground is made of nearest a height at a place, by its number, as steps on it are heard, or 0 where there's none.</summary>
+    public int SurfaceAt(Vector3 at) => Zone is null || MapGround.FloorsAt(Zone.World, at) is not { Count: > 0 } floors ? 0 : floors.MinBy(f => MathF.Abs(f.Height - at.Y))!.Surface ?? 0;
+
     /// <summary>How far off the first thing is that a line meets, on the ground or whatever else there is, or null for nothing.</summary>
     public float? HitFrom(Vector3 eye, Vector3 way) =>
         Zone is not null && SpherePhysics.SweepNearest(Zone.World, eye, eye + Vector3.Normalize(way) * Far, 0.02f, false, -1, out var at, out _) ? Vector3.Distance(eye, at) : null;

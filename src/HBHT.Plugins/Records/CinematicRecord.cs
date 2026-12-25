@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace HBHT.Plugins.Records;
 
 /// <summary>
@@ -43,6 +45,7 @@ public sealed record CinematicRecord(RecordId Id, string? Name, IReadOnlyList<Ci
 /// How many ticks it dissolves in over from the shot before it, which goes on through its own last ticks meanwhile, so that this one starts as much sooner and the cinematic is as much shorter. The first shot dissolves in from
 /// the game as it was. Left out, it's a cut. The port's own: the original's shots all cut.
 /// </param>
+/// <param name="Sounds">What's heard beside the music, of a baked shot or a composed one, over what a composed one is heard to do by itself. The port's own: the original's have none.</param>
 public sealed record CinematicShot(
     [property: RefersTo(RecordTypes.Scene)] RecordId? Scene,
     [property: RefersTo(RecordTypes.Animation)] RecordId? Animation,
@@ -54,7 +57,8 @@ public sealed record CinematicShot(
     IReadOnlyList<CinematicFade> Fades,
     bool MusicGoesOn = false,
     [property: RefersTo(RecordTypes.Shot)] RecordId? Shot = null,
-    int Dissolve = 0)
+    int Dissolve = 0,
+    IReadOnlyList<CinematicSound>? Sounds = null)
 {
     /// <summary>How many pictures it draws: its scene's times 2 to its length less 2, as the original's do.</summary>
     public int Pictures() => (int)Math.Clamp((long)Length - 3, 0, int.MaxValue);
@@ -83,6 +87,27 @@ public sealed record CinematicShot(
 /// The original's captions say "Alaron" and "ALARON" there, which it replaces as it plays them (<c>Text.ReplaceAll</c>, <c>0x800548f0</c>).
 /// </param>
 public sealed record CinematicCaption([property: KeepZero] int Start, [property: KeepZero] int End, string Text);
+
+/// <summary>
+/// A sound that's put in a shot (docs/systems/cinematics.md#sounds). It's heard for as long as it lasts, whatever is seen by then, as a caption's read: a cut or a dissolve doesn't end it, and only the cinematic's end does.
+/// </summary>
+/// <param name="Sound">The sound: any that the game has, or a mod's own.</param>
+/// <param name="Start">The tick of the shot it begins on.</param>
+/// <param name="Length">How many ticks it goes on for. One that's over sooner by itself begins again, and one that isn't is cut short. Left out, it plays once, for as long as it lasts.</param>
+/// <param name="Volume">How loud it is, a share of the loudest there is, which is as loud as the game plays its own. Left out, it's that.</param>
+/// <param name="FadeIn">How many ticks it takes to come in.</param>
+/// <param name="FadeOut">How many ticks it dies away over, its last.</param>
+/// <param name="On">Whom or what of a composed shot's cast it comes from, by their key, wherever they go: the nearer the camera the louder, and to the side they're seen on.</param>
+/// <param name="Position">Where in a composed shot it comes from, or beside <paramref name="On"/>, how far from there, turned as they are. With neither it's heard everywhere the same.</param>
+public sealed record CinematicSound(
+    [property: RefersTo(RecordTypes.Sequence)] RecordId Sound,
+    [property: KeepZero] int Start,
+    int? Length = null,
+    float? Volume = null,
+    int FadeIn = 0,
+    int FadeOut = 0,
+    string? On = null,
+    Vector3? Position = null);
 
 /// <summary>The colour a cinematic's fade goes to. <see cref="Clear"/> fades from the colour on screen back to the picture.</summary>
 public enum CinematicFadeColor

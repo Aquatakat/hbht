@@ -65,7 +65,8 @@ public sealed partial class ShotActor
     /// <param name="ground">The ground nearest a height at a place in the map set, or null for none.</param>
     /// <param name="origin">Where the shot's coordinates start in the map set.</param>
     /// <param name="assets">Where its scene is read from, which has been already: an edit gives the records a new set, and leaves the files. The same as <paramref name="plugins"/> where it's left out.</param>
-    internal ShotActor(PluginSet plugins, ShotMember member, ScriptCast cast, Func<Vector3, float?> ground, Vector3 origin, uint seed, PluginSet? assets = null)
+    /// <param name="surface">What the ground is made of at a place, by its number, which their steps are heard by; null where nobody's to hear them.</param>
+    internal ShotActor(PluginSet plugins, ShotMember member, ScriptCast cast, Func<Vector3, float?> ground, Vector3 origin, uint seed, PluginSet? assets = null, Func<Vector3, int>? surface = null)
     {
         (_plugins, Member, _ground, _origin, Seed, _assets) = (plugins, member, ground, origin, seed, assets ?? plugins);
         if (member.Entity is { } entity)
@@ -90,6 +91,8 @@ public sealed partial class ShotActor
             if (_motion is not null && plugins.TryGet<EmittersRecord>(EmittersRecord.IdOf(record.Scene)) is { Emitters.Count: > 0 } emitters)
                 (Emitters, _motion.Starts) = (emitters, Starts);
         }
+        if (surface is not null && _motion is not null && Entity is { } heard)
+            Hear(plugins, plugins.TryGet<DbRecord>(heard)?.Sounds, surface);
         _onFoot = member is { Entity: not null, Flies: false };
         _places = [.. member.Path.Where(k => k.Position is not null).OrderBy(k => k.Tick)];
         _ways = [.. member.Path.Where(k => k.Facing is { } f && new Vector2(f.X, f.Z).LengthSquared() > 1e-12f).OrderBy(k => k.Tick)];
@@ -501,6 +504,7 @@ public sealed partial class ShotActor
         {
             (_due, _isFresh, _stopping, _stretch) = (0, true, false, 1);
             _motion!.TickMotion(0);
+            Sound(0);
             return;
         }
         Tread(walk, moved, gait);
@@ -521,10 +525,12 @@ public sealed partial class ShotActor
             motion.TickMotion(request);
             if (!motion.Entered || motion.State == motion.Machine.Actor.InitialState)
                 Enter(state, request);
+            Sound(request);
         }
         else if (motion.Frame < motion.StateLength)
         {
             motion.TickMotion(request);
+            Sound(request);
         }
         else if (cue.Mode == ShotCueMode.Repeated)
         {
@@ -533,6 +539,7 @@ public sealed partial class ShotActor
                 motion.TickMotion(request);
             else
                 Enter(state, request);
+            Sound(request);
         }
         _isDone = cue.Mode == ShotCueMode.Once && motion.Frame >= motion.StateLength;
     }
@@ -605,6 +612,8 @@ public sealed partial class ShotActor
             var (from, clock) = (motion.Root.Z, motion.Frame);
             var ends = _stopping || _isLast && motion.Frame >= motion.StateLength;
             motion.TickMotion(ends ? 0 : gait.Request);
+            if (motion.Entered || motion.Frame != clock)
+                Sound(ends ? 0 : gait.Request);
             if (ends && motion.State == actor.InitialState)
             {
                 // It has come to rest before they have.

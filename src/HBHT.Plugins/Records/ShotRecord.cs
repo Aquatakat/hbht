@@ -19,6 +19,7 @@ namespace HBHT.Plugins.Records;
 /// </param>
 /// <param name="Effects">The fires, bursts and magic that are put in it, each from a tick and for a time.</param>
 /// <param name="Weather">How its weather changes from what it has to begin with (<see cref="ShotPlace.Weather"/>), its wind, and when lightning strikes.</param>
+/// <param name="Silent">What of it isn't heard, of all that's heard by itself: its rain and thunder, its cast's steps and voices, its effects and its place.</param>
 public sealed record ShotRecord(
     RecordId Id,
     ShotPlace Place,
@@ -27,7 +28,8 @@ public sealed record ShotRecord(
     [property: RefersTo(RecordTypes.Flag)] IReadOnlyDictionary<RecordId, bool>? Supposes = null,
     string? Label = null,
     [property: KeyedList(nameof(ShotEffect.Key))] IReadOnlyList<ShotEffect>? Effects = null,
-    ShotWeatherChanges? Weather = null);
+    ShotWeatherChanges? Weather = null,
+    ShotSilence? Silent = null);
 
 /// <summary>Where a shot is: a chunk of the map with those around it, or a scene by itself.</summary>
 /// <param name="Chunk">The chunk. Every place in the shot is in its coordinates, as its map objects' are.</param>
@@ -95,7 +97,19 @@ public sealed record ShotWeatherKey(
 
 /// <summary>A stroke of lightning.</summary>
 /// <param name="Tick">The tick it strikes on. Two or three close together flicker.</param>
-public sealed record ShotLightning(int Tick);
+/// <param name="Thunder">
+/// How many ticks after it its thunder is heard: the later, the further off and the softer. Left out, it's three quarters of a second, and a stroke that follows another within a second has none of its own.
+/// </param>
+public sealed record ShotLightning(int Tick, int? Thunder = null);
+
+/// <summary>What isn't heard of a shot that would be by itself.</summary>
+/// <param name="Rain">Its rain.</param>
+/// <param name="Thunder">The thunder after its lightning.</param>
+/// <param name="Steps">The steps of its cast.</param>
+/// <param name="Voices">Its cast's voices as they do things, and their weapons as they swing them.</param>
+/// <param name="Effects">Its explosions and spells.</param>
+/// <param name="Place">What's heard of the place itself, such as the sea, a fire or birds.</param>
+public sealed record ShotSilence(bool Rain = false, bool Thunder = false, bool Steps = false, bool Voices = false, bool Effects = false, bool Place = false);
 
 /// <summary>Something that burns, bursts or glows in a shot, made of particles, as the game's spells and explosions are.</summary>
 /// <param name="Key">What the shot calls it: <c>hearth</c>.</param>
@@ -143,6 +157,7 @@ public enum ShotEffectPart
 /// <param name="Path">Where they are and which way they face, by the tick.</param>
 /// <param name="Cues">The animations they play, by the tick each starts. Between them they stand, and walk or run as their path takes them somewhere.</param>
 /// <param name="Holds">What's in their hand, by the tick they take it up.</param>
+/// <param name="Silent">Nothing they do is heard: neither their steps nor their voice nor what they hold.</param>
 public sealed record ShotMember(
     [property: JsonPropertyOrder(-1)] string Key,
     [property: KeyedList(nameof(ShotPathKey.Tick))] IReadOnlyList<ShotPathKey> Path,
@@ -151,7 +166,8 @@ public sealed record ShotMember(
     float? Scale = null,
     bool Flies = false,
     [property: KeyedList(nameof(ShotCue.Tick))] IReadOnlyList<ShotCue>? Cues = null,
-    [property: KeyedList(nameof(ShotHold.Tick))] IReadOnlyList<ShotHold>? Holds = null);
+    [property: KeyedList(nameof(ShotHold.Tick))] IReadOnlyList<ShotHold>? Holds = null,
+    bool Silent = false);
 
 /// <summary>
 /// Where someone is on a tick, or which way they face, or both: what it leaves out goes on as the keys about it have it. On foot they go from one place to the next in a straight line at a steady pace, facing the way

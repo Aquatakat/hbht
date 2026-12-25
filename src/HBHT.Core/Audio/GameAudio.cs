@@ -153,16 +153,19 @@ public sealed class GameAudio : ISoundOutput
     }
 
     /// <summary>
-    /// Starts a looped sequence as <see cref="Start"/> does, <paramref name="ticks"/> into it, as if they had played
+    /// Starts a sequence as <see cref="Start"/> does, <paramref name="ticks"/> into it, as if they had played
     /// (<see cref="AudioEngine.Advance"/>): the port's, for a cinematic started midway.
     /// </summary>
-    public SoundHandle StartMidway(RecordId sequence, byte volume, byte pan, int ticks)
+    public SoundHandle StartMidway(RecordId sequence, byte volume, byte pan, int ticks, bool loop = true)
     {
         // Under one lock, so its beginning is never heard.
         lock (_sync)
         {
-            var handle = Start(sequence, volume, pan, loop: true);
+            var handle = Start(sequence, volume, pan, loop);
             Engine.Advance(handle, ticks / 60.0);
+            // What's left of one that plays once is as much less.
+            if (_heard.TryGetValue(handle, out var heard))
+                heard.Out -= ticks * 1000.0 / 60;
             return handle;
         }
     }

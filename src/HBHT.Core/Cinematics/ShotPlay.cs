@@ -69,7 +69,7 @@ public sealed class ShotPlay
     {
     }
 
-    private static ShotActor Make(PluginSet plugins, ShotStage stage, ShotMember member, int place) => new(plugins, member, stage.Cast, stage.GroundAt, stage.Origin, SeedOf(place), stage.Plugins);
+    private static ShotActor Make(PluginSet plugins, ShotStage stage, ShotMember member, int place) => new(plugins, member, stage.Cast, stage.GroundAt, stage.Origin, SeedOf(place), stage.Plugins, stage.SurfaceAt);
 
     /// <summary>What someone's animations roll from, by their place in the cast.</summary>
     internal static uint SeedOf(int place) => (uint)(place + 1) * 104729;
@@ -93,6 +93,7 @@ public sealed class ShotPlay
 
         Air = before is not null && ShotAir.IsSame(before.Shot, shot) ? before.Air : new ShotAir(stage.Game.Weather.Rules, plugins.Singleton<NewGameRecord>().Wind, shot);
         Particles = new ShotParticles(this, plugins, before?.Particles);
+        Sounds = new ShotSounds(this, plugins);
 
         ShotTrack Track(Func<ShotCameraKey, Func<int, Vector3>?> of) =>
             new(keys.Select(k => (Key: k, Value: of(k))).Where(k => k.Value is not null).Select(k => new TrackKey(k.Key.Tick, k.Value!, k.Key.Cut, k.Key.Steady)), cuts);
@@ -110,6 +111,9 @@ public sealed class ShotPlay
 
     /// <summary>What burns, bursts and falls in it.</summary>
     public ShotParticles Particles { get; }
+
+    /// <summary>What's heard of it by itself.</summary>
+    public ShotSounds Sounds { get; }
 
     /// <summary>The move the camera goes by in place of its keys, or null where it has none.</summary>
     public CameraMove? Move { get; }

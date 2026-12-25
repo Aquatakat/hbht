@@ -126,6 +126,16 @@ public sealed class ShotBurst : ShotRun, IParticleAnchor
     /// <summary>Whether it's over by itself sooner than it's to be, and so begins again.</summary>
     private bool Repeats => _end is not null && Own > 0 && (_explosion is null || Effect.Part == ShotEffectPart.Burst);
 
+    /// <summary>The ticks that it begins on: the one it's put on, and each that it begins again on.</summary>
+    internal IEnumerable<int> Begins
+    {
+        get
+        {
+            for (var at = (long)Effect.Tick; at == Effect.Tick || Repeats && at < _end; at += Math.Max(1, Own))
+                yield return (int)at;
+        }
+    }
+
     /// <summary>The tick from which no more of it comes: what's in the air may be seen for a while yet.</summary>
     public int End => EndOf(Effect, _explosion, Own);
 
