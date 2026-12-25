@@ -1,5 +1,7 @@
 using System.Globalization;
+using HBHT.Core.Actors;
 using HBHT.Core.Combat;
+using HBHT.Core.Rng;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
@@ -12,6 +14,21 @@ namespace HBHT.Core.Cinematics;
 /// <param name="GoesToAnother">Whether some of it is at or goes to another of the cast.</param>
 /// <param name="IsHeadHigh">Whether it's made to be over someone's head, rather than at their feet.</param>
 public sealed record ShotEffectChoice(RecordId Effect, ShotEffectPart? Part, string Name, string Kind, string Looks, bool GoesToAnother, bool IsHeadHigh);
+
+/// <summary>When effects are over, of shots that aren't being played. An actor's animation is read once.</summary>
+/// <param name="assets">What the actors' scenes are read from.</param>
+public sealed class ShotEffectTimes(PluginSet assets)
+{
+    private readonly Dictionary<RecordId, int> _own = [];
+
+    /// <summary>The tick from which no more of one comes (<see cref="ShotBurst.End"/>).</summary>
+    public int EndOf(PluginSet plugins, ShotEffect effect) => ShotBurst.EndOf(plugins, effect, actor =>
+    {
+        if (!_own.TryGetValue(actor.Id, out var own))
+            _own[actor.Id] = own = actor.StateFor(Battle.CastRequest) is { } state && ActorMotion.AsDrawn(assets, actor, new Lcg(0)) is { } motion ? motion.Machine.Length(state) : 0;
+        return own;
+    });
+}
 
 /// <summary>What there is to put in a composed shot (docs/systems/cinematics.md#effects): the game's explosion in its parts, what its spells, potions and flasks show, and mods' own emitters.</summary>
 public static class ShotEffects

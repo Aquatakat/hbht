@@ -46,6 +46,61 @@ public sealed class ShotRuleTests : IDisposable
         Assert.True(problems.Contains((path, message)), string.Join("\n", problems));
     }
 
+    // ---- Effects, weather and lightning --------------------------------------------------------------------------------------------
+
+    private static string Burning(string more, string effect = "aidyn:explosion/0") => Shot(Member(""), more: $$""", "effects": [ { "key": "fire", "effect": "{{effect}}", {{more}} } ]""");
+
+    private static string Under(string weather, string place = "\"chunk\": \"aidyn:chunk/0/I08\"") => Shot(place: place, more: $$""", "weather": { {{weather}} }""");
+
+    [Theory]
+    [InlineData("effects[fire]", "Nothing says where fire is: it needs a position, or someone or something of the cast to be on.", "\"tick\": 1")]
+    [InlineData("effects[fire].on", "There's no one called \"bob\" in the cast, which has \"ada\".", "\"tick\": 1, \"on\": \"bob\"")]
+    [InlineData("effects[fire].toward", "There's no one called \"bob\" in the cast, which has \"ada\".", "\"tick\": 1, \"on\": \"ada\", \"toward\": \"bob\"")]
+    [InlineData("effects[fire].tick", "An effect begins no longer than a minute, 3600 ticks, before the shot.", "\"tick\": -4000, \"on\": \"ada\"")]
+    [InlineData("effects[fire].length", "An effect goes on for a tick at the least. Left out, it plays once.", "\"tick\": 1, \"length\": 0, \"on\": \"ada\"")]
+    [InlineData("effects[fire]", "It's over at tick -21, before the shot's first picture, so nothing of it is seen but what's still in the air.", "\"tick\": -50, \"length\": 30, \"on\": \"ada\"")]
+    [InlineData("effects[fire].scale", "Its scale is above 0: 1 is its own size.", "\"tick\": 1, \"scale\": 0, \"on\": \"ada\"")]
+    [InlineData("effects[fire].tick", "It's at tick 120, and the shot is over at 100.", "\"tick\": 120, \"on\": \"ada\"")]
+    public void AnEffectThatsWrongIsSaid(string path, string message, string more) => Says(path, message, Burning(more));
+
+    [Fact]
+    public void AnEffectsActorPlaysSomething()
+    {
+        Says("effects[fire].effect", "aidyn:actor/0x0010 plays nothing: an effect's actor has an animation for aidyn:request/5, as a spell's has.", Burning("\"tick\": 1, \"on\": \"ada\"", "aidyn:actor/0x0010"));
+        Says("effects[fire].part", "Only an explosion has parts.", Burning("\"tick\": 1, \"on\": \"ada\", \"part\": \"Fire\"", "aidyn:actor/0x0010"));
+        Assert.DoesNotContain(Problems(Load(Burning("\"tick\": 1, \"on\": \"ada\", \"part\": \"Fire\", \"length\": 60, \"scale\": 2"))), p => p.Path.StartsWith("effects", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("weather.path[5]", "It says nothing of the weather.", "\"path\": [ { \"tick\": 5 } ]")]
+    [InlineData("weather.path[5].wind", "It's a share, from 0 for none to 1 for the most there is.", "\"path\": [ { \"tick\": 5, \"wind\": 1.5 } ]")]
+    [InlineData("weather.path[5].hard", "How hard it falls is from 0 for nothing to 4: 1 is the game's hardest.", "\"path\": [ { \"tick\": 5, \"weather\": \"Rain\", \"hard\": 5 } ]")]
+    [InlineData("weather.path[5].hard", "Nothing falls there for it to be how hard: its weather is neither rain nor snow.", "\"path\": [ { \"tick\": 1, \"weather\": \"Rain\" }, { \"tick\": 3, \"weather\": \"Clear\" }, { \"tick\": 5, \"hard\": 1 } ]")]
+    [InlineData("weather.path[5].windToward", "It has to point somewhere across the ground, as [0, 0, 1] does.", "\"path\": [ { \"tick\": 5, \"windToward\": [0, 1, 0] } ]")]
+    [InlineData("weather.path[150]", "It's at tick 150, and the shot is over at 100.", "\"path\": [ { \"tick\": 150, \"weather\": \"Rain\" } ]")]
+    [InlineData("weather.lightning[150]", "It's at tick 150, and the shot is over at 100.", "\"lightning\": [ { \"tick\": 150 } ]")]
+    public void WeatherThatsWrongIsSaid(string path, string message, string weather) => Says(path, message, Under(weather));
+
+    [Fact]
+    public void ASceneByItselfHasNoWeather() =>
+        Says("weather", "A scene by itself has no sky, so no weather.", Under("\"lightning\": [ { \"tick\": 5 } ]", "\"scene\": \"aidyn:scene/0x0011\""));
+
+    [Fact]
+    public void WeatherThatsRightIsntSaid() =>
+        Assert.DoesNotContain(Problems(Load(Under("\"path\": [ { \"tick\": 1, \"weather\": \"Rain\", \"hard\": 3, \"wind\": 0.5, \"windToward\": [1, 0, 0], \"gusts\": 1 }, { \"tick\": 60, \"weather\": \"Clear\", \"cut\": true } ], \"lightning\": [ { \"tick\": 50 } ]"))), p => p.Path.StartsWith("weather", StringComparison.Ordinal));
+
+    /// <summary>One mod's change to an effect or a key of the weather's leaves another's be.</summary>
+    [Fact]
+    public void TwoModsEachChangeTheirs()
+    {
+        var set = Load(Shot(Member(""), more: """, "effects": [ { "key": "fire", "effect": "aidyn:explosion/0", "tick": 1, "on": "ada" } ], "weather": { "path": [ { "tick": 1, "weather": "Rain" } ] }"""),
+            more: [("one", """[ { "patch": "mymod:shot/walk", "effects": [ { "key": "fire", "tick": 30 } ], "weather": { "lightning": [ { "tick": 9 } ] } } ]"""),
+                ("two", """[ { "patch": "mymod:shot/walk", "effects": [ { "key": "fire", "scale": 2 }, { "key": "two:other", "effect": "aidyn:explosion/0", "tick": 4, "on": "ada" } ], "weather": { "path": [ { "tick": 1, "hard": 0.5 } ] } } ]""")]);
+        var shot = set.Get<ShotRecord>(Walk);
+        Assert.Equal([("fire", 30, 2f), ("two:other", 4, null)], shot.Effects!.Select(e => (e.Key, e.Tick, e.Scale)));
+        Assert.Equal((ShotWeather.Rain, 0.5f, 9), (shot.Weather!.Path.Single().Weather, shot.Weather.Path.Single().Hard, shot.Weather.Lightning!.Single().Tick));
+    }
+
     // ---- A move in place of keys -------------------------------------------------------------------------------------------------
 
     /// <summary>A shot whose camera goes by a move of so many ticks, beginning when its file says.</summary>

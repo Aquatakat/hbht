@@ -104,7 +104,7 @@ public sealed record ShotLightning(int Tick);
 /// </param>
 /// <param name="Tick">The tick it begins. One before 0 is under way in the shot's first picture, as a fire that has been burning is.</param>
 /// <param name="Length">
-/// How many ticks it goes on for. What's over sooner by itself begins again, until then. After it no more comes, and what's in the air burns out. Left out, it plays once, for as long as it does in the game.
+/// How many ticks it goes on for. A fire burns for all of it, and what's over sooner by itself begins again. After it no more comes, and what's in the air burns out. Left out, it plays once, for as long as it does in the game.
 /// </param>
 /// <param name="Part">Which part of an explosion it is, or all of it where that's left out.</param>
 /// <param name="Position">Where it is, or beside <paramref name="On"/>, how far from there, turned as they are.</param>

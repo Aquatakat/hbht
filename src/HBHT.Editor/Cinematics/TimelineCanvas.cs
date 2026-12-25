@@ -49,6 +49,17 @@ public sealed partial class TimelineCanvas : Control
     /// <summary>The box a caption's written in, over it while it is.</summary>
     public LineEdit Text { get; } = new() { Visible = false, KeepEditingOnTextSubmit = true };
 
+    /// <summary>The weather of the shot whose lanes are shown, or null where it's the same all through.</summary>
+    public ShotAir? Air { get; set; }
+
+    /// <summary>What an effect is called.</summary>
+    public Func<ShotEffect, string> EffectName { get; set; } = e => e.Key;
+
+    /// <summary>What there is to say of an effect, and of a key of the weather's.</summary>
+    public Func<ShotEffect, string> SaysEffect { get; set; } = _ => "";
+
+    public Func<CinematicPick, string> SaysAir { get; set; } = _ => "";
+
     /// <summary>What's chosen, or null.</summary>
     public CinematicPick? Here { get; private set; }
 
@@ -134,10 +145,11 @@ public sealed partial class TimelineCanvas : Control
     /// <summary>Shows a cinematic as it is, or as it would be with what's dragged let go.</summary>
     /// <param name="camera">The keys of the composed shot whose camera has the lane, or null for none.</param>
     /// <param name="cast">Its cast.</param>
+    /// <param name="extras">Which of the other lanes there are.</param>
     /// <param name="most">How many the largest cast of the cinematic's shots has.</param>
-    public void Show(CinematicTimeline timeline, CinematicPick? here, ShotKeys? camera = null, ShotCast? cast = null, int most = 0)
+    public void Show(CinematicTimeline timeline, CinematicPick? here, ShotKeys? camera = null, ShotCast? cast = null, int most = 0, CinematicExtras? extras = null)
     {
-        Lanes.Show(timeline, camera, cast, most);
+        Lanes.Show(timeline, camera, cast, most, extras);
         Here = here;
         OpenRow();
         Grown();
@@ -379,6 +391,8 @@ public sealed partial class TimelineCanvas : Control
             CinematicLane.Camera when Lanes.Camera is { } camera && camera.At(pick.At) is { } mark =>
                 $"The camera at {CinematicTimeline.Seconds(pick.At)}: {ShotKeys.Says(mark.Key, CastOf)}\n{SaysWay(mark)}{(camera.Why(pick.At, CastOf) is { } why ? $"\n{why}" : "")}\nDrag it to another time. A double-click goes to it.",
             CinematicLane.Shakes when Lanes.Camera?.Record.Camera.Shakes?.FirstOrDefault(s => s.Tick == pick.At) is { } shake => $"{TimelineView.SaysShake(shake)}\nDrag it to another time, or either end to have it be longer or shorter. Up and Down, with it chosen, have it be stronger or weaker.",
+            CinematicLane.Effects when Lanes.Camera?.Record.Effects?.FirstOrDefault(e => e.Key == pick.Who) is { } effect => $"{SaysEffect(effect)}\nDrag it to another time, or either end to have it go on for longer or shorter.",
+            CinematicLane.Weather => $"{SaysAir(pick)}\nDrag it to another time. A double-click goes to it.",
             CinematicLane.Cast when Lanes.Cast?.Of(pick.Who) is { } lane => $"{lane.Says(pick.Part, pick.At, CastOf(pick.Who!), NameOfAny).Text}\nDrag it to another time. A double-click goes to it.",
             CinematicLane.Captions => $"“{shot.Captions[pick.At].Text.Trim()}”\n{CinematicTimeline.Seconds(shot.Captions[pick.At].End - shot.Captions[pick.At].Start)} from {from}{wrong}",
             CinematicLane.Fades => $"{NameOf(shot.Fades[pick.At].Color)}, over {CinematicTimeline.Seconds(shot.Fades[pick.At].Length)} from {from}{wrong}",
@@ -418,13 +432,13 @@ public sealed partial class TimelineCanvas : Control
         {
             var (x, y, width, height) = Lanes.PlaceOf(bar);
             // One that never shows is joined to its shot, which may be out of sight.
-            if (bar.Fault == CinematicFault.Never && bar.Pick.Lane is not (CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Cast))
+            if (bar.Fault == CinematicFault.Never && bar.Pick.Lane is not (CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Weather or CinematicLane.Effects or CinematicLane.Cast))
             {
                 var end = Lanes.X(timeline.Shots[bar.Pick.Shot].End);
                 DrawDashedLine(new Vector2(end, y + height / 2), new Vector2(x, y + height / 2), Wrong with { A = 0.6f }, 1, 4);
                 DrawLine(new Vector2(end, y), new Vector2(end, y + height), Wrong with { A = 0.6f }, 1);
             }
-            if (x > Size.X || x + width < 0 || bar.Pick.Lane is CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Cast)
+            if (x > Size.X || x + width < 0 || bar.Pick.Lane is CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Weather or CinematicLane.Effects or CinematicLane.Cast)
                 continue;
             var at = new Rect2(x, y, width, height);
             switch (bar.Pick.Lane)
@@ -455,6 +469,8 @@ public sealed partial class TimelineCanvas : Control
             DrawMeet(new Vector2(Lanes.X(tick), Lanes.TopOf(CinematicLane.Shots) + CinematicLanes.MeetsAt));
         DrawCamera(timeline);
         DrawShakes(timeline);
+        DrawAir(timeline);
+        DrawEffects(timeline);
         DrawCast(timeline);
         foreach (var cut in Lanes.Cuts())
             DrawCut(new Vector2(Lanes.X(cut.Tick), Lanes.TopOf(CinematicLane.Music) + CinematicLanes.MusicHigh / 2), cut.GoesOn);
@@ -532,7 +548,7 @@ public sealed partial class TimelineCanvas : Control
     /// <summary>The camera's shakes: a bar for each, with how much of it there is all along, by how strong it is, and faint where the shot isn't on.</summary>
     private void DrawShakes(CinematicTimeline timeline)
     {
-        if (!Lanes.HasCamera || Lanes.Camera is not { } camera)
+        if (Lanes.HeightOf(CinematicLane.Shakes) == 0 || Lanes.Camera is not { } camera)
             return;
         var (span, top) = (timeline.Shots[camera.Shot], Lanes.TopOf(CinematicLane.Shakes));
         var (from, to) = (Lanes.X(span.First), Lanes.X(span.End));
@@ -560,6 +576,94 @@ public sealed partial class TimelineCanvas : Control
             var isHere = bar.Pick == Here;
             DrawRect(new Rect2(x, y, width, high).Grow(-0.5f), isHere ? HasFocus() ? Chosen : Chosen.Darkened(0.25f) : Edge, false, isHere ? 2 : 1);
             Write($"{shake.Strength:0.##}°", new Vector2(left + 6, middle + 4), right - left - 8, Words, 11);
+        }
+    }
+
+    private static readonly Color Rains = new(0.36f, 0.56f, 0.85f), Snows = new(0.85f, 0.9f, 1), Fogs = new(0.6f, 0.62f, 0.66f), Blows = new(0.6f, 0.95f, 0.75f), Strikes = new(1, 0.95f, 0.45f);
+
+    /// <summary>Has what's of the shots beside the one that's worked on be faint.</summary>
+    private void Shade(float from, float to, float top, float high)
+    {
+        DrawRect(new Rect2(0, top, Math.Max(0, from), high), Back with { A = 0.6f });
+        DrawRect(new Rect2(to, top, Math.Max(0, Size.X - to), high), Back with { A = 0.6f });
+    }
+
+    /// <summary>The weather all along the shot: how hard it falls, in the colour of what does, the fog behind it, a line as high as the wind is strong, its keys, and lightning.</summary>
+    private void DrawAir(CinematicTimeline timeline)
+    {
+        if (Lanes.HeightOf(CinematicLane.Weather) is not (> 0 and var high) || Lanes.Camera is not { } camera)
+            return;
+        var (span, top) = (timeline.Shots[camera.Shot], Lanes.TopOf(CinematicLane.Weather));
+        var (from, to) = (Lanes.X(span.First), Lanes.X(span.End));
+        Shade(from, to, top, high);
+        if (Air is { } air)
+        {
+            Vector2? last = null;
+            for (var x = Math.Max(0, from); x < Math.Min(to, Size.X); x += 3)
+            {
+                var now = air.At(Math.Clamp(Lanes.TickAt(x) - span.First + 1, 1, Math.Max(1, camera.Last)));
+                var wide = Math.Min(3, Math.Min(to, Size.X) - x);
+                DrawRect(new Rect2(x, top, wide, high), Fogs with { A = now.Fog * 0.45f });
+                if (now.Hard > 0)
+                {
+                    // As hard as the game's hardest is half-way up.
+                    var falls = Math.Max(2, high * (now.Hard <= 1 ? now.Hard / 2 : 0.5f + (now.Hard - 1) / (ShotWeatherKey.Hardest - 1) / 2));
+                    DrawRect(new Rect2(x, top + high - falls, wide, falls), (now.Falls == Core.Calendar.Precipitation.Snow ? Snows : Rains) with { A = 0.6f });
+                }
+                if (!air.IsWindy)
+                    continue;
+                var at = new Vector2(x, top + high - 2 - (high - 4) * Math.Min(1, air.StrengthAt(Lanes.TickAt(x) - span.First + 1)));
+                if (last is { } was)
+                    DrawLine(was, at, Blows with { A = 0.8f }, 1.5f);
+                last = at;
+            }
+        }
+        foreach (var bar in Lanes.Bars.Where(b => b.Pick.Lane == CinematicLane.Weather).OrderBy(b => b.Pick == Here))
+        {
+            var at = new Vector2(Lanes.KeyX(bar.First), top + high / 2);
+            if (at.X < -20 || at.X > Size.X + 20)
+                continue;
+            var isHere = bar.Pick == Here;
+            var colour = bar.Fault == CinematicFault.Never ? Wrong : isHere ? Chosen : bar.Pick.IsLightning ? Strikes : Words;
+            if (bar.Pick.IsLightning)
+            {
+                Vector2[] bolt = [at + new Vector2(3, -8), at + new Vector2(-4, 1), at + new Vector2(3, 0), at + new Vector2(-3, 8)];
+                DrawPolyline(bolt, isHere ? Colors.White : Back, 5, true);
+                DrawPolyline(bolt, colour, 2.5f, true);
+                continue;
+            }
+            var way = camera.Record.Weather?.Path.FirstOrDefault(k => k.Tick == bar.Pick.At)?.Cut == true ? ShotKeyWay.Cut : ShotKeyWay.Eased;
+            DrawColoredPolygon(KeyShape(at, way, isHere ? 8 : 6.5f), isHere ? Colors.White : Back);
+            DrawColoredPolygon(KeyShape(at, way, 5), colour);
+        }
+    }
+
+    /// <summary>What burns and bursts: a bar for each with its name, faint where the shot isn't on.</summary>
+    private void DrawEffects(CinematicTimeline timeline)
+    {
+        if (Lanes.HeightOf(CinematicLane.Effects) is not (> 0 and var all) || Lanes.Camera is not { } camera)
+            return;
+        var (span, top) = (timeline.Shots[camera.Shot], Lanes.TopOf(CinematicLane.Effects));
+        var (from, to) = (Lanes.X(span.First), Lanes.X(span.End));
+        Shade(from, to, top, all);
+        foreach (var bar in Lanes.Bars.Where(b => b.Pick.Lane == CinematicLane.Effects).OrderBy(b => b.Pick == Here))
+        {
+            var (x, y, width, high) = Lanes.PlaceOf(bar);
+            if (x > Size.X || x + width < 0 || camera.Record.Effects?.FirstOrDefault(e => e.Key == bar.Pick.Who) is not { } effect)
+                continue;
+            var isMissing = effect.On is { } on && Lanes.Cast?.Of(on) is not { IsThere: true };
+            var colour = bar.Fault == CinematicFault.Never ? Wrong.Darkened(0.35f) : ShotOutside.EffectColour.Darkened(0.45f);
+            var (began, seen) = (Math.Clamp(from, x, x + width), Math.Clamp(to, x, x + width));
+            DrawRect(new Rect2(x, y, width, high), colour with { A = 0.35f });
+            DrawRect(new Rect2(began, y, Math.Max(0, seen - began), high), colour with { A = isMissing ? 0.45f : 1 });
+            DrawRect(new Rect2(x, y, 3, high), ShotOutside.EffectColour);
+            // One that plays once has no end to it but its own.
+            if (effect.Length is null)
+                DrawDashedLine(new Vector2(x + width - 1, y), new Vector2(x + width - 1, y + high), Back, 2, 3);
+            var isHere = bar.Pick == Here;
+            DrawRect(new Rect2(x, y, width, high).Grow(-0.5f), isHere ? HasFocus() ? Chosen : Chosen.Darkened(0.25f) : Edge, false, isHere ? 2 : 1);
+            var left = Math.Max(x, 0) + 7;
+            Write(EffectName(effect), new Vector2(left, y + 13), Math.Min(x + width, Size.X) - left - 3, Words, 11);
         }
     }
 

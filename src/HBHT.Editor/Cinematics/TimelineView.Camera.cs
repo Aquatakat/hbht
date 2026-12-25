@@ -138,6 +138,10 @@ public sealed partial class TimelineView
             return record.Camera.Move is not null;
         if (pick.Lane == CinematicLane.Shakes)
             return record.Camera.Shakes?.Any(s => s.Tick == pick.At) == true;
+        if (pick.Lane == CinematicLane.Effects)
+            return record.Effects?.Any(e => e.Key == pick.Who) == true;
+        if (pick.Lane == CinematicLane.Weather)
+            return pick.IsLightning ? record.Weather?.Lightning?.Any(l => l.Tick == pick.At) == true : record.Weather?.Path.Any(k => k.Tick == pick.At) == true;
         if (pick.Lane == CinematicLane.Camera)
             return record.Camera.Move is null && record.Camera.Path.Any(k => k.Tick == pick.At);
         return record.Cast.FirstOrDefault(m => m.Key == pick.Who) is { } member && pick.Part switch
@@ -151,12 +155,13 @@ public sealed partial class TimelineView
 
     /// <summary>Which of the shots the camera's and the cast's lanes are of: the composed one that's chosen, or else the one at the playhead.</summary>
     private int ShotOfLanes(CinematicTimeline timeline, CinematicPick? here) =>
-        here is { Lane: CinematicLane.Shots or CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Cast } chosen && ComposedAt(chosen.Shot) is not null ? chosen.Shot : timeline.ShotAt(_tick);
+        here is { Lane: CinematicLane.Shots or CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Weather or CinematicLane.Effects or CinematicLane.Cast } chosen && ComposedAt(chosen.Shot) is not null ? chosen.Shot : timeline.ShotAt(_tick);
 
     private void ShowLanes(CinematicTimeline timeline, CinematicPick? here)
     {
         var keys = KeysFor(timeline, here);
-        _canvas.Show(timeline, here, keys, CastFor(keys), MostOf(timeline));
+        _canvas.Show(timeline, here, keys, CastFor(keys), MostOf(timeline), ExtrasOf(timeline));
+        _canvas.Air = AirOf(keys);
         ShowNames();
         KeepInSight();
     }
@@ -234,6 +239,7 @@ public sealed partial class TimelineView
     {
         var isHere = Here is { } here && here.Shot == _now?.Shot;
         _pane.Outside.Picked = isHere && Here is { Lane: CinematicLane.Camera, IsMove: false } key ? key.At : null;
+        _pane.Outside.PickedEffect = isHere && Here is { Lane: CinematicLane.Effects, Who: { } effect } ? effect : null;
         _pane.Outside.Choose(isHere ? Chosen : [], isHere && Here is { Lane: CinematicLane.Cast, Who: { } who } && MarkOf(who) is { } mark ? (who, mark) : null);
     }
 

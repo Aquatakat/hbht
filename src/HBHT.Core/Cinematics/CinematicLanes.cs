@@ -1,3 +1,5 @@
+using HBHT.Plugins.Records;
+
 namespace HBHT.Core.Cinematics;
 
 /// <summary>A lane of a timeline, from the top.</summary>
@@ -12,6 +14,12 @@ public enum CinematicLane
     /// <summary>When that camera shakes.</summary>
     Shakes,
 
+    /// <summary>What its weather and wind come to, and when lightning strikes.</summary>
+    Weather,
+
+    /// <summary>What burns and bursts in it.</summary>
+    Effects,
+
     /// <summary>The same shot's cast, a row for each.</summary>
     Cast,
     Captions,
@@ -20,7 +28,7 @@ public enum CinematicLane
 }
 
 /// <summary>What there is on a timeline to pick, by its shot and, for a caption or a fade, its place in the shot's list; for a key or a shake of the shot's camera or something of one of its cast, <paramref name="At"/> is its tick in the shot.</summary>
-/// <param name="Who">Whose it is, of the shot's cast, by their key.</param>
+/// <param name="Who">Whose it is, of the shot's cast, by their key, or which of its effects.</param>
 /// <param name="Part">What of theirs it is.</param>
 public readonly record struct CinematicPick(CinematicLane Lane, int Shot, int At = 0, string? Who = null, ShotCastPart Part = ShotCastPart.Member)
 {
@@ -36,6 +44,14 @@ public readonly record struct CinematicPick(CinematicLane Lane, int Shot, int At
     public static CinematicPick DissolveInto(int shot) => new(CinematicLane.Shots, shot, 0, null, ShotCastPart.Dissolve);
 
     public bool IsDissolve => Part == ShotCastPart.Dissolve;
+
+    /// <summary>One of a shot's effects.</summary>
+    public static CinematicPick EffectOf(int shot, string key) => new(CinematicLane.Effects, shot, 0, key);
+
+    /// <summary>A key of a shot's weather, or a stroke of its lightning.</summary>
+    public static CinematicPick AirOf(int shot, int tick, bool isLightning) => new(CinematicLane.Weather, shot, tick, null, isLightning ? ShotCastPart.Lightning : ShotCastPart.Member);
+
+    public bool IsLightning => Part == ShotCastPart.Lightning;
 
     public (int, int) Place => (Shot, At);
 }
@@ -75,12 +91,56 @@ public readonly record struct CinematicHit(CinematicLane? Lane, CinematicPart Pa
 public readonly record struct CinematicRow(int At, string Who, bool IsOpen, float Y, float High);
 
 /// <summary>
+/// Which of the lanes there are for what a cinematic's composed shots may have and mostly don't, so that one that would be empty takes no room, and nothing moves as the playhead goes from one shot to the next.
+/// </summary>
+/// <param name="Shakes">Whether any of their cameras shakes.</param>
+/// <param name="Weather">Whether any one's weather changes, or lightning strikes.</param>
+/// <param name="Effects">How many rows the effects need, in the shot that has the most at once: none where no shot has any.</param>
+/// <param name="EndOf">The tick from which no more of an effect comes, which for one that plays once is its own to say.</param>
+public sealed record CinematicExtras(bool Shakes, bool Weather, int Effects, Func<ShotEffect, int> EndOf)
+{
+    /// <summary>The most rows there are: past that, effects are over one another.</summary>
+    public const int MostRows = 3;
+
+    public static CinematicExtras None { get; } = new(false, false, 0, e => e.Tick + (e.Length ?? 60));
+
+    /// <summary>What a cinematic's shots need.</summary>
+    public static CinematicExtras Of(IEnumerable<ShotRecord> shots, Func<ShotEffect, int> endOf)
+    {
+        var all = shots.ToList();
+        return new CinematicExtras(all.Exists(s => s.Camera.Shakes is { Count: > 0 }), all.Exists(s => s.Weather is { } w && (w.Path.Count > 0 || w.Lightning is { Count: > 0 })),
+            all.Select(s => RowsOf(s, endOf).Values.DefaultIfEmpty(-1).Max() + 1).DefaultIfEmpty(0).Max(), endOf);
+    }
+
+    /// <summary>The row that each of a shot's effects is on, by their keys: clear of those that go on beside it, while there's room.</summary>
+    public static IReadOnlyDictionary<string, int> RowsOf(ShotRecord shot, Func<ShotEffect, int> endOf)
+    {
+        var (rows, ends) = (new Dictionary<string, int>(), new List<int>());
+        foreach (var effect in (shot.Effects ?? []).OrderBy(e => e.Tick))
+        {
+            var row = ends.FindIndex(e => e <= effect.Tick);
+            if (row < 0 && ends.Count < MostRows)
+            {
+                ends.Add(0);
+                row = ends.Count - 1;
+            }
+            // With none free it's over the one that's over the soonest.
+            else if (row < 0)
+                row = ends.IndexOf(ends.Min());
+            ends[row] = Math.Max(ends[row], endOf(effect));
+            rows[effect.Key] = row;
+        }
+        return rows;
+    }
+}
+
+/// <summary>
 /// Where everything on a cinematic's timeline is drawn, and what's at a point of it (docs/systems/editor.md#a-cinematics-timeline): a ruler with a lane under it for each of the shots, captions, fades and music, zoomed
 /// and scrolled along the clock. In pixels from the timeline's top left.
 /// </summary>
 public sealed class CinematicLanes
 {
-    public const float RulerHigh = 22, ShotHigh = 60, RowHigh = 24, KeysHigh = 34, ShakesHigh = 18, MusicHigh = 22, Gap = 4;
+    public const float RulerHigh = 22, ShotHigh = 60, RowHigh = 24, KeysHigh = 34, ShakesHigh = 18, WeatherHigh = 18, EffectHigh = 17, MusicHigh = 22, Gap = 4;
 
     /// <summary>How tall one of the cast's row is, folded, and open: their marks, what they do and what they hold, one under another. However many there are, no more than <see cref="CastMost"/> of them is in sight.</summary>
     public const float FoldedHigh = 18, MarksHigh = 18, CuesHigh = 17, HoldsHigh = 15, OpenHigh = MarksHigh + CuesHigh + HoldsHigh, CastMost = OpenHigh + 4 * FoldedHigh;
@@ -115,6 +175,9 @@ public sealed class CinematicLanes
     /// <summary>Whether there's a lane for a camera, which there is while the cinematic has a composed shot at all, so that nothing moves as the playhead goes from one shot to the next.</summary>
     public bool HasCamera => _timeline?.Cinematic.Shots.Any(s => s.Shot is not null) == true;
 
+    /// <summary>Which lanes there are beside those that there always are.</summary>
+    public CinematicExtras Extras { get; private set; } = CinematicExtras.None;
+
     public float Width { get; private set; }
 
     /// <summary>How many pixels a tick is.</summary>
@@ -133,8 +196,10 @@ public sealed class CinematicLanes
     /// <param name="camera">The keys of the composed shot that's worked on.</param>
     /// <param name="cast">Its cast.</param>
     /// <param name="most">How many the largest cast of the cinematic's shots has, for which there's room whichever shot it is, so that nothing moves as one goes to the next.</param>
-    public void Show(CinematicTimeline timeline, ShotKeys? camera = null, ShotCast? cast = null, int most = 0)
+    /// <param name="extras">Which of the other lanes there are for the cinematic's shots, or null to go by the one that's worked on.</param>
+    public void Show(CinematicTimeline timeline, ShotKeys? camera = null, ShotCast? cast = null, int most = 0, CinematicExtras? extras = null)
     {
+        Extras = extras ?? (camera is null ? CinematicExtras.None : CinematicExtras.Of([camera.Record], CinematicExtras.None.EndOf));
         (_timeline, Camera, Cast) = (timeline, camera, cast);
         _most = Math.Max(most, cast?.Lanes.Count ?? 0);
         LayRows();
@@ -162,6 +227,27 @@ public sealed class CinematicLanes
             var (from, to) = (TickOf(timeline, camera!.Shot, shake.Tick), TickOf(timeline, camera.Shot, shake.Tick + shake.Length));
             bars.Add(new CinematicBar(new CinematicPick(CinematicLane.Shakes, camera.Shot, shake.Tick), from, from, Math.Max(to, from + 1), 0, shake.Tick > camera.Last || shake.Tick + shake.Length <= 1 ? CinematicFault.Never : CinematicFault.None));
         }
+        foreach (var key in Extras.Weather ? camera?.Record.Weather?.Path ?? [] : [])
+            PutAir(key.Tick, false);
+        foreach (var stroke in Extras.Weather ? camera?.Record.Weather?.Lightning ?? [] : [])
+            PutAir(stroke.Tick, true);
+        if (Extras.Effects > 0 && camera?.Record is { Effects: { } effects } its)
+        {
+            var rows = CinematicExtras.RowsOf(its, Extras.EndOf);
+            foreach (var effect in effects)
+            {
+                var until = Extras.EndOf(effect);
+                var (from, to) = (TickOf(timeline, camera.Shot, effect.Tick), TickOf(timeline, camera.Shot, until));
+                bars.Add(new CinematicBar(CinematicPick.EffectOf(camera.Shot, effect.Key), from, from, Math.Max(to, from + 1), Math.Min(rows[effect.Key], Extras.Effects - 1), effect.Tick > camera.Last || until <= 1 ? CinematicFault.Never : CinematicFault.None));
+            }
+        }
+
+        void PutAir(int on, bool isLightning)
+        {
+            var tick = TickOf(timeline, camera!.Shot, on);
+            bars.Add(new CinematicBar(CinematicPick.AirOf(camera.Shot, on, isLightning), tick, tick, tick + 1, 0, on > camera.Last ? CinematicFault.Never : CinematicFault.None));
+        }
+
         foreach (var (lane, row) in (cast?.Lanes ?? []).Select((l, i) => (l, i)))
         {
             foreach (var cue in lane.Cues)
@@ -308,18 +394,25 @@ public sealed class CinematicLanes
         CinematicLane.Shots => RulerHigh + Gap,
         CinematicLane.Camera => TopOf(CinematicLane.Shots) + ShotHigh + Gap,
         CinematicLane.Shakes => TopOf(CinematicLane.Camera) + (HasCamera ? KeysHigh + Gap : 0),
-        CinematicLane.Cast => TopOf(CinematicLane.Shakes) + (HasCamera ? ShakesHigh + Gap : 0),
+        CinematicLane.Weather => Under(CinematicLane.Shakes),
+        CinematicLane.Effects => Under(CinematicLane.Weather),
+        CinematicLane.Cast => Under(CinematicLane.Effects),
         CinematicLane.Captions => TopOf(CinematicLane.Cast) + (HasCamera ? CastHigh + Gap : 0),
         CinematicLane.Fades => TopOf(CinematicLane.Captions) + _captionRows * RowHigh + Gap,
         _ => TopOf(CinematicLane.Fades) + _fadeRows * RowHigh + Gap,
     };
+
+    // One that isn't there takes no gap either.
+    private float Under(CinematicLane lane) => TopOf(lane) + (HeightOf(lane) is > 0 and var high ? high + Gap : 0);
 
     public float HeightOf(CinematicLane lane) => lane switch
     {
         CinematicLane.Ruler => RulerHigh,
         CinematicLane.Shots => ShotHigh,
         CinematicLane.Camera => HasCamera ? KeysHigh : 0,
-        CinematicLane.Shakes => HasCamera ? ShakesHigh : 0,
+        CinematicLane.Shakes => HasCamera && Extras.Shakes ? ShakesHigh : 0,
+        CinematicLane.Weather => HasCamera && Extras.Weather ? WeatherHigh : 0,
+        CinematicLane.Effects => HasCamera ? Extras.Effects * EffectHigh : 0,
         CinematicLane.Cast => HasCamera ? CastHigh : 0,
         CinematicLane.Captions => _captionRows * RowHigh,
         CinematicLane.Fades => _fadeRows * RowHigh,
@@ -450,6 +543,10 @@ public sealed class CinematicLanes
             return (x, TopOf(lane) + 4, Math.Max(end - x, 6), KeysHigh - 8);
         if (lane == CinematicLane.Camera)
             return (KeyX(bar.First) - KeyWide / 2, TopOf(lane), KeyWide, KeysHigh);
+        if (lane == CinematicLane.Weather)
+            return (KeyX(bar.First) - KeyWide / 2, TopOf(lane), KeyWide, WeatherHigh);
+        if (lane == CinematicLane.Effects)
+            return (x, TopOf(lane) + bar.Row * EffectHigh, Math.Max(end - x, 4), EffectHigh - 1);
         if (lane == CinematicLane.Cast)
         {
             // One that's out of sight is nowhere.
@@ -561,7 +658,7 @@ public sealed class CinematicLanes
     {
         if (bar.Pick.IsMove)
             return x >= left && x < left + width ? (CinematicPart.Body, 0) : (CinematicPart.None, 0);
-        if (bar.Pick is { Lane: CinematicLane.Camera } or { Lane: CinematicLane.Cast, Part: ShotCastPart.Mark })
+        if (bar.Pick is { Lane: CinematicLane.Camera or CinematicLane.Weather } or { Lane: CinematicLane.Cast, Part: ShotCastPart.Mark })
             return (CinematicPart.Body, Math.Abs(x - left - width / 2));
         // One that's over almost at once is still to be taken hold of.
         if (bar.Pick.Lane == CinematicLane.Cast)
@@ -572,7 +669,7 @@ public sealed class CinematicLanes
             var inside = Math.Min(Edge, width * EdgeShare);
             return x < left + inside ? (CinematicPart.Start, Math.Abs(x - left)) : x >= left + width - inside ? (CinematicPart.End, Math.Abs(x - left - width)) : (CinematicPart.Body, Edge - 1);
         }
-        if (bar.Pick.Lane is CinematicLane.Captions or CinematicLane.Fades or CinematicLane.Shakes)
+        if (bar.Pick.Lane is CinematicLane.Captions or CinematicLane.Fades or CinematicLane.Shakes or CinematicLane.Effects)
         {
             var inside = Math.Min(Edge, width * EdgeShare);
             var full = X(bar.Full);
@@ -613,11 +710,11 @@ public sealed class CinematicLanes
             if (bar.Pick == moved || bar.Fault == CinematicFault.Never)
                 continue;
             // Two keys can't be on one tick.
-            if (bar.Pick.Lane is CinematicLane.Camera or CinematicLane.Cast && moved is { } its && (its.Lane, its.Who, its.Part) == (bar.Pick.Lane, bar.Pick.Who, bar.Pick.Part))
+            if (bar.Pick.Lane is CinematicLane.Camera or CinematicLane.Cast or CinematicLane.Weather && moved is { } its && (its.Lane, its.Who, its.Part) == (bar.Pick.Lane, bar.Pick.Who, bar.Pick.Part))
                 continue;
             ticks.Add(bar.First);
             // What's held or goes on is over only as the shot is, or as what comes next begins.
-            if (bar.Pick is { Lane: CinematicLane.Camera, IsMove: false } || bar.Pick is { Lane: CinematicLane.Cast, Part: not ShotCastPart.Cue })
+            if (bar.Pick is { Lane: CinematicLane.Camera, IsMove: false } or { Lane: CinematicLane.Weather } || bar.Pick is { Lane: CinematicLane.Cast, Part: not ShotCastPart.Cue })
                 continue;
             if (bar.Pick.Lane == CinematicLane.Fades)
                 ticks.Add(bar.Full);

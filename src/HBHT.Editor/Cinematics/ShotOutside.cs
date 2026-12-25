@@ -123,7 +123,7 @@ public sealed partial class ShotOutside : SubViewportContainer
     public Func<InputEventKey, bool>? KeyPressed { get; set; }
 
     /// <summary>Whether a key's being moved.</summary>
-    public bool IsMoving => _hold is { IsMoving: true } || _castHold is { IsMoving: true } || _nudged is not null || _castNudged is not null;
+    public bool IsMoving => _hold is { IsMoving: true } || _castHold is { IsMoving: true } || _effectHold is { IsMoving: true } || _nudged is not null || _castNudged is not null || _effectNudged is not null;
 
     /// <summary>Looks on a shot at a tick, or with null, on nothing.</summary>
     /// <param name="view">What its camera sees there.</param>
@@ -150,7 +150,7 @@ public sealed partial class ShotOutside : SubViewportContainer
         if (!IsVisibleInTree() || _of is null)
             return;
         Fly(delta);
-        if ((_nudged is not null || _castNudged is not null) && (_sinceNudge += delta) > Rests)
+        if ((_nudged is not null || _castNudged is not null || _effectNudged is not null) && (_sinceNudge += delta) > Rests)
             FinishNudging();
     }
 
@@ -278,7 +278,7 @@ public sealed partial class ShotOutside : SubViewportContainer
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } press:
                 FinishNudging();
                 (_pressedAt, _isTurning) = (press.Position, false);
-                if (TakeMark(press.Position))
+                if (TakeEffect(press.Position) || TakeMark(press.Position))
                     return true;
                 // As on the map, only what's picked already is dragged.
                 if (PickedHandle is not { } held)
@@ -295,6 +295,11 @@ public sealed partial class ShotOutside : SubViewportContainer
                     DragMark(mark, motion);
                     return true;
                 }
+                if (_effectHold is { } effect)
+                {
+                    DragEffect(effect, motion.Position);
+                    return true;
+                }
                 if (_hold is { } hold)
                 {
                     Drag(hold, motion.Position);
@@ -306,13 +311,15 @@ public sealed partial class ShotOutside : SubViewportContainer
                 return false;
             case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } release:
                 var (wasPressed, wasTurning, let) = (_pressedAt is not null, _isTurning, _hold);
-                var letMark = _castHold;
-                (_pressedAt, _isTurning, _hold, _castHold) = (null, false, null, null);
+                var (letMark, letEffect) = (_castHold, _effectHold);
+                (_pressedAt, _isTurning, _hold, _castHold, _effectHold) = (null, false, null, null, null);
                 if (letMark is { IsMoving: true })
                     LetGo(letMark);
+                else if (letEffect is { IsMoving: true })
+                    LetGo(letEffect);
                 else if (let is { IsMoving: true })
                     LetGo(let);
-                else if (wasPressed && !wasTurning && !PickCast(release.Position, release.ShiftPressed || release.CtrlPressed))
+                else if (wasPressed && !wasTurning && !PickEffect(release.Position) && !PickCast(release.Position, release.ShiftPressed || release.CtrlPressed))
                     KeyPicked?.Invoke(HandleAt(release.Position)?.Tick);
                 return true;
             default:
@@ -365,11 +372,12 @@ public sealed partial class ShotOutside : SubViewportContainer
         if (held is not null)
             Held?.Invoke(held.Held.Tick, null);
         PutMarkBack();
+        PutEffectBack();
     }
 
     private bool TakeKey(InputEventKey key)
     {
-        if (_hold is { IsMoving: true } || _castHold is { IsMoving: true })
+        if (_hold is { IsMoving: true } || _castHold is { IsMoving: true } || _effectHold is { IsMoving: true })
         {
             // Nothing else while something's held, such as undoing the step before.
             if (key.Keycode == Key.Escape)
@@ -388,6 +396,10 @@ public sealed partial class ShotOutside : SubViewportContainer
         }
         if (_castNudged is not null && key.Keycode == Key.Escape)
             return PutMarkBack();
+        if (_effectNudged is not null && key.Keycode == Key.Escape)
+            return PutEffectBack();
+        if (TakeEffectKey(key))
+            return true;
         if (TakeCastKey(key))
             return true;
         if (PickedHandle is not { } held)
@@ -432,6 +444,11 @@ public sealed partial class ShotOutside : SubViewportContainer
         {
             _castNudged = null;
             LetGo(mark);
+        }
+        if (_effectNudged is { } effect)
+        {
+            _effectNudged = null;
+            LetGo(effect);
         }
         if (_nudged is not { } nudged)
             return;
@@ -492,6 +509,7 @@ public sealed partial class ShotOutside : SubViewportContainer
                 _over.DrawCircle(tip, 5, colour);
             }
         }
+        DrawEffects(over);
         DrawCast(over, diagram);
         if (small)
             return;

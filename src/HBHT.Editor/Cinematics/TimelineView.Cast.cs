@@ -78,8 +78,11 @@ public sealed partial class TimelineView
                 return;
             if (now.Parent?.Text == "cast")
                 Choose(CinematicPick.Of(cast.Shot, now.Name));
+            else if (now.Parent?.Text == "effects")
+                Choose(CinematicPick.EffectOf(cast.Shot, now.Name));
             else if (int.TryParse(now.Name, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var tick) && now.Parent is { } list)
                 Choose(list.Text == "camera.shakes" ? new CinematicPick(CinematicLane.Shakes, cast.Shot, tick) : list.Text == "camera.path" ? new CinematicPick(CinematicLane.Camera, cast.Shot, tick)
+                    : list.Text is "weather.path" or "weather.lightning" ? CinematicPick.AirOf(cast.Shot, tick, list.Name == "lightning")
                     : list.Parent is { Parent.Text: "cast" } of ? new CinematicPick(CinematicLane.Cast, cast.Shot, tick, of.Name, list.Name switch { "path" => ShotCastPart.Mark, "cues" => ShotCastPart.Cue, _ => ShotCastPart.Hold }) : Here);
         };
 
@@ -118,7 +121,7 @@ public sealed partial class TimelineView
     internal IReadOnlyList<string> Chosen => Here is { Lane: CinematicLane.Cast, Who: { } who } ? [who, .. _others.Where(o => o != who)] : [];
 
     /// <summary>Whether something that's chosen is of a composed shot itself.</summary>
-    private static bool IsOfShot(CinematicPick pick) => pick.Lane is CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Cast;
+    private static bool IsOfShot(CinematicPick pick) => pick.Lane is CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Weather or CinematicLane.Effects or CinematicLane.Cast;
 
     /// <summary>The party of the editor's game.</summary>
     private ScriptCast Party
@@ -331,8 +334,9 @@ public sealed partial class TimelineView
         if (!isHere)
         {
             _pane.Spot = null;
-            return null;
+            return ShowEffectGoing(canChange);
         }
+        ShowEffectGoing(canChange);
         _spot = SpotNow();
         _pane.Spot = _spot?.Spot;
         if (_spot is not var (spot, _))
@@ -485,9 +489,12 @@ public sealed partial class TimelineView
         var aimed = whos.Select(w => (Who: w, At: ShotCast.AimedAt(now.Play.Shot.Camera, w))).Where(a => a.At is not null).ToList();
         var names = string.Join(", ", whos.Select(NameOf));
         var says = aimed.Count == 0 ? "" : $" The camera was aimed at {string.Join(", and at ", aimed.Select(a => $"{NameOf(a.Who)} at {a.At}"))}: it looks at where they were instead.";
+        if (now.Play.Shot.Effects?.Any(e => e.On is { } on && whos.Contains(on)) == true)
+            says += " What burned on them is where they were as it began.";
         EditCast(e =>
         {
-            e.TakeOut(whos, (who, tick) => now.Play.Cast.First(a => a.Key == who).AimAt(tick) - now.Play.Stage.Origin);
+            e.TakeOut(whos, (who, tick) => now.Play.Cast.First(a => a.Key == who).AimAt(tick) - now.Play.Stage.Origin,
+                key => now.Play.Particles.Effects.First(b => b.Effect.Key == key) is var burst ? burst.PlaceAt(Math.Max(1, burst.Effect.Tick)).At - now.Play.Stage.Origin : default);
             return null;
         }, () =>
         {

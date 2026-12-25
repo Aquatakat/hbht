@@ -108,6 +108,7 @@ public sealed partial class TimelineView : VBoxContainer
         _lanes.SizeFlagsVertical = SizeFlags.ExpandFill;
         MakeCamera();
         MakeCast();
+        MakeAir();
         foreach (var control in new Control[] { _cameraBar, _plan, _sharedBar, _bar, _lanes, _scroll, _says })
             _under.AddChild(control);
         ListenToCanvas();
@@ -311,7 +312,7 @@ public sealed partial class TimelineView : VBoxContainer
         if (_of is null)
             return;
         _isFilling = true;
-        var composed = _canvas.Here is { Lane: CinematicLane.Shots or CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Cast } of ? ComposedAt(of.Shot) : null;
+        var composed = _canvas.Here is { Lane: CinematicLane.Shots or CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Weather or CinematicLane.Effects or CinematicLane.Cast } of ? ComposedAt(of.Shot) : null;
         _which.Visible = _canvas.Here is { Lane: CinematicLane.Shots, IsDissolve: false } && composed is not null;
         var (record, part) = _canvas.Here switch
         {
@@ -320,6 +321,8 @@ public sealed partial class TimelineView : VBoxContainer
             { IsMove: true } when composed is { } its => (its, FieldPath.Root.Field("camera")),
             { Lane: CinematicLane.Camera } key when composed is { } its => (its, ShotEdits.PathOf(key.At)),
             { Lane: CinematicLane.Shakes } one when composed is { } its => (its, ShotEdits.PathOfShake(one.At)),
+            { Lane: CinematicLane.Effects } one when composed is { } its => (its, ShotEdits.PathOfEffect(one.Who!)),
+            { Lane: CinematicLane.Weather } one when composed is { } its => (its, ShotEdits.PathOfAir(one.At, one.IsLightning)),
             { Lane: CinematicLane.Cast } one when composed is { } its => (its, ShotEdits.PathOf(one.Who!, one.Part, one.At)),
             { Lane: CinematicLane.Shots } when composed is { } its && _showsShot => (its, null),
             { } here => (_of.Cinematic, CinematicEdits.PathOf(here)),
@@ -330,7 +333,7 @@ public sealed partial class TimelineView : VBoxContainer
         if (_naming.Visible)
             _called.Text = ShortOf(_canvas.Here!.Value.Who!);
         _isFilling = false;
-        _copy.Disabled = _canvas.Here is { IsDissolve: true } or not ({ Lane: CinematicLane.Shots or CinematicLane.Camera or CinematicLane.Shakes } or { Lane: CinematicLane.Cast, Part: not ShotCastPart.Member });
+        _copy.Disabled = _canvas.Here is { IsDissolve: true } or not ({ Lane: CinematicLane.Shots or CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Weather or CinematicLane.Effects } or { Lane: CinematicLane.Cast, Part: not ShotCastPart.Member });
         _takeOut.Disabled = _canvas.Here is null;
     }
 
@@ -348,6 +351,8 @@ public sealed partial class TimelineView : VBoxContainer
             else if (ShakeHere is { } shake)
                 (text, colour) = _canvas.Lanes.BarOf(_canvas.Here!.Value) is { Fault: CinematicFault.Never } ? ($"{SaysShake(shake)} None of it is seen, as it's {(shake.Tick < 1 ? "over before the shot's first picture" : "after the shot's last picture")}.", Wrong)
                     : ($"{SaysShake(shake)} Up and Down have it be stronger or weaker · 1, 2 and 3 have it be by hand, a ship's or the ground's · drag it or its ends · , and . nudge it", Dim);
+            else if (SaysChosen() is var (chosen, isBad))
+                (text, colour) = (chosen, isBad ? Wrong : Dim);
             else if (_canvas.Here is { IsMove: true } && _canvas.Lanes.Camera is { Move: { } move } of_)
                 (text, colour) = ($"{char.ToUpperInvariant(move.Says(of_.Last)[0])}{move.Says(of_.Last)[1..]} Drag it to another time, or , and . nudge it · Delete goes back to keys", move.Length == 0 || move.Start > of_.Last ? Wrong : Dim);
             else if (_canvas.Here is { Lane: CinematicLane.Camera } key && _canvas.Lanes.Camera is { } camera && camera.At(key.At) is { } mark)
@@ -373,7 +378,7 @@ public sealed partial class TimelineView : VBoxContainer
                 (text, colour) = (wrong == 1 ? "One thing in it never shows, in red under the others." : $"{wrong} things in it never show, in red under the others.", Wrong);
             else
                 text = _of?.WhyNot is not null ? "Space plays · the arrows step by a tick · Page Up and Page Down by a shot"
-                    : $"Space plays · arrows step, Page Up and Down by shots · C writes a caption, F adds a fade, D a dissolve, Insert a shot, M picks its music{(_canvas.Lanes.HasCamera ? ", F4 sets the camera, K shakes it, N goes through the cast" : "")} · , and . nudge what's chosen";
+                    : $"Space plays · arrows step, Page Up and Down by shots · C writes a caption, F adds a fade, D a dissolve, Insert a shot, M picks its music{(_canvas.Lanes.HasCamera ? ", F4 sets the camera, K shakes it, J puts in a fire or a burst, L sets the weather, N goes through the cast" : "")} · , and . nudge what's chosen";
         }
         (_says.Text, _says.TooltipText) = (text, text);
         _says.AddThemeColorOverride("font_color", colour);
@@ -430,6 +435,9 @@ public sealed partial class TimelineView : VBoxContainer
                 PickMusic(pick.Shot);
         };
         _canvas.Dragged += Preview;
+        _canvas.EffectName = NameOfEffect;
+        _canvas.SaysEffect = SaysEffect;
+        _canvas.SaysAir = SaysAir;
         _canvas.CastOf = NameOf;
         _canvas.NameOfAny = NameOfAny;
         _canvas.RowPicked += Choose;
@@ -439,6 +447,8 @@ public sealed partial class TimelineView : VBoxContainer
                 DropKey(drag);
             else if (drag.Bar.Pick.Lane == CinematicLane.Shakes)
                 TimeShake(drag.Bar.Pick, drag.KeyTick, drag.Length);
+            else if (drag.Bar.Pick.Lane is CinematicLane.Effects or CinematicLane.Weather)
+                DropAir(drag);
             else if (drag.Bar.Pick is { Lane: CinematicLane.Cast } one)
                 EditCast(e =>
                 {
@@ -508,7 +518,13 @@ public sealed partial class TimelineView : VBoxContainer
             if (ComposedAt(pick.Shot) is not { } shot || _tab.State.Plugins.TryGet<ShotRecord>(shot) is not { } was)
                 return;
             var edits = new ShotEdits(_of!.Session, shot);
-            var tried = pick.Lane == CinematicLane.Cast ? edits.TryAll(r => ShotEdits.Move(r, pick.Who!, pick.Part, pick.At, drag.KeyTick)) : edits.Try(r =>
+            var tried = pick.Lane is CinematicLane.Effects or CinematicLane.Weather ? edits.TryAll(r =>
+            {
+                if (pick.Lane == CinematicLane.Effects)
+                    ShotEdits.TimeEffect(r, pick.Who!, drag.KeyTick, drag.EffectLength);
+                else
+                    ShotEdits.MoveAir(r, pick.At, drag.KeyTick, pick.IsLightning);
+            }) : pick.Lane == CinematicLane.Cast ? edits.TryAll(r => ShotEdits.Move(r, pick.Who!, pick.Part, pick.At, drag.KeyTick)) : edits.Try(r =>
             {
                 if (pick.IsMove)
                     ShotEdits.StartMove(r, drag.KeyTick);
@@ -520,7 +536,7 @@ public sealed partial class TimelineView : VBoxContainer
             if (tried is null)
                 return;
             _tried = (shot, tried);
-            Redraw(_timeline, pick.IsMove ? pick : pick with { At = drag.KeyTick });
+            Redraw(_timeline, pick.IsMove || pick.Lane == CinematicLane.Effects ? pick : pick with { At = drag.KeyTick });
             if (drag.IsBeside)
                 (_says.Text, _says.TooltipText) = ("There's one there already, and there can be only one on a tick: it goes beside it.", "");
             ShowTick();
@@ -614,7 +630,7 @@ public sealed partial class TimelineView : VBoxContainer
         if (key.AltPressed || key.MetaPressed)
             return false;
         var by = key.ShiftPressed ? 10 : 1;
-        if (OnCastKey(key))
+        if (OnAirKey(key) || OnCastKey(key))
             return true;
         if (key.CtrlPressed)
         {
@@ -785,6 +801,8 @@ public sealed partial class TimelineView : VBoxContainer
             CopyKey(key);
         else if (Here is { Lane: CinematicLane.Shakes } shake)
             CopyShake(shake);
+        else if (Here is { Lane: CinematicLane.Effects or CinematicLane.Weather } air)
+            CopyAir(air);
         else if (Here is { Lane: CinematicLane.Cast } one)
             CopyCast(one);
         else if (Here is { Lane: CinematicLane.Shots, IsDissolve: false } shot)
@@ -821,6 +839,10 @@ public sealed partial class TimelineView : VBoxContainer
                 e.RemoveShake(shake.At);
                 return null;
             }, () => Choose(null));
+        }
+        else if (Here is { Lane: CinematicLane.Effects or CinematicLane.Weather } air)
+        {
+            RemoveAir(air);
         }
         else if (Here is { Lane: CinematicLane.Cast } one)
         {
@@ -871,6 +893,11 @@ public sealed partial class TimelineView : VBoxContainer
         if (pick.Lane == CinematicLane.Shakes)
         {
             NudgeShake(pick, by);
+            return;
+        }
+        if (pick.Lane is CinematicLane.Effects or CinematicLane.Weather)
+        {
+            NudgeAir(pick, by);
             return;
         }
         if (pick.Lane == CinematicLane.Camera && _canvas.Lanes.Camera is { } camera && camera.Nudged(pick.At, by) is var to && to != pick.At)
@@ -1077,6 +1104,12 @@ public sealed partial class TimelineView : VBoxContainer
                 case CinematicLane.Shakes:
                     AddShakeLines(Add, menu);
                     break;
+                case CinematicLane.Effects:
+                    AddEffectLines(Add, menu);
+                    break;
+                case CinematicLane.Weather:
+                    AddAirLines(pick, Add, menu);
+                    break;
                 case CinematicLane.Cast:
                     AddCastLines(pick, Add, menu);
                     break;
@@ -1120,6 +1153,8 @@ public sealed partial class TimelineView : VBoxContainer
             {
                 Add("Set the camera here", () => At(tick, () => SetCamera()), Key.F4);
                 AddShakeLines((text, act, press, with) => Add(text, () => At(tick, act), press, with));
+                Add("Put in a fire, a burst or an effect…", () => At(tick, PickEffect), Key.J);
+                Add("Weather, wind and lightning…", () => At(tick, () => OfferAir(_canvas)), Key.L);
                 Add("Put someone in…", () => At(tick, () => PickSomeone(isThing: false)), Key.Insert, KeyModifierMask.MaskShift);
                 Add("Put a thing in…", () => At(tick, () => PickSomeone(isThing: true)), Key.Insert, KeyModifierMask.MaskCtrl);
             }

@@ -40,7 +40,7 @@ public sealed class ShotAir
         _keys = [.. (shot.Weather?.Path ?? []).OrderBy(k => k.Tick)];
         // What the shot begins with is there in its first picture, and goes on from that.
         var first = _keys.Count > 0 ? Math.Min(1, _keys[0].Tick - 1) : 1;
-        var from = new ShotWeatherKey(first, shot.Place.Weather ?? ShotWeather.Clear, Wind: rules.WindMaxSpeed > 0 ? usual.Length() / rules.WindMaxSpeed : 0, WindToward: usual, Gusts: 0);
+        var from = new ShotWeatherKey(first, shot.Place.Weather ?? ShotWeather.Clear, Wind: rules.WindMaxSpeed > 0 ? usual.Length() / rules.WindMaxSpeed : 0, WindToward: usual with { Y = 0 } is var way && way.Length() > 1e-6f ? way : Vector3.UnitZ, Gusts: 0);
         var all = _keys.Prepend(from).ToList();
         foreach (var key in all)
         {
@@ -100,11 +100,26 @@ public sealed class ShotAir
     /// <summary>The ticks on which the weather is all at once another, and so is what's in the air.</summary>
     public IEnumerable<int> Cuts => _keys.Where(k => k.Cut).Select(k => k.Tick);
 
+    /// <summary>Whether the shot says anything of the wind.</summary>
+    public bool IsWindy => _isWindy;
+
     public ShotAirNow At(int tick)
     {
         var (falls, share) = FallingAt(tick);
         return new ShotAirNow(falls, falls == Precipitation.None ? 0 : Math.Clamp(_hard.At(tick).X * share, 0, ShotWeatherKey.Hardest), Math.Clamp(_sky.At(tick).X, 0, 1), Math.Clamp(_fog.At(tick).X, 0, 1), WindAt(tick), _flashes.Contains(tick));
     }
+
+    /// <summary>The weather on a tick by its name: what it last came to.</summary>
+    public ShotWeather WeatherAt(int tick) => _kinds.LastOrDefault(k => k.Tick <= tick, _kinds[0]).Weather;
+
+    /// <summary>How strong the wind is on a tick, without its gusts, from 0 to 1.</summary>
+    public float StrengthAt(int tick) => Math.Clamp(_wind.At(tick).X, 0, 1);
+
+    /// <summary>The way it blows then, without its gusts, one long.</summary>
+    public Vector3 WayAt(int tick) => new(MathF.Sin(_way.At(tick).X), 0, MathF.Cos(_way.At(tick).X));
+
+    /// <summary>How much it comes and goes then, from 0 to 1.</summary>
+    public float GustsAt(int tick) => Math.Clamp(_gusts.At(tick).X, 0, 1);
 
     /// <summary>What falls on a tick, and how much of what the keys about it have. Of rain that turns to snow, the one has died away half-way there, and then the other sets in.</summary>
     private (Precipitation Falls, float Share) FallingAt(int tick)
@@ -128,7 +143,7 @@ public sealed class ShotAir
     {
         if (!_isWindy)
             return _usual;
-        var (speed, angle, gusts) = (Math.Clamp(_wind.At(tick).X, 0, 1) * _rules.WindMaxSpeed, _way.At(tick).X, Math.Clamp(_gusts.At(tick).X, 0, 1));
+        var (speed, angle, gusts) = (StrengthAt(tick) * _rules.WindMaxSpeed, _way.At(tick).X, GustsAt(tick));
         if (gusts > 0)
         {
             var swings = tick / 60f * GustSpeed * 2;

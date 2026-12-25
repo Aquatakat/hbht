@@ -27,6 +27,9 @@ public enum ShotCastPart
 
     /// <summary>Of a shot, not of anyone: its dissolving in from the one before.</summary>
     Dissolve,
+
+    /// <summary>Of the weather, not of anyone: a stroke of lightning.</summary>
+    Lightning,
 }
 
 /// <summary>Why a cue doesn't play as it says.</summary>

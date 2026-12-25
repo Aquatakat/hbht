@@ -36,7 +36,7 @@ public sealed partial class TimelineView
     {
         if (_screen is not null && _models == state.Models)
             return;
-        (_models, _assets, _ground) = (state.Models, state.Plugins, null);
+        (_models, _assets, _ground, _times) = (state.Models, state.Plugins, null, null);
         _warm.Clear();
         _made.Clear();
         (_posed, _waitsFor) = (null, null);

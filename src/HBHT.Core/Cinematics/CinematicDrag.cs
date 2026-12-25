@@ -49,8 +49,37 @@ public sealed class CinematicDrag
             Length = _wasLength = shaken.Record.Camera.Shakes!.First(s => s.Tick == Bar.Pick.At).Length;
             (_others, _last) = ([.. shaken.Record.Camera.Shakes!.Select(s => s.Tick).Where(t => t != Bar.Pick.At)], shaken.Last);
         }
+        else if (Bar.Pick.Lane == CinematicLane.Effects && lanes.Camera is { } burnt)
+        {
+            var effect = burnt.Record.Effects!.First(e => e.Key == Bar.Pick.Who);
+            (KeyTick, Length, _wasLength, _last, _playsOnce) = (effect.Tick, lanes.Extras.EndOf(effect) - effect.Tick, lanes.Extras.EndOf(effect) - effect.Tick, burnt.Last, effect.Length is null);
+        }
+        else if (Bar.Pick.Lane == CinematicLane.Weather && lanes.Camera is { } under)
+        {
+            (_others, _last) = ([.. (Bar.Pick.IsLightning ? under.Record.Weather!.Lightning!.Select(s => s.Tick) : under.Record.Weather!.Path.Select(k => k.Tick)).Where(t => t != Bar.Pick.At)], under.Last);
+            _free = (tick, moved) =>
+            {
+                tick = Math.Clamp(tick, 1, Math.Max(1, _last));
+                // Beside the one that's there, on the side it came from, or on the other where that's the shot's end.
+                var (to, way) = (tick, moved <= tick ? -1 : 1);
+                while (_others.Contains(to))
+                    to += way;
+                if (to < 1 || to > Math.Max(1, _last))
+                {
+                    to = tick;
+                    while (_others.Contains(to))
+                        to -= way;
+                }
+                return to;
+            };
+        }
         _wasAt = KeyTick;
     }
+
+    private readonly bool _playsOnce;
+
+    /// <summary>For an effect, how many ticks it's to go on for, or null to play once, as it does till either end of it has been moved.</summary>
+    public int? EffectLength => _playsOnce && Length == _wasLength ? null : Length;
 
     private readonly int _wasLength;
     private readonly HashSet<int> _others = [];
@@ -76,7 +105,7 @@ public sealed class CinematicDrag
     /// <summary>For a key of a shot's camera or something of its cast's, the tick of the shot it's to be at.</summary>
     public int KeyTick { get; private set; }
 
-    /// <summary>For a shake, how many ticks it's to last, from <see cref="KeyTick"/>.</summary>
+    /// <summary>For a shake or an effect, how many ticks it's to last, from <see cref="KeyTick"/>.</summary>
     public int Length { get; private set; }
 
     /// <summary>For a key, whether another has the tick it was put on, so that it's beside that.</summary>
@@ -90,8 +119,8 @@ public sealed class CinematicDrag
     {
         _ when Bar.Pick.IsDissolve => Dissolve != _wasDissolve,
         CinematicLane.Shots => Before != Bar.Pick.Shot && Before != Bar.Pick.Shot + 1,
-        CinematicLane.Shakes => (KeyTick, Length) != (_wasAt, _wasLength),
-        CinematicLane.Camera or CinematicLane.Cast => KeyTick != _wasAt,
+        CinematicLane.Shakes or CinematicLane.Effects => (KeyTick, Length) != (_wasAt, _wasLength),
+        CinematicLane.Camera or CinematicLane.Cast or CinematicLane.Weather => KeyTick != _wasAt,
         _ => Timing != _was,
     };
 
@@ -123,7 +152,7 @@ public sealed class CinematicDrag
             (Timing, KeyTick, Length, IsBeside) = (_was, _wasAt, _wasLength, false);
             return;
         }
-        if (Bar.Pick.Lane is CinematicLane.Camera or CinematicLane.Cast)
+        if (Bar.Pick.Lane is CinematicLane.Camera or CinematicLane.Cast or CinematicLane.Weather)
         {
             // It stays in its shot, among the ticks that are seen. A cue may end on something as well as begin on it.
             var to = (Bar.Pick.IsMove ? _timeline.Shots[Bar.Pick.Shot].First + _wasAt - 1 : Bar.First) + by;
@@ -138,7 +167,7 @@ public sealed class CinematicDrag
                 On = null;
             return;
         }
-        if (Bar.Pick.Lane == CinematicLane.Shakes)
+        if (Bar.Pick.Lane is CinematicLane.Shakes or CinematicLane.Effects)
         {
             var from = _timeline.Shots[Bar.Pick.Shot].First - 1;
             var (starts, over) = (_wasAt + from, _wasAt + _wasLength + from);

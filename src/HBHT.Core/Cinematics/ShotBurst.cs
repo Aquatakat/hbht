@@ -84,7 +84,7 @@ public sealed class ShotBurst : ShotRun, IParticleAnchor
                 break;
             case RecordTypes.Emitters:
                 _emitters = plugins.TryGet<EmittersRecord>(effect.Effect) is { } emitters ? Scaled(emitters, _scale) : null;
-                Own = _emitters?.Emitters.Select(e => e.Delay + e.Lifetime).DefaultIfEmpty(0).Max() ?? 0;
+                Own = OwnOf(_emitters);
                 break;
             case RecordTypes.Actor when plugins.TryGet<ActorRecord>(effect.Effect) is { } actor:
                 Actor = actor;
@@ -97,7 +97,7 @@ public sealed class ShotBurst : ShotRun, IParticleAnchor
         }
         if (_explosion is { } its2)
         {
-            Own = effect.Part == ShotEffectPart.Fire ? its2.Fire.Ticks : its2.Burst.Ticks;
+            Own = OwnOf(effect, its2);
             var fire = Math.Min(Longest, _end - First ?? its2.Fire.Ticks);
             if (effect.Part != ShotEffectPart.Burst)
                 _lights.Add(new Light(First, First + fire, its2.Fire.Light, _scale, null));
@@ -127,7 +127,28 @@ public sealed class ShotBurst : ShotRun, IParticleAnchor
     private bool Repeats => _end is not null && Own > 0 && (_explosion is null || Effect.Part == ShotEffectPart.Burst);
 
     /// <summary>The tick from which no more of it comes: what's in the air may be seen for a while yet.</summary>
-    public int End => _end ?? Effect.Tick + (_explosion is { } its && Effect.Part is null ? Math.Max(its.Fire.Ticks, Own) : Own);
+    public int End => EndOf(Effect, _explosion, Own);
+
+    private static int EndOf(ShotEffect effect, ExplosionRecord? explosion, int own) =>
+        effect.Length is { } length ? (int)Math.Min(int.MaxValue, (long)effect.Tick + Math.Max(1, length)) : effect.Tick + (explosion is not null && effect.Part is null ? Math.Max(explosion.Fire.Ticks, own) : own);
+
+    /// <summary>The same of one that isn't played.</summary>
+    /// <param name="ownOf">How many ticks an actor's effect goes on for, which its animation has to be read for.</param>
+    internal static int EndOf(PluginSet plugins, ShotEffect effect, Func<ActorRecord, int> ownOf)
+    {
+        var explosion = effect.Effect.Type == RecordTypes.Explosion ? plugins.TryGet<ExplosionRecord>(effect.Effect) : null;
+        return EndOf(effect, explosion, effect.Length is not null ? 0 : effect.Effect.Type switch
+        {
+            RecordTypes.Explosion => OwnOf(effect, explosion),
+            RecordTypes.Emitters => OwnOf(plugins.TryGet<EmittersRecord>(effect.Effect)),
+            RecordTypes.Actor when plugins.TryGet<ActorRecord>(effect.Effect) is { } actor => ownOf(actor),
+            _ => 0,
+        });
+    }
+
+    private static int OwnOf(ShotEffect effect, ExplosionRecord? explosion) => explosion is null ? 0 : effect.Part == ShotEffectPart.Fire ? explosion.Fire.Ticks : explosion.Burst.Ticks;
+
+    private static int OwnOf(EmittersRecord? emitters) => emitters?.Emitters.Select(e => e.Delay + e.Lifetime).DefaultIfEmpty(0).Max() ?? 0;
 
     /// <summary>Whether whoever it's on is there, or it's on no one.</summary>
     public bool IsThere => _on?.IsThere ?? Effect.On is null;
@@ -148,6 +169,15 @@ public sealed class ShotBurst : ShotRun, IParticleAnchor
         var pose = on.At(tick);
         var turn = MathF.Atan2(pose.Heading.X, pose.Heading.Y);
         return (pose.Feet + Vector3.Transform(Effect.Position ?? Vector3.Zero, Matrix4x4.CreateRotationY(turn)), turn);
+    }
+
+    /// <summary>What it says of where it is, to be at a place in the map set on a tick: from where the shot's coordinates start, or from whom it's on as they're turned.</summary>
+    public Vector3 PositionFor(Vector3 place, int tick)
+    {
+        if (_on is not { } on)
+            return place - _origin;
+        var pose = on.At(tick);
+        return Vector3.Transform(place - pose.Feet, Matrix4x4.CreateRotationY(-MathF.Atan2(pose.Heading.X, pose.Heading.Y)));
     }
 
     private protected override Vector3 JumpAt(int tick) => IsThere ? _on?.JumpAt(tick) ?? Vector3.Zero : Vector3.Zero;
