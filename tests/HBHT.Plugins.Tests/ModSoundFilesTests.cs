@@ -355,10 +355,13 @@ public sealed class ModSoundFilesTests : IDisposable
         Assert.Contains(says, Assert.Single(PluginSet.LoadWithProblems([game, mod]).Validate().All).ToString());
     }
 
-    [Fact]
-    public void OneWithNoFileSaysWhereItGoes()
+    [Theory]
+    [InlineData("""{ "id": "mymod:sequence/horn", "label": "Horn" }""")]
+    [InlineData("""{ "id": "mymod:sequence/horn", "label": "Horn", "recording": { "volume": 1 } }""")]
+    [InlineData("""{ "id": "mymod:sequence/horn", "tracks": 1, "instruments": [], "loopPosition": 0 }""")]
+    public void OneWithNoFileSaysWhereItGoes(string record)
     {
-        var (game, mod) = (Base(), _temp.Mod("mymod", """[{ "id": "mymod:sequence/horn", "label": "Horn" }]"""));
+        var (game, mod) = (Base(), _temp.Mod("mymod", $"[{record}]"));
         Assert.Contains("assets/mymod/sequence/horn.ogg", Assert.Single(PluginSet.LoadWithProblems([game, mod]).Validate().All).ToString());
     }
 

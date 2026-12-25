@@ -20,7 +20,8 @@ internal static class SequenceRules
         var file = set.FindRecording(sequence.Id);
         if (sequence.Recording is not { } its)
         {
-            if (file is null && sequence.Tracks == 0 && !set.IsLeftOut(sequence.Id))
+            // A copy of one of the game's has its tracks and none of its notes.
+            if (file is null && !set.IsLeftOut(sequence.Id) && (sequence.Tracks == 0 || sequence.Id.Namespace != RecordId.BaseNamespace && set.FindAsset(sequence.Id, "dcm") is null))
                 yield return ("", $"There's nothing for it to play: {Wanted(sequence.Id)}.");
             yield break;
         }
