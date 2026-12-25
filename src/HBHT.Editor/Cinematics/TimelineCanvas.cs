@@ -16,7 +16,7 @@ public sealed partial class TimelineCanvas : Control
     private const int Small = 12;
 
     private static readonly Color Back = new(0.15f, 0.155f, 0.17f), Lane = new(0.215f, 0.22f, 0.24f), Edge = new(1, 1, 1, 0.16f), Words = new(1, 1, 1, 0.85f), Dim = new(1, 1, 1, 0.5f), Chosen = new(0.55f, 0.76f, 1),
-        Shot = new(0.27f, 0.31f, 0.38f), Caption = new(0.29f, 0.42f, 0.36f), Music = new(0.38f, 0.31f, 0.46f), Camera = new(0.85f, 0.7f, 0.35f), Cast = new(0.45f, 0.78f, 0.6f), Cue = new(0.24f, 0.44f, 0.5f), Held = new(0.45f, 0.38f, 0.28f), Wrong = new(1, 0.45f, 0.4f), Short = new(1, 0.75f, 0.35f), Head = new(1, 0.83f, 0.35f), Guide = new(0.45f, 0.95f, 1);
+        Shot = new(0.27f, 0.31f, 0.38f), Caption = new(0.29f, 0.42f, 0.36f), Music = new(0.38f, 0.31f, 0.46f), Sound = new(0.5f, 0.36f, 0.56f), Camera = new(0.85f, 0.7f, 0.35f), Cast = new(0.45f, 0.78f, 0.6f), Cue = new(0.24f, 0.44f, 0.5f), Held = new(0.45f, 0.38f, 0.28f), Wrong = new(1, 0.45f, 0.4f), Short = new(1, 0.75f, 0.35f), Head = new(1, 0.83f, 0.35f), Guide = new(0.45f, 0.95f, 1);
 
     private readonly Over _over;
     private Vector2 _pressedAt;
@@ -103,6 +103,12 @@ public sealed partial class TimelineCanvas : Control
     /// <summary>What to call a piece of music.</summary>
     public Func<RecordId, string> MusicOf { get; set; } = id => id.ShortName;
 
+    /// <summary>What to call a sound.</summary>
+    public Func<RecordId, string> SoundName { get; set; } = id => id.ShortName;
+
+    /// <summary>What one of the sounds put in is, in words.</summary>
+    public Func<CinematicPick, string> SaysSound { get; set; } = _ => "";
+
     /// <summary>What one of a shot's cast is called, by their key.</summary>
     public Func<string, string> CastOf { get; set; } = key => key;
 
@@ -147,9 +153,9 @@ public sealed partial class TimelineCanvas : Control
     /// <param name="cast">Its cast.</param>
     /// <param name="extras">Which of the other lanes there are.</param>
     /// <param name="most">How many the largest cast of the cinematic's shots has.</param>
-    public void Show(CinematicTimeline timeline, CinematicPick? here, ShotKeys? camera = null, ShotCast? cast = null, int most = 0, CinematicExtras? extras = null)
+    public void Show(CinematicTimeline timeline, CinematicPick? here, ShotKeys? camera = null, ShotCast? cast = null, int most = 0, CinematicExtras? extras = null, IReadOnlyList<CinematicSpot>? sounds = null)
     {
-        Lanes.Show(timeline, camera, cast, most, extras);
+        Lanes.Show(timeline, camera, cast, most, extras, sounds);
         Here = here;
         OpenRow();
         Grown();
@@ -396,6 +402,7 @@ public sealed partial class TimelineCanvas : Control
             CinematicLane.Cast when Lanes.Cast?.Of(pick.Who) is { } lane => $"{lane.Says(pick.Part, pick.At, CastOf(pick.Who!), NameOfAny).Text}\nDrag it to another time. A double-click goes to it.",
             CinematicLane.Captions => $"“{shot.Captions[pick.At].Text.Trim()}”\n{CinematicTimeline.Seconds(shot.Captions[pick.At].End - shot.Captions[pick.At].Start)} from {from}{wrong}",
             CinematicLane.Fades => $"{NameOf(shot.Fades[pick.At].Color)}, over {CinematicTimeline.Seconds(shot.Fades[pick.At].Length)} from {from}{wrong}",
+            CinematicLane.Sounds => $"{SaysSound(pick)}\nDrag it to another time, or either end to have it go on for longer or shorter. Double-click to pick another.",
             CinematicLane.Music when shot.Music is { } music => $"{MusicOf(music)}\nFrom shot {pick.Shot + 1}, {CinematicTimeline.Seconds(bar.End - bar.First)} from {from}. Double-click to pick another.",
             _ => "",
         });
@@ -454,6 +461,9 @@ public sealed partial class TimelineCanvas : Control
                     break;
                 case CinematicLane.Fades:
                     DrawFade(timeline, bar, at);
+                    break;
+                case CinematicLane.Sounds:
+                    DrawSound(timeline, bar, at);
                     break;
                 case CinematicLane.Music when timeline.Cinematic.Shots[bar.Pick.Shot].Music is { } music:
                     DrawRect(at, Music);
@@ -665,6 +675,41 @@ public sealed partial class TimelineCanvas : Control
             var left = Math.Max(x, 0) + 7;
             Write(EffectName(effect), new Vector2(left, y + 13), Math.Min(x + width, Size.X) - left - 3, Words, 11);
         }
+    }
+
+    /// <summary>A sound that was put in: a bar with its name, filled as high as it's loud, sloping where it comes in and dies away. One that plays once has a broken end.</summary>
+    private void DrawSound(CinematicTimeline timeline, CinematicBar bar, Rect2 at)
+    {
+        if (timeline.Cinematic.Shots[bar.Pick.Shot].Sounds?.ElementAtOrDefault(bar.Pick.At) is not { } sound)
+            return;
+        var colour = bar.Fault == CinematicFault.Never ? Wrong.Darkened(0.35f) : Sound;
+        DrawRect(at, colour with { A = 0.35f });
+        var (loud, right, foot) = (at.Size.Y * Math.Clamp(sound.Volume ?? 1, 0, 1), at.End.X, at.End.Y);
+        var comes = Math.Min((float)(sound.FadeIn * Lanes.Zoom), at.Size.X);
+        var goes = Math.Min((float)(sound.FadeOut * Lanes.Zoom), at.Size.X - comes);
+        if (loud >= 1)
+        {
+            var points = new List<Vector2> { new(at.Position.X, foot) };
+            foreach (var point in new[] { new Vector2(at.Position.X + comes, foot - loud), new Vector2(right - goes, foot - loud), new Vector2(right, foot) })
+            {
+                if (point.DistanceTo(points[^1]) > 0.5f)
+                    points.Add(point);
+            }
+            // As a square where it comes and goes at once.
+            if (comes < 1)
+                points.Insert(1, new Vector2(at.Position.X, foot - loud));
+            if (goes < 1)
+                points.Insert(points.Count - 1, new Vector2(right, foot - loud));
+            points = [.. points.Where((p, i) => i == 0 || p.DistanceTo(points[i - 1]) > 0.01f)];
+            if (points.Count > 2 && Geometry2D.TriangulatePolygon([.. points]).Length > 0)
+                DrawColoredPolygon([.. points], colour);
+        }
+        DrawRect(new Rect2(at.Position, new Vector2(3, at.Size.Y)), Sound.Lightened(0.35f));
+        if (sound.Length is null)
+            DrawDashedLine(new Vector2(right - 1, at.Position.Y), new Vector2(right - 1, foot), Back, 2, 3);
+        DrawRect(at.Grow(-0.5f), Edge, false);
+        var left = Math.Max(at.Position.X, 0) + 7;
+        Write(SoundName(sound.Sound), new Vector2(left, at.Position.Y + 13), Math.Min(right, Size.X) - left - 3, Words, 11);
     }
 
     /// <summary>A move that was brought in: a bar with its name and how long it is, a line where the camera waits for it or rests after it, and faint where the shot is over before it.</summary>

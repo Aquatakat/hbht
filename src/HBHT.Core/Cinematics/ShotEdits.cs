@@ -253,5 +253,5 @@ public sealed partial class ShotEdits(ModSession session, RecordId shot, ShotUse
     /// <summary>A place as a record has it.</summary>
     internal static JsonArray Place(Vector3 at) => [Number(at.X), Number(at.Y), Number(at.Z)];
 
-    private static JsonNode Number(float n) => Math.Round((double)n, 4) + 0.0;
+    internal static JsonNode Number(float n) => Math.Round((double)n, 4) + 0.0;
 }

@@ -765,6 +765,7 @@ public sealed partial class TimelineView
             add("Have them do something…", PickCue, Key.Y, 0);
             add("Have them hold something…", PickHold, Key.H, 0);
             add("Call them something else", FocusName, Key.F2, 0);
+            AddSilentLine(lane.Key, add, menu);
             return;
         }
         menu.AddSeparator();

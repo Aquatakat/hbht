@@ -114,8 +114,7 @@ public partial class CinematicLayer : CanvasLayer
             _mixer!.Stop();
             return;
         }
-        // A tick that draws nothing is the one after the last that did.
-        _tick = player.Drew || player.Shot is not null ? clock.Shots[player.ShotIndex].First + player.Time - 2 : _tick + 1;
+        _tick = clock.TickOf(player, _tick);
         _mixer!.Hear(_tick, sounds.At(_tick, shot => player.Cinematic.Shots[shot].Shot is { } its ? _picture.PlayOf(its) : null));
     }
 

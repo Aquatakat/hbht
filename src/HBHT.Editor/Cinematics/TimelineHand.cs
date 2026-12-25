@@ -195,6 +195,8 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
                 search.EmitSignal(LineEdit.SignalName.TextChanged, what);
                 await Frames(4);
                 search.EmitSignal(LineEdit.SignalName.TextSubmitted, what);
+                if (page.Tried is { } tried)
+                    GD.Print($"hand: the list last played {tried}");
                 break;
             case "play":
                 var (from, began) = (page.Tick, System.Diagnostics.Stopwatch.StartNew());
@@ -206,10 +208,10 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
                     await Frames(1);
                     frames.Add((began.Elapsed - last).TotalMilliseconds);
                 }
-                var heard = page.Sounds;
+                var (heard, many) = (page.Sounds, page.Heard);
                 page.Hold();
                 GD.Print(string.Create(CultureInfo.InvariantCulture, $"hand: {frames.Count} frames, {frames.Average():0.0} ms on average, {string.Join(", ", frames.OrderDescending().Take(4).Select(f => $"{f:0.0}"))} at most"));
-                GD.Print(string.Create(CultureInfo.InvariantCulture, $"hand: {page.Tick - from} ticks in {began.Elapsed.TotalSeconds:0.00} s, begun in {started:0} ms, sounding {heard?.ToString() ?? "nothing"}"));
+                GD.Print(string.Create(CultureInfo.InvariantCulture, $"hand: {page.Tick - from} ticks in {began.Elapsed.TotalSeconds:0.00} s, begun in {started:0} ms, sounding {heard?.ToString() ?? "nothing"} and {many} sounds, {page.Heard} once held"));
                 break;
             case "sweep":
                 // How long each tick's picture takes, over all of it.
@@ -284,7 +286,7 @@ internal sealed class TimelineHand(TimelineView page, MainView main)
         if (parts[0] is "who" or "mark" or "cue" or "hold")
             return OfCast(parts[0], parts[1]);
         var place = parts[1].Split('.').Select(Whole).ToList();
-        var lane = parts[0] switch { "shot" or "dissolve" => CinematicLane.Shots, "caption" => CinematicLane.Captions, "fade" => CinematicLane.Fades, "music" => CinematicLane.Music, "key" or "move" => CinematicLane.Camera, "shake" => CinematicLane.Shakes, _ => throw new ArgumentException($"{parts[0]} isn't on a timeline.") };
+        var lane = parts[0] switch { "shot" or "dissolve" => CinematicLane.Shots, "caption" => CinematicLane.Captions, "fade" => CinematicLane.Fades, "music" => CinematicLane.Music, "sound" => CinematicLane.Sounds, "key" or "move" => CinematicLane.Camera, "shake" => CinematicLane.Shakes, _ => throw new ArgumentException($"{parts[0]} isn't on a timeline.") };
         var bar = Lanes.BarOf(new CinematicPick(lane, place[0] - 1, place.Count > 1 ? lane is CinematicLane.Camera or CinematicLane.Shakes ? place[1] : place[1] - 1 : 0)) ?? (parts[0] == "move" ? default : throw new ArgumentException($"There's no {what}."));
         if (parts[0] == "move")
             bar = Lanes.BarOf(CinematicPick.MoveOf(place[0] - 1)) ?? throw new ArgumentException($"There's no {what}.");

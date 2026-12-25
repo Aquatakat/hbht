@@ -24,10 +24,13 @@ public enum CinematicLane
     Cast,
     Captions,
     Fades,
+
+    /// <summary>The sounds that were put in, of all the shots.</summary>
+    Sounds,
     Music,
 }
 
-/// <summary>What there is on a timeline to pick, by its shot and, for a caption or a fade, its place in the shot's list; for a key or a shake of the shot's camera or something of one of its cast, <paramref name="At"/> is its tick in the shot.</summary>
+/// <summary>What there is on a timeline to pick, by its shot and, for a caption, a fade or a sound, its place in the shot's list; for a key or a shake of the shot's camera or something of one of its cast, <paramref name="At"/> is its tick in the shot.</summary>
 /// <param name="Who">Whose it is, of the shot's cast, by their key, or which of its effects.</param>
 /// <param name="Part">What of theirs it is.</param>
 public readonly record struct CinematicPick(CinematicLane Lane, int Shot, int At = 0, string? Who = null, ShotCastPart Part = ShotCastPart.Member)
@@ -113,12 +116,15 @@ public sealed record CinematicExtras(bool Shakes, bool Weather, int Effects, Fun
     }
 
     /// <summary>The row that each of a shot's effects is on, by their keys: clear of those that go on beside it, while there's room.</summary>
-    public static IReadOnlyDictionary<string, int> RowsOf(ShotRecord shot, Func<ShotEffect, int> endOf)
+    public static IReadOnlyDictionary<string, int> RowsOf(ShotRecord shot, Func<ShotEffect, int> endOf) => RowsOf(shot.Effects ?? [], e => e.Key, e => e.Tick, endOf);
+
+    /// <summary>The row that each of what goes on beside others is on, by its key.</summary>
+    public static IReadOnlyDictionary<TKey, int> RowsOf<T, TKey>(IEnumerable<T> all, Func<T, TKey> keyOf, Func<T, int> firstOf, Func<T, int> endOf) where TKey : notnull
     {
-        var (rows, ends) = (new Dictionary<string, int>(), new List<int>());
-        foreach (var effect in (shot.Effects ?? []).OrderBy(e => e.Tick))
+        var (rows, ends) = (new Dictionary<TKey, int>(), new List<int>());
+        foreach (var one in all.OrderBy(firstOf))
         {
-            var row = ends.FindIndex(e => e <= effect.Tick);
+            var row = ends.FindIndex(e => e <= firstOf(one));
             if (row < 0 && ends.Count < MostRows)
             {
                 ends.Add(0);
@@ -127,8 +133,8 @@ public sealed record CinematicExtras(bool Shakes, bool Weather, int Effects, Fun
             // With none free it's over the one that's over the soonest.
             else if (row < 0)
                 row = ends.IndexOf(ends.Min());
-            ends[row] = Math.Max(ends[row], endOf(effect));
-            rows[effect.Key] = row;
+            ends[row] = Math.Max(ends[row], endOf(one));
+            rows[keyOf(one)] = row;
         }
         return rows;
     }
@@ -140,7 +146,7 @@ public sealed record CinematicExtras(bool Shakes, bool Weather, int Effects, Fun
 /// </summary>
 public sealed class CinematicLanes
 {
-    public const float RulerHigh = 22, ShotHigh = 60, RowHigh = 24, KeysHigh = 34, ShakesHigh = 18, WeatherHigh = 18, EffectHigh = 17, MusicHigh = 22, Gap = 4;
+    public const float RulerHigh = 22, ShotHigh = 60, RowHigh = 24, KeysHigh = 34, ShakesHigh = 18, WeatherHigh = 18, EffectHigh = 17, SoundHigh = 18, MusicHigh = 22, Gap = 4;
 
     /// <summary>How tall one of the cast's row is, folded, and open: their marks, what they do and what they hold, one under another. However many there are, no more than <see cref="CastMost"/> of them is in sight.</summary>
     public const float FoldedHigh = 18, MarksHigh = 18, CuesHigh = 17, HoldsHigh = 15, OpenHigh = MarksHigh + CuesHigh + HoldsHigh, CastMost = OpenHigh + 4 * FoldedHigh;
@@ -162,7 +168,7 @@ public sealed class CinematicLanes
 
     private CinematicTimeline? _timeline;
     private bool _isFitted = true;
-    private int _captionRows = 1, _fadeRows = 1;
+    private int _captionRows = 1, _fadeRows = 1, _soundRows;
 
     public CinematicTimeline? Timeline => _timeline;
 
@@ -177,6 +183,9 @@ public sealed class CinematicLanes
 
     /// <summary>Which lanes there are beside those that there always are.</summary>
     public CinematicExtras Extras { get; private set; } = CinematicExtras.None;
+
+    /// <summary>The sounds that were put in, on the clock.</summary>
+    public IReadOnlyList<CinematicSpot> Sounds { get; private set; } = [];
 
     public float Width { get; private set; }
 
@@ -197,10 +206,11 @@ public sealed class CinematicLanes
     /// <param name="cast">Its cast.</param>
     /// <param name="most">How many the largest cast of the cinematic's shots has, for which there's room whichever shot it is, so that nothing moves as one goes to the next.</param>
     /// <param name="extras">Which of the other lanes there are for the cinematic's shots, or null to go by the one that's worked on.</param>
-    public void Show(CinematicTimeline timeline, ShotKeys? camera = null, ShotCast? cast = null, int most = 0, CinematicExtras? extras = null)
+    /// <param name="sounds">Its sounds (<see cref="CinematicSounds.SpotsOf"/>), which have a lane once there are any.</param>
+    public void Show(CinematicTimeline timeline, ShotKeys? camera = null, ShotCast? cast = null, int most = 0, CinematicExtras? extras = null, IReadOnlyList<CinematicSpot>? sounds = null)
     {
         Extras = extras ?? (camera is null ? CinematicExtras.None : CinematicExtras.Of([camera.Record], CinematicExtras.None.EndOf));
-        (_timeline, Camera, Cast) = (timeline, camera, cast);
+        (_timeline, Camera, Cast, Sounds) = (timeline, camera, cast, sounds ?? []);
         _most = Math.Max(most, cast?.Lanes.Count ?? 0);
         LayRows();
         var bars = new List<CinematicBar>();
@@ -265,6 +275,10 @@ public sealed class CinematicLanes
         }
         _captionRows = Put(CinematicLane.Captions, timeline.Captions);
         _fadeRows = Put(CinematicLane.Fades, timeline.Fades);
+        var beside = CinematicExtras.RowsOf(Sounds, s => (s.Shot, s.At), s => s.First, s => Math.Max(s.End, s.First + 1));
+        _soundRows = beside.Values.DefaultIfEmpty(-1).Max() + 1;
+        foreach (var sound in Sounds)
+            bars.Add(new CinematicBar(new CinematicPick(CinematicLane.Sounds, sound.Shot, sound.At), sound.First, sound.First, Math.Max(sound.End, sound.First + 1), beside[(sound.Shot, sound.At)], sound.Fault));
         foreach (var piece in timeline.Music)
             bars.Add(new CinematicBar(new CinematicPick(CinematicLane.Music, piece.Shot), piece.First, piece.End, piece.End, 0));
         Bars = bars;
@@ -399,7 +413,8 @@ public sealed class CinematicLanes
         CinematicLane.Cast => Under(CinematicLane.Effects),
         CinematicLane.Captions => TopOf(CinematicLane.Cast) + (HasCamera ? CastHigh + Gap : 0),
         CinematicLane.Fades => TopOf(CinematicLane.Captions) + _captionRows * RowHigh + Gap,
-        _ => TopOf(CinematicLane.Fades) + _fadeRows * RowHigh + Gap,
+        CinematicLane.Sounds => TopOf(CinematicLane.Fades) + _fadeRows * RowHigh + Gap,
+        _ => Under(CinematicLane.Sounds),
     };
 
     // One that isn't there takes no gap either.
@@ -416,6 +431,7 @@ public sealed class CinematicLanes
         CinematicLane.Cast => HasCamera ? CastHigh : 0,
         CinematicLane.Captions => _captionRows * RowHigh,
         CinematicLane.Fades => _fadeRows * RowHigh,
+        CinematicLane.Sounds => _soundRows * SoundHigh,
         _ => MusicHigh,
     };
 
@@ -547,6 +563,8 @@ public sealed class CinematicLanes
             return (KeyX(bar.First) - KeyWide / 2, TopOf(lane), KeyWide, WeatherHigh);
         if (lane == CinematicLane.Effects)
             return (x, TopOf(lane) + bar.Row * EffectHigh, Math.Max(end - x, 4), EffectHigh - 1);
+        if (lane == CinematicLane.Sounds)
+            return (x, TopOf(lane) + bar.Row * SoundHigh, Math.Max(end - x, 4), SoundHigh - 1);
         if (lane == CinematicLane.Cast)
         {
             // One that's out of sight is nowhere.
@@ -669,7 +687,7 @@ public sealed class CinematicLanes
             var inside = Math.Min(Edge, width * EdgeShare);
             return x < left + inside ? (CinematicPart.Start, Math.Abs(x - left)) : x >= left + width - inside ? (CinematicPart.End, Math.Abs(x - left - width)) : (CinematicPart.Body, Edge - 1);
         }
-        if (bar.Pick.Lane is CinematicLane.Captions or CinematicLane.Fades or CinematicLane.Shakes or CinematicLane.Effects)
+        if (bar.Pick.Lane is CinematicLane.Captions or CinematicLane.Fades or CinematicLane.Shakes or CinematicLane.Effects or CinematicLane.Sounds)
         {
             var inside = Math.Min(Edge, width * EdgeShare);
             var full = X(bar.Full);

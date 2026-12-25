@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json;
 using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Tests;
@@ -251,5 +252,59 @@ public sealed class ShotRuleTests : IDisposable
         Says("camera.path[300]", "It's at tick 300, and the shot is over at 100.", Shot(camera: """{ "tick": 0, "position": [0, 2, 0], "aim": [0, 1, 5] }, { "tick": 300, "fov": 20 }"""));
         // By the longest that it's played for, and not where nothing plays it.
         Assert.Empty(Problems(Load(Shot(camera: """{ "tick": 0, "position": [0, 2, 0], "aim": [0, 1, 5] }, { "tick": 300, "fov": 20 }"""), """{ "shot": "mymod:shot/walk", "length": 100 }, { "shot": "mymod:shot/walk", "length": 400 }""")));
+    }
+
+    // ---- Sounds --------------------------------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("shots[0].sounds[0].start", "A sound begins with its shot at the soonest. For one that's heard before the cut, give it to the shot before.", "\"start\": -5")]
+    [InlineData("shots[0].sounds[0].start", "It's never heard: it's to begin at tick 98, and the shot's last picture is at 97.", "\"start\": 98")]
+    [InlineData("shots[0].sounds[0].length", "A sound goes on for a tick at the least. Left out, it plays once, for as long as it lasts.", "\"start\": 1, \"length\": 0")]
+    [InlineData("shots[0].sounds[0].volume", "It's a share, from 0 for silence to 1 for as loud as the game's own sounds are.", "\"start\": 1, \"volume\": 1.5")]
+    [InlineData("shots[0].sounds[0].fadeIn", "It comes in over so many ticks, or none.", "\"start\": 1, \"fadeIn\": -1")]
+    [InlineData("shots[0].sounds[0].fadeOut", "It dies away over so many ticks, or none.", "\"start\": 1, \"fadeOut\": -1")]
+    [InlineData("shots[0].sounds[0]", "It's never as loud as it's to be: it comes in and dies away over 50 ticks, and goes on for 40.", "\"start\": 1, \"length\": 40, \"fadeIn\": 30, \"fadeOut\": 20")]
+    [InlineData("shots[0].sounds[0].on", "There's no one called \"bob\" in the cast, which has \"ada\".", "\"start\": 1, \"on\": \"bob\"")]
+    public void WhatsWrongWithASoundIsSaid(string path, string message, string sound)
+    {
+        var problems = Problems(Load(Shot(Member("")), Heard(sound)));
+        Assert.True(problems.Contains((path, message)), string.Join("\n", problems));
+    }
+
+    private static string Heard(string sound, string shot = "\"shot\": \"mymod:shot/walk\"") => $$"""{ {{shot}}, "length": 100, "sounds": [ { "sound": "aidyn:sequence/0x0001", {{sound}} } ] }""";
+
+    [Fact]
+    public void OneThatsRightHasNothingSaidOfIt()
+    {
+        Assert.Empty(Problems(Load(Shot(Member("")), Heard("\"start\": 97, \"length\": 900, \"volume\": 0, \"fadeIn\": 60, \"on\": \"ada\", \"position\": [ 0, 1, 0 ]"))));
+        Assert.Empty(Problems(Load(Under("\"path\": [], \"lightning\": [ { \"tick\": 5, \"thunder\": 0 } ]"))));
+        Says("weather.lightning[5].thunder", "Thunder comes with its lightning or after it, by so many ticks. Leave it out for thunder that's near.", Under("\"path\": [], \"lightning\": [ { \"tick\": 5, \"thunder\": -1 } ]"));
+    }
+
+    [Fact]
+    public void AShotThatIsntComposedHasNowhereForASoundToComeFrom()
+    {
+        const string Baked = "\"scene\": \"aidyn:scene/0x0011\", \"animation\": \"aidyn:animation/0x0012\", \"near\": 1, \"far\": 30";
+        const string Message = "Only a shot you compose has a place for a sound to come from. In one of the game's it's heard everywhere the same.";
+        var problems = Problems(Load(Shot(), Heard("\"start\": 1, \"on\": \"ada\", \"position\": [ 0, 1, 0 ]", Baked)));
+        Assert.Contains(("shots[0].sounds[0].on", Message), problems);
+        Assert.Contains(("shots[0].sounds[0].position", Message), problems);
+        Assert.Empty(Problems(Load(Shot(), Heard("\"start\": 1", Baked))));
+    }
+
+    /// <summary>What an effect or a sound is on is one of the cast, and what a trigger is on is an event, in the fields, a step's words and the changes' alike.</summary>
+    [Fact]
+    public void OnIsWhomItsOn()
+    {
+        Assert.Equal("On whom", FieldWords.Label(typeof(ShotEffect), "on"));
+        Assert.Equal("On whom", FieldWords.Label(typeof(CinematicSound), "on"));
+        Assert.Equal("On event", FieldWords.Label(typeof(TriggerRecord), "on"));
+        _ = Load(Burning("\"tick\": 1, \"on\": \"ada\""));
+        var session = ModSession.New(_temp.Root, new PluginManifest("third", "Third", "1.0.0", ["aidyn", "mymod"]));
+        var form = new RecordForm(session, Walk);
+        Assert.Contains("on whom", form.InWords(FieldPath.Find("effects[fire].on", session.Plugins.GetJson(Walk)!, typeof(ShotRecord)), whole: false), StringComparison.OrdinalIgnoreCase);
+        var words = new ValueWords(session.Catalog);
+        Assert.EndsWith("On whom", words.Path(RecordTypes.Shot, "effects[fire].on"));
+        Assert.EndsWith("On event", words.Path(RecordTypes.Trigger, "on"));
     }
 }

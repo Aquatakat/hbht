@@ -33,7 +33,7 @@ public sealed partial class TimelineView : VBoxContainer
     private readonly HScrollBar _scroll = new() { Step = 0 };
     private readonly Label _clock = new() { CustomMinimumSize = new Vector2(250, 0), VerticalAlignment = VerticalAlignment.Center }, _says = new() { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Stop };
     private readonly FormView _fields;
-    private readonly Button _play, _addShot, _addCaption, _addFade, _addDissolve, _copy, _takeOut, _makeFlag, _firstShot;
+    private readonly Button _play, _addShot, _addCaption, _addFade, _sound, _addDissolve, _copy, _takeOut, _makeFlag, _firstShot;
     private readonly List<Button> _edits = [];
 
     private CinematicEdits? _of;
@@ -72,6 +72,7 @@ public sealed partial class TimelineView : VBoxContainer
         _addShot = Edits("+ Shot", "Put in a shot, a new one or one there is, after the one at the playhead (Insert)", () => PickShot());
         _addCaption = Edits("+ Caption", "Write a caption at the playhead (C)", WriteNew);
         _addFade = Edits("+ Fade", "Put a fade at the playhead (F)", () => OfferFades(_addFade!));
+        _sound = Edits("+ Sound", "Put in a sound at the playhead, from a list that plays each (X)", PickSound);
         _addDissolve = Edits("Dissolve", "Have the shot that's chosen, or the one that starts nearest the playhead, dissolve in from the one before it, or cut in again (D)", TurnDissolve);
         _copy = Edits("Copy", "Put a copy of the shot after it (Ctrl+D)", CopyShot);
         _takeOut = Edits("Take out", "Take out what's chosen (Delete)", TakeOut);
@@ -257,6 +258,7 @@ public sealed partial class TimelineView : VBoxContainer
             _canvas.Lanes.Fit();
         }
         MakeScreen(state);
+        WarmSounds();
         _fields.Typed = _tab.TypedFields;
         // Whose name the captions say.
         var leader = state.Game?.Game.PlayerName ?? "";
@@ -333,7 +335,7 @@ public sealed partial class TimelineView : VBoxContainer
         if (_naming.Visible)
             _called.Text = ShortOf(_canvas.Here!.Value.Who!);
         _isFilling = false;
-        _copy.Disabled = _canvas.Here is { IsDissolve: true } or not ({ Lane: CinematicLane.Shots or CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Weather or CinematicLane.Effects } or { Lane: CinematicLane.Cast, Part: not ShotCastPart.Member });
+        _copy.Disabled = _canvas.Here is { IsDissolve: true } or not ({ Lane: CinematicLane.Shots or CinematicLane.Camera or CinematicLane.Shakes or CinematicLane.Weather or CinematicLane.Effects or CinematicLane.Sounds } or { Lane: CinematicLane.Cast, Part: not ShotCastPart.Member });
         _takeOut.Disabled = _canvas.Here is null;
     }
 
@@ -343,7 +345,7 @@ public sealed partial class TimelineView : VBoxContainer
         var (text, colour) = ("", Dim);
         if (_canvas.Lanes.Timeline is { } timeline)
         {
-            var wrong = timeline.Captions.Concat(timeline.Fades).Count(m => m.Fault == CinematicFault.Never);
+            var wrong = timeline.Captions.Concat(timeline.Fades).Count(m => m.Fault == CinematicFault.Never) + _canvas.Lanes.Sounds.Count(s => s.Fault == CinematicFault.Never);
             if (_canvas.Here is { Lane: CinematicLane.Captions or CinematicLane.Fades } here && timeline.Says(here) is { } says)
                 (text, colour) = (says, Wrong);
             else if (_canvas.Here is { IsDissolve: true } into)
@@ -351,7 +353,7 @@ public sealed partial class TimelineView : VBoxContainer
             else if (ShakeHere is { } shake)
                 (text, colour) = _canvas.Lanes.BarOf(_canvas.Here!.Value) is { Fault: CinematicFault.Never } ? ($"{SaysShake(shake)} None of it is seen, as it's {(shake.Tick < 1 ? "over before the shot's first picture" : "after the shot's last picture")}.", Wrong)
                     : ($"{SaysShake(shake)} Up and Down have it be stronger or weaker · 1, 2 and 3 have it be by hand, a ship's or the ground's · drag it or its ends · , and . nudge it", Dim);
-            else if (SaysChosen() is var (chosen, isBad))
+            else if ((SaysChosenSound() ?? SaysChosen()) is var (chosen, isBad))
                 (text, colour) = (chosen, isBad ? Wrong : Dim);
             else if (_canvas.Here is { IsMove: true } && _canvas.Lanes.Camera is { Move: { } move } of_)
                 (text, colour) = ($"{char.ToUpperInvariant(move.Says(of_.Last)[0])}{move.Says(of_.Last)[1..]} Drag it to another time, or , and . nudge it · Delete goes back to keys", move.Length == 0 || move.Start > of_.Last ? Wrong : Dim);
@@ -375,10 +377,10 @@ public sealed partial class TimelineView : VBoxContainer
             else if (!timeline.IsWhole)
                 (text, colour) = ("It's over an hour long, so not all of it is here.", Wrong);
             else if (_canvas.Here is null && wrong > 0)
-                (text, colour) = (wrong == 1 ? "One thing in it never shows, in red under the others." : $"{wrong} things in it never show, in red under the others.", Wrong);
+                (text, colour) = (wrong == 1 ? "One thing in it never comes on, in red." : $"{wrong} things in it never come on, in red.", Wrong);
             else
                 text = _of?.WhyNot is not null ? "Space plays · the arrows step by a tick · Page Up and Page Down by a shot"
-                    : $"Space plays · arrows step, Page Up and Down by shots · C writes a caption, F adds a fade, D a dissolve, Insert a shot, M picks its music{(_canvas.Lanes.HasCamera ? ", F4 sets the camera, K shakes it, J puts in a fire or a burst, L sets the weather, N goes through the cast" : "")} · , and . nudge what's chosen";
+                    : $"Space plays · arrows step, Page Up and Down by shots · C writes a caption, F adds a fade, D a dissolve, Insert a shot, M picks its music, X puts in a sound{(_canvas.Lanes.HasCamera ? ", F4 sets the camera, K shakes it, J puts in a fire or a burst, L sets the weather, N goes through the cast" : "")} · , and . nudge what's chosen";
         }
         (_says.Text, _says.TooltipText) = (text, text);
         _says.AddThemeColorOverride("font_color", colour);
@@ -433,9 +435,13 @@ public sealed partial class TimelineView : VBoxContainer
                 Write(pick);
             else if (pick.Lane == CinematicLane.Music)
                 PickMusic(pick.Shot);
+            else if (pick.Lane == CinematicLane.Sounds)
+                ChangeSound();
         };
         _canvas.Dragged += Preview;
         _canvas.EffectName = NameOfEffect;
+        _canvas.SoundName = NameOfSound;
+        _canvas.SaysSound = SaysSound;
         _canvas.SaysEffect = SaysEffect;
         _canvas.SaysAir = SaysAir;
         _canvas.CastOf = NameOf;
@@ -630,7 +636,7 @@ public sealed partial class TimelineView : VBoxContainer
         if (key.AltPressed || key.MetaPressed)
             return false;
         var by = key.ShiftPressed ? 10 : 1;
-        if (OnAirKey(key) || OnCastKey(key))
+        if (OnSoundKey(key) || OnAirKey(key) || OnCastKey(key))
             return true;
         if (key.CtrlPressed)
         {
@@ -803,6 +809,8 @@ public sealed partial class TimelineView : VBoxContainer
             CopyShake(shake);
         else if (Here is { Lane: CinematicLane.Effects or CinematicLane.Weather } air)
             CopyAir(air);
+        else if (Here is { Lane: CinematicLane.Sounds } sound)
+            CopySound(sound);
         else if (Here is { Lane: CinematicLane.Cast } one)
             CopyCast(one);
         else if (Here is { Lane: CinematicLane.Shots, IsDissolve: false } shot)
@@ -916,7 +924,7 @@ public sealed partial class TimelineView : VBoxContainer
                 return pick with { At = on };
             });
         }
-        if (pick.Lane is not (CinematicLane.Captions or CinematicLane.Fades))
+        if (pick.Lane is not (CinematicLane.Captions or CinematicLane.Fades or CinematicLane.Sounds))
             return;
         // By its own shot's clock, which it stays in.
         var timing = CinematicEdits.TimingOf(timeline.Cinematic, pick);
@@ -1093,7 +1101,10 @@ public sealed partial class TimelineView : VBoxContainer
                     Add("Put a shot after it…", () => PickShot(pick.Shot + 1), Key.Insert);
                     Add("Copy", CopyShot, Key.D, KeyModifierMask.MaskCtrl);
                     if (ComposedAt(pick.Shot) is not null)
+                    {
                         Add("Its place, hour and weather", ShowPlace, Key.P);
+                        Add("What's heard of it by itself…", OfferSilence, Key.X, KeyModifierMask.MaskShift);
+                    }
                     Add("Move it earlier", () => Nudge(-1), Key.Comma);
                     Add("Move it later", () => Nudge(1), Key.Period);
                     Add("Pick its music…", () => PickMusic(pick.Shot), Key.M);
@@ -1112,6 +1123,9 @@ public sealed partial class TimelineView : VBoxContainer
                     break;
                 case CinematicLane.Cast:
                     AddCastLines(pick, Add, menu);
+                    break;
+                case CinematicLane.Sounds:
+                    AddSoundLines(Add, menu);
                     break;
                 case CinematicLane.Captions:
                     Add("Write in it", () => Write(pick), Key.Enter);
@@ -1149,6 +1163,7 @@ public sealed partial class TimelineView : VBoxContainer
             Add("Write a caption here", () => At(tick, WriteNew), Key.C);
             foreach (var colour in Colours)
                 Add($"{TimelineCanvas.NameOf(colour)} here", () => At(tick, () => Do(() => Spot() is { } spot ? _of!.AddFade(spot.Shot, spot.Start, colour) : null)));
+            Add("Put in a sound…", () => At(tick, PickSound), Key.X);
             if (ComposedAt(timeline.ShotAt(tick)) is not null)
             {
                 Add("Set the camera here", () => At(tick, () => SetCamera()), Key.F4);

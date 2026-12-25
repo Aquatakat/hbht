@@ -175,6 +175,9 @@ public sealed class CinematicTimeline
     /// <summary>The time a shot's scene is posed at on a tick, or null where it isn't in the picture then.</summary>
     public int? PosedAt(int shot, int tick) => At(tick) is not { } now ? null : now.Shot == shot ? now.Time : now.Leaving is { } leaving && leaving.Shot == shot ? leaving.Time : null;
 
+    /// <summary>The tick that a player of the same cinematic is on, by the one it was on before its last step (-1 as it begins): one that draws nothing is the one after that.</summary>
+    public int TickOf(CinematicPlayer player, int before) => player.Drew ? _shots[player.ShotIndex].First + player.Time - 2 : before + 1;
+
     /// <summary>The tick on which a shot's captions and fades are at a time of theirs. The shot's end doesn't stop it: they count what's drawn after it too.</summary>
     public int TickAt(int shot, int time) => time <= 1 ? _shots[shot].First : After(_shots[shot].First, time) - 1;
 

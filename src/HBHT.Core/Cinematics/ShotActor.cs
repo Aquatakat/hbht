@@ -91,9 +91,9 @@ public sealed partial class ShotActor
             if (_motion is not null && plugins.TryGet<EmittersRecord>(EmittersRecord.IdOf(record.Scene)) is { Emitters.Count: > 0 } emitters)
                 (Emitters, _motion.Starts) = (emitters, Starts);
         }
+        _onFoot = member is { Entity: not null, Flies: false };
         if (surface is not null && _motion is not null && Entity is { } heard)
             Hear(plugins, plugins.TryGet<DbRecord>(heard)?.Sounds, surface);
-        _onFoot = member is { Entity: not null, Flies: false };
         _places = [.. member.Path.Where(k => k.Position is not null).OrderBy(k => k.Tick)];
         _ways = [.. member.Path.Where(k => k.Facing is { } f && new Vector2(f.X, f.Z).LengthSquared() > 1e-12f).OrderBy(k => k.Tick)];
         _place = new ShotTrack(_places.Select(k => new TrackKey(k.Tick, _origin + k.Position!.Value, k.Cut, k.Steady)), Cuts());

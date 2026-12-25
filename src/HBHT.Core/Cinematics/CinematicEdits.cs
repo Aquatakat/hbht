@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using HBHT.Plugins;
@@ -15,7 +16,7 @@ namespace HBHT.Core.Cinematics;
 public sealed record CinematicSource(RecordId? Cinematic, int Shot, string Name, string? Said, CinematicShot Record);
 
 /// <summary>When something on a timeline is to be: its shot, and its times by that shot's clock.</summary>
-/// <param name="Length">How long a caption is up, or how long a fade takes to come to its colour.</param>
+/// <param name="Length">How long a caption is up, how long a fade takes to come to its colour, or how long a sound goes on, with 0 for one that plays once.</param>
 /// <param name="Hold">How much longer a fade's colour stays.</param>
 public readonly record struct CinematicTiming(int Shot, int Start, int Length, int Hold = 0);
 
@@ -23,7 +24,7 @@ public readonly record struct CinematicTiming(int Shot, int Start, int Length, i
 /// Each thing that's done to a cinematic on its timeline (docs/systems/editor.md#a-cinematics-timeline), as one step of the session's to undo. A static one of the same name says what it does to the record's
 /// JSON, for a drag to be seen before it's let go. What can't be done is a <see cref="ModEditException"/>, and changes nothing.
 /// </summary>
-/// <remarks>The game reads a shot's captions and fades in order, each once the one before has come on, so a list is kept in the order of its starts.</remarks>
+/// <remarks>The game reads a shot's captions and fades in order, each once the one before has come on, so a list is kept in the order of its starts, and the sounds' with them.</remarks>
 public sealed class CinematicEdits(ModSession session, RecordId cinematic)
 {
     /// <summary>How long a new caption and a new fade are.</summary>
@@ -171,6 +172,7 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
             SetMusic(json, Heard((JsonArray)session.Plugins.GetJson(from)!["shots"]!, source.Shot));
             json.Remove("captions");
             json.Remove("fades");
+            json.Remove("sounds");
             json.Remove("dissolve");
         }
         else
@@ -384,17 +386,19 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
         return at;
     }
 
-    // ---- Captions and fades ------------------------------------------------------------------------------------------------------
+    // ---- Captions, fades and sounds ------------------------------------------------------------------------------------------------------
 
-    /// <summary>When a caption or a fade is, by its shot's clock.</summary>
+    /// <summary>When a caption, a fade or a sound is, by its shot's clock.</summary>
     public static CinematicTiming TimingOf(CinematicRecord record, CinematicPick pick)
     {
         if (pick.Lane == CinematicLane.Fades)
             return record.Shots[pick.Shot].Fades[pick.At] is var f ? new CinematicTiming(pick.Shot, f.Start, f.Length, f.Hold) : default;
+        if (pick.Lane == CinematicLane.Sounds)
+            return record.Shots[pick.Shot].Sounds![pick.At] is var s ? new CinematicTiming(pick.Shot, s.Start, s.Length ?? 0) : default;
         return record.Shots[pick.Shot].Captions[pick.At] is var c ? new CinematicTiming(pick.Shot, c.Start, c.End - c.Start) : default;
     }
 
-    /// <summary>Has a caption or a fade come at another time, or go on longer, in whichever shot that's in.</summary>
+    /// <summary>Has a caption, a fade or a sound come at another time, or go on longer, in whichever shot that's in.</summary>
     /// <returns>Where it is then.</returns>
     public CinematicPick Retime(CinematicPick pick, CinematicTiming to)
     {
@@ -412,7 +416,20 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
         list.RemoveAt(pick.At);
         Tidy(record, pick.Shot, pick.Lane);
         item["start"] = Math.Max(0, to.Start);
-        if (pick.Lane == CinematicLane.Captions)
+        if (pick.Lane == CinematicLane.Sounds)
+        {
+            if (to.Length > 0)
+                item["length"] = to.Length;
+            else
+                item.Remove("length");
+            // Those of another shot aren't there, and its place is another.
+            if (to.Shot != pick.Shot && Of(pick.Shot) != Of(to.Shot))
+            {
+                item.Remove("on");
+                item.Remove("position");
+            }
+        }
+        else if (pick.Lane == CinematicLane.Captions)
         {
             item["end"] = Math.Max(0, to.Start) + Math.Max(1, to.Length);
         }
@@ -425,6 +442,8 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
                 item.Remove("hold");
         }
         return Insert(record, pick.Lane, to.Shot, item);
+
+        string? Of(int shot) => (string?)Shot(Shots(record), shot)["shot"];
     }
 
     /// <summary>Adds a caption, which is up for a length or until the shot's next.</summary>
@@ -456,6 +475,90 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
         return at;
     }
 
+    // ---- Sounds -------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Puts in a sound.</summary>
+    /// <param name="name">What it's called.</param>
+    /// <returns>Where it is.</returns>
+    public CinematicPick AddSound(int shot, CinematicSound sound, string name)
+    {
+        var at = default(CinematicPick);
+        Edit($"Put {name} in {Name}", r => at = AddSound(r, shot, sound));
+        return at;
+    }
+
+    public static CinematicPick AddSound(JsonObject record, int shot, CinematicSound sound) => Insert(record, CinematicLane.Sounds, shot, JsonSerializer.SerializeToNode(sound, PluginJson.Options)!.AsObject());
+
+    /// <summary>Has one be another sound, when, where and as loud as it is.</summary>
+    /// <param name="length">How long it goes on, or null to play once.</param>
+    public void ChangeSound(CinematicPick pick, RecordId sound, string name, int? length)
+    {
+        if (SoundAt(pick) is not { } was || was.Sound == sound && was.Length == length)
+            return;
+        EditSound(pick, $"Have {Called(pick)} be {name}", s =>
+        {
+            s["sound"] = sound.ToString();
+            Set(s, "length", length);
+        });
+    }
+
+    /// <summary>Has one be so loud, a share of all it can be.</summary>
+    public void SetVolume(CinematicPick pick, float volume)
+    {
+        volume = MathF.Round(Math.Clamp(volume, 0, 1), 2);
+        if (SoundAt(pick) is { } was && (was.Volume ?? 1) != volume)
+            EditSound(pick, $"Have {Called(pick)} be {(volume > (was.Volume ?? 1) ? "louder" : "softer")}", s => Set(s, "volume", volume == 1 ? null : ShotEdits.Number(volume)));
+    }
+
+    /// <summary>Has one come in and die away over so many ticks.</summary>
+    public void SetSoundFades(CinematicPick pick, int fadeIn, int fadeOut)
+    {
+        (fadeIn, fadeOut) = (Math.Max(0, fadeIn), Math.Max(0, fadeOut));
+        if (SoundAt(pick) is { } was && (was.FadeIn, was.FadeOut) != (fadeIn, fadeOut))
+            EditSound(pick, fadeIn + fadeOut == 0 ? $"Have {Called(pick)} come and go at once" : $"Have {Called(pick)} come in and die away", s =>
+            {
+                Set(s, "fadeIn", fadeIn == 0 ? null : fadeIn);
+                Set(s, "fadeOut", fadeOut == 0 ? null : fadeOut);
+            });
+    }
+
+    /// <summary>Has one be heard from someone of its shot's cast, or from a place in it, or with neither, everywhere the same.</summary>
+    public void SetFrom(CinematicPick pick, string? on, Vector3? position, string from)
+    {
+        if (SoundAt(pick) is { } was && (was.On, was.Position) != (on, position))
+            EditSound(pick, $"Have {Called(pick)} be heard {from}", s =>
+            {
+                Set(s, "on", on);
+                Set(s, "position", position is { } at ? ShotEdits.Place(at) : null);
+            });
+    }
+
+    /// <summary>Puts a copy of one at another time.</summary>
+    /// <returns>Where the copy is.</returns>
+    public CinematicPick CopySound(CinematicPick pick, int shot, int start)
+    {
+        var at = pick;
+        Edit($"Copy {Called(pick)}", r =>
+        {
+            var copy = Insert(r, CinematicLane.Sounds, pick.Shot, (JsonObject)Item(List(r, pick.Shot, CinematicLane.Sounds), pick.At).DeepClone());
+            at = Retime(r, copy, TimingOf(Read(r)!, copy) with { Shot = shot, Start = start });
+        });
+        return at;
+    }
+
+    /// <summary>One of its sounds, or null where there's none.</summary>
+    public CinematicSound? SoundAt(CinematicPick pick) => pick.Lane == CinematicLane.Sounds && Read(Json) is { } record && Has(record, pick) ? record.Shots[pick.Shot].Sounds![pick.At] : null;
+
+    private void EditSound(CinematicPick pick, string what, Action<JsonObject> change) => Edit(what, r => change(Item(List(r, pick.Shot, CinematicLane.Sounds), pick.At)));
+
+    private static void Set(JsonObject item, string field, JsonNode? value)
+    {
+        if (value is null)
+            item.Remove(field);
+        else
+            item[field] = value;
+    }
+
     /// <summary>Has a caption say something else. With nothing to say, it's taken out.</summary>
     public void SetText(CinematicPick caption, string text)
     {
@@ -473,7 +576,7 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
         Edit($"Set the colour of {Called(fade)}", r => Item(List(r, fade.Shot, CinematicLane.Fades), fade.At)["color"] = color.ToString());
     }
 
-    /// <summary>Takes out a shot, a dissolve, a caption or a fade.</summary>
+    /// <summary>Takes out a shot, a dissolve, a caption, a fade or a sound.</summary>
     public void Remove(CinematicPick pick)
     {
         if (pick.IsDissolve)
@@ -517,6 +620,7 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
     {
         CinematicLane.Captions => pick.At < record.Shots[pick.Shot].Captions.Count,
         CinematicLane.Fades => pick.At < record.Shots[pick.Shot].Fades.Count,
+        CinematicLane.Sounds => pick.At < (record.Shots[pick.Shot].Sounds?.Count ?? 0),
         CinematicLane.Shots when pick.IsDissolve => record.Shots[pick.Shot].Dissolve > 0,
         // Its keys and its cast are in the shot's own record.
         CinematicLane.Camera or CinematicLane.Cast => false,
@@ -527,7 +631,7 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
     public static FieldPath PathOf(CinematicPick pick)
     {
         var shot = FieldPath.Root.Field("shots").Item(pick.Shot);
-        return pick.Lane is CinematicLane.Captions or CinematicLane.Fades ? shot.Field(FieldOf(pick.Lane)).Item(pick.At) : shot;
+        return pick.Lane is CinematicLane.Captions or CinematicLane.Fades or CinematicLane.Sounds ? shot.Field(FieldOf(pick.Lane)).Item(pick.At) : shot;
     }
 
     /// <summary>What a field of the record is part of, or null for the record's own.</summary>
@@ -538,14 +642,14 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
             steps.Insert(0, at);
         if (steps.Count < 2 || steps[0].Name != "shots" || steps[1].At is not { } shot)
             return null;
-        return steps.Count > 3 && steps[2].Name is ("captions" or "fades") && steps[3].At is { } its
-            ? new CinematicPick(steps[2].Name == "captions" ? CinematicLane.Captions : CinematicLane.Fades, shot, its) : new CinematicPick(CinematicLane.Shots, shot);
+        return steps.Count > 3 && steps[2].Name is ("captions" or "fades" or "sounds") && steps[3].At is { } its
+            ? new CinematicPick(steps[2].Name switch { "captions" => CinematicLane.Captions, "fades" => CinematicLane.Fades, _ => CinematicLane.Sounds }, shot, its) : new CinematicPick(CinematicLane.Shots, shot);
     }
 
-    /// <summary>What a step calls a caption or a fade.</summary>
+    /// <summary>What a step calls a caption, a fade or a sound.</summary>
     private string Called(CinematicPick pick)
     {
-        var what = pick.Lane == CinematicLane.Captions && (string?)Json?["shots"]?[pick.Shot]?["captions"]?[pick.At]?["text"] is { } text ? $"“{PluginCatalog.Truncate(text.Trim(), 40)}”" : "a fade";
+        var what = pick.Lane == CinematicLane.Captions && (string?)Json?["shots"]?[pick.Shot]?["captions"]?[pick.At]?["text"] is { } text ? $"“{PluginCatalog.Truncate(text.Trim(), 40)}”" : pick.Lane == CinematicLane.Sounds ? "a sound" : "a fade";
         return $"{what} in shot {pick.Shot + 1} of {Name}";
     }
 
@@ -556,7 +660,7 @@ public sealed class CinematicEdits(ModSession session, RecordId cinematic)
         session.Edit(what, mod => mod.Change(cinematic, change));
     }
 
-    private static string FieldOf(CinematicLane lane) => lane == CinematicLane.Captions ? "captions" : "fades";
+    private static string FieldOf(CinematicLane lane) => lane switch { CinematicLane.Captions => "captions", CinematicLane.Sounds => "sounds", _ => "fades" };
 
     private static JsonArray Shots(JsonObject record)
     {

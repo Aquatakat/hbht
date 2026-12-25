@@ -160,7 +160,7 @@ public sealed partial class TimelineView
     private void ShowLanes(CinematicTimeline timeline, CinematicPick? here)
     {
         var keys = KeysFor(timeline, here);
-        _canvas.Show(timeline, here, keys, CastFor(keys), MostOf(timeline), ExtrasOf(timeline));
+        _canvas.Show(timeline, here, keys, CastFor(keys), MostOf(timeline), ExtrasOf(timeline), CinematicSounds.SpotsOf(timeline, LengthOf));
         _canvas.Air = AirOf(keys);
         ShowNames();
         KeepInSight();

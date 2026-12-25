@@ -100,7 +100,7 @@ public sealed partial class ShotEdits
         {
             Member(r, who)["key"] = name;
             ShotNames.Follow(r, who, name);
-        });
+        }, HeardOf([who], name));
         return name;
     }
 
@@ -129,7 +129,35 @@ public sealed partial class ShotEdits
             }
             Cast(r).Remove(Member(r, who));
         }
-    });
+    }, HeardOf(whos, null));
+
+    /// <summary>Has the sounds that are heard from some of the cast, which are the cinematics' that play the shot, go on being so once they're called something else, or with null, be heard everywhere the same once they're gone.</summary>
+    private Action<ModProject>? HeardOf(IReadOnlyList<string> whos, string? now)
+    {
+        var uses = (_own is { } its ? [its] : UsesOf(session.Plugins, Shot)).Where(u => SoundsOf(session.Plugins.GetJson(u.Cinematic), u.Shot).Any(IsTheirs)).ToList();
+        return uses.Count == 0 ? null : mod =>
+        {
+            foreach (var use in uses)
+            {
+                mod.Change(use.Cinematic, r =>
+                {
+                    foreach (var sound in SoundsOf(r, use.Shot).Where(IsTheirs).ToList())
+                    {
+                        if (now is not null)
+                        {
+                            sound["on"] = now;
+                            continue;
+                        }
+                        sound.Remove("on");
+                        sound.Remove("position");
+                    }
+                });
+            }
+        };
+
+        static IEnumerable<JsonObject> SoundsOf(JsonObject? cinematic, int shot) => (cinematic?["shots"]?[shot]?["sounds"] as JsonArray ?? []).OfType<JsonObject>();
+        bool IsTheirs(JsonObject sound) => (string?)sound["on"] is { } on && whos.Contains(on);
+    }
 
     // ---- Where they are ---------------------------------------------------------------------------------------------------------------
 

@@ -46,9 +46,48 @@ public sealed record ShotAirKind(string Name, ShotWeather? Weather = null, float
     }
 }
 
+/// <summary>What a composed shot is heard to do by itself, that an author may have it not be: a field of <see cref="ShotSilence"/>.</summary>
+/// <param name="Name">What it's called: "Rain".</param>
+public sealed record ShotHeardKind(string Field, string Name, Func<ShotSilence, bool> IsSilent)
+{
+    public static IReadOnlyList<ShotHeardKind> All { get; } =
+    [
+        new("rain", "Its rain", s => s.Rain), new("thunder", "Thunder after its lightning", s => s.Thunder), new("steps", "Its cast's footsteps", s => s.Steps), new("voices", "Their voices and weapons", s => s.Voices),
+        new("effects", "Its explosions and spells", s => s.Effects), new("place", "What its place is heard to do", s => s.Place),
+    ];
+}
+
 // What burns and bursts in a composed shot, and its weather (docs/systems/cinematics.md#effects).
 public sealed partial class ShotEdits
 {
+    // ---- What it's heard to do ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>Has something that the shot is heard to do by itself be silent, or be heard again.</summary>
+    public void SetSilent(ShotHeardKind what, bool isSilent) =>
+        Edit($"Have {char.ToLowerInvariant(what.Name[0])}{what.Name[1..]} be {(isSilent ? "silent" : "heard")} in {Name}", r => SetSilent(r, what, isSilent));
+
+    public static void SetSilent(JsonObject record, ShotHeardKind what, bool isSilent)
+    {
+        var silent = record["silent"] as JsonObject ?? [];
+        if (isSilent)
+            silent[what.Field] = true;
+        else
+            silent.Remove(what.Field);
+        if (silent.Count == 0)
+            record.Remove("silent");
+        else if (silent.Parent is null)
+            record["silent"] = silent;
+    }
+
+    /// <summary>Has one of the cast's steps, voice and weapon be silent, or be heard again.</summary>
+    public void SetSilent(string who, bool isSilent) => Edit($"Have {Called(who)} be {(isSilent ? "silent" : "heard")} in {Name}", r =>
+    {
+        if (isSilent)
+            Member(r, who)["silent"] = true;
+        else
+            Member(r, who).Remove("silent");
+    });
+
     // ---- Effects ---------------------------------------------------------------------------------------------------------------------
 
     /// <summary>Puts one in.</summary>

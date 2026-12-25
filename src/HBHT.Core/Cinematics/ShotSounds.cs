@@ -83,11 +83,12 @@ public sealed class ShotSounds
     internal static uint SeedOf(string of) => of.Aggregate(2166136261u, (hash, c) => (hash ^ c) * 16777619u);
 
     /// <summary>How loud something is and how far to the side, from where a camera is: all of it within <see cref="Close"/>, and nothing from as much further off as it reaches.</summary>
-    public static (float Loudness, float Pan) From(ShotView view, Vector3 at, float reach = Reach)
+    /// <param name="sides">How far off it is wholly to the side that it's on: nearer than that it's more in the middle.</param>
+    public static (float Loudness, float Pan) From(ShotView view, Vector3 at, float reach = Reach, float sides = Close)
     {
         var off = Vector3.Distance(at, view.Eye);
         var loudness = Math.Clamp(AudioLevels.Loudness(Math.Max(0, off - Close), reach), 0, 1);
-        return (loudness, Math.Clamp(AudioLevels.Pan(at, view.Eye, view.Aim, 1 - Math.Min(1, off / Close)), -1, 1));
+        return (loudness, Math.Clamp(AudioLevels.Pan(at, view.Eye, view.Aim, 1 - Math.Min(1, off / sides)), -1, 1));
     }
 
     /// <summary>
@@ -176,7 +177,7 @@ public sealed class ShotSounds
         var view = _play.ViewAt(tick);
         foreach (var (key, its, at) in _place)
         {
-            var (loudness, pan) = From(view, at, its.Radius);
+            var (loudness, pan) = From(view, at, its.Radius, Math.Max(Close, its.Radius));
             // One that's as loud all over its reach goes quiet only at the edge of it.
             if (its.Flags.HasFlag(SoundFlags.NoFalloff))
                 loudness = Math.Min(1, loudness * 10);

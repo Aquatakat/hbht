@@ -20,6 +20,12 @@ public sealed class CinematicDrag
         (_timeline, Bar, Part) = (lanes.Timeline!, hit.Bar!.Value, hit.Part);
         _from = lanes.EdgeAt(x);
         _snaps = lanes.Snaps(playhead, Bar.Pick);
+        if (Bar.Pick.Lane == CinematicLane.Sounds)
+        {
+            _was = Timing = CinematicEdits.TimingOf(_timeline.Cinematic, Bar.Pick);
+            // One that plays once is over when it is, and one that the cinematic's end cuts off would have gone on.
+            _over = Bar.First + (_was.Length > 0 ? _was.Length : lanes.Sounds.First(s => (s.Shot, s.At) == Bar.Pick.Place).Natural ?? 1);
+        }
         if (Bar.Pick.Lane is CinematicLane.Captions or CinematicLane.Fades)
         {
             _mark = (Bar.Pick.Lane == CinematicLane.Captions ? _timeline.Captions : _timeline.Fades).First(m => (m.Shot, m.At) == Bar.Pick.Place);
@@ -76,6 +82,7 @@ public sealed class CinematicDrag
         _wasAt = KeyTick;
     }
 
+    private readonly int _over;
     private readonly bool _playsOnce;
 
     /// <summary>For an effect, how many ticks it's to go on for, or null to play once, as it does till either end of it has been moved.</summary>
@@ -93,7 +100,7 @@ public sealed class CinematicDrag
 
     public CinematicPart Part { get; }
 
-    /// <summary>For a caption or a fade, when it's to be.</summary>
+    /// <summary>For a caption, a fade or a sound, when it's to be.</summary>
     public CinematicTiming Timing { get; private set; }
 
     /// <summary>For a shot, which it's to go before.</summary>
@@ -202,6 +209,20 @@ public sealed class CinematicDrag
             return;
         }
         var span = _timeline.Shots[_was.Shot];
+        if (Bar.Pick.Lane == CinematicLane.Sounds)
+        {
+            // It's heard on every tick, those that draw nothing among them, and may go on after its shot.
+            var end = (Part == CinematicPart.Start ? Bar.First : Bar.End) + by;
+            Snap(ref end, end);
+            if (Part == CinematicPart.Start)
+            {
+                end = Math.Clamp(end, span.First, Math.Max(span.First, Math.Min(span.First + span.Drawn, _over) - 1));
+                Timing = _was with { Start = _timeline.TimeAt(_was.Shot, end), Length = _over - end };
+            }
+            else
+                Timing = _was with { Length = Math.Max(1, end - Bar.First) };
+            return;
+        }
         var edge = (Part switch { CinematicPart.Start => Bar.First, CinematicPart.Full => Bar.Full, _ => Bar.End }) + by;
         Snap(ref edge, edge);
         switch (Part)

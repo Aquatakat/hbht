@@ -66,6 +66,12 @@ public sealed class CinematicSounds
         _rain = plugins.All<SoundsRecord>(RecordTypes.Sounds).FirstOrDefault()?.Rain;
         _over = OverAt(timeline);
         _spots = SpotsOf(timeline, lengthOf);
+        // What a storm needs is read now, rather than as it breaks.
+        if (timeline.Cinematic.Shots.Select(s => s.Shot).OfType<RecordId>().Any(s => plugins.TryGet<ShotRecord>(s) is { } shot && (shot.Weather is not null || shot.Place.Weather is not null)))
+        {
+            foreach (var sound in plugins.All<SoundsRecord>(RecordTypes.Sounds).SelectMany(s => s.Thunder.Select(t => t.Sound).Prepend(s.Rain)))
+                _ = lengthOf(sound);
+        }
     }
 
     /// <summary>Whether anything may be heard in a cinematic beside its music. The game's own have nothing.</summary>
