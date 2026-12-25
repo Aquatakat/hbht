@@ -305,4 +305,73 @@ public sealed class ShotParticlePlayTests(Na10Import fixture)
         });
         Assert.InRange(seen, 100, 400);
     }
+
+    /// <summary>When an effect is over is known without its shot being played, for its bar: the same as playing it has it.</summary>
+    [Fact]
+    public void WhenAnEffectIsOverIsKnown()
+    {
+        var times = new ShotEffectTimes(Plugins);
+        Parallel.ForEach(ShotEffects.Of(Plugins).SelectMany(c => new int?[] { null, 77 }.Select(l => new ShotEffect("a", c.Effect, 5, l, c.Part, Deck))).Chunk(8), some =>
+        {
+            foreach (var burst in Play(Shot(effects: [.. some.Select((e, i) => e with { Key = $"{i}" })])).Particles.Effects)
+            {
+                lock (times)
+                    Assert.Equal(burst.End, times.EndOf(Plugins, burst.Effect));
+                Assert.True(burst.End > 5);
+            }
+        });
+    }
+
+    /// <summary>What's dragged from outside is said as the record has it: from the shot's own start, or from whom it's on as they're turned.</summary>
+    [Fact]
+    public void WhereItsPutIsWhereItIs()
+    {
+        var shot = Shot(effects: [new ShotEffect("by", Fire, 0, Position: Deck), new ShotEffect("on", Fire, 0, On: "leader")]) with { Cast = [Someone("leader", Ids.Alaron, new ShotPathKey(0, Deck, new Vector3(1, 0, 0.4f)))] };
+        var to = Play(shot).Stage.Origin + Deck + new Vector3(1, 2, -0.7f);
+        foreach (var i in new[] { 0, 1 })
+        {
+            var moved = shot.Effects![i] with { Position = Play(shot).Particles.Effects[i].PositionFor(to, 40) };
+            Assert.True(Vector3.Distance(to, Play(shot with { Effects = [moved] }).Particles.Effects[0].PlaceAt(40).At) < 1e-3f);
+        }
+    }
+
+    /// <summary>docs/modding.md's fire, storm and smoke, as it has them: a mod's own emitters among them.</summary>
+    [Fact]
+    public void TheGuidesFireAndStormAreRight()
+    {
+        using var temp = new TempPlugins();
+        var guide = File.ReadAllText(Path.Combine(TestRoms.RepoRoot(), "docs", "modding.md")).ReplaceLineEndings("\n");
+        var at = guide.IndexOf("### Fire, weather and lightning", StringComparison.Ordinal);
+        string Next(string fence)
+        {
+            var from = guide.IndexOf(fence, at, StringComparison.Ordinal) + fence.Length;
+            at = guide.IndexOf("```", from, StringComparison.Ordinal);
+            return guide[from..at];
+        }
+        var more = Next("```jsonc\n");
+        at += 3;
+        var smoke = Next("```json\n");
+        var mod = temp.Add("gate", ["aidyn"], ("smoke.json", smoke), ("shot.json", $$"""
+            [ { "id": "gate:flag/seen", "label": "Seen it" }, { "id": "gate:cinematic/it", "name": "It", "done": "gate:flag/seen", "shots": [ { "shot": "gate:shot/it", "length": 420 } ] },
+              { "id": "gate:shot/it", "place": { "chunk": "aidyn:chunk/0/I08", "weather": "Fog" }, "cast": [ { "key": "brenna", "entity": "aidyn:entity/0x0243", "path": [ { "tick": 0, "position": [17.4, -20, 77] } ] } ],
+                "camera": { "path": [ { "tick": 0, "position": [14, -18.2, 74], "aimAt": "brenna" } ] }, {{more}} } ]
+            """));
+        var set = PluginSet.Load([fixture.Data.Dir, mod]);
+        Assert.Equal("", set.ValidateHeld(unread: false) is { IsClean: false } report ? report.Describe() : "");
+        var own = Assert.Single(ShotEffects.Of(set), c => c.Kind == ShotEffects.Own);
+        Assert.Equal(("smoke", Of("gate:emitters/smoke")), (own.Name, own.Effect));
+        var shot = set.Get<ShotRecord>(Of("gate:shot/it"));
+        var play = new ShotPlay(set, new ShotStage(set, GameState.NewGame(set).Save(), shot) { RainDensity = 2 }, shot);
+        play.Show(1);
+        var chimney = play.Particles.Effects.Single(e => e.Effect.Key == "chimney");
+        Assert.InRange(chimney.Sprites.Count, 25, 45);
+        // They rise about two units in their four seconds.
+        Assert.InRange(chimney.Sprites.Max(s => s.Position.Y) - chimney.PlaceAt(1).At.Y, 1.5f, 2.8f);
+        Assert.NotEmpty(play.Particles.Effects.Single(e => e.Effect.Key == "camp").Sprites);
+        play.Show(330);
+        Assert.True(play.Stage.Zone!.Sky.Flash);
+        Assert.Equal((HBHT.Core.Calendar.Precipitation.Rain, 3f), (play.Air.At(330).Falls, play.Air.At(330).Hard));
+        play.Show(230);
+        Assert.NotEmpty(play.Particles.Effects.Single(e => e.Effect.Key == "spell").Sprites);
+    }
 }

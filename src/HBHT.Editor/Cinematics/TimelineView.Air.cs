@@ -100,7 +100,7 @@ public sealed partial class TimelineView
         var says = SaysAir(pick);
         if (_canvas.Lanes.BarOf(pick) is { Fault: CinematicFault.Never })
             return ($"{says} It's after the shot's last picture.", true);
-        return (pick.IsLightning ? $"{says} It lights things up for a moment · drag it, or , and . nudge it" : $"{says} The weather goes evenly from the key before to this · Up and Down have more or less of it · 1 has it come over time, 3 all at once · , and . nudge it", false);
+        return (pick.IsLightning ? $"{says} It lights things up for a moment · drag it, or , and . nudge it" : $"{says}{(AirHere?.Cut == true ? "" : " It comes to that evenly from the key before.")} Up and Down have more or less of it · 1 has it come over time, 3 all at once · , and . nudge it", false);
     }
 
     /// <summary>What the line under the picture says while an effect is chosen, or null for anything else.</summary>

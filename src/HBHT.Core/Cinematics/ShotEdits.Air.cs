@@ -27,11 +27,11 @@ public sealed record ShotAirKind(string Name, ShotWeather? Weather = null, float
     public static string Says(ShotWeatherKey key)
     {
         var says = new List<string>();
-        var hard = key.Hard is { } h ? Number(h) : "1";
+        var hard = key.Hard is { } h and not 1 ? $"{Number(h)} times as hard" : "as hard";
         if (key.Weather is { } weather)
-            says.Add(ShotAir.Falls(weather) == Calendar.Precipitation.None ? weather == ShotWeather.Fog ? "fog" : "clear" : $"{weather.ToString().ToLowerInvariant()}, {hard} times as hard as the game's hardest");
+            says.Add(ShotAir.Falls(weather) == Calendar.Precipitation.None ? weather == ShotWeather.Fog ? "fog" : "clear" : $"{weather.ToString().ToLowerInvariant()}, {hard} as the game's hardest");
         else if (key.Hard is not null)
-            says.Add($"what falls is {hard} times as hard as the game's hardest");
+            says.Add($"what falls is {hard} as the game's hardest");
         if (key.Fog is { } fog)
             says.Add($"fog at {Number(fog)}");
         if (key.Wind is { } wind)

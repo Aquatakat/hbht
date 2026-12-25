@@ -85,6 +85,8 @@ It's a `TextBand` with its grow flag (`TextBand.Create`, made by `Cinematic.Capt
 - **`supposes`**: flags and what they're to be, over the game's own. Shamsuk's tower stands in a shot that supposes 458 clear, long after it has come down. A derived flag can be supposed too, and is then what's said whatever it's worked out from.
 - **`cast`**, by `key`: an `entity`, a place in the party (`hbht:who/companion/1`) or the `model` of a thing, with its `path`, `cues` and `holds`.
 - **`camera`**: a `path` of `position`, `aim` or `aimAt`, `fov` and `roll`, or a `move` [from Blender](#a-move-from-blender) in place of it, and its [`shakes`](#a-camera-that-shakes).
+- **`effects`**, by `key`: [what burns and bursts](#effects) in it.
+- **`weather`**: how [the weather and the wind](#weather-wind-and-lightning) change over it, by a `path` of keys, and `lightning`.
 
 Everything that happens is a key with its `tick`, on the clock captions go by (the scene's time less 1, so a shot's pictures are ticks 1 to `length` − 3), and every list is keyed by its tick, so that two mods can each patch one key of the same path. **A key says only what it changes.** What it leaves out goes on between the keys about it that do say it, so a camera turns at one pace and moves at another.
 
@@ -186,6 +188,43 @@ The sky's tint, fog and light are the renderer's globals, which every world shar
 
 Each picture is drawn whole in a viewport of its own, and `CinematicScreen` puts the one that's going over the other with its share as its alpha. So a baked shot and a composed one go together in any way, and a dissolve's picture is its two shots' own, mixed: within one step of 255 on every pixel of a night into a day, under Forward+ and OpenGL.
 
+### Particles by the tick
+
+What burns, bursts and falls is played with the engine's own particles, which are worked out frame by frame from dice, so a tick can't be gone straight to. Each thing in a shot is a run of its own (`ShotRun`): the rain and snow (`ShotRain`), each of the cast or of the place's actors whose scene has emitters (`ShotBurning`), and each effect (`ShotBurst`). `ShotParticles` has them all.
+
+- **A run has its own pool and its own dice,** seeded by what it is, an effect by its key. So one is the same whatever others there are, on any machine, and one that's edited is played again by itself.
+- **It's kept as it stood every 60 frames** (`ParticleHead.Remember`), as far as it has been played. Going to a tick plays on from the one before it that was kept, so no tick that's been passed is more than two seconds of playing away.
+- **What the rain falls by is kept too,** the camera, the wind and how hard it falls on each frame, so an edit to a camera key or the weather plays it again only from the first frame that's otherwise.
+- **Nothing is the game's:** the pool, the dice, the wind, the weather and the lights are the shot's stage's. Two shots in a dissolve have two of everything.
+- **What it costs**, in a 30 s shot under rain at the Enhanced density with three fires, a spell that repeats and one of the cast, in Release: a tick near its end takes 60 ms gone to cold (420 the very first time in a run of the program), a drag of the playhead back 2 ms a move and 5 for the slowest once they've been passed, and playing on 0.04 ms a tick. Dragging a key of the camera takes 31 ms there, as all of the rain after it is played again.
+- **Drawn** by `ShotParticlesView`, through the same `ParticleSlots` that trek's `ParticlesView` draws with: runs from the furthest to the nearest, and what falls last.
+
+**What already burns.** An actor's emitters run as they do in the game, by the animations it plays: about 70 of the game's people and creatures have some, the Fire Elemental and the Hellhound among them. The base game's places have none: no map object's scene has an emitter, and their hearths, torches and chimney smoke are textures that scroll and flat pictures, which were drawn already. A mod's placed actor that has them burns too (`ShotStage.Burn`).
+
+### Weather, wind and lightning
+
+`place.weather` is what a shot begins with, and `weather.path` what it comes to: each key says what changes, and what it says is come to evenly from the key before that says it, or all at once with `cut`. `ShotAir` works out any tick from the keys alone.
+
+- **Rain and snow** are the game's own (`WeatherParticles`, [weather](weather.md#rain-and-snow)): about the camera, landing on what they land on in trek, with its splashes, and as dense as the player has them set. From rain to snow the one dies away half-way, and the other sets in.
+- **`hard`** is 1 for the hardest that the game has, and goes to 4. The game's hardest is a few drops in a still picture: enough as someone walks about in it, and hardly there in a shot.
+- **The ship** (terrain 18) is under the game's rain sky in any weather, as in the game. Where the terrain has no sky, as in the hut, nothing falls, and Problems says so.
+- **The wind** in the game moves the clouds and what falls, and nothing else. A shot's is said by its strength, 0 to 1 of the game's strongest, and its way. `gusts` come and go by the tick, from fixed swings as a shake's are, with a little of a turn to them, down to nearly nothing and up to half as strong again. What it did before is still in the air, so the rain takes a moment to follow it. With nothing said the wind is a new game's.
+- **Sails, trees and cloth don't move by it.** That would need the vertices moved in `N64Material`'s shader, by the wind and by how far each is from what holds it, and a way to say which meshes bend and where they're held, as nothing in the scenes does.
+- **Lightning** lights things up on the tick that's said and the one after, a frame of the original's, with the sky's flash.
+
+### Effects
+
+`effect` names one of three:
+
+- **The explosion** of a trapped chest, `aidyn:explosion/0`, whole or by its `part`: the `Fire`, which goes on for as long as it's to and gives light, or the `Burst` of sparks.
+- **A spell's, a potion's or a flask's actor,** which plays what a battle has it play (request 5), with its emitters at its own places, on whom it's `on` and on whom it goes `toward`. There are about 60 (`ShotEffects.Of`, which names them by the spells and items that have them). Four that nothing uses are listed by number.
+- **An `emitters` record** by itself, of a mod's own or the game's: all of its emitters start at once, where it's put.
+
+- **Without a `length`** one plays once, as long as it does in the game. With one, what's over sooner begins again. At its end no more comes, and what's in the air dies away.
+- **On someone** it goes where they go, turned as they are, and a cut takes what's in the air along. If they aren't in the party it isn't there either.
+- **`scale`** is of everything: how large, how far and how fast.
+- **Its light** falls on the cast and on the place's actors, not on the ground or walls, as the game's lights do.
+
 ### A camera that shakes
 
 `camera.shakes` is when it shakes, each with its `length`, `strength` in degrees and `speed` in swings a second (2). They're over whatever the camera does, by keys or by a move from Blender, and those that are on together add up.
@@ -207,7 +246,7 @@ Each picture is drawn whole in a viewport of its own, and `CinematicScreen` puts
 ### What it hasn't got
 
 - A cast moved in Blender in the same file: only the camera comes back.
-- Particles, such as fires and smoke, and rain or snow falling; `weather` is the sky and the fog. No sounds but the music, no way to go from one shot to the next but a cut and a dissolve.
+- Sounds but the music: rain, thunder, fires and spells are silent. No way to go from one shot to the next but a cut and a dissolve.
 - Ground beyond the 3×3 chunks round the place, so a high camera sees the edge.
 - Lamps among the map's objects don't light the cast, as in cut-scenes. What hangs from a held item doesn't swing, stars don't twinkle and there's no lens flare.
 - Sidling, and turning by an animation: what one does to the side or turns is only how they're drawn ([below](#to-the-side-and-turning)). A mod's own model on an armature isn't carried by any animation but its walk and run, as nothing else its root does is taken for going anywhere (`MovingModel`).

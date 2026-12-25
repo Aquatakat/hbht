@@ -199,6 +199,24 @@ public sealed class ShotCarryTests(Na10Import fixture) : IDisposable
 
     // ---- What becomes of the rest of what they do ------------------------------------------------------------------------------------
 
+    /// <summary>What burns on someone goes along with a step that carries them, and stays by them after.</summary>
+    [Fact]
+    public void AnEffectOnThemIsCarried()
+    {
+        var set = Session().Plugins;
+        var fire = new ShotEffect("fire", Of("aidyn:explosion/0"), 0, 600, ShotEffectPart.Fire, new Vector3(0, 0.5f, 0), "guard");
+        var play = Play(set, Shot(Hut, Someone([Key(1, Floor, Vector3.UnitZ)], new ShotCue(50, StepBack))) with { Effects = [fire] });
+        var step = Back * SizeOf(set);
+        foreach (var (tick, back) in new[] { (40, 0f), (50 + Ticks, step), (300, step) })
+        {
+            play.Show(tick);
+            var at = play.Stage.Origin + Floor + new Vector3(0, 0.5f, -back);
+            var its = play.Particles.Effects[0].PlaceAt(tick).At;
+            Assert.True(Vector2.Distance(new(at.X, at.Z), new(its.X, its.Z)) < 0.02f, $"{tick}: {its}, not {at}");
+            Assert.InRange(play.Particles.Effects[0].Sprites.Min(s => Vector3.Distance(s.Position, its)), 0, 0.8f);
+        }
+    }
+
     [Fact]
     public void WhatFallsWhileTheyreCarried()
     {

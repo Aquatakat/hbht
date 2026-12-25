@@ -308,7 +308,7 @@ What's worked out is in plain classes in `HBHT.Core.Cinematics`, which the tests
 - **A dissolve** ([what it does](cinematics.md#dissolves)) is a bar over the two shots where they meet, with a line from the one's foot to the other's head, and its ends are where the next shot starts and where the last has gone. Pressing the circle where two shots meet makes one a second long, as D does for the shot that's chosen or that starts nearest the playhead. Either end is dragged, `,` and `.` have it be a tick longer or shorter, and Delete or D again has it be a cut. It's a field of the shot that comes in, `dissolve`, and goes with that: moved elsewhere, a shot dissolves in from whichever is before it there, and the shot after one that's taken out does from the one before that. The first shot's, from the game as it was, stays the cinematic's beginning whichever shot is first, and shows here as from black. A copy cuts in, and so does a shot from another cinematic. One that an edit leaves too long for its shots is made shorter in the same step (`CinematicEdits.Arrange`); a length that's typed is left as it is, and Problems says.
 - **Of two shots in the picture, one is worked on**: the one that's chosen, or whose camera or cast is, and otherwise the one that's more to be seen. The camera's and the cast's lanes are that one's, and while its camera is flown it's seen by itself.
 - **Music that goes on** through cuts is one bar, with a control at each cut to have it go on or start again. Moving, adding and taking out shots keeps what's heard: a run whose first shot goes has the next start the piece, a shot put inside a run joins it, and one that's put first starts what was heard over it. So `musicGoesOn` is never left on the first shot.
-- **The picture** is `CinematicScreen`, the game's, without the smoothing of its camera, as any tick may follow any other. Scenes are read on another thread, the playhead's first; until one's there the last picture stays and it's said. After that a tick takes about 1 ms, and going to another shot up to 60. A composed shot is made on another thread the same way, from the editor's own game, the last four are kept, and an edit to one, or to its chunk, has it made again, unless it's only to the camera or the cast.
+- **The picture** is `CinematicScreen`, the game's, without the smoothing of its camera, as any tick may follow any other. Scenes are read on another thread, the playhead's first; until one's there the last picture stays and it's said. After that a tick takes about 1 ms, and going to another shot up to 60. A composed shot is made on another thread the same way, from the editor's own game, the last four are kept, and an edit to one, or to its chunk, has it made again, unless it's only to the camera, the cast, the effects or the weather.
 - **Playing** goes by the time that's passed, at most 6 ticks a frame. What sounds is `CinematicMusic.At`'s, started as far in as the playhead is, by the runtime's `AudioOutput`, which is there only while it plays.
 - **A new cinematic** has a line across the top with what it lacks: a flag to set once it's seen, which a button makes, and its first shot.
 
@@ -333,6 +333,29 @@ The lanes have one more for the camera once any of the cinematic's shots is comp
 [Shakes](cinematics.md#a-camera-that-shakes) have a lane under the camera's, as they lie over its keys and may be as long as the shot. A bar is as thick in its middle as the shake is on each tick, and says its strength. K, or a right-click on the lanes, puts one in of three kinds (`ShotShaking.Kinds`): held by hand and on a ship, which are there all through the shot, and the ground shaking, a second and a half from the playhead. Dragged, it's at another time, and by an end longer or shorter; Up and Down have it be stronger or weaker by about a seventh, 1, 2 and 3 of another kind, and Ctrl+D copies it to the playhead. How quick it is is a field. Its edits are `ShotEdits.Shakes.cs`'s, and the page's part `TimelineView.Shakes.cs`.
 
 The view from outside shows the camera without them.
+
+#### A shot's effects and weather
+
+[What burns and bursts](cinematics.md#effects) and [the weather](cinematics.md#weather-wind-and-lightning) have a lane each under the camera's. **A lane that would be empty isn't there**, and neither is the shakes': one comes once any of the cinematic's shots has something for it (`CinematicExtras`), so that nothing moves as the playhead goes from one shot to another. Effects that go on at once have rows of their own, up to three.
+
+- **+ Effect** (J) lists all there is to put in, each played over and over in the picture as the list comes to it. It goes in at the playhead: on whoever's chosen, or else on the ground in the middle of the view. What goes on by itself, a fire or a mod's own emitters, comes three seconds long, and the rest plays once.
+- **A bar** is dragged to another time, and by either end goes on for longer or shorter. A broken end is one that plays once. It's red where nothing of it is seen.
+- **Weather** (L) has the weather or a wind come to something from the playhead, over three seconds, in one step: a key where it begins to, which says how it was, and one where it has. On the first picture it's so from the start. A wind blows the way the view looks. Lightning is a stroke at the playhead.
+- **The weather's lane** is drawn as it will be: how hard it falls from its foot, the game's hardest half-way up, blue for rain and white for snow, the fog grey behind it and the wind as a line.
+- **From outside** each effect is a star with its name where it is at the playhead, on someone too. A click chooses it, and then a drag moves it level and the dot over it raises it, with the arrows, Page Up and Page Down to nudge it.
+- **Someone who's taken out** leaves what burned on them where they were as it began, and it's said. Called something else, they keep it.
+
+| To | For an effect | For the weather |
+| --- | --- | --- |
+| More or less | Up and Down: larger or smaller | Up and Down: how hard it falls, or the wind |
+| How it goes on | 1 plays it once, 2 to the shot's end | 1 evenly from the key before, 3 all at once |
+| Where | B in the middle of the view, H on someone | |
+| Another | Y | |
+| Time | `,` and `.`, `[` and `]` for the one beside it, Ctrl+D copies it to the playhead, Delete | The same |
+
+`ShotEdits.Air.cs` has the edits, and `TimelineView.Air.cs` and `ShotOutside.Effects.cs` the page's part. A move of the mouse takes the page 1 to 3 ms with a debug build, and letting go 35 to 55.
+
+**What it hasn't got:** the way a wind blows as a handle, which is a field; and whom a spell goes to is in its menu only.
 
 #### Setting it from the view
 
@@ -593,5 +616,5 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 - **The Party tab and windows:** `--member <slot>`, `--list inventory|spells|skills|stats`, `--row <n>`, `--details 1`; `--roll 1` rolls a loot table or opens a container's loot window; `--press a,b,up,down` presses a window's buttons in turn, with `left` and `right` in the loot window, `cup` in a shop's and `cleft` and `cright` in a training window.
 - **A cut-scene's line:** `--record <script> --line <key>`, with `--view camera|outside` for the one that's large, or `--stage-only 1` for that one alone in the whole window; `--play-line <n>` plays from there with A pressed n times.
 - **A hand on the stage:** `--hand "look 14,-18.6,73 17,-20,79; double Brenna; key F4; drag Brenna 17,-20.7,81; answer 1; key Ctrl+Z"` does as a person would with the mouse and the keys, and writes what was said after each (`StageHand` has all it takes). Places are in the stage's chunk.
-- **A cinematic:** `--tick <n>` puts its playhead there, and `--hand "scrub 900; drag caption:6.2 60; key C; type Hello; key Enter; cut 3; play 2; picture out/a.png"` works its timeline as the stage's hand does its own (`TimelineHand` has all it takes). `look`, `turn`, `carry` and `lift` are for a composed shot's camera, and a drag's cost is written after it.
+- **A cinematic:** `--tick <n>` puts its playhead there, and `--hand "scrub 900; drag caption:6.2 60; key C; type Hello; key Enter; cut 3; play 2; picture out/a.png"` works its timeline as the stage's hand does its own (`TimelineHand` has all it takes). `look`, `turn`, `carry` and `lift` are for a composed shot's camera, or for `carry` and `lift` an effect that's chosen, and a drag's cost is written after it.
 - **Screenshots:** `--wait <seconds>` waits first; `--window 1600x900` is the window's size, and `--page-only` cuts the picture to the page; `--ui-screenshot <png>` saves the UI screen too, in its own pixels.

@@ -322,6 +322,8 @@ A cinematic's shot can be one you compose, of the game's own places and people. 
 
 **Its people** come in by **+ Someone**, and things by **+ Thing**: look at the ground where they're to stand, and pick them. Click one to choose them. Then put the playhead where they're to set off, look at where they're to go, and press **Send there**, or B: the line under the picture says when they'll be there at their own walk. **Do…** has them do something at the playhead, which you see as you go down the list, and **Hold…** puts something in their hand. Each has a row under the camera's lane, where all of that can be dragged to another time. From outside, F6, a click and a drag on one of their marks moves it, and the dot beside it turns them. Shift with a click chooses several, to be sent and moved together ([more](systems/editor.md#a-composed-shots-cast)).
 
+**Fires, bursts and the weather** come in by **+ Effect** and **Weather**, at the playhead ([below](#fire-weather-and-lightning)).
+
 In the file it's this:
 
 ```jsonc
@@ -364,7 +366,49 @@ In the file it's this:
   A move with more in it than keys give can be [made in Blender](#a-camera-moved-in-blender).
 - **A tick before 0** is before the shot starts, for someone who's walking already in its first picture.
 
-The shot plays the same each time, and nothing in the game changes but the cinematic's `done` flag. `mod check` says what's wrong with one, such as a key past its end. No rain or snow falls in one yet, no fires burn and there are no sounds but the music. [Cinematics](systems/cinematics.md#composed-shots) has the whole of it.
+The shot plays the same each time, and nothing in the game changes but the cinematic's `done` flag. `mod check` says what's wrong with one, such as a key past its end. There are no sounds in one yet but the music: rain, thunder and fires are silent. [Cinematics](systems/cinematics.md#composed-shots) has the whole of it.
+
+### Fire, weather and lightning
+
+**In the editor,** look at the ground where something's to burn, or choose someone for it to be on, and press **+ Effect**, or J. The list has the game's fire and explosion, and what every spell, potion and flask shows, by its name; each is played in the picture as you come to it. What you pick is a bar on the **Effects** lane: drag it to another time, or its end to have it go on for longer. B puts it where you're looking, H on someone of the cast, and Up and Down have it be larger or smaller. From outside, F6, it's a star to drag, with a dot over it to raise it. **Weather**, or L, has rain, a storm, snow, fog, a clear sky or a wind come on from the playhead, over three seconds, or lightning strike there. Two keys on the **Weather** lane say when it begins to and when it has. The two lanes are only there once there's something on them ([more](systems/editor.md#a-shots-effects-and-weather)).
+
+In the file they're beside the shot's `cast` and `camera`:
+
+```jsonc
+"effects": [
+  // A camp fire that's burning already in the first picture. It gives light.
+  { "key": "camp", "effect": "aidyn:explosion/0", "part": "Fire", "tick": -120, "length": 2000, "position": [18.6, -20.7, 75.4], "scale": 0.6 },
+  // Flames on her, that go with her.
+  { "key": "spell", "effect": "aidyn:actor/0x1C55", "tick": 200, "on": "brenna" },
+  { "key": "chimney", "effect": "gate:emitters/smoke", "tick": -240, "length": 2000, "position": [20, -20.4, 79] } ],
+"weather": {
+  // It's as the place's weather has it till 120, and a storm by 300.
+  "path": [
+    { "tick": 120, "weather": "Fog" },
+    { "tick": 300, "weather": "Rain", "hard": 3, "wind": 0.8, "windToward": [1, 0, 0], "gusts": 0.7 } ],
+  "lightning": [ { "tick": 330 }, { "tick": 338 } ] }
+```
+
+- **`effect`** is the game's explosion, `aidyn:explosion/0`, whose `part` is its `Fire` or its `Burst` of sparks, or without one all of it; the actor that a spell, a potion or a flask plays, which its record names; or emitters of your own.
+- **Where:** a `position` in the shot's coordinates, or `on` someone or something of the cast, by their key. With both, the position is how far from them, turned as they are: `[0, 1.6, 0]` is over their head. `toward` is whom a spell flies to.
+- **How long:** with no `length` it plays once, as in the game. With one, it goes on for that many ticks: a fire burns, and what's over sooner begins again. Then what's in the air dies away.
+- **The weather** goes evenly from one key to the next, and `cut` has it be so all at once. `hard` is how hard it falls: 1 is the hardest that the game has, which hardly shows from close by, and 4 the most there is. `wind` is from 0 to 1, the game's strongest, toward `windToward`; it slants the rain and takes the clouds with it, and `gusts`, from 0 to 1, have it come and go. Trees and sails don't move in it. Under a roof, where the game has no sky, there's no weather.
+- **Lightning** lights everything up for a moment. Two or three strokes a few ticks apart look like one that flickers.
+
+**Smoke, sparks or a fountain of your own** are an `emitters` record:
+
+```json
+[ { "id": "gate:emitters/smoke", "emitters": [ {
+  "flags": "Fade, Scales", "texture": "aidyn:texture/0x0000",
+  "lifetime": 600, "interval": 6, "particleLifetime": 240,
+  "position": [0, 0, 0], "spawnJitter": 0.1, "direction": [0, 1, 0], "speed": 1.4, "velocityJitter": 0.3,
+  "minScale": 0.6, "maxScale": 0.9, "endScale": 3,
+  "minColor": [90, 90, 95, 220], "maxColor": [130, 130, 135, 255], "fadeColor": [130, 130, 135, 0],
+  "locator": { "index": 0, "scene": 0 }, "target": { "index": 0, "scene": 0 }, "targetPosition": [0, 0, 0],
+  "acceleration": [0, 0, 0], "accelerationChange": [0, 0, 0], "acceleration2": [0, 0, 0], "acceleration2Change": [0, 0, 0] } ] } ]
+```
+
+It gives off one particle every `interval` ticks for `lifetime`, or `burst` of them at once. Each leaves along `direction`, with a `speed` of 1 going about a third of a unit in a second, and lives for `particleLifetime`, over which `Fade` has it go to `fadeColor` and `Scales` to `endScale`. `acceleration`, times `accelerationScale`, is added to its speed each tick, which is how sparks fall. Its picture is a `texture`, the game's or [your own](#pictures). + Effect lists it under your mods' own. All of a record's emitters start at once, where the effect is; an emitter's `delay` has it wait.
 
 ### A camera moved in Blender
 
