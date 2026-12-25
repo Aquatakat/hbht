@@ -9,13 +9,14 @@ namespace HBHT.Plugins.Forms;
 public sealed record ModNote(RecordId Record, string Path, string Says);
 
 /// <summary>
-/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, someone in a pose their model can't take, an errand that can't be done as it's written, a mark that its chunk has already, and what of its models isn't drawn. The Problems panel and
+/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, someone in a pose their model can't take, an errand that can't be done as it's written, a mark that its chunk has already, what of its models isn't drawn, and what of its sounds isn't heard as it may be meant. The Problems panel and
 /// <c>mod check</c> list them apart from what's wrong.
 /// </summary>
 public static class ModNotes
 {
     /// <summary>The notes on every record that the open mod has or changes; none with no mod open.</summary>
-    public static IReadOnlyList<ModNote> Of(ModSession session)
+    /// <param name="hears">Whether its sounds and music are heard through, which takes about a second for a song (<see cref="OfSound"/>).</param>
+    public static IReadOnlyList<ModNote> Of(ModSession session, bool hears = false)
     {
         var touched = session.Touched.OrderBy(i => i, PluginCatalog.InOrder).ToList();
         // An entry is given by a flag, so one of either that the mod touches will do.
@@ -23,7 +24,8 @@ public static class ModNotes
             .. touched.Where(i => i.Type is RecordTypes.Journal or RecordTypes.Flag).Select(i => i.Type == RecordTypes.Flag ? EntryOf(session.Plugins, i) : i).OfType<RecordId>().Distinct()
                 .Select(i => OfEntry(session.Catalog, i)).OfType<ModNote>(),
             .. touched.Where(i => i.Type == RecordTypes.Chunk).SelectMany(i => OfChunk(session.Catalog, i)),
-            .. touched.SelectMany(i => OfAsset(session.Plugins, i))];
+            .. touched.SelectMany(i => OfAsset(session.Plugins, i)),
+            .. hears ? touched.Where(i => i.Type == RecordTypes.Sequence).SelectMany(i => OfSound(session.Plugins, i)) : []];
     }
 
     /// <summary>Who in a chunk is to be found in a pose that their model has no animation for (docs/systems/wanderers.md#a-pose), and what of its errands won't be done (<see cref="Errands"/>).</summary>
@@ -62,9 +64,42 @@ public static class ModNotes
         }
     }
 
-    /// <summary>What of a mod's picture or model isn't drawn, or not as it is.</summary>
+    /// <summary>What's found by hearing a sound of the mod's through: that it can't be, that it's silent or begins so, and that how loud it is isn't what its record says.</summary>
+    private static IEnumerable<ModNote> OfSound(PluginSet plugins, RecordId id)
+    {
+        const double Apart = 1.5, Late = 0.15;
+        if (plugins.FindRecording(id) is not { } path || plugins.TryGet<SequenceRecord>(id) is not { } record)
+            yield break;
+        RecordingMeasure? measure = null;
+        var problem = "";
+        try
+        {
+            measure = RecordingMeasure.Of(RecordingFile.Read(path));
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            problem = e.Message;
+        }
+        if (measure is null)
+            yield return new ModNote(id, "", $"It can't be heard to its end. {problem}");
+        else if (measure.IsSilent)
+            yield return new ModNote(id, "", "There's nothing to be heard in it: it's silent from beginning to end.");
+        else
+        {
+            if (record.Recording?.Loudness is not { } says)
+                yield return new ModNote(id, "recording.loudness", FormattableString.Invariant($"How loud it is hasn't been measured, so it may be louder or softer than the game's own. It's {measure.PlayedBy:0.0}: put that in \"recording\" as its \"loudness\", or bring the file in again."));
+            else if (Math.Abs(says - measure.PlayedBy) > Apart)
+                yield return new ModNote(id, "recording.loudness", FormattableString.Invariant($"It says {says:0.0}, and the file is {measure.PlayedBy:0.0}, so it's played {(measure.PlayedBy > says ? "louder" : "softer")} than the game's own. It may be another file than was measured: bring it in again. To have it louder or softer on purpose, change its volume."));
+            if (measure.SilentFor > Late && record.Recording?.Music != true)
+                yield return new ModNote(id, "", FormattableString.Invariant($"It begins with {measure.SilentFor:0.0#} seconds of silence, so it's heard that much late."));
+        }
+    }
+
+    /// <summary>What of a mod's picture or model isn't drawn, or not as it is, or of its sound is more than it need be.</summary>
     private static IEnumerable<ModNote> OfAsset(PluginSet plugins, RecordId id)
     {
+        if (id.Type == RecordTypes.Sequence)
+            return plugins.FindRecording(id) is { } sound ? AssetCheck.Notes(id.Type, sound).Select(n => new ModNote(id, "", n)) : [];
         if (!AssetCheck.IsReady(id.Type) || plugins.FindAsset(id, AssetCheck.ExtensionOf(id.Type)!) is not { } file)
             return [];
         var notes = AssetCheck.Notes(id.Type, file).Select(n => new ModNote(id, "", n));

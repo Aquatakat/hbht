@@ -170,6 +170,13 @@ public sealed class GameAudio : ISoundOutput
         }
     }
 
+    /// <summary>Whether a sequence is a mod's file, which may go round a part of itself (<see cref="Recording.Loop"/>), and not all of it.</summary>
+    public bool IsRecording(RecordId sequence)
+    {
+        lock (_sync)
+            return Bank.Get(sequence) is { Recording: not null };
+    }
+
     /// <summary>
     /// How long a sequence plays once, in the sequencer's milliseconds (<see cref="AudioEngine.StopsAfter"/>), or null if there's no such
     /// sequence, which <see cref="Start"/> plays nothing for: what a battle's recording books a sound it takes by.
@@ -256,7 +263,11 @@ public sealed class GameAudio : ISoundOutput
                 if (--sound.Delay <= 0)
                 {
                     sound.Delay = 0;
+                    var had = sound.Handle;
                     sound.Update(this, SoundVolume);
+                    // The game's lifetimes are for its own sounds. A mod's file is heard to its end.
+                    if (sound.Handle != had && Bank.Get(sound.Sequence) is { Recording: { } recording })
+                        sound.Lifetime = Math.Max(sound.Lifetime, recording.Milliseconds * Cadence.TicksPerSecond / 1000 + 2);
                 }
                 if (--sound.Lifetime <= 0)
                 {
@@ -393,6 +404,7 @@ public sealed class GameAudio : ISoundOutput
     /// </summary>
     private sealed class Slot(OneShot sound) : KeptSound(sound.Sequence, 1, false)
     {
+        public readonly RecordId Sequence = sound.Sequence;
         public int Lifetime, Delay;
         public bool Held;
     }

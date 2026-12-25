@@ -1,4 +1,5 @@
-using System.Text;
+using System.Globalization;
+using System.Text.Json.Nodes;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
@@ -12,11 +13,11 @@ public sealed record Brought(SessionChange Change, IReadOnlyList<RecordId> Made,
     public void Deconstruct(out SessionChange change, out IReadOnlyList<RecordId> made) => (change, made) = (Change, Made);
 }
 
-/// <summary>Brings a picture, a model or an animation from anywhere on the computer into the mod that's open (docs/systems/mod-writer.md#assets), for the editor and the command line.</summary>
+/// <summary>Brings a picture, a model, an animation or a sound from anywhere on the computer into the mod that's open (docs/systems/mod-writer.md#assets), for the editor and the command line.</summary>
 public static class BringIn
 {
     /// <summary>The kinds of file that can be brought in, by extension, without the point.</summary>
-    public static IReadOnlyList<string> Extensions { get; } = ["png", "glb", "gltf"];
+    public static IReadOnlyList<string> Extensions { get; } = ["png", "glb", "gltf", "ogg", "wav"];
 
     /// <summary>
     /// The types an asset from a file may be, its first the usual one, or a <see cref="ModEditException"/> that says why there's none. A glTF with the parts of one of the game's models in it, as
@@ -28,8 +29,10 @@ public static class BringIn
         "glb" or "gltf" => IsMove(path) ? [RecordTypes.CameraMove] : IsAnimation(path) ? [RecordTypes.Animation] : [RecordTypes.Scene],
         "jpg" or "jpeg" or "webp" or "gif" or "bmp" or "tga" or "psd" or "kra" or "xcf" or "svg" => throw new ModEditException($"{Path.GetFileName(path)} isn't a PNG, which a mod's pictures are. Save it as one in an image editor."),
         "blend" or "obj" or "fbx" or "dae" or "stl" or "ply" or "usd" or "usdz" => throw new ModEditException($"{Path.GetFileName(path)} isn't a glTF, which a mod's models are. Open it in Blender and export it as glTF 2.0 (.glb)."),
-        "wav" or "ogg" or "mp3" or "flac" or "mid" => throw new ModEditException("Sounds and music can't be brought in yet."),
-        _ => throw new ModEditException($"{Path.GetFileName(path)} is nothing a mod can use: a picture is a .png, and a model a .glb or .gltf."),
+        "wav" or "ogg" => [RecordTypes.Sequence],
+        "mp3" or "flac" or "m4a" or "aac" or "wma" or "opus" or "oga" or "aif" or "aiff" => throw new ModEditException($"{Path.GetFileName(path)} isn't a WAV or an OGG, which a mod's sounds and music are. {RecordingFile.SaveAs}"),
+        "mid" or "midi" or "xm" or "mod" or "it" or "s3m" => throw new ModEditException($"{Path.GetFileName(path)} is notes to be played, and a mod's music is a recording of them. Export it as OGG Vorbis or WAV from the program it was made in."),
+        _ => throw new ModEditException($"{Path.GetFileName(path)} is nothing a mod can use: a picture is a .png, a model a .glb or .gltf, and a sound or music an .ogg or .wav."),
     };
 
     private static bool IsAnimation(string path) => Whole(path) is { } file && AnimationReader.SceneIn(Packed(path, file, isWhole: false)) is not null;
@@ -63,7 +66,7 @@ public static class BringIn
         for (var n = 1; ; n++)
         {
             var id = RecordId.Parse($"{mod.Id}:{type}/{name}{(n == 1 ? "" : $"_{n}")}");
-            if (mod.Asset(id) is null && !taken.Contains(id))
+            if (mod.Asset(id) is null && !mod.Contains(id) && !taken.Contains(id))
                 return id;
         }
     }
@@ -144,9 +147,105 @@ public static class BringIn
         }
         if (id.Type == RecordTypes.Scene && TypesFor(path).Contains(id.Type) && Whole(path) is { } file && Packed(path, file, isWhole: false) is var packed && MovingModel.Moves(packed))
             return TakeMoving(session, path, id);
+        if (id.Type == RecordTypes.Sequence)
+            return TakeSound(session, path, id);
         var content = Read(path, id.Type, session.Plugins, animation);
         return new Taken([id], [], mod => mod.SetAsset(id, content));
     }
+
+    /// <summary>How long a file is, in seconds, from which it's taken for music where nothing says which it is.</summary>
+    public const double MusicFrom = 30;
+
+    /// <summary>
+    /// A sound or a piece of music, with the record that says how it's played: it's heard through for how loud it is, and what its author has said of one that's there already is kept (docs/systems/audio.md#a-mods-own-sounds).
+    /// </summary>
+    private static Taken TakeSound(ModSession session, string path, RecordId id)
+    {
+        var (mod, name) = (session.Mod ?? throw new InvalidOperationException("No mod is open."), Path.GetFileName(path));
+        var content = Read(path, id.Type, session.Plugins);
+        RecordingFile file;
+        RecordingMeasure measure;
+        SampleLoop? own;
+        try
+        {
+            file = RecordingFile.Parse(content);
+            (measure, own) = (RecordingMeasure.Of(file), file.OwnLoop());
+        }
+        catch (InvalidDataException e)
+        {
+            throw new ModEditException($"{name} can't be used. {e.Message}", e);
+        }
+        if (measure.IsSilent)
+            throw new ModEditException($"{name} can't be used. There's nothing to be heard in it: it's silent from beginning to end.");
+
+        var record = mod.GetJson(id);
+        var isNew = record is null;
+        record ??= new JsonObject { ["id"] = id.ToString(), ["label"] = LabelFor(path) };
+        var had = record["recording"] as JsonObject;
+        var says = had ?? new JsonObject { ["volume"] = 1 };
+        var length = string.Create(CultureInfo.InvariantCulture, $"{(file.Seconds < 60 ? $"{file.Seconds:0.##} seconds" : $"{(int)file.Seconds / 60}:{(int)file.Seconds % 60:00}")} long, {(file.Channels == 2 ? "stereo" : "mono")}, at {file.Rate:N0} Hz");
+        var told = new List<string>();
+        if (had is null)
+        {
+            var isMusic = own is not null || file.Seconds >= MusicFrom;
+            if (isMusic)
+                says["music"] = true;
+            told.Add(isMusic ? $"It's {length}. It's taken for music{(own is not null ? ", as it says where it loops" : $", as it's {MusicFrom:0} seconds or more")}: if it's a sound, turn off recording.music."
+                : $"It's {length}. It's taken for a sound: if it's music, turn on recording.music.");
+        }
+        else
+            told.Add($"It's {length}.");
+        says["loudness"] = measure.PlayedBy;
+        // What the file says itself goes, and one that was put in by hand stays if there's still that much of it.
+        var was = Loop(says["loop"]);
+        var before = mod.Asset(id) is { } earlier && RecordingFile.ExtensionFor(earlier) != "dcm" ? FactsOf(earlier) : null;
+        var loop = own;
+        if (loop is null && was is not null)
+        {
+            // It's in samples, of which another rate has more or fewer.
+            var scale = before is { } b ? (double)file.Rate / b.Rate : 1;
+            var (start, end) = ((int)Math.Round(was.Start * scale), (int)Math.Round(was.End * scale));
+            if (before is not null && was.End == before.Frames)
+                end = file.Frames;
+            loop = end <= file.Frames && start < end ? new SampleLoop(start, end) : null;
+            if (loop is null)
+                told.Add("It's over before the loop you had set is, so it goes round all of it now.");
+        }
+        if (loop is null)
+            says.Remove("loop");
+        else
+            says["loop"] = new JsonObject { ["start"] = loop.Start, ["end"] = loop.End };
+        if (own is not null)
+            told.Add(string.Create(CultureInfo.InvariantCulture, $"It says it goes round from {(double)own.Start / file.Rate:0.##} to {(double)own.End / file.Rate:0.##} seconds, and does."));
+        if (measure.SilentFor > 0.15 && says["music"] is null)
+            told.Add(string.Create(CultureInfo.InvariantCulture, $"It begins with {measure.SilentFor:0.0#} seconds of silence, so it's heard that much late: cut them off, if it's to be heard at once."));
+        record["recording"] ??= says;
+        if (isNew)
+            told.Add($"Name it where a sound is named, such as a script's: {{ \"op\": \"sound.play\", \"sound\": \"{id}\" }}.");
+        return new Taken([id], told, to =>
+        {
+            to.SetAsset(id, content);
+            to.Set(id, record);
+        });
+
+        static SampleLoop? Loop(JsonNode? node) => node is JsonObject o && o["start"] is JsonValue s && o["end"] is JsonValue e && s.TryGetValue(out int start) && e.TryGetValue(out int end) ? new SampleLoop(start, end) : null;
+
+        static RecordingFacts? FactsOf(byte[] file)
+        {
+            try
+            {
+                return RecordingFile.Parse(file).Facts;
+            }
+            catch (InvalidDataException)
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>What a sound is called by the name of its file, "Horn of kynon" for <c>horn_of_kynon.ogg</c>.</summary>
+    private static string LabelFor(string path) =>
+        Path.GetFileNameWithoutExtension(path).Replace('_', ' ').Trim() is { Length: > 0 } name ? char.ToUpperInvariant(name[0]) + name[1..] : "Sound";
 
     /// <summary>The actor of a model that moves, by the model.</summary>
     public static RecordId ActorOf(RecordId scene) => RecordId.Parse($"{scene.Namespace}:{RecordTypes.Actor}/{scene.Key}");
@@ -216,7 +315,7 @@ public static class BringIn
         return isAmong ? $"{at} is in a mod's folder. What's written out has the game's own models in it, which a mod must never have: put it somewhere else." : null;
     }
 
-    private static string FileOf(string type) => type == RecordTypes.Scene ? "a model" : type == RecordTypes.Animation ? "an animation" : type == RecordTypes.CameraMove ? "a camera's move" : type == RecordTypes.Image ? "an image" : $"a {type}";
+    private static string FileOf(string type) => type == RecordTypes.Scene ? "a model" : type == RecordTypes.Animation ? "an animation" : type == RecordTypes.CameraMove ? "a camera's move" : type == RecordTypes.Image ? "an image" : type == RecordTypes.Sequence ? "a sound" : $"a {type}";
 
     private static byte[]? Whole(string path)
     {

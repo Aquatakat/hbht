@@ -38,8 +38,8 @@ public static class RecordNames
     private static readonly string[] CalledBy = ["name", "label", "text"];
 
     /// <summary>
-    /// The field of a type's records that has the words one's known by: its name or its label, or for a journal entry, which has neither, its text. Null for a type with nowhere to put any, as an actor
-    /// or a sequence, which goes by its ID alone.
+    /// The field of a type's records that has the words one's known by: its name or its label, or for a journal entry, which has neither, its text. Null for a type with nowhere to put any, as an actor,
+    /// which goes by its ID alone.
     /// </summary>
     public static string? WordsOf(string type) => RecordTypes.ClassOf(type) is { } of ? CalledBy.FirstOrDefault(f => RecordSchema.Find(of, f)?.Type == typeof(string)) : null;
 
@@ -134,7 +134,11 @@ public sealed class LinkSearch
             foreach (var who in Who.All)
                 Add(new LinkChoice(who, Who.NameOf(who), $"{Who.Means(who)} · {who}"));
         }
-        foreach (var entry in catalog.Entries.Where(e => types.Contains(e.Id.Type)))
+        // A mod's own sounds come before the game's hundreds, which have only numbers.
+        var entries = catalog.Entries.Where(e => types.Contains(e.Id.Type));
+        if (types.Contains(RecordTypes.Sequence))
+            entries = entries.OrderBy(e => e.Id.Type == RecordTypes.Sequence && e.Id.Namespace != RecordId.BaseNamespace ? 0 : 1);
+        foreach (var entry in entries)
         {
             var given = RecordNames.Given(catalog, entry.Id);
             var name = given ?? $"{FieldWords.TypeName(entry.Id.Type)} {entry.Id.ShortName}";

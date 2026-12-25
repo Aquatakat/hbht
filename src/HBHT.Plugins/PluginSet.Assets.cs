@@ -52,14 +52,19 @@ public sealed partial class PluginSet
             if (!RecordId.TryParse(text, out var parsed, out var error))
                 return $"Its place and name aren't an asset's ID, {text}: {error}. A model of the mod's own is assets/{mod}/scene/<name>.glb, its name in small letters, digits and _.";
             id = parsed;
-            if (AssetCheck.ExtensionOf(parsed.Type) is not { } wanted)
+            if (AssetCheck.ExtensionsOf(parsed.Type) is not [var wanted, ..] all)
                 return $"{FirstUpper(parsed.Type)} records have no file of their own.";
-            if (extension != wanted)
+            if (!all.Contains(extension))
             {
                 id = null;
+                if (parsed.Type == RecordTypes.Sequence)
+                    return $"A sound is an .ogg or a .wav, and this is .{extension}. {RecordingFile.SaveAs}";
                 return $"{FirstUpper(parsed.Type)} files are .{wanted}, and this is .{extension}.{(parsed.Type == RecordTypes.Scene ? " Export it as glTF Binary, or bring it in with the editor or mod bring." : extension is "jpg" or "jpeg" ? " Save it as a PNG." : "")}";
             }
-            if (parsed.Namespace != mod && !IsThere(parsed, extension))
+            var its = extension;
+            if (all.FirstOrDefault(e => e != its && _modAssets.GetValueOrDefault((parsed, e))?[^1].Plugin == mod) is { } other)
+                return $"The mod has a .{other} for {parsed} as well, and only one of them can be played: take out the other.";
+            if (parsed.Namespace != mod && !all.Any(e => IsThere(parsed, e)))
             {
                 if (parsed is { Type: RecordTypes.Animation, Namespace: RecordId.BaseNamespace })
                     return AssetCheck.GamesAnimation;
@@ -87,6 +92,34 @@ public sealed partial class PluginSet
         SetReads.Now?.Named.Add(id);
         return _modAssets.TryGetValue((id, extension), out var files) ? files[^1].Path : InBase(id, extension);
     }
+
+    /// <summary>
+    /// The recording, a WAV or an OGG, that's played for a sequence in place of its notes (docs/systems/audio.md#a-mods-own-sounds), or null for one that plays its notes. The last plugin loaded that has a file of
+    /// either kind has its way.
+    /// </summary>
+    public string? FindRecording(RecordId id)
+    {
+        SetReads.Now?.Named.Add(id);
+        if (_modAssets.Count == 0)
+            return null;
+        AssetFile? last = null;
+        foreach (var extension in AssetCheck.ExtensionsOf(RecordTypes.Sequence))
+        {
+            if (_modAssets.TryGetValue((id, extension), out var files) && (last is null || LoadIndex(files[^1].Plugin) > LoadIndex(last.Plugin)))
+                last = files[^1];
+        }
+        return last is { Extension: not "dcm" } ? last.Path : null;
+    }
+
+    /// <summary>Whether a mod's file for an asset was left out as it can't be used, which is told where that was found.</summary>
+    internal bool IsLeftOut(RecordId id) => _lost.Has(id);
+
+    /// <summary>The sequences that mods have files for and no plugin has a record of, each with the mod.</summary>
+    private IEnumerable<(RecordId, string)> RecordlessSounds => _modAssets.Where(a => a.Key.Id.Type == RecordTypes.Sequence && !Contains(a.Key.Id)).Select(a => (a.Key.Id, a.Value[^1].Plugin));
+
+    /// <summary>The mods' recordings, by the sequence each is for.</summary>
+    public IEnumerable<(RecordId Id, string Path)> Recordings() =>
+        _modAssets.Keys.Select(k => k.Id).Where(i => i.Type == RecordTypes.Sequence).Distinct().Select(i => (i, FindRecording(i)!)).Where(r => r.Item2 is not null);
 
     private string? InBase(RecordId id, string extension)
     {
@@ -165,8 +198,9 @@ public sealed partial class PluginSet
     }
 
     /// <summary>The assets whose file more than one plugin has, besides one in its own namespace: the last one's is what's drawn.</summary>
-    private IEnumerable<FieldConflict> AssetConflicts => _modAssets.Values
-        .Select(files => new FieldConflict(files[0].Id, FieldConflict.File, [.. files.Select(f => f.Plugin).Where(p => p != files[0].Id.Namespace)]));
+    private IEnumerable<FieldConflict> AssetConflicts => _modAssets.GroupBy(a => a.Key.Id)
+        // A sequence's may be of several kinds, of which one is played.
+        .Select(g => g.SelectMany(a => a.Value).OrderBy(f => LoadIndex(f.Plugin)).ToList()).Select(files => new FieldConflict(files[0].Id, FieldConflict.File, [.. files.Select(f => f.Plugin).Where(p => p != files[0].Id.Namespace)]));
 
     // ---- Scenes and mods' animations -------------------------------------------------------------------------------------
 

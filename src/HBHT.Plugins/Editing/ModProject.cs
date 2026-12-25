@@ -256,7 +256,7 @@ public sealed partial class ModProject
     }
 
     /// <summary>The files the mod writes the record in, in the order they merge: none for a record it doesn't touch.</summary>
-    public IReadOnlyList<string> FilesOf(RecordId id) => AssetCheck.ExtensionOf(id.Type) is not null ? Asset(id) is null ? [] : [AssetPath(id)] : [.. Look(id).Live.Select(l => l.File).Distinct()];
+    public IReadOnlyList<string> FilesOf(RecordId id) => [.. AssetCheck.ExtensionOf(id.Type) is not null ? [] : Look(id).Live.Select(l => l.File).Distinct(), .. AssetFile(id) is { } its ? [its] : Array.Empty<string>()];
 
     /// <summary>
     /// The fields of a record that the mod sets and an installed plugin it doesn't need sets too, with those plugins in load order, where the

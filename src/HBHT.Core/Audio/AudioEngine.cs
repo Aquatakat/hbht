@@ -24,6 +24,10 @@ public readonly record struct SoundHandle(int Player, int Stamp)
 /// power, and both glide to new values over a millisecond. A stop is a hard cut. libultra's
 /// four-tap resampler is approximated with cubic interpolation.
 /// </para>
+/// <para>
+/// A mod's <see cref="Recording"/> takes one of the 32 places as any sequence does, and none of the voices, so nothing of the game's is
+/// lost for it: it's a <see cref="RecordingVoice"/>, mixed in beside them.
+/// </para>
 /// </remarks>
 public sealed class AudioEngine
 {
@@ -54,6 +58,9 @@ public sealed class AudioEngine
     private readonly Voice[] _voices = [.. Enumerable.Range(0, MaxVoices).Select(_ => new Voice())];
     private readonly int[] _freeVoices = [.. Enumerable.Range(0, MaxVoices)];
     private int _voicesInUse, _voiceStamp;
+
+    // The recordings that are heard, those that are stopped and dying away among them.
+    private readonly List<RecordingVoice> _recordings = [];
 
     private readonly double _framesPerStep;
     private readonly int _rampFrames;
@@ -101,7 +108,10 @@ public sealed class AudioEngine
         for (var t = 0; t < sequence.Tracks; t++)
             p.Tracks[t].Wait = 0;
         p.Playing = true;
+        p.Held = false;
         p.Stamp = ++_playerStamp;
+        if (sequence.Recording is { } recording)
+            _recordings.Add(p.Recording = new RecordingVoice(recording, loop, Rate, volume, pan));
         return new SoundHandle(index, p.Stamp);
     }
 
@@ -131,6 +141,7 @@ public sealed class AudioEngine
         if (Find(handle) is not { } p)
             return;
         p.Volume = volume;
+        p.Recording?.Set(volume, p.Pan);
         for (var t = 0; t < p.Sequence.Tracks; t++)
             SetVoiceVolume(p.Tracks[t], VoiceVolume(p, p.Tracks[t]));
     }
@@ -141,6 +152,7 @@ public sealed class AudioEngine
         if (Find(handle) is not { } p)
             return;
         p.Pan = pan;
+        p.Recording?.Set(p.Volume, pan);
         for (var t = 0; t < p.Sequence.Tracks; t++)
             SetVoicePan(p.Tracks[t], FinalPan(pan, p.Tracks[t].Pan));
     }
@@ -160,6 +172,13 @@ public sealed class AudioEngine
     /// </summary>
     public void Advance(SoundHandle handle, double seconds)
     {
+        if (Find(handle) is { Recording: { } recording } its)
+        {
+            recording.Skip(seconds);
+            if (recording.IsOver)
+                Stop(handle.Player, its);
+            return;
+        }
         var steps = (int)Math.Round(seconds * OriginalRate / StepSamples);
         for (var n = 0; n < steps && Find(handle) is { } p; n++)
         {
@@ -181,6 +200,7 @@ public sealed class AudioEngine
             if (_players[i] is not { Playing: true } p || i == except.Player && p.Stamp == except.Stamp)
                 continue;
             p.Held = true;
+            p.Recording?.IsHeld = true;
             for (var t = 0; t < p.Sequence.Tracks; t++)
                 VoiceOf(p.Tracks[t])?.Held = true;
         }
@@ -193,6 +213,8 @@ public sealed class AudioEngine
             p.Held = false;
         foreach (var v in _voices)
             v.Held = false;
+        foreach (var r in _recordings)
+            r.IsHeld = false;
     }
 
     /// <summary>Mixes the next frames into <paramref name="stereo"/>, interleaved left and right.</summary>
@@ -212,8 +234,26 @@ public sealed class AudioEngine
             foreach (var v in _voices)
                 if (v is { Sounding: true, Held: false })
                     v.Mix(ref left, ref right);
+            if (_recordings.Count > 0)
+                MixRecordings(ref left, ref right);
             stereo[f] = (short)Math.Clamp(MathF.Round(left), short.MinValue, short.MaxValue);
             stereo[f + 1] = (short)Math.Clamp(MathF.Round(right), short.MinValue, short.MaxValue);
+        }
+    }
+
+    private void MixRecordings(ref float left, ref float right)
+    {
+        for (var i = _recordings.Count - 1; i >= 0; i--)
+        {
+            var recording = _recordings[i];
+            if (!recording.IsHeld)
+                recording.Mix(ref left, ref right);
+            // One that isn't stopped yet goes as its sequence does.
+            if (recording is { IsDying: true, IsOver: true })
+            {
+                _recordings.RemoveAt(i);
+                recording.Dispose();
+            }
         }
     }
 
@@ -224,6 +264,8 @@ public sealed class AudioEngine
     /// </summary>
     public static int Milliseconds(Sequence sequence)
     {
+        if (sequence.Recording is { } recording)
+            return recording.Milliseconds;
         var engine = new AudioEngine();
         var p = engine._players[0];
         p.Sequence = sequence;
@@ -243,6 +285,8 @@ public sealed class AudioEngine
     /// </summary>
     public static int StopsAfter(Sequence sequence)
     {
+        if (sequence.Recording is { } recording)
+            return recording.Milliseconds;
         var engine = new AudioEngine();
         var p = engine._players[0];
         p.Sequence = sequence;
@@ -271,6 +315,17 @@ public sealed class AudioEngine
     {
         p.Playing = false;
         _freePlayers[--_playersInUse] = index;
+        if (p.Recording is { } recording)
+        {
+            p.Recording = null;
+            if (recording.IsHeld || recording.IsOver)
+            {
+                _recordings.Remove(recording);
+                recording.Dispose();
+            }
+            else
+                recording.Die();
+        }
         for (var t = 0; t < p.Sequence.Tracks; t++)
             StopVoice(p.Tracks[t]);
     }
@@ -288,6 +343,11 @@ public sealed class AudioEngine
     {
         if (p.Duration >= 0 && p.Elapsed >= p.Duration)
             Stop(i, p);
+        else if (p.Recording is { } recording)
+        {
+            if (recording.IsOver)
+                Stop(i, p);
+        }
         else if (p.Counter < p.Reload)
             p.Counter++;
         else
@@ -381,7 +441,7 @@ public sealed class AudioEngine
     private static byte VoiceVolume(Player p, in Track t) => (byte)(t.Volume * p.Volume >> 4);
 
     /// <summary>A track's pan within its sequence's: the track's scaled into a window around the sequence's.</summary>
-    private static byte FinalPan(byte sequencePan, byte trackPan)
+    internal static byte FinalPan(byte sequencePan, byte trackPan)
     {
         var d = sequencePan - 0x80;
         var window = (0xFF - Math.Abs(d * 2)) * 0x10000;
@@ -489,6 +549,7 @@ public sealed class AudioEngine
         public bool Playing, Held;
         public int Stamp;
         public Sequence Sequence = null!;
+        public RecordingVoice? Recording;
         public int Position, Elapsed, Duration;
         public byte Counter, Reload, Volume, Pan, Priority;
         public bool Loop;

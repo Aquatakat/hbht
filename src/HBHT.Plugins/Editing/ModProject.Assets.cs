@@ -20,7 +20,10 @@ public sealed partial class ModProject
     public IReadOnlyList<string> Assets => [.. _files.Keys.Where(ModPaths.IsAsset).Order(StringComparer.Ordinal)];
 
     /// <summary>The bytes of the mod's own file for an asset, or null where it has none.</summary>
-    public byte[]? Asset(RecordId id) => _files.GetValueOrDefault(AssetPath(id));
+    public byte[]? Asset(RecordId id) => AssetFile(id) is { } file ? _files[file] : null;
+
+    /// <summary>The mod's own file for an asset, or null where it has none. A sequence's may be of several kinds, and is one of them.</summary>
+    private string? AssetFile(RecordId id) => AssetCheck.ExtensionsOf(id.Type).Select(e => AssetPath(id, e)).FirstOrDefault(_files.ContainsKey);
 
     /// <summary>
     /// Gives the mod a file for an asset: one of its own (<c>mymod:image/hat</c>), or one in place of another's (<c>aidyn:image/0x0012</c>). Null takes the mod's out, so that
@@ -28,23 +31,30 @@ public sealed partial class ModProject
     /// </summary>
     public void SetAsset(RecordId id, byte[]? content)
     {
-        var file = AssetPath(id);
+        var was = AssetFile(id);
+        if (AssetCheck.ExtensionsOf(id.Type) is [])
+            throw new ModEditException($"{id} is a record, which has no file of its own.");
         if (content is not null)
         {
-            CheckCase(file);
-            if (id.Namespace != Id && Beneath.FindAsset(id, AssetCheck.ExtensionOf(id.Type)!) is null)
+            CheckCase(AssetPath(id, AssetCheck.ExtensionFor(id.Type, content)!));
+            if (id.Namespace != Id && AssetCheck.ExtensionsOf(id.Type).All(e => Beneath.FindAsset(id, e) is null))
                 throw new ModEditException(id.Type == RecordTypes.Animation && id.Namespace == RecordId.BaseNamespace ? AssetCheck.GamesAnimation : NotThere(id));
             if (AssetCheck.IsReady(id.Type) && AssetCheck.Of(id.Type, content).Problem is { } problem)
                 throw new ModEditException(problem);
         }
-        else if (!_files.ContainsKey(file))
+        else if (was is null)
             throw new ModEditException($"The mod has no file for {id}.");
-        Step(content is null ? $"Remove {id}" : $"Change {id}", () => Put(file, content));
+        Step(content is null ? $"Remove {id}" : $"Change {id}", () =>
+        {
+            var file = content is null ? was! : AssetPath(id, AssetCheck.ExtensionFor(id.Type, content)!);
+            // An OGG in place of a WAV leaves the mod without the WAV.
+            if (was is not null && was != file)
+                Put(was, null);
+            Put(file, content);
+        });
     }
 
-    private static string AssetPath(RecordId id) => AssetCheck.ExtensionOf(id.Type) is { } extension
-        ? ModPaths.Check($"{ModPaths.Assets}/{id.Namespace}/{id.Type}/{id.Key}.{extension}", ModPaths.Assets, "." + extension)
-        : throw new ModEditException($"{id} is a record, which has no file of its own.");
+    private static string AssetPath(RecordId id, string extension) => ModPaths.Check($"{ModPaths.Assets}/{id.Namespace}/{id.Type}/{id.Key}.{extension}", ModPaths.Assets, "." + extension);
 
     /// <summary>The asset files as they're to be, each with where it can be read.</summary>
     private Dictionary<string, PluginAsset> AssetSnapshot() => _files.Where(f => ModPaths.IsAsset(f.Key)).ToDictionary(f => f.Key, f =>

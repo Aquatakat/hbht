@@ -19,13 +19,13 @@ public sealed record CinematicSoundChoice(RecordId Sound, string Name, string Ki
 }
 
 /// <summary>
-/// What sounds there are to put in a cinematic (docs/systems/cinematics.md#sounds). The game's have only numbers, so each is known by the first thing that plays it, whether that's the weather, somebody's feet or a chest, and those that
+/// What sounds there are to put in a cinematic (docs/systems/cinematics.md#sounds). The game's have only numbers, so each is known by the first thing that plays it, whether that's the weather, somebody's feet or a chest. What mods have brought in comes first, by its name, and those that
 /// nothing is known to play come last, by their numbers.
 /// </summary>
 public static class CinematicSoundChoices
 {
     public const string Weather = "Weather", Blasts = "Explosions", Steps = "Footsteps", Voices = "Voices", Weapons = "Weapons", Spells = "Spells", Things = "Things and money", Menus = "Menus", Places = "Places",
-        Music = "Music", Others = "By number";
+        Music = "Music", Own = "Mods' own", Others = "By number";
 
     /// <summary>All of them, in the order they're to be picked from.</summary>
     /// <param name="lengthOf">How many ticks a sound plays for, or null for none there is.</param>
@@ -34,6 +34,12 @@ public static class CinematicSoundChoices
         var plugins = catalog.Plugins;
         var (choices, seen) = (new List<CinematicSoundChoice>(), new HashSet<RecordId>());
         var sounds = plugins.All<SoundsRecord>(RecordTypes.Sounds).FirstOrDefault();
+        // What was brought in is what's looked for.
+        foreach (var (id, _) in plugins.Recordings().Where(r => r.Id.Namespace != RecordId.BaseNamespace).OrderBy(r => RecordNames.Of(catalog, r.Id), StringComparer.OrdinalIgnoreCase))
+        {
+            var isMusic = plugins.TryGet<SequenceRecord>(id)?.Recording?.Music == true;
+            Add(id, RecordNames.Of(catalog, id), Own, isMusic ? "music" : "", isMusic);
+        }
         if (sounds is not null)
         {
             Add(sounds.Rain, "Rain", Weather, "", true);

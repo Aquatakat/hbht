@@ -267,6 +267,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         {
             _bank = new SoundBank(plugins);
             _bank.Missing += (id, why) => GD.PushWarning($"{id} can't play: {why}");
+            _ = BackgroundTask.Report(_bank.WarmAsync(AudioOutput.MixRate));
         }
         _audio = new GameAudio(_bank, AudioOutput.MixRate) { Settings = _playing };
         AddChild(new AudioOutput(_audio));

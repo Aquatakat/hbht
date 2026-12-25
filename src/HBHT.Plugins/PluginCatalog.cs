@@ -318,6 +318,12 @@ public sealed class PluginCatalog
                 var first = nodes.OfType<JsonObject>().Select(n => (string?)n["text"]).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
                 parts.Add($"{(string?)json["mode"]}, {Count(nodes, "node")}" + (first is null ? "" : $": {Truncate(first.Replace("\n", " ", StringComparison.Ordinal), 60)}"));
                 break;
+            case RecordTypes.Sequence when json is not null && ((string?)json["label"] is not null || plugins.FindRecording(id) is not null):
+                if ((string?)json["label"] is { } called)
+                    parts.Add(called);
+                if (plugins.FindRecording(id) is { } recording && Assets.AssetCheck.Recording(recording) is { } sound)
+                    parts.Add(string.Create(CultureInfo.InvariantCulture, $"{((bool?)json["recording"]?["music"] == true ? "music" : "a sound")}, {(sound.Seconds < 60 ? $"{sound.Seconds:0.#} s" : $"{(int)sound.Seconds / 60}:{(int)sound.Seconds % 60:00}")}"));
+                break;
             case RecordTypes.Lua when plugins.Lua.SourceOf(id) is { } source:
                 parts.Add(LuaSource.Of(source).Handlers is not { } handlers ? "functions that can't be told from here" : handlers.Count > 0 ? string.Join(", ", handlers.Keys) : "no functions to call");
                 parts.Add(usedBy == 0 ? "called by nothing" : $"called by {Plural(usedBy, "record")}");

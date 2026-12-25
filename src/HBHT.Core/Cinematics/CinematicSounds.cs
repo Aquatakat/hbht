@@ -27,7 +27,11 @@ public readonly record struct CinematicSoundId(CinematicSoundOf Of, int Shot = -
 /// <param name="Loops">Whether it begins again when it's over.</param>
 /// <param name="Loudness">From 0 to 1, before the player's volume.</param>
 /// <param name="Pan">From −1 at the left to 1 at the right.</param>
-public readonly record struct CinematicHeard(CinematicSoundId Id, RecordId Sound, int Into, bool Loops, float Loudness, float Pan);
+public readonly record struct CinematicHeard(CinematicSoundId Id, RecordId Sound, int Into, bool Loops, float Loudness, float Pan)
+{
+    /// <summary>For one that loops, how many ticks it has gone on for in all, which is what tells where one is that goes round only a part of itself.</summary>
+    public int Since { get; init; } = Into;
+}
 
 /// <summary>A sound that an author put in, on the clock.</summary>
 /// <param name="End">The tick it's over on, which is no later than the cinematic's.</param>
@@ -141,7 +145,7 @@ public sealed class CinematicSounds
         if (_rain is { } rain)
         {
             for (var i = 0; i < MostRains; i++)
-                Add(new CinematicHeard(new CinematicSoundId(CinematicSoundOf.Rain, At: i), rain, Round(rain, tick + i * RainsApart), true, Root(rains[i]), 0));
+                Add(new CinematicHeard(new CinematicSoundId(CinematicSoundOf.Rain, At: i), rain, Round(rain, tick + i * RainsApart), true, Root(rains[i]), 0) { Since = tick + i * RainsApart });
         }
         foreach (var one in places.Values)
             Add(one);
@@ -167,7 +171,7 @@ public sealed class CinematicSounds
                 continue;
             var its = _timeline.Cinematic.Shots[spot.Shot].Sounds![spot.At];
             if (FromOf(spot, its, tick, playOf) is var (loudness, pan))
-                Add(new CinematicHeard(new CinematicSoundId(CinematicSoundOf.Own, spot.Shot, spot.At), its.Sound, (tick - spot.First) % natural, its.Length > natural, LevelOf(its, tick - spot.First, natural) * loudness, pan));
+                Add(new CinematicHeard(new CinematicSoundId(CinematicSoundOf.Own, spot.Shot, spot.At), its.Sound, (tick - spot.First) % natural, its.Length > natural, LevelOf(its, tick - spot.First, natural) * loudness, pan) { Since = tick - spot.First });
         }
         return all;
 
@@ -250,7 +254,7 @@ public sealed class CinematicSounds
     private CinematicHeard? HeardOfPlace(CinematicSoundId id, ShotPlaceSound one, int tick)
     {
         if (!one.Its.Flags.HasFlag(SoundFlags.Repeat))
-            return new CinematicHeard(id, one.Its.Sound, Round(one.Its.Sound, tick), true, one.Loudness, one.Pan);
+            return new CinematicHeard(id, one.Its.Sound, Round(one.Its.Sound, tick), true, one.Loudness, one.Pan) { Since = tick };
         if (!_waits.TryGetValue((one.In, one.Index), out var waits))
             _waits[(one.In, one.Index)] = waits = new Waits(ShotSounds.SeedOf($"{one.In} {one.Index}"), one.Its.MinWait, one.Its.MaxWait);
         return waits.By(tick) is { } from && tick - from < _lengthOf(one.Its.Sound) ? new CinematicHeard(id with { Time = from }, one.Its.Sound, tick - from, false, one.Loudness, one.Pan) : null;
@@ -290,7 +294,7 @@ public sealed class CinematicSoundMixer(GameAudio audio)
             if (_playing.TryGetValue(one.Id, out var handle))
                 audio.Set(handle, volume, pan);
             else
-                _playing[one.Id] = audio.StartMidway(one.Sound, volume, pan, !one.Loops && one.Into < since ? 0 : one.Into, one.Loops);
+                _playing[one.Id] = audio.StartMidway(one.Sound, volume, pan, !one.Loops && one.Into < since ? 0 : one.Loops && audio.IsRecording(one.Sound) ? one.Since : one.Into, one.Loops);
         }
     }
 

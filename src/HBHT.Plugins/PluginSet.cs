@@ -317,6 +317,9 @@ public sealed partial class PluginSet
             if (Blame(shop, "shopkeeper") is var plugin && plugin != RecordId.BaseNamespace)
                 problems.Add(new RecordProblem(shop, "shopkeeper", plugin, $"{keeper} already runs {runs}, and a keeper runs one shop: patch {runs}'s stock to change what they sell.", ProblemKind.Rule));
         }
+        // docs/systems/audio.md#a-mods-own-sounds: a sound is named by its record, so one with a file alone is heard nowhere.
+        foreach (var (sound, plugin) in RecordlessSounds)
+            problems.Add(new RecordProblem(sound, "", plugin, $"It has a file and no record, so nothing can play it: bring the file in with the editor or mod bring, or write {{ \"id\": \"{sound}\", \"recording\": {{ \"volume\": 1 }} }}.", ProblemKind.Rule));
         var lines = new SourceLines();
         return new ValidationReport([.. problems.OrderBy(p => p.Record.ToString(), StringComparer.Ordinal)
             .Select(p => SourceOf(p.Record, p.Path, p.Plugin) is { } source ? p with { File = source.File, Line = lines.Of(source.Plugin, source.File, source.Index) } : p)],
