@@ -51,6 +51,39 @@ public sealed class ShotStage
         Zone.Chunks.Update(Origin + new Vector3(stage.Set.CellSize / 2, 0, stage.Set.CellSize / 2));
         Zone.Sky.Enter(stage.Chunk);
         Zone.Sky.Apply();
+        // Where it's to rain, what it's to land on takes a while to be read, so it's read here.
+        if (Zone.Sky.Drawn && (ShotAir.Falls(place.Weather ?? ShotWeather.Clear) != Precipitation.None || shot.Weather?.Path.Any(k => k.Weather is { } its && ShotAir.Falls(its) != Precipitation.None) == true))
+            _ = Visible;
+    }
+
+    /// <summary>What the chunks draw, which rain and snow land on, or null for a scene by itself. It's read as it's first asked for.</summary>
+    internal VisibleWorld? Visible
+    {
+        get
+        {
+            if (field is not null || Zone is null)
+                return field;
+            var (visible, surfaces) = (new VisibleWorld(), new ChunkSurfaces(Plugins));
+            foreach (var (chunk, map) in Zone.Chunks.All)
+                visible.Add(map.Key, surfaces.For(chunk, map), Zone.Chunks.Origin(chunk));
+            return field = visible;
+        }
+    }
+
+    /// <summary>How many times the original's drops the rain and snow have, which is the player's to say (<see cref="Particles.WeatherParticles.Density"/>).</summary>
+    public float RainDensity { get; set; } = 1;
+
+    private readonly List<ShotBurning> _burning = [];
+
+    /// <summary>What burns on the actors that the map places.</summary>
+    internal IReadOnlyList<ShotBurning> Burning => _burning;
+
+    /// <summary>Has what an actor's scene burns with go with it, which the map places, if there's anything.</summary>
+    /// <param name="at">Where it stands in the map set, with its size and the way it's turned.</param>
+    public void Burn(ActorRecord actor, ActorTape tape, Matrix4x4 at)
+    {
+        if (Plugins.TryGet<EmittersRecord>(EmittersRecord.IdOf(actor.Scene)) is { Emitters.Count: > 0 } emitters)
+            _burning.Add(ShotBurning.Of(tape, emitters, at, (uint)(_burning.Count + 1) * 15487469, Zone?.World));
     }
 
     /// <summary>What it was made from.</summary>
@@ -92,7 +125,7 @@ public sealed class ShotStage
         weather.Intensity = weather.FallIntensity = weather.Precipitation == Precipitation.None ? 0 : 1;
         weather.Storm = 0;
         weather.Wind = wind;
-        // The sky it falls from is up from the first.
+        // The sky it falls from is up from the first, till a tick is shown and has it as it is there.
         weather.ResumeDrawing();
     }
 
@@ -118,14 +151,16 @@ public sealed class ShotStage
         Zone is not null && MapGround.FloorsAt(Zone.World, feet).Any(f => f.Height <= feet.Y + 1 && f.Height >= feet.Y - BodyShadow.Reach);
 
     /// <summary>Has the sky and the lights as they are on a tick, seen from the camera there.</summary>
-    internal void Show(int tick, ShotView view)
+    internal void Show(int tick, ShotView view, ShotAir air)
     {
         if (Zone is null)
             return;
         _camera.PlaceAt(view.Eye);
         _camera.AimAt(view.Aim);
-        Zone.Sky.Clouds.Wind = Game.Weather.Wind;
-        Zone.Sky.Clouds.ShowAt(Math.Max(0, tick));
+        Zone.Sky.ShowAt(Math.Max(0, tick), air);
         Zone.BeginLightFrameAt(Math.Max(0, tick));
     }
+
+    /// <summary>Has bodies lit by what burns and bursts in the shot, beside the place's own lights.</summary>
+    internal void Light(IEnumerable<Lights.PointLight> lights) => Zone?.Lights.Dynamic.Show(lights);
 }

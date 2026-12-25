@@ -64,6 +64,13 @@ public sealed class SkyState(int changeTicks)
         Choose(drawn && rain is not null && weather.WantsRainSky ? rain : terrain, drawn, gradual: false);
     }
 
+    /// <summary>Has the sky a share of the way from one to another, whatever was up: a composed shot's, which says each tick how far it is.</summary>
+    internal void Show(SkyGradient from, SkyGradient to, float share)
+    {
+        Changing = share is > 0 and < 1;
+        (Current, _next, Change) = (share >= 1 ? to : from, to, Changing ? share : 0);
+    }
+
     /// <summary>Advances the change by <paramref name="ticks"/> (<c>Sky::RenderSky</c>).</summary>
     public void Step(int ticks = 1)
     {

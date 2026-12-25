@@ -123,6 +123,11 @@ public sealed class WeatherParticles : IPrecipitationEmitters
         }
     }
 
+    /// <summary>
+    /// How far from their centre drops start, for a wind that would have them all come down away from what's looked at, or null for none, as in the game: a composed shot's (docs/systems/cinematics.md#weather-wind-and-lightning).
+    /// </summary>
+    internal Func<Vector3>? Upwind { get; set; }
+
     /// <summary>How many drops the pairs have made.</summary>
     public long DropsMade { get; private set; }
 
@@ -248,6 +253,25 @@ public sealed class WeatherParticles : IPrecipitationEmitters
         Current = null;
     }
 
+    /// <summary>What the pairs keep, beside what the pool does (<see cref="ParticleHead.Remember"/>), as it stands.</summary>
+    internal object Remember() => (Current, Pairs: _pairs.Select(p => (Pair: p, Kept: p.Kept)).ToArray(), Made: (DropsMade, DropSplashes, OwnSplashes));
+
+    internal void Recall(object memory)
+    {
+        var (current, pairs, made) = (((Pair? Current, (Pair Pair, Kept Kept)[] Pairs, (long, long, long) Made))memory);
+        Current = current;
+        _pairs.Clear();
+        foreach (var (pair, kept) in pairs)
+        {
+            pair.Kept = kept;
+            _pairs.Add(pair);
+        }
+        (DropsMade, DropSplashes, OwnSplashes) = made;
+    }
+
+    /// <summary>What a pair keeps that changes from frame to frame.</summary>
+    private readonly record struct Kept(Vector3 Offset, float Spread, short Life, (float Drop, float Splash, float Land) Carries);
+
     private static PrecipitationLook? Look(WeatherRecord rules, Precipitation falling) => falling switch
     {
         Precipitation.Rain => rules.Rain,
@@ -324,6 +348,12 @@ public sealed class WeatherParticles : IPrecipitationEmitters
         /// <summary>A drop's life (<c>+0x1A</c>), which every frame sets before anything spawns.</summary>
         public short Life;
 
+        public Kept Kept
+        {
+            get => new(Offset, Spread, Life, (_dropCarry, _splashCarry, _landCarry));
+            set => (Offset, Spread, Life, (_dropCarry, _splashCarry, _landCarry)) = (value.Offset, value.Spread, value.Life, value.Carries);
+        }
+
         public readonly EmitterCallback SpawnDrops, SpawnSplashes;
         public readonly ParticleCallback Land;
 
@@ -356,6 +386,8 @@ public sealed class WeatherParticles : IPrecipitationEmitters
             var d = ParticleHead.Direction2(_owner._random, reach);
             var aim = _owner._aim();
             p.Position = new Vector3(aim.X + Offset.X + d.X, aim.Y + Offset.Y, aim.Z + Offset.Z + d.Y);
+            if (_owner.Upwind is { } upwind)
+                p.Position += upwind();
             var fall = head[Drops.Head].Vector;
             var end = new Vector3(fall.X, fall.Y, fall.Z) * Life + p.Position;
             p.Data = _owner._world() is { } world && world.Raycast(p.Position, end, out var hit, out _, out _, _owner._part())

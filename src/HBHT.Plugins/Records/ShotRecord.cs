@@ -5,7 +5,7 @@ namespace HBHT.Plugins.Records;
 
 /// <summary>
 /// A shot made of the game's own places and people, which a cinematic plays in place of a baked scene (<see cref="CinematicShot.Shot"/>, docs/systems/cinematics.md#composed-shots): where it is, who's in it and
-/// what they do, and what the camera sees of that, each by the tick. The port's own; the base game has none. How long it lasts, its music, its captions and its fades are the cinematic's.
+/// what they do, what burns or bursts or falls about them, and what the camera sees of that, each by the tick. The port's own; the base game has none. How long it lasts, its music, its captions and its fades are the cinematic's.
 /// </summary>
 /// <remarks>
 /// Every tick is from the shot's start, on the clock its captions and fades go by. One before 0 is before the shot has begun, for someone who's already on the move in its first picture.
@@ -17,26 +17,30 @@ namespace HBHT.Plugins.Records;
 /// <param name="Supposes">
 /// What it has flags be, set (true) or clear (false), over the game's own: a cinematic is seen again long after the story has moved on, when what it shows may have gone. Nothing in the game changes.
 /// </param>
+/// <param name="Effects">The fires, bursts and magic that are put in it, each from a tick and for a time.</param>
+/// <param name="Weather">How its weather changes from what it has to begin with (<see cref="ShotPlace.Weather"/>), its wind, and when lightning strikes.</param>
 public sealed record ShotRecord(
     RecordId Id,
     ShotPlace Place,
     [property: KeyedList(nameof(ShotMember.Key))] IReadOnlyList<ShotMember> Cast,
     ShotCamera Camera,
     [property: RefersTo(RecordTypes.Flag)] IReadOnlyDictionary<RecordId, bool>? Supposes = null,
-    string? Label = null);
+    string? Label = null,
+    [property: KeyedList(nameof(ShotEffect.Key))] IReadOnlyList<ShotEffect>? Effects = null,
+    ShotWeatherChanges? Weather = null);
 
 /// <summary>Where a shot is: a chunk of the map with those around it, or a scene by itself.</summary>
 /// <param name="Chunk">The chunk. Every place in the shot is in its coordinates, as its map objects' are.</param>
 /// <param name="Scene">The scene, in place of a chunk. It has no sky, so no hour or weather, and no ground: everyone stands at the height they're put.</param>
 /// <param name="Hour">The time of day, from 0 to 24, which stands still. Noon where it's left out.</param>
-/// <param name="Weather">What the sky and the fog are. Clear where it's left out. What falls isn't drawn.</param>
+/// <param name="Weather">What the weather is as the shot begins, till a key of its changes has it otherwise (<see cref="ShotRecord.Weather"/>). Clear where it's left out.</param>
 public sealed record ShotPlace(
     [property: RefersTo(RecordTypes.Chunk)] RecordId? Chunk = null,
     [property: RefersTo(RecordTypes.Scene)] RecordId? Scene = null,
     float? Hour = null,
     ShotWeather? Weather = null);
 
-/// <summary>A shot's weather, by its sky and its fog.</summary>
+/// <summary>A shot's weather: its sky, its fog and what falls.</summary>
 public enum ShotWeather
 {
     /// <summary>The place's own sky, with no fog.</summary>
@@ -45,11 +49,83 @@ public enum ShotWeather
     /// <summary>The place's own sky, in thick fog.</summary>
     Fog,
 
-    /// <summary>The sky it rains from, with a little fog.</summary>
+    /// <summary>Rain, from the sky that brings it, with a little fog.</summary>
     Rain,
 
-    /// <summary>The sky it snows from, which is the rain's, with a little fog.</summary>
+    /// <summary>Snow, from the sky that brings it, which is the rain's, with a little fog.</summary>
     Snow,
+}
+
+/// <summary>How a shot's weather goes, over the weather it begins with.</summary>
+/// <param name="Path">What the weather and the wind have come to, by the tick.</param>
+/// <param name="Lightning">When lightning strikes, whatever the weather: the sky and all that's under it are white for a moment.</param>
+public sealed record ShotWeatherChanges(
+    IReadOnlyList<ShotWeatherKey> Path = null!,
+    [property: KeyedList(nameof(ShotLightning.Tick))] IReadOnlyList<ShotLightning>? Lightning = null)
+{
+    [KeyedList(nameof(ShotWeatherKey.Tick))]
+    public IReadOnlyList<ShotWeatherKey> Path { get; init; } = Path ?? [];
+}
+
+/// <summary>
+/// What the weather or the wind has come to by a tick. What a key leaves out goes on between the keys about it that say it, so the wind can rise well before the rain comes. The first goes on from the weather the shot begins
+/// with, so rain that's to hold off till five seconds in wants a clear key there.
+/// </summary>
+/// <param name="Tick">The tick it has come to it.</param>
+/// <param name="Weather">What the weather is.</param>
+/// <param name="Hard">How hard it rains or snows, from 0 to 1. As hard as it can where the weather is rain or snow and this is left out.</param>
+/// <param name="Fog">How thick the fog is, from 0 to 1: the game's own is never over 0.75. As thick as the weather usually has it where that's said and this is left out.</param>
+/// <param name="Wind">How strong the wind is, from 0 for still air to 1 for the strongest that the game has. A tenth where no key says.</param>
+/// <param name="WindToward">The way it blows, across the ground, as someone faces. <c>[1, 0, 1]</c>, a new game's, where no key says.</param>
+/// <param name="Gusts">How much it comes and goes, from 0 for a steady wind to 1 for one that all but drops and then blows half as hard again.</param>
+/// <param name="Cut">It's so at once on this tick, and was as before until then.</param>
+public sealed record ShotWeatherKey(
+    int Tick,
+    ShotWeather? Weather = null,
+    float? Hard = null,
+    float? Fog = null,
+    float? Wind = null,
+    Vector3? WindToward = null,
+    float? Gusts = null,
+    bool Cut = false);
+
+/// <summary>A stroke of lightning.</summary>
+/// <param name="Tick">The tick it strikes on. Two or three close together flicker.</param>
+public sealed record ShotLightning(int Tick);
+
+/// <summary>Something that burns, bursts or glows in a shot, made of particles, as the game's spells and explosions are.</summary>
+/// <param name="Key">What the shot calls it: <c>hearth</c>.</param>
+/// <param name="Effect">
+/// What it is: the explosion of a trapped chest (<c>aidyn:explosion/0</c>), the actor that a spell, a potion or a flask plays, or emitters of a mod's own.
+/// </param>
+/// <param name="Tick">The tick it begins. One before 0 is under way in the shot's first picture, as a fire that has been burning is.</param>
+/// <param name="Length">
+/// How many ticks it goes on for. What's over sooner by itself begins again, until then. After it no more comes, and what's in the air burns out. Left out, it plays once, for as long as it does in the game.
+/// </param>
+/// <param name="Part">Which part of an explosion it is, or all of it where that's left out.</param>
+/// <param name="Position">Where it is, or beside <paramref name="On"/>, how far from there, turned as they are.</param>
+/// <param name="On">Whom or what of the cast it's on, by their key: it goes where they go. On someone it's at their feet, or wherever of them a spell comes from.</param>
+/// <param name="Toward">Whom of the cast it goes to, for a spell that flies from one to another. Left out, it stays where it is.</param>
+/// <param name="Scale">How many times its own size it is, where it isn't that.</param>
+public sealed record ShotEffect(
+    [property: JsonPropertyOrder(-1)] string Key,
+    [property: RefersTo(RecordTypes.Actor, RecordTypes.Explosion, RecordTypes.Emitters), JsonPropertyOrder(-1)] RecordId Effect,
+    int Tick,
+    int? Length = null,
+    ShotEffectPart? Part = null,
+    Vector3? Position = null,
+    string? On = null,
+    string? Toward = null,
+    float? Scale = null);
+
+/// <summary>A part of an explosion.</summary>
+public enum ShotEffectPart
+{
+    /// <summary>The fire that burns where it was, for as long as the effect goes on.</summary>
+    Fire,
+
+    /// <summary>What's flung out of it, which falls and bounces.</summary>
+    Burst,
 }
 
 /// <summary>Someone or something in a shot.</summary>

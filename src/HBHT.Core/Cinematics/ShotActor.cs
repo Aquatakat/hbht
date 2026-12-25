@@ -84,7 +84,12 @@ public sealed partial class ShotActor
             _clips = Scene is { } scene ? ActorScenes.Of(_assets).Get(scene)?.Clips(0) : null;
         }
         if (Look is not null && plugins.TryGet<ActorRecord>(Look.Actor) is { } record)
+        {
             _motion = ActorMotion.AsDrawn(_assets, record, new Lcg(seed));
+            // What burns on them starts as their animations have it start, which is kept with the rest.
+            if (_motion is not null && plugins.TryGet<EmittersRecord>(EmittersRecord.IdOf(record.Scene)) is { Emitters.Count: > 0 } emitters)
+                (Emitters, _motion.Starts) = (emitters, Starts);
+        }
         _onFoot = member is { Entity: not null, Flies: false };
         _places = [.. member.Path.Where(k => k.Position is not null).OrderBy(k => k.Tick)];
         _ways = [.. member.Path.Where(k => k.Facing is { } f && new Vector2(f.X, f.Z).LengthSquared() > 1e-12f).OrderBy(k => k.Tick)];
@@ -129,6 +134,68 @@ public sealed partial class ShotActor
     /// <summary>What the camera looks at to look at them: their eyes, or where a thing is. Someone who isn't there would have theirs at a man's height.</summary>
     public Vector3 AimAt(int tick) => At(tick).Feet + new Vector3(0, Member.Entity is null ? 0 : (Look is { } look ? look.Height * Scale : 1.7f) - CutSceneActor.EyeBelowTop, 0);
 
+    /// <summary>What their scene's emitters are, or null where it has none.</summary>
+    internal EmittersRecord? Emitters { get; }
+
+    /// <summary>The first tick there is of them, from which they're played.</summary>
+    internal int First => _first;
+
+    private readonly List<(int Tick, int Request)> _starts = [];
+    private int _now;
+
+    private void Starts(int request) => _starts.Add((_now, request));
+
+    /// <summary>The requests that they start emitters for after one tick and by another.</summary>
+    internal IEnumerable<int> StartsIn(int after, int by)
+    {
+        At(by);
+        // As they stood before the shot began they burnt already, over and over.
+        if (after < _first && Before is { } before)
+        {
+            for (var tick = after + 1; tick <= Math.Min(by, _first - 1); tick++)
+            {
+                if ((_first - tick) % before.Every == 0)
+                    yield return before.Request;
+            }
+        }
+        for (var i = FirstAfter(after); i < _starts.Count && _starts[i].Tick <= by; i++)
+            yield return _starts[i].Request;
+    }
+
+    private int FirstAfter(int tick)
+    {
+        var (from, to) = (0, _starts.Count);
+        while (from < to)
+        {
+            var middle = (from + to) / 2;
+            (from, to) = _starts[middle].Tick <= tick ? (middle + 1, to) : (from, middle);
+        }
+        return from;
+    }
+
+    /// <summary>What they started over and over before their first tick, had they been as they are on it, and how often; or null for nothing, as where they begin on something else.</summary>
+    private (int Request, int Every)? Before
+    {
+        get
+        {
+            At(_first);
+            if (CueAt(_first) is { Mode: not ShotCueMode.Repeated } || _starts is not [{ Request: var request } first, ..] || first.Tick != _first)
+                return null;
+            return _motion!.Machine.Actor.StateFor(request) is { } state ? (request, Math.Max(1, _motion.Machine.Length(state))) : null;
+        }
+    }
+
+    /// <summary>Where one of their scene's locators is in the map set on a tick, as they're drawn, or null where it hasn't got it.</summary>
+    internal Matrix4x4? Locator(int tick, int locator)
+    {
+        var pose = At(tick);
+        return _motion?.LocatorAt(locator, pose.State, pose.Clock) is { } local ? local * Placed(pose) : null;
+    }
+
+    /// <summary>Where they're drawn: their size, the way they face, and where they are.</summary>
+    private Matrix4x4 Placed(ShotPose pose) =>
+        Matrix4x4.CreateScale(Scale) * Matrix4x4.CreateRotationY(MathF.Atan2(pose.Heading.X, pose.Heading.Y)) * Matrix4x4.CreateTranslation(pose.Feet);
+
     public ShotPose At(int tick)
     {
         while (_played.Count <= tick - _first)
@@ -161,6 +228,7 @@ public sealed partial class ShotActor
     private ShotPose Step(int tick)
     {
         var first = tick == _first;
+        _now = tick;
         var cut = first || Member.Path.Any(k => k.Cut && k.Tick == tick);
         // What carries them says where they are, so it's played before that's known.
         var performs = _motion is not null && Performs(tick, first);
@@ -449,7 +517,7 @@ public sealed partial class ShotActor
             }
             motion.TickMotion(request);
             if (!motion.Entered || motion.State == motion.Machine.Actor.InitialState)
-                motion.Enter(state);
+                Enter(state, request);
         }
         else if (motion.Frame < motion.StateLength)
         {
@@ -461,9 +529,17 @@ public sealed partial class ShotActor
             if (motion.Machine.Actor.StateAt(motion.State)!.Branches.Any(b => b.Number == request))
                 motion.TickMotion(request);
             else
-                motion.Enter(state);
+                Enter(state, request);
         }
         _isDone = cue.Mode == ShotCueMode.Once && motion.Frame >= motion.StateLength;
+    }
+
+    /// <summary>Has their actor in a state that nothing of its own led to, and starts what burns with it, unless that has been already on this tick.</summary>
+    private void Enter(int state, int request)
+    {
+        _motion!.Enter(state);
+        if (Emitters is not null && (_starts.Count == 0 || _starts[^1] != (_now, request)))
+            Starts(request);
     }
 
     /// <summary>The walk or the run, whichever goes at more nearly the pace, or null where they have neither.</summary>

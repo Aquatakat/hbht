@@ -203,6 +203,20 @@ public sealed class SkyDirector
     }
 
     /// <summary>
+    /// Has the sky as a composed shot's weather has it on a tick (docs/systems/cinematics.md#weather-wind-and-lightning): how much of it is the one it rains from, the fog, the clouds as far as the wind has blown them, and lightning. Of a sky that
+    /// isn't drawn only the fog's to be seen.
+    /// </summary>
+    internal void ShowAt(int tick, Cinematics.ShotAir air)
+    {
+        var now = air.At(tick);
+        Weather.Show(now.Fog, now.Wind, now.IsFlash);
+        Clouds.ShowAt(tick, air);
+        if (_terrain is { } terrain && State.Drawn)
+            State.Show(terrain, _rain ?? terrain, now.RainSky);
+        Apply();
+    }
+
+    /// <summary>
     /// The stars twinkle (<see cref="SkyObjects.Twinkle"/>) while they're drawn, in an outdoor sky: once a 30 fps frame in
     /// every mode (<see cref="Cadence.FrameTicks"/>), as the original draws the sky once a frame behind whatever holds the world.
     /// </summary>

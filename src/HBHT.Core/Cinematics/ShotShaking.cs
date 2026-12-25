@@ -63,8 +63,8 @@ public static class ShotShaking
         return turn;
     }
 
-    /// <summary>One way of it, from −1 to 1.</summary>
-    private static float Way(float swings, int which) => (Swing(swings, which) + Tremble * Swing(swings * TrembleSpeed, which + 8)) / (1 + Tremble);
+    /// <summary>One way of it, from −1 to 1. The wind's gusts come and go by it too (<see cref="ShotAir"/>).</summary>
+    internal static float Way(float swings, int which) => (Swing(swings, which) + Tremble * Swing(swings * TrembleSpeed, which + 8)) / (1 + Tremble);
 
     private static float Swing(float swings, int which)
     {

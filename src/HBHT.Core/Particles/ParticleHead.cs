@@ -174,6 +174,39 @@ public sealed class ParticleHead
         Frame(Cadence.FrameTicks);
     }
 
+    // ---- Going back ------------------------------------------------------------------------------------------------
+
+    /// <summary>A pool as it stood (<see cref="Remember"/>).</summary>
+    internal sealed record Memory(Particle[] Particles, short[] FreeParticles, short[] FreeEmitters, Emitter.Memory[] Emitters, int UsedParticles, int UsedEmitters, uint? Seed);
+
+    /// <summary>
+    /// The pool as it stands before a frame, to go back to (<see cref="Recall"/>), so that a composed shot can be gone back through without being played from its beginning. What code's own emitters keep for themselves is theirs to
+    /// remember.
+    /// </summary>
+    internal Memory Remember() => new([.. _particles.AsSpan(0, HighestUsed() + 1)], [.. _freeParticles], [.. _freeEmitters], [.. _emitters.Select(e => e.Remember())], _usedParticles, _usedEmitters, (Random as Lcg)?.Seed);
+
+    internal void Recall(Memory memory)
+    {
+        memory.Particles.CopyTo(_particles, 0);
+        memory.FreeParticles.CopyTo(_freeParticles, 0);
+        memory.FreeEmitters.CopyTo(_freeEmitters, 0);
+        for (var i = 0; i < _emitters.Length; i++)
+            _emitters[i].Recall(memory.Emitters[i]);
+        (_usedParticles, _usedEmitters) = (memory.UsedParticles, memory.UsedEmitters);
+        if (memory.Seed is { } seed && Random is Lcg own)
+            own.Seed = seed;
+        _sprites.Clear();
+    }
+
+    // Those with a lower id are handed out first, so a pool with a lot of room has little to be kept.
+    private int HighestUsed()
+    {
+        var isFree = new bool[Capacity + 1];
+        for (var i = _usedParticles; i <= Capacity; i++)
+            isFree[_freeParticles[i]] = true;
+        return Array.LastIndexOf(isFree, false);
+    }
+
     // ---- Code's emitters ------------------------------------------------------------------------------------------
 
     /// <summary>

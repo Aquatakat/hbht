@@ -65,7 +65,7 @@ public sealed class ShotPlay
     private readonly PluginSet _plugins;
 
     public ShotPlay(PluginSet plugins, ShotStage stage, ShotRecord shot)
-        : this(plugins, stage, shot, [.. shot.Cast.Select((m, i) => Make(plugins, stage, m, i))])
+        : this(plugins, stage, shot, [.. shot.Cast.Select((m, i) => Make(plugins, stage, m, i))], null)
     {
     }
 
@@ -74,7 +74,7 @@ public sealed class ShotPlay
     /// <summary>What someone's animations roll from, by their place in the cast.</summary>
     internal static uint SeedOf(int place) => (uint)(place + 1) * 104729;
 
-    private ShotPlay(PluginSet plugins, ShotStage stage, ShotRecord shot, IReadOnlyList<ShotActor> cast)
+    private ShotPlay(PluginSet plugins, ShotStage stage, ShotRecord shot, IReadOnlyList<ShotActor> cast, ShotPlay? before)
     {
         (_plugins, Stage, Shot, Cast) = (plugins, stage, shot, cast);
         Move = MoveOf(plugins, shot.Camera);
@@ -91,6 +91,9 @@ public sealed class ShotPlay
         float? Before(ShotCameraKey key, Func<ShotCameraKey, float?> of, float usual) =>
             key == keys[0] && keys.FindIndex(k => of(k) is not null) is > 0 and var said && keys.Take(said + 1).Any(k => k.Cut) ? usual : null;
 
+        Air = before is not null && ShotAir.IsSame(before.Shot, shot) ? before.Air : new ShotAir(stage.Game.Weather.Rules, plugins.Singleton<NewGameRecord>().Wind, shot);
+        Particles = new ShotParticles(this, plugins, before?.Particles);
+
         ShotTrack Track(Func<ShotCameraKey, Func<int, Vector3>?> of) =>
             new(keys.Select(k => (Key: k, Value: of(k))).Where(k => k.Value is not null).Select(k => new TrackKey(k.Key.Tick, k.Value!, k.Key.Cut, k.Key.Steady)), cuts);
     }
@@ -101,6 +104,12 @@ public sealed class ShotPlay
 
     /// <summary>The cast, in the record's order, those among them who aren't there.</summary>
     public IReadOnlyList<ShotActor> Cast { get; }
+
+    /// <summary>Its weather, wind and lightning, by the tick.</summary>
+    public ShotAir Air { get; }
+
+    /// <summary>What burns, bursts and falls in it.</summary>
+    public ShotParticles Particles { get; }
 
     /// <summary>The move the camera goes by in place of its keys, or null where it has none.</summary>
     public CameraMove? Move { get; }
@@ -117,7 +126,7 @@ public sealed class ShotPlay
     public IReadOnlyList<ShotCameraKey> Followed { get; }
 
     /// <summary>The same shot on the same stage, with the same cast as far as they've been played, seen through another camera: it takes no time, where another shot has all of that to make.</summary>
-    public ShotPlay WithCamera(ShotCamera camera) => new(_plugins, Stage, Shot with { Camera = camera }, Cast);
+    public ShotPlay WithCamera(ShotCamera camera) => new(_plugins, Stage, Shot with { Camera = camera }, Cast, this);
 
     /// <summary>
     /// The shot as its record is now, on the same stage: only those of the cast who are otherwise are made again, and the rest are as far as they've been played. It's what the shot made afresh is, so long as where it is and
@@ -127,7 +136,7 @@ public sealed class ShotPlay
     public ShotPlay With(PluginSet plugins, ShotRecord shot)
     {
         var cast = shot.Cast.Select((m, i) => Cast.FirstOrDefault(a => a.Key == m.Key) is { } was && was.Seed == SeedOf(i) && ShotCast.IsSame(was.Member, m) ? was : Make(plugins, Stage, m, i)).ToList();
-        return new ShotPlay(plugins, Stage, shot, cast.Count == Cast.Count && cast.Zip(Cast).All(p => p.First == p.Second) ? Cast : cast);
+        return new ShotPlay(plugins, Stage, shot, cast.Count == Cast.Count && cast.Zip(Cast).All(p => p.First == p.Second) ? Cast : cast, this);
     }
 
     /// <summary>
@@ -186,15 +195,20 @@ public sealed class ShotPlay
         return new ShotView(eye, aim, _fov.IsEmpty ? UsualFov : _fov.At(tick).X, _roll.IsEmpty ? 0 : _roll.At(tick).X);
     }
 
-    /// <summary>Whether the camera jumps on a tick, so that nothing drawn between it and the one before is to be made up out of the two.</summary>
-    public bool CutsAt(int tick) => (Move is { } move ? move.Cuts.Contains(tick - MoveStart) : Shot.Camera.Path.Any(k => k.Cut && k.Tick == tick)) || Cast.Any(a => a.Member.Path.Any(k => k.Cut && k.Tick == tick));
+    /// <summary>The ticks on which the camera is all at once elsewhere.</summary>
+    internal IEnumerable<int> CameraCuts => Move is { } move ? move.Cuts.Select(c => c + MoveStart) : Shot.Camera.Path.Where(k => k.Cut).Select(k => k.Tick);
 
-    /// <summary>Has the stage's sky and lights as they are on a tick, and says what the camera sees.</summary>
+    /// <summary>Whether the camera jumps on a tick, so that nothing drawn between it and the one before is to be made up out of the two.</summary>
+    public bool CutsAt(int tick) => CameraCuts.Contains(tick) || Cast.Any(a => a.Member.Path.Any(k => k.Cut && k.Tick == tick));
+
+    /// <summary>Has the stage's sky and lights, and what burns and falls, as they are on a tick, and says what the camera sees.</summary>
     /// <param name="through">What it's seen through in place of the shot's camera, as while that's being set, or null for the shot's.</param>
     public ShotView Show(int tick, ShotView? through = null)
     {
         var view = through ?? SeenAt(tick);
-        Stage.Show(tick, view);
+        Stage.Show(tick, view, Air);
+        Particles.Show(tick, through);
+        Stage.Light(Particles.LightsAt(tick));
         return view;
     }
 }

@@ -230,6 +230,10 @@ public sealed class ActorMotion : IActorMotion
         return _skeleton.Locator(locator, _actor.StateAt(state)!.Animation, clock - 1, _heldRoot, _clips.Pivot);
     }
 
+    /// <summary>Where a locator is with the scene posed at a state and its clock that were kept (<see cref="Pose"/>), or at rest for a state under 0.</summary>
+    internal Matrix4x4? LocatorAt(int locator, int state, int clock) =>
+        state < 0 ? _skeleton?.Locator(locator, null, 0) : _skeleton?.Locator(locator, _actor.StateAt(state)!.Animation, clock - 1, _heldRoot, _clips.Pivot);
+
     /// <summary>Where a hand is that isn't one of its scene's locators (<see cref="SceneHands"/>), as <see cref="Locator"/> has one that is.</summary>
     public Matrix4x4? At(HandPlace hand)
     {

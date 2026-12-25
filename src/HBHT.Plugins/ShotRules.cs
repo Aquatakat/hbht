@@ -18,7 +18,7 @@ internal static class ShotRules
     public static IEnumerable<(string Path, string Message)> Problems(object? record, PluginSet set) => record switch
     {
         CinematicRecord cinematic => cinematic.Shots.SelectMany(Of).Concat(DissolveProblems(cinematic.Shots)),
-        ShotRecord shot => PlaceProblems(shot.Place).Concat(SupposedProblems(shot)).Concat(shot.Cast.SelectMany(m => MemberProblems(m, set))).Concat(CameraProblems(shot)).Concat(ShakeProblems(shot)).Concat(PastTheEnd(shot, set)),
+        ShotRecord shot => PlaceProblems(shot.Place).Concat(SupposedProblems(shot)).Concat(shot.Cast.SelectMany(m => MemberProblems(m, set))).Concat(CameraProblems(shot)).Concat(ShakeProblems(shot)).Concat(shot.Effects?.SelectMany(e => EffectProblems(e, shot, set)) ?? []).Concat(WeatherProblems(shot, set)).Concat(PastTheEnd(shot, set)),
         _ => [],
     };
 
@@ -193,7 +193,7 @@ internal static class ShotRules
             if (key is { Aim: not null, AimAt: not null })
                 yield return ($"{at}.aimAt", "It's aimed at a spot or at someone, not both.");
             if (key.AimAt is { } who && shot.Cast.All(m => m.Key != who))
-                yield return ($"{at}.aimAt", $"There's no one called \"{who}\" in the cast{(shot.Cast.Count == 0 ? "" : $", which has {string.Join(", ", shot.Cast.Select(m => $"\"{m.Key}\""))}")}.");
+                yield return ($"{at}.aimAt", NoOneCalled(who, shot));
             if (key.Fov is { } fov && !(fov is >= NarrowestFov and <= WidestFov))
                 yield return ($"{at}.fov", string.Create(CultureInfo.InvariantCulture, $"A camera sees from {NarrowestFov} to {WidestFov} degrees from top to bottom."));
             if (key.Position is { } p && !IsFinite(p) || key.Aim is { } q && !IsFinite(q))
@@ -217,6 +217,74 @@ internal static class ShotRules
                 yield return ($"{at}.strength", string.Create(CultureInfo.InvariantCulture, $"A shake turns the view by more than 0 degrees, and by {StrongestShake} at the most."));
             if (shake.Speed is { } speed && !(speed is > 0 and <= QuickestShake))
                 yield return ($"{at}.speed", string.Create(CultureInfo.InvariantCulture, $"A shake swings more than 0 times in a second, and {QuickestShake} at the most."));
+        }
+    }
+
+    private static IEnumerable<(string, string)> EffectProblems(ShotEffect effect, ShotRecord shot, PluginSet set)
+    {
+        var at = $"effects[{effect.Key}]";
+        if (string.IsNullOrWhiteSpace(effect.Key))
+            yield return ($"{at}.key", "Every effect needs a key to be called by, such as \"hearth\".");
+        if (effect.On is null && effect.Position is null)
+            yield return (at, $"Nothing says where {effect.Key} is: it needs a position, or someone or something of the cast to be on.");
+        if (effect.Position is { } p && !IsFinite(p))
+            yield return ($"{at}.position", "A position is three ordinary numbers.");
+        if (effect.Tick < -3600)
+            yield return ($"{at}.tick", "An effect begins no longer than a minute, 3600 ticks, before the shot.");
+        foreach (var (field, who) in new[] { ("on", effect.On), ("toward", effect.Toward) })
+        {
+            if (who is not null && shot.Cast.All(m => m.Key != who))
+                yield return ($"{at}.{field}", NoOneCalled(who, shot));
+        }
+        if (effect.Length is { } length)
+        {
+            if (length < 1)
+                yield return ($"{at}.length", "An effect goes on for a tick at the least. Left out, it plays once.");
+            else if (effect.Tick + length <= 1)
+                yield return (at, string.Create(CultureInfo.InvariantCulture, $"It's over at tick {effect.Tick + length - 1}, before the shot's first picture, so nothing of it is seen but what's still in the air."));
+        }
+        if (effect.Scale is { } scale && !(scale > 0 && float.IsFinite(scale)))
+            yield return ($"{at}.scale", "Its scale is above 0: 1 is its own size.");
+        if (effect.Part is not null && effect.Effect.Type != RecordTypes.Explosion)
+            yield return ($"{at}.part", "Only an explosion has parts.");
+        if (effect.Effect.Type == RecordTypes.Actor && set.TryGet<ActorRecord>(effect.Effect) is { } actor && actor.StateFor(CastRequest) is null)
+            yield return ($"{at}.effect", $"{effect.Effect} plays nothing: an effect's actor has an animation for aidyn:request/{CastRequest}, as a spell's has.");
+        if (effect.Effect.Type == RecordTypes.Emitters && set.TryGet<EmittersRecord>(effect.Effect) is { Emitters: var emitters } && !emitters.Any(e => e is { Lifetime: >= 1, ParticleLifetime: >= 1 }))
+            yield return ($"{at}.effect", $"{effect.Effect} has nothing in it that gives off any particles: an emitter needs a lifetime and a particleLifetime.");
+    }
+
+    /// <summary>The request that a spell's actor plays, and starts its emitters for.</summary>
+    private const int CastRequest = 5;
+
+    private static string NoOneCalled(string who, ShotRecord shot) => $"There's no one called \"{who}\" in the cast{(shot.Cast.Count == 0 ? "" : $", which has {string.Join(", ", shot.Cast.Select(m => $"\"{m.Key}\""))}")}.";
+
+    private static IEnumerable<(string, string)> WeatherProblems(ShotRecord shot, PluginSet set)
+    {
+        if (shot.Weather is not { } weather || weather is { Path.Count: 0, Lightning: null or { Count: 0 } })
+            yield break;
+        if (shot.Place.Chunk is null)
+        {
+            if (shot.Place.Scene is not null)
+                yield return ("weather", "A scene by itself has no sky, so no weather.");
+            yield break;
+        }
+        // Where the terrain has none, nothing of the weather is drawn in the game either.
+        if (set.TryGet<ChunkRecord>(shot.Place.Chunk.Value) is { Terrain: var terrain } && set.TryGet<TerrainRecord>(terrain) is { SkyDrawn: false })
+            yield return ("weather", $"{shot.Place.Chunk} has no sky over it, so nothing falls there, no wind's seen and no lightning strikes: it's inside or under ground.");
+        foreach (var key in weather.Path)
+        {
+            var at = $"weather.path[{key.Tick}]";
+            if (key is { Weather: null, Hard: null, Fog: null, Wind: null, WindToward: null, Gusts: null } && !key.Cut)
+                yield return (at, "It says nothing of the weather.");
+            foreach (var (field, share) in new[] { ("hard", key.Hard), ("fog", key.Fog), ("wind", key.Wind), ("gusts", key.Gusts) })
+            {
+                if (share is { } its && its is not (>= 0 and <= 1))
+                    yield return ($"{at}.{field}", "It's a share, from 0 for none to 1 for the most there is.");
+            }
+            if (key.WindToward is { } way && !(new Vector2(way.X, way.Z).Length() > 1e-6f && IsFinite(way)))
+                yield return ($"{at}.windToward", "It has to point somewhere across the ground, as [0, 0, 1] does.");
+            if (key.Hard > 0 && (key.Weather ?? weather.Path.Where(k => k.Weather is not null && k.Tick < key.Tick).MaxBy(k => k.Tick)?.Weather ?? shot.Place.Weather ?? ShotWeather.Clear) is ShotWeather.Clear or ShotWeather.Fog)
+                yield return ($"{at}.hard", "Nothing falls there for it to be how hard: its weather is neither rain nor snow.");
         }
     }
 
@@ -270,6 +338,12 @@ internal static class ShotRules
             yield return ($"camera.path[{key.Tick}]", key.Tick);
         foreach (var shake in shot.Camera.Shakes ?? [])
             yield return ($"camera.shakes[{shake.Tick}]", shake.Tick);
+        foreach (var effect in shot.Effects ?? [])
+            yield return ($"effects[{effect.Key}].tick", effect.Tick);
+        foreach (var key in shot.Weather?.Path ?? [])
+            yield return ($"weather.path[{key.Tick}]", key.Tick);
+        foreach (var stroke in shot.Weather?.Lightning ?? [])
+            yield return ($"weather.lightning[{stroke.Tick}]", stroke.Tick);
     }
 
     private static bool IsFinite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
