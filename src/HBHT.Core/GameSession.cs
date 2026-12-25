@@ -373,7 +373,7 @@ public sealed class GameSession
     public SessionSettings Settings => _settings;
 
     /// <summary>How dense rain and snow fall, trek's, a stage's and an arena's: the settings', up to <see cref="Particles.WeatherParticles.MaxDensity"/>.</summary>
-    private float PrecipitationDensity => Math.Clamp(_settings.PrecipitationDensity, 0, Particles.WeatherParticles.MaxDensity);
+    public float PrecipitationDensity => Math.Clamp(_settings.PrecipitationDensity, 0, Particles.WeatherParticles.MaxDensity);
 
     /// <summary>
     /// Hands the settings on to what plays by them, the one place the core takes them in: the audio's volumes, the rain and

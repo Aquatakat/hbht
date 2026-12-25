@@ -73,7 +73,7 @@ public sealed record ShotWeatherChanges(
 /// </summary>
 /// <param name="Tick">The tick it has come to it.</param>
 /// <param name="Weather">What the weather is.</param>
-/// <param name="Hard">How hard it rains or snows, from 0 to 1. As hard as it can where the weather is rain or snow and this is left out.</param>
+/// <param name="Hard">How hard it rains or snows, from 0. 1 is as hard as it ever does in the game, and up to 4, as many times as much falls. It's 1 where the weather is rain or snow and this is left out.</param>
 /// <param name="Fog">How thick the fog is, from 0 to 1: the game's own is never over 0.75. As thick as the weather usually has it where that's said and this is left out.</param>
 /// <param name="Wind">How strong the wind is, from 0 for still air to 1 for the strongest that the game has. A tenth where no key says.</param>
 /// <param name="WindToward">The way it blows, across the ground, as someone faces. <c>[1, 0, 1]</c>, a new game's, where no key says.</param>
@@ -87,7 +87,11 @@ public sealed record ShotWeatherKey(
     float? Wind = null,
     Vector3? WindToward = null,
     float? Gusts = null,
-    bool Cut = false);
+    bool Cut = false)
+{
+    /// <summary>The hardest it can rain or snow, in times as much as the game's hardest.</summary>
+    public const float Hardest = 4;
+}
 
 /// <summary>A stroke of lightning.</summary>
 /// <param name="Tick">The tick it strikes on. Two or three close together flicker.</param>

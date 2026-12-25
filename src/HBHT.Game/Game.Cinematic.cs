@@ -20,7 +20,7 @@ public partial class Game
         // A composed shot's sky is set where the game's is, so the game's rests under it (ComposedView).
         if (CinematicLayer.HasComposed(cinematic))
             _sky!.ProcessMode = _skyBackdrop!.ProcessMode = ProcessModeEnum.Disabled;
-        _cinematic!.Play(cinematic, _session!.Game, _session.Zone.Sky.Placement);
+        _cinematic!.Play(cinematic, _session!.Game, _session.Zone.Sky.Placement, _session.PrecipitationDensity);
     }
 
     /// <summary>A tick of the cinematic, which the session stepped: its shot, caption and fade as they stand, unless it's held for a screenshot.</summary>

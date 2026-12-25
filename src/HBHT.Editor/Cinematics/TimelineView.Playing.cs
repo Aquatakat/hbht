@@ -107,7 +107,7 @@ public sealed partial class TimelineView
         now.Leaving is not { } leaving ? now.Shot : ShotOfLanes(timeline, Here) is var of && (of == now.Shot || of == leaving.Shot) ? of : timeline.ShotAt(_tick);
 
     /// <summary>
-    /// What a composed shot is made from, as text: its record, and the chunk it's in. Not its camera or its cast, of which only what's otherwise is made again, nor its label. It's asked for at every tick, so it's kept
+    /// What a composed shot is made from, as text: its record, and the chunk it's in. Not its camera, its cast, its effects or how its weather goes, of which only what's otherwise is made again, nor its label. It's asked for at every tick, so it's kept
     /// while the records are the same.
     /// </summary>
     private string MadeFrom(RecordId shot)
@@ -117,7 +117,7 @@ public sealed partial class TimelineView
         var chunk = (string?)json?["place"]?["chunk"] is { } text && RecordId.TryParse(text, out var id) ? plugins.GetJson(id) : null;
         if (_madeOf.TryGetValue(shot, out var was) && was.Shot == json && was.Chunk == chunk)
             return was.Text;
-        var parts = json?.Where(f => f.Key is not ("camera" or "cast" or "label")).Select(f => $"{f.Key} {f.Value?.ToJsonString()}") ?? [];
+        var parts = json?.Where(f => f.Key is not ("camera" or "cast" or "label" or "effects" or "weather")).Select(f => $"{f.Key} {f.Value?.ToJsonString()}") ?? [];
         var made = $"{shot} {string.Join(" ", parts)} {chunk?.ToJsonString()}";
         _madeOf[shot] = (json, chunk, made);
         return made;

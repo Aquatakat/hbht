@@ -21,6 +21,9 @@ public sealed class ComposedShots(Func<PluginSet> now, Models models, bool isSmo
     /// <summary>How the sky places its clouds, sun, moon and stars.</summary>
     public SkyPlacement Placement { get; set; }
 
+    /// <summary>How many times the original's drops its rain and snow have, as the player has it. The editor's is what a new player has.</summary>
+    public float RainDensity { get; set; } = Core.Enhancements.Enhanced.PrecipitationDensity;
+
     /// <summary>Whether a shot that's been asked for is made.</summary>
     public bool IsMade(RecordId shot) => _making.TryGetValue(shot, out var made) && made.IsCompleted;
 
@@ -36,17 +39,17 @@ public sealed class ComposedShots(Func<PluginSet> now, Models models, bool isSmo
     {
         if (_making.ContainsKey(shot))
             return;
-        var (plugins, game, placement) = (now(), Game(), Placement);
-        _making[shot] = Task.Run(() => Make(plugins, shot, game, placement));
+        var (plugins, game, placement, density) = (now(), Game(), Placement, RainDensity);
+        _making[shot] = Task.Run(() => Make(plugins, shot, game, placement, density));
     }
 
-    private ShotWorld? Make(PluginSet plugins, RecordId id, SaveGame game, SkyPlacement placement)
+    private ShotWorld? Make(PluginSet plugins, RecordId id, SaveGame game, SkyPlacement placement, float density)
     {
         try
         {
             if (plugins.TryGet<ShotRecord>(id) is not { } shot)
                 return null;
-            var stage = new ShotStage(plugins, game, shot);
+            var stage = new ShotStage(plugins, game, shot) { RainDensity = density };
             stage.Zone?.Sky.Placement = placement;
             return new ShotWorld(plugins, models, new ShotPlay(plugins, stage, shot), _shadow, isSmoothed);
         }

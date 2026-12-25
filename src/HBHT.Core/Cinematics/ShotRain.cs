@@ -134,8 +134,8 @@ internal sealed class ShotRain : ShotRun
         }
         if (_falling == Precipitation.None)
             return;
-        _fall.Density = _density * MathF.Min(1, _now.Hard / Gentlest);
-        _fall.Steer(_falling, _now.Hard, _now.Wind);
+        _fall.Density = _density * (_now.Hard > 1 ? _now.Hard : MathF.Min(1, _now.Hard / Gentlest));
+        _fall.Steer(_falling, MathF.Min(1, _now.Hard), _now.Wind);
         _fall.Keep();
         if (isAnew)
             _fall.FillAir();

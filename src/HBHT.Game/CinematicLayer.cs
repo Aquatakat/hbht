@@ -43,10 +43,11 @@ public partial class CinematicLayer : CanvasLayer
     /// <summary>Shows a cinematic the session has started, framed to its aspect ratio, with nothing drawn yet.</summary>
     /// <param name="game">The game it's played in, which its composed shots are shown in copies of.</param>
     /// <param name="placement">How the game's sky places what's in it.</param>
-    public void Play(CinematicRecord cinematic, GameState game, Core.Sky.SkyPlacement placement)
+    /// <param name="density">How many times the original's drops the player has rain and snow have.</param>
+    public void Play(CinematicRecord cinematic, GameState game, Core.Sky.SkyPlacement placement, float density)
     {
         (_playing, _game) = (cinematic, HasComposed(cinematic) ? game.Save() : null);
-        _picture.Shots.Placement = placement;
+        (_picture.Shots.Placement, _picture.Shots.RainDensity) = (placement, density);
         _picture.MakeReady(cinematic, -1);
         _picture.Aspect = cinematic.Aspect;
         _picture.SetOver(null, default);

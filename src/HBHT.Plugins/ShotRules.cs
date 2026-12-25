@@ -276,11 +276,13 @@ internal static class ShotRules
             var at = $"weather.path[{key.Tick}]";
             if (key is { Weather: null, Hard: null, Fog: null, Wind: null, WindToward: null, Gusts: null } && !key.Cut)
                 yield return (at, "It says nothing of the weather.");
-            foreach (var (field, share) in new[] { ("hard", key.Hard), ("fog", key.Fog), ("wind", key.Wind), ("gusts", key.Gusts) })
+            foreach (var (field, share) in new[] { ("fog", key.Fog), ("wind", key.Wind), ("gusts", key.Gusts) })
             {
                 if (share is { } its && its is not (>= 0 and <= 1))
                     yield return ($"{at}.{field}", "It's a share, from 0 for none to 1 for the most there is.");
             }
+            if (key.Hard is { } hard && hard is not (>= 0 and <= ShotWeatherKey.Hardest))
+                yield return ($"{at}.hard", "How hard it falls is from 0 for nothing to 4: 1 is the game's hardest.");
             if (key.WindToward is { } way && !(new Vector2(way.X, way.Z).Length() > 1e-6f && IsFinite(way)))
                 yield return ($"{at}.windToward", "It has to point somewhere across the ground, as [0, 0, 1] does.");
             if (key.Hard > 0 && (key.Weather ?? weather.Path.Where(k => k.Weather is not null && k.Tick < key.Tick).MaxBy(k => k.Tick)?.Weather ?? shot.Place.Weather ?? ShotWeather.Clear) is ShotWeather.Clear or ShotWeather.Fog)

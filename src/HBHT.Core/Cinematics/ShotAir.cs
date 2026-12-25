@@ -6,7 +6,7 @@ namespace HBHT.Core.Cinematics;
 
 /// <summary>A composed shot's weather on a tick of it.</summary>
 /// <param name="Falls">What falls.</param>
-/// <param name="Hard">How hard, from 0 for nothing to 1 for as hard as it does in the game.</param>
+/// <param name="Hard">How hard, from 0 for nothing; 1 is as hard as it ever does in the game, and over that as many times as much falls.</param>
 /// <param name="RainSky">How much of the sky is the one it rains from, from 0 for none of it to 1.</param>
 /// <param name="Fog">How thick the fog is, from 0 to 1.</param>
 /// <param name="Wind">The wind, how far it goes in a tick, as the game's is.</param>
@@ -103,7 +103,7 @@ public sealed class ShotAir
     public ShotAirNow At(int tick)
     {
         var (falls, share) = FallingAt(tick);
-        return new ShotAirNow(falls, falls == Precipitation.None ? 0 : Math.Clamp(_hard.At(tick).X * share, 0, 1), Math.Clamp(_sky.At(tick).X, 0, 1), Math.Clamp(_fog.At(tick).X, 0, 1), WindAt(tick), _flashes.Contains(tick));
+        return new ShotAirNow(falls, falls == Precipitation.None ? 0 : Math.Clamp(_hard.At(tick).X * share, 0, ShotWeatherKey.Hardest), Math.Clamp(_sky.At(tick).X, 0, 1), Math.Clamp(_fog.At(tick).X, 0, 1), WindAt(tick), _flashes.Contains(tick));
     }
 
     /// <summary>What falls on a tick, and how much of what the keys about it have. Of rain that turns to snow, the one has died away half-way there, and then the other sets in.</summary>
