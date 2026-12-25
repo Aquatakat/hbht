@@ -198,6 +198,23 @@ public sealed class ParticleHead
         _sprites.Clear();
     }
 
+    /// <summary>Has everything in it elsewhere at once.</summary>
+    internal void Shift(Vector3 by)
+    {
+        foreach (var e in _emitters)
+        {
+            if (!e.InUse)
+                continue;
+            (e.Position, e.TargetPosition, e.Floor) = (e.Position + by, e.TargetPosition + by, e.Floor + by.Y);
+            e.Sphere?.Position += by;
+            for (int id = _particles[e.Head].Next; id != -1; id = _particles[id].Next)
+            {
+                ref var p = ref _particles[id];
+                (p.Position, p.LastDrawn) = (p.Position + by, p.LastDrawn + by);
+            }
+        }
+    }
+
     // Those with a lower id are handed out first, so a pool with a lot of room has little to be kept.
     private int HighestUsed()
     {

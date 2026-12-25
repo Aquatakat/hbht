@@ -150,6 +150,8 @@ public sealed class ShotBurst : ShotRun, IParticleAnchor
         return (pose.Feet + Vector3.Transform(Effect.Position ?? Vector3.Zero, Matrix4x4.CreateRotationY(turn)), turn);
     }
 
+    private protected override Vector3 JumpAt(int tick) => IsThere ? _on?.JumpAt(tick) ?? Vector3.Zero : Vector3.Zero;
+
     /// <summary>How its own actor is on a tick, or null while there's nothing of it to be seen.</summary>
     public ShotEffectPose? PoseAt(int tick)
     {

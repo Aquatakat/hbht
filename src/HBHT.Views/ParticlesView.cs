@@ -22,85 +22,16 @@ namespace HBHT.Views;
 /// </remarks>
 public partial class ParticlesView : Node3D
 {
-    /// <summary>The render priority of slot 0's particles, which puts them after every other translucent draw.</summary>
-    private const int Priority = 100;
-
-    private static readonly Shader Shader = new()
-    {
-        Code = $$"""
-            shader_type spatial;
-            render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, skip_vertex_transform;
-
-            // Raw texels, which are on-screen values: no source_color.
-            uniform sampler2D particle_texture : filter_linear, repeat_disable;
-            uniform bool on_screen = false;
-
-            varying vec4 shade;
-
-            {{ShaderGlsl.ToLinear}}
-
-            void vertex() {
-            	// Turned to face along the camera's look, upright (guAlign with the look), and sized by the instance's
-            	// scale; or, flagged by the instance's red, turned by the instance's own transform, as a particle with its
-            	// own matrix is.
-            	vec3 world;
-            	if (COLOR.r > 0.5) {
-            		world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-            	} else {
-            		vec3 centre = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-            		vec2 size = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
-            		world = centre + INV_VIEW_MATRIX[0].xyz * VERTEX.x * size.x + INV_VIEW_MATRIX[1].xyz * VERTEX.y * size.y;
-            	}
-            	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
-            	shade = INSTANCE_CUSTOM;
-            }
-
-            void fragment() {
-            	// The quad's top takes the texture's last row (t = H there), so the image shows upside down.
-            	vec4 texel = texture(particle_texture, vec2(UV.x, 1.0 - UV.y));
-            	vec3 color = texel.rgb * shade.rgb;
-            	ALBEDO = on_screen ? color : to_linear(color);
-            	ALPHA = texel.a * shade.a;
-            }
-            """,
-    };
-
     private readonly PluginSet _plugins;
-    private readonly Dictionary<RecordId, Texture2D?> _textures = [];
-    private readonly MultiMeshInstance3D[] _slots;
-    private readonly RecordId?[] _slotTextures;
+    private readonly ParticleSlots _slots;
 
     public ParticlesView(PluginSet plugins, ParticleHead? head = null)
     {
         _plugins = plugins;
         Head = head ?? new ParticleHead();
-        // A slot an emitter the head has room for: more than the original's 16 where it's made to hand out more (ParticleHead.Room).
-        _slots = new MultiMeshInstance3D[Head.EmitterCapacity];
-        _slotTextures = new RecordId?[Head.EmitterCapacity];
         Name = "Particles";
-        var quad = new QuadMesh { Size = Vector2.One };
-        for (var i = 0; i < _slots.Length; i++)
-        {
-            // In the emitters' order, as far as Godot's priorities go (127): past that, slots only a crowded head uses, by depth.
-            var material = new ShaderMaterial { Shader = Shader, RenderPriority = Math.Min(Priority + i, (int)Material.RenderPriorityMax) };
-            material.SetShaderParameter("on_screen", N64Material.OnScreenFramebuffer);
-            _slots[i] = new MultiMeshInstance3D
-            {
-                Name = $"Emitter {i}",
-                Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = quad },
-                MaterialOverride = material,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                // Bodies' layer, which the shadow's decal leaves out.
-                Layers = RenderLayers.BodyMask,
-                CustomAabb = new Aabb(new Vector3(-1e5f, -1e5f, -1e5f), new Vector3(2e5f, 2e5f, 2e5f)),
-                // The view moves the sprites on itself, every frame drawn. With Godot's physics interpolation, a
-                // multimesh blends each instance from where the last physics tick left that index, and an index is a
-                // different particle as soon as one is born or dies, so between ticks splashes showed for a frame
-                // where others had been and vanished where they were.
-                PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off,
-            };
-            AddChild(_slots[i]);
-        }
+        // A slot an emitter the head has room for: more than the original's 16 where it's made to hand out more (ParticleHead.Room).
+        _slots = new ParticleSlots(this, plugins, Head.EmitterCapacity);
     }
 
     public ParticlesView() : this(PluginSet.Load([]))
@@ -124,39 +55,12 @@ public partial class ParticlesView : Node3D
         var fraction = (float)((Head.TicksSinceFrame + (TickFraction?.Invoke() ?? Engine.GetPhysicsInterpolationFraction())) / Cadence.FrameTicks);
         fraction = Mathf.Clamp(fraction, 0, 1);
         var start = 0;
-        for (var slot = 0; slot < _slots.Length; slot++)
+        for (var slot = 0; slot < _slots.Count; slot++)
         {
             var end = start;
             while (end < sprites.Count && sprites[end].Emitter == slot)
                 end++;
-            var multimesh = _slots[slot].Multimesh;
-            if (end > start && sprites[start].Texture is { } texture && Texture(texture) is { } image)
-            {
-                if (_slotTextures[slot] != texture)
-                {
-                    _slotTextures[slot] = texture;
-                    ((ShaderMaterial)_slots[slot].MaterialOverride).SetShaderParameter("particle_texture", image);
-                }
-                if (multimesh.InstanceCount < end - start)
-                    multimesh.InstanceCount = Math.Max(end - start, multimesh.InstanceCount * 2);
-                multimesh.VisibleInstanceCount = end - start;
-                for (var i = start; i < end; i++)
-                {
-                    var s = sprites[i];
-                    var at = s.Previous.ToGodot().Lerp(s.Position.ToGodot(), fraction);
-                    var scale = Basis.FromScale(new Vector3(s.Size.X, s.Size.Y, 1));
-                    var turned = s.Orientation.HasValue;
-                    var q = s.Orientation.GetValueOrDefault();
-                    var basis = turned ? new Basis(new Quaternion(q.X, q.Y, q.Z, q.W)) * scale : scale;
-                    multimesh.SetInstanceTransform(i - start, new Transform3D(basis, at));
-                    multimesh.SetInstanceColor(i - start, turned ? Colors.White : Colors.Black);
-                    multimesh.SetInstanceCustomData(i - start, new Color(s.Color.R / 255f, s.Color.G / 255f, s.Color.B / 255f, s.Color.A / 255f));
-                }
-            }
-            else
-            {
-                multimesh.VisibleInstanceCount = 0;
-            }
+            _slots.Fill(slot, sprites, start, end, fraction);
             start = end;
         }
     }
@@ -172,19 +76,6 @@ public partial class ParticlesView : Node3D
 
     /// <summary>An actor instance's locators, which another actor's emitters can be attached to.</summary>
     public static IParticleAnchor Anchor(Node3D instance) => new NodeAnchor(instance);
-
-    private Texture2D? Texture(RecordId id)
-    {
-        if (_textures.TryGetValue(id, out var texture))
-            return texture;
-        if (_plugins.FindAsset(id, "png") is { } png)
-            texture = Png.Texture(png);
-        else
-        {
-            GD.PushWarning($"No texture {id} for particles.");
-        }
-        return _textures[id] = texture;
-    }
 
     /// <summary>
     /// An actor's instance, whose locator nodes (<see cref="SceneNames.Locator"/>, which the importer puts on each locator's transform)

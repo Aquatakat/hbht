@@ -198,10 +198,13 @@ public sealed partial class ShotActor
 
     public ShotPose At(int tick)
     {
-        while (_played.Count <= tick - _first)
+        while (_played.Count <= Math.Max(0, tick - _first))
             _played.Add(Step(_first + _played.Count));
         return _played[Math.Max(0, tick - _first)];
     }
+
+    /// <summary>How far a cut takes them on a tick, or nowhere on one that none is on.</summary>
+    internal Vector3 JumpAt(int tick) => Member.Path.Any(k => k.Cut && k.Tick == tick) ? At(tick).Feet - At(tick - 1).Feet : Vector3.Zero;
 
     private IEnumerable<int> Cuts() => Member.Path.Where(k => k.Cut).Select(k => k.Tick);
 

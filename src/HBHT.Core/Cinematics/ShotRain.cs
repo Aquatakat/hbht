@@ -23,6 +23,8 @@ internal sealed class ShotRain : ShotRun
     // How hard it falls before its drops are as many as the game's gentlest rain has, which never has less.
     private const float Gentlest = 0.25f;
 
+    public override bool IsAllAbout => true;
+
     private readonly WeatherParticles _fall;
     private readonly WeatherRecord _rules;
     private readonly List<Fall> _played = [];

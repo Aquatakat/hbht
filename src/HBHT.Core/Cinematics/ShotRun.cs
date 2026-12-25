@@ -40,7 +40,14 @@ public abstract class ShotRun
     /// <summary>How many of its emitters are in use, those among them that only wait for what's in the air.</summary>
     public int Emitters => _tick < First ? 0 : Head.EmittersInUse;
 
-    private protected bool IsBegun => _tick >= First;
+    /// <summary>How far from where they are its sprites are to be drawn: whom they're on is by a cut elsewhere, between two frames.</summary>
+    public Vector3 Moved => TicksSinceFrame == 0 ? Vector3.Zero : JumpAt(_tick);
+
+    /// <summary>How far a cut takes what it's on, on a tick.</summary>
+    private protected virtual Vector3 JumpAt(int tick) => Vector3.Zero;
+
+    /// <summary>Whether it's all about, as rain is, rather than somewhere.</summary>
+    public virtual bool IsAllAbout => false;
 
     /// <summary>Has it as it is on a tick.</summary>
     internal void Show(int tick)
@@ -64,7 +71,11 @@ public abstract class ShotRun
             _frame++;
             if (_frame == _kept.Count * Every)
                 _kept.Add((Head.Remember(), Remember()));
-            Play(First + _frame * Cadence.FrameTicks);
+            var on = First + _frame * Cadence.FrameTicks;
+            // What's in the air goes with whom it's on, as if it had been there all along.
+            if (_frame > 0 && JumpAt(on - 1) + JumpAt(on) is var jump && jump != Vector3.Zero)
+                Head.Shift(jump);
+            Play(on);
         }
     }
 
@@ -120,6 +131,8 @@ internal sealed class ShotBurning : ShotRun, IParticleAnchor
         new(emitters, 0, seed, world, 0xFF, (after, by) => tape.StartsIn(after < 0 ? -1 : after, by), (tick, locator) => tape.Locator(tick, locator) * at);
 
     public ShotActor? Actor { get; private init; }
+
+    private protected override Vector3 JumpAt(int tick) => Actor?.JumpAt(tick) ?? Vector3.Zero;
 
     /// <summary>As long as anything it starts is still to be seen.</summary>
     private static int Lead(EmittersRecord emitters) => Math.Min(600, emitters.Emitters.Max(e => e.Delay + e.Lifetime + e.ParticleLifetime)) / Cadence.FrameTicks * Cadence.FrameTicks;

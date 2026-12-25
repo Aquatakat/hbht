@@ -26,6 +26,7 @@ public partial class ShotWorld : Node3D
     private readonly PhysicsInterpolationModeEnum _mode;
     private readonly List<CastView> _cast = [];
     private readonly List<(ShotActor Actor, PosedScene Scene)> _things = [];
+    private readonly ShotParticlesView _particles = null!;
 
     /// <param name="shadow">The texture of bodies' shadows.</param>
     /// <param name="isSmoothed">Whether Godot smooths what moves between ticks, as in play.</param>
@@ -33,7 +34,7 @@ public partial class ShotWorld : Node3D
     {
         Name = "Shot";
         Play = play;
-        // Nothing's emitters start: theirs go on by themselves (docs/systems/cinematics.md#composed-shots).
+        // Nothing's emitters start by its being drawn: the shot has them by the tick (docs/systems/cinematics.md#particles-by-the-tick).
         models = models.With(null);
         (_models, _shadow, _mode) = (models, shadow, isSmoothed ? PhysicsInterpolationModeEnum.On : PhysicsInterpolationModeEnum.Off);
         var stage = play.Stage;
@@ -52,7 +53,12 @@ public partial class ShotWorld : Node3D
                         continue;
                     animator.Driven = true;
                     if (ActorTape.For(plugins, animator.Machine.Actor, (uint)(_placed.Count + 1)) is { } tape)
+                    {
                         _placed.Add((animator, tape));
+                        var o = placed.Object;
+                        stage.Burn(animator.Machine.Actor, tape,
+                            System.Numerics.Matrix4x4.CreateScale(o.Scale) * System.Numerics.Matrix4x4.CreateFromQuaternion(o.Orientation()) * System.Numerics.Matrix4x4.CreateTranslation(placed.Origin + o.Position));
+                    }
                 }
             }
         }
@@ -66,6 +72,9 @@ public partial class ShotWorld : Node3D
         }
         foreach (var actor in play.Cast)
             PutIn(plugins, actor);
+        _particles = new ShotParticlesView(plugins, models, isSmoothed);
+        _particles.Set(play);
+        AddChild(_particles);
     }
 
     private void PutIn(PluginSet plugins, ShotActor actor)
@@ -90,7 +99,7 @@ public partial class ShotWorld : Node3D
     public ShotPlay Play { get; private set; }
 
     /// <summary>Whether anything in it is flat and turned to whoever looks, as many trees are.</summary>
-    public bool HasFlat => _facings.Count > 0;
+    public bool HasFlat => _facings.Count > 0 || _particles.Facings.Any();
 
     /// <summary>
     /// Goes on with the shot as its record is now, its place staying as it is (<see cref="ShotPlay.With"/>). Whoever of the cast is otherwise is only posed by what they do now, and drawn anew only where they look otherwise.
@@ -99,6 +108,7 @@ public partial class ShotWorld : Node3D
     {
         var was = Play.Cast;
         Play = Play.With(plugins, shot);
+        _particles.Set(Play);
         if (Play.Cast == was)
             return;
         var gone = was.Except(Play.Cast).ToList();
@@ -171,11 +181,16 @@ public partial class ShotWorld : Node3D
             if (jumps)
                 thing.Node.ResetPhysicsInterpolation();
         }
+        _particles.Show(tick, draws, view.Eye.ToGodot());
         return view;
     }
 
     /// <summary>Turns what faces the camera to it, each time it's drawn.</summary>
-    public void Face(Vector3 eye) => Billboards.Face(_facings, eye);
+    public void Face(Vector3 eye)
+    {
+        Billboards.Face(_facings, eye);
+        Billboards.Face(_particles.Facings, eye);
+    }
 
     /// <summary>One of the cast, drawn as a cut-scene's actor is.</summary>
     private sealed partial class CastView : BodyView
