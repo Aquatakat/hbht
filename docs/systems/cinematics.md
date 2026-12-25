@@ -277,7 +277,7 @@ Trek hears from what its camera looks at, which is the player. A shot's camera m
 ### What it hasn't got
 
 - A cast moved in Blender in the same file: only the camera comes back.
-- A sound for wind, snow or a fire, which the game has none of, and a mod's own sound files. A shot's sounds have no echo for their place. No way to go from one shot to the next but a cut and a dissolve.
+- A sound for wind, snow or a fire, which the game has none of: a mod's own can be put in. A shot's sounds have no echo for their place. No way to go from one shot to the next but a cut and a dissolve.
 - Ground beyond the 3×3 chunks round the place, so a high camera sees the edge.
 - Lamps among the map's objects don't light the cast, as in cut-scenes. What hangs from a held item doesn't swing, stars don't twinkle and there's no lens flare.
 - Sidling, and turning by an animation: what one does to the side or turns is only how they're drawn ([below](#to-the-side-and-turning)). A mod's own model on an armature isn't carried by any animation but its walk and run, as nothing else its root does is taken for going anywhere (`MovingModel`).

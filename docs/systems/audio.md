@@ -111,6 +111,65 @@ Each body's footsteps, voice and weapon come from the **audio keys** (`AudioKeys
 
 Everything that asks for sounds goes through `ISoundOutput` (`AudioKeys`, `MapSounds`, `KeptSound`, `WeatherSounds`), which `GameAudio` implements; `AudioKeys.Output` can be pointed elsewhere, and a battle's recording takes it for the battle ([combat](combat.md#drawn-from-a-recording)): the bodies' sounds play as their tick is drawn, at the volume and pan worked out as the battle stepped them, which is the camera drawn with them, and the recorder answers `IsPlaying` for them. The one thing the game reads back is whether a sequence plays on (`IsPlaying`), which a map sound's keeping up turns on, and with it the read of its gate that brings the flag network up to date ([flags](flags.md#when-the-network-comes-up-to-date)). The original reads its sequencer on the audio thread; `GameAudio` answers by the game's ticks, never the mixer, so a sound's end lands on the same tick with or without the runtime.
 
+## A mod's own sounds
+
+**The port's own.** A mod's sound or piece of music is a `sequence` record with a file, `assets/<mod>/sequence/horn.ogg` or `.wav`, in place of the notes. Everything that names a sound names a sequence, so nothing that does had to change. `recording` on the record says how it's played:
+
+| Field | What |
+| --- | --- |
+| `volume` | How loud beside the game's own, 1 being as loud, over 0 and at most 2. It's squared, as every volume here is. |
+| `loudness` | How loud the file is, in LUFS, measured as it's brought in. Left out, −14 is supposed. |
+| `loop` | `{ "start", "end" }` in samples of the file, as a sample's loop is. A play that loops goes from the beginning to `end`, then round from `start`. Left out, it goes round all of it. |
+| `music` | Whether it's music: for its loudness, and where it's offered. |
+
+Whether it loops at all is up to what plays it, as with the game's own. A file with no record, in place of one of the game's by its name (`assets/aidyn/sequence/0x05A5.ogg`), is played by `SequenceRecording.Plain`. A new one needs its record, which is how it's found.
+
+### Where a mod's own is heard
+
+Everywhere a sound is named. `ModSoundPlacesTests` plays one in each over the import, and `ModSoundFilesTests.EveryFieldThatNamesASoundIsInTheTable` fails when a record gets a field for a sound that isn't here.
+
+| Named by | Played by | Looped | A mod's own |
+| --- | --- | --- | --- |
+| A map set's or a chunk's `music`, a battle's arena (map set 16) among them | `MapMusic`, `GameAudio.Music` | yes | yes |
+| `sounds/0` `titleMusic`, `creditsMusic` | `GameSession` | yes | yes |
+| A cinematic's shot's `music` | `CinematicLayer`, `TimelineView` | yes | yes |
+| A cinematic's shot's `sounds` | `CinematicSoundMixer` | with a `length` | yes, in stereo where it's nowhere in particular |
+| A sound object on the map | `MapSounds` | by its `Loop` | yes. `Repeat` cuts it short when its wait is up, as it does the game's |
+| `sound.play`, in a script, a cut-scene or a trigger | `ScriptSounds` | no | yes, to its end |
+| `sound.play` in an errand | `AudioKeys.Sound` | no | yes, to its end |
+| `sounds/0` `experience`, `goldGained`, `goldPaid`, `explosions`, `thunder` | one-shots | no | yes, to its end, whatever `ticks` a thunder has |
+| A container kind's `sound` | one-shot | no | yes, to its end |
+| `sounds/0` `menu`, all ten | one-shots | no | yes, to its end |
+| `sounds/0` `rain` | `WeatherSounds` | yes | yes |
+| Footsteps' surfaces, an entity's `sounds.keys`, a weapon's `sounds`, a spell's `presentation.sound` | `AudioKeys` | no | yes. A body has two at once, so a long one is stopped by the second after it |
+| A sequence's `instruments`, which name a `sample` | the sequencer | by its loop | only a mono 16-bit WAV: it's an instrument, played at any pitch by notes |
+
+A potion's `presentation.sound` is played by nothing, as in the original.
+
+### How one is played
+
+- **`Recording`** is a file ready to play and `RecordingVoice` one play of it. `AudioEngine` mixes them beside its 32 voices, of which they take none, so a mod's song never costs the game's own a note. They do count among the 32 sequences. With none playing the mixer does exactly what it did.
+- **Rates.** At the engine's rate the samples are played as they are. Otherwise by a windowed sinc (`RecordingVoice.Kernel`), which leaves what's left over at −81 dB or lower, and takes out what the engine's rate can't hold.
+- **Volume and pan** are a sequence's: the byte squared, equal power across. A mono file is a track in the middle. A stereo one is two tracks at the far sides, so in the middle it's as it was made, and towards an end both narrow to it. Changes glide over a sixtieth of a second, and a stop dies away over 5 ms: the sequencer's hard cut would click on a held note.
+- **A loop is read unrolled** (`RecordingVoice.ReadOn`), so its join is two samples like any others, at any rate. What's to be heard at a join is up to the file.
+- **One-shots play to their end.** The lifetimes that the game stops its one-shots by are as long as its own sounds need. One of 16 slots is held meanwhile.
+- **In a cinematic** a looping one is started by how long it has gone on (`CinematicHeard.Since`), as it may go round only a part of itself, where the game's go round all.
+- **The game's clock** has its length as `StopsAfter` gives it, as for a sequence, so what waits on a sound's end does the same headless.
+
+### Files
+
+`RecordingFile` reads what's there from the headers alone, and `RecordingReader` its samples, from anywhere. A WAV is 8, 16, 24 or 32-bit or floating, an OGG is Vorbis; one or two channels, 4,000 to 192,000 Hz, half an hour at most. Whatever else is refused in an author's words, with what to do about it. A loop that the file has (a WAV's `smpl`, an OGG's `LOOPSTART` with `LOOPLENGTH` or `LOOPEND`) is copied to the record as it's brought in.
+
+**OGG is decoded by [VorbisPizza](https://github.com/TechPizzaDev/VorbisPizza) 1.4.2** (MIT, 100 KB, no dependencies, managed code alone), pinned in `HBHT.Plugins`. It's a fork of NVorbis, which can't be used: its 0.10.5 seeks to the wrong place, or throws, so a sound could neither loop nor start part-way. Check seeking against a whole decode before taking a newer version of either (`ModSoundFilesTests.AnOggIsReadAndSaysWhereItLoops`). What it decodes is ffmpeg's to the last bit of 16. What it throws over a spoiled file is anything, so `RecordingFile` makes one kind of it.
+
+**What a long one costs.** Up to 480,000 samples (five seconds of stereo) is decoded whole and kept. A longer one is read as it plays, on the audio's thread: an OGG's bytes are held, and a WAV is read from the disk. In the running game a three-minute stereo OGG of 2.9 MB began in 2.2 ms, where the castle's own music takes 17.8, cost 3 ms a second to mix, where that takes 2, and 20 MB of memory or so more in all, the decoder's code among it; decoded whole it would have been 32 for the song alone. The first of a run would take a tenth of a second, all of it .NET compiling the decoder, so `SoundBank.WarmAsync` plays a moment of one to nobody on another thread as the game starts. With no such file in any mod it does nothing.
+
+### How loud
+
+The game's own are quiet: rendered at full volume, its music is −25.6 LUFS at the median (half of it from −27.2 to −23.5), thunder and voices about −30, places −31, spells −32.5, footsteps −41. A finished file is −14 to −8. So a file is measured as it's brought in (`Loudness`, ITU-R BS.1770-4, which agrees with ffmpeg's), and is brought to **−25 for music and −28 for a sound** (`Recording.Gain`), and never up by more than 24 dB. A short sharp sound, which the standard's gates make little of, counts as at least its peak less 25 (`RecordingMeasure.PlayedBy`). `volume` goes on top.
+
+`mod check` hears each through, and says of one that it's silent, that it begins late, or that its `loudness` isn't what the file is, as after someone has changed the file by hand. The Problems panel doesn't, as it would take a second for each song.
+
 ## Volumes
 
 - **The sound and music volumes** are floats, 1.0 and 0.65 in a new game, which scale the byte each sequence is played at. The port's settings keep them in hundredths (`Settings.SoundVolume`, 100; `MusicVolume`, 65).

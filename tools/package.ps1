@@ -166,7 +166,7 @@ function New-WindowsPackages {
     Assert-TemplateClasses (Join-Path $stage "data_$($app.Project)_windows_x86_64")
     Publish-EditorLauncher $stage
     Move-CommandLine $stage "data_$($app.Project)_windows_x86_64"
-    Copy-Item (Join-Path $repo 'LICENSE'), (Join-Path $repo 'README.md') $stage
+    Copy-Item (Join-Path $repo 'LICENSE'), (Join-Path $repo 'README.md'), (Join-Path $repo 'THIRD-PARTY-NOTICES.txt') $stage
 
     # The portable zip: the same folder with portable.txt, which keeps the data beside it.
     $zip = Join-Path $OutDir "$name-windows-portable.zip"
@@ -261,7 +261,7 @@ function New-LinuxPackage {
     Copy-Item -LiteralPath (Join-Path $repo 'packaging/linux/hbht-editor') -Destination $stage
     Invoke-Native chmod @('+x', (Join-Path $stage $app.Exe), (Join-Path $stage 'hbht-editor'))
     Move-CommandLine $stage "data_$($app.Project)_linuxbsd_x86_64"
-    Copy-Item (Join-Path $repo 'LICENSE'), (Join-Path $repo 'README.md') $stage
+    Copy-Item (Join-Path $repo 'LICENSE'), (Join-Path $repo 'README.md'), (Join-Path $repo 'THIRD-PARTY-NOTICES.txt') $stage
     $tar = Join-Path $OutDir "$name-linux-x86_64.tar.gz"
     Invoke-Native tar @('-czf', $tar, '-C', $work, $name)
     Write-Host "Wrote $tar"

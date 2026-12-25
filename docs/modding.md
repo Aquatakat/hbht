@@ -19,7 +19,7 @@ A mod is a plugin, a folder of JSON the game loads after the base game. The base
 
 **What's on a map is placed by hand**: open a map set or a chunk, and drag someone, an item or a scene onto the ground from the list, or right-click where it goes. Click a thing to pick it, then drag it. [Placing on the map](systems/editor.md#placing-on-the-map) has every key.
 
-**Your own pictures and models** are dropped on the window, or picked with Edit, *Bring in pictures and models…* ([your own art](#your-own-art)).
+**Your own pictures, models and sounds** are dropped on the window, or picked with Edit, *Bring in pictures, sounds, models and animations…* ([your own art](#your-own-art), [sounds and music](#sounds-and-music)).
 
 [Lua](#lua) is written in the editor too. Add a *Call Lua* to a trigger's *Do* or to a conversation's line, type a name for a function and press Ctrl+Enter, and it's made, with what it's given in a comment over it. Functions, records and what `e` has are offered as you type, records by their names; what's wrong is marked and said, with a button where it can be put right, such as a flag the op has to say it changes; and F5 tries it, with no need to play up to the battle it's for.
 
@@ -426,7 +426,7 @@ It gives off one particle every `interval` ticks for `lifetime`, or `burst` of t
 
 - **`on`** someone of the cast, or at a `position`, it's heard from the camera: softer further off, and on the side it's seen on. With neither it's everywhere the same.
 - **It goes on over a cut** till its length is up. Take that off, and it plays once.
-- **The game has no sound** for wind, snow or a fire, so those are quiet unless you put something in. Sound files of your own can't be used yet.
+- **The game has no sound** for wind, snow or a fire, so those are quiet unless you put something in. A [sound of your own](#sounds-and-music) goes in as any other does.
 
 ### A camera moved in Blender
 
@@ -583,13 +583,14 @@ A picture is a PNG, and a model a glTF, as Blender exports it. Drop the file on 
 { "id": "mymod:item/hat", "name": "Straw Hat", "icon": "mymod:image/hat", "model": "mymod:scene/hat", … }
 ```
 
-There's no record to write. An asset is a file in the mod's `assets` folder, and where it is says what it is: `assets/<namespace>/<type>/<name>`. So you can put one there by hand as well, or save over it from your paint program with the editor open, which shows it as you do.
+But for a sound, there's no record to write. An asset is a file in the mod's `assets` folder, and where it is says what it is: `assets/<namespace>/<type>/<name>`. So you can put one there by hand as well, or save over it from your paint program with the editor open, which shows it as you do.
 
 | | Type | File |
 | --- | --- | --- |
 | A picture in the menus: an icon, a portrait, a menu's own | `image` | `assets/mymod/image/hat.png` |
 | A picture on a model, or a particle's | `texture` | `assets/mymod/texture/spark.png` |
 | A model | `scene` | `assets/mymod/scene/hut.glb` |
+| A sound or a song | `sequence` | `assets/mymod/sequence/horn.ogg`, or `.wav`, with [a record](#sounds-and-music) for how it's played |
 
 **To replace one of the base game's**, give the file the base game's ID: `assets/aidyn/image/0x0108.png`. In the editor, open the old one and drop yours on it, or use Edit, *Put a file in this one's place…*; by command, `mod bring grass.png aidyn:texture/0x0CDB`. A texture is replaced in every model that has it. Taking your file out (Edit, *Take out the file*, or `mod revert`) brings the old one back. Where two mods replace the same one, the one that loads later is used, and `hbht-cli conflicts` says so.
 
@@ -719,6 +720,40 @@ A shove or a stumble is made the same way, ahead or back. One to the side is see
 
 **A file that can't be used** is a problem like a record's, named with the file and the reason, and the game doesn't start with it. Your files are found only in your mod's folder, and a model has everything it needs inside its one file.
 
+### Sounds and music
+
+A sound of your own, or a song, is a file: an OGG Vorbis, or a WAV. Say you've made a horn, `horn.wav`, that's to blow as Brenna comes to the gate.
+
+1. **Bring it in.** Drop it on the editor's window, or run `hbht-cli mod bring horn.wav -m mymod`. It's copied into your mod as `mymod:sequence/horn`, its loudness is measured, and its page opens. *Loop* and *Hear the join* there are for one that goes on.
+2. **Name it where a sound is named**, by typing its name in the link's box. In a conversation, a cut-scene or a trigger that's *Play a sound*; in a cinematic it's at the top of **+ Sound**'s list:
+
+   ```jsonc
+   { "op": "sound.play", "sound": "mymod:sequence/horn" }
+   // Or in a cinematic's shot, two seconds in.
+   "sounds": [{ "sound": "mymod:sequence/horn", "start": 120 }]
+   ```
+
+   A map set's, a chunk's or a cinematic's `music` takes a song the same way, and so does everything else that has a sound: a chest, a footstep, a weapon, a spell, the menus, the title ([all of them](systems/audio.md#where-a-mods-own-is-heard)).
+3. **Hear it** where it's played, in the timeline or in the game.
+4. **Change it.** Drop a newer take on its page, or `mod bring horn2.wav mymod:sequence/horn`. The name you gave it, its volume and its loop stay.
+
+How it's played is on its record, which was made as you brought it in:
+
+```jsonc
+{ "id": "mymod:sequence/horn", "label": "Horn", "recording": { "volume": 1, "loudness": -9.6 } }
+```
+
+- **`volume`** is how loud it is beside the game's own. At 1 it's as loud as they are, however loud your file was made, so there's no need to turn a file down for the game, whose own sounds are quiet. *Softer* and *Louder* on its page change it, from 0.05 to 2. A half is a good deal quieter: it's a quarter of the strength.
+- **`loudness`** is how loud the file itself is, as it was measured. Leave it as it is. If you save over the file in the mod's folder, bring it in again to have it measured, and `mod check` tells you if you forgot.
+- **`loop`** is what it goes round where it's played over and over, as a place's music is, in samples of the file: `{ "start": 441000, "end": 4851000 }` plays the first ten seconds once. Without one it goes round all of it. Click along its shape and press *Loop from here* or *Loop to here*. A loop that your file has already is taken from it: a WAV's, as samplers write it, or an OGG's `LOOPSTART` and `LOOPLENGTH`.
+- **`music`** says it's a song and not a sound. Thirty seconds or more is taken for one, and so is anything with a loop in it.
+
+**Make long ones OGG.** It's a tenth of a WAV's size, and that's what everyone downloads. An MP3, a FLAC or an Opus can't be used: save it as OGG Vorbis in a sound editor such as Audacity. It may be mono or stereo, at any usual rate, and up to half an hour long. A sound that's heard from somewhere, as a horn on a wall is, is better in mono. Cut off any silence before it, or it's heard late.
+
+**To replace one of the base game's**, open its page and drop yours on it, or `mod bring theme.ogg aidyn:sequence/0x0632`, which is the title's. Taking yours out brings the old one back.
+
+**Use only what you've the right to give away**: what you made yourself, or what its maker lets you share, by a licence that says so. Say whose it is in your mod's description. A song you bought isn't yours to put in a mod, and neither is a recording of the game's own music.
+
 ## Checking a mod
 
 - **Loading checks everything.** The game reads every file and record of every mod strictly as it starts, and refuses to start with a mod that has a problem: a file that isn't JSON, an unknown field, a misspelt value, a reference to a record no plugin has, or a rule two fields break together. It lists every problem at once, each with your plugin, the file and line, the record and the path to the field. A mistake can hide another: one unreadable field is reported per record, and what only follows from something that couldn't be loaded, such as a reference to a record in a file with a missing comma, is counted rather than listed.
@@ -748,5 +783,5 @@ A shove or a stumble is made the same way, ahead or back. One to the side is see
 
 ## Not ready yet
 
-- **Sounds, music, fonts and collision**, yours or in place of the base game's, and a model that moves in place of one of the game's, though you can give anyone [an actor of your own](#people-and-creatures). [Pictures, models and animations](#your-own-art) are ready.
+- **Fonts and collision**, yours or in place of the base game's, and a model that moves in place of one of the game's, though you can give anyone [an actor of your own](#people-and-creatures). [Pictures, models, animations](#your-own-art) and [sounds and music](#sounds-and-music) are ready.
 - **More of the battle**: an effect before it lands, choosing whom an enemy can target, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.

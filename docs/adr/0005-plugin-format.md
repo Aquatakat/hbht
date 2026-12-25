@@ -51,10 +51,10 @@ Asset files use open formats where one holds the asset faithfully, and are keyed
 | --- | --- |
 | Meshes, scenes, animation | glTF 2.0 (`.glb`) |
 | Textures and UI images | PNG |
-| Samples | WAV (lossless, used by the importer: mono 16-bit), OGG (for mods) |
-| Sequences | The original's event stream, byte for byte (`sequence/<key>.dcm`) |
+| Samples | WAV (lossless: mono 16-bit) |
+| Sequences | The original's event stream, byte for byte (`sequence/<key>.dcm`). A mod's own: a recording, OGG Vorbis or WAV (`sequence/<key>.ogg`, `.wav`) |
 
-A sequence is the exception: no open format holds the original's event stream without rounding, so the record holds what describes it (tracks, loop, instruments naming samples) and the events are an asset the port's own sequencer plays ([audio](../formats/audio.md#in-the-base-plugin)). Whatever plays a sound names it by record ID, so a mod's recorded music can stand behind one too.
+A sequence is the exception: no open format holds the original's event stream without rounding, so the record holds what describes it (tracks, loop, instruments naming samples) and the events are an asset the port's own sequencer plays ([audio](../formats/audio.md#in-the-base-plugin)). Whatever plays a sound names it by record ID, so a mod's recorded music stands behind one too ([a mod's own sounds](../systems/audio.md#a-mods-own-sounds)).
 
 ### Loading
 
