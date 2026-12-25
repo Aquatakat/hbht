@@ -55,7 +55,7 @@ public partial class ModBar : HBoxContainer
         edit.AddSeparator();
         Add(edit, "New record…", Command.NewRecord, Ctrl | Shift | (KeyModifierMask)Key.N);
         Add(edit, "Copy this record…", Command.CopyRecord, Ctrl | Shift | (KeyModifierMask)Key.D);
-        Add(edit, "Bring in pictures, models and animations…", Command.BringIn, Ctrl | Shift | (KeyModifierMask)Key.I);
+        Add(edit, "Bring in pictures, sounds, models and animations…", Command.BringIn, Ctrl | Shift | (KeyModifierMask)Key.I);
         Add(edit, "Put a file in this one's place…", Command.ReplaceFile);
         Add(edit, "Write this model out to animate…", Command.WriteOut);
         Add(edit, "Remove", Command.Remove);

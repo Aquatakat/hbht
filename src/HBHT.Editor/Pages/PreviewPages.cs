@@ -9,7 +9,7 @@ namespace HBHT.Editor;
 /// <summary>Which kind of page previews a record.</summary>
 public static class PreviewKinds
 {
-    private static readonly PageKind Model = new(() => new ModelPage()), Map = new(() => new MapPage()), Script = new(() => new GraphPage()), Lua = new(() => new LuaPage()), Timeline = new(() => new TimelinePage()), Panel = new(() => new PanelPage());
+    private static readonly PageKind Model = new(() => new ModelPage()), Map = new(() => new MapPage()), Script = new(() => new GraphPage()), Lua = new(() => new LuaPage()), Timeline = new(() => new TimelinePage()), Sound = new(() => new SoundPage()), Panel = new(() => new PanelPage());
 
     public static PageKind For(EditorState state, RecordId id) => id.Type switch
     {
@@ -21,6 +21,7 @@ public static class PreviewKinds
         // So is a cinematic, as one with no flag is yet.
         RecordTypes.Cinematic when state.Plugins.GetJson(id) is not null => Timeline,
         RecordTypes.Lua => Lua,
+        RecordTypes.Sequence when state.Plugins.GetJson(id) is not null => Sound,
         // It has nothing to draw: it's seen on the timeline.
         RecordTypes.CameraMove => Panel,
         RecordTypes.Actor when ModelPage.SceneOf(state.Plugins, id) is not null => Model,
