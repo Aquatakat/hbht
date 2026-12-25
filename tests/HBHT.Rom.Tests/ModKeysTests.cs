@@ -58,7 +58,13 @@ public sealed class ModKeysTests(Na10Import fixture) : IDisposable
                 copy["shopkeeper"] = Key(RecordTypes.Entity).ToString();
             records.Add(copy);
         }
-        return PluginSet.Load([fixture.Data.Dir, _temp.Add(Mod, ["aidyn"], ("every.json", records.ToJsonString()))]);
+        var mod = _temp.Add(Mod, ["aidyn"], ("every.json", records.ToJsonString()));
+        // A sequence's notes are in a file of its own, which a copy needs as well.
+        var sequence = Key(RecordTypes.Sequence);
+        var notes = Path.Combine(mod, "assets", sequence.Namespace, sequence.Type, $"{sequence.Key}.dcm");
+        Directory.CreateDirectory(Path.GetDirectoryName(notes)!);
+        File.Copy(Base.FindAsset(Source(RecordTypes.Sequence), "dcm")!, notes);
+        return PluginSet.Load([fixture.Data.Dir, mod]);
     }
 
     [Fact]

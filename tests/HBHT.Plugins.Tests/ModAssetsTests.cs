@@ -327,7 +327,7 @@ public sealed class ModAssetsTests : IDisposable
         var session = Session();
         foreach (var (file, content, id, says) in new (string, byte[], RecordId, string)[]
         {
-            ("hat.jpg", [0xFF, 0xD8, 0xFF], Hat, "isn't a PNG"), ("hut.blend", [1], Hut, "export it as glTF"), ("song.ogg", [1], Hat, "yet"), ("hat.png", [1], Hat, "something else"),
+            ("hat.jpg", [0xFF, 0xD8, 0xFF], Hat, "isn't a PNG"), ("hut.blend", [1], Hut, "export it as glTF"), ("song.ogg", [1], Hat, "can't be an image"), ("hat.png", [1], Hat, "something else"),
             ("hat.png", TestArt.Png(4, 4), Hut, "can't be a model"), ("hat.png", TestArt.Png(4, 4), RecordId.Parse("aidyn:image/0x0999"), "0x0999"),
             ("hat.png", TestArt.Png(4, 4), RecordId.Parse("other:image/a"), "other:image/a"),
         })

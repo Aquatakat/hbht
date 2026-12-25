@@ -874,6 +874,28 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
             Assert.True(id.Value.StartsWith("aidyn:mapobject/", StringComparison.Ordinal) || Who.Is(Id(id.Value)) || set.Contains(Id(id.Value)) || AssetCheck.ExtensionOf(Id(id.Value).Type) is { } file && set.FindAsset(Id(id.Value), file) is not null, id.Value);
     }
 
+    /// <summary>A horn from its file to a script that blows it, and a theme in place of the title's.</summary>
+    [Fact]
+    public void AHornIsBroughtInCheckedChangedAndGivenBack()
+    {
+        New("horns");
+        var from = Directory.CreateDirectory(Path.Combine(plugins.Folder, "horns", "art")).FullName;
+        System.IO.File.WriteAllBytes(Path.Combine(from, "horn.wav"), TestSound.Wav(44100, 1, 44100, TestSound.Tone(440, 44100)));
+        System.IO.File.WriteAllBytes(Path.Combine(from, "theme.ogg"), TestSound.Ogg("loop"));
+        System.IO.File.WriteAllBytes(Path.Combine(from, "horn.mp3"), [1]);
+        Assert.Contains("horns:sequence/horn", Does("bring", Path.Combine(from, "horn.wav"), "-m", "horns"), StringComparison.Ordinal);
+        Does("bring", Path.Combine(from, "theme.ogg"), "aidyn:sequence/0x0632", "-m", "horns");
+        Assert.Contains("OGG Vorbis", Refuses("bring", Path.Combine(from, "horn.mp3"), "-m", "horns"), StringComparison.Ordinal);
+        Assert.Contains("horns:sequence/horn", Does("find", "horn", "--type", "sequence", "-m", "horns"), StringComparison.Ordinal);
+        Assert.Contains("No problems.", Does("check", "-m", "horns"), StringComparison.Ordinal);
+        Does("set", "horns:sequence/horn", "recording.volume=0.5", "-m", "horns");
+        // Saved over by hand, and quieter: it's heard, and said.
+        System.IO.File.WriteAllBytes(Path.Combine(plugins.Folder, "horns", "assets", "horns", "sequence", "horn.wav"), TestSound.Wav(44100, 1, 44100, TestSound.Tone(440, 44100, 0.05)));
+        Assert.Contains("horns:sequence/horn", Does("check", "-m", "horns"), StringComparison.Ordinal);
+        Does("revert", "aidyn:sequence/0x0632", "-m", "horns");
+        Assert.False(System.IO.File.Exists(Path.Combine(plugins.Folder, "horns", "assets", "aidyn", "sequence", "0x0632.ogg")));
+    }
+
     [GeneratedRegex(@"(?:hbht-cli mod|^ +mod|`mod) ([a-z]+)", RegexOptions.Multiline)]
     private static partial Regex CommandIn();
 

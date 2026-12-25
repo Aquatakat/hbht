@@ -206,7 +206,7 @@ internal sealed partial class ModTool
                 ["plugin"] = p.Plugin, ["file"] = p.File, ["line"] = p.Line, ["record"] = p.About?.ToString(), ["path"] = p is RecordProblem r ? r.Path : ((LoadProblem)p).Path, ["message"] = p.Message,
             }));
             Json(lua.Select(l => (JsonNode)new JsonObject { ["plugin"] = _mod, ["file"] = $"{LuaFiles.Folder}/{l.File.Key}", ["line"] = l.Line, ["record"] = l.File.ToString(), ["path"] = "", ["message"] = l.Message }));
-            Json(ModNotes.Of(Session).Select(n => (JsonNode)new JsonObject { ["plugin"] = _mod, ["record"] = n.Record.ToString(), ["path"] = n.Path, ["message"] = n.Says, ["isNote"] = true }));
+            Json(ModNotes.Of(Session, hears: _wantsCheck).Select(n => (JsonNode)new JsonObject { ["plugin"] = _mod, ["record"] = n.Record.ToString(), ["path"] = n.Path, ["message"] = n.Says, ["isNote"] = true }));
             return report.IsClean && lua.Count == 0;
         }
         if (report.IsClean && lua.Count == 0)
@@ -240,7 +240,7 @@ internal sealed partial class ModTool
 
     private void SayNotes()
     {
-        var notes = ModNotes.Of(Session);
+        var notes = ModNotes.Of(Session, hears: _wantsCheck);
         if (notes.Count == 0)
             return;
         _out.WriteLine("Worth a look, though the game starts with it:");

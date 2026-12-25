@@ -388,7 +388,7 @@ internal sealed partial class ModTool
     private void Bring(ModArgs args)
     {
         var mod = Opened().Mod!;
-        var file = Path.Combine(_folder, args.Need("a file: a .png, a .glb or a .gltf"));
+        var file = Path.Combine(_folder, args.Need("a file: a .png, a .glb, a .gltf, an .ogg or a .wav"));
         var types = BringIn.TypesFor(file);
         var id = args.Next() is { } typed ? Id(typed) : RecordId.Parse($"{mod.Id}:{types[0]}/{BringIn.NameFor(file, types[0])}");
         if (!types.Contains(id.Type))
