@@ -74,7 +74,7 @@ Agreed with the user Dec 24, 2026, from five scenes they'd like to add one day. 
 | **C4 Crossfades and shake** | One shot dissolving into the next with both moving, and a camera that shakes | Built Dec 24, 2026, on a branch that has the slices before it, for the user to look at: the shake was judged from stills. A cinematic can dissolve in from a cut-scene too. Left: dissolving out of the last shot into the world |
 | **C5 Weather and effects** | Rain, snow, wind and lightning, and fires, smoke and bursts, in lanes | Built Dec 24, 2026, on a branch that has the slices before it, for the user to look at. Left: wind moves only what falls and the clouds, so a sail or a tree that bends in it needs new drawing, and rain is faint in a still picture even at its hardest |
 | **C5b Sound effects** | Sounds in a lane, with the rain's and the thunder's, and the cast's steps, voices and weapons | Built Dec 24, 2026, on a branch that has the slices before it, for the user to listen to: it was checked by measuring, and nobody has heard it. Left: snow, wind and fire are silent, as the game has no sound for them |
-| **C6 A mod's own sounds and music** | Brought in from a file, for anything in a mod that plays one | Under way |
+| **C6 A mod's own sounds and music** | Brought in from a file, for anything in a mod that plays one | Built Dec 24, 2026, WAV and OGG, on a branch that has all the slices before it, for the user to listen to: nobody has heard it. The slow tests pass on it too. Left: music always comes round again, and a file dropped on a timeline goes in the mod and not on the lane |
 
 ### Left over from finished work
 
