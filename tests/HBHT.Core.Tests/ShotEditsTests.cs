@@ -23,7 +23,7 @@ public sealed class ShotEditsTests : IDisposable
           { "id": "aidyn:cinematic/1", "name": "The Other", "done": "aidyn:flag/1", "shots": [ { "shot": "aidyn:shot/7", "length": 200 } ] },
           { "id": "aidyn:shot/7", "label": "Pier", "place": { "scene": "aidyn:scene/0x0001" },
             "cast": [ { "key": "ada", "entity": "aidyn:entity/0x0001", "path": [ { "tick": 0, "position": [0, 0, 0] } ] }, { "key": "friend", "entity": "hbht:who/companion/1", "path": [ { "tick": 0, "position": [1, 0, 0] } ] } ],
-            "camera": { "path": [ { "tick": 1, "position": [0, 2, 9], "aimAt": "ada" }, { "tick": 60, "position": [4, 2, 9], "steady": true }, { "tick": 120, "aimAt": "friend", "cut": true },
+            "camera": { "path": [ { "tick": 1, "position": [0, 2, 9], "aimAt": "ada" }, { "tick": 60, "position": [4, 2, 9], "easing": "None" }, { "tick": 120, "aimAt": "friend", "cut": true },
               { "tick": 180, "fov": 30, "roll": 5 }, { "tick": 400, "position": [9, 2, 9], "aimAt": "bob" } ] } }
         ]
         """;
@@ -79,7 +79,7 @@ public sealed class ShotEditsTests : IDisposable
         var lanes = Lanes(Session());
         var keys = lanes.Camera!;
         Assert.Equal(300, keys.Last);
-        Assert.Equal([(1, ShotKeyWay.Eased), (60, ShotKeyWay.Steady), (120, ShotKeyWay.Cut), (180, ShotKeyWay.Eased), (400, ShotKeyWay.Eased)], keys.Marks.Select(m => (m.Tick, m.Way)));
+        Assert.Equal([(1, ShotKeyWay.Eased), (60, ShotKeyWay.Even), (120, ShotKeyWay.Cut), (180, ShotKeyWay.Eased), (400, ShotKeyWay.Eased)], keys.Marks.Select(m => (m.Tick, m.Way)));
         Assert.Equal(["place, aimed at Ada", "place", "aimed at Friend", "lens 30°, lean 5°", "place, aimed at Bob"], keys.Marks.Select(m => ShotKeys.Says(m.Key, who => char.ToUpperInvariant(who[0]) + who[1..])));
         // The shot's first picture is its tick 1, on the timeline's tick that it starts on.
         var first = lanes.Timeline!.Shots[1].First;
@@ -158,7 +158,7 @@ public sealed class ShotEditsTests : IDisposable
         var edits = new ShotEdits(s, Pier);
         IsOneStep(s, () => edits.Move(60, past.KeyTick));
         Assert.Equal("1 120 150 180 400", Ticks(s));
-        Assert.Equal((new Vector3(4, 2, 9), true), (Shot(s).Camera.Path.First(k => k.Tick == 150).Position!.Value, Shot(s).Camera.Path.First(k => k.Tick == 150).Steady));
+        Assert.Equal((new Vector3(4, 2, 9), true), (Shot(s).Camera.Path.First(k => k.Tick == 150).Position!.Value, Shot(s).Camera.Path.First(k => k.Tick == 150).Easing == ShotEasing.None));
         var refused = Assert.Throws<ModEditException>(() => edits.Move(150, 120));
         Assert.Contains("only one on a tick", refused.Message, StringComparison.Ordinal);
         Assert.Equal("1 120 150 180 400", Ticks(s));
@@ -203,15 +203,15 @@ public sealed class ShotEditsTests : IDisposable
         Assert.Equal(new Vector3(1.2346f, 2, 0), Shot(s).Camera.Path.First(k => k.Tick == 90).Position);
         ShotCameraKey At(int tick) => Shot(s).Camera.Path.First(k => k.Tick == tick);
         IsOneStep(s, () => edits.SetWay(90, ShotKeyWay.Cut));
-        Assert.Equal((true, false), (At(90).Cut, At(90).Steady));
+        Assert.Equal((true, false), (At(90).Cut, At(90).Easing == ShotEasing.None));
         IsOneStep(s, () => edits.SetWay(90, ShotKeyWay.Eased));
-        Assert.Equal((false, false), (At(90).Cut, At(90).Steady));
-        IsOneStep(s, () => edits.SetWay(90, ShotKeyWay.Steady));
+        Assert.Equal((false, false), (At(90).Cut, At(90).Easing == ShotEasing.None));
+        IsOneStep(s, () => edits.SetWay(90, ShotKeyWay.Even));
         // It's so already, which is no step.
         var before = s.Mod!.Undoable;
-        edits.SetWay(90, ShotKeyWay.Steady);
+        edits.SetWay(90, ShotKeyWay.Even);
         Assert.Equal(before, s.Mod.Undoable);
-        Assert.StartsWith("Go steadily", before, StringComparison.Ordinal);
+        Assert.StartsWith("Go without easing", before, StringComparison.Ordinal);
     }
 
     /// <summary>The keys without which a shot would have no camera, or nothing to look at, stay.</summary>

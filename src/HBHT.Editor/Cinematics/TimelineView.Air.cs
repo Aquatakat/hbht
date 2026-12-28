@@ -16,6 +16,7 @@ public sealed partial class TimelineView
     private const float HeadHigh = 1.6f;
 
     private readonly Button _effect = Act("+ Effect", "Put in a fire, a burst or a spell's effect at the playhead, on the ground in the middle of the view, or on whoever's chosen (J)"),
+        _shake = Act("Shake", "Have the camera shake: as if held by hand, on a ship, or as the ground does (K)"),
         _air = Act("Weather", "Have the weather or the wind come to something from the playhead on, or lightning strike there (L)"),
         _effectHere = Act("Put it there", "Have the effect that's chosen be in the middle of the view (B)"),
         _effectOn = Act("On…", "Have the effect that's chosen be on someone of the cast and go with them, or at a place (H)");
@@ -25,7 +26,7 @@ public sealed partial class TimelineView
 
     private void MakeAir()
     {
-        foreach (var (button, act) in new (Button, Action)[] { (_effect, PickEffect), (_air, () => OfferAir(_air)), (_effectHere, PutEffectHere), (_effectOn, () => OfferCast(_effectOn, isToward: false)) })
+        foreach (var (button, act) in new (Button, Action)[] { (_effect, PickEffect), (_air, () => OfferAir(_air)), (_shake, () => OfferShakes(_shake)), (_effectHere, PutEffectHere), (_effectOn, () => OfferCast(_effectOn, isToward: false)) })
         {
             button.Pressed += act;
             _cameraBar.AddChild(button);
@@ -107,7 +108,7 @@ public sealed partial class TimelineView
     private string? ShowEffectGoing(bool canChange)
     {
         var isHere = canChange && _now is { } now && Here is { Lane: CinematicLane.Effects } here && here.Shot == now.Shot && EffectHere is not null;
-        _effect.Visible = _air.Visible = canChange && _now is not null;
+        _effect.Visible = _air.Visible = _shake.Visible = canChange && _now is not null;
         _effectHere.Visible = _effectOn.Visible = isHere;
         if (!isHere)
             return null;

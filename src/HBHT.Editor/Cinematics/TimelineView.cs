@@ -360,7 +360,7 @@ public sealed partial class TimelineView : VBoxContainer
             else if (_canvas.Here is { Lane: CinematicLane.Camera } key && _canvas.Lanes.Camera is { } camera && camera.At(key.At) is { } mark)
             {
                 (text, colour) = (camera.Why(key.At, NameOf) is { } why ? ($"{why} It says: {ShotKeys.Says(mark.Key, NameOf)}.", Wrong)
-                    : ($"The camera at {CinematicTimeline.Seconds(key.At)}: {ShotKeys.Says(mark.Key, NameOf)}. {TimelineCanvas.SaysWay(mark)} 1, 2 and 3 have it come gently, steadily or by a cut · , and . nudge it · [ and ] go to the keys beside it", Dim));
+                    : ($"The camera at {CinematicTimeline.Seconds(key.At)}: {ShotKeys.Says(mark.Key, NameOf)}. {TimelineCanvas.SaysWay(mark)} 1, 2 and 3 have it ease, go at one speed or cut · , and . nudge it · [ and ] go to the keys beside it", Dim));
             }
             else if (_canvas.Here is { Lane: CinematicLane.Cast } one && _canvas.Lanes.Cast?.Of(one.Who) is { } lane)
             {

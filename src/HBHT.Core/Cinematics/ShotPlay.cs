@@ -96,7 +96,7 @@ public sealed class ShotPlay
         Sounds = new ShotSounds(this, plugins);
 
         ShotTrack Track(Func<ShotCameraKey, Func<int, Vector3>?> of) =>
-            new(keys.Select(k => (Key: k, Value: of(k))).Where(k => k.Value is not null).Select(k => new TrackKey(k.Key.Tick, k.Value!, k.Key.Cut, k.Key.Steady)), cuts);
+            new(keys.Select(k => (Key: k, Value: of(k))).Where(k => k.Value is not null).Select(k => new TrackKey(k.Key.Tick, k.Value!, k.Key.Cut, k.Key.Easing == ShotEasing.None)), cuts);
     }
 
     public ShotStage Stage { get; }

@@ -96,7 +96,7 @@ public sealed partial class ShotActor
             Hear(plugins, plugins.TryGet<DbRecord>(heard)?.Sounds, surface);
         _places = [.. member.Path.Where(k => k.Position is not null).OrderBy(k => k.Tick)];
         _ways = [.. member.Path.Where(k => k.Facing is { } f && new Vector2(f.X, f.Z).LengthSquared() > 1e-12f).OrderBy(k => k.Tick)];
-        _place = new ShotTrack(_places.Select(k => new TrackKey(k.Tick, _origin + k.Position!.Value, k.Cut, k.Steady)), Cuts());
+        _place = new ShotTrack(_places.Select(k => new TrackKey(k.Tick, _origin + k.Position!.Value, k.Cut, k.Easing == ShotEasing.None)), Cuts());
         _way = new ShotTrack(Turns(), Cuts());
         _first = Math.Min(0, member.Path.Select(k => k.Tick).Concat((member.Cues ?? []).Select(c => c.Tick)).DefaultIfEmpty(0).Min());
     }
@@ -221,7 +221,7 @@ public sealed partial class ShotActor
             if (last is { } from)
                 angle = from + Wrap(angle - from);
             last = angle;
-            yield return new TrackKey(key.Tick, new Vector3(angle, 0, 0), key.Cut, key.Steady);
+            yield return new TrackKey(key.Tick, new Vector3(angle, 0, 0), key.Cut, key.Easing == ShotEasing.None);
         }
     }
 

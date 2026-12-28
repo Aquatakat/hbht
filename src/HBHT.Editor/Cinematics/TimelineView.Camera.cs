@@ -469,7 +469,7 @@ public sealed partial class TimelineView
             AddMoveLines(key.Shot, add);
         if (key.IsMove || _canvas.Lanes.Camera?.At(key.At) is not { } mark)
             return;
-        foreach (var (way, says, press) in new[] { (ShotKeyWay.Eased, "Come to it gently", Key.Key1), (ShotKeyWay.Steady, "Come to it at a steady speed", Key.Key2), (ShotKeyWay.Cut, "Cut to it", Key.Key3) })
+        foreach (var (way, says, press) in new[] { (ShotKeyWay.Eased, "Ease to it", Key.Key1), (ShotKeyWay.Even, "Come to it with no easing", Key.Key2), (ShotKeyWay.Cut, "Cut to it", Key.Key3) })
         {
             add(says, () => SetWay(way), press, 0);
             menu.SetItemAsRadioCheckable(menu.ItemCount - 1, true);
@@ -517,7 +517,7 @@ public sealed partial class TimelineView
                 GoToKey(1);
                 return true;
             case Key.Key1 or Key.Key2 or Key.Key3 when !key.Echo:
-                SetWay(key.Keycode switch { Key.Key1 => ShotKeyWay.Eased, Key.Key2 => ShotKeyWay.Steady, _ => ShotKeyWay.Cut });
+                SetWay(key.Keycode switch { Key.Key1 => ShotKeyWay.Eased, Key.Key2 => ShotKeyWay.Even, _ => ShotKeyWay.Cut });
                 return true;
             // From the views back to the lanes, once they've nothing of their own to let go of.
             case Key.Escape when _pane.HasKeys && !_isPlaying:

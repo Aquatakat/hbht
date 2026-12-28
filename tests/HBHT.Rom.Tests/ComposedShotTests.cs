@@ -48,7 +48,7 @@ public sealed class ComposedShotTests(Na10Import fixture) : IDisposable
               { "key": "bat", "entity": "aidyn:entity/0x0200", "flies": true, "scale": 0.3, "path": [ { "tick": 0, "position": [2, 2, 2] }, { "tick": 150, "position": [6, 2.5, 3] }, { "tick": 290, "position": [3, 2, 7] } ] },
               { "key": "set", "model": "aidyn:scene/0x2218", "path": [ { "tick": 0, "position": [0, -20, 0] } ], "cues": [ { "tick": 10, "animation": "aidyn:animation/0x2219" } ] } ],
             "camera": { "path": [ { "tick": 0, "position": [2, 2, 2], "aimAt": "walker" }, { "tick": 120, "position": [2, 1.7, 5.6], "aimAt": "walker", "roll": 5 },
-              { "tick": 200, "position": [6, 1.6, 4], "aim": [5, 1, 6], "fov": 30, "cut": true }, { "tick": 280, "aimAt": "bat", "steady": true } ] } },
+              { "tick": 200, "position": [6, 1.6, 4], "aim": [5, 1, 6], "fov": 30, "cut": true }, { "tick": 280, "aimAt": "bat", "easing": "None" } ] } },
           { "id": "reel:shot/deck", "place": { "chunk": "aidyn:chunk/6/E01" },
             "cast": [
               { "key": "leader", "entity": "hbht:who/leader", "path": [ { "tick": 0, "position": [21.8, 4.7, 52] } ] },

@@ -41,7 +41,8 @@ public sealed partial class TimelineView
             () => _tab.Say($"{(ShakeHere is { } put ? SaysShake(put) : "")} Ctrl+Z takes it back."));
     }
 
-    private void OfferShakes()
+    /// <summary>Lists the kinds of shake, under a button or at the playhead.</summary>
+    private void OfferShakes(Button? under = null)
     {
         if (!CanChange())
             return;
@@ -49,7 +50,7 @@ public sealed partial class TimelineView
         foreach (var kind in ShotShaking.Kinds)
             menu.AddItem(SaysKind(kind));
         menu.IdPressed += i => AddShake(ShotShaking.Kinds[(int)i]);
-        PopUp(menu, _canvas.GetScreenPosition() + new Vector2(Math.Max(0, _canvas.Lanes.X(_tick)), _canvas.Lanes.TopOf(CinematicLane.Shakes) + CinematicLanes.ShakesHigh));
+        PopUp(menu, under is not null ? under.GetScreenPosition() + new Vector2(0, under.Size.Y) : _canvas.GetScreenPosition() + new Vector2(Math.Max(0, _canvas.Lanes.X(_tick)), _canvas.Lanes.TopOf(CinematicLane.Shakes) + CinematicLanes.ShakesHigh));
     }
 
     private static string SaysKind(ShotShakeKind kind) => $"{kind.Name}, {(kind.IsThroughout ? "all through the shot" : "for a moment")}";

@@ -111,7 +111,7 @@ public sealed partial class ShotEdits(ModSession session, RecordId shot, ShotUse
     public static void Set(JsonObject record, ShotKeyPlan plan)
     {
         var path = Path(record);
-        var key = plan.Was is { } was ? Key(path, was) : plan.Steady ? new JsonObject { ["tick"] = plan.Tick, ["steady"] = true } : new JsonObject { ["tick"] = plan.Tick };
+        var key = plan.Was is { } was ? Key(path, was) : plan.Steady ? new JsonObject { ["tick"] = plan.Tick, ["easing"] = nameof(ShotEasing.None) } : new JsonObject { ["tick"] = plan.Tick };
         path.Remove(key);
         key["tick"] = plan.Tick;
         if (plan.Position is { } at)
@@ -164,15 +164,17 @@ public sealed partial class ShotEdits(ModSession session, RecordId shot, ShotUse
     /// <summary>Has the camera come to a key another way.</summary>
     public void SetWay(int tick, ShotKeyWay way)
     {
-        if (Read(Json)?.Camera.Path.FirstOrDefault(k => k.Tick == tick) is { } key && ShotKeys.WayOf(key) == way && !(key.Cut && key.Steady))
+        if (Read(Json)?.Camera.Path.FirstOrDefault(k => k.Tick == tick) is { } key && ShotKeys.WayOf(key) == way && !(key.Cut && key.Easing == ShotEasing.None))
             return;
-        Edit($"{way switch { ShotKeyWay.Cut => "Cut", ShotKeyWay.Steady => "Go steadily", _ => "Go gently" }} to the camera's key at {At(tick)} of {Name}", r =>
+        Edit($"{way switch { ShotKeyWay.Cut => "Cut", ShotKeyWay.Even => "Go without easing", _ => "Ease" }} to the camera's key at {At(tick)} of {Name}", r =>
         {
             var its = Key(Path(r), tick);
             its.Remove("cut");
-            its.Remove("steady");
-            if (way != ShotKeyWay.Eased)
-                its[way == ShotKeyWay.Cut ? "cut" : "steady"] = true;
+            its.Remove("easing");
+            if (way == ShotKeyWay.Cut)
+                its["cut"] = true;
+            else if (way == ShotKeyWay.Even)
+                its["easing"] = nameof(ShotEasing.None);
         });
     }
 

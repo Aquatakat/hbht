@@ -179,8 +179,18 @@ public sealed record ShotMember(
 /// The way they face, across the ground, as a reference point's. Someone on foot faces the way they walk, turns to this once they're there, and turns from one to the next while they stand.
 /// </param>
 /// <param name="Cut">They're there at once on this tick, and were where they were until then, as for a cut of the camera's.</param>
-/// <param name="Steady">What flies, or is a thing, comes to this from the key before at a steady speed and in a straight line.</param>
-public sealed record ShotPathKey(int Tick, Vector3? Position = null, Vector3? Facing = null, bool Cut = false, bool Steady = false);
+/// <param name="Easing">How what flies, or is a thing, comes to this from the key before.</param>
+public sealed record ShotPathKey(int Tick, Vector3? Position = null, Vector3? Facing = null, bool Cut = false, ShotEasing Easing = ShotEasing.Smooth);
+
+/// <summary>How something in a shot comes to a key from the one before.</summary>
+public enum ShotEasing
+{
+    /// <summary>Setting off and coming to rest gently, and curving through the keys between.</summary>
+    Smooth,
+
+    /// <summary>In a straight line at one speed.</summary>
+    None,
+}
 
 /// <summary>An animation that someone plays, over their standing or walking.</summary>
 /// <param name="Tick">The tick it starts.</param>
@@ -261,7 +271,7 @@ public sealed record ShotShake(int Tick, int Length, float Strength, float? Spee
 /// <param name="Fov">How much it sees from top to bottom, in degrees. Where no key says, it's 45, as everywhere in the game.</param>
 /// <param name="Roll">How far it's leant over to its right, in degrees.</param>
 /// <param name="Cut">It's there at once on this tick, and stays as it was until then.</param>
-/// <param name="Steady">It comes to this from the key before at a steady speed, in a straight line.</param>
+/// <param name="Easing">How it comes to this from the key before.</param>
 public sealed record ShotCameraKey(
     int Tick,
     Vector3? Position = null,
@@ -270,4 +280,4 @@ public sealed record ShotCameraKey(
     float? Fov = null,
     float? Roll = null,
     bool Cut = false,
-    bool Steady = false);
+    ShotEasing Easing = ShotEasing.Smooth);

@@ -213,15 +213,17 @@ public sealed partial class ShotEdits
     /// <summary>Has someone come to a mark another way. On foot they only walk or are there at once.</summary>
     public void SetWay(string who, int tick, ShotKeyWay way)
     {
-        if (MemberOf(who)?.Path.FirstOrDefault(k => k.Tick == tick) is not { } key || key.Cut == (way == ShotKeyWay.Cut) && key.Steady == (way == ShotKeyWay.Steady))
+        if (MemberOf(who)?.Path.FirstOrDefault(k => k.Tick == tick) is not { } key || key.Cut == (way == ShotKeyWay.Cut) && (key.Easing == ShotEasing.None) == (way == ShotKeyWay.Even))
             return;
-        Edit($"{way switch { ShotKeyWay.Cut => "Cut", ShotKeyWay.Steady => "Go steadily", _ => "Go" }} to {Called(who)}'s mark at {At(tick)} of {Name}", r =>
+        Edit($"{way switch { ShotKeyWay.Cut => "Cut", ShotKeyWay.Even => "Go without easing", _ => "Go" }} to {Called(who)}'s mark at {At(tick)} of {Name}", r =>
         {
             var its = Key(List(r, who, ShotCastPart.Mark), tick);
             its.Remove("cut");
-            its.Remove("steady");
-            if (way != ShotKeyWay.Eased)
-                its[way == ShotKeyWay.Cut ? "cut" : "steady"] = true;
+            its.Remove("easing");
+            if (way == ShotKeyWay.Cut)
+                its["cut"] = true;
+            else if (way == ShotKeyWay.Even)
+                its["easing"] = nameof(ShotEasing.None);
         });
     }
 

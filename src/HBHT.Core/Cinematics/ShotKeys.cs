@@ -11,8 +11,8 @@ public enum ShotKeyWay
     /// <summary>Gently, setting off and coming to rest.</summary>
     Eased,
 
-    /// <summary>In a straight line at a steady speed.</summary>
-    Steady,
+    /// <summary>In a straight line at one speed, with no easing.</summary>
+    Even,
 
     /// <summary>At once.</summary>
     Cut,
@@ -139,7 +139,7 @@ public sealed class ShotKeys
         return Math.Sign(to - tick) == Math.Sign(by) || tick > last || tick < 1 ? to : tick;
     }
 
-    public static ShotKeyWay WayOf(ShotCameraKey key) => key.Cut ? ShotKeyWay.Cut : key.Steady ? ShotKeyWay.Steady : ShotKeyWay.Eased;
+    public static ShotKeyWay WayOf(ShotCameraKey key) => key.Cut ? ShotKeyWay.Cut : key.Easing == ShotEasing.None ? ShotKeyWay.Even : ShotKeyWay.Eased;
 
     /// <summary>What a key says, in words: "place, aimed at Oriana, lens 30°".</summary>
     /// <param name="nameOf">What one of the cast is called, by their key.</param>

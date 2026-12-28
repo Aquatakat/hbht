@@ -32,7 +32,7 @@ public sealed record ShotKeyPlan(int Tick, int? Was, Vector3? Position, Vector3?
     public ShotCamera Of(ShotCamera camera)
     {
         var keys = camera.Path.ToList();
-        var key = Was is { } was ? keys.First(k => k.Tick == was) : new ShotCameraKey(Tick, Steady: Steady);
+        var key = Was is { } was ? keys.First(k => k.Tick == was) : new ShotCameraKey(Tick, Easing: Steady ? ShotEasing.None : ShotEasing.Smooth);
         keys.Remove(key);
         keys.Add(key with
         {
@@ -141,7 +141,7 @@ public static class ShotSight
         return aims.LastOrDefault(k => k.Tick <= tick) ?? aims.FirstOrDefault();
     }
 
-    private static bool IsSteadyAt(ShotPlay play, int tick) => play.Followed.Any(k => k.Tick < tick) && play.Followed.FirstOrDefault(k => k.Tick > tick) is { Steady: true, Cut: false };
+    private static bool IsSteadyAt(ShotPlay play, int tick) => play.Followed.Any(k => k.Tick < tick) && play.Followed.FirstOrDefault(k => k.Tick > tick) is { Easing: ShotEasing.None, Cut: false };
 
     /// <summary>A place as a record has it, to a tenth of a millimetre of a man's height or so.</summary>
     internal static Vector3 Round(Vector3 at) => new(Round(at.X), Round(at.Y), Round(at.Z));

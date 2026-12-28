@@ -343,7 +343,7 @@ The lanes have one more for the camera once any of the cinematic's shots is comp
 
 #### A camera's shakes
 
-[Shakes](cinematics.md#a-camera-that-shakes) have a lane under the camera's, as they lie over its keys and may be as long as the shot. A bar is as thick in its middle as the shake is on each tick, and says its strength. K, or a right-click on the lanes, puts one in of three kinds (`ShotShaking.Kinds`): held by hand and on a ship, which are there all through the shot, and the ground shaking, a second and a half from the playhead. Dragged, it's at another time, and by an end longer or shorter; Up and Down have it be stronger or weaker by about a seventh, 1, 2 and 3 of another kind, and Ctrl+D copies it to the playhead. How quick it is is a field. Its edits are `ShotEdits.Shakes.cs`'s, and the page's part `TimelineView.Shakes.cs`.
+[Shakes](cinematics.md#a-camera-that-shakes) have a lane under the camera's, as they lie over its keys and may be as long as the shot. A bar is as thick in its middle as the shake is on each tick, and says its strength. **Shake**, K or a right-click on the lanes puts one in of three kinds (`ShotShaking.Kinds`): held by hand and on a ship, which are there all through the shot, and the ground shaking, a second and a half from the playhead. Dragged, it's at another time, and by an end longer or shorter; Up and Down have it be stronger or weaker by about a seventh, 1, 2 and 3 of another kind, and Ctrl+D copies it to the playhead. How quick it is is a field. Its edits are `ShotEdits.Shakes.cs`'s, and the page's part `TimelineView.Shakes.cs`.
 
 The view from outside shows the camera without them.
 
@@ -378,7 +378,7 @@ The picture can be let go of and flown (`ShotFlight`), with the shot's own camer
 
 - **It's aimed at** whoever is in the middle of the view, by the rule cut-scene staging has (`StageShot.InMiddle`), or else at the spot. The list beside the button, or G, has it always be the spot, or one of the cast; Shift+F4 is the spot this once. Aiming at someone turns the camera a little to have their eyes in the middle, so where that isn't the view as it is, the edges of what will be seen are drawn over it.
 - **A key says only what changes,** so that lens or lean set by other keys goes on through it. What it leaves out is as the keys about it have it, and the plan is checked against the shot's own rule (`ShotPlay.ViewAt`): the tick then shows the view to within a thousandth.
-- **A new key in a steady stretch is steady,** as the stretch would change its pace otherwise.
+- **A new key in a stretch with no easing has none,** as the stretch would change its pace otherwise.
 
 #### The shot from outside
 

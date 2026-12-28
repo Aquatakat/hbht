@@ -148,7 +148,7 @@ public sealed class ShotMoveTests : IDisposable
         Assert.Equal(5, bare.BackToKeys());
         Assert.Equal([1, 26, 51, 76, 101], Camera(s, Bare).Path.Select(k => k.Tick).Order());
         var key = Camera(s, Bare).Path.Single(k => k.Tick == 51);
-        Assert.Equal((new Vector3(0, 2, -5), 55f, true), (key.Position!.Value, key.Fov, key.Steady));
+        Assert.Equal((new Vector3(0, 2, -5), 55f, true), (key.Position!.Value, key.Fov, key.Easing == ShotEasing.None));
         Assert.Equal(0.05f * 180 / MathF.PI, MathF.Abs(key.Roll ?? 0), 0.02f);
         s.Undo();
         Assert.Equal((Crane, 1), (Camera(s, Bare).Move, Camera(s, Bare).Path.Count));

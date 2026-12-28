@@ -69,7 +69,7 @@ public sealed class ShotCameraTests(Na10Import fixture)
             if (tick == 60)
                 new ShotEdits(s, shot).SetWay(60, ShotKeyWay.Cut);
             if (tick == 121)
-                new ShotEdits(s, shot).SetWay(121, ShotKeyWay.Steady);
+                new ShotEdits(s, shot).SetWay(121, ShotKeyWay.Even);
         }
         Assert.Equal([1, 60, 119, 120, 121, 200, 297], s.Plugins.Get<ShotRecord>(shot).Camera.Path.Select(k => k.Tick));
         Assert.True(s.Plugins.Get<ShotRecord>(shot).Camera.Path.First(k => k.Tick == 60).Cut);

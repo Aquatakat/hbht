@@ -362,7 +362,7 @@ In the file it's this:
 - **Stepping back,** staggering or being shoved is an animation of your own: walking, they always face the way they go. One that ends somewhere else than it began takes them there, and they go on from there ([how](#a-step-back)). `"carries": "Always"` on a cue takes them along with one that comes back again, such as a blow that sends them reeling, and `"Never"` plays any on the spot.
 - **`holds`** puts an item in their hand: `[ { "tick": 60, "item": "aidyn:item/0x0710" } ]`, and with no `item` puts it away.
 - **The camera shakes** by `shakes`, beside its `path`: `"shakes": [ { "tick": 60, "length": 90, "strength": 2.5, "speed": 4 } ]` is the ground shaking for a second and a half. `strength` is how far it turns the view, in degrees, and `speed` how many times it swings in a second. A ship in a storm is about 4 and 0.2, and a camera held by hand 0.6 and 0.4. It comes in and dies away by itself. In the editor K puts one in, Up and Down make it stronger or weaker, and its bar is dragged.
-- **The camera** moves gently from key to key. `steady` has it come to one at one speed, `cut` has it there at once, and `roll` leans it. One aimed at someone who isn't in the party is passed over.
+- **The camera** eases from key to key. `"easing": "None"` has it come to one in a straight line at one speed, `cut` has it there at once, and `roll` leans it. One aimed at someone who isn't in the party is passed over.
   A move with more in it than keys give can be [made in Blender](#a-camera-moved-in-blender).
 - **A tick before 0** is before the shot starts, for someone who's walking already in its first picture.
 

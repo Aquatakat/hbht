@@ -409,7 +409,7 @@ public sealed partial class TimelineCanvas : Control
     }
 
     /// <summary>How the camera comes to a key, in words.</summary>
-    public static string SaysWay(ShotKeyMark mark) => mark.IsFirst ? "It's there from the start." : mark.Way switch { ShotKeyWay.Cut => "It cuts to it.", ShotKeyWay.Steady => "It comes to it at a steady speed.", _ => "It comes to it gently." };
+    public static string SaysWay(ShotKeyMark mark) => mark.IsFirst ? "It's there from the start." : mark.Way switch { ShotKeyWay.Cut => "It cuts to it.", ShotKeyWay.Even => "It comes to it at one speed, with no easing.", _ => "It eases to it." };
 
     /// <summary>What a fade does, by its colour.</summary>
     public static string NameOf(CinematicFadeColor color) => color switch
@@ -520,7 +520,7 @@ public sealed partial class TimelineCanvas : Control
         {
             var (a, b) = (before is null ? 0 : At(before.Tick), At(mark.Tick));
             var colour = mark.Tick > camera.Last ? Wrong with { A = 0.6f } : Camera;
-            if (before is not null && mark.Way == ShotKeyWay.Steady)
+            if (before is not null && mark.Way == ShotKeyWay.Even)
                 DrawLine(new Vector2(a, y), new Vector2(b, y), colour, 2);
             else if (before is not null && mark.Way == ShotKeyWay.Eased)
             {
@@ -892,7 +892,7 @@ public sealed partial class TimelineCanvas : Control
                 DrawArc(at, r - 1.5f, 0, Mathf.Tau, 16, colour, 2, true);
                 continue;
             }
-            var shape = mark.Key.Cut ? ShotKeyWay.Cut : mark.Key.Steady && !lane.OnFoot ? ShotKeyWay.Steady : ShotKeyWay.Eased;
+            var shape = mark.Key.Cut ? ShotKeyWay.Cut : mark.Key.Easing == ShotEasing.None && !lane.OnFoot ? ShotKeyWay.Even : ShotKeyWay.Eased;
             DrawColoredPolygon(KeyShape(at, shape, r + (isHere ? 3 : 1.5f)), isHere ? Colors.White : Back);
             DrawColoredPolygon(KeyShape(at, shape, r), colour);
         }
@@ -911,7 +911,7 @@ public sealed partial class TimelineCanvas : Control
     internal static Vector2[] KeyShape(Vector2 at, ShotKeyWay way, float r) => way switch
     {
         ShotKeyWay.Cut => [at + new Vector2(-r, -r) * 0.85f, at + new Vector2(r, -r) * 0.85f, at + new Vector2(r, r) * 0.85f, at + new Vector2(-r, r) * 0.85f],
-        ShotKeyWay.Steady => [at + new Vector2(-r, -r), at + new Vector2(r, 0), at + new Vector2(-r, r)],
+        ShotKeyWay.Even => [at + new Vector2(-r, -r), at + new Vector2(r, 0), at + new Vector2(-r, r)],
         _ => [at + new Vector2(0, -r * 1.15f), at + new Vector2(r * 1.15f, 0), at + new Vector2(0, r * 1.15f), at + new Vector2(-r * 1.15f, 0)],
     };
 

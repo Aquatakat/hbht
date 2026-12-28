@@ -680,7 +680,7 @@ public sealed partial class TimelineView
         EditCast(e =>
         {
             if (here.Part == ShotCastPart.Mark)
-                e.SetWay(who, here.At, way switch { 0 => ShotKeyWay.Eased, 1 => ShotKeyWay.Steady, _ => ShotKeyWay.Cut });
+                e.SetWay(who, here.At, way switch { 0 => ShotKeyWay.Eased, 1 => ShotKeyWay.Even, _ => ShotKeyWay.Cut });
             else
                 e.SetMode(who, here.At, way switch { 0 => ShotCueMode.Once, 1 => ShotCueMode.Repeated, _ => ShotCueMode.Held });
             return here;
@@ -740,7 +740,7 @@ public sealed partial class TimelineView
             if (lane.OnFoot)
                 Ways(("Go there on foot", Key.Key1, !mark.Key.Cut), ("Be there at once", Key.Key3, mark.Key.Cut));
             else
-                Ways(("Come to it gently", Key.Key1, !mark.Key.Cut && !mark.Key.Steady), ("Come to it at a steady speed", Key.Key2, mark.Key.Steady), ("Be there at once", Key.Key3, mark.Key.Cut));
+                Ways(("Ease to it", Key.Key1, !mark.Key.Cut && mark.Key.Easing == ShotEasing.Smooth), ("Come to it with no easing", Key.Key2, mark.Key.Easing == ShotEasing.None), ("Be there at once", Key.Key3, mark.Key.Cut));
             if (mark.Walk is { Walk: > 0 } walked)
                 add($"At {name}'s own walk, {CinematicTimeline.Seconds(walked.TicksAt(walked.Walk))}", () => SetPace(isRun: false), Key.Key4, 0);
             if (mark.Walk is { HasRun: true } run)
