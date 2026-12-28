@@ -192,4 +192,22 @@ public sealed class Emitter(int slot)
     public CollisionSphere? Sphere;
 
     public bool InUse => Flags.HasFlag(EmitterFlags.InUse);
+
+    /// <summary>An emitter as it stood, for <see cref="ParticleHead.Recall"/>.</summary>
+    internal readonly record struct Memory(EmitterFlags Flags, (int Life, int Delay, int Interval, int Counter, int SpawnTicks, int SpawnClock) Times, RecordId? Texture, float Floor, short Head,
+        (EmitterCallback? Update, EmitterCallback? Spawn, ParticleCallback? Step) Does, ParticleEmitter? Record, IParticleAnchor? Anchor, (Vector3 At, Vector3 Target, Vector3 Way) Place, CollisionSphere? Sphere);
+
+    internal Memory Remember() => new(Flags, (Life, Delay, Interval, Counter, SpawnTicks, SpawnClock), Texture, Floor, Head, (Update, Spawn, Step), Record, Anchor, (Position, TargetPosition, Direction), Copy(Sphere));
+
+    internal void Recall(in Memory was)
+    {
+        (Flags, Texture, Floor, Head, Record, Anchor) = (was.Flags, was.Texture, was.Floor, was.Head, was.Record, was.Anchor);
+        (Life, Delay, Interval, Counter, SpawnTicks, SpawnClock) = was.Times;
+        (Update, Spawn, Step) = was.Does;
+        (Position, TargetPosition, Direction) = was.Place;
+        Sphere = Copy(was.Sphere);
+    }
+
+    private static CollisionSphere? Copy(CollisionSphere? s) => s is null ? null
+        : new CollisionSphere { Radius = s.Radius, Position = s.Position, Velocity = s.Velocity, Gravity = s.Gravity, Keep = s.Keep, IgnoresSeeThrough = s.IgnoresSeeThrough, Touching = s.Touching, ContactNormal = s.ContactNormal, Surface = s.Surface };
 }

@@ -30,6 +30,9 @@ public sealed class ActorMotion : IActorMotion
     /// <summary>The state and clock the views last posed its scene at: the last a moving animation played, as a still one leaves it be.</summary>
     private (int State, int Clock)? _posed;
 
+    /// <summary>What the views are to pose its scene at for it to be as it stands, whatever they last posed it at, or null where nothing has moved it yet.</summary>
+    internal (int State, int Clock)? Pose => _posed;
+
     /// <param name="rolls">The stream its branches roll on (<see cref="ActorStateMachine"/>).</param>
     /// <param name="skeleton">Its scene's transforms, which its locators are posed by (<see cref="Locator"/>); none for no locators.</param>
     public ActorMotion(ActorRecord actor, ActorClips clips, IRandom rolls, SceneSkeleton? skeleton = null)
@@ -226,6 +229,10 @@ public sealed class ActorMotion : IActorMotion
             return _skeleton.Locator(locator, null, 0);
         return _skeleton.Locator(locator, _actor.StateAt(state)!.Animation, clock - 1, _heldRoot, _clips.Pivot);
     }
+
+    /// <summary>Where a locator is with the scene posed at a state and its clock that were kept (<see cref="Pose"/>), or at rest for a state under 0.</summary>
+    internal Matrix4x4? LocatorAt(int locator, int state, int clock) =>
+        state < 0 ? _skeleton?.Locator(locator, null, 0) : _skeleton?.Locator(locator, _actor.StateAt(state)!.Animation, clock - 1, _heldRoot, _clips.Pivot);
 
     /// <summary>Where a hand is that isn't one of its scene's locators (<see cref="SceneHands"/>), as <see cref="Locator"/> has one that is.</summary>
     public Matrix4x4? At(HandPlace hand)

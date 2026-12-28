@@ -67,11 +67,15 @@ public sealed class TextureScrolls
 
     internal sealed class Texture(TextureScroll scroll, int loads)
     {
+        private readonly byte _move = scroll.Move;
         private int _shown;
 
-        public TextureScroll Scroll { get; } = scroll;
+        public TextureScroll Scroll { get; private set; } = scroll;
         public int Loads { get; } = loads;
         public List<ShaderMaterial> Materials { get; } = [];
+
+        /// <summary>Back to how it was loaded.</summary>
+        public void Reset() => Scroll = new TextureScroll(Scroll.Width, _move);
 
         public void Update()
         {
@@ -91,14 +95,23 @@ public sealed class ScrollingScene
 
     internal ScrollingScene(TextureScrolls.Texture[] textures) => _textures = textures;
 
+    private int _draws;
+
     /// <summary>One draw of the scene, which loads its scrolling textures and so moves them on.</summary>
-    public void Draw()
+    public void Draw() => DrawTo(_draws + 1);
+
+    /// <summary>As it is once it has been drawn so many times, whichever it was at.</summary>
+    public void DrawTo(int draws)
     {
+        var isBack = draws < _draws;
         foreach (var texture in _textures)
         {
-            for (var i = 0; i < texture.Loads; i++)
+            if (isBack)
+                texture.Reset();
+            for (var i = (draws - (isBack ? 0 : _draws)) * texture.Loads; i > 0; i--)
                 texture.Scroll.Load();
             texture.Update();
         }
+        _draws = draws;
     }
 }

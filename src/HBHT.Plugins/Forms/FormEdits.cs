@@ -33,7 +33,7 @@ public static class FormEdits
                 continue;
             var normal = property.AssociatedParameter is { HasDefaultValue: true, DefaultValue: { } value } && JsonSerializer.SerializeToNode(value, value.GetType(), PluginJson.Options) is { } json
                 && !RecordJson.LeavesOut(t, property.Name, json) && json.ToJsonString() != "\"\"" ? json : null;
-            facts[property.Name] = new Fact(FieldWords.Label(property.Name), FieldType.Of(schema), FieldWords.Plain(RecordSchema.Description(t, property.Name)), property.IsRequired, property.IsSetNullable, normal);
+            facts[property.Name] = new Fact(FieldWords.Label(t, property.Name), FieldType.Of(schema), FieldWords.Plain(RecordSchema.Description(t, property.Name)), property.IsRequired, property.IsSetNullable, normal);
         }
         return facts;
     });

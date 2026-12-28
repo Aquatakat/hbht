@@ -40,7 +40,7 @@ public sealed class ReferenceImportTests(Na10Import fixture)
         var clips = new Dictionary<RecordId, ActorClips>();
         ActorClips Of(RecordId scene) => clips.TryGetValue(scene, out var c) ? c : clips[scene] = ActorClips.For(set, scene, 0)!;
         var named = set.All<ActorRecord>().SelectMany(a => a.States.Select(s => (a.Scene, s.Animation)))
-            .Concat(set.All<CinematicRecord>().SelectMany(c => c.Shots.Select(s => (s.Scene, s.Animation))))
+            .Concat(set.All<CinematicRecord>().SelectMany(c => c.Shots.Select(s => (Scene: s.Scene!.Value, Animation: s.Animation!.Value))))
             .Concat(set.Singleton<TitleRecord>().Flycams.Select(f => (f.Scene, f.Animation)))
             .ToList();
         Assert.True(named.Count > 1_950, $"{named.Count} clips");

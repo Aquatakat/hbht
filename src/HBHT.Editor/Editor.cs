@@ -133,6 +133,21 @@ public partial class Editor : Control
                 await new StageHand(script, _main).DoAsync(steps);
             }
         }
+        if (_main.Page<TimelinePage>()?.View is { } timeline)
+        {
+            if (args.TryGetValue("tick", out var tick))
+                timeline.GoToTick(int.Parse(tick, CultureInfo.InvariantCulture));
+            if (args.TryGetValue("hand", out var moved))
+            {
+                await _main.SettledAsync();
+                await new TimelineHand(timeline, _main).DoAsync(moved);
+            }
+        }
+        if (_main.Page<SoundPage>() is { } sound && args.TryGetValue("hand", out var heard))
+        {
+            await _main.SettledAsync();
+            await new SoundHand(sound, _main).DoAsync(heard);
+        }
         // Played on its stage from the line that's chosen, with A pressed so many times, a second or so apart.
         if (args.TryGetValue("play-line", out var plays) && _main.Page<GraphPage>()?.Script is { Stage.IsStaged: true } played)
         {

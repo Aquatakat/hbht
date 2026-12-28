@@ -37,13 +37,18 @@ public sealed class ModKeysTests(Na10Import fixture) : IDisposable
         _ => Base.IdsOf(type).First(),
     };
 
+    private const string Shot = """
+        { "id": "", "place": { "chunk": "aidyn:chunk/0/I08" }, "cast": [], "camera": { "path": [ { "tick": 0, "position": [14, -18, 74], "aim": [17, -20, 77] } ] } }
+        """;
+
     /// <summary>A mod with a copy of a base record of every type, each under the mod's key.</summary>
     private PluginSet LoadEveryType()
     {
         var records = new JsonArray();
         foreach (var type in Types)
         {
-            var copy = Base.GetJson(Source(type.Name))!.DeepClone().AsObject();
+            // The base game has no composed shots.
+            var copy = type.Name == RecordTypes.Shot ? JsonNode.Parse(Shot)!.AsObject() : Base.GetJson(Source(type.Name))!.DeepClone().AsObject();
             copy["id"] = Key(type.Name).ToString();
             // A chunk holds a cell no other chunk does.
             if (type.Name == RecordTypes.Chunk)
@@ -53,7 +58,13 @@ public sealed class ModKeysTests(Na10Import fixture) : IDisposable
                 copy["shopkeeper"] = Key(RecordTypes.Entity).ToString();
             records.Add(copy);
         }
-        return PluginSet.Load([fixture.Data.Dir, _temp.Add(Mod, ["aidyn"], ("every.json", records.ToJsonString()))]);
+        var mod = _temp.Add(Mod, ["aidyn"], ("every.json", records.ToJsonString()));
+        // A sequence's notes are in a file of its own, which a copy needs as well.
+        var sequence = Key(RecordTypes.Sequence);
+        var notes = Path.Combine(mod, "assets", sequence.Namespace, sequence.Type, $"{sequence.Key}.dcm");
+        Directory.CreateDirectory(Path.GetDirectoryName(notes)!);
+        File.Copy(Base.FindAsset(Source(RecordTypes.Sequence), "dcm")!, notes);
+        return PluginSet.Load([fixture.Data.Dir, mod]);
     }
 
     [Fact]

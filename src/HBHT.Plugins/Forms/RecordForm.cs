@@ -409,7 +409,7 @@ public sealed class RecordForm
         {
             var holder = FormEdits.TypeOf(Json, Type, at.Parent!);
             if (holder?.Kind != FieldKind.List)
-                labels.Insert(0, holder?.Kind == FieldKind.Map ? Words.Key(at.Name, holder.Key!) : labels.Count == 0 ? FieldWords.Label(at.Name) : FieldWords.Label(at.Name) + ",");
+                labels.Insert(0, holder?.Kind == FieldKind.Map ? Words.Key(at.Name, holder.Key!) : FieldWords.Label(holder?.Type, at.Name) + (labels.Count == 0 ? "" : ","));
         }
         return labels.Count == 2 ? $"{labels[0]} {labels[1].ToLowerInvariant()}" : labels.FirstOrDefault() ?? "";
     }
@@ -583,6 +583,8 @@ public sealed class RecordForm
             else
             {
                 element.In(r)![name.Name] = value.DeepClone();
+                if (Type.Type == typeof(ShotRecord) && element.Parent!.Text == "cast")
+                    ShotNames.Follow(r, element.Name, key);
             }
             if (IsObject(element))
             {

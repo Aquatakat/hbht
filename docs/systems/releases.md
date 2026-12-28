@@ -15,10 +15,10 @@ On Windows and Linux everything is in one folder, as Godot's .NET export lays it
 ```
 hbht(.exe)   hbht.pck   data_HBHT_<platform>_x86_64/
 hbht-editor(.exe)   hbht-cli(.exe)
-LICENSE   README.md   portable.txt (the portable zip only)
+LICENSE   README.md   THIRD-PARTY-NOTICES.txt   portable.txt (the portable zip only)
 ```
 
-`<platform>` is `windows` or `linuxbsd`. The executable finds the PCK with its own name, and its .NET assemblies and runtime in the data folder named after its assembly, `HBHT`. The Windows zip has the files at its root (Explorer's Extract All makes the folder); the Linux tarball has them in a folder `HBHT-beta-N/`. `hbht-editor` finds `hbht`, and the program `portable.txt`, by these names, so they don't change.
+`THIRD-PARTY-NOTICES.txt` has the licences of the libraries that HBHT is made with, which ask to be passed on with it: add one there as it's added to a project that ships. `<platform>` is `windows` or `linuxbsd`. The executable finds the PCK with its own name, and its .NET assemblies and runtime in the data folder named after its assembly, `HBHT`. The Windows zip has the files at its root (Explorer's Extract All makes the folder); the Linux tarball has them in a folder `HBHT-beta-N/`. `hbht-editor` finds `hbht`, and the program `portable.txt`, by these names, so they don't change.
 
 ## One program
 

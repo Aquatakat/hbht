@@ -19,6 +19,9 @@
       change what a mod's Lua means. The plugins compile a plugin's Lua as they validate it, so a mistake in one stops the load with its name.
     -->
     <PackageReference Include="LuaCSharp" Version="[0.5.8]" />
+    <!-- Reads the OGG Vorbis files of mods' sounds and music (docs/systems/audio.md#a-mods-own-sounds): pure IL, MIT.
+         Pinned exactly: a loop's join hangs on how it seeks. It's a fork of NVorbis, whose own releases go to the wrong place, or never come back, for some of the places they're sent to. -->
+    <PackageReference Include="VorbisPizza" Version="[1.4.2]" />
   </ItemGroup>
 
 </Project>

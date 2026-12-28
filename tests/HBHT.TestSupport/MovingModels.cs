@@ -19,6 +19,12 @@ public static class MovingModels
         return bytes.ToArray();
     }
 
+    /// <summary>
+    /// What Blender 5.3 had the camera of <c>Models/make_camera.py</c> be on every tick, from its first: where it is, the way it looks and the way that's up to it, in glTF's axes from the shot's empty, and the angle it sees
+    /// from top to bottom. It exported it as <c>camera</c>, 24 frames a second with everything in one animation, and <c>camera_apart</c>, with one for each object and one for the lens.
+    /// </summary>
+    public static float[][] CameraWas() => System.Text.Json.JsonSerializer.Deserialize<float[][]>(Exported("camera.json"))!;
+
     /// <summary>A post of two bones by code, for what a small file shows best and what Blender doesn't write: 1.8 tall, a square foot across, its foot's four corners the lower bone's and its top's the upper one's.</summary>
     public sealed class Post
     {

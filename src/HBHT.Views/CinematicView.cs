@@ -2,10 +2,10 @@ using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 using Godot;
 
-namespace HBHT.Game;
+namespace HBHT.Views;
 
 /// <summary>
-/// Draws a cinematic's shot: its scene in a world of its own, posed by its animation at the shot's time and seen through
+/// Draws a cinematic's baked shot: its scene in a world of its own, posed by its animation at the shot's time and seen through
 /// the scene's own camera with the shot's planes, lit by the scene's own lights as its animation turns them. Its
 /// billboards face the camera, and its scrolling textures move a step each picture, as each draw of a scene moves them.
 /// </summary>
@@ -31,10 +31,15 @@ public partial class CinematicView : SubViewportContainer
         Stretch = true;
         MouseFilter = MouseFilterEnum.Ignore;
         var environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = Colors.Black };
-        OnScreenOutput.Apply(environment);
+        // The editor keeps linear light, which needs none of this.
+        if (N64Material.OnScreenFramebuffer)
+            OnScreenOutput.Apply(environment);
         _viewport.AddChild(new WorldEnvironment { Environment = environment });
         AddChild(_viewport);
     }
+
+    /// <summary>Whether Godot smooths the camera between ticks, where it's drawn more often than they come.</summary>
+    public bool IsSmoothed { get; init; } = true;
 
     /// <summary>The 3D view, whose antialiasing and resolution the game sets as its own.</summary>
     public SubViewport Viewport => _viewport;
@@ -43,7 +48,7 @@ public partial class CinematicView : SubViewportContainer
     public void Show(CinematicShot shot)
     {
         Clear();
-        if (_models.Instantiate(shot.Scene) is not { } scene)
+        if (shot is not { Scene: { } its, Animation: { } animation } || _models.Instantiate(its) is not { } scene)
             return;
         _scene = scene;
         // Godot's physics interpolation would blend each node's translation and rotation apart between ticks, which takes a
@@ -52,21 +57,21 @@ public partial class CinematicView : SubViewportContainer
         // stands on its ticks' poses, as the original's frames do, and only its camera is smoothed.
         scene.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
         _viewport.AddChild(scene);
-        _lights = new OwnLights(scene, _models.Glb(shot.Scene)!.Extras);
-        _scrolling = _models.Scrolls.Attach(shot.Scene, scene);
-        _mirroring = MirroredMeshes.For(scene, _models.Glb(shot.Scene)!.Extras);
-        _skinned = SkinnedMeshes.For(scene, _models.Glb(shot.Scene)!.Extras);
-        _driven = _models.Glb(shot.Scene)!.Driven;
+        _lights = new OwnLights(scene, _models.Glb(its)!.Extras);
+        _scrolling = _models.Scrolls.Attach(its, scene);
+        _mirroring = MirroredMeshes.For(scene, _models.Glb(its)!.Extras);
+        _skinned = SkinnedMeshes.For(scene, _models.Glb(its)!.Extras);
+        _driven = _models.Glb(its)!.Driven;
         _facings = Billboards.Facings(scene);
         _camera = Nodes.FindAll<Camera3D>(scene).FirstOrDefault();
         if (_camera is not null)
         {
             (_camera.Near, _camera.Far) = (shot.Near, shot.Far);
-            _camera.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.On;
+            _camera.PhysicsInterpolationMode = IsSmoothed ? PhysicsInterpolationModeEnum.On : PhysicsInterpolationModeEnum.Off;
             _camera.MakeCurrent();
         }
         _player = Nodes.FindAll<AnimationPlayer>(scene).FirstOrDefault();
-        _animation = SceneNames.Animation(shot.Animation);
+        _animation = SceneNames.Animation(animation);
         if (_player is not null && _player.HasAnimation(_animation))
         {
             // Posed here by the shot's time, not Godot's clock.
@@ -82,7 +87,8 @@ public partial class CinematicView : SubViewportContainer
 
     /// <summary>
     /// Poses the scene at a time of its animation, from 1: the clip is baked from time 1, a sample a tick (see
-    /// docs/formats/animation.md), so time <paramref name="time"/> is <c>(time − 1) / 60</c> seconds in.
+    /// docs/formats/animation.md), so time <paramref name="time"/> is <c>(time − 1) / 60</c> seconds in. A picture
+    /// is drawn at each time, so its scrolling textures have been drawn as many times, and any time can come after any other.
     /// </summary>
     public void Pose(int time)
     {
@@ -95,7 +101,7 @@ public partial class CinematicView : SubViewportContainer
         }
         _mirroring?.Update();
         _skinned?.Update();
-        _scrolling?.Draw();
+        _scrolling?.DrawTo(time);
         if (_camera is not null)
         {
             Billboards.Face(_facings, _camera.GlobalPosition);

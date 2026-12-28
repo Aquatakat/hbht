@@ -43,7 +43,7 @@ public sealed record ModelPicture(RecordId Scene, SceneFile File, string? Animat
         var head = id.Type == RecordTypes.Actor && actor?.Head is { } h && plugins.FindAsset(h.Scene, "glb") is { } headFile ? (File: headFile, h.Locator) : (null, 0);
         var shot = uses.FirstOrDefault(r => r.From.Type is RecordTypes.Cinematic or RecordTypes.Title);
         var animation = state is not null ? SceneNames.Animation(state.Animation)
-            : shot is { From.Type: RecordTypes.Cinematic } ? plugins.TryGet<CinematicRecord>(shot.From)?.Shots.FirstOrDefault(c => c.Scene == s) is { } c ? SceneNames.Animation(c.Animation) : null : null;
+            : shot is { From.Type: RecordTypes.Cinematic } ? plugins.TryGet<CinematicRecord>(shot.From)?.Shots.FirstOrDefault(c => c.Scene == s)?.Animation is { } c ? SceneNames.Animation(c) : null : null;
         return new ModelPicture(s, file, animation, actor, head.Item1, head.Item2, actor is not null && catalog.ReferencesTo(actor.Id).Any(r => r.From.Type == RecordTypes.Entity), shot is not null,
             plugins.TryGet<EmittersRecord>(EmittersRecord.IdOf(s)), plugins.ReplacedTextures);
     }

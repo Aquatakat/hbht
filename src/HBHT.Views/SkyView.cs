@@ -49,6 +49,9 @@ public partial class SkyView : Node
     /// <summary>Whether, besides, the Overworld's 5×5 is drawn, so the planes move out with it (<see cref="DrawDistance.Planes"/>).</summary>
     public bool Further { get; set; }
 
+    /// <summary>Whether it's the other of two that are seen at once, for the cameras that see that (<see cref="N64Material.SetOtherSkyLayers"/>), as a shot that's being dissolved from is.</summary>
+    public bool IsOther { get; set; }
+
     /// <summary>The planes the frame's fog is measured against, and the radius it's cut at (<see cref="DrawDistance.Frame"/>).</summary>
     public (float Near, float Far, float Radial) Frame => DrawDistance.Frame(Sky, Radial, Further);
 
@@ -69,7 +72,10 @@ public partial class SkyView : Node
     public void Push()
     {
         var (near, far, radial) = Frame;
-        N64Material.SetSky(Sky, near, far, radial);
+        if (IsOther)
+            N64Material.SetOtherSky(Sky, near, far);
+        else
+            N64Material.SetSky(Sky, near, far, radial);
     }
 
     /// <summary>A UI image, as a texture, or null if no plugin has it.</summary>

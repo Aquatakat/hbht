@@ -15,7 +15,13 @@ public partial class Game
     /// Shows the cinematic the session has started (<c>Cinematic.Load</c>, <c>Cinematic.Begin</c>), which has stopped every sound,
     /// and trek's music with them.
     /// </summary>
-    private void PlayCinematic(CinematicRecord cinematic) => _cinematic!.Play(cinematic);
+    private void PlayCinematic(CinematicRecord cinematic)
+    {
+        // A composed shot's sky is set where the game's is, so the game's rests under it (ComposedView).
+        if (CinematicLayer.HasComposed(cinematic))
+            _sky!.ProcessMode = _skyBackdrop!.ProcessMode = ProcessModeEnum.Disabled;
+        _cinematic!.Play(cinematic, _session!.Game, _session.Zone.Sky.Placement, _session.PrecipitationDensity);
+    }
 
     /// <summary>A tick of the cinematic, which the session stepped: its shot, caption and fade as they stand, unless it's held for a screenshot.</summary>
     private void DrawCinematic()
@@ -28,6 +34,13 @@ public partial class Game
     private void EndCinematic()
     {
         _cinematic!.End();
+        if (_sky!.ProcessMode == ProcessModeEnum.Disabled)
+        {
+            _sky.ProcessMode = _skyBackdrop!.ProcessMode = ProcessModeEnum.Inherit;
+            N64Material.SetSkyLayers(0);
+            N64Material.SetOtherSkyLayers(0);
+            _sky.Push();
+        }
         ResetInterpolation();
     }
 }

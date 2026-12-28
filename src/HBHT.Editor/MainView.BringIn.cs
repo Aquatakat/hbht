@@ -1,3 +1,4 @@
+using HBHT.Core.Cinematics;
 using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Editing;
@@ -7,14 +8,14 @@ using Godot;
 
 namespace HBHT.Editor;
 
-// Pictures, models and animations brought into the mod from anywhere (docs/systems/editor.md#bringing-in-pictures-and-models): picked, or dropped on the window. And the game's models written out to animate.
+// Pictures, sounds, models and animations brought into the mod from anywhere (docs/systems/editor.md#bringing-in-pictures-models-and-sounds): picked, or dropped on the window. And the game's models written out to animate.
 public partial class MainView
 {
     private FileDialog? _bringDialog;
     private RecordId? _bringTo;
 
-    /// <summary>Whether a record is a picture, a model or an animation, which a file can be brought in for.</summary>
-    private static bool TakesFile(RecordId id) => AssetCheck.IsReady(id.Type);
+    /// <summary>Whether a record is a picture, a model, an animation or a sound, which a file can be brought in for.</summary>
+    private static bool TakesFile(RecordId id) => AssetCheck.IsReady(id.Type) && id.Type != RecordTypes.Sample;
 
     // The most animations of a file that are asked about, a button each.
     private const int MostToAsk = 8;
@@ -53,7 +54,7 @@ public partial class MainView
     {
         if (_state?.Session is not { Mod: not null })
         {
-            Say("Open a mod, or make one, to bring pictures, models and animations into it.");
+            Say("Open a mod, or make one, to bring pictures, sounds, models and animations into it.");
             return;
         }
         if (_bringDialog is null)
@@ -65,12 +66,12 @@ public partial class MainView
         }
         _bringTo = to;
         _bringDialog.FileMode = to is null ? FileDialog.FileModeEnum.OpenFiles : FileDialog.FileModeEnum.OpenFile;
-        _bringDialog.Title = to is { } id ? $"A file for {id}" : "Pictures, models and animations to bring into the mod";
-        _bringDialog.Filters = to is null ? ["*.png, *.glb, *.gltf;Pictures, models and animations"] : to.Value.Type == RecordTypes.Scene ? ["*.glb, *.gltf;Models"] : to.Value.Type == RecordTypes.Animation ? ["*.glb, *.gltf;Animations"] : ["*.png;Pictures"];
+        _bringDialog.Title = to is { } id ? $"A file for {id}" : "Pictures, sounds, models and animations to bring into the mod";
+        _bringDialog.Filters = to is null ? ["*.png, *.ogg, *.wav, *.glb, *.gltf;Pictures, sounds, models and animations"] : to.Value.Type == RecordTypes.Scene ? ["*.glb, *.gltf;Models"] : to.Value.Type is RecordTypes.Animation or RecordTypes.CameraMove ? ["*.glb, *.gltf;Animations"] : to.Value.Type == RecordTypes.Sequence ? ["*.ogg, *.wav;Sounds and music"] : ["*.png;Pictures"];
         _bringDialog.PopupCentered(new Vector2I(800, 500));
     }
 
-    /// <summary>Files dropped on the window are new ones of the mod's, but for one dropped while a picture or a model that it could be is open, which is asked about.</summary>
+    /// <summary>Files dropped on the window are new ones of the mod's, but for one dropped while a picture, a model or a sound that it could be is open, which is asked about.</summary>
     private void OnFilesDropped(string[] files)
     {
         if (_asking || ModDialogs.BringUp() || files.Length == 0)
@@ -86,7 +87,13 @@ public partial class MainView
     {
         if (_state?.Session is not { Mod: { } mod } session)
         {
-            Say("Open a mod, or make one, to bring pictures, models and animations into it.");
+            Say("Open a mod, or make one, to bring pictures, sounds, models and animations into it.");
+            return;
+        }
+        // A camera's move is for the shot that's worked on, or the one it was written out of.
+        if (files.Length == 1 && BringIn.TypesFor(files[0])[0] == RecordTypes.CameraMove && Page<TimelinePage>()?.View is { } timeline)
+        {
+            await timeline.BringMoveAsync(files[0], null, asks: true);
             return;
         }
         // With the actor of a model of the mod's open, it's the model that another file is for.
@@ -111,12 +118,12 @@ public partial class MainView
             return;
         Brought brought;
         var replaces = to is { } there && session.Catalog.Find(there) is not null;
-        string? animation = null;
+        string? animation = null, camera = null;
         while (true)
         {
             try
             {
-                brought = to is { } id ? BringIn.Bring(session, files[0], id, animation) : BringIn.BringAll(session, files, animation);
+                brought = to is { } id ? BringIn.Bring(session, files[0], id, animation, camera) : BringIn.BringAll(session, files, animation, camera);
                 break;
             }
             catch (WhichAnimationException e) when (files.Length == 1 && animation is null && e.Names.Count <= MostToAsk)
@@ -126,12 +133,20 @@ public partial class MainView
                 if (animation is null)
                     return;
             }
-            catch (WhichAnimationException e)
+            catch (WhichCameraException e) when (files.Length == 1 && camera is null && e.Names.Count <= MostToAsk)
+            {
+                camera = await AskAsync(null, "Bring in a camera's move", $"{Path.GetFileName(files[0])} has several cameras. Which one?", [.. e.Names]);
+                if (camera is null)
+                    return;
+            }
+            catch (Exception e) when (e is WhichAnimationException or WhichCameraException)
             {
                 throw new ModEditException($"{Path.GetFileName(files[0])} can't be used. {e.Message}", e);
             }
         }
         var made = brought.Made;
+        if (made[0].Type == RecordTypes.CameraMove && !replaces)
+            brought = brought with { Says = [.. brought.Says, "Drop it on a cinematic's timeline to have a shot's camera go by it, or name it in the shot, as its camera's move."] };
         // Someone who moves is seen as their actor, which can be driven there.
         await Workspace.Open(files.Length == 1 && made.FirstOrDefault(m => m.Type == RecordTypes.Actor) is { Type: RecordTypes.Actor } actor ? actor : made[0], OpenIn.Kept);
         var notes = ModNotes.Of(session).Where(n => made.Contains(n.Record)).Select(n => n.Says).Concat(brought.Says).ToList();

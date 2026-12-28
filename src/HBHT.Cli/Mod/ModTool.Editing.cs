@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using HBHT.Core.Cinematics;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
@@ -387,7 +388,7 @@ internal sealed partial class ModTool
     private void Bring(ModArgs args)
     {
         var mod = Opened().Mod!;
-        var file = Path.Combine(_folder, args.Need("a file: a .png, a .glb or a .gltf"));
+        var file = Path.Combine(_folder, args.Need("a file: a .png, a .glb, a .gltf, an .ogg or a .wav"));
         var types = BringIn.TypesFor(file);
         var id = args.Next() is { } typed ? Id(typed) : RecordId.Parse($"{mod.Id}:{types[0]}/{BringIn.NameFor(file, types[0])}");
         if (!types.Contains(id.Type))
@@ -396,6 +397,11 @@ internal sealed partial class ModTool
         Brought brought;
         try
         {
+            if (id.Type == RecordTypes.CameraMove)
+            {
+                BringMove(file, id, args);
+                return;
+            }
             brought = BringIn.Bring(Session, file, id, args.Get("animation"));
         }
         catch (WhichAnimationException e)
@@ -403,6 +409,31 @@ internal sealed partial class ModTool
             throw new ModEditException($"{Path.GetFileName(file)} can't be used. {e.Message}", e);
         }
         Say($"{(isThere ? "Changed" : id.Namespace == mod.Id ? "Brought in" : "Replaced")} {id}.{(brought.Says.Count > 0 ? "\n  " : "")}{string.Join("\n  ", brought.Says)}");
+    }
+
+    /// <summary>Brings a camera's move in, and has the shot it was written out of go by it, or the one that's said.</summary>
+    private void BringMove(string file, RecordId id, ModArgs args)
+    {
+        ReadMove move;
+        try
+        {
+            move = BringIn.Move(file, args.Get("animation"), args.Get("camera"));
+        }
+        catch (WhichCameraException e)
+        {
+            throw new ModEditException($"{Path.GetFileName(file)} can't be used. {e.Message}", e);
+        }
+        var isThere = Session.Mod!.Asset(id) is not null;
+        // A shot that isn't here is another mod's, or has gone since.
+        var shot = args.Get("shot") is { } typed ? There(typed) : move.Shot is { } its && Plugins.Contains(its) ? its : null as RecordId?;
+        if (shot is { Type: not RecordTypes.Shot } other)
+            throw new ModEditException($"{other} isn't a shot.");
+        IReadOnlyList<string> says = [move.Says];
+        if (shot is { } of)
+            says = new ShotEdits(Session, of).Bring(id, move, ShotEdits.LastOf(Plugins, of));
+        else
+            BringIn.Bring(Session, file, id, args.Get("animation"), args.Get("camera"));
+        Say($"{(isThere ? "Changed" : "Brought in")} {id}{(shot is { } by ? $", which the camera of {by} goes by" : "")}.\n  {string.Join("\n  ", says)}{(shot is null ? $"\n  For a shot's camera to go by it: mod set <shot> camera.move={id}" : "")}");
     }
 
     private void RunScript(ModArgs args)

@@ -49,15 +49,16 @@ internal sealed class RecordPicks(Func<RecordForm> form, Func<RecordId, Texture2
         if (_links.Of != session.Catalog || _links.Types != key || _links.Near != near)
             _links = (session.Catalog, key, near, new LinkSearch(session.Catalog, types, near));
         var search = _links.Search!;
+        var those = only?.ToHashSet();
         // What has no name to go by is best seen.
         var isModels = types.All(t => t is RecordTypes.Scene or RecordTypes.Actor);
         var isPictures = types.All(AssetUses.IsFor);
         var makes = types.FirstOrDefault(t => RecordTypes.TryInfo(t) is { Class: not null, Singleton: false });
         Offer(new PickOffer($"Find {FieldWords.Either(types)} by name, text or ID", text =>
         {
-            var found = search.Find(text, only is null ? PickList.Most(text) : int.MaxValue, out var count);
-            if (only is not null)
-                (found, count) = ([.. found.Where(c => only.Contains(c.Id))], found.Count(c => only.Contains(c.Id)));
+            var found = search.Find(text, those is null ? PickList.Most(text) : int.MaxValue, out var count);
+            if (those is not null)
+                (found, count) = ([.. found.Where(c => those.Contains(c.Id))], found.Count(c => those.Contains(c.Id)));
             if (text.Trim().Length == 0 && first is not null)
                 found = [.. first.Select(id => found.FirstOrDefault(c => c.Id == id)).OfType<LinkChoice>(), .. found.Where(c => !first.Contains(c.Id))];
             return ([.. found.Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail, isPictures ? c.Id : RecordNames.PictureOf(session.Catalog, c.Id), isTaken?.Invoke(c.Id) == true) { Use = c.Use })], count);

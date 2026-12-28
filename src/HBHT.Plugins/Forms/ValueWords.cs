@@ -44,7 +44,7 @@ public sealed class ValueWords(PluginCatalog catalog)
                 return path;
             var step = path[from..end];
             labels.Add(isElement ? int.TryParse(step[1..^1], out var place) && holder?.Keyed is null ? $"{place + 1}." : Link(step[1..^1])
-                : holder?.Kind == FieldKind.Map ? Key(step, holder.Key!) : FieldWords.Label(step));
+                : holder?.Kind == FieldKind.Map ? Key(step, holder.Key!) : FieldWords.Label(holder?.Type, step));
             (at, from) = (path[..end], end);
         }
         return string.Join(" › ", labels);
@@ -168,7 +168,7 @@ public sealed class ValueWords(PluginCatalog catalog)
         {
             if (property.Name == not || o[property.Name] is not { } value || value is JsonArray { Count: 0 } or JsonObject { Count: 0 })
                 continue;
-            var (field, label) = (FieldType.Of(property), FieldWords.Label(property.Name).ToLowerInvariant());
+            var (field, label) = (FieldType.Of(property), FieldWords.Label(type, property.Name).ToLowerInvariant());
             if (field.Kind == FieldKind.Switch)
             {
                 if (IsOn(value))

@@ -100,6 +100,33 @@ public sealed class WorldLights(IRandom random)
     }
 
     /// <summary>
+    /// Starts a frame with the chunks' lights as they are <paramref name="tick"/> ticks after they were lit, each drifting on a stream of its own, so that the same tick is always the same whatever was shown before it: a
+    /// composed shot's (docs/systems/cinematics.md#composed-shots). In play a light goes on only while it lights something.
+    /// </summary>
+    internal void BeginFrameAt(int tick)
+    {
+        if (tick < _at || _drifts.Count == 0)
+        {
+            (_at, _drifts) = (0, []);
+            foreach (var map in _maps.Keys.ToList())
+            {
+                Load(map);
+                _drifts.AddRange(_maps[map].Select((light, i) => (light, new Lcg((uint)(i + 1) * 7919))));
+            }
+        }
+        for (; _at < tick; _at++)
+        {
+            foreach (var (light, drift) in _drifts)
+                light.Step(1, drift);
+        }
+        // They've moved on already, and are only worked out where they reach something.
+        BeginFrame(0);
+    }
+
+    private int _at;
+    private List<(PointLight Light, Lcg Drift)> _drifts = [];
+
+    /// <summary>
     /// A body's lights this frame, after the sun: the dynamic lights, then, for one of the party's, the light map
     /// objects its grid cell lists.
     /// </summary>

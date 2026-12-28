@@ -44,15 +44,18 @@ internal sealed partial class ModTool
             """, (t, a) => t.Fields(a)),
         new("changes", "[id]", "everything the mod says, field by field, against what's beneath it", "", (t, a) => t.Changes(a)),
         new("check", "", "what's wrong with the mod, with its file, line and field",
-            $"Ends with {Fine} where nothing is and {HasProblems} where something is, as every command that changes the mod does; {Refused} is a command that was refused, which changed nothing, and {Broke} one that went wrong by a mistake of HBHT's own. What it says is worth a look, such as choices that run out in a conversation, isn't a problem.", (t, a) => { t.Opened(); t._wantsCheck = true; }),
+            $"Ends with {Fine} where nothing is and {HasProblems} where something is, as every command that changes the mod does; {Refused} is a command that was refused, which changed nothing, and {Broke} one that went wrong by a mistake of HBHT's own. What it says is worth a look, such as choices that run out in a conversation, isn't a problem. The mod's sounds are heard through for theirs, about a second for each song.", (t, a) => { t.Opened(); t._wantsCheck = true; }),
         new("list", "", "the mods that are installed", "", (t, a) => t.List()),
 
-        new("model", "<actor, entity or scene> <file.glb>", "writes one of the game's models out, to make an animation for it in Blender",
+        new("model", "<actor, entity, scene or shot> <file.glb>", "writes one of the game's models out, to make an animation for it in Blender, or a shot, to move its camera there",
             """
             Its parts are there by the names the game has them by, transform 3 and so on, each at the joint it turns about, with the animations the model has, all under an empty called by its ID, which says
             what model it is when the animation is brought back: leave those names as they are. bring takes the animation alone. It's the game's own model, for this computer, and never goes in a mod.
+            A composed shot is written with everything in its place, its cast as they go through it and its camera as it goes now, a key a tick: set Blender to 60 frames a second before opening it. bring
+            takes the camera's move alone, and the shot goes by it. Who's in the party is as talk has it, by --join or --game.
               mod model aidyn:actor/0x2A58 guard.glb
               mod model aidyn:entity/0x0206 guard.glb
+              mod model my_mod:shot/farewell farewell.glb
             """, (t, a) => t.Model(a)),
 
         // Changing.
@@ -92,20 +95,27 @@ internal sealed partial class ModTool
         new("rename", "<id> <path> <name>", "gives an element of the mod's another number or name, with what names it in the record", "A record's own ID can't be changed: make a copy, and take the old one out.", (t, a) => t.Rename(a), Edits: true),
         new("revert", "<id> [path]", "makes someone else's record, or a part of it, what it is without the mod", "", (t, a) => t.Revert(a), Edits: true),
         new("lua", "<path> [file or -] [--remove]", "writes a Lua file of the mod's, by its path in lua/, from a file or standard input", LuaInHelp, (t, a) => t.Lua(a), Edits: true),
-        new("bring", "<file> [id] [--animation name]", "brings a picture (.png), a model or an animation (.glb, or .gltf with its files beside it) into the mod",
+        new("bring", "<file> [id] [--animation name] [--shot id] [--camera name]", "brings a picture (.png), a sound or music (.ogg or .wav), a model, an animation or a camera's move (.glb, or .gltf with its files beside it) into the mod",
             """
             It's copied into the mod's assets folder, and named for its file unless the ID says otherwise: hat.png is my_mod:image/hat, which a record's icon or portrait then names, and hut.glb is
             my_mod:scene/hut. A picture is an image, for the menus, unless the ID says it's a texture. With one of the game's IDs it takes that one's place wherever the game has it. Bringing it in
             again takes the new file. What can't be drawn is refused with the reason. remove takes one of the mod's out, and revert gives back one of the game's.
+            A sound or music is an OGG Vorbis or a WAV, and comes with a record, my_mod:sequence/horn, for a script's sound.play, a chunk's music or anything else that has a sound to name. How loud the file is is
+            measured, so that it's as loud as the game's own: recording.volume is for louder or softer. A loop that the file says itself is taken. Brought in again, what you changed of the record is kept.
             A file that began as mod model's is an animation: that alone is taken from it, as my_mod:animation/fall, for a state of an actor to name. The one that's new is taken, or where there are
             several the one that --animation names.
             A model that moves, on an armature or in parts, comes with its animations and an actor of them, my_mod:actor/beetle, for an entity's body to name. What its animations are for is told by their names
             (Idle, Walk, Run, Talk, Attack, Hit, Die …), and it says what it made of them. Bring it in again with its ID, my_mod:scene/beetle, and the actor is brought up to it, with what you changed of it kept.
+            A file that began as a shot's, or that has a camera and nothing to draw, is a camera's move: my_mod:cameramove/crane, a sample a tick of where the camera is, how it's turned and its lens. The shot it
+            was written out of goes by it, or the one --shot names. Of several cameras, --camera says which. Bringing a newer file in under the same name changes the move and leaves the rest.
+              mod bring crane.glb --shot my_mod:shot/farewell
               mod bring art/bow.png my_mod:image/bow_icon
               mod bring hut.glb
               mod bring fall.glb
               mod bring beetle.glb
               mod bring grass.png aidyn:texture/0x0CDB
+              mod bring horn.wav
+              mod bring theme.ogg aidyn:sequence/0x0632
             """, (t, a) => t.Bring(a), Edits: true),
         new("run", "[file or -] [--all]", "does many of these, a line each, as one change: all of them, or none if one's refused",
             """

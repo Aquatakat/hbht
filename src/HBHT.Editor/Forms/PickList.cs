@@ -16,6 +16,9 @@ public sealed record PickItem(string Key, string Name, string Detail, RecordId? 
 {
     /// <summary>In a grid of pictures, what's written under the name: what it is.</summary>
     public AssetUse? Use { get; init; }
+
+    /// <summary>Whether a grid writes its own name under its picture, and not the picture's.</summary>
+    public bool IsNamed { get; init; }
 }
 
 /// <summary>What a <see cref="PickList"/> offers.</summary>
@@ -29,6 +32,9 @@ public sealed record PickOffer(string Hint, Func<string, (IReadOnlyList<PickItem
 
     /// <summary>The item that's picked already, which the list starts on.</summary>
     public string? Current { get; init; }
+
+    /// <summary>What to do as the list comes to one, before it's picked, by its key; and with null, once the list's gone, whether one was picked or not.</summary>
+    public Action<string?>? Shown { get; init; }
 
     /// <summary>Picks nothing at all, for what may be none.</summary>
     public Action? Cleared { get; init; }
@@ -142,6 +148,7 @@ public partial class PickList : PopupPanel
     private static int _pictureSize = PictureSizes.Default;
     private string _keyMade = "";
     private bool _done;
+    private string? _shownAt;
     private int _picked;
 
     /// <param name="pictures">Where <see cref="PickItem.Picture"/> comes from.</param>
@@ -225,6 +232,7 @@ public partial class PickList : PopupPanel
                 _offer.Left?.Invoke();
             }
             _done = true;
+            _offer.Shown?.Invoke(null);
             QueueFree();
         };
     }
@@ -268,7 +276,7 @@ public partial class PickList : PopupPanel
     {
         var (items, found) = _offer.Find(_search.Text);
         _items = items;
-        _grid?.Show([.. items.Select(i => new PictureCell(i.Picture ?? default, i.Picture?.ShortName ?? i.Name, i.Use ?? AssetUse.None, i.IsTaken))], fromTop: true);
+        _grid?.Show([.. items.Select(i => new PictureCell(i.Picture ?? default, i.IsNamed ? i.Name : i.Picture?.ShortName ?? i.Name, i.Use ?? AssetUse.None, i.IsTaken))], fromTop: true);
         _rows.Clear();
         var root = _rows.CreateItem();
         foreach (var item in _grid is null ? items : [])
@@ -307,7 +315,7 @@ public partial class PickList : PopupPanel
 
     /// <summary>The one that's chosen, or null.</summary>
     private PickItem? Chosen => _grid is null ? _rows.GetSelected()?.GetMetadata(0).AsString() is { } key ? _items.FirstOrDefault(i => i.Key == key) : null
-        : _grid.Current is { } id ? _items.FirstOrDefault(i => i.Picture == id) : null;
+        : _items.ElementAtOrDefault(_grid.At);
 
     private void Choose(PickItem? item)
     {
@@ -315,7 +323,7 @@ public partial class PickList : PopupPanel
             return;
         if (_grid is not null)
         {
-            _grid.Choose(item.Picture);
+            _grid.ChooseAt(_items.ToList().IndexOf(item));
             ShowPicture();
             return;
         }
@@ -360,6 +368,8 @@ public partial class PickList : PopupPanel
 
     private void ShowPicture()
     {
+        if (!_done && Chosen?.Key is { } at && at != _shownAt)
+            _offer.Shown?.Invoke(_shownAt = at);
         var chosen = Chosen?.Picture;
         if (Models is { } plugins)
         {

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using HBHT.Core.Cinematics;
 using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Editing;
@@ -117,13 +118,33 @@ internal sealed partial class ModTool
     /// <summary>Writes one of the game's models out for its author to animate.</summary>
     private void Model(ModArgs args)
     {
-        var id = Id(args.Need("whose model it is: an actor, an entity or a scene"));
+        var id = Id(args.Need("whose model it is: an actor, an entity or a scene, or a shot"));
         var typed = args.Need("the file to write, a .glb");
         var file = Path.Combine(_folder, typed.EndsWith(".glb", StringComparison.OrdinalIgnoreCase) ? typed : typed + ".glb");
         if (Catalog.Find(id) is null)
             throw new ModEditException(Missing(id));
+        if (id.Type == RecordTypes.Shot)
+        {
+            if (BringIn.WhyNotThere(file, _plugins) is { } why)
+                throw new ModEditException(why);
+            ShotOutTo(file, id, args);
+            return;
+        }
         File.WriteAllBytes(file, AnimatedModel.Write(Catalog.Plugins, id, r => RecordNames.Of(Catalog, r)));
         _out.WriteLine($"{file} has {AnimatedModel.SceneOf(Catalog.Plugins, id)}, its parts and its animations. Animate it, and bring in what you export. It's the game's own model, so don't put it in a mod.");
+    }
+
+    /// <summary>A composed shot, with its place, its cast and its camera, for the camera to be moved in Blender.</summary>
+    private void ShotOutTo(string file, RecordId id, ModArgs args)
+    {
+        var shot = Plugins.TryGet<ShotRecord>(id) ?? throw new ModEditException($"{id} can't be read: mod check says what's wrong with it.");
+        // As long as the longest that plays it, or as its keys and what its people do take where none does yet.
+        var last = ShotEdits.LastOf(Plugins, id) ?? ShotEdits.LastOfKeys(Plugins, shot);
+        var play = new ShotPlay(Plugins, new ShotStage(Plugins, GameFor(args).Save(), shot), shot);
+        File.WriteAllBytes(file, ShotOut.Write(Plugins, play, last, key => ShotCast.NameOf(Catalog, shot.Cast, key)));
+        _out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{file} has the place of {id}, its cast as they go through it, and its camera, {ShotModel.Camera}, for {last} ticks: at 60 frames a second, a frame is a tick. Set Blender's frame rate to 60 first. Move the camera there, export it with Cameras on, and bring in what you export. It's the game's own place and people, so don't put it in a mod."));
+        foreach (var gone in play.Cast.Where(a => !a.IsThere))
+            _out.WriteLine($"  {gone.Key} isn't in it, as nobody has their place in the party: --join says who has.");
     }
 
     private void Links(ModArgs args)

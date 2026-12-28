@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Editing;
@@ -156,7 +157,7 @@ public sealed class ModSession
     public IReadOnlyList<RecordChange> Changes => [.. Touched.OrderBy(id => id, PluginCatalog.InOrder).Select(ChangeTo).OfType<RecordChange>()];
 
     /// <summary>The records the mod says anything of, its own and others', its Lua files and its assets, in no order.</summary>
-    public IReadOnlyCollection<RecordId> Touched => Mod is null ? [] : [.. Plugins.Touched, .. Plugins.Lua.All.Where(f => f.Plugin == Mod.Id).Select(f => f.Id), .. Plugins.LastAssetIds];
+    public IReadOnlyCollection<RecordId> Touched => Mod is null ? [] : [.. Plugins.Touched.Concat(Plugins.Lua.All.Where(f => f.Plugin == Mod.Id).Select(f => f.Id)).Concat(Plugins.LastAssetIds).Distinct()];
 
     /// <summary>What the mod makes of a record, or null for one it says nothing of. Its values are the plugins' own: read them, don't change them.</summary>
     public RecordChange? ChangeTo(RecordId id)
@@ -166,7 +167,8 @@ public sealed class ModSession
             return id.Namespace == Mod?.Id && Catalog.Peek(id) is not null ? new RecordChange(id, ChangeKind.Added, []) : null;
         if (IsAsset(id))
             return Mod is not null && Plugins.LastAssetIds.Contains(id) ? new RecordChange(id, id.Namespace == Mod.Id ? ChangeKind.Added : ChangeKind.Changed, []) : null;
-        if (Mod is not { } mod || !Plugins.Sources(id).Any(s => s.Plugin.Manifest.Id == mod.Id) || Plugins.GetJson(id) is not { } now)
+        var hasFile = HasFile(id) && Plugins.LastAssetIds.Contains(id);
+        if (Mod is not { } mod || !hasFile && !Plugins.Sources(id).Any(s => s.Plugin.Manifest.Id == mod.Id) || Plugins.GetJson(id) is not { } now)
             return null;
         if (!_changes.TryGetValue(id, out var change))
             _changes[id] = change = ModChanges.Between(id, mod.Beneath.GetJson(id), now);
@@ -279,6 +281,9 @@ public sealed class ModSession
 
     private static bool IsAsset(RecordId id) => RecordTypes.ClassOf(id.Type) is null && id.Type is not (RecordTypes.MapObject or RecordTypes.Lua);
 
+    /// <summary>Whether what a record or an asset is may be a file of a mod's: a sequence is a record that may have one.</summary>
+    private static bool HasFile(RecordId id) => IsAsset(id) || AssetCheck.ExtensionsOf(id.Type).Count > 0;
+
     private static bool IsLua(string file) => file.StartsWith(LuaFiles.Folder + "/", StringComparison.Ordinal) && LuaFiles.IsPath(file[(LuaFiles.Folder.Length + 1)..]);
 
     private ModProject Open() => Mod ?? throw new InvalidOperationException("No mod is open.");
@@ -303,7 +308,7 @@ public sealed class ModSession
                 return Tell(new SessionChange(why, what, [], Assets: true, Everything: true));
             };
         }
-        var assets = change.Named.Any(IsAsset);
+        var assets = change.Named.Any(HasFile);
         var nothing = change.Records.Count == 0 && change.Named.Count == 0 && change.Lua.Count == 0;
         if (nothing && written)
             return () => new SessionChange(why, what, []);
@@ -312,7 +317,7 @@ public sealed class ModSession
         var checks = _checks.CarryTo(plugins, change, out var affected);
         // The mod's own records first. Where an edit affects very many others, as one to the battle rules might, they're left for later.
         checks.Check([.. affected.OrderBy(id => change.Records.Contains(id) ? 0 : 1).Take(change.Records.Count + MostAtOnce)]);
-        var records = change.Records.Concat(change.LuaFiles).Concat(change.Named.Where(IsAsset)).Distinct().OrderBy(id => id, PluginCatalog.InOrder).ToList();
+        var records = change.Records.Concat(change.LuaFiles).Concat(change.Named.Where(HasFile)).Distinct().OrderBy(id => id, PluginCatalog.InOrder).ToList();
         Name(records, catalog);
         return () =>
         {
@@ -509,7 +514,10 @@ public sealed class ModSession
             mod.SetAsset(id, null);
             return;
         }
-        if (!mod.Remove(id))
+        var hadFile = HasFile(id) && mod.Asset(id) is not null;
+        if (hadFile)
+            mod.SetAsset(id, null);
+        if (!mod.Remove(id) && !hadFile)
             throw new ModEditException($"The mod doesn't touch {id}.");
     });
 

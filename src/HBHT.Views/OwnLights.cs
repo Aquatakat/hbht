@@ -1,7 +1,7 @@
 using HBHT.Plugins.Assets;
 using Godot;
 
-namespace HBHT.Game;
+namespace HBHT.Views;
 
 /// <summary>
 /// A scene's own Borg4 lights (docs/systems/rendering.md's "A scene's own lights"), as the importer writes them: each light but

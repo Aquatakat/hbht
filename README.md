@@ -156,6 +156,12 @@ Instead, I'd like to extend this public apology, and just add that this project
 exists for the love of this very weird, janky, ambitious game - I don't mean to
 take away from the decomp's work, or the art of decompilation in general.
 
+### Libraries
+
+[Lua-CSharp](https://github.com/nuskey8/Lua-CSharp) runs mods' Lua and
+[VorbisPizza](https://github.com/TechPizzaDev/VorbisPizza) reads mods' OGGs,
+both [MIT licensed](THIRD-PARTY-NOTICES.txt).
+
 ## Also Check Out
 
 ### [Aidyn ReChronicled](https://github.com/spitzdano/AidynReChronicled)

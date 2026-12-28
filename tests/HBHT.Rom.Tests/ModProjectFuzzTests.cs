@@ -75,11 +75,18 @@ public sealed class ModProjectFuzzTests(Na10Import fixture) : IDisposable
         var random = new Random(seed);
         var types = RecordTypes.Registry.Where(t => t.Class is not null).ToList();
         var root = Path.Combine(_temp.Root, $"round{seed}");
-        var folders = new List<string> { fixture.Data.Dir };
+        // The base game has no composed shots, so docs/modding.md's is beneath.
+        var gate = Path.Combine(root, "gate");
+        Directory.CreateDirectory(Path.Combine(gate, "records"));
+        File.WriteAllText(Path.Combine(gate, "plugin.json"), TempPlugins.Manifest("gate", "aidyn"));
+        File.WriteAllText(Path.Combine(gate, "records", "gate.json"), ComposedShotTests.Guide());
+        var folders = new List<string> { fixture.Data.Dir, gate };
 
         // The records this round edits: one of a type the seed says, so that all are, and some others.
         RecordId Pick(string type)
         {
+            if (type == RecordTypes.Shot)
+                return RecordId.Parse("gate:shot/farewell");
             var ids = fixture.Data.Set.IdsOf(type);
             return ids[random.Next(ids.Count)];
         }
@@ -88,7 +95,7 @@ public sealed class ModProjectFuzzTests(Na10Import fixture) : IDisposable
         // A mod beneath, which the edited one needs, on every other round.
         if (random.Next(2) == 0)
         {
-            var under = ModProject.Create(Path.Combine(root, "under"), new PluginManifest("under", "Under", "1", ["aidyn"]), folders);
+            var under = ModProject.Create(Path.Combine(root, "under"), new PluginManifest("under", "Under", "1", ["aidyn", "gate"]), folders);
             foreach (var id in records)
                 under.Set(id, new Mutator(random, fixture.Data.Set, "under").Edit(under.GetJson(id)!, id.Type, random.Next(1, 4)));
             under.Save();
@@ -96,7 +103,7 @@ public sealed class ModProjectFuzzTests(Na10Import fixture) : IDisposable
         }
         var beneath = PluginSet.Load(folders);
 
-        var mod = ModProject.Create(Path.Combine(root, "mod"), new PluginManifest("mod", "Mod", "1", folders.Count > 1 ? ["aidyn", "under"] : ["aidyn"]), folders);
+        var mod = ModProject.Create(Path.Combine(root, "mod"), new PluginManifest("mod", "Mod", "1", folders.Count > 2 ? ["aidyn", "gate", "under"] : ["aidyn", "gate"]), folders);
         // Some of the records the mod's own.
         for (var i = 0; i < records.Count; i++)
         {

@@ -153,6 +153,31 @@ public sealed class GameAudio : ISoundOutput
     }
 
     /// <summary>
+    /// Starts a sequence as <see cref="Start"/> does, <paramref name="ticks"/> into it, as if they had played
+    /// (<see cref="AudioEngine.Advance"/>): the port's, for a cinematic started midway.
+    /// </summary>
+    public SoundHandle StartMidway(RecordId sequence, byte volume, byte pan, int ticks, bool loop = true)
+    {
+        // Under one lock, so its beginning is never heard.
+        lock (_sync)
+        {
+            var handle = Start(sequence, volume, pan, loop);
+            Engine.Advance(handle, ticks / 60.0);
+            // What's left of one that plays once is as much less.
+            if (_heard.TryGetValue(handle, out var heard))
+                heard.Out -= ticks * 1000.0 / 60;
+            return handle;
+        }
+    }
+
+    /// <summary>Whether a sequence is a mod's file, which may go round a part of itself (<see cref="Recording.Loop"/>), and not all of it.</summary>
+    public bool IsRecording(RecordId sequence)
+    {
+        lock (_sync)
+            return Bank.Get(sequence) is { Recording: not null };
+    }
+
+    /// <summary>
     /// How long a sequence plays once, in the sequencer's milliseconds (<see cref="AudioEngine.StopsAfter"/>), or null if there's no such
     /// sequence, which <see cref="Start"/> plays nothing for: what a battle's recording books a sound it takes by.
     /// </summary>
@@ -238,7 +263,11 @@ public sealed class GameAudio : ISoundOutput
                 if (--sound.Delay <= 0)
                 {
                     sound.Delay = 0;
+                    var had = sound.Handle;
                     sound.Update(this, SoundVolume);
+                    // The game's lifetimes are for its own sounds. A mod's file is heard to its end.
+                    if (sound.Handle != had && Bank.Get(sound.Sequence) is { Recording: { } recording })
+                        sound.Lifetime = Math.Max(sound.Lifetime, recording.Milliseconds * Cadence.TicksPerSecond / 1000 + 2);
                 }
                 if (--sound.Lifetime <= 0)
                 {
@@ -375,6 +404,7 @@ public sealed class GameAudio : ISoundOutput
     /// </summary>
     private sealed class Slot(OneShot sound) : KeptSound(sound.Sequence, 1, false)
     {
+        public readonly RecordId Sequence = sound.Sequence;
         public int Lifetime, Delay;
         public bool Held;
     }

@@ -72,6 +72,14 @@ public sealed class DynamicLights
         Count = 0;
     }
 
+    /// <summary>Has only these lit, as far as there's room, for as long as nothing else is asked for: a composed shot's, which says each tick what's lit.</summary>
+    internal void Show(IEnumerable<PointLight> lights)
+    {
+        Clear();
+        foreach (var light in lights.Take(Slots))
+            (_lights[Count], _life[Count++]) = (light, 0);
+    }
+
     /// <summary>
     /// A trapped container going off (<c>Containers.Explode</c>, 0x8000ffe4) where there are no particles to go with its
     /// lights, by its record: a light for the fire that stays and each thrown one, as long as each burns (<see cref="FireLight"/>),

@@ -780,6 +780,43 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         Assert.Contains("No problems", Does("remove", "artful:item/hat", "-m", "artful"), StringComparison.Ordinal);
     }
 
+    /// <summary>A composed shot goes out with everything in it and never into the mod, and its camera's move comes back by itself, for the shot it was written out of or the one that's said.</summary>
+    [Fact]
+    public void AShotsCameraIsMovedInBlender()
+    {
+        New("filmed");
+        var (ended, said) = Run("""
+            [ { "id": "filmed:shot/hut", "place": { "chunk": "aidyn:chunk/6/E03" }, "cast": [ { "key": "guard", "entity": "aidyn:entity/0x0206", "path": [ { "tick": 0, "position": [4.4, 0, 7] } ] } ],
+                "camera": { "path": [ { "tick": 1, "position": [2, 1, 7], "aimAt": "guard" } ] } },
+              { "id": "filmed:flag/seen", "label": "seen" },
+              { "id": "filmed:cinematic/hut", "name": "Hut", "done": "filmed:flag/seen", "shots": [ { "shot": "filmed:shot/hut", "length": 123 } ] } ]
+            """, "write", "-m", "filmed");
+        Assert.True(ended == ModTool.Fine, said);
+        var art = Path.Combine(Path.GetDirectoryName(plugins.Folder)!, "art-" + Path.GetFileName(plugins.Folder));
+        Directory.CreateDirectory(art);
+        try
+        {
+            string At(string name) => Path.Combine(art, name);
+            Assert.Contains("which a mod must never have", Refuses("model", "filmed:shot/hut", Path.Combine(plugins.Folder, "filmed", "hut.glb"), "-m", "filmed"), StringComparison.Ordinal);
+            Assert.Contains("for 120 ticks", Does("model", "filmed:shot/hut", At("hut.glb"), "-m", "filmed"), StringComparison.Ordinal);
+            Refuses("bring", At("hut.glb"), "filmed:scene/hut", "-m", "filmed");
+
+            var made = new BlenderFile(System.IO.File.ReadAllBytes(At("hut.glb"))).Without();
+            made.Animate("Crane", [(ShotModel.Camera, "translation", [1 / 60f, 2], [2, 1, 7, 2, 3, 7])]);
+            System.IO.File.WriteAllBytes(At("crane.glb"), made.Save());
+            Assert.Contains("which the camera of filmed:shot/hut goes by", Does("bring", At("crane.glb"), "-m", "filmed"), StringComparison.Ordinal);
+            Assert.Contains("filmed:cameramove/crane", Does("show", "filmed:shot/hut", "camera", "-m", "filmed"), StringComparison.Ordinal);
+            Assert.Contains("Changed filmed:cameramove/crane", Does("bring", At("crane.glb"), "filmed:cameramove/crane", "--shot", "filmed:shot/hut", "-m", "filmed"), StringComparison.Ordinal);
+            Refuses("bring", At("crane.glb"), "--camera", "other", "-m", "filmed");
+            Refuses("bring", At("crane.glb"), "--shot", "filmed:cinematic/hut", "-m", "filmed");
+            Assert.Contains("No problems", Does("check", "-m", "filmed"), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(art, true);
+        }
+    }
+
     /// <summary>The town guard is written out, a fall made for him is brought back, and he's given it and lies there by it.</summary>
     [Fact]
     public void AnAnimationIsMadeForOneOfTheGamesModels()
@@ -835,6 +872,28 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         var set = PluginSet.Load([Path.Combine(plugins.Folder, BasePlugin.Folder)]);
         foreach (Match id in BaseIds().Matches(help + string.Join('\n', ModTool.Verbs.Select(v => v.More))))
             Assert.True(id.Value.StartsWith("aidyn:mapobject/", StringComparison.Ordinal) || Who.Is(Id(id.Value)) || set.Contains(Id(id.Value)) || AssetCheck.ExtensionOf(Id(id.Value).Type) is { } file && set.FindAsset(Id(id.Value), file) is not null, id.Value);
+    }
+
+    /// <summary>A horn from its file to a script that blows it, and a theme in place of the title's.</summary>
+    [Fact]
+    public void AHornIsBroughtInCheckedChangedAndGivenBack()
+    {
+        New("horns");
+        var from = Directory.CreateDirectory(Path.Combine(plugins.Folder, "horns", "art")).FullName;
+        System.IO.File.WriteAllBytes(Path.Combine(from, "horn.wav"), TestSound.Wav(44100, 1, 44100, TestSound.Tone(440, 44100)));
+        System.IO.File.WriteAllBytes(Path.Combine(from, "theme.ogg"), TestSound.Ogg("loop"));
+        System.IO.File.WriteAllBytes(Path.Combine(from, "horn.mp3"), [1]);
+        Assert.Contains("horns:sequence/horn", Does("bring", Path.Combine(from, "horn.wav"), "-m", "horns"), StringComparison.Ordinal);
+        Does("bring", Path.Combine(from, "theme.ogg"), "aidyn:sequence/0x0632", "-m", "horns");
+        Assert.Contains("OGG Vorbis", Refuses("bring", Path.Combine(from, "horn.mp3"), "-m", "horns"), StringComparison.Ordinal);
+        Assert.Contains("horns:sequence/horn", Does("find", "horn", "--type", "sequence", "-m", "horns"), StringComparison.Ordinal);
+        Assert.Contains("No problems.", Does("check", "-m", "horns"), StringComparison.Ordinal);
+        Does("set", "horns:sequence/horn", "recording.volume=0.5", "-m", "horns");
+        // Saved over by hand, and quieter: it's heard, and said.
+        System.IO.File.WriteAllBytes(Path.Combine(plugins.Folder, "horns", "assets", "horns", "sequence", "horn.wav"), TestSound.Wav(44100, 1, 44100, TestSound.Tone(440, 44100, 0.05)));
+        Assert.Contains("horns:sequence/horn", Does("check", "-m", "horns"), StringComparison.Ordinal);
+        Does("revert", "aidyn:sequence/0x0632", "-m", "horns");
+        Assert.False(System.IO.File.Exists(Path.Combine(plugins.Folder, "horns", "assets", "aidyn", "sequence", "0x0632.ogg")));
     }
 
     [GeneratedRegex(@"(?:hbht-cli mod|^ +mod|`mod) ([a-z]+)", RegexOptions.Multiline)]

@@ -199,6 +199,35 @@ public sealed class Triggers
     /// <summary>Whether any trigger is on the event, so that firing it can do anything: an event no trigger is on costs nothing.</summary>
     public bool Heard(string name) => _byEvent.Contains(name);
 
+    /// <summary>
+    /// Whether an event, were it fired now, would go on to a cinematic that dissolves in from what's on the screen (<see cref="CinematicShot.Dissolve"/>), so that whatever is ending leaves that there. Nothing is done and no random
+    /// number drawn; where only a Lua handler could say, it's no.
+    /// </summary>
+    public bool GoesOnToDissolve(GameState game, string name, RecordId? subject)
+    {
+        var on = _byEvent[name].Where(t => t.Subject is not { } about || about == subject).ToList();
+        if (!on.Any(t => t.Do.Any(Dissolves)))
+            return false;
+        var seed = game.Random.World.Seed;
+        try
+        {
+            foreach (var trigger in on)
+            {
+                if ((trigger.If ?? []).Any(c => c is ScriptOp.Lua) || Unmet(game, trigger, name, subject, BattleOutcome.None, null, null, null).Count > 0)
+                    continue;
+                if (trigger.Do.FirstOrDefault(TakesOver) is { } op)
+                    return Dissolves(op);
+            }
+            return false;
+        }
+        finally
+        {
+            game.Random.World.Seed = seed;
+        }
+
+        bool Dissolves(ScriptOp op) => op is ScriptOp.CinematicPlay { Cinematic: var id } && game.Plugins.TryGet<CinematicRecord>(id) is { Shots: [{ Dissolve: > 0 }, ..] };
+    }
+
     /// <summary>Whether a name typed into the name entry is a cheat code: a trigger on <see cref="GameEvents.CheatEntered"/> checks for it.</summary>
     public bool IsCode(string name) =>
         _byEvent[GameEvents.CheatEntered].Any(t => t.If?.OfType<ScriptOp.CheckName>().Any(c => c.Text == name) == true);

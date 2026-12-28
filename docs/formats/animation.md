@@ -26,6 +26,7 @@ A mod can have animations of its own for the models the game has. One is an asse
 - Blender's `.001` is ignored. What's put above the model turns and moves the whole by its root, but doesn't size it. An empty put between two parts is folded into the lower one. A model a hundred times as large, by both how it stands and how it starts moving, is brought back to size. One exported with Blender's Z for its up is refused, as is a part under another parent, by its name and with what to do.
 - Of several animations, the model's own are passed over. If those left move different parts, as when each object's action is exported by itself, they're one animation in pieces and are put together. Otherwise the author's asked which (`WhichAnimationException`, `--animation`).
 - **The root (transform 2) only goes forward and turns.** The game draws it where the body stands and moves the body by how far it goes along Z, so what an author gives it up, down or across is given to the parts under it (`Settle`). Without that, whoever's lowered by the root would hang in the air.
+  Going back is kept as going ahead is. In a composed shot such an animation [carries whoever plays it](../systems/cinematics.md#carried-by-an-animation).
 - What's changed or left out is said, and kept in the file (`asset.extras.notes`) for `mod check` and the Problems panel to say again.
 
 **The file** (`ModClip`, generator `hbht animation`) has the scene's joints, without a mesh, material or picture, and one animation, a sample a tick for the parts it moves. A file straight from Blender in the folder is refused with what to do.
@@ -36,7 +37,7 @@ A mod can have animations of its own for the models the game has. One is an asse
 
 A transform an animation doesn't drive keeps what the last one left (above). The base's animations of one actor all drive the same ones, so it never shows, but a mod's may move others. So in a scene with a mod's animations, each animation holds at rest what only another moves. The base's keep every key they had, and a still one becomes one that holds.
 
-**With Blender itself**, 5.3, the town guard was written out, imported, keyed by a script and exported with *Active Actions merged*, and the fall came back and played with nothing to say of it. A person working by hand in its window hasn't been through it. The tests' files are made by code in the shape its exporter writes (`BlenderFile`).
+**With Blender itself**, 5.3, the town guard was written out, imported, keyed by a script and exported with *Active Actions merged*, and the fall came back and played with nothing to say of it. A step back was made the same way by [the guide's](../modding.md#a-step-back) steps, through Blender's own operators, with feet that stay within 0.012 of where they're planted, and a composed shot is carried by it. The importer has every part playing the file's first animation, the guard's sneak, as its active action, which an author's keys go into, so the guide has him bake a standing pose first. A person working by hand in its window hasn't been through it. The tests' files are made by code in the shape its exporter writes (`BlenderFile`).
 
 ## A mod's actors
 

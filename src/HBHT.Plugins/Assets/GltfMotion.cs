@@ -84,21 +84,30 @@ internal sealed class GltfMotion
                 notes.Add("Its shape keys are left out: only parts move.");
                 continue;
             }
-            var sampler = animation["samplers"]![OrdinaryModel.Whole(channel["sampler"])!.Value]!;
-            var interpolation = (string?)sampler["interpolation"] ?? "LINEAR";
-            var (times, values) = (Floats(OrdinaryModel.Whole(sampler["input"])!.Value, 1), Floats(OrdinaryModel.Whole(sampler["output"])!.Value, path == GlbReader.Rotation ? 4 : 3));
-            if (times.Length == 0 || values.Length != times.Length * (path == GlbReader.Rotation ? 4 : 3) * (interpolation == "CUBICSPLINE" ? 3 : 1))
-                throw new FormatException();
-            for (var i = 1; i < times.Length; i++)
-            {
-                if (times[i] <= times[i - 1])
-                    throw new FormatException();
-            }
             if (!Channels.TryGetValue(node, out var of))
                 Channels[node] = of = [];
-            of[path] = new GltfChannel(node, path, times, values, interpolation);
+            of[path] = Channel(animation, channel, path == GlbReader.Rotation ? 4 : 3);
         }
     }
+
+    /// <summary>One of an animation's channels, whatever it's of, with so many numbers to a key.</summary>
+    public GltfChannel Channel(JsonObject animation, JsonNode channel, int width)
+    {
+        var sampler = animation["samplers"]![OrdinaryModel.Whole(channel["sampler"])!.Value]!;
+        var interpolation = (string?)sampler["interpolation"] ?? "LINEAR";
+        var (times, values) = (Floats(OrdinaryModel.Whole(sampler["input"])!.Value, 1), Floats(OrdinaryModel.Whole(sampler["output"])!.Value, width));
+        if (times.Length == 0 || values.Length != times.Length * width * (interpolation == "CUBICSPLINE" ? 3 : 1))
+            throw new FormatException();
+        for (var i = 1; i < times.Length; i++)
+        {
+            if (times[i] <= times[i - 1])
+                throw new FormatException();
+        }
+        return new GltfChannel(OrdinaryModel.Whole(channel["target"]!["node"]) ?? -1, (string)channel["target"]!["path"]!, times, values, interpolation);
+    }
+
+    /// <summary>What a channel of one number has at a time.</summary>
+    public static float Value(GltfChannel channel, float time) => Sample(channel, 1, time)[0];
 
     private float[] Floats(int index, int width)
     {

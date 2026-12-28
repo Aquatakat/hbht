@@ -106,7 +106,11 @@ public partial class SkyBackdropView : Control
         // What's behind the scenery, which Draw Distance's Extended fogs toward (N64Material.SkyLinesParameter): the dome, or
         // the screen's lines, which _Draw fills this frame. No gradient where the sky's black or the lightning's white.
         var drawn = state is { Current: not null, Drawn: true } && camera is not null && !_sky.Sky.Flash;
-        if (_dome.Visible)
+        if (_sky.IsOther)
+        {
+            // It's never Extended's, and setting it by turns with the usual one's would have every material rebuilt each time.
+        }
+        else if (_dome.Visible)
             N64Material.SetSkyBehind(_domeTexture, SkyBehind.Dome);
         else
             N64Material.SetSkyBehind(_gradient, drawn ? SkyBehind.Screen : SkyBehind.None);

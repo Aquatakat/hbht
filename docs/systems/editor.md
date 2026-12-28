@@ -77,7 +77,7 @@ Records open in tabs. The tabs are in groups, which split side by side or one ab
 
 ## A page
 
-A record's tab has the pages in `PageSlot.All`: **Preview**, **Fields**, **JSON**, **Used by** and **Atlas**, the same for every record, though a script's first is called **Script**. A Lua file has only its first, **Lua**, and **Used by** (`PageSlot.IsFor`). Which kind of page each is may go by the record: `PreviewKinds` picks a model, a map, a script's cards or a panel. To give some records a page of their own, write a `RecordPage` and pick it there (`PageSlot.KindFor`).
+A record's tab has the pages in `PageSlot.All`: **Preview**, **Fields**, **JSON**, **Used by** and **Atlas**, the same for every record, though a script's first is called **Script** and a cinematic's **Timeline**. A Lua file has only its first, **Lua**, and **Used by** (`PageSlot.IsFor`). Which kind of page each is may go by the record: `PreviewKinds` picks a model, a map, a script's cards or a panel. To give some records a page of their own, write a `RecordPage` and pick it there (`PageSlot.KindFor`).
 
 ```csharp
 public partial class UsedByPage : RecordPage
@@ -293,6 +293,169 @@ Rain and snow, sound, and particles that an actor's animation started before the
 
 With a debug build, on a busy machine: the first picture 0.3 to 1.2 s after the script is opened, more by how much stage there is than by how long the scene is; the next line, or back, or any other that's been played, 4 to 17 ms; a jump to a line that needs another way 65 to 450 ms. After an edit the picture is there 60 to 260 ms after the edit itself is taken in, or up to 1 s for the last line of the longest, and at once for lines before it.
 
+## A cinematic's timeline
+
+A cinematic opens on a page like a video editor's: the game's picture at the playhead, and under it a ruler with a lane each for the shots, captions, fades and music. The fields of what's chosen are beside the picture, or under the lanes where the page is narrow. [Cinematics](cinematics.md) has what the game does with one. A baked shot's scene, camera and people are its animation's, and the page doesn't change them. [A composed one's](cinematics.md#composed-shots) are in its own record: [its camera](#a-composed-shots-camera) is set here, [its cast is made](#a-composed-shots-cast) here too, and its place, hour, weather and what it supposes are in the fields under **The shot** (P). A shot's length is a field, not an edge to drag.
+
+What's worked out is in plain classes in `HBHT.Core.Cinematics`, which the tests reach, and the page (`TimelineView`, with `TimelineCanvas` for the lanes) is thin over them.
+
+- **The clock is the game's.** `CinematicTimeline` steps a real `CinematicPlayer` through the whole record and notes each tick: shot, time, caption and fade. So what's shown at a tick is what playing to it shows, with what earlier shots leave over it and the undrawn tick at each cut, and there are no rules of the player's written twice. It takes 0.3 to 7 ms for the game's own, so there's a new one after each edit and at each step of a drag. It follows no more than an hour.
+- **A caption or a fade is told apart by what becomes of it** (`CinematicFault`): shown as set; cut short, by which; late; or never shown, as it's set past its shot's end. Those that never show are in red on a row of their own, joined to their shot by a dashed line, and choosing one says why. The game's ending has two.
+- **Where things are and what's under the mouse** is `CinematicLanes`: zoom, scroll, bars, edges and what they snap to. **A drag** is `CinematicDrag`, by the timeline as it was when taken hold of. It's seen in the lanes and the picture as it goes, by making the edit on a copy of the JSON (`CinematicEdits.Try`), and Escape lets go of it.
+- **A caption or a fade belongs to the shot whose time it's put in**, so dragging one over a cut moves it to the other shot's list. The game reads each list in order and stops at the first that isn't due, so `CinematicEdits` keeps a list in the order of its starts.
+- **Every edit is one step** (`CinematicEdits`, through `ModSession.Edit`). A small one to the game's own cinematic writes the changed shot whole, by `$remove` and `$after`, and leaves the other shots to other mods. Moving a shot writes the whole list, as a patch can't say an order, and that's said as it's done.
+- **Shots to add** are a new composed one, whose place is picked from the chunks and the scenes, and every shot of every cinematic in the loaded plugins, each scene with an animation once and each composed shot once, and after them the composed shots that no cinematic has yet, which come 5 seconds long, or as long as their keys need. One comes with its length, its planes and what's heard over it, and without its captions and fades, which are about the cinematic it's from. Copy keeps them.
+- **A dissolve** ([what it does](cinematics.md#dissolves)) is a bar over the two shots where they meet, with a line from the one's foot to the other's head, and its ends are where the next shot starts and where the last has gone. Pressing the circle where two shots meet makes one a second long, as D does for the shot that's chosen or that starts nearest the playhead. Either end is dragged, `,` and `.` have it be a tick longer or shorter, and Delete or D again has it be a cut. It's a field of the shot that comes in, `dissolve`, and goes with that: moved elsewhere, a shot dissolves in from whichever is before it there, and the shot after one that's taken out does from the one before that. The first shot's, from the game as it was, stays the cinematic's beginning whichever shot is first, and shows here as from black. A copy cuts in, and so does a shot from another cinematic. One that an edit leaves too long for its shots is made shorter in the same step (`CinematicEdits.Arrange`); a length that's typed is left as it is, and Problems says.
+- **Of two shots in the picture, one is worked on**: the one that's chosen, or whose camera or cast is, and otherwise the one that's more to be seen. The camera's and the cast's lanes are that one's, and while its camera is flown it's seen by itself.
+- **Music that goes on** through cuts is one bar, with a control at each cut to have it go on or start again. Moving, adding and taking out shots keeps what's heard: a run whose first shot goes has the next start the piece, a shot put inside a run joins it, and one that's put first starts what was heard over it. So `musicGoesOn` is never left on the first shot.
+- **The picture** is `CinematicScreen`, the game's, without the smoothing of its camera, as any tick may follow any other. Scenes are read on another thread, the playhead's first; until one's there the last picture stays and it's said. After that a tick takes about 1 ms, and going to another shot up to 60. A composed shot is made on another thread the same way, from the editor's own game, the last four are kept, and an edit to one, or to its chunk, has it made again, unless it's only to the camera, the cast, the effects or the weather.
+- **Playing** goes by the time that's passed, at most 6 ticks a frame. What sounds is `CinematicMusic.At`'s, started as far in as the playhead is, by the runtime's `AudioOutput`, which is there only while it plays.
+- **A new cinematic** has a line across the top with what it lacks: a flag to set once it's seen, which a button makes, and its first shot.
+
+The keys, on the lanes: Space plays, Left and Right step a tick (ten with Shift), Page Up and Page Down a shot, Home and End. C writes a caption at the playhead, Enter or F2 writes in the one that's chosen, and Tab there goes on to the next. F adds a fade, D a dissolve, Insert a shot, M picks the music and Shift+M has it go on from the shot before. `,` and `.` nudge what's chosen, Ctrl+D copies a shot, Delete takes out. S turns snapping on and off, and Alt does while something's held. +, - and Ctrl+0 zoom, as Ctrl with the wheel does.
+
+**What it hasn't got:** a warning in Problems for what never shows, as the player that knows is the core's and `ModNotes` is the plugins'. An animation of the mod's own that's put on a shot in its fields may not show until the mod is opened again, as `Models` is made anew only when an actor or an asset changes. Like the rest of the editor it blends in linear light, so fades and what's half seen through differ a little from the game's.
+
+### A cinematic's sounds
+
+[What an author has heard](cinematics.md#sounds) has a lane between the fades and the music, which is there once any shot has a sound, with up to three rows for those that go on at once. It's of all the shots, baked and composed.
+
+- **+ Sound** (X) lists every sound there is, and plays each as the list comes to it, unless the page's sound button is off. The game's have only numbers, so `CinematicSoundChoices` names each by the first thing that plays it: weather, explosions, steps by the ground, voices by whose and what for, weapons, spells, chests and gold, menus, places by where and when, then music. The 117 that nothing is known to play are last, by number. They're read on another thread as a session's first timeline opens (a second and a half).
+- **It goes in at the playhead,** to play once, or to the shot's end where the game plays it over and over.
+- **A bar** is as high as it's loud, and slopes where it comes in and dies away. A broken end is one that plays once. It's dragged like a caption, over a cut into the next shot's list, where it's no longer on anyone unless that's the same composed shot. Either end has it go on for longer or shorter. Red is never heard.
+- **With one chosen:** Up and Down are its loudness, 1 plays it once, 2 to the shot's end, 3 has it come in and die away, Y or a double-click picks another, B has it come from the middle of the view and H from someone. `,` and `.` nudge it, `[` and `]` go to those beside it, Ctrl+D copies it to the playhead, Delete takes it out.
+- **Shift+X** has what a composed shot is heard to do by itself, each to be silent or heard. One of the cast's own is in their menu.
+- **Someone who's called something else** keeps their sounds, in every cinematic that plays the shot. Taken out, those are heard everywhere the same. A key changed in the fields isn't followed into the cinematic, and Problems says so.
+
+`CinematicEdits` has the edits and `TimelineView.Sounds.cs` the page's part. Playing hears all of it with the music, by the game's own `CinematicSoundMixer`, and begins again from the playhead where the picture was held up.
+
+### A composed shot's camera
+
+The lanes have one more for the camera once any of the cinematic's shots is composed. It has the keys of the composed shot that's chosen, or else of the one at the playhead. A diamond is come to gently, along a curve; an arrow steadily, along a straight line; and a square is a cut, with a broken line before it, as the camera stays as it was till then. The four marks under each are what it says of place, aim, lens and lean. In red, and said why when it's chosen, is a key past the shot's end, and one that's passed over as it's aimed at someone who isn't there with the editor's own party. The way the camera goes is drawn without the second, as the game goes.
+
+- **`ShotKeys`** is the keys as the lane has them, **`ShotEdits`** each edit, one step on the shot's record, and `CinematicDrag` a drag, as for the rest of the timeline. Two keys can't share a tick, so one that's dragged onto another goes to the nearest free tick beside it, and that's said.
+- **A tick before the first picture, or after the last, shows nothing.** The pictures are ticks 1 to the length less 3, so a new shot's first key is at 1, a drag keeps to those, and setting the camera on the first picture brings a key at 0 to 1.
+- **A new shot opens on something** (`ShotOpening`): from a man's eye level on one of the chunk's floors, whichever way has the most to see that's neither in its face nor nothing at all, and under the sky with some of it. A scene is seen whole. A chunk of open sea has only that.
+- **A shot that others play** is said over the lanes, with a button that gives this one a copy of its own. The first change to such a shot asks: a copy, which is the same step as the change, or all of them, which isn't asked again for that shot until the page is made anew.
+- **Undoing** an edit to a shot stays on a timeline in sight that plays it, rather than going to the shot's own page.
+
+`[` and `]` go to the camera's key before and the next, 1, 2 and 3 have the chosen one come gently, steadily or by a cut, `,` and `.` nudge it, past any in its way, and Ctrl+D copies it to the playhead.
+
+#### A camera's shakes
+
+[Shakes](cinematics.md#a-camera-that-shakes) have a lane under the camera's, as they lie over its keys and may be as long as the shot. A bar is as thick in its middle as the shake is on each tick, and says its strength. **Shake**, K or a right-click on the lanes puts one in of three kinds (`ShotShaking.Kinds`): held by hand and on a ship, which are there all through the shot, and the ground shaking, a second and a half from the playhead. Dragged, it's at another time, and by an end longer or shorter; Up and Down have it be stronger or weaker by about a seventh, 1, 2 and 3 of another kind, and Ctrl+D copies it to the playhead. How quick it is is a field. Its edits are `ShotEdits.Shakes.cs`'s, and the page's part `TimelineView.Shakes.cs`.
+
+The view from outside shows the camera without them.
+
+#### A shot's effects and weather
+
+[What burns and bursts](cinematics.md#effects) and [the weather](cinematics.md#weather-wind-and-lightning) have a lane each under the camera's. **A lane that would be empty isn't there**, and neither is the shakes': one comes once any of the cinematic's shots has something for it (`CinematicExtras`), so that nothing moves as the playhead goes from one shot to another. Effects that go on at once have rows of their own, up to three.
+
+- **+ Effect** (J) lists all there is to put in, each played over and over in the picture as the list comes to it. It goes in at the playhead: on whoever's chosen, or else on the ground in the middle of the view. What goes on by itself, a fire or a mod's own emitters, comes three seconds long, and the rest plays once.
+- **A bar** is dragged to another time, and by either end goes on for longer or shorter. A broken end is one that plays once. It's red where nothing of it is seen.
+- **Weather** (L) has the weather or a wind come to something from the playhead, over three seconds, in one step: a key where it begins to, which says how it was, and one where it has. On the first picture it's so from the start. A wind blows the way the view looks. Lightning is a stroke at the playhead.
+- **The weather's lane** is drawn as it will be: how hard it falls from its foot, the game's hardest half-way up, blue for rain and white for snow, the fog grey behind it and the wind as a line.
+- **From outside** each effect is a star with its name where it is at the playhead, on someone too. A click chooses it, and then a drag moves it level and the dot over it raises it, with the arrows, Page Up and Page Down to nudge it.
+- **Someone who's taken out** leaves what burned on them where they were as it began, and it's said. Called something else, they keep it.
+
+| To | For an effect | For the weather |
+| --- | --- | --- |
+| More or less | Up and Down: larger or smaller | Up and Down: how hard it falls, or the wind |
+| How it goes on | 1 plays it once, 2 to the shot's end | 1 evenly from the key before, 3 all at once |
+| Where | B in the middle of the view, H on someone | |
+| Another | Y | |
+| Time | `,` and `.`, `[` and `]` for the one beside it, Ctrl+D copies it to the playhead, Delete | The same |
+
+`ShotEdits.Air.cs` has the edits, and `TimelineView.Air.cs` and `ShotOutside.Effects.cs` the page's part. A move of the mouse takes the page 1 to 3 ms with a debug build, and letting go 35 to 55.
+
+**What it hasn't got:** the way a wind blows as a handle, which is a field; and whom a spell goes to is in its menu only.
+
+#### Setting it from the view
+
+The picture can be let go of and flown (`ShotFlight`), with the shot's own camera left as it is. A drag goes round what's looked at, Ctrl with it turns where the camera stands, a right-drag pans, the wheel goes nearer to what's under it, and with Ctrl it's the lens and with Shift the lean. By the keys, once V has given them to the picture: W, A, S, D, Q and E fly, I, J, K and L turn, Z and X are the lens, R and T the lean, and Shift is faster. A double-click on someone looks them in the eyes. C or Escape goes back to the shot's camera, as does playing, or going to another shot; going to another tick of the same shot keeps the view.
+
+**F4, or Set the camera, sets it to what's seen at the playhead**: a new key, or a change to the one on that tick. The line under the picture says which it will be, and what it will say, before it's done. `ShotSight` works it out:
+
+- **It's aimed at** whoever is in the middle of the view, by the rule cut-scene staging has (`StageShot.InMiddle`), or else at the spot. The list beside the button, or G, has it always be the spot, or one of the cast; Shift+F4 is the spot this once. Aiming at someone turns the camera a little to have their eyes in the middle, so where that isn't the view as it is, the edges of what will be seen are drawn over it.
+- **A key says only what changes,** so that lens or lean set by other keys goes on through it. What it leaves out is as the keys about it have it, and the plan is checked against the shot's own rule (`ShotPlay.ViewAt`): the tick then shows the view to within a thousandth.
+- **A new key in a stretch with no easing has none,** as the stretch would change its pace otherwise.
+
+#### The shot from outside
+
+The small picture is the place from outside (`ShotOutside`), with the cast where they are at the playhead, what the camera sees, the way it goes through its keys, and the keys as handles. F6, or a click on it, changes the two about. It's flown as the map is. A click picks a key, as the lane does; then a drag moves it level, the dot over it raises it, and the arrows, Page Up and Page Down nudge it, all in one step once they rest. Escape lets go. F4 with it large sets the camera to be where you're looking from, at the usual lens and upright.
+
+- **Both look on one place** (one `World3D`), so there's one sky, and the second costs only its drawing. Flat things, as many trees are, can face only one camera in a frame, so where a place has any the small picture is drawn every fourth frame, with them turned to it.
+- **A drag costs little.** A change to the camera or the cast is a new `ShotPlay` over the same stage (`With`). With a debug build each move of the mouse takes the page 0.5 to 1 ms in the hut, with up to 12 for the first, before anything's drawn. Letting go writes the record and takes 30 to 130 ms, as other edits here do.
+
+**What it hasn't got:** the keys' aims aren't handles.
+
+#### A move from Blender
+
+A camera that goes by [a move made in Blender](cinematics.md#a-move-from-blender) has one bar on its lane, with the move's name and length, and a dotted line where it waits before it or rests after it. What of it the shot is over before is faint. From outside, the way it goes is drawn as the keys' is, with no handles.
+
+- **Blender…**, beside the camera's buttons, writes the shot out, brings a move in or a newer one, and goes back to keys. A `.glb` with a camera dropped on the window with a timeline in front is for the shot it was written out of, or else the one at the playhead (`TimelineView.Move.cs`). With a move there already it asks whether it goes in its place or is another.
+- **The file and the record change in one step** (`ShotEdits.Bring`), so undoing has the older move and where it began. A move draws nothing, so the page's models are kept over it.
+- **The bar is dragged** to begin at another tick, before the shot's first too, and `,` and `.` nudge it. Something of it is always left to be seen. Delete goes back to keys (`BackToKeys`): those that were there, or five along the move where they don't say where the camera is and what it looks at.
+- **What's for keys says why it does nothing**: F4, 1, 2, 3 and Ctrl+D. `[` and `]` go to the bar. The picture can still be flown, to look about.
+
+### A composed shot's cast
+
+Under the camera's lane is a row for each of the cast, of the same shot. One row is open, of whoever's chosen or was last: their marks, what they do, and what they hold, one under another. The rest are folded to a line. No more than five rows are in sight, or fewer in a low window, down to the open one, so the lanes under them stay where they are. The wheel over the names goes through the rest, and choosing someone brings their row.
+
+- **A mark** is a key of their path: a diamond, a square where they're there at once, and a ring for one that only turns them. A line between two is a walk, a double one a run, and amber where its time suits neither.
+- **A cue's bar** is as long as the animation plays. What goes on past that, held or over and over, is fainter. It's cut off at the next cue, with an amber end if that cuts it short, has an amber foot where it goes on over a walk, and is red where they've no such animation. Choosing one says which.
+- **A cue that [carries them](cinematics.md#carried-by-an-animation)** has a green line along its top for as long as it does, and before its name an arrow, to the left where it takes them back. A walk that it breaks off or holds up is drawn only where they walk, and a mark that it keeps them from is amber, as is the end of its bar.
+- **Someone who isn't in the editor's own party** has a faint row that says so.
+
+`ShotCast` is the rows, and needs no stage. `ShotEdits` has each edit, through the same step and the same asking as the camera's. What's on a row is picked, dragged, nudged and copied by the camera's gestures and keys, among its own list's ticks; `[` and `]` go along the row.
+
+| To | Do |
+| --- | --- |
+| Put in | **+ Someone** (Shift+Insert): an entity, or a place in the party. **+ Thing** (Ctrl+Insert): an actor or a scene. They're set down on the ground in the middle of the view, facing it, beside whoever stands there |
+| Choose | A click on them in either view, their row, or its name; N for the next. With Shift another goes with them, and Ctrl+A has everyone |
+| Send | **Send there** (B): they set off at the playhead for the middle of the view, at their own walk. Ctrl+B has them there by the playhead instead |
+| Put | **Put there** (Shift+B): there at once |
+| Turn | U and O, by 15°, or 1° with Shift, at the mark that's chosen or else from the playhead on |
+| Have do | **Do…** (Y), then 1, 2 or 3 for once, over and over, or staying as it ends |
+| Have it carry them, or not | 4 on a cue. What its animation does by itself needs no saying |
+| Have hold | **Hold…** (H): any item with a model, or None to put it away |
+| Time a walk | **Walk it** (4) or **Run it** (5) |
+| Call | F2: the name the shot has for them, over their fields |
+| Take out | Delete |
+
+- **A name** is made of what they're called, with a number where it's taken. The camera's aims at them follow it to another, given here or in the fields. In a record that isn't the mod's it's in the mod's namespace, and whoever another plugin put there keeps theirs, as other mods' changes go by it. Taking out someone the camera's aimed at has it look at where they were, and says so.
+
+#### Sending them somewhere
+
+The line under the picture says what B and Shift+B would do before they're pressed, and a ring shows where. `ShotGo` works it out:
+
+- **The spot** is the ground where the view looks. At a wall it's the floor before it. A scene by itself has no ground, so there it's level with them.
+- **What they were doing till then stays.** Someone standing gets a mark at the playhead, to set off from. Someone on the way turns off where they've got to, and where they were going goes, with any mark they'd have come to before they're there.
+- **Someone who's being carried** sets off once that's over, and the line says when. They go from where it leaves them: the mark they set off from is put in the place they were carried from, which only has them stay, so that a step made longer or taken out later leaves the walk whole. They can't be had there by a tick that comes sooner, which it says.
+- **On the first picture** putting them there is where they are from the start.
+- **What flies or is a thing** stays as high over the ground as it was, and goes 2 a second.
+- **Several** go as they stand to each other, each at their own walk, so they get there one after another.
+
+**A walk's time** is its two marks', as they may be dragged anywhere. Where that has them go slower than their walk, faster than their run, or between (`ShotWalk`, by 0.72 to 1.4 of either), it's said with how long each would take. Walk it and Run it set that, and what they do after it comes as much sooner or later.
+
+#### Moving them from outside
+
+Whoever's chosen has their marks there as handles, with the way between them. The one that's picked, or that has them where they are at the playhead, is dragged over the ground as on the map (`MapDrag`), its dot turns it, by fifteens with Ctrl, and for what flies or is a thing the dot over it raises it. The arrows nudge it, and Page Up and Page Down raise it or take someone on foot to the next floor.
+
+What goes with it (`ShotCast.MovedWith`): the marks beside it in the same place, as someone who waits there is there by two, and the same of anyone chosen with them, by where they are then. So a group keeps its shape.
+
+The way something carries them is dashed, with an arrow at its end and a ring where it leaves them. A mark that only has them stay is where they stand by then, not where it says, and dragging it moves the place they were carried from by as much (`ShotCastHandle.Off`).
+
+#### What they do
+
+Do… lists what that one's actor has an animation for, by what it's for (`ShotCues`), and for a scene its animations. As the list comes to one it's played in the picture, from in front of them where the view doesn't show them well, and leaving the list leaves the shot as it was. What takes them somewhere says how far, "goes 0.54 back", and they're seen to go. A mod's own come first, by the names of their requests. Falling comes held. *Stand again* ends what goes on, which walking doesn't: whoever's sent off while a cue goes on glides.
+
+#### What a drag costs
+
+Whoever is changed is made again and nobody else, over the same stage, and drawn by the model they had. With a debug build a move of the mouse takes the page 2 ms early in a shot and 3.5 ms 500 ticks in, as they're played from the start to the playhead; it's the same for a cast of one and of eight. Someone who's carried is played to their last mark for their row as well. The first move of a drag takes 10 to 16. Eight moved together 500 ticks in take 18 ms. Letting go takes 35 to 125 ms.
+
+**What it hasn't got:** marks, cues or items of several at once on the rows, only sending, putting, turning and moving; scale and flying, which are in the fields; and offering what a companion who isn't in the party can do.
+
 ## Placing on the map
 
 A map set, a chunk or a map object opens on its **Preview** as the map (`MapPage`, `MapSetView`). Npcs and encounters stand on it where the game first has them, as their own models, idling or in their [pose](wanderers.md#a-pose) and facing as they appear, and where a new game starts is marked. Anything there is picked by a click on the thing itself or its marker, and what's picked is moved by hand, with more put in beside it.
@@ -379,9 +542,13 @@ Where a link names a record of a mod that's installed and isn't needed, the prob
 - **Files changed outside** are read as they change (`MainView.Disk.cs`), whatever window is in front: by a text editor, git, or [the command line](#the-command-line-for-mods) with someone else at it. What's read at once is one step, named for what it came to (*Files changed outside: Maren, 2 flags*), shown as any edit is, and undone as any is: the mod then has unsaved changes, as the files say otherwise. `ModWatch` looks at the folder a few times a second and says when files have changed and come to rest, waiting a moment for one that's half written. A folder that goes, as while it's renamed, takes nothing with it.
   - Where a file has unsaved changes here too, a button along the bottom says so, and the question comes as it's pressed, at a save, or, once for each file, as the window comes back to the front, so never over typing. Taking the other ones is a step, which undone brings the author's back.
 
-### Bringing in pictures and models
+### Bringing in pictures, models and sounds
 
-Dropping files on the window brings them in (`MainView.BringIn.cs`, over `BringIn` in the plugin library), as does Edit, *Bring in pictures and models…* (Ctrl+Shift+I): each is copied into the mod and named for its file, all as one step, and the first is opened. With a picture or a model open that the file could be, dropping asks whether it goes in that one's place; *Put a file in this one's place…* does so without asking. A model that began as one of the game's, written out to be animated, is brought in as [an animation](../formats/animation.md#a-mods-animations), and asks which if there are several. A model that moves is brought in with its animations and [an actor](../formats/animation.md#a-mods-actors), whose page is what's opened: it plays each and drives them by request. With that page open, dropping the model's file again asks whether it goes in its place. *Write this model out to animate…*, in the same menu, writes it from an actor, a scene or someone with a body, with or without a mod open. An animation's own page plays it on the model it was made for. A new picture is an image, or a texture if it's dropped on a texture and brought in as a new one. The Changes panel lists assets with the records, and *Remove*, or *Take out the file*, takes one out.
+Dropping files on the window brings them in (`MainView.BringIn.cs`, over `BringIn` in the plugin library), as does Edit, *Bring in pictures, sounds, models and animations…* (Ctrl+Shift+I): each is copied into the mod and named for its file, all as one step, and the first is opened. With a picture, a model or a sound open that the file could be, dropping asks whether it goes in that one's place; *Put a file in this one's place…* does so without asking. A model that began as one of the game's, written out to be animated, is brought in as [an animation](../formats/animation.md#a-mods-animations), and asks which if there are several. A camera with nothing to draw, or a shot that was written out, is [a camera's move](#a-move-from-blender). A model that moves is brought in with its animations and [an actor](../formats/animation.md#a-mods-actors), whose page is what's opened: it plays each and drives them by request. With that page open, dropping the model's file again asks whether it goes in its place. *Write this model out to animate…*, in the same menu, writes it from an actor, a scene or someone with a body, with or without a mod open. An animation's own page plays it on the model it was made for. A new picture is an image, or a texture if it's dropped on a texture and brought in as a new one. The Changes panel lists assets with the records, and *Remove*, or *Take out the file*, takes one out.
+
+### A sound
+
+A sequence's Preview is a page to hear it on (`SoundPage`), a mod's own or the game's: its length, its shape (`SoundCanvas`, worked out on another thread), and it played as the game plays it, at the options' first volumes, through a `GameAudio` of the page's own. Space or the button plays and holds it, a click along it goes there, and *Loop* has it go round. *Hear the join* plays the last two seconds before it goes round and on past it, with one press. A mod's own ([audio](audio.md#a-mods-own-sounds)) is made louder or softer there by a tenth, and *Loop from here*, *Loop to here* and *Loop all of it* set its loop from where the line is (`SoundEdits`), each a step. It stops as its page is left. A mod's sounds and music are by name at the head of the timeline's list, as they are in every field that takes a sound.
 
 ## The editor's game
 
@@ -466,4 +633,6 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 - **The Party tab and windows:** `--member <slot>`, `--list inventory|spells|skills|stats`, `--row <n>`, `--details 1`; `--roll 1` rolls a loot table or opens a container's loot window; `--press a,b,up,down` presses a window's buttons in turn, with `left` and `right` in the loot window, `cup` in a shop's and `cleft` and `cright` in a training window.
 - **A cut-scene's line:** `--record <script> --line <key>`, with `--view camera|outside` for the one that's large, or `--stage-only 1` for that one alone in the whole window; `--play-line <n>` plays from there with A pressed n times.
 - **A hand on the stage:** `--hand "look 14,-18.6,73 17,-20,79; double Brenna; key F4; drag Brenna 17,-20.7,81; answer 1; key Ctrl+Z"` does as a person would with the mouse and the keys, and writes what was said after each (`StageHand` has all it takes). Places are in the stage's chunk.
+- **A cinematic:** `--tick <n>` puts its playhead there, and `--hand "scrub 900; drag caption:6.2 60; key C; type Hello; key Enter; cut 3; play 2; picture out/a.png"` works its timeline as the stage's hand does its own (`TimelineHand` has all it takes). `look`, `turn`, `carry` and `lift` are for a composed shot's camera, or for `carry` and `lift` an effect that's chosen, and a drag's cost is written after it.
+- **A sound:** `--hand "click 0.5; key Space; wait 1; button Loop from here; button Hear the join; drop C:/horn.ogg; answer 1"` works its page (`SoundHand` has all it takes), with `click` so far along its shape. Give Godot `--audio-driver Dummy` to keep it out of the speakers.
 - **Screenshots:** `--wait <seconds>` waits first; `--window 1600x900` is the window's size, and `--page-only` cuts the picture to the page; `--ui-screenshot <png>` saves the UI screen too, in its own pixels.

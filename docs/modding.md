@@ -19,7 +19,7 @@ A mod is a plugin, a folder of JSON the game loads after the base game. The base
 
 **What's on a map is placed by hand**: open a map set or a chunk, and drag someone, an item or a scene onto the ground from the list, or right-click where it goes. Click a thing to pick it, then drag it. [Placing on the map](systems/editor.md#placing-on-the-map) has every key.
 
-**Your own pictures and models** are dropped on the window, or picked with Edit, *Bring in pictures and models…* ([your own art](#your-own-art)).
+**Your own pictures, models and sounds** are dropped on the window, or picked with Edit, *Bring in pictures, sounds, models and animations…* ([your own art](#your-own-art), [sounds and music](#sounds-and-music)).
 
 [Lua](#lua) is written in the editor too. Add a *Call Lua* to a trigger's *Do* or to a conversation's line, type a name for a function and press Ctrl+Enter, and it's made, with what it's given in a comment over it. Functions, records and what `e` has are offered as you type, records by their names; what's wrong is marked and said, with a button where it can be put right, such as a flag the op has to say it changes; and F5 tries it, with no need to play up to the battle it's for.
 
@@ -299,6 +299,178 @@ In the editor, the scene is beside the script at the line you're on, through its
 
 **To move someone**, click them in that view and then drag them; marks are moved the same way, and raised by the dot over them. If another line uses the same mark, you're asked whether to move it for all of them or give this line its own. A mark that's missing has a button that makes it where you're looking. A scene that's staged in two places needs its marks in both, and the editor says where one is still to be made. Ctrl+Z takes back any of it ([more](systems/editor.md#changing-it-there)).
 
+## Putting a cinematic together
+
+Make a cinematic with New…, or open one of the game's. It opens on its **Timeline**.
+
+1. **Make its flag** with the button at the top. It's set once the cinematic has been seen, and a trigger or a talk can test it.
+2. **+ Shot** offers every shot that any cinematic has. Each has its own scene, people and camera, which can't be changed here. The first it offers is a new one, [a shot of your own](#a-shot-of-your-own). Drag shots along to put them in order.
+3. **Put the playhead where you want something** by dragging in the ruler, then press C to write a caption or F for a fade. Drag either to move it, and its ends to stretch it.
+4. **The circles on the Music lane** have one piece go on through a cut, or start again after it. A double-click on a piece picks another.
+5. **The circles where two shots meet** have the later one dissolve in from the one before, over a second. Drag either end of the dissolve for longer or shorter, and Delete has it be a cut again. Both shots go on moving through it, and the cinematic is that much shorter.
+6. **Space plays it** from the playhead, with its music.
+
+What's in red never shows, as it's set to start after its shot has ended: drag it back over the shot. Ctrl+Z takes back any of it. [The timeline](systems/editor.md#a-cinematics-timeline) has every key. Play one from a trigger with the `cinematic.play` op.
+
+**In the file** a dissolve is `"dissolve": 60` on the shot that comes in, in ticks. On the first shot it's from the game as it was: from the last picture of the cut-scene whose end plays the cinematic, by a trigger on `script.ended`, so that someone in a doorway goes over into a memory. After the last shot the game always comes back from black.
+
+## A shot of your own
+
+A cinematic's shot can be one you compose, of the game's own places and people. It's a record of its own, a `shot`, and the cinematic says when it's on and for how long, with its music, captions and fades as for any other.
+
+**In the editor,** **+ Shot** and then *A new shot…* asks where it is, a chunk of the map or a scene, and opens on something there. To set its camera, put the playhead where you want it, drag the picture until it's as it should be, and press **Set the camera**, or F4. The line under the picture says what that will do: a new key, or a change to the one that's there, aimed at someone in the middle of the view or else at that spot. Do the same further on and the camera goes from the one to the other. On the **Camera** lane, drag a key to another time, or press 1, 2 or 3 for it to be come to gently, steadily or by a cut. F6 shows the place from outside, where a key is clicked and then dragged, and raised by the dot over it. Its hour, weather and the flags it supposes are beside the picture, under **The shot** ([more](systems/editor.md#a-composed-shots-camera)). 
+
+**Its people** come in by **+ Someone**, and things by **+ Thing**: look at the ground where they're to stand, and pick them. Click one to choose them. Then put the playhead where they're to set off, look at where they're to go, and press **Send there**, or B: the line under the picture says when they'll be there at their own walk. **Do…** has them do something at the playhead, which you see as you go down the list, and **Hold…** puts something in their hand. Each has a row under the camera's lane, where all of that can be dragged to another time. From outside, F6, a click and a drag on one of their marks moves it, and the dot beside it turns them. Shift with a click chooses several, to be sent and moved together ([more](systems/editor.md#a-composed-shots-cast)).
+
+**Fires, bursts and the weather** come in by **+ Effect** and **Weather**, at the playhead ([below](#fire-weather-and-lightning)).
+
+In the file it's this:
+
+```jsonc
+// records/farewell.json. The shot starts at tick 0, and 60 ticks are a second.
+[
+  { "id": "gate:flag/seen", "label": "Seen the farewell" },
+  { "id": "gate:cinematic/farewell", "name": "The farewell", "done": "gate:flag/seen", "shots": [
+    { "shot": "gate:shot/farewell", "length": 420, "captions": [ { "start": 240, "end": 400, "text": "You'll want a coat, {player}." } ] } ] },
+  { "id": "gate:shot/farewell",
+    "place": { "chunk": "aidyn:chunk/0/I08", "hour": 7, "weather": "Fog" },
+    // What the shot needs to be so, whatever has happened in the game.
+    "supposes": { "gate:flag/seen": false },
+    "cast": [
+      // She comes along the road in three seconds, and turns to him. The height is only to say which floor: she's put on it.
+      { "key": "brenna", "entity": "aidyn:entity/0x0243",
+        "path": [
+          { "tick": 0, "position": [22.6, -20, 78.6] },
+          { "tick": 180, "position": [17.4, -20, 77], "facing": [-1, 0, 0] } ],
+        "cues": [ { "tick": 240, "request": "aidyn:request/4", "mode": "Repeated" } ] },
+      { "key": "leader", "entity": "hbht:who/leader", "path": [ { "tick": 0, "position": [15.8, -20, 77], "facing": [1, 0, 0] } ] },
+      // Only there with a second companion in the party.
+      { "key": "friend", "entity": "hbht:who/companion/2", "path": [ { "tick": 0, "position": [15.2, -20, 78.4], "facing": [1, 0, 0] } ] } ],
+    "camera": { "path": [
+      { "tick": 0, "position": [14, -18.2, 74], "aimAt": "brenna" },
+      { "tick": 180, "position": [16, -18.8, 74], "aimAt": "brenna" },
+      // Straight to him, nearer and closer in.
+      { "tick": 300, "position": [17.8, -19, 76.2], "aimAt": "leader", "fov": 30, "cut": true } ] } }
+]
+```
+
+- **A key says what's so by its tick,** and what it leaves out goes on between the keys that say it. So the camera can move by some keys and zoom by others, and another mod can change one key of yours.
+- **Places are in the chunk's own coordinates,** as its map objects' are: the map shows them as you point at it.
+- **Walking.** From one position to the next they walk, or run if that's nearer the speed, and their feet keep to the ground. At their own pace nobody's steps are hurried: Alaron walks 1.4 a second and runs 4.2, and Brenna 1.9 and 5.5. `"flies": true` has someone go through the air.
+- **`model`** in place of `entity` puts in a thing: an actor, or a scene, whose cues name one of its animations with `animation`.
+- **`mode`** is what comes after an animation: `Once` has them stand again, `Repeated` goes on till the next cue and `Held` leaves them as it ended.
+- **Stepping back,** staggering or being shoved is an animation of your own: walking, they always face the way they go. One that ends somewhere else than it began takes them there, and they go on from there ([how](#a-step-back)). `"carries": "Always"` on a cue takes them along with one that comes back again, such as a blow that sends them reeling, and `"Never"` plays any on the spot.
+- **`holds`** puts an item in their hand: `[ { "tick": 60, "item": "aidyn:item/0x0710" } ]`, and with no `item` puts it away.
+- **The camera shakes** by `shakes`, beside its `path`: `"shakes": [ { "tick": 60, "length": 90, "strength": 2.5, "speed": 4 } ]` is the ground shaking for a second and a half. `strength` is how far it turns the view, in degrees, and `speed` how many times it swings in a second. A ship in a storm is about 4 and 0.2, and a camera held by hand 0.6 and 0.4. It comes in and dies away by itself. In the editor K puts one in, Up and Down make it stronger or weaker, and its bar is dragged.
+- **The camera** eases from key to key. `"easing": "None"` has it come to one in a straight line at one speed, `cut` has it there at once, and `roll` leans it. One aimed at someone who isn't in the party is passed over.
+  A move with more in it than keys give can be [made in Blender](#a-camera-moved-in-blender).
+- **A tick before 0** is before the shot starts, for someone who's walking already in its first picture.
+
+The shot plays the same each time, and nothing in the game changes but the cinematic's `done` flag. `mod check` says what's wrong with one, such as a key past its end. [What's heard in it](#sounds-in-a-cinematic) is its place, its cast and its weather, and what you put in. [Cinematics](systems/cinematics.md#composed-shots) has the whole of it.
+
+### Fire, weather and lightning
+
+**In the editor,** look at the ground where something's to burn, or choose someone for it to be on, and press **+ Effect**, or J. The list has the game's fire and explosion, and what every spell, potion and flask shows, by its name; each is played in the picture as you come to it. What you pick is a bar on the **Effects** lane: drag it to another time, or its end to have it go on for longer. B puts it where you're looking, H on someone of the cast, and Up and Down have it be larger or smaller. From outside, F6, it's a star to drag, with a dot over it to raise it. **Weather**, or L, has rain, a storm, snow, fog, a clear sky or a wind come on from the playhead, over three seconds, or lightning strike there. Two keys on the **Weather** lane say when it begins to and when it has. The two lanes are only there once there's something on them ([more](systems/editor.md#a-shots-effects-and-weather)).
+
+In the file they're beside the shot's `cast` and `camera`:
+
+```jsonc
+"effects": [
+  // A camp fire that's burning already in the first picture. It gives light.
+  { "key": "camp", "effect": "aidyn:explosion/0", "part": "Fire", "tick": -120, "length": 2000, "position": [18.6, -20.7, 75.4], "scale": 0.6 },
+  // Flames on her, that go with her.
+  { "key": "spell", "effect": "aidyn:actor/0x1C55", "tick": 200, "on": "brenna" },
+  { "key": "chimney", "effect": "gate:emitters/smoke", "tick": -240, "length": 2000, "position": [20, -20.4, 79] } ],
+"weather": {
+  // It's as the place's weather has it till 120, and a storm by 300.
+  "path": [
+    { "tick": 120, "weather": "Fog" },
+    { "tick": 300, "weather": "Rain", "hard": 3, "wind": 0.8, "windToward": [1, 0, 0], "gusts": 0.7 } ],
+  "lightning": [ { "tick": 330 }, { "tick": 338 } ] }
+```
+
+- **`effect`** is the game's explosion, `aidyn:explosion/0`, whose `part` is its `Fire` or its `Burst` of sparks, or without one all of it; the actor that a spell, a potion or a flask plays, which its record names; or emitters of your own.
+- **Where:** a `position` in the shot's coordinates, or `on` someone or something of the cast, by their key. With both, the position is how far from them, turned as they are: `[0, 1.6, 0]` is over their head. `toward` is whom a spell flies to.
+- **How long:** with no `length` it plays once, as in the game. With one, it goes on for that many ticks: a fire burns, and what's over sooner begins again. Then what's in the air dies away.
+- **The weather** goes evenly from one key to the next, and `cut` has it be so all at once. `hard` is how hard it falls: 1 is the hardest that the game has, which hardly shows from close by, and 4 the most there is. `wind` is from 0 to 1, the game's strongest, toward `windToward`; it slants the rain and takes the clouds with it, and `gusts`, from 0 to 1, have it come and go. Trees and sails don't move in it. Under a roof, where the game has no sky, there's no weather.
+- **Lightning** lights everything up for a moment. Two or three strokes a few ticks apart look like one that flickers.
+
+**Smoke, sparks or a fountain of your own** are an `emitters` record:
+
+```json
+[ { "id": "gate:emitters/smoke", "emitters": [ {
+  "flags": "Fade, Scales", "texture": "aidyn:texture/0x0000",
+  "lifetime": 600, "interval": 6, "particleLifetime": 240,
+  "position": [0, 0, 0], "spawnJitter": 0.1, "direction": [0, 1, 0], "speed": 1.4, "velocityJitter": 0.3,
+  "minScale": 0.6, "maxScale": 0.9, "endScale": 3,
+  "minColor": [90, 90, 95, 220], "maxColor": [130, 130, 135, 255], "fadeColor": [130, 130, 135, 0],
+  "locator": { "index": 0, "scene": 0 }, "target": { "index": 0, "scene": 0 }, "targetPosition": [0, 0, 0],
+  "acceleration": [0, 0, 0], "accelerationChange": [0, 0, 0], "acceleration2": [0, 0, 0], "acceleration2Change": [0, 0, 0] } ] } ]
+```
+
+It gives off one particle every `interval` ticks for `lifetime`, or `burst` of them at once. Each leaves along `direction`, with a `speed` of 1 going about a third of a unit in a second, and lives for `particleLifetime`, over which `Fade` has it go to `fadeColor` and `Scales` to `endScale`. `acceleration`, times `accelerationScale`, is added to its speed each tick, which is how sparks fall. Its picture is a `texture`, the game's or [your own](#pictures). + Effect lists it under your mods' own. All of a record's emitters start at once, where the effect is; an emitter's `delay` has it wait.
+
+### Sounds in a cinematic
+
+**A shot you compose is heard by itself**: rain as hard as it falls, thunder after lightning, footsteps by the ground, voices and weapons as people are struck or swing, explosions and spells, and what the place sounds like. In the editor Shift+X turns any of them off, and in the record it's `"silent": { "place": true }`, with `rain`, `thunder`, `steps`, `voices`, `effects` and `place`. `"silent": true` on one of the cast is for theirs. Lightning's thunder comes three quarters of a second after it: `{ "tick": 330, "thunder": 180 }` has it three seconds off, and softer.
+
+**Any other sound** goes in with **+ Sound**, or X, at the playhead. The list says what each is, by what plays it in the game, and plays it as you come to it. It works in the game's own shots too. In the record it's in the cinematic's shot, beside `captions`:
+
+```jsonc
+{ "shot": "gate:shot/farewell", "length": 420, "sounds": [
+  // Once, for as long as it lasts.
+  { "sound": "aidyn:sequence/0x0729", "start": 90, "on": "brenna" },
+  // Over and over for five seconds, at half its loudness, coming in and dying away.
+  { "sound": "aidyn:sequence/0x0575", "start": 0, "length": 300, "volume": 0.5, "fadeIn": 60, "fadeOut": 90 } ] }
+```
+
+- **`on`** someone of the cast, or at a `position`, it's heard from the camera: softer further off, and on the side it's seen on. With neither it's everywhere the same.
+- **It goes on over a cut** till its length is up. Take that off, and it plays once.
+- **The game has no sound** for wind, snow or a fire, so those are quiet unless you put something in. A [sound of your own](#sounds-and-music) goes in as any other does.
+
+### A camera moved in Blender
+
+A crane, a handheld drift or a long flight is easier made where there's a rig and a curve to work on. Write the shot out, move its camera there, and bring that camera back. **The file you write out has the base game's place and people in it, so it's for your own computer and never for a mod.** What comes back into your mod is the camera's move alone.
+
+1. **Write the shot out.** With the playhead in it, **Blender…** and then *Write the shot out for Blender…*; by command, `hbht-cli mod model gate:shot/farewell farewell.glb`. Keep it outside your mod, which it's refused in.
+2. **Open it in Blender.** In a new file, set Output, **Frame Rate to 60 first**, so that a frame there is a tick here, then File, Import, glTF 2.0. Set the scene's end to the shot's last picture, its length less 3. The place is there with everyone in it, going about the shot as you scrub, and `shot camera` has the way it goes now. With 24 or 30 it works too, and what's between the frames is filled in evenly.
+3. **Look through it**: select `shot camera`, and View, Cameras, *Set Active Object as Camera*. Set Output, Resolution to 4 by 3, such as 1440 by 1080, as a cinematic's picture is, or what you see at the sides isn't what will be seen.
+4. **Move it.** To begin again, take its keys off with only it selected and Object, Animation, *Clear Keyframes…*; it stays where it is. Then key it, put it under an empty and turn that, or have it follow somebody by a constraint. Its lens is *Focal Length*, or *Field of View*, in its own properties, with a key there as for anything. Don't rename the empty called `gate:shot/farewell`, which says what shot it is and where its coordinates start. Anything else can be moved, hidden or taken out: none of it comes back.
+5. **Export it** with File, Export, glTF 2.0, as **glTF Binary (.glb)**. Three things there are off or otherwise until you set them:
+   - **Data, Cameras: on.** Without it there's no camera in the file.
+   - **Animation, Animation mode: *Active actions merged*.**
+   - **Animation, *Animation Pointer (Experimental)*: on,** if the lens changes. Without it the lens stays as it is on the first frame, and Blender doesn't say so.
+
+   And one more for a camera that a constraint, a path or a driver moves: **Animation, *Bake All Objects Animations*: on**. Without it, it comes out as if it had none. Leave *+Y Up* on.
+6. **Bring it in**: drop the file on the timeline, or **Blender…**, *Bring in a camera's move…*; by command, `hbht-cli mod bring crane.glb`. The camera's lane has it as one bar, with its name and how long it is, and what's said tells you its lens and how it goes with the shot's length. If the file has several cameras, you're asked which.
+7. **Go back and forth.** Change it in Blender, export it over the old file and drop it again: *Put it in its place* has the shot go by the new one, begun where you'd put the old one. Writing the shot out again has the camera as it goes now.
+
+In the file it's this, and the move is `assets/gate/cameramove/crane.glb`:
+
+```json
+"camera": { "move": "gate:cameramove/crane" }
+```
+
+- **It begins on the frame you had it begin on.** Drag the bar, or `"moveStart": 61`, for another tick. Before it begins the camera waits where it begins, and once it's over it stays where it ends. A `moveStart` under 1 has the shot come in on it part-way.
+- **It's the whole of the camera,** so keys can't change its aim or lens. Those the camera had are kept and not followed. For some of each, make two shots of the one, with a cut between.
+- **Back to keys**: Delete with the bar chosen, or **Blender…**, *Go back to keys*. The old keys are gone by again, or a few made along the move where there were none. The move stays in the mod until you take it out.
+- **What isn't in the file**: what people hold, the sky, fires and smoke, and light, so it's all plainly lit. Someone with [an armature of your own](#people-and-creatures) stands as they were made. Trees that are flat cards don't turn to your camera. In Blender's Solid view leaves are filled in where the game has gaps; Material Preview has the gaps.
+
+## Music across a cinematic's shots
+
+A cinematic is a list of `shots`, and each starts its own `music`, which stops at the cut. To have one piece play on over several, name it on the first of them and give the rest `musicGoesOn` in place of `music`:
+
+```jsonc
+// The rest of each shot, its scene, animation, length, near and far, is as ever.
+"shots": [
+  { "music": "aidyn:sequence/0x0601", … },
+  { "musicGoesOn": true, … },  // The same piece, without a break.
+  { … }                        // Neither, so it's silent.
+]
+```
+
+Naming the same `music` again starts it over. The first shot has nothing to go on from, and a shot can't have both: `mod check` says so. [Cinematics](systems/cinematics.md#music-across-cuts) has the rest.
+
 ## Lua
 
 For what records and triggers can't say: arithmetic, a table to look things up in, a choice among many. A handler is a function in a file in your plugin's `lua/` folder, called by a `lua` op. [Lua](systems/lua.md) has the whole of it.
@@ -411,13 +583,14 @@ A picture is a PNG, and a model a glTF, as Blender exports it. Drop the file on 
 { "id": "mymod:item/hat", "name": "Straw Hat", "icon": "mymod:image/hat", "model": "mymod:scene/hat", … }
 ```
 
-There's no record to write. An asset is a file in the mod's `assets` folder, and where it is says what it is: `assets/<namespace>/<type>/<name>`. So you can put one there by hand as well, or save over it from your paint program with the editor open, which shows it as you do.
+But for a sound, there's no record to write. An asset is a file in the mod's `assets` folder, and where it is says what it is: `assets/<namespace>/<type>/<name>`. So you can put one there by hand as well, or save over it from your paint program with the editor open, which shows it as you do.
 
 | | Type | File |
 | --- | --- | --- |
 | A picture in the menus: an icon, a portrait, a menu's own | `image` | `assets/mymod/image/hat.png` |
 | A picture on a model, or a particle's | `texture` | `assets/mymod/texture/spark.png` |
 | A model | `scene` | `assets/mymod/scene/hut.glb` |
+| A sound or a song | `sequence` | `assets/mymod/sequence/horn.ogg`, or `.wav`, with [a record](#sounds-and-music) for how it's played |
 
 **To replace one of the base game's**, give the file the base game's ID: `assets/aidyn/image/0x0108.png`. In the editor, open the old one and drop yours on it, or use Edit, *Put a file in this one's place…*; by command, `mod bring grass.png aidyn:texture/0x0CDB`. A texture is replaced in every model that has it. Taking your file out (Edit, *Take out the file*, or `mod revert`) brings the old one back. Where two mods replace the same one, the one that loads later is used, and `hbht-cli conflicts` says so.
 
@@ -498,8 +671,11 @@ You can make an animation for any person, creature or thing the game has: a fall
 
 1. **Write the model out.** Open the town guard's actor (`aidyn:actor/0x2A58`), or the guard himself, and use Edit, *Write this model out to animate…*; by command, `hbht-cli mod model aidyn:actor/0x2A58 guard.glb`. Keep it outside your mod.
 2. **Open it in Blender.** In a new file, set Output, Frame Rate to 60 (30 or 24 will do), then File, Import, glTF 2.0. He's in pieces, as the game has him: each part is an object called `transform` and a number, set at the joint it turns about, all under an empty called `aidyn:scene/0x2A46`. **Leave the names and what's under what as they are**: that's how the game knows them. There are no bones, so you work in Object Mode.
-3. **See what he does already.** The animations he has are in the file, named for what they're for, `borg6 10838 standing`, each a track in the Nonlinear Animation editor. Star one to play it. Take the tracks out before you start on yours, or they'll play under it.
-4. **Animate.** Turn and move the parts and key them (I, *Location & Rotation*). `transform 2` is the whole of him, and `transform 3`, under it, is mostly the hips: lower that for a fall. Start from how he stands, as the game goes from one animation to the next at once, and end on just the pose he's to be left in, with a key there. For someone who's only ever found in it, one keyframe is enough. The ground is at 0.
+3. **See what he does already.** The animations he has are in the file, named for what they're for, `borg6 10838 standing`, each a track in the Nonlinear Animation editor. Beside those, every part comes in playing the first of them, for a guard `borg6 10823 sneak`, and **what you key goes into that one, with the rest of him sneaking under it**, until you put him in a pose of your own:
+   - Before you import, turn on Edit, Preferences, Add-ons, glTF 2.0, *Animation UI*. Then the Dope Sheet's sidebar (N) has a **glTF** tab that lists his animations, and the star beside one has all of him play it. (The Nonlinear Animation editor's own stars are for a part at a time.)
+   - Star `borg6 10838 standing`, and go to frame 1.
+   - Select everything (A), and Object, Animation, *Bake Action…*, from frame 1 to 1, with *Overwrite Current Action* off. Now each part has an action of its own, which has it standing on frame 1 and nothing else. The tracks can stay: they don't play.
+4. **Animate.** Turn and move the parts and key them (I, *Location & Rotation*). `transform 2` is the whole of him, and `transform 3`, under it, is mostly the hips: lower that for a fall. He starts from how he stands, as you've baked it, since the game goes from one animation to the next at once. End on just the pose he's to be left in, with a key there. For someone who's only ever found in it, one keyframe is enough. The ground is at 0.
 5. **Export** with File, Export, glTF 2.0: **glTF Binary (.glb)**, Transform *+Y Up* on, Animation on, and Animation mode *Active Actions merged*, so all the parts make one animation.
 6. **Bring it in**: drop it on the editor's window, or `hbht-cli mod bring fall.glb`. It's `mymod:animation/fall`, and its page plays it. What was changed or left out is said in the Problems panel. If the file has several of yours, you're asked which.
 7. **Give it to him.** An actor's `states` say which animation plays for which request. This gives every guard with this actor a fall, for Dying:
@@ -516,9 +692,67 @@ The first is the new state, which goes back to standing (state 0) when it's over
 - **One animation does for every model put together the same way**: this one is all three town guards' (`0x2A58`, `0x2A82` and `0x2AAE`), so patch each. Where it doesn't fit, `mod check` says which part is missing.
 - **For something that isn't dying**, add a request of your own and use it in place of `aidyn:request/9`: `{ "id": "mymod:request/asleep", "label": "asleep", "onGround": true }`. `onGround` says that whoever's found in it is down on the ground, lying or sitting, so the player walks over them and the camera looks down there.
 - **To have it go on**, as breathing does, end it as it began, give its state a branch back to itself for the request, ahead of the way out (`{ "request": "mymod:request/asleep", "chance": 100, "interrupts": false, "state": "mymod:sleep" }`), and `"repeats": true` in the `pose`.
-- **Going forward is walking.** What `transform 2` does along the way he faces (Blender's −Y) carries him over the ground. Up, down and sideways only move how he's drawn.
+- **Going forward is walking.** What `transform 2` does along the way he faces (Blender's −Y) carries him over the ground, ahead or back. Up, down and sideways only move how he's drawn, and so does turning it.
+
+#### A step back
+
+For someone in [a shot of your own](#a-shot-of-your-own) to back away from something, make them a step back and give it to their actor under a name. Every scene can use it then. For the town guard:
+
+1. **Write him out, open him in Blender and have him stand**, as above.
+2. **Move him back by `transform 2`**: key its place where it is on the first frame, and half a unit along Blender's +Y, which is behind him, on the last, frame 61, a second later. That's all of him, sliding.
+3. **Give him feet.** His left leg is `transform 4`, with its shin, `transform 7`, and its foot, `transform 15`; his right is `5`, `8` and `16`. Turn each about its own X (R, X, X), so that one foot is lifted and set down half a unit behind where it was, and then the other. While a foot is down it has to stay where it is on the ground as he goes back over it: an empty put at the ankle shows whether it does. Keys three to five frames apart are enough. Lower `transform 3` by 0.05 in the middle, or his legs are too straight to reach.
+4. **End as he stands**, half a unit further back, as he goes back to standing at once: before you turn anything, select it all and key it on the last frame too. For more than a step, have him do it over and over in the shot.
+5. **Export it**, *Active Actions merged*, **and bring it in** as `mymod:animation/step_back`.
+6. **Name it and give it to him.** The request's `label` is what the editor calls it:
+
+```json
+[
+  { "id": "mymod:request/step_back", "label": "Step back" },
+  { "patch": "aidyn:actor/0x2A58", "states": [
+    { "index": "mymod:step_back", "animation": "mymod:animation/step_back", "branches": [{ "chance": 100, "state": 0 }] },
+    { "index": 0, "branches": { "$prepend": [{ "request": "mymod:request/step_back", "chance": 100, "interrupts": true, "state": "mymod:step_back" }] } } ] }
+]
+```
+
+7. **Use it.** In the timeline, choose him, put the playhead where he's to step back, and press **Do…**, or Y. *Step back* is first in the list, says how far it goes, and you see him do it. Its bar has an arrow to the left. **Send there** afterwards has him walk from where he's come to. In the file it's a cue: `{ "tick": 60, "request": "mymod:request/step_back" }`.
+
+A shove or a stumble is made the same way, ahead or back. One to the side is seen, but he's back in his place when it's over: turn him first, so that it's behind him. For someone else's actor, make one for them, or patch each actor whose model is put together the same way.
 
 **A file that can't be used** is a problem like a record's, named with the file and the reason, and the game doesn't start with it. Your files are found only in your mod's folder, and a model has everything it needs inside its one file.
+
+### Sounds and music
+
+A sound of your own, or a song, is a file: an OGG Vorbis, or a WAV. Say you've made a horn, `horn.wav`, that's to blow as Brenna comes to the gate.
+
+1. **Bring it in.** Drop it on the editor's window, or run `hbht-cli mod bring horn.wav -m mymod`. It's copied into your mod as `mymod:sequence/horn`, its loudness is measured, and its page opens. *Loop* and *Hear the join* there are for one that goes on.
+2. **Name it where a sound is named**, by typing its name in the link's box. In a conversation, a cut-scene or a trigger that's *Play a sound*; in a cinematic it's at the top of **+ Sound**'s list:
+
+   ```jsonc
+   { "op": "sound.play", "sound": "mymod:sequence/horn" }
+   // Or in a cinematic's shot, two seconds in.
+   "sounds": [{ "sound": "mymod:sequence/horn", "start": 120 }]
+   ```
+
+   A map set's, a chunk's or a cinematic's `music` takes a song the same way, and so does everything else that has a sound: a chest, a footstep, a weapon, a spell, the menus, the title ([all of them](systems/audio.md#where-a-mods-own-is-heard)).
+3. **Hear it** where it's played, in the timeline or in the game.
+4. **Change it.** Drop a newer take on its page, or `mod bring horn2.wav mymod:sequence/horn`. The name you gave it, its volume and its loop stay.
+
+How it's played is on its record, which was made as you brought it in:
+
+```jsonc
+{ "id": "mymod:sequence/horn", "label": "Horn", "recording": { "volume": 1, "loudness": -9.6 } }
+```
+
+- **`volume`** is how loud it is beside the game's own. At 1 it's as loud as they are, however loud your file was made, so there's no need to turn a file down for the game, whose own sounds are quiet. *Softer* and *Louder* on its page change it, from 0.05 to 2. A half is a good deal quieter: it's a quarter of the strength.
+- **`loudness`** is how loud the file itself is, as it was measured. Leave it as it is. If you save over the file in the mod's folder, bring it in again to have it measured, and `mod check` tells you if you forgot.
+- **`loop`** is what it goes round where it's played over and over, as a place's music is, in samples of the file: `{ "start": 441000, "end": 4851000 }` plays the first ten seconds once. Without one it goes round all of it. Click along its shape and press *Loop from here* or *Loop to here*. A loop that your file has already is taken from it: a WAV's, as samplers write it, or an OGG's `LOOPSTART` and `LOOPLENGTH`.
+- **`music`** says it's a song and not a sound. Thirty seconds or more is taken for one, and so is anything with a loop in it.
+
+**Make long ones OGG.** It's a tenth of a WAV's size, and that's what everyone downloads. An MP3, a FLAC or an Opus can't be used: save it as OGG Vorbis in a sound editor such as Audacity. It may be mono or stereo, at any usual rate, and up to half an hour long. A sound that's heard from somewhere, as a horn on a wall is, is better in mono. Cut off any silence before it, or it's heard late.
+
+**To replace one of the base game's**, open its page and drop yours on it, or `mod bring theme.ogg aidyn:sequence/0x0632`, which is the title's. Taking yours out brings the old one back.
+
+**Use only what you've the right to give away**: what you made yourself, or what its maker lets you share, by a licence that says so. Say whose it is in your mod's description. A song you bought isn't yours to put in a mod, and neither is a recording of the game's own music.
 
 ## Checking a mod
 
@@ -549,5 +783,5 @@ The first is the new state, which goes back to standing (state 0) when it's over
 
 ## Not ready yet
 
-- **Sounds, music, fonts and collision**, yours or in place of the base game's, and a model that moves in place of one of the game's, though you can give anyone [an actor of your own](#people-and-creatures). [Pictures, models and animations](#your-own-art) are ready.
+- **Fonts and collision**, yours or in place of the base game's, and a model that moves in place of one of the game's, though you can give anyone [an actor of your own](#people-and-creatures). [Pictures, models, animations](#your-own-art) and [sounds and music](#sounds-and-music) are ready.
 - **More of the battle**: an effect before it lands, choosing whom an enemy can target, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.

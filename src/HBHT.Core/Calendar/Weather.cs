@@ -319,6 +319,9 @@ public sealed class Weather
     /// </summary>
     public void ResumeDrawing() => Wanted = Precipitation;
 
+    /// <summary>Has the fog, the wind and lightning's flash as they're said to be, with nothing of its own to change them: a composed shot's copy, which goes by the tick.</summary>
+    internal void Show(float fog, Vector3 wind, bool isFlash) => (Fog, FogTime, Wind, Flash) = (fog, fog, wind, isFlash);
+
     /// <summary>
     /// A tick of what's drawn (<c>ProcessWeather</c>): what falls dies away before another starts and rises to the
     /// weather's intensity, and the fog moves toward the weather's. Where the terrain doesn't draw the sky, there's no

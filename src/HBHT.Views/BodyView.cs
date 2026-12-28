@@ -41,6 +41,9 @@ public abstract partial class BodyView : Node3D
     private readonly PluginSet? _plugins;
     private readonly ActorRecord? _actor;
 
+    /// <summary>What it holds that hangs hangs straight down and doesn't swing, as a swing goes by every tick before it.</summary>
+    protected bool HoldsStill { get; init; }
+
     /// <summary>Its right hand, where that isn't its scene's locator 0, once something's been put in it.</summary>
     private (HandPlace? Place, bool Known) _right;
 
@@ -362,7 +365,7 @@ public abstract partial class BodyView : Node3D
             {
                 hung.Node.TopLevel = true;
                 var at = hand.GlobalPosition;
-                hung.Node.GlobalTransform = new Transform3D(new Basis(sway.Step(at.ToNumerics()).ToGodot()) * _turn!.GlobalBasis, at);
+                hung.Node.GlobalTransform = new Transform3D(new Basis(HoldsStill ? Quaternion.Identity : sway.Step(at.ToNumerics()).ToGodot()) * _turn!.GlobalBasis, at);
             }
         }
     }

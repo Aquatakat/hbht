@@ -13,18 +13,45 @@ public static class AssetCheck
     // By where a file is, its size and when it was written, as the editor loads the mod again at every edit.
     private static readonly ConcurrentDictionary<(string Path, long Size, DateTime Written, string Type), (string? Problem, IReadOnlyList<string> Notes)> Checked = [];
 
-    /// <summary>The extension a type's files have, without its point, or null for a type with none.</summary>
+    /// <summary>The extension a type's files have, without its point, for one that's a file alone, or null for any other. A sequence is a record with a file (<see cref="ExtensionsOf"/>).</summary>
     public static string? ExtensionOf(string type) => type switch
     {
         RecordTypes.Image or RecordTypes.Texture => "png",
-        RecordTypes.Scene or RecordTypes.Animation or RecordTypes.Collision or RecordTypes.Fill => "glb",
+        RecordTypes.Scene or RecordTypes.Animation or RecordTypes.CameraMove or RecordTypes.Collision or RecordTypes.Fill => "glb",
         RecordTypes.Sample => "wav",
-        RecordTypes.Sequence => "dcm",
         _ => null,
     };
 
-    /// <summary>Whether a mod's files of a type are known to work, and so are checked: images, textures, models and animations.</summary>
-    public static bool IsReady(string type) => type is RecordTypes.Image or RecordTypes.Texture or RecordTypes.Scene or RecordTypes.Animation;
+    /// <summary>What a sequence's file may be: its notes, or a recording.</summary>
+    private static readonly IReadOnlyList<string> OfSequences = ["dcm", "ogg", "wav"];
+
+    /// <summary>Every extension a type's files may have, or none for a type that has no files.</summary>
+    public static IReadOnlyList<string> ExtensionsOf(string type) => type == RecordTypes.Sequence ? OfSequences : ExtensionOf(type) is { } only ? [only] : [];
+
+    /// <summary>The extension a file of a type has by what's in it.</summary>
+    public static string? ExtensionFor(string type, ReadOnlySpan<byte> file) => type == RecordTypes.Sequence ? RecordingFile.ExtensionFor(file) : ExtensionOf(type);
+
+    /// <summary>Whether a mod's files of a type are known to work, and so are checked: images, textures, models, animations, cameras' moves, and sounds and music.</summary>
+    public static bool IsReady(string type) => type is RecordTypes.Image or RecordTypes.Texture or RecordTypes.Scene or RecordTypes.Animation or RecordTypes.CameraMove or RecordTypes.Sequence or RecordTypes.Sample;
+
+    /// <summary>What a recording on disk is, or null for one that can't be used. It's found from its headers, and kept as an asset's check is, without the file.</summary>
+    public static RecordingFacts? Recording(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            var key = (path, file.Length, file.LastWriteTimeUtc);
+            return Recordings.TryGetValue(key, out var known) ? known : Recordings[key] = Extension(path) == "dcm" ? null : RecordingFile.Read(path).Facts;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    private static readonly ConcurrentDictionary<(string Path, long Size, DateTime Written), RecordingFacts?> Recordings = [];
+
+    private static string Extension(string path) => Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
 
     /// <summary>What to do instead of putting a file in place of one of the game's animations, which have none.</summary>
     internal const string GamesAnimation = "The game's own animations are inside its models, so there's no file to replace. Give yours a name of the mod's, and name it in the actor's states in place of the game's.";
@@ -43,9 +70,11 @@ public static class AssetCheck
             if (!file.Exists)
                 return ("The file isn't there.", []);
             if (file.Length > MostBytes)
-                return (TooLarge(file.Length), []);
+                return (TooLarge(type, file.Length), []);
             var key = (path, file.Length, file.LastWriteTimeUtc, type);
-            return Checked.TryGetValue(key, out var known) ? known : Checked[key] = Of(type, File.ReadAllBytes(path));
+            // Of a recording only its headers are read here: it may be a long one, and the game starts by this.
+            return Checked.TryGetValue(key, out var known) ? known : Checked[key] = type != RecordTypes.Sequence ? Of(type, File.ReadAllBytes(path))
+                : Extension(path) == "dcm" ? (null, []) : OfRecording(() => RecordingFile.Read(path), file.Length);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -57,14 +86,28 @@ public static class AssetCheck
     public static (string? Problem, IReadOnlyList<string> Notes) Of(string type, byte[] file)
     {
         if (file.Length > MostBytes)
-            return (TooLarge(file.Length), []);
+            return (TooLarge(type, file.Length), []);
         switch (type)
         {
+            case RecordTypes.Sequence:
+                return RecordingFile.ExtensionFor(file) == "dcm" ? (null, []) : OfRecording(() => RecordingFile.Parse(file), file.Length);
+            case RecordTypes.Sample:
+                try
+                {
+                    Wav.Decode(file);
+                    return (null, []);
+                }
+                catch (InvalidDataException e)
+                {
+                    return ($"{e.Message} It's one of a sequence's instruments, so it has to be a WAV, mono and 16-bit.", []);
+                }
             case RecordTypes.Image or RecordTypes.Texture:
                 return (ImageHeader.PngProblem(file), []);
             case RecordTypes.Scene:
                 if (AnimationReader.SceneIn(file) is { } games)
                     return ($"It has the parts of the game's own {games}, which was written out to be animated and isn't the mod's to have: only the animation is. Bring it in as an animation.", []);
+                if (CameraMoveReader.IsOfShot(file))
+                    return ("It has the place and the people of a shot in it, which were written out to move its camera among and are the game's, not the mod's to have: only the camera's move is. Bring it in as one.", []);
                 try
                 {
                     // One the importer wrote, which a mod may have changed, is read as the game reads it.
@@ -91,10 +134,43 @@ public static class AssetCheck
                 {
                     return (e.Message, []);
                 }
+            case RecordTypes.CameraMove:
+                try
+                {
+                    return (null, CameraMove.Read(file).Notes);
+                }
+                catch (InvalidDataException e)
+                {
+                    return (e.Message, []);
+                }
             default:
                 return (null, []);
         }
     }
 
-    private static string TooLarge(long bytes) => $"It's {bytes / (1024 * 1024)} MB, and a file may be {MostBytes / (1024 * 1024)} at most: make its images smaller, or the model simpler.";
+    // A WAV that's longer than a sound effect is.
+    private const int LargeWav = 10 * 1024 * 1024, LargeOgg = 20 * 1024 * 1024;
+
+    private static (string? Problem, IReadOnlyList<string> Notes) OfRecording(Func<RecordingFile> read, long bytes)
+    {
+        try
+        {
+            var its = read();
+            var notes = new List<string>();
+            if (its.IsWav && bytes > LargeWav)
+                notes.Add($"It's a WAV of {bytes / (1024 * 1024)} MB. As an OGG Vorbis it would be about a tenth of that, for everyone who downloads the mod, and sound the same.");
+            else if (!its.IsWav && bytes > LargeOgg)
+                notes.Add($"It's {bytes / (1024 * 1024)} MB, which everyone who has the mod downloads. A quality of 5 or 6 is as good as can be heard, and is about a megabyte a minute.");
+            if (its.EndsAbruptly)
+                notes.Add("It has no end to it, so it may have been cut short. If it isn't all there, export or copy it again.");
+            return (null, notes);
+        }
+        catch (InvalidDataException e)
+        {
+            return (e.Message, []);
+        }
+    }
+
+    private static string TooLarge(string type, long bytes) => $"It's {bytes / (1024 * 1024)} MB, and a file may be {MostBytes / (1024 * 1024)} at most: "
+        + (type is RecordTypes.Sequence or RecordTypes.Sample ? "save it as OGG Vorbis, which is about a tenth of a WAV." : "make its images smaller, or the model simpler.");
 }

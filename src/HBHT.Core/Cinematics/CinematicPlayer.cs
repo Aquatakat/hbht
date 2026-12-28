@@ -1,7 +1,14 @@
 using HBHT.Core.Scripts;
+using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Cinematics;
+
+/// <summary>The shot that another dissolves in from, while it does.</summary>
+/// <param name="Shot">Which of the cinematic's it is, from 0.</param>
+/// <param name="Time">The time its scene is posed at.</param>
+/// <param name="Seen">How much of the picture is still its, from 1, all of it, to 0: a tick before the dissolve it would be 1, and a tick after, 0.</param>
+public readonly record struct CinematicLeaving(int Shot, int Time, float Seen);
 
 /// <summary>
 /// Plays a cinematic (game mode 0xE, <c>Cinematic.Tick</c>, <c>0x80053934</c> in 1.0): its shots in order, each its
@@ -24,6 +31,10 @@ namespace HBHT.Core.Cinematics;
 /// captions leaves the last list's state as it was. Fades (<c>Cinematic.StepFades</c>, <c>0x800541f0</c>) carry their
 /// colour across shots.
 /// </para>
+/// <para>
+/// A mod's shot may dissolve in from the one before it (<see cref="CinematicShot.Dissolve"/>, docs/systems/cinematics.md#dissolves): it starts while that has as many pictures left, both are drawn, and there's no tick between
+/// them that isn't. What either has to say or to fade is due by its own clock all the while.
+/// </para>
 /// </remarks>
 public sealed class CinematicPlayer
 {
@@ -35,18 +46,21 @@ public sealed class CinematicPlayer
     private bool _startPending = true;
     private int _next;
 
-    // The captions (Cinematic.Captions, 0x800e09c0): the list being read, the next caption's place in it, when it's due
-    // and for how long, the clock, and the caption showing with the ticks it has left.
-    private IReadOnlyList<CinematicCaption> _captions = [];
-    private int _nextCaption;
-    private int? _due;
-    private int _captionClock, _captionLeft;
-    private string? _caption;
+    // How long each shot dissolves in over, how much of the one that's on has been, and whether the last one's music goes with it.
+    private readonly IReadOnlyList<int> _dissolves;
+    private int _dissolved;
+    private bool _musicLeaves;
 
-    // The fades (0x800e09a8 on): the next entry, the shot clock, the overlay's colour, how long it stays, its progress
+    // The captions (Cinematic.Captions, 0x800e09c0): the list being read, with that of a shot that's being dissolved from, and the caption showing with the ticks it has left.
+    private CaptionList? _captions, _captionsLeaving;
+    private int _captionLeft;
+    private string? _caption;
+    private (int Shot, int At) _captionPlace, _fadePlace;
+
+    // The fades (0x800e09a8 on): the shot's, with those of one that's being dissolved from, the overlay's colour, how long it stays, its progress
     // and its rate a tick.
-    private int _fadeClock, _fadeNext, _fadeLeft;
-    private CinematicShot? _fadeShot;
+    private FadeList? _fades, _fadesLeaving;
+    private int _fadeLeft;
     private float _fadeProgress, _fadeRate;
     private byte _r, _g, _b;
 
@@ -55,6 +69,7 @@ public sealed class CinematicPlayer
     {
         _cinematic = cinematic;
         _leader = leader;
+        _dissolves = CinematicShot.Dissolves(cinematic.Shots);
     }
 
     public CinematicRecord Cinematic => _cinematic;
@@ -74,11 +89,32 @@ public sealed class CinematicPlayer
     /// <summary>The shot's scene's time, from 1, which its animation is posed at.</summary>
     public int Time { get; private set; }
 
+    /// <summary>The shot that <see cref="Shot"/> is dissolving in from, or null while there's only one.</summary>
+    public CinematicLeaving? Leaving { get; private set; }
+
+    /// <summary>How much of the picture is still the game's as it was, from 1 to 0, while the first shot dissolves in from it. 0 for all the rest.</summary>
+    public float GameSeen { get; private set; }
+
+    /// <summary>
+    /// The sequence that sounds as this tick leaves it, or null for silence: the shot's own, or the one before's where the shot goes on
+    /// with it (<see cref="CinematicShot.MusicGoesOn"/>), which plays on through the undrawn tick between them.
+    /// </summary>
+    public RecordId? Music { get; private set; }
+
+    /// <summary>Whether <see cref="Music"/> starts from its beginning on this tick, though the same sequence may have been playing.</summary>
+    public bool MusicStarted { get; private set; }
+
     /// <summary>The caption the last picture showed, with the leader's name in it, or null.</summary>
     public string? Caption { get; private set; }
 
+    /// <summary>Which caption that is, by its shot and its place in the shot's list, or null with none. It may be an earlier shot's.</summary>
+    public (int Shot, int At)? CaptionPlace => Caption is null ? null : _captionPlace;
+
     /// <summary>The fade's colour over everything, captions too; its alpha is 0 when nothing fades.</summary>
     public Rgba Fade { get; private set; }
+
+    /// <summary>Which fade that is, from its start until it stops being drawn, by its shot and its place in the shot's list, or null with none. It may be an earlier shot's.</summary>
+    public (int Shot, int At)? FadePlace { get; private set; }
 
     /// <summary>Whether it has ended, so its done flag is set and the game goes on.</summary>
     public bool Ended => _state == State.Ended;
@@ -104,13 +140,18 @@ public sealed class CinematicPlayer
     /// <summary>One 60 Hz tick.</summary>
     public void Step()
     {
-        ShotStarted = Drew = false;
+        ShotStarted = Drew = MusicStarted = false;
         switch (_state)
         {
             case State.Playing:
+                LeaveDissolved();
                 if (_startPending)
                 {
                     _startPending = false;
+                    StartShot();
+                }
+                else if (Shot is { } last && Leaving is null && _next < _cinematic.Shots.Count && _dissolves[_next] > 0 && last.Length - 2 - Time == _dissolves[_next])
+                {
                     StartShot();
                 }
                 if (Shot is { } shot)
@@ -119,13 +160,19 @@ public sealed class CinematicPlayer
                         Draw(shot);
                     else
                     {
+                        // Cinematic.FreeShot (0x80053ad8) frees its music with it; the port keeps what the next goes on with.
                         Shot = null;
                         _startPending = true;
+                        if (!CinematicMusic.GoesOnInto(_cinematic.Shots, _next))
+                            StopMusic();
                     }
                 }
                 break;
             case State.Stopping:
                 Shot = null;
+                Leaving = null;
+                GameSeen = 0;
+                StopMusic();
                 _state = State.Ending;
                 break;
             case State.Ending:
@@ -142,52 +189,93 @@ public sealed class CinematicPlayer
             _state = State.Stopping;
             return;
         }
+        // One that's still on is dissolved from, with what it has still to say and to fade.
+        if (Shot is not null)
+        {
+            Leaving = new CinematicLeaving(ShotIndex, Time, 1);
+            _fadesLeaving = _fades;
+        }
+        if (!CinematicMusic.GoesOnInto(_cinematic.Shots, _next))
+        {
+            var music = _cinematic.Shots[_next].Music;
+            MusicStarted = music is not null;
+            // With none of its own, the last one's is heard till that's gone.
+            _musicLeaves = music is null && Leaving is not null;
+            if (!_musicLeaves)
+                Music = music;
+        }
         Shot = _cinematic.Shots[_next++];
         ShotStarted = true;
         Time = 1;
+        _dissolved = 0;
+        // A shot's list, from its first caption, with the clock at 0 (Cinematic.SelectCaptions, 0x80054ca0).
         if (Shot.Captions.Count > 0)
-            SelectCaptions(Shot.Captions);
+        {
+            _captionsLeaving = Leaving is null ? null : _captions;
+            _captions = new CaptionList(Shot.Captions, ShotIndex);
+        }
         // Cinematic.StartShotFades (0x800541d4): the clock starts again and the shot's own entries are read.
-        _fadeClock = 0;
-        _fadeShot = Shot;
-        _fadeNext = 0;
+        _fades = new FadeList(Shot.Fades, ShotIndex);
+    }
+
+    /// <summary>Once a shot that's being dissolved from has drawn its last picture, it's gone.</summary>
+    private void LeaveDissolved()
+    {
+        if (Leaving is not { } leaving || leaving.Time < _cinematic.Shots[leaving.Shot].Length - 2)
+            return;
+        Leaving = null;
+        (_captionsLeaving, _fadesLeaving) = (null, null);
+        if (_musicLeaves)
+            StopMusic();
+        _musicLeaves = false;
+    }
+
+    private void StopMusic()
+    {
+        Music = null;
+        MusicStarted = false;
     }
 
     private void Draw(CinematicShot shot)
     {
         Time++;
         Drew = true;
+        // Even steps, neither all of one nor of the other, as the ticks on either side of a dissolve are that.
+        _dissolved++;
+        var over = _dissolves[ShotIndex];
+        var seen = _dissolved > over ? 0 : 1 - _dissolved / (over + 1f);
+        if (Leaving is { } leaving)
+            Leaving = leaving with { Time = leaving.Time + 1, Seen = seen };
+        GameSeen = ShotIndex == 0 ? seen : 0;
         StepCaptions();
-        StepFades(shot);
+        StepFades();
     }
 
     // ---- Captions (cinematictext.cpp) -------------------------------------------------------------------------------
 
-    /// <summary>A shot's list, from its first caption, with the clock at 0 (<c>Cinematic.SelectCaptions</c>, <c>0x80054ca0</c>).</summary>
-    private void SelectCaptions(IReadOnlyList<CinematicCaption> captions)
+    /// <summary>A shot's captions, with the next one's place and how many pictures have been drawn since the shot began.</summary>
+    private sealed class CaptionList(IReadOnlyList<CinematicCaption> captions, int shot)
     {
-        _captions = captions;
-        _nextCaption = 0;
-        ReadCaption();
-        _captionClock = 0;
-    }
+        private int _next, _clock;
 
-    /// <summary>When the next caption is due, or none.</summary>
-    private void ReadCaption() => _due = _nextCaption < _captions.Count ? _captions[_nextCaption].Start : null;
+        /// <summary>A picture's been drawn: the caption that's come due with it, or null. One a tick (<c>Cinematic.ShowDueCaption</c>, <c>0x800549ac</c>; <c>ReadCaption</c>, <c>0x80054a90</c>).</summary>
+        public (CinematicCaption Caption, (int, int) Place)? Step()
+        {
+            _clock++;
+            return _next < captions.Count && captions[_next].Start <= _clock ? (captions[_next], (shot, _next++)) : null;
+        }
+    }
 
     private void StepCaptions()
     {
-        _captionClock++;
-        // Cinematic.ShowDueCaption (0x800549ac): a caption whose time has come replaces the one showing, one a tick.
-        if (_due is { } due && due <= _captionClock)
+        // One whose time has come replaces the one showing, and the newer shot's comes last.
+        foreach (var list in new[] { _captionsLeaving, _captions })
         {
-            var caption = _captions[_nextCaption++];
-            if (caption.End - caption.Start is > 0 and var length)
-            {
-                _caption = ScriptRunner.Named(caption.Text, _leader);
-                _captionLeft = length;
-            }
-            ReadCaption();
+            if (list?.Step() is not var (caption, place) || caption.End - caption.Start is not (> 0 and var length))
+                continue;
+            _caption = ScriptRunner.Named(caption.Text, _leader);
+            _captionLeft = length;
+            _captionPlace = place;
         }
         // Cinematic.DrawCaption: drawn while it has a tick left, then counted down.
         Caption = _captionLeft >= 1 ? _caption : null;
@@ -196,21 +284,38 @@ public sealed class CinematicPlayer
 
     // ---- Fades (Cinematic.StepFades, 0x800541f0) ---------------------------------------------------------------------
 
-    private void StepFades(CinematicShot shot)
+    /// <summary>
+    /// How many ticks a fade takes to come to its colour, and how many it's drawn after that. The ramp is the length less 4 ticks, and the overlay stays 64 more after its hold; a fade of under 5
+    /// in the table, under 10 ticks (the Shadow's lightning), ramps for its length and stops at once.
+    /// </summary>
+    public static (int Ramp, int Stays) FadeTicks(CinematicFade fade) => fade.Length < 10 ? (fade.Length, fade.Hold) : (fade.Length - 4, fade.Hold + 0x40);
+
+    /// <summary>A shot's fades, with the next one's place and the shot's clock.</summary>
+    private sealed class FadeList(IReadOnlyList<CinematicFade> fades, int shot)
+    {
+        private int _next;
+
+        public int Clock { get; private set; }
+
+        /// <summary>A tick of it: the fade that starts on it, or null.</summary>
+        public (CinematicFade Fade, (int, int) Place)? Step()
+        {
+            var before = Clock++;
+            return _next < fades.Count && before <= fades[_next].Start && fades[_next].Start <= Clock ? (fades[_next], (shot, _next++)) : null;
+        }
+    }
+
+    private void StepFades()
     {
         var ticks = 1;
-        var before = _fadeClock;
-        _fadeClock += ticks;
-        if (_fadeShot == shot && _fadeNext < shot.Fades.Count && shot.Fades[_fadeNext] is var fade &&
-            before <= fade.Start && fade.Start <= _fadeClock)
+        // The newer shot's comes last.
+        foreach (var list in new[] { _fadesLeaving, _fades })
         {
-            // The ramp is the length less 4 ticks, and the overlay stays 64 more after its hold; a fade of under 5 in
-            // the table, under 10 ticks (the Shadow's lightning), ramps for its length and stops at once.
-            var quick = fade.Length < 10;
-            var ramp = quick ? fade.Length : fade.Length - 4;
-            var stays = quick ? fade.Hold : fade.Hold + 0x40;
+            if (list?.Step() is not var (fade, place))
+                continue;
+            var (ramp, stays) = FadeTicks(fade);
             // The tick it starts on takes the ticks since it was due as well as the tick's own.
-            ticks = (ticks + _fadeClock - fade.Start) & 0xFFFF;
+            ticks = (1 + list.Clock - fade.Start) & 0xFFFF;
             _fadeLeft = stays + ramp;
             _fadeRate = (float)(1.0 / ramp);
             switch (fade.Color)
@@ -230,13 +335,15 @@ public sealed class CinematicPlayer
                     (_r, _g, _b, _fadeProgress) = (255, 0, 0, 0);
                     break;
             }
-            _fadeNext++;
+            _fadePlace = place;
         }
         if (_fadeLeft == 0)
         {
             Fade = new Rgba(_r, _g, _b, 0);
+            FadePlace = null;
             return;
         }
+        FadePlace = _fadePlace;
         _fadeLeft = Math.Max(0, _fadeLeft - ticks);
         _fadeProgress = Math.Clamp(_fadeProgress + _fadeRate * ticks, 0, 1);
         Fade = new Rgba(_r, _g, _b, ColorBytes.Single(_fadeProgress * 255f));

@@ -102,6 +102,8 @@ public partial class Workspace : MarginContainer
         // Those out of sight too: a window that's minimised keeps what was being typed in it.
         foreach (var script in _views.Values.SelectMany(Nodes.FindAll<ScriptView>).ToList())
             script.CommitTyping();
+        foreach (var timeline in _views.Values.SelectMany(Nodes.FindAll<TimelineView>).ToList())
+            timeline.CommitTyping();
         // What's typed there has no refusing, and may have been left a moment ago.
         TakeLua();
         foreach (var form in _views.Values.SelectMany(Nodes.FindAll<FormView>).ToList())
@@ -266,6 +268,9 @@ public partial class Workspace : MarginContainer
 
     /// <summary>Whether a cut-scene is in sight on a chunk, with its marks.</summary>
     public bool IsStageInSight(RecordId chunk) => _views.Values.Any(v => v.IsInSight && v.Page is GraphPage { Script.Stage: { IsStaged: true } stage } && stage.On == chunk);
+
+    /// <summary>Whether a cinematic is in sight, on its timeline, that plays a composed shot.</summary>
+    public bool IsShotInSight(RecordId shot) => _views.Values.Any(v => v.IsInSight && v.Page is TimelinePage { View: { } timeline } && timeline.Plays(shot));
 
     private static RecordId PlaceOf(RecordId id) => id.Type == RecordTypes.MapObject ? ChunkRecord.ChunkOf(id) : id;
 
