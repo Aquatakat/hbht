@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using HBHT.Core.Cinematics;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Tests;
@@ -212,6 +213,18 @@ public sealed class ShotEditsTests : IDisposable
         edits.SetWay(90, ShotKeyWay.Even);
         Assert.Equal(before, s.Mod.Undoable);
         Assert.StartsWith("Go without easing", before, StringComparison.Ordinal);
+    }
+
+    /// <summary>A key that eases says so in its fields though its record doesn't: among what isn't set it would seem to have none.</summary>
+    [Fact]
+    public void AKeysEasingIsAlwaysInItsFields()
+    {
+        var form = new RecordForm(Session(), Pier);
+        var rows = new FormRows(form);
+        foreach (var path in new[] { "camera", "camera.path", "camera.path[1]", "camera.path[60]" })
+            rows.Open(FieldPath.Find(path, form.Json!, typeof(ShotRecord)));
+        var easing = rows.Build().Where(r => r is { Kind: FormRowKind.Value, Field.Name: "easing" }).Select(r => (r.Field.Path.Text, (r.Field.Value ?? r.Field.Default)!.GetValue<string>()));
+        Assert.Equal([("camera.path[1].easing", "Smooth"), ("camera.path[60].easing", "None")], easing);
     }
 
     /// <summary>The keys without which a shot would have no camera, or nothing to look at, stay.</summary>

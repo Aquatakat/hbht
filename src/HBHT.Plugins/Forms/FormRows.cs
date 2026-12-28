@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Forms;
 
@@ -221,7 +222,10 @@ public sealed class FormRows(RecordForm form)
     private static IEnumerable<FormField> NestsLast(IEnumerable<FormField> fields) => fields.OrderBy(f => f.Type is { IsNest: true } type && !IsCompact(type));
 
     /// <summary>Whether a field has a row where those that aren't set don't.</summary>
-    private bool HasRow(FormField field) => field.IsSet || field.IsRequired || _shown.Contains(field.Path.Text) || form.Mark(field.Path) is not null || form.ProblemsAt(field.Path).Count > 0;
+    private bool HasRow(FormField field) => field.IsSet || field.IsRequired || EasesACamera(field) || _shown.Contains(field.Path.Text) || form.Mark(field.Path) is not null || form.ProblemsAt(field.Path).Count > 0;
+
+    // A camera eases to a key where it says nothing, so "not set" would say the opposite. A mark has none of this, as whoever's on foot only walks to one.
+    private static bool EasesACamera(FormField field) => field.Type?.Type == typeof(ShotEasing) && field.Path.Text.StartsWith("camera", StringComparison.Ordinal);
 
     private bool HasProblemsIn(string path) => form.Problems.Any(p => p.Length > path.Length && PluginSet.IsIn(p, path));
 
