@@ -176,7 +176,8 @@ public static class PluginJson
     /// everywhere (<see cref="JsonIgnoreCondition.WhenWritingNull"/>).</item>
     /// <item>A list or map that isn't nullable reads back as an empty one where it was left out.</item>
     /// </list>
-    /// A nullable number or enum, a plain enum, a string and a struct such as a vector are written whatever they hold, null aside.
+    /// A plain enum marked <see cref="JsonIgnoreCondition.WhenWritingDefault"/> is left out at its first member, where nearly every one is that.
+    /// A nullable number or enum, any other plain enum, a string and a struct such as a vector are written whatever they hold, null aside.
     /// </summary>
     private static void LeaveOutNone(JsonTypeInfo info)
     {
@@ -187,6 +188,11 @@ public static class PluginJson
         {
             if (property.AttributeProvider is not PropertyInfo member || member.GetCustomAttribute<JsonIgnoreAttribute>() is { Condition: JsonIgnoreCondition.Always })
                 continue;
+            if (property.PropertyType.IsEnum && member.GetCustomAttribute<JsonIgnoreAttribute>() is { Condition: JsonIgnoreCondition.WhenWritingDefault })
+            {
+                property.ShouldSerialize = static (_, value) => Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture) != 0;
+                continue;
+            }
             if (property.AssociatedParameter is { HasDefaultValue: true } parameter && !IsNone(parameter.DefaultValue))
             {
                 property.ShouldSerialize = null;

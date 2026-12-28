@@ -180,7 +180,7 @@ public sealed record ShotMember(
 /// </param>
 /// <param name="Cut">They're there at once on this tick, and were where they were until then, as for a cut of the camera's.</param>
 /// <param name="Easing">How what flies, or is a thing, comes to this from the key before.</param>
-public sealed record ShotPathKey(int Tick, Vector3? Position = null, Vector3? Facing = null, bool Cut = false, ShotEasing Easing = ShotEasing.Smooth);
+public sealed record ShotPathKey(int Tick, Vector3? Position = null, Vector3? Facing = null, bool Cut = false, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ShotEasing Easing = ShotEasing.Smooth);
 
 /// <summary>How something in a shot comes to a key from the one before.</summary>
 public enum ShotEasing
@@ -280,4 +280,4 @@ public sealed record ShotCameraKey(
     float? Fov = null,
     float? Roll = null,
     bool Cut = false,
-    ShotEasing Easing = ShotEasing.Smooth);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ShotEasing Easing = ShotEasing.Smooth);

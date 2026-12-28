@@ -172,6 +172,16 @@ public sealed class ShotRuleTests : IDisposable
         Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(set.GetJson(Walk)!["cast"], JsonSerializer.SerializeToNode(shot, PluginJson.Options)!["cast"]), JsonSerializer.Serialize(shot, PluginJson.Options));
     }
 
+    /// <summary>A key says how it's come to only where that isn't as usual, and reads back as it was.</summary>
+    [Fact]
+    public void EasingIsWrittenWhereTheresNone()
+    {
+        var (smooth, none) = (JsonSerializer.Serialize(new ShotCameraKey(1), PluginJson.Options), JsonSerializer.Serialize(new ShotCameraKey(1, Easing: ShotEasing.None), PluginJson.Options));
+        Assert.DoesNotContain("easing", smooth, StringComparison.Ordinal);
+        Assert.Contains("\"easing\": \"None\"", none, StringComparison.Ordinal);
+        Assert.Equal((ShotEasing.Smooth, ShotEasing.None), (JsonSerializer.Deserialize<ShotCameraKey>(smooth, PluginJson.Options)!.Easing, JsonSerializer.Deserialize<ShotCameraKey>(none, PluginJson.Options)!.Easing));
+    }
+
     /// <summary>Whether what they do carries them is theirs to say, and not a scene's, which its animation moves.</summary>
     [Fact]
     public void OnlySomeoneIsCarried()
