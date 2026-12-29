@@ -231,6 +231,39 @@ public sealed class StageEditsTests(Na10Import fixture)
         Assert.DoesNotContain(ModNotes.Of(s), n => n.Record == I08);
     });
 
+    /// <summary>
+    /// A camera set on a mark that someone starts at says who, with whether they'd have any ground where it's to go, and with a mark of its own for the camera they stay where they were: the user's Alaron, who
+    /// fell out of the world as the camera's mark 39 was moved over the water.
+    /// </summary>
+    [Fact]
+    public void ACamerasMarkSaysWhoStartsThere() => With(Two, s =>
+    {
+        var id = Script(0x039B);
+        var start = StageStart.Of(s.Catalog, id)[0];
+        var edits = new StageEdits(s, id, start.Stage, start.Start.Marks);
+        var origin = ChunkPlace.Of(s.Plugins, start.Stage) is { } place ? place.Set.Origin(place.Chunk) : default;
+        var scene = new StageScene(new StageGiven(s.Plugins, GameState.NewGame(s.Plugins).Save() with { Plugins = [] }, new Dictionary<RecordId, int>()), start);
+        var (film, span) = Film(s, "11", id);
+        var plan = edits.PlanOf("11", film, span);
+        var (water, bridge) = (origin + new Vector3(84.57f, -14.97f, 91.13f), origin + new Vector3(70, -18, 85));
+        var aim = ShotAim.Spot(origin + new Vector3(70, -19, 74));
+        const string Who = "Alaron starts at mark 39, so moving it moves Alaron too. ";
+        Assert.StartsWith($"{Who}There's no ground at the new place, so Alaron would fall out of the world. Mark 39, where its camera is, is used by ", edits.ShotOthers(plan, aim, water, scene.HasGround));
+        Assert.StartsWith($"{Who}Mark 39, where its camera is", edits.ShotOthers(plan, aim, bridge, scene.HasGround));
+        // Whoever it's moved for needn't be told of themselves.
+        var spawn = edits.User(new NamedMark(4, 39, MarkUse.Spawn, Alaron));
+        Assert.Null(edits.People(spawn.Mark, [spawn]));
+
+        var stood = Shown(s, "4", id).Bodies[2].Position;
+        edits.SetCamera(plan, water, aim, SharedMark.New);
+        Assert.Equal(stood, Shown(s, "4", id).Bodies[2].Position);
+        Assert.Empty(Film(s, "11", id).Film.Misplaced.ToList());
+        IsFine(s);
+        s.Undo();
+        edits.SetCamera(plan, water, aim, SharedMark.Move);
+        Assert.Contains(Film(s, "11", id).Film.Misplaced.ToList(), m => m.Falls && m.By.Node == 4);
+    });
+
     /// <summary>One of the base game's scenes is changed as a patch, whose lines and marks are otherwise the game's.</summary>
     [Fact]
     public void ABaseScenesCameraIsAPatchOfTheMods() => With(Two, s =>

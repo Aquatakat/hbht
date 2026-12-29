@@ -75,6 +75,7 @@ public sealed class StageHandles
     }
 
     /// <summary>What a mark is to be moved for, with the others that use it, in words to ask by, or null where it's no one's but the line's.</summary>
-    public string? Others(StageHandle held) => Edits.Others(held.Mark, held.Mine) is { } others
-        ? held.Mine.Count > 0 ? $"{(held.Actor is null ? "" : $"{held.Name} is there by mark {held.Mark - _marks}. ")}Mark {held.Mark - _marks} is used by {others} too." : $"Mark {held.Mark - _marks} is used by {others}, and not by this line." : null;
+    /// <param name="to">Where it's to go, for whether whoever starts there would have any ground, by <paramref name="hasGround"/>.</param>
+    public string? Others(StageHandle held, Vector3? to = null, Func<Vector3, bool>? hasGround = null) => Edits.Others(held.Mark, held.Mine) is { } others
+        ? (Edits.People(held.Mark, held.Mine, to, hasGround) is { } people ? $"{people} " : "") + (held.Mine.Count > 0 ? $"{(held.Actor is null ? "" : $"{held.Name} is there by mark {held.Mark - _marks}. ")}Mark {held.Mark - _marks} is used by {others} too." : $"Mark {held.Mark - _marks} is used by {others}, and not by this line.") : null;
 }

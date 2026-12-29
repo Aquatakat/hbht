@@ -41,6 +41,31 @@ public sealed class StageScene
     /// <summary>The camera of the frame that's shown.</summary>
     public FollowCamera Camera { get; } = new(Vector3.Zero, Vector2.UnitX);
 
+    /// <summary>What the stage's chunks draw, for what's hidden behind it from somewhere. Reading it takes a while the first time, so it's to be asked for on another thread first.</summary>
+    public VisibleWorld Drawn
+    {
+        get
+        {
+            if (field is not null)
+                return field;
+            var (drawn, surfaces) = (new VisibleWorld(), new ChunkSurfaces(Given.Plugins));
+            foreach (var (chunk, map) in Zone.Chunks.All)
+                drawn.Add(map.Key, surfaces.For(chunk, map), Zone.Chunks.Origin(chunk));
+            return field = drawn;
+        }
+    }
+
+    /// <summary>The floor that a place is on or over, or if it's under the ground, the lowest that's over it. Null where there's none.</summary>
+    public float? FloorBy(Vector3 at)
+    {
+        const float Into = 0.5f;
+        var floors = MapGround.FloorsAt(Zone.World, at);
+        return floors.Count == 0 ? null : (floors.Find(f => f.Height <= at.Y + Into) ?? floors[^1]).Height;
+    }
+
+    /// <summary>Whether someone brought in at a place has ground to be set down on, a little to the side of it if need be, as the game tries. What it rolls for that may come out otherwise by a hair.</summary>
+    public bool HasGround(Vector3 at) => Body.SetDown(Zone.World, at, 0.4f, new Lcg(1)).Grounded;
+
     /// <summary>A stage as <see cref="GameSession"/> sets it for a cut-scene that begins.</summary>
     internal static ZoneEngine Set(GameState game, StageStart start, ParticleHead? particles)
     {

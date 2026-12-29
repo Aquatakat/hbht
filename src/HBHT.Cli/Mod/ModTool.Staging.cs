@@ -155,7 +155,7 @@ internal sealed partial class ModTool
                 // By its number alone it's the mark that's meant, for whichever line has it, unless there are several.
                 List<MarkUser> mine = [.. uses.Where(m => node is null ? uses.Select(u => u.Node).Distinct().Count() == 1 : m.Node == node).Select(edits.User)];
                 var number = mark + marks & 0xFFFF;
-                done = Sharing(shared, edits.Others(number, mine) is { } others ? $"Mark {mark} is used by {others}{(mine.Count > 0 ? " too" : "")}." : null, () => edits.MoveMark(number, to, mine, shared, $"Move mark {mark} of {NameOf(script)}"));
+                done = Sharing(shared, edits.Others(number, mine) is { } others ? $"{(edits.People(number, mine) is { } people ? $"{people} " : "")}Mark {mark} is used by {others}{(mine.Count > 0 ? " too" : "")}." : null, () => edits.MoveMark(number, to, mine, shared, $"Move mark {mark} of {NameOf(script)}"));
             }
         }
         else

@@ -19,7 +19,8 @@ public enum SurfaceBlend
 
 /// <summary>A triangle a scene draws, in the scene's coordinates.</summary>
 /// <param name="Scrolls">Its texture scrolls (Borg1 flag 0x8, the scene's <c>scrollingTextures</c>): water, lava, fire.</param>
-public readonly record struct SceneTriangle(Vector3 A, Vector3 B, Vector3 C, SurfaceBlend Blend, bool Scrolls = false);
+/// <param name="OneSided">Drawn from its front alone, the side that its corners go round counter-clockwise from, as its material isn't <c>doubleSided</c>.</param>
+public readonly record struct SceneTriangle(Vector3 A, Vector3 B, Vector3 C, SurfaceBlend Blend, bool Scrolls = false, bool OneSided = false);
 
 /// <summary>
 /// Reads the triangles a scene's glTF draws, each with its nodes' transforms applied, as the scene stands
@@ -83,22 +84,24 @@ public static class SceneMesh
                 var positions = file.Floats(primitive.GetProperty("attributes").GetProperty("POSITION").GetInt32());
                 var indices = primitive.TryGetProperty("indices", out var ix) ? file.Indices(ix.GetInt32()) : null;
                 var count = indices?.Length ?? positions.Length / 3;
-                var (blend, scrolls) = Look(primitive);
+                var (blend, scrolls, oneSided) = Look(primitive);
+                // A node that mirrors turns the corners' order about, so what's in it is taken to be seen from both sides.
+                oneSided &= world.GetDeterminant() > 0;
                 for (var i = 0; i + 2 < count; i += 3)
                 {
                     into.Add(new SceneTriangle(
                         Position(positions, indices?[i] ?? i, world),
                         Position(positions, indices?[i + 1] ?? i + 1, world),
                         Position(positions, indices?[i + 2] ?? i + 2, world),
-                        blend, scrolls));
+                        blend, scrolls, oneSided));
                 }
             }
         }
 
-        private (SurfaceBlend Blend, bool Scrolls) Look(JsonElement primitive)
+        private (SurfaceBlend Blend, bool Scrolls, bool OneSided) Look(JsonElement primitive)
         {
             if (!primitive.TryGetProperty("material", out var m))
-                return (SurfaceBlend.Opaque, false);
+                return (SurfaceBlend.Opaque, false, false);
             var material = file.Root.GetProperty("materials")[m.GetInt32()];
             var blend = material.TryGetProperty("alphaMode", out var mode) ? mode.GetString() switch
             {
@@ -109,7 +112,7 @@ public static class SceneMesh
             var scrolls = material.TryGetProperty("extras", out var materialExtras) && materialExtras.ValueKind == JsonValueKind.Object
                 && materialExtras.TryGetProperty(ExtrasKeys.Borg1, out var borg1) && borg1.ValueKind == JsonValueKind.Number
                 && _scrolling.Contains(borg1.GetInt32());
-            return (blend, scrolls);
+            return (blend, scrolls, !(material.TryGetProperty("doubleSided", out var twoSided) && twoSided.GetBoolean()));
         }
 
         private static Vector3 Position(float[] p, int v, Matrix4x4 world) =>

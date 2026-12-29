@@ -335,13 +335,7 @@ public partial class StagePane : Control
         var place = ChunkPlace.Of(catalog.Plugins, start.Stage)?.ToString() ?? start.Stage.ToString();
         var notes = StageNote.Of(given.Plugins, read, start.Stage, from, films).Where(n => read.NodeAt(n.Node) is not null).ToList();
         _missingAt = notes.Where(n => n is { Fault: StageFault.NoMark, Mark: not null }).ToLookup(n => StageDirector.KeyOf(read.NodeAt(n.Node)!), n => n.Mark!.Value);
-        _notes = notes.ToLookup(n => StageDirector.KeyOf(read.NodeAt(n.Node)!), n => n.Fault switch
-        {
-            StageFault.NoMark => $"There's no mark {n.Mark} in {place}, where it plays",
-            StageFault.NoActor => $"{(n.Who is { } who ? RecordNames.Of(catalog, who) : "Whoever it's for")} hasn't come in by now, so nothing's done",
-            StageFault.NoCamera => "The camera hasn't been put anywhere yet",
-            _ => n.Says ?? "",
-        });
+        _notes = notes.ToLookup(n => StageDirector.KeyOf(read.NodeAt(n.Node)!), n => n.Words(catalog, place));
         Judged?.Invoke(_notes);
         ShowChanges();
         Say();
@@ -364,6 +358,9 @@ public partial class StagePane : Control
             text = "Working out what's changed…";
         else if (_key is { } key && _notes[key].Any())
             (text, colour) = (string.Join(". ", _notes[key]) + ".", ScriptCards.Wrong);
+        else if (_look is { Film: { } fallen, Span.Moment: var moment } && fallen.Misplaced.ToList().Where(m => m.Falls && m.First <= moment && m.Actor < fallen.Frames[moment].Bodies.Length).Select(m => (StageMisplaced?)m).FirstOrDefault() is { } gone)
+            // Whoever fell at a line before isn't to be seen, and it's asked why.
+            (text, colour) = ($"{RecordNames.Of(_catalog!, fallen.Actors[gone.Actor].Entity)} has fallen out of the world by now: there's no ground {(gone.By.ComesIn ? "under" : "on the way to")} mark {gone.By.Mark - gone.By.Marks & 0xFFFF}.", ScriptCards.Wrong);
         else if (_look is { Film: { } film, Span: var span } && film.SupposedBy(span) is { Count: > 0 } all)
         {
             var plugins = _director.Given!.Plugins;

@@ -40,6 +40,7 @@ public sealed class StageRun
     private readonly HashSet<ScriptTrack> _tracks = [];
     private (ScriptLine? Line, bool IsAlone) _page;
     private readonly List<string> _told = [];
+    private readonly StageFeet _feet;
     private int _read;
     private bool _isInTick, _isChoosing, _hasEnded, _hasCamera;
     private (RecordId Script, int Node) _node;
@@ -58,6 +59,7 @@ public sealed class StageRun
         Zone = StageScene.Set(Game, start, particles);
         var stage = CutSceneStage.For(plugins, start.Stage, Zone.World)!;
         Film = new StageFilm(start, stage, route);
+        _feet = new StageFeet(Film, Zone.World);
         _node = (script.Id, 0);
         Scene = new CutScene(Game, script, start.Start, stage, new Heard(this)) { Movement = given.Movement };
         Zone.Camera = Scene.Camera;
@@ -161,6 +163,7 @@ public sealed class StageRun
         for (var i = Film.Actors.Count; i < bodies.Length; i++)
             Film.Actors.Add(new StageActor(actors[i].Entity, actors[i].Look, actors[i].Body.Sphere.Radius, Scene.IsLeader(actors[i])));
         Film.Frames.Add(new StageFrame(Scene.Camera.Position, Scene.Camera.Aim, Scene.Fade.Brightness, _hasCamera, Scene.Page, Scene.Cameras.RoundWhat, bodies));
+        _feet.Step();
         if (Scene.Over || Film.Frames.Count >= Most)
             IsOver = Film.IsWhole = true;
     }

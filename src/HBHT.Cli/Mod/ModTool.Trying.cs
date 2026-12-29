@@ -457,7 +457,7 @@ internal sealed partial class ModTool
             _out.WriteLine($"To come here it's supposed that what line {StageDirector.KeyOf(asks)}{(supposed.Script == script ? "" : $" of {supposed.Script}")} asks, {supposed.Asks.Name}, {(asks.Kind == ScriptNodeKind.Case ? $"comes to {supposed.Value}" : supposed.Value == 1 ? "is so" : "isn't so")}.");
         }
         foreach (var note in StageNote.Of(Plugins, record, start.Stage, span.Marks, line.Director.Films).Where(n => n.Node == node))
-            _out.WriteLine($"Wrong: {note.Fault switch { StageFault.NoMark => $"there's no mark {note.Mark} in the chunk", StageFault.NoActor => $"{(note.Who is { } who ? RecordNames.Of(Catalog, who) : "whoever it's for")} hasn't come in", StageFault.NoCamera => "the camera hasn't been put anywhere", _ => note.Says }}.");
+            _out.WriteLine($"Wrong: {note.Words(Catalog, ChunkPlace.Of(Plugins, start.Stage)?.ToString() ?? start.Stage.ToString())}.");
     }
 
     private static void Draw(string program, IReadOnlyList<string> options, string file) => Draw(program, at => [.. options, "--screenshot", at], file,
