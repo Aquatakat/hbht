@@ -1,6 +1,6 @@
 # Aidyn Chronicles Reimplementation: Roadmap
 
-Sep 26, 2026 · Updated Dec 24, 2026
+Sep 26, 2026 · Updated Dec 28, 2026
 
 ## Summary
 
@@ -75,6 +75,20 @@ Agreed with the user Dec 24, 2026, from five scenes they'd like to add one day. 
 | **C5 Weather and effects** | Rain, snow, wind and lightning, and fires, smoke and bursts, in lanes | Done Dec 28, 2026. Left: wind moves only what falls and the clouds, so a sail or a tree that bends in it needs new drawing, and rain is faint in a still picture even at its hardest |
 | **C5b Sound effects** | Sounds in a lane, with the rain's and the thunder's, and the cast's steps, voices and weapons | Done Dec 28, 2026. Left: snow, wind and fire are silent, as the game has no sound for them |
 | **C6 A mod's own sounds and music** | Brought in from a file, for anything in a mod that plays one | Done Dec 28, 2026, WAV and OGG. Left: music always comes round again, and a file dropped on a timeline goes in the mod and not on the lane |
+
+### From the user's try-out
+
+The user tried what T1 to T9 and the staging built (Dec 28, 2026): the errands, the carriers, making room in the party, the road scene, the bodies and the people made in Blender all work as they stand. These came of it, agreed with the user the same day.
+
+| Slice | What | Status |
+| --- | --- | --- |
+| **U1 Several scripts from one call** | `script.call` runs a list of scripts from the top, which mods append to, and may stop early, as once there's room in the party. It replaces the `InTurn` node, whose workings and help the user couldn't follow and which had no other use; no release has had it | Open |
+| **U2 Marks and new scenes on the stage** | A mark that's behind or under something is drawn darker. Someone whose mark has no ground under it is said in red (the user moved mark 39 of `0x039B`, which is both a camera's and Alaron's first place, and he fell out of the world). A script with no stage yet is given one by picking a spot on the map, with the view above the ground | Open |
+| **U3 Fades, held sizes, solid bodies** | An op that fades an actor out or in, with their shadow and what they hold, for those who should vanish rather than stand past the frame's edge in widescreen. A size for what's held, each time it's held. A body on the ground can be made solid, and isn't otherwise | Open |
+| **U4 The conversation camera's jump, and light on everyone** | A new page whose shot comes out as the one that's shown keeps it, drift and all. Then pictures of people by fires and lamps, as they are and with map lights on every body, for the user to choose from; nothing of the lighting changes before that | Open |
+| **U5 The script page** | Whether it's a conversation or a cut-scene is on the toolbar and asked for a new one. What the right-click menu can't do here is greyed, with why. Notes on a script and on its lines. Icons for a script's steps and for the record types. After U1 | Open |
+
+After these, a likely next piece is a model on an armature in place of one of the game's own people (T8's left).
 
 ### Left over from finished work
 
