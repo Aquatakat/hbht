@@ -570,7 +570,7 @@ public sealed class MapEditsTests(Na10Import fixture)
         var (first, second) = ((ScriptObject)ChunkRecord.Find(s.Plugins, one)!, (ScriptObject)ChunkRecord.Find(s.Plugins, two)!);
         Assert.Equal(I08, first.Stage);
         Assert.Equal(first.Enabled, second.Enabled);
-        Assert.Throws<ModEditException>(() => MapEdits.CutScene(s, spot, Id("aidyn:script/0x0364")));
+        Assert.Throws<ModEditException>(() => MapEdits.CutScene(s, spot, Id("aidyn:script/0x038F")));
     }
 
     [Fact]
