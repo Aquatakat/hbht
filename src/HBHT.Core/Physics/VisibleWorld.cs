@@ -9,7 +9,8 @@ namespace HBHT.Core.Physics;
 /// </summary>
 /// <param name="Scrolls">Whether it is opaque and its texture scrolls (lava, a magic item's glow): absorbing, but solid to the enhanced trek camera's drawn limits; a translucent scrolling one (water, a light shaft) isn't.</param>
 /// <param name="Flows">Whether its texture scrolls, opaque or not: with <paramref name="Absorbs"/> and not <paramref name="Scrolls"/>, water's surface (the sea round the boat, a river) or a light shaft, which the battle camera's eye mustn't go under (<see cref="LensWorld"/>).</param>
-public readonly record struct DrawnTriangle(Vector3 A, Vector3 B, Vector3 C, bool Absorbs = false, bool Scrolls = false, bool Flows = false);
+/// <param name="OneSided">Whether it's drawn from its front alone, where its corners go round counter-clockwise, so that it hides nothing from whoever is behind it (<see cref="VisibleWorld.Hides"/>).</param>
+public readonly record struct DrawnTriangle(Vector3 A, Vector3 B, Vector3 C, bool Absorbs = false, bool Scrolls = false, bool Flows = false, bool OneSided = false);
 
 /// <summary>
 /// The surfaces the loaded chunks draw, in world coordinates, with a grid to find the triangles near a
@@ -22,7 +23,7 @@ public sealed class VisibleWorld
     private readonly TriangleGrid<Triangle> _grid = new();
     private readonly List<Triangle> _near = [];
 
-    private readonly record struct Triangle(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal, bool Absorbs, bool Scrolls, bool Flows) : IGridTriangle;
+    private readonly record struct Triangle(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal, bool Absorbs, bool Scrolls, bool Flows, bool OneSided) : IGridTriangle;
 
     public int Count => _grid.Count;
 
@@ -33,12 +34,12 @@ public sealed class VisibleWorld
     public void Add(ChunkKey key, IEnumerable<DrawnTriangle> triangles, Vector3 offset)
     {
         var list = new List<Triangle>();
-        foreach (var (a, b, c, absorbs, scrolls, flows) in triangles)
+        foreach (var (a, b, c, absorbs, scrolls, flows, oneSided) in triangles)
         {
             var normal = Vector3.Cross(b - a, c - a);
             if (normal.Length() < 1e-6f)
                 continue;
-            list.Add(new Triangle(a + offset, b + offset, c + offset, Vector3.Normalize(normal), absorbs, scrolls, flows));
+            list.Add(new Triangle(a + offset, b + offset, c + offset, Vector3.Normalize(normal), absorbs, scrolls, flows, oneSided));
         }
 
         _grid.Add(key, list);
@@ -47,7 +48,7 @@ public sealed class VisibleWorld
     public bool Remove(ChunkKey key) => _grid.Remove(key);
 
     /// <summary>Every triangle of every part, in world coordinates, as it was added: what a <see cref="LensWorld"/> is made from.</summary>
-    public IEnumerable<DrawnTriangle> All() => _grid.All().Select(t => new DrawnTriangle(t.A, t.B, t.C, t.Absorbs, t.Scrolls, t.Flows));
+    public IEnumerable<DrawnTriangle> All() => _grid.All().Select(t => new DrawnTriangle(t.A, t.B, t.C, t.Absorbs, t.Scrolls, t.Flows, t.OneSided));
 
     /// <summary>Removes every part, as changing map set does.</summary>
     public void Clear() => _grid.Clear();
@@ -100,6 +101,28 @@ public sealed class VisibleWorld
                 (best, normal) = (share, t.Normal);
         }
         return best == float.MaxValue ? null : (best, normal);
+    }
+
+    /// <summary>
+    /// Whether something solid that's drawn stands between an eye and a place, as it's seen: a wall from behind isn't drawn and hides nothing, and neither do cut-outs, which are half holes, or what's
+    /// seen through, such as water. Flat things that turn to the eye aren't in it.
+    /// </summary>
+    /// <param name="near">How far short of the place it stops, so that what it lies on doesn't hide it.</param>
+    public bool Hides(Vector3 eye, Vector3 place, float near = 0.1f)
+    {
+        var delta = place - eye;
+        var length = delta.Length();
+        if (length <= near)
+            return false;
+        delta *= 1 - near / length;
+        var to = eye + delta;
+        _grid.Along(new Vector2(eye.X, eye.Z), new Vector2(to.X, to.Z), 0.01f, _near);
+        foreach (var t in _near)
+        {
+            if ((!t.Absorbs || t.Scrolls) && !(t.OneSided && Vector3.Dot(t.Normal, delta) > 0) && Cross(eye, delta, t) is not null)
+                return true;
+        }
+        return false;
     }
 
     private static float? Cross(Vector3 from, Vector3 delta, in Triangle t) => RayTriangle.Cross(t.A, t.B, t.C, from, delta);

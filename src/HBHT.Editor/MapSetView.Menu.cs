@@ -17,6 +17,8 @@ public partial class MapSetView
     /// <summary>What can be done at a point: to what's there, which is picked, or else to the ground.</summary>
     private void ShowMenu(Vector2 point)
     {
+        if (_chooses)
+            return;
         var seen = At(point);
         // Ground is often a scene object too, so one that isn't picked is as good as the ground it may be, and can be picked from here.
         var on = seen is { Object: SceneObject } && !_picks.Contains(seen.Id) ? null : seen;

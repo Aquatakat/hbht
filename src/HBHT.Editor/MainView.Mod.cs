@@ -80,6 +80,8 @@ public partial class MainView
         KeepLayout();
         Let(go: false);
         _state = state;
+        if (RemembersLayout && state.Session.Mod is { } opened)
+            state.Spots = new StageSpots(SpotsFile(opened.Id));
         state.Changed += OnChanged;
         Say(state.GameNote ?? "");
         _pictures.Follow(state.Catalog, _pluginsDirectory);
@@ -155,6 +157,9 @@ public partial class MainView
 
     /// <summary>The file with a mod's layout: in the data folder, beside the plugins folder, as it's no part of the mod.</summary>
     private string LayoutFile(string mod) => Path.Combine(DataPaths.Beside(_pluginsDirectory), "editor", $"{mod}.json");
+
+    /// <summary>The file with where a mod's cut-scenes are tried, beside its layout. No mod's ID has a hyphen, so it's none's layout.</summary>
+    private string SpotsFile(string mod) => Path.Combine(DataPaths.Beside(_pluginsDirectory), "editor", $"{mod}-scenes.json");
 
     /// <summary>The file with how the list is shown, whatever mod is open. No mod's ID has a hyphen, so none has its layout there.</summary>
     private string ListFile => Path.Combine(DataPaths.Beside(_pluginsDirectory), "editor", "list-view.json");

@@ -94,6 +94,9 @@ public sealed class StageFilm
 
     public Growing<StageProblem> Problems { get; } = new(4);
 
+    /// <summary>Everyone who isn't on the ground that they were meant to be on, as it was found out.</summary>
+    public Growing<StageMisplaced> Misplaced { get; } = new(4);
+
     /// <summary>The conditions that were answered otherwise than the game would have, in order.</summary>
     public Growing<StageStep.Answer> Supposed { get; } = new(4);
 
@@ -181,6 +184,14 @@ public sealed class StageFilm
                 last = sent;
         }
         return last;
+    }
+
+    /// <summary>What brought an actor in. Null for no mark that the stage has.</summary>
+    public StageSent? CameBy(int actor)
+    {
+        var entity = Actors[actor].Entity;
+        var which = Enumerable.Range(0, actor).Count(i => Actors[i].Entity == entity);
+        return Sent.ToList().Where(s => s.ComesIn && s.Entity == entity && Stage.Point(s.Mark) is not null).Skip(which).Select(s => (StageSent?)s).FirstOrDefault();
     }
 
     /// <summary>Where a camera that's put on an actor is, or looks: their eyes, as <see cref="CutSceneActor.Eyes"/> has them.</summary>

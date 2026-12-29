@@ -233,7 +233,13 @@ Beside a cut-scene's script is the scene itself at the line that's chosen, where
 
 **From outside** (`StageOutside`) are everyone with their names, the camera with what it sees and what it's aimed at, and the marks. Those that the line uses are large and say what for ("7 Alaron goes here"), the script's others are small with their numbers, and the mouse over one says every use the script has for it. Arrows show where people and the camera go in the line, on side tracks too, and a circle shows what a `camera.goRound` goes along. It's flown as [the map](#placing-on-the-map) is. The view is the author's: it moves by itself only when something the line is about is out of sight or far off, and then it turns no further than it has to for no tree or wall to stand before the people and the camera (`StageOutside.Frame`). **Frame** does the same when it's asked.
 
-**What's wrong is said in red** on the card at fault and under the picture (`StageNote`): a mark the chunk hasn't got, someone who's told to do something and hasn't come in, and a line said before the camera has been put anywhere.
+**What's behind something is drawn darker**: a mark under the ground or beyond a wall has a dark rim round a hollow middle and dimmer words, and can be taken hold of all the same, and the script's camera and its aim are darkened too. A mark that isn't on the ground has a line down, or up, to it, with a ring at its foot. It goes by what the chunks draw (`VisibleWorld.Hides`) and not by the collision, whose walls and lids aren't to be seen; leaves and water hide nothing, nor does ground seen from its back, which isn't drawn. A mark that someone comes in at with no ground under it is red and says so.
+
+**What's wrong is said in red** on the card at fault and under the picture (`StageNote`): a mark the chunk hasn't got, someone who's told to do something and hasn't come in, a line said before the camera has been put anywhere, someone with no ground under them, and someone who's put on top of what's over their mark.
+
+- **No ground** is told from the film (`StageFeet`), so it goes by what became of them: brought in where there's no floor at all, or walked off one with none below. They fall out of the world, and a line after that says that they have by now.
+- **A mark's height alone is nothing wrong.** The game puts whoever comes in on the highest floor there is at the mark (`Body.SetDown`), so one that's high over the ground, as a camera's often is, or a little under it does no harm. Only being put 1.5 or more over a mark that has a floor of its own is noted, as on a roof.
+- **In the base game**, of 1,745 lines of 202 scenes, 22 have such a note, and only two on the way a new game takes: Alaron falls beside the pier in `0x0430` and `0x0478`, out of the camera's sight. The rest are companions, in scenes that are run where their marks have no ground. `StagingTests` holds a sample to it.
 
 **Where everyone is at a line can only be known by playing to it**, as walks take the time they take and side tracks run on beside what's read. So the scene is played with nothing drawn, on its real stage, and filmed (`HBHT.Core.Staging`):
 
@@ -249,7 +255,18 @@ Beside a cut-scene's script is the scene itself at the line that's chosen, where
 
 A line may be come to by several ways: choices, who's in the party, flags. The scene goes by the editor's game and by [what the script checks](#conversations), which the author sets, taking first choices. Where that doesn't come to the line, `StageRoutes` finds the way that supposes least: any number of choices before one test that would have to come out otherwise. What's supposed is said in amber under the picture, "To come here it's supposed that Brenna is in the party", and she is, for the lines after. A line that nothing leads to says so. A line in a script further down [a list](scripts.md#calling-a-script) has the ones before it behind it, and it's supposed that what would stop them early isn't so.
 
-**The stage** is that of the script object or npc that starts the script, with its `marks`. Where several do, the picker under the picture has them. A script that only another one runs is on its caller's stage, at the moment it's run, and a side track's line at the moment the track comes to it. For one that nothing starts yet, a chunk that the mod has changed and that has the marks is tried, or any that's picked by *Try it on another chunk…*, for as long as the editor is open.
+**The stage** is that of the script object or npc that starts the script, with its `marks`. Where several do, the picker under the picture has them. A script that only another one runs is on its caller's stage, at the moment it's run, and a side track's line at the moment the track comes to it.
+
+### A scene with no place yet
+
+A new cut-scene is started by nothing, so it's on no stage. Where the picture would be it says so, with **Pick a spot on the map…**, which the picker under the picture has too, as *Try it somewhere else on the map…* for a scene that has a stage. (A chunk that the mod has changed and that has the scene's marks is tried without asking.) The map opens in a window (`SpotPicker`, a `MapSetView` that only chooses), and a click on the ground says where the scene is. Any chunk will do: the first marks are [made there](#changing-it-there), and under the picture is what to do first, with the number for the first mark.
+
+- **The view from outside starts above the spot**, on a side that nothing's in the way of (`StageOutside.LookAtSpot`), and Frame comes back to it while nobody's there. With no spot it's what starts the scene, or the middle of the chunk (`StageScene.Middle`).
+- **The player's picture says that there's no camera yet** until a line puts one somewhere. What the game would show is the chunk's corner at height 0, most often from under the ground.
+- **The spot is kept** from one day to the next in the editor's own data, `editor/<mod>-scenes.json` beside the mod's tabs (`StageSpots`), as a scene is seldom written in one go. It isn't in the mod, since the game would make nothing of it. Once something starts the scene, that comes first, but for a spot picked since the mod was opened.
+- **Have it start here** makes it real, as one step (`MapEdits.CutScene`): a script object at the spot, staged in its chunk, that goes off as the player walks up to it. It plays once, by the script's `done` flag, which is made if it has none: without that it would play again at each step there. A cut-scene that's put on the map from [the map's own list](#placing-on-the-map) is the same.
+
+**A conversation has no stage**, as people talk where they are. It says so under its box, and on F4 and F6.
 
 ### Playing it there
 
@@ -274,7 +291,7 @@ With the view [from outside](#a-cut-scene-on-its-stage) large, the line's camera
 - **If something else has the camera** by the time the line is shown, such as a side track, that's said once it has been played.
 - **Marks** (`MapEdits.SetMarks`) are the mod's reference points in the stage's chunk, wherever they're put, as a scene looks for its marks nowhere else. They're numbered on the stage from 2001, passing over any that the chunk has, and the script says that less its `marks`. One that only this line uses is moved, and one that nothing uses after the edit is taken out if the mod made it.
 - **Moving someone moves the mark that put them there** (`StageMove`): their coming in, or their last walk by the frame that's shown. What in the same line faces or looks at that mark goes along without asking. People stay in the stage's chunk, as the game keeps them there: they stop at the edge, by as much as the game keeps them from it (`Body.EdgeMargin`), with a red ring and why. A camera may leave it.
-- **A mark that others use** (`StageEdits.Others`), in this scene or any other staged there, asks first, saying who: one of its own for this line, which is the first button as it changes nothing else, or moved for all. What the line doesn't use can only be moved for all.
+- **A mark that others use** (`StageEdits.Others`), in this scene or any other staged there, asks first, saying who: one of its own for this line, which is the first button as it changes nothing else, or moved for all. Someone who comes in or walks there is said first, by name (`StageEdits.People`): "Alaron starts at mark 39, so moving it moves Alaron too", and whether there's ground for them at the new place. For a camera the first button is then **Give the camera its own mark**. What the line doesn't use can only be moved for all.
 - **A scene that's staged in several chunks** has marks of its own in each, by the same numbers. A new one's number is free in all of them, or the scene would go by some other mark there with nothing said. The line along the bottom says which stage hasn't got it, and **Make mark … here** puts that right on that stage (`StageDone.Without`).
 - **What's held** is only drawn elsewhere (`StageCast.Shifted`), and stays where it's let go until the scene has been played with it there. A moved mark leaves the scenery's view as it is (`StageScene.IsLike`), as making it again would have it flicker.
 
@@ -288,7 +305,7 @@ Rain and snow, sound, and particles that an actor's animation started before the
 
 ### How long it takes
 
-With a debug build, on a busy machine: the first picture 0.3 to 1.2 s after the script is opened, more by how much stage there is than by how long the scene is; the next line, or back, or any other that's been played, 4 to 17 ms; a jump to a line that needs another way 65 to 450 ms. After an edit the picture is there 60 to 260 ms after the edit itself is taken in, or up to 1 s for the last line of the longest, and at once for lines before it.
+With a debug build, on a busy machine: the first picture 0.3 to 1.2 s after the script is opened, more by how much stage there is than by how long the scene is; the next line, or back, or any other that's been played, 4 to 17 ms; a jump to a line that needs another way 65 to 450 ms. After an edit the picture is there 60 to 260 ms after the edit itself is taken in, or up to 1 s for the last line of the longest, and at once for lines before it. Telling which marks are hidden takes 0.1 to 0.25 ms each time the view changes, in the scenes with the most marks (27 to 32), and 1.8 ms at worst. What the chunks draw is read for it once a stage, 6 to 111 ms on another thread, and until then no mark is dark.
 
 ## A cinematic's timeline
 

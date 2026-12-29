@@ -166,6 +166,9 @@ public static partial class MapEdits
         var (_, name, type) = Others.Single(o => o.Kind == kind);
         if (type is not null && needs?.Id.Type != type)
             throw new ModEditException($"{name} needs {FieldWords.A(FieldWords.TypeName(type))}.");
+        // A cut-scene's needs a stage too, or it would never play.
+        if (kind == "script" && needs is { Name: null, Id: var played } && session.Plugins.TryGet<ScriptRecord>(played) is { Mode: ScriptMode.Cutscene })
+            return CutScene(session, spot, played);
         var made = needs is { Name: { } title } pick ? session.Starting(pick.Id, pick.From, title) : null;
         var link = needs is { } n ? Text(n.Id) : null;
         IEnumerable<(string, JsonNode?)> fields = kind switch
@@ -186,6 +189,25 @@ public static partial class MapEdits
                 make.Link(id, "next", new JsonArray(Text(id)));
             return id;
         }, made is null ? null : mod => mod.Set(needs!.Value.Id, made));
+    }
+
+    /// <summary>
+    /// Has a cut-scene start at a spot, staged in the chunk that's in, as the player walks up to it: once, as the base game's all do by a flag. That's the script's <c>done</c>, which is made if it has none.
+    /// </summary>
+    public static RecordId CutScene(ModSession session, MapSpot spot, RecordId script)
+    {
+        var (mod, name) = (NeedsMod(session), RecordNames.Of(session.Catalog, script));
+        if (session.Plugins.TryGet<ScriptRecord>(script) is not { Mode: ScriptMode.Cutscene } record)
+            throw new ModEditException($"{name} isn't a cut-scene, so it has no stage.");
+        var made = record.Done is null ? Flag(session, mod, $"{name} seen", $"Saw {name}", []) : null;
+        var done = record.Done ?? IdOf(made!);
+        return Make(session, $"Have {name} start in {RecordNames.Of(session.Catalog, spot.Chunk)}", spot.Chunk, make =>
+            make.Add("script", RecordNames.KeyOf(session.Catalog, script), spot.At, ("radius", 4), ("tangible", true), ("enabled", new JsonObject { ["flag"] = done.ToString(), ["inverted"] = true }),
+                ("plays", Text(script)), ("stage", Text(spot.Chunk))), made is null ? null : project =>
+        {
+            project.Set(done, made);
+            project.Change(script, json => json["done"] = done.ToString());
+        });
     }
 
     /// <summary>

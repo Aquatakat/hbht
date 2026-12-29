@@ -163,6 +163,26 @@ public sealed class StageEdits
         return parts.Count switch { 0 => null, 1 => parts[0], _ => $"{string.Join(", ", parts.SkipLast(1))} and {parts[^1]}" };
     }
 
+    /// <summary>
+    /// Who comes in at a mark or goes to it beside some of its users that aren't people, as a camera's are, in words: "Alaron starts at mark 39, so moving it moves Alaron too." Null for no one, and where
+    /// it's someone that it's moved for.
+    /// </summary>
+    /// <param name="to">Where it's to go, for whether whoever starts there would have any ground, by <paramref name="hasGround"/>.</param>
+    public string? People(int mark, IReadOnlyCollection<MarkUser> mine, Vector3? to = null, Func<Vector3, bool>? hasGround = null)
+    {
+        var people = Users[mark].Where(u => IsStood(u) && u.Use.Who is not null).ToList();
+        if (people.Count == 0 || mine.Any(IsStood))
+            return null;
+        string Name(MarkUser user) => RecordNames.Of(Session.Catalog, user.Use.Who!.Value);
+        // Where someone starts says more than that they're there again later.
+        var by = people.GroupBy(u => (Who: Name(u), u.Script)).Select(g => (g.Key.Who, g.Key.Script, Starts: g.Any(u => u.Use.Use == MarkUse.Spawn))).OrderBy(p => p.Script != _form.Script).ThenBy(p => !p.Starts).ToList();
+        var said = by.Select((p, i) => $"{p.Who} {(p.Starts ? "starts at" : "goes to")} {(i == 0 ? $"mark {mark - _marks}" : "it")}{(p.Script == _form.Script ? "" : $" in {RecordNames.Of(Session.Catalog, p.Script)}")}").ToList();
+        var names = by.Select(p => p.Who).Distinct().ToList();
+        var falls = to is { } there && hasGround?.Invoke(there) == false ? by.Where(p => p.Starts).Select(p => p.Who).Distinct().ToList() : [];
+        return $"{(said.Count == 1 ? said[0] : $"{string.Join(", ", said.SkipLast(1))} and {said[^1]}")}, so moving it moves {(names.Count == 1 ? names[0] : "them")} too."
+            + (falls.Count > 0 ? $" There's no ground at the new place, so {string.Join(" and ", falls)} would fall out of the world." : "");
+    }
+
     /// <summary>The reference point that has a mark, or null for none.</summary>
     private RecordId? PointOf(int mark) => StageMarks.On(Session.Plugins, Stage).TryGetValue(mark, out var point) ? Session.Plugins.Get<ChunkRecord>(Stage).ObjectId(point) : null;
 
@@ -181,6 +201,9 @@ public sealed class StageEdits
         }
         throw new ModEditException("The chunk has no number left for another mark.");
     }
+
+    /// <summary>A number for a new mark, as the script is to write it, for whoever writes one by hand: the chunk's own have the small ones.</summary>
+    public int NextMark => FreeMark([], _marks, [(_form.Script, _marks)]) - _marks;
 
     // ---- A line's camera ---------------------------------------------------------------------------------------------------------
 
@@ -216,14 +239,18 @@ public sealed class StageEdits
         return new NamedMark(node.Index, (int)mark, use, null);
     }
 
-    /// <summary>Who else uses the marks that a line's camera is by, where a view would move them, in words, or null for no one.</summary>
-    public string? ShotOthers(ShotPlan plan, ShotAim aim)
+    /// <summary>Who else uses the marks that a line's camera is by, where a view would move them, in words, the people first, or null for no one.</summary>
+    /// <param name="eye">Where the view is from, for <see cref="People"/>.</param>
+    public string? ShotOthers(ShotPlan plan, ShotAim aim, Vector3? eye = null, Func<Vector3, bool>? hasGround = null)
     {
         var said = new List<string>();
-        foreach (var (at, use) in new[] { (plan.PlaceAt, MarkUse.Camera), (aim.Who is null && plan.Way != ShotWay.Round ? plan.AimAt : null, MarkUse.Aim) })
+        foreach (var (at, use, to) in new[] { (plan.PlaceAt, MarkUse.Camera, eye), (aim.Who is null && plan.Way != ShotWay.Round ? plan.AimAt : null, MarkUse.Aim, aim.At) })
         {
-            if (UseOf(plan.Line, at, use) is { } named && PointOf(User(named).Mark) is not null && Others(User(named).Mark, [User(named)]) is { } others)
-                said.Add($"Mark {named.Mark}, {(use == MarkUse.Camera ? "where its camera is" : "which it's aimed at")}, is used by {others} too.");
+            if (UseOf(plan.Line, at, use) is not { } named || PointOf(User(named).Mark) is null || Others(User(named).Mark, [User(named)]) is not { } others)
+                continue;
+            if (People(User(named).Mark, [User(named)], to, hasGround) is { } people)
+                said.Add(people);
+            said.Add($"Mark {named.Mark}, {(use == MarkUse.Camera ? "where its camera is" : "which it's aimed at")}, is used by {others} too.");
         }
         return said.Count == 0 ? null : string.Join(" ", said);
     }

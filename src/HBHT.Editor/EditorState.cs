@@ -83,6 +83,9 @@ public sealed class EditorState : IDisposable
     private PluginCatalog? _luaOf;
     private IReadOnlyList<(RecordId File, int Line, string Message)> _lua = [];
 
+    /// <summary>The spots that the mod's cut-scenes were given to be tried at.</summary>
+    public StageSpots Spots { get; set; } = new(null);
+
     /// <summary>What's being worked out behind the last change, which scripts wait for.</summary>
     public Task Behind { get; private set; } = Task.CompletedTask;
 
