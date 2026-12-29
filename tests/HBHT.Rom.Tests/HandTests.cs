@@ -198,4 +198,18 @@ public sealed class HandTests(Na10Import fixture) : IDisposable
         // Back and forth with the arm.
         Assert.True(ahead.Max() - ahead.Min() > 0.4f);
     }
+
+    /// <summary>How each of the game's things is held (docs/formats/actors.md#grips), by what it is and how its model lies about the hand, with nothing said of any.</summary>
+    [Theory]
+    [InlineData(0x0725, "hilt")] // Broadsword
+    [InlineData(0x0721, "haft")] // Staff
+    [InlineData(0x0720, "haft")] // Spear
+    [InlineData(0x0726, "dagger")] // Dagger
+    [InlineData(0x0718, "bow")] // Great Bow
+    [InlineData(0x0612, "shield")] // Small Shield
+    public void AnItemIsHeldByWhatItIs(int item, string grip) => Assert.Equal(grip, Grips.For(Set, Set.Get<ItemRecord>(RecordId.Hex(RecordTypes.Item, item)).Model!.Value).Key);
+
+    /// <summary>None of the game's own models has fingers, so whatever they hold, their hands are as they were.</summary>
+    [Fact]
+    public void NoneOfTheGamesOwnHasFingers() => Assert.All(Set.All<ActorRecord>(RecordTypes.Actor), a => Assert.Null(ActorGrips.For(Set, a)));
 }

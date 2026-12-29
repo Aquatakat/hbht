@@ -21,6 +21,9 @@ public sealed class SceneHands
     /// <summary>The locators that mark them: what the right holds, and the bow in the left.</summary>
     public const int Right = ModelWords.Hand, Left = ModelWords.BowHand;
 
+    /// <summary>The locator of a shield, on the left arm.</summary>
+    public const int Arm = ModelWords.ShieldArm;
+
     // Of the model's height by its joints: joints nearer than Same are one, and arms no further off being mirrored than Even are a pair. How much of a limb goes outward, for an arm, and how alike an arm's two halves are.
     private const float Same = 0.02f, Even = 0.05f, Outward = 0.7f, Halves = 0.5f;
 

@@ -466,8 +466,14 @@ public abstract partial class BodyView : Node3D
     /// </summary>
     private Node3D? Attachment(int locator)
     {
-        if (Model is not { } model)
-            return null;
+        return Model is { } model ? Attachment(model, locator) : null;
+    }
+
+    /// <summary>The node of a model on its own, in no body, that what's held at a locator hangs from, or at a place in its stead, or null for a model without.</summary>
+    public static Node3D? HoldingNode(Node3D model, int locator, HandPlace? place) => place is { } at ? HandNode(model, at) : Attachment(model, locator);
+
+    private static Node3D? Attachment(Node3D model, int locator)
+    {
         var nodes = Nodes.FindAll<Node3D>(model);
         return Own(SceneNames.Attachment(locator)) ?? Own(SceneNames.Locator(locator));
 
@@ -479,11 +485,16 @@ public abstract partial class BodyView : Node3D
     {
         if (_hands.TryGetValue(place, out var made))
             return made;
-        if (Model is not { } model || Nodes.FindAll<Node3D>(model).FirstOrDefault(n => n.Name == SceneNames.Transform(place.Transform) && LocatorsAbove(n, model) == 0) is not { } joint)
+        return Model is { } model && HandNode(model, place) is { } node ? _hands[place] = node : null;
+    }
+
+    private static Node3D? HandNode(Node3D model, HandPlace place)
+    {
+        if (Nodes.FindAll<Node3D>(model).FirstOrDefault(n => n.Name == SceneNames.Transform(place.Transform) && LocatorsAbove(n, model) == 0) is not { } joint)
             return null;
         var node = new Node3D { Position = place.Position.ToGodot(), Quaternion = place.Rotation.ToGodot(), Scale = place.Scale.ToGodot() };
         joint.AddChild(node);
-        return _hands[place] = node;
+        return node;
     }
 
     /// <summary>How many locators <paramref name="node"/> is or is under, up to <paramref name="root"/>: more than one is in a scene hung from another.</summary>

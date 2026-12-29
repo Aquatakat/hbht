@@ -26,6 +26,7 @@ public static class ModNotes
             .. touched.Where(i => i.Type == RecordTypes.Chunk).SelectMany(i => OfChunk(session.Catalog, i)),
             .. touched.SelectMany(i => OfAsset(session.Plugins, i)),
             .. touched.SelectMany(i => InPlaceNotes.Of(session, i)),
+            .. touched.Where(i => i.Type == RecordTypes.Actor).SelectMany(i => OfFingers(session.Plugins, i)),
             .. hears ? touched.Where(i => i.Type == RecordTypes.Sequence).SelectMany(i => OfSound(session.Plugins, i)) : []];
     }
 
@@ -63,6 +64,15 @@ public static class ModNotes
                     : $"Mark {same.Key} is {MapEdits.NameOf(catalog, first)}'s already, and a cut-scene finds the first that has it, so never this one. {free} is free.");
             }
         }
+    }
+
+    /// <summary>A hand whose fingers stay open on what it holds, as there's no pose of them and nothing to tell how they close by (docs/formats/actors.md#grips).</summary>
+    private static IEnumerable<ModNote> OfFingers(PluginSet plugins, RecordId id)
+    {
+        if (plugins.ActorAsWritten(id) is not { } actor || ActorGrips.For(plugins, actor) is not { } grips || grips.Hands.Where(h => grips.In(h, Grips.Closed) is null && !grips.StandsClosed(h)).ToList() is not { Count: > 0 } open)
+            yield break;
+        yield return new ModNote(id, "grips", $"The fingers of its {(open.Count == 2 ? "hands" : open[0].IsRight ? "right hand" : "left hand")} stay as its animations have them on what it holds. An animation called Grip Hilt, of one frame, says how they close. "
+            + "Without one they're simply closed, if the bones say which they are: thumb, index, middle, ring and little.");
     }
 
     /// <summary>What's found by hearing a sound of the mod's through: that it can't be, that it's silent or begins so, and that how loud it is isn't what its record says.</summary>

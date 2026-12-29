@@ -64,6 +64,8 @@ public partial class ModelView : VBoxContainer
         bar.AddChild(_play);
         bar.AddChild(_time);
         bar.AddChild(_tick);
+        bar.AddChild(_holding);
+        _holding.ItemSelected += OnHoldingPicked;
         bar.AddChild(_emitters);
         bar.AddChild(_sceneCamera);
         bar.AddChild(_wireframe);
@@ -236,6 +238,9 @@ public partial class ModelView : VBoxContainer
     {
         _content?.QueueFree();
         _content = null;
+        _unheld.Clear();
+        (_fingers, _heldNode, _handNode) = ([], null, null);
+        _holding.Visible = false;
         _facings = [];
         _ownCamera = null;
         _player = null;
@@ -274,7 +279,7 @@ public partial class ModelView : VBoxContainer
         followsEdit &= _content is not null;
         var from = _orbit.From;
         from.Target -= _motion;
-        ShowAfresh(glb, animation, note, actor, asset, head ?? actor?.Head);
+        ShowAfresh(glb, animation, note, actor, asset, head ?? actor?.Head, followsEdit);
         if (followsEdit)
         {
             _orbit.From = from;
@@ -282,7 +287,7 @@ public partial class ModelView : VBoxContainer
         }
     }
 
-    private void ShowAfresh(byte[] glb, string? animation, string? note, ActorRecord? actor, HBHT.Plugins.RecordId? asset, ActorHead? head)
+    private void ShowAfresh(byte[] glb, string? animation, string? note, ActorRecord? actor, HBHT.Plugins.RecordId? asset, ActorHead? head, bool followsEdit)
     {
         Clear();
         Note(note ?? "");
@@ -361,6 +366,10 @@ public partial class ModelView : VBoxContainer
             _actorPanel.Visible = !IsBare;
             _ground = Ground(radius);
             _viewport.AddChild(_ground);
+            if (!followsEdit)
+                _held = null;
+            OfferToHold();
+            Put(_held is { } held && _plugins is not null ? held.Item is { } item ? With(_plugins.TryGet<ItemRecord>(item.Id)) : held : null);
             ShowFrame();
         }
     }
@@ -466,6 +475,7 @@ public partial class ModelView : VBoxContainer
             TransformTracks.Apply(_player, _glb!.Driven);
             if (_root is not null && _animator is null && (IsBare || _actorPanel.InPlace))
                 ActorAnimator.HoldRoot(_root, _pivot);
+            LayFingers();
             _mirroring?.Update();
             _skinned?.Update();
             tick = (int)Math.Round(_player.CurrentAnimationPosition * 60);

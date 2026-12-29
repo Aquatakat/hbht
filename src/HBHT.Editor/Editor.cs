@@ -182,6 +182,8 @@ public partial class Editor : Control
         {
             if (args.TryGetValue("drive", out var request))
                 model.Drive(int.Parse(request, CultureInfo.InvariantCulture));
+            if (args.TryGetValue("holding", out var held))
+                model.PutInHand(RecordId.Parse(held));
             model.SetWireframe(args.GetValueOrDefault("wireframe") == "1");
             model.SetSceneCamera(args.GetValueOrDefault("scene-camera") == "1");
         }

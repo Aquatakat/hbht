@@ -56,6 +56,22 @@ public sealed record ShareField(ActorRecord Actor, IReadOnlyList<ShareClip> Clip
         return found.Count == 0 ? null : new ShareField(actor, found, kind == Kind.Pose ? path.Parent : null);
     }
 
+    /// <summary>
+    /// The weapon in the hand of whoever strikes in one of the animations, or null for one that isn't an attack, or is made with nothing: an entity's own that's used so, or for one whose own isn't, and
+    /// for an actor in place of another, who may be anybody, the first there is.
+    /// </summary>
+    public ItemRecord? Weapon(RecordForm form, ShareClip clip)
+    {
+        var plugins = form.Session.Plugins;
+        var isAnyones = form.Record.Type == RecordTypes.Actor && plugins.TryGet<ActorRecord>(form.Record)?.InPlace is { WeaponsModelled: false };
+        IEnumerable<RecordId> own = form.Record.Type == RecordTypes.Actor ? [] : plugins.TryGet<DbRecord>(form.Record) is { Body: not { WeaponsModelled: true } } && form.Json?["sheet"]?["weapons"] is JsonObject has ? new[] { Link(has["joins"]), Link(has["fights"]), Link(has["spare"]) }.OfType<RecordId>() : [];
+        var weapons = own.Select(plugins.TryGet<ItemRecord>).OfType<ItemRecord>().Where(i => i.Model is not null).ToList();
+        // Whoever goes about with a weapon may come by another.
+        if (weapons.Count > 0 || isAnyones)
+            weapons.AddRange(plugins.All<ItemRecord>(RecordTypes.Item).OrderBy(i => i.Id, PluginCatalog.InOrder));
+        return weapons.FirstOrDefault(i => i is { Model: not null, Weapon.Request: { } request } && Requests.Number(request) == clip.Request);
+    }
+
     private enum Kind
     {
         Strike,

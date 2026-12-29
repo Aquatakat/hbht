@@ -411,6 +411,13 @@ internal sealed partial class ModTool
             options.AddRange(["--record", There(what).ToString(), "--tab", args.Get("tab") ?? (args.Has("field") ? "fields" : "preview")]);
             if (args.Get("field") is { } field)
                 options.AddRange(["--field", field]);
+            if (args.Get("holding") is { } holding)
+            {
+                var held = There(holding);
+                if (id.Type != RecordTypes.Actor || held.Type is not (RecordTypes.Item or RecordTypes.Grip))
+                    throw new ModEditException("--holding is for a picture of an actor, and is an item or a way of holding, such as hbht:grip/bow.");
+                options.AddRange(["--holding", held.ToString()]);
+            }
             if (args.Get("line") is { } line)
             {
                 Line(id, line);

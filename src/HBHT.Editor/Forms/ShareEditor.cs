@@ -206,7 +206,10 @@ public sealed partial class SharePopup : PopupPanel
     {
         _clip = clip;
         if (_isShown)
+        {
             _model.FrameAll(Animation);
+            _model.PutInHand(_of!.Stretch is null ? _of.Weapon(_form, Clip) : null);
+        }
         Mark();
         Play(_stop is not null);
     }
