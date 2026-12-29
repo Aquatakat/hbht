@@ -1183,7 +1183,7 @@ public partial class ScriptView : VBoxContainer
     {
         var step = _graph![key]!;
         var menu = new PopupMenu();
-        var whyNoView = _stage.IsStaged ? null : "There's no stage to look at yet. Pick a chunk to try this in, under the picture.";
+        var whyNoView = _stage.IsStaged ? null : _stage.WhyNoStage ?? "There's no stage to look at here.";
         foreach (var (n, group) in ScriptMenu.Of(_form!, key, whyNoView).Index())
         {
             if (n > 0)

@@ -47,7 +47,7 @@ public partial class RecordList : VBoxContainer
 
     // The images beside rows, an item's icon or an entity's portrait, small, by their files.
     private readonly Dictionary<string, Texture2D> _icons = [];
-    private int _iconsAsked;
+    private int _iconsAsked, _fills;
 
     public RecordList()
     {
@@ -267,6 +267,7 @@ public partial class RecordList : VBoxContainer
     /// <summary>Fills the list with the entries that match the type and search filters.</summary>
     private void Populate()
     {
+        _fills++;
         _list.Clear();
         _rows.Clear();
         _shown.Clear();
@@ -318,7 +319,7 @@ public partial class RecordList : VBoxContainer
     /// <summary>Puts the image each record has beside it, as large as a row is tall, once they've been found and read on another thread.</summary>
     private async Task ShowIconsAsync(PluginCatalog catalog, IReadOnlyList<RecordId> ids)
     {
-        var asked = ++_iconsAsked;
+        var (asked, fill) = (++_iconsAsked, _fills);
         var known = _icons.Keys.ToHashSet();
         var type = PickedType;
         var (files, read, kinds) = await Task.Run(() =>
@@ -350,8 +351,16 @@ public partial class RecordList : VBoxContainer
             _icons.TryAdd(file, ImageTexture.CreateFromImage(image));
         if (asked != _iconsAsked || _catalog != catalog)
             return;
-        foreach (var id in ids)
+        foreach (var (n, id) in ids.Index())
         {
+            // All types are eleven thousand rows, so it's done over several frames.
+            if (n % 1000 == 999)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                // An edit meanwhile sees to the rows it changed, and leaves the rest to this.
+                if (!IsInstanceValid(this) || fill != _fills)
+                    return;
+            }
             if (_rows.TryGetValue(id, out var row) && row.GetIcon(0) is var was && (files.TryGetValue(id, out var file) ? _icons.GetValueOrDefault(file) : kinds.GetValueOrDefault(id)?.At(16)) is var icon && was != icon)
                 row.SetIcon(0, icon);
         }

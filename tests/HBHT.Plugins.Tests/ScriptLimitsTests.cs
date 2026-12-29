@@ -54,6 +54,9 @@ public sealed class ScriptLimitsTests : IDisposable
         // One that a cut-scene runs is on its stage, but has no side tracks of its own.
         Assert.Null(staged.WhyNot("camera.cutTo", OpUse.Setup));
         Assert.NotNull(staged.WhyNot("track.start", OpUse.Setup));
+        // The loader refuses a fade in any but a cut-scene, whatever runs it.
+        Assert.Contains("fade people", staged.WhyNot("actor.fade", OpUse.Setup), StringComparison.Ordinal);
+        Assert.Null(scene.WhyNot("actor.fade", OpUse.Setup));
         // Whoever speaks in a talk moves as they do, and a sign has no one.
         Assert.Null(talk.WhyNot("actor.animate", OpUse.Effect));
         Assert.NotNull(sign.WhyNot("actor.animate", OpUse.Effect));
@@ -80,6 +83,22 @@ public sealed class ScriptLimitsTests : IDisposable
             else if (name != "screen.dip")
                 Assert.Null(talk.WhyNot(name, OpUse.Setup));
         }
+    }
+
+    /// <summary>What's said of a script as refused is what the loader refuses, op by op.</summary>
+    [Theory]
+    [InlineData("""{ "op": "actor.fade", "entity": "my:entity/ana" }""", true)]
+    [InlineData("""{ "op": "camera.goRound", "mark": 1, "ticks": 60, "distance": 5 }""", true)]
+    [InlineData("""{ "op": "camera.lookAt", "entity": "my:entity/ana", "and": "my:entity/ana" }""", true)]
+    [InlineData("""{ "op": "track.stop", "track": "crowd" }""", true)]
+    [InlineData("""{ "op": "camera.cutTo", "mark": 1 }""", false)]
+    [InlineData("""{ "op": "actor.putAway", "entity": "my:entity/ana" }""", false)]
+    public void TheLoaderRefusesWhatsSaidToBeRefused(string op, bool isRefused)
+    {
+        _temp.Aidyn();
+        var set = PluginSet.Load([Path.Combine(_temp.Root, "aidyn"), _temp.Mod("my", $$"""[{ "id": "my:entity/ana", "name": "Ana" }, { "id": "my:script/talk", "number": 0, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line", "text": "Hm.", "setup": [{{op}}] }] }]""")]);
+        Assert.Equal(isRefused, ScriptLimits.IsRefused((JsonObject)JsonNode.Parse(op)!));
+        Assert.Equal(isRefused, set.ValidateHeld(unread: false).Problems.Any(p => $"{p}".Contains("Only a cut-scene", StringComparison.Ordinal)));
     }
 
     [Fact]
