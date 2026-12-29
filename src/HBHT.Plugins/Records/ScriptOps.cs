@@ -89,6 +89,7 @@ public enum WorldValue
 [JsonDerivedType(typeof(CameraTime), "camera.time")]
 [JsonDerivedType(typeof(ActorSpawn), "actor.spawn")]
 [JsonDerivedType(typeof(ActorFace), "actor.face")]
+[JsonDerivedType(typeof(ActorFade), "actor.fade")]
 [JsonDerivedType(typeof(BattleAddEnemy), "battle.addEnemy")]
 [JsonDerivedType(typeof(BattleArena), "battle.arena")]
 [JsonDerivedType(typeof(BattleApproach), "battle.approach")]
@@ -315,6 +316,18 @@ public partial record ScriptOp
     public sealed record ActorFace([property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId Entity, [property: KeepZero] int Mark) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup | OpUse.Errand;
+    }
+
+    /// <summary>
+    /// The actor fades out of sight, or back into it, with their shadow and what they hold. The scene goes on meanwhile, and so does whatever they're doing: to wait for it, wait as many ticks. In the setup that
+    /// brings them in, at once, it has them come in unseen. The port's own.
+    /// </summary>
+    /// <param name="Entity">The actor that fades.</param>
+    /// <param name="Alpha">How much of them is left to see at the end: 0 for nothing, 255 for all of them, and 128 to be half seen through. Left out, they fade away.</param>
+    /// <param name="Ticks">How long it takes. Left out, or 0, it's at once.</param>
+    public sealed record ActorFade([property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId Entity, byte Alpha = 0, int Ticks = 0) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Setup;
     }
 
     /// <summary>Adds an enemy to the battle <see cref="BattleStart"/> starts, up to 12 (16).</summary>
@@ -735,8 +748,11 @@ public partial record ScriptOp
     /// <summary>The actor holds the item's model (51).</summary>
     /// <param name="Entity">The actor that holds it.</param>
     /// <param name="Item">The item whose model it holds.</param>
-    public sealed record ActorHold([property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId Entity, [property: RefersTo(RecordTypes.Item)] RecordId Item) : ScriptOp
+    /// <param name="Scale">How many times its own size it is this time, where it isn't that: 0.6 for a bucket that would drag along the ground. It shrinks or grows about where it's held.</param>
+    public sealed record ActorHold([property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId Entity, [property: RefersTo(RecordTypes.Item)] RecordId Item, float? Scale = null) : ScriptOp
     {
+        internal const string NoSize = "What's held is more than 0 times its own size.";
+
         protected override OpUse Places() => OpUse.Effect | OpUse.Errand;
     }
 

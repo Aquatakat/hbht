@@ -234,7 +234,8 @@ public enum ShotCueMode
 /// <summary>What someone has in their hand from a tick on.</summary>
 /// <param name="Tick">The tick they take it up.</param>
 /// <param name="Item">The item whose model it is, or none to put away what they had.</param>
-public sealed record ShotHold(int Tick, [property: RefersTo(RecordTypes.Item)] RecordId? Item = null);
+/// <param name="Scale">How many times its own size it is, where it isn't that, as <c>actor.hold</c> has it.</param>
+public sealed record ShotHold(int Tick, [property: RefersTo(RecordTypes.Item)] RecordId? Item = null, float? Scale = null);
 
 /// <summary>What a shot is seen through: its keys, or a move that was made elsewhere, which is all of what the camera does while there is one.</summary>
 /// <param name="Path">Where the camera is, what it's aimed at and how it's turned, by the tick. Beside a <paramref name="Move"/> they're kept and not gone by.</param>

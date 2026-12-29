@@ -124,7 +124,7 @@ public partial class StagePane
 
     private async Task UseAsync(StageHandles tools, ShotAim aim, Vector3 eye)
     {
-        if (await SharedAsync(tools.Edits.ShotOthers(tools.Plan, aim), hasOwn: true) is not { } shared)
+        if (await SharedAsync(tools.Edits.ShotOthers(tools.Plan, aim, eye.ToNumerics(), _outside.HasGround), hasOwn: true, isCamera: true) is not { } shared)
             return;
         StageDone? done = null;
         var plan = tools.Plan;
@@ -139,7 +139,7 @@ public partial class StagePane
             _outside.PutBack();
             return;
         }
-        var shared = await SharedAsync(tools.Others(held), held.Mine.Count > 0);
+        var shared = await SharedAsync(tools.Others(held, to, _outside.HasGround), held.Mine.Count > 0, held.Mine.Count > 0 && held.Mine.All(u => u.Use.Who is null));
         StageDone? done = null;
         if (shared is not { } how || !Do(() => done = tools.Edits.MoveMark(held.Mark, to, held.Mine, how, $"Move {held.Name} in {RecordNames.Of(_catalog!, _script!.Id)}")))
         {
@@ -179,13 +179,15 @@ public partial class StagePane
 
     /// <summary>Asks what's to be done with a mark that others use. Null where it's to be left as it is.</summary>
     /// <param name="others">Who does, in words, or null for no one, and it isn't asked.</param>
-    private async Task<SharedMark?> SharedAsync(string? others, bool hasOwn)
+    /// <param name="hasOwn">Whether the line can have one of its own, and <paramref name="isCamera"/> whether that's for its camera alone.</param>
+    private async Task<SharedMark?> SharedAsync(string? others, bool hasOwn, bool isCamera = false)
     {
         if (others is null)
             return SharedMark.Ask;
-        const string New = "One of its own for this line", All = "Move it for all of them", Leave = "Leave it";
-        var answer = await ModDialogs.Ask(GetWindow(), "Others use that mark", $"{others} {(hasOwn ? "This line can have one of its own, and the rest stay as they are." : "Moving it moves it for all of them.")}", hasOwn ? [New, All, Leave] : [All, Leave]);
-        return answer switch { New => SharedMark.New, All => SharedMark.Move, _ => null };
+        const string All = "Move it for all of them", Leave = "Leave it";
+        var own = isCamera ? "Give the camera its own mark" : "One of its own for this line";
+        var answer = await ModDialogs.Ask(GetWindow(), "Others use that mark", $"{others} {(hasOwn ? isCamera ? "With a mark of its own for the camera, the rest stays as it is." : "This line can have one of its own, and the rest stay as they are." : "Moving it moves it for all of them.")}", hasOwn ? [own, All, Leave] : [All, Leave]);
+        return answer == All ? SharedMark.Move : answer == own ? SharedMark.New : null;
     }
 
     private bool Do(Action act, (string, ShotWay, Vector3, Vector3)? set = null)

@@ -167,6 +167,15 @@ public sealed class ErrandTests : IDisposable
     }
 
     [Fact]
+    public void EachTimeItsTakenUpItsTheSizeThatSays()
+    {
+        var stage = new Stage(_plugins, [Node(0, AtHome, 1, [new ScriptOp.ActorHold(Who.Subject, Empty, 0.6f)]), Node(1, AtWell, 0, [Holds(Full)]), Npc()]);
+        Assert.Equal((EmptyModel, 0.6f), (stage.One.Held, stage.One.HeldScale));
+        stage.Until(() => stage.One.Held == FullModel);
+        Assert.Equal(1, stage.One.HeldScale);
+    }
+
+    [Fact]
     public void SheAppearsAsHerHomesErrandLeavesHerAndComesRoundRightWheneverHerChunkLoads()
     {
         var stage = new Stage(_plugins, [.. Round(), Npc()]);

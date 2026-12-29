@@ -54,8 +54,9 @@ public sealed class ChunkSurfaces(PluginSet plugins)
                 model = actor.Scene;
             }
             var place = Matrix4x4.CreateScale(o.Scale) * Matrix4x4.CreateFromQuaternion(o.Orientation()) * Matrix4x4.CreateTranslation(o.Position);
+            var isMirrored = place.GetDeterminant() < 0;
             foreach (var t in Scene(model))
-                yield return t with { A = Vector3.Transform(t.A, place), B = Vector3.Transform(t.B, place), C = Vector3.Transform(t.C, place) };
+                yield return t with { A = Vector3.Transform(t.A, place), B = Vector3.Transform(t.B, place), C = Vector3.Transform(t.C, place), OneSided = t.OneSided && !isMirrored };
         }
     }
 
@@ -84,5 +85,5 @@ public sealed class ChunkSurfaces(PluginSet plugins)
 
     // Whichever thread reads a scene first keeps its triangles; any other reading it at once reads the same.
     private DrawnTriangle[] Scene(RecordId id) =>
-        _scenes.GetOrAdd(id, id => [.. SceneMesh.For(plugins, id).Select(t => new DrawnTriangle(t.A, t.B, t.C, Absorbs(t), t.Scrolls && t.Blend == SurfaceBlend.Opaque, t.Scrolls))]);
+        _scenes.GetOrAdd(id, id => [.. SceneMesh.For(plugins, id).Select(t => new DrawnTriangle(t.A, t.B, t.C, Absorbs(t), t.Scrolls && t.Blend == SurfaceBlend.Opaque, t.Scrolls, t.OneSided))]);
 }

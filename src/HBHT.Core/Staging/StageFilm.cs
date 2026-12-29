@@ -10,8 +10,9 @@ namespace HBHT.Core.Staging;
 /// <param name="State">The state of their actor's animations, and <paramref name="Clock"/> how far it is through that.</param>
 /// <param name="IsHidden">Not drawn, as the camera looks out of their eyes.</param>
 /// <param name="IsSent">On their way somewhere, or turning.</param>
+/// <param name="Alpha">How much of them is seen, as the script has faded them, and <paramref name="HeldScale"/> how many times its own size what they hold is.</param>
 /// <param name="Track">The side track that has them, by its name, or null for the script itself.</param>
-public readonly record struct StageBody(Vector3 Position, Vector2 Heading, int State, int Clock, bool IsHidden, bool IsSent, RecordId? Held, string? Track);
+public readonly record struct StageBody(Vector3 Position, Vector2 Heading, int State, int Clock, bool IsHidden, bool IsSent, RecordId? Held, string? Track, byte Alpha = byte.MaxValue, float HeldScale = 1);
 
 /// <summary>A tick of a cut-scene: the camera, the screen's fade, and everyone there, in the order of <see cref="StageFilm.Actors"/>.</summary>
 /// <param name="HasCamera">Whether the script has put the camera anywhere yet. Till then it's at the stage's corner.</param>
@@ -93,6 +94,9 @@ public sealed class StageFilm
     public Growing<StagePlaced> Placed { get; } = new(16);
 
     public Growing<StageProblem> Problems { get; } = new(4);
+
+    /// <summary>Everyone who isn't on the ground that they were meant to be on, as it was found out.</summary>
+    public Growing<StageMisplaced> Misplaced { get; } = new(4);
 
     /// <summary>The conditions that were answered otherwise than the game would have, in order.</summary>
     public Growing<StageStep.Answer> Supposed { get; } = new(4);
@@ -181,6 +185,14 @@ public sealed class StageFilm
                 last = sent;
         }
         return last;
+    }
+
+    /// <summary>What brought an actor in. Null for no mark that the stage has.</summary>
+    public StageSent? CameBy(int actor)
+    {
+        var entity = Actors[actor].Entity;
+        var which = Enumerable.Range(0, actor).Count(i => Actors[i].Entity == entity);
+        return Sent.ToList().Where(s => s.ComesIn && s.Entity == entity && Stage.Point(s.Mark) is not null).Skip(which).Select(s => (StageSent?)s).FirstOrDefault();
     }
 
     /// <summary>Where a camera that's put on an actor is, or looks: their eyes, as <see cref="CutSceneActor.Eyes"/> has them.</summary>

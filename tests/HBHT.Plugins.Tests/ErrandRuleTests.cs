@@ -18,7 +18,7 @@ public sealed class ErrandRuleTests : IDisposable
     [Fact]
     public void WhoeverComesCanDoTheseThings() => Assert.Empty(Problems("""
         { "op": "actor.face", "entity": "hbht:who/subject", "mark": 3 }, { "op": "actor.animate", "entity": "hbht:who/subject", "request": "aidyn:request/4", "continues": true },
-        { "op": "actor.hold", "entity": "hbht:who/subject", "item": "aidyn:item/0x0900" }, { "op": "actor.putAway", "entity": "hbht:who/subject" }, { "op": "script.wait", "ticks": 60 },
+        { "op": "actor.hold", "entity": "hbht:who/subject", "item": "aidyn:item/0x0900", "scale": 0.6 }, { "op": "actor.putAway", "entity": "hbht:who/subject" }, { "op": "script.wait", "ticks": 60 },
         { "op": "sound.play", "sound": "aidyn:sequence/0x0644" }, { "op": "flag.set", "flag": "aidyn:flag/5" }, { "op": "flag.clear", "flag": "aidyn:flag/5" }, { "op": "world.regate" }
         """));
 
@@ -29,6 +29,8 @@ public sealed class ErrandRuleTests : IDisposable
     [InlineData("""{ "op": "check.flag", "flag": "aidyn:flag/5" }""", "check.flag can't run in an errand.")]
     [InlineData("""{ "op": "lua", "file": "aidyn:a.lua", "handler": "go" }""", "lua can't run in an errand.")]
     [InlineData("""{ "op": "actor.putAway", "entity": "aidyn:entity/0x020E" }""", "An errand is done by whoever comes to the node, hbht:who/subject, and not by aidyn:entity/0x020E.")]
+    [InlineData("""{ "op": "actor.fade", "entity": "hbht:who/subject", "ticks": 60 }""", "actor.fade can't run in an errand.")]
+    [InlineData("""{ "op": "actor.hold", "entity": "hbht:who/subject", "item": "aidyn:item/0x0900", "scale": 0 }""", "What's held is more than 0 times its own size.")]
     [InlineData("""{ "op": "script.wait", "ticks": -1 }""", "A wait is 0 ticks or more.")]
     public void AnythingElseIsRefusedInWords(string op, string says)
     {

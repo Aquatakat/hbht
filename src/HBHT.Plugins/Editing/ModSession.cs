@@ -435,9 +435,12 @@ public sealed class ModSession
     /// </summary>
     /// <param name="name">What it's called, or for a type with no name, what it says (<see cref="Forms.RecordNames.WordsOf"/>).</param>
     /// <param name="isBare">Whether a script is left with no line, for whoever adds its nodes by number, rather than with a first one to write in.</param>
-    public SessionChange Create(RecordId id, RecordId? from = null, string? name = null, bool isBare = false)
+    /// <param name="mode">What a script is to be, or null for what it starts as.</param>
+    public SessionChange Create(RecordId id, RecordId? from = null, string? name = null, bool isBare = false, Records.ScriptMode? mode = null)
     {
         var json = Starting(id, from, name, isBare);
+        if (mode is { } kind)
+            Forms.ScriptLimits.SetMode(json, kind, Forms.ScriptLimits.FirstBackdrop(Catalog));
         return Edit($"Add {NameOf(id, json)}", mod => mod.Set(id, json));
     }
 

@@ -98,6 +98,7 @@ An npc's **`pose`** is the port's own too, for mods: how they're found as their 
 
 ```json
 "pose": { "request": "aidyn:request/9" }
+"pose": { "request": "aidyn:request/9", "solid": true }
 "pose": { "request": "aidyn:request/4", "repeats": true }
 ```
 
@@ -110,6 +111,7 @@ An npc's **`pose`** is the port's own too, for mods: how they're found as their 
 - **They don't wander, turn or notice.** `Wanderer.Tick` returns at once, and `hunts` counts for nothing. They still need a `home`, as every npc does, and never go to it.
 - **They can be talked to**, unless they're Silent. The player turns to them, and they don't turn to him, play the talk or play an `actor.animate` of the script's. Someone who's to get up is two npcs, one in the pose and one not, gated by a flag each way.
 - **A body on the ground is walked over.** A held Dying, or any pose whose request record says `"onGround": true`, held or repeated (`BodyPose.Lies`), pushes nobody, the player or a wanderer, so it doesn't block an alley, and one that a regate brings needn't wait for the player to step off its place. It's still weighed for the body nearest the player, which is what A reaches, unless it's Silent: then it's left out, or a corpse would hide whoever kneels beside it. The enhanced conversation camera looks for one who's talking down there rather than at a standing head (`TalkingBody.Lying`), and doesn't frame round the rest. Anyone in another pose is as solid as someone standing.
+- **Unless it's `solid`**, when the player and the wanderers are pushed out of it as out of anyone. It's one sphere of their own radius and scale, as every body's is, but about the middle of where they lie rather than where they were placed (`BodyPose.InTheWay`): halfway through their joints each way in the pose (`ActorMotion.MiddleIn`), so a limb that a death flings off doesn't draw it away. Most of the base game's deaths lie about 1 either side of their place, and some a good way to one side, where a sphere at the feet would block empty ground and leave the body to be walked through. A head or a foot past the sphere is stepped over. Something longer, along the body, would fit better and would hold up a wanderer who walks into its flat side, where they slide round a sphere. A Silent one is in the way too and still isn't what A reaches (`CrowdMember.Unmet`). One that a regate brings waits for the player to be off it, as anyone standing does (`Wanderers.HasRoom`). It can block an alley, so a wanderer's nodes are best not put on one.
 - **They come and go as any npc does**: with their chunk, by their flags, and by `world.regate`. A save keeps nothing of them.
 - **Not in a cut-scene.** The world's npcs go as one starts and are back as it ends, so a body that's to be seen in it is an actor of its own that the script has die.
 
@@ -137,7 +139,7 @@ It's a list of the scripts' own ops, in a place of its own (`OpUse.Errand`), don
 | --- | --- |
 | `actor.face` | Turns to a mark of the node's chunk, and waits till they've turned |
 | `actor.animate` | Seen through before the next step. With `continues`, kept up while they do the rest and wait out the node's time, until they go on or the errand plays something else |
-| `actor.hold`, `actor.putAway` | What's in their hand from then on, wherever they go: the item's model in their right hand ([hands](../formats/actors.md#hands)), as in a cut-scene |
+| `actor.hold`, `actor.putAway` | What's in their hand from then on, wherever they go: the item's model in their right hand ([hands](../formats/actors.md#hands)), as in a cut-scene, `scale` and all |
 | `script.wait` | Ticks |
 | `sound.play` | From where they stand, for the five seconds a script's lasts, as loud and as far to the side as a voice from there. It has slots of its own (`Wanderer.ErrandAudio`), so footsteps don't cut it short, and draws nothing |
 | `flag.set`, `flag.clear`, `world.regate` | As a script's. Trek does these and the sound (`Wanderers.Does`) |

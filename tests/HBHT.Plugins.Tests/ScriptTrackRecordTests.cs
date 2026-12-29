@@ -61,6 +61,17 @@ public sealed class ScriptTrackRecordTests : IDisposable
     }
 
     [Fact]
+    public void AFadeNeedsAStageAndWhatsHeldASize()
+    {
+        const string Fade = """{ "op": "actor.fade", "entity": "hbht:who/leader", "ticks": 60 }""";
+        Assert.Empty(Problems(Script(Line("0", "Hi.", $$"""{{Fade}}, {{Fade.Replace("60", "0, \"alpha\": 200")}}""", End))));
+        Assert.Contains("Only a cut-scene can fade someone", Assert.Single(Problems(Script(Line("0", "Hi.", Fade, End), "Conversation"))));
+        Assert.Contains("A fade takes 0 ticks or more", Assert.Single(Problems(Script(Line("0", "Hi.", Fade.Replace("60", "-1"), End)))));
+        Assert.Contains(Problems(Script(Line("0", "Hi.", null, """{ "op": "actor.hold", "entity": "hbht:who/leader", "item": "aidyn:item/0x0900", "scale": 0 }"""))),
+            p => p.StartsWith("scene nodes[0].effect: What's held is more than 0 times", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void OnlyACutSceneHasAStage()
     {
         var wrong = Problems(Script(string.Join(", ",

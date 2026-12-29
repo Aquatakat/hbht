@@ -130,7 +130,7 @@ A field has its name over it, and fields go across in columns, as many as there'
 - **Lists.** An element has its buttons as the mouse or the keys are on it: take out (Delete), and a menu to duplicate (Ctrl+D), move (Alt+Up and Alt+Down), rename and change its kind. One whose order means nothing (a keyed list's in someone else's record) doesn't offer to move. Moving another plugin's element in a plain list writes the list whole ([mod writer](mod-writer.md#a-plain-list)), which the menu says, and so does the line at the bottom once it's done. A list of numbers is one box.
 - **A new element of someone else's keyed list** is named in the mod's namespace for what it names or is (`sample:maren`), a skill's action as much as a map object, so that two mods' are two. A map set's spawn is found by a number alone, so it has the next one, which another mod's may have too. The mod's own records number theirs, or name them without the namespace. Whatever the mod added can be renamed, and only that in someone else's record (`RecordForm.CanRename`), while no other record names it: what names it in the same record follows.
 - **Ops** (`OpWords`) are picked by name and description from those that can run in that place (`OpPlaceAttribute`, `ScriptOp.Use`), and for a trigger, on its event. What an op can't be without, such as the flag, is asked for straight after, so it's made whole, and so is what's lacking in an object inside something new, as a tripwire's flag is (`RecordForm.LacksLink`). Changing the kind keeps the fields both have. A “Call Lua” (`LuaEditor`) asks which function it's to call, of any file there is, and one that's typed and isn't there is made with Ctrl+Enter, in a file named for the record ([Lua](#lua)); its file and its function open there. The file's picker makes a new file the same way, by the name typed or the record's, with the function the op names in it, or asks for one where it names none. A trigger's events are `TriggerEvents`, which a test holds to the core's `GameEvents`, and its subject is narrowed to what the event is about.
-- **A new record** (Ctrl+Shift+N, the list's New…, or from a link) is named, and its ID made from the name until it's given another. It starts with only what it can't be without, or as a copy (Ctrl+Shift+D for the open record).
+- **A new record** (Ctrl+Shift+N, the list's New…, or from a link) is named, and its ID made from the name until it's given another. A script is asked [what it's to be](#what-a-script-is). It starts with only what it can't be without, or as a copy (Ctrl+Shift+D for the open record).
 - **Keys.** Tab goes from field to field as they're read, along a line and on to the next. Up and Down go to what's over or under (`FormFlow.Along`), sections among them, which Left and Right or Enter fold.
 - **Putting in order.** An element whose order means something has a handle at its left as the mouse is on it, to drag it by (`FormView.Drag`); Escape leaves it where it was.
 - **What's typed and refused** is the window's (`TypedFields`), as JSON not applied is, so closing a tab loses none of it. Leaving the mod with some asks first, names the field and goes back to it.
@@ -153,6 +153,8 @@ All that it knows and does is in `HBHT.Plugins.Forms`, without Godot, which test
 | `FormLayout` | Where a page of its own puts a record's fields ([below](#pages-of-their-own)) |
 | `GameText` | Text in the characters the game's font has, and what it hasn't |
 | `ScriptGraph`, `ScriptLayout`, `ScriptEdits`, `ScriptForm`, `ScriptText`, `ScriptNotes` | A script as cards, where they go, each gesture on them and as a step, a text as it's typed, and what won't play as it may be meant to ([below](#conversations)) |
+| `ScriptLimits`, `ScriptMenu` | What a script can't do where it plays, with why, what it would lose as another kind, and a line's right-click menu ([below](#what-cant-be-done-here)) |
+| `TypeGroups` | The types of records in groups, for the list's filter |
 | `LuaSource`, `LuaSyntax`, `LuaCaller`, `LuaFacts`, `LuaEdits`, `LuaTyping` | A Lua file taken apart, why it doesn't compile, what calls it and what that hands it, each gesture on it, and what its keys do by themselves ([below](#lua)) |
 | `ModNotes` | What in the whole mod is worth a look and isn't a problem |
 | `EntityTies` | What hangs on an entity in other records, and making them a shop |
@@ -193,15 +195,47 @@ A script's first page, **Script**, is where it's written (`ScriptView`): its nod
 | Ctrl+L | Where it goes on: a line by what it says, the end, back to the choices, or a new line |
 | Ctrl+P, Tab | Who speaks: picked, those in the talk first, or the next of those |
 | Alt+Up, Alt+Down, Ctrl+D, Delete | Moves, copies and takes out. A key that makes something or takes it out does so once, however long it's held, and Backspace held down stops at an empty line |
-| Ctrl+F, F3 | Finds a line by its text, who says it or what it does |
+| N, Shift+N | [Writes a note](#notes) on the line, or on the whole script |
+| Ctrl+F, F3 | Finds a line by its text, who says it, what it does or what's noted on it |
 | Ctrl+wheel, Ctrl+0 | Zooms, and shows all of it. The wheel alone scrolls |
 | F5, Shift+F5 | Plays from the line, or from the start. Then Space goes on, 1 to 9 choose and Escape stops |
 | F6 | In a cut-scene, has the view [from outside](#a-cut-scene-on-its-stage) large, or the one through its camera |
 | F4 | In a cut-scene, [sets the line's camera](#changing-it-there) from the view from outside |
 
-A right-click has them all, with going on by a number (a case) and setting a line back to what it was. The keys beside them are Godot's accelerators only to be drawn as in the window's menus: a `PopupMenu` that's no `MenuButton`'s hears none, and `ScriptView.OnKey` is what does them. A way out is dragged by its ring to a card.
+A right-click has them all, with going on by a number (a case) and setting a line back to what it was, those that can't be done there [greyed](#what-cant-be-done-here). The keys beside them are Godot's accelerators only to be drawn as in the window's menus: a `PopupMenu` that's no `MenuButton`'s hears none, and `ScriptView.OnKey` is what does them. A way out is dragged by its ring to a card.
 
-**A side track** ([tracks](scripts.md#tracks)) is cards of its own to the right of the line that starts it, under whatever else is beside that line, with a dashed line to them and the track's name at their head. The arrow right from that line goes to it. **Start a side track** in a cut-scene's right-click menu makes one with its first line, a line taken out takes the tracks that only it starts, and the pickers there offer only what a track may do. Playing from a line further on, the tracks started before it aren't running. After an edit they go no further. The player steps a side track as it steps the talk, without the time each takes.
+**A side track** ([tracks](scripts.md#tracks)) is cards of its own to the right of the line that starts it, under whatever else is beside that line, with a dashed line to them and the track's name at their head. The arrow right from that line goes to it. **Start a side track** in a cut-scene's right-click menu makes one with its first line, a line taken out takes the tracks that only it starts, and what a track may not do is greyed there. Playing from a line further on, the tracks started before it aren't running. After an edit they go no further. The player steps a side track as it steps the talk, without the time each takes.
+
+### What a script is
+
+A drop-down at the start of the toolbar says what the script is, a conversation, a cut-scene, a sign, a backdrop or the help menu, and changes it (`ScriptView.Mode.cs`). The first two come first, and each says in its tooltip what it's for (`ScriptLimits.About`). The new-record window asks the same of a script, and one that's made from a picker in a script is of that script's kind.
+
+Changing it is one step (`ScriptForm.SetMode`). A backdrop and the help menu can't be without a `backdrop`, so they're given the first there is, and the others can't have one, so it's taken out. Nothing else is touched. Where something in the script would stop working, a question lists it first (`ScriptLimits.LossesOf`): what the loader would refuse, which keeps the game from starting (side tracks, going round something, fades, running or being run by a kind that can't), apart from what would only do nothing (cameras, actors, a script object with no stage).
+
+### What can't be done here
+
+What a line can't do as things stand, and could if something were changed, is in its right-click menu and in the lists of ops all the same, greyed, with why and what to do about it. What makes no sense there at all, such as writing in a test, is left out. `ScriptMenu.Of` decides which it is for the menu, without Godot, partly by trying the gesture on a copy, so that the reason is the one the gesture would give. `ScriptLimits.WhyNot` decides it for an op:
+
+- **Only a cut-scene** has a stage, so elsewhere cameras, actors and the dip do nothing, except in a conversation that a cut-scene runs, which is on its stage. Side tracks, going round, aiming at two and fades are refused by the loader in anything else (`TrackRules`), whatever runs it. It goes by what an op's name starts with, so a new `camera.*` or `actor.*` op is a cut-scene's until something says otherwise, and one that the loader refuses is to be added to `IsRefused` as well.
+- **`actor.animate`** works in a conversation too, for whoever speaks the line. A sign, a backdrop and the help menu have nobody to do it.
+- **A side track** only stages (`ScriptOp.RunsBeside`): nobody speaks there, and what changes the game is the main line's.
+
+An op that's there already and does nothing where the script plays is said in amber on its card (`ScriptNotes`). Greyed rows in a list come after what can be picked, and the keys pass over them. A command can still make any of it: these limits are the page's.
+
+### Notes
+
+A script and each of its lines can have a `note`, for whoever changes the script next: what another mod may add to it, and where. The game never shows one. It's a field like any other, so a mod can note another's script, two mods' notes on different lines don't conflict, and Fields, the JSON and `hbht-cli mod show` have it. Unlike what's said it takes any character.
+
+A line's is written in place on its card, with N, the menu or a click on it, and the script's own is in a strip over the page, with Shift+N or the toolbar. Enter or Escape is done, Shift+Enter breaks a line, and one that's left empty is taken out. It's slanted, on yellow, with a slip of paper beside it, so that nobody takes it for speech. A note goes with its line as that's moved and stays behind as it's copied, and a step that has one is never folded into the line before.
+
+### Icons
+
+`Icons.cs` has them all: the buttons' in grey, and those that say what kind a thing is in colour. The latter are one family, 14 by 14, flat, with lines about 1.4 wide, each drawn as sharp as the size it's shown at (`Icon.At`). Where a kind is the same thing on the map it has the map's colour (`MapObjects.Kinds`), so a cut-scene's cameras are orange there and here.
+
+- **An op's** (`Icons.OfOp`) is on its row of the card and in the lists of ops. One with none of its own has its group's, what's before the dot, and one of a new group a plain one, which `IconsTests` refuses: so a new op needs nothing here, and a new group an icon. From far off, where text is bars, an icon is a spot of its colour.
+- **A type's** (`Icons.OfType`) is in the list's filter, which is in groups (`TypeGroups`), in the new-record window, before a record that has no picture of its own where the list has all types, and in a picker that offers several. A script's is by what it is (`Icons.OfMode`), in the list too. No two types share one.
+
+### Gestures, playing and drawing
 
 **What the gestures keep** (`ScriptEdits`, on the JSON; `ScriptForm`, as steps):
 
@@ -217,7 +251,7 @@ A right-click has them all, with going on by a number (a case) and setting a lin
 
 `ScriptPageTests` holds the rest to be as it was: it plays base scripts before a gesture and after it, with the same answers and choices, and compares all that's said and done.
 
-**What a card says of itself** (`ScriptNotes`), in amber: a menu whose choices can all be taken with none that ends the talk or leads on, which breaks off then; a ninth choice, as eight fit; choices under a line with no text, or a choice with none; and what the game's font hasn't. None is a problem to the loader, which would keep the game from starting.
+**What a card says of itself** (`ScriptNotes`), in amber: a menu whose choices can all be taken with none that ends the talk or leads on, which breaks off then; a ninth choice, as eight fit; choices under a line with no text, or a choice with none; what the game's font hasn't; and a step that does nothing in a script of its kind. None is a problem to the loader, which would keep the game from starting.
 
 **Playing** (`ScriptPlayer`) is the core's runner over the editor's game, from any node (`ScriptRunner.StartAt`), with the line it's at lit. After an edit it goes on from the same line, as that now reads, with the choices taken, the menu it would go back to, the checks made and the enemies gathered kept (`ScriptRunner.GoOnFrom`); what was done as the line was reached isn't done twice, and what was being waited for still is. It stops if the line is gone.
 
@@ -233,7 +267,13 @@ Beside a cut-scene's script is the scene itself at the line that's chosen, where
 
 **From outside** (`StageOutside`) are everyone with their names, the camera with what it sees and what it's aimed at, and the marks. Those that the line uses are large and say what for ("7 Alaron goes here"), the script's others are small with their numbers, and the mouse over one says every use the script has for it. Arrows show where people and the camera go in the line, on side tracks too, and a circle shows what a `camera.goRound` goes along. It's flown as [the map](#placing-on-the-map) is. The view is the author's: it moves by itself only when something the line is about is out of sight or far off, and then it turns no further than it has to for no tree or wall to stand before the people and the camera (`StageOutside.Frame`). **Frame** does the same when it's asked.
 
-**What's wrong is said in red** on the card at fault and under the picture (`StageNote`): a mark the chunk hasn't got, someone who's told to do something and hasn't come in, and a line said before the camera has been put anywhere.
+**What's behind something is drawn darker**: a mark under the ground or beyond a wall has a dark rim round a hollow middle and dimmer words, and can be taken hold of all the same, and the script's camera and its aim are darkened too. A mark that isn't on the ground has a line down, or up, to it, with a ring at its foot. It goes by what the chunks draw (`VisibleWorld.Hides`) and not by the collision, whose walls and lids aren't to be seen; leaves and water hide nothing, nor does ground seen from its back, which isn't drawn. A mark that someone comes in at with no ground under it is red and says so.
+
+**What's wrong is said in red** on the card at fault and under the picture (`StageNote`): a mark the chunk hasn't got, someone who's told to do something and hasn't come in, a line said before the camera has been put anywhere, someone with no ground under them, and someone who's put on top of what's over their mark.
+
+- **No ground** is told from the film (`StageFeet`), so it goes by what became of them: brought in where there's no floor at all, or walked off one with none below. They fall out of the world, and a line after that says that they have by now.
+- **A mark's height alone is nothing wrong.** The game puts whoever comes in on the highest floor there is at the mark (`Body.SetDown`), so one that's high over the ground, as a camera's often is, or a little under it does no harm. Only being put 1.5 or more over a mark that has a floor of its own is noted, as on a roof.
+- **In the base game**, of 1,745 lines of 202 scenes, 22 have such a note, and only two on the way a new game takes: Alaron falls beside the pier in `0x0430` and `0x0478`, out of the camera's sight. The rest are companions, in scenes that are run where their marks have no ground. `StagingTests` holds a sample to it.
 
 **Where everyone is at a line can only be known by playing to it**, as walks take the time they take and side tracks run on beside what's read. So the scene is played with nothing drawn, on its real stage, and filmed (`HBHT.Core.Staging`):
 
@@ -249,7 +289,18 @@ Beside a cut-scene's script is the scene itself at the line that's chosen, where
 
 A line may be come to by several ways: choices, who's in the party, flags. The scene goes by the editor's game and by [what the script checks](#conversations), which the author sets, taking first choices. Where that doesn't come to the line, `StageRoutes` finds the way that supposes least: any number of choices before one test that would have to come out otherwise. What's supposed is said in amber under the picture, "To come here it's supposed that Brenna is in the party", and she is, for the lines after. A line that nothing leads to says so. A line in a script further down [a list](scripts.md#calling-a-script) has the ones before it behind it, and it's supposed that what would stop them early isn't so.
 
-**The stage** is that of the script object or npc that starts the script, with its `marks`. Where several do, the picker under the picture has them. A script that only another one runs is on its caller's stage, at the moment it's run, and a side track's line at the moment the track comes to it. For one that nothing starts yet, a chunk that the mod has changed and that has the marks is tried, or any that's picked by *Try it on another chunk…*, for as long as the editor is open.
+**The stage** is that of the script object or npc that starts the script, with its `marks`. Where several do, the picker under the picture has them. A script that only another one runs is on its caller's stage, at the moment it's run, and a side track's line at the moment the track comes to it.
+
+### A scene with no place yet
+
+A new cut-scene is started by nothing, so it's on no stage. Where the picture would be it says so, with **Pick a spot on the map…**, which the picker under the picture has too, as *Try it somewhere else on the map…* for a scene that has a stage. (A chunk that the mod has changed and that has the scene's marks is tried without asking.) The map opens in a window (`SpotPicker`, a `MapSetView` that only chooses), and a click on the ground says where the scene is. Any chunk will do: the first marks are [made there](#changing-it-there), and under the picture is what to do first, with the number for the first mark.
+
+- **The view from outside starts above the spot**, on a side that nothing's in the way of (`StageOutside.LookAtSpot`), and Frame comes back to it while nobody's there. With no spot it's what starts the scene, or the middle of the chunk (`StageScene.Middle`).
+- **The player's picture says that there's no camera yet** until a line puts one somewhere. What the game would show is the chunk's corner at height 0, most often from under the ground.
+- **The spot is kept** from one day to the next in the editor's own data, `editor/<mod>-scenes.json` beside the mod's tabs (`StageSpots`), as a scene is seldom written in one go. It isn't in the mod, since the game would make nothing of it. Once something starts the scene, that comes first, but for a spot picked since the mod was opened.
+- **Have it start here** makes it real, as one step (`MapEdits.CutScene`): a script object at the spot, staged in its chunk, that goes off as the player walks up to it. It plays once, by the script's `done` flag, which is made if it has none: without that it would play again at each step there. A cut-scene that's put on the map from [the map's own list](#placing-on-the-map) is the same.
+
+**A conversation has no stage**, as people talk where they are. It says so under its box, and on F4 and F6, and that picking Cut-scene [on the toolbar](#what-a-script-is) makes it one.
 
 ### Playing it there
 
@@ -274,7 +325,7 @@ With the view [from outside](#a-cut-scene-on-its-stage) large, the line's camera
 - **If something else has the camera** by the time the line is shown, such as a side track, that's said once it has been played.
 - **Marks** (`MapEdits.SetMarks`) are the mod's reference points in the stage's chunk, wherever they're put, as a scene looks for its marks nowhere else. They're numbered on the stage from 2001, passing over any that the chunk has, and the script says that less its `marks`. One that only this line uses is moved, and one that nothing uses after the edit is taken out if the mod made it.
 - **Moving someone moves the mark that put them there** (`StageMove`): their coming in, or their last walk by the frame that's shown. What in the same line faces or looks at that mark goes along without asking. People stay in the stage's chunk, as the game keeps them there: they stop at the edge, by as much as the game keeps them from it (`Body.EdgeMargin`), with a red ring and why. A camera may leave it.
-- **A mark that others use** (`StageEdits.Others`), in this scene or any other staged there, asks first, saying who: one of its own for this line, which is the first button as it changes nothing else, or moved for all. What the line doesn't use can only be moved for all.
+- **A mark that others use** (`StageEdits.Others`), in this scene or any other staged there, asks first, saying who: one of its own for this line, which is the first button as it changes nothing else, or moved for all. Someone who comes in or walks there is said first, by name (`StageEdits.People`): "Alaron starts at mark 39, so moving it moves Alaron too", and whether there's ground for them at the new place. For a camera the first button is then **Give the camera its own mark**. What the line doesn't use can only be moved for all.
 - **A scene that's staged in several chunks** has marks of its own in each, by the same numbers. A new one's number is free in all of them, or the scene would go by some other mark there with nothing said. The line along the bottom says which stage hasn't got it, and **Make mark … here** puts that right on that stage (`StageDone.Without`).
 - **What's held** is only drawn elsewhere (`StageCast.Shifted`), and stays where it's let go until the scene has been played with it there. A moved mark leaves the scenery's view as it is (`StageScene.IsLike`), as making it again would have it flicker.
 
@@ -288,7 +339,7 @@ Rain and snow, sound, and particles that an actor's animation started before the
 
 ### How long it takes
 
-With a debug build, on a busy machine: the first picture 0.3 to 1.2 s after the script is opened, more by how much stage there is than by how long the scene is; the next line, or back, or any other that's been played, 4 to 17 ms; a jump to a line that needs another way 65 to 450 ms. After an edit the picture is there 60 to 260 ms after the edit itself is taken in, or up to 1 s for the last line of the longest, and at once for lines before it.
+With a debug build, on a busy machine: the first picture 0.3 to 1.2 s after the script is opened, more by how much stage there is than by how long the scene is; the next line, or back, or any other that's been played, 4 to 17 ms; a jump to a line that needs another way 65 to 450 ms. After an edit the picture is there 60 to 260 ms after the edit itself is taken in, or up to 1 s for the last line of the longest, and at once for lines before it. Telling which marks are hidden takes 0.1 to 0.25 ms each time the view changes, in the scenes with the most marks (27 to 32), and 1.8 ms at worst. What the chunks draw is read for it once a stage, 6 to 111 ms on another thread, and until then no mark is dark.
 
 ## A cinematic's timeline
 

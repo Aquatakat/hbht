@@ -234,7 +234,7 @@ public sealed class ShotCastLane
 
                 string SaysCarried(ShotCarry carry) => $" It takes {name} {ShotCues.SaysWay(carry.Goes)}{(cue.Cue.Mode == ShotCueMode.Repeated ? " by the end" : "")}{(cue.Fault == ShotCueFault.Misses ? "" : carry.BreaksOff ? ", stopping on the way, to go on from there" : carry.HoldsUp ? ", before setting off" : "")}.";
             case ShotCastPart.Hold when Hold(tick) is { } hold:
-                return ($"{(hold.Hold.Item is { } item ? $"{name} holds {nameOf(item)} from {at}" : $"{name} puts away what they had at {at}")}.{(hold.IsPast ? past : "")}", hold.IsPast);
+                return ($"{(hold.Hold.Item is { } item ? $"{name} holds {nameOf(item)}{(hold.Hold.Scale is { } scale and not 1 ? $", at {scale:0.##} times its size," : "")} from {at}" : $"{name} puts away what they had at {at}")}.{(hold.IsPast ? past : "")}", hold.IsPast);
             default:
                 return (IsThere ? "" : $"{name} isn't in this party, so no one's seen there.", !IsThere);
         }

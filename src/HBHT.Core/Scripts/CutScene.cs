@@ -292,7 +292,8 @@ public sealed class CutScene
     {
         stage.Listen();
         var keys = stage.Keys;
-        Tick(actor => animation(actor) is { } motion ? keys.Sounding(motion, actor.Audio, SoundsOf(actor), actor.Body.Sphere) : IActorMotion.Still);
+        // One who has faded away isn't heard, though they go on with what they're doing.
+        Tick(actor => animation(actor) is { } motion ? actor.Alpha == 0 ? motion : keys.Sounding(motion, actor.Audio, SoundsOf(actor), actor.Body.Sphere) : IActorMotion.Still);
         // HandleZoneEngineFrame runs Bgm.Update only while the screen isn't fading (0x8000e784), so the stage's music, asked for as
         // it loaded (CutScene.LoadStage, 0x80051984), takes over once it has faded in: trek's plays on through the fade, and stops
         // there if the stage's map set and chunk have none.
@@ -311,6 +312,7 @@ public sealed class CutScene
     {
         foreach (var actor in _actors)
         {
+            actor.StepFade();
             var body = actor.Body;
             if (!body.Near(Camera.Aim))
                 continue;
@@ -453,6 +455,10 @@ public sealed class CutScene
                     turner.SentBy = cue.Track;
                 }
                 break;
+            case FadeCue fade:
+                if (Speaker(fade.Actor, "fade") is { } faded)
+                    faded.FadeTo(fade.Alpha, fade.Ticks);
+                break;
             case MoveCue move:
                 if (Speaker(move.Actor, "walk") is { } walker && Point(move.Mark) is { } to)
                 {
@@ -482,7 +488,7 @@ public sealed class CutScene
                     holder.Held = null;
                 // An item with no model leaves what's held as it is (get_item_borg5 gives −1).
                 else if (ItemModel(item) is { } model)
-                    holder.Held = model;
+                    (holder.Held, holder.HeldScale) = (model, hold.Scale);
                 break;
             case FadeOutCue:
                 Fade.Dip(FadePerTick);

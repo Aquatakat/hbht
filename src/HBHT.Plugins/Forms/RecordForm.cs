@@ -333,6 +333,24 @@ public sealed class RecordForm
             .Select(k => new Word(k.Discriminator, FieldWords.KindName(type.Type, k.Discriminator), FieldWords.Plain(RecordSchema.Description(k.Type))))];
     }
 
+    /// <summary>
+    /// What limits the ops of a script's field (<see cref="ScriptLimits"/>), or null for a field of anything else. An op that's limited can be picked all the same by a command: it's for a list that shows
+    /// why not.
+    /// </summary>
+    /// <param name="at">Where the op is or is to go, or null for anywhere in the form.</param>
+    public Func<string, string?>? LimitsOf(FieldType type, FieldPath? at = null)
+    {
+        if (type.Type != typeof(ScriptOp) || Record.Type != RecordTypes.Script || Json is not { } json)
+            return null;
+        var node = at ?? Part;
+        while (node.Depth > 2)
+            node = node.Parent!;
+        var key = node.Depth == 2 && node.Parent!.Name == "nodes" ? node.Name : null;
+        var graph = new ScriptGraph(json);
+        var limits = ScriptLimits.Of(Session.Catalog, Record, graph, key);
+        return op => limits.WhyNot(op, type.Place, graph[key]);
+    }
+
     /// <summary>The elements a key may be of, each as its key with what the element is.</summary>
     public IReadOnlyList<(string Key, string Words)> KeysFor(FieldType type) => type.KeyOf is { } list && RecordSchema.Find(Type.Type, list) is { } property && Json?[list] is JsonArray elements
         ? [.. elements.Select(e => (property.Keyed!.KeyOf(e) ?? "", Words.Of(e, FieldType.Of(property).Element!)))] : [];
@@ -432,13 +450,13 @@ public sealed class RecordForm
 
     /// <summary>
     /// Puts a value in a field, or with none, clears it. An object that was made only for a field to be set in it goes with the last of them. Text is kept in what the game's font has
-    /// (<see cref="GameText.Plain"/>), but for a label.
+    /// (<see cref="GameText.Plain"/>), but for a label or a note.
     /// </summary>
     public SessionChange Set(FieldPath path, JsonNode? value) => Put($"{(value is null ? "Clear" : "Set")} {InWords(path)}", path,
         value is JsonValue said && said.TryGetValue(out string? text) && !IsLabel(path) && FormEdits.TypeOf(Json, Type, path) is { Kind: FieldKind.Text } ? JsonValue.Create(GameText.Plain(text)) : value);
 
     // The editor's own, which shows any character.
-    private static bool IsLabel(FieldPath path) => !path.IsRoot && path.Name == "label";
+    private static bool IsLabel(FieldPath path) => !path.IsRoot && path.Name is "label" or "note";
 
     private SessionChange Put(string what, FieldPath path, JsonNode? value, LinkPick? link = null)
     {

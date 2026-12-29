@@ -20,8 +20,6 @@ public partial class StagePane : Control
     // How much of the width and height the small one has.
     private const float Small = 0.36f;
 
-    // The stage that each script was put on by hand, for as long as the editor's open.
-    private static readonly Dictionary<RecordId, StageStart> Tried = [];
     private static bool _wasOutside;
 
     private readonly UiScreen _ui;
@@ -70,6 +68,7 @@ public partial class StagePane : Control
         };
         _outside.Wanted += Swap;
         _outside.KeyPressed += key => KeyPressed?.Invoke(key);
+        _outside.Resized += ShowEmpty;
         var row = new HBoxContainer();
         foreach (var control in new Control[] { _play, _time, _clock, _frameIt, _swap })
             row.AddChild(control);
@@ -79,7 +78,10 @@ public partial class StagePane : Control
         Strip.AddChild(_held);
         Strip.AddChild(_says);
         _where.AddChild(_stages);
+        _startHere.Pressed += StartHere;
+        _where.AddChild(_startHere);
         Strip.AddChild(_where);
+        MakeEmpty();
         _play.Pressed += () =>
         {
             if (IsPlaying)
@@ -158,16 +160,39 @@ public partial class StagePane : Control
         if (_models != state.Models)
             Unmake();
         (_catalog, _session, _game, _models, _script, _checks) = (state.Catalog, state.Session, state.Game, state.Models, script, checks);
-        _starts = script is not null && _game is not null ? StageStart.Of(_catalog, script.Id) : [];
-        if (_starts.Count == 0 && IsCutScene && StageStart.Guess(state.Plugins, script!, state.Session.Touched.Where(t => t.Type == RecordTypes.Chunk)) is { } guess)
-            _starts = [guess];
-        if (script is not null && Tried.TryGetValue(script.Id, out var tried))
-            _starts = [tried, .. _starts.Where(s => s != tried)];
+        _spots = state.Spots;
+        FindStarts();
         FillStages();
         FollowGame();
         if (from is not null)
             _ = BackgroundTask.Report(PlayAsync(from));
     }
+
+    /// <summary>Whatever starts the script, with the spot that it's tried at.</summary>
+    private void FindStarts()
+    {
+        if (_catalog is not { } catalog || _script is not { } script || _game is null)
+        {
+            _starts = [];
+            return;
+        }
+        _starts = StageStart.Of(catalog, script.Id);
+        // A conversation is on a stage only where a cut-scene runs it.
+        if (script.Mode != ScriptMode.Cutscene)
+            return;
+        if (_spots[script.Id] is { } spot && ChunkPlace.Of(catalog.Plugins, spot.Chunk) is not null && !_starts.Any(s => s.Stage == spot.Chunk))
+        {
+            var tried = new StageStart(script.Id, new ScriptStart(), spot.Chunk, null);
+            // One that was picked another day gives way to what has come to start it since.
+            _starts = spot.IsFresh ? [tried, .. _starts] : [.. _starts, tried];
+        }
+        else if (_starts.Count == 0 && StageStart.Guess(catalog.Plugins, script, _session!.Touched.Where(t => t.Type == RecordTypes.Chunk)) is { } guess)
+        {
+            _starts = [guess];
+        }
+    }
+
+    private StageSpots _spots = new(null);
 
     /// <summary>The game has other flags, another party, or a check is fixed: the scene may go another way.</summary>
     public void FollowGame(IReadOnlyDictionary<RecordId, int>? checks = null)
@@ -211,14 +236,17 @@ public partial class StagePane : Control
         _stages.Clear();
         foreach (var start in _starts)
         {
-            _stages.AddItem($"{ChunkPlace.Of(_catalog!.Plugins, start.Stage)?.ToString() ?? start.Stage.ToString()}{(start.By is { } by ? $", as {MapEdits.NameOf(_catalog, by)} starts it" : ", to try it there")}" +
+            _stages.AddItem($"{ChunkPlace.Of(_catalog!.Plugins, start.Stage)?.ToString() ?? start.Stage.ToString()}{(start.By is { } by ? $", as {MapEdits.NameOf(_catalog, by)} starts it" : _spots[_script!.Id] is not null ? ", at the spot you picked" : ", to try it there")}" +
                 (start.Script != _script!.Id ? $" by {RecordNames.Of(_catalog, start.Script)}" : ""));
         }
         if (_starts.Count == 0)
-            _stages.AddItem("Nothing starts it on a stage yet");
-        _stages.AddItem("Try it on another chunk…");
+            _stages.AddItem("It has no place yet");
+        _stages.AddItem(_starts.Count == 0 ? "Pick a spot on the map…" : "Try it somewhere else on the map…");
         _stages.Select(was is not null && _starts.ToList().IndexOf(was) is var at and >= 0 ? at : 0);
-        Strip.Visible = IsCutScene && _game is not null;
+        Strip.Visible = _game is not null && _script is not null;
+        _where.Visible = IsCutScene;
+        Say();
+        ShowEmpty();
     }
 
     private IReadOnlyList<StageStart> _shownStarts = [];
@@ -233,24 +261,8 @@ public partial class StagePane : Control
         if (index < _stages.ItemCount - 1)
             return;
         _stages.Select(0);
-        if (_catalog is not { } catalog || _script is not { } script)
-            return;
-        // Only one with marks can stage anything.
-        var chunks = catalog.Plugins.All<MapSetRecord>(RecordTypes.MapSet).SelectMany(s => catalog.Plugins.ChunksIn(s.Id).Where(c => c.Objects.OfType<ReferencePointObject>().Any(p => p.Mark is not null))
-            .Select(c => (Item: new PickItem(c.Id.ToString(), $"{s.Label} {c.Name}", $"{c.Objects.OfType<ReferencePointObject>().Count(p => p.Mark is not null)} marks"), Words: $"{s.Label} {c.Name}"))).ToList();
-        Callable.From(() => new PickList(new PickOffer("A chunk to try it in, such as K08", typed =>
-        {
-            var words = typed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var found = chunks.Where(c => words.All(w => c.Words.Contains(w, StringComparison.OrdinalIgnoreCase))).Select(c => c.Item).ToList();
-            return ([.. found.Take(PickList.Most(typed))], found.Count);
-        }, key =>
-        {
-            Tried[script.Id] = new StageStart(script.Id, new ScriptStart(), RecordId.Parse(key), null);
-            _starts = [Tried[script.Id], .. _starts.Where(s => s.By is not null)];
-            FillStages();
-            _stages.Select(0);
-            FollowGame();
-        }), _ => null).Open(_stages)).CallDeferred();
+        // Once the list has closed.
+        Callable.From(PickSpot).CallDeferred();
     }
 
     // ---- The line that's shown -----------------------------------------------------------------------------------------------------
@@ -305,9 +317,11 @@ public partial class StagePane : Control
         _frame = Math.Clamp(at, 0, film.Frames.Count - 1);
         if (_screen is not null)
         {
+            _outside.Spot = SpotOn(film.Stage.Chunk.Id);
             _screen.Show(film, _frame);
             _outside.Show(_catalog!, film, _frame, _drawn is { } drawn && (drawn.Film == film || IsPlaying) ? drawn.Diagram : null, follows);
         }
+        ShowEmpty();
         _clock.Text = IsPlaying ? $"{_frame / 60f:0.0} s" : $"{(_frame - _look!.Span.First) / 60f:0.0} of {(_look.Span.Last - _look.Span.First) / 60f:0.0} s";
         Shown?.Invoke();
     }
@@ -335,13 +349,7 @@ public partial class StagePane : Control
         var place = ChunkPlace.Of(catalog.Plugins, start.Stage)?.ToString() ?? start.Stage.ToString();
         var notes = StageNote.Of(given.Plugins, read, start.Stage, from, films).Where(n => read.NodeAt(n.Node) is not null).ToList();
         _missingAt = notes.Where(n => n is { Fault: StageFault.NoMark, Mark: not null }).ToLookup(n => StageDirector.KeyOf(read.NodeAt(n.Node)!), n => n.Mark!.Value);
-        _notes = notes.ToLookup(n => StageDirector.KeyOf(read.NodeAt(n.Node)!), n => n.Fault switch
-        {
-            StageFault.NoMark => $"There's no mark {n.Mark} in {place}, where it plays",
-            StageFault.NoActor => $"{(n.Who is { } who ? RecordNames.Of(catalog, who) : "Whoever it's for")} hasn't come in by now, so nothing's done",
-            StageFault.NoCamera => "The camera hasn't been put anywhere yet",
-            _ => n.Says ?? "",
-        });
+        _notes = notes.ToLookup(n => StageDirector.KeyOf(read.NodeAt(n.Node)!), n => n.Words(catalog, place));
         Judged?.Invoke(_notes);
         ShowChanges();
         Say();
@@ -353,7 +361,8 @@ public partial class StagePane : Control
     {
         var (text, colour) = ("", ScriptCards.Dim);
         if (!IsStaged)
-            text = "Nothing starts it on a stage yet: a script object on the map does, or someone there whose script it is. Pick a chunk to try it in.";
+            // What a scene with no place is to do is said over the picture.
+            text = _script is { Mode: ScriptMode.Conversation } ? "A conversation has no stage: people talk where they are." : "";
         else if (IsPlaying)
             text = _run is null ? "Getting to the line…" : "Playing. Space goes on, 1 to 9 take a choice, Escape stops.";
         else if (_look is { Why: { } why })
@@ -364,6 +373,9 @@ public partial class StagePane : Control
             text = "Working out what's changed…";
         else if (_key is { } key && _notes[key].Any())
             (text, colour) = (string.Join(". ", _notes[key]) + ".", ScriptCards.Wrong);
+        else if (_look is { Film: { } fallen, Span.Moment: var moment } && fallen.Misplaced.ToList().Where(m => m.Falls && m.First <= moment && m.Actor < fallen.Frames[moment].Bodies.Length).Select(m => (StageMisplaced?)m).FirstOrDefault() is { } gone)
+            // Whoever fell at a line before isn't to be seen, and it's asked why.
+            (text, colour) = ($"{RecordNames.Of(_catalog!, fallen.Actors[gone.Actor].Entity)} has fallen out of the world by now: there's no ground {(gone.By.ComesIn ? "under" : "on the way to")} mark {gone.By.Mark - gone.By.Marks & 0xFFFF}.", ScriptCards.Wrong);
         else if (_look is { Film: { } film, Span: var span } && film.SupposedBy(span) is { Count: > 0 } all)
         {
             var plugins = _director.Given!.Plugins;
@@ -375,6 +387,7 @@ public partial class StagePane : Control
             text = $"On the side track “{track}”, beside what the player reads.";
         _says.Text = text;
         _says.Visible = text.Length > 0;
+        (_says.TooltipText, _says.MouseFilter) = IsStaged || text.Length == 0 ? ("", MouseFilterEnum.Ignore) : (NoStage, MouseFilterEnum.Stop);
         _says.AddThemeColorOverride("font_color", colour);
 
         string? Supposed(ScriptNode node, int value) => Asks(StageDirector.KeyOf(node)) is not { } asks ? null : node.Effect is ScriptOp.ScriptCall { StopWhen: ScriptOp.Check stop } ? stop.Holds(value) ? asks : $"it isn't so that {asks}" : node.Kind == ScriptNodeKind.Case ? $"{asks} comes to {value}" : value == 1 ? asks : $"it isn't so that {asks}";
@@ -471,8 +484,9 @@ public partial class StagePane : Control
         foreach (var control in new Control[] { _play, _time, _clock, _swap, _frameIt })
             control.Visible = IsStaged;
         // The box is over the scene, or over a plain colour with none.
-        _ui.Backdrop = IsStaged ? Colors.Transparent : new Color(0.22f, 0.25f, 0.3f);
+        _ui.Backdrop = IsStaged ? Colors.Transparent : Plain;
         Arrange();
+        ShowEmpty();
         Say();
     }
 
@@ -493,6 +507,7 @@ public partial class StagePane : Control
         (_swap.Text, _swap.TooltipText) = _isOutside ? ("Its camera", "What the player sees, large (F6)") : ("From outside", "The stage from outside, large, to fly round (F6)");
         _frameIt.Visible = _isOutside && IsStaged;
         ShowChanges();
+        ShowEmpty();
     }
 
     // ---- Playing it --------------------------------------------------------------------------------------------------------------------

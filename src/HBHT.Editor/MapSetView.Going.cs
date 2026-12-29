@@ -43,7 +43,7 @@ public partial class MapSetView
             return;
         if (key.Keycode == Key.G)
             OfferPlaces();
-        else if (key.Keycode == Key.V && _container.GetGlobalRect().HasPoint(GetGlobalMousePosition()))
+        else if (key.Keycode == Key.V && !_chooses && _container.GetGlobalRect().HasPoint(GetGlobalMousePosition()))
             Paste(_container.GetLocalMousePosition());
         else
             return;
@@ -137,7 +137,8 @@ public partial class MapSetView
         {
             if (id.Type == RecordTypes.MapObject && _objects.GetValueOrDefault(id) is { } marked)
             {
-                Pick(id);
+                if (!_chooses)
+                    Pick(id);
                 Frame(marked);
             }
             else
@@ -150,6 +151,36 @@ public partial class MapSetView
         }
         _container.GrabFocus();
     }
+
+    // ---- Choosing a spot --------------------------------------------------------------------------------------------------------
+
+    private readonly bool _chooses;
+    private readonly Node3D _chosen = new() { Name = "Chosen" };
+
+    /// <summary>A spot on the ground was chosen, in its chunk's coordinates.</summary>
+    public event Action<RecordId, System.Numerics.Vector3>? Chosen;
+
+    /// <summary>Marks a spot as the one that's chosen, and says so.</summary>
+    public void Choose(RecordId chunk, System.Numerics.Vector3 local)
+    {
+        if (_catalog is not { } catalog || ChunkPlace.Of(catalog.Plugins, chunk) is not { } place)
+            return;
+        if (_chosen.GetParent() is null)
+            _viewport.AddChild(_chosen);
+        foreach (var child in _chosen.GetChildren())
+            child.QueueFree();
+        var at = (place.Set.Origin(place.Chunk) + local).ToGodot();
+        _chosen.AddChild(Points([at], Loose, MarkerPixels + 5, 0.99f, over: 1));
+        _chosen.AddChild(new Label3D
+        {
+            Text = "The scene is here", Position = at + new Vector3(0, 0.35f, 0), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0007f, FontSize = 28, OutlineSize = 8,
+            NoDepthTest = true, Modulate = Loose, VerticalAlignment = VerticalAlignment.Bottom,
+        });
+        Chosen?.Invoke(chunk, local);
+    }
+
+    /// <summary>Where a place in a chunk is seen, in the window, for a script that drives the editor.</summary>
+    internal Vector2 ScreenOf(RecordId chunk, Vector3 local) => _container.GlobalPosition + _camera.UnprojectPosition(ChunkPlace.Of(_catalog!.Plugins, chunk) is { } place ? place.Set.Origin(place.Chunk).ToGodot() + local : local);
 
     /// <summary>Goes to where a new game starts, in this map set or its own.</summary>
     public void GoToStart()

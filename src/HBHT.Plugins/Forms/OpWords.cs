@@ -24,10 +24,11 @@ public static partial class OpWords
         ["camera.wait"] = ("Wait for the camera", ""),
         ["actor.spawn"] = ("Bring in an actor", "[: {entity}][, at mark {mark}]"),
         ["actor.face"] = ("Turn an actor", "[: {entity}][, to face mark {mark}]"),
+        ["actor.fade"] = ("Fade an actor", "[: {entity}][, to {alpha} of 255][, over {ticks} ticks]"),
         ["actor.walkTo"] = ("Walk an actor", "[: {entity}][, to mark {mark}]"),
         ["actor.runTo"] = ("Run an actor", "[: {entity}][, to mark {mark}]"),
         ["actor.animate"] = ("Animate an actor", "[: {entity}][, {request}]"),
-        ["actor.hold"] = ("Put an item in a hand", "[: {item}][, in {entity}'s]"),
+        ["actor.hold"] = ("Put an item in a hand", "[: {item}][, in {entity}'s][, at {scale} times its size]"),
         ["actor.putAway"] = ("Empty a hand", "[: {entity}'s]"),
         ["battle.addEnemy"] = ("Add an enemy to the battle", "[: {entity}]"),
         ["battle.arena"] = ("Choose the arena", "[: {arena}]"),
@@ -205,6 +206,9 @@ public static partial class OpWords
     /// <param name="on">The event, for a trigger's: an op that only some events allow is left out of the others'.</param>
     public static IReadOnlyList<string> Allowed(OpUse place, string? on = null) =>
         [.. RecordSchema.DerivedTypes(typeof(ScriptOp)).Select(d => d.Discriminator).Where(name => Refuses(name, place, on) is null)];
+
+    /// <summary>Whether a side track can run an op (<see cref="ScriptOp.RunsBeside"/>). One no build knows does nothing either way.</summary>
+    internal static bool RunsBeside(string op, OpUse place) => !Blank.TryGetValue(op, out var blank) || blank.RunsBeside(place);
 
     /// <summary>Why an op can't go in a place, or null where it can.</summary>
     public static string? Refuses(string op, OpUse place, string? on = null)

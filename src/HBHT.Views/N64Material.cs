@@ -154,9 +154,10 @@ public static class N64Material
     private enum Wrap { Repeat, Clamp, Mirror }
     /// <summary>
     /// How a material blends: as its glTF says, opaque, cut out or blended; or <see cref="Fade"/>, an opaque material's copy while its
-    /// model is faded, which blends by the fade alone (<see cref="Faded"/>).
+    /// model is faded, which blends by the fade alone (<see cref="Faded"/>). The last two draw nothing and leave how near an opaque or a
+    /// cut-out surface is, for a body that's faded as one thing (<see cref="Layered"/>).
     /// </summary>
-    private enum Blend { Opaque, Mask, Blend, Fade }
+    private enum Blend { Opaque, Mask, Blend, Fade, Near, NearMask }
 
     /// <summary>What a material's shader was made from, so its faded and mirrored copies are made from the same.</summary>
     /// <param name="Ordinary">Whether it's of a mod's model (<see cref="OrdinaryModel"/>), rather than one the importer wrote.</param>
@@ -175,6 +176,8 @@ public static class N64Material
     private static readonly ConditionalWeakTable<Material, Spec> Specs = [];
     /// <summary>Cut-out materials' blended copies, made as they're first faded.</summary>
     private static readonly ConditionalWeakTable<Material, ShaderMaterial> FadedCopies = [];
+    /// <summary>Materials' copies for a body that's faded as one thing, by its layer, made as they're first wanted (<see cref="Layered"/>).</summary>
+    private static readonly ConditionalWeakTable<Material, Dictionary<int, ShaderMaterial>> LayeredCopies = [];
     /// <summary>One-sided materials' copies that cull the other side, made as they're first mirrored.</summary>
     private static readonly ConditionalWeakTable<Material, ShaderMaterial> MirroredCopies = [];
     private static bool _declared;
@@ -446,33 +449,68 @@ public static class N64Material
         });
     }
 
+    /// <summary>How many layers there are, under the particles' render priorities, and how deep each is.</summary>
+    private const int Layers = 48;
+    private const float LayerDepth = 0.75f;
+
+    /// <summary>
+    /// The layer that a body this far from the camera is faded in as one thing: the nearer the later it's drawn, so that one who's half gone is seen through another. The layers come after all that's
+    /// translucent about them, so that shows through them too, even where it's in front.
+    /// </summary>
+    public static int LayerAt(float distance) => Math.Clamp(Layers - (int)(distance / LayerDepth), 1, Layers);
+
+    /// <summary>
+    /// The material to draw a surface with while its model is faded as one thing, which the original has no such way for: blended as it falls, a body shows its far side, its teeth and whatever's under its
+    /// clothes. So all its surfaces are first drawn unseen, for how near they are, and then blended where nothing of it is nearer. A translucent surface of its own is blended with them.
+    /// </summary>
+    private static ShaderMaterial Layered(ShaderMaterial material, int layer)
+    {
+        var copies = LayeredCopies.GetValue(material, _ => []);
+        if (copies.TryGetValue(layer, out var made))
+            return made;
+        var faded = Copy(Faded(material) ?? material);
+        faded.RenderPriority = 2 * layer;
+        if (Specs.TryGetValue(material, out var spec) && spec.Blend is Blend.Opaque or Blend.Mask)
+        {
+            var near = Duplicate(material);
+            near.Shader = (spec with { Blend = spec.Blend == Blend.Mask ? Blend.NearMask : Blend.Near }).Shader();
+            near.RenderPriority = 2 * layer - 1;
+            near.NextPass = faded;
+            faded = near;
+        }
+        return copies[layer] = faded;
+    }
+
     /// <summary>A mesh's own materials, a surface each, and whether its model is mirrored and faded now.</summary>
     private sealed class SurfaceState(Material?[] own)
     {
         public readonly Material?[] Own = own;
         public bool Mirrored;
         public bool Faded;
+        public int Layer;
     }
 
     private static readonly ConditionalWeakTable<MeshInstance3D, SurfaceState> States = [];
 
     /// <summary>Draws a mesh with its materials' mirrored copies or its own (<see cref="Mirrored"/>), faded or not as it is.</summary>
-    public static void SetMirrored(MeshInstance3D mesh, bool mirrored) => SetState(mesh, mirrored, null);
+    public static void SetMirrored(MeshInstance3D mesh, bool mirrored) => SetState(mesh, mirrored, null, null);
 
     /// <summary>Draws a mesh with its materials' faded copies or its own (<see cref="Faded"/>), mirrored or not as it is.</summary>
-    public static void SetFaded(MeshInstance3D mesh, bool faded) => SetState(mesh, null, faded);
+    /// <param name="layer">Where its model is faded as one thing (<see cref="LayerAt"/>), or 0 for each surface blended as it falls.</param>
+    public static void SetFaded(MeshInstance3D mesh, bool faded, int layer = 0) => SetState(mesh, null, faded, layer);
 
     /// <summary>
     /// Gives each surface the material for whether its model is mirrored and faded: its own, its mirrored copy, and that one's faded
     /// copy. One place for both, so mirroring and fading don't each put back what the other took away.
     /// </summary>
-    private static void SetState(MeshInstance3D mesh, bool? mirrored, bool? faded)
+    private static void SetState(MeshInstance3D mesh, bool? mirrored, bool? faded, int? layer)
     {
         var state = States.GetValue(mesh, m => new SurfaceState([.. Enumerable.Range(0, m.GetSurfaceOverrideMaterialCount()).Select(m.GetSurfaceOverrideMaterial)]));
-        var (wasMirrored, wasFaded) = (state.Mirrored, state.Faded);
+        var was = (state.Mirrored, state.Faded, state.Layer);
         state.Mirrored = mirrored ?? state.Mirrored;
         state.Faded = faded ?? state.Faded;
-        if (state.Mirrored == wasMirrored && state.Faded == wasFaded)
+        state.Layer = layer ?? state.Layer;
+        if ((state.Mirrored, state.Faded, state.Layer) == was)
             return;
         for (var surface = 0; surface < state.Own.Length; surface++)
         {
@@ -481,7 +519,7 @@ public static class N64Material
             if (state.Mirrored)
                 material = Mirrored(material) ?? material;
             if (state.Faded)
-                material = Faded(material) ?? material;
+                material = state.Layer > 0 && material is ShaderMaterial solid ? Layered(solid, state.Layer) : Faded(material) ?? material;
             if (mesh.GetSurfaceOverrideMaterial(surface) != material)
                 mesh.SetSurfaceOverrideMaterial(surface, material);
         }
@@ -526,12 +564,16 @@ public static class N64Material
         material.SetShaderParameter(Names.ScrollParameter, scroll);
         if (FadedCopies.TryGetValue(material, out var copy))
             copy.SetShaderParameter(Names.ScrollParameter, scroll);
-        if (MirroredCopies.TryGetValue(material, out var mirrored))
+        if (LayeredCopies.TryGetValue(material, out var layered))
         {
-            mirrored.SetShaderParameter(Names.ScrollParameter, scroll);
-            if (FadedCopies.TryGetValue(mirrored, out var mirroredFaded))
-                mirroredFaded.SetShaderParameter(Names.ScrollParameter, scroll);
+            foreach (var one in layered.Values)
+            {
+                one.SetShaderParameter(Names.ScrollParameter, scroll);
+                (one.NextPass as ShaderMaterial)?.SetShaderParameter(Names.ScrollParameter, scroll);
+            }
         }
+        if (MirroredCopies.TryGetValue(material, out var mirrored))
+            SetScroll(mirrored, scroll);
     }
 
     /// <summary>A copy of a material for a copy of a scene, which fades and mirrors as the original does.</summary>
@@ -836,6 +878,8 @@ public static class N64Material
         var modes = new List<string> { !cull ? "cull_disabled" : mirrored ? "cull_front" : "cull_back", "unshaded" };
         if (blend is Blend.Blend or Blend.Fade)
             modes.Add("depth_draw_opaque");
+        else if (blend is Blend.Near or Blend.NearMask)
+            modes.Add("depth_draw_always");
 
         // Half a texel of the texture's own, but for one that isn't the importer's.
         var move = shifts ? "texel_shift" : "half_texel";
@@ -884,6 +928,8 @@ public static class N64Material
         {
             Blend.Blend => "ALPHA = alpha * fade;",
             Blend.Fade => "ALPHA = fade;",
+            Blend.Near => "ALPHA = 0.0;",
+            Blend.NearMask => "if (alpha < alpha_scissor) {\n\t\tdiscard;\n\t}\n\tALPHA = 0.0;",
             Blend.Mask => "ALPHA_SCISSOR_THRESHOLD = alpha_scissor;\n\tALPHA = alpha;",
             _ => "",
         };

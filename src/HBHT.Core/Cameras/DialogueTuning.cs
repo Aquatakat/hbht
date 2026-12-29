@@ -104,6 +104,15 @@ public sealed record DialogueTuning
     public float DriftSpeed { get; init; } = 0.06f;
     public float DriftMost { get; init; } = 0.5f;
 
+    /// <summary>
+    /// How near a new shot's eye, aim and look (in degrees) are to the shown one's, all three, for it to be the same shot, which is kept
+    /// with its drift. Over every page of the npcs' own scripts (<see cref="Measures.DialogueCensus.Changes"/>), one placing's variety moves its
+    /// eye up to 0.4 and turns it up to 5°, and the next nearest that's another placing is 0.5 away or turned 8°.
+    /// </summary>
+    public float SameEye { get; init; } = 0.5f;
+    public float SameAim { get; init; } = 0.2f;
+    public float SameLook { get; init; } = 6;
+
     // Choosing.
 
     /// <summary>A shot lasts at least this long (1.5 seconds): a page that comes sooner keeps it if it shows the speaker, else the two-shot.</summary>
