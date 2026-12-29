@@ -20,10 +20,22 @@ namespace HBHT.Plugins.Records;
 /// <param name="Hands">
 /// Where it holds things, for a model that marks no hand or marks it wrong. With none, that's where the model marks it, or else where its arms are found to end.
 /// </param>
+/// <param name="ReplacedBy">
+/// The actor that's in this one's place wherever the game has it: its model, its states, its hands and all else that's here are what's drawn and played, and none of this one's. For a new model of someone the game
+/// has, whose own animations are for the old one (docs/formats/actors.md#one-in-place-of-another).
+/// </param>
+/// <param name="InPlace">What's asked of whoever has it in place of another's body (<see cref="ReplacedBy"/>), as a matter of its model rather than of who they are. It says nothing for anyone given this actor by name.</param>
+/// <param name="Steps">
+/// Where in its walk, its run and its sneak a foot comes down, by the request, each a share of the animation from 0 to 1: when its steps are heard. A request that isn't here has one at the end of each time round, as the
+/// game's own have.
+/// </param>
 public sealed record ActorRecord(RecordId Id, [property: RefersTo(RecordTypes.Scene)] RecordId Scene, [property: KeepZero] int RootTransform, [property: KeepZero, KeyOf("states")] int InitialState,
     [property: KeyedList(nameof(ActorState.Index), Positional = true)] IReadOnlyList<ActorState> States,
     ActorHead? Head = null,
-    ActorHands? Hands = null)
+    ActorHands? Hands = null,
+    [property: RefersTo(RecordTypes.Actor)] RecordId? ReplacedBy = null,
+    ActorInPlace? InPlace = null,
+    [property: RefersTo(RecordTypes.Request)] IReadOnlyDictionary<RecordId, IReadOnlyList<float>>? Steps = null)
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ActorRecord, ActorState?[]> _byPosition = new();
 
@@ -83,6 +95,20 @@ public sealed record ActorHands(ActorHand? Right = null, ActorHand? Left = null)
 /// <param name="Offset">How far to move what's held from the middle of the hand: to its side, up it and to its front, as it lies in the hand.</param>
 /// <param name="Turn">How to turn what's held, in degrees about its side, its up and its front.</param>
 public sealed record ActorHand(string? Joint = null, System.Numerics.Vector3? Offset = null, System.Numerics.Vector3? Turn = null);
+
+/// <summary>What of an entity's body goes by the model, for an actor that's in place of another (<see cref="ActorRecord.ReplacedBy"/>): the entity's own are the old model's.</summary>
+/// <param name="Height">How tall the model is at a scale of 1, in place of <see cref="EntityBody.Height"/>. Left out, it's the entity's.</param>
+/// <param name="Strike">When a blow lands, as a share of its attack's length, in place of <see cref="EntityBody.Strike"/>. Left out, it's the entity's.</param>
+/// <param name="Strikes">The same for the requests that have a share of their own, in place of <see cref="EntityBody.Strikes"/>. Left out, they're the entity's.</param>
+/// <param name="WeaponsModelled">Whether the model has its weapon in its hand already, so that none is drawn there in a battle, in place of <see cref="EntityBody.WeaponsModelled"/>.</param>
+public sealed record ActorInPlace(float? Height = null, float? Strike = null, [property: RefersTo(RecordTypes.Request)] IReadOnlyDictionary<RecordId, float>? Strikes = null, bool WeaponsModelled = false)
+{
+    /// <summary>An entity's body with this model on it. A model of a mod's own marks its hands the usual way round, whichever way the old one did.</summary>
+    internal EntityBody On(EntityBody body) => body with
+    {
+        Height = Height ?? body.Height, Strike = Strike ?? body.Strike, Strikes = Strikes ?? body.Strikes, WeaponsModelled = WeaponsModelled, BowHand = BowHand.Usual,
+    };
+}
 
 /// <summary>One animation state of an actor.</summary>
 /// <param name="Index">

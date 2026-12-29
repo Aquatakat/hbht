@@ -477,11 +477,11 @@ public sealed class MovingModelTests : IDisposable
     }
 
     [Fact]
-    public void ItCantTakeAGamesModelsPlaceOrBeWrittenOut()
+    public void ItCantTakeASceneByItselfOrBeWrittenOut()
     {
         var session = Session();
         var path = Desktop("person.glb", Stands(new MovingModels.Post()).Save());
-        Assert.Contains("can't take the place", Assert.Throws<ModEditException>(() => BringIn.Bring(session, path, RecordId.Parse("aidyn:scene/0x0100"))).Message);
+        Assert.Contains("a model alone", Assert.Throws<ModEditException>(() => BringIn.Bring(session, path, RecordId.Parse("aidyn:scene/0x0100"))).Message);
         Assert.Null(session.Mod!.Undoable);
         BringIn.Bring(session, path, Scene);
         Assert.Contains("the file it was made in", Assert.Throws<InvalidDataException>(() => AnimatedModel.Write(session.Plugins, Actor, _ => "")).Message);

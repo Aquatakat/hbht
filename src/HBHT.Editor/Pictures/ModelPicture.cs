@@ -35,7 +35,8 @@ public sealed record ModelPicture(RecordId Scene, SceneFile File, string? Animat
         if (id.Type == RecordTypes.Actor)
             actor = plugins.TryGet<ActorRecord>(id);
         else if (id.Type == RecordTypes.Scene && uses.FirstOrDefault(r => r.From.Type == RecordTypes.Actor && r.Path == "scene") is { } of)
-            actor = plugins.TryGet<ActorRecord>(of.From);
+            // One with another in its place stands as that, and not by the scene it had.
+            actor = plugins.TryGet<ActorRecord>(of.From) is { } its && its.Scene == id ? its : plugins.ActorAsWritten(of.From);
         var scene = id.Type == RecordTypes.Scene ? id : actor?.Scene;
         if (scene is not { } s || plugins.SceneFile(s) is not { } file)
             return null;

@@ -139,8 +139,13 @@ public static class BringIn
     /// <summary>A file as it's to be put in the mod.</summary>
     private sealed record Taken(IReadOnlyList<RecordId> Made, IReadOnlyList<string> Says, Action<ModProject> Put);
 
+    /// <summary>Whether a file can be brought in for an actor or for someone's body: whether it's a model that moves.</summary>
+    public static bool IsSomeone(string path) => TypesFor(path).Contains(RecordTypes.Scene) && Whole(path) is { } file && MovingModel.Moves(Packed(path, file, isWhole: false));
+
     private static Taken Take(ModSession session, string path, RecordId id, string? animation, string? camera)
     {
+        if (id.Type is RecordTypes.Actor or RecordTypes.Entity)
+            return TakeInPlace(session, path, id);
         if (id.Type == RecordTypes.CameraMove)
         {
             var move = Move(path, animation, camera);
@@ -301,12 +306,73 @@ public static class BringIn
     /// <summary>The actor of a model that moves, by the model.</summary>
     public static RecordId ActorOf(RecordId scene) => RecordId.Parse($"{scene.Namespace}:{RecordTypes.Actor}/{scene.Key}");
 
-    private static Taken TakeMoving(ModSession session, string path, RecordId id)
+    /// <summary>
+    /// A model of someone the game has, in place of theirs (docs/formats/actors.md#one-in-place-of-another): it's brought in as one of the mod's own with an actor of its own, and theirs is given that in its place.
+    /// </summary>
+    /// <param name="id">The actor, or an entity, whose body's it is. One of the mod's own that was made of a model is that model, to be brought in again.</param>
+    private static Taken TakeInPlace(ModSession session, string path, RecordId id)
+    {
+        var (mod, name) = (session.Mod ?? throw new InvalidOperationException("No mod is open."), Path.GetFileName(path));
+        var actor = id;
+        if (id.Type == RecordTypes.Entity)
+        {
+            var body = mod.GetJson(id) is { } who ? who["body"]?["actor"]?.ToString() : throw new ModEditException($"There's no {id}.");
+            if (body is null || !RecordId.TryParse(body, out actor) || actor.Type != RecordTypes.Actor)
+                throw new ModEditException($"{id} has no body to put {name} on.");
+            // Whoever is a copy of someone would change them as well.
+            if (id.Namespace == mod.Id && actor.Namespace != mod.Id)
+                throw new ModEditException($"{id} has the body of everyone with {actor}. For {name} to be theirs alone, bring it in by itself and give them its actor, as their body's. For it to be everyone's, bring it in for {actor}.");
+        }
+        var record = mod.GetJson(actor) ?? throw new ModEditException($"There's no {actor}{(session.Plugins.Contains(actor) ? $" in what {mod.Id} needs: add {actor.Namespace} to its dependencies" : "")}.");
+        if (!TypesFor(path).Contains(RecordTypes.Scene))
+            throw new ModEditException($"{name} is no model, which is what takes {actor}'s place.{(TypesFor(path)[0] == RecordTypes.Animation ? " It's an animation: bring it in without an ID, and name it in the actor's states." : "")}");
+        if (Whole(path) is not { } file)
+            throw new ModEditException($"There's no {path}.");
+        if (!MovingModel.Moves(Packed(path, file, isWhole: false)))
+            throw new ModEditException($"{name} doesn't move, so it can't take {actor}'s place: whoever has it would be a statue. Put it on an armature, give it an Idle and a Walk, and export it with its animations.");
+
+        if (actor.Namespace == mod.Id)
+        {
+            return RecordId.TryParse(record["scene"]?.ToString() ?? "", out var own) && ActorOf(own) == actor ? TakeMoving(session, path, own)
+                : throw new ModEditException($"{actor} wasn't made of a model that was brought in. Bring {name} in by itself, and use the actor it makes.");
+        }
+        // Again, it's the one that's there already, whatever the file is called now.
+        RecordId? before = record["replacedBy"] is { } by && RecordId.TryParse(by.ToString(), out var last) && last.Namespace == mod.Id ? last : null;
+        var scene = before is { } b && RecordId.TryParse(mod.GetJson(b)?["scene"]?.ToString() ?? "", out var its) && ActorOf(its) == b ? its : RecordId.Parse($"{mod.Id}:{RecordTypes.Scene}/{NameFor(path, RecordTypes.Scene)}");
+        // A model that's in the mod already may be for several, but not one of something else.
+        if (mod.Asset(scene) is not null && mod.GetJson(ActorOf(scene))?["scene"]?.ToString() != scene.ToString())
+            scene = Suggest(session, path, RecordTypes.Scene);
+        var had = session.Plugins.All<DbRecord>(RecordTypes.Entity).Where(e => e.Body?.Actor == actor).ToList();
+        var whose = had.Select(e => e.Name).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct()
+            // Those the game's makers only numbered come last.
+            .OrderBy(n => n.Any(char.IsDigit)).ThenBy(n => n, StringComparer.Ordinal).ToList();
+        const int Told = 6;
+        List<string> says = [$"It's in place of {actor}{(whose.Count == 0 ? "" : $", which is the body of {string.Join(", ", whose.Take(Told))}{(whose.Count > Told ? $" and {whose.Count - Told} more" : "")}")}. mod revert {actor} gives {(whose.Count == 1 ? "them" : "it")} the old one back."];
+        if (had.Any(e => session.Plugins.GetJson(e.Id)?["body"]?["weaponsModelled"]?.ToString() == "true"))
+            says.Add($"The old one has its weapon in its hand already, and this one is given what it fights with to hold. If yours has one too, turn on inPlace.weaponsModelled in {ActorOf(scene)}.");
+        var taken = TakeMoving(session, path, scene, isInPlace: true);
+        return taken with
+        {
+            Made = [.. taken.Made, actor], Says = [says[0], .. taken.Says, .. says.Skip(1)], Put = to =>
+            {
+                taken.Put(to);
+                record["replacedBy"] = ActorOf(scene).ToString();
+                to.Set(actor, record);
+            },
+        };
+    }
+
+    /// <param name="isInPlace">Whether it's to be in place of one of the game's.</param>
+    private static Taken TakeMoving(ModSession session, string path, RecordId id, bool isInPlace = false)
     {
         var name = Path.GetFileName(path);
         var mod = session.Mod ?? throw new InvalidOperationException("No mod is open.");
         if (id.Namespace != mod.Id)
-            throw new ModEditException($"{name} moves, and can't take the place of {id}, whose animations are for another model. Bring it in as one of the mod's own, and give its actor to whoever is to have it, as their body's actor.");
+        {
+            // The animations are the actor's, and go with the model.
+            var whose = session.Plugins.All<ActorRecord>(RecordTypes.Actor).Select(a => session.Plugins.ActorAsWritten(a.Id)).OfType<ActorRecord>().FirstOrDefault(a => a.Scene == id);
+            throw new ModEditException($"{name} moves, and {id} is a model alone. {(whose is null ? "Bring it in as one of the mod's own, and give its actor to whoever is to have it, as their body's actor." : $"To put it in place of the one that moves by that, animations and all, bring it in for its actor, {whose.Id}.")}");
+        }
         ReadModel model;
         try
         {
@@ -337,10 +403,16 @@ public static class BringIn
         var was = mod.GetJson(actor);
         if (was is not null)
             record = (string?)was["scene"] == id.ToString() ? ActorMaking.Merge(was, record, gone.Select(g => g.ToString()).ToHashSet()) : throw new ModEditException($"There's already a {actor}, of another model. Call the file something else.");
+        ActorMaking.Put(record, model.Measured, mod.Asset(id) is { } old ? MovingModel.MeasuredIn(old) : null, isInPlace);
 
         var says = new List<string> { $"{(was is null ? "Made" : "Updated")} {actor} of it, which plays {string.Join(", ", model.Clips.Where(c => c.Name is not null).Select(c => c.Name))}{(model.Clips.All(c => c.Name is null) ? "nothing of its own" : "")}." };
         says.AddRange(model.Says);
-        if (was is null)
+        if (record["inPlace"] is JsonObject fit)
+        {
+            says.Add(fit["strike"] is { } lands ? string.Create(CultureInfo.InvariantCulture, $"Its blows land {(float)lands * 100:0}% of the way through, by how fast its hand goes{(fit["strikes"] is JsonObject { Count: > 0 } ? ", but for those that say otherwise" : "")}. If that looks early or late, change inPlace.strike in {actor}.")
+                : $"When its blows land can't be told, so that's as with the old one: look at one, and set inPlace.strike in {actor}.");
+        }
+        if (was is null && !isInPlace)
             says.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"For whoever is to look so: \"body\": {{ \"actor\": \"{actor}\", \"radius\": {Math.Clamp(model.Width / 2, 0.5f, 1.5f):0.##}, \"scale\": 1, \"height\": {model.Height:0.##} }}."));
         return new Taken([id, actor, .. clips.Select(c => c.Id)], says, to =>
         {

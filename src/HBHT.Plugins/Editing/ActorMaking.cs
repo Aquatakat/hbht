@@ -54,6 +54,71 @@ internal static class ActorMaking
         }
     }
 
+    /// <summary>A tick of an animation as the share of it that a record says.</summary>
+    internal static float Share(int tick, int length) => AnimationShare.Of(tick, length);
+
+    /// <summary>
+    /// What of a model is found by measuring it, as an actor's record says it: where its feet come down, and for one that's in place of another, how tall it is and when its blows land. The model's file keeps it, so that what its
+    /// author changes in the record is told from what was only measured before.
+    /// </summary>
+    public static JsonObject Measured(IReadOnlyList<ModelClip> clips, float height)
+    {
+        var (steps, strikes) = (new JsonObject(), new JsonObject());
+        foreach (var clip in clips)
+        {
+            foreach (var request in clip.For.Where(r => r.Namespace == RecordId.BaseNamespace))
+            {
+                if (clip.Steps is { } falls && Requests.Number(request) is ModelWords.Walk or ModelWords.Run or ModelWords.Sneak)
+                    steps[request.ToString()] = new JsonArray([.. falls.Select(f => (JsonNode)f)]);
+                if (clip.Lands is { } lands && Requests.Number(request) is >= ModelWords.FirstAttack and <= ModelWords.LastAttack and not (EntityBody.ShotRequest or EntityBody.ThrowRequest))
+                    strikes[request.ToString()] = lands;
+            }
+        }
+        var inPlace = new JsonObject { ["height"] = MathF.Round(height, 2) };
+        if (strikes.Count > 0)
+        {
+            // What most of them have is said once.
+            var usual = strikes.GroupBy(s => (float)s.Value!).OrderByDescending(g => g.Count()).First().Key;
+            inPlace["strike"] = usual;
+            foreach (var same in strikes.Where(s => (float)s.Value! == usual).Select(s => s.Key).ToList())
+                strikes.Remove(same);
+            if (strikes.Count > 0)
+                inPlace["strikes"] = strikes;
+        }
+        var measured = new JsonObject { ["inPlace"] = inPlace };
+        if (steps.Count > 0)
+            measured["steps"] = steps;
+        return JsonNode.Parse(measured.ToJsonString())!.AsObject();
+    }
+
+    /// <summary>Puts what was measured of a model in its actor, but for what its author has changed since it was last measured.</summary>
+    /// <param name="record">The actor, which is changed.</param>
+    /// <param name="before">What was measured the last time, or null for the first.</param>
+    /// <param name="isInPlace">Whether it's in place of another's actor, which only then has anything to say of a body.</param>
+    public static void Put(JsonObject record, JsonObject measured, JsonObject? before, bool isInPlace)
+    {
+        Say(record, "steps", measured["steps"], before?["steps"], before is null);
+        if (record["inPlace"] is not JsonObject its)
+        {
+            if (isInPlace)
+                record["inPlace"] = measured["inPlace"]!.DeepClone();
+            return;
+        }
+        foreach (var field in new[] { "height", "strike", "strikes" })
+            Say(its, field, measured["inPlace"]![field], before?["inPlace"]?[field], before is null);
+
+        static void Say(JsonObject on, string field, JsonNode? now, JsonNode? was, bool isFirst)
+        {
+            var isAuthors = isFirst ? on[field] is not null : !JsonNode.DeepEquals(JsonNode.Parse(on[field]?.ToJsonString() ?? "null"), was);
+            if (isAuthors)
+                return;
+            if (now is null)
+                on.Remove(field);
+            else
+                on[field] = now.DeepClone();
+        }
+    }
+
     /// <summary>
     /// An actor made before, for the model as it's been brought in again: with states for the animations it hasn't had, and without those whose animation is gone. What its author changed of the others stays.
     /// </summary>

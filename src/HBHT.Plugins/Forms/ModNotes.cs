@@ -9,7 +9,7 @@ namespace HBHT.Plugins.Forms;
 public sealed record ModNote(RecordId Record, string Path, string Says);
 
 /// <summary>
-/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, someone in a pose their model can't take, an errand that can't be done as it's written, a mark that its chunk has already, what of its models isn't drawn, and what of its sounds isn't heard as it may be meant. The Problems panel and
+/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, someone in a pose their model can't take, an errand that can't be done as it's written, a mark that its chunk has already, what of its models isn't drawn, what one in place of the game's can't do (<see cref="InPlaceNotes"/>), and what of its sounds isn't heard as it may be meant. The Problems panel and
 /// <c>mod check</c> list them apart from what's wrong.
 /// </summary>
 public static class ModNotes
@@ -25,6 +25,7 @@ public static class ModNotes
                 .Select(i => OfEntry(session.Catalog, i)).OfType<ModNote>(),
             .. touched.Where(i => i.Type == RecordTypes.Chunk).SelectMany(i => OfChunk(session.Catalog, i)),
             .. touched.SelectMany(i => OfAsset(session.Plugins, i)),
+            .. touched.SelectMany(i => InPlaceNotes.Of(session, i)),
             .. hears ? touched.Where(i => i.Type == RecordTypes.Sequence).SelectMany(i => OfSound(session.Plugins, i)) : []];
     }
 

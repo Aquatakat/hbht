@@ -37,9 +37,9 @@ public partial class ModelPage : RecordPage
 
     public ModelView View { get; } = new();
 
-    /// <summary>An actor's scene and its file, or null where either isn't there.</summary>
+    /// <summary>An actor's scene and its file, that of the one in its place where there's one, or null where either isn't there.</summary>
     internal static SceneFile? SceneOf(PluginSet plugins, RecordId actor) =>
-        (string?)plugins.GetJson(actor)?["scene"] is { } text && RecordId.TryParse(text, out var scene) ? plugins.SceneFile(scene) : null;
+        plugins.TryGet<ActorRecord>(actor) is { } read ? plugins.SceneFile(read.Scene) : (string?)plugins.GetJson(actor)?["scene"] is { } text && RecordId.TryParse(text, out var scene) ? plugins.SceneFile(scene) : null;
 
     public override async Task ShowAsync(Showing showing)
     {
@@ -54,7 +54,7 @@ public partial class ModelPage : RecordPage
             var actor = plugins.TryGet<ActorRecord>(id);
             var initial = actor?.InitialState ?? 0;
             return (of, actor?.StateAt(initial) is { } state ? SceneNames.Animation(state.Animation) : null,
-                $"Scene {of.Scene.Key}, in its initial state ({initial}).",
+                actor?.ReplacedBy is { } by ? $"{by} is in its place." : $"Scene {of.Scene.Key}, in its initial state ({initial}).",
                 actor, actor?.Scene ?? of.Scene);
         });
         var glb = await Task.Run(file.Read);

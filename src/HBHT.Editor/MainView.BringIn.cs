@@ -15,7 +15,10 @@ public partial class MainView
     private RecordId? _bringTo;
 
     /// <summary>Whether a record is a picture, a model, an animation or a sound, which a file can be brought in for.</summary>
-    private static bool TakesFile(RecordId id) => AssetCheck.IsReady(id.Type) && id.Type != RecordTypes.Sample;
+    private static bool TakesFile(RecordId id) => AssetCheck.IsReady(id.Type) && id.Type != RecordTypes.Sample || IsSomeones(id);
+
+    /// <summary>Whether it's an actor, or an entity with the body of one, which a model that moves can be put in place of.</summary>
+    private static bool IsSomeones(RecordId id) => id.Type is RecordTypes.Actor or RecordTypes.Entity;
 
     // The most animations of a file that are asked about, a button each.
     private const int MostToAsk = 8;
@@ -67,7 +70,7 @@ public partial class MainView
         _bringTo = to;
         _bringDialog.FileMode = to is null ? FileDialog.FileModeEnum.OpenFiles : FileDialog.FileModeEnum.OpenFile;
         _bringDialog.Title = to is { } id ? $"A file for {id}" : "Pictures, sounds, models and animations to bring into the mod";
-        _bringDialog.Filters = to is null ? ["*.png, *.ogg, *.wav, *.xm, *.glb, *.gltf;Pictures, sounds, models and animations"] : to.Value.Type == RecordTypes.Scene ? ["*.glb, *.gltf;Models"] : to.Value.Type is RecordTypes.Animation or RecordTypes.CameraMove ? ["*.glb, *.gltf;Animations"] : to.Value.Type == RecordTypes.Sequence ? ["*.ogg, *.wav, *.xm;Sounds and music"] : ["*.png;Pictures"];
+        _bringDialog.Filters = to is null ? ["*.png, *.ogg, *.wav, *.xm, *.glb, *.gltf;Pictures, sounds, models and animations"] : to.Value.Type == RecordTypes.Scene || IsSomeones(to.Value) ? ["*.glb, *.gltf;Models"] : to.Value.Type is RecordTypes.Animation or RecordTypes.CameraMove ? ["*.glb, *.gltf;Animations"] : to.Value.Type == RecordTypes.Sequence ? ["*.ogg, *.wav, *.xm;Sounds and music"] : ["*.png;Pictures"];
         _bringDialog.PopupCentered(new Vector2I(800, 500));
     }
 
@@ -97,7 +100,22 @@ public partial class MainView
             return;
         }
         // With the actor of a model of the mod's open, it's the model that another file is for.
-        var shown = Workspace.Record is { Type: RecordTypes.Actor } actor && session.Plugins.TryGet<ActorRecord>(actor) is { } made && BringIn.ActorOf(made.Scene) == actor ? made.Scene : Workspace.Record;
+        var shown = Workspace.Record is { Type: RecordTypes.Actor } actor && session.Plugins.ActorAsWritten(actor) is { } made && BringIn.ActorOf(made.Scene) == actor ? made.Scene : Workspace.Record;
+        // Theirs is put on whoever of the game's is open, or on one of the mod's own that was made of a model.
+        if (files.Length == 1 && shown is { } someone && IsSomeones(someone) && BringIn.IsSomeone(files[0]))
+        {
+            var body = someone.Type == RecordTypes.Actor ? someone : session.Plugins.TryGet<DbRecord>(someone)?.Body?.Actor;
+            if (body is { } its && its.Namespace != mod.Id)
+            {
+                const string Theirs = "Put it in their place", Own = "Bring it in as a new one";
+                var who = RecordNames.Of(session.Catalog, someone);
+                var answer = await AskAsync(null, "Bring in a model", $"{Path.GetFileName(files[0])} moves, so it can be a new model for {(someone == its ? its.ToString() : $"{who}, and everyone else with {its}")}, wherever the game has them. Or bring it in as someone new.", Theirs, Own);
+                if (answer is null)
+                    return;
+                await BringInAsync(files, answer == Theirs ? its : null);
+                return;
+            }
+        }
         if (files.Length == 1 && shown is { } open && TakesFile(open) && BringIn.TypesFor(files[0]).Contains(open.Type))
         {
             const string Instead = "Put it in its place", New = "Bring it in as a new one";
@@ -147,9 +165,9 @@ public partial class MainView
         var made = brought.Made;
         if (made[0].Type == RecordTypes.CameraMove && !replaces)
             brought = brought with { Says = [.. brought.Says, "Drop it on a cinematic's timeline to have a shot's camera go by it, or name it in the shot, as its camera's move."] };
-        // Someone who moves is seen as their actor, which can be driven there.
-        await Workspace.Open(files.Length == 1 && made.FirstOrDefault(m => m.Type == RecordTypes.Actor) is { Type: RecordTypes.Actor } actor ? actor : made[0], OpenIn.Kept);
+        // Someone who moves is seen as their actor, which can be driven there, and one of the game's as they are now.
+        await Workspace.Open(to is { } whose && IsSomeones(whose) ? whose : files.Length == 1 && made.FirstOrDefault(m => m.Type == RecordTypes.Actor) is { Type: RecordTypes.Actor } actor ? actor : made[0], OpenIn.Kept);
         var notes = ModNotes.Of(session).Where(n => made.Contains(n.Record)).Select(n => n.Says).Concat(brought.Says).ToList();
-        Say($"{(files.Length > 1 ? $"Brought in {files.Length} files" : replaces ? $"{Path.GetFileName(files[0])} is in place of {made[0]}" : $"Brought in {made[0]}")}. {string.Join(" ", notes)}".Trim());
+        Say($"{(files.Length > 1 ? $"Brought in {files.Length} files" : to is { } put && replaces ? $"{Path.GetFileName(files[0])} is in place of {put}" : $"Brought in {made[0]}")}. {string.Join(" ", notes)}".Trim());
     }
 }

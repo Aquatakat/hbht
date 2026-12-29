@@ -54,13 +54,13 @@ public sealed partial class ShotActor
         var (frame, length) = (_motion!.Frame, _motion.StateLength);
         if (frame == 1)
             _latched = request;
-        if (_steps is { } steps && _treads.Any(k => AudioKeys.Reached(k, _latched, frame, length)))
+        if (_steps is { } steps && _treads.Any(k => AudioKeys.Steps(k, _latched, frame, length, _motion)))
         {
             if (_surface!(_feet) is >= LeastSurface and var under)
                 _under = under;
             foreach (var key in steps.Surfaces.ElementAtOrDefault(_under)?.Keys ?? [])
             {
-                if (AudioKeys.Reached(key, _latched, frame, length))
+                if (AudioKeys.Steps(key, _latched, frame, length, _motion))
                     Add(key.Sounds, steps.Loudness, true);
             }
         }

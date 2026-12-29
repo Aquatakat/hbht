@@ -95,13 +95,14 @@ public sealed class AudioKeys(ISoundOutput audio, Func<RecordId, FootstepsRecord
     /// <param name="frame">Its animation's frame after the step, from 1 (<see cref="Actors.ActorStateMachine.Clock"/>).</param>
     /// <param name="length">Its animation's length in frames.</param>
     /// <param name="surface">The surface its sphere touches, 0 if none.</param>
+    /// <param name="of">The animation, for where in it its feet come down, if it says.</param>
     public void Process(BodyAudio body, BodySounds? profile, int request, int frame, int length, Vector3 position, int surface,
-        Vector3 eye, Vector3 aim)
+        Vector3 eye, Vector3 aim, IActorMotion? of = null)
     {
         Keying = body;
         try
         {
-            Keys(body, profile, request, frame, length, position, surface, eye, aim);
+            Keys(body, profile, request, frame, length, position, surface, eye, aim, of);
         }
         finally
         {
@@ -115,7 +116,7 @@ public sealed class AudioKeys(ISoundOutput audio, Func<RecordId, FootstepsRecord
     public BodyAudio? Keying { get; private set; }
 
     private void Keys(BodyAudio body, BodySounds? profile, int request, int frame, int length, Vector3 position, int surface,
-        Vector3 eye, Vector3 aim)
+        Vector3 eye, Vector3 aim, IActorMotion? of)
     {
         if (frame == 1)
             body.Request = request;
@@ -134,7 +135,7 @@ public sealed class AudioKeys(ISoundOutput audio, Func<RecordId, FootstepsRecord
             {
                 foreach (var key in steps.Keys)
                 {
-                    if (Reached(key, body.Request, frame, length))
+                    if (Steps(key, body.Request, frame, length, of))
                         Play(body, key.Sounds, stepVolume, pan);
                 }
             }
@@ -186,9 +187,11 @@ public sealed class AudioKeys(ISoundOutput audio, Func<RecordId, FootstepsRecord
         {
             var forward = animation.Tick(request);
             keys.Process(body, profile, request, animation.Frame, animation.StateLength, sphere.Position,
-                sphere.Touching ? sphere.Surface : 0, keys.Eye, keys.Aim);
+                sphere.Touching ? sphere.Surface : 0, keys.Eye, keys.Aim, animation);
             return forward;
         }
+
+        public IReadOnlyList<float>? StepsIn(int request) => animation.StepsIn(request);
     }
 
     /// <summary>Whether a key fires: its request's animation at its frame, at least the first.</summary>
@@ -199,6 +202,10 @@ public sealed class AudioKeys(ISoundOutput audio, Func<RecordId, FootstepsRecord
         var target = (ushort)(int)(key.Frac / WholeFrac * length);
         return frame == (target == 0 ? 1 : target);
     }
+
+    /// <summary>Whether a footstep's key fires: where the actor's own feet come down, if it says (<see cref="IActorMotion.StepsIn"/>), else where the key does.</summary>
+    internal static bool Steps(SoundKey key, int request, int frame, int length, IActorMotion? of) => Requests.Number(key.Request) == request && of?.StepsIn(request) is { } falls
+        ? falls.Any(f => AnimationShare.Tick(f, length) == frame) : Reached(key, request, frame, length);
 
     /// <summary>
     /// A body's loudness and pan (<c>Audio.VolumeAndPan</c>, 1.0 <c>0x8004EB90</c>), as bytes. The original's loudness falls

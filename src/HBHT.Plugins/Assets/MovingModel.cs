@@ -13,7 +13,9 @@ namespace HBHT.Plugins.Assets;
 /// <param name="For">The requests that it plays for, by number, and by ID for one of a mod's.</param>
 /// <param name="Clip">Its file (<see cref="ModClip"/>).</param>
 /// <param name="Repeats">Whether it goes on for as long as it's asked for, as a walk does.</param>
-public sealed record ModelClip(string? Name, string Key, IReadOnlyList<RecordId> For, byte[] Clip, bool Repeats);
+/// <param name="Lands">For an attack, when its blow lands, as a share of its length, or null where that can't be told.</param>
+/// <param name="Steps">For a walk or a run, where in it a foot comes down, as shares of its length, or null where that can't be told.</param>
+public sealed record ModelClip(string? Name, string Key, IReadOnlyList<RecordId> For, byte[] Clip, bool Repeats, float? Lands = null, IReadOnlyList<float>? Steps = null);
 
 /// <summary>A model that moves, taken from an artist's file.</summary>
 /// <param name="Scene">Its file, as a mod keeps it.</param>
@@ -21,7 +23,8 @@ public sealed record ModelClip(string? Name, string Key, IReadOnlyList<RecordId>
 /// <param name="Height">How tall it stands, and <paramref name="Width"/> how wide it is about its middle.</param>
 /// <param name="Says">What was made of it, a sentence each, to be told once.</param>
 /// <param name="Notes">What of it isn't as its author may mean, which the file keeps to say again.</param>
-public sealed record ReadModel(byte[] Scene, IReadOnlyList<ModelClip> Clips, float Height, float Width, IReadOnlyList<string> Says, IReadOnlyList<string> Notes);
+/// <param name="Measured">What was found by measuring it, as an actor's record says it (<see cref="Editing.ActorMaking.Measured"/>), which the file keeps too (<see cref="MovingModel.MeasuredIn"/>).</param>
+public sealed record ReadModel(byte[] Scene, IReadOnlyList<ModelClip> Clips, float Height, float Width, IReadOnlyList<string> Says, IReadOnlyList<string> Notes, JsonObject Measured);
 
 /// <summary>
 /// Makes an artist's glTF of someone who moves, skinned to an armature or put together of parts, into what the importer writes of one of the game's: a scene of numbered transforms, and an animation of each that it has
@@ -73,6 +76,21 @@ public static class MovingModel
         var (root, bin) = OrdinaryModel.Open(file);
         return new Making(root, bin, scene, labels).Made();
     });
+
+    private const string MeasuredKey = "measured";
+
+    /// <summary>What was found by measuring a model as it was brought in, from its file as the mod keeps it, or null for a file that says nothing of it.</summary>
+    internal static JsonObject? MeasuredIn(byte[] scene)
+    {
+        try
+        {
+            return OrdinaryModel.Guarded(() => OrdinaryModel.Open(scene).Root["asset"]?["extras"]?[MeasuredKey]?.DeepClone() as JsonObject);
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>Refuses a scene whose skins name what isn't there, which would be handed to the renderer.</summary>
     internal static void Check(GlbReader file, SceneExtras extras)
@@ -471,20 +489,21 @@ public static class MovingModel
         /// where it is on it, so whatever is lowest says how fast the ground goes by.
         /// </summary>
         /// <returns>Its speed, and how far over the ground its author has it go in a tick, which is taken off how it's drawn, as the body goes instead.</returns>
-        private (float Speed, Vector3 Drift) Speed(Act act, Dictionary<int, GltfPose[]> poses, int length)
+        private (float Speed, Vector3 Drift, IReadOnlyList<float>? Steps) Speed(Act act, Dictionary<int, GltfPose[]> poses, int length)
         {
             _motion.Play(act.Pieces);
             var keys = _motion.Channels.Values.SelectMany(c => c.Values).ToList();
             var (first, last) = (keys.Min(c => c.Times[0]), keys.Max(c => c.Times[^1]));
             var points = Enumerable.Range(0, length).Select(i => Points(At(poses, i))).ToList();
             var end = Points(Worlds(last));
+            var steps = Steps(points);
             var gone = Mean(end) - Mean(points[0]);
             gone.Y = 0;
             if (gone.Length() > 0.15f * _height)
             {
                 if (gone.Z < MathF.Abs(gone.X))
                     _notes.Add($"{act.Name} goes {(MathF.Abs(gone.X) > MathF.Abs(gone.Z) ? "to one side" : "backward")}, and here it goes the way it faces, which is Blender's -Y. Turn the whole of it, armature and all, and apply that (Ctrl+A, Rotation).");
-                return (gone.Length() / (last - first), gone / ((last - first) * SceneNames.AnimationSamplesPerSecond));
+                return (gone.Length() / (last - first), gone / ((last - first) * SceneNames.AnimationSamplesPerSecond), steps);
             }
 
             var ground = points.Min(p => p.Min(v => v.Y));
@@ -507,14 +526,68 @@ public static class MovingModel
             if (speed < -0.1f * _height)
             {
                 _notes.Add($"{act.Name} pushes the ground forward with its feet, so it would go backward: the way it faces is Blender's -Y. Turn the whole of it, armature and all, and apply that (Ctrl+A, Rotation).");
-                return (-speed, default);
+                return (-speed, default, steps);
             }
             if (speed > 0.1f * _height)
-                return (speed, default);
+                return (speed, default, steps);
             speed = Usual(act.Number);
             _says.Add(string.Create(CultureInfo.InvariantCulture, $"{act.Name} has no foot that stays on the ground to go by, so it goes {speed:0.0} units a second. For another speed, move the whole of it forward in the animation as far as it's to go."));
-            return (speed, default);
+            return (speed, default, steps);
         }
+
+        /// <summary>Where in a walk each foot comes down: the lowest of either side of it touches the ground, having been off it. Null for one whose feet never leave it, or that has none.</summary>
+        private IReadOnlyList<float>? Steps(List<Vector3[]> points)
+        {
+            const float Near = 0.025f, Same = 0.15f;
+            var (ground, length) = (points.Min(p => p.Min(v => v.Y)) + Near * _height, points.Count);
+            var falls = new List<int>();
+            foreach (var isLeft in new[] { false, true })
+            {
+                var side = Enumerable.Range(0, _stood.Length).Where(v => _stood[v].X > 0 == isLeft).ToList();
+                if (side.Count == 0)
+                    continue;
+                var isDown = points.Select(p => side.Min(v => p[v].Y) < ground).ToList();
+                var its = new List<int>();
+                for (var i = 0; i < length; i++)
+                {
+                    // A foot that rocks as it lands comes down once.
+                    if (isDown[i] && !isDown[(i + length - 1) % length] && !its.Any(f => Math.Min(Math.Abs(i - f), length - Math.Abs(i - f)) < Same * length))
+                        its.Add(i);
+                }
+                falls.AddRange(its);
+            }
+            return falls.Count == 0 ? null : [.. falls.Distinct().Order().Select(f => Editing.ActorMaking.Share(f + 1, length))];
+        }
+
+        /// <summary>
+        /// When a blow lands, as a share of its attack, or null for one that nothing moves in. The hand goes its fastest just before: over the 69 swings and thrusts of the game's own people with a hand marked, the share their
+        /// artists gave is a median of 0.03 past that, and within 0.08 for two in three. What has no hand strikes with whatever is foremost of it.
+        /// </summary>
+        private float? Lands(Dictionary<int, GltfPose[]> poses, int length, int? hand)
+        {
+            const float After = 0.03f, Least = 0.01f;
+            Vector3 At(int tick) => At_(this.At(poses, tick));
+            Vector3 At_(Dictionary<int, Matrix4x4> worlds)
+            {
+                if (hand is { } h)
+                    return worlds[h].Translation;
+                var points = Points(worlds);
+                return _foremost.Count == 0 ? default : _foremost.Aggregate(Vector3.Zero, (sum, v) => sum + points[v]) / _foremost.Count;
+            }
+            var (most, when, was) = (0f, 0, At(0));
+            for (var i = 1; i < length; i++)
+            {
+                var now = At(i);
+                if (Vector3.Distance(now, was) > most)
+                    (most, when) = (Vector3.Distance(now, was), i);
+                was = now;
+            }
+            return most < Least * _height ? null : MathF.Round(Math.Clamp((when + 1f) / length + After, 0.05f, 0.95f), 2);
+        }
+
+        // As it stands: where each of the points is, and which of them are its front.
+        private Vector3[] _stood = [];
+        private List<int> _foremost = [];
 
         private float Usual(int number) => (number == ModelWords.Run ? RunSpeed : WalkSpeed) * Math.Clamp(_height / Person, 0.4f, 2);
 
@@ -545,6 +618,7 @@ public static class MovingModel
             var (least, most) = (points.Aggregate(Vector3.Min), points.Aggregate(Vector3.Max));
             _height = most.Y - least.Y;
             Measure(least, most);
+            (_stood, _foremost) = (points, [.. Enumerable.Range(0, points.Length).Where(v => points[v].Z > most.Z - 0.1f * (most.Z - least.Z))]);
 
             var nodes = Nodes(standing);
             Fill(nodes);
@@ -559,13 +633,16 @@ public static class MovingModel
                 clips.Add(new ModelClip(null, ModelWords.KeyOf(ModelWords.Idle), [Requests.Id(ModelWords.Idle)], Clip("Idle", SceneNames.AnimationSamplesPerSecond, rest, 0, default), true));
             }
             var walks = false;
+            var hand = Chosen().Where(c => c.Locator == ModelWords.Hand).Select(c => (int?)c.Node).FirstOrDefault();
             foreach (var (act, poses, length) in baked)
             {
-                var (speed, drift) = act.Goes ? Speed(act, poses, length) : default;
+                var (speed, drift, steps) = act.Goes ? Speed(act, poses, length) : default;
+                // What's shot or thrown leaves the hand, and doesn't land by it.
+                var lands = act.Request is null && act.Number is ModelWords.AnyAttack or 12 or 13 or 16 or 17 or 18 ? Lands(poses, length, hand) : null;
                 walks |= act.Goes;
                 var number = act.Number;
                 IReadOnlyList<RecordId> requests = act.Request is { } mods ? [mods] : number == int.MaxValue ? [] : number == ModelWords.AnyAttack ? [] : [Requests.Id(number)];
-                clips.Add(new ModelClip(act.Name, act.Key, requests, Clip(act.Name, length, poses, speed, drift), act.Repeats));
+                clips.Add(new ModelClip(act.Name, act.Key, requests, Clip(act.Name, length, poses, speed, drift), act.Repeats, lands, steps));
                 if (act.Goes)
                     _says.Add(string.Create(CultureInfo.InvariantCulture, $"{act.Name} goes {speed:0.00} units a second{(drift != default ? ", as you have it going" : "")}."));
             }
@@ -583,9 +660,12 @@ public static class MovingModel
             clips = Shared(clips);
             foreach (var clip in clips.Where(c => c.For.Count == 0))
                 _says.Add($"{clip.Name} isn't named for anything the game asks for, so nothing plays it yet.");
+            var measured = Editing.ActorMaking.Measured(clips, _height);
+            var extras = new JsonObject { [MeasuredKey] = measured.DeepClone() };
             if (_notes.Count > 0)
-                _glb.Root["asset"]!["extras"] = new JsonObject { ["notes"] = new JsonArray([.. _notes.Distinct().Select(n => (JsonNode)n)]) };
-            return new ReadModel(_glb.Bytes(), clips, _height, MathF.Max(MathF.Min(most.X - least.X, most.Z - least.Z), 0.1f), [.. _says.Distinct()], [.. _notes.Distinct()]);
+                extras["notes"] = new JsonArray([.. _notes.Distinct().Select(n => (JsonNode)n)]);
+            _glb.Root["asset"]!["extras"] = extras;
+            return new ReadModel(_glb.Bytes(), clips, _height, MathF.Max(MathF.Min(most.X - least.X, most.Z - least.Z), 0.1f), [.. _says.Distinct()], [.. _notes.Distinct()], measured);
 
             byte[] Clip(string name, int length, Dictionary<int, GltfPose[]> poses, float speed, Vector3 drift)
             {

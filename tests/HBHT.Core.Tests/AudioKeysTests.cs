@@ -1,4 +1,5 @@
 using System.Numerics;
+using HBHT.Core.Actors;
 using HBHT.Core.Audio;
 using HBHT.Core.Rng;
 using HBHT.Plugins;
@@ -59,6 +60,38 @@ public class AudioKeysTests
         keys.Process(body, Profile, Hurt, 1, 20, Vector3.Zero, 0, new Vector3(0, 0, 5), Vector3.Zero);
         keys.Process(body, Profile, Hurt, 10, 20, Vector3.Zero, 0, new Vector3(0, 0, 5), Vector3.Zero);
         Assert.True(Heard(audio));
+    }
+
+    /// <summary>An actor that says where in its walk its feet come down is heard there, each of them, and not where the key says.</summary>
+    [Fact]
+    public void AnActorsOwnStepsAreHeardWhereTheyFall()
+    {
+        var key = new SoundKey(1, RecordIds.Request(Walk), [Step]);
+        int[] Heard(IActorMotion? of, int request = Walk) => [.. Enumerable.Range(1, 20).Where(f => AudioKeys.Steps(key, request, f, 20, of))];
+        Assert.Equal([20], Heard(null));
+        Assert.Equal([20], Heard(new Stepping(null)));
+        Assert.Equal(2, Heard(new Stepping([0.25f, 0.75f])).Length);
+        Assert.Empty(Heard(new Stepping([0.25f, 0.75f]), Hurt));
+        Assert.Empty(Heard(new Stepping([])));
+    }
+
+    private sealed class Stepping(IReadOnlyList<float>? steps) : IActorMotion
+    {
+        public int StateLength => 20;
+
+        public int Frame => 1;
+
+        public int State => 0;
+
+        public bool Entered => false;
+
+        public void Restart()
+        {
+        }
+
+        public float Tick(int request) => 0;
+
+        public IReadOnlyList<float>? StepsIn(int request) => steps;
     }
 
     // AudioKeys.PlaySpellCast (0x800534BC): the spell Player.SetCastSound named plays on the first tick the body's request is the

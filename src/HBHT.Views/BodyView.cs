@@ -203,6 +203,8 @@ public abstract partial class BodyView : Node3D
 
         public ActorRecord Actor { get; } = actor;
 
+        public IReadOnlyList<float>? StepsIn(int request) => motion?.StepsIn(request);
+
         /// <summary>Whether it has a motion of its own, which it is the body's.</summary>
         public bool Plays => motion is not null;
 

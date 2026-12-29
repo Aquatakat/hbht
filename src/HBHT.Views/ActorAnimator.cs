@@ -56,6 +56,8 @@ public sealed class ActorAnimator : IActorMotion
 
     public int Frame => Motion.Frame;
 
+    public IReadOnlyList<float>? StepsIn(int request) => Motion.StepsIn(request);
+
     public int State => Motion.State;
 
     public bool Entered => Motion.Entered;

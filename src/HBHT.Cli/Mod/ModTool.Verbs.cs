@@ -115,6 +115,9 @@ internal sealed partial class ModTool
             several the one that --animation names.
             A model that moves, on an armature or in parts, comes with its animations and an actor of them, my_mod:actor/beetle, for an entity's body to name. What its animations are for is told by their names
             (Idle, Walk, Run, Talk, Attack, Hit, Die …), and it says what it made of them. Bring it in again with its ID, my_mod:scene/beetle, and the actor is brought up to it, with what you changed of it kept.
+            With the ID of one of the game's own actors, or of someone who has it, that model takes the old one's place: aidyn:actor/0x29E3 or aidyn:entity/0x0243 is Brenna. Everyone with that actor looks so wherever the
+            game has them, in the world, in scenes, in battles and in the menus. The mod's own actor of the model, my_mod:actor/brenna, is what's changed after that, and the game's says only replacedBy. Bring the model in
+            again with the same ID, and what you changed is kept; revert aidyn:actor/0x29E3 gives the old one back. It says what the game has them do that your model has no animation for.
             A file that began as a shot's, or that has a camera and nothing to draw, is a camera's move: my_mod:cameramove/crane, a sample a tick of where the camera is, how it's turned and its lens. The shot it
             was written out of goes by it, or the one --shot names. Of several cameras, --camera says which. Bringing a newer file in under the same name changes the move and leaves the rest.
               mod bring crane.glb --shot my_mod:shot/farewell
@@ -122,6 +125,7 @@ internal sealed partial class ModTool
               mod bring hut.glb
               mod bring fall.glb
               mod bring beetle.glb
+              mod bring brenna.glb aidyn:actor/0x29E3
               mod bring grass.png aidyn:texture/0x0CDB
               mod bring horn.wav
               mod bring theme.ogg aidyn:sequence/0x0632

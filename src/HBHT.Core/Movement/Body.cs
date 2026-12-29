@@ -895,6 +895,8 @@ public sealed class Body
 
         public bool Entered { get; private set; }
 
+        public IReadOnlyList<float>? StepsIn(int request) => animation.StepsIn(request);
+
         public float Tick(int request)
         {
             var atEnd = animation.Frame >= animation.StateLength;

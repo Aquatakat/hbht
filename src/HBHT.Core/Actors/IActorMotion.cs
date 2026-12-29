@@ -23,6 +23,9 @@ public interface IActorMotion : IRootMotion
     /// </summary>
     bool Entered => true;
 
+    /// <summary>Where in the animation for a request a foot comes down, for an actor that says (<see cref="Plugins.Records.ActorRecord.Steps"/>), or null for one whose steps are heard where the ground's are.</summary>
+    IReadOnlyList<float>? StepsIn(int request) => null;
+
     /// <summary>
     /// Starts its initial state from its first tick, cutting short the state it plays, as the player stands on coming through a
     /// door (<see cref="Movement.PlayerMotion.Stand"/>). Nothing for one with no animations.

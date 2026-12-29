@@ -192,7 +192,7 @@ internal static class ShotRules
                 yield return ($"{its}.animation", "Only a scene plays an animation by its name: an entity or an actor is asked for a request.");
             if (cue.Request is not { } request)
                 yield return ($"{its}.request", "It doesn't say what they do: a request, such as aidyn:request/4 to talk.");
-            else if (played is not null && set.TryGet<RequestRecord>(request) is not null && played.StateFor(Requests.Number(request)) is null)
+            else if (played is not null && set.TryGet<RequestRecord>(request) is not null && !set.CanPlay(played, Requests.Number(request)))
                 yield return ($"{its}.request", $"{member.Key} can't do that: {played.Id} has no animation for {request}.");
         }
     }
@@ -285,7 +285,7 @@ internal static class ShotRules
             yield return ($"{at}.scale", "Its scale is above 0: 1 is its own size.");
         if (effect.Part is not null && effect.Effect.Type != RecordTypes.Explosion)
             yield return ($"{at}.part", "Only an explosion has parts.");
-        if (effect.Effect.Type == RecordTypes.Actor && set.TryGet<ActorRecord>(effect.Effect) is { } actor && actor.StateFor(CastRequest) is null)
+        if (effect.Effect.Type == RecordTypes.Actor && set.TryGet<ActorRecord>(effect.Effect) is { } actor && !set.CanPlay(actor, CastRequest))
             yield return ($"{at}.effect", $"{effect.Effect} plays nothing: an effect's actor has an animation for aidyn:request/{CastRequest}, as a spell's has.");
         if (effect.Effect.Type == RecordTypes.Emitters && set.TryGet<EmittersRecord>(effect.Effect) is { Emitters: var emitters } && !emitters.Any(e => e is { Lifetime: >= 1, ParticleLifetime: >= 1 }))
             yield return ($"{at}.effect", $"{effect.Effect} has nothing in it that gives off any particles: an emitter needs a lifetime and a particleLifetime.");

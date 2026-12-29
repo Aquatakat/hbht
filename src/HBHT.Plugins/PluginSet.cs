@@ -838,7 +838,10 @@ public sealed partial class PluginSet
     /// (<see cref="LoadInstalledWithProblems"/>), a record the mod left unreadable is read as it was before, or is null too, and so is an ID of a type that
     /// doesn't read so.
     /// </summary>
-    public T? TryGet<T>(RecordId id) where T : class
+    public T? TryGet<T>(RecordId id) where T : class => Own<T>(id) is { } own ? InPlace(own) : null;
+
+    /// <summary>The record as it's written, with no other in its place.</summary>
+    private T? Own<T>(RecordId id) where T : class
     {
         // With a mod's mistakes in the set, an ID of the wrong type may be one, where a record names another.
         if (_earlier is not null && !RecordTypes.Info(id.Type).Reads(typeof(T)))
@@ -847,7 +850,7 @@ public sealed partial class PluginSet
         SetReads.Now?.Read.Add(id);
         // What the last plugin doesn't touch is read once for every set over the one beneath.
         if (KeeperOf(id) is var keeper && keeper != this)
-            return keeper.TryGet<T>(id);
+            return keeper.Own<T>(id);
         return Json(id) is { } json
             ? _typed.GetOrAdd((id, typeof(T)), static (key, state) => state.set.Read<T>(key.Item1, state.json), (set: this, json)) as T
             : null;

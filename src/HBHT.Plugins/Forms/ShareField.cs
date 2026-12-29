@@ -13,7 +13,7 @@ public sealed record ShareClip(string Label, RecordId Animation, int Length, int
 
 /// <summary>
 /// A field that's a place in an animation (<see cref="AnimationShare"/>), and whose animation it is, for a picture of it to be scrubbed through (docs/systems/editor.md#a-place-in-an-animation): when an entity's
-/// or a spell's blow lands, when a sound of theirs plays, and where someone's pose starts and stops.
+/// or a spell's blow lands, or an actor's in place of another, when a sound of theirs plays, where an actor's foot comes down, and where someone's pose starts and stops.
 /// </summary>
 /// <param name="Actor">The model that plays it.</param>
 /// <param name="Clips">The animations it's a place in: one, but for an entity's strike, which is every attack's that has none of its own.</param>
@@ -29,7 +29,7 @@ public sealed record ShareField(ActorRecord Actor, IReadOnlyList<ShareClip> Clip
         if (KindOf(form, path) is not { } kind || form.Json is not { } json)
             return null;
         var plugins = form.Session.Plugins;
-        var body = kind == Kind.Pose ? Link(path.Parent!.Parent!.In(json)?["entity"]) is { } who ? plugins.TryGet<DbRecord>(who)?.Body?.Actor : null
+        var body = form.Record.Type == RecordTypes.Actor ? form.Record : kind == Kind.Pose ? Link(path.Parent!.Parent!.In(json)?["entity"]) is { } who ? plugins.TryGet<DbRecord>(who)?.Body?.Actor : null
             : kind == Kind.Spell ? Link(json["presentation"]?["target"]) ?? Link(json["presentation"]?["caster"]) : Link(json["body"]?["actor"]);
         if (body is not { } id || plugins.TryGet<ActorRecord>(id) is not { } actor || ActorClips.For(plugins, actor.Scene, actor.RootTransform) is not { } clips)
             return null;
@@ -37,6 +37,7 @@ public sealed record ShareField(ActorRecord Actor, IReadOnlyList<ShareClip> Clip
         {
             Kind.Pose or Kind.Sound => Link(path.Parent!.In(json)?["request"]) is { } request ? [request] : [],
             Kind.Spell => [Requests.Id(EntityBody.CastRequest)],
+            Kind.Step => RecordId.TryParse(path.Parent!.Name, out var stepped) ? [stepped] : [],
             Kind.Strikes => RecordId.TryParse(path.Name, out var one) ? [one] : [],
             // A shot and a throw go by their own shares.
             _ => plugins.All<ItemRecord>(RecordTypes.Item).Select(i => i.Weapon?.Request).OfType<RecordId>().Distinct().Where(r => Requests.Number(r) is not (EntityBody.ShotRequest or EntityBody.ThrowRequest))
@@ -62,6 +63,7 @@ public sealed record ShareField(ActorRecord Actor, IReadOnlyList<ShareClip> Clip
         Spell,
         Sound,
         Pose,
+        Step,
     }
 
     private static Kind? KindOf(RecordForm form, FieldPath path) => form.Record.Type switch
@@ -69,6 +71,9 @@ public sealed record ShareField(ActorRecord Actor, IReadOnlyList<ShareClip> Clip
         RecordTypes.Entity when path.Text == "body.strike" => Kind.Strike,
         RecordTypes.Entity when path is { IsRoot: false, Parent.Text: "body.strikes" } => Kind.Strikes,
         RecordTypes.Entity when path is { IsRoot: false, Name: "at", Parent: { IsRoot: false, Parent.Text: "sounds.keys" } } => Kind.Sound,
+        RecordTypes.Actor when path.Text == "inPlace.strike" => Kind.Strike,
+        RecordTypes.Actor when path is { IsRoot: false, Parent.Text: "inPlace.strikes" } => Kind.Strikes,
+        RecordTypes.Actor when path is { IsRoot: false, At: not null, Parent: { IsRoot: false, Parent.Text: "steps" } } => Kind.Step,
         RecordTypes.Spell when path.Text == "strike" => Kind.Spell,
         RecordTypes.Chunk when path is { IsRoot: false, Name: "start" or "stop", Parent: { IsRoot: false, Name: "pose", Parent: not null } pose } && FormEdits.TypeOf(form.Json, form.Type, pose)?.Type == typeof(NpcPose) => Kind.Pose,
         _ => null,

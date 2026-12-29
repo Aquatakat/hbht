@@ -391,7 +391,8 @@ internal sealed partial class ModTool
         var file = Path.Combine(_folder, args.Need("a file: a .png, a .glb, a .gltf, an .ogg, a .wav or an .xm"));
         var types = BringIn.TypesFor(file);
         var id = args.Next() is { } typed ? Id(typed) : RecordId.Parse($"{mod.Id}:{types[0]}/{BringIn.NameFor(file, types[0])}");
-        if (!types.Contains(id.Type))
+        var isSomeone = id.Type is RecordTypes.Actor or RecordTypes.Entity;
+        if (!types.Contains(id.Type) && !isSomeone)
             throw new ModEditException($"{Path.GetFileName(file)} can be {string.Join(" or ", types.Select(t => $"{(t[0] is 'i' ? "an" : "a")} {t}"))}, and {id} isn't one.");
         var isThere = mod.Asset(id) is not null;
         Brought brought;
@@ -408,7 +409,9 @@ internal sealed partial class ModTool
         {
             throw new ModEditException($"{Path.GetFileName(file)} can't be used. {e.Message}", e);
         }
-        Say($"{(isThere ? "Changed" : id.Namespace == mod.Id ? "Brought in" : "Replaced")} {id}.{(brought.Says.Count > 0 ? "\n  " : "")}{string.Join("\n  ", brought.Says)}");
+        // What's to be looked at of a model in place of the game's goes by the game, so it's only known now.
+        IEnumerable<string> says = isSomeone ? [.. brought.Says, .. ModNotes.Of(Session).Where(n => brought.Made.Contains(n.Record)).Select(n => n.Says)] : brought.Says;
+        Say($"{(isThere || isSomeone && id.Namespace == mod.Id ? "Changed" : id.Namespace == mod.Id ? "Brought in" : isSomeone ? "Brought in a new model for" : "Replaced")} {id}.{(says.Any() ? "\n  " : "")}{string.Join("\n  ", says)}");
     }
 
     /// <summary>Brings a camera's move in, and has the shot it was written out of go by it, or the one that's said.</summary>

@@ -226,6 +226,9 @@ public sealed class ActorMotion : IActorMotion
     }
 
     /// <inheritdoc/>
+    public IReadOnlyList<float>? StepsIn(int request) => _actor.Steps is { Count: > 0 } steps ? steps.GetValueOrDefault(Requests.Id(request)) : null;
+
+    /// <inheritdoc/>
     public void Restart() => Enter(_actor.InitialState);
 
     /// <summary>Enters the state a request leads to partway through, at <paramref name="clock"/> (<see cref="ActorStateMachine.Join"/>).</summary>
