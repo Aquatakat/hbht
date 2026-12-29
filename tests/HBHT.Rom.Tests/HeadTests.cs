@@ -209,6 +209,35 @@ public sealed class HeadTests(Na10Import fixture) : IDisposable
         Assert.True(Vector3.Dot(Vector3.Normalize(new Vector3(her.X, 0, her.Z)), Vector3.Normalize(new Vector3(face.X, 0, face.Z))) > 0.995f);
     }
 
+    /// <summary>What's written out for Blender has the head where the shot has it, and all else of them as it was.</summary>
+    [Fact]
+    public void AShotWrittenOutHasTheHeadTurned()
+    {
+        // Each of his parts, by the node, with the turn it has on a tick.
+        static List<Quaternion> Turns(PluginSet set)
+        {
+            using var read = GlbReader.Parse(ShotOut.Write(set, Play(set), 30, key => key));
+            var (nodes, animation) = (read.Root.GetProperty("nodes"), read.Root.GetProperty("animations")[0]);
+            var his = nodes.EnumerateArray().Select((n, i) => (Name: n.TryGetProperty("name", out var name) ? name.GetString() : null, i)).Where(n => n.Name == "he part").Select(n => n.i).ToList();
+            return [.. his.Select(node =>
+            {
+                var channel = animation.GetProperty("channels").EnumerateArray().FirstOrDefault(c => c.GetProperty("target").TryGetProperty("node", out var n) && n.GetInt32() == node && c.GetProperty("target").GetProperty("path").GetString() == "rotation");
+                if (channel.ValueKind == System.Text.Json.JsonValueKind.Undefined)
+                {
+                    var r = nodes[node].GetProperty("rotation").EnumerateArray().Select(v => v.GetSingle()).ToArray();
+                    return new Quaternion(r[0], r[1], r[2], r[3]);
+                }
+                var at = read.Floats(animation.GetProperty("samplers")[channel.GetProperty("sampler").GetInt32()].GetProperty("output").GetInt32());
+                return new Quaternion(at[^4], at[^3], at[^2], at[^1]);
+            })];
+        }
+        var (was, now) = (Turns(Shot("[]")), Turns(Shot("""[{ "tick": 0, "turn": 40, "ticks": 0 }]""")));
+        var moved = was.Zip(now, (a, b) => 2 * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(a, b)), 0, 1)) * 180 / MathF.PI).ToList();
+        Assert.Contains(moved, m => m > 39 && m < 41);
+        // One part of him is his head.
+        Assert.Single(moved, m => m > 1);
+    }
+
     [Fact]
     public void ALookAtNoOneInTheCastIsAProblem()
     {

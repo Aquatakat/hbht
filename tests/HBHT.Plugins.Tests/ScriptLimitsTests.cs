@@ -88,6 +88,7 @@ public sealed class ScriptLimitsTests : IDisposable
     /// <summary>What's said of a script as refused is what the loader refuses, op by op.</summary>
     [Theory]
     [InlineData("""{ "op": "actor.fade", "entity": "my:entity/ana" }""", true)]
+    [InlineData("""{ "op": "actor.look", "entity": "my:entity/ana", "turn": 20 }""", true)]
     [InlineData("""{ "op": "camera.goRound", "mark": 1, "ticks": 60, "distance": 5 }""", true)]
     [InlineData("""{ "op": "camera.lookAt", "entity": "my:entity/ana", "and": "my:entity/ana" }""", true)]
     [InlineData("""{ "op": "track.stop", "track": "crowd" }""", true)]

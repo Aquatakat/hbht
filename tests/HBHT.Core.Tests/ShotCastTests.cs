@@ -243,6 +243,21 @@ public sealed class ShotCastTests : IDisposable
         Assert.Equal([(null, new Vector3(1, 1.5f, 0)), ("friend", null), (null, new Vector3(120, 1.5f, 0))], Shot(s).Camera.Path.Select(k => (k.AimAt, k.Aim)));
     }
 
+    /// <summary>Whoever looks at someone goes on doing so under another name, looks where they were once they're gone, and does so as much later as their own walk is longer.</summary>
+    [Fact]
+    public void LooksFollowANameAndAWalk()
+    {
+        var s = Session();
+        s.Edit("Look", mod => mod.Change(Pier, r => r["cast"]![0]!["looks"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["tick"] = 30, ["at"] = "friend" }, new System.Text.Json.Nodes.JsonObject { ["tick"] = 80, ["at"] = "friend", ["tilt"] = 5 })));
+        var record = s.Plugins.GetJson(Pier)!.DeepClone().AsObject();
+        HBHT.Plugins.Forms.ShotNames.Follow(record, "friend", "pal");
+        Assert.All(record["cast"]![0]!["looks"]!.AsArray(), l => Assert.Equal("pal", (string?)l!["at"]));
+        ShotEdits.SetPace(record, "ada", new ShotWalk(1, 60, 3, 2, 1, 3), 100);
+        Assert.Equal([30, 120], record["cast"]![0]!["looks"]!.AsArray().Select(l => (int)l!["tick"]!));
+        IsOneStep(s, () => new ShotEdits(s, Pier).TakeOut(["friend"], (who, tick) => new Vector3(tick, 1.5f, 0)));
+        Assert.Equal([new ShotLook(30, Position: new Vector3(30, 1.5f, 0)), new ShotLook(80, Position: new Vector3(80, 1.5f, 0), Tilt: 5)], Of(s, "ada").Looks!);
+    }
+
     [Fact]
     public void WhatsOnALaneIsMovedCopiedAndTakenOut()
     {

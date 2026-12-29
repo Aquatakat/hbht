@@ -244,9 +244,9 @@ public sealed partial class ShotEdits
 
     public static void SetPace(JsonObject record, string who, ShotWalk walk, int to)
     {
-        foreach (var part in new[] { ShotCastPart.Mark, ShotCastPart.Cue, ShotCastPart.Hold })
+        foreach (var its in new[] { ListOf(ShotCastPart.Mark), ListOf(ShotCastPart.Cue), ListOf(ShotCastPart.Hold), "looks" })
         {
-            if (Member(record, who)[ListOf(part)] is not JsonArray list)
+            if (Member(record, who)[its] is not JsonArray list)
                 continue;
             // Those on the way stay, and one after them that would come on another's tick goes just after it.
             var later = list.OfType<JsonObject>().Where(k => TickOf(k) >= walk.To).OrderBy(TickOf).ToList();
