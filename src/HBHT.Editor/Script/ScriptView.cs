@@ -1233,6 +1233,9 @@ public partial class ScriptView : VBoxContainer
             case Key.F5 when !ctrl:
                 PlayFromHere();
                 return true;
+            case Key.F4 or Key.F6 when !_stage.IsStaged && !ctrl && !alt && _stage.WhyNoStage is { } whyNot:
+                _tab.Say(whyNot);
+                return true;
             case Key.F4 when _stage.IsStaged && !ctrl && !alt:
                 Leave();
                 _stage.UseView(shift);

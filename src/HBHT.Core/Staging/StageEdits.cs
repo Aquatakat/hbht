@@ -202,6 +202,9 @@ public sealed class StageEdits
         throw new ModEditException("The chunk has no number left for another mark.");
     }
 
+    /// <summary>A number for a new mark, as the script is to write it, for whoever writes one by hand: the chunk's own have the small ones.</summary>
+    public int NextMark => FreeMark([], _marks, [(_form.Script, _marks)]) - _marks;
+
     // ---- A line's camera ---------------------------------------------------------------------------------------------------------
 
     private static string OpOf(JsonNode? op) => (string?)op?["op"] ?? "";

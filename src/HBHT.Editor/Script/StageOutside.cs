@@ -13,7 +13,7 @@ namespace HBHT.Editor;
 /// </summary>
 public partial class StageOutside : SubViewportContainer
 {
-    private static readonly Color CameraColour = new(1, 0.82f, 0.35f), WalkColour = new(0.55f, 0.85f, 1), BesideColour = new(0.8f, 0.68f, 1), MarkColour = new(0.75f, 0.78f, 0.82f), Shadow = new(0, 0, 0, 0.75f);
+    private static readonly Color SpotColour = new(0.6f, 0.9f, 0.65f), CameraColour = new(1, 0.82f, 0.35f), WalkColour = new(0.55f, 0.85f, 1), BesideColour = new(0.8f, 0.68f, 1), MarkColour = new(0.75f, 0.78f, 0.82f), Shadow = new(0, 0, 0, 0.75f);
 
     private readonly SubViewport _viewport = new() { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X };
     // As the script's camera has it, so that what's seen here is what a shot from here would be.
@@ -78,6 +78,9 @@ public partial class StageOutside : SubViewportContainer
 
     /// <summary>The camera it's seen by.</summary>
     public Camera3D Camera => _camera;
+
+    /// <summary>The spot that was picked for the scene, in the map set, or null for none: where to look with nobody there.</summary>
+    public Vector3? Spot { get; set; }
 
     /// <summary>What's drawn over the stage, for what's under the mouse.</summary>
     public StageDiagram? Diagram => _diagram;
@@ -181,7 +184,11 @@ public partial class StageOutside : SubViewportContainer
     {
         var points = Points();
         if (points.Count == 0)
+        {
+            if (!_isPlaced)
+                LookAtSpot();
             return;
+        }
         var size = Size;
         var isSeen = _isPlaced && points.TrueForAll(p => IsHere(p) || !_camera.IsPositionBehind(p) && new Rect2(size * 0.04f, size * 0.92f).HasPoint(_camera.UnprojectPosition(p)));
         if (isSeen)
@@ -203,6 +210,33 @@ public partial class StageOutside : SubViewportContainer
         bool IsHere(Vector3 at) => at.DistanceTo(_camera.Position) < 0.8f;
     }
 
+    /// <summary>Lets go of where it's looked at from, so that the next frame shown is looked at afresh.</summary>
+    public void Forget() => _isPlaced = false;
+
+    /// <summary>Looks down at where the scene's to be, with nobody there yet, from a side that nothing's in front of.</summary>
+    public void LookAtSpot()
+    {
+        if (_scene is not { } scene)
+            return;
+        const float Far = 11;
+        var at = (Spot ?? scene.Middle().ToGodot()) + new Vector3(0, 1, 0);
+        _orbit.Pitch = -0.5f;
+        var yaw = _orbit.Yaw;
+        foreach (var turn in Turns)
+        {
+            _orbit.Yaw = yaw + turn.Yaw;
+            (_orbit.Target, _orbit.Distance) = (at, Far);
+            _orbit.Apply(_camera);
+            // By the collision, as the view may be asked for before what's drawn is known.
+            if (Seen(at, _camera.Position))
+                break;
+        }
+        _isPlaced = true;
+        _over.QueueRedraw();
+
+        bool Seen(Vector3 from, Vector3 to) => !SpherePhysics.SweepNearest(scene.Zone.World, from.ToNumerics(), to.ToNumerics(), 0.1f, false, -1, out _, out _);
+    }
+
     // How far to turn, and how steeply to look, to see past a tree or a wall, the least first.
     private static readonly (float Yaw, float Pitch)[] Turns = [(0, 0), (0, -0.35f), (0.6f, 0), (-0.6f, 0), (1.2f, 0), (-1.2f, 0), (0.6f, -0.35f), (-0.6f, -0.35f), (1.9f, 0), (-1.9f, 0), (2.6f, 0), (-2.6f, 0), (3.14f, 0)];
 
@@ -210,6 +244,8 @@ public partial class StageOutside : SubViewportContainer
     public void Frame()
     {
         var points = Points();
+        if (points.Count == 0)
+            LookAtSpot();
         Frame(points);
         if (_world is null || _film is not { } film || points.Count == 0)
             return;
@@ -383,6 +419,11 @@ public partial class StageOutside : SubViewportContainer
         }
         if (small)
             return;
+        if (Spot is { } spot && _diagram is null or { Marks.Count: 0 } && !_camera.IsPositionBehind(spot))
+        {
+            Ring(spot, SpotColour);
+            Say(_camera.UnprojectPosition(spot) + new Vector2(12, 4), "The scene is here", SpotColour, 13, true);
+        }
         DrawTools();
         // The line's own marks first, as what's said later gives way.
         foreach (var mark in (_diagram?.Marks ?? []).OrderBy(m => m.Here.Count == 0))

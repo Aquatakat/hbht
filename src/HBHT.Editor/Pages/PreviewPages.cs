@@ -122,7 +122,7 @@ public partial class MapPage : RecordPage
     /// A map set shows whole. A chunk shows the 3×3 chunks around it, as the game loads them, and a
     /// map object its chunk's, picked, unless more of its map set is loaded already.
     /// </summary>
-    private static MapSetView.Focus? FocusOn(PluginSet plugins, RecordId id)
+    internal static MapSetView.Focus? FocusOn(PluginSet plugins, RecordId id)
     {
         if (id.Type == RecordTypes.MapSet)
             return plugins.TryGet<MapSetRecord>(id) is { } set ? new MapSetView.Focus(set, [.. plugins.ChunksIn(set.Id)]) : null;

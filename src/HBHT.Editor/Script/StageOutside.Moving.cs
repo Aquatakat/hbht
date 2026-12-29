@@ -466,7 +466,8 @@ public partial class StageOutside
         }
         else
         {
-            holds = "Click, then drag, to move. Double-click looks at someone.";
+            holds = _film is { } shown && _frame < shown.Frames.Count && shown.Frames[_frame].Bodies.Length == 0 && _diagram is { Marks.Count: 0 } && _tools is { } empty
+                ? $"Nobody's here yet. Under Setup, add “Bring in an actor”, at mark {empty.NextMark}." : "Click, then drag, to move. Double-click looks at someone.";
         }
         if (_hold is null && _tools is { } tools)
         {

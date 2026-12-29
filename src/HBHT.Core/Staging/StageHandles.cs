@@ -42,6 +42,11 @@ public sealed class StageHandles
 
     public StageEdits Edits { get; }
 
+    /// <summary>A number for a mark that the script is to name next (<see cref="StageEdits.NextMark"/>).</summary>
+    public int NextMark => _nextMark ??= Edits.NextMark;
+
+    private int? _nextMark;
+
     /// <summary>What a view would do to the line's camera.</summary>
     public ShotPlan Plan { get; }
 

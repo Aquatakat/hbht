@@ -55,6 +55,18 @@ public sealed class StageScene
         }
     }
 
+    /// <summary>
+    /// Where to look at the stage while there's nobody on it and no camera: a spot that was picked for it, what starts it, or the middle of its chunk, on the ground there.
+    /// </summary>
+    /// <param name="spot">In the stage's chunk, or null for none.</param>
+    public Vector3 Middle(Vector3? spot = null)
+    {
+        var half = Stage.Set.CellSize / 2;
+        var at = Stage.Origin + (spot ?? (Start.By is { } by && ChunkRecord.ChunkOf(by) == Start.Stage ? ChunkRecord.Find(Given.Plugins, by)?.Position : null) ?? new Vector3(half, 0, half));
+        // With no height to go by it's the top that's meant, and not a cellar.
+        return at with { Y = (spot is null && Start.By is null ? MapGround.FloorsAt(Zone.World, at).FirstOrDefault()?.Height : FloorBy(at)) ?? at.Y };
+    }
+
     /// <summary>The floor that a place is on or over, or if it's under the ground, the lowest that's over it. Null where there's none.</summary>
     public float? FloorBy(Vector3 at)
     {

@@ -141,8 +141,14 @@ public partial class MapSetView : VBoxContainer
     private Vector3 _facedFrom;
     private int _facedChunks;
 
-    public MapSetView()
+    public MapSetView() : this(false)
     {
+    }
+
+    /// <param name="chooses">Whether it's only for choosing a spot on the ground (<see cref="Chosen"/>): nothing on the map is picked or changed.</param>
+    public MapSetView(bool chooses)
+    {
+        _chooses = chooses;
         var bar = new HFlowContainer();
         bar.AddChild(_terrain);
         bar.AddChild(_scenery);
@@ -196,6 +202,11 @@ public partial class MapSetView : VBoxContainer
         _legend.MinimumSizeChanged += () => legend.CustomMinimumSize = new Vector2(0, Math.Min(_legend.GetCombinedMinimumSize().Y, 64));
         AddChild(legend);
         AddChild(_status);
+        if (chooses)
+        {
+            foreach (var control in bar.GetChildren().OfType<Control>().Where(c => c != _go && c != _last && c != _all && c != _grid).Append(legend))
+                control.Visible = false;
+        }
 
         _viewport.AddChild(new WorldEnvironment
         {
@@ -784,7 +795,7 @@ public partial class MapSetView : VBoxContainer
 
     private void ShowHover(Vector2 point)
     {
-        if (At(point) is { } marked)
+        if (!_chooses && At(point) is { } marked)
         {
             SetStatus(hover: $"{_catalog!.Describe(marked.Object)} · {marked.Id}{(_picks.Contains(marked.Id) ? "" : " · click to pick")}");
             return;

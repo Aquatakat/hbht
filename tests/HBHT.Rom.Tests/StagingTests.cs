@@ -343,6 +343,23 @@ public sealed class StagingTests(Na10Import fixture) : IDisposable
         Assert.Equal(["0x0430 2 True True", "0x0478 2 True True"], found.Order(StringComparer.Ordinal));
     }
 
+    /// <summary>With nobody on the stage it's the picked spot that's looked at, or the top of the ground at the middle of the chunk, and never the chunk's corner at no height, which is under most of them.</summary>
+    [Fact]
+    public void AnEmptyStageIsLookedAtOnItsGround()
+    {
+        var (set, chunk) = (fixture.Data.Set, RecordId.Parse("aidyn:chunk/0/I08"));
+        var place = ChunkPlace.Of(set, chunk)!;
+        var origin = place.Set.Origin(place.Chunk);
+        var scene = new StageScene(Given(set), new StageStart(Script(0x039B), new ScriptStart(), chunk, null));
+        var spot = scene.Middle(new Vector3(17, -20.7f, 77)) - origin;
+        Assert.Equal((17, 77), (spot.X, spot.Z));
+        Assert.InRange(spot.Y, -21.7f, -19.7f);
+        var middle = scene.Middle();
+        Assert.Equal(origin + new Vector3(50, 0, 50), middle with { Y = origin.Y });
+        Assert.True(scene.HasGround(middle));
+        Assert.NotEqual(origin.Y, middle.Y);
+    }
+
     /// <summary>It's played on from a line as the film had it by then, and each press from there is the player's.</summary>
     [Fact]
     public void ItsPlayedOnFromALine()
