@@ -55,4 +55,23 @@ What a body holds goes on its scene's locators: 0 for the hand, 1 for a bow ([wh
 
 **In the port** `SceneHands.For` says where, as a `HandPlace` under a transform, or null for the scene's own locator. The views make a node there (`BodyView.HandNode`), and the core poses it for what a battle throws or shoots (`ActorMotion.At`).
 
+## One in place of another
+
+A mod puts [a model of its own](animation.md#a-mods-actors) in place of one of the game's people by one field of the old actor, `"replacedBy": "mymod:actor/brenna"`. The new actor is whole, with its own model, states and animations: nothing is carried over from the old body, the user's decision.
+
+**It's a redirect, done as a record is read.** `PluginSet.TryGet` gives the new actor's record under the old one's ID (`PluginSet.InPlace.cs`), so everything that has an actor, in trek, scenes, shots, battles and the editor's pictures, has the new one without knowing. `ActorAsWritten` gives the old. Patching the old one's `scene` and `states` instead would have left it half and half wherever another mod patches a state too, and here:
+
+- Another mod's patches of the old actor's states still apply to the old, and to nothing while it's replaced.
+- Without the mod, or with the field reverted, the old one is whole.
+- Two mods that replace the same one conflict over one field, and the later has all of it.
+- One that's replaced by one that's replaced is the last of them. One that comes round to itself has none, and is a problem (`ReplacedRules`).
+
+**What of a body goes by its model** is on the new actor's `inPlace` (`ActorInPlace`), and is laid over the `body` of every entity with the old actor: `height`, `strike`, `strikes` and `weaponsModelled`, with `bowHand` back to `Usual`. An entity's own `height` and `strike` were measured on the old model. `radius`, `scale` and how it moves are the entity's still, as they're how the game plays. An entity that names the new actor itself says these on its `body` as ever, and `inPlace` does nothing for it.
+
+**What follows by itself**: the requests, by the new one's animations or what's [made up for want of them](animation.md#a-mods-actors); the hands, the bow and the shield, by its marks or its bones' names; its root; when its blows land and its feet fall, [measured](animation.md#a-mods-actors). `hands` and `head` are the new actor's own. Voices and weapons sound at a share of the animation, so they go with any.
+
+**What only its author can see to is said**, at bringing it in, in the Problems panel and by `mod check` (`InPlaceNotes`): what a scene, an errand, a pose or a shot has whoever has it do that the old one could and the new can't; a hand or a shield arm it lacks; a height more than 15% off the old one's; particles, which are keyed by the old scene (17 bodies have some); and changes in the mod to what nothing goes by now. Another mod's shot that asks for what only the old one could do isn't a problem (`PluginSet.CanPlay`).
+
+**In the base game**, 104 actors do for 254 entities, one of them (`0x27B0`) for some 24, so replacing one can change many, and bringing it in says whom. No two actors share a scene. The town guards are three actors, `0x2A58`, `0x2A82` and `0x2AAE`, and bystanders, whom a battle leaves out.
+
 The editor shows an actor's states and branches and drives them ([editor](../systems/editor.md)).

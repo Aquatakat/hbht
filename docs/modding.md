@@ -659,6 +659,23 @@ That's for `hbht-cli mod write`, which begins it as a copy of the game's giant r
 - **Talk is for those with a sheet.** Someone whose entity has no `sheet` stands still as they speak, as in the original.
 - **For something the names don't cover**, change the actor's `states`, as [below](#animations).
 
+### A new model for one of the game's people
+
+Brenna with elbows that bend, say, and fingers. Make her as [above](#people-and-creatures), in one `.glb` with **animations of her own**: the old model's are for the old model's parts, and can't be used on yours. Everything in the file has to be your own work, too. A mod must never have the game's models or textures in it.
+
+1. **See who she is.** Open Brenna in the editor. Her model is an actor, `aidyn:actor/0x29E3`. Some actors are the body of many people, and a new model changes all of them. *Used by* on the actor's page lists them.
+2. **Put yours in her place**: with Brenna or her actor open, drop the file on the window and choose *Put it in their place*, or `hbht-cli mod bring brenna.glb aidyn:actor/0x29E3`. That's all it takes. She's your model everywhere: on the map, in conversations, cut-scenes and battles, and in anyone else's mod.
+3. **Read what it says.** It tells you what the game has her do that you've made no animation for, whether she has somewhere to hold a weapon, a bow and a shield, and whether she's a different height than she was. The Problems panel goes on showing that until it's seen to.
+4. **Watch a blow land.** When that is was guessed from how fast her hand goes. If it looks early or late, open your actor, `mymod:actor/brenna`, and set **Strike** under **In place**: the button beside it shows the swing, to drag along.
+5. **Change her portrait** as well, if you like: it's a picture of the old face. [Bring one in](#your-own-art) for the image that her **Portrait** names.
+
+- **What you change is your own actor**, `mymod:actor/brenna`: its `hands`, its `states`, its `inPlace`. The game's says only `"replacedBy": "mymod:actor/brenna"`.
+- **After a change in Blender**, do step 2 again. What you've set yourself stays, whatever the file is called now.
+- **To have the old one back**, revert the game's actor, `hbht-cli mod revert aidyn:actor/0x29E3`.
+- **One model for several**: bring the same file in for each. The town guards are three actors.
+- **To change only one of several people** who share an actor, bring the model in by itself, and give that person your actor: `{ "patch": "aidyn:entity/0x022F", "body": { "actor": "mymod:actor/anna", "height": 1.7 } }`.
+- **Fingers are bones like any other.** Close them round the weapon in the animations that hold one. Some 60 or 70 bones to a person is fine.
+
 ### Hands
 
 What someone holds goes in their right hand: a weapon in a battle, and what a scene or an errand puts there (`actor.hold`). A bow goes in the left. The game knows where the hands of its own people are, and a model of your own has them by [the names of its bones](#people-and-creatures). To say otherwise, change the `actor`, in the editor under **Hands** or in a file:
@@ -806,5 +823,5 @@ The game's music isn't recorded. It's notes, played on samples as it goes, and y
 
 ## Not ready yet
 
-- **Fonts and collision**, yours or in place of the base game's, and a model that moves in place of one of the game's, though you can give anyone [an actor of your own](#people-and-creatures). [Pictures, models, animations](#your-own-art) and [sounds and music](#sounds-and-music) are ready.
+- **Fonts and collision**, yours or in place of the base game's. [Pictures, models, animations](#your-own-art) and [sounds and music](#sounds-and-music) are ready.
 - **More of the battle**: an effect before it lands, choosing whom an enemy can target, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.

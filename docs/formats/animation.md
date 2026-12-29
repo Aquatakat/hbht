@@ -73,6 +73,10 @@ A mod can have people and creatures of its own, on an armature or put together o
 
 **How fast it goes.** The body goes as fast as the walk has it, or the feet slide. An author who has the model going forward in the walk has said how fast. That's taken off what's drawn, as the body goes instead. In a walk on the spot, the foot on the ground goes back as fast as the ground should: so the speed is the middle of how fast the lowest fortieth of the model goes back, over the ticks that have something there. Where nothing says (a ghost, a snake), it's 1.3 a second walking and 4 running for someone 1.7 tall, about what the game's own do, and in proportion. A body isn't moved in the tick a state starts again nor the two after ([actors](actors.md)), so `transform 2` goes `L / (L − 3)` as fast in a clip of `L` ticks, to have come as far as the feet by the end. A loop that ends on the pose it began with loses that tick.
 
+**When its blows land and its feet fall** are measured too. A blow lands a little (0.03 of the attack) after the hand that has the weapon goes fastest: on 69 swings and thrusts of the game's own people that's within 0.08 of what their artists set for 48, so it's a first guess, and is said as one. It goes on the actor's `inPlace` ([one in place of another](actors.md#one-in-place-of-another)). A foot comes down where each side of the model first touches the ground, and `steps` lists the shares of the walk, the run and the sneak where one does, which footsteps are heard by ([audio](../systems/audio.md#bodies-sounds)). The scene's file keeps what was measured (`asset.extras.measured`), so bringing it in again changes only what its author hasn't.
+
+**Many bones** cost little. 24 people of 64 joints in view, fingers and all (`person_hands`), take 2.6 ms of each tick of 16.7, where 24 of the game's Brennas take 1.6 and nobody 0.7, and 0.2 ms more of the GPU's time than nobody (Debug build, RX 9070 XT, Dec 2026). It's the posing that grows, a call into Godot for each bone.
+
 **Where things go on it** are the game's [locators](../systems/combat-actions.md#what-the-bodies-hold), found by name (`ModelWords.Places`): 0 what's in the right hand, 1 the bow, 2 the shield, 3 the head.
 
 - **An empty** is the author's own word: `weapon`, `bow`, `shield`, `head`, or `locator 0`, at its place and by its turn, a blade up its Z in Blender. Its size is ignored, as a rig in hundredths would hold a sword of a hundredth.
@@ -82,4 +86,4 @@ A mod can have people and creatures of its own, on an armature or put together o
 
 **Tried with real exports.** The tests' person and creature are what Blender 5.3 exported (`tests/HBHT.TestSupport/Models`, with `make.py`, which builds them): the person again on an armature a hundred times too large, turned and shrunk, and the creature with an action to each part. What Blender doesn't write (more than four bones, 16-bit joints, cubic curves) is by hand (`MovingModels.Post`).
 
-**What isn't done**: shape keys, which are left out as a still model's are; a second skin on one node; and replacing one of the game's models with one that moves, whose animations belong to the old one, so its actor is what to change.
+**What isn't done**: shape keys, which are left out as a still model's are; and a second skin on one node.
