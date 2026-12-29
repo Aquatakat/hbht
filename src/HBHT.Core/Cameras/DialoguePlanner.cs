@@ -259,7 +259,7 @@ public sealed partial class DialoguePlanner(ScriptRecord script, RecordId? playe
     /// <summary>The shot chosen last, or null before the first page.</summary>
     public DialogueShot? Current { get; private set; }
 
-    /// <summary>The tick the shot last changed.</summary>
+    /// <summary>The tick the shot last changed on the screen, so far as the planner's been told (<see cref="Keep"/>).</summary>
     private long _cutAt;
 
     private Talker _runSpeaker;
@@ -309,6 +309,12 @@ public sealed partial class DialoguePlanner(ScriptRecord script, RecordId? playe
         Current = wanted;
         return wanted;
     }
+
+    /// <summary>
+    /// The shot chosen last came out as the one that was shown already, since <paramref name="tick"/>, so there was no cut: how long a
+    /// shot has lasted (<see cref="DialogueTuning.MinShotTicks"/>) is counted from there.
+    /// </summary>
+    public void Keep(long tick) => _cutAt = tick;
 
     /// <summary>Whether the page last planned was the conversation's first.</summary>
     public bool Opening => _pageCount == 1;

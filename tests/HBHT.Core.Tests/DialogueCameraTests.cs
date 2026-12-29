@@ -334,6 +334,62 @@ public class DialogueFittingTests
         Assert.Equal(new DialogueShot(DialogueShotKind.OverShoulder, Talker.Player), director.Shown);
         Assert.Equal(1, director.Side);
     }
+
+    [Fact]
+    public void ANewShotThatComesOutAsTheOneShownKeepsItWithItsDriftAndNoCut()
+    {
+        // At touching distance no single is clean, so the single of Alaron his skill check wants falls to the over the shoulder he's in.
+        var scene = new DialogueScene(Worlds.Flat(), null, new TalkingBody(new(0, 0.5f, 0), 0.5f, new(0.15f, 1.62f, 0)),
+            new TalkingBody(new(1.05f, 0.5f, 0), 0.5f, new(0.9f, 1.62f, 0)), []);
+        var npc = Entity(0x0123);
+        var script = new ScriptRecord(Script(0x0F00), 1, ScriptMode.Conversation,
+            [Line(0, "Hello.", 1, npc), Line(1, "Hi.", 2, Ids.Alaron), Line(2, "Let me look.", 3, Ids.Alaron),
+             Node(3, ScriptNodeKind.If, "", [4, 4], null, new ScriptOp.CheckSkill(RecordIds.Skill(3))), Line(4, "Well?", null, npc)]);
+        var camera = new FollowCamera(new Vector3(0.5f, 0.5f, 5), new Vector2(0, -1));
+        var director = new DialogueCamera(new DialoguePlanner(script, Ids.Alaron));
+        DialoguePage Page(int i) => new(i, i is 1 or 2 ? Talker.Player : Talker.Npc, script.Nodes[i].Text);
+        void Show(int page, int ticks)
+        {
+            for (var i = 0; i < ticks; i++)
+                director.Step(camera, scene, Page(page), page);
+        }
+        Show(0, 120);
+        Show(1, 120);
+        var shoulder = new DialogueShot(DialogueShotKind.OverShoulder, Talker.Player);
+        Assert.Equal(shoulder, director.Shown);
+        camera.TakeCut();
+        var (from, at) = (camera.Position, director.Base);
+        Show(2, 1);
+        Assert.Equal(new DialogueShot(DialogueShotKind.Single, Talker.Player), director.Wanted);
+        Assert.Equal(shoulder, director.Shown);
+        Assert.Equal(at, director.Base);
+        Assert.False(camera.TakeCut());
+        Assert.InRange(Vector3.Distance(from, camera.Position), 0.0001f, T.DriftSpeed / 60 * 1.1f);
+        // It's been up since Alaron's line, so an answer that comes at once is still cut to, and isn't too soon for its own shot.
+        Show(2, 10);
+        Show(4, 1);
+        Assert.True(camera.TakeCut());
+        Assert.Equal(shoulder with { Subject = Talker.Npc }, director.Shown);
+    }
+
+    [Fact]
+    public void TheOriginalsFramingWantedAgainIsNoCut()
+    {
+        // Walled in on both sides, nothing fits, so every shot comes out as the original's framing.
+        var scene = Scene(With(0.3f, -0.3f));
+        var script = new ScriptRecord(Script(0x0F00), 1, ScriptMode.Conversation,
+            [Line(0, "Hello.", 1, Entity(0x0123)), Line(1, "Hi.", null, Ids.Alaron)]);
+        var camera = new FollowCamera(new Vector3(1, 0.5f, 0), new Vector2(0, -1));
+        var director = new DialogueCamera(new DialoguePlanner(script, Ids.Alaron));
+        for (var i = 0; i < 120; i++)
+            director.Step(camera, scene, new DialoguePage(0, Talker.Npc, "Hello."), 0);
+        Assert.Null(director.Base);
+        Assert.True(camera.TakeCut());
+        director.Step(camera, scene, new DialoguePage(1, Talker.Player, "Hi."), 1);
+        Assert.Equal(DialogueShotKind.OverShoulder, director.Wanted.Kind);
+        Assert.Null(director.Base);
+        Assert.False(camera.TakeCut());
+    }
 }
 
 /// <summary>The enhanced conversation camera's variety by its cosmetic seed (<see cref="DialoguePlanner"/>, the user's ask of Nov 14, 2026).</summary>
