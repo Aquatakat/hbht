@@ -186,7 +186,7 @@ public partial class Game
         _arenaView!.LightActors(arena.Lights);
         foreach (var view in _combatantViews.Values)
         {
-            view.Light(arena.Lights, arena.Chunks, party: !view.Combatant.Hostile, view.Drawn.Tint.Level, view.Drawn.Centre);
+            view.Light(arena.Lights, arena.Chunks, view.Drawn.Tint.Level, view.Drawn.Centre);
             if (_spellFx)
                 view.Tinted(arena.Sky.Colors.Sky * 0.5f, fade);
         }

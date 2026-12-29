@@ -301,17 +301,16 @@ public abstract partial class BodyView : Node3D
     }
 
     /// <summary>
-    /// Lights the body by the moon and the point lights that reach its centre this frame (<see cref="WorldLights.ForBody"/>): by
-    /// default as a body that isn't one of the party's (<c>+0x70a</c>), so no light map object reaches it; combat's party members
-    /// are the party's. <paramref name="tint"/> is its tint's level, which the moon's light is scaled by: 0 but in combat.
+    /// Lights the body by the moon and the point lights that reach its centre this frame (<see cref="WorldLights.ForBody"/>).
+    /// <paramref name="tint"/> is its tint's level, which the moon's light is scaled by: 0 but in combat.
     /// </summary>
     /// <param name="at">Where its sphere's centre is drawn; the body's own by default.</param>
-    public void Light(WorldLights lights, ChunkStreamer chunks, bool party = false, float tint = 0, System.Numerics.Vector3? at = null)
+    public void Light(WorldLights lights, ChunkStreamer chunks, float tint = 0, System.Numerics.Vector3? at = null)
     {
         if (_model is null)
             return;
         var centre = at ?? Body.Sphere.Position;
-        N64Material.SetLights(Meshes, lights.ForBody(centre, chunks.MapAt(centre), party, tint));
+        N64Material.SetLights(Meshes, lights.ForBody(centre, chunks.MapAt(centre), tint));
     }
 
     /// <summary>Whether it was last drawn at all, rather than faded out (<see cref="Fade"/>).</summary>

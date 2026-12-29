@@ -124,12 +124,9 @@ public class LightTests
         Assert.Equal(-Vector3.UnitX, scene.After(0)[0].Toward);
     }
 
-    /// <summary>
-    /// The colour is worked out once a frame, with the first reach's falloff, in place; a second in the frame takes
-    /// it as it stands, whatever its distance, and the fade scales it again each time.
-    /// </summary>
+    /// <summary>The colour moves on once a frame, and each thing it reaches takes it by its own distance and the fade once, whichever is lit first.</summary>
     [Fact]
-    public void TheFirstReachInAFrameSetsTheFalloffAndTheFadeScalesEachTime()
+    public void EachThingALightReachesIsLitByItsOwnDistance()
     {
         var lights = new WorldLights(new ScriptedRandom()) { Fade = 0.5f };
         var light = new PointLight(Vector3.Zero, 10, LightKind.Static, 0, White, White);
@@ -138,18 +135,13 @@ public class LightTests
         lights.AddNear(near, new Vector3(0, 0, 5), [(light, true)]);
         var far = new SceneLights(SceneLights.BodyMax);
         lights.AddNear(far, new Vector3(0, 0, 9), [(light, true)]);
-        // 200 × 0.5 = 100, then × 0.5 = 50; the second takes that × 0.5 = 25, not its own 200 × 0.1.
+        // 200 × 0.5 = 100, then × 0.5 = 50; the second its own 200 × 0.1 = 20, then 10.
         Assert.Equal(new Vector3(50) / 255, near.After(0)[0].Colour);
-        Assert.Equal(new Vector3(25) / 255, far.After(0)[0].Colour);
-        // The next frame works it out afresh.
-        lights.BeginFrame(1);
-        var again = new SceneLights(SceneLights.BodyMax);
-        lights.AddNear(again, new Vector3(0, 0, 9), [(light, true)]);
-        Assert.Equal(new Vector3(10) / 255, again.After(0)[0].Colour);
+        Assert.Equal(new Vector3(10) / 255, far.After(0)[0].Colour);
     }
 
     [Fact]
-    public void ABodyOfThePartyGetsTheLightsItsGridCellListsAndOthersOnlyDynamicOnes()
+    public void EveryBodyGetsTheLightsItsGridCellLists()
     {
         var near = new LightObject(1, new Vector3(2, 1, 2), 5, null, White, White, LightKind.Static, 0, false) { Cells = [0] };
         var unlisted = new LightObject(2, new Vector3(3, 1, 2), 5, null, White, White, LightKind.Static, 0, false) { Unlisted = true };
@@ -160,8 +152,10 @@ public class LightTests
         lights.Load(map);
         lights.BeginFrame(1);
         var body = new Vector3(102, 1, 0);
-        Assert.Single(lights.ForBody(body, map, party: true));
-        Assert.Empty(lights.ForBody(body, map, party: false));
+        var first = Assert.Single(lights.ForBody(body, map));
+        // Another in the same frame, nearer, is lit the more for it.
+        var nearer = Assert.Single(lights.ForBody(new Vector3(102, 1, 1.5f), map));
+        Assert.True(nearer.Colour.X > first.Colour.X);
         // An actor gets every light of its chunk, but with the sun only room for one.
         lights.BeginFrame(1);
         Assert.Single(lights.ForActor(body, map));
@@ -171,7 +165,7 @@ public class LightTests
 
         lights.Dynamic.Explosion(body, LookData.Explosion);
         lights.BeginFrame(1);
-        Assert.NotEmpty(lights.ForBody(body, map, party: false));
+        Assert.True(lights.ForBody(body, map).Count > 1);
     }
 
     // Bodies.SetLights: the moon, while it's up, comes after the sun, cyan by the body's tint level, and black at level 0 yet keeping
@@ -184,12 +178,12 @@ public class LightTests
         lights.Dynamic.Explosion(body, LookData.Explosion);
         lights.BeginFrame(1);
 
-        var black = lights.ForBody(body, null, party: false);
+        var black = lights.ForBody(body, null);
         Assert.Equal(3, black.Count);
         Assert.Equal(Vector3.Zero, black[0].Colour);
 
         lights.BeginFrame(1);
-        var tinted = lights.ForBody(body, null, party: false, tint: 1);
+        var tinted = lights.ForBody(body, null, tint: 1);
         // g = trunc(200 × the moon's height × the fade × the level).
         var g = (int)(200 * MathF.Sqrt(0.5f)) / 255f;
         Assert.Equal(new Vector3(0, g, g), tinted[0].Colour);
@@ -197,7 +191,7 @@ public class LightTests
 
         lights.Moon = null;
         lights.BeginFrame(1);
-        Assert.Equal(3, lights.ForBody(body, null, party: false).Count);
+        Assert.Equal(3, lights.ForBody(body, null).Count);
     }
 
     [Fact]
