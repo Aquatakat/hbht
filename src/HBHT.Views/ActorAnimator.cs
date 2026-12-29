@@ -397,6 +397,37 @@ public sealed class ActorAnimator : IActorMotion
         _skinned?.Update();
     }
 
+    private IReadOnlyList<GripLayer> _fingers = [];
+    private readonly Dictionary<string, Node3D?> _fingerNodes = [];
+
+    /// <summary>Has its fingers on what it holds over whatever it plays from now on (docs/formats/actors.md#grips), as its head is turned (<see cref="Look"/>), or with none as its animation has them.</summary>
+    public void Grip(IReadOnlyList<GripLayer> fingers)
+    {
+        if (_fingers.SequenceEqual(fingers))
+            return;
+        Unturn();
+        _fingers = fingers;
+        TurnHead();
+        _mirroring?.Update();
+        _skinned?.Update();
+    }
+
+    private void CloseHands()
+    {
+        foreach (var name in _fingers.SelectMany(l => l.Hand.Nodes).Distinct())
+        {
+            if (!_fingerNodes.TryGetValue(name, out var node))
+                _fingerNodes[name] = node = FindNode(_instance, n => n is Node3D && n.Name == name) as Node3D;
+            if (node is null)
+                continue;
+            var was = node.Transform;
+            if (Mathf.Abs(was.Basis.Determinant()) < 1e-12f)
+                continue;
+            _turned.Add((node, was));
+            node.Transform = new Transform3D(new Basis(GripLayer.Turn(_fingers, name, was.Basis.GetRotationQuaternion().ToNumerics()).ToGodot()) * Basis.FromScale(was.Basis.Scale), was.Origin);
+        }
+    }
+
     private void Unturn()
     {
         foreach (var (node, was) in _turned)
@@ -406,6 +437,7 @@ public sealed class ActorAnimator : IActorMotion
 
     private void TurnHead()
     {
+        CloseHands();
         if (_gaze is not { } to || _head?.Move(_shown.State, _shown.Clock, to) is not { } move)
             return;
         _headNodes ??= [.. _head.Head.Nodes.Select(name => FindNode(_instance, n => n is Node3D && n.Name == name)).OfType<Node3D>()];

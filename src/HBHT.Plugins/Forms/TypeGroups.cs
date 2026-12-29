@@ -14,7 +14,7 @@ public static class TypeGroups
         ("People and things", [RecordTypes.Entity, RecordTypes.Item, RecordTypes.Shop, RecordTypes.Loot, RecordTypes.ContainerKind, RecordTypes.Recipe]),
         ("World", [RecordTypes.MapSet, RecordTypes.Chunk, RecordTypes.MapObject, RecordTypes.Fill, RecordTypes.Wanderers, RecordTypes.Terrain, RecordTypes.WorldMap, RecordTypes.Weather, RecordTypes.Sky, RecordTypes.Footsteps, RecordTypes.Camping, RecordTypes.Calendar]),
         ("Cinematics", [RecordTypes.Cinematic, RecordTypes.Shot, RecordTypes.CameraMove, RecordTypes.Credits, RecordTypes.Title]),
-        ("Models and pictures", [RecordTypes.Scene, RecordTypes.Actor, RecordTypes.Animation, RecordTypes.Request, RecordTypes.Image, RecordTypes.Texture, RecordTypes.Emitters, RecordTypes.Collision, RecordTypes.Font]),
+        ("Models and pictures", [RecordTypes.Scene, RecordTypes.Actor, RecordTypes.Animation, RecordTypes.Request, RecordTypes.Grip, RecordTypes.Image, RecordTypes.Texture, RecordTypes.Emitters, RecordTypes.Collision, RecordTypes.Font]),
         ("Sound", [RecordTypes.Sequence, RecordTypes.Sample, RecordTypes.Sounds]),
         ("Magic and skills", [RecordTypes.Spell, RecordTypes.School, RecordTypes.Element, RecordTypes.Aspect, RecordTypes.Magic, RecordTypes.Skill, RecordTypes.WeaponSkill, RecordTypes.Stat, RecordTypes.Progression]),
     ];

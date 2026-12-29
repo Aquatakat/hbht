@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Assets;
 
@@ -9,7 +10,7 @@ namespace HBHT.Plugins.Assets;
 public static partial class ModelWords
 {
     /// <summary>The numbers of the game's requests that a model is made for (docs/formats/actors.md).</summary>
-    internal const int Idle = 0, Walk = 2, Run = 3, Talk = 4, Cast = 5, Gesture = 6, Hit = 7, Dodge = 8, Die = 9, Helped = 10, Open = 11, FirstAttack = 12, LastAttack = 18, Use = 19, Sneak = 25;
+    internal const int Idle = 0, Walk = 2, Run = 3, Talk = 4, Cast = 5, Gesture = 6, Hit = 7, Dodge = 8, Die = 9, Helped = 10, Open = 11, FirstAttack = 12, Thrust = 13, Throw = 15, LastAttack = 18, Use = 19, Sneak = 25;
 
     /// <summary>In place of a number: an attack with no weapon said, which does for every one that has none of its own.</summary>
     internal const int AnyAttack = -1;
@@ -66,6 +67,39 @@ public static partial class ModelWords
         }
         return null;
     }
+
+    // What an artist may call each of the engine's grips.
+    private static readonly (RecordId Grip, string[] Words)[] GripWords =
+    [
+        (Grips.Hilt, ["hilt", "sword", "axe", "mace", "club"]), (Grips.Haft, ["haft", "staff", "pole", "spear", "shaft"]), (Grips.Dagger, ["dagger", "knife"]), (Grips.Bow, ["bow"]), (Grips.Shield, ["shield"]),
+        (Grips.Handle, ["handle", "bucket", "lantern", "carry"]),
+    ];
+
+    /// <summary>Whether an animation is of how the fingers hold something, rather than of something that's done, by its name: <c>Grip Hilt</c>, or just what a grip of a mod's is called.</summary>
+    /// <param name="labels">The grips that mods have, by what they're called.</param>
+    /// <param name="grip">Which, or null where the rest of its name says none that there is.</param>
+    internal static bool IsGrip(string name, IReadOnlyList<(RecordId Grip, string Label)> labels, out RecordId? grip)
+    {
+        var words = Plain(name);
+        grip = null;
+        foreach (var (id, label) in labels)
+        {
+            if (words.Count > 0 && words.SequenceEqual(Plain(label)))
+                grip = id;
+        }
+        if (grip is not null || !Of(name).Any(w => w is "grip" or "grips"))
+            return grip is not null;
+        grip = words.Count == 0 || words.Any(w => w is "closed" or "close" or "fist") ? Grips.Closed : GripWords.Where(g => words.Any(g.Words.Contains)).Select(g => (RecordId?)g.Grip).FirstOrDefault();
+        return true;
+
+        // One made for each hand apart says which.
+        static List<string> Plain(string name) => [.. Of(name).Where(w => !Empty.Contains(w) && w is not ("grip" or "grips" or "l" or "r" or "left" or "right" or "hand" or "of" or "the" or "a"))];
+    }
+
+    // What a finger is called, and what of the palm bends with them.
+    private static readonly HashSet<string> Fingers = ["thumb", "index", "middle", "ring", "pinky", "pinkie", "little", "finger", "fingers", "digit", "claw", "metacarpal", "carpal", "palm"];
+
+    internal static bool IsFinger(string name) => Of(name).Any(Fingers.Contains);
 
     /// <summary>What a request's clip is called.</summary>
     internal static string KeyOf(int number) => Animations.FirstOrDefault(a => a.Request == number).Key ?? $"request_{number}";

@@ -150,6 +150,9 @@ public static class RecordTypes
     /// <summary>An animation request a body asks its actor for, keyed by the original's decimal number (docs/formats/actors.md).</summary>
     public const string Request = "request";
 
+    /// <summary>A way of holding something that a mod adds to the engine's few (<see cref="Records.Grips"/>), which have IDs in its own namespace, <c>hbht:grip/hilt</c>, and no records. The base game's plugin has none.</summary>
+    public const string Grip = "grip";
+
     /// <summary>How characters level and train. There's one, <c>aidyn:progression/0</c>.</summary>
     public const string Progression = "progression";
 
@@ -297,6 +300,7 @@ public static class RecordTypes
         new(Element, typeof(ElementRecord), KeyKind.Decimal),
         new(Aspect, typeof(AspectRecord), KeyKind.Decimal),
         new(Request, typeof(RequestRecord), KeyKind.Decimal),
+        new(Grip, typeof(GripRecord), KeyKind.Decimal),
         new(ContainerKind, typeof(ContainerKindRecord), KeyKind.Decimal),
         new(Fill, null, KeyKind.Decimal),
         new(Ai, typeof(AiRecord), KeyKind.Decimal),

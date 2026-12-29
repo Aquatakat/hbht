@@ -65,6 +65,9 @@ namespace HBHT.Plugins.Records;
 /// <param name="Hangs">
 /// Its model hangs upright from the hand that holds it, by its origin, and sways a little, as a bucket or a lantern does. Without, it's fixed to the hand and turns with it, as a sword is.
 /// </param>
+/// <param name="Grip">
+/// How a hand is closed on it, for a model that has fingers (docs/formats/actors.md#grips). Without, that goes by what it is: a shield, a bow, something that hangs, and for another weapon how long its model is and where it's held.
+/// </param>
 public sealed record ItemRecord(
     RecordId Id,
     string Name,
@@ -91,7 +94,8 @@ public sealed record ItemRecord(
     bool Refused = false,
     [property: RefersTo(RecordTypes.Item)] RecordId? Becomes = null,
     bool KeptAfterBattle = false,
-    bool Hangs = false)
+    bool Hangs = false,
+    [property: RefersTo(RecordTypes.Grip)] RecordId? Grip = null)
 {
     /// <summary>The least base value of <paramref name="stat"/> it needs, 0 for none.</summary>
     public int Requires(RecordId stat) => Requirements?.GetValueOrDefault(stat) ?? 0;

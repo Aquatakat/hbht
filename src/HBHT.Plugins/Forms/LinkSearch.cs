@@ -24,6 +24,8 @@ public static class RecordNames
             return id.Key;
         if (Who.Is(id))
             return Who.NameOf(id);
+        if (Grips.Is(id))
+            return Grips.NameOf(id);
         if (RecordTypes.ClassOf(id.Type) is null)
             return null;
         foreach (var field in CalledBy)
@@ -61,6 +63,7 @@ public static class RecordNames
         // One of the game's is in its scene's file, with none of its own.
         RecordTypes.Animation when id.Namespace == RecordId.BaseNamespace => true,
         RecordTypes.Who => true,
+        RecordTypes.Grip when Grips.Is(id) => true,
         _ => catalog.Find(id) is not null,
     };
 
@@ -133,6 +136,11 @@ public sealed class LinkSearch
         {
             foreach (var who in Who.All)
                 Add(new LinkChoice(who, Who.NameOf(who), $"{Who.Means(who)} · {who}"));
+        }
+        if (types.Contains(RecordTypes.Grip))
+        {
+            foreach (var grip in Grips.All)
+                Add(new LinkChoice(grip, Grips.NameOf(grip), $"{Grips.Means(grip)} · {grip}"));
         }
         // A mod's own sounds come before the game's hundreds, which have only numbers.
         var entries = catalog.Entries.Where(e => types.Contains(e.Id.Type));

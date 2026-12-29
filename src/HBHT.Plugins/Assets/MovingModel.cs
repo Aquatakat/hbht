@@ -17,6 +17,11 @@ namespace HBHT.Plugins.Assets;
 /// <param name="Steps">For a walk or a run, where in it a foot comes down, as shares of its length, or null where that can't be told.</param>
 public sealed record ModelClip(string? Name, string Key, IReadOnlyList<RecordId> For, byte[] Clip, bool Repeats, float? Lands = null, IReadOnlyList<float>? Steps = null);
 
+/// <summary>A pose of a moving model's fingers on what it holds one way (<see cref="ActorGrip"/>).</summary>
+/// <param name="Name">What its author called it, or both of those that pose a hand each.</param>
+/// <param name="Key">What it's called after the model's name: <c>grip_hilt</c>.</param>
+public sealed record ModelGrip(string Name, string Key, RecordId Grip, byte[] Clip);
+
 /// <summary>A model that moves, taken from an artist's file.</summary>
 /// <param name="Scene">Its file, as a mod keeps it.</param>
 /// <param name="Clips">Its animations, its standing first.</param>
@@ -24,7 +29,11 @@ public sealed record ModelClip(string? Name, string Key, IReadOnlyList<RecordId>
 /// <param name="Says">What was made of it, a sentence each, to be told once.</param>
 /// <param name="Notes">What of it isn't as its author may mean, which the file keeps to say again.</param>
 /// <param name="Measured">What was found by measuring it, as an actor's record says it (<see cref="Editing.ActorMaking.Measured"/>), which the file keeps too (<see cref="MovingModel.MeasuredIn"/>).</param>
-public sealed record ReadModel(byte[] Scene, IReadOnlyList<ModelClip> Clips, float Height, float Width, IReadOnlyList<string> Says, IReadOnlyList<string> Notes, JsonObject Measured);
+public sealed record ReadModel(byte[] Scene, IReadOnlyList<ModelClip> Clips, float Height, float Width, IReadOnlyList<string> Says, IReadOnlyList<string> Notes, JsonObject Measured)
+{
+    /// <summary>Its fingers' poses, none for one without.</summary>
+    public IReadOnlyList<ModelGrip> Grips { get; init; } = [];
+}
 
 /// <summary>
 /// Makes an artist's glTF of someone who moves, skinned to an armature or put together of parts, into what the importer writes of one of the game's: a scene of numbered transforms, and an animation of each that it has
@@ -71,10 +80,11 @@ public static class MovingModel
     /// <param name="file">A binary glTF with everything inside it (<see cref="OrdinaryModel.Pack"/>).</param>
     /// <param name="scene">What it's to be called.</param>
     /// <param name="labels">What every request is called, a mod's among them, for an animation that's named for one.</param>
-    public static ReadModel Read(byte[] file, RecordId scene, IReadOnlyList<(RecordId Request, string Label)> labels) => OrdinaryModel.Guarded(() =>
+    /// <param name="grips">What mods' own ways of holding things are called, for a pose of the fingers that's named for one.</param>
+    public static ReadModel Read(byte[] file, RecordId scene, IReadOnlyList<(RecordId Request, string Label)> labels, IReadOnlyList<(RecordId Grip, string Label)>? grips = null) => OrdinaryModel.Guarded(() =>
     {
         var (root, bin) = OrdinaryModel.Open(file);
-        return new Making(root, bin, scene, labels).Made();
+        return new Making(root, bin, scene, labels) { GripLabels = grips ?? [] }.Made();
     });
 
     private const string MeasuredKey = "measured";
@@ -130,8 +140,8 @@ public static class MovingModel
         private readonly Dictionary<int, int> _copied = [];
         private readonly List<Skinned> _skins = [];
         private readonly List<Bound> _vertices = [];
-        // The nodes that are kept, by the number of the transform each is, in the order they're put in.
-        private readonly Dictionary<int, int> _numberOf = [];
+        // The nodes that are kept, by the number of the transform each is, in the order they're put in, and the other way.
+        private readonly Dictionary<int, int> _numberOf = [], _nodeOf = [];
 
         public Making(JsonObject root, byte[] bin, RecordId scene, IReadOnlyList<(RecordId, string)> labels)
         {
@@ -347,6 +357,7 @@ public static class MovingModel
                 if (!kept.Contains(node))
                     return;
                 _numberOf[node] = SceneJoints.Root + 1 + _numberOf.Count;
+                _nodeOf[_numberOf[node]] = node;
                 foreach (var child in _motion.Nodes[node]!["children"] as JsonArray ?? [])
                     Number(OrdinaryModel.Whole(child)!.Value);
             }
@@ -410,6 +421,11 @@ public static class MovingModel
             foreach (var none in all.Where(a => a.Moves.Count == 0))
                 _notes.Add($"Its animation {none.Name} moves nothing that's drawn, so it's left out.");
             all.RemoveAll(a => a.Moves.Count == 0);
+            foreach (var pose in all.Where(a => ModelWords.IsGrip(a.Name, GripLabels, out _)).ToList())
+            {
+                all.Remove(pose);
+                _posed.Add((pose.Name, pose.Animation));
+            }
             var acts = new List<Act>();
             var known = all.Select(a => (a.Name, a.Animation, a.Moves, For: ModelWords.For(a.Name, _labels))).ToList();
             foreach (var group in known.Where(k => k.For is not null).GroupBy(k => (k.For!.Value.Number, k.For.Value.Request)))
@@ -448,6 +464,67 @@ public static class MovingModel
             })];
 
             Act Other(string name, JsonObject animation) => new(name, [animation], int.MaxValue, null, Editing.ModSession.IdFor(name) is { Length: > 0 } key ? key : "other");
+        }
+
+        public required IReadOnlyList<(RecordId Grip, string Label)> GripLabels { get; init; }
+
+        // The animations that are of how its fingers hold things.
+        private readonly List<(string Name, JsonObject Animation)> _posed = [];
+
+        /// <summary>The poses of its fingers: of each grip, a hand's from the plainest named of those that move it, as one may be made for each hand.</summary>
+        private List<ModelGrip> MadeGrips(SceneJoints joints)
+        {
+            const float Moved = 0.9998f;
+            var fingers = SceneFingers.Of(joints);
+            var made = new List<ModelGrip>();
+            var none = new List<string>();
+            foreach (var those in _posed.OrderBy(p => p.Name.Length).ThenBy(p => p.Name, StringComparer.Ordinal).GroupBy(p => ModelWords.IsGrip(p.Name, GripLabels, out var grip) ? grip : null))
+            {
+                if (those.Key is not { } grip)
+                {
+                    _notes.AddRange(those.Select(p => $"{p.Name} is for no way of holding things that there is, so it's left out. Those there are: {string.Join(", ", Grips.All.Select(g => g.Key).Concat(GripLabels.Select(l => l.Label)))}."));
+                    continue;
+                }
+                var tracks = new Dictionary<int, ClipTrack>();
+                var (names, hands) = (new List<string>(), new List<HandFingers>());
+                foreach (var (name, animation) in those)
+                {
+                    _motion.Play([animation]);
+                    var last = _motion.Channels.Values.SelectMany(c => c.Values).Max(c => c.Times[^1]);
+                    foreach (var hand in (fingers?.Hands ?? []).Except(hands).ToList())
+                    {
+                        var turns = hand.Joints.Select(j => (Joint: j, Turn: Quaternion.Normalize(_motion.At(_nodeOf[j.Transform], last).Rotation))).ToList();
+                        if (turns.All(t => MathF.Abs(Quaternion.Dot(t.Turn, Quaternion.Normalize(t.Joint.Rotation))) > Moved))
+                            continue;
+                        hands.Add(hand);
+                        if (!names.Contains(name))
+                            names.Add(name);
+                        foreach (var (joint, turn) in turns)
+                            tracks[joint.Transform] = new ClipTrack(joint, [joint.Place], [turn], [joint.Scale]);
+                    }
+                }
+                if (hands.Count == 0)
+                {
+                    none.AddRange(those.Select(p => p.Name));
+                    continue;
+                }
+                var named = string.Join(" and ", names);
+                // A bow and a shield are the left hand's, and the engine's others the right's.
+                var isLefts = grip == Grips.Bow || grip == Grips.Shield;
+                if (Grips.Is(grip) && hands.All(h => h.IsRight == isLefts))
+                    _notes.Add($"{named} moves only the {(isLefts ? "right" : "left")} hand's fingers, and {(grip == Grips.Bow ? "a bow" : grip == Grips.Shield ? "a shield" : "what's held so")} is in the {(isLefts ? "left" : "right")}. In Blender, Copy Pose and Paste Pose Flipped take it to the other hand.");
+                var label = Grips.Is(grip) ? grip.Key : Editing.ModSession.IdFor(GripLabels.First(l => l.Grip == grip).Label);
+                made.Add(new ModelGrip(named, $"grip_{label}", grip, ModClip.Write(_scene, joints, named, 1, tracks)));
+            }
+            _motion.Play([]);
+            if (none.Count > 0)
+            {
+                _notes.Add(fingers is null ? $"{string.Join(" and ", none)} can't be used, as it has no fingers that can be told: they're the bones under a bone called hand.R or hand.L."
+                    : $"{string.Join(" and ", none)} {(none.Count == 1 ? "moves" : "move")} no finger of either hand, so {(none.Count == 1 ? "it's" : "they're")} left out. A finger is a bone under hand.R or hand.L.");
+            }
+            if (fingers is not null)
+                _says.Add(made.Count > 0 ? $"Its fingers have a pose for {string.Join(", ", made.Select(m => m.Name))}." : "It has fingers, and no pose of them for holding things (an animation called Grip Hilt, say), so they're simply closed on what it's given, but where its animations have that hand closed already.");
+            return made;
         }
 
         /// <summary>How an act has each kept node at each tick, in what it's under.</summary>
@@ -660,12 +737,13 @@ public static class MovingModel
             clips = Shared(clips);
             foreach (var clip in clips.Where(c => c.For.Count == 0))
                 _says.Add($"{clip.Name} isn't named for anything the game asks for, so nothing plays it yet.");
+            var grips = MadeGrips(joints);
             var measured = Editing.ActorMaking.Measured(clips, _height);
             var extras = new JsonObject { [MeasuredKey] = measured.DeepClone() };
             if (_notes.Count > 0)
                 extras["notes"] = new JsonArray([.. _notes.Distinct().Select(n => (JsonNode)n)]);
             _glb.Root["asset"]!["extras"] = extras;
-            return new ReadModel(_glb.Bytes(), clips, _height, MathF.Max(MathF.Min(most.X - least.X, most.Z - least.Z), 0.1f), [.. _says.Distinct()], [.. _notes.Distinct()], measured);
+            return new ReadModel(_glb.Bytes(), clips, _height, MathF.Max(MathF.Min(most.X - least.X, most.Z - least.Z), 0.1f), [.. _says.Distinct()], [.. _notes.Distinct()], measured) { Grips = grips };
 
             byte[] Clip(string name, int length, Dictionary<int, GltfPose[]> poses, float speed, Vector3 drift)
             {

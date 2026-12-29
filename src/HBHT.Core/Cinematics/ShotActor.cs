@@ -195,6 +195,24 @@ public sealed partial class ShotActor
         return _motion?.LocatorAt(locator, pose.State, pose.Clock, Rig, GazeAt(tick)) is { } local ? local * Placed(pose) : null;
     }
 
+    // ---- Its hands ---------------------------------------------------------------------------------------------------
+
+    private ActorGrips? _grips;
+    private bool _isGripped;
+
+    /// <summary>How their fingers are on a tick on what they hold (docs/formats/actors.md#grips), or null for as what they're doing has them.</summary>
+    public IReadOnlyList<GripLayer>? FingersAt(int tick)
+    {
+        if (!_isGripped)
+            (_grips, _isGripped) = (Look is { } look && _assets.TryGet<ActorRecord>(look.Actor) is { } actor ? ActorGrips.For(_assets, actor) : null, true);
+        if (_grips is not { } grips || Member.Holds is not { Count: > 0 })
+            return null;
+        var layers = new List<GripLayer>();
+        foreach (var hand in grips.Hands)
+            GripLayer.Add(layers, hand, ago => At(tick - ago).Held is { } model && grips.InHand(model) is { } pose && pose.Hand == hand ? pose : null);
+        return layers.Count == 0 ? null : layers;
+    }
+
     // ---- Looking -----------------------------------------------------------------------------------------------------
 
     private HeadRig? _rig;

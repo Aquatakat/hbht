@@ -95,6 +95,10 @@ public sealed class ModClip
     /// <summary>Its tracks by the numbers of a scene that it fits, which for a model of a mod's own may be others since it was made.</summary>
     private IEnumerable<(SceneJoint Joint, ClipTrack Track)> On(SceneJoints joints) => Tracks.Values.Select(t => (Joint: In(joints, t.Rest)!, Track: t)).OrderBy(t => t.Joint.Transform);
 
+    /// <summary>How each joint it moves is turned at one of its samples, in what it's under, by the numbers of a scene, but for those that the scene hasn't got.</summary>
+    internal IEnumerable<(int Transform, Quaternion Turn)> TurnsAt(SceneJoints joints, int sample) =>
+        Tracks.Values.Select(t => (Joint: In(joints, t.Rest), Turn: ClipTrack.At(t.Rotations, sample))).Where(t => t.Joint is not null).Select(t => (t.Joint!.Transform, t.Turn));
+
     // ---- The file --------------------------------------------------------------------------------------------------------
 
     /// <summary>A clip's file.</summary>

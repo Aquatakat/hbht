@@ -30,6 +30,7 @@ namespace HBHT.Plugins.Records;
 /// game's own have.
 /// </param>
 /// <param name="Look">Which parts of the model turn as it looks at something, and how far. With none, its head is found, and how far it can turn is worked out.</param>
+/// <param name="Grips">The poses of its fingers as it holds things, one for each way of holding that it has one for (docs/formats/actors.md#grips). For a way that isn't here the nearest that is does.</param>
 public sealed record ActorRecord(RecordId Id, [property: RefersTo(RecordTypes.Scene)] RecordId Scene, [property: KeepZero] int RootTransform, [property: KeepZero, KeyOf("states")] int InitialState,
     [property: KeyedList(nameof(ActorState.Index), Positional = true)] IReadOnlyList<ActorState> States,
     ActorHead? Head = null,
@@ -37,7 +38,8 @@ public sealed record ActorRecord(RecordId Id, [property: RefersTo(RecordTypes.Sc
     [property: RefersTo(RecordTypes.Actor)] RecordId? ReplacedBy = null,
     ActorInPlace? InPlace = null,
     [property: RefersTo(RecordTypes.Request)] IReadOnlyDictionary<RecordId, IReadOnlyList<float>>? Steps = null,
-    ActorLooking? Look = null)
+    ActorLooking? Look = null,
+    [property: KeyedList(nameof(ActorGrip.Grip))] IReadOnlyList<ActorGrip>? Grips = null)
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ActorRecord, ActorState?[]> _byPosition = new();
 
@@ -97,6 +99,11 @@ public sealed record ActorHands(ActorHand? Right = null, ActorHand? Left = null)
 /// <param name="Offset">How far to move what's held from the middle of the hand: to its side, up it and to its front, as it lies in the hand.</param>
 /// <param name="Turn">How to turn what's held, in degrees about its side, its up and its front.</param>
 public sealed record ActorHand(string? Joint = null, System.Numerics.Vector3? Offset = null, System.Numerics.Vector3? Turn = null);
+
+/// <summary>How an actor's fingers close on what's held one way.</summary>
+/// <param name="Grip">The way of holding: one of the engine's, <c>hbht:grip/hilt</c>, or a mod's.</param>
+/// <param name="Animation">The pose, of which the fingers alone are gone by, as they are at its end. One that moves only one hand's is for that hand.</param>
+public sealed record ActorGrip([property: RefersTo(RecordTypes.Grip), JsonPropertyOrder(-1)] RecordId Grip, [property: RefersTo(RecordTypes.Animation)] RecordId Animation);
 
 /// <summary>What of an entity's body goes by the model, for an actor that's in place of another (<see cref="ActorRecord.ReplacedBy"/>): the entity's own are the old model's.</summary>
 /// <param name="Height">How tall the model is at a scale of 1, in place of <see cref="EntityBody.Height"/>. Left out, it's the entity's.</param>

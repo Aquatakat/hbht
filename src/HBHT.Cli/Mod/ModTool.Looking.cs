@@ -260,6 +260,11 @@ internal sealed partial class ModTool
             _out.WriteLine($"{id} is a place in the party, which a script names someone by, and no record. {Who.Means(id)}");
             return;
         }
+        if (Grips.Is(id))
+        {
+            _out.WriteLine($"{id} is a way of holding something that the game has itself, and no record. {Grips.Means(id)}");
+            return;
+        }
         if (RecordTypes.ClassOf(id.Type) is null && id.Type != RecordTypes.MapObject)
         {
             _out.WriteLine($"{id} is an asset, a file and not a record: {string.Join(", ", Catalog.Find(id)?.Assets.Select(a => a.Path) ?? [])}. {Catalog.Find(id)?.Summary}");

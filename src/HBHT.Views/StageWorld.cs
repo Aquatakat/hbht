@@ -103,6 +103,8 @@ public partial class StageWorld : Node3D
             }
             if (_isOutside)
                 _cast.Unhide(i);
+            var who = i;
+            _actors[i].HeldAgo = ago => film.Frames[Math.Max(0, at - ago)].Bodies is var then && who < then.Length ? then[who].Held : null;
             _actors[i].Sync();
         }
     }

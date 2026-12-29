@@ -378,7 +378,7 @@ public static class BringIn
         ReadModel model;
         try
         {
-            model = MovingModel.Read(Packed(path, Whole(path)!), id, [.. session.Plugins.All<RequestRecord>(RecordTypes.Request).Select(r => (r.Id, r.Label))]);
+            model = MovingModel.Read(Packed(path, Whole(path)!), id, [.. session.Plugins.All<RequestRecord>(RecordTypes.Request).Select(r => (r.Id, r.Label))], [.. session.Plugins.All<GripRecord>(RecordTypes.Grip).Select(g => (g.Id, g.Label))]);
         }
         catch (InvalidDataException e)
         {
@@ -389,22 +389,26 @@ public static class BringIn
 
         // Those of its that came with it before and aren't in it now go, and any other animation in the way stays, under its name.
         var had = session.Plugins.LastAssetIds.Where(a => a.Type == RecordTypes.Animation && a.Namespace == mod.Id && ModClip.For(session.Plugins, a) is { } clip && clip.Scene == id).ToHashSet();
-        RecordId AnimationOf(ModelClip clip)
+        RecordId AnimationOf(ModelClip clip) => AnimationCalled(clip.Key);
+
+        RecordId AnimationCalled(string key)
         {
             for (var n = 1; ; n++)
             {
-                var animation = RecordId.Parse($"{mod.Id}:{RecordTypes.Animation}/{id.Key.Replace('/', '_')}_{clip.Key}{(n == 1 ? "" : $"_{n}")}");
+                var animation = RecordId.Parse($"{mod.Id}:{RecordTypes.Animation}/{id.Key.Replace('/', '_')}_{key}{(n == 1 ? "" : $"_{n}")}");
                 if (had.Contains(animation) || mod.Asset(animation) is null)
                     return animation;
             }
         }
-        var clips = model.Clips.Select(c => (Id: AnimationOf(c), c.Clip)).ToList();
+        var grips = model.Grips.Select(g => (Id: AnimationCalled(g.Key), g.Grip, g.Clip)).ToList();
+        var clips = model.Clips.Select(c => (Id: AnimationOf(c), c.Clip)).Concat(grips.Select(g => (g.Id, g.Clip))).ToList();
         var gone = had.Except(clips.Select(c => c.Id)).ToList();
         var actor = ActorOf(id);
         var record = ActorMaking.Make(actor, id, model.Clips, AnimationOf);
         var was = mod.GetJson(actor);
         if (was is not null)
             record = (string?)was["scene"] == id.ToString() ? ActorMaking.Merge(was, record, gone.Select(g => g.ToString()).ToHashSet()) : throw new ModEditException($"There's already a {actor}, of another model. Call the file something else.");
+        ActorMaking.PutGrips(record, [.. grips.Select(g => (g.Grip, g.Id))], gone.Select(g => g.ToString()).ToHashSet());
         ActorMaking.Put(record, model.Measured, mod.Asset(id) is { } old ? MovingModel.MeasuredIn(old) : null, isInPlace);
 
         var says = new List<string> { $"{(was is null ? "Made" : "Updated")} {actor} of it, which plays {string.Join(", ", model.Clips.Where(c => c.Name is not null).Select(c => c.Name))}{(model.Clips.All(c => c.Name is null) ? "nothing of its own" : "")}." };

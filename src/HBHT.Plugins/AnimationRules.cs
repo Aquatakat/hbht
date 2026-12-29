@@ -8,7 +8,8 @@ internal static class AnimationRules
 {
     public static IEnumerable<(string Path, string Message)> Problems(object? record, PluginSet set) => record switch
     {
-        ActorRecord actor => actor.States.SelectMany(s => Misfit($"states[{PositionalLists.NameOf(s) ?? s.Index.ToString(System.Globalization.CultureInfo.InvariantCulture)}].animation", actor.Scene, s.Animation, set)),
+        ActorRecord actor => actor.States.SelectMany(s => Misfit($"states[{PositionalLists.NameOf(s) ?? s.Index.ToString(System.Globalization.CultureInfo.InvariantCulture)}].animation", actor.Scene, s.Animation, set))
+            .Concat((actor.Grips ?? []).SelectMany(g => Misfit($"grips[{g.Grip}].animation", actor.Scene, g.Animation, set))),
         CinematicRecord cinematic => cinematic.Shots.SelectMany((s, i) => s is { Scene: { } scene, Animation: { } animation } ? Misfit($"shots[{i}].animation", scene, animation, set) : []),
         ShotRecord shot => shot.Cast.Where(m => m.Model is { Type: RecordTypes.Scene })
             .SelectMany(m => (m.Cues ?? []).Where(c => c.Animation is not null).SelectMany(c => Misfit($"cast[{m.Key}].cues[{c.Tick.ToString(System.Globalization.CultureInfo.InvariantCulture)}].animation", m.Model!.Value, c.Animation!.Value, set))),

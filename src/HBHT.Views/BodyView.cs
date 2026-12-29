@@ -351,6 +351,7 @@ public abstract partial class BodyView : Node3D
     /// </summary>
     protected void Hold(IReadOnlyList<HeldModel?> held)
     {
+        Grip(held);
         for (var slot = 0; slot < _held.Length; slot++)
         {
             var want = slot < held.Count ? held[slot] : null;
@@ -381,6 +382,45 @@ public abstract partial class BodyView : Node3D
                 hung.Node.GlobalTransform = new Transform3D(new Basis(HoldsStill ? Quaternion.Identity : sway.Step(at.ToNumerics()).ToGodot()) * _turn!.GlobalBasis * Basis.FromScale(Vector3.One * size.Scale), at);
             }
         }
+    }
+
+    private ActorGrips? _grips;
+    private bool _isGripped;
+
+    /// <summary>How each hand has been on what it held, now and up to <see cref="GripLayer.Ticks"/> calls ago.</summary>
+    private readonly Dictionary<HandFingers, HandPose?[]> _gripped = [];
+
+    /// <summary>
+    /// What it had in its right hand so many ticks ago, for a view that may be put at any tick, whose fingers are then as they'd be had it come there (docs/formats/actors.md#grips). With none they go by what it held at each call.
+    /// </summary>
+    internal Func<int, HBHT.Plugins.RecordId?>? HeldAgo { get; set; }
+
+    /// <summary>Closes the fingers of a model that has them on what it holds, and lets them go.</summary>
+    private void Grip(IReadOnlyList<HeldModel?> held)
+    {
+        if (_model?.Animator is not { } animator)
+            return;
+        if (!_isGripped)
+            (_grips, _isGripped) = (_actor is { } actor ? ActorGrips.For(_plugins!, actor) : null, true);
+        if (_grips is not { } grips)
+            return;
+        var layers = new List<GripLayer>();
+        foreach (var hand in grips.Hands)
+        {
+            if (HeldAgo is { } then)
+            {
+                GripLayer.Add(layers, hand, ago => then(ago) is { } model && grips.InHand(model) is { } pose && pose.Hand == hand ? pose : null);
+                continue;
+            }
+            var now = held.Select(h => h is { } model ? grips.On(model.Scene, model.Locator, model.Place) : null).FirstOrDefault(p => p?.Hand == hand);
+            // What it's first seen with it has had all along.
+            if (!_gripped.TryGetValue(hand, out var past))
+                Array.Fill(_gripped[hand] = past = new HandPose?[GripLayer.Ticks + 1], now);
+            Array.Copy(past, 0, past, 1, GripLayer.Ticks);
+            past[0] = now;
+            GripLayer.Add(layers, hand, ago => past[ago]);
+        }
+        animator.Grip(layers);
     }
 
     /// <summary>

@@ -361,6 +361,9 @@ public sealed partial class PluginSet
         private bool Has(RecordId id)
         {
             SetReads.Now?.Named.Add(id);
+            // One of the engine's own that parses is one of the few there are.
+            if (id.Namespace == RecordId.EngineNamespace)
+                return true;
             if (RecordTypes.ClassOf(id.Type) is not null)
                 return set.HasRecord(id);
             if (id.Type == RecordTypes.MapObject)
@@ -382,8 +385,7 @@ public sealed partial class PluginSet
                 }
                 return indexes?.Contains(ChunkRecord.KeyOf(id)) == true;
             }
-            // A place in the party that parses is one of the few there are.
-            if (id.Type == RecordTypes.Who || id.Type == RecordTypes.Animation && id.Namespace == RecordId.BaseNamespace)
+            if (id.Type == RecordTypes.Animation && id.Namespace == RecordId.BaseNamespace)
                 return true;
             return set.HasAsset(id);
         }

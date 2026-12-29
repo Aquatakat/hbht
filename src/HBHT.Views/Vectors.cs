@@ -14,5 +14,7 @@ public static class Vectors
 
     public static Godot.Vector2 ToGodot(this System.Numerics.Vector2 v) => new(v.X, v.Y);
 
+    public static System.Numerics.Quaternion ToNumerics(this Godot.Quaternion q) => new(q.X, q.Y, q.Z, q.W);
+
     public static System.Numerics.Vector2 ToNumerics(this Godot.Vector2 v) => new(v.X, v.Y);
 }

@@ -196,7 +196,7 @@ def person_shapes():
     return body, head
 
 
-def person(name, holder=None, hands=False, **export):
+def person(name, holder=None, hands=False, grips=False, **export):
     """The person, with the armature standing as holder has it: its bones and its mesh made the other way, as a rig brought from another program is."""
     fresh()
     weave = cloth("weave", (0.55, 0.12, 0.1), (0.42, 0.08, 0.07))
@@ -239,14 +239,18 @@ def person(name, holder=None, hands=False, **export):
     grip.parent, grip.parent_type, grip.parent_bone = rig, "BONE", "hand.R"
     bpy.context.view_layer.update()
     grip.matrix_world = Matrix.Translation((-0.565, -0.03, 0.96)) @ Quaternion((1, 0, 0), math.radians(75)).to_matrix().to_4x4()
-    Animator(rig, holder).all()
+    animator = Animator(rig, holder, open_hands=grips)
+    animator.all()
+    if grips:
+        animator.grips()
     bpy.context.view_layer.update()
     save(name, **export)
 
 
 class Animator:
-    def __init__(self, rig, holder):
+    def __init__(self, rig, holder, open_hands=False):
         self.rig = rig
+        self.right = 14 if open_hands else 62
         self.turned = (holder or Matrix()).to_quaternion()
         self.size = (holder or Matrix()).to_scale().x
         for bone in rig.pose.bones:
@@ -254,8 +258,8 @@ class Animator:
 
     def key(self, frame, turns, hips=(0, 0, 0)):
         """turns: a bone's turn from how it rests, in the world's axes as they are for what it's under, as (x, y, z) in degrees."""
-        # The right hand is closed on what it holds, and the left hangs open.
-        turns = {f"{f}{n}.{side}": (0, s * bend, 0) for side, s, bend in (("L", 1, 14), ("R", -1, 62)) for f, *_ in FINGERS[1:] for n in (1, 2, 3)} | {f"thumb{n}.R": (0, -35, 0) for n in (2, 3)} | turns
+        # The right hand is closed on what it holds, but in a model whose grips do that, and the left hangs open.
+        turns = {f"{f}{n}.{side}": (0, s * bend, 0) for side, s, bend in (("L", 1, 14), ("R", -1, self.right)) for f, *_ in FINGERS[1:] for n in (1, 2, 3)} | {f"thumb{n}.R": (0, -35 if self.right > 14 else 0, 0) for n in (2, 3)} | turns
         for bone in self.rig.pose.bones:
             if bone.name.startswith("ik_"):
                 continue
@@ -333,6 +337,38 @@ class Animator:
         self.action("Die", [(1, self.ARMS | stand(), (0, 0, -0.012)), (10, self.ARMS | stand(0.1) | {"chest": (24, 0, 0)}, (0, 0, -0.1)), (22, knees, (0, 0.1, -0.4)), (36, flat, (0, 0.3, -0.74)), (45, flat, (0, 0.3, -0.755))])
         for bone in self.rig.pose.bones:
             bone.matrix_basis = Matrix()
+
+
+    def grips(self):
+        """How the fingers hold things, each an action of one frame that keys them alone, and each told from the others at a glance: a bow with the first finger straight, a shield with the last."""
+        def pose(name, sides, bends, thumb=(0, -35, -35), apart=None):
+            made = bpy.data.actions.new(name)
+            for bone in self.rig.pose.bones:
+                bone.matrix_basis = Matrix()
+            self.rig.animation_data_create().action = made
+            for side in sides:
+                s = 1 if side == "L" else -1
+                for f, *_ in FINGERS:
+                    for n in (1, 2, 3):
+                        bend = s * -thumb[n - 1] if f == "thumb" else s * (apart or {}).get(f, bends)[n - 1]
+                        self.turn(f"{f}{n}.{side}", bend)
+            track = self.rig.animation_data.nla_tracks.new()
+            track.name = name
+            track.strips.new(name, 1, made)
+            track.mute = True
+            self.rig.animation_data.action = None
+
+        pose("Grip Hilt", "LR", (66, 78, 45), (0, -40, -40))
+        pose("Grip Haft", "LR", (48, 62, 40), (0, -20, -20))
+        pose("Grip Bow.L", "L", (52, 66, 40), (0, -30, -30), {"index": (8, 6, 4)})
+        pose("Grip Shield.L", "L", (60, 70, 40), (0, -30, -30), {"little": (8, 6, 4)})
+
+    def turn(self, name, about_y):
+        bone = self.rig.pose.bones[name]
+        q = self.turned.inverted() @ Quaternion((0, 1, 0), math.radians(about_y)) @ self.turned
+        rest = bone.bone.matrix_local.to_quaternion()
+        bone.rotation_quaternion = rest.inverted() @ q @ rest
+        bone.keyframe_insert("rotation_quaternion", frame=1)
 
 
 # ---- The creature --------------------------------------------------------------------------------------------------------
@@ -426,6 +462,8 @@ MADE = {
     "person_cm": lambda: person("person_cm", Matrix.Rotation(math.radians(90), 4, "X") @ Matrix.Scale(0.01, 4), export_animation_mode="NLA_TRACKS"),
     # With fingers, and near enough as many bones as anyone gives a person in a game.
     "person_hands": lambda: person("person_hands", hands=True),
+    # The same with both hands open in every animation, and poses of the fingers for holding things.
+    "person_grips": lambda: person("person_grips", hands=True, grips=True),
     "creature": lambda: creature("creature"),
     "creature_apart": lambda: creature("creature_apart", apart=True),
 }

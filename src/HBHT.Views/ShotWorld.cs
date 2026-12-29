@@ -207,6 +207,8 @@ public partial class ShotWorld : Node3D
 
         public CastView() => Actor = null!;
 
+        private int _tick;
+
         public void Show(ShotStage stage, int tick, System.Numerics.Vector3 eye)
         {
             var pose = Actor.At(tick);
@@ -216,6 +218,8 @@ public partial class ShotWorld : Node3D
             if (pose.State >= 0)
                 Follow(pose.State, pose.Clock, []);
             Look(Actor.GazeAt(tick));
+            HeldAgo ??= ago => Actor.At(_tick - ago).Held;
+            _tick = tick;
             Hold(pose.Held is { } held ? [InHand(held, pose.HeldScale)] : []);
             // Whole, however far from what the camera looks at.
             Fade(Body.Sphere.Position, bodyAlpha: Actor.Look!.Alpha);

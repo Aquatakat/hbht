@@ -8,7 +8,8 @@ namespace HBHT.Plugins.Assets;
 /// <param name="Animation">The animation their scene is posed by, or null for as it stands.</param>
 /// <param name="Key">Which of its keys, from 0.</param>
 /// <param name="Head">The move their head makes over that, in their scene's space, where they look at something.</param>
-public readonly record struct ShotModelPose(Vector3 Place, float Turn, RecordId? Animation, int Key, Matrix4x4? Head = null);
+/// <param name="Fingers">How their fingers are on what they hold, over that, or null for as it has them.</param>
+public readonly record struct ShotModelPose(Vector3 Place, float Turn, RecordId? Animation, int Key, Matrix4x4? Head = null, IReadOnlyList<GripLayer>? Fingers = null);
 
 /// <summary>
 /// A composed shot written out for an artist's program to move its camera in (docs/systems/cinematics.md#a-move-from-blender): the place as it's drawn, the cast as they move, and the camera as it goes now, 60 keys a
@@ -82,7 +83,7 @@ public sealed class ShotModel
         foreach (var (node, mesh) in source.Drawn)
         {
             var isHead = IsHead(node);
-            Part(mesh, p => Turned(skeleton.At(node, p.Animation, p.Key, p.Animation is null ? -1 : held, pivot), p, isHead));
+            Part(mesh, p => Turned(skeleton.At(node, p.Animation, p.Key, p.Animation is null ? -1 : held, pivot, p.Fingers), p, isHead));
         }
         if (head is var (on, locator) && skeleton.HasLocator(locator))
         {

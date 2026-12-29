@@ -113,7 +113,8 @@ public sealed class SceneSkeleton
     }
 
     /// <summary>Where a node is in the scene's space (<see cref="Find"/>), posed as <see cref="Locator"/> has it.</summary>
-    public Matrix4x4 At(int node, RecordId? animation, int key, int heldRoot = -1, Vector3 pivot = default)
+    /// <param name="fingers">How its hands are on what's held, over what the animation has them do.</param>
+    public Matrix4x4 At(int node, RecordId? animation, int key, int heldRoot = -1, Vector3 pivot = default, IReadOnlyList<GripLayer>? fingers = null)
     {
         var driven = animation is { } a ? _animations.GetValueOrDefault(a) : null;
         var world = Matrix4x4.Identity;
@@ -130,6 +131,8 @@ public sealed class SceneSkeleton
                 if (c.Scale is { } ss)
                     s = Vec3(ss, key);
             }
+            if (fingers is not null)
+                r = GripLayer.Turn(fingers, n.Name, r);
             // The held root, as ActorAnimator.HoldRoot zeroes it and ActorClips turns its pivot: change the three together.
             if (i == heldRoot)
                 t = -Vector3.Transform(pivot * s, r);

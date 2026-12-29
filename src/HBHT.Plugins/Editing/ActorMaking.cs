@@ -120,6 +120,23 @@ internal static class ActorMaking
     }
 
     /// <summary>
+    /// Puts the poses of a model's fingers in its actor, for each way of holding that the record says none for. What its author has put there of their own stays, and one whose pose has gone from the model goes.
+    /// </summary>
+    /// <param name="grips">Each way of holding, with what its pose was brought in as.</param>
+    public static void PutGrips(JsonObject record, IReadOnlyList<(RecordId Grip, RecordId Animation)> grips, IReadOnlySet<string> gone)
+    {
+        var all = record["grips"] as JsonArray ?? [];
+        foreach (var lost in all.Where(g => gone.Contains(g!["animation"]?.ToString() ?? "")).ToList())
+            all.Remove(lost);
+        foreach (var (grip, animation) in grips.Where(g => !all.Any(a => a!["grip"]?.ToString() == g.Grip.ToString())))
+            all.Add(new JsonObject { ["grip"] = grip.ToString(), ["animation"] = animation.ToString() });
+        if (all.Count == 0)
+            record.Remove("grips");
+        else if (all.Parent is null)
+            record["grips"] = all;
+    }
+
+    /// <summary>
     /// An actor made before, for the model as it's been brought in again: with states for the animations it hasn't had, and without those whose animation is gone. What its author changed of the others stays.
     /// </summary>
     public static JsonObject Merge(JsonObject was, JsonObject made, IReadOnlySet<string> gone)

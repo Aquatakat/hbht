@@ -43,11 +43,11 @@ public static class ShotOut
             var record = actor.Look is { } look ? plugins.TryGet<ActorRecord>(look.Actor) : null;
             if ((record?.Scene ?? actor.Scene) is not { } model || plugins.SceneFile(model) is not { } file)
                 continue;
-            made.Move(nameOf(actor.Key), file, actor.Scale, record?.RootTransform, [.. Enumerable.Range(1, last).Select(t => Posed(actor.At(t), actor.GazeAt(t)))],
+            made.Move(nameOf(actor.Key), file, actor.Scale, record?.RootTransform, [.. Enumerable.Range(1, last).Select(t => Posed(actor.At(t), actor.GazeAt(t), actor.FingersAt(t)))],
                 record?.Head is { } head && plugins.SceneFile(head.Scene) is { } on ? (on, head.Locator) : null, actor.Rig?.Head.Nodes);
 
-            ShotModelPose Posed(ShotPose p, HeadTurn? gaze) => new(p.Feet - stage.Origin, MathF.Atan2(p.Heading.X, p.Heading.Y),
-                record is null ? p.Animation : p.State >= 0 ? record.StateAt(p.State)?.Animation : null, Math.Max(0, p.Clock - 1), gaze is { } to ? actor.Rig!.Move(p.State, p.Clock, to) : null);
+            ShotModelPose Posed(ShotPose p, HeadTurn? gaze, IReadOnlyList<GripLayer>? fingers) => new(p.Feet - stage.Origin, MathF.Atan2(p.Heading.X, p.Heading.Y),
+                record is null ? p.Animation : p.State >= 0 ? record.StateAt(p.State)?.Animation : null, Math.Max(0, p.Clock - 1), gaze is { } to ? actor.Rig!.Move(p.State, p.Clock, to) : null, fingers);
         }
         return made.Bytes([.. Enumerable.Range(1, last).Select(play.ViewAt).Select(v => new CameraSample(v.Eye - stage.Origin, v.Turn, v.Fov))], 1);
 
