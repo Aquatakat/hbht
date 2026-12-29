@@ -390,6 +390,19 @@ public sealed class MapEditsTests(Na10Import fixture)
         var copy = MapEdits.Paste(s, MapEdits.Copy(s, [guard]), Set(s), At(s, guard) + new Vector3(2, 0, 0))[0];
         Assert.Equal(new NpcPose(dying), Npc(copy).Pose);
 
+        // Where it starts and stops is dialled in on the model, and what can't be is said.
+        var dialled = ShareField.Of(form, pose.Field("start"))!;
+        Assert.Equal((pose, 9), (dialled.Stretch, Assert.Single(dialled.Clips).Request));
+        form.Set(pose.Field("stop"), 0.5);
+        IsFine(s);
+        form.Set(pose.Field("start"), 0.5);
+        Assert.EndsWith("pose.stop", Assert.Single(s.CheckRest().Report.Problems).Path, StringComparison.Ordinal);
+        form.Set(pose.Field("stop"), 1.5);
+        Assert.EndsWith("pose.stop", Assert.Single(s.CheckRest().Report.Problems).Path, StringComparison.Ordinal);
+        form.Set(pose.Field("start"), null);
+        form.Set(pose.Field("stop"), null);
+        IsFine(s);
+
         form.Link(form.Part.Field("entity"), Id("aidyn:entity/0x0206"));
         Assert.DoesNotContain(dying, form.OfferedAt(pose)!);
         Assert.Contains(talk, form.OfferedAt(pose)!);

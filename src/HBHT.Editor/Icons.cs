@@ -30,7 +30,7 @@ public sealed class Icon(string hex, string shapes)
 /// </summary>
 public static class Icons
 {
-    private static Texture2D? _passing, _back, _down, _cross, _more, _grip, _pictures, _picture, _rows, _play, _pause, _shotBack, _shotOn, _tickBack, _tickOn, _snap, _sound, _near, _far, _all;
+    private static Texture2D? _passing, _scrub, _back, _down, _cross, _more, _grip, _pictures, _picture, _rows, _play, _pause, _shotBack, _shotOn, _tickBack, _tickOn, _snap, _sound, _near, _far, _all;
 
     /// <summary>For the tab that the next record opens in.</summary>
     public static Texture2D Passing => _passing ??= Draw14("<circle cx='7' cy='7' r='3.5' fill='none' stroke='#cfd6e6' stroke-width='1.5' stroke-dasharray='2.2 1.5'/>");
@@ -58,6 +58,9 @@ public static class Icons
 
     /// <summary>For a list as rows.</summary>
     public static Texture2D Rows => _rows ??= Draw14("<path d='M1.5 3h11M1.5 7h11M1.5 11h11' stroke='#cfd6e6' stroke-width='1.5' stroke-linecap='round'/>");
+
+    /// <summary>For finding a place in an animation.</summary>
+    public static Texture2D Scrub => _scrub ??= Draw14("<path d='M5 1.5l4.5 2.7L5 6.9z' fill='#cfd6e6'/><path d='M1 10.5h12' stroke='#cfd6e6' stroke-width='1.3' stroke-linecap='round'/><circle cx='6' cy='10.5' r='2' fill='#cfd6e6'/>");
 
     /// <summary>For playing something, and holding it.</summary>
     public static Texture2D Play => _play ??= Draw14("<path d='M3.5 2l8 5-8 5z' fill='#cfd6e6'/>");

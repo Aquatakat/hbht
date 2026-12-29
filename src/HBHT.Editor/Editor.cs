@@ -148,6 +148,11 @@ public partial class Editor : Control
             await _main.SettledAsync();
             await new SoundHand(sound, _main).DoAsync(heard);
         }
+        if (_main.Workspace.Active?.Page is FieldsPage fields && field is not null && args.TryGetValue("hand", out var dialled))
+        {
+            await _main.SettledAsync();
+            await new ShareHand(fields, field, _main).DoAsync(dialled);
+        }
         // Played on its stage from the line that's chosen, with A pressed so many times, a second or so apart.
         if (args.TryGetValue("play-line", out var plays) && _main.Page<GraphPage>()?.Script is { Stage.IsStaged: true } played)
         {

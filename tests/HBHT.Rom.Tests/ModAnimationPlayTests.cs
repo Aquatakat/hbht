@@ -57,7 +57,7 @@ public sealed class ModAnimationPlayTests : IDisposable
             { "patch": "aidyn:chunk/0/I08", "objects": [
               {{Npc("fallen", 0, "aidyn:entity/0x0206", """ "pose": { "request": "aidyn:request/9" }, """)}},
               {{Npc("standing", 3, "aidyn:entity/0x0206", "")}},
-              {{Npc("asleep", -3, "aidyn:entity/0x0207", """ "pose": { "request": "fallen:request/asleep", "repeats": true }, """)}} ] }
+              {{Npc("asleep", -3, "aidyn:entity/0x0207", """ "pose": { "request": "fallen:request/asleep", "start": 0, "stop": 1 }, """)}} ] }
             """), ("stage.json", """
             { "id": "fallen:script/stage", "number": 0, "mode": "Cutscene", "entities": ["aidyn:entity/0x0206"], "nodes": [
               { "index": 0, "kind": "Line", "text": "", "setup": [{ "op": "actor.spawn", "entity": "aidyn:entity/0x0206", "mark": 1 }], "links": [1] },
@@ -307,8 +307,8 @@ public sealed class ModAnimationPlayTests : IDisposable
         }
         Assert.True(fallen.Pose!.Lies);
         Assert.InRange(host.Of(fallen).Locator(0)!.Value.Translation.Y, -0.1f, 0.2f);
-        // One that repeats is on the ground too, as its request says so.
-        Assert.Equal((true, true), (asleep.Pose!.Repeats, asleep.Pose.Lies));
+        // One that goes on is on the ground too, as its request says so.
+        Assert.Equal((true, true), (asleep.Pose!.Plays, asleep.Pose.Lies));
         Assert.Equal(1, host.Of(asleep).Machine.State);
         Assert.Null(standing.Pose);
         Assert.Contains(Asleep, Poses.For(_set, RecordId.Parse("aidyn:entity/0x0207"))!);

@@ -40,7 +40,8 @@ public sealed class PoseTests : IDisposable
             { "patch": "aidyn:chunk/0/I08", "objects": [
               {{Npc("fallen", 0, Bandit, """ "pose": { "request": "aidyn:request/9" }, """)}},
               {{Npc("standing", 2, Bandit, "")}},
-              {{Npc("crying", -4, Commoner, """ "pose": { "request": "aidyn:request/4", "repeats": true }, """)}},
+              {{Npc("crying", -4, Commoner, """ "pose": { "request": "aidyn:request/4", "start": 0, "stop": 1 }, """)}},
+              {{Npc("nodding", -6, Commoner, """ "pose": { "request": "aidyn:request/4", "start": 0.2, "stop": 0.6 }, """)}},
               {{Npc("guard", 6, TownGuard, """ "pose": { "request": "aidyn:request/9" }, """)}},
               {{Npc("second", -2, Bandit, """ "pose": { "request": "aidyn:request/9" }, "enabled": { "flag": "poses:flag/fallen" }, """)}} ] }
             """))]);
@@ -165,6 +166,26 @@ public sealed class PoseTests : IDisposable
         }
         // All but the tick between one time and the next.
         Assert.True(talking > 580, $"{talking}");
+        Assert.Equal((at, Vector2.UnitY), (one.Body.Sphere.Position, one.Body.Heading));
+    }
+
+    [Fact]
+    public void WhoHasAStretchOfItGoesRoundInThat()
+    {
+        var (trek, host) = Start();
+        var one = One(trek, "nodding")!;
+        var (at, motion) = (one.Body.Sphere.Position, host.Of(one));
+        var (state, from, to) = (motion.State, AnimationShare.Tick(0.2f, motion.StateLength), AnimationShare.Tick(0.6f, motion.StateLength));
+        Assert.Equal(motion.Machine.Actor.StateFor(Body.Talk), state);
+        Assert.Equal((from, to - from + 1), (motion.Frame, motion.StretchLength));
+        var turns = 0;
+        for (var i = 1; i <= 600; i++)
+        {
+            Tick(trek);
+            Assert.Equal((state, from + i % motion.StretchLength), (motion.State, motion.Frame));
+            turns += motion.Turned ? 1 : 0;
+        }
+        Assert.Equal(600 / motion.StretchLength, turns);
         Assert.Equal((at, Vector2.UnitY), (one.Body.Sphere.Position, one.Body.Heading));
     }
 

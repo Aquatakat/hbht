@@ -519,7 +519,7 @@ public sealed partial class ShotActor
             _isBegun = true;
             if (first && cue.Mode == ShotCueMode.Held)
             {
-                motion.Strike(new BodyPose(request, false));
+                motion.Strike(new BodyPose(request));
                 return;
             }
             motion.TickMotion(request);

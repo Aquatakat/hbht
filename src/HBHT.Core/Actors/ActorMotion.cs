@@ -103,6 +103,15 @@ public sealed class ActorMotion : IActorMotion
 
     public bool Entered { get; private set; }
 
+    /// <summary>Whether the last tick took it from the end of the stretch of a pose back to its start, which are seldom alike, so that the views ease from one to the other.</summary>
+    public bool Turned { get; private set; }
+
+    /// <summary>The stretch of its state that its pose plays (<see cref="Strike"/>), for as long as it's asked for that, or null for none.</summary>
+    private (int Request, int From, int To)? _stretch;
+
+    /// <summary>How many ticks the stretch of its pose is, or 0 for none.</summary>
+    public int StretchLength => _stretch is { } s ? s.To - s.From + 1 : 0;
+
     /// <summary>
     /// Its scene's emitters, which it starts for its request on every state it enters, as <c>ActorStateMachine.Tick</c>
     /// does (<c>ActorParticles.Entered</c>), and once as it's made (<c>0x800960e0</c>), which the port does on its first
@@ -179,7 +188,16 @@ public sealed class ActorMotion : IActorMotion
             _made = false;
             Start(Machine.Request);
         }
-        Entered = Machine.Tick();
+        if (_stretch is { } stretch && Machine.Request == stretch.Request)
+        {
+            Entered = Turned = Machine.TickWithin(stretch.From, stretch.To);
+        }
+        else
+        {
+            _stretch = null;
+            Turned = false;
+            Entered = Machine.Tick();
+        }
         Posed();
         if (!Entered)
             return false;
@@ -202,6 +220,7 @@ public sealed class ActorMotion : IActorMotion
     /// <summary>Plays a state from its first tick, as a branch does.</summary>
     public void Enter(int state)
     {
+        _stretch = null;
         Machine.Enter(state);
         Posed();
     }
@@ -212,20 +231,23 @@ public sealed class ActorMotion : IActorMotion
     /// <summary>Enters the state a request leads to partway through, at <paramref name="clock"/> (<see cref="ActorStateMachine.Join"/>).</summary>
     public void Join(int request, int clock)
     {
+        _stretch = null;
         Machine.Join(request, clock);
         Posed();
     }
 
     /// <summary>
-    /// Puts it in a pose at once, with nothing played on the way there: at the last tick of the pose's state, which is held by not ticking it, or at the first of one that
-    /// repeats, which goes on by ticking it toward the pose's request. It rolls nothing and starts no emitters (docs/systems/wanderers.md#a-pose).
+    /// Puts it in a pose at once, with nothing played on the way there: where in its state the pose starts, which is held by not ticking it, or gone on with by ticking it
+    /// toward the pose's request. All of an animation goes on by the actor's own states, and a stretch of one within its state. It rolls nothing and starts no emitters (docs/systems/wanderers.md#a-pose).
     /// </summary>
     public void Strike(BodyPose pose)
     {
         if (Machine.Actor.StateFor(pose.Request) is not { } state)
             return;
         Request = pose.Request;
-        Machine.Enter(state, pose.Repeats ? 1 : int.MaxValue);
+        var from = AnimationShare.Tick(pose.Start, Machine.Length(state));
+        Machine.Enter(state, from);
+        _stretch = pose is { Stop: { } stop, PlaysAll: false } ? (pose.Request, from, Math.Max(from, AnimationShare.Tick(stop, Machine.Length(state)))) : null;
         _lastRoot = Root;
         Posed();
     }

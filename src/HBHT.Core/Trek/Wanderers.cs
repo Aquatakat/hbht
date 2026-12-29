@@ -234,11 +234,15 @@ public sealed class Wanderers(PluginSet plugins)
             var body = _all[i].Body;
             if (!body.Near(aim, Reach))
                 continue;
-            // One in a pose stays where it was set down: only a repeated one's animation plays, in place, whatever its root does.
+            // One in a pose stays where it was set down: only one that goes on plays its animation, in place, whatever its root does.
             if (_all[i].Pose is { } pose)
             {
-                if (pose.Repeats)
+                if (pose.Plays)
+                {
+                    // A stretch may never come to the first tick, which is what tells the sounds what's played.
+                    _all[i].Audio.Request = pose.Request;
                     animation(_all[i]).Tick(pose.Request);
+                }
                 continue;
             }
             var start = body.Sphere.Position;

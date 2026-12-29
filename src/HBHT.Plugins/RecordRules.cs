@@ -170,6 +170,16 @@ internal static class RecordRules
                         yield return ($"objects[{ChunkRecord.KeyOf(o)}]", "A teleporter needs a destination or an arrival.");
                     else if (o is TeleporterObject { Destination: { } to, Arrival: { } arrival } && ChunkRecord.ChunkOf(arrival) != to)
                         yield return ($"objects[{ChunkRecord.KeyOf(o)}]", $"The teleporter's arrival is in {ChunkRecord.ChunkOf(arrival)}, not its destination {to}.");
+                    if (o is NpcObject { Pose: { } pose })
+                    {
+                        foreach (var (name, share) in new[] { ("start", pose.Start), ("stop", pose.Stop) })
+                        {
+                            if (share is < 0 or > 1 || share is { } s && !float.IsFinite(s))
+                                yield return ($"objects[{ChunkRecord.KeyOf(o)}].pose.{name}", "It's a share of the animation, from 0, its start, to 1, its end.");
+                        }
+                        if (pose.Stop <= pose.From)
+                            yield return ($"objects[{ChunkRecord.KeyOf(o)}].pose.stop", $"It has to be after the start, {pose.From.ToString(System.Globalization.CultureInfo.InvariantCulture)}. To hold them still, leave it out.");
+                    }
                     if (o.Unlisted && o.Cells is not null)
                         yield return ($"objects[{ChunkRecord.KeyOf(o)}].cells", "An object listed in no cell has no cells.");
                     else if (o.Cells is { } cells && (chunk.Grid is not { } grid || cells.Any(c => c < 0 || c >= grid.Columns * grid.Rows)))

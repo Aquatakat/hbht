@@ -527,7 +527,7 @@ public partial class FormRowView : Control
     /// <summary>What takes the focus for one of the fields in the row, or null for a field that isn't one of several.</summary>
     public Control? StopFor(FieldPath path) => Row.Kind == FormRowKind.Compact && Row.Parts.ToList().FindIndex(p => p.Path.Equals(path)) is >= 0 and var at && StopOf(_editors[at].Editor) is { FocusMode: FocusModeEnum.All } stop ? stop : null;
 
-    private static Control StopOf(FieldEditor editor) => editor switch { LinkEditor link => link.Name, LuaEditor lua => lua.Name, ColourEditor colour => colour.Text.Control, _ => editor.Control };
+    private static Control StopOf(FieldEditor editor) => editor switch { LinkEditor link => link.Name, LuaEditor lua => lua.Name, ColourEditor colour => colour.Text.Control, ShareEditor share => share.Text.Control, _ => editor.Control };
 
     /// <summary>The editor with the focus, or the first.</summary>
     public FieldEditor? Editor => _editors.FirstOrDefault(e => Holds(e.Editor.Control)).Editor ?? _editors.FirstOrDefault().Editor;

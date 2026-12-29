@@ -41,7 +41,7 @@ public sealed class PoseTests : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
-    private static NpcPose Pose(int request, bool repeats = false, bool solid = false) => new(RecordId.Decimal(RecordTypes.Request, request)) { Repeats = repeats, Solid = solid };
+    private static NpcPose Pose(int request, bool repeats = false, bool solid = false) => new(RecordId.Decimal(RecordTypes.Request, request)) { Start = repeats ? 0 : null, Stop = repeats ? 1 : null, Solid = solid };
 
     /// <summary>Someone at (5, 5) whose home node is well away from them, and who'd hunt.</summary>
     private static NpcObject Npc(NpcPose? pose, PartyFlags flags = PartyFlags.Walks, int index = 1) =>
@@ -75,7 +75,7 @@ public sealed class PoseTests : IDisposable
     {
         var (wanderers, world) = Load(Npc(Pose(request, repeats)));
         var one = Assert.Single(wanderers.All);
-        Assert.Equal(new BodyPose(request, repeats), one.Pose);
+        Assert.Equal(repeats ? new BodyPose(request, 0, 1) : new BodyPose(request), one.Pose);
         Assert.False(one.Hunts);
         var (at, motion) = (one.Body.Sphere.Position, new Asked());
         var player = new CollisionSphere { Radius = 0.5f, Position = at + new Vector3(1.5f, 0, 1) };
@@ -132,7 +132,7 @@ public sealed class PoseTests : IDisposable
     [Fact]
     public void TheMiddleOfABodyIsTurnedAsItLies()
     {
-        var its = new BodyPose(Body.Dying, false, Solid: true, Middle: new Vector2(0.25f, -1));
+        var its = new BodyPose(Body.Dying, Solid: true, Middle: new Vector2(0.25f, -1));
         var sphere = new CollisionSphere { Radius = 0.5f, Position = new Vector3(5, 0.5f, 5) };
         foreach (var (heading, middle) in new[] { (Vector2.UnitY, new Vector3(5.25f, 0.5f, 4)), (Vector2.UnitX, new Vector3(4, 0.5f, 4.75f)), (-Vector2.UnitY, new Vector3(4.75f, 0.5f, 6)) })
             Assert.True(Vector3.Distance(middle, its.InTheWay(sphere, heading).Position) < 1e-4f, $"{heading}");
@@ -142,11 +142,46 @@ public sealed class PoseTests : IDisposable
     public void WhoeversModelHasNoneOfItStandsAndWanders()
     {
         var (wanderers, _) = Load(Npc(Pose(Swing)), Npc(null, index: 2), Npc(Pose(Body.Dying), index: 3));
-        Assert.Equal([null, null, new BodyPose(Body.Dying, false)], wanderers.All.Select(w => w.Pose));
+        Assert.Equal([null, null, new BodyPose(Body.Dying)], wanderers.All.Select(w => w.Pose));
         // Off to their home node, but for the one who lies there.
         Assert.Equal([true, true, false], wanderers.All.Select(w => w.Body.Moving));
         Assert.Equal([true, true, false], wanderers.All.Select(w => w.Hunts));
     }
+
+    /// <summary>A stretch of a pose is played from its start to its stop and over again, whatever its state leads to, with nothing rolled, and moves nobody.</summary>
+    [Fact]
+    public void AStretchGoesRoundWithinItsState()
+    {
+        var actor = _plugins.Get<ActorRecord>(RecordId.Hex(RecordTypes.Actor, 1));
+        var machine = new ActorStateMachine(actor, _ => 20, new ScriptedRandom()) { Request = Body.Talk };
+        machine.Enter(2, 5);
+        var played = new List<int>();
+        for (var i = 0; i < 9; i++)
+        {
+            Assert.Equal(machine.Clock == 8, machine.TickWithin(5, 8));
+            Assert.False(machine.RootMoves);
+            played.Add(machine.Clock);
+        }
+        Assert.Equal([6, 7, 8, 5, 6, 7, 8, 5, 6], played);
+        Assert.Equal(2, machine.State);
+    }
+
+    [Fact]
+    public void AStartAloneIsHeldAndAStopAloneGoesOnFromTheBeginning()
+    {
+        var talk = RecordId.Decimal(RecordTypes.Request, Body.Talk);
+        foreach (var (pose, its) in new[]
+        {
+            (new NpcPose(talk), new BodyPose(Body.Talk)), (new NpcPose(talk) { Start = 0.4f }, new BodyPose(Body.Talk, 0.4f)),
+            (new NpcPose(talk) { Stop = 0.4f }, new BodyPose(Body.Talk, 0, 0.4f)), (new NpcPose(talk) { Start = 0.2f, Stop = 0.7f }, new BodyPose(Body.Talk, 0.2f, 0.7f)),
+        })
+            Assert.Equal(its, BodyPose.Of(_plugins, Npc(pose)));
+    }
+
+    /// <summary>Someone partway into a death is on the ground from its middle on, held or stirring.</summary>
+    [Fact]
+    public void WhoeverIsPastTheMiddleOfADeathLies() => Assert.Equal([true, true, false, false],
+        new[] { new BodyPose(Body.Dying), new BodyPose(Body.Dying, 0.8f, 1), new BodyPose(Body.Dying, 0.1f), new BodyPose(Body.Dying, 0, 1) }.Select(p => p.Lies));
 
     [Fact]
     public void AnActorTakesWhatStandingLeadsTo()

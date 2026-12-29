@@ -88,7 +88,21 @@ The user tried what T1 to T9 and the staging built (Dec 28, 2026): the errands, 
 | **U4 The conversation camera's jump, and light on everyone** | A new page whose shot comes out as the one that's shown keeps it, drift and all. Fires, lamps and windows on the map light everyone near them, in cut-scenes too, where 1.0 lights the player alone; the user chose it from before-and-after pictures, with no setting ([point lights](systems/rendering.md#point-lights)) | Done Dec 28, 2026 ([cameras](systems/cameras.md#the-enhanced-conversation-camera-camera-enhanced)) |
 | **U5 The script page** | Whether it's a conversation or a cut-scene is on the toolbar, which changes it, and asked for a new one. What the right-click menu and the lists of steps can't do here is greyed, with why. Notes on a script and on its lines. Icons for a script's steps and for the record types | Done Dec 28, 2026 ([editor](systems/editor.md#what-a-script-is)) |
 
-After these, a likely next piece is a model on an armature in place of one of the game's own people (T8's left).
+### Bodies
+
+Agreed with the user Dec 28, 2026: what a mod can do with how people stand, look and move. Roughly in this order.
+
+| Slice | What | Status |
+| --- | --- | --- |
+| **B1 Places in an animation** | A pose starts, and may stop, anywhere in its animation, and one that stops goes round between the two with an ease ([a pose](systems/wanderers.md#a-pose)). In the editor, these and when a blow lands or a sound plays are dialled in on the model ([editor](systems/editor.md#a-place-in-an-animation)) | Done Dec 28, 2026. Left: the weapon in the hand as a strike is dialled in, and a start and a stop for `actor.animate` and a shot's cues |
+| **B2 Looking** | A cut-scene has someone look at a person or a mark, or turn, nod or tilt their head, eased, over whatever they're doing. Which part is the head is found from how the model was drawn, as hands are, and an actor's record can correct it. Each actor has how far it can turn, as a hood may not turn as far as a bare head: worked out where it can be, and to be judged by eye. Alaron's head turns toward what's near, as 1.0's does ([actors](formats/actors.md)) | |
+| **B3 A new model for one of the game's own people** | A model on an armature, with fingers if its artist likes, in place of one of the game's (T8's left) | |
+| **B4 Grips** | A weapon says how it's gripped, a few kinds in all, and a model with fingers has a pose of them for each | |
+| **B5 Eyes and faces** | Eyes that follow a look ahead of the head, and expressions by name for a scene to ask for, from shape keys, which are left out today | |
+
+**Animations aren't shared between models** (the user's call). The game's 104 bodies have 97 layouts of joints, so carrying one from body to body would need its parts matched and its feet corrected. A new request is animated for each actor that's to have it. Looking is the one thing everyone gets.
+
+A trap for B2: locator 3, which spells take for the head, is on the chest's joint for nearly everyone. A rough rule, the middle branches off the chest that rise above the shoulders, found a head on 70 of the 84 with both hands known. Some have several, as Brenna's hair is a branch of its own beside her neck.
 
 ### Music as notes
 

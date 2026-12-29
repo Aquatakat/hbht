@@ -153,8 +153,8 @@ public partial class MapSetView
         if (person.Pose is { } pose && animator is not null)
         {
             animator.Motion.Strike(pose);
-            // Held, it's never ticked; one that repeats ticks with the frame, as one who idles does.
-            animator.Driven = !pose.Repeats;
+            // Held, it's never ticked; one that goes on ticks with the frame, as one who idles does.
+            animator.Driven = !pose.Plays;
             animator.Follow();
         }
         var turn = new Node3D { Name = $"Person {_standing.Count}", Scale = Vector3.One * person.Look.Scale, Rotation = new Vector3(0, person.Turn, 0), Position = person.Feet };

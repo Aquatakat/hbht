@@ -103,6 +103,23 @@ public sealed class ActorStateMachine
     }
 
     /// <summary>
+    /// Advances a tick within a stretch of the state it's in, going back to its start from its end, whatever is asked for and with nothing rolled: the port's own, for someone in a pose. Returns
+    /// whether it went back.
+    /// </summary>
+    public bool TickWithin(int from, int to)
+    {
+        _lastRequest = Taken;
+        RootMoves = false;
+        if (Clock < to)
+        {
+            Clock++;
+            return false;
+        }
+        Clock = from;
+        return true;
+    }
+
+    /// <summary>
     /// The request the state takes this tick (<c>ActorStateMachine.SetRequest</c>, <c>0x80096530</c>): the one asked for if the
     /// state has a branch for it exactly (any request's 255 doesn't count), otherwise none, idle (the actor's default,
     /// <c>+0x10</c>, which <c>ActorStateMachine.Tick</c> puts back after every tick).

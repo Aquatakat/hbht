@@ -107,7 +107,8 @@ The sample mod has none of this. An npc can be found in a **pose**, which they h
 
 - `aidyn:request/9` is Dying: they lie as its fall ends, from the moment they're seen, and the player walks over them. Talking to them starts their `script`, for last words. With `"flags": "Silent"` there's nothing to use, which suits most bodies; the `script` still has to be named, and never plays.
 - `"solid": true` has the player and everyone else go round them, where they're otherwise walked over. Mind that a solid body can block an alley.
-- `"repeats": true` has them go on playing the animation instead: `{ "request": "aidyn:request/4", "repeats": true }` is someone who can't stop talking. They don't turn to the player or walk off.
+- **`start` and `stop` are places in the animation**, from 0, its beginning, to 1, its end. With a `start` alone they hold still there: `{ "request": "aidyn:request/4", "start": 0.4 }` is someone caught with a hand out. With both they play from one to the other, over and over: `"start": 0.2, "stop": 0.7`. From 0 to 1 is all of it, someone who can't stop talking. They don't turn to the player or walk off.
+- **In the editor**, the button beside either number shows their model there. Drag the handles along the bar under it, or use the arrow keys for a tick at a time; **Loop** gives it a stop. The same button is beside an entity's **Strike**, when their blow lands, and its sounds'.
 - **Their model has to have the animation.** Nearly everyone you can fight can die: bandits, companions, monsters. Its town guards and nearly all its townsfolk can't: [make them a fall](#animations), or give a fallen guard the `body` of someone who has one, such as the Human Bandit's (`aidyn:entity/0x021B`). In the editor, **Pose** under the npc's fields offers just what theirs has, and the map shows them in it. `hbht-cli mod check` tells you of a pose that won't show.
 - With `enabled`, they're there once the flag is set and their chunk loads, or at once if whatever sets it runs `world.regate` after. Gate the same person standing by the flag's opposite (`"inverted": true`) to have them alive until then.
 
@@ -654,7 +655,7 @@ That's for `hbht-cli mod write`, which begins it as a copy of the game's giant r
 
 - **After a change in Blender**, export it again and drop it with the actor's page open, or `hbht-cli mod bring beetle.glb mymod:scene/beetle`. A new animation gets its state, one that's gone loses it, and what you've changed of the actor yourself stays.
 - **`radius` is how much room it takes.** Nobody comes nearer than that, and in a battle it's how near one has to be to strike. For something long it's best less than half its length.
-- **When a blow lands** is the body's `strike`, as a share of the attack's length: 0.5 is halfway through. Set it to where yours connects.
+- **When a blow lands** is the body's `strike`, as a share of the attack's length: 0.5 is halfway through. In the editor, the button beside **Strike** shows the attack, to drag to where yours connects.
 - **Talk is for those with a sheet.** Someone whose entity has no `sheet` stands still as they speak, as in the original.
 - **For something the names don't cover**, change the actor's `states`, as [below](#animations).
 
@@ -700,7 +701,7 @@ The first is the new state, which goes back to standing (state 0) when it's over
 - **To change one guard and not the rest**, copy the actor (`mod make mymod:actor/doomed_guard --from aidyn:actor/0x2A58`), change the copy, and give it to an entity of yours as its `body`'s `actor`.
 - **One animation does for every model put together the same way**: this one is all three town guards' (`0x2A58`, `0x2A82` and `0x2AAE`), so patch each. Where it doesn't fit, `mod check` says which part is missing.
 - **For something that isn't dying**, add a request of your own and use it in place of `aidyn:request/9`: `{ "id": "mymod:request/asleep", "label": "asleep", "onGround": true }`. `onGround` says that whoever's found in it is down on the ground, lying or sitting, so the player walks over them and the camera looks down there.
-- **To have it go on**, as breathing does, end it as it began, give its state a branch back to itself for the request, ahead of the way out (`{ "request": "mymod:request/asleep", "chance": 100, "interrupts": false, "state": "mymod:sleep" }`), and `"repeats": true` in the `pose`.
+- **To have it go on**, as breathing does, end it as it began, give its state a branch back to itself for the request, ahead of the way out (`{ "request": "mymod:request/asleep", "chance": 100, "interrupts": false, "state": "mymod:sleep" }`), and `"start": 0, "stop": 1` in the `pose`.
 - **Going forward is walking.** What `transform 2` does along the way he faces (Blender's −Y) carries him over the ground, ahead or back. Up, down and sideways only move how he's drawn, and so does turning it.
 
 #### A step back

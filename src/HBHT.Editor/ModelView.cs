@@ -138,8 +138,78 @@ public partial class ModelView : VBoxContainer
     /// <summary>Whether it's the model alone, with nothing to play it or look at it by, as beside a list.</summary>
     public bool IsBare
     {
-        set => _note.Visible = _bar.Visible = !value;
+        get;
+        set
+        {
+            field = value;
+            _note.Visible = _bar.Visible = !value;
+        }
     }
+
+    /// <summary>Which tick of the animation is shown, from 1.</summary>
+    public int Tick => _player is null ? 1 : (int)Math.Round(_player.CurrentAnimationPosition * 60) + 1;
+
+    /// <summary>Holds an animation still at one of its ticks, from 1.</summary>
+    public void Hold(string animation, int tick)
+    {
+        if (!Choose(animation))
+            return;
+        SetPlaying(false);
+        _player!.Seek((tick - 1) / 60.0, update: true);
+        ShowFrame();
+    }
+
+    /// <summary>Plays all of an animation over and over.</summary>
+    public void Play(string animation)
+    {
+        if (Choose(animation))
+            PlaySelected();
+    }
+
+    /// <summary>Has the actor play a pose as the game does (<see cref="Core.Actors.ActorMotion.Strike"/>).</summary>
+    public void Play(Core.Actors.BodyPose pose)
+    {
+        if (_actor is null || _content is null || _glb is null || ActorAnimator.Create(_content, _actor, _glb, new Lcg(0)) is not { } animator)
+            return;
+        (_animator, _pose, _fraction) = (animator, pose, 0);
+        animator.Driven = true;
+        animator.Motion.Strike(pose);
+        animator.Follow();
+        SetPlaying(true);
+    }
+
+    private bool Choose(string animation)
+    {
+        (_animator, _pose) = (null, null);
+        if (_player is null || Enumerable.Range(0, _animations.ItemCount).FirstOrDefault(i => _animations.GetItemMetadata(i).AsString() == animation, -1) is not (>= 0 and var at))
+            return false;
+        if (_animations.Selected != at || _player.AssignedAnimation != animation)
+        {
+            _animations.Select(at);
+            _player.Play(animation);
+        }
+        return true;
+    }
+
+    /// <summary>Stands back far enough to see the actor through all of an animation, as one who falls is longer than they're tall.</summary>
+    public void FrameAll(string animation)
+    {
+        if (_content is null || !Choose(animation))
+            return;
+        Aabb? all = null;
+        var ticks = Ticks(animation);
+        for (var i = 0; i <= 8; i++)
+        {
+            Hold(animation, 1 + (ticks - 1) * i / 8);
+            if (Bounds(_content) is { } box)
+                all = all?.Merge(box) ?? box;
+        }
+        if (all is { } seen)
+            _orbit.Frame(_camera, seen.GetCenter(), seen.Size.Length() / 2 * 0.85f);
+    }
+
+    // The pose that's played, in place of a request of the panel's.
+    private Core.Actors.BodyPose? _pose;
 
     /// <summary>Whether what's shown turns round by itself.</summary>
     public bool Turns { get; set; }
@@ -171,6 +241,7 @@ public partial class ModelView : VBoxContainer
         _player = null;
         _actor = null;
         _animator = null;
+        _pose = null;
         _particles?.Head.Clear();
         _root = null;
         _glb?.Dispose();
@@ -287,7 +358,7 @@ public partial class ModelView : VBoxContainer
             var clips = file.Clips(actor.RootTransform);
             _actorPanel.RequestNames = n => _plugins?.TryGet<RequestRecord>(Requests.Id(n))?.Label;
             _actorPanel.Show(actor, n => actor.StateAt(n) is { } s ? clips.Clip(s.Animation)?.Length ?? 0 : 0);
-            _actorPanel.Visible = true;
+            _actorPanel.Visible = !IsBare;
             _ground = Ground(radius);
             _viewport.AddChild(_ground);
             ShowFrame();
@@ -366,7 +437,10 @@ public partial class ModelView : VBoxContainer
             var before = _motion;
             for (; _fraction >= 1; _fraction--)
             {
-                var moved = _animator.TickMotion(_actorPanel.Request);
+                var moved = _animator.TickMotion(_pose?.Request ?? _actorPanel.Request);
+                // Someone in a pose stays where they are.
+                if (_pose is not null)
+                    continue;
                 _motion += new Vector3(moved.X, 0, moved.Z);
                 _content!.Position = _motion;
                 _particles?.Step();
@@ -390,7 +464,7 @@ public partial class ModelView : VBoxContainer
         if (_player is not null)
         {
             TransformTracks.Apply(_player, _glb!.Driven);
-            if (_root is not null && _animator is null && _actorPanel.InPlace)
+            if (_root is not null && _animator is null && (IsBare || _actorPanel.InPlace))
                 ActorAnimator.HoldRoot(_root, _pivot);
             _mirroring?.Update();
             _skinned?.Update();
@@ -596,6 +670,15 @@ public partial class ModelView : VBoxContainer
     /// <summary>Points the camera at the meshes' bounds, from far enough to see them whole. Returns their radius.</summary>
     private float Frame(Node3D scene)
     {
+        var aabb = Bounds(scene) ?? new Aabb(-Vector3.One, 2 * Vector3.One);
+        var radius = Mathf.Max(aabb.Size.Length() / 2, 0.01f);
+        _orbit.Frame(_camera, aabb.GetCenter(), radius);
+        return radius;
+    }
+
+    /// <summary>What a scene's meshes take up as it stands, or null with none.</summary>
+    private static Aabb? Bounds(Node3D scene)
+    {
         Aabb? bounds = null;
         foreach (var mesh in Nodes.FindAll<MeshInstance3D>(scene))
         {
@@ -604,10 +687,7 @@ public partial class ModelView : VBoxContainer
             var box = mesh.GlobalTransform * mesh.GetAabb();
             bounds = bounds is { } b ? b.Merge(box) : box;
         }
-        var aabb = bounds ?? new Aabb(-Vector3.One, 2 * Vector3.One);
-        var radius = Mathf.Max(aabb.Size.Length() / 2, 0.01f);
-        _orbit.Frame(_camera, aabb.GetCenter(), radius);
-        return radius;
+        return bounds;
     }
 
     private void OnViewInput(InputEvent e)

@@ -57,6 +57,7 @@ public abstract class FieldEditor(FormView form)
             FieldKind.Text when LuaEditor.IsFor(form, field) => new LuaEditor(form),
             FieldKind.Text when isLong => new LongTextEditor(form),
             FieldKind.Colour => new ColourEditor(form),
+            FieldKind.Number when ShareField.Is(form.Form, field.Path) => new ShareEditor(form),
             _ => new TextEditor(form),
         };
     }

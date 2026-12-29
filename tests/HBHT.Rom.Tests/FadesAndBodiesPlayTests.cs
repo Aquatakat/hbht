@@ -112,7 +112,7 @@ public sealed class FadesAndBodiesPlayTests : IDisposable
     [Fact]
     public void TheMiddleOfTheDeadIsWhereTheyLie()
     {
-        var pose = new BodyPose(Body.Dying, false, Solid: true);
+        var pose = new BodyPose(Body.Dying, Solid: true);
         var far = 0;
         foreach (var look in _set.All<DbRecord>(RecordTypes.Entity).Select(e => e.Body).OfType<EntityBody>().DistinctBy(b => b.Actor))
         {

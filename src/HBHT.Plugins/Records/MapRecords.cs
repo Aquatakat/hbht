@@ -972,8 +972,20 @@ public sealed record NpcObject(
 /// </param>
 public sealed record NpcPose([property: RefersTo(RecordTypes.Request)] RecordId Request)
 {
-    /// <summary>Whether they go on playing it, with its sounds, rather than hold still at its end.</summary>
-    public bool Repeats { get; init; }
+    /// <summary>
+    /// Where in the animation they are, as a share of its length: 0 is its start and 1 its end. Without a stop they hold still there. Left out, it's the end, or with a stop the start.
+    /// </summary>
+    public float? Start { get; init; }
+
+    /// <summary>
+    /// Where in the animation they go back to the start from, over and over, with its sounds: they play from one to the other. From 0 to 1 they play all of it, as the game has someone go on with it.
+    /// Left out, they hold still.
+    /// </summary>
+    public float? Stop { get; init; }
+
+    /// <summary>Where they start, whether or not it's said.</summary>
+    [JsonIgnore]
+    public float From => Start ?? (Stop is null ? 1 : 0);
 
     /// <summary>
     /// Whether someone who lies on the ground is in the way, so that the player and everyone else goes round them rather than over them. They can block an alley. Someone in a pose that isn't on

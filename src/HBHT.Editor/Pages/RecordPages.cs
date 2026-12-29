@@ -41,7 +41,7 @@ public partial class FieldsPage : RecordPage
     }
 
     /// <summary>The form, for a page of its own to give it its controls.</summary>
-    protected FormView Fields => _form;
+    internal FormView Fields => _form;
 
     /// <summary>Brings a page's own controls up to the record, before the form is.</summary>
     protected virtual void Fill(Showing showing)

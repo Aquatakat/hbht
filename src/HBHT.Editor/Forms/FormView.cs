@@ -376,6 +376,9 @@ public partial class FormView : VBoxContainer, IFormRuler
 
     // ---- Going about -----------------------------------------------------------------------------------------------------
 
+    /// <summary>What a field that's a place in an animation is changed by, brought into sight, or null for any other field.</summary>
+    internal ShareEditor? ShareAt(FieldPath path) => RowTo(path, focus: false)?.Editor as ShareEditor;
+
     /// <summary>Goes to a field: folds out what it's in, brings it into sight and gives it the keys.</summary>
     public void GoTo(FieldPath path, bool focus = true) => RowTo(path, focus);
 

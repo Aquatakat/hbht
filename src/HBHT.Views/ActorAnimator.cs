@@ -132,13 +132,27 @@ public sealed class ActorAnimator : IActorMotion
         if (Driven)
             return;
         _fraction += delta * 60;
+        var ticks = 0;
         for (; _fraction >= 1; _fraction--)
         {
             // Entering a state starts its time over, so the frame's time left is lost, as it always has been here.
             if (Motion.Step())
                 _fraction = 0;
+            Turn();
+            ticks++;
         }
         Show(Machine.State, Math.Min(Machine.Clock - 1 + _fraction, Machine.Length(Machine.State) - 1) / 60);
+        Blend(ticks);
+    }
+
+    // How many ticks the end of a pose's stretch eases into its start over, but for a short one.
+    private const int TurnTicks = 12;
+
+    /// <summary>Has the next poses ease from the one it has, where the motion has just gone from the end of a pose's stretch back to its start.</summary>
+    private void Turn()
+    {
+        if (Motion.Turned && !_unseen)
+            BlendFrom(Math.Min(TurnTicks, Motion.StretchLength / 2));
     }
 
     /// <summary>
@@ -151,7 +165,9 @@ public sealed class ActorAnimator : IActorMotion
     public System.Numerics.Vector3 TickMotion(int request)
     {
         var moved = Motion.TickMotion(request);
+        Turn();
         ShowSeen((Machine.Clock - 1) / 60.0);
+        Blend();
         return moved;
     }
 
@@ -196,12 +212,12 @@ public sealed class ActorAnimator : IActorMotion
     private List<(Node3D Node, Transform3D From)>? _blend;
     private int _blendTicks, _blended;
 
-    /// <summary>Eases the posed nodes from where a blend began, a tick further each call, till it's done.</summary>
-    private void Blend()
+    /// <summary>Eases the posed nodes from where a blend began, a tick further each call, or as many as there were, till it's done.</summary>
+    private void Blend(int ticks = 1)
     {
         if (_blend is not { } nodes)
             return;
-        _blended++;
+        _blended += ticks;
         if (_blended >= _blendTicks || _unseen)
         {
             _blend = null;
