@@ -2,11 +2,16 @@ using System.Numerics;
 using HBHT.Core;
 using HBHT.Core.Actors;
 using HBHT.Core.Balance;
+using HBHT.Core.Chunks;
 using HBHT.Core.Combat;
+using HBHT.Core.Controls;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Movement;
+using HBHT.Core.Physics;
 using HBHT.Core.Rng;
 using HBHT.Core.Scripts;
+using HBHT.Core.Trek;
+using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Editing;
@@ -98,6 +103,44 @@ public sealed class InPlacePlayTests : IDisposable
         Assert.True(scene.Over, $"Not over after {ticks} ticks, waiting for {scene.Runner.Wait}.");
         Assert.NotEmpty(played);
         Assert.All(played, a => Assert.StartsWith("faces:animation/brenna_", a));
+    }
+
+    private sealed class Host(PluginSet plugins) : NullTrekHost
+    {
+        private readonly Dictionary<Wanderer, ActorMotion> _motions = [];
+
+        public ActorMotion Of(Wanderer wanderer) => _motions.TryGetValue(wanderer, out var motion) ? motion
+            : _motions[wanderer] = ActorMotion.AsDrawn(plugins, plugins.Get<ActorRecord>(wanderer.Look.Actor), new Lcg(), wanderer.Pose)!;
+
+        public override IRootMotion Motion(Wanderer wanderer) => Of(wanderer);
+    }
+
+    /// <summary>A guard of the game's, where the game has him, says what he says with the new one's Talk.</summary>
+    [Fact]
+    public void AGuardTalksWithHisOwnHands()
+    {
+        var chunk = _set.Get<ChunkRecord>(RecordId.Parse("aidyn:chunk/0/I13"));
+        var post = chunk.Objects.OfType<NpcObject>().First(n => n.Entity == Guard);
+        var (game, host, mapSet) = (GameState.NewGame(_set), new Host(_set), _set.Get<MapSetRecord>(RecordId.Decimal(RecordTypes.MapSet, 0)));
+        var trek = GameSession.Start(game, host, new ZoneEngine(game, new ChunkStreamer(_set, game, new CollisionWorld(), mapSet, new VisibleWorld())),
+            GameStart.OfNewGame(_set) with { Set = mapSet, Chunk = "I13", Local = post.Position + new Vector3(0, 1, 2) }).Trek;
+        trek.Peaceful = true;
+        var guard = trek.Wanderers.All.Single(w => w.Map.Record.ObjectId(w.Party) == chunk.ObjectId(post.Index));
+        for (var tick = 0; tick < 60; tick++)
+            trek.Tick(() => new PlayerInput(Vector2.Zero));
+        ((IMapObjectHost)trek).Talk(guard.Map, guard.Party);
+        Assert.NotNull(trek.Conversation?.Runner.Page);
+        var played = new HashSet<string>();
+        for (var tick = 0; tick < 300; tick++)
+        {
+            // Alaron has the first word.
+            if (tick % 100 == 50 && trek.Conversation is not null)
+                trek.Press(MenuAction.Accept);
+            trek.Tick(() => new PlayerInput(Vector2.Zero));
+            var machine = host.Of(guard).Machine;
+            played.Add(Animation(machine.Actor, machine.State));
+        }
+        Assert.Contains("faces:animation/guard_talk", played);
     }
 
     /// <summary>She swings with an animation of her own, her blow lands when her own model's does, and what she holds is in her hand.</summary>

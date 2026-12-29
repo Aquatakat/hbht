@@ -347,9 +347,11 @@ public static class BringIn
             // Those the game's makers only numbered come last.
             .OrderBy(n => n.Any(char.IsDigit)).ThenBy(n => n, StringComparer.Ordinal).ToList();
         const int Told = 6;
-        List<string> says = [$"It's in place of {actor}{(whose.Count == 0 ? "" : $", which is the body of {string.Join(", ", whose.Take(Told))}{(whose.Count > Told ? $" and {whose.Count - Told} more" : "")}")}. mod revert {actor} gives {(whose.Count == 1 ? "them" : "it")} the old one back."];
+        List<string> says = [$"It's in place of {actor}{(whose.Count == 0 ? "" : $", which is the body of {string.Join(", ", whose.Take(Told))}{(whose.Count > Told ? $" and {whose.Count - Told} more" : "")}")}. Reverting {actor} gives {(whose.Count == 1 ? "them" : "it")} the old one back."];
         if (had.Any(e => session.Plugins.GetJson(e.Id)?["body"]?["weaponsModelled"]?.ToString() == "true"))
             says.Add($"The old one has its weapon in its hand already, and this one is given what it fights with to hold. If yours has one too, turn on inPlace.weaponsModelled in {ActorOf(scene)}.");
+        if (before is null && had.Select(e => e.Portrait).OfType<RecordId>().Distinct().ToList() is [var portrait])
+            says.Add($"Their portrait is still the old one's: bring a picture in for {portrait} to change that as well.");
         var taken = TakeMoving(session, path, scene, isInPlace: true);
         return taken with
         {

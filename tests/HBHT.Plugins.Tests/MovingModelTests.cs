@@ -487,6 +487,29 @@ public sealed class MovingModelTests : IDisposable
         Assert.Contains("the file it was made in", Assert.Throws<InvalidDataException>(() => AnimatedModel.Write(session.Plugins, Actor, _ => "")).Message);
     }
 
+    /// <summary>One with fingers, and 66 bones in all, is as any other: each bone bends the mesh and is moved by the animations, and what it holds goes in its hand.</summary>
+    [Fact]
+    public void FingersAreBonesAsAnyAre()
+    {
+        var session = Session();
+        BringIn.Bring(session, Desktop("person.glb", MovingModels.Exported("person_hands")), Scene);
+        Assert.Empty(ModNotes.Of(session));
+        var joints = SceneJoints.For(session.Plugins, Scene)!;
+        var idle = ModClip.Read(File.ReadAllBytes(session.Plugins.FindAsset(Animation("person_idle"), "glb")!));
+        foreach (var finger in new[] { "thumb", "index", "middle", "ring", "little" })
+        {
+            for (var n = 1; n <= 3; n++)
+            {
+                Assert.NotNull(joints.Find($"{finger}{n}.L"));
+                // One that never leaves its rest is left out by Blender.
+                if (finger != "thumb")
+                    Assert.Contains(idle.Tracks.Values, t => t.Rest.Bone == $"{finger}{n}.R");
+            }
+        }
+        Assert.True(SceneHands.Has(session.Plugins.Get<ActorRecord>(Actor), joints, SceneHands.Right));
+        Assert.Equal(7, session.Plugins.Get<ActorRecord>(Actor).States.Count);
+    }
+
     /// <summary>An animation is for a model by its bones' names, so it still plays when others have come in between.</summary>
     [Fact]
     public void AClipFindsItsBonesByNameInAModelThatHasMoreSince()

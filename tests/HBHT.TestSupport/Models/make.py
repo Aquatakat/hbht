@@ -132,6 +132,42 @@ for side, s in (("L", 1), ("R", -1)):
         (f"ik_foot.{side}", (s * 0.09, 0.1, 0.05), (s * 0.09, 0.3, 0.05), None),
     ]
 
+# As many bones as a model made with care has: three to a finger, and those that share a limb's twist, a face's eyes and jaw, and the toes.
+FINGERS = [("thumb", 0.45, -0.03, 0.022), ("index", 1.0, -0.026, 0.026), ("middle", 1.02, -0.009, 0.029), ("ring", 1.0, 0.008, 0.026), ("little", 0.95, 0.024, 0.02)]  # name, how far down the hand, how far aside, each joint's length
+MORE = [("jaw", (0, -0.03, 1.55), (0, -0.1, 1.52), "head")]
+for side, s in (("L", 1), ("R", -1)):
+    MORE += [(f"eye.{side}", (s * 0.035, -0.08, 1.615), (s * 0.035, -0.12, 1.615), "head"), (f"clavicle.{side}", (s * 0.03, 0, 1.38), (s * 0.16, 0, 1.38), "chest"), (f"toes.{side}", (s * 0.09, -0.12, 0.03), (s * 0.09, -0.18, 0.03), f"foot.{side}")]
+    for limb in ("upper_arm", "forearm", "thigh", "shin"):
+        under = next(b for b in BONES if b[0] == f"{limb}.{side}")
+        MORE.append((f"{limb}_twist.{side}", tuple((a + b) / 2 for a, b in zip(under[1], under[2])), under[2], f"{limb}.{side}"))
+    start, end = Vector((s * 0.53, -0.02, 1.0)), Vector((s * 0.6, -0.035, 0.92))
+    for finger, down, aside, length in FINGERS:
+        along = (end - start).normalized() if finger != "thumb" else Vector((s * 0.35, -0.6, -0.72)).normalized()
+        at, under = start.lerp(end, down) + Vector((0, aside, 0)), f"hand.{side}"
+        for n in (1, 2, 3):
+            MORE.append((f"{finger}{n}.{side}", tuple(at), tuple(at + along * length), under))
+            at, under = at + along * length, f"{finger}{n}.{side}"
+
+
+def with_hands(body, head):
+    """The person's shapes with fingers on them, and what the more bones share with those the shapes were made for."""
+    for name, start, end, under in MORE:
+        if name[:-3] not in (f[0] for f in FINGERS):
+            continue
+        a, b = Vector(start), Vector(end)
+        thick = 0.0095 if name[-3] != "3" else 0.008
+        body.tube([(a, thick, thick, {name: 0.6, under: 0.4}), (a.lerp(b, 0.5), thick, thick, {name: 1}), (b, thick * 0.85, thick * 0.85, {name: 1})], 0, 6)
+    twists = {b[3]: b[0] for b in MORE if "_twist" in b[0]}
+    for weights in {id(w): w for w in body.weights}.values():
+        for limb, twist in twists.items():
+            if limb in weights:
+                weights[twist] = weights[limb] = weights[limb] / 2
+    for i, (vert, weights) in enumerate(zip(head.verts, head.weights)):
+        if vert.y < -0.09 and vert.z > 1.6 and abs(vert.x) > 0.02:
+            head.weights[i] = {"eye.L" if vert.x > 0 else "eye.R": 1}
+        elif vert.y < -0.06 and vert.z < 1.54:
+            head.weights[i] = {"head": 0.5, "jaw": 0.5}
+
 
 def person_shapes():
     skin, tunic, hose, boot = range(4)
@@ -160,12 +196,14 @@ def person_shapes():
     return body, head
 
 
-def person(name, holder=None, **export):
+def person(name, holder=None, hands=False, **export):
     """The person, with the armature standing as holder has it: its bones and its mesh made the other way, as a rig brought from another program is."""
     fresh()
     weave = cloth("weave", (0.55, 0.12, 0.1), (0.42, 0.08, 0.07))
     materials = [material("Skin", (0.62, 0.36, 0.24)), material("Tunic", (1, 1, 1), weave), material("Hose", (0.13, 0.12, 0.17)), material("Boots", (0.09, 0.05, 0.03))]
     body, head = person_shapes()
+    if hands:
+        with_hands(body, head)
     body = body.object("Body", materials)
     head = head.object("Head", [materials[0], material("Hair", (0.16, 0.07, 0.03)), material("Eyes", (0.01, 0.01, 0.02))])
 
@@ -174,7 +212,7 @@ def person(name, holder=None, **export):
     bpy.context.collection.objects.link(rig)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode="EDIT")
-    for bone, start, end, under in BONES:
+    for bone, start, end, under in BONES + (MORE if hands else []):
         made = armature.edit_bones.new(bone)
         made.head, made.tail = start, end
         made.parent = armature.edit_bones[under] if under else None
@@ -216,6 +254,8 @@ class Animator:
 
     def key(self, frame, turns, hips=(0, 0, 0)):
         """turns: a bone's turn from how it rests, in the world's axes as they are for what it's under, as (x, y, z) in degrees."""
+        # The right hand is closed on what it holds, and the left hangs open.
+        turns = {f"{f}{n}.{side}": (0, s * bend, 0) for side, s, bend in (("L", 1, 14), ("R", -1, 62)) for f, *_ in FINGERS[1:] for n in (1, 2, 3)} | {f"thumb{n}.R": (0, -35, 0) for n in (2, 3)} | turns
         for bone in self.rig.pose.bones:
             if bone.name.startswith("ik_"):
                 continue
@@ -384,6 +424,8 @@ MADE = {
     "person": lambda: person("person"),
     # As a rig from another program: a hundredth the size and lying down, with its strips as the animations.
     "person_cm": lambda: person("person_cm", Matrix.Rotation(math.radians(90), 4, "X") @ Matrix.Scale(0.01, 4), export_animation_mode="NLA_TRACKS"),
+    # With fingers, and near enough as many bones as anyone gives a person in a game.
+    "person_hands": lambda: person("person_hands", hands=True),
     "creature": lambda: creature("creature"),
     "creature_apart": lambda: creature("creature_apart", apart=True),
 }

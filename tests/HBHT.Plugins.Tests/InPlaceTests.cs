@@ -59,7 +59,7 @@ public sealed class InPlaceTests : IDisposable
         var session = Session();
         var brought = BringIn.Bring(session, Person(), Old);
         Assert.Contains(Old, brought.Made);
-        Assert.Contains(brought.Says, s => s.Contains("Bren") && s.Contains("Twin") && s.Contains($"mod revert {Old}"));
+        Assert.Contains(brought.Says, s => s.Contains("Bren") && s.Contains("Twin") && s.Contains($"Reverting {Old}"));
         Assert.Contains(brought.Says, s => s.Contains("inPlace.weaponsModelled"));
 
         // All the game's record says is which.
