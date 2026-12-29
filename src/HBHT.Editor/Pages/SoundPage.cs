@@ -4,6 +4,7 @@ using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
+using HBHT.Plugins.Music;
 using HBHT.Plugins.Records;
 using Godot;
 
@@ -28,6 +29,7 @@ public partial class SoundPage : RecordPage
     private readonly Label _volume = new();
     private readonly Button _softer = new() { Text = "Softer" }, _louder = new() { Text = "Louder" }, _start = new() { Text = "Loop from here", TooltipText = "Has it come back to where the line is." },
         _end = new() { Text = "Loop to here", TooltipText = "Has it go back once it comes to where the line is." }, _none = new() { Text = "Loop all of it", TooltipText = "Has it go round from its beginning to its end." };
+    private readonly CheckBox _high = new() { TooltipText = "The original plays notes this high far too low, often too deep to hear, and so does the game with its own music. Tick it to hear the notes that were written." };
     private readonly Button _bring = new() { Text = "Bring a file in for it…" };
 
     private RecordId _id;
@@ -54,7 +56,7 @@ public partial class SoundPage : RecordPage
             hear.AddChild(part);
         _all.AddChild(hear);
         _changes.AddThemeConstantOverride("h_separation", 12);
-        foreach (var part in new Control[] { _volume, _softer, _louder, _start, _end, _none, _bring })
+        foreach (var part in new Control[] { _volume, _softer, _louder, _start, _end, _none, _high, _bring })
             _changes.AddChild(part);
         _all.AddChild(_changes);
         _play.Pressed += Turn;
@@ -76,6 +78,7 @@ public partial class SoundPage : RecordPage
         _start.Pressed += () => SetLoop(l => l with { Start = Here });
         _end.Pressed += () => SetLoop(l => l with { End = Here });
         _none.Pressed += () => Do(() => SoundEdits.SetLoop(State.Session, _id, null));
+        _high.Toggled += areHigh => Do(() => SoundEdits.SetHighNotes(State.Session, _id, areHigh));
         _bring.Pressed += () => Tab.Press(ModBar.Command.ReplaceFile);
     }
 
@@ -117,6 +120,11 @@ public partial class SoundPage : RecordPage
         foreach (var part in new Control[] { _volume, _softer, _louder, _start, _end, _none })
             part.Visible = isFile;
         _none.Disabled = its?.Loop is null;
+        // Only a song that has such notes has anything to choose.
+        var high = sequence is { Recording: null } notes ? SequenceStream.HighNotes(notes.Stream, notes.Tracks) : 0;
+        _high.Visible = high > 0;
+        _high.Text = high == 1 ? "Play its 1 very high note as written" : $"Play its {high:N0} very high notes as written";
+        _high.SetPressedNoSignal(record?.HighNotes == true);
         _volume.Text = string.Create(CultureInfo.InvariantCulture, $"Volume {its?.Volume ?? 1:0.##}");
         _bring.Text = isFile ? "Put another file in its place…" : sequence is null ? "Bring a file in for it…" : "Put a file of yours in its place…";
         DrawShape(sequence, path);
@@ -126,9 +134,9 @@ public partial class SoundPage : RecordPage
     private string Says(Sequence? sequence, SequenceRecording? its, string? path)
     {
         if (sequence is null)
-            return "There's nothing for it to play yet. Bring in a WAV or an OGG, or drop one on the window.";
+            return "There's nothing for it to play yet. Bring in a WAV, an OGG or an XM, or drop one on the window.";
         if (sequence.Recording is not { } r)
-            return $"The game's own, of notes: {sequence.Tracks} {(sequence.Tracks == 1 ? "track" : "tracks")}, {SoundCanvas.Clock(_seconds)}.";
+            return $"{(_id.Namespace == RecordId.BaseNamespace && State.Session.Mod?.Asset(_id) is null ? "The game's own, of notes" : "Music as notes")}: {sequence.Tracks} {(sequence.Tracks == 1 ? "track" : "tracks")}, {SoundCanvas.Clock(_seconds)}.";
         var by = 20 * Math.Log10(r.Gain);
         return string.Create(CultureInfo.InvariantCulture, $"{(its?.Music == true ? "Music" : "A sound")}, {SoundCanvas.Clock(_seconds)}, {(r.Channels == 2 ? "stereo" : "mono")}, {r.Rate:N0} Hz, {Path.GetExtension(path)?.TrimStart('.').ToUpperInvariant()}. ")
             + (its?.Loudness is { } loudness ? string.Create(CultureInfo.InvariantCulture, $"The file's loudness is {loudness:0.0} LUFS, and it's played {Math.Abs(by):0} dB {(by < 0 ? "softer" : "louder")}, {(its.Volume == 1 ? "as loud as the game's own" : its.Volume > 1 ? "louder than the game's own" : "softer than the game's own")}.")
@@ -139,7 +147,7 @@ public partial class SoundPage : RecordPage
 
     private void DrawShape(Sequence? sequence, string? path)
     {
-        var of = sequence is null ? "" : path is null ? _id.ToString() : $"{path} {new FileInfo(path).LastWriteTimeUtc.Ticks}";
+        var of = sequence is null ? "" : path is null ? $"{_id} {sequence.HighNotes} {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(sequence.Stream))}" : $"{path} {new FileInfo(path).LastWriteTimeUtc.Ticks}";
         if (of == _shapeOf)
             return;
         _shaping?.Cancel();

@@ -120,6 +120,25 @@ public static class SequenceStream
         return ([.. stream], loopPosition);
     }
 
+    /// <summary>How many notes of a song are heard at a pitch over 65,535 Hz, which the original's player wraps round to a low one.</summary>
+    public static int HighNotes(ReadOnlySpan<byte> stream, int tracks)
+    {
+        var count = 0;
+        var isPlaying = new bool[tracks];
+        var isCounted = new bool[tracks];
+        foreach (var tick in Read(stream, tracks).Ticks)
+            for (var t = 0; t < tracks; t++)
+            {
+                if (tick[t].Note)
+                    (isPlaying[t], isCounted[t]) = (true, false);
+                if (!isPlaying[t] || isCounted[t] || tick[t].Hz <= ModuleSong.MostKept || tick[t].Volume == 0)
+                    continue;
+                isCounted[t] = true;
+                count++;
+            }
+        return count;
+    }
+
     private static byte TempoAt(SongTicks song, int tick) =>
         song.Tempos.Where(t => t.Key <= tick).OrderBy(t => t.Key).Select(t => t.Value).LastOrDefault((byte)125);
 

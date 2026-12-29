@@ -54,6 +54,8 @@ public sealed class ModuleRoundTripTests(Na10Import fixture) : IDisposable
         Assert.Empty(module.Samples);
         Assert.True(module.Instruments.All(i => i.Sample.Namespace == RecordId.BaseNamespace));
 
+        Assert.Equal(48, SequenceStream.HighNotes(File.ReadAllBytes(fixture.Data.Set.FindAsset(Jundar, "dcm")!), 10));
+
         // Its C7s wrap round to low notes in the game's own, and don't in one that's brought in.
         Assert.True(module.HighNotes);
         var was = Sequence.Load(fixture.Data.Set, Jundar);

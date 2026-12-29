@@ -195,6 +195,23 @@ public sealed class ModuleSongTests : IDisposable
     }
 
     [Fact]
+    public void HighNotesAreCountedAsTheyreHeardAndCanBeTurnedOnAndOff()
+    {
+        // One at 133,808 Hz, one that's silent, and one that's low.
+        var (stream, _) = SequenceStream.Write(XmPlayer.Play(Module(Plain(), Note(97 - 1), Note(96, 1, 0x10), Note(49)) with { Instruments = [new("saw", [new XmSample("saw", Saw, RelativeNote: 1)])] }).Song);
+        Assert.Equal(1, SequenceStream.HighNotes(stream, 1));
+
+        var session = Session();
+        SoundEdits.SetHighNotes(session, Theme, true);
+        Assert.True(session.Plugins.Get<SequenceRecord>(Theme).HighNotes);
+        session.Save();
+        Assert.True(ModSession.Open(_temp.Root, "mymod").CheckRest().Report.IsClean);
+        // Off again, there's nothing left of it in the mod.
+        SoundEdits.SetHighNotes(session, Theme, false);
+        Assert.Null(session.ChangeTo(Theme));
+    }
+
+    [Fact]
     public void WhatCantBeUsedIsRefusedWithTheReason()
     {
         var session = Session();

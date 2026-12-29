@@ -5,7 +5,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Editing;
 
-/// <summary>What a sound's page does to it (docs/systems/editor.md#a-sound): how loud a mod's file is played, and what it goes round.</summary>
+/// <summary>What a sound's page does to it (docs/systems/editor.md#a-sound): how loud a mod's file is played, what it goes round, and whether a song's highest notes play as they're written.</summary>
 public static class SoundEdits
 {
     /// <summary>Has a sound be so loud beside the game's own, kept to what can be.</summary>
@@ -24,6 +24,16 @@ public static class SoundEdits
             else
                 r["loop"] = new JsonObject { ["start"] = loop.Start, ["end"] = loop.End };
         });
+
+    /// <summary>Has a song's notes over 65,535 Hz play as high as they're written, or low, as the original plays its own (docs/systems/audio.md#music-from-a-tracker).</summary>
+    public static SessionChange SetHighNotes(ModSession session, RecordId id, bool areHigh) =>
+        session.Edit($"Play the high notes of {Name(session, id)} {(areHigh ? "as written" : "low, as the original does")}", mod => mod.Change(id, record =>
+        {
+            if (areHigh)
+                record["highNotes"] = true;
+            else
+                record.Remove("highNotes");
+        }));
 
     private static string Name(ModSession session, RecordId id) => RecordNames.Of(session.Catalog, id);
 

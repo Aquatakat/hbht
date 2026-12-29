@@ -770,6 +770,7 @@ The game's music isn't recorded. It's notes, played on samples as it goes, and y
 3. **Bring it in**: drop it on the editor's window, or `hbht-cli mod bring jundar.xm aidyn:sequence/0x061C` to put it in place of the old one. Without the ID it's a new piece of yours, for a `music` to name.
 
 - **To go back to somewhere other than the beginning**, put the effect `Bxx` in the last row, where `xx` is the place in the order to go to. A note that's held over the join is cut off there.
+- **Very high notes** play as you wrote them. The game's own come out far too low, often too deep to hear, as they did on the N64: there's one missing from the Jundar music's tune. To hear those as they were written, open the song and tick *Play its very high notes as written*, or set `"highNotes": true` on its record.
 - **The game has 16 steps of loudness** where a tracker has more, so a slow fade is a little rougher than you hear it in OpenMPT.
 - **Don't put the `.xm` itself in your mod or give it to anyone**: it has the game's samples in it.
 
