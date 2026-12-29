@@ -24,9 +24,30 @@ public static class ModNotes
             .. touched.Where(i => i.Type is RecordTypes.Journal or RecordTypes.Flag).Select(i => i.Type == RecordTypes.Flag ? EntryOf(session.Plugins, i) : i).OfType<RecordId>().Distinct()
                 .Select(i => OfEntry(session.Catalog, i)).OfType<ModNote>(),
             .. touched.Where(i => i.Type == RecordTypes.Chunk).SelectMany(i => OfChunk(session.Catalog, i)),
+            .. touched.Where(i => i.Type == RecordTypes.Shot).SelectMany(i => OfShot(session.Plugins, i)),
             .. touched.SelectMany(i => OfAsset(session.Plugins, i)),
             .. touched.SelectMany(i => InPlaceNotes.Of(session, i)),
             .. hears ? touched.Where(i => i.Type == RecordTypes.Sequence).SelectMany(i => OfSound(session.Plugins, i)) : []];
+    }
+
+    /// <summary>Who in a composed shot is told to have an expression that their model hasn't got, or to look with eyes that it hasn't.</summary>
+    private static IEnumerable<ModNote> OfShot(PluginSet plugins, RecordId id)
+    {
+        foreach (var member in plugins.TryGet<ShotRecord>(id)?.Cast ?? [])
+        {
+            if ((member.Entity ?? member.Model) is not { } who || who.Type is not (RecordTypes.Entity or RecordTypes.Actor))
+                continue;
+            foreach (var face in member.Expressions ?? [])
+            {
+                if (face.Expression is { } expression && ActorFace.Lacks(plugins, who, expression) is { } lacks)
+                    yield return new ModNote(id, $"cast[{member.Key}].expressions[{face.Tick}].expression", lacks);
+            }
+            foreach (var look in member.Looks ?? [])
+            {
+                if (look.EyesOnly && who.Type == RecordTypes.Entity && HeadRules.HasNoEyes(plugins, who))
+                    yield return new ModNote(id, $"cast[{member.Key}].looks[{look.Tick}].eyesOnly", $"{plugins.TryGet<DbRecord>(who)?.Name ?? member.Key} looks at nothing: this is for the eyes alone, and their model has none that turn.");
+            }
+        }
     }
 
     /// <summary>Who in a chunk is to be found in a pose that their model has no animation for (docs/systems/wanderers.md#a-pose), and what of its errands won't be done (<see cref="Errands"/>).</summary>

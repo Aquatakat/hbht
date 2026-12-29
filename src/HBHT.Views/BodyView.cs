@@ -269,7 +269,22 @@ public abstract partial class BodyView : Node3D
     {
         Place(Body.Sphere.Position - new System.Numerics.Vector3(0, Body.Sphere.Radius, 0), Body.Heading, Body.Movement);
         _follower?.Follow();
+        Express(Shows, BlinkSeed, Age++);
     }
+
+    /// <summary>What's on its face, over its animation, or null for nothing.</summary>
+    protected virtual FaceMix? Shows => null;
+
+    /// <summary>What sets its blinking apart from everyone else's (<see cref="Blinking"/>): where it was first.</summary>
+    protected virtual uint BlinkSeed => _blinkSeed ??= Blinking.SeedOf(BitConverter.SingleToInt32Bits(Body.Sphere.Position.X), BitConverter.SingleToInt32Bits(Body.Sphere.Position.Z));
+
+    private uint? _blinkSeed;
+
+    /// <summary>The tick it blinks by: how many it has been drawn for.</summary>
+    protected virtual int Age { get; set; }
+
+    /// <summary>Has its face show something over its animation, and blink (<see cref="ActorAnimator.Express"/>). Call after each tick, and after it's posed.</summary>
+    protected void Express(FaceMix? shows, uint seed, int tick) => _model?.Animator?.Express(shows, seed, tick);
 
     /// <summary>
     /// Moves the node to feet at <paramref name="feet"/>, smoothed as <see cref="Sync"/> says for <paramref name="movement"/>, and turns
@@ -302,8 +317,8 @@ public abstract partial class BodyView : Node3D
         _follower.Follow(state, clock);
     }
 
-    /// <summary>Has its head turned over its animation (<see cref="ActorAnimator.Look"/>), or with null as that has it. Call after each tick.</summary>
-    protected void Look(HeadTurn? to)
+    /// <summary>Has its head and its eyes turned over its animation (<see cref="ActorAnimator.Look"/>), or with null as that has them. Call after each tick.</summary>
+    protected void Look(Gaze? to)
     {
         if (to is not null)
             _head ??= HeadRig.For(_plugins!, _actor!);

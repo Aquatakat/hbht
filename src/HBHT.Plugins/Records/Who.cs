@@ -77,6 +77,7 @@ public partial record ScriptOp
             ActorFace o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
             ActorFade o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
             ActorLook { At: { } at } o when Who.Is(at) || Who.Is(o.Entity) => o with { Entity = At(o.Entity), At = At(at) },
+            ActorExpress o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
             ActorLook o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
             BattleAddEnemy o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
             CheckMember o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },

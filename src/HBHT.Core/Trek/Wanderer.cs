@@ -55,6 +55,9 @@ public sealed partial class Wanderer
     /// <summary>The party's entity's model and size.</summary>
     public EntityBody Look { get; }
 
+    /// <summary>What's on its face, while a conversation with it says (<see cref="Scripts.ExpressCue"/>).</summary>
+    public Actors.FaceShown Shows { get; } = new();
+
     public Body Body { get; }
 
     private CollisionSphere? _lies;

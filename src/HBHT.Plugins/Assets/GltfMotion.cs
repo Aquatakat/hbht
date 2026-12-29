@@ -28,12 +28,14 @@ internal sealed class GltfMotion
     private readonly JsonObject root;
     private readonly byte[] bin;
     private readonly List<string> notes;
+    private readonly bool hasShapes;
     private readonly Dictionary<int, int> _parents = [];
 
     /// <param name="notes">Where what an animation has that's left out is said.</param>
-    public GltfMotion(JsonObject root, byte[] bin, List<string> notes)
+    /// <param name="hasShapes">Whether shape keys are moved too (<see cref="Weight"/>), rather than left out.</param>
+    public GltfMotion(JsonObject root, byte[] bin, List<string> notes, bool hasShapes = false)
     {
-        (this.root, this.bin, this.notes) = (root, bin, notes);
+        (this.root, this.bin, this.notes, this.hasShapes) = (root, bin, notes, hasShapes);
         Nodes = root["nodes"] as JsonArray ?? [];
         for (var i = 0; i < Nodes.Count; i++)
         {
@@ -79,6 +81,12 @@ internal sealed class GltfMotion
             if (OrdinaryModel.Whole(target["node"]) is not { } node)
                 continue;
             var path = (string)target["path"]!;
+            if (path == Weights && hasShapes)
+            {
+                if (ShapesOf(node).Count is > 0 and var shapes)
+                    (Channels.TryGetValue(node, out var its) ? its : Channels[node] = [])[path] = Channel(animation, channel, shapes);
+                continue;
+            }
             if (path is not (GlbReader.Translation or GlbReader.Rotation or GlbReader.Scale))
             {
                 notes.Add("Its shape keys are left out: only parts move.");
@@ -95,7 +103,7 @@ internal sealed class GltfMotion
     {
         var sampler = animation["samplers"]![OrdinaryModel.Whole(channel["sampler"])!.Value]!;
         var interpolation = (string?)sampler["interpolation"] ?? "LINEAR";
-        var (times, values) = (Floats(OrdinaryModel.Whole(sampler["input"])!.Value, 1), Floats(OrdinaryModel.Whole(sampler["output"])!.Value, width));
+        var (times, values) = (Floats(OrdinaryModel.Whole(sampler["input"])!.Value, 1), Floats(OrdinaryModel.Whole(sampler["output"])!.Value, (string?)channel["target"]!["path"] == Weights ? 1 : width));
         if (times.Length == 0 || values.Length != times.Length * width * (interpolation == "CUBICSPLINE" ? 3 : 1))
             throw new FormatException();
         for (var i = 1; i < times.Length; i++)
@@ -105,6 +113,30 @@ internal sealed class GltfMotion
         }
         return new GltfChannel(OrdinaryModel.Whole(channel["target"]!["node"]) ?? -1, (string)channel["target"]!["path"]!, times, values, interpolation);
     }
+
+    // ---- Shape keys ---------------------------------------------------------------------------------------------------
+
+    /// <summary>A channel's path that drives a mesh's shape keys, all of them at once.</summary>
+    public const string Weights = "weights";
+
+    private readonly Dictionary<int, IReadOnlyList<(string Name, float Still)>> _shapes = [];
+
+    /// <summary>The shape keys of what a node draws, in their order, and how much of each there is where nothing moves it. None for a node without.</summary>
+    public IReadOnlyList<(string Name, float Still)> ShapesOf(int node)
+    {
+        if (_shapes.TryGetValue(node, out var known))
+            return known;
+        var mesh = OrdinaryModel.Whole(Nodes[node]!["mesh"]) is { } m ? root["meshes"]![m]! : null;
+        var count = (mesh?["primitives"] as JsonArray ?? []).Select(p => (p!["targets"] as JsonArray)?.Count ?? 0).DefaultIfEmpty(0).Max();
+        var (names, rest) = (mesh?["extras"]?["targetNames"] as JsonArray, (Nodes[node]!["weights"] ?? mesh?["weights"]) as JsonArray);
+        return _shapes[node] = [.. Enumerable.Range(0, count).Select(i => (
+            names?.Count > i && (string?)names[i] is { Length: > 0 } name ? name : string.Create(CultureInfo.InvariantCulture, $"shape {i + 1}"),
+            rest?.Count > i ? (float)double.Parse(rest[i]!.ToJsonString(), CultureInfo.InvariantCulture) : 0))];
+    }
+
+    /// <summary>How much there is of one of a node's shape keys at a time.</summary>
+    public float Weight(int node, int shape, float time) =>
+        Channels.TryGetValue(node, out var channels) && channels.TryGetValue(Weights, out var channel) ? Sample(channel, ShapesOf(node).Count, time)[shape] : ShapesOf(node)[shape].Still;
 
     /// <summary>What a channel of one number has at a time.</summary>
     public static float Value(GltfChannel channel, float time) => Sample(channel, 1, time)[0];
@@ -188,7 +220,7 @@ internal sealed class GltfMotion
             var (outOf, into, span, u2, u3) = (Key(next - 1, 2), Key(next, 0), to - from, u * u, u * u * u);
             return [.. Enumerable.Range(0, width).Select(c => (2 * u3 - 3 * u2 + 1) * a[c] + (u3 - 2 * u2 + u) * span * outOf[c] + (3 * u2 - 2 * u3) * b[c] + (u3 - u2) * span * into[c])];
         }
-        if (width == 4)
+        if (width == 4 && channel.Path != Weights)
         {
             var q = Quaternion.Slerp(Turn(a), Turn(b), u);
             return [q.X, q.Y, q.Z, q.W];

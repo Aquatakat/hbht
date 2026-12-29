@@ -43,6 +43,7 @@ public partial class CombatantView : BodyView
         Drawn = drawn;
         Place(drawn.Feet, drawn.Heading, drawn.Movement);
         Follow(drawn.ActorState, drawn.ActorClock, starts, jumped ? BattleComposer.BlendTicks : 0);
+        Express(null, BlinkSeed, Age++);
         Hold([drawn.Arm, drawn.Hand, drawn.Notes]);
     }
 

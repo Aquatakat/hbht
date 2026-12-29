@@ -213,7 +213,7 @@ public sealed class ActorAnimator : IActorMotion
             foreach (var child in node.GetChildren())
                 stack.Push(child);
         }
-        (_blend, _blendTicks, _blended) = (nodes, ticks, 0);
+        (_blend, _blendTicks, _blended, _blendWeights) = (nodes, ticks, 0, [.. _weights]);
         TurnHead();
     }
 
@@ -250,6 +250,7 @@ public sealed class ActorAnimator : IActorMotion
         }
         TurnHead();
         _skinned?.Update();
+        ShowShapes();
     }
 
     /// <summary>
@@ -345,6 +346,12 @@ public sealed class ActorAnimator : IActorMotion
             if (_warned != index && !_still.Contains(state.Animation))
                 GD.PushWarning($"{Machine.Actor.Id} has no animation {animation.Name}.");
             _warned = index;
+            // One that moves nothing but shape keys poses no part of it.
+            if (_face?.Moves(index) == true)
+            {
+                _shown = (index, (int)Math.Round(seconds * 60) + 1);
+                ShowShapes();
+            }
             return;
         }
         Unturn();
@@ -367,30 +374,31 @@ public sealed class ActorAnimator : IActorMotion
         TurnHead();
         _mirroring?.Update();
         _skinned?.Update();
+        ShowShapes();
     }
 
     // ---- The head --------------------------------------------------------------------------------------------------------
 
     private HeadRig? _head;
-    private HeadTurn? _gaze;
+    private Gaze? _gaze;
 
     /// <summary>The state and clock the scene is posed at, which a still animation leaves it at.</summary>
     private (int State, int Clock) _shown = (-1, 0);
 
     /// <summary>The head's nodes, once it has been turned, and how the animation has each while it is.</summary>
-    private Node3D[]? _headNodes;
+    private Node3D[]? _headNodes, _eyeNodes;
     private readonly List<(Node3D Node, Transform3D Was)> _turned = [];
 
     /// <summary>
-    /// Has its head turned over whatever it plays from now on (docs/formats/actors.md#heads), as it's posed now and each time it's posed again, or with null as its animation has it.
+    /// Has its head, and its eyes where its model's turn, turned over whatever it plays from now on (docs/formats/actors.md#heads), as it's posed now and each time it's posed again, or with null as its animation has them.
     /// </summary>
-    public void Look(HeadRig? head, HeadTurn? to)
+    public void Look(HeadRig? head, Gaze? to)
     {
         if (_gaze == to && ReferenceEquals(_head, head))
             return;
         Unturn();
         if (!ReferenceEquals(_head, head))
-            _headNodes = null;
+            _headNodes = _eyeNodes = null;
         (_head, _gaze) = (head, to);
         TurnHead();
         _mirroring?.Update();
@@ -399,18 +407,35 @@ public sealed class ActorAnimator : IActorMotion
 
     private void Unturn()
     {
-        foreach (var (node, was) in _turned)
-            node.Transform = was;
+        // The last first, as one may have been turned twice.
+        for (var i = _turned.Count - 1; i >= 0; i--)
+            _turned[i].Node.Transform = _turned[i].Was;
         _turned.Clear();
     }
 
     private void TurnHead()
     {
-        if (_gaze is not { } to || _head?.Move(_shown.State, _shown.Clock, to) is not { } move)
+        PoseFace();
+        if (_gaze is not { } to || _head?.Stand(_shown.State, _shown.Clock) is not { } stand)
             return;
-        _headNodes ??= [.. _head.Head.Nodes.Select(name => FindNode(_instance, n => n is Node3D && n.Name == name)).OfType<Node3D>()];
-        var by = move.ToGodot();
-        foreach (var node in _headNodes)
+        if (to.Head is { } head)
+            Turn(_headNodes ??= NodesOf(_head.Head.Nodes), HeadRig.Move(stand, head).ToGodot());
+        if (!_head.HasEyes)
+            return;
+        _eyeNodes ??= NodesOf(_head.Head.Eyes);
+        for (var i = 0; i < _eyeNodes.Length; i++)
+        {
+            if (to.Eye(i) is var eye && eye != default)
+                Turn([_eyeNodes[i]], HeadRig.EyeMove(stand, to.Head, i, eye).ToGodot());
+        }
+    }
+
+    private Node3D[] NodesOf(IReadOnlyList<string> names) => [.. names.Select(name => FindNode(_instance, n => n is Node3D && n.Name == name)).OfType<Node3D>()];
+
+    /// <summary>Has some nodes make a move in the scene's space, over how they're posed.</summary>
+    private void Turn(Node3D[] nodes, Transform3D by)
+    {
+        foreach (var node in nodes)
         {
             var under = Transform3D.Identity;
             for (var at = node.GetParent(); at is Node3D up && up != _instance; at = up.GetParent())
@@ -422,6 +447,74 @@ public sealed class ActorAnimator : IActorMotion
             _turned.Add((node, was));
             node.Transform = under.AffineInverse() * by * under * was;
         }
+    }
+
+    // ---- The face --------------------------------------------------------------------------------------------------------
+
+    private FaceRig? _face;
+    private ShapedMeshes? _shapes;
+    private FaceMix? _shows;
+    private float _blink;
+    private float[] _weights = [], _blendWeights = [];
+    private Dictionary<string, Node3D>? _faceNodes;
+
+    /// <summary>Gives it the face of a model that has one (docs/formats/actors.md#expressions), whose shape keys its animations may move too. Before it's drawn.</summary>
+    internal void Give(FaceRig? face)
+    {
+        (_face, _shapes) = (face, ShapedMeshes.For(_instance, face?.Shapes));
+        _weights = new float[face?.Shapes.Count ?? 0];
+        ShowShapes();
+    }
+
+    /// <summary>What's on its face from now on, over whatever it plays, and the blink of someone (<see cref="Blinking"/>) on a tick. Call after each tick.</summary>
+    /// <param name="shows">What's on it, or null for nothing.</param>
+    public void Express(FaceMix? shows, uint seed, int tick)
+    {
+        if (_face is null || _face.BlinkAt(_shown.State, seed, tick) is var blink && blink == _blink && ReferenceEquals(shows, _shows))
+            return;
+        if (_unseen || !_face.HasBones)
+        {
+            (_shows, _blink) = (shows, blink);
+        }
+        else
+        {
+            Unturn();
+            (_shows, _blink) = (shows, blink);
+            TurnHead();
+            _skinned?.Update();
+        }
+        if (!_unseen)
+            ShowShapes();
+    }
+
+    private void PoseFace()
+    {
+        if (_face is not { HasBones: true } || _shows is null && _blink <= 0)
+            return;
+        _faceNodes ??= _face.Face.Scene.Poses.SelectMany(p => p.Bones).Select(b => b.Node).Distinct().Select(name => (name, FindNode(_instance, n => n is Node3D && n.Name == name) as Node3D))
+            .Where(n => n.Item2 is not null).ToDictionary(n => n.name, n => n.Item2!);
+        foreach (var bone in _face.Bones(_shows, _blink))
+        {
+            if (!_faceNodes.TryGetValue(bone.Node, out var node))
+                continue;
+            var was = node.Transform;
+            _turned.Add((node, was));
+            var (scale, turn) = (was.Basis.Scale, was.Basis.Orthonormalized().GetRotationQuaternion());
+            node.Transform = new Transform3D(new Basis((turn * bone.Turn.ToGodot()).Normalized()) * Basis.FromScale(scale * bone.Size.ToGodot()), was.Origin + bone.Move.ToGodot());
+        }
+    }
+
+    private void ShowShapes()
+    {
+        if (_shapes is null)
+            return;
+        _face!.Weigh(_shown.State, _shown.Clock, _shows, _blink, _weights);
+        if (_blend is not null && _blendWeights.Length == _weights.Length)
+        {
+            for (var i = 0; i < _weights.Length; i++)
+                _weights[i] = Mathf.Lerp(_blendWeights[i], _weights[i], (float)_blended / _blendTicks);
+        }
+        _shapes.Set(_weights);
     }
 
     /// <summary>

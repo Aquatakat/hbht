@@ -464,6 +464,10 @@ public sealed class CutScene
             case LookCue look:
                 LookFrom(look);
                 break;
+            case ExpressCue express:
+                if (Speaker(express.Actor, "have an expression") is { } shows)
+                    shows.Shows.Tell(express.Expression, express.Strength, express.Ticks);
+                break;
             case MoveCue move:
                 if (Speaker(move.Actor, "walk") is { } walker && Point(move.Mark) is { } to)
                 {
@@ -525,7 +529,7 @@ public sealed class CutScene
                 return;
             at = () => place;
         }
-        actor.LookTo((look.At, look.Mark, look.By, look.Ticks), at, look.By, look.Ticks);
+        actor.LookTo((look.At, look.Mark, look.By, look.Ticks, look.EyesOnly), at, look.By, look.Ticks, look.EyesOnly);
     }
 
     /// <summary>Spawns an actor at a mark, set down on the ground (<c>CreateActor</c>).</summary>
@@ -544,7 +548,7 @@ public sealed class CutScene
         body.SnapNextFace = true;
         body.GiveUpTicks = GiveUpTicks;
         body.Bounds = Stage.Bounds;
-        _actors.Add(new CutSceneActor(entity, look, body));
+        _actors.Add(new CutSceneActor(entity, look, body) { Number = _actors.Count });
     }
 
     /// <summary>

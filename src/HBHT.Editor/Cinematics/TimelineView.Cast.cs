@@ -83,7 +83,7 @@ public sealed partial class TimelineView
             else if (int.TryParse(now.Name, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var tick) && now.Parent is { } list)
                 Choose(list.Text == "camera.shakes" ? new CinematicPick(CinematicLane.Shakes, cast.Shot, tick) : list.Text == "camera.path" ? new CinematicPick(CinematicLane.Camera, cast.Shot, tick)
                     : list.Text is "weather.path" or "weather.lightning" ? CinematicPick.AirOf(cast.Shot, tick, list.Name == "lightning")
-                    : list is { Name: not "looks", Parent: { Parent.Text: "cast" } of } ? new CinematicPick(CinematicLane.Cast, cast.Shot, tick, of.Name, list.Name switch { "path" => ShotCastPart.Mark, "cues" => ShotCastPart.Cue, _ => ShotCastPart.Hold }) : Here);
+                    : list is { Name: not ("looks" or "expressions"), Parent: { Parent.Text: "cast" } of } ? new CinematicPick(CinematicLane.Cast, cast.Shot, tick, of.Name, list.Name switch { "path" => ShotCastPart.Mark, "cues" => ShotCastPart.Cue, _ => ShotCastPart.Hold }) : Here);
         };
 
         _names.MouseFilter = MouseFilterEnum.Stop;

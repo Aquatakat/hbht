@@ -378,7 +378,7 @@ public static class BringIn
         ReadModel model;
         try
         {
-            model = MovingModel.Read(Packed(path, Whole(path)!), id, [.. session.Plugins.All<RequestRecord>(RecordTypes.Request).Select(r => (r.Id, r.Label))]);
+            model = MovingModel.Read(Packed(path, Whole(path)!), id, [.. session.Plugins.All<RequestRecord>(RecordTypes.Request).Select(r => (r.Id, r.Label)), .. session.Plugins.All<ExpressionRecord>(RecordTypes.Expression).Select(e => (e.Id, e.Label))]);
         }
         catch (InvalidDataException e)
         {

@@ -361,6 +361,9 @@ public sealed partial class PluginSet
         private bool Has(RecordId id)
         {
             SetReads.Now?.Named.Add(id);
+            // One of the engine's that parses is one of the few there are.
+            if (Expressions.Is(id))
+                return true;
             if (RecordTypes.ClassOf(id.Type) is not null)
                 return set.HasRecord(id);
             if (id.Type == RecordTypes.MapObject)

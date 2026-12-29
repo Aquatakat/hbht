@@ -33,6 +33,17 @@ public partial class CutSceneActorView : BodyView
 
     public CutSceneActor Actor { get; }
 
+    protected override Core.Actors.FaceMix? Shows => Actor?.Shows.Now;
+
+    protected override uint BlinkSeed => Actor?.BlinkSeed ?? 0;
+
+    /// <summary>Its film's or its scene's, which are the same whenever a tick is shown.</summary>
+    protected override int Age
+    {
+        get => Actor?.Age ?? 0;
+        set { }
+    }
+
     /// <summary>Poses it at a state of its animations and a tick of that, as a film has it.</summary>
     public void Pose(int state, int clock)
     {

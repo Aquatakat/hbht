@@ -8,7 +8,8 @@ namespace HBHT.Plugins.Assets;
 /// <param name="Animation">The animation their scene is posed by, or null for as it stands.</param>
 /// <param name="Key">Which of its keys, from 0.</param>
 /// <param name="Head">The move their head makes over that, in their scene's space, where they look at something.</param>
-public readonly record struct ShotModelPose(Vector3 Place, float Turn, RecordId? Animation, int Key, Matrix4x4? Head = null);
+/// <param name="First">The move that the first of their eyes makes after that, and <paramref name="Second"/> the second.</param>
+public readonly record struct ShotModelPose(Vector3 Place, float Turn, RecordId? Animation, int Key, Matrix4x4? Head = null, Matrix4x4? First = null, Matrix4x4? Second = null);
 
 /// <summary>
 /// A composed shot written out for an artist's program to move its camera in (docs/systems/cinematics.md#a-move-from-blender): the place as it's drawn, the cast as they move, and the camera as it goes now, 60 keys a
@@ -70,7 +71,8 @@ public sealed class ShotModel
     /// <param name="root">The transform whose place is held still, as an actor's root is, or null for none.</param>
     /// <param name="head">A head of a scene of its own, with the locator it's on, or null for one that's of a piece.</param>
     /// <param name="parts">The nodes that their head is, which <see cref="ShotModelPose.Head"/> moves with all that's under them.</param>
-    public void Move(string name, SceneFile scene, float scale, int? root, IReadOnlyList<ShotModelPose> poses, (SceneFile Scene, int Locator)? head = null, IReadOnlyList<string>? parts = null)
+    /// <param name="eyes">The nodes that are their eyes, one or two.</param>
+    public void Move(string name, SceneFile scene, float scale, int? root, IReadOnlyList<ShotModelPose> poses, (SceneFile Scene, int Locator)? head = null, IReadOnlyList<string>? parts = null, IReadOnlyList<string>? eyes = null)
     {
         var source = Of(scene);
         var skeleton = source.Asset.Skeleton;
@@ -79,10 +81,11 @@ public sealed class ShotModel
         var under = Add(new JsonObject { ["name"] = name }, _cast);
         Keep(under, body);
         var turned = (parts ?? []).Select(skeleton.Find).Where(n => n >= 0).ToHashSet();
+        var looking = (eyes ?? []).Select(skeleton.Find).ToList();
         foreach (var (node, mesh) in source.Drawn)
         {
-            var isHead = IsHead(node);
-            Part(mesh, p => Turned(skeleton.At(node, p.Animation, p.Key, p.Animation is null ? -1 : held, pivot), p, isHead));
+            var (isHead, eye) = (IsHead(node), EyeOf(node));
+            Part(mesh, p => Looking(Turned(skeleton.At(node, p.Animation, p.Key, p.Animation is null ? -1 : held, pivot), p, isHead), p, eye));
         }
         if (head is var (on, locator) && skeleton.HasLocator(locator))
         {
@@ -101,6 +104,15 @@ public sealed class ShotModel
                 node = skeleton.ParentOf(node);
             return node >= 0;
         }
+
+        int EyeOf(int node)
+        {
+            while (node >= 0 && !looking.Contains(node))
+                node = skeleton.ParentOf(node);
+            return node < 0 ? -1 : looking.IndexOf(node);
+        }
+
+        static Matrix4x4 Looking(Matrix4x4 at, ShotModelPose pose, int eye) => (eye switch { 0 => pose.First, 1 => pose.Second, _ => null }) is { } move ? at * move : at;
 
         static Matrix4x4 Turned(Matrix4x4 at, ShotModelPose pose, bool isHead) => isHead && pose.Head is { } move ? at * move : at;
 

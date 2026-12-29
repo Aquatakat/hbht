@@ -83,13 +83,26 @@ public sealed class CutSceneActor
         _fade = fade.Gone < fade.Ticks ? fade : null;
     }
 
-    /// <summary>Which way its head is turned over its animation (<see cref="ScriptOp.ActorLook"/>), as they both are now, or null for as the animation has it.</summary>
-    public HeadTurn? Gaze { get; internal set; }
+    /// <summary>Which way its head and its eyes are turned over its animation (<see cref="ScriptOp.ActorLook"/>), as they all are now, or null for as the animation has it.</summary>
+    public Gaze? Gaze { get; internal set; }
+
+    /// <summary>What's on its face (<see cref="ScriptOp.ActorExpress"/>).</summary>
+    public FaceShown Shows { get; } = new();
+
+    /// <summary>Which of the scene's actors it is, by when it came in, which with its entity is whose blinking it has; and the tick it blinks by, from when it did.</summary>
+    internal int Number { get; init; }
+
+    public uint BlinkSeed => _blinkSeed ??= Blinking.SeedOf($"{Entity} {Number}");
+
+    private uint? _blinkSeed;
+
+    /// <summary>How many ticks it has been in the scene.</summary>
+    public int Age { get => _ticks; internal set => _ticks = value; }
 
     /// <summary>What its head is and how it goes, once something has been asked of it or of whom it's looked at by, or null for none.</summary>
     internal HeadRig? Rig { get; private set; }
 
-    private readonly List<HeadLook> _looks = [];
+    private readonly List<HeadLook> _looks = [], _eyes = [];
     private object? _lookedAt;
     private bool _isRigged;
     private int _ticks;
@@ -109,12 +122,16 @@ public sealed class CutSceneActor
     /// </summary>
     /// <param name="what">What says that it's the same again.</param>
     /// <param name="at">Where that is now, in the map set, or null for nowhere.</param>
-    internal void LookTo(object what, Func<Vector3?>? at, HeadTurn by, int ticks)
+    /// <param name="eyesOnly">For its eyes alone.</param>
+    internal void LookTo(object what, Func<Vector3?>? at, HeadTurn by, int ticks, bool eyesOnly = false)
     {
-        if (_looks.Count > 0 && what.Equals(_lookedAt))
+        if (_eyes.Count > 0 && what.Equals(_lookedAt))
             return;
         _lookedAt = what;
-        _looks.Add(new HeadLook(_ticks, Math.Max(0, ticks), at is null ? null : _ => at() is { } place ? InScene(place) : null, by));
+        var look = new HeadLook(_ticks, Math.Max(0, ticks), at is null ? null : _ => at() is { } place ? InScene(place) : null, by, eyesOnly);
+        _eyes.Add(HeadLooks.ForEyes(look, _looks.Count > 0 ? _looks[^1] : null));
+        if (!eyesOnly)
+            _looks.Add(look);
     }
 
     /// <summary>After everyone's tick: which way it looks as they are now.</summary>
@@ -124,13 +141,20 @@ public sealed class CutSceneActor
         {
             if (rig.Moves(motion.State))
                 _posed = (motion.State, motion.Frame);
-            if (_looks.Count > 0)
-                Gaze = Stand is { } stand ? HeadLooks.At(_looks, _ticks, rig, stand) : null;
-            // What has been come to since is all that counts.
-            while (_looks.Count > 1 && _ticks >= _looks[1].Tick + _looks[1].Ticks)
-                _looks.RemoveAt(0);
+            if (_eyes.Count > 0)
+                Gaze = Stand is { } stand ? HeadLooks.At(_looks, _eyes, _ticks, rig, stand) : null;
+            Forget(_looks);
+            Forget(_eyes);
         }
+        Shows.Step();
         _ticks++;
+    }
+
+    /// <summary>What has been come to since is all that counts.</summary>
+    private void Forget(List<HeadLook> looks)
+    {
+        while (looks.Count > 1 && _ticks >= looks[1].Tick + looks[1].Ticks)
+            looks.RemoveAt(0);
     }
 
     private HeadStand? Stand => Rig?.Stand(_posed.State, _posed.Clock);

@@ -30,6 +30,8 @@ namespace HBHT.Plugins.Records;
 /// game's own have.
 /// </param>
 /// <param name="Look">Which parts of the model turn as it looks at something, and how far. With none, its head is found, and how far it can turn is worked out.</param>
+/// <param name="Expressions">What its expressions are made of, for a model whose shape keys and animations aren't named for them. Any that isn't here is by those names.</param>
+/// <param name="Unblinking">It doesn't blink by itself, though its model has what it would blink by.</param>
 public sealed record ActorRecord(RecordId Id, [property: RefersTo(RecordTypes.Scene)] RecordId Scene, [property: KeepZero] int RootTransform, [property: KeepZero, KeyOf("states")] int InitialState,
     [property: KeyedList(nameof(ActorState.Index), Positional = true)] IReadOnlyList<ActorState> States,
     ActorHead? Head = null,
@@ -37,7 +39,9 @@ public sealed record ActorRecord(RecordId Id, [property: RefersTo(RecordTypes.Sc
     [property: RefersTo(RecordTypes.Actor)] RecordId? ReplacedBy = null,
     ActorInPlace? InPlace = null,
     [property: RefersTo(RecordTypes.Request)] IReadOnlyDictionary<RecordId, IReadOnlyList<float>>? Steps = null,
-    ActorLooking? Look = null)
+    ActorLooking? Look = null,
+    [property: KeyedList(nameof(ActorExpression.Expression))] IReadOnlyList<ActorExpression>? Expressions = null,
+    bool Unblinking = false)
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ActorRecord, ActorState?[]> _byPosition = new();
 
@@ -119,7 +123,17 @@ public sealed record ActorInPlace(float? Height = null, float? Strike = null, [p
 /// <param name="Turn">How far it turns to either side, in degrees from facing ahead.</param>
 /// <param name="Nod">How far it nods, down or up, in degrees.</param>
 /// <param name="Tilt">How far it tilts to either shoulder, in degrees.</param>
-public sealed record ActorLooking([property: KeepZero] float? Turn = null, [property: KeepZero] float? Nod = null, [property: KeepZero] float? Tilt = null, IReadOnlyList<string>? Head = null);
+/// <param name="Eyes">The parts that are its eyes, one or two, by their names, each of which turns about its own origin.</param>
+/// <param name="EyesTurn">How far they turn to either side of where the head faces, in degrees.</param>
+/// <param name="EyesNod">How far they turn down or up from there, in degrees.</param>
+public sealed record ActorLooking([property: KeepZero] float? Turn = null, [property: KeepZero] float? Nod = null, [property: KeepZero] float? Tilt = null, IReadOnlyList<string>? Head = null,
+    IReadOnlyList<string>? Eyes = null, [property: KeepZero] float? EyesTurn = null, [property: KeepZero] float? EyesNod = null);
+
+/// <summary>What one expression is made of on an actor's model (docs/formats/actors.md#expressions). With neither, the model hasn't got it, whatever its names say.</summary>
+/// <param name="Expression">The expression.</param>
+/// <param name="Shapes">How much more of each shape key there is, by the name its author gave it, 1 for all of it.</param>
+/// <param name="Pose">A pose of the face's bones, by the name of the animation that its author made it as.</param>
+public sealed record ActorExpression([property: RefersTo(RecordTypes.Expression)] RecordId Expression, IReadOnlyDictionary<string, float>? Shapes = null, string? Pose = null);
 
 /// <summary>One animation state of an actor.</summary>
 /// <param name="Index">

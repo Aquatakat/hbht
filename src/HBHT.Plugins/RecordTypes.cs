@@ -150,6 +150,11 @@ public static class RecordTypes
     /// <summary>An animation request a body asks its actor for, keyed by the original's decimal number (docs/formats/actors.md).</summary>
     public const string Request = "request";
 
+    /// <summary>
+    /// What someone's face shows, <c>hbht:expression/smile</c> or a mod's own <c>mymod:expression/smirk</c> (docs/formats/actors.md#expressions). The base plugin has none: the engine's are few, with no record (<see cref="Records.Expressions"/>).
+    /// </summary>
+    public const string Expression = "expression";
+
     /// <summary>How characters level and train. There's one, <c>aidyn:progression/0</c>.</summary>
     public const string Progression = "progression";
 
@@ -297,6 +302,7 @@ public static class RecordTypes
         new(Element, typeof(ElementRecord), KeyKind.Decimal),
         new(Aspect, typeof(AspectRecord), KeyKind.Decimal),
         new(Request, typeof(RequestRecord), KeyKind.Decimal),
+        new(Expression, typeof(ExpressionRecord), KeyKind.Decimal),
         new(ContainerKind, typeof(ContainerKindRecord), KeyKind.Decimal),
         new(Fill, null, KeyKind.Decimal),
         new(Ai, typeof(AiRecord), KeyKind.Decimal),

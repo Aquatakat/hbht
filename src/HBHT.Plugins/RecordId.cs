@@ -131,7 +131,10 @@ public readonly record struct RecordId
         if (info.Key == KeyKind.Who)
             return ns == EngineNamespace && Records.Who.Keys.Contains(key) ? null : $"it's one of {string.Join(", ", Records.Who.All)}";
         if (ns == EngineNamespace)
-            return $"{EngineNamespace} is HBHT's own namespace, which no plugin's records are in: it has {string.Join(", ", Records.Who.All)}";
+        {
+            return info.Name == RecordTypes.Expression ? Records.Expressions.Keys.Contains(key) ? null : $"it's one of {string.Join(", ", Records.Expressions.Keys.Select(k => $"{EngineNamespace}:{info.Name}/{k}"))}, or a mod's own"
+                : $"{EngineNamespace} is HBHT's own namespace, which no plugin's records are in: it has {string.Join(", ", Records.Who.All)}";
+        }
         var segments = key.Split('/');
         var mod = ns != BaseNamespace;
         // A chunk's segments, before a map object's index.

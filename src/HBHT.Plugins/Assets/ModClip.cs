@@ -42,6 +42,9 @@ public sealed class ModClip
     /// <summary>The joints that it moves, or holds somewhere other than at rest, by their transform's number.</summary>
     public IReadOnlyDictionary<int, ClipTrack> Tracks { get; }
 
+    /// <summary>The shape keys that it moves, by their names: how much of each there is, a value a tick, or one for all of it.</summary>
+    public IReadOnlyDictionary<string, float[]> Shapes { get; private init; } = new Dictionary<string, float[]>();
+
     /// <summary>What of the author's file was changed or left out as it was brought in, which the clip keeps so that it can be said again.</summary>
     public IReadOnlyList<string> Notes { get; }
 
@@ -99,7 +102,7 @@ public sealed class ModClip
 
     /// <summary>A clip's file.</summary>
     /// <param name="joints">The scene's joints, all of which it names, so that the file stands by itself in Blender.</param>
-    public static byte[] Write(RecordId scene, SceneJoints joints, string name, int length, IReadOnlyDictionary<int, ClipTrack> tracks, IReadOnlyList<string>? notes = null)
+    public static byte[] Write(RecordId scene, SceneJoints joints, string name, int length, IReadOnlyDictionary<int, ClipTrack> tracks, IReadOnlyList<string>? notes = null, IReadOnlyDictionary<string, float[]>? shapes = null)
     {
         var glb = new GlbParts(Generator);
         if (notes is { Count: > 0 })
@@ -127,6 +130,8 @@ public sealed class ModClip
             GlbParts.AddChannel(animation, at[t], GlbReader.Rotation, track.Rotations.Count == 1 ? first : every, glb.Add(GlbParts.Floats(track.Rotations), 4));
             GlbParts.AddChannel(animation, at[t], GlbReader.Scale, track.Scales.Count == 1 ? first : every, glb.Add(GlbParts.Floats(track.Scales), 3));
         }
+        if (shapes is { Count: > 0 })
+            animation["extras"]![ExtrasKeys.Shapes] = new JsonObject([.. shapes.Select(s => KeyValuePair.Create(s.Key, (JsonNode?)glb.Add(s.Value, 1)))]);
         return glb.Bytes();
 
         JsonArray Children(int? of) => new([.. joints.All.Values.Where(j => j.Parent == of).Select(j => (JsonNode)at[j.Transform])]);
@@ -165,7 +170,8 @@ public sealed class ModClip
             var by = channels.ToDictionary(c => c.Path, c => file.Floats(c.Keys));
             tracks.Add(joint.Transform, new ClipTrack(joint, Vectors(by[GlbReader.Translation]), Turns(by[GlbReader.Rotation]), Vectors(by[GlbReader.Scale])));
         }
-        return new ModClip(scene, length, tracks, file.Root.GetProperty("asset").TryGetProperty("extras", out var extras) && extras.TryGetProperty("notes", out var notes) ? [.. notes.EnumerateArray().Select(n => n.GetString()!)] : []) { _under = parents.ToDictionary(p => p.Key, p => names[p.Value]) };
+        var shapes = animation.GetProperty("extras").TryGetProperty(ExtrasKeys.Shapes, out var moved) ? moved.EnumerateObject().ToDictionary(s => s.Name, s => Checked(file.Floats(s.Value.GetInt32()), v => v)) : [];
+        return new ModClip(scene, length, tracks, file.Root.GetProperty("asset").TryGetProperty("extras", out var extras) && extras.TryGetProperty("notes", out var notes) ? [.. notes.EnumerateArray().Select(n => n.GetString()!)] : []) { _under = parents.ToDictionary(p => p.Key, p => names[p.Value]), Shapes = shapes };
 
         Vector3[] Vectors(float[] f) => Checked([.. Enumerable.Range(0, f.Length / 3).Select(i => new Vector3(f[3 * i], f[3 * i + 1], f[3 * i + 2]))], v => v.X + v.Y + v.Z);
         Quaternion[] Turns(float[] f) => Checked([.. Enumerable.Range(0, f.Length / 4).Select(i => new Quaternion(f[4 * i], f[4 * i + 1], f[4 * i + 2], f[4 * i + 3]))], q => 1 / q.LengthSquared());
@@ -252,6 +258,8 @@ public sealed class ModClip
                 GlbParts.AddChannel(animation, node, GlbReader.Translation, every, glb.Add(GlbParts.Floats(translations), 3));
                 GlbParts.AddChannel(animation, node, GlbReader.Scale, every, glb.Add(GlbParts.Floats(scales), 3));
             }
+            if (of.Shapes.Count > 0)
+                animation["extras"]![ExtrasKeys.Shapes] = new JsonObject([.. of.Shapes.Select(s => KeyValuePair.Create(s.Key, (JsonNode?)glb.Add(s.Value.Length == 1 ? s.Value : [.. s.Value, s.Value[0]], 1)))]);
             list.Add(animation);
         }
 

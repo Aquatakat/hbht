@@ -49,9 +49,12 @@ public sealed class ScriptLimits(ScriptMode mode, bool isOnStage, bool isBeside 
         // Whoever draws the choices would never get to.
         if (place == OpUse.Effect && step?.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case && ScriptEdits.Enders.Contains(op))
             return step.Kind == ScriptNodeKind.Menu ? "This ends the script, and this line has choices. Have one of the choices do it." : "This ends the script, and this line goes on by a number. Have what it goes on to do it.";
-        return OnlyACutScene(op) is { } only ? $"Only a cut-scene can {only}. {ChangeIt}" : mode is not (ScriptMode.Conversation or ScriptMode.Cutscene) && op == "actor.animate" && !isOnStage
-            ? $"Only a conversation or a cut-scene can animate people. {ChangeIt}" : null;
+        return OnlyACutScene(op) is { } only ? $"Only a cut-scene can {only}. {ChangeIt}" : mode is not (ScriptMode.Conversation or ScriptMode.Cutscene) && IsForTalkers(op) && !isOnStage
+            ? $"Only a conversation or a cut-scene can {(op == "actor.animate" ? "animate people" : "change what's on people's faces")}. {ChangeIt}" : null;
     }
+
+    /// <summary>Whether an op about someone is for a conversation as well as a cut-scene, as those talking are there to do it.</summary>
+    internal static bool IsForTalkers(string op) => op is "actor.animate" or "actor.express";
 
     private string ChangeIt => $"This is {FieldWords.A(NameOf(mode))}: change it at the top of the page.";
 
@@ -66,7 +69,7 @@ public sealed class ScriptLimits(ScriptMode mode, bool isOnStage, bool isBeside 
         _ when isOnStage => null,
         _ when op.StartsWith("camera.", StringComparison.Ordinal) => "move the camera",
         // A conversation's speaker does it as they talk.
-        "actor.animate" => null,
+        _ when IsForTalkers(op) => null,
         _ when op.StartsWith("actor.", StringComparison.Ordinal) => "bring people in, move them or hand them things to hold",
         "screen.dip" => "dip the screen to black",
         _ => null,

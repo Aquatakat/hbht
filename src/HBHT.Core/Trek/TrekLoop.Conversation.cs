@@ -241,7 +241,7 @@ public sealed partial class TrekLoop
         if (Game.Plugins.TryGet<ScriptRecord>(dialogue.Plays) is { Mode: ScriptMode.Sign or ScriptMode.Conversation } box)
         {
             // Script.Start (0x8004ff80) starts any script by its mode: the base game's one conversation here is a library book's.
-            Conversation = Conversation.Show(Game, box, new ScriptStart(dialogue.Marks, source), _host, Player);
+            Conversation = Conversation.Show(Game, box, new ScriptStart(dialogue.Marks, source), _host, Player, PlayerShows);
             Refresh();
             return;
         }
@@ -271,7 +271,7 @@ public sealed partial class TrekLoop
     {
         if (Conversation is not null)
             return;
-        Conversation = Conversation.Show(Game, script, start ?? new ScriptStart(), _host, Player);
+        Conversation = Conversation.Show(Game, script, start ?? new ScriptStart(), _host, Player, PlayerShows);
         Refresh();
     }
 
@@ -303,7 +303,7 @@ public sealed partial class TrekLoop
             Game.Flags.TrySetAndProcess(party.Used?.Flag, true);
             return;
         }
-        Conversation = Conversation.TalkTo(Game, wanderer, _host, Player);
+        Conversation = Conversation.TalkTo(Game, wanderer, _host, Player, PlayerShows);
         if (DialogueCamera == CameraStyle.Enhanced && Conversation is not null)
         {
             _beforeTalk = (Camera.Position, Camera.Aim);

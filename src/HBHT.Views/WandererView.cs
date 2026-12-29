@@ -27,6 +27,8 @@ public partial class WandererView : BodyView
 
     public Wanderer Wanderer { get; }
 
+    protected override Core.Actors.FaceMix? Shows => Wanderer?.Shows.Now;
+
     /// <summary>Moves the node to where the body is, and puts what an errand has in its hand there (<see cref="Wanderer.Held"/>). Call after each tick.</summary>
     public override void Sync()
     {

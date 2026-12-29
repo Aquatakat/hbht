@@ -436,8 +436,8 @@ public sealed class LinkEditor : FieldEditor
         _name.Dropped += id => Form.Link(Field, id);
         _name.Pressed += () =>
         {
-            // A place in the party is no record to open, only one to pick.
-            if (Target is { } id && !Who.Is(id))
+            // A place in the party is no record to open, only one to pick, and so is one of the engine's expressions.
+            if (Target is { } id && !Who.Is(id) && !Expressions.Is(id))
                 Form.Open(id);
             else if (Form.CanChange)
                 Open("");
@@ -467,7 +467,7 @@ public sealed class LinkEditor : FieldEditor
         foreach (var state in new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color" })
             _name.AddThemeColorOverride(state, state == "font_hover_color" ? colour.Lightened(0.35f) : colour);
         _name.TooltipText = target is { } there
-            ? $"{Form.Form.Words.Link(there.ToString())}\n{there}{(broken is null ? Who.Is(there) ? $"\n{Who.Means(there)}" : "\nClick to open it, or Ctrl+click beside." : $"\n{broken}")}{(Form.CanChange ? "\nType or press Enter to pick another, Delete to clear it, or drop a record here." : "")}"
+            ? $"{Form.Form.Words.Link(there.ToString())}\n{there}{(broken is null ? Who.Is(there) ? $"\n{Who.Means(there)}" : Expressions.Is(there) ? $"\n{Expressions.Means(there)}" : "\nClick to open it, or Ctrl+click beside." : $"\n{broken}")}{(Form.CanChange ? "\nType or press Enter to pick another, Delete to clear it, or drop a record here." : "")}"
             : $"Names {FieldWords.Either(Form.Form.TargetsAt(Field) is { Count: > 0 } t ? t : ["record"])}.{(Form.CanChange ? " Click or type to pick one, or drop one here." : "")}";
         _pick.Visible = Form.CanChange;
         // With nothing to pick, it's only a link.
@@ -481,7 +481,7 @@ public sealed class LinkEditor : FieldEditor
         if (key.Keycode is Key.Enter or Key.KpEnter || key.GetKeycodeWithModifiers() == Key.F4)
         {
             _name.AcceptEvent();
-            if (key.CtrlPressed && Target is { } id && !Who.Is(id))
+            if (key.CtrlPressed && Target is { } id && !Who.Is(id) && !Expressions.Is(id))
                 Form.Open(id);
             else
                 Open("");

@@ -158,6 +158,7 @@ public enum ShotEffectPart
 /// <param name="Cues">The animations they play, by the tick each starts. Between them they stand, and walk or run as their path takes them somewhere.</param>
 /// <param name="Holds">What's in their hand, by the tick they take it up.</param>
 /// <param name="Looks">What they turn their head to, over whatever they're doing, by the tick they begin to.</param>
+/// <param name="Expressions">What's on their face, over whatever they're doing, by the tick they begin to come to it.</param>
 /// <param name="Silent">Nothing they do is heard: neither their steps nor their voice nor what they hold.</param>
 public sealed record ShotMember(
     [property: JsonPropertyOrder(-1)] string Key,
@@ -169,6 +170,7 @@ public sealed record ShotMember(
     [property: KeyedList(nameof(ShotCue.Tick))] IReadOnlyList<ShotCue>? Cues = null,
     [property: KeyedList(nameof(ShotHold.Tick))] IReadOnlyList<ShotHold>? Holds = null,
     [property: KeyedList(nameof(ShotLook.Tick))] IReadOnlyList<ShotLook>? Looks = null,
+    [property: KeyedList(nameof(ShotExpression.Tick))] IReadOnlyList<ShotExpression>? Expressions = null,
     bool Silent = false);
 
 /// <summary>
@@ -250,7 +252,15 @@ public sealed record ShotHold(int Tick, [property: RefersTo(RecordTypes.Item)] R
 /// <param name="Nod">How far they nod it down, in degrees, or up for less than 0.</param>
 /// <param name="Tilt">How far they tilt it to their right shoulder, in degrees, or to their left for less than 0.</param>
 /// <param name="Ticks">How long they take to come to it. Left out, it's 20, a third of a second, and with 0 it's at once.</param>
-public sealed record ShotLook(int Tick, string? At = null, Vector3? Position = null, float Turn = 0, float Nod = 0, float Tilt = 0, int? Ticks = null);
+/// <param name="EyesOnly">Only their eyes go there, and their head stays where it is or goes on to what it was told: a glance.</param>
+public sealed record ShotLook(int Tick, string? At = null, Vector3? Position = null, float Turn = 0, float Nod = 0, float Tilt = 0, int? Ticks = null, bool EyesOnly = false);
+
+/// <summary>What someone's face comes to show from a tick on, until the next, as <c>actor.express</c> has it. With no expression, it's as it was.</summary>
+/// <param name="Tick">The tick they begin to come to it.</param>
+/// <param name="Expression">The expression, which their model has or they do nothing.</param>
+/// <param name="Strength">How much of it, from 0 to 1. Left out, it's all of it.</param>
+/// <param name="Ticks">How long they take to come to it. Left out, it's 15, a quarter of a second, and with 0 it's at once.</param>
+public sealed record ShotExpression(int Tick, [property: RefersTo(RecordTypes.Expression)] RecordId? Expression = null, [property: KeepZero] float? Strength = null, int? Ticks = null);
 
 /// <summary>What a shot is seen through: its keys, or a move that was made elsewhere, which is all of what the camera does while there is one.</summary>
 /// <param name="Path">Where the camera is, what it's aimed at and how it's turned, by the tick. Beside a <paramref name="Move"/> they're kept and not gone by.</param>

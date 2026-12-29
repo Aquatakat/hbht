@@ -11,6 +11,13 @@ public readonly record struct HeadReach(float Turn, float Nod, float Tilt)
     public static readonly HeadReach Usual = new(70, 30, 25);
 }
 
+/// <summary>How far eyes go from where the head faces, in degrees: to either side, and down or up.</summary>
+public readonly record struct EyeReach(float Turn, float Nod)
+{
+    /// <summary>What they go with ease. Further, and a modelled eye shows little but its white.</summary>
+    public static readonly EyeReach Usual = new(35, 25);
+}
+
 /// <summary>
 /// The head of a scene, which looks at things (docs/formats/actors.md#heads): the parts that turn as one, about what, and how far. Nothing in the game's models says which that is, so it's found from how they were drawn, as
 /// their hands are (<see cref="SceneHands"/>). A model of a mod's own has it by its bone's name.
@@ -21,6 +28,14 @@ public readonly record struct HeadReach(float Turn, float Nod, float Tilt)
 /// <param name="IsDrawnAhead">Whether the first, and the body it's on, were drawn facing ahead, along Z, so that their own coordinates say which way that is. Else they face ahead as they stand at rest.</param>
 public sealed record SceneHead(IReadOnlyList<string> Nodes, Vector3 Pivot, Vector3 Middle, bool IsDrawnAhead, HeadReach Reach)
 {
+    /// <summary>The most eyes that go where someone looks.</summary>
+    public const int MostEyes = 2;
+
+    /// <summary>The names of the nodes that are its eyes, one or two that are under it, each turning about its own origin, or none for one with painted eyes, as all of the game's have.</summary>
+    public IReadOnlyList<string> Eyes { get; init; } = [];
+
+    public EyeReach EyeReach { get; init; } = EyeReach.Usual;
+
     // Of the model's height, how near the ground a leg or a skirt comes, and how far off the middle a head may have been drawn; and how big, of the biggest there, a part must be to be a head or go on from a neck; and of the
     // height again, how far under a hat or a crest the head may be, and how far under the neck a hood may hang from.
     private const float Ground = 0.12f, Even = 0.045f, Least = 0.05f, GoesOn = 0.5f, Near = 0.14f, Collar = 0.03f;
@@ -37,8 +52,11 @@ public sealed record SceneHead(IReadOnlyList<string> Nodes, Vector3 Pivot, Vecto
         if (SceneJoints.For(plugins, actor.Scene) is not { } joints)
             return null;
         var found = actor.Look?.Head is { Count: > 0 } named ? Named(joints, named) : actor.Head is { } apart ? Apart(plugins, apart) : joints.Head;
-        return found is null || actor.Look is not { } look ? found
-            : found with { Reach = new HeadReach(look.Turn ?? found.Reach.Turn, look.Nod ?? found.Reach.Nod, look.Tilt ?? found.Reach.Tilt) };
+        return found is null || actor.Look is not { } look ? found : found with
+        {
+            Reach = new HeadReach(look.Turn ?? found.Reach.Turn, look.Nod ?? found.Reach.Nod, look.Tilt ?? found.Reach.Tilt), EyeReach = new EyeReach(look.EyesTurn ?? found.EyeReach.Turn, look.EyesNod ?? found.EyeReach.Nod),
+            Eyes = look.Eyes is { } eyes ? [.. eyes.Select(joints.Named).OfType<SceneJoint>().Select(j => SceneNames.Transform(j.Transform)).Take(MostEyes)] : found.Eyes,
+        };
     }
 
     private static SceneHead? Named(SceneJoints joints, IReadOnlyList<string> names)
@@ -138,7 +156,10 @@ public sealed record SceneHead(IReadOnlyList<string> Nodes, Vector3 Pivot, Vecto
                 return null;
             return new SceneHead([.. apart.Select(SceneNames.Transform)], _joints[first].Pivot, drawn is { } d ? Vector3.Transform(_parts[d].Centre, back) : _joints[first].Pivot,
                 // The game's were drawn facing ahead, whichever way they stand at rest, and a mod's own stands as its author left it.
-                isDrawnOut, ReachOf(apart, Vector3.Transform(_joints[first].Pivot, _rest[first])));
+                isDrawnOut, ReachOf(apart, Vector3.Transform(_joints[first].Pivot, _rest[first])))
+            {
+                Eyes = [.. apart.SelectMany(p => _under[p]).Where(p => _joints[p].Bone is { } bone && ModelWords.IsEye(bone)).Order().Take(MostEyes).Select(SceneNames.Transform)],
+            };
         }
 
         // How far a head goes at least, whatever is about it, in how big steps it's tried, and how much deeper into the body it may come than it is at rest, of the model's height.

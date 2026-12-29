@@ -62,7 +62,11 @@ public sealed record FadeCue(RecordId Actor, byte Alpha, int Ticks) : ScriptCue;
 /// <summary>
 /// An actor turns their head to look at another or at a mark of the stage, by so much besides, over some ticks, or at nothing any more (<see cref="ScriptOp.ActorLook"/>). The script goes on meanwhile.
 /// </summary>
-public sealed record LookCue(RecordId Actor, RecordId? At, int? Mark, HeadTurn By, int Ticks) : ScriptCue;
+/// <param name="EyesOnly">Only their eyes do.</param>
+public sealed record LookCue(RecordId Actor, RecordId? At, int? Mark, HeadTurn By, int Ticks, bool EyesOnly = false) : ScriptCue;
+
+/// <summary>An actor's face comes to an expression over some ticks, or to none (<see cref="ScriptOp.ActorExpress"/>). The script goes on meanwhile.</summary>
+public sealed record ExpressCue(RecordId Actor, RecordId? Expression, float Strength, int Ticks) : ScriptCue;
 
 /// <summary>An actor is spawned at a mark of the stage. It must be one of the script's actors.</summary>
 public sealed record SpawnCue(RecordId Actor, int Mark) : ScriptCue;

@@ -196,7 +196,133 @@ def person_shapes():
     return body, head
 
 
-def person(name, holder=None, hands=False, **export):
+# ---- Her face ------------------------------------------------------------------------------------------------------------
+
+FACE = [("jaw", (0, -0.03, 1.55), (0, -0.1, 1.52), "head")]
+for side, s in (("L", 1), ("R", -1)):
+    FACE += [(f"eye.{side}", (s * 0.034, -0.088, 1.615), (s * 0.034, -0.13, 1.615), "head"), (f"brow.{side}", (s * 0.034, -0.105, 1.65), (s * 0.06, -0.1, 1.65), "head")]
+
+
+def face_shape():
+    """A head with eyes that turn, lids over them, brows and a mouth, and what each shape key does to its vertices."""
+    skin, hair, white, dark, lips = range(5)
+    head, keys = Shape(), {k: {} for k in ("blink.L", "blink.R", "smile", "frown.L", "frown.R", "mouth_open")}
+    head.ball((0, -0.015, 1.59), (0.085, 0.1, 0.12), {"head": 1}, skin, 20, 12)
+    head.tube([((0, -0.108, 1.6), 0.011, 0.011, {"head": 1}), ((0, -0.135, 1.575), 0.016, 0.011, {"head": 1})], skin, 8)
+    head.ball((0, 0.022, 1.63), (0.098, 0.105, 0.1), {"head": 1}, hair, 16, 8)
+    head.ball((0, 0.13, 1.6), (0.05, 0.05, 0.05), {"head": 1}, hair)
+    ball = 0.024
+    for side, s in (("L", 1), ("R", -1)):
+        middle = Vector((s * 0.034, -0.088, 1.615))
+        on = lambda up, across, by: middle + Vector((math.cos(up) * math.sin(across), -math.cos(up) * math.cos(across), math.sin(up))) * by
+        # The white, and the iris on it, are the eye bone's.
+        head.ball(middle, (ball, ball, ball), {f"eye.{side}": 1}, white, 14, 10)
+        first = len(head.verts)
+        for ring in (0, 0.2, 0.4):
+            for i in range(12):
+                a = 2 * math.pi * i / 12
+                head.verts.append(on(ring * math.sin(a), ring * math.cos(a), ball * 1.03))
+                head.weights.append({f"eye.{side}": 1})
+        for ring in (0, 1):
+            for i in range(12):
+                a, b = first + 12 * ring + i, first + 12 * ring + (i + 1) % 12
+                head.faces.append((a, b, b + 12, a + 12) if ring else (a, b + 12, a + 12))
+                head.uvs.append([(0, 0)] * len(head.faces[-1]))
+                head.mats.append(dark)
+        # The lids, which are the head's, and come down and up over the ball.
+        for top, open_, shut in ((True, 38, -12), (False, -42, -12)):
+            first, rows, sides = len(head.verts), 4, 10
+            for row in range(rows + 1):
+                for i in range(sides + 1):
+                    across = math.radians(-80 + 160 * i / sides)
+                    far = 85 if top else -85
+                    up = lambda edge: math.radians(far + (edge - far) * row / rows)
+                    head.verts.append(on(up(open_), across, ball * 1.12))
+                    head.weights.append({"head": 1})
+                    keys[f"blink.{side}"][len(head.verts) - 1] = on(up(shut), across, ball * 1.12) - head.verts[-1]
+            for row in range(rows):
+                for i in range(sides):
+                    a, b = first + row * (sides + 1) + i, first + (row + 1) * (sides + 1) + i
+                    head.faces.append((a, b, b + 1, a + 1) if top else (a, a + 1, b + 1, b))
+                    head.uvs.append([(0, 0)] * 4)
+                    head.mats.append(skin)
+        brow = {f"brow.{side}": 1}
+        head.tube([((s * 0.014, -0.118, 1.653), 0.004, 0.004, brow), ((s * 0.034, -0.115, 1.658), 0.005, 0.005, brow), ((s * 0.056, -0.1, 1.653), 0.004, 0.004, brow)], hair, 6)
+    # A mouth of two lips, whose lower goes with the jaw.
+    for lower in (False, True):
+        first, count = len(head.verts), 8
+        for row in (0, 1):
+            for i in range(count + 1):
+                x = -0.03 + 0.06 * i / count
+                at = Vector((x, -0.119 + 9 * x * x, 1.538 + (0.004 if not lower else -0.004) * (row if not lower else 1 - row)))
+                head.verts.append(at)
+                head.weights.append({"head": 1} if not lower else {"head": 0.4, "jaw": 0.6})
+                v, out = len(head.verts) - 1, (x / 0.03) ** 2
+                keys["smile"][v] = Vector((x * 0.25, 0.006 * out, 0.016 * out - 0.004 * (1 - out)))
+                keys["frown.L" if x > 0 else "frown.R"][v] = Vector((0, 0.002 * out, -0.014 * out + 0.004 * (1 - out)))
+                keys["mouth_open"][v] = Vector((-x * 0.2, 0, (-0.02 if lower else 0.003) * (1 - out)))
+        for i in range(count):
+            a, b = first + i, first + count + 1 + i
+            head.faces.append((a, a + 1, b + 1, b))
+            head.uvs.append([(0, 0)] * 4)
+            head.mats.append(lips)
+    return head, keys
+
+
+def face_of(rig, head, keys):
+    """Gives a head its shape keys, and one that moves by itself as she talks."""
+    head.shape_key_add(name="Basis")
+    for name, moves in keys.items():
+        key = head.shape_key_add(name=name)
+        key.value = 0
+        for v, by in moves.items():
+            key.data[v].co = head.data.vertices[v].co + by
+    said = bpy.data.actions.new("Talk")
+    head.data.shape_keys.animation_data_create().action = said
+    opened = head.data.shape_keys.key_blocks["mouth_open"]
+    for frame, much in ((1, 0), (5, 0.9), (9, 0.2), (14, 1), (19, 0.1), (24, 0.8), (29, 0), (35, 0.7), (40, 0.3), (45, 0)):
+        opened.value = much
+        opened.keyframe_insert("value", frame=frame)
+    opened.value = 0
+    track = head.data.shape_keys.animation_data.nla_tracks.new()
+    track.name = "Talk"
+    track.strips.new("Talk", 1, said)
+    track.mute = True
+    head.data.shape_keys.animation_data.action = None
+
+
+def expressions(animator):
+    """Poses of her face, each an animation of one frame."""
+    for name, inner, up, jaw in (("Angry", 24, -0.006, 0), ("Sad", -22, 0.004, 0), ("Surprised", -4, 0.016, 16), ("Smirk", 0, 0, 0)):
+        for bone in animator.rig.pose.bones:
+            bone.matrix_basis = Matrix()
+        made = bpy.data.actions.new(name)
+        animator.rig.animation_data.action = made
+        for side, s in (("L", 1), ("R", -1)):
+            if name == "Smirk" and side == "R":
+                continue
+            bone = animator.rig.pose.bones[f"brow.{side}"]
+            rest = bone.bone.matrix_local.to_quaternion()
+            turn = Quaternion((0, 1, 0), math.radians(-s * (inner if name != "Smirk" else 14)))
+            bone.rotation_quaternion = rest.inverted() @ turn @ rest
+            bone.location = rest.inverted() @ Vector((0, 0, up if name != "Smirk" else 0.012))
+            bone.keyframe_insert("rotation_quaternion", frame=1)
+            bone.keyframe_insert("location", frame=1)
+        if jaw:
+            bone = animator.rig.pose.bones["jaw"]
+            rest = bone.bone.matrix_local.to_quaternion()
+            bone.rotation_quaternion = rest.inverted() @ Quaternion((1, 0, 0), math.radians(jaw)) @ rest
+            bone.keyframe_insert("rotation_quaternion", frame=1)
+        track = animator.rig.animation_data.nla_tracks.new()
+        track.name = name
+        track.strips.new(name, 1, made)
+        track.mute = True
+        animator.rig.animation_data.action = None
+    for bone in animator.rig.pose.bones:
+        bone.matrix_basis = Matrix()
+
+
+def person(name, holder=None, hands=False, face=False, **export):
     """The person, with the armature standing as holder has it: its bones and its mesh made the other way, as a rig brought from another program is."""
     fresh()
     weave = cloth("weave", (0.55, 0.12, 0.1), (0.42, 0.08, 0.07))
@@ -204,15 +330,18 @@ def person(name, holder=None, hands=False, **export):
     body, head = person_shapes()
     if hands:
         with_hands(body, head)
+    if face:
+        head, keys = face_shape()
     body = body.object("Body", materials)
-    head = head.object("Head", [materials[0], material("Hair", (0.16, 0.07, 0.03)), material("Eyes", (0.01, 0.01, 0.02))])
+    head = head.object("Head", [materials[0], material("Hair", (0.16, 0.07, 0.03))] + ([material("White", (0.85, 0.83, 0.78))] if face else []) + [material("Eyes", (0.01, 0.01, 0.02))] + ([material("Lips", (0.4, 0.09, 0.08))] if face else []))
+    more = (MORE if hands else []) + (FACE if face else [])
 
     armature = bpy.data.armatures.new("Mira")
     rig = bpy.data.objects.new("Mira", armature)
     bpy.context.collection.objects.link(rig)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode="EDIT")
-    for bone, start, end, under in BONES + (MORE if hands else []):
+    for bone, start, end, under in BONES + more:
         made = armature.edit_bones.new(bone)
         made.head, made.tail = start, end
         made.parent = armature.edit_bones[under] if under else None
@@ -239,7 +368,11 @@ def person(name, holder=None, hands=False, **export):
     grip.parent, grip.parent_type, grip.parent_bone = rig, "BONE", "hand.R"
     bpy.context.view_layer.update()
     grip.matrix_world = Matrix.Translation((-0.565, -0.03, 0.96)) @ Quaternion((1, 0, 0), math.radians(75)).to_matrix().to_4x4()
-    Animator(rig, holder).all()
+    animator = Animator(rig, holder)
+    animator.all()
+    if face:
+        face_of(rig, head, keys)
+        expressions(animator)
     bpy.context.view_layer.update()
     save(name, **export)
 
@@ -426,6 +559,8 @@ MADE = {
     "person_cm": lambda: person("person_cm", Matrix.Rotation(math.radians(90), 4, "X") @ Matrix.Scale(0.01, 4), export_animation_mode="NLA_TRACKS"),
     # With fingers, and near enough as many bones as anyone gives a person in a game.
     "person_hands": lambda: person("person_hands", hands=True),
+    # With eyes that turn, lids, brows, a jaw and shape keys, a Talk that moves her mouth, and poses of her face by name.
+    "person_face": lambda: person("person_face", face=True),
     "creature": lambda: creature("creature"),
     "creature_apart": lambda: creature("creature_apart", apart=True),
 }

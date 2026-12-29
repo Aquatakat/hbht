@@ -160,13 +160,13 @@ public sealed class StageCast(PluginSet plugins)
             if (i == _all.Count)
             {
                 var (entity, look) = (film.Actors[i].Entity, film.Actors[i].Look);
-                _all.Add((new CutSceneActor(entity, look, new Body(bodies[i].Position, look.Radius, look.Scale)),
+                _all.Add((new CutSceneActor(entity, look, new Body(bodies[i].Position, look.Radius, look.Scale)) { Number = i },
                     plugins.TryGet<ActorRecord>(look.Actor) is { } record ? ActorMotion.AsDrawn(plugins, record, _rolls) : null));
             }
             var (actor, at) = (_all[i].Actor, bodies[i]);
             actor.Body.Sphere.Position = at.Position + (Shifted?.GetValueOrDefault(i) ?? Vector3.Zero);
             actor.Body.Heading = at.Heading;
-            (actor.Hidden, actor.Held, actor.HeldScale, actor.Alpha, actor.Gaze) = (at.IsHidden, at.Held, at.HeldScale, at.Alpha, at.Gaze);
+            (actor.Hidden, actor.Held, actor.HeldScale, actor.Alpha, actor.Gaze, actor.Shows.Now, actor.Age) = (at.IsHidden, at.Held, at.HeldScale, at.Alpha, at.Gaze, at.Shows, at.Age);
         }
     }
 }

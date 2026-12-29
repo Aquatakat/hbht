@@ -158,7 +158,7 @@ public sealed class StageRun
         {
             var actor = actors[i];
             var machine = (_motions.GetValueOrDefault(actor) as ActorMotion)?.Machine;
-            bodies[i] = new StageBody(actor.Body.Sphere.Position, actor.Body.Heading, machine?.State ?? -1, machine?.Clock ?? 1, actor.Hidden, actor.Body.Steered, actor.Held, actor.SentBy?.Name, actor.Alpha, actor.HeldScale, actor.Gaze);
+            bodies[i] = new StageBody(actor.Body.Sphere.Position, actor.Body.Heading, machine?.State ?? -1, machine?.Clock ?? 1, actor.Hidden, actor.Body.Steered, actor.Held, actor.SentBy?.Name, actor.Alpha, actor.HeldScale, actor.Gaze, actor.Shows.Now, actor.Age);
         }
         for (var i = Film.Actors.Count; i < bodies.Length; i++)
             Film.Actors.Add(new StageActor(actors[i].Entity, actors[i].Look, actors[i].Body.Sphere.Radius, Scene.IsLeader(actors[i])));

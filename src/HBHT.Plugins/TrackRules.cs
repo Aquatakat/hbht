@@ -46,10 +46,20 @@ internal static class TrackRules
                 yield return $"Only a cut-scene can fade someone: a {RecordRules.Named(script.Mode)} brings no one in, and whoever's about is the world's.";
             else if (op is ScriptOp.ActorLook)
                 yield return $"Only a cut-scene can have someone look at something: a {RecordRules.Named(script.Mode)} brings no one in, and whoever's about is the world's.";
-            yield break;
+            if (op is not ScriptOp.ActorExpress)
+                yield break;
         }
         switch (op)
         {
+            case ScriptOp.ActorExpress { Strength: < 0 or > 1 or float.NaN }:
+                yield return ScriptOp.ActorExpress.NoStrength;
+                break;
+            case ScriptOp.ActorExpress { Ticks: < 0 }:
+                yield return ScriptOp.ActorExpress.NoTime;
+                break;
+            case ScriptOp.ActorLook { EyesOnly: true, Tilt: not 0 }:
+                yield return ScriptOp.ActorLook.NoTilt;
+                break;
             case ScriptOp.CameraAim { And: not null, Entity: null }:
                 yield return "It's the middle of two actors that the camera can be aimed at, so with an and it needs an entity.";
                 break;

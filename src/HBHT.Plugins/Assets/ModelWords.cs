@@ -105,4 +105,10 @@ public static partial class ModelWords
             return [ShieldArm];
         return words.Contains("head") ? [Head] : [];
     }
+
+    // What's about an eye and isn't one.
+    private static readonly HashSet<string> NotEye = ["lid", "lids", "brow", "brows", "lash", "lashes", "socket", "corner", "inner", "outer", "upper", "lower", "bottom", "up", "down", "blink", "squint", "bag", "tear", "master"];
+
+    /// <summary>Whether a bone or a part is an eye, by its name: <c>eye.L</c>, <c>Eye_R</c>, <c>mixamorig:LeftEye</c>, <c>eyeball</c>.</summary>
+    internal static bool IsEye(string name) => Of(name) is var words && words.Any(w => w is "eye" or "eyes" or "eyeball" or "eyeballs") && !words.Any(w => NotIt.Contains(w) || NotEye.Contains(w));
 }

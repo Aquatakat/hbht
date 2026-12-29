@@ -1,4 +1,5 @@
 using System.Numerics;
+using HBHT.Core.Actors;
 using HBHT.Core.Cameras;
 using HBHT.Core.Movement;
 using HBHT.Core.Physics;
@@ -37,14 +38,16 @@ public sealed class Conversation
     private readonly GameState _game;
     private readonly PluginSet _plugins;
     private readonly Watch _host;
+    private readonly FaceShown? _face;
 
-
-    private Conversation(GameState game, ScriptRecord script, ScriptStart start, IScriptHost host, PlayerMotion player, Wanderer? with)
+    /// <param name="face">What's on the player's face, which the leader's expressions are told to, or null where nobody sees it.</param>
+    private Conversation(GameState game, ScriptRecord script, ScriptStart start, IScriptHost host, PlayerMotion player, Wanderer? with, FaceShown? face)
     {
+        _face = face;
         _player = player;
         _game = game;
         _plugins = game.Plugins;
-        _host = new Watch(host, Animate);
+        _host = new Watch(host, Animate, Express);
         With = with;
         Runner = game.RunScript(script, _host, start);
     }
@@ -85,13 +88,13 @@ public sealed class Conversation
     /// stand and turn to face each other, and the party's flag B is set. Null for a hunter or a silent
     /// party, which have no conversation.
     /// </summary>
-    public static Conversation? TalkTo(GameState game, Wanderer wanderer, IScriptHost host, PlayerMotion player)
+    public static Conversation? TalkTo(GameState game, Wanderer wanderer, IScriptHost host, PlayerMotion player, FaceShown? face = null)
     {
         var party = wanderer.Party;
         if (party is not NpcObject { Script: var id } || (party.Flags & PartyFlags.Silent) != 0 || game.Plugins.TryGet<ScriptRecord>(id) is not { } script)
             return null;
         var conversation = new Conversation(game, script, new ScriptStart(0, wanderer.Map.Record.ObjectId(party)), host,
-            player, wanderer);
+            player, wanderer, face);
         conversation.Runner.Start();
         conversation.Hold();
         var body = wanderer.Body;
@@ -108,9 +111,9 @@ public sealed class Conversation
     /// Runs a script with no one to talk to, as a sign does (<c>dialouge_vobject_func</c> with a sign's
     /// script): the box shows, and the player stands.
     /// </summary>
-    public static Conversation Show(GameState game, ScriptRecord script, ScriptStart start, IScriptHost host, PlayerMotion player)
+    public static Conversation Show(GameState game, ScriptRecord script, ScriptStart start, IScriptHost host, PlayerMotion player, FaceShown? face = null)
     {
-        var conversation = new Conversation(game, script, start, host, player, null);
+        var conversation = new Conversation(game, script, start, host, player, null, face);
         conversation.Runner.Start();
         player.Asked = Body.Idle;
         return conversation;
@@ -212,6 +215,9 @@ public sealed class Conversation
     /// </summary>
     public void End(Wanderers wanderers, FollowCamera camera)
     {
+        // What's on their faces was for the talk.
+        _face?.Tell(null, 0, ExpressionCues.UsualTicks);
+        With?.Shows.Tell(null, 0, ExpressionCues.UsualTicks);
         if (With is not null)
         {
             camera.Release(_player.Sphere.Position);
@@ -261,6 +267,13 @@ public sealed class Conversation
         return true;
     }
 
+    /// <summary>Has whoever's body an entity's is here come to an expression: the player's for the party's leader, and the wanderer's for the one talked to. Nobody else is there to have it.</summary>
+    private void Express(ExpressCue cue)
+    {
+        var shows = cue.Actor == _game.Leader ? _face : With is not null && cue.Actor == With.Party.Entity ? With.Shows : null;
+        shows?.Tell(cue.Expression, cue.Strength, cue.Ticks);
+    }
+
     // Conversation.Speaker's test: an entity with a sheet, the entity DB's.
     private bool HasBody(RecordId? speaker) =>
         speaker is { Type: RecordTypes.Entity } entity && _plugins.TryGet<EntityRecord>(entity)?.Sheet is not null;
@@ -276,7 +289,7 @@ public sealed class Conversation
     /// Passes the script's cues on, noting whether it played an animation (<c>ApplyStimulus</c>, <c>unkac</c>): an animated
     /// line's speaker playing its request takes the place of the talk.
     /// </summary>
-    private sealed class Watch(IScriptHost host, Func<RecordId, int, bool> animate) : IScriptHost
+    private sealed class Watch(IScriptHost host, Func<RecordId, int, bool> animate, Action<ExpressCue> express) : IScriptHost
     {
         public SpeakerTalk Talk { get; } = new();
 
@@ -284,6 +297,8 @@ public sealed class Conversation
         {
             if (cue is AnimateCue animation && (animation.Actor is not { } actor || animate(actor, animation.Request)))
                 Talk.Animated();
+            if (cue is ExpressCue its)
+                express(its);
             host.Cue(cue);
         }
     }

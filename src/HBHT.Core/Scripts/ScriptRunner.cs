@@ -925,7 +925,10 @@ public sealed class ScriptRunner
                     _host.Cue(new FadeCue(fade.Entity, fade.Alpha, fade.Ticks));
                     break;
                 case ScriptOp.ActorLook look when _script.Mode == ScriptMode.Cutscene:
-                    _host.Cue(new LookCue(look.Entity, look.At, Mark(look.Mark), new HeadTurn(look.Turn, look.Nod, look.Tilt), look.Ticks ?? HeadLooks.UsualTicks));
+                    _host.Cue(new LookCue(look.Entity, look.At, Mark(look.Mark), new HeadTurn(look.Turn, look.Nod, look.Tilt), look.Ticks ?? HeadLooks.UsualTicks, look.EyesOnly));
+                    break;
+                case ScriptOp.ActorExpress express when _script.Mode is ScriptMode.Cutscene or ScriptMode.Conversation:
+                    _host.Cue(new ExpressCue(express.Entity, express.Expression, express.Strength ?? 1, express.Ticks ?? ExpressionCues.UsualTicks));
                     break;
                 case ScriptOp.ActorSpawn spawn:
                     // Whoever has a place in the party can be brought in without being listed, as who that is isn't known.
