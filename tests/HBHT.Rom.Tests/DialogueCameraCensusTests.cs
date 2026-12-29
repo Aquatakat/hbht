@@ -87,6 +87,24 @@ public sealed class DialogueCameraCensusTests(Na10Import fixture, ITestOutputHel
     [Theory]
     [InlineData(DialogueCensus.Touching)]
     [InlineData(DialogueCensus.Furthest)]
+    public void NoPageCutsToTheShotThatsShown(float gap)
+    {
+        // Dec 28, 2026, before such a shot was kept: touching, 973 of 10,893 cuts (15,024 pages) were to the shot shown, its eye within
+        // 0.25 (941) or both the original's framing (32); furthest, 39 of 10,150 (14,113 pages).
+        var t = DialogueTuning.Default;
+        var changes = DialogueCensus.Changes(Data.Set, t, gap);
+        var cuts = changes.Where(c => c.Cut).ToList();
+        output.WriteLine($"{changes.Count} pages, {cuts.Count} cuts");
+        Assert.True(cuts.Count > 9000, $"{cuts.Count}");
+        Assert.DoesNotContain(cuts, c => c.Placing is { } p ? p.Eye <= t.SameEye && p.Aim <= t.SameAim && p.Look <= t.SameLook
+            : c.From.Kind == DialogueShotKind.Original && c.To.Kind == DialogueShotKind.Original);
+        // A page that isn't cut goes on with the drift it had: a tick's worth.
+        Assert.All(changes.Where(c => !c.Cut && c.Placing is not null), c => Assert.True(c.Eye <= t.DriftSpeed / 60 * 1.5f, $"{c}"));
+    }
+
+    [Theory]
+    [InlineData(DialogueCensus.Touching)]
+    [InlineData(DialogueCensus.Furthest)]
     public void TheShotsFitAboutNearlyEveryNpcThatTalks(float gap)
     {
         var placings = DialogueCensus.Run(Data.Set, DialogueTuning.Default, gap);
