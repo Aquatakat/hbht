@@ -57,6 +57,11 @@ public sealed partial class Wanderer
 
     public Body Body { get; }
 
+    private CollisionSphere? _lies;
+
+    /// <summary>What others are pushed out of: its body's sphere, or for someone solid on the ground the middle of them (<see cref="BodyPose.InTheWay"/>), who never moves.</summary>
+    internal CollisionSphere InTheWay => Pose is { Lies: true, Solid: true } pose ? _lies ??= pose.InTheWay(Body.Sphere, Body.Heading) : Body.Sphere;
+
     /// <summary>Its entity's footsteps and voice, if any.</summary>
     public BodySounds? Sounds { get; init; }
 

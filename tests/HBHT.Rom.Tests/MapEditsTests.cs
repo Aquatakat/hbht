@@ -541,6 +541,38 @@ public sealed class MapEditsTests(Na10Import fixture)
         Assert.Throws<ModEditException>(() => MapEdits.Other(s, spot, "sound"));
     }
 
+    /// <summary>
+    /// A cut-scene that's put on the map is started there: on a stage, as the player walks up to it, and once, by the flag that its end sets. It's one step, and one with such a flag already keeps it.
+    /// </summary>
+    [Fact]
+    public void ACutSceneThatsPutInPlaysThereOnce()
+    {
+        var s = New();
+        var (spot, meeting) = (new MapSpot(I08, new(17, -20.7f, 77)), Id("sample:script/meeting"));
+        s.Edit("Write it", mod => mod.Set(meeting, (JsonObject)JsonNode.Parse("""
+            { "id": "sample:script/meeting", "label": "The meeting", "number": 0, "mode": "Cutscene", "nodes": [ { "index": 0, "kind": "Line", "text": "There you are.", "effect": { "op": "script.end" } } ] }
+            """)!));
+        var before = s.Changes.Count;
+
+        var id = MapEdits.CutScene(s, spot, meeting);
+        var made = Assert.IsType<ScriptObject>(ChunkRecord.Find(s.Plugins, id));
+        var done = s.Plugins.Get<ScriptRecord>(meeting).Done;
+        Assert.Equal((meeting, I08, 0, true), (made.Plays, made.Stage!.Value, made.Marks, made.Tangible));
+        Assert.Equal(new FlagGate(done!.Value, Inverted: true), made.Enabled);
+        Assert.Equal(I08, HBHT.Core.Scripts.CutSceneLaunch.Of(s.Plugins, made, id)!.Value.Stage);
+        Assert.Empty(s.CheckRest().Report.Problems);
+        s.Undo();
+        Assert.Equal(before, s.Changes.Count);
+        Assert.Null(s.Plugins.Get<ScriptRecord>(meeting).Done);
+
+        // Placed from the map's own list it's the same, and a second start goes by the same flag.
+        var (one, two) = (MapEdits.Other(s, spot, "script", meeting), MapEdits.CutScene(s, spot, meeting));
+        var (first, second) = ((ScriptObject)ChunkRecord.Find(s.Plugins, one)!, (ScriptObject)ChunkRecord.Find(s.Plugins, two)!);
+        Assert.Equal(I08, first.Stage);
+        Assert.Equal(first.Enabled, second.Enabled);
+        Assert.Throws<ModEditException>(() => MapEdits.CutScene(s, spot, Id("aidyn:script/0x038F")));
+    }
+
     [Fact]
     public void ACopyIsOneOfItsOwn()
     {

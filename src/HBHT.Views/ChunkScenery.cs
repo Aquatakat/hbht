@@ -227,31 +227,35 @@ public sealed class Level(Node3D node, ScrollingScene? scrolling)
     /// <summary>Whether <see cref="Show"/> has drawn it at <see cref="Alpha"/> yet.</summary>
     private bool _shown;
 
+    /// <summary>Where it's drawn as one thing while it's faded, or 0 for each of its surfaces blended (<see cref="N64Material.LayerAt"/>).</summary>
+    public int Layer { get; private set; }
 
     /// <summary>
     /// Shows the model at an alpha, hiding it at 0, and its actor's particles with it: drawn at that alpha, and not at all
     /// at 0 (<see cref="HBHT.Core.Particles.IParticleAnchor.Alpha"/>, the user's choice).
     /// </summary>
-    public void Show(byte alpha)
+    /// <param name="layer">Where it's drawn as one thing while it's faded (<see cref="N64Material.LayerAt"/>), or 0 to blend each of its surfaces, as the original does.</param>
+    public void Show(byte alpha, int layer = 0)
     {
         if (Animator?.Particles is { } particles)
             particles.Alpha = alpha;
         // Shown at this alpha already: its meshes are as they were. Each change is a call into Godot a mesh.
-        if (_shown && alpha == Alpha)
+        var faded = alpha is > 0 and < 0xFF;
+        layer = faded ? layer : 0;
+        if (_shown && alpha == Alpha && layer == Layer)
             return;
         _shown = true;
-        var faded = alpha is > 0 and < 0xFF;
-        if (faded != (Alpha is > 0 and < 0xFF))
+        if (faded != (Alpha is > 0 and < 0xFF) || layer != Layer)
         {
             // Its opaque surfaces and cut-outs are drawn through their faded copies (N64Material.Faded).
             foreach (var mesh in Meshes)
             {
                 if (mesh is MeshInstance3D instance)
-                    N64Material.SetFaded(instance, faded);
+                    N64Material.SetFaded(instance, faded, layer);
             }
         }
         Node.Visible = alpha != 0;
-        Alpha = alpha;
+        (Alpha, Layer) = (alpha, layer);
         N64Material.SetFade(Meshes, faded ? alpha / 255f : 1);
     }
 }

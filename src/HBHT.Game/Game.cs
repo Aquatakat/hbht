@@ -911,7 +911,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         trek.Zone.BeginLightFrame(trek.Brightness);
         _chunks!.LightActors(lights);
         var centre = _player!.Motion.Sphere.Position;
-        N64Material.SetLights(_player.Meshes, lights.ForBody(centre, _chunks.Chunks.MapAt(centre), party: true));
+        N64Material.SetLights(_player.Meshes, lights.ForBody(centre, _chunks.Chunks.MapAt(centre)));
         _chunks.LightWanderers(lights, _chunks.Chunks);
     }
 

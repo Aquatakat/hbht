@@ -7,7 +7,8 @@ namespace HBHT.Core.Movement;
 /// <summary>A body as the others push it: its sphere, its scale, and the chunk it's in.</summary>
 /// <param name="Chunk">Bodies push only others in the same chunk, as the original keeps each in its chunk's coordinates.</param>
 /// <param name="Lies">Whether it lies on the ground, where others walk over it: it's still weighed for the nearest (docs/systems/wanderers.md#a-pose).</param>
-public readonly record struct CrowdMember(CollisionSphere Sphere, float Scale, ChunkKey? Chunk, bool Lies = false);
+/// <param name="Unmet">Whether it's in the way and nothing more, never the nearest.</param>
+public readonly record struct CrowdMember(CollisionSphere Sphere, float Scale, ChunkKey? Chunk, bool Lies = false, bool Unmet = false);
 
 /// <summary>
 /// Bodies pushing each other apart, the player among them, as each moves (the end of
@@ -70,7 +71,7 @@ public static class Crowd
                     i = 0;
                 }
             }
-            if (distance < best)
+            if (distance < best && !other.Unmet)
             {
                 best = distance;
                 nearest = index;

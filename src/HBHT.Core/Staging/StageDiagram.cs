@@ -1,6 +1,7 @@
 using System.Numerics;
 using HBHT.Core.Scripts;
 using HBHT.Plugins;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Staging;
@@ -89,15 +90,37 @@ public enum StageFault
     NoActor,
     /// <summary>It says something, or takes time, and the script hasn't placed the camera yet.</summary>
     NoCamera,
+    /// <summary>Someone is brought in where there's no ground, or walks to where there's none, and falls out of the world.</summary>
+    NoGround,
+    /// <summary>Someone is brought in on another floor than their mark is on, as the game sets them down on the highest.</summary>
+    OtherFloor,
     /// <summary>Something else that the game would say as it's played.</summary>
     Other,
 }
 
-/// <param name="Mark">The mark that isn't there, as the script writes it.</param>
+/// <param name="Mark">The mark that isn't there, or that they're on or on their way to, as the script writes it.</param>
 /// <param name="Who">Whom the mark's for, or who hasn't come in.</param>
 /// <param name="Says">What the game says, for <see cref="StageFault.Other"/>.</param>
-public readonly record struct StageNote(int Node, StageFault Fault, int? Mark = null, RecordId? Who = null, string? Says = null)
+/// <param name="Walks">For <see cref="StageFault.NoGround"/>, whether it's on their way to the mark, rather than where they come in.</param>
+public readonly record struct StageNote(int Node, StageFault Fault, int? Mark = null, RecordId? Who = null, string? Says = null, bool Walks = false)
 {
+    /// <summary>What's wrong, in words, with no full stop.</summary>
+    /// <param name="place">The chunk that it's staged in, in words.</param>
+    public string Words(PluginCatalog catalog, string place)
+    {
+        var who = Who is { } id ? RecordNames.Of(catalog, id) : null;
+        return Fault switch
+        {
+            StageFault.NoMark => $"There's no mark {Mark} in {place}, where it plays",
+            StageFault.NoActor => $"{who ?? "Whoever it's for"} hasn't come in by now, so nothing's done",
+            StageFault.NoCamera => "The camera hasn't been put anywhere yet",
+            StageFault.NoGround when Walks => $"{who} falls out of the world: there's no ground on the way to mark {Mark}",
+            StageFault.NoGround => $"{who} falls out of the world: there's no ground under mark {Mark}",
+            StageFault.OtherFloor => $"{who} stands on top of what's over mark {Mark}, such as a roof: the game puts people on the highest floor there",
+            _ => Says ?? "",
+        };
+    }
+
     /// <summary>What's wrong with a script on a stage: the marks it names that aren't there, wherever it names them, and what came of playing it as far as its film goes.</summary>
     /// <param name="marks">What its marks count from there.</param>
     public static IReadOnlyList<StageNote> Of(PluginSet plugins, ScriptRecord script, RecordId stage, int marks, IEnumerable<StageFilm> films)
@@ -114,6 +137,8 @@ public readonly record struct StageNote(int Node, StageFault Fault, int? Mark = 
                 else if (!problem.What.Contains("names mark", StringComparison.Ordinal))
                     notes.Add(new StageNote(problem.Node, StageFault.Other, Says: problem.What));
             }
+            foreach (var one in film.Misplaced.ToList().Where(m => m.By.Script == script.Id))
+                notes.Add(new StageNote(one.By.Node, one.Falls ? StageFault.NoGround : StageFault.OtherFloor, one.By.Mark - one.By.Marks & 0xFFFF, film.Actors[one.Actor].Entity, Walks: !one.By.ComesIn));
             foreach (var e in film.Events.ToList().Where(e => e.Script == script.Id && e.Kind is StageEventKind.Came or StageEventKind.Chosen))
             {
                 if (film.Find(e.Script, e.Node) is { IsWhole: true } span && span.Moment < film.Frames.Count && film.Frames[span.Moment] is { HasCamera: false } && (script.NodeAt(e.Node)?.Text.Length > 0 || span.Last - span.First > 30))

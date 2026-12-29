@@ -64,8 +64,7 @@ public sealed class PointLight
     public bool FacesCamera { get; }
 
     /// <summary>
-    /// Its colour as it stands: moved on and scaled by distance in the frame it last lit something, and by the fade
-    /// for each thing it lit then.
+    /// Its colour as it stands: moved on in the frame it last lit something, before what's lit is any distance from it.
     /// </summary>
     public Rgba Working { get; internal set; }
 

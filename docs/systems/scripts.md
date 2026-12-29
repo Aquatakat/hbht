@@ -34,6 +34,7 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `track.signal` | `signal` | setup | none: the port's |
 | `actor.spawn` | `entity`, `mark` | setup | 18 CreateActor |
 | `actor.face` | `entity`, `mark` | setup | 17 FaceRefPoint |
+| `actor.fade` | `entity`, `alpha`?, `ticks`? | setup | none: [the port's](#fading-someone) |
 | `battle.addEnemy` | `entity` | setup | 16 AddEnemy |
 | `battle.approach` | `approach` | setup | 20 SetCollideByte |
 | `battle.arena` | `arena` | setup | 21 SetBattlefield |
@@ -75,7 +76,7 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `training.open` | `trainer` | effect | 46 Train (the speaker); the keeper teaches from its sheet or its `trainsAs`, and with neither the conversation just ends ([pause menu](pause-menu.md#training)) |
 | `party.addMember`, `party.removeMember` | `entity` | effect, trigger | 47 AddMember, 48 RemoveMember |
 | `script.randomLine` | `script`, `firstLineWeight`? | effect | 50 RandomLine |
-| `actor.hold` | `entity`, `item` | effect | 51 ShowItem |
+| `actor.hold` | `entity`, `item`, `scale`? | effect | 51 ShowItem; `scale` is the port's |
 | `actor.putAway` | `entity` | effect | 52 HideItem |
 | `party.campHeal` | `heal`, `hours` | effect | 54 CampHeal |
 | `party.addExperience` | `member`, `amount` | effect, trigger | 56 AddExp (the speaker) |
@@ -315,9 +316,22 @@ Left as 1.0 has it, as the bugfix mod is for what crashed or softlocked: after t
 - **Animations** (`actor.animate`): the actor is asked for the request (`ApplyStimulus`), which it keeps for the original's frame and the next, then stands (`CutScene.StandActors`, `0x80051e2c`, the debug build's `0x80059b50`, asks every actor to stand each frame unless the script animated it). A request that doesn't interrupt its state so never plays. **The wait is a timer**: after the tick it's seen, it lasts the length of the state the actor is then in (`FUN_80058ad4`, `aniLength`), counted from that tick. With no actor on the stage (its spawn missed), nothing waits. The box is gone through the wait, so A can't cut it short.
 - **A death holds** (request 9). `ProcessPlayers` (`0x80013200`–`0x800132D4`) does it for every body, not only combat's: once the actor has entered a state for 9 (the body's `+0x18`) and 9 is no longer asked for, it sets `+0x77C`, and from then the actor plays to the end of the state it's in and stops there, its state machine no longer stepped, whatever it's asked for after. Nothing clears the flag but a body's making (`Player.Reset`, `0x80011C90`). No other request holds: the rest go back to idle by their states' branches. And the stick of a steered body asks it to stand only if it isn't dying (`Body.ApplyInput`, `0x80014FEC`, also while the screen fades), so an actor still turning on the spot keeps a death it's asked for. The port does both: `Body.Mortal` wraps each cut-scene actor's animation, and `Body.StandUnlessDying` is the stick's first word. Trek never asks a body for 9, and combat keeps its own ([combat](combat-actions.md#an-attack)). So the Fire Lord (`aidyn:script/0x048F`) lies where he fell, though his actor's death (state 6 of `aidyn:actor/0x2FBA`) goes back to idle for any request, and Niesen dies even when A on "I remembered..." asks it while he's still turning.
 - **A death the actor's state takes no part in is lost.** Each press asks the new line's speaker to talk (above), and Niesen's talking (state 15 of `aidyn:actor/0x2BB3`, 241 ticks) has no branch for 9. So with Rheda in the party, A pressed on "Rheda, I see a place..." (node 230) within four seconds of it showing asks for his death while he still talks: it's never taken, neither the fall nor its cry plays, and the wait lasts the talk's 241 ticks before the fade. Waited out, he falls. 1.0 and the port alike. His cry, and the Fire Lord's, is the request 9 key of Alaron's profile (`aidyn:sequence/0x06EA` at the first frame), which every cut-scene actor keeps ([audio](audio.md#bodies-sounds)).
-- **Held items** (`actor.hold`, `actor.putAway`): the item's model (`get_item_borg5`, imported as `Model` on weapons, shields and six items: see [db](../formats/db.md)) on the actor's scene's locator 0 (`AttachItemToPlayer`, `0x80014BA0`, slot 0), turned by the locator model's rotation and scaled with the body, drawn even while the body is hidden. An item without one, such as the two spells script `0x0434` shows, leaves what's held as it is. It's the slot combat puts a weapon in, drawn the same way ([combat](combat-actions.md#what-the-bodies-hold)). The original draws nothing for an actor without a locator 0, but every hold in its scripts is of one who has it, so the port finds a mod's a hand ([hands](../formats/actors.md#hands)).
+- **Held items** (`actor.hold`, `actor.putAway`): the item's model (`get_item_borg5`, imported as `Model` on weapons, shields and six items: see [db](../formats/db.md)) on the actor's scene's locator 0 (`AttachItemToPlayer`, `0x80014BA0`, slot 0), turned by the locator model's rotation and scaled with the body, drawn even while the body is hidden. An item without one, such as the two spells script `0x0434` shows, leaves what's held as it is. It's the slot combat puts a weapon in, drawn the same way ([combat](combat-actions.md#what-the-bodies-hold)). The original draws nothing for an actor without a locator 0, but every hold in its scripts is of one who has it, so the port finds a mod's a hand ([hands](../formats/actors.md#hands)). `scale`, the port's own, has it that many times its size, about its model's origin, which is where it's held, until something's held again (`CutSceneActor.HeldScale`); left out it's 1. An errand's holds and a composed shot's have it too.
 - **The fade op** (`screen.dip`) dips: down over a second and back up over another by itself (fade mode 3), while the script carries on. No cut-scene uses it.
 - **Command 53**, once near the start of every cut-scene, does nothing in 1.0: it only takes its node's effect slot. The import leaves it out.
+
+#### Fading someone
+
+`actor.fade`, the port's own, for mods, takes an actor to an `alpha` (0, gone, when left out, to 255, all there) over some `ticks` (at once when left out), evenly, from what's seen of them as it starts. 1.0's scripts can't: whoever leaves a scene walks out of the picture, and a wide one has them stand past its 4:3 edge.
+
+- **It's a setup op and holds nothing up**, as the camera's moves and `actor.face` do, so it needs no `continues`. To wait for one, wait as many ticks (`script.wait`). In the setup that spawns someone, at once, it has them come in unseen: no frame is drawn between.
+- **Whatever they're doing goes on**, walks and animations alike, and a fade goes on while they're too far off to be stepped. The same fade asked for again while it's under way goes on, as a menu's setup runs again each time the talk comes back to it; any other starts from where they've got to.
+- **Someone who's gone is still there.** They speak, walk, hold things and can be looked at and gone round. They aren't heard: at 0 their animations' sounds and voices are left out. They stay gone to the end of the cut-scene unless they're faded back.
+- **Their shadow goes with them, and what they hold.** The shadow by the alpha outright, as `BodyShadow`'s cap would keep it whole till the body was half gone.
+- **With the other fades** it's the lesser that shows: the script's or the distance's ([draw distance](rendering.md#draw-distance)). An entity's own `alpha`, which 1.0 reads in combat alone, does nothing in a cut-scene, as before.
+- **A side track can do it**, as it only stages. A conversation can't, as its talkers are the world's (`TrackRules`), nor an errand.
+
+`CutSceneActor.FadeTo` and `StepFade` do it, and the film has each tick's alpha (`StageBody.Alpha`), so the editor's stage shows it at any line. [Rendering](rendering.md#draw-distance) says how someone half gone is drawn.
 
 ### In the port
 

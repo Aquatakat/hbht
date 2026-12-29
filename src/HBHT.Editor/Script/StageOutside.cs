@@ -13,7 +13,7 @@ namespace HBHT.Editor;
 /// </summary>
 public partial class StageOutside : SubViewportContainer
 {
-    private static readonly Color CameraColour = new(1, 0.82f, 0.35f), WalkColour = new(0.55f, 0.85f, 1), BesideColour = new(0.8f, 0.68f, 1), MarkColour = new(0.75f, 0.78f, 0.82f), Shadow = new(0, 0, 0, 0.75f);
+    private static readonly Color SpotColour = new(0.6f, 0.9f, 0.65f), CameraColour = new(1, 0.82f, 0.35f), WalkColour = new(0.55f, 0.85f, 1), BesideColour = new(0.8f, 0.68f, 1), MarkColour = new(0.75f, 0.78f, 0.82f), Shadow = new(0, 0, 0, 0.75f);
 
     private readonly SubViewport _viewport = new() { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X };
     // As the script's camera has it, so that what's seen here is what a shot from here would be.
@@ -79,6 +79,9 @@ public partial class StageOutside : SubViewportContainer
     /// <summary>The camera it's seen by.</summary>
     public Camera3D Camera => _camera;
 
+    /// <summary>The spot that was picked for the scene, in the map set, or null for none: where to look with nobody there.</summary>
+    public Vector3? Spot { get; set; }
+
     /// <summary>What's drawn over the stage, for what's under the mouse.</summary>
     public StageDiagram? Diagram => _diagram;
 
@@ -87,11 +90,45 @@ public partial class StageOutside : SubViewportContainer
     {
         _world?.QueueFree();
         var isOther = _scene?.Start.Stage != scene.Start.Stage;
-        (_scene, _world, _meshes) = (scene, world, null);
+        (_scene, _world, _meshes, _drawn) = (scene, world, null, null);
         _faces.Clear();
+        _standings.Clear();
         _viewport.AddChild(world);
         if (isOther)
             (_isPlaced, _film) = (false, null);
+        _ = BackgroundTask.Report(SeeAsync(scene));
+    }
+
+    // What the stage draws, for which marks are behind it, once that's been read. Till then all are drawn as if in the open.
+    private VisibleWorld? _drawn;
+
+    private async Task SeeAsync(StageScene scene)
+    {
+        var drawn = await Task.Run(() => scene.Drawn);
+        if (!IsInstanceValid(this) || _scene != scene)
+            return;
+        _drawn = drawn;
+        _over.QueueRedraw();
+    }
+
+    /// <summary>Whether someone brought in at a place would have ground under them.</summary>
+    public bool HasGround(System.Numerics.Vector3 at) => _scene?.HasGround(at) != false;
+
+    /// <summary>Whether the stage's ground or walls are in front of a place, as it's seen from here.</summary>
+    private bool IsBehind(Vector3 at) => _drawn?.Hides(_camera.GlobalPosition.ToNumerics(), at.ToNumerics()) == true;
+
+    /// <summary>What's drawn for something that's behind the ground or a wall: the same, darker.</summary>
+    /// <param name="by">How much of its light it keeps: words keep more, to be read.</param>
+    private static Color Behind(Color colour, float by = 0.35f) => new(colour.R * by, colour.G * by, colour.B * by, Math.Max(colour.A, 0.85f));
+
+    // How each mark stands to the ground, by where it was as that was looked at.
+    private readonly Dictionary<RecordId, (Vector3 At, float? Floor, bool HasGround)> _standings = [];
+
+    private (float? Floor, bool HasGround) StandingOf(RecordId point, Vector3 at)
+    {
+        if (!_standings.TryGetValue(point, out var known) || known.At != at)
+            _standings[point] = known = (at, _scene!.FloorBy(at.ToNumerics()), _scene.HasGround(at.ToNumerics()));
+        return (known.Floor, known.HasGround);
     }
 
     /// <summary>Shows a frame.</summary>
@@ -147,7 +184,11 @@ public partial class StageOutside : SubViewportContainer
     {
         var points = Points();
         if (points.Count == 0)
+        {
+            if (!_isPlaced)
+                LookAtSpot();
             return;
+        }
         var size = Size;
         var isSeen = _isPlaced && points.TrueForAll(p => IsHere(p) || !_camera.IsPositionBehind(p) && new Rect2(size * 0.04f, size * 0.92f).HasPoint(_camera.UnprojectPosition(p)));
         if (isSeen)
@@ -169,6 +210,33 @@ public partial class StageOutside : SubViewportContainer
         bool IsHere(Vector3 at) => at.DistanceTo(_camera.Position) < 0.8f;
     }
 
+    /// <summary>Lets go of where it's looked at from, so that the next frame shown is looked at afresh.</summary>
+    public void Forget() => _isPlaced = false;
+
+    /// <summary>Looks down at where the scene's to be, with nobody there yet, from a side that nothing's in front of.</summary>
+    public void LookAtSpot()
+    {
+        if (_scene is not { } scene)
+            return;
+        const float Far = 11;
+        var at = (Spot ?? scene.Middle().ToGodot()) + new Vector3(0, 1, 0);
+        _orbit.Pitch = -0.5f;
+        var yaw = _orbit.Yaw;
+        foreach (var turn in Turns)
+        {
+            _orbit.Yaw = yaw + turn.Yaw;
+            (_orbit.Target, _orbit.Distance) = (at, Far);
+            _orbit.Apply(_camera);
+            // By the collision, as the view may be asked for before what's drawn is known.
+            if (Seen(at, _camera.Position))
+                break;
+        }
+        _isPlaced = true;
+        _over.QueueRedraw();
+
+        bool Seen(Vector3 from, Vector3 to) => !SpherePhysics.SweepNearest(scene.Zone.World, from.ToNumerics(), to.ToNumerics(), 0.1f, false, -1, out _, out _);
+    }
+
     // How far to turn, and how steeply to look, to see past a tree or a wall, the least first.
     private static readonly (float Yaw, float Pitch)[] Turns = [(0, 0), (0, -0.35f), (0.6f, 0), (-0.6f, 0), (1.2f, 0), (-1.2f, 0), (0.6f, -0.35f), (-0.6f, -0.35f), (1.9f, 0), (-1.9f, 0), (2.6f, 0), (-2.6f, 0), (3.14f, 0)];
 
@@ -176,6 +244,8 @@ public partial class StageOutside : SubViewportContainer
     public void Frame()
     {
         var points = Points();
+        if (points.Count == 0)
+            LookAtSpot();
         Frame(points);
         if (_world is null || _film is not { } film || points.Count == 0)
             return;
@@ -349,6 +419,11 @@ public partial class StageOutside : SubViewportContainer
         }
         if (small)
             return;
+        if (Spot is { } spot && _diagram is null or { Marks.Count: 0 } && !_camera.IsPositionBehind(spot))
+        {
+            Ring(spot, SpotColour);
+            Say(_camera.UnprojectPosition(spot) + new Vector2(12, 4), "The scene is here", SpotColour, 13, true);
+        }
         DrawTools();
         // The line's own marks first, as what's said later gives way.
         foreach (var mark in (_diagram?.Marks ?? []).OrderBy(m => m.Here.Count == 0))
@@ -364,11 +439,23 @@ public partial class StageOutside : SubViewportContainer
             var colour = isCamera ? CameraColour : WalkColour;
             if (!isHere)
                 colour = MarkColour with { A = 0.65f };
+            var (floor, hasGround) = StandingOf(mark.Object, at);
+            // Whoever comes in here falls out of the world.
+            var isLost = !hasGround && mark.Uses.Any(u => u.Use == MarkUse.Spawn);
+            if (isLost)
+                colour = Wrong;
+            // People's marks are often a little in the ground, which is as good as on it.
+            var isBehind = IsBehind(at + new Vector3(0, 0.2f, 0));
+            Stem(at, floor, colour, isHere);
+            var words = isBehind ? Behind(colour, 0.65f) : colour;
             var r = isHere ? 5 : 3.5f;
             Vector2[] shape = isCamera ? [on + new Vector2(0, -r * 1.3f), on + new Vector2(r * 1.3f, 0), on + new Vector2(0, r * 1.3f), on + new Vector2(-r * 1.3f, 0)] : [on + new Vector2(-r, -r), on + new Vector2(r, -r), on + new Vector2(r, r), on + new Vector2(-r, r)];
             _over.DrawColoredPolygon([.. shape.Select(p => on + (p - on) * 1.45f)], Shadow with { A = 0.75f * colour.A });
-            _over.DrawColoredPolygon(shape, colour);
-            Say(on + new Vector2(9, 4), isHere ? $"{mark.Mark}  {string.Join(", ", mark.Here.Select(UseOf).Distinct())}" : mark.Mark.ToString(System.Globalization.CultureInfo.InvariantCulture), colour, isHere ? 14 : 11, !isHere);
+            _over.DrawColoredPolygon(shape, isBehind ? Behind(colour) : colour);
+            if (isBehind)
+                _over.DrawPolyline([.. shape, shape[0]], words, 1.5f, true);
+            var says = isHere ? $"{mark.Mark}  {string.Join(", ", mark.Here.Select(UseOf).Distinct())}" : mark.Mark.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            Say(on + new Vector2(9, 4), isLost ? $"{says}: no ground{(mark.Here.Any(u => u.Use == MarkUse.Spawn) ? "" : $" for {string.Join(" or ", mark.Uses.Where(u => u is { Use: MarkUse.Spawn, Who: not null }).Select(u => RecordNames.Of(_catalog!, u.Who!.Value)).Distinct())}")}" : says, words, isHere ? 14 : 11, !isHere && !isLost);
         }
         for (var i = 0; i < frame.Bodies.Length; i++)
         {
@@ -397,6 +484,21 @@ public partial class StageOutside : SubViewportContainer
         }
     }
 
+    /// <summary>A line from a mark down to the ground, or up to it from below, with a ring where it meets that, so that how high it is can be seen. None for one that's on the ground.</summary>
+    private void Stem(Vector3 at, float? floor, Color colour, bool isHere)
+    {
+        // One on a line of the camera's own is as high as a head at least, and one for people as high as they're put.
+        const float On = 0.35f, Wide = 0.16f;
+        if (floor is not { } height || Math.Abs(at.Y - height) < On)
+            return;
+        var foot = at with { Y = height };
+        var soft = colour with { A = isHere ? 0.6f : 0.28f };
+        Line(at, foot, soft, isHere ? 1.5f : 1);
+        const int Parts = 10;
+        for (var i = 0; i < Parts; i++)
+            Line(foot + new Vector3(Wide, 0, 0).Rotated(Vector3.Up, Mathf.Tau * i / Parts), foot + new Vector3(Wide, 0, 0).Rotated(Vector3.Up, Mathf.Tau * (i + 1) / Parts), soft, isHere ? 1.5f : 1);
+    }
+
     /// <summary>The camera, as what it sees at 4:3, and a line to what it's aimed at.</summary>
     private void Eye(Vector3 eye, Vector3 aim, bool small)
     {
@@ -420,9 +522,9 @@ public partial class StageOutside : SubViewportContainer
         Line(corners[0].Lerp(corners[1], 0.35f), corners[0].Lerp(corners[1], 0.5f) + up * high * 0.25f, soft, 1.5f);
         Line(corners[0].Lerp(corners[1], 0.65f), corners[0].Lerp(corners[1], 0.5f) + up * high * 0.25f, soft, 1.5f);
         Line(eye, aim, CameraColour with { A = 0.4f }, 1);
-        Dot(eye, small ? 3.5f : 6, CameraColour);
+        Dot(eye, small ? 3.5f : 6, IsBehind(eye) ? Behind(CameraColour) : CameraColour);
         if (look.Length() < 60)
-            Dot(aim, small ? 2 : 3.5f, CameraColour);
+            Dot(aim, small ? 2 : 3.5f, IsBehind(aim) ? Behind(CameraColour) : CameraColour);
     }
 
     private void Circle(Vector3 eye, Vector3 middle, bool small)

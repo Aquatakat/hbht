@@ -45,11 +45,11 @@ public partial class CutSceneActorView : BodyView
     {
         base.Sync();
         // What it holds goes in its right hand (AttachItemToPlayer's slot 0, at its scene's locator 0).
-        Hold(Actor.Held is { } scene ? [InHand(scene)] : []);
+        Hold(Actor.Held is { } scene ? [InHand(scene, Actor.HeldScale)] : []);
     }
 
     /// <summary>
-    /// Fades it by its distance from the camera's aim (<c>PlayerShadowAlpha</c>), hides it while the camera
+    /// Fades it by its distance from the camera's aim (<c>PlayerShadowAlpha</c>) and as its script does (<see cref="CutSceneActor.Alpha"/>), hides it while the camera
     /// looks out of its eyes, and places its shadow: the party leader's as the player's, others' within
     /// <see cref="BodyShadow.OthersDistance"/> of the aim.
     /// </summary>
@@ -59,8 +59,11 @@ public partial class CutSceneActorView : BodyView
     /// <param name="scenery">The stage's scenery tint, in on-screen values, which what it holds is tinted by (<see cref="BodyView.TintHeld"/>).</param>
     public void Draw(Core.Physics.CollisionWorld world, System.Numerics.Vector3 aim, float distance, bool leader, System.Numerics.Vector3 eye, System.Numerics.Vector3 scenery)
     {
-        var (_, fromAim) = Fade(aim, Actor.Hidden, distance);
-        PlaceShadow(world, BodyShadow.DrawAlpha(distance, fromAim, player: leader));
+        // While the script has it part faded it's drawn as one thing, without its insides showing. Its distance alone fades it as the original's does.
+        var layer = Actor.Alpha is > 0 and < byte.MaxValue ? N64Material.LayerAt(System.Numerics.Vector3.Distance(eye, Actor.Body.Sphere.Position)) : 0;
+        var (_, fromAim) = Fade(aim, Actor.Hidden, distance, Actor.Alpha, layer: layer);
+        // By as much as the body, where the original's cap on a shadow's alpha would leave it whole till the body's half gone.
+        PlaceShadow(world, BodyShadow.DrawAlpha(distance, fromAim, player: leader) is { } shadow && Actor.Alpha > 0 ? (byte)(shadow * Actor.Alpha / byte.MaxValue) : null);
         FaceHeld(eye.ToGodot());
         TintHeld(new Color(scenery.X, scenery.Y, scenery.Z));
     }

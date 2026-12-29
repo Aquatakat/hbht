@@ -311,6 +311,74 @@ public sealed class StagingTests(Na10Import fixture) : IDisposable
             StageNote.Of(set, script, RecordId.Parse("aidyn:chunk/0/I08"), 3000, director.Films));
     }
 
+    /// <summary>
+    /// Someone brought in where there's no ground is noted at the line that brings them in, as is whoever walks off it, and someone who's put on a roof over their mark. A mark that's high over its ground, as a
+    /// camera's is that someone starts at too, is nothing of the kind: the game sets them down.
+    /// </summary>
+    [Fact]
+    public void WhoeverHasNoGroundIsNoted()
+    {
+        const string M06 = "aidyn:chunk/0/M06";
+        string Scene(int mark) => $$"""
+            [ { "patch": "{{M06}}", "objects": [
+                { "type": "referencePoint", "index": "falls:off", "position": [84.57, -14.97, 91.13], "radius": 1, "mark": 3001, "key": "" },
+                { "type": "referencePoint", "index": "falls:high", "position": [70.33, -12, 73.81], "radius": 1, "mark": 3002, "key": "" },
+                { "type": "referencePoint", "index": "falls:eye", "position": [70, -17, 85], "radius": 1, "mark": 3003, "key": "" },
+                { "type": "script", "index": "falls:one", "position": [70, -20.6, 75], "radius": 4, "tangible": true, "plays": "falls:script/one", "stage": "{{M06}}", "marks": 3000, "label": "" } ] },
+              { "id": "falls:script/one", "label": "One", "number": 0, "mode": "Cutscene", "entities": ["aidyn:entity/0x023F"], "nodes": [
+                { "index": 0, "kind": "Line", "text": "", "links": [1], "setup": [ { "op": "camera.cutTo", "mark": 3 }, { "op": "camera.lookAt", "mark": 1 } ] },
+                { "index": 1, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "Here I am, wherever that may be by now.", "effect": { "op": "script.end" }, "setup": [ { "op": "actor.spawn", "entity": "aidyn:entity/0x023F", "mark": {{mark}} } ] } ] } ]
+            """;
+        foreach (var (mark, falls) in new[] { (1, true), (2, false) })
+        {
+            using var temp = new TempPlugins();
+            var set = fixture.Data.With(temp, ("falls", Scene(mark)));
+            var script = set.Get<ScriptRecord>(RecordId.Parse("falls:script/one"));
+            using var director = Fresh(set, StageStart.Of(PluginCatalog.Build(set), script.Id)[0]);
+            var look = Look(director, script.Id, "1");
+            var notes = StageNote.Of(set, script, RecordId.Parse(M06), 3000, director.Films);
+            Assert.Equal(falls ? [new StageNote(1, StageFault.NoGround, 1, Alaron)] : [], notes);
+            var feet = look.Frame!.Bodies[0].Position.Y;
+            Assert.True(falls ? feet < -40 : feet is > -21 and < -19, $"at {feet}");
+        }
+    }
+
+    /// <summary>The base game's own scenes, as a new game has them play, have two in which someone falls, out of sight: Alaron, back in Port Saiid. No others are said to have anything wrong with their ground.</summary>
+    [Fact]
+    public void TheBaseGamesScenesHaveTheirGround()
+    {
+        var set = fixture.Data.Set;
+        var catalog = PluginCatalog.Build(set);
+        var found = new System.Collections.Concurrent.ConcurrentBag<string>();
+        Parallel.ForEach(set.All<ScriptRecord>(RecordTypes.Script).Where(s => s.Mode == ScriptMode.Cutscene).SelectMany(s => StageStart.Of(catalog, s.Id)).Where((s, i) => i % 6 == 0 || s.Script.Key is "0x0430" or "0x0478").Distinct(), start =>
+        {
+            var run = new StageRun(Given(set), start, StageRoute.Natural);
+            while (run.Step())
+            {
+            }
+            foreach (var one in run.Film.Misplaced.ToList())
+                found.Add($"{one.By.Script.Key} {one.By.Node} {run.Film.Actors[one.Actor].Entity == Alaron} {one.Falls}");
+        });
+        Assert.Equal(["0x0430 2 True True", "0x0478 2 True True"], found.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>With nobody on the stage it's the picked spot that's looked at, or the top of the ground at the middle of the chunk, and never the chunk's corner at no height, which is under most of them.</summary>
+    [Fact]
+    public void AnEmptyStageIsLookedAtOnItsGround()
+    {
+        var (set, chunk) = (fixture.Data.Set, RecordId.Parse("aidyn:chunk/0/I08"));
+        var place = ChunkPlace.Of(set, chunk)!;
+        var origin = place.Set.Origin(place.Chunk);
+        var scene = new StageScene(Given(set), new StageStart(Script(0x039B), new ScriptStart(), chunk, null));
+        var spot = scene.Middle(new Vector3(17, -20.7f, 77)) - origin;
+        Assert.Equal((17, 77), (spot.X, spot.Z));
+        Assert.InRange(spot.Y, -21.7f, -19.7f);
+        var middle = scene.Middle();
+        Assert.Equal(origin + new Vector3(50, 0, 50), middle with { Y = origin.Y });
+        Assert.True(scene.HasGround(middle));
+        Assert.NotEqual(origin.Y, middle.Y);
+    }
+
     /// <summary>It's played on from a line as the film had it by then, and each press from there is the player's.</summary>
     [Fact]
     public void ItsPlayedOnFromALine()

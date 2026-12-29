@@ -35,8 +35,8 @@ public sealed record DialogueScene(CollisionWorld World, VisibleWorld? Visible, 
 /// The enhanced conversation camera (Camera: Enhanced, docs/systems/cameras.md): in place of the original's framing
 /// (<see cref="FollowCamera.Frame"/>), it chooses a shot a page at a time (<see cref="DialoguePlanner"/>), places it on the side of
 /// the line between the two talkers chosen as the conversation starts, tests it against the world and the bodies, falling down a
-/// ladder to the original's framing, cuts to it and lets it drift in slowly. It writes the follow camera's eye and aim, so
-/// everything that reads the camera reads it.
+/// ladder to the original's framing, cuts to it, unless it's the one that's shown (<see cref="Same"/>), and lets it drift in
+/// slowly. It writes the follow camera's eye and aim, so everything that reads the camera reads it.
 /// </summary>
 public sealed class DialogueCamera(DialoguePlanner planner, DialogueTuning? tuning = null)
 {
@@ -81,14 +81,23 @@ public sealed class DialogueCamera(DialoguePlanner planner, DialogueTuning? tuni
         }
         if (!_started || wanted != Wanted || Planner.Opening && Opening is null && page is not null)
         {
-            _started = true;
+            var (shown, at) = (Shown, Base);
             Wanted = wanted;
             if (Planner.Opening && Opening is null)
                 Open(scene);
             else
                 (Shown, Base) = Fit(scene, Side, wanted, _t, Planner.Style);
-            _shownAt = _tick;
-            camera.Cut();
+            if (_started && Same(at, Base, _t))
+            {
+                (Shown, Base) = (shown, at);
+                Planner.Keep(_shownAt);
+            }
+            else
+            {
+                _started = true;
+                _shownAt = _tick;
+                camera.Cut();
+            }
         }
         if (Base is not { } shot)
         {
@@ -100,6 +109,16 @@ public sealed class DialogueCamera(DialoguePlanner planner, DialogueTuning? tuni
         camera.AimAt(shot.Aim);
         camera.Orient();
     }
+
+    /// <summary>
+    /// Whether two shots are the same to look at, each where it stands before its drift, or both the original's framing (null). A shot
+    /// wanted often falls down its ladder to the one that's shown, and a cut to that is a jump of the little they differ by and the
+    /// drift so far, as an error looks.
+    /// </summary>
+    public static bool Same(Shot? a, Shot? b, DialogueTuning t) => a is { } x && b is { } y
+        ? Vector3.Distance(x.Eye, y.Eye) <= t.SameEye && Vector3.Distance(x.Aim, y.Aim) <= t.SameAim
+            && Vector3.Dot(x.Forward, y.Forward) >= MathF.Cos(Degrees.ToRadians(t.SameLook))
+        : a is null && b is null;
 
     /// <summary>How this conversation opened, as shown, once its first page has: what the next conversation doesn't repeat.</summary>
     public DialogueOpening? Opening { get; private set; }

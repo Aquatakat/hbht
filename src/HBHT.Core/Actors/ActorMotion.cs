@@ -69,6 +69,20 @@ public sealed class ActorMotion : IActorMotion
         return motion;
     }
 
+    /// <summary>
+    /// The middle of an actor in a pose, across the ground from where it's placed, in the scene's space (X to its left, Z ahead): halfway through its joints each way, so that a part that a death flings
+    /// off doesn't draw it away. Where it's placed, for a scene that isn't there or has none.
+    /// </summary>
+    internal static Vector2 MiddleIn(PluginSet plugins, ActorRecord actor, BodyPose pose)
+    {
+        if (AsDrawn(plugins, actor, new Lcg(), pose) is not { _skeleton: { } skeleton, _posed: var (state, clock) } motion || ActorScenes.Of(plugins).Get(actor.Scene) is not { Joints.All: { Count: > 0 } joints })
+            return default;
+        var at = joints.Values.Select(j => Vector3.Transform(j.Pivot, skeleton.At(j.Node, actor.StateAt(state)!.Animation, clock - 1, motion._heldRoot, motion._clips.Pivot))).ToList();
+        return new Vector2(Half(p => p.X), Half(p => p.Z));
+
+        float Half(Func<Vector3, float> of) => at.Select(of).Order().ElementAt(at.Count / 2);
+    }
+
     public ActorStateMachine Machine { get; }
 
     public ActorClips Clips => _clips;

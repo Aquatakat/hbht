@@ -172,6 +172,12 @@ public partial class MapSetView
         }
         if (!wasPressed || wasTurning)
             return;
+        if (_chooses)
+        {
+            if (SpotAt(release.Position) is { } spot)
+                Choose(spot.Chunk.Id, spot.In.At);
+            return;
+        }
         if (_placing is not null)
         {
             PlaceAt(release.Position);
@@ -259,6 +265,9 @@ public partial class MapSetView
                 LetGo();
             return key.Keycode != Key.Z || key.CtrlPressed;
         }
+        // Only the way about is left.
+        if (_chooses && !(key.CtrlPressed && key.Keycode == Key.G) && key.Keycode != Key.Backspace)
+            return false;
         if (key.CtrlPressed && !key.AltPressed)
         {
             switch (key.Keycode)

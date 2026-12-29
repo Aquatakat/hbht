@@ -301,17 +301,16 @@ public abstract partial class BodyView : Node3D
     }
 
     /// <summary>
-    /// Lights the body by the moon and the point lights that reach its centre this frame (<see cref="WorldLights.ForBody"/>): by
-    /// default as a body that isn't one of the party's (<c>+0x70a</c>), so no light map object reaches it; combat's party members
-    /// are the party's. <paramref name="tint"/> is its tint's level, which the moon's light is scaled by: 0 but in combat.
+    /// Lights the body by the moon and the point lights that reach its centre this frame (<see cref="WorldLights.ForBody"/>).
+    /// <paramref name="tint"/> is its tint's level, which the moon's light is scaled by: 0 but in combat.
     /// </summary>
     /// <param name="at">Where its sphere's centre is drawn; the body's own by default.</param>
-    public void Light(WorldLights lights, ChunkStreamer chunks, bool party = false, float tint = 0, System.Numerics.Vector3? at = null)
+    public void Light(WorldLights lights, ChunkStreamer chunks, float tint = 0, System.Numerics.Vector3? at = null)
     {
         if (_model is null)
             return;
         var centre = at ?? Body.Sphere.Position;
-        N64Material.SetLights(Meshes, lights.ForBody(centre, chunks.MapAt(centre), party, tint));
+        N64Material.SetLights(Meshes, lights.ForBody(centre, chunks.MapAt(centre), tint));
     }
 
     /// <summary>Whether it was last drawn at all, rather than faded out (<see cref="Fade"/>).</summary>
@@ -322,11 +321,12 @@ public abstract partial class BodyView : Node3D
         _meshes ??= _model is null ? [] : [.. _model.Meshes, .. _held.Where(h => h is not null).SelectMany(h => h!.Value.Level.Meshes)];
 
     /// <summary>A model in its right hand, as a script or an errand puts one there: at its scene's locator 0, or where its record says the hand is or it's found (<see cref="SceneHands.For"/>).</summary>
-    protected HeldModel InHand(RecordId scene)
+    /// <param name="scale">How many times its own size it is, about where it's held.</param>
+    protected HeldModel InHand(RecordId scene, float scale = 1)
     {
         if (!_right.Known)
             _right = (_actor is { } actor ? SceneHands.For(actor, _models!.Glb(actor.Scene)?.Joints, SceneHands.Right) : null, true);
-        return new HeldModel(scene, SceneHands.Right, Place: _right.Place);
+        return new HeldModel(scene, SceneHands.Right, Place: _right.Place, Scale: scale);
     }
 
     /// <summary>
@@ -352,20 +352,21 @@ public abstract partial class BodyView : Node3D
                 {
                     N64Material.SetLighting(item, N64Material.Lighting.Body);
                     ShadowView.MarkBody(item);
+                    item.Scale *= h.Scale;
                     parent.AddChild(item);
                     var level = new Level(item, _models.Scrolls.Attach(h.Scene, item));
-                    level.Show(_model!.Alpha);
+                    level.Show(_model!.Alpha, _model.Layer);
                     _held[slot] = (h, level, Billboards.Facings(item), HangingItems.Hangs(_plugins!, h.Scene) ? new Sway() : null);
                 }
             }
             // Only the Troubadour's notes are raised, in the world's Y, after they're placed on their locator.
             if (_held[slot] is ({ Raise: not 0 } raised, var shown, _, _) && shown.Node.IsInsideTree() && shown.Node.GetParent() is Node3D on)
                 shown.Node.GlobalPosition = on.GlobalPosition + new Vector3(0, raised.Raise, 0);
-            if (_held[slot] is (_, var hung, _, { } sway) && hung.Node.IsInsideTree() && hung.Node.GetParent() is Node3D hand)
+            if (_held[slot] is (var size, var hung, _, { } sway) && hung.Node.IsInsideTree() && hung.Node.GetParent() is Node3D hand)
             {
                 hung.Node.TopLevel = true;
                 var at = hand.GlobalPosition;
-                hung.Node.GlobalTransform = new Transform3D(new Basis(HoldsStill ? Quaternion.Identity : sway.Step(at.ToNumerics()).ToGodot()) * _turn!.GlobalBasis, at);
+                hung.Node.GlobalTransform = new Transform3D(new Basis(HoldsStill ? Quaternion.Identity : sway.Step(at.ToNumerics()).ToGodot()) * _turn!.GlobalBasis * Basis.FromScale(Vector3.One * size.Scale), at);
             }
         }
     }
@@ -380,7 +381,7 @@ public abstract partial class BodyView : Node3D
         foreach (var held in _held)
         {
             if (held is { Facings.Count: > 0 } h && h.Level.Node.IsInsideTree())
-                Billboards.Face(h.Facings, eye, sceneScale: Vector3.One);
+                Billboards.Face(h.Facings, eye, sceneScale: Vector3.One * h.Held.Scale);
         }
     }
 
@@ -450,15 +451,16 @@ public abstract partial class BodyView : Node3D
     /// <paramref name="distance"/>, capped at its own alpha, <paramref name="bodyAlpha"/> (<c>+0x70C</c>), and hiding it when
     /// <paramref name="hidden"/>. Returns that alpha, and its distance from the aim.
     /// </summary>
+    /// <param name="layer">Where it's drawn as one thing while it's faded (<see cref="N64Material.LayerAt"/>), or 0 to blend each of its surfaces, as the original does.</param>
     protected (byte Alpha, float FromAim) Fade(System.Numerics.Vector3 aim, bool hidden = false, float distance = BodyShadow.TrekDistance, byte bodyAlpha = 0xFF,
-        System.Numerics.Vector3? at = null)
+        System.Numerics.Vector3? at = null, int layer = 0)
     {
         var fromAim = System.Numerics.Vector3.Distance(aim, at ?? Body.Sphere.Position);
         var alpha = BodyShadow.BodyAlpha(distance, fromAim, bodyAlpha) ?? 0;
         var shown = hidden ? (byte)0 : alpha;
-        _model?.Show(shown);
+        _model?.Show(shown, layer);
         foreach (var held in _held)
-            held?.Level.Show(shown);
+            held?.Level.Show(shown, layer);
         return (alpha, fromAim);
     }
 

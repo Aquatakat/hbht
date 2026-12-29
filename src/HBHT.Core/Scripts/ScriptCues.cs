@@ -55,6 +55,9 @@ public sealed record TrackStopCue(ScriptTrack Stopped) : ScriptCue;
 /// <summary>An actor turns to face a mark of the stage.</summary>
 public sealed record FaceCue(RecordId Actor, int Mark) : ScriptCue;
 
+/// <summary>An actor fades to an alpha, 0 to 255, over some ticks, or at once for 0 (<see cref="ScriptOp.ActorFade"/>). The script goes on meanwhile.</summary>
+public sealed record FadeCue(RecordId Actor, byte Alpha, int Ticks) : ScriptCue;
+
 /// <summary>An actor is spawned at a mark of the stage. It must be one of the script's actors.</summary>
 public sealed record SpawnCue(RecordId Actor, int Mark) : ScriptCue;
 
@@ -71,7 +74,8 @@ public sealed record MoveCue(RecordId Actor, int Mark, bool Run) : ScriptCue;
 public sealed record AnimateCue(RecordId? Actor, int Request) : ScriptCue;
 
 /// <summary>An actor holds an item's model, or nothing when <paramref name="Item"/> is null.</summary>
-public sealed record HoldCue(RecordId Actor, RecordId? Item) : ScriptCue;
+/// <param name="Scale">How many times its own size it is.</param>
+public sealed record HoldCue(RecordId Actor, RecordId? Item, float Scale = 1) : ScriptCue;
 
 /// <param name="Named">For <see cref="ScriptSound.Named"/>, what it plays.</param>
 public sealed record SoundCue(ScriptSound Sound, RecordId? Named = null) : ScriptCue;

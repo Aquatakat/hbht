@@ -95,7 +95,7 @@ It's a `TextBand` with its grow flag (`TextBand.Create`, made by `Cinematic.Capt
 
 - **`place`**: a `chunk`, drawn with those around it, or a `scene` by itself; `hour` (noon) and `weather` (clear), which don't go by the game's, so that a shot looks the same whenever it plays.
 - **`supposes`**: flags and what they're to be, over the game's own. Shamsuk's tower stands in a shot that supposes 458 clear, long after it has come down. A derived flag can be supposed too, and is then what's said whatever it's worked out from.
-- **`cast`**, by `key`: an `entity`, a place in the party (`hbht:who/companion/1`) or the `model` of a thing, with its `path`, `cues` and `holds`.
+- **`cast`**, by `key`: an `entity`, a place in the party (`hbht:who/companion/1`) or the `model` of a thing, with its `path`, `cues` and `holds`. A hold's `scale` is `actor.hold`'s, the size of what's held where it isn't its own, and is in the fields and not on the timeline.
 - **`camera`**: a `path` of `position`, `aim` or `aimAt`, `fov` and `roll`, or a `move` [from Blender](#a-move-from-blender) in place of it, and its [`shakes`](#a-camera-that-shakes).
 - **`effects`**, by `key`: [what burns and bursts](#effects) in it.
 - **`silent`**: which of [what it's heard to do](#what-a-composed-shot-is-heard-to-do) by itself isn't.

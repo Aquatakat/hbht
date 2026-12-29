@@ -116,9 +116,11 @@ public sealed class Wanderers(PluginSet plugins)
     /// </summary>
     public bool HasRoom(LoadedMap map, PartyObject party, CollisionSphere player)
     {
-        if (plugins.TryGet<DbRecord>(party.Entity)?.Body is not { } look || BodyPose.Of(plugins, party) is { Lies: true })
+        var pose = BodyPose.Of(plugins, party);
+        if (plugins.TryGet<DbRecord>(party.Entity)?.Body is not { } look || pose is { Lies: true, Solid: false })
             return true;
-        var away = map.Origin + party.Position - player.Position;
+        var place = new CollisionSphere { Radius = look.Radius, Position = map.Origin + party.Position };
+        var away = (pose?.InTheWay(place, party.Faces ?? Body.DefaultHeading) ?? place).Position - player.Position;
         return MathF.Abs(away.Y) > Crowd.Height || new Vector2(away.X, away.Z).Length() >= look.Radius * look.Scale;
     }
 
@@ -221,8 +223,9 @@ public sealed class Wanderers(PluginSet plugins)
         foreach (var w in _all)
         {
             // A silent one who lies there is nothing to anyone, and mustn't be the nearest in place of whoever kneels by them.
-            var lies = w.Pose is { Lies: true };
-            _crowd.Add(lies && (w.Party.Flags & PartyFlags.Silent) != 0 ? null : new CrowdMember(w.Body.Sphere, w.Body.Scale, w.Map.Key, lies));
+            var unmet = w.Pose is { Lies: true } && (w.Party.Flags & PartyFlags.Silent) != 0;
+            var lies = w.Pose is { Lies: true, Solid: false };
+            _crowd.Add(lies && unmet ? null : new CrowdMember(w.InTheWay, w.Body.Scale, w.Map.Key, lies, unmet));
         }
 
         var (nearest, distance) = Crowd.Push(_crowd, 0, playerStart);

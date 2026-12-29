@@ -14,9 +14,9 @@ namespace HBHT.Core.Lights;
 /// <remarks>
 /// <para>
 /// From 1.0's machine code. A body (<c>Bodies.SetLights</c>, 0x80013798) gets the sun while the sky is outdoor, the
-/// moon while it's up (cyan by the body's tint, so black but for combat's, yet taking a light's room), the dynamic lights (<c>Lights.AddDynamic</c>, 0x8004d9e0), and then, only if
-/// it's one of the party's (the player in trek), the light map objects that the grid cell under its centre lists in
-/// its own chunk (<c>WorldLights.ForBody</c>, 0x8004d878). An actor a map places, unless it's fullbright, gets the sun
+/// moon while it's up (cyan by the body's tint, so black but for combat's, yet taking a light's room), the dynamic lights (<c>Lights.AddDynamic</c>, 0x8004d9e0), and then the
+/// light map objects that the grid cell under its centre lists in its own chunk (<c>WorldLights.ForBody</c>, 0x8004d878), which 1.0 gives the party's alone, the player in trek.
+/// The port gives them to every body, the user's choice. An actor a map places, unless it's fullbright, gets the sun
 /// while outdoor, the dynamic lights and every light map object of its own chunk (<c>MapObjects.SetActorLights</c>,
 /// 0x80013ac4, <c>Lights.AddZone</c>, 0x8004d9b0). Chunk scenery and plain scene objects get none: they keep the
 /// white ambient every scene starts with.
@@ -25,10 +25,10 @@ namespace HBHT.Core.Lights;
 /// Each light (<c>WorldLights.AddNear</c>, 0x8004d384), if it's active: an occludable one is skipped if a sphere of 0.25
 /// swept from it to the body's centre hits a triangle facing it, see-through ones aside; then one no nearer than its
 /// radius is skipped. Otherwise its falloff is (radius − distance) / radius, straight-line and in 3D. The first time
-/// in a frame something reaches it, its colour moves on by the frame's ticks and is scaled by that falloff, in place;
-/// every time, the colour is scaled again by the screen fade's level and added as a directional light from the body
-/// toward the light, or toward the camera's eye for one that faces the camera. So what a light reaches second in a
-/// frame takes the first one's falloff.
+/// in a frame something reaches it, its colour moves on by the frame's ticks. The colour, scaled by the falloff and by the
+/// screen fade's level, is added as a directional light from the body toward the light, or toward the camera's eye for one
+/// that faces the camera. 1.0 scales it in place, so that whatever a light reaches second in a frame takes the first one's
+/// falloff and the fade twice; the port works it out for each, as it lights more than one.
 /// </para>
 /// </remarks>
 public sealed class WorldLights(IRandom random)
@@ -127,13 +127,13 @@ public sealed class WorldLights(IRandom random)
     private List<(PointLight Light, Lcg Drift)> _drifts = [];
 
     /// <summary>
-    /// A body's lights this frame, after the sun: the dynamic lights, then, for one of the party's, the light map
-    /// objects its grid cell lists.
+    /// A body's lights this frame, after the sun: the dynamic lights, then the light map objects its grid
+    /// cell lists.
     /// </summary>
     /// <param name="centre">Its sphere's centre, in the world.</param>
     /// <param name="map">The chunk it's in, or null outside any.</param>
     /// <param name="tint">The body's tint level (<c>+0x75C</c>), which the moon's light is scaled by: 0 but in combat.</param>
-    public IReadOnlyList<DirectionalLight> ForBody(Vector3 centre, LoadedMap? map, bool party, float tint = 0)
+    public IReadOnlyList<DirectionalLight> ForBody(Vector3 centre, LoadedMap? map, float tint = 0)
     {
         var scene = Begin(SceneLights.BodyMax);
         if (Moon is { } moon)
@@ -142,7 +142,7 @@ public sealed class WorldLights(IRandom random)
             scene.Kept++;
         }
         AddNear(scene, centre, Dynamic.Lit.Select(l => (l, true)));
-        if (party && map is not null && map.Record.Grid is not null && _maps.ContainsKey(map))
+        if (map is not null && map.Record.Grid is not null && _maps.ContainsKey(map))
         {
             var lights = In(map).ToArray();
             var byIndex = map.Record.Objects.OfType<LightObject>().Select((o, i) => (o.Index, i)).ToDictionary(p => p.Index, p => p.i);
@@ -182,21 +182,19 @@ public sealed class WorldLights(IRandom random)
         {
             if (!active)
                 continue;
-            if (light.Occludable && World is { } world && SpherePhysics.Sweep(world, light.Position, at, 0.25f, true, out _, out _))
-                continue;
             var distance = Vector3.Distance(at, light.Position);
             if (distance >= light.Radius)
+                continue;
+            if (light.Occludable && World is { } world && SpherePhysics.Sweep(world, light.Position, at, 0.25f, true, out _, out _))
                 continue;
             if (light.Frame < Frame)
             {
                 light.Frame = Frame;
                 light.Step(Ticks, random);
-                light.Working = PointLight.Scale(light.Working, (light.Radius - distance) / light.Radius);
             }
             var toward = (light.FacesCamera ? Eye : light.Position) - at;
             toward = toward.Length() < 1e-6f ? Vector3.UnitY : Vector3.Normalize(toward);
-            light.Working = PointLight.Scale(light.Working, Fade);
-            scene.Add(light.Working, toward);
+            scene.Add(PointLight.Scale(PointLight.Scale(light.Working, (light.Radius - distance) / light.Radius), Fade), toward);
         }
     }
 }

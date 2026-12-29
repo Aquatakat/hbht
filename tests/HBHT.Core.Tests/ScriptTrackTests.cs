@@ -170,6 +170,16 @@ public sealed class ScriptTrackTests
         Assert.Equal([(8, 10, "a"), (9, 20, null)], _host.Cues.OfType<CameraCue>().Select(c => (c.Mark!.Value, c.Ticks, c.Track?.Name)));
     }
 
+    [Fact]
+    public void AFadeIsStagingAndHoldsNothingUp()
+    {
+        var runner = Started(Line(0, "One.", 1, Start("a", 5), new ScriptOp.ActorFade(Ana, 128)), Line(1, "Two.", null, End), Line(5, "", null, new ScriptOp.ActorFade(Bo, Ticks: 30)));
+        Assert.Empty(runner.Problems);
+        Assert.Equal([(Ana, 128, 0, null), (Bo, 0, 30, "a")], _host.Cues.OfType<FadeCue>().Select(f => (f.Actor, (int)f.Alpha, f.Ticks, f.Track?.Name)));
+        runner.Continue();
+        Assert.Equal("Two.", runner.Page!.Line.Text);
+    }
+
     // ---- What can't be ------------------------------------------------------------------------------------------------------
 
     private static string Wrong(ScriptRunner runner) => string.Join("\n", runner.Problems);

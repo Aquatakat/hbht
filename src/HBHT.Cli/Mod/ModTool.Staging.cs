@@ -31,7 +31,7 @@ internal sealed partial class ModTool
         if (start is null && record.Mode != ScriptMode.Cutscene)
             throw new ModEditException($"{script} isn't a cut-scene, and none runs it, so it has no stage.");
         return (record, start ?? StageStart.Guess(Plugins, record, Session.Touched.Where(t => t.Type == RecordTypes.Chunk))
-            ?? throw new ModEditException($"Nothing starts {script} on a stage yet: a script object on the map does, or someone there whose script it is."));
+            ?? throw new ModEditException($"{script} has no place yet. Put its start on the map: mod place {script} <chunk> <x,z>."));
     }
 
     private StagedLine LineOf(RecordId script, string key, RecordId? on = null)
@@ -155,7 +155,7 @@ internal sealed partial class ModTool
                 // By its number alone it's the mark that's meant, for whichever line has it, unless there are several.
                 List<MarkUser> mine = [.. uses.Where(m => node is null ? uses.Select(u => u.Node).Distinct().Count() == 1 : m.Node == node).Select(edits.User)];
                 var number = mark + marks & 0xFFFF;
-                done = Sharing(shared, edits.Others(number, mine) is { } others ? $"Mark {mark} is used by {others}{(mine.Count > 0 ? " too" : "")}." : null, () => edits.MoveMark(number, to, mine, shared, $"Move mark {mark} of {NameOf(script)}"));
+                done = Sharing(shared, edits.Others(number, mine) is { } others ? $"{(edits.People(number, mine) is { } people ? $"{people} " : "")}Mark {mark} is used by {others}{(mine.Count > 0 ? " too" : "")}." : null, () => edits.MoveMark(number, to, mine, shared, $"Move mark {mark} of {NameOf(script)}"));
             }
         }
         else

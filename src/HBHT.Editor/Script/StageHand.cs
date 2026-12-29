@@ -15,7 +15,7 @@ internal sealed class StageHand(ScriptView page, MainView main)
 
     /// <param name="steps">
     /// With semicolons between: <c>look FROM AT</c>, <c>line KEY</c>, <c>click WHAT</c>, <c>double WHAT</c>, <c>drag WHAT PLACE</c>, <c>hold WHAT PLACE</c>, <c>lift PIXELS</c>, <c>key F4</c>,
-    /// <c>button TEXT</c>, <c>stage N</c>, the one it's staged by, <c>answer N</c>, the button of what's asked, and <c>picture FILE</c>, of its window. What's taken hold of is someone by name, with _ for a space, a mark by its number, or <c>dot</c>.
+    /// <c>button TEXT</c>, <c>stage N</c>, the one it's staged by, <c>spot CHUNK PLACE</c>, on the map that asks for one, <c>answer N</c>, the button of what's asked, and <c>picture FILE</c>, of its window. What's taken hold of is someone by name, with _ for a space, a mark by its number, or <c>dot</c>.
     /// </param>
     public async Task DoAsync(string steps)
     {
@@ -70,6 +70,17 @@ internal sealed class StageHand(ScriptView page, MainView main)
                 stages.Select(int.Parse(words[1], CultureInfo.InvariantCulture) - 1);
                 stages.EmitSignal(OptionButton.SignalName.ItemSelected, stages.Selected);
                 break;
+            case "spot":
+                // On the map that asks where the scene happens: it's looked at, clicked, and taken by "answer 1".
+                var picker = Find<SpotPicker>(page.GetTree().Root).Last(d => d.Visible);
+                await picker.Loaded;
+                var spot = Place(words[2]);
+                picker.Map.LookAt(HBHT.Plugins.RecordId.Parse(words[1]), spot);
+                await Frames(3);
+                var on = picker.Map.ScreenOf(HBHT.Plugins.RecordId.Parse(words[1]), spot);
+                foreach (var isDown in new[] { true, false })
+                    picker.PushInput(new InputEventMouseButton { Position = on, GlobalPosition = on, ButtonIndex = MouseButton.Left, Pressed = isDown, ButtonMask = isDown ? MouseButtonMask.Left : 0 });
+                break;
             case "picture":
                 await Frames(6);
                 Asked.GetTexture().GetImage().SavePng(words[1]);
@@ -77,7 +88,10 @@ internal sealed class StageHand(ScriptView page, MainView main)
             case "answer":
                 var dialog = Asked;
                 GD.Print($"hand: asked: {dialog.DialogText}");
-                Find<Button>(dialog, isInternal: true).Where(b => b.Visible && b.Text.Length > 0).ElementAt(int.Parse(words[1], CultureInfo.InvariantCulture) - 1).EmitSignal(BaseButton.SignalName.Pressed);
+                if (dialog is SpotPicker)
+                    dialog.GetOkButton().EmitSignal(BaseButton.SignalName.Pressed);
+                else
+                    Find<Button>(dialog, isInternal: true).Where(b => b.Visible && b.Text.Length > 0).ElementAt(int.Parse(words[1], CultureInfo.InvariantCulture) - 1).EmitSignal(BaseButton.SignalName.Pressed);
                 break;
             default:
                 throw new ArgumentException($"{words[0]} isn't something the hand does.");
