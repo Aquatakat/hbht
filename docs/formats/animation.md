@@ -86,4 +86,17 @@ A mod can have people and creatures of its own, on an armature or put together o
 
 **Tried with real exports.** The tests' person and creature are what Blender 5.3 exported (`tests/HBHT.TestSupport/Models`, with `make.py`, which builds them): the person again on an armature a hundred times too large, turned and shrunk, and the creature with an action to each part. What Blender doesn't write (more than four bones, 16-bit joints, cubic curves) is by hand (`MovingModels.Post`).
 
-**What isn't done**: shape keys, which are left out as a still model's are; and a second skin on one node.
+**What isn't done**: a second skin on one node.
+
+#### Shape keys
+
+A model of a mod's own that moves keeps its shape keys, glTF's morph targets, on an armature or in parts (`MovingModel`, read back as `SceneFace`). They're most often a face's, but nothing asks that they be. A still model's are left out with a note, as nothing would move them.
+
+- **On the mesh** they stay targets, turned and sized as the mesh's own corners are when it's stood in the scene, and Godot bends them before the bones do. Blender writes only the corners a key moves (a sparse accessor); all of them are written out here, as Godot reads. Their normals come through where the file has them. A tangent or a colour that changes is left out.
+- **By name.** The node's `extras.shapes` has its mesh's names in order, and `shapeRest` how much of each there is at rest, which is the value it was saved with. Keys of one name on two meshes, a face and its brows, are one key.
+- **An animation's own weights** are baked a tick a key like its other tracks, into the clip's `extras.shapes` by name rather than a glTF channel, as a clip is a file of its own with no mesh to point at, and as an expression has to be added to them (`ModClip.Shapes`). Blender exports what an armature does and what its mesh's shape keys do as two animations of one name, the second ending in `.001`, which are joined as the pieces of one.
+- **A pose of the face** is an animation taken out of the actor's and kept in the scene (`extras.facePoses`): what it does to each bone under the head, against its rest, and to each shape key. One is known by its name being an [expression](actors.md#expressions)'s, or having `face` or `expression` in it, or by being a single frame that moves nothing but the face. A longer one gives the frame that's furthest from rest. The eyes, the head and everything below are left out of it, with a note: those go where they're told to look, and do what they're doing.
+
+`FaceRig.Weigh` says how much there is of each on a tick, and the views set it on the meshes (`ShapedMeshes`) only as it changes.
+
+**What isn't done**: a shot written out for Blender has no shape keys and no expressions in it, as a skinned model stands at rest there already.

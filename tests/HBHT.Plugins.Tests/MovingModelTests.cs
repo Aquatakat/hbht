@@ -259,10 +259,13 @@ public sealed class MovingModelTests : IDisposable
         Refused(bad.Save());
     }
 
-    [Fact]
-    public void NoBrokenFileIsAnythingButRefused()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NoBrokenFileIsAnythingButRefused(bool hasShapes)
     {
-        var whole = Stands(new MovingModels.Post(wide: true, influences: 3)).Animate("Walk", "lower", "translation", [0, 1], [0, 0, 0, 0, 0, 1]).Save();
+        var post = Stands(new MovingModels.Post(wide: true, influences: 3)).Animate("Walk", "lower", "translation", [0, 1], [0, 0, 0, 0, 0, 1]);
+        var whole = (hasShapes ? post.Shape("smile", 5, 0.1f).Animate("Talk", "Post", "weights", [0, 1], [0, 1]) : post).Save();
         var random = new Random(8);
         var read = 0;
         for (var i = 0; i < 4000; i++)

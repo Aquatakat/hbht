@@ -49,6 +49,9 @@ public partial class ActorPanel : VBoxContainer
         _faceBar.AddChild(_strength);
         _faceBar.AddChild(new Label { Text = "Looks" });
         _faceBar.AddChild(_looks);
+        var closeUp = new Button { Text = "Close up", TooltipText = "Brings the camera in to the head, from in front of it. Scroll to come back out." };
+        closeUp.Pressed += () => CloseUp?.Invoke();
+        _faceBar.AddChild(closeUp);
         _faceBar.AddChild(_blinks);
         AddChild(_faceBar);
         _expression.ItemSelected += _ => FaceTried?.Invoke();
@@ -84,6 +87,9 @@ public partial class ActorPanel : VBoxContainer
     /// <summary>An expression or a way to look was picked, which only an actor that's driven has.</summary>
     public event Action? FaceTried;
 
+    /// <summary>To see the head close.</summary>
+    public event Action? CloseUp;
+
     /// <summary>Which expression is tried and how much of it, or null for none.</summary>
     public FaceMix? Expression => _expression.Selected > 0 && _expression.Selected <= _expressions.Count ? new FaceMix([(_expressions[_expression.Selected - 1], (float)_strength.Value)]) : null;
 
@@ -118,7 +124,7 @@ public partial class ActorPanel : VBoxContainer
     /// <summary>Picks an expression by its name, and where it looks, as if by hand.</summary>
     public void TryFace(string? expression, int looks)
     {
-        if (expression is not null && Enumerable.Range(0, _expression.ItemCount).FirstOrDefault(i => _expression.GetItemText(i) == expression, -1) is >= 0 and var at)
+        if (expression is not null && Enumerable.Range(0, _expression.ItemCount).FirstOrDefault(i => _expression.GetItemText(i) == expression || i > 0 && _expressions[i - 1].ToString() == expression, -1) is >= 0 and var at)
             _expression.Select(at);
         if (_looks.GetItemIndex(looks) is >= 0 and var way)
             _looks.Select(way);

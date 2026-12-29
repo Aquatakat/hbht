@@ -147,6 +147,10 @@ Some numbers are a place in an animation, as a share of it from 0 to 1. Beside t
 - **The view stands back** far enough for the whole animation (`ModelView.FrameAll`), as one who falls is longer than they're tall. The root is held as the game holds it.
 - **Left:** the weapon isn't in the hand.
 
+### A face to try
+
+Under an actor's model, for one with a head that turns, is a bar (`ActorPanel`, played by `ModelView.ShowTried`): **Face** has the [expressions](../formats/actors.md#expressions) its model has, with a slider for how much; **Looks** has it look at whoever's looking, with its head or its eyes alone, so going round it shows how far they go; and **Close up** brings the camera in front of its head. It says whether the model blinks. Choosing one turns **Drive** on, as they're laid over what the state machine plays, by the same `ActorAnimator` as the game's. A cut-scene's stage and a shot's timeline show them as they play.
+
 ### How it's put together
 
 All that it knows and does is in `HBHT.Plugins.Forms`, without Godot, which tests use and a command line can:
@@ -228,7 +232,7 @@ Changing it is one step (`ScriptForm.SetMode`). A backdrop and the help menu can
 What a line can't do as things stand, and could if something were changed, is in its right-click menu and in the lists of ops all the same, greyed, with why and what to do about it. What makes no sense there at all, such as writing in a test, is left out. `ScriptMenu.Of` decides which it is for the menu, without Godot, partly by trying the gesture on a copy, so that the reason is the one the gesture would give. `ScriptLimits.WhyNot` decides it for an op:
 
 - **Only a cut-scene** has a stage, so elsewhere cameras, actors and the dip do nothing, except in a conversation that a cut-scene runs, which is on its stage. Side tracks, going round, aiming at two and fades are refused by the loader in anything else (`TrackRules`), whatever runs it. It goes by what an op's name starts with, so a new `camera.*` or `actor.*` op is a cut-scene's until something says otherwise, and one that the loader refuses is to be added to `IsRefused` as well.
-- **`actor.animate`** works in a conversation too, for whoever speaks the line. A sign, a backdrop and the help menu have nobody to do it.
+- **`actor.animate`** works in a conversation too, for whoever speaks the line, and `actor.express` for the two who talk. A sign, a backdrop and the help menu have nobody to do it.
 - **A side track** only stages (`ScriptOp.RunsBeside`): nobody speaks there, and what changes the game is the main line's.
 
 An op that's there already and does nothing where the script plays is said in amber on its card (`ScriptNotes`). Greyed rows in a list come after what can be picked, and the keys pass over them. A command can still make any of it: these limits are the page's.
@@ -688,7 +692,7 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 - **The import page**, with no current import, under `--edit` or as the game's first run (without `--edit`, ending with Play): `--rom <path>`, `--keep-mushroom 1`, `--keep-seams 1` and `--import 1` fill it in and press Import (in development, after `--`: the Godot editor's binary takes `--import` as its own, imports the project and quits, and PowerShell drops the `--` on the way through `tools/godot.ps1`, so start the binary itself, `tools/godot.ps1 -ExePath`), and a screenshot waits for the import, giving up after 15 minutes rather than one. Without `--import`, `--screenshot` saves the page as it opens, after `--wait <seconds>` if given (the edits notice for `--rom` comes a moment after).
 - **The game:** `--checkpoint <state>` or `--save <save>` loads that game; `--play <moves>` plays a script that many moves, taking first choices, with its conversation box.
 - **The UI screen** (the conversation box and the windows, `UiScreenOptions`): `--zoom <1-3>` for the windows, `--ui-filter pixels|videoout|smooth`, `--aspect 4:3|16:9`, `--ui-lines <n>`.
-- **Scenes and maps:** `--drive <request>` drives an actor; `--wireframe 1` and `--scene-camera 1` set those switches; `--collision surface|role` colours a map's collision; `--look 1` looks through a camera object's camera, and `--at 17,-20.7,77` puts the view over a place in the `--record`'s chunk.
+- **Scenes and maps:** `--drive <request>` drives an actor; `--face <expression>` puts one on it, by its name or its ID, `--looks 1` has it look at the camera and `2` with its eyes alone, and `--close-up 1` goes in to its head; `--wireframe 1` and `--scene-camera 1` set those switches; `--collision surface|role` colours a map's collision; `--look 1` looks through a camera object's camera, and `--at 17,-20.7,77` puts the view over a place in the `--record`'s chunk.
 - **The Party tab and windows:** `--member <slot>`, `--list inventory|spells|skills|stats`, `--row <n>`, `--details 1`; `--roll 1` rolls a loot table or opens a container's loot window; `--press a,b,up,down` presses a window's buttons in turn, with `left` and `right` in the loot window, `cup` in a shop's and `cleft` and `cright` in a training window.
 - **A cut-scene's line:** `--record <script> --line <key>`, with `--view camera|outside` for the one that's large, or `--stage-only 1` for that one alone in the whole window; `--play-line <n>` plays from there with A pressed n times.
 - **A hand on the stage:** `--hand "look 14,-18.6,73 17,-20,79; double Brenna; key F4; drag Brenna 17,-20.7,81; answer 1; key Ctrl+Z"` does as a person would with the mouse and the keys, and writes what was said after each (`StageHand` has all it takes). Places are in the stage's chunk.

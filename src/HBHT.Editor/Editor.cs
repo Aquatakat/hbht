@@ -184,6 +184,8 @@ public partial class Editor : Control
                 model.Drive(int.Parse(request, CultureInfo.InvariantCulture));
             if (args.ContainsKey("face") || args.ContainsKey("looks"))
                 model.TryFace(args.GetValueOrDefault("face"), args.TryGetValue("looks", out var looks) ? int.Parse(looks, CultureInfo.InvariantCulture) : 0);
+            if (args.GetValueOrDefault("close-up") == "1")
+                model.CloseUp();
             model.SetWireframe(args.GetValueOrDefault("wireframe") == "1");
             model.SetSceneCamera(args.GetValueOrDefault("scene-camera") == "1");
         }

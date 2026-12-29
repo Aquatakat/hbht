@@ -77,7 +77,14 @@ A cut-scene ([looking](../systems/scripts.md#looking-at-something)) and a compos
 - **It's one move in the scene's space** that every part of the head makes after the animation has posed it. `ActorAnimator.Look` makes it with the views' nodes, taking it off before each pose, and `ActorMotion.LocatorAt` with the core's locators, so a spell at the head goes with it; `ShotModel` writes it into a shot for Blender. With nothing to look at there's no move at all, so the game's own scenes are exactly as they were.
 - **Easing** (`HeadLooks`) comes of the looks and the tick alone: slow at both ends, from whatever the look before has it at by now, though that's still being come to.
 
-What eyes will need is there: `HeadRig.Toward` is where a look comes to, and `HeadLooks.At` where the head has got to.
+**Eyes** are a mod's own models' alone, as the game's are painted on. They're the bones or parts named for one (`eye.L`, `mixamorig:RightEye`, `Eyeball_L`; not a lid, a brow or an IK control, `ModelWords.IsEye`), one or two, each turning about its own origin. They go 35° to either side of where the head faces and 25° up or down, about what's comfortable for a person. The record's `look` corrects each: `eyes`, `eyesTurn`, `eyesNod` (at most 60°).
+
+- **A look is the eyes' first.** They're there in 6 ticks (`HeadLooks.EyeTicks`) while the head takes its 20, and as it comes round they're worked out afresh from where it has got to, so they come back to the middle as it arrives with nothing having told them to. What's past the head's reach they go on toward, within theirs.
+- **Each eye by itself** looks at the place (`HeadRig.EyeToward`), so the two draw together on what's near. As something goes behind they give up on it by degrees, as the head does.
+- **With a turn and no place**, `turn: 30`, the eyes lead the head and end in the middle.
+- **The eyes alone** (`eyesOnly`) leave the head as it was, going where it was told before. Ended, they go back to what the head looks at.
+- **Alaron's**, on a model of a mod's in his place, are quick to what catches his eye while his head takes the original's 3° a tick (`PlayerGaze`).
+- `Gaze` is the head's turn and the two eyes'. `HeadRig.EyeMove` is each eye's move, made after the head's by the views and by `ShotModel`.
 
 ### Alaron's head
 
@@ -89,6 +96,26 @@ In 1.0, and in the port's trek (`PlayerGaze`):
 - **Elsewhere** 1.0 keeps his head upright in cut-scenes and battles too, and has the one whose turn it is look at objects in the arena, which have none that he'd look at. There the port's follows his neck (`Models.PutHead`), which is close.
 - **A mod's model [in his place](#one-in-place-of-another)** looks at the same things with the head it's found to have, by no more than that head goes.
 - On a fresh body 1.0 eases from north whichever way he faces. The port starts from the way he does.
+
+## Expressions
+
+A scene can ask for a look on someone's face by name, over whatever they're doing: `actor.express` in a script ([scripts](../systems/scripts.md#an-expression)) and a composed shot's `expressions`. Only a mod's own models have any. All of the game's have painted faces and no `FaceRig`, so nothing about how they're drawn has changed.
+
+**The names** are the engine's (`Expressions`), so that one mod's scenes suit another's people: `hbht:expression/smile`, `frown`, `angry`, `sad`, `surprised`, `afraid` and `blink`. There are no records behind them. A mod adds its own as a record with a `label`, `mymod:expression/smirk`.
+
+**What one is made of** is the model's to say, by its author's names (`ActorFace`): the shape keys and the [poses of its face](animation.md#shape-keys) that are called what the expression is, whole or by the side. The words are matched, not the spelling, over what rigs commonly write: `Smile`, `smile.L` with `smile.R`, `mouthSmileLeft`, `Fcl_EYE_Close`, and another word for it (`happy`, `joy`) where none has its own. A key for the whole face goes before a part's. Names a program numbers or shortens beyond that aren't guessed at. The actor's `expressions` say otherwise, one at a time: `{ "expression": …, "shapes": { "mouth_open": 0.4 }, "pose": "Angry" }`, and one with neither is one it hasn't got. `FaceRules` refuses keys and poses that aren't the model's.
+
+**How it's laid on** (`FaceRig`). An expression's shape keys are added to what the animation has of them, up to all of it, so a mouth goes on talking in a smile. A pose's bones turn, move and grow from where the animation has them, before the head and the eyes are turned.
+
+**Easing** (`ExpressionCues`) is as a head's: from whatever's there now, over 15 ticks where nobody says, by the ticks alone. The one before goes as the next comes. A cut-scene's actors and talkers in trek are told as things go (`FaceShown`), which comes to the same.
+
+**A model without the one asked for** keeps its face, and the game goes on. `mod check` and the editor say so of a script and a shot, by who and with what they do have (`ActorFace.Lacks`).
+
+**Blinking.** A model with a `blink` does it by itself, wherever it's drawn: once in each 240 ticks at a time of its own, 4 ticks shutting, 2 shut and 6 opening (`Blinking`). When comes of a number for who they are and the tick, hashed. The game's random numbers are never touched, so tapes and saves are as they were, and a shot has the same blink on a tick from wherever it's scrubbed. In trek and a cut-scene the tick is how long they've been about, which nothing saves. Nobody blinks in a state that a death or a request of someone on the ground leads to, and `unblinking` in the actor's record stops it. Someone told to `blink` keeps their eyes shut.
+
+**Tried on** a person that Blender exported (`person_face` in `tests/HBHT.TestSupport/Models`), with eyes, lids and brows as bones, shape keys for the mouth, and four poses.
+
+**What isn't done**: errands, signs and backdrops can't ask for one, and in a trek conversation only the party's leader and whoever's talked to have a face to put one on.
 
 ## One in place of another
 

@@ -78,7 +78,7 @@ public sealed class ScriptLimitsTests : IDisposable
         foreach (var type in typeof(ScriptOp).GetNestedTypes().Where(t => t.IsSubclassOf(typeof(ScriptOp)) && !t.IsAbstract))
         {
             var name = FieldType.Of(typeof(ScriptOp)).Kinds.First(k => k.Type == type).Discriminator;
-            if (name.Split('.')[0] is "camera" or "track" || name.StartsWith("actor.", StringComparison.Ordinal) && name != "actor.animate")
+            if (name.Split('.')[0] is "camera" or "track" || name.StartsWith("actor.", StringComparison.Ordinal) && name is not ("actor.animate" or "actor.express"))
                 Assert.NotNull(talk.WhyNot(name, OpUse.Setup));
             else if (name != "screen.dip")
                 Assert.Null(talk.WhyNot(name, OpUse.Setup));
@@ -89,6 +89,7 @@ public sealed class ScriptLimitsTests : IDisposable
     [Theory]
     [InlineData("""{ "op": "actor.fade", "entity": "my:entity/ana" }""", true)]
     [InlineData("""{ "op": "actor.look", "entity": "my:entity/ana", "turn": 20 }""", true)]
+    [InlineData("""{ "op": "actor.express", "entity": "my:entity/ana", "expression": "hbht:expression/smile" }""", false)]
     [InlineData("""{ "op": "camera.goRound", "mark": 1, "ticks": 60, "distance": 5 }""", true)]
     [InlineData("""{ "op": "camera.lookAt", "entity": "my:entity/ana", "and": "my:entity/ana" }""", true)]
     [InlineData("""{ "op": "track.stop", "track": "crowd" }""", true)]

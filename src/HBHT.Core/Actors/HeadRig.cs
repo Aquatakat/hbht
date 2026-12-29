@@ -56,7 +56,7 @@ public readonly record struct Gaze(HeadTurn? Head, EyeTurn First = default, EyeT
 
 /// <summary>How a head stands on its body as an animation has it, in its scene's space.</summary>
 /// <param name="Pivot">What it turns about.</param>
-/// <param name="Eyes">About where its eyes are.</param>
+/// <param name="Eyes">Between its eyes, or about where they are on one whose eyes are painted.</param>
 /// <param name="Body">How its body is turned: ahead along Z and up along Y.</param>
 /// <param name="Own">Which way the animation itself has it.</param>
 public readonly record struct HeadStand(Vector3 Pivot, Vector3 Eyes, Quaternion Body, HeadTurn Own)
@@ -135,10 +135,11 @@ public sealed class HeadRig
         front = front.LengthSquared() > 1e-6f ? Vector3.Normalize(front) : Vector3.Normalize(up - top * Vector3.Dot(up, top));
         var side = Vector3.Cross(top, front);
         var stands = Quaternion.CreateFromRotationMatrix(new Matrix4x4(side.X, side.Y, side.Z, 0, top.X, top.Y, top.Z, 0, front.X, front.Y, front.Z, 0, 0, 0, 0, 1));
-        return new HeadStand(Vector3.Transform(Head.Pivot, head), Vector3.Transform(Head.Middle, head), stands, HeadTurn.Of(Quaternion.Inverse(stands) * faces))
-        {
-            First = _eyes.Length > 0 ? At(_eyes[0], state, clock).Translation : default, Second = _eyes.Length > 1 ? At(_eyes[1], state, clock).Translation : default,
-        };
+        var (first, second) = (Eye(0), Eye(1));
+        var eyes = _eyes.Length switch { 0 => Vector3.Transform(Head.Middle, head), 1 => first, _ => (first + second) / 2 };
+        return new HeadStand(Vector3.Transform(Head.Pivot, head), eyes, stands, HeadTurn.Of(Quaternion.Inverse(stands) * faces)) { First = first, Second = second };
+
+        Vector3 Eye(int which) => which < _eyes.Length ? At(_eyes[which], state, clock).Translation : default;
     }
 
     /// <summary>The way for it to look at a place in its scene's space, as far as it goes. The tilt is as the animation has it.</summary>

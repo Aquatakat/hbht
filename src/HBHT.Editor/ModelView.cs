@@ -122,6 +122,7 @@ public partial class ModelView : VBoxContainer
                 _actorPanel.Drive(_actorPanel.Request);
             ShowTried(1);
         };
+        _actorPanel.CloseUp += CloseUp;
     }
 
     // How the head and the eyes go to where they're told in the panel, and the tick it blinks by.
@@ -137,6 +138,16 @@ public partial class ModelView : VBoxContainer
     {
         if (_actor is not null)
             _actorPanel.TryFace(expression, looks);
+    }
+
+    /// <summary>Brings the camera in to the head, from in front of it.</summary>
+    public void CloseUp()
+    {
+        if (_head?.Stand(_animator?.State ?? _actor!.InitialState, _animator?.Frame ?? 1) is not { } stand || _content is null || Bounds(_content) is not { } all)
+            return;
+        var ahead = System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitZ, stand.Body);
+        (_orbit.Yaw, _orbit.Pitch) = (MathF.Atan2(ahead.X, ahead.Z) + 0.3f, -0.05f);
+        _orbit.Frame(_camera, stand.Eyes.ToGodot() + _motion, all.Size.Y * 0.1f);
     }
 
     /// <summary>Has the actor that's driven look and show what the panel says, some ticks on.</summary>
@@ -519,11 +530,15 @@ public partial class ModelView : VBoxContainer
         var tick = 0;
         if (_player is not null)
         {
-            TransformTracks.Apply(_player, _glb!.Driven);
-            if (_root is not null && _animator is null && (IsBare || _actorPanel.InPlace))
-                ActorAnimator.HoldRoot(_root, _pivot);
-            _mirroring?.Update();
-            _skinned?.Update();
+            // One that's driven is posed already, with its head, eyes and face over the animation's.
+            if (_animator is null)
+            {
+                TransformTracks.Apply(_player, _glb!.Driven);
+                if (_root is not null && (IsBare || _actorPanel.InPlace))
+                    ActorAnimator.HoldRoot(_root, _pivot);
+                _mirroring?.Update();
+                _skinned?.Update();
+            }
             tick = (int)Math.Round(_player.CurrentAnimationPosition * 60);
             if (_animator is null)
                 ShowShapes(Selected(), tick);
