@@ -52,6 +52,17 @@ public sealed class SceneJoints
     /// <summary>Where the scene marks its hands (locators 0 and 1), and where they can be told to be without (<see cref="Hands"/>).</summary>
     public SceneHands Hands { get; private init; } = SceneHands.None;
 
+    private SceneHead.Finder? _finder;
+
+    /// <summary>The head that's found in it (docs/formats/actors.md#heads), or null for one with none. An actor's is <see cref="SceneHead.For"/>.</summary>
+    public SceneHead? Head { get; private init; }
+
+    /// <summary>The middle of all it draws, at rest.</summary>
+    internal Vector3 Middle => _finder?.Middle ?? Vector3.Zero;
+
+    /// <summary>The head that some of its parts are, by their author's word.</summary>
+    internal SceneHead? HeadOf(IReadOnlyList<int> parts) => _finder?.Of(parts);
+
     /// <summary>The pivot of what a joint is under, zero for one at the top.</summary>
     public Vector3 ParentPivot(SceneJoint joint) => joint.Parent is { } parent ? All[parent].Pivot : Vector3.Zero;
 
@@ -115,6 +126,10 @@ public sealed class SceneJoints
             var joint = new SceneJoint(t, parent, node, pivots.GetValueOrDefault(t), Vector3.Zero, rest.Rotation, rest.Scale, bones[node]);
             joints[t] = joint with { Place = joint.PlaceAt(rest.Translation, rest.Rotation, rest.Scale, parent is { } under ? pivots.GetValueOrDefault(under) : Vector3.Zero) };
         }
-        return new SceneJoints(joints) { Hands = SceneHands.Read(file, joints, parents) };
+        var hands = SceneHands.Read(file, joints, parents);
+        var finder = new SceneHead.Finder(file, joints, parents, hands);
+        // A model of a mod's own has it by its bone's name, the first of them where several say so.
+        var head = joints.Values.Where(j => j.Bone is { } bone && ModelWords.Places(bone, isEmpty: false).Contains(ModelWords.Head)).Select(j => j.Transform).Take(1).ToList();
+        return new SceneJoints(joints) { Hands = hands, _finder = finder, Head = finder.Of(head.Count > 0 ? head : finder.Find()) };
     }
 }
