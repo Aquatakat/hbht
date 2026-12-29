@@ -215,7 +215,7 @@ public partial class ShotWorld : Node3D
             Body.Heading = pose.Heading;
             if (pose.State >= 0)
                 Follow(pose.State, pose.Clock, []);
-            Hold(pose.Held is { } held ? [InHand(held)] : []);
+            Hold(pose.Held is { } held ? [InHand(held, pose.HeldScale)] : []);
             // Whole, however far from what the camera looks at.
             Fade(Body.Sphere.Position, bodyAlpha: Actor.Look!.Alpha);
             FaceHeld(eye.ToGodot());

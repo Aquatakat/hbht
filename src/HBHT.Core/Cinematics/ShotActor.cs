@@ -14,9 +14,9 @@ namespace HBHT.Core.Cinematics;
 /// <param name="Feet">Where they stand, in the map set, or where a thing is.</param>
 /// <param name="Heading">The way they face, across the ground.</param>
 /// <param name="State">The state of their actor's animations that its scene is posed by, and <paramref name="Clock"/> how far into it they are, from 1; or −1 for what has none.</param>
-/// <param name="Held">The scene of what's in their hand, or null.</param>
+/// <param name="Held">The scene of what's in their hand, or null, and <paramref name="HeldScale"/> how many times its own size it is.</param>
 /// <param name="Animation">For a scene, the animation that's playing on it, <paramref name="Clock"/> into it, or null at rest.</param>
-public readonly record struct ShotPose(Vector3 Feet, Vector2 Heading, int State, int Clock, RecordId? Held = null, RecordId? Animation = null);
+public readonly record struct ShotPose(Vector3 Feet, Vector2 Heading, int State, int Clock, RecordId? Held = null, RecordId? Animation = null, float HeldScale = 1);
 
 /// <summary>
 /// One of a composed shot's cast (docs/systems/cinematics.md#composed-shots). Where they are, how they stand and what they're doing on a tick comes of all the ticks before it, as an actor's animations do, so the shot is played
@@ -244,18 +244,18 @@ public sealed partial class ShotActor
         _feet = feet;
         _heading = Face(tick, cut, _onFoot || first ? moved : _wayInTheAir, walk);
         Follow(tick, cut, walk);
-        var held = HeldAt(tick);
+        var (held, size) = HeldAt(tick);
         if (Scene is not null)
         {
             var (animation, into) = Animated(tick);
-            return new ShotPose(_feet, _heading, -1, into, held, animation);
+            return new ShotPose(_feet, _heading, -1, into, held, animation, size);
         }
         if (_motion is null)
-            return new ShotPose(_feet, _heading, -1, 0, held);
+            return new ShotPose(_feet, _heading, -1, 0, held, HeldScale: size);
         if (!performs)
             Animate(walk, cut ? 0 : moved.Length());
         var (state, clock) = _motion.Pose ?? (-1, 0);
-        return new ShotPose(_feet, _heading, state, clock, held);
+        return new ShotPose(_feet, _heading, state, clock, held, HeldScale: size);
     }
 
     /// <summary>A way that's walked, from one place to the next.</summary>
@@ -460,8 +460,8 @@ public sealed partial class ShotActor
         static Vector2 Flat(ShotPathKey key) => Vector2.Normalize(new Vector2(key.Facing!.Value.X, key.Facing.Value.Z));
     }
 
-    private RecordId? HeldAt(int tick) =>
-        (Member.Holds ?? []).Where(h => h.Tick <= tick).MaxBy(h => h.Tick)?.Item is { } item ? _plugins.TryGet<ItemRecord>(item)?.Model : null;
+    private (RecordId? Model, float Scale) HeldAt(int tick) =>
+        (Member.Holds ?? []).Where(h => h.Tick <= tick).MaxBy(h => h.Tick) is { Item: { } item } hold ? (_plugins.TryGet<ItemRecord>(item)?.Model, hold.Scale ?? 1) : (null, 1);
 
     private ShotCue? CueAt(int tick) => (Member.Cues ?? []).Where(c => c.Tick <= tick).MaxBy(c => c.Tick);
 

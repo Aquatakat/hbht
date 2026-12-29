@@ -320,6 +320,8 @@ public sealed partial class ShotEdits
         hold.Remove("item");
         if (item is { } its)
             hold["item"] = its.ToString();
+        else
+            hold.Remove("scale");
     }
 
     // ---- Any of these ----------------------------------------------------------------------------------------------------------------------

@@ -34,7 +34,7 @@ public enum CombatAction : byte
 /// <param name="Locator">The locator of the body's actor it's drawn at; none on the actor draws nothing.</param>
 /// <param name="Raise">How far it's raised in the world's Y after it's placed: the Troubadour's notes' (<see cref="CombatVisuals.NotesRaise"/>, 1.0's 1).</param>
 /// <param name="Place">Where it's held in place of the locator, for a hand the actor's record says or a mod's body whose model marks none (<see cref="SceneHands"/>).</param>
-public readonly record struct HeldModel(RecordId Scene, int Locator, float Raise = 0, HandPlace? Place = null);
+public readonly record struct HeldModel(RecordId Scene, int Locator, float Raise = 0, HandPlace? Place = null, float Scale = 1);
 
 public sealed partial class Combatant
 {

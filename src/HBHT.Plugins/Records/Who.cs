@@ -75,6 +75,7 @@ public partial record ScriptOp
             CameraFollow o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
             ActorSpawn o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
             ActorFace o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
+            ActorFade o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
             BattleAddEnemy o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
             CheckMember o => At(o.Entity) is var x && x == o.Entity ? o : o with { Entity = x },
             CheckStat o => At(o.Member) is var x && x == o.Member ? o : o with { Member = x },

@@ -59,6 +59,8 @@ internal static class WandererRules
             yield return $"An errand is done by whoever comes to the node, {Who.Subject}, and not by {who}.";
         if (op is ScriptOp.ScriptWait { Ticks: < 0 })
             yield return "A wait is 0 ticks or more.";
+        if (op is ScriptOp.ActorHold { Scale: <= 0 })
+            yield return ScriptOp.ActorHold.NoSize;
     }
 
     private static IEnumerable<(string, string)> Wanderers(WanderersRecord w)

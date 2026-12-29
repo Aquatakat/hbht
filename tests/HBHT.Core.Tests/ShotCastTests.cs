@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Numerics;
 using HBHT.Core.Cinematics;
 using HBHT.Core.Scripts;
@@ -141,6 +142,15 @@ public sealed class ShotCastTests : IDisposable
         var lane = Lanes(Session()).Cast!.Of("ada")!;
         Assert.Equal([(20, 200), (200, 301)], lane.Holds.Select(h => (h.Tick, h.End)));
         Assert.Equal([false, false, false, true], lane.Marks.Select(m => m.IsPast));
+    }
+
+    /// <summary>A hold's size is of that thing that time: another taken up there keeps it, and putting it away leaves none behind.</summary>
+    [Fact]
+    public void TheSizeOfWhatsHeldGoesWithIt()
+    {
+        var record = JsonNode.Parse("""{ "cast": [ { "key": "ada", "path": [], "holds": [ { "tick": 20, "item": "aidyn:item/0x0701", "scale": 1.5 } ] } ] }""")!.AsObject();
+        ShotEdits.SetHold(record, "ada", 20, null);
+        Assert.Equal("""{"tick":20}""", record["cast"]![0]!["holds"]![0]!.ToJsonString());
     }
 
     /// <summary>Someone who waits somewhere is moved whole, and those who go with them are by where they are then.</summary>

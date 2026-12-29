@@ -109,7 +109,10 @@ public sealed class Body
     public float ScaledRadius => Sphere.Radius * Scale;
 
     /// <summary>The way it faces, in X and Z. The original keeps the opposite, <c>facing</c>.</summary>
-    public Vector2 Heading { get; set; } = Vector2.Normalize(new Vector2(-1, -1));
+    public Vector2 Heading { get; set; } = DefaultHeading;
+
+    /// <summary>The way a body faces until something turns it.</summary>
+    public static Vector2 DefaultHeading { get; } = Vector2.Normalize(new Vector2(-1, -1));
 
     /// <summary>
     /// Whether it falls straight (the body's <c>+0x70B</c>), as its entity's body says (<see cref="EntityBody.FallsStraight"/>), or the
