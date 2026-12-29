@@ -758,6 +758,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _player.Sync();
         if (session.PlayerActor != _playerActor)
             DressPlayer(_plugins!);
+        (session.Trek.PlayerAnimation as ActorAnimator)?.Look(session.Trek.PlayerGaze.Rig, session.Trek.PlayerGaze.Turn);
         _player.Fade(session.Trek.PlayerFade);
         // A camera object cutting jumps the view; it isn't blended from where it was. Godot resets interpolation
         // from where the camera is when it's called, so after it has moved.

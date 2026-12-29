@@ -230,8 +230,8 @@ public sealed class Models : IDisposable
     /// Puts an actor's head on its body, at the head's locator. Returns false, and frees the head, where the body has no such locator.
     /// </summary>
     /// <remarks>
-    /// The original aligns the head with the locator but keeps it upright, and turns it toward things the player could use. Parenting it
-    /// follows the neck, which is close.
+    /// The original aligns the head with the locator but keeps it upright. Parenting it follows the neck, which is close; in trek the core
+    /// turns it as the original does (<see cref="Core.Trek.PlayerGaze"/>).
     /// </remarks>
     public static bool PutHead(Node3D body, ActorHead head, Node3D headNode)
     {
