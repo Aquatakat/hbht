@@ -103,6 +103,13 @@ public interface IScriptProbe
 /// <param name="Cast">Who has the places it names someone by.</param>
 public readonly record struct NodeReached(ScriptTrack? Track, RecordId Script, int Node, int Marks, bool IsOffered, ScriptCast Cast);
 
+/// <summary>Something a script asks of the game, for a tool that answers in its place (<see cref="ScriptRunner.Answers"/>).</summary>
+/// <param name="Script">The script the node is of.</param>
+/// <param name="Ran">For what stops a call (<see cref="ScriptOp.ScriptCall.StopWhen"/>), how many of its scripts have been run by then; null for a node's condition.</param>
+/// <param name="Op">What's asked, as it's written.</param>
+/// <param name="Value">What the game says.</param>
+public readonly record struct ScriptAsked(RecordId Script, int Node, int? Ran, ScriptOp Op, int Value);
+
 /// <summary>How a script ended, for the runtime to carry on from.</summary>
 /// <param name="Speaker">
 /// The keeper of a shop or the trainer the op names, or else the speaker of the last line shown. In a conversation with
@@ -324,9 +331,9 @@ public sealed class ScriptRunner
     public Action<NodeReached>? Reached { get; set; }
 
     /// <summary>
-    /// Has the last word on a node's condition, for a tool that leads a script somewhere: given the script it's in, the node, what's asked and what the game says to it, what it comes to.
+    /// Has the last word on a node's condition, and on what stops a call, for a tool that leads a script somewhere: given what's asked and what the game says to it, what it comes to.
     /// </summary>
-    public Func<RecordId, int, ScriptOp, int, int>? Answers { get; set; }
+    public Func<ScriptAsked, int>? Answers { get; set; }
 
     private void Tell(int node, bool isOffered = false) => (_main ?? this).Reached?.Invoke(new NodeReached(_track, Playing.Id, node, Now.Marks, isOffered, Now.Cast));
 
@@ -349,8 +356,8 @@ public sealed class ScriptRunner
     /// Reaches a node as <see cref="Start"/> does node 0, for a tool that plays a script from anywhere in it.
     /// </summary>
     /// <param name="visited">The nodes taken already, whose choices aren't offered again.</param>
-    /// <param name="back">What it's in the middle of there (<see cref="ScriptFrame.Back"/>), the last of which a line with no link goes back to.</param>
-    public void StartAt(int node, IEnumerable<int>? visited = null, IEnumerable<(int Node, int Gone)>? back = null)
+    /// <param name="lastMenu">The menu or case that a line with no link goes back to.</param>
+    public void StartAt(int node, IEnumerable<int>? visited = null, int? lastMenu = null)
     {
         if (_started)
             throw new InvalidOperationException("The script has already started.");
@@ -358,8 +365,7 @@ public sealed class ScriptRunner
         _started = true;
         foreach (var taken in visited ?? [])
             Now.Visit(taken);
-        foreach (var (over, gone) in back ?? [])
-            Now.ComeTo(over, gone);
+        Now.LastMenu = lastMenu;
         Act(() => Walk(Begin(node)));
     }
 
@@ -417,7 +423,7 @@ public sealed class ScriptRunner
         ScriptLine Moved(ScriptLine line) => line with { Node = Place(line.Node, line.Called is null) ?? node };
     }
 
-    /// <summary>The menu, case or in-turn node that a line with no link would go back to, in the script that's playing, or null for none yet.</summary>
+    /// <summary>The menu or case that a line with no link would go back to, in the script that's playing, or null for none yet.</summary>
     public int? LastMenu => Now.LastMenu;
 
     /// <summary>The node of the script that's playing whose effect it's waiting on, or null where it isn't waiting.</summary>
@@ -442,7 +448,6 @@ public sealed class ScriptRunner
         var node = _waitingNode ?? page.Choices[choice].Node;
         if (_waitingNode is null)
             Tell(node);
-        Now.Pass(node);
         Act(() => Walk(node));
     }
 
@@ -581,14 +586,12 @@ public sealed class ScriptRunner
                 return null;
             case ScriptNodeKind.If:
                 return Branch(at);
-            case ScriptNodeKind.InTurn:
-                return at;
             case ScriptNodeKind.Case:
-                Now.ComeTo(at);
+                Now.LastMenu = at;
                 ShowCase(at, setUp: true, again);
                 return null;
             default:
-                Now.ComeTo(at);
+                Now.LastMenu = at;
                 ShowMenu(at, setUp: true, again);
                 return null;
         }
@@ -603,20 +606,16 @@ public sealed class ScriptRunner
         if (SpeaksBeside(node))
             return true;
         Tell(node);
-        Now.Pass(node);
         switch (Node(node).Kind)
         {
             case ScriptNodeKind.Menu:
-                Now.ComeTo(node);
+                Now.LastMenu = node;
                 ShowMenu(node, setUp: false);
                 return true;
             case ScriptNodeKind.Case:
-                Now.ComeTo(node);
+                Now.LastMenu = node;
                 ShowCase(node, setUp: false);
                 return true;
-            // Coming back to one goes on with it.
-            case ScriptNodeKind.InTurn when Now.IsIn(node):
-                return false;
         }
         Setup(node);
         if (Says(node).Length == 0)
@@ -648,7 +647,11 @@ public sealed class ScriptRunner
                     SetDone(Playing);
                     _frames.RemoveAt(_frames.Count - 1);
                     (from, hasLeft) = (Now.Calling, true);
-                    Now.Calling = null;
+                    // On to the next that the same line runs, if there is one.
+                    if (from is { } caller && Node(caller).Effect?.With(Now.Cast.Places) is ScriptOp.ScriptCall call)
+                        CallNext(caller, call);
+                    if (_turn == Turn.Call)
+                        from = null;
                     break;
                 default:
                     return;
@@ -705,11 +708,10 @@ public sealed class ScriptRunner
                         continue;
                     }
                     return;
-                case ScriptNodeKind.Line or ScriptNodeKind.InTurn:
-                    if ((current.Kind == ScriptNodeKind.InTurn ? Now.NextOf(current) : Link(current, 0) ?? Now.LastMenu) is not { } next)
+                case ScriptNodeKind.Line:
+                    if ((Link(current, 0) ?? Now.LastMenu) is not { } next)
                     {
-                        Stop(current.Kind == ScriptNodeKind.InTurn ? $"Node {node} is through with its links, and has nowhere to go on or back to."
-                            : $"Node {node} has no link and there's no menu to go back to: the original reads past the script's nodes.");
+                        Stop($"Node {node} has no link and there's no menu to go back to: the original reads past the script's nodes.");
                         return;
                     }
                     if (Reach(next))
@@ -746,9 +748,7 @@ public sealed class ScriptRunner
             return true;
         if (_waitingNode is null)
         {
-            // It's gone through again and again, so what it would do has no time to be done at.
-            if (Node(node).Kind != ScriptNodeKind.InTurn)
-                Effect(node);
+            Effect(node);
             if (_waitingNode is not null)
                 return true;
         }
@@ -761,14 +761,14 @@ public sealed class ScriptRunner
 
     /// <summary>
     /// An If: exactly 1 takes the first link, anything else the second. The target is reached
-    /// (<see cref="Reach"/>), and returned where it says nothing, to walk through. With no such link, which every base one has, it goes back as a line does.
+    /// (<see cref="Reach"/>), and returned where it says nothing, to walk through. With no such link, which every base one has, it does as a line with none.
     /// </summary>
     private int? Branch(int node)
     {
         var next = Link(Node(node), Condition(node) == 1 ? 0 : 1) ?? Now.LastMenu;
         if (next is not { } target)
         {
-            Stop($"If node {node} has no link to take, and there's nothing to go back to.");
+            Stop($"If node {node} has no link to take, and there's no menu to go back to.");
             return null;
         }
         return Reach(target) ? null : target;
@@ -942,9 +942,12 @@ public sealed class ScriptRunner
     /// Evaluates a node's condition, or 0 if it has none (<c>DialogEvalCallback</c>, <see cref="ScriptOps.Condition"/>):
     /// a skill check's first result is kept for the rest of the script, and the map object that started it remembers it.
     /// </summary>
-    private int Condition(int node)
+    private int Condition(int node) => Ask(node, Node(node).Condition);
+
+    /// <param name="ran">For what stops a call, how many of its scripts have been run (<see cref="ScriptAsked.Ran"/>).</param>
+    private int Ask(int node, ScriptOp? asked, int? ran = null)
     {
-        var op = Node(node).Condition?.With(Now.Cast.Places);
+        var op = asked?.With(Now.Cast.Places);
         var value = op switch
         {
             ScriptOp.Check check when _probe is not null => _probe.Condition(Playing, node, check),
@@ -952,7 +955,7 @@ public sealed class ScriptRunner
             ScriptOp.Check check => _ops.Condition(check),
             _ => 0,
         };
-        return (_main ?? this).Answers is { } answers && Node(node).Condition is { } asked ? answers(Playing.Id, node, asked, value) : value;
+        return (_main ?? this).Answers is { } answers && asked is not null ? answers(new ScriptAsked(Playing.Id, node, ran, asked, value)) : value;
     }
 
     /// <summary>
@@ -1005,7 +1008,13 @@ public sealed class ScriptRunner
                 End(ScriptEndKind.Ended);
                 break;
             case ScriptOp.ScriptCall call:
-                Call(node, call.Script, call.About ?? Now.Cast.Subject, call.Marks);
+                if (Node(node).Kind != ScriptNodeKind.Line)
+                {
+                    Fault($"Node {node} runs another script, which only a line can.");
+                    break;
+                }
+                Now.Ran = 0;
+                CallNext(node, call);
                 break;
             case ScriptOp.ScreenDip:
                 _host.Cue(new FadeOutCue());
@@ -1091,13 +1100,18 @@ public sealed class ScriptRunner
     private bool IsActor(RecordId entity) => _main?.IsActor(entity) == true || _frames.Exists(f => f.Script.Entities?.Contains(entity) == true);
 
     /// <summary>
-    /// Goes into another script as a node is left (docs/systems/scripts.md#calling-a-script): the walk goes on at its start (<see cref="Walk"/>), and from this node once it ends or has nowhere to go.
+    /// Goes into the next of the scripts that a node runs as it's left (docs/systems/scripts.md#calling-a-script): the walk goes on at its start (<see cref="Walk"/>), and comes back here once it ends or has
+    /// nowhere to go. After the last, or once what stops them holds, the walk goes on from this node.
     /// </summary>
-    private void Call(int node, RecordId id, RecordId? about, int marks)
+    private void CallNext(int node, ScriptOp.ScriptCall call)
     {
-        if (Node(node).Kind != ScriptNodeKind.Line)
-            Fault($"Node {node} runs {id}, which only a line can.");
-        else if (_scripts(id) is not { } script)
+        if (Now.Ran >= call.Scripts.Count || call.StopWhen is ScriptOp.Check stop && stop.Holds(Ask(node, stop, Now.Ran)))
+        {
+            Now.Calling = null;
+            return;
+        }
+        var id = call.Scripts[Now.Ran];
+        if (_scripts(id) is not { } script)
             Fault($"Node {node} runs {id}, which isn't loaded.");
         else if (!ScriptRecord.CanCall(Playing.Mode, script.Mode))
             Fault($"Node {node} runs {id}, a {script.Mode}, which a {Playing.Mode} can't.");
@@ -1108,7 +1122,8 @@ public sealed class ScriptRunner
         else
         {
             Now.Calling = node;
-            _frames.Add(new ScriptFrame(script, Now.Cast.About(about), Now.Marks + marks));
+            Now.Ran++;
+            _frames.Add(new ScriptFrame(script, Now.Cast.About(call.About ?? Now.Cast.Subject), Now.Marks + call.Marks));
             _turn = Turn.Call;
         }
     }
@@ -1193,7 +1208,7 @@ public sealed class ScriptRunner
     /// <summary>A side track that comes to a node that says something, which is a fault: there's one box, and the player's A is the script's own.</summary>
     private bool SpeaksBeside(int node)
     {
-        if (_main is null || Node(node) is { Kind: ScriptNodeKind.If or ScriptNodeKind.InTurn } or { Kind: ScriptNodeKind.Line, Text.Length: 0 })
+        if (_main is null || Node(node) is { Kind: ScriptNodeKind.If } or { Kind: ScriptNodeKind.Line, Text.Length: 0 })
             return false;
         Fault($"Node {node} says something, which only the script itself can, not a side track.");
         return true;

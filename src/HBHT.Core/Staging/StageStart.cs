@@ -37,12 +37,15 @@ public sealed record StageStart(RecordId Script, ScriptStart Start, RecordId Sta
     }
 
     /// <summary>Whether a script runs another, as a call or a side track.</summary>
-    private static bool Runs(ScriptRecord script, RecordId other) => script.Nodes.SelectMany(n => n.Ops).Any(op => op switch
+    private static bool Runs(ScriptRecord script, RecordId other) => script.Nodes.SelectMany(n => n.Ops).SelectMany(Runs).Contains(other);
+
+    /// <summary>The scripts that an op runs, as a call or a side track.</summary>
+    internal static IEnumerable<RecordId> Runs(ScriptOp op) => op switch
     {
-        ScriptOp.ScriptCall call => call.Script == other,
-        ScriptOp.TrackStart track => track.Script == other,
-        _ => false,
-    });
+        ScriptOp.ScriptCall call => call.Scripts,
+        ScriptOp.TrackStart { Script: { } script } => [script],
+        _ => [],
+    };
 
     private static IEnumerable<StageStart> InChunk(PluginSet plugins, ScriptRecord script, RecordId id)
     {
@@ -80,9 +83,11 @@ public sealed record StageStart(RecordId Script, ScriptStart Start, RecordId Sta
         {
             foreach (var op in Read(plugins, found[i].Script)?.Nodes.SelectMany(n => n.Ops) ?? [])
             {
-                if (op switch { ScriptOp.ScriptCall call => (call.Script, call.Marks), ScriptOp.TrackStart { Script: { } other } track => (other, track.Marks), _ => ((RecordId, int)?)null } is var (id, marks)
-                    && (id, found[i].Marks + marks) is var next && !found.Contains(next) && found.Count < 1000)
-                    found.Add(next);
+                foreach (var id in Runs(op))
+                {
+                    if ((id, found[i].Marks + (op switch { ScriptOp.ScriptCall call => call.Marks, ScriptOp.TrackStart track => track.Marks, _ => 0 })) is var next && !found.Contains(next) && found.Count < 1000)
+                        found.Add(next);
+                }
             }
         }
         return found;

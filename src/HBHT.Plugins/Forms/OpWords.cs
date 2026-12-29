@@ -47,7 +47,7 @@ public static partial class OpWords
         ["script.resetChoices"] = ("Offer every choice again", ""),
         ["script.end"] = ("End the script", ""),
         ["script.randomLine"] = ("Say a random line", "[ of {script}]"),
-        ["script.call"] = ("Run a script", "[: {script}][, about {about}]"),
+        ["script.call"] = ("Run a script", "[: {scripts}][, about {about}]"),
         ["script.wait"] = ("Wait", "[ {ticks} ticks]"),
         ["script.start"] = ("Start a cut-scene", "[: {scriptObject}]"),
         ["track.start"] = ("Start a side track", "[: “{track}”][, {script}]"),

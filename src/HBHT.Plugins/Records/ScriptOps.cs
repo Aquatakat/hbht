@@ -393,14 +393,17 @@ public partial record ScriptOp
 
     /// <summary>
     /// A value an If or Case branches on, or a trigger tests. A node's If takes its first link at exactly 1, a Case the
-    /// links whose selects hold it; a trigger's holds at exactly 1, or in <see cref="Between"/>.
+    /// links whose selects hold it; a trigger's, and what stops a call, holds at exactly 1, or in <see cref="Between"/>.
     /// </summary>
     public abstract record Check : ScriptOp
     {
         protected override OpUse Places() => OpUse.Condition;
 
-        /// <summary>In a trigger's <c>if</c>: the values it holds at. A node's condition has none.</summary>
+        /// <summary>In a trigger's <c>if</c> or a call's <c>stopWhen</c>: the values it holds at. A node's condition has none.</summary>
         public ScriptRange? Between { get; init; }
+
+        /// <summary>Whether it holds at a value, where it's one that can have a <see cref="Between"/>.</summary>
+        public bool Holds(int value) => Between is { } range ? range.Holds(value) : value == 1;
     }
 
     /// <summary>1 if the entity is in the party (23).</summary>
@@ -710,16 +713,21 @@ public partial record ScriptOp
     }
 
     /// <summary>
-    /// Runs another script where this one is, on the same stage, and goes on from here once it ends (docs/systems/scripts.md#calling-a-script). What it
-    /// found out it says in flags. About someone whose place no one has, it does nothing.
+    /// Runs other scripts on the same stage, one after another, and then this one carries on (docs/systems/scripts.md#calling-a-script). They say how it went by setting
+    /// flags. If it's about someone's place in the party and no one has that place, it does nothing.
     /// </summary>
-    /// <param name="Script">The script it runs: one of the same mode, or a conversation in a cut-scene.</param>
-    /// <param name="About">Whom it's about, who is <c>hbht:who/subject</c> in it; without, whoever this script is about.</param>
-    /// <param name="Marks">What its marks count from, on top of what this script's do: with 20, its mark 1 is this script's 21.</param>
+    /// <param name="Scripts">
+    /// The scripts, in order. Each plays from its start to its end. Each is of the same mode as this one, or a conversation in a cut-scene. Another mod can add its own to the
+    /// list with <c>$append</c>. If the list is empty, this script just carries on.
+    /// </param>
+    /// <param name="About">Whom they're about, who is <c>hbht:who/subject</c> in them; without, whoever this script is about.</param>
+    /// <param name="Marks">What their marks count from, on top of what this script's do: with 20, their mark 1 is this script's 21.</param>
+    /// <param name="StopWhen">Checked before each script. Once it's true, the scripts that are left aren't run. Without it, they all are.</param>
     public sealed record ScriptCall(
-        [property: RefersTo(RecordTypes.Script)] RecordId Script,
+        [property: RefersTo(RecordTypes.Script)] IReadOnlyList<RecordId> Scripts,
         [property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId? About = null,
-        int Marks = 0) : ScriptOp
+        int Marks = 0,
+        [property: OpPlace(OpUse.Condition)] ScriptOp? StopWhen = null) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Effect;
     }

@@ -278,7 +278,7 @@ public sealed class StageEditsTests(Na10Import fixture)
                 { "id": "shots:script/shared", "label": "Shared", "number": 0, "mode": "Conversation", "entities": ["aidyn:entity/0x0243"], "nodes": [
                   { "index": 0, "kind": "Line", "speaker": "aidyn:entity/0x0243", "text": "Said in both." } ] }
                 """)!);
-            mod.Change(Talk, r => r["nodes"]!.AsArray()[1]!["effect"] = JsonNode.Parse("""{ "op": "script.call", "script": "shots:script/shared", "marks": 0 }"""));
+            mod.Change(Talk, r => r["nodes"]!.AsArray()[1]!["effect"] = JsonNode.Parse("""{ "op": "script.call", "scripts": ["shots:script/shared"], "marks": 0 }"""));
         });
         IsFine(s);
         Assert.Equal(Talk, Start(s, shared).Script);

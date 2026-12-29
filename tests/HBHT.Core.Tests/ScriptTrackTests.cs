@@ -147,7 +147,7 @@ public sealed class ScriptTrackTests
     [Fact]
     public void AnotherCutSceneRunsBesideWithItsMarksAndWhoItsAboutAndItsDoneFlagIsLeft()
     {
-        _scripts[Other] = Has(Other, ScriptMode.Cutscene, Line(0, "", 1, Walk(Who.Subject, 1)), Line(1, "", null, new ScriptOp.ScriptCall(RecordId.Parse("my:script/third")))) with { Done = Flag(6) };
+        _scripts[Other] = Has(Other, ScriptMode.Cutscene, Line(0, "", 1, Walk(Who.Subject, 1)), Line(1, "", null, new ScriptOp.ScriptCall([RecordId.Parse("my:script/third")]))) with { Done = Flag(6) };
         _scripts[RecordId.Parse("my:script/third")] = Has(RecordId.Parse("my:script/third"), ScriptMode.Cutscene, Line(0, "", null, Walk(Who.Subject, 2))) with { Done = Flag(5) };
         var runner = Started(Line(0, "One.", 1, new ScriptOp.TrackStart("a", Script: Other, About: Ana, Marks: 40)), Line(1, "Two.", null, End));
         Assert.Equal((Ana, 41), (Assert.Single(_host.Cues.OfType<MoveCue>()).Actor, 41));
@@ -302,7 +302,7 @@ public sealed class ScriptTrackTests
     public void AConversationThatACutSceneRunsIsReadOverItsTracks()
     {
         Has(Other, ScriptMode.Conversation, Line(0, "In.", null));
-        var runner = Started(Line(0, "", 1, Start("a", 5), new ScriptOp.ScriptCall(Other)), Line(1, "After.", null, End), Line(5, "", null, Walk(Ana, 1)));
+        var runner = Started(Line(0, "", 1, Start("a", 5), new ScriptOp.ScriptCall([Other])), Line(1, "After.", null, End), Line(5, "", null, Walk(Ana, 1)));
         Assert.Equal(("In.", 1), (runner.Page!.Line.Text, runner.Tracks.Count));
         runner.Continue();
         Assert.Equal(("After.", 1), (runner.Page!.Line.Text, runner.Tracks.Count));

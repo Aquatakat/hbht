@@ -133,9 +133,9 @@ public sealed class ScriptLayout
             {
                 var its = ShapeOf(hung);
                 var across = hung.Hang is ScriptHang.Beside or ScriptHang.Track ? 1 : 0;
-                // Level with the way to it; or straight under; or, where ways come together or those gone to in turn are through, under all that they were.
+                // Level with the way to it; or straight under; or, where ways come together, under all that they were.
                 var least = across == 1 ? port - by.Head
-                    : hung.Slot is not null && hung.Slot != ScriptStep.After ? height + by.Down
+                    : hung.Slot is not null ? height + by.Down
                     : shape.Reach.Take(2).Max(r => r.Bottom) + by.Down;
                 for (var c = 0; c < its.Reach.Count && c + across < shape.Reach.Count; c++)
                     least = Math.Max(least, shape.Reach[c + across].Bottom + by.Down - its.Reach[c].Top);

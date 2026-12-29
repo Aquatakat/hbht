@@ -12,9 +12,6 @@ public sealed record ScriptStep(string Key, JsonObject Json)
 
     public string Text { get; } = (string?)Json["text"] ?? "";
 
-    /// <summary>Whether it's a kind that says something: not a test, nor one that goes to its links in turn.</summary>
-    public bool CanSay => Kind is not (ScriptNodeKind.If or ScriptNodeKind.InTurn);
-
     /// <summary>Who says it, as the record's ID is written, or null for no one.</summary>
     public string? Speaker { get; } = (string?)Json["speaker"];
 
@@ -30,23 +27,20 @@ public sealed record ScriptStep(string Key, JsonObject Json)
     /// <summary>The keys of the nodes it goes to.</summary>
     public IReadOnlyList<string> Links { get; } = [.. (Json["links"] as JsonArray ?? []).Select(l => l?.ToString() ?? "")];
 
-    /// <summary>What stands for the slot of <see cref="Then"/>, which is none of its links.</summary>
-    public const int After = -1;
-
-    /// <summary>For a node that goes to its links in turn, the key of the one it goes on to after them, or null for none.</summary>
-    public string? Then { get; } = Json["then"]?.ToString();
-
-    /// <summary>Those it really goes to: none where it ends the script, whatever it links to, and last where one that goes in turn goes on to after them.</summary>
-    internal IReadOnlyList<string> Goes => Kind == ScriptNodeKind.Line && Ends ? [] : Kind == ScriptNodeKind.InTurn && Then is { } then ? [.. Links, then] : Links;
-
-    /// <summary>Which slot a place in <see cref="Goes"/> is.</summary>
-    internal int SlotAt(int place) => place < Links.Count ? place : After;
+    /// <summary>Those of them it really goes to: none where it ends the script, whatever it links to.</summary>
+    internal IReadOnlyList<string> Goes => Kind == ScriptNodeKind.Line && Ends ? [] : Links;
 
     /// <summary>What its effect is called, or null for none.</summary>
     public string? Does { get; } = (string?)(Json["effect"] as JsonObject)?["op"];
 
-    /// <summary>The script that it runs and goes on from (<see cref="ScriptOp.ScriptCall"/>), as it's written, or null for none.</summary>
-    public string? Calls => Does == "script.call" ? (string?)Effect!["script"] : null;
+    /// <summary>Whether it runs other scripts (<see cref="ScriptOp.ScriptCall"/>).</summary>
+    public bool IsCall => Does == "script.call";
+
+    /// <summary>The scripts that it runs, in order, as they're written. None where it isn't a call, or its list is empty.</summary>
+    public IReadOnlyList<string> Calls => IsCall ? [.. (Effect!["scripts"] as JsonArray ?? []).Select(s => s?.ToString() ?? "")] : [];
+
+    /// <summary>What stops a call before its last script (<see cref="ScriptOp.ScriptCall.StopWhen"/>), or null for nothing.</summary>
+    public JsonObject? StopWhen => IsCall ? Effect!["stopWhen"] as JsonObject : null;
 
     /// <summary>The side tracks it starts at nodes of its own script (<see cref="ScriptOp.TrackStart"/>), in order.</summary>
     public IReadOnlyList<(string Track, string Node, bool Loops)> Starts { get; } = [.. (Json["setup"] as JsonArray ?? []).OfType<JsonObject>().Where(op => (string?)op["op"] == "track.start" && op["node"] is not null)
@@ -68,9 +62,7 @@ public enum ScriptGoes
     On,
     /// <summary>Nowhere, as what it does ends the script.</summary>
     Ends,
-    /// <summary>
-    /// Back, as a line with no link goes: to the last menu or case, whose choices not yet taken are offered again, or to a node that goes to its links in turn, which goes to the next.
-    /// </summary>
+    /// <summary>Back to the last menu or case, whose choices not yet taken are offered again, as a line or a test with no link does.</summary>
     Back,
     /// <summary>Nowhere, with no menu to go back to: the original breaks off there, and the port ends the script.</summary>
     Nowhere,
@@ -81,10 +73,8 @@ public enum ScriptGoes
 }
 
 /// <summary>One way out of a card: its last node's link, one of them, or the want of one.</summary>
-/// <param name="Slot">
-/// Which of the node's links it is: for an If, 0 is where it goes when its condition holds and 1 where it doesn't, and <see cref="ScriptStep.After"/> is where one that goes to its links in turn goes after them.
-/// </param>
-/// <param name="To">The node it goes to: the one it goes back to, for <see cref="ScriptGoes.Back"/>. Null for nowhere.</param>
+/// <param name="Slot">Which of the node's links it is: for an If, 0 is where it goes when its condition holds and 1 where it doesn't.</param>
+/// <param name="To">The node it goes to: a menu's, for <see cref="ScriptGoes.Back"/>. Null for nowhere.</param>
 /// <param name="IsBroken">Whether it names a node that isn't there.</param>
 public sealed record ScriptExit(int Slot, ScriptGoes Goes, string? To, bool IsBroken = false);
 
@@ -93,11 +83,11 @@ public enum ScriptHang
 {
     /// <summary>It starts a column of its own: the script's first, or one that nothing leads to.</summary>
     Root,
-    /// <summary>To the right: a menu's choice, a case's, each of those gone to in turn, or where a test goes when it holds.</summary>
+    /// <summary>To the right: a menu's choice, a case's, or where a test goes when it holds.</summary>
     Beside,
     /// <summary>To the right of the one that starts it: a side track, which runs beside the rest.</summary>
     Track,
-    /// <summary>Under it: where a test goes when it doesn't hold, where one that goes to its links in turn goes after them, and where the ways that part here come together again.</summary>
+    /// <summary>Under it: where a test goes when it doesn't hold, and where the ways that part here come together again.</summary>
     Below,
 }
 
@@ -178,7 +168,7 @@ public sealed class ScriptGraph
             {
                 if (!_into.TryGetValue(step.Goes[i], out var into))
                     _into[step.Goes[i]] = into = [];
-                into.Add((step.Key, step.SlotAt(i)));
+                into.Add((step.Key, i));
             }
         }
         _starts.UnionWith(Steps.SelectMany(s => s.Starts).Select(s => s.Node));
@@ -215,25 +205,19 @@ public sealed class ScriptGraph
     /// <summary>Who speaks in it, in the order they first do.</summary>
     public IReadOnlyList<string> Speakers => [.. Cards.SelectMany(c => c.Steps).Select(s => s.Speaker).OfType<string>().Distinct()];
 
-    /// <summary>
-    /// The menu, case or in-turn node that a line with no link goes back to, as far as the way to it tells: the nearest that every way to it passes. What an in-turn node goes on to after its last isn't in it.
-    /// </summary>
-    public ScriptStep? MenuOver(ScriptCard card) => Over(card).Cast<(ScriptStep Step, int Gone)?>().FirstOrDefault()?.Step;
-
-    /// <summary>All that a line with no link could go back to, the nearest first, each with how many of its links have been gone to by then, which matters for those gone to in turn.</summary>
-    public IEnumerable<(ScriptStep Step, int Gone)> Over(ScriptCard card)
+    /// <summary>The menu or case that a line with no link goes back to, as far as the way to it tells: the nearest that every way to it passes.</summary>
+    public ScriptStep? MenuOver(ScriptCard card)
     {
-        // What starts a side track isn't what it goes back to.
-        for (var at = card; at != card.InTrack && at.Under is { } under; at = under)
+        // A side track has none to go back to.
+        for (var at = card.InTrack is null ? card.Under : null; at is not null; at = at.Under)
         {
-            if (under.Tail.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case)
-                yield return (under.Tail, 0);
-            else if (under.Tail.Kind == ScriptNodeKind.InTurn && at.Slot != ScriptStep.After)
-                yield return (under.Tail, at.Slot is { } slot ? slot + 1 : under.Tail.Links.Count);
+            if (at.Tail.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case)
+                return at.Tail;
         }
+        return null;
     }
 
-    /// <summary>Every menu, case and in-turn node that a line with no link may go back to, by one way to it or another.</summary>
+    /// <summary>Every menu and case whose choices a line with no link may go back to, by one way to it or another.</summary>
     public IReadOnlyCollection<string> MenusTo(string key)
     {
         var (found, seen, next) = (new HashSet<string>(), new HashSet<string>(), new Stack<string>([key]));
@@ -242,13 +226,10 @@ public sealed class ScriptGraph
             if (!seen.Add(at))
                 continue;
             // What's never come to brings no one here.
-            foreach (var (from, slot) in Into(at).Select(f => (From: this[f.From]!, f.Slot)).Where(f => CardOf(f.From.Key)!.IsReached || !CardOf(key)!.IsReached))
+            foreach (var from in Into(at).Select(f => this[f.From]!).Where(f => CardOf(f.Key)!.IsReached || !CardOf(key)!.IsReached))
             {
-                if (from.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case || from.Kind == ScriptNodeKind.InTurn && slot != ScriptStep.After)
+                if (from.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case)
                     found.Add(from.Key);
-                // It's through with that one, so it's back to what that was come to from.
-                else if (from.Kind == ScriptNodeKind.InTurn)
-                    found.UnionWith(MenuOver(CardOf(from.Key)!) is { } over ? [over.Key] : []);
                 else
                     next.Push(from.Key);
             }
@@ -313,10 +294,8 @@ public sealed class ScriptGraph
         }
         for (var i = 0; i < Math.Max(tail.Links.Count, tail.Kind == ScriptNodeKind.If ? 2 : 0); i++)
             yield return i < tail.Links.Count ? To(i, tail.Links[i]) : Unlinked(i);
-        if (tail.Kind == ScriptNodeKind.InTurn)
-            yield return tail.Then is { } then ? To(ScriptStep.After, then) : Unlinked(ScriptStep.After);
 
-        ScriptExit Unlinked(int slot) => MenuOver(card) is { } over ? new ScriptExit(slot, ScriptGoes.Back, over.Key)
+        ScriptExit Unlinked(int slot) => MenuOver(card) is { } menu ? new ScriptExit(slot, ScriptGoes.Back, menu.Key)
             : new ScriptExit(slot, card.InTrack is not null ? ScriptGoes.TrackDone : IsCalled ? ScriptGoes.Returns : ScriptGoes.Nowhere, null);
 
         ScriptExit To(int slot, string key) => new(slot, ScriptGoes.On, key, !_steps.ContainsKey(key));
@@ -325,8 +304,8 @@ public sealed class ScriptGraph
     // ---- How they hang -----------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Hangs each card from the last one that every way to it passes, so that a card is under whatever decides whether it's come to. What a menu or a case offers is beside it, and so is each that's
-    /// gone to in turn and where a test goes when it holds; where it goes otherwise or after those, and whatever several ways lead to, is below.
+    /// Hangs each card from the last one that every way to it passes, so that a card is under whatever decides whether it's come to. What a menu or a case offers is beside it, and so is where a
+    /// test goes when it holds; where it goes otherwise, and whatever several ways lead to, is below.
     /// </summary>
     private void Hang()
     {
@@ -405,9 +384,9 @@ public sealed class ScriptGraph
                 var under = card.Under = over[i]!;
                 hung[under].Add(card);
                 var links = under.Tail.Goes;
-                var slot = Enumerable.Range(0, links.Count).Where(l => links[l] == card.Head.Key).Select(l => (int?)under.Tail.SlotAt(l)).FirstOrDefault();
-                card.Slot = slot;
-                card.Hang = slot is null or ScriptStep.After || under.Tail.Kind == ScriptNodeKind.Line || under.Tail.Kind == ScriptNodeKind.If && slot == 1 ? ScriptHang.Below : ScriptHang.Beside;
+                var slot = Enumerable.Range(0, links.Count).FirstOrDefault(l => links[l] == card.Head.Key, -1);
+                card.Slot = slot < 0 ? null : slot;
+                card.Hang = slot < 0 || under.Tail.Kind == ScriptNodeKind.Line || under.Tail.Kind == ScriptNodeKind.If && slot == 1 ? ScriptHang.Below : ScriptHang.Beside;
                 // A test may go straight to where its other way comes to by itself, which is after it, below. But not where the only ways there are tests that hold, one after another: nothing goes on
                 // into it, so it's an aside of the first.
                 if (card.Hang == ScriptHang.Beside && under.Tail.Kind == ScriptNodeKind.If && links.Count > 1 && links[1] != card.Head.Key && LeadsTo(links[1], card, under))

@@ -119,7 +119,7 @@ internal sealed class FlagReport
                 continue;
             if (at.Text.Length > 0)
                 return at.Text;
-            foreach (var parent in script.Nodes.Where(n => n.Goes.Contains(i)))
+            foreach (var parent in script.Nodes.Where(n => n.Links?.Contains(i) == true))
                 queue.Enqueue(parent.Index);
         }
         return "";

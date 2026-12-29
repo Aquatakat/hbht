@@ -50,7 +50,7 @@ public sealed class ScriptTrackRecordTests : IDisposable
     {
         var wrong = Problems(Script(string.Join(", ",
             Line("0", "Hi.", Start, End), Line("5", effect: Wait, links: "6"), Line("6", "Hey!", links: "7"), Line("7", effect: """{ "op": "party.addGold", "amount": 5 }""", links: "8"),
-            """{ "index": 8, "kind": "If", "condition": { "op": "check.gold" }, "links": [9, 0] }""", Line("9", effect: """{ "op": "script.call", "script": "my:script/talk" }"""))),
+            """{ "index": 8, "kind": "If", "condition": { "op": "check.gold" }, "links": [9, 0] }""", Line("9", effect: """{ "op": "script.call", "scripts": ["my:script/talk"] }"""))),
             Script(Line("0", "Hm.", effect: End), "Conversation", "talk"));
         Assert.Contains(wrong, p => p.StartsWith("scene nodes[6]: The track “a” comes here, and a side track says nothing", StringComparison.Ordinal));
         Assert.Contains(wrong, p => p.StartsWith("scene nodes[7]: The track “a” comes here, and party.addGold is the main line's", StringComparison.Ordinal));

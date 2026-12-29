@@ -77,7 +77,7 @@ public sealed class StageRun
     public StageFilm Film { get; }
 
     /// <summary>What the game said to each condition, whatever it came to.</summary>
-    public Dictionary<(RecordId Script, int Node), int> Said { get; } = [];
+    public Dictionary<(RecordId Script, int Node, int? Ran), int> Said { get; } = [];
 
     public bool IsOver { get; private set; }
 
@@ -225,29 +225,31 @@ public sealed class StageRun
         return page.Choices.Count - 1;
     }
 
-    /// <summary>What a condition comes to: as the route has it, or as the game says.</summary>
-    private int Answer(RecordId script, int node, ScriptOp asks, int said)
+    /// <summary>What a condition comes to, or what stops a call: as the route has it, or as the game says.</summary>
+    private int Answer(ScriptAsked asked)
     {
+        var (script, node, ran, asks, said) = asked;
         var value = asks is ScriptOp.CheckSkill skill && _checks.TryGetValue(skill.Skill, out var isFixed) ? isFixed : said;
-        Said[(script, node)] = value;
+        Said[(script, node, ran)] = value;
         foreach (var steps in new[] { _main, _beside })
         {
-            if (!steps.TryPeek(out var step) || step is not StageStep.Answer answer || answer.Script != script || answer.Node != node)
+            if (!steps.TryPeek(out var step) || step is not StageStep.Answer answer || answer.Script != script || answer.Node != node || answer.Ran != ran)
                 continue;
             steps.Dequeue();
             // A test holds at 1 alone, and anything else is as good as anything else.
-            if (Goes(script, node, value) != Goes(script, node, answer.Value) || _joined.Contains(answer))
+            if (Goes(asked, value) != Goes(asked, answer.Value) || _joined.Contains(answer))
             {
                 value = answer.Value;
-                Film.Supposed.Add(new StageStep.Answer(script, node, asks, value));
+                Film.Supposed.Add(new StageStep.Answer(script, node, asks, value, ran));
             }
             break;
         }
-        Film.Steps.Add(new StageStep.Answer(script, node, asks, value));
+        Film.Steps.Add(new StageStep.Answer(script, node, asks, value, ran));
         return value;
     }
 
-    private string Goes(RecordId script, int node, int value) => Game.Plugins.TryGet<ScriptRecord>(script) is { } record && record.NodeAt(node) is { Kind: ScriptNodeKind.Case } @case
+    private string Goes(ScriptAsked asked, int value) => asked is { Ran: not null, Op: ScriptOp.Check stop } ? stop.Holds(value) ? "1" : "0"
+        : Game.Plugins.TryGet<ScriptRecord>(asked.Script) is { } record && record.NodeAt(asked.Node) is { Kind: ScriptNodeKind.Case } @case
         ? string.Join(',', (@case.Links ?? []).Where(l => record.NodeAt(l)?.Selects?.Holds(value) == true)) : value == 1 ? "1" : "0";
 
     private static readonly RecordId[] Places = [Who.Leader, Who.Companion1, Who.Companion2, Who.Companion3];

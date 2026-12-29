@@ -380,7 +380,7 @@ public partial class ScriptCanvas : Control
             // A menu's ways part at the one that another choice is drawn from.
             if (_layout!.Shown(card, exit) is not WayShown.Named and var shown)
             {
-                if (card.Tail.Kind is not (ScriptNodeKind.Menu or ScriptNodeKind.Case or ScriptNodeKind.InTurn) || exit.Slot == ScriptStep.After)
+                if (card.Tail.Kind is not (ScriptNodeKind.Menu or ScriptNodeKind.Case))
                     yield return (exit.Slot, view.At + Of(_layout.LeavesAt(card, shown)));
             }
             else if (last.Pieces.FirstOrDefault(p => p.Exit == exit) is { } said)
@@ -388,8 +388,8 @@ public partial class ScriptCanvas : Control
                 yield return (exit.Slot, view.At + new Vector2(ScriptCards.Width - 10, last.Y + said.At.GetCenter().Y));
             }
         }
-        // Another choice, or another in turn.
-        if (card.Tail.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case or ScriptNodeKind.InTurn)
+        // Another choice.
+        if (card.Tail.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case)
             yield return (card.Tail.Links.Count, view.At + new Vector2(ScriptCards.Width, view.Size.Port));
     }
 
@@ -412,7 +412,7 @@ public partial class ScriptCanvas : Control
             foreach (var (way, isLit, points) in ways)
             {
                 // Over the back rather than let through, as ways that join are drawn over one another.
-                var colour = Back.Lerp(way.From.Tail.Kind switch { ScriptNodeKind.Menu => ScriptCards.Offers, ScriptNodeKind.If or ScriptNodeKind.Case => ScriptCards.Asks, ScriptNodeKind.InTurn => ScriptCards.InTurn, _ => Line }, isLit ? 0.95f : 0.65f);
+                var colour = Back.Lerp(way.From.Tail.Kind switch { ScriptNodeKind.Menu => ScriptCards.Offers, ScriptNodeKind.If or ScriptNodeKind.Case => ScriptCards.Asks, _ => Line }, isLit ? 0.95f : 0.65f);
                 Stroke(points, colour, isLit ? 2.5f : 1.8f);
                 if (way.From.Tail.Kind == ScriptNodeKind.If && _zoom > Legible)
                     Say(way.Exit.Slot == 0 ? "so" : "else", way.Shown == WayShown.Across ? points[0] + new Vector2(6, -16) : points[0] + new Vector2(6, 4), ScriptCards.Asks with { A = 0.8f });

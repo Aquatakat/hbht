@@ -47,7 +47,7 @@ public sealed class StageDirector : IDisposable
         /// <summary>The latest shown last.</summary>
         public List<StageFilm> Films { get; } = [];
         public Dictionary<(RecordId, int), string> Nowhere { get; } = [];
-        public Dictionary<(RecordId, int), int> Said { get; } = [];
+        public Dictionary<(RecordId, int, int?), int> Said { get; } = [];
         public CancellationTokenSource Cancel { get; } = new();
         public Task? Running { get; set; }
         public (RecordId Script, int Node)? Wanted { get; set; }
@@ -125,11 +125,7 @@ public sealed class StageDirector : IDisposable
         var all = new List<RecordId> { root };
         for (var i = 0; i < all.Count; i++)
         {
-            foreach (var op in StageStart.Read(plugins, all[i])?.Nodes.SelectMany(n => n.Ops) ?? [])
-            {
-                if (op switch { ScriptOp.ScriptCall c => c.Script, ScriptOp.TrackStart t => t.Script, _ => null } is { } other && !all.Contains(other))
-                    all.Add(other);
-            }
+            all.AddRange((StageStart.Read(plugins, all[i])?.Nodes.SelectMany(n => n.Ops).SelectMany(StageStart.Runs) ?? []).Distinct().Except(all).ToList());
         }
         return all;
     }
@@ -300,7 +296,7 @@ public sealed class StageDirector : IDisposable
     {
         var game = GameState.Load(work.Given.Plugins, work.Given.Game);
         var ops = new ScriptOps(game.Flags, game, new Lcg(1));
-        int Says(RecordId of, int at, ScriptOp? asks) => work.Said.TryGetValue((of, at), out var said) ? said
+        int Says(RecordId of, int at, int? ran, ScriptOp? asks) => work.Said.TryGetValue((of, at, ran), out var said) ? said
             : asks is ScriptOp.CheckSkill skill && work.Given.Checks.TryGetValue(skill.Skill, out var isFixed) ? isFixed
             : asks is ScriptOp.Check check and not ScriptOp.Lua ? ops.Condition(check) : 0;
         StageFilm? best = null;

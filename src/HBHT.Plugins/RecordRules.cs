@@ -141,14 +141,12 @@ internal static class RecordRules
                         foreach (var problem in OpRules(node.Setup![i], OpUse.Setup, "a node's setup").Concat(LuaRules(node.Setup[i], set, false)))
                             yield return ($"{at}.setup[{i}]", problem);
                     }
-                    foreach (var (field, message) in InTurnRules(node))
-                        yield return ($"{at}.{field}", message);
                     if (node.Condition is { } condition)
                     {
                         foreach (var problem in OpRules(condition, OpUse.Condition, "a node's condition").Concat(LuaRules(condition, set, true)))
                             yield return ($"{at}.condition", problem);
                         if (condition is ScriptOp.Check { Between: not null })
-                            yield return ($"{at}.condition", "Only a trigger's condition has a between; a Case's links select by theirs.");
+                            yield return ($"{at}.condition", "Only a trigger's condition and what stops a call have a between; a Case's links select by theirs.");
                     }
                     if (node.Effect is { } effect)
                     {
@@ -156,8 +154,8 @@ internal static class RecordRules
                             yield return ($"{at}.effect", problem);
                         if (effect is ScriptOp.CharacterRaiseStat { Stat: var stat } && stat == Level)
                             yield return ($"{at}.effect", LevelRaised);
-                        foreach (var problem in CallRules(script, node, effect, set))
-                            yield return ($"{at}.effect", problem);
+                        foreach (var (field, problem) in CallRules(script, node, effect, set))
+                            yield return ($"{at}.effect{field}", problem);
                     }
                 }
                 foreach (var problem in TrackRules.Of(script, set))
@@ -262,38 +260,25 @@ internal static class RecordRules
             yield return "Only a condition has a between.";
     }
 
-    /// <summary>What an in-turn node has that it never reads (docs/systems/scripts.md#in-turn), and what only one has, each with its field.</summary>
-    private static IEnumerable<(string Field, string Message)> InTurnRules(ScriptNode node)
-    {
-        if (node.Kind != ScriptNodeKind.InTurn)
-        {
-            if (node.Then is not null)
-                yield return ("then", $"Only a node that goes to its links in turn has somewhere to go after them, and this is a {node.Kind}: a line's way on is its link.");
-            yield break;
-        }
-        const string says = "It goes to its links in turn, and says and does nothing itself";
-        if (node.Text.Length > 0)
-            yield return ("text", $"{says}: put a line before it that says this.");
-        if (node.Speaker is not null)
-            yield return ("speaker", $"{says}: no one speaks it.");
-        if (node.Condition is not null)
-            yield return ("condition", $"{says}: put a test before it, or have one of its links be a test.");
-        if (node.Effect is not null)
-            yield return ("effect", $"{says}: have a line before it do this, or the one it goes on to after them, its then.");
-    }
-
     /// <summary>
     /// What's wrong with a node's call of another script (docs/systems/scripts.md#calling-a-script): on anything but a line, as a menu's and a case's effect runs before they show and a test's
     /// before it asks, or of a script that can't play where this one does.
     /// </summary>
-    private static IEnumerable<string> CallRules(ScriptRecord script, ScriptNode node, ScriptOp effect, PluginSet set)
+    private static IEnumerable<(string Field, string Problem)> CallRules(ScriptRecord script, ScriptNode node, ScriptOp effect, PluginSet set)
     {
         if (effect is not ScriptOp.ScriptCall call)
             yield break;
         if (node.Kind != ScriptNodeKind.Line)
-            yield return $"Only a line runs another script, as it's left, and this is {node.Kind switch { ScriptNodeKind.If => "a test", ScriptNodeKind.InTurn => "one that goes to its links in turn", _ => $"a {node.Kind.ToString().ToLowerInvariant()}" }}: put a line before it that does.";
-        if (call.Script is { Type: RecordTypes.Script } id && set.TryGet<ScriptRecord>(id) is { } called && !ScriptRecord.CanCall(script.Mode, called.Mode))
-            yield return $"A {Named(script.Mode)} can't run a {Named(called.Mode)}, which {id} is: only one of its own kind{(script.Mode == ScriptMode.Cutscene ? ", or a conversation" : "")}.";
+            yield return ("", $"Only a line runs another script, as it's left, and this is {(node.Kind == ScriptNodeKind.If ? "a test" : $"a {node.Kind.ToString().ToLowerInvariant()}")}: put a line before it that does.");
+        for (var i = 0; i < call.Scripts.Count; i++)
+        {
+            if (call.Scripts[i] is { Type: RecordTypes.Script } id && set.TryGet<ScriptRecord>(id) is { } called && !ScriptRecord.CanCall(script.Mode, called.Mode))
+                yield return ($".scripts[{i}]", $"A {Named(script.Mode)} can't run a {Named(called.Mode)}, which {id} is: only one of its own kind{(script.Mode == ScriptMode.Cutscene ? ", or a conversation" : "")}.");
+        }
+        if (call.StopWhen is not { } stop)
+            yield break;
+        foreach (var problem in OpRules(stop, OpUse.Condition, "a call's stopWhen").Concat(LuaRules(stop, set, true)))
+            yield return (".stopWhen", problem);
     }
 
     internal static string Named(ScriptMode mode) => mode switch { ScriptMode.Cutscene => "cut-scene", ScriptMode.Help => "help menu", _ => mode.ToString().ToLowerInvariant() };
