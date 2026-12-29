@@ -1,6 +1,7 @@
 using System.Numerics;
 using HBHT.Core;
 using HBHT.Core.Actors;
+using HBHT.Core.Cinematics;
 using HBHT.Core.Controls;
 using HBHT.Core.Headless;
 using HBHT.Core.Movement;
@@ -95,6 +96,16 @@ public sealed class FadesAndBodiesPlayTests : IDisposable
             cast.Show(run.Film, at);
             Assert.Equal((frames[at].Bodies[1].Alpha, frames[at].Bodies[0].HeldScale), (cast.All[1].Actor.Alpha, cast.All[0].Actor.HeldScale));
         }
+    }
+
+    /// <summary>A composed shot's holds have a size as a scene's do, each its own.</summary>
+    [Fact]
+    public void AShotsHoldsHaveASize()
+    {
+        var member = new ShotMember("one", [new ShotPathKey(1, new Vector3(0, 0, 0))], Ids.Alaron) { Holds = [new ShotHold(10, Mace, 1.5f), new ShotHold(20, Mace), new ShotHold(30)] };
+        var actor = new ShotActor(_set, member, ScriptCast.Of(GameState.NewGame(_set)), _ => null, default, 1);
+        var model = _set.Get<ItemRecord>(Mace).Model;
+        Assert.Equal([(null, 1), (model, 1.5f), (model, 1), (null, 1)], new[] { 5, 15, 25, 35 }.Select(t => (actor.At(t).Held, actor.At(t).HeldScale)));
     }
 
     /// <summary>Someone solid is in the way about the middle of where they lie, by the game's own deaths, which leave some of them a good way from where they stood.</summary>
