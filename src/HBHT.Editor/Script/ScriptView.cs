@@ -83,10 +83,10 @@ public partial class ScriptView : VBoxContainer
     }
 
     /// <summary>Whether a field of the node that's chosen isn't in the form beside the graph, as its card has it, or as one of its kind never goes by it.</summary>
-    private bool IsElsewhere(FormField field) => field.Name is "index" or "kind" or "text" or "speaker" or "links" or "then" || !field.IsSet && _canvas.Here is { } key && _graph?[key] is { } step && field.Name switch
+    private bool IsElsewhere(FormField field) => field.Name is "index" or "kind" or "text" or "speaker" or "links" || !field.IsSet && _canvas.Here is { } key && _graph?[key] is { } step && field.Name switch
     {
-        "condition" => step.Kind is ScriptNodeKind.Line or ScriptNodeKind.Menu or ScriptNodeKind.InTurn,
-        "effect" => !step.CanSay,
+        "condition" => step.Kind is ScriptNodeKind.Line or ScriptNodeKind.Menu,
+        "effect" => step.Kind == ScriptNodeKind.If,
         "selects" => !_graph.Into(key).Any(f => _graph[f.From]?.Kind == ScriptNodeKind.Case),
         _ => false,
     };
@@ -97,9 +97,8 @@ public partial class ScriptView : VBoxContainer
     {
         _bar.AddThemeConstantOverride("h_separation", 4);
         Edit("+ Line", "A line after the one that's chosen (Shift+Enter). As one's written, Enter goes on to the next.", AddLine);
-        Edit("+ Choice", "A choice under the one that's chosen, or beside it where that's a choice (Ctrl+Enter). Where several are gone to in turn, another of them.", AddChoice);
+        Edit("+ Choice", "A choice under the one that's chosen, or beside it where that's a choice (Ctrl+Enter).", AddChoice);
         Edit("+ Test…", "Have the talk go one way or another before the one that's chosen: by a flag, an item, who's in the party (Ctrl+T).", () => AddTest());
-        Edit("+ In turn", "Have the talk go to several places after the one that's chosen, one after another, whatever each comes to. Other mods can add to them (Ctrl+I).", AddInTurn);
         Edit("+ Does…", "Have something done as the one that's chosen is left: a flag set, an item given, a shop opened (Ctrl+E).", AddEffect);
         Edit("Goes to…", "Pick where it goes on to from there, or have it end (Ctrl+L). A way out can be dragged to a card, too.", () => PickWay());
         Edit("Take out", "Take out the one that's chosen (Delete). What led to it then leads on.", TakeOut);
@@ -233,7 +232,7 @@ public partial class ScriptView : VBoxContainer
         _player.HereWanted += PlayFromHere;
         ListenToStage();
         _player.IsBeside = key => _graph?.CardOf(key)?.InTrack is not null;
-        _player.Over = key => _graph?.CardOf(key) is { } card ? [.. _graph.Over(card).Select(o => (o.Step.Key, o.Gone)).Reverse()] : [];
+        _player.Over = key => _graph?.CardOf(key) is { } card ? _graph.MenuOver(card)?.Key : null;
         _find.TextChanged += _ => Find(0);
         _find.GuiInput += e =>
         {
@@ -291,7 +290,7 @@ public partial class ScriptView : VBoxContainer
             Choose(ScriptGraph.Start, brings: false);
             _canvas.ShowStart();
             // One with nothing in it yet is there to be written.
-            if (canChange && _graph is { Steps: [{ Kind: ScriptNodeKind.Line, Text.Length: 0, Speaker: null }] } && script.Namespace == state.Session.Mod?.Id)
+            if (canChange && _graph is { Steps: [{ Text.Length: 0, Speaker: null }] } && script.Namespace == state.Session.Mod?.Id)
                 Callable.From(() => Begin()).CallDeferred();
             return;
         }
@@ -392,7 +391,7 @@ public partial class ScriptView : VBoxContainer
     }
 
     private const string ReadKeys = "Arrows go about · Ctrl+F finds · F5 plays from here",
-        CardKeys = "Enter writes in it · Shift+Enter a line after · Ctrl+Enter a choice · Ctrl+T a test before · Ctrl+I several in turn · Ctrl+E does… · Ctrl+L goes to… · Ctrl+P who speaks · Alt+↑↓ moves it · Delete takes it out · F5 plays from here",
+        CardKeys = "Enter writes in it · Shift+Enter a line after · Ctrl+Enter a choice · Ctrl+T a test before · Ctrl+E does… · Ctrl+L goes to… · Ctrl+P who speaks · Alt+↑↓ moves it · Delete takes it out · F5 plays from here",
         PlayKeys = "Space goes on · 1 to 9 take a choice · Escape stops · what's written meanwhile is played as it's come to",
         WritingKeys = "Enter the next line · Shift+Enter breaks the line · Ctrl+Enter a choice · Tab turns who speaks, Ctrl+P picks · Ctrl+M marks · Ctrl+E does… · Escape is done";
 
@@ -407,7 +406,7 @@ public partial class ScriptView : VBoxContainer
         _canvas.Hint = IsPlaying ? PlayKeys : _form.WhyNot is not null ? ReadKeys : _writing is not null ? WritingKeys : CardKeys;
         var step = _graph[key];
         // What isn't the script's yet has nothing more to it.
-        (_line.Visible, _about.Text) = (step is not null && _draft is null, step is null ? "" : _draft is not null ? "A new line, the script's once something's written" : $"{step.Kind switch { ScriptNodeKind.If => "Test", ScriptNodeKind.InTurn => "Several in turn", ScriptNodeKind.Menu => "Line with choices", ScriptNodeKind.Case => "Line that goes by a number", _ => "Line" }}: {_form.Says(step)}");
+        (_line.Visible, _about.Text) = (step is not null && _draft is null, step is null ? "" : _draft is not null ? "A new line, the script's once something's written" : $"{step.Kind switch { ScriptNodeKind.If => "Test", ScriptNodeKind.Menu => "Line with choices", ScriptNodeKind.Case => "Line that goes by a number", _ => "Line" }}: {_form.Says(step)}");
         _about.TooltipText = $"{_about.Text}\nThe JSON calls it {key}.";
         if (_line.Visible)
             _line.Show(_tab.State.Session, _form.Script, ScriptForm.PathOf(key));
@@ -491,7 +490,7 @@ public partial class ScriptView : VBoxContainer
         Leave();
         if (_graph?[key] is not { } step)
             return;
-        if (_graph.Steps.Count == 1 && step is { Kind: ScriptNodeKind.Line, Text.Length: 0, Speaker: null })
+        if (_graph.Steps.Count == 1 && step is { Text.Length: 0, Speaker: null })
         {
             Begin();
             return;
@@ -500,11 +499,6 @@ public partial class ScriptView : VBoxContainer
         {
             _tab.Say("A test says nothing. What it asks is beside it.");
             Focus(key, "condition");
-            return;
-        }
-        if (step.Kind == ScriptNodeKind.InTurn)
-        {
-            _tab.Say("It says nothing itself. Ctrl+Enter adds another that it goes to, and Shift+Enter a line for after them all.");
             return;
         }
         Open(key, ScriptText.Typed(step.Text), atStart);
@@ -654,7 +648,7 @@ public partial class ScriptView : VBoxContainer
                     TakeOut();
                 else
                     Leave();
-                if (before is not null && _graph![before] is { CanSay: true })
+                if (before is not null && _graph![before] is { Kind: not ScriptNodeKind.If })
                     Write(before);
                 break;
             case Key.Z when key is { CtrlPressed: true, ShiftPressed: false } && !box.HasUndo():
@@ -682,7 +676,7 @@ public partial class ScriptView : VBoxContainer
     {
         if (_canvas.Next(new Vector2I(0, by)) is not { } next || Leave() is null && _graph![next] is null)
             return;
-        if (_graph![next] is { CanSay: true })
+        if (_graph![next] is { Kind: not ScriptNodeKind.If })
             Write(next, atStart: by > 0);
         else
             Choose(next);
@@ -740,8 +734,6 @@ public partial class ScriptView : VBoxContainer
         }, OpWords.IsQuestion, Likely(at));
     }
 
-    private void AddInTurn() => Do(() => Here is { } at ? _form!.AddInTurn(at) : null);
-
     private void GoByNumber()
     {
         if (!CanChange() || Leave() is null || Here is not { } at)
@@ -760,6 +752,11 @@ public partial class ScriptView : VBoxContainer
             return;
         _picks.Kind(Effects, Under(at), null, (kind, link) =>
         {
+            if (kind == "script.call")
+            {
+                RunScript(at);
+                return;
+            }
             string? does = null;
             if (!Try(() => does = _form!.AddEffect(at, kind, link)) || AskRest(does!, "effect", _canvas.GrabFocus))
                 return;
@@ -771,6 +768,61 @@ public partial class ScriptView : VBoxContainer
             else
                 _canvas.GrabFocus();
         }, first: Likely(at));
+    }
+
+    /// <summary>Has a line run a script that's picked, or made, after those it runs already.</summary>
+    private void RunScript(string at)
+    {
+        if (!CanChange() || Leave() is null)
+            return;
+        _picks.Link([RecordTypes.Script], Under(at, PieceKind.Effect), pick =>
+        {
+            Try(() => _form!.AddCalled(at, pick));
+            _canvas.GrabFocus();
+        }, "", null, null);
+    }
+
+    /// <summary>Picks what stops a line's scripts early.</summary>
+    private void StopEarly(string at)
+    {
+        if (!CanChange() || Leave() is null)
+            return;
+        _picks.Kind(Conditions, Under(at, PieceKind.Effect), null, (kind, link) => Try(() =>
+        {
+            _form!.StopWhen(at, kind, link);
+            Focus(at, "effect.stopWhen");
+            return at;
+        }), first: Likely(at));
+    }
+
+    /// <summary>What can be done to each of the scripts that a line runs, in its right-click menu.</summary>
+    private void AddCalledTo(PopupMenu menu, string key, ScriptStep step)
+    {
+        for (var i = 0; i < step.Calls.Count; i++)
+        {
+            var (at, one) = (i, new PopupMenu());
+            one.AddItem("Open it", 0);
+            one.AddItem("Move it up", 1);
+            one.SetItemDisabled(1, at == 0);
+            one.AddItem("Move it down", 2);
+            one.SetItemDisabled(2, at == step.Calls.Count - 1);
+            one.AddItem("Take it off the list", 3);
+            one.IdPressed += what =>
+            {
+                if (what == 0 && RecordId.TryParse(step.Calls[at], out var script))
+                    _tab.Open(script);
+                else if (what > 0)
+                    Do(() =>
+                    {
+                        if (what == 3)
+                            _form!.RemoveCalled(key, at);
+                        else
+                            _form!.MoveCalled(key, at, what == 1 ? -1 : 1);
+                        return key;
+                    });
+            };
+            menu.AddSubmenuNodeItem($"{at + 1}. {_form!.Form.Words.Link(step.Calls[at])}", one);
+        }
     }
 
     /// <summary>Who's likeliest to be who something's about: whoever speaks there, then the others in the talk.</summary>
@@ -805,7 +857,7 @@ public partial class ScriptView : VBoxContainer
     /// <summary>Has the next of those who talk here say it.</summary>
     private void Turn(int by)
     {
-        if (!CanChange() || (_writing ?? Here) is not { } at || _graph?[at] is not { CanSay: true } step)
+        if (!CanChange() || (_writing ?? Here) is not { } at || _graph?[at] is not { Kind: not ScriptNodeKind.If } step)
             return;
         var all = new[] { _form!.Player }.Concat(_graph.Speakers).OfType<string>().Distinct().Order(StringComparer.Ordinal).ToList();
         if (all.Count == 0)
@@ -836,7 +888,7 @@ public partial class ScriptView : VBoxContainer
     /// <summary>Picks who says it, those who talk here before anyone else.</summary>
     private void PickSpeaker(string? key = null)
     {
-        if (!CanChange() || (key ?? _writing ?? Here) is not { } at || _graph?[at] is not { CanSay: true } step)
+        if (!CanChange() || (key ?? _writing ?? Here) is not { } at || _graph?[at] is not { Kind: not ScriptNodeKind.If } step)
             return;
         var first = _graph.Speakers.Append(_form!.Player).OfType<string>().Distinct().Select(s => RecordId.TryParse(s, out var id) ? id : (RecordId?)null).OfType<RecordId>().ToList();
         _picks.Link([RecordTypes.Entity, RecordTypes.Who], Under(at, PieceKind.Speaker), pick => Speak(at, pick), "", step.Speaker, () => Speak(at, null), first: first);
@@ -852,18 +904,20 @@ public partial class ScriptView : VBoxContainer
             return;
         var graph = _form.Graph;
         // From a line in the middle of a card it's still that line's way on.
-        var which = slot ?? step.Kind switch { ScriptNodeKind.Line => 0, ScriptNodeKind.If => 1, ScriptNodeKind.InTurn => ScriptStep.After, _ => step.Links.Count };
+        var which = slot ?? step.Kind switch { ScriptNodeKind.Line => 0, ScriptNodeKind.If => 1, _ => step.Links.Count };
         var items = new List<PickItem>();
-        if (step.Kind == ScriptNodeKind.Line || which == ScriptStep.After || step.Kind == ScriptNodeKind.If && which == 1)
+        if (step.Kind == ScriptNodeKind.Line)
+            items.Add(new PickItem(ToEnd, "The end", "the script ends after it"));
+        if (step.Kind == ScriptNodeKind.Line || step.Kind == ScriptNodeKind.If && which == 1)
         {
-            if (step.Kind != ScriptNodeKind.If)
-                items.Add(new PickItem(ToEnd, "The end", "the script ends after it"));
             if (graph.MenuOver(graph.CardOf(at)!) is { } menu)
-                items.Add(menu.Kind == ScriptNodeKind.InTurn ? new PickItem(ToMenu, "On to the next in turn", _form.Says(menu).Trim('“', '”')) : new PickItem(ToMenu, "Back to the choices", $"{_form.Says(menu)}, for those not yet taken"));
+                items.Add(new PickItem(ToMenu, "Back to the choices", $"{_form.Says(menu)}, for those not yet taken"));
+            else if (step.Kind == ScriptNodeKind.If && _form.IsCalled)
+                items.Add(new PickItem(ToMenu, "The end", "this script is done, and the one that runs it carries on"));
         }
         items.Add(new PickItem(ToNew, "A new line", "to write now"));
         items.AddRange(graph.Cards.SelectMany(c => c.Steps).Where(s => !s.IsStaging).Select(s => new PickItem(s.Key, _form.Says(s).Trim('“', '”'),
-            $"{(s.Speaker is { } who ? _form.Form.Words.Link(who) : s.Kind == ScriptNodeKind.If ? "a test" : "")}", IsTaken: step.Kind is not ScriptNodeKind.If && which != ScriptStep.After && step.Links.Contains(s.Key))));
+            $"{(s.Speaker is { } who ? _form.Form.Words.Link(who) : s.Kind == ScriptNodeKind.If ? "a test" : "")}", IsTaken: step.Kind is not ScriptNodeKind.If && step.Links.Contains(s.Key))));
         _picks.Offer(new PickOffer("Where it goes on, by what's said there", text => WordEditor.Match(items, text), to =>
         {
             if (to == ToNew)
@@ -880,7 +934,7 @@ public partial class ScriptView : VBoxContainer
                 return at;
             });
             _canvas.GrabFocus();
-        }) { Current = which == ScriptStep.After ? step.Then : step.Links.ElementAtOrDefault(which) }, Under(at, PieceKind.Exit));
+        }) { Current = step.Links.ElementAtOrDefault(which) }, Under(at, PieceKind.Exit));
     }
 
     public void PlayFromHere()
@@ -936,7 +990,7 @@ public partial class ScriptView : VBoxContainer
                 return _canvas.Here;
             });
         };
-        _stage.Asks = key => _graph?[key] is { } step ? _form!.Holds(step) : null;
+        _stage.Asks = key => _graph?[key] is { } step ? _form!.StopsWhen(step) ?? _form.Holds(step) : null;
         _stage.Staged += Arrange;
         _stage.Judged += faults =>
         {
@@ -1043,8 +1097,14 @@ public partial class ScriptView : VBoxContainer
             case PieceKind.Speaker when _graph![key]!.Speaker is { } who && RecordId.TryParse(who, out var id) && !Who.Is(id):
                 _tab.Open(id);
                 break;
-            case PieceKind.Effect when _form!.Called(key) is { } script:
+            case PieceKind.Called when piece.Called is { } script:
                 _tab.Open(script);
+                break;
+            case PieceKind.Called:
+                Focus(key, "effect.scripts");
+                break;
+            case PieceKind.Stops:
+                Focus(key, "effect.stopWhen");
                 break;
             case PieceKind.Condition or PieceKind.Effect or PieceKind.Setup or PieceKind.Selects:
                 Focus(key, piece.Kind.ToString().ToLowerInvariant());
@@ -1085,26 +1145,34 @@ public partial class ScriptView : VBoxContainer
         var (menu, acts) = (new PopupMenu(), new List<Action>());
         if (_form!.WhyNot is null)
         {
-            Add("Write in it", () => Write(key), step.CanSay, Key.Enter);
-            Add("Who speaks…", () => PickSpeaker(), step.CanSay, Key.P, KeyModifierMask.MaskCtrl);
-            Add("Put in a mark or a name…", PickMark, step.CanSay, Key.M, KeyModifierMask.MaskCtrl);
+            Add("Write in it", () => Write(key), step.Kind != ScriptNodeKind.If, Key.Enter);
+            Add("Who speaks…", () => PickSpeaker(), step.Kind != ScriptNodeKind.If, Key.P, KeyModifierMask.MaskCtrl);
+            Add("Put in a mark or a name…", PickMark, step.Kind != ScriptNodeKind.If, Key.M, KeyModifierMask.MaskCtrl);
             menu.AddSeparator();
-            Add(step.Kind == ScriptNodeKind.InTurn ? "Line after them all" : "Line after", AddLine, keys: Key.Enter, with: KeyModifierMask.MaskShift);
+            Add("Line after", AddLine, keys: Key.Enter, with: KeyModifierMask.MaskShift);
             Add("Line before", AddBefore, keys: Key.Enter, with: KeyModifierMask.MaskCtrl | KeyModifierMask.MaskShift);
-            Add(step.Kind == ScriptNodeKind.InTurn ? "Another in turn" : "Choice", AddChoice, step.Kind != ScriptNodeKind.If, Key.Enter, KeyModifierMask.MaskCtrl);
+            Add("Choice", AddChoice, step.Kind != ScriptNodeKind.If, Key.Enter, KeyModifierMask.MaskCtrl);
             Add("Test before it…", AddTest, keys: Key.T, with: KeyModifierMask.MaskCtrl);
-            Add("Several in turn after it", AddInTurn, step.Kind is not (ScriptNodeKind.Menu or ScriptNodeKind.Case), Key.I, KeyModifierMask.MaskCtrl);
             Add("Go on by a number…", GoByNumber, step is { Kind: ScriptNodeKind.Line, Text.Length: > 0 });
             Add("Does…", AddEffect, step.Kind != ScriptNodeKind.If, Key.E, KeyModifierMask.MaskCtrl);
+            Add(step.IsCall ? "Run another script…" : "Run a script…", () => RunScript(key), step.Kind != ScriptNodeKind.If);
+            if (step.IsCall)
+            {
+                AddCalledTo(menu, key, step);
+                Add(step.StopWhen is null ? "Stop early if…" : "Stop early if something else…", () => StopEarly(key));
+                Add("Don't stop early", () => Do(() =>
+                {
+                    _form.StopWhen(key, null);
+                    return key;
+                }), step.StopWhen is not null);
+            }
             Add("Set its camera from the view", () => _stage.UseView(false), _stage.IsStaged, Key.F4);
             Add("Start a side track", () => Do(() => _form.AddTrack(key)), (string?)_graph.Json["mode"] == "Cutscene");
             Add("Take out what it does", () => Do(() => _form.RemoveEffect(key)), step.Effect is not null && step.Does != "script.end");
             menu.AddSeparator();
             if (step.Kind == ScriptNodeKind.If)
                 Add("Goes, where it's so, to…", () => PickWay(key, 0));
-            if (step.Kind == ScriptNodeKind.InTurn)
-                Add("Goes in turn also to…", () => PickWay(key, step.Links.Count));
-            Add(step.Kind switch { ScriptNodeKind.If => "Goes, where it isn't, to…", ScriptNodeKind.Line => "Goes to…", ScriptNodeKind.InTurn => "Goes, after them all, to…", _ => "Offers also…" }, () => PickWay(), keys: Key.L, with: KeyModifierMask.MaskCtrl);
+            Add(step.Kind == ScriptNodeKind.If ? "Goes, where it isn't, to…" : step.Kind == ScriptNodeKind.Line ? "Goes to…" : "Offers also…", () => PickWay(), keys: Key.L, with: KeyModifierMask.MaskCtrl);
             Add("Ends after it", () => Do(() => _form.End(key)), step.Kind == ScriptNodeKind.Line && !step.Ends);
             menu.AddSeparator();
             Add("Copy", Copy, step.Kind == ScriptNodeKind.Line, Key.D, KeyModifierMask.MaskCtrl);
@@ -1192,9 +1260,6 @@ public partial class ScriptView : VBoxContainer
                 return true;
             case Key.T when ctrl:
                 AddTest();
-                return true;
-            case Key.I when ctrl:
-                AddInTurn();
                 return true;
             case Key.E when ctrl:
                 AddEffect();

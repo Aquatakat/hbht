@@ -196,13 +196,16 @@ public sealed class QuestIndex
         {
             foreach (var node in script.Nodes)
             {
-                if (node.Effect is not ScriptOp.ScriptCall { Script: var to } call)
+                if (node.Effect is not ScriptOp.ScriptCall call)
                     continue;
                 var who = call.About ?? Who.Subject;
-                if (who == Who.Subject)
-                    handed.Add((script.Id, to));
-                else if (!Who.Is(who))
-                    Add(to, who);
+                foreach (var to in call.Scripts)
+                {
+                    if (who == Who.Subject)
+                        handed.Add((script.Id, to));
+                    else if (!Who.Is(who))
+                        Add(to, who);
+                }
             }
         }
         for (var changed = handed.Count > 0; changed;)
@@ -315,7 +318,7 @@ public sealed class QuestIndex
                     Use(clear.Flag, by, FlagAccess.Clear, own, at: at);
                     break;
                 case ScriptOp.ScriptCall call:
-                    starters.Add(new ScriptStarter(call.Script, by, at));
+                    starters.AddRange(call.Scripts.Distinct().Select(s => new ScriptStarter(s, by, at)));
                     break;
                 case ScriptOp.TrackStart { Script: { } beside }:
                     starters.Add(new ScriptStarter(beside, by, at));

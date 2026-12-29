@@ -336,7 +336,7 @@ public sealed class Triggers
             ScriptOp.CheckHitsTaken => combatant?.HitsTaken ?? 0,
             _ => ops.Condition(check),
         };
-        return check.Between is { } range ? range.Holds(value) : value == 1;
+        return check.Holds(value);
     }
 
     /// <summary>

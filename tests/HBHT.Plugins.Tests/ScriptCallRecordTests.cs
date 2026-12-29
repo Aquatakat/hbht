@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
@@ -68,10 +69,10 @@ public sealed class ScriptCallRecordTests : IDisposable
     [Fact]
     public void WhatCantBeRunIsRefused()
     {
-        const string call = """{ "op": "script.call", "script": "my:script/talk" }""";
+        const string call = """{ "op": "script.call", "scripts": ["my:script/talk"] }""";
         Assert.Empty(Problems($"{Script("talk", "Conversation", "Line", """{ "op": "script.end" }""")}, {Script("scene", "Cutscene", "Line", call)}"));
         var wrong = Problems($$"""
-            {{Script("talk", "Conversation", "Menu", call, ", \"links\": [1]")}}, {{Script("calls", "Conversation", "Line", """{ "op": "script.call", "script": "my:script/scene" }""")}}, {{Script("scene", "Cutscene", "Line", call)}},
+            {{Script("talk", "Conversation", "Menu", call, ", \"links\": [1]")}}, {{Script("calls", "Conversation", "Line", """{ "op": "script.call", "scripts": ["my:script/scene"] }""")}}, {{Script("scene", "Cutscene", "Line", call)}},
             {{Script("back", "Backdrop", "Line", call)}},
             { "id": "my:trigger/t", "on": "game.started", "do": [{ "op": "party.removeMember", "entity": "hbht:who/companion/1" }] }
             """);
@@ -82,15 +83,97 @@ public sealed class ScriptCallRecordTests : IDisposable
         Assert.True(wrong.Count(p => !p.StartsWith("back backdrop", StringComparison.Ordinal)) == 4, string.Join("\n", wrong));
     }
 
+    /// <summary>Two mods add to the list of a line that isn't theirs, and neither touches the other's.</summary>
+    [Fact]
+    public void ModsAddToTheListWithoutAConflict()
+    {
+        _temp.Aidyn();
+        string Mod(string id) => _temp.Add(id, ["aidyn", "my"], ("mod.json", $$"""
+            [{ "id": "{{id}}:script/ask", "number": 0, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line", "text": "{{id}}?" }] },
+             { "patch": "my:script/room", "nodes": [{ "index": 0, "effect": { "scripts": { "$append": ["{{id}}:script/ask"] } } }] }]
+            """));
+        var set = PluginSet.Load([Path.Combine(_temp.Root, "aidyn"), _temp.Mod("my", """
+            [{ "id": "my:script/room", "number": 0, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line",
+               "effect": { "op": "script.call", "scripts": [], "stopWhen": { "op": "check.partySize", "between": { "min": 0, "max": 3 } } } }] }]
+            """), Mod("tam"), Mod("lil")]);
+        Assert.Empty(set.Conflicts);
+        Assert.True(set.ValidateHeld(unread: false).IsClean, set.ValidateHeld(unread: false).Describe());
+        var call = Assert.IsType<ScriptOp.ScriptCall>(set.Get<ScriptRecord>(RecordId.Parse("my:script/room")).NodeAt(0)!.Effect);
+        Assert.Equal(["tam:script/ask", "lil:script/ask"], call.Scripts.Select(s => s.ToString()));
+        Assert.Equal(new ScriptRange(0, 3), Assert.IsType<ScriptOp.CheckPartySize>(call.StopWhen).Between);
+    }
+
+    [Fact]
+    public void WhatsWrongInAListIsSaidWhereItIs()
+    {
+        var wrong = Problems($$"""
+            {{Script("talk", "Conversation", "Line", """{ "op": "script.end" }""")}}, {{Script("scene", "Cutscene", "Line", """{ "op": "script.end" }""")}},
+            {{Script("a", "Conversation", "Line", """{ "op": "script.call", "scripts": ["my:script/talk", "my:script/scene", "my:script/gone"], "stopWhen": { "op": "flag.set", "flag": "my:flag/there" } }""")}},
+            {{Script("b", "Conversation", "Line", """{ "op": "script.call", "scripts": [], "stopWhen": { "op": "lua", "file": "", "handler": "" } }""")}},
+            {{Script("c", "Conversation", "Line", """{ "op": "script.call", "scripts": [], "stopWhen": { "op": "check.flag", "flag": "my:flag/gone" } }""")}},
+            { "id": "my:flag/there" }
+            """);
+        Assert.Contains(wrong, p => p.StartsWith("a nodes[0].effect.scripts[1]", StringComparison.Ordinal) && p.Contains("can't run a cut-scene", StringComparison.Ordinal));
+        Assert.Contains(wrong, p => p.StartsWith("a nodes[0].effect.scripts[2]", StringComparison.Ordinal));
+        Assert.Contains(wrong, p => p.StartsWith("a nodes[0].effect.stopWhen", StringComparison.Ordinal) && p.Contains("can't run in a call's stopWhen", StringComparison.Ordinal));
+        Assert.Contains(wrong, p => p.StartsWith("b nodes[0].effect.stopWhen", StringComparison.Ordinal) && p.Contains("which file's function", StringComparison.Ordinal));
+        Assert.Contains(wrong, p => p.StartsWith("c nodes[0].effect.stopWhen", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AListIsChangedInPlaceAndSaidInWords()
+    {
+        var names = new ScriptNames("my", true);
+        static JsonObject New(string node) => (JsonObject)JsonNode.Parse($$"""{ "mode": "Conversation", "nodes": [{{node}}] }""")!;
+        static string[] Calls(JsonObject script, string key) => [.. new ScriptGraph(script)[key]!.Calls];
+        static RecordId Id(string key) => RecordId.Parse($"my:script/{key}");
+        var script = New("""{ "index": 0, "kind": "Line", "text": "Hm." }""");
+        Assert.Equal("0", ScriptEdits.AddCalled(script, "0", Id("a"), names));
+        Assert.Equal("0", ScriptEdits.AddCalled(script, "0", Id("b"), names));
+        ScriptEdits.MoveCalled(script, "0", 1, -1);
+        Assert.Equal(["my:script/b", "my:script/a"], Calls(script, "0"));
+        Assert.Contains("first already", Assert.Throws<ModEditException>(() => ScriptEdits.MoveCalled(script, "0", 0, -1)).Message, StringComparison.Ordinal);
+        ScriptEdits.StopWhen(script, "0", (JsonObject)JsonNode.Parse("""{ "op": "check.partySize" }""")!);
+        Assert.Contains(ScriptNotes.Of(new ScriptGraph(script), Band()), n => n.Says.Contains("exactly 1", StringComparison.Ordinal));
+        ScriptEdits.RemoveCalled(script, "0", 0);
+        ScriptEdits.RemoveCalled(script, "0", 0);
+        // The list stays for other mods to add to.
+        Assert.Equal("""{"op":"script.call","scripts":[],"stopWhen":{"op":"check.partySize"}}""", script["nodes"]![0]!["effect"]!.ToJsonString());
+        ScriptEdits.StopWhen(script, "0", null);
+        Assert.Null(new ScriptGraph(script)["0"]!.StopWhen);
+        // Beside something else that's done it's a line of its own after it.
+        script = New("""{ "index": 0, "kind": "Line", "text": "Hm.", "effect": { "op": "party.addGold", "amount": 5 } }""");
+        var made = ScriptEdits.AddCalled(script, "0", Id("a"), names);
+        Assert.NotEqual("0", made);
+        Assert.Equal(["my:script/a"], Calls(script, made));
+        Assert.Throws<ModEditException>(() => ScriptEdits.StopWhen(script, "0", null));
+    }
+
+    /// <summary>In a script that another runs, a test may go nowhere where it isn't so, as the script is then done. In one that plays by itself it has to go somewhere.</summary>
+    [Fact]
+    public void ATestInAScriptThatsRunMayGoNowhere()
+    {
+        JsonObject New() => (JsonObject)JsonNode.Parse("""
+            { "mode": "Conversation", "nodes": [{ "index": 0, "kind": "If", "condition": { "op": "check.gold" }, "links": [1, 2] }, { "index": 1, "kind": "Line", "text": "So." }, { "index": 2, "kind": "Line", "text": "Not." }] }
+            """)!;
+        Assert.Throws<ModEditException>(() => ScriptEdits.Go(New(), "0", 1, null));
+        Assert.Throws<ModEditException>(() => ScriptEdits.Go(New(), "0", 0, null, isCalled: true));
+        var script = New();
+        ScriptEdits.Go(script, "0", 1, null, isCalled: true);
+        Assert.Equal("[1]", script["nodes"]![0]!["links"]!.ToJsonString());
+        ScriptGoes Else(bool isCalled) => new ScriptGraph(script, isCalled).CardOf("0")!.Exits.Single(e => e.Slot == 1).Goes;
+        Assert.Equal((ScriptGoes.Returns, ScriptGoes.Nowhere), (Else(true), Else(false)));
+    }
+
     private PluginSet Band() => _temp.Aidyn(("band.json", """
         [
           { "id": "aidyn:flag/10" }, { "id": "aidyn:flag/11" }, { "id": "aidyn:flag/12" },
           { "id": "aidyn:entity/0x0201", "name": "Ana", "member": { "joined": "aidyn:flag/10", "left": "aidyn:flag/11", "died": "aidyn:flag/12" } },
           { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation", "nodes": [
-            { "index": 0, "kind": "Line", "effect": { "op": "script.call", "script": "aidyn:script/0x0002", "about": "aidyn:entity/0x0201" }, "links": [1] },
-            { "index": 1, "kind": "Line", "text": "Well.", "effect": { "op": "script.call", "script": "aidyn:script/0x0004", "about": "hbht:who/companion/1" } }] },
+            { "index": 0, "kind": "Line", "effect": { "op": "script.call", "scripts": ["aidyn:script/0x0002"], "about": "aidyn:entity/0x0201" }, "links": [1] },
+            { "index": 1, "kind": "Line", "text": "Well.", "effect": { "op": "script.call", "scripts": ["aidyn:script/0x0004"], "about": "hbht:who/companion/1" } }] },
           { "id": "aidyn:script/0x0002", "number": 2, "mode": "Conversation", "nodes": [
-            { "index": 0, "kind": "Line", "speaker": "hbht:who/subject", "text": "Bye.", "effect": { "op": "script.call", "script": "aidyn:script/0x0003" } }] },
+            { "index": 0, "kind": "Line", "speaker": "hbht:who/subject", "text": "Bye.", "effect": { "op": "script.call", "scripts": ["aidyn:script/0x0003"] } }] },
           { "id": "aidyn:script/0x0003", "number": 3, "mode": "Conversation", "nodes": [
             { "index": 0, "kind": "Line", "effect": { "op": "party.removeMember", "entity": "hbht:who/subject" } }] },
           { "id": "aidyn:script/0x0004", "number": 4, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line", "speaker": "hbht:who/subject", "text": "No." }] },
@@ -118,6 +201,8 @@ public sealed class ScriptCallRecordTests : IDisposable
         Assert.Empty(ScriptForm.CallersOf(catalog, Id(1)));
         Assert.Equal([Id(1)], ScriptForm.CallersOf(catalog, Id(4)));
         Assert.Equal(RecordId.Hex(RecordTypes.Entity, 0x0201), ScriptForm.AboutOf(catalog, Id(2)));
+        // Its caller hands on whom it's about itself.
+        Assert.Equal(RecordId.Hex(RecordTypes.Entity, 0x0201), ScriptForm.AboutOf(catalog, Id(3)));
         // Whoever has a place isn't known.
         Assert.Null(ScriptForm.AboutOf(catalog, Id(4)));
 

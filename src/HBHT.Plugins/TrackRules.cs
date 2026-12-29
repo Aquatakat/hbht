@@ -94,11 +94,11 @@ internal static class TrackRules
             var ops = (node.Setup ?? []).Select(o => (Op: o, Place: OpUse.Setup)).Concat(node.Effect is { } effect ? [(effect, OpUse.Effect)] : []);
             foreach (var (op, _) in ops.Where(o => o.Op.Use != OpUse.None && !o.Op.RunsBeside(o.Place)))
                 found.Add((at.Script, node, $"{op.Name} is the main line's to run: a side track only stages the scene, as how far it's got goes by how fast the player reads."));
-            if (node.Effect is ScriptOp.ScriptCall call)
-                Runs(call.Script);
+            foreach (var called in node.Effect is ScriptOp.ScriptCall call ? call.Scripts : [])
+                Runs(called);
             if (node.Effect is ScriptOp.ScriptEnd)
                 continue;
-            foreach (var link in node.Goes)
+            foreach (var link in node.Links ?? [])
                 next.Push((at.Script, link));
         }
         return found;

@@ -53,27 +53,50 @@ public sealed class ScriptForm
         }
     }
 
-    /// <summary>Someone a script is about where it's played by itself (<see cref="Who.Subject"/>): the first whom a script runs it about by name. Null for no one known.</summary>
+    /// <summary>
+    /// Someone a script is about where it's played by itself (<see cref="Who.Subject"/>): the first whom a script runs it about by name, or runs what runs it about, however many scripts that's through. Null
+    /// for no one known.
+    /// </summary>
     public static RecordId? AboutOf(PluginCatalog catalog, RecordId script)
     {
-        return CallersOf(catalog, script)
-            .SelectMany(c => (catalog.Plugins.GetJson(c)?["nodes"] as JsonArray ?? []).OfType<JsonObject>()).Select(n => n["effect"]).OfType<JsonObject>()
-            .Where(e => (string?)e["op"] == "script.call" && (string?)e["script"] == script.ToString())
-            .Select(e => RecordId.TryParse((string?)e["about"], out var who) && who.Type == RecordTypes.Entity ? who : (RecordId?)null).FirstOrDefault(w => w is not null);
+        var all = new List<RecordId> { script };
+        for (var i = 0; i < all.Count; i++)
+        {
+            foreach (var from in CallersOf(catalog, all[i]))
+            {
+                foreach (var about in StepsOf(catalog, from).Where(s => s.Calls.Contains(all[i].ToString())).Select(s => (string?)s.Effect!["about"] ?? Who.Subject.ToString()))
+                {
+                    if (RecordId.TryParse(about, out var who) && who.Type == RecordTypes.Entity)
+                        return who;
+                    if (who == Who.Subject && !all.Contains(from))
+                        all.Add(from);
+                }
+            }
+        }
+        return null;
     }
 
     /// <summary>The scripts that run a script and go on after it. One that only takes a random line from it doesn't.</summary>
-    public static IReadOnlyList<RecordId> CallersOf(PluginCatalog catalog, RecordId script)
-    {
-        return [.. catalog.ReferencesTo(script).Select(r => r.From).Where(from => from.Type == RecordTypes.Script).Distinct().Where(Runs)];
+    // A reference says which record it's in, and one that's a script's may be a random line's.
+    public static IReadOnlyList<RecordId> CallersOf(PluginCatalog catalog, RecordId script) =>
+        [.. catalog.ReferencesTo(script).Select(r => r.From).Where(from => from.Type == RecordTypes.Script).Distinct().Where(from => StepsOf(catalog, from).Any(s => s.Calls.Contains(script.ToString())))];
 
-        // A reference says which record it's in, and one that's a script's may be a random line's.
-        bool Runs(RecordId from) => (catalog.Plugins.GetJson(from)?["nodes"] as JsonArray ?? []).OfType<JsonObject>()
-            .Any(n => (string?)n["index"]?.ToString() is { } key && new ScriptStep(key, n).Calls == script.ToString());
+    private static IEnumerable<ScriptStep> StepsOf(PluginCatalog catalog, RecordId script) =>
+        (catalog.Plugins.GetJson(script)?["nodes"] as JsonArray ?? []).OfType<JsonObject>().Where(n => n["index"] is not null).Select(n => new ScriptStep(n["index"]!.ToString(), n));
+
+    /// <summary>What stops a call early, to follow "when": "there's room in the party". Null where nothing does.</summary>
+    public string? StopsWhen(ScriptStep step)
+    {
+        if (step.StopWhen is not { } stop)
+            return null;
+        var (op, between) = ((string?)stop["op"] ?? "", stop["between"] as JsonObject);
+        if (between is null)
+            return OpWords.Question(op, field => stop[field]?.ToString() is { } value ? Form.Words.Link(value) : null) ?? Does(stop);
+        return op == "check.partySize" && between["max"]?.ToString() == RoomAt.ToString(System.Globalization.CultureInfo.InvariantCulture) && between["min"]?.ToString() is null or "0" or "1" ? "there's room in the party" : Does(stop);
     }
 
-    /// <summary>The script a node's effect runs, or null for none.</summary>
-    public RecordId? Called(string key) => RecordId.TryParse(Graph[key]?.Calls, out var script) ? script : null;
+    // The most who can be in the party with room for one more, of the four it holds.
+    private const int RoomAt = 3;
 
     /// <summary>Where a node is in the record.</summary>
     public static FieldPath PathOf(string key) => FieldPath.Root.Field("nodes").Element(key, NodeKeys);
@@ -92,7 +115,6 @@ public sealed class ScriptForm
 
     public string Says(ScriptStep step) => step.Text.Trim() is { Length: > 0 } text ? $"“{PluginCatalog.Truncate(text.Replace('\n', ' '), 40)}”"
         : step.Kind == ScriptNodeKind.If ? $"“if {Holds(step)}”"
-        : step.Kind == ScriptNodeKind.InTurn ? step.Links.Count switch { 0 => "“in turn: nothing yet”", 1 => "“in turn: one so far”", var n => $"“each of {n} in turn”" }
         : step is { Does: "script.end", Setup.Count: 0, Speaker: null } ? "the end" : step.Effect is { } effect ? $"“{PluginCatalog.Truncate(Does(effect), 40)}”" : step.Setup.Count > 0 ? $"“{PluginCatalog.Truncate(Does(step.Setup[0]), 40)}”" : "an empty line";
 
     /// <summary>An op in words: "Set flag: Maren asked for her bow".</summary>
@@ -160,11 +182,8 @@ public sealed class ScriptForm
     /// <summary>Adds a line before a node (<see cref="ScriptEdits.AddBefore"/>) and returns its key.</summary>
     public string AddBefore(string key, string text, string? speaker) => Edit($"Add {Quoted(text)} before {Says(key)}", r => ScriptEdits.AddBefore(r, key, Names, text, speaker));
 
-    /// <summary>Adds a choice to a menu or a line, or another to what's gone to in turn (<see cref="ScriptEdits.AddChoice"/>), and returns its key.</summary>
-    public string AddChoice(string key, string text, string? speaker, int? at = null) => Edit($"Add {(Graph[key]?.Kind == ScriptNodeKind.InTurn ? "" : "the choice ")}{Quoted(text)} to {Says(key)}", r => ScriptEdits.AddChoice(r, key, Names, text, speaker, at));
-
-    /// <summary>Has the script go to several places in turn after a node (<see cref="ScriptEdits.AddInTurn"/>), and returns the key of the node that does.</summary>
-    public string AddInTurn(string key) => Edit($"Go to several in turn after {Says(key)}", r => ScriptEdits.AddInTurn(r, key, Names));
+    /// <summary>Adds a choice to a menu or a line (<see cref="ScriptEdits.AddChoice"/>) and returns its key.</summary>
+    public string AddChoice(string key, string text, string? speaker, int? at = null) => Edit($"Add the choice {Quoted(text)} to {Says(key)}", r => ScriptEdits.AddChoice(r, key, Names, text, speaker, at));
 
     /// <summary>Adds a test before a node (<see cref="ScriptEdits.AddTest"/>) and returns its key and that of the line for when it holds.</summary>
     public (string Test, string Holds) AddTest(string key, string kind, LinkPick? link = null) =>
@@ -188,6 +207,26 @@ public sealed class ScriptForm
     /// <summary>Has something done as a node is left (<see cref="ScriptEdits.AddEffect"/>) and returns the key of the node that does it.</summary>
     public string AddEffect(string key, string kind, LinkPick? link = null) => Edit($"“{OpWords.Name(kind)}” after {Says(key)}", r => ScriptEdits.AddEffect(r, key, Op(kind, link), Names), link);
 
+    /// <summary>Has a line run a script, after those it runs already (<see cref="ScriptEdits.AddCalled"/>), and returns the key of the node that does.</summary>
+    public string AddCalled(string key, LinkPick script) => Edit($"Run {script.Name ?? RecordNames.Of(Session.Catalog, script.Id)} at {Says(key)}", r => ScriptEdits.AddCalled(r, key, script.Id, Names), script);
+
+    /// <summary>Moves one of the scripts that a line runs up or down the list (<see cref="ScriptEdits.MoveCalled"/>).</summary>
+    public void MoveCalled(string key, int at, int by) => Edit($"Move {NameOfCalled(key, at)} {(by < 0 ? "up" : "down")}", r => ScriptEdits.MoveCalled(r, key, at, by));
+
+    /// <summary>Takes one of the scripts that a line runs off the list (<see cref="ScriptEdits.RemoveCalled"/>).</summary>
+    public void RemoveCalled(string key, int at) => Edit($"Stop running {NameOfCalled(key, at)}", r => ScriptEdits.RemoveCalled(r, key, at));
+
+    private string NameOfCalled(string key, int at) => Graph[key]?.Calls.ElementAtOrDefault(at) is { } script ? Form.Words.Link(script) : "a script";
+
+    /// <summary>Has a line that runs scripts stop before the last of them once something is so, or with null, never. How many are in the party starts as there being room for one more.</summary>
+    public void StopWhen(string key, string? kind, LinkPick? link = null) => Edit(kind is null ? $"Run all of the scripts at {Says(key)}" : $"Stop early at {Says(key)}", r =>
+    {
+        var op = kind is null ? null : Op(kind, link);
+        if (kind == "check.partySize")
+            op!["between"] = new JsonObject { ["min"] = 0, ["max"] = RoomAt };
+        ScriptEdits.StopWhen(r, key, op);
+    }, link);
+
     /// <summary>Starts a side track as a node is reached (<see cref="ScriptEdits.AddTrack"/>) and returns the key of its first line.</summary>
     public string AddTrack(string key, string? track = null) => Edit($"Start a side track at {Says(key)}", r => ScriptEdits.AddTrack(r, key, Names, track));
 
@@ -195,7 +234,7 @@ public sealed class ScriptForm
     public string? RemoveEffect(string key) => Edit($"Take out {(Graph[key]?.Effect is { } op ? $"“{Does(op)}”" : "nothing")}", r => ScriptEdits.RemoveEffect(r, key));
 
     /// <summary>Has one of a node's ways go elsewhere, or with null nowhere (<see cref="ScriptEdits.Go"/>).</summary>
-    public void Go(string key, int slot, string? to) => Edit(to is null ? $"Have {Says(key)} go no further" : $"Have {Says(key)} go on to {Says(to)}", r => ScriptEdits.Go(r, key, slot, to));
+    public void Go(string key, int slot, string? to) => Edit(to is null ? $"Have {Says(key)} go no further" : $"Have {Says(key)} go on to {Says(to)}", r => ScriptEdits.Go(r, key, slot, to, IsCalled));
 
     /// <summary>Has the script end after a node.</summary>
     public string End(string key) => Edit($"End after {Says(key)}", r => ScriptEdits.AddEffect(r, key, Op("script.end", null), Names));

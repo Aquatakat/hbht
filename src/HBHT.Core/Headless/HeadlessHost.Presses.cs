@@ -139,6 +139,8 @@ public sealed partial class HeadlessHost
     private void Read(PageSource source, ScriptRunner runner, DialogueBox? box, BackdropPage? backdrop)
     {
         var page = runner.Page!;
+        // Whose page it is, as pressing on may go into another script or back out of this one.
+        var script = runner.Playing.Id;
         var alone = box?.ShowsLineBeforeChoices ?? false;
         var key = (runner, page.Line.Called, page.Line.Node, page.Line.Text, page.Choices.Count, alone);
         if (_page is not { } reading || !reading.Key.Equals(key))
@@ -158,7 +160,7 @@ public sealed partial class HeadlessHost
             if (Press(MenuAction.Accept) == PressOutcome.Ignored)
                 return;
             _page = null;
-            _pages.Add(new PageTurned(_now, source, runner.Playing.Id, page.Line.Node));
+            _pages.Add(new PageTurned(_now, source, script, page.Line.Node));
             return;
         }
         var taken = Taken(runner, page.Line.Node);
@@ -176,7 +178,7 @@ public sealed partial class HeadlessHost
         _page = null;
         var chosen = page.Choices[choice];
         taken.Add(chosen.Node);
-        _pages.Add(new PageTurned(_now, source, runner.Playing.Id, page.Line.Node, choice, page.Choices.Count, chosen.Node, chosen.Text));
+        _pages.Add(new PageTurned(_now, source, script, page.Line.Node, choice, page.Choices.Count, chosen.Node, chosen.Text));
     }
 
     /// <summary>The nodes of the choices taken at a page's node in this run of a script.</summary>

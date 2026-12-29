@@ -74,15 +74,11 @@ public static class ScriptEdits
             Put(to, field, value);
     }
 
-    private static void SetThen(JsonObject node, string? to) => Put(node, "then", to is null ? null : Key(to));
-
     /// <summary>Has everything that leads to a node lead to another.</summary>
     private static void Lead(JsonObject script, string from, string to)
     {
         foreach (var node in Nodes(script).OfType<JsonObject>())
         {
-            if (node["then"]?.ToString() == from)
-                SetThen(node, to);
             if (Links(node) is var links && links.Contains(from))
                 // A menu offers a choice once.
                 Link(node, links.Contains(to) && (string?)node["kind"] != "If" ? links.Where(l => l != from) : links.Select(l => l == from ? to : l));
@@ -104,14 +100,12 @@ public static class ScriptEdits
         {
             if (Starts(node).Where(s => keys.Contains(s["node"]!.ToString())).ToList() is { Count: > 0 } starts)
                 Put(node, "setup", ((JsonArray)node["setup"]!).Where(op => !starts.Contains(op)).Select(op => op?.DeepClone()).ToArray() is { Length: > 0 } stays ? new JsonArray(stays) : null);
-            if (node["then"]?.ToString() is { } then && keys.Contains(then))
-                SetThen(node, null);
             if (Links(node) is not { Count: > 0 } links || !links.Any(keys.Contains))
                 continue;
             var left = links.Where(l => !keys.Contains(l)).ToList();
             // A test goes somewhere either way, and with nowhere left to go it's no test, nor a menu a menu.
             Link(node, (string?)node["kind"] == "If" && left.Count > 0 ? [left[0], left[0]] : left);
-            if (left.Count > 0 || (string?)node["kind"] is "Line" or "InTurn")
+            if (left.Count > 0 || (string?)node["kind"] == "Line")
                 continue;
             node["kind"] = "Line";
             node.Remove("condition");
@@ -136,19 +130,19 @@ public static class ScriptEdits
 
     /// <summary>
     /// Adds a line after a node, and returns its key. After a line it takes over where that one went, and what ended the script there, so a talk's end is always after its last line. After a menu
-    /// or a case it's another choice, after a test it's where it goes when the test holds, and after a node that goes to its links in turn it's what comes after them all.
+    /// or a case it's another choice, and after a test it's where it goes when the test holds.
     /// </summary>
     public static string AddAfter(JsonObject script, string key, ScriptNames names, string text = "", string? speaker = null)
     {
         var step = Step(script, key);
-        return AddOn(script, key, step.Kind switch { ScriptNodeKind.Menu or ScriptNodeKind.Case => step.Links.Count, ScriptNodeKind.InTurn => ScriptStep.After, _ => 0 }, names, text, speaker);
+        return AddOn(script, key, step.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case ? step.Links.Count : 0, names, text, speaker);
     }
 
-    /// <summary>Adds a line on one of a node's ways, before what that leads to, and returns its key. A line has one way, and past the last of a menu's, a case's or those gone to in turn it's another (<see cref="AddChoice"/>).</summary>
+    /// <summary>Adds a line on one of a node's ways, before what that leads to, and returns its key. A line has one way, and past the last of a menu's or a case's it's another choice (<see cref="AddAfter"/>).</summary>
     public static string AddOn(JsonObject script, string key, int slot, ScriptNames names, string text = "", string? speaker = null)
     {
         var step = Step(script, key);
-        if (step.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case or ScriptNodeKind.InTurn && slot >= step.Links.Count)
+        if (step.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case && slot >= step.Links.Count)
             return AddChoice(script, key, names, text, speaker);
         var from = step.Json;
         var links = Links(from);
@@ -161,12 +155,6 @@ public static class ScriptEdits
             Link(from, [KeyOf(node)]);
             return KeyOf(node);
         }
-        if (slot == ScriptStep.After)
-        {
-            Link(node, step.Then is { } then ? [then] : []);
-            SetThen(from, KeyOf(node));
-            return KeyOf(node);
-        }
         if (slot < links.Count)
         {
             if (Nodes(script).FirstOrDefault(n => KeyOf(n) == links[slot]) is JsonObject next && next["selects"] is not null)
@@ -176,7 +164,7 @@ public static class ScriptEdits
         }
         else
         {
-            // Where a test isn't so, with something to go back to, it did that.
+            // Where a test has no way on it goes back to the choices over it, and so does the line, or else the script is done.
             if (new ScriptGraph(script) is var graph && graph.MenuOver(graph.CardOf(key)!) is null)
                 Put(node, "effect", End());
             links.Add(KeyOf(node));
@@ -201,7 +189,7 @@ public static class ScriptEdits
             var moved = Made(script, names, Step(script, key).Text, null, key);
             foreach (var field in there.Select(f => f.Key).Where(f => f != "index").ToList())
                 HandOn(there, moved, field);
-            if ((string?)moved["kind"] is "If" or "InTurn" && (string?)moved["text"] == "")
+            if ((string?)moved["kind"] == "If" && (string?)moved["text"] == "")
                 moved.Remove("text");
             there["kind"] = "Line";
             Put(there, "speaker", speaker);
@@ -223,30 +211,25 @@ public static class ScriptEdits
         void GoPast(string made, string to)
         {
             foreach (var from in back.Select(f => Find(script, f)))
-            {
                 Link(from, Links(from).Select(l => l == made ? to : l));
-                if (from["then"]?.ToString() == made)
-                    SetThen(from, to);
-            }
         }
     }
 
-    /// <summary>The nodes that lead back to a menu, a case or an in-turn node from what only it leads to. None for any other node.</summary>
+    /// <summary>The nodes that lead back to a menu or a case from what only it leads to. None for any other node.</summary>
     private static List<string> Returning(JsonObject script, string key)
     {
         var graph = new ScriptGraph(script);
-        if (graph[key]?.Kind is not (ScriptNodeKind.Menu or ScriptNodeKind.Case or ScriptNodeKind.InTurn))
+        if (graph[key]?.Kind is not (ScriptNodeKind.Menu or ScriptNodeKind.Case))
             return [];
         var card = graph.CardOf(key);
         return [.. graph.Into(key).Select(f => f.From).Distinct().Where(IsUnder)];
 
         bool IsUnder(string from)
         {
-            for (var at = graph.CardOf(from)!; at.Under is { } under; at = under)
+            for (var at = graph.CardOf(from)!.Under; at is not null; at = at.Under)
             {
-                // From what comes after those gone to in turn it's to begin them again.
-                if (under == card)
-                    return at.Slot != ScriptStep.After;
+                if (at == card)
+                    return true;
             }
             return false;
         }
@@ -268,13 +251,6 @@ public static class ScriptEdits
         return only;
     }
 
-    /// <summary>The node that goes to this one as one of its links in turn, and which of them it is, where that's the only way to it; else null.</summary>
-    public static (string InTurn, int Slot)? WayOf(JsonObject script, string key)
-    {
-        var from = Nodes(script).OfType<JsonObject>().Where(n => Links(n).Contains(key) || n["then"]?.ToString() == key).ToList();
-        return from is [var only] && (string?)only["kind"] == "InTurn" && Links(only).IndexOf(key) is >= 0 and var slot && only["then"]?.ToString() != key ? (KeyOf(only), slot) : null;
-    }
-
     /// <summary>Whether a node is offered as a choice, by a menu or by a case that has another for the same number, whatever else leads to it: so it has to say something, and be left as a line is.</summary>
     private static bool IsOffered(JsonObject script, string key)
     {
@@ -285,32 +261,21 @@ public static class ScriptEdits
             ? (range["min"]?.GetValue<int>() ?? 0, range["max"]?.GetValue<int>() ?? int.MaxValue) : null;
     }
 
-    /// <summary>Has the lines after one that go back to what's over it, a menu's choices or the next in turn, name what they go back to, as it's about to have choices of its own, which they'd go back to instead.</summary>
+    /// <summary>Has the lines after one that go back to the choices over it name the menu they go back to, as it's about to have choices of its own, which they'd go back to instead.</summary>
     private static void NameMenu(JsonObject script, string key)
     {
         var graph = new ScriptGraph(script);
         var (seen, next) = (new HashSet<string>(), new Stack<string>([key]));
         while (next.TryPop(out var at))
         {
-            if (!seen.Add(at) || graph[at] is not { Kind: ScriptNodeKind.Line or ScriptNodeKind.If or ScriptNodeKind.InTurn } step)
+            if (!seen.Add(at) || graph[at] is not { Kind: ScriptNodeKind.Line or ScriptNodeKind.If } step)
                 continue;
-            if (step.Kind == ScriptNodeKind.InTurn)
-            {
-                // Its links come back to it itself, and it's after them that it goes back to what's over it.
-                if (step.Then is { } then)
-                    next.Push(then);
-                else if (graph.MenuOver(graph.CardOf(at)!) is { } over)
-                    SetThen(step.Json, over.Key);
-                continue;
-            }
-            if (step is { Kind: ScriptNodeKind.If, Links: [var only] } && graph.MenuOver(graph.CardOf(at)!) is { } otherwise)
-                Link(step.Json, [only, otherwise.Key]);
-            if (step is { Kind: ScriptNodeKind.Line, Ends: false, Links.Count: 0 })
+            if (step is { Kind: ScriptNodeKind.Line, Ends: false, Links.Count: 0 } or { Kind: ScriptNodeKind.If, Links.Count: 1 })
             {
                 var menus = graph.MenusTo(at);
                 if (menus.Count > 1)
                     throw new ModEditException("What comes after it goes back to one line's choices or another's, by how the talk came there, so it can't have choices of its own. Pick where that goes first.");
-                Link(step.Json, menus);
+                Link(step.Json, [.. step.Links, .. menus]);
             }
             foreach (var to in step.Goes)
                 next.Push(to);
@@ -332,7 +297,7 @@ public static class ScriptEdits
 
     /// <summary>
     /// Adds a choice to a menu, or to a line, which that makes a menu, and returns its key. It ends as the choice before it does: going on to where that goes, ending the talk, or
-    /// going back to the menu. To a node that goes to its links in turn it adds another of those, which comes back to it. A line's first choice goes on to where the line did, back to the choices over it say, and what the line did is done before it (<see cref="AddEffect"/>).
+    /// going back to the menu. A line's first choice goes on to where the line did, back to the choices over it say, and what the line did is done before it (<see cref="AddEffect"/>).
     /// </summary>
     /// <param name="at">Where among the choices it goes, or null for last.</param>
     public static string AddChoice(JsonObject script, string key, ScriptNames names, string text = "", string? speaker = null, int? at = null)
@@ -340,14 +305,6 @@ public static class ScriptEdits
         var step = Step(script, key);
         if (step.Kind == ScriptNodeKind.If)
             throw new ModEditException("A test goes one way or the other by itself. Add the choice to a line.");
-        if (step.Kind == ScriptNodeKind.InTurn)
-        {
-            var way = Made(script, names, text, speaker, step.Links.ElementAtOrDefault((at ?? step.Links.Count) - 1) ?? key);
-            var ways = step.Links.ToList();
-            ways.Insert(at ?? ways.Count, KeyOf(way));
-            Link(step.Json, ways);
-            return KeyOf(way);
-        }
         if (step.Kind == ScriptNodeKind.Line && step.Text.Length == 0)
             throw new ModEditException("Choices go under something that's said. Write its text first.");
         if (step.Kind == ScriptNodeKind.Line)
@@ -390,36 +347,8 @@ public static class ScriptEdits
     }
 
     /// <summary>
-    /// Has the script go to several places in turn after a node (docs/systems/scripts.md#in-turn), by a node made for it with nothing in it yet, and returns that one's key: where the script went is where it
-    /// goes after them all. A line that neither says nor does anything, as a new script has, becomes it.
-    /// </summary>
-    public static string AddInTurn(JsonObject script, string key, ScriptNames names)
-    {
-        var step = Step(script, key);
-        if (step.Kind is ScriptNodeKind.Menu or ScriptNodeKind.Case)
-            throw new ModEditException("What comes after it goes by which is taken. Have what a choice leads to go to several in turn.");
-        var made = step is { Kind: ScriptNodeKind.Line, Text.Length: 0, Speaker: null, Setup.Count: 0, Selects: null, Does: null or "script.end" } && !IsOffered(script, key) ? step.Json
-            : Find(script, AddAfter(script, key, names));
-        // An end that's no more than an end is only for a talk that has to be told, and one that others run needn't be.
-        var ends = made["effect"] is JsonObject end && (made != step.Json || Links(made).Count > 0) ? end.DeepClone() : null;
-        var on = Links(made).FirstOrDefault();
-        foreach (var field in new[] { "effect", "links", "text", "speaker" })
-            made.Remove(field);
-        made["kind"] = "InTurn";
-        if (ends is not null)
-        {
-            var last = Made(script, names, "", null, KeyOf(made));
-            Put(last, "effect", ends);
-            on = KeyOf(last);
-        }
-        SetThen(made, on);
-        return KeyOf(made);
-    }
-
-    /// <summary>
     /// Adds a test before a node, which is where it goes when the test doesn't hold, with a line that says nothing yet for when it does. Returns the test's key and that line's. Before the first
-    /// line that's another talk, which ends by itself; further on it's an aside, which comes back to the node. Before one of those gone to in turn it's whether that one's gone to at all, so that's
-    /// where it goes when it holds, and otherwise it's on to the next.
+    /// line that's another talk, which ends by itself; further on it's an aside, which comes back to the node.
     /// </summary>
     public static (string Test, string Holds) AddTest(JsonObject script, string key, JsonObject condition, ScriptNames names, string? speaker = null)
     {
@@ -431,8 +360,6 @@ public static class ScriptEdits
         node["kind"] = "If";
         Put(node, "condition", condition);
         var otherwise = Links(node)[0];
-        if (WayOf(script, test) is not null)
-            return (test, key);
         var holds = Made(script, names, "", speaker, test);
         if (key == ScriptGraph.Start)
             Put(holds, "effect", End());
@@ -469,7 +396,7 @@ public static class ScriptEdits
 
     /// <summary>
     /// Has something done as a node is left, after what's done there already, and returns the key of the node that does it. A node does one thing, so another is done by one after it that
-    /// says nothing, what's done where there are choices by one before (<see cref="DoBefore"/>), and what's done where several are gone to in turn by one after them all. What ends the script is done last, and where the node went on to isn't gone to any more.
+    /// says nothing, and what's done where there are choices by one before (<see cref="DoBefore"/>). What ends the script is done last, and where the node went on to isn't gone to any more.
     /// </summary>
     public static string AddEffect(JsonObject script, string key, JsonObject op, ScriptNames names)
     {
@@ -477,8 +404,6 @@ public static class ScriptEdits
         var ends = Enders.Contains((string?)op["op"] ?? "");
         if (step.Kind == ScriptNodeKind.If)
             throw new ModEditException("A test does nothing itself. Have a line after it do it.");
-        if (step.Kind == ScriptNodeKind.InTurn)
-            return AddEffect(script, AddAfter(script, key, names), op, names);
         if (step.Kind != ScriptNodeKind.Line)
             return ends ? throw new ModEditException("The talk goes on from here, so it can't end here. Have what it goes on to do this.") : DoBefore(script, key, op, names);
         var (graph, last) = (new ScriptGraph(script), step);
@@ -508,6 +433,50 @@ public static class ScriptEdits
     }
 
     /// <summary>
+    /// Has a node run a script (docs/systems/scripts.md#calling-a-script), and returns the key of the node that does. One that runs some already runs it after those, and any other as something more that it does
+    /// (<see cref="AddEffect"/>).
+    /// </summary>
+    public static string AddCalled(JsonObject script, string key, RecordId called, ScriptNames names)
+    {
+        if (Step(script, key) is not { IsCall: true } step)
+            return AddEffect(script, key, new JsonObject { ["op"] = "script.call", ["scripts"] = new JsonArray(called.ToString()) }, names);
+        SetCalled(step, [.. step.Calls, called.ToString()]);
+        return key;
+    }
+
+    /// <summary>Moves one of the scripts that a node runs so many places down the list, or up it.</summary>
+    public static void MoveCalled(JsonObject script, string key, int at, int by)
+    {
+        var step = Calling(script, key, at);
+        var all = step.Calls.ToList();
+        if (at + by < 0 || at + by >= all.Count)
+            throw new ModEditException(by < 0 ? "It's the first already." : "It's the last already.");
+        var moved = all[at];
+        all.RemoveAt(at);
+        all.Insert(at + by, moved);
+        SetCalled(step, all);
+    }
+
+    /// <summary>Takes one of the scripts that a node runs off the list. The list stays, empty or not, as another mod may add to it.</summary>
+    public static void RemoveCalled(JsonObject script, string key, int at)
+    {
+        var step = Calling(script, key, at);
+        SetCalled(step, [.. step.Calls.Where((_, i) => i != at)]);
+    }
+
+    /// <summary>Has a node that runs scripts stop before the last of them once a condition holds, or with null, never.</summary>
+    public static void StopWhen(JsonObject script, string key, JsonObject? condition)
+    {
+        if (Step(script, key) is not { IsCall: true } step)
+            throw new ModEditException("It doesn't run a script, so there's nothing to stop.");
+        FormEdits.Set(step.Json, Node, FieldPath.Root.Field("effect").Field("stopWhen"), condition);
+    }
+
+    private static ScriptStep Calling(JsonObject script, string key, int at) => Step(script, key) is var step && at >= 0 && at < step.Calls.Count ? step : throw new ModEditException("It doesn't run that script any more.");
+
+    private static void SetCalled(ScriptStep step, IEnumerable<string> scripts) => step.Effect!["scripts"] = new JsonArray([.. scripts.Select(s => (JsonNode)s)]);
+
+    /// <summary>
     /// Starts a side track as a node is reached (docs/systems/scripts.md#tracks), at a line made for it that says and does nothing yet, and returns that one's key. With no name given it's the first of
     /// beside, beside2 and so on that the script hasn't.
     /// </summary>
@@ -532,28 +501,22 @@ public static class ScriptEdits
     /// Has one of a node's ways go to another node, or to none, so that a line goes back to the menu. A line that only ended the script no longer does. A line that nothing was written in yet, where it
     /// went before, goes with the way to it.
     /// </summary>
-    /// <param name="slot">Which of its links, or past the last for one more, or <see cref="ScriptStep.After"/>.</param>
-    public static void Go(JsonObject script, string key, int slot, string? to)
+    /// <param name="slot">Which of its links, or past the last for one more.</param>
+    /// <param name="isCalled">Whether another script runs this one, so that a test may go nowhere where it isn't so: the script is then done.</param>
+    public static void Go(JsonObject script, string key, int slot, string? to, bool isCalled = false)
     {
-        var was = slot == ScriptStep.After ? Step(script, key).Then : Step(script, key).Links.ElementAtOrDefault(slot);
-        Relink(script, key, slot, to);
+        var was = Step(script, key).Links.ElementAtOrDefault(slot);
+        Relink(script, key, slot, to, isCalled);
         if (was is not null && was != ScriptGraph.Start && was != key && new ScriptGraph(script) is var graph && graph.Into(was).Count == 0
             && graph[was] is { Kind: ScriptNodeKind.Line, Text.Length: 0, Setup.Count: 0, Does: null or "script.end" })
             Take(script, [was]);
     }
 
-    private static void Relink(JsonObject script, string key, int slot, string? to)
+    private static void Relink(JsonObject script, string key, int slot, string? to, bool isCalled)
     {
         var step = Step(script, key);
         var links = step.Links.ToList();
         var chosen = to is null ? null : Find(script, to);
-        if (slot == ScriptStep.After)
-        {
-            if (to == key)
-                throw new ModEditException("It would begin again for ever. Have it go on to something.");
-            SetThen(step.Json, to);
-            return;
-        }
         if (step.Kind == ScriptNodeKind.Line)
         {
             if (step.Ends && step.Does != "script.end")
@@ -565,14 +528,14 @@ public static class ScriptEdits
         }
         if (to is null)
         {
-            if (step.Kind == ScriptNodeKind.If && (slot == 0 || new ScriptGraph(script) is var graph && graph.MenuOver(graph.CardOf(key)!) is null))
+            if (step.Kind == ScriptNodeKind.If && (slot == 0 || !isCalled && new ScriptGraph(script) is var graph && graph.MenuOver(graph.CardOf(key)!) is null))
                 throw new ModEditException("A test goes somewhere either way. Pick where instead, or take it out.");
             if (slot < links.Count)
                 links.RemoveAt(slot);
         }
         else if (step.Kind != ScriptNodeKind.If && links.Contains(to))
         {
-            throw new ModEditException(step.Kind == ScriptNodeKind.InTurn ? "It goes there already." : "It's one of its choices already.");
+            throw new ModEditException("It's one of its choices already.");
         }
         else if (step.Kind == ScriptNodeKind.Menu && new ScriptStep(to, chosen!) is not { Kind: ScriptNodeKind.Line, Text.Length: > 0 })
         {
@@ -596,7 +559,7 @@ public static class ScriptEdits
 
     /// <summary>
     /// What <see cref="Remove"/> would take out: the node alone, or with what only it leads to. A line goes alone, as what led to it then leads on, but for a side track that it starts. A choice goes with its answer, a test with
-    /// what it goes to when it holds, a menu with its choices, and one that goes to its links in turn with them.
+    /// what it goes to when it holds, and a menu with its choices.
     /// </summary>
     public static IReadOnlyList<ScriptStep> Going(ScriptGraph graph, string key)
     {
@@ -640,11 +603,9 @@ public static class ScriptEdits
         {
             ScriptNodeKind.Line => step.Goes.FirstOrDefault(),
             ScriptNodeKind.If => step.Links.ElementAtOrDefault(1),
-            ScriptNodeKind.InTurn => step.Then,
             _ => card.Hung.FirstOrDefault(h => h.Hang == ScriptHang.Below)?.Head.Key,
         };
-        // What's gone to in turn may name what it goes back to, which isn't what's gone to in its place.
-        if (next is null || gone.Contains(next) || graph[next] is null || WayOf(script, key)?.InTurn == next)
+        if (next is null || gone.Contains(next) || graph[next] is null)
             return RemoveLast(script, graph, step, gone);
 
         if (key == ScriptGraph.Start)
@@ -685,13 +646,7 @@ public static class ScriptEdits
     private static string? RemoveLast(JsonObject script, ScriptGraph graph, ScriptStep step, HashSet<string> gone)
     {
         var from = graph.Into(step.Key).Select(f => graph[f.From]!).Where(f => !gone.Contains(f.Key)).Distinct().ToList();
-        // What was gone to in turn by itself isn't any more, and that's all.
-        if (from.Count > 0 && from.All(f => f.Kind == ScriptNodeKind.InTurn))
-        {
-            Take(script, gone);
-            return from[0].Key;
-        }
-        var end = step.Ends ? step.Effect : step.Kind is not (ScriptNodeKind.Line or ScriptNodeKind.InTurn) && gone.Any(g => graph[g]!.Ends) ? End() : null;
+        var end = step.Ends ? step.Effect : step.Kind != ScriptNodeKind.Line && gone.Any(g => graph[g]!.Ends) ? End() : null;
         var stays = step.Key == ScriptGraph.Start || from.Any(f => f.Kind == ScriptNodeKind.If) || end is not null && from.Any(f => f is not { Kind: ScriptNodeKind.Line, Effect: null });
         if (!stays)
         {
@@ -707,7 +662,7 @@ public static class ScriptEdits
         Take(script, [.. gone.Where(g => g != step.Key)]);
         step.Json["kind"] = "Line";
         step.Json["text"] = "";
-        foreach (var field in new[] { "speaker", "setup", "condition", step.Ends ? "" : "effect", step.Kind == ScriptNodeKind.Line ? "" : "links", "then" })
+        foreach (var field in new[] { "speaker", "setup", "condition", step.Ends ? "" : "effect", step.Kind == ScriptNodeKind.Line ? "" : "links" })
             step.Json.Remove(field);
         if (end is not null && !step.Ends)
             Put(step.Json, "effect", end);
@@ -726,13 +681,13 @@ public static class ScriptEdits
 
     // ---- Moving and copying ------------------------------------------------------------------------------------------------
 
-    /// <summary>Moves a choice among its menu's, or one of those gone to in turn among them, or a line among those it's read with, one place up or down. Returns the key it has then, or null where there's no place that way.</summary>
+    /// <summary>Moves a choice among its menu's, or a line among those it's read with, one place up or down. Returns the key it has then, or null where there's no place that way.</summary>
     public static string? Move(JsonObject script, string key, int by, ScriptNames names)
     {
         var graph = new ScriptGraph(script);
         var card = graph.CardOf(key) ?? throw new ModEditException("It isn't there any more.");
         var place = card.Steps.ToList().FindIndex(s => s.Key == key);
-        if (place == 0 && (ChoiceOf(script, key) ?? WayOf(script, key)) is var (menu, slot))
+        if (place == 0 && ChoiceOf(script, key) is var (menu, slot))
         {
             var links = graph[menu]!.Links.ToList();
             if (slot + by < 0 || slot + by >= links.Count)
@@ -815,9 +770,9 @@ public static class ScriptEdits
         return others.Count == 1 ? others[0] : others.Contains(player!) || others.Count == 0 && player != said[0] ? player : said[0];
     }
 
-    /// <summary>Who's likeliest to say a choice: whoever says the menu's others, else the player. One of those gone to in turn is someone's of its own, so no one's until it's said whose.</summary>
+    /// <summary>Who's likeliest to say a choice: whoever says the menu's others, else the player.</summary>
     public static string? ChoiceSpeaker(ScriptGraph graph, string key, string? player) =>
-        graph[key] is { Kind: ScriptNodeKind.InTurn } ? null : graph[key] is { Kind: not ScriptNodeKind.Line } menu ? menu.Links.Select(l => graph[l]?.Speaker).LastOrDefault(s => s is not null) ?? player : player;
+        graph[key] is { Kind: not ScriptNodeKind.Line } menu ? menu.Links.Select(l => graph[l]?.Speaker).LastOrDefault(s => s is not null) ?? player : player;
 }
 
 /// <summary>The keys that new nodes of a script are given: the next number in the mod's own, and in another's a name in the mod's namespace, made from what's said.</summary>

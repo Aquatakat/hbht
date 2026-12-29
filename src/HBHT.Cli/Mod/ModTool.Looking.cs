@@ -283,7 +283,7 @@ internal sealed partial class ModTool
     private void Elements(RecordForm form, FormField list, string? find, int most)
     {
         var words = find?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
-        var said = form.In(list).Select(e => $"  [{e.Path.Name}] {Words.Of(e.Value, e.Type!)}{(e.Value is JsonObject o && o["links"] is JsonArray { Count: > 0 } links ? $" → {string.Join(", ", links.Select(l => l!.ToString()))}" : "")}{(e.Value is JsonObject by && by["then"] is { } then ? $", then {then}" : "")}")
+        var said = form.In(list).Select(e => $"  [{e.Path.Name}] {Words.Of(e.Value, e.Type!)}{(e.Value is JsonObject o && o["links"] is JsonArray { Count: > 0 } links ? $" → {string.Join(", ", links.Select(l => l!.ToString()))}" : "")}")
             .Where(l => words.All(w => l.Contains(w, StringComparison.OrdinalIgnoreCase))).ToList();
         foreach (var line in said.Take(most))
             _out.WriteLine(line);

@@ -437,7 +437,7 @@ public sealed class ScriptWays
             var at = script.NodeAt(node)!;
             IEnumerable<ScriptRange> ranges = at.Kind == ScriptNodeKind.Case
                 ? (at.Links ?? []).Select(l => script.NodeAt(l)?.Selects).OfType<ScriptRange>()
-                : [new ScriptRange(1, 1)];
+                : [check.Between ?? new ScriptRange(1, 1)];
             return Answer(check, Breaks(ranges));
         }
 
@@ -630,12 +630,9 @@ public sealed class ScriptWays
                 if (frame != runner.Frames[0])
                     h.Add(frame.Script.Id.GetHashCode());
                 if (frame.Calling is { } calling)
-                    h.Add(calling + 200_000);
-                // How far each in-turn node has got.
-                foreach (var (node, gone) in frame.Back.Where(b => frame.Script.NodeAt(b.Node)?.Kind == ScriptNodeKind.InTurn))
                 {
-                    h.Add(node + 300_000);
-                    h.Add(gone);
+                    h.Add(calling + 200_000);
+                    h.Add(frame.Ran);
                 }
                 if (script!.Mode is ScriptMode.Backdrop or ScriptMode.Help)
                     continue;

@@ -192,12 +192,11 @@ public partial class ScriptPlayer : VBoxContainer
         _told = 0;
         // By itself a side track's line ends where the track would, as one that's run by another script does.
         _runner = _game.Game.RunScript(_script, new Host(cue => Log(Told(cue))), from is not null && IsBeside?.Invoke(from) == true ? _start with { IsCalled = true } : _start, _world);
-        Act(from is not null && _places.TryGetValue(from, out var node)
-            ? () => _runner.StartAt(node, back: (Over?.Invoke(from) ?? []).Where(o => _places.ContainsKey(o.Key)).Select(o => (_places[o.Key], o.Gone))) : _runner.Start);
+        Act(from is not null && _places.TryGetValue(from, out var node) ? () => _runner.StartAt(node, lastMenu: Over?.Invoke(from) is { } menu && _places.TryGetValue(menu, out var at) ? at : null) : _runner.Start);
     }
 
-    /// <summary>What a line is in the middle of, the nearest last, for one that's played from there: the menus over it, and what's gone to in turn, with how many have been (<see cref="ScriptGraph.Over"/>).</summary>
-    public Func<string, IReadOnlyList<(string Key, int Gone)>>? Over { get; set; }
+    /// <summary>The menu that a line with no link goes back to, for one that's played from after it.</summary>
+    public Func<string, string?>? Over { get; set; }
 
     /// <summary>Whether a line is a side track's.</summary>
     public Func<string, bool>? IsBeside { get; set; }
@@ -316,16 +315,8 @@ public partial class ScriptPlayer : VBoxContainer
         var scripts = _script is null ? [] : new List<ScriptRecord> { _script };
         for (var i = 0; i < scripts.Count; i++)
         {
-            foreach (var effect in scripts[i].Nodes.Select(n => n.Effect))
-            {
-                RecordId?[] runs = effect switch
-                {
-                    ScriptOp.ScriptCall call => [call.Script],
-                    _ => [],
-                };
-                runs = [.. runs, .. scripts[i].Nodes.SelectMany(n => n.Setup ?? []).OfType<ScriptOp.TrackStart>().Select(s => s.Script)];
-                scripts.AddRange(runs.OfType<RecordId>().Distinct().Where(r => !scripts.Exists(s => s.Id == r)).Select(r => _catalog.Plugins.TryGet<ScriptRecord>(r)).OfType<ScriptRecord>());
-            }
+            var runs = scripts[i].Nodes.SelectMany(n => n.Ops).SelectMany(op => op switch { ScriptOp.ScriptCall call => call.Scripts, ScriptOp.TrackStart { Script: { } beside } => [beside], _ => [] }).ToList();
+            scripts.AddRange(runs.Distinct().Where(r => !scripts.Exists(s => s.Id == r)).Select(r => _catalog.Plugins.TryGet<ScriptRecord>(r)).OfType<ScriptRecord>());
         }
         return [.. scripts.SelectMany(s => s.Nodes)];
     }

@@ -471,11 +471,11 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         var goes = Does([.. party, "--choose", "2,1"]);
         Assert.Contains("[1] Ivo: Then I'm with you.", goes, StringComparison.Ordinal);
         Assert.Contains("left the party", goes, StringComparison.Ordinal);
-        Assert.Contains("[camp:script/make_room tam:bye] Tam: Until next time, then.", Does("talk", "camp:script/ivo_joins", "-m", "tam", "--join", "aidyn:entity/0x0243,tam:entity/tam,aidyn:entity/0x024C", "--choose", "1"), StringComparison.Ordinal);
+        Assert.Contains("[tam:script/ask_tam 3] Tam: Until next time, then.", Does("talk", "camp:script/ivo_joins", "-m", "tam", "--join", "aidyn:entity/0x0243,tam:entity/tam,aidyn:entity/0x024C", "--choose", "1"), StringComparison.Ordinal);
         Assert.Contains("[0] Ivo: I'd come along, Alaron, if you've room.\n[1] Ivo: Then I'm with you.", Does("talk", "camp:script/ivo_joins", "-m", "tam", "--join", "tam:entity/tam"), StringComparison.Ordinal);
         // By itself, it's about whom a scene runs it about, or whom it's said to be, and is done after the last.
-        Assert.Contains("room for Ivo?", Does("talk", "camp:script/make_room", "-m", "tam", "--join", "tam:entity/tam"), StringComparison.Ordinal);
-        Assert.Contains("room for Brenna?", Does("talk", "camp:script/make_room", "-m", "tam", "--join", "tam:entity/tam", "--about", "aidyn:entity/0x0243"), StringComparison.Ordinal);
+        Assert.Contains("room for Ivo?", Does("talk", "tam:script/ask_tam", "-m", "tam", "--join", "tam:entity/tam"), StringComparison.Ordinal);
+        Assert.Contains("room for Brenna?", Does("talk", "tam:script/ask_tam", "-m", "tam", "--join", "tam:entity/tam", "--about", "aidyn:entity/0x0243"), StringComparison.Ordinal);
     }
 
     /// <summary>docs/modding.md's cut-scene with side tracks, as text. <see cref="CutSceneTrackTests"/> plays it on its stage.</summary>

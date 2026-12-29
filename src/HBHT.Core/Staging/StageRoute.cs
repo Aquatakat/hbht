@@ -7,8 +7,8 @@ namespace HBHT.Core.Staging;
 /// <summary>Something settled on the way to a line of a cut-scene, by the node where it is.</summary>
 public abstract record StageStep(RecordId Script, int Node)
 {
-    /// <summary>What a node's condition comes to.</summary>
-    public sealed record Answer(RecordId Script, int Node, ScriptOp Asks, int Value) : StageStep(Script, Node);
+    /// <summary>What a node's condition comes to, or what stops a call, with how many of its scripts have been run by then (<see cref="ScriptAsked.Ran"/>).</summary>
+    public sealed record Answer(RecordId Script, int Node, ScriptOp Asks, int Value, int? Ran = null) : StageStep(Script, Node);
 
     /// <summary>The choice that's taken, by its node.</summary>
     public sealed record Choice(RecordId Script, int Node, int Taken) : StageStep(Script, Node);
@@ -35,8 +35,8 @@ public sealed record StageRoute(IReadOnlyList<StageStep> Main, IReadOnlyList<Sta
 /// Finds the way to a line that supposes the least: over the nodes as they lead to one another, through the scripts that are run on the way, with what the game says to each condition for nothing and
 /// anything else for much. What's found is a plan. <see cref="StageRun"/> leads the real script along it.
 /// </summary>
-/// <param name="says">What the game says to a node's condition, with whoever it means by a place, or null for one about no one.</param>
-internal sealed class StageRoutes(GameState game, StageStart start, Func<RecordId, int, ScriptOp?, int> says)
+/// <param name="says">What the game says to a node's condition, or what stops a call after so many of its scripts, with whoever it means by a place, or null for one about no one.</param>
+internal sealed class StageRoutes(GameState game, StageStart start, Func<RecordId, int, int?, ScriptOp?, int> says)
 {
     // A supposition is worth any length of talk. A choice that was taken before, on the way that's shown now, is taken again unless it leads elsewhere.
     private const double Supposing = 10_000, Choosing = 2, ChoosingAgain = 0.1;
@@ -62,37 +62,10 @@ internal sealed class StageRoutes(GameState game, StageStart start, Func<RecordI
         public ScriptCast Cast => cast;
     }
 
-    private readonly record struct At(Frame Frame, int Node, Middle? In, bool HasLeft);
-
-    /// <summary>
-    /// What a script is in the middle of, as <see cref="ScriptFrame.Back"/> has it: a menu or a case that was shown, or an in-turn node that isn't through, and what's under it. A menu is kept only
-    /// where it can be gone back to, on top or under an in-turn node, as otherwise each way through a talk's menus would be a place of its own.
-    /// </summary>
-    private sealed record Middle(int Node, int Gone, bool IsInTurn, Middle? Under)
-    {
-        /// <summary>A node is come to, or come back to, which leaves whatever was begun since it was last.</summary>
-        public static Middle ComeTo(Middle? now, int node, bool isInTurn)
-        {
-            for (var at = now; at is not null; at = at.Under)
-            {
-                if (at.Node == node)
-                    return at;
-            }
-            return new Middle(node, 0, isInTurn, now is { IsInTurn: false } && !isInTurn ? now.Under : now);
-        }
-
-        /// <summary>A node is reached, which an in-turn node may go on to after its last, and is through then.</summary>
-        public static Middle? Pass(Middle? now, ScriptRecord script, int node)
-        {
-            var left = now;
-            for (var at = now; at is not null; at = at.Under)
-            {
-                if (at.IsInTurn && at.Node != node && script.NodeAt(at.Node)?.Then == node)
-                    left = at.Under;
-            }
-            return left;
-        }
-    }
+    /// <param name="Menu">The menu or case that a line with no link goes back to.</param>
+    /// <param name="Ran">How many of the scripts that the node runs have been.</param>
+    /// <param name="HasLeft">Whether it's through with them.</param>
+    private readonly record struct At(Frame Frame, int Node, int? Menu, int Ran, bool HasLeft);
 
     /// <summary>The way there, or null where nothing leads there.</summary>
     public StageRoute? Find(RecordId script, int node) => Script(start.Script) is { } root && Find(root, script, node, 0) is var (main, beside, _) ? new StageRoute(main, beside) : null;
@@ -128,8 +101,11 @@ internal sealed class StageRoutes(GameState game, StageStart start, Func<RecordI
                 {
                     if (op is ScriptOp.TrackStart track)
                         all.Add((scripts[i], node.Index, track));
-                    if (op switch { ScriptOp.TrackStart t => t.Script, ScriptOp.ScriptCall c => c.Script, _ => null } is { } other && !scripts.Exists(s => s.Id == other) && Script(other) is { } more)
-                        scripts.Add(more);
+                    foreach (var other in StageStart.Runs(op))
+                    {
+                        if (!scripts.Exists(s => s.Id == other) && Script(other) is { } more)
+                            scripts.Add(more);
+                    }
                 }
             }
         }
@@ -142,7 +118,7 @@ internal sealed class StageRoutes(GameState game, StageStart start, Func<RecordI
     private (IReadOnlyList<StageStep> Steps, double Cost)? Way(Frame root, int from, RecordId script, int node)
     {
         var frames = new Dictionary<(At, RecordId), Frame>();
-        var first = new At(root, from, null, false);
+        var first = new At(root, from, null, 0, false);
         var came = new Dictionary<At, (At? From, StageStep[] Steps)> { [first] = (null, []) };
         var costs = new Dictionary<At, double> { [first] = 0 };
         var ahead = new PriorityQueue<At, (double, int)>([(first, (0, 0))]);
@@ -153,9 +129,8 @@ internal sealed class StageRoutes(GameState game, StageStart start, Func<RecordI
                 continue;
             if (!at.HasLeft && at.Node == node && at.Frame.Script.Id == script)
                 return (Steps(at), costs[at]);
-            foreach (var (next, cost, steps) in Next(at))
+            foreach (var (to, cost, steps) in Next(at))
             {
-                var to = next.HasLeft ? next : next with { In = Middle.Pass(next.In, next.Frame.Script, next.Node) };
                 var total = costs[at] + cost + 1;
                 if (to.Frame.Script.NodeAt(to.Node) is null || costs.TryGetValue(to, out var had) && had <= total)
                     continue;
@@ -191,20 +166,13 @@ internal sealed class StageRoutes(GameState game, StageStart start, Func<RecordI
                             yield return (way, holds == 1 == (i == 0) ? 0 : Supposing, record.Condition is { } asks ? [new StageStep.Answer(frame.Script.Id, at.Node, asks, holds == 1 == (i == 0) ? holds : i == 0 ? 1 : 0)] : []);
                     }
                     yield break;
-                case ScriptNodeKind.InTurn:
-                    var turn = Middle.ComeTo(at.In, at.Node, true);
-                    if (turn.Gone < links.Count)
-                        yield return (at with { Node = links[turn.Gone], In = turn with { Gone = turn.Gone + 1 } }, 0, []);
-                    else if (After(at with { In = turn.Under }, record.Then) is { } on)
-                        yield return (on, 0, []);
-                    yield break;
                 case ScriptNodeKind.Menu:
                     if (record.Effect is ScriptOp.ScriptEnd)
                         yield break;
                     for (var i = 0; i < links.Count; i++)
                     {
                         if (frame.Script.NodeAt(links[i]) is { } choice && (choice.Speaker is not { } who || frame.Cast.At(who) is not null) && !frame.Cast.NamesNoOne(choice.Text))
-                            yield return (at with { Node = links[i], In = Middle.ComeTo(at.In, at.Node, false) }, Chosen(frame, at.Node, links[i], i), [new StageStep.Choice(frame.Script.Id, at.Node, links[i])]);
+                            yield return (at with { Node = links[i], Menu = at.Node }, Chosen(frame, at.Node, links[i], i), [new StageStep.Choice(frame.Script.Id, at.Node, links[i])]);
                     }
                     yield break;
                 case ScriptNodeKind.Case:
@@ -216,7 +184,7 @@ internal sealed class StageRoutes(GameState game, StageStart start, Func<RecordI
                         var to = range.Holds(value) ? value : range.Min;
                         var several = links.Count(l => frame.Script.NodeAt(l)?.Selects?.Holds(to) == true) > 1;
                         var answer = new StageStep.Answer(frame.Script.Id, at.Node, asks, to);
-                        yield return (at with { Node = links[i], In = Middle.ComeTo(at.In, at.Node, false) }, (to == value ? 0 : Supposing) + (several ? Chosen(frame, at.Node, links[i], i) : 0), several ? [answer, new StageStep.Choice(frame.Script.Id, at.Node, links[i])] : [answer]);
+                        yield return (at with { Node = links[i], Menu = at.Node }, (to == value ? 0 : Supposing) + (several ? Chosen(frame, at.Node, links[i], i) : 0), several ? [answer, new StageStep.Choice(frame.Script.Id, at.Node, links[i])] : [answer]);
                     }
                     yield break;
             }
@@ -229,8 +197,18 @@ internal sealed class StageRoutes(GameState game, StageStart start, Func<RecordI
                         yield break;
                     case ScriptOp.ScriptEnd or ScriptOp.ShopOpen or ScriptOp.BattleStart or ScriptOp.TrainingOpen or ScriptOp.PartyCampHeal:
                         yield break;
-                    case ScriptOp.ScriptCall call when Into(at, call.Script, call.About ?? frame.Cast.Subject) is { } into:
-                        yield return (into, 0, []);
+                    case ScriptOp.ScriptCall call when at.Ran < call.Scripts.Count:
+                        var (into, on) = (Into(at, call.Scripts[at.Ran], call.About ?? frame.Cast.Subject) ?? at with { HasLeft = true }, at with { HasLeft = true });
+                        if (call.StopWhen is not ScriptOp.Check stop)
+                        {
+                            yield return (into, 0, []);
+                            yield break;
+                        }
+                        var stops = says(frame.Script.Id, at.Node, at.Ran, stop.With(frame.Cast.Places));
+                        var isOver = stop.Holds(stops);
+                        if ((isOver ? Otherwise(stop) : stops) is { } goes)
+                            yield return (into, isOver ? Supposing : 0, [new StageStep.Answer(frame.Script.Id, at.Node, stop, goes, at.Ran)]);
+                        yield return (on, isOver ? 0 : Supposing, [new StageStep.Answer(frame.Script.Id, at.Node, stop, isOver ? stops : stop.Between?.Min ?? 1, at.Ran)]);
                         yield break;
                 }
             }
@@ -238,11 +216,14 @@ internal sealed class StageRoutes(GameState game, StageStart start, Func<RecordI
                 yield return (after, 0, []);
         }
 
-        // On to a node, or with none, back to what it's in the middle of, or else to the caller. Null where it's done.
-        At? After(At at, int? to) => (to ?? at.In?.Node) is { } next ? at with { Node = next, HasLeft = false } : at.Frame.By is not null ? Back(at).Item1 : null;
+        // On to a node, or with none, back to the last choices, or else to the caller. Null where it's done.
+        At? After(At at, int? to) => (to ?? at.Menu) is { } next ? at with { Node = next, Ran = 0, HasLeft = false } : at.Frame.By is not null ? Back(at).Item1 : null;
 
-        // The caller goes on from its call.
-        (At, double, StageStep[]) Back(At at) => (at.Frame.By!.Value with { HasLeft = true }, 0, []);
+        // The caller is through with one more of those it runs.
+        (At, double, StageStep[]) Back(At at) => (at.Frame.By!.Value with { Ran = at.Frame.By.Value.Ran + 1 }, 0, []);
+
+        // A value that a check doesn't hold at, or null where it holds at any.
+        static int? Otherwise(ScriptOp.Check check) => check.Between is not { } range ? 0 : range.Min > 0 ? range.Min - 1 : range.Max + 1;
 
         At? Into(At at, RecordId id, RecordId? about)
         {
@@ -255,11 +236,11 @@ internal sealed class StageRoutes(GameState game, StageStart start, Func<RecordI
                 return null;
             if (!frames.TryGetValue((at, id), out var frame))
                 frames[(at, id)] = frame = new Frame(at, called, at.Frame.Cast.About(about));
-            return new At(frame, 0, null, false);
+            return new At(frame, 0, null, 0, false);
         }
     }
 
     private double Chosen(Frame frame, int menu, int choice, int slot) => _taken.TryGetValue((frame.Script.Id, menu), out var taken) && taken == choice ? ChoosingAgain : Choosing + slot * 0.25;
 
-    private int Says(Frame frame, ScriptNode node) => node.Condition is { } asks ? says(frame.Script.Id, node.Index, asks.With(frame.Cast.Places)) : 0;
+    private int Says(Frame frame, ScriptNode node) => node.Condition is { } asks ? says(frame.Script.Id, node.Index, null, asks.With(frame.Cast.Places)) : 0;
 }

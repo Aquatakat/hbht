@@ -377,7 +377,7 @@ public partial class StagePane : Control
         _says.Visible = text.Length > 0;
         _says.AddThemeColorOverride("font_color", colour);
 
-        string? Supposed(ScriptNode node, int value) => Asks(StageDirector.KeyOf(node)) is not { } asks ? null : node.Kind == ScriptNodeKind.Case ? $"{asks} comes to {value}" : value == 1 ? asks : $"it isn't so that {asks}";
+        string? Supposed(ScriptNode node, int value) => Asks(StageDirector.KeyOf(node)) is not { } asks ? null : node.Effect is ScriptOp.ScriptCall { StopWhen: ScriptOp.Check stop } ? stop.Holds(value) ? asks : $"it isn't so that {asks}" : node.Kind == ScriptNodeKind.Case ? $"{asks} comes to {value}" : value == 1 ? asks : $"it isn't so that {asks}";
     }
 
     // ---- The two views ---------------------------------------------------------------------------------------------------------------

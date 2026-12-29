@@ -59,9 +59,8 @@ public sealed record LuaCaller(RecordId Record, FieldPath Op, JsonObject Json, O
         {
             switch (at, of.Kind)
             {
-                case (JsonObject o, FieldKind.Object) when of.Type == typeof(ScriptOp) || of.Type.IsSubclassOf(typeof(ScriptOp)):
-                    if (o["op"]?.ToString() == "lua")
-                        yield return new LuaCaller(record, path, o, of.Place, record.Type == RecordTypes.Trigger ? on : null, node);
+                case (JsonObject o, FieldKind.Object) when (of.Type == typeof(ScriptOp) || of.Type.IsSubclassOf(typeof(ScriptOp))) && o["op"]?.ToString() == "lua":
+                    yield return new LuaCaller(record, path, o, of.Place, record.Type == RecordTypes.Trigger ? on : null, node);
                     break;
                 case (JsonObject o, FieldKind.Object):
                     foreach (var (field, inner) in o)

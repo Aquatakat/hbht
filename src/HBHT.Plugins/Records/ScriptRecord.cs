@@ -99,9 +99,9 @@ public enum ScriptMode
 /// <summary>What a node does once reached.</summary>
 public enum ScriptNodeKind
 {
-    /// <summary>Shows its text, then goes to its one link. With no link, it goes back to the last menu, case or in-turn node.</summary>
+    /// <summary>Shows its text, then goes to its one link. With no link, it goes back to the last menu or case.</summary>
     Line,
-    /// <summary>Evaluates its condition: exactly 1 goes to the first link, anything else to the second. Where it has no such link, it goes back as a line with none does.</summary>
+    /// <summary>Evaluates its condition: exactly 1 goes to the first link, anything else to the second. With no such link, it does as a line with none.</summary>
     If,
     /// <summary>
     /// Shows its text and evaluates its condition, then considers the links whose
@@ -110,11 +110,6 @@ public enum ScriptNodeKind
     Case,
     /// <summary>Shows its text and offers its links as choices. Choices already taken are hidden, except in backdrops and the help menu.</summary>
     Menu,
-    /// <summary>
-    /// Goes to each of its links in turn: a line with no link comes back to it, as to a menu, and it goes to the next, and after the last to
-    /// <see cref="ScriptNode.Then"/>. It says nothing itself. Mods can each add to what's gone to, with an <c>$append</c> on its links.
-    /// </summary>
-    InTurn,
 }
 
 /// <summary>A node of a script.</summary>
@@ -137,10 +132,6 @@ public enum ScriptNodeKind
 /// <param name="Effect">Run as a line is left, or at once for menus and cases.</param>
 /// <param name="Links">The nodes' keys, numbers or names, in order: read, their positions. What they mean depends on the <see cref="Kind"/>.</param>
 /// <param name="Selects">When a Case links to this node: the values that select it. A node without one is never selected.</param>
-/// <param name="Then">
-/// Where an <see cref="ScriptNodeKind.InTurn"/> goes on to after the last of its links: a node's key. Left out, it's done as a line with no link is. A way
-/// that goes there itself passes over the links after it.
-/// </param>
 public sealed record ScriptNode(
     [property: KeyOf("nodes"), JsonPropertyOrder(-1)] int Index,
     [property: JsonPropertyOrder(-1)] ScriptNodeKind Kind,
@@ -150,16 +141,11 @@ public sealed record ScriptNode(
     [property: OpPlace(OpUse.Condition)] ScriptOp? Condition = null,
     [property: OpPlace(OpUse.Effect)] ScriptOp? Effect = null,
     [property: KeyOf("nodes")] IReadOnlyList<int>? Links = null,
-    ScriptRange? Selects = null,
-    [property: KeyOf("nodes")] int? Then = null)
+    ScriptRange? Selects = null)
 {
-    /// <summary>Every node it can go on to: its links, and for an <see cref="ScriptNodeKind.InTurn"/> where it goes after them.</summary>
+    /// <summary>Its ops: the setup's in order, then the condition, then the effect, and after a call what stops it.</summary>
     [JsonIgnore]
-    public IEnumerable<int> Goes => Then is { } then ? (Links ?? []).Append(then) : Links ?? [];
-
-    /// <summary>Its ops: the setup's in order, then the condition, then the effect.</summary>
-    [JsonIgnore]
-    public IEnumerable<ScriptOp> Ops => (Setup ?? []).Concat(Condition is { } c ? [c] : []).Concat(Effect is { } e ? [e] : []);
+    public IEnumerable<ScriptOp> Ops => (Setup ?? []).Concat(Condition is { } c ? [c] : []).Concat(Effect is { } e ? [e] : []).Concat(Effect is ScriptOp.ScriptCall { StopWhen: { } stop } ? [stop] : []);
 }
 
 /// <summary>A range of values a Case, or a trigger's condition, matches.</summary>
