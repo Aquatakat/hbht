@@ -41,7 +41,7 @@ public sealed class PoseTests : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
-    private static NpcPose Pose(int request, bool repeats = false) => new(RecordId.Decimal(RecordTypes.Request, request)) { Repeats = repeats };
+    private static NpcPose Pose(int request, bool repeats = false, bool solid = false) => new(RecordId.Decimal(RecordTypes.Request, request)) { Repeats = repeats, Solid = solid };
 
     /// <summary>Someone at (5, 5) whose home node is well away from them, and who'd hunt.</summary>
     private static NpcObject Npc(NpcPose? pose, PartyFlags flags = PartyFlags.Walks, int index = 1) =>
@@ -93,7 +93,7 @@ public sealed class PoseTests : IDisposable
     [Fact]
     public void ThePlayerWalksOverABodyAndRoundWhoeverStands()
     {
-        foreach (var (pose, stops) in new[] { (Pose(Body.Dying), false), (Pose(Body.Talk, true), true), (Pose(Body.Dying, true), true) })
+        foreach (var (pose, stops) in new[] { (Pose(Body.Dying), false), (Pose(Body.Dying, solid: true), true), (Pose(Body.Talk, true), true), (Pose(Body.Dying, true), true) })
         {
             var (wanderers, world) = Load(Npc(pose));
             var one = Assert.Single(wanderers.All);
@@ -116,6 +116,26 @@ public sealed class PoseTests : IDisposable
         var at = wanderers.All[0].Body.Sphere.Position;
         var player = new CollisionSphere { Radius = 0.5f, Position = at };
         Assert.Same(wanderers.All[1], wanderers.Step(world, player, at, wanderers.All[0].Map.Key, at, _ => new Asked()).Nearest);
+    }
+
+    [Fact]
+    public void ASolidBodyWithNothingToSayIsInTheWayAndStillNotTheNearest()
+    {
+        var (wanderers, world) = Load(Npc(Pose(Body.Dying, solid: true), PartyFlags.Silent), Npc(Pose(Body.Talk, true), index: 2) with { Position = There + new Vector3(1.4f, 0, 0) });
+        var at = wanderers.All[0].Body.Sphere.Position;
+        var player = new CollisionSphere { Radius = 0.5f, Position = at - new Vector3(0.6f, 0, 0) };
+        Assert.Same(wanderers.All[1], wanderers.Step(world, player, player.Position, wanderers.All[0].Map.Key, at, _ => new Asked()).Nearest);
+        Assert.Equal(1, at.X - player.Position.X, 1e-3f);
+    }
+
+    /// <summary>They're in the way about their middle, which is turned as they are: here a body that fell back from where it stood, facing along X.</summary>
+    [Fact]
+    public void TheMiddleOfABodyIsTurnedAsItLies()
+    {
+        var its = new BodyPose(Body.Dying, false, Solid: true, Middle: new Vector2(0.25f, -1));
+        var sphere = new CollisionSphere { Radius = 0.5f, Position = new Vector3(5, 0.5f, 5) };
+        foreach (var (heading, middle) in new[] { (Vector2.UnitY, new Vector3(5.25f, 0.5f, 4)), (Vector2.UnitX, new Vector3(4, 0.5f, 4.75f)), (-Vector2.UnitY, new Vector3(4.75f, 0.5f, 6)) })
+            Assert.True(Vector3.Distance(middle, its.InTheWay(sphere, heading).Position) < 1e-4f, $"{heading}");
     }
 
     [Fact]

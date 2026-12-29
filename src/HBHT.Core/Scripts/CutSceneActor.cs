@@ -51,6 +51,37 @@ public sealed class CutSceneActor
     /// <summary>The scene of the item it holds at its scene's locator 0, if any (<c>AttachItemToPlayer</c>, slot 0).</summary>
     public RecordId? Held { get; internal set; }
 
+    /// <summary>How many times its own size what it holds is (<see cref="ScriptOp.ActorHold.Scale"/>).</summary>
+    public float HeldScale { get; internal set; } = 1;
+
+    /// <summary>How much of it is seen, 0 for none to 255 for all, as the script has faded it (<see cref="ScriptOp.ActorFade"/>), with its shadow and what it holds. Its distance fades it further.</summary>
+    public byte Alpha { get; internal set; } = byte.MaxValue;
+
+    /// <summary>The fade it's in: from an alpha to one, over so many ticks, and how many have gone.</summary>
+    private (byte From, byte To, int Ticks, int Gone)? _fade;
+
+    /// <summary>
+    /// Fades it from what's seen of it now. One asked for again while it's under way goes on, as a menu's setup is run again each time the talk comes back to it.
+    /// </summary>
+    internal void FadeTo(byte alpha, int ticks)
+    {
+        if (_fade is { } now && (now.To, now.Ticks) == (alpha, ticks))
+            return;
+        _fade = ticks > 0 && alpha != Alpha ? (Alpha, alpha, ticks, 0) : null;
+        if (ticks <= 0)
+            Alpha = alpha;
+    }
+
+    /// <summary>A tick of its fade, wherever it is: one too far off to move fades all the same.</summary>
+    internal void StepFade()
+    {
+        if (_fade is not { } fade)
+            return;
+        fade.Gone++;
+        Alpha = (byte)(fade.From + (fade.To - fade.From) * fade.Gone / fade.Ticks);
+        _fade = fade.Gone < fade.Ticks ? fade : null;
+    }
+
     /// <summary>
     /// Where a point-of-view camera looks from: 0.15 in front of it, at its sphere's centre raised by its
     /// height less 0.2 and its scaled radius (<c>DialoguePreCallback</c>, <c>positionMirror</c>), which puts

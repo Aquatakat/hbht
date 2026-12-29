@@ -164,6 +164,8 @@ internal static class ShotRules
                 yield return ($"{at}.holds[{hold.Tick}]", "A scene has no hands to hold anything in: only an entity or an actor has.");
             else if (hold.Item is { } item && set.TryGet<ItemRecord>(item) is { Model: null })
                 yield return ($"{at}.holds[{hold.Tick}].item", $"{item} has no model, so it can't be seen in a hand.");
+            if (hold.Scale <= 0)
+                yield return ($"{at}.holds[{hold.Tick}].scale", ScriptOp.ActorHold.NoSize);
         }
     }
 

@@ -27,6 +27,9 @@ public sealed partial class Wanderer
     /// <summary>The scene of the item in its hand, at its scene's locator 0, or null for nothing. It goes with it as it walks.</summary>
     public RecordId? Held { get; private set; }
 
+    /// <summary>How many times its own size that is (<see cref="ScriptOp.ActorHold.Scale"/>).</summary>
+    public float HeldScale { get; private set; } = 1;
+
     /// <summary>What its errands' sounds keep between ticks: not its footsteps' slots, which would cut them short.</summary>
     internal Audio.BodyAudio ErrandAudio { get; } = new();
 
@@ -258,8 +261,13 @@ public sealed partial class Wanderer
     }
 
     /// <summary>An item with no model leaves what's held as it is, as in a cut-scene.</summary>
-    private void TakeUp(ScriptOp op) =>
-        Held = op is ScriptOp.ActorHold { Item: var item } ? Plugins?.TryGet<ItemRecord>(item)?.Model ?? Held : null;
+    private void TakeUp(ScriptOp op)
+    {
+        if (op is not ScriptOp.ActorHold hold)
+            Held = null;
+        else if (Plugins?.TryGet<ItemRecord>(hold.Item)?.Model is { } model)
+            (Held, HeldScale) = (model, hold.Scale ?? 1);
+    }
 
     /// <summary>The way to a mark of its chunk, or null where it has none or it's stood on.</summary>
     private Vector2? Toward(int mark) => Map.Objects.OfType<ReferencePointObject>().FirstOrDefault(p => p.Mark == mark) is { } point

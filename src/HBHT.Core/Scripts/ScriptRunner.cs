@@ -920,6 +920,9 @@ public sealed class ScriptRunner
                 case ScriptOp.ActorFace face:
                     _host.Cue(new FaceCue(face.Entity, Mark(face.Mark)));
                     break;
+                case ScriptOp.ActorFade fade when _script.Mode == ScriptMode.Cutscene:
+                    _host.Cue(new FadeCue(fade.Entity, fade.Alpha, fade.Ticks));
+                    break;
                 case ScriptOp.ActorSpawn spawn:
                     // Whoever has a place in the party can be brought in without being listed, as who that is isn't known.
                     if (named.NamedByPlace is not null || IsActor(spawn.Entity))
@@ -1057,7 +1060,7 @@ public sealed class ScriptRunner
                 RandomLine(node, random);
                 break;
             case ScriptOp.ActorHold hold:
-                _host.Cue(new HoldCue(hold.Entity, hold.Item));
+                _host.Cue(new HoldCue(hold.Entity, hold.Item, hold.Scale ?? 1));
                 break;
             case ScriptOp.ActorPutAway putAway:
                 _host.Cue(new HoldCue(putAway.Entity, null));

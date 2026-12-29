@@ -967,13 +967,19 @@ public sealed record NpcObject(
 
 /// <summary>What an npc is found doing (<see cref="NpcObject.Pose"/>).</summary>
 /// <param name="Request">
-/// The animation, one their model has: with Dying, they lie on the ground, and the player walks over them. Many townsfolk and guards have no Dying. Someone whose model hasn't the animation
+/// The animation, one their model has: with Dying, they lie on the ground, and the player walks over them unless they're solid. Many townsfolk and guards have no Dying. Someone whose model hasn't the animation
 /// stands and wanders as if they had no pose.
 /// </param>
 public sealed record NpcPose([property: RefersTo(RecordTypes.Request)] RecordId Request)
 {
     /// <summary>Whether they go on playing it, with its sounds, rather than hold still at its end.</summary>
     public bool Repeats { get; init; }
+
+    /// <summary>
+    /// Whether someone who lies on the ground is in the way, so that the player and everyone else goes round them rather than over them. They can block an alley. Someone in a pose that isn't on
+    /// the ground is always in the way.
+    /// </summary>
+    public bool Solid { get; init; }
 }
 
 /// <summary>A named point that teleporters, cameras and scripts refer to. Most sit in clusters where cut-scenes place their cameras.</summary>
