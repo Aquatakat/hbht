@@ -982,7 +982,7 @@ public partial class FormView : VBoxContainer, IFormRuler
     internal void ChangeKind(FormRow row, Control under)
     {
         var field = row.Field;
-        OfferKinds(field.Type!, under, field.Value?[field.Type!.KindField!]?.ToString(), (kind, link) =>
+        OfferKinds(field.Type!, under, field.Value?[field.Type!.KindField!]?.ToString(), at: field.Path, then: (kind, link) =>
         {
             FieldPath? changed = null;
             if (!Try(field.Path, at => Form.SetKind(changed = at, kind!, link)))
@@ -1011,8 +1011,8 @@ public partial class FormView : VBoxContainer, IFormRuler
             Picks.WithLink(type, null, under, then, isTaken: isTaken, only: only);
     }
 
-    private void OfferKinds(FieldType type, Control under, string? current, Action<string?, LinkPick?> then, FieldPath? into = null) =>
-        Picks.Kind(type, under, current, (kind, link) => then(kind, link), only: into is null ? null : kind => Form.OfferedFor(into, kind));
+    private void OfferKinds(FieldType type, Control under, string? current, Action<string?, LinkPick?> then, FieldPath? into = null, FieldPath? at = null) =>
+        Picks.Kind(type, under, current, (kind, link) => then(kind, link), only: into is null ? null : kind => Form.OfferedFor(into, kind), at: into ?? at);
 
     private RecordPicks? _picks;
 

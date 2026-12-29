@@ -482,7 +482,7 @@ public static class ScriptEdits
     /// </summary>
     public static string AddTrack(JsonObject script, string key, ScriptNames names, string? track = null)
     {
-        if ((string?)script["mode"] != "Cutscene")
+        if (ScriptLimits.ModeOf(script) != ScriptMode.Cutscene)
             throw new ModEditException("Only a cut-scene has side tracks, as it has a stage of its own.");
         var node = Find(script, key);
         var taken = Nodes(script).OfType<JsonObject>().SelectMany(Starts).Select(s => s["track"]?.ToString()).ToHashSet();
@@ -508,7 +508,7 @@ public static class ScriptEdits
         var was = Step(script, key).Links.ElementAtOrDefault(slot);
         Relink(script, key, slot, to, isCalled);
         if (was is not null && was != ScriptGraph.Start && was != key && new ScriptGraph(script) is var graph && graph.Into(was).Count == 0
-            && graph[was] is { Kind: ScriptNodeKind.Line, Text.Length: 0, Setup.Count: 0, Does: null or "script.end" })
+            && graph[was] is { Kind: ScriptNodeKind.Line, Text.Length: 0, Setup.Count: 0, Note: null, Does: null or "script.end" })
             Take(script, [was]);
     }
 
@@ -656,13 +656,13 @@ public static class ScriptEdits
             return from.FirstOrDefault()?.Key;
         }
         // It has to be there, as where the script starts, a test goes or the talk ends: so only what it says goes.
-        if (step is { Kind: ScriptNodeKind.Line, Text.Length: 0, Speaker: null, Setup.Count: 0 } && (step.Effect is null || step.Ends))
+        if (step is { Kind: ScriptNodeKind.Line, Text.Length: 0, Speaker: null, Note: null, Setup.Count: 0 } && (step.Effect is null || step.Ends))
             throw new ModEditException(step.Key == ScriptGraph.Start ? "A script has to start somewhere, so its first line stays."
                 : from.Any(f => f.Kind == ScriptNodeKind.If) ? "A test goes somewhere either way, so something stays here. Take out the test, or have it go elsewhere." : "The talk ends here. Have what leads here go on to something first.");
         Take(script, [.. gone.Where(g => g != step.Key)]);
         step.Json["kind"] = "Line";
         step.Json["text"] = "";
-        foreach (var field in new[] { "speaker", "setup", "condition", step.Ends ? "" : "effect", step.Kind == ScriptNodeKind.Line ? "" : "links" })
+        foreach (var field in new[] { "speaker", "note", "setup", "condition", step.Ends ? "" : "effect", step.Kind == ScriptNodeKind.Line ? "" : "links" })
             step.Json.Remove(field);
         if (end is not null && !step.Ends)
             Put(step.Json, "effect", end);
@@ -673,7 +673,7 @@ public static class ScriptEdits
     public static string? RemoveEffect(JsonObject script, string key)
     {
         var step = Step(script, key);
-        if (step is { Kind: ScriptNodeKind.Line, Text.Length: 0, Setup.Count: 0, Ends: false, Links.Count: > 0 } && key != ScriptGraph.Start)
+        if (step is { Kind: ScriptNodeKind.Line, Text.Length: 0, Setup.Count: 0, Note: null, Ends: false, Links.Count: > 0 } && key != ScriptGraph.Start)
             return Remove(script, key);
         step.Json.Remove("effect");
         return key;
@@ -705,7 +705,7 @@ public static class ScriptEdits
         if (second.Ends && first.Effect is not null)
             AddAfter(script, second.Key, names);
         var isEnd = Ends(second.Json);
-        foreach (var field in new[] { "speaker", "text", "setup", "effect" })
+        foreach (var field in new[] { "speaker", "text", "setup", "effect", "note" })
         {
             if (field == "effect" && isEnd)
                 continue;
@@ -721,7 +721,7 @@ public static class ScriptEdits
         return card.Steps[to].Key;
     }
 
-    /// <summary>Adds a copy of a node after it, and returns its key: of a choice, another choice that goes where it goes, and else a line after it that says and does the same.</summary>
+    /// <summary>Adds a copy of a node after it, and returns its key: of a choice, another choice that goes where it goes, and else a line after it that says and does the same. A note stays with the one it was written on.</summary>
     public static string Duplicate(JsonObject script, string key, ScriptNames names)
     {
         var step = Step(script, key);

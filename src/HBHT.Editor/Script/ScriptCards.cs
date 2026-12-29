@@ -32,6 +32,8 @@ public enum PieceKind
     Problem,
     /// <summary>What won't play as it may be meant to (<see cref="ScriptNotes"/>).</summary>
     Note,
+    /// <summary>What someone noted on it, for whoever changes the script next.</summary>
+    Remark,
 }
 
 /// <summary>Some text of a card, and where in the card it is.</summary>
@@ -53,6 +55,12 @@ public sealed class CardPiece(PieceKind kind, TextParagraph text, Color colour, 
 
     /// <summary>More about it than there's room for.</summary>
     public string? Tip { get; init; }
+
+    /// <summary>What tells its kind at a glance, before the text.</summary>
+    public Icon? Icon { get; init; }
+
+    /// <summary>Where it can be pressed: its icon too.</summary>
+    public Rect2 Area => Icon is null ? at.Grow(2) : at.GrowIndividual(ScriptCards.IconWidth, 2, 2, 2);
 }
 
 /// <summary>A node of a card, with those after it that say and do nothing.</summary>
@@ -103,23 +111,32 @@ public sealed class ScriptCards(ScriptForm form, Font font)
 {
     public const float Width = 344, Pad = 12, TextWidth = Width - 2 * Pad - 4;
     public const int FontSize = 14, SmallSize = 12;
+    /// <summary>An icon's size, and how far in the text beside it is.</summary>
+    public const float IconSize = 14, IconWidth = 19;
     // Steps that only stage a scene are nearer to one another, as there are many in a run.
+    public const float RemarkPad = 4;
     private const float Gap = 3, RowPad = 6, StagingPad = 2;
 
-    public static readonly Color Ink = new(0.92f, 0.92f, 0.92f), Dim = new(0.62f, 0.64f, 0.68f), Does = new(0.62f, 0.84f, 0.62f), Asks = new(0.95f, 0.77f, 0.42f), Offers = new(0.5f, 0.72f, 1f), Beside = new(0.72f, 0.62f, 0.95f), Wrong = new(1, 0.5f, 0.45f);
+    public static readonly Color Ink = new(0.92f, 0.92f, 0.92f), Dim = new(0.62f, 0.64f, 0.68f), Does = new(0.62f, 0.84f, 0.62f), Asks = new(0.95f, 0.77f, 0.42f), Offers = new(0.5f, 0.72f, 1f), Beside = new(0.72f, 0.62f, 0.95f), Wrong = new(1, 0.5f, 0.45f), Remarks = new(0.93f, 0.87f, 0.66f);
 
     // Told apart by hue, as far as a talk has voices. The player's is the first of them wherever they speak.
     private static readonly Color[] Voices =
         [new(0.56f, 0.78f, 1), new(1, 0.74f, 0.5f), new(0.72f, 0.9f, 0.55f), new(0.93f, 0.65f, 0.9f), new(0.55f, 0.9f, 0.85f), new(0.95f, 0.85f, 0.5f), new(0.75f, 0.7f, 1), new(1, 0.65f, 0.65f)];
 
     // Text is laid out once and kept, as most of a script is as it was after an edit.
-    private Dictionary<(string Text, int Size, float Width), TextParagraph> _texts = [], _last = [];
+    private Dictionary<(string Text, int Size, float Width, bool IsSlanted), TextParagraph> _texts = [], _last = [];
+
+    // A note is slanted, as nothing that's said is.
+    private readonly FontVariation _slanted = new() { BaseFont = font, VariationTransform = new Transform2D(new Vector2(1, 0.18f), new Vector2(0, 1), Vector2.Zero) };
     private Dictionary<string, Color> _voices = [];
 
     public ScriptForm Form => form;
 
     /// <summary>What's being typed in a node, and how tall the box it's typed in is.</summary>
     public (string Key, string Text, float Height)? Typing { get; set; }
+
+    /// <summary>What's being typed as a node's note, and how tall the box it's typed in is.</summary>
+    public (string Key, string Text, float Height)? Noting { get; set; }
 
     public Color VoiceOf(string? speaker) => speaker is null ? Dim : _voices.GetValueOrDefault(speaker, Ink);
 
@@ -133,7 +150,7 @@ public sealed class ScriptCards(ScriptForm form, Font font)
         _voices = voices.Select((v, i) => (v, i)).ToDictionary(v => v.v, v => Voices[v.i % Voices.Length]);
         _voices[leader] = Voices[0];
         _problems = form.Form.Problems;
-        _notes = ScriptNotes.Of(graph, form.Session.Plugins).ToLookup(n => n.Key, n => n.Says);
+        _notes = ScriptNotes.Of(graph, form.Session.Plugins, form.LimitsAt()).ToLookup(n => n.Key, n => n.Says);
     }
 
     private IReadOnlyCollection<string> _problems = [];
@@ -142,16 +159,16 @@ public sealed class ScriptCards(ScriptForm form, Font font)
     /// <inheritdoc cref="ScriptCanvas.Faults"/>
     public ILookup<string, string> Faults { get; set; } = Enumerable.Empty<string>().ToLookup(n => n);
 
-    private TextParagraph Laid(string text, int size, float width)
+    private TextParagraph Laid(string text, int size, float width, bool isSlanted = false)
     {
-        if (_texts.TryGetValue((text, size, width), out var there))
+        if (_texts.TryGetValue((text, size, width, isSlanted), out var there))
             return there;
-        if (!_last.TryGetValue((text, size, width), out var laid))
+        if (!_last.TryGetValue((text, size, width, isSlanted), out var laid))
         {
             laid = new TextParagraph { Width = width, BreakFlags = TextServer.LineBreakFlag.Mandatory | TextServer.LineBreakFlag.WordBound | TextServer.LineBreakFlag.Adaptive };
-            laid.AddString(text, font, size);
+            laid.AddString(text, isSlanted ? _slanted : font, size);
         }
-        return _texts[(text, size, width)] = laid;
+        return _texts[(text, size, width, isSlanted)] = laid;
     }
 
     /// <param name="lined">The ways out that needn't be said, as a line shows them.</param>
@@ -168,7 +185,7 @@ public sealed class ScriptCards(ScriptForm form, Font font)
             var row = new CardRow([.. card.Steps.Skip(i).Take(count)]) { Y = y };
             var at = new Pen(this, row) { Y = i > 0 && IsRun(i - 1, i) ? StagingPad : RowPad };
             if (i == 0 && card.Track is var (track, loops))
-                at.Say(PieceKind.WaysIn, $"∥ side track “{track}”{(loops ? ", round and round" : "")}", Beside, SmallSize, tip: "It runs beside what starts it, and the player reads on.");
+                at.Say(PieceKind.WaysIn, $"side track “{track}”{(loops ? ", round and round" : "")}", Beside, SmallSize, tip: "It runs beside what starts it, and the player reads on.", icon: Icons.OfOp("track"));
             if (i == 0 && waysIn is not null)
                 at.Say(PieceKind.WaysIn, waysIn, card.IsReached ? Dim : Asks, SmallSize);
             Fill(graph, row, at);
@@ -191,7 +208,7 @@ public sealed class ScriptCards(ScriptForm form, Font font)
     }
 
     /// <summary>Whether a step only ends the script, or does nothing at all, so that it's of the row of the one before it: it's nothing to anyone but the game.</summary>
-    private bool Adds(ScriptCard card, int place) => card.Steps[place] is { Kind: ScriptNodeKind.Line, Text.Length: 0, Speaker: null, Setup.Count: 0, Selects: null } step && step.Key != Typing?.Key
+    private bool Adds(ScriptCard card, int place) => card.Steps[place] is { Kind: ScriptNodeKind.Line, Text.Length: 0, Speaker: null, Setup.Count: 0, Selects: null, Note: null } step && step.Key != Typing?.Key && step.Key != Noting?.Key
         && (step.Effect is null || step.Does == "script.end" && place == card.Steps.Count - 1);
 
     /// <summary>Puts text in a row, one under another.</summary>
@@ -199,11 +216,12 @@ public sealed class ScriptCards(ScriptForm form, Font font)
     {
         public float Y { get; set; }
 
-        public CardPiece Say(PieceKind kind, string text, Color colour, int size = FontSize, float indent = 0, ScriptExit? exit = null, string? tip = null, float? height = null, RecordId? called = null)
+        public CardPiece Say(PieceKind kind, string text, Color colour, int size = FontSize, float indent = 0, ScriptExit? exit = null, string? tip = null, float? height = null, RecordId? called = null, Icon? icon = null)
         {
-            var laid = cards.Laid(text, size, TextWidth - indent);
+            indent += icon is null ? 0 : IconWidth;
+            var laid = cards.Laid(text, size, TextWidth - indent, kind == PieceKind.Remark);
             var tall = height ?? laid.GetSize().Y;
-            var piece = new CardPiece(kind, laid, colour, new Rect2(Pad + 2 + indent, Y, TextWidth - indent, tall)) { Exit = exit, Tip = tip, Called = called };
+            var piece = new CardPiece(kind, laid, colour, new Rect2(Pad + 2 + indent, Y, TextWidth - indent, tall)) { Exit = exit, Tip = tip, Called = called, Icon = icon };
             row.Pieces.Add(piece);
             Y += tall + Gap;
             return piece;
@@ -229,17 +247,25 @@ public sealed class ScriptCards(ScriptForm form, Font font)
     private void Fill(ScriptGraph graph, CardRow row, Pen at)
     {
         var step = row.Step;
+        var isNoted = Noting?.Key == step.Key;
+        if (isNoted || step.Note is not null)
+        {
+            // Room about it, for the paper it's on.
+            at.Y += RemarkPad;
+            at.Say(PieceKind.Remark, isNoted ? Noting!.Value.Text : step.Note!, Remarks, SmallSize, tip: "A note for whoever changes this script next. The game never shows it. Click to change it.", height: isNoted ? Noting!.Value.Height : null, icon: Icons.Note);
+            at.Y += RemarkPad + Gap;
+        }
         if (step.Selects is { } range)
             at.Say(PieceKind.Selects, $"when it's {form.Form.Words.Of(range, FieldType.Of(typeof(ScriptRange)))}", Asks, SmallSize, tip: "The numbers that its case picks this for.");
         if (step.Kind == ScriptNodeKind.If)
         {
-            at.Say(PieceKind.Condition, $"if {form.Holds(step)}", Asks, tip: "Where the talk goes by this: to the right where it's so, and down where it isn't.");
+            at.Say(PieceKind.Condition, $"if {form.Holds(step)}", Asks, icon: Icons.OfOp("check"), tip: "Where the talk goes by this: to the right where it's so, and down where it isn't.");
             return;
         }
         var isTyped = Typing?.Key == step.Key;
         var says = isTyped ? Typing!.Value.Text : ScriptText.Typed(step.Text).Trim();
         foreach (var before in step.Setup)
-            at.Say(PieceKind.Setup, $"◇ {form.Does(before)}", ((string?)before["op"])?.StartsWith("track.", StringComparison.Ordinal) == true ? Beside : IsStaging(before) ? Dim : Does, SmallSize, tip: "What's done as it's reached.");
+            at.Say(PieceKind.Setup, form.Does(before), ((string?)before["op"])?.StartsWith("track.", StringComparison.Ordinal) == true ? Beside : IsStaging(before) ? Dim : Does, SmallSize, tip: "This is done as the talk comes to this line.", icon: Icons.OfOp((string?)before["op"] ?? ""));
         if (says.Length > 0 || isTyped || step.Speaker is not null)
         {
             if (step.Speaker is not null || graph.Speakers.Count > 0 || isTyped)
@@ -250,12 +276,12 @@ public sealed class ScriptCards(ScriptForm form, Font font)
                 at.Say(PieceKind.Text, "says nothing yet", Dim);
         }
         if (step.Kind == ScriptNodeKind.Case)
-            at.Say(PieceKind.Condition, $"goes by: {(step.Condition is { } by ? form.Does(by) : "nothing yet")}", Asks, SmallSize);
+            at.Say(PieceKind.Condition, $"goes by: {(step.Condition is { } by ? form.Does(by) : "nothing yet")}", Asks, SmallSize, icon: Icons.OfOp("check"));
         if (step.IsCall)
             Calls(step, at);
         else if (step.Effect is { } op && step.Does != "script.end")
-            at.Say(PieceKind.Effect, $"◆ {form.Does(op)}", step.Does == "track.wait" ? Beside : IsStaging(op) ? Dim : Does, SmallSize, tip: "What's done as it's left. A click goes to it.");
-        if (row.Pieces.All(p => p.Kind is PieceKind.WaysIn or PieceKind.Selects) && step.Does != "script.end")
+            at.Say(PieceKind.Effect, form.Does(op), step.Does == "track.wait" ? Beside : IsStaging(op) ? Dim : Does, SmallSize, tip: "This is done as the talk goes on from this line. Click to change it.", icon: Icons.OfOp(step.Does ?? ""));
+        if (row.Pieces.All(p => p.Kind is PieceKind.WaysIn or PieceKind.Selects or PieceKind.Remark) && step.Does != "script.end")
             at.Say(PieceKind.Text, "· nothing said or done ·", Dim, SmallSize);
     }
 
@@ -263,16 +289,16 @@ public sealed class ScriptCards(ScriptForm form, Font font)
     private void Calls(ScriptStep step, Pen at)
     {
         var scripts = step.Calls;
-        at.Say(PieceKind.Effect, scripts.Count switch { 0 => "▶ Run a script: none yet", 1 => "▶ Run this script", _ => "▶ Run these scripts, in this order" }, Offers, SmallSize,
+        at.Say(PieceKind.Effect, scripts.Count switch { 0 => "Run a script: none yet", 1 => "Run this script", _ => "Run these scripts, in this order" }, Offers, SmallSize, icon: Icons.OfOp("script.call"),
             tip: $"{(scripts.Count == 0 ? "The list is empty, so the talk just carries on. " : "Each one plays from its start to its end. Then the talk carries on from here. ")}Right-click to add a script. Other mods can add theirs too.");
         for (var i = 0; i < scripts.Count; i++)
         {
-            at.Say(PieceKind.Called, $"{(scripts.Count > 1 ? $"{i + 1}. " : "")}{form.Form.Words.Link(scripts[i])}", Offers, SmallSize, indent: 16, tip: "Click to open this script.", called: RecordId.TryParse(scripts[i], out var id) ? id : null);
+            at.Say(PieceKind.Called, $"{(scripts.Count > 1 ? $"{i + 1}. " : "")}{form.Form.Words.Link(scripts[i])}", Offers, SmallSize, indent: IconWidth, tip: "Click to open this script.", called: RecordId.TryParse(scripts[i], out var id) ? id : null);
         }
         if ((string?)step.Effect!["about"] is { } about)
-            at.Say(PieceKind.Effect, $"about {form.Form.Words.Link(about)}", Dim, SmallSize, indent: 16, tip: "In those scripts, “Whom it's about” is this person, and {subject} is their name.");
+            at.Say(PieceKind.Effect, $"about {form.Form.Words.Link(about)}", Dim, SmallSize, indent: IconWidth, tip: "In those scripts, “Whom it's about” is this person, and {subject} is their name.");
         if (form.StopsWhen(step) is { } stops)
-            at.Say(PieceKind.Stops, $"Stop early if {stops}", Asks, SmallSize, indent: 16, tip: "This is checked before each script. Once it's true, the scripts that are left don't play.");
+            at.Say(PieceKind.Stops, $"Stop early if {stops}", Asks, SmallSize, indent: IconWidth, tip: "This is checked before each script. Once it's true, the scripts that are left don't play.");
     }
 
     private static bool IsStaging(System.Text.Json.Nodes.JsonObject op) => ScriptEdits.IsStaging((string?)op["op"] ?? "");

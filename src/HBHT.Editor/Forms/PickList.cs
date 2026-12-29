@@ -14,6 +14,14 @@ namespace HBHT.Editor;
 /// <param name="IsTaken">Whether it's there already, so that it's shown and can't be picked again.</param>
 public sealed record PickItem(string Key, string Name, string Detail, RecordId? Picture = null, bool IsTaken = false)
 {
+    /// <summary>Why it can't be picked here, with what to do about it: it's shown dim, after those that can be. Null for one that can.</summary>
+    public string? WhyNot { get; init; }
+
+    /// <summary>What tells its kind at a glance, before its name.</summary>
+    public Icon? Icon { get; init; }
+
+    public bool CanPick => !IsTaken && WhyNot is null;
+
     /// <summary>In a grid of pictures, what's written under the name: what it is.</summary>
     public AssetUse? Use { get; init; }
 
@@ -289,9 +297,18 @@ public partial class PickList : PopupPanel
             row.SetCustomColor(1, Dim);
             row.SetMetadata(0, item.Key);
             row.SetMetadata(1, item.Picture?.ToString() ?? "");
-            if (!item.IsTaken)
+            if (item.Icon is { } icon)
+                row.SetIcon(0, icon.At(16));
+            if (item.CanPick)
                 continue;
-            row.SetText(1, $"there already · {item.Detail}");
+            row.SetText(1, item.WhyNot ?? $"there already · {item.Detail}");
+            if (item.WhyNot is { } why)
+            {
+                for (var c = 0; c < 2; c++)
+                    row.SetTooltipText(c, Wrapped($"{item.Name}: {item.Detail}\n\n{why}"));
+                row.SetIconModulate(0, new Color(1, 1, 1, 0.4f));
+                row.SetCustomColor(1, new Color(1, 1, 1, 0.45f));
+            }
             row.SetCustomColor(0, Dim);
             row.SetSelectable(0, false);
             row.SetSelectable(1, false);
@@ -299,8 +316,9 @@ public partial class PickList : PopupPanel
         if (First is { } first && (_search.Text.Length > 0 || _offer.Current is null))
             Choose(first);
         _count.Text = items.Count == 0 ? _search.Text.Trim().Length == 0 ? "There are none to pick." : _offer.Make is { } made ? made.Missing : "Nothing is called that."
+            : items.All(i => i.WhyNot is not null) ? "What's found can't be used here. Hold the mouse over it to see why."
             : found > items.Count ? $"The first {items.Count:N0} of {found:N0}. Type more to find others." : $"{items.Count:N0}";
-        _count.Modulate = items.Count == 0 ? Nothing : Dim;
+        _count.Modulate = items.All(i => i.WhyNot is not null) ? Nothing : Dim;
         if (_offer.Make is { } make)
         {
             if (_key.Text == _keyMade)
@@ -311,7 +329,7 @@ public partial class PickList : PopupPanel
     }
 
     /// <summary>The first that can be picked.</summary>
-    private PickItem? First => _items.FirstOrDefault(i => !i.IsTaken);
+    private PickItem? First => _items.FirstOrDefault(i => i.CanPick);
 
     /// <summary>The one that's chosen, or null.</summary>
     private PickItem? Chosen => _grid is null ? _rows.GetSelected()?.GetMetadata(0).AsString() is { } key ? _items.FirstOrDefault(i => i.Key == key) : null
@@ -337,7 +355,7 @@ public partial class PickList : PopupPanel
     {
         for (var i = _items.ToList().IndexOf(item) + (down ? 1 : -1); i >= 0 && i < _items.Count; i += down ? 1 : -1)
         {
-            if (!_items[i].IsTaken)
+            if (_items[i].CanPick)
                 return _items[i];
         }
         return null;
@@ -411,7 +429,7 @@ public partial class PickList : PopupPanel
     private void PickChosen()
     {
         // With nothing found there's nothing to pick. Making a record of what was typed takes saying so.
-        if (Chosen is not { IsTaken: false } item)
+        if (Chosen is not { CanPick: true } item)
             return;
         if (_offer.Left is null)
         {

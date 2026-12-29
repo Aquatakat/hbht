@@ -35,6 +35,7 @@ namespace HBHT.Plugins.Records;
 /// The rules of the battle this script starts when it's played from a script object, under its <paramref name="Won"/>
 /// (docs/formats/maps.md#chunks-in-the-base-plugin): the Goblin Ambush's and Lugash's. A battle an npc's script starts is the npc's, with the npc's rules.
 /// </param>
+/// <param name="Note">A note for whoever changes the script next, such as what another mod may add to it and where. The game never shows it. The editor has it at the top of the script's page.</param>
 public sealed record ScriptRecord(
     RecordId Id,
     [property: KeepZero] int Number,
@@ -46,7 +47,8 @@ public sealed record ScriptRecord(
     [property: RefersTo(RecordTypes.Backdrop)] RecordId? Backdrop = null,
     [property: RefersTo(RecordTypes.Flag)] RecordId? Won = null,
     bool Rests = false,
-    BattleRules? BattleRules = null)
+    BattleRules? BattleRules = null,
+    string? Note = null)
 {
     /// <summary>
     /// Whether a script of one mode can call one of another (<see cref="ScriptOp.ScriptCall"/>): of its own mode, as it plays where the caller does, or a
@@ -132,6 +134,7 @@ public enum ScriptNodeKind
 /// <param name="Effect">Run as a line is left, or at once for menus and cases.</param>
 /// <param name="Links">The nodes' keys, numbers or names, in order: read, their positions. What they mean depends on the <see cref="Kind"/>.</param>
 /// <param name="Selects">When a Case links to this node: the values that select it. A node without one is never selected.</param>
+/// <param name="Note">A note for whoever changes the script next, about this line. The game never shows it. The editor has it on the line's card.</param>
 public sealed record ScriptNode(
     [property: KeyOf("nodes"), JsonPropertyOrder(-1)] int Index,
     [property: JsonPropertyOrder(-1)] ScriptNodeKind Kind,
@@ -141,7 +144,8 @@ public sealed record ScriptNode(
     [property: OpPlace(OpUse.Condition)] ScriptOp? Condition = null,
     [property: OpPlace(OpUse.Effect)] ScriptOp? Effect = null,
     [property: KeyOf("nodes")] IReadOnlyList<int>? Links = null,
-    ScriptRange? Selects = null)
+    ScriptRange? Selects = null,
+    string? Note = null)
 {
     /// <summary>Its ops: the setup's in order, then the condition, then the effect, and after a call what stops it.</summary>
     [JsonIgnore]

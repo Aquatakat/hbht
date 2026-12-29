@@ -352,7 +352,7 @@ public sealed class WordEditor : FieldEditor
     {
         var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         bool Has(string where, string word) => where.Contains(word, StringComparison.OrdinalIgnoreCase);
-        var found = items.Where(i => words.All(w => Has(i.Name, w) || Has(i.Detail, w) || Has(i.Key, w))).OrderBy(i => words.All(w => Has(i.Name, w)) ? 0 : 1).ToList();
+        var found = items.Where(i => words.All(w => Has(i.Name, w) || Has(i.Detail, w) || Has(i.Key, w))).OrderBy(i => (i.WhyNot is null ? 0 : 2) + (words.All(w => Has(i.Name, w)) ? 0 : 1)).ToList();
         return (found, found.Count);
     }
 }

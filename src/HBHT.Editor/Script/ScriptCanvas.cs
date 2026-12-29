@@ -35,6 +35,13 @@ public partial class ScriptCanvas : Control
         (FocusMode, ClipContents, SizeFlagsHorizontal, SizeFlagsVertical) = (FocusModeEnum.All, true, SizeFlags.ExpandFill, SizeFlags.ExpandFill);
         CustomMinimumSize = new Vector2(200, 160);
         AddChild(Text);
+        AddChild(Note);
+        foreach (var box in new[] { "normal", "focus" })
+            Note.AddThemeStyleboxOverride(box, new StyleBoxEmpty { ContentMarginLeft = 4, ContentMarginTop = 4, ContentMarginRight = 4, ContentMarginBottom = 4 });
+        // Its lines are as far apart as the card's.
+        Note.AddThemeConstantOverride("line_spacing", 0);
+        Note.AddThemeFontSizeOverride("font_size", ScriptCards.SmallSize);
+        Note.AddThemeColorOverride("font_color", ScriptCards.Remarks);
         AddChild(_map = new ScriptMap(this));
         Resized += () =>
         {
@@ -55,12 +62,31 @@ public partial class ScriptCanvas : Control
         CornerRadiusBottomLeft = round, CornerRadiusBottomRight = round, CornerRadiusTopLeft = round, CornerRadiusTopRight = round,
     };
 
+    /// <summary>What a note's on, to be told from what's said.</summary>
+    /// <param name="deep">How much of its yellow shows.</param>
+    /// <param name="pad">Room about the text.</param>
+    internal static StyleBoxFlat NotePaper(float deep, float pad)
+    {
+        var paper = Box(Face.Lerp(Icons.Note.Colour, deep), Icons.Note.Colour with { A = 0.45f }, 3);
+        paper.SetContentMarginAll(pad);
+        return paper;
+    }
+
+    private readonly StyleBoxFlat _paper = NotePaper(0.13f, 0), _paperInUse = NotePaper(0.28f, 0);
+
     // ---- What it tells of ------------------------------------------------------------------------------------------------
 
     /// <summary>The box a line's written in, over it while it is.</summary>
     public TextEdit Text { get; } = new()
     {
         Visible = false, WrapMode = TextEdit.LineWrappingMode.Boundary, ContextMenuEnabled = true, CaretBlink = true, ScrollSmooth = false, AutowrapMode = TextServer.AutowrapMode.WordSmart,
+    };
+
+    /// <summary>The box a note's written in, over it while it is.</summary>
+    public TextEdit Note { get; } = new()
+    {
+        Visible = false, WrapMode = TextEdit.LineWrappingMode.Boundary, ContextMenuEnabled = true, CaretBlink = true, ScrollSmooth = false, AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        PlaceholderText = "For whoever changes this script next",
     };
 
     /// <summary>A node was chosen by a click, or by the keys.</summary>
@@ -366,7 +392,7 @@ public partial class ScriptCanvas : Control
         var y = world.Y - view.At.Y;
         var row = view.Rows.LastOrDefault(r => r.Y <= y) ?? view.Rows[0];
         var within = world - view.At - new Vector2(0, row.Y);
-        return (view, row, row.Pieces.LastOrDefault(p => p.At.Grow(2).HasPoint(within)));
+        return (view, row, row.Pieces.LastOrDefault(p => p.Area.HasPoint(within)));
     }
 
     // ---- The ways ----------------------------------------------------------------------------------------------------------
@@ -465,6 +491,9 @@ public partial class ScriptCanvas : Control
 
     private void Say(string text, Vector2 at, Color colour) => DrawString(GetThemeDefaultFont(), at + new Vector2(0, 11), text, HorizontalAlignment.Left, -1, ScriptCards.SmallSize, colour, oversampling: Crisp);
 
+    // The size an icon's drawn at, for as many pixels as it has on the screen: a few sizes, as the zoom goes through all between.
+    private int Sharp => (int)(ScriptCards.IconSize * _zoom * GetViewport().GetScreenTransform().Scale.X) switch { <= 9 => 9, <= 11 => 11, <= 14 => 14, <= 18 => 18, <= 22 => 22, <= 28 => 28, _ => 42 };
+
     private float Crisp => Math.Max(1, _zoom) * GetViewport().GetScreenTransform().Scale.X;
 
     // ---- Drawing ------------------------------------------------------------------------------------------------------------
@@ -485,7 +514,7 @@ public partial class ScriptCanvas : Control
         }
         DrawHover();
         DrawSetTransform(Vector2.Zero);
-        if (Hint.Length > 0 && (HasFocus() || Text.Visible))
+        if (Hint.Length > 0 && (HasFocus() || Text.Visible || Note.Visible))
         {
             var (font, room) = (GetThemeDefaultFont(), (_map.Visible ? _map.Position.X : Size.X) - 24);
             // Two lines of it at most: what's first is what's wanted most.
@@ -516,7 +545,7 @@ public partial class ScriptCanvas : Control
             if (row.Steps.Any(s => s.Key == Here))
             {
                 DrawRect(at.Grow(-1), Chosen);
-                DrawRect(at.Grow(-1), ChosenEdge with { A = HasFocus() || Text.Visible ? 0.9f : 0.4f }, filled: false, width: Math.Max(1.5f, 1.2f / _zoom));
+                DrawRect(at.Grow(-1), ChosenEdge with { A = HasFocus() || Text.Visible || Note.Visible ? 0.9f : 0.4f }, filled: false, width: Math.Max(1.5f, 1.2f / _zoom));
             }
             if (PlaysAt is { } plays && row.Steps.Any(s => s.Key == plays))
                 DrawRect(at.Grow(1.5f), Playing, filled: false, width: Math.Max(2.5f, 1.5f / _zoom));
@@ -525,6 +554,19 @@ public partial class ScriptCanvas : Control
             foreach (var piece in row.Pieces)
             {
                 if (piece.Kind == PieceKind.Text && Text.Visible && _typed == row.Step.Key)
+                    continue;
+                if (piece.Kind == PieceKind.Remark)
+                    DrawStyleBox(Note.Visible && _noted == row.Step.Key ? _paperInUse : _paper, new Rect2(at.Position + piece.At.Position, piece.At.Size).GrowIndividual(ScriptCards.IconWidth + 4, ScriptCards.RemarkPad, 8, ScriptCards.RemarkPad));
+                if (piece.Icon is { } icon)
+                {
+                    var spot = new Rect2(at.Position + piece.At.Position + new Vector2(-ScriptCards.IconWidth, (Math.Min(piece.At.Size.Y, piece.Text.GetLineSize(0).Y) - ScriptCards.IconSize) / 2), ScriptCards.IconSize, ScriptCards.IconSize);
+                    // From far off it's a spot of its colour.
+                    if (_zoom > Legible)
+                        DrawTextureRect(icon.At(Sharp), spot, false);
+                    else
+                        DrawRect(spot.Grow(-1), icon.Colour with { A = 0.8f });
+                }
+                if (piece.Kind == PieceKind.Remark && Note.Visible && _noted == row.Step.Key)
                     continue;
                 if (_zoom > Legible)
                 {
@@ -581,8 +623,24 @@ public partial class ScriptCanvas : Control
         Redraw();
     }
 
+    private string? _noted;
+
+    /// <summary>Puts the note's box over a node's note, or away with null.</summary>
+    public void WriteNote(string? key)
+    {
+        _noted = key;
+        Note.Visible = key is not null;
+        PlaceText();
+        Redraw();
+    }
+
     private void PlaceText()
     {
+        if (_noted is { } noted && _rows.TryGetValue(noted, out var on) && on.Row.Pieces.FirstOrDefault(p => p.Kind == PieceKind.Remark) is { } note)
+        {
+            var paper = new Rect2(on.Card.At + new Vector2(0, on.Row.Y) + note.At.Position, note.At.Size).GrowIndividual(5, 5, 9, 5);
+            (Note.Position, Note.Size, Note.Scale) = (ToScreen(paper.Position), paper.Size, new Vector2(_zoom, _zoom));
+        }
         if (_typed is not { } key || !_rows.TryGetValue(key, out var at))
             return;
         // The box's own margins are about the text, so that it's where it's drawn.

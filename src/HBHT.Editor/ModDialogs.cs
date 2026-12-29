@@ -1,6 +1,7 @@
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
+using HBHT.Plugins.Records;
 using Godot;
 
 namespace HBHT.Editor;
@@ -73,17 +74,17 @@ internal static partial class ModDialogs
 
     /// <summary>
     /// Asks what a new record is to be called, which makes its ID, of what type it is, and which record it starts as a copy of, if any, and hands those to
-    /// <paramref name="make"/> with its name last.
+    /// <paramref name="make"/> with its name, and for a script what it's to be.
     /// </summary>
     /// <param name="type">The type to start on, or null for a flag.</param>
     /// <param name="copied">The record to start as a copy of.</param>
-    public static void NewRecord(Window over, ModSession session, string? type, RecordId? copied, Action<RecordId, RecordId?, string> make)
+    public static void NewRecord(Window over, ModSession session, string? type, RecordId? copied, Action<RecordId, RecordId?, string, ScriptMode?> make)
     {
         var mod = session.Mod!.Id;
         var types = RecordTypes.Registry.Where(t => t is { Class: not null, Singleton: false }).Select(t => t.Name).OrderBy(FieldWords.TypeName, StringComparer.Ordinal).ToList();
         var kind = new OptionButton { FitToLongestItem = false };
         foreach (var t in types)
-            kind.AddItem(FieldWords.Label(FieldWords.TypeName(t)));
+            kind.AddIconItem(Icons.OfType(t).At(14), FieldWords.Label(FieldWords.TypeName(t)));
         kind.Select(Math.Max(0, types.IndexOf(type is not null && types.Contains(type) ? type : RecordTypes.Flag)));
         var name = new LineEdit { CustomMinimumSize = new Vector2(380, 0), PlaceholderText = "Maren's Bow" };
         var start = new Label { Modulate = new Color(1, 1, 1, 0.6f) };
@@ -93,6 +94,10 @@ internal static partial class ModDialogs
         id.AddChild(start);
         id.AddChild(key);
         var from = new Button { Alignment = HorizontalAlignment.Left, ClipText = true, TooltipText = "Pick a record to start from a copy of, which is the quick way to one that works, or none, to start with only what it can't be without." };
+        // A copy is what it's a copy of, until another's picked.
+        var modes = new ScriptModePick();
+        ScriptMode ModeOf(RecordId? script) => ScriptLimits.ModeOf(script is { Type: RecordTypes.Script } s ? session.GetJson(s) : null);
+        modes.Mode = ModeOf(copied);
         // The ID follows the name until it's given one of its own.
         var made = "";
         string Type() => types[kind.Selected];
@@ -101,6 +106,7 @@ internal static partial class ModDialogs
             start.Text = $"{mod}:{Type()}/";
             if (copied?.Type != Type())
                 copied = null;
+            modes.Visible = Type() == RecordTypes.Script;
             name.PlaceholderText = RecordNames.WordsOf(Type()) switch { null => "It has no name, so this only makes its ID", "text" => "What it says", _ => "Maren's Bow" };
             from.Text = copied is { } c ? $"A copy of {RecordNames.Of(session.Catalog, c)}" : "Nothing but what it needs";
             if (key.Text == made)
@@ -115,6 +121,7 @@ internal static partial class ModDialogs
             new PickList(new PickOffer($"Find {FieldWords.A(FieldWords.TypeName(Type()))} to copy", text => ([.. search.Find(text, PickList.Most(text), out var found).Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail, isPictures ? c.Id : null) { Use = c.Use })], found), picked =>
             {
                 copied = RecordId.Parse(picked);
+                modes.Mode = ModeOf(copied);
                 Follow();
             })
             {
@@ -128,14 +135,14 @@ internal static partial class ModDialogs
             }, _ => null).Open(from);
         };
         Follow();
-        var dialog = Form(over, "New record", "Make it", ("Type", kind), ("Name", name), ("ID", id), ("Starts as", from));
+        var dialog = Form(over, "New record", "Make it", ("Type", kind), ("Kind", modes), ("Name", name), ("ID", id), ("Starts as", from));
         dialog.Submitted = () =>
         {
             if (key.Text.Trim().Length == 0)
                 throw new ModEditException("Give the record a name.");
             if (!RecordId.TryParse($"{start.Text}{key.Text.Trim()}", out var record, out var error))
                 throw new ModEditException($"{start.Text}{key.Text.Trim()} can't be a record's ID: {error}");
-            make(record, copied, name.Text.Trim());
+            make(record, copied, name.Text.Trim(), Type() == RecordTypes.Script ? modes.Mode : null);
             return Task.CompletedTask;
         };
         dialog.RegisterTextEnter(name);
@@ -238,7 +245,16 @@ internal static partial class ModDialogs
             grid.AddThemeConstantOverride("v_separation", 8);
             foreach (var (label, control) in rows)
             {
-                grid.AddChild(new Label { Text = label, SizeFlagsVertical = Control.SizeFlags.ShrinkBegin });
+                var beside = new Label { Text = label, SizeFlagsVertical = Control.SizeFlags.ShrinkBegin, Visible = control.Visible };
+                // A row that's put away goes whole, and the window's as small as the rest need.
+                control.VisibilityChanged += () =>
+                {
+                    if (beside.Visible == control.Visible)
+                        return;
+                    beside.Visible = control.Visible;
+                    Callable.From(ResetSize).CallDeferred();
+                };
+                grid.AddChild(beside);
                 control.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 grid.AddChild(control);
             }
@@ -286,5 +302,52 @@ internal static partial class ModDialogs
                 GetOkButton().Disabled = false;
             }
         }
+    }
+}
+
+/// <summary>Picks what a new script is to be: the two that most are, plain to see, the others under them, and what the one picked is.</summary>
+internal sealed partial class ScriptModePick : VBoxContainer
+{
+    private readonly Dictionary<ScriptMode, Button> _buttons = [];
+    private readonly Label _about = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 1, 1, 0.6f), CustomMinimumSize = new Vector2(380, 0) };
+
+    // Plain to tell from the rest.
+    private static readonly StyleBoxFlat Picked = new()
+    {
+        BgColor = new Color(0.2f, 0.25f, 0.34f), BorderColor = new Color(0.55f, 0.72f, 1), BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
+        CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3, ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 4, ContentMarginBottom = 4,
+    };
+
+    public ScriptModePick()
+    {
+        var (group, most, rest) = (new ButtonGroup(), new HBoxContainer(), new HBoxContainer());
+        foreach (var mode in ScriptLimits.Modes)
+        {
+            var isMost = mode is ScriptMode.Conversation or ScriptMode.Cutscene;
+            var button = new Button
+            {
+                Text = ScriptLimits.TitleOf(mode), Icon = Icons.OfMode(mode).At(isMost ? 20 : 14), ToggleMode = true, ButtonGroup = group, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                CustomMinimumSize = new Vector2(0, isMost ? 40 : 0), TooltipText = PickList.Wrapped(ScriptLimits.About(mode), 60),
+            };
+            foreach (var box in new[] { "pressed", "hover_pressed" })
+                button.AddThemeStyleboxOverride(box, Picked);
+            button.Toggled += isOn =>
+            {
+                if (isOn)
+                    _about.Text = ScriptLimits.About(mode);
+            };
+            _buttons[mode] = button;
+            (isMost ? most : rest).AddChild(button);
+        }
+        AddChild(most);
+        AddChild(rest);
+        AddChild(_about);
+        Mode = ScriptMode.Conversation;
+    }
+
+    public ScriptMode Mode
+    {
+        get => _buttons.First(b => b.Value.ButtonPressed).Key;
+        set => _buttons[value].ButtonPressed = true;
     }
 }

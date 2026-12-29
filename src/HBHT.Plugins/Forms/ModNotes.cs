@@ -109,8 +109,13 @@ public static class ModNotes
         return notes;
     }
 
-    private static IEnumerable<ModNote> OfScript(PluginCatalog catalog, RecordId script) => catalog.Plugins.Contains(script) && catalog.Plugins.GetJson(script) is { } json
-        ? ScriptNotes.Of(new ScriptGraph(json, ScriptForm.CallersOf(catalog, script).Count > 0), catalog.Plugins).Select(n => new ModNote(script, ScriptForm.PathOf(n.Key).Text, n.Says)) : [];
+    private static IEnumerable<ModNote> OfScript(PluginCatalog catalog, RecordId script)
+    {
+        if (!catalog.Plugins.Contains(script) || catalog.Plugins.GetJson(script) is not { } json)
+            return [];
+        var graph = new ScriptGraph(json, ScriptForm.CallersOf(catalog, script).Count > 0);
+        return ScriptNotes.Of(graph, catalog.Plugins, ScriptLimits.Of(catalog, script, graph)).Select(n => new ModNote(script, ScriptForm.PathOf(n.Key).Text, n.Says));
+    }
 
     /// <summary>What there is to say of a journal entry, or null for nothing.</summary>
     public static ModNote? OfEntry(PluginCatalog catalog, RecordId entry) =>

@@ -53,6 +53,28 @@ public sealed class ScriptForm
         }
     }
 
+    private (PluginCatalog? Of, bool Is) _isStaged;
+
+    /// <summary>What the script can't do where it plays, or one of its lines (docs/systems/editor.md#what-cant-be-done-here).</summary>
+    public ScriptLimits LimitsAt(string? key = null)
+    {
+        if (Session.Catalog is var catalog && _isStaged.Of != catalog)
+            _isStaged = (catalog, ScriptLimits.IsStaged(catalog, Script));
+        return new ScriptLimits(Mode, _isStaged.Is, Graph.CardOf(key)?.InTrack is not null);
+    }
+
+    /// <summary>What it is: a conversation, a cut-scene or another kind.</summary>
+    public ScriptMode Mode => ScriptLimits.ModeOf(Form.Json);
+
+    /// <summary>What wouldn't work any more were it of another kind (<see cref="ScriptLimits.LossesOf"/>).</summary>
+    public IReadOnlyList<ScriptLoss> LossesAs(ScriptMode mode) => ScriptLimits.LossesOf(Session.Catalog, Script, Graph, mode);
+
+    /// <summary>What's noted on the script for whoever changes it next, or null for nothing.</summary>
+    public string? Note => (string?)Form.Json?["note"] is { Length: > 0 } note ? note : null;
+
+    /// <summary>Whether the script is the mod's own rather than one it changes.</summary>
+    public bool IsOwn => Script.Namespace == Session.Mod?.Id;
+
     /// <summary>
     /// Someone a script is about where it's played by itself (<see cref="Who.Subject"/>): the first whom a script runs it about by name, or runs what runs it about, however many scripts that's through. Null
     /// for no one known.
@@ -108,7 +130,7 @@ public sealed class ScriptForm
     public string? Player => Session.Plugins.TrySingleton<NewGameRecord>()?.Leader.ToString();
 
     /// <summary>The keys that new nodes get.</summary>
-    public ScriptNames Names => new(Session.Mod?.Id ?? "", Script.Namespace == Session.Mod?.Id);
+    public ScriptNames Names => new(Session.Mod?.Id ?? "", IsOwn);
 
     /// <summary>What a node says, or does, to tell which it is.</summary>
     public string Says(string key) => Graph[key] is { } step ? Says(step) : "a line that isn't there";
@@ -131,6 +153,9 @@ public sealed class ScriptForm
         if (WhyNot is { } why)
             throw new ModEditException(why);
         var made = link is { Name: { } name } pick ? Session.Starting(pick.Id, pick.From, name) : null;
+        // One that's made to be run here is of the same kind, to do what this one can.
+        if (made is not null && link!.Value is { From: null, Id.Type: RecordTypes.Script })
+            ScriptLimits.SetMode(made, Mode, ScriptLimits.HasBackdrop(Mode) ? BackdropHere : null);
         Session.Edit($"{what}, in {RecordNames.Of(Session.Catalog, Script)}", mod =>
         {
             if (made is not null)
@@ -148,6 +173,19 @@ public sealed class ScriptForm
 
     /// <summary>An op of a kind, with the link it can't be without.</summary>
     private static JsonObject Op(string kind, LinkPick? link) => (JsonObject)FormEdits.Starting(FieldType.Of(typeof(ScriptOp)), kind, link?.Id)!;
+
+    private RecordId? BackdropHere => RecordId.TryParse((string?)Form.Json?["backdrop"] ?? "", out var backdrop) ? backdrop : ScriptLimits.FirstBackdrop(Session.Catalog);
+
+    /// <summary>Makes the script of another kind. One whose words are over a picture gets the first backdrop there is, where it has none, and any other has none.</summary>
+    public void SetMode(ScriptMode mode) => Edit($"Make it {FieldWords.A(ScriptLimits.NameOf(mode))}", r => ScriptLimits.SetMode(r, mode, BackdropHere));
+
+    /// <summary>Writes a note for whoever changes the script next, on a line, or with no key on the whole script. With nothing in it, takes it out.</summary>
+    public void WriteNote(string? key, string text)
+    {
+        var (on, was) = (key is null ? "the script" : Says(key), key is null ? Note : Graph[key]?.Note);
+        Edit(text.Trim().Length == 0 ? $"Take out the note on {on}" : was is null ? $"Write a note on {on}" : $"Change the note on {on}",
+            r => FormEdits.Set(r, Form.Type, (key is null ? FieldPath.Root : PathOf(key)).Field("note"), text.Trim() is { Length: > 0 } note ? note : null));
+    }
 
     /// <summary>Starts a script that has nothing in it.</summary>
     public void Begin(string? speaker = null) => Edit("Start it", r => ScriptEdits.Begin(r, speaker));
