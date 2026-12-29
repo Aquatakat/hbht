@@ -299,7 +299,8 @@ Lines come one after another. To have something go on whatever line is being rea
 - **Two at the same moment**: give each a track. Where they're to meet, one's node has the setup `{ "op": "track.signal", "signal": "he's there" }` and the effect `{ "op": "track.wait", "signal": "she's there" }`, and the other's the same the other way round.
 - **To hold the talk** until a track is done, end a line on `{ "op": "track.wait", "track": "folk" }`.
 - **To have someone vanish, or appear**, fade them: `{ "op": "actor.fade", "entity": "aidyn:entity/0x022F", "ticks": 60 }` in a line's setup takes a second, with their shadow and what they hold. `"alpha": 255` brings them back, and 128 leaves them half seen through. With no `ticks` it's at once, so in the setup that spawns someone it has them come in unseen. The talk goes on meanwhile; a `script.wait` of as many ticks waits for it.
-- **To have someone look at something**, turn their head: `{ "op": "actor.look", "entity": "aidyn:entity/0x0243", "at": "aidyn:entity/0x023F" }` in a line's setup has Brenna look at Alaron, and go on looking as he walks about, whatever else she's doing. `"mark": 12` in place of `at` is a mark of the stage. `"turn"`, `"nod"` and `"tilt"` move it from there, or by themselves from how she's holding it, in degrees: to her right, down, and toward her right shoulder, or the other way for less than 0. A small tilt says a lot. `"ticks"` is how long she takes to come to it, 20 if you leave it out. The same op with only the `entity` has her stop.
+- **To have someone look at something**, turn their head: `{ "op": "actor.look", "entity": "aidyn:entity/0x0243", "at": "aidyn:entity/0x023F" }` in a line's setup has Brenna look at Alaron, and go on looking as he walks about, whatever else she's doing. `"mark": 12` in place of `at` is a mark of the stage. `"turn"`, `"nod"` and `"tilt"` move it from there, or by themselves from how she's holding it, in degrees: to her right, down, and toward her right shoulder, or the other way for less than 0. A small tilt says a lot. `"ticks"` is how long she takes to come to it, 20 if you leave it out. The same op with only the `entity` has her stop. For someone of your own whose eyes turn, `"eyesOnly": true` is a glance: the eyes go and the head stays.
+- **To have someone smile**, or look angry or sad, in a line's setup: `{ "op": "actor.express", "entity": "mymod:entity/mira", "expression": "hbht:expression/smile" }`. They keep it through what they do and say until you give them another, or the op with only the `entity`, which takes it off. `"strength": 0.5` is half of it, and `"ticks"` how long it takes to come, 15 if you leave it out. This one works in an ordinary conversation as well, for whoever's talked to and for `hbht:who/leader`. It's only for models of your own that [have a face](#a-face): the game's own have theirs painted on.
 - **Whoever moved someone last has them**, and the camera too. Stop a track to have its people stand.
 - **`camera.goRound`** goes from where the camera is. `distance` and `height` have it come nearer or rise on its way, and fewer `degrees` over the `ticks`, with no `loops`, is one sweep that ends.
 - **Only cut-scenes have these.** In a conversation the world goes on by itself, and the camera is the game's.
@@ -372,7 +373,8 @@ In the file it's this:
 - **`mode`** is what comes after an animation: `Once` has them stand again, `Repeated` goes on till the next cue and `Held` leaves them as it ended.
 - **Stepping back,** staggering or being shoved is an animation of your own: walking, they always face the way they go. One that ends somewhere else than it began takes them there, and they go on from there ([how](#a-step-back)). `"carries": "Always"` on a cue takes them along with one that comes back again, such as a blow that sends them reeling, and `"Never"` plays any on the spot.
 - **`holds`** puts an item in their hand: `[ { "tick": 60, "item": "aidyn:item/0x0710" } ]`, and with no `item` puts it away. `"scale": 1.5` has it half as big again, as `actor.hold`'s does in a cut-scene.
-- **`looks`** turns their head: `[ { "tick": 40, "at": "brenna" }, { "tick": 200, "nod": 15, "ticks": 30 }, { "tick": 260 } ]` has them look at someone in the cast from tick 40, hang their head at 200, and stop at 260. It can be a `position` too, in place of `at`, and has `turn` and `tilt` as `actor.look` does in a cut-scene.
+- **`looks`** turns their head: `[ { "tick": 40, "at": "brenna" }, { "tick": 200, "nod": 15, "ticks": 30 }, { "tick": 260 } ]` has them look at someone in the cast from tick 40, hang their head at 200, and stop at 260. It can be a `position` too, in place of `at`, and has `turn`, `tilt` and `eyesOnly` as `actor.look` does in a cut-scene.
+- **`expressions`** are what's on their face, for a model of your own that [has any](#a-face): `[ { "tick": 40, "expression": "hbht:expression/smile" }, { "tick": 200 } ]` has them smile from tick 40 and stop at 200. `strength` and `ticks` are as in `actor.express`.
 - **The camera shakes** by `shakes`, beside its `path`: `"shakes": [ { "tick": 60, "length": 90, "strength": 2.5, "speed": 4 } ]` is the ground shaking for a second and a half. `strength` is how far it turns the view, in degrees, and `speed` how many times it swings in a second. A ship in a storm is about 4 and 0.2, and a camera held by hand 0.6 and 0.4. It comes in and dies away by itself. In the editor K puts one in, Up and Down make it stronger or weaker, and its bar is dragged.
 - **The camera** eases from key to key. `"easing": "None"` has it come to one in a straight line at one speed, `cut` has it there at once, and `roll` leans it. One aimed at someone who isn't in the party is passed over.
   A move with more in it than keys give can be [made in Blender](#a-camera-moved-in-blender).
@@ -618,7 +620,7 @@ In Blender: File, Export, glTF 2.0, as **glTF Binary (.glb)**, with Data, Compre
 
 - **One unit is a unit of the map**, and a person is about 1.7 tall, so Blender's metres are right. Its origin is what stands on the ground. For a weapon, the origin is the grip, and the blade goes up (Blender's Z).
 - **What's drawn** is each material's colour, its texture (a PNG or JPEG), and vertex colours, times each other, with cut-out and blended transparency, and one- or two-sided faces. The sun, the time of day and the fog light it with the scenery around it. A material exported as unlit isn't shaded by its shape.
-- **What's left out**, and said in the Problems panel as worth a look: normal, roughness, metal, occlusion and glow maps, cameras, lights, shape keys, loose edges, and a second set of vertex colours.
+- **What's left out**, and said in the Problems panel as worth a look: normal, roughness, metal, occlusion and glow maps, cameras, lights, shape keys (which are for a [model that moves](#a-face)), loose edges, and a second set of vertex colours.
 - **What's refused, with what to do about it**: a texture moved by a Mapping node, compressed models (Draco, meshopt), and WebP or KTX images.
 
 **Put it on the map** by dragging it from the list onto the ground, or `mod place mymod:scene/hut K08 72,40`. It isn't solid: what's solid is the chunk's collision, which a mod can't change yet, so people walk through it. Stand a hut where nobody can go, or against something solid.
@@ -660,6 +662,25 @@ That's for `hbht-cli mod write`, which begins it as a copy of the game's giant r
 - **When a blow lands** is the body's `strike`, as a share of the attack's length: 0.5 is halfway through. In the editor, the button beside **Strike** shows the attack, to drag to where yours connects.
 - **Talk is for those with a sheet.** Someone whose entity has no `sheet` stands still as they speak, as in the original.
 - **For something the names don't cover**, change the actor's `states`, as [below](#animations).
+
+### A face
+
+Your own people can look about with their eyes, blink, and smile when a scene tells them to. All of it goes by what you call things in Blender, and none of it is needed.
+
+1. **Eyes that turn.** Make each eye a ball of its own, and give it a bone called `eye.L` or `eye.R` that starts at the ball's middle, under the `head` bone, with the ball weighted wholly to it. In parts, call the two objects that, with their origins in the middle. From then on, whatever they're told to look at, the eyes go to first and the head comes after.
+2. **Expressions, as shape keys.** Give the face's mesh a shape key for each (Object Data, *Shape Keys*, +), named for it: `smile`, `frown`, `angry`, `sad`, `surprised` or `afraid`. For half a face at a time, `smile.L` and `smile.R` go together. Leave their values at 0.
+3. **Or as poses**, if your face has bones for brows, lids and a jaw: an action of one frame, called `Angry` say, with those bones as you want them. Only what's under the `head` bone counts, and not the eyes.
+4. **A blink** is a shape key or a pose called `blink`, with the eyes shut. They blink by it from then on, by themselves.
+5. **A mouth that moves in talk** is a shape key too, `mouth_open` say. Key its value in an action of the shape keys' own called `Talk`, as the armature's is. Blender calls the second one `Talk.001`, and the two are played together.
+6. **Export** as before, with *Shape Keys* on under Data, and *Shape Key Animations* under Animation. Leave *Apply Modifiers* off if your shape keys don't come through.
+
+Bringing it in says which expressions it found, and what each is made of. To try them, open the actor's page in the editor: under the model, **Face** puts each on it, **Looks** has it look at you as you go round it, and **Close up** goes in to the face. Then a [cut-scene](#a-cut-scene-where-things-happen-at-once), a talk or a [composed shot](#a-shot-of-your-own) can ask for one.
+
+- **For an expression of your own**, add `{ "id": "mymod:expression/smirk", "label": "smirk" }`, and call the shape key or the pose `smirk`.
+- **If your model's names are nothing like these**, say in the actor's `expressions` what each is: `{ "expression": "hbht:expression/smile", "shapes": { "mouth_up": 0.8, "cheek": 0.5 } }`, or `"pose"` and the name of one.
+- **`look`**, in the actor, has `eyes` (which they are, if they aren't found), and `eyesTurn` and `eyesNod`, how far they go to the side and up or down, in degrees.
+- **`"unblinking": true`** in the actor stops it blinking.
+- Someone whose model hasn't the one a scene asks for keeps the face they have, and **Problems** says so.
 
 ### A new model for one of the game's people
 

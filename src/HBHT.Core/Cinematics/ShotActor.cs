@@ -104,8 +104,8 @@ public sealed partial class ShotActor
     /// <summary>What its record says.</summary>
     public ShotMember Member { get; }
 
-    /// <summary>What its animations' branches roll from.</summary>
-    internal uint Seed { get; }
+    /// <summary>What its animations' branches roll from, and their eyes blink by.</summary>
+    public uint Seed { get; }
 
     /// <summary>Whether they go over the ground, rather than wherever they're put.</summary>
     public bool OnFoot => _onFoot;
@@ -192,7 +192,7 @@ public sealed partial class ShotActor
     internal Matrix4x4? Locator(int tick, int locator)
     {
         var pose = At(tick);
-        return _motion?.LocatorAt(locator, pose.State, pose.Clock, Rig, GazeAt(tick)) is { } local ? local * Placed(pose) : null;
+        return _motion?.LocatorAt(locator, pose.State, pose.Clock, Rig, GazeAt(tick)?.Head) is { } local ? local * Placed(pose) : null;
     }
 
     // ---- Its hands ---------------------------------------------------------------------------------------------------
@@ -217,7 +217,12 @@ public sealed partial class ShotActor
 
     private HeadRig? _rig;
     private bool _isRigged;
-    private IReadOnlyList<HeadLook>? _looks;
+    private (IReadOnlyList<HeadLook> Head, IReadOnlyList<HeadLook> Eyes)? _looks;
+    private IReadOnlyList<ExpressionCue>? _faces;
+
+    /// <summary>What's on their face on a tick (docs/formats/actors.md#expressions), or null for nothing.</summary>
+    public FaceMix? ShowsAt(int tick) => Member.Expressions is not { Count: > 0 } expressions ? null
+        : ExpressionCues.At(_faces ??= [.. expressions.OrderBy(e => e.Tick).Select(e => new ExpressionCue(e.Tick, Math.Max(0, e.Ticks ?? ExpressionCues.UsualTicks), e.Expression, e.Strength ?? 1))], tick);
 
     /// <summary>The cast they're of, to look at.</summary>
     internal IReadOnlyList<ShotActor> Among { get; set; } = [];
@@ -234,15 +239,28 @@ public sealed partial class ShotActor
     }
 
     /// <summary>
-    /// Which way their head is turned over what they're doing on a tick (docs/formats/actors.md#heads), or null for as that has it. Whoever they look at may change without them, so it's worked out as it's asked for and not kept.
+    /// Which way their head and their eyes are turned over what they're doing on a tick (docs/formats/actors.md#heads), or null for as that has it. Whoever they look at may change without them, so it's worked out as it's asked for and not kept.
     /// </summary>
-    public HeadTurn? GazeAt(int tick)
+    public Gaze? GazeAt(int tick)
     {
         if (Member.Looks is not { Count: > 0 } looks || Rig is not { } rig)
             return null;
-        _looks ??= [.. looks.OrderBy(l => l.Tick).Select(l => new HeadLook(l.Tick, Math.Max(0, l.Ticks ?? HeadLooks.UsualTicks), PlaceOf(l), new HeadTurn(l.Turn, l.Nod, l.Tilt)))];
+        var (heads, eyes) = _looks ??= Told(looks);
         var pose = At(tick);
-        return rig.Stand(pose.State, pose.Clock) is { } stand ? HeadLooks.At(_looks, tick, rig, stand) : null;
+        return rig.Stand(pose.State, pose.Clock) is { } stand ? HeadLooks.At(heads, eyes, tick, rig, stand) : null;
+    }
+
+    private (IReadOnlyList<HeadLook>, IReadOnlyList<HeadLook>) Told(IReadOnlyList<ShotLook> looks)
+    {
+        var (heads, eyes) = (new List<HeadLook>(), new List<HeadLook>());
+        foreach (var l in looks.OrderBy(l => l.Tick))
+        {
+            var look = new HeadLook(l.Tick, Math.Max(0, l.Ticks ?? HeadLooks.UsualTicks), PlaceOf(l), new HeadTurn(l.Turn, l.Nod, l.Tilt), l.EyesOnly);
+            eyes.Add(HeadLooks.ForEyes(look, heads.Count > 0 ? heads[^1] : null));
+            if (!l.EyesOnly)
+                heads.Add(look);
+        }
+        return (heads, eyes);
     }
 
     private Func<int, Vector3?>? PlaceOf(ShotLook look)

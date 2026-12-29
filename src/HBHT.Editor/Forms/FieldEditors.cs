@@ -436,7 +436,7 @@ public sealed class LinkEditor : FieldEditor
         _name.Dropped += id => Form.Link(Field, id);
         _name.Pressed += () =>
         {
-            // What the engine has itself, a place in the party or a grip, is no record to open, only one to pick.
+            // What the engine has itself, a place in the party, a grip or an expression, is no record to open, only one to pick.
             if (Target is { } id && id.Namespace != RecordId.EngineNamespace)
                 Form.Open(id);
             else if (Form.CanChange)
@@ -467,7 +467,7 @@ public sealed class LinkEditor : FieldEditor
         foreach (var state in new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color" })
             _name.AddThemeColorOverride(state, state == "font_hover_color" ? colour.Lightened(0.35f) : colour);
         _name.TooltipText = target is { } there
-            ? $"{Form.Form.Words.Link(there.ToString())}\n{there}{(broken is null ? there.Namespace == RecordId.EngineNamespace ? $"\n{(Who.Is(there) ? Who.Means(there) : Grips.Means(there))}" : "\nClick to open it, or Ctrl+click beside." : $"\n{broken}")}{(Form.CanChange ? "\nType or press Enter to pick another, Delete to clear it, or drop a record here." : "")}"
+            ? $"{Form.Form.Words.Link(there.ToString())}\n{there}{(broken is null ? there.Namespace == RecordId.EngineNamespace ? $"\n{(Who.Is(there) ? Who.Means(there) : Grips.Is(there) ? Grips.Means(there) : Expressions.Means(there))}" : "\nClick to open it, or Ctrl+click beside." : $"\n{broken}")}{(Form.CanChange ? "\nType or press Enter to pick another, Delete to clear it, or drop a record here." : "")}"
             : $"Names {FieldWords.Either(Form.Form.TargetsAt(Field) is { Count: > 0 } t ? t : ["record"])}.{(Form.CanChange ? " Click or type to pick one, or drop one here." : "")}";
         _pick.Visible = Form.CanChange;
         // With nothing to pick, it's only a link.

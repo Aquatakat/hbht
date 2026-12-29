@@ -7,7 +7,7 @@ namespace HBHT.Editor;
 
 /// <summary>
 /// An actor's states and branches, with the controls to drive its state machine by a request.
-/// <see cref="ModelView"/> does the playing; this only shows and asks.
+/// <see cref="ModelView"/> does the playing; this only shows and asks. For a model with a head, eyes that turn or a face, it has what tries those: an expression and how much of it, and where it looks.
 /// </summary>
 public partial class ActorPanel : VBoxContainer
 {
@@ -28,6 +28,12 @@ public partial class ActorPanel : VBoxContainer
     private readonly Tree _states = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
     private readonly List<TreeItem> _rows = [];
     private bool _selecting;
+    private readonly HBoxContainer _faceBar = new() { Visible = false };
+    private readonly OptionButton _expression = new() { TooltipText = "What's on its face, over whatever it's doing. These are the ones its model has, by the names of its shape keys and animations or by what's set under Expressions." };
+    private readonly HSlider _strength = new() { MinValue = 0, MaxValue = 1, Step = 0.05, Value = 1, CustomMinimumSize = new Vector2(90, 0), SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "How much of it" };
+    private readonly OptionButton _looks = new() { TooltipText = "Where it looks. Go round it to see how far its head and its eyes go." };
+    private readonly Label _blinks = new() { Modulate = new Color(1, 1, 1, 0.6f) };
+    private List<HBHT.Plugins.RecordId> _expressions = [];
 
     public ActorPanel()
     {
@@ -38,6 +44,19 @@ public partial class ActorPanel : VBoxContainer
         bar.AddChild(_inPlace);
         bar.AddChild(_clock);
         AddChild(bar);
+        _faceBar.AddChild(new Label { Text = "Face" });
+        _faceBar.AddChild(_expression);
+        _faceBar.AddChild(_strength);
+        _faceBar.AddChild(new Label { Text = "Looks" });
+        _faceBar.AddChild(_looks);
+        var closeUp = new Button { Text = "Close up", TooltipText = "Brings the camera in to the head, from in front of it. Scroll to come back out." };
+        closeUp.Pressed += () => CloseUp?.Invoke();
+        _faceBar.AddChild(closeUp);
+        _faceBar.AddChild(_blinks);
+        AddChild(_faceBar);
+        _expression.ItemSelected += _ => FaceTried?.Invoke();
+        _strength.ValueChanged += _ => FaceTried?.Invoke();
+        _looks.ItemSelected += _ => FaceTried?.Invoke();
 
         _states.Columns = 4;
         _states.HideRoot = true;
@@ -63,6 +82,53 @@ public partial class ActorPanel : VBoxContainer
         _request.ItemSelected += _ => RequestChanged?.Invoke(Request);
         _inPlace.Toggled += on => InPlaceChanged?.Invoke(on);
         _home.Pressed += () => HomePressed?.Invoke();
+    }
+
+    /// <summary>An expression or a way to look was picked, which only an actor that's driven has.</summary>
+    public event Action? FaceTried;
+
+    /// <summary>To see the head close.</summary>
+    public event Action? CloseUp;
+
+    /// <summary>Which expression is tried and how much of it, or null for none.</summary>
+    public FaceMix? Expression => _expression.Selected > 0 && _expression.Selected <= _expressions.Count ? new FaceMix([(_expressions[_expression.Selected - 1], (float)_strength.Value)]) : null;
+
+    /// <summary>Whether it looks at whoever's looking, and whether with its eyes alone.</summary>
+    public (bool Looks, bool EyesOnly) Looking => (_looks.GetSelectedId() > 0, _looks.GetSelectedId() == 2);
+
+    /// <summary>Gives it what there is to try of a model's face and head, or nothing for one with neither.</summary>
+    public void ShowFace(FaceRig? face, HeadRig? head, Func<HBHT.Plugins.RecordId, string> nameOf)
+    {
+        // One tried stays so through an edit.
+        var (was, looked) = (_expression.Selected > 0 && _expression.Selected <= _expressions.Count ? _expressions[_expression.Selected - 1] : (HBHT.Plugins.RecordId?)null, _looks.GetSelectedId());
+        _expressions = [.. face?.Face.Expressions.Keys.OrderBy(e => Expressions.Is(e) ? 0 : 1).ThenBy(e => e.ToString(), StringComparer.Ordinal) ?? Enumerable.Empty<HBHT.Plugins.RecordId>()];
+        _expression.Clear();
+        _expression.AddItem(_expressions.Count == 0 ? "no expressions" : "as it is");
+        foreach (var expression in _expressions)
+            _expression.AddItem(nameOf(expression));
+        _expression.Select(was is { } its ? _expressions.IndexOf(its) + 1 : 0);
+        _expression.Disabled = _expressions.Count == 0;
+        _strength.Editable = _expressions.Count > 0;
+        _looks.Clear();
+        _looks.AddItem("ahead", 0);
+        if (head is not null)
+            _looks.AddItem("at you", 1);
+        if (head?.HasEyes == true)
+            _looks.AddItem("at you, eyes only", 2);
+        _looks.Select(Math.Max(0, _looks.GetItemIndex(looked)));
+        _looks.Disabled = head is null;
+        _blinks.Text = face?.Blinks == true ? "Blinks" : "";
+        _faceBar.Visible = face is not null || head is not null;
+    }
+
+    /// <summary>Picks an expression by its name, and where it looks, as if by hand.</summary>
+    public void TryFace(string? expression, int looks)
+    {
+        if (expression is not null && Enumerable.Range(0, _expression.ItemCount).FirstOrDefault(i => _expression.GetItemText(i) == expression || i > 0 && _expressions[i - 1].ToString() == expression, -1) is >= 0 and var at)
+            _expression.Select(at);
+        if (_looks.GetItemIndex(looks) is >= 0 and var way)
+            _looks.Select(way);
+        FaceTried?.Invoke();
     }
 
     public event Action<int>? StateClicked;

@@ -182,6 +182,18 @@ internal static class ShotRules
                 yield return ($"{its}.position", "A position is three ordinary numbers.");
             if (look.Ticks < 0)
                 yield return ($"{its}.ticks", "Coming to look at something takes 0 ticks or more.");
+            if (look is { EyesOnly: true, Tilt: not 0 })
+                yield return ($"{its}.tilt", ScriptOp.ActorLook.NoTilt);
+        }
+        foreach (var face in member.Expressions ?? [])
+        {
+            var its = $"{at}.expressions[{face.Tick}]";
+            if (member.Model is { Type: RecordTypes.Scene })
+                yield return (its, "A scene has no face: only an entity or an actor has.");
+            if (face.Strength is < 0 or > 1 or float.NaN)
+                yield return ($"{its}.strength", ScriptOp.ActorExpress.NoStrength);
+            if (face.Ticks < 0)
+                yield return ($"{its}.ticks", ScriptOp.ActorExpress.NoTime);
         }
     }
 
@@ -396,6 +408,8 @@ internal static class ShotRules
                 yield return ($"{at}.holds[{hold.Tick}]", hold.Tick);
             foreach (var look in member.Looks ?? [])
                 yield return ($"{at}.looks[{look.Tick}]", look.Tick);
+            foreach (var face in member.Expressions ?? [])
+                yield return ($"{at}.expressions[{face.Tick}]", face.Tick);
         }
         foreach (var key in shot.Camera.Path)
             yield return ($"camera.path[{key.Tick}]", key.Tick);

@@ -448,7 +448,12 @@ public static class OrdinaryModel
             foreach (var (name, _) in moves ? attributes.Where(a => a.Key.StartsWith("JOINTS_", StringComparison.Ordinal) || a.Key.StartsWith("WEIGHTS_", StringComparison.Ordinal)).ToList() : [])
                 Take(name, name, "VEC4");
             if (List(primitive, "targets").Count > 0)
-                notes.Add("Its shape keys are left out, and it's drawn in its basis shape.");
+            {
+                if (moves)
+                    made["targets"] = primitive["targets"]!.DeepClone();
+                else
+                    notes.Add("Its shape keys are left out, and it's drawn in its basis shape: only what has an animation has them.");
+            }
             return made;
 
             bool Take(string name, string to, params string[] types)

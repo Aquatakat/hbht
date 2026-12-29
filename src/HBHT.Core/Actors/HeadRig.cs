@@ -37,12 +37,35 @@ public readonly record struct HeadTurn(float Turn, float Nod, float Tilt)
     private const float Degree = MathF.PI / 180;
 }
 
+/// <summary>Which way an eye is, from ahead of its head, in degrees: to their right, and down. None is as the animation has it.</summary>
+public readonly record struct EyeTurn(float Turn, float Nod)
+{
+    public static EyeTurn Mix(EyeTurn from, EyeTurn to, float share) => new(float.Lerp(from.Turn, to.Turn, share), float.Lerp(from.Nod, to.Nod, share));
+}
+
+/// <summary>Which way someone looks, over their animation (docs/formats/actors.md#heads).</summary>
+/// <param name="Head">Which way their head is, or null for as the animation has it.</param>
+/// <param name="First">Which way the first of their eyes is, of a model whose eyes turn (<see cref="SceneHead.Eyes"/>), and <paramref name="Second"/> the second.</param>
+public readonly record struct Gaze(HeadTurn? Head, EyeTurn First = default, EyeTurn Second = default)
+{
+    public EyeTurn Eye(int which) => which == 0 ? First : Second;
+
+    /// <summary>The same, or null for one that's as the animation has it all.</summary>
+    internal Gaze? OrNone => Head is null && First == default && Second == default ? null : this;
+}
+
 /// <summary>How a head stands on its body as an animation has it, in its scene's space.</summary>
 /// <param name="Pivot">What it turns about.</param>
-/// <param name="Eyes">About where its eyes are.</param>
+/// <param name="Eyes">Between its eyes, or about where they are on one whose eyes are painted.</param>
 /// <param name="Body">How its body is turned: ahead along Z and up along Y.</param>
 /// <param name="Own">Which way the animation itself has it.</param>
-public readonly record struct HeadStand(Vector3 Pivot, Vector3 Eyes, Quaternion Body, HeadTurn Own);
+public readonly record struct HeadStand(Vector3 Pivot, Vector3 Eyes, Quaternion Body, HeadTurn Own)
+{
+    /// <summary>What the first of its eyes turns about, where it has any that do, and <see cref="Second"/> the second.</summary>
+    public Vector3 First { get; init; }
+
+    public Vector3 Second { get; init; }
+}
 
 /// <summary>
 /// An actor's head as it's turned over whatever animation plays (docs/formats/actors.md#heads). It works out where the head is by the core's own pose of the scene, and the turn as a move in the scene's space that all the head's
@@ -63,6 +86,7 @@ public sealed class HeadRig
     private readonly int _heldRoot, _body;
     private readonly Vector3 _rootPivot;
     private readonly HashSet<int> _parts;
+    private readonly int[] _eyes;
     private readonly int _first;
     private readonly Quaternion _ahead, _bodyAhead;
 
@@ -72,11 +96,15 @@ public sealed class HeadRig
         _heldRoot = skeleton.Find(SceneNames.Transform(actor.RootTransform));
         _first = skeleton.Find(head.Nodes[0]);
         _parts = [.. head.Nodes.Select(skeleton.Find).Where(n => n >= 0)];
+        _eyes = [.. head.Eyes.Select(skeleton.Find).Where(n => n >= 0)];
         _body = skeleton.ParentOf(_first);
         (_ahead, _bodyAhead) = head.IsDrawnAhead ? (Quaternion.Identity, Quaternion.Identity) : (Back(_first), Back(_body));
 
         Quaternion Back(int node) => node >= 0 && TurnOf(skeleton.At(node, null, 0)) is { } rests ? Quaternion.Inverse(rests) : Quaternion.Identity;
     }
+
+    /// <summary>Whether it has eyes that turn by themselves.</summary>
+    public bool HasEyes => _eyes.Length > 0;
 
     /// <summary>Which parts it is, and how far it goes.</summary>
     public SceneHead Head { get; }
@@ -107,7 +135,11 @@ public sealed class HeadRig
         front = front.LengthSquared() > 1e-6f ? Vector3.Normalize(front) : Vector3.Normalize(up - top * Vector3.Dot(up, top));
         var side = Vector3.Cross(top, front);
         var stands = Quaternion.CreateFromRotationMatrix(new Matrix4x4(side.X, side.Y, side.Z, 0, top.X, top.Y, top.Z, 0, front.X, front.Y, front.Z, 0, 0, 0, 0, 1));
-        return new HeadStand(Vector3.Transform(Head.Pivot, head), Vector3.Transform(Head.Middle, head), stands, HeadTurn.Of(Quaternion.Inverse(stands) * faces));
+        var (first, second) = (Eye(0), Eye(1));
+        var eyes = _eyes.Length switch { 0 => Vector3.Transform(Head.Middle, head), 1 => first, _ => (first + second) / 2 };
+        return new HeadStand(Vector3.Transform(Head.Pivot, head), eyes, stands, HeadTurn.Of(Quaternion.Inverse(stands) * faces)) { First = first, Second = second };
+
+        Vector3 Eye(int which) => which < _eyes.Length ? At(_eyes[which], state, clock).Translation : default;
     }
 
     /// <summary>The way for it to look at a place in its scene's space, as far as it goes. The tilt is as the animation has it.</summary>
@@ -120,6 +152,36 @@ public sealed class HeadRig
         var back = Math.Clamp((180 - MathF.Abs(way.Turn)) / (180 - Behind), 0, 1);
         var far = Within(stand, way with { Tilt = stand.Own.Tilt });
         return far with { Turn = far.Turn * back, Nod = far.Nod * back };
+    }
+
+    /// <summary>The way for one of its eyes to look at a place in its scene's space with the head some way, as far as an eye goes.</summary>
+    /// <param name="head">Which way the head is, or null for as the animation has it.</param>
+    public EyeTurn EyeToward(HeadStand stand, HeadTurn? head, int eye, Vector3 place)
+    {
+        var turned = head ?? stand.Own;
+        var pivot = Vector3.Transform(eye == 0 ? stand.First : stand.Second, Move(stand, turned));
+        var to = place - pivot;
+        if (to.LengthSquared() < 1e-6f)
+            return default;
+        var way = HeadTurn.Way(Vector3.Transform(to, Quaternion.Inverse(stand.Body * turned.Rotation)));
+        var about = HeadTurn.Way(Vector3.Transform(to, Quaternion.Inverse(stand.Body)));
+        // As the head gives up on what goes round behind, and as an eye does for a head that's turned from it.
+        var back = Math.Clamp((180 - MathF.Max(MathF.Abs(way.Turn), MathF.Abs(about.Turn))) / (180 - Behind), 0, 1);
+        var far = EyesWithin(new EyeTurn(way.Turn, way.Nod));
+        return new EyeTurn(far.Turn * back, far.Nod * back);
+    }
+
+    /// <summary>A turn kept to how far an eye goes.</summary>
+    public EyeTurn EyesWithin(EyeTurn turn) => new(Math.Clamp(turn.Turn, -Head.EyeReach.Turn, Head.EyeReach.Turn), Math.Clamp(turn.Nod, -Head.EyeReach.Nod, Head.EyeReach.Nod));
+
+    /// <summary>The move that has one of its eyes some way, in its scene's space, once the head has made its own: about where it is, from how the head faces.</summary>
+    public static Matrix4x4 EyeMove(HeadStand stand, HeadTurn? head, int eye, EyeTurn to)
+    {
+        var turned = head ?? stand.Own;
+        var pivot = Vector3.Transform(eye == 0 ? stand.First : stand.Second, Move(stand, turned));
+        var faces = stand.Body * turned.Rotation;
+        var turn = faces * new HeadTurn(to.Turn, to.Nod, 0).Rotation * Quaternion.Inverse(faces);
+        return Matrix4x4.CreateTranslation(-pivot) * Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(turn)) * Matrix4x4.CreateTranslation(pivot);
     }
 
     /// <summary>A turn kept to how far the head goes. An animation that has it further is let be.</summary>

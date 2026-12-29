@@ -52,6 +52,9 @@ public sealed class SceneJoints
     /// <summary>Where the scene marks its hands (locators 0 and 1), and where they can be told to be without (<see cref="Hands"/>).</summary>
     public SceneHands Hands { get; private init; } = SceneHands.None;
 
+    /// <summary>Its shape keys and the poses of its face, or null for one with none. Read here, it hasn't what mods' animations do with them (<see cref="SceneAsset.Face"/>).</summary>
+    public SceneFace? Face { get; private init; }
+
     private SceneHead.Finder? _finder;
 
     /// <summary>The head that's found in it (docs/formats/actors.md#heads), or null for one with none. An actor's is <see cref="SceneHead.For"/>.</summary>
@@ -130,6 +133,6 @@ public sealed class SceneJoints
         var finder = new SceneHead.Finder(file, joints, parents, hands);
         // A model of a mod's own has it by its bone's name, the first of them where several say so.
         var head = joints.Values.Where(j => j.Bone is { } bone && ModelWords.Places(bone, isEmpty: false).Contains(ModelWords.Head)).Select(j => j.Transform).Take(1).ToList();
-        return new SceneJoints(joints) { Hands = hands, _finder = finder, Head = finder.Of(head.Count > 0 ? head : finder.Find()) };
+        return new SceneJoints(joints) { Hands = hands, Face = SceneFace.Read(file), _finder = finder, Head = finder.Of(head.Count > 0 ? head : finder.Find()) };
     }
 }

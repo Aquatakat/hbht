@@ -305,7 +305,7 @@ public sealed class ShotCast
 
     /// <summary>Whether two of a cast are the same in all that they say.</summary>
     public static bool IsSame(ShotMember a, ShotMember b) => ReferenceEquals(a, b) || a.Key == b.Key && a.Entity == b.Entity && a.Model == b.Model && a.Scale == b.Scale && a.Flies == b.Flies && a.Silent == b.Silent && a.Path.SequenceEqual(b.Path)
-        && (a.Cues ?? []).SequenceEqual(b.Cues ?? []) && (a.Holds ?? []).SequenceEqual(b.Holds ?? []) && (a.Looks ?? []).SequenceEqual(b.Looks ?? []);
+        && (a.Cues ?? []).SequenceEqual(b.Cues ?? []) && (a.Holds ?? []).SequenceEqual(b.Holds ?? []) && (a.Looks ?? []).SequenceEqual(b.Looks ?? []) && (a.Expressions ?? []).SequenceEqual(b.Expressions ?? []);
 
     /// <summary>The ticks that the camera is aimed at someone from, in words: "1.0 s and 3.5 s"; or null for none.</summary>
     public static string? AimedAt(ShotCamera camera, string who)

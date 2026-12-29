@@ -16,6 +16,9 @@ public sealed class PosedScene
     private readonly ScrollingScene? _scrolling;
     private readonly List<(Node3D Node, Transform3D At)> _rest;
     private RecordId? _playing;
+    private readonly SceneFace? _face;
+    private readonly ShapedMeshes? _shapes;
+    private readonly float[] _weights;
 
     private PosedScene(Node3D node, GlbScene glb, ScrollingScene? scrolling)
     {
@@ -27,6 +30,8 @@ public sealed class PosedScene
         _player = Nodes.FindAll<AnimationPlayer>(node).FirstOrDefault();
         _player?.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
         _rest = [.. Nodes.FindAll<Node3D>(node).Where(n => n != node).Select(n => (n, n.Transform))];
+        (_face, _shapes) = (glb.Face, ShapedMeshes.For(node, glb.Face?.Shapes));
+        _weights = new float[_face?.Shapes.Count ?? 0];
         Facings = Billboards.Facings(node);
     }
 
@@ -64,6 +69,10 @@ public sealed class PosedScene
         }
         _mirroring?.Update();
         _skinned?.Update();
+        if (_shapes is null)
+            return;
+        _face!.At(animation, clock - 1, _weights);
+        _shapes.Set(_weights);
     }
 
     /// <summary>Has its scrolling textures as they are once it's been drawn so many times.</summary>

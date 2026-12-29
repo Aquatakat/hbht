@@ -1,3 +1,4 @@
+using HBHT.Core.Actors;
 using HBHT.Core.Rng;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
@@ -116,6 +117,59 @@ public partial class ModelView : VBoxContainer
             ShowFrame();
         };
         _actorPanel.HomePressed += Home;
+        // The head and the face go over what the state machine plays, as in the game.
+        _actorPanel.FaceTried += () =>
+        {
+            if (_animator is null && _actor is not null)
+                _actorPanel.Drive(_actorPanel.Request);
+            ShowTried(1);
+        };
+        _actorPanel.CloseUp += CloseUp;
+    }
+
+    // How the head and the eyes go to where they're told in the panel, and the tick it blinks by.
+    private HeadRig? _head;
+    private Gaze _gaze;
+    private int _age;
+    private SceneFace? _face;
+    private ShapedMeshes? _shapes;
+    private float[] _weights = [];
+
+    /// <summary>Picks what's tried of a face, as the panel does.</summary>
+    public void TryFace(string? expression, int looks)
+    {
+        if (_actor is not null)
+            _actorPanel.TryFace(expression, looks);
+    }
+
+    /// <summary>Brings the camera in to the head, from in front of it.</summary>
+    public void CloseUp()
+    {
+        if (_head?.Stand(_animator?.State ?? _actor!.InitialState, _animator?.Frame ?? 1) is not { } stand || _content is null || Bounds(_content) is not { } all)
+            return;
+        var ahead = System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitZ, stand.Body);
+        (_orbit.Yaw, _orbit.Pitch) = (MathF.Atan2(ahead.X, ahead.Z) + 0.3f, -0.05f);
+        _orbit.Frame(_camera, stand.Eyes.ToGodot() + _motion, all.Size.Y * 0.1f);
+    }
+
+    /// <summary>Has the actor that's driven look and show what the panel says, some ticks on.</summary>
+    private void ShowTried(int ticks)
+    {
+        if (_animator is null || _pose is not null)
+            return;
+        _age += ticks;
+        var (looks, eyesOnly) = _actorPanel.Looking;
+        if (_head is not null && _head.Stand(_animator.State, _animator.Frame) is { } stand)
+        {
+            var at = (_camera.GlobalPosition - _motion).ToNumerics();
+            var head = looks && !eyesOnly ? _head.Toward(stand, at) : stand.Own;
+            head = HeadTurn.Mix(_gaze.Head ?? stand.Own, head, Math.Min(1, 0.12f * ticks));
+            _gaze = new Gaze(head, Eye(0), Eye(1));
+            _animator.Look(_head, looks || MathF.Abs(head.Turn - stand.Own.Turn) + MathF.Abs(head.Nod - stand.Own.Nod) + MathF.Abs(head.Tilt - stand.Own.Tilt) > 0.5f ? _gaze : null);
+
+            EyeTurn Eye(int which) => EyeTurn.Mix(_gaze.Eye(which), looks && _head.HasEyes ? _head.EyeToward(stand, head, which, at) : default, Math.Min(1, 0.4f * ticks));
+        }
+        _animator.Express(_actorPanel.Expression, 0, _age);
     }
 
     /// <summary>Runs an actor's state machine for a request, as the Drive switch does.</summary>
@@ -174,6 +228,7 @@ public partial class ModelView : VBoxContainer
         if (_actor is null || _content is null || _glb is null || ActorAnimator.Create(_content, _actor, _glb, new Lcg(0)) is not { } animator)
             return;
         (_animator, _pose, _fraction) = (animator, pose, 0);
+        GiveFace(animator);
         animator.Driven = true;
         animator.Motion.Strike(pose);
         animator.Follow();
@@ -249,6 +304,7 @@ public partial class ModelView : VBoxContainer
         _pose = null;
         _particles?.Head.Clear();
         _root = null;
+        (_head, _gaze, _face, _shapes) = (null, default, null, null);
         _glb?.Dispose();
         _headGlb?.Dispose();
         (_glb, _headGlb) = (null, null);
@@ -331,6 +387,9 @@ public partial class ModelView : VBoxContainer
 
         _mirroring = MirroredMeshes.For(scene, file.Extras);
         _skinned = SkinnedMeshes.For(scene, file.Extras);
+        (_face, _shapes) = (file.Face, ShapedMeshes.For(scene, file.Face?.Shapes));
+        _weights = new float[_face?.Shapes.Count ?? 0];
+        ShowShapes(null, 0);
         _player = Nodes.FindAll<AnimationPlayer>(scene).FirstOrDefault();
         if (_player is not null)
         {
@@ -364,6 +423,11 @@ public partial class ModelView : VBoxContainer
             _actorPanel.RequestNames = n => _plugins?.TryGet<RequestRecord>(Requests.Id(n))?.Label;
             _actorPanel.Show(actor, n => actor.StateAt(n) is { } s ? clips.Clip(s.Animation)?.Length ?? 0 : 0);
             _actorPanel.Visible = !IsBare;
+            if (!IsBare && _plugins is { } plugins && plugins.TryGet<ActorRecord>(actor.Id) is { } its)
+            {
+                _head = HeadRig.For(plugins, its);
+                _actorPanel.ShowFace(file.Face is null ? null : FaceRig.For(plugins, its), _head, e => Expressions.Is(e) ? Expressions.NameOf(e) : plugins.TryGet<ExpressionRecord>(e)?.Label ?? e.ToString());
+            }
             _ground = Ground(radius);
             _viewport.AddChild(_ground);
             if (!followsEdit)
@@ -444,6 +508,7 @@ public partial class ModelView : VBoxContainer
             // The state machine ticks at 60 Hz, and the root's motion moves the whole actor.
             _fraction += delta * 60;
             var before = _motion;
+            var ticks = (int)_fraction;
             for (; _fraction >= 1; _fraction--)
             {
                 var moved = _animator.TickMotion(_pose?.Request ?? _actorPanel.Request);
@@ -455,6 +520,8 @@ public partial class ModelView : VBoxContainer
                 _particles?.Step();
             }
             _content!.Position = _motion;
+            if (ticks > 0)
+                ShowTried(ticks);
             // The camera follows the actor over the ground's grid.
             _orbit.Target += _motion - before;
             _orbit.Apply(_camera);
@@ -472,13 +539,23 @@ public partial class ModelView : VBoxContainer
         var tick = 0;
         if (_player is not null)
         {
-            TransformTracks.Apply(_player, _glb!.Driven);
-            if (_root is not null && _animator is null && (IsBare || _actorPanel.InPlace))
-                ActorAnimator.HoldRoot(_root, _pivot);
-            LayFingers();
-            _mirroring?.Update();
-            _skinned?.Update();
+            // One that's driven is posed already, with its head, eyes, face and fingers over the animation's.
+            if (_animator is null)
+            {
+                TransformTracks.Apply(_player, _glb!.Driven);
+                if (_root is not null && (IsBare || _actorPanel.InPlace))
+                    ActorAnimator.HoldRoot(_root, _pivot);
+                LayFingers();
+                _mirroring?.Update();
+                _skinned?.Update();
+            }
+            else
+            {
+                LayFingers();
+            }
             tick = (int)Math.Round(_player.CurrentAnimationPosition * 60);
+            if (_animator is null)
+                ShowShapes(Selected(), tick);
             _time.SetValueNoSignal(tick);
         }
         if (_animator is { Machine: var machine })
@@ -492,6 +569,21 @@ public partial class ModelView : VBoxContainer
             if (_actor is not null)
                 _actorPanel.Mark(_actor.States.FirstOrDefault(s => ActorAnimator.AnimationName(s) == Selected())?.Index ?? -1, "");
         }
+    }
+
+    /// <summary>Has as much of each shape key as an animation has at a tick, from 0, or as it stands for none. One that's driven sets them itself.</summary>
+    private void ShowShapes(string? animation, int tick)
+    {
+        if (_shapes is null)
+            return;
+        _face!.At(animation is not null && SceneNames.TryAnimation(animation, out var id) ? id : null, tick, _weights);
+        _shapes.Set(_weights);
+    }
+
+    private void GiveFace(ActorAnimator animator)
+    {
+        if (_plugins is { } plugins && _glb is { } glb && _actor is { } actor)
+            Models.GiveFace(animator, glb, plugins, plugins.TryGet<ActorRecord>(actor.Id) ?? actor);
     }
 
     private void TogglePlay() => SetPlaying(!_playing);
@@ -528,7 +620,12 @@ public partial class ModelView : VBoxContainer
         if (_actor is null || _content is null || _glb is null)
             return;
         Home();
+        // Its head and its eyes go back to how the animation has them.
+        _animator?.Look(null, null);
         _animator = on ? ActorAnimator.Create(_content, _actor, _glb, new Lcg(0)) : null;
+        if (_animator is not null)
+            GiveFace(_animator);
+        _gaze = default;
         _fraction = 0;
         _particles?.Head.Clear();
         if (_animator is not null && _plugins is not null)

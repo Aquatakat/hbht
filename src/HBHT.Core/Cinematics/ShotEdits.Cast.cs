@@ -244,7 +244,7 @@ public sealed partial class ShotEdits
 
     public static void SetPace(JsonObject record, string who, ShotWalk walk, int to)
     {
-        foreach (var its in new[] { ListOf(ShotCastPart.Mark), ListOf(ShotCastPart.Cue), ListOf(ShotCastPart.Hold), "looks" })
+        foreach (var its in new[] { ListOf(ShotCastPart.Mark), ListOf(ShotCastPart.Cue), ListOf(ShotCastPart.Hold), "looks", "expressions" })
         {
             if (Member(record, who)[its] is not JsonArray list)
                 continue;

@@ -32,6 +32,13 @@ public static class ExtrasKeys
     /// <summary>The extras of a node whose mesh an armature moves: what takes a vertex to each of its <see cref="Joints"/>, as twelve numbers, three of each row.</summary>
     public const string Binds = "binds";
 
+    /// <summary>The extras of a node whose mesh has shape keys, in a model of a mod's own: what its author called each, in their order. An animation's: the values of each that it moves, by its name, as an accessor's number.</summary>
+    public const string Shapes = "shapes";
+    /// <summary>The extras of a node whose mesh has shape keys: how much of each there is where nothing says.</summary>
+    public const string ShapeRest = "shapeRest";
+    /// <summary>The scene's extras, in a model of a mod's own: the poses of its face that its author made as animations, by their names (<see cref="SceneFace"/>).</summary>
+    public const string FacePoses = "facePoses";
+
     /// <summary>An animation's, or a still animation's, extras: the Borg6's archive index.</summary>
     public const string Borg6 = "borg6";
     /// <summary>A mod's animation's extras, in place of a Borg6: its ID.</summary>

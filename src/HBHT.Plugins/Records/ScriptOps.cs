@@ -91,6 +91,7 @@ public enum WorldValue
 [JsonDerivedType(typeof(ActorFace), "actor.face")]
 [JsonDerivedType(typeof(ActorFade), "actor.fade")]
 [JsonDerivedType(typeof(ActorLook), "actor.look")]
+[JsonDerivedType(typeof(ActorExpress), "actor.express")]
 [JsonDerivedType(typeof(BattleAddEnemy), "battle.addEnemy")]
 [JsonDerivedType(typeof(BattleArena), "battle.arena")]
 [JsonDerivedType(typeof(BattleApproach), "battle.approach")]
@@ -332,7 +333,7 @@ public partial record ScriptOp
     }
 
     /// <summary>
-    /// The actor turns their head: to look at another actor or a mark, or by so much, or both, over whatever they're doing. They go on looking, and follow whoever it is as they move, until another look, and with nothing to look at
+    /// The actor turns their head, and before it their eyes where their model has any: to look at another actor or a mark, or by so much, or both, over whatever they're doing. They go on looking, and follow whoever it is as they move, until another look, and with nothing to look at
     /// and no turn they're as their animation has them again. The scene goes on meanwhile: to wait for it, wait as many ticks. The port's own.
     /// </summary>
     /// <param name="Entity">The actor whose head turns.</param>
@@ -342,6 +343,7 @@ public partial record ScriptOp
     /// <param name="Nod">How far they nod it down, in degrees, or up for less than 0.</param>
     /// <param name="Tilt">How far they tilt it to their right shoulder, in degrees, or to their left for less than 0.</param>
     /// <param name="Ticks">How long they take to come to it. Left out, it's 20, a third of a second, and with 0 it's at once.</param>
+    /// <param name="EyesOnly">Only their eyes go there, as far as eyes do, and their head stays where it is or goes on to what it was told: a glance. The turn and the nod are the eyes' then.</param>
     public sealed record ActorLook(
         [property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId Entity,
         [property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId? At = null,
@@ -349,13 +351,40 @@ public partial record ScriptOp
         float Turn = 0,
         float Nod = 0,
         float Tilt = 0,
-        int? Ticks = null) : ScriptOp
+        int? Ticks = null,
+        bool EyesOnly = false) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
 
         /// <summary>Whether it has them stop looking.</summary>
         [JsonIgnore]
         public bool IsStop => At is null && Mark is null && Turn == 0 && Nod == 0 && Tilt == 0;
+
+        /// <summary>What's wrong with a look of the eyes' alone that tilts.</summary>
+        internal const string NoTilt = "Eyes don't tilt: with eyesOnly there's a turn and a nod.";
+    }
+
+    /// <summary>
+    /// The actor has an expression on their face, over whatever they're doing, until they're told to have another, or with none to be as they were. A model that hasn't got it does nothing: only a mod's own have any. The scene goes on
+    /// meanwhile: to wait for it, wait as many ticks. In a conversation it's the talkers', and is over as it ends. The port's own.
+    /// </summary>
+    /// <param name="Entity">The actor whose face it is.</param>
+    /// <param name="Expression">The expression, or left out for none.</param>
+    /// <param name="Strength">How much of it, from 0 to 1. Left out, it's all of it.</param>
+    /// <param name="Ticks">How long they take to come to it. Left out, it's 15, a quarter of a second, and with 0 it's at once.</param>
+    public sealed record ActorExpress(
+        [property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId Entity,
+        [property: RefersTo(RecordTypes.Expression)] RecordId? Expression = null,
+        [property: KeepZero] float? Strength = null,
+        int? Ticks = null) : ScriptOp
+    {
+        /// <summary>What's wrong with a strength past its ends.</summary>
+        internal const string NoStrength = "An expression's strength goes from 0 to 1.";
+
+        /// <summary>What's wrong with a time under 0.</summary>
+        internal const string NoTime = "Coming to an expression takes 0 ticks or more.";
+
+        protected override OpUse Places() => OpUse.Setup;
     }
 
     /// <summary>Adds an enemy to the battle <see cref="BattleStart"/> starts, up to 12 (16).</summary>

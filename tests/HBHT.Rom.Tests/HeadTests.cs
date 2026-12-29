@@ -156,7 +156,7 @@ public sealed class HeadTests(Na10Import fixture) : IDisposable
             Assert.True(run.Film.Frames.Count < 5000);
         Assert.Empty(run.Film.Problems.ToList());
         var frames = run.Film.Frames.ToList().Where(f => f.Bodies.Length == 2).ToList();
-        var gazes = frames.Select(f => f.Bodies[0].Gaze).ToList();
+        var gazes = frames.Select(f => f.Bodies[0].Gaze?.Head).ToList();
         Assert.All(gazes.Take(25), g => Assert.Null(g));
         var first = gazes.FindIndex(g => g is not null);
         var come = Enumerable.Range(first, 21).Select(i => gazes[i]!.Value.Turn).ToList();
@@ -194,14 +194,14 @@ public sealed class HeadTests(Na10Import fixture) : IDisposable
     {
         var set = Shot("""[{ "tick": 10, "at": "she" }, { "tick": 100, "at": "she", "tilt": 10, "ticks": 40 }, { "tick": 120, "turn": -30, "ticks": 30 }, { "tick": 170, "ticks": 10 }]""");
         var (one, other) = (Play(set), Play(set));
-        var played = Enumerable.Range(0, 200).Select(t => (one.Cast[0].GazeAt(t), one.Cast[0].Locator(t, 3))).ToList();
+        var played = Enumerable.Range(0, 200).Select(t => (one.Cast[0].GazeAt(t)?.Head, one.Cast[0].Locator(t, 3))).ToList();
         Assert.Null(played[9].Item1);
         Assert.Null(played[185].Item1);
         Assert.True(played[60].Item1!.Value.Turn * played[118].Item1!.Value.Turn < 0);
         Assert.Equal(-30, played[160].Item1!.Value.Turn, 6f);
         Assert.InRange(played.Skip(10).Take(170).Select(p => p.Item1!.Value.Turn).ToList() is var t ? t.Zip(t.Skip(1), (a, b) => MathF.Abs(b - a)).Max() : 0, 0.5f, 6);
         foreach (var tick in new Random(4).GetItems(Enumerable.Range(0, 200).ToArray(), 60))
-            Assert.Equal(played[tick], (other.Cast[0].GazeAt(tick), other.Cast[0].Locator(tick, 3)));
+            Assert.Equal(played[tick], (other.Cast[0].GazeAt(tick)?.Head, other.Cast[0].Locator(tick, 3)));
         // His head, on his locator 3, faces her.
         var at = played[60].Item2!.Value;
         var her = one.Cast[1].AimAt(60) - at.Translation;

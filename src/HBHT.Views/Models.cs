@@ -220,10 +220,18 @@ public sealed class Models : IDisposable
         {
             node.AddChild(new FrameCallback(animator.Update) { Name = "ActorAnimator" });
             animator.Recorded = recorded;
+            GiveFace(animator, Glb(actor.Scene)!, Now, actor);
             if (particles)
                 animator.Particles = Particles?.For(actor, node);
         }
         return (node, animator);
+    }
+
+    /// <summary>Gives an animator its actor's face, where the model has one, as only a mod's may.</summary>
+    public static void GiveFace(ActorAnimator animator, GlbScene glb, PluginSet plugins, ActorRecord actor)
+    {
+        if (glb.Face is not null)
+            animator.Give(Core.Actors.FaceRig.For(plugins, actor));
     }
 
     /// <summary>

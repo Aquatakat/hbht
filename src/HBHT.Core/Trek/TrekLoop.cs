@@ -190,6 +190,9 @@ public sealed partial class TrekLoop : IMapObjectHost
     /// <summary>Where the player's head is turned, where it's a scene of its own as Alaron's is.</summary>
     public PlayerGaze PlayerGaze { get; }
 
+    /// <summary>What's on the player's face, while a conversation says.</summary>
+    public FaceShown PlayerShows { get; } = new();
+
     /// <summary>
     /// Gives the player's sphere the size it has in the leader's body in this map set (<see cref="PlayerMotion.RadiusFor"/>), as either
     /// changes.
@@ -407,6 +410,9 @@ public sealed partial class TrekLoop : IMapObjectHost
             w => keys.Sounding(_host.Motion(w), w.Audio, w.Sounds, w.Body.Sphere));
         if (Conversation is { } conversation && conversation.Tick())
             Refresh();
+        PlayerShows.Step();
+        foreach (var w in Wanderers.All)
+            w.Shows.Step();
         // The box's cursor pulses while a conversation shows (WidgetScrollMenu::Tick), and the box fades in and out, as
         // map objects' popups do.
         Box.Step();

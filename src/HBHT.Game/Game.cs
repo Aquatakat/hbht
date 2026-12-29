@@ -758,7 +758,11 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _player.Sync();
         if (session.PlayerActor != _playerActor)
             DressPlayer(_plugins!);
-        (session.Trek.PlayerAnimation as ActorAnimator)?.Look(session.Trek.PlayerGaze.Rig, session.Trek.PlayerGaze.Turn);
+        if (session.Trek.PlayerAnimation is ActorAnimator animator)
+        {
+            animator.Look(session.Trek.PlayerGaze.Rig, session.Trek.PlayerGaze.Gaze);
+            animator.Express(session.Trek.PlayerShows.Now, 0, _blinks++);
+        }
         _player.Fade(session.Trek.PlayerFade);
         // A camera object cutting jumps the view; it isn't blended from where it was. Godot resets interpolation
         // from where the camera is when it's called, so after it has moved.
@@ -786,6 +790,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     }
 
     /// <summary>Shows the popup using map objects has up, if it changed.</summary>
+    /// <summary>The tick that the player's eyes blink by.</summary>
+    private int _blinks;
+
     private void ShowPopup()
     {
         if (_popupView!.Popup != Trek!.Use.Popup)

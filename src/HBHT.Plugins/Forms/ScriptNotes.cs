@@ -1,3 +1,4 @@
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Forms;
@@ -37,7 +38,7 @@ public static class ScriptNotes
                 yield return (step.Key, "It stops early only when the number is exactly 1. Set the numbers it stops at under Between.");
             // What the loader refuses is said as a problem.
             foreach (var idle in step.Setup.Append(step.Effect).OfType<System.Text.Json.Nodes.JsonObject>().Where(o => !ScriptLimits.IsRefused(o)).Select(o => (string?)o["op"]).OfType<string>().Distinct()
-                .Where(o => limits.WhyNot(o, OpUse.None) is not null).GroupBy(o => o == "actor.animate"))
+                .Where(o => limits.WhyNot(o, OpUse.None) is not null).GroupBy(ScriptLimits.IsForTalkers))
             {
                 var names = idle.Select(o => $"“{OpWords.Name(o)}”").ToList();
                 yield return (step.Key, $"{(names.Count == 1 ? names[0] : $"{string.Join(", ", names.SkipLast(1))} and {names[^1]}")} {(names.Count == 1 ? "does" : "do")} nothing in {FieldWords.A(ScriptLimits.NameOf(limits.Mode))}. Only a {
@@ -49,6 +50,19 @@ public static class ScriptNotes
                 {
                     if (RecordId.TryParse(entity, out var who) && HeadRules.HasNone(plugins, who))
                         yield return (step.Key, $"{plugins.TryGet<DbRecord>(who)?.Name ?? entity} looks at nothing: no part of their model can be told to be a head. If one is, their actor can say so, under Look.");
+                }
+                foreach (var entity in step.Setup.Where(o => (string?)o["op"] == "actor.look" && (bool?)o["eyesOnly"] == true).Select(o => o["entity"]?.ToString()).Distinct())
+                {
+                    if (RecordId.TryParse(entity, out var who) && HeadRules.HasNoEyes(plugins, who))
+                        yield return (step.Key, $"{plugins.TryGet<DbRecord>(who)?.Name ?? entity} looks at nothing: this is for the eyes alone, and their model has none that turn. Have the head look, by leaving eyes only off.");
+                }
+            }
+            if (limits.WhyNot("actor.express", OpUse.Setup) is null)
+            {
+                foreach (var (entity, expression) in step.Setup.Where(o => (string?)o["op"] == "actor.express").Select(o => (o["entity"]?.ToString(), o["expression"]?.ToString())).Distinct())
+                {
+                    if (RecordId.TryParse(entity, out var who) && RecordId.TryParse(expression, out var shown) && ActorFace.Lacks(plugins, who, shown) is { } lacks)
+                        yield return (step.Key, lacks);
                 }
             }
             foreach (var says in OfTracks(graph, step))

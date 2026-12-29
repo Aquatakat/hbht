@@ -265,6 +265,11 @@ internal sealed partial class ModTool
             _out.WriteLine($"{id} is a way of holding something that the game has itself, and no record. {Grips.Means(id)}");
             return;
         }
+        if (Expressions.Is(id))
+        {
+            _out.WriteLine($"{id} is one of the expressions there always are, and no record. {Expressions.Means(id)}");
+            return;
+        }
         if (RecordTypes.ClassOf(id.Type) is null && id.Type != RecordTypes.MapObject)
         {
             _out.WriteLine($"{id} is an asset, a file and not a record: {string.Join(", ", Catalog.Find(id)?.Assets.Select(a => a.Path) ?? [])}. {Catalog.Find(id)?.Summary}");

@@ -66,7 +66,7 @@ public static class MovingModel
                 if (Text(root["asset"]?["generator"]) is OrdinaryModel.Importer or Generator || ModClip.IsClip(root))
                     return false;
                 return (root["nodes"] as JsonArray ?? []).Any(n => n!["skin"] is not null && n["mesh"] is not null)
-                    || (root["animations"] as JsonArray ?? []).Any(a => (a!["channels"] as JsonArray ?? []).Any(c => c!["target"]?["node"] is not null && Text(c["target"]!["path"]) is not "weights"));
+                    || (root["animations"] as JsonArray ?? []).Any(a => (a!["channels"] as JsonArray ?? []).Any(c => c!["target"]?["node"] is not null));
             });
         }
         catch (InvalidDataException)
@@ -79,7 +79,7 @@ public static class MovingModel
 
     /// <param name="file">A binary glTF with everything inside it (<see cref="OrdinaryModel.Pack"/>).</param>
     /// <param name="scene">What it's to be called.</param>
-    /// <param name="labels">What every request is called, a mod's among them, for an animation that's named for one.</param>
+    /// <param name="labels">What every request is called, a mod's among them, for an animation that's named for one, and what mods' expressions are, for one of those.</param>
     /// <param name="grips">What mods' own ways of holding things are called, for a pose of the fingers that's named for one.</param>
     public static ReadModel Read(byte[] file, RecordId scene, IReadOnlyList<(RecordId Request, string Label)> labels, IReadOnlyList<(RecordId Grip, string Label)>? grips = null) => OrdinaryModel.Guarded(() =>
     {
@@ -130,7 +130,7 @@ public static class MovingModel
         private readonly JsonObject _root, _drawn;
         private readonly byte[] _bin;
         private readonly RecordId _scene;
-        private readonly IReadOnlyList<(RecordId Request, string Label)> _labels;
+        private readonly IReadOnlyList<(RecordId Request, string Label)> _labels, _expressions;
         private readonly List<string> _notes = [], _says = [];
         private readonly GltfMotion _motion;
         private readonly IReadOnlyDictionary<int, int> _meshOf;
@@ -145,9 +145,10 @@ public static class MovingModel
 
         public Making(JsonObject root, byte[] bin, RecordId scene, IReadOnlyList<(RecordId, string)> labels)
         {
-            (_root, _bin, _scene, _labels) = (root, bin, scene, labels);
+            (_root, _bin, _scene, _labels) = (root, bin, scene, [.. labels.Where(l => l.Item1.Type == RecordTypes.Request)]);
+            _expressions = [.. Expressions.All.Select(e => (e, Expressions.NameOf(e))), .. labels.Where(l => l.Item1.Type == RecordTypes.Expression)];
             (_drawn, _meshOf, _seen) = OrdinaryModel.Drawn(root, bin, _notes);
-            _motion = new GltfMotion(root, bin, _notes);
+            _motion = new GltfMotion(root, bin, _notes, hasShapes: true);
             _source = GlbReader.Parse(OrdinaryModel.Written(root, bin));
         }
 
@@ -270,6 +271,7 @@ public static class MovingModel
             }
             foreach (var (vertices, normals, primitive) in bound)
             {
+                var asDrawn = primitive["targets"] is null ? null : (float[]?)normals?.Clone();
                 var (places, bones, weights) = (new float[3 * vertices.Length], new ushort[4 * vertices.Length], new float[4 * vertices.Length]);
                 for (var v = 0; v < vertices.Length; v++)
                 {
@@ -292,7 +294,7 @@ public static class MovingModel
                     if (OrdinaryModel.Whole(primitive["attributes"]![plain]) is { } values)
                         attributes[plain] = Copy(values);
                 }
-                primitives.Add(Surface(primitive, attributes));
+                primitives.Add(Surface(primitive, attributes, vertices.Length, asDrawn, stands, turned));
             }
             _skins.Add(new Skinned(node, nodes, matrices, primitives));
             _boundTo.Add([.. bound.SelectMany(b => b.Vertices)]);
@@ -300,12 +302,71 @@ public static class MovingModel
 
         private readonly List<Bound[]> _boundTo = [];
 
-        private JsonObject Surface(JsonObject primitive, JsonObject attributes)
+        /// <param name="normals">Its normals as the author has them, which its shape keys turn.</param>
+        /// <param name="stands">What takes its vertices to where they are in the file, and <paramref name="turned"/> its normals.</param>
+        private JsonObject Surface(JsonObject primitive, JsonObject attributes, int vertices, float[]? normals, Matrix4x4 stands, Matrix4x4 turned)
         {
             var made = new JsonObject { ["attributes"] = attributes, ["mode"] = 4, ["material"] = primitive["material"]!.DeepClone() };
             if (OrdinaryModel.Whole(primitive["indices"]) is { } indices)
                 made["indices"] = Copy(indices);
+            if (primitive["targets"] is JsonArray targets)
+                made["targets"] = new JsonArray([.. targets.Select(t => (JsonNode)Target(t!.AsObject()))]);
             return made;
+
+            JsonObject Target(JsonObject target)
+            {
+                var moves = Moves("POSITION");
+                for (var v = 0; v < vertices; v++)
+                    Put(moves, v, Vector3.TransformNormal(At(moves, v), stands));
+                var of = new JsonObject { ["POSITION"] = _glb.Add(moves, 3, bounded: true) };
+                if (normals is null || target["NORMAL"] is null)
+                    return of;
+                var turns = Moves("NORMAL");
+                for (var v = 0; v < vertices; v++)
+                {
+                    var was = At(normals, v);
+                    Put(turns, v, Turned(was + At(turns, v)) - Turned(was));
+                }
+                of["NORMAL"] = _glb.Add(turns, 3);
+                return of;
+
+                float[] Moves(string what) => OrdinaryModel.Whole(target[what]) is { } accessor ? Deltas(accessor, vertices) : new float[3 * vertices];
+            }
+
+            Vector3 Turned(Vector3 normal) => Vector3.TransformNormal(normal, turned) is var n && n.LengthSquared() > 0 ? Vector3.Normalize(n) : default;
+
+            static Vector3 At(float[] of, int v) => new(of[3 * v], of[3 * v + 1], of[3 * v + 2]);
+
+            static void Put(float[] of, int v, Vector3 to) => (of[3 * v], of[3 * v + 1], of[3 * v + 2]) = (to.X, to.Y, to.Z);
+        }
+
+        /// <summary>What a shape key does to each vertex, which Blender keeps for only those it moves where that's smaller.</summary>
+        private float[] Deltas(int index, int vertices)
+        {
+            var accessor = _root["accessors"]![index]!;
+            if ((string?)accessor["type"] != "VEC3" || OrdinaryModel.Whole(accessor["componentType"]) != 5126)
+                throw new InvalidDataException("Its shape keys have been made smaller in a way the game doesn't read. Use the file as Blender exported it.");
+            if (OrdinaryModel.Whole(accessor["count"]) != vertices)
+                throw new FormatException();
+            var values = accessor["bufferView"] is null ? new float[3 * vertices] : _source.Floats(index);
+            if (accessor["sparse"] is { } sparse)
+            {
+                var (count, at, of) = (OrdinaryModel.Whole(sparse["count"])!.Value, sparse["indices"]!, sparse["values"]!);
+                var size = OrdinaryModel.Whole(at["componentType"]) switch { 5121 => 1, 5123 => 2, 5125 => 4, _ => throw new FormatException() };
+                var (indices, moved) = (Start(at), Start(of));
+                if (count < 0 || count > vertices)
+                    throw new FormatException();
+                for (var i = 0; i < count; i++)
+                {
+                    var from = _bin.AsSpan(indices + i * size);
+                    var v = size switch { 1 => from[0], 2 => BinaryPrimitives.ReadUInt16LittleEndian(from), _ => checked((int)BinaryPrimitives.ReadUInt32LittleEndian(from)) };
+                    for (var c = 0; c < 3; c++)
+                        values[3 * v + c] = BinaryPrimitives.ReadSingleLittleEndian(_bin.AsSpan(moved + 12 * i + 4 * c));
+                }
+            }
+            return values.All(float.IsFinite) ? values : throw new InvalidDataException("Some of its shape keys aren't anywhere: their places aren't numbers. Export it again.");
+
+            int Start(JsonNode part) => (OrdinaryModel.Whole(_root["bufferViews"]![OrdinaryModel.Whole(part["bufferView"])!.Value]!["byteOffset"]) ?? 0) + (OrdinaryModel.Whole(part["byteOffset"]) ?? 0);
         }
 
         private List<Matrix4x4> Matrices(int accessor)
@@ -417,7 +478,7 @@ public static class MovingModel
         private List<Act> Acts()
         {
             var all = (_root["animations"] as JsonArray ?? []).Select((a, i) => (Name: (string?)a!["name"] ?? string.Create(CultureInfo.InvariantCulture, $"animation {i + 1}"), Animation: a.AsObject()))
-                .Select(a => (a.Name, a.Animation, Moves: a.Animation["channels"]!.AsArray().Select(c => OrdinaryModel.Whole(c!["target"]!["node"])).OfType<int>().Where(_numberOf.ContainsKey).ToHashSet())).ToList();
+                .Select(a => (a.Name, a.Animation, Moves: a.Animation["channels"]!.AsArray().Select(Moved).OfType<int>().ToHashSet())).ToList();
             foreach (var none in all.Where(a => a.Moves.Count == 0))
                 _notes.Add($"Its animation {none.Name} moves nothing that's drawn, so it's left out.");
             all.RemoveAll(a => a.Moves.Count == 0);
@@ -426,6 +487,7 @@ public static class MovingModel
                 all.Remove(pose);
                 _posed.Add((pose.Name, pose.Animation));
             }
+            all = OffTheFace(all);
             var acts = new List<Act>();
             var known = all.Select(a => (a.Name, a.Animation, a.Moves, For: ModelWords.For(a.Name, _labels))).ToList();
             foreach (var group in known.Where(k => k.For is not null).GroupBy(k => (k.For!.Value.Number, k.For.Value.Request)))
@@ -462,6 +524,16 @@ public static class MovingModel
                     key = $"{a.Key}_{n}";
                 return a with { Key = key };
             })];
+
+            // The shape keys of a mesh are something of their own that moves, told from the mesh by being under 0.
+            int? Moved(JsonNode? channel)
+            {
+                if (OrdinaryModel.Whole(channel!["target"]!["node"]) is not { } node)
+                    return null;
+                if ((string?)channel["target"]!["path"] == GltfMotion.Weights)
+                    return _meshOf.ContainsKey(node) && _motion.ShapesOf(node).Count > 0 ? -1 - node : null;
+                return _numberOf.ContainsKey(node) ? node : null;
+            }
 
             Act Other(string name, JsonObject animation) => new(name, [animation], int.MaxValue, null, Editing.ModSession.IdFor(name) is { Length: > 0 } key ? key : "other");
         }
@@ -528,7 +600,8 @@ public static class MovingModel
         }
 
         /// <summary>How an act has each kept node at each tick, in what it's under.</summary>
-        private Dictionary<int, GltfPose[]> Bake(Act act, out int length)
+        /// <param name="shapes">How much there is of each shape key at each tick, but for those it leaves as they are.</param>
+        private Dictionary<int, GltfPose[]> Bake(Act act, out int length, out Dictionary<string, float[]> shapes)
         {
             _motion.Play(act.Pieces);
             var channels = _motion.Channels.Values.SelectMany(c => c.Values).ToList();
@@ -550,6 +623,7 @@ public static class MovingModel
                 foreach (var node in poses.Keys)
                     poses[node] = poses[node][..^1];
             }
+            shapes = Shapes([.. Enumerable.Range(0, length).Select(i => i == (int)ticks - 1 ? last : first + i / (float)SceneNames.AnimationSamplesPerSecond)]);
             return poses;
         }
 
@@ -681,9 +755,10 @@ public static class MovingModel
             Keep();
             Gather();
             var acts = Acts();
-            var baked = new List<(Act Act, Dictionary<int, GltfPose[]> Poses, int Length)>();
+            var baked = new List<(Act Act, Dictionary<int, GltfPose[]> Poses, int Length, Dictionary<string, float[]> Shapes)>();
             foreach (var act in acts)
-                baked.Add((act, Bake(act, out var length), length));
+                baked.Add((act, Bake(act, out var length, out var shapes), length, shapes));
+            SayFace();
 
             // As it stands, by which it's measured.
             _motion.Play([]);
@@ -711,7 +786,7 @@ public static class MovingModel
             }
             var walks = false;
             var hand = Chosen().Where(c => c.Locator == ModelWords.Hand).Select(c => (int?)c.Node).FirstOrDefault();
-            foreach (var (act, poses, length) in baked)
+            foreach (var (act, poses, length, shapes) in baked)
             {
                 var (speed, drift, steps) = act.Goes ? Speed(act, poses, length) : default;
                 // What's shot or thrown leaves the hand, and doesn't land by it.
@@ -719,7 +794,7 @@ public static class MovingModel
                 walks |= act.Goes;
                 var number = act.Number;
                 IReadOnlyList<RecordId> requests = act.Request is { } mods ? [mods] : number == int.MaxValue ? [] : number == ModelWords.AnyAttack ? [] : [Requests.Id(number)];
-                clips.Add(new ModelClip(act.Name, act.Key, requests, Clip(act.Name, length, poses, speed, drift), act.Repeats, lands, steps));
+                clips.Add(new ModelClip(act.Name, act.Key, requests, Clip(act.Name, length, poses, speed, drift, shapes), act.Repeats, lands, steps));
                 if (act.Goes)
                     _says.Add(string.Create(CultureInfo.InvariantCulture, $"{act.Name} goes {speed:0.00} units a second{(drift != default ? ", as you have it going" : "")}."));
             }
@@ -745,7 +820,7 @@ public static class MovingModel
             _glb.Root["asset"]!["extras"] = extras;
             return new ReadModel(_glb.Bytes(), clips, _height, MathF.Max(MathF.Min(most.X - least.X, most.Z - least.Z), 0.1f), [.. _says.Distinct()], [.. _notes.Distinct()], measured) { Grips = grips };
 
-            byte[] Clip(string name, int length, Dictionary<int, GltfPose[]> poses, float speed, Vector3 drift)
+            byte[] Clip(string name, int length, Dictionary<int, GltfPose[]> poses, float speed, Vector3 drift, Dictionary<string, float[]>? shapes = null)
             {
                 var tracks = new Dictionary<int, ClipTrack> { [SceneJoints.Root] = still };
                 if (speed > 0)
@@ -763,7 +838,7 @@ public static class MovingModel
                     if (!track.IsStill || Vector3.Distance(track.Places[0], joint.Place) > 1e-5f * (1 + joint.Place.Length()) || MathF.Abs(Quaternion.Dot(track.Rotations[0], Quaternion.Normalize(joint.Rotation))) < 1 - 1e-7f || Vector3.Distance(track.Scales[0], joint.Scale) > 1e-4f)
                         tracks[joint.Transform] = track;
                 }
-                return ModClip.Write(_scene, joints, name, length, tracks);
+                return ModClip.Write(_scene, joints, name, length, tracks, shapes: shapes);
             }
 
             // A pose of one tick is as long as whatever it's in.
@@ -846,6 +921,141 @@ public static class MovingModel
             }
         }
 
+        // ---- Its face ----------------------------------------------------------------------------------------------------
+
+        private readonly JsonObject _facePoses = [];
+
+        /// <summary>The nodes whose shape keys are kept, with each one's names and how much of it there is at rest.</summary>
+        private IEnumerable<(int Node, IReadOnlyList<(string Name, float Still)> Shapes)> Shaped => _meshOf.Keys.Order().Select(n => (n, _motion.ShapesOf(n))).Where(n => n.Item2.Count > 0);
+
+        private void HaveShapes(JsonNode made, int node)
+        {
+            if (_motion.ShapesOf(node) is not { Count: > 0 } shapes)
+                return;
+            var extras = made["extras"]!;
+            extras[ExtrasKeys.Shapes] = new JsonArray([.. shapes.Select(s => (JsonNode)s.Name)]);
+            extras[ExtrasKeys.ShapeRest] = new JsonArray([.. shapes.Select(s => (JsonNode)s.Still)]);
+        }
+
+        /// <summary>How much there is of each shape key at some times of what's played, a value for each or one for all of them, but for those that are at rest all along. Where two meshes have one by the same name it's as the more moved of them.</summary>
+        private Dictionary<string, float[]> Shapes(IReadOnlyList<float> times)
+        {
+            var all = new Dictionary<string, (float Still, float[] Values)>();
+            foreach (var (node, shapes) in Shaped)
+            {
+                for (var s = 0; s < shapes.Count; s++)
+                {
+                    var (name, rest) = shapes[s];
+                    var values = times.Select(t => _motion.Weight(node, s, t)).ToArray();
+                    if (!all.TryGetValue(name, out var had) || Most(values, rest) > Most(had.Values, had.Still))
+                        all[name] = (had.Values is null ? rest : had.Still, values);
+                }
+            }
+            return all.Where(a => Most(a.Value.Values, a.Value.Still) > 1e-4f).ToDictionary(a => a.Key, a => a.Value.Values.All(v => v == a.Value.Values[0]) ? [a.Value.Values[0]] : a.Value.Values);
+
+            static float Most(float[] values, float rest) => values.Max(v => MathF.Abs(v - rest));
+        }
+
+        /// <summary>
+        /// Takes the poses of a face out of its animations: what's named for an expression, or for a face, or is a single frame that moves nothing but the face. One that's longer has the pose it's the furthest gone at.
+        /// </summary>
+        private List<(string Name, JsonObject Animation, HashSet<int> Moves)> OffTheFace(List<(string Name, JsonObject Animation, HashSet<int> Moves)> all)
+        {
+            var head = _places.Where(p => p.Value.Contains(ModelWords.Head) && !IsEmpty(p.Key)).Select(p => (int?)p.Key).MinBy(n => _numberOf[n!.Value]);
+            var face = _numberOf.Keys.Where(n => head is { } h && _motion.Above(n).Contains(h) && !ModelWords.IsEye(_motion.Name(n))).ToHashSet();
+            var eyes = _numberOf.Keys.Where(n => ModelWords.IsEye(_motion.Name(n))).ToHashSet();
+            var rest = _numberOf.Keys.ToDictionary(n => n, n => _motion.At(n, 0));
+            var kept = new List<(string, JsonObject, HashSet<int>)>();
+            // One that's for the armature and the mesh's shape keys may be an animation of each.
+            foreach (var group in all.GroupBy(a => string.Join(' ', ModelWords.Of(a.Name))))
+            {
+                var (name, saysFace) = (group.First().Name, Expressions.SaysFace(group.First().Name));
+                var isNamed = _expressions.Any(e => Expressions.Named(e.Request, e.Label, [name]).Count > 0);
+                var isRequest = ModelWords.For(name, _labels) is not null;
+                _motion.Play(group.Select(a => a.Animation));
+                var keys = _motion.Channels.Values.SelectMany(c => c.Values).ToList();
+                var (first, last) = (keys.Min(c => c.Times[0]), keys.Max(c => c.Times[^1]));
+                var isOne = last - first < 1e-3f;
+                // Most animations are for something else altogether, and needn't be looked through.
+                if (isRequest && !saysFace || !isOne && !isNamed && !saysFace)
+                {
+                    kept.AddRange(group);
+                    continue;
+                }
+                const int Looks = 600;
+                var times = Enumerable.Range(0, (int)Math.Clamp((last - first) * SceneNames.AnimationSamplesPerSecond + 1, 1, Looks)).Select(i => first + i / (float)SceneNames.AnimationSamplesPerSecond).ToList();
+                var moved = new HashSet<int>();
+                var (most, when) = (-1f, first);
+                foreach (var time in times)
+                {
+                    var far = Shaped.SelectMany(n => n.Shapes.Select((s, i) => MathF.Abs(_motion.Weight(n.Node, i, time) - s.Still))).Sum();
+                    foreach (var node in _numberOf.Keys)
+                    {
+                        if (Off(_motion.At(node, time), rest[node]) is > 1e-3f and var off)
+                        {
+                            moved.Add(node);
+                            far += face.Contains(node) ? off : 0;
+                        }
+                    }
+                    if (far > most + 1e-4f)
+                        (most, when) = (far, time);
+                }
+                var isFace = moved.All(n => face.Contains(n) || eyes.Contains(n));
+                if (!(saysFace && (isFace || !isRequest) || isNamed && (isOne || isFace) || isOne && isFace && !isRequest))
+                {
+                    kept.AddRange(group);
+                    continue;
+                }
+                var bones = new JsonObject();
+                foreach (var node in moved.Where(face.Contains).OrderBy(n => _numberOf[n]))
+                {
+                    var (at, stands) = (_motion.At(node, when), rest[node]);
+                    if (Off(at, stands) <= 1e-3f)
+                        continue;
+                    var turn = Quaternion.Normalize(Quaternion.Inverse(stands.Rotation) * at.Rotation);
+                    var size = new Vector3(Ratio(at.Scale.X, stands.Scale.X), Ratio(at.Scale.Y, stands.Scale.Y), Ratio(at.Scale.Z, stands.Scale.Z));
+                    bones[SceneNames.Transform(_numberOf[node])] = new JsonArray([.. new[] { at.Place.X - stands.Place.X, at.Place.Y - stands.Place.Y, at.Place.Z - stands.Place.Z, turn.X, turn.Y, turn.Z, turn.W, size.X, size.Y, size.Z }.Select(v => (JsonNode)v)]);
+                }
+                var shapes = Shapes([when]).ToDictionary(s => s.Key, s => s.Value[0] - Shaped.SelectMany(n => n.Shapes).First(n => n.Name == s.Key).Still);
+                if (bones.Count == 0 && shapes.Count == 0)
+                {
+                    _notes.Add($"Its {name} moves nothing of its face, so it's left out: {(head is null ? "it has no bone called head, which the face's would be under" : $"what's under {_motion.Name(head.Value)}, but for the eyes, and shape keys are its face")}.");
+                    continue;
+                }
+                if (moved.Any(n => !face.Contains(n)))
+                    _notes.Add($"Its {name} moves {Listed([.. moved.Where(n => !face.Contains(n)).Select(_motion.Name)])} too, which an expression leaves alone: the head and the eyes go where they're told to look, and the rest does what it's doing.");
+                _facePoses[name] = new JsonObject { ["bones"] = bones, ["shapes"] = new JsonObject([.. shapes.Select(s => KeyValuePair.Create(s.Key, (JsonNode?)s.Value))]) };
+            }
+            _motion.Play([]);
+            return kept;
+
+            static float Ratio(float a, float b) => MathF.Abs(b) < 1e-6f ? 1 : a / b;
+
+            static float Off(GltfPose a, GltfPose b) => Vector3.Distance(a.Place, b.Place) + Vector3.Distance(a.Scale, b.Scale) + 2 * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(a.Rotation, b.Rotation)), 0, 1));
+        }
+
+        private static string Listed(IReadOnlyList<string> names)
+        {
+            const int Most = 6;
+            return names.Count <= Most ? string.Join(", ", names) : $"{string.Join(", ", names.Take(Most))} and {names.Count - Most} more";
+        }
+
+        /// <summary>Tells what there is of a face: its expressions, by what, what of its shape keys is none, and the eyes it looks with.</summary>
+        private void SayFace()
+        {
+            var shapes = Shaped.SelectMany(n => n.Shapes.Select(s => s.Name)).Distinct().ToList();
+            var found = Expressions.Of(_expressions, shapes, [.. _facePoses.Select(p => p.Key)]).ToList();
+            if (found.Count > 0)
+                _says.Add($"Its face can be told to {string.Join(", ", found.Select(f => $"{_expressions.First(e => e.Request == f.Expression).Label} ({string.Join(", ", f.Shapes.Concat(f.Poses).Distinct())})"))}.{(found.Any(f => f.Expression == Expressions.Blink) ? " It blinks by itself." : "")}");
+            var used = found.SelectMany(f => f.Shapes.Concat(f.Poses)).ToHashSet();
+            if (shapes.Where(s => !used.Contains(s)).ToList() is { Count: > 0 } others)
+                _says.Add($"Its shape {(others.Count == 1 ? "key" : "keys")} {Listed(others)} {(others.Count == 1 ? "isn't" : "aren't")} named for an expression, so only an animation moves {(others.Count == 1 ? "it" : "them")}, or an expression that its actor says is made of {(others.Count == 1 ? "it" : "them")}.");
+            foreach (var other in _facePoses.Select(p => p.Key).Where(p => !used.Contains(p)))
+                _says.Add($"Its {other} is a pose of its face, and no expression is called that: one of your mod's would be, or its actor can say which it's for.");
+            if (_numberOf.Keys.Select(_motion.Name).Where(ModelWords.IsEye).ToList() is { Count: > 0 } eyes)
+                _says.Add(_places.Values.Any(p => p.Contains(ModelWords.Head)) ? $"It looks at things with {string.Join(" and ", eyes)}, its head coming after." : $"It has {string.Join(" and ", eyes)}, but no bone called head, so it can't be told to look.");
+        }
+
         // ---- The file ----------------------------------------------------------------------------------------------------
 
         private JsonArray Nodes(Dictionary<int, Matrix4x4> standing)
@@ -862,7 +1072,15 @@ public static class MovingModel
                     ["extras"] = new JsonObject { [ExtrasKeys.Transform] = number, [ExtrasKeys.Bone] = _motion.Name(node) },
                 };
                 if (_meshOf.TryGetValue(node, out var mesh) && _motion.Nodes[node]!["skin"] is null)
-                    made["mesh"] = Mesh([.. _drawn["meshes"]![mesh]!["primitives"]!.AsArray().Select(p => p!.AsObject()).Select(p => Surface(p, new JsonObject([.. p["attributes"]!.AsObject().Where(a => !a.Key.Contains("S_", StringComparison.Ordinal)).Select(a => KeyValuePair.Create(a.Key, (JsonNode?)Copy((int)a.Value!)))])))]);
+                {
+                    made["mesh"] = Mesh([.. _drawn["meshes"]![mesh]!["primitives"]!.AsArray().Select(p => p!.AsObject()).Select(p =>
+                    {
+                        var attributes = p["attributes"]!.AsObject();
+                        return Surface(p, new JsonObject([.. attributes.Where(a => !a.Key.Contains("S_", StringComparison.Ordinal)).Select(a => KeyValuePair.Create(a.Key, (JsonNode?)Copy((int)a.Value!)))]),
+                            OrdinaryModel.Whole(_root["accessors"]![(int)attributes["POSITION"]!]!["count"])!.Value, p["targets"] is not null && OrdinaryModel.Whole(attributes["NORMAL"]) is { } normals ? _source.Floats(normals) : null, Matrix4x4.Identity, Matrix4x4.Identity);
+                    })]);
+                    HaveShapes(made, node);
+                }
                 nodes.Add(made);
                 children[at] = [];
                 children[_motion.Parent(node) is { } parent ? _numberOf[parent] - SceneJoints.Root : 0].Add(at);
@@ -887,6 +1105,7 @@ public static class MovingModel
                         [ExtrasKeys.Binds] = new JsonArray([.. skin.Binds.Select(b => (JsonNode)new JsonArray(b.M11, b.M12, b.M13, b.M21, b.M22, b.M23, b.M31, b.M32, b.M33, b.M41, b.M42, b.M43))]),
                     },
                 });
+                HaveShapes(nodes[^1]!, skin.Node);
             }
             return nodes;
         }
@@ -946,6 +1165,8 @@ public static class MovingModel
             root["nodes"] = nodes;
             root["scene"] = 0;
             root["scenes"] = new JsonArray(new JsonObject { ["nodes"] = new JsonArray([0, .. Enumerable.Range(nodes.Count - _skins.Count, _skins.Count).Select(i => (JsonNode)i)]) });
+            if (_facePoses.Count > 0)
+                root["scenes"]![0]!["extras"] = new JsonObject { [ExtrasKeys.FacePoses] = _facePoses };
             root["materials"] = _drawn["materials"]!.DeepClone();
             foreach (var plain in new[] { "textures", "samplers", "extensionsUsed" })
             {

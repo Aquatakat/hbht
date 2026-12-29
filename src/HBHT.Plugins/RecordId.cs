@@ -132,8 +132,12 @@ public readonly record struct RecordId
             return ns == EngineNamespace && Records.Who.Keys.Contains(key) ? null : $"it's one of {string.Join(", ", Records.Who.All)}";
         if (ns == EngineNamespace)
         {
-            return info.Name == RecordTypes.Grip ? Records.Grips.Keys.Contains(key) ? null : $"it's one of {string.Join(", ", Records.Grips.All)}, or a mod's own"
-                : $"{EngineNamespace} is HBHT's own namespace, which no plugin's records are in: it has {string.Join(", ", Records.Who.All.Concat(Records.Grips.All))}";
+            // By their keys, as the lists of IDs are made by reading them here.
+            if (info.Name == RecordTypes.Grip)
+                return Records.Grips.Keys.Contains(key) ? null : $"it's one of {string.Join(", ", Records.Grips.All)}, or a mod's own";
+            if (info.Name == RecordTypes.Expression)
+                return Records.Expressions.Keys.Contains(key) ? null : $"it's one of {string.Join(", ", Records.Expressions.All)}, or a mod's own";
+            return $"{EngineNamespace} is HBHT's own namespace, which no plugin's records are in: it has {string.Join(", ", Records.Who.All.Concat(Records.Grips.All).Concat(Records.Expressions.All))}";
         }
         var segments = key.Split('/');
         var mod = ns != BaseNamespace;

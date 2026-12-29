@@ -8,7 +8,7 @@
 
 A `script` record (`ScriptRecord`, `aidyn:script/0xHHHH`) holds its nodes (`ScriptNode`); the types' parameter docs say what each field is. The runner finds node *i* at position *i* (`ScriptRecord.NodeAt`). A base node's `index` is its number, which is its position; a node a mod adds to another's script is keyed by a name in its own namespace (`"mymod:askWork"`), which `links` may name too, and the loader gives it a position after the base's, a removed node leaving its position empty ([plugins](plugins.md#positional-lists), with a worked example of [adding a reply](plugins.md#adding-to-a-conversation)). `links` and `setup` take list operations, so two mods can each add a reply or an op ([plugins](plugins.md#list-operations)). The original's command numbers are only in the importer (`ScriptImporter`) and in the table below; [dialogue](../formats/dialogue.md) has the ROM's layout.
 
-- **What a script is** is its `mode`: `Conversation`, `Cutscene`, `Backdrop`, `Sign` or `Help`. Only a cut-scene has a stage. In any other, unless a cut-scene runs it, `camera.*`, `screen.dip` and `actor.*` do nothing, but for `actor.animate`, which whoever speaks does in a conversation. The loader refuses the ops a cut-scene alone can have (`TrackRules`).
+- **What a script is** is its `mode`: `Conversation`, `Cutscene`, `Backdrop`, `Sign` or `Help`. Only a cut-scene has a stage. In any other, unless a cut-scene runs it, `camera.*`, `screen.dip` and `actor.*` do nothing, but for `actor.animate`, which whoever speaks does in a conversation, and [`actor.express`](#an-expression). The loader refuses the ops a cut-scene alone can have (`TrackRules`).
 - **A `note`** on a script or a node is for whoever changes the script next. Nothing in the game reads it.
 - **A script names marks, not map objects.** A mark is a reference point's `mark`, counted from the number the script was started with (`ScriptStart.Marks`): a script object's `marks`, or 0 for a talker. So the same script staged by two objects can name different points.
 - **The speaker is the node's.** Who says a line, whose portrait shows and who talks for the press that shows it. A node with none shows the fallback portrait, as books, signs, rumours and the help menu do. `ScriptRunner.Speaker` is the speaker of the last line shown (a menu's last choice), and `ScriptEnding.Speaker` is a shop's keeper or a training's trainer by the op, or else that.
@@ -37,7 +37,8 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `actor.spawn` | `entity`, `mark` | setup | 18 CreateActor |
 | `actor.face` | `entity`, `mark` | setup | 17 FaceRefPoint |
 | `actor.fade` | `entity`, `alpha`?, `ticks`? | setup | none: [the port's](#fading-someone) |
-| `actor.look` | `entity`, `at`? or `mark`?, `turn`?, `nod`?, `tilt`?, `ticks`? | setup | none: [the port's](#looking-at-something) |
+| `actor.look` | `entity`, `at`? or `mark`?, `turn`?, `nod`?, `tilt`?, `ticks`?, `eyesOnly`? | setup | none: [the port's](#looking-at-something) |
+| `actor.express` | `entity`, `expression`?, `strength`?, `ticks`? | setup | none: [the port's](#an-expression) |
 | `battle.addEnemy` | `entity` | setup | 16 AddEnemy |
 | `battle.approach` | `approach` | setup | 20 SetCollideByte |
 | `battle.arena` | `arena` | setup | 21 SetBattlefield |
@@ -332,7 +333,16 @@ Left as 1.0 has it, as the bugfix mod is for what crashed or softlocked: after t
 - **Whoever's looked at is followed**, all along, as is one who's brought in again. How far they come goes by where they both are after everyone's tick, so it's never a tick behind.
 - **The same look asked for again goes on**, as a menu's setup runs again each time the talk comes back to it. Any other starts from where they've got to.
 - **Someone whose model has no head to be told** does nothing, and that's said as a problem of the scene's as it plays, and on the line's card in the editor.
+- **Eyes that turn go first**, on a mod's own model that has them, and `eyesOnly` has them look by themselves, the head staying as it was told. It has no `tilt`, and does nothing for someone whose eyes are painted, which is said in the editor.
 - **A side track can do it.** Only a cut-scene can: a conversation's talkers and those on errands are the world's (`TrackRules`).
+
+#### An expression
+
+`actor.express`, the port's own, for mods, puts an [expression](../formats/actors.md#expressions) on someone's face, over whatever they're doing, until another or until the op with only the `entity` takes it off: some of it by its `strength` (from 0 to 1, all of it when left out), over some `ticks` (15 when left out).
+
+- **It holds nothing up**, and the same one asked for again goes on, as a look does.
+- **A conversation in trek can do it too**, unlike the rest of `actor.*`, as it moves nobody and asks nothing of the world. It's for the two who talk: `hbht:who/leader`, or the leader's own entity, and the npc's entity. Anyone else named does nothing. Both faces ease back to their own as the talk ends (`Conversation`).
+- **A conversation called in a cut-scene** has the cut-scene's actors.
 
 `CutSceneActor.LookTo` and `StepGaze` do it, and the film has each tick's (`StageBody.Gaze`). None of the base game's scenes has one.
 

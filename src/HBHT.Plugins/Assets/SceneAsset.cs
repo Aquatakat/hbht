@@ -12,6 +12,7 @@ public class SceneAsset : IDisposable
     private SceneSkeleton? _skeleton;
     private DrivenNodes? _driven;
     private SceneJoints? _joints;
+    private (SceneFace? Face, bool IsRead) _face;
 
     protected SceneAsset(byte[] glb)
     {
@@ -87,6 +88,20 @@ public class SceneAsset : IDisposable
         {
             lock (_clips)
                 return _joints ??= SceneJoints.Read(Reader);
+        }
+    }
+
+    /// <summary>The scene's shape keys and the poses of its face, read once, or null for one with none, as all of the game's are.</summary>
+    public SceneFace? Face
+    {
+        get
+        {
+            lock (_clips)
+            {
+                if (!_face.IsRead)
+                    _face = (SceneFace.Read(Reader), true);
+                return _face.Face;
+            }
         }
     }
 

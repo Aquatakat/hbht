@@ -108,6 +108,13 @@ internal sealed partial class PictureStudio(Func<Task> turn) : Node
                 Models.PutHead(node, new ActorHead(what.Scene, what.Locator), headNode);
         }
         var animator = what.Actor is { } actor && file.HasAnimator ? ActorAnimator.Create(node, actor, file, new Lcg(0)) : null;
+        // As its animations and its author leave it: nobody's told to smile for a picture.
+        if (file.Face is { Shapes.Count: > 0 } face && ShapedMeshes.For(node, face.Shapes) is { } shaped)
+        {
+            var weights = new float[face.Shapes.Count];
+            face.At(what.Animation is { } played && SceneNames.TryAnimation(played, out var id) ? id : null, 0, weights);
+            shaped.Set(weights);
+        }
         if (animator is not null)
             animator.Driven = true;
         var player = Nodes.FindAll<AnimationPlayer>(node).FirstOrDefault();

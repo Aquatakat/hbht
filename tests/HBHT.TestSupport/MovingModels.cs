@@ -9,7 +9,8 @@ public static class MovingModels
 {
     /// <summary>
     /// What Blender 5.3 exported of the models that <c>Models/make.py</c> builds: <c>person</c> on an armature; <c>person_cm</c>, the same on one a hundred times too big under a hundredth's scale and a turn, as a program that
-    /// works in centimetres leaves it, exported by its NLA tracks; <c>creature</c> in parts, all in one animation each; and <c>creature_apart</c>, the same with an animation to each part.
+    /// works in centimetres leaves it, exported by its NLA tracks; <c>creature</c> in parts, all in one animation each; and <c>creature_apart</c>, the same with an animation to each part. <c>person_hands</c> has fingers, and
+    /// <c>person_face</c> eyes that turn, lids, brows, a jaw, shape keys, one of which her Talk moves, and poses of her face, an animation of one frame each.
     /// </summary>
     public static byte[] Exported(string name)
     {
@@ -103,9 +104,28 @@ public static class MovingModels
             all.Add(new JsonObject
             {
                 ["name"] = name, ["channels"] = new JsonArray(new JsonObject { ["sampler"] = 0, ["target"] = new JsonObject { ["node"] = node, ["path"] = path } }),
-                ["samplers"] = new JsonArray(new JsonObject { ["input"] = Add(MemoryMarshal.AsBytes(times.AsSpan()), 5126, "SCALAR", times.Length), ["interpolation"] = interpolation, ["output"] = Add(MemoryMarshal.AsBytes(values.AsSpan()), 5126, path == "rotation" ? "VEC4" : "VEC3", values.Length / (path == "rotation" ? 4 : 3)) }),
+                ["samplers"] = new JsonArray(new JsonObject { ["input"] = Add(MemoryMarshal.AsBytes(times.AsSpan()), 5126, "SCALAR", times.Length), ["interpolation"] = interpolation, ["output"] = Add(MemoryMarshal.AsBytes(values.AsSpan()), 5126, path switch { "rotation" => "VEC4", "weights" => "SCALAR", _ => "VEC3" }, values.Length / (path switch { "rotation" => 4, "weights" => 1, _ => 3 })) }),
             });
             return this;
+        }
+
+        /// <summary>Gives it a shape key that moves one of its corners up, kept as Blender does for only the corner that moves.</summary>
+        public Post Shape(string name, int corner, float up, float still = 0)
+        {
+            var mesh = Json["meshes"]![0]!.AsObject();
+            Vector3[] moves = [new(0, up, 0)];
+            var (indices, values) = (Add([(byte)corner], 5121, "SCALAR", 1), Add(MemoryMarshal.AsBytes(moves.AsSpan()), 5126, "VEC3", 1));
+            _accessors.Add(new JsonObject
+            {
+                ["componentType"] = 5126, ["count"] = 8, ["type"] = "VEC3",
+                ["sparse"] = new JsonObject { ["count"] = 1, ["indices"] = new JsonObject { ["bufferView"] = (int)_accessors[indices]!["bufferView"]!, ["componentType"] = 5121 }, ["values"] = new JsonObject { ["bufferView"] = (int)_accessors[values]!["bufferView"]! } },
+            });
+            ListOf(mesh["primitives"]![0]!.AsObject(), "targets").Add(new JsonObject { ["POSITION"] = _accessors.Count - 1 });
+            ListOf(mesh, "weights").Add(still);
+            ListOf((mesh["extras"] ??= new JsonObject()).AsObject(), "targetNames").Add(name);
+            return this;
+
+            static JsonArray ListOf(JsonObject of, string list) => (of[list] ??= new JsonArray()).AsArray();
         }
 
         public byte[] Save()
