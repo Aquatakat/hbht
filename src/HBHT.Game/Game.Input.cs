@@ -96,12 +96,13 @@ public partial class Game
 
     /// <summary>
     /// With the mouse on Camera, the mouse is captured in trek and a battle, where it turns the camera, and let go in the menus,
-    /// a conversation, a cut-scene and the free camera, and while the window isn't in front.
+    /// a conversation, a cut-scene and the free camera, and while the window isn't in front. A run that only takes a picture never
+    /// captures it: Windows keeps the user's own pointer inside the window even from a desktop that isn't shown.
     /// </summary>
     private void CaptureMouse()
     {
         // A battle's held menus let it go, so the pointer chooses in them.
-        var look = InputBindings.MouseLook(_settings.Controls) && _session is { Mode: GameMode.Trek or GameMode.Combat }
+        var look = !_takesPicture && InputBindings.MouseLook(_settings.Controls) && _session is { Mode: GameMode.Trek or GameMode.Combat }
             && Battle?.Menu is null && _camera is { Flying: false } && GetWindow().HasFocus();
         var mode = look ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
         if (Input.MouseMode != mode)
@@ -111,6 +112,9 @@ public partial class Game
         }
         _camera?.MouseLook = look;
     }
+
+    /// <summary>Whether the run was started to take a picture (<c>--screenshot</c>), with nobody at the mouse.</summary>
+    private bool _takesPicture;
 
     /// <summary>When the mouse was last captured or let go, in <see cref="Time.GetTicksMsec"/>'s milliseconds.</summary>
     private ulong _mouseModeAt;

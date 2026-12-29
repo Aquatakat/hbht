@@ -155,6 +155,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         Views.ProgramUpdates.Check(_settings.CheckForUpdates);
 
         var options = LaunchOptions.Parse(CommandLine.Args());
+        _takesPicture = options.Screenshot is not null;
         var relaunch = _relaunch;
         _relaunch = null;
         if (relaunch is null)
