@@ -290,7 +290,7 @@ public partial class ScriptView : VBoxContainer
             Choose(ScriptGraph.Start, brings: false);
             _canvas.ShowStart();
             // One with nothing in it yet is there to be written.
-            if (canChange && _graph is { Steps: [{ Text.Length: 0, Speaker: null }] } && script.Namespace == state.Session.Mod?.Id)
+            if (canChange && _graph is { Steps: [{ Text.Length: 0, Speaker: null, IsCall: false }] } && script.Namespace == state.Session.Mod?.Id)
                 Callable.From(() => Begin()).CallDeferred();
             return;
         }
@@ -490,7 +490,7 @@ public partial class ScriptView : VBoxContainer
         Leave();
         if (_graph?[key] is not { } step)
             return;
-        if (_graph.Steps.Count == 1 && step is { Text.Length: 0, Speaker: null })
+        if (_graph.Steps.Count == 1 && step is { Text.Length: 0, Speaker: null, IsCall: false })
         {
             Begin();
             return;
@@ -787,12 +787,19 @@ public partial class ScriptView : VBoxContainer
     {
         if (!CanChange() || Leave() is null)
             return;
-        _picks.Kind(Conditions, Under(at, PieceKind.Effect), null, (kind, link) => Try(() =>
+        _picks.Kind(Conditions, Under(at, PieceKind.Effect), null, (kind, link) =>
         {
-            _form!.StopWhen(at, kind, link);
-            Focus(at, "effect.stopWhen");
-            return at;
-        }), first: Likely(at));
+            if (!Try(() =>
+            {
+                _form!.StopWhen(at, kind, link);
+                return at;
+            }))
+                return;
+            if (kind == "lua")
+                AskForLua(at, "effect.stopWhen");
+            else if (!AskRest(at, "effect.stopWhen"))
+                Focus(at, "effect.stopWhen");
+        }, first: Likely(at));
     }
 
     /// <summary>What can be done to each of the scripts that a line runs, in its right-click menu.</summary>
@@ -833,7 +840,7 @@ public partial class ScriptView : VBoxContainer
     {
         Choose(key, brings: false);
         _tabs.CurrentTab = 0;
-        return _line.AskRest(ScriptForm.PathOf(key).Field(field), then);
+        return _line.AskRest(PathOf(key, field), then);
     }
 
     private void TakeOut()
@@ -1084,8 +1091,11 @@ public partial class ScriptView : VBoxContainer
     private void AskForLua(string key, string field)
     {
         Focus(key, $"{field}.handler");
-        _line.AskForLua(ScriptForm.PathOf(key).Field(field));
+        _line.AskForLua(PathOf(key, field));
     }
+
+    /// <summary>Where a node's field is, which may be in another's: <c>effect.stopWhen</c>.</summary>
+    private static FieldPath PathOf(string key, string field) => field.Split('.').Aggregate(ScriptForm.PathOf(key), (path, name) => path.Field(name));
 
     private void Press(string key, CardPiece? piece)
     {

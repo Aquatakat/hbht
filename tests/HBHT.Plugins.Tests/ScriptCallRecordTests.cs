@@ -56,11 +56,11 @@ public sealed class ScriptCallRecordTests : IDisposable
         Assert.Contains("the namespace of what HBHT itself defines", Assert.Throws<ModEditException>(() => ModProject.Create(_temp.Root, new PluginManifest("hbht", "Mine", "1"))).Message, StringComparison.Ordinal);
     }
 
-    private string[] Problems(string json)
+    private string[] Problems(string json, bool dangling = false)
     {
         _temp.Aidyn();
         var set = PluginSet.Load([Path.Combine(_temp.Root, "aidyn"), _temp.Mod("my", $"[{json}]")]);
-        return [.. set.ValidateHeld().Problems.Select(p => $"{p.Record.Key} {p.Path}: {p.Message}")];
+        return [.. (dangling ? set.Validate() : set.ValidateHeld()).Problems.Select(p => $"{p.Record.Key} {p.Path}: {p.Message}")];
     }
 
     private static string Script(string id, string mode, string kind, string effect, string more = "") =>
@@ -112,7 +112,7 @@ public sealed class ScriptCallRecordTests : IDisposable
             {{Script("b", "Conversation", "Line", """{ "op": "script.call", "scripts": [], "stopWhen": { "op": "lua", "file": "", "handler": "" } }""")}},
             {{Script("c", "Conversation", "Line", """{ "op": "script.call", "scripts": [], "stopWhen": { "op": "check.flag", "flag": "my:flag/gone" } }""")}},
             { "id": "my:flag/there" }
-            """);
+            """, dangling: true);
         Assert.Contains(wrong, p => p.StartsWith("a nodes[0].effect.scripts[1]", StringComparison.Ordinal) && p.Contains("can't run a cut-scene", StringComparison.Ordinal));
         Assert.Contains(wrong, p => p.StartsWith("a nodes[0].effect.scripts[2]", StringComparison.Ordinal));
         Assert.Contains(wrong, p => p.StartsWith("a nodes[0].effect.stopWhen", StringComparison.Ordinal) && p.Contains("can't run in a call's stopWhen", StringComparison.Ordinal));
