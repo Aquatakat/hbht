@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using HBHT.Plugins.Assets;
+using HBHT.Plugins.Music;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Editing;
@@ -17,7 +18,7 @@ public sealed record Brought(SessionChange Change, IReadOnlyList<RecordId> Made,
 public static class BringIn
 {
     /// <summary>The kinds of file that can be brought in, by extension, without the point.</summary>
-    public static IReadOnlyList<string> Extensions { get; } = ["png", "glb", "gltf", "ogg", "wav"];
+    public static IReadOnlyList<string> Extensions { get; } = ["png", "glb", "gltf", "ogg", "wav", "xm"];
 
     /// <summary>
     /// The types an asset from a file may be, its first the usual one, or a <see cref="ModEditException"/> that says why there's none. A glTF with the parts of one of the game's models in it, as
@@ -29,10 +30,10 @@ public static class BringIn
         "glb" or "gltf" => IsMove(path) ? [RecordTypes.CameraMove] : IsAnimation(path) ? [RecordTypes.Animation] : [RecordTypes.Scene],
         "jpg" or "jpeg" or "webp" or "gif" or "bmp" or "tga" or "psd" or "kra" or "xcf" or "svg" => throw new ModEditException($"{Path.GetFileName(path)} isn't a PNG, which a mod's pictures are. Save it as one in an image editor."),
         "blend" or "obj" or "fbx" or "dae" or "stl" or "ply" or "usd" or "usdz" => throw new ModEditException($"{Path.GetFileName(path)} isn't a glTF, which a mod's models are. Open it in Blender and export it as glTF 2.0 (.glb)."),
-        "wav" or "ogg" => [RecordTypes.Sequence],
+        "wav" or "ogg" or "xm" => [RecordTypes.Sequence],
         "mp3" or "flac" or "m4a" or "aac" or "wma" or "opus" or "oga" or "aif" or "aiff" => throw new ModEditException($"{Path.GetFileName(path)} isn't a WAV or an OGG, which a mod's sounds and music are. {RecordingFile.SaveAs}"),
-        "mid" or "midi" or "xm" or "mod" or "it" or "s3m" => throw new ModEditException($"{Path.GetFileName(path)} is notes to be played, and a mod's music is a recording of them. Export it as OGG Vorbis or WAV from the program it was made in."),
-        _ => throw new ModEditException($"{Path.GetFileName(path)} is nothing a mod can use: a picture is a .png, a model a .glb or .gltf, and a sound or music an .ogg or .wav."),
+        "mid" or "midi" or "mod" or "it" or "s3m" or "mptm" => throw new ModEditException($"{Path.GetFileName(path)} is notes to be played, of a kind a mod can't have. Open it in OpenMPT and save it as an XM, or export it as OGG Vorbis or WAV from the program it was made in."),
+        _ => throw new ModEditException($"{Path.GetFileName(path)} is nothing a mod can use: a picture is a .png, a model a .glb or .gltf, and a sound or music an .ogg, a .wav or an .xm."),
     };
 
     private static bool IsAnimation(string path) => Whole(path) is { } file && AnimationReader.SceneIn(Packed(path, file, isWhole: false)) is not null;
@@ -148,7 +149,7 @@ public static class BringIn
         if (id.Type == RecordTypes.Scene && TypesFor(path).Contains(id.Type) && Whole(path) is { } file && Packed(path, file, isWhole: false) is var packed && MovingModel.Moves(packed))
             return TakeMoving(session, path, id);
         if (id.Type == RecordTypes.Sequence)
-            return TakeSound(session, path, id);
+            return Path.GetExtension(path).Equals(".xm", StringComparison.OrdinalIgnoreCase) ? TakeSong(session, path, id) : TakeSound(session, path, id);
         var content = Read(path, id.Type, session.Plugins, animation);
         return new Taken([id], [], mod => mod.SetAsset(id, content));
     }
@@ -243,6 +244,56 @@ public static class BringIn
         }
     }
 
+    /// <summary>
+    /// A tracker's module, as a sequence of the game's own kind: its notes, its instruments, and those of its samples that aren't the game's (docs/systems/audio.md#music-from-a-tracker).
+    /// </summary>
+    private static Taken TakeSong(ModSession session, string path, RecordId id)
+    {
+        var (mod, name) = (session.Mod ?? throw new InvalidOperationException("No mod is open."), Path.GetFileName(path));
+        ReadSong song;
+        try
+        {
+            song = ModuleSong.Read(Whole(path) ?? throw new ModEditException($"There's no {path}."), session.Plugins, id, mod.Id);
+        }
+        catch (InvalidDataException e)
+        {
+            throw new ModEditException($"{name} can't be used. {e.Message}", e);
+        }
+        var record = mod.GetJson(id);
+        var isNew = record is null;
+        record ??= new JsonObject { ["id"] = id.ToString(), ["label"] = LabelFor(path) };
+        // The samples that came with it before and aren't in it now go.
+        var kept = song.Samples.Select(s => s.Id).ToHashSet();
+        var gone = (mod.TryGet<SequenceRecord>(id)?.Instruments ?? []).Select(i => i.Sample).Distinct()
+            .Where(s => s.Namespace == mod.Id && s.Key.StartsWith(ModuleSong.Prefix(id), StringComparison.Ordinal) && !kept.Contains(s) && mod.Asset(s) is not null).ToList();
+        record["tracks"] = song.Tracks;
+        record["instruments"] = new JsonArray([.. song.Instruments.Select(i =>
+        {
+            var instrument = new JsonObject { ["sample"] = i.Sample.ToString() };
+            if (i.Loop is { } loop)
+                instrument["loop"] = new JsonObject { ["start"] = loop.Start, ["end"] = loop.End };
+            return instrument;
+        })]);
+        record["loopPosition"] = song.LoopPosition;
+        if (song.HighNotes)
+            record["highNotes"] = true;
+        else
+            record.Remove("highNotes");
+        record.Remove("recording");
+        var says = song.Says.ToList();
+        if (isNew)
+            says.Add($"Name it where a sound is named, such as a map set's music: {{ \"music\": \"{id}\" }}.");
+        return new Taken([id, .. song.Samples.Select(s => s.Id)], says, to =>
+        {
+            foreach (var sample in gone)
+                to.SetAsset(sample, null);
+            foreach (var (sample, pcm) in song.Samples)
+                to.SetAsset(sample, Wav.Encode(pcm, 22050));
+            to.SetAsset(id, song.Stream);
+            to.Set(id, record);
+        });
+    }
+
     /// <summary>What a sound is called by the name of its file, "Horn of kynon" for <c>horn_of_kynon.ogg</c>.</summary>
     private static string LabelFor(string path) =>
         Path.GetFileNameWithoutExtension(path).Replace('_', ' ').Trim() is { Length: > 0 } name ? char.ToUpperInvariant(name[0]) + name[1..] : "Sound";
@@ -303,16 +354,17 @@ public static class BringIn
     }
 
     /// <summary>
-    /// Why a shot, with the game's models in it, can't be written out to a file, as a sentence, or null where they can: never into the folder of a mod, which they'd be given to others with, nor anywhere among the plugins.
+    /// Why a shot or a song, with the game's models or samples in it, can't be written out to a file, as a sentence, or null where they can: never into the folder of a mod, which they'd be given to others with, nor anywhere among the plugins.
     /// </summary>
     /// <param name="plugins">The plugins' folder.</param>
-    public static string? WhyNotThere(string file, string plugins)
+    /// <param name="has">What of the game's is in it.</param>
+    public static string? WhyNotThere(string file, string plugins, string has = "models")
     {
         var at = Path.GetFullPath(file);
         var isAmong = at.StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(plugins)) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
         for (var folder = Path.GetDirectoryName(at); !isAmong && folder is not null; folder = Path.GetDirectoryName(folder))
             isAmong = File.Exists(Path.Combine(folder, "plugin.json"));
-        return isAmong ? $"{at} is in a mod's folder. What's written out has the game's own models in it, which a mod must never have: put it somewhere else." : null;
+        return isAmong ? $"{at} is in a mod's folder. What's written out has the game's own {has} in it, which a mod must never have: put it somewhere else." : null;
     }
 
     private static string FileOf(string type) => type == RecordTypes.Scene ? "a model" : type == RecordTypes.Animation ? "an animation" : type == RecordTypes.CameraMove ? "a camera's move" : type == RecordTypes.Image ? "an image" : type == RecordTypes.Sequence ? "a sound" : $"a {type}";

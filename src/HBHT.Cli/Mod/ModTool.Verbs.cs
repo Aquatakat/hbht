@@ -58,6 +58,14 @@ internal sealed partial class ModTool
               mod model my_mod:shot/farewell farewell.glb
             """, (t, a) => t.Model(a)),
 
+        new("song", "<sequence> <file.xm>", "writes a piece of the game's music out as an XM module, to change its notes in a tracker such as OpenMPT",
+            """
+            It has the notes, the samples they play, and how each instrument fades. Change it, save it as an XM, and bring takes it back as music of the game's own kind. Leave the samples' names as they are,
+            aidyn:sample/0x05A7 and so on: a sample that's still the game's is named by your mod and not put in it. What couldn't be written is said. It's the game's own music and samples, for this computer:
+            never put the .xm in a mod. A new piece is best begun from one that has the samples you want.
+              mod song aidyn:sequence/0x061C jundar.xm
+            """, (t, a) => t.Song(a)),
+
         // Changing.
         new("new", "<id> <name> [--needs other,mods] [--version 1.0.0]", "makes a mod",
             "The ID is the namespace of every record it will have, such as sample in sample:entity/maren, and can't be changed. --needs names other mods whose records it's to change or name.", (t, a) => t.New(a), Edits: true),
@@ -95,13 +103,14 @@ internal sealed partial class ModTool
         new("rename", "<id> <path> <name>", "gives an element of the mod's another number or name, with what names it in the record", "A record's own ID can't be changed: make a copy, and take the old one out.", (t, a) => t.Rename(a), Edits: true),
         new("revert", "<id> [path]", "makes someone else's record, or a part of it, what it is without the mod", "", (t, a) => t.Revert(a), Edits: true),
         new("lua", "<path> [file or -] [--remove]", "writes a Lua file of the mod's, by its path in lua/, from a file or standard input", LuaInHelp, (t, a) => t.Lua(a), Edits: true),
-        new("bring", "<file> [id] [--animation name] [--shot id] [--camera name]", "brings a picture (.png), a sound or music (.ogg or .wav), a model, an animation or a camera's move (.glb, or .gltf with its files beside it) into the mod",
+        new("bring", "<file> [id] [--animation name] [--shot id] [--camera name]", "brings a picture (.png), a sound or music (.ogg, .wav or a tracker's .xm), a model, an animation or a camera's move (.glb, or .gltf with its files beside it) into the mod",
             """
             It's copied into the mod's assets folder, and named for its file unless the ID says otherwise: hat.png is my_mod:image/hat, which a record's icon or portrait then names, and hut.glb is
             my_mod:scene/hut. A picture is an image, for the menus, unless the ID says it's a texture. With one of the game's IDs it takes that one's place wherever the game has it. Bringing it in
             again takes the new file. What can't be drawn is refused with the reason. remove takes one of the mod's out, and revert gives back one of the game's.
             A sound or music is an OGG Vorbis or a WAV, and comes with a record, my_mod:sequence/horn, for a script's sound.play, a chunk's music or anything else that has a sound to name. How loud the file is is
             measured, so that it's as loud as the game's own: recording.volume is for louder or softer. A loop that the file says itself is taken. Brought in again, what you changed of the record is kept.
+            Music that's notes is an .xm, a tracker's module, and plays through the game's own player by the samples in it. song writes one of the game's out to begin from. A Bxx at its end says where it goes back to.
             A file that began as mod model's is an animation: that alone is taken from it, as my_mod:animation/fall, for a state of an actor to name. The one that's new is taken, or where there are
             several the one that --animation names.
             A model that moves, on an armature or in parts, comes with its animations and an actor of them, my_mod:actor/beetle, for an entity's body to name. What its animations are for is told by their names
@@ -116,6 +125,7 @@ internal sealed partial class ModTool
               mod bring grass.png aidyn:texture/0x0CDB
               mod bring horn.wav
               mod bring theme.ogg aidyn:sequence/0x0632
+              mod bring jundar.xm aidyn:sequence/0x061C
             """, (t, a) => t.Bring(a), Edits: true),
         new("run", "[file or -] [--all]", "does many of these, a line each, as one change: all of them, or none if one's refused",
             """

@@ -90,6 +90,14 @@ The user tried what T1 to T9 and the staging built (Dec 28, 2026): the errands, 
 
 After these, a likely next piece is a model on an armature in place of one of the game's own people (T8's left).
 
+### Music as notes
+
+The user's idea, Dec 28, 2026: the samples are good and the music isn't, so a composer should be able to rewrite it on the same samples, and not only put recordings in its place.
+
+| Task | Status |
+| --- | --- |
+| **N1 To a tracker and back** | A sequence written out as an XM and brought back as notes ([audio](systems/audio.md#music-from-a-tracker)), begun with the Jundar interiors' music, which comes back the same. Done Dec 28, 2026, by command, and by dropping one on the editor |
+
 ### Left over from finished work
 
 - **The Lua host** (Dec 17, 2026, [lua](systems/lua.md#whats-left)) left these:

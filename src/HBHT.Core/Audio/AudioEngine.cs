@@ -398,7 +398,9 @@ public sealed class AudioEngine
             {
                 int w = Next() | Next() << 8;
                 var shift = w >> 14;
-                track.Pitch = (ushort)(PitchBase[shift] + ((w & 0x3FFF) << shift));
+                track.Pitch = PitchBase[shift] + ((w & 0x3FFF) << shift);
+                if (!p.Sequence.HighNotes)
+                    track.Pitch &= 0xFFFF;
                 if (sound && !noteOn)
                     SetVoicePitch(track, track.Pitch);
             }
@@ -496,7 +498,7 @@ public sealed class AudioEngine
         _freeVoices[--_voicesInUse] = index;
     }
 
-    private void SetVoicePitch(in Track track, ushort pitch)
+    private void SetVoicePitch(in Track track, int pitch)
     {
         if (VoiceOf(track) is { } v)
             SetRatio(v, pitch);
@@ -514,9 +516,9 @@ public sealed class AudioEngine
             SetGains(v, v.VolumeByte, pan);
     }
 
-    /// <summary>The resampler's ratio: the pitch in Hz over the original's rate, capped there, then made this engine's.</summary>
-    private void SetRatio(Voice v, ushort pitch) =>
-        v.Ratio = Math.Clamp((float)pitch / OriginalRate, 0, MaxRatio) * OriginalRate / Rate;
+    /// <summary>The resampler's ratio: the pitch in Hz over the original's rate, capped there but for a pitch that only <see cref="Sequence.HighNotes"/> lets through, then made this engine's.</summary>
+    private void SetRatio(Voice v, int pitch) =>
+        v.Ratio = Math.Clamp((float)pitch / OriginalRate, 0, pitch > 0xFFFF ? float.MaxValue : MaxRatio) * OriginalRate / Rate;
 
     /// <summary>
     /// The voice manager's volume (<c>min(volume &lt;&lt; 6, 0x7FFF)</c>) and pan (<c>pan &gt;&gt; 1</c>),
@@ -559,7 +561,7 @@ public sealed class AudioEngine
     private struct Track
     {
         public int Voice, VoiceStamp, StartOffset;
-        public ushort Pitch;
+        public int Pitch;
         public byte Volume, Pan, Instrument, Wait;
     }
 
@@ -602,7 +604,12 @@ public sealed class AudioEngine
 
             Position += Ratio;
             if (Instrument.Loop is { } loop && loop.End > loop.Start && Position >= loop.End)
+            {
                 Position -= loop.End - loop.Start;
+                // A high note may go round a short loop more than once in a step.
+                while (Position >= loop.End)
+                    Position -= loop.End - loop.Start;
+            }
         }
 
         /// <summary>A sample by index, through the loop; silence past the end.</summary>

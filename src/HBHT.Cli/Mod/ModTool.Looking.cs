@@ -5,6 +5,7 @@ using HBHT.Core.Cinematics;
 using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Editing;
+using HBHT.Plugins.Music;
 using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 
@@ -132,6 +133,31 @@ internal sealed partial class ModTool
         }
         File.WriteAllBytes(file, AnimatedModel.Write(Catalog.Plugins, id, r => RecordNames.Of(Catalog, r)));
         _out.WriteLine($"{file} has {AnimatedModel.SceneOf(Catalog.Plugins, id)}, its parts and its animations. Animate it, and bring in what you export. It's the game's own model, so don't put it in a mod.");
+    }
+
+    /// <summary>Writes one of the game's sequences out as a module, for a tracker.</summary>
+    private void Song(ModArgs args)
+    {
+        var id = There(args.Need("which music or sound it is: a sequence"));
+        if (id.Type != RecordTypes.Sequence)
+            throw new ModEditException($"{id} isn't a sequence, which is what music and sounds are.");
+        var typed = args.Need("the file to write, an .xm");
+        var file = Path.Combine(_folder, typed.EndsWith(".xm", StringComparison.OrdinalIgnoreCase) ? typed : typed + ".xm");
+        if (BringIn.WhyNotThere(file, _plugins, "samples") is { } why)
+            throw new ModEditException(why);
+        WrittenModule song;
+        try
+        {
+            song = ModuleSong.Write(Plugins, id, id.Key);
+        }
+        catch (InvalidDataException e)
+        {
+            throw new ModEditException(e.Message, e);
+        }
+        File.WriteAllBytes(file, song.File.Write());
+        _out.WriteLine($"{file} has {id}: {song.File.Channels} tracks, {song.File.Patterns.Count} patterns and {song.File.Instruments.Count} instruments. Change it in a tracker, and bring it back in. It has the game's own samples, so don't put it in a mod.");
+        foreach (var says in song.Says)
+            _out.WriteLine($"  {says}");
     }
 
     /// <summary>A composed shot, with its place, its cast and its camera, for the camera to be moved in Blender.</summary>

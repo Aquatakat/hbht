@@ -761,6 +761,18 @@ How it's played is on its record, which was made as you brought it in:
 
 **To replace one of the base game's**, open its page and drop yours on it, or `mod bring theme.ogg aidyn:sequence/0x0632`, which is the title's. Taking yours out brings the old one back.
 
+#### Music as notes
+
+The game's music isn't recorded. It's notes, played on samples as it goes, and you can change those notes or write new ones with a **tracker**, a kind of music program. [OpenMPT](https://openmpt.org) is free.
+
+1. **Write a piece out**: `hbht-cli mod song aidyn:sequence/0x061C jundar.xm`. It has the notes, the instruments and the game's samples. For a new piece, begin with one that has the samples you want and clear its patterns.
+2. **Change it in OpenMPT**, and save it as an XM. Leave the samples' names as they are, such as `aidyn:sample/0x05A7`: that's how the game's are known, so that your mod names them and has no copy of them. Samples of your own go in your mod. They must be mono.
+3. **Bring it in**: drop it on the editor's window, or `hbht-cli mod bring jundar.xm aidyn:sequence/0x061C` to put it in place of the old one. Without the ID it's a new piece of yours, for a `music` to name.
+
+- **To go back to somewhere other than the beginning**, put the effect `Bxx` in the last row, where `xx` is the place in the order to go to. A note that's held over the join is cut off there.
+- **The game has 16 steps of loudness** where a tracker has more, so a slow fade is a little rougher than you hear it in OpenMPT.
+- **Don't put the `.xm` itself in your mod or give it to anyone**: it has the game's samples in it.
+
 **Use only what you've the right to give away**: what you made yourself, or what its maker lets you share, by a licence that says so. Say whose it is in your mod's description. A song you bought isn't yours to put in a mod, and neither is a recording of the game's own music.
 
 ## Checking a mod

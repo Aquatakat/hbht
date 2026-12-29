@@ -67,7 +67,7 @@ public partial class MainView
         _bringTo = to;
         _bringDialog.FileMode = to is null ? FileDialog.FileModeEnum.OpenFiles : FileDialog.FileModeEnum.OpenFile;
         _bringDialog.Title = to is { } id ? $"A file for {id}" : "Pictures, sounds, models and animations to bring into the mod";
-        _bringDialog.Filters = to is null ? ["*.png, *.ogg, *.wav, *.glb, *.gltf;Pictures, sounds, models and animations"] : to.Value.Type == RecordTypes.Scene ? ["*.glb, *.gltf;Models"] : to.Value.Type is RecordTypes.Animation or RecordTypes.CameraMove ? ["*.glb, *.gltf;Animations"] : to.Value.Type == RecordTypes.Sequence ? ["*.ogg, *.wav;Sounds and music"] : ["*.png;Pictures"];
+        _bringDialog.Filters = to is null ? ["*.png, *.ogg, *.wav, *.xm, *.glb, *.gltf;Pictures, sounds, models and animations"] : to.Value.Type == RecordTypes.Scene ? ["*.glb, *.gltf;Models"] : to.Value.Type is RecordTypes.Animation or RecordTypes.CameraMove ? ["*.glb, *.gltf;Animations"] : to.Value.Type == RecordTypes.Sequence ? ["*.ogg, *.wav, *.xm;Sounds and music"] : ["*.png;Pictures"];
         _bringDialog.PopupCentered(new Vector2I(800, 500));
     }
 

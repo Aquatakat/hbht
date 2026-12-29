@@ -38,6 +38,22 @@ public class AudioEngineTests
     }
 
     [Fact]
+    public void APitchOver16BitsWrapsAsTheOriginalsDoesUnlessItsSequenceHasHighNotes()
+    {
+        // 84,292 Hz: base 0xC000 and 8,785 shifted left twice, which wraps to 18,756.
+        byte[] high = [0x7A, 0x51, 0xA2, 0xFF, 0x80, 0x00], low = [0x7A, 0xA2, 0x44, 0xFF, 0x80, 0x00];
+        var ramp = new Instrument([.. Enumerable.Range(0, 30000).Select(i => (short)i)], null);
+        short After10Ms(bool hasHigh, byte[] row)
+        {
+            var engine = new AudioEngine(Rate);
+            engine.Play(new Sequence(1, [ramp], [.. row, 0, 0]) { HighNotes = hasHigh });
+            return Render(engine, 10)[^1];
+        }
+        Assert.Equal(After10Ms(false, low), After10Ms(false, high), 2.0);
+        Assert.Equal(84292.0 / 18756, (double)After10Ms(true, high) / After10Ms(false, high), 0.1);
+    }
+
+    [Fact]
     public void RowsComeEvery20MsUntilATempoEventMakesThem2500OverItsValue()
     {
         Assert.Equal(3 * 20, AudioEngine.Milliseconds(OneTrack(NoteAtFullVolume, [0], [0])));
