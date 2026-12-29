@@ -33,6 +33,10 @@ The sway (`Sway`) is a weight on a cord of half a unit, stepped a tick at a time
 
 A body holds a model and not an item, as 1.0's attachments do, so it's the model that's asked (`HangingItems`): of two items with one model, both hang if either does.
 
+### How it's gripped
+
+An item's `grip`, the port's own, is how a model with fingers closes its hand on it. No base item has one: it's worked out from what the item is and how its model lies ([grips](../formats/actors.md#grips)).
+
 ## Equipment
 
 A character (`Character.Equipment`) wields a weapon and wears body armor, a shield and up to 12 pieces of gear. Equipping applies what an item does to the sheet, and taking it off undoes it (`Entity::ApplyEquipment`, which applies the item's own stat bonus when it isn't given one).

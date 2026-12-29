@@ -3,6 +3,7 @@ using HBHT.Core;
 using HBHT.Core.Actors;
 using HBHT.Core.Balance;
 using HBHT.Core.Chunks;
+using HBHT.Core.Cinematics;
 using HBHT.Core.Combat;
 using HBHT.Core.Controls;
 using HBHT.Core.MapObjects;
@@ -119,6 +120,38 @@ public sealed class InPlacePlayTests : IDisposable
         Assert.True(scene.Over, $"Not over after {ticks} ticks, waiting for {scene.Runner.Wait}.");
         Assert.NotEmpty(played);
         Assert.All(played, a => Assert.StartsWith("faces:animation/brenna_", a));
+    }
+
+    /// <summary>In a composed shot one with fingers closes them on what they take over some ticks, whichever tick it's put at first, and has them closed from the start on what they begin with; and what's written out to Blender has them so (docs/formats/actors.md#grips).</summary>
+    [Fact]
+    public void AShotsHandsCloseOnWhatTheyTake()
+    {
+        File.WriteAllBytes(Path.Combine(_temp.Root, "fingers.glb"), MovingModels.Exported("person_grips"));
+        BringIn.Bring(_session, Path.Combine(_temp.Root, "fingers.glb"), Brenna);
+        var set = _session.Plugins;
+        var actor = set.Get<ActorRecord>(set.Get<DbRecord>(Brenna).Body!.Actor);
+        var staff = RecordId.Hex(RecordTypes.Item, 0x0721);
+        var hand = ActorGrips.For(set, actor)!.Hands.First();
+        Assert.True(hand.IsRight);
+
+        var takes = With(new ShotHold(60, staff), new ShotHold(120));
+        Assert.Null(takes.FingersAt(59));
+        Assert.Null(takes.FingersAt(140));
+        var held = Assert.Single(takes.FingersAt(100)!);
+        Assert.Equal((Grips.Haft, 1f), (held.Pose!.Grip!.Value, held.Share));
+        Assert.InRange(takes.FingersAt(62)!.Single().Share, 0.01f, 0.5f);
+        Assert.Equal(2, takes.FingersAt(123)!.Count);
+        Assert.Equal(1, Assert.Single(With(new ShotHold(0, staff)).FingersAt(0)!).Share);
+
+        var skeleton = ActorScenes.Of(set).Get(actor.Scene)!.Skeleton;
+        var (node, turn) = held.Pose.Turns.First();
+        var idle = actor.StateAt(actor.InitialState)!.Animation;
+        Assert.NotEqual(skeleton.At(skeleton.Find(node), idle, 0), skeleton.At(skeleton.Find(node), idle, 0, fingers: [held]));
+        // Not what's above them.
+        var palm = skeleton.Find(SceneNames.Transform(hand.Hand));
+        Assert.Equal(skeleton.At(palm, idle, 0), skeleton.At(palm, idle, 0, fingers: [held]));
+
+        ShotActor With(params ShotHold[] holds) => new(set, new ShotMember("one", [new ShotPathKey(0, Vector3.Zero)], Brenna, Holds: holds), ScriptCast.Of(GameState.NewGame(set)), _ => null, default, 1);
     }
 
     private sealed class Host(PluginSet plugins) : NullTrekHost

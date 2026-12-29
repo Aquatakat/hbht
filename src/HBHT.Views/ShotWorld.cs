@@ -218,7 +218,7 @@ public partial class ShotWorld : Node3D
             if (pose.State >= 0)
                 Follow(pose.State, pose.Clock, []);
             Look(Actor.GazeAt(tick));
-            HeldAgo ??= ago => Actor.At(_tick - ago).Held;
+            HeldAgo ??= ago => Actor.At(Math.Max(0, _tick - ago)).Held;
             _tick = tick;
             Hold(pose.Held is { } held ? [InHand(held, pose.HeldScale)] : []);
             // Whole, however far from what the camera looks at.

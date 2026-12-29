@@ -55,6 +55,26 @@ What a body holds goes on its scene's locators: 0 for the hand, 1 for a bow ([wh
 
 **In the port** `SceneHands.For` says where, as a `HandPlace` under a transform, or null for the scene's own locator. The views make a node there (`BodyView.HandNode`), and the core poses it for what a battle throws or shoots (`ActorMotion.At`).
 
+## Grips
+
+The port's own, for a model of a mod's with fingers (roadmap B4). The game's models have none, and nothing here touches them: `SceneFingers.Of` is null for a scene with no author's bones, and `HandTests` holds that for every actor of the import.
+
+**A grip is a way of holding**, and there are seven, IDs in the engine's namespace with no record (`Grips`), as [whom a script means](../systems/scripts.md#places-in-the-party) are: `hbht:grip/hilt`, `haft`, `dagger`, `bow`, `shield`, `handle` and `closed`. A mod adds one as a record, `mymod:grip/pinch`, with a `label` and the grip `near` it.
+
+**What a thing is held by** is its item's `grip`, and without one what the item is (`Grips.For`): a shield; a bow, being a weapon that sends another model flying; `handle` for what [hangs](../systems/items.md#what-hangs); and for any other weapon how its model lies about its origin, which is where it's held. One that goes 0.59 or more below the hand is a shaft, a haft; one no longer than 0.7 in all that thrusts or is thrown is a dagger; and the rest have hilts. That puts all the game's weapons right with no table: the staves, spears, scythes and the Giant Axe are hafts. Anything else, an arrow or a flask among them, is in a closed hand. A body holds a model and not an item, so it's asked of the model: of two items with one model, the first that has a `grip` speaks for both.
+
+**An actor's `grips`** has an animation for each it has a pose for, a clip that moves the fingers alone. Its last tick is the pose. A hand that a clip doesn't move has none by it. For what's missing (`ActorGrips.In`), each hand apart:
+
+1. The nearest that it has: a bow's goes to a haft's, a shield's to a handle's, a dagger's and a haft's to a hilt's, a handle's to a closed hand's, a hilt's and a closed hand's to each other, and a mod's to its `near`.
+2. A fist, made up from the bones at rest (`SceneFingers.Close`): every finger bends round to the palm, 62°, 75° and 50° from the knuckle on less what it's bent already, and the thumb over them. Which way the palm faces is from the thumb, the first finger and the last, which have to be told by name, and from which hand it is.
+3. The animation's own fingers, where the actor stands with that hand closed already, or it can't be told how to close it, which `mod check` says.
+
+**Whose fingers.** The hands are the bones named so, or that the record's `hands` or the scene's marks are on, and the fingers are what's under them by name, or all there is under a hand that names none. Nothing that holds something is ever among them, so what's held doesn't move with a grip. The hand that's closed is the one that the thing's place is on, and for a shield, on the forearm, the one at that arm's end. What's on the head closes none.
+
+**Laid over the animation.** A hand's fingers turn from how the animation has them to the pose in 10 ticks as it takes something, and back as it lets go (`GripLayer`). A change halfway goes on from where they are. The turns go on after the pose and any blend and before the skinned meshes follow their bones, with the head's (`ActorAnimator.Grip`), and are taken off before the next. `BodyView.Hold` is the one place that everything held passes, so battles, cut-scenes, errands and composed shots are alike. A shot and the editor's stage may be put at any tick, so theirs go by what was held then and the ticks before (`ShotActor.FingersAt`, `BodyView.HeldAgo`); the others by what they've been drawn holding. Someone first seen with a thing has had it all along. The core's pose has them too, for a shot written out to Blender (`SceneSkeleton.At`), where a model in parts shows them. A skinned one is written standing as it rests, fingers and all.
+
+**Not there, on purpose:** an animation can't keep its own fingers while something's held, as no case for it was found, and a grip has no place of its own in the hand. The origin of every weapon of the game's is where it's held, and a sword, a staff, a bow and an arrow all sat in one hand by one mark.
+
 ## Heads
 
 A cut-scene ([looking](../systems/scripts.md#looking-at-something)) and a composed shot can turn anyone's head over whatever they're doing, and Alaron's turns by itself in trek. Beyond Alaron's nothing in 1.0 says which part of a model is its head, so the port finds it (`SceneHead`, over `SceneJoints`), as it does the [hands](#hands): as the scene is read, with no table and nothing in the import, so that an edited ROM's and a mod's copy have theirs too.

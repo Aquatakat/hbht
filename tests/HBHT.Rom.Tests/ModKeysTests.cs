@@ -47,8 +47,8 @@ public sealed class ModKeysTests(Na10Import fixture) : IDisposable
         var records = new JsonArray();
         foreach (var type in Types)
         {
-            // The base game has no composed shots.
-            var copy = type.Name == RecordTypes.Shot ? JsonNode.Parse(Shot)!.AsObject() : Base.GetJson(Source(type.Name))!.DeepClone().AsObject();
+            // The base game has no composed shots, and no way of holding things that isn't the engine's.
+            var copy = type.Name == RecordTypes.Shot ? JsonNode.Parse(Shot)!.AsObject() : type.Name == RecordTypes.Grip ? new JsonObject { ["id"] = "", ["label"] = "pinch", ["near"] = "hbht:grip/dagger" } : Base.GetJson(Source(type.Name))!.DeepClone().AsObject();
             copy["id"] = Key(type.Name).ToString();
             // A chunk holds a cell no other chunk does.
             if (type.Name == RecordTypes.Chunk)

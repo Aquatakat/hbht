@@ -209,7 +209,7 @@ public sealed partial class ShotActor
             return null;
         var layers = new List<GripLayer>();
         foreach (var hand in grips.Hands)
-            GripLayer.Add(layers, hand, ago => At(tick - ago).Held is { } model && grips.InHand(model) is { } pose && pose.Hand == hand ? pose : null);
+            GripLayer.Add(layers, hand, ago => At(Math.Max(0, tick - ago)).Held is { } model && grips.InHand(model) is { } pose && pose.Hand == hand ? pose : null);
         return layers.Count == 0 ? null : layers;
     }
 

@@ -676,7 +676,7 @@ Brenna with elbows that bend, say, and fingers. Make her as [above](#people-and-
 - **To have the old one back**, revert the game's actor, `hbht-cli mod revert aidyn:actor/0x29E3`.
 - **One model for several**: bring the same file in for each. The town guards are three actors.
 - **To change only one of several people** who share an actor, bring the model in by itself, and give that person your actor: `{ "patch": "aidyn:entity/0x022F", "body": { "actor": "mymod:actor/anna", "height": 1.7 } }`.
-- **Fingers are bones like any other.** Close them round the weapon in the animations that hold one. Some 60 or 70 bones to a person is fine.
+- **Fingers are bones like any other**, and close by themselves on what she holds: see [below](#fingers). Some 60 or 70 bones to a person is fine.
 
 ### Hands
 
@@ -701,6 +701,36 @@ What someone holds goes in their right hand: a weapon in a battle, and what a sc
 A hand holds for everyone with that actor, everywhere. In a battle, one of the game's own people whose model has no mark for a hand shows nothing in it, as in the original: Brenna with a bow shows her arrow alone, until you say her `left`, `{ "left": { "joint": "transform 21" } }`. Your own people always show what they hold.
 
 **An item hangs** with `"hangs": true`. It stays upright whatever the hand does, facing as whoever has it, and sways a little. Make its model hang from its origin, as a bucket or a lantern does from its handle.
+
+### Fingers
+
+A model of your own that has fingers closes them on whatever it's given to hold, and opens them again after. Animate with the hands empty, and leave the holding to the game. With nothing more from you it makes a plain fist, if the finger bones say which they are: `thumb1.R`, `index1.R`, `middle1.R`, `ring1.R`, `little1.R`, and 2 and 3 on from there, under `hand.R`, and the same with `.L`.
+
+For better, pose them yourself. In Blender, in the same file as the rest:
+
+1. **Make an action** called `Grip Hilt`. It needs one frame.
+2. **Pose the fingers alone**, of both hands, round a sword's hilt. Select them, and key their rotation (I). *Copy Pose* and *Paste Pose Flipped* take one hand to the other.
+3. **Put it with the others** as you did your animations (*Push Down* in the action editor), so that it's exported.
+4. **Do the same for others you want**:
+
+   | Called | Is for |
+   | --- | --- |
+   | `Grip Hilt` | A sword, an axe, a mace: one hand round a handle |
+   | `Grip Haft` | A staff, a spear, a scythe: a shaft held along its length |
+   | `Grip Dagger` | A short blade |
+   | `Grip Bow` | A bow, in the left hand |
+   | `Grip Shield` | A shield's handle, in the left hand |
+   | `Grip Handle` | What hangs from the hand: a bucket, a lantern |
+   | `Grip` | Anything else |
+
+   You needn't make them all. `Grip Hilt` does for whatever has none of its own.
+
+5. **Bring the file in** again, and look: on the actor's page, the menu that says *Holding nothing* puts one of each in the hand and goes up to it. So does `hbht-cli mod picture mymod:actor/brenna hand.png --holding hbht:grip/bow`.
+
+- **If the weapon sits wrong in the hand**, move where it's held, not the fingers: the empty called `weapon`, or the actor's [hands](#hands). One place does for everything.
+- **A hand that's closed in your Idle** is left as you have it when there's no `Grip` for what it holds.
+- **An item says how it's held** with its **Grip**, if what the game makes of it isn't right: `"grip": "hbht:grip/haft"`. By itself it goes by a shield being a shield, and by how long a weapon is and how far it goes below the hand. If another item has the same model, it's held so too.
+- **A way of holding of your own** is a record, `{ "id": "mymod:grip/pinch", "label": "pinch", "near": "hbht:grip/dagger" }`. Items name it as their grip, a model has an action called `Grip Pinch` for it, and one without takes the one that's `near`.
 
 ### Animations
 

@@ -75,11 +75,12 @@ public sealed class ModProjectFuzzTests(Na10Import fixture) : IDisposable
         var random = new Random(seed);
         var types = RecordTypes.Registry.Where(t => t.Class is not null).ToList();
         var root = Path.Combine(_temp.Root, $"round{seed}");
-        // The base game has no composed shots, so docs/modding.md's is beneath.
+        // The base game has no composed shots, so docs/modding.md's is beneath, with a way of holding things, which it has none of either.
         var gate = Path.Combine(root, "gate");
         Directory.CreateDirectory(Path.Combine(gate, "records"));
         File.WriteAllText(Path.Combine(gate, "plugin.json"), TempPlugins.Manifest("gate", "aidyn"));
         File.WriteAllText(Path.Combine(gate, "records", "gate.json"), ComposedShotTests.Guide());
+        File.WriteAllText(Path.Combine(gate, "records", "grip.json"), """{ "id": "gate:grip/pinch", "label": "pinch", "near": "hbht:grip/dagger" }""");
         var folders = new List<string> { fixture.Data.Dir, gate };
 
         // The records this round edits: one of a type the seed says, so that all are, and some others.
@@ -87,6 +88,8 @@ public sealed class ModProjectFuzzTests(Na10Import fixture) : IDisposable
         {
             if (type == RecordTypes.Shot)
                 return RecordId.Parse("gate:shot/farewell");
+            if (type == RecordTypes.Grip)
+                return RecordId.Parse("gate:grip/pinch");
             var ids = fixture.Data.Set.IdsOf(type);
             return ids[random.Next(ids.Count)];
         }

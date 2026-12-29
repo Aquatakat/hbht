@@ -145,7 +145,11 @@ Some numbers are a place in an animation, as a share of it from 0 to 1. Beside t
 - **The bar** goes by the tick, and the number is the shortest that's that tick (`AnimationShare.Of`). A pose has a handle for each end, with **Loop** for whether it has a stop. The arrow keys go a tick at a time, ten with Shift, and Space plays it: a pose's stretch by the core's own `ActorMotion`, ease and all, and anything else the whole animation.
 - **It's one step to undo**, made as the picture closes. With no mod open it can be looked through and changes nothing.
 - **The view stands back** far enough for the whole animation (`ModelView.FrameAll`), as one who falls is longer than they're tall. The root is held as the game holds it.
-- **Left:** the weapon isn't in the hand.
+- **A weapon is in the hand** for a blow: the entity's own that's used so, or the first there is for one who carries another kind (`ShareField.Weapon`).
+
+### What's in the hand
+
+An actor's preview has a menu of things to hold, one for each [grip](../formats/actors.md#grips), or an empty hand for a grip that nothing installed has (`ModelView.Holding.cs`). Picking one goes up to the hand, with the fingers on it as the game has them, over whatever's playing. `mod picture <actor> <png> --holding <item or grip>` draws the same.
 
 ### How it's put together
 
@@ -688,7 +692,7 @@ It loads the plugins in the runtime's [load order](plugins.md), past any mistake
 - **The import page**, with no current import, under `--edit` or as the game's first run (without `--edit`, ending with Play): `--rom <path>`, `--keep-mushroom 1`, `--keep-seams 1` and `--import 1` fill it in and press Import (in development, after `--`: the Godot editor's binary takes `--import` as its own, imports the project and quits, and PowerShell drops the `--` on the way through `tools/godot.ps1`, so start the binary itself, `tools/godot.ps1 -ExePath`), and a screenshot waits for the import, giving up after 15 minutes rather than one. Without `--import`, `--screenshot` saves the page as it opens, after `--wait <seconds>` if given (the edits notice for `--rom` comes a moment after).
 - **The game:** `--checkpoint <state>` or `--save <save>` loads that game; `--play <moves>` plays a script that many moves, taking first choices, with its conversation box.
 - **The UI screen** (the conversation box and the windows, `UiScreenOptions`): `--zoom <1-3>` for the windows, `--ui-filter pixels|videoout|smooth`, `--aspect 4:3|16:9`, `--ui-lines <n>`.
-- **Scenes and maps:** `--drive <request>` drives an actor; `--wireframe 1` and `--scene-camera 1` set those switches; `--collision surface|role` colours a map's collision; `--look 1` looks through a camera object's camera, and `--at 17,-20.7,77` puts the view over a place in the `--record`'s chunk.
+- **Scenes and maps:** `--drive <request>` drives an actor, and `--holding <item or grip>` puts something [in its hand](#whats-in-the-hand); `--wireframe 1` and `--scene-camera 1` set those switches; `--collision surface|role` colours a map's collision; `--look 1` looks through a camera object's camera, and `--at 17,-20.7,77` puts the view over a place in the `--record`'s chunk.
 - **The Party tab and windows:** `--member <slot>`, `--list inventory|spells|skills|stats`, `--row <n>`, `--details 1`; `--roll 1` rolls a loot table or opens a container's loot window; `--press a,b,up,down` presses a window's buttons in turn, with `left` and `right` in the loot window, `cup` in a shop's and `cleft` and `cright` in a training window.
 - **A cut-scene's line:** `--record <script> --line <key>`, with `--view camera|outside` for the one that's large, or `--stage-only 1` for that one alone in the whole window; `--play-line <n>` plays from there with A pressed n times.
 - **A hand on the stage:** `--hand "look 14,-18.6,73 17,-20,79; double Brenna; key F4; drag Brenna 17,-20.7,81; answer 1; key Ctrl+Z"` does as a person would with the mouse and the keys, and writes what was said after each (`StageHand` has all it takes). Places are in the stage's chunk.
