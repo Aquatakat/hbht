@@ -37,6 +37,7 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `actor.spawn` | `entity`, `mark` | setup | 18 CreateActor |
 | `actor.face` | `entity`, `mark` | setup | 17 FaceRefPoint |
 | `actor.fade` | `entity`, `alpha`?, `ticks`? | setup | none: [the port's](#fading-someone) |
+| `actor.look` | `entity`, `at`? or `mark`?, `turn`?, `nod`?, `tilt`?, `ticks`? | setup | none: [the port's](#looking-at-something) |
 | `battle.addEnemy` | `entity` | setup | 16 AddEnemy |
 | `battle.approach` | `approach` | setup | 20 SetCollideByte |
 | `battle.arena` | `arena` | setup | 21 SetBattlefield |
@@ -321,6 +322,19 @@ Left as 1.0 has it, as the bugfix mod is for what crashed or softlocked: after t
 - **Held items** (`actor.hold`, `actor.putAway`): the item's model (`get_item_borg5`, imported as `Model` on weapons, shields and six items: see [db](../formats/db.md)) on the actor's scene's locator 0 (`AttachItemToPlayer`, `0x80014BA0`, slot 0), turned by the locator model's rotation and scaled with the body, drawn even while the body is hidden. An item without one, such as the two spells script `0x0434` shows, leaves what's held as it is. It's the slot combat puts a weapon in, drawn the same way ([combat](combat-actions.md#what-the-bodies-hold)). The original draws nothing for an actor without a locator 0, but every hold in its scripts is of one who has it, so the port finds a mod's a hand ([hands](../formats/actors.md#hands)). `scale`, the port's own, has it that many times its size, about its model's origin, which is where it's held, until something's held again (`CutSceneActor.HeldScale`); left out it's 1. An errand's holds and a composed shot's have it too.
 - **The fade op** (`screen.dip`) dips: down over a second and back up over another by itself (fade mode 3), while the script carries on. No cut-scene uses it.
 - **Command 53**, once near the start of every cut-scene, does nothing in 1.0: it only takes its node's effect slot. The import leaves it out.
+
+#### Looking at something
+
+`actor.look`, the port's own, for mods, has an actor turn their head over whatever they're doing: `at` another actor, in the eyes, or at a `mark`, or by a `turn`, a `nod` and a `tilt` in degrees, over some `ticks` (20 when left out). [Heads](../formats/actors.md#heads) has which part of them turns, and how far.
+
+- **It's a setup op and holds nothing up**, as `actor.fade` doesn't. It lasts until another, through walks and animations and lines, and with nothing to look at and no turn they stop, over its `ticks`.
+- **With something to look at, the turn is from there**: a head cocked at someone is `at` and a `tilt`. By itself it's from where the animation has the head, so a nod is on top of what they do in talking.
+- **Whoever's looked at is followed**, all along, as is one who's brought in again. How far they come goes by where they both are after everyone's tick, so it's never a tick behind.
+- **The same look asked for again goes on**, as a menu's setup runs again each time the talk comes back to it. Any other starts from where they've got to.
+- **Someone whose model has no head to be told** does nothing, and that's said as a problem of the scene's as it plays, and on the line's card in the editor.
+- **A side track can do it.** Only a cut-scene can: a conversation's talkers and those on errands are the world's (`TrackRules`).
+
+`CutSceneActor.LookTo` and `StepGaze` do it, and the film has each tick's (`StageBody.Gaze`). None of the base game's scenes has one.
 
 #### Fading someone
 

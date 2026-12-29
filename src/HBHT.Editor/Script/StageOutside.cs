@@ -395,6 +395,7 @@ public partial class StageOutside : SubViewportContainer
             MarkUse.Middle => "the camera goes round it",
             MarkUse.Spawn => $"{who} comes in",
             MarkUse.Walk => $"{who} goes here",
+            MarkUse.Look => $"{who} looks here",
             _ => $"{who} faces it",
         };
     }

@@ -44,6 +44,7 @@ public partial class CutSceneActorView : BodyView
     public override void Sync()
     {
         base.Sync();
+        Look(Actor.Gaze);
         // What it holds goes in its right hand (AttachItemToPlayer's slot 0, at its scene's locator 0).
         Hold(Actor.Held is { } scene ? [InHand(scene, Actor.HeldScale)] : []);
     }

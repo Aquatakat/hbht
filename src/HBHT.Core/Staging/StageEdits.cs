@@ -397,7 +397,7 @@ public sealed class StageEdits
     private static readonly Dictionary<MarkUse, string[]> Ops = new()
     {
         [MarkUse.Camera] = ["camera.cutTo", "camera.moveTo"], [MarkUse.Aim] = ["camera.lookAt", "camera.turnTo"], [MarkUse.Middle] = ["camera.goRound"],
-        [MarkUse.Spawn] = ["actor.spawn"], [MarkUse.Walk] = ["actor.walkTo", "actor.runTo"], [MarkUse.Face] = ["actor.face"],
+        [MarkUse.Spawn] = ["actor.spawn"], [MarkUse.Walk] = ["actor.walkTo", "actor.runTo"], [MarkUse.Face] = ["actor.face"], [MarkUse.Look] = ["actor.look"],
     };
 
     /// <summary>Has some uses of a mark name another.</summary>

@@ -64,6 +64,22 @@ public sealed class InPlacePlayTests : IDisposable
 
     private static string Animation(ActorRecord actor, int state) => actor.StateAt(state)!.Animation.ToString();
 
+    /// <summary>What Alaron's own head does in trek, one of a piece with a new model of him does too, as far as it goes.</summary>
+    [Fact]
+    public void ANewAlaronLooksAtWhatCatchesHisEye()
+    {
+        BringIn.Bring(_session, Desktop("alaron.glb"), Ids.Alaron);
+        var set = _session.Plugins;
+        var look = set.Get<DbRecord>(Ids.Alaron).Body!;
+        var (gaze, body) = (new PlayerGaze(set), new Body(new Vector3(0, 1, 0), 0.5f, 1) { Heading = Vector2.UnitY });
+        gaze.Step(look, 0, 1, body, null);
+        var ahead = gaze.Turn!.Value.Turn;
+        for (var i = 0; i < 60; i++)
+            gaze.Step(look, 0, 1, body, new Vector3(-10, 1, 0));
+        Assert.Equal(gaze.Rig!.Head.Reach.Turn, gaze.Turn!.Value.Turn - ahead, 1f);
+        Assert.InRange(gaze.Rig.Head.Reach.Turn, 20, 80);
+    }
+
     [Fact]
     public void TheGameIsWholeWithThem()
     {

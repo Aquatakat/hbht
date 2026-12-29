@@ -130,7 +130,7 @@ public sealed partial class ShotEdits
     /// <summary>The last tick that a shot has anything to do on, for one that nothing plays yet.</summary>
     public static int LastOfKeys(PluginSet plugins, ShotRecord shot)
     {
-        var ticks = shot.Camera.Path.Select(k => k.Tick).Concat(shot.Cast.SelectMany(m => m.Path.Select(k => k.Tick).Concat((m.Cues ?? []).Select(c => c.Tick)))).ToList();
+        var ticks = shot.Camera.Path.Select(k => k.Tick).Concat(shot.Cast.SelectMany(m => m.Path.Select(k => k.Tick).Concat((m.Cues ?? []).Select(c => c.Tick)).Concat((m.Looks ?? []).Select(l => l.Tick)))).ToList();
         if (shot.Camera.Move is { } id && CameraMove.For(plugins, id) is { } move)
             ticks.Add((shot.Camera.MoveStart ?? move.Begins) + move.Length - 1);
         return Math.Max(300, ticks.DefaultIfEmpty(0).Max());

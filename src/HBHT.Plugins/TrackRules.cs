@@ -44,6 +44,8 @@ internal static class TrackRules
                 yield return $"Only a cut-scene's camera can {(op is ScriptOp.CameraGoRound ? "go round something" : "be aimed at two")}: a {RecordRules.Named(script.Mode)}'s is the game's own.";
             else if (op is ScriptOp.ActorFade)
                 yield return $"Only a cut-scene can fade someone: a {RecordRules.Named(script.Mode)} brings no one in, and whoever's about is the world's.";
+            else if (op is ScriptOp.ActorLook)
+                yield return $"Only a cut-scene can have someone look at something: a {RecordRules.Named(script.Mode)} brings no one in, and whoever's about is the world's.";
             yield break;
         }
         switch (op)
@@ -53,6 +55,12 @@ internal static class TrackRules
                 break;
             case ScriptOp.ActorFade { Ticks: < 0 }:
                 yield return "A fade takes 0 ticks or more.";
+                break;
+            case ScriptOp.ActorLook { At: not null, Mark: not null }:
+                yield return "It's an actor or a mark that they look at: one of the two.";
+                break;
+            case ScriptOp.ActorLook { Ticks: < 0 }:
+                yield return "Coming to look at something takes 0 ticks or more.";
                 break;
             case ScriptOp.ActorHold { Scale: <= 0 }:
                 yield return ScriptOp.ActorHold.NoSize;

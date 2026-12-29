@@ -95,6 +95,8 @@ public sealed class ScriptTrackRecordTests : IDisposable
     [InlineData("""{ "op": "camera.goRound", "mark": 1, "ticks": 0 }""", "a tick or more")]
     [InlineData("""{ "op": "camera.goRound", "mark": 1, "distance": 0 }""", "more than 0")]
     [InlineData("""{ "op": "track.wait", "track": "a" }""", "can't run in a node's setup")]
+    [InlineData("""{ "op": "actor.look", "entity": "hbht:who/leader", "at": "hbht:who/companion/1", "mark": 3 }""", "one of the two")]
+    [InlineData("""{ "op": "actor.look", "entity": "hbht:who/leader", "turn": 3, "ticks": -1 }""", "0 ticks or more")]
     public void AnOpThatDoesntSayEnoughIsRefused(string op, string says) =>
         Assert.Contains(Problems(Script($"{Line("0", "Hi.", op, End)}, {Line("5", effect: Wait)}"), Script(Line("0", "Hm.", effect: End), "Conversation", "talk")),
             p => p.StartsWith("scene nodes[0].setup[0]", StringComparison.Ordinal) && p.Contains(says, StringComparison.Ordinal));

@@ -192,7 +192,56 @@ public sealed partial class ShotActor
     internal Matrix4x4? Locator(int tick, int locator)
     {
         var pose = At(tick);
-        return _motion?.LocatorAt(locator, pose.State, pose.Clock) is { } local ? local * Placed(pose) : null;
+        return _motion?.LocatorAt(locator, pose.State, pose.Clock, Rig, GazeAt(tick)) is { } local ? local * Placed(pose) : null;
+    }
+
+    // ---- Looking -----------------------------------------------------------------------------------------------------
+
+    private HeadRig? _rig;
+    private bool _isRigged;
+    private IReadOnlyList<HeadLook>? _looks;
+
+    /// <summary>The cast they're of, to look at.</summary>
+    internal IReadOnlyList<ShotActor> Among { get; set; } = [];
+
+    /// <summary>What their head is, or null for none that can be told.</summary>
+    public HeadRig? Rig
+    {
+        get
+        {
+            if (!_isRigged)
+                (_rig, _isRigged) = (_motion is not null && Look is { } look ? HeadRig.For(_assets, look) : null, true);
+            return _rig;
+        }
+    }
+
+    /// <summary>
+    /// Which way their head is turned over what they're doing on a tick (docs/formats/actors.md#heads), or null for as that has it. Whoever they look at may change without them, so it's worked out as it's asked for and not kept.
+    /// </summary>
+    public HeadTurn? GazeAt(int tick)
+    {
+        if (Member.Looks is not { Count: > 0 } looks || Rig is not { } rig)
+            return null;
+        _looks ??= [.. looks.OrderBy(l => l.Tick).Select(l => new HeadLook(l.Tick, Math.Max(0, l.Ticks ?? HeadLooks.UsualTicks), PlaceOf(l), new HeadTurn(l.Turn, l.Nod, l.Tilt)))];
+        var pose = At(tick);
+        return rig.Stand(pose.State, pose.Clock) is { } stand ? HeadLooks.At(_looks, tick, rig, stand) : null;
+    }
+
+    private Func<int, Vector3?>? PlaceOf(ShotLook look)
+    {
+        if (look.Position is { } spot)
+            return tick => InScene(tick, _origin + spot);
+        // Whoever isn't there isn't looked at.
+        return look.At is { } who ? tick => Among.FirstOrDefault(a => a.Key == who) is { IsThere: true } other ? InScene(tick, other.FaceAt(tick)) : null : null;
+    }
+
+    private Vector3? InScene(int tick, Vector3 place) => Matrix4x4.Invert(Placed(At(tick)), out var back) ? Vector3.Transform(place, back) : null;
+
+    /// <summary>Where whoever looks at them looks: their eyes, as their animations have them.</summary>
+    private Vector3 FaceAt(int tick)
+    {
+        var pose = At(tick);
+        return Rig?.Stand(pose.State, pose.Clock) is { } stand ? Vector3.Transform(stand.Eyes, Placed(pose)) : AimAt(tick);
     }
 
     /// <summary>Where they're drawn: their size, the way they face, and where they are.</summary>

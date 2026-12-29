@@ -51,8 +51,8 @@ public enum VoxelFlags : ushort
     InvertEnabled = 0x100,
     /// <summary>Using the object clears <see cref="VoxelObject.FlagB"/> instead of setting it.</summary>
     ClearFlagBOnUse = 0x200,
-    /// <summary>The player can reach the object to use it.</summary>
-    Reachable = 0x400,
+    /// <summary>Alaron turns his head to it within its radius (<c>ProcessVoxelObjects</c>, 0x800838dc). Nothing else reads it.</summary>
+    CatchesEye = 0x400,
     /// <summary>A light that collision can block.</summary>
     Occludable = 0x1000,
     /// <summary>Walking into the object uses it.</summary>

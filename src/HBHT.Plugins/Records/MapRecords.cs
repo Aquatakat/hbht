@@ -491,6 +491,12 @@ public record MapObject(
     public bool Tangible { get; init; }
 
     /// <summary>
+    /// Whether Alaron turns his head to it in trek while he's within its radius, as to a chest or a door. Of several it's the nearest.
+    /// </summary>
+    [JsonPropertyOrder(-1)]
+    public bool CatchesEye { get; init; }
+
+    /// <summary>
     /// Another object in the same chunk it works with. To find a container's model or the actor a
     /// tripwire animates, the game follows links from object to object until it reaches one of the
     /// type it wants (<c>GetVoxelObjectFromLink</c>, checked in 1.0's code).

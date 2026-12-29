@@ -270,8 +270,12 @@ public sealed class ActorMotion : IActorMotion
     }
 
     /// <summary>Where a locator is with the scene posed at a state and its clock that were kept (<see cref="Pose"/>), or at rest for a state under 0.</summary>
-    internal Matrix4x4? LocatorAt(int locator, int state, int clock) =>
-        state < 0 ? _skeleton?.Locator(locator, null, 0) : _skeleton?.Locator(locator, _actor.StateAt(state)!.Animation, clock - 1, _heldRoot, _clips.Pivot);
+    /// <param name="head">Which way its head is turned over that, by <paramref name="rig"/>, or null for as the animation has it.</param>
+    internal Matrix4x4? LocatorAt(int locator, int state, int clock, HeadRig? rig = null, HeadTurn? head = null)
+    {
+        var at = state < 0 ? _skeleton?.Locator(locator, null, 0) : _skeleton?.Locator(locator, _actor.StateAt(state)!.Animation, clock - 1, _heldRoot, _clips.Pivot);
+        return at is { } stands && rig is not null ? stands * rig.MoveOf(_skeleton!.Find(SceneNames.Locator(locator)), state, clock, head) : at;
+    }
 
     /// <summary>Where a hand is that isn't one of its scene's locators (<see cref="SceneHands"/>), as <see cref="Locator"/> has one that is.</summary>
     public Matrix4x4? At(HandPlace hand)

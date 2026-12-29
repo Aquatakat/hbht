@@ -29,13 +29,15 @@ namespace HBHT.Plugins.Records;
 /// Where in its walk, its run and its sneak a foot comes down, by the request, each a share of the animation from 0 to 1: when its steps are heard. A request that isn't here has one at the end of each time round, as the
 /// game's own have.
 /// </param>
+/// <param name="Look">Which parts of the model turn as it looks at something, and how far. With none, its head is found, and how far it can turn is worked out.</param>
 public sealed record ActorRecord(RecordId Id, [property: RefersTo(RecordTypes.Scene)] RecordId Scene, [property: KeepZero] int RootTransform, [property: KeepZero, KeyOf("states")] int InitialState,
     [property: KeyedList(nameof(ActorState.Index), Positional = true)] IReadOnlyList<ActorState> States,
     ActorHead? Head = null,
     ActorHands? Hands = null,
     [property: RefersTo(RecordTypes.Actor)] RecordId? ReplacedBy = null,
     ActorInPlace? InPlace = null,
-    [property: RefersTo(RecordTypes.Request)] IReadOnlyDictionary<RecordId, IReadOnlyList<float>>? Steps = null)
+    [property: RefersTo(RecordTypes.Request)] IReadOnlyDictionary<RecordId, IReadOnlyList<float>>? Steps = null,
+    ActorLooking? Look = null)
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ActorRecord, ActorState?[]> _byPosition = new();
 
@@ -109,6 +111,15 @@ public sealed record ActorInPlace(float? Height = null, float? Strike = null, [p
         Height = Height ?? body.Height, Strike = Strike ?? body.Strike, Strikes = Strikes ?? body.Strikes, WeaponsModelled = WeaponsModelled, BowHand = BowHand.Usual,
     };
 }
+
+/// <summary>How an actor looks at things, by its author's word, over what's found of its model (docs/formats/actors.md#heads). Each field left out is as it's found.</summary>
+/// <param name="Head">
+/// The parts of the model that turn, by their names: <c>transform 19</c> in one of the game's, or what its author called the bone in a model of a mod's own. They turn as one, about the first of them.
+/// </param>
+/// <param name="Turn">How far it turns to either side, in degrees from facing ahead.</param>
+/// <param name="Nod">How far it nods, down or up, in degrees.</param>
+/// <param name="Tilt">How far it tilts to either shoulder, in degrees.</param>
+public sealed record ActorLooking([property: KeepZero] float? Turn = null, [property: KeepZero] float? Nod = null, [property: KeepZero] float? Tilt = null, IReadOnlyList<string>? Head = null);
 
 /// <summary>One animation state of an actor.</summary>
 /// <param name="Index">

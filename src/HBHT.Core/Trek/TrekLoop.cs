@@ -124,6 +124,7 @@ public sealed partial class TrekLoop : IMapObjectHost
         Hud = new TrekHud(game);
         Box = DialogueBox.For(game);
         PlayerSounds = game.LeaderRecord?.Sounds;
+        PlayerGaze = new PlayerGaze(game.Plugins);
         // Each chunk's wanderers load before its sounds and lights.
         zone.Loaded += (_, map) => Wanderers.Load(map, Chunks.MapSet.CellSize, Chunks.World, Game.Memory, Game.Random.Wander);
         zone.Unloading += (_, map) => Wanderers.Unload(map);
@@ -185,6 +186,9 @@ public sealed partial class TrekLoop : IMapObjectHost
     /// teleporters, or null for the original's timing.
     /// </summary>
     public EntityBody? PlayerLook { get; set; }
+
+    /// <summary>Where the player's head is turned, where it's a scene of its own as Alaron's is.</summary>
+    public PlayerGaze PlayerGaze { get; }
 
     /// <summary>
     /// Gives the player's sphere the size it has in the leader's body in this map set (<see cref="PlayerMotion.RadiusFor"/>), as either
@@ -347,6 +351,7 @@ public sealed partial class TrekLoop : IMapObjectHost
         // objects work, so the camera is where the room's puts it as the screen comes up, and in a
         // conversation too, so one holding the camera keeps it rather than the conversation's.
         var playing = !fading;
+        var seen = Chunks.MapAt(motion.Sphere.Position) is { } about ? PlayerGaze.Target(about, motion.Sphere.Position) : null;
         // The enhanced conversation camera takes the camera from camera objects until the conversation ends.
         var directed = Conversation?.Director is not null;
         if (Chunks.MapAt(motion.Sphere.Position) is { } centre)
@@ -417,6 +422,8 @@ public sealed partial class TrekLoop : IMapObjectHost
         }
         if (!directed)
             Use.StepCameras(motion.Sphere.Position);
+        if (PlayerAnimation is IActorMotion animation)
+            PlayerGaze.Step(PlayerLook, animation.State, animation.Frame, motion.Body, seen);
         StepSounds();
         if (HudShown)
         {

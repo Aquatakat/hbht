@@ -299,6 +299,7 @@ Lines come one after another. To have something go on whatever line is being rea
 - **Two at the same moment**: give each a track. Where they're to meet, one's node has the setup `{ "op": "track.signal", "signal": "he's there" }` and the effect `{ "op": "track.wait", "signal": "she's there" }`, and the other's the same the other way round.
 - **To hold the talk** until a track is done, end a line on `{ "op": "track.wait", "track": "folk" }`.
 - **To have someone vanish, or appear**, fade them: `{ "op": "actor.fade", "entity": "aidyn:entity/0x022F", "ticks": 60 }` in a line's setup takes a second, with their shadow and what they hold. `"alpha": 255` brings them back, and 128 leaves them half seen through. With no `ticks` it's at once, so in the setup that spawns someone it has them come in unseen. The talk goes on meanwhile; a `script.wait` of as many ticks waits for it.
+- **To have someone look at something**, turn their head: `{ "op": "actor.look", "entity": "aidyn:entity/0x0243", "at": "aidyn:entity/0x023F" }` in a line's setup has Brenna look at Alaron, and go on looking as he walks about, whatever else she's doing. `"mark": 12` in place of `at` is a mark of the stage. `"turn"`, `"nod"` and `"tilt"` move it from there, or by themselves from how she's holding it, in degrees: to her right, down, and toward her right shoulder, or the other way for less than 0. A small tilt says a lot. `"ticks"` is how long she takes to come to it, 20 if you leave it out. The same op with only the `entity` has her stop.
 - **Whoever moved someone last has them**, and the camera too. Stop a track to have its people stand.
 - **`camera.goRound`** goes from where the camera is. `distance` and `height` have it come nearer or rise on its way, and fewer `degrees` over the `ticks`, with no `loops`, is one sweep that ends.
 - **Only cut-scenes have these.** In a conversation the world goes on by itself, and the camera is the game's.
@@ -371,6 +372,7 @@ In the file it's this:
 - **`mode`** is what comes after an animation: `Once` has them stand again, `Repeated` goes on till the next cue and `Held` leaves them as it ended.
 - **Stepping back,** staggering or being shoved is an animation of your own: walking, they always face the way they go. One that ends somewhere else than it began takes them there, and they go on from there ([how](#a-step-back)). `"carries": "Always"` on a cue takes them along with one that comes back again, such as a blow that sends them reeling, and `"Never"` plays any on the spot.
 - **`holds`** puts an item in their hand: `[ { "tick": 60, "item": "aidyn:item/0x0710" } ]`, and with no `item` puts it away. `"scale": 1.5` has it half as big again, as `actor.hold`'s does in a cut-scene.
+- **`looks`** turns their head: `[ { "tick": 40, "at": "brenna" }, { "tick": 200, "nod": 15, "ticks": 30 }, { "tick": 260 } ]` has them look at someone in the cast from tick 40, hang their head at 200, and stop at 260. It can be a `position` too, in place of `at`, and has `turn` and `tilt` as `actor.look` does in a cut-scene.
 - **The camera shakes** by `shakes`, beside its `path`: `"shakes": [ { "tick": 60, "length": 90, "strength": 2.5, "speed": 4 } ]` is the ground shaking for a second and a half. `strength` is how far it turns the view, in degrees, and `speed` how many times it swings in a second. A ship in a storm is about 4 and 0.2, and a camera held by hand 0.6 and 0.4. It comes in and dies away by itself. In the editor K puts one in, Up and Down make it stronger or weaker, and its bar is dragged.
 - **The camera** eases from key to key. `"easing": "None"` has it come to one in a straight line at one speed, `cut` has it there at once, and `roll` leans it. One aimed at someone who isn't in the party is passed over.
   A move with more in it than keys give can be [made in Blender](#a-camera-moved-in-blender).
@@ -688,7 +690,15 @@ What someone holds goes in their right hand: a weapon in a battle, and what a sc
 - **`offset`** moves what's held, and **`turn`** turns it, in degrees. Both go by the thing itself as its model was made: across it, up it, and out of its front. So `[0, -0.05, 0]` holds a sword a little further up its blade.
 - **`left`** is the same for the other hand, where a bow goes. A shield has a place of its own on the arm, which only a model can have.
 
-It holds for everyone with that actor, everywhere. In a battle, one of the game's own people whose model has no mark for a hand shows nothing in it, as in the original: Brenna with a bow shows her arrow alone, until you say her `left`, `{ "left": { "joint": "transform 21" } }`. Your own people always show what they hold.
+**Which part is the head**, and how far it turns, the game works out by itself too, for its own people and for a bone called `head` in yours. If someone's hair stays behind as they look round, or their hood hides their face, say so in the `actor`, under **Look**:
+
+```json
+{ "patch": "aidyn:actor/0x29E3", "look": { "turn": 40, "nod": 20, "tilt": 15, "head": ["transform 12", "transform 11"] } }
+```
+
+`turn`, `nod` and `tilt` are the furthest it goes each way, in degrees, and `head` the parts that turn together, the one with the neck first. Leave out what's right already. To see how far looks well, have them look with `"turn": 90` in a cut-scene, which goes as far as they can, and look at it on the stage.
+
+A hand holds for everyone with that actor, everywhere. In a battle, one of the game's own people whose model has no mark for a hand shows nothing in it, as in the original: Brenna with a bow shows her arrow alone, until you say her `left`, `{ "left": { "joint": "transform 21" } }`. Your own people always show what they hold.
 
 **An item hangs** with `"hangs": true`. It stays upright whatever the hand does, facing as whoever has it, and sways a little. Make its model hang from its origin, as a bucket or a lantern does from its handle.
 

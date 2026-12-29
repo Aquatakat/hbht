@@ -18,6 +18,8 @@ public enum MarkUse
     Walk,
     /// <summary>Someone turns to it.</summary>
     Face,
+    /// <summary>Someone looks at it, turning only their head.</summary>
+    Look,
 }
 
 /// <summary>A mark that one of a script's nodes names, as it's written, before what the marks count from.</summary>
@@ -40,6 +42,7 @@ public static class StageMarks
         ScriptOp.ActorWalkTo walk => new(node.Index, walk.Mark, MarkUse.Walk, walk.Entity),
         ScriptOp.ActorRunTo run => new(node.Index, run.Mark, MarkUse.Walk, run.Entity),
         ScriptOp.ActorFace face => new(node.Index, face.Mark, MarkUse.Face, face.Entity),
+        ScriptOp.ActorLook { Mark: { } mark } look => new(node.Index, mark, MarkUse.Look, look.Entity),
         _ => null,
     })).OfType<NamedMark>();
 

@@ -77,6 +77,8 @@ public sealed class ShotPlay
     private ShotPlay(PluginSet plugins, ShotStage stage, ShotRecord shot, IReadOnlyList<ShotActor> cast, ShotPlay? before)
     {
         (_plugins, Stage, Shot, Cast) = (plugins, stage, shot, cast);
+        foreach (var actor in cast)
+            actor.Among = cast;
         Move = MoveOf(plugins, shot.Camera);
         MoveStart = shot.Camera.MoveStart ?? Move?.Begins ?? 0;
         var keys = FollowedOf([.. shot.Camera.Path.OrderBy(k => k.Tick)], who => Cast.FirstOrDefault(a => a.Key == who)?.IsThere != false);

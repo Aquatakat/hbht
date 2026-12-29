@@ -25,6 +25,7 @@ public static partial class OpWords
         ["actor.spawn"] = ("Bring in an actor", "[: {entity}][, at mark {mark}]"),
         ["actor.face"] = ("Turn an actor", "[: {entity}][, to face mark {mark}]"),
         ["actor.fade"] = ("Fade an actor", "[: {entity}][, to {alpha} of 255][, over {ticks} ticks]"),
+        ["actor.look"] = ("Have an actor look", "[: {entity}][, at {at}][, at mark {mark}][, turned {turn}°][, nodding {nod}°][, tilted {tilt}°][, over {ticks} ticks]"),
         ["actor.walkTo"] = ("Walk an actor", "[: {entity}][, to mark {mark}]"),
         ["actor.runTo"] = ("Run an actor", "[: {entity}][, to mark {mark}]"),
         ["actor.animate"] = ("Animate an actor", "[: {entity}][, {request}]"),

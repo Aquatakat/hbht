@@ -141,6 +141,7 @@ public static class Icons
         ["camera.goRound"] = new(OfCamera, $"{Round}<circle cx='7' cy='7' r='1.9' fill='$'/>"), ["camera.time"] = new(OfCamera, ClockFace), ["camera.wait"] = new(OfCamera, ClockFace),
         ["actor"] = Actor, ["actor.spawn"] = new(OfWalk, $"{AsidePerson}<path d='M11.2 2v5M8.7 4.5h5' stroke='$' stroke-width='1.5' stroke-linecap='round'/>"),
         ["actor.face"] = new(OfWalk, $"{Round}<circle cx='7' cy='7' r='1.9' fill='$'/>"),
+        ["actor.look"] = new(OfWalk, "<path d='M.9 7C2.7 3.9 4.7 2.7 7 2.7s4.3 1.2 6.1 4.3c-1.8 3.1-3.8 4.3-6.1 4.3S2.7 10.1.9 7z' fill='none' stroke='$' stroke-width='1.4'/><circle cx='7' cy='7' r='2.2' fill='$'/>"),
         ["actor.walkTo"] = Steps,
         ["actor.fade"] = new(OfWalk, "<g fill='$' fill-opacity='.35'><circle cx='7' cy='3.8' r='2.5'/><path d='M2 13c0-3.4 2-5.4 5-5.4s5 2 5 5.4z'/></g><path d='M7 1.3a2.5 2.5 0 0 0 0 5zM7 7.6c-3 0-5 2-5 5.4h5z' fill='$'/>"), ["actor.runTo"] = new(OfWalk, $"{AsidePerson}<path d='M8.9 4.7l2 2-2 2M11.5 4.7l2 2-2 2' fill='none' stroke='$' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/>"), ["actor.animate"] = Acts,
         ["actor.hold"] = new(OfWalk, "<path d='M7 .8l3.2 3.2L7 7.2 3.8 4z' fill='$'/><path d='M1.3 8.6c1.7 4.5 9.7 4.5 11.4 0' fill='none' stroke='$' stroke-width='1.8' stroke-linecap='round'/>"),

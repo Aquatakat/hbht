@@ -1,3 +1,4 @@
+using HBHT.Core.Actors;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
@@ -57,6 +58,11 @@ public sealed record FaceCue(RecordId Actor, int Mark) : ScriptCue;
 
 /// <summary>An actor fades to an alpha, 0 to 255, over some ticks, or at once for 0 (<see cref="ScriptOp.ActorFade"/>). The script goes on meanwhile.</summary>
 public sealed record FadeCue(RecordId Actor, byte Alpha, int Ticks) : ScriptCue;
+
+/// <summary>
+/// An actor turns their head to look at another or at a mark of the stage, by so much besides, over some ticks, or at nothing any more (<see cref="ScriptOp.ActorLook"/>). The script goes on meanwhile.
+/// </summary>
+public sealed record LookCue(RecordId Actor, RecordId? At, int? Mark, HeadTurn By, int Ticks) : ScriptCue;
 
 /// <summary>An actor is spawned at a mark of the stage. It must be one of the script's actors.</summary>
 public sealed record SpawnCue(RecordId Actor, int Mark) : ScriptCue;

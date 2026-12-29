@@ -644,6 +644,8 @@ public partial class ScriptPlayer : VBoxContainer
         TrackStopCue t => $"The side track {t.Stopped.Name} is stopped",
         CameraCue c => $"Camera {c.Shot}{(c.Steady ? ", steady," : "")}" + (c.Mark is { } p ? $" mark {p}" : "") + (c.Actor is { } a ? $" {NameOf(a)}" : "") + (c.And is { } and ? $" and {NameOf(and)}" : "") + $", {c.Ticks} ticks",
         FaceCue f => $"{Named(f.Actor)} faces mark {f.Mark}",
+        LookCue l when l.At is null && l.Mark is null && l.By == default => $"{Named(l.Actor)} stops looking",
+        LookCue l => $"{Named(l.Actor)} looks{(l.At is { } at ? $" at {NameOf(at)}" : l.Mark is { } mark ? $" at mark {mark}" : "")}{(l.By == default ? "" : $", turned {l.By.Turn:0.#}°, nodding {l.By.Nod:0.#}°, tilted {l.By.Tilt:0.#}°")}, over {l.Ticks} ticks",
         SpawnCue s => $"{Named(s.Actor)} spawns at mark {s.Mark}",
         MoveCue m => $"{Named(m.Actor)} {(m.Run ? "runs" : "walks")} to mark {m.Mark}",
         AnimateCue a => a.Actor is { } actor ? $"{NameOf(actor)} plays animation {a.Request}" : $"Animation {a.Request} with no actor: nothing plays",
