@@ -143,8 +143,8 @@ public sealed record SceneHead(IReadOnlyList<string> Nodes, Vector3 Pivot, Vecto
 
         // How far a head goes at least, whatever is about it, in how big steps it's tried, and how much deeper into the body it may come than it is at rest, of the model's height.
         private static readonly HeadReach AtLeast = new(45, 20, 10);
-        // A hood that hangs from the body has the face out of sight past this.
-        private const float Hooded = 50;
+        // A hood that hangs from the body has the face out of sight past this, and stands out off the shoulders behind.
+        private const float Hooded = 40;
         private const float Step = 5, Into = 0.045f;
 
         /// <summary>
@@ -170,7 +170,7 @@ public sealed record SceneHead(IReadOnlyList<string> Nodes, Vector3 Pivot, Vecto
 
             float Far(float usual, float least, Func<float, Quaternion> about)
             {
-                var far = least;
+                var far = MathF.Min(least, usual);
                 while (far < usual && Clears(about((far + Step) * (MathF.PI / 180))) && Clears(about(-(far + Step) * (MathF.PI / 180))))
                     far += Step;
                 return far;

@@ -46,16 +46,16 @@ public sealed class HeadTests(Na10Import fixture) : IDisposable
         Assert.Equal(known.OrderBy(k => k.Key), found.OrderBy(k => k.Key));
     }
 
-    /// <summary>Brenna's hood hides her face past 50°, and Alaron's head turns as far as anyone's may.</summary>
+    /// <summary>Brenna's hood hides her face past 40°, and Alaron's head turns as far as anyone's may.</summary>
     [Fact]
     public void AHoodedHeadTurnsLessFarThanABareOne()
     {
         var (alaron, brenna) = (SceneHead.For(Set, Actor(Set, 0x25F9))!.Reach, SceneHead.For(Set, Actor(Set, 0x29E3))!.Reach);
         Assert.Equal(HeadReach.Usual, alaron);
-        Assert.InRange(brenna.Turn, 45, 50);
+        Assert.Equal(40, brenna.Turn);
         Assert.All(Set.All<ActorRecord>(RecordTypes.Actor).Select(a => SceneHead.For(Set, a)?.Reach).OfType<HeadReach>(), r =>
         {
-            Assert.InRange(r.Turn, 45, 70);
+            Assert.InRange(r.Turn, 40, 70);
             Assert.InRange(r.Nod, 20, 30);
             Assert.InRange(r.Tilt, 10, 25);
         });
