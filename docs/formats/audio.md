@@ -65,6 +65,16 @@ An event of 0 does nothing, and most events are. A track's first event always se
 
 **Tempo** sets how many sequencer milliseconds pass between rows. A sequence starts with a row every 20 (tracker tempo 125). A tempo byte `x` makes it every `2500 / x`, in integers (`125000 / (x × 25 × 2) − 1` calls between rows). The data's tempos run 89 to 196, mostly 118 to 134. The longest sequence is 0x0632, the Expansion Pak's title music, at 4 minutes 6 seconds.
 
+### Made from tracker modules
+
+The sequences are tracker modules in all but name, FastTracker II's (XM) or a close relative's, played out and written down a tick at a time. No name or tool in the ROM says so, but the data does:
+
+- **Pitch.** 28,175 of the 29,518 notes are a whole number of semitones from 8,363 Hz, the rate trackers play a sample at for middle C.
+- **Time.** A row is a tracker's tick: `2500 / x` ms is a tick at tempo `x`. In the 65 sequences with 30 notes or more, 99% of notes start on a grid of 6, 8, 10 or 12 rows, which is a tracker's row at its speed (12 may be a speed of 6 with notes on every other row). Most of the longer pieces are a whole number of patterns of 64 such rows: 0x05FD is 15 and 0x05B9 is 16.
+- **The rest is effects worked out.** Volume and pan events between the notes are what envelopes, fades and slides come to on each tick. A third of the volume changes (170,800 of 511,769) are all that change the 0 to 15 the player keeps.
+
+**What a wrapped note was meant to be** is still in the data, as the wrap is the player's and not the stream's. All 368 of them are whole semitones before it. In 0x061C a line goes G5, G6, A6, C7, B6 (by the tracker's names) and its C7 plays as an F1; in 0x05B8 an E7 among A6s plays as a D5. So in the music it reads as a bug. 67 of the 368 are over 88,190 Hz, past the voice's own limit of 1.99996, so they'd be flat even without the wrap.
+
 ## In the base plugin
 
 - **A sequence** is `aidyn:sequence/0xHHHH` in `records/sequences/0xHHHH.json`, read as it's first played: its tracks, its loop position and its instruments, each naming its sample with its loop. Its event stream is the asset `sequence/0xHHHH.dcm`, as the ROM has it: byte for byte in the original's encoding, so this doc is its specification, and read only when the runtime plays the sequence. No open format holds a sequence faithfully (MIDI and the trackers can't keep a pitch in Hz or the original's tempo and volume rules without rounding; rendering the 476 to audio would lose looping, the sequence's own volume and pan and its voice limits, and take gigabytes), and the 2.67 million events as JSON would be tens of megabytes read at every start, for data nobody edits by hand. A modder replaces a sequence's samples or loops by patching its record and its music by replacing its `.dcm`; a tool to write `.dcm` files is mod-editor work. Recorded audio from mods is a sequence record too, with an OGG or a WAV in place of the events ([a mod's own sounds](../systems/audio.md#a-mods-own-sounds)).
