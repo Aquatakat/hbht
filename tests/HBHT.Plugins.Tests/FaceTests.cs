@@ -162,6 +162,19 @@ public sealed class FaceTests : IDisposable
             Assert.Contains(part, report, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void BroughtInAgainItsFaceIsNewAndWhatItsAuthorSaidOfItStays()
+    {
+        var session = Session();
+        session.Edit("Say", mod => mod.Change(Actor, r => (r["expressions"], r["unblinking"], r["look"]) = (JsonNode.Parse("""[{ "expression": "hbht:expression/smile", "shapes": { "smile": 0.6 } }]"""), true, JsonNode.Parse("""{ "eyesTurn": 20 }"""))));
+        BringIn.Bring(session, Path.Combine(_temp.Root, "desktop", "person.glb"), Scene);
+        var actor = session.Plugins.Get<ActorRecord>(Actor);
+        Assert.Equal((true, 20f), (actor.Unblinking, actor.Look!.EyesTurn));
+        Assert.Equal([(2, 0.6f)], Make(session, Smile)!.Shapes);
+        Assert.Equal(6, SceneJoints.For(session.Plugins, Scene)!.Face!.Shapes.Count);
+        Assert.True(session.CheckRest().Report.IsClean, session.CheckRest().Report.Describe());
+    }
+
     /// <summary>Someone told to have what their model hasn't is said of a script and of a shot, and one with it isn't.</summary>
     [Fact]
     public void AnExpressionThatAModelHasntGotIsSaid()
