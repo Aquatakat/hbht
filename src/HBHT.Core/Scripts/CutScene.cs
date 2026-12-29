@@ -325,6 +325,8 @@ public sealed class CutScene
             // ProcessPlayers holds a death's last frame for every body (Body.Mortal).
             body.Step(Stage.World, body.Mortal(motion(actor)));
         }
+        foreach (var actor in _actors)
+            actor.StepGaze(motion(actor));
         Cameras.Step(Camera, _game.Ticker);
 
         if (!_ending)
@@ -459,6 +461,9 @@ public sealed class CutScene
                 if (Speaker(fade.Actor, "fade") is { } faded)
                     faded.FadeTo(fade.Alpha, fade.Ticks);
                 break;
+            case LookCue look:
+                LookFrom(look);
+                break;
             case MoveCue move:
                 if (Speaker(move.Actor, "walk") is { } walker && Point(move.Mark) is { } to)
                 {
@@ -494,6 +499,33 @@ public sealed class CutScene
                 Fade.Dip(FadePerTick);
                 break;
         }
+    }
+
+    private void LookFrom(LookCue look)
+    {
+        if (Speaker(look.Actor, "look") is not { } actor)
+            return;
+        if (actor.RigIn(_game.Plugins) is null)
+        {
+            Problem($"{look.Actor} is told to look, but no part of {actor.Look.Actor} can be told to be a head. Its record can say which is, by look.head.");
+            return;
+        }
+        Func<Vector3?>? at = null;
+        if (look.At is { } whom)
+        {
+            if (Speaker(whom, "be looked at") is not { } other)
+                return;
+            other.RigIn(_game.Plugins);
+            // Whoever is that entity by then, as one brought in again is another.
+            at = () => (Actor(whom) ?? other).Face;
+        }
+        else if (look.Mark is { } mark)
+        {
+            if (Point(mark) is not { } place)
+                return;
+            at = () => place;
+        }
+        actor.LookTo((look.At, look.Mark, look.By, look.Ticks), at, look.By, look.Ticks);
     }
 
     /// <summary>Spawns an actor at a mark, set down on the ground (<c>CreateActor</c>).</summary>

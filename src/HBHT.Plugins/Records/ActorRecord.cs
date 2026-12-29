@@ -25,7 +25,7 @@ public sealed record ActorRecord(RecordId Id, [property: RefersTo(RecordTypes.Sc
     [property: KeyedList(nameof(ActorState.Index), Positional = true)] IReadOnlyList<ActorState> States,
     ActorHead? Head = null,
     ActorHands? Hands = null,
-    ActorLook? Look = null)
+    ActorLooking? Look = null)
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ActorRecord, ActorState?[]> _byPosition = new();
 
@@ -93,7 +93,7 @@ public sealed record ActorHand(string? Joint = null, System.Numerics.Vector3? Of
 /// <param name="Turn">How far it turns to either side, in degrees from facing ahead.</param>
 /// <param name="Nod">How far it nods, down or up, in degrees.</param>
 /// <param name="Tilt">How far it tilts to either shoulder, in degrees.</param>
-public sealed record ActorLook([property: KeepZero] float? Turn = null, [property: KeepZero] float? Nod = null, [property: KeepZero] float? Tilt = null, IReadOnlyList<string>? Head = null);
+public sealed record ActorLooking([property: KeepZero] float? Turn = null, [property: KeepZero] float? Nod = null, [property: KeepZero] float? Tilt = null, IReadOnlyList<string>? Head = null);
 
 /// <summary>One animation state of an actor.</summary>
 /// <param name="Index">

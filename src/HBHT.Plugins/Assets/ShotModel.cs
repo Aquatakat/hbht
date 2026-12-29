@@ -7,7 +7,8 @@ namespace HBHT.Plugins.Assets;
 /// <summary>How someone of a shot's cast is on a tick, for <see cref="ShotModel.Move"/>.</summary>
 /// <param name="Animation">The animation their scene is posed by, or null for as it stands.</param>
 /// <param name="Key">Which of its keys, from 0.</param>
-public readonly record struct ShotModelPose(Vector3 Place, float Turn, RecordId? Animation, int Key);
+/// <param name="Head">The move their head makes over that, in their scene's space, where they look at something.</param>
+public readonly record struct ShotModelPose(Vector3 Place, float Turn, RecordId? Animation, int Key, Matrix4x4? Head = null);
 
 /// <summary>
 /// A composed shot written out for an artist's program to move its camera in (docs/systems/cinematics.md#a-move-from-blender): the place as it's drawn, the cast as they move, and the camera as it goes now, 60 keys a
@@ -68,7 +69,8 @@ public sealed class ShotModel
     /// <summary>Puts one of the cast in, as they go through the shot, from its first picture on, tick 1, a pose a tick.</summary>
     /// <param name="root">The transform whose place is held still, as an actor's root is, or null for none.</param>
     /// <param name="head">A head of a scene of its own, with the locator it's on, or null for one that's of a piece.</param>
-    public void Move(string name, SceneFile scene, float scale, int? root, IReadOnlyList<ShotModelPose> poses, (SceneFile Scene, int Locator)? head = null)
+    /// <param name="parts">The nodes that their head is, which <see cref="ShotModelPose.Head"/> moves with all that's under them.</param>
+    public void Move(string name, SceneFile scene, float scale, int? root, IReadOnlyList<ShotModelPose> poses, (SceneFile Scene, int Locator)? head = null, IReadOnlyList<string>? parts = null)
     {
         var source = Of(scene);
         var skeleton = source.Asset.Skeleton;
@@ -76,17 +78,31 @@ public sealed class ShotModel
         var body = poses.Select(p => new GltfPose(p.Place, Quaternion.CreateFromAxisAngle(Vector3.UnitY, p.Turn), new Vector3(scale))).ToList();
         var under = Add(new JsonObject { ["name"] = name }, _cast);
         Keep(under, body);
+        var turned = (parts ?? []).Select(skeleton.Find).Where(n => n >= 0).ToHashSet();
         foreach (var (node, mesh) in source.Drawn)
-            Part(mesh, p => skeleton.At(node, p.Animation, p.Key, p.Animation is null ? -1 : held, pivot));
+        {
+            var isHead = IsHead(node);
+            Part(mesh, p => Turned(skeleton.At(node, p.Animation, p.Key, p.Animation is null ? -1 : held, pivot), p, isHead));
+        }
         if (head is var (on, locator) && skeleton.HasLocator(locator))
         {
             var its = Of(on);
             foreach (var (node, mesh) in its.Drawn)
             {
                 var at = its.Asset.Skeleton.At(node, null, 0);
-                Part(mesh, p => at * skeleton.Locator(locator, p.Animation, p.Key, p.Animation is null ? -1 : held, pivot)!.Value);
+                var isHead = IsHead(skeleton.Find(SceneNames.Locator(locator)));
+                Part(mesh, p => at * Turned(skeleton.Locator(locator, p.Animation, p.Key, p.Animation is null ? -1 : held, pivot)!.Value, p, isHead));
             }
         }
+
+        bool IsHead(int node)
+        {
+            while (node >= 0 && !turned.Contains(node))
+                node = skeleton.ParentOf(node);
+            return node >= 0;
+        }
+
+        static Matrix4x4 Turned(Matrix4x4 at, ShotModelPose pose, bool isHead) => isHead && pose.Head is { } move ? at * move : at;
 
         void Part(int mesh, Func<ShotModelPose, Matrix4x4> at)
         {

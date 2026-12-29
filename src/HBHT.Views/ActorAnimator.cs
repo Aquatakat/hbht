@@ -33,9 +33,12 @@ public sealed class ActorAnimator : IActorMotion
     private double _fraction;
     private int _warned = -1;
 
-    private ActorAnimator(ActorMotion motion, AnimationPlayer? player, Node3D? root, MirroredMeshes? mirroring, SkinnedMeshes? skinned, HashSet<RecordId> still, DrivenNodes driven)
+    private readonly Node3D _instance;
+
+    private ActorAnimator(Node3D instance, ActorMotion motion, AnimationPlayer? player, Node3D? root, MirroredMeshes? mirroring, SkinnedMeshes? skinned, HashSet<RecordId> still, DrivenNodes driven)
     {
         Motion = motion;
+        _instance = instance;
         _driven = driven;
         _player = player;
         _still = still;
@@ -113,7 +116,7 @@ public sealed class ActorAnimator : IActorMotion
     {
         var rootName = SceneNames.Transform(motion.Machine.Actor.RootTransform);
         var root = FindNode(instance, n => n is Node3D && n.Name == rootName) as Node3D;
-        return new ActorAnimator(motion, Find<AnimationPlayer>(instance), root, MirroredMeshes.For(instance, glb.Extras), SkinnedMeshes.For(instance, glb.Extras),
+        return new ActorAnimator(instance, motion, Find<AnimationPlayer>(instance), root, MirroredMeshes.For(instance, glb.Extras), SkinnedMeshes.For(instance, glb.Extras),
             [.. glb.Extras.StillAnimations.Select(a => a.Animation)], glb.Driven);
     }
 
@@ -196,6 +199,8 @@ public sealed class ActorAnimator : IActorMotion
     {
         if (_player?.GetNodeOrNull(_player.RootNode) is not { } root || ticks <= 0)
             return;
+        // The head eases by itself, over what this eases.
+        Unturn();
         var nodes = new List<(Node3D, Transform3D)>();
         var stack = new Stack<Node>([root]);
         while (stack.Count > 0)
@@ -207,6 +212,7 @@ public sealed class ActorAnimator : IActorMotion
                 stack.Push(child);
         }
         (_blend, _blendTicks, _blended) = (nodes, ticks, 0);
+        TurnHead();
     }
 
     private List<(Node3D Node, Transform3D From)>? _blend;
@@ -223,6 +229,7 @@ public sealed class ActorAnimator : IActorMotion
             _blend = null;
             return;
         }
+        Unturn();
         var w = (float)_blended / _blendTicks;
         foreach (var (node, from) in nodes)
         {
@@ -239,6 +246,7 @@ public sealed class ActorAnimator : IActorMotion
             if (mixed.Basis.Determinant() is var d && float.IsFinite(d) && Mathf.Abs(d) > 1e-6f && mixed.Origin.IsFinite())
                 node.Transform = mixed;
         }
+        TurnHead();
         _skinned?.Update();
     }
 
@@ -337,6 +345,7 @@ public sealed class ActorAnimator : IActorMotion
             _warned = index;
             return;
         }
+        Unturn();
         if (_assigned?.Name != animation.Name)
         {
             _player.Play(animation.PlayerName);
@@ -352,8 +361,65 @@ public sealed class ActorAnimator : IActorMotion
         animation.Pose?.Apply(_player.CurrentAnimationPosition);
         if (_root is not null)
             HoldRoot(_root, _pivot);
+        _shown = (index, (int)Math.Round(seconds * 60) + 1);
+        TurnHead();
         _mirroring?.Update();
         _skinned?.Update();
+    }
+
+    // ---- The head --------------------------------------------------------------------------------------------------------
+
+    private HeadRig? _head;
+    private HeadTurn? _gaze;
+
+    /// <summary>The state and clock the scene is posed at, which a still animation leaves it at.</summary>
+    private (int State, int Clock) _shown = (-1, 0);
+
+    /// <summary>The head's nodes, once it has been turned, and how the animation has each while it is.</summary>
+    private Node3D[]? _headNodes;
+    private readonly List<(Node3D Node, Transform3D Was)> _turned = [];
+
+    /// <summary>
+    /// Has its head turned over whatever it plays from now on (docs/formats/actors.md#heads), as it's posed now and each time it's posed again, or with null as its animation has it.
+    /// </summary>
+    public void Look(HeadRig? head, HeadTurn? to)
+    {
+        if (_gaze == to && ReferenceEquals(_head, head))
+            return;
+        Unturn();
+        if (!ReferenceEquals(_head, head))
+            _headNodes = null;
+        (_head, _gaze) = (head, to);
+        TurnHead();
+        _mirroring?.Update();
+        _skinned?.Update();
+    }
+
+    private void Unturn()
+    {
+        foreach (var (node, was) in _turned)
+            node.Transform = was;
+        _turned.Clear();
+    }
+
+    private void TurnHead()
+    {
+        if (_gaze is not { } to || _head?.Move(_shown.State, _shown.Clock, to) is not { } move)
+            return;
+        _headNodes ??= [.. _head.Head.Nodes.Select(name => FindNode(_instance, n => n is Node3D && n.Name == name)).OfType<Node3D>()];
+        var by = move.ToGodot();
+        foreach (var node in _headNodes)
+        {
+            var under = Transform3D.Identity;
+            for (var at = node.GetParent(); at is Node3D up && up != _instance; at = up.GetParent())
+                under = up.Transform * under;
+            var was = node.Transform;
+            // What's drawn at no size has no way back from it.
+            if (Mathf.Abs(under.Basis.Determinant()) < 1e-12f)
+                continue;
+            _turned.Add((node, was));
+            node.Transform = under.AffineInverse() * by * under * was;
+        }
     }
 
     /// <summary>

@@ -93,6 +93,9 @@ public sealed class SceneSkeleton
     /// <summary>The node named <paramref name="name"/>, or −1.</summary>
     public int Find(string name) => _byName.GetValueOrDefault(name, -1);
 
+    /// <summary>The node that a node is under, or −1 for one at the top or for none.</summary>
+    public int ParentOf(int node) => node < 0 ? -1 : _nodes[node].Parent;
+
     /// <summary>
     /// Where locator <paramref name="locator"/> is in the scene's space, as a matrix (System.Numerics' row vectors, so its translation is
     /// the locator's place), with the scene posed at key <paramref name="key"/> of <paramref name="animation"/>, or at rest for

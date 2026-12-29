@@ -1,4 +1,5 @@
 using System.Numerics;
+using HBHT.Core.Actors;
 using HBHT.Core.Movement;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -81,6 +82,67 @@ public sealed class CutSceneActor
         Alpha = (byte)(fade.From + (fade.To - fade.From) * fade.Gone / fade.Ticks);
         _fade = fade.Gone < fade.Ticks ? fade : null;
     }
+
+    /// <summary>Which way its head is turned over its animation (<see cref="ScriptOp.ActorLook"/>), as they both are now, or null for as the animation has it.</summary>
+    public HeadTurn? Gaze { get; internal set; }
+
+    /// <summary>What its head is and how it goes, once something has been asked of it or of whom it's looked at by, or null for none.</summary>
+    internal HeadRig? Rig { get; private set; }
+
+    private readonly List<HeadLook> _looks = [];
+    private object? _lookedAt;
+    private bool _isRigged;
+    private int _ticks;
+
+    /// <summary>The state and clock its scene was last posed at, as a still animation leaves it be.</summary>
+    private (int State, int Clock) _posed = (-1, 0);
+
+    internal HeadRig? RigIn(PluginSet plugins)
+    {
+        if (!_isRigged)
+            (Rig, _isRigged) = (HeadRig.For(plugins, Look), true);
+        return Rig;
+    }
+
+    /// <summary>
+    /// Has it look at something from now on. One asked for again while it's the last goes on, as with a fade.
+    /// </summary>
+    /// <param name="what">What says that it's the same again.</param>
+    /// <param name="at">Where that is now, in the map set, or null for nowhere.</param>
+    internal void LookTo(object what, Func<Vector3?>? at, HeadTurn by, int ticks)
+    {
+        if (_looks.Count > 0 && what.Equals(_lookedAt))
+            return;
+        _lookedAt = what;
+        _looks.Add(new HeadLook(_ticks, Math.Max(0, ticks), at is null ? null : _ => at() is { } place ? InScene(place) : null, by));
+    }
+
+    /// <summary>After everyone's tick: which way it looks as they are now.</summary>
+    internal void StepGaze(IActorMotion motion)
+    {
+        if (_isRigged && Rig is { } rig)
+        {
+            if (rig.Moves(motion.State))
+                _posed = (motion.State, motion.Frame);
+            if (_looks.Count > 0)
+                Gaze = Stand is { } stand ? HeadLooks.At(_looks, _ticks, rig, stand) : null;
+            // What has been come to since is all that counts.
+            while (_looks.Count > 1 && _ticks >= _looks[1].Tick + _looks[1].Ticks)
+                _looks.RemoveAt(0);
+        }
+        _ticks++;
+    }
+
+    private HeadStand? Stand => Rig?.Stand(_posed.State, _posed.Clock);
+
+    /// <summary>Where whoever looks at it looks: its eyes, as its animation has them.</summary>
+    internal Vector3 Face => Stand is { } stand ? Vector3.Transform(stand.Eyes, Placed) : Head;
+
+    /// <summary>Where its scene is drawn: its size, the way it faces, and its feet.</summary>
+    private Matrix4x4 Placed => Matrix4x4.CreateScale(Body.Scale) * Matrix4x4.CreateRotationY(MathF.Atan2(Body.Heading.X, Body.Heading.Y))
+        * Matrix4x4.CreateTranslation(Body.Sphere.Position - new Vector3(0, Body.Sphere.Radius, 0));
+
+    private Vector3 InScene(Vector3 place) => Matrix4x4.Invert(Placed, out var back) ? Vector3.Transform(place, back) : place;
 
     /// <summary>
     /// Where a point-of-view camera looks from: 0.15 in front of it, at its sphere's centre raised by its

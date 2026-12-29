@@ -157,6 +157,7 @@ public enum ShotEffectPart
 /// <param name="Path">Where they are and which way they face, by the tick.</param>
 /// <param name="Cues">The animations they play, by the tick each starts. Between them they stand, and walk or run as their path takes them somewhere.</param>
 /// <param name="Holds">What's in their hand, by the tick they take it up.</param>
+/// <param name="Looks">What they turn their head to, over whatever they're doing, by the tick they begin to.</param>
 /// <param name="Silent">Nothing they do is heard: neither their steps nor their voice nor what they hold.</param>
 public sealed record ShotMember(
     [property: JsonPropertyOrder(-1)] string Key,
@@ -167,6 +168,7 @@ public sealed record ShotMember(
     bool Flies = false,
     [property: KeyedList(nameof(ShotCue.Tick))] IReadOnlyList<ShotCue>? Cues = null,
     [property: KeyedList(nameof(ShotHold.Tick))] IReadOnlyList<ShotHold>? Holds = null,
+    [property: KeyedList(nameof(ShotLook.Tick))] IReadOnlyList<ShotLook>? Looks = null,
     bool Silent = false);
 
 /// <summary>
@@ -236,6 +238,19 @@ public enum ShotCueMode
 /// <param name="Item">The item whose model it is, or none to put away what they had.</param>
 /// <param name="Scale">How many times its own size it is, where it isn't that, as <c>actor.hold</c> has it.</param>
 public sealed record ShotHold(int Tick, [property: RefersTo(RecordTypes.Item)] RecordId? Item = null, float? Scale = null);
+
+/// <summary>
+/// What someone turns their head to from a tick on, over whatever they're doing: one of the cast, whom they follow, or a spot, or a turn of the head by itself, or a turn from what they look at. With nothing said, they stop, and their
+/// head is as their animations have it.
+/// </summary>
+/// <param name="Tick">The tick they begin to.</param>
+/// <param name="At">Whom of the cast they look at, by their key: in the eyes, or for a thing, at where it's put.</param>
+/// <param name="Position">The spot they look at, in place of someone.</param>
+/// <param name="Turn">How far they turn their head to their right, in degrees, or to their left for less than 0.</param>
+/// <param name="Nod">How far they nod it down, in degrees, or up for less than 0.</param>
+/// <param name="Tilt">How far they tilt it to their right shoulder, in degrees, or to their left for less than 0.</param>
+/// <param name="Ticks">How long they take to come to it. Left out, it's 20, a third of a second, and with 0 it's at once.</param>
+public sealed record ShotLook(int Tick, string? At = null, Vector3? Position = null, float Turn = 0, float Nod = 0, float Tilt = 0, int? Ticks = null);
 
 /// <summary>What a shot is seen through: its keys, or a move that was made elsewhere, which is all of what the camera does while there is one.</summary>
 /// <param name="Path">Where the camera is, what it's aimed at and how it's turned, by the tick. Beside a <paramref name="Move"/> they're kept and not gone by.</param>

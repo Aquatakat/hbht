@@ -18,7 +18,7 @@ internal static class ShotRules
     public static IEnumerable<(string Path, string Message)> Problems(object? record, PluginSet set) => record switch
     {
         CinematicRecord cinematic => cinematic.Shots.SelectMany(Of).Concat(DissolveProblems(cinematic.Shots)).Concat(cinematic.Shots.SelectMany((s, i) => SoundProblems(s, i, set))),
-        ShotRecord shot => PlaceProblems(shot.Place).Concat(SupposedProblems(shot)).Concat(shot.Cast.SelectMany(m => MemberProblems(m, set))).Concat(CameraProblems(shot)).Concat(ShakeProblems(shot)).Concat(shot.Effects?.SelectMany(e => EffectProblems(e, shot, set)) ?? []).Concat(WeatherProblems(shot, set)).Concat(PastTheEnd(shot, set)),
+        ShotRecord shot => PlaceProblems(shot.Place).Concat(SupposedProblems(shot)).Concat(shot.Cast.SelectMany(m => MemberProblems(m, shot, set))).Concat(CameraProblems(shot)).Concat(ShakeProblems(shot)).Concat(shot.Effects?.SelectMany(e => EffectProblems(e, shot, set)) ?? []).Concat(WeatherProblems(shot, set)).Concat(PastTheEnd(shot, set)),
         _ => [],
     };
 
@@ -123,7 +123,7 @@ internal static class ShotRules
             yield return ($"supposes.{flag}", $"{flag} is always {(flag.Key == "0" ? "clear" : "set")}, so nothing else can be supposed of it.");
     }
 
-    private static IEnumerable<(string, string)> MemberProblems(ShotMember member, PluginSet set)
+    private static IEnumerable<(string, string)> MemberProblems(ShotMember member, ShotRecord shot, PluginSet set)
     {
         var at = $"cast[{member.Key}]";
         if (string.IsNullOrWhiteSpace(member.Key))
@@ -166,6 +166,22 @@ internal static class ShotRules
                 yield return ($"{at}.holds[{hold.Tick}].item", $"{item} has no model, so it can't be seen in a hand.");
             if (hold.Scale <= 0)
                 yield return ($"{at}.holds[{hold.Tick}].scale", ScriptOp.ActorHold.NoSize);
+        }
+        foreach (var look in member.Looks ?? [])
+        {
+            var its = $"{at}.looks[{look.Tick}]";
+            if (member.Model is { Type: RecordTypes.Scene })
+                yield return (its, "A scene has no head to turn: only an entity or an actor has.");
+            else if (look is not { At: null, Position: null, Turn: 0, Nod: 0, Tilt: 0 } && actor is { } drawn && set.TryGet<ActorRecord>(drawn) is { } record && set.FindAsset(record.Scene, "glb") is not null && SceneHead.For(set, record) is null)
+                yield return (its, $"No part of {drawn} can be told to be a head. If one is, its record can say so, by look.head.");
+            if (look is { At: not null, Position: not null })
+                yield return (its, "They look at one of the cast or at a spot: one of the two.");
+            if (look.At is { } who && (who == member.Key || shot.Cast.All(m => m.Key != who)))
+                yield return ($"{its}.at", who == member.Key ? "They can't look at themselves." : $"There's no one called {who} in the cast.");
+            if (look.Position is { } spot && !IsFinite(spot))
+                yield return ($"{its}.position", "A position is three ordinary numbers.");
+            if (look.Ticks < 0)
+                yield return ($"{its}.ticks", "Coming to look at something takes 0 ticks or more.");
         }
     }
 
@@ -378,6 +394,8 @@ internal static class ShotRules
                 yield return ($"{at}.cues[{cue.Tick}]", cue.Tick);
             foreach (var hold in member.Holds ?? [])
                 yield return ($"{at}.holds[{hold.Tick}]", hold.Tick);
+            foreach (var look in member.Looks ?? [])
+                yield return ($"{at}.looks[{look.Tick}]", look.Tick);
         }
         foreach (var key in shot.Camera.Path)
             yield return ($"camera.path[{key.Tick}]", key.Tick);

@@ -18,8 +18,8 @@ public readonly record struct HeadReach(float Turn, float Nod, float Tilt)
 /// <param name="Nodes">The names of the nodes that turn, the head itself first. None is under another.</param>
 /// <param name="Pivot">What they turn about, in the first's coordinates.</param>
 /// <param name="Middle">About where its eyes are, in the first's coordinates.</param>
-/// <param name="Ahead">How the first is turned for it to face along Z with its top up Y: which way the face is in its coordinates.</param>
-public sealed record SceneHead(IReadOnlyList<string> Nodes, Vector3 Pivot, Vector3 Middle, Quaternion Ahead, HeadReach Reach)
+/// <param name="IsDrawnAhead">Whether the first, and the body it's on, were drawn facing ahead, along Z, so that their own coordinates say which way that is. Else they face ahead as they stand at rest.</param>
+public sealed record SceneHead(IReadOnlyList<string> Nodes, Vector3 Pivot, Vector3 Middle, bool IsDrawnAhead, HeadReach Reach)
 {
     // Of the model's height, how near the ground a leg or a skirt comes, and how far off the middle a head may have been drawn; and how big, of the biggest there, a part must be to be a head or go on from a neck; and of the
     // height again, how far under a hat or a crest the head may be, and how far under the neck a hood may hang from.
@@ -49,7 +49,7 @@ public sealed record SceneHead(IReadOnlyList<string> Nodes, Vector3 Pivot, Vecto
 
     /// <summary>A head that's a scene of its own, as Alaron's is, on a locator of the body's.</summary>
     private static SceneHead Apart(PluginSet plugins, ActorHead apart) =>
-        new([SceneNames.Locator(apart.Locator)], Vector3.Zero, SceneJoints.For(plugins, apart.Scene)?.Middle ?? Vector3.Zero, Quaternion.Identity, HeadReach.Usual);
+        new([SceneNames.Locator(apart.Locator)], Vector3.Zero, SceneJoints.For(plugins, apart.Scene)?.Middle ?? Vector3.Zero, true, HeadReach.Usual);
 
     /// <summary>Reads what's needed of a file to tell a head in it, once.</summary>
     internal sealed class Finder
@@ -134,11 +134,11 @@ public sealed record SceneHead(IReadOnlyList<string> Nodes, Vector3 Pivot, Vecto
             var first = apart[0];
             var drawn = _under[first].Where(_parts.ContainsKey).OrderByDescending(p => _parts[p].Size).Select(p => (int?)p).FirstOrDefault();
             var isDrawnOut = _joints.Values.Any(j => j.Pivot != Vector3.Zero);
-            if (!Matrix4x4.Invert(_rest[first], out var back) || !Matrix4x4.Decompose(_rest[first], out _, out var turned, out _))
+            if (!Matrix4x4.Invert(_rest[first], out var back))
                 return null;
             return new SceneHead([.. apart.Select(SceneNames.Transform)], _joints[first].Pivot, drawn is { } d ? Vector3.Transform(_parts[d].Centre, back) : _joints[first].Pivot,
                 // The game's were drawn facing ahead, whichever way they stand at rest, and a mod's own stands as its author left it.
-                isDrawnOut ? Quaternion.Identity : Quaternion.Inverse(turned), ReachOf(apart, Vector3.Transform(_joints[first].Pivot, _rest[first])));
+                isDrawnOut, ReachOf(apart, Vector3.Transform(_joints[first].Pivot, _rest[first])));
         }
 
         // How far a head goes at least, whatever is about it, in how big steps it's tried, and how much deeper into the body it may come than it is at rest, of the model's height.

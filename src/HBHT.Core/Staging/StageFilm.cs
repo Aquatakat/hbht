@@ -1,4 +1,5 @@
 using System.Numerics;
+using HBHT.Core.Actors;
 using HBHT.Core.Scripts;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -11,8 +12,9 @@ namespace HBHT.Core.Staging;
 /// <param name="IsHidden">Not drawn, as the camera looks out of their eyes.</param>
 /// <param name="IsSent">On their way somewhere, or turning.</param>
 /// <param name="Alpha">How much of them is seen, as the script has faded them, and <paramref name="HeldScale"/> how many times its own size what they hold is.</param>
+/// <param name="Gaze">Which way their head is turned over their animation, or null for as that has it.</param>
 /// <param name="Track">The side track that has them, by its name, or null for the script itself.</param>
-public readonly record struct StageBody(Vector3 Position, Vector2 Heading, int State, int Clock, bool IsHidden, bool IsSent, RecordId? Held, string? Track, byte Alpha = byte.MaxValue, float HeldScale = 1);
+public readonly record struct StageBody(Vector3 Position, Vector2 Heading, int State, int Clock, bool IsHidden, bool IsSent, RecordId? Held, string? Track, byte Alpha = byte.MaxValue, float HeldScale = 1, HeadTurn? Gaze = null);
 
 /// <summary>A tick of a cut-scene: the camera, the screen's fade, and everyone there, in the order of <see cref="StageFilm.Actors"/>.</summary>
 /// <param name="HasCamera">Whether the script has put the camera anywhere yet. Till then it's at the stage's corner.</param>

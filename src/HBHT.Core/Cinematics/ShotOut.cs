@@ -1,4 +1,5 @@
 using System.Numerics;
+using HBHT.Core.Actors;
 using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
@@ -42,9 +43,11 @@ public static class ShotOut
             var record = actor.Look is { } look ? plugins.TryGet<ActorRecord>(look.Actor) : null;
             if ((record?.Scene ?? actor.Scene) is not { } model || plugins.SceneFile(model) is not { } file)
                 continue;
-            made.Move(nameOf(actor.Key), file, actor.Scale, record?.RootTransform, [.. Enumerable.Range(1, last).Select(actor.At).Select(p => new ShotModelPose(p.Feet - stage.Origin, MathF.Atan2(p.Heading.X, p.Heading.Y),
-                record is null ? p.Animation : p.State >= 0 ? record.StateAt(p.State)?.Animation : null, Math.Max(0, p.Clock - 1)))],
-                record?.Head is { } head && plugins.SceneFile(head.Scene) is { } on ? (on, head.Locator) : null);
+            made.Move(nameOf(actor.Key), file, actor.Scale, record?.RootTransform, [.. Enumerable.Range(1, last).Select(t => Posed(actor.At(t), actor.GazeAt(t)))],
+                record?.Head is { } head && plugins.SceneFile(head.Scene) is { } on ? (on, head.Locator) : null, actor.Rig?.Head.Nodes);
+
+            ShotModelPose Posed(ShotPose p, HeadTurn? gaze) => new(p.Feet - stage.Origin, MathF.Atan2(p.Heading.X, p.Heading.Y),
+                record is null ? p.Animation : p.State >= 0 ? record.StateAt(p.State)?.Animation : null, Math.Max(0, p.Clock - 1), gaze is { } to ? actor.Rig!.Move(p.State, p.Clock, to) : null);
         }
         return made.Bytes([.. Enumerable.Range(1, last).Select(play.ViewAt).Select(v => new CameraSample(v.Eye - stage.Origin, v.Turn, v.Fov))], 1);
 

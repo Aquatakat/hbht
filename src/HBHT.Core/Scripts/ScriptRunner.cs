@@ -1,3 +1,4 @@
+using HBHT.Core.Actors;
 using HBHT.Core.Combat;
 using HBHT.Core.Flags;
 using HBHT.Core.MapObjects;
@@ -922,6 +923,9 @@ public sealed class ScriptRunner
                     break;
                 case ScriptOp.ActorFade fade when _script.Mode == ScriptMode.Cutscene:
                     _host.Cue(new FadeCue(fade.Entity, fade.Alpha, fade.Ticks));
+                    break;
+                case ScriptOp.ActorLook look when _script.Mode == ScriptMode.Cutscene:
+                    _host.Cue(new LookCue(look.Entity, look.At, Mark(look.Mark), new HeadTurn(look.Turn, look.Nod, look.Tilt), look.Ticks ?? HeadLooks.UsualTicks));
                     break;
                 case ScriptOp.ActorSpawn spawn:
                     // Whoever has a place in the party can be brought in without being listed, as who that is isn't known.

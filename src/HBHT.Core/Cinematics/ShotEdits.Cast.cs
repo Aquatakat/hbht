@@ -104,7 +104,7 @@ public sealed partial class ShotEdits
         return name;
     }
 
-    /// <summary>Takes someone out. What the camera was aimed at them for, it's aimed at where they were instead.</summary>
+    /// <summary>Takes someone out. What the camera was aimed at them for, or anyone looked at them for, is where they were instead.</summary>
     /// <param name="eyesAt">Where the camera looks to look at them on a tick, in the shot's coordinates.</param>
     /// <param name="effectAt">Where an effect that's on them is as it begins, in the same, where it's left: with null, those are taken out with them.</param>
     public void TakeOut(IReadOnlyList<string> whos, Func<string, int, Vector3> eyesAt, Func<string, Vector3>? effectAt = null) => Edit($"Take {(whos.Count == 1 ? Called(whos[0]) : $"{whos.Count} of the cast")} out of {Name}", r =>
@@ -115,6 +115,11 @@ public sealed partial class ShotEdits
             {
                 key["aim"] = Place(eyesAt(who, TickOf(key)));
                 key.Remove("aimAt");
+            }
+            foreach (var look in Cast(r).OfType<JsonObject>().SelectMany(m => m["looks"] as JsonArray ?? []).OfType<JsonObject>().Where(l => (string?)l["at"] == who))
+            {
+                look["position"] = Place(eyesAt(who, TickOf(look)));
+                look.Remove("at");
             }
             foreach (var effect in (r["effects"] as JsonArray ?? []).OfType<JsonObject>().ToList())
             {

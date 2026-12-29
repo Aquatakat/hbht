@@ -90,6 +90,7 @@ public enum WorldValue
 [JsonDerivedType(typeof(ActorSpawn), "actor.spawn")]
 [JsonDerivedType(typeof(ActorFace), "actor.face")]
 [JsonDerivedType(typeof(ActorFade), "actor.fade")]
+[JsonDerivedType(typeof(ActorLook), "actor.look")]
 [JsonDerivedType(typeof(BattleAddEnemy), "battle.addEnemy")]
 [JsonDerivedType(typeof(BattleArena), "battle.arena")]
 [JsonDerivedType(typeof(BattleApproach), "battle.approach")]
@@ -328,6 +329,33 @@ public partial record ScriptOp
     public sealed record ActorFade([property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId Entity, byte Alpha = 0, int Ticks = 0) : ScriptOp
     {
         protected override OpUse Places() => OpUse.Setup;
+    }
+
+    /// <summary>
+    /// The actor turns their head: to look at another actor or a mark, or by so much, or both, over whatever they're doing. They go on looking, and follow whoever it is as they move, until another look, and with nothing to look at
+    /// and no turn they're as their animation has them again. The scene goes on meanwhile: to wait for it, wait as many ticks. The port's own.
+    /// </summary>
+    /// <param name="Entity">The actor whose head turns.</param>
+    /// <param name="At">The actor they look at, in the eyes. Left out, it's a mark, or no one.</param>
+    /// <param name="Mark">The mark they look at, where that isn't an actor.</param>
+    /// <param name="Turn">How far they turn their head to their right, in degrees, or to their left for less than 0: from what they look at, or from where their animation has it.</param>
+    /// <param name="Nod">How far they nod it down, in degrees, or up for less than 0.</param>
+    /// <param name="Tilt">How far they tilt it to their right shoulder, in degrees, or to their left for less than 0.</param>
+    /// <param name="Ticks">How long they take to come to it. Left out, it's 20, a third of a second, and with 0 it's at once.</param>
+    public sealed record ActorLook(
+        [property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId Entity,
+        [property: RefersTo(RecordTypes.Entity, RecordTypes.Who)] RecordId? At = null,
+        int? Mark = null,
+        float Turn = 0,
+        float Nod = 0,
+        float Tilt = 0,
+        int? Ticks = null) : ScriptOp
+    {
+        protected override OpUse Places() => OpUse.Setup;
+
+        /// <summary>Whether it has them stop looking.</summary>
+        [JsonIgnore]
+        public bool IsStop => At is null && Mark is null && Turn == 0 && Nod == 0 && Tilt == 0;
     }
 
     /// <summary>Adds an enemy to the battle <see cref="BattleStart"/> starts, up to 12 (16).</summary>

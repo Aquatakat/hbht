@@ -300,6 +300,16 @@ public abstract partial class BodyView : Node3D
         _follower.Follow(state, clock);
     }
 
+    /// <summary>Has its head turned over its animation (<see cref="ActorAnimator.Look"/>), or with null as that has it. Call after each tick.</summary>
+    protected void Look(HeadTurn? to)
+    {
+        if (to is not null)
+            _head ??= HeadRig.For(_plugins!, _actor!);
+        _model?.Animator?.Look(_head, to);
+    }
+
+    private HeadRig? _head;
+
     /// <summary>
     /// Lights the body by the moon and the point lights that reach its centre this frame (<see cref="WorldLights.ForBody"/>).
     /// <paramref name="tint"/> is its tint's level, which the moon's light is scaled by: 0 but in combat.

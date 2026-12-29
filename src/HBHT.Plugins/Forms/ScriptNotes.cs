@@ -43,6 +43,14 @@ public static class ScriptNotes
                 yield return (step.Key, $"{(names.Count == 1 ? names[0] : $"{string.Join(", ", names.SkipLast(1))} and {names[^1]}")} {(names.Count == 1 ? "does" : "do")} nothing in {FieldWords.A(ScriptLimits.NameOf(limits.Mode))}. Only a {
                     (idle.Key ? "conversation or a cut-scene" : "cut-scene")} can do {(names.Count == 1 ? "it" : "them")}.");
             }
+            if (limits.Mode == ScriptMode.Cutscene)
+            {
+                foreach (var entity in step.Setup.Where(o => (string?)o["op"] == "actor.look").Select(o => o["entity"]?.ToString()).Distinct())
+                {
+                    if (RecordId.TryParse(entity, out var who) && HeadRules.HasNone(plugins, who))
+                        yield return (step.Key, $"{plugins.TryGet<DbRecord>(who)?.Name ?? entity} looks at nothing: no part of their model can be told to be a head. If one is, their actor can say so, under Look.");
+                }
+            }
             foreach (var says in OfTracks(graph, step))
                 yield return (step.Key, says);
             if (GameText.Unshown(plugins, step.Text) is { } unshown)

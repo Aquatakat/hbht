@@ -166,7 +166,7 @@ public sealed class StageCast(PluginSet plugins)
             var (actor, at) = (_all[i].Actor, bodies[i]);
             actor.Body.Sphere.Position = at.Position + (Shifted?.GetValueOrDefault(i) ?? Vector3.Zero);
             actor.Body.Heading = at.Heading;
-            (actor.Hidden, actor.Held, actor.HeldScale, actor.Alpha) = (at.IsHidden, at.Held, at.HeldScale, at.Alpha);
+            (actor.Hidden, actor.Held, actor.HeldScale, actor.Alpha, actor.Gaze) = (at.IsHidden, at.Held, at.HeldScale, at.Alpha, at.Gaze);
         }
     }
 }

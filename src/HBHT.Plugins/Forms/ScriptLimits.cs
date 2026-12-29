@@ -62,6 +62,7 @@ public sealed class ScriptLimits(ScriptMode mode, bool isOnStage, bool isBeside 
         _ when op.StartsWith("track.", StringComparison.Ordinal) => "have side tracks",
         "camera.goRound" => "take the camera round something",
         "actor.fade" => "fade people",
+        "actor.look" => "have people look at something",
         _ when isOnStage => null,
         _ when op.StartsWith("camera.", StringComparison.Ordinal) => "move the camera",
         // A conversation's speaker does it as they talk.
@@ -72,7 +73,7 @@ public sealed class ScriptLimits(ScriptMode mode, bool isOnStage, bool isBeside 
     };
 
     /// <summary>Whether an op that this script can't do is refused by the game's loader, rather than passed over.</summary>
-    public static bool IsRefused(JsonObject op) => (string?)op["op"] is { } name && (name.StartsWith("track.", StringComparison.Ordinal) || name is "camera.goRound" or "actor.fade" || name is "camera.lookAt" or "camera.turnTo" && op["and"] is not null);
+    public static bool IsRefused(JsonObject op) => (string?)op["op"] is { } name && (name.StartsWith("track.", StringComparison.Ordinal) || name is "camera.goRound" or "actor.fade" or "actor.look" || name is "camera.lookAt" or "camera.turnTo" && op["and"] is not null);
 
     // ---- What a script is ------------------------------------------------------------------------------------------------
 
@@ -129,6 +130,8 @@ public sealed class ScriptLimits(ScriptMode mode, bool isOnStage, bool isBeside 
             losses.Add(new ScriptLoss(tracks == 1 ? "Its side track. Only a cut-scene can have one." : $"Its {tracks} side tracks. Only a cut-scene can have them.", true));
         if (from == ScriptMode.Cutscene && stops.Count(o => o.Name == "actor.fade") is > 0 and var fades)
             losses.Add(new ScriptLoss($"{Steps(fades).Replace("STEP", fades == 1 ? "fades" : "fade", StringComparison.Ordinal)} someone.", true));
+        if (from == ScriptMode.Cutscene && stops.Count(o => o.Name == "actor.look") is > 0 and var looks)
+            losses.Add(new ScriptLoss($"{Steps(looks).Replace("STEP", looks == 1 ? "has" : "have", StringComparison.Ordinal)} someone look at something.", true));
         if (from == ScriptMode.Cutscene && stops.Count(o => o.Name.StartsWith("camera.", StringComparison.Ordinal)) is > 0 and var round)
             losses.Add(new ScriptLoss($"{Steps(round)} the camera round something, or {(round == 1 ? "aims" : "aim")} it at two people.".Replace("STEP", round == 1 ? "takes" : "take", StringComparison.Ordinal), true));
         var idle = ops.Where(o => !IsRefused(o.Op) && was.WhyNot(o.Name, o.Place) is null && now.WhyNot(o.Name, o.Place) is not null).Select(o => o.Name.Split('.')[0]).CountBy(o => o).ToDictionary();
