@@ -15,6 +15,9 @@ public sealed record ScriptStep(string Key, JsonObject Json)
     /// <summary>Who says it, as the record's ID is written, or null for no one.</summary>
     public string? Speaker { get; } = (string?)Json["speaker"];
 
+    /// <summary>What's noted on it for whoever changes the script next, which the game never shows. Null for nothing.</summary>
+    public string? Note { get; } = (string?)Json["note"] is { Length: > 0 } note ? note : null;
+
     public JsonObject? Condition { get; } = Json["condition"] as JsonObject;
 
     public JsonObject? Effect { get; } = Json["effect"] as JsonObject;

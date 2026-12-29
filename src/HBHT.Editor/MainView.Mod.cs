@@ -460,9 +460,9 @@ public partial class MainView
             return;
         }
         var from = Workspace.Layout.ActiveWindow.IsMain ? null : Workspace.Active;
-        ModDialogs.NewRecord(InUse, session, type, copied, (id, original, name) =>
+        ModDialogs.NewRecord(InUse, session, type, copied, (id, original, name, mode) =>
         {
-            session.Create(id, original, name);
+            session.Create(id, original, name, mode: mode);
             // A script is written on its own page, from its first line, and a cinematic put together on its.
             _ = Report(Workspace.Open(id, OpenIn.Kept, from, id.Type is RecordTypes.Script or RecordTypes.Cinematic ? PageSlot.Preview : PageSlot.Fields));
         });

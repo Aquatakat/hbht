@@ -47,7 +47,7 @@ public partial class RecordList : VBoxContainer
 
     // The images beside rows, an item's icon or an entity's portrait, small, by their files.
     private readonly Dictionary<string, Texture2D> _icons = [];
-    private int _iconsAsked;
+    private int _iconsAsked, _fills;
 
     public RecordList()
     {
@@ -267,6 +267,7 @@ public partial class RecordList : VBoxContainer
     /// <summary>Fills the list with the entries that match the type and search filters.</summary>
     private void Populate()
     {
+        _fills++;
         _list.Clear();
         _rows.Clear();
         _shown.Clear();
@@ -318,13 +319,17 @@ public partial class RecordList : VBoxContainer
     /// <summary>Puts the image each record has beside it, as large as a row is tall, once they've been found and read on another thread.</summary>
     private async Task ShowIconsAsync(PluginCatalog catalog, IReadOnlyList<RecordId> ids)
     {
-        var asked = ++_iconsAsked;
+        var (asked, fill) = (++_iconsAsked, _fills);
         var known = _icons.Keys.ToHashSet();
-        var (files, read) = await Task.Run(() =>
+        var type = PickedType;
+        var (files, read, kinds) = await Task.Run(() =>
         {
-            var (files, read) = (new Dictionary<RecordId, string>(), new Dictionary<string, Image>());
+            var (files, read, kinds) = (new Dictionary<RecordId, string>(), new Dictionary<string, Image>(), new Dictionary<RecordId, Icon>());
             foreach (var id in ids)
             {
+                // Among all types what it is, and among scripts which kind of one.
+                if (type is null or RecordTypes.Script)
+                    kinds[id] = Icons.Of(catalog.Plugins, id);
                 // Those that are images themselves have the grid to show them.
                 if (AssetUses.IsFor(id.Type) || RecordNames.PictureOf(catalog, id) is not { } picture || catalog.Plugins.FindAsset(picture, "png") is not { } file)
                     continue;
@@ -338,7 +343,7 @@ public partial class RecordList : VBoxContainer
                 }
                 read[file] = image;
             }
-            return (files, read);
+            return (files, read, kinds);
         });
         if (!IsInstanceValid(this))
             return;
@@ -346,9 +351,17 @@ public partial class RecordList : VBoxContainer
             _icons.TryAdd(file, ImageTexture.CreateFromImage(image));
         if (asked != _iconsAsked || _catalog != catalog)
             return;
-        foreach (var id in ids)
+        foreach (var (n, id) in ids.Index())
         {
-            if (_rows.TryGetValue(id, out var row) && row.GetIcon(0) is var was && (files.TryGetValue(id, out var file) ? _icons.GetValueOrDefault(file) : null) is var icon && was != icon)
+            // All types are eleven thousand rows, so it's done over several frames.
+            if (n % 1000 == 999)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                // An edit meanwhile sees to the rows it changed, and leaves the rest to this.
+                if (!IsInstanceValid(this) || fill != _fills)
+                    return;
+            }
+            if (_rows.TryGetValue(id, out var row) && row.GetIcon(0) is var was && (files.TryGetValue(id, out var file) ? _icons.GetValueOrDefault(file) : kinds.GetValueOrDefault(id)?.At(16)) is var icon && was != icon)
                 row.SetIcon(0, icon);
         }
     }
@@ -513,19 +526,24 @@ public partial class RecordList : VBoxContainer
     /// <summary>The type that's listed, or null for all.</summary>
     public string? PickedType => _types.GetSelectedId() is > 0 and var t && t <= _typeNames.Count ? _typeNames[t - 1] : null;
 
-    /// <summary>Lists the types with how many there are of each, the one picked still picked.</summary>
+    /// <summary>Lists the types in their groups with how many there are of each, the one picked still picked.</summary>
     private void ShowTypes()
     {
         var picked = PickedType;
         _typeNames.Clear();
         _types.Clear();
         _types.AddItem("All types", 0);
-        foreach (var type in (_catalog?.Entries ?? []).CountBy(e => e.Id.Type))
+        var counts = (_catalog?.Entries ?? []).CountBy(e => e.Id.Type).ToDictionary();
+        foreach (var (group, types) in TypeGroups.Of(counts.Keys))
         {
-            _typeNames.Add(type.Key);
-            _types.AddItem($"{type.Key} ({type.Value:N0})", _typeNames.Count);
-            if (type.Key == picked)
-                _types.Select(_typeNames.Count);
+            _types.AddSeparator(group);
+            foreach (var type in types)
+            {
+                _typeNames.Add(type);
+                _types.AddIconItem(Icons.OfType(type).At(16), $"{FieldWords.Label(FieldWords.TypeName(type))} ({counts[type]:N0})", _typeNames.Count);
+                if (type == picked)
+                    _types.Select(_types.ItemCount - 1);
+            }
         }
     }
 }

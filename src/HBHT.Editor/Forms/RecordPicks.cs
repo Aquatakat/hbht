@@ -16,10 +16,14 @@ internal sealed class RecordPicks(Func<RecordForm> form, Func<RecordId, Texture2
     /// <param name="isOffered">Which kinds are offered, or null for all that can go there.</param>
     /// <param name="first">Those to have before the others for its link: the likeliest.</param>
     /// <param name="only">By its kind, those that would do anything for its link, or null for all.</param>
+    /// <param name="at">Where it's to go, by which a script's ops that can't be done there are shown dim, with why (<see cref="RecordForm.LimitsOf"/>).</param>
     public void Kind(FieldType type, Control under, string? current, Action<string, LinkPick?> then, Func<string, bool>? isOffered = null, IReadOnlyList<RecordId>? first = null,
-        Func<string, IReadOnlyList<RecordId>?>? only = null)
+        Func<string, IReadOnlyList<RecordId>?>? only = null, FieldPath? at = null)
     {
-        var items = form().KindsFor(type).Where(k => isOffered?.Invoke(k.Value) != false).Select(k => new PickItem(k.Value, k.Label, k.Description ?? "")).ToList();
+        var whyNot = form().LimitsOf(type, at);
+        var isOps = type.Type == typeof(ScriptOp);
+        var items = form().KindsFor(type).Where(k => isOffered?.Invoke(k.Value) != false)
+            .Select(k => new PickItem(k.Value, k.Label, k.Description ?? "") { Icon = isOps ? Icons.OfOp(k.Value) : null, WhyNot = whyNot?.Invoke(k.Value) }).OrderBy(i => i.CanPick ? 0 : 1).ToList();
         Offer(new PickOffer("What kind", text => WordEditor.Match(items, text), kind => WithLink(type, kind, under, (k, link) => then(k!, link), first, only: only?.Invoke(kind))) { Current = current }, under, "");
     }
 
@@ -53,6 +57,8 @@ internal sealed class RecordPicks(Func<RecordForm> form, Func<RecordId, Texture2
         // What has no name to go by is best seen.
         var isModels = types.All(t => t is RecordTypes.Scene or RecordTypes.Actor);
         var isPictures = types.All(AssetUses.IsFor);
+        // Where it may be of several types, each says which it is.
+        var isMixed = types.Count > 1 && !isPictures && !isModels;
         var makes = types.FirstOrDefault(t => RecordTypes.TryInfo(t) is { Class: not null, Singleton: false });
         Offer(new PickOffer($"Find {FieldWords.Either(types)} by name, text or ID", text =>
         {
@@ -61,7 +67,7 @@ internal sealed class RecordPicks(Func<RecordForm> form, Func<RecordId, Texture2
                 (found, count) = ([.. found.Where(c => those.Contains(c.Id))], found.Count(c => those.Contains(c.Id)));
             if (text.Trim().Length == 0 && first is not null)
                 found = [.. first.Select(id => found.FirstOrDefault(c => c.Id == id)).OfType<LinkChoice>(), .. found.Where(c => !first.Contains(c.Id))];
-            return ([.. found.Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail, isPictures ? c.Id : RecordNames.PictureOf(session.Catalog, c.Id), isTaken?.Invoke(c.Id) == true) { Use = c.Use })], count);
+            return ([.. found.Select(c => new PickItem(c.Id.ToString(), c.Name, c.Detail, isPictures ? c.Id : RecordNames.PictureOf(session.Catalog, c.Id), isTaken?.Invoke(c.Id) == true) { Use = c.Use, Icon = isMixed ? Icons.OfType(c.Id.Type) : null })], count);
         }, id => picked(RecordId.Parse(id)))
         {
             IsPictures = isPictures,

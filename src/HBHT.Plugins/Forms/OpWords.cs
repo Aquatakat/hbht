@@ -207,6 +207,9 @@ public static partial class OpWords
     public static IReadOnlyList<string> Allowed(OpUse place, string? on = null) =>
         [.. RecordSchema.DerivedTypes(typeof(ScriptOp)).Select(d => d.Discriminator).Where(name => Refuses(name, place, on) is null)];
 
+    /// <summary>Whether a side track can run an op (<see cref="ScriptOp.RunsBeside"/>). One no build knows does nothing either way.</summary>
+    internal static bool RunsBeside(string op, OpUse place) => !Blank.TryGetValue(op, out var blank) || blank.RunsBeside(place);
+
     /// <summary>Why an op can't go in a place, or null where it can.</summary>
     public static string? Refuses(string op, OpUse place, string? on = null)
     {

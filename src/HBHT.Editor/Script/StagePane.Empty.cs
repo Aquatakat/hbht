@@ -9,7 +9,7 @@ namespace HBHT.Editor;
 public partial class StagePane
 {
     /// <summary>Why a conversation has no stage.</summary>
-    public const string NoStage = "This is a conversation, so it has no stage: people talk where they are. A cut-scene moves them and the camera. To make it one, change Mode on the Fields tab.";
+    public const string NoStage = "This is a conversation, so it has no stage: people talk where they are. A cut-scene moves them and the camera. To make it one, pick Cut-scene at the top left of this page.";
 
     /// <summary>Why there's no stage to do anything on, in words, or null where there is one, or for a script that never has any, such as a sign.</summary>
     public string? WhyNoStage => IsStaged || _script is null ? null : _script.Mode switch

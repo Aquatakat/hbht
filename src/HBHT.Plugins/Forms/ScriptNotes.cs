@@ -13,8 +13,10 @@ public static class ScriptNotes
 
     /// <summary>The notes on a script's nodes, by their keys.</summary>
     /// <param name="plugins">What has the game's font.</param>
-    public static IEnumerable<(string Key, string Says)> Of(ScriptGraph graph, PluginSet plugins)
+    /// <param name="limits">What the script can't do where it plays, or null to go by its kind alone.</param>
+    public static IEnumerable<(string Key, string Says)> Of(ScriptGraph graph, PluginSet plugins, ScriptLimits? limits = null)
     {
+        limits ??= new ScriptLimits(ScriptLimits.ModeOf(graph.Json), ScriptLimits.ModeOf(graph.Json) == ScriptMode.Cutscene);
         var offersAgain = (string?)graph.Json["mode"] is "Backdrop" or "Help";
         foreach (var step in graph.Steps)
         {
@@ -33,6 +35,14 @@ public static class ScriptNotes
                 yield return (step.Key, "Nothing runs this script yet, so it's about no one, and what's said or done by whoever it's about is passed over: have another script run it");
             if (step.StopWhen is { } stop && (string?)stop["op"] is { } asks && !OpWords.IsQuestion(asks) && stop["between"] is null)
                 yield return (step.Key, "It stops early only when the number is exactly 1. Set the numbers it stops at under Between.");
+            // What the loader refuses is said as a problem.
+            foreach (var idle in step.Setup.Append(step.Effect).OfType<System.Text.Json.Nodes.JsonObject>().Where(o => !ScriptLimits.IsRefused(o)).Select(o => (string?)o["op"]).OfType<string>().Distinct()
+                .Where(o => limits.WhyNot(o, OpUse.None) is not null).GroupBy(o => o == "actor.animate"))
+            {
+                var names = idle.Select(o => $"“{OpWords.Name(o)}”").ToList();
+                yield return (step.Key, $"{(names.Count == 1 ? names[0] : $"{string.Join(", ", names.SkipLast(1))} and {names[^1]}")} {(names.Count == 1 ? "does" : "do")} nothing in {FieldWords.A(ScriptLimits.NameOf(limits.Mode))}. Only a {
+                    (idle.Key ? "conversation or a cut-scene" : "cut-scene")} can do {(names.Count == 1 ? "it" : "them")}.");
+            }
             foreach (var says in OfTracks(graph, step))
                 yield return (step.Key, says);
             if (GameText.Unshown(plugins, step.Text) is { } unshown)
