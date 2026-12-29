@@ -18,6 +18,9 @@ public sealed record Sequence(int Tracks, IReadOnlyList<Instrument> Instruments,
     /// <summary>What's played in place of all that, for one that's a file of a mod's.</summary>
     public Recording? Recording { get; init; }
 
+    /// <summary>Whether a pitch over 16 bits is played as it's written, and not wrapped round to a low one as the original's player does.</summary>
+    public bool HighNotes { get; init; }
+
     /// <summary>A mod's file, ready to play.</summary>
     public static Sequence Of(Recording recording) => new(0, [], []) { Recording = recording };
 
@@ -41,6 +44,6 @@ public sealed record Sequence(int Tracks, IReadOnlyList<Instrument> Instruments,
             }
             return new Instrument(pcm, i.Loop);
         }).ToList();
-        return new Sequence(record.Tracks, instruments, File.ReadAllBytes(events), record.LoopPosition);
+        return new Sequence(record.Tracks, instruments, File.ReadAllBytes(events), record.LoopPosition) { HighNotes = record.HighNotes };
     }
 }

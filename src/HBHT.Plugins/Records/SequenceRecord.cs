@@ -9,6 +9,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="Tracks">How many tracks each row has an event for.</param>
 /// <param name="Instruments">The samples its tracks play.</param>
 /// <param name="LoopPosition">Where in the events a looping play starts again, in bytes. Whether it loops is up to whatever plays it.</param>
+/// <param name="HighNotes">Whether notes over 65,535 Hz are played as high as they're written. The original's player keeps 16 bits of a pitch, so without this they wrap round and play low, as the game's own do.</param>
 /// <param name="Recording">How a recorded file is played, in place of the tracks. The game's own have none.</param>
 /// <param name="Label">What tools call it. The game never reads it.</param>
 public sealed record SequenceRecord(
@@ -16,6 +17,7 @@ public sealed record SequenceRecord(
     int Tracks = 0,
     IReadOnlyList<SequenceInstrument>? Instruments = null,
     [property: KeepZero] int LoopPosition = 0,
+    bool HighNotes = false,
     SequenceRecording? Recording = null,
     string? Label = null);
 

@@ -170,6 +170,18 @@ The game's own are quiet: rendered at full volume, its music is −25.6 LUFS at 
 
 `mod check` hears each through, and says of one that it's silent, that it begins late, or that its `loudness` isn't what the file is, as after someone has changed the file by hand. The Problems panel doesn't, as it would take a second for each song.
 
+## Music from a tracker
+
+**The port's own.** A sequence can be written out as an XM, FastTracker II's module, changed in a tracker such as OpenMPT, and brought back as a sequence of the game's own kind: notes in a `.dcm`, played by the sequencer with the game's samples. XM is what the originals were nearest to ([made from tracker modules](../formats/audio.md#made-from-tracker-modules)). It's in `HBHT.Plugins.Music`, by `mod song` and `BringIn`; the editor brings one in as it does any file, and has no button yet to write one out.
+
+- **Out** (`SequenceModule`). The row is the number of ticks that nine notes in ten start on a multiple of, and those that don't are put off by `EDx`. Each instrument's envelopes, fade-out and vibrato are worked back from its notes (`EnvelopeShape`), and the notes that most of them play come first, so that an odd one gets an instrument of its own and doesn't spoil the rest's. Tracks that have notes and never play them are written on an instrument with no sample.
+- **In** (`XmPlayer`, `ModuleSong`). The rows are played out to ticks, with the effects and envelopes as FastTracker II has them, but for an envelope's rounding and the tick a fade starts on, which are the originals'. Where the song's order comes to a row it's been at is where it goes back to (`loopPosition`), so a `Bxx` at the end makes a loop that isn't from the beginning; every track says all of itself again there. The player cuts every voice as it goes back, so a note held over the join stops.
+- **A sample that's the game's is named and never kept**, known by its name in the module or by its sound, so a mod doesn't have it. Others go in the mod as `sample/<song>_<name>`, and go again when a newer module hasn't got them.
+- **High notes.** A record's `highNotes` has the player play a pitch over 65,535 Hz as it's written, where the original's wraps it round to a low one, and past the resampler's limit too. A module with such notes gets it, so that it sounds as it did in the tracker. The game's own don't have it. Whether their wrapped notes are to be put right is the user's to say.
+- **What comes back.** Of the 476 sequences 385 come back with every tick that's heard the same, 0x061C among them, whose render is the same to the last sample (`ModuleRoundTripTests`). OpenMPT's own library (libopenmpt) plays the module at the same pitches. A tracker plays it smoother than the game does, as the game keeps 16 steps of a volume.
+
+**What's left.** Slides in pitch are read and not written, nor is a vibrato that isn't an instrument's; nor are two notes of a track in one row, or tremolo. What was left out of a module is said as it's written. Glissando (`E3x`) isn't played, and nor is what only OpenMPT has. There's no MIDI, which a piano roll would want, and no SoundFont of the samples for one.
+
 ## Volumes
 
 - **The sound and music volumes** are floats, 1.0 and 0.65 in a new game, which scale the byte each sequence is played at. The port's settings keep them in hundredths (`Settings.SoundVolume`, 100; `MusicVolume`, 65).
