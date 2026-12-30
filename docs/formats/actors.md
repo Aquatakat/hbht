@@ -103,19 +103,28 @@ A cut-scene ([looking](../systems/scripts.md#looking-at-something)) and a compos
 - **Each eye by itself** looks at the place (`HeadRig.EyeToward`), so the two draw together on what's near. As something goes behind they give up on it by degrees, as the head does.
 - **With a turn and no place**, `turn: 30`, the eyes lead the head and end in the middle.
 - **The eyes alone** (`eyesOnly`) leave the head as it was, going where it was told before. Ended, they go back to what the head looks at.
-- **Alaron's**, on a model of a mod's in his place, are quick to what catches his eye while his head takes the original's 3° a tick (`PlayerGaze`).
+- **Alaron's**, on a model of a mod's in his place, are quick to what catches his eye while his head comes round (`PlayerGaze`).
 - `Gaze` is the head's turn and the two eyes'. `HeadRig.EyeMove` is each eye's move, made after the head's by the views and by `ShotModel`.
 
 ### Alaron's head
 
-In 1.0, and in the port's trek (`PlayerGaze`):
+It turns by itself in trek toward what's worth a look near him, a hint at what the camera doesn't show.
 
-- **What he looks at.** Each frame of a zone engine that isn't a cut-scene's (`HandleZoneEngineFrame`, `0x8000E784`), `ProcessVoxelObjects` (`0x80083880`–`0x80083934`) takes the nearest of the map objects that the grid lists where he is, whose header has 0x400, and within whose own radius he is, by the distance to his middle. Nothing asks whether it's there or has been used, and people don't count. The flag is on 142 containers, 100 script objects, 38 teleporters, 3 save points, a reference point and 223 scenes, most of them the looks of those; it's imported as `catchesEye`, which a mod's objects can have.
+**In 1.0:**
+
+- **What he looks at.** Each frame of a zone engine that isn't a cut-scene's (`HandleZoneEngineFrame`, `0x8000E784`), `ProcessVoxelObjects` (`0x80083880`–`0x80083934`) takes the nearest of the map objects that the grid lists where he is, whose header has 0x400, and within whose own radius he is, by the distance to his middle. Nothing asks whether it's there or has been used, and people and encounters don't count. The flag is on 142 of the 372 containers, 100 script objects, 38 teleporters, 3 save points, a reference point and 223 scenes, most of them the looks of those; it's imported as `catchesEye`, which a mod's objects can have.
 - **How he turns** (`Bodies.Render`, `0x800142D4`–`0x800144B0`). The way across the ground from locator 3 to it is eased to by 3° a tick, or with nothing near the way locator 3 has it is. The head is drawn upright, with the height of the way his neck has it, turned toward that by no more than 80°. With something behind him it goes 80° to the nearer side.
-- **59° is 80°.** `Facing.Turn` (`0x800A13F8`) goes all the way once the two are within the sine of the most, as a distance, and else by the most. For 80° that's to 59°, and from there to 80° it's the whole 80°. The port keeps it.
+- **59° is 80°.** `Facing.Turn` (`0x800A13F8`) goes all the way once the two are within the sine of the most, as a distance, and else by the most. For 80° that's to 59°, and from there to 80° it's the whole 80°. As it's measured from his neck, which swings by some 15° either way as he walks, something at his side has his head jump by 20° to 30° and back with each stride.
 - **Elsewhere** 1.0 keeps his head upright in cut-scenes and battles too, and has the one whose turn it is look at objects in the arena, which have none that he'd look at. There the port's follows his neck (`Models.PutHead`), which is close.
+
+**In the port's trek** (`PlayerGaze`), which the user asked to be better than the original's (Dec 29, 2026):
+
+- **What he looks at** (`Catches`): every container that still has something in it, flagged or not, as most chests aren't, and the rest of what's flagged, each only while it's there. So he's done with a chest once it's emptied, and doesn't give away a secret door that isn't found. A container has to be in sight from about his eyes, so that he doesn't look at one through a wall. It's of all the loaded chunks' objects, within their own radius, and not by the grid's cells.
+- **He settles on one** (`Choose`). It's the nearest, but what he has he keeps for 45 ticks at least, and then until another is under three quarters as far. He keeps it a little past its radius, and for 30 ticks once it's gone or out of sight, so that nothing at an edge has him look back and forth.
+- **He keeps to one shoulder.** Something behind him he looks for over the shoulder it went behind, until it's 35° past straight behind him to the other side.
+- **He looks down at it**, or up, as far as his head's reach goes (30°).
+- **No jumps.** He follows what he looks at exactly, up to 80° from the way he faces, which unlike his neck doesn't swing. Only a change of what that is, or of shoulder, is eased: how far his head is from where it's now aimed goes to none by a critically damped spring, which is about the original's 3° a tick at its fastest and slow at both ends.
 - **A mod's model [in his place](#one-in-place-of-another)** looks at the same things with the head it's found to have, by no more than that head goes.
-- On a fresh body 1.0 eases from north whichever way he faces. The port starts from the way he does.
 
 ## Expressions
 

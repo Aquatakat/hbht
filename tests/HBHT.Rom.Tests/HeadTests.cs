@@ -2,7 +2,9 @@ using System.Numerics;
 using HBHT.Core;
 using HBHT.Core.Actors;
 using HBHT.Core.Cinematics;
+using HBHT.Core.MapObjects;
 using HBHT.Core.Movement;
+using HBHT.Core.Physics;
 using HBHT.Core.Scripts;
 using HBHT.Core.Staging;
 using HBHT.Core.Trek;
@@ -256,28 +258,125 @@ public sealed class HeadTests(Na10Import fixture) : IDisposable
         Assert.Equal("ContainerObject 142, ReferencePointObject 1, SavePointObject 3, SceneObject 223, ScriptObject 100, TeleporterObject 38", string.Join(", ", kinds.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => $"{k.Key} {k.Value}")));
     }
 
-    /// <summary>Three degrees a tick, no further than 80° from his neck, and back to it once there's nothing.</summary>
+    /// <summary>His head comes round to what's beside him with a soft start and end, no further than 80°, and goes back to how his neck has it once there's nothing.</summary>
     [Fact]
-    public void AlaronsHeadTurnsAsTheOriginals()
+    public void AlaronsHeadComesRoundWithNoJump()
     {
         var look = Set.Get<DbRecord>(Ids.Alaron).Body!;
         var (gaze, body) = (new PlayerGaze(Set), new Body(new Vector3(0, 1, 0), 0.5f, 1) { Heading = Vector2.UnitY });
         gaze.Step(look, 0, 1, body, null);
-        var ahead = gaze.Turn!.Value.Turn;
-        Assert.InRange(MathF.Abs(ahead), 0, 15);
-        var ways = new List<float>();
-        for (var i = 0; i < 60; i++)
+        var ahead = gaze.Turn!.Value;
+        Assert.InRange(MathF.Abs(ahead.Turn), 0, 15);
+        var ways = new List<float> { ahead.Turn };
+        for (var i = 0; i < 90; i++)
         {
             gaze.Step(look, 0, 1, body, new Vector3(-10, 1, 0));
             ways.Add(gaze.Turn!.Value.Turn);
         }
-        Assert.Equal(3, ways[1] - ways[0], 0.2f);
-        Assert.Equal(80, ways[^1] - ahead, 1f);
-        for (var i = 0; i < 60; i++)
+        var steps = ways.Zip(ways.Skip(1), (a, b) => b - a).ToList();
+        Assert.InRange(steps[0], 0, 1);
+        Assert.InRange(steps.Max(), 2, 4);
+        Assert.InRange(ways[^1], 65, 95);
+        for (var i = 0; i < 90; i++)
             gaze.Step(look, 0, 1, body, null);
-        Assert.Equal(ahead, gaze.Turn!.Value.Turn, 0.1f);
+        Assert.Equal(ahead.Turn, gaze.Turn!.Value.Turn, 0.5f);
+        Assert.Equal(ahead.Nod, gaze.Turn!.Value.Nod, 0.5f);
         // Nobody else's head is a scene of its own.
         gaze.Step(Set.Get<DbRecord>(Shadow).Body!, 0, 1, body, null);
         Assert.Null(gaze.Turn);
+    }
+
+    /// <summary>Something that goes from one side of straight behind him to the other is looked at over the one shoulder, until it's well round to the other.</summary>
+    [Fact]
+    public void AlaronKeepsToOneShoulder()
+    {
+        var look = Set.Get<DbRecord>(Ids.Alaron).Body!;
+        var (gaze, body) = (new PlayerGaze(Set), new Body(new Vector3(0, 1, 0), 0.5f, 1) { Heading = Vector2.UnitY });
+        var place = new Vector3(0.05f, 1, -5);
+        void Turn(float degrees, int ticks)
+        {
+            var way = MathF.PI / 180 * degrees;
+            body.Heading = new Vector2(MathF.Sin(way), MathF.Cos(way));
+            for (var i = 0; i < ticks; i++)
+                gaze.Step(look, 0, 1, body, place);
+        }
+        Turn(0, 90);
+        var side = gaze.Turn!.Value.Turn;
+        Assert.InRange(MathF.Abs(side), 60, 95);
+        for (var i = 0; i < 40; i++)
+        {
+            Turn(i % 2 == 0 ? 10 : -10, 5);
+            Assert.Equal(side, gaze.Turn!.Value.Turn, 1f);
+        }
+        // Turned well away to either side, one of the two is the other shoulder's.
+        Turn(60, 90);
+        var one = gaze.Turn!.Value.Turn;
+        Turn(0, 90);
+        Turn(-60, 90);
+        Assert.True(one * gaze.Turn!.Value.Turn < 0);
+    }
+
+    /// <summary>What's at his feet he looks down at, and what's over him up at.</summary>
+    [Fact]
+    public void AlaronLooksDownAtWhatsLow()
+    {
+        var look = Set.Get<DbRecord>(Ids.Alaron).Body!;
+        float NodAt(float height)
+        {
+            var (gaze, body) = (new PlayerGaze(Set), new Body(new Vector3(0, 1, 0), 0.5f, 1) { Heading = Vector2.UnitY });
+            for (var i = 0; i < 90; i++)
+                gaze.Step(look, 0, 1, body, new Vector3(0, height, 4));
+            return gaze.Turn!.Value.Nod;
+        }
+        Assert.InRange(NodAt(0.5f) - NodAt(4), 20, 60);
+    }
+
+    /// <summary>The sack by the camp south of Gwernia castle, which 1.0 flags, and the chest on the ledge there, which it doesn't: he looks at each, and at neither once it's been emptied.</summary>
+    [Fact]
+    public void HeLooksAtAnyContainerWithSomethingInIt()
+    {
+        var chunk = Set.Get<ChunkRecord>(RecordId.Parse("aidyn:chunk/0/M08"));
+        var (sack, chest) = ((ContainerObject)chunk.Object(48)!, (ContainerObject)chunk.Object(46)!);
+        Assert.True(sack.CatchesEye);
+        Assert.False(chest.CatchesEye);
+        var world = new CollisionWorld();
+        foreach (var o in new[] { sack, chest })
+        {
+            var map = Loaded(chunk);
+            Assert.Equal(o.Position, new PlayerGaze(Set).Choose([map], world, o.Position + new Vector3(2, 0, 0)));
+            map.SetActiveInPlay(o.Index, false);
+            Assert.NotEqual(o.Position, new PlayerGaze(Set).Choose([map], world, o.Position + new Vector3(2, 0, 0)));
+        }
+    }
+
+    /// <summary>Between two things much as near he keeps to the one he has, and goes to the other once it's well nearer. One that's gone he looks after for a moment.</summary>
+    [Fact]
+    public void HeSettlesOnOneThing()
+    {
+        var chunk = Set.Get<ChunkRecord>(RecordId.Parse("aidyn:chunk/0/M08"));
+        var one = (ContainerObject)chunk.Object(48)!;
+        var other = one with { Index = 1000, Position = one.Position + new Vector3(8, 0, 0), Link = null };
+        var map = Loaded(chunk with { Objects = [one with { Link = null }, other] });
+        var (gaze, world, middle) = (new PlayerGaze(Set), new CollisionWorld(), one.Position + new Vector3(4, 0, 0));
+        Vector3? At(float along) => gaze.Choose([map], world, middle + new Vector3(along, 0, 0));
+        Assert.Equal(one.Position, At(-0.1f));
+        for (var i = 0; i < 200; i++)
+            Assert.Equal(one.Position, At(i % 2 == 0 ? 0.3f : -0.3f));
+        Assert.Equal(other.Position, At(2));
+        // Not back at once, however near.
+        Assert.Equal(other.Position, At(-3));
+        for (var i = 0; i < 60; i++)
+            At(-3);
+        Assert.Equal(one.Position, At(-3));
+        Assert.Equal(one.Position, At(200));
+        for (var i = 0; i < 60; i++)
+            At(200);
+        Assert.Null(At(200));
+    }
+
+    private LoadedMap Loaded(ChunkRecord chunk)
+    {
+        var game = GameState.NewGame(Set);
+        return LoadedMap.Activate(chunk, Worlds.Chunk(), game.Flags, game.Memory, kind => Set.Get<ContainerKindRecord>(kind), game.Party, game.Random.World);
     }
 }

@@ -491,7 +491,8 @@ public record MapObject(
     public bool Tangible { get; init; }
 
     /// <summary>
-    /// Whether Alaron turns his head to it in trek while he's within its radius, as to a chest or a door. Of several it's the nearest.
+    /// Whether Alaron turns his head to it in trek while he's within its radius, as to a door or a sign. A container with
+    /// something in it needn't say so. Of several it's the nearest.
     /// </summary>
     [JsonPropertyOrder(-1)]
     public bool CatchesEye { get; init; }

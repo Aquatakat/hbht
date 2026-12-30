@@ -77,7 +77,7 @@ public sealed class InPlacePlayTests : IDisposable
         var ahead = gaze.Turn!.Value.Turn;
         for (var i = 0; i < 60; i++)
             gaze.Step(look, 0, 1, body, new Vector3(-10, 1, 0));
-        Assert.Equal(gaze.Rig!.Head.Reach.Turn, gaze.Turn!.Value.Turn - ahead, 1f);
+        Assert.InRange(gaze.Turn!.Value.Turn - ahead, gaze.Rig!.Head.Reach.Turn - 10, gaze.Rig.Head.Reach.Turn + 10);
         Assert.InRange(gaze.Rig.Head.Reach.Turn, 20, 80);
     }
 

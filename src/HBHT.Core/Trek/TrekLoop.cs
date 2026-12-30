@@ -354,7 +354,7 @@ public sealed partial class TrekLoop : IMapObjectHost
         // objects work, so the camera is where the room's puts it as the screen comes up, and in a
         // conversation too, so one holding the camera keeps it rather than the conversation's.
         var playing = !fading;
-        var seen = Chunks.MapAt(motion.Sphere.Position) is { } about ? PlayerGaze.Target(about, motion.Sphere.Position) : null;
+        var seen = PlayerGaze.Choose(Chunks.All.Select(c => c.Map), world, motion.Sphere.Position);
         // The enhanced conversation camera takes the camera from camera objects until the conversation ends.
         var directed = Conversation?.Director is not null;
         if (Chunks.MapAt(motion.Sphere.Position) is { } centre)

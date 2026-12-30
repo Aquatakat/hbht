@@ -1,6 +1,6 @@
 # Aidyn Chronicles Reimplementation: Roadmap
 
-Sep 26, 2026 · Updated Dec 28, 2026
+Sep 26, 2026 · Updated Dec 29, 2026
 
 ## Summary
 
@@ -95,7 +95,7 @@ Agreed with the user Dec 28, 2026: what a mod can do with how people stand, look
 | Slice | What | Status |
 | --- | --- | --- |
 | **B1 Places in an animation** | A pose starts, and may stop, anywhere in its animation, and one that stops goes round between the two with an ease ([a pose](systems/wanderers.md#a-pose)). In the editor, these and when a blow lands or a sound plays are dialled in on the model ([editor](systems/editor.md#a-place-in-an-animation)) | Done Dec 28, 2026. Left: a start and a stop for `actor.animate` and a shot's cues |
-| **B2 Looking** | A cut-scene has someone look at a person or a mark, or turn, nod or tilt their head, eased, over whatever they're doing. Which part is the head is found from how the model was drawn, as hands are, and an actor's record can correct it. Each actor has how far it can turn, as a hood may not turn as far as a bare head: worked out where it can be, and to be judged by eye. Alaron's head turns toward what's near, as 1.0's does ([heads](formats/actors.md#heads), [looking](systems/scripts.md#looking-at-something)) | Done Dec 28, 2026. Left: looks on the timeline, which are in the fields alone, and talkers in trek, who can't be told to |
+| **B2 Looking** | A cut-scene has someone look at a person or a mark, or turn, nod or tilt their head, eased, over whatever they're doing. Which part is the head is found from how the model was drawn, as hands are, and an actor's record can correct it. Each actor has how far it can turn, as a hood may not turn as far as a bare head: worked out where it can be, and to be judged by eye. Alaron's head turns by itself toward what's near, smoother than 1.0's and to every container ([heads](formats/actors.md#alarons-head), [looking](systems/scripts.md#looking-at-something)) | Done Dec 28, 2026. Left: looks on the timeline, which are in the fields alone, and talkers in trek, who can't be told to |
 | **B3 A new model for one of the game's own people** | A model on an armature, with fingers if its artist likes, in place of one of the game's, for everyone who has it ([how](modding.md#a-new-model-for-one-of-the-games-people), [design](formats/actors.md#one-in-place-of-another)) | Done Dec 28, 2026, tried with a person made here in place of Brenna and the town guards, in trek, conversations, cut-scenes and battles. No artist has made one yet |
 | **B4 Grips** | A weapon says how it's gripped, a few kinds in all, and a model with fingers has a pose of them for each ([how](modding.md#fingers), [design](formats/actors.md#grips)) | Done Dec 29, 2026, tried with a person made here, in battles, a cut-scene and the editor. No artist has made one yet |
 | **B5 Eyes and faces** | A mod's own people with shape keys that their animations move, eyes that go to a look ahead of the head, expressions by name for a scene, a talk or a shot to ask for, and a blink of their own ([how](modding.md#a-face), [design](formats/actors.md#expressions)) | Done Dec 29, 2026, tried on a person that Blender exported by script. Left: a shot written out for Blender has no shape keys in it |
