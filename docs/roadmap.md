@@ -39,27 +39,27 @@ The user's request, Dec 29, 2026, for later. Claude wrote most of the text that 
 
 The user's request, Dec 30, 2026. A menu or a HUD becomes a record that a mod can patch by the element or replace whole, and the game's own move to it one screen at a time, so there's one menu system in the end ([ADR 0014](adr/0014-menus-keep-the-originals-layouts.md)). A screen's old view goes once its new one looks the same. Pixel-exact isn't the bar: the user accepts a small difference, such as a feathered corner's shading.
 
-What the design holds to, until G0 shows otherwise:
+What the design holds to, which a prototype (G0, Dec 30, 2026, on the branch `spike/menus-g0`, not for merging) bore out on a message box, the Party tab's item list with its details, and the scroll:
 
-- **A format of our own, not Godot scenes.** A `.tscn` can run code as it loads, with no script file in it, and two mods can't patch one by the field. The format names nothing of Godot's.
+- **A format of our own, not Godot scenes.** A `.tscn` can run code as it loads, with no script file in it, and two mods can't patch one by the field. The format names nothing of Godot's. Built from Godot's controls, the item list took about half the code, but text wrapped at other words and the pixels didn't match.
+- **Five layout rules:** a place (a fraction of the parent, a pivot and an offset), a size by axis (a number, a share, the content's or what's left, with a largest), a row or column with margins, a bound list that scrolls, and a clip, whose edge may be soft.
 - **Elements are keyed by name,** each with its `parent` and `order`, in one flat map rather than nested, so that two mods can patch one menu. Styles are records of their own.
 - **The core keeps the rules.** It publishes what a menu knows and the commands it takes, and a menu shows the one and asks for the other. It never writes state. The core holds which element and row is chosen, never pixels or measured text, so that no font, window size or mod's layout reaches a save or a tape.
 - **A menu's resolution is its own:** `lines`, whole pixels at the player's line count with the player's filter, or `native`, the same layout drawn at the output's. The line count stays configurable, and a 3D scene in a `lines` menu is drawn at the menu's lines, as the scroll's rollers are now, so that it matches the art around it.
 - **Fonts** are a mod's own, bitmap or TTF/OTF. **Boxes** are drawn without textures: feather by side, border, rounded corners. A 9-slice is there for art.
 - **Components.** A menu can hold another as an element, with parameters and a slot for what goes inside it.
-- **The scroll is a component, not a part built into the engine,** the user's suggestion. Any box can mask what's in it, and a mask's edge is a property like any other: fixed, eased over a transition, set by Lua, or following a named part of a 3D scene in the same menu. The scroll is two 3D scenes, and a masked slot for the tabs whose edges follow the rollers.
+- **The scroll is a component, not a part built into the engine,** the user's suggestion. Any box can mask what's in it, and a mask's edge is a property like any other: fixed, eased over a transition, set by Lua, or following a named part of a 3D scene in the same menu. The scroll is two 3D scenes, and a masked slot for the tabs whose edges follow the rollers. Following is worked out on each drawn frame, after the scenes are posed; Lua runs by the tick, so an edge it sets lags on a faster display. The parts a menu follows are named in the scene's or actor's record.
 - **Lua for menus has a sandbox of its own,** which reads the game and asks only for the menu's commands. Its state goes when the menu closes.
 - **A menu that fails to load falls back to the base one,** and there's always a way out. The import page and error messages can't be replaced.
 
 | Slice | | Size |
 | --- | --- | --- |
-| **G0** | A prototype to throw away: a message box at both resolutions, the Party tab's item list with its details, and the scroll with its mask following the rollers. The list is also built from Godot's controls, to compare | S |
 | **G1** | Drawing: fonts, boxes, borders, 9-slices and native resolution, with one painter shared by every view | M |
 | **G2** | The rules that only the menus hold move out of them, such as that a battle can't be saved in and what a turn lets a member equip, and the mouse in the pause menu goes on the tapes. Check whether a tape's wheel over a held battle menu replays to the same row | M |
-| **G3** | The format, with the conversation box as its first screen, and its preview in the editor | L |
+| **G3** | The format, with the conversation box as its first screen, and its preview in the editor. First, two mods that change different fields of one element in a map are no longer reported as a conflict | L |
 | **G4** | The trek HUD and popups. The minimap's seen pieces are saved, so they're marked whether or not a minimap is drawn | M |
 | **G5** | The simple lists: the System tab, options, saves, the title and the short pause | M |
-| **G6** | The Party tab, loot, shops, training and the post-battle windows | L |
+| **G6** | The Party tab, loot, shops, training and the post-battle windows. How a list slides and a member crossfades is the main thing G0 didn't try | L |
 | **G7** | The scroll, the World tab, the journal and books | L |
 | **G8** | The battle HUD, late because the recorded battle holds where its parts are drawn | L |
 | **G9** | Lua, and new menus that a mod opens | M |
