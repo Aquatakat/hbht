@@ -79,8 +79,7 @@ public partial class CombatGuiView : Control
         }
         var (ox, oy) = UiFrame.Origin(screen.X, screen.Y);
         var textHeight = _ui.Main.Layout.LineHeight();
-        var heights = menu.Rows.Select(r => menu.RowHeight(IconSize(r.Icon).Y, textHeight)).ToList();
-        var layout = menu.Layout(heights);
+        var layout = menu.Layout();
         _ui.Panel(_on, CombatMenu.PanelAround(FeatheredPanel.Around(Offset(layout.Panel, ox, oy))));
         var band = Offset(layout.List, ox, oy);
         var cut = Offset(layout.Clip, ox, oy);
@@ -89,7 +88,7 @@ public partial class CombatGuiView : Control
         {
             var row = menu.Rows[i];
             var top = band.Top + layout.RowTops[i] - layout.Scroll;
-            if (top + heights[i] <= cut.Top || top >= cut.Bottom)
+            if (top + menu.Heights[i] <= cut.Top || top >= cut.Bottom)
                 continue;
             var color = i == menu.Cursor ? menu.CursorColor(row.Color) : row.Color;
             if (row.Icon is { } icon)

@@ -11,17 +11,15 @@ namespace HBHT.Core.Tests;
 public sealed class CombatMenuTests
 {
     private static CombatMenu Menu(bool items, int rows) =>
-        new(items, [.. Enumerable.Range(0, rows).Select(i => new CombatMenuRow(CombatMenuChoice.Spell, $"row {i}", null, CombatMenu.SpellColor))], null);
+        new(items, [.. Enumerable.Range(0, rows).Select(i => new CombatMenuRow(CombatMenuChoice.Spell, $"row {i}", null, CombatMenu.SpellColor))],
+            [.. Enumerable.Repeat(CombatMenu.RowHeight(items, iconHeight: items ? 16 : 10, textHeight: 11), rows)], null);
 
-    /// <summary>Lays the menu out and steps it a tick, as the battle and its view do, so many times.</summary>
-    private static CombatMenuLayout Run(CombatMenu menu, IReadOnlyList<int> heights, int ticks)
+    /// <summary>Steps the menu so many ticks, as the battle does.</summary>
+    private static CombatMenuLayout Run(CombatMenu menu, int ticks)
     {
         for (var i = 0; i < ticks; i++)
-        {
-            menu.Layout(heights);
             menu.Tick();
-        }
-        return menu.Layout(heights);
+        return menu.Layout();
     }
 
     [Fact]
@@ -29,10 +27,9 @@ public sealed class CombatMenuTests
     {
         // Main-font text (11 high) after the lute's 10: the text at the row's top, each row 11 high and 3 under it.
         var menu = Menu(items: false, rows: 8);
-        var height = menu.RowHeight(iconHeight: 10, textHeight: 11);
+        var height = CombatMenu.RowHeight(items: false, iconHeight: 10, textHeight: 11);
         Assert.Equal((11, 0), (height, menu.TextTop(11)));
-        var heights = Enumerable.Repeat(height, 8).ToList();
-        var layout = menu.Layout(heights);
+        var layout = menu.Layout();
 
         // 8 × 14 = 112 is over 95, so the list is 95 high from y 73 (the capture's rows' text tops are 73, 87, …, 157) and the eighth
         // row, at 171, is below its clip.
@@ -43,8 +40,8 @@ public sealed class CombatMenuTests
 
         // The down arrow fades in from 0 as the menu opens, 20 a tick, to 255 on the thirteenth.
         Assert.Equal((0, 0), (layout.UpArrow, layout.DownArrow));
-        Assert.Equal((0, 240), (Run(menu, heights, 12).UpArrow, menu.DownArrowAlpha));
-        Assert.Equal((0, 255), (Run(menu, heights, 1).UpArrow, menu.DownArrowAlpha));
+        Assert.Equal((0, 240), (Run(menu, 12).UpArrow, menu.DownArrowAlpha));
+        Assert.Equal((0, 255), (Run(menu, 1).UpArrow, menu.DownArrowAlpha));
     }
 
     /// <summary>
@@ -55,11 +52,9 @@ public sealed class CombatMenuTests
     public void TheWheelScrollsTheListAndAPointIsTheRowUnderIt()
     {
         var menu = Menu(items: false, rows: 10);
-        var heights = Enumerable.Repeat(11, 10).ToList();
-        Run(menu, heights, 1);
-
+        // On the menu as it opens, with nothing drawn: what's in view is the menu's own to know.
         menu.ScrollBy(2);
-        var layout = Run(menu, heights, 5);
+        var layout = Run(menu, 5);
         Assert.Equal(28, layout.Scroll);
         Assert.Equal(2, menu.Cursor);
         // The list's top shows the third row, 14 a row.
@@ -67,16 +62,16 @@ public sealed class CombatMenuTests
         Assert.Equal(3, menu.RowAt(CombatMenu.ListLeft + 50, layout.List.Top + 14));
         Assert.Null(menu.RowAt(CombatMenu.ListLeft - 1, layout.List.Top));
         menu.Point(4);
-        Assert.Equal(28, Run(menu, heights, 5).Scroll);
+        Assert.Equal(28, Run(menu, 5).Scroll);
 
         // As far as the last row's foot, 10 × 14 − 3 less the 95 shown.
         menu.ScrollBy(10);
-        Assert.Equal(42, Run(menu, heights, 5).Scroll);
+        Assert.Equal(42, Run(menu, 5).Scroll);
         menu.Move(-1);
         menu.Move(-1);
         menu.Move(-1);
         menu.Move(-1);
-        Assert.Equal(0, Run(menu, heights, 10).Scroll);
+        Assert.Equal(0, Run(menu, 10).Scroll);
     }
 
     [Fact]
@@ -84,12 +79,11 @@ public sealed class CombatMenuTests
     {
         // The flask's 16 square: text 3 down (half the icon less half the text), rows 16 high and 3 under each.
         var menu = Menu(items: true, rows: 5);
-        var height = menu.RowHeight(iconHeight: 16, textHeight: 11);
+        var height = CombatMenu.RowHeight(items: true, iconHeight: 16, textHeight: 11);
         Assert.Equal((16, 3), (height, menu.TextTop(11)));
-        var heights = Enumerable.Repeat(height, 5).ToList();
 
         // 5 × 19 = 95, the list's most, with the last row's gap: no arrow, and the rows' text at 76, 95, 114, 133 and 152.
-        var layout = Run(menu, heights, 20);
+        var layout = Run(menu, 20);
         Assert.Equal(new ScreenRect(99, 73, 219, 168), layout.List);
         Assert.Equal([0, 19, 38, 57, 76], layout.RowTops);
         Assert.Equal((0, 0), (layout.UpArrow, layout.DownArrow));
@@ -99,8 +93,8 @@ public sealed class CombatMenuTests
     public void TheTextFollowsTheIconsAndTheArrowsSitOffTheListsCorners()
     {
         // The text 5 past the icons' width, 10 for spells and 16 for potions, from the list's left at 99.
-        Assert.Equal(114, Menu(items: false, rows: 3).Layout([11, 11, 11]).TextX);
-        var layout = Menu(items: true, rows: 8).Layout(Enumerable.Repeat(16, 8).ToList());
+        Assert.Equal(114, Menu(items: false, rows: 3).Layout().TextX);
+        var layout = Menu(items: true, rows: 8).Layout();
         Assert.Equal(120, layout.TextX);
 
         // The arrows 8 left of the list, the up arrow's foot 2 above its top and the down arrow 2 below its foot.
@@ -124,7 +118,7 @@ public sealed class CombatMenuTests
     public void AShortListCountsItsLastGap()
     {
         // Three of C-down's rows: 42 high with the gap under the third, centred on 120.
-        var layout = Menu(items: false, rows: 3).Layout([11, 11, 11]);
+        var layout = Menu(items: false, rows: 3).Layout();
         Assert.Equal(new ScreenRect(99, 99, 219, 141), layout.List);
     }
 
@@ -132,13 +126,12 @@ public sealed class CombatMenuTests
     public void TheLastRowScrollsToTheListsFootWithItsGapBelow()
     {
         var menu = Menu(items: false, rows: 8);
-        var heights = Enumerable.Repeat(11, 8).ToList();
-        Run(menu, heights, 13);
+        Run(menu, 13);
         menu.Move(-1);
         // The eighth row's foot, 98 + 11, at the list's 95: the goal 14, reached 10 a tick. Its gap stays below the clip, and the down
         // arrow, which looks at the row's foot, fades out.
-        Assert.Equal((240, 35), (Run(menu, heights, 13).UpArrow, menu.DownArrowAlpha));
-        var layout = Run(menu, heights, 2);
+        Assert.Equal((240, 35), (Run(menu, 13).UpArrow, menu.DownArrowAlpha));
+        var layout = Run(menu, 2);
         Assert.Equal(14, layout.Scroll);
         Assert.Equal((255, 0), (layout.UpArrow, layout.DownArrow));
     }

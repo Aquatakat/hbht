@@ -86,20 +86,45 @@ public sealed class CombatMenu
     /// <summary>The pulse's length, up and back (<c>WidgetPulseMenu.Step</c>), and how fast the list scrolls to the cursor.</summary>
     public const int PulseSteps = 20, ScrollSpeed = 10;
 
-    public CombatMenu(bool items, IReadOnlyList<CombatMenuRow> rows, string? empty, int cursor = -1)
+    /// <param name="heights">
+    /// Each row's height (<see cref="RowHeight"/>), so the rows are laid out as the menu opens, whether or not anything draws it: which
+    /// rows are in view decides what the wheel puts the cursor on (<see cref="ScrollBy"/>).
+    /// </param>
+    /// <param name="cursor">The row it opens on, the list scrolled to it at once.</param>
+    public CombatMenu(bool items, IReadOnlyList<CombatMenuRow> rows, IReadOnlyList<int> heights, string? empty, int cursor = -1)
     {
+        if (heights.Count != rows.Count)
+            throw new ArgumentException($"{rows.Count} rows have {heights.Count} heights.", nameof(heights));
         Items = items;
         Rows = rows;
+        Heights = heights;
         Empty = rows.Count == 0 ? empty ?? "" : null;
         if (cursor >= 0 && rows.Count > 0)
             Cursor = Math.Min(cursor, rows.Count - 1);
-        _jump = true;
+        // WidgetPulseMenu.Step (0x80027C98), ChoicePopup.Layout (0x80046488): the rows under one another with the gap under each, in a
+        // list as tall as they are up to its most, centred on the screen.
+        var tops = new int[rows.Count];
+        var content = 0;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            tops[i] = content;
+            content += heights[i] + Gap;
+        }
+        _tops = tops;
+        _shown = Math.Min(content, MostHeight);
+        _listTop = CentreY - _shown / 2;
+        _lastFoot = rows.Count > 0 ? tops[^1] + heights[^1] : 0;
+        Follow();
+        Scroll = _scrollGoal;
     }
 
     /// <summary>Whether it's C-up's potions and item spells, rather than C-down's spells and skills.</summary>
     public bool Items { get; }
 
     public IReadOnlyList<CombatMenuRow> Rows { get; }
+
+    /// <summary>How tall each row is, its icon's or its text's height.</summary>
+    public IReadOnlyList<int> Heights { get; }
 
     /// <summary>The message shown in its place when there's nothing to list (<c>CombatMenu.MakeEmptyMessage</c>), or null.</summary>
     public string? Empty { get; }
@@ -120,9 +145,6 @@ public sealed class CombatMenu
 
     private int _scrollGoal;
 
-    // The remembered row is put on the cursor with the scroll at its goal at once.
-    private bool _jump;
-
     /// <summary>
     /// The arrows' alphas (<c>ScrollArrows.Step</c>, <c>0x800B1908</c>): the up arrow's fading in while the first row is above the
     /// list's top, the down arrow's while the last row's foot (its gap left out) is below its bottom, <see cref="ArrowFade"/> a tick,
@@ -135,11 +157,14 @@ public sealed class CombatMenu
     /// <summary>How much the arrows' alphas change a tick (<c>ScrollArrows.Create</c>, <c>0x800B1640</c>).</summary>
     public const int ArrowFade = 20;
 
-    // The last layout's list height and its last row's foot, for the arrows' step.
-    private int _shown, _lastFoot;
+    // The rows' tops in the list, the list's top on the screen and its height, and its last row's foot.
+    private readonly IReadOnlyList<int> _tops;
+    private readonly int _listTop, _shown, _lastFoot;
 
     /// <summary>The icon width the rows' text starts after.</summary>
-    public int IconWidth => Items ? ItemIconWidth : SpellIconWidth;
+    public int IconWidth => IconWidthOf(Items);
+
+    private static int IconWidthOf(bool items) => items ? ItemIconWidth : SpellIconWidth;
 
     /// <summary>Moves the cursor a row up (−1) or down (+1), round from the end to the start (<c>FUN_80027BE0</c>, <c>FUN_80027C10</c>).</summary>
     public void Move(int by)
@@ -147,15 +172,8 @@ public sealed class CombatMenu
         if (Rows.Count == 0 || by == 0)
             return;
         Cursor = ((Cursor + Math.Sign(by)) % Rows.Count + Rows.Count) % Rows.Count;
-        _held = false;
+        Follow();
     }
-
-    /// <summary>Whether the wheel or the pointer has put the list's view (docs/systems/ui.md#input), which then stays where it was put until the stick moves the cursor.</summary>
-    private bool _held;
-
-    // The last layout's rows' tops and heights, and its list's top, which a point is found among.
-    private IReadOnlyList<int> _tops = [], _heights = [];
-    private int _listTop;
 
     /// <summary>
     /// Puts the cursor on a row, as the pointer over it does, holding the list where it is: following a row half in view would
@@ -166,7 +184,6 @@ public sealed class CombatMenu
         if (row < 0 || row >= Rows.Count)
             return;
         Cursor = row;
-        _held = true;
     }
 
     /// <summary>
@@ -181,14 +198,13 @@ public sealed class CombatMenu
         var first = _tops.Count(t => t < _scrollGoal);
         var to = Math.Clamp(first + rows, 0, _tops.Count - 1);
         _scrollGoal = Math.Clamp(_tops[to], 0, Math.Max(0, _lastFoot - _shown));
-        _held = true;
         // Letting the button go chooses the cursor's row, so it stays among the rows in view.
         var firstShown = Enumerable.Range(0, _tops.Count).Where(i => _tops[i] >= _scrollGoal).DefaultIfEmpty(_tops.Count - 1).First();
-        var lastShown = Enumerable.Range(0, _tops.Count).Last(i => i == firstShown || _tops[i] + _heights[i] <= _scrollGoal + _shown);
+        var lastShown = Enumerable.Range(0, _tops.Count).Last(i => i == firstShown || _tops[i] + Heights[i] <= _scrollGoal + _shown);
         Cursor = Math.Clamp(Cursor, firstShown, lastShown);
     }
 
-    /// <summary>The row under a point in the frame, as the last layout placed the rows and the list is scrolled, or null.</summary>
+    /// <summary>The row under a point in the frame, as the list is scrolled, or null.</summary>
     public int? RowAt(float x, float y)
     {
         if (x < ListLeft || x >= PanelRight || y < _listTop || y >= _listTop + _shown)
@@ -196,7 +212,7 @@ public sealed class CombatMenu
         for (var i = 0; i < _tops.Count; i++)
         {
             var top = _listTop + _tops[i] - Scroll;
-            if (y >= top && y < top + _heights[i] + Gap)
+            if (y >= top && y < top + Heights[i] + Gap)
                 return i;
         }
         return null;
@@ -208,13 +224,24 @@ public sealed class CombatMenu
         Pulse += _pulseWay;
         if (Pulse >= PulseSteps - 1 || Pulse <= 0)
             _pulseWay = -_pulseWay;
-        // The arrows judge the rows as they were laid out this tick, before the scroll moves.
+        // The arrows judge the rows as they stand this tick, before the scroll moves.
         UpArrowAlpha = Scroll > 0 ? WidgetFade.In(UpArrowAlpha, ArrowFade) : WidgetFade.Out(UpArrowAlpha, ArrowFade);
         DownArrowAlpha = _lastFoot - Scroll > _shown ? WidgetFade.In(DownArrowAlpha, ArrowFade) : WidgetFade.Out(DownArrowAlpha, ArrowFade);
         if (Scroll < _scrollGoal)
             Scroll = Math.Min(_scrollGoal, Scroll + ScrollSpeed);
         else if (Scroll > _scrollGoal)
             Scroll = Math.Max(_scrollGoal, Scroll - ScrollSpeed);
+    }
+
+    /// <summary>The scroll's goal, moved as little as shows the cursor's row.</summary>
+    private void Follow()
+    {
+        if (Rows.Count == 0)
+            return;
+        if (_tops[Cursor] < _scrollGoal)
+            _scrollGoal = _tops[Cursor];
+        else if (_tops[Cursor] + Heights[Cursor] > _scrollGoal + _shown)
+            _scrollGoal = _tops[Cursor] + Heights[Cursor] - _shown;
     }
 
     /// <summary>The cursor's row's colour this tick: from grey toward its own (<c>Color.Mix</c>, <c>0x80027F1C</c>).</summary>
@@ -226,51 +253,19 @@ public sealed class CombatMenu
         byte Mix(byte from, byte to) => (byte)(from + (int)((to - from) * t));
     }
 
-    /// <summary>
-    /// Where it draws in the original's 320 × 240 frame, its rows as tall as <paramref name="heights"/> says, each its icon's or its
-    /// text's, with <see cref="Gap"/> under each (<c>WidgetPulseMenu.Step</c>, <c>0x80027C98</c>; <c>ChoicePopup.Layout</c>,
-    /// <c>0x80046488</c>): the list as tall as its rows and gaps up to <see cref="MostHeight"/>, centred on the screen, its scroll kept
-    /// so the cursor's row shows.
-    /// </summary>
-    public CombatMenuLayout Layout(IReadOnlyList<int> heights)
-    {
-        var tops = new int[Rows.Count];
-        var content = 0;
-        for (var i = 0; i < Rows.Count; i++)
-        {
-            tops[i] = content;
-            content += (i < heights.Count ? heights[i] : 0) + Gap;
-        }
-        var height = Math.Min(content, MostHeight);
-        var top = CentreY - height / 2;
-        if (Rows.Count > 0 && !_held)
-        {
-            var cursorTop = tops[Cursor];
-            var cursorBottom = cursorTop + heights[Cursor];
-            if (cursorTop < _scrollGoal)
-                _scrollGoal = cursorTop;
-            else if (cursorBottom > _scrollGoal + height)
-                _scrollGoal = cursorBottom - height;
-        }
-        if (_jump)
-        {
-            Scroll = _scrollGoal;
-            _jump = false;
-        }
-        _shown = height;
-        _lastFoot = Rows.Count > 0 ? tops[^1] + heights[^1] : 0;
-        (_tops, _heights, _listTop) = (tops, [.. heights], top);
-        return new CombatMenuLayout(new ScreenRect(ListLeft, top, ListLeft + Width, top + height), tops, Scroll,
+    /// <summary>Where it draws in the original's 320 × 240 frame as it stands. Asking changes nothing.</summary>
+    public CombatMenuLayout Layout() =>
+        new(new ScreenRect(ListLeft, _listTop, ListLeft + Width, _listTop + _shown), _tops, Scroll,
             UpArrow: UpArrowAlpha, DownArrow: DownArrowAlpha, TextX: ListLeft + IconWidth + 5,
-            Panel: new ScreenRect(PanelLeft, top, PanelRight + 1, top + height),
-            Clip: new ScreenRect(ListLeft, top, PanelRight + 2, top + height + 1));
-    }
+            Panel: new ScreenRect(PanelLeft, _listTop, PanelRight + 1, _listTop + _shown),
+            Clip: new ScreenRect(ListLeft, _listTop, PanelRight + 2, _listTop + _shown + 1));
 
     /// <summary>
     /// A row's height (<c>CombatMenu.MakeEntry</c>): its icon's, or its text's below the text's start, half the menu's icon width less
     /// half the text's height.
     /// </summary>
-    public int RowHeight(int iconHeight, int textHeight) => Math.Max(iconHeight, IconWidth / 2 - textHeight / 2 + textHeight);
+    public static int RowHeight(bool items, int iconHeight, int textHeight) =>
+        Math.Max(iconHeight, IconWidthOf(items) / 2 - textHeight / 2 + textHeight);
 
     /// <summary>Where a row's text starts below its top (<c>CombatMenu.MakeEntry</c>).</summary>
     public int TextTop(int textHeight) => IconWidth / 2 - textHeight / 2;

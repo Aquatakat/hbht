@@ -163,9 +163,10 @@ public sealed partial class Battle
         var cursors = items ? _itemCursors : _spellCursors;
         var remembered = slot >= 0 ? cursors[slot] : -1;
         var text = _rules.Text;
-        Menu = items
-            ? new CombatMenu(true, ItemRows(c), text.NoItems, remembered)
-            : new CombatMenu(false, SpellRows(c), text.NoSpells, remembered);
+        var rows = items ? ItemRows(c) : SpellRows(c);
+        var textHeight = TextLayout.Main(Game.Plugins).LineHeight();
+        Menu = new CombatMenu(items, rows, [.. rows.Select(r => CombatMenu.RowHeight(items, r.Icon is { } icon ? Game.Plugins.ImageSize(icon).Height : 0, textHeight))],
+            items ? text.NoItems : text.NoSpells, remembered);
         State = items ? CombatState.MenuItems : CombatState.MenuSpells;
         return true;
     }
