@@ -112,14 +112,16 @@ public partial class MapSetView
                 _container.GrabFocus();
                 FinishNudging();
                 (_pressedAt, _isPressed) = (press.Position, true);
-                if (_placing is null && (HandleAt(press.Position) ?? (IsOnPicked(press.Position) ? By.Ground : null)) is { } by)
+                if (_placing is null && HandleAt(press.Position) is null && DotAt(press.Position) is var (ring, dot))
+                    _stretch = new Stretch(ring, press.Position, dot.Y, Across(ring, dot.Y, press.Position)?.Length() ?? ring.Reach.Far);
+                else if (_placing is null && (HandleAt(press.Position) ?? (IsOnPicked(press.Position) ? By.Ground : null)) is { } by)
                 {
                     if (WhyStill() is { } why)
                         _whyStill = why;
                     else
                         _hold = Begin(by, press.Position);
                 }
-                if (press.DoubleClick && _hold is null && Cast(press.Position) is { } hit)
+                if (press.DoubleClick && _hold is null && _stretch is null && Cast(press.Position) is { } hit)
                 {
                     _orbit.Distance = _camera.GlobalPosition.DistanceTo(hit.Point);
                     _orbit.Target = hit.Point;
@@ -131,7 +133,7 @@ public partial class MapSetView
                 _container.GrabFocus();
                 _pressedAt = press.Position;
                 break;
-            case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Right } release when release.Position.DistanceTo(_pressedAt) < Slack && _hold is null:
+            case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Right } release when release.Position.DistanceTo(_pressedAt) < Slack && _hold is null && _stretch is null:
                 ShowMenu(release.Position);
                 return;
             case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } release:
@@ -142,6 +144,11 @@ public partial class MapSetView
                 if (_hold is { } hold)
                 {
                     Drag(hold, motion.Position);
+                    return;
+                }
+                if (_stretch is { } stretch)
+                {
+                    Drag(stretch, motion.Position);
                     return;
                 }
                 if ((motion.ButtonMask & MouseButtonMask.Left) != 0)
@@ -163,8 +170,15 @@ public partial class MapSetView
 
     private void Release(InputEventMouseButton release)
     {
-        var (wasPressed, wasTurning, hold) = (_isPressed, _isTurning, _hold);
-        (_isPressed, _isTurning, _whyStill, _hold) = (false, false, null, null);
+        var (wasPressed, wasTurning, hold, stretch) = (_isPressed, _isTurning, _hold, _stretch);
+        (_isPressed, _isTurning, _whyStill, _hold, _stretch) = (false, false, null, null, null);
+        if (stretch is not null)
+        {
+            // A click on its dot is no click on what's behind it.
+            if (stretch.IsMoving)
+                Commit(stretch);
+            return;
+        }
         if (hold is { IsMoving: true })
         {
             Commit(hold);
@@ -258,7 +272,7 @@ public partial class MapSetView
     /// <summary>Does what a key is for here. Returns whether it's for anything.</summary>
     private bool TakeKey(InputEventKey key)
     {
-        if (_hold is { IsMoving: true })
+        if (_hold is { IsMoving: true } || _stretch is { IsMoving: true })
         {
             // Nothing else while something's held, such as undoing the step before.
             if (key.Keycode == Key.Escape)
@@ -458,6 +472,12 @@ public partial class MapSetView
     /// <summary>Puts what's being moved back where its record has it.</summary>
     private void LetGo()
     {
+        if (_stretch is not null)
+        {
+            (_stretch, _isPressed) = (null, false);
+            Outline();
+            SetStatus(hover: "");
+        }
         var ids = _live.Keys.ToList();
         // The button is still down, and letting go of it is no click.
         _isPressed &= _hold is null;
@@ -476,6 +496,8 @@ public partial class MapSetView
     /// <summary>Goes on with what's being moved after an edit that came meanwhile, as from a file changed outside: it's where it's held, whatever its record says now. One that's gone is let go of.</summary>
     private void KeepHold()
     {
+        if (_stretch is { } stretch && !_objects.ContainsKey(stretch.Ring.Reach.Of))
+            LetGo();
         if ((_hold is { IsMoving: true } ? _hold : _nudged) is not { } hold)
             return;
         if (!hold.All.All(_objects.ContainsKey))
@@ -583,6 +605,7 @@ public partial class MapSetView
             if (isLast)
                 DrawHandles(marked, BoxOf(meshes), lines);
         }
+        DrawDots(lines);
         _overlay.AddChild(lines.Make());
     }
 

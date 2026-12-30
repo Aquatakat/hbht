@@ -194,12 +194,28 @@ public partial class MapSetView
             Went?.Invoke(start.Chunk);
     }
 
+    /// <summary>Has a new game start on the ground seen at a point.</summary>
+    private void StartAt(Vector2 point)
+    {
+        if (NeedsMod() || SpotAt(point) is not { } spot)
+            return;
+        // A new game sets the player down from on high.
+        if (Ground.HeightsAt(spot.At).DefaultIfEmpty(spot.At.Y).Max() - spot.At.Y is > 0.5f and var over)
+        {
+            Said?.Invoke(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"A new game can't start there: it puts the player on the highest floor, and there's one {over:0.#} above."));
+            return;
+        }
+        Try(() => Said?.Invoke($"{MapEdits.StartAt(Session!, spot.In).What}: done. The opening plays first, where it always has."));
+    }
+
+    private void PutStartBack() => Try(() => Said?.Invoke($"{MapEdits.PutStartBack(Session!).What}: done."));
+
     private void LookAtWanted()
     {
         if (_lookAt is not var (chunk, at) || !_chunkOfId.ContainsKey(chunk))
             return;
         _lookAt = null;
-        at.Y = Ground.FloorUnder(at) ?? at.Y;
+        at.Y = Ground.HeightsAt(at).Select(h => (float?)h).Max() ?? at.Y;
         _orbit.Pitch = -0.55f;
         _orbit.Frame(_camera, at.ToGodot(), 9);
     }
@@ -209,8 +225,9 @@ public partial class MapSetView
     {
         if (_catalog is not { } catalog || MapPlaces.Start(catalog.Plugins) is not { } start || start.Set.Id != _set?.Id || !_chunkOfId.ContainsKey(start.Chunk))
             return;
+        // The highest floor, as the game sets the player down from on high.
         var at = start.At;
-        at.Y = Ground.FloorUnder(at) ?? at.Y;
+        at.Y = Ground.HeightsAt(at).Select(h => (float?)h).Max() ?? at.Y;
         _markerNode.AddChild(Points([at.ToGodot()], new Color(0.45f, 0.8f, 1), MarkerPixels + 3, 0.995f));
         _markerNode.AddChild(new Label3D
         {

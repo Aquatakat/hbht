@@ -2,10 +2,13 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using HBHT.Core;
 using HBHT.Core.Chunks;
+using HBHT.Core.Headless;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Movement;
 using HBHT.Core.Physics;
+using HBHT.Core.Rng;
 using HBHT.Core.Trek;
+using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
@@ -340,6 +343,99 @@ public sealed class MapEditsTests(Na10Import fixture)
         IsFine(s);
         MapEdits.PutBack(s, all);
         Assert.Null(s.ChangeTo(chunk.Id));
+    }
+
+    // ---- How far things reach ----------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// One of the game's chests that's made to reach further is opened from there: the cells that listed it, about how far it reached, would have the game not look for it. Reaching less far it keeps them,
+    /// and put back it has all it had.
+    /// </summary>
+    [Fact]
+    public void AChestThatReachesFurtherIsOpenedFromThere()
+    {
+        var s = New();
+        const float Far = 30;
+        // One with somewhere within its new reach whose cell doesn't list it, and nothing else to use from there.
+        var (chunk, chest, from) = s.Plugins.ChunksIn(Overworld).SelectMany(c => c.Objects.OfType<ContainerObject>().Where(o => o is { Cells: not null, Tangible: false, Visible: null, LockLevel: 0 }).SelectMany(o =>
+            new[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitZ, -Vector3.UnitZ }.Select(w => (c, o, At: o.Position + w * (Far - 5))))).First(p => p.c.Grid is not null && !p.c.ListedAt(p.At).Contains(p.o.Index)
+                && p.At is { X: > 0 and < 100, Z: > 0 and < 100 } && Used(s.Plugins, p.c.Id, p.At) is null);
+        var id = chunk.ObjectId(chest);
+        var reach = MapEdits.ReachOf(id, chest)!;
+        Assert.Equal((MapReachKind.Near, "reach", chest.Reach), (reach.Kind, reach.Field, reach.Far));
+        MapEdits.SetReach(s, reach.To(1));
+        Assert.Equal((1, chest.Cells!.Count), (((ContainerObject)ChunkRecord.Find(s.Plugins, id)!).Reach, ChunkRecord.Find(s.Plugins, id)!.Cells!.Count));
+        MapEdits.SetReach(s, reach.To(Far));
+        Assert.Null(ChunkRecord.Find(s.Plugins, id)!.Cells);
+        Assert.Equal(id, Used(s.Plugins, chunk.Id, from));
+        IsFine(s);
+        Assert.True(MapEdits.IsMoved(s, id));
+        Assert.False(MapEdits.IsElsewhere(s, id));
+        MapEdits.PutBack(s, MapEdits.With(s.Plugins, id));
+        Assert.Null(s.ChangeTo(chunk.Id));
+
+        // What A would use, of a chunk's things, from a place in it.
+        static RecordId? Used(PluginSet plugins, RecordId chunk, Vector3 at)
+        {
+            var game = GameState.NewGame(plugins);
+            var map = LoadedMap.Activate(plugins.Get<ChunkRecord>(chunk), Worlds.Chunk(), game.Flags, game.Memory, plugins.Get<ContainerKindRecord>, game.Party, new Lcg());
+            return new MapObjectUse(game, MenuText.From(plugins), new RecordingMapObjectHost()).Reach(map, at, Vector2.UnitX, PlayerMotion.Radius) is { } o ? map.Record.ObjectId(o) : null;
+        }
+    }
+
+    /// <summary>How far someone goes from a node is its scatter and how near they come to where they're bound, of which only the first is changed; a hunter's is its radius.</summary>
+    [Fact]
+    public void AnEncounterHuntsAndWandersAsFarAsItsGiven()
+    {
+        var s = New();
+        var (chunk, party) = s.Plugins.ChunksIn(Overworld).SelectMany(c => c.Objects.OfType<EncounterObject>().Select(o => (c, o))).First(p => p.o.Hunts && MapEdits.With(s.Plugins, p.c.ObjectId(p.o)).Count > 1);
+        var (id, home) = (chunk.ObjectId(party), party.Home!.Value);
+        var node = (WanderNodeObject)chunk.Object(home)!;
+        var (hunts, wanders) = (MapEdits.ReachOf(id, party)!, MapEdits.ReachOf(home, node)!);
+        Assert.Equal((party.Radius, node.Scatter + node.WanderRadius), (hunts.Far, wanders.Far));
+        MapEdits.SetReach(s, hunts.To(12.34f));
+        MapEdits.SetReach(s, wanders.To(8.04f));
+        var now = s.Plugins.Get<ChunkRecord>(chunk.Id);
+        Assert.Equal(12.3f, now.Object(id)!.Radius);
+        Assert.Equal((8 - node.WanderRadius, node.WanderRadius), (((WanderNodeObject)now.Object(home)!).Scatter, ((WanderNodeObject)now.Object(home)!).WanderRadius), (a, b) => MathF.Abs(a.Item1 - b.Item1) < 0.011f && a.Item2 == b.Item2);
+        // No nearer than they'd come to it anyway.
+        Assert.Equal(node.WanderRadius, wanders.To(0.2f).Far);
+        IsFine(s);
+        Assert.True(MapEdits.IsMoved(s, id));
+        MapEdits.PutBack(s, MapEdits.With(s.Plugins, id));
+        Assert.Null(s.ChangeTo(chunk.Id));
+    }
+
+    /// <summary>What has no reach to change: scenery, whose radius is how far off it's drawn, someone who doesn't hunt, a node that's only turned to, and what only a trigger triangle sets off.</summary>
+    [Fact]
+    public void WhatDoesntReachHasNone()
+    {
+        var all = fixture.Data.Set.All<ChunkRecord>(RecordTypes.Chunk).SelectMany(c => c.Objects.Select(o => (Id: c.ObjectId(o), Object: o))).ToList();
+        Assert.Contains(all, p => p.Object is CameraObject { Unlisted: true });
+        Assert.All(all, p => Assert.Equal(p.Object is SceneObject or ReferencePointObject or PartyObject { Hunts: false } or { Unlisted: true } || p.Object is WanderNodeObject n && (n.Flags & WanderFlags.Move) == 0, MapEdits.ReachOf(p.Id, p.Object) is null));
+    }
+
+    // ---- Where a new game starts -------------------------------------------------------------------------------------------
+
+    /// <summary>A new game that's to start somewhere else plays its opening and leaves the player there.</summary>
+    [Fact]
+    public void ANewGameStartsWhereItsPut()
+    {
+        var s = New();
+        Assert.False(MapEdits.StartIsMoved(s));
+        var ground = new MapGround(s.Plugins, Set(s));
+        var at = Set(s).Origin(s.Plugins.Get<ChunkRecord>(K08)) + new Vector3(72, 0, 40);
+        ground.AddAbout(at);
+        MapEdits.StartAt(s, new MapSpot(K08, new Vector3(72, 0, 40)));
+        Assert.True(MapEdits.StartIsMoved(s));
+        IsFine(s);
+        var host = HeadlessHost.NewGame(s.Plugins);
+        Assert.Equal(HostRun.Done, host.RunUntilControl(60 * 60 * 10));
+        var stands = host.Session.Trek.Player.Sphere.Position;
+        Assert.True(Vector2.Distance(new(stands.X, stands.Z), new(at.X, at.Z)) < 1, $"He stands at {stands}, and was to at {at}.");
+        Assert.Equal(ground.HeightsAt(at).Max(), stands.Y - PlayerMotion.Radius, 0.3f);
+        MapEdits.PutStartBack(s);
+        Assert.Empty(s.Changes);
     }
 
     /// <summary>What's only turned or lifted is where it was to the last digit, and found by the cells it was.</summary>

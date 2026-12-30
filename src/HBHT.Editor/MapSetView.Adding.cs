@@ -26,7 +26,7 @@ public partial class MapSetView
     {
         Person, Enemy, Scenery, Door, OtherFirst = 10, ContainerFirst = 40,
         // What's done to what's there, from here on.
-        Another = 100, Copy, Cut, Paste, TakeOut, Take, PutBack, SetDown, Frame, Pick, Play, GoOn,
+        Another = 100, Copy, Cut, Paste, TakeOut, Take, PutBack, SetDown, Frame, Pick, Play, GoOn, Start, StartBack,
     }
 
     private void MakeAdding(Container bar)

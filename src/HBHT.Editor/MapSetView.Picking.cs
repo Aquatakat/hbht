@@ -211,26 +211,21 @@ public partial class MapSetView
         foreach (var child in _selection.GetChildren())
             child.QueueFree();
         _overlayIsOld = true;
+        _rings.Clear();
         if (_selected is not { } marked || _catalog is not { } catalog)
             return;
         var (o, at, lines) = (marked.Object, PlaceOf(marked), new Lines());
         if (o is PartyObject party)
         {
-            if (party.Hunts)
-                Ring(at, party.Radius, Leash);
+            Ring(marked, isTheirs: true);
+            // A node that others go by too is changed by picking it, as it's changed for them all.
+            var theirs = MapEdits.With(catalog.Plugins, marked.Id);
             foreach (var node in NodesFrom(marked, party))
-                Ring(PlaceOf(node), ((WanderNodeObject)node.Object).Scatter + ((WanderNodeObject)node.Object).WanderRadius, Range);
+                Ring(node, theirs.Contains(node.Id));
         }
-        else if (o is WanderNodeObject wanders)
+        else
         {
-            Ring(at, wanders.Scatter + wanders.WanderRadius, Range);
-        }
-        else if (o.Radius > 0 && o is not (SceneObject or ContainerObject))
-        {
-            var colour = new Color(MapObjects.KindOf(o).Colour, 0.6f);
-            lines.Circle(at, o.Radius, Vector3.Right, Vector3.Back, colour);
-            lines.Circle(at, o.Radius, Vector3.Right, Vector3.Up, colour);
-            lines.Circle(at, o.Radius, Vector3.Up, Vector3.Back, colour);
+            Ring(marked, isTheirs: true);
         }
         // What it names in its chunk, and for a door, where it leads.
         var linked = Links(MapObjects.Json(catalog.Plugins, marked.Id)).Where(id => id.Type == RecordTypes.MapObject && id != marked.Id).Distinct().Select(_objects.GetValueOrDefault).OfType<Marked>().ToList();
@@ -240,22 +235,29 @@ public partial class MapSetView
             _selection.AddChild(Points([.. linked.Select(PlaceOf)], Colors.White, 8, 0.97f));
         _selection.AddChild(lines.Make());
 
-        // A broken circle on the ground, up and down it as that goes.
-        void Ring(Vector3 about, float radius, Color colour)
+        // How far it reaches: across the ground a broken circle on it, up and down as that goes, and otherwise a ball.
+        void Ring(Marked of, bool isTheirs)
         {
-            if (radius <= 0)
+            if (MapEdits.ReachOf(of.Id, of.Object) is not { } reach)
                 return;
-            const int Parts = 72;
-            var places = new Vector3[Parts + 1];
-            var middle = about.ToNumerics();
-            middle.Y = Ground.FloorUnder(middle) ?? middle.Y;
-            for (var i = 0; i <= Parts; i++)
+            if (_stretch is { IsMoving: true } held && held.Ring.Reach.Of == of.Id)
+                reach = held.Now;
+            var ring = new ReachRing(reach, PlaceOf(of), reach.Kind switch { MapReachKind.Hunts => Leash, MapReachKind.Wanders => Range, _ => new Color(MapObjects.KindOf(of.Object).Colour, 0.6f) });
+            if (isTheirs)
+                _rings.Add(ring);
+            if (reach.Far <= 0)
+                return;
+            if (reach.Kind == MapReachKind.Near)
             {
-                var (x, z) = (middle.X + radius * MathF.Sin(MathF.Tau * i / Parts), middle.Z + radius * MathF.Cos(MathF.Tau * i / Parts));
-                places[i] = new Vector3(x, Ground.Follow(middle, x, z).Height + 0.06f, z);
+                lines.Circle(ring.About, reach.Far, Vector3.Right, Vector3.Back, ring.Colour);
+                lines.Circle(ring.About, reach.Far, Vector3.Right, Vector3.Up, ring.Colour);
+                lines.Circle(ring.About, reach.Far, Vector3.Up, Vector3.Back, ring.Colour);
+                return;
             }
+            const int Parts = 72;
+            var places = Enumerable.Range(0, Parts + 1).Select(i => On(ring, new Vector3(MathF.Sin(MathF.Tau * i / Parts), 0, MathF.Cos(MathF.Tau * i / Parts)))).ToArray();
             for (var i = 0; i < Parts; i += 2)
-                lines.Line(places[i], places[i + 1], colour);
+                lines.Line(places[i], places[i + 1], ring.Colour);
         }
     }
 

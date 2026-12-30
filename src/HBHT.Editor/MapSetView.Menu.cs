@@ -66,6 +66,12 @@ public partial class MapSetView
         }
         menu.AddSeparator();
         menu.AddItem("Play here\tP", (int)Item.Play);
+        if (hasMod)
+        {
+            menu.AddItem("Have a new game start here", (int)Item.Start);
+            if (MapEdits.StartIsMoved(Session!))
+                menu.AddItem("Put back where a new game starts", (int)Item.StartBack);
+        }
         menu.IdPressed += Chosen;
         Show(menu);
 
@@ -111,6 +117,12 @@ public partial class MapSetView
                 break;
             case Item.Play:
                 PlayAt(point);
+                break;
+            case Item.Start:
+                StartAt(point);
+                break;
+            case Item.StartBack:
+                PutStartBack();
                 break;
             case Item.TakeOut:
                 TakeOut();

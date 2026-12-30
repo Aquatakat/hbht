@@ -22,7 +22,7 @@ public partial class MapSetView
     private readonly Label _state = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly Label _found = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly Button _take = new() { Text = "Move it (M)" };
-    private readonly Button _putBack = new() { Text = "Put back", TooltipText = "Where it is without the mod, and facing as it does there" };
+    private readonly Button _putBack = new() { Text = "Put back", TooltipText = "Where it is without the mod, facing and reaching as it does there" };
     private readonly Button _setDown = new() { Text = "Set down (F)", TooltipText = "On the ground under it" };
     private readonly Button _gateLook = new() { Text = "Have its look come and go with it", TooltipText = "It's there by a flag that its model isn't, so the model would be seen without it." };
     private readonly MapCheck _check = new();
@@ -105,7 +105,7 @@ public partial class MapSetView
         var (text, isWrong, floats) = StateOf(marked);
         if (_live.Count > 0 && Ground.ChunkAt(_live.GetValueOrDefault(marked.Id, (marked.Position, 0)).At.ToNumerics()) is { } into && into.Id != marked.Chunk.Id)
             text += $" It goes into {_set!.Label} {into.Name}.";
-        if ((_live.Count > 0 || hasMod && MapEdits.IsMoved(Session!, marked.Id)) && _collisionLayer.TriggerCentre(marked.Chunk, marked.Object.Index) is not null)
+        if ((_live.Count > 0 || hasMod && MapEdits.IsElsewhere(Session!, marked.Id)) && _collisionLayer.TriggerCentre(marked.Chunk, marked.Object.Index) is not null)
             text += " The ground that sets it off stays where it is.";
         _setDown.Visible = hasMod && !isLocked && floats;
         _state.Text = text;

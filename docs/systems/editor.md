@@ -527,7 +527,7 @@ Whoever is changed is made again and nobody else, over the same stage, and drawn
 
 A map set, a chunk or a map object opens on its **Preview** as the map (`MapPage`, `MapSetView`). Npcs and encounters stand on it where the game first has them, as their own models, idling or in their [pose](wanderers.md#a-pose) and facing as they appear, and where a new game starts is marked. Anything there is picked by a click on the thing itself or its marker, and what's picked is moved by hand, with more put in beside it.
 
-**Looking round never changes anything.** A drag that starts anywhere but on what's picked already turns the view, as a right-drag pans it, the wheel zooms and W, A, S, D, Q and E fly. So moving something takes two acts, picking and then dragging it, and the mouse has to go 6 pixels before either a drag or a turn begins. What isn't the mod's takes a third: M, or **Move it**, after which it's the mod's to move until something else is picked, or for good once the mod has moved it. What's picked is ringed in green where it can be moved, amber where it can't yet, and red where it stands on nothing. Broken circles show how far someone who's picked wanders about each of their nodes, and in red, how far an encounter chases. Nothing is written until the mouse is let go, and Escape before that puts it back.
+**Looking round never changes anything.** A drag that starts anywhere but on what's picked already turns the view, as a right-drag pans it, the wheel zooms and W, A, S, D, Q and E fly. So moving something takes two acts, picking and then dragging it, and the mouse has to go 6 pixels before either a drag or a turn begins. What isn't the mod's takes a third: M, or **Move it**, after which it's the mod's to move until something else is picked, or for good once the mod has moved it. What's picked is ringed in green where it can be moved, amber where it can't yet, and red where it stands on nothing. Rings show [how far it reaches](#how-far-things-reach). Nothing is written until the mouse is let go, and Escape before that puts it back.
 
 | To | Do |
 | --- | --- |
@@ -535,6 +535,8 @@ A map set, a chunk or a map object opens on its **Preview** as the map (`MapPage
 | Move | Drag it. It follows the ground under the mouse. The arrow keys move it 0.1 by the map's axes, 1 with Shift |
 | Lift | Drag the dot over it, or hold Z as it's dragged; Page Up and Page Down. F sets it down. Shift with Page Up or Page Down goes to the floor above or below |
 | Turn | Drag the dot on its ring, by fifteens with Ctrl; `,` and `.` turn it 15°, 1° with Shift. An npc or an encounter gets a [`facing`](wanderers.md#a-way-to-face) by it, turned from the way they appear with none; clearing the field, or **Put back** for the base game's, takes it away |
+| Change how far it reaches | Drag the dot on its ring; by whole numbers with Ctrl, and otherwise by tenths ([how far things reach](#how-far-things-reach)) |
+| Say where a new game starts | Right-click the ground, **Have a new game start here**. **Put back where a new game starts** is there once the mod has moved it |
 | Type | X, height, Z and turn, over its fields. Only a number that's been typed over is taken |
 | Put in | Right-click the ground, or **Add…** and click where; or drop an entity, item, loot table, scene, actor, sound, flag or script on the map, from the list or by its tab; or **Place them** on an entity's page |
 | Lay out a round | **Where they go next…** in the menu on someone, or on a wander node, and a click on the ground: a node goes in there after that one, leading on to where it led, and is picked for the one after ([errands](wanderers.md#errands)). A node with an errand has a white middle |
@@ -555,9 +557,26 @@ A map set, a chunk or a map object opens on its **Preview** as the map (`MapPage
 - **Is it any good there?** The panel says at once whether it's on the ground, over it or under it, whether the game sets someone down elsewhere, and whether they make for a home that's some way off, as one moved without a home that others use does. Behind that, on another thread (`MapCheck`), `Footing` says whether a body stays there and whether the player can walk to it from where a new game starts, or where a door comes out, or failing those, from beside someone the game has near. It takes a second or two, and longer to find there's no way.
 - **A container that's there by a flag** needs its look to be too. Where they differ, the panel offers to have the look come and go with it.
 
-`MapSetView` is in parts: the chunks, markers and switches in `MapSetView.cs`, then `.People`, `.Picking`, `.Moving`, `.Place` (the numbers), `.Adding`, `.Menu` (copies and taking out) and `.Going`. While something's held only what's drawn moves (`_live`); letting go makes one `MapEdits.Move`. An edit that comes from outside meanwhile goes under it, and the drag goes on. After an edit only the objects that differ are built again (`Rebuild`), so nothing flickers.
+`MapSetView` is in parts: the chunks, markers and switches in `MapSetView.cs`, then `.People`, `.Picking`, `.Moving`, `.Reaching` (the rings' dots), `.Place` (the numbers), `.Adding`, `.Menu` (copies and taking out) and `.Going`. While something's held only what's drawn moves (`_live`); letting go makes one `MapEdits.Move`. An edit that comes from outside meanwhile goes under it, and the drag goes on. After an edit only the objects that differ are built again (`Rebuild`), so nothing flickers.
 
 How long it takes, with a debug build: a move of the mouse 2 ms, with the whole Overworld loaded too; letting go in I08 100 to 200 ms, most of it the edit. People have models within 160 of the camera and move within 70 (`ModelsWithin`, `MovesWithin`), made a few a frame, so I08 and its neighbours run at over 600 frames a second and the whole Overworld, 647 people in it, at over 500.
+
+### How far things reach
+
+What's picked has a ring about it for how far it reaches, and a dot on the ring to drag (`MapEdits.ReachOf`, `SetReach`). The dot is to the right as it's seen, or another side where that's out of sight or on another handle, and there's none where the whole ring is out of sight or too small on the screen to take hold of. The line under the map says what the distance is of. The same rules hold as for moving: the base game's take M first, nothing is written until the mouse is let go, and **Put back** gives back how far it reached.
+
+| What | Its ring | The field |
+| --- | --- | --- |
+| An encounter that hunts | Red, on the ground: how far from where it stands it goes after the player | `radius` |
+| A wander node, or someone whose nodes they are | Broken, on the ground: how far they go from the node, `scatter` and `wanderRadius` together | `scatter`, so the least is the `wanderRadius`, which is how near they come to where they're bound |
+| A container | A ball: how near the player's sphere has to come | `reach`, as its `radius` isn't what A goes by |
+| A door, script object, tripwire, camera, light, sound or save point | A ball | `radius` |
+
+- **Reaching further clears `cells`.** The game looks for one of the base game's containers, doors, lights and so on only from the grid cells that list it, which are those about how far it reached, so a greater `radius` alone does nothing past them. Reaching less far keeps them. A number typed in the fields leaves `cells` as it is.
+- **No ring** for scenery, whose `radius` is how far off it's drawn, for a node that people only turn to, or for what's `unlisted`, which only a trigger triangle sets off, whatever its `radius` says.
+- **A node that others go by too** has its dot only when the node itself is picked, as it's changed for all of them.
+
+**Where a new game starts** (`MapEdits.StartAt`) is the new game record's `chunk` and `position`, in any map set. The game puts the player on the highest floor there, so the marker is on that one, and a spot with a floor over it, as under a bridge, is refused. The base game's opening is a trigger's, so it still plays first, in I08, and leaves the player at the new place.
 
 ## Lua
 

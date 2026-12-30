@@ -1,6 +1,6 @@
 # Aidyn Chronicles Reimplementation: Roadmap
 
-Sep 26, 2026 · Updated Dec 29, 2026
+Sep 26, 2026 · Updated Dec 30, 2026
 
 This file has two things: [what's open](#where-things-stand), and [what the task numbers mean](#task-numbers). How anything was built is in its system's doc.
 
@@ -93,7 +93,7 @@ A mod made with no dependencies would be a base of its own beside the import: `m
 
 **Placing on the map** ([editor](systems/editor.md#placing-on-the-map))
 
-- Where a new game starts is marked and can't be dragged. How far something reaches or someone wanders is a number with no handle.
+- A greater `radius` or `reach` typed in the fields of one of the base game's, or set by command, does nothing past the `cells` that list it, and nothing says so. [Dragging its ring](systems/editor.md#how-far-things-reach) clears them.
 - Trigger triangles stay where they are when what they set off is moved, as they're the chunk's collision.
 - Camera objects aren't in the Add menu, and nothing shows what's been cut and not yet pasted.
 - A copied npc has the first one's conversation, so they share what it remembers. A copied reference point has the same mark.

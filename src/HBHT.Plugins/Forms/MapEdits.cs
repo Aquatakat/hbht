@@ -338,7 +338,7 @@ public static partial class MapEdits
         return $"{mod}:{name}";
     }
 
-    /// <summary>Puts things back where they are without the mod, and facing as they do there, as one step.</summary>
+    /// <summary>Puts things back where they are without the mod, facing and reaching as they do there, as one step.</summary>
     public static SessionChange PutBack(ModSession session, IReadOnlyCollection<RecordId> ids)
     {
         NeedsMod(session);
@@ -353,7 +353,7 @@ public static partial class MapEdits
                     {
                         if (PathOf(id).In(beneath) is not JsonObject was)
                             continue;
-                        foreach (var field in Placing.Where(f => !FieldText.Same(was[f], PathOf(id).Field(f).In(json))))
+                        foreach (var field in PlacingOf(session.Plugins, id).Where(f => !FieldText.Same(was[f], PathOf(id).Field(f).In(json))))
                             FormEdits.Set(json, Chunk, PathOf(id).Field(field), was[field]);
                     }
                 });
@@ -364,7 +364,15 @@ public static partial class MapEdits
     // The fields that moving something changes.
     private static readonly string[] Placing = ["position", "rotation", "facing", "cells"];
 
-    /// <summary>Whether the mod has a thing that isn't its own somewhere else than it is without it, or facing another way.</summary>
+    /// <summary>The fields of a thing that are changed by hand on the map: where it is, and how far it reaches.</summary>
+    private static IEnumerable<string> PlacingOf(PluginSet plugins, RecordId id) =>
+        ChunkRecord.Find(plugins, id) is { } o && ReachOf(id, o) is { } reach ? [.. Placing, reach.Field] : Placing;
+
+    /// <summary>Whether the mod has a thing in another place than it is without it.</summary>
+    public static bool IsElsewhere(ModSession session, RecordId id) => session.ChangeTo(ChunkRecord.ChunkOf(id)) is { Kind: ChangeKind.Changed } change
+        && change.Fields.Any(f => PluginSet.IsIn(f.Path, PathOf(id).Field("position").Text));
+
+    /// <summary>Whether the mod has a thing that isn't its own, or what goes with it, somewhere else than it is without it, facing another way or reaching another distance.</summary>
     public static bool IsMoved(ModSession session, RecordId id) => session.ChangeTo(ChunkRecord.ChunkOf(id)) is { Kind: ChangeKind.Changed } change
-        && change.Fields.Any(f => Placing.Any(p => PluginSet.IsIn(f.Path, PathOf(id).Field(p).Text)));
+        && With(session.Plugins, id).Any(i => PlacingOf(session.Plugins, i).Any(p => PathOf(i).Field(p).Text is var path && change.Fields.Any(f => PluginSet.IsIn(f.Path, path))));
 }

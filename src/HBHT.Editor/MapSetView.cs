@@ -315,6 +315,8 @@ public partial class MapSetView : VBoxContainer
                 ApplyFilters();
             FollowPeople();
             ShowPlace();
+            if (MapPlaces.Start(was.Plugins) != MapPlaces.Start(catalog.Plugins))
+                RebuildMarkers();
             return;
         }
         _isWhole = false;
@@ -617,7 +619,9 @@ public partial class MapSetView : VBoxContainer
         if (_pointer is { } pointer)
         {
             _pointer = null;
-            ShowHover(pointer);
+            // What's held says where it's got to.
+            if (_hold is not { IsMoving: true } && _stretch is not { IsMoving: true })
+                ShowHover(pointer);
         }
     }
 
@@ -821,6 +825,11 @@ public partial class MapSetView : VBoxContainer
 
     private void ShowHover(Vector2 point)
     {
+        if (!_chooses && DotAt(point) is var (ring, _))
+        {
+            SetStatus(hover: $"{MapEdits.Words(_catalog!, ring.Reach)} · drag to change it");
+            return;
+        }
         if (!_chooses && At(point) is { } marked)
         {
             SetStatus(hover: $"{_catalog!.Describe(marked.Object)} · {marked.Id}{(_picks.Contains(marked.Id) ? "" : " · click to pick")}");
