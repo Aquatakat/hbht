@@ -187,13 +187,14 @@ public static class ModNotes
     /// <summary>The space, letters and figures that a font hasn't got, which any text needs.</summary>
     public static ModNote? OfFont(PluginSet plugins, RecordId id)
     {
-        if (plugins.TryGet<FontRecord>(id) is not { Sheet: not null } font)
+        if (plugins.TryGet<FontRecord>(id) is not { } font || FontFace.Of(font, plugins.FindTypeface) is null)
             return null;
-        var missing = string.Concat(Enumerable.Range(' ', '~' - ' ' + 1).Select(c => (char)c).Where(c => (c == ' ' || char.IsAsciiLetterOrDigit(c)) && !font.Has(c)));
+        var faces = plugins.Faces(id);
+        var missing = string.Concat(Enumerable.Range(' ', '~' - ' ' + 1).Select(c => (char)c).Where(c => (c == ' ' || char.IsAsciiLetterOrDigit(c)) && !FontFace.Draws(faces, c)));
         if (missing.Length == 0)
             return null;
         var says = missing.Trim() is { Length: > 0 } marks ? $"It has nothing for {string.Join(' ', marks.AsEnumerable())}, so the game leaves {(marks.Length == 1 ? "it" : "them")} out." : "";
-        return new ModNote(id, "sheet.glyphs", missing[0] == ' ' ? $"It has nothing for the space, so words run together and text is never broken into lines. {says}".TrimEnd() : says);
+        return new ModNote(id, font.Sheet is null ? "outline.file" : "sheet.glyphs", missing[0] == ' ' ? $"It has nothing for the space, so words run together and text is never broken into lines. {says}".TrimEnd() : says);
     }
 
     /// <summary>What of a mod's picture or model isn't drawn, or not as it is, or of its sound is more than it need be.</summary>
@@ -201,7 +202,7 @@ public static class ModNotes
     {
         if (id.Type == RecordTypes.Sequence)
             return plugins.FindRecording(id) is { } sound ? AssetCheck.Notes(id.Type, sound).Select(n => new ModNote(id, "", n)) : [];
-        if (!AssetCheck.IsReady(id.Type) || plugins.FindAsset(id, AssetCheck.ExtensionOf(id.Type)!) is not { } file)
+        if (!AssetCheck.IsReady(id.Type) || (id.Type == RecordTypes.Typeface ? plugins.FindTypeface(id) : plugins.FindAsset(id, AssetCheck.ExtensionOf(id.Type)!)) is not { } file)
             return [];
         var notes = AssetCheck.Notes(id.Type, file).Select(n => new ModNote(id, "", n));
         if (id.Type == RecordTypes.Image && PngHeader.Size(file) is var (width, height) && plugins.ImageSize(id) is { Width: > 0, Height: > 0 } drawn

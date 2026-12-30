@@ -8,13 +8,13 @@ using Godot;
 
 namespace HBHT.Editor;
 
-// Pictures, sounds, models and animations brought into the mod from anywhere (docs/systems/editor.md#bringing-in-pictures-models-and-sounds): picked, or dropped on the window. And the game's models written out to animate.
+// Pictures, sounds, models, animations and fonts brought into the mod from anywhere (docs/systems/editor.md#bringing-in-pictures-models-and-sounds): picked, or dropped on the window. And the game's models written out to animate.
 public partial class MainView
 {
     private FileDialog? _bringDialog;
     private RecordId? _bringTo;
 
-    /// <summary>Whether a record is a picture, a model, an animation or a sound, which a file can be brought in for.</summary>
+    /// <summary>Whether a record is a picture, a model, an animation, a sound or a font's outlines, which a file can be brought in for.</summary>
     private static bool TakesFile(RecordId id) => AssetCheck.IsReady(id.Type) && id.Type != RecordTypes.Sample || IsSomeones(id);
 
     /// <summary>Whether it's an actor, or an entity with the body of one, which a model that moves can be put in place of.</summary>
@@ -57,7 +57,7 @@ public partial class MainView
     {
         if (_state?.Session is not { Mod: not null })
         {
-            Say("Open a mod, or make one, to bring pictures, sounds, models and animations into it.");
+            Say("Open a mod, or make one, to bring pictures, sounds, models, animations and fonts into it.");
             return;
         }
         if (_bringDialog is null)
@@ -69,8 +69,8 @@ public partial class MainView
         }
         _bringTo = to;
         _bringDialog.FileMode = to is null ? FileDialog.FileModeEnum.OpenFiles : FileDialog.FileModeEnum.OpenFile;
-        _bringDialog.Title = to is { } id ? $"A file for {id}" : "Pictures, sounds, models and animations to bring into the mod";
-        _bringDialog.Filters = to is null ? ["*.png, *.ogg, *.wav, *.xm, *.glb, *.gltf;Pictures, sounds, models and animations"] : to.Value.Type == RecordTypes.Scene || IsSomeones(to.Value) ? ["*.glb, *.gltf;Models"] : to.Value.Type is RecordTypes.Animation or RecordTypes.CameraMove ? ["*.glb, *.gltf;Animations"] : to.Value.Type == RecordTypes.Sequence ? ["*.ogg, *.wav, *.xm;Sounds and music"] : ["*.png;Pictures"];
+        _bringDialog.Title = to is { } id ? $"A file for {id}" : "Pictures, sounds, models, animations and fonts to bring into the mod";
+        _bringDialog.Filters = to is null ? ["*.png, *.ogg, *.wav, *.xm, *.glb, *.gltf, *.ttf, *.otf;Pictures, sounds, models, animations and fonts"] : to.Value.Type == RecordTypes.Scene || IsSomeones(to.Value) ? ["*.glb, *.gltf;Models"] : to.Value.Type is RecordTypes.Animation or RecordTypes.CameraMove ? ["*.glb, *.gltf;Animations"] : to.Value.Type == RecordTypes.Sequence ? ["*.ogg, *.wav, *.xm;Sounds and music"] : to.Value.Type == RecordTypes.Typeface ? ["*.ttf, *.otf;Fonts"] : ["*.png;Pictures"];
         _bringDialog.PopupCentered(new Vector2I(800, 500));
     }
 
@@ -90,7 +90,7 @@ public partial class MainView
     {
         if (_state?.Session is not { Mod: { } mod } session)
         {
-            Say("Open a mod, or make one, to bring pictures, sounds, models and animations into it.");
+            Say("Open a mod, or make one, to bring pictures, sounds, models, animations and fonts into it.");
             return;
         }
         // A camera's move is for the shot that's worked on, or the one it was written out of.

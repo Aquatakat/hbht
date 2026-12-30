@@ -19,20 +19,23 @@ public static class AssetCheck
         RecordTypes.Image or RecordTypes.Texture => "png",
         RecordTypes.Scene or RecordTypes.Animation or RecordTypes.CameraMove or RecordTypes.Collision or RecordTypes.Fill => "glb",
         RecordTypes.Sample => "wav",
+        RecordTypes.Typeface => "ttf",
         _ => null,
     };
 
     /// <summary>What a sequence's file may be: its notes, or a recording.</summary>
     private static readonly IReadOnlyList<string> OfSequences = ["dcm", "ogg", "wav"];
 
+    private static readonly IReadOnlyList<string> OfTypefaces = ["ttf", "otf"];
+
     /// <summary>Every extension a type's files may have, or none for a type that has no files.</summary>
-    public static IReadOnlyList<string> ExtensionsOf(string type) => type == RecordTypes.Sequence ? OfSequences : ExtensionOf(type) is { } only ? [only] : [];
+    public static IReadOnlyList<string> ExtensionsOf(string type) => type == RecordTypes.Sequence ? OfSequences : type == RecordTypes.Typeface ? OfTypefaces : ExtensionOf(type) is { } only ? [only] : [];
 
     /// <summary>The extension a file of a type has by what's in it.</summary>
-    public static string? ExtensionFor(string type, ReadOnlySpan<byte> file) => type == RecordTypes.Sequence ? RecordingFile.ExtensionFor(file) : ExtensionOf(type);
+    public static string? ExtensionFor(string type, ReadOnlySpan<byte> file) => type == RecordTypes.Sequence ? RecordingFile.ExtensionFor(file) : type == RecordTypes.Typeface ? OutlineFont.ExtensionFor(file) : ExtensionOf(type);
 
-    /// <summary>Whether a mod's files of a type are known to work, and so are checked: images, textures, models, animations, cameras' moves, and sounds and music.</summary>
-    public static bool IsReady(string type) => type is RecordTypes.Image or RecordTypes.Texture or RecordTypes.Scene or RecordTypes.Animation or RecordTypes.CameraMove or RecordTypes.Sequence or RecordTypes.Sample;
+    /// <summary>Whether a mod's files of a type are known to work, and so are checked: images, textures, models, animations, cameras' moves, fonts' outlines, and sounds and music.</summary>
+    public static bool IsReady(string type) => type is RecordTypes.Image or RecordTypes.Texture or RecordTypes.Scene or RecordTypes.Animation or RecordTypes.CameraMove or RecordTypes.Sequence or RecordTypes.Sample or RecordTypes.Typeface;
 
     /// <summary>What a recording on disk is, or null for one that can't be used. It's found from its headers, and kept as an asset's check is, without the file.</summary>
     public static RecordingFacts? Recording(string path)
@@ -134,6 +137,15 @@ public static class AssetCheck
                 {
                     return (e.Message, []);
                 }
+            case RecordTypes.Typeface:
+                try
+                {
+                    return (null, NotesOf(OutlineFont.Parse(file)));
+                }
+                catch (InvalidDataException e)
+                {
+                    return (e.Message, []);
+                }
             case RecordTypes.CameraMove:
                 try
                 {
@@ -146,6 +158,16 @@ public static class AssetCheck
             default:
                 return (null, []);
         }
+    }
+
+    private static List<string> NotesOf(OutlineFont font)
+    {
+        var notes = new List<string>();
+        if (font.IsRestricted)
+            notes.Add("The font says that it may not be put in what's given to others. Ask whoever made it, or use another, before you share the mod.");
+        if (font.IsVariable)
+            notes.Add("It's a font of many weights in one file, and only the first is drawn. For another, get that one as a file of its own.");
+        return notes;
     }
 
     // A WAV that's longer than a sound effect is.
@@ -172,5 +194,5 @@ public static class AssetCheck
     }
 
     private static string TooLarge(string type, long bytes) => $"It's {bytes / (1024 * 1024)} MB, and a file may be {MostBytes / (1024 * 1024)} at most: "
-        + (type is RecordTypes.Sequence or RecordTypes.Sample ? "save it as OGG Vorbis, which is about a tenth of a WAV." : "make its images smaller, or the model simpler.");
+        + (type is RecordTypes.Sequence or RecordTypes.Sample ? "save it as OGG Vorbis, which is about a tenth of a WAV." : type == RecordTypes.Typeface ? "take out the characters the mod doesn't use, in a font editor." : "make its images smaller, or the model simpler.");
 }

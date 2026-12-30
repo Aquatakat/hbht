@@ -7,9 +7,22 @@ using Godot;
 
 namespace HBHT.Views;
 
-/// <summary>A font's layout and its sheet, to print with.</summary>
-public sealed record UiFont(TextLayout Layout, Texture2D? Sheet)
+/// <summary>A font's layout and what its characters are drawn with, to print with.</summary>
+public sealed class UiFont
 {
+    // One of the two for each of the layout's faces, or neither for a sheet whose picture isn't there.
+    private readonly (Texture2D? Sheet, OutlineGlyphs? Outline)[] _faces;
+
+    internal UiFont(TextLayout layout, UiImages images)
+    {
+        Layout = layout;
+        _faces = [.. layout.Faces.Select(f => f.Sheet is { } sheet ? (images.Get(sheet.Image), null) : ((Texture2D?)null, new OutlineGlyphs(f)))];
+    }
+
+    public TextLayout Layout { get; }
+
+    internal (Texture2D? Sheet, OutlineGlyphs? Outline) Face(int face) => _faces[face];
+
     public int LineHeight => Layout.LineHeight();
 
     public int Width(string text) => Layout.Width(text);
@@ -54,16 +67,13 @@ public sealed class UiPainter
 
     /// <summary>Whether the plugins have the fonts to draw with, which a set the editor has open may not.</summary>
     public static bool HasFonts(PluginSet plugins) => plugins.TrySingleton<GameRecord>() is { } game
-        && plugins.TryGet<FontRecord>(game.MainFont) is { Sheet: not null } && plugins.TryGet<FontRecord>(game.SlimFont) is { Sheet: not null };
+        && plugins.Faces(game.MainFont).Count > 0 && plugins.Faces(game.SlimFont).Count > 0;
 
     /// <summary>A font, by its record.</summary>
     public UiFont Font(RecordId id)
     {
         if (!_fonts.TryGetValue(id, out var font))
-        {
-            var layout = new TextLayout(_plugins.Get<FontRecord>(id));
-            _fonts[id] = font = new UiFont(layout, Images.Get(layout.Sheet.Image));
-        }
+            _fonts[id] = font = new UiFont(TextLayout.Of(_plugins, id), Images);
         return font;
     }
 
@@ -75,11 +85,15 @@ public sealed class UiPainter
     public int Text(UiCanvas canvas, UiFont font, string text, int x, int y, ScreenRect bounds, Rgba color, Rect2I? clip = null)
     {
         var run = font.Layout.Print(text, x, y, bounds, color);
-        if (font.Sheet is { } sheet)
+        foreach (var glyph in run.Glyphs)
         {
-            foreach (var glyph in run.Glyphs)
+            var (sheet, outline) = font.Face(glyph.Face);
+            if (outline is not null)
+                Outline(canvas, font.Layout.Faces[glyph.Face], outline, glyph, clip);
+            else if (sheet is not null)
             {
-                DrawCut(canvas, sheet, new Rect2(glyph.X, glyph.Y, glyph.Width, glyph.Height),
+                var shift = glyph.Shift != 0 && canvas.IsNative ? glyph.Shift : 0;
+                DrawCut(canvas, sheet, new Rect2(glyph.X + shift, glyph.Y, glyph.Width, glyph.Height),
                     new Rect2(glyph.SourceX, glyph.SourceY, glyph.Width, glyph.Height), clip, canvas.Tint(glyph.Color), sampled: false);
             }
         }
@@ -87,14 +101,50 @@ public sealed class UiPainter
     }
 
     /// <summary>
+    /// An outline's glyph where the layout has it, pixel for pixel: at the menus' pixels, or at the screen's own at its size there and on a whole one of those, so that it's sharp on either.
+    /// Its ink may lean out of its place, as an italic's does, and is cut only on a side where the layout cut that.
+    /// </summary>
+    private static void Outline(UiCanvas canvas, FontFace face, OutlineGlyphs glyphs, in PlacedGlyph glyph, Rect2I? clip)
+    {
+        var pen = new Vector2(glyph.X - glyph.SourceX, glyph.Y - glyph.SourceY + face.Baseline);
+        GlyphInk ink;
+        var drawn = Vector2.One;
+        if (canvas.IsNative)
+        {
+            ink = glyphs.At(canvas.Scale, glyph.Glyph, out drawn);
+            pen = canvas.OnPixel(pen + new Vector2(glyph.Shift, 0));
+        }
+        else
+            ink = glyphs.AtMenus(glyph.Glyph);
+        if (!ink.Texture.IsValid)
+            return;
+        var whole = new Rect2(pen + ink.Offset / drawn, ink.Source.Size / drawn);
+        float left = whole.Position.X, top = whole.Position.Y, right = whole.End.X, bottom = whole.End.Y;
+        if (glyph.SourceX > 0)
+            left = Math.Max(left, glyph.X);
+        if (glyph.SourceY > 0)
+            top = Math.Max(top, glyph.Y);
+        if (glyph.SourceX + glyph.Width < face.WidthOf(glyph.Glyph))
+            right = Math.Min(right, glyph.X + glyph.Width);
+        if (glyph.SourceY + glyph.Height < face.Height)
+            bottom = Math.Min(bottom, glyph.Y + glyph.Height);
+        if (clip is { } box)
+            (left, top, right, bottom) = (Math.Max(left, box.Position.X), Math.Max(top, box.Position.Y), Math.Min(right, box.End.X), Math.Min(bottom, box.End.Y));
+        if (left >= right || top >= bottom)
+            return;
+        var shown = new Rect2(left, top, right - left, bottom - top);
+        RenderingServer.CanvasItemAddTextureRectRegion(canvas.Item, shown, ink.Texture, new Rect2(ink.Source.Position + (shown.Position - whole.Position) * drawn, shown.Size * drawn), canvas.Tint(glyph.Color));
+    }
+
+    /// <summary>
     /// A box drawn by its style, without a picture (docs/systems/ui.md#boxes): over <paramref name="rect"/>, its feather past that by
     /// <paramref name="feather"/> in place of the style's.
     /// </summary>
-    /// <param name="alpha">How opaque it is, from 0 to 1. The canvas's own opacity isn't counted.</param>
+    /// <param name="alpha">How opaque it is, from 0 to 1, times the canvas's own opacity.</param>
     public void Box(UiCanvas canvas, BoxStyle style, Rect2 rect, BoxSides feather, float alpha = 1)
     {
         if (rect.Size.X > 0 && rect.Size.Y > 0)
-            canvas.Box(style, rect, feather, alpha);
+            canvas.Box(style, rect, feather, alpha * canvas.Opacity);
     }
 
     /// <inheritdoc cref="Box(UiCanvas, BoxStyle, Rect2, BoxSides, float)"/>
@@ -172,7 +222,6 @@ public sealed class UiPainter
             Faded(canvas, question.Alpha, () => Choice(canvas, screen, choice, overlay.Highlight));
         if (overlay.Message is { } message)
         {
-            // The message's fade is its text's: its box has an alpha of its own (docs/systems/ui.md#the-screen).
             var opacity = canvas.Opacity;
             canvas.Opacity *= (overlay.MessageFade?.Alpha ?? WidgetFade.Opaque) / 255f;
             Message(canvas, screen, message);
@@ -180,7 +229,7 @@ public sealed class UiPainter
         }
     }
 
-    /// <summary>Draws at <paramref name="alpha"/> times the opacity, but for boxes, which have an alpha of their own.</summary>
+    /// <summary>Draws at <paramref name="alpha"/>, out of 255, times the opacity.</summary>
     public void Faded(UiCanvas canvas, int alpha, Action draw)
     {
         var opacity = canvas.Opacity;

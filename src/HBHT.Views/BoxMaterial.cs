@@ -5,7 +5,7 @@ namespace HBHT.Views;
 
 /// <summary>
 /// A box's material: the one box shader with a <see cref="BoxStyle"/>'s numbers and where the box is. What's in a style is all that can be
-/// asked of it, so a mod's data never brings shader code. It works in the canvas's own pixels, so it's sharp at any size.
+/// asked of it, so a mod's data never brings shader code. It works in the menus' pixels and is told how large one of the screen's is, so it's sharp at any size.
 /// </summary>
 internal sealed class BoxMaterial
 {
@@ -21,6 +21,7 @@ internal sealed class BoxMaterial
         uniform float border = 0.0;
         uniform float ramp[16];
         uniform int steps = 0;
+        uniform float pixel = 1.0;  // How large a pixel of the screen is, in the menus'.
 
         varying vec2 at;
 
@@ -50,28 +51,30 @@ internal sealed class BoxMaterial
 
             // How wide the feather is this way, an ellipse's radius where the two sides' differ.
             vec2 wide = vec2(far_half.x ? feather.z : feather.x, far_half.y ? feather.w : feather.y);
-            float reach = beyond > 0.0 ? 1.0 / length(out_by / beyond / max(wide, 0.0001)) : 0.0;
+            // Inside the box it's the nearest side's, which has no edge to smooth if it's feathered.
+            float reach = beyond > 0.0 ? 1.0 / length(out_by / beyond / max(wide, 0.0001)) : past.x > past.y ? wide.x : wide.y;
             float shown;
-            if (reach < 0.5) {
-                shown = clamp(0.5 - from_edge, 0.0, 1.0);
+            if (reach < 0.5 * pixel) {
+                shown = clamp(0.5 - from_edge / pixel, 0.0, 1.0);
             } else if (from_edge <= 0.0) {
                 shown = 1.0;
             } else {
                 shown = from_edge < reach ? eased(1.0 - from_edge / reach) : 0.0;
             }
-            vec4 color = mix(fill, edge, border > 0.0 ? clamp(border + from_edge + 0.5, 0.0, 1.0) : 0.0);
+            vec4 color = mix(fill, edge, border > 0.0 ? clamp((border + from_edge) / pixel + 0.5, 0.0, 1.0) : 0.0);
             COLOR *= vec4(color.rgb, color.a * shown);
         }
         """;
 
     private static readonly Shader Shader = new() { Code = Code };
 
-    private static readonly StringName Box = "box", Feather = "feather", Corners = "corners", Fill = "fill", Edge = "edge", Border = "border", Ramp = "ramp", Steps = "steps";
+    private static readonly StringName Box = "box", Feather = "feather", Corners = "corners", Fill = "fill", Edge = "edge", Border = "border", Ramp = "ramp", Steps = "steps", Pixel = "pixel";
 
     private readonly ShaderMaterial _material = new() { Shader = Shader };
     private BoxStyle? _style;
     private Rect2 _rect;
     private BoxSides _feather;
+    private float _pixel = 1;
 
     public BoxMaterial() => Rid = _material.GetRid();
 
@@ -81,8 +84,11 @@ internal sealed class BoxMaterial
     public static Rect2 Reach(Rect2 rect, BoxSides feather) => rect.GrowIndividual(feather.Left + 1, feather.Top + 1, feather.Right + 1, feather.Bottom + 1);
 
     /// <summary>Sets what's changed since the last drawing, which is mostly nothing.</summary>
-    public void Set(BoxStyle style, Rect2 rect, BoxSides feather)
+    /// <param name="pixel">How large a pixel of the screen is, in the menus'.</param>
+    public void Set(BoxStyle style, Rect2 rect, BoxSides feather, float pixel)
     {
+        if (pixel != _pixel)
+            _material.SetShaderParameter(Pixel, _pixel = pixel);
         if (_style is null || rect != _rect)
             _material.SetShaderParameter(Box, new Vector4(rect.Position.X, rect.Position.Y, rect.End.X, rect.End.Y));
         if (_style is null || feather != _feather)

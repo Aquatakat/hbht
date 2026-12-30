@@ -59,11 +59,13 @@ public sealed partial class PluginSet
                 id = null;
                 if (parsed.Type == RecordTypes.Sequence)
                     return $"A sound is an .ogg or a .wav, and this is .{extension}. {RecordingFile.SaveAs}";
+                if (parsed.Type == RecordTypes.Typeface)
+                    return $"A font's outlines are a .ttf or an .otf, and this is .{extension}.";
                 return $"{FirstUpper(parsed.Type)} files are .{wanted}, and this is .{extension}.{(parsed.Type == RecordTypes.Scene ? " Export it as glTF Binary, or bring it in with the editor or mod bring." : extension is "jpg" or "jpeg" ? " Save it as a PNG." : "")}";
             }
             var its = extension;
             if (all.FirstOrDefault(e => e != its && _modAssets.GetValueOrDefault((parsed, e))?[^1].Plugin == mod) is { } other)
-                return $"The mod has a .{other} for {parsed} as well, and only one of them can be played: take out the other.";
+                return $"The mod has a .{other} for {parsed} as well, and only one of them can be used: take out the other.";
             if (parsed.Namespace != mod && !all.Any(e => IsThere(parsed, e)))
             {
                 if (parsed is { Type: RecordTypes.Animation, Namespace: RecordId.BaseNamespace })
@@ -99,16 +101,22 @@ public sealed partial class PluginSet
     /// </summary>
     public string? FindRecording(RecordId id)
     {
+        return LastOf(id) is { Extension: not "dcm" } last ? last.Path : null;
+    }
+
+    /// <summary>The last loaded of the mods' files for an asset whose file may be of several kinds.</summary>
+    private AssetFile? LastOf(RecordId id)
+    {
         SetReads.Now?.Named.Add(id);
         if (_modAssets.Count == 0)
             return null;
         AssetFile? last = null;
-        foreach (var extension in AssetCheck.ExtensionsOf(RecordTypes.Sequence))
+        foreach (var extension in AssetCheck.ExtensionsOf(id.Type))
         {
             if (_modAssets.TryGetValue((id, extension), out var files) && (last is null || LoadIndex(files[^1].Plugin) > LoadIndex(last.Plugin)))
                 last = files[^1];
         }
-        return last is { Extension: not "dcm" } ? last.Path : null;
+        return last;
     }
 
     /// <summary>Whether a mod's file for an asset was left out as it can't be used, which is told where that was found.</summary>

@@ -38,9 +38,37 @@ public sealed class UiCanvas
 
     /// <summary>
     /// How opaque what's drawn is, from 0 to 1, times each colour's own alpha: a page of the System tab fading in or out (<c>Widget.SetAlpha</c>
-    /// on the page). A box has an alpha of its own instead (<see cref="UiPainter.Box(UiCanvas, BoxStyle, Rect2, BoxSides, float)"/>).
+    /// on the page), or a popup, its box and its text alike.
     /// </summary>
     public float Opacity { get; set; } = 1;
+
+    // What the screen is, looked up at most once a drawing: whether it has pixels of its own, finer than the menus', and where on them what's drawn is.
+    private bool _isKnown, _isNative;
+    private Transform2D _onScreen;
+
+    /// <summary>Whether it's on a screen at the output's own pixels (<see cref="UiScreen.IsNative"/>) rather than the menus'.</summary>
+    internal bool IsNative
+    {
+        get
+        {
+            if (!_isKnown)
+            {
+                (_isKnown, _isNative) = (true, _view.GetViewport() is SubViewport { Size2DOverrideStretch: true });
+                _onScreen = _isNative ? _view.GetViewportTransform() * _view.GetGlobalTransform() : Transform2D.Identity;
+            }
+            return _isNative;
+        }
+    }
+
+    /// <summary>How many of the screen's pixels one of the menus' takes.</summary>
+    internal Vector2 Scale => IsNative ? _onScreen.Scale : Vector2.One;
+
+    /// <summary>The nearest point to one that's at the corner of a pixel of a native screen's, unless what's drawn is turned.</summary>
+    internal Vector2 OnPixel(Vector2 point)
+    {
+        var there = _onScreen * _transform;
+        return IsNative && there.X.Y == 0 && there.Y.X == 0 ? there.AffineInverse() * (there * point).Round() : point;
+    }
 
     /// <summary>A colour as it's drawn, its alpha times <see cref="Opacity"/>.</summary>
     public Color Tint(Rgba c) => UiPainter.Color8(c) with { A = c.A / 255f * Opacity };
@@ -73,7 +101,7 @@ public sealed class UiCanvas
         if (_boxesUsed == _boxes.Count)
             _boxes.Add(new BoxMaterial());
         var box = _boxes[_boxesUsed++];
-        box.Set(style, rect, feather);
+        box.Set(style, rect, feather, 1 / Scale.Y);
         Next(box);
         RenderingServer.CanvasItemAddRect(_item, BoxMaterial.Reach(rect, feather), new Color(1, 1, 1, alpha));
     }
@@ -82,7 +110,7 @@ public sealed class UiCanvas
     {
         for (var i = 0; i < _itemsUsed; i++)
             RenderingServer.CanvasItemClear(_items[i]);
-        (_itemsUsed, _boxesUsed, _isBoxes) = (0, 0, false);
+        (_itemsUsed, _boxesUsed, _isBoxes, _isKnown) = (0, 0, false, false);
         (_item, _transform) = (_view.GetCanvasItem(), Transform2D.Identity);
     }
 

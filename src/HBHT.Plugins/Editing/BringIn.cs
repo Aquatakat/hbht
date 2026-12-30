@@ -18,7 +18,7 @@ public sealed record Brought(SessionChange Change, IReadOnlyList<RecordId> Made,
 public static class BringIn
 {
     /// <summary>The kinds of file that can be brought in, by extension, without the point.</summary>
-    public static IReadOnlyList<string> Extensions { get; } = ["png", "glb", "gltf", "ogg", "wav", "xm"];
+    public static IReadOnlyList<string> Extensions { get; } = ["png", "glb", "gltf", "ogg", "wav", "xm", "ttf", "otf"];
 
     /// <summary>
     /// The types an asset from a file may be, its first the usual one, or a <see cref="ModEditException"/> that says why there's none. A glTF with the parts of one of the game's models in it, as
@@ -31,9 +31,11 @@ public static class BringIn
         "jpg" or "jpeg" or "webp" or "gif" or "bmp" or "tga" or "psd" or "kra" or "xcf" or "svg" => throw new ModEditException($"{Path.GetFileName(path)} isn't a PNG, which a mod's pictures are. Save it as one in an image editor."),
         "blend" or "obj" or "fbx" or "dae" or "stl" or "ply" or "usd" or "usdz" => throw new ModEditException($"{Path.GetFileName(path)} isn't a glTF, which a mod's models are. Open it in Blender and export it as glTF 2.0 (.glb)."),
         "wav" or "ogg" or "xm" => [RecordTypes.Sequence],
+        "ttf" or "otf" => [RecordTypes.Typeface],
+        "ttc" or "otc" or "woff" or "woff2" or "fon" or "fnt" or "pfb" or "bdf" => throw new ModEditException($"{Path.GetFileName(path)} isn't a TTF or an OTF, which a mod's fonts are. Get it as one, or save it as one in a font editor."),
         "mp3" or "flac" or "m4a" or "aac" or "wma" or "opus" or "oga" or "aif" or "aiff" => throw new ModEditException($"{Path.GetFileName(path)} isn't a WAV or an OGG, which a mod's sounds and music are. {RecordingFile.SaveAs}"),
         "mid" or "midi" or "mod" or "it" or "s3m" or "mptm" => throw new ModEditException($"{Path.GetFileName(path)} is notes to be played, of a kind a mod can't have. Open it in OpenMPT and save it as an XM, or export it as OGG Vorbis or WAV from the program it was made in."),
-        _ => throw new ModEditException($"{Path.GetFileName(path)} is nothing a mod can use: a picture is a .png, a model a .glb or .gltf, and a sound or music an .ogg, a .wav or an .xm."),
+        _ => throw new ModEditException($"{Path.GetFileName(path)} is nothing a mod can use: a picture is a .png, a model a .glb or .gltf, a sound or music an .ogg, a .wav or an .xm, and a font a .ttf or an .otf."),
     };
 
     private static bool IsAnimation(string path) => Whole(path) is { } file && AnimationReader.SceneIn(Packed(path, file, isWhole: false)) is not null;
@@ -155,6 +157,8 @@ public static class BringIn
             return TakeMoving(session, path, id);
         if (id.Type == RecordTypes.Sequence)
             return Path.GetExtension(path).Equals(".xm", StringComparison.OrdinalIgnoreCase) ? TakeSong(session, path, id) : TakeSound(session, path, id);
+        if (id.Type == RecordTypes.Typeface)
+            return TakeFont(session, path, id);
         var content = Read(path, id.Type, session.Plugins, animation);
         return new Taken([id], [], mod => mod.SetAsset(id, content));
     }
@@ -296,6 +300,39 @@ public static class BringIn
                 to.SetAsset(sample, Wav.Encode(pcm, 22050));
             to.SetAsset(id, song.Stream);
             to.Set(id, record);
+        });
+    }
+
+    /// <summary>The game's fonts' lines are this far apart, and the menus' lists are laid out for it.</summary>
+    private const int LineOfGames = 11;
+
+    /// <summary>
+    /// A TTF or an OTF, with a font of it that fits the menus as they are, where nothing in the mod is one yet (docs/formats/text.md#a-font-from-a-ttf-or-an-otf).
+    /// </summary>
+    private static Taken TakeFont(ModSession session, string path, RecordId id)
+    {
+        var mod = session.Mod ?? throw new InvalidOperationException("No mod is open.");
+        var content = Read(path, id.Type, session.Plugins);
+        var notes = AssetCheck.Of(id.Type, content).Notes;
+        var font = RecordId.Parse($"{mod.Id}:{RecordTypes.Font}/{id.Key}");
+        if (id.Namespace != mod.Id || mod.Contains(font) || mod.Records.Any(r => r.Type == RecordTypes.Font && mod.GetJson(r)?["outline"]?["file"]?.ToString() == id.ToString()))
+            return new Taken([id], notes, to => to.SetAsset(id, content));
+
+        var size = FontFace.SizeFor(OutlineFont.Parse(content), LineOfGames - FontFace.LineGap);
+        var record = new JsonObject
+        {
+            ["id"] = font.ToString(), ["label"] = LabelFor(path),
+            ["outline"] = new JsonObject { ["file"] = id.ToString(), ["size"] = size, ["lineHeight"] = LineOfGames, ["without"] = "<>|^_\\`~" },
+            ["fallback"] = RecordId.Decimal(RecordTypes.Font, 0).ToString(),
+        };
+        return new Taken([id, font], [
+            $"Made {font} of it, {size} pixels in size with lines {LineOfGames} apart, as the game's are. If it was drawn pixel by pixel, set outline.size to the size it was drawn for.",
+            "The controller's buttons and the menus' signs, such as the skull and the heart, are drawn in the game's own font, which is its fallback.",
+            $"For the game to write in it, patch {session.Plugins.TrySingleton<GameRecord>()?.Id ?? RecordId.Decimal(RecordTypes.Game, 0)}: {{ \"mainFont\": \"{font}\" }}, or slimFont for the lists and details of the Party tab.",
+            .. notes], to =>
+        {
+            to.SetAsset(id, content);
+            to.Set(font, record);
         });
     }
 
@@ -445,7 +482,7 @@ public static class BringIn
         return isAmong ? $"{at} is in a mod's folder. What's written out has the game's own {has} in it, which a mod must never have: put it somewhere else." : null;
     }
 
-    private static string FileOf(string type) => type == RecordTypes.Scene ? "a model" : type == RecordTypes.Animation ? "an animation" : type == RecordTypes.CameraMove ? "a camera's move" : type == RecordTypes.Image ? "an image" : type == RecordTypes.Sequence ? "a sound" : $"a {type}";
+    private static string FileOf(string type) => type == RecordTypes.Scene ? "a model" : type == RecordTypes.Animation ? "an animation" : type == RecordTypes.CameraMove ? "a camera's move" : type == RecordTypes.Image ? "an image" : type == RecordTypes.Sequence ? "a sound" : type == RecordTypes.Typeface ? "a font's outlines" : $"a {type}";
 
     private static byte[]? Whole(string path)
     {

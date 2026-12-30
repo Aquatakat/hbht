@@ -5,11 +5,37 @@ namespace HBHT.Plugins.Records;
 /// (<see cref="GameRecord.MainFont"/>, <see cref="GameRecord.SlimFont"/>), the base game's <c>aidyn:font/0</c> and <c>aidyn:font/1</c>.
 /// </summary>
 /// <param name="Label">What it's called, for tools.</param>
-/// <param name="Sheet">Its characters as a picture of them. A font needs it.</param>
-public sealed record FontRecord(RecordId Id, string? Label = null, FontSheet? Sheet = null)
+/// <param name="Sheet">Its characters as a picture of them. A font has this or an outline, and not both.</param>
+/// <param name="Outline">Its characters as the outlines of a TTF or an OTF. A font has this or a sheet, and not both.</param>
+/// <param name="Fallback">
+/// The font that draws the characters this one has nothing for, such as the controller's buttons, which only <c>aidyn:font/0</c> has. With none
+/// they're left out.
+/// </param>
+public sealed record FontRecord(RecordId Id, string? Label = null, FontSheet? Sheet = null, FontOutline? Outline = null,
+    [property: RefersTo(RecordTypes.Font)] RecordId? Fallback = null);
+
+/// <summary>A font's characters as outlines, from a TTF or an OTF (docs/formats/text.md#a-font-from-a-ttf-or-an-otf).</summary>
+/// <param name="File">The TTF or OTF.</param>
+/// <param name="Size">
+/// How large it's drawn, in the menus' pixels, as a font's size is given anywhere: its capitals are about seven tenths of it. A font made of pixels has a size it was drawn
+/// for, often 8 or 16, and is clean only at that.
+/// </param>
+/// <param name="LineHeight">How far apart lines of text are, in the menus' pixels. The game's fonts' are 11, which the menus' lists are laid out for.</param>
+/// <param name="Baseline">How far under the top of its line a letter stands, in the menus' pixels. With none it's put in the middle, by how tall the font says it is. The game's fonts' is 7.</param>
+/// <param name="Smooth">Whether its edges are smoothed on the menus' own pixels. Off, each pixel is either the letter or not, as in the game's fonts. A menu drawn at the screen's own resolution is always smooth.</param>
+/// <param name="Without">
+/// Characters it isn't to draw, for the <c>fallback</c> to. The game's fonts have signs in place of <c>&lt;&gt;|^_\`~</c>, a skull and a heart among them, that the menus use.
+/// </param>
+public sealed record FontOutline(
+    [property: RefersTo(RecordTypes.Typeface)] RecordId File,
+    int Size,
+    int LineHeight,
+    int? Baseline = null,
+    bool Smooth = false,
+    string? Without = null)
 {
-    /// <summary>Whether the font draws a character: it leaves out those it has nothing for, and takes no room for them.</summary>
-    public bool Has(char c) => Sheet?.GlyphOf(c) is not null;
+    /// <summary>The largest a size or a line's height may be.</summary>
+    public const int Most = 100;
 }
 
 /// <summary>

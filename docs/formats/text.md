@@ -45,10 +45,24 @@ The base plugin has each font as a record, `aidyn:font/0` (main) and `aidyn:font
 
 A font record in the mod's namespace, with a PNG for its `sheet`'s `image`, which the game record names in place of its own ([modding](../modding.md#fonts)). It's made as any record is, in the form or by command, and the picture is brought in as any is.
 
-- **`sheet` is optional to the format and required of a font** (`FontRules`), so that a font that's an outline (TTF or OTF) can have a group of its own beside it.
+- **A font has a `sheet` or an `outline`** (`FontRules`), and not both.
+- **`fallback`** names a font that draws what this one has nothing for, and so on from that to its own. One that comes back to itself is refused.
 - **What can't be drawn is refused** (`FontRules`): a grid or cells of nothing, a picture smaller than its cells take, more widths than cells, a width past its cell, a character given a glyph there isn't, and a key that isn't one character. Text is read by the UTF-16 unit, so a character that takes two, as an emoji does, can't have a glyph.
 - **What's worth a look** (`ModNotes.OfFont`): no space, a letter or a figure left out.
 - **The picture counts as its own size**, as one no field gives a size to does, so its pixels are the menus'. One in place of `0x001C` counts as the original's 36 × 414, and can be sharper.
+
+### A font from a TTF or an OTF
+
+A font record's `outline` names a file, `mymod:typeface/runes`, which is `assets/mymod/typeface/runes.ttf` or `.otf`: an asset alone, as an image is, so two fonts can be one file at two sizes. `BringIn` makes a font of a file that's brought in, 9 of the menus' pixels tall with lines 11 apart, which `aidyn:font/0` fills in for.
+
+- **`OutlineFont` reads it** (`HBHT.Plugins.Assets`): the units to its size (`head`), how far it goes above and below its line (`hhea`, or `OS/2` where that's empty), its glyphs' widths (`hmtx`) and which glyph each character is (`cmap`: formats 0, 4, 6 and 12, Unicode's tables first, then a font of signs', then the Mac's as far as a plain keyboard goes). `FontFace` turns those into the menus' pixels.
+- **The file isn't trusted.** Every place in it is checked before it's read, nothing is made as large as the file says it should be, and no character is gone over twice, however often its tables have it. What's wrong is an `InvalidDataException` in words for the author, and the asset is refused as it loads. The outlines themselves aren't looked at: FreeType, in Godot, checks those, and one it can't draw is left blank.
+- **What it doesn't do.** One character is one glyph, left to right: no kerning, no ligatures, nothing right to left, no Arabic, Hebrew or Indic, whose letters change by what's beside them, and no accent put over a letter from a character of its own (é as one character is fine). Colour fonts are drawn plain, a font of many weights in its first, and a collection (`.ttc`) or a web font (WOFF) is refused.
+- **The buttons are never the outline's.** Characters `0x7F` to `0x9F` are left to the fallback, as some fonts have an empty box for them.
+- **`without`** leaves more to the fallback. The game's fonts draw signs for ``<>|^_\`~``, and the name entry's last three keys, rub out, cancel and OK, are ``~`\``, so a font that's brought in goes without all of those.
+- **`baseline`** is worked out where there's none: as much room over the font's tallest as under its lowest.
+- **What's worth a look** (`AssetCheck`): a font that says it may not be put in what's given to others (`OS/2`'s `fsType`), and one of many weights.
+- **In the editor, a font with nothing to draw** is shown in the base game's main one. The game itself doesn't start with a mod that has a problem.
 
 ## Portraits
 

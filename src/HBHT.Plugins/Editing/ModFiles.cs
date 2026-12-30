@@ -82,7 +82,7 @@ internal static class ModPaths
     public const string Records = "records", Assets = "assets";
 
     // What an asset is, and what an author may take to be one, which the loader then says something of. Other files, such as an image editor's, are the author's own.
-    private static readonly string[] AssetExtensions = [".png", ".glb", ".wav", ".ogg", ".dcm", ".jpg", ".jpeg", ".gltf", ".mp3", ".flac"];
+    private static readonly string[] AssetExtensions = [".png", ".glb", ".wav", ".ogg", ".dcm", ".jpg", ".jpeg", ".gltf", ".mp3", ".flac", ".ttf", ".otf", ".ttc", ".woff", ".woff2"];
 
     /// <summary>Whether a file of a mod's, by its name, holds records.</summary>
     public static bool IsRecords(string file) => file.StartsWith(Records + "/", StringComparison.Ordinal);

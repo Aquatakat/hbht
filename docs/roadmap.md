@@ -16,7 +16,7 @@ The larger tasks, in order. Sizes, where one was given, are relative: S, M, L.
 
 | Task | Size |
 | --- | --- |
-| **Moddable menus,** [below](#moddable-menus): every menu and HUD as records a mod can patch or replace, the game's own among them. Its G1 has [a mod's own assets](#a-mods-own-assets)' last large piece, TTF and OTF fonts | L |
+| **Moddable menus,** [below](#moddable-menus): every menu and HUD as records a mod can patch or replace, the game's own among them. | L |
 | **The rest of the editor:** the HUD and the World tab, which the runtime draws and the editor doesn't yet, and using doors, tripwires and teleporters from their map object pages. Then the [smaller items](#the-editor) | |
 | **A bugfix mod:** the content fixes the user chooses, as patches to the base plugin ([ADR 0029](adr/0029-content-fixes-wait-for-a-bugfix-mod.md)). So far: link script 1040's node 24 to node 25, so that the harbour reunion plays with Dougal in the party ([scripts](systems/scripts.md#faults)); and Sense Aura's "Hitpoints" becomes "Hit Points" ([combat-actions](systems/combat-actions.md#spells-potions-and-skills-in-a-turn)). Those are the least of it. The user knows of more from playing, each to be looked into and settled by itself: Becan disappears in some circumstances; the end of Shamsuk's Tower can be done out of order, which keeps Farris, who's only meant to be along for a while, in the party; and Fyrsil offers to barter but has no shop. The rest are to be found by going through the game town by town, so it's a run of slices with no known end, not one | L |
 | **The cheats' toggles and `!version`,** which need engine options first ([hardcoded content](hardcoded-content.md#cheats)) | S |
@@ -60,7 +60,6 @@ What the design holds to, which a prototype (G0, in two rounds, Dec 30, 2026, on
 
 | Slice | | Size |
 | --- | --- | --- |
-| **G1** | Drawing: TTF and OTF fonts, and native resolution. One painter for every view, a mod's bitmap font, boxes with their borders and 9-slices are done ([ui](systems/ui.md#boxes)) | M |
 | **G2** | The rules that only the menus hold move out of them, such as that a battle can't be saved in and what a turn lets a member equip, and the mouse in the pause menu goes on the tapes. Check whether a tape's wheel over a held battle menu replays to the same row | M |
 | **G3** | The format, with the conversation box as its first screen, and its preview in the editor. First, two mods that change different fields of one element in a map are no longer reported as a conflict | L |
 | **G4** | The trek HUD and popups. The minimap's seen pieces are saved, so they're marked whether or not a minimap is drawn | M |
@@ -82,7 +81,7 @@ A mod made with no dependencies would be a base of its own beside the import: `m
 ### A mod's own assets
 
 - **Collision:** an [opening](systems/plugins.md#openings) cuts a way through a base chunk's wall, but a thick wall's cut sides are hollow. A base chunk's surfaces and trigger triangles can't be changed without a collision file of the mod's own. A placed model can be [solid](systems/plugins.md#solid-models), but its footsteps sound like the default surface, and its shape doesn't move with an animation.
-- TTF and OTF fonts can't be brought in ([G1](#moddable-menus)); a bitmap one [can](formats/text.md#a-mods-own-font). Nor can fills.
+- Fills can't be brought in. A font from a TTF or an OTF is [drawn a character at a time](formats/text.md#a-font-from-a-ttf-or-an-otf): no kerning, and no Arabic, Hebrew or Indic.
 - A replaced texture keeps the old one's blending, so holes in place of a solid one aren't cut out ([plugins](systems/plugins.md#a-mods-assets)).
 - Bringing in an animation drops its movement to the side and its turn, so neither carries a body in a shot ([cinematics](systems/cinematics.md#to-the-side-and-turning)). A mod's own model on an armature is carried by no animation but its walk and run.
 - Animations, animated actors, people in place of the game's, fingers and faces have been tried only with files made by script, not with an artist's.
@@ -209,7 +208,6 @@ The reasons and the likely fixes are in [lua](systems/lua.md#whats-left).
 Work that's in the views and could be the core's, where a test can reach it ([ui](systems/ui.md)):
 
 - `UiPainter` works out a popup's layout and its mouse hit-testing from the measured text.
-- A popup's box and a message's show and go at once while their text fades, where the original's fade alike ([pause menu](systems/pause-menu.md)). `UiPainter.Panel` would take the canvas's opacity.
 - The aim marker's view sweeps the world for its floor on every drawn frame. The battle's frame could carry it, as it does the ring's ground.
 
 ### Releases
@@ -262,6 +260,7 @@ The [plugin format](systems/plugins.md), the [mod writer](systems/mod-writer.md)
 - **[Composed shots](systems/cinematics.md#composed-shots):** **C0** [the timeline](systems/editor.md#a-cinematics-timeline) · **C1** the shots, played · **C2** [the camera](systems/editor.md#a-composed-shots-camera) · **C2b** [the cast](systems/editor.md#a-composed-shots-cast) · **C2c** [animations that carry](systems/cinematics.md#carried-by-an-animation) · **C3** [a camera from Blender](systems/cinematics.md#a-move-from-blender) · **C4** [dissolves](systems/cinematics.md#dissolves) and [shake](systems/cinematics.md#a-camera-that-shakes) · **C5** [weather](systems/cinematics.md#weather-wind-and-lightning) and [effects](systems/cinematics.md#effects) · **C5b** [sound effects](systems/cinematics.md#sounds) · **C6** [a mod's own sounds and music](systems/audio.md#a-mods-own-sounds)
 - **Bodies:** **B1** [places in an animation](systems/editor.md#a-place-in-an-animation) · **B2** [looking](systems/scripts.md#looking-at-something) · **B3** [a new model for one of the game's people](formats/actors.md#one-in-place-of-another) · **B4** [grips](formats/actors.md#grips) · **B5** [eyes and faces](formats/actors.md#expressions)
 - **Music as notes:** **N1** [to a tracker and back](systems/audio.md#music-from-a-tracker)
+- **Moddable menus:** **G0** the prototype · **G1** drawing: [one painter](systems/ui.md#the-screen), [boxes](systems/ui.md#boxes), [a mod's fonts](formats/text.md#a-mods-own-font) and [native resolution](systems/ui.md#a-native-screen)
 
 ### Phase 6: Enhancements
 

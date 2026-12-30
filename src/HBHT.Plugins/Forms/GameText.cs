@@ -30,9 +30,9 @@ public static class GameText
     /// <summary>What the game leaves out of a text as its font has nothing for it, in words, or null where it shows it all.</summary>
     public static string? Unshown(PluginSet plugins, string text)
     {
-        if (System.Text.Ascii.IsValid(text) || plugins.TrySingleton<GameRecord>() is not { } game || plugins.TryGet<FontRecord>(game.MainFont) is not { Sheet: not null } font)
+        if (System.Text.Ascii.IsValid(text) || plugins.TrySingleton<GameRecord>() is not { } game || plugins.Faces(game.MainFont) is not { Count: > 0 } faces)
             return null;
-        var missing = text.Where(c => c >= ' ' && !font.Has(c)).Distinct().ToList();
+        var missing = text.Where(c => c >= ' ' && !FontFace.Draws(faces, c)).Distinct().ToList();
         return missing.Count == 0 ? null : $"The game's font has no {string.Join(", ", missing)}, so {(missing.Count == 1 ? "it's" : "they're")} left out.";
     }
 }

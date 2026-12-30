@@ -221,6 +221,12 @@ public static class RecordTypes
     /// </summary>
     public const string Fill = "fill";
 
+    /// <summary>
+    /// A font's outlines: an asset alone, a TTF or an OTF of a mod's, which a font record names with the size it's drawn at (docs/formats/text.md#a-font-from-a-ttf-or-an-otf).
+    /// The base game has none.
+    /// </summary>
+    public const string Typeface = "typeface";
+
     /// <summary>How the combat AI plays: its styles, scores, morale, leader, flight and arms (docs/systems/combat-ai.md#the-ai-record), keyed by a decimal number; the base game's is <c>aidyn:ai/0</c>.</summary>
     public const string Ai = "ai";
 
@@ -312,6 +318,7 @@ public static class RecordTypes
         new(Ai, typeof(AiRecord), KeyKind.Decimal),
         new(Wanderers, typeof(WanderersRecord), KeyKind.Decimal),
         new(Backdrop, typeof(BackdropRecord), KeyKind.Decimal),
+        new(Typeface, null, KeyKind.Decimal),
         new(Lua, null, KeyKind.File),
         new(Who, null, KeyKind.Who),
     ];

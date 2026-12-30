@@ -112,7 +112,7 @@ public partial class ConversationBoxView : Control
         _drawnAlpha = Box.Alpha;
         // The fade is the whole box's, its panel, portrait and text alike.
         _on.Opacity = Box.Alpha / 255f;
-        _ui.Panel(_on, layout.Panel, _on.Opacity);
+        _ui.Panel(_on, layout.Panel);
         _ui.Image(_on, BorderImage, layout.BorderX, layout.BorderY);
         _ui.Image(_on, PortraitOf(layout.Speaker), layout.PortraitX, layout.PortraitY);
 

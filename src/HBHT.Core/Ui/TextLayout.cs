@@ -5,12 +5,19 @@ namespace HBHT.Core.Ui;
 
 /// <summary>
 /// A glyph placed on the original's 320 × 240 screen: a piece of its font's sheet, drawn at
-/// <see cref="X"/>, <see cref="Y"/> and scaled by the text's scale.
+/// <see cref="X"/>, <see cref="Y"/> and scaled by the text's scale. An outline's is the piece of its place in the line that shows, as wide as it
+/// moves the pen and as tall as a character.
 /// </summary>
-/// <param name="SourceX">Where the piece starts on the sheet, in texels.</param>
+/// <param name="SourceX">Where the piece starts on the sheet, in texels, or in an outline's own place.</param>
 /// <param name="Width">The piece's size on the sheet, in texels.</param>
 /// <param name="Color">What the sheet's texels are multiplied by.</param>
-public readonly record struct PlacedGlyph(int X, int Y, int SourceX, int SourceY, int Width, int Height, Rgba Color);
+/// <param name="Face">Which of <see cref="TextLayout.Faces"/> it's from.</param>
+/// <param name="Glyph">Which of an outline's glyphs it is.</param>
+/// <param name="Shift">
+/// How far right of <see cref="X"/> it would be if it could stand within a pixel, for a screen that has pixels finer than the menus': a word's letters are spread
+/// evenly over the room it takes in whole ones.
+/// </param>
+public readonly record struct PlacedGlyph(int X, int Y, int SourceX, int SourceY, int Width, int Height, Rgba Color, int Face = 0, int Glyph = 0, float Shift = 0);
 
 /// <summary>A rectangle on the 320 × 240 screen, right and bottom exclusive, as the original's widgets bound what they draw.</summary>
 public readonly record struct ScreenRect(int Left, int Top, int Right, int Bottom);
@@ -27,24 +34,52 @@ public sealed record TextRun(IReadOnlyList<PlacedGlyph> Glyphs, int Height);
 /// line breaks and the space is dropped. A space at the start of a line takes no room, and a word
 /// longer than the line runs past the edge. Lines are the cell's height plus 2 apart. Characters
 /// the font has no glyph for are skipped, and so are control characters but the newline, which
-/// the original reads garbage for.
+/// the original reads garbage for. A mod's font may be an outline, whose characters are laid out alike by their widths in whole pixels, and may have
+/// another fill in what it hasn't got, whose lines are in the middle of its own (docs/formats/text.md#a-mods-own-font).
 /// </remarks>
-public sealed class TextLayout(FontRecord font)
+public sealed class TextLayout
 {
-    /// <summary>The font's characters, which a font that can be drawn has (<c>PluginSet.Validate</c>).</summary>
-    public FontSheet Sheet { get; } = font.Sheet ?? throw new ArgumentException($"{font.Id} has nothing to draw its characters from.");
+    private readonly bool _hasOutline;
+
+    /// <param name="faces">What its characters are drawn from, each filling in for those before it (<see cref="PluginSet.Faces"/>). Lines are as far apart as the first's.</param>
+    public TextLayout(IReadOnlyList<FontFace> faces)
+    {
+        Faces = faces is { Count: > 0 } ? faces : throw new ArgumentException("There's nothing to draw the font's characters from.");
+        _hasOutline = faces.Any(f => f.Outline is not null);
+    }
+
+    /// <summary>A layout in a font with a sheet, by itself.</summary>
+    public TextLayout(FontRecord font) : this(FontFace.Of(font) is { } face ? [face] : [])
+    {
+    }
+
+    /// <summary>What the font's characters are drawn from, itself first.</summary>
+    public IReadOnlyList<FontFace> Faces { get; }
+
+    /// <summary>The layout of a font by its record.</summary>
+    public static TextLayout Of(PluginSet plugins, RecordId font) => new(plugins.Faces(font));
 
     /// <summary>The layout of the main font, which the game record names (<see cref="GameRecord.MainFont"/>).</summary>
-    public static TextLayout Main(PluginSet plugins) => new(plugins.Get<FontRecord>(plugins.Singleton<GameRecord>().MainFont));
+    public static TextLayout Main(PluginSet plugins) => Of(plugins, plugins.Singleton<GameRecord>().MainFont);
 
     /// <summary>How far apart lines are.</summary>
-    public int LineHeight(float scaleY = 1) => (int)(Sheet.CellHeight * scaleY + 2f);
+    public int LineHeight(float scaleY = 1) => (int)(Faces[0].Height * scaleY + FontFace.LineGap);
 
-    /// <summary>The glyph a character draws, or none if it isn't drawn (<see cref="FontSheet.GlyphOf"/>).</summary>
-    public int? Glyph(char c) => Sheet.GlyphOf(c);
+    /// <summary>The glyph a character draws, or none if it isn't drawn (<see cref="FontFace.GlyphOf"/>).</summary>
+    public int? Glyph(char c) => Find(c)?.Glyph;
+
+    private (int Face, int Glyph)? Find(char c)
+    {
+        for (var i = 0; i < Faces.Count; i++)
+        {
+            if (Faces[i].GlyphOf(c) is { } glyph)
+                return (i, glyph);
+        }
+        return null;
+    }
 
     /// <summary>How far a character moves the pen (<c>GetCharWidthScaled</c>).</summary>
-    public int Advance(char c, float scaleX = 1) => Glyph(c) is { } glyph ? (int)(Sheet.Widths[glyph] * scaleX) : 0;
+    public int Advance(char c, float scaleX = 1) => Find(c) is var (face, glyph) ? (int)(Faces[face].WidthOf(glyph) * scaleX) : 0;
 
     /// <summary>How wide text is on one line, newlines ignored (<c>GetWidthScaled</c>).</summary>
     public int Width(string text, float scaleX = 1)
@@ -88,11 +123,11 @@ public sealed class TextLayout(FontRecord font)
     {
         if (bounds.Right <= bounds.Left || bounds.Bottom <= bounds.Top)
             return new TextRun([], 0);
-        var glyphs = new List<PlacedGlyph>();
-        var lastLine = Walk(text, x, y, bounds.Right, scaleX, scaleY, (c, glyph, penX, penY) =>
+        var glyphs = new List<PlacedGlyph>(text.Length);
+        var lastLine = Walk(text, x, y, bounds.Right, scaleX, scaleY, (c, glyph, penX, penY, shift) =>
         {
             if (Clip(glyph, penX, penY, bounds, scaleX, scaleY) is { } placed)
-                glyphs.Add(placed with { Color = ColorOf(c, color) });
+                glyphs.Add(placed with { Color = ColorOf(c, Faces[glyph.Face], color), Shift = shift });
         });
         return new TextRun(glyphs, lastLine + LineHeight(scaleY) - y);
     }
@@ -101,10 +136,12 @@ public sealed class TextLayout(FontRecord font)
     /// Moves the pen through the text, calling <paramref name="draw"/> for each glyph, and returns the
     /// last line's top.
     /// </summary>
-    private int Walk(string text, int x, int y, int right, float scaleX, float scaleY, Action<char, int, int, int>? draw)
+    private int Walk(string text, int x, int y, int right, float scaleX, float scaleY, Action<char, (int Face, int Glyph), int, int, float>? draw)
     {
         var lineHeight = LineHeight(scaleY);
         var penX = x;
+        // The word that the pen is in: where it begins, how far its letters would have gone by now, and how much of that they're to go.
+        var (word, within, share) = (x, 0f, 1f);
         for (var i = 0; i < text.Length; i++)
         {
             var c = text[i];
@@ -113,13 +150,16 @@ public sealed class TextLayout(FontRecord font)
                 y += lineHeight;
                 penX = x;
             }
-            else if (Glyph(c) is not { } glyph)
+            else if (Find(c) is not { } glyph)
             {
             }
             else if (c != ' ')
             {
-                draw?.Invoke(c, glyph, penX, y);
+                if (draw is not null && _hasOutline && (i == 0 || text[i - 1] is ' ' or '\n'))
+                    (word, within, share) = (penX, 0, Share(text, i));
+                draw?.Invoke(c, glyph, penX, y, _hasOutline ? word + within * share * scaleX - penX : 0);
                 penX += Advance(c, scaleX);
+                within += Faces[glyph.Face].TrueWidthOf(glyph.Glyph);
             }
             else if (penX != x)
             {
@@ -137,14 +177,30 @@ public sealed class TextLayout(FontRecord font)
         return y;
     }
 
+    /// <summary>How much of the width of a word's letters, as they'd be with nothing rounded, it takes in whole pixels.</summary>
+    private float Share(string text, int start)
+    {
+        var (whole, exact) = (0, 0f);
+        for (var i = start; i < text.Length && text[i] is not ' ' and not '\n'; i++)
+        {
+            if (Find(text[i]) is not var (face, glyph))
+                continue;
+            whole += Faces[face].WidthOf(glyph);
+            exact += Faces[face].TrueWidthOf(glyph);
+        }
+        return exact > 0 ? whole / exact : 1;
+    }
+
     /// <summary>
     /// The part of a glyph inside the bounds. The original tests against the unscaled cell, and
     /// scales only how much it cuts off.
     /// </summary>
-    private PlacedGlyph? Clip(int glyph, int x, int y, ScreenRect bounds, float scaleX, float scaleY)
+    private PlacedGlyph? Clip((int Face, int Glyph) of, int x, int y, ScreenRect bounds, float scaleX, float scaleY)
     {
-        var width = Sheet.Widths[glyph];
-        var height = Sheet.CellHeight;
+        var (face, glyph) = (Faces[of.Face], of.Glyph);
+        var width = face.WidthOf(glyph);
+        var height = face.Height;
+        y += (Faces[0].Height - height) / 2;
         if (y + height <= bounds.Top || bounds.Bottom <= y)
             return null;
 
@@ -155,11 +211,10 @@ public sealed class TextLayout(FontRecord font)
         if (left >= width - cutRight || top >= height - cutBottom)
             return null;
 
-        var sourceX = glyph / Sheet.Rows * Sheet.CellWidth;
-        var sourceY = glyph % Sheet.Rows * Sheet.CellHeight;
-        return new PlacedGlyph(x + left, y + top, sourceX + left, sourceY + top, width - cutRight - left, height - cutBottom - top, default);
+        var (sourceX, sourceY) = face.Sheet is { } sheet ? (glyph / sheet.Rows * sheet.CellWidth, glyph % sheet.Rows * sheet.CellHeight) : (0, 0);
+        return new PlacedGlyph(x + left, y + top, sourceX + left, sourceY + top, width - cutRight - left, height - cutBottom - top, default, of.Face, face.Sheet is null ? glyph : 0);
     }
 
-    private Rgba ColorOf(char c, Rgba text) =>
-        c > '~' && Sheet.ButtonColors?.TryGetValue(c.ToString(), out var button) == true ? button with { A = text.A } : text;
+    private static Rgba ColorOf(char c, FontFace face, Rgba text) =>
+        c > '~' && face.Sheet?.ButtonColors?.TryGetValue(c.ToString(), out var button) == true ? button with { A = text.A } : text;
 }

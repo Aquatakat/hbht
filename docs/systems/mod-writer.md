@@ -138,7 +138,7 @@ A step says what it renamed (`SessionChange.Renamed`), the other way about when 
 - Moving a record to another file.
 - Renaming the mod: its ID is in every record it has, in other mods and in saves.
 - A name kept for old saves: a save made before a rename doesn't find the record by its new ID.
-- Bringing in a TTF or OTF font, and collision.
+- Bringing in collision.
 
 ## Tests
 

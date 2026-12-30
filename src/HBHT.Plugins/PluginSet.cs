@@ -332,7 +332,7 @@ public sealed partial class PluginSet
     /// <summary>
     /// What a record's references name, for <see cref="Validate"/> (docs/systems/plugins.md#references): an ID of a type its field allows
     /// (<see cref="RefersToAttribute"/>), and one some plugin has. A type with a class is had as a record; a map object as an element of its
-    /// chunk's objects; an asset (a scene, texture, image, sample, collision or fill) as a file under a plugin's <c>assets/</c>, of any
+    /// chunk's objects; an asset (a scene, texture, image, sample, typeface, collision or fill) as a file under a plugin's <c>assets/</c>, of any
     /// extension, a mod's animation among them; one of the game's animations, a clip in its scene's glTF with no file of its own, by its type alone, since finding it means reading its scene.
     /// </summary>
     private sealed class ReferenceTargets(PluginSet set)

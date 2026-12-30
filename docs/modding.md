@@ -19,7 +19,7 @@ A mod is a plugin, a folder of JSON the game loads after the base game. The base
 
 **What's on a map is placed by hand**: open a map set or a chunk, and drag someone, an item or a scene onto the ground from the list, or right-click where it goes. Click a thing to pick it, then drag it. The dot on the ring about it changes how far it reaches: how far an enemy chases, someone wanders, or a sound is heard. For a container, a door, a tripwire and the like, and for an enemy that chases, the ground it covers is coloured too: that's where the player has to stand, or how far the enemy goes. A right-click on the ground can also have a new game start there. [Placing on the map](systems/editor.md#placing-on-the-map) has every key.
 
-**Your own pictures, models and sounds** are dropped on the window, or picked with Edit, *Bring in pictures, sounds, models and animations…* ([your own art](#your-own-art), [sounds and music](#sounds-and-music)).
+**Your own pictures, models and sounds** are dropped on the window, or picked with Edit, *Bring in pictures, sounds, models, animations and fonts…* ([your own art](#your-own-art), [sounds and music](#sounds-and-music)).
 
 [Lua](#lua) is written in the editor too. Add a *Call Lua* to a trigger's *Do* or to a conversation's line, type a name for a function and press Ctrl+Enter, and it's made, with what it's given in a comment over it. Functions, records and what `e` has are offered as you type, records by their names; what's wrong is marked and said, with a button where it can be put right, such as a flag the op has to say it changes; and F5 tries it, with no need to play up to the battle it's for.
 
@@ -618,7 +618,31 @@ But for a sound, there's no record to write. An asset is a file in the mod's `as
 
 ### Fonts
 
-The game writes in two fonts: the main one, and a slim one for the Party tab's lists and details. A font is a picture of its characters and a record that says where each one is. To make one, start from the game's:
+The game writes in two fonts: the main one, and a slim one for the Party tab's lists and details. Yours can be a font file, or a picture you draw.
+
+#### From a TTF or an OTF
+
+1. **Bring it in.** Drop the file on the editor's window, or run `hbht-cli mod bring runes.ttf -m mymod`. That makes a font of it, `mymod:font/runes`, at a size that fits the menus.
+2. **Have the game use it**: patch `aidyn:game/0`'s `mainFont`, its `slimFont`, or both.
+
+```jsonc
+{ "id": "mymod:font/runes", "label": "Runes", "fallback": "aidyn:font/0",
+  "outline": { "file": "mymod:typeface/runes", "size": 8, "lineHeight": 11, "without": "<>|^_\\`~" } },
+{ "patch": "aidyn:game/0", "mainFont": "mymod:font/runes" }
+```
+
+- **Fonts made of pixels look best.** The menus are only 240 pixels tall, or 360 or 480 if the player chooses, so an ordinary font has very few pixels for each letter, and its `o` and `a` can look alike. A pixel font is clean at the size it was drawn for: set `size` to that, often 8 or 16.
+- **`smooth`** softens the edges. That can make an ordinary font easier to read, and a pixel font blurry.
+- **`lineHeight`** is how far apart lines are. The menus' lists leave room for 11, so taller lines run into each other there.
+- **`baseline`** moves the text up or down in its line: it's how many pixels under the line's top the letters stand. Leave it out unless they look too high or too low.
+- **`fallback`** is the font for any character yours hasn't got. Keep it as `aidyn:font/0`, which has the controller's buttons.
+- **`without`** lists characters to leave to the fallback even if your font has them. The game uses those above as signs: `<` is a skull, `>` a heart, and the last three are keys on the screen where the player types a name.
+- **It's for languages written left to right, a letter at a time**: English, French, Polish, Greek, Russian and so on. Arabic, Hebrew and Hindi don't come out right. Letters aren't kerned, so a pair such as `AV` may look a little far apart.
+- **Check the font's licence** before you share the mod, as the font goes with it. The Problems panel says so if the font itself forbids it.
+
+#### From a picture
+
+The font is a picture of its characters, and a record that says where each one is. To make one, start from the game's:
 
 1. **Get the picture.** The main font's is `assets/aidyn/image/0x001C.png` in the `aidyn.base` folder, and the slim one's `0x001D.png`. Copy it, draw over it and bring it in as `mymod:image/runes`. The characters are white on nothing: the game gives them their colour. A character sits at the left of its cell.
 2. **Make the record.** If your picture has its characters where the game's has them, copy the game's, in the editor or with `hbht-cli mod make mymod:font/runes -m mymod --from aidyn:font/0`. If not, write a new one, as below. A copy would keep the game's `glyphs` for any character you don't give, the controller's buttons among them.
@@ -633,7 +657,7 @@ The game writes in two fonts: the main one, and a slim one for the Party tab's l
 ```
 
 - **A character with no glyph is left out of the text.** Give it the space, the letters, the figures and the marks. The Problems panel names the letters and figures that are missing.
-- **The controller's buttons are characters too**, `\u007F` to `\u0089`, with their colours in `buttonColors`. A copy of the main font has them.
+- **The controller's buttons are characters too**, `\u007F` to `\u0089`, with their colours in `buttonColors`. A copy of the main font has them, and so does any font whose `fallback` is `aidyn:font/0`.
 - **Two characters can share a cell**, so capitals can stand in for small letters.
 - **Keep it about the size of the old one.** The menus are laid out for characters 9 pixels tall and about 6 wide. Taller ones run into the next row, and wider ones past the end of the line.
 - **To only redraw the game's font**, put your picture in place of `aidyn:image/0x001C`, and patch `aidyn:font/0`'s widths if they change. That picture can be larger, for sharper letters: it's drawn at the old one's size.

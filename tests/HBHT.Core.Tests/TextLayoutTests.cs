@@ -241,4 +241,64 @@ public class TextLayoutTests
 
         Assert.Equal([White], run.Glyphs.Select(g => g.Color));
     }
+
+    // ---- An outline -------------------------------------------------------------------------------------------------------
+
+    /// <summary>At 10 pixels, lines 12 apart: ' ' is 3 wide of 2.5, 'i' 3 of 2.6, 'm' 8 of 8.2 and 'n' 6 of 6.</summary>
+    private static TextLayout Outline(params FontFace[] fallback)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hbht-{Guid.NewGuid():N}.ttf");
+        File.WriteAllBytes(path, TestFont.Make([(' ', 250), ('i', 260), ('m', 820), ('n', 600)]));
+        try
+        {
+            var font = new FontRecord(RecordId.Decimal(RecordTypes.Font, 5), Outline: new FontOutline(RecordId.Parse("mymod:typeface/runes"), 10, 12));
+            return new TextLayout([FontFace.Of(font, _ => path)!, .. fallback]);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void AnOutlineIsLaidOutInWholePixels()
+    {
+        var layout = Outline();
+        Assert.Equal((12, 26), (layout.LineHeight(), layout.Width("min nk")));
+        var run = layout.Print("min mn", 10, 20, new ScreenRect(0, 0, 40, 240), White);
+        // The second word would end at 10 + 17 + 3 + 14.
+        Assert.Equal([(10, 20), (18, 20), (21, 20), (10, 32), (18, 32)], Positions(run));
+        Assert.Equal([3, 2, 4, 3, 4], run.Glyphs.Select(g => g.Glyph));
+        Assert.Equal(24, run.Height);
+    }
+
+    [Fact]
+    public void AWordsLettersAreSpreadOverItsRoom()
+    {
+        var glyphs = Outline().Print("min n", 10, 20, Screen, White).Glyphs;
+        // 8.2, 2.6 and 6 are spread over 17, so every word begins where it does in whole pixels.
+        const float Share = 17 / 16.8f;
+        Assert.Equal([0, 8.2f * Share - 8, 10.8f * Share - 11, 0], glyphs.Select(g => g.Shift), (a, b) => Math.Abs(a - b) < 0.001f);
+        Assert.All(Layout.Print("ab ab", 0, 0, Screen, White).Glyphs, g => Assert.Equal(0, g.Shift));
+    }
+
+    [Fact]
+    public void AnOutlineIsCutAtItsBounds()
+    {
+        // Its place is 10 tall, of which the bounds have the last 8 and, of 8 across, the first 5.
+        var glyph = Assert.Single(Outline().Print("m", 10, 20, new ScreenRect(10, 22, 15, 240), White).Glyphs);
+        Assert.Equal((10, 22, 0, 2, 5, 8), (glyph.X, glyph.Y, glyph.SourceX, glyph.SourceY, glyph.Width, glyph.Height));
+    }
+
+    [Fact]
+    public void AFallbacksCharactersAreInTheMiddleOfTheLine()
+    {
+        var layout = Outline(FontFace.Of(Font())!);
+        Assert.Equal(6 + 7 + 5, layout.Width("n\u007Fa"));
+        var glyphs = layout.Print("n\u007Fa", 0, 20, Screen, White).Glyphs;
+        Assert.Equal([0, 1, 1], glyphs.Select(g => g.Face));
+        // Its button has a colour of its own, and its place is 9 tall in one of 10.
+        Assert.Equal([White, new Rgba(0, 0, 164, 255), White], glyphs.Select(g => g.Color));
+        Assert.Equal(new PlacedGlyph(6, 20, 0, 27, 7, 9, new Rgba(0, 0, 164, 255), 1), glyphs[1]);
+    }
 }

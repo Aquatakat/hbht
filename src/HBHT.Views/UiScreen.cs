@@ -16,6 +16,10 @@ namespace HBHT.Views;
 /// <see cref="Lines"/> sets its height: 240 is the original's, and 480 draws everything half the
 /// size, with room for twice as much. It's never narrower than 4:3; a narrower control shows it
 /// letterboxed.
+/// <para>
+/// A screen that <see cref="IsNative"/> is laid out by the same lines, and the views on it are none the wiser, but it's drawn at the pixels of what it's shown on
+/// (docs/systems/ui.md#a-native-screen).
+/// </para>
 /// </remarks>
 public partial class UiScreen : Control
 {
@@ -108,8 +112,25 @@ public partial class UiScreen : Control
         }
     }
 
-    /// <summary>The screen's size in its pixels.</summary>
-    public Vector2I CanvasSize => _viewport.Size;
+    /// <summary>The screen's size in the pixels its views lay themselves out by.</summary>
+    public Vector2I CanvasSize { get; private set; } = new(Width, Height);
+
+    /// <summary>
+    /// Whether it's drawn at the pixels of what it's shown on, rather than at <see cref="Lines"/> and then scaled up. The views' layout is the same, to the word: they draw in the menus' pixels, and
+    /// text and boxes come out sharp at any size.
+    /// </summary>
+    public bool IsNative
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            ShowFilter();
+            Fit();
+        }
+    }
 
     public UiFilter Filter
     {
@@ -117,9 +138,12 @@ public partial class UiScreen : Control
         set
         {
             _filter = value;
-            _material.SetShaderParameter("mode", (int)value);
+            ShowFilter();
         }
     }
+
+    // A native screen is shown pixel for pixel, so there's nothing to filter.
+    private void ShowFilter() => _material.SetShaderParameter("mode", (int)(IsNative ? UiFilter.Pixels : _filter));
 
     /// <summary>
     /// Whether a pixel at the edge of two of the screen's is some of each, so that at a size that isn't a whole number of times the screen's they're all as wide as one another: off by default, and on
@@ -152,6 +176,9 @@ public partial class UiScreen : Control
         get
         {
             var canvas = (Vector2)CanvasSize;
+            // Its width was rounded to a whole number, which would leave a line of a native screen's fine pixels bare at an edge.
+            if (IsNative && canvas.X > NarrowestAt(_lines))
+                return new Rect2(Vector2.Zero, Size);
             var scale = Math.Min(Size.X / canvas.X, Size.Y / canvas.Y);
             var size = canvas * scale;
             return new Rect2((Size - size) / 2, size);
@@ -162,7 +189,7 @@ public partial class UiScreen : Control
     {
         switch ((long)what)
         {
-            case NotificationResized:
+            case NotificationResized or NotificationEnterTree:
                 Fit();
                 break;
             // A SubViewport finds what's under the mouse for its motion only once it's told the mouse is in it, as a
@@ -176,20 +203,37 @@ public partial class UiScreen : Control
         }
     }
 
+    /// <summary>How wide a 4:3 screen is, as none is narrower.</summary>
+    private static int NarrowestAt(int lines) => (int)Math.Round(lines * 4 / 3.0);
+
     /// <summary>Sizes the screen to <see cref="Lines"/> and this control's shape.</summary>
     private void Fit()
     {
-        var minimum = (int)Math.Round(_lines * 4 / 3.0);
+        var minimum = NarrowestAt(_lines);
         var width = Size.Y > 0 ? Math.Max(minimum, (int)Math.Round(_lines * Size.X / Size.Y)) : minimum;
         var size = new Vector2I(width, _lines);
-        if (_viewport.Size != size)
+        if (CanvasSize != size)
         {
-            _viewport.Size = size;
+            CanvasSize = size;
             Canvas.Size = size;
             _backdrop.Size = size;
         }
+        var pixels = IsNative ? (Vector2I)(ScreenRect.Size * OnOutput.Scale).Round().Max(Vector2.One) : size;
+        if (_viewport.Size != pixels || _viewport.Size2DOverrideStretch != IsNative || IsNative && _viewport.Size2DOverride != size)
+        {
+            var redraw = IsNative || _viewport.Size2DOverrideStretch;
+            _viewport.Size = pixels;
+            _viewport.Size2DOverride = IsNative ? size : Vector2I.Zero;
+            _viewport.Size2DOverrideStretch = IsNative;
+            // What's drawn for one number of pixels isn't sharp at another.
+            if (redraw)
+                Canvas.PropagateCall(CanvasItem.MethodName.QueueRedraw);
+        }
         QueueRedraw();
     }
+
+    /// <summary>From this control to the pixels it's shown on.</summary>
+    private Transform2D OnOutput => IsInsideTree() ? GetViewportTransform() * GetGlobalTransform() : Transform2D.Identity;
 
     /// <summary>
     /// Whether the mouse reaches the views on the screen, its position mapped into the screen's
@@ -236,5 +280,16 @@ public partial class UiScreen : Control
     /// <summary>The screen as it's drawn, in its own pixels, before it's scaled up.</summary>
     public Image Capture() => _viewport.GetTexture().GetImage();
 
-    public override void _Draw() => DrawTextureRect(_viewport.GetTexture(), ScreenRect, false);
+    public override void _Draw()
+    {
+        var rect = ScreenRect;
+        if (IsNative)
+        {
+            // From a whole pixel, and as large as it was drawn.
+            var output = OnOutput;
+            var corner = output.AffineInverse() * (output * rect.Position).Round();
+            rect = new Rect2(corner, _viewport.Size / output.Scale);
+        }
+        DrawTextureRect(_viewport.GetTexture(), rect, false);
+    }
 }

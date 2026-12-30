@@ -11,14 +11,24 @@ The original draws its UI on a 320 × 240 screen; the Expansion Pak's high-resol
 - **The soft look is the video output.** The emulator's captures are 640 × 240: each line's 320 pixels spread over 640 by linear interpolation, lines untouched. A real console's VI adds anti-aliasing and divot filters, and the TV more.
 - **Overscan bars** (`Graphics::EndList`): in 1.0 and 1.1, black rectangles 16 pixels at the left and right and 12 at the top and bottom, drawn after everything; the EU version draws 18 and 12. The UI's own boxes run under them.
 
-`UiScreen` (in `HBHT.Views`, which the runtime and the editor share) draws the UI the same way: views draw in a `SubViewport`, in its pixels, with linear filtering, and the screen is scaled up to fill the window by one of three filters (`UiFilter`): **VideoOut** (the default, each line doubled in width with the averages between, then scaled up sharp), **Pixels** (sharp) and **Smooth** (bilinear). The screen is `Lines` pixels tall, 240 by default, and as wide as the window's shape, never narrower than 4:3. Views lay themselves out by its size; a taller screen draws the UI smaller, with room for more, and text is always drawn pixel for pixel and wraps at the same widths. The canvas blends in on-screen values, premultiplied, so a glyph's alpha and colour multiply as the N64's do. A screen that `ForwardsMouse` passes the mouse to its views in its own pixels, where hovering a choice or row moves the cursor (the pause menu, the title and the editor's panels). The editor's `UiScreenOptions` holds a preview's zoom, aspect, lines and filter ([editor](editor.md#the-command-line)).
+`UiScreen` (in `HBHT.Views`, which the runtime and the editor share) draws the UI the same way: views draw in a `SubViewport`, in its pixels, with linear filtering, and the screen is scaled up to fill the window by one of three filters (`UiFilter`): **VideoOut** (the default, each line doubled in width with the averages between, then scaled up sharp), **Pixels** (sharp) and **Smooth** (bilinear). The screen is `Lines` pixels tall, 240 by default, and as wide as the window's shape, never narrower than 4:3. Views lay themselves out by its size; a taller screen draws the UI smaller, with room for more, and text is always drawn pixel for pixel and wraps at the same widths. Everything on it is in its own pixels, but on [a native screen](#a-native-screen). The canvas blends in on-screen values, premultiplied, so a glyph's alpha and colour multiply as the N64's do. A screen that `ForwardsMouse` passes the mouse to its views in its own pixels, where hovering a choice or row moves the cursor (the pause menu, the title and the editor's panels). The editor's `UiScreenOptions` holds a preview's zoom, aspect, lines and filter ([editor](editor.md#the-command-line)).
 
 **Scaled images sample as the RDP does:** its first pixel on the first texel and a step of the scale per pixel, where Godot's linear filter starts half a step in. `UiPainter` offsets the source rectangle to match.
 
 **One painter** (`UiPainter`) draws for every view of a plugin set, whatever screen it's on and whether the runtime or the editor has it (`UiPainter.For`), so each font and image is decoded once. A loaded set never changes, so plugins that are loaded again have a painter of their own, and the old one goes with its set. What a view has of its own is a `UiCanvas`, with its opacity and its transform, which the view makes as it's built and hands the painter as it draws.
 
 - **A view with a `UiCanvas` draws nothing by its own methods.** Godot gives a canvas item one material, and a box's numbers are its material's, so each box is a canvas item of its own under the view, and what's drawn after it another, in the order they're drawn in. What the view drew itself would come out under its boxes.
-- **It fades by `UiCanvas.Opacity`,** or by its `Modulate`, but not by `SelfModulate`, which doesn't reach the items. A box has an alpha of its own that opacity doesn't count in: a popup's or a message's box shows and goes at once while its text fades.
+- **It fades by `UiCanvas.Opacity`,** or by its `Modulate`, but not by `SelfModulate`, which doesn't reach the items. All that's drawn is times the opacity, a popup's box as its text is ([the popups' fades](pause-menu.md)), so an alpha handed to a box is only for one that's fainter than what's around it.
+
+### A native screen
+
+A `UiScreen` with `IsNative` is drawn at the pixels of what it's shown on, not at its lines and scaled up. Nothing in the game uses it yet: it's for a menu that says its resolution is its own ([roadmap](../roadmap.md#moddable-menus)).
+
+- **The views don't know.** They have the same canvas, `Lines` tall, the same painter and the same mouse, all in the menus' pixels, so the layout is the same and text wraps at the same words. The `SubViewport` is as large as the screen's place in the window and stretches the canvas over it (`Size2DOverride`).
+- **Text from an outline** is drawn at the size it has there, smoothed, with each letter on a whole one of the output's pixels. A word begins where the layout put it, and its letters are spread evenly over the room it was given (`PlacedGlyph.Shift`), as the widths laid out by are whole menu pixels.
+- **Boxes** are told how large a pixel is, so an edge or a border is smoothed over one of those. **Images,** and fonts with a sheet, are filtered as they're enlarged.
+- **A new size draws every view again,** so a resized window is sharp. A view that's moved without being drawn again may have its letters between two pixels, a little soft, until it is.
+- **There's no video filter,** as there's nothing to scale up, and the canvas reaches the window's very edges: its width is rounded to a whole number of the menus' pixels, so it's stretched across by about a thousandth.
 
 ## Boxes
 
@@ -29,15 +39,26 @@ The original draws its UI on a 320 × 240 screen; the Expansion Pak's high-resol
 
 ## Laying text out
 
-`TextLayout` (`HBHT.Core.Ui`) is the font engine's layout, over a font record (`Font::PrintMain`, `GetHeightScaled`, `GetWidthScaled`):
+`TextLayout` (`HBHT.Core.Ui`) is the font engine's layout, over a font record's characters (`PluginSet.Faces`) (`Font::PrintMain`, `GetHeightScaled`, `GetWidthScaled`):
 
 - A character draws its glyph at the pen, as wide as its measured width and a whole cell tall, and moves the pen by that width. A character with no glyph is skipped and takes no room.
 - **Text wraps only at spaces.** After a space, if the next word would end past the right edge, the line breaks and the space is dropped. A space at the start of a line takes no room, and a word longer than the line runs past the edge. `\n` breaks the line.
 - Lines are the cell's height plus 2 apart: 11 pixels in both fonts. The lists' rows are 11 or 13 apart whatever the font is (`ListLayout`).
 - **The main font and the slim one** are those the game record names (`aidyn:game/0`, `mainFont` and `slimFont`): `TextLayout.Main` for what the core measures, `UiPainter.Main` and `Slim` for what's drawn. A mod can name [its own](../formats/text.md#a-mods-own-font).
+- **A font can have another fill in** what it has no glyph for (`fallback`). Lines are as far apart as the first's, and the other's characters are in the middle of them.
 - Text is drawn only inside its widget's bounds. A glyph across an edge is cut, and one outside is dropped. `UiPainter`'s text and images take a clip box, which crops without moving where text wraps.
 - Characters from `0x7F` are the controller buttons, drawn in their own colour with the text's alpha.
 - **A text widget has no font of its own.** It draws, and measures itself, in whatever font the printer has set at the time (`Font.Select`, `0x800AA5D4`; `WidgetClipText.Draw`, `Height`). The main font is set but while a container draws or steps its children: the Party tab's lists (`PartyMenu.ListsDraw` `0x8003140C`, `ListsStep` `0x800314CC`), training's trainer (`TrainingMenu.Draw` `0x80032288`), barter's pile (`BarterMenu.Draw` `0x8003D0D8`), the portraits (`PartyMenu.PortraitsDraw` `0x8003B9A0`) and the details' and parchment popups (`MenuPopup.Draw` `0x80034AF0`) set the slim font and the main one back after. So everything those hold draws in the slim font, whatever it was made under, and a text measured as it's built is measured in the main font unless its builder set the slim one first.
+
+### Outline fonts
+
+A font of a mod's can be a TTF or an OTF ([text](../formats/text.md#a-font-from-a-ttf-or-an-otf)), laid out by the same rules.
+
+- **The core measures it, and Godot only draws it.** `OutlineFont` reads the widths and which glyph each character is, so text is the same length headless, in a tape's replay and on every machine. `OutlineGlyphs` asks Godot's text server for one glyph at a time by its number, and `UiPainter` puts it where the layout has it. Godot never shapes a line, and never looks in the system's fonts.
+- **Widths are whole pixels,** each character's rounded by itself.
+- **On the menus' pixels** a glyph is drawn without smoothing, hinted by the font's own instructions, unless the record says `smooth`. A font made of pixels comes out as it was drawn, at its own size.
+- **A glyph's ink may lean out of its place,** as an italic's does. It's cut only on a side where the layout cut the place.
+- **Trap: the sizes drawn are kept, the last 16 of them.** One that's dropped takes its pictures with it, so a view that was drawn at it has to be drawn again, as every view of a resized screen is.
 
 ## Input
 

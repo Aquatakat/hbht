@@ -56,8 +56,8 @@ public sealed class FontRuleTests : IDisposable
         var font = set.Get<FontRecord>(set.Singleton<GameRecord>().MainFont);
         Assert.Equal("Runes", font.Label);
         Assert.Equal((16, 20), set.ImageSize(font.Sheet!.Image));
-        Assert.True(font.Has('é'));
-        Assert.False(font.Has('a'));
+        Assert.True(FontFace.Draws(set.Faces(font.Id), 'é'));
+        Assert.False(FontFace.Draws(set.Faces(font.Id), 'a'));
         // What a text is said to lose goes by the font the game writes in.
         Assert.Null(GameText.Unshown(set, "é"));
         Assert.Contains("no ü,", GameText.Unshown(set, "Aü"), StringComparison.Ordinal);

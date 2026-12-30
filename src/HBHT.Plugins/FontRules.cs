@@ -9,9 +9,29 @@ internal static class FontRules
     {
         if (record is not FontRecord font)
             yield break;
+        for (var (at, seen) = (font.Fallback, new HashSet<RecordId> { font.Id }); at is { } next; at = set.TryGet<FontRecord>(next)?.Fallback)
+        {
+            if (seen.Add(next))
+                continue;
+            // Only what's in the ring: one that leads to it is right to.
+            if (next == font.Id)
+                yield return ("fallback", next == font.Fallback ? "A font can't fill in for itself." : $"{font.Fallback} comes back to this one for what it hasn't got, so neither fills in for the other.");
+            break;
+        }
+        if (font is { Sheet: not null, Outline: not null })
+        {
+            yield return ("outline", "A font is drawn from its sheet or from an outline, not both: take one out.");
+            yield break;
+        }
+        if (font.Outline is { } outline)
+        {
+            foreach (var problem in OfOutline(outline))
+                yield return problem;
+            yield break;
+        }
         if (font.Sheet is not { } sheet)
         {
-            yield return ("sheet", "A font needs a sheet: the picture its characters are drawn from, and where each is on it.");
+            yield return ("sheet", "A font needs a sheet, the picture its characters are drawn from, and where each is on it, or an outline: a TTF or an OTF.");
             yield break;
         }
         foreach (var (field, value) in new[] { ("rows", sheet.Rows), ("columns", sheet.Columns), ("cellWidth", sheet.CellWidth), ("cellHeight", sheet.CellHeight) })
@@ -49,6 +69,16 @@ internal static class FontRules
             else if (character[0] <= '~')
                 yield return ($"sheet.buttonColors.{character}", "Only a character past the plain keyboard's, as the controller's buttons are, has a colour of its own.");
         }
+    }
+
+    private static IEnumerable<(string, string)> OfOutline(FontOutline outline)
+    {
+        if (outline.Size is < 1 or > FontOutline.Most)
+            yield return ("outline.size", $"It's from 1 to {FontOutline.Most} of the menus' pixels.");
+        if (outline.LineHeight is <= FontFace.LineGap or > FontOutline.Most)
+            yield return ("outline.lineHeight", $"It's from {FontFace.LineGap + 1} to {FontOutline.Most} of the menus' pixels.");
+        if (outline.Baseline is < 0 or > FontOutline.Most)
+            yield return ("outline.baseline", $"It's from 0 to {FontOutline.Most} of the menus' pixels.");
     }
 
     /// <summary>A character as it can be read: the controller's buttons, which nothing else shows, by their codes.</summary>
