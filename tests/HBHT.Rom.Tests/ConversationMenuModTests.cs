@@ -5,6 +5,7 @@ using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
+using HBHT.Rom.Engine;
 
 namespace HBHT.Rom.Tests;
 
@@ -119,5 +120,28 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
         var set = PluginSet.LoadWithProblems([fixture.Data.Dir, _temp.Mod("mymod", """{ "patch": "aidyn:game/0", "menus": { "Conversation": "mymod:menu/gone" } }""")]);
         Assert.Contains(set.Validate().Problems, p => p.Path == "menus.Conversation");
         Assert.Equal(Engine.Menus.Conversation, Show(set).Menu!.Id);
+    }
+
+    /// <summary>What the editor shows the base's menu and the guide's with has each of their elements in it somewhere, someone with a face, and nothing past the screen.</summary>
+    [Fact]
+    public void WhatTheEditorShowsAMenuWithHasAllOfItInSight()
+    {
+        var guides = Load(Mod("mymod", Examples[2]));
+        foreach (var (set, id) in new[] { (fixture.Data.Set, Menus.Conversation), (guides, RecordId.Parse("mymod:menu/talk")) })
+        {
+            var menu = MenuRecord.WhatReads(set.GetJson(id)!)!;
+            var seen = new HashSet<string>();
+            foreach (var situation in MenuSituations.Of(menu.Kind))
+            {
+                var run = new MenuRun(set, situation.Make(set), menu, keepsPlaces: true);
+                run.Update();
+                seen.UnionWith(run.Places.Select(p => p.Element));
+                Assert.All(run.Places, p => Assert.True(p.Box is { Left: >= 0, Top: >= 0, Right: <= 320, Bottom: <= 240 }, $"{id} {situation.Key}: {p}"));
+                Assert.Equal(situation.Key is "no-portrait" or "sign", Assert.Single(run.Pieces, p => p.Image is not null).Image == MenuImages.NoPortrait);
+            }
+            Assert.Equal(menu.Elements.Keys.Order(), seen.Order());
+        }
+        // Each of the base's styles is in one of them.
+        Assert.All(Menus.Styles, s => Assert.Contains(MenuSituations.With(fixture.Data.Set, Menus.ConversationMenu, s.Id).Key, new[] { "choices" }));
     }
 }

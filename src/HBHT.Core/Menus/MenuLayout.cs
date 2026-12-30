@@ -60,10 +60,13 @@ internal static class MenuLayout
     private static readonly MenuElement Plain = new();
 
     /// <summary>Lays a menu out on a screen, and puts what it draws in <paramref name="pieces"/>, in order, and its lists' rows in <paramref name="rows"/>.</summary>
-    public static void Lay(MenuPlan plan, IMenuModel model, Func<RecordId, (int Width, int Height)> imageSize, int width, int height, List<MenuPiece> pieces, List<MenuRowPlace> rows)
+    /// <param name="places">Has where every element that's there is, drawn or not, or null where no one asks.</param>
+    public static void Lay(MenuPlan plan, IMenuModel model, Func<RecordId, (int Width, int Height)> imageSize, int width, int height, List<MenuPiece> pieces, List<MenuRowPlace> rows,
+        List<MenuPlace>? places = null)
     {
         pieces.Clear();
         rows.Clear();
+        places?.Clear();
         var screen = new Node(null, Plain, -1);
         Fill(screen, plan.Parts, new Scope(model, null, null, -1), imageSize);
         (screen.Width, screen.Height) = (Bound(width), Bound(height));
@@ -71,6 +74,8 @@ internal static class MenuLayout
         Heights(screen);
         Places(screen);
         Collect(screen, 1, null, pieces, rows);
+        if (places is not null)
+            Note(screen, true, places);
     }
 
     // ---- What's there ------------------------------------------------------------------------------------------------------
@@ -417,7 +422,7 @@ internal static class MenuLayout
         // Nothing of it is drawn, or can be pointed at.
         if (opacity <= 0)
             return;
-        var box = new ScreenRect(node.X, node.Y, node.X + node.Width, node.Y + node.Height);
+        var box = BoxOf(node);
         var inside = new ScreenRect(box.Left + Off(node.Padding.Left), box.Top + Off(node.Padding.Top), box.Right - Off(node.Padding.Right), box.Bottom - Off(node.Padding.Bottom));
         var within = !e.Clip ? clip : clip is not { } outer ? box
             : new ScreenRect(Math.Max(outer.Left, box.Left), Math.Max(outer.Top, box.Top), Math.Min(outer.Right, box.Right), Math.Min(outer.Bottom, box.Bottom));
@@ -428,6 +433,18 @@ internal static class MenuLayout
         foreach (var child in node.In)
             Collect(child, opacity, within, pieces, rows);
     }
+
+    /// <summary>Notes where everything is, each after what it's in and what's drawn before it.</summary>
+    private static void Note(Node node, bool isSeen, List<MenuPlace> places)
+    {
+        isSeen &= !(node.Element.Opacity <= 0);
+        if (node.Part is { } part)
+            places.Add(new MenuPlace(part.Name, node.Row, BoxOf(node), isSeen));
+        foreach (var child in node.In)
+            Note(child, isSeen, places);
+    }
+
+    private static ScreenRect BoxOf(Node node) => new(node.X, node.Y, node.X + node.Width, node.Y + node.Height);
 
     private static void Rows(Node list, ScreenRect inside, ScreenRect? clip, List<MenuRowPlace> rows)
     {

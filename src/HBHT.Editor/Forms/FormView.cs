@@ -103,6 +103,12 @@ public partial class FormView : VBoxContainer, IFormRuler
     /// <summary>Which fields of what it's of it leaves out: those its page shows another way.</summary>
     public Func<FormField, bool>? Without { get; init; }
 
+    /// <summary>Which fields are folded up as a record is first shown, however much room there is: those its page shows another way as well.</summary>
+    public Func<FormField, bool>? StartsFolded { get; init; }
+
+    /// <summary>For a page that shows some of what's in the record by itself: goes to what's just been added, and says whether it does.</summary>
+    public Func<FieldPath, bool>? GoesTo { get; set; }
+
     /// <summary>The page's own controls, by what its layout calls them. They're put in the form as it's shown, where there's a place for them.</summary>
     public Dictionary<string, FormPanel> Panels { get; } = [];
 
@@ -167,7 +173,7 @@ public partial class FormView : VBoxContainer, IFormRuler
         if (!_kept.TryGetValue(shows, out _now) || _now.Rows.Form.Session != session)
         {
             var form = part is null ? new RecordForm(session, record) : new RecordForm(session, record, part);
-            _kept[shows] = _now = new Kept(new FormRows(form) { ShowsAll = _all.ButtonPressed, Layout = Layout, Without = Without });
+            _kept[shows] = _now = new Kept(new FormRows(form) { ShowsAll = _all.ButtonPressed, Layout = Layout, Without = Without, StartsFolded = StartsFolded });
             _now.Rows.OpenSome();
         }
         _shown = shows;
@@ -196,7 +202,7 @@ public partial class FormView : VBoxContainer, IFormRuler
         {
             var (record, was) = (now(key.Record)!.Value, kept.Rows.Form);
             var form = key.Part is null ? new RecordForm(was.Session, record) : new RecordForm(was.Session, record, was.Part);
-            var rows = new FormRows(form) { Layout = Layout, Without = Without };
+            var rows = new FormRows(form) { Layout = Layout, Without = Without, StartsFolded = StartsFolded };
             rows.Take(kept.Rows, key.Part is null && !was.Part.IsRoot ? PathMoves.Renamed(was.Part, form.Part) : path => path);
             var made = _kept[(record, key.Part)] = new Kept(rows) { Scroll = kept.Scroll };
             if (_now == kept)
@@ -959,10 +965,10 @@ public partial class FormView : VBoxContainer, IFormRuler
         {
             if (type.Key!.Targets is { } keys)
             {
-                PickLink(keys, under, pick => Added(at => Form.AddEntry(at, pick.Id.ToString(), pick)), "", null, null, id => list.Value is JsonObject map && map.ContainsKey(id.ToString()));
+                PickLink(keys, under, pick => Put(at => Form.AddEntry(at, pick.Id.ToString(), pick)), "", null, null, id => list.Value is JsonObject map && map.ContainsKey(id.ToString()));
                 return;
             }
-            Offer(new PickOffer("What it's under", text => (text.Length == 0 ? [] : [new PickItem(text, text, "")], text.Length == 0 ? 0 : 1), key => Added(at => Form.AddEntry(at, key))), under, "");
+            Offer(new PickOffer(type.Element!.Kind == FieldKind.Object ? "What it's called" : "What it's under", text => (text.Length == 0 ? [] : [new PickItem(text, text, "")], text.Length == 0 ? 0 : 1), key => Put(at => Form.AddEntry(at, key))), under, "");
             return;
         }
         var element = type.Element!;
@@ -982,11 +988,11 @@ public partial class FormView : VBoxContainer, IFormRuler
             return;
         }
         if (element.Kind == FieldKind.Link)
-            PickLink(element.Targets ?? [], under, pick => Added(at => Form.Add(at, link: pick)), "", null, null);
+            PickLink(element.Targets ?? [], under, pick => Put(at => Form.Add(at, link: pick)), "", null, null);
         else
-            WithKind(element, under, (kind, link) => Added(at => Form.Add(at, kind, link)), id => Form.IsInList(list.Path, id), into: list.Path);
+            WithKind(element, under, (kind, link) => Put(at => Form.Add(at, kind, link)), id => Form.IsInList(list.Path, id), into: list.Path);
 
-        void Added(Func<FieldPath, FieldPath> add)
+        void Put(Func<FieldPath, FieldPath> add)
         {
             FieldPath? added = null;
             Try(list.Path, at =>
@@ -995,6 +1001,8 @@ public partial class FormView : VBoxContainer, IFormRuler
                 added = add(at);
             });
             if (added is null)
+                return;
+            if (GoesTo?.Invoke(added) == true)
                 return;
             GoIn(added);
             AskForLua(added);

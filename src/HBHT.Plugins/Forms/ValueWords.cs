@@ -121,6 +121,8 @@ public sealed class ValueWords(PluginCatalog catalog)
             return $"{(IsOn(o["clear"]) ? "clears" : "sets")} {Field("flag") ?? "no flag"}";
         if (type.Type == typeof(ScriptNode))
             return Node(Field);
+        if (type.Type == typeof(MenuElement) && Field("parent") is { } parent)
+            return this.Rest(o, concrete, depth, "parent") is { Length: > 0 } more ? $"in {parent}, {more}" : $"in {parent}";
         return this.Rest(o, concrete, depth, null) is { Length: > 0 } rest ? rest : "nothing set";
     }
 

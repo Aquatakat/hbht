@@ -15,18 +15,21 @@ public partial class MenuView : Control
     private readonly PluginSet _plugins;
     private readonly UiPainter _ui;
     private readonly UiCanvas _on;
+    private readonly bool _keepsPlaces;
     private UiScreen? _own;
 
     /// <param name="model">What the menu shows, whose kind says which menu it is.</param>
-    public MenuView(PluginSet plugins, IMenuModel model)
+    /// <param name="menu">The menu, or null for the one the game uses for that kind.</param>
+    /// <param name="keepsPlaces">Whether <see cref="Places"/> is wanted, as the editor does.</param>
+    public MenuView(PluginSet plugins, IMenuModel model, MenuRecord? menu = null, bool keepsPlaces = false)
     {
-        _plugins = plugins;
+        (_plugins, _keepsPlaces) = (plugins, keepsPlaces);
         _ui = UiPainter.For(plugins);
         _on = new UiCanvas(this);
         Name = $"{model.Kind} menu";
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.FullRect);
-        Menu = new MenuRun(plugins, model);
+        Menu = new MenuRun(plugins, model, menu, keepsPlaces);
     }
 
     /// <summary>The menu, and what it shows.</summary>
@@ -40,7 +43,7 @@ public partial class MenuView : Control
         {
             if (ReferenceEquals(Menu.Model, value))
                 return;
-            Menu = new MenuRun(_plugins, value, Menu.Menu);
+            Menu = new MenuRun(_plugins, value, Menu.Menu, _keepsPlaces);
             Fit();
             QueueRedraw();
         }
@@ -85,18 +88,32 @@ public partial class MenuView : Control
 
     public override void _Process(double delta)
     {
-        if (Menu.Update())
-            QueueRedraw();
+        CatchUp();
         _own?.IsResting = Menu.Opacity <= 0 || !Visible;
     }
 
     /// <summary>The row of one of the menu's lists that's under a point of its screen, or null.</summary>
     public MenuRowPlace? RowAt(Vector2 at)
     {
-        // A press since the last frame may have changed what's there.
+        CatchUp();
+        return Menu.RowAt(at.X, at.Y);
+    }
+
+    /// <summary>Where every element is now (<see cref="MenuRun.Places"/>).</summary>
+    public IReadOnlyList<MenuPlace> Places
+    {
+        get
+        {
+            CatchUp();
+            return Menu.Places;
+        }
+    }
+
+    /// <summary>What's asked of it before its next frame goes by what's there now, as a press since the last may have changed that.</summary>
+    private void CatchUp()
+    {
         if (Menu.Update())
             QueueRedraw();
-        return Menu.RowAt(at.X, at.Y);
     }
 
     public override void _Draw()

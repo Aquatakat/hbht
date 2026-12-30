@@ -1,0 +1,88 @@
+using HBHT.Core.Ui;
+using HBHT.Plugins;
+using HBHT.Plugins.Records;
+
+namespace HBHT.Core.Menus;
+
+/// <summary>Where an element is, whether or not it draws anything.</summary>
+/// <param name="Row">Which row of a list it's in, or −1.</param>
+/// <param name="Box">In the menus' pixels.</param>
+/// <param name="IsSeen">Whether anything of it would show: not at an opacity of 0, its own or that of what it's in.</param>
+public sealed record MenuPlace(string Element, int Row, ScreenRect Box, bool IsSeen);
+
+/// <summary>An element in the list of a menu's.</summary>
+/// <param name="Depth">How many it's in.</param>
+/// <param name="IsLost">Whether it's in nothing that's on the screen: its parent isn't there, or is in it in its turn. The menu is refused for it.</param>
+public sealed record MenuOutlineRow(string Name, MenuElement Element, int Depth, bool IsLost);
+
+/// <summary>A menu's elements as a list to read, for the editor (docs/systems/editor.md#a-menus-page).</summary>
+public static class MenuOutline
+{
+    /// <summary>Every element under what it's in, in the order they're drawn, and then any that are in nothing.</summary>
+    public static IReadOnlyList<MenuOutlineRow> Of(MenuRecord menu)
+    {
+        var under = menu.Elements.ToLookup(e => e.Value.Parent ?? "", StringComparer.Ordinal);
+        var rows = new List<MenuOutlineRow>();
+        var there = new HashSet<string>(StringComparer.Ordinal);
+        In("", 0);
+        foreach (var (name, element) in InOrder(menu.Elements.Where(e => !there.Contains(e.Key))))
+            rows.Add(new MenuOutlineRow(name, element, 0, true));
+        return rows;
+
+        void In(string parent, int depth)
+        {
+            foreach (var (name, element) in InOrder(under[parent]))
+            {
+                // One called nothing would be in itself.
+                if (name.Length == 0 || !there.Add(name))
+                    continue;
+                rows.Add(new MenuOutlineRow(name, element, depth, false));
+                In(name, depth + 1);
+            }
+        }
+    }
+
+    /// <summary>Elements of one parent as they're drawn and stacked: by their order, then by name.</summary>
+    internal static IEnumerable<KeyValuePair<string, MenuElement>> InOrder(IEnumerable<KeyValuePair<string, MenuElement>> elements) =>
+        elements.OrderBy(e => e.Value.Order).ThenBy(e => e.Key, StringComparer.Ordinal);
+
+    /// <summary>What an element is, in a few words: what it draws, and what it does with what's in it.</summary>
+    public static string WordsOf(MenuElement element, PluginSet plugins)
+    {
+        var words = new List<string>();
+        if (element.Rows is { } rows)
+            words.Add($"a list: {rows.Bind}");
+        else if (element.Stack is { } stack)
+            words.Add(stack == MenuStack.Row ? "side by side" : "one under another");
+        if (element.Style is { Type: RecordTypes.MenuStyle } style && plugins.TryGet<MenuStyleRecord>(style) is { } its && (its.Box is not null || its.Slices is not null))
+            words.Add("a box");
+        if (element.Image is not null)
+            words.Add("a picture");
+        if (element.Text is { } text)
+            words.Add(text.ReplaceLineEndings(" "));
+        return string.Join(" · ", words);
+    }
+}
+
+/// <summary>Which element a click on a menu is for. A click where the last one was goes to what's behind it.</summary>
+public sealed class MenuPicker
+{
+    // How far apart two clicks in one place are, in the menus' pixels.
+    private const float Near = 2;
+
+    private (float X, float Y)? _last;
+
+    /// <summary>The element under a point, or null for none. What's seen comes first, the last drawn before what it's over, and then what's there and isn't seen.</summary>
+    /// <param name="picked">The element that's picked now.</param>
+    public MenuPlace? At(IReadOnlyList<MenuPlace> places, float x, float y, string? picked)
+    {
+        var isAgain = _last is { } last && Math.Abs(last.X - x) <= Near && Math.Abs(last.Y - y) <= Near;
+        // Where the first was, so that many small steps aren't all one place.
+        if (!isAgain)
+            _last = (x, y);
+        var under = places.Where(p => x >= p.Box.Left && x < p.Box.Right && y >= p.Box.Top && y < p.Box.Bottom).Reverse().OrderByDescending(p => p.IsSeen).DistinctBy(p => p.Element).ToList();
+        if (under.Count == 0)
+            return null;
+        return under[isAgain ? (under.FindIndex(p => p.Element == picked) + 1) % under.Count : 0];
+    }
+}

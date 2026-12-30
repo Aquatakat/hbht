@@ -1,0 +1,148 @@
+using HBHT.Core.Menus;
+using HBHT.Plugins;
+using HBHT.Plugins.Records;
+using HBHT.Views;
+using Godot;
+
+namespace HBHT.Editor;
+
+/// <summary>
+/// A menu as the game draws it, by its own view, over made-up values (<see cref="MenuSample"/>), with an outline round the element that's picked. The pointer moves a list's cursor as it does
+/// in the game, and a click picks an element (<see cref="MenuPicker"/>).
+/// </summary>
+public partial class MenuPreview : Control
+{
+    private static readonly Color Line = new(0.55f, 0.85f, 1), Under = new(0, 0, 0, 0.75f);
+
+    private readonly Control _over = new() { MouseFilter = MouseFilterEnum.Stop };
+    private readonly MenuPicker _picker = new();
+    private MenuView? _view;
+    private (PluginSet Plugins, MenuRecord Menu, MenuSample Sample)? _shown;
+    private (int Version, Vector2I Size)? _told;
+
+    public MenuPreview()
+    {
+        Screen.SetAnchorsPreset(LayoutPreset.FullRect);
+        _over.SetAnchorsPreset(LayoutPreset.FullRect);
+        AddChild(Screen);
+        AddChild(_over);
+        _over.Draw += DrawPicked;
+        _over.GuiInput += OnInput;
+    }
+
+    public UiScreen Screen { get; } = new() { IsEven = true, Backdrop = new Color(0.22f, 0.25f, 0.3f) };
+
+    /// <summary>The element that's outlined, or null for none.</summary>
+    public string? Picked
+    {
+        get;
+        set
+        {
+            field = value;
+            _over.QueueRedraw();
+        }
+    }
+
+    /// <summary>Whether a click picks an element.</summary>
+    public bool CanPick { get; set; } = true;
+
+    /// <summary>An element was clicked, or with null, somewhere there's none.</summary>
+    public event Action<MenuPlace?>? Clicked;
+
+    /// <summary>What's shown has come to be somewhere else, or something else is there.</summary>
+    public event Action? Moved;
+
+    /// <summary>Where every element is that's there.</summary>
+    public IReadOnlyList<MenuPlace> Places => _view?.Places ?? [];
+
+    /// <summary>Shows a menu, or with null, only the screen. One that's shown already goes on as it was.</summary>
+    public void Show(PluginSet plugins, MenuRecord? menu, MenuSample? sample)
+    {
+        if (menu is null || sample is null)
+        {
+            Clear();
+            _shown = null;
+        }
+        else if (_shown is not { } was || was.Plugins != plugins || was.Menu != menu || was.Sample != sample)
+        {
+            Clear();
+            _shown = (plugins, menu, sample);
+            Screen.Canvas.AddChild(_view = new MenuView(plugins, sample, menu, keepsPlaces: true));
+            Screen.IsNative = _view.IsNative;
+        }
+        Tell();
+    }
+
+    private void Clear()
+    {
+        if (_view is null)
+            return;
+        Screen.Canvas.RemoveChild(_view);
+        _view.QueueFree();
+        _view = null;
+    }
+
+    /// <summary>It fades and pulses by the tick, as the game's do.</summary>
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_view is not null)
+            _shown!.Value.Sample.Step(_view.Menu.IsFading);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_view is not null && _told != Now)
+            Tell();
+    }
+
+    private (int, Vector2I)? Now => _shown is { } shown ? (shown.Sample.Version, Screen.CanvasSize) : null;
+
+    private void Tell()
+    {
+        _told = Now;
+        _over.QueueRedraw();
+        Moved?.Invoke();
+    }
+
+    // ---- The mouse -------------------------------------------------------------------------------------------------------
+
+    private void OnInput(InputEvent e)
+    {
+        if (_view is null || e is not InputEventMouse mouse)
+            return;
+        var at = OnMenu(mouse.Position);
+        if (e is InputEventMouseMotion && _view.RowAt(at) is { } row)
+        {
+            _shown!.Value.Sample.PointAt(row.List, row.Row);
+        }
+        else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && CanPick)
+        {
+            Clicked?.Invoke(_picker.At(_view.Places, at.X, at.Y, Picked));
+            _over.AcceptEvent();
+        }
+    }
+
+    private Vector2 OnMenu(Vector2 here)
+    {
+        var rect = Screen.ScreenRect;
+        return rect.Size.X <= 0 || rect.Size.Y <= 0 ? Vector2.Zero : (here - rect.Position) / rect.Size * (Vector2)Screen.CanvasSize;
+    }
+
+    /// <summary>Where a point of the menus' is, in this control.</summary>
+    public Vector2 Here(Vector2 onMenu) => Screen.ScreenRect.Position + onMenu / (Vector2)Screen.CanvasSize * Screen.ScreenRect.Size;
+
+    private void DrawPicked()
+    {
+        foreach (var place in Places.Where(p => p.Element == Picked))
+        {
+            var from = Here(new Vector2(place.Box.Left, place.Box.Top));
+            var rect = new Rect2(from, Here(new Vector2(place.Box.Right, place.Box.Bottom)) - from);
+            // One as large as nothing is a dot, which is still to be seen.
+            if (rect.Size.X < 1 || rect.Size.Y < 1)
+                rect = rect.Grow(2);
+            var line = place.IsSeen ? Line : Line with { A = 0.55f };
+            _over.DrawRect(rect.Grow(1), Under, filled: false, width: 3);
+            _over.DrawRect(rect.Grow(1), line, filled: false, width: 1);
+        }
+    }
+}

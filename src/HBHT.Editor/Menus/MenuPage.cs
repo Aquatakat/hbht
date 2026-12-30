@@ -1,0 +1,376 @@
+using System.Globalization;
+using HBHT.Core.Menus;
+using HBHT.Core.Ui;
+using HBHT.Plugins;
+using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
+using HBHT.Plugins.Records;
+using HBHT.Views;
+using Godot;
+
+namespace HBHT.Editor;
+
+/// <summary>
+/// A menu, or a menu's style, as the game draws it, beside its fields (docs/systems/editor.md#a-menus-page). What it shows is made up, and picked by situation (<see cref="MenuSituations"/>). A
+/// menu's elements are listed by what they're in, and the one that's picked there, or by a click on the menu, has its fields shown. A style is shown on a menu that uses it, or by itself where none does.
+/// </summary>
+public partial class MenuPage : RecordPage
+{
+    // As wide as it has to be for the menu and its fields to be side by side.
+    private const float Narrow = 720;
+
+    private static readonly Color Gone = new(1, 1, 1, 0.42f), Wrong = new(1, 0.6f, 0.5f);
+
+    private readonly HFlowContainer _bar = new();
+    private readonly OptionButton _on = new() { TooltipText = "The menu that it's shown on, of those that use it" };
+    private readonly OptionButton _situation = new() { TooltipText = "What the menu is shown with. It's all made up: a script's page shows a real conversation." };
+    private readonly Button _replay = new() { Text = "Fade out and in", TooltipText = "Have it go and come back, as it does in the game" };
+    private readonly Button _use = new() { Text = "Have the game use it", TooltipText = "The game shows another menu here. This names yours in the game record, aidyn:game/0, in its place." };
+    private readonly UiScreenOptions _options;
+    private readonly AspectRatioContainer _box = new() { SizeFlagsVertical = SizeFlags.ExpandFill, AlignmentVertical = AspectRatioContainer.AlignmentMode.Begin };
+    private readonly Label _says = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(100, 0) };
+    private readonly SplitContainer _split = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
+    private readonly SplitContainer _side = new() { Vertical = true, CustomMinimumSize = new Vector2(300, 160), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+    private readonly Tree _elements = new() { Columns = 2, SelectMode = Tree.SelectModeEnum.Row, CustomMinimumSize = new Vector2(0, 90), SizeFlagsVertical = SizeFlags.ExpandFill };
+    private readonly VBoxContainer _list = new() { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 0.7f };
+    private readonly Button _add = new() { Text = "+ Element", TooltipText = "Add an element to the menu, and go to its fields. Its parent says what it's in.", FocusMode = FocusModeEnum.None };
+    private readonly Button _take = new() { Text = "Take out", TooltipText = "Take the element that's picked out of the menu", FocusMode = FocusModeEnum.None };
+    // The elements are listed over it, and with each folded up, where one's added is in sight.
+    private readonly FormView _fields = new() { SizeFlagsVertical = SizeFlags.ExpandFill, StartsFolded = field => field.Path.Parent?.Text == "elements" };
+    private static readonly FieldPath Elements = FieldPath.Root.Field("elements");
+    private readonly Dictionary<string, TreeItem> _items = new(StringComparer.Ordinal);
+
+    private RecordId? _record;
+    // The menu that's shown, which for a style is one that uses it, or null for the plain one.
+    private MenuRecord? _menu;
+    private RecordId? _picksOn;
+    private IReadOnlyList<RecordId> _uses = [];
+    private MenuSituation? _with;
+    private MenuSample? _sample;
+    // Which row of a list the element was clicked in.
+    private int _row = -1;
+    private string? _problem;
+    private bool _filling, _isAlone;
+
+    public MenuPage()
+    {
+        _options = new UiScreenOptions(Preview.Screen, "a menu is placed by the screen's own edges and middle.", fills: true);
+        _bar.AddThemeConstantOverride("h_separation", 6);
+        foreach (var control in new Control[] { _on, _situation, _replay, _use })
+            _bar.AddChild(control);
+        _box.AddChild(Preview);
+        var shown = new VBoxContainer { CustomMinimumSize = new Vector2(280, 230), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.4f };
+        foreach (var control in new Control[] { _bar, _options, _says, _box })
+            shown.AddChild(control);
+        _elements.SetColumnExpandRatio(0, 2);
+        _elements.SetColumnExpandRatio(1, 3);
+        _elements.SetColumnClipContent(0, true);
+        _elements.SetColumnClipContent(1, true);
+        var edits = new HBoxContainer();
+        edits.AddChild(_add);
+        edits.AddChild(_take);
+        _list.AddChild(edits);
+        _list.AddChild(_elements);
+        _side.AddChild(_list);
+        _side.AddChild(_fields);
+        _split.AddChild(shown);
+        _split.AddChild(_side);
+        AddChild(_split);
+        Listen();
+    }
+
+    /// <summary>The menu itself.</summary>
+    public MenuPreview Preview { get; } = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+
+    public UiScreenOptions ScreenOptions => _options;
+
+    /// <summary>The form beside it.</summary>
+    internal FormView Fields => _fields;
+
+    /// <summary>What it says of what's picked, or of why there's nothing to see.</summary>
+    internal string Says => _says.Text;
+
+    /// <summary>Never, as it's quick, and shows what other records say: styles, fonts, pictures and what's wrong.</summary>
+    public override bool Stays => false;
+
+    /// <summary>What's wrong with a record may be found only as the rest is checked, behind the edit.</summary>
+    public override bool IsOfTheAtlas => true;
+
+    private bool IsStyle => _record?.Type == RecordTypes.MenuStyle;
+
+    private void Listen()
+    {
+        Resized += Arrange;
+        _options.Reshaped += Arrange;
+        _replay.Pressed += () => _sample?.Replay();
+        _situation.ItemSelected += i => Situate(MenuSituations.Of(_menu!.Kind)[(int)i]);
+        _on.ItemSelected += i =>
+        {
+            _picksOn = _uses[(int)i];
+            // Another menu may draw it only in another situation.
+            _with = null;
+            ShowMenu();
+        };
+        _elements.ItemSelected += () =>
+        {
+            if (!_filling && _elements.GetSelected() is { } item)
+                Pick(item.GetMetadata(0).AsString() is { Length: > 0 } name ? name : null);
+        };
+        Preview.Clicked += place => Pick(place?.Element, place?.Row ?? -1);
+        Preview.Moved += Say;
+        _fields.Opened += id => Tab.Open(id);
+        _fields.OpenedAt += (file, function) => Tab.OpenAt(file, function);
+        _fields.ModWanted += isNew => Tab.Press(isNew ? ModBar.Command.New : ModBar.Command.Open);
+        _fields.UndoPressed += undo => Tab.PressUndo(undo);
+        _fields.Said += text => Tab.Say(text);
+        // An element's fields are shown by themselves. Once the list it was named in is gone, which gives the keys back to what it came from.
+        _fields.GoesTo = added =>
+        {
+            if (added.Parent?.Text != "elements")
+                return false;
+            Callable.From(() => Pick(added.Name)).CallDeferred();
+            return true;
+        };
+        _add.Pressed += () => _fields.Add(_fields.Form.At(Elements)!, _add);
+        _take.Pressed += () => Do(() => _fields.Form.Remove(Elements.Entry(Preview.Picked!)));
+        _use.Pressed += () => Do(() => new RecordForm(State.Session, Game).Link(Use, _record!.Value));
+    }
+
+    // ---- Showing it ------------------------------------------------------------------------------------------------------
+
+    public override Task ShowAsync(Showing showing)
+    {
+        if (_record != showing.Record && !showing.IsRenamed)
+        {
+            (_with, _sample, _menu, _picksOn, _row) = (null, null, null, null, -1);
+            Preview.Picked = null;
+        }
+        _record = showing.Record;
+        _fields.Typed = Tab.TypedFields;
+        ShowMenu();
+        return Task.CompletedTask;
+    }
+
+    private void ShowMenu()
+    {
+        (_list.Visible, _on.Visible, Preview.CanPick) = (!IsStyle, IsStyle, !IsStyle);
+        _problem = null;
+        if (IsStyle)
+            FindUse();
+        else if (WhatReads(_record!.Value) is { } read)
+            _menu = read;
+        else
+            _problem = "It can't be shown until the game can tell what kind of menu it is.";
+        var plugins = State.Plugins;
+        if (!UiPainter.HasFonts(plugins))
+            (_menu, _problem) = (null, "These plugins have no fonts to show it with.");
+        if (_menu is not null)
+        {
+            if (_with is null || MenuSituations.Find(_menu.Kind, _with.Key) != _with)
+                (_with, _sample) = (IsStyle ? MenuSituations.With(plugins, _menu, _record!.Value) : MenuSituations.Of(_menu.Kind)[0], null);
+            _sample ??= _with.Make(plugins);
+            _situation.Clear();
+            foreach (var situation in MenuSituations.Of(_menu.Kind))
+                _situation.AddItem(situation.Label);
+            _situation.Select(MenuSituations.Of(_menu.Kind).ToList().IndexOf(_with));
+        }
+        _use.Visible = !IsStyle && _menu is not null && State.Session.Mod is not null && State.Plugins.TrySingleton<GameRecord>()?.Menus?.GetValueOrDefault(_menu.Kind) != _record;
+        (_situation.Disabled, _replay.Disabled) = (_menu is null, _menu is null);
+        if (Preview.Picked is { } picked && _menu?.Elements.ContainsKey(picked) != true)
+            Preview.Picked = null;
+        Preview.Show(plugins, _menu, _sample);
+        Fill();
+        ShowFields();
+    }
+
+    private static readonly RecordId Game = RecordTypes.SingletonOf<GameRecord>().SingletonId;
+
+    /// <summary>Where the game record names the menu for this one's kind.</summary>
+    private FieldPath Use => FieldPath.Root.Field("menus").Entry(_menu!.Kind.ToString());
+
+    private MenuRecord? WhatReads(RecordId id) => State.Plugins.GetJson(id) is { } json ? MenuRecord.WhatReads(json) : null;
+
+    /// <summary>Finds a menu for a style to be shown on: the one that was picked, or the first that uses it, one the game shows before one it doesn't.</summary>
+    private void FindUse()
+    {
+        var used = State.Plugins.TrySingleton<GameRecord>()?.Menus?.Values.ToHashSet() ?? [];
+        _uses = [.. State.Catalog.ReferencesTo(_record!.Value).Select(r => r.From).Where(id => id.Type == RecordTypes.Menu && WhatReads(id) is not null).Distinct().OrderByDescending(used.Contains)];
+        _on.Clear();
+        foreach (var id in _uses)
+            _on.AddItem($"On {RecordNames.Of(State.Catalog, id)}");
+        if (_uses.Count == 0)
+        {
+            _on.AddItem("By itself, as no menu uses it");
+            _menu = State.Plugins.TryGet<MenuStyleRecord>(_record.Value) is { } style ? MenuSituations.PlainOf(style) : null;
+            _problem = _menu is null ? "It has nothing to show yet. Give it a color for text, or a box." : null;
+            return;
+        }
+        var at = Math.Max(0, _uses.ToList().FindIndex(id => id == _picksOn));
+        _on.Select(at);
+        _menu = WhatReads(_uses[at]);
+    }
+
+    private void Situate(MenuSituation situation)
+    {
+        (_with, _sample) = (situation, null);
+        ShowMenu();
+    }
+
+    /// <summary>Shows a situation by its key, and says whether there is one (<c>--situation</c>).</summary>
+    public bool Situate(string key)
+    {
+        if (_menu is null || MenuSituations.Find(_menu.Kind, key) is not { } situation)
+            return false;
+        Situate(situation);
+        return true;
+    }
+
+    private void Arrange()
+    {
+        _box.Ratio = _isAlone ? Size.X / Math.Max(1, Size.Y) : _options.Shape;
+        _split.Vertical = Size.X < Narrow;
+    }
+
+    /// <summary>Has only the menu in the page, over the whole window and in its shape, for a picture of it.</summary>
+    public void FillWindow()
+    {
+        (_isAlone, TopLevel, ZIndex) = (true, true, 100);
+        foreach (var control in new Control[] { _bar, _options, _says, _side })
+            control.Visible = false;
+        (Position, Size) = (Vector2.Zero, GetViewportRect().Size);
+        Arrange();
+    }
+
+    // ---- The elements ----------------------------------------------------------------------------------------------------
+
+    private void Fill()
+    {
+        if (IsStyle || _menu is null)
+            return;
+        _filling = true;
+        _elements.Clear();
+        _items.Clear();
+        var form = new RecordForm(State.Session, _record!.Value);
+        var problems = form.Problems.Where(p => p.StartsWith("elements.", StringComparison.Ordinal)).ToLookup(p => p["elements.".Length..].Split('.', '[')[0]);
+        var there = Preview.Places.ToLookup(p => p.Element);
+        var root = _elements.CreateItem();
+        root.SetText(0, "The menu");
+        root.SetText(1, $"{_menu.Resolution}, {_menu.Elements.Count} elements");
+        root.SetMetadata(0, "");
+        root.SetTooltipText(0, "The menu's own fields.");
+        var above = new List<TreeItem> { root };
+        foreach (var row in MenuOutline.Of(_menu))
+        {
+            above.RemoveRange(row.Depth + 1, above.Count - row.Depth - 1);
+            var item = _elements.CreateItem(above[^1]);
+            above.Add(item);
+            _items[row.Name] = item;
+            var isThere = there.Contains(row.Name);
+            var what = MenuOutline.WordsOf(row.Element, State.Plugins);
+            var why = row.IsLost ? "in nothing" : !isThere ? "hidden" : there[row.Name].All(p => !p.IsSeen) ? "unseen" : "";
+            item.SetText(0, row.Name);
+            item.SetMetadata(0, row.Name);
+            item.SetText(1, why.Length == 0 ? what : what.Length == 0 ? why : $"{why} · {what}");
+            item.SetCustomColor(1, Gone);
+            var wrong = problems[row.Name].SelectMany(p => form.ProblemsAt(FieldPath.Find(p, form.Json!, typeof(MenuRecord)))).ToList();
+            if (wrong.Count > 0 || row.IsLost)
+                item.SetCustomColor(0, Wrong);
+            else if (why.Length > 0)
+                item.SetCustomColor(0, Gone);
+            item.SetTooltipText(0, wrong.Count > 0 ? string.Join("\n", wrong) : why switch
+            {
+                "in nothing" => "What it's in isn't on the screen: look at its parent.",
+                "hidden" => "It isn't there in the situation shown.",
+                "unseen" => "It has its place, and nothing of it shows, as its opacity or that of what it's in is 0.",
+                _ => row.Name,
+            });
+            item.SetTooltipText(1, item.GetText(1));
+        }
+        (Preview.Picked is { } picked ? _items[picked] : root).Select(0);
+        _filling = false;
+    }
+
+    /// <summary>Picks an element, or with null the menu itself.</summary>
+    /// <param name="row">Which row of a list it was picked in, or −1.</param>
+    public void Pick(string? element, int row = -1)
+    {
+        // What's typed there is the record's before another's fields are shown.
+        _fields.CommitTyping();
+        if (element is not null && !_items.ContainsKey(element))
+            element = null;
+        (Preview.Picked, _row) = (element, row);
+        _filling = true;
+        var item = element is null ? _elements.GetRoot() : _items[element];
+        item?.Select(0);
+        if (item is not null)
+            _elements.ScrollToItem(item);
+        _filling = false;
+        Say();
+        ShowFields();
+    }
+
+    private void ShowFields()
+    {
+        _fields.Show(State.Session, _record!.Value, Preview.Picked is { } picked ? Elements.Entry(picked) : null);
+        (_add.Disabled, _take.Disabled) = (!_fields.CanChange, !_fields.CanChange || Preview.Picked is null);
+    }
+
+    /// <summary>Does something to the mod, once what's typed is in it, and says along the bottom what's wrong where it can't be.</summary>
+    private void Do(Action act)
+    {
+        _fields.CommitTyping();
+        try
+        {
+            act();
+        }
+        catch (ModEditException e)
+        {
+            Tab.Say(e.Message);
+        }
+    }
+
+    private void Say()
+    {
+        if (_problem is not null)
+        {
+            _says.Text = _problem;
+            return;
+        }
+        if (Preview.Picked is not { } picked)
+        {
+            _says.Text = IsStyle ? UsedBy() : _menu?.Elements.Count == 0 ? "It has nothing in it yet. Add an element to it." : "Click an element to see its fields. Click again for what's behind it.";
+            return;
+        }
+        var places = Preview.Places.Where(p => p.Element == picked).ToList();
+        if (places.Count == 0)
+        {
+            _says.Text = MenuOutline.Of(_menu!).Any(r => r.Name == picked && r.IsLost) ? $"{picked} is in nothing that's on the screen: look at its parent." : $"{picked} isn't there in this situation.";
+            return;
+        }
+        var place = places.FirstOrDefault(p => p.Row == _row) ?? places[0];
+        var box = place.Box;
+        _says.Text = string.Create(CultureInfo.InvariantCulture, $"{picked} is {box.Right - box.Left} × {box.Bottom - box.Top} pixels of the menu's, at {box.Left}, {box.Top}{(places.Count > 1 && place.Row >= 0 ? $", in row {place.Row + 1} of {places.Count}" : "")}{(place.IsSeen ? "" : ", and unseen")}.");
+    }
+
+    private string UsedBy() => _uses.Count == 0 || _menu is null ? "" : _menu.Elements.Where(e => e.Value.Style == _record).Select(e => e.Key).ToList() is { Count: > 0 } names ? $"It's the style of {string.Join(", ", names)}." : "";
+
+    /// <summary>Goes to a field, of the element that has it.</summary>
+    public override void PointAt(string path)
+    {
+        if (!IsStyle && State.Plugins.GetJson(_record!.Value) is { } json)
+        {
+            for (var at = FieldPath.Find(path, json, typeof(MenuRecord)); !at.IsRoot; at = at.Parent!)
+            {
+                if (at.Parent!.Text != "elements")
+                    continue;
+                Pick(at.Name);
+                // All of it is what's shown now.
+                if (path == at.Text)
+                    return;
+            }
+        }
+        if (IsStyle || Preview.Picked is null || !path.StartsWith($"elements.{Preview.Picked}.", StringComparison.Ordinal))
+            Pick(null);
+        _fields.PointAt(path);
+    }
+}

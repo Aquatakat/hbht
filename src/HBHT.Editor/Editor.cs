@@ -148,6 +148,19 @@ public partial class Editor : Control
             await _main.SettledAsync();
             await new SoundHand(sound, _main).DoAsync(heard);
         }
+        if (_main.Page<MenuPage>() is { } menu)
+        {
+            if (args.TryGetValue("situation", out var situation) && !menu.Situate(situation))
+                GD.PrintErr($"--situation: \"{situation}\" isn't one that this menu has.");
+            if (args.TryGetValue("hand", out var worked))
+            {
+                await _main.SettledAsync();
+                await new MenuHand(menu, _main).DoAsync(worked);
+            }
+            // The menu is what a picture's of, and the fields' own page is there for them.
+            if (png is not null && args.ContainsKey("page-only"))
+                menu.FillWindow();
+        }
         if (_main.Workspace.Active?.Page is FieldsPage fields && field is not null && args.TryGetValue("hand", out var dialled))
         {
             await _main.SettledAsync();

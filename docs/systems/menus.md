@@ -60,7 +60,7 @@ What a menu can show. A row's values come after what the element with `rows` cal
 | `choices`: `text` | text | What the choice says |
 | `choices`: `number` | number | Its place, from 1 |
 
-A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `IMenuModel` that fills it, and a menu in the base plugin that `aidyn:game/0` names. `MenuRules` then refuses a game without one.
+A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `IMenuModel` that fills it, situations to [show it in](#seen-in-the-editor), and a menu in the base plugin that `aidyn:game/0` names. `MenuRules` then refuses a game without one.
 
 ## Laying out
 
@@ -102,6 +102,12 @@ It lays out again only when the model's `Version` or the screen's size changes, 
 - **`waiting`, `said` and `asker`** are there while the choices are up alone. 1.0 leaves the portrait where the line had put it, whatever size the box is by then, so `said` is that line at `opacity` 0, holding the place, and `asker` the portrait beside it. A mod that moves `portrait` moves `asker` too.
 - **It differs from 1.0** in a line of 21 or more on its own, which no conversation has: 1.0 starts one at y 180 and lets it run off the foot of the screen, and here the box stops at the top of the screen and the line starts there.
 
+## Seen in the editor
+
+[A menu's page](editor.md#a-menus-page) shows one over a `MenuSample`, a model of made-up values. `MenuSituations` has what there is to pick for each kind, in one place, and the first is what a menu opens with. **A new kind of menu adds its own there**, and a test holds each to have every value its model declares.
+
+`MenuRun` keeps every element's place, those that draw nothing among them, only when it's asked to (`keepsPlaces`), as the game has no use for them. `MenuOutline` says what order the elements are listed in, which is the order they're drawn in, so `MenuPlan` goes by it too.
+
 ## What's left
 
-Only what the conversation box needs is here. Scrolling lists, components with slots, transitions other than a fade, 3D scenes, presses and Lua come with the menus that need them ([roadmap](../roadmap.md#moddable-menus)), as does a preview of a menu in the editor. Backdrops and the help menu keep their own view until then.
+Only what the conversation box needs is here. Scrolling lists, components with slots, transitions other than a fade, 3D scenes, presses and Lua come with the menus that need them ([roadmap](../roadmap.md#moddable-menus)). Backdrops and the help menu keep their own view until then.

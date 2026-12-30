@@ -45,7 +45,7 @@ internal sealed class MenuPlan
             var parts = new List<Part>();
             if (deep >= MenuRecord.MostDeep)
                 return parts;
-            foreach (var (name, element) in under[parent].Where(e => e.Key.Length > 0).OrderBy(e => e.Value.Order).ThenBy(e => e.Key, StringComparer.Ordinal))
+            foreach (var (name, element) in MenuOutline.InOrder(under[parent].Where(e => e.Key.Length > 0)))
             {
                 if (element.Rows is not null && inRow)
                     continue;

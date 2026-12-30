@@ -295,4 +295,44 @@ public sealed class MenuRecordTests : IDisposable
         session.Edit("Use it", mod => mod.Change(Conversation, json => json["elements"]!["line"]!["style"] = "mm:menustyle/a"));
         Assert.Contains(session.Catalog.ReferencesTo(RecordId.Parse("mm:menustyle/a")), r => r.From == Conversation);
     }
+
+    // ---- In the editor -------------------------------------------------------------------------------------------------------
+
+    /// <summary>What can't be read is left out field by field, so that the rest can be shown.</summary>
+    [Fact]
+    public void WhatCantBeReadOfAMenuIsLeftOutOfWhatsShown()
+    {
+        var menu = MenuRecord.WhatReads(JsonNode.Parse("""
+            { "id": "mm:menu/a", "kind": "Conversation", "resolution": "Big", "fadeIn": 3, "elements": {
+              "box": { "width": "wide", "x": 5, "at": [0.5, "x"], "padding": { "left": 4 } }, "line": { "parent": "box", "text": "{line}", "stack": "Pile" }, "none": 7 } }
+            """)!.AsObject())!;
+        Assert.Equal((MenuResolution.Lines, 3f), (menu.Resolution, menu.FadeIn));
+        Assert.Equal(["box", "line"], menu.Elements.Keys);
+        Assert.Equal(new MenuElement(X: 5, Padding: new MenuSides(Left: 4)), menu.Elements["box"]);
+        Assert.Equal(new MenuElement("box", Text: "{line}"), menu.Elements["line"]);
+        foreach (var kind in new[] { "", "\"kind\": \"Nothing\",", "\"kind\": 77,", "\"kind\": {}," })
+            Assert.Null(MenuRecord.WhatReads(JsonNode.Parse($$"""{ {{kind}} "id": "mm:menu/a", "elements": {} }""")!.AsObject()));
+    }
+
+    [Fact]
+    public void ASoundMenuReadsWhole()
+    {
+        var set = With();
+        Assert.Equal(JsonSerializer.Serialize(set.Get<MenuRecord>(Conversation), PluginJson.Options), JsonSerializer.Serialize(MenuRecord.WhatReads(set.GetJson(Conversation)!), PluginJson.Options));
+    }
+
+    [Fact]
+    public void AnElementFoldedUpSaysWhatItsIn()
+    {
+        Base();
+        var session = ModSession.Browse(_temp.Root);
+        var form = new RecordForm(session, Conversation);
+        var words = form.Words.Of(form.At(FieldPath.Root.Field("elements").Entry("line"))!.Value, FieldType.Of(typeof(MenuElement)));
+        Assert.StartsWith("in box, width fill", words, StringComparison.Ordinal);
+        // With each folded up at first, as the menu's page has them, there's a row for each.
+        var rows = new FormRows(form) { StartsFolded = f => f.Path.Parent?.Text == "elements" };
+        rows.OpenSome();
+        Assert.True(rows.IsOpen(FieldPath.Root.Field("elements")));
+        Assert.All(form.In(form.At(FieldPath.Root.Field("elements"))!), e => Assert.False(rows.IsOpen(e.Path)));
+    }
 }

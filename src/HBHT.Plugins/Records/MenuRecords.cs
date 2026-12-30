@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace HBHT.Plugins.Records;
@@ -66,6 +67,57 @@ public sealed record MenuRecord([property: JsonPropertyOrder(-1)] RecordId Id, [
 
     /// <summary>The longest a fade or a step of a pulse takes, in ticks: a minute.</summary>
     public const int Longest = 3600;
+
+    /// <summary>
+    /// A menu that's being written, with what can't be read of it left out, field by field, so that the editor can show the rest. Null for one that's of no kind there is. The game
+    /// refuses a mod with one that isn't whole.
+    /// </summary>
+    public static MenuRecord? WhatReads(JsonObject json)
+    {
+        if (json["kind"] is not { } kind || !Reads<MenuKind>(kind) || !Enum.IsDefined(kind.Deserialize<MenuKind>(PluginJson.Options)))
+            return null;
+        if (TryRead(json) is { Elements: not null } whole && whole.Elements.Values.All(e => e is not null))
+            return whole;
+        var sound = new JsonObject { ["id"] = json["id"]?.DeepClone(), ["kind"] = json["kind"]!.DeepClone() };
+        foreach (var (name, value) in json.Where(f => f.Key is not ("id" or "kind" or "elements")))
+        {
+            if (TryRead(new JsonObject { ["id"] = json["id"]?.DeepClone(), [name] = value?.DeepClone() }) is not null)
+                sound[name] = value?.DeepClone();
+        }
+        var elements = new JsonObject();
+        foreach (var (name, value) in json["elements"] as JsonObject ?? [])
+        {
+            if (value is JsonObject element)
+                elements[name] = new JsonObject(element.Where(f => Reads<MenuElement>(new JsonObject { [f.Key] = f.Value?.DeepClone() })).Select(f => KeyValuePair.Create(f.Key, f.Value?.DeepClone())));
+        }
+        sound["elements"] = elements;
+        return TryRead(sound);
+    }
+
+    private static MenuRecord? TryRead(JsonObject json)
+    {
+        try
+        {
+            return json.Deserialize<MenuRecord>(PluginJson.Options);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static bool Reads<T>(JsonNode? json)
+    {
+        try
+        {
+            _ = json.Deserialize<T>(PluginJson.Options);
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
 }
 
 /// <summary>

@@ -491,7 +491,9 @@ Naming the same `music` again starts it over. The first shot has nothing to go o
 
 The conversation box is a **menu**: a record that says what's in it and where, which a mod can change a little or replace. It's the only one so far. A menu is only how something looks. The game itself still decides what's said, which choices there are and what a press does, so a menu of yours can't break a conversation, and saves don't mind which menu they were made with.
 
-To see your changes, start a conversation with [Play here](#trying-it-in-the-game), or open any conversation in the editor, whose screen shows its lines in your menu.
+**Open a menu in the editor to work on it.** Its Preview shows it as the game draws it, and changes as you do. Above it you pick what's being said: a short line, a long one, choices, someone with no portrait. Click on anything in it to see that part's fields, and click again for what's behind it. The list beside it has every part, also those that draw nothing or are hidden just then. Open a menu style and you see it on a menu that uses it.
+
+To see it with real lines, open any conversation in the editor, or start one with [Play here](#trying-it-in-the-game).
 
 ### Its colours
 
@@ -524,6 +526,7 @@ The menu itself is `aidyn:menu/conversation`. In it are **elements**, each with 
 - **`parent`** is the element it's in. One with none is on the screen itself. What's in an element is drawn over it, by `order`.
 - **`at`** is a point of its parent, from 0 to 1 across and down: `[0, 0]` is the top left, and `[0.5, 1]` the middle of the bottom. **`pivot`** is the point of the element itself that goes there, and is the same as `at` unless you say. So the name's bottom left corner is at the box's top left. `x` and `y` then move it, in pixels.
 - **`{speaker.name}`** in a text is something the game knows. [The table](systems/menus.md#models) has all of them.
+- **In the editor**, *+ Element* adds one and asks what to call it, *Take out* takes out the one you've picked, and an element's *Parent* moves it into another.
 - **To take an element out**, patch it to `null`. To hide one some of the time, give it a `visible`, as below.
 
 Pixels are the menus' own: a screen is 240 of them tall, or 360 or 480 if the player chose smaller menus, and as wide as the window's shape.
@@ -532,7 +535,7 @@ Pixels are the menus' own: a screen is 240 of them tall, or 360 or 480 if the pl
 
 ### A box of your own
 
-To replace the whole of it, make a menu and have the game use that one: `menus` in `aidyn:game/0` says which menu is used for what. This one has a border, the portrait on the right, a plate with the name on it and a font of its own.
+To replace the whole of it, make a menu and have the game use that one: `menus` in `aidyn:game/0` says which menu is used for what, and *Have the game use it*, on your menu's Preview, sets it. This one has a border, the portrait on the right, a plate with the name on it and a font of its own.
 
 ```jsonc
 [
@@ -575,7 +578,7 @@ If a menu leaves out the choices, the player can't see them, but the buttons sti
 
 ### If something's wrong
 
-A menu with a mistake is refused, and the Problems panel and `hbht-cli mod check` say which element and what to do about it:
+A menu with a mistake is refused by the game. In the editor its Preview still shows what it can, and the Problems panel and `hbht-cli mod check` say which element and what to do about it:
 
 ```
 elements.line.parent: line is in "wrods", and the menu has no element called that.

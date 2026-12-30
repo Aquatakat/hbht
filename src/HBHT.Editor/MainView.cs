@@ -205,12 +205,13 @@ public partial class MainView : Control
     public void PlayScript(int moves) => Page<GraphPage>()?.Script?.PlayFromStart(moves);
 
     /// <summary>
-    /// Sets how the preview's UI screen is shown, if it has one: a script's conversation box or the
+    /// Sets how the preview's UI screen is shown, if it has one: a script's conversation box, a menu or the
     /// Party tab (<c>--zoom</c>, <c>--ui-filter</c>, <c>--aspect</c>, <c>--ui-lines</c>).
     /// </summary>
     public void SetUiScreen(int? zoom, HBHT.Core.Ui.UiFilter? filter, bool? wide, int? lines)
     {
         Page<GraphPage>()?.Script?.ScreenOptions.Set(zoom, filter, wide, lines);
+        Page<MenuPage>()?.ScreenOptions.Set(zoom, filter, wide, lines);
         foreach (var window in MenuWindows)
             window.SetScreen(zoom, filter, wide, lines);
     }

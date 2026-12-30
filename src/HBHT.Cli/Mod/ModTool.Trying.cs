@@ -4,6 +4,7 @@ using HBHT.Core;
 using HBHT.Core.Characters;
 using HBHT.Core.Events;
 using HBHT.Core.Lua;
+using HBHT.Core.Menus;
 using HBHT.Core.Playtest;
 using HBHT.Core.Scripts;
 using HBHT.Core.Staging;
@@ -400,6 +401,7 @@ internal sealed partial class ModTool
     {
         var what = args.Need("a record's ID, or a place in quotes, such as \"I08 17,77\"");
         var file = Path.GetFullPath(Path.Combine(_folder, args.Need("the picture's file, such as bow.png")));
+        var situation = args.Get("situation") is { } asked ? Situation(RecordId.TryParse(what, out var menu) ? menu : null, asked) : null;
         var (program, start) = Program();
         List<string> options = [.. start, "--edit", "--rendering-method", "forward_plus", "--data", Path.GetFullPath(_plugins)];
         if (!args.Has("window") && !args.Has("line"))
@@ -408,7 +410,7 @@ internal sealed partial class ModTool
             options.AddRange(["--mod", _mod]);
         if (RecordId.TryParse(what, out var id))
         {
-            options.AddRange(["--record", There(what).ToString(), "--tab", args.Get("tab") ?? (args.Has("field") ? "fields" : "preview")]);
+            options.AddRange(["--record", There(what).ToString(), "--tab", args.Get("tab") ?? (args.Has("field") && id.Type != RecordTypes.Menu ? "fields" : "preview")]);
             if (args.Get("field") is { } field)
                 options.AddRange(["--field", field]);
             if (args.Get("holding") is { } holding)
@@ -418,6 +420,8 @@ internal sealed partial class ModTool
                     throw new ModEditException("--holding is for a picture of an actor, and is an item or a way of holding, such as hbht:grip/bow.");
                 options.AddRange(["--holding", held.ToString()]);
             }
+            if (situation is not null)
+                options.AddRange(["--situation", situation]);
             if (args.Get("line") is { } line)
             {
                 Line(id, line);
@@ -441,9 +445,20 @@ internal sealed partial class ModTool
                 throw new ModEditException("--collision is for a picture of a map: a place, a chunk or a map object.");
             options.AddRange(["--collision", "surface"]);
         }
-        options.AddRange(["--window", args.Get("size") ?? (args.Has("line") && !args.Has("window") ? "1200x900" : "1600x900")]);
+        options.AddRange(["--window", args.Get("size") ?? (args.Has("window") ? "1600x900" : args.Has("line") ? "1200x900" : id.Type is RecordTypes.Menu or RecordTypes.MenuStyle ? "1280x720" : "1600x900")]);
         Draw(program, options, file);
         _out.WriteLine($"Drew {file}.");
+    }
+
+    /// <summary>What a menu's picture is to be with, by its key, or the refusal that says what there is.</summary>
+    private string Situation(RecordId? of, string key)
+    {
+        if (of is not { Type: RecordTypes.Menu or RecordTypes.MenuStyle } id)
+            throw new ModEditException("--situation is for a picture of a menu, or of a menu style.");
+        // A style is shown on a menu that uses it, whichever kind that's of.
+        var kinds = id.Type == RecordTypes.Menu && Plugins.TryGet<MenuRecord>(id) is { } menu ? [menu.Kind] : Enum.GetValues<MenuKind>();
+        var there = kinds.SelectMany(MenuSituations.Of).DistinctBy(s => s.Key).ToList();
+        return there.Any(s => s.Key == key) ? key : throw new ModEditException($"There's no situation called {key}. There's {string.Join(", ", there.Select(s => $"{s.Key} ({s.Label.ToLowerInvariant()})"))}.");
     }
 
     /// <summary>Says what a cut-scene's line has in it, on its stage: what a picture shows, and what it can't.</summary>

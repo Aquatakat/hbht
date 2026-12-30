@@ -85,6 +85,9 @@ public sealed class FormRows(RecordForm form)
     /// <summary>Which fields have no row, as whoever shows it shows them another way: only of what it's of, not of what's in that.</summary>
     public Func<FormField, bool>? Without { get; init; }
 
+    /// <summary>Which fields are folded up at first, however much room there is (<see cref="OpenSome"/>).</summary>
+    public Func<FormField, bool>? StartsFolded { get; init; }
+
     /// <summary>Whether every field has a row, set or not.</summary>
     public bool ShowsAll { get; set; }
 
@@ -138,6 +141,8 @@ public sealed class FormRows(RecordForm form)
         var count = rows.Count;
         while (next.TryDequeue(out var row))
         {
+            if (StartsFolded?.Invoke(row.Field) == true)
+                continue;
             var inside = Inside(row.Field, row.Depth + 1);
             if (count + inside.Count > AtFirst)
                 continue;

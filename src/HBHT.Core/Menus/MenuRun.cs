@@ -15,14 +15,17 @@ public sealed class MenuRun
     private readonly MenuPlan? _plan;
     private readonly List<MenuPiece> _pieces = [];
     private readonly List<MenuRowPlace> _rows = [];
+    private readonly List<MenuPlace>? _places;
     // From 0 to 255, which the game's own fades step whole numbers of.
     private float _alpha;
     private int _ticks, _version = -1;
     private (int Width, int Height) _screen = (UiFrame.Width, UiFrame.Height), _laidFor;
 
     /// <param name="menu">The menu, or null for the one used for the model's kind.</param>
-    public MenuRun(PluginSet plugins, IMenuModel model, MenuRecord? menu = null)
+    /// <param name="keepsPlaces">Whether <see cref="Places"/> is wanted, as the editor does.</param>
+    public MenuRun(PluginSet plugins, IMenuModel model, MenuRecord? menu = null, bool keepsPlaces = false)
     {
+        _places = keepsPlaces ? [] : null;
         (_plugins, Model, _ticks) = (plugins, model, model.Ticks);
         if ((menu ?? MenuPlan.Used(plugins, model.Kind)) is { } used)
             _plan = MenuPlan.Of(plugins, used);
@@ -49,6 +52,9 @@ public sealed class MenuRun
     /// <summary>What it draws, in order, as of the last <see cref="Update"/>.</summary>
     public IReadOnlyList<MenuPiece> Pieces => _pieces;
 
+    /// <summary>Where every element that's there is, those that draw nothing among them, each after what it's in. Empty unless it was asked to keep them.</summary>
+    public IReadOnlyList<MenuPlace> Places => _places ?? [];
+
     /// <summary>Where each row of its lists can be pointed at.</summary>
     public IReadOnlyList<MenuRowPlace> Rows => _rows;
 
@@ -69,7 +75,7 @@ public sealed class MenuRun
         var isLaid = _version != Model.Version || _laidFor != _screen;
         if (isLaid && Model.Version > 0)
         {
-            MenuLayout.Lay(_plan, Model, _plugins.ImageSize, _screen.Width, _screen.Height, _pieces, _rows);
+            MenuLayout.Lay(_plan, Model, _plugins.ImageSize, _screen.Width, _screen.Height, _pieces, _rows, _places);
             (_version, _laidFor) = (Model.Version, _screen);
         }
         return isLaid && (_alpha > 0 || was > 0) || _alpha != was || _alpha > 0 && Pulses(before, _ticks);
