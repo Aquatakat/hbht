@@ -507,7 +507,7 @@ How things look is in **menu styles**. The base game's conversation has four: `a
 ]
 ```
 
-A colour is red, green, blue and how solid it is, each from 0 to 255. `chosen` is what's different about the choice the cursor is on. The game has it `pulse` toward another colour and back. Here it doesn't pulse, and is white instead.
+A colour is red, green, blue and how solid it is, each from 0 to 255. `chosen` is what's different about the choice the cursor is on. The game has it `pulse` toward another colour and back. Here it doesn't pulse, and is white instead. For a pulse of your own, write `"pulse": { "color": [255, 120, 60, 255], "ticks": 60 }`: the colour it goes to, and how long it takes there and back, in ticks of a 60th of a second.
 
 ### Moving things, and adding some
 

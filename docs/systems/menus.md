@@ -36,7 +36,7 @@ There's no type of element: any can have a box, a picture, a text and others in 
 
 ### Styles
 
-A `menustyle` is how a box and a text look: the text's `font` and `color`; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another); and a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both. An element doesn't take the style of what it's in. `BoxStyle` and `NineSlice` are in `HBHT.Plugins`, and what the code draws uses the same ones.
+A `menustyle` is how a box and a text look: the text's `font` and `color`; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another `color` and back, in so many `ticks`); and a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both. An element doesn't take the style of what it's in. `BoxStyle` and `NineSlice` are in `HBHT.Plugins`, and what the code draws uses the same ones.
 
 ### Values
 
@@ -77,9 +77,9 @@ A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `
 
 ## Fades and pulses
 
-`MenuRun` goes by its model's ticks (`IMenuModel.Ticks`), which the core counts as it steps, so a menu moves at the game's pace, stops with it, and shows the same at the same tick whenever it's looked at. A fade takes off or puts on 255 over its ticks at each tick and ends once no more than that is left, as the original's widgets fade (`WidgetFade`), so the base's 4.25 is their 60 a tick. One that comes up again as it fades out goes on from there. A pulse is worked out from the tick the page came up at (`MenuPulse.At`).
+`MenuRun` goes by its model's ticks (`IMenuModel.Ticks`), which the core counts as it steps, so a menu moves at the game's pace, stops with it, and shows the same at the same tick whenever it's looked at. A fade takes off or puts on 255 over its ticks at each tick and ends once no more than that is left, as the original's widgets fade (`WidgetFade`), so the base's 4.25 is their 60 a tick. One that comes up again as it fades out goes on from there. A pulse goes evenly to its colour and back in its `ticks`, from the tick the page came up at, with a colour of its own at each tick. The menus that aren't records yet step theirs as the original does (`MenuPulse`).
 
-It lays out again only when the model's `Version` or the screen's size changes, and draws again only for that, a step of a fade or a step of a pulse that's showing. A menu that stands still allocates nothing.
+It lays out again only when the model's `Version` or the screen's size changes, and draws again only for that, a step of a fade or another colour of a pulse that's showing. A menu that stands still allocates nothing.
 
 ## What validation refuses
 
@@ -101,6 +101,7 @@ It lays out again only when the model's `Version` or the screen's size changes, 
 - `box` is the band, `words` the column in it with the `line` and the `choices`, and `portrait` the frame and whoever speaks.
 - **`chooser`** is the portrait while the choices are up alone. 1.0 leaves it where the line had put it, whatever size the box is by then. All 64 such lines are short enough to fit the box at its smallest, so that's at the box's foot. A mod that moves `portrait` moves `chooser` too.
 - **It differs from 1.0** in a mod's line of 5 or more before choices that show alone, after which 1.0's portrait would stay higher than the foot, and in a line of 21 or more on its own, which no conversation has: 1.0 starts one at y 180 and lets it run off the foot of the screen, and here the box stops at the top of the screen and the line starts there.
+- **The cursor's choice pulses smoothly,** the user's choice, all the way to its colour and back in 96 ticks. 1.0's takes a step every 2 ticks, of a 24th of the way in whole numbers, and turns back a step short, so its pulse is 92 ticks. In the first pulse on a page no channel is more than 25 of 255 from 1.0's, and after it the two come out of step, by 4 ticks a pulse.
 
 ## Seen in the editor
 

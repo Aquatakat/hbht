@@ -99,18 +99,35 @@ public sealed class MenuRunTests(MenuWorld world) : IClassFixture<MenuWorld>
         var model = new TestModel { Choices = ["a", "b"], CursorOn = 1, Ticks = 100, StartedFrom = 100 };
         var run = world.Run(model, Menu(("list", new(Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "c"))), ("row", new("list", Text: "{c.text}", Style: Style))));
         var reds = new List<int>();
-        for (var i = 0; i < 9; i++)
+        for (var i = 0; i < 12; i++)
         {
             Assert.Equal(255, run.ColorOf(run.Pieces[0]).R);
             reds.Add(run.ColorOf(run.Pieces[1]).R);
-            model.Ticks += 2;
+            model.Ticks++;
             Assert.True(run.Update());
         }
-        // Five steps of 51, the last of which is never come to.
-        Assert.Equal([255, 204, 153, 102, 51, 102, 153, 204, 255], reds);
-        // Between two steps there's nothing to draw again.
-        model.Ticks++;
+        // All the way there and back in the style's 10 ticks, another colour at each.
+        Assert.Equal([255, 204, 153, 102, 51, 0, 51, 102, 153, 204, 255, 204], reds);
+        // With no tick gone by there's nothing to draw again.
         Assert.False(run.Update());
+    }
+
+    /// <summary>A pulse between two colours that are near each other has ticks at which nothing changes, and isn't drawn again at those.</summary>
+    [Fact]
+    public void APulseIsDrawnAgainOnlyForAnotherColour()
+    {
+        var model = new TestModel { Choices = ["a"], CursorOn = 0, Ticks = 100, StartedFrom = 100 };
+        var run = world.Run(model, Menu(("list", new(Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "c"))), ("row", new("list", Text: "{c.text}", Style: MenuWorld.Slow))));
+        var (was, drawn) = (run.ColorOf(run.Pieces[0]), 0);
+        for (var i = 0; i < 40; i++)
+        {
+            model.Ticks++;
+            var again = run.Update();
+            Assert.Equal(run.ColorOf(run.Pieces[0]) != was, again);
+            (was, drawn) = (run.ColorOf(run.Pieces[0]), drawn + (again ? 1 : 0));
+        }
+        // From 100 to 104 and back.
+        Assert.Equal((new Rgba(100, 100, 100, 255), 8), (was, drawn));
     }
 
     [Fact]

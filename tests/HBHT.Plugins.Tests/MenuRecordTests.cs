@@ -173,8 +173,8 @@ public sealed class MenuRecordTests : IDisposable
     [InlineData("""{ "box": { "fill": [0, 0, 0, 0], "border": 1 } }""", "box.borderColor", "needs a colour")]
     [InlineData("""{ "box": { "fill": [0, 0, 0, 0], "feather": { "left": -1 } } }""", "box.feather", "from 0")]
     [InlineData("""{ "box": { "fill": [0, 0, 0, 0], "ramp": [0, 2] } }""", "box.ramp[1]", "from 0 to 1")]
-    [InlineData("""{ "chosen": { "pulse": { "to": [0, 0, 0, 0], "steps": 1, "stepTicks": 1 } } }""", "chosen.pulse.steps", "from 2")]
-    [InlineData("""{ "chosen": { "pulse": { "to": [0, 0, 0, 0], "steps": 2, "stepTicks": 0 } } }""", "chosen.pulse.stepTicks", "from 1 tick")]
+    [InlineData("""{ "chosen": { "pulse": { "color": [0, 0, 0, 0], "ticks": 1 } } }""", "chosen.pulse.ticks", "from 2")]
+    [InlineData("""{ "chosen": { "pulse": { "color": [0, 0, 0, 0], "ticks": 3601 } } }""", "chosen.pulse.ticks", "to 3600")]
     public void AStylesNumbersAreChecked(string style, string path, string says)
     {
         var problem = Assert.Single(With($$"""{ "id": "moda:menustyle/x", {{style.TrimStart('{')}}""").ValidateHeld().Problems);

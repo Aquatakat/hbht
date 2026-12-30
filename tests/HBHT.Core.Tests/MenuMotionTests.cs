@@ -6,9 +6,8 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Tests;
 
 /// <summary>
-/// The menus' widget fades, pulses and tweens, tick by tick, against the arithmetic each was written with: the fade's
-/// 60 a step (<c>MenuPopup.FadeIn</c>, <c>0x80032840</c>, <c>FadeOut</c>, <c>0x800328ac</c>), the dialogue box's 24-step
-/// pulse and the frame counter every tween shares.
+/// The menus' widget fades and tweens, tick by tick, against the arithmetic each was written with: the fade's
+/// 60 a step (<c>MenuPopup.FadeIn</c>, <c>0x80032840</c>, <c>FadeOut</c>, <c>0x800328ac</c>), and the frame counter every tween shares.
 /// </summary>
 public class MenuMotionTests
 {
@@ -100,36 +99,6 @@ public class MenuMotionTests
             }
             Assert.Equal(Expected(open, 8), alphas);
             Assert.True(fade.IsGone);
-        }
-    }
-
-    // The conversation's pulse as it was written: a step every FrameTicks ticks, 0 up to 23 and back, which a new page restarts but not the ticks counting toward the next step.
-    [Fact]
-    public void APulseWorkedOutFromTheTickIsTheOneThatsStepped()
-    {
-        const int frames = 24;
-        var (from, to) = (new Rgba(200, 180, 100, 255), new Rgba(50, 45, 25, 63));
-        var stepped = new MenuPulse(Cadence.FrameTicks, frames);
-        int pulse = 0, sign = 1, ticks = 0, started = 0;
-        for (var tick = 1; tick <= 5 * frames * Cadence.FrameTicks; tick++)
-        {
-            if (tick % 37 == 36)
-            {
-                stepped.Restart();
-                (pulse, sign, started) = (0, 1, tick - 1);
-            }
-            stepped.Step();
-            if (++ticks >= Cadence.FrameTicks)
-            {
-                ticks = 0;
-                pulse += sign;
-                if (pulse == 0 || pulse >= frames - 1)
-                    sign = -sign;
-            }
-            byte Blend(byte f, byte t) => (byte)(f + (t - f) / frames * pulse);
-            var expected = new Rgba(Blend(from.R, to.R), Blend(from.G, to.G), Blend(from.B, to.B), Blend(from.A, to.A));
-            Assert.Equal(expected, stepped.Now(from, to));
-            Assert.Equal(expected, MenuPulse.At(tick, started, Cadence.FrameTicks, frames, from, to));
         }
     }
 }

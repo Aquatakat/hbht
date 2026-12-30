@@ -111,7 +111,18 @@ public sealed class MenuRun
         if (!piece.IsChosen || piece.Style?.Chosen is not { } chosen)
             return color;
         color = chosen.Color ?? color;
-        return chosen.Pulse is { } pulse ? MenuPulse.At(tick, Model.StartedFrom, pulse.StepTicks, pulse.Steps, color, pulse.To) : color;
+        return chosen.Pulse is { } pulse ? Pulsed(color, pulse, tick - Model.StartedFrom) : color;
+    }
+
+    /// <summary>A colour so many ticks into its pulse: evenly to the pulse's and back.</summary>
+    private static Rgba Pulsed(Rgba from, ColorPulse pulse, int ticks)
+    {
+        var whole = Math.Max(pulse.Ticks, 1);
+        var into = Math.Max(ticks, 0) % whole;
+        var share = 2f * Math.Min(into, whole - into) / whole;
+        return new(Mix(from.R, pulse.Color.R), Mix(from.G, pulse.Color.G), Mix(from.B, pulse.Color.B), Mix(from.A, pulse.Color.A));
+
+        byte Mix(byte a, byte b) => (byte)MathF.Round(a + (b - a) * share);
     }
 
     /// <summary>The row of a list's that's under a point of the screen, the last drawn first, or null.</summary>

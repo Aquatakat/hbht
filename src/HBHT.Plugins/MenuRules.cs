@@ -39,13 +39,8 @@ internal static partial class MenuRules
     {
         if (style is { Box: not null, Slices: not null })
             yield return ("slices", "A style's box is drawn by its numbers (box) or from a picture (slices), not both: take one out, by null in a patch.");
-        if (style.Chosen?.Pulse is { } pulse)
-        {
-            if (pulse.Steps is < 2 or > ColorPulse.MostSteps)
-                yield return ("chosen.pulse.steps", $"A pulse has from 2 to {ColorPulse.MostSteps} steps.");
-            if (pulse.StepTicks is < 1 or > MenuRecord.Longest)
-                yield return ("chosen.pulse.stepTicks", $"A step of a pulse lasts from 1 tick, a 60th of a second, to {MenuRecord.Longest}.");
-        }
+        if (style.Chosen?.Pulse is { Ticks: < 2 or > MenuRecord.Longest })
+            yield return ("chosen.pulse.ticks", $"A pulse, there and back, takes from 2 to {MenuRecord.Longest} ticks, and there are 60 in a second.");
         if (style.Box is { } box)
         {
             foreach (var problem in OfSides(box.Feather, "box.feather").Concat(OfSides(box.Corners is { } c ? new BoxSides(c.TopLeft, c.TopRight, c.BottomRight, c.BottomLeft) : null, "box.corners")))

@@ -65,7 +65,7 @@ public sealed record MenuRecord([property: JsonPropertyOrder(-1)] RecordId Id, [
     /// <summary>The furthest any place or size of a menu's goes, in its pixels.</summary>
     public const int Furthest = 4096;
 
-    /// <summary>The longest a fade or a step of a pulse takes, in ticks: a minute.</summary>
+    /// <summary>The longest a fade or a pulse takes, in ticks: a minute.</summary>
     public const int Longest = 3600;
 
     /// <summary>
@@ -213,15 +213,10 @@ public sealed record MenuStyleRecord(RecordId Id, string? Label = null, [propert
 /// <param name="Pulse">Has it go toward another colour and back, over and over.</param>
 public sealed record MenuChosen(Rgba? Color = null, ColorPulse? Pulse = null);
 
-/// <summary>A colour going toward another and back in even steps, as the original's cursors do.</summary>
-/// <param name="To">The colour it goes toward. It turns back a step short of it.</param>
-/// <param name="Steps">How many steps the whole way is. Each is a whole number of a colour's 255, rounded down, so a colour that differs by less than this doesn't move.</param>
-/// <param name="StepTicks">How many ticks a step lasts.</param>
-public sealed record ColorPulse(Rgba To, int Steps, int StepTicks)
-{
-    /// <summary>The most steps a pulse has.</summary>
-    public const int MostSteps = 255;
-}
+/// <summary>A colour going smoothly toward another and back, over and over.</summary>
+/// <param name="Color">The colour it goes toward, and comes to halfway through.</param>
+/// <param name="Ticks">How many ticks one pulse takes, there and back. There are 60 in a second.</param>
+public sealed record ColorPulse(Rgba Color, int Ticks);
 
 /// <summary>What a <see cref="MenuSize"/>'s number is, if it has one.</summary>
 public enum MenuSizeKind
