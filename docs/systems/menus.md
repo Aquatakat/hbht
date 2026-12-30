@@ -99,8 +99,8 @@ It lays out again only when the model's `Version` or the screen's size changes, 
 `aidyn:menu/conversation`, with the styles `conversation_box`, `conversation_line`, `conversation_choice` and `conversation_portrait`, which the importer writes (`Menus` in `HBHT.Rom/Engine`) from what 1.0's code lays out ([ui](ui.md#the-conversation-box)). `ConversationMenuTests` holds it to 1.0's arithmetic on every page of every conversation, at three sizes.
 
 - `box` is the band, `words` the column in it with the `line` and the `choices`, and `portrait` the frame and whoever speaks.
-- **`waiting`, `said` and `asker`** are there while the choices are up alone. 1.0 leaves the portrait where the line had put it, whatever size the box is by then, so `said` is that line at `opacity` 0, holding the place, and `asker` the portrait beside it. A mod that moves `portrait` moves `asker` too.
-- **It differs from 1.0** in a line of 21 or more on its own, which no conversation has: 1.0 starts one at y 180 and lets it run off the foot of the screen, and here the box stops at the top of the screen and the line starts there.
+- **`chooser`** is the portrait while the choices are up alone. 1.0 leaves it where the line had put it, whatever size the box is by then. All 64 such lines are short enough to fit the box at its smallest, so that's at the box's foot. A mod that moves `portrait` moves `chooser` too.
+- **It differs from 1.0** in a mod's line of 5 or more before choices that show alone, after which 1.0's portrait would stay higher than the foot, and in a line of 21 or more on its own, which no conversation has: 1.0 starts one at y 180 and lets it run off the foot of the screen, and here the box stops at the top of the screen and the line starts there.
 
 ## Seen in the editor
 

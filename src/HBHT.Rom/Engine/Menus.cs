@@ -43,25 +43,22 @@ public static class Menus
     /// is never less than 48 tall. It fades as the menus' widgets do, 60 of 255 a tick, which 1.0's doesn't (the user's choice).
     /// </summary>
     /// <remarks>
-    /// With the choices up alone, 1.0 leaves the portrait where the line put it, whatever size the box is by then (<c>Dialogue.Layout</c> doesn't move it on that path), so <c>said</c>
-    /// is the line, laid out and not drawn, to hold its place for <c>asker</c>.
+    /// With the choices up alone, 1.0 leaves the portrait where the line put it, whatever size the box is by then (<c>Dialogue.Layout</c> doesn't move it on that path). Every line
+    /// of the game's that shows so is short enough to sit in the least of the box, so that's at the box's foot, where <c>chooser</c> is.
     /// </remarks>
     public static MenuRecord ConversationMenu { get; } = new(Conversation, MenuKind.Conversation, MenuResolution.Lines, new Dictionary<string, MenuElement>
     {
         ["box"] = new(At: Bottom, Y: -12, Width: MenuSize.Pixels(288), Style: Box),
         ["portrait"] = Face("box", 0) with { Visible = new MenuGate(MenuModels.Speaking) },
         ["words"] = new("box", 1, X: 62, Width: MenuSize.Pixels(216), MinHeight: 48, MaxHeight: 228, Stack: MenuStack.Column, Gap: 4, Align: new Vector2(0, 1)),
-        ["line"] = Said("words") with { Width = MenuSize.Fill, Height = MenuSize.Fill, Visible = new MenuGate(MenuModels.Speaking) },
+        // 4 below what's over it, with its last pixels, which no letter has, over 2 of what's under it.
+        ["line"] = new("words", Width: MenuSize.Fill, Height: MenuSize.Fill, Margin: new MenuSides(Top: 4, Bottom: -2), Style: Line, Text: $"{{{MenuModels.Line}}}", Wrap: true,
+            Visible: new MenuGate(MenuModels.Speaking)),
         ["choices"] = new("words", 1, Width: MenuSize.Fill, Stack: MenuStack.Column, Gap: 4, Margin: new MenuSides(Left: 10), Rows: new MenuRows(MenuModels.Choices, "choice"),
             Visible: new MenuGate(MenuModels.Choices)),
         ["choice"] = new("choices", Width: MenuSize.Fill, Style: Choice, Text: $"{{choice.{MenuModels.ChoiceText}}}", Wrap: true),
-        ["waiting"] = new(Order: 1, At: Bottom, Y: -12, Width: MenuSize.Pixels(288), MinHeight: 48, MaxHeight: 228, Visible: new MenuGate(MenuModels.Speaking, Inverted: true)),
-        ["said"] = Said("waiting") with { Width = MenuSize.Pixels(216), Opacity = 0 },
-        ["asker"] = Face("waiting", 1),
+        ["chooser"] = Face("box", 2) with { At = new Vector2(0, 1), Visible = new MenuGate(MenuModels.Speaking, Inverted: true) },
     }, "The conversation box", FadeIn: 4.25f, FadeOut: 4.25f);
-
-    /// <summary>The line, 4 below what's over it, with its last pixels, which no letter has, over 2 of what's under it.</summary>
-    private static MenuElement Said(string parent) => new(parent, Margin: new MenuSides(Top: 4, Bottom: -2), Style: Line, Text: $"{{{MenuModels.Line}}}", Wrap: true);
 
     /// <summary>Whoever is shown, or with no portrait of their own, <c>BORG8_PortraitNPCMale1</c>. The border hangs 4 below the box.</summary>
     private static MenuElement Face(string parent, int order) => new(parent, order, X: 4, Padding: new MenuSides(6, 6, 6, 6), Margin: new MenuSides(Bottom: -4), Style: Portrait,
