@@ -345,6 +345,52 @@ public sealed class MapEditsTests(Na10Import fixture)
         Assert.Null(s.ChangeTo(chunk.Id));
     }
 
+    // ---- How big an opening is ---------------------------------------------------------------------------------------------
+
+    /// <summary>The side of an opening that's pulled goes where it's pulled to, turned as it is, and the one across from it stays. It's one step, which undoing takes back.</summary>
+    [Theory]
+    [InlineData(BoxSide.Right, 4.5f, 3, 2)]
+    [InlineData(BoxSide.Left, 4.5f, 3, 2)]
+    [InlineData(BoxSide.Back, 2, 3, 4.5f)]
+    [InlineData(BoxSide.Front, 2, 3, 4.5f)]
+    [InlineData(BoxSide.Top, 2, 5.5f, 2)]
+    public void ASideOfAnOpeningIsPulledAndTheOneAcrossStays(BoxSide side, float width, float height, float depth)
+    {
+        var s = New();
+        var id = ChunkRecord.ObjectId(I08, "sample:gap");
+        s.Edit("Place", mod => mod.Change(I08, json => ((JsonArray)json["objects"]!).Add(JsonNode.Parse(
+            """{ "type": "opening", "index": "sample:gap", "position": [40, 2, 60], "size": [2, 3, 2], "rotation": [0, 0.7, 0] }"""))));
+        OpeningObject Now() => (OpeningObject)ChunkRecord.Find(s.Plugins, id)!;
+        var was = Now();
+        var other = side switch { BoxSide.Right => BoxSide.Left, BoxSide.Left => BoxSide.Right, BoxSide.Back => BoxSide.Front, BoxSide.Front => BoxSide.Back, _ => BoxSide.Top };
+        var ((at, way), stays) = (MapEdits.SideOf(was, side), MapEdits.SideOf(was, other).At);
+
+        // The mouse, looking down at the side's middle and then 2.52 further out.
+        var eye = at + new Vector3(3, 20, 5);
+        var out1 = MapEdits.Along(at, way, eye, at + way * 2.52f - eye)!.Value;
+        Assert.Equal(2.52f, out1, 0.01f);
+        MapEdits.SetSize(s, id, MapEdits.Sized(was, side, out1));
+
+        Assert.Equal(new Vector3(width, height, depth), Now().Size);
+        Assert.True((MapEdits.SideOf(Now(), side).At - (at + way * 2.5f)).Length() is var off && off < 0.02f, $"{off} off");
+        if (side == BoxSide.Top)
+            Assert.Equal(was.Position, Now().Position);
+        else
+            Assert.True((MapEdits.SideOf(Now(), other).At - stays).Length() < 0.02f);
+        s.Undo();
+        Assert.Equal((was.Size, was.Position), (Now().Size, Now().Position));
+    }
+
+    /// <summary>A side pushed in past the one across stops short of it, and Ctrl has whole numbers.</summary>
+    [Fact]
+    public void AnOpeningStaysABox()
+    {
+        var o = new OpeningObject(0, default, 0, null, new Vector3(2, 3, 2));
+        Assert.Equal((0.5f, new Vector3(-0.75f, 0, 0)), (MapEdits.Sized(o, BoxSide.Right, -9).Size.X, MapEdits.Sized(o, BoxSide.Right, -9).Position));
+        Assert.Equal((1f, 4f), (MapEdits.Sized(o, BoxSide.Right, -9, isWhole: true).Size.X, MapEdits.Sized(o, BoxSide.Top, 0.6f, isWhole: true).Size.Y));
+        Assert.Null(MapEdits.Along(default, Vector3.UnitX, new Vector3(9, 0, 0), -Vector3.UnitX));
+    }
+
     // ---- How far things reach ----------------------------------------------------------------------------------------------
 
     /// <summary>

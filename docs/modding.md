@@ -645,7 +645,7 @@ An **opening** lets people walk through the base game's walls, fences and unseen
   { "type": "opening", "index": "mymod:back_door", "position": [58, -19.17, 8.9], "size": [2, 3, 2], "hides": true } ] }
 ```
 
-- **Size** is its width, height and depth. Everything solid inside that box stops blocking, except the floor, so make it deep enough to go through both faces of the wall. Someone needs about 1.2 across and 2 up. Turn it as you turn a model.
+- **Size** is its width, height and depth. Everything solid inside that box stops blocking, except the floor, so make it deep enough to go through both faces of the wall. Someone needs about 1.2 across and 2 up. On the map, drag the dots on its sides and its top; the side across stays put. Turn it as you turn a model.
 - **To see what it opened**, set **Collision** over the map to *by surface*.
 - **Hides**, `"hides": true`, leaves out what's drawn in the box as well, so that there's a hole in the wall. It's on for one you place. For an unseen barrier turn it off, or it cuts the bushes there too.
 - **A thick wall is hollow inside**, which shows at the sides of the hole. Put a door frame or an arch of your own there: what a mod adds to the map is never cut, and neither are chests and people.

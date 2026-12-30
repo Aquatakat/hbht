@@ -18,7 +18,7 @@ The larger tasks, in order. Sizes, where one was given, are relative: S, M, L.
 | --- | --- |
 | **The rest of a mod's own assets:** [fonts and fills](#a-mods-own-assets). Independent of the rest, so it can go at any time | M |
 | **The rest of the editor:** the HUD and the World tab, which the runtime draws and the editor doesn't yet, and using doors, tripwires and teleporters from their map object pages. Then the [smaller items](#the-editor) | |
-| **A bugfix mod:** the content fixes the user chooses, as patches to the base plugin ([ADR 0029](adr/0029-content-fixes-wait-for-a-bugfix-mod.md)). So far: link script 1040's node 24 to node 25, so that the harbour reunion plays with Dougal in the party ([scripts](systems/scripts.md#faults)); and Sense Aura's "Hitpoints" becomes "Hit Points" ([combat-actions](systems/combat-actions.md#spells-potions-and-skills-in-a-turn)) | S |
+| **A bugfix mod:** the content fixes the user chooses, as patches to the base plugin ([ADR 0029](adr/0029-content-fixes-wait-for-a-bugfix-mod.md)). So far: link script 1040's node 24 to node 25, so that the harbour reunion plays with Dougal in the party ([scripts](systems/scripts.md#faults)); and Sense Aura's "Hitpoints" becomes "Hit Points" ([combat-actions](systems/combat-actions.md#spells-potions-and-skills-in-a-turn)). Those are the least of it. The user knows of more from playing, each to be looked into and settled by itself: Becan disappears in some circumstances; the end of Shamsuk's Tower can be done out of order, which keeps Farris, who's only meant to be along for a while, in the party; and Fyrsil offers to barter but has no shop. The rest are to be found by going through the game town by town, so it's a run of slices with no known end, not one | L |
 | **The cheats' toggles and `!version`,** which need engine options first ([hardcoded content](hardcoded-content.md#cheats)) | S |
 | **The wording audit,** [below](#wording-audit). For later | |
 | **Kinds of weather as records,** so that a mod can add one with its own look ([hardcoded content](hardcoded-content.md#whats-left)). For later, the user's call | M |
@@ -45,7 +45,7 @@ A mod made with no dependencies would be a base of its own beside the import: `m
 
 ### A mod's own assets
 
-- **Collision:** an [opening](systems/plugins.md#openings) cuts a way through a base chunk's wall, but a thick wall's cut sides are hollow, and its size is changed in its fields alone, with no handles on the map. A base chunk's surfaces and trigger triangles can't be changed without a collision file of the mod's own. A placed model can be [solid](systems/plugins.md#solid-models), but its footsteps sound like the default surface, and its shape doesn't move with an animation.
+- **Collision:** an [opening](systems/plugins.md#openings) cuts a way through a base chunk's wall, but a thick wall's cut sides are hollow. A base chunk's surfaces and trigger triangles can't be changed without a collision file of the mod's own. A placed model can be [solid](systems/plugins.md#solid-models), but its footsteps sound like the default surface, and its shape doesn't move with an animation.
 - Fonts and fills can't be brought in.
 - A replaced texture keeps the old one's blending, so holes in place of a solid one aren't cut out ([plugins](systems/plugins.md#a-mods-assets)).
 - Bringing in an animation drops its movement to the side and its turn, so neither carries a body in a shot ([cinematics](systems/cinematics.md#to-the-side-and-turning)). A mod's own model on an armature is carried by no animation but its walk and run.

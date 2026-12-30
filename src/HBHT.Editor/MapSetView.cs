@@ -641,7 +641,7 @@ public partial class MapSetView : VBoxContainer
         {
             _pointer = null;
             // What's held says where it's got to.
-            if (_hold is not { IsMoving: true } && _stretch is not { IsMoving: true })
+            if (_hold is not { IsMoving: true } && _stretch is not { IsMoving: true } && _pull is not { IsMoving: true })
                 ShowHover(pointer);
         }
     }

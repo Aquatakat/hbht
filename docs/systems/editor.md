@@ -536,6 +536,7 @@ A map set, a chunk or a map object opens on its **Preview** as the map (`MapPage
 | Lift | Drag the dot over it, or hold Z as it's dragged; Page Up and Page Down. F sets it down. Shift with Page Up or Page Down goes to the floor above or below |
 | Turn | Drag the dot on its ring, by fifteens with Ctrl; `,` and `.` turn it 15°, 1° with Shift. An npc or an encounter gets a [`facing`](wanderers.md#a-way-to-face) by it, turned from the way they appear with none; clearing the field, or **Put back** for the base game's, takes it away |
 | Change how far it reaches | Drag the dot on its ring; by whole numbers with Ctrl, and otherwise by tenths ([how far things reach](#how-far-things-reach)) |
+| Change how big an [opening](plugins.md#openings) is | Drag the dot on a side of its box, or on its top; by whole numbers with Ctrl, and otherwise by tenths. The side across from it stays where it is, and so does its foot |
 | Say where a new game starts | Right-click the ground, **Have a new game start here**. **Put back where a new game starts** is there once the mod has moved it |
 | Type | X, height, Z and turn, over its fields. Only a number that's been typed over is taken |
 | Put in | Right-click the ground, or **Add…** and click where; or drop an entity, item, loot table, scene, actor, sound, flag or script on the map, from the list or by its tab; or **Place them** on an entity's page |
@@ -557,9 +558,15 @@ A map set, a chunk or a map object opens on its **Preview** as the map (`MapPage
 - **Is it any good there?** The panel says at once whether it's on the ground, over it or under it, whether the game sets someone down elsewhere, and whether they make for a home that's some way off, as one moved without a home that others use does. Behind that, on another thread (`MapCheck`), `Footing` says whether a body stays there and whether the player can walk to it from where a new game starts, or where a door comes out, or failing those, from beside someone the game has near. It takes a second or two, and longer to find there's no way.
 - **A container that's there by a flag** needs its look to be too. Where they differ, the panel offers to have the look come and go with it.
 
-`MapSetView` is in parts: the chunks, markers and switches in `MapSetView.cs`, then `.People`, `.Picking`, `.Moving`, `.Reaching` (the rings' dots), `.Place` (the numbers), `.Adding`, `.Menu` (copies and taking out) and `.Going`. While something's held only what's drawn moves (`_live`); letting go makes one `MapEdits.Move`. An edit that comes from outside meanwhile goes under it, and the drag goes on. After an edit only the objects that differ are built again (`Rebuild`), so nothing flickers.
+`MapSetView` is in parts: the chunks, markers and switches in `MapSetView.cs`, then `.People`, `.Picking`, `.Moving`, `.Reaching` (the rings' dots), `.Sizing` (an opening's), `.Place` (the numbers), `.Adding`, `.Menu` (copies and taking out) and `.Going`. While something's held only what's drawn moves (`_live`); letting go makes one `MapEdits.Move`. An edit that comes from outside meanwhile goes under it, and the drag goes on. After an edit only the objects that differ are built again (`Rebuild`), so nothing flickers.
 
 How long it takes, with a debug build: a move of the mouse 2 ms, with the whole Overworld loaded too; letting go in I08 100 to 200 ms, most of it the edit. People have models within 160 of the camera and move within 70 (`ModelsWithin`, `MovesWithin`), made a few a frame, so I08 and its neighbours run at over 600 frames a second and the whole Overworld, 647 people in it, at over 500.
+
+### How big an opening is
+
+An opening that's picked has a dot in the middle of each side of its box and one on its top (`MapEdits.SideOf`, `Sized`, `SetSize`). A side follows the mouse along the way it faces, however the box is turned: to the place on that line nearest to where the mouse points (`MapEdits.Along`), and not at all where the line's seen end on. No way across it can be made less than 0.5. The walls are cut again as the mouse is let go. A dot that would be on another handle, as the view has it, isn't there; turning the view brings it back. **Put back** gives another mod's opening its size back too.
+
+Which handles there's room for goes by where the camera sees them, so they're drawn again when that changes and not only when the camera moves: for a few frames after a page is laid out, Godot's camera goes by the size its view had before (`MapSetView.Looks`).
 
 ### How far things reach
 

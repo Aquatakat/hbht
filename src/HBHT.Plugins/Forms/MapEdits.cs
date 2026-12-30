@@ -366,9 +366,13 @@ public static partial class MapEdits
     // The fields that moving something changes.
     private static readonly string[] Placing = ["position", "rotation", "facing", "cells"];
 
-    /// <summary>The fields of a thing that are changed by hand on the map: where it is, and how far it reaches.</summary>
-    private static IEnumerable<string> PlacingOf(PluginSet plugins, RecordId id) =>
-        ChunkRecord.Find(plugins, id) is { } o && ReachOf(id, o) is { } reach ? [.. Placing, reach.Field] : Placing;
+    /// <summary>The fields of a thing that are changed by hand on the map: where it is, how far it reaches, and how big an opening is.</summary>
+    private static IEnumerable<string> PlacingOf(PluginSet plugins, RecordId id) => ChunkRecord.Find(plugins, id) switch
+    {
+        OpeningObject => [.. Placing, "size"],
+        { } o when ReachOf(id, o) is { } reach => [.. Placing, reach.Field],
+        _ => Placing,
+    };
 
     /// <summary>Whether the mod has a thing in another place than it is without it.</summary>
     public static bool IsElsewhere(ModSession session, RecordId id) => session.ChangeTo(ChunkRecord.ChunkOf(id)) is { Kind: ChangeKind.Changed } change

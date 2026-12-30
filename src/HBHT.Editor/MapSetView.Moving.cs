@@ -43,7 +43,7 @@ public partial class MapSetView
     private Hold? _nudged;
     private double _sinceNudge;
     private bool _overlayIsOld;
-    private Vector3 _overlayFrom;
+    private (Transform3D, Vector2) _overlayFrom;
     private Vector2 _pressedAt;
     private bool _isPressed;
     // What something that crossed into another chunk is called there, and was called, for what undoing brings back.
@@ -112,7 +112,9 @@ public partial class MapSetView
                 _container.GrabFocus();
                 FinishNudging();
                 (_pressedAt, _isPressed) = (press.Position, true);
-                if (_placing is null && HandleAt(press.Position) is null && DotAt(press.Position) is var (ring, dot))
+                if (_placing is null && HandleAt(press.Position) is null && PullAt(press.Position) is { } side)
+                    _pull = side;
+                else if (_placing is null && HandleAt(press.Position) is null && DotAt(press.Position) is var (ring, dot))
                     _stretch = new Stretch(ring, press.Position, dot.Y, Across(ring, dot.Y, press.Position)?.Length() ?? ring.Reach.Far);
                 else if (_placing is null && (HandleAt(press.Position) ?? (IsOnPicked(press.Position) ? By.Ground : null)) is { } by)
                 {
@@ -121,7 +123,7 @@ public partial class MapSetView
                     else
                         _hold = Begin(by, press.Position);
                 }
-                if (press.DoubleClick && _hold is null && _stretch is null && Cast(press.Position) is { } hit)
+                if (press.DoubleClick && _hold is null && _stretch is null && _pull is null && Cast(press.Position) is { } hit)
                 {
                     _orbit.Distance = _camera.GlobalPosition.DistanceTo(hit.Point);
                     _orbit.Target = hit.Point;
@@ -133,7 +135,7 @@ public partial class MapSetView
                 _container.GrabFocus();
                 _pressedAt = press.Position;
                 break;
-            case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Right } release when release.Position.DistanceTo(_pressedAt) < Slack && _hold is null && _stretch is null:
+            case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Right } release when release.Position.DistanceTo(_pressedAt) < Slack && _hold is null && _stretch is null && _pull is null:
                 ShowMenu(release.Position);
                 return;
             case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } release:
@@ -144,6 +146,11 @@ public partial class MapSetView
                 if (_hold is { } hold)
                 {
                     Drag(hold, motion.Position);
+                    return;
+                }
+                if (_pull is { } pull)
+                {
+                    Drag(pull, motion.Position);
                     return;
                 }
                 if (_stretch is { } stretch)
@@ -170,8 +177,14 @@ public partial class MapSetView
 
     private void Release(InputEventMouseButton release)
     {
-        var (wasPressed, wasTurning, hold, stretch) = (_isPressed, _isTurning, _hold, _stretch);
-        (_isPressed, _isTurning, _whyStill, _hold, _stretch) = (false, false, null, null, null);
+        var (wasPressed, wasTurning, hold, stretch, pull) = (_isPressed, _isTurning, _hold, _stretch, _pull);
+        (_isPressed, _isTurning, _whyStill, _hold, _stretch, _pull) = (false, false, null, null, null, null);
+        if (pull is not null)
+        {
+            if (pull.IsMoving)
+                Commit(pull);
+            return;
+        }
         if (stretch is not null)
         {
             // A click on its dot is no click on what's behind it.
@@ -272,7 +285,7 @@ public partial class MapSetView
     /// <summary>Does what a key is for here. Returns whether it's for anything.</summary>
     private bool TakeKey(InputEventKey key)
     {
-        if (_hold is { IsMoving: true } || _stretch is { IsMoving: true })
+        if (_hold is { IsMoving: true } || _stretch is { IsMoving: true } || _pull is { IsMoving: true })
         {
             // Nothing else while something's held, such as undoing the step before.
             if (key.Keycode == Key.Escape)
@@ -414,9 +427,15 @@ public partial class MapSetView
             FinishNudging();
         if (_pointer is { } pointer)
             _lastPointer = pointer;
-        if (_overlayIsOld || _selected is not null && _overlayFrom != _camera.GlobalPosition)
+        if (_overlayIsOld || _selected is not null && _overlayFrom != Looks())
             DrawOverlay();
     }
+
+    /// <summary>
+    /// How the view is seen: from where, and where on it a point to the side falls, which goes by its size. The camera goes by the size
+    /// the view had for a while after the page is laid out, so the container's own doesn't say.
+    /// </summary>
+    private (Transform3D From, Vector2 Aside) Looks() => (_camera.GlobalTransform, _camera.UnprojectPosition(_camera.GlobalTransform * new Vector3(0.3f, 0.2f, -1)));
 
     private Vector2 _lastPointer;
 
@@ -472,9 +491,9 @@ public partial class MapSetView
     /// <summary>Puts what's being moved back where its record has it.</summary>
     private void LetGo()
     {
-        if (_stretch is not null)
+        if (_stretch is not null || _pull is not null)
         {
-            (_stretch, _isPressed) = (null, false);
+            (_stretch, _pull, _isPressed) = (null, null, false);
             Outline();
             SetStatus(hover: "");
         }
@@ -496,7 +515,7 @@ public partial class MapSetView
     /// <summary>Goes on with what's being moved after an edit that came meanwhile, as from a file changed outside: it's where it's held, whatever its record says now. One that's gone is let go of.</summary>
     private void KeepHold()
     {
-        if (_stretch is { } stretch && !_objects.ContainsKey(stretch.Ring.Reach.Of))
+        if (_stretch is { } stretch && !_objects.ContainsKey(stretch.Ring.Reach.Of) || _pull is { } pull && !_objects.ContainsKey(pull.Of.Id))
             LetGo();
         if ((_hold is { IsMoving: true } ? _hold : _nudged) is not { } hold)
             return;
@@ -583,7 +602,7 @@ public partial class MapSetView
     /// <summary>Draws what's picked as it is now: a box about it, its marker, and for the last of it, where it stands with the handles to lift and turn it, as big on the screen from near as from far.</summary>
     private void DrawOverlay()
     {
-        (_overlayIsOld, _overlayFrom, _knob) = (false, _camera.GlobalPosition, null);
+        (_overlayIsOld, _overlayFrom, _knob) = (false, Looks(), null);
         foreach (var child in _overlay.GetChildren())
             child.QueueFree();
         var lines = new Lines();
@@ -600,18 +619,19 @@ public partial class MapSetView
                 // Someone has their marker and the circle they stand in.
                 if (marked.Object is not PartyObject && BoxOf(meshes) is { } box)
                     lines.Box(Transform3D.Identity, box, colour);
-                if (marked.Object is OpeningObject opening)
+                if (Opening(marked) is { } opening)
                 {
                     var (size, turn) = (opening.Size.ToGodot().Abs(), SceneObject.OrientationOf(opening.Rotation ?? default));
-                    lines.Box(new Transform3D(new Basis(Vector3.Up, _live.TryGetValue(id, out var its) ? its.Turn : 0) * new Basis(new Quaternion(turn.X, turn.Y, turn.Z, turn.W)), PlaceOf(marked)),
+                    lines.Box(new Transform3D(new Basis(Vector3.Up, _live.TryGetValue(id, out var held) ? held.Turn : 0) * new Basis(new Quaternion(turn.X, turn.Y, turn.Z, turn.W)), PlaceOf(marked)),
                         new Aabb(new Vector3(-size.X / 2, 0, -size.Z / 2), size), colour);
                 }
                 _overlay.AddChild(Points([MarkerOf(marked)], isLast ? Colors.White : colour, isLast ? 18 : 15, 0.98f, over: 2));
             }
             _overlay.AddChild(Points([MarkerOf(marked)], MapObjects.KindOf(marked.Object).Colour, 12, 0.97f, over: 3));
             if (isLast)
-                DrawHandles(marked, BoxOf(meshes), lines);
+                DrawHandles(marked, Opening(marked) is { } its ? BoxOf(its, PlaceOf(marked)) : BoxOf(meshes), lines);
         }
+        DrawSides(lines);
         DrawDots(lines);
         _overlay.AddChild(lines.Make());
     }
