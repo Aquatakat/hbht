@@ -183,12 +183,11 @@ public sealed class PostBattleMenu : IPartyWindow
         switch (Party.List)
         {
             case PartyList.Stats when Party.Stats.Current is { } row:
-                return member.Stats.IsCapped(row.Stat) || member.Stats.TrainingCost(row.Stat) is not { } cost ? -1 : cost;
+                return Training.QuoteStat(member, row.Stat) is { Refusal: not (TrainingRefusal.AtMost or TrainingRefusal.CantLearn) } quote ? quote.Exp : -1;
             case PartyList.Skills when Party.Skills.Current is { } row:
-                return member.Skills.RawBase(row.Skill) >= member.Rules[row.Skill].BaseCap ? -1 : member.Skills.TrainingCost(row.Skill);
+                return Training.AtMost(member, row.Skill) ? -1 : Training.Price(member, row.Skill, null).Exp;
             case PartyList.Spells when Party.Spells.Current is { } row:
-                var level = row.Spell.Level;
-                return level >= member.Rules.Training.SpellMaxLevel ? -1 : CharacterRules.TrainingCost(level, row.Spell.Spell.TrainingCost);
+                return Training.AtMost(member, row.Spell.Spell) ? -1 : Training.Price(member, row.Spell.Spell, null).Exp;
             default:
                 return null;
         }

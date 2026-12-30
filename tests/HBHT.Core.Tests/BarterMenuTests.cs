@@ -653,6 +653,27 @@ public class BarterMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         Assert.False(menu.Closed);
     }
 
+    /// <summary>What must be taken holds the loot itself, not only the window's B: leaving it refuses until it's taken.</summary>
+    [Fact]
+    public void LootThatMustBeTakenCantBeLeftByAnyone()
+    {
+        var (menu, _, _, _) = Open(fill: p =>
+        {
+            p.Add(TradeData.Trinket.Id);
+            p.Add(TradeData.Quest.Id);
+        });
+        var loot = menu.Loot!;
+
+        Assert.False(menu.CanClose);
+        Assert.False(loot.Leave());
+        Assert.False(loot.Left || menu.Closed);
+
+        Assert.Equal(TradeResult.Done, loot.Take(TradeData.Quest.Id));
+        Assert.True(menu.CanClose);
+        Assert.True(loot.Leave());
+        Assert.True(menu.Closed);
+    }
+
     [Fact]
     public void AMessageClosesOnAOnBOrOnCloseMessage()
     {

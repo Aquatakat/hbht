@@ -124,6 +124,9 @@ public sealed class Shop
         return WholeGold(paid);
     }
 
+    /// <summary>Whether the shopkeeper buys an item at all: not one that would sell for less than <see cref="InventoryRecord.LeastSale"/>.</summary>
+    public bool Buys(ItemInstance item) => SellPrice(item) >= _items.Rules.LeastSale;
+
     /// <summary>A price in whole gold, and never below 0: a shopkeeper far past the party's barterer would pay less than nothing.</summary>
     private static int WholeGold(float price) => (int)Math.Max(price, 0f);
 
@@ -151,9 +154,9 @@ public sealed class Shop
     {
         if (_party.Inventory.Find(item) is not { } stack)
             return TradeResult.NoneLeft;
-        var price = SellPrice(stack.Instance);
-        if (price < _items.Rules.LeastSale)
+        if (quantity <= 0 || !Buys(stack.Instance))
             return TradeResult.Refused;
+        var price = SellPrice(stack.Instance);
         quantity = Math.Min(quantity, stack.Quantity);
         _party.Inventory.Take(item, quantity);
         _party.Gold += (uint)(price * quantity);
@@ -249,7 +252,7 @@ public sealed class LootWindow
     {
         if (_party.Inventory.Find(item) is not { } stack)
             return TradeResult.NoneLeft;
-        if (!Droppable(stack.Instance))
+        if (quantity <= 0 || !Droppable(stack.Instance))
             return TradeResult.Refused;
         _party.Inventory.Take(item, quantity);
         return TradeResult.Done;
@@ -263,4 +266,10 @@ public sealed class LootWindow
 
     /// <summary>Whether the window can close with items left: not while it holds one that must be taken.</summary>
     public bool CanLeave => Loot.CanLeave;
+
+    /// <summary>Whether the party has left what was in it, which is lost.</summary>
+    public bool Left { get; private set; }
+
+    /// <summary>The party leaves what's left, and the window closes. False, and it stays, while there's one that must be taken.</summary>
+    public bool Leave() => Left = CanLeave;
 }

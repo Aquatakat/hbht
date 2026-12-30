@@ -401,6 +401,38 @@ public class TrainingTests
         Assert.Equal(TrainingRefusal.CantLearn, quote.Refusal);
     }
 
+    /// <summary>A name is refused by the party, not only by the keyboard that types it: a blank one, and one past the longest.</summary>
+    [Fact]
+    public void ANameTheKeyboardCantTypeIsRefused()
+    {
+        var leader = Student();
+        var party = TradeData.PartyOf(TradeData.Catalog(), null, leader);
+        var was = leader.Name;
+        Assert.False(party.NameLeader("  "));
+        Assert.False(party.NameLeader("Alexandrina"));
+        Assert.Equal(was, leader.Name);
+        Assert.True(party.NameLeader("Brian"));
+        Assert.Equal("Brian", leader.Name);
+    }
+
+    /// <summary>What no training screen lists, the training refuses: a skill at level 0 after a battle, and a spell the trainer hasn't.</summary>
+    [Fact]
+    public void WhatTheListsLeaveOutIsRefused()
+    {
+        var student = Student();
+        var gold = 1000u;
+        Assert.DoesNotContain(Skill.Healer, Training.SkillsOffered(student, null));
+        Assert.Equal(TrainingRefusal.CantLearn, Training.TrainSkill(student, Skill.Healer, null, ref gold).Refusal);
+        Assert.Equal(0, student.Skills.Base(Skill.Healer));
+
+        var niesen = Characters.Create(Characters.Alaron().WithSchool(BaseSchools.Elemental).WithSkills(new SkillLevels(Wizard: 3)));
+        niesen.SpendableExp = 1000;
+        Assert.Equal(TrainingRefusal.TrainerKnowsNoMore,
+            Training.TrainSpell(niesen, Characters.Fireball, Teacher(new SkillLevels(Wizard: 5)), ref gold, out var learnt).Refusal);
+        Assert.False(learnt);
+        Assert.Equal((1000u, 1000u), (gold, niesen.SpendableExp));
+    }
+
     [Fact]
     public void ATrainerNeedsBothTheExperienceAndTheGold()
     {

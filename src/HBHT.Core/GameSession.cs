@@ -842,8 +842,8 @@ public sealed class GameSession
             Send(new Transition.InstallUpdate());
             return;
         }
-        if (Game.Party.Leader is { } leader && exit.Name is { } name)
-            leader.Name = name;
+        if (exit.Name is { } name)
+            Game.Party.NameLeader(name);
         EndScenery();
         Title = null;
         Zone.Audio.StopMusic();
@@ -1181,7 +1181,41 @@ public sealed class GameSession
         return true;
     }
 
-    private bool CanOpenMenu => Mode == GameMode.Trek && !Trek.Teleporting && Trek.Cued is null && !Trek.CutSceneFade.Fading;
+    private bool CanOpenMenu => Mode == GameMode.Trek && TrekSettled;
+
+    /// <summary>Whether trek is under way with nothing it's about to turn into: no teleporter, and no cut-scene or battle it fades to or from.</summary>
+    private bool TrekSettled => !Trek.Teleporting && Trek.Cued is null && !Trek.CutSceneFade.Fading;
+
+    /// <summary>
+    /// Whether the game can be saved now, whoever asks: in trek, as every save of the original is made, where its menu could open, or
+    /// under that menu. A save keeps none of what else may be up, so not in a battle, its windows after it, a cut-scene, a conversation, a
+    /// shop, training or loot, whose pile, with what must be taken from it, would be lost.
+    /// </summary>
+    public bool CanSave => Battle is null && Scene is null && PostBattle is null && TrekSettled
+        && (Mode == GameMode.Trek || (Mode == GameMode.Menu && !Menu.TabsLocked));
+
+    /// <summary>
+    /// Writes the game to a save file, with where the player stands: the System tab's Save, the quick save and a change of renderer's.
+    /// Returns why it couldn't (<see cref="CanSave"/>), or null.
+    /// </summary>
+    public string? Save(string path)
+    {
+        if (!CanSave)
+            return "The game can't be saved now.";
+        try
+        {
+            if (!NotePlace())
+                return "The player isn't in a chunk.";
+            Game.Label = null;
+            SaveFile.Write(path, Game.Save());
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _relay.Warn(e.ToString());
+            return e.Message;
+        }
+    }
 
     /// <summary>The loot window opens on a pile, as a container's does (<see cref="Transition.OpenLoot"/>).</summary>
     public void OpenLoot(ItemPile loot, int gold) => Send(new Transition.OpenLoot(loot, gold));
@@ -1193,6 +1227,9 @@ public sealed class GameSession
     /// The pause menu has rolled up (<see cref="Ui.PauseMenu.Step"/>): the game carries on as the menu's exit
     /// says (<see cref="PauseExit"/>): the party camps, the help menu's script starts, the credits roll, the Theatre's cinematic
     /// plays or a save is loaded; the post-battle windows close to trek, and combat's pause goes back to its turn or flees.
+    /// An exit the game doesn't allow as it stands only closes the menu: one of trek's from a battle's pause or its windows after it, a
+    /// restart where the game can't be saved (<see cref="CanSave"/>), a cinematic that isn't in the Theatre yet, or fleeing where the
+    /// party can't (<see cref="Battle.Unpause"/>).
     /// </summary>
     public void MenuClosed(PauseExit exit)
     {
@@ -1204,7 +1241,7 @@ public sealed class GameSession
             return;
         }
         // A change of renderer: the host saves the game as it stands and restarts on it.
-        if (exit is { Code: PauseExitCode.Restart, Renderer: { } renderer })
+        if (exit is { Code: PauseExitCode.Restart, Renderer: { } renderer } && CanSave)
         {
             Send(new Transition.Restart(renderer, FromTitle: false));
             return;
@@ -1244,7 +1281,7 @@ public sealed class GameSession
             case PauseExitCode.Credits:
                 PlayCredits(Game.Plugins.Singleton<CreditsRecord>(), ending: false, fromMenu: true);
                 break;
-            case PauseExitCode.Theatre when exit.Cinematic is { } cinematic:
+            case PauseExitCode.Theatre when exit.Cinematic is { } cinematic && CinematicPlayer.InTheatre(cinematic, Game.Flags.IsSet):
                 PlayCinematic(cinematic, fromTheatre: true);
                 break;
             case PauseExitCode.Load when exit.SavePath is { } path:

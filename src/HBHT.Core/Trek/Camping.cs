@@ -19,6 +19,14 @@ public enum CampOutcome
 /// <summary>Camping's ambush (<c>get_ranger_camping_bool</c>, <c>0x800788cc</c> in 1.0). See <see cref="CampingRecord"/>.</summary>
 public static class Camping
 {
+    /// <summary>How likely an ambush is on a chunk's terrain (<see cref="TerrainRecord.Camp"/>), 0 where the party can't camp, as away from any chunk.</summary>
+    public static float Factor(PluginSet plugins, RecordId? chunk) =>
+        chunk is { } at && plugins.TryGet<ChunkRecord>(at) is { } record && plugins.TryGet<TerrainRecord>(record.Terrain) is { } terrain
+            ? terrain.Camp : 0;
+
+    /// <summary>Whether the party can camp in a chunk, which the World tab asks and a camp does (<see cref="TrekLoop.Camp"/>).</summary>
+    public static bool Allowed(PluginSet plugins, RecordId? chunk) => Factor(plugins, chunk) > 0;
+
     /// <summary>
     /// The ambush's chance in percent on a terrain with this factor: trunc((15 − r) × 1/15 × factor) in single precision,
     /// where r is the party's best modified level in the camping record's skill, Ranger (<c>GetMostSkilledMember</c>), 0 if it's 0

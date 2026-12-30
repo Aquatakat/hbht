@@ -1,3 +1,4 @@
+using HBHT.Core.Trek;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
@@ -34,7 +35,7 @@ public sealed class WorldMenu
     private readonly GameState _game;
     private readonly MenuText _text;
     private readonly TextLayout _font;
-    private readonly float _campFactor;
+    private readonly bool _canCamp;
     private readonly string _cannotCamp;
     private readonly MenuPulse _marker = new(frames: MarkerSteps, top: MarkerSteps);
 
@@ -49,7 +50,7 @@ public sealed class WorldMenu
         Map = plugins.Singleton<WorldMapRecord>();
         var camping = plugins.Singleton<CampingRecord>();
         _cannotCamp = camping.CannotCamp;
-        _campFactor = place is { } at && TerrainOf(plugins, at) is { } terrain ? terrain.Camp : 0;
+        _canCamp = Camping.Allowed(plugins, place);
 
         var calendar = game.Clock.Calendar;
         var dayOfSeason = game.Clock.DayOfSeason;
@@ -139,7 +140,7 @@ public sealed class WorldMenu
         }
         if (Cursor == WorldChoice.Camp)
         {
-            if (_campFactor > 0)
+            if (_canCamp)
                 return PauseExit.Camp;
             Overlay.Say(_cannotCamp);
             return null;
@@ -204,6 +205,4 @@ public sealed class WorldMenu
         _marker.Step();
     }
 
-    private static TerrainRecord? TerrainOf(PluginSet plugins, RecordId at) =>
-        plugins.TryGet<ChunkRecord>(at) is { } chunk ? plugins.TryGet<TerrainRecord>(chunk.Terrain) : null;
 }

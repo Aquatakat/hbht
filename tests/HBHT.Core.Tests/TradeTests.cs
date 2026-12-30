@@ -461,7 +461,10 @@ public class ShopTests
         // 10 × 0.25 × 0.5 is 1.25, which reads 1.
         party.Inventory.Add(TradeData.Cheap.Id, 2);
 
+        Assert.False(shop.Buys(party.Inventory.Find(TradeData.Cheap.Id)!.Instance));
         Assert.Equal(TradeResult.Refused, shop.Sell(TradeData.Cheap.Id, 1));
+        party.Inventory.Add(TradeData.Trinket.Id);
+        Assert.Equal(TradeResult.Refused, shop.Sell(TradeData.Trinket.Id, -1));
 
         Assert.Equal(2, party.Inventory.Count(TradeData.Cheap.Id));
         Assert.Equal(1000u, party.Gold);

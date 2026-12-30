@@ -1397,7 +1397,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     void ITrekHost.PutOut(LoadedMap map, SceneObject scene) => _chunks!.PutOut(map, scene);
 
     /// <summary>
-    /// The System tab's Save: writes the game to a save file with where the player stands, and beside it the world as
+    /// The System tab's Save: writes the game to a save file (<see cref="GameSession.Save"/>), and beside it the world as
     /// the menu opened over it, the centre half of the view as the original's is (<c>QuestData::TakeSnapshot</c>), at
     /// twice the size the screen shows it rather than the original's 64 × 32. Returns why it couldn't, or null.
     /// </summary>
@@ -1405,21 +1405,11 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     {
         if (_session is not { } session || _player is null || _chunks is null)
             return "There's no game to save.";
-        try
-        {
-            if (!session.NotePlace())
-                return "The player isn't in a chunk.";
-            session.Game.Label = null;
-            SaveFile.Write(path, session.Game.Save());
-            if (snapshot is not null)
-                SaveSnapshot(snapshot).SavePng(SaveSlot.ScreenshotPath(path));
-            return null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            GD.PushWarning(e.ToString());
-            return e.Message;
-        }
+        if (session.Save(path) is { } error)
+            return error;
+        if (snapshot is not null)
+            SaveSnapshot(snapshot).SavePng(SaveSlot.ScreenshotPath(path));
+        return null;
     }
 
     /// <summary>The centre half of a view, cut to 4:3 and scaled to 208 × 156.</summary>
@@ -1493,7 +1483,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     /// <summary>Saves the game to <c>quick</c> in the saves folder, as the System tab's Save does but without a picture (<see cref="SaveTo"/>).</summary>
     private void QuickSave()
     {
-        _recording?.Event(new TapeEvent(TapeEventKind.NotePlace));
+        if (_session is { CanSave: true })
+            _recording?.Event(new TapeEvent(TapeEventKind.NotePlace));
         var path = Path.Combine(DataPaths.Saves, "quick" + SaveFile.Extension);
         Say(SaveTo(path, null) is { } error ? $"Can't save. {error}" : $"Saved to {path}");
     }

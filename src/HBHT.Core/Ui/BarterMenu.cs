@@ -196,7 +196,10 @@ public sealed class BarterMenu : IPartyWindow
     public void ReleaseDetails() => Overlay.ReleaseDetails();
 
     /// <summary>Whether the window closed itself: the party chose to leave the loot's items.</summary>
-    public bool Closed { get; private set; }
+    public bool Closed => Loot is { Left: true };
+
+    /// <summary>A shop closes at any time, and loot by <see cref="LootWindow.CanLeave"/>.</summary>
+    public bool CanClose => Loot is null || Loot.CanLeave;
 
     /// <summary>The colour the popups' cursors pulse to now.</summary>
     public Rgba PopupHighlight => Overlay.Highlight;
@@ -371,7 +374,7 @@ public sealed class BarterMenu : IPartyWindow
         var shop = Shop;
         var selling = shop is not null;
         var price = shop?.SellPrice(row.Instance) ?? 0;
-        if (selling ? price <= 1 : !Loot!.Droppable(row.Instance))
+        if (!(shop?.Buys(row.Instance) ?? Loot!.Droppable(row.Instance)))
         {
             Say(selling ? MenuText.MerchantRefuses : MenuText.CantDrop);
             return;
@@ -422,6 +425,6 @@ public sealed class BarterMenu : IPartyWindow
     {
         Overlay.CloseChoice();
         if (choice.Choices.Cursor == 0)
-            Closed = true;
+            Loot?.Leave();
     }
 }

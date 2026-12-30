@@ -544,8 +544,8 @@ public sealed partial class SystemMenu
             return;
         }
         FadeFrom();
-        if (rename.Chosen is { } name && Party.Leader is { } leader)
-            leader.Name = name;
+        if (rename.Chosen is { } name)
+            Party.NameLeader(name);
         Rename = null;
         _page = new OptionsPage(this);
     }

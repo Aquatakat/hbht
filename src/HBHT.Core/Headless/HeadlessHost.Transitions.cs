@@ -155,22 +155,7 @@ public sealed partial class HeadlessHost : ITrekHost, IPauseMenuHost, ICombatHos
     }
 
     /// <summary>The System tab's Save, as the runtime's (<c>Game.SaveTo</c>) with no screenshot beside it.</summary>
-    string? IPauseMenuHost.Save(string path)
-    {
-        try
-        {
-            if (!Session.NotePlace())
-                return "The player isn't in a chunk.";
-            Game.Label = null;
-            SaveFile.Write(path, Game.Save());
-            return null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Warn(e.ToString());
-            return e.Message;
-        }
-    }
+    string? IPauseMenuHost.Save(string path) => Session.Save(path);
 
     // A battle's asks.
 

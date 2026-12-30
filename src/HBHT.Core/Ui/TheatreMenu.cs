@@ -1,3 +1,4 @@
+using HBHT.Core.Cinematics;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
@@ -33,7 +34,7 @@ public sealed class TheatreMenu
     {
         Items = new MenuList<TheatreRow>([.. plugins.InOrder(plugins.All<CinematicRecord>(RecordTypes.Cinematic), c => c.Id)
             .Where(c => c.Name is not null)
-            .Select(c => new TheatreRow(c, isSet(c.Done)))]);
+            .Select(c => new TheatreRow(c, CinematicPlayer.InTheatre(c, isSet)))]);
     }
 
     public MenuList<TheatreRow> Items { get; }

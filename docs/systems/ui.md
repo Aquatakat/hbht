@@ -75,6 +75,25 @@ Every menu, popup and page takes a press as a `MenuAction`, which the runtime tr
 - **The stick counts once as it crosses a threshold** (`MenuStick`). The original's menus count a direction from 56 of the N64 stick's 80, 0.7 (`Controller::ReadInput`, `0x800915d8`); ares scales a full push to about 100, so the port counts from 0.58 and lets go below 0.5.
 - **Held,** the stick or the D-pad repeats after 30 ticks and then every 5: the original's widgets count 30 of the controller's 60 samples a second, then 5 (`BaseWidget::Control`, `0x800ad708`), for the stick, the D-pad, C-up and C-down. The runtime tells the session of each direction pressed and let go (`GameSession.Hold`, `LetGo`), and its `StickRepeat` counts the ticks, so a hold repeats on the same ticks whatever the frame rate: in the pause menu a repeat moves the cursor (not while it opens, closes or slides); in trek's popups, conversations and backdrops, a cut-scene and combat's held menus it's a press; and where nothing has a cursor the hold is forgotten, so the next doesn't start by repeating. A keyboard key repeats as the system repeats it, in the pause menu only where the stick does (`PauseMenu.HoldRepeats`).
 
+## What a menu may ask
+
+A menu holds none of the game's rules. It shows what the game says is on offer and asks for it, and the game refuses what isn't allowed, so a mod's menu that lists something else, or a press on a row that's out of date, can't do what the game's own can't. A menu words the refusal and chooses its sound. Each rule is one method where its system keeps its rules, which a menu asks too for what to offer:
+
+| Asked for | Its rule |
+| --- | --- |
+| Saving: the System tab's, the quick save and a change of renderer's | `GameSession.CanSave`, which `GameSession.Save` asks: in trek where its menu could open, or under that menu, but not over loot, a shop or training, nor in a battle, the windows after it, a conversation or a cut-scene |
+| Load, Camp, Help, Credits, the Theatre, a restart, Flee | `GameSession.MenuClosed`: trek's are refused in a battle and after it; a restart by `CanSave`; the Theatre by `CinematicPlayer.InTheatre`; Camp by `Camping.Allowed`; Flee by `Battle.Unpause` (`CanFlee`) |
+| Skipping a cinematic | `CinematicPlayer.Skip` |
+| Putting on, taking off, a flask in hand | `Party.Equip`, `Party.TakeOff` and `Battle.HoldFlask`, by the item's and the wearer's rules, and in a battle first `Battle.Refuses`: whose turn it is, and no armor or shield |
+| Drinking, reading, making, a skill's action | `Potions.CanDrink`, `Party.ReadScroll`, `Crafting.Make`, and `SkillActions.InMenu`, `Treats` and `Needed`; none from the menu in a battle |
+| Taking, dropping and leaving loot | `LootWindow.Take`, `Droppable`, and `CanLeave` for what must be taken, which `PauseMenu` asks before it closes at all (`IPartyWindow.CanClose`) |
+| Buying and selling | `Shop.Buy`, `Shop.Buys` |
+| Training | `Training.QuoteSkill`, `QuoteSpell` and `QuoteStat`; a price is `Training.Price` and MAX `Training.AtMost`, shown and charged alike |
+| Alaron's name | `Party.NameLeader` |
+| A row of a held battle menu, a popup, a conversation or a book | By its place in the list the core made as it opened, so only what's offered can be chosen |
+
+What opened a window is the session's to say, not the menu's: the shop, the trainer and the loot are handed to the window as it opens.
+
 ## The conversation box
 
 `DialogueBox` (`HBHT.Core.Ui`) places what a conversation shows, as `DiaMenuSub::InitDefault` and `DialougeClass::Setup` do, and `ConversationBoxView` draws it in the main font. Backdrops and the help menu draw on a full-screen image instead ([below](#books-and-the-help-menu)). The box is laid out in the 320 × 240 frame, placed at the bottom centre of the UI screen. A on its page is `DialogueBox.Accept` ([scripts](scripts.md#how-it-walks)), which conversations, cut-scenes and the editor's script page all press through.

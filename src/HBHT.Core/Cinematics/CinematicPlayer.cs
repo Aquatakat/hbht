@@ -64,6 +64,9 @@ public sealed class CinematicPlayer
     private float _fadeProgress, _fadeRate;
     private byte _r, _g, _b;
 
+    /// <summary>Whether the Theatre plays a cinematic again: one with a title, once it has been seen.</summary>
+    public static bool InTheatre(CinematicRecord cinematic, Func<RecordId, bool> isSet) => cinematic.Name is not null && isSet(cinematic.Done);
+
     /// <param name="leader">The party leader's name, which the captions say in place of Alaron's.</param>
     public CinematicPlayer(CinematicRecord cinematic, string leader)
     {

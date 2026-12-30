@@ -443,7 +443,7 @@ public sealed class PauseMenu
     /// <summary>Rolls the scroll up and closes the menu, which then ends as <paramref name="exit"/> says (<c>PauseMenu.Exit</c>).</summary>
     private void Close(PauseExit exit)
     {
-        if (Scroll.Phase is PauseScrollPhase.Rolling or PauseScrollPhase.Brightening)
+        if (Scroll.Phase is PauseScrollPhase.Rolling or PauseScrollPhase.Brightening || !Window.CanClose)
             return;
         _exit = exit;
         if (Scroll.Phase != PauseScrollPhase.Open)

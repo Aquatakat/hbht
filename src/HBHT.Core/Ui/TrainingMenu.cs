@@ -280,25 +280,20 @@ public sealed class TrainingMenu : IPartyWindow
 
     // The member's list's GetExpPrice and GetGoldPrice for the trainer's row: null with no row, and no
     // experience price at MAX.
-    private (uint? Exp, int Gold)? ShownCost(Character student)
+    private (uint? Exp, uint Gold)? ShownCost(Character student)
     {
-        var rules = student.Rules;
         if (CurrentSkill is { } skill)
         {
-            var level = student.Skills.RawBase(skill);
-            var gold = level == 0 ? rules.Training.FirstLevelGold : (level + 1) * rules.Training.GoldPerLevel;
-            return (level >= rules[skill].BaseCap ? null : Discount(student.Skills.TrainingCost(skill), rules), gold);
+            var (exp, gold) = Training.Price(student, skill, Trainer);
+            return (Training.AtMost(student, skill) ? null : exp, gold);
         }
-        if (CurrentSpell is not { } row)
-            return null;
-        if (student.FindSpell(row.Spell.Spell.Id) is not { } known)
-            return (Discount(row.Spell.Spell.TrainingCost, rules), rules.Training.FirstLevelGold);
-        return (known.Level >= rules.Training.SpellMaxLevel ? null : Discount((known.Level + 1) * (known.Level + 1) * row.Spell.Spell.TrainingCost, rules),
-            (known.Level + 1) * rules.Training.GoldPerLevel);
+        if (CurrentSpell is { Spell.Spell: var spell })
+        {
+            var (exp, gold) = Training.Price(student, spell, Trainer);
+            return (Training.AtMost(student, spell) ? null : exp, gold);
+        }
+        return null;
     }
-
-    // A trainer's price: the full price in single precision × 80%, truncated, as Training's.
-    private static uint Discount(int price, CharacterRules rules) => (uint)((float)(uint)price * rules.Training.TrainerExp);
 
     // WST_AButtonFunc and Purchase: Yes trains the row; either closes the question.
     private void Choose(MenuChoice choice)

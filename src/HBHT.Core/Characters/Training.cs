@@ -99,22 +99,46 @@ public static class Training
         trainer?.SkillsOffered ?? student.Skills.Learnt;
 
     /// <summary>
-    /// What raising a skill a level costs, or why it's refused (<c>WidgetSkillTrain::Confirm</c>).
+    /// What a skill's next level costs, whether or not it's allowed: the one price, which the training screens show and
+    /// <see cref="QuoteSkill"/> asks. A skill that can never be learnt reads as level −1, so it costs nothing.
+    /// </summary>
+    public static (uint Exp, uint Gold) Price(Character student, SkillId skill, Trainer? trainer) =>
+        Price(student.Skills.TrainingCost(skill), student.Skills.RawBase(skill), trainer, student.Rules);
+
+    /// <summary>What a spell's next level costs, or learning it, whether or not it's allowed (<see cref="Price(Character, SkillId, Trainer?)"/>).</summary>
+    public static (uint Exp, uint Gold) Price(Character student, SpellRecord spell, Trainer? trainer) =>
+        student.FindSpell(spell.Id) is { } known
+            ? Price(CharacterRules.TrainingCost(known.Level, spell.TrainingCost), known.Level, trainer, student.Rules)
+            : Price(spell.TrainingCost, 0, trainer, student.Rules);
+
+    // A trainer takes less experience, the price going through single precision, as the original's does, and gold, unless they're free.
+    private static (uint Exp, uint Gold) Price(int exp, int level, Trainer? trainer, CharacterRules rules) =>
+        ((uint)((float)(uint)exp * (trainer is null ? 1f : rules.Training.TrainerExp)),
+            trainer is null or { Free: true } || level < 0 ? 0 : (uint)rules.GoldPrice(level));
+
+    /// <summary>Whether a skill's level is as high as training takes it.</summary>
+    public static bool AtMost(Character student, SkillId skill) => student.Skills.IsCapped(skill);
+
+    /// <summary>Whether a spell's level is as high as training takes it.</summary>
+    public static bool AtMost(Character student, SpellRecord spell) =>
+        student.FindSpell(spell.Id) is { } known && known.Level >= student.Rules.Training.SpellMaxLevel;
+
+    /// <summary>
+    /// What raising a skill a level costs, or why it's refused (<c>WidgetSkillTrain::Confirm</c>). After a battle a skill at level 0 is
+    /// refused, as only a trainer teaches it: 1.0 has it by its list alone (<see cref="SkillsOffered"/>).
     /// </summary>
     /// <param name="gold">The party's gold.</param>
     public static TrainingQuote QuoteSkill(Character student, SkillId skill, Trainer? trainer, uint gold)
     {
-        var rules = student.Rules;
         var level = student.Skills.Base(skill);
-        var goldPrice = level > 0 ? (uint)rules.GoldPrice(student.Skills.RawBase(skill)) : (uint)rules.Training.FirstLevelGold;
-        var expPrice = Discount(student.Skills.TrainingCost(skill), trainer, rules);
+        var (expPrice, goldPrice) = Price(student, skill, trainer);
         // After a battle, the original passes 255 as the teacher's level.
         var teaches = trainer?.Skills.Base(skill) ?? 255;
-        if (level == CharacterSkills.CantLearn)
+        if (level == CharacterSkills.CantLearn || (trainer is null && level == 0))
             return new(TrainingRefusal.CantLearn, expPrice, goldPrice);
         if (teaches <= level)
             return new(TrainingRefusal.TrainerKnowsNoMore, expPrice, goldPrice);
-        if (level >= rules[skill].BaseCap)
+        if (AtMost(student, skill))
             return new(TrainingRefusal.AtMost, expPrice, goldPrice);
         return Afford(student, trainer, expPrice, goldPrice, gold);
     }
@@ -130,7 +154,7 @@ public static class Training
     public static TrainingQuote TrainSkill(Character student, SkillId skill, Trainer? trainer, ref uint gold)
     {
         var quote = QuoteSkill(student, skill, trainer, gold);
-        if (!quote.Allowed || student.Skills.IsCapped(skill))
+        if (!quote.Allowed)
             return quote;
         var before = student.Skills.Base(skill);
         student.TrainSkill(skill, 1);
@@ -178,21 +202,17 @@ public static class Training
     /// </summary>
     public static TrainingQuote QuoteSpell(Character student, SpellRecord spell, Trainer? trainer, uint gold)
     {
-        var rules = student.Rules;
         var wizard = student.Skills.Base(Skill.Wizard);
         if (wizard == CharacterSkills.CantLearn)
             return new(TrainingRefusal.CantLearn, 0, 0);
-        uint expPrice, goldPrice;
         if (student.FindSpell(spell.Id) is { } known)
         {
             // After a battle, the original passes 255 as the teacher's level.
             var teaches = trainer is null ? 255 : trainer.Spells.FirstOrDefault(s => s.Spell.Id == spell.Id).Level;
             if (teaches <= known.Level)
                 return new(TrainingRefusal.TrainerKnowsNoMore, 0, 0);
-            if (known.Level >= rules.Training.SpellMaxLevel)
+            if (AtMost(student, spell))
                 return new(TrainingRefusal.AtMost, 0, 0);
-            goldPrice = (uint)rules.GoldPrice(known.Level);
-            expPrice = Discount(CharacterRules.TrainingCost(known.Level, spell.TrainingCost), trainer, rules);
         }
         else
         {
@@ -205,9 +225,11 @@ public static class Training
                 case SpellLearnability.WrongSchool:
                     return new(TrainingRefusal.WrongSchool, 0, 0);
             }
-            goldPrice = (uint)rules.Training.FirstLevelGold;
-            expPrice = Discount(spell.TrainingCost, trainer, rules);
+            // 1.0 has this by its list alone, the trainer's own spells (SpellsOffered).
+            if (trainer.Spells.All(s => s.Spell.Id != spell.Id))
+                return new(TrainingRefusal.TrainerKnowsNoMore, 0, 0);
         }
+        var (expPrice, goldPrice) = Price(student, spell, trainer);
         return Afford(student, trainer, expPrice, goldPrice, gold);
     }
 
@@ -236,14 +258,8 @@ public static class Training
         return quote;
     }
 
-    // A trainer takes less experience; the price goes through single precision, as the original's does.
-    private static uint Discount(int price, Trainer? trainer, CharacterRules rules) =>
-        (uint)((float)(uint)price * (trainer is null ? 1f : rules.Training.TrainerExp));
-
     private static TrainingQuote Afford(Character student, Trainer? trainer, uint exp, uint gold, uint partyGold)
     {
-        if (trainer is null || trainer.Free)
-            gold = 0;
         if (student.SpendableExp < exp || (trainer is not null && partyGold < gold))
             return new(TrainingRefusal.CantAfford, exp, gold);
         return new(TrainingRefusal.None, exp, gold);

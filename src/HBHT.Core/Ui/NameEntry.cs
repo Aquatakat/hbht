@@ -27,7 +27,7 @@ namespace HBHT.Core.Ui;
 public sealed class NameEntry
 {
     /// <summary>The longest a name is (<c>IMNameLength</c>).</summary>
-    public const int MaxLength = 10;
+    public const int MaxLength = Characters.Party.LongestName;
 
     /// <summary>The keys in a row.</summary>
     public const int Columns = 13;

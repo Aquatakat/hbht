@@ -38,6 +38,9 @@ public interface IPartyWindow
     /// <summary>Whether the window closed itself, as leaving the loot's items does. The pause menu closes when it has.</summary>
     bool Closed => false;
 
+    /// <summary>Whether the game lets the window close as it stands: loot that must be taken holds it open, whatever asks the pause menu to close.</summary>
+    bool CanClose => true;
+
     /// <summary>What C-down shows for the row the window points at, or null if it shows nothing.</summary>
     MenuDetails? Details();
 

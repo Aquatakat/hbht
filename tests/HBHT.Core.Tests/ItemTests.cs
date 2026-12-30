@@ -676,15 +676,19 @@ public class SkillTrainingGearTests
         return alaron;
     }
 
+    // Someone who teaches the skills raised here, as only a trainer raises one from 0.
+    private static Trainer Master(Character student) => Trainer.From(
+        Characters.Alaron().WithSkills(new SkillLevels(Alchemist: 10)).WithWeaponSkills(new WeaponSkillLevels(Pole: 10)), student.Rules, _ => throw new InvalidOperationException());
+
     [Fact]
     public void RaisingASkillFromZeroToOneAppliesTheBonusesAlreadyWornInAdditionToTheLevel()
     {
         var alaron = Student();
         alaron.Equipment.EquipGear(ItemData.Inst(ItemData.NewItem(1, ItemKind.Helmet, bonuses: ItemData.SkillGives(Skill.Alchemist, 2))));
         Assert.Equal(0, alaron.Skills.RawModified(Skill.Alchemist));
-        var gold = 0u;
+        var gold = 1000u;
 
-        var quote = Training.TrainSkill(alaron, Skill.Alchemist, null, ref gold);
+        var quote = Training.TrainSkill(alaron, Skill.Alchemist, Master(alaron), ref gold);
 
         Assert.True(quote.Allowed);
         Assert.Equal(1, alaron.Skills.Base(Skill.Alchemist));
@@ -696,10 +700,10 @@ public class SkillTrainingGearTests
     {
         var alaron = Student();
         alaron.Equipment.EquipGear(ItemData.Inst(ItemData.NewItem(1, ItemKind.Helmet, bonuses: ItemData.SkillGives(Skill.Alchemist, 2))));
-        var gold = 0u;
-        Training.TrainSkill(alaron, Skill.Alchemist, null, ref gold);
+        var gold = 1000u;
+        Training.TrainSkill(alaron, Skill.Alchemist, Master(alaron), ref gold);
 
-        var quote = Training.TrainSkill(alaron, Skill.Alchemist, null, ref gold);
+        var quote = Training.TrainSkill(alaron, Skill.Alchemist, Master(alaron), ref gold);
 
         Assert.True(quote.Allowed);
         Assert.Equal(2, alaron.Skills.Base(Skill.Alchemist));
@@ -711,9 +715,9 @@ public class SkillTrainingGearTests
     {
         var alaron = Student();
         alaron.Equipment.EquipGear(ItemData.Inst(ItemData.NewItem(1, ItemKind.Helmet, bonuses: ItemData.SkillGives(WeaponClass.Pole, 2))));
-        var gold = 0u;
+        var gold = 1000u;
 
-        var quote = Training.TrainSkill(alaron, WeaponClass.Pole, null, ref gold);
+        var quote = Training.TrainSkill(alaron, WeaponClass.Pole, Master(alaron), ref gold);
 
         Assert.True(quote.Allowed);
         Assert.Equal(1, alaron.Skills.Base(WeaponClass.Pole));

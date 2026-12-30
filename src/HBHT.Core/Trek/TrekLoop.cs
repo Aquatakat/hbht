@@ -855,7 +855,7 @@ public sealed partial class TrekLoop : IMapObjectHost
 
     /// <summary>
     /// Camps where the player stands (<c>Party::CampAmbushCheck</c>): refused where the chunk's terrain allows none, as the
-    /// World tab's Camp already checks; otherwise ambushed, which waits for combat, or healed by half, with the camp
+    /// World tab's Camp asks too (<see cref="Camping.Allowed"/>); otherwise ambushed, which waits for combat, or healed by half, with the camp
     /// scene cued: the triggers on <see cref="GameEvents.CampStarted"/> about the chunk go off while the camping record's check
     /// flag is set, and the script one starts (<c>dialoug_ref_obj_func</c>: the base plugin's start the first script object in
     /// the chunk whose enabling flag is a camp scene's and holds, wherever it is), or else the Campsite's
@@ -867,10 +867,11 @@ public sealed partial class TrekLoop : IMapObjectHost
     {
         var rules = Game.Camping;
         var at = Player.Sphere.Position;
-        var terrain = Chunks.ChunkAt(at) is { } chunk ? Game.Plugins.TryGet<TerrainRecord>(chunk.Terrain) : null;
-        var factor = terrain?.Camp ?? 0;
-        if (factor <= 0)
+        var chunk = Chunks.ChunkAt(at);
+        var terrain = chunk is not null ? Game.Plugins.TryGet<TerrainRecord>(chunk.Terrain) : null;
+        if (!Camping.Allowed(Game.Plugins, chunk?.Id))
             return CampOutcome.Refused;
+        var factor = Camping.Factor(Game.Plugins, chunk?.Id);
         if (!Peaceful && BattleSetup.CampAmbushers(terrain, Game.Plugins, Game.Party).Count > 0
             && Camping.Ambushed(rules, factor, Game.Party, Game.Flags.IsSet, Game.Random.World))
         {

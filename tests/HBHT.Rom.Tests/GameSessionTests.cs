@@ -768,6 +768,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
 
         // The Theatre's cinematic: its done flag is set, and the menu reopens on the Theatre's page.
         var cinematic = Data.Set.Get<CinematicRecord>(RecordId.Decimal(RecordTypes.Cinematic, 2));
+        session.Game.Flags.TrySet(cinematic.Done, true);
         session.MenuClosed(PauseExit.Theatre(cinematic));
         Assert.Equal(new Transition.PlayCinematic(cinematic), host.Transitions[^1]);
         PlayOut(session);
@@ -793,6 +794,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         // The Theatre's opening, played out tick by tick with no skip: each tick is the cinematic's, its player moving through
         // its shots; its end goes to the host, trek comes back, not built again, and the menu reopens on the Theatre's page once
         // trek has faded in.
+        session.Game.Flags.TrySet(opening.Done, true);
         session.OpenMenu();
         session.MenuClosed(PauseExit.Theatre(opening));
         var showing = session.Cinematic!;

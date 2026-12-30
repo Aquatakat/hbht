@@ -31,6 +31,21 @@ public sealed partial class Party
     /// </summary>
     public Character? Leader => _slots[0];
 
+    /// <summary>The longest name a player gives (<c>IMNameLength</c>).</summary>
+    public const int LongestName = 10;
+
+    /// <summary>
+    /// The player names the leader, for a new game or from the options. False, and the name stays, for one that's blank or longer than
+    /// <see cref="LongestName"/>.
+    /// </summary>
+    public bool NameLeader(string name)
+    {
+        if (Leader is not { } leader || string.IsNullOrWhiteSpace(name) || name.Length > LongestName)
+            return false;
+        leader.Name = name;
+        return true;
+    }
+
     public int Count => _slots.Count(m => m is not null);
 
     public uint Gold { get; set; }

@@ -189,6 +189,7 @@ public sealed partial class GameSessionTests
     {
         var (session, host) = Start();
         var ending = Data.Set.Get<CinematicRecord>(Cinematic(3));
+        session.Game.Flags.TrySet(ending.Done, true);
         session.MenuClosed(PauseExit.Theatre(ending));
         host.Transitions.Clear();
         PlayOut(session);
