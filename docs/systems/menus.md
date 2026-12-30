@@ -36,7 +36,9 @@ There's no type of element: any can have a box, a picture, a text and others in 
 
 ### Styles
 
-A `menustyle` is how a box and a text look: the text's `font` and `color`; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another `color` and back, in so many `ticks`); and a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both. An element doesn't take the style of what it's in. `BoxStyle` and `NineSlice` are in `HBHT.Plugins`, and what the code draws uses the same ones.
+A `menustyle` is how a box, a picture and a text look: the text's `font` and `color`; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another `color` and back, in so many `ticks`); a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both; and `picture`, the `corners`, `feather` and `ramp` of the element's own `image`, with either. An element doesn't take the style of what it's in. `BoxStyle`, `NineSlice` and `PictureStyle` are in `HBHT.Plugins`, and what the code draws uses the same ones.
+
+**A box's feather goes out past its edge, and a picture's goes in from it,** as there's nothing of a picture past its edge. So a picture's place and size are what the menu says whatever its style is, and what fades is its own border. Without a `picture` an image is drawn as the game's are, to the edges.
 
 ### Values
 
@@ -88,7 +90,7 @@ It lays out again only when the model's `Version` or the screen's size changes, 
 - A parent that isn't there, a ring of them, more than 256 elements or 24 deep, and a name that isn't letters, digits and `_`.
 - A share or `fill` of a parent that's itself as large as its content, but for `fill` along a stack; `at` or `pivot` in a stack; `gap` or `align` without one.
 - A name the model hasn't, or of the wrong sort, or a row's outside its rows; a list in another's row, or with no `stack`.
-- Numbers out of range: 4,096 pixels either way, a share past its whole, a fade past a minute.
+- Numbers out of range: 4,096 pixels either way, a share past its whole, a fade or a pulse past a minute.
 - A text with no style or whose style has no colour; `wrap` with `ellipsis`; a style with both a box and slices.
 - A game with no menu for a kind, or one of another kind.
 

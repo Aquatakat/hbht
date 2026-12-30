@@ -318,6 +318,17 @@ public sealed class UiPainter
         texture.DrawRectRegion(canvas.Item, rect, Sampled(new Rect2(Vector2.Zero, texture.GetSize()), drawn), tint);
     }
 
+    /// <summary>An image scaled over a rectangle as <see cref="Image"/> has it, its corners rounded and its edges faded by a style (docs/systems/ui.md#boxes).</summary>
+    /// <param name="clip">A box it's cut to, which leaves its corners and its fade where they are.</param>
+    public void Picture(UiCanvas canvas, PictureStyle style, RecordId image, Rect2 rect, Rect2I? clip = null)
+    {
+        if (Images.Get(image) is not { } texture || !rect.HasArea())
+            return;
+        // A pixel more on every side, as a box has, for an edge that ends inside one: the shader cuts it off where the picture ends.
+        var texels = texture.GetSize() / rect.Size;
+        DrawCut(canvas.Picture(style, rect), texture, rect.Grow(1), new Rect2(-texels, texture.GetSize() + 2 * texels), clip, White(canvas));
+    }
+
     /// <summary>A whole texture stretched over a rectangle, filtered as the console's are, and cut to a clip if there's one.</summary>
     public void Texture(UiCanvas canvas, Texture2D texture, Rect2 rect, Rect2I? clip = null) =>
         DrawCut(canvas, texture, rect, new Rect2(Vector2.Zero, texture.GetSize()), clip, White(canvas));
@@ -327,7 +338,10 @@ public sealed class UiPainter
     /// texels left where they were.
     /// </summary>
     /// <param name="sampled">Whether to sample a scaled image as the RDP does (<see cref="Sampled"/>); glyphs are drawn 1:1.</param>
-    private static void DrawCut(UiCanvas canvas, Texture2D texture, Rect2 rect, Rect2 source, Rect2I? clip, Color color, bool sampled = true)
+    private static void DrawCut(UiCanvas canvas, Texture2D texture, Rect2 rect, Rect2 source, Rect2I? clip, Color color, bool sampled = true) =>
+        DrawCut(canvas.Item, texture, rect, source, clip, color, sampled);
+
+    private static void DrawCut(Rid item, Texture2D texture, Rect2 rect, Rect2 source, Rect2I? clip, Color color, bool sampled = true)
     {
         if (clip is { } box)
         {
@@ -338,7 +352,7 @@ public sealed class UiPainter
             source = new Rect2(source.Position + (cut.Position - rect.Position) * texels, cut.Size * texels);
             rect = cut;
         }
-        texture.DrawRectRegion(canvas.Item, rect, sampled ? Sampled(source, rect.Size) : source, color);
+        texture.DrawRectRegion(item, rect, sampled ? Sampled(source, rect.Size) : source, color);
     }
 
     /// <summary>

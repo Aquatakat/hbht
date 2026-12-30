@@ -43,19 +43,17 @@ internal static partial class MenuRules
             yield return ("chosen.pulse.ticks", $"A pulse, there and back, takes from 2 to {MenuRecord.Longest} ticks, and there are 60 in a second.");
         if (style.Box is { } box)
         {
-            foreach (var problem in OfSides(box.Feather, "box.feather").Concat(OfSides(box.Corners is { } c ? new BoxSides(c.TopLeft, c.TopRight, c.BottomRight, c.BottomLeft) : null, "box.corners")))
+            foreach (var problem in OfEdges(box.Feather, box.Ramp, box.Corners, "box"))
                 yield return problem;
             if (!InRange(box.Border, 0, MostEdge))
                 yield return ("box.border", $"A border is from 0 to {MostEdge} pixels wide.");
             if (box.Border > 0 && box.BorderColor is null)
                 yield return ("box.borderColor", "A border needs a colour.");
-            if (box.Ramp?.Count > BoxStyle.MostSteps)
-                yield return ("box.ramp", $"A ramp has at most {BoxStyle.MostSteps} shares, and this has {box.Ramp.Count}.");
-            for (var i = 0; i < box.Ramp?.Count; i++)
-            {
-                if (!InRange(box.Ramp[i], 0, 1))
-                    yield return ($"box.ramp[{i}]", "A share of the fill is from 0 to 1.");
-            }
+        }
+        if (style.Picture is { } picture)
+        {
+            foreach (var problem in OfEdges(picture.Feather, picture.Ramp, picture.Corners, "picture"))
+                yield return problem;
         }
         if (style.Slices is { } slices)
         {
@@ -68,6 +66,20 @@ internal static partial class MenuRules
 
     /// <summary>The widest a feather, a border or a corner is.</summary>
     private const int MostEdge = 256;
+
+    /// <summary>What a box and a picture both have.</summary>
+    private static IEnumerable<(string, string)> OfEdges(BoxSides? feather, IReadOnlyList<float>? ramp, BoxCorners? corners, string path)
+    {
+        foreach (var problem in OfSides(feather, $"{path}.feather").Concat(OfSides(corners is { } c ? new BoxSides(c.TopLeft, c.TopRight, c.BottomRight, c.BottomLeft) : null, $"{path}.corners")))
+            yield return problem;
+        if (ramp?.Count > BoxStyle.MostSteps)
+            yield return ($"{path}.ramp", $"A ramp has at most {BoxStyle.MostSteps} shares, and this has {ramp.Count}.");
+        for (var i = 0; i < ramp?.Count; i++)
+        {
+            if (!InRange(ramp[i], 0, 1))
+                yield return ($"{path}.ramp[{i}]", $"A share of the {(path == "box" ? "fill" : path)} is from 0 to 1.");
+        }
+    }
 
     private static IEnumerable<(string, string)> OfSides(BoxSides? sides, string path)
     {

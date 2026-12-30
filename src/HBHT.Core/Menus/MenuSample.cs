@@ -1,4 +1,5 @@
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Menus;
@@ -129,12 +130,17 @@ public static class MenuSituations
         return Of(menu.Kind)[0];
     }
 
-    /// <summary>A menu with only a style in it, for one that no menu uses: its box, and in its colour a line and rows with a cursor. Null for one with nothing to show yet.</summary>
+    /// <summary>A menu with only a style in it, for one that no menu uses: its box, a portrait as it has pictures, and in its colour a line and rows with a cursor. Null for one with nothing to show yet.</summary>
     public static MenuRecord? PlainOf(MenuStyleRecord style)
     {
         var elements = new Dictionary<string, MenuElement> { ["plain"] = new(At: new(0.5f, 0.5f), Width: MenuSize.Pixels(200), Stack: MenuStack.Column, Gap: 14) };
         if (style.Box is not null || style.Slices is not null)
             elements["box"] = new("plain", Width: MenuSize.Fill, Height: MenuSize.Pixels(56), Style: style.Id);
+        if (style.Picture is not null)
+        {
+            elements["picture"] = new("plain", Width: MenuSize.Pixels(64), Height: MenuSize.Pixels(64), Style: style.Id,
+                Image: new MenuValue<RecordId>(MenuModels.SpeakerPortrait, MenuImages.NoPortrait));
+        }
         if (style.Color is not null)
         {
             elements["line"] = new("plain", 1, Width: MenuSize.Fill, Style: style.Id, Text: $"{{{MenuModels.Line}}}", Wrap: true);

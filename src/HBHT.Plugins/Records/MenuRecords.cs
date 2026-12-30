@@ -143,7 +143,7 @@ public sealed record MenuRecord([property: JsonPropertyOrder(-1)] RecordId Id, [
 /// <param name="Rows">Has what's in it drawn once for each row of a list.</param>
 /// <param name="Visible">When it's there. While it isn't, it takes no room, and nothing in it is there either. None is always.</param>
 /// <param name="Opacity">How solid it and what's in it are, from 0 to 1. It has its room whatever it is. None is wholly.</param>
-/// <param name="Style">How its box and its text look.</param>
+/// <param name="Style">How its box, its picture and its text look.</param>
 /// <param name="Image">A picture, or where it comes from.</param>
 /// <param name="Text">Its text. A name in braces is what it stands for: "{line}".</param>
 /// <param name="Wrap">Whether text too long for its width goes on under itself.</param>
@@ -197,7 +197,7 @@ public sealed record MenuRows([property: OneOf("menuList")] string Bind, string 
 public sealed record MenuGate(string Bind, bool Inverted = false);
 
 /// <summary>
-/// How an element's box and text look (docs/systems/menus.md#styles). What's in an element doesn't take its style.
+/// How an element's box, picture and text look (docs/systems/menus.md#styles). What's in an element doesn't take its style.
 /// </summary>
 /// <param name="Label">What it is, for whoever makes mods. The game never shows it.</param>
 /// <param name="Font">The text's font, or none for the game's main one.</param>
@@ -205,8 +205,9 @@ public sealed record MenuGate(string Bind, bool Inverted = false);
 /// <param name="Chosen">What's different in the row the cursor is on.</param>
 /// <param name="Box">A box drawn without a picture: filled, bordered, feathered.</param>
 /// <param name="Slices">A box drawn from a picture cut in nine, in place of <c>box</c>.</param>
+/// <param name="Picture">The corners and edges of the element's own image, with either kind of box or none.</param>
 public sealed record MenuStyleRecord(RecordId Id, string? Label = null, [property: RefersTo(RecordTypes.Font)] RecordId? Font = null, Rgba? Color = null,
-    MenuChosen? Chosen = null, BoxStyle? Box = null, NineSlice? Slices = null);
+    MenuChosen? Chosen = null, BoxStyle? Box = null, NineSlice? Slices = null, PictureStyle? Picture = null);
 
 /// <summary>What's different about text in the row the cursor is on.</summary>
 /// <param name="Color">Its colour there, or none for the style's own.</param>

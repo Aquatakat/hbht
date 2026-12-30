@@ -6,7 +6,7 @@ namespace HBHT.Views;
 
 /// <summary>
 /// What a view draws on with the shared <see cref="UiPainter"/>: its own canvas item, and over that as many more as its boxes ask for.
-/// A canvas item has one material for all that's drawn on it, so each box, whose numbers are its material's, is on one of its own, and
+/// A canvas item has one material for all that's drawn on it, so each box, whose numbers are its material's, is on one of its own, as is a picture with a style, and
 /// what's drawn after it on another, all in the order they're drawn in. A view that uses one draws nothing by its own methods, which
 /// would come out under its boxes.
 /// </summary>
@@ -102,12 +102,22 @@ public sealed class UiCanvas
         var reach = BoxMaterial.Reach(rect, feather);
         if (clip is { } cut && !(reach = reach.Intersection(cut)).HasArea())
             return;
+        RenderingServer.CanvasItemAddRect(Shaped(BoxLook.Of(style), BoxShape.Of(style, rect.Position.X, rect.Position.Y, rect.End.X, rect.End.Y, feather)), reach, new Color(1, 1, 1, alpha));
+    }
+
+    /// <summary>A canvas item to draw one picture on, whose edges are cut by the box shader as a style has them.</summary>
+    /// <param name="rect">Where the whole picture goes, whatever of it is drawn.</param>
+    internal Rid Picture(PictureStyle style, Rect2 rect) => Shaped(BoxLook.Of(style), BoxShape.Of(style, rect.Position.X, rect.Position.Y, rect.End.X, rect.End.Y));
+
+    /// <summary>A canvas item with the box shader's material, for one box or picture.</summary>
+    private Rid Shaped(in BoxLook look, in BoxShape shape)
+    {
         if (_boxesUsed == _boxes.Count)
             _boxes.Add(new BoxMaterial());
         var box = _boxes[_boxesUsed++];
-        box.Set(style, rect, feather, 1 / Scale.Y);
+        box.Set(look, shape, 1 / Scale.Y);
         Next(box);
-        RenderingServer.CanvasItemAddRect(_item, reach, new Color(1, 1, 1, alpha));
+        return _item;
     }
 
     private void Start()

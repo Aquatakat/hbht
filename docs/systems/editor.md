@@ -668,7 +668,7 @@ A menu's Preview (`MenuPage`) shows it as the game draws it, by the same `MenuRu
 - **It changes as a field does,** as every edit makes the menu's plan again. `MenuRecord.WhatReads` reads it without the fields that can't be read, so a menu with a mistake still shows the rest. The mistake is under the field and in Problems, as any is.
 - **Elements are added, taken out and moved** by the form, as a map's entries are: *+ Element* asks for a name and goes to its fields, and its *Parent* says what it's in.
 - **Have the game use it** is there while the game record names another menu for this one's kind, and puts this one there.
-- **A style's Preview** is a menu that uses it, in the first situation that has it in sight, with a list of those menus where there are several, and the style's own fields beside it. One that no menu uses is shown on a plain box, a line and a list (`MenuSituations.PlainOf`).
+- **A style's Preview** is a menu that uses it, in the first situation that has it in sight, with a list of those menus where there are several, and the style's own fields beside it. One that no menu uses is shown on what it has something for of a plain box, a portrait, a line and a list (`MenuSituations.PlainOf`).
 
 An edit to a menu of eight elements takes 25 to 45 ms in a debug build with its preview up, 2 to 5 of them the preview's.
 

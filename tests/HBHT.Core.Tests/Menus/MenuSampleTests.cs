@@ -185,6 +185,8 @@ public sealed class MenuSampleTests(MenuWorld world) : IClassFixture<MenuWorld>
         Assert.Null(MenuSituations.PlainOf(style with { Box = null, Color = null }));
         Assert.Equal(["line", "row0", "row1", "row2"], Drawn(style with { Box = null }));
         Assert.Equal(["box", "line", "row0", "row1", "row2"], Drawn(style));
+        Assert.Equal(["box", "picture", "line", "row0", "row1", "row2"], Drawn(style with { Picture = new PictureStyle(BoxCorners.All(4)) }));
+        Assert.Equal(["picture"], Drawn(style with { Box = null, Color = null, Picture = new PictureStyle() }));
 
         IEnumerable<string> Drawn(MenuStyleRecord of) => world.Run(Make("choices"), MenuSituations.PlainOf(of)!).Pieces.Select(p => p.Row < 0 ? p.Element : $"{p.Element}{p.Row}");
     }

@@ -44,7 +44,7 @@ public sealed class MenuRecordTests : IDisposable
         return _base;
     }
 
-    private static readonly RecordId Conversation = RecordId.Named(RecordTypes.Menu, "conversation");
+    private static readonly RecordId Conversation = RecordId.Named(RecordTypes.Menu, "conversation"), Line = RecordId.Named(RecordTypes.MenuStyle, "conversation_line");
 
     private PluginSet With(params string[] mods) => PluginSet.Load([Base(), .. mods.Select((m, i) => _temp.Mod($"mod{(char)('a' + i)}", m))]);
 
@@ -173,6 +173,10 @@ public sealed class MenuRecordTests : IDisposable
     [InlineData("""{ "box": { "fill": [0, 0, 0, 0], "border": 1 } }""", "box.borderColor", "needs a colour")]
     [InlineData("""{ "box": { "fill": [0, 0, 0, 0], "feather": { "left": -1 } } }""", "box.feather", "from 0")]
     [InlineData("""{ "box": { "fill": [0, 0, 0, 0], "ramp": [0, 2] } }""", "box.ramp[1]", "from 0 to 1")]
+    [InlineData("""{ "picture": { "feather": { "left": -1 } } }""", "picture.feather", "from 0")]
+    [InlineData("""{ "slices": { "image": "aidyn:image/0x0001" }, "picture": { "corners": { "topLeft": 257 } } }""", "picture.corners", "to 256")]
+    [InlineData("""{ "box": { "fill": [0, 0, 0, 0] }, "picture": { "ramp": [2] } }""", "picture.ramp[0]", "of the picture")]
+    [InlineData("""{ "picture": { "ramp": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } }""", "picture.ramp", "at most 16")]
     [InlineData("""{ "chosen": { "pulse": { "color": [0, 0, 0, 0], "ticks": 1 } } }""", "chosen.pulse.ticks", "from 2")]
     [InlineData("""{ "chosen": { "pulse": { "color": [0, 0, 0, 0], "ticks": 3601 } } }""", "chosen.pulse.ticks", "to 3600")]
     public void AStylesNumbersAreChecked(string style, string path, string says)
@@ -237,6 +241,44 @@ public sealed class MenuRecordTests : IDisposable
     {
         var form = Form();
         Assert.Throws<ModEditException>(() => form.Write(FieldPath.Find(path, form.Json!, typeof(MenuRecord)), typed));
+    }
+
+    /// <summary>A style's pulse and its picture's edges are given field by field in the form, and are in the mod's files as the guide has them.</summary>
+    [Fact]
+    public void AStylesPulseAndPictureAreWrittenByTheForm()
+    {
+        Base();
+        _session = ModSession.New(_temp.Root, new PluginManifest("mm", "My Mod", "1.0.0", ["aidyn"]));
+        var form = new RecordForm(_session, Line);
+        foreach (var (path, typed) in new[] { ("chosen.pulse.color", "255, 120, 60, 255"), ("chosen.pulse.ticks", "60"), ("picture.corners.topLeft", "4"), ("picture.feather.left", "8") })
+        {
+            var at = FieldPath.Root;
+            foreach (var name in path.Split('.'))
+            {
+                // Each group is made as it's opened.
+                if (!at.IsRoot && at.In(form.Json) is null)
+                    form.Make(at);
+                at = at.Field(name);
+            }
+            form.Write(at, typed);
+        }
+        var style = _session.Plugins.Get<MenuStyleRecord>(Line);
+        Assert.Equal(new ColorPulse(new Rgba(255, 120, 60, 255), 60), style.Chosen!.Pulse);
+        Assert.Equal(new PictureStyle(new BoxCorners(TopLeft: 4), new BoxSides(Left: 8)), style.Picture);
+        Assert.Empty(_session.Plugins.ValidateHeld().Problems);
+        var schema = RecordSchema.JsonSchema(typeof(MenuStyleRecord))["properties"]!["picture"]!["properties"]!.AsObject();
+        Assert.Equal(["corners", "feather", "ramp"], schema.Select(p => p.Key));
+        Assert.Equal(["topLeft", "topRight", "bottomRight", "bottomLeft"], schema["corners"]!["properties"]!.AsObject().Select(p => p.Key));
+    }
+
+    /// <summary>Two mods that each change a picture's edges are both seen, as each field is its own.</summary>
+    [Fact]
+    public void APicturesEdgesMergeByTheField()
+    {
+        const string Of = "\"patch\": \"aidyn:menustyle/conversation_line\", \"picture\": ";
+        var set = With($$"""{ {{Of}}{ "corners": { "topLeft": 4 } } }""", $$"""{ {{Of}}{ "corners": { "topRight": 6 }, "feather": { "top": 2 } } }""");
+        Assert.Empty(set.Conflicts);
+        Assert.Equal(new PictureStyle(new BoxCorners(4, 6), new BoxSides(Top: 2)), set.Get<MenuStyleRecord>(Line).Picture);
     }
 
     [Fact]

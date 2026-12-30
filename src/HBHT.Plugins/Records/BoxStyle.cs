@@ -51,6 +51,15 @@ public sealed record BoxStyle(Rgba Fill, BoxSides? Feather = null, IReadOnlyList
         [0, 0.125f, 0.25f, 0.375f, 0.375f, 0.5f, 0.625f, 0.75f, 0.75f, 0.875f, 0.875f, 0.875f, 0.875f, 0.875f, 1, 1]);
 }
 
+/// <summary>
+/// How a picture's edges are drawn: its corners rounded, and faded out toward its edge on each side. It's drawn by the box's shader (docs/systems/ui.md#boxes), but there's nothing
+/// of a picture past its edge, so its feather goes in from that.
+/// </summary>
+/// <param name="Corners">The corners' radii at the picture's edge, or none for square ones.</param>
+/// <param name="Feather">How far in from its edge each side fades, from nothing at the edge, or none for clean edges.</param>
+/// <param name="Ramp">How the feather fades, from its outside in, as a box's does: up to 16 shares of the picture, from 0 to 1. None for a smooth one.</param>
+public sealed record PictureStyle(BoxCorners? Corners = null, BoxSides? Feather = null, IReadOnlyList<float>? Ramp = null);
+
 /// <summary>How a piece of a <see cref="NineSlice"/> covers a place larger than it.</summary>
 public enum SliceFill
 {

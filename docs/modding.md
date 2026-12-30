@@ -542,6 +542,8 @@ To replace the whole of it, make a menu and have the game use that one: `menus` 
   { "id": "mymod:font/story", "label": "Story", "fallback": "aidyn:font/0", "outline": { "file": "mymod:typeface/story", "size": 9, "lineHeight": 12, "smooth": true } },
 
   { "id": "mymod:menustyle/frame", "box": { "fill": [18, 20, 38, 235], "border": 1, "borderColor": [190, 160, 90, 255], "corners": { "topLeft": 5, "topRight": 5, "bottomRight": 5, "bottomLeft": 5 } } },
+  { "id": "mymod:menustyle/face", "box": { "fill": [18, 20, 38, 235], "border": 1, "borderColor": [190, 160, 90, 255], "corners": { "topLeft": 5, "topRight": 5, "bottomRight": 5, "bottomLeft": 5 } },
+    "picture": { "corners": { "topLeft": 3, "topRight": 3, "bottomRight": 3, "bottomLeft": 3 } } },
   { "id": "mymod:menustyle/words", "font": "mymod:font/story", "color": [235, 230, 215, 255] },
   { "id": "mymod:menustyle/answers", "font": "mymod:font/story", "color": [160, 160, 170, 255], "chosen": { "color": [255, 215, 120, 255] } },
   { "id": "mymod:menustyle/plate", "font": "mymod:font/story", "color": [255, 215, 120, 255],
@@ -555,7 +557,7 @@ To replace the whole of it, make a menu and have the game use that one: `menus` 
     "line": { "parent": "words", "width": "fill", "text": "{line}", "wrap": true, "visible": { "bind": "speaking" }, "style": "mymod:menustyle/words" },
     "choices": { "parent": "words", "order": 1, "width": "fill", "stack": "Column", "gap": 3, "rows": { "bind": "choices", "as": "choice" } },
     "choice": { "parent": "choices", "width": "fill", "text": "{choice.number}. {choice.text}", "wrap": true, "style": "mymod:menustyle/answers" },
-    "portrait": { "parent": "frame", "order": 1, "width": 44, "height": 44, "padding": { "left": 2, "top": 2, "right": 2, "bottom": 2 }, "style": "mymod:menustyle/frame",
+    "portrait": { "parent": "frame", "order": 1, "width": 44, "height": 44, "padding": { "left": 2, "top": 2, "right": 2, "bottom": 2 }, "style": "mymod:menustyle/face",
       "image": { "bind": "speaker.portrait", "otherwise": "aidyn:image/0x0125" } },
 
     "plate": { "parent": "talk", "order": 1, "at": [0, 0], "pivot": [0, 0.5], "x": 10, "padding": { "left": 6, "top": 1, "right": 6, "bottom": 1 }, "text": "{speaker.name}",
@@ -573,6 +575,7 @@ To replace the whole of it, make a menu and have the game use that one: `menus` 
 - **`rows`** has what's in an element drawn once for each of a list. This list is the choices, each of them called `choice` in there. The cursor and the mouse work by it.
 - **`visible`** shows the element only while something is so. The line isn't up while the player chooses an answer to it, and most signs have no speaker to name.
 - **`image`** is a picture, by its ID, or as here one the game knows, with the one to show when there's none.
+- **A style's `picture`** is for the picture itself, where `box` is for what's behind it. The portrait's `corners` are rounded there to sit inside its frame's. A large number, such as 100, makes a square picture round. `feather` fades it out toward each side, over so many pixels in from its edge: `"picture": { "feather": { "left": 8, "top": 8, "right": 8, "bottom": 8 } }`. A box's `feather` is the other way, and goes out past the box.
 
 If a menu leaves out the choices, the player can't see them, but the buttons still work as they do in the game's. [The format](systems/menus.md) has every field.
 

@@ -35,7 +35,12 @@ A `UiScreen` with `IsNative` is drawn at the pixels of what it's shown on, not a
 - **A box without a picture** is a `BoxStyle` (`HBHT.Plugins`): a fill, a feather by side, a radius by corner, and a border inside its edge. The feather fades from the fill outward, smoothly or by a ramp of up to 16 steps. One shader draws them all from those numbers (`BoxMaterial`), so a mod's box is never a mod's shader.
 - **The original's popup** is `BoxStyle.Popup`, and `FeatheredPanel` is where one goes. The original draws it from nine images (`WidgetChoiceDia::SetImages`): `0x1C4`, a white texel of alpha 136, drawn black over the middle, `0x1C3` above, `0x1C2` below, `0x1C0` left and `0x1C1` right, and the corners `0x1BC`–`0x1BF`. The style has the edges' 16 alphas for its ramp, so the middle and the sides come out as the original's do (a side that isn't 16 wide rounds a step lower in a column). The corners are round by the distance from the box, where the original's are painted, up to 25 of 255 apart. Nothing draws the nine images.
 - **A box from a picture** is a `NineSlice`: an image, how far in from each side it's cut, and whether its edges and its middle are stretched or repeated. Its corners keep their size, and shrink alike in a box too small for them. The conversation's portrait frame is one, whole.
-- **Both are in a menu's style**, a `menustyle` record ([menus](menus.md#styles)). The views the code still lays out make their own.
+- **A picture's own edges** are a `PictureStyle`: corners, a feather and a ramp, as a box has them. It's drawn by the box's shader, on a rectangle with the picture on it rather than a plain one, so the arithmetic is the same and the picture is sampled as any is. A box's feather goes out past its edge. A picture has nothing past its edge, so its feather goes in from it: `BoxShape` makes it a smaller box in the picture, whose feather ends at the picture's edge.
+  - A corner is as round at the edge as its radius, or as the feather is wide where that's more, each way by itself. Sides wide enough to fade past each other are narrowed until they meet.
+  - An edge that ends inside one of the screen's pixels, as on a native screen, is smoothed over it, where an image with no `picture` ends on a whole one.
+  - The shader goes by where a pixel is in the whole picture, so a clip cuts it and leaves its corners where they are.
+- **A corner, a box's or a picture's, is no more than half the shorter side,** so a large number makes round ends, or a round picture.
+- **All three are in a menu's style**, a `menustyle` record ([menus](menus.md#styles)). The views the code still lays out make their own.
 
 ## Laying text out
 
