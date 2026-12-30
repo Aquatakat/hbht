@@ -112,6 +112,15 @@ The user's idea, Dec 28, 2026: the samples are good and the music isn't, so a co
 | --- | --- |
 | **N1 To a tracker and back** | A sequence written out as an XM and brought back as notes ([audio](systems/audio.md#music-from-a-tracker)), begun with the Jundar interiors' music, which comes back the same. Done Dec 28, 2026, by command, and by dropping one on the editor |
 
+### Wording audit
+
+The user's request, Dec 29, 2026, for later. Claude wrote most of the text that players and mod authors read, and people have started to recognise its habits: the phrases, sentence structures and terms it favours. Audit all of that text and rewrite those parts in a more neutral tone.
+
+- **In scope:** the README, the site, the modding guides ([modding](modding.md), [by command](modding-by-command.md)), and the text in the program: the editor's labels, help and problem messages, the game's options and messages, `hbht-cli`'s output, and the lines the port adds to the game.
+- **Out of scope:** the original game's text, and wording the user wrote or chose, such as [the enhanced AI's log lines](systems/combat-minds.md).
+- **First step:** collect the habits from the text itself and agree on a list with the user. The list then guides the rewrite and anything written afterwards.
+- Some tests compare messages word for word, and will need updating with them.
+
 ### Left over from finished work
 
 - **The Lua host** (Dec 17, 2026, [lua](systems/lua.md#whats-left)) left these:
