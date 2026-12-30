@@ -9,13 +9,22 @@ namespace HBHT.Core.Trek;
 
 /// <summary>
 /// The head of a player whose head is a scene of its own, as Alaron's is, turning in trek toward what catches his eye, to hint at what the camera doesn't show (docs/formats/actors.md#alarons-head).
-/// The original's is <c>ProcessVoxelObjects</c>, <c>0x80083838</c>, and <c>Bodies.Render</c>, <c>0x800142D4</c>; the port's settles on one thing, keeps to one shoulder, looks down as well as round, and never jumps.
+/// The original's is <c>ProcessVoxelObjects</c>, <c>0x80083838</c>, and <c>Bodies.Render</c>, <c>0x800142D4</c>; the port's settles on one thing, turns only as far as his eyes need to have it in view, looks down as well as round, and never jumps.
 /// The head of a model that a mod has in his place does the same, as far as that one goes, and its eyes, where it has any that turn, go ahead of it.
 /// </summary>
 public sealed class PlayerGaze(PluginSet plugins)
 {
-    // How far he turns from the way he faces, the original's 80°, and how much further it may come to from the way his neck has it. The original's is from his neck alone, which swings by some 15° a stride and his head with it.
-    private const float Most = 80, Swing = 10;
+    // How far he turns from the way he faces, about what a neck does with ease where the original's goes 80°, and how much further it may come to from the way his neck has it. The original's is from his neck alone, which swings by some 15° a stride and his head with it.
+    private const float Most = 50, Swing = 10;
+
+    // How far round, and how far down or up, his eyes go before his head does: less than they could, as people's heads begin to help from about there.
+    private const float EyesTurn = 20, EyesNod = 10;
+
+    // How much of his nod he has left when he's turned as far as he goes, so that his chin stays off his shoulder.
+    private const float TurnedNod = 0.5f;
+
+    // How far round from the way he faces something can be for him to notice it, which is what his neck and his eyes come to with the corner of his eye, and how far before he lets it go.
+    private const float Notices = 100, LetsGo = 120;
 
     // How far past straight behind him something goes before he looks over the other shoulder for it.
     private const float Past = 35;
@@ -60,12 +69,13 @@ public sealed class PlayerGaze(PluginSet plugins)
     public HeadRig? Rig => _rig;
 
     /// <summary>
-    /// Settles what he looks at for a tick, and says where it is, or null for nothing: the nearest thing that catches his eye (<see cref="Catches"/>) and that he's within the radius of,
+    /// Settles what he looks at for a tick, and says where it is, or null for nothing: the nearest thing that catches his eye (<see cref="Catches"/>) that he's within the radius of and that isn't behind him,
     /// but for one he has already, which he keeps to unless another is well nearer.
     /// </summary>
     /// <param name="maps">The loaded chunks' objects.</param>
     /// <param name="at">His centre, in the map set.</param>
-    public Vector3? Choose(IEnumerable<LoadedMap> maps, CollisionWorld world, Vector3 at)
+    /// <param name="heading">The way he faces, in X and Z.</param>
+    public Vector3? Choose(IEnumerable<LoadedMap> maps, CollisionWorld world, Vector3 at, Vector2 heading)
     {
         (LoadedMap Map, int Index, Vector3 At)? best = null;
         var (near, kept, loaded) = (float.MaxValue, (float?)null, false);
@@ -77,7 +87,7 @@ public sealed class PlayerGaze(PluginSet plugins)
                 var place = map.Origin + o.Position;
                 var away = Vector3.Distance(place, at);
                 var isKept = _seen is { } seen && ReferenceEquals(map, seen.Map) && o.Index == seen.Index;
-                if (away >= o.Radius * (isKept ? Farther : 1) || !isKept && away >= near || !Catches(map, o) || o is ContainerObject && !Sees(world, at, place))
+                if (away >= o.Radius * (isKept ? Farther : 1) || !isKept && away >= near || Round(place - at, heading) > (isKept ? LetsGo : Notices) || !Catches(map, o) || o is ContainerObject && !Sees(world, at, place))
                     continue;
                 if (isKept)
                     kept = away;
@@ -105,6 +115,13 @@ public sealed class PlayerGaze(PluginSet plugins)
         SceneObject => o.CatchesEye && map.IsActive(o.Index) && map.Linked<ContainerObject>(o) is null,
         _ => o.CatchesEye && map.IsActive(o.Index),
     };
+
+    // How far round something is from the way he faces, in degrees to either side.
+    private static float Round(Vector3 to, Vector2 heading)
+    {
+        var flat = new Vector2(to.X, to.Z);
+        return flat.Length() <= Under ? 0 : MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.Normalize(flat), Vector2.Normalize(heading)), -1, 1)) * 180 / MathF.PI;
+    }
 
     // From about his eyes to just over it, stopping short of what it's in itself.
     private static bool Sees(CollisionWorld world, Vector3 at, Vector3 place)
@@ -148,8 +165,11 @@ public sealed class PlayerGaze(PluginSet plugins)
                 _bearing = 0;
             if (MathF.Abs(_bearing) > 180 + Past)
                 (_bearing, jumps) = (_bearing - MathF.CopySign(360, _bearing), true);
-            var nod = rig.Head.Reach.Nod;
-            aim = new Vector2(neck.Turn + Math.Clamp(Math.Clamp(_bearing, -_most, _most) - neck.Turn, -_most - Swing, _most + Swing), Math.Clamp(way.Nod, MathF.Min(-nod, neck.Nod), MathF.Max(nod, neck.Nod)));
+            // The least his head goes from straight ahead for his eyes to do the rest. Not from how his neck has it, which as he stands is to one side, and so away from what's to the other.
+            var turn = Math.Clamp(Math.Clamp(0, _bearing - EyesTurn, _bearing + EyesTurn), -_most, _most);
+            var nod = rig.Head.Reach.Nod * (1 - (1 - TurnedNod) * (turn / _most) * (turn / _most));
+            aim = new Vector2(neck.Turn + Math.Clamp(turn - neck.Turn, -_most - Swing, _most + Swing),
+                Math.Clamp(Math.Clamp(neck.Nod, way.Nod - EyesNod, way.Nod + EyesNod), MathF.Min(-nod, neck.Nod), MathF.Max(nod, neck.Nod)));
         }
         // What he looks at he follows exactly. A change of what that is, or of shoulder, is made up from where his head is.
         if (jumps && _aim is { } was)

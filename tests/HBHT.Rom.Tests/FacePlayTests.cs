@@ -314,7 +314,7 @@ public sealed class FacePlayTests : IDisposable
         Assert.Null(face.Now);
     }
 
-    /// <summary>A new Alaron's eyes are on what catches his eye before his head is, and back in the middle as it comes round, or as there's nothing.</summary>
+    /// <summary>A new Alaron's eyes are on what catches his eye before his head is, and stay on it with his head part of the way round, and go back to the middle as there's nothing.</summary>
     [Fact]
     public void ANewAlaronsEyesGoAheadOfHisHead()
     {
@@ -332,7 +332,7 @@ public sealed class FacePlayTests : IDisposable
         Look(5, place);
         Assert.InRange(gaze.Gaze!.Value.First.Turn, 15, EyeReach.Usual.Turn);
         Look(60, place);
-        Assert.InRange(MathF.Abs(gaze.Gaze!.Value.First.Turn), 0, 3);
+        Assert.InRange(gaze.Gaze!.Value.First.Turn, 12, 28);
         Look(60, null);
         Assert.Equal(default, gaze.Gaze!.Value.First);
     }

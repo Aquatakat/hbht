@@ -103,7 +103,7 @@ A cut-scene ([looking](../systems/scripts.md#looking-at-something)) and a compos
 - **Each eye by itself** looks at the place (`HeadRig.EyeToward`), so the two draw together on what's near. As something goes behind they give up on it by degrees, as the head does.
 - **With a turn and no place**, `turn: 30`, the eyes lead the head and end in the middle.
 - **The eyes alone** (`eyesOnly`) leave the head as it was, going where it was told before. Ended, they go back to what the head looks at.
-- **Alaron's**, on a model of a mod's in his place, are quick to what catches his eye while his head comes round (`PlayerGaze`).
+- **Alaron's**, on a model of a mod's in his place, are quick to what catches his eye while his head comes part of the way round, and stay turned to it (`PlayerGaze`).
 - `Gaze` is the head's turn and the two eyes'. `HeadRig.EyeMove` is each eye's move, made after the head's by the views and by `ShotModel`.
 
 ### Alaron's head
@@ -121,10 +121,10 @@ It turns by itself in trek toward what's worth a look near him, a hint at what t
 
 - **What he looks at** (`Catches`): every container that still has something in it, flagged or not, as most chests aren't, and the rest of what's flagged, each only while it's there. So he's done with a chest once it's emptied, and doesn't give away a secret door that isn't found. A container has to be in sight from about his eyes, so that he doesn't look at one through a wall. It's of all the loaded chunks' objects, within their own radius, and not by the grid's cells.
 - **He settles on one** (`Choose`). It's the nearest, but what he has he keeps for 45 ticks at least, and then until another is under three quarters as far. He keeps it a little past its radius, and for 30 ticks once it's gone or out of sight, so that nothing at an edge has him look back and forth.
-- **He keeps to one shoulder.** Something behind him he looks for over the shoulder it went behind, until it's 35° past straight behind him to the other side.
-- **He looks down at it**, or up, as far as his head's reach goes (30°).
-- **No jumps.** He follows what he looks at exactly, up to 80° from the way he faces, which unlike his neck doesn't swing. Only a change of what that is, or of shoulder, is eased: how far his head is from where it's now aimed goes to none by a critically damped spring, which is about the original's 3° a tick at its fastest and slow at both ends.
-- **A mod's model [in his place](#one-in-place-of-another)** looks at the same things with the head it's found to have, by no more than that head goes.
+- **His eyes come first**, the user's idea: his head turns only as far as it must for his eyes to do the rest, though his own are painted on. What's within 20° of straight ahead, or 10° up or down of how his neck has his head, doesn't turn it. Past that it goes the difference, up to 50° round and its reach up or down (30°), with half of that nod left at the full turn. The original's 80°, with a nod, had his chin in his shoulder. It's from straight ahead rather than from his neck, which as he stands idle has his head to one side, and so away from what's to the other.
+- **He doesn't look behind him.** Something is noticed up to 100° round from the way he faces, about as far as his neck, his eyes and the corner of his eye come to, and let go of past 120°. Should he spin round in the 30 ticks before he lets go, he keeps to the shoulder it went behind until it's 35° past straight behind.
+- **No jumps.** What he looks at he follows exactly. Only a change of what that is, or of shoulder, is eased: how far his head is from where it's now aimed goes to none by a critically damped spring, about 2° a tick at its fastest for a full turn and slow at both ends.
+- **A mod's model [in his place](#one-in-place-of-another)** looks at the same things with the head it's found to have, by no more than that head goes, and its eyes do go the rest.
 
 ## Expressions
 

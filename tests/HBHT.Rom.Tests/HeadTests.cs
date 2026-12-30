@@ -258,7 +258,7 @@ public sealed class HeadTests(Na10Import fixture) : IDisposable
         Assert.Equal("ContainerObject 142, ReferencePointObject 1, SavePointObject 3, SceneObject 223, ScriptObject 100, TeleporterObject 38", string.Join(", ", kinds.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => $"{k.Key} {k.Value}")));
     }
 
-    /// <summary>His head comes round to what's beside him with a soft start and end, no further than 80°, and goes back to how his neck has it once there's nothing.</summary>
+    /// <summary>His head comes round to what's beside him with a soft start and end, no further than a neck goes with ease, and goes back to how his neck has it once there's nothing.</summary>
     [Fact]
     public void AlaronsHeadComesRoundWithNoJump()
     {
@@ -275,8 +275,8 @@ public sealed class HeadTests(Na10Import fixture) : IDisposable
         }
         var steps = ways.Zip(ways.Skip(1), (a, b) => b - a).ToList();
         Assert.InRange(steps[0], 0, 1);
-        Assert.InRange(steps.Max(), 2, 4);
-        Assert.InRange(ways[^1], 65, 95);
+        Assert.InRange(steps.Max(), 1, 3);
+        Assert.InRange(ways[^1], 40, 65);
         for (var i = 0; i < 90; i++)
             gaze.Step(look, 0, 1, body, null);
         Assert.Equal(ahead.Turn, gaze.Turn!.Value.Turn, 0.5f);
@@ -302,7 +302,7 @@ public sealed class HeadTests(Na10Import fixture) : IDisposable
         }
         Turn(0, 90);
         var side = gaze.Turn!.Value.Turn;
-        Assert.InRange(MathF.Abs(side), 60, 95);
+        Assert.InRange(MathF.Abs(side), 35, 65);
         for (var i = 0; i < 40; i++)
         {
             Turn(i % 2 == 0 ? 10 : -10, 5);
@@ -328,7 +328,46 @@ public sealed class HeadTests(Na10Import fixture) : IDisposable
                 gaze.Step(look, 0, 1, body, new Vector3(0, height, 4));
             return gaze.Turn!.Value.Nod;
         }
-        Assert.InRange(NodAt(0.5f) - NodAt(4), 20, 60);
+        Assert.InRange(NodAt(0.5f) - NodAt(4), 5, 60);
+    }
+
+    /// <summary>His head goes only as far as his eyes need: not at all for what's a little to one side, by what's past their reach for what's further round, and he nods less for what's low the further he's turned.</summary>
+    [Fact]
+    public void AlaronsHeadGoesOnlyAsFarAsHisEyesNeed()
+    {
+        var look = Set.Get<DbRecord>(Ids.Alaron).Body!;
+        Assert.Equal(At(0).Turn, At(15).Turn, 1f);
+        Assert.Equal(At(0).Turn, At(-15).Turn, 1f);
+        Assert.InRange(At(60).Turn - At(50).Turn, 7, 13);
+        Assert.Equal(At(90).Turn, At(100).Turn, 1f);
+        Assert.True(At(90).Nod < At(0).Nod - 5);
+
+        HeadTurn At(float round)
+        {
+            var (gaze, body) = (new PlayerGaze(Set), new Body(new Vector3(0, 1, 0), 0.5f, 1) { Heading = Vector2.UnitY });
+            var way = round * MathF.PI / 180;
+            for (var i = 0; i < 90; i++)
+                gaze.Step(look, 0, 1, body, new Vector3(-1.5f * MathF.Sin(way), 0.5f, 1.5f * MathF.Cos(way)));
+            return gaze.Turn!.Value;
+        }
+    }
+
+    /// <summary>He doesn't look for what's behind him, and lets go of what he passes.</summary>
+    [Fact]
+    public void HeLetsGoOfWhatHePasses()
+    {
+        var chunk = Set.Get<ChunkRecord>(RecordId.Parse("aidyn:chunk/0/M08"));
+        var sack = (ContainerObject)chunk.Object(48)! with { Link = null };
+        var (map, world, at) = (Loaded(chunk with { Objects = [sack] }), new CollisionWorld(), sack.Position + new Vector3(3, 0, 0));
+        Vector2 Facing(float round) => new(-MathF.Cos(round * MathF.PI / 180), MathF.Sin(round * MathF.PI / 180));
+        Assert.Null(new PlayerGaze(Set).Choose([map], world, at, Facing(110)));
+        var gaze = new PlayerGaze(Set);
+        Assert.Equal(sack.Position, gaze.Choose([map], world, at, Facing(90)));
+        for (var i = 0; i < 100; i++)
+            Assert.Equal(sack.Position, gaze.Choose([map], world, at, Facing(110)));
+        for (var i = 0; i < 60; i++)
+            gaze.Choose([map], world, at, Facing(150));
+        Assert.Null(gaze.Choose([map], world, at, Facing(110)));
     }
 
     /// <summary>The sack by the camp south of Gwernia castle, which 1.0 flags, and the chest on the ledge there, which it doesn't: he looks at each, and at neither once it's been emptied.</summary>
@@ -343,9 +382,9 @@ public sealed class HeadTests(Na10Import fixture) : IDisposable
         foreach (var o in new[] { sack, chest })
         {
             var map = Loaded(chunk);
-            Assert.Equal(o.Position, new PlayerGaze(Set).Choose([map], world, o.Position + new Vector3(2, 0, 0)));
+            Assert.Equal(o.Position, new PlayerGaze(Set).Choose([map], world, o.Position + new Vector3(2, 0, 0), -Vector2.UnitX));
             map.SetActiveInPlay(o.Index, false);
-            Assert.NotEqual(o.Position, new PlayerGaze(Set).Choose([map], world, o.Position + new Vector3(2, 0, 0)));
+            Assert.NotEqual(o.Position, new PlayerGaze(Set).Choose([map], world, o.Position + new Vector3(2, 0, 0), -Vector2.UnitX));
         }
     }
 
@@ -358,7 +397,7 @@ public sealed class HeadTests(Na10Import fixture) : IDisposable
         var other = one with { Index = 1000, Position = one.Position + new Vector3(8, 0, 0), Link = null };
         var map = Loaded(chunk with { Objects = [one with { Link = null }, other] });
         var (gaze, world, middle) = (new PlayerGaze(Set), new CollisionWorld(), one.Position + new Vector3(4, 0, 0));
-        Vector3? At(float along) => gaze.Choose([map], world, middle + new Vector3(along, 0, 0));
+        Vector3? At(float along) => gaze.Choose([map], world, middle + new Vector3(along, 0, 0), Vector2.UnitY);
         Assert.Equal(one.Position, At(-0.1f));
         for (var i = 0; i < 200; i++)
             Assert.Equal(one.Position, At(i % 2 == 0 ? 0.3f : -0.3f));
