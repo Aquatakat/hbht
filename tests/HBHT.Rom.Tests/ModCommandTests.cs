@@ -78,6 +78,17 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
 
     // ---- The sample ------------------------------------------------------------------------------------------------------
 
+    /// <summary>One of the game's chests that's made to reach further by command is found from there: the cells that listed it go in the same edit.</summary>
+    [Fact]
+    public void AReachSetByCommandIsFoundFromThere()
+    {
+        New("reaches");
+        Does("set", "aidyn:mapobject/0/I08/105", "reach=30", "-m", "reaches");
+        var chest = (ContainerObject)ChunkRecord.Find(PluginSet.LoadInstalled(plugins.Folder), Id("aidyn:mapobject/0/I08/105"))!;
+        Assert.Equal((30, null), (chest.Reach, chest.Cells));
+        Assert.DoesNotContain("Clear Cells", Does("check", "-m", "reaches"), StringComparison.Ordinal);
+    }
+
     /// <summary>What's wrong in a mod's Lua is said with its line as it's written and as it's checked, though the game would find it only as it ran, and a handler that fails says where.</summary>
     [Fact]
     public void AModsLuaIsCheckedAndTried()

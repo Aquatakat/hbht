@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Records;
@@ -9,7 +10,7 @@ namespace HBHT.Plugins.Forms;
 public sealed record ModNote(RecordId Record, string Path, string Says);
 
 /// <summary>
-/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, someone in a pose their model can't take, an errand that can't be done as it's written, a mark that its chunk has already, scenery that blocks the way with nothing solid in it or with a shape that isn't used, what of its models isn't drawn, what one in place of the game's can't do (<see cref="InPlaceNotes"/>), and what of its sounds isn't heard as it may be meant. The Problems panel and
+/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, someone in a pose their model can't take, an errand that can't be done as it's written, a mark that its chunk has already, one of the game's things that's moved or reaches further where the game doesn't look for it, scenery that blocks the way with nothing solid in it or with a shape that isn't used, what of its models isn't drawn, what one in place of the game's can't do (<see cref="InPlaceNotes"/>), and what of its sounds isn't heard as it may be meant. The Problems panel and
 /// <c>mod check</c> list them apart from what's wrong.
 /// </summary>
 public static class ModNotes
@@ -68,6 +69,21 @@ public static class ModNotes
             yield return note;
         foreach (var note in RepeatedMarks(catalog, chunk))
             yield return note;
+        foreach (var note in PastTheirCells(catalog.Plugins, id))
+            yield return note;
+    }
+
+    /// <summary>Things that the mod moves or has reach further, by a file written by hand, and that the game looks for only where they were: the form and the map clear what says so.</summary>
+    private static IEnumerable<ModNote> PastTheirCells(PluginSet plugins, RecordId chunk)
+    {
+        if (plugins.Below?.GetJson(chunk)?["objects"] is not JsonArray were || plugins.GetJson(chunk)?["objects"] is not JsonArray objects)
+            yield break;
+        var beneath = were.OfType<JsonObject>().Where(o => o["cells"] is not null && o["index"] is not null).ToDictionary(o => o["index"]!.ToString());
+        foreach (var o in objects.OfType<JsonObject>())
+        {
+            if (o["index"]?.ToString() is { } key && MapEdits.PastItsCells(o, beneath.GetValueOrDefault(key)) is { } field)
+                yield return new ModNote(chunk, $"objects[{key}].{field}", $"{(field == "position" ? "It's been moved, but the game still looks for it only where it was" : "It reaches further, but the game still looks for it only as far as it did")}. Clear Cells (\"cells\": null) to have it found by its place and how far it reaches.");
+        }
     }
 
     /// <summary>The most triangles a shape has before a simpler one is suggested.</summary>

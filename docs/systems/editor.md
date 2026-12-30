@@ -572,7 +572,7 @@ What's picked has a ring about it for how far it reaches, and a dot on the ring 
 | A container | A ball: how near the player's sphere has to come | `reach`, as its `radius` isn't what A goes by |
 | A door, script object, tripwire, camera, light, sound or save point | A ball | `radius` |
 
-- **Reaching further clears `cells`.** The game looks for one of the base game's containers, doors, lights and so on only from the grid cells that list it, which are those about how far it reached, so a greater `radius` alone does nothing past them. Reaching less far keeps them. A number typed in the fields leaves `cells` as it is.
+- **Reaching further clears `cells`.** The game looks for one of the base game's containers, doors, lights and so on only from the grid cells that list it, which are those about how far it reached, so a greater `radius` alone does nothing past them. Reaching less far keeps them. A `radius`, a `reach` or a `position` typed in the fields or set by command clears them too, in the same step (`MapEdits.FollowCells`), and setting the field back brings them back. A file written by hand that leaves them gets a note among the problems (`ModNotes`). Cells of its own that a mod gives something are left alone, but for a drag that has it reach further.
 - **No ring** for scenery, whose `radius` is how far off it's drawn, for a node that people only turn to, or for what's `unlisted`, which only a trigger triangle sets off, whatever its `radius` says.
 - **A node that others go by too** has its dot only when the node itself is picked, as it's changed for all of them.
 

@@ -539,7 +539,11 @@ public sealed class ModSession
     /// Makes a field of a record, or an element of a keyed list, what it is without the mod, as one step (<see cref="ModChanges.SetBack"/>). The whole
     /// record goes back by <see cref="Remove"/>.
     /// </summary>
-    public SessionChange SetBack(RecordId id, string path) => Edit($"Set back {path} of {NameOf(id)}", mod => ModChanges.SetBack(mod, id, path));
+    public SessionChange SetBack(RecordId id, string path, Action<ModProject>? then = null) => Edit($"Set back {path} of {NameOf(id)}", mod =>
+    {
+        ModChanges.SetBack(mod, id, path);
+        then?.Invoke(mod);
+    });
 
     /// <summary>A record as a step's words name it: "Flames (aidyn:spell/0x0303)", or its ID alone.</summary>
     private string NameOf(RecordId id, JsonObject? json = null)

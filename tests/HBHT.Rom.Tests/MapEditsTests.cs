@@ -383,6 +383,50 @@ public sealed class MapEditsTests(Na10Import fixture)
         }
     }
 
+    /// <summary>
+    /// A chest that's moved, or made to reach further, by its fields is found there as one that's dragged is, and set back a field at a time it's as it was. A file written by hand that leaves its cells is
+    /// told of.
+    /// </summary>
+    [Theory]
+    [InlineData("reach", "30")]
+    [InlineData("position", "1, 2, 3")]
+    public void WhatsTypedIsFoundWhereItIsToo(string name, string value)
+    {
+        var s = New();
+        var chunk = s.Plugins.Get<ChunkRecord>(I08);
+        var chest = chunk.Objects.OfType<ContainerObject>().First(o => o.Cells is not null);
+        var id = chunk.ObjectId(chest);
+        var form = new RecordForm(s, id);
+        FieldPath Field(string of) => FieldPath.Find($"objects[{ChunkRecord.KeyOf(id)}].{of}", form.Json!, form.Type.Type);
+        ContainerObject Now() => (ContainerObject)ChunkRecord.Find(s.Plugins, id)!;
+        // A field that says nothing of where it's found leaves them, and so does reaching less far.
+        form.Write(Field("gold"), "7");
+        form.Write(Field("reach"), "1");
+        Assert.Equal(chest.Cells, Now().Cells);
+        s.Undo();
+        s.Undo();
+
+        form.Write(Field(name), value);
+        Assert.Null(Now().Cells);
+        Assert.Empty(ModNotes.Of(s));
+        IsFine(s);
+        // One step, the cells with it.
+        s.Undo();
+        Assert.Null(s.ChangeTo(I08));
+        s.Redo();
+        form.SetBack(Field(name));
+        Assert.Null(s.ChangeTo(I08));
+
+        s.Edit("By hand", mod => mod.Change(I08, json => FormEdits.Set(json, FieldType.Of(typeof(ChunkRecord)), Field(name), FieldText.Read(value, FormEdits.TypeOf(json, FieldType.Of(typeof(ChunkRecord)), Field(name))!))));
+        Assert.Equal(chest.Cells, Now().Cells);
+        var note = Assert.Single(ModNotes.Of(s));
+        Assert.Equal((I08, Field(name).Text), (note.Record, note.Path));
+        Assert.Contains("Clear Cells", note.Says);
+        // As it says to.
+        form.Set(Field("cells"), null);
+        Assert.Empty(ModNotes.Of(s));
+    }
+
     /// <summary>How far someone goes from a node is its scatter and how near they come to where they're bound, of which only the first is changed; a hunter's is its radius.</summary>
     [Fact]
     public void AnEncounterHuntsAndWandersAsFarAsItsGiven()

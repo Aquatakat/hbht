@@ -93,7 +93,6 @@ A mod made with no dependencies would be a base of its own beside the import: `m
 
 **Placing on the map** ([editor](systems/editor.md#placing-on-the-map))
 
-- A greater `radius` or `reach` typed in the fields of one of the base game's, or set by command, does nothing past the `cells` that list it, and nothing says so. [Dragging its ring](systems/editor.md#how-far-things-reach) clears them.
 - Trigger triangles stay where they are when what they set off is moved, as they're the chunk's collision.
 - Camera objects aren't in the Add menu, and nothing shows what's been cut and not yet pasted.
 - A copied npc has the first one's conversation, so they share what it remembers. A copied reference point has the same mark.

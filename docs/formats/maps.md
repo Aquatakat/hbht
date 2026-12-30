@@ -112,7 +112,7 @@ A chunk's `grid` is the collision grid's shape alone: `origin` (X and Z, in the 
 
 `ChunkRecord.ListedAt(point)` gives a cell's objects in order of index, which is the order the original's lists give them in (every cell's list of the kinds above is in order of index; the importer refuses one that isn't), so A's 16 candidates and walking's first teleporter are the original's. `ObjectGridTests` checks it for every cell of every chunk, reader by reader, against the ROM's own lists.
 
-A mod's object added to a base chunk is found wherever the player is within its reach, after the base's in a cell's list. An object that should be found only from some cells names them in `cells`, and one that only a trigger triangle should set off says `unlisted`; `Validate` refuses both at once, or a cell past the grid. A chunk without a `grid`, a mod's own, weighs every object everywhere.
+A mod's object added to a base chunk is found wherever the player is within its reach, after the base's in a cell's list. An object that should be found only from some cells names them in `cells`. One of the base's that a mod moves or has reach further needs `"cells": null`, or it's still looked for only where it was; the editor and `mod set` see to that ([how far things reach](../systems/editor.md#how-far-things-reach)). One that only a trigger triangle should set off says `unlisted`; `Validate` refuses both at once, or a cell past the grid. A chunk without a `grid`, a mod's own, weighs every object everywhere.
 
 ### A mod's objects in a base chunk
 

@@ -482,7 +482,7 @@ public sealed class RecordForm
                 FormEdits.Set(r, Type, holder, null);
                 holders.Remove(holder.Text);
             }
-        }, link);
+        }, link, mod => MapEdits.FollowCells(mod, Record, path));
         _holders = (Json, holders);
         return change;
     }
@@ -557,7 +557,7 @@ public sealed class RecordForm
         Edit($"Change {(At(path)?.Type is { } t && t.Kinds.Count > 0 ? InWords(path) : "")}", path, r => FormEdits.SetKind(r, Type, path, kind, link?.Id), link);
 
     /// <summary>Sets a field, or a section with everything in it, back to what it is without the mod.</summary>
-    public SessionChange SetBack(FieldPath path) => path.IsRoot ? Session.Remove(Record) : Session.SetBack(Record, path.Text);
+    public SessionChange SetBack(FieldPath path) => path.IsRoot ? Session.Remove(Record) : Session.SetBack(Record, path.Text, mod => MapEdits.PutCellsBack(mod, Record, path));
 
     private bool IsObject(FieldPath path) => Type.Type == typeof(ChunkRecord) && path.Parent?.Text == "objects";
 

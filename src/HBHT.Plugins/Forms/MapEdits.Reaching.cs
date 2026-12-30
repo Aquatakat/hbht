@@ -86,6 +86,59 @@ public static partial class MapEdits
         }));
     }
 
+    // ---- The cells that list it ----------------------------------------------------------------------------------------------
+
+    /// <summary>The field that has how far an object is found from by the cells that list it: a container's <c>reach</c>, and another's <c>radius</c>.</summary>
+    private static string ReachField(JsonObject o) => o["type"]?.ToString() == "container" ? "reach" : "radius";
+
+    /// <summary>
+    /// The field by which an object is somewhere the game doesn't look for it, or null where it does: it's been moved, or reaches further, and still has the <c>cells</c> that listed it as it was
+    /// (docs/formats/maps.md#the-grid-in-the-base-plugin). Cells of its own that the mod gives it are as it means them.
+    /// </summary>
+    /// <param name="beneath">The object without the mod.</param>
+    internal static string? PastItsCells(JsonObject now, JsonObject? beneath)
+    {
+        if (beneath?["cells"] is not JsonArray cells || !FieldText.Same(now["cells"], cells))
+            return null;
+        if (now["position"] is JsonArray { Count: 3 } at && beneath["position"] is JsonArray { Count: 3 } was && Vector(at) - Vector(was) is var by && (Math.Abs(by.X) >= 0.005f || Math.Abs(by.Z) >= 0.005f))
+            return "position";
+        var field = ReachField(now);
+        return Reach(now) > Reach(beneath) ? field : null;
+
+        // One that's left out has the record's own.
+        float Reach(JsonObject o) => o[field] is { } value ? (float)value : field == "reach" ? 2 : 0;
+    }
+
+    /// <summary>The map object that a field of a chunk is the place or the reach of, or null for any other field.</summary>
+    private static FieldPath? PlacedBy(JsonObject? chunk, FieldPath path)
+    {
+        for (var at = path; at.Parent is { } holder; at = holder)
+        {
+            if (holder.Parent?.Text == Objects.Text)
+                return holder.In(chunk) is JsonObject o && (at.Name == "position" || at.Name == ReachField(o)) ? holder : null;
+        }
+        return null;
+    }
+
+    /// <summary>Has the game look for an object wherever it's near once a field that says where that is has been set, as <see cref="Move"/> and <see cref="SetReach"/> do.</summary>
+    internal static void FollowCells(ModProject mod, RecordId chunk, FieldPath path)
+    {
+        if (chunk.Type == RecordTypes.Chunk && PlacedBy(mod.GetJson(chunk), path) is { } its && PastItsCells((JsonObject)its.In(mod.GetJson(chunk))!, its.In(mod.GetJsonBeneath(chunk)) as JsonObject) is not null)
+            mod.Change(chunk, json => FormEdits.Set(json, Chunk, its.Field("cells"), null));
+    }
+
+    /// <summary>Gives an object back the cells it has without the mod once a field that says where it's near has been set back, if it's near no more than those say.</summary>
+    internal static void PutCellsBack(ModProject mod, RecordId chunk, FieldPath path)
+    {
+        if (chunk.Type != RecordTypes.Chunk || PlacedBy(mod.GetJson(chunk), path) is not { } its || its.In(mod.GetJson(chunk)) is not JsonObject now || now["cells"] is not null
+            || its.In(mod.GetJsonBeneath(chunk)) is not JsonObject { } beneath || beneath["cells"] is not { } cells)
+            return;
+        var again = (JsonObject)now.DeepClone();
+        again["cells"] = cells.DeepClone();
+        if (PastItsCells(again, beneath) is null)
+            mod.Change(chunk, json => FormEdits.Set(json, Chunk, its.Field("cells"), cells));
+    }
+
     // ---- Where a new game starts ---------------------------------------------------------------------------------------------
 
     private static readonly FieldType NewGame = FieldType.Of(typeof(NewGameRecord));
