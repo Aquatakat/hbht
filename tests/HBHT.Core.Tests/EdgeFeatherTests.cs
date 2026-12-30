@@ -1,3 +1,4 @@
+using HBHT.Plugins.Records;
 using HBHT.Core.Ui;
 
 namespace HBHT.Core.Tests;

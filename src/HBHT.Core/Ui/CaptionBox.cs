@@ -48,11 +48,11 @@ public static class CaptionBox
     {
         var need = 2 * Padding + font.Height(text, TextLeft, TextRight);
         var top = need > Bottom - Top ? Bottom - need : Top;
-        var (x, y) = ((screenWidth - DialogueBox.FrameWidth) / 2, screenHeight - DialogueBox.FrameHeight);
-        var band = new ScreenRect(x + DialogueBox.OverscanSide, y + top, x + DialogueBox.FrameWidth - DialogueBox.OverscanSide, screenHeight);
+        var (x, y) = ((screenWidth - UiFrame.Width) / 2, screenHeight - UiFrame.Height);
+        var band = new ScreenRect(x + UiFrame.OverscanSide, y + top, x + UiFrame.Width - UiFrame.OverscanSide, screenHeight);
         var textTop = y + top + Padding;
         return new CaptionBoxLayout(
-            new FeatheredPanel(band, GradientHeight, 0, DialogueBox.OverscanSide, DialogueBox.OverscanSide),
+            new FeatheredPanel(band, GradientHeight, 0, UiFrame.OverscanSide, UiFrame.OverscanSide),
             new TextBlock(text, x + TextLeft, textTop, new ScreenRect(x + TextLeft, textTop, x + TextRight, y + Bottom - Padding)));
     }
 }

@@ -299,6 +299,6 @@ public class TextLayoutTests
         Assert.Equal([0, 1, 1], glyphs.Select(g => g.Face));
         // Its button has a colour of its own, and its place is 9 tall in one of 10.
         Assert.Equal([White, new Rgba(0, 0, 164, 255), White], glyphs.Select(g => g.Color));
-        Assert.Equal(new PlacedGlyph(6, 20, 0, 27, 7, 9, new Rgba(0, 0, 164, 255), 1), glyphs[1]);
+        Assert.Equal(new PlacedGlyph(6, 20, 0, 27, 7, 9, new Rgba(0, 0, 164, 255), 1, HasOwnColor: true), glyphs[1]);
     }
 }

@@ -211,7 +211,7 @@ public sealed partial class GameSessionTests
         for (var i = 0; i < 5000 && trek.Conversation is { } talk; i++)
         {
             if (talk.Runner is { Status: ScriptStatus.Showing, Page: not null } && trek.Press(MenuAction.Accept) == PressOutcome.Taken
-                && trek.Box.Layout is { Choices.Count: > 0 } && talk.Runner.Page is { Choices.Count: > 0 } menu)
+                && trek.Box.Choices.Count > 0 && talk.Runner.Page is { Choices.Count: > 0 } menu)
             {
                 var answer = menu.Choices.Select((c, k) => (c.Node, k)).FirstOrDefault(c => c.Node is 17 or 31).k;
                 for (var k = 0; k < answer; k++)

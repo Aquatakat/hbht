@@ -96,14 +96,18 @@ public sealed class UiCanvas
     }
 
     /// <summary>Draws a box by the box shader (<see cref="BoxMaterial"/>).</summary>
-    internal void Box(BoxStyle style, Rect2 rect, BoxSides feather, float alpha)
+    internal void Box(BoxStyle style, Rect2 rect, BoxSides feather, float alpha, Rect2? clip = null)
     {
+        // The shader goes by where a pixel is, so what isn't drawn is only cut off.
+        var reach = BoxMaterial.Reach(rect, feather);
+        if (clip is { } cut && !(reach = reach.Intersection(cut)).HasArea())
+            return;
         if (_boxesUsed == _boxes.Count)
             _boxes.Add(new BoxMaterial());
         var box = _boxes[_boxesUsed++];
         box.Set(style, rect, feather, 1 / Scale.Y);
         Next(box);
-        RenderingServer.CanvasItemAddRect(_item, BoxMaterial.Reach(rect, feather), new Color(1, 1, 1, alpha));
+        RenderingServer.CanvasItemAddRect(_item, reach, new Color(1, 1, 1, alpha));
     }
 
     private void Start()

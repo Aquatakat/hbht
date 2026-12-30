@@ -243,6 +243,15 @@ public static class RecordTypes
     public const string Backdrop = "backdrop";
 
     /// <summary>
+    /// A menu or a part of the screen's display, as elements a mod can patch one by one (docs/systems/menus.md), keyed by a decimal number. The game record names the one used for each
+    /// kind (<see cref="Records.GameRecord.Menus"/>).
+    /// </summary>
+    public const string Menu = "menu";
+
+    /// <summary>How a menu's boxes and text look (docs/systems/menus.md#styles), keyed by a decimal number, which menus' elements name.</summary>
+    public const string MenuStyle = "menustyle";
+
+    /// <summary>
     /// A plugin's Lua file, by its path in <c>lua/</c>: <c>mymod:lua/bounty.lua</c>. No record names one so, as an op names its file <c>mymod:bounty.lua</c>: it's what the catalog,
     /// and so the editor and the command line, list and open the file by (docs/systems/lua.md#the-file-as-an-entry).
     /// </summary>
@@ -319,6 +328,8 @@ public static class RecordTypes
         new(Wanderers, typeof(WanderersRecord), KeyKind.Decimal),
         new(Backdrop, typeof(BackdropRecord), KeyKind.Decimal),
         new(Typeface, null, KeyKind.Decimal),
+        new(Menu, typeof(MenuRecord), KeyKind.Decimal),
+        new(MenuStyle, typeof(MenuStyleRecord), KeyKind.Decimal),
         new(Lua, null, KeyKind.File),
         new(Who, null, KeyKind.Who),
     ];

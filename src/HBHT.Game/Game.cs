@@ -5,6 +5,7 @@ using HBHT.Core.Audio;
 using HBHT.Core.Chunks;
 using HBHT.Core.Combat;
 using HBHT.Core.MapObjects;
+using HBHT.Core.Menus;
 using HBHT.Core.Movement;
 using HBHT.Core.Playtest;
 using HBHT.Core.Particles;
@@ -72,7 +73,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     private readonly ColorRect _fade = new() { Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore };
     /// <summary>Chunks whose scenery changed this tick, built again before the frame is drawn.</summary>
     private readonly HashSet<LoadedMap> _changed = [];
-    private ConversationBoxView? _box;
+    // The conversation box, trek's or the cut-scene's, and the screen it's on: trek's, or its own over that where its menu is native.
+    private MenuView? _box;
+    private UiScreen? _boxScreen;
     /// <summary>A backdrop's or the help menu's page, over the world darkened, with the game paused.</summary>
     private BackdropLayer? _backdrop;
     /// <summary>The play test this run is (docs/systems/runtime.md#a-play-test), whose folder is the data folder, or null.</summary>
@@ -432,8 +435,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _trekScreen.Canvas.AddChild(_battleScreen);
         _popupView = new TrekPopupView(plugins);
         _trekScreen.Canvas.AddChild(_popupView);
-        _box = new ConversationBoxView(plugins) { Visible = false, StepsBox = false, Box = trek.Box };
-        _trekScreen.Canvas.AddChild(_box);
+        _box = new MenuView(plugins, ConversationModel.For(trek.Box, trek.Game)) { Visible = false };
+        _boxScreen = _box.PutOn(_trekScreen);
         _fade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _fade.Visible = false;
         trekUi.AddChild(_fade);
@@ -509,7 +512,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _objectDistance = new ObjectDistance(s.ObjectDistance, s.NearestDetail);
         _extendedDrawDistance = s.ExtendedDrawDistance;
         ApplyMsaa();
-        foreach (var screen in new[] { _menu?.Screen, _backdrop?.Screen, _cinematic?.Screen, _credits?.Screen, _titleLayer?.Screen, _shortPause?.Screen, _trekScreen })
+        foreach (var screen in new[] { _menu?.Screen, _backdrop?.Screen, _cinematic?.Screen, _credits?.Screen, _titleLayer?.Screen, _shortPause?.Screen, _trekScreen, _boxScreen })
         {
             if (screen is null)
                 continue;
@@ -1200,7 +1203,6 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     {
         ShowPopup();
         _popupView!.QueueRedraw();
-        _box!.QueueRedraw();
         _backdrop!.Draw(session.Backdrop);
         _menu!.Redraw();
         _battleScreen?.QueueRedraw();
@@ -1241,9 +1243,15 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     {
         _backdrop!.Draw(_session!.Backdrop);
         var trek = Trek!;
-        _box!.Box = trek.Box;
-        _box.Visible = trek.Box.Visible;
-        _box.QueueRedraw();
+        ShowBox(trek.Box);
+    }
+
+    /// <summary>Has the conversation box be trek's or a cut-scene's, whose page its menu shows, and fades on once it's gone.</summary>
+    private void ShowBox(DialogueBox box)
+    {
+        if (_box!.Model is not ConversationModel { Box: var shown } || shown != box)
+            _box.Model = ConversationModel.For(box, _session!.Game);
+        _box.Visible = true;
     }
 
     /// <summary>

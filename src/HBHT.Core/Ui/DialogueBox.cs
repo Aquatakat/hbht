@@ -4,34 +4,6 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;
 
-/// <summary>Text a box shows: where it starts, and the bounds it wraps at and is drawn inside.</summary>
-public sealed record TextBlock(string Text, int X, int Y, ScreenRect Bounds);
-
-/// <summary>
-/// Where a conversation box puts everything on the UI screen. The runtime draws, in order: the
-/// panel, the portrait's border, the portrait, the line and the choices.
-/// </summary>
-/// <param name="Speaker">Whose portrait shows: the line's speaker, or Alaron's once only the choices are up. None if the line has no speaker.</param>
-/// <param name="Line">The line, or none once only the choices are up.</param>
-/// <param name="Highlight">Which choice the cursor is on.</param>
-public sealed record DialogueBoxLayout(
-    FeatheredPanel Panel,
-    RecordId? Speaker,
-    int BorderX,
-    int BorderY,
-    int PortraitX,
-    int PortraitY,
-    TextBlock? Line,
-    IReadOnlyList<TextBlock> Choices,
-    int Highlight)
-{
-    /// <summary>The top of the panel's band.</summary>
-    public int Top => Panel.Band.Top;
-
-    /// <summary>The bottom of the panel's band.</summary>
-    public int Bottom => Panel.Band.Bottom;
-}
-
 /// <summary>What A did on a page of a script (<see cref="DialogueBox.Accept"/>).</summary>
 public enum DialogueAccept
 {
@@ -44,131 +16,74 @@ public enum DialogueAccept
 }
 
 /// <summary>
-/// The box a conversation shows its pages in, at the bottom of the screen with the speaker's portrait
-/// on the left (<c>DiaMenuSub::InitDefault</c>, <c>DialougeClass::Setup</c>). It's for conversations
-/// and the other modes that draw no backdrop; backdrops and the help menu use a full-screen image.
+/// What a conversation's box shows: a script's page, whether its line is up or its choices, and which of those the cursor is on. It's for conversations
+/// and the other modes that draw no backdrop; backdrops and the help menu use a full-screen image. What it looks like is a menu's
+/// (docs/systems/menus.md), which reads it (<see cref="Menus.ConversationModel"/>) and never changes it.
 /// </summary>
 /// <remarks>
-/// <para>
-/// The original lays the box out on its 320 × 240 screen, and so does this, in a frame of that size
-/// at the bottom centre of the UI screen, so its text wraps as authored whatever the screen's size.
-/// The original draws a translucent band right across the screen, with a gradient above it, and
-/// the black bars it draws over the screen's edges for overscan cut it off (<c>Graphics::EndList</c>).
-/// The port draws a floating panel instead, the band inside those bars with feathering where they
-/// were, built from the original's own popup pieces. On a 4:3 screen it looks as the original's does
-/// inside its bars; on a wider one it has margins either side.
-/// </para>
-/// <para>
-/// The box grows upward to fit, and a line sits just above its choices. When a page's first choice
-/// has the line's speaker, the line shows alone first, and A brings up the choices alone under
-/// the player's portrait. Then the portrait and its border stay where the line put them, since the
-/// original doesn't move them, but the box shrinks to the choices, never below its base. The cursor's choice pulses from
-/// tan to a dim brown and back, a step a frame (<c>WidgetScrollMenu::Tick</c>).
-/// </para>
+/// When a page's first choice has the line's speaker, the line shows alone first, and A brings up the choices alone under
+/// the player's portrait (<c>DialougeClass::Setup</c>).
 /// </remarks>
-/// <param name="font">The font the box's text is in: the main font.</param>
-/// <param name="borderWidth">The portrait border image's size, which the layout is built around.</param>
-/// <param name="player">The player's entity as a page is laid out, whose portrait shows over choices alone: the party's leader (1.0's <c>IDEntInd(Alaron)</c>).</param>
-public sealed class DialogueBox(TextLayout font, int borderWidth, int borderHeight, Func<RecordId?> player)
+/// <param name="player">The player's entity as a page is shown, who has the choices that are up alone: the party's leader (1.0's <c>IDEntInd(Alaron)</c>).</param>
+public sealed class DialogueBox(Func<RecordId?> player)
 {
-    /// <summary>Where the box's bottom part starts, before it grows to fit.</summary>
-    public const int BaseTop = 180;
-
-    /// <summary>The original's screen, which the box is laid out in.</summary>
-    public const int FrameWidth = UiFrame.Width, FrameHeight = UiFrame.Height;
-
-    /// <summary>How much of the frame's edges the original covers with black bars: 16 pixels either side and 12 at the bottom (1.0 and 1.1).</summary>
-    public const int OverscanSide = 16, OverscanBottom = 12;
-
-    /// <summary>How tall the gradient above the band is: its image, 16 tall, squeezed (<c>DiaMenuSub</c>).</summary>
-    public const int GradientHeight = 10;
-
-    /// <summary>The line's colour.</summary>
-    public static readonly Rgba LineColor = new(200, 200, 200, 255);
-
-    /// <summary>The choices' colour (<c>COLOR_TAN</c>), which the cursor's choice pulses from.</summary>
-    public static readonly Rgba ChoiceColor = new(200, 180, 100, 255);
-
-    /// <summary>What the cursor's choice pulses to.</summary>
-    public static readonly Rgba HighlightColor = new(50, 45, 25, 63);
-
-    /// <summary>How many frames the pulse takes each way.</summary>
-    public const int PulseFrames = 24;
-
-    private const int Margin = 26, BorderX = 20, PortraitInset = 6, ChoiceIndent = 10, ChoiceSpacing = 4;
-
-    private ScriptPage? _page;
-    private int _screenWidth = FrameWidth, _screenHeight = FrameHeight;
     private bool _choicesAlone;
-    private int _borderY = BaseTop;
-    private readonly MenuPulse _pulse = new(Cadence.FrameTicks, PulseFrames);
 
-    /// <summary>
-    /// The portrait border's size (<c>BORG8_PortraitHighlight</c>, image 0x00DF, 52 × 52), which the layout is built
-    /// around: the core lays the box out by it without reading the image.
-    /// </summary>
-    public const int BorderSize = 52;
+    /// <summary>The box the game's conversations and cut-scenes show their pages in.</summary>
+    public static DialogueBox For(GameState game) => new(() => game.Leader);
 
-    /// <summary>The box the game's conversations and cut-scenes show their pages in: in the main font, laid out around the portrait border.</summary>
-    public static DialogueBox For(GameState game) =>
-        new(TextLayout.Main(game.Plugins), BorderSize, BorderSize, () => game.Leader);
+    /// <summary>The page, or none before the first. A box that's gone keeps its last, to fade out on.</summary>
+    public ScriptPage? Page { get; private set; }
 
-    /// <summary>What the box shows now, or none before the first page. A hidden box keeps its last, to fade out on.</summary>
-    public DialogueBoxLayout? Layout { get; private set; }
-
-    /// <summary>Whether the box is up: from <see cref="Show"/> to <see cref="Hide"/>.</summary>
+    /// <summary>Whether the box is up: from <see cref="Show"/> to <see cref="Hide"/>. Presses reach it from then, whether or not it has faded in, so pressing through a conversation loses none.</summary>
     public bool Shown { get; private set; }
 
-    /// <summary>
-    /// The whole box's alpha, from 0 to 255: it fades in as it comes up and out as it goes, by the menus' widget fade
-    /// (<see cref="WidgetFade"/>) a tick, as a script's backdrop page does. 1.0's box has no fade: it's made of plain widgets
-    /// (<c>Dialogue.CreateWidgets</c>, <c>0x80046920</c>) and comes and goes at once. The port fades it as its other boxes
-    /// fade, the user's choice. A new page or a change in size shows at once, as in 1.0, and presses reach the box while it
-    /// fades in, so pressing through a conversation loses none.
-    /// </summary>
-    public int Alpha { get; private set; }
+    /// <summary>Who has the choices that are up alone, as of the page.</summary>
+    public RecordId? Player { get; private set; }
 
-    /// <summary>Whether the box is drawn: up, or still fading out.</summary>
-    public bool Visible => Layout is not null && (Shown || Alpha > 0);
+    /// <summary>Whether the page's line is up: until its choices are, alone.</summary>
+    public bool LineShown => Page is not null && !_choicesAlone;
 
-    /// <summary>Whether the box is fading in or out.</summary>
-    public bool Fading => Alpha != (Shown ? WidgetFade.Opaque : 0);
+    /// <summary>The choices that are up, which A takes one of: none while the line shows alone before them.</summary>
+    public IReadOnlyList<ScriptLine> Choices => Page is { } page && !ShowsLineBeforeChoices ? page.Choices : [];
+
+    /// <summary>Who is shown: the line's speaker, or the player once only the choices are up. None if the line has no speaker.</summary>
+    public RecordId? Speaker => _choicesAlone ? Player : Page?.Line.Speaker;
 
     /// <summary>The choice the cursor is on.</summary>
     public int Highlight { get; private set; }
 
     /// <summary>Whether A moves the box on by itself, bringing up the choices, rather than the script.</summary>
-    public bool ShowsLineBeforeChoices => _page is { Choices.Count: > 0 } page && !_choicesAlone && page.Choices[0].Speaker == page.Line.Speaker;
+    public bool ShowsLineBeforeChoices => Page is { Choices.Count: > 0 } page && !_choicesAlone && page.Choices[0].Speaker == page.Line.Speaker;
 
-    /// <summary>Sets the UI screen's size, in its pixels, and lays the page out again.</summary>
-    public void Resize(int width, int height)
-    {
-        (_screenWidth, _screenHeight) = (width, height);
-        if (_page is not null)
-            Lay();
-    }
+    /// <summary>How many ticks the box has been stepped, whether or not it's up.</summary>
+    public int Ticks { get; private set; }
 
-    /// <summary>Where the original's screen is on the UI screen: at the bottom, in the middle.</summary>
-    public (int X, int Y) Frame => ((_screenWidth - FrameWidth) / 2, _screenHeight - FrameHeight);
+    /// <summary>The tick the box last came up or went (<see cref="Ticks"/>).</summary>
+    public int ShownFrom { get; private set; }
+
+    /// <summary>The tick its page came up (<see cref="Ticks"/>).</summary>
+    public int PageFrom { get; private set; }
+
+    /// <summary>Goes up with every change to what it shows, from 0 before the first page.</summary>
+    public int Version { get; private set; }
 
     /// <summary>Shows a new page, with the cursor on its first choice.</summary>
-    public DialogueBoxLayout Show(ScriptPage page)
+    public void Show(ScriptPage page)
     {
-        Shown = true;
-        _page = page;
-        _choicesAlone = false;
-        Highlight = 0;
-        _pulse.Restart();
-        return Lay();
+        if (!Shown)
+            (Shown, ShownFrom) = (true, Ticks);
+        (Page, Player, _choicesAlone, Highlight, PageFrom) = (page, player(), false, 0, Ticks);
+        Version++;
     }
 
     /// <summary>Brings up the choices under a line that showed alone first.</summary>
-    public DialogueBoxLayout ShowChoices()
+    public void ShowChoices()
     {
         if (!ShowsLineBeforeChoices)
             throw new InvalidOperationException("The page has no choices waiting behind its line.");
-        _choicesAlone = true;
-        return Lay();
+        (_choicesAlone, Player) = (true, player());
+        Version++;
     }
 
     /// <summary>
@@ -187,7 +102,7 @@ public sealed class DialogueBox(TextLayout font, int borderWidth, int borderHeig
     {
         if (!ShowsLineBeforeChoices)
             return Advance(runner, Highlight, press);
-        (press ?? Run)(() => ShowChoices());
+        (press ?? Run)(ShowChoices);
         return DialogueAccept.ShowedChoices;
     }
 
@@ -214,81 +129,19 @@ public sealed class DialogueBox(TextLayout font, int borderWidth, int borderHeig
     /// <summary>Moves the cursor, which stops at the first and last choice.</summary>
     public void MoveCursor(int by)
     {
-        if (Layout is { Choices.Count: > 0 } layout)
-        {
-            Highlight = Math.Clamp(Highlight + by, 0, layout.Choices.Count - 1);
-            Layout = layout with { Highlight = Highlight };
-        }
+        if (Choices.Count == 0)
+            return;
+        Highlight = Math.Clamp(Highlight + by, 0, Choices.Count - 1);
+        Version++;
     }
 
-    /// <summary>Takes the box down, fading out on the page it showed; the next <see cref="Show"/> fades it in from where it is.</summary>
-    public void Hide() => Shown = false;
-
-    /// <summary>Advances the fade and the cursor's pulse by one 60 Hz tick.</summary>
-    public void Step()
+    /// <summary>Takes the box down. Its menu fades out on the page it showed, and the next <see cref="Show"/> has it fade in from where it is.</summary>
+    public void Hide()
     {
-        Alpha = Shown ? WidgetFade.In(Alpha) : WidgetFade.Out(Alpha);
-        _pulse.Step();
+        if (Shown)
+            (Shown, ShownFrom) = (false, Ticks);
     }
 
-    /// <summary>
-    /// The cursor's choice's colour now. Each channel moves by a whole step a frame, the difference
-    /// over <see cref="PulseFrames"/> rounded toward zero.
-    /// </summary>
-    public Rgba HighlightNow => _pulse.Now(ChoiceColor, HighlightColor);
-
-    private DialogueBoxLayout Lay()
-    {
-        var page = _page!;
-        var bottom = BaseTop + borderHeight;
-        var textLeft = borderWidth + Margin;
-        var textRight = FrameWidth - Margin;
-        var top = bottom;
-        var choices = new List<TextBlock>();
-
-        var showChoices = page.Choices.Count > 0 && !ShowsLineBeforeChoices;
-        if (showChoices)
-        {
-            var left = textLeft + ChoiceIndent;
-            var menuBottom = BaseTop - 4 + borderHeight;
-            var heights = page.Choices.Select(c => font.Height(c.Text, left, textRight)).ToList();
-            top = menuBottom - (heights.Sum() + ChoiceSpacing * (heights.Count - 1));
-            var y = top;
-            for (var i = 0; i < heights.Count; i++)
-            {
-                choices.Add(new TextBlock(page.Choices[i].Text, left, y, new ScreenRect(left, top, textRight, menuBottom)));
-                y += heights[i] + ChoiceSpacing;
-            }
-        }
-
-        TextBlock? line = null;
-        if (!_choicesAlone)
-        {
-            // The original works in u16s, so a line too tall for the screen wraps around and sits at the base.
-            var textBottom = top - 2;
-            var lineTop = textBottom - font.Height(page.Line.Text, textLeft, textRight) - 4;
-            if (lineTop is < 0 or > BaseTop)
-                lineTop = BaseTop;
-            line = new TextBlock(page.Line.Text, textLeft, lineTop + 4, new ScreenRect(textLeft, lineTop + 4, textRight, textBottom));
-            top = lineTop;
-            _borderY = lineTop;
-        }
-        // The box never sits below its base, even with only a choice or two up.
-        top = Math.Min(top, BaseTop);
-
-        // The band ends where the original's bars cut it, and the feathering fills where they were.
-        var panel = new FeatheredPanel(new ScreenRect(OverscanSide, top, FrameWidth - OverscanSide, Math.Min(bottom, FrameHeight - OverscanBottom)),
-            GradientHeight, OverscanBottom, OverscanSide, OverscanSide);
-        var (frameX, frameY) = Frame;
-        return Layout = new DialogueBoxLayout(panel.Offset(frameX, frameY), _choicesAlone ? player() : page.Line.Speaker,
-            BorderX + frameX, _borderY + frameY, BorderX + PortraitInset + frameX, _borderY + PortraitInset + frameY,
-            line is null ? null : Shift(line, frameX, frameY), [.. choices.Select(c => Shift(c, frameX, frameY))], Highlight);
-    }
-
-    private static TextBlock Shift(TextBlock block, int x, int y) => block with
-    {
-        X = block.X + x,
-        Y = block.Y + y,
-        Bounds = new ScreenRect(block.Bounds.Left + x, block.Bounds.Top + y, block.Bounds.Right + x, block.Bounds.Bottom + y),
-    };
+    /// <summary>A 60 Hz tick, which the box's menu fades and pulses by.</summary>
+    public void Step() => Ticks++;
 }

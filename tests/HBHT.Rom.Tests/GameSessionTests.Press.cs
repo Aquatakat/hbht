@@ -197,7 +197,7 @@ public sealed partial class GameSessionTests
             && Data.Of<ScriptObject>().Any(o => o.Object.Plays == d.Id));
         trek.ShowBackdrop(sign);
         Assert.Equal(GameMode.Conversation, session.Mode);
-        Assert.NotNull(trek.Box.Layout);
+        Assert.NotNull(trek.Box.Page);
         Assert.Null(trek.Backdrop);
         // Start doesn't reach the box: a sign's a conversation, and Start brings up the short pause over it.
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Start));
@@ -244,7 +244,7 @@ public sealed partial class GameSessionTests
         while (!(scene.Accepts && scene.Page is not null) && ticks++ < 1200)
             Tick(session);
         Assert.True(scene.Accepts && scene.Page is not null, "the cut-scene shows a page that takes presses");
-        Assert.NotNull(scene.Box.Layout);
+        Assert.NotNull(scene.Box.Page);
         var before = scene.Runner.Page;
         // Start doesn't reach the box: it brings up the short pause, which Start closes again.
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Start));

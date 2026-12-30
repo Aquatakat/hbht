@@ -52,7 +52,7 @@ internal static class RecordJson
     {
         if (value is null || holder is not null && LeavesOut(holder, field, value))
             return null;
-        var property = RecordSchema.Find(holder, field);
+        var property = RecordSchema.Held(holder, field);
         var text = new StringBuilder();
         Write(text, value, property?.Type, property?.Keyed, ordered, nulls: false);
         return text.ToString();

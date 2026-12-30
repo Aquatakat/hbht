@@ -22,7 +22,7 @@ public partial class BackdropView : Control
     /// from 30 down and 64 across at their nearest, are well inside it and aren't feathered.
     /// </summary>
     private static readonly (int Left, int Top, int Right, int Bottom) Feather =
-        (DialogueBox.OverscanSide, DialogueBox.OverscanBottom, DialogueBox.OverscanSide, DialogueBox.OverscanBottom);
+        (UiFrame.OverscanSide, UiFrame.OverscanBottom, UiFrame.OverscanSide, UiFrame.OverscanBottom);
 
     private readonly UiPainter _ui;
     private readonly UiCanvas _on;

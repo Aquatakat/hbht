@@ -8,8 +8,10 @@ namespace HBHT.Plugins.Records;
 /// How much map objects remember, and for how long (docs/systems/saves.md#map-objects-memory): conversations', containers', beaten npcs' and
 /// encounters' and put-out lights' alike, so no one system's. The game needs it.
 /// </param>
+/// <param name="Menus">The menu used for each kind there is (docs/systems/menus.md). A mod that replaces one whole names its own here. The game needs one for every kind.</param>
 public sealed record GameRecord(RecordId Id, [property: RefersTo(RecordTypes.Script)] RecordId Help,
-    [property: RefersTo(RecordTypes.Font)] RecordId MainFont, [property: RefersTo(RecordTypes.Font)] RecordId SlimFont, MemoryRules? Memory = null);
+    [property: RefersTo(RecordTypes.Font)] RecordId MainFont, [property: RefersTo(RecordTypes.Font)] RecordId SlimFont, MemoryRules? Memory = null,
+    [property: RefersTo(RecordTypes.Menu)] IReadOnlyDictionary<MenuKind, RecordId>? Menus = null);
 
 /// <summary>
 /// What map objects remember (the original's <c>VoxelChart</c>, <c>MapObjectMemory.Write</c>, <c>0x80056950</c>): how many memories it

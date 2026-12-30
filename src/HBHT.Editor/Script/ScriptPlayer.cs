@@ -2,6 +2,7 @@ using HBHT.Core;
 using HBHT.Core.Characters;
 using HBHT.Core.Items;
 using HBHT.Core.MapObjects;
+using HBHT.Core.Menus;
 using HBHT.Core.Rng;
 using HBHT.Core.Scripts;
 using HBHT.Core.Ui;
@@ -38,7 +39,11 @@ public partial class ScriptPlayer : VBoxContainer
     private SpinBox? _gold;
     private ScriptPage? _shown;
     private ScriptRunner? _runner;
-    private ConversationBoxView? _conversation;
+    // Its own box, which a script that's played and a line that's written show in, and the game's menu for it.
+    private DialogueBox _box = new(() => null);
+    private MenuView? _conversation;
+    // The box of a scene that's played on its stage, while it is.
+    private DialogueBox? _scenes;
     private Dictionary<string, int> _places = [];
     private Dictionary<int, string> _keys = [];
     private bool[]? _before;
@@ -110,14 +115,29 @@ public partial class ScriptPlayer : VBoxContainer
     /// <summary>What a skill check comes to, for those that are fixed.</summary>
     public IReadOnlyDictionary<RecordId, int> FixedChecks => _world?.FixedChecks ?? [];
 
-    /// <summary>The box, which a scene that's played on its stage shows its own in.</summary>
-    public ConversationBoxView? Conversation => _conversation;
+    /// <summary>
+    /// Has the menu show the box of a scene that's played on its stage, which the scene brings up, takes down and moves the cursor of, or with none, its own again.
+    /// </summary>
+    public void ShowBoxOf(DialogueBox? scenes)
+    {
+        if (_conversation is null || _scenes == scenes)
+            return;
+        _scenes = scenes;
+        _conversation.Model = ModelOf(scenes ?? _box);
+        if (scenes is not null)
+            _conversation.Visible = true;
+    }
+
+    private ConversationModel ModelOf(DialogueBox box) => new(box, _catalog.Plugins, () => _game?.Game.PlayerName);
+
+    /// <summary>Its own box fades and pulses by the tick, as the game's do.</summary>
+    public override void _PhysicsProcess(double delta) => _box.Step();
 
     /// <summary>Whether it's been played and hasn't been stopped.</summary>
     public bool IsPlaying => _runner is not null;
 
     /// <summary>Whether its box is coming or going, which is all that moves by itself: the rest waits to be answered.</summary>
-    public bool IsMoving => IsPlaying && _conversation is { } box && IsInstanceValid(box) && box.Box.Fading;
+    public bool IsMoving => IsPlaying && _conversation is { } box && IsInstanceValid(box) && box.Menu.IsFading;
 
     /// <summary>
     /// Shows a script as it is now, over the editor's game as it is now. One that's being played goes on from the line it's at, as that now reads.
@@ -133,7 +153,12 @@ public partial class ScriptPlayer : VBoxContainer
             _conversation?.QueueFree();
             _conversation = null;
             if (UiPainter.HasFonts(catalog.Plugins))
-                Screen.Canvas.AddChild(_conversation = new ConversationBoxView(catalog.Plugins, game is null ? null : () => game.Game.Leader) { Visible = false });
+            {
+                _box = new DialogueBox(() => game is null ? catalog.Plugins.TrySingleton<NewGameRecord>()?.Leader : game.Game.Leader);
+                (_catalog, _game, _scenes) = (catalog, game, null);
+                Screen.Canvas.AddChild(_conversation = new MenuView(catalog.Plugins, ModelOf(_box)) { Visible = false });
+                Screen.IsNative = _conversation.IsNative;
+            }
         }
         var isOther = _script?.Id != script?.Id;
         (_catalog, _game, _script) = (catalog, game, script);
@@ -231,8 +256,8 @@ public partial class ScriptPlayer : VBoxContainer
     private void PressA(ScriptRunner runner)
     {
         // Waiting for A with nothing on the box, as where it's played from an animation that no one's there for.
-        if (_conversation is { } box && runner.Page is not null)
-            box.Accept(runner);
+        if (_conversation is not null && runner.Page is not null)
+            _box.Accept(runner);
         else if (!DialogueBox.PicksChoice(runner))
             runner.Continue();
     }
@@ -250,13 +275,13 @@ public partial class ScriptPlayer : VBoxContainer
         }
         var name = _world?.PlayerName;
         var cast = _world is null ? null : ScriptCast.Of(_world, _start.About);
-        _conversation.Show(new ScriptPage(Filled(page.Line), [.. page.Choices.Select(Filled)]));
+        ShowPage(new ScriptPage(Filled(page.Line), [.. page.Choices.Select(Filled)]));
         if (choice is { } on)
         {
             // A line of whoever has the choices shows alone, and the choices once it's been read.
-            if (_conversation.Box.ShowsLineBeforeChoices)
-                _conversation.Box.ShowChoices();
-            _conversation.Point(on);
+            if (_box.ShowsLineBeforeChoices)
+                _box.ShowChoices();
+            Point(on);
         }
 
         // A place that no one has now is left as it's written.
@@ -266,6 +291,14 @@ public partial class ScriptPlayer : VBoxContainer
             return cast is null ? line with { Text = text } : line with { Text = cast.NamesNoOne(text) ? text : cast.Named(text), Speaker = line.Speaker is { } who ? cast.At(who) ?? who : null };
         }
     }
+
+    private void ShowPage(ScriptPage page)
+    {
+        _box.Show(page);
+        _conversation?.Visible = true;
+    }
+
+    private void Point(int choice) => _box.MoveCursor(choice - _box.Highlight);
 
     /// <summary>Makes a number of moves as a player might: moves on, takes the first choice, or finishes a wait (<c>--play</c>).</summary>
     public void Play(int moves)
@@ -596,10 +629,10 @@ public partial class ScriptPlayer : VBoxContainer
         if (!ReferenceEquals(page, _shown))
         {
             _shown = page;
-            _conversation?.Show(page);
+            ShowPage(page);
         }
         // A line from the speaker of the choices under it shows alone first, and A brings them up.
-        var lineFirst = _conversation?.Box.ShowsLineBeforeChoices == true;
+        var lineFirst = _conversation is not null && _box.ShowsLineBeforeChoices;
         CameTo?.Invoke(At(runner, page.Line.Node));
         _status.Text = (runner.Wait == ScriptWait.Player ? "Waiting for A" : "Playing") + (runner.Playing.Id != runner.Script.Id ? $", in {NameOf(runner.Playing.Id)}, which this one runs." : ".") + (runner.Tracks.Count > 0 ? $" Beside it: {string.Join(", ", runner.Tracks.Select(t => t.Name))}." : "");
         _page.AddChild(Dimmed(page.Line.Speaker is { } speaker ? NameOf(speaker) : "No speaker"));
@@ -616,8 +649,8 @@ public partial class ScriptPlayer : VBoxContainer
                     AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 };
                 button.Pressed += () => Act(() => runner.Choose(choice));
-                button.MouseEntered += () => _conversation?.Point(choice);
-                button.FocusEntered += () => _conversation?.Point(choice);
+                button.MouseEntered += () => Point(choice);
+                button.FocusEntered += () => Point(choice);
                 _page.AddChild(button);
             }
         }

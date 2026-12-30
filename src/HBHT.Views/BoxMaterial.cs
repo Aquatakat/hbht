@@ -1,4 +1,4 @@
-using HBHT.Core.Ui;
+using HBHT.Plugins.Records;
 using Godot;
 
 namespace HBHT.Views;
@@ -97,10 +97,10 @@ internal sealed class BoxMaterial
         if (ReferenceEquals(style, _style))
             return;
         _style = style;
-        var corners = style.Corners;
+        var corners = style.Corners ?? default;
         _material.SetShaderParameter(Corners, new Vector4(corners.TopLeft, corners.TopRight, corners.BottomRight, corners.BottomLeft));
         _material.SetShaderParameter(Fill, UiPainter.Color8(style.Fill));
-        _material.SetShaderParameter(Edge, UiPainter.Color8(style.BorderColor));
+        _material.SetShaderParameter(Edge, UiPainter.Color8(style.BorderColor ?? default));
         _material.SetShaderParameter(Border, style.Border);
         var ramp = new float[BoxStyle.MostSteps];
         var steps = Math.Min(style.Ramp?.Count ?? 0, ramp.Length);

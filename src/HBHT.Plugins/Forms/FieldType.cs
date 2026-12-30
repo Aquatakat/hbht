@@ -38,6 +38,10 @@ public enum FieldKind
     Map,
     /// <summary>Fields of its own.</summary>
     Object,
+    /// <summary>A size of a menu's element: pixels, a share, or a word (<see cref="MenuSize"/>).</summary>
+    Size,
+    /// <summary>What's either given or comes from what a menu knows (<see cref="MenuValue{T}"/>), typed on one line.</summary>
+    Bound,
 }
 
 /// <summary>
@@ -62,6 +66,14 @@ public sealed class FieldType
         {
             // The one ID that names no other record is the record's own.
             Kind = property is not null && Targets is null ? FieldKind.Id : FieldKind.Link;
+        }
+        else if (type == typeof(MenuSize))
+        {
+            Kind = FieldKind.Size;
+        }
+        else if (MenuValueConverter.TypeIn(type) is { } given)
+        {
+            (Kind, Element) = (FieldKind.Bound, new FieldType(given, property));
         }
         else if (RecordSchema.DictionaryTypes(type) is { } map)
         {
@@ -195,7 +207,7 @@ public sealed class FieldType
     /// <summary>How a keyed list tells its elements apart; null for a plain list, whose elements go by their place.</summary>
     public RecordSchema.KeyedList? Keyed { get; }
 
-    /// <summary>A list's elements' type, or a map's values'.</summary>
+    /// <summary>A list's elements' type, or a map's values', or what a bound property is where it's given.</summary>
     public FieldType? Element { get; }
 
     /// <summary>A map's keys' type.</summary>

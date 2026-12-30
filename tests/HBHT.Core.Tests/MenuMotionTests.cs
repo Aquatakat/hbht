@@ -103,24 +103,22 @@ public class MenuMotionTests
         }
     }
 
-    // The dialogue box's pulse as it was written: a step every FrameTicks ticks, 0 up to 23 and back, which a new page
-    // restarts but not the ticks counting toward the next step.
+    // The conversation's pulse as it was written: a step every FrameTicks ticks, 0 up to 23 and back, which a new page restarts but not the ticks counting toward the next step.
     [Fact]
-    public void TheDialogueBoxsPulseRestartsOnANewPageWithoutRestartingTheFrame()
+    public void APulseWorkedOutFromTheTickIsTheOneThatsStepped()
     {
         const int frames = 24;
-        var box = new DialogueBox(new TextLayout(TextLayoutTests.Font()), 52, 52, () => RecordId.Hex(RecordTypes.Entity, 0x0240));
-        var page = new ScriptPage(new ScriptLine(0, null, "a"), [new ScriptLine(1, null, "b"), new ScriptLine(2, null, "c")]);
-        box.Show(page);
-        int pulse = 0, sign = 1, ticks = 0;
-        for (var tick = 0; tick < 5 * frames * Cadence.FrameTicks; tick++)
+        var (from, to) = (new Rgba(200, 180, 100, 255), new Rgba(50, 45, 25, 63));
+        var stepped = new MenuPulse(Cadence.FrameTicks, frames);
+        int pulse = 0, sign = 1, ticks = 0, started = 0;
+        for (var tick = 1; tick <= 5 * frames * Cadence.FrameTicks; tick++)
         {
             if (tick % 37 == 36)
             {
-                box.Show(page);
-                (pulse, sign) = (0, 1);
+                stepped.Restart();
+                (pulse, sign, started) = (0, 1, tick - 1);
             }
-            box.Step();
+            stepped.Step();
             if (++ticks >= Cadence.FrameTicks)
             {
                 ticks = 0;
@@ -128,9 +126,10 @@ public class MenuMotionTests
                 if (pulse == 0 || pulse >= frames - 1)
                     sign = -sign;
             }
-            var (from, to) = (DialogueBox.ChoiceColor, DialogueBox.HighlightColor);
             byte Blend(byte f, byte t) => (byte)(f + (t - f) / frames * pulse);
-            Assert.Equal(new Rgba(Blend(from.R, to.R), Blend(from.G, to.G), Blend(from.B, to.B), Blend(from.A, to.A)), box.HighlightNow);
+            var expected = new Rgba(Blend(from.R, to.R), Blend(from.G, to.G), Blend(from.B, to.B), Blend(from.A, to.A));
+            Assert.Equal(expected, stepped.Now(from, to));
+            Assert.Equal(expected, MenuPulse.At(tick, started, Cadence.FrameTicks, frames, from, to));
         }
     }
 }

@@ -262,6 +262,22 @@ public partial class UiScreen : Control
             AcceptEvent();
     }
 
+    /// <summary>
+    /// Whether nothing is on it for now, so that it's neither drawn nor shown: for a screen of one menu's, which would otherwise be drawn at the window's size, empty, every frame.
+    /// </summary>
+    public bool IsResting
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            Visible = !value;
+            _viewport.RenderTargetUpdateMode = value ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
+        }
+    }
+
     /// <summary>A point in the window, as a mouse event gives it, in the screen's own pixels.</summary>
     public Vector2 ToCanvas(Vector2 windowPoint)
     {

@@ -47,5 +47,20 @@ public sealed class MenuPulse(int ticksPerStep = Cadence.MenuFrameTicks, int fra
     /// <summary>The colour now, from <paramref name="from"/> toward <paramref name="to"/>.</summary>
     public Rgba Now(Rgba from, Rgba to) => new(Blend(from.R, to.R), Blend(from.G, to.G), Blend(from.B, to.B), Blend(from.A, to.A));
 
-    private byte Blend(byte from, byte to) => (byte)(from + (to - from) / frames * _step);
+    private byte Blend(byte from, byte to) => Blend(from, to, frames, _step);
+
+    private static byte Blend(byte from, byte to, int frames, int step) => (byte)(from + (to - from) / frames * step);
+
+    /// <summary>
+    /// The colour at a tick of a pulse that started over at an earlier one, for one that's worked out rather than stepped: a step comes every so many ticks from tick 0, whenever
+    /// it started over, as <see cref="Restart"/> has it.
+    /// </summary>
+    public static Rgba At(int tick, int startedFrom, int ticksPerStep, int frames, Rgba from, Rgba to)
+    {
+        (ticksPerStep, frames) = (Math.Max(ticksPerStep, 1), Math.Max(frames, 2));
+        var top = frames - 1;
+        var steps = Math.Max(tick / ticksPerStep - startedFrom / ticksPerStep, 0) % (2 * top);
+        var step = steps <= top ? steps : 2 * top - steps;
+        return new(Blend(from.R, to.R, frames, step), Blend(from.G, to.G, frames, step), Blend(from.B, to.B, frames, step), Blend(from.A, to.A, frames, step));
+    }
 }

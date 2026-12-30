@@ -22,7 +22,7 @@ The original draws its UI on a 320 × 240 screen; the Expansion Pak's high-resol
 
 ### A native screen
 
-A `UiScreen` with `IsNative` is drawn at the pixels of what it's shown on, not at its lines and scaled up. Nothing in the game uses it yet: it's for a menu that says its resolution is its own ([roadmap](../roadmap.md#moddable-menus)).
+A `UiScreen` with `IsNative` is drawn at the pixels of what it's shown on, not at its lines and scaled up. None of the game's own is one: it's for a mod's menu whose `resolution` is `Native` ([menus](menus.md#the-records)), which has a screen of its own over the one it would have shared.
 
 - **The views don't know.** They have the same canvas, `Lines` tall, the same painter and the same mouse, all in the menus' pixels, so the layout is the same and text wraps at the same words. The `SubViewport` is as large as the screen's place in the window and stretches the canvas over it (`Size2DOverride`).
 - **Text from an outline** is drawn at the size it has there, smoothed, with each letter on a whole one of the output's pixels. A word begins where the layout put it, and its letters are spread evenly over the room it was given (`PlacedGlyph.Shift`), as the widths laid out by are whole menu pixels.
@@ -32,10 +32,10 @@ A `UiScreen` with `IsNative` is drawn at the pixels of what it's shown on, not a
 
 ## Boxes
 
-- **A box without a picture** is a `BoxStyle` (`HBHT.Core.Ui`): a fill, a feather by side, a radius by corner, and a border inside its edge. The feather fades from the fill outward, smoothly or by a ramp of up to 16 steps. One shader draws them all from those numbers (`BoxMaterial`), so a mod's box is never a mod's shader.
+- **A box without a picture** is a `BoxStyle` (`HBHT.Plugins`): a fill, a feather by side, a radius by corner, and a border inside its edge. The feather fades from the fill outward, smoothly or by a ramp of up to 16 steps. One shader draws them all from those numbers (`BoxMaterial`), so a mod's box is never a mod's shader.
 - **The original's popup** is `BoxStyle.Popup`, and `FeatheredPanel` is where one goes. The original draws it from nine images (`WidgetChoiceDia::SetImages`): `0x1C4`, a white texel of alpha 136, drawn black over the middle, `0x1C3` above, `0x1C2` below, `0x1C0` left and `0x1C1` right, and the corners `0x1BC`–`0x1BF`. The style has the edges' 16 alphas for its ramp, so the middle and the sides come out as the original's do (a side that isn't 16 wide rounds a step lower in a column). The corners are round by the distance from the box, where the original's are painted, up to 25 of 255 apart. Nothing draws the nine images.
-- **A box from a picture** is a `NineSlice`: an image, how far in from each side it's cut, and whether its edges and its middle are stretched or repeated. Its corners keep their size, and shrink alike in a box too small for them. No screen has one yet.
-- **Neither is a record.** They're plain types until the menus' own format holds them ([roadmap](../roadmap.md#moddable-menus)).
+- **A box from a picture** is a `NineSlice`: an image, how far in from each side it's cut, and whether its edges and its middle are stretched or repeated. Its corners keep their size, and shrink alike in a box too small for them. The conversation's portrait frame is one, whole.
+- **Both are in a menu's style**, a `menustyle` record ([menus](menus.md#styles)). The views the code still lays out make their own.
 
 ## Laying text out
 
@@ -96,7 +96,7 @@ What opened a window is the session's to say, not the menu's: the shop, the trai
 
 ## The conversation box
 
-`DialogueBox` (`HBHT.Core.Ui`) places what a conversation shows, as `DiaMenuSub::InitDefault` and `DialougeClass::Setup` do, and `ConversationBoxView` draws it in the main font. Backdrops and the help menu draw on a full-screen image instead ([below](#books-and-the-help-menu)). The box is laid out in the 320 × 240 frame, placed at the bottom centre of the UI screen. A on its page is `DialogueBox.Accept` ([scripts](scripts.md#how-it-walks)), which conversations, cut-scenes and the editor's script page all press through.
+The conversation box is a menu ([menus](menus.md#the-conversation-box)): `aidyn:menu/0` has its layout and colours, and `MenuView` draws it. `DialogueBox` (`HBHT.Core.Ui`) is what's true of it: the page, whether its line is up or its choices, and the cursor. Backdrops and the help menu draw on a full-screen image instead ([below](#books-and-the-help-menu)). A on its page is `DialogueBox.Accept` ([scripts](scripts.md#how-it-walks)), which conversations, cut-scenes and the editor's script page all press through. What follows is what 1.0 does (`DiaMenuSub::InitDefault`, `DialougeClass::Setup`), in the 320 × 240 frame, which the record has at the bottom centre of the UI screen.
 
 - **The original's band** is translucent black: image `0x1C4`, a single white texel of alpha 136, drawn black. It runs right across the screen from the box's top to 232 (180 plus the portrait border's height), so the overscan bars cut it at 16, 304 and 228. Above it a 10-pixel gradient fades upward, image `0x1C3` squeezed from 16 pixels.
 - **The port floats it**, the user's choice, since a wide screen has no bars to cut it off: the band runs from 16 to 304 and down to 228, feathered on every side as the original's popups are ([boxes](#boxes)).
@@ -106,7 +106,7 @@ What opened a window is the session's to say, not the menu's: the shop, the trai
 - **A line before its own speaker's choices shows alone.** When a menu's first choice has the line's speaker, the line shows first, and A brings up the choices alone under Alaron's portrait. The box shrinks to the choices but never below 180, its four lines (Brenna's recruiting shows it); the portrait and its border stay where the line put them, since `Setup` doesn't move them on that path.
 
 - **1.0's box doesn't fade.** `Dialogue.CreateWidgets` (`0x80046920`) builds the box with no open or close hooks and nothing sets its alpha, so it shows at full strength on the frame after `StartDialog` (`0x8004700C`) adds it and takes input from then; each node is laid out afresh at once (`Dialogue.Layout`, `0x80046B08`: the portrait swapped, the line set, the choices rebuilt), and `Dialogue.Destroy` (`0x800477E0`) removes it at once. The name `fadeFloatMirror` is in neither ROM.
-  - **The port fades it in and out, the user's choice,** as its other feathered boxes do, at the menus' widget fade (60 a tick, `WidgetFade`); hidden, it keeps its last page to fade out on. Trek hides it as the conversation ends or stops showing a page, and a cut-scene whenever it has no page, so it fades between a cut-scene's lines where 1.0 takes it down. A new page and a change of size show at once, as in 1.0, and presses reach it while it fades in, so pressing through a conversation loses none.
+  - **The port fades it in and out, the user's choice,** as its other feathered boxes do, at the menus' widget fade (60 a tick, the menu's `fadeIn` and `fadeOut`); hidden, it keeps its last page to fade out on. Trek hides it as the conversation ends or stops showing a page, and a cut-scene whenever it has no page, so it fades between a cut-scene's lines where 1.0 takes it down. A new page and a change of size show at once, as in 1.0, and presses reach it while it fades in, so pressing through a conversation loses none.
 - **The choices never scroll.** At most 8 (`WidgetScrollMenu`, 9 slots). Their bounds are their own height up from 228 (`Dialogue.ShowNode` measures them with one step), so the cursor is always inside them; there are no arrows. The base game's tallest menus are well short of the box's room; a mod's menu taller than that would run off the top of the screen in 1.0, its cursor still reaching the rows there. The port leaves it so, the user's choice: the editor's script page draws the box, so a mod's menu too tall for it shows there at once.
 
 ## Books and the help menu

@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using HBHT.Plugins.Editing;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Forms;
 
@@ -17,6 +18,8 @@ public static partial class FieldText
     {
         null => "",
         JsonValue v when v.TryGetValue(out string? text) => text,
+        JsonObject o when type.Kind == FieldKind.Bound && o[MenuValueConverter.Bind] is { } bind =>
+            $"{{{bind}}}" + (o[MenuValueConverter.Otherwise] is { } otherwise ? $" or {Of(otherwise, type.Element!)}" : ""),
         JsonArray a when type.Kind is FieldKind.Vector or FieldKind.Colour or FieldKind.Numbers => string.Join(", ", a.Select(n => n?.ToJsonString() ?? "none")),
         _ => value.ToJsonString(PluginJson.Options),
     };
@@ -59,12 +62,43 @@ public static partial class FieldText
                     ?? throw new ModEditException($"It's one of {string.Join(", ", type.Members)}."));
             case FieldKind.Flags:
                 return Flags(text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), type);
+            case FieldKind.Size:
+                return MenuSize.Parse(text.ToLowerInvariant().Replace(" ", "", StringComparison.Ordinal)) is { } size ? JsonSerializer.SerializeToNode(size, PluginJson.Options)
+                    : throw new ModEditException(MenuSize.Shape);
+            case FieldKind.Bound:
+                return Bound(text, type.Element!);
             case FieldKind.Switch:
                 return bool.TryParse(text, out var on) ? JsonValue.Create(on) : throw new ModEditException("It's either true or false.");
             default:
                 throw new ModEditException("It can't be typed as text.");
         }
     }
+
+    /// <summary>What's given, or in braces the name of what it comes from, with what it is while there's none after "or": <c>{speaker.portrait} or aidyn:image/0x0125</c>. Or the JSON of either.</summary>
+    private static JsonNode? Bound(string text, FieldType given)
+    {
+        if (!text.StartsWith('{'))
+            return Read(text, given);
+        if (BoundText().Match(text) is { Success: true } typed)
+        {
+            var bound = new JsonObject { [MenuValueConverter.Bind] = typed.Groups[1].Value };
+            if (typed.Groups[2].Success)
+                bound[MenuValueConverter.Otherwise] = Read(typed.Groups[2].Value, given);
+            return bound;
+        }
+        try
+        {
+            if (JsonNode.Parse(text, documentOptions: PluginJson.ModDocumentOptions) is JsonObject json)
+                return json;
+        }
+        catch (JsonException)
+        {
+        }
+        throw new ModEditException("In braces goes the name of what it comes from, such as {speaker.portrait}, and after \"or\" what it is while there's none.");
+    }
+
+    [GeneratedRegex(@"^\{\s*([A-Za-z][\w.]*)\s*\}(?:\s+or\s+(\S.*))?$")]
+    private static partial Regex BoundText();
 
     /// <summary>A link to a record, refused where the field names records of other types.</summary>
     public static JsonNode Link(RecordId id, FieldType type) => type.Targets is not { } targets || targets.Contains(id.Type) ? JsonValue.Create(id.ToString())

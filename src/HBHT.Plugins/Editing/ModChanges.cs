@@ -92,7 +92,7 @@ public static class ModChanges
             var (was, value, path) = (beneath[name], now[name], prefix + name);
             if (RecordJson.SameField(type, name, was, value))
                 continue;
-            var property = RecordSchema.Find(type, name);
+            var property = RecordSchema.Held(type, name);
             if (property?.Keyed is { } keyed && was is null or JsonArray && value is null or JsonArray)
             {
                 // A list with nothing in it is the same as none, so one that isn't there is written only to put something back in it.

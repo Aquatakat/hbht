@@ -90,7 +90,7 @@ public class DialogueAcceptTests
         var scripts = new[] { script, RumourScript }.ToDictionary(s => s.Id);
         var runner = new ScriptRunner(script, flags, new World(), new Host(), new Lcg(), id => scripts.GetValueOrDefault(id));
         runner.Start();
-        var box = new DialogueBox(new TextLayout(TextLayoutTests.Font()), 52, 52, () => Player);
+        var box = new DialogueBox(() => Player);
         box.Show(runner.Page!);
         return (runner, box);
     }
@@ -135,7 +135,7 @@ public class DialogueAcceptTests
         // The script hasn't moved, and the choices are up.
         Assert.Equal("Well?", Text(runner));
         Assert.False(box.ShowsLineBeforeChoices);
-        Assert.Equal(2, box.Layout!.Choices.Count);
+        Assert.Equal(2, box.Choices.Count);
 
         Assert.Equal(DialogueAccept.Chose, box.Accept(runner));
         Assert.Equal("Then go.", Text(runner));

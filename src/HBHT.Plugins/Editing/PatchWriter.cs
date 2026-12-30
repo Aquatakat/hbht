@@ -81,7 +81,7 @@ internal sealed class PatchWriter
     private void Field(JsonObject? before, JsonObject current, JsonObject want, Type? type, string field, string prefix, IReadOnlyList<JsonObject> sites, bool own, bool literal)
     {
         var (was, now, to) = (before?[field], current[field], want[field]);
-        var property = RecordSchema.Find(type, field);
+        var property = RecordSchema.Held(type, field);
         var path = prefix + field;
         var holders = sites.Where(s => s.ContainsKey(field)).ToList();
         if (RecordJson.SameField(type, field, was, to))
@@ -262,7 +262,7 @@ internal sealed class PatchWriter
         foreach (var name in Names(to, was).Except(skip))
         {
             if (!RecordJson.SameField(type, name, was[name], to[name]))
-                changes[name] = Change(was[name], to[name], RecordSchema.Find(type, name), prefix + name, literal: false);
+                changes[name] = Change(was[name], to[name], RecordSchema.Held(type, name), prefix + name, literal: false);
         }
         return changes;
     }

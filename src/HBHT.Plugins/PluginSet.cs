@@ -432,7 +432,7 @@ public sealed partial class PluginSet
                 var field = end < 0 ? rest[1..].ToString() : rest[1..(end + 1)].ToString();
                 rest = end < 0 ? [] : rest[(end + 1)..];
                 path = path.Length == 0 ? field : path + "." + field;
-                property = RecordSchema.Find(current, field);
+                property = RecordSchema.Held(current, field);
                 node = (node as JsonObject)?[field];
                 current = property is null ? null : node is JsonObject o ? RecordSchema.Concrete(property.Type, o) : property.Type;
             }
@@ -946,7 +946,7 @@ public sealed partial class PluginSet
 
 /// <summary>
 /// How a patch merges into a record (ADR 0005): JSON Merge Patch (RFC 7386), where a scalar or a list replaces the old
-/// value, an object merges field by field and <c>null</c> removes a field, except that an object whose discriminator the patch changes
+/// value, an object merges field by field, a map's values among them, and <c>null</c> removes a field, except that an object whose discriminator the patch changes
 /// (<c>type</c>, <c>op</c>) is replaced by the patch's, as its old kind's fields mean nothing to the new; a plain list given an object
 /// of operations rather than a list is edited by them (<see cref="ListOps"/>); and a keyed list
 /// (<see cref="KeyedListAttribute"/>) merges element by element. Each element of the patch's list names its element by
@@ -1016,7 +1016,7 @@ public static class MergePatch
 
         private void ApplyField(JsonObject target, string field, JsonNode? value, Type? type, string path)
         {
-            var property = RecordSchema.Find(type, field);
+            var property = RecordSchema.Held(type, field);
             if (property?.Keyed is { } keyed && value is JsonObject)
                 throw new InvalidDataException($"{path} is a list keyed by {keyed.Describe}: a patch names its elements in a list, and list operations are for plain lists.");
             if (property is not null && value is JsonObject map && RecordSchema.DictionaryTypes(Nullable.GetUnderlyingType(property.Type) ?? property.Type) is not null

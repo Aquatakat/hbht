@@ -1,0 +1,298 @@
+using System.Numerics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
+using HBHT.Plugins.Records;
+
+namespace HBHT.Plugins.Tests;
+
+/// <summary>Menus and their styles as records (docs/systems/menus.md): two mods in one menu, what's refused and in what words, and the form.</summary>
+public sealed class MenuRecordTests : IDisposable
+{
+    private const string Records = """
+        [{ "id": "aidyn:font/0", "sheet": { "image": "aidyn:image/0x001C", "rows": 1, "columns": 1, "cellWidth": 4, "cellHeight": 4, "widths": [4], "glyphs": { "a": 0 } } },
+         { "id": "aidyn:menustyle/0", "color": [200, 200, 200, 255] }, { "id": "aidyn:menustyle/1", "box": { "fill": [0, 0, 0, 136] } },
+         { "id": "aidyn:menu/0", "kind": "Conversation", "resolution": "Lines", "elements": {
+            "box": { "at": [0.5, 1], "width": 288, "stack": "Column", "style": "aidyn:menustyle/1" },
+            "line": { "parent": "box", "text": "{line}", "wrap": true, "width": "fill", "style": "aidyn:menustyle/0" },
+            "choices": { "parent": "box", "order": 1, "stack": "Column", "width": "fill", "rows": { "bind": "choices", "as": "choice" } },
+            "choice": { "parent": "choices", "text": "{choice.text}", "style": "aidyn:menustyle/0" } } },
+         { "id": "aidyn:game/0", "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0", "menus": { "Conversation": "aidyn:menu/0" },
+           "memory": { "slots": 19, "lines": 10, "checks": 10, "opened": 10, "beaten": 3, "putOut": 16 } },
+         { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line" }] }]
+        """;
+
+    private readonly TempPlugins _temp = new();
+
+    public void Dispose() => _temp.Dispose();
+
+    private string? _base;
+
+    private string Base()
+    {
+        if (_base is not null)
+            return _base;
+        _base = _temp.Add(BasePlugin.Folder, null, ("a.json", Records));
+        _temp.AddRaw(BasePlugin.Folder, """{ "id": "aidyn", "name": "Base", "version": "1.0.0" }""");
+        foreach (var (id, size) in new[] { ("0x001C", 4), ("0x0001", 30) })
+        {
+            var path = Path.Combine(_base, "assets", "aidyn", "image", id + ".png");
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, TestArt.Png(size, size, 0xFFFFFFFF));
+        }
+        return _base;
+    }
+
+    private static readonly RecordId Conversation = RecordId.Decimal(RecordTypes.Menu, 0);
+
+    private PluginSet With(params string[] mods) => PluginSet.Load([Base(), .. mods.Select((m, i) => _temp.Mod($"mod{(char)('a' + i)}", m))]);
+
+    private static string Patch(string elements) => $$"""{ "patch": "aidyn:menu/0", "elements": {{elements}} }""";
+
+    // ---- Merging -------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void TwoModsThatChangeOneElementsFieldsBothHoldAndDontConflict()
+    {
+        var set = With(Patch("""{ "box": { "y": -20 } }"""), Patch("""{ "box": { "width": 300 }, "name": { "parent": "box", "text": "{speaker.name}", "style": "aidyn:menustyle/0" } }"""));
+        Assert.Empty(set.Conflicts);
+        Assert.Empty(set.ValidateHeld().Problems);
+        var menu = set.Get<MenuRecord>(Conversation);
+        Assert.Equal((-20, MenuSize.Pixels(300), MenuStack.Column), (menu.Elements["box"].Y, menu.Elements["box"].Width!.Value, menu.Elements["box"].Stack!.Value));
+        Assert.Equal(5, menu.Elements.Count);
+        Assert.Equal(["aidyn", "modb"], set.Setters(Conversation, "elements.box.width"));
+    }
+
+    [Fact]
+    public void TwoModsThatChangeOneFieldConflictByItsPath()
+    {
+        var conflict = Assert.Single(With(Patch("""{ "box": { "y": -20, "x": 1 } }"""), Patch("""{ "box": { "y": -30, "width": 300 } }""")).Conflicts);
+        Assert.Equal((Conversation, "elements.box.y"), (conflict.Record, conflict.Path));
+        Assert.Equal(["moda", "modb"], conflict.Plugins);
+    }
+
+    [Fact]
+    public void AnElementIsTakenOutByNull()
+    {
+        var set = With(Patch("""{ "choice": null, "choices": null }"""));
+        Assert.Empty(set.ValidateHeld().Problems);
+        Assert.Equal(["box", "line"], set.Get<MenuRecord>(Conversation).Elements.Keys.Order());
+    }
+
+    [Fact]
+    public void TheWritersPatchIsTheChangeAlone()
+    {
+        Base();
+        var session = ModSession.New(_temp.Root, new PluginManifest("mm", "My Mod", "1.0.0", ["aidyn"]));
+        session.Edit("Move it", mod => mod.Change(Conversation, json => json["elements"]!["box"]!["y"] = -30));
+        var change = Assert.Single(Assert.Single(session.Changes).Fields);
+        Assert.Equal(("elements.box.y", "-30"), (change.Path, change.Now!.ToJsonString()));
+        session.Edit("Put it back", mod => mod.Change(Conversation, json => json["elements"]!["box"]!.AsObject().Remove("y")));
+        Assert.Empty(session.Changes);
+    }
+
+    // ---- What's refused ------------------------------------------------------------------------------------------------------
+
+    public static TheoryData<string, string, string> Broken => new()
+    {
+        { """{ "line": { "parent": "bxo" } }""", "line.parent", "line is in \"bxo\", and the menu has no element called that." },
+        { """{ "box": { "parent": "box" } }""", "box.parent", "box can't be in itself." },
+        { """{ "my box": {} }""", "my box", "\"my box\" can't be an element's name: it's letters, digits and _, starting with a letter." },
+        { """{ "line": { "at": [0, 1] } }""", "line.at", "box is a stack, which places what's in it one after another, so line has no at of its own: box's align places them all, and x and y move this one." },
+        { """{ "box": { "at": [160, 1] } }""", "box.at", "box's at is a share of the way across and down, each from 0 to 1, such as [0.5, 1] for the middle of the bottom. x and y are the pixels." },
+        { """{ "box": { "x": 5000 } }""", "box.x", "box's x is at most 4096 pixels either way." },
+        { """{ "box": { "padding": { "left": -1 } } }""", "box.padding.left", "box's padding.left can't be below 0. A margin can." },
+        { """{ "box": { "width": "150%" } }""", "box.width", "box's width is a share of its parent, from \"0%\" to \"100%\"." },
+        { """{ "box": { "minWidth": 50, "maxWidth": 40 } }""", "box.maxWidth", "box's maxWidth, 40, is less than its minWidth, 50." },
+        { """{ "line": { "height": "50%" } }""", "line.height", "line's height is \"50%\" of box, and box is as tall as what's in it, so neither can be worked out. Give box a height, or line a number or \"content\"." },
+        { """{ "choice": { "height": "fill" } }""", "choice.height", "choice's height is \"fill\" of a row of choices's, and a row is as tall as what's in it. Give choice a number, or \"content\"." },
+        { """{ "line": { "gap": 4 } }""", "line.gap", "line isn't a stack, so it has no gap: give it a stack, Row or Column." },
+        { """{ "line": { "align": [0, 1] } }""", "line.align", "line isn't a stack, so it lines nothing up: give it a stack, Row or Column, or what's in it an at." },
+        { """{ "choices": { "stack": null } }""", "choices.stack", "choices draws a list's rows, so it needs a stack to put them in: Column for one under another, or Row." },
+        { """{ "choices": { "rows": { "bind": "choice" } } }""", "choices.rows.bind", "The conversation box has no list called \"choice\". Did you mean choices?" },
+        { """{ "choices": { "rows": { "as": "speaker" } } }""", "choices.rows.as", "\"speaker\" already means something in the conversation box, so a row can't be called that." },
+        { """{ "more": { "parent": "choice", "stack": "Row", "rows": { "bind": "choices", "as": "c" } } }""", "more.rows", "more is in a row of choices's, and a list can't be in another's row." },
+        { """{ "line": { "visible": { "bind": "speeking" } } }""", "line.visible.bind", "line goes by \"speeking\", and the conversation box knows nothing called that. There's line, speaking, speaker.name, speaker.portrait, choices." },
+        { """{ "line": { "visible": { "bind": "choice.text" } } }""", "line.visible.bind", "line goes by choice.text, which is a row's: only what's in the element that draws choices has it." },
+        { """{ "line": { "opacity": 2 } }""", "line.opacity", "line's opacity is from 0, for nothing of it, to 1." },
+        { """{ "box": { "image": { "bind": "line" } } }""", "box.image.bind", "line isn't a picture, so box's image can't be it. There's speaker.portrait." },
+        { """{ "line": { "text": "{lin}" } }""", "line.text", "line goes by \"lin\", and the conversation box knows nothing called that. There's line, speaker.name." },
+        { """{ "line": { "text": "{speaker.portrait}" } }""", "line.text", "{speaker.portrait} is a picture, which goes in image, not text." },
+        { """{ "line": { "text": "{line" } }""", "line.text", "A { has no } after it. Braces go round the name of something the menu knows, such as {line}." },
+        { """{ "line": { "style": null } }""", "line.style", "line has text, so it needs a style with a color to draw it in." },
+        { """{ "line": { "style": "aidyn:menustyle/1" } }""", "line.style", "line has text, and aidyn:menustyle/1 has no color to draw it in." },
+        { """{ "line": { "ellipsis": true } }""", "line.ellipsis", "line's text goes on under itself (wrap) or is cut short (ellipsis), not both." },
+    };
+
+    [Theory]
+    [MemberData(nameof(Broken))]
+    public void AProblemNamesTheElementAndSaysWhatToWrite(string elements, string path, string message)
+    {
+        // What goes by a row's name is wrong too once that is.
+        var problem = With(Patch(elements)).ValidateHeld().Problems.Where(p => !p.Path.StartsWith("elements.choice.text")).DefaultIfEmpty().Single()!;
+        Assert.Equal((Conversation, $"elements.{path}", "moda"), (problem.Record, problem.Path, problem.Plugin));
+        Assert.Equal(message, problem.Message);
+    }
+
+    [Theory]
+    [InlineData("""{ "line": { "style": "aidyn:menustyle/9" } }""", "elements.line.style")]
+    [InlineData("""{ "box": { "style": "aidyn:font/0" } }""", "elements.box.style")]
+    [InlineData("""{ "box": { "image": "aidyn:image/0x0999" } }""", "elements.box.image")]
+    [InlineData("""{ "box": { "image": { "bind": "speaker.portrait", "otherwise": "aidyn:image/0x0999" } } }""", "elements.box.image.otherwise")]
+    public void ARecordThatIsntThereIsRefusedAsAnywhere(string elements, string path) => 
+        Assert.Equal(path, Assert.Single(With(Patch(elements)).Validate().Problems, p => p.Plugin == "moda").Path);
+
+    [Theory]
+    [InlineData("""{ "box": { "width": "wide" } }""", "50%")]
+    [InlineData("""{ "box": { "width": 2.5 } }""", "whole number of pixels")]
+    [InlineData("""{ "box": { "image": { "otherwise": "aidyn:image/0x0001" } } }""", "bind")]
+    [InlineData("""{ "box": { "wdith": 3 } }""", "wdith")]
+    public void WhatCantBeReadSaysSo(string elements, string says)
+    {
+        var problems = PluginSet.LoadWithProblems([Base(), _temp.Mod("moda", Patch(elements))]).Validate().Problems;
+        Assert.Contains(problems, p => p.Record == Conversation && p.Message.Contains(says, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ARingAndWhatsTooMuchAreRefused()
+    {
+        Assert.Contains("b is in a, which is in b in its turn, so neither is anywhere.", Messages(Patch("""{ "a": { "parent": "b" }, "b": { "parent": "a" } }""")));
+        var many = string.Join(", ", Enumerable.Range(0, 260).Select(i => $"\"e{i}\": {{}}"));
+        Assert.Equal(["A menu has at most 256 elements, and this has 264."], Messages(Patch($"{{ {many} }}")));
+        var deep = string.Join(", ", Enumerable.Range(0, 26).Select(i => $"\"e{i}\": {{{(i == 0 ? "" : $" \"parent\": \"e{i - 1}\" ")}}}"));
+        Assert.Equal(["e24 is 25 elements deep, and 24 is the most.", "e25 is 26 elements deep, and 24 is the most."], Messages(Patch($"{{ {deep} }}")));
+        Assert.Equal(["A fade takes from 0 to 3600 ticks, and there are 60 in a second."], Messages("""{ "patch": "aidyn:menu/0", "fadeIn": -1 }"""));
+    }
+
+    private IEnumerable<string> Messages(string mod) => With(mod).ValidateHeld().Problems.Select(p => p.Message);
+
+    [Theory]
+    [InlineData("""{ "slices": { "image": "aidyn:image/0x0001" }, "box": { "fill": [0, 0, 0, 0] } }""", "slices", "not both")]
+    [InlineData("""{ "slices": { "image": "aidyn:image/0x0001", "cuts": { "left": 20, "right": 11 } } }""", "slices.cuts", "30 × 30")]
+    [InlineData("""{ "box": { "fill": [0, 0, 0, 0], "border": 1 } }""", "box.borderColor", "needs a colour")]
+    [InlineData("""{ "box": { "fill": [0, 0, 0, 0], "feather": { "left": -1 } } }""", "box.feather", "from 0")]
+    [InlineData("""{ "box": { "fill": [0, 0, 0, 0], "ramp": [0, 2] } }""", "box.ramp[1]", "from 0 to 1")]
+    [InlineData("""{ "chosen": { "pulse": { "to": [0, 0, 0, 0], "steps": 1, "stepTicks": 1 } } }""", "chosen.pulse.steps", "from 2")]
+    [InlineData("""{ "chosen": { "pulse": { "to": [0, 0, 0, 0], "steps": 2, "stepTicks": 0 } } }""", "chosen.pulse.stepTicks", "from 1 tick")]
+    public void AStylesNumbersAreChecked(string style, string path, string says)
+    {
+        var problem = Assert.Single(With($$"""{ "id": "moda:menustyle/x", {{style.TrimStart('{')}}""").ValidateHeld().Problems);
+        Assert.Equal(path, problem.Path);
+        Assert.Contains(says, problem.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheGameNeedsAMenuForEveryKind()
+    {
+        Assert.Equal(["The game needs a menu for the conversation box: menus.Conversation names it."], Messages("""{ "patch": "aidyn:game/0", "menus": null }"""));
+        var replaced = With("""[{ "id": "moda:menu/talk", "kind": "Conversation", "resolution": "Native", "elements": { "a": { "text": "{line}", "style": "aidyn:menustyle/0" } } }, { "patch": "aidyn:game/0", "menus": { "Conversation": "moda:menu/talk" } }]""");
+        Assert.Empty(replaced.ValidateHeld().Problems);
+    }
+
+    // ---- The schema ----------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void TheSchemaSpellsOutASizeAndWhatCanBeBound()
+    {
+        var element = RecordSchema.JsonSchema(typeof(MenuRecord))["properties"]!["elements"]!["additionalProperties"]!["properties"]!;
+        Assert.Equal("^(content|fill|\\d+(\\.\\d+)?%)$", (string)element["width"]!["pattern"]!);
+        var image = element["image"]!["anyOf"]!.AsArray();
+        Assert.Equal(["image"], image[0]!["x-refersTo"]!.AsArray().Select(t => (string)t!));
+        Assert.Contains("speaker.portrait", (string)image[1]!["properties"]!["bind"]!["description"]!, StringComparison.Ordinal);
+        var patch = RecordSchema.JsonSchema(typeof(MenuRecord), patch: true)["properties"]!["elements"]!["additionalProperties"]!;
+        Assert.Contains("null", patch["type"]!.AsArray().Select(t => (string)t!));
+        Assert.Null(patch["properties"]!["rows"]!["required"]);
+    }
+
+    // ---- The form ------------------------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("elements.box.width", "50%", "\"50%\"")]
+    [InlineData("elements.box.width", "120", "120")]
+    [InlineData("elements.box.width", "Fill", "\"fill\"")]
+    [InlineData("elements.box.stack", "Row", "\"Row\"")]
+    [InlineData("elements.box.at", "0.5, 0", "[0.5,0]")]
+    [InlineData("elements.box.image", "aidyn:image/0x0001", "\"aidyn:image/0x0001\"")]
+    [InlineData("elements.box.image", "{speaker.portrait}", "{\"bind\":\"speaker.portrait\"}")]
+    [InlineData("elements.box.image", "{speaker.portrait} or aidyn:image/0x0001", "{\"bind\":\"speaker.portrait\",\"otherwise\":\"aidyn:image/0x0001\"}")]
+    [InlineData("elements.choices.rows.bind", "choices", "\"choices\"")]
+    public void AFieldIsTypedOnOneLine(string path, string typed, string written)
+    {
+        var form = Form();
+        var field = FieldPath.Find(path, form.Json!, typeof(MenuRecord));
+        form.Write(field, typed);
+        var value = field.In(form.Json);
+        Assert.Equal(written, value!.ToJsonString());
+        // What it's shown as can be typed.
+        var type = FormEdits.TypeOf(form.Json, form.Type, field)!;
+        Assert.Equal(value.ToJsonString(), FieldText.Read(FieldText.Of(value, type), type)!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("elements.box.width", "wide")]
+    [InlineData("elements.box.image", "{speaker.portrait")]
+    [InlineData("elements.box.image", "aidyn:font/0")]
+    public void WhatIsntOneIsRefusedAsItsTyped(string path, string typed)
+    {
+        var form = Form();
+        Assert.Throws<ModEditException>(() => form.Write(FieldPath.Find(path, form.Json!, typeof(MenuRecord)), typed));
+    }
+
+    [Fact]
+    public void AnElementIsAddedByItsName()
+    {
+        var form = Form();
+        var name = form.AddEntry(FieldPath.Find("elements", form.Json!, typeof(MenuRecord)), "name");
+        form.Write(name.Field("parent"), "box");
+        Assert.Equal("box", _session!.Plugins.Get<MenuRecord>(Conversation).Elements["name"].Parent);
+        Assert.Equal(["elements.name"], Assert.Single(_session.Changes).Fields.Select(f => f.Path));
+    }
+
+    private ModSession? _session;
+
+    private RecordForm Form()
+    {
+        Base();
+        return new(_session = ModSession.New(_temp.Root, new PluginManifest("mm", "My Mod", "1.0.0", ["aidyn"])), Conversation);
+    }
+
+    /// <summary>docs/systems/menus.md's tables name every value a menu can show, and every field an element has.</summary>
+    [Fact]
+    public void TheDocsTablesHaveEveryValueAndField()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "HBHT.slnx")))
+            root = Path.GetDirectoryName(root)!;
+        var doc = File.ReadAllText(Path.Combine(root, "docs", "systems", "menus.md"));
+        foreach (var model in MenuModels.All)
+        {
+            var from = doc.IndexOf($"### `{model.Kind}`", StringComparison.Ordinal);
+            var section = doc[from..doc.IndexOf("\n## ", from, StringComparison.Ordinal)];
+            Assert.All(model.Values, v => Assert.Contains($"| `{v.Name}` | {(v.Kind == MenuValueKind.Image ? "picture" : v.Kind.ToString().ToLowerInvariant())} |", section, StringComparison.Ordinal));
+            Assert.All(model.Lists, l => Assert.All(l.Values, v => Assert.Contains($"| `{l.Name}`: `{v.Name}` |", section, StringComparison.Ordinal)));
+        }
+        Assert.All(RecordSchema.Properties(typeof(MenuElement)).Keys, f => Assert.Contains($"`{f}`", doc, StringComparison.Ordinal));
+    }
+
+    // ---- Values --------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void AMenuReadsBackAsItsWritten()
+    {
+        var set = With();
+        var menu = set.Get<MenuRecord>(Conversation);
+        Assert.Equal(new Vector2(0.5f, 1), menu.Elements["box"].At);
+        Assert.True(JsonNode.DeepEquals(set.GetJson(Conversation), JsonSerializer.SerializeToNode(menu, PluginJson.Options)));
+    }
+
+    [Fact]
+    public void RenamingAStyleRenamesItInItsMenus()
+    {
+        Base();
+        var session = ModSession.New(_temp.Root, new PluginManifest("mm", "My Mod", "1.0.0", ["aidyn"]));
+        session.Create(RecordId.Parse("mm:menustyle/a"), RecordId.Decimal(RecordTypes.MenuStyle, 0));
+        session.Edit("Use it", mod => mod.Change(Conversation, json => json["elements"]!["line"]!["style"] = "mm:menustyle/a"));
+        Assert.Contains(session.Catalog.ReferencesTo(RecordId.Parse("mm:menustyle/a")), r => r.From == Conversation);
+    }
+}

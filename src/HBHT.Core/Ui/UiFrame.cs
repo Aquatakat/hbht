@@ -8,6 +8,9 @@ public static class UiFrame
 {
     public const int Width = 320, Height = 240;
 
+    /// <summary>How much of the frame's edges the original covers with black bars: 16 pixels either side and 12 at the bottom (1.0 and 1.1, <c>Graphics::EndList</c>).</summary>
+    public const int OverscanSide = 16, OverscanBottom = 12;
+
     /// <summary>Where the frame's top-left sits when it's centred on a screen of this size.</summary>
     public static (int X, int Y) Origin(int screenWidth, int screenHeight) => ((screenWidth - Width) / 2, (screenHeight - Height) / 2);
 }

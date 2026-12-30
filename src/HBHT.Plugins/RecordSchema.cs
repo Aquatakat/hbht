@@ -160,6 +160,14 @@ public static class RecordSchema
     /// <summary>The property of <paramref name="type"/> that JSON field <paramref name="name"/> is, or null for no type or no such property.</summary>
     public static Property? Find(Type? type, string name) => type is null ? null : Properties(type).GetValueOrDefault(name);
 
+    /// <summary>
+    /// What a field of an object of <paramref name="type"/> is: its property (<see cref="Find"/>), or in a map, its value under any key, so that an object there merges by its
+    /// own fields. Null for no type, a field the type lacks, or a value that's a list, which a patch replaces whole.
+    /// </summary>
+    public static Property? Held(Type? type, string name) => type is null ? null
+        : Find(type, name) ?? (DictionaryTypes(Nullable.GetUnderlyingType(type) ?? type) is { } map && ElementType(map.Value) is null
+            ? new Property(name, map.Value, null) : null);
+
     /// <summary>Whether a list or map anywhere in a record's JSON holds a null that its type doesn't allow (<see cref="Property.AllowsNullElements"/>).</summary>
     public static bool HoldsNull(JsonObject json, Type type)
     {
@@ -222,6 +230,8 @@ public static class RecordSchema
         type = Nullable.GetUnderlyingType(type) ?? type;
         if (type == typeof(RecordId))
             return true;
+        if (Records.MenuValueConverter.TypeIn(type) is { } bound)
+            return HoldsIds(bound);
         if (DictionaryTypes(type) is { } kv)
             return HoldsIds(kv.Key) || HoldsIds(kv.Value);
         return ElementType(type) is { } element && HoldsIds(element);
@@ -301,6 +311,12 @@ public static class RecordSchema
         {
             if (value is JsonValue v && v.TryGetValue(out string? text))
                 yield return (path, text);
+        }
+        else if (Records.MenuValueConverter.TypeIn(type) is { } bound)
+        {
+            var (given, at) = value is JsonObject from ? (from[Records.MenuValueConverter.Otherwise], $"{path}.{Records.MenuValueConverter.Otherwise}") : (value, path);
+            foreach (var r in given is null ? [] : Ids(given, bound, at))
+                yield return r;
         }
         else if (DictionaryTypes(type) is { } map)
         {
@@ -490,10 +506,10 @@ public static class RecordSchema
         type = Nullable.GetUnderlyingType(type) ?? type;
         if (type == typeof(RecordId))
             return IdSchema(nullable);
-        if (type == typeof(System.Numerics.Vector3) || type == typeof(System.Numerics.Vector2))
-            return Tuple(type == typeof(System.Numerics.Vector3) ? 3 : 2, new JsonObject { ["type"] = "number" }, nullable);
-        if (type == typeof(Records.Rgba))
-            return Tuple(4, new JsonObject { ["type"] = "integer", ["minimum"] = 0, ["maximum"] = 255 }, nullable);
+        if (ShapeOf(context.TypeInfo.Type) is { } shape)
+            return shape;
+        if (Records.MenuValueConverter.TypeIn(type) is not null)
+            return BoundSchema(IdSchema(nullable), IdSchema(nullable: true));
         if (node is JsonObject array && array["items"] is JsonObject elements && context.PropertyInfo?.AttributeProvider is PropertyInfo member)
         {
             // A list of a nullable reference type, such as the sounds record's kinds, holds nulls; the exporter doesn't read that annotation.
@@ -533,6 +549,17 @@ public static class RecordSchema
         return node;
     }
 
+    /// <summary>The schema of a value a converter of ours writes, which the exporter knows nothing of, or null for any other type.</summary>
+    private static JsonObject? ShapeOf(Type type)
+    {
+        var nullable = Nullable.GetUnderlyingType(type) is { } underlying;
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        return type == typeof(System.Numerics.Vector3) ? Tuple(3, new JsonObject { ["type"] = "number" }, nullable)
+            : type == typeof(System.Numerics.Vector2) ? Tuple(2, new JsonObject { ["type"] = "number" }, nullable)
+            : type == typeof(Records.Rgba) ? Tuple(4, new JsonObject { ["type"] = "integer", ["minimum"] = 0, ["maximum"] = 255 }, nullable)
+            : type == typeof(Records.MenuSize) ? SizeSchema(nullable) : null;
+    }
+
     /// <summary>
     /// Adds what the exporter doesn't say to an object's schema, by its type's properties: each one's description, the types an ID
     /// field refers to, and a flags enum's members; and into its properties' objects, lists' elements, maps' values and kinds.
@@ -563,6 +590,12 @@ public static class RecordSchema
             if (Find(type, name) is not { } property)
                 continue;
             var schema = value as JsonObject ?? [];
+            // The exporter writes a nullable struct's schema with a default as the default alone.
+            if (!schema.ContainsKey("type") && ShapeOf(property.Type) is { } shape)
+            {
+                foreach (var (keyword, says) in shape)
+                    schema[keyword] = says?.DeepClone();
+            }
             if (property.Targets is { } targets)
                 schema = Refers(schema, property.Type, targets);
             if ((Nullable.GetUnderlyingType(property.Type) ?? property.Type) is { IsEnum: true } e && e.IsDefined(typeof(FlagsAttribute), false))
@@ -576,6 +609,8 @@ public static class RecordSchema
                 schema = KeySchema(schema);
             if (property.Member is { } m && RecordDocs.Of(m) is { } description)
                 schema.Insert(0, "description", description);
+            if (name == "bind" && schema.ContainsKey("description"))
+                schema["description"] = $"{schema["description"]} {BoundNames(m => type == typeof(Records.MenuRows) ? m.Lists.Select(l => l.Name) : m.Values.Select(v => v.Name).Concat(m.Lists.Select(l => l.Name)))}";
             properties[name] = schema;
             Decorate(schema, property.Type);
         }
@@ -595,6 +630,8 @@ public static class RecordSchema
                 id["default"] = defaultValue?.DeepClone();
             return id;
         }
+        if (Records.MenuValueConverter.TypeIn(type) is not null)
+            return BoundSchema(IdSchema(underlying is not null, targets), IdSchema(nullable: true, targets));
         if (DictionaryTypes(type) is { } map)
         {
             if (HoldsIds(map.Key))
@@ -625,6 +662,34 @@ public static class RecordSchema
         ["type"] = nullable ? new JsonArray("string", "null") : "string",
         ["pattern"] = IdPattern,
     };
+
+    /// <summary>An element's size: pixels, a share, or a word (<see cref="Records.MenuSize"/>).</summary>
+    private static JsonObject SizeSchema(bool nullable) => new()
+    {
+        ["type"] = nullable ? new JsonArray("integer", "string", "null") : new JsonArray("integer", "string"),
+        ["pattern"] = @"^(content|fill|\d+(\.\d+)?%)$",
+        ["examples"] = new JsonArray("fill", "content", "50%"),
+    };
+
+    /// <summary>A property that's given or comes from a menu's model (<see cref="Records.MenuValue{T}"/>).</summary>
+    private static JsonObject BoundSchema(JsonObject given, JsonObject otherwise)
+    {
+        var bound = new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = new JsonObject
+            {
+                [Records.MenuValueConverter.Bind] = new JsonObject { ["type"] = "string", ["description"] = "What it comes from: " + BoundNames(m => m.Values.Where(v => v.Kind == MenuValueKind.Image).Select(v => v.Name)) },
+                [Records.MenuValueConverter.Otherwise] = otherwise,
+            },
+            ["required"] = new JsonArray(Records.MenuValueConverter.Bind),
+            ["additionalProperties"] = false,
+        };
+        return new JsonObject { ["anyOf"] = new JsonArray(given, bound) };
+    }
+
+    /// <summary>What the menus' models have (<see cref="MenuModels"/>), for the description of a field that names it.</summary>
+    private static string BoundNames(Func<MenuModel, IEnumerable<string>> names) => string.Join(" ", MenuModels.All.Select(m => $"In a menu of the kind {m.Kind}, {string.Join(", ", names(m))}."));
 
     private static JsonObject Tuple(int count, JsonObject item, bool nullable) => new()
     {
@@ -767,6 +832,12 @@ public static class RecordSchema
             Loosen(branch);
         if (schema["items"] is JsonObject items)
             Loosen(items);
+        // A map's values are patched field by field, and null takes one out.
+        if (schema["additionalProperties"] is JsonObject values)
+        {
+            AllowNull(values);
+            Loosen(values);
+        }
     }
 
     private static void AllowNull(JsonObject property)

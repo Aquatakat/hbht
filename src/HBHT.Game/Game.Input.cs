@@ -165,15 +165,13 @@ public partial class Game
         int? choice = null;
         switch (session.Mode)
         {
-            case GameMode.Conversation or GameMode.CutScene when _box is { Visible: true, Box: { Shown: true, Layout: { } layout } } box:
-                if (layout.Choices.Count == 0)
+            case GameMode.Conversation or GameMode.CutScene when _box is { Visible: true, Menu: { Model.Shown: true } menu } box:
+                choice = box.RowAt(_boxScreen!.ToCanvas(mouse.Position))?.Row;
+                // A menu that draws no choices has nothing to aim at, so that a click there is A as well.
+                if (menu.Rows.Count == 0)
                     break;
-                choice = Views.UiPointer.BlockAt(layout.Choices, _trekScreen.ToCanvas(mouse.Position));
                 if (choice is { } said)
-                {
                     Pointed(session, Core.Ui.Pointed.Box, said);
-                    box.QueueRedraw();
-                }
                 else
                     return click;
                 break;

@@ -21,7 +21,7 @@ public sealed record CombatLogBoxLayout(FeatheredPanel Panel, TextBlock Text, in
 /// off the radar. Its own lines are <see cref="Combat.CombatLog"/>'s.
 /// </para>
 /// <para>
-/// The port floats it as the conversation box (<see cref="DialogueBox"/>), the user's choice, so the two read as one
+/// The port floats it as the conversation box (docs/systems/menus.md), the user's choice, so the two read as one
 /// panel: laid out in the original's frame at the bottom centre of the UI screen, its band from 16 to 304 and from 180 to
 /// 228, inside where the overscan bars would be, feathered on every side with the conversation box's gradients, and the
 /// border and portrait level with the box's top as the conversation box has them, at (20, 180) and (26, 186). The line
@@ -36,6 +36,9 @@ public static class CombatLogBox
     /// <summary>The border's and the portrait's places, the conversation box's: the original's are 6 higher, (20, 174) and (26, 180).</summary>
     public const int BorderX = 20, BorderY = 180, PortraitX = 26, PortraitY = 186;
 
+    /// <summary>How far the band fades out above it, as the conversation box does (<c>DiaMenuSub</c>: its gradient's image, 16 tall, squeezed).</summary>
+    private const int GradientHeight = 10;
+
     /// <summary>The line's colour.</summary>
     public static readonly Rgba TextColor = new(225, 225, 225, 200);
 
@@ -45,11 +48,11 @@ public static class CombatLogBox
     /// <summary>Lays the box out on a UI screen of the given size, in the original's frame at its bottom centre.</summary>
     public static CombatLogBoxLayout Layout(string text, RecordId? portrait, int screenWidth, int screenHeight)
     {
-        var (x, y) = ((screenWidth - DialogueBox.FrameWidth) / 2, screenHeight - DialogueBox.FrameHeight);
-        var band = new ScreenRect(x + DialogueBox.OverscanSide, y + Top, x + DialogueBox.FrameWidth - DialogueBox.OverscanSide,
-            y + DialogueBox.FrameHeight - DialogueBox.OverscanBottom);
+        var (x, y) = ((screenWidth - UiFrame.Width) / 2, screenHeight - UiFrame.Height);
+        var band = new ScreenRect(x + UiFrame.OverscanSide, y + Top, x + UiFrame.Width - UiFrame.OverscanSide,
+            y + UiFrame.Height - UiFrame.OverscanBottom);
         return new CombatLogBoxLayout(
-            new FeatheredPanel(band, DialogueBox.GradientHeight, DialogueBox.OverscanBottom, DialogueBox.OverscanSide, DialogueBox.OverscanSide),
+            new FeatheredPanel(band, GradientHeight, UiFrame.OverscanBottom, UiFrame.OverscanSide, UiFrame.OverscanSide),
             new TextBlock(text, x + TextLeft, y + TextTop, new ScreenRect(x + TextLeft, y + TextTop, x + TextRight, y + TextBottom)),
             x + BorderX, y + BorderY, x + PortraitX, y + PortraitY, portrait);
     }

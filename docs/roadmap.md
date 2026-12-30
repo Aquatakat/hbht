@@ -56,11 +56,11 @@ What the design holds to, which a prototype (G0, in two rounds, Dec 30, 2026, on
   - **Parameters for a component,** and **a group that fades as one picture.** Neither has been tried. Without the second, one roller shows faintly through the other as the Party tab's scroll fades.
   - It differs from today's in two ways, both accepted: no sliver of the world shows between a roller and the paper, and closing from the Party tab in the last two ticks of the scroll's running on takes 1 or 2 ticks less.
 - **Lua for menus has a sandbox of its own,** which reads the game and asks only for the menu's commands. Its state goes when the menu closes.
-- **A menu that fails to load falls back to the base one,** and there's always a way out. The import page and error messages can't be replaced.
+- **A mod whose menu has a problem is refused as the game starts,** as any mod with a problem is, naming the element, and the editor shows the base game's in its place ([menus](systems/menus.md#what-validation-refuses)). There's always a way out: a press is the game's, whatever a menu shows. The import page and error messages can't be replaced.
 
 | Slice | | Size |
 | --- | --- | --- |
-| **G3** | The format, with the conversation box as its first screen, and its preview in the editor. First, two mods that change different fields of one element in a map are no longer reported as a conflict | L |
+| **G3** | A menu's preview in the editor. The [format](systems/menus.md) and the conversation box on it are done | M |
 | **G4** | The trek HUD and popups. The minimap's seen pieces are saved, so they're marked whether or not a minimap is drawn | M |
 | **G5** | The simple lists: the System tab, options, saves, the title and the short pause | M |
 | **G6** | The Party tab, loot, shops, training and the post-battle windows. How a list slides and a member crossfades is the main thing G0 didn't try | L |
@@ -259,7 +259,7 @@ The [plugin format](systems/plugins.md), the [mod writer](systems/mod-writer.md)
 - **[Composed shots](systems/cinematics.md#composed-shots):** **C0** [the timeline](systems/editor.md#a-cinematics-timeline) · **C1** the shots, played · **C2** [the camera](systems/editor.md#a-composed-shots-camera) · **C2b** [the cast](systems/editor.md#a-composed-shots-cast) · **C2c** [animations that carry](systems/cinematics.md#carried-by-an-animation) · **C3** [a camera from Blender](systems/cinematics.md#a-move-from-blender) · **C4** [dissolves](systems/cinematics.md#dissolves) and [shake](systems/cinematics.md#a-camera-that-shakes) · **C5** [weather](systems/cinematics.md#weather-wind-and-lightning) and [effects](systems/cinematics.md#effects) · **C5b** [sound effects](systems/cinematics.md#sounds) · **C6** [a mod's own sounds and music](systems/audio.md#a-mods-own-sounds)
 - **Bodies:** **B1** [places in an animation](systems/editor.md#a-place-in-an-animation) · **B2** [looking](systems/scripts.md#looking-at-something) · **B3** [a new model for one of the game's people](formats/actors.md#one-in-place-of-another) · **B4** [grips](formats/actors.md#grips) · **B5** [eyes and faces](formats/actors.md#expressions)
 - **Music as notes:** **N1** [to a tracker and back](systems/audio.md#music-from-a-tracker)
-- **Moddable menus:** **G0** the prototype · **G1** drawing: [one painter](systems/ui.md#the-screen), [boxes](systems/ui.md#boxes), [a mod's fonts](formats/text.md#a-mods-own-font) and [native resolution](systems/ui.md#a-native-screen) · **G2** [the rules out of the menus](systems/ui.md#what-a-menu-may-ask) and [the pointer on the tape](systems/recordings.md#where-a-replay-can-part)
+- **Moddable menus:** **G0** the prototype · **G1** drawing: [one painter](systems/ui.md#the-screen), [boxes](systems/ui.md#boxes), [a mod's fonts](formats/text.md#a-mods-own-font) and [native resolution](systems/ui.md#a-native-screen) · **G2** [the rules out of the menus](systems/ui.md#what-a-menu-may-ask) and [the pointer on the tape](systems/recordings.md#where-a-replay-can-part) · **G3**, but for the editor's preview: [the format](systems/menus.md) and [the conversation box](systems/menus.md#the-conversation-box)
 
 ### Phase 6: Enhancements
 

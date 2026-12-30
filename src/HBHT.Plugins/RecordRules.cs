@@ -12,7 +12,7 @@ internal static class RecordRules
     [
         Problems, AiRules.Problems, WandererRules.Problems, BattleNumberRules.Problems, BattleSetupRules.Problems,
         CombatVisualRules.Problems, SheetRules.Problems, MagicKindRules.Problems, TradeRules.Problems, WorldRules.Problems,
-        SkillUseRules.Problems, AnimationRules.Problems, HandRules.Problems, HeadRules.Problems, FaceRules.Problems, ShotRules.Problems, SequenceRules.Problems, ReplacedRules.Problems, FontRules.Problems,
+        SkillUseRules.Problems, AnimationRules.Problems, HandRules.Problems, HeadRules.Problems, FaceRules.Problems, ShotRules.Problems, SequenceRules.Problems, ReplacedRules.Problems, FontRules.Problems, MenuRules.Problems,
     ];
 
     /// <summary>
@@ -76,6 +76,7 @@ internal static class RecordRules
     /// The calendar's, a new game's date, a camp's hours, the title's, the help script's and the thunder's are <see cref="WorldRules"/>' (docs/systems/weather.md#the-calendar).
     /// A cinematic's shot has the music go on only from a shot before it, with none of its own (docs/systems/cinematics.md#music-across-cuts).
     /// A composed shot's, and a cinematic's that plays one, are <see cref="ShotRules"/>' (docs/systems/cinematics.md#composed-shots).
+    /// A menu's elements, a menu style's numbers and the menus the game record names are <see cref="MenuRules"/>' (docs/systems/menus.md#what-validation-refuses).
     /// A mod's own sound's file, volume and loop are <see cref="SequenceRules"/>' (docs/systems/audio.md#a-mods-own-sounds).
     /// A new game's leader is an entity who can fight and walk the world (ADR 0049), and the player's sphere has a size (docs/systems/movement.md).
     /// </summary>

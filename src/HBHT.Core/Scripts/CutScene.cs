@@ -180,12 +180,12 @@ public sealed class CutScene
     public ScriptPage? Page => Fade.Fading ? null : Runner.Page;
 
     /// <summary>
-    /// The box the page shows in, whose cursor the presses move (<see cref="Press(MenuAction)"/>): laid out here, with the page as
-    /// it changes, and drawn by whoever presents the cut-scene while <see cref="Page"/> is up, sized to the UI screen.
+    /// The box the page shows in, whose cursor the presses move (<see cref="Press(MenuAction)"/>): kept here, with the page as
+    /// it changes, and drawn by whoever presents the cut-scene while <see cref="Page"/> is up, by its menu.
     /// </summary>
     public DialogueBox Box { get; }
 
-    /// <summary>The line the box was last laid out with, so a page is shown once, and again when its line changes.</summary>
+    /// <summary>The line the box last showed, so a page is shown once, and again when its line changes.</summary>
     private ScriptLine? _shownLine;
 
     /// <summary>

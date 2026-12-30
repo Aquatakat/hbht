@@ -34,8 +34,8 @@ public sealed partial class TrekLoop
     public Conversation? Conversation { get; private set; }
 
     /// <summary>
-    /// The box a conversation or a sign shows its pages in, and whose cursor its presses move (<see cref="Press"/>): laid out
-    /// here, and drawn by whoever presents trek, which sizes it to the UI screen (<see cref="DialogueBox.Resize"/>).
+    /// The box a conversation or a sign shows its pages in, and whose cursor its presses move (<see cref="Press"/>): kept
+    /// here, and drawn by whoever presents trek, by its menu (docs/systems/menus.md).
     /// </summary>
     public DialogueBox Box { get; }
 

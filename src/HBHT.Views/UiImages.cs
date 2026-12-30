@@ -1,5 +1,6 @@
 using HBHT.Core.Ui;
 using HBHT.Plugins;
+using HBHT.Plugins.Records;
 using HBHT.Plugins.Assets;
 using Godot;
 

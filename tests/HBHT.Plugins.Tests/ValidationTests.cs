@@ -474,7 +474,8 @@ public sealed class ValidationTests : IDisposable
             ("records.json", """
             [
               { "id": "aidyn:entity/0x0001", "name": "Ally", "combat": { "spawnLetter": "dd" } },
-              { "id": "aidyn:game/0", "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0",
+              { "id": "aidyn:menu/0", "kind": "Conversation", "resolution": "Lines", "elements": { "box": {} } },
+              { "id": "aidyn:game/0", "menus": { "Conversation": "aidyn:menu/0" }, "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0",
                 "memory": { "slots": 20, "lines": 0, "checks": 10, "opened": 10, "beaten": 128, "putOut": 16 } },
               { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation",
                 "nodes": [{ "index": 0, "kind": "Line", "setup": [{ "op": "battle.pace", "pace": 4 }] }] }
@@ -951,7 +952,8 @@ public sealed class ValidationTests : IDisposable
                 "flycams": [{ "scene": "aidyn:scene/0x0001", "animation": "aidyn:animation/0x0001", "length": 100, "chunk": "aidyn:chunk/0/A01",
                   "origin": { "row": 11, "column": 6 } }] },
               { "id": "aidyn:chunk/0/A01", "mapSet": "aidyn:mapset/0", "row": 1, "column": 1, "terrain": "aidyn:terrain/0", "objects": [] },
-              { "id": "aidyn:game/0", "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0" },
+              { "id": "aidyn:menu/0", "kind": "Conversation", "resolution": "Lines", "elements": { "box": {} } },
+              { "id": "aidyn:game/0", "menus": { "Conversation": "aidyn:menu/0" }, "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0" },
               { "id": "aidyn:script/0x0002", "number": 2, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line",
                 "effect": { "op": "party.campHeal", "heal": 2, "hours": -1 } }] }
             ]

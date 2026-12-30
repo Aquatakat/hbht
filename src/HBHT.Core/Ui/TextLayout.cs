@@ -17,7 +17,8 @@ namespace HBHT.Core.Ui;
 /// How far right of <see cref="X"/> it would be if it could stand within a pixel, for a screen that has pixels finer than the menus': a word's letters are spread
 /// evenly over the room it takes in whole ones.
 /// </param>
-public readonly record struct PlacedGlyph(int X, int Y, int SourceX, int SourceY, int Width, int Height, Rgba Color, int Face = 0, int Glyph = 0, float Shift = 0);
+/// <param name="HasOwnColor">Whether its colour is its own, but for how solid it is, and not the text's: a controller button's.</param>
+public readonly record struct PlacedGlyph(int X, int Y, int SourceX, int SourceY, int Width, int Height, Rgba Color, int Face = 0, int Glyph = 0, float Shift = 0, bool HasOwnColor = false);
 
 /// <summary>A rectangle on the 320 × 240 screen, right and bottom exclusive, as the original's widgets bound what they draw.</summary>
 public readonly record struct ScreenRect(int Left, int Top, int Right, int Bottom);
@@ -127,7 +128,10 @@ public sealed class TextLayout
         var lastLine = Walk(text, x, y, bounds.Right, scaleX, scaleY, (c, glyph, penX, penY, shift) =>
         {
             if (Clip(glyph, penX, penY, bounds, scaleX, scaleY) is { } placed)
-                glyphs.Add(placed with { Color = ColorOf(c, Faces[glyph.Face], color), Shift = shift });
+                {
+                var button = ButtonColor(c, Faces[glyph.Face]);
+                glyphs.Add(placed with { Color = button is { } own ? own with { A = color.A } : color, Shift = shift, HasOwnColor = button is not null });
+            }
         });
         return new TextRun(glyphs, lastLine + LineHeight(scaleY) - y);
     }
@@ -215,6 +219,6 @@ public sealed class TextLayout
         return new PlacedGlyph(x + left, y + top, sourceX + left, sourceY + top, width - cutRight - left, height - cutBottom - top, default, of.Face, face.Sheet is null ? glyph : 0);
     }
 
-    private static Rgba ColorOf(char c, FontFace face, Rgba text) =>
-        c > '~' && face.Sheet?.ButtonColors?.TryGetValue(c.ToString(), out var button) == true ? button with { A = text.A } : text;
+    private static Rgba? ButtonColor(char c, FontFace face) =>
+        c > '~' && face.Sheet?.ButtonColors?.TryGetValue(c.ToString(), out var button) == true ? button : null;
 }

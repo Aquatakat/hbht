@@ -34,7 +34,11 @@ public sealed class ModSessionFuzzTests : IDisposable
           { "id": "aidyn:weather/0", "seasons": [{}, {}, {}, {}] },
           { "id": "aidyn:newgame/0", "leader": "aidyn:entity/0x0001" },
           { "id": "aidyn:trigger/0", "on": "script.ended", "subject": "aidyn:script/0x0001", "do": [{ "op": "flag.set", "flag": "aidyn:flag/1" }] },
-          { "id": "aidyn:trigger/1", "on": "chunk.entered", "subject": "aidyn:chunk/0/I08", "do": [{ "op": "flag.set", "flag": "aidyn:flag/2" }] }
+          { "id": "aidyn:trigger/1", "on": "chunk.entered", "subject": "aidyn:chunk/0/I08", "do": [{ "op": "flag.set", "flag": "aidyn:flag/2" }] },
+          { "id": "aidyn:menustyle/0", "color": [1, 2, 3, 255], "box": { "fill": [0, 0, 0, 9], "feather": { "left": 1 } } },
+          { "id": "aidyn:menu/0", "kind": "Conversation", "resolution": "Lines", "elements": {
+            "box": { "stack": "Column", "at": [0.5, 1], "width": 20, "style": "aidyn:menustyle/0" }, "line": { "parent": "box", "text": "{line}", "style": "aidyn:menustyle/0" },
+            "face": { "parent": "box", "image": { "bind": "speaker.portrait", "otherwise": "aidyn:image/0x0001" }, "padding": { "left": 2 } } } }
         ]
         """;
 
@@ -150,17 +154,18 @@ public sealed class ModSessionFuzzTests : IDisposable
     [
         "aidyn:flag/1", "aidyn:flag/2", "aidyn:flag/3", "aidyn:journal/0", "aidyn:spell/0x0303", "aidyn:shop/0", "aidyn:shop/1", "aidyn:calendar/0", "aidyn:weather/0", "aidyn:newgame/0",
         "aidyn:trigger/0", "aidyn:trigger/1", "aidyn:script/0x0001", "aidyn:entity/0x0001", "aidyn:entity/0x0002", "aidyn:chunk/0/I08", "aidyn:chunk/0/I09", "aidyn:mapset/0",
+        "aidyn:menu/0", "aidyn:menustyle/0",
     ];
 
     private static readonly string[] Owns =
     [
-        "mm:flag/a", "mm:flag/b", "mm:journal/a", "mm:entity/a", "mm:entity/b", "mm:script/a", "mm:trigger/a", "mm:shop/a", "mm:shop/b", "mm:chunk/isle", "mm:chunk/rock", "mm:spell/a", "mm:mapset/a",
+        "mm:flag/a", "mm:flag/b", "mm:journal/a", "mm:entity/a", "mm:entity/b", "mm:script/a", "mm:trigger/a", "mm:shop/a", "mm:shop/b", "mm:chunk/isle", "mm:chunk/rock", "mm:spell/a", "mm:mapset/a", "mm:menu/a", "mm:menustyle/a",
     ];
 
     private static readonly string[] Others =
     [
         "dep:flag/a", "dep:entity/sam", "other:flag/a", "aidyn:flag/99", "aidyn:mapobject/0/I08/0", "aidyn:mapobject/0/I08/1", "aidyn:mapobject/0/I08/dep:spot", "aidyn:mapobject/0/I08/mm:a",
-        "aidyn:mapobject/0/I09/mm:a", "mm:mapobject/isle/0", "mm:mapobject/rock/0", "mm:scene/a", "aidyn:scene/0x0001", "aidyn:element/5",
+        "aidyn:mapobject/0/I09/mm:a", "mm:mapobject/isle/0", "mm:mapobject/rock/0", "mm:scene/a", "aidyn:scene/0x0001", "aidyn:element/5", "mm:image/a",
     ];
 
     private static readonly byte[][] Huts = [TestArt.Hut(), TestArt.Hut(image: TestArt.Png(4, 4))];

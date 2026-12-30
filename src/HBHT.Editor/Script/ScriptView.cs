@@ -1044,27 +1044,14 @@ public partial class ScriptView : VBoxContainer
         };
         _stage.Shown += () =>
         {
-            if (_player.Conversation is not { } box)
+            // The scene's own box while it plays.
+            _player.ShowBoxOf(_stage.Run?.Scene.Box);
+            if (_stage.Run is not null)
                 return;
-            // The scene's own box while it plays, which it brings up, fades and moves the cursor of.
-            if (_stage.Run is { } run)
-            {
-                if (_ownBox?.View != box)
-                    _ownBox = (box, box.Box);
-                (box.Box, box.StepsBox, box.Visible) = (run.Scene.Box, false, run.Scene.Box.Visible);
-                box.QueueRedraw();
-                return;
-            }
-            // An edit can have made another view of it meanwhile.
-            if (_ownBox is var (view, own) && view == box)
-                (box.Box, box.StepsBox) = (own, true);
-            _ownBox = null;
             if (_canvas.Here is { } key && _graph?[key] is not null)
                 ShowBox(key);
         };
     }
-
-    private (ConversationBoxView View, DialogueBox Box)? _ownBox;
 
     /// <summary>Chooses a line by its node's key, for a script that drives the editor.</summary>
     public void ChooseLine(string key)

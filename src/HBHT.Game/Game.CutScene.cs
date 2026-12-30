@@ -96,8 +96,7 @@ public partial class Game
         if (cut)
             _camera.ResetPhysicsInterpolation();
         // The box as the cut-scene lays it out, while it has a page and as it fades out.
-        _box!.Box = scene.Box;
-        _box.Visible = scene.Box.Visible;
+        ShowBox(scene.Box);
         ShowFade(scene.Fade.Brightness);
     }
 

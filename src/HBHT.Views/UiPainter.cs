@@ -85,8 +85,17 @@ public sealed class UiPainter
     public int Text(UiCanvas canvas, UiFont font, string text, int x, int y, ScreenRect bounds, Rgba color, Rect2I? clip = null)
     {
         var run = font.Layout.Print(text, x, y, bounds, color);
-        foreach (var glyph in run.Glyphs)
+        Text(canvas, font, run, 0, 0, color, clip);
+        return run.Height;
+    }
+
+    /// <summary>Prints text that's been laid out already, from (x, y) and in a colour, but for the characters that have their own.</summary>
+    public void Text(UiCanvas canvas, UiFont font, TextRun run, int x, int y, Rgba color, Rect2I? clip = null)
+    {
+        for (var i = 0; i < run.Glyphs.Count; i++)
         {
+            var glyph = run.Glyphs[i];
+            glyph = glyph with { X = glyph.X + x, Y = glyph.Y + y, Color = glyph.HasOwnColor ? glyph.Color with { A = color.A } : color };
             var (sheet, outline) = font.Face(glyph.Face);
             if (outline is not null)
                 Outline(canvas, font.Layout.Faces[glyph.Face], outline, glyph, clip);
@@ -97,7 +106,6 @@ public sealed class UiPainter
                     new Rect2(glyph.SourceX, glyph.SourceY, glyph.Width, glyph.Height), clip, canvas.Tint(glyph.Color), sampled: false);
             }
         }
-        return run.Height;
     }
 
     /// <summary>
@@ -141,14 +149,15 @@ public sealed class UiPainter
     /// <paramref name="feather"/> in place of the style's.
     /// </summary>
     /// <param name="alpha">How opaque it is, from 0 to 1, times the canvas's own opacity.</param>
-    public void Box(UiCanvas canvas, BoxStyle style, Rect2 rect, BoxSides feather, float alpha = 1)
+    /// <param name="clip">A box it's cut to, its feather and all.</param>
+    public void Box(UiCanvas canvas, BoxStyle style, Rect2 rect, BoxSides feather, float alpha = 1, Rect2I? clip = null)
     {
         if (rect.Size.X > 0 && rect.Size.Y > 0)
-            canvas.Box(style, rect, feather, alpha * canvas.Opacity);
+            canvas.Box(style, rect, feather, alpha * canvas.Opacity, clip);
     }
 
-    /// <inheritdoc cref="Box(UiCanvas, BoxStyle, Rect2, BoxSides, float)"/>
-    public void Box(UiCanvas canvas, BoxStyle style, Rect2 rect, float alpha = 1) => Box(canvas, style, rect, style.Feather, alpha);
+    /// <inheritdoc cref="Box(UiCanvas, BoxStyle, Rect2, BoxSides, float, Rect2I?)"/>
+    public void Box(UiCanvas canvas, BoxStyle style, Rect2 rect, float alpha = 1, Rect2I? clip = null) => Box(canvas, style, rect, style.Feather ?? default, alpha, clip);
 
     /// <summary>The original's feathered black box, as its popups are drawn, at an alpha.</summary>
     public void Panel(UiCanvas canvas, FeatheredPanel panel, float alpha = 1)
@@ -158,7 +167,7 @@ public sealed class UiPainter
     }
 
     /// <summary>A box drawn from an image cut in nine (docs/systems/ui.md#boxes), times a colour.</summary>
-    public void Slices(UiCanvas canvas, NineSlice slices, Rect2 rect, Rgba? color = null)
+    public void Slices(UiCanvas canvas, NineSlice slices, Rect2 rect, Rgba? color = null, Rect2I? clip = null)
     {
         if (Images.Get(slices.Image) is not { } texture)
             return;
@@ -166,7 +175,7 @@ public sealed class UiPainter
         slices.Lay(size.X, size.Y, rect.Position.X, rect.Position.Y, rect.End.X, rect.End.Y, _slices);
         var tint = color is { } c ? canvas.Tint(c) : White(canvas);
         foreach (var p in _slices)
-            texture.DrawRectRegion(canvas.Item, new Rect2(p.X, p.Y, p.Width, p.Height), new Rect2(p.SourceX, p.SourceY, p.SourceWidth, p.SourceHeight), tint);
+            DrawCut(canvas, texture, new Rect2(p.X, p.Y, p.Width, p.Height), new Rect2(p.SourceX, p.SourceY, p.SourceWidth, p.SourceHeight), clip, tint, sampled: false);
     }
 
     /// <summary>

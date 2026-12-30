@@ -487,6 +487,102 @@ A cinematic is a list of `shots`, and each starts its own `music`, which stops a
 
 Naming the same `music` again starts it over. The first shot has nothing to go on from, and a shot can't have both: `mod check` says so. [Cinematics](systems/cinematics.md#music-across-cuts) has the rest.
 
+## Menus
+
+The conversation box is a **menu**: a record that says what's in it and where, which a mod can change a little or replace. It's the only one so far. A menu is only how something looks. The game itself still decides what's said, which choices there are and what a press does, so a menu of yours can't break a conversation, and saves don't mind which menu they were made with.
+
+To see your changes, start a conversation with [Play here](#trying-it-in-the-game), or open any conversation in the editor, whose screen shows its lines in your menu.
+
+### Its colours
+
+How things look is in **menu styles**. The base game's conversation has four: `aidyn:menustyle/0` for the box, `/1` for what's said, `/2` for the choices and `/3` for the portrait's frame. To recolour it, patch those:
+
+```jsonc
+[
+  { "patch": "aidyn:menustyle/0", "box": { "fill": [20, 30, 70, 200] } },
+  { "patch": "aidyn:menustyle/1", "color": [225, 235, 255, 255] },
+  { "patch": "aidyn:menustyle/2", "color": [120, 200, 255, 255], "chosen": { "color": [255, 255, 255, 255], "pulse": null } }
+]
+```
+
+A colour is red, green, blue and how solid it is, each from 0 to 255. `chosen` is what's different about the choice the cursor is on. The game has it `pulse` toward another colour and back. Here it doesn't pulse, and is white instead.
+
+### Moving things, and adding some
+
+The menu itself is `aidyn:menu/0`. In it are **elements**, each with a name, such as `box`, `portrait` and `line`. Name the ones you want to change, and only what's different about each. This moves the box up and puts the speaker's name over it:
+
+```jsonc
+[
+  { "id": "mymod:menustyle/name", "color": [255, 220, 140, 255] },
+  { "patch": "aidyn:menu/0", "elements": {
+    "box": { "y": -24 },
+    "name": { "parent": "box", "order": 2, "at": [0, 0], "pivot": [0, 1], "x": 62, "text": "{speaker.name}", "style": "mymod:menustyle/name" }
+  } }
+]
+```
+
+- **`parent`** is the element it's in. One with none is on the screen itself. What's in an element is drawn over it, by `order`.
+- **`at`** is a point of its parent, from 0 to 1 across and down: `[0, 0]` is the top left, and `[0.5, 1]` the middle of the bottom. **`pivot`** is the point of the element itself that goes there, and is the same as `at` unless you say. So the name's bottom left corner is at the box's top left. `x` and `y` then move it, in pixels.
+- **`{speaker.name}`** in a text is something the game knows. [The table](systems/menus.md#models) has all of them.
+- **To take an element out**, patch it to `null`. To hide one some of the time, give it a `visible`, as below.
+
+Pixels are the menus' own: a screen is 240 of them tall, or 360 or 480 if the player chose smaller menus, and as wide as the window's shape.
+
+**Two mods can change the same menu.** They only conflict where they change the same field of the same element, and `hbht-cli conflicts` says so.
+
+### A box of your own
+
+To replace the whole of it, make a menu and have the game use that one: `menus` in `aidyn:game/0` says which menu is used for what. This one has a border, the portrait on the right, a plate with the name on it and a font of its own.
+
+```jsonc
+[
+  { "id": "mymod:font/story", "label": "Story", "fallback": "aidyn:font/0", "outline": { "file": "mymod:typeface/story", "size": 9, "lineHeight": 12, "smooth": true } },
+
+  { "id": "mymod:menustyle/frame", "box": { "fill": [18, 20, 38, 235], "border": 1, "borderColor": [190, 160, 90, 255], "corners": { "topLeft": 5, "topRight": 5, "bottomRight": 5, "bottomLeft": 5 } } },
+  { "id": "mymod:menustyle/words", "font": "mymod:font/story", "color": [235, 230, 215, 255] },
+  { "id": "mymod:menustyle/answers", "font": "mymod:font/story", "color": [160, 160, 170, 255], "chosen": { "color": [255, 215, 120, 255] } },
+  { "id": "mymod:menustyle/plate", "font": "mymod:font/story", "color": [255, 215, 120, 255],
+    "box": { "fill": [18, 20, 38, 255], "border": 1, "borderColor": [190, 160, 90, 255], "corners": { "topLeft": 3, "topRight": 3, "bottomRight": 3, "bottomLeft": 3 } } },
+
+  { "id": "mymod:menu/talk", "label": "A framed conversation", "kind": "Conversation", "resolution": "Native", "fadeIn": 8, "fadeOut": 8, "elements": {
+    "talk": { "at": [0.5, 1], "y": -14, "width": 304 },
+
+    "frame": { "parent": "talk", "width": "fill", "stack": "Row", "gap": 8, "padding": { "left": 10, "top": 10, "right": 8, "bottom": 8 }, "style": "mymod:menustyle/frame" },
+    "words": { "parent": "frame", "width": "fill", "stack": "Column", "gap": 5 },
+    "line": { "parent": "words", "width": "fill", "text": "{line}", "wrap": true, "visible": { "bind": "speaking" }, "style": "mymod:menustyle/words" },
+    "choices": { "parent": "words", "order": 1, "width": "fill", "stack": "Column", "gap": 3, "rows": { "bind": "choices", "as": "choice" } },
+    "choice": { "parent": "choices", "width": "fill", "text": "{choice.number}. {choice.text}", "wrap": true, "style": "mymod:menustyle/answers" },
+    "portrait": { "parent": "frame", "order": 1, "width": 44, "height": 44, "padding": { "left": 2, "top": 2, "right": 2, "bottom": 2 }, "style": "mymod:menustyle/frame",
+      "image": { "bind": "speaker.portrait", "otherwise": "aidyn:image/0x0125" } },
+
+    "plate": { "parent": "talk", "order": 1, "at": [0, 0], "pivot": [0, 0.5], "x": 10, "padding": { "left": 6, "top": 1, "right": 6, "bottom": 1 }, "text": "{speaker.name}",
+      "visible": { "bind": "speaker.name" }, "style": "mymod:menustyle/plate" }
+  } },
+
+  { "patch": "aidyn:game/0", "menus": { "Conversation": "mymod:menu/talk" } }
+]
+```
+
+- **`resolution`**: `Lines` draws the menu at the menus' own size and scales it up, as the game's are. `Native` draws it at the window's own pixels, which is what a font file and a rounded corner want. Everything is in the same place and the same size either way.
+- **How large** an element is, `width` and `height`, is a number of pixels, a share of its parent such as `"50%"`, `"fill"` for all the room there is, or `"content"` for as large as what's in it. It's `"content"` if you leave it out, so the frame here grows with what's said.
+- **`stack`** puts what's in an element side by side (`Row`) or one under another (`Column`), with a `gap` between. In a stack, `"fill"` is what the others leave.
+- **`padding`** is room inside an element's edges, and **`margin`** room outside them.
+- **`rows`** has what's in an element drawn once for each of a list. This list is the choices, each of them called `choice` in there. The cursor and the mouse work by it.
+- **`visible`** shows the element only while something is so. The line isn't up while the player chooses an answer to it, and most signs have no speaker to name.
+- **`image`** is a picture, by its ID, or as here one the game knows, with the one to show when there's none.
+
+If a menu leaves out the choices, the player can't see them, but the buttons still work as they do in the game's. [The format](systems/menus.md) has every field.
+
+### If something's wrong
+
+A menu with a mistake is refused, and the Problems panel and `hbht-cli mod check` say which element and what to do about it:
+
+```
+elements.line.parent: line is in "wrods", and the menu has no element called that.
+elements.choice.text: choice goes by "choice.txt", and the conversation box knows nothing called that. There's line, speaker.name, choice.text, choice.number.
+elements.portrait.at: frame is a stack, which places what's in it one after another, so portrait has no at of its own: frame's align places them all, and x and y move this one.
+```
+
 ## Lua
 
 For what records and triggers can't say: arithmetic, a table to look things up in, a choice among many. A handler is a function in a file in your plugin's `lua/` folder, called by a `lua` op. [Lua](systems/lua.md) has the whole of it.
@@ -958,5 +1054,5 @@ The game's music isn't recorded. It's notes, played on samples as it goes, and y
 
 ## Not ready yet
 
-- **TTF and OTF fonts.** A font is [a picture](#fonts) for now. A [model of yours can be solid](#models). [Pictures, models, animations](#your-own-art) and [sounds and music](#sounds-and-music) are ready.
+- **More menus.** The [conversation box](#menus) is the one menu you can change so far. The rest, such as the pause menu and the battle's, come later. You can already change their [fonts](#fonts) and [pictures](#pictures).
 - **More of the battle**: an effect before it lands, choosing whom an enemy can target, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.

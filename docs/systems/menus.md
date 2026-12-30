@@ -1,0 +1,107 @@
+# Menus as records (roadmap, Moddable menus)
+
+A menu is a record: what's in it, where, and how large. The game's own are records too, in the base plugin, so a mod changes one as it changes anything else. The conversation box is the first, and the rest follow a screen at a time ([roadmap](../roadmap.md#moddable-menus)); until then they're views of their own ([ui](ui.md), [pause menu](pause-menu.md)). [Making a mod](../modding.md#menus) has the format for a mod's author.
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| The records | `HBHT.Plugins`: `MenuRecord`, `MenuElement`, `MenuStyleRecord` | The format, its merging and its checks (`MenuRules`) |
+| The models | `HBHT.Plugins`: `MenuModels` | What each kind of menu can show, by name, declared once |
+| The core's state | `HBHT.Core`: for a conversation, `DialogueBox` | What's true: the page, what's up of it, the cursor. No place, size, colour or fade |
+| A model filled | `HBHT.Core/Menus`: `IMenuModel`, `ConversationModel` | The state by the models' names, and the ticks it came up and changed at |
+| The running part | `HBHT.Core/Menus`: `MenuRun`, over `MenuPlan` and `MenuLayout` | Lays the menu out, fades and pulses it, and says what's under a point. No Godot in it |
+| The view | `HBHT.Views`: `MenuView` | Draws any menu's pieces, in the game and the editor |
+
+**A menu asks and never writes.** It reads its model. A press goes to the game as it does with no menu at all, and a pointer says which row it's on, which the session puts the cursor on ([ui](ui.md#input)). So nothing of a menu is in a save or a tape, a tape replays the same under any mod's menu, and a conversation can be got through whatever its menu shows: A is the core's. A menu that draws no list has nothing to aim at, so a click anywhere on it is A.
+
+## The records
+
+**A menu** (`aidyn:menu/<n>`) has its `kind`, which says what model it shows; its `resolution`; `fadeIn` and `fadeOut` in ticks; and its `elements`. `aidyn:game/0`'s `menus` names the one that's used for each kind.
+
+**`resolution`** is `Lines`, drawn at the player's line count and scaled up by their filter, or `Native`, drawn at the window's own pixels ([ui](ui.md#a-native-screen)). The layout is the same either way, in whole pixels of the menus'. `MenuView.PutOn` puts a native menu on a screen of its own, straight over the one it would have shared, which isn't drawn while nothing of the menu shows (`UiScreen.IsResting`).
+
+**`elements`** is one flat map by name, each naming its `parent`, rather than a tree. So two mods can patch one menu: a map's objects merge by their fields ([plugins](plugins.md)), and only the same field of the same element conflicts, as `elements.box.y`. `null` takes an element out.
+
+| Fields | |
+| --- | --- |
+| `parent`, `order` | The element it's in, or the screen, and its place among those in there: by `order`, then by name |
+| `at`, `pivot`, `x`, `y` | Where it is |
+| `width`, `height`, `minWidth`, `maxWidth`, `minHeight`, `maxHeight` | How large |
+| `stack`, `gap`, `align` | Puts what's in it side by side or one under another |
+| `padding`, `margin` | Room inside its edges and outside them, by side |
+| `rows` | Has what's in it drawn once for each row of a list |
+| `visible`, `opacity`, `clip` | Whether it's there, how solid it is, and whether it cuts off what's in it |
+| `style`, `image`, `text`, `wrap`, `ellipsis`, `textAlign` | What it shows |
+
+There's no type of element: any can have a box, a picture, a text and others in it, drawn in that order.
+
+### Styles
+
+A `menustyle` is how a box and a text look: the text's `font` and `color`; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another); and a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both. An element doesn't take the style of what it's in. `BoxStyle` and `NineSlice` are in `HBHT.Plugins`, and what the code draws uses the same ones.
+
+### Values
+
+A text names what it shows in braces, `{speaker.name}`. There's no way to write a brace that isn't one. What a name stands for is put in as it is and not looked through again. A picture is an ID, or `{ "bind": "speaker.portrait", "otherwise": "aidyn:image/0x0125" }`. `MenuValue<T>` is the one shape for a property that can be bound; only `image` is one so far, as no model has a number or a colour to give. `visible` goes by whether there's any of something: a flag that's on, or a text, picture, number or list that isn't empty, 0 or none. There are no expressions.
+
+In the form and on the command line a bound value is typed on one line, `{speaker.portrait} or aidyn:image/0x0125`, and a size as `120`, `50%`, `content` or `fill`.
+
+## Models
+
+What a menu can show. A row's values come after what the element with `rows` calls a row: in one with `"as": "choice"`, `choice.text`.
+
+### `Conversation`
+
+| Name | | |
+| --- | --- | --- |
+| `line` | text | What's said. It's still there while the choices are up alone, for a menu that shows both |
+| `speaking` | flag | Whether the line is up. It isn't while the player chooses an answer to a line that showed alone first |
+| `speaker.name` | text | Who is shown: whoever says the line, or the player while the choices are up alone. The player's is the name they gave him |
+| `speaker.portrait` | picture | Their portrait, or none |
+| `choices` | list, with a cursor | The choices that are up: none while a line shows alone before them |
+| `choices`: `text` | text | What the choice says |
+| `choices`: `number` | number | Its place, from 1 |
+
+A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `IMenuModel` that fills it, and a menu in the base plugin that `aidyn:game/0` names. `MenuRules` then refuses a game without one.
+
+## Laying out
+
+`MenuLayout` works in passes: widths from the screen in, as a text's height hangs on its width; heights from what's in an element out, then from the screen in; then places. All are whole pixels.
+
+- **A place** is a point of the parent, `at`, and the same point of the element, or its `pivot`. Both are shares, across and down, taken of the parent within its padding and of the element with its margin. Half a pixel goes left and up, as the original's divisions do. `x` and `y` then move it, and nothing else.
+- **A size** each way is a number; a share of the parent; `fill`, all of the parent but the element's margin; or its content's, which is what leaving it out means. The least and the most bound it, and the least wins.
+- **Content** is the largest of its picture, its text and what's in it with their margins, or in a stack all of them one after another with the gaps, and its padding. A text that wraps or is cut short is as wide as it is, up to the room there is or its `maxWidth`.
+- **A stack** places what's in it, so that has no `at`. `align` is the share of the room left over that goes before it, both ways: `[0, 1]` in a column is against the left and the bottom. Along a stack, `fill` is what the others leave, shared evenly, the odd pixels to the first. In one that's as large as its content, `fill` is the element's own content first and then what the stack's `minHeight` leaves over, which is how the conversation's line starts at the top of a box its choices end at the foot of.
+- **A margin** can be below 0, to hang over. Padding and a gap can't.
+- **What's hidden** (`visible`) takes no room and no gap. What's at `opacity` 0 keeps its room, and neither it nor a list in it is pointed at.
+- **A list's rows** are as wide as it is in a column, and as tall as it is in a row, and as large as what's in them the other way. A row is pointed at across the whole of the list and down to where the next begins, so there's no gap between two that's on neither.
+- **A text** is drawn from the top left of its element within the padding, each line lined up by `textAlign`. Wrapped, it's cut at the right edge as the original's is. Without `wrap` or `ellipsis` it runs past the edge. `clip` cuts an element's picture, text and what's in it to its box.
+
+## Fades and pulses
+
+`MenuRun` goes by its model's ticks (`IMenuModel.Ticks`), which the core counts as it steps, so a menu moves at the game's pace, stops with it, and shows the same at the same tick whenever it's looked at. A fade takes off or puts on 255 over its ticks at each tick and ends once no more than that is left, as the original's widgets fade (`WidgetFade`), so the base's 4.25 is their 60 a tick. One that comes up again as it fades out goes on from there. A pulse is worked out from the tick the page came up at (`MenuPulse.At`).
+
+It lays out again only when the model's `Version` or the screen's size changes, and draws again only for that, a step of a fade or a step of a pulse that's showing. A menu that stands still allocates nothing.
+
+## What validation refuses
+
+`MenuRules`, on loading and in the editor, each problem naming its element:
+
+- A parent that isn't there, a ring of them, more than 256 elements or 24 deep, and a name that isn't letters, digits and `_`.
+- A share or `fill` of a parent that's itself as large as its content, but for `fill` along a stack; `at` or `pivot` in a stack; `gap` or `align` without one.
+- A name the model hasn't, or of the wrong sort, or a row's outside its rows; a list in another's row, or with no `stack`.
+- Numbers out of range: 4,096 pixels either way, a share past its whole, a fade past a minute.
+- A text with no style or whose style has no colour; `wrap` with `ellipsis`; a style with both a box and slices.
+- A game with no menu for a kind, or one of another kind.
+
+**The game refuses to start with a mod whose menu has a problem,** as with any other ([plugins](plugins.md)). The editor goes on: a patch with something in it that can't be read doesn't apply, a menu that can't be had gives way to the base game's (`MenuPlan.Used`), and one that can be read but not worked out loses the elements that are in nothing, with a share of nothing taken as 0. Laying out never throws, and always ends: `MenuLayoutTests` gives it thousands of random menus and texts.
+
+## The conversation box
+
+`aidyn:menu/0`, with `aidyn:menustyle/0` to `/3`, which the importer writes (`Menus` in `HBHT.Rom/Engine`) from what 1.0's code lays out ([ui](ui.md#the-conversation-box)). `ConversationMenuTests` holds it to 1.0's arithmetic on every page of every conversation, at three sizes.
+
+- `box` is the band, `words` the column in it with the `line` and the `choices`, and `portrait` the frame and whoever speaks.
+- **`waiting`, `said` and `asker`** are there while the choices are up alone. 1.0 leaves the portrait where the line had put it, whatever size the box is by then, so `said` is that line at `opacity` 0, holding the place, and `asker` the portrait beside it. A mod that moves `portrait` moves `asker` too.
+- **It differs from 1.0** in a line of 21 or more on its own, which no conversation has: 1.0 starts one at y 180 and lets it run off the foot of the screen, and here the box stops at the top of the screen and the line starts there.
+
+## What's left
+
+Only what the conversation box needs is here. Scrolling lists, components with slots, transitions other than a fade, 3D scenes, presses and Lua come with the menus that need them ([roadmap](../roadmap.md#moddable-menus)), as does a preview of a menu in the editor. Backdrops and the help menu keep their own view until then.

@@ -559,12 +559,12 @@ public sealed record CombatGuiFrame(
     /// </summary>
     public CombatScreen Draw(Func<RecordId, RecordId?> portrait, RadarAnchor radar = RadarAnchor.LogBox, int width = UiFrame.Width, int height = UiFrame.Height)
     {
-        var right = width - DialogueBox.FrameWidth;
-        var (centreX, foot) = ((width - DialogueBox.FrameWidth) / 2, height - DialogueBox.FrameHeight);
+        var right = width - UiFrame.Width;
+        var (centreX, foot) = ((width - UiFrame.Width) / 2, height - UiFrame.Height);
         int Side(bool party) => party ? right : 0;
 
         var log = CombatLogBox.Layout(Log, LogPortrait is { } who ? portrait(who) ?? CombatGui.NoPortrait : null, width, height);
-        var (rx, ry) = radar == RadarAnchor.LogBox ? (centreX, foot) : (width - DialogueBox.FrameWidth, foot);
+        var (rx, ry) = radar == RadarAnchor.LogBox ? (centreX, foot) : (width - UiFrame.Width, foot);
         var dots = RadarDots.Select(d => d with { X = d.X + rx, Y = d.Y + ry }).ToList();
         var frames = Frames.Select(f => f.Sprite with { X = f.Sprite.X + Side(f.Party) }).ToList();
         var portraits = new List<HudSprite>();
