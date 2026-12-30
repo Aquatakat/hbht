@@ -4,7 +4,7 @@
 
 ## Principles
 
-What the editor is being built to, agreed with the user Dec 19, 2026. [The plan](../roadmap.md#the-editors-plan) has what's built when.
+What the editor is being built to, agreed with the user Dec 19, 2026. The roadmap has [what's left to do](../roadmap.md#the-editor).
 
 - **Everything in the game can be changed without writing JSON.** Every record has a form made from its type (`RecordSchema`), so a new field or record type needs no editor code. A page of its own replaces the form only where it's clearly better.
 - **One way to make an edit.** The forms, the command line and files written by hand all come to the same `ModProject` ([mod writer](mod-writer.md)), and what a gesture does (placing on the ground, adding a line, laying out cards) is code without Godot, which tests and `hbht` can call. So an AI can do what a person can, by writing the JSON or by asking for the same things.

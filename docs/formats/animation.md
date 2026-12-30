@@ -18,6 +18,8 @@ The editor plays a scene's animations and an actor's states ([editor](../systems
 
 A mod can have animations of its own for the models the game has. One is an asset, `assets/<mod>/animation/<name>.glb`, `mymod:animation/fall`, which an actor's state names as it names one of the game's. How to make one is in [making a mod](../modding.md#animations).
 
+**Animations aren't shared between models,** the user's choice. The game's 104 bodies have 97 layouts of joints, so carrying an animation from one to another would need their parts matched and the feet corrected. A new request is animated for each actor that's to have it. [Looking](actors.md#heads) is the one thing that everyone gets.
+
 **Written out** (`AnimatedModel`: `mod model`, and the editor's *Write this model out to animate…*). The importer's scenes have their pivots folded into the translations, so nearly every node stands at the model's feet, which nobody could animate by hand. So this makes another glTF of the scene: every transform at the joint it turns about (`SceneJoints`: the place is `T + pivot·S·R` less the parent's pivot), the vertices moved to suit, all under an empty named by the scene's ID, with the lights, camera and locators left out. The model's animations are there, baked the same way and named `borg6 <n>` and what an actor plays them for. The names tie the file to the model when it comes back.
 
 **Brought back** (`AnimationReader`, behind `BringIn`). A file with such an empty is an animation and never a scene, whoever asks, so that the game's mesh can't be brought into a mod by mistake, and `AssetCheck` refuses such a file put in the folder as a scene by hand. What's read is only how the named parts move:

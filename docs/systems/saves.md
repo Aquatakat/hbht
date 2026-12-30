@@ -24,7 +24,7 @@ Three more read and write the original's saves in a Controller Pak ([below](#the
 
 - `hbht-cli save pak <rom>` lists the pak's saves: slot, name, time played, place and party.
 - `hbht-cli save to-pak <rom> <save> [<slot>]` writes a save into a slot, replacing the one there, after backing the pak up beside it. A save without a place, a new game's, is written where a new game arrives, on the ground; loading it in 1.0 skips the opening cinematic, but trek there starts the opening's script ([events](events.md#where-the-port-differs)). ares writes its pak back as it closes, over anything written while it ran.
-- `hbht-cli save from-pak <rom> [<slot>] [--out <save>]` turns a slot's save into one of the port's.
+- `hbht-cli save from-pak <rom> [<slot>] [--out <save>]` turns a slot's save into one of the port's. The game has no button for it, the user's choice.
 
 Every command that writes a save writes the current format, and every one that reads one brings an older one up, through the same `SaveFile.Read`.
 
