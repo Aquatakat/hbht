@@ -186,7 +186,7 @@ public static partial class MapEdits
             "tripwire" => [("radius", 3), ("tangible", true), ("does", new JsonObject { ["type"] = "setFlag", ["flag"] = link })],
             "script" => [("radius", 2), ("plays", link)],
             "referencePoint" => [("radius", 2), ("facing", new JsonArray(0, 0, 1))],
-            "opening" => [("size", new JsonArray(2, 3, 2))],
+            "opening" => [("size", new JsonArray(2, 3, 2)), ("hides", true)],
             "wanderNode" => [("wanderRadius", 1), ("scatter", 1), ("wait", 240), ("flags", "Move")],
             _ => [("radius", 2)],
         };

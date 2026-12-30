@@ -24,21 +24,14 @@ public sealed class ChunkSurfaces(PluginSet plugins)
     private readonly ConcurrentDictionary<RecordId, DrawnTriangle[]> _scenes = new();
 
     /// <summary>A chunk's surfaces, in its own coordinates, with the objects its map places now.</summary>
-    public IEnumerable<DrawnTriangle> For(ChunkRecord chunk, LoadedMap map)
+    /// <param name="undrawn">Where it isn't drawn (<see cref="ChunkStreamer.Undrawn"/>).</param>
+    public IEnumerable<DrawnTriangle> For(ChunkRecord chunk, LoadedMap map, IReadOnlyList<OpeningBox> undrawn)
     {
-        if (chunk.Scene is { } scene)
+        foreach (var scene in new[] { chunk.Scene, chunk.AlternateScene, chunk.Fill })
         {
-            foreach (var t in Scene(scene))
-                yield return t;
-        }
-        if (chunk.AlternateScene is { } water)
-        {
-            foreach (var t in Scene(water))
-                yield return t;
-        }
-        if (chunk.Fill is { } fill)
-        {
-            foreach (var t in Scene(fill))
+            if (scene is not { } its)
+                continue;
+            foreach (var t in Opened(Scene(its), undrawn))
                 yield return t;
         }
         foreach (var o in map.Record.Objects.OfType<SceneObject>())
@@ -47,6 +40,7 @@ public sealed class ChunkSurfaces(PluginSet plugins)
                 continue;
             // The nearest level shows a container's opened or destroyed model in place of its own (ChunkScenery.Place).
             var model = map.Nearest(o).Model;
+            var cut = OpeningBox.Opens(o) && model.Type != RecordTypes.Actor ? undrawn : [];
             if (model.Type == RecordTypes.Actor)
             {
                 if (plugins.TryGet<ActorRecord>(model) is not { } actor)
@@ -55,10 +49,15 @@ public sealed class ChunkSurfaces(PluginSet plugins)
             }
             var place = o.Place();
             var isMirrored = place.GetDeterminant() < 0;
-            foreach (var t in Scene(model))
-                yield return t with { A = Vector3.Transform(t.A, place), B = Vector3.Transform(t.B, place), C = Vector3.Transform(t.C, place), OneSided = t.OneSided && !isMirrored };
+            foreach (var t in Opened(Scene(model).Select(t =>
+                t with { A = Vector3.Transform(t.A, place), B = Vector3.Transform(t.B, place), C = Vector3.Transform(t.C, place), OneSided = t.OneSided && !isMirrored }), cut))
+                yield return t;
         }
     }
+
+    private static IEnumerable<DrawnTriangle> Opened(IEnumerable<DrawnTriangle> triangles, IReadOnlyList<OpeningBox> undrawn) =>
+        undrawn.Count == 0 ? triangles : triangles.SelectMany(t =>
+            OpeningBox.CutDrawn(t.A, t.B, t.C, undrawn) is { } pieces ? pieces.Select(p => t with { A = p.A, B = p.B, C = p.C }) : [t]);
 
     /// <summary>Whether a drawn triangle absorbs rain rather than splashing it: all but solid draws that don't scroll.</summary>
     public static bool Absorbs(SceneTriangle t) => t.Blend != SurfaceBlend.Opaque || t.Scrolls;

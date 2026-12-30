@@ -161,7 +161,7 @@ internal sealed partial class ModTool
             """
             An entity is an npc with a home node, who has what they say already unless --says gives it, or with --fights an encounter with a flag for having been beaten. An item or a loot table is in a chest
             with its look and the flag that it's been opened, or --in another kind of container. A flag is a tripwire that sets it, a script a spot that starts it, a sequence a sound; light, savePoint,
-            referencePoint, wanderNode and opening are words. An opening lets people through the walls and unseen barriers inside its size (width, height, depth), which stay drawn.
+            referencePoint, wanderNode and opening are words. An opening lets people through the walls and unseen barriers inside its size (width, height, depth), and hides them unless its hides is false.
             With no height it's on the ground, or on top of a solid model that's there. A scene of a mod's own is solid (its blocks is true) if it has opaque faces.
             A wanderNode --after another, or after someone, is where they go next, and then on to where they went before: a round is made a node at a time.
               mod place sample:entity/maren I08 17,77

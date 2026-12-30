@@ -453,11 +453,22 @@ public partial class MapSetView : VBoxContainer
 
     private IReadOnlyList<ChunkKey> FollowGround() => Ground.Follow(_catalog!.Plugins);
 
-    /// <summary>Has the loaded chunks' openings, all but those that are hidden by <b>Flags</b>, cut out of the collision as it's shown.</summary>
+    /// <summary>Has the loaded chunks' openings, all but those that are hidden by <b>Flags</b>, cut out of the collision as it's shown, and those that hide the wall out of the scenery.</summary>
     private bool ShowOpenings()
     {
         if (_set is not { } set)
             return false;
+        // Its neighbours' scenes reach over a chunk's border, as in the game (ChunkStreamer.Undrawn).
+        var hiding = _chunkOfId.Values.OrderBy(c => c.Row).ThenBy(c => c.Column)
+            .Select(c => (Chunk: c, Boxes: OpeningBox.In(c, o => o.Hides && Shown(o)).Select(b => b.Moved(set.Origin(c))).ToArray())).Where(c => c.Boxes.Length > 0).ToList();
+        foreach (var scenery in _chunks.Values)
+        {
+            var its = scenery.Chunk;
+            if (hiding.Count == 0 && scenery.Undrawn.Count == 0)
+                continue;
+            scenery.Open([.. hiding.Where(c => Math.Abs(c.Chunk.Row - its.Row) <= 1 && Math.Abs(c.Chunk.Column - its.Column) <= 1)
+                .SelectMany(c => c.Boxes).Select(b => b.Moved(-set.Origin(its)))]);
+        }
         return _collisionLayer.Open([.. _chunkOfId.Values.OrderBy(c => c.Row).ThenBy(c => c.Column)
             .SelectMany(c => OpeningBox.In(c, Shown).Select(b => b.Moved(set.Origin(c))))], set, Colouring, _pak.ButtonPressed);
     }

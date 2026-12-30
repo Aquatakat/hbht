@@ -88,6 +88,42 @@ public sealed class OpeningPlayTests : IDisposable
         Assert.False(ground.World.HasOpenings);
     }
 
+    /// <summary>The wall of J08's ruined house is gone from what's drawn while the opening that hides it is there, and one that doesn't hide it leaves it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheWallIsHiddenAsTheFlagIsSet(bool hides)
+    {
+        var set = PluginSet.Load([_fixture.Data.Dir, _temp.Add("ways", ["aidyn"],
+            ("flags.json", """[ { "id": "ways:flag/open", "label": "The way is open" } ]"""),
+            ("j08.json", $$"""
+                { "patch": "aidyn:chunk/0/J08", "objects": [ { "type": "opening", "index": "ways:door", "position": [58, -19.17, 8.9], "size": [2, 3, 2],
+                  "hides": {{(hides ? "true" : "false")}}, "visible": { "flag": "ways:flag/open" } } ] }
+                """))]);
+        var game = GameState.NewGame(set);
+        var mapSet = set.Get<MapSetRecord>(RecordId.Decimal(RecordTypes.MapSet, 0));
+        var streamer = new ChunkStreamer(set, game, new CollisionWorld(), mapSet, new VisibleWorld());
+        var j08 = set.Get<ChunkRecord>(ChunkRecord.IdOf(0, 10, 8));
+        var origin = mapSet.Origin(j08);
+        streamer.Update(origin + new Vector3(58, -19, 12));
+        var reopened = 0;
+        streamer.Reopened += () => reopened++;
+        // Through the wall at chest height, from outside.
+        bool Seen() => streamer.Visible!.Hides(origin + new Vector3(58.3f, -17.8f, 6), origin + new Vector3(58.3f, -17.8f, 11))
+            || streamer.Visible!.Hides(origin + new Vector3(58.3f, -17.8f, 11), origin + new Vector3(58.3f, -17.8f, 6));
+        Assert.True(Seen());
+        foreach (var isOpen in new[] { true, false })
+        {
+            game.Flags.Set(Flag, isOpen);
+            streamer.GateAgain();
+            Assert.Equal(!(isOpen && hides), Seen());
+            Assert.Equal(isOpen && hides ? 1 : 0, streamer.Undrawn(j08).Count);
+            // The chunk beside it, whose scenes may reach over, isn't drawn there either.
+            Assert.Equal(streamer.Undrawn(j08).Count, streamer.Undrawn(set.Get<ChunkRecord>(ChunkRecord.IdOf(0, 9, 8))).Count);
+        }
+        Assert.Equal(hides ? 2 : 0, reopened);
+    }
+
     [Fact]
     public void OneWithAFlagOpensAsTheFlagIsSet()
     {

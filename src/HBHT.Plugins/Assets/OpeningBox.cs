@@ -33,6 +33,12 @@ public readonly record struct OpeningBox(Vector3 Foot, Vector3 Size, Quaternion 
     public static IEnumerable<OpeningBox> In(ChunkRecord chunk, Func<OpeningObject, bool> isThere) =>
         chunk.Objects.OfType<OpeningObject>().Where(o => o.Size is { X: not 0, Y: not 0, Z: not 0 } && isThere(o)).Select(Of);
 
+    /// <summary>
+    /// Whether an opening that hides what's drawn cuts a model that the map places, as it does the chunk's own scenes: one of the chunk's
+    /// own objects, as many a house is, and not one that a mod put there, which may be the door in the opening, nor a container. An actor never is.
+    /// </summary>
+    public static bool Opens(SceneObject o) => PositionalLists.NameOf(o) is null && o is { Opened: null, GoesOut: false };
+
     public OpeningBox Moved(Vector3 by) => this with { Foot = Foot + by };
 
     /// <summary>The middle of what it cuts, and half its size.</summary>
@@ -93,6 +99,28 @@ public readonly record struct OpeningBox(Vector3 Foot, Vector3 Size, Quaternion 
             pieces = left;
         }
         return pieces;
+    }
+
+    /// <summary>
+    /// A triangle that a chunk's scenery draws with every box cut out of it, as <see cref="Cut"/>, but that which side it's drawn from says
+    /// nothing of whether it's a floor.
+    /// </summary>
+    public static IEnumerable<(Vector3 A, Vector3 B, Vector3 C)>? CutDrawn(Vector3 a, Vector3 b, Vector3 c, IReadOnlyList<OpeningBox> boxes)
+    {
+        if (Vector3.Cross(b - a, c - a).Length() < 1e-6f)
+            return null;
+        var isDown = Vector3.Cross(b - a, c - a).Y < 0;
+        var t = isDown ? new CollisionTriangle(a, c, b, 0, CollisionRole.Normal, CollisionFlags.None) : new CollisionTriangle(a, b, c, 0, CollisionRole.Normal, CollisionFlags.None);
+        return Cut(t, boxes, new Seams())?.Select(p => isDown ? (p.A, p.C, p.B) : (p.A, p.B, p.C));
+    }
+
+    /// <summary>How much a point on a triangle has of each of its corners, which come to 1.</summary>
+    public static Vector3 Share(Vector3 at, Vector3 a, Vector3 b, Vector3 c)
+    {
+        var normal = Vector3.Cross(b - a, c - a);
+        var whole = normal.LengthSquared();
+        var (ofB, ofC) = (Vector3.Dot(Vector3.Cross(at - a, c - a), normal) / whole, Vector3.Dot(Vector3.Cross(b - a, at - a), normal) / whole);
+        return new Vector3(1 - ofB - ofC, ofB, ofC);
     }
 
     private List<CollisionTriangle>? CutFrom(in CollisionTriangle t, Seams seams)

@@ -102,6 +102,32 @@ public class OpeningTests
         Assert.Contains(corners, c => Vector3.Distance(c, new Vector3(5, 3, 1.3f)) < 0.01f);
     }
 
+    /// <summary>What's drawn is cut whichever side it's drawn from, and what the cut makes is on the triangle, by shares of its corners that come to 1.</summary>
+    [Fact]
+    public void WhatsDrawnIsCutAsTheCollisionIs()
+    {
+        OpeningBox[] box = [Box(5, 0.3f)];
+        foreach (var t in Worlds.Wall(5, 4))
+        {
+            foreach (var (b, c) in new[] { (t.B, t.C), (t.C, t.B) })
+            {
+                var pieces = OpeningBox.CutDrawn(t.A, b, c, box)!.ToList();
+                Assert.NotEmpty(pieces);
+                foreach (var piece in pieces)
+                {
+                    Assert.True(Vector3.Dot(Vector3.Cross(piece.B - piece.A, piece.C - piece.A), Vector3.Cross(b - t.A, c - t.A)) > 0);
+                    foreach (var corner in new[] { piece.A, piece.B, piece.C })
+                    {
+                        var share = OpeningBox.Share(corner, t.A, b, c);
+                        Assert.InRange(MathF.Min(share.X, MathF.Min(share.Y, share.Z)), -0.001f, 1);
+                        Assert.True(Vector3.Distance(corner, t.A * share.X + b * share.Y + c * share.Z) < 0.001f);
+                    }
+                }
+            }
+        }
+        Assert.All(Worlds.Floor(0, -9, 9, -9, 9), t => Assert.Null(OpeningBox.CutDrawn(t.A, t.C, t.B, box)));
+    }
+
     /// <summary>Where chunks overlap a wall is in both, and in one that loads later.</summary>
     [Fact]
     public void ANeighboursCopyIsOpenedToo()

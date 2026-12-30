@@ -1028,7 +1028,7 @@ public sealed record NpcPose([property: RefersTo(RecordTypes.Request)] RecordId 
 
 /// <summary>
 /// A way through what blocks it: a box that stands on its place, inside which the walls, ceilings and unseen barriers of the chunks'
-/// collision don't block. The floor at its foot stays, and so does whatever is drawn there. Models that block the way
+/// collision don't block, and with <see cref="Hides"/> aren't drawn. The floor at its foot stays. Models that block the way
 /// (<see cref="SceneObject.Blocks"/>) aren't opened. The base game has none, and a mod uses it to open a wall
 /// (docs/systems/plugins.md#openings). Its radius does nothing.
 /// </summary>
@@ -1040,7 +1040,14 @@ public sealed record OpeningObject(
     float Radius,
     FlagGate? Visible,
     Vector3 Size,
-    Vector3? Rotation = null) : MapObject(Index, Position, Radius, Visible);
+    Vector3? Rotation = null) : MapObject(Index, Position, Radius, Visible)
+{
+    /// <summary>
+    /// What's drawn inside it isn't drawn, but for the floor: the wall that it opens. Models that a mod adds to the map are drawn whole, so
+    /// that a door or an arch can stand in it, and so are containers, people and what's animated.
+    /// </summary>
+    public bool Hides { get; init; }
+}
 
 /// <summary>A named point that teleporters, cameras and scripts refer to. Most sit in clusters where cut-scenes place their cameras.</summary>
 /// <param name="Mark">

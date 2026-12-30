@@ -7,6 +7,7 @@ using HBHT.Core.Movement;
 using HBHT.Core.Scenes;
 using HBHT.Core.Trek;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 using Godot;
 
@@ -87,6 +88,7 @@ public partial class ChunkStreamerView : Node3D
         SyncWanderers();
         chunks.Loaded += Add;
         chunks.Unloading += Remove;
+        chunks.Reopened += Reopen;
         if (ring is not null)
         {
             foreach (var (chunk, map) in ring.All)
@@ -104,6 +106,7 @@ public partial class ChunkStreamerView : Node3D
             return;
         _chunks.Loaded -= Add;
         _chunks.Unloading -= Remove;
+        _chunks.Reopened -= Reopen;
         if (_ring is not null)
         {
             _ring.Loaded -= AddRing;
@@ -296,6 +299,15 @@ public partial class ChunkStreamerView : Node3D
         }
     }
 
+    /// <summary>Has the walls that a mod's openings hide gone from the chunks drawn, or back, as the openings are now. One still building builds again.</summary>
+    private void Reopen()
+    {
+        foreach (var scenery in Drawn)
+            scenery.Open(Chunks.Undrawn(scenery.Chunk));
+        foreach (var building in _building.Values.Where(b => !Chunks.Undrawn(b.Chunk).SequenceEqual(b.Undrawn)).ToList())
+            Queue(building.Chunk, building.Map, building.Ring);
+    }
+
     /// <summary>The actor a loaded chunk's scene object places, if it's placed, animated and built.</summary>
     public ActorAnimator? Animator(LoadedMap map, SceneObject actor) =>
         _loaded.TryGetValue(map, out var scenery) ? scenery.Find(actor.Index)?.Levels.FirstOrDefault()?.Animator : null;
@@ -457,12 +469,13 @@ public partial class ChunkStreamerView : Node3D
         var plugins = _plugins!;
         var models = _models!;
         var set = Chunks.MapSet;
+        var undrawn = building.Undrawn = Chunks.Undrawn(chunk);
         _builder!.Build(() =>
         {
             try
             {
                 building.Scenery = ChunkScenery.Load(plugins, models, set, chunk, o => shown[o.Index].Active, o => LoadedMap.Nearest(o, shown[o.Index].Look),
-                    particles: !ring);
+                    particles: !ring, undrawn);
             }
             finally
             {
@@ -492,7 +505,7 @@ public partial class ChunkStreamerView : Node3D
     /// start no emitters: they share the particles' pool with what's near, and are drawn only within their levels of detail, nearer than the ring.
     /// </summary>
     private ChunkScenery Scenery(ChunkRecord chunk, LoadedMap map, bool ring) =>
-        ChunkScenery.Load(_plugins!, _models!, Chunks.MapSet, chunk, o => map.IsActive(o.Index), map.Nearest, particles: !ring);
+        ChunkScenery.Load(_plugins!, _models!, Chunks.MapSet, chunk, o => map.IsActive(o.Index), map.Nearest, particles: !ring, Chunks.Undrawn(chunk));
 
     /// <summary>A chunk's scenery building off the main thread, and once built, what it came to (null if it failed).</summary>
     private sealed class Building(ChunkRecord chunk, LoadedMap map, bool ring)
@@ -501,5 +514,7 @@ public partial class ChunkStreamerView : Node3D
         public LoadedMap Map { get; } = map;
         public bool Ring { get; } = ring;
         public ChunkScenery? Scenery { get; set; }
+        /// <summary>Where it isn't drawn (<see cref="ChunkStreamer.Undrawn"/>), as its build began.</summary>
+        public IReadOnlyList<OpeningBox> Undrawn { get; set; } = [];
     }
 }

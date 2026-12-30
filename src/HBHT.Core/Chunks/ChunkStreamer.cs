@@ -212,6 +212,15 @@ public sealed class ChunkStreamer
             if (changes.Scenery.Count > 0)
                 Refresh(map);
         }
+        if (HidingChunks.GetValue(_plugins, FindHiding).Count > 0)
+        {
+            foreach (var map in _maps.Values)
+            {
+                if (!Undrawn(_chunks[map.Key]).SequenceEqual(_undrawn.GetValueOrDefault(map.Key) ?? []))
+                    Draw(map);
+            }
+            Reopened?.Invoke();
+        }
         return all;
     }
 
@@ -281,9 +290,51 @@ public sealed class ChunkStreamer
         if (_maps.GetValueOrDefault(map.Key) != map)
             return;
         Place(map);
-        if (Visible is not null)
-            Visible.Add(map.Key, _surfaces!.For(_chunks[map.Key], map), Origin(_chunks[map.Key]));
+        Draw(map);
     }
+
+    /// <summary>Has what a loaded chunk draws among what's drawn (<see cref="Visible"/>), as it stands now.</summary>
+    private void Draw(LoadedMap map)
+    {
+        var chunk = _chunks[map.Key];
+        var undrawn = Undrawn(chunk);
+        if (undrawn.Count > 0)
+            _undrawn[map.Key] = undrawn;
+        else
+            _undrawn.Remove(map.Key);
+        Visible?.Add(map.Key, _surfaces!.For(chunk, map, undrawn), Origin(chunk));
+    }
+
+    private readonly Dictionary<ChunkKey, IReadOnlyList<OpeningBox>> _undrawn = [];
+
+    /// <summary>
+    /// Where a chunk of the map set isn't to be drawn, in its coordinates: in the openings that hide what's there
+    /// (<see cref="OpeningObject.Hides"/>), its own and its neighbours', whose scenes reach over the border. A loaded chunk's are those
+    /// there as it stands, and any other's go by the flags, read as they're stored, so that asking changes nothing.
+    /// </summary>
+    public IReadOnlyList<OpeningBox> Undrawn(ChunkRecord chunk)
+    {
+        var hiding = HidingChunks.GetValue(_plugins, FindHiding);
+        if (hiding.Count == 0)
+            return [];
+        var own = Origin(chunk);
+        return [.. hiding.Where(c => c.MapSet == chunk.MapSet && Math.Abs(c.Row - chunk.Row) <= 1 && Math.Abs(c.Column - chunk.Column) <= 1)
+            .SelectMany(c => OpeningBox.In(c, o => o.Hides && (Map(ChunkKey.Of(c))?.IsActive(o.Index) ?? MapObjectPresence.There(o, _game.Flags.IsSetAsStored)))
+                .Select(b => b.Moved(Origin(c) - own)))];
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PluginSet, IReadOnlyList<ChunkRecord>> HidingChunks = [];
+
+    // Only a mod has openings, and the chunks that mods touch are read already, so none of the base game's is read for this.
+    private static IReadOnlyList<ChunkRecord> FindHiding(PluginSet plugins) =>
+        [.. plugins.IdsOf(RecordTypes.Chunk).Where(id => plugins.IsModded(id) && ChunkIndex.For(plugins).CellOf(id) is not null)
+            .Select(plugins.TryGet<ChunkRecord>).OfType<ChunkRecord>().Where(c => c.Objects.Any(o => o is OpeningObject { Hides: true })).OrderBy(c => c.Row).ThenBy(c => c.Column)];
+
+    /// <summary>
+    /// The loaded chunks' map objects were gated again and some mod's openings hide scenery, so where a chunk isn't drawn may have
+    /// changed (<see cref="Undrawn"/>), one that isn't loaded here among them.
+    /// </summary>
+    public event Action? Reopened;
 
     /// <summary>
     /// Puts out what goes out once reached in the loaded chunks, Oriana's path lights (<see cref="LoadedMap.PutOut"/>),
@@ -318,7 +369,7 @@ public sealed class ChunkStreamer
         var map = _maps[cell] = LoadedMap.Activate(chunk, cell, _game.Flags, _game.Memory, _game.Plugins.Get<ContainerKindRecord>, _game.Party, _game.Random.World, origin);
         Open(map);
         Place(map);
-        Visible?.Add(cell, _surfaces!.For(chunk, map), origin);
+        Draw(map);
         Loaded?.Invoke(chunk, map);
     }
 
@@ -347,6 +398,7 @@ public sealed class ChunkStreamer
         _chunks.Remove(cell);
         World.Remove(cell);
         _placed.Remove(cell);
+        _undrawn.Remove(cell);
         if (_openings.Remove(cell))
             OpenAll();
         _waiting.RemoveAll(w => w.Map.Key == cell);

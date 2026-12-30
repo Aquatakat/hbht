@@ -96,7 +96,7 @@ public sealed class ChunkSurfacesTests(Na10Import fixture)
             var surfaces = new ChunkSurfaces(Data.Set);
             streamer.Visible!.Clear();
             foreach (var (chunk, map) in streamer.All)
-                streamer.Visible.Add(map.Key, surfaces.For(chunk, map).Where(t => !t.Absorbs), streamer.Origin(chunk));
+                streamer.Visible.Add(map.Key, surfaces.For(chunk, map, []).Where(t => !t.Absorbs), streamer.Origin(chunk));
             var (both, close, _, _, _) = Columns(streamer, origin);
             Assert.True(both > 3000, $"{name}: {both}");
             Assert.True(close > 0.9 * both, $"{name}: {close} of {both}");

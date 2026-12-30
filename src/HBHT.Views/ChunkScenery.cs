@@ -1,5 +1,6 @@
 using HBHT.Core.Scenes;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 using Godot;
 
@@ -53,14 +54,17 @@ public sealed class ChunkScenery
     /// (<c>replace_container_voxel</c>). Its own if not given.
     /// </param>
     /// <param name="particles">Whether its actors' emitters start (<see cref="Models.Particles"/>).</param>
+    /// <param name="undrawn">Where it isn't drawn, in its coordinates (<see cref="Core.Chunks.ChunkStreamer.Undrawn"/>).</param>
     public static ChunkScenery Load(PluginSet plugins, Models models, MapSetRecord set, ChunkRecord chunk, Func<SceneObject, bool> placed,
-        Func<SceneObject, SceneModel>? model = null, bool particles = true)
+        Func<SceneObject, SceneModel>? model = null, bool particles = true, IReadOnlyList<OpeningBox>? undrawn = null)
     {
         var scenery = new ChunkScenery(chunk, new Node3D { Name = chunk.Name, Position = set.Origin(chunk.Row, chunk.Column).ToGodot() });
+        scenery.Undrawn = undrawn ?? [];
         foreach (var scene in new[] { chunk.Scene, chunk.AlternateScene, chunk.Fill }.OfType<RecordId>())
         {
             if (models.Instantiate(scene) is not { } node)
                 continue;
+            scenery._opened.Cut(node, node.Transform, scenery.Undrawn);
             scenery.Root.AddChild(node);
             scenery.Scenes.Add(node);
             if (models.Scrolls.Attach(scene, node) is { } scrolling)
@@ -75,6 +79,36 @@ public sealed class ChunkScenery
         }
         scenery.Billboards = global::HBHT.Views.Billboards.Facings(scenery.Root);
         return scenery;
+    }
+
+    /// <summary>Where it isn't drawn, in its coordinates.</summary>
+    public IReadOnlyList<OpeningBox> Undrawn { get; private set; } = [];
+
+    private readonly OpenedScenery _opened = new();
+
+    /// <summary>Has what it draws cut where it's not to be drawn now, in place of where it wasn't, and nothing else of it changed.</summary>
+    public void Open(IReadOnlyList<OpeningBox> undrawn)
+    {
+        if (undrawn.SequenceEqual(Undrawn))
+            return;
+        Undrawn = undrawn;
+        _opened.Mend();
+        foreach (var scene in Scenes)
+            _opened.Cut(scene, scene.Transform, undrawn);
+        foreach (var placed in Objects)
+        {
+            for (var i = 0; i < placed.Levels.Length; i++)
+            {
+                if (placed.Levels[i] is { } level)
+                    CutPlaced(placed.Object, placed.Node, level.Node, level.Animator is not null);
+            }
+        }
+    }
+
+    private void CutPlaced(SceneObject o, Node3D node, Node3D level, bool isActor)
+    {
+        if (!isActor && OpeningBox.Opens(o))
+            _opened.Cut(level, node.Transform * level.Transform, Undrawn);
     }
 
     /// <summary>
@@ -163,6 +197,7 @@ public sealed class ChunkScenery
                 N64Material.SetObjectTint(instance, Color.Color8(o.Tint.R, o.Tint.G, o.Tint.B));
             instance.Visible = false;
             node.AddChild(instance);
+            CutPlaced(o, node, instance, model.Model.Type == RecordTypes.Actor);
             var scene = model.Model.Type == RecordTypes.Actor ? plugins.Get<ActorRecord>(model.Model).Scene : model.Model;
             levels[i] = new Level(instance, models.Scrolls.Attach(scene, instance)) { Animator = animator };
         }

@@ -65,7 +65,7 @@ public sealed class ShotStage
                 return field;
             var (visible, surfaces) = (new VisibleWorld(), new ChunkSurfaces(Plugins));
             foreach (var (chunk, map) in Zone.Chunks.All)
-                visible.Add(map.Key, surfaces.For(chunk, map), Zone.Chunks.Origin(chunk));
+                visible.Add(map.Key, surfaces.For(chunk, map, Zone.Chunks.Undrawn(chunk)), Zone.Chunks.Origin(chunk));
             return field = visible;
         }
     }

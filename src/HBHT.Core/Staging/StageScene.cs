@@ -50,7 +50,7 @@ public sealed class StageScene
                 return field;
             var (drawn, surfaces) = (new VisibleWorld(), new ChunkSurfaces(Given.Plugins));
             foreach (var (chunk, map) in Zone.Chunks.All)
-                drawn.Add(map.Key, surfaces.For(chunk, map), Zone.Chunks.Origin(chunk));
+                drawn.Add(map.Key, surfaces.For(chunk, map, Zone.Chunks.Undrawn(chunk)), Zone.Chunks.Origin(chunk));
             return field = drawn;
         }
     }
