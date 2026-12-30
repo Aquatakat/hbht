@@ -118,33 +118,27 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
         AcceptEvent();
     }
 
-    /// <summary>The question up over the page, if any: the quit box, the menu's own, or the saves'.</summary>
-    private MenuChoice? Question => Menu.Quitting ?? Menu.Overlay.Choice ?? Menu.Saves?.Choice;
-
     /// <summary>Whether a message is up over the page, which a click anywhere closes.</summary>
     private bool MessageUp => Menu.Overlay.Message is not null || Menu.Saves?.Overlay.Message is not null;
 
     /// <summary>Puts the cursor on what's under a point: a question's choice, a key of the name entry, or a row. Whether there was one.</summary>
     private bool Hover(Vector2 point)
     {
-        if (Question is { } question)
+        if (Menu.Question is { } question)
         {
             if (_ui.ChoiceAt(new Vector2I((int)Size.X, (int)Size.Y), question, point) is not { } choice)
                 return false;
-            if (Menu.Quitting is not null)
-                Menu.PointQuit(choice);
-            else
-                question.Choices.Point(choice);
+            UiPointer.Point(Pointed.Choice, choice);
             return true;
         }
         if (MessageUp)
             return false;
         var at = point - _origin;
-        if (Menu.Page == SystemPage.Rename && Menu.Rename is { } entry)
+        if (Menu is { Page: SystemPage.Rename, Rename: not null })
         {
             if (KeyAt(at) is not { } key)
                 return false;
-            entry.Point(key);
+            UiPointer.Point(Pointed.Key, key);
             return true;
         }
         if (RowAt(at) is not { } row)
@@ -152,8 +146,8 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
         // A page that keeps the cursor's row in the middle would scroll under a still pointer, which would hover the next row on:
         // the view holds where it is until the keys move the cursor.
         if (Menu.Page == SystemPage.Options && Menu.Options is { ViewFirst: null } options && ShownFirst(options) is { } first)
-            options.ScrollTo(first);
-        Menu.Point(row);
+            UiPointer.Point(Pointed.View, first);
+        UiPointer.Point(Pointed.Row, row);
         return true;
     }
 
@@ -171,16 +165,16 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
     /// </summary>
     private bool Wheel(int turn, Vector2 point)
     {
-        if (Question is not null)
+        if (Menu.Question is { } question)
         {
-            Menu.MoveCursor(turn);
+            UiPointer.Point(Pointed.Choice, question.Choices.From(turn));
             return true;
         }
         if (MessageUp)
             return false;
-        if (Menu.Page == SystemPage.Saves)
+        if (Menu is { Page: SystemPage.Saves, Saves: { } saves })
         {
-            Menu.Sideways(turn);
+            UiPointer.Point(Pointed.Save, saves.Slot + turn);
             return true;
         }
         if (Menu.Page != SystemPage.Options || Menu.Options is not { } options)
@@ -192,7 +186,7 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
             (first, last) = (FirstChoice(options), LastFirstChoice(options));
         else
             return false;
-        options.ScrollTo(Math.Clamp(first + turn, 0, last));
+        UiPointer.Point(Pointed.View, Math.Clamp(first + turn, 0, last));
         Hover(point);
         return true;
     }
@@ -200,13 +194,13 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
     /// <summary>A click: what's under the pointer, put the cursor on and taken. Whether it was on something.</summary>
     private bool Click(Vector2 point)
     {
-        if (MessageUp && Question is null)
+        if (MessageUp && Menu.Question is null)
         {
             UiPointer.Accept();
             return true;
         }
         var at = point - _origin;
-        if (Question is null && Menu.Page == SystemPage.Saves && Menu.Saves is { } saves && SlotArrowSide(saves, at) is { } side)
+        if (Menu.Question is null && Menu.Page == SystemPage.Saves && Menu.Saves is { } saves && SlotArrowSide(saves, at) is { } side)
         {
             UiPointer.Press(side < 0 ? MenuAction.Left : MenuAction.Right);
             return true;
@@ -214,7 +208,7 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
         if (!Hover(point))
         {
             // The arrow under the list, or the tab beside, slides to the Party tab.
-            if (Question is not null || Menu.Boxed || Menu.Page != SystemPage.List)
+            if (Menu.Question is not null || Menu.Boxed || Menu.Page != SystemPage.List)
                 return false;
             var arrow = new Rect2(ListArrow, _ui.Size(MenuImages.SliderRight)).GrowIndividual(2, 3, 2, 3);
             if ((arrow.HasPoint(at) ? 1 : UiPointer.TabBeside(at)) is not { } way)
@@ -222,7 +216,7 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
             UiPointer.Press(way < 0 ? MenuAction.TabPrevious : MenuAction.TabNext);
             return true;
         }
-        if (Question is null && Menu.Page == SystemPage.Options && Menu.Options is { Rows.Current: { } row } options)
+        if (Menu.Question is null && Menu.Page == SystemPage.Options && Menu.Options is { Rows.Current: { } row } options)
         {
             at -= OptionsShift(options);
             switch (row.Kind)
@@ -234,7 +228,7 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
                     if (at.Y < top || bar.X <= 0)
                         return true;
                     var value = (int)Math.Round(Math.Clamp((at.X - OptionsLeft) / bar.X, 0, 1) * Core.Settings.MaxVolume);
-                    options.Change(value - row.Value);
+                    UiPointer.Point(Pointed.Volume, value);
                     return true;
                 case OptionKind.Choice when ValueLeft(options) is { } left:
                     // The value's left half steps it back; anywhere else on the row, on, as A does.

@@ -3,6 +3,7 @@ using HBHT.Core;
 using HBHT.Core.Combat;
 using HBHT.Core.Controls;
 using HBHT.Core.Headless;
+using HBHT.Core.MapObjects;
 using HBHT.Core.Recording;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
@@ -19,7 +20,7 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
     private Na10Import.Loaded Data => fixture.Data;
 
     /// <summary>Opens C-down's menu on the first turn whose member has spells enough to scroll, turns the wheel over it, and lets the button go.</summary>
-    private sealed class Wheeler(SessionRecording recording) : IBattlePolicy
+    private sealed class Wheeler : IBattlePolicy
     {
         private int _open;
 
@@ -34,8 +35,7 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
             {
                 if (++_open == 5)
                 {
-                    recording.Event(new TapeEvent(TapeEventKind.Point, "battleScroll", 4));
-                    menu.ScrollBy(4);
+                    Assert.True(host.Point(Pointed.BattleScroll, 4));
                 }
                 else if (_open == 10)
                 {
@@ -63,7 +63,7 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
             foreach (var spell in Data.Set.All<SpellRecord>("spell").Where(s => wizard.FindSpell(s.Id) is null).Take(12))
                 wizard.LearnSpell(spell);
             var host = HeadlessHost.From(game, HeadlessOptions.Default, opening: false, recording: recording);
-            var wheeler = new Wheeler(recording);
+            var wheeler = new Wheeler();
             host.Battles = wheeler;
             Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
             // A second of trek first, so the cue falls after a tick on the tape.
@@ -95,4 +95,178 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
                 Directory.Delete(root, recursive: true);
         }
     }
+
+    /// <summary>Leaves the menus to the test's own presses.</summary>
+    private sealed class HandsOff : IMenuPolicy
+    {
+        public MenuAction Press(HeadlessHost host, PauseMenu menu) => MenuAction.None;
+
+        public int? Popup(HeadlessHost host, TrekPopup popup) => null;
+    }
+
+    /// <summary>Every cursor and page of the menu that's up, as the pointer or a press leaves them.</summary>
+    private static string Cursors(GameSession session)
+    {
+        var menu = session.Menu;
+        if (!menu.IsOpen)
+            return $"{session.Mode}";
+        var party = menu.Window.Menu;
+        var system = menu.System;
+        return string.Join(' ', session.Mode, menu.Tab, party.Member, party.List, party.Inventory.Cursor, party.Inventory.First, party.Skills.Cursor,
+            party.Skills.First, party.Spells.Cursor, party.Stats.Cursor, system.Page, system.Items.Cursor, system.Question?.Choices.Cursor,
+            system.Options?.Page, system.Options?.Rows.Cursor, system.Options?.ViewFirst, system.Options?.Prompt is not null, system.Rename?.Key,
+            system.Saves?.Slot, system.Saves?.Actions.Cursor, menu.World.Cursor, menu.World.Journal is not null);
+    }
+
+    /// <summary>
+    /// Plays <paramref name="play"/> from story save C with a recording, then its tape: every tick of the replay has the menus' cursors where
+    /// they were, and nothing on the tape was refused.
+    /// </summary>
+    private void PlaysAgain(Action<HeadlessHost, Action<int>> play, Action<string>? onTape = null)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hbht-tape-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var recording = SessionRecording.Start(root);
+            var host = HeadlessHost.From(StorySaves.Game(Data.Set, 'C'), HeadlessOptions.Default, opening: false, recording: recording);
+            host.Menus = new HandsOff();
+            Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
+            var played = Enumerable.Repeat("", (int)recording.Tick).ToList();
+            play(host, ticks =>
+            {
+                for (var i = 0; i < ticks; i++)
+                {
+                    host.Step();
+                    played.Add(Cursors(host.Session));
+                }
+            });
+            recording.Dispose();
+            var tape = Assert.Single(SessionTape.Segments(recording.Folder));
+            onTape?.Invoke(tape);
+            var result = TapeReplay.Run(Data.Set, tape, visit: (replay, tick) =>
+            {
+                if (played[(int)tick.Tick] is { Length: > 0 } was)
+                    Assert.Equal((tick.Tick, was), (tick.Tick, Cursors(replay.Session)));
+            });
+            output.WriteLine(result.ToString());
+            Assert.Empty(result.Problems);
+            Assert.True(result.Matched, result.ToString());
+            Assert.Equal(played.Count, result.Played);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>Opens the pause menu on its Party tab.</summary>
+    private static void OpenMenu(HeadlessHost host, Action<int> run)
+    {
+        Assert.Equal(PressOutcome.MenuOpened, host.Press(MenuAction.Start));
+        run(200);
+        host.Press(MenuAction.TabNext);
+        run(60);
+        Assert.Equal(PauseTab.Party, host.Session.Menu.Tab);
+    }
+
+    [Fact]
+    public void ThePointerInThePauseMenuPlaysAgainFromTheTape() => PlaysAgain((host, run) =>
+    {
+        OpenMenu(host, run);
+        var menu = host.Session.Menu;
+        var party = menu.Window.Menu;
+
+        // The Party tab: the wheel scrolls the list without its cursor, and a hover puts the cursor on a row.
+        Assert.True(host.Point(Pointed.Scroll, 3));
+        Assert.Equal((0, 3), (party.Inventory.Cursor, party.Inventory.First));
+        run(2);
+        Assert.True(host.Point(Pointed.Row, 5));
+        Assert.Equal(5, party.Inventory.Cursor);
+        run(2);
+        Assert.False(host.Point(Pointed.Choice, 1));
+        Assert.False(host.Point(Pointed.BattleMenu, 1));
+
+        // The System tab: Options by a hover and A, its Controls page scrolled, a key bound at its prompt, and back.
+        host.Press(MenuAction.TabPrevious);
+        run(60);
+        var system = menu.System;
+        Assert.True(host.Point(Pointed.Row, system.Items.Rows.ToList().IndexOf(SystemItem.Options)));
+        host.Press(MenuAction.Accept);
+        run(20);
+        Assert.True(host.Point(Pointed.Row, 3));
+        host.Press(MenuAction.Accept);
+        run(20);
+        Assert.Equal(OptionsPage.Controls, system.Options!.Page);
+        Assert.True(host.Point(Pointed.View, 4));
+        Assert.True(host.Point(Pointed.Row, 7));
+        run(2);
+        Assert.Equal((4, 7), (system.Options.ViewFirst, system.Options.Rows.Cursor));
+        host.Press(MenuAction.Accept);
+        run(2);
+        Assert.NotNull(system.Options.Prompt);
+        Assert.True(host.Session.Bind("Key:P"));
+        host.Recording!.Event(new TapeEvent(TapeEventKind.Bind, "Key:P"));
+        Assert.False(host.Session.Bind("Key:O"));
+        run(2);
+        Assert.Null(system.Options.Prompt);
+        host.Press(MenuAction.Back);
+        run(20);
+        host.Press(MenuAction.Back);
+        run(20);
+
+        // Quit Game's question, its last choice by a hover, which keeps the game.
+        Assert.True(host.Point(Pointed.Row, system.Items.Rows.Count - 1));
+        host.Press(MenuAction.Accept);
+        run(20);
+        Assert.True(host.Point(Pointed.Choice, 2));
+        Assert.Equal(2, system.Quitting!.Choices.Cursor);
+        host.Press(MenuAction.Accept);
+        run(20);
+        Assert.Null(system.Quitting);
+
+        // The World tab's Journal.
+        host.Press(MenuAction.TabNext);
+        run(60);
+        host.Press(MenuAction.TabNext);
+        run(60);
+        Assert.Equal(PauseTab.World, menu.Tab);
+        Assert.True(host.Point(Pointed.Row, (int)WorldChoice.Journal));
+        host.Press(MenuAction.Accept);
+        run(20);
+        Assert.NotNull(menu.World.Journal);
+    });
+
+    /// <summary>
+    /// The stick held repeats on the core's ticks, so the tape has to say when it was pressed and let go. Before it did, a replay moved
+    /// the cursor by the press alone.
+    /// </summary>
+    [Fact]
+    public void AStickHeldInAMenuPlaysAgainFromTheTape() => PlaysAgain((host, run) =>
+    {
+        OpenMenu(host, run);
+        var list = host.Session.Menu.Window.Menu.Inventory;
+        host.Hold(MenuAction.Down);
+        run(StickRepeat.DelayTicks + 3 * StickRepeat.EveryTicks);
+        host.LetGo(MenuAction.Down);
+        run(40);
+        Assert.Equal(5, list.Cursor);
+    });
+
+    /// <summary>A tape names what the pointer was on, and reads whatever format it says it is up to the newest.</summary>
+    [Fact]
+    public void ATapeKeepsWhatThePointerWasOnByItsName() => PlaysAgain((host, run) =>
+    {
+        OpenMenu(host, run);
+        Assert.True(host.Point(Pointed.Row, 2));
+        run(2);
+    }, tape =>
+    {
+        var (header, ticks) = SessionTape.Read(tape);
+        Assert.Equal(3, header.Format);
+        Assert.Equal(("row", 2), ticks.SelectMany(t => t.Events).Where(e => e.Kind == TapeEventKind.Point).Select(e => (e.Text, e.Number)).Single());
+        // The names tapes have had since before the menus' own were on them.
+        Assert.Equal(["box", "popup", "backdrop", "battleMenu", "battleScroll"],
+            new[] { Pointed.Box, Pointed.Popup, Pointed.Backdrop, Pointed.BattleMenu, Pointed.BattleScroll }.Select(p => TapeEvent.Pointing(p, 0).Text));
+    });
 }

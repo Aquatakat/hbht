@@ -186,7 +186,18 @@ public sealed partial class HeadlessHost
                     session.Trek.Chunks.Update(SessionTape.ReadPoint(e.Text!));
                     break;
                 case TapeEventKind.Point:
-                    Point(session, e.Text!, e.Number);
+                    if (!Enum.TryParse<Pointed>(e.Text, ignoreCase: true, out var on) || !session.Point(on, e.Number))
+                        tape.Problems.Add($"{tick.Tick}: the mouse pointed at {e.Text} {e.Number}, which isn't up.");
+                    break;
+                case TapeEventKind.Hold:
+                    session.Hold(Enum.Parse<MenuAction>(e.Text!), e.Flag);
+                    break;
+                case TapeEventKind.LetGo:
+                    session.LetGo(Enum.Parse<MenuAction>(e.Text!));
+                    break;
+                case TapeEventKind.Bind:
+                    if (!session.Bind(e.Text!))
+                        tape.Problems.Add($"{tick.Tick}: {e.Text} was bound with no prompt up.");
                     break;
                 case TapeEventKind.Name:
                     if ((session.Title is { NameEntryOpen: true } title ? title.Menu : session.Menu.NameEntryOpen ? session.Menu.System : null) is { } names)
@@ -207,33 +218,6 @@ public sealed partial class HeadlessHost
                     tape.Problems.Add($"{tick.Tick}: the runtime did what a replay can't: {e.Text}.");
                     break;
             }
-        }
-    }
-
-    /// <summary>The mouse's cursor on a row, as the runtime puts it (<c>Game.TalkPointer</c>, <c>Game.CombatPointer</c>).</summary>
-    private void Point(GameSession session, string whose, int row)
-    {
-        switch (whose)
-        {
-            case "box":
-                var box = session.Scene?.Box ?? session.Trek.Box;
-                box.MoveCursor(row - box.Highlight);
-                break;
-            case "popup" when session.Trek.Use.Popup?.Question is { } question:
-                question.Choices.Point(row);
-                break;
-            case "backdrop" when session.Backdrop is { } backdrop:
-                backdrop.MoveCursor(row - backdrop.Highlight);
-                break;
-            case "battleMenu" when session.Battle?.Menu is { } menu:
-                menu.Point(row);
-                break;
-            case "battleScroll" when session.Battle?.Menu is { } menu:
-                menu.ScrollBy(row);
-                break;
-            default:
-                _tape!.Problems.Add($"the mouse pointed at {whose} {row}, which isn't up.");
-                break;
         }
     }
 

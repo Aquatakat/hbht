@@ -50,6 +50,47 @@ public class PartyWindowTests(BarterPlugins fixture) : IClassFixture<BarterPlugi
         Assert.NotSame(barter, ((IPartyWindow)barter).Menu);
     }
 
+    /// <summary>
+    /// The pointer on each window by what it's on: a row and the wheel mean the list the window works in, the loot's two lists are each
+    /// named, a question up takes the pointer alone, and what isn't there is refused.
+    /// </summary>
+    [Fact]
+    public void ThePointerReachesAWindowByWhatItsOn()
+    {
+        var barter = Barter(out _);
+        IPartyWindow window = barter;
+        Assert.True(barter.OnPile);
+        Assert.False(window.Point(Pointed.Choice, 0));
+        Assert.False(window.Point(Pointed.Key, 0));
+        Assert.False(window.Point(Pointed.Scroll, 1), "one row has nowhere to scroll");
+        Assert.True(window.Point(Pointed.Carried, 0));
+        Assert.False(barter.OnPile);
+        Assert.Same(barter.Party.Inventory, window.Working);
+        Assert.True(window.Point(Pointed.Pile, 0));
+        Assert.True(barter.OnPile);
+        Assert.True(window.Point(Pointed.Row, 0));
+        Assert.Same(barter.Pile, window.Working);
+
+        var training = Training();
+        window = training;
+        Assert.True(training.Skills.Rows.Count > 1);
+        Assert.True(window.Point(Pointed.Row, 1));
+        Assert.Equal(1, training.Skills.Cursor);
+        Assert.False(window.Point(Pointed.Pile, 0));
+        training.Overlay.Ask(MenuChoice.Question("", ["Yes", "No"]));
+        Assert.False(window.Point(Pointed.Row, 0));
+        Assert.Equal(1, training.Skills.Cursor);
+        Assert.True(window.Point(Pointed.Choice, 1));
+        Assert.Equal(1, training.Overlay.Choice!.Choices.Cursor);
+
+        var tab = new PartyMenu(PartyOfTwo(TradeData.Catalog()), Text, _ => null, _ => null);
+        window = tab;
+        Assert.True(window.Point(Pointed.Row, 0));
+        Assert.Same(tab.Inventory, window.Working);
+        window.Sideways(-1);
+        Assert.NotSame(tab.Inventory, window.Working);
+    }
+
     /// <summary>C-left and C-right change the member in the tab and in training, and not in the loot window.</summary>
     [Fact]
     public void OnlyTheLootWindowKeepsTheMember()

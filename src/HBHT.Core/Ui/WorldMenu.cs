@@ -114,6 +114,15 @@ public sealed class WorldMenu
         Cursor = to;
     }
 
+    /// <summary>The pointer on Camp or Journal, as <see cref="WorldChoice"/>'s number (<see cref="Pointed.Row"/>). Whether they could be pointed at.</summary>
+    public bool Point(Pointed on, int at)
+    {
+        if (on != Pointed.Row || Message is not null || Journal is not null)
+            return false;
+        MoveCursor(at == (int)WorldChoice.Camp ? -1 : 1);
+        return true;
+    }
+
     /// <summary>
     /// A (<c>campMenuController</c>): Camp camps where the terrain allows it, and otherwise says it can't; Journal opens
     /// the journal, showing the newest entry once. Returns <see cref="PauseExit.Camp"/> where the party can camp, as the menu

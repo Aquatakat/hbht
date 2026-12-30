@@ -53,6 +53,33 @@ public interface IPartyWindow
     /// <summary>Moves the cursor of the popup that is up, or of the list the window is working in.</summary>
     void MoveCursor(int by);
 
+    /// <summary>The list the window works in, or its popup's while one with a list is up, which the pointer's rows and the wheel mean.</summary>
+    IScrollingList Working { get; }
+
+    /// <summary>Puts the cursor on a row of that list, as hovering does, unless a popup over it takes the presses.</summary>
+    void Point(int row);
+
+    /// <summary>
+    /// The pointer on a part of the window (<see cref="Pointed"/>): the question's choice while one is up, a row, or the wheel over the
+    /// list. Whether it was there, or the wheel moved the list.
+    /// </summary>
+    bool Point(Pointed on, int at)
+    {
+        switch (on)
+        {
+            case Pointed.Choice when Overlay.Choice is { } choice:
+                choice.Choices.Point(at);
+                return true;
+            case Pointed.Row when Overlay.Choice is null:
+                Point(at);
+                return true;
+            case Pointed.Scroll:
+                return Working.ScrollBy(at);
+            default:
+                return false;
+        }
+    }
+
     /// <summary>
     /// The stick left (<paramref name="direction"/> −1) or right (1): the list the window works in, or the lists shown.
     /// </summary>

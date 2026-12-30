@@ -113,6 +113,14 @@ public sealed class PostBattleMenu : IPartyWindow
         }
     }
 
+    public IScrollingList Working => Party.Working;
+
+    public void Point(int row)
+    {
+        if (!HasPopup)
+            Party.Point(row);
+    }
+
     public MenuDetails? Details() => Party.Details();
 
     public void PressDetails() => Overlay.PressDetails(!HasPopup && Details() is not null);

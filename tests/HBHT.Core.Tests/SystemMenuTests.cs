@@ -822,7 +822,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         Assert.Null(system.Quitting);
         Assert.True(system.OnList);
         system.Accept();
-        system.PointQuit(2);
+        system.Point(Pointed.Choice, 2);
         Assert.Null(system.Accept());
         Assert.True(system.OnList);
 

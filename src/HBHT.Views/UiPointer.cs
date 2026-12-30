@@ -22,6 +22,13 @@ public static class UiPointer
     public static Action<int>? MemberHost { get; set; }
 
     /// <summary>
+    /// The host's way to put a cursor on what the pointer is on (<see cref="Pointed"/>): the runtime's session
+    /// (<c>GameSession.Point</c>), whose tape keeps it, or the editor's window. A view hit-tests and says what's there, and never moves a
+    /// cursor itself. Returns whether it was there.
+    /// </summary>
+    public static Func<Pointed, int, bool>? PointHost { get; set; }
+
+    /// <summary>
     /// Whether the mouse is being used, so the menus show what only it needs, such as the arrows that step a list by a click:
     /// from the mouse's moving or a button of it until a controller's button or stick is. The keyboard leaves it, since it's
     /// played beside the mouse.
@@ -94,6 +101,9 @@ public static class UiPointer
 
     /// <summary>Presses a button through the host, as a key bound to it would.</summary>
     public static void Press(MenuAction action) => Host?.Invoke(action);
+
+    /// <summary>Puts the cursor on what the pointer is on, or turns the wheel over it, through the host. Whether it was there, or the wheel moved the list.</summary>
+    public static bool Point(Pointed on, int at) => PointHost?.Invoke(on, at) ?? false;
 
     /// <summary>Shows the member so far round the party from the one shown, through the host.</summary>
     public static void ShowMember(int steps) => MemberHost?.Invoke(steps);

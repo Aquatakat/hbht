@@ -179,6 +179,9 @@ public sealed class TrainingMenu : IPartyWindow
         Follow();
     }
 
+    /// <summary>The trainer's list the window works in.</summary>
+    public IScrollingList Working => OnSpells ? Spells : Skills;
+
     /// <summary>Puts the trainer's cursor on a row, as hovering does.</summary>
     public void Point(int row)
     {

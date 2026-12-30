@@ -228,9 +228,11 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         else if (UiPointer.Wheel(@event) is var turn and not 0 && @event is InputEventMouseButton wheel)
         {
             // A question's choices don't scroll: the wheel steps them, as the stick does.
-            if (Window.Overlay.Choice is not null || Window is BarterMenu { Confirm: not null })
-                Window.MoveCursor(turn);
-            else if (ListUnder(wheel.Position - (Vector2)_origin)?.ScrollBy(turn) == true)
+            if (Window is BarterMenu { Confirm: { } confirm })
+                UiPointer.Point(Pointed.Choice, confirm.Options.From(turn));
+            else if (Window.Overlay.Choice is { } choice)
+                UiPointer.Point(Pointed.Choice, choice.Choices.From(turn));
+            else if (UiPointer.Point(ListUnder(wheel.Position - (Vector2)_origin), turn))
                 Hover(wheel.Position);
         }
         else if (UiPointer.Clicked(@event) && @event is InputEventMouseButton click)
@@ -375,35 +377,14 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
     }
 
     /// <summary>The list under a point in the frame, or else the one the window works in, which the wheel scrolls.</summary>
-    private IScrollingList? ListUnder(Vector2 at)
+    private Pointed ListUnder(Vector2 at)
     {
-        switch (Window)
-        {
-            case BarterMenu barter:
-                if (BarterMenu.PileLayout.RowAt(barter.Pile, at.X, at.Y) is not null)
-                    return barter.Pile;
-                if (PartyMenu.Layout(PartyList.Inventory).RowAt(Menu.Inventory, at.X, at.Y) is not null)
-                    return Menu.Inventory;
-                return barter.OnPile ? barter.Pile : Menu.Inventory;
-            case TrainingMenu training:
-                return training.OnSpells ? training.Spells : training.Skills;
-            case PartyMenu menu:
-                return TabList(menu);
-            case PostBattleMenu postBattle:
-                return TabList(postBattle.Party);
-            default:
-                return null;
-        }
+        if (Window is not BarterMenu barter)
+            return Pointed.Scroll;
+        if (BarterMenu.PileLayout.RowAt(barter.Pile, at.X, at.Y) is not null)
+            return Pointed.PileScroll;
+        return PartyMenu.Layout(PartyList.Inventory).RowAt(Menu.Inventory, at.X, at.Y) is not null ? Pointed.CarriedScroll : Pointed.Scroll;
     }
-
-    /// <summary>The tab's list showing, or its crafting popup's while it's open.</summary>
-    private static IScrollingList TabList(PartyMenu menu) => menu.Crafting is { } crafting ? crafting.Rows : menu.List switch
-    {
-        PartyList.Inventory => menu.Inventory,
-        PartyList.Stats => menu.Stats,
-        PartyList.Skills => menu.Skills,
-        _ => menu.Spells,
-    };
 
     /// <summary>
     /// Puts the window's cursor on the row under a point, as hovering does: the pile's or the party's list in the barter
@@ -417,14 +398,14 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         {
             if (ConfirmAt(confirm, point) is not { } option)
                 return false;
-            confirm.Options.Point(option);
+            UiPointer.Point(Pointed.Choice, option);
             return true;
         }
         if (Window.Overlay.Choice is { } choice)
         {
             if (_ui.ChoiceAt((Vector2I)Size, choice, point) is not { } picked)
                 return false;
-            choice.Choices.Point(picked);
+            UiPointer.Point(Pointed.Choice, picked);
             return true;
         }
         var at = point - (Vector2)_origin;
@@ -432,26 +413,26 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         {
             case BarterMenu { HasPopup: false } barter:
                 if (BarterMenu.PileLayout.RowAt(barter.Pile, at.X, at.Y) is { } pile)
-                    barter.Point(true, pile);
+                    UiPointer.Point(Pointed.Pile, pile);
                 else if (PartyMenu.Layout(PartyList.Inventory).RowAt(Menu.Inventory, at.X, at.Y) is { } party)
-                    barter.Point(false, party);
+                    UiPointer.Point(Pointed.Carried, party);
                 else
                     return false;
                 return true;
             case TrainingMenu { HasPopup: false } training:
                 if ((training.OnSpells ? TrainingMenu.Layout.RowAt(training.Spells, at.X, at.Y) : TrainingMenu.Layout.RowAt(training.Skills, at.X, at.Y)) is not { } trainer)
                     return false;
-                training.Point(trainer);
+                UiPointer.Point(Pointed.Row, trainer);
                 return true;
             case PartyMenu { Message: null } menu:
                 if (TabRowAt(menu, at) is not { } row)
                     return false;
-                menu.Point(row);
+                UiPointer.Point(Pointed.Row, row);
                 return true;
             case PostBattleMenu { HasPopup: false } postBattle:
                 if (TabRowAt(postBattle.Party, at) is not { } listed)
                     return false;
-                postBattle.Party.Point(listed);
+                UiPointer.Point(Pointed.Row, listed);
                 return true;
             default:
                 return false;

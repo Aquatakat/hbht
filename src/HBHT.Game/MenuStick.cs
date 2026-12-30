@@ -9,7 +9,7 @@ namespace HBHT.Game;
 /// (<see cref="Situation"/>, <see cref="GameControls"/>): the stick, the D-pad, the keys and the triggers, as the original's widgets
 /// read them (<c>Controller::ReadInput</c>, <c>BaseWidget::Control</c>). The stick and the triggers send an event whenever they
 /// move, so a direction counts once as it crosses <see cref="Press"/>, and lets go below <see cref="Release"/>. Every event goes
-/// through <see cref="Track"/> first, which also tells the session's <see cref="StickRepeat"/> (<see cref="Repeat"/>) of each
+/// through <see cref="Track"/> first, which also tells the session (<see cref="Hold"/>, <see cref="LetGo"/>) of each
 /// direction of the situation pressed and let go, so the core repeats a hold on its own ticks; a key's hold repeats as the system
 /// repeats the key. This translates and nothing more: what a press does is the core's (<see cref="Core.GameSession.Press"/>).
 /// </summary>
@@ -30,8 +30,11 @@ public sealed class MenuStick
     /// <summary>The axes' actions the last event pressed, and let go.</summary>
     private readonly HashSet<string> _pressed = [], _released = [];
 
-    /// <summary>The held directions the core repeats (<see cref="Core.GameSession.Stick"/>), told of each pressed and let go.</summary>
-    public StickRepeat? Repeat { get; set; }
+    /// <summary>What's told of each direction of the situation pressed, and whether it repeats while held (<see cref="Core.GameSession.Hold"/>).</summary>
+    public Action<MenuAction, bool>? Hold { get; set; }
+
+    /// <summary>What's told of each let go (<see cref="Core.GameSession.LetGo"/>).</summary>
+    public Action<MenuAction>? LetGo { get; set; }
 
     /// <summary>The situation the player is in, whose controls the events are read by (<see cref="Situations.Of"/>).</summary>
     public Situation Situation { get; set; } = Situation.Trek;
@@ -68,9 +71,9 @@ public sealed class MenuStick
                     if (!e.IsAction(directions[i]))
                         continue;
                     if (e.IsPressed())
-                        Repeat?.Press(MenuActions.Directions[i], repeats: e is InputEventJoypadButton);
+                        Hold?.Invoke(MenuActions.Directions[i], e is InputEventJoypadButton);
                     else
-                        Repeat?.Release(MenuActions.Directions[i]);
+                        LetGo?.Invoke(MenuActions.Directions[i]);
                 }
                 break;
         }
@@ -87,13 +90,13 @@ public sealed class MenuStick
                 return;
             _released.Add(action);
             if (direction >= 0)
-                Repeat?.Release(MenuActions.Directions[direction]);
+                LetGo?.Invoke(MenuActions.Directions[direction]);
         }
         else if (_held.Add(action))
         {
             _pressed.Add(action);
             if (direction >= 0)
-                Repeat?.Press(MenuActions.Directions[direction]);
+                Hold?.Invoke(MenuActions.Directions[direction], true);
         }
     }
 

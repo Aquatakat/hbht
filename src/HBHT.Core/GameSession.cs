@@ -560,6 +560,65 @@ public sealed class GameSession
         }
     }
 
+    /// <summary>
+    /// The pointer on something drawn that has a cursor, as the mouse hovers or its wheel turns: <paramref name="on"/> says what, and
+    /// <paramref name="at"/> which row, choice or key of it (<see cref="Pointed"/>). It's the one way the pointer moves the game's
+    /// cursors, so a tape keeps all it did (docs/systems/recordings.md); a click is this, then <see cref="Press"/>. Whether what it was on is up.
+    /// </summary>
+    public bool Point(Pointed on, int at)
+    {
+        switch (on)
+        {
+            case Pointed.Box:
+                var box = Scene?.Box ?? Trek.Box;
+                box.MoveCursor(at - box.Highlight);
+                return true;
+            case Pointed.Popup when Trek.Use.Popup?.Question is { } question:
+                question.Choices.Point(at);
+                return true;
+            case Pointed.Backdrop when Backdrop is { } page:
+                page.MoveCursor(at - page.Highlight);
+                return true;
+            case Pointed.BattleMenu when Battle?.Menu is { } held:
+                held.Point(at);
+                return true;
+            case Pointed.BattleScroll when Battle?.Menu is { } held:
+                held.ScrollBy(at);
+                return true;
+            case Pointed.Box or Pointed.Popup or Pointed.Backdrop or Pointed.BattleMenu or Pointed.BattleScroll:
+                return false;
+            default:
+                return Mode == GameMode.Menu ? Menu.Point(on, at) : SystemUp?.Point(on, at) ?? false;
+        }
+    }
+
+    /// <summary>The System tab's menu wherever one is up: the pause menu's, the title's or the short pause's.</summary>
+    public SystemMenu? SystemUp => Mode switch
+    {
+        GameMode.Menu => Menu.System,
+        GameMode.Title => Title!.Menu,
+        GameMode.ShortPause => ShortPause!.Menu,
+        _ => null,
+    };
+
+    /// <summary>
+    /// An input bound at the options' Controls page's prompt (<see cref="OptionsMenu.Bind"/>), which takes the prompt down. Whether one was
+    /// waiting.
+    /// </summary>
+    public bool Bind(string binding)
+    {
+        if (SystemUp is not { Page: SystemPage.Options, Options: { Prompt: not null } options })
+            return false;
+        options.Bind(binding);
+        return true;
+    }
+
+    /// <summary>A direction pressed and held from now, by the stick, the D-pad or a key (<see cref="StickRepeat.Press"/>).</summary>
+    public void Hold(MenuAction direction, bool repeats) => Stick.Press(direction, repeats);
+
+    /// <summary>A direction held is let go.</summary>
+    public void LetGo(MenuAction direction) => Stick.Release(direction);
+
     /// <summary>A click on a small portrait in the pause menu's Party windows: shows that member in one change (<see cref="Ui.PauseMenu.ShowMember"/>).</summary>
     public bool ShowMember(int steps) => Mode == GameMode.Menu && Menu.ShowMember(steps);
 

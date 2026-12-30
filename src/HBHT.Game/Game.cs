@@ -137,6 +137,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         GD.Print(JitReport.Line());
         AddInputs();
         Views.UiPointer.Host = PointerPress;
+        Views.UiPointer.PointHost = (on, at) => _session is { } session && Pointed(session, on, at);
         Views.UiPointer.HostTracks = true;
         Views.UiPointer.MemberHost = steps =>
         {
@@ -447,7 +448,16 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         AddChild(menu);
         // The core's menu steps by the scroll actor's clock, and the held directions are the session's.
         session.ScrollClock = () => (menu.ScrollFrame, menu.ScrollLength);
-        _stick.Repeat = session.Stick;
+        _stick.Hold = (direction, repeats) =>
+        {
+            session.Hold(direction, repeats);
+            _recording?.Event(new TapeEvent(TapeEventKind.Hold, direction.ToString(), Flag: repeats));
+        };
+        _stick.LetGo = direction =>
+        {
+            session.LetGo(direction);
+            _recording?.Event(new TapeEvent(TapeEventKind.LetGo, direction.ToString()));
+        };
         _backdrop = new BackdropLayer(plugins);
         AddChild(_backdrop);
         _cinematic = new CinematicLayer(plugins, _models!, _audio!);

@@ -31,6 +31,7 @@ public abstract partial class MenuWindowPanel : VBoxContainer
         _screen.MouseEntered += () =>
         {
             UiPointer.Host = Press;
+            UiPointer.PointHost = (on, at) => View.Window.Point(on, at);
             UiPointer.MemberHost = steps =>
             {
                 View.Window.ChangeMember(steps);

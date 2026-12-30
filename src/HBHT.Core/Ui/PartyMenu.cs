@@ -243,6 +243,15 @@ public sealed partial class PartyMenu : IPartyWindow
         }
     }
 
+    /// <summary>The list showing, or the crafting popup's while it's up.</summary>
+    public IScrollingList Working => Crafting is { } crafting ? crafting.Rows : List switch
+    {
+        PartyList.Inventory => Inventory,
+        PartyList.Stats => Stats,
+        PartyList.Skills => Skills,
+        _ => Spells,
+    };
+
     /// <summary>Puts the cursor of the popup, or of the list showing, on a row.</summary>
     public void Point(int row)
     {

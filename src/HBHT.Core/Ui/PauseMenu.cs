@@ -677,6 +677,17 @@ public sealed class PauseMenu
     };
 
     /// <summary>
+    /// The pointer on a part of the tab showing (<see cref="Pointed"/>). Pointing isn't a press: it makes no sound, and reaches the tab while
+    /// the menu slides, opens or closes. Whether what it was on is there.
+    /// </summary>
+    public bool Point(Pointed on, int at) => IsOpen && Tab switch
+    {
+        PauseTab.System => System.Point(on, at),
+        PauseTab.World => World.Point(on, at),
+        _ => Window.Point(on, at),
+    };
+
+    /// <summary>
     /// A click on one of the header's small portraits (docs/systems/ui.md#input): shows the member so far round the party from the one shown, in
     /// one change, each portrait moving from its place to its new one, with C-left's sound. A port addition: the original steps a
     /// member a press. Whether the window changes members here.

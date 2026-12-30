@@ -6,6 +6,7 @@ using System.Text.Json;
 using HBHT.Core.Cameras;
 using HBHT.Core.Combat;
 using HBHT.Core.Controls;
+using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
@@ -30,7 +31,8 @@ public sealed record TapeStart(string Set, string Chunk, float[] Local, float[] 
 /// <param name="Segment">The segment's number in its recording, from 1: the runtime starts one each time it builds its world.</param>
 /// <param name="Format">
 /// 2 since each drawn tick of a battle says what its budgets came to (<see cref="TapeBattle"/>). A tape of format 1 reads and replays
-/// still, but a battle on it under Combat Turns: Start Early parts (<see cref="BattlesTaped"/>).
+/// still, but a battle on it under Combat Turns: Start Early parts (<see cref="BattlesTaped"/>). 3 since the pointer in the menus, a direction
+/// held and an input bound are on it: an older tape has only the presses, so what the others did in a menu isn't replayed.
 /// </param>
 /// <param name="SavesFolder">The folder the pause menu listed saves from, which the replay copies so its menus list the same.</param>
 /// <param name="SearchesTaped">
@@ -44,7 +46,7 @@ public sealed record TapeStart(string Set, string Chunk, float[] Local, float[] 
 public sealed record TapeHeader(int Format, int Segment, DateTimeOffset Started, string[] Args, TapeStart Start, SessionSettings Playing,
     string[] Plugins, string? SavesFolder, bool SearchesTaped = false, bool SteersTaped = false)
 {
-    public const int CurrentFormat = 2;
+    public const int CurrentFormat = 3;
 
     /// <summary>The first format whose battles' ticks are on the tape (<see cref="TapeBattle"/>).</summary>
     public const int BattlesTaped = 2;
@@ -82,11 +84,19 @@ public enum TapeEventKind
     Stream,
 
     /// <summary>
-    /// The mouse put a cursor on a row, outside the pause menu (docs/systems/pause-menu.md#controls): <see cref="TapeEvent.Text"/> says whose, "box" (a conversation's
-    /// or a cut-scene's), "popup" (trek's question), "backdrop", "battleMenu" or "battleScroll" (the wheel, by
-    /// <see cref="TapeEvent.Number"/>), and <see cref="TapeEvent.Number"/> the row.
+    /// The pointer on something with a cursor, or its wheel (<see cref="GameSession.Point"/>): <see cref="TapeEvent.Text"/> is what it was on,
+    /// <see cref="Pointed"/>'s name from a small letter, and <see cref="TapeEvent.Number"/> which of its rows, or how many the wheel turned.
     /// </summary>
     Point,
+
+    /// <summary>A direction pressed and held from then (<see cref="GameSession.Hold"/>), with whether it repeats.</summary>
+    Hold,
+
+    /// <summary>A direction let go (<see cref="GameSession.LetGo"/>).</summary>
+    LetGo,
+
+    /// <summary>An input bound at the Controls page's prompt (<see cref="GameSession.Bind"/>).</summary>
+    Bind,
 
     /// <summary>
     /// A key typed into a save's name (the System tab's or the title's): <see cref="TapeEvent.Text"/> the character, or "rubout", "confirm"
@@ -104,7 +114,11 @@ public enum TapeEventKind
 /// <see cref="Outcome"/> what a press came to.
 /// </summary>
 public sealed record TapeEvent(TapeEventKind Kind, string? Text = null, int Number = 0, bool Flag = false, bool Flag2 = false,
-    string? Outcome = null);
+    string? Outcome = null)
+{
+    /// <summary>The pointer on something (<see cref="TapeEventKind.Point"/>).</summary>
+    public static TapeEvent Pointing(Pointed on, int at) => new(TapeEventKind.Point, JsonNamingPolicy.CamelCase.ConvertName(on.ToString()), at);
+}
 
 /// <summary>
 /// What a tick of the session is checked by: the mode, the player's body's centre and the camera drawn (<see cref="CameraLog.Shown"/>).

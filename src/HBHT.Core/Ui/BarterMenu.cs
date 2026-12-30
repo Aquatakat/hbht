@@ -233,6 +233,36 @@ public sealed class BarterMenu : IPartyWindow
         (pile ? Pile : Party.Inventory).Point(row);
     }
 
+    /// <summary>The list the window works in: the pile's, or the party's.</summary>
+    public IScrollingList Working => OnPile ? Pile : Party.Inventory;
+
+    public void Point(int row) => Point(OnPile, row);
+
+    /// <inheritdoc cref="IPartyWindow.Point(Pointed, int)"/>
+    public bool Point(Pointed on, int at)
+    {
+        switch (on)
+        {
+            case Pointed.Choice when Confirm is { } confirm:
+                confirm.Options.Point(at);
+                return true;
+            case Pointed.Choice when Overlay.Choice is { } choice:
+                choice.Choices.Point(at);
+                return true;
+            case Pointed.Row or Pointed.Pile or Pointed.Carried when !HasPopup:
+                Point(on == Pointed.Row ? OnPile : on == Pointed.Pile, at);
+                return true;
+            case Pointed.Scroll:
+                return Working.ScrollBy(at);
+            case Pointed.PileScroll:
+                return Pile.ScrollBy(at);
+            case Pointed.CarriedScroll:
+                return Party.Inventory.ScrollBy(at);
+            default:
+                return false;
+        }
+    }
+
     /// <summary>What C-down shows for the active list's row.</summary>
     public MenuDetails? Details() => (OnPile ? Pile : Party.Inventory).Current is { } row ? Party.ItemDetails(row.Instance) : null;
 

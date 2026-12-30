@@ -63,9 +63,12 @@ public sealed class MenuList<TRow> : IScrollingList
     {
         if (_rows.Count == 0)
             return;
-        Cursor = ((Cursor + by) % _rows.Count + _rows.Count) % _rows.Count;
+        Cursor = From(by);
         Scroll();
     }
+
+    /// <summary>The row so many from the cursor's, wrapping round: where <see cref="Move"/> would put it. 0 in an empty list.</summary>
+    public int From(int by) => _rows.Count == 0 ? 0 : ((Cursor + by) % _rows.Count + _rows.Count) % _rows.Count;
 
     /// <summary>Puts the cursor on a row, as hovering does.</summary>
     public void Point(int row)

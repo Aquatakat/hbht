@@ -61,7 +61,7 @@ public sealed partial class GameSessionTests
         var menu = session.Menu;
         menu.System.Items.Point(menu.System.Items.Rows.Count - 1);
         session.Press(MenuAction.Accept);
-        menu.System.PointQuit(choice);
+        menu.System.Point(Pointed.Choice, choice);
         session.Press(MenuAction.Accept);
 
         // No scroll rolls up first.

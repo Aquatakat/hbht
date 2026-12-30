@@ -352,6 +352,30 @@ public sealed partial class HeadlessHost
     public PressOutcome Press(MenuAction action) =>
         Recording is { } recording ? recording.Press(action, false, Session.Press(action)) : Session.Press(action);
 
+    /// <summary>The pointer, to what's up (<see cref="GameSession.Point"/>), as the mouse's between ticks. Whether what it was on is up.</summary>
+    public bool Point(Pointed on, int at)
+    {
+        if (!Session.Point(on, at))
+            return false;
+        Recording?.Event(TapeEvent.Pointing(on, at));
+        return true;
+    }
+
+    /// <summary>A direction pressed on the stick and held (<see cref="GameSession.Hold"/>), as the runtime tells it, with the press that goes with it.</summary>
+    public void Hold(MenuAction direction)
+    {
+        Session.Hold(direction, repeats: true);
+        Recording?.Event(new TapeEvent(TapeEventKind.Hold, direction.ToString(), Flag: true));
+        Press(direction);
+    }
+
+    /// <summary>The direction let go (<see cref="GameSession.LetGo"/>).</summary>
+    public void LetGo(MenuAction direction)
+    {
+        Session.LetGo(direction);
+        Recording?.Event(new TapeEvent(TapeEventKind.LetGo, direction.ToString()));
+    }
+
     /// <summary>
     /// A recording the host writes as it plays by its policies, as the runtime writes one under <c>--record</c> (docs/systems/cameras.md,
     /// the camera recordings): a segment for each session it starts, its every tick and press. Set it before the session starts, by

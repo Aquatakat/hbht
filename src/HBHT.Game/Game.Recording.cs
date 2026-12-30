@@ -53,6 +53,15 @@ public partial class Game
         return outcome;
     }
 
+    /// <summary>The pointer on something with a cursor (<see cref="GameSession.Point"/>), on the tape if it was up. Whether it was.</summary>
+    private static bool Pointed(GameSession session, Pointed on, int at)
+    {
+        if (!session.Point(on, at))
+            return false;
+        _recording?.Event(TapeEvent.Pointing(on, at));
+        return true;
+    }
+
     /// <summary>Something done to the game that the replay can't do again, on the tape for the replay to say.</summary>
     private static void Unreplayable(string what) => _recording?.Event(new TapeEvent(TapeEventKind.Unreplayable, what));
 

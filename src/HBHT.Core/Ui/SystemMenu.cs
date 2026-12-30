@@ -391,8 +391,42 @@ public sealed partial class SystemMenu
     /// <inheritdoc cref="ISystemPage.Point"/>
     public void Point(int row) => _page.Point(row);
 
-    /// <summary>Puts the quit box's cursor on a choice, as hovering does.</summary>
-    public void PointQuit(int choice) => Quitting?.Choices.Point(choice);
+    /// <summary>The question up over the page, which takes the presses: Quit Game's, the Renderer's, or the saves'.</summary>
+    public MenuChoice? Question => Overlay.Choice ?? Saves?.Choice;
+
+    /// <summary>
+    /// The pointer on a part of the menu (<see cref="Pointed"/>): the question's choice while one is up, a row of the page, a key of the
+    /// name entry, a save, an options page's first line in view, or a place on a volume's bar. Whether it was there.
+    /// </summary>
+    public bool Point(Pointed on, int at)
+    {
+        if (Question is { } question)
+        {
+            if (on == Pointed.Choice)
+                question.Choices.Point(at);
+            return on == Pointed.Choice;
+        }
+        switch (on)
+        {
+            case Pointed.Row:
+                Point(at);
+                return true;
+            case Pointed.Key when Rename is { } entry && Overlay.Message is null:
+                entry.Point(at);
+                return true;
+            case Pointed.Save when Page == SystemPage.Saves:
+                Saves!.Shift(at - Saves.Slot);
+                return true;
+            case Pointed.View when Page == SystemPage.Options && Options!.Prompt is null:
+                Options.ScrollTo(at);
+                return true;
+            case Pointed.Volume when OnVolume:
+                Options!.Change(at - Options.Rows.Current!.Value);
+                return true;
+            default:
+                return false;
+        }
+    }
 
     /// <summary>
     /// Puts Quit Game's question up, its cursor on Quit to Desktop, warning of progress to lose if there's any: in the shop's colours,

@@ -145,13 +145,7 @@ public partial class Game
         if (_session is not { } session || session.Mode is not (GameMode.Menu or GameMode.Title or GameMode.Conversation or GameMode.Popup
             or GameMode.Backdrop or GameMode.CutScene or GameMode.ShortPause))
             return;
-        var system = session.Mode switch
-        {
-            GameMode.Title => session.Title!.Menu,
-            GameMode.ShortPause => session.ShortPause!.Menu,
-            _ => session.Menu.System,
-        };
-        if (system?.Options?.Prompt is not null)
+        if (session.SystemUp?.Options?.Prompt is not null)
             return;
         if (Pressed(session, action) != PressOutcome.Ignored)
             ShowPressed(session);
@@ -177,25 +171,24 @@ public partial class Game
                 choice = Views.UiPointer.BlockAt(layout.Choices, _trekScreen.ToCanvas(mouse.Position));
                 if (choice is { } said)
                 {
-                    _recording?.Event(new TapeEvent(TapeEventKind.Point, "box", said));
-                    box.Point(said);
+                    Pointed(session, Core.Ui.Pointed.Box, said);
+                    box.QueueRedraw();
                 }
                 else
                     return click;
                 break;
             case GameMode.Popup when _popupView?.Popup is { } popup:
-                if (popup.Question is not { } question)
+                if (popup.Question is null)
                     break;
                 choice = _popupView.ChoiceAt(_trekScreen.ToCanvas(mouse.Position));
                 if (choice is { } picked)
                 {
-                    _recording?.Event(new TapeEvent(TapeEventKind.Point, "popup", picked));
-                    question.Choices.Point(picked);
+                    Pointed(session, Core.Ui.Pointed.Popup, picked);
                 }
                 else
                     return click;
                 break;
-            case GameMode.Backdrop when _backdrop?.Page is { Layout: { } page } backdrop:
+            case GameMode.Backdrop when _backdrop?.Page is { Layout: { } page }:
                 if (page.Choices.Count == 0)
                     break;
                 var screen = _backdrop.Screen;
@@ -203,8 +196,7 @@ public partial class Game
                 choice = Views.UiPointer.BlockAt(page.Choices, screen.ToCanvas(mouse.Position) - frame);
                 if (choice is { } row)
                 {
-                    _recording?.Event(new TapeEvent(TapeEventKind.Point, "backdrop", row));
-                    backdrop.MoveCursor(row - backdrop.Highlight);
+                    Pointed(session, Core.Ui.Pointed.Backdrop, row);
                 }
                 else
                     return click;
@@ -241,15 +233,13 @@ public partial class Game
             var row = menu.RowAt(frame.X, frame.Y);
             if (turn != 0)
             {
-                _recording?.Event(new TapeEvent(TapeEventKind.Point, "battleScroll", turn));
-                menu.ScrollBy(turn);
+                Pointed(session, Core.Ui.Pointed.BattleScroll, turn);
                 return Handled();
             }
             // A pointer that hasn't moved hovers nothing, so a mouse left lying over a row doesn't take the cursor back from the keys.
             if (row is not { } at || e is InputEventMouseMotion && Views.UiPointer.Still)
                 return false;
-            _recording?.Event(new TapeEvent(TapeEventKind.Point, "battleMenu", at));
-            menu.Point(at);
+            Pointed(session, Core.Ui.Pointed.BattleMenu, at);
             if (Views.UiPointer.Clicked(e) && Pressed(session, menu.Items ? MenuAction.AppraiseRelease : MenuAction.DetailsRelease) != PressOutcome.Ignored)
                 ShowPressed(session);
             return Handled();
@@ -330,17 +320,10 @@ public partial class Game
     /// </summary>
     private bool BindPrompted(GameSession session, InputEvent e)
     {
-        var system = session.Mode switch
-        {
-            GameMode.Menu => session.Menu.System,
-            GameMode.Title => session.Title!.Menu,
-            GameMode.ShortPause => session.ShortPause!.Menu,
-            _ => null,
-        };
-        if (system is not { Page: SystemPage.Options, Options: { Prompt: not null } options })
+        if (session.SystemUp is not { Page: SystemPage.Options, Options.Prompt: not null })
             return false;
-        if (InputBindings.Of(e) is { } binding)
-            options.Bind(binding);
+        if (InputBindings.Of(e) is { } binding && session.Bind(binding))
+            _recording?.Event(new TapeEvent(TapeEventKind.Bind, binding));
         _menu!.Redraw();
         _titleLayer?.Redraw();
         _shortPause?.Redraw();

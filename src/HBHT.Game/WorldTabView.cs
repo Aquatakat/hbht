@@ -111,7 +111,7 @@ public partial class WorldTabView : Control, IPauseTab<WorldMenu>
                 AcceptEvent();
                 return;
             }
-            Menu.MoveCursor(choice == WorldChoice.Camp ? -1 : 1);
+            UiPointer.Point(Pointed.Row, (int)choice);
         }
         else
             return;
