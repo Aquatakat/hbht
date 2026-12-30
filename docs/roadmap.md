@@ -39,7 +39,7 @@ The user's request, Dec 29, 2026, for later. Claude wrote most of the text that 
 
 The user's request, Dec 30, 2026. A menu or a HUD becomes a record that a mod can patch by the element or replace whole, and the game's own move to it one screen at a time, so there's one menu system in the end ([ADR 0014](adr/0014-menus-keep-the-originals-layouts.md)). A screen's old view goes once its new one looks the same. Pixel-exact isn't the bar: the user accepts a small difference, such as a feathered corner's shading.
 
-What the design holds to, which a prototype (G0, Dec 30, 2026, on the branch `spike/menus-g0`, not for merging) bore out on a message box, the Party tab's item list with its details, and the scroll:
+What the design holds to, which a prototype (G0, in two rounds, Dec 30, 2026, on the branch `spike/menus-g0`, not for merging) bore out on a message box, the Party tab's item list with its details, and the scroll:
 
 - **A format of our own, not Godot scenes.** A `.tscn` can run code as it loads, with no script file in it, and two mods can't patch one by the field. The format names nothing of Godot's. Built from Godot's controls, the item list took about half the code, but text wrapped at other words and the pixels didn't match.
 - **Five layout rules:** a place (a fraction of the parent, a pivot and an offset), a size by axis (a number, a share, the content's or what's left, with a largest), a row or column with margins, a bound list that scrolls, and a clip, whose edge may be soft.
@@ -49,6 +49,12 @@ What the design holds to, which a prototype (G0, Dec 30, 2026, on the branch `sp
 - **Fonts** are a mod's own, bitmap or TTF/OTF. **Boxes** are drawn without textures: feather by side, border, rounded corners. A 9-slice is there for art.
 - **Components.** A menu can hold another as an element, with parameters and a slot for what goes inside it.
 - **The scroll is a component, not a part built into the engine,** the user's suggestion. Any box can mask what's in it, and a mask's edge is a property like any other: fixed, eased over a transition, set by Lua, or following a named part of a 3D scene in the same menu. The scroll is two 3D scenes, and a masked slot for the tabs whose edges follow the rollers. Following is worked out on each drawn frame, after the scenes are posed; Lua runs by the tick, so an edge it sets lags on a faster display. The parts a menu follows are named in the scene's or actor's record.
+- **What the scroll asks of the format,** each an option any menu can use, which a second round proved against today's scroll in every way it opens, holds, turns back and closes, at five sizes:
+  - **A track** joins animations into one movement with named stops, and a transition says which stop to head for. An element can have a furthest stop of its own, as the World end's roller does in a battle. The way back has animations of its own, matched to the way out by position, as the original's closings aren't its openings backwards (up to about 10 pixels off). Tracks are the core's, in whole ticks, so that the core no longer asks the view for the animation's frame.
+  - **A transition's input length,** apart from its animation's.
+  - **A camera that follows a part** once it's far enough from the middle, with how far its picture moves. A fixed one, or an orthographic one, draws the rollers wrong. **Which parts a 3D scene shows,** as each roller is drawn from a copy of the scroll.
+  - **Parameters for a component,** and **a group that fades as one picture.** Neither has been tried. Without the second, one roller shows faintly through the other as the Party tab's scroll fades.
+  - It differs from today's in two ways, both accepted: no sliver of the world shows between a roller and the paper, and closing from the Party tab in the last two ticks of the scroll's running on takes 1 or 2 ticks less.
 - **Lua for menus has a sandbox of its own,** which reads the game and asks only for the menu's commands. Its state goes when the menu closes.
 - **A menu that fails to load falls back to the base one,** and there's always a way out. The import page and error messages can't be replaced.
 
