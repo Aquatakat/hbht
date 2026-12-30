@@ -148,7 +148,7 @@ public sealed partial class PartyMenu : IPartyWindow
     /// gives the Fire Flask's icon, <c>0x1000</c>, for any held; the port gives the held one's own, the same in the base game).
     /// </summary>
     private RecordId? ShownIcon(EquipmentSlot slot) =>
-        slot == EquipmentSlot.Weapon && Shown is { } member && Combat?.Held?.Invoke(member) is { } held ? held.Icon : Worn(slot)?.Item.Icon;
+        slot == EquipmentSlot.Weapon && Shown is { } member && Party.Battle?.InHand(member) is { } held ? held.Icon : Worn(slot)?.Item.Icon;
 
     /// <summary>What the member shown wears in a slot.</summary>
     public ItemInstance? Worn(EquipmentSlot slot) => Worn(slot, Shown);

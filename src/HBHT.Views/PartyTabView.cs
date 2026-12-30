@@ -369,7 +369,7 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
     /// </summary>
     private int? TabSide(Vector2 at)
     {
-        var combat = Menu.Combat is not null;
+        var combat = Menu.Party.InBattle;
         var arrow = new Rect2(SliderAt, _ui.Size(combat ? MenuImages.SliderLeft : MenuImages.SliderBoth)).GrowIndividual(2, 3, 2, 3);
         if (arrow.HasPoint(at))
             return combat || at.X < arrow.GetCenter().X ? -1 : 1;
@@ -598,7 +598,7 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         Health(HealthPiece.Position, _ui.Main);
         Silhouette(SilhouettePiece.Position);
         // Combat's pause turns the arrow under the knotwork to point left only.
-        _ui.Image(_canvas, Menu.Combat is not null ? MenuImages.SliderLeft : MenuImages.SliderBoth, SliderAt.X, SliderAt.Y, color: PartyMenu.TextColor);
+        _ui.Image(_canvas, Menu.Party.InBattle ? MenuImages.SliderLeft : MenuImages.SliderBoth, SliderAt.X, SliderAt.Y, color: PartyMenu.TextColor);
     }
 
     /// <summary>

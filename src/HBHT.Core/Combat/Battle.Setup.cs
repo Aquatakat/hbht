@@ -60,6 +60,7 @@ public sealed partial class Battle
             StartPartOfDay = game.Weather.PartOfDay ?? game.Clock.Date.PartOfDay,
         };
         battle.Build(rules, ally);
+        game.Party.Battle = battle;
         if (drawn is not null)
         {
             battle.Lens = LensWorld.Of(drawn, CameraScene.FieldOf(battle), CameraArena.Reach);

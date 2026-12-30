@@ -24,6 +24,8 @@ public enum HealOutcome
     /// Herbs after its herb is used up.
     /// </summary>
     Barred,
+    /// <summary>It isn't used here, or not at them (<see cref="SkillActions.InMenu"/>, <see cref="SkillActions.Treats"/>). Nothing is used.</summary>
+    NotAllowed,
 }
 
 public readonly record struct HealResult(HealOutcome Outcome, int Amount = 0);
@@ -65,6 +67,22 @@ public static class SkillActions
         }
     }
 
+    /// <summary>
+    /// A skill's actions a party may take up from the Party tab now: <see cref="InMenu(CharacterRules, SkillId)"/>'s in trek, and none in
+    /// a battle, where 1.0's Healer popup stays shut, so what only it offers, Restore, is trek's alone.
+    /// </summary>
+    public static IReadOnlyList<SkillAction> InMenu(Party party, Character user, SkillId skill) =>
+        [.. InMenu(user.Rules, skill).Where(a => InMenu(party, a))];
+
+    private static bool InMenu(Party party, SkillAction action) => !party.InBattle && action.Places.HasFlag(SkillActionPlaces.Menu);
+
+    /// <summary>
+    /// Whether a member may use an action at another, or at themselves: at the living, and not at the user for one that's for others (Lay
+    /// On Hands; <c>WidgetMenuHealer::LayOnHands</c>, <c>HealWithHerbs</c>).
+    /// </summary>
+    public static bool Treats(SkillAction action, Character user, Character target) =>
+        !target.IsDead && (target != user || action.Target != ActionTarget.OtherAlly);
+
     /// <summary>A skill's actions in the Party tab's popup, in their order (<c>get_crafting_menu</c>).</summary>
     public static IReadOnlyList<SkillAction> InMenu(CharacterRules rules, SkillId skill) =>
         [.. (rules[skill].Actions ?? []).Where(a => a.Places.HasFlag(SkillActionPlaces.Menu))];
@@ -99,7 +117,8 @@ public static class SkillActions
     /// <c>Party::HealingFunc2</c>, and in a battle <c>Party.LayOnHands</c> <c>0x80077778</c> and <c>Party.HealWithHerbs</c>
     /// <c>0x8007798C</c>): nothing done if it isn't <see cref="Needed"/>; what it uses taken, or nothing done without it; the check's
     /// Stamina, if paid first, found; barred, if an effect of it is; its own Stamina found and paid; the check made; and the
-    /// effects landed at the check's step, or the skill's level without one. What it healed or restored.
+    /// effects landed at the check's step, or the skill's level without one. What it healed or restored. Out of a battle's own turns
+    /// (<paramref name="on"/>) it's the Party tab's, which a battle has none of, at those it <see cref="Treats"/>.
     /// </summary>
     /// <param name="stat">The stat chosen to restore.</param>
     /// <param name="barred">Whether an effect of it is barred in the battle (<see cref="IMagicHost.Bars"/>; 1.0's, a heal in <c>Game.Mode</c> 2 with the Shadow in it).</param>
@@ -108,6 +127,8 @@ public static class SkillActions
         bool barred = false, (Combatant User, Combatant Target, IMagicHost Host)? on = null)
     {
         var (skill, action) = choice;
+        if (on is null && (!InMenu(party, action) || !Treats(action, user, target)))
+            return new(HealOutcome.NotAllowed);
         if (!Needed(action, target, stat))
             return new(HealOutcome.AlreadyWell);
         // What a heal gained is counted from before anything's paid, so a Healer healing themselves counts the Stamina it cost.

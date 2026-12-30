@@ -215,8 +215,12 @@ public partial class CharacterPanel : PagePanel
             var off = new Button { Text = "Take off", TooltipText = "Into the party's inventory, with its battery and charges." };
             off.Pressed += () =>
             {
-                _result.Text = party.Unequip(c, item) ? $"{item.Item.Name} taken off."
-                    : item.Item.Record.Fixed ? $"{item.Item.Name} can't be taken off." : "The inventory has no room for it.";
+                _result.Text = party.TakeOff(c, item) switch
+                {
+                    EquipRefusal.None => $"{item.Item.Name} taken off.",
+                    EquipRefusal.Fixed => $"{item.Item.Name} can't be taken off.",
+                    _ => "The inventory has no room for it.",
+                };
                 Refresh();
             };
             worn.AddChild(off);

@@ -16,6 +16,8 @@ public enum CraftResult
     StackFull,
     /// <summary>The member's skill is below the recipe's level.</summary>
     TooLow,
+    /// <summary>Nothing is made in a battle. Nothing is used.</summary>
+    InBattle,
 }
 
 /// <summary>
@@ -53,6 +55,8 @@ public static class Crafting
     /// </summary>
     public static CraftResult Brew(Party party, Character member, RecipeRecord recipe, IRandom random)
     {
+        if (party.InBattle)
+            return CraftResult.InBattle;
         var inventory = party.Inventory;
         if (recipe.Ingredients.Any(i => inventory.Count(i.Item) < i.Count))
             return CraftResult.MissingIngredients;
@@ -76,7 +80,12 @@ public static class Crafting
     /// </summary>
     public static CraftResult MakeArmor(Party party, Character member, RecipeRecord recipe, IRandom random)
     {
+        if (party.InBattle)
+            return CraftResult.InBattle;
         var inventory = party.Inventory;
+        // Its list offers no recipe past the member's level (WidgetArmorCraft), so 1.0 never comes to make one.
+        if (SkillId.TryOf(recipe.Skill) is { } needed && member.Skills.Base(needed) < recipe.Level)
+            return CraftResult.TooLow;
         // 1.0 masks the sum to 15 bits before it's doubled, which leaves the doubled sum's 16 bits, the check's total, as they are.
         var step = SkillId.TryOf(recipe.Skill) is { } skill ? CraftCheck(member, skill, random) : 0;
         if (recipe.Ingredients.Any(i => inventory.Count(i.Item) < i.Count))

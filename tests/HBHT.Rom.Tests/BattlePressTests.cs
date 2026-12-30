@@ -1,5 +1,6 @@
 using HBHT.Core.Chunks;
 using HBHT.Core.Combat;
+using HBHT.Core.Items;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 
@@ -120,6 +121,71 @@ public sealed class BattlePressTests(Na10Import fixture)
         Assert.False(battle.Press(MenuAction.Accept));
         battle.Unpause(flee: false);
         Assert.Equal(CombatState.Turn, battle.State);
+    }
+
+    /// <summary>
+    /// A battle's rules for what a member wears, asked of the party with no menu, and the Party tab saying what they refuse: only the
+    /// member whose turn it is changes anything, from the turn's pause, by who wears the item and not by who the tab shows
+    /// (<c>PartyMenu.InventoryA</c>, <c>0x80035FA0</c>); no armor or shield; a weapon off spends no turn, and one put on or a flask in
+    /// hand does.
+    /// </summary>
+    [Fact]
+    public void OnlyTheMemberWhoseTurnItIsChangesWhatTheyWearAndOnlyInThePause()
+    {
+        var run = Start();
+        var battle = run.Battle;
+        var party = run.Built.Game.Party;
+        var mover = run.Turn(c => c.Sheet.Equipment is { Weapon: { Item.Record.Fixed: not true }, Armor: not null }).Sheet;
+        var other = party.Members.First(m => m != mover && m.Equipment.Weapon is { Item.Record.Fixed: not true });
+        var (weapon, armor, others) = (mover.Equipment.Weapon!, mover.Equipment.Armor!, other.Equipment.Weapon!);
+        var flask = party.Inventory.Catalog[PotionId(BasePotion.FireFlask)];
+        var healing = party.Inventory.Catalog[PotionId(BasePotion.Healing)];
+        party.Inventory.Add(flask.Id);
+        party.Inventory.Add(healing.Id);
+
+        // In the turn itself, not even they do.
+        Assert.Equal(EquipRefusal.NotTheirTurn, party.TakeOff(mover, weapon));
+        Assert.Equal(EquipRefusal.NotTheirTurn, battle.HoldFlask(mover, flask));
+        Assert.True(battle.Press(MenuAction.Start));
+        Assert.Equal(EquipRefusal.NotTheirTurn, party.TakeOff(other, others));
+        Assert.Equal(EquipRefusal.NotTheirTurn, battle.HoldFlask(other, flask));
+        Assert.Equal(EquipRefusal.NotInBattle, party.TakeOff(mover, armor));
+        Assert.Equal(EquipRefusal.DrunkInBattle, battle.HoldFlask(mover, healing));
+        Assert.Same(others, other.Equipment.Weapon);
+        Assert.Same(armor, mover.Equipment.Armor);
+
+        // The tab, on the mover: another's worn weapon stays on, though the mover is the one shown; the mover's comes off.
+        var menu = PartyMenu.From(Set, party, party.Slots.ToList().IndexOf(mover), random: run.Built.Game.Random.World);
+        void Take(ItemInstance item)
+        {
+            menu.Inventory.Point(menu.Inventory.Rows.ToList().FindIndex(r => ReferenceEquals(r.Instance, item)));
+            menu.Accept();
+        }
+        void Dismiss()
+        {
+            for (var i = 0; i < 60; i++)
+                menu.Step();
+            menu.Accept();
+            for (var i = 0; i < 60 && menu.Message is not null; i++)
+                menu.Step();
+            Assert.Null(menu.Message);
+        }
+        Take(others);
+        Assert.Equal(MenuText.From(Set)[MenuText.NotTheirTurnToRemove], menu.Message!.Text);
+        Assert.Same(others, other.Equipment.Weapon);
+        Dismiss();
+        Take(armor);
+        Assert.Equal(MenuText.From(Set)[MenuText.NotInCombat], menu.Message!.Text);
+        Dismiss();
+        Take(weapon);
+        Assert.Null(menu.Message);
+        Assert.Null(mover.Equipment.Weapon);
+        Assert.Equal(CombatState.Turn, battle.NextState);
+
+        Assert.Equal(EquipRefusal.None, party.Equip(mover, weapon.Id));
+        Assert.Equal(CombatState.EndTurn, battle.NextState);
+        Assert.Equal(EquipRefusal.None, battle.HoldFlask(mover, flask));
+        Assert.Same(flask, battle.InHand(mover));
     }
 
     [Fact]

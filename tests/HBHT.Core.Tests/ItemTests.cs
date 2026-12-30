@@ -1287,7 +1287,7 @@ public class PartyItemTests
         worn.Battery = 1;
         worn.Charges = 0;
 
-        Assert.True(party.Unequip(alaron, worn));
+        Assert.Equal(EquipRefusal.None, party.TakeOff(alaron, worn));
 
         Assert.Equal(0, alaron.Equipment.GearCount);
         var stack = party.Inventory.Find(Charm.Id)!;
@@ -1306,7 +1306,7 @@ public class PartyItemTests
         worn.Battery = 1;
         worn.Charges = 0;
 
-        Assert.True(party.Unequip(alaron, worn));
+        Assert.Equal(EquipRefusal.None, party.TakeOff(alaron, worn));
 
         var stack = party.Inventory.Find(Charm.Id)!;
         Assert.Equal(2, stack.Quantity);
@@ -1325,9 +1325,9 @@ public class PartyItemTests
         }
         Assert.Equal(13, alaron.Stats.RawModified(Stat.Dexterity));
 
-        Assert.True(party.Unequip(alaron, alaron.Equipment.Weapon!));
-        Assert.True(party.Unequip(alaron, alaron.Equipment.Armor!));
-        Assert.True(party.Unequip(alaron, alaron.Equipment.Shield!));
+        Assert.Equal(EquipRefusal.None, party.TakeOff(alaron, alaron.Equipment.Weapon!));
+        Assert.Equal(EquipRefusal.None, party.TakeOff(alaron, alaron.Equipment.Armor!));
+        Assert.Equal(EquipRefusal.None, party.TakeOff(alaron, alaron.Equipment.Shield!));
 
         Assert.Empty(alaron.Equipment.All);
         Assert.Equal(3, party.Inventory.Stacks.Count);
@@ -1341,7 +1341,7 @@ public class PartyItemTests
         var staff = ItemData.Inst(Staff);
         alaron.Equipment.EquipWeapon(staff);
 
-        Assert.False(party.Unequip(alaron, staff));
+        Assert.Equal(EquipRefusal.Fixed, party.TakeOff(alaron, staff));
 
         Assert.Same(staff, alaron.Equipment.Weapon);
         Assert.False(party.Inventory.Has(Staff.Id));

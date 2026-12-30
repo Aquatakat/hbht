@@ -135,13 +135,6 @@ public sealed partial class PartyMenu
 
     private InventoryMessages? Messages => Party.Inventory.Catalog.Rules.Messages;
 
-    /// <summary>
-    /// In a battle's pause, its rules for the Party tab (<c>PartyMenu.InventoryA</c>, <c>0x80035FA0</c>): only the member whose turn it
-    /// is may change anything, a weapon changed or a flask taken in hand ends the turn, potions are drunk from C-up, and body armor and
-    /// shields stay as they are. Null in trek.
-    /// </summary>
-    public CombatPause? Combat { get; set; }
-
     // WidgetInvShop::AFunc. Whatever it does that isn't refused with a message, PartyMenu.InventoryA (0x80035fa0) ends
     // at 0x80036694 by crossfading the silhouette's changed slots and the header's numbers (PartyMenu.EquipmentChange,
     // HealthGoldChange): a potion drunk, a scroll read whatever it says, an item put on or taken off, a flask taken in hand.
@@ -151,17 +144,24 @@ public sealed partial class PartyMenu
             return;
         var numbers = Numbers;
         var slots = WornIcons;
-        if ((Combat is { } combat ? UseInCombat(combat, member, row) : null) ?? UseInTrek(member, row))
+        if (Use(member, row))
             ChangeHeader(numbers, slots);
     }
 
-    // A on the row out of a battle's turn rules: whether it did something.
-    private bool UseInTrek(Character member, InventoryRow row)
+    // A on the row: whether it did something. What a battle allows is the battle's (Battle.Refuses, Battle.HoldFlask), and what the member
+    // and the item allow the party's and the item's; here is only which of them A asks, and what it says when they refuse.
+    private bool Use(Character member, InventoryRow row)
     {
         if (row.Wearer is { } slot)
             return TakeOff(row, slot);
         switch (row.Item.Kind)
         {
+            case ItemKind.Potion when Party.Battle is { } battle:
+                var held = battle.HoldFlask(member, row.Item);
+                if (held != EquipRefusal.None)
+                    return Refused(held, member, row);
+                Refresh();
+                return true;
             case ItemKind.Potion:
                 var drink = Potions.Drink(Party, member, row.Item, Random);
                 Say(drink switch
@@ -172,116 +172,68 @@ public sealed partial class PartyMenu
                 });
                 Refresh();
                 return drink == DrinkResult.Drunk;
-            case ItemKind.Scroll:
+            case ItemKind.Scroll when !Party.InBattle:
                 Read(member, row.Item);
                 Refresh();
                 return true;
             default:
+                // A scroll too in a battle (Party.EquipScroll, 0x80075A58): worn in a gear slot, its spell on C-up, no turn spent.
                 return Equip(member, row);
-        }
-    }
-
-    // The combat pause's A (PartyMenu.InventoryA): whether it did something, or null if it leaves the row to trek's rules.
-    private bool? UseInCombat(CombatPause combat, Character member, InventoryRow row)
-    {
-        if (member != combat.Member)
-        {
-            Say(_text[row.Wearer is null ? MenuText.NotTheirTurnToEquip : MenuText.NotTheirTurnToRemove]);
-            return false;
-        }
-        if (row.Wearer is not null)
-        {
-            // Body armor and a shield can't come off in combat (Party.TakeOffArmor, 0x80076140); a weapon goes with no turn spent and
-            // leaves the member unarmed (Party.StowHeldItem).
-            if (row.Item.Kind is ItemKind.Body or ItemKind.Shield)
-            {
-                Say(_text[MenuText.NotInCombat]);
-                return false;
-            }
-            if (row.Item.Kind == ItemKind.Weapon && row.Item.Record.Fixed != true)
-            {
-                var off = TakeOff(row, row.Wearer.Value);
-                combat.WeaponChanged(false);
-                return off;
-            }
-            return null;
-        }
-        switch (row.Item.Kind)
-        {
-            case ItemKind.Potion when Potions.IsFlask(row.Item):
-                // Party.EquipFlaskInCombat (0x800753F0): the flask in hand, the turn over as the menu closes.
-                combat.HoldFlask(row.Item);
-                Refresh();
-                return true;
-            case ItemKind.Potion:
-                Say(_text[MenuText.PotionFromCUp]);
-                return false;
-            case ItemKind.Body or ItemKind.Shield:
-                Say(_text[MenuText.CantEquip]);
-                return false;
-            case ItemKind.Weapon:
-                // Party.EquipWeapon (0x800758CC), then Combatant.AfterEquipChange: the turn ends as the menu closes.
-                var before = member.Equipment.Weapon;
-                var equipped = Equip(member, row);
-                if (member.Equipment.Weapon != before)
-                    combat.WeaponChanged(true);
-                return equipped;
-            case ItemKind.Scroll:
-                // Party.EquipScroll (0x80075A58): worn in a gear slot, its spell on C-up, no turn spent.
-                return Equip(member, row);
-            default:
-                return null;
         }
     }
 
     // Taking off: the Archmage Staff stays with its wielder, and an item the inventory has no room for
-    // stays on without a word, as the original's does. False only for the staff, as the original's no room
+    // stays on without a word, as the original's does. False only for what's refused, as the original's no room
     // still ends with the header's crossfade.
     private bool TakeOff(InventoryRow row, int slot)
     {
         if (Party.Slots.ElementAtOrDefault(slot) is not { } wearer)
             return false;
-        if (row.Item.Record.Fixed == true)
+        switch (Party.TakeOff(wearer, row.Instance))
         {
-            Say(Format(MenuText.PowerfulMagic, row.Item.Name, wearer.Name));
-            return false;
+            case EquipRefusal.Fixed:
+                Say(Format(MenuText.PowerfulMagic, row.Item.Name, wearer.Name));
+                return false;
+            case EquipRefusal.NotTheirTurn:
+                Say(_text[MenuText.NotTheirTurnToRemove]);
+                return false;
+            case EquipRefusal.NotInBattle:
+                Say(_text[MenuText.NotInCombat]);
+                return false;
         }
-        Party.Unequip(wearer, row.Instance);
         Refresh();
         return true;
     }
 
-    // Party::GetEquipError's messages (equip_error_labels). Too many rings, no gear slot free, or no room for
-    // what it replaces give the general one, as GetEquipError3 and the item kinds' functions return 1.
     // Whether it was put on.
     private bool Equip(Character member, InventoryRow row)
     {
         var refusal = Party.Equip(member, row.Item.Id);
-        switch (refusal)
+        if (refusal != EquipRefusal.None)
+            return Refused(refusal, member, row);
+        Refresh();
+        // The cursor stays where it was, or on what's left of the stack it equipped from.
+        if (Inventory.Rows.Select((r, i) => (r, i)).FirstOrDefault(e => e.r.Wearer is null && e.r.Item == row.Item) is { r: not null } left)
+            Inventory.Point(left.i);
+        return true;
+    }
+
+    // Party::GetEquipError's messages (equip_error_labels). Too many rings, no gear slot free, or no room for
+    // what it replaces give the general one, as GetEquipError3 and the item kinds' functions return 1, and so do body armor and a shield
+    // in a battle. False, as nothing was done.
+    private bool Refused(EquipRefusal refusal, Character member, InventoryRow row)
+    {
+        Say(refusal switch
         {
-            case EquipRefusal.None:
-                Refresh();
-                // The cursor stays where it was, or on what's left of the stack it equipped from.
-                if (Inventory.Rows.Select((r, i) => (r, i)).FirstOrDefault(e => e.r.Wearer is null && e.r.Item == row.Item) is { r: not null } left)
-                    Inventory.Point(left.i);
-                return true;
-            case EquipRefusal.WrongAspect:
-                Say(_text[MenuText.WrongAspect]);
-                break;
-            case EquipRefusal.NeedsStrength:
-                Say(_text[MenuText.NeedsStrength]);
-                break;
-            case EquipRefusal.NeedsIntelligence:
-                Say(_text[MenuText.NeedsIntelligence]);
-                break;
-            case EquipRefusal.Fixed when member.Equipment.Weapon is { } staff:
-                // The port's refusal: the original lets the staff be replaced, and it vanishes.
-                Say(Format(MenuText.PowerfulMagic, staff.Item.Name, member.Name));
-                break;
-            default:
-                Say(_text[MenuText.CantEquip]);
-                break;
-        }
+            EquipRefusal.WrongAspect => _text[MenuText.WrongAspect],
+            EquipRefusal.NeedsStrength => _text[MenuText.NeedsStrength],
+            EquipRefusal.NeedsIntelligence => _text[MenuText.NeedsIntelligence],
+            EquipRefusal.NotTheirTurn => _text[MenuText.NotTheirTurnToEquip],
+            EquipRefusal.DrunkInBattle => _text[MenuText.PotionFromCUp],
+            // The port's refusal: the original lets the staff be replaced, and it vanishes.
+            EquipRefusal.Fixed when member.Equipment.Weapon is { } staff => Format(MenuText.PowerfulMagic, staff.Item.Name, member.Name),
+            _ => _text[MenuText.CantEquip],
+        });
         return false;
     }
 
@@ -301,13 +253,12 @@ public sealed partial class PartyMenu
     }
 
     // get_crafting_menu, from the skill's records (docs/systems/characters.md#skill-actions): a skill with one action in the Party tab opens it, one with more a popup of
-    // them under its ActionsTitle (the Healer's three tasks); a skill with none does nothing. In a battle's pause none opens: the user
-    // saw 1.0's Healer popup stay shut there (setup 6), so Restore is trek's alone.
+    // them under its ActionsTitle (the Healer's three tasks); a skill with none, as every one in a battle, does nothing.
     private void OpenCrafting(SkillId skill)
     {
-        if (Shown is not { } member || Combat is not null)
+        if (Shown is not { } member)
             return;
-        var actions = SkillActions.InMenu(member.Rules, skill);
+        var actions = SkillActions.InMenu(Party, member, skill);
         if (actions.Count == 1)
         {
             Open(member, new SkillActionChoice(skill, actions[0]), Member, null);
@@ -404,7 +355,7 @@ public sealed partial class PartyMenu
         var rows = new List<CraftingRow>();
         foreach (var (member, slot) in Party.Slots.Select((m, i) => (m, i)))
         {
-            if (member is null || member.IsDead || (choice.Action.Target == ActionTarget.OtherAlly && slot == user))
+            if (member is null || !SkillActions.Treats(choice.Action, Party.Slots[user]!, member))
                 continue;
             rows.Add(new CraftingRow(member.Name, Member: slot, Health: Format(MenuText.Health, member.Hp, member.MaxHp)));
         }
@@ -433,23 +384,4 @@ public sealed partial class PartyMenu
         Refresh();
         ChangeNumbers(before);
     }
-}
-
-/// <summary>
-/// What the Party tab may do in a battle's pause (<c>PauseMenu.Member</c>, <c>0x800DE9F0</c>): whose turn it is, and what the
-/// battle does as a flask is taken in hand or the weapon changes.
-/// </summary>
-/// <param name="Member">The member whose turn it is, the only one who may change anything; null on an enemy's turn.</param>
-/// <param name="HoldFlask">A flask taken in hand (<c>Combatant.SetSpellAction</c>), which ends the turn as the menu closes.</param>
-/// <param name="WeaponChanged">
-/// The weapon changed (<c>Combatant.AfterEquipChange</c>, <c>0x800610C0</c>), equipped (which ends the turn as the menu closes) or
-/// taken off (which doesn't).
-/// </param>
-/// <param name="Held">The flask or potion a member's combatant holds in hand (action 3), if any, which the silhouette's weapon slot shows.</param>
-public sealed record CombatPause(Character? Member, Action<Item> HoldFlask, Action<bool> WeaponChanged, Func<Character, Item?>? Held = null)
-{
-    /// <summary>The rules of <paramref name="battle"/>'s pause, for its current combatant.</summary>
-    public static CombatPause For(Combat.Battle battle) =>
-        new(battle.Current is { Controlled: false } c ? c.Sheet : null, battle.HoldFlaskFromMenu, battle.WeaponChangedFromMenu,
-            member => battle.Combatants.FirstOrDefault(c => c.Sheet == member && c.Action == Combat.CombatAction.Flask)?.Potion);
 }

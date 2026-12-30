@@ -212,6 +212,7 @@ public sealed partial class Battle
         Fx.Free();
         foreach (var combatant in Combatants)
             combatant.Sheet.EndBattleEffects(this);
+        Game.Party.Battle = null;
         Game.BringOutYourDead();
     }
 }

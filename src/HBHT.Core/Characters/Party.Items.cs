@@ -1,3 +1,4 @@
+using HBHT.Core.Combat;
 using HBHT.Core.Flags;
 using HBHT.Core.Items;
 using HBHT.Plugins;
@@ -18,6 +19,8 @@ public enum ScrollResult
     NeedsWizard,
     /// <summary>The spell is of another school, and the character isn't Chaos.</summary>
     WrongSchool,
+    /// <summary>Scrolls aren't read in a battle, where one is worn for its spell.</summary>
+    InBattle,
 }
 
 public sealed partial class Party
@@ -26,6 +29,15 @@ public sealed partial class Party
     public Party(ItemCatalog items, FlagNetwork? flags = null) => Inventory = new PartyInventory(items, flags);
 
     public PartyInventory Inventory { get; }
+
+    /// <summary>
+    /// The battle the party is in, from its start till it's left (<see cref="Battle.Begin"/>, <see cref="Battle.Leave"/>), null in trek:
+    /// what members put on, take off, drink, read and make goes by its rules while there's one, whoever asks.
+    /// </summary>
+    internal Battle? Battle { get; set; }
+
+    /// <summary>Whether the party is in a battle.</summary>
+    public bool InBattle => Battle is not null;
 
     /// <summary>
     /// Whether the party has an item, carried or equipped (<c>Party::hasItem</c>). Gear is looked for
@@ -58,12 +70,24 @@ public sealed partial class Party
     /// <remarks>
     /// The original lets anyone replace the Archmage Staff, which then vanishes with its bonuses still
     /// applied; here it's refused (<see cref="EquipRefusal.Fixed"/>). Gear is checked for a free slot
-    /// before what it replaces comes off, so with all 12 worn, nothing can be swapped.
+    /// before what it replaces comes off, so with all 12 worn, nothing can be swapped. In a battle its own rules come first
+    /// (<see cref="Combat.Battle.Refuses"/>), and a weapon put on ends the turn (<see cref="Combat.Battle.WeaponChanged"/>).
     /// </remarks>
     public EquipRefusal Equip(Character member, RecordId item)
     {
         if (Inventory.Find(item) is not { } stack)
             return EquipRefusal.CantUse;
+        if (Battle?.Refuses(member, stack.Item) is { } refusal and not EquipRefusal.None)
+            return refusal;
+        var weapon = stack.Item.Kind == ItemKind.Weapon;
+        refusal = PutOn(member, stack);
+        if (weapon && refusal == EquipRefusal.None)
+            Battle?.WeaponChanged(endsTurn: true);
+        return refusal;
+    }
+
+    private EquipRefusal PutOn(Character member, ItemStack stack)
+    {
         var thing = stack.Item;
         if (thing.Bonuses.Aspect is { } aspect && aspect != member.Aspect)
             return EquipRefusal.WrongAspect;
@@ -100,10 +124,25 @@ public sealed partial class Party
 
     /// <summary>
     /// Takes an item off a member and puts it in the inventory, with its battery and charges
-    /// (<c>Party::RemoveArmorFrom</c> and the rest). False if the inventory can't take it, or it's the
-    /// Archmage Staff, which stays.
+    /// (<c>Party::RemoveArmorFrom</c> and the rest). Refused if the inventory can't take it, if it's the
+    /// Archmage Staff, which stays, or by a battle's rules (<see cref="Combat.Battle.Refuses"/>), where a weapon taken off leaves the
+    /// member unarmed and the turn going on.
     /// </summary>
-    public bool Unequip(Character member, ItemInstance item)
+    public EquipRefusal TakeOff(Character member, ItemInstance item)
+    {
+        if (Battle?.Refuses(member, item.Item) is { } refusal and not EquipRefusal.None)
+            return refusal;
+        if (item.Item.Record.Fixed == true)
+            return EquipRefusal.Fixed;
+        if (!Unequip(member, item))
+            return EquipRefusal.NoRoom;
+        if (item.Item.Kind == ItemKind.Weapon)
+            Battle?.WeaponChanged(endsTurn: false);
+        return EquipRefusal.None;
+    }
+
+    // What's left once whoever asks may: a member leaving the party is stripped whatever the battle's rules.
+    private bool Unequip(Character member, ItemInstance item)
     {
         if (item.Item.Record.Fixed == true || !Stow(item))
             return false;
@@ -135,6 +174,8 @@ public sealed partial class Party
     /// <param name="spells">The spell records scrolls name.</param>
     public ScrollResult ReadScroll(Character member, RecordId scroll, Func<RecordId, SpellRecord> spells)
     {
+        if (InBattle)
+            return ScrollResult.InBattle;
         var wizard = member.Skills.Base(Skill.Wizard);
         if (wizard < 0)
             return ScrollResult.NotAWizard;

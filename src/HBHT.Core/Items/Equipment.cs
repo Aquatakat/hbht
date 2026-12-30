@@ -30,8 +30,14 @@ public enum EquipRefusal
     /// take back what it replaces.
     /// </summary>
     NoRoom,
-    /// <summary>What it would replace can't be taken off: the Archmage Staff.</summary>
+    /// <summary>It, or what it would replace, can't be taken off: the Archmage Staff.</summary>
     Fixed,
+    /// <summary>In a battle, only the member whose turn it is changes anything, and only from the turn's pause (<see cref="Combat.Battle.Refuses"/>).</summary>
+    NotTheirTurn,
+    /// <summary>In a battle, body armor and shields stay as they are.</summary>
+    NotInBattle,
+    /// <summary>In a battle, a potion that isn't a flask is drunk from C-up's menu, not taken in hand (<see cref="Combat.Battle.HoldFlask"/>).</summary>
+    DrunkInBattle,
 }
 
 /// <summary>

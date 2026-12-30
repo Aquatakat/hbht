@@ -247,10 +247,85 @@ public class PartyMenuActionTests
     {
         var (party, member) = Setup(new SkillLevels(Healer: 2));
         var menu = Menu(party);
-        menu.Combat = new CombatPause(member, _ => { }, _ => { }, _ => null);
+        InBattle(party, member);
 
         OpenSkill(menu, Skill.Healer);
         Assert.Null(menu.Crafting);
+    }
+
+    /// <summary>A battle with the member in it, as the party's from the battle's start till it's left.</summary>
+    private static Core.Combat.Combatant InBattle(CharacterParty party, Character member)
+    {
+        var fighter = new Core.Combat.Combatant(0, member, new EntityBody(RecordId.Hex(RecordTypes.Actor, 0x2D4A), 0.7f, 1, 1),
+            new Core.Movement.Body(System.Numerics.Vector3.Zero, 0.7f), Core.Combat.CombatantFlags.Active);
+        party.Battle = BattleFixtures.Create(1, 0, fighter);
+        return fighter;
+    }
+
+    /// <summary>
+    /// What a battle keeps from the Party tab it keeps from anyone who asks, not only from a menu that lists it: crafting, the Healer's
+    /// actions, a potion drunk, a scroll read, and anything put on or taken off outside the turn's pause.
+    /// </summary>
+    [Fact]
+    public void ABattleRefusesThePartyTabsActionsToWhoeverAsks()
+    {
+        var (party, member) = Setup(new SkillLevels(Healer: 2, Alchemist: 5));
+        var healing = party.Inventory.Catalog[PotionId(BasePotion.Healing)];
+        foreach (var item in new[] { Sword.Id, Scroll.Id, healing.Id })
+            party.Inventory.Add(item);
+        Assert.Equal(EquipRefusal.None, party.Equip(member, Sword.Id));
+        member.TakeDamage(5);
+        var hp = member.Hp;
+        InBattle(party, member);
+
+        Assert.Equal(EquipRefusal.NotTheirTurn, party.Equip(member, Scroll.Id));
+        Assert.Equal(EquipRefusal.NotTheirTurn, party.TakeOff(member, member.Equipment.Weapon!));
+        Assert.Equal(EquipRefusal.NotTheirTurn, party.Battle!.HoldFlask(member, healing));
+        Assert.Equal(DrinkResult.NotInTrek, Potions.Drink(party, member, healing, new ScriptedRandom()));
+        Assert.Equal(ScrollResult.InBattle, party.ReadScroll(member, Scroll.Id, _ => Fireball));
+        Assert.Empty(SkillActions.InMenu(party, member, Skill.Healer));
+        var restore = new SkillActionChoice(Skill.Healer, SkillActions.InMenu(member.Rules, Skill.Healer)[^1]);
+        Assert.Equal(HealOutcome.NotAllowed, SkillActions.Use(party, member, restore, member, new ScriptedRandom()).Outcome);
+        var recipe = TradeData.Recipe(1, Ids.AlchemistSkill, healing.Id, 1, 0);
+        Assert.Equal(CraftResult.InBattle, Crafting.Make(party, member, recipe, new ScriptedRandom()));
+
+        Assert.Equal((hp, Sword.Id), (member.Hp, member.Equipment.Weapon!.Id));
+        Assert.True(party.Inventory.Has(healing.Id) && party.Inventory.Has(Scroll.Id));
+        party.Battle = null;
+        Assert.Equal(DrinkResult.Drunk, Potions.CanDrink(member, healing));
+        Assert.NotEmpty(SkillActions.InMenu(party, member, Skill.Healer));
+    }
+
+    /// <summary>Whom the Healer's list leaves out, the action itself refuses: the dead, and the user for Lay On Hands.</summary>
+    [Fact]
+    public void AHealersActionRefusesWhomItsListLeavesOut()
+    {
+        var dead = PotionData.Member("Brenna", 1);
+        var (party, member) = Setup(new SkillLevels(Healer: 2), dead);
+        member.TakeDamage(5);
+        dead.TakeDamage(1000);
+        Assert.True(dead.IsDead);
+        var lay = new SkillActionChoice(Skill.Healer, SkillActions.InMenu(member.Rules, Skill.Healer)[0]);
+        Assert.Equal(ActionTarget.OtherAlly, lay.Action.Target);
+        var stamina = member.Stats.Modified(Stat.Stamina);
+
+        Assert.Equal(HealOutcome.NotAllowed, SkillActions.Use(party, member, lay, member, new ScriptedRandom()).Outcome);
+        Assert.Equal(HealOutcome.NotAllowed, SkillActions.Use(party, member, lay, dead, new ScriptedRandom()).Outcome);
+        Assert.Equal(stamina, member.Stats.Modified(Stat.Stamina));
+        Assert.True(dead.IsDead);
+    }
+
+    /// <summary>Armor past the member's level is refused with nothing used, as the Mechanic's list leaves it out.</summary>
+    [Fact]
+    public void ArmorPastTheMembersLevelIsRefused()
+    {
+        var (party, member) = Setup(new SkillLevels(Mechanic: 1));
+        var stamina = member.Stats.Modified(Stat.Stamina);
+        var recipe = TradeData.Recipe(1, Ids.MechanicSkill, Rock.Id, 2, 0);
+        Assert.Empty(Crafting.Offered(party, member, [recipe]));
+        Assert.Equal(CraftResult.TooLow, Crafting.Make(party, member, recipe, new ScriptedRandom()));
+        Assert.Equal(stamina, member.Stats.Modified(Stat.Stamina));
+        Assert.False(party.Inventory.Has(Rock.Id));
     }
 
     /// <summary>In a battle, the silhouette's weapon slot shows the flask a member holds in hand, as 1.0's does, while the weapon is still worn.</summary>
@@ -263,12 +338,11 @@ public class PartyMenuActionTests
         PointAt(menu, r => r.Item.Id == Sword.Id);
         menu.Accept();
         var flask = party.Inventory.Catalog[PotionId(BasePotion.FireFlask)];
-        Item? held = null;
-        menu.Combat = new CombatPause(member, _ => { }, _ => { }, m => m == member ? held : null);
+        var fighter = InBattle(party, member);
         var sword = party.Inventory.Catalog[Sword.Id].Icon;
         Assert.Equal(sword, menu.SlotImage(EquipmentSlot.Weapon));
 
-        held = flask;
+        (fighter.Action, fighter.Potion) = (Core.Combat.CombatAction.Flask, flask);
         Assert.Equal(flask.Icon, menu.SlotImage(EquipmentSlot.Weapon));
         Assert.Equal(flask.Icon, menu.WornIcons[(int)EquipmentSlot.Weapon]);
         Assert.Equal(Sword.Id, member.Equipment.Weapon?.Id);

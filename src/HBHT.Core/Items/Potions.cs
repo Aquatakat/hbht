@@ -70,7 +70,8 @@ public static class Potions
     /// <param name="on">The member's combatant, drinking in a battle.</param>
     public static DrinkResult Drink(Party party, Character member, Item item, IRandom random, Combatant? on = null, IMagicHost? host = null)
     {
-        if (item.Kind != ItemKind.Potion || !party.Inventory.Has(item.Id))
+        // In a battle one is drunk as a turn's action, by the drinker's combatant.
+        if (item.Kind != ItemKind.Potion || !party.Inventory.Has(item.Id) || (party.InBattle && on is null))
             return DrinkResult.NotInTrek;
         var can = CanDrink(member, item, inBattle: on is not null);
         if (can != DrinkResult.Drunk)

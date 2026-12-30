@@ -366,7 +366,8 @@ public sealed partial class GameSessionTests
 
         var layOnHands = new SkillActionChoice(Skill.Healer,
             Data.Set.Get<SkillRecord>(RecordId.Decimal(RecordTypes.Skill, 2))!.Actions!.Single(a => a.Key == "layOnHands"));
-        Assert.Equal(HealOutcome.Barred, SkillActions.Use(game.Party, alaron.Sheet, layOnHands, alaron.Sheet, game.Random.Combat, barred: true).Outcome);
+        Assert.Equal(HealOutcome.Barred, SkillActions.Use(game.Party, alaron.Sheet, layOnHands, alaron.Sheet, game.Random.Combat, barred: true,
+            on: (alaron, alaron, battle)).Outcome);
 
         // The Healer's turn says why, rather than 1.0's "fails to perform healing" over it (the user's choice).
         alaron.SkillAction = layOnHands;

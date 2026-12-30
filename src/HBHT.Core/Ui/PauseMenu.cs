@@ -189,11 +189,11 @@ public sealed class PauseMenu
     /// opening on the Party tab, the System tab listing Options, and Flee while the party can flee (<see cref="Battle.CanFlee"/>);
     /// from any other state (27), the System tab alone, with Options.
     /// </summary>
-    /// <param name="rules">The Party tab's rules in the battle's pause: whose turn it is, and what a flask or a weapon change does.</param>
-    public void OpenCombat(bool partyTab, bool canFlee, CombatPause? rules = null)
+    /// <param name="turn">The member whose turn it is, whom the Party tab opens on; null on an enemy's.</param>
+    public void OpenCombat(bool partyTab, bool canFlee, Character? turn = null)
     {
         _combat = (partyTab, canFlee);
-        Open(partyTab ? PauseTab.Party : PauseTab.System, tabsLocked: false, rules: rules);
+        Open(partyTab ? PauseTab.Party : PauseTab.System, tabsLocked: false, turn: turn);
     }
 
     /// <summary>
@@ -273,7 +273,7 @@ public sealed class PauseMenu
     }
 
     /// <param name="brightens">Whether the world brightens again as it closes; the loot window and shops snap back.</param>
-    private void Open(PauseTab tab, bool tabsLocked, bool brightens = true, CombatPause? rules = null)
+    private void Open(PauseTab tab, bool tabsLocked, bool brightens = true, Character? turn = null)
     {
         Scroll = new PauseScroll((int)tab, brightens, holds: tabsLocked, lastTab: (int)LastTab);
         _exit = PauseExit.Close;
@@ -285,13 +285,12 @@ public sealed class PauseMenu
         _onBuilt.Clear();
         _saved = null;
         // The tab opens on the member last shown, or in a battle's pause the member whose turn it is (Combat.StatePause).
-        if (rules?.Member is { } current && _game.Party.Slots.ToList().IndexOf(current) is >= 0 and var slot)
+        if (turn is { } current && _game.Party.Slots.ToList().IndexOf(current) is >= 0 and var slot)
             _member = slot;
         // Skill checks and potions in trek draw from the world's stream.
         var party = Party = PartyMenu.From(_game.Plugins, _game.Party, _member, random: _game.Random.World);
         // An empty slot steps back to a member's, which is kept (DollMenu::InitMenu).
         _member = party.Member;
-        party.Combat = rules;
         Window = party;
         System = _combat is { CanFlee: var canFlee }
             ? SystemMenu.ForCombat(_game.Plugins, _settings, _game.Party, _savesFolder, canFlee, isSet: _game.Flags.Get,

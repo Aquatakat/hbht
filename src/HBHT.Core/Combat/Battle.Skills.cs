@@ -383,25 +383,46 @@ public sealed partial class Battle
     // ---- The pause menu's Party tab ----
 
     /// <summary>
-    /// A flask taken in hand from the pause menu's Party tab (<c>Party.EquipFlaskInCombat</c>, <c>0x800753F0</c>): it's the action, and
-    /// the turn ends as the menu closes (state 19).
+    /// Why a member may not put an item on or take it off now (<c>PartyMenu.InventoryA</c>, <c>0x80035FA0</c>): only the one whose turn
+    /// it is may, and only from the turn's pause, whoever the menu shows; and body armor and shields stay as they are
+    /// (<c>Party.TakeOffArmor</c>, <c>0x80076140</c>). <see cref="Characters.Party.Equip"/> and <see cref="Characters.Party.TakeOff"/> ask it of the battle the
+    /// party is in, before what they need themselves.
     /// </summary>
-    internal void HoldFlaskFromMenu(Item potion)
+    internal EquipRefusal Refuses(Character member, Item item)
     {
-        if (State != CombatState.Pause || Current is not { Controlled: false } c)
-            return;
-        c.HoldPotion(potion, this);
-        NextState = CombatState.EndTurn;
+        if (State != CombatState.Pause || Current is not { Controlled: false } c || c.Sheet != member)
+            return EquipRefusal.NotTheirTurn;
+        return item.Kind is ItemKind.Body or ItemKind.Shield ? EquipRefusal.NotInBattle : EquipRefusal.None;
     }
 
     /// <summary>
-    /// The weapon changed from the pause menu's Party tab (<c>Combatant.AfterEquipChange</c>, <c>0x800610C0</c>): a performance stops,
+    /// A member takes a flask in hand from the turn's pause (<c>Party.EquipFlaskInCombat</c>, <c>0x800753F0</c>): it's the action, and
+    /// the turn ends as the menu closes (state 19). Refused out of their turn, for a potion that's drunk, or with none carried.
+    /// </summary>
+    public EquipRefusal HoldFlask(Character member, Item potion)
+    {
+        if (Refuses(member, potion) is var refusal and not EquipRefusal.None)
+            return refusal;
+        if (!Potions.IsFlask(potion))
+            return EquipRefusal.DrunkInBattle;
+        if (!Game.Party.Inventory.Has(potion.Id))
+            return EquipRefusal.CantUse;
+        Current!.HoldPotion(potion, this);
+        NextState = CombatState.EndTurn;
+        return EquipRefusal.None;
+    }
+
+    /// <summary>The flask or potion a member's combatant holds in hand (action 3), if any.</summary>
+    public Item? InHand(Character member) => Combatants.FirstOrDefault(c => c.Sheet == member && c.Action == CombatAction.Flask)?.Potion;
+
+    /// <summary>
+    /// The weapon changed in the turn's pause (<c>Combatant.AfterEquipChange</c>, <c>0x800610C0</c>): a performance stops,
     /// healing is put away, the action is the weapon's, it has moved, and a spell of the weapon's is no longer selected; equipped, the
     /// turn ends as the menu closes (state 19). Taken off, the member is left without one, and the turn goes on.
     /// </summary>
-    internal void WeaponChangedFromMenu(bool endsTurn)
+    internal void WeaponChanged(bool endsTurn)
     {
-        if (State != CombatState.Pause || Current is not { Controlled: false } c)
+        if (Current is not { } c)
             return;
         if (c.Performing)
             c.StopPerforming(this);

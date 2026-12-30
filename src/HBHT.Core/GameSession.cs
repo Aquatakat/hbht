@@ -1278,7 +1278,7 @@ public sealed class GameSession
                 Menu.OpenTraining(training.Trainer);
                 break;
             case Transition.PauseBattle pause:
-                Menu.OpenCombat(pause.PartyTab, pause.CanFlee, Battle is { } battle ? CombatPause.For(battle) : null);
+                Menu.OpenCombat(pause.PartyTab, pause.CanFlee, Battle?.Current is { Controlled: false } turn ? turn.Sheet : null);
                 break;
             case Transition.PostBattle won:
                 Menu.OpenPostBattle(won.Spoils);
