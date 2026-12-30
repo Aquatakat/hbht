@@ -26,59 +26,65 @@ public sealed partial class PartyMenu
     /// <summary>The frames a list takes to slide in as the stick changes it, and how far it slides (<c>PartyMenu.ListsSlide</c>, <c>0x80031620</c>).</summary>
     public const int ListFrames = 20, ListDistance = 140;
 
-    private MenuSlide<(Character Member, IReadOnlyList<int> Order)>? _memberChange;
-    private MenuSlide<HeaderNumbers>? _numbersChange;
-    private MenuSlide<IReadOnlyList<RecordId?>>? _slotsChange;
-    private bool _slotsFromMember;
-
-    /// <summary>The member shown before the last change, while the portraits, name and icons change over to the new one.</summary>
-    public Character? Previous => _memberChange?.From.Member;
-
-    /// <summary>The portraits' order before the last change, which they move from.</summary>
-    public IReadOnlyList<int> PreviousOrder => _memberChange?.From.Order ?? [];
-
-    /// <summary>How far the portraits, name and icons have changed over to the member shown, eased, from 0 to 1.</summary>
-    public float MemberChange => _memberChange?.Change ?? 1;
+    /// <summary>
+    /// The member shown changing over from those before, with the order the portraits were in, which move from their places
+    /// in it: the portraits, the name and the icons.
+    /// </summary>
+    public MenuBlend<(Character Member, IReadOnlyList<int> Order)> MemberChange { get; } = new(MemberFrames, MenuTween.Ease);
 
     /// <summary>
-    /// The header's numbers before the last change to them, while they crossfade and the bar tweens to the ones now
+    /// The header's numbers crossfading from what they were, and the bar tweening to the ones now
     /// (<c>PartyMenu.HealthGoldChange</c>, <c>0x8003be5c</c>): a member change, or anything that changes the member shown,
     /// a potion drunk among them.
     /// </summary>
-    public HeaderNumbers? PreviousNumbers => _numbersChange?.From;
-
-    /// <summary>How far the numbers and the bar have changed over, eased, from 0 to 1.</summary>
-    public float NumbersChange => _numbersChange?.Change ?? 1;
+    public MenuBlend<HeaderNumbers> NumbersChange { get; } = new(MemberFrames, MenuTween.Ease);
 
     /// <summary>
-    /// What the silhouette's slots wore before the last change, each slot's icon or null where it wore nothing, while
-    /// they crossfade (<c>PartyMenu.EquipmentChange</c>, <c>0x8003e374</c>): a member change, or an item put on or taken off.
+    /// The silhouette changing over from what its slots wore, each slot's icon or null where it wore nothing, and whether a member
+    /// change did it, rather than an item put on or taken off (<c>PartyMenu.EquipmentChange</c>, <c>0x8003e374</c>).
     /// </summary>
-    public IReadOnlyList<RecordId?>? PreviousSlots => _slotsChange?.From;
-
-    /// <summary>How far the slots have changed over, eased, from 0 to 1.</summary>
-    public float SlotsChange => _slotsChange?.Change ?? 1;
+    public MenuBlend<(IReadOnlyList<RecordId?> Icons, bool FromMember)> SlotsChange { get; } = new(MemberFrames, MenuTween.Ease);
 
     /// <summary>
-    /// Whether a slot crossfades from <see cref="PreviousSlots"/> in the change under way. After an item is put on or taken
-    /// off, each slot whose item differs, as the original's <c>EquipmentChange</c>. After a member change, only a slot one
-    /// member wears something in and the other doesn't, one worn item changing to another at once: the user's choice.
+    /// What a slot shows as the silhouette changes over, the oldest first, and how much of each: an icon, or null for the empty
+    /// slot's image; just what it wears if it isn't changing. After an item is put on or taken off, a slot whose item differs
+    /// crossfades, as the original's <c>EquipmentChange</c>. After a member change, only a slot one member wears something in and
+    /// the other doesn't, one worn item changing to another at once: the user's choice.
     /// </summary>
-    public bool SlotCrossfades(EquipmentSlot slot) => PreviousSlots is { } before && (_slotsFromMember
-        ? (before[(int)slot] is null) != (Worn(slot) is null)
-        : before[(int)slot] != Worn(slot)?.Item.Icon);
+    public IReadOnlyList<(RecordId? Icon, float Share)> SlotShares(EquipmentSlot slot)
+    {
+        var shares = new List<(RecordId?, float)>();
+        var (icon, share) = (ShownIcon(slot), SlotsChange.Now);
+        foreach (var ((icons, fromMember), left) in SlotsChange.Past.Reverse())
+        {
+            var before = icons[(int)slot];
+            if (fromMember ? (before is null) == (icon is null) : before == icon)
+            {
+                // It shows what it changed to at once.
+                share += left;
+                continue;
+            }
+            shares.Insert(0, (icon, share));
+            (icon, share) = (before, left);
+        }
+        shares.Insert(0, (icon, share));
+        return shares;
+    }
 
-    /// <summary>The list sliding out as another slides in, with the way the lists move (1 right, −1 left), or null.</summary>
-    public MenuSlide<PartyList>? Slide { get; private set; }
-
-    /// <summary>How far the lists have slid, eased, from 0 to 1.</summary>
-    public float ListChange => Slide?.Change ?? 1;
+    // The lists the stick steps through, in order.
+    private IReadOnlyList<PartyList> _lists = Enum.GetValues<PartyList>();
 
     /// <summary>
-    /// Whether the header, the silhouette or the lists are still changing, which holds off a member change
-    /// (<c>PartyMenu.CanChange</c>, <c>0x800304b4</c>, which asks the portraits, the numbers' tweens, the silhouette's and the lists).
+    /// The lists side by side, over and over, so that the last slides on to the first (<see cref="ListAt"/>). A page on moves the
+    /// lists right, so the pages go from right to left.
     /// </summary>
-    public bool Changing => _memberChange is not null || _numbersChange is not null || _slotsChange is not null || Slide is not null;
+    public MenuStrip Strip { get; } = new(ListFrames, MenuTween.Ease);
+
+    /// <summary>The list on a page of the <see cref="Strip"/>.</summary>
+    public PartyList ListAt(int page) => _lists[(page % _lists.Count + _lists.Count) % _lists.Count];
+
+    /// <summary>Whether the header, the silhouette or the lists are still changing.</summary>
+    public bool Changing => MemberChange.Moving || NumbersChange.Moving || SlotsChange.Moving || Strip.Moving;
 
     /// <summary>The header's numbers as they stand, which a change to the member shown crossfades from.</summary>
     public HeaderNumbers Numbers => HeaderNumbers.Of(Shown);
@@ -89,19 +95,18 @@ public sealed partial class PartyMenu
     /// <summary>Starts the whole header and the silhouette changing over from the member shown.</summary>
     private void StartMemberChange()
     {
-        _memberChange = Shown is { } shown ? new MenuSlide<(Character, IReadOnlyList<int>)>((shown, PortraitOrder), 0, MemberFrames, MenuTween.Ease) : null;
+        if (Shown is { } shown)
+            MemberChange.Start((shown, PortraitOrder));
         ChangeNumbers(Numbers);
-        _slotsChange = new MenuSlide<IReadOnlyList<RecordId?>>(WornIcons, 0, MemberFrames, MenuTween.Ease);
-        _slotsFromMember = true;
+        SlotsChange.Start((WornIcons, true));
     }
 
     /// <summary>
     /// Crossfades the header's numbers from <paramref name="before"/> to the member shown's, and tweens the bar, over 15
     /// frames (<c>PartyMenu.HealthGoldChange</c>, <c>0x8003be5c</c>). The original does it always, even where they're the
-    /// same, and finishes a change still under way first, so the new one starts from what's shown.
+    /// same, and finishes a change still under way first; the port's goes on under the new one.
     /// </summary>
-    public void ChangeNumbers(HeaderNumbers before) =>
-        _numbersChange = new MenuSlide<HeaderNumbers>(before, 0, MemberFrames, MenuTween.Ease);
+    public void ChangeNumbers(HeaderNumbers before) => NumbersChange.Start(before);
 
     /// <summary>
     /// The header's numbers and the silhouette crossfading from how they stood, after A did something to the inventory
@@ -110,23 +115,15 @@ public sealed partial class PartyMenu
     private void ChangeHeader(HeaderNumbers numbers, IReadOnlyList<RecordId?> slots)
     {
         ChangeNumbers(numbers);
-        _slotsChange = new MenuSlide<IReadOnlyList<RecordId?>>(slots, 0, MemberFrames, MenuTween.Ease);
-        _slotsFromMember = false;
+        SlotsChange.Start((slots, false));
     }
-
-    /// <summary>Starts the list showing sliding out, the lists moving <paramref name="direction"/>'s way.</summary>
-    private void StartListSlide(int direction) => Slide = new MenuSlide<PartyList>(List, Math.Sign(direction), ListFrames, MenuTween.Ease);
 
     /// <summary>A frame of the member's, the numbers', the silhouette's and the list's changes.</summary>
     private void StepMotion()
     {
-        if (_memberChange?.Step() == false)
-            _memberChange = null;
-        if (_numbersChange?.Step() == false)
-            _numbersChange = null;
-        if (_slotsChange?.Step() == false)
-            _slotsChange = null;
-        if (Slide?.Step() == false)
-            Slide = null;
+        MemberChange.Step();
+        NumbersChange.Step();
+        SlotsChange.Step();
+        Strip.Step();
     }
 }

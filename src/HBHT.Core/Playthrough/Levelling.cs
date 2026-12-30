@@ -158,7 +158,7 @@ public sealed class Levelling(IMenuPolicy? inner = null, IReadOnlyList<Build>? b
         var list = pick.Stat is not null ? PartyList.Stats : pick.Skill is not null ? PartyList.Skills : PartyList.Spells;
         if (party.List != list)
             return MenuAction.Right;
-        if (party.Slide is not null || (window is TrainingMenu { Slide: not null }))
+        if (party.Strip.Moving)
             return MenuAction.None;
         var (row, cursor) = RowOf(window, party, pick);
         if (row < 0)

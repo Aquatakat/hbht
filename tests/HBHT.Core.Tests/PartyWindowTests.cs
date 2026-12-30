@@ -75,8 +75,6 @@ public class PartyWindowTests(BarterPlugins fixture) : IClassFixture<BarterPlugi
         IPartyWindow tabWindow = tab;
         tabWindow.Sideways(-1);
         Assert.Equal(PartyList.Spells, tab.List);
-        while (tab.Slide is not null)
-            tab.Step();
         tabWindow.Sideways(1);
         Assert.Equal(PartyList.Inventory, tab.List);
 
@@ -92,15 +90,12 @@ public class PartyWindowTests(BarterPlugins fixture) : IClassFixture<BarterPlugi
         Assert.False(training.OnSpells);
         ((IPartyWindow)training).Sideways(-1);
         Assert.True(training.OnSpells);
-        // The trainer's lists slide, the way the Party tab's do, and a press while they slide does nothing.
-        Assert.Equal((false, 1), (training.Slide!.From, training.Slide.Direction));
-        ((IPartyWindow)training).Sideways(1);
-        Assert.True(training.OnSpells);
-        while (training.Slide is not null)
-            training.Step();
+        // The trainer's lists slide with the member's, and a press while they slide turns them back.
+        Assert.True(training.Party.Strip.Moving);
         ((IPartyWindow)training).Sideways(1);
         Assert.False(training.OnSpells);
-        Assert.Equal((true, -1), (training.Slide!.From, training.Slide.Direction));
+        ((IPartyWindow)training).Sideways(1);
+        Assert.True(training.OnSpells);
     }
 
     /// <summary>Only the loot window and shops take C-up, and only the loot window closes itself.</summary>

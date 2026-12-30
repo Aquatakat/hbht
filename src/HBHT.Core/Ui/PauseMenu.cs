@@ -27,8 +27,8 @@ namespace HBHT.Core.Ui;
 /// </para>
 /// <para>
 /// Z or L, and R, change the tab, which slides over 32 frames, as the original's moves 10 pixels a frame across its 320, with
-/// the scroll; presses wait while it slides. There's no wrap. The System tab can be left only from its list, as the original's
-/// can. Each opening starts the tabs afresh, on the inventory's top row, but remembers which tab was open
+/// the scroll. Pressed again while it slides it goes on to the next, or back, where the original waits; other
+/// presses wait. There's no wrap. The System tab can be left only from its list, as the original's can. Each opening starts the tabs afresh, on the inventory's top row, but remembers which tab was open
 /// (<c>gGlobals.pauseMenuSection</c>, <see cref="Remembered"/>) and the member last shown (<see cref="Member"/>).
 /// </para>
 /// </remarks>
@@ -36,6 +36,9 @@ public sealed class PauseMenu
 {
     /// <summary>How far a tab slides a tick: the original's 10 pixels a frame of its 320.</summary>
     public const float SlidePerTick = 10f / 320 / Cadence.MenuFrameTicks;
+
+    // How far the tabs slide a tick now: faster with more than a tab to go, so they arrive as long after the last press as ever.
+    private float _slidePerTick = SlidePerTick;
 
     /// <summary>The fades' step a frame as the post-battle window swaps for the loot (<c>PauseMenu.CloseFade</c>, <c>OpenFade</c>).</summary>
     public const int WindowFadeStep = 60;
@@ -345,7 +348,7 @@ public sealed class PauseMenu
         if (Sliding)
         {
             var to = (float)Tab;
-            Position = Position < to ? MathF.Min(Position + SlidePerTick, to) : MathF.Max(Position - SlidePerTick, to);
+            Position = Position < to ? MathF.Min(Position + _slidePerTick, to) : MathF.Max(Position - _slidePerTick, to);
         }
         // A volume steps every tick the stick is held, from the first.
         if (Tab == PauseTab.System && !Sliding && Taking && System.OnVolume)
@@ -487,8 +490,8 @@ public sealed class PauseMenu
     /// <summary>
     /// A press or release while the menu is open, which takes every one: B and Start close a popup, a screen, or else the
     /// menu; Z and R change the tab; the rest go to the tab showing. Nothing reaches the menu while it opens or closes, nor
-    /// while the post-battle windows swap, nor while the tabs slide, and those presses make no sound; nor do the presses a
-    /// save's slide drops, or left and right while the Party tab's lists slide. True if the menu took it, so nothing else should.
+    /// while the post-battle windows swap, nor anything but Z and R while the tabs slide, and those presses make no sound. True if
+    /// the menu took it, so nothing else should.
     /// </summary>
     /// <param name="keyboard">
     /// Whether a keyboard key pressed it: with the name entry up, the keyboard types into it (<see cref="TypeName"/>), and its
@@ -500,8 +503,7 @@ public sealed class PauseMenu
             return false;
         if (!Taking || _swap != 0)
             return true;
-        var sliding = Sliding || System.Saves is { Sliding: true } ||
-            (Tab == PauseTab.Party && Window.Menu.Slide is not null && action is MenuAction.Left or MenuAction.Right);
+        var sliding = Sliding;
         var saves = System.Saves;
         var parchments = Parchments();
         var taken = HandleInput(action);
@@ -702,13 +704,17 @@ public sealed class PauseMenu
         return steps > 0 && ShowMember(steps);
     }
 
-    /// <summary>Z or R: slides to the tab that way, if there is one and the tab showing can be left.</summary>
+    /// <summary>
+    /// Z or R: slides to the tab that way, if there is one and the tab showing, or being slid to, can be left. From between tabs it
+    /// goes no slower than ever, and fast enough to arrive in the ticks one tab takes.
+    /// </summary>
     private void ChangeTab(int by)
     {
         var to = (PauseTab)((int)Tab + by);
-        if (TabsLocked || Sliding || !Taking || to < PauseTab.System || to > LastTab || !CanLeave)
+        if (TabsLocked || !Taking || to < PauseTab.System || to > LastTab || !CanLeave)
             return;
         Tab = to;
+        _slidePerTick = SlidePerTick * MathF.Max(1, MathF.Abs((float)to - Position));
         Sound(by < 0 ? m => m.TabBack : m => m.TabForward, 2 * OneShot.MenuTicks);
         Window.ReleaseDetails();
     }
@@ -754,12 +760,17 @@ public sealed class PauseMenu
     }
 
     /// <summary>
-    /// A direction held repeats (<see cref="StickRepeat"/>, while <see cref="Repeats"/>): the cursor moves on, and on the System
-    /// tab, an option or the name entry's key too; left and right repeat nowhere else.
+    /// Whether a direction held presses again, as the stick's do (<see cref="Repeat"/>) and a key's: up and down move the cursor on,
+    /// and on the System tab, left and right a save, an option or the name entry's key. Left and right repeat nowhere else, and
+    /// the journal reads what's held itself (<see cref="JournalMenu.Step"/>).
     /// </summary>
+    public bool HoldRepeats(MenuAction direction) => direction.IsDirection()
+        && (Tab == PauseTab.System || (direction is MenuAction.Up or MenuAction.Down && !(Tab == PauseTab.World && World.Journal is not null)));
+
+    /// <summary>A direction held repeats (<see cref="StickRepeat"/>, while <see cref="Repeats"/>), where it does (<see cref="HoldRepeats"/>).</summary>
     public void Repeat(MenuAction direction)
     {
-        if (!Repeats || !direction.IsDirection())
+        if (!Repeats || !HoldRepeats(direction))
             return;
         var by = direction is MenuAction.Up or MenuAction.Left ? -1 : 1;
         var vertical = direction is MenuAction.Up or MenuAction.Down;
@@ -773,8 +784,6 @@ public sealed class PauseMenu
                 System.Sideways(by);
             return;
         }
-        if (!vertical)
-            return;
         if (Tab == PauseTab.World)
         {
             Vertical(World, by);

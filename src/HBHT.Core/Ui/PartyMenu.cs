@@ -107,7 +107,8 @@ public sealed partial class PartyMenu : IPartyWindow
 
     public MenuText Text => _text;
 
-    public PartyList List { get; private set; } = PartyList.Inventory;
+    /// <summary>The list shown, or being slid to.</summary>
+    public PartyList List => ListAt(Strip.Page);
 
     public MenuList<InventoryRow> Inventory { get; }
 
@@ -185,12 +186,13 @@ public sealed partial class PartyMenu : IPartyWindow
 
     /// <summary>
     /// Shows the next member, or with a negative step the one before: C-left shows the next and C-right the one before
-    /// (<c>PartyMenu.OnCLeft</c> at <c>0x8003e1c8</c>, <c>OnCRight</c> <c>0x8003e1f4</c>). Not while the header or the
-    /// lists are still changing, nor while the numbers or the silhouette are after something done to the member shown.
+    /// (<c>PartyMenu.OnCLeft</c> at <c>0x8003e1c8</c>, <c>OnCRight</c> <c>0x8003e1f4</c>). While the header or
+    /// the lists are still changing the original does nothing (<c>PartyMenu.CanChange</c>, <c>0x800304b4</c>); the port changes over
+    /// from what's shown, the user's choice.
     /// </summary>
     public void ChangeMember(int by)
     {
-        if (HasPopup || Changing)
+        if (HasPopup)
             return;
         var order = Enumerable.Range(0, Party.MaxSize).Where(i => Party.Slots.ElementAtOrDefault(i) is not null).ToList();
         if (order.Count < 2)
@@ -204,22 +206,22 @@ public sealed partial class PartyMenu : IPartyWindow
     /// <summary>
     /// Shows the next list, or with a negative step the one before: the stick's left shows the next, sliding the lists
     /// right, and its right the one before, sliding them left (<c>PartyMenu.ListsOnLeft</c> at <c>0x800319f0</c>,
-    /// <c>ListsOnRight</c> <c>0x80031a10</c>). Not while they're still sliding.
+    /// <c>ListsOnRight</c> <c>0x80031a10</c>). Pressed again while they slide, where the original does nothing, they slide on to
+    /// the next, the user's choice.
     /// </summary>
-    /// <param name="among">The lists the window has, in their order, where it hasn't all four: the post-battle window's three.</param>
-    public void ChangeList(int by, IReadOnlyList<PartyList>? among = null)
+    public void ChangeList(int by)
     {
-        if (HasPopup || Slide is not null)
-            return;
-        var lists = among ?? Enum.GetValues<PartyList>();
-        var count = lists.Count;
-        var at = Math.Max(0, lists.ToList().IndexOf(List));
-        StartListSlide(by);
-        List = lists[((at + by) % count + count) % count];
+        if (!HasPopup)
+            Strip.Move(by);
     }
 
-    /// <summary>Shows a list.</summary>
-    public void ShowList(PartyList list) => List = list;
+    /// <summary>Shows a list at once.</summary>
+    /// <param name="among">The lists the window has, in the order the stick steps through them, where it hasn't all four.</param>
+    public void ShowList(PartyList list, IReadOnlyList<PartyList>? among = null)
+    {
+        _lists = among ?? _lists;
+        Strip.Show(_lists.TakeWhile(l => l != list).Count());
+    }
 
     /// <summary>Moves the cursor of the popup, or of the list showing.</summary>
     public void MoveCursor(int by)

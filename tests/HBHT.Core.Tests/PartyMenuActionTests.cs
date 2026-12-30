@@ -395,11 +395,9 @@ public class PartyMenuActionTests
         PointAt(menu, r => r.Item.Id == PotionId(BasePotion.Healing));
         menu.Accept();
         Assert.Equal((int)(0.2f * member.MaxHp), member.Hp);
-        Assert.Equal(before, menu.PreviousNumbers);
-        Assert.Null(menu.Previous);
+        Assert.Equal(before, Assert.Single(menu.NumbersChange.Past).From);
+        Assert.False(menu.MemberChange.Moving);
         Assert.True(menu.Changing);
-        menu.ChangeMember(1);
-        Assert.Equal(0, menu.Member);
 
         const int width = 80;
         var to = menu.HealthBar(width);
@@ -407,12 +405,12 @@ public class PartyMenuActionTests
         for (var frame = 0; frame <= PartyMenu.MemberFrames; frame++)
         {
             var change = MenuTween.Ease(frame, PartyMenu.MemberFrames);
-            Assert.Equal(change, menu.NumbersChange);
-            Assert.Equal(MenuTween.Value(0, to, change), MenuTween.Value(menu.PreviousNumbers!.Value.Bar(width), to, menu.NumbersChange));
+            Assert.Equal(change, menu.NumbersChange.Now);
+            Assert.Equal(MenuTween.Value(0, to, change), (int)menu.NumbersChange.Blend(to, was => was.Bar(width)));
             Frames(menu, 1);
         }
-        Assert.Null(menu.PreviousNumbers);
-        Assert.Equal(1, menu.NumbersChange);
+        Assert.False(menu.NumbersChange.Moving);
+        Assert.Equal(1, menu.NumbersChange.Now);
         Assert.False(menu.Changing);
         menu.ChangeMember(1);
         Assert.Equal(1, menu.Member);
@@ -430,8 +428,8 @@ public class PartyMenuActionTests
         menu.Accept();
 
         Assert.Equal(PotionData.Messages.PotionNotNow, menu.Message!.Text);
-        Assert.Null(menu.PreviousNumbers);
-        Assert.Null(menu.PreviousSlots);
+        Assert.False(menu.NumbersChange.Moving);
+        Assert.False(menu.SlotsChange.Moving);
         Assert.False(menu.Changing);
     }
 
@@ -449,18 +447,17 @@ public class PartyMenuActionTests
 
         PointAt(menu, r => r.Item.Id == Sword.Id);
         menu.Accept();
-        Assert.Null(menu.PreviousSlots![(int)EquipmentSlot.Weapon]);
+        Assert.Equal([(null, 1f), (Sword.Icon, 0f)], menu.SlotShares(EquipmentSlot.Weapon));
         Assert.Equal(Sword.Icon, menu.Worn(EquipmentSlot.Weapon)!.Item.Icon);
-        Assert.True(menu.SlotCrossfades(EquipmentSlot.Weapon));
-        Assert.False(menu.SlotCrossfades(EquipmentSlot.Helmet));
-        Assert.Equal(menu.Numbers, menu.PreviousNumbers);
-        Assert.Equal(0, menu.SlotsChange);
+        Assert.Equal([(null, 1f)], menu.SlotShares(EquipmentSlot.Helmet));
+        Assert.Equal(menu.Numbers, Assert.Single(menu.NumbersChange.Past).From);
+        Assert.Equal(0, menu.SlotsChange.Now);
 
         Frames(menu, PartyMenu.MemberFrames + 1);
-        Assert.Null(menu.PreviousSlots);
+        Assert.False(menu.SlotsChange.Moving);
         PointAt(menu, r => r.Item.Id == Sword.Id);
         menu.Accept();
-        Assert.Equal(Sword.Icon, menu.PreviousSlots![(int)EquipmentSlot.Weapon]);
+        Assert.Equal([(Sword.Icon, 1f), (null, 0f)], menu.SlotShares(EquipmentSlot.Weapon));
         Assert.Null(menu.Worn(EquipmentSlot.Weapon));
 
         Frames(menu, PartyMenu.MemberFrames + 1);
@@ -469,8 +466,8 @@ public class PartyMenuActionTests
         PointAt(menu, r => r.Item.Id == Staff.Id);
         menu.Accept();
         Assert.NotNull(menu.Message);
-        Assert.Null(menu.PreviousSlots);
-        Assert.Null(menu.PreviousNumbers);
+        Assert.False(menu.SlotsChange.Moving);
+        Assert.False(menu.NumbersChange.Moving);
     }
 
     /// <summary>Reading a scroll teaches its spell and says so, naming the reader and the spell; reading it again says they know it.</summary>
@@ -623,7 +620,7 @@ public class PartyMenuActionTests
         menu.Accept();
         Assert.Equal($"440|Alaron|Brenna|{brenna.Hp - hp}", menu.Message!.Text);
         // The result crossfades the header, the Healer's, from before the Stamina it cost (MenuPopup.ShowResult).
-        Assert.Equal(header, menu.PreviousNumbers);
+        Assert.Equal(header, Assert.Single(menu.NumbersChange.Past).From);
         Assert.NotEqual(header, menu.Numbers);
         Assert.Equal(hp + 2 * 2 + 5, brenna.Hp);
         Assert.Equal(healer.Stats.Base(Stat.Stamina) - 3, healer.Stats.Modified(Stat.Stamina));

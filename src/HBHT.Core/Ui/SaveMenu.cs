@@ -86,8 +86,8 @@ public sealed class SaveMenu
     /// <summary>The slots the stick steps through: each save, and when saving, null first for "Create New Save".</summary>
     public IReadOnlyList<SaveSlot?> Slots { get; private set; } = [];
 
-    /// <summary>The slot shown.</summary>
-    public int Slot { get; private set; }
+    /// <summary>The slot shown, or being slid to, which the actions are for.</summary>
+    public int Slot => Strip.Page;
 
     public SaveSlot? Current => Slots.ElementAtOrDefault(Slot);
 
@@ -96,14 +96,11 @@ public sealed class SaveMenu
 
     public bool MoreRight => Slot < Slots.Count - 1;
 
-    /// <summary>The slot sliding out as the one shown slides in, and which way the stick moved, or null.</summary>
-    public MenuSlide<int>? Slide { get; private set; }
-
-    /// <summary>Whether a slot is sliding, which drops every press, as the original's does (<c>0x8007d508</c>).</summary>
-    public bool Sliding => Slide is not null;
-
-    /// <summary>How far the slots have slid, on the ease-out curve, from 0 to 1.</summary>
-    public float SlideChange => Slide?.Change ?? 1;
+    /// <summary>
+    /// The slots side by side, sliding on the ease-out curve. The original drops every press while one slides
+    /// (<c>0x8007d508</c>); the port takes them, the user's choice.
+    /// </summary>
+    public MenuStrip Strip { get; } = new(SlideFrames, MenuTween.EaseOut);
 
     /// <summary>What to do with the slot: Save or Load, Delete and Exit.</summary>
     public MenuList<string> Actions { get; }
@@ -163,46 +160,41 @@ public sealed class SaveMenu
     {
         Pulse.Step();
         Overlay.Step();
-        if (Slide?.Step() == false)
-            Slide = null;
+        Strip.Step();
     }
 
     /// <summary>
     /// The stick's left and right: the slot that way, if there is one, slides in from that side as the one shown slides
-    /// out the other, the actions changing at once (<c>WidgetGroup.Next</c>, <c>WidgetGroup.Previous</c>).
+    /// out the other, the actions changing at once (<c>WidgetGroup.Next</c>, <c>WidgetGroup.Previous</c>). Pressed again
+    /// meanwhile, it slides on to the next.
     /// </summary>
     public void Shift(int by)
     {
-        if (Choice is not null || Sliding)
+        if (Choice is not null)
             return;
         var slot = Math.Clamp(Slot + by, 0, Math.Max(0, Slots.Count - 1));
         if (slot == Slot)
             return;
-        Slide = new MenuSlide<int>(Slot, Math.Sign(by), SlideFrames, MenuTween.EaseOut);
-        Slot = slot;
+        Strip.Move(slot - Slot);
         Build();
     }
 
     /// <summary>The stick's up and down: the action, or the question's answer.</summary>
     public void MoveCursor(int by)
     {
-        if (Sliding)
-            return;
         if (!Overlay.MoveCursor(by))
             Actions.Move(by);
     }
 
     public void Point(int row)
     {
-        if (Choice is null && !Sliding)
+        if (Choice is null)
             Actions.Point(row);
     }
 
     /// <summary>A: the action, or the question's answer.</summary>
     public void Accept()
     {
-        if (Sliding)
-            return;
         if (Choice is { } choice)
         {
             Answer(choice.Choices.Cursor);
@@ -235,7 +227,7 @@ public sealed class SaveMenu
     /// <summary>B: back to the System tab's list, but a question has no B.</summary>
     public void Back()
     {
-        if (Choice is null && !Sliding)
+        if (Choice is null)
             Closed = true;
     }
 
@@ -248,7 +240,7 @@ public sealed class SaveMenu
         // The slot shown is the one just written.
         if (Slots.ToList().FindIndex(s => s?.Path == target) is var written and >= 0)
         {
-            Slot = written;
+            Strip.Show(written);
             Build();
         }
         Ask(SavedLine, [Text(ContinueLine)]);
@@ -297,7 +289,7 @@ public sealed class SaveMenu
     {
         var saves = _list(_folder);
         Slots = Saving ? [null, .. saves] : [.. saves];
-        Slot = Math.Clamp(slot, 0, Math.Max(0, Slots.Count - 1));
+        Strip.Show(Math.Clamp(slot, 0, Math.Max(0, Slots.Count - 1)));
         Build();
     }
 

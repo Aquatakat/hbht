@@ -549,15 +549,9 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         _canvas = _listLayer;
         // Training's member's list pulses on the trainer's row, and is plain when the member hasn't it.
         var cursor = Window is TrainingMenu training ? MemberCursor(training) : (Rgba?)null;
-        if (Menu.Slide is not { } slide)
-        {
-            List(0, _ui.Slim, cursor);
-            return;
-        }
         var left = PartyMenu.ClassicList.Left;
-        var by = slide.Direction * PartyMenu.ListDistance;
-        List(MenuTween.Value(left, left + by, Menu.ListChange) - left, _ui.Slim, cursor, slide.From);
-        List(MenuTween.Value(left - by, left, Menu.ListChange) - left, _ui.Slim, cursor);
+        foreach (var (page, offset) in Menu.Strip.InView)
+            List(MenuTween.Value(left, left - PartyMenu.ListDistance, offset) - left, _ui.Slim, cursor, Menu.ListAt(page));
     }
 
     /// <summary>A layer's modulate for a fade's alpha.</summary>
@@ -684,28 +678,31 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
     {
         var shown = Menu.Shown!;
         var order = Menu.PortraitOrder.ToList();
-        var previous = Menu.Previous is null ? null : Menu.PreviousOrder.ToList();
         var change = Menu.MemberChange;
+        var past = change.Past;
         foreach (var slot in order.Order())
         {
             if (Menu.Portrait(Menu.Party.Slots[slot]!.Entity) is not { } portrait)
                 continue;
-            var (to, toSize) = PortraitPlace(order.IndexOf(slot));
-            var was = previous?.IndexOf(slot) ?? -1;
-            var (from, fromSize) = was >= 0 ? PortraitPlace(was) : (to, toSize);
-            var size = MenuTween.Value(fromSize, toSize, change);
-            _ui.Image(_canvas, portrait, at.X + MenuTween.Value(from.X, to.X, change), at.Y + MenuTween.Value(from.Y, to.Y, change),
-                new Vector2I(size, size));
+            var to = PortraitPlace(order.IndexOf(slot));
+            var size = (int)change.Blend(to.Size, was => From(was.Order).Size);
+            _ui.Image(_canvas, portrait, at.X + (int)change.Blend(to.At.X, was => From(was.Order).At.X),
+                at.Y + (int)change.Blend(to.At.Y, was => From(was.Order).At.Y), new Vector2I(size, size));
+
+            (Vector2I At, int Size) From(IReadOnlyList<int> before) => before.ToList().IndexOf(slot) is var i and >= 0 ? PortraitPlace(i) : to;
         }
-        if (Menu.Previous is { } before)
-            _ui.Text(_canvas, _ui.Slim, before.Name, at.X + NameAt.X, at.Y + NameAt.Y, FadingOut(PartyMenu.TextColor, change));
-        _ui.Text(_canvas, _ui.Slim, shown.Name, at.X + NameAt.X, at.Y + NameAt.Y, FadingIn(PartyMenu.TextColor, change));
-        var icons = Icons(shown);
-        var old = Menu.Previous is { } member ? Icons(member) : icons;
-        foreach (var (icon, x) in old.Except(icons))
-            _ui.Image(_canvas, icon, at.X + x, at.Y + IconsAt.Y, color: FadingOut(White, change));
-        foreach (var (icon, x) in icons)
-            _ui.Image(_canvas, icon, at.X + x, at.Y + IconsAt.Y, color: old.Contains((icon, x)) ? null : FadingIn(White, change));
+        // Each member whose name and icons still show, and how much.
+        var members = past.Select(p => (p.From.Member, p.Share)).Append((Member: shown, Share: change.Now))
+            .GroupBy(m => m.Member).Select(g => (Member: g.Key, Share: g.Sum(m => m.Share), Icons: Icons(g.Key))).ToList();
+        foreach (var (member, share, _) in members)
+            _ui.Text(_canvas, _ui.Slim, member.Name, at.X + NameAt.X, at.Y + NameAt.Y, Shown(PartyMenu.TextColor, share));
+        foreach (var icon in members.SelectMany(m => m.Icons).Distinct())
+        {
+            // One they all have stays as it is.
+            var with = members.Where(m => m.Icons.Contains(icon)).ToList();
+            _ui.Image(_canvas, icon.Icon, at.X + icon.X, at.Y + IconsAt.Y,
+                color: with.Count == members.Count ? null : Shown(White, with.Sum(m => m.Share)));
+        }
     }
 
     /// <summary>Where the portrait so far round the party from the member shown goes, from the frames' corner, and how big it is.</summary>
@@ -729,11 +726,8 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
 
     private static readonly Rgba White = new(255, 255, 255, 255);
 
-    /// <summary>A colour as it fades in, its alpha tweened from 0 (<c>Tween.CreateByte</c>).</summary>
-    private static Rgba FadingIn(Rgba color, float ease) => color with { A = (byte)MenuTween.Value(0, color.A, ease) };
-
-    /// <summary>A colour as it fades out, its alpha tweened to 0.</summary>
-    private static Rgba FadingOut(Rgba color, float ease) => color with { A = (byte)MenuTween.Value(color.A, 0, ease) };
+    /// <summary>A colour as much of it shows as it crossfades, its alpha tweened (<c>Tween.CreateByte</c>).</summary>
+    private static Rgba Shown(Rgba color, float share) => color with { A = (byte)MenuTween.Value(0, color.A, Math.Clamp(share, 0, 1)) };
 
     /// <summary>
     /// The hit points bar, cut to the share left, and the hit points, level and gold. As the member changes, or a potion,
@@ -746,44 +740,32 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         var shown = Menu.Shown!;
         var bar = at + HealthBarAt;
         var change = Menu.NumbersChange;
-        var width = Menu.HealthBar(HealthBarSize.X);
-        if (Menu.PreviousNumbers is { } before)
-        {
-            width = MenuTween.Value(before.Bar(HealthBarSize.X), width, change);
-            var fading = FadingOut(PartyMenu.TextColor, change);
-            Number(font, before.Hp, at + HpAt, fading);
-            Number(font, before.MaxHp, at + MaxHpAt, fading);
-            Number(font, before.Level, at + LevelAt, fading);
-        }
+        var width = (int)change.Blend(Menu.HealthBar(HealthBarSize.X), was => was.Bar(HealthBarSize.X));
         _ui.ImageTo(_canvas, MenuImages.HealthBar, bar.X, bar.Y, HealthBarSize, bar.X + width);
-        var color = FadingIn(PartyMenu.TextColor, change);
-        Number(font, shown.Hp, at + HpAt, color);
-        Number(font, shown.MaxHp, at + MaxHpAt, color);
-        Number(font, shown.Level, at + LevelAt, color);
+        foreach (var (numbers, share) in change.Past.Append((Menu.Numbers, change.Now)))
+        {
+            var color = Shown(PartyMenu.TextColor, share);
+            Number(font, numbers.Hp, at + HpAt, color);
+            Number(font, numbers.MaxHp, at + MaxHpAt, color);
+            Number(font, numbers.Level, at + LevelAt, color);
+        }
         Number(font, Menu.Party.Gold, at + GoldAt);
     }
 
     /// <summary>
     /// The silhouette's slots: what's worn, or each empty slot's image. As the member changes, or an item is put on or
-    /// taken off, the slots the core says crossfade (<see cref="PartyMenu.SlotCrossfades"/>) fade from what they showed.
+    /// taken off, the slots crossfade as the core says (<see cref="PartyMenu.SlotShares"/>).
     /// </summary>
     private void Silhouette(Vector2I at)
     {
-        var change = Menu.SlotsChange;
         foreach (var slot in Enum.GetValues<EquipmentSlot>())
         {
             var x = at.X + Slots[(int)slot].X;
             var y = at.Y + Slots[(int)slot].Y;
             var size = new Vector2I(SlotSize, SlotSize);
-            if (Menu.PreviousSlots is { } before && Menu.SlotCrossfades(slot))
-            {
-                _ui.Image(_canvas, before[(int)slot] ?? MenuImages.EmptySlots[(int)slot], x, y, size, FadingOut(White, change));
-                _ui.Image(_canvas, Menu.SlotImage(slot), x, y, size, FadingIn(White, change));
-            }
-            else
-            {
-                _ui.Image(_canvas, Menu.SlotImage(slot), x, y, size);
-            }
+            var shares = Menu.SlotShares(slot);
+            foreach (var (icon, share) in shares)
+                _ui.Image(_canvas, icon ?? MenuImages.EmptySlots[(int)slot], x, y, size, shares.Count == 1 ? null : Shown(White, share));
         }
     }
 

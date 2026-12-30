@@ -29,7 +29,7 @@ public static class WidgetFade
 /// <summary>
 /// The menu's tweens (<c>Tween.CreateShort</c> at <c>0x800cc880</c>, <c>Tween.CreateByte</c> <c>0x800ccb88</c> in 1.0): a
 /// value moved from where it is to an end over so many frames, a step a frame, on a curve, and truncated to a
-/// whole number each step. <see cref="MenuSlide{T}"/> counts the frames, and these are the curves.
+/// whole number each step. <see cref="MenuBlend{T}"/> counts the frames, and these are the curves.
 /// </summary>
 public static class MenuTween
 {
@@ -54,30 +54,116 @@ public static class MenuTween
 }
 
 /// <summary>
-/// A change under way that the menu draws as it was and as it is, the share of the way it's gone eased by a curve of
-/// <see cref="MenuTween"/>: a list sliding out as another slides in, a save sliding out as the next slides in, or the
-/// Party tab's header changing over to another member. The owner steps it a frame, and drops it once it's finished.
+/// Changes under way that the menu draws as it was and as it is, by how much of each shows on a curve of
+/// <see cref="MenuTween"/>: the Party tab's header changing over to another member, or pages sliding (<see cref="MenuStrip"/>).
+/// The owner steps it a frame.
 /// </summary>
 /// <remarks>
+/// <para>
+/// A change can start while others are under way, which the original's menus hold off and the user chose. Each goes on its own
+/// curve from its own start, and what's shown is their sum: one change alone goes just as the original's, several quicken
+/// together with no jump, turning back does too, and it's all done as long after the last change as one takes. The shares
+/// always add up to 1, and none is below 0.
+/// </para>
+/// <para>
 /// A tween steps its frames and then finishes on the next, so the widget is busy one frame longer than it moves.
+/// </para>
 /// </remarks>
-/// <typeparam name="T">What it changed from: the list or the slot shown before, or whatever the view needs of the old state.</typeparam>
-/// <param name="from">What was shown before the change.</param>
-/// <param name="direction">Which way the stick moved it: 1 right, −1 left, or 0 if the change has none.</param>
-/// <param name="frames">The frames it takes to move.</param>
+/// <typeparam name="T">What it changed from: the page shown before, or whatever the view needs of the old state.</typeparam>
+/// <param name="frames">The frames a change takes.</param>
 /// <param name="curve">The curve of <see cref="MenuTween"/> it goes on, from a frame and the frames.</param>
-public sealed class MenuSlide<T>(T from, int direction, int frames, Func<int, int, float> curve)
+public sealed class MenuBlend<T>(int frames, Func<int, int, float> curve)
 {
-    public T From { get; } = from;
+    private readonly List<(T From, int Frame)> _changes = [];
 
-    public int Direction { get; } = direction;
+    /// <summary>Whether a change is under way.</summary>
+    public bool Moving => _changes.Count > 0;
 
-    /// <summary>The frames it has gone: 0 as it starts.</summary>
-    public int Frame { get; private set; }
+    /// <summary>How much of what's shown is as it is now, from 0 to 1.</summary>
+    public float Now => Moving ? curve(_changes[^1].Frame, frames) : 1;
 
-    /// <summary>How far it has gone, eased, from 0 to 1.</summary>
-    public float Change => curve(Frame, frames);
+    /// <summary>What it was before each change under way, the oldest first, and how much of each still shows.</summary>
+    public IReadOnlyList<(T From, float Share)> Past
+    {
+        get
+        {
+            var past = new (T, float)[_changes.Count];
+            var left = 1f;
+            for (var i = 0; i < past.Length; i++)
+            {
+                var gone = curve(_changes[i].Frame, frames);
+                past[i] = (_changes[i].From, left - gone);
+                left = gone;
+            }
+            return past;
+        }
+    }
 
-    /// <summary>Steps it a frame, and says whether it's still under way: false once it has finished, a frame after it moved its last.</summary>
-    public bool Step() => ++Frame <= frames;
+    /// <summary>Starts a change from what it was.</summary>
+    public void Start(T from) => _changes.Add((from, 0));
+
+    /// <summary>Ends every change at once.</summary>
+    public void Clear() => _changes.Clear();
+
+    /// <summary>Steps the changes a frame.</summary>
+    public void Step()
+    {
+        for (var i = 0; i < _changes.Count; i++)
+            _changes[i] = _changes[i] with { Frame = _changes[i].Frame + 1 };
+        _changes.RemoveAll(c => c.Frame > frames);
+    }
+
+    /// <summary>A number of each state, blended by how much of it shows: exact where they're all the same, and once it's done.</summary>
+    public float Blend(float now, Func<T, float> was)
+    {
+        var value = now;
+        foreach (var (from, share) in Past)
+            value += (was(from) - now) * share;
+        return value;
+    }
+}
+
+/// <summary>
+/// Pages side by side that slide past a window a page wide, as the saves and the Party tab's lists do. The page shown changes at
+/// once and the strip slides to it, further and faster if it's changed again meanwhile (<see cref="MenuBlend{T}"/>).
+/// </summary>
+public sealed class MenuStrip(int frames, Func<int, int, float> curve)
+{
+    private readonly MenuBlend<int> _moves = new(frames, curve);
+
+    /// <summary>The page shown, or being slid to.</summary>
+    public int Page { get; private set; }
+
+    /// <summary>Whether it's sliding.</summary>
+    public bool Moving => _moves.Moving;
+
+    /// <summary>Where the window is along the strip, in pages.</summary>
+    public float Position => _moves.Blend(Page, page => page);
+
+    /// <summary>The pages in the window, and how far right of it each is, in pages: the one shown at 0, or two while it slides.</summary>
+    public IReadOnlyList<(int Page, float Offset)> InView
+    {
+        get
+        {
+            var position = Position;
+            var first = (int)MathF.Floor(position);
+            return first == position ? [(first, 0)] : [(first, first - position), (first + 1, first + 1 - position)];
+        }
+    }
+
+    /// <summary>Slides so many pages on from the one shown.</summary>
+    public void Move(int by)
+    {
+        _moves.Start(Page);
+        Page += by;
+    }
+
+    /// <summary>Shows a page at once.</summary>
+    public void Show(int page)
+    {
+        _moves.Clear();
+        Page = page;
+    }
+
+    public void Step() => _moves.Step();
 }

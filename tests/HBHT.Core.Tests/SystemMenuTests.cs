@@ -870,37 +870,48 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     {
         for (var i = 0; i <= SaveMenu.SlideFrames; i++)
             screen.Step();
-        Assert.False(screen.Sliding);
+        Assert.False(screen.Strip.Moving);
     }
 
     [Fact]
-    public void TheSavesSlideOnTheEaseOutCurveAndDropPressesMeanwhile()
+    public void TheSavesSlideOnTheEaseOutCurveAndTakePressesMeanwhile()
     {
-        Write("old", 0, minutesAgo: 10);
-        Write("recent", 0);
+        for (var i = 0; i < 6; i++)
+            Write($"save{i}", 0, minutesAgo: i);
         var screen = Screen(saving: false);
 
         screen.Shift(1);
-        Assert.Equal((0, 1, 1), (screen.Slide!.From, screen.Slide.Direction, screen.Slot));
-        Assert.Equal(0, screen.SlideChange);
-        // Every press is dropped while it slides: the stick, the actions, A and B.
-        screen.Shift(-1);
-        screen.MoveCursor(1);
-        screen.Back();
-        screen.Accept();
-        Assert.Equal((1, 0, false, SaveRequest.None), (screen.Slot, screen.Actions.Cursor, screen.Closed, screen.Request));
+        Assert.Equal((1, 0f), (screen.Slot, screen.Strip.Position));
         // sin(π t / 2): quick at first, slow at the end, and done in half the original's 60 frames.
         for (var i = 0; i < SaveMenu.SlideFrames / 2; i++)
             screen.Step();
-        Assert.Equal(MathF.Sin(MathF.PI / 4), screen.SlideChange, 5);
+        Assert.Equal(MathF.Sin(MathF.PI / 4), screen.Strip.Position, 5);
+        // More presses go on from where it is, and it's there as long after the last as one takes.
+        var before = screen.Strip.Position;
+        screen.Shift(1);
+        screen.Shift(1);
+        screen.Shift(1);
+        Assert.Equal(4, screen.Slot);
+        Assert.Equal(before, screen.Strip.Position, 5);
+        for (var i = 0; i < SaveMenu.SlideFrames; i++)
+        {
+            screen.Step();
+            Assert.InRange(screen.Strip.Position, before, 4);
+            before = screen.Strip.Position;
+        }
+        Assert.Equal(4, screen.Strip.Position, 5);
         Settle(screen);
-        Assert.Equal(1, screen.SlideChange);
-        screen.Shift(-1);
-        Assert.Equal((1, -1), (screen.Slide!.From, screen.Slide.Direction));
         // A slot that isn't there doesn't slide.
+        screen.Shift(5);
         Settle(screen);
+        screen.Shift(1);
+        Assert.False(screen.Strip.Moving);
+        // The rest act on the slot being slid to, at once.
         screen.Shift(-1);
-        Assert.Null(screen.Slide);
+        screen.Accept();
+        Assert.Equal((SaveRequest.Load, screen.Slots[4]!.Path), (screen.Request, screen.Target));
+        screen.Back();
+        Assert.True(screen.Closed);
     }
 
     [Fact]
@@ -913,8 +924,8 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         for (var frame = 0; frame <= SaveMenu.SlideFrames + 2; frame++)
         {
             var sliding = frame <= SaveMenu.SlideFrames;
-            Assert.Equal(sliding, screen.Slide is not null);
-            Assert.Equal(sliding ? MenuTween.EaseOut(frame, SaveMenu.SlideFrames) : 1, screen.SlideChange);
+            Assert.Equal(sliding, screen.Strip.Moving);
+            Assert.Equal(sliding ? MenuTween.EaseOut(frame, SaveMenu.SlideFrames) : 1, screen.Strip.Position, 5);
             screen.Step();
         }
     }

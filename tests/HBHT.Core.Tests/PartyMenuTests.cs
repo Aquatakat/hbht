@@ -275,28 +275,32 @@ public class PartyMenuMotionTests
         Assert.Equal(228, MenuTween.Value(160, 300, MenuTween.Ease(10, 20) - 0.01f));
     }
 
-    /// <summary>A member change moves the header over 15 frames, and holds off another until the tween has finished, a frame later.</summary>
+    /// <summary>A member change moves the header over 15 frames, and another meanwhile changes over from what's shown, done 15 frames after it.</summary>
     [Fact]
-    public void AMemberChangeTakesFifteenFramesAndHoldsOffAnother()
+    public void AMemberChangeTakesFifteenFramesAndAnotherGoesOnFromIt()
     {
         var menu = Menu();
         var first = menu.Shown;
 
         menu.ChangeMember(1);
-        Assert.Same(first, menu.Previous);
-        Assert.Equal([0, 1, 2], menu.PreviousOrder);
+        var (from, share) = Assert.Single(menu.MemberChange.Past);
+        Assert.Same(first, from.Member);
+        Assert.Equal([0, 1, 2], from.Order);
         Assert.Equal([1, 2, 0], menu.PortraitOrder);
-        Assert.Equal(0, menu.MemberChange);
+        Assert.Equal((1, 0), (share, menu.MemberChange.Now));
 
-        Frames(menu, PartyMenu.MemberFrames);
-        Assert.Equal(1, menu.MemberChange, 5);
-        menu.ChangeMember(1);
-        Assert.Equal(1, menu.Member);
-
-        Frames(menu, 1);
-        Assert.Null(menu.Previous);
+        Frames(menu, 5);
+        var gone = menu.MemberChange.Now;
         menu.ChangeMember(1);
         Assert.Equal(2, menu.Member);
+        // Nothing jumps: the two members show as much as they did, and the new one not yet.
+        Assert.Equal([1 - gone, gone], menu.MemberChange.Past.Select(p => p.Share));
+        Assert.Equal(0, menu.MemberChange.Now);
+
+        Frames(menu, PartyMenu.MemberFrames);
+        Assert.Equal(1, menu.MemberChange.Now, 5);
+        Frames(menu, 1);
+        Assert.False(menu.MemberChange.Moving);
     }
 
     /// <summary>
@@ -311,29 +315,34 @@ public class PartyMenuMotionTests
         menu.ChangeMember(2);
 
         Assert.Equal(2, menu.Member);
-        Assert.Equal([0, 1, 2], menu.PreviousOrder);
+        Assert.Equal([0, 1, 2], Assert.Single(menu.MemberChange.Past).From.Order);
         Assert.Equal([2, 0, 1], menu.PortraitOrder);
-        Assert.Equal(0, menu.MemberChange);
+        Assert.Equal(0, menu.MemberChange.Now);
     }
 
-    /// <summary>The next list slides the lists right and the one before slides them left, and no other change starts while they slide.</summary>
+    /// <summary>
+    /// The next list slides the lists right and the one before slides them left, a press while they slide sends them on to the
+    /// next, and past the last they go on to the first the same way.
+    /// </summary>
     [Fact]
-    public void TheNextListSlidesRightAndHoldsOffChanges()
+    public void TheListsSlideOnToTheNextWhilePressedAndWrap()
     {
         var menu = Menu();
 
         menu.ChangeList(1);
         Assert.Equal(PartyList.Spells, menu.List);
-        Assert.Equal((PartyList.Inventory, 1), (menu.Slide!.From, menu.Slide.Direction));
-        menu.ChangeList(1);
+        Assert.Equal((PartyList.Inventory, 0f), Assert.Single(menu.Strip.InView.Select(p => (menu.ListAt(p.Page), p.Offset))));
+        Frames(menu, 5);
+        Assert.Equal([PartyList.Inventory, PartyList.Spells], menu.Strip.InView.Select(p => menu.ListAt(p.Page)));
+        for (var i = 0; i < 3; i++)
+            menu.ChangeList(1);
         menu.ChangeMember(1);
-        Assert.Equal((PartyList.Spells, 0), (menu.List, menu.Member));
+        Assert.Equal((PartyList.Inventory, 1, 4), (menu.List, menu.Member, menu.Strip.Page));
 
         Frames(menu, PartyMenu.ListFrames + 1);
-        Assert.Null(menu.Slide);
+        Assert.False(menu.Strip.Moving);
         menu.ChangeList(-1);
-        Assert.Equal((PartyList.Spells, -1), (menu.Slide!.From, menu.Slide.Direction));
-        Assert.Equal(PartyList.Inventory, menu.List);
+        Assert.Equal((PartyList.Stats, 3), (menu.List, menu.Strip.Page));
     }
 
     /// <summary>The list can change while the header does, as the original's guard on lists looks only at the lists.</summary>
@@ -362,9 +371,9 @@ public class PartyMenuMotionTests
         {
             var member = frame <= PartyMenu.MemberFrames;
             var list = frame <= PartyMenu.ListFrames;
-            Assert.Equal((member, list), (menu.Previous is not null, menu.Slide is not null));
-            Assert.Equal(member ? MenuTween.Ease(frame, PartyMenu.MemberFrames) : 1, menu.MemberChange);
-            Assert.Equal(list ? MenuTween.Ease(frame, PartyMenu.ListFrames) : 1, menu.ListChange);
+            Assert.Equal((member, list), (menu.MemberChange.Moving, menu.Strip.Moving));
+            Assert.Equal(member ? MenuTween.Ease(frame, PartyMenu.MemberFrames) : 1, menu.MemberChange.Now);
+            Assert.Equal(list ? MenuTween.Ease(frame, PartyMenu.ListFrames) : 1, menu.Strip.Position, 5);
             Assert.Equal(member || list, menu.Changing);
             Frames(menu, 1);
         }

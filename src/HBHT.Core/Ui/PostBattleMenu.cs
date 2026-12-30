@@ -56,7 +56,7 @@ public sealed class PostBattleMenu : IPartyWindow
         var text = party.Text;
         Earned = text.Format(EarnedLine, (int)(spoils.Experience * Award(party)));
         Levelled = [.. spoils.Levelled.Select(m => text[LevelLine].Replace("%s", m.Name, StringComparison.Ordinal))];
-        Party.ShowList(PartyList.Stats);
+        Party.ShowList(PartyList.Stats, Lists);
     }
 
     /// <summary>The post-battle window on the party, after the battle that gave <paramref name="spoils"/>.</summary>
@@ -138,7 +138,7 @@ public sealed class PostBattleMenu : IPartyWindow
     {
         if (HasPopup)
             return;
-        Party.ChangeList(-direction, Lists);
+        Party.ChangeList(-direction);
     }
 
     public void ChangeMember(int by)

@@ -1058,13 +1058,28 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     }
 
     /// <summary>
-    /// Every event, before the views take theirs: whether the pointer moved (<see cref="Views.UiPointer.Watch"/>), and which the
-    /// player is using in the menus, the mouse or a controller (<see cref="TrackPointer"/>).
+    /// Every event, before the views take theirs: Alt+Enter, wherever the game is; whether the pointer moved
+    /// (<see cref="Views.UiPointer.Watch"/>), and which the player is using in the menus, the mouse or a controller (<see cref="TrackPointer"/>).
     /// </summary>
     public override void _Input(InputEvent e)
     {
+        if (e is InputEventKey { Pressed: true, AltPressed: true, Keycode: Key.Enter or Key.KpEnter } key)
+        {
+            // Its repeats are taken too, or Enter would press A.
+            GetViewport().SetInputAsHandled();
+            if (!key.Echo)
+                ToggleFullscreen();
+            return;
+        }
         Views.UiPointer.Watch(e);
         TrackPointer(e);
+    }
+
+    /// <summary>Alt+Enter: full screen, or back to the window as it was, which is the Video page's Display and is kept as it is.</summary>
+    private void ToggleFullscreen()
+    {
+        _settings.Fullscreen = !_settings.Fullscreen;
+        _settings.Notify();
     }
 
     /// <summary>
@@ -1098,6 +1113,10 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
                 ShowPressed(session);
             return;
         }
+        // A key held repeats in the menu only where the stick does.
+        if (session.Mode == GameMode.Menu && e is InputEventKey { Echo: true } && _stick.Translate(e) is var held && held.IsDirection()
+            && !session.Menu.HoldRepeats(held))
+            return;
         var action = _stick.Translate(e);
         var outcome = Pressed(session, action, keyboard: e is InputEventKey);
         if (outcome != PressOutcome.Ignored)

@@ -57,14 +57,8 @@ public partial class PartyTabView
         if (Menu.Shown is null || Window is not TrainingMenu training)
             return;
         _canvas = _trainerLayer;
-        if (training.Slide is not { } slide)
-        {
-            TrainerRows(training, training.OnSpells, 0, _ui.Slim);
-            return;
-        }
-        var by = slide.Direction * PartyMenu.ListDistance;
-        TrainerRows(training, slide.From, MenuTween.Value(0, by, training.ListChange), _ui.Slim);
-        TrainerRows(training, training.OnSpells, MenuTween.Value(-by, 0, training.ListChange), _ui.Slim);
+        foreach (var (page, offset) in Menu.Strip.InView)
+            TrainerRows(training, Menu.ListAt(page) == PartyList.Spells, MenuTween.Value(0, -PartyMenu.ListDistance, offset), _ui.Slim);
     }
 
     /// <summary>The trainer's skills or spells, drawn as the member's are, <paramref name="shift"/> across.</summary>

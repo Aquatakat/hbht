@@ -24,14 +24,15 @@ public sealed class JournalMenu
     public const int View = Bottom - Top;
     /// <summary>Between entries (<c>vSpace</c>).</summary>
     public const int Gap = 4;
-    /// <summary>How far the list slides a tick toward where it's going (<c>scrollSpeed</c>).</summary>
+    /// <summary>How far the list slides a tick toward where it's going (<c>scrollSpeed</c>), or further if it's sent on meanwhile.</summary>
     public const int ScrollSpeed = 5;
     /// <summary>The arrows' fade a tick, half the book's (<see cref="WidgetFade.Step"/>).</summary>
     public const int ArrowFade = 30;
 
     public static readonly Rgba TextColor = new(98, 70, 60, 255), NewestColor = new(130, 80, 140, 255);
 
-    private int _target;
+    /// <summary>Where the list is going, how far it slides a tick, and the ticks until it's there.</summary>
+    private int _target, _speed = ScrollSpeed, _ticks;
 
     /// <param name="entries">The entries' text in order, and which is the newest.</param>
     /// <param name="noEntries">What's said when there are none (common line 496).</param>
@@ -91,21 +92,34 @@ public sealed class JournalMenu
 
     private bool Moving => Scroll != _target;
 
+    /// <summary>Where an item will be on the screen once the list has stopped, which the next press goes by.</summary>
+    private int TargetTop(JournalItem item) => Top + item.Top + _target;
+
     /// <summary>
-    /// Down (<c>WSL_DownFunc</c>): the next entry whose foot is below the view comes up until its foot meets it. A press
-    /// waits for the list to stop.
+    /// Sends the list on. Alone, it goes at <see cref="ScrollSpeed"/>; sent on while it moves, where the original waits for it to stop,
+    /// it arrives when the longer of the two moves would have, the user's choice.
     /// </summary>
+    private void Go(int target)
+    {
+        var own = (Math.Abs(target - _target) + ScrollSpeed - 1) / ScrollSpeed;
+        _target = target;
+        _ticks = Math.Max(own, _ticks);
+        if (_ticks > 0)
+            _speed = Math.Max(ScrollSpeed, (Math.Abs(_target - Scroll) + _ticks - 1) / _ticks);
+    }
+
+    /// <summary>Down (<c>WSL_DownFunc</c>): the next entry whose foot is below the view comes up until its foot meets it.</summary>
     public void Down()
     {
-        if (Moving || Closing)
+        if (Closing)
             return;
         for (var i = Highlight + 1; i < Items.Count; i++)
         {
-            var foot = ScreenTop(Items[i]) + Items[i].Height;
+            var foot = TargetTop(Items[i]) + Items[i].Height;
             if (foot <= Bottom)
                 continue;
             Highlight = i;
-            _target = Math.Max(_target - (foot - Bottom), View - ListHeight);
+            Go(Math.Max(_target - (foot - Bottom), View - ListHeight));
             return;
         }
     }
@@ -113,15 +127,15 @@ public sealed class JournalMenu
     /// <summary>Up (<c>WSL_UpFunc</c>): the first entry back whose top is above the view comes down until its top meets it.</summary>
     public void Up()
     {
-        if (Moving || Closing)
+        if (Closing)
             return;
         for (var i = Highlight - 1; i >= 0; i--)
         {
-            var top = ScreenTop(Items[i]);
+            var top = TargetTop(Items[i]);
             if (top >= Top)
                 continue;
             Highlight = i;
-            _target = Math.Min(_target + (Top - top), 0);
+            Go(Math.Min(_target + (Top - top), 0));
             return;
         }
     }
@@ -137,7 +151,10 @@ public sealed class JournalMenu
     {
         Alpha = Closing ? WidgetFade.Out(Alpha) : WidgetFade.In(Alpha);
         if (Moving)
-            Scroll = Scroll < _target ? Math.Min(Scroll + ScrollSpeed, _target) : Math.Max(Scroll - ScrollSpeed, _target);
+        {
+            Scroll = Scroll < _target ? Math.Min(Scroll + _speed, _target) : Math.Max(Scroll - _speed, _target);
+            _ticks = Moving ? Math.Max(0, _ticks - 1) : 0;
+        }
         else if (upHeld)
             Up();
         else if (downHeld)

@@ -347,6 +347,29 @@ public sealed partial class GameSessionTests
         host.Cues.Clear();
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Down));
         Assert.Equal([sounds.Cursor], host.Sounds);
+        // Z and R turn the slide round or send it on, and it takes no longer than one tab from the last press.
+        session.Press(MenuAction.TabPrevious);
+        for (var i = 0; i < 8; i++)
+            Tick(session);
+        session.Press(MenuAction.TabNext);
+        ticks = 0;
+        while (menu.Sliding && ticks++ < 100)
+            Tick(session);
+        Assert.Equal((PauseTab.Party, 8), (menu.Tab, ticks));
+        // Held, up and down repeat on the Party tab, but left and right don't change its lists over and over.
+        Assert.Equal((true, false), (menu.HoldRepeats(MenuAction.Down), menu.HoldRepeats(MenuAction.Left)));
+        session.Press(MenuAction.TabPrevious);
+        while (menu.Sliding)
+            Tick(session);
+        session.Press(MenuAction.TabNext);
+        session.Press(MenuAction.TabNext);
+        ticks = 0;
+        while (menu.Sliding && ticks++ < 100)
+            Tick(session);
+        Assert.Equal((PauseTab.World, 32), (menu.Tab, ticks));
+        session.Press(MenuAction.TabPrevious);
+        while (menu.Sliding)
+            Tick(session);
         // R again to the World tab, and once more does nothing: there's no tab past it, and no wrap.
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.TabNext));
         while (menu.Sliding)
@@ -498,12 +521,12 @@ public sealed partial class GameSessionTests
                 session.Press(way);
                 Assert.NotEqual(list, menu.Window.Menu.List);
                 Assert.Equal([page], host.Sounds);
-                // A press while they slide does nothing, silently (PartyMenu.ChangeList, 0x80031620).
+                // A press while they slide sends them on, with its sound.
                 list = menu.Window.Menu.List;
                 session.Press(way);
-                Assert.Equal(list, menu.Window.Menu.List);
-                Assert.Equal([page], host.Sounds);
-                while (menu.Window.Menu.Slide is not null)
+                Assert.NotEqual(list, menu.Window.Menu.List);
+                Assert.Equal([page, page], host.Sounds);
+                while (menu.Window.Menu.Strip.Moving)
                     Tick(session);
             }
         }

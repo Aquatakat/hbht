@@ -204,7 +204,7 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
             return true;
         }
         var at = point - _origin;
-        if (Question is null && Menu.Page == SystemPage.Saves && Menu.Saves is { Sliding: false } saves && SlotArrowSide(saves, at) is { } side)
+        if (Question is null && Menu.Page == SystemPage.Saves && Menu.Saves is { } saves && SlotArrowSide(saves, at) is { } side)
         {
             UiPointer.Press(side < 0 ? MenuAction.Left : MenuAction.Right);
             return true;
@@ -620,10 +620,7 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
     {
         var title = saves.Saving ? MenuImages.SaveTitle : MenuImages.LoadTitle;
         CentredImage(title, SavesTitleCentre(saves), SavesTitle.Y);
-        if (saves.Slide is { } slide)
-            SlidingPages(saves, slide);
-        else
-            SlotPage(saves, saves.Slot, 0, null);
+        SlidingPages(saves);
         var cursor = saves.Pulse.Now(Style.CursorFrom, Style.CursorTo);
         for (var i = 0; i < saves.Actions.Rows.Count; i++)
         {
@@ -633,17 +630,15 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
     }
 
     /// <summary>
-    /// The save sliding out and the one sliding in (<c>WidgetGroup.Next</c>, <c>WidgetGroup.Previous</c>), cut to the
-    /// pages' box: the one shown moves a box's width away from the stick, and the new one in from that side to where
-    /// the old one was, both on the ease-out curve and truncated to whole pixels. They're drawn with the rest of the
-    /// tab, so the frame that starts a slide draws it.
+    /// The save shown, or while they slide (<c>WidgetGroup.Next</c>, <c>WidgetGroup.Previous</c>), the two in the pages' box, cut
+    /// to it: the saves are side by side, a box's width apart, and slide past it, truncated to whole pixels. They're drawn with
+    /// the rest of the tab, so the frame that starts a slide draws it.
     /// </summary>
-    private void SlidingPages(SaveMenu saves, MenuSlide<int> slide)
+    private void SlidingPages(SaveMenu saves)
     {
         var (left, width) = (SlotPanel.Position.X, SlotPanel.Size.X);
-        var change = saves.SlideChange;
-        SlotPage(saves, slide.From, MenuTween.Value(left, left - slide.Direction * width, change) - left, SlotPanel);
-        SlotPage(saves, saves.Slot, MenuTween.Value(left + slide.Direction * width, left, change) - left, SlotPanel);
+        foreach (var (slot, offset) in saves.Strip.InView)
+            SlotPage(saves, slot, MenuTween.Value(left, left + width, offset) - left, saves.Strip.Moving ? SlotPanel : null);
     }
 
     /// <summary>A save's page, its arrow, screenshot, portraits, name and hours, or its blank, moved dx across and cut to a clip.</summary>

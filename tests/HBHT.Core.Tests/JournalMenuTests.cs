@@ -43,12 +43,10 @@ public class JournalMenuTests
     }
 
     [Fact]
-    public void UpBringsTheFirstEntryAboveTheViewDownToItsTopAndWaitsForTheListToStop()
+    public void UpBringsTheFirstEntryAboveTheViewDownToItsTop()
     {
         var journal = Journal(20, newest: 19);
         // Item 9's top is at 30 + 135 − 136 = 29, a pixel above the view.
-        journal.Up();
-        Assert.Equal(9, journal.Highlight);
         journal.Up();
         Assert.Equal(9, journal.Highlight);
         Ticks(journal, 1);
@@ -60,6 +58,24 @@ public class JournalMenuTests
         Assert.Equal(-125, journal.Scroll);
         Ticks(journal, 1);
         Assert.Equal(-120, journal.Scroll);
+    }
+
+    [Fact]
+    public void PressesWhileTheListMovesSendItFurtherInTheTimeOfOne()
+    {
+        var journal = Journal(20, newest: 19);
+        journal.Up();
+        Ticks(journal, 1);
+        // Three entries of 15 pixels, in the 3 ticks one takes.
+        for (var i = 0; i < 3; i++)
+            journal.Up();
+        Assert.Equal(6, journal.Highlight);
+        Ticks(journal, 3);
+        Assert.Equal(-90, journal.Scroll);
+        // The next alone goes at its own pace again.
+        journal.Up();
+        Ticks(journal, 1);
+        Assert.Equal(-85, journal.Scroll);
     }
 
     [Fact]
