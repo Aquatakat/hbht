@@ -161,7 +161,7 @@ public sealed class MenuRunTests(MenuWorld world) : IClassFixture<MenuWorld>
     public void AMenuOfAKindIsTheGamesOrTheBasesOwn()
     {
         // This base names none, as one with a broken game record would, so its own is used.
-        Assert.Equal(RecordId.Decimal(RecordTypes.Menu, 0), new MenuRun(world.Set, new TestModel()).Menu?.Id);
+        Assert.Equal(RecordId.Named(RecordTypes.Menu, "conversation"), new MenuRun(world.Set, new TestModel()).Menu?.Id);
     }
 
     [Fact]

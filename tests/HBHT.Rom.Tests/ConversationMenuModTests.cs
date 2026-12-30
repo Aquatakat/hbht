@@ -73,7 +73,7 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
     [Fact]
     public void TwoModsThatEachChangeAnElementAreBothSeen()
     {
-        var set = Load(Mod("mymod", Examples[1]), Mod("wide", """{ "patch": "aidyn:menu/0", "elements": { "box": { "width": 296 }, "words": { "width": 224 } } }"""));
+        var set = Load(Mod("mymod", Examples[1]), Mod("wide", """{ "patch": "aidyn:menu/conversation", "elements": { "box": { "width": 296 }, "words": { "width": 224 } } }"""));
         Assert.DoesNotContain(set.Conflicts, c => c.Record.Type == RecordTypes.Menu);
         var run = Show(set);
         var box = run.Pieces.Single(p => p.Element == "box").Box;

@@ -495,13 +495,13 @@ To see your changes, start a conversation with [Play here](#trying-it-in-the-gam
 
 ### Its colours
 
-How things look is in **menu styles**. The base game's conversation has four: `aidyn:menustyle/0` for the box, `/1` for what's said, `/2` for the choices and `/3` for the portrait's frame. To recolour it, patch those:
+How things look is in **menu styles**. The base game's conversation has four: `aidyn:menustyle/conversation_box`, `conversation_line` for what's said, `conversation_choice` for the choices and `conversation_portrait` for the portrait's frame. To recolour it, patch those:
 
 ```jsonc
 [
-  { "patch": "aidyn:menustyle/0", "box": { "fill": [20, 30, 70, 200] } },
-  { "patch": "aidyn:menustyle/1", "color": [225, 235, 255, 255] },
-  { "patch": "aidyn:menustyle/2", "color": [120, 200, 255, 255], "chosen": { "color": [255, 255, 255, 255], "pulse": null } }
+  { "patch": "aidyn:menustyle/conversation_box", "box": { "fill": [20, 30, 70, 200] } },
+  { "patch": "aidyn:menustyle/conversation_line", "color": [225, 235, 255, 255] },
+  { "patch": "aidyn:menustyle/conversation_choice", "color": [120, 200, 255, 255], "chosen": { "color": [255, 255, 255, 255], "pulse": null } }
 ]
 ```
 
@@ -509,12 +509,12 @@ A colour is red, green, blue and how solid it is, each from 0 to 255. `chosen` i
 
 ### Moving things, and adding some
 
-The menu itself is `aidyn:menu/0`. In it are **elements**, each with a name, such as `box`, `portrait` and `line`. Name the ones you want to change, and only what's different about each. This moves the box up and puts the speaker's name over it:
+The menu itself is `aidyn:menu/conversation`. In it are **elements**, each with a name, such as `box`, `portrait` and `line`. Name the ones you want to change, and only what's different about each. This moves the box up and puts the speaker's name over it:
 
 ```jsonc
 [
   { "id": "mymod:menustyle/name", "color": [255, 220, 140, 255] },
-  { "patch": "aidyn:menu/0", "elements": {
+  { "patch": "aidyn:menu/conversation", "elements": {
     "box": { "y": -24 },
     "name": { "parent": "box", "order": 2, "at": [0, 0], "pivot": [0, 1], "x": 62, "text": "{speaker.name}", "style": "mymod:menustyle/name" }
   } }

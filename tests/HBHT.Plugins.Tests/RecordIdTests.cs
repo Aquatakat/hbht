@@ -23,6 +23,7 @@ public class RecordIdTests
     [InlineData("my_mod2:mapobject/camp/3")]
     [InlineData("aidyn:mapobject/8/C05/mymod:shrine")] // a plugin's object in another's chunk, by its name
     [InlineData("mymod:mapobject/isle/other:Lever_2")]
+    [InlineData("aidyn:menu/conversation")] // what the original has no number for is named
     public void CanonicalIdsRoundTrip(string text)
     {
         Assert.Equal(text, RecordId.Parse(text).ToString());
@@ -59,6 +60,7 @@ public class RecordIdTests
     [InlineData("mymod:chunk/hermit/isle")] // and one segment
     [InlineData("mymod:mapobject/isle")] // a mod's map object needs its index too
     [InlineData("mymod:flag/a/b")] // one segment unless nested
+    [InlineData("aidyn:menustyle/Box")] // and as a mod's are
     [InlineData("aidyn:geometry/0x0001")] // a Borg type nothing produces
     public void NonCanonicalIdsAreRejected(string text)
     {
@@ -77,6 +79,9 @@ public class RecordIdTests
         Assert.Throws<ArgumentException>(() => RecordId.Hex(RecordTypes.Flag, 1));
         Assert.Throws<ArgumentException>(() => RecordId.Hex(RecordTypes.Chunk, 0x1A20));
         Assert.Throws<ArgumentException>(() => RecordId.Decimal(RecordTypes.MapObject, 3));
+        Assert.Equal("aidyn:menu/conversation", RecordId.Named(RecordTypes.Menu, "conversation").ToString());
+        Assert.Throws<ArgumentException>(() => RecordId.Decimal(RecordTypes.Menu, 0));
+        Assert.Throws<ArgumentException>(() => RecordId.Named(RecordTypes.Flag, "met"));
     }
 
     [Fact]

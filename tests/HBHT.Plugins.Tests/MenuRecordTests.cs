@@ -12,13 +12,13 @@ public sealed class MenuRecordTests : IDisposable
 {
     private const string Records = """
         [{ "id": "aidyn:font/0", "sheet": { "image": "aidyn:image/0x001C", "rows": 1, "columns": 1, "cellWidth": 4, "cellHeight": 4, "widths": [4], "glyphs": { "a": 0 } } },
-         { "id": "aidyn:menustyle/0", "color": [200, 200, 200, 255] }, { "id": "aidyn:menustyle/1", "box": { "fill": [0, 0, 0, 136] } },
-         { "id": "aidyn:menu/0", "kind": "Conversation", "resolution": "Lines", "elements": {
-            "box": { "at": [0.5, 1], "width": 288, "stack": "Column", "style": "aidyn:menustyle/1" },
-            "line": { "parent": "box", "text": "{line}", "wrap": true, "width": "fill", "style": "aidyn:menustyle/0" },
+         { "id": "aidyn:menustyle/conversation_line", "color": [200, 200, 200, 255] }, { "id": "aidyn:menustyle/conversation_box", "box": { "fill": [0, 0, 0, 136] } },
+         { "id": "aidyn:menu/conversation", "kind": "Conversation", "resolution": "Lines", "elements": {
+            "box": { "at": [0.5, 1], "width": 288, "stack": "Column", "style": "aidyn:menustyle/conversation_box" },
+            "line": { "parent": "box", "text": "{line}", "wrap": true, "width": "fill", "style": "aidyn:menustyle/conversation_line" },
             "choices": { "parent": "box", "order": 1, "stack": "Column", "width": "fill", "rows": { "bind": "choices", "as": "choice" } },
-            "choice": { "parent": "choices", "text": "{choice.text}", "style": "aidyn:menustyle/0" } } },
-         { "id": "aidyn:game/0", "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0", "menus": { "Conversation": "aidyn:menu/0" },
+            "choice": { "parent": "choices", "text": "{choice.text}", "style": "aidyn:menustyle/conversation_line" } } },
+         { "id": "aidyn:game/0", "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0", "menus": { "Conversation": "aidyn:menu/conversation" },
            "memory": { "slots": 19, "lines": 10, "checks": 10, "opened": 10, "beaten": 3, "putOut": 16 } },
          { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line" }] }]
         """;
@@ -44,18 +44,18 @@ public sealed class MenuRecordTests : IDisposable
         return _base;
     }
 
-    private static readonly RecordId Conversation = RecordId.Decimal(RecordTypes.Menu, 0);
+    private static readonly RecordId Conversation = RecordId.Named(RecordTypes.Menu, "conversation");
 
     private PluginSet With(params string[] mods) => PluginSet.Load([Base(), .. mods.Select((m, i) => _temp.Mod($"mod{(char)('a' + i)}", m))]);
 
-    private static string Patch(string elements) => $$"""{ "patch": "aidyn:menu/0", "elements": {{elements}} }""";
+    private static string Patch(string elements) => $$"""{ "patch": "aidyn:menu/conversation", "elements": {{elements}} }""";
 
     // ---- Merging -------------------------------------------------------------------------------------------------------------
 
     [Fact]
     public void TwoModsThatChangeOneElementsFieldsBothHoldAndDontConflict()
     {
-        var set = With(Patch("""{ "box": { "y": -20 } }"""), Patch("""{ "box": { "width": 300 }, "name": { "parent": "box", "text": "{speaker.name}", "style": "aidyn:menustyle/0" } }"""));
+        var set = With(Patch("""{ "box": { "y": -20 } }"""), Patch("""{ "box": { "width": 300 }, "name": { "parent": "box", "text": "{speaker.name}", "style": "aidyn:menustyle/conversation_line" } }"""));
         Assert.Empty(set.Conflicts);
         Assert.Empty(set.ValidateHeld().Problems);
         var menu = set.Get<MenuRecord>(Conversation);
@@ -121,7 +121,7 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "line": { "text": "{speaker.portrait}" } }""", "line.text", "{speaker.portrait} is a picture, which goes in image, not text." },
         { """{ "line": { "text": "{line" } }""", "line.text", "A { has no } after it. Braces go round the name of something the menu knows, such as {line}." },
         { """{ "line": { "style": null } }""", "line.style", "line has text, so it needs a style with a color to draw it in." },
-        { """{ "line": { "style": "aidyn:menustyle/1" } }""", "line.style", "line has text, and aidyn:menustyle/1 has no color to draw it in." },
+        { """{ "line": { "style": "aidyn:menustyle/conversation_box" } }""", "line.style", "line has text, and aidyn:menustyle/conversation_box has no color to draw it in." },
         { """{ "line": { "ellipsis": true } }""", "line.ellipsis", "line's text goes on under itself (wrap) or is cut short (ellipsis), not both." },
     };
 
@@ -136,7 +136,7 @@ public sealed class MenuRecordTests : IDisposable
     }
 
     [Theory]
-    [InlineData("""{ "line": { "style": "aidyn:menustyle/9" } }""", "elements.line.style")]
+    [InlineData("""{ "line": { "style": "aidyn:menustyle/missing" } }""", "elements.line.style")]
     [InlineData("""{ "box": { "style": "aidyn:font/0" } }""", "elements.box.style")]
     [InlineData("""{ "box": { "image": "aidyn:image/0x0999" } }""", "elements.box.image")]
     [InlineData("""{ "box": { "image": { "bind": "speaker.portrait", "otherwise": "aidyn:image/0x0999" } } }""", "elements.box.image.otherwise")]
@@ -162,7 +162,7 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Equal(["A menu has at most 256 elements, and this has 264."], Messages(Patch($"{{ {many} }}")));
         var deep = string.Join(", ", Enumerable.Range(0, 26).Select(i => $"\"e{i}\": {{{(i == 0 ? "" : $" \"parent\": \"e{i - 1}\" ")}}}"));
         Assert.Equal(["e24 is 25 elements deep, and 24 is the most.", "e25 is 26 elements deep, and 24 is the most."], Messages(Patch($"{{ {deep} }}")));
-        Assert.Equal(["A fade takes from 0 to 3600 ticks, and there are 60 in a second."], Messages("""{ "patch": "aidyn:menu/0", "fadeIn": -1 }"""));
+        Assert.Equal(["A fade takes from 0 to 3600 ticks, and there are 60 in a second."], Messages("""{ "patch": "aidyn:menu/conversation", "fadeIn": -1 }"""));
     }
 
     private IEnumerable<string> Messages(string mod) => With(mod).ValidateHeld().Problems.Select(p => p.Message);
@@ -186,7 +186,7 @@ public sealed class MenuRecordTests : IDisposable
     public void TheGameNeedsAMenuForEveryKind()
     {
         Assert.Equal(["The game needs a menu for the conversation box: menus.Conversation names it."], Messages("""{ "patch": "aidyn:game/0", "menus": null }"""));
-        var replaced = With("""[{ "id": "moda:menu/talk", "kind": "Conversation", "resolution": "Native", "elements": { "a": { "text": "{line}", "style": "aidyn:menustyle/0" } } }, { "patch": "aidyn:game/0", "menus": { "Conversation": "moda:menu/talk" } }]""");
+        var replaced = With("""[{ "id": "moda:menu/talk", "kind": "Conversation", "resolution": "Native", "elements": { "a": { "text": "{line}", "style": "aidyn:menustyle/conversation_line" } } }, { "patch": "aidyn:game/0", "menus": { "Conversation": "moda:menu/talk" } }]""");
         Assert.Empty(replaced.ValidateHeld().Problems);
     }
 
@@ -291,7 +291,7 @@ public sealed class MenuRecordTests : IDisposable
     {
         Base();
         var session = ModSession.New(_temp.Root, new PluginManifest("mm", "My Mod", "1.0.0", ["aidyn"]));
-        session.Create(RecordId.Parse("mm:menustyle/a"), RecordId.Decimal(RecordTypes.MenuStyle, 0));
+        session.Create(RecordId.Parse("mm:menustyle/a"), RecordId.Named(RecordTypes.MenuStyle, "conversation_line"));
         session.Edit("Use it", mod => mod.Change(Conversation, json => json["elements"]!["line"]!["style"] = "mm:menustyle/a"));
         Assert.Contains(session.Catalog.ReferencesTo(RecordId.Parse("mm:menustyle/a")), r => r.From == Conversation);
     }

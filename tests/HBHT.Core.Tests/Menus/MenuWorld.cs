@@ -33,11 +33,11 @@ internal sealed class TestModel : IMenuModel
 
 /// <summary>
 /// A base plugin with little in it for menus to be laid out over: the test font as <c>aidyn:font/0</c> ('a' 5 wide, 'b' 6, 'c' 4, 'd' 8, ' ' 3, a line 11), the style
-/// <c>aidyn:menustyle/0</c>, which is white text in a box, and the pictures <c>aidyn:image/0x0001</c>, 40 × 30, and <c>0x0002</c>, 8 × 8.
+/// <c>aidyn:menustyle/conversation_line</c>, which is white text in a box, and the pictures <c>aidyn:image/0x0001</c>, 40 × 30, and <c>0x0002</c>, 8 × 8.
 /// </summary>
 public sealed class MenuWorld : IDisposable
 {
-    public static readonly RecordId Style = RecordId.Decimal(RecordTypes.MenuStyle, 0), Big = RecordId.Hex(RecordTypes.Image, 1), Small = RecordId.Hex(RecordTypes.Image, 2);
+    public static readonly RecordId Style = RecordId.Named(RecordTypes.MenuStyle, "conversation_line"), Big = RecordId.Hex(RecordTypes.Image, 1), Small = RecordId.Hex(RecordTypes.Image, 2);
 
     private readonly TempPlugins _temp = new();
 
@@ -46,8 +46,8 @@ public sealed class MenuWorld : IDisposable
         var dir = _temp.Add(BasePlugin.Folder, null, ("a.json", """
             [{ "id": "aidyn:font/0", "sheet": { "image": "aidyn:image/0x001C", "rows": 4, "columns": 2, "cellWidth": 8, "cellHeight": 9, "widths": [3, 5, 6, 7, 1, 4, 1, 8],
                 "glyphs": { " ": 0, "a": 1, "b": 2, "\u007F": 3, "c": 5, "d": 7 }, "buttonColors": { "\u007F": [0, 0, 164, 255] } } },
-             { "id": "aidyn:menustyle/0", "color": [255, 255, 255, 255], "box": { "fill": [0, 0, 0, 128] }, "chosen": { "pulse": { "to": [0, 0, 0, 255], "steps": 5, "stepTicks": 2 } } },
-             { "id": "aidyn:menu/0", "kind": "Conversation", "resolution": "Lines", "elements": { "a": { "text": "a", "style": "aidyn:menustyle/0" } } }]
+             { "id": "aidyn:menustyle/conversation_line", "color": [255, 255, 255, 255], "box": { "fill": [0, 0, 0, 128] }, "chosen": { "pulse": { "to": [0, 0, 0, 255], "steps": 5, "stepTicks": 2 } } },
+             { "id": "aidyn:menu/conversation", "kind": "Conversation", "resolution": "Lines", "elements": { "a": { "text": "a", "style": "aidyn:menustyle/conversation_line" } } }]
             """));
         _temp.AddRaw(BasePlugin.Folder, """{ "id": "aidyn", "name": "Base", "version": "1.0.0" }""");
         foreach (var (id, width, height) in new[] { ("0x0001", 40, 30), ("0x0002", 8, 8), ("0x001C", 16, 36) })
@@ -64,7 +64,7 @@ public sealed class MenuWorld : IDisposable
     public void Dispose() => _temp.Dispose();
 
     public static MenuRecord Menu(params (string Name, MenuElement Element)[] elements) =>
-        new(RecordId.Decimal(RecordTypes.Menu, 9), MenuKind.Conversation, MenuResolution.Lines, elements.ToDictionary(e => e.Name, e => e.Element));
+        new(RecordId.Named(RecordTypes.Menu, "test"), MenuKind.Conversation, MenuResolution.Lines, elements.ToDictionary(e => e.Name, e => e.Element));
 
     internal MenuRun Run(IMenuModel model, MenuRecord menu, int width = 320, int height = 240)
     {

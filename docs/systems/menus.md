@@ -15,7 +15,7 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 
 ## The records
 
-**A menu** (`aidyn:menu/<n>`) has its `kind`, which says what model it shows; its `resolution`; `fadeIn` and `fadeOut` in ticks; and its `elements`. `aidyn:game/0`'s `menus` names the one that's used for each kind.
+**A menu**, such as `aidyn:menu/conversation`, has its `kind`, which says what model it shows; its `resolution`; `fadeIn` and `fadeOut` in ticks; and its `elements`. `aidyn:game/0`'s `menus` names the one that's used for each kind.
 
 **`resolution`** is `Lines`, drawn at the player's line count and scaled up by their filter, or `Native`, drawn at the window's own pixels ([ui](ui.md#a-native-screen)). The layout is the same either way, in whole pixels of the menus'. `MenuView.PutOn` puts a native menu on a screen of its own, straight over the one it would have shared, which isn't drawn while nothing of the menu shows (`UiScreen.IsResting`).
 
@@ -96,7 +96,7 @@ It lays out again only when the model's `Version` or the screen's size changes, 
 
 ## The conversation box
 
-`aidyn:menu/0`, with `aidyn:menustyle/0` to `/3`, which the importer writes (`Menus` in `HBHT.Rom/Engine`) from what 1.0's code lays out ([ui](ui.md#the-conversation-box)). `ConversationMenuTests` holds it to 1.0's arithmetic on every page of every conversation, at three sizes.
+`aidyn:menu/conversation`, with the styles `conversation_box`, `conversation_line`, `conversation_choice` and `conversation_portrait`, which the importer writes (`Menus` in `HBHT.Rom/Engine`) from what 1.0's code lays out ([ui](ui.md#the-conversation-box)). `ConversationMenuTests` holds it to 1.0's arithmetic on every page of every conversation, at three sizes.
 
 - `box` is the band, `words` the column in it with the `line` and the `choices`, and `portrait` the frame and whoever speaks.
 - **`waiting`, `said` and `asker`** are there while the choices are up alone. 1.0 leaves the portrait where the line had put it, whatever size the box is by then, so `said` is that line at `opacity` 0, holding the place, and `asker` the portrait beside it. A mod that moves `portrait` moves `asker` too.

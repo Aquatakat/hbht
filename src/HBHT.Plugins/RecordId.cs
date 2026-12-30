@@ -70,11 +70,21 @@ public readonly record struct RecordId
         return new RecordId(BaseNamespace, type, value.ToString(CultureInfo.InvariantCulture));
     }
 
+    /// <summary>A base-game record keyed by a name (<see cref="KeyKind.Name"/>), such as a menu. A type keyed otherwise is an <see cref="ArgumentException"/>.</summary>
+    public static RecordId Named(string type, string name)
+    {
+        var kind = RecordTypes.Info(type).Key;
+        if (kind != KeyKind.Name)
+            throw new ArgumentException($"A {type} record is keyed by {Spelling(kind)}.", nameof(type));
+        return IsName(name) ? new RecordId(BaseNamespace, type, name) : throw new ArgumentException($"\"{name}\" isn't a name: it's [a-z0-9_]+.", nameof(name));
+    }
+
     private static string Spelling(KeyKind kind) => kind switch
     {
         KeyKind.Db => "its u16 ItemID, 0xHHHH",
         KeyKind.Borg => "its archive index, 0xHHHH",
         KeyKind.Decimal => "a decimal index",
+        KeyKind.Name => "a name",
         KeyKind.Chunk => "its map set's number then its cell's name",
         KeyKind.File => "its path",
         KeyKind.Who => "one of a few names",
@@ -120,7 +130,7 @@ public readonly record struct RecordId
 
     /// <summary>
     /// The key's shape, by the type's <see cref="KeyKind"/> (ADR 0004): in <c>aidyn</c>, a u16 as <c>0xHHHH</c> for a DB record or a
-    /// Borg, a decimal without leading zeros for most, a chunk's map set then its cell's name (docs/formats/maps.md#chunks-in-the-base-plugin), and a map object's chunk key
+    /// Borg, a decimal without leading zeros for most, a name for what the original has no number for, a chunk's map set then its cell's name (docs/formats/maps.md#chunks-in-the-base-plugin), and a map object's chunk key
     /// then its key; in a mod, a name, or for a map object its chunk's name then its key. A map object's key is a decimal, or a plugin's name
     /// for an object it added to a chunk, <c>mymod:shrine</c> (<see cref="PositionalLists.NamePattern"/>).
     /// </summary>
@@ -171,6 +181,11 @@ public readonly record struct RecordId
         {
             if (!IsName(first))
                 return "a mod's key is [a-z0-9_]+";
+        }
+        else if (info.Key == KeyKind.Name)
+        {
+            if (!IsName(first))
+                return $"a {info.Name} key is [a-z0-9_]+";
         }
         else if (info.Key == KeyKind.Decimal)
         {

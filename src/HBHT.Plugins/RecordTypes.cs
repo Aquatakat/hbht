@@ -11,6 +11,8 @@ public enum KeyKind
     Borg,
     /// <summary>A decimal index without leading zeros: <c>aidyn:flag/47</c>; a singleton's is 0.</summary>
     Decimal,
+    /// <summary>A name, spelled as a mod's are, for what the original has no number for: <c>aidyn:menu/conversation</c>.</summary>
+    Name,
     /// <summary>
     /// A chunk's: its map set's decimal number, then the original's name for its cell (<c>ChunkRecord.NameOf</c>):
     /// <c>aidyn:chunk/8/C05</c>. In a mod, a name: <c>mymod:chunk/hermit_isle</c>.
@@ -243,12 +245,12 @@ public static class RecordTypes
     public const string Backdrop = "backdrop";
 
     /// <summary>
-    /// A menu or a part of the screen's display, as elements a mod can patch one by one (docs/systems/menus.md), keyed by a decimal number. The game record names the one used for each
+    /// A menu or a part of the screen's display, as elements a mod can patch one by one (docs/systems/menus.md), keyed by a name. The game record names the one used for each
     /// kind (<see cref="Records.GameRecord.Menus"/>).
     /// </summary>
     public const string Menu = "menu";
 
-    /// <summary>How a menu's boxes and text look (docs/systems/menus.md#styles), keyed by a decimal number, which menus' elements name.</summary>
+    /// <summary>How a menu's boxes and text look (docs/systems/menus.md#styles), keyed by a name, which menus' elements name.</summary>
     public const string MenuStyle = "menustyle";
 
     /// <summary>
@@ -328,8 +330,8 @@ public static class RecordTypes
         new(Wanderers, typeof(WanderersRecord), KeyKind.Decimal),
         new(Backdrop, typeof(BackdropRecord), KeyKind.Decimal),
         new(Typeface, null, KeyKind.Decimal),
-        new(Menu, typeof(MenuRecord), KeyKind.Decimal),
-        new(MenuStyle, typeof(MenuStyleRecord), KeyKind.Decimal),
+        new(Menu, typeof(MenuRecord), KeyKind.Name),
+        new(MenuStyle, typeof(MenuStyleRecord), KeyKind.Name),
         new(Lua, null, KeyKind.File),
         new(Who, null, KeyKind.Who),
     ];

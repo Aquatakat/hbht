@@ -12,14 +12,14 @@ namespace HBHT.Rom.Engine;
 public static class Menus
 {
     /// <summary>The conversation box (<c>Dialogue.CreateWidgets</c>, <c>0x80046920</c>, and <c>Dialogue.Layout</c>, <c>0x80046B08</c>).</summary>
-    public static readonly RecordId Conversation = RecordId.Decimal(RecordTypes.Menu, 0);
+    public static readonly RecordId Conversation = RecordId.Named(RecordTypes.Menu, "conversation");
 
-    private static readonly RecordId Box = Style(0), Line = Style(1), Choice = Style(2), Portrait = Style(3);
+    private static readonly RecordId Box = Style("conversation_box"), Line = Style("conversation_line"), Choice = Style("conversation_choice"), Portrait = Style("conversation_portrait");
 
     // Before what's made with it.
     private static readonly Vector2 Bottom = new(0.5f, 1);
 
-    private static RecordId Style(int number) => RecordId.Decimal(RecordTypes.MenuStyle, number);
+    private static RecordId Style(string name) => RecordId.Named(RecordTypes.MenuStyle, name);
 
     /// <summary>The menu used for each kind, which the game record names.</summary>
     public static IReadOnlyDictionary<MenuKind, RecordId> Used { get; } = new Dictionary<MenuKind, RecordId> { [MenuKind.Conversation] = Conversation };

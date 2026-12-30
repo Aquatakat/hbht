@@ -20,8 +20,8 @@ public sealed class FontRuleTests : IDisposable
     {
         var dir = _temp.Add(BasePlugin.Folder, null, ("a.json", """
             [{ "id": "aidyn:font/0", "sheet": { "image": "aidyn:image/0x001C", "rows": 1, "columns": 1, "cellWidth": 4, "cellHeight": 4, "widths": [4], "glyphs": { "a": 0 } } },
-             { "id": "aidyn:menu/0", "kind": "Conversation", "resolution": "Lines", "elements": { "box": {} } },
-             { "id": "aidyn:game/0", "menus": { "Conversation": "aidyn:menu/0" }, "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0",
+             { "id": "aidyn:menu/conversation", "kind": "Conversation", "resolution": "Lines", "elements": { "box": {} } },
+             { "id": "aidyn:game/0", "menus": { "Conversation": "aidyn:menu/conversation" }, "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0",
                "memory": { "slots": 19, "lines": 10, "checks": 10, "opened": 10, "beaten": 3, "putOut": 16 } },
              { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line" }] }]
             """));
