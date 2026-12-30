@@ -3,6 +3,7 @@ using HBHT.Core.Characters;
 using HBHT.Core.Flags;
 using HBHT.Core.Sky;
 using HBHT.Plugins;
+using HBHT.Plugins.Editing;
 using HBHT.Plugins.Records;
 using HBHT.Plugins.Saves;
 using HBHT.Rom.Rig;
@@ -46,11 +47,15 @@ public sealed class EditorGame
     /// A game going on over other plugins, those it's played over after an edit: its flags, its party and where it stands, saved and loaded.
     /// What it couldn't keep is in <see cref="Lost"/>. Throws as a new game does.
     /// </summary>
-    private EditorGame(PluginSet plugins, EditorGame was)
+    private EditorGame(PluginSet plugins, EditorGame was, NewIds? renamed)
     {
         _plugins = plugins;
         // They're the plugins that are open, whatever it was saved with.
         var save = was.Game.Save() with { Plugins = [] };
+        var party = was._loadedParty;
+        // What it has goes on under the ID it has now.
+        if (renamed is not null)
+            (save, party) = (SaveFile.Renamed(save, renamed), SaveFile.Renamed(save with { Party = party }, renamed).Party);
         var lost = new List<string>();
         if (save.Place is { } place && (plugins.TryGet<MapSetRecord>(place.MapSet) is null || ChunkRecord.CellOf(place.Chunk) is not { } cell
             || plugins.ChunkAt(place.MapSet, cell.Row, cell.Column) is null))
@@ -62,7 +67,7 @@ public sealed class EditorGame
         lost.AddRange(Game.Problems);
         Lost = lost;
         Sky = SkyOver(Game);
-        (Name, IsNewGame, Check, Console, _loadedParty) = (was.Name, was.IsNewGame, was.Check, was.Console, was._loadedParty);
+        (Name, IsNewGame, Check, Console, _loadedParty) = (was.Name, was.IsNewGame, was.Check, was.Console, party);
     }
 
     /// <summary>What the game had that an edit to the plugins left it without, such as a flag whose record is gone.</summary>
@@ -89,7 +94,8 @@ public sealed class EditorGame
     /// The game before an edit to the plugins, which goes on over them. A new game nothing has happened in starts again, so that what a new
     /// game is made of can be edited.
     /// </param>
-    public static (EditorGame? Game, string? Note) Over(PluginSet plugins, ValidationReport report, EditorGame? was = null)
+    /// <param name="renamed">What the edit gave other IDs, which that game has it by.</param>
+    public static (EditorGame? Game, string? Note) Over(PluginSet plugins, ValidationReport report, EditorGame? was = null, NewIds? renamed = null)
     {
         if (was is { IsNewGame: true } && SaveFile.Serialize(was.Game.Save()) == was._started)
             was = null;
@@ -104,7 +110,7 @@ public sealed class EditorGame
             try
             {
                 var over = first is null ? plugins : plugins.Without(without);
-                var game = was is null ? new EditorGame(over) : new EditorGame(over, was);
+                var game = was is null ? new EditorGame(over) : new EditorGame(over, was, renamed);
                 var left = mods.Except(game.Plugins.Plugins.Select(p => p.Manifest.Id));
                 List<string> notes = [];
                 if (first is not null)

@@ -19,10 +19,8 @@ public sealed record SaveSlot(string Path, SaveGame Save, DateTime Written)
     /// </summary>
     public static IReadOnlyList<SaveSlot> List(string folder)
     {
-        if (!Directory.Exists(folder))
-            return [];
         var slots = new List<SaveSlot>();
-        foreach (var path in Directory.EnumerateFiles(folder, "*" + SaveFile.Extension))
+        foreach (var path in SaveFile.In(folder))
         {
             try
             {

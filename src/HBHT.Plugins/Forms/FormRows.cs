@@ -159,6 +159,18 @@ public sealed class FormRows(RecordForm form)
         }
     }
 
+    /// <summary>Takes on what's folded out and searched for in another form's rows, as for the same record under another ID.</summary>
+    /// <param name="moved">Where each path is in this one, or null for one that isn't.</param>
+    public void Take(FormRows other, Func<string, string?> moved)
+    {
+        _open.UnionWith(other._open);
+        _shown.UnionWith(other._shown);
+        Follow(moved);
+        foreach (var (title, isOpen) in other._sections)
+            _sections[title] = isOpen;
+        (ShowsAll, Search) = (other.ShowsAll, other.Search);
+    }
+
     /// <summary>The rows, as the record is now.</summary>
     public IReadOnlyList<FormRow> Build()
     {

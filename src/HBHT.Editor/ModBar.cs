@@ -14,7 +14,7 @@ public partial class ModBar : HBoxContainer
     /// <summary>What a menu's line does.</summary>
     public enum Command
     {
-        New, Open, Save, Close, NewLua, Folder, Import, Undo, Redo, NewRecord, CopyRecord, BringIn, ReplaceFile, WriteOut, Remove,
+        New, Open, Save, Close, NewLua, Folder, Import, Undo, Redo, NewRecord, CopyRecord, Rename, BringIn, ReplaceFile, WriteOut, Remove,
         Find, Back, Forward, CloseTab, NextTab, PreviousTab, SplitRight, SplitDown, NextGroup, TearOff, Changes, Problems, Details,
         Play, PlayAgain, PlayNewGame, StopPlaying, GameSaid,
         /// <summary>The first of a tab's pages (<see cref="PageSlot.All"/>), the others after it.</summary>
@@ -55,6 +55,7 @@ public partial class ModBar : HBoxContainer
         edit.AddSeparator();
         Add(edit, "New record…", Command.NewRecord, Ctrl | Shift | (KeyModifierMask)Key.N);
         Add(edit, "Copy this record…", Command.CopyRecord, Ctrl | Shift | (KeyModifierMask)Key.D);
+        Add(edit, "Rename…", Command.Rename, (KeyModifierMask)Key.F2);
         Add(edit, "Bring in pictures, sounds, models and animations…", Command.BringIn, Ctrl | Shift | (KeyModifierMask)Key.I);
         Add(edit, "Put a file in this one's place…", Command.ReplaceFile);
         Add(edit, "Write this model out to animate…", Command.WriteOut);
@@ -101,7 +102,7 @@ public partial class ModBar : HBoxContainer
         _mod.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _mod.ClipText = true;
         _mod.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        Show(null, null, null, false);
+        Show(null, null, null, false, false);
     }
 
     private bool _hasMod;
@@ -159,12 +160,13 @@ public partial class ModBar : HBoxContainer
     /// <param name="session">What's open, or null while nothing is.</param>
     /// <param name="remove">What taking the open record out of the mod is called, or null where the mod has nothing of it.</param>
     /// <param name="copy">What making a copy of the open record is called, or null for one there's no copying.</param>
+    /// <param name="canRename">Whether the open record is the mod's own, to be given another ID.</param>
     /// <param name="hasTab">Whether there's a tab to do things to.</param>
     /// <param name="lua">How many mistakes there are in the mod's Lua besides.</param>
     /// <param name="notes">How many things in it are worth a look.</param>
     /// <param name="takesFile">Whether what's open is a picture, a model or an animation, which another file can be put in place of.</param>
     /// <param name="hasModel">Whether what's open has a model of the game's, which can be written out to animate, with a mod open or without.</param>
-    public void Show(ModSession? session, string? remove, string? copy, bool hasTab, int lua = 0, int notes = 0, bool takesFile = false, bool hasModel = false)
+    public void Show(ModSession? session, string? remove, string? copy, bool canRename, bool hasTab, int lua = 0, int notes = 0, bool takesFile = false, bool hasModel = false)
     {
         var mod = session?.Mod;
         var unsaved = session?.HasUnsaved == true;
@@ -178,6 +180,7 @@ public partial class ModBar : HBoxContainer
         Set(_edit, Command.Redo, mod?.Redoable is { } redo ? $"Redo: {redo}" : "Redo", mod?.Redoable is not null);
         Set(_edit, Command.NewRecord, "New record…", mod is not null);
         Set(_edit, Command.CopyRecord, copy ?? "Copy this record…", copy is not null);
+        Set(_edit, Command.Rename, null, canRename);
         Set(_edit, Command.BringIn, null, mod is not null);
         Set(_edit, Command.ReplaceFile, null, mod is not null && takesFile);
         Set(_edit, Command.WriteOut, null, hasModel);

@@ -366,7 +366,7 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
             Assert.Equal("aidyn:scene/0x07CC is an asset, a file with no fields: mod bring takes another in its place.", Refuses([words[0], "aidyn:scene/0x07CC", .. words[1..], "-m", "odd"]).Trim());
         }
         Assert.Equal(byLua, Refuses("fields", "odd:lua/hunt.lua", "-m", "odd").Trim());
-        Assert.Contains("A record's own ID can't be changed", Refuses("rename", "aidyn:spell/0x0303", "", "x", "-m", "odd"), StringComparison.Ordinal);
+        Assert.Contains("It needs an element's path, such as nodes[3]", Refuses("rename", "aidyn:spell/0x0303", "", "x", "-m", "odd"), StringComparison.Ordinal);
         Assert.Contains("needs a command", Run("hbht-cli", "run", "-m", "odd").Said, StringComparison.Ordinal);
         Assert.Contains("isn't a record", Run("""{ "id": null }""", "write", "-m", "odd").Said, StringComparison.Ordinal);
 
@@ -686,6 +686,22 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         Does("remove", "aidyn:mapobject/0/I08/parts:shrine", "-m", "parts");
         Assert.DoesNotContain("I08", Does("changes", "-m", "parts"), StringComparison.Ordinal);
         Assert.Contains("means nothing", Refuses("add", "parts:script/hello", "nodes", "Line", "text=x", "--after", "0", "-m", "parts"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARecordIsRenamedWithWhatNamesIt()
+    {
+        New("names");
+        Does("make", "names:flag/met", "Met", "-m", "names");
+        Does("make", "names:trigger/start", "on=game.started", "-m", "names");
+        Does("add", "names:trigger/start", "do", "flag.set", "flag=names:flag/met", "-m", "names");
+        var said = Does("rename", "names:flag/met", "Seen", "-m", "names");
+        Assert.Contains("Rename names:flag/met to seen. It's names:flag/seen.\n1 record that named it was changed too.", said, StringComparison.Ordinal);
+        Assert.Contains("No problems.", said, StringComparison.Ordinal);
+        Assert.Equal("names:flag/seen", JsonNode.Parse(Does("show", "names:trigger/start", "do[0]", "--plain", "-m", "names"))!["flag"]!.ToString());
+        Assert.Contains("begin with names:flag/", Refuses("rename", "names:flag/seen", "names:item/seen", "-m", "names"), StringComparison.Ordinal);
+        Assert.Contains("the base game's", Refuses("rename", "aidyn:flag/1", "one", "-m", "names"), StringComparison.Ordinal);
+        Assert.Contains("needs an element's path", Refuses("rename", "names:flag/seen", "", "x", "-m", "names"), StringComparison.Ordinal);
     }
 
     /// <summary>Someone saves the same file while a command is at work, which is while it reads what it's handed: theirs stays, and it says what to do.</summary>

@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Rom.Tests;
@@ -66,6 +67,37 @@ public sealed class ModProjectSampleTests(Na10Import fixture) : IDisposable
 
     private static JsonNode Object(PluginSet set, string chunk, string name) =>
         Objects(set.GetJson(Id(chunk))!).Single(o => o!["index"] is JsonValue v && v.TryGetValue(out string? key) && key == name)!.DeepClone();
+
+    /// <summary>Each thing the sample has, renamed and back: the mod is whole under the new name, and every byte is what it was once it has the old one again (docs/systems/mod-writer.md#renaming).</summary>
+    [Fact]
+    public void WhateverTheSampleHasCanBeRenamedAndBack()
+    {
+        var folder = Path.Combine(_temp.Root, "sample");
+        foreach (var file in Directory.EnumerateFiles(SampleFolder, "*", SearchOption.AllDirectories))
+        {
+            var copy = Path.Combine(folder, Path.GetRelativePath(SampleFolder, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
+        }
+        var session = ModSession.Over(_temp.Root, ModProject.Open(folder, [Base]));
+        Dictionary<string, string> Files() => session.Mod!.Snapshot().Files!.ToDictionary(f => f.Key, f => Encoding.UTF8.GetString(f.Value));
+        var was = Files();
+        List<RecordId> all = [.. session.Touched.Where(r => r.Namespace == "sample"), .. new[] { "0/I08/sample:maren", "0/I08/sample:post", "0/K08/sample:chest", "0/K08/sample:chest_look" }.Select(o => Id($"aidyn:mapobject/{o}"))];
+        Assert.True(all.Count > 12);
+        foreach (var id in all)
+        {
+            var now = new RecordRename(session, id).Do("Something Else").Now;
+            Assert.NotEqual(was, Files());
+            Assert.All(Files().Where(f => f.Key != "plugin.json"), f => Assert.DoesNotMatch($"{Regex.Escape(id.ToString())}(?![a-z_])", f.Value));
+            var report = session.CheckRest().Report;
+            Assert.True(report.IsClean, $"{id}: {report.Describe()}");
+            new RecordRename(session, now).Do(id.ToString());
+            var back = Files();
+            Assert.Equal(was.Keys.Order(StringComparer.Ordinal), back.Keys.Order(StringComparer.Ordinal));
+            foreach (var (file, text) in was)
+                Assert.True(text == back[file], $"{id} there and back changes {file}:\n{back[file]}");
+        }
+    }
 
     [Fact]
     public void TheSampleModIsMadeFromNothing()

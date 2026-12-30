@@ -250,8 +250,10 @@ public sealed partial class ModProject
         CheckCase(now);
         if (_files.ContainsKey(now))
             throw new ModEditException($"There's already a {now}.");
-        Step($"Rename {file} {now}", () =>
+        Step($"Rename {file} to {now}", () =>
         {
+            if (LuaFiles.IdOf($"{Id}:{path}") is { } was && LuaFiles.IdOf($"{Id}:{to}") is { } id)
+                _names = NewIds.Joined(_names, new NewIds(new Dictionary<RecordId, RecordId> { [was] = id }));
             Put(file, null);
             Put(now, text);
         });
@@ -261,8 +263,11 @@ public sealed partial class ModProject
     private void CheckCase(string file)
     {
         if (_files.Keys.Concat(_disk.Keys).FirstOrDefault(f => f != file && string.Equals(f, file, StringComparison.OrdinalIgnoreCase)) is { } there)
-            throw new ModEditException($"{there} and {file} are one file to Windows, which doesn't tell large letters from small. To change only those, give the file another name, save, and then give it this one.");
+            throw new ModEditException(OneToWindows(there, file));
     }
+
+    internal static string OneToWindows(string there, string file) =>
+        $"{there} and {file} are one file to Windows, which doesn't tell large letters from small. To change only those, give the file another name, save, and then give it this one.";
 
     private static string LuaPath(string path) => ModPaths.Check($"{LuaFiles.Folder}/{path}", LuaFiles.Folder, ".lua");
 
@@ -277,13 +282,21 @@ public sealed partial class ModProject
     /// <summary>Refuses to write a record that a file or an object which can't be read seems to have, as there'd be two of it once that's put right.</summary>
     private void CheckLost(RecordId id)
     {
+        if (WhyLost(id) is { } why)
+            throw new ModEditException(why);
+    }
+
+    /// <summary>Why a record can't be written while a file that seems to have it can't be read, or null.</summary>
+    internal string? WhyLost(RecordId id)
+    {
         foreach (var file in _files.Keys.Where(IsRecords))
         {
             var read = Parse(file);
             if (read.Error is not null ? ModFile.Mentions(read.Text, id, patches: true)
                 : read.Objects.Any(o => o.Json is null && ModFile.Mentions(read.Text.AsSpan(o.Span.Start, o.Span.End - o.Span.Start), id, patches: false)))
-                throw new ModEditException($"{file} has {id} in it but can't be read there, so it has to be put right by hand first{(read.Error is { } e ? $": {e}" : ".")}");
+                return $"{file} has {id} in it but can't be read there, so it has to be put right by hand first{(read.Error is { } e ? $": {e}" : ".")}";
         }
+        return null;
     }
 
     private bool ChangeObjects(Looked look, JsonObject want, Type type, bool own)
@@ -402,7 +415,8 @@ public sealed partial class ModProject
 
     // ---- Undoing ---------------------------------------------------------------------------------------------------------
 
-    private sealed record Done(string What, Dictionary<string, (byte[]? Was, byte[]? Now)> Files);
+    /// <param name="Names">The records and Lua files that it renamed, for whoever has them open.</param>
+    private sealed record Done(string What, Dictionary<string, (byte[]? Was, byte[]? Now)> Files, NewIds? Names = null);
 
     private readonly List<Done> _done = [];
     private readonly List<Done> _undone = [];
@@ -467,6 +481,7 @@ public sealed partial class ModProject
     private void Step(string what, Action edits)
     {
         var (outer, step) = (_step, new Dictionary<string, (byte[]? Was, byte[]? Now)>(StringComparer.OrdinalIgnoreCase));
+        var names = _names;
         _step = step;
         try
         {
@@ -476,6 +491,7 @@ public sealed partial class ModProject
         {
             foreach (var (file, (was, _)) in step)
                 Take(file, was);
+            _names = names;
             throw;
         }
         finally
@@ -484,11 +500,13 @@ public sealed partial class ModProject
         }
         foreach (var file in step.Where(f => Equal(f.Value.Was, f.Value.Now)).Select(f => f.Key).ToList())
             step.Remove(file);
+        if (outer is null)
+            (names, _names) = (_names, null);
         if (step.Count == 0)
             return;
         if (outer is null)
         {
-            _done.Add(new Done(what, step));
+            _done.Add(new Done(what, step, names));
             _undone.Clear();
             return;
         }

@@ -73,7 +73,7 @@ public abstract partial class RecordPage : MarginContainer
 /// <param name="catalog">The records as they were when it was asked, for all of it to be from.</param>
 /// <param name="record">The tab's record.</param>
 /// <param name="again">Whether the page shows this record already, and is to after a change.</param>
-public sealed class Showing(PluginCatalog catalog, RecordId record, bool again)
+public sealed class Showing(PluginCatalog catalog, RecordId record, bool again, bool isRenamed = false)
 {
     public PluginCatalog Catalog => catalog;
 
@@ -82,6 +82,9 @@ public sealed class Showing(PluginCatalog catalog, RecordId record, bool again)
     public RecordId Record => record;
 
     public bool Again => again;
+
+    /// <summary>Whether it's <see cref="Again"/> what's shown already, only under the ID it has now.</summary>
+    public bool IsRenamed => isRenamed;
 
     /// <summary>Whether something else is to be shown by now, or the page is gone, so that there's nothing more to do.</summary>
     public bool IsOver { get; internal set; }

@@ -7,6 +7,18 @@ namespace HBHT.Editor.Tests;
 public sealed class TypedFieldsTests
 {
     [Fact]
+    public void WhatsTypedGoesOnWithARecordThatsRenamed()
+    {
+        var (fields, json, was, now) = (new TypedFields(), new TypedJson(), RecordId.Parse("mm:flag/a"), RecordId.Parse("mm:flag/b"));
+        fields.Of(was)["label"] = ("x", "No.");
+        json.Set(was, "{");
+        fields.Rename(id => id == was ? now : null);
+        json.Rename(id => id == was ? now : null);
+        Assert.Equal([(now, "label")], fields.All);
+        Assert.Equal((null, "{"), (json.Of(was), json.Of(now)));
+    }
+
+    [Fact]
     public void WhatsTypedIsKeptByRecordAndListedUntilItsCleared()
     {
         var (typed, shop) = (new TypedFields(), RecordId.Parse("aidyn:shop/0"));

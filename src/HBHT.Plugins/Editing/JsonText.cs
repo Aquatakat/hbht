@@ -205,6 +205,40 @@ internal sealed class JsonRewriter(byte[] text, JsonStyle style)
 
     private void Change(int at, int end, string put) => _changes.Add((at, end - at, put));
 
+    /// <summary>
+    /// Makes a value <paramref name="want"/> where only its strings and its fields' names differ from <paramref name="old"/>, by those alone: a field that's called something else stays where it is, with its
+    /// comments.
+    /// </summary>
+    public void Words(JsonSpan span, JsonNode? old, JsonNode? want)
+    {
+        switch (old, want)
+        {
+            case (JsonObject was, JsonObject now):
+                foreach (var (member, (before, after)) in span.Members.Zip(was.Zip(now)))
+                {
+                    if (before.Key != after.Key)
+                        Change(member.Start, NameEnd(member.Start), JsonLayout.Name(after.Key));
+                    Words(member.Value, before.Value, after.Value);
+                }
+                break;
+            case (JsonArray was, JsonArray now):
+                foreach (var (member, (before, after)) in span.Members.Zip(was.Zip(now)))
+                    Words(member.Value, before, after);
+                break;
+            case (JsonValue was, JsonValue now) when span.Kind == JsonTokenType.String && (string?)was != (string?)now:
+                Change(span.Start, span.End, JsonLayout.OneLine(now));
+                break;
+        }
+    }
+
+    private int NameEnd(int start)
+    {
+        var at = start + 1;
+        while (text[at] != '"')
+            at += text[at] == '\\' ? 2 : 1;
+        return at + 1;
+    }
+
     /// <summary>Makes a value <paramref name="want"/>, from what it says now, <paramref name="old"/>.</summary>
     /// <param name="inLine">Whether what holds it is on one line, so that it's to be too.</param>
     public void Value(JsonSpan span, JsonNode? old, JsonNode? want, bool inLine = false)
@@ -259,7 +293,9 @@ internal sealed class JsonRewriter(byte[] text, JsonStyle style)
         bool Stays(string element) => before.GetValueOrDefault(element) is > 0 and var n && after.GetValueOrDefault(element) >= n;
         bool WasThere(string element) => after.GetValueOrDefault(element) is > 0 and var n && before.GetValueOrDefault(element) >= n;
         var matches = Alignment.Of(left, right, (i, j) => was[same + i] == now[same + j] ? 100
-                : Stays(was[same + i]) || WasThere(now[same + j]) ? 0 : 49 * RecordJson.Likeness(old[same + i], want[same + j]))
+                : Stays(was[same + i]) || WasThere(now[same + j]) ? 0
+                // One that's only called something else keeps its text, though any that has kept its key goes first.
+                : RecordJson.AreOneRenamed(old[same + i], want[same + j]) ? 1 : 49 * RecordJson.Likeness(old[same + i], want[same + j]))
             ?? [.. Enumerable.Range(0, Math.Min(left, right)).Select(i => (i, i))];
         var byNew = matches.ToDictionary(m => m.New, m => m.Old);
         // What's moved, first as it is, then changed too, which only its key can tell.

@@ -151,7 +151,7 @@ public sealed class TypingStepsTests
         var (was, now) = (RecordId.Parse("m:lua/a.lua"), RecordId.Parse("m:lua/quests/b.lua"));
         var tab = layout.Open(was, OpenIn.Kept);
         layout.Open(RecordId.Parse("m:flag/a"), OpenIn.Kept);
-        layout.Rename(was, now);
+        layout.Rename(id => id == was ? now : null);
         Assert.Equal((now, now), (tab.Record, tab.Home));
         Assert.Same(tab, layout.Find(now));
         // And it comes back by its name.

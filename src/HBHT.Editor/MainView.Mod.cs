@@ -266,6 +266,8 @@ public partial class MainView
         if (change.Event == SessionEvent.Saved)
             return;
         var before = _list.Catalog;
+        if (change.Renamed is { } renamed && _playedAt is { } spot && renamed.For(spot.Set.Id) is { } set && state.Plugins.TryGet<MapSetRecord>(set) is { } its)
+            _playedAt = spot with { Set = its };
         if (change.Event == SessionEvent.CaughtUp)
             _list.Follow(state.Session.Quests);
         else
@@ -274,18 +276,16 @@ public partial class MainView
             _list.Follow(state.Catalog, change);
         }
         _dock.Show(state);
-        // A Lua file called something else, as by undoing its renaming, has its tab go on with it.
-        if (before is not null && change.Records.Where(r => r.Type == RecordTypes.Lua).ToLookup(r => (before.Find(r) is not null, state.Catalog.Find(r) is not null)) is var files
-            && files[(true, false)].ToList() is [var gone] && files[(false, true)].ToList() is [var now] && before.Plugins.Lua.SourceOf(gone) == state.Plugins.Lua.SourceOf(now))
-            Workspace.Layout.Rename(gone, now);
         Workspace.Follow(change);
         if (change.Event == SessionEvent.CaughtUp || Workspace.IsTakingLua)
             return;
+        // What's been renamed is there only by the ID it has now.
+        var changes = change.Renamed is { } gone ? [.. change.Records.Where(r => !gone.All.ContainsKey(r) || state.Catalog.Find(r) is not null)] : change.Records;
         // Undoing an edit goes to what it changed, unless some of that is in sight, as a stage's marks and the shots of a cinematic are.
-        if (change.Event is SessionEvent.Undone or SessionEvent.Redone && change.Records.Count > 0 && !change.Everything && !change.Records.Any(r => Workspace.IsInSight(r) || Workspace.IsShotInSight(r)
+        if (change.Event is SessionEvent.Undone or SessionEvent.Redone && changes.Count > 0 && !change.Everything && !changes.Any(r => Workspace.IsInSight(r) || Workspace.IsShotInSight(r)
             || r.Type == RecordTypes.Chunk && Workspace.IsStageInSight(r) && before is not null && MapObjects.OnlyMarksChanged(before.Plugins, state.Plugins, r)))
         {
-            var changed = change.Records.FirstOrDefault(r => Workspace.Layout.Find(r) is not null, change.Records[0]);
+            var changed = changes.FirstOrDefault(r => Workspace.Layout.Find(r) is not null, changes[0]);
             _ = Report(Workspace.Open(changed.Type == RecordTypes.Chunk && before is not null && MapObjects.OnlyChanged(before.Plugins, state.Plugins, changed) is { } one ? one : changed,
                 OpenIn.Reusable, Workspace.Layout.ActiveWindow.IsMain ? null : Workspace.Active));
         }
@@ -311,7 +311,7 @@ public partial class MainView
         var copy = mod is not null && Workspace.Record is { } open && RecordTypes.TryInfo(open.Type) is { Class: not null, Singleton: false } && session!.Plugins.Contains(open) ? $"Copy {PluginCatalog.Truncate(RecordNames.Of(session.Catalog, open), 40)}…" : null;
         if (mod is not null && Workspace.Record is { Type: RecordTypes.Lua } file && session!.Catalog.Find(file) is not null)
             copy = $"Copy {file.Key}…";
-        _bar.Show(session, remove, copy, Workspace.Layout.ActiveTab is not null, _state?.WrongInLua.Count ?? 0, _state?.Notes.Count ?? 0, Workspace.Record is { } shown && TakesFile(shown), Workspace.Record is { } modelled && HasModel(modelled));
+        _bar.Show(session, remove, copy, session is not null && Workspace.Record is { } its && RecordRename.IsFor(session, its), Workspace.Layout.ActiveTab is not null, _state?.WrongInLua.Count ?? 0, _state?.Notes.Count ?? 0, Workspace.Record is { } shown && TakesFile(shown), Workspace.Record is { } modelled && HasModel(modelled));
         _bar.ShowPlay(_playedAt is not null, _run is not null);
         _bar.ShowView(Workspace.CanGoBack, Workspace.CanGoForward, _dock.Open);
         if (IsInsideTree())
@@ -370,6 +370,9 @@ public partial class MainView
                 break;
             case ModBar.Command.CopyRecord when Workspace.Record is { } copied:
                 NewRecord(copied.Type, copied);
+                break;
+            case ModBar.Command.Rename when Workspace.Record is { } renamed:
+                Rename(renamed);
                 break;
             case ModBar.Command.BringIn:
                 PickFiles(null);
@@ -466,6 +469,16 @@ public partial class MainView
             // A script is written on its own page, from its first line, and a cinematic put together on its.
             _ = Report(Workspace.Open(id, OpenIn.Kept, from, id.Type is RecordTypes.Script or RecordTypes.Cinematic ? PageSlot.Preview : PageSlot.Fields));
         });
+    }
+
+    /// <summary>Asks for another ID for one of the mod's own, a record, an asset, a map object or a Lua file, and gives it that, with all that names it.</summary>
+    private void Rename(RecordId id)
+    {
+        if (_asking || ModDialogs.BringUp())
+            return;
+        CommitTyping();
+        if (_state?.Session is { Mod: not null } session)
+            ModDialogs.RenameRecord(InUse, session, id, done => Say($"{session.Mod!.Undoable}. {done.Facts.Changed}{string.Concat(done.Facts.LeftBehind.Select(l => $"\n{l}"))}"));
     }
 
     private void CommitTyping()

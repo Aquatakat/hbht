@@ -102,7 +102,7 @@ public sealed class EditorState : IDisposable
     {
         if (change.Event is not (SessionEvent.CaughtUp or SessionEvent.Saved))
         {
-            (var game, GameNote) = EditorGame.Over(Plugins, Session.Check.Report, Game);
+            (var game, GameNote) = EditorGame.Over(Plugins, Session.Check.Report, Game, change.Renamed);
             if (Game is not null && game is not null)
                 Game.GoOnAs(game);
             else

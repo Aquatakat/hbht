@@ -329,12 +329,25 @@ internal sealed partial class ModTool
 
     private void Rename(ModArgs args)
     {
-        var form = FormOf(args);
-        var typed = args.Need("an element's path, such as nodes[3], and its new name");
-        var (path, name) = args.Next() is { } second ? (PathIn(form, typed).Path, second) : !form.Part.IsRoot ? (form.Part, typed) : throw new ModEditException("It needs the new name.");
-        if (path.IsRoot)
-            throw new ModEditException("It needs an element's path, such as nodes[3]. A record's own ID can't be changed: make a copy, and take the old one out.");
-        Did(form.Rename(path, name).Text);
+        Opened();
+        var id = There(args.Need("a record's ID"));
+        var typed = args.Need("the new name, or an element's path, such as nodes[3], and its new name");
+        if (args.Next() is { } name)
+        {
+            var form = FormOver(id);
+            if (form.WhyNot is { } why)
+                throw new ModEditException(why);
+            Did(form.Rename(PathIn(form, typed).Path is { IsRoot: false } path ? path : throw new ModEditException("It needs an element's path, such as nodes[3], before the element's new name."), name).Text);
+            return;
+        }
+        var done = new RecordRename(Session, id).Do(typed);
+        Did(done.Now.ToString());
+        if (done.Renamed.Count > 1)
+            Say($"Renamed with it: {string.Join(", ", done.Renamed.Skip(1).Select(r => $"{r.Was} is now {r.Now}"))}.");
+        if (done.Facts is { Records: > 0 } or { LuaFiles: > 0 })
+            Say(done.Facts.Changed);
+        foreach (var left in done.Facts.LeftBehind)
+            Say(left, matters: true);
     }
 
     private void Revert(ModArgs args)

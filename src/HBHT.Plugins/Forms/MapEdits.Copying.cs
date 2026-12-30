@@ -80,6 +80,7 @@ public static partial class MapEdits
                 });
             }
             var copies = made.Values.ToHashSet();
+            var renamed = new NewIds(names.ToDictionary(n => RecordId.Parse(n.Key), n => RecordId.Parse(n.Value)));
             foreach (var chunk in into)
             {
                 project.Change(chunk.Key, json =>
@@ -87,7 +88,7 @@ public static partial class MapEdits
                     foreach (var id in chunk.Select(o => made[o.Id]))
                     {
                         var o = (JsonObject)PathOf(id).In(json)!;
-                        Rename(o, names);
+                        renamed.Rename(o, FieldType.Of(typeof(MapObject)));
                         Untie(o, copies.Contains, i => chunks[chunk.First().Id].Object(i) is not null, id);
                     }
                 });
@@ -173,9 +174,9 @@ public static partial class MapEdits
         var (catalog, plugins, mod) = (session.Catalog, session.Plugins, NeedsMod(session));
         var all = With(plugins, ids);
         var chunks = all.GroupBy(ChunkRecord.ChunkOf).ToDictionary(c => c.Key, c => c.ToList());
-        var lua = LuaOf(session.Mod!).Select(f => f.Source).ToList();
+        var lua = session.Mod!.LuaSources().Select(f => f.Source).ToList();
         var flags = all.SelectMany(i => Named(session.GetJson(i), RecordTypes.Flag)).Where(f => f.Namespace == mod).Distinct()
-            .Where(f => catalog.PeekReferences(f).All(IsIts) && AnyOf([f.ToString()]) is var its && !lua.Exists(its.IsMatch)).ToList();
+            .Where(f => catalog.PeekReferences(f).All(IsIts) && new NewIds(new Dictionary<RecordId, RecordId> { [f] = f }) is var its && !lua.Exists(its.AreIn)).ToList();
         var naming = all.SelectMany(catalog.ReferencesTo).Where(r => !IsIts(r)).Select(r => r.From).Distinct().ToList();
         var with = flags.Count switch { 0 => "", 1 => ", and the flag nothing else names", var n => $", and {n} flags nothing else names" };
         session.Edit($"Take out {NameOf(catalog, ids)}{with}", project =>

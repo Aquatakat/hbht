@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Records;
 
@@ -25,7 +24,7 @@ public static partial class MapEdits
     /// <summary>The fields of a map object that may name one in another chunk. The game looks for what the others name in its own.</summary>
     private static readonly HashSet<string> Afar = ["arrival", "cameraPoint"];
 
-    private static FieldPath PathOf(RecordId id) => Objects.Element(ChunkRecord.KeyOf(id), Keyed);
+    internal static FieldPath PathOf(RecordId id) => Objects.Element(ChunkRecord.KeyOf(id), Keyed);
 
     // ---- What there is ---------------------------------------------------------------------------------------------------
 
@@ -209,7 +208,7 @@ public static partial class MapEdits
                 });
             }
             if (taken.Count > 0)
-                TakeOver(project, catalog, [.. going.Where(g => taken.ContainsKey(g.Id))], taken, now);
+                TakeOver(project, [.. going.Where(g => taken.ContainsKey(g.Id))], taken, now);
         });
         return new Moved(change, now, lost);
     }
@@ -223,7 +222,7 @@ public static partial class MapEdits
     }
 
     /// <summary>Adds objects taken out of their chunks to those they're in now, and has whatever names them name them there.</summary>
-    private static void TakeOver(ModProject project, PluginCatalog catalog, List<Going> going, Dictionary<RecordId, JsonObject> taken, Dictionary<RecordId, RecordId> now)
+    private static void TakeOver(ModProject project, List<Going> going, Dictionary<RecordId, JsonObject> taken, Dictionary<RecordId, RecordId> now)
     {
         foreach (var chunk in going.GroupBy(l => l.Chunk))
         {
@@ -239,57 +238,7 @@ public static partial class MapEdits
             });
         }
         // What names them is all the mod's: no plugin that it's over can know of them.
-        var names = now.ToDictionary(n => n.Key.ToString(), n => n.Value.ToString());
-        foreach (var record in going.Select(g => g.Chunk).Concat(now.Keys.SelectMany(catalog.PeekReferences).Select(r => r.From)).Distinct().Where(project.Contains).ToList())
-            project.Change(record, json => Rename(json, names));
-        // All at once, as one may be called now what another was.
-        var any = AnyOf(names.Keys);
-        foreach (var (file, source) in LuaOf(project).ToList())
-        {
-            var renamed = any.Replace(source, m => names[m.Value]);
-            if (renamed != source)
-                project.SetLua(file, renamed);
-        }
-    }
-
-    /// <summary>A mod's Lua files.</summary>
-    private static IEnumerable<(string File, string Source)> LuaOf(ModProject project) =>
-        project.Files.Where(f => f.StartsWith($"{LuaFiles.Folder}/", StringComparison.Ordinal)).Select(f => f[(LuaFiles.Folder.Length + 1)..]).Select(f => (f, project.Lua(f) ?? ""));
-
-    /// <summary>Finds IDs in a text: not where one's only the start of a longer one.</summary>
-    private static Regex AnyOf(IEnumerable<string> ids) => new($"(?:{string.Join('|', ids.Select(Regex.Escape))})(?![A-Za-z0-9_/:])");
-
-    /// <summary>Has a record name others in place of some it names.</summary>
-    private static void Rename(JsonNode node, IReadOnlyDictionary<string, string> names)
-    {
-        switch (node)
-        {
-            case JsonObject o:
-                foreach (var (name, value) in o.ToList())
-                {
-                    if (value is JsonValue v && v.TryGetValue(out string? text) && names.TryGetValue(text, out var now))
-                        o[name] = now;
-                    else if (value is not null)
-                        Rename(value, names);
-                }
-                if (o.Any(p => names.ContainsKey(p.Key)))
-                {
-                    var held = o.ToList();
-                    o.Clear();
-                    foreach (var (name, value) in held)
-                        o[names.GetValueOrDefault(name, name)] = value;
-                }
-                break;
-            case JsonArray a:
-                for (var i = 0; i < a.Count; i++)
-                {
-                    if (a[i] is JsonValue v && v.TryGetValue(out string? text) && names.TryGetValue(text, out var now))
-                        a[i] = now;
-                    else if (a[i] is { } value)
-                        Rename(value, names);
-                }
-                break;
-        }
+        project.Rename(new NewIds(now));
     }
 
     /// <summary>Puts an object at its place in its chunk's JSON, turned so far.</summary>

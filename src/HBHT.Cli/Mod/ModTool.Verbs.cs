@@ -100,7 +100,14 @@ internal sealed partial class ModTool
             """, (t, a) => t.Add(a), Edits: true),
         new("remove", "<id> [path]", "takes out a record of the mod's, an element of a list, or what's in a field", "", (t, a) => t.Remove(a), Edits: true),
         new("move", "<id> <path> <places>", "moves an element down its list, or up with a number below 0", "", (t, a) => t.Move(a), Edits: true),
-        new("rename", "<id> <path> <name>", "gives an element of the mod's another number or name, with what names it in the record", "A record's own ID can't be changed: make a copy, and take the old one out.", (t, a) => t.Rename(a), Edits: true),
+        new("rename", "<id> [path] <name>", "gives a record of the mod's another ID, or an element of one another number or name, with everything in the mod that names it",
+            """
+            With no path it's the record, asset, map object or Lua file itself. The name is a new key, or a whole ID of the same type in the mod's namespace. The mod's records and Lua that name it are
+            changed too, and so is what goes by its name, as a moving model's actor and animations do. It says what still has the old ID: other mods, saved games, comments, and Lua that puts IDs
+            together from parts. None of those is changed.
+              mod rename sample:flag/asked bow_asked_for
+              mod rename sample:script/maren nodes[3] 12
+            """, (t, a) => t.Rename(a), Edits: true),
         new("revert", "<id> [path]", "makes someone else's record, or a part of it, what it is without the mod", "", (t, a) => t.Revert(a), Edits: true),
         new("lua", "<path> [file or -] [--remove]", "writes a Lua file of the mod's, by its path in lua/, from a file or standard input", LuaInHelp, (t, a) => t.Lua(a), Edits: true),
         new("bring", "<file> [id] [--animation name] [--shot id] [--camera name]", "brings a picture (.png), a sound or music (.ogg, .wav or a tracker's .xm), a model, an animation or a camera's move (.glb, or .gltf with its files beside it) into the mod",

@@ -41,6 +41,18 @@ public class StageSpotsTests
     }
 
     [Fact]
+    public void ASpotGoesOnWithWhatsRenamed()
+    {
+        using var temp = new TempPlugins();
+        var file = Path.Combine(temp.Root, "tale-scenes.json");
+        RecordId scene = RecordId.Parse("tale:script/parting"), chunk = RecordId.Parse("tale:chunk/isle"), rock = RecordId.Parse("tale:chunk/rock");
+        var spots = new StageSpots(file) { [Scene] = new StageSpot(chunk, Vector3.One) };
+        spots.Rename(id => id == Scene ? scene : id == chunk ? rock : null);
+        Assert.Null(spots[Scene]);
+        Assert.Equal(new StageSpot(rock, Vector3.One, IsFresh: false), new StageSpots(file)[scene]);
+    }
+
+    [Fact]
     public void WithNoFileItsForTheSession()
     {
         var spots = new StageSpots(null) { [Scene] = new StageSpot(Chunk, Vector3.One) };

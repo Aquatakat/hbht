@@ -68,7 +68,8 @@ A mod made with no dependencies would be a base of its own beside the import: `m
 
 **Writing a mod's files** ([mod writer](systems/mod-writer.md#whats-left-out))
 
-- A record can't be renamed, or moved to another file. Renaming matters because the editor makes IDs from names before the author has settled on them.
+- A record can't be moved to another file.
+- A save made before a rename doesn't find the record by its new name.
 - Moving an element within another plugin's plain list writes the whole list, so other mods' edits to it can be lost.
 
 **The form and the pages** ([editor](systems/editor.md#the-form))

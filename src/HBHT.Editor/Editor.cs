@@ -193,6 +193,7 @@ public partial class Editor : Control
         }
         if (args.TryGetValue("collision", out var collision))
             _main.Page<MapPage>()?.View.SetCollision(collision);
+        var asked = args.TryGetValue("rename", out var name) ? _main.StartRename(name) : null;
         if (args.TryGetValue("wait", out var wait))
             await ToSignal(GetTree().CreateTimer(double.Parse(wait, CultureInfo.InvariantCulture)), SceneTreeTimer.SignalName.Timeout);
         if (args.GetValueOrDefault("look") == "1")
@@ -202,7 +203,7 @@ public partial class Editor : Control
         if (png is not null)
         {
             await _main.SettledAsync();
-            await Screenshot(png, args.ContainsKey("page-only") ? _main.Workspace.Active?.Page : null);
+            await Screenshot(png, args.ContainsKey("page-only") ? _main.Workspace.Active?.Page : null, asked);
         }
     }
 
@@ -244,11 +245,12 @@ public partial class Editor : Control
     }
 
     /// <param name="only">What to cut the picture to, or null for the whole window.</param>
-    private async Task Screenshot(string path, Control? only = null)
+    /// <param name="window">What to take the picture of, or null for the main window.</param>
+    private async Task Screenshot(string path, Control? only = null, Window? window = null)
     {
         // A few frames for the layout to settle and the preview to draw.
         await CommandLine.Frames(this, 5);
-        var image = GetViewport().GetTexture().GetImage();
+        var image = (window ?? GetViewport()).GetTexture().GetImage();
         if (only is not null && new Rect2I(Vector2I.Zero, image.GetSize()).Intersection((Rect2I)only.GetGlobalRect()) is { Size: { X: > 0, Y: > 0 } } part)
             image = image.GetRegion(part);
         var error = CommandLine.Save(image, path);

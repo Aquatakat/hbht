@@ -78,6 +78,7 @@ These are guesses at what the author would do, and a form can offer `FilesOf` th
 
 By that:
 
+- **An element that only gets another key** keeps its place, its text and its comments.
 - **An element that moves within the mod's own list takes its comments along**, changed as it moves or not, as long as it can still be told: by being what it was, or by its key. The list's stay. One that has no key and is both moved and changed is a new element, and the old one is taken out.
 - **What's taken out takes the comments beside it and in it.** One above it stays, since it may head what follows, as the sample's `// While she waits.` does. The last element takes the field, and all that's in the list, with it.
 - A file whose last object goes is deleted, unless it has comments left, which stay with an empty list.
@@ -107,12 +108,38 @@ The mod's asset files are kept as its records and Lua are, as bytes by their nam
 - **A model that moves** comes as several assets and a record in one step ([a mod's actors](../formats/animation.md#a-mods-actors)), the actor having the model's name. Brought in again in its own place, its scene and clips are replaced, a clip whose animation is gone is taken out with its state, and one that's new gets a state and the ways into it (`ActorMaking.Merge`). Whatever else its author did to the actor stays. It says what it made of the file (`Brought.Says`), which is told once and not kept.
 - **A sound** comes as its file and its record in one step ([audio](audio.md#a-mods-own-sounds)): its name from the file's, how loud it is, its loop if the file says one, and whether it's music, which 30 seconds or a loop is taken for. Brought in again, the file is replaced, in the other format too, and measured again. What its author said of it stays: its name, its volume, whether it's music, and its loop, moved by the rate where that changed and dropped, with a word, where the file is over before it.
 
+## Renaming
+
+`ModProject.Rename` gives records and assets of the mod's own other IDs, as one step (`ModProject.Renaming.cs`), by a `NewIds`: the old IDs with their new ones, all changed at once, so two can trade names. `RecordRename` (`Forms/`) is what the editor and the command line use: it reads what's typed, says why it can't be, finds what goes together, and says what follows and what's left behind.
+
+**What changes**, by the text of the IDs alone (`JsonRewriter.Words`):
+
+- **The record's `id`**, and the `patch` of any second patch the mod has to it.
+- **Every link to it** in the mod's records and patches, a map's keys among them. `NewIds` goes by the schema: a field that's text (a label, a line of talk) isn't a link, even one that has an ID in it. The values of a map of texts are, as a Lua op's `args` may name a record. A list that would name one record twice refuses the rename.
+- **Lua**, strings and comments, where the whole ID stands: `mymod:flag/met` isn't found in `mymod:flag/met_again` or `notmymod:flag/met`. A string that something is put after, `"mymod:flag/met" .. n`, stays, as it's part of another ID.
+- **A chunk's map objects**, whose IDs begin with its name.
+- **An asset's file**, byte for byte, whatever its extension, and **a record's own file** where it's the one [the writer would give it](#where-it-goes) and holds nothing else. A file that the author named keeps its name, and so does one whose new name is taken, or whose new place in the load order would change what the record says.
+
+**What goes together.** Some things find each other by their names, so they're renamed as one, whichever is picked:
+
+- A scene, the actor of the same key that's made of it (`BringIn.ActorOf`), its emitters (`EmittersRecord.IdOf`), and the animations named after it, `<scene>_<clip>`. Every animation made for the scene has the scene's ID in its file (`ModClip`), which is changed too, so that bringing the model in again finds them.
+- A sequence, its file, and the samples that came with a tracker's module, `<sequence>_<sample>`.
+
+One of those animations or samples can't be renamed alone, and the refusal names what to rename instead.
+
+**A map object** is renamed by `RecordForm.Rename`, which changes its key in its chunk and has `ModProject.Rename` do the rest, and one that [goes into another chunk](editor.md#placing-on-the-map) goes the same way (`MapEdits`). **A Lua file** is `LuaEdits.Rename`'s.
+
+**What's left behind** is found by `RecordRename.Facts`, and each is said only where it's so: other installed plugins that name the ID, by a search of their records' and Lua's text; saved games in the `saves` folder beside the plugins' that have it; Lua that seems to put the ID together, by a string that ends partway through it; files that can't be read; and comments in the JSON and texts that have it. None of those is changed. It's found once for a record, on any thread. A shot's or a model's file that was written out for Blender names what it's of too, and isn't looked for.
+
+A step says what it renamed (`SessionChange.Renamed`), the other way about when it's undone, so that whatever has a record open can go on with it.
+
 ## What's left out
 
-- **Renaming a record**, which is refused by not being there. An ID is written in other records, other files' lists and map object names, Lua source, other mods and every save, and only the first few could be found and changed. Until a rename can say what it leaves behind, make a new record and remove the old; `Validate` lists what still names it. A map object of the mod's that goes into another chunk is the exception ([placing on the map](editor.md#placing-on-the-map)): its ID is its chunk's, and the editor changes everything the mod has that names it, and says that saves and other mods won't find it. Renaming the mod is the same for all its records.
 - Moving a record to another file.
+- Renaming the mod: its ID is in every record it has, in other mods and in saves.
+- A name kept for old saves: a save made before a rename doesn't find the record by its new ID.
 - Bringing in fonts and collision.
 
 ## Tests
 
-`ModProjectTests` has a case for each rule here, `ModWatchTests` for when files have come to rest, and `ModChangesTests` for what a mod changes. In Rom.Tests, `ModProjectSampleTests` makes `mods/sample` from an empty folder by handing over its records, and changes one value in each of its files. `ModProjectFuzzTests` makes random edits to real records of every type, saves them over each other, puts an author's comments and second patches in between, loads each save and compares it with what was asked for; run it longer with `HBHT_FUZZ=1500` after changing anything here. `CommentFuzzTests` moves, changes, adds and takes out the elements of lists laid out every way with comments all over them, and reads off the text whose each is, before and after; `HBHT_FUZZ=12000` takes it to the rarer layouts.
+`ModProjectTests` has a case for each rule here, `RecordRenameTests` for those of renaming, `ModWatchTests` for when files have come to rest, and `ModChangesTests` for what a mod changes. In Rom.Tests, `ModProjectSampleTests` makes `mods/sample` from an empty folder by handing over its records, and changes one value in each of its files. It renames everything the sample has, and back. `ModProjectFuzzTests` makes random edits to real records of every type, saves them over each other, puts an author's comments and second patches in between, loads each save and compares it with what was asked for; run it longer with `HBHT_FUZZ=1500` after changing anything here. `CommentFuzzTests` moves, changes, adds and takes out the elements of lists laid out every way with comments all over them, and reads off the text whose each is, before and after; `HBHT_FUZZ=12000` takes it to the rarer layouts.

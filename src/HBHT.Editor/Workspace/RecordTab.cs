@@ -19,6 +19,8 @@ public partial class RecordTab : VBoxContainer
         public RecordPage Page => page;
         public Showing? Showing { get; set; }
         public bool IsStale { get; set; }
+        /// <summary>What it shows is called now, where that isn't what it was shown as.</summary>
+        public RecordId? Now { get; set; }
         public Label? Failure { get; set; }
         // What its viewports did before they were stopped, as it's out of sight.
         public List<(SubViewport Viewport, SubViewport.UpdateMode Mode, Viewport.Msaa Msaa)>? Stopped { get; set; }
@@ -95,10 +97,6 @@ public partial class RecordTab : VBoxContainer
     /// <summary>Asks for a copy of a Lua file in the mod.</summary>
     internal void CopyLua(RecordId file) => _workspace.CopyLua(file);
 
-    /// <summary>Gives a Lua file another name, with its tabs going on with it.</summary>
-    /// <param name="rename">Renames it and returns what it's called now.</param>
-    public void RenameLua(RecordId was, Func<RecordId> rename) => _workspace.Rename(was, rename);
-
     /// <summary>Says something along the bottom of the main window.</summary>
     public void Say(string text) => _workspace.Say(text);
 
@@ -142,6 +140,17 @@ public partial class RecordTab : VBoxContainer
 
     /// <summary>Whether it's there to be seen: in front, in a window that isn't minimised.</summary>
     public bool IsInSight => IsInsideTree() && IsVisibleInTree() && GetWindow().Mode != Window.ModeEnum.Minimized;
+
+    /// <summary>Has the pages go on with what's been renamed, before the change that did it is followed.</summary>
+    /// <param name="now">What each is called now, or null for one that's called what it was.</param>
+    public void Rename(Func<RecordId, RecordId?> now)
+    {
+        foreach (var made in _made.Values.Where(m => m.Showing is not null))
+            made.Now = now(made.Now ?? made.Showing!.Record) ?? made.Now;
+        foreach (var form in Nodes.FindAll<FormView>(this))
+            form.Rename(now);
+        _isLineStale = true;
+    }
 
     /// <summary>Notes what a change to the session left as it was, and shows again what it didn't, if it's in sight.</summary>
     public void Follow()
@@ -226,10 +235,11 @@ public partial class RecordTab : VBoxContainer
         _wasInSight = true;
         if (made.Showing?.Record == Record && !made.IsStale)
             return;
-        var showing = new Showing(State.Catalog, Record, again: made.Showing?.Record == Record && made.Failure is null);
+        var isRenamed = made.Showing?.Record != Record && made.Now == Record;
+        var showing = new Showing(State.Catalog, Record, again: (made.Showing?.Record == Record || isRenamed) && made.Failure is null, isRenamed);
         if (made.Showing is { } earlier)
             earlier.IsOver = true;
-        (made.Showing, made.IsStale) = (showing, false);
+        (made.Showing, made.IsStale, made.Now) = (showing, false, null);
         Shown = ShowAsync(made, showing);
     }
 

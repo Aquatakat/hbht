@@ -91,9 +91,9 @@ public sealed record MakeOffer(string What, string Start, Func<string, string> K
     /// <summary>Where the ID's from, for its tooltip.</summary>
     public string KeySays => Typed switch
     {
-        MakeTyped.Name => "The rest of the new record's ID, made from the name typed above until you change it. It can't change later.",
+        MakeTyped.Name => "The rest of the new record's ID, made from the name typed above until you change it. Rename (F2) changes it later.",
         MakeTyped.File => "The new file's name, as typed above until you change it.",
-        _ => "The rest of the new record's ID, made from that of the record it's for until you change it. It can't change later.",
+        _ => "The rest of the new record's ID, made from that of the record it's for until you change it. Rename (F2) changes it later.",
     };
 }
 

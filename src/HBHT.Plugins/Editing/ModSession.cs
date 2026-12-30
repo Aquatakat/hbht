@@ -28,7 +28,11 @@ public enum SessionEvent
 /// <param name="Records">The records that aren't what they were, made and taken out among them, and the mod's Lua files by their entries' IDs, in the catalog's order. Every record may be another where <paramref name="Everything"/>.</param>
 /// <param name="Assets">Whether the mod's assets changed.</param>
 /// <param name="Everything">Whether the plugins beneath the mod are others, as its dependencies changed.</param>
-public sealed record SessionChange(SessionEvent Event, string? What, IReadOnlyList<RecordId> Records, bool Assets = false, bool Everything = false);
+public sealed record SessionChange(SessionEvent Event, string? What, IReadOnlyList<RecordId> Records, bool Assets = false, bool Everything = false)
+{
+    /// <summary>The records, assets, map objects and Lua files that have another ID, each with that, or null for none. Undoing gives them their old ones back. What has one of them open goes on with it.</summary>
+    public NewIds? Renamed { get; init; }
+}
 
 /// <summary>What's known of the problems in a session's plugins.</summary>
 /// <param name="Report">What's been found so far, what loading left out among it.</param>
@@ -256,7 +260,13 @@ public sealed class ModSession
         {
             change();
             // Reading files is a step too, named for what it came to.
-            take = Follow(mod, why, what, why == SessionEvent.Refreshed && mod.LastStep != last ? mod.LastStep : null);
+            take = Follow(mod, why, what, why == SessionEvent.Refreshed && mod.LastStep != last ? mod.LastStep : null, why switch
+            {
+                SessionEvent.Edited => mod.LastStep != last ? mod.Renamed : null,
+                SessionEvent.Undone => mod.RenamedBack,
+                SessionEvent.Redone => mod.Renamed,
+                _ => null,
+            });
         }
         catch
         {
@@ -290,7 +300,8 @@ public sealed class ModSession
 
     /// <summary>Works out what everything comes to with what the mod says now, and changes nothing here until what it returns is called, which doesn't fail.</summary>
     /// <param name="read">The files whose reading was a step, which is named for what it came to.</param>
-    private Func<SessionChange> Follow(ModProject mod, SessionEvent why, string? what, IReadOnlyCollection<string>? read)
+    /// <param name="renamed">What has another ID by it.</param>
+    private Func<SessionChange> Follow(ModProject mod, SessionEvent why, string? what, IReadOnlyCollection<string>? read, NewIds? renamed)
     {
         var plugins = mod.Beneath.With(mod.Snapshot());
         var written = SameFiles(plugins.Plugins[^1], Plugins.Plugins[^1]);
@@ -305,7 +316,7 @@ public sealed class ModSession
                 Take(built, afresh);
                 _questsAreOld = true;
                 _changes.Clear();
-                return Tell(new SessionChange(why, what, [], Assets: true, Everything: true));
+                return Tell(new SessionChange(why, what, [], Assets: true, Everything: true) { Renamed = renamed });
             };
         }
         var assets = change.Named.Any(HasFile);
@@ -325,7 +336,7 @@ public sealed class ModSession
             foreach (var id in change.Records)
                 _changes.Remove(id);
             _questsAreOld |= !nothing;
-            return Tell(new SessionChange(why, what, records, assets));
+            return Tell(new SessionChange(why, what, records, assets) { Renamed = renamed });
         };
 
         void Name(IReadOnlyList<RecordId> changed, PluginCatalog now)
@@ -496,7 +507,7 @@ public sealed class ModSession
             mod.Change(ChunkRecord.ChunkOf(id), chunk =>
             {
                 if (json["index"]?.ToJsonString() != ObjectAt(chunk, id)?["index"]?.ToJsonString())
-                    throw new ModEditException(ObjectAt(chunk, id) is null ? $"There's no {id}." : "An object's index is what everything names it by, so it stays as it is.");
+                    throw new ModEditException(ObjectAt(chunk, id) is null ? $"There's no {id}." : "An object's index is what everything names it by, so it can't be changed here: rename the object.");
                 var was = ObjectAt(chunk, id)!;
                 var objects = (JsonArray)was.Parent!;
                 objects[objects.IndexOf(was)] = json;

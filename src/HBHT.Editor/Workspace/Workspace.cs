@@ -1,5 +1,6 @@
 using HBHT.Plugins;
 using HBHT.Plugins.Editing;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 using Godot;
 
@@ -84,6 +85,9 @@ public partial class Workspace : MarginContainer
 
     internal void Press(ModBar.Command command) => CommandPressed?.Invoke(command);
 
+    /// <summary>A tab's record is to be renamed.</summary>
+    public event Action<RecordId>? RenamePressed;
+
     /// <summary>A spot on a map is to be played from.</summary>
     internal event Action<Core.Playtest.PlaytestSpot>? PlayPressed;
 
@@ -155,6 +159,8 @@ public partial class Workspace : MarginContainer
     /// <summary>The session changed: what's in sight follows, and the rest once it's seen. Tabs of the records an edit changed stay from now on.</summary>
     public void Follow(SessionChange change)
     {
+        if (change.Renamed is { } renamed)
+            Follow(renamed);
         if (change.Event == SessionEvent.Edited)
         {
             foreach (var tab in Layout.Tabs.Where(t => !t.IsKept && change.Records.Contains(PlaceOf(t.Record))).ToList())
@@ -230,15 +236,23 @@ public partial class Workspace : MarginContainer
         Arrange();
     }
 
-    /// <summary>Does what gives something another name, and has its tabs go on with it.</summary>
-    /// <param name="rename">Renames it and returns what it's called now. Where it can't be, it throws.</param>
-    public void Rename(RecordId was, Func<RecordId> rename)
+    /// <summary>Has everything here go on with what a change renamed, or undoing gave its old ID back.</summary>
+    private void Follow(NewIds renamed)
     {
-        var now = rename();
-        if (now == was)
-            return;
-        Layout.Rename(was, now);
-        Arrange();
+        // An object that's gone into another chunk is followed by its map (MapSetView.NowCalled).
+        RecordId? Now(RecordId id) => renamed.For(id) is { } now && now != id && !(id.Type == RecordTypes.MapObject && ChunkRecord.ChunkOf(id) is var chunk && (renamed.For(chunk) ?? chunk) != ChunkRecord.ChunkOf(now)) ? now : null;
+        Layout.Rename(Now);
+        _history.Rename(Now);
+        Typed.Rename(Now);
+        TypedFields.Rename(Now);
+        foreach (var (was, now) in renamed.All)
+        {
+            if (was.Type == RecordTypes.MapObject && Now(was) is not null)
+                TypedFields.Follow(ChunkRecord.ChunkOf(now), PathMoves.Renamed(RecordForm.PartOf(was), RecordForm.PartOf(now)));
+        }
+        State?.Spots.Rename(Now);
+        foreach (var view in _views.Values)
+            view.Rename(Now);
     }
 
     /// <summary>A copy of a Lua file is wanted in the mod.</summary>
@@ -387,6 +401,7 @@ public partial class Workspace : MarginContainer
         if (!tab.Group.Window.IsMain)
             Add("Move to the main window", () => Do(() => Layout.Move(tab, Layout.Main.Active), tab));
         menu.AddSeparator();
+        Add("Rename…", () => RenamePressed?.Invoke(tab.Record), State is { } state && RecordRename.IsFor(state.Session, tab.Record));
         Add("Copy the ID", () => DisplayServer.ClipboardSet(tab.Record.ToString()));
         menu.IdPressed += id => Callable.From(acts[(int)id]).CallDeferred();
         menu.PopupHide += menu.QueueFree;

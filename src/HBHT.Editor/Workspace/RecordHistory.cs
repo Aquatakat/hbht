@@ -32,6 +32,14 @@ public sealed class RecordHistory
         _at = _visits.Count - 1;
     }
 
+    /// <summary>Has it name what's been renamed by what it's called now.</summary>
+    /// <param name="now">What each is called now, or null for one that's called what it was.</param>
+    public void Rename(Func<RecordId, RecordId?> now)
+    {
+        for (var i = 0; i < _visits.Count; i++)
+            _visits[i] = now(_visits[i]) ?? _visits[i];
+    }
+
     /// <summary>The nearest record back (-1) or forward (1) that's still there, or null where there's none.</summary>
     public RecordId? Next(int by, Func<RecordId, bool> isThere) => Find(by, isThere) is { } at ? _visits[at] : null;
 

@@ -69,6 +69,8 @@ Every record has an ID, `<namespace>:<type>/<key>`. The base game's keys are its
 
 Where you add something to a list in someone else's record, such as a map object in a base chunk or a line in a base conversation, you name it the same way, `sample:maren`, and its ID carries the name: `aidyn:mapobject/0/I08/sample:maren`.
 
+To change an ID later, rename the record in the editor (F2) or with `hbht-cli mod rename`. Everything in your mod that names it is changed too. Saved games and other mods aren't, and keep the old ID, so settle on names before you give the mod to anyone.
+
 ## New records and patches
 
 A record file holds new records, whole, with your IDs, and patches to anyone's records. A file holds one object or an array of them, of any types.

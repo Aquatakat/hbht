@@ -115,7 +115,7 @@ public partial class MapPage : RecordPage
             }).CallDeferred();
         }
         if (FocusOn(showing.Plugins, showing.Record) is { } focus)
-            await View.ShowAsync(showing.Catalog, State.Models, State.Game, focus, showing.Again);
+            await View.ShowAsync(showing.Catalog, State.Models, State.Game, focus, showing.Again && !showing.IsRenamed, showing.IsRenamed);
     }
 
     /// <summary>

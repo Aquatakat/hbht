@@ -96,6 +96,34 @@ public sealed class InPlacePlayTests : IDisposable
         }
     }
 
+    /// <summary>Under another name she's Brenna still, animations and all, and her file brought in again is the same one (docs/systems/mod-writer.md#renaming).</summary>
+    [Fact]
+    public void RenamedSheStaysInHerPlaceAndIsBroughtInAgain()
+    {
+        var states = _set.Get<ActorRecord>(New).States.Count;
+        var done = new RecordRename(_session, New).Do("the_captain");
+        Assert.True(done.Renamed.Count > 4);
+        var old = _set.Get<DbRecord>(Brenna).Body!.Actor;
+        void IsHer()
+        {
+            Assert.Equal("faces:actor/the_captain", _session.Mod!.GetJson(old)!["replacedBy"]!.ToString());
+            var her = _session.Plugins.Get<ActorRecord>(old);
+            Assert.Equal((RecordId.Parse("faces:scene/the_captain"), states), (her.Scene, her.States.Count));
+            Assert.All(her.States, s => Assert.StartsWith("faces:animation/the_captain_", s.Animation.ToString(), StringComparison.Ordinal));
+            var report = _session.CheckRest().Report;
+            Assert.True(report.IsClean, report.Describe());
+            // It moves as it's asked to.
+            var motion = ActorMotion.AsDrawn(_session.Plugins, her, new Lcg(0))!;
+            Assert.NotNull(motion.Machine.Actor.StateAt(motion.Machine.State));
+        }
+        IsHer();
+        var assets = _session.Mod!.Assets;
+        BringIn.Bring(_session, Desktop("brenna.glb"), Brenna);
+        IsHer();
+        Assert.Equal(assets, _session.Mod.Assets);
+        SheFightsAs("the_captain");
+    }
+
     /// <summary>The scene she's found again in, and the one that asks of her what neither model can do, from beginning to end.</summary>
     [Theory]
     [InlineData("aidyn:script/0x03AD")]
@@ -194,12 +222,14 @@ public sealed class InPlacePlayTests : IDisposable
 
     /// <summary>She swings with an animation of her own, her blow lands when her own model's does, and what she holds is in her hand.</summary>
     [Fact]
-    public void SheFightsWithHerOwnAnimations()
+    public void SheFightsWithHerOwnAnimations() => SheFightsAs("brenna");
+
+    private void SheFightsAs(string key)
     {
         var built = TestBattles.Plain(Fighting(), enemies: [new PartyEnemy(Guard, 2, 2)]);
         var her = built.Battle.Combatants.Single(c => c.Sheet.Name == "Brenna");
         var guard = built.Battle.Combatants.First(c => !c.Party);
-        foreach (var (who, name) in new[] { (her, "brenna"), (guard, "guard") })
+        foreach (var (who, name) in new[] { (her, key), (guard, "guard") })
         {
             var actor = who.Actor!.Machine.Actor;
             Assert.Equal($"faces:animation/{name}_attack", Animation(actor, actor.StateFor(12)!.Value));

@@ -33,6 +33,17 @@ public sealed class StageSpots(string? file)
         }
     }
 
+    /// <summary>Has the spots go on with scripts and chunks that have been renamed.</summary>
+    /// <param name="now">What each is called now, or null for one that's called what it was.</param>
+    public void Rename(Func<RecordId, RecordId?> now)
+    {
+        var renamed = All.ToDictionary(s => RecordId.TryParse(s.Key, out var script) && now(script) is { } id ? id.ToString() : s.Key, s => now(s.Value.Chunk) is { } chunk ? s.Value with { Chunk = chunk } : s.Value);
+        if (renamed.Count == All.Count && renamed.All(s => All.TryGetValue(s.Key, out var was) && was == s.Value))
+            return;
+        _all = renamed;
+        Write();
+    }
+
     // As the file has one: its chunk, and where in it.
     private sealed record Kept(string Chunk, float[] At);
 

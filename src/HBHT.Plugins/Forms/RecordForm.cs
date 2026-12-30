@@ -53,9 +53,12 @@ public sealed class RecordForm
 
     /// <param name="id">The record, or a map object, which is the part of its chunk's that's its own.</param>
     public RecordForm(ModSession session, RecordId id) : this(session, id.Type == RecordTypes.MapObject ? ChunkRecord.ChunkOf(id) : id,
-        id.Type == RecordTypes.MapObject ? FieldPath.Root.Field("objects").Element(ChunkRecord.KeyOf(id), RecordSchema.Find(typeof(ChunkRecord), "objects")!.Keyed!) : FieldPath.Root)
+        PartOf(id))
     {
     }
+
+    /// <summary>Where what an ID names is in its record: for a map object, its place in its chunk, and else all of it.</summary>
+    public static FieldPath PartOf(RecordId id) => id.Type == RecordTypes.MapObject ? MapEdits.PathOf(id) : FieldPath.Root;
 
     /// <summary>A form over a part of a record, such as one node of a script.</summary>
     public RecordForm(ModSession session, RecordId record, FieldPath part)
@@ -366,8 +369,11 @@ public sealed class RecordForm
     public bool IsTaken(FieldPath link, RecordId id) => link.Parent is { Parent: { } list } element && FormEdits.TypeOf(Json, Type, list)?.Keyed?.Keys.Contains(link.Name) == true
         && id.ToString() != element.Name && IsInList(list, id);
 
-    /// <summary>Whether an element's key can be another (<see cref="Rename"/>), so long as no other record names it (<see cref="Naming"/>).</summary>
-    public bool CanRename(FieldPath element) => WhyNot is null && WhyNotRename(element) is null;
+    /// <summary>Whether an element's key can be another (<see cref="Rename"/>).</summary>
+    public bool CanRename(FieldPath element) => WhyCantRename(element) is null;
+
+    /// <summary>Why an element can't have another key whatever it is, or null where it can.</summary>
+    internal string? WhyCantRename(FieldPath element) => WhyNot ?? WhyNotRename(element);
 
     private string? WhyNotRename(FieldPath element) => element.Parent is not { } parent || FormEdits.TypeOf(Json, Type, parent) is not { Keyed: { } keyed } list ? $"{element} has no name."
         : FieldType.Of(RecordSchema.Find(list.Element!.ConcreteOf(element.In(Json)), keyed.Keys[0])!).Kind == FieldKind.Link ? "What an element is of is what it's found by: take it out and add another."
@@ -432,7 +438,7 @@ public sealed class RecordForm
         return labels.Count == 2 ? $"{labels[0]} {labels[1].ToLowerInvariant()}" : labels.FirstOrDefault() ?? "";
     }
 
-    private SessionChange Edit(string what, FieldPath path, Action<JsonObject> change, LinkPick? link = null)
+    private SessionChange Edit(string what, FieldPath path, Action<JsonObject> change, LinkPick? link = null, Action<ModProject>? then = null)
     {
         if (WhyNot is { } why)
             throw new ModEditException(why);
@@ -443,6 +449,7 @@ public sealed class RecordForm
             if (made is not null)
                 mod.Set(link!.Value.Id, made);
             mod.Change(Record, change);
+            then?.Invoke(mod);
         });
     }
 
@@ -527,7 +534,7 @@ public sealed class RecordForm
             at = FormEdits.Duplicate(r, Type, path, Names);
             // A map object that names itself, as a wander node that's its own next does, has a copy that names itself.
             if (IsObject(path) && at.In(r) is { } copy)
-                Replace(copy, ChunkRecord.ObjectId(Record, path.Name).ToString(), ChunkRecord.ObjectId(Record, at.Name).ToString());
+                Called(path.Name, at.Name).Rename(copy, FormEdits.TypeOf(r, Type, at));
         });
         return at;
     }
@@ -554,46 +561,21 @@ public sealed class RecordForm
 
     private bool IsObject(FieldPath path) => Type.Type == typeof(ChunkRecord) && path.Parent?.Text == "objects";
 
-    /// <summary>What names one of the mod's own elements from outside its record, which keeps it from being given another name.</summary>
-    public IReadOnlyList<RecordId> Naming(FieldPath element) =>
-        IsObject(element) ? [.. Session.Catalog.ReferencesTo(ChunkRecord.ObjectId(Record, element.Name)).Select(r => r.From).Where(r => r != Record).Distinct()] : [];
-
     /// <summary>
-    /// Gives an element of a keyed list another key, and whatever names it in the record with it, and returns where it is. Only one the mod added can have another, or any in its own record, and only
-    /// while no other record names it. In another's record a name is in the mod's namespace, which goes before it by itself.
+    /// Gives an element of a keyed list another key, and whatever names it in the record with it, or for a map object, anywhere in the mod, and returns where it is. Only one the mod added can have another,
+    /// or any in its own record. In another's record a name is in the mod's namespace, which goes before it by itself.
     /// </summary>
     public FieldPath Rename(FieldPath element, string key)
     {
-        if ((WhyNot ?? WhyNotRename(element)) is { } why)
-            throw new ModEditException(why);
-        var list = FormEdits.TypeOf(Json, Type, element.Parent!)!;
-        key = key.Trim();
-        if (key.Length == 0)
-            throw new ModEditException("It needs a name.");
-        var name = RecordSchema.Find(list.Element!.ConcreteOf(element.In(Json)), list.Keyed!.Keys[0])!;
-        var type = FieldType.Of(name);
-        // What only a number can find has no name to put the mod's before.
-        if (!IsOwn && type.Kind != FieldKind.Whole)
-        {
-            if (!key.Contains(':', StringComparison.Ordinal))
-                key = $"{Session.Mod!.Id}:{ModSession.IdFor(key)}";
-            if (!PositionalLists.IsName(key, out var by) || by != Session.Mod!.Id)
-                throw new ModEditException($"It's named in the mod's namespace, such as {Session.Mod!.Id}:shrine.");
-        }
-        var value = FieldText.Read(key, type)!;
-        // As the list spells it: 7 for 07.
-        key = FieldText.Of(value, type);
-        if (Naming(element) is [var first, ..] users)
-            throw new ModEditException($"{RecordNames.Of(Session.Catalog, first)}{(users.Count > 1 ? $" and {users.Count - 1} more" : "")} name{(users.Count > 1 ? "" : "s")} it, so its name stays.");
-        if (key == element.Name)
+        var (at, name, value) = Renaming(element, key);
+        if (at.Name == element.Name)
             return element;
-        var at = element.Parent!.Element(key, list.Keyed);
-        if (at.In(Json) is not null)
-            throw new ModEditException($"There's already {key} in the list.");
+        key = at.Name;
+        var keyed = FormEdits.TypeOf(Json, Type, element.Parent!)!.Keyed!;
         Edit($"Rename {element.Name} to {key}, one in {InWords(element.Parent!)}", element, r =>
         {
             var was = element.In(r)![name.Name]!.DeepClone();
-            if (list.Keyed.Positional)
+            if (keyed.Positional)
             {
                 foreach (var reference in PositionalLists.Refs(r, Type.Type).Where(k => k.List == element.Parent!.Name && FieldText.Same(k.Value, was)))
                     reference.Set(value.DeepClone());
@@ -604,37 +586,40 @@ public sealed class RecordForm
                 if (Type.Type == typeof(ShotRecord) && element.Parent!.Text == "cast")
                     ShotNames.Follow(r, element.Name, key);
             }
-            if (IsObject(element))
-            {
-                at.In(r)![name.Name] = value.DeepClone();
-                Replace(r, ChunkRecord.ObjectId(Record, element.Name).ToString(), ChunkRecord.ObjectId(Record, key).ToString());
-            }
-        });
+        }, then: !IsObject(element) ? null : mod => mod.Rename(Called(element.Name, key)));
         return at;
     }
 
-    private static void Replace(JsonNode node, string was, string now)
+    /// <summary>What an element would be called by a key as it's typed (<see cref="Rename"/>). One that it can't have is a <see cref="ModEditException"/>.</summary>
+    internal string KeyFor(FieldPath element, string key) => Renaming(element, key).At.Name;
+
+    private (FieldPath At, RecordSchema.Property Name, JsonNode Value) Renaming(FieldPath element, string key)
     {
-        switch (node)
+        if (WhyCantRename(element) is { } why)
+            throw new ModEditException(why);
+        var list = FormEdits.TypeOf(Json, Type, element.Parent!)!;
+        key = key.Trim();
+        if (key.Length == 0)
+            throw new ModEditException("It needs a name.");
+        var name = RecordSchema.Find(list.Element!.ConcreteOf(element.In(Json)), list.Keyed!.Keys[0])!;
+        var type = FieldType.Of(name);
+        // What only a number can find has no name to put the mod's before.
+        if ((!IsOwn || IsObject(element) && !key.All(char.IsAsciiDigit)) && type.Kind != FieldKind.Whole)
         {
-            case JsonObject o:
-                foreach (var (name, value) in o.ToList())
-                {
-                    if (value is JsonValue v && v.TryGetValue(out string? text) && text == was)
-                        o[name] = now;
-                    else if (value is not null)
-                        Replace(value, was, now);
-                }
-                break;
-            case JsonArray a:
-                for (var i = 0; i < a.Count; i++)
-                {
-                    if (a[i] is JsonValue v && v.TryGetValue(out string? text) && text == was)
-                        a[i] = now;
-                    else if (a[i] is { } value)
-                        Replace(value, was, now);
-                }
-                break;
+            if (!key.Contains(':', StringComparison.Ordinal))
+                key = $"{Session.Mod!.Id}:{ModSession.IdFor(key)}";
+            if (!PositionalLists.IsName(key, out var by) || by != Session.Mod!.Id)
+                throw new ModEditException($"It's named in the mod's namespace, such as {Session.Mod!.Id}:shrine.");
         }
+        var value = FieldText.Read(key, type)!;
+        // As the list spells it: 7 for 07.
+        key = FieldText.Of(value, type);
+        var at = element.Parent!.Element(key, list.Keyed);
+        if (key != element.Name && at.In(Json) is not null)
+            throw new ModEditException($"There's already {key} in the list.");
+        return (at, name, value);
     }
+
+    /// <summary>The ID that a chunk's object has by another key.</summary>
+    private NewIds Called(string was, string now) => new(new Dictionary<RecordId, RecordId> { [ChunkRecord.ObjectId(Record, was)] = ChunkRecord.ObjectId(Record, now) });
 }

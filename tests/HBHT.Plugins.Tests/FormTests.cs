@@ -364,9 +364,9 @@ public sealed class FormTests : IDisposable
     public void APathThatEndsWithADotIsRefused(string text) =>
         Assert.Contains("ends with a dot", Refused(() => TypedPath.Read(text, null, Form("aidyn:script/0x0001").Type)), StringComparison.Ordinal);
 
-    /// <summary>An element's name changes with what names it in its record, until another record does.</summary>
+    /// <summary>An element's name changes with what names it, in its record and in others.</summary>
     [Fact]
-    public void AnElementIsRenamedWhileNothingElseNamesIt()
+    public void AnElementIsRenamedWithWhatNamesIt()
     {
         var chunk = Form("aidyn:chunk/0/I08");
         var objects = Path(chunk, "objects");
@@ -380,7 +380,8 @@ public sealed class FormTests : IDisposable
         _session.Create(Id("mm:trigger/t"));
         var trigger = Form("mm:trigger/t");
         trigger.Add(FieldPath.Root.Field("do"), "script.start", ChunkRecord.ObjectId(chunk.Record, "mm:the_post"));
-        Assert.Contains("so its name stays", Refused(() => chunk.Rename(post, "other")), StringComparison.Ordinal);
+        Assert.Equal("objects[mm:other]", chunk.Rename(post, "other").Text);
+        Assert.Equal("aidyn:mapobject/0/I08/mm:other", At(trigger, "do[0].scriptObject")?.Trim('"'));
 
         _session.Create(Id("mm:script/talk"), Id("aidyn:script/0x0001"));
         var script = Form("mm:script/talk");

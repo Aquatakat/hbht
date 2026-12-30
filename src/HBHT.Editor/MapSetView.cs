@@ -297,10 +297,11 @@ public partial class MapSetView : VBoxContainer
     /// frame. Chunks already loaded from the same set stay. Completes once they're all loaded.
     /// </summary>
     /// <param name="followsEdit">Whether it's what's shown already, after an edit: the view stays where it is, and what's the same as it was isn't loaded again.</param>
-    public async Task ShowAsync(PluginCatalog catalog, Models models, EditorGame? game, Focus focus, bool followsEdit = false)
+    /// <param name="isRenamed">Whether what's to be picked was, by the ID it had: the view stays where it is.</param>
+    public async Task ShowAsync(PluginCatalog catalog, Models models, EditorGame? game, Focus focus, bool followsEdit = false, bool isRenamed = false)
     {
         followsEdit &= _set?.Id == focus.Set.Id;
-        var keepsView = (followsEdit || _keepsView) && _set?.Id == focus.Set.Id;
+        var keepsView = (followsEdit || isRenamed || _keepsView) && _set?.Id == focus.Set.Id;
         if (followsEdit && _isWhole && _models == models && _set == focus.Set && _game == game && _catalog is { } was && IsAsLoaded(was, catalog, focus))
         {
             // An edit to something else: what's loaded is still so, but for what the game's flags let be seen.

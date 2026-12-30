@@ -149,6 +149,11 @@ internal sealed class PatchWriter
                 foreach (var (list, element) in mine)
                     list.Remove(element);
             }
+            else if (b is null && mine.Count == 0 && Renamed(w!) is { } renamed)
+            {
+                // It stays where it was in the list, under its new key.
+                Replace(renamed, RecordJson.Copy(w!));
+            }
             else if (mine.Count == 0)
             {
                 (own ? holders[0] : holders[^1]).Add(ElementChange(b, w, keyed, $"{path}[{key}]."));
@@ -178,6 +183,14 @@ internal sealed class PatchWriter
                 foreach (var (list, element) in mine.Where(m => m.Element.All(f => keyed.Keys.Contains(f.Key))))
                     list.Remove(element);
             }
+        }
+
+        // The mod's own element that this is under another key, where the mod writes it once.
+        (JsonArray List, JsonObject Element)? Renamed(JsonObject element)
+        {
+            var gone = now.Where(n => !to.ContainsKey(n.Key) && !was.ContainsKey(n.Key) && RecordJson.AreOneRenamed(n.Value, element)).Select(n => n.Key).FirstOrDefault();
+            var its = holders.SelectMany(h => h.OfType<JsonObject>().Where(e => gone is not null && keyed.KeyOf(e) == gone).Select(e => (List: h, Element: e))).ToList();
+            return its.Count == 1 ? its[0] : null;
         }
     }
 

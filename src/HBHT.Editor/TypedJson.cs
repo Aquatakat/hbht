@@ -8,7 +8,7 @@ namespace HBHT.Editor;
 /// </summary>
 public sealed class TypedJson
 {
-    private readonly Dictionary<RecordId, string> _typed = [];
+    private Dictionary<RecordId, string> _typed = [];
 
     public IReadOnlyCollection<RecordId> Records => _typed.Keys;
 
@@ -28,6 +28,10 @@ public sealed class TypedJson
             _typed[record] = text;
         Changed?.Invoke(record, by);
     }
+
+    /// <summary>Has what's typed of a record that's been renamed be of what it's called now, its <c>id</c> as it was typed: that's the author's to change, or to be told of.</summary>
+    /// <param name="now">What each is called now, or null for one that's called what it was.</param>
+    public void Rename(Func<RecordId, RecordId?> now) => _typed = _typed.ToDictionary(t => now(t.Key) ?? t.Key, t => t.Value);
 
     /// <summary>Forgets all of it, as another mod is opened.</summary>
     public void Clear()

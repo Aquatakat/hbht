@@ -138,10 +138,11 @@ public static class LuaEdits
         Own(session, file);
         if (path == file.Key)
             return file;
-        // One whose letters are only larger or smaller is refused for what it is, rather than as there already.
-        var now = string.Equals(path, file.Key, StringComparison.OrdinalIgnoreCase) ? FileOf(session, path) : Free(session, path);
+        if (WhyNotCalled(session, file, path) is { } why)
+            throw new ModEditException(why);
+        var now = FileOf(session, path);
         var callers = LuaCaller.Of(session.Catalog, file);
-        session.Edit($"Rename {file.Key} {path}", mod =>
+        session.Edit($"Rename {file.Key} to {path}", mod =>
         {
             mod.RenameLua(file.Key, path);
             foreach (var by in callers.GroupBy(c => c.Record))
@@ -149,6 +150,12 @@ public static class LuaEdits
         });
         return now;
     }
+
+    /// <summary>Why a file can't have a path that a name can make, or null where it can.</summary>
+    internal static string? WhyNotCalled(ModSession session, RecordId file, string path) => path == file.Key ? null
+        // One whose letters are only larger or smaller is refused for what it is, rather than as there already.
+        : string.Equals(path, file.Key, StringComparison.OrdinalIgnoreCase) ? ModProject.OneToWindows($"{LuaFiles.Folder}/{file.Key}", $"{LuaFiles.Folder}/{path}")
+        : IsTaken(session, path) ? $"There's already a {path}." : null;
 
     private static void Each(JsonObject record, IEnumerable<LuaCaller> callers, Action<JsonObject> change)
     {
@@ -251,7 +258,7 @@ public static class LuaEdits
         foreach (var at in PlacesOf(source, name).Distinct().OrderDescending())
             made.Remove(at, name.Length).Insert(at, now);
         var callers = LuaCaller.Of(session.Catalog, file).Where(c => c.Handler == name).ToList();
-        return session.Edit($"Rename {name} {now} in {file.Key}", mod =>
+        return session.Edit($"Rename {name} to {now} in {file.Key}", mod =>
         {
             mod.SetLua(file.Key, made.ToString());
             foreach (var by in callers.GroupBy(c => c.Record))

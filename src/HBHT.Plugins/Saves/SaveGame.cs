@@ -240,6 +240,9 @@ public static class SaveFile
 {
     public const string Extension = ".json";
 
+    /// <summary>The files in a folder that may be saves, by their names, whether or not they read as one.</summary>
+    public static IEnumerable<string> In(string folder) => Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*" + Extension) : [];
+
     /// <summary>Reads a save, bringing one of an older format up as <see cref="Parse"/> does.</summary>
     public static SaveGame Read(string path, PluginSet? plugins = null) => Parse(File.ReadAllText(path), plugins);
 
@@ -270,6 +273,14 @@ public static class SaveFile
         }
         var save = node.Deserialize<SaveGame>(PluginJson.Options) ?? throw new JsonException("The save is empty.");
         return upconverted is null ? save : save with { Upconverted = upconverted };
+    }
+
+    /// <summary>A save of a game that goes on over records which have been renamed, naming them as they're called now. It's for the editor's own game: a rename leaves the player's saves alone.</summary>
+    public static SaveGame Renamed(SaveGame save, Editing.NewIds ids)
+    {
+        var json = JsonSerializer.SerializeToNode(save, PluginJson.Options)!;
+        ids.Rename(json, null);
+        return json.Deserialize<SaveGame>(PluginJson.Options)!;
     }
 
     public static string Serialize(SaveGame save) => JsonSerializer.Serialize(save, PluginJson.Options);

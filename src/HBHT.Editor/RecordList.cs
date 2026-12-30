@@ -163,12 +163,20 @@ public partial class RecordList : VBoxContainer
     /// <summary>A new record is wanted, of a type, or null for any, or as a copy of one.</summary>
     public event Action<string?, RecordId?>? NewPressed;
 
+    /// <summary>A record is to be renamed.</summary>
+    public event Action<RecordId>? RenamePressed;
+
+    /// <summary>Whether a record can be, which its menu offers then.</summary>
+    public Func<RecordId, bool> CanRename { get; set; } = _ => false;
+
     private void ShowMenu(RecordId id)
     {
         var menu = new PopupMenu();
         menu.AddItem("Open beside", 0);
         if (RecordTypes.TryInfo(id.Type) is { Class: not null, Singleton: false } || id.Type == RecordTypes.Lua)
             menu.AddItem("New, as a copy of this…", 1);
+        if (CanRename(id))
+            menu.AddItem("Rename…", 3);
         menu.AddItem("Copy its ID", 2);
         menu.IdPressed += pick =>
         {
@@ -176,6 +184,8 @@ public partial class RecordList : VBoxContainer
                 Opened?.Invoke(id, OpenIn.Beside);
             else if (pick == 1)
                 NewPressed?.Invoke(id.Type, id);
+            else if (pick == 3)
+                RenamePressed?.Invoke(id);
             else
                 DisplayServer.ClipboardSet(id.ToString());
         };

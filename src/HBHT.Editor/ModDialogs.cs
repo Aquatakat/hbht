@@ -88,7 +88,7 @@ internal static partial class ModDialogs
         kind.Select(Math.Max(0, types.IndexOf(type is not null && types.Contains(type) ? type : RecordTypes.Flag)));
         var name = new LineEdit { CustomMinimumSize = new Vector2(380, 0), PlaceholderText = "Maren's Bow" };
         var start = new Label { Modulate = new Color(1, 1, 1, 0.6f) };
-        var key = new LineEdit { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, PlaceholderText = "marens_bow", TooltipText = "The record's ID, made from its name until you change it. It can't change later, as everything that names the record goes by it." };
+        var key = new LineEdit { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, PlaceholderText = "marens_bow", TooltipText = "The record's ID, made from its name until you change it. Rename (F2) changes it later." };
         var id = new HBoxContainer();
         id.AddThemeConstantOverride("separation", 0);
         id.AddChild(start);
@@ -183,6 +183,63 @@ internal static partial class ModDialogs
         name.SelectAll();
     }
 
+    /// <summary>
+    /// Asks for another ID for one of the mod's own (docs/systems/editor.md#renaming), saying as it's typed why it can't be, and once it's been looked for, what follows it and what's left behind.
+    /// </summary>
+    /// <param name="done">Told what was done.</param>
+    public static void RenameRecord(Window over, ModSession session, RecordId id, Action<RenameDone> done)
+    {
+        const int Wide = 480;
+        var rename = new RecordRename(session, id);
+        var key = new LineEdit { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Text = rename.Key, Editable = rename.WhyNot is null };
+        var name = new HBoxContainer();
+        name.AddThemeConstantOverride("separation", 0);
+        name.AddChild(new Label { Text = id.Type == RecordTypes.Lua ? $"{LuaFiles.Folder}/" : rename.Stays, Modulate = new Color(1, 1, 1, 0.6f) });
+        name.AddChild(key);
+        Label Said(Color colour) => new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(Wide, 0), Modulate = colour };
+        var (why, with) = (Said(Colors.White), Said(new Color(1, 1, 1, 0.8f)));
+        var together = rename.Together;
+        const int Told = 5;
+        var goes = together.Count == 0 ? "" : $"Renamed with it: {string.Join(", ", together.Take(Told))}{(together.Count > Told ? $" and {together.Count - Told} more" : "")}.\n";
+        with.Text = $"{goes}Looking for what names it…";
+        with.Visible = rename.WhyNot is null;
+        var dialog = Form(over, $"Rename {PluginCatalog.Truncate(RecordNames.Of(session.Catalog, id), 50)}", "Rename", ("ID", name), ("", why), ("", with));
+        void Follow()
+        {
+            var said = rename.Called(key.Text);
+            // Nothing's wrong with what it's called now: it's what there is to change.
+            why.Text = rename.WhyNot is null && key.Text == rename.Key ? "" : said.WhyNot ?? (said.Now is { } now && !now.ToString().EndsWith(key.Text.Trim(), StringComparison.Ordinal) ? $"It will be {now}." : "");
+            why.Visible = why.Text.Length > 0;
+            why.Modulate = said.Now is null ? new Color(1, 0.65f, 0.4f) : with.Modulate;
+            dialog.GetOkButton().Disabled = said.Now is null;
+        }
+        key.TextChanged += _ => Follow();
+        Follow();
+        dialog.Submitted = async () =>
+        {
+            // What has changed on disk meanwhile may be read by now.
+            var now = session.Catalog == rename.Of ? rename : new RecordRename(session, id);
+            if (now.Called(key.Text).WhyNot is { } not)
+                throw new ModEditException(not);
+            await Task.Run(() => now.Facts);
+            done(now.Do(key.Text));
+        };
+        dialog.RegisterTextEnter(key);
+        dialog.Ask(key);
+        key.SelectAll();
+        if (rename.WhyNot is null)
+            _ = BackgroundTask.Report(ShowFacts());
+
+        async Task ShowFacts()
+        {
+            var facts = await Task.Run(() => rename.Facts);
+            if (!GodotObject.IsInstanceValid(with))
+                return;
+            with.Text = $"{goes}{string.Join('\n', facts.LeftBehind.Prepend(facts.Follows))}";
+            Callable.From(dialog.ResetSize).CallDeferred();
+        }
+    }
+
     /// <summary>Asks a question with up to three answers. What it returns is the answer picked, or null where the window was just closed.</summary>
     public static Task<string?> Ask(Window over, string title, string question, params string[] answers)
     {
@@ -227,6 +284,16 @@ internal static partial class ModDialogs
         var dialog = _form = new FormDialog(rows) { Title = title, OkButtonText = ok };
         over.AddChild(dialog);
         return dialog;
+    }
+
+    /// <summary>Types in the first field of the window that's asking something, for a script, and returns that.</summary>
+    public static Window? Type(string text)
+    {
+        if (_form is not { } form || !GodotObject.IsInstanceValid(form) || Nodes.FindAll<LineEdit>(form).FirstOrDefault() is not { } field)
+            return null;
+        field.Text = text;
+        field.EmitSignal(LineEdit.SignalName.TextChanged, text);
+        return form;
     }
 
     /// <summary>A window of labelled controls, which closes once what it asks for is done.</summary>

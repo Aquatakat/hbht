@@ -185,6 +185,25 @@ public partial class FormView : VBoxContainer, IFormRuler
 
     private (RecordId Record, string? Part)? _shown;
 
+    /// <summary>Has the forms of what's been renamed be of what it's called now, folded out and scrolled as they were.</summary>
+    /// <param name="now">What each is called now, or null for one that's called what it was.</param>
+    internal void Rename(Func<RecordId, RecordId?> now)
+    {
+        var renamed = _kept.Where(k => now(k.Key.Record) is not null).ToList();
+        foreach (var (key, _) in renamed)
+            _kept.Remove(key);
+        foreach (var (key, kept) in renamed)
+        {
+            var (record, was) = (now(key.Record)!.Value, kept.Rows.Form);
+            var form = key.Part is null ? new RecordForm(was.Session, record) : new RecordForm(was.Session, record, was.Part);
+            var rows = new FormRows(form) { Layout = Layout, Without = Without };
+            rows.Take(kept.Rows, key.Part is null && !was.Part.IsRoot ? PathMoves.Renamed(was.Part, form.Part) : path => path);
+            var made = _kept[(record, key.Part)] = new Kept(rows) { Scroll = kept.Scroll };
+            if (_now == kept)
+                (_now, _shown) = (made, (record, key.Part));
+        }
+    }
+
     /// <summary>Shows the record as it is now, with what's typed, folded out and focused left as it was.</summary>
     public void Refresh()
     {
@@ -1099,7 +1118,7 @@ public partial class FormView : VBoxContainer, IFormRuler
                     Item(Pick.Down, $"Move down{cost}\tAlt+Down", tooltip: cost.Length == 0 ? null : PickList.Wrapped(why));
                 }
                 if (Form.CanRename(field.Path))
-                    Item(Pick.Rename, "Rename…", Form.Naming(field.Path).Count == 0, "Only while no other record names it");
+                    Item(Pick.Rename, "Rename…");
             }
             else if (CanRemove(field) || field.IsSet && !field.IsRequired && !Form.IsKey(field.Path) && !Form.Part.Equals(field.Path))
             {

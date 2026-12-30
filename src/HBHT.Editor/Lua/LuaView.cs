@@ -98,7 +98,7 @@ public partial class LuaView : VBoxContainer
             _functions.Text = "Functions";
         };
         _find.Pressed += () => ShowFinding("");
-        _rename.Pressed += RenameFile;
+        _rename.Pressed += () => _tab.Press(ModBar.Command.Rename);
         _try.Toggled += on =>
         {
             if (on)
@@ -476,16 +476,6 @@ public partial class LuaView : VBoxContainer
         {
             Take();
             LuaEdits.RenameHandler(_session!, _file!.Value, name, now.Trim());
-        });
-    }
-
-    private void RenameFile()
-    {
-        var file = _file!.Value;
-        ModDialogs.Rename(_tab.GetWindow(), $"Rename {file.Key}", "Its name, with / for a folder. What calls it follows.", file.Key, now =>
-        {
-            Take();
-            _tab.RenameLua(file, () => LuaEdits.Rename(_session!, file, LuaEdits.PathOf(now)));
         });
     }
 

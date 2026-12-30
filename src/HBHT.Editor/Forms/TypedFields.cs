@@ -8,7 +8,7 @@ namespace HBHT.Editor;
 /// </summary>
 public sealed class TypedFields
 {
-    private readonly Dictionary<RecordId, Dictionary<string, (string? Text, string? Error)>> _typed = [];
+    private Dictionary<RecordId, Dictionary<string, (string? Text, string? Error)>> _typed = [];
 
     /// <summary>A record's, by the field's path.</summary>
     public Dictionary<string, (string? Text, string? Error)> Of(RecordId record) => _typed.TryGetValue(record, out var of) ? of : _typed[record] = [];
@@ -25,6 +25,10 @@ public sealed class TypedFields
         foreach (var (path, value) in now)
             typed[path!] = value;
     }
+
+    /// <summary>Has what's typed in a record that's been renamed be in what it's called now.</summary>
+    /// <param name="now">What each is called now, or null for one that's called what it was.</param>
+    public void Rename(Func<RecordId, RecordId?> now) => _typed = _typed.ToDictionary(t => now(t.Key) ?? t.Key, t => t.Value);
 
     /// <summary>Forgets what's said of gestures that were refused, with nothing typed to put right: they're over once something else is done. Returns whether there were any.</summary>
     public bool ForgetSaid()

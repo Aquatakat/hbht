@@ -29,6 +29,16 @@ public sealed class RecordHistoryTests
         Assert.Equal(Flag(2), history.Go(-1, Any));
     }
 
+    [Fact]
+    public void WhatsRenamedIsGoneBackToByItsNewId()
+    {
+        var history = new RecordHistory();
+        foreach (var flag in new[] { 1, 2, 1, 3 })
+            history.Visit(Flag(flag));
+        history.Rename(id => id == Flag(1) ? Flag(9) : null);
+        Assert.Equal([Flag(9), Flag(2), Flag(9)], new[] { history.Go(-1, Any), history.Go(-1, Any), history.Go(-1, Any) });
+    }
+
     /// <summary>As those of a mod that's been closed since.</summary>
     [Fact]
     public void RecordsThatAreGoneArePassedOver()

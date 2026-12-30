@@ -65,11 +65,14 @@ public partial class MainView : Control
         _both.Pressed += AskOfBoth;
         _list.Opened += (id, how) => _ = Report(Workspace.Open(id, how));
         _list.NewPressed += (type, from) => NewRecord(type, from);
+        _list.CanRename = id => _state is { } state && RecordRename.IsFor(state.Session, id);
+        _list.RenamePressed += Rename;
         _list.ChoicesChanged += KeepListChoices;
         Workspace.RecordChanged += OnRecordChanged;
         Workspace.Said += Say;
         Workspace.UndoPressed += undo => Choose(undo ? ModBar.Command.Undo : ModBar.Command.Redo);
         Workspace.CommandPressed += Choose;
+        Workspace.RenamePressed += Rename;
         Workspace.CopyLuaPressed += file => NewLua(file);
         Workspace.KeyPressed += key => _bar.Press(key);
         Workspace.PlayPressed += spot => _ = Report(PlayAsync(PlayFrom.Spot, spot));
@@ -168,6 +171,15 @@ public partial class MainView : Control
         grid.SetAnchorsPreset(LayoutPreset.TopLeft);
         grid.Size = new Vector2(grid.Size.X, Math.Min(grid.Size.Y, grid.Tall));
         return grid;
+    }
+
+    /// <summary>Opens the question of what else to call the open record, with a name typed in it, and returns its window (<c>--rename</c>).</summary>
+    public Window? StartRename(string typed)
+    {
+        if (Workspace.Record is not { } record)
+            return null;
+        Rename(record);
+        return ModDialogs.Type(typed);
     }
 
     /// <summary>The page in front of the active tab, where it's one of this kind.</summary>

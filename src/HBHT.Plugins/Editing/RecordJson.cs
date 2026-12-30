@@ -163,6 +163,11 @@ internal static class RecordJson
     public static bool HaveOneKey(JsonNode? a, JsonNode? b) =>
         a is JsonObject x && b is JsonObject y && Keys.FirstOrDefault(k => x.ContainsKey(k) || y.ContainsKey(k)) is { } key && x[key] is not null && Identical(x[key], y[key]);
 
+    /// <summary>Whether two values are objects with everything but their key the same, so that one is the other renamed.</summary>
+    public static bool AreOneRenamed(JsonNode? a, JsonNode? b) =>
+        a is JsonObject x && b is JsonObject y && x.Count == y.Count && x.Count > 2 && Keys.FirstOrDefault(x.ContainsKey) is { } key && y.ContainsKey(key)
+        && x.All(f => f.Key == key || y.TryGetPropertyValue(f.Key, out var other) && Identical(f.Value, other));
+
     private static double Share(JsonObject x, JsonObject y) =>
         x.Count == 0 || y.Count == 0 ? 0 : (double)x.Count(f => y.TryGetPropertyValue(f.Key, out var other) && Identical(f.Value, other)) / Math.Max(x.Count, y.Count);
 
