@@ -576,6 +576,15 @@ What's picked has a ring about it for how far it reaches, and a dot on the ring 
 - **No ring** for scenery, whose `radius` is how far off it's drawn, for a node that people only turn to, or for what's `unlisted`, which only a trigger triangle sets off, whatever its `radius` says.
 - **A node that others go by too** has its dot only when the node itself is picked, as it's changed for all of them.
 
+#### The ground they reach
+
+What's picked colours the ground where standing has it reach the player, in its ring's colour: strongest at the edge, with a line there, and clear about the thing itself. It's for whatever A uses or walking sets off (containers, doors, tripwires, script objects and save points) and, in red, for how far an encounter hunts. Lights, sounds, cameras and wander nodes have only their ring. `ReachedGround` in the core works out which ground, and `ReachedGroundView` draws it, with each pixel's distance left to its shader. `mod picture` of a map object has it too.
+
+- **It's measured as the game does**, to the middle of the player's sphere, 0.5 over the ground he stands on or as his map set has it, and further over a slope. So it isn't quite where the ball meets the ground: something high up reaches less ground than its ball does. A container's is wider than its ball by the player's radius, as A adds that (`MapObjectUse.UseRange`).
+- **It's cut where the game stops looking**, with a line: at the edge of its chunk, as only the objects of the chunk the player's in are weighed, and at the edge of its `cells`. Of the base game's 1,922 such objects, 188 have some of their circle outside the cells that list them. While it's dragged elsewhere or to reach further the cells are left out, as letting go clears them.
+- **Every floor within reach is coloured**, a cellar's and a bridge's alike. An encounter's goes by the distance across alone, so it's on floors at any height. Walls, and what's too steep to be a floor (`MapGround`), aren't.
+- **Nothing coloured** under something picked, where nothing is in the way of seeing it, means that nowhere to stand is in reach.
+
 **Where a new game starts** (`MapEdits.StartAt`) is the new game record's `chunk` and `position`, in any map set. The game puts the player on the highest floor there, so the marker is on that one, and a spot with a floor over it, as under a bridge, is refused. The base game's opening is a trigger's, so it still plays first, in I08, and leaves the player at the new place.
 
 ## Lua

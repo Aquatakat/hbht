@@ -252,6 +252,20 @@ public sealed class MapGround(PluginSet plugins, MapSetRecord set)
         return all ?? floors;
     }
 
+    /// <summary>The floors with any of their box over a rectangle of the ground, each once, of the chunks added.</summary>
+    internal IEnumerable<CollisionWorld.Triangle> FloorsIn(Vector2 least, Vector2 most)
+    {
+        var floors = new HashSet<CollisionWorld.Triangle>();
+        for (var x = SquareOf(least.X); x <= SquareOf(most.X); x++)
+        {
+            for (var z = SquareOf(least.Y); z <= SquareOf(most.Y); z++)
+                floors.UnionWith(_floors.GetValueOrDefault((x, z)) ?? None);
+        }
+        return floors.Concat(Solids(null).SelectMany(s => s.Triangles).Where(t => t.Normal.Y >= FloorUp)).Where(t =>
+            MathF.Max(t.A.X, MathF.Max(t.B.X, t.C.X)) > least.X && MathF.Min(t.A.X, MathF.Min(t.B.X, t.C.X)) < most.X
+            && MathF.Max(t.A.Z, MathF.Max(t.B.Z, t.C.Z)) > least.Y && MathF.Min(t.A.Z, MathF.Min(t.B.Z, t.C.Z)) < most.Y);
+    }
+
     private static readonly List<CollisionWorld.Triangle> None = [];
 
     private IEnumerable<Solid> Solids(IReadOnlySet<RecordId>? but) => _solids.Values.SelectMany(s => s).Where(s => but?.Contains(s.Of.Id) != true);

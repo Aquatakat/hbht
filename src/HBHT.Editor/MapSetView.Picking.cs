@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using HBHT.Core.Movement;
 using HBHT.Plugins;
 using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
@@ -247,6 +248,8 @@ public partial class MapSetView
                 _rings.Add(ring);
             if (reach.Far <= 0)
                 return;
+            if (GroundReached(of, ring) is { } ground && ReachedGroundView.Make(ground, ring.Colour) is { } coloured)
+                _selection.AddChild(coloured);
             if (reach.Kind == MapReachKind.Near)
             {
                 lines.Circle(ring.About, reach.Far, Vector3.Right, Vector3.Back, ring.Colour);
@@ -259,6 +262,21 @@ public partial class MapSetView
             for (var i = 0; i < Parts; i += 2)
                 lines.Line(places[i], places[i + 1], ring.Colour);
         }
+    }
+
+    /// <summary>The ground where the player uses something or sets it off, or that an encounter hunts over, or null for what isn't by where someone stands.</summary>
+    private ReachedGround? GroundReached(Marked of, ReachRing ring)
+    {
+        var about = ring.About.ToNumerics();
+        if (ring.Reach.Kind == MapReachKind.Hunts)
+            return ReachedGround.Across(Ground, about, ring.Reach.Far);
+        if (ring.Reach.Kind != MapReachKind.Near)
+            return null;
+        // As it'll be once it's let go: moved across the ground or reaching further, it's no longer looked for by the cells it had.
+        var isMoved = _live.ContainsKey(of.Id) && (ring.About - of.Position) is var by && new Vector2(by.X, by.Z).Length() > 0.005f;
+        var isFurther = MapEdits.ReachOf(of.Id, of.Object) is { } was && ring.Reach.Value > was.Value;
+        var chunk = isMoved && Ground.ChunkAt(about) is { } over ? over : of.Chunk;
+        return ReachedGround.Near(Ground, chunk, of.Object, about, ring.Reach.Value, byCells: !isMoved && !isFurther);
     }
 
     /// <summary>The nodes someone goes between, their home first.</summary>
