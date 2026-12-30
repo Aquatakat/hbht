@@ -30,6 +30,8 @@ public sealed class ChunkStreamer
     private readonly SolidObjects _solids;
     /// <summary>What's in each chunk's collision for its scene objects, for the chunks with any.</summary>
     private readonly Dictionary<ChunkKey, List<(SceneObject Object, RecordId Scene, bool Made)>> _placed = [];
+    /// <summary>Where the way is open in the world, for the loaded chunks with any openings there.</summary>
+    private readonly Dictionary<ChunkKey, OpeningBox[]> _openings = [];
     /// <summary>The scene objects that came where the player stands, which can be walked through until he's out of them.</summary>
     private readonly List<(LoadedMap Map, SceneObject Object)> _waiting = [];
 
@@ -205,6 +207,8 @@ public sealed class ChunkStreamer
                         _waiting.Add((map, o));
                 }
             }
+            if (changes.Came.Concat(changes.Went).Any(o => o is OpeningObject))
+                Open(map);
             if (changes.Scenery.Count > 0)
                 Refresh(map);
         }
@@ -312,10 +316,26 @@ public sealed class ChunkStreamer
         if (CollisionMesh.For(_plugins, chunk) is { Count: > 0 } collision)
             World.Add(cell, collision, origin);
         var map = _maps[cell] = LoadedMap.Activate(chunk, cell, _game.Flags, _game.Memory, _game.Plugins.Get<ContainerKindRecord>, _game.Party, _game.Random.World, origin);
+        Open(map);
         Place(map);
         Visible?.Add(cell, _surfaces!.For(chunk, map), origin);
         Loaded?.Invoke(chunk, map);
     }
+
+    /// <summary>Has the way open where a loaded chunk's openings are now, through its own collision and its neighbours'.</summary>
+    private void Open(LoadedMap map)
+    {
+        var origin = Origin(_chunks[map.Key]);
+        OpeningBox[] now = [.. OpeningBox.In(map.Record, o => map.IsActive(o.Index)).Select(b => b.Moved(origin))];
+        if (now.Length > 0)
+            _openings[map.Key] = now;
+        else if (!_openings.Remove(map.Key))
+            return;
+        OpenAll();
+    }
+
+    // In the chunks' order and not the order they loaded in, as what's left of a wall is cut the same whichever way the player came.
+    private void OpenAll() => World.Open([.. _openings.OrderBy(o => o.Key.Row).ThenBy(o => o.Key.Column).SelectMany(o => o.Value)]);
 
     /// <summary>Whether a loaded chunk's scenes aren't the ones the flags draw it with now. Only a chunk with a swap reads its flag.</summary>
     private bool Redrawn(ChunkKey cell) => Chunk(cell) is { Swap: not null } own && own.Drawn(_game.Flags.Holds) != _chunks[cell];
@@ -327,6 +347,8 @@ public sealed class ChunkStreamer
         _chunks.Remove(cell);
         World.Remove(cell);
         _placed.Remove(cell);
+        if (_openings.Remove(cell))
+            OpenAll();
         _waiting.RemoveAll(w => w.Map.Key == cell);
         Visible?.Remove(cell);
     }

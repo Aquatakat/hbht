@@ -164,6 +164,7 @@ public static partial class MapEdits
     [
         ("light", "Light", null), ("sound", "Sound", RecordTypes.Sequence), ("savePoint", "Save point", null), ("tripwire", "Tripwire that sets a flag", RecordTypes.Flag),
         ("script", "Spot that starts a script", RecordTypes.Script), ("referencePoint", "Reference point", null), ("wanderNode", "Wander node", null),
+        ("opening", "Opening in a wall", null),
     ];
 
     /// <summary>One of <see cref="Others"/>, with the record it needs, there already or to be made with it.</summary>
@@ -185,10 +186,11 @@ public static partial class MapEdits
             "tripwire" => [("radius", 3), ("tangible", true), ("does", new JsonObject { ["type"] = "setFlag", ["flag"] = link })],
             "script" => [("radius", 2), ("plays", link)],
             "referencePoint" => [("radius", 2), ("facing", new JsonArray(0, 0, 1))],
+            "opening" => [("size", new JsonArray(2, 3, 2))],
             "wanderNode" => [("wanderRadius", 1), ("scatter", 1), ("wait", 240), ("flags", "Move")],
             _ => [("radius", 2)],
         };
-        return Make(session, $"Place a {name.ToLowerInvariant()}", spot.Chunk, make =>
+        return Make(session, $"Place {FieldWords.A(name.ToLowerInvariant())}", spot.Chunk, make =>
         {
             var id = make.Add(kind, kind == "wanderNode" ? "post" : ModSession.IdFor(MapObjectKinds.Name(kind)), spot.At, [.. fields]);
             if (kind == "wanderNode")

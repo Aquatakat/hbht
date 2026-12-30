@@ -16,7 +16,7 @@ The larger tasks, in order. Sizes, where one was given, are relative: S, M, L.
 
 | Task | Size |
 | --- | --- |
-| **The rest of a mod's own assets:** changes to a base chunk's [collision](#a-mods-own-assets), fonts and fills. Independent of the rest, so it can go at any time | M |
+| **The rest of a mod's own assets:** fonts, fills and what's drawn where a wall is [opened](#a-mods-own-assets). Independent of the rest, so it can go at any time | M |
 | **The rest of the editor:** the HUD and the World tab, which the runtime draws and the editor doesn't yet, and using doors, tripwires and teleporters from their map object pages. Then the [smaller items](#the-editor) | |
 | **A bugfix mod:** the content fixes the user chooses, as patches to the base plugin ([ADR 0029](adr/0029-content-fixes-wait-for-a-bugfix-mod.md)). So far: link script 1040's node 24 to node 25, so that the harbour reunion plays with Dougal in the party ([scripts](systems/scripts.md#faults)); and Sense Aura's "Hitpoints" becomes "Hit Points" ([combat-actions](systems/combat-actions.md#spells-potions-and-skills-in-a-turn)) | S |
 | **The cheats' toggles and `!version`,** which need engine options first ([hardcoded content](hardcoded-content.md#cheats)) | S |
@@ -45,7 +45,7 @@ A mod made with no dependencies would be a base of its own beside the import: `m
 
 ### A mod's own assets
 
-- **Collision:** a mod can't change a base chunk's collision, such as opening a wall. A placed model can be [solid](systems/plugins.md#solid-models), but its footsteps sound like the default surface, and its shape doesn't move with an animation.
+- **Collision:** an [opening](systems/plugins.md#openings) lets people through a base chunk's wall, but the wall is still drawn, and its size is changed in its fields alone, with no handles on the map. A base chunk's surfaces and trigger triangles can't be changed without a collision file of the mod's own. A placed model can be [solid](systems/plugins.md#solid-models), but its footsteps sound like the default surface, and its shape doesn't move with an animation.
 - Fonts and fills can't be brought in.
 - A replaced texture keeps the old one's blending, so holes in place of a solid one aren't cut out ([plugins](systems/plugins.md#a-mods-assets)).
 - Bringing in an animation drops its movement to the side and its turn, so neither carries a body in a shot ([cinematics](systems/cinematics.md#to-the-side-and-turning)). A mod's own model on an armature is carried by no animation but its walk and run.

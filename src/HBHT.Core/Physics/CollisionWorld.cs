@@ -36,7 +36,66 @@ public sealed class CollisionWorld
         var list = new List<Triangle>();
         AddTo(list, key, triangles, offset, isPlaced: false);
         _own.Remove(key);
+        _whole.Remove(key);
         _grid.Add(key, list);
+        if (_openings.Count > 0)
+            Cut(key);
+    }
+
+    private IReadOnlyList<OpeningBox> _openings = [];
+
+    /// <summary>The chunk's own triangles as they are with no opening in them, for each part that one cuts, with what <see cref="ChangeToggles"/> did to them.</summary>
+    private readonly Dictionary<ChunkKey, Triangle[]> _whole = [];
+
+    /// <summary>Whether anything opens the way through what's here (<see cref="Open"/>), which nothing does without a mod.</summary>
+    public bool HasOpenings => _openings.Count > 0;
+
+    /// <summary>
+    /// Has the way open through every part's own triangles inside these boxes, in world coordinates, in place of any before
+    /// (<see cref="Plugins.Records.OpeningObject"/>), and through those of parts added later. Chunks overlap, so a wall is often in a neighbour's collision as well.
+    /// </summary>
+    /// <returns>The parts that are otherwise than they were.</returns>
+    public IReadOnlyList<ChunkKey> Open(IReadOnlyList<OpeningBox> openings)
+    {
+        if (openings.SequenceEqual(_openings))
+            return [];
+        _openings = [.. openings];
+        return [.. _grid.Keys.Where(Cut)];
+    }
+
+    /// <summary>Cuts the openings out of a part's own triangles as they are whole, or puts them back whole. Returns whether it did either.</summary>
+    private bool Cut(ChunkKey key)
+    {
+        if (_grid.Triangles(key) is not { } now)
+            return false;
+        var own = _own.GetValueOrDefault(key, now.Length);
+        var whole = _whole.GetValueOrDefault(key);
+        var isCut = false;
+        var list = new List<Triangle>();
+        var seams = new OpeningBox.Seams();
+        foreach (var t in whole ?? now[..own])
+        {
+            // In the order they were in, which is behaviour (TriangleGrid).
+            if (OpeningBox.Cut(new CollisionTriangle(t.A, t.B, t.C, t.Surface, t.Role, t.Flags, t.Target), _openings, seams) is not { } pieces)
+            {
+                list.Add(t);
+                continue;
+            }
+            isCut = true;
+            foreach (var p in pieces)
+                list.Add(t with { A = p.A, B = p.B, C = p.C, Flags = p.Flags });
+        }
+        if (!isCut && whole is null)
+            return false;
+        if (isCut)
+            _whole[key] = whole ?? now[..own];
+        else
+            _whole.Remove(key);
+        if (own < now.Length)
+            _own[key] = list.Count;
+        list.AddRange(now[own..]);
+        _grid.Add(key, list);
+        return true;
     }
 
     /// <summary>How many triangles of a part are the chunk's own, for each with scene objects' after them.</summary>
@@ -79,16 +138,19 @@ public sealed class CollisionWorld
     public bool Remove(ChunkKey key)
     {
         _own.Remove(key);
+        _whole.Remove(key);
         return _grid.Remove(key);
     }
 
     /// <summary>Every triangle's corners, part by part.</summary>
     public IEnumerable<(Vector3 A, Vector3 B, Vector3 C)> Corners() => _grid.All().Select(t => (t.A, t.B, t.C));
 
-    /// <summary>Removes every part, as changing map set does.</summary>
+    /// <summary>Removes every part and opening, as changing map set does.</summary>
     public void Clear()
     {
         _own.Clear();
+        _whole.Clear();
+        _openings = [];
         _grid.Clear();
     }
 
@@ -110,9 +172,11 @@ public sealed class CollisionWorld
     /// </remarks>
     public int ChangeToggles(ChunkKey key, int toggle, int keep, int add)
     {
-        if (_grid.Triangles(key) is not { } triangles)
+        // One with an opening in it is changed whole and cut again.
+        if ((_whole.GetValueOrDefault(key) ?? _grid.Triangles(key)) is not { } triangles)
             return 0;
         var changed = 0;
+        HashSet<ChunkKey>? recut = _whole.ContainsKey(key) ? [key] : null;
         var copies = _copies ??= [];
         for (var i = 0; i < triangles.Length; i++)
         {
@@ -122,12 +186,24 @@ public sealed class CollisionWorld
             _grid.Copies(key, t, CopyTolerance, copies);
             foreach (var (others, j) in copies)
                 others[j] = others[j] with { Flags = (CollisionFlags)(((int)others[j].Flags & keep) | add) };
+            foreach (var (part, whole) in _whole)
+            {
+                for (var j = 0; part != key && j < whole.Length; j++)
+                {
+                    if (!TriangleGrid<Triangle>.AreCopies(t, whole[j], CopyTolerance))
+                        continue;
+                    whole[j] = whole[j] with { Flags = (CollisionFlags)(((int)whole[j].Flags & keep) | add) };
+                    (recut ??= []).Add(part);
+                }
+            }
             var flags = (CollisionFlags)(((int)t.Flags & keep) | add);
             if (flags == t.Flags)
                 continue;
             triangles[i] = t with { Flags = flags };
             changed++;
         }
+        foreach (var part in recut ?? [])
+            Cut(part);
         return changed;
     }
 

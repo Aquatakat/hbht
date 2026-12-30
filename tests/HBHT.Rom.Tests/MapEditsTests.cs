@@ -681,7 +681,7 @@ public sealed class MapEditsTests(Na10Import fixture)
             () => MapEdits.Container(s, spot, Id("aidyn:containerkind/4")), () => MapEdits.Container(s, spot, Id("aidyn:containerkind/1"), s.Plugins.IdsOf(RecordTypes.Loot).First()), () => MapEdits.Scenery(s, spot, Id("aidyn:scene/0x0B5C")),
             () => MapEdits.Scenery(s, spot, Id("aidyn:scene/0x0907")), () => MapEdits.Door(s, spot, spot.At + Vector3.UnitX, Vector3.UnitX).Door,
             () => MapEdits.Other(s, spot, "light"), () => MapEdits.Other(s, spot, "sound", links[0]), () => MapEdits.Other(s, spot, "savePoint"), () => MapEdits.Other(s, spot, "tripwire", new LinkPick(Id("sample:flag/tripped"), "Tripped")),
-            () => MapEdits.Other(s, spot, "script", links[1]), () => MapEdits.Other(s, spot, "referencePoint"), () => MapEdits.Other(s, spot, "wanderNode"),
+            () => MapEdits.Other(s, spot, "script", links[1]), () => MapEdits.Other(s, spot, "referencePoint"), () => MapEdits.Other(s, spot, "wanderNode"), () => MapEdits.Other(s, spot, "opening"),
         })
         {
             var id = make();

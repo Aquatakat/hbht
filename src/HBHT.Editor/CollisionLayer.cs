@@ -82,6 +82,8 @@ public sealed class CollisionLayer
     /// <summary>A chunk's triangles, in the map set's coordinates.</summary>
     private sealed class Chunk(ChunkRecord entry, CollisionTriangle[] triangles, Vector3[] corners, Aabb bounds, MeshInstance3D? mesh)
     {
+        /// <summary>The triangles as they are with no opening in them, where one cuts them.</summary>
+        public CollisionTriangle[]? Whole { get; init; }
         public ChunkRecord Entry { get; set; } = entry;
         public CollisionTriangle[] Triangles { get; } = triangles;
         public Vector3[] Corners { get; } = corners;
@@ -106,6 +108,7 @@ public sealed class CollisionLayer
         foreach (var solid in _solids.Values)
             solid.Shape.Mesh?.QueueFree();
         _solids.Clear();
+        _openings = [];
     }
 
     /// <summary>Takes a chunk's collision out.</summary>
@@ -140,6 +143,46 @@ public sealed class CollisionLayer
             changed = true;
         }
         return changed;
+    }
+
+    private IReadOnlyList<OpeningBox> _openings = [];
+
+    /// <summary>Has the way open through the chunks' collision inside these boxes, in the map set's coordinates, in place of any before. Returns whether that changed any chunk.</summary>
+    public bool Open(IReadOnlyList<OpeningBox> openings, MapSetRecord set, Colouring colouring, bool pak)
+    {
+        if (openings.SequenceEqual(_openings))
+            return false;
+        _openings = openings;
+        var changed = false;
+        foreach (var (key, chunk) in _chunks.ToList())
+            changed |= Cut(key, chunk, set.Origin(chunk.Entry), colouring, pak);
+        return changed;
+    }
+
+    private bool Cut((int Row, int Column) key, Chunk chunk, System.Numerics.Vector3 origin, Colouring colouring, bool pak)
+    {
+        OpeningBox[] boxes = [.. _openings.Select(o => o.Moved(-origin))];
+        var whole = chunk.Whole ?? chunk.Triangles;
+        var seams = new OpeningBox.Seams();
+        var isCut = false;
+        var left = new List<CollisionTriangle>();
+        foreach (var t in whole)
+        {
+            if (OpeningBox.Cut(t, boxes, seams) is { } pieces)
+            {
+                isCut = true;
+                left.AddRange(pieces);
+            }
+            else
+            {
+                left.Add(t);
+            }
+        }
+        if (!isCut && chunk.Whole is null)
+            return false;
+        chunk.Mesh?.QueueFree();
+        Colour(_chunks[key] = Make(chunk.Entry, left, origin.ToGodot(), _material, isCut ? whole : null), colouring, pak);
+        return true;
     }
 
     /// <summary>Shows the collision of the scene objects that are shown, and hides the rest's.</summary>
@@ -199,10 +242,15 @@ public sealed class CollisionLayer
     }
 
     /// <summary>Adds a chunk's collision, read from its map's asset, at its origin.</summary>
-    public void Add(ChunkRecord entry, IReadOnlyList<CollisionTriangle> triangles, Vector3 origin, Colouring colouring, bool pak) =>
-        Colour(_chunks[(entry.Row, entry.Column)] = Make(entry, triangles, origin, _material), colouring, pak);
+    public void Add(ChunkRecord entry, IReadOnlyList<CollisionTriangle> triangles, Vector3 origin, Colouring colouring, bool pak)
+    {
+        var key = (entry.Row, entry.Column);
+        var chunk = _chunks[key] = Make(entry, triangles, origin, _material);
+        if (_openings.Count == 0 || !Cut(key, chunk, origin.ToNumerics(), colouring, pak))
+            Colour(chunk, colouring, pak);
+    }
 
-    private Chunk Make(ChunkRecord entry, IReadOnlyList<CollisionTriangle> triangles, Vector3 origin, Material material)
+    private Chunk Make(ChunkRecord entry, IReadOnlyList<CollisionTriangle> triangles, Vector3 origin, Material material, CollisionTriangle[]? whole = null)
     {
         var corners = new Vector3[triangles.Count * 3];
         for (var i = 0; i < triangles.Count; i++)
@@ -220,7 +268,7 @@ public sealed class CollisionLayer
             mesh = new MeshInstance3D { Name = entry.Name, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             Node.AddChild(mesh);
         }
-        return new Chunk(entry, [.. triangles], corners, bounds, mesh);
+        return new Chunk(entry, [.. triangles], corners, bounds, mesh) { Whole = whole };
     }
 
     /// <summary>Colours every chunk's triangles, dimming the Expansion Pak's when it's out, as the game makes them passable.</summary>

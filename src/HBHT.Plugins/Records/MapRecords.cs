@@ -463,6 +463,7 @@ public sealed record FlagWrite([property: RefersTo(RecordTypes.Flag)] RecordId F
 [JsonDerivedType(typeof(ScriptObject), "script")]
 [JsonDerivedType(typeof(TripwireObject), "tripwire")]
 [JsonDerivedType(typeof(SavePointObject), "savePoint")]
+[JsonDerivedType(typeof(OpeningObject), "opening")]
 public record MapObject(
     [property: KeyOf("objects"), JsonPropertyOrder(-2)] int Index,
     [property: JsonPropertyOrder(-2)] Vector3 Position,
@@ -625,8 +626,11 @@ public sealed record SceneObject(
         (opened ? Opened : destroyed ? Destroyed : null) ?? (Models.Count > 0 ? Models[0] : SceneModel.None);
 
     /// <summary><see cref="Rotation"/> as a quaternion.</summary>
-    public Quaternion Orientation() => Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(
-        Matrix4x4.CreateRotationX(Rotation.X) * Matrix4x4.CreateRotationY(Rotation.Y) * Matrix4x4.CreateRotationZ(Rotation.Z)));
+    public Quaternion Orientation() => OrientationOf(Rotation);
+
+    /// <summary>A rotation as <see cref="Rotation"/> gives it, as a quaternion.</summary>
+    public static Quaternion OrientationOf(Vector3 rotation) => Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(
+        Matrix4x4.CreateRotationX(rotation.X) * Matrix4x4.CreateRotationY(rotation.Y) * Matrix4x4.CreateRotationZ(rotation.Z)));
 
     /// <summary>What takes a point of its model to the chunk's coordinates. It mirrors where its determinant is below zero.</summary>
     public Matrix4x4 Place() =>
@@ -1021,6 +1025,22 @@ public sealed record NpcPose([property: RefersTo(RecordTypes.Request)] RecordId 
     /// </summary>
     public bool Solid { get; init; }
 }
+
+/// <summary>
+/// A way through what blocks it: a box that stands on its place, inside which the walls, ceilings and unseen barriers of the chunks'
+/// collision don't block. The floor at its foot stays, and so does whatever is drawn there. Models that block the way
+/// (<see cref="SceneObject.Blocks"/>) aren't opened. The base game has none, and a mod uses it to open a wall
+/// (docs/systems/plugins.md#openings). Its radius does nothing.
+/// </summary>
+/// <param name="Size">Its width, its height and its depth, before it's turned. Someone needs about 1.2 across and 2 up.</param>
+/// <param name="Rotation">In radians, as a scene object's. Its second number turns it on the spot. Null for none.</param>
+public sealed record OpeningObject(
+    int Index,
+    Vector3 Position,
+    float Radius,
+    FlagGate? Visible,
+    Vector3 Size,
+    Vector3? Rotation = null) : MapObject(Index, Position, Radius, Visible);
 
 /// <summary>A named point that teleporters, cameras and scripts refer to. Most sit in clusters where cut-scenes place their cameras.</summary>
 /// <param name="Mark">

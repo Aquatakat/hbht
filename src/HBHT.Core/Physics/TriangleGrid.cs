@@ -112,6 +112,9 @@ internal sealed class TriangleGrid<T> where T : struct, IGridTriangle
         _parts.Clear();
     }
 
+    /// <summary>The keys of the parts, in the grid's order.</summary>
+    public IEnumerable<ChunkKey> Keys => Ordered.Select(p => p.Key);
+
     /// <summary>Every part's triangles, part by part in the grid's order.</summary>
     public IEnumerable<T> All() => Ordered.SelectMany(p => p.Value.Triangles);
 
@@ -232,7 +235,6 @@ internal sealed class TriangleGrid<T> where T : struct, IGridTriangle
         var lowZ = Math.Min(triangle.A.Z, Math.Min(triangle.B.Z, triangle.C.Z)) - tolerance;
         var highX = Math.Max(triangle.A.X, Math.Max(triangle.B.X, triangle.C.X)) + tolerance;
         var highZ = Math.Max(triangle.A.Z, Math.Max(triangle.B.Z, triangle.C.Z)) + tolerance;
-        var squared = tolerance * tolerance;
         var seen = _seen ??= [];
         foreach (var (key, part) in Ordered)
         {
@@ -247,13 +249,17 @@ internal sealed class TriangleGrid<T> where T : struct, IGridTriangle
                         continue;
                     foreach (var i in cell)
                     {
-                        if (seen.Add(i) && SameCorners(triangle, part.Triangles[i], squared) && SameCorners(part.Triangles[i], triangle, squared))
+                        if (seen.Add(i) && AreCopies(triangle, part.Triangles[i], tolerance))
                             into.Add((part.Triangles, i));
                     }
                 }
             }
         }
     }
+
+    /// <summary>Whether two triangles have the same corners, in any order, each within <paramref name="tolerance"/>.</summary>
+    public static bool AreCopies(in T a, in T b, float tolerance) =>
+        SameCorners(a, b, tolerance * tolerance) && SameCorners(b, a, tolerance * tolerance);
 
     /// <summary>Whether every corner of <paramref name="a"/> is within the tolerance of one of <paramref name="b"/>'s.</summary>
     private static bool SameCorners(in T a, in T b, float squared) =>

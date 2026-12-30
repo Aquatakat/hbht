@@ -27,6 +27,7 @@ public static class MapObjects
         [typeof(ScriptObject)] = Color.FromHtml("#ff7ad9"),
         [typeof(TripwireObject)] = Color.FromHtml("#7f8cff"),
         [typeof(SavePointObject)] = Color.FromHtml("#ffffff"),
+        [typeof(OpeningObject)] = Color.FromHtml("#ffb3a7"),
     };
 
     /// <summary>The kinds, in the legend's order, with the map viewer's colours.</summary>

@@ -1,5 +1,6 @@
 using System.Numerics;
 using HBHT.Core.Chunks;
+using HBHT.Core.MapObjects;
 using HBHT.Core.Physics;
 using HBHT.Core.Rng;
 using HBHT.Plugins;
@@ -72,8 +73,13 @@ public sealed class MapGround(PluginSet plugins, MapSetRecord set)
             foreach (var floors in _floors.Values)
                 floors.RemoveAll(t => t.Part == key);
         }
+        changed.AddRange(Open().Except(changed));
         return changed;
     }
+
+    /// <summary>Has the way open where the openings of the chunks added are, those there with no flags set. The floors that are dragged along are the chunks' whole ones, as an opening leaves its floor.</summary>
+    private IReadOnlyList<ChunkKey> Open() => _world.Open([.. _added.Values.OrderBy(c => c.Row).ThenBy(c => c.Column)
+        .SelectMany(c => OpeningBox.In(c, o => MapObjectPresence.There(o, _ => false)).Select(b => b.Moved(Set.Origin(c.Row, c.Column))))]);
 
     /// <summary>Has a chunk's scene objects that block the way as they are now. Returns whether that's otherwise than before.</summary>
     private bool TakeSolids(ChunkKey key, ChunkRecord chunk)
@@ -126,6 +132,8 @@ public sealed class MapGround(PluginSet plugins, MapSetRecord set)
         if (triangles.Count > 0)
             _world.Add(key, triangles, origin);
         TakeSolids(key, chunk);
+        if (_world.HasOpenings || chunk.Objects.Any(o => o is OpeningObject))
+            Open();
         foreach (var t in triangles)
         {
             if (t.Flags.HasFlag(CollisionFlags.SeeThrough) || InMap(t, origin, key) is not { Normal.Y: >= FloorUp } floor)

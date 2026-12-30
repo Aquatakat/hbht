@@ -173,6 +173,19 @@ A scene object with `blocks` can't be walked through. The base's have none: what
 
 `SolidObjectTests` walks at a hut from all round in both movements, and `SolidModelTests` has huts in the Overworld.
 
+### Openings
+
+An `opening` is a map object of the port's own, which the base has none of: a box on the ground, with a `size` and a `rotation`, inside which the chunks' collision doesn't block. A mod opens a wall or an unseen barrier with it and ships nothing of the ROM's, where a collision file of its own would be the base's with a hole in it.
+
+- **What's cut** (`OpeningBox`). Each triangle that goes into the box is cut to its sides, whatever its surface or role, and what's left keeps both. The box goes 0.5 under its foot, so that uneven ground leaves no lip of a wall.
+- **Floors stay**: a face as upright as Modern movement stands on (a normal Y of 0.45, or 0.97 on plain collision) that comes to within 0.75 of the box's foot is left whole. One that's all higher is the top of a wall or a fence, and goes.
+- **Edges and corners.** What's left of an edge or a corner has the flag it had, and those the cut makes are each flagged once, so the opening's sides are as solid as a wall's end.
+- **Neighbours.** Chunks' collision overlaps, and a wall near a border is in both, so an opening cuts every loaded chunk's (`CollisionWorld.Open`, `ChunkStreamer`). I08's unseen barrier at (3, 41) is in H08's too.
+- **Coming and going.** Its `visible` is read as its chunk loads and on `world.regate`. The world keeps a cut chunk's triangles whole as well, so a gate that a tripwire has opened stays open as an opening comes and goes. One that shuts round the player shuts at once.
+- **What it doesn't do.** The scenery is drawn as it was. Solid models aren't cut. A cliff can be opened, but there's no ground behind it. The bot's walking graph (`WalkGraph`) doesn't know of openings.
+
+`OpeningTests` walks through one in both movements, and `OpeningPlayTests` opens the barrier in I08.
+
 ### Models that move
 
 A model on an armature, or in parts with animations, is made ready as it's brought in, and the mod keeps what was made: a scene, an animation for each of the file's and an `actor` record, which an entity's `body` names. [A mod's actors](../formats/animation.md#a-mods-actors) has what's in them. `OrdinaryModel` hands such a scene on as it is, and `AssetCheck` checks that its skins name joints that are there, so a file changed by hand is a problem and never reaches the renderer. What was wrong with the artist's file is kept in it (`asset.extras.notes`), and said by `mod check` and the Problems panel.

@@ -453,6 +453,15 @@ public partial class MapSetView : VBoxContainer
 
     private IReadOnlyList<ChunkKey> FollowGround() => Ground.Follow(_catalog!.Plugins);
 
+    /// <summary>Has the loaded chunks' openings, all but those that are hidden by <b>Flags</b>, cut out of the collision as it's shown.</summary>
+    private bool ShowOpenings()
+    {
+        if (_set is not { } set)
+            return false;
+        return _collisionLayer.Open([.. _chunkOfId.Values.OrderBy(c => c.Row).ThenBy(c => c.Column)
+            .SelectMany(c => OpeningBox.In(c, Shown).Select(b => b.Moved(set.Origin(c))))], set, Colouring, _pak.ButtonPressed);
+    }
+
     /// <summary>Has the loaded chunks' scene objects that block the way among the collision as they are now. Returns whether any changed.</summary>
     private bool ShowSolids()
     {
@@ -463,6 +472,7 @@ public partial class MapSetView : VBoxContainer
                 continue;
             changed |= _collisionLayer.Place(chunk, [.. SolidObjects.AsPlaced(_catalog!.Plugins, chunk)], _set!.Origin(chunk.Row, chunk.Column).ToGodot());
         }
+        changed |= ShowOpenings();
         _collisionLayer.ShowSolids(Shown);
         return changed;
     }
@@ -671,6 +681,7 @@ public partial class MapSetView : VBoxContainer
             foreach (var placed in chunk.Objects)
                 placed.Node.Visible = Shown(placed.Object);
         }
+        ShowOpenings();
         _collisionLayer.ShowSolids(Shown);
     }
 

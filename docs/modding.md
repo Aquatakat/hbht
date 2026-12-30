@@ -636,6 +636,22 @@ In Blender: File, Export, glTF 2.0, as **glTF Binary (.glb)**, with Data, Compre
 - **An animated model's shape doesn't move with it.** It stays as the model stands before it's animated.
 - **If one appears where the player is standing**, through its flags, he can walk out of it, and it becomes solid once he has.
 
+### A way through a wall
+
+An **opening** lets people walk through the base game's walls, fences and unseen barriers. Choose **Opening in a wall** from the map's Add menu and click on the ground at the foot of the wall, or `mod place opening "J08 58,8.9"`:
+
+```json
+{ "patch": "aidyn:chunk/0/J08", "objects": [
+  { "type": "opening", "index": "mymod:back_door", "position": [58, -19.17, 8.9], "size": [2, 3, 2] } ] }
+```
+
+- **Size** is its width, height and depth. Everything solid inside that box stops blocking, except the floor, so make it deep enough to go through both faces of the wall. Someone needs about 1.2 across and 2 up. Turn it as you turn a model.
+- **To see what it opened**, set **Collision** over the map to *by surface*.
+- **The wall is still drawn.** An opening is best for unseen barriers and for gaps that look open already. For a wall, place a door or an arch of your own in front, so that people see where to go.
+- **There may be nothing behind it.** Past a cliff or the edge of a map there's often no ground. Put a [model to stand on](#models) there first.
+- **To open it later**, give it a `visible` flag. It opens the next time the chunk loads, or at once with a `world.regate` op.
+- It doesn't open models that block the way. Untick **Blocks the way** on those.
+
 ### People and creatures
 
 A person or a creature of your own is one `.glb` with the model and its animations in it. You bring it in, and it's an actor that anyone on the map, in a cut-scene or in a battle can have.
@@ -895,5 +911,5 @@ The game's music isn't recorded. It's notes, played on samples as it goes, and y
 
 ## Not ready yet
 
-- **Fonts**, and **changes to the collision of the base game's chunks**, such as opening a wall. A [model of yours can be solid](#models). [Pictures, models, animations](#your-own-art) and [sounds and music](#sounds-and-music) are ready.
+- **Fonts**, and **hiding part of the base game's scenery**, such as the wall round a door you've [opened](#a-way-through-a-wall). A [model of yours can be solid](#models). [Pictures, models, animations](#your-own-art) and [sounds and music](#sounds-and-music) are ready.
 - **More of the battle**: an effect before it lands, choosing whom an enemy can target, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.

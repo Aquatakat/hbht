@@ -42,7 +42,7 @@ public static partial class MapEdits
     /// </summary>
     public static MapReach? ReachOf(RecordId id, MapObject o) => o switch
     {
-        { Unlisted: true } or SceneObject or ReferencePointObject => null,
+        { Unlisted: true } or SceneObject or ReferencePointObject or OpeningObject => null,
         PartyObject party => party.Hunts ? new MapReach(id, MapReachKind.Hunts, "radius", party.Radius) : null,
         WanderNodeObject node => (node.Flags & WanderFlags.Move) != 0 ? new MapReach(id, MapReachKind.Wanders, "scatter", node.Scatter, 0, node.WanderRadius) : null,
         ContainerObject container => new MapReach(id, MapReachKind.Near, "reach", container.Reach),

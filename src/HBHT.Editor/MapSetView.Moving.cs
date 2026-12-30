@@ -573,6 +573,7 @@ public partial class MapSetView
     private float HeadingOf(Marked marked) => Facing(marked)?.Object switch
     {
         SceneObject scene => scene.Rotation is { X: 0, Z: 0 } ? scene.Rotation.Y : System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitZ, scene.Orientation()) is var z ? Mathf.Atan2(z.X, z.Z) : 0,
+        OpeningObject opening => opening.Rotation?.Y ?? 0,
         ReferencePointObject { Facing: { } way } => Mathf.Atan2(way.X, way.Z),
         PartyObject { Faces: { } way } => Mathf.Atan2(way.X, way.Y),
         PartyObject => Mathf.Atan2(PartyObject.FirstFacing.X, PartyObject.FirstFacing.Z),
@@ -599,6 +600,12 @@ public partial class MapSetView
                 // Someone has their marker and the circle they stand in.
                 if (marked.Object is not PartyObject && BoxOf(meshes) is { } box)
                     lines.Box(Transform3D.Identity, box, colour);
+                if (marked.Object is OpeningObject opening)
+                {
+                    var (size, turn) = (opening.Size.ToGodot().Abs(), SceneObject.OrientationOf(opening.Rotation ?? default));
+                    lines.Box(new Transform3D(new Basis(Vector3.Up, _live.TryGetValue(id, out var its) ? its.Turn : 0) * new Basis(new Quaternion(turn.X, turn.Y, turn.Z, turn.W)), PlaceOf(marked)),
+                        new Aabb(new Vector3(-size.X / 2, 0, -size.Z / 2), size), colour);
+                }
                 _overlay.AddChild(Points([MarkerOf(marked)], isLast ? Colors.White : colour, isLast ? 18 : 15, 0.98f, over: 2));
             }
             _overlay.AddChild(Points([MarkerOf(marked)], MapObjects.KindOf(marked.Object).Colour, 12, 0.97f, over: 3));

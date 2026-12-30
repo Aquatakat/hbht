@@ -151,7 +151,7 @@ public static partial class MapEdits
     public static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 
     /// <summary>Whether something has a way to face, that turning it changes.</summary>
-    public static bool Turns(MapObject? o) => o is SceneObject or ReferencePointObject { Facing: not null } or PartyObject;
+    public static bool Turns(MapObject? o) => o is SceneObject or OpeningObject or ReferencePointObject { Facing: not null } or PartyObject;
 
     // ---- Moving ----------------------------------------------------------------------------------------------------------
 
@@ -266,6 +266,8 @@ public static partial class MapEdits
             return;
         if (o["rotation"] is JsonArray { Count: 3 } rotation)
             FormEdits.Set(chunk, Chunk, path.Field("rotation"), Numbers(Turned(Vector(rotation), g.Turn), 4));
+        else if (o["type"]?.ToString() == "opening")
+            FormEdits.Set(chunk, Chunk, path.Field("rotation"), Numbers(Turned(default, g.Turn), 4));
         else if (WayOf(o) is { } way)
             FormEdits.Set(chunk, Chunk, path.Field("facing"), Numbers(Vector3.Transform(way, Matrix4x4.CreateRotationY(g.Turn)), 4));
     }

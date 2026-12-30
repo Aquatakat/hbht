@@ -28,6 +28,7 @@ public static class MapObjectKinds
         [typeof(ScriptObject)] = "Script",
         [typeof(TripwireObject)] = "Tripwire",
         [typeof(SavePointObject)] = "Save point",
+        [typeof(OpeningObject)] = "Opening",
     };
 
     public static readonly IReadOnlyList<Kind> All =

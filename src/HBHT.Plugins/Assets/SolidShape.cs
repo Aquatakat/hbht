@@ -104,9 +104,9 @@ public static class SolidShape
     }
 
     // Corners this near are one: a modelling program writes a corner once for each face that has it.
-    private static (int, int, int) Spot(Vector3 at) => ((int)MathF.Round(at.X * 1024), (int)MathF.Round(at.Y * 1024), (int)MathF.Round(at.Z * 1024));
+    internal static (int, int, int) Spot(Vector3 at) => ((int)MathF.Round(at.X * 1024), (int)MathF.Round(at.Y * 1024), (int)MathF.Round(at.Z * 1024));
 
-    private static ((int, int, int), (int, int, int)) Between((int, int, int) a, (int, int, int) b) => a.CompareTo(b) <= 0 ? (a, b) : (b, a);
+    internal static ((int, int, int), (int, int, int)) Between((int, int, int) a, (int, int, int) b) => a.CompareTo(b) <= 0 ? (a, b) : (b, a);
 }
 
 /// <summary>A model's file as it was when it was looked at, so that a change to it can be told.</summary>

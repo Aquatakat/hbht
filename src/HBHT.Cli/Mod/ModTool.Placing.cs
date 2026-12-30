@@ -13,7 +13,7 @@ internal sealed partial class ModTool
     private void Place(ModArgs args)
     {
         Opened();
-        var what = args.Need("what to place: an entity, an item, a scene, or light, savePoint, referencePoint or wanderNode");
+        var what = args.Need("what to place: an entity, an item, a scene, or light, savePoint, referencePoint, wanderNode or opening");
         var (says, kind, fights, after) = (args.Get("says"), args.Get("in"), args.Has("fights"), args.Get("after"));
         if (after is not null && what != "wanderNode")
             throw new ModEditException("Only a wanderNode is placed --after another, for whoever goes on to it.");
