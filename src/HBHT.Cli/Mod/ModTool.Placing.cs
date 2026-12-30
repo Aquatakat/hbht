@@ -46,6 +46,8 @@ internal sealed partial class ModTool
         Did(made.ToString());
         foreach (var with in MapEdits.With(Plugins, made).Skip(1))
             Say($"With {with}.", matters: true);
+        if (ChunkRecord.Find(Plugins, made) is SceneObject { Blocks: true })
+            Say("It's solid. To let people walk through it, set its blocks to false.", matters: true);
     }
 
     /// <summary>Moves something on the map, with what goes with it.</summary>
@@ -60,7 +62,7 @@ internal sealed partial class ModTool
             throw new ModEditException($"{MapEdits.Capital(MapEdits.NameOf(Catalog, id))} has no way to face.");
         var (from, set) = ChunkOf(ChunkRecord.ChunkOf(id));
         var was = set.Origin(from) + o.Position;
-        var spot = args.Left > 0 ? OnGround(PlaceOf(args)) : new Spot(set, was, true, null);
+        var spot = args.Left > 0 ? OnGround(PlaceOf(args), MapEdits.With(Plugins, id).ToHashSet()) : new Spot(set, was, true, null);
         var all = MapEdits.With(Plugins, id);
         // The rest as far from it as they were.
         var moved = MapEdits.Move(Session, all.ToDictionary(i => i, i => new MapPlace(spot.At + (ChunkRecord.Find(Plugins, i)!.Position - o.Position), turn, spot.Set)), args.Left == 0 && spot.At == was ? "Turn" : "Move");
@@ -72,11 +74,12 @@ internal sealed partial class ModTool
     }
 
     /// <summary>A place with the ground's height where none was given, and one given that isn't the ground's as it is.</summary>
-    private Spot OnGround(Spot spot)
+    /// <param name="but">Map objects that aren't ground for it: itself, as it's moved.</param>
+    private Spot OnGround(Spot spot, IReadOnlySet<RecordId>? but = null)
     {
         if (spot.HasHeight)
             return spot;
-        var heights = new MapGround(Plugins, spot.Set).HeightsAt(spot.At);
+        var heights = new MapGround(Plugins, spot.Set).HeightsAt(spot.At, but);
         return heights.Count == 0 ? throw new ModEditException("There's no ground there.") : spot with { At = spot.At with { Y = heights.Max() }, HasHeight = true };
     }
 

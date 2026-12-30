@@ -19,6 +19,7 @@ public sealed class MapDrag
 {
     private readonly MapGround _ground;
     private readonly Thing[] _things;
+    private readonly IReadOnlySet<RecordId>? _but;
 
     private sealed class Thing
     {
@@ -33,9 +34,10 @@ public sealed class MapDrag
     }
 
     /// <param name="things">What's dragged, the one that's held first.</param>
-    public MapDrag(MapGround ground, IReadOnlyList<Dragged> things)
+    /// <param name="but">The map objects among them, which are no ground for one another as they go: a hut that blocks the way isn't dragged onto its own roof.</param>
+    public MapDrag(MapGround ground, IReadOnlyList<Dragged> things, IReadOnlySet<RecordId>? but = null)
     {
-        _ground = ground;
+        (_ground, _but) = (ground, but);
         _things = [.. things.Select(Start)];
         Foot = _things[0].Foot;
     }
@@ -43,7 +45,11 @@ public sealed class MapDrag
     private Thing Start(Dragged d)
     {
         _ground.AddAbout(d.At);
-        var floor = d.Feet ?? _ground.FloorUnder(d.At);
+        var floor = d.Feet ?? _ground.FloorUnder(d.At, _but);
+        var stands = d.Stands;
+        // Someone who stands on what goes with them, as on a platform, stays as high over the ground as that is.
+        if (stands && _but is not null && _ground.FloorUnder(d.At with { Y = floor ?? d.At.Y }) is { } on && _ground.FloorUnder(d.At with { Y = on }, _but) is { } under && on - under > 0.01f)
+            (d, floor, stands) = (d with { At = d.At with { Y = on } }, under, false);
         (Vector2, Vector2)? within = null;
         if (d.Stays is not null && _ground.ChunkAt(d.At) is { } chunk)
         {
@@ -51,7 +57,7 @@ public sealed class MapDrag
             var (least, most) = (new Vector2(corner.X + d.Edge, corner.Z + d.Edge), new Vector2(corner.X + _ground.Set.CellSize - d.Edge, corner.Z + _ground.Set.CellSize - d.Edge));
             within = (least, most);
         }
-        return new Thing { Was = d, Foot = d.At with { Y = floor ?? d.At.Y }, Over = floor is { } f && !d.Stands ? d.At.Y - f : 0, Within = within };
+        return new Thing { Was = d, Foot = d.At with { Y = floor ?? d.At.Y }, Over = floor is { } f && !stands ? d.At.Y - f : 0, Within = within };
     }
 
     /// <summary>Where the one that's held is on its floor, which is what's to be kept under the pointer.</summary>
@@ -72,7 +78,7 @@ public sealed class MapDrag
     /// <summary>Drags the one that's held to where a line from the eye meets the ground. Returns whether it went anywhere.</summary>
     public bool Point(Vector3 eye, Vector3 way)
     {
-        if (_ground.Pointed(Foot, eye, way) is { } at)
+        if (_ground.Pointed(Foot, eye, way, _but) is { } at)
             return To(at);
         Held = "There's no ground there.";
         return false;
@@ -81,7 +87,7 @@ public sealed class MapDrag
     /// <summary>Moves it so far across, following its floor.</summary>
     public bool Across(float x, float z)
     {
-        var (height, _) = _ground.Follow(Foot, Foot.X + x, Foot.Z + z);
+        var (height, _) = _ground.Follow(Foot, Foot.X + x, Foot.Z + z, _but);
         return To(new Vector3(Foot.X + x, height, Foot.Z + z));
     }
 
@@ -106,7 +112,7 @@ public sealed class MapDrag
         {
             var from = _things[i].Foot;
             var (x, z) = (from.X + by.X, from.Z + by.Y);
-            feet[i] = i == 0 && by == whole ? at : new Vector3(x, _ground.Follow(from, x, z).Height, z);
+            feet[i] = i == 0 && by == whole ? at : new Vector3(x, _ground.Follow(from, x, z, _but).Height, z);
             if (_ground.ChunkAt(feet[i]) is null && _ground.ChunkAt(from) is not null)
             {
                 Held = "No chunk is there, so nothing can be.";
@@ -147,7 +153,7 @@ public sealed class MapDrag
     /// <summary>Takes them to the next floor above, or below, where there's one. Returns whether there was.</summary>
     public bool NextFloor(bool up)
     {
-        var floors = _ground.HeightsAt(Foot).Where(h => up ? h > Foot.Y + MapGround.Apart : h < Foot.Y - MapGround.Apart).ToList();
+        var floors = _ground.HeightsAt(Foot, _but).Where(h => up ? h > Foot.Y + MapGround.Apart : h < Foot.Y - MapGround.Apart).ToList();
         if (floors.Count == 0)
         {
             Held = up ? "There's no floor above it." : "There's no floor below it.";
@@ -166,7 +172,7 @@ public sealed class MapDrag
         var over = at.Y;
         // Across first, at the height it's to have, so that it comes to the floor there that's nearest that.
         Foot = _things[0].Foot;
-        var floor = _ground.HeightsAt(at).Where(h => h <= over + MapGround.Apart).Select(h => (float?)h).Max() ?? _ground.Follow(Foot, at.X, at.Z).Height;
+        var floor = _ground.HeightsAt(at, _but).Where(h => h <= over + MapGround.Apart).Select(h => (float?)h).Max() ?? _ground.Follow(Foot, at.X, at.Z, _but).Height;
         if ((at.X != Foot.X || at.Z != Foot.Z || floor != Foot.Y) && !To(at with { Y = floor }) && Held is not null)
             return false;
         Lift(over - _things[0].At.Y);

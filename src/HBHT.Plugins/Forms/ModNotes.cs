@@ -9,7 +9,7 @@ namespace HBHT.Plugins.Forms;
 public sealed record ModNote(RecordId Record, string Path, string Says);
 
 /// <summary>
-/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, someone in a pose their model can't take, an errand that can't be done as it's written, a mark that its chunk has already, what of its models isn't drawn, what one in place of the game's can't do (<see cref="InPlaceNotes"/>), and what of its sounds isn't heard as it may be meant. The Problems panel and
+/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, someone in a pose their model can't take, an errand that can't be done as it's written, a mark that its chunk has already, scenery that blocks the way with nothing solid in it or with a shape that isn't used, what of its models isn't drawn, what one in place of the game's can't do (<see cref="InPlaceNotes"/>), and what of its sounds isn't heard as it may be meant. The Problems panel and
 /// <c>mod check</c> list them apart from what's wrong.
 /// </summary>
 public static class ModNotes
@@ -64,8 +64,48 @@ public static class ModNotes
         }
         foreach (var note in Errands.Notes(catalog, chunk))
             yield return note;
+        foreach (var note in Solids(catalog.Plugins, chunk))
+            yield return note;
         foreach (var note in RepeatedMarks(catalog, chunk))
             yield return note;
+    }
+
+    /// <summary>The most triangles a shape has before a simpler one is suggested.</summary>
+    private const int ManyTriangles = 2000;
+
+    /// <summary>Scene objects that block the way (docs/systems/plugins.md#solid-models) and won't as they may be meant to. Those that a plugin beneath the mod has as they are aren't its to change.</summary>
+    private static IEnumerable<ModNote> Solids(PluginSet plugins, ChunkRecord chunk)
+    {
+        var beneath = plugins.Below?.TryGet<ChunkRecord>(chunk.Id);
+        foreach (var o in chunk.Objects.OfType<SceneObject>().Where(o => o.Blocks || o.Shape is not null))
+        {
+            var id = chunk.ObjectId(o);
+            if (beneath?.Object(id) is SceneObject was && (was.Blocks, was.Shape) == (o.Blocks, o.Shape) && was.Models.SequenceEqual(o.Models))
+                continue;
+            var path = $"objects[{ChunkRecord.KeyOf(id)}]";
+            var shown = o.Models.FirstOrDefault() is { Empty: false } first ? first.Model : (RecordId?)null;
+            if (!o.Blocks)
+                yield return new ModNote(chunk.Id, $"{path}.shape", "Shape isn't used, because Blocks the way is off. Turn that on, or clear Shape.");
+            else if (o.Shape is null && shown is null)
+                yield return new ModNote(chunk.Id, $"{path}.blocks", "It blocks the way, but it shows no model, so nothing is solid. Give it a model or a Shape.");
+            else
+            {
+                var actor = o.Shape is null && shown is { Type: RecordTypes.Actor } its ? plugins.TryGet<ActorRecord>(its) : null;
+                var scene = o.Shape ?? actor?.Scene ?? shown!.Value;
+                // One that isn't there is a problem, and told as that.
+                if (SolidShape.FileOf(plugins, scene) is not { } file)
+                    continue;
+                var count = SolidShape.Of(file, made: o.Shape is not null).Count;
+                if (count == 0)
+                    yield return new ModNote(chunk.Id, o.Shape is null ? $"{path}.blocks" : $"{path}.shape", o.Shape is null
+                        ? "It blocks the way, but its model has no opaque faces, so nothing is solid. Give it a Shape, whose faces all block, or turn Blocks the way off."
+                        : "Its Shape has no faces, so nothing is solid. Use another model for it.");
+                else if (count > ManyTriangles)
+                    yield return new ModNote(chunk.Id, $"{path}.shape", FormattableString.Invariant($"Its solid shape has {count:N0} triangles, which can slow the game down. Make a simpler model, such as a few boxes, and set it as the Shape."));
+                if (actor is { States.Count: > 0 })
+                    yield return new ModNote(chunk.Id, $"{path}.blocks", "Its model is animated, but what's solid doesn't move with it: it stays as the model stands before it's animated. If that's in the wrong place, give it a Shape.");
+            }
+        }
     }
 
     /// <summary>Marks that the mod gives to a second reference point of a chunk: a cut-scene finds the first that has one. What the plugins beneath it repeat by themselves is theirs.</summary>

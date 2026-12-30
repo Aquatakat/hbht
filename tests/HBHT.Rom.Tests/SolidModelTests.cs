@@ -33,6 +33,7 @@ public sealed class SolidModelTests : IDisposable
             { "patch": "aidyn:chunk/0/I08", "objects": [
               {{Hut("standing", X + 8, Z, "\"blocks\": true")}},
               {{Hut("shaped", X - 8, Z, "\"blocks\": true, \"shape\": \"huts:scene/box\"")}},
+              { "type": "scene", "index": "huts:unseen", "position": [{{X - 8}}, {{Y}}, {{Z - 9}}], "radius": 60, "models": [], "rotation": [0, 0, 0], "scale": [1, 1, 1], "tint": [0, 0, 0, 0], "flags": "Solid", "blocks": true, "shape": "huts:scene/box" },
               {{Hut("drawn", X, Z - 9, "\"visible\": null")}},
               {{Hut("built", X, Z, "\"blocks\": true, \"visible\": { \"flag\": \"huts:flag/built\" }")}} ] }
             """));
@@ -84,6 +85,10 @@ public sealed class SolidModelTests : IDisposable
         var (trek, _) = Start(X, Z);
         Assert.True(Blocks(trek, X + 8, Z));
         Assert.True(Blocks(trek, X - 8, Z));
+        // A shape with no model isn't seen, and blocks.
+        Assert.True(Blocks(trek, X - 8, Z - 9));
+        var (_, map) = trek.Chunks.All.First(c => c.Chunk.Name == "I08");
+        Assert.True(map.Nearest(map.Objects.OfType<SceneObject>().Single(o => o is { Blocks: true, Models.Count: 0 })).Empty);
         Assert.False(Blocks(trek, X, Z - 9));
         Assert.False(Blocks(trek, X, Z));
     }

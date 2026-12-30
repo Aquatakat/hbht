@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json.Nodes;
 using HBHT.Core;
 using HBHT.Core.Items;
+using HBHT.Core.Chunks;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Physics;
 using HBHT.Core.Rng;
@@ -304,7 +305,11 @@ public partial class MapSetView : VBoxContainer
         {
             // An edit to something else: what's loaded is still so, but for what the game's flags let be seen.
             _catalog = catalog;
-            Ground.Follow(catalog.Plugins);
+            // A model's file may have changed.
+            if (FollowGround() is { Count: > 0 } changed)
+                StandAgain(changed);
+            if (ShowSolids())
+                Recolour();
             if (_gate.ButtonPressed)
                 ApplyFilters();
             FollowPeople();
@@ -349,6 +354,7 @@ public partial class MapSetView : VBoxContainer
             _collisionLayer.Add(chunk, collision[chunk], origin, Colouring, _pak.ButtonPressed);
             AddGridCell(chunk, origin);
         }
+        ShowSolids();
         // A picked object is framed once it's selected, if it's out of view.
         if (keepsView)
         {
@@ -399,7 +405,7 @@ public partial class MapSetView : VBoxContainer
     {
         var before = _catalog!.Plugins;
         (_catalog, _game) = (catalog, game);
-        Ground.Follow(catalog.Plugins);
+        var ground = FollowGround();
         var loaded = new List<ChunkRecord>();
         foreach (var was in _chunkOfId.Values.ToList())
         {
@@ -436,8 +442,26 @@ public partial class MapSetView : VBoxContainer
             }
         }
         FollowPeople();
+        StandAgain(ground);
+        ShowSolids();
         KeepHold();
         return focus with { Chunks = [.. focus.Chunks.UnionBy(loaded.Where(c => c.MapSet == focus.Set.Id), c => c.Id)] };
+    }
+
+    private IReadOnlyList<ChunkKey> FollowGround() => Ground.Follow(_catalog!.Plugins);
+
+    /// <summary>Has the loaded chunks' scene objects that block the way among the collision as they are now. Returns whether any changed.</summary>
+    private bool ShowSolids()
+    {
+        var changed = false;
+        foreach (var chunk in _chunkOfId.Values)
+        {
+            if (!_collisionLayer.Contains(chunk))
+                continue;
+            changed |= _collisionLayer.Place(chunk, [.. SolidObjects.AsPlaced(_catalog!.Plugins, chunk)], _set!.Origin(chunk.Row, chunk.Column).ToGodot());
+        }
+        _collisionLayer.ShowSolids(Shown);
+        return changed;
     }
 
     /// <summary>Builds a chunk's scenery and lists its objects.</summary>
@@ -487,7 +511,7 @@ public partial class MapSetView : VBoxContainer
             List(now, o);
             if (o is not SceneObject scene)
                 continue;
-            scenery.Add(plugins, models, scene, scene.Models.Count > 0 ? scene.Models[0] : new SceneModel(default, 0));
+            scenery.Add(plugins, models, scene, scene.Nearest(opened: false, destroyed: false));
             _placed[id] = scenery.Objects[^1];
             scenery.Objects[^1].Levels.FirstOrDefault(l => l is not null)?.Show(0xFF);
             _facedChunks = -1;
@@ -642,6 +666,7 @@ public partial class MapSetView : VBoxContainer
             foreach (var placed in chunk.Objects)
                 placed.Node.Visible = Shown(placed.Object);
         }
+        _collisionLayer.ShowSolids(Shown);
     }
 
     private void Recolour()
@@ -809,7 +834,8 @@ public partial class MapSetView : VBoxContainer
         var local = hit.Point - _set!.Origin(hit.Chunk.Row, hit.Chunk.Column).ToGodot();
         var flags = t.Flags & (CollisionFlags.Passable | CollisionFlags.SeeThrough);
         SetStatus(hover:
-            $"{hit.Chunk.Name} · {SurfaceNames.Of(t.Surface)} · {CollisionLayer.RoleName((int)t.Role)}" +
+            (hit.Solid is { } solid ? $"{hit.Chunk.Name} · {MapEdits.NameOf(_catalog!, solid)} · {(hit.IsBack ? "the back of a face, which doesn't block" : "blocks the way")}"
+                : $"{hit.Chunk.Name} · {SurfaceNames.Of(t.Surface)} · {CollisionLayer.RoleName((int)t.Role)}") +
             (flags != 0 ? $" · {flags}" : "") +
             $" · ({hit.Point.X:F1}, {hit.Point.Y:F1}, {hit.Point.Z:F1}), in the chunk ({local.X:F1}, {local.Y:F1}, {local.Z:F1})");
     }

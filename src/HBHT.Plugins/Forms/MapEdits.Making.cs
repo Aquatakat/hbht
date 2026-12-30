@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Records;
 
@@ -129,11 +130,16 @@ public static partial class MapEdits
         }, mod => mod.Set(IdOf(flag), flag));
     }
 
-    /// <summary>A model standing there, drawn as the base game draws the same one, if it does.</summary>
+    /// <summary>
+    /// A model standing there, drawn as the base game draws the same one, if it does. A scene of a mod's own blocks the way (<see cref="SceneObject.Blocks"/>) if any face of it can. The base game's models
+    /// have their collision in the chunks they stand in, and an actor's may move.
+    /// </summary>
     public static RecordId Scenery(ModSession session, MapSpot spot, RecordId model)
     {
         var usual = Usual(session.Plugins, "scene", o => (o["models"] as JsonArray)?[0]?["model"]?.ToString() == model.ToString() && o["link"] is null, "models", "radius", "flags", "tint")
             ?? new JsonObject { ["radius"] = 50, ["models"] = new JsonArray(new JsonObject { ["model"] = model.ToString(), ["drawDistance"] = 50 }), ["flags"] = "Solid" };
+        if (model is { Type: RecordTypes.Scene, Namespace: not RecordId.BaseNamespace } && SolidShape.Of(SolidShape.FileOf(session.Plugins, model), made: false).Count > 0)
+            usual["blocks"] = true;
         return Make(session, $"Place {RecordNames.Of(session.Catalog, model)}", spot.Chunk, make =>
             make.Add("scene", RecordNames.Given(session.Catalog, model) is { } name ? ModSession.IdFor(name) : "scene", spot.At, [.. usual.Select(f => (f.Key, f.Value?.DeepClone()))]));
     }

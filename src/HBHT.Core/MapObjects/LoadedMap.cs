@@ -152,7 +152,7 @@ public sealed class LoadedMap
     {
         ContainerLook.Opened => o.Nearest(opened: true, destroyed: false),
         ContainerLook.Destroyed => o.Nearest(opened: false, destroyed: true),
-        _ => o.Models[0],
+        _ => o.Nearest(opened: false, destroyed: false),
     };
 
     /// <summary>

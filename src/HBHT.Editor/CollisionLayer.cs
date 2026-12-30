@@ -1,4 +1,6 @@
+using HBHT.Core.Chunks;
 using HBHT.Core.Physics;
+using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 using Godot;
@@ -7,7 +9,7 @@ namespace HBHT.Editor;
 
 /// <summary>
 /// A map set's collision, a mesh per chunk, coloured by surface or by role and drawn see-through
-/// over the scenery, and which triangle is under the cursor.
+/// over the scenery, and which triangle is under the cursor. The scene objects that block the way have a mesh and a colour of their own.
 /// </summary>
 public sealed class CollisionLayer
 {
@@ -44,6 +46,36 @@ public sealed class CollisionLayer
             """,
     };
 
+    /// <summary>The colour of the scene objects that block the way, which is none of the surfaces' or roles'.</summary>
+    private static readonly Color SolidColour = Color.FromHtml("#b45cff");
+
+    // A face blocks from its front alone, so its back is drawn nearly black.
+    private static readonly Shader SolidShader = new()
+    {
+        Code = """
+            shader_type spatial;
+            render_mode unshaded, cull_disabled, blend_mix, depth_draw_always, skip_vertex_transform;
+            varying vec3 world_normal;
+            varying vec3 seen_normal;
+            void vertex() {
+                world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+                seen_normal = (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+                VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * 0.998;
+            }
+            void fragment() {
+                float light = 0.6 + 0.4 * abs(dot(world_normal, normalize(vec3(0.4, 1.0, 0.3))));
+                ALBEDO = COLOR.rgb * (dot(seen_normal, VERTEX) < 0.0 ? light : 0.12);
+                ALPHA = 0.75;
+            }
+            """,
+    };
+
+    private readonly ShaderMaterial _solidMaterial = new() { Shader = SolidShader };
+    private readonly Dictionary<RecordId, Solid> _solids = [];
+
+    /// <summary>A scene object that blocks the way, its triangles as a chunk's are, and its chunk's origin.</summary>
+    private sealed record Solid(SolidObject Of, Chunk Shape, Vector3 Origin);
+
     private readonly ShaderMaterial _material = new() { Shader = Shader };
     private readonly Dictionary<(int Row, int Column), Chunk> _chunks = [];
 
@@ -58,17 +90,22 @@ public sealed class CollisionLayer
     }
 
     /// <summary>A triangle a ray meets.</summary>
-    public readonly record struct Hit(ChunkRecord Chunk, CollisionTriangle Triangle, Vector3 Point, float Distance);
+    /// <param name="Solid">The scene object whose it is, or null for the chunk's own.</param>
+    /// <param name="IsBack">Whether it's met from behind, where it doesn't block.</param>
+    public readonly record struct Hit(ChunkRecord Chunk, CollisionTriangle Triangle, Vector3 Point, float Distance, RecordId? Solid, bool IsBack);
 
     public Node3D Node { get; } = new() { Name = "Collision" };
 
-    public int Triangles => _chunks.Values.Sum(c => c.Triangles.Length);
+    public int Triangles => _chunks.Values.Sum(c => c.Triangles.Length) + _solids.Values.Sum(s => s.Shape.Triangles.Length);
 
     public void Clear()
     {
         foreach (var chunk in _chunks.Values)
             chunk.Mesh?.QueueFree();
         _chunks.Clear();
+        foreach (var solid in _solids.Values)
+            solid.Shape.Mesh?.QueueFree();
+        _solids.Clear();
     }
 
     /// <summary>Takes a chunk's collision out.</summary>
@@ -76,6 +113,56 @@ public sealed class CollisionLayer
     {
         if (_chunks.Remove((chunk.Row, chunk.Column), out var loaded))
             loaded.Mesh?.QueueFree();
+        Place(chunk, [], default);
+    }
+
+    /// <summary>Has a chunk's scene objects that block the way as an edit left them. Those that are as they were stay.</summary>
+    /// <returns>Whether any came, went or changed.</returns>
+    public bool Place(ChunkRecord chunk, IReadOnlyList<SolidObject> solids, Vector3 origin)
+    {
+        var changed = false;
+        foreach (var (id, was) in _solids.Where(s => s.Value.Shape.Entry.Id == chunk.Id).ToList())
+        {
+            if (solids.FirstOrDefault(s => s.Id == id) is { } now && now.IsLike(was.Of) && was.Origin == origin)
+            {
+                was.Shape.Entry = chunk;
+                continue;
+            }
+            was.Shape.Mesh?.QueueFree();
+            _solids.Remove(id);
+            changed = true;
+        }
+        foreach (var solid in solids.Where(s => !_solids.ContainsKey(s.Id)))
+        {
+            var shape = Make(chunk, [.. solid.Triangles()], origin, _solidMaterial);
+            Draw(shape, _ => SolidColour);
+            _solids[solid.Id] = new Solid(solid, shape, origin);
+            changed = true;
+        }
+        return changed;
+    }
+
+    /// <summary>Shows the collision of the scene objects that are shown, and hides the rest's.</summary>
+    public void ShowSolids(Func<SceneObject, bool> isShown)
+    {
+        foreach (var solid in _solids.Values)
+        {
+            if (solid.Shape.Mesh is { } mesh)
+                mesh.Visible = isShown(solid.Of.Object);
+        }
+    }
+
+    /// <summary>Draws a scene object's collision where the object is being moved to.</summary>
+    /// <param name="at">Where the object is in its chunk.</param>
+    public void Carry(RecordId id, Transform3D at)
+    {
+        if (_solids.GetValueOrDefault(id) is not { Shape.Mesh: { } mesh } solid)
+            return;
+        var o = solid.Of.Object;
+        var q = o.Orientation();
+        var was = new Transform3D(new Basis(new Quaternion(q.X, q.Y, q.Z, q.W)) * Basis.FromScale(o.Scale.ToGodot()), o.Position.ToGodot());
+        if (was.Basis.Determinant() != 0)
+            mesh.Transform = new Transform3D(Basis.Identity, solid.Origin) * at * was.AffineInverse() * new Transform3D(Basis.Identity, -solid.Origin);
     }
 
     /// <summary>The collision in a chunk's cell, its own as it was, is the chunk's as an edit left it.</summary>
@@ -112,7 +199,10 @@ public sealed class CollisionLayer
     }
 
     /// <summary>Adds a chunk's collision, read from its map's asset, at its origin.</summary>
-    public void Add(ChunkRecord entry, IReadOnlyList<CollisionTriangle> triangles, Vector3 origin, Colouring colouring, bool pak)
+    public void Add(ChunkRecord entry, IReadOnlyList<CollisionTriangle> triangles, Vector3 origin, Colouring colouring, bool pak) =>
+        Colour(_chunks[(entry.Row, entry.Column)] = Make(entry, triangles, origin, _material), colouring, pak);
+
+    private Chunk Make(ChunkRecord entry, IReadOnlyList<CollisionTriangle> triangles, Vector3 origin, Material material)
     {
         var corners = new Vector3[triangles.Count * 3];
         for (var i = 0; i < triangles.Count; i++)
@@ -127,11 +217,10 @@ public sealed class CollisionLayer
         MeshInstance3D? mesh = null;
         if (corners.Length > 0)
         {
-            mesh = new MeshInstance3D { Name = entry.Name, MaterialOverride = _material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            mesh = new MeshInstance3D { Name = entry.Name, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             Node.AddChild(mesh);
         }
-        var chunk = _chunks[(entry.Row, entry.Column)] = new Chunk(entry, [.. triangles], corners, bounds, mesh);
-        Colour(chunk, colouring, pak);
+        return new Chunk(entry, [.. triangles], corners, bounds, mesh);
     }
 
     /// <summary>Colours every chunk's triangles, dimming the Expansion Pak's when it's out, as the game makes them passable.</summary>
@@ -148,7 +237,8 @@ public sealed class CollisionLayer
         if (colouring == Colouring.Off)
             return [];
         var used = _chunks.Values.SelectMany(c => c.Triangles).Select(t => colouring == Colouring.Role ? (int)t.Role : t.Surface).Distinct().Order();
-        return used.Select(v => colouring == Colouring.Role ? (RoleName(v), RoleColours[v]) : (SurfaceNames.Of(v), SurfaceColour(v)));
+        var own = used.Select(v => colouring == Colouring.Role ? (RoleName(v), RoleColours[v]) : (SurfaceNames.Of(v), SurfaceColour(v)));
+        return _solids.Count > 0 ? own.Append(("Solid models", SolidColour)) : own;
     }
 
     public static string RoleName(int role) => role >= 0 && role < RoleNames.Length ? RoleNames[role] : $"Role {role}";
@@ -158,18 +248,18 @@ public sealed class CollisionLayer
     public Hit? Cast(Vector3 from, Vector3 direction, bool isSeen = false)
     {
         Hit? best = null;
-        foreach (var chunk in _chunks.Values)
+        foreach (var (chunk, solid) in _chunks.Values.Select(c => (c, (RecordId?)null)).Concat(_solids.Where(s => s.Value.Shape.Mesh is { Visible: true }).Select(s => (s.Value.Shape, (RecordId?)s.Key))))
         {
             if (chunk.Triangles.Length == 0 || !Meets(chunk.Bounds.Grow(0.01f), from, direction))
                 continue;
             for (var i = 0; i < chunk.Triangles.Length; i++)
             {
-                if (isSeen && (chunk.Triangles[i].Flags.HasFlag(CollisionFlags.SeeThrough)
-                    || (chunk.Corners[3 * i + 1] - chunk.Corners[3 * i]).Cross(chunk.Corners[3 * i + 2] - chunk.Corners[3 * i]).Dot(direction) > 0))
+                var isBack = (chunk.Corners[3 * i + 1] - chunk.Corners[3 * i]).Cross(chunk.Corners[3 * i + 2] - chunk.Corners[3 * i]).Dot(direction) > 0;
+                if (isSeen && (isBack || chunk.Triangles[i].Flags.HasFlag(CollisionFlags.SeeThrough)))
                     continue;
                 var distance = RayTriangle(from, direction, chunk.Corners[3 * i], chunk.Corners[3 * i + 1], chunk.Corners[3 * i + 2]);
                 if (distance is { } d && (best is null || d < best.Value.Distance))
-                    best = new Hit(chunk.Entry, chunk.Triangles[i], from + direction * d, d);
+                    best = new Hit(chunk.Entry, chunk.Triangles[i], from + direction * d, d, solid, isBack);
             }
         }
         return best;
@@ -178,7 +268,13 @@ public sealed class CollisionLayer
     private static Color SurfaceColour(int surface) =>
         surface >= 0 && surface < SurfaceColours.Length ? SurfaceColours[surface] : Color.FromHsv(surface * 0.13f % 1, 0.7f, 0.85f);
 
-    private void Colour(Chunk chunk, Colouring colouring, bool pak)
+    private static void Colour(Chunk chunk, Colouring colouring, bool pak) => Draw(chunk, t =>
+    {
+        var colour = colouring == Colouring.Role ? RoleColours[Math.Clamp((int)t.Role, 0, RoleColours.Length - 1)] : SurfaceColour(t.Surface);
+        return t.Role == CollisionRole.ExpansionPak && !pak ? colour.Darkened(0.8f) : colour;
+    });
+
+    private static void Draw(Chunk chunk, Func<CollisionTriangle, Color> colourOf)
     {
         if (chunk.Mesh is null)
             return;
@@ -186,10 +282,7 @@ public sealed class CollisionLayer
         var normals = new Vector3[chunk.Corners.Length];
         for (var i = 0; i < chunk.Triangles.Length; i++)
         {
-            var t = chunk.Triangles[i];
-            var colour = colouring == Colouring.Role ? RoleColours[Math.Clamp((int)t.Role, 0, RoleColours.Length - 1)] : SurfaceColour(t.Surface);
-            if (t.Role == CollisionRole.ExpansionPak && !pak)
-                colour = colour.Darkened(0.8f);
+            var colour = colourOf(chunk.Triangles[i]);
             var (a, b, c) = (chunk.Corners[3 * i], chunk.Corners[3 * i + 1], chunk.Corners[3 * i + 2]);
             var normal = (b - a).Cross(c - a).Normalized();
             for (var k = 0; k < 3; k++)

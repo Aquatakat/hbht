@@ -625,7 +625,7 @@ In Blender: File, Export, glTF 2.0, as **glTF Binary (.glb)**, with Data, Compre
 
 **Put it on the map** by dragging it from the list onto the ground, or `mod place mymod:scene/hut K08 72,40`.
 
-**To make it solid**, tick **Blocks the way** on the object, or set `"blocks": true`. The player, townsfolk and enemies then can't walk through it, and they can stand on its floors and roof.
+**It's solid** if it has opaque faces: the player, townsfolk and enemies can't walk through it, and they can stand on its floors and roof. That's **Blocks the way** on the object, or `"blocks": true`, which is turned on as you place a model of your own. Untick it to let people walk through. To see what's solid, set **Collision** over the map to *by surface*: solid models are purple, and nearly black where you see the back of a face, which doesn't block.
 
 - **Each face is solid from its front only.** If people can walk through a wall from one side, its faces point the wrong way: in Blender, select the mesh in Edit Mode and use Mesh, Normals, *Recalculate Outside*. A building that people go into needs walls with an inner and an outer side.
 - **Leaves, glass and other see-through faces don't block.** Only faces with an opaque material do.

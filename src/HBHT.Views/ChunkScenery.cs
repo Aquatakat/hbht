@@ -71,7 +71,7 @@ public sealed class ChunkScenery
         foreach (var o in chunk.Objects.OfType<SceneObject>())
         {
             if (placed(o))
-                scenery._placed.AddChild(scenery.Place(plugins, models, o, model?.Invoke(o) ?? o.Models[0], particles).Node);
+                scenery._placed.AddChild(scenery.Place(plugins, models, o, model?.Invoke(o) ?? o.Nearest(opened: false, destroyed: false), particles).Node);
         }
         scenery.Billboards = global::HBHT.Views.Billboards.Facings(scenery.Root);
         return scenery;

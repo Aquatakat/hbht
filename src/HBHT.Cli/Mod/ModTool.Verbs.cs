@@ -154,7 +154,7 @@ internal sealed partial class ModTool
             """
             An entity is an npc with a home node, who has what they say already unless --says gives it, or with --fights an encounter with a flag for having been beaten. An item or a loot table is in a chest
             with its look and the flag that it's been opened, or --in another kind of container. A flag is a tripwire that sets it, a script a spot that starts it, a sequence a sound; light, savePoint,
-            referencePoint and wanderNode are words. With no height it's on the ground.
+            referencePoint and wanderNode are words. With no height it's on the ground, or on top of a solid model that's there. A scene of a mod's own is solid (its blocks is true) if it has opaque faces.
             A wanderNode --after another, or after someone, is where they go next, and then on to where they went before: a round is made a node at a time.
               mod place sample:entity/maren I08 17,77
               mod place sample:item/marens_bow K08 76,48
@@ -211,12 +211,14 @@ internal sealed partial class ModTool
               mod play aidyn:mapobject/0/I08/sample:maren --set sample:flag/returned
               mod play I08 17,77 --picture camp.png
             """, (t, a) => t.Play(a)),
-        new("picture", "<id or place> <file.png> [--tab preview] [--field effects[0]] [--line 12] [--outside] [--holding hbht:grip/bow] [--size 1600x900] [--window]", "a picture of a record as the editor shows it, of a place on the map, or of a cut-scene at a line",
+        new("picture", "<id or place> <file.png> [--tab preview] [--field effects[0]] [--line 12] [--outside] [--holding hbht:grip/bow] [--collision] [--size 1600x900] [--window]", "a picture of a record as the editor shows it, of a place on the map, or of a cut-scene at a line",
             """
             The editor draws it, out of sight, in some seconds. --tab is preview, fields, json, used-by or atlas, and --field goes to a field there, folded out. --size is the editor's window's, of which the page is the most part, and --window
             has all of it in.
               mod picture sample:item/marens_bow bow.png
               mod picture "I08 17,77" camp.png
+            --collision draws over a map what's solid: the chunk's own by its surface, and solid models in purple, nearly black where a face is seen from behind, as it doesn't block from there.
+              mod picture "I08 17,77" solid.png --collision
             With --line, a cut-scene is played to that line on its stage, and the picture is what the player sees there, through its camera; with --outside, the stage from outside, with the marks the script uses and what for, what the camera
             sees and where everyone goes. It says too where the camera and everyone are, in the chunk's own coordinates as show has a map object's, and what's wrong there. A line is by its node's index, as show has it.
               mod picture aidyn:script/0x039B gwernia.png --line 17

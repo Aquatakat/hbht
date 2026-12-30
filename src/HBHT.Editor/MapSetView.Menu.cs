@@ -153,9 +153,10 @@ public partial class MapSetView
         {
             var copy = MapEdits.Copy(Session!, Picks);
             var (stood, aside) = (copy.Objects[0].At, (_camera.GlobalBasis.X with { Y = 0 }).Normalized().ToNumerics() * 2);
-            var floor = Ground.FloorUnder(stood) ?? stood.Y;
+            var itself = MapEdits.With(_catalog!.Plugins, Picks).ToHashSet();
+            var floor = Ground.FloorUnder(stood, itself) ?? stood.Y;
             var to = new System.Numerics.Vector3(stood.X + aside.X, 0, stood.Z + aside.Z);
-            to.Y = Ground.Follow(stood with { Y = floor }, to.X, to.Z).Height + (selected.Object is PartyObject ? 0 : stood.Y - floor);
+            to.Y = Ground.Follow(stood with { Y = floor }, to.X, to.Z, itself).Height + (selected.Object is PartyObject ? 0 : stood.Y - floor);
             PickCopies(copy, MapEdits.Paste(Session!, copy, _set!, to, "Make another"));
         });
     }

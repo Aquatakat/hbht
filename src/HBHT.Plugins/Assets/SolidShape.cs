@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Numerics;
 using HBHT.Plugins.Records;
 
@@ -21,6 +22,34 @@ public static class SolidShape
     /// through. Every face of a shape made to be walked into (<paramref name="made"/>) counts, however it's drawn.
     /// </summary>
     public static CollisionTriangle[] For(PluginSet plugins, RecordId scene, bool made) => Of(SceneMesh.For(plugins, scene), made);
+
+    // The last read of each file, as the editor asks again at every edit.
+    private static readonly ConcurrentDictionary<(string Path, bool Made), (ModelFile File, CollisionTriangle[] Shape)> Kept = new();
+
+    /// <summary>A scene's file as it is now, or null where no plugin has one or it's gone.</summary>
+    public static ModelFile? FileOf(PluginSet plugins, RecordId scene) =>
+        plugins.FindAsset(scene, "glb") is { } path && new FileInfo(path) is { Exists: true } file ? new ModelFile(path, file.Length, file.LastWriteTimeUtc) : null;
+
+    /// <summary>A model's shape as <see cref="For"/> has it, for the editor: read again only once its file has changed, and with nothing in it where the file can't be read.</summary>
+    public static IReadOnlyList<CollisionTriangle> Of(ModelFile? file, bool made)
+    {
+        if (file is not { } its)
+            return [];
+        if (Kept.TryGetValue((its.Path, made), out var kept) && kept.File == its)
+            return kept.Shape;
+        CollisionTriangle[] shape;
+        try
+        {
+            shape = Of(SceneMesh.Read(OrdinaryModel.ReadFile(its.Path)), made);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            // It's being written, or was swapped for one that can't be drawn. It's read again next time.
+            return [];
+        }
+        Kept[(its.Path, made)] = (its, shape);
+        return shape;
+    }
 
     public static CollisionTriangle[] Of(IEnumerable<SceneTriangle> triangles, bool made)
     {
@@ -79,3 +108,6 @@ public static class SolidShape
 
     private static ((int, int, int), (int, int, int)) Between((int, int, int) a, (int, int, int) b) => a.CompareTo(b) <= 0 ? (a, b) : (b, a);
 }
+
+/// <summary>A model's file as it was when it was looked at, so that a change to it can be told.</summary>
+public readonly record struct ModelFile(string Path, long Size, DateTime Written);

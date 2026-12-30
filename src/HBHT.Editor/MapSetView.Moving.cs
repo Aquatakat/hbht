@@ -213,7 +213,7 @@ public partial class MapSetView
                 Ground.Add(chunk);
         }
         var drag = new MapDrag(Ground, [.. all.Select(id => _objects[id]).Select(m => new Dragged(m.Position.ToNumerics(), m.Object is PartyObject or WanderNodeObject,
-            _standing.GetValueOrDefault(m.Id) is { IsGrounded: true } person ? person.Feet.Y : null, MapEdits.Stays(catalog, Mod, m.Id, all)))]);
+            _standing.GetValueOrDefault(m.Id) is { IsGrounded: true } person ? person.Feet.Y : null, MapEdits.Stays(catalog, Mod, m.Id, all)))], all.ToHashSet());
         return new Hold(all, drag) { By = by, Pressed = at, Last = at, Offset = at - _camera.UnprojectPosition(drag.Foot.ToGodot()) };
     }
 
@@ -450,6 +450,7 @@ public partial class MapSetView
         var q = (scene with { Rotation = MapEdits.Turned(scene.Rotation, turn) }).Orientation();
         _boxes.Remove(placed);
         placed.Node.Transform = new Transform3D(new Basis(new Quaternion(q.X, q.Y, q.Z, q.W)) * Basis.FromScale(scene.Scale.ToGodot()), at - _set!.Origin(marked.Chunk).ToGodot());
+        _collisionLayer.Carry(id, placed.Node.Transform);
         // Its billboards are turned in the world's space, and have to be moved there.
         _facedChunks = -1;
     }
@@ -591,7 +592,7 @@ public partial class MapSetView
         var big = UnitsAPixel(at) * 46;
         var (colour, width) = (locked ? Locked : _placeIsWrong ? Wrong : Loose, Math.Max(big * 0.6f, box is { } b ? Math.Min(Math.Max(b.Size.X, b.Size.Z) * 0.6f, big * 3) : 0));
         // Down to the ground it's over.
-        var floor = Ground.FloorUnder(at.ToNumerics()) ?? at.Y;
+        var floor = Ground.FloorUnder(at.ToNumerics(), NotUnder(marked)) ?? at.Y;
         var foot = at with { Y = floor + 0.04f };
         lines.Circle(foot, width, Vector3.Right, Vector3.Back, colour);
         if (Math.Abs(at.Y - floor) > 0.05f)

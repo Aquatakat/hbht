@@ -159,16 +159,17 @@ public partial class MapSetView
         }
         if (o is PartyObject)
             return ("They have no body, so nobody's there.", true, false);
-        if (Ground.FloorUnder(at) is not { } floor)
+        var itself = NotUnder(marked);
+        if (Ground.FloorUnder(at, itself) is not { } floor)
             return ("There's no ground under it.", o is ContainerObject or TeleporterObject or SavePointObject, false);
         var over = at.Y - floor;
         var matters = o is ContainerObject && Math.Abs(over) > 0.75f;
-        return Math.Abs(over) < 0.05f ? ($"On the ground{Slope(at)}.", false, false)
+        return Math.Abs(over) < 0.05f ? ($"On the ground{Slope(at, itself)}.", false, false)
             : (string.Create(CultureInfo.InvariantCulture, $"{Math.Abs(over):0.0#} {(over > 0 ? "over" : "under")} the ground."), matters, true);
     }
 
-    private string Slope(System.Numerics.Vector3 at) => Ground.FloorsAt(at).MinBy(f => MathF.Abs(f.Height - at.Y)) is { Slope: > 10 } floor
-        ? string.Create(CultureInfo.InvariantCulture, $", which slopes {floor.Slope:0}°") : "";
+    private string Slope(System.Numerics.Vector3 at, IReadOnlySet<RecordId>? but = null) => Ground.SlopeAt(at, but) is > 10 and var slope
+        ? string.Create(CultureInfo.InvariantCulture, $", which slopes {slope:0}°") : "";
 
     private (float X, float Y, float Z, float Turn) NumbersOf(Marked marked)
     {

@@ -780,6 +780,38 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         Assert.Contains("No problems", Does("remove", "artful:item/hat", "-m", "artful"), StringComparison.Ordinal);
     }
 
+    /// <summary>A model of the mod's own is placed solid, moved along the ground and not onto itself, and is ground for what's placed on it.</summary>
+    [Fact]
+    public void AModelOfTheModsOwnIsPlacedSolid()
+    {
+        New("solid");
+        var file = Path.Combine(plugins.Folder, "solid", "hut.glb");
+        System.IO.File.WriteAllBytes(file, TestArt.Hut());
+        Does("bring", file, "solid:scene/hut", "-m", "solid");
+        float Height(string id)
+        {
+            var objects = JsonNode.Parse(File("solid", "records/chunks/0/I08.json"))!["objects"]!.AsArray();
+            return objects.Single(o => o!["index"]!.ToString() == id)!["position"]![1]!.GetValue<float>();
+        }
+
+        var said = Does("place", "solid:scene/hut", "I08", "17,77", "-m", "solid");
+        Assert.Contains("It's solid.", said, StringComparison.Ordinal);
+        var hut = ObjectId().Match(said).Value;
+        var key = hut.Split('/')[^1];
+        var ground = Height(key);
+        Does("put", hut, "I08", "17.5,77", "-m", "solid");
+        Assert.Equal(ground, Height(key), 0.5);
+        var point = ObjectId().Match(Does("place", "savePoint", "I08", "17.5,77", "-m", "solid")).Value.Split('/')[^1];
+        Assert.Equal(Height(key) + 4, Height(point), 0.1);
+        Assert.DoesNotContain("It's solid", Does("place", "aidyn:scene/0x0B5C", "I08", "22,80", "-m", "solid"), StringComparison.Ordinal);
+        Assert.Contains("No problems", Does("check", "-m", "solid"), StringComparison.Ordinal);
+        // The other tests ask about the ground with everything here installed.
+        Directory.Delete(Path.Combine(plugins.Folder, "solid"), recursive: true);
+    }
+
+    [GeneratedRegex(@"aidyn:mapobject/0/I08/solid:\w+")]
+    private static partial Regex ObjectId();
+
     /// <summary>A composed shot goes out with everything in it and never into the mod, and its camera's move comes back by itself, for the shot it was written out of or the one that's said.</summary>
     [Fact]
     public void AShotsCameraIsMovedInBlender()

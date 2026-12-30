@@ -435,6 +435,12 @@ internal sealed partial class ModTool
             var (chunk, local) = ground.ChunkAt(at) ?? throw new ModEditException($"{spot.Set.Label} has no chunk there.");
             options.AddRange(["--record", chunk.Id.ToString(), "--tab", "preview", "--at", string.Create(CultureInfo.InvariantCulture, $"{local.X},{local.Y},{local.Z}")]);
         }
+        if (args.Has("collision"))
+        {
+            if (options.Contains("--line") || !options.Contains("--at") && id.Type is not (RecordTypes.MapSet or RecordTypes.Chunk or RecordTypes.MapObject))
+                throw new ModEditException("--collision is for a picture of a map: a place, a chunk or a map object.");
+            options.AddRange(["--collision", "surface"]);
+        }
         options.AddRange(["--window", args.Get("size") ?? (args.Has("line") && !args.Has("window") ? "1200x900" : "1600x900")]);
         Draw(program, options, file);
         _out.WriteLine($"Drew {file}.");

@@ -559,6 +559,9 @@ public sealed record SceneModel([property: RefersTo(RecordTypes.Scene, RecordTyp
     /// out. The nearest detail draws nothing where the original draws only it (<c>ObjectDistance.NearestDetail</c>).
     /// </summary>
     public bool Empty { get; init; }
+
+    /// <summary>What an object with no models shows.</summary>
+    internal static readonly SceneModel None = new(default, 0) { Empty = true };
 }
 
 /// <summary>
@@ -616,10 +619,10 @@ public sealed record SceneObject(
 
     /// <summary>
     /// What its nearest level shows: its first model, or once the container linked to it is opened or destroyed,
-    /// <see cref="Opened"/> or <see cref="Destroyed"/> where it has one.
+    /// <see cref="Opened"/> or <see cref="Destroyed"/> where it has one. One with no models shows nothing, as a <see cref="Shape"/> alone does.
     /// </summary>
     public SceneModel Nearest(bool opened, bool destroyed) =>
-        (opened ? Opened : destroyed ? Destroyed : null) ?? Models[0];
+        (opened ? Opened : destroyed ? Destroyed : null) ?? (Models.Count > 0 ? Models[0] : SceneModel.None);
 
     /// <summary><see cref="Rotation"/> as a quaternion.</summary>
     public Quaternion Orientation() => Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(

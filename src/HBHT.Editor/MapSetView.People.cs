@@ -2,6 +2,7 @@ using System.Diagnostics;
 using HBHT.Core.Actors;
 using HBHT.Core.Movement;
 using HBHT.Plugins;
+using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
 using Godot;
 
@@ -43,6 +44,9 @@ public partial class MapSetView
     /// <summary>The ground of the map set shown.</summary>
     private MapGround Ground => _ground is { } ground && ground.Set.Id == _set!.Id ? ground : _ground = new MapGround(_catalog!.Plugins, _set!);
 
+    /// <summary>What's no ground for a thing: what's being moved, or the thing itself with what goes with it.</summary>
+    private HashSet<RecordId> NotUnder(Marked marked) => _live.Count > 0 ? [.. _live.Keys] : [.. MapEdits.With(_catalog!.Plugins, marked.Id)];
+
     /// <summary>Has whoever an object is stand there, with the model they had if they're the same.</summary>
     private void Stand(Marked marked, PartyObject party)
     {
@@ -65,6 +69,18 @@ public partial class MapSetView
             (person.Turn, _facedChunks) = (turn, -1);
         if (person.Node is { } node)
             (node.Position, node.Rotation) = (person.Feet, new Vector3(0, turn, 0));
+    }
+
+    /// <summary>Sets those down again who are in or beside chunks where a scene object that blocks the way changed, as they may have stood on it.</summary>
+    private void StandAgain(IReadOnlyList<ChunkKey> changed)
+    {
+        foreach (var (id, person) in changed.Count > 0 ? _standing : [])
+        {
+            if (_objects.GetValueOrDefault(id) is { } marked && changed.Any(c => Math.Abs(c.Row - marked.Chunk.Row) <= 1 && Math.Abs(c.Column - marked.Chunk.Column) <= 1))
+                SetDown(person, marked.Position, HeadingOf(marked));
+        }
+        if (changed.Count > 0)
+            RebuildMarkers();
     }
 
     private void TakeAway(RecordId id)
