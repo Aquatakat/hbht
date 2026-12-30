@@ -1,6 +1,6 @@
 # 0014. The menus keep the original's layouts; new layouts are for mods
 
-Status: Accepted · Oct 4, 2026
+Status: Accepted · Oct 4, 2026 · Revised Dec 30, 2026
 
 ## Context
 
@@ -10,9 +10,12 @@ The UI screen can be taller than the original's 240 lines and any shape. The ori
 
 - **The menus are drawn as the original lays them out**, in its 320 × 240 frame at the screen's centre, at every screen size. A taller screen draws them smaller, as it does all the UI.
 - **The tabs show side by side** on a screen wider than the frame, 320 apart as the scroll's images join, the one in use at the centre and those beside it faded into their parchment.
-- **A different layout needs new art**, which is outside a reimplementation's scope. It's a modding feature for after 1.0: a mod replacing a menu entirely, built in the editor. How that works is decided then.
+- **A different layout is a mod's**, as it needs new art, which is outside a reimplementation's scope.
+- **There's one menu system, and the game's own menus are in it.** Menus and HUDs are records in the base plugin, in a format of our own, which a mod patches by the element or replaces whole ([roadmap](../roadmap.md#moddable-menus)). The game's move to it a screen at a time, each keeping the original's layout. The user chose this over a format for mods' menus alone, which would leave two systems to keep.
+- **Godot's scenes aren't the format.** One can run code as it loads with no script file in it, and two mods can't patch one by the field.
 
 ## Consequences
 
 - Where the port has to change how the original's art looks, as when the World tab beside the one in use fades its painted calendar, it does it with the art's own pieces, at the art's own size.
-- Menus for other screen shapes wait for menu replacement in the editor.
+- Menus for other screen shapes wait for that format.
+- What the base game's menus need, the format has, so a mod's can do all that they do ([0008](0008-content-logic-layers.md#no-private-back-door)).

@@ -16,7 +16,7 @@ The larger tasks, in order. Sizes, where one was given, are relative: S, M, L.
 
 | Task | Size |
 | --- | --- |
-| **The rest of a mod's own assets:** [fonts and fills](#a-mods-own-assets). Independent of the rest, so it can go at any time | M |
+| **Moddable menus,** [below](#moddable-menus): every menu and HUD as records a mod can patch or replace, the game's own among them. Its G1 is the last large piece of [a mod's own assets](#a-mods-own-assets), fonts and fills | L |
 | **The rest of the editor:** the HUD and the World tab, which the runtime draws and the editor doesn't yet, and using doors, tripwires and teleporters from their map object pages. Then the [smaller items](#the-editor) | |
 | **A bugfix mod:** the content fixes the user chooses, as patches to the base plugin ([ADR 0029](adr/0029-content-fixes-wait-for-a-bugfix-mod.md)). So far: link script 1040's node 24 to node 25, so that the harbour reunion plays with Dougal in the party ([scripts](systems/scripts.md#faults)); and Sense Aura's "Hitpoints" becomes "Hit Points" ([combat-actions](systems/combat-actions.md#spells-potions-and-skills-in-a-turn)). Those are the least of it. The user knows of more from playing, each to be looked into and settled by itself: Becan disappears in some circumstances; the end of Shamsuk's Tower can be done out of order, which keeps Farris, who's only meant to be along for a while, in the party; and Fyrsil offers to barter but has no shop. The rest are to be found by going through the game town by town, so it's a run of slices with no known end, not one | L |
 | **The cheats' toggles and `!version`,** which need engine options first ([hardcoded content](hardcoded-content.md#cheats)) | S |
@@ -35,6 +35,36 @@ The user's request, Dec 29, 2026, for later. Claude wrote most of the text that 
 - **First step:** collect the habits from the text itself and agree on a list with the user. The list then guides the rewrite and anything written afterwards.
 - Some tests compare messages word for word, and will need updating with them.
 
+### Moddable menus
+
+The user's request, Dec 30, 2026. A menu or a HUD becomes a record that a mod can patch by the element or replace whole, and the game's own move to it one screen at a time, so there's one menu system in the end ([ADR 0014](adr/0014-menus-keep-the-originals-layouts.md)). A screen's old view goes once its new one looks the same. Pixel-exact isn't the bar: the user accepts a small difference, such as a feathered corner's shading.
+
+What the design holds to, until G0 shows otherwise:
+
+- **A format of our own, not Godot scenes.** A `.tscn` can run code as it loads, with no script file in it, and two mods can't patch one by the field. The format names nothing of Godot's.
+- **Elements are keyed by name,** each with its `parent` and `order`, in one flat map rather than nested, so that two mods can patch one menu. Styles are records of their own.
+- **The core keeps the rules.** It publishes what a menu knows and the commands it takes, and a menu shows the one and asks for the other. It never writes state. The core holds which element and row is chosen, never pixels or measured text, so that no font, window size or mod's layout reaches a save or a tape.
+- **A menu's resolution is its own:** `lines`, whole pixels at the player's line count with the player's filter, or `native`, the same layout drawn at the output's. The line count stays configurable, and a 3D scene in a `lines` menu is drawn at the menu's lines, as the scroll's rollers are now, so that it matches the art around it.
+- **Fonts** are a mod's own, bitmap or TTF/OTF. **Boxes** are drawn without textures: feather by side, border, rounded corners. A 9-slice is there for art.
+- **Components.** A menu can hold another as an element, with parameters and a slot for what goes inside it.
+- **The scroll is a component, not a part built into the engine,** the user's suggestion. Any box can mask what's in it, and a mask's edge is a property like any other: fixed, eased over a transition, set by Lua, or following a named part of a 3D scene in the same menu. The scroll is two 3D scenes, and a masked slot for the tabs whose edges follow the rollers.
+- **Lua for menus has a sandbox of its own,** which reads the game and asks only for the menu's commands. Its state goes when the menu closes.
+- **A menu that fails to load falls back to the base one,** and there's always a way out. The import page and error messages can't be replaced.
+
+| Slice | | Size |
+| --- | --- | --- |
+| **G0** | A prototype to throw away: a message box at both resolutions, the Party tab's item list with its details, and the scroll with its mask following the rollers. The list is also built from Godot's controls, to compare | S |
+| **G1** | Drawing: fonts, boxes, borders, 9-slices and native resolution, with one painter shared by every view | M |
+| **G2** | The rules that only the menus hold move out of them, such as that a battle can't be saved in and what a turn lets a member equip, and the mouse in the pause menu goes on the tapes. Check whether a tape's wheel over a held battle menu replays to the same row | M |
+| **G3** | The format, with the conversation box as its first screen, and its preview in the editor | L |
+| **G4** | The trek HUD and popups. The minimap's seen pieces are saved, so they're marked whether or not a minimap is drawn | M |
+| **G5** | The simple lists: the System tab, options, saves, the title and the short pause | M |
+| **G6** | The Party tab, loot, shops, training and the post-battle windows | L |
+| **G7** | The scroll, the World tab, the journal and books | L |
+| **G8** | The battle HUD, late because the recorded battle holds where its parts are drawn | L |
+| **G9** | Lua, and new menus that a mod opens | M |
+| **G10** | Editing a menu by sight, the guide, and a replaced menu in the sample mod | L |
+
 ### Total conversions
 
 A mod made with no dependencies would be a base of its own beside the import: `merlonia.base` with the ID `merlonia`, as `aidyn.base` has `aidyn`. A game plays over one base, and a mod's dependencies say which.
@@ -46,7 +76,7 @@ A mod made with no dependencies would be a base of its own beside the import: `m
 ### A mod's own assets
 
 - **Collision:** an [opening](systems/plugins.md#openings) cuts a way through a base chunk's wall, but a thick wall's cut sides are hollow. A base chunk's surfaces and trigger triangles can't be changed without a collision file of the mod's own. A placed model can be [solid](systems/plugins.md#solid-models), but its footsteps sound like the default surface, and its shape doesn't move with an animation.
-- Fonts and fills can't be brought in.
+- Fonts and fills can't be brought in ([G1](#moddable-menus)).
 - A replaced texture keeps the old one's blending, so holes in place of a solid one aren't cut out ([plugins](systems/plugins.md#a-mods-assets)).
 - Bringing in an animation drops its movement to the side and its turn, so neither carries a body in a shot ([cinematics](systems/cinematics.md#to-the-side-and-turning)). A mod's own model on an armature is carried by no animation but its walk and run.
 - Animations, animated actors, people in place of the game's, fingers and faces have been tried only with files made by script, not with an artist's.

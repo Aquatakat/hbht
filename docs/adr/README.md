@@ -23,7 +23,7 @@ A record here is a decision that binds work across systems: something a session 
 | [0010](0010-editor-reads-plugins.md) | The editor reads only plugins, and draws them with the runtime's code |
 | [0012](0012-editor-holds-the-importer.md) | The editor holds the importer and is the game's first run. Code flows one way: core, views, runtime, editor |
 | [0013](0013-settings-in-the-options-menu.md) | The port's settings are in the game's own options menu, on pages by kind, and are the player's, not a save's |
-| [0014](0014-menus-keep-the-originals-layouts.md) | The menus keep the original's layouts at every screen size. New layouts are a modding feature after 1.0 |
+| [0014](0014-menus-keep-the-originals-layouts.md) | The menus keep the original's layouts at every screen size. New layouts are for mods, in the one menu format that the game's own menus move to |
 | [0015](0015-the-port-no-longer-reads-the-decomp.md) | The port doesn't read the decomp. Its names already cited stay, as credit; new work cites the original's code by address, with names from the project's symbol map or the ROM's own strings |
 | [0017](0017-the-core-steps-every-tick.md) | The core steps one tick at a time. Per-frame behaviour is matched to a frame each system names in `Cadence`, and the frame isn't a setting |
 | [0018](0018-the-port-fixes-bugs-and-sets-enhancements.md) | A bug of the original's is fixed outright, as the user decides each. An enhancement is a setting. There's no fidelity toggle |
