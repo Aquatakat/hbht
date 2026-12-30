@@ -789,6 +789,9 @@ public sealed class Body
     public static (Vector3 Position, bool Grounded) SetDown(CollisionWorld world, Vector3 at, float radius, IRandom? random, float? near = null)
     {
         var tries = 0;
+        // Under a roof a mod made solid, as a hut's, its own height tells the floor from the roof.
+        if (near is null && SpherePhysics.HasPlacedAt(world, at, radius) && Sweep(at with { Y = at.Y + 1 }, at with { Y = at.Y - 100 }) is { } under)
+            return (under, true);
         if (near is { } y)
         {
             if (Sweep(at with { Y = y + 1 }, at with { Y = y - 1 }) is { } close)

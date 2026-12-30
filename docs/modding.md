@@ -623,7 +623,16 @@ In Blender: File, Export, glTF 2.0, as **glTF Binary (.glb)**, with Data, Compre
 - **What's left out**, and said in the Problems panel as worth a look: normal, roughness, metal, occlusion and glow maps, cameras, lights, shape keys (which are for a [model that moves](#a-face)), loose edges, and a second set of vertex colours.
 - **What's refused, with what to do about it**: a texture moved by a Mapping node, compressed models (Draco, meshopt), and WebP or KTX images.
 
-**Put it on the map** by dragging it from the list onto the ground, or `mod place mymod:scene/hut K08 72,40`. It isn't solid: what's solid is the chunk's collision, which a mod can't change yet, so people walk through it. Stand a hut where nobody can go, or against something solid.
+**Put it on the map** by dragging it from the list onto the ground, or `mod place mymod:scene/hut K08 72,40`.
+
+**To make it solid**, tick **Blocks the way** on the object, or set `"blocks": true`. The player, townsfolk and enemies then can't walk through it, and they can stand on its floors and roof.
+
+- **Each face is solid from its front only.** If people can walk through a wall from one side, its faces point the wrong way: in Blender, select the mesh in Edit Mode and use Mesh, Normals, *Recalculate Outside*. A building that people go into needs walls with an inner and an outer side.
+- **Leaves, glass and other see-through faces don't block.** Only faces with an opaque material do.
+- **For a detailed model, make a simpler one to walk into**, such as a few boxes. Bring it in as a model of its own and name it in the object's **Shape**, `"shape": "mymod:scene/hut_solid"`. It isn't drawn, and all its faces block, including see-through ones, so it can also close a gap in a fence. Give it the same origin as the model.
+- **Leave doorways at least 1.2 wide and 2 high**, for someone 1 across and about 1.7 tall.
+- **An animated model's shape doesn't move with it.** It stays as the model stands before it's animated.
+- **If one appears where the player is standing**, through its flags, he can walk out of it, and it becomes solid once he has.
 
 ### People and creatures
 
@@ -884,5 +893,5 @@ The game's music isn't recorded. It's notes, played on samples as it goes, and y
 
 ## Not ready yet
 
-- **Fonts and collision**, yours or in place of the base game's. [Pictures, models, animations](#your-own-art) and [sounds and music](#sounds-and-music) are ready.
+- **Fonts**, and **changes to the collision of the base game's chunks**, such as opening a wall. A [model of yours can be solid](#models). [Pictures, models, animations](#your-own-art) and [sounds and music](#sounds-and-music) are ready.
 - **More of the battle**: an effect before it lands, choosing whom an enemy can target, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.

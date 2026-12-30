@@ -20,7 +20,9 @@ public enum SurfaceBlend
 /// <summary>A triangle a scene draws, in the scene's coordinates.</summary>
 /// <param name="Scrolls">Its texture scrolls (Borg1 flag 0x8, the scene's <c>scrollingTextures</c>): water, lava, fire.</param>
 /// <param name="OneSided">Drawn from its front alone, the side that its corners go round counter-clockwise from, as its material isn't <c>doubleSided</c>.</param>
-public readonly record struct SceneTriangle(Vector3 A, Vector3 B, Vector3 C, SurfaceBlend Blend, bool Scrolls = false, bool OneSided = false);
+/// <param name="Mirrored">Its nodes mirror it, so its corners go round clockwise seen from its front.</param>
+public readonly record struct SceneTriangle(Vector3 A, Vector3 B, Vector3 C, SurfaceBlend Blend, bool Scrolls = false, bool OneSided = false,
+    bool Mirrored = false);
 
 /// <summary>
 /// Reads the triangles a scene's glTF draws, each with its nodes' transforms applied, as the scene stands
@@ -86,6 +88,7 @@ public static class SceneMesh
                 var count = indices?.Length ?? positions.Length / 3;
                 var (blend, scrolls, oneSided) = Look(primitive);
                 // A node that mirrors turns the corners' order about, so what's in it is taken to be seen from both sides.
+                var mirrored = world.GetDeterminant() < 0;
                 oneSided &= world.GetDeterminant() > 0;
                 for (var i = 0; i + 2 < count; i += 3)
                 {
@@ -93,7 +96,7 @@ public static class SceneMesh
                         Position(positions, indices?[i] ?? i, world),
                         Position(positions, indices?[i + 1] ?? i + 1, world),
                         Position(positions, indices?[i + 2] ?? i + 2, world),
-                        blend, scrolls, oneSided));
+                        blend, scrolls, oneSided, mirrored));
                 }
             }
         }

@@ -728,18 +728,19 @@ public sealed partial class TrekLoop : IMapObjectHost
     /// once trek has nothing up: no conversation, popup or page, and no fade out into a cut-scene or a battle, whose end loads
     /// the world again anyway. So a conversation's is done on the tick after the press that ends it, before the journal's notice, and a
     /// shop's or training's as its window has closed. Those who go leave first, so whoever takes a talker's place can stand there at once.
-    /// One whose place the player stands in comes once he's out of it (<see cref="Wanderers.HasRoom"/>).
+    /// One whose place the player stands in comes once he's out of it (<see cref="Wanderers.HasRoom"/>), and scenery that blocks the way
+    /// can be walked through until then (<see cref="ChunkStreamer.Settle"/>).
     /// </summary>
     private void GateAgain()
     {
-        if (!Game.RegateAsked && _arriving.Count == 0 || Conversation is not null || Backdrop is not null || Use.Popup is not null
+        if (!Game.RegateAsked && _arriving.Count == 0 && !Chunks.Settling || Conversation is not null || Backdrop is not null || Use.Popup is not null
             || Cued is not null || CuedBattle is not null)
             return;
         if (Game.RegateAsked)
         {
             Game.RegateAsked = false;
             Game.Flags.MarkOutOfDate();
-            var changes = Chunks.GateAgain();
+            var changes = Chunks.GateAgain(Player.Sphere);
             foreach (var (map, change) in changes)
             {
                 foreach (var o in change.Went)
@@ -761,6 +762,7 @@ public sealed partial class TrekLoop : IMapObjectHost
             }
             _host.GatedAgain([.. changes.Where(c => c.Changes.Scenery.Count > 0).Select(c => (c.Map, c.Changes.Scenery))]);
         }
+        Chunks.Settle(Player.Sphere);
         for (var i = 0; i < _arriving.Count;)
         {
             var (map, party) = _arriving[i];

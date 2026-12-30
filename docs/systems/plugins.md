@@ -157,7 +157,21 @@ A mod's animation moves a model of the game's and has nothing of it in its file.
 - **It refuses** what it would draw wrong, with what to do instead: a mesh moved by an armature that was put in the folder by hand (brought in, it's made into [an actor](#models-that-move)), a moved texture (`KHR_texture_transform`), Draco, meshopt, quantized or sparse data, WebP and KTX images, strips and fans, files outside it, an extension it needs that isn't known, and anything that isn't there or isn't a number. **It notes** what it leaves out, which `ModNotes` shows as worth a look. The words are in the class.
 - **It has no files outside it.** `Pack` puts a `.gltf`'s files in it as it's brought in, and takes none by an absolute path or from above its folder, so loading a mod never follows a path that a file gives.
 - **How it's lit** is in [rendering](rendering.md#a-mods-models).
-- **It isn't solid.** The base's scene objects aren't either: what's solid is the chunk's collision, a file of its own that the original made with the scenery. Making a model solid by its faces would put it beside that in the zone engine, the wanderers' paths and the reachability check, and needs the way it shuts in a body thought about, so it goes with a mod's collision.
+- **It's solid where it's placed**, if the object that places it says so ([solid models](#solid-models)).
+
+### Solid models
+
+A scene object with `blocks` can't be walked through. The base's have none: what's solid there is the chunk's collision, a file of its own that the original made with the scenery, so without a mod nothing here runs.
+
+- **The shape** (`SolidShape`) is the faces of the model it shows, by its material's blending: opaque ones block, and cut-out and translucent ones don't. An object's `shape` names another scene to use in place of the model, whose every face blocks. An actor's is its scene before anything animates it, and doesn't move.
+- **One side of each face is solid,** the front, whatever the material's `doubleSided` says. Blender exports nearly everything as double-sided, and with a solid back too, a body touching a wall from outside is close enough behind the inner side to be pushed through it.
+- **Edges and corners** have their flags as the original's files do, on the first triangle that has each. Without them its physics passes through where faces meet.
+- **In the world** (`CollisionWorld.Place`) an object's triangles go after its chunk's own, in the same part, so a battle's grid and paths have them too. Putting them in or out keeps the chunk's triangles as they are, with the gates that a tripwire has opened. They come and go as the object does (`ChunkStreamer.Refresh`), and a container's by the model it shows.
+- **Round the player.** One that `world.regate` brings out where the player stands is drawn at once and blocks when he's out of the box around it (`ChunkStreamer.Settle`). As a chunk loads, they all block at once.
+- **Sweeps.** 1.0 takes the first triangle in its grid's order, not the nearest, which for a hut on the ground may be either. So where the chunks have a placed object, `SpherePhysics.Sweep` takes the object's triangle if it's met sooner than the chunk's. `Body.SetDown` with no height to go by starts from on high, and would put someone in a hut on its roof, so under or by a placed object it looks from the body's own height first.
+- **A corner under the original's movement** lets a body about 0.1 in before it slides out along the wall, as 1.0's face test does at any corner. Modern doesn't.
+
+`SolidObjectTests` walks at a hut from all round in both movements, and `SolidModelTests` has huts in the Overworld.
 
 ### Models that move
 

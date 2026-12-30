@@ -601,6 +601,20 @@ public sealed record SceneObject(
     public SceneModel? Destroyed { get; init; }
 
     /// <summary>
+    /// People and creatures can't walk through it. Its faces block from the side they face, going by its nearest model, but for those
+    /// drawn see-through or with holes cut in them, such as leaves and glass, unless it has a <see cref="Shape"/>. The base game's
+    /// scenery doesn't use this: what's solid there is the chunk's own collision.
+    /// </summary>
+    public bool Blocks { get; init; }
+
+    /// <summary>
+    /// A simpler model to walk into in place of its own, placed as it is and never drawn. Every face of it blocks. It does nothing
+    /// unless <see cref="Blocks"/> is on.
+    /// </summary>
+    [RefersTo(RecordTypes.Scene)]
+    public RecordId? Shape { get; init; }
+
+    /// <summary>
     /// What its nearest level shows: its first model, or once the container linked to it is opened or destroyed,
     /// <see cref="Opened"/> or <see cref="Destroyed"/> where it has one.
     /// </summary>
@@ -610,6 +624,10 @@ public sealed record SceneObject(
     /// <summary><see cref="Rotation"/> as a quaternion.</summary>
     public Quaternion Orientation() => Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(
         Matrix4x4.CreateRotationX(Rotation.X) * Matrix4x4.CreateRotationY(Rotation.Y) * Matrix4x4.CreateRotationZ(Rotation.Z)));
+
+    /// <summary>What takes a point of its model to the chunk's coordinates. It mirrors where its determinant is below zero.</summary>
+    public Matrix4x4 Place() =>
+        Matrix4x4.CreateScale(Scale) * Matrix4x4.CreateFromQuaternion(Orientation()) * Matrix4x4.CreateTranslation(Position);
 }
 
 /// <summary>

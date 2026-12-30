@@ -65,7 +65,8 @@ public static class SpherePhysics
     /// Whether a sphere moving from <paramref name="from"/> to <paramref name="to"/> hits a
     /// triangle facing it, and where its front touches (<c>CheckCollision</c>), optionally
     /// looking past see-through triangles. The original sweeps one chunk's collision; the port
-    /// sweeps every loaded chunk's, or with <paramref name="part"/> the one added under that key.
+    /// sweeps every loaded chunk's, or with <paramref name="part"/> the one added under that key. It's the first in the
+    /// grid's order, not the nearest, but a mod's scene object in the way (<see cref="CollisionWorld.Place"/>) is taken if it's met sooner.
     /// </summary>
     public static bool Sweep(CollisionWorld world, Vector3 from, Vector3 to, float radius, bool skipSeeThrough, out Vector3 point, out Vector3 normal,
         ChunkKey? part = null)
@@ -78,10 +79,41 @@ public static class SpherePhysics
             if (Vector3.Dot(delta, t.Normal) <= 0 && SweepPlane(from, delta, radius, t, out point))
             {
                 normal = t.Normal;
+                if (world.HasPlaced)
+                    SweepPlaced(world, from, delta, radius, skipSeeThrough, part, ref point, ref normal);
                 return true;
             }
         }
         point = normal = Vector3.Zero;
+        return false;
+    }
+
+    /// <summary>What a sweep that has hit something hits, with the scene objects in the world: the soonest of theirs, if that's before the first of the chunks' own.</summary>
+    private static void SweepPlaced(CollisionWorld world, Vector3 from, Vector3 delta, float radius, bool skipSeeThrough, ChunkKey? part,
+        ref Vector3 point, ref Vector3 normal)
+    {
+        var (best, own) = (float.MaxValue, false);
+        foreach (var t in Near(world, from, delta, radius, part))
+        {
+            if ((own && !t.Placed) || (skipSeeThrough && t.Has(CollisionFlags.SeeThrough)) || Vector3.Dot(delta, t.Normal) > 0
+                || !SweepPlane(from, delta, radius, t, out var at, out var share))
+                continue;
+            own |= !t.Placed;
+            if (share < best)
+                (best, point, normal) = (share, at, t.Normal);
+        }
+    }
+
+    /// <summary>Whether a scene object that blocks the way may be over or under a place.</summary>
+    internal static bool HasPlacedAt(CollisionWorld world, Vector3 at, float radius)
+    {
+        if (!world.HasPlaced)
+            return false;
+        foreach (var t in Near(world, at, Vector3.Zero, radius))
+        {
+            if (t.Placed)
+                return true;
+        }
         return false;
     }
 

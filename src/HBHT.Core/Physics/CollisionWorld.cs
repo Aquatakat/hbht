@@ -15,10 +15,11 @@ public sealed class CollisionWorld
 
     /// <summary>
     /// A collision triangle with its unit normal, which faces out of its front, and the key of the
-    /// part it's in, which names the map a trigger triangle's <see cref="Target"/> is an object of.
+    /// part it's in, which names the map a trigger triangle's <see cref="Target"/> is an object of. One that's
+    /// <c>Placed</c> is a scene object's (<see cref="Place"/>) and not the chunk's own.
     /// </summary>
     internal readonly record struct Triangle(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal, int Surface, CollisionFlags Flags,
-        CollisionRole Role, int Target, ChunkKey Part) : IGridTriangle
+        CollisionRole Role, int Target, ChunkKey Part, bool Placed = false) : IGridTriangle
     {
         public Vector3 this[int i] => i switch { 0 => A, 1 => B, _ => C };
         public bool Has(CollisionFlags flag) => (Flags & flag) != 0;
@@ -33,25 +34,63 @@ public sealed class CollisionWorld
     public void Add(ChunkKey key, IEnumerable<CollisionTriangle> triangles, Vector3 offset)
     {
         var list = new List<Triangle>();
+        AddTo(list, key, triangles, offset, isPlaced: false);
+        _own.Remove(key);
+        _grid.Add(key, list);
+    }
+
+    /// <summary>How many triangles of a part are the chunk's own, for each with scene objects' after them.</summary>
+    private readonly Dictionary<ChunkKey, int> _own = [];
+
+    /// <summary>Whether any part has scene objects' triangles, which none has without a mod.</summary>
+    internal bool HasPlaced => _own.Count > 0;
+
+    /// <summary>
+    /// Has a chunk's scene objects that block the way (<see cref="Plugins.Records.SceneObject.Blocks"/>) in its part after its own triangles,
+    /// in place of any put there before. The chunk's own stay as they are now, with what <see cref="ChangeToggles"/> did to them.
+    /// </summary>
+    public void Place(ChunkKey key, IEnumerable<CollisionTriangle> triangles, Vector3 offset)
+    {
+        var now = _grid.Triangles(key) ?? [];
+        var own = _own.GetValueOrDefault(key, now.Length);
+        var list = new List<Triangle>(now[..own]);
+        AddTo(list, key, triangles, offset, isPlaced: true);
+        if (list.Count == own && own == now.Length)
+            return;
+        if (list.Count == own)
+            _own.Remove(key);
+        else
+            _own[key] = own;
+        _grid.Add(key, list);
+    }
+
+    private static void AddTo(List<Triangle> list, ChunkKey key, IEnumerable<CollisionTriangle> triangles, Vector3 offset, bool isPlaced)
+    {
         foreach (var t in triangles)
         {
             // The original's normals are (B − A) × (C − A), normalised; the importer doesn't keep them.
             var normal = Vector3.Cross(t.B - t.A, t.C - t.A);
             if (normal.Length() < 1e-6f)
                 continue;
-            list.Add(new Triangle(t.A + offset, t.B + offset, t.C + offset, Vector3.Normalize(normal), t.Surface, t.Flags, t.Role, t.Target, key));
+            list.Add(new Triangle(t.A + offset, t.B + offset, t.C + offset, Vector3.Normalize(normal), t.Surface, t.Flags, t.Role, t.Target, key, isPlaced));
         }
-
-        _grid.Add(key, list);
     }
 
-    public bool Remove(ChunkKey key) => _grid.Remove(key);
+    public bool Remove(ChunkKey key)
+    {
+        _own.Remove(key);
+        return _grid.Remove(key);
+    }
 
     /// <summary>Every triangle's corners, part by part.</summary>
     public IEnumerable<(Vector3 A, Vector3 B, Vector3 C)> Corners() => _grid.All().Select(t => (t.A, t.B, t.C));
 
     /// <summary>Removes every part, as changing map set does.</summary>
-    public void Clear() => _grid.Clear();
+    public void Clear()
+    {
+        _own.Clear();
+        _grid.Clear();
+    }
 
     /// <summary>How near a corner of another part's triangle has to be to a toggle's for it to be the toggle's copy.</summary>
     public const float CopyTolerance = 0.01f;

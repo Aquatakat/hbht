@@ -27,12 +27,18 @@ public sealed class ChunkStreamer
     private readonly Dictionary<ChunkKey, ChunkRecord> _chunks = [];
     private readonly Dictionary<ChunkKey, LoadedMap> _maps = [];
     private readonly ChunkSurfaces? _surfaces;
+    private readonly SolidObjects _solids;
+    /// <summary>What's in each chunk's collision for its scene objects, for the chunks with any.</summary>
+    private readonly Dictionary<ChunkKey, List<(SceneObject Object, RecordId Scene, bool Made)>> _placed = [];
+    /// <summary>The scene objects that came where the player stands, which can be walked through until he's out of them.</summary>
+    private readonly List<(LoadedMap Map, SceneObject Object)> _waiting = [];
 
     public ChunkStreamer(PluginSet plugins, GameState game, CollisionWorld world, MapSetRecord set, VisibleWorld? visible = null)
     {
         _plugins = plugins;
         _game = game;
         _index = ChunkIndex.For(plugins);
+        _solids = new SolidObjects(plugins);
         World = world;
         Visible = visible;
         if (visible is not null)
@@ -147,11 +153,15 @@ public sealed class ChunkStreamer
 
     /// <summary>
     /// Reads what loading a chunk of the map set reads ahead of time, from any thread: the triangles of the surfaces it draws,
-    /// if it keeps them. Nothing changes but when they're read, so a chunk loads the same whether it was prepared or not, and
+    /// if it keeps them, and of its scene objects that block the way. Nothing changes but when they're read, so a chunk loads the same whether it was prepared or not, and
     /// the runtime prepares the chunks the next crossing could load off the main thread
     /// (docs/adr/0025-chunks-load-off-the-main-thread.md).
     /// </summary>
-    public void Prepare(ChunkRecord chunk) => _surfaces?.Warm(chunk);
+    public void Prepare(ChunkRecord chunk)
+    {
+        _surfaces?.Warm(chunk);
+        _solids.Warm(chunk);
+    }
 
     /// <summary>Frees every loaded chunk and streams another map set's, as a teleport into it does.</summary>
     public void Change(MapSetRecord set)
@@ -174,7 +184,11 @@ public sealed class ChunkStreamer
     /// <see cref="ScriptOp.WorldRegate"/>. The maps some object of which came, went or is drawn otherwise, with what did. A chunk the
     /// flags now draw with other scenes is <see cref="Update"/>'s, which loads it again whole.
     /// </summary>
-    public IReadOnlyList<(LoadedMap Map, GateChanges Changes)> GateAgain()
+    /// <param name="player">
+    /// The player's sphere: a scene object that blocks the way and comes round him is seen at once and blocks once he's out of it
+    /// (<see cref="Settle"/>). With none, they block at once, as when a chunk loads.
+    /// </param>
+    public IReadOnlyList<(LoadedMap Map, GateChanges Changes)> GateAgain(CollisionSphere? player = null)
     {
         var all = new List<(LoadedMap Map, GateChanges Changes)>();
         foreach (var map in _maps.Values)
@@ -183,19 +197,87 @@ public sealed class ChunkStreamer
             if (!changes.Any)
                 continue;
             all.Add((map, changes));
+            if (player is not null)
+            {
+                foreach (var o in changes.Scenery)
+                {
+                    if (o.Blocks && map.IsActive(o.Index) && !_waiting.Contains((map, o)) && IsIn(player, map, o))
+                        _waiting.Add((map, o));
+                }
+            }
             if (changes.Scenery.Count > 0)
                 Refresh(map);
         }
         return all;
     }
 
+    /// <summary>Whether scene objects are waiting for the player to be out of them before they block the way (<see cref="Settle"/>).</summary>
+    public bool Settling => _waiting.Count > 0;
+
+    /// <summary>Has the scene objects that came round the player block the way, each once he's out of it.</summary>
+    public void Settle(CollisionSphere player)
+    {
+        for (var i = _waiting.Count - 1; i >= 0; i--)
+        {
+            var (map, o) = _waiting[i];
+            var isThere = _maps.GetValueOrDefault(map.Key) == map && map.IsActive(o.Index);
+            if (isThere && IsIn(player, map, o))
+                continue;
+            _waiting.RemoveAt(i);
+            if (isThere)
+                Place(map);
+        }
+    }
+
+    // Within the box round it, so in a room of its he's in it until he has left by the way in.
+    private bool IsIn(CollisionSphere player, LoadedMap map, SceneObject o)
+    {
+        var (least, most) = (new Vector3(float.MaxValue), new Vector3(float.MinValue));
+        foreach (var (solid, scene, made) in _solids.In(map))
+        {
+            if (solid.Index != o.Index)
+                continue;
+            foreach (var t in _solids.Placed(solid, scene, made))
+            {
+                least = Vector3.Min(least, Vector3.Min(t.A, Vector3.Min(t.B, t.C)));
+                most = Vector3.Max(most, Vector3.Max(t.A, Vector3.Max(t.B, t.C)));
+            }
+        }
+        if (least.X > most.X)
+            return false;
+        var at = player.Position - Origin(_chunks[map.Key]);
+        return Vector3.DistanceSquared(at, Vector3.Clamp(at, least, most)) < player.Radius * player.Radius;
+    }
+
+    /// <summary>Has a loaded chunk's scene objects that block the way in its collision, as they stand now.</summary>
+    private void Place(LoadedMap map)
+    {
+        List<(SceneObject Object, RecordId Scene, bool Made)>? now = null;
+        foreach (var solid in _solids.In(map))
+        {
+            if (!_waiting.Contains((map, solid.Object)))
+                (now ??= []).Add(solid);
+        }
+        var before = _placed.GetValueOrDefault(map.Key);
+        if (now is null ? before is null : before is not null && now.SequenceEqual(before))
+            return;
+        World.Place(map.Key, (now ?? []).SelectMany(s => _solids.Placed(s.Object, s.Scene, s.Made)), Origin(_chunks[map.Key]));
+        if (now is null)
+            _placed.Remove(map.Key);
+        else
+            _placed[map.Key] = now;
+    }
+
     /// <summary>
-    /// Takes a loaded chunk's drawn surfaces again (<see cref="Visible"/>), after a scene object came or went or a
-    /// container's model changed.
+    /// Takes a loaded chunk's scene objects again, after one came or went or a container's model changed: those that block the way,
+    /// and its drawn surfaces (<see cref="Visible"/>).
     /// </summary>
     public void Refresh(LoadedMap map)
     {
-        if (Visible is not null && _maps.GetValueOrDefault(map.Key) == map)
+        if (_maps.GetValueOrDefault(map.Key) != map)
+            return;
+        Place(map);
+        if (Visible is not null)
             Visible.Add(map.Key, _surfaces!.For(_chunks[map.Key], map), Origin(_chunks[map.Key]));
     }
 
@@ -230,6 +312,7 @@ public sealed class ChunkStreamer
         if (CollisionMesh.For(_plugins, chunk) is { Count: > 0 } collision)
             World.Add(cell, collision, origin);
         var map = _maps[cell] = LoadedMap.Activate(chunk, cell, _game.Flags, _game.Memory, _game.Plugins.Get<ContainerKindRecord>, _game.Party, _game.Random.World, origin);
+        Place(map);
         Visible?.Add(cell, _surfaces!.For(chunk, map), origin);
         Loaded?.Invoke(chunk, map);
     }
@@ -243,6 +326,8 @@ public sealed class ChunkStreamer
         _maps.Remove(cell);
         _chunks.Remove(cell);
         World.Remove(cell);
+        _placed.Remove(cell);
+        _waiting.RemoveAll(w => w.Map.Key == cell);
         Visible?.Remove(cell);
     }
 }

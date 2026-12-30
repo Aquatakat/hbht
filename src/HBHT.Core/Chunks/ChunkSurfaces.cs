@@ -53,7 +53,7 @@ public sealed class ChunkSurfaces(PluginSet plugins)
                     continue;
                 model = actor.Scene;
             }
-            var place = Matrix4x4.CreateScale(o.Scale) * Matrix4x4.CreateFromQuaternion(o.Orientation()) * Matrix4x4.CreateTranslation(o.Position);
+            var place = o.Place();
             var isMirrored = place.GetDeterminant() < 0;
             foreach (var t in Scene(model))
                 yield return t with { A = Vector3.Transform(t.A, place), B = Vector3.Transform(t.B, place), C = Vector3.Transform(t.C, place), OneSided = t.OneSided && !isMirrored };
