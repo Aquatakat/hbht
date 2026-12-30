@@ -54,10 +54,12 @@ public partial class WorldTabView : Control, IPauseTab<WorldMenu>
     ];
 
     private readonly UiPainter _ui;
+    private readonly UiCanvas _on;
 
     public WorldTabView(PluginSet plugins, WorldMenu menu)
     {
-        _ui = new UiPainter(plugins);
+        _ui = UiPainter.For(plugins);
+        _on = new UiCanvas(this);
         Menu = menu;
         Name = "World tab";
         MouseFilter = MouseFilterEnum.Ignore;
@@ -136,19 +138,19 @@ public partial class WorldTabView : Control, IPauseTab<WorldMenu>
     {
         var size = new Vector2I((int)Size.X, (int)Size.Y);
         var origin = UiScreen.FrameOrigin(size);
-        DrawSetTransform(origin);
-        _ui.Image(this, MenuImages.WorldTab, 0, 0);
+        _on.SetTransform(origin);
+        _ui.Image(_on, MenuImages.WorldTab, 0, 0);
         Map();
-        _ui.Text(this, _ui.Main, Menu.SeasonName, SeasonName.X, SeasonName.Y,
+        _ui.Text(_on, _ui.Main, Menu.SeasonName, SeasonName.X, SeasonName.Y,
             new ScreenRect(SeasonName.X, SeasonName.Y, SeasonRight, FrameHeight), WorldMenu.TextColor);
-        _ui.Image(this, MenuImages.Today, Menu.Today.X, Menu.Today.Y, new Vector2I(TodaySize, TodaySize));
+        _ui.Image(_on, MenuImages.Today, Menu.Today.X, Menu.Today.Y, new Vector2I(TodaySize, TodaySize));
         var cursor = Active ? Menu.Pulse.Now(PartyMenu.HighlightFrom, PartyMenu.HighlightColor) : WorldMenu.TextColor;
-        _ui.Image(this, MenuImages.CampTitle, Camp.X, Camp.Y, color: Menu.Cursor == WorldChoice.Camp ? cursor : WorldMenu.TextColor);
-        _ui.Image(this, MenuImages.JournalTitle, Journal.X, Journal.Y, color: Menu.Cursor == WorldChoice.Journal ? cursor : WorldMenu.TextColor);
+        _ui.Image(_on, MenuImages.CampTitle, Camp.X, Camp.Y, color: Menu.Cursor == WorldChoice.Camp ? cursor : WorldMenu.TextColor);
+        _ui.Image(_on, MenuImages.JournalTitle, Journal.X, Journal.Y, color: Menu.Cursor == WorldChoice.Journal ? cursor : WorldMenu.TextColor);
         if (Veil > 0)
-            _ui.Plain(this, MenuImages.WorldTab, PlainPatches, 0, 0, new Rgba(255, 255, 255, (byte)(Veil * 255)));
-        DrawSetTransform(Vector2.Zero);
-        _ui.Overlay(this, size, Menu.Overlay);
+            _ui.Plain(_on, MenuImages.WorldTab, PlainPatches, 0, 0, new Rgba(255, 255, 255, (byte)(Veil * 255)));
+        _on.SetTransform(Vector2.Zero);
+        _ui.Overlay(_on, size, Menu.Overlay);
     }
 
     /// <summary>The pieces found, tinted as the tab's text and fading in; the towns' names; and the party's ring.</summary>
@@ -157,10 +159,10 @@ public partial class WorldTabView : Control, IPauseTab<WorldMenu>
         var tint = WorldMenu.TextColor;
         var pieces = new Rgba(tint.R, tint.G, tint.B, (byte)Menu.PieceAlpha);
         foreach (var piece in Menu.Pieces)
-            _ui.Image(this, piece.Image, piece.X, piece.Y, color: pieces);
+            _ui.Image(_on, piece.Image, piece.X, piece.Y, color: pieces);
         foreach (var town in Menu.Map.Towns)
-            _ui.Image(this, town.Image, town.X, town.Y);
+            _ui.Image(_on, town.Image, town.X, town.Y);
         if (Active && Menu.Marker is { } marker)
-            _ui.Image(this, Menu.Map.Marker, marker.X, marker.Y, color: Menu.MarkerNow);
+            _ui.Image(_on, Menu.Map.Marker, marker.X, marker.Y, color: Menu.MarkerNow);
     }
 }

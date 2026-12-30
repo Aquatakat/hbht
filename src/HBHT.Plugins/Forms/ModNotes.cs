@@ -28,6 +28,7 @@ public static class ModNotes
             .. touched.Where(i => i.Type == RecordTypes.Shot).SelectMany(i => OfShot(session.Plugins, i)),
             .. touched.SelectMany(i => OfAsset(session.Plugins, i)),
             .. touched.SelectMany(i => InPlaceNotes.Of(session, i)),
+            .. touched.Where(i => i.Type == RecordTypes.Font).Select(i => OfFont(session.Plugins, i)).OfType<ModNote>(),
             .. touched.Where(i => i.Type == RecordTypes.Actor).SelectMany(i => OfFingers(session.Plugins, i)),
             .. hears ? touched.Where(i => i.Type == RecordTypes.Sequence).SelectMany(i => OfSound(session.Plugins, i)) : []];
     }
@@ -181,6 +182,18 @@ public static class ModNotes
             if (measure.SilentFor > Late && record.Recording?.Music != true)
                 yield return new ModNote(id, "", FormattableString.Invariant($"It begins with {measure.SilentFor:0.0#} seconds of silence, so it's heard that much late."));
         }
+    }
+
+    /// <summary>The space, letters and figures that a font hasn't got, which any text needs.</summary>
+    public static ModNote? OfFont(PluginSet plugins, RecordId id)
+    {
+        if (plugins.TryGet<FontRecord>(id) is not { Sheet: not null } font)
+            return null;
+        var missing = string.Concat(Enumerable.Range(' ', '~' - ' ' + 1).Select(c => (char)c).Where(c => (c == ' ' || char.IsAsciiLetterOrDigit(c)) && !font.Has(c)));
+        if (missing.Length == 0)
+            return null;
+        var says = missing.Trim() is { Length: > 0 } marks ? $"It has nothing for {string.Join(' ', marks.AsEnumerable())}, so the game leaves {(marks.Length == 1 ? "it" : "them")} out." : "";
+        return new ModNote(id, "sheet.glyphs", missing[0] == ' ' ? $"It has nothing for the space, so words run together and text is never broken into lines. {says}".TrimEnd() : says);
     }
 
     /// <summary>What of a mod's picture or model isn't drawn, or not as it is, or of its sound is more than it need be.</summary>

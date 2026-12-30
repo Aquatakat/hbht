@@ -37,7 +37,7 @@ public sealed class TimeRuleTests(Na10Import fixture)
     {
         HashSet<int> oneLeft = [4, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 21, 23, 26, 28, 29];
         var common = Set.Get<StringsRecord>(StringsRecord.Common).Lines;
-        var font = new TextLayout(Set.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, 0)));
+        var font = TextLayout.Main(Set);
         var game = GameState.NewGame(Set);
         for (var day = 0u; day < Year / Day; day++)
         {
@@ -107,6 +107,7 @@ public sealed class TimeRuleTests(Na10Import fixture)
         Assert.All(title.Flycams, f => Assert.Equal(RecordId.Decimal(RecordTypes.MapSet, 0), Set.Get<ChunkRecord>(f.Chunk).MapSet));
 
         Assert.Equal(Ids.Script(0x054B), Set.Singleton<GameRecord>().Help);
+        Assert.Equal((RecordId.Decimal(RecordTypes.Font, 0), RecordId.Decimal(RecordTypes.Font, 1)), (Set.Singleton<GameRecord>().MainFont, Set.Singleton<GameRecord>().SlimFont));
         Assert.Equal([(0x071C, 240), (0x071D, 360), (0x071E, 420), (0x071F, 360)],
             Set.Singleton<SoundsRecord>().Thunder.Select(t => (Convert.ToInt32(t.Sound.Key[2..], 16), t.Ticks)));
     }
@@ -140,7 +141,7 @@ public sealed class TimeRuleTests(Na10Import fixture)
         Assert.Equal(new CalendarDate(1, 2, 1, 0, PartOfDay.Night), game.Clock.Date);
         // Day 31 of the year is day 11 of the moon's cycle.
         Assert.Equal((3, false), game.Clock.Moon);
-        var font = new TextLayout(set.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, 0)));
+        var font = TextLayout.Main(set);
         Assert.Equal("LATE WINTER", new WorldMenu(set, game, font, null, outdoors: false).SeasonName);
         game.Lapse(game.Camping.Hours + 1);
         Assert.Equal(PartOfDay.Night, game.Clock.Date.PartOfDay);

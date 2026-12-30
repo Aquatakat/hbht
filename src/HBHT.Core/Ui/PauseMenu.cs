@@ -300,7 +300,7 @@ public sealed class PauseMenu
                 screen: () => _host.Screen, unsaved: () => Unsaved);
         System.Cheat = _cheat;
         var (place, outdoors) = _where();
-        World = new WorldMenu(_game.Plugins, _game, _mainFont ??= new TextLayout(_game.Plugins.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, 0))),
+        World = new WorldMenu(_game.Plugins, _game, _mainFont ??= TextLayout.Main(_game.Plugins),
             place, outdoors);
         Tab = tab;
         Position = (float)tab;

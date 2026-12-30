@@ -305,7 +305,7 @@ public sealed class GameSession
     private TextLayout? _font;
 
     /// <summary>The main font, which a backdrop's page is laid out in.</summary>
-    private TextLayout Font => _font ??= new TextLayout(Game.Plugins.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, 0)));
+    private TextLayout Font => _font ??= TextLayout.Main(Game.Plugins);
 
     /// <summary>The credits rolling (<see cref="Transition.PlayCredits"/>), stepped each tick until they end (<see cref="CreditsEnded"/>).</summary>
     public CreditsShowing? Credits { get; private set; }

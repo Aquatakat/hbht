@@ -7,7 +7,7 @@ public class EdgeFeatherTests
     private const int Width = 320, Height = 240, Side = 16, Rise = 12;
 
     /// <summary>The message box's ramp, its left gradient's alphas over the band's 136.</summary>
-    private static readonly float[] Ramp = [.. new[] { 0, 17, 34, 51, 51, 68, 85, 102, 102, 119, 119, 119, 119, 119, 136, 136 }.Select(a => a / 136f)];
+    private static readonly IReadOnlyList<float> Ramp = BoxStyle.Popup.Ramp!;
 
     private static float At(int x, int y) => EdgeFeather.Alpha(x, y, Width, Height, Side, Rise, Side, Rise, Ramp);
 

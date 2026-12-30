@@ -19,7 +19,7 @@ public sealed class WorldTabRomTests(Na10Import fixture)
 
     private PluginSet Set => fixture.Data.Set;
 
-    private TextLayout MainFont => new(Set.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, 0)));
+    private TextLayout MainFont => TextLayout.Main(Set);
 
     private GameState Checkpoint()
     {

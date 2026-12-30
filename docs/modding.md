@@ -616,6 +616,28 @@ But for a sound, there's no record to write. An asset is a file in the mod's `as
 - **It's drawn at the size the game has for it**, however many pixels it has: one in place of the game's at the old one's size, an item's icon at 16 × 16 of the menus' pixels, a portrait at 40 × 40, and the icon of a spell, a school or a skill at 10 × 10. So a portrait of 320 × 320 is a sharper one, not a larger one. Keep the shape: a wide picture in a square's place is squashed, and the Problems panel says so.
 - **A texture** in place of the game's lies on the model as the old one did, whatever its size, and is see-through where the old one was drawn that way.
 
+### Fonts
+
+The game writes in two fonts: the main one, and a slim one for the Party tab's lists and details. A font is a picture of its characters and a record that says where each one is. To make one, start from the game's:
+
+1. **Get the picture.** The main font's is `assets/aidyn/image/0x001C.png` in the `aidyn.base` folder, and the slim one's `0x001D.png`. Copy it, draw over it and bring it in as `mymod:image/runes`. The characters are white on nothing: the game gives them their colour. A character sits at the left of its cell.
+2. **Make the record.** If your picture has its characters where the game's has them, copy the game's, in the editor or with `hbht-cli mod make mymod:font/runes -m mymod --from aidyn:font/0`. If not, write a new one, as below. A copy would keep the game's `glyphs` for any character you don't give, the controller's buttons among them.
+3. **Set its `sheet`**: the picture, how many `rows` and `columns` of cells it has, and a cell's size in pixels. `widths` is how wide each character is. It goes down the first column of cells, then down the next. `glyphs` says which cell each character is in, counted from 0 in the same order.
+4. **Have the game use it**: patch `aidyn:game/0`'s `mainFont`, its `slimFont`, or both.
+
+```jsonc
+{ "id": "mymod:font/runes", "label": "Runes", "sheet": {
+  "image": "mymod:image/runes", "rows": 2, "columns": 2, "cellWidth": 8, "cellHeight": 9,
+  "widths": [3, 6, 5, 7], "glyphs": { " ": 0, "A": 1, "B": 2, "é": 3 } } },   // and the rest of the letters
+{ "patch": "aidyn:game/0", "mainFont": "mymod:font/runes" }
+```
+
+- **A character with no glyph is left out of the text.** Give it the space, the letters, the figures and the marks. The Problems panel names the letters and figures that are missing.
+- **The controller's buttons are characters too**, `\u007F` to `\u0089`, with their colours in `buttonColors`. A copy of the main font has them.
+- **Two characters can share a cell**, so capitals can stand in for small letters.
+- **Keep it about the size of the old one.** The menus are laid out for characters 9 pixels tall and about 6 wide. Taller ones run into the next row, and wider ones past the end of the line.
+- **To only redraw the game's font**, put your picture in place of `aidyn:image/0x001C`, and patch `aidyn:font/0`'s widths if they change. That picture can be larger, for sharper letters: it's drawn at the old one's size.
+
 ### Models
 
 In Blender: File, Export, glTF 2.0, as **glTF Binary (.glb)**, with Data, Compression off. A `.gltf` with its files beside it can be brought in too, which makes one file of them.
@@ -912,5 +934,5 @@ The game's music isn't recorded. It's notes, played on samples as it goes, and y
 
 ## Not ready yet
 
-- **Fonts.** A [model of yours can be solid](#models). [Pictures, models, animations](#your-own-art) and [sounds and music](#sounds-and-music) are ready.
+- **TTF and OTF fonts.** A font is [a picture](#fonts) for now. A [model of yours can be solid](#models). [Pictures, models, animations](#your-own-art) and [sounds and music](#sounds-and-music) are ready.
 - **More of the battle**: an effect before it lands, choosing whom an enemy can target, the party's flight, and reading a combatant's hit points. A spell's `lua` effect loads but does nothing.

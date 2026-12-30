@@ -24,7 +24,7 @@ public partial class CreditsLayer : CanvasLayer
         AddChild(backdrop);
         _screen.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_screen);
-        _view = new CreditsView(new UiPainter(plugins));
+        _view = new CreditsView(plugins);
         _view.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _screen.Canvas.AddChild(_view);
     }
@@ -49,9 +49,16 @@ public partial class CreditsLayer : CanvasLayer
         Visible = false;
     }
 
-    private sealed partial class CreditsView(UiPainter ui) : Control
+    private sealed partial class CreditsView : Control
     {
-        public UiPainter Ui { get; } = ui;
+        private readonly UiPainter _ui;
+        private readonly UiCanvas _on;
+
+        public CreditsView(PluginSet plugins)
+        {
+            _ui = UiPainter.For(plugins);
+            _on = new UiCanvas(this);
+        }
 
         public CreditsRoll? Roll { get; set; }
 
@@ -63,7 +70,7 @@ public partial class CreditsLayer : CanvasLayer
                 return;
             var width = (int)Size.X;
             foreach (var line in Roll.Lines)
-                Ui.Text(this, Ui.Main, line.Text, (width - Ui.Main.Width(line.Text)) / 2, line.Y, line.Color);
+                _ui.Text(_on, _ui.Main, line.Text, (width - _ui.Main.Width(line.Text)) / 2, line.Y, line.Color);
         }
     }
 }

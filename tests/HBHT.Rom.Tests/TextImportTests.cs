@@ -79,8 +79,8 @@ public class TextImportTests
         var records = TextImporter.BuildFonts(Fonts.Read(rom), BorgArchive.Open(rom));
 
         Assert.Equal([RecordId.Decimal(RecordTypes.Font, 0), RecordId.Decimal(RecordTypes.Font, 1)], records.Select(r => r.Id));
-        Assert.Equal([RecordId.Hex(RecordTypes.Image, 0x1C), RecordId.Hex(RecordTypes.Image, 0x1D)], records.Select(r => r.Image));
-        Assert.All(records, r =>
+        Assert.Equal([RecordId.Hex(RecordTypes.Image, 0x1C), RecordId.Hex(RecordTypes.Image, 0x1D)], records.Select(r => r.Sheet!.Image));
+        Assert.All(records.Select(f => f.Sheet!), r =>
         {
             Assert.Equal((46, 3, 12, 9), (r.Rows, r.Columns, r.CellWidth, r.CellHeight));
             Assert.Equal(138, r.Widths.Count);
@@ -99,7 +99,7 @@ public class TextImportTests
             Assert.Equal(new Rgba(0, 0, 164, 255), r.ButtonColors["\u007F"]);
             Assert.Equal(new Rgba(128, 0, 0, 255), r.ButtonColors["\u0085"]);
         });
-        Assert.Equal(11, records[0].Widths[records[0].Glyphs["M"]]);
+        Assert.Equal(11, records[0].Sheet!.Widths[records[0].Sheet!.Glyphs["M"]]);
     }
 
     [Fact]

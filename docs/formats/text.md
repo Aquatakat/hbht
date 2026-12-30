@@ -39,7 +39,16 @@ Engine code holds the fonts in three tables in the code segment, identical in al
 - **The slim font has no buttons.** Its button cells are blank, apart from a 2-texel mark.
 - A glyph is drawn a whole cell tall, from its cell's left edge, and the next character starts where it ends. There's no other kerning.
 
-The base plugin has each font as a record, `aidyn:font/0` (main) and `aidyn:font/1` (slim), with its sheet, grid, cell size, the widths the importer measured, the character map and the buttons' colours. The runtime reads the widths from the record, so a mod that redraws a sheet sets them too; the sheets are the images `aidyn:image/0x001C` and `0x001D`.
+The base plugin has each font as a record, `aidyn:font/0` (main) and `aidyn:font/1` (slim), whose `sheet` has the picture, its grid, the cells' size, the widths the importer measured, the character map and the buttons' colours. The runtime reads the widths from the record, so a mod that redraws a sheet sets them too; the pictures are the images `aidyn:image/0x001C` and `0x001D`. Which font is which is the game record's to say, `aidyn:game/0`'s `mainFont` and `slimFont`.
+
+### A mod's own font
+
+A font record in the mod's namespace, with a PNG for its `sheet`'s `image`, which the game record names in place of its own ([modding](../modding.md#fonts)). It's made as any record is, in the form or by command, and the picture is brought in as any is.
+
+- **`sheet` is optional to the format and required of a font** (`FontRules`), so that a font that's an outline (TTF or OTF) can have a group of its own beside it.
+- **What can't be drawn is refused** (`FontRules`): a grid or cells of nothing, a picture smaller than its cells take, more widths than cells, a width past its cell, a character given a glyph there isn't, and a key that isn't one character. Text is read by the UTF-16 unit, so a character that takes two, as an emoji does, can't have a glyph.
+- **What's worth a look** (`ModNotes.OfFont`): no space, a letter or a figure left out.
+- **The picture counts as its own size**, as one no field gives a size to does, so its pixels are the menus'. One in place of `0x001C` counts as the original's 36 × 414, and can be sharper.
 
 ## Portraits
 

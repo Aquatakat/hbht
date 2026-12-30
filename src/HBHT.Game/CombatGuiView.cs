@@ -16,11 +16,13 @@ public partial class CombatGuiView : Control
 {
     private readonly PluginSet _plugins;
     private readonly UiPainter _ui;
+    private readonly UiCanvas _on;
 
     public CombatGuiView(PluginSet plugins)
     {
         _plugins = plugins;
-        _ui = new UiPainter(plugins);
+        _ui = UiPainter.For(plugins);
+        _on = new UiCanvas(this);
         Name = "Battle screen";
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.FullRect);
@@ -43,18 +45,18 @@ public partial class CombatGuiView : Control
         var drawn = tick.Gui.Draw(Portrait, Radar, screen.X, screen.Y);
 
         var log = drawn.Log;
-        _ui.Images.DrawPanel(this, log.Panel);
-        _ui.Image(this, CombatLogBox.Border, log.BorderX, log.BorderY);
+        _ui.Panel(_on, log.Panel);
+        _ui.Image(_on, CombatLogBox.Border, log.BorderX, log.BorderY);
         if (log.Portrait is { } portrait)
-            _ui.Image(this, portrait, log.PortraitX, log.PortraitY);
-        _ui.Text(this, _ui.Main, log.Text.Text, log.Text.X, log.Text.Y, log.Text.Bounds, CombatLogBox.TextColor);
+            _ui.Image(_on, portrait, log.PortraitX, log.PortraitY);
+        _ui.Text(_on, _ui.Main, log.Text.Text, log.Text.X, log.Text.Y, log.Text.Bounds, CombatLogBox.TextColor);
 
-        _ui.Sprite(this, drawn.RadarRing);
+        _ui.Sprite(_on, drawn.RadarRing);
         Fill(drawn.RadarDots);
         foreach (var frame in drawn.Frames)
-            _ui.Sprite(this, frame);
+            _ui.Sprite(_on, frame);
         foreach (var image in drawn.Portraits)
-            _ui.Sprite(this, image);
+            _ui.Sprite(_on, image);
         Fill(drawn.HpBars);
 
         if (tick.Menu is { } menu)
@@ -72,14 +74,14 @@ public partial class CombatGuiView : Control
     {
         if (menu.Empty is { } empty)
         {
-            _ui.Message(this, screen, new MenuMessage(empty));
+            _ui.Message(_on, screen, new MenuMessage(empty));
             return;
         }
         var (ox, oy) = UiFrame.Origin(screen.X, screen.Y);
         var textHeight = _ui.Main.Layout.LineHeight();
         var heights = menu.Rows.Select(r => menu.RowHeight(IconSize(r.Icon).Y, textHeight)).ToList();
         var layout = menu.Layout(heights);
-        _ui.Images.DrawPanel(this, CombatMenu.PanelAround(_ui.Images.Around(Offset(layout.Panel, ox, oy))));
+        _ui.Panel(_on, CombatMenu.PanelAround(FeatheredPanel.Around(Offset(layout.Panel, ox, oy))));
         var band = Offset(layout.List, ox, oy);
         var cut = Offset(layout.Clip, ox, oy);
         var clip = new Rect2I(cut.Left, cut.Top, cut.Right - cut.Left, cut.Bottom - cut.Top);
@@ -91,29 +93,29 @@ public partial class CombatGuiView : Control
                 continue;
             var color = i == menu.Cursor ? menu.CursorColor(row.Color) : row.Color;
             if (row.Icon is { } icon)
-                _ui.Image(this, icon, band.Left, top, clip: clip);
+                _ui.Image(_on, icon, band.Left, top, clip: clip);
             var x = layout.TextX + ox;
             // Never wrapped, which would run over the next row: a name too long for the panel is cut at its edge.
-            _ui.Text(this, _ui.Main, row.Text, x, top + menu.TextTop(textHeight), new ScreenRect(x, cut.Top, x + _ui.Main.Width(row.Text), cut.Bottom), color, clip);
+            _ui.Text(_on, _ui.Main, row.Text, x, top + menu.TextTop(textHeight), new ScreenRect(x, cut.Top, x + _ui.Main.Width(row.Text), cut.Bottom), color, clip);
         }
         if (layout.UpArrow > 0 && layout.UpArrowAt(IconSize(CombatMenu.UpArrow).Y) is var (ux, uy))
-            _ui.Image(this, CombatMenu.UpArrow, ux + ox, uy + oy, color: new Rgba(255, 255, 255, (byte)layout.UpArrow));
+            _ui.Image(_on, CombatMenu.UpArrow, ux + ox, uy + oy, color: new Rgba(255, 255, 255, (byte)layout.UpArrow));
         if (layout.DownArrow > 0 && layout.DownArrowAt is var (dx, dy))
-            _ui.Image(this, CombatMenu.DownArrow, dx + ox, dy + oy, color: new Rgba(255, 255, 255, (byte)layout.DownArrow));
+            _ui.Image(_on, CombatMenu.DownArrow, dx + ox, dy + oy, color: new Rgba(255, 255, 255, (byte)layout.DownArrow));
     }
 
     private static ScreenRect Offset(ScreenRect r, int x, int y) => new(r.Left + x, r.Top + y, r.Right + x, r.Bottom + y);
 
 
     /// <summary>Sense Aura's popup: its lines, white, centred (<see cref="CombatMenu.AuraWrap"/>).</summary>
-    private void DrawAura(string aura, Vector2I screen) => _ui.Message(this, screen, aura, CombatMenu.AuraWrap(aura, _ui.Main.Width), MenuMessage.Color);
+    private void DrawAura(string aura, Vector2I screen) => _ui.Message(_on, screen, aura, CombatMenu.AuraWrap(aura, _ui.Main.Width), MenuMessage.Color);
 
     private Vector2I IconSize(RecordId? image) => image is { } id && _ui.Images.Get(id) is { } texture ? (Vector2I)texture.GetSize() : Vector2I.Zero;
 
     private void Fill(IEnumerable<HudFill> fills)
     {
         foreach (var fill in fills)
-            DrawRect(new Rect2(fill.X, fill.Y, fill.Width, fill.Height), UiPainter.Color8(fill.Color));
+            _on.Fill(new Rect2(fill.X, fill.Y, fill.Width, fill.Height), UiPainter.Color8(fill.Color));
     }
 
     /// <summary>An entity's portrait (<c>Entity.PortraitImage</c>), or none, for the screen's own fallback.</summary>

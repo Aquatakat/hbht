@@ -466,7 +466,7 @@ public sealed class FormTests : IDisposable
     {
         var types = RecordTypes.Registry.Where(t => t is { Class: not null, Singleton: false }).Select(t => t.Name).ToList();
         Assert.Equal(["journal"], types.Where(t => RecordNames.WordsOf(t) == "text"));
-        Assert.Equal("actor ai backdrop emitters font footsteps recipe shop strings terrain trigger wanderers", string.Join(" ", types.Where(t => RecordNames.WordsOf(t) is null).Order(StringComparer.Ordinal)));
+        Assert.Equal("actor ai backdrop emitters footsteps recipe shop strings terrain trigger wanderers", string.Join(" ", types.Where(t => RecordNames.WordsOf(t) is null).Order(StringComparer.Ordinal)));
     }
 
     [Fact]

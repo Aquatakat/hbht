@@ -14,10 +14,10 @@ public class TextLayoutTests
     /// '\u007F' is 7 wide and has a colour. '#' has no glyph.
     /// </summary>
     internal static FontRecord Font(bool buttonColors = true) => new(
-        RecordId.Decimal(RecordTypes.Font, 0), RecordId.Hex(RecordTypes.Image, 0x1C), 4, 2, 8, 9,
+        RecordId.Decimal(RecordTypes.Font, 0), Sheet: new FontSheet(RecordId.Hex(RecordTypes.Image, 0x1C), 4, 2, 8, 9,
         [3, 5, 6, 7, 1, 4, 1, 8],
         new Dictionary<string, int> { [" "] = 0, ["a"] = 1, ["b"] = 2, ["\u007F"] = 3, ["c"] = 5, ["d"] = 7 },
-        buttonColors ? new Dictionary<string, Rgba> { ["\u007F"] = new(0, 0, 164, 255) } : null);
+        buttonColors ? new Dictionary<string, Rgba> { ["\u007F"] = new(0, 0, 164, 255) } : null));
 
     private static readonly TextLayout Layout = new(Font());
 

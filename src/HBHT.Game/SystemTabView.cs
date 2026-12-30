@@ -57,6 +57,7 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
     private static readonly Rgba KeyUnderCursor = new(0, 0, 0, 255);
 
     private readonly UiPainter _ui;
+    private readonly UiCanvas _on;
     private readonly Dictionary<string, Texture2D?> _screenshots = [];
     private Vector2I _origin;
 
@@ -65,7 +66,8 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
 
     public SystemTabView(PluginSet plugins, SystemMenu menu)
     {
-        _ui = new UiPainter(plugins);
+        _ui = UiPainter.For(plugins);
+        _on = new UiCanvas(this);
         Menu = menu;
         Name = "System tab";
         MouseFilter = MouseFilterEnum.Pass;
@@ -312,9 +314,9 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
     {
         var size = new Vector2I((int)Size.X, (int)Size.Y);
         _origin = _pageOrigin = Origin();
-        DrawSetTransform(_origin);
+        _on.SetTransform(_origin);
         if (Style.Parchment)
-            _ui.Image(this, MenuImages.SystemTab, 0, 0);
+            _ui.Image(_on, MenuImages.SystemTab, 0, 0);
         // The page, and the one before fading out over it (OptionsMenu.Step, 0x8003f81c). The title's are each on their box, the boxes
         // drawn first by the pages' alphas (IntroMenu.Draw, 0x80042aa8).
         var showing = new SystemScreen(Menu.Page, Menu.Options, Menu.Saves, Menu.Rename, Menu.Theatre);
@@ -328,17 +330,17 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
         if (Menu.Outgoing is { } outgoing)
             Page(outgoing, Menu.OutgoingAlpha);
         if (Veil > 0)
-            _ui.Image(this, MenuImages.SystemTab, 0, 0, color: new Rgba(255, 255, 255, (byte)(Veil * 255)));
-        DrawSetTransform(Vector2.Zero);
+            _ui.Image(_on, MenuImages.SystemTab, 0, 0, color: new Rgba(255, 255, 255, (byte)(Veil * 255)));
+        _on.SetTransform(Vector2.Zero);
         if (Menu.Saves is { } saves)
-            _ui.Overlay(this, size, saves.Overlay);
-        _ui.Overlay(this, size, Menu.Overlay);
+            _ui.Overlay(_on, size, saves.Overlay);
+        _ui.Overlay(_on, size, Menu.Overlay);
     }
 
     /// <summary>A page of the tab at an alpha, everything on it faded alike.</summary>
     private void Page(SystemScreen screen, byte alpha)
     {
-        _ui.Opacity = alpha / 255f;
+        _on.Opacity = alpha / 255f;
         switch (screen.Page)
         {
             case SystemPage.List:
@@ -357,7 +359,7 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
                 Theatre(screen.Theatre!);
                 break;
         }
-        _ui.Opacity = 1;
+        _on.Opacity = 1;
     }
 
     /// <summary>
@@ -413,7 +415,7 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
             CentredText(version, ListCentre, VersionTop(), Style.Blank);
         // The arrow to the Party tab; the title has no tabs.
         if (!Menu.Boxed)
-            _ui.Image(this, MenuImages.SliderRight, ListArrow.X, ListArrow.Y, color: Style.Text);
+            _ui.Image(_on, MenuImages.SliderRight, ListArrow.X, ListArrow.Y, color: Style.Text);
     }
 
     /// <summary>
@@ -431,7 +433,7 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
             _ => null,
         };
         if (band is { } b)
-            _ui.Images.DrawPanel(this, _ui.Images.Around(b), alpha / 255f);
+            _ui.Panel(_on, FeatheredPanel.Around(b), alpha / 255f);
     }
 
     /// <summary>
@@ -493,7 +495,7 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
         {
             var row = theatre.Items.Rows[i];
             var width = _ui.Main.Width(row.Seen ? row.Label + " " : row.Label);
-            _ui.Text(this, _ui.Main, row.Label, ListCentre - width / 2, TheatreTop + i * ListPitch,
+            _ui.Text(_on, _ui.Main, row.Label, ListCentre - width / 2, TheatreTop + i * ListPitch,
                 i == theatre.Items.Cursor ? cursor : TheatreMenu.RowColor);
         }
     }
@@ -553,10 +555,10 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
     private void Options(OptionsMenu options)
     {
         _pageOrigin = _origin + OptionsShift(options);
-        DrawSetTransform(_pageOrigin);
+        _on.SetTransform(_pageOrigin);
         OptionsContent(options);
         _pageOrigin = _origin;
-        DrawSetTransform(_origin);
+        _on.SetTransform(_origin);
     }
 
     /// <summary>
@@ -584,8 +586,8 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
             var color = i == options.Rows.Cursor ? cursor : Style.Text;
             if (HasChoices(options))
             {
-                _ui.Text(this, _ui.Main, row.Label, ChoiceLabel, top, color);
-                _ui.Text(this, _ui.Main, row.ValueName ?? "", ChoiceValue, top, color);
+                _ui.Text(_on, _ui.Main, row.Label, ChoiceLabel, top, color);
+                _ui.Text(_on, _ui.Main, row.ValueName ?? "", ChoiceValue, top, color);
                 continue;
             }
             if (row.Kind != OptionKind.Volume)
@@ -594,11 +596,11 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
                 CentredText(row.Kind == OptionKind.Choice ? $"{row.Label}: {row.ValueName}" : row.Label, centre, top, color);
                 continue;
             }
-            _ui.Text(this, _ui.Main, row.Label, OptionsLeft, top, color);
+            _ui.Text(_on, _ui.Main, row.Label, OptionsLeft, top, color);
             // The rope whole and faint, then again in the rows' colour as far as the volume reaches.
             var y = top + _ui.Main.LineHeight;
-            _ui.Image(this, MenuImages.VolumeBar, OptionsLeft, y, color: Style.BarEmpty);
-            _ui.ImageTo(this, MenuImages.VolumeBar, OptionsLeft, y, bar, OptionsLeft + bar.X * row.Value / Core.Settings.MaxVolume, Style.Text);
+            _ui.Image(_on, MenuImages.VolumeBar, OptionsLeft, y, color: Style.BarEmpty);
+            _ui.ImageTo(_on, MenuImages.VolumeBar, OptionsLeft, y, bar, OptionsLeft + bar.X * row.Value / Core.Settings.MaxVolume, Style.Text);
         }
         if (ChoicesScroll(options))
         {
@@ -625,7 +627,7 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
         for (var i = 0; i < saves.Actions.Rows.Count; i++)
         {
             var color = i == saves.Actions.Cursor && saves.Choice is null ? cursor : Style.Text;
-            _ui.Text(this, _ui.Main, saves.Actions.Rows[i], SaveActions.X, SaveActions.Y + i * 11, color);
+            _ui.Text(_on, _ui.Main, saves.Actions.Rows[i], SaveActions.X, SaveActions.Y + i * 11, color);
         }
     }
 
@@ -652,30 +654,30 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
             _ => (Plugins.RecordId?)null,
         };
         if (arrow is { } a)
-            _ui.Image(this, a, SlotArrow.X + dx, SlotArrow.Y, color: Style.Text, clip: clip);
+            _ui.Image(_on, a, SlotArrow.X + dx, SlotArrow.Y, color: Style.Text, clip: clip);
         if (saves.Slots.ElementAtOrDefault(index) is { } slot)
         {
             if (ScreenshotOf(slot) is { } shot)
-                _ui.Texture(this, shot, new Rect2(Screenshot + new Vector2I(dx, 0), ScreenshotSize), clip);
+                _ui.Texture(_on, shot, new Rect2(Screenshot + new Vector2I(dx, 0), ScreenshotSize), clip);
             var portraits = saves.Portraits(slot);
             for (var i = 0; i < Math.Min(portraits.Count, PortraitColumns.Length); i++)
-                _ui.Image(this, portraits[i], PortraitColumns[i] + dx, PortraitTop, new Vector2I(PortraitSize, PortraitSize), clip: clip);
+                _ui.Image(_on, portraits[i], PortraitColumns[i] + dx, PortraitTop, new Vector2I(PortraitSize, PortraitSize), clip: clip);
             // A checkpoint's label can be longer than a name: in the slim font if the main one runs off the parchment.
             var name = saves.Name(slot);
-            _ui.Text(this, _ui.Main.Width(name) <= FrameWidth - 8 - SlotName.X ? _ui.Main : _ui.Slim, name, SlotName.X + dx, SlotName.Y,
+            _ui.Text(_on, _ui.Main.Width(name) <= FrameWidth - 8 - SlotName.X ? _ui.Main : _ui.Slim, name, SlotName.X + dx, SlotName.Y,
                 Style.Text, clip);
-            _ui.Text(this, _ui.Main, saves.Hours(slot), SlotHours.X + dx, SlotHours.Y, Style.Text, clip);
+            _ui.Text(_on, _ui.Main, saves.Hours(slot), SlotHours.X + dx, SlotHours.Y, Style.Text, clip);
         }
         else if (saves.Saving)
         {
-            _ui.Text(this, _ui.Main, saves.BlankOf(index) ?? "", SlotName.X + dx, SlotName.Y,
+            _ui.Text(_on, _ui.Main, saves.BlankOf(index) ?? "", SlotName.X + dx, SlotName.Y,
                 new ScreenRect(SlotName.X + dx, 0, FrameWidth - 12 + dx, FrameHeight), Style.Blank, clip);
         }
         else
         {
             // That there are none is on one line under the title, with no screenshot beside it.
             var none = saves.BlankOf(index) ?? "";
-            _ui.Text(this, _ui.Main, none, SavesTitleCentre(saves) - _ui.Main.Width(none) / 2 + dx, SlotName.Y, Style.Blank, clip);
+            _ui.Text(_on, _ui.Main, none, SavesTitleCentre(saves) - _ui.Main.Width(none) / 2 + dx, SlotName.Y, Style.Blank, clip);
         }
     }
 
@@ -708,25 +710,25 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
         for (var i = 0; i < name.Length; i++)
         {
             var c = name[i].ToString();
-            _ui.Text(this, _ui.Main, c, x, NameTop, i == entry.Slot ? chosen : Style.Text);
+            _ui.Text(_on, _ui.Main, c, x, NameTop, i == entry.Slot ? chosen : Style.Text);
             x += _ui.Main.Width(c);
         }
         // The next letter's place, which the font's underscore (a diamond) can't show.
         if (entry.Slot >= name.Length)
-            DrawRect(new Rect2(x + 1, NameTop + _ui.Main.LineHeight - 2, 6, 1), _ui.Tint(chosen));
+            _on.Fill(new Rect2(x + 1, NameTop + _ui.Main.LineHeight - 2, 6, 1), _on.Tint(chosen));
         for (var k = 0; k < NameEntry.Keys.Length; k++)
         {
             var cell = Grid + new Vector2I(k % NameEntry.Columns * KeySize, k / NameEntry.Columns * KeySize);
             var key = NameEntry.Keys[k].ToString();
             if (k == entry.Key)
-                _ui.Image(this, MenuImages.KeyCursor, cell.X, cell.Y, color: chosen);
-            _ui.Text(this, _ui.Main, key, cell.X + (KeySize - _ui.Main.Width(key)) / 2, cell.Y + (KeySize - _ui.Main.LineHeight) / 2 + 1,
+                _ui.Image(_on, MenuImages.KeyCursor, cell.X, cell.Y, color: chosen);
+            _ui.Text(_on, _ui.Main, key, cell.X + (KeySize - _ui.Main.Width(key)) / 2, cell.Y + (KeySize - _ui.Main.LineHeight) / 2 + 1,
                 k == entry.Key ? KeyUnderCursor : Style.Text);
         }
     }
 
-    private void CentredImage(Plugins.RecordId image, int centre, int top) => _ui.Image(this, image, centre - _ui.Size(image).X / 2, top);
+    private void CentredImage(Plugins.RecordId image, int centre, int top) => _ui.Image(_on, image, centre - _ui.Size(image).X / 2, top);
 
     private void CentredText(string text, int centre, int top, Rgba color) =>
-        _ui.Text(this, _ui.Main, text, centre - _ui.Main.Width(text) / 2, top, color);
+        _ui.Text(_on, _ui.Main, text, centre - _ui.Main.Width(text) / 2, top, color);
 }

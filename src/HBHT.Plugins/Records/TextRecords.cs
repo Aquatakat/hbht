@@ -1,9 +1,20 @@
 namespace HBHT.Plugins.Records;
 
 /// <summary>
-/// A font (<c>aidyn:font/0</c> is the main one, <c>aidyn:font/1</c> the slim one): a sheet of glyph
-/// cells, how wide each glyph is and which character draws which glyph (<c>font_face</c>,
-/// <c>Font::SetupBorg8</c>, <c>struct_unk_.textIndexies</c>).
+/// A font: the letters, figures and marks text is drawn with. The game record names the two the menus are written in
+/// (<see cref="GameRecord.MainFont"/>, <see cref="GameRecord.SlimFont"/>), the base game's <c>aidyn:font/0</c> and <c>aidyn:font/1</c>.
+/// </summary>
+/// <param name="Label">What it's called, for tools.</param>
+/// <param name="Sheet">Its characters as a picture of them. A font needs it.</param>
+public sealed record FontRecord(RecordId Id, string? Label = null, FontSheet? Sheet = null)
+{
+    /// <summary>Whether the font draws a character: it leaves out those it has nothing for, and takes no room for them.</summary>
+    public bool Has(char c) => Sheet?.GlyphOf(c) is not null;
+}
+
+/// <summary>
+/// A font's characters as a picture: a sheet of cells, one a glyph, with how wide each glyph is and which character draws which
+/// (<c>font_face</c>, <c>Font::SetupBorg8</c>, <c>struct_unk_.textIndexies</c>).
 /// </summary>
 /// <remarks>
 /// The sheet is <see cref="Columns"/> × <see cref="Rows"/> cells, filled a column at a time: glyph
@@ -12,22 +23,21 @@ namespace HBHT.Plugins.Records;
 /// where it ends. The original measures the widths from the sheet as it loads it; the importer
 /// measures them the same way, so a mod that redraws the sheet sets them too.
 /// </remarks>
-/// <param name="Image">The sheet. The text's colour multiplies it, alpha too.</param>
+/// <param name="Image">The picture: white glyphs, with nothing behind them. The text's colour multiplies it, alpha too.</param>
 /// <param name="Rows">How many cells high the sheet is.</param>
 /// <param name="Columns">How many cells wide the sheet is.</param>
-/// <param name="CellWidth">A cell's width in texels.</param>
-/// <param name="CellHeight">A cell's height in texels, which a glyph's is.</param>
-/// <param name="Widths">Each glyph's width in texels, by glyph number.</param>
+/// <param name="CellWidth">A cell's width in pixels.</param>
+/// <param name="CellHeight">A cell's height in pixels, which a glyph's is. Lines of text are this and 2 more apart.</param>
+/// <param name="Widths">Each glyph's width in pixels, in order: down the first column of cells, then the next. At most a cell's.</param>
 /// <param name="Glyphs">
-/// Which glyph each character draws, keyed by the character. A character that isn't here isn't
+/// Which glyph each character draws, counted from 0, keyed by the character. A character that isn't here isn't
 /// drawn and takes no room, as <c>#</c>, <c>[</c> and <c>]</c> in the original.
 /// </param>
 /// <param name="ButtonColors">
 /// The characters drawn in their own colour in place of the text's, which are the controller
 /// buttons (<c>extraFontColors</c>). The text's alpha still applies.
 /// </param>
-public sealed record FontRecord(
-    RecordId Id,
+public sealed record FontSheet(
     [property: RefersTo(RecordTypes.Image)] RecordId Image,
     int Rows,
     int Columns,

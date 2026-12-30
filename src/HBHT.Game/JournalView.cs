@@ -27,10 +27,12 @@ public partial class JournalView : Control
     ];
 
     private readonly UiPainter _ui;
+    private readonly UiCanvas _on;
 
     public JournalView(PluginSet plugins)
     {
-        _ui = new UiPainter(plugins);
+        _ui = UiPainter.For(plugins);
+        _on = new UiCanvas(this);
         Name = "Journal";
         MouseFilter = MouseFilterEnum.Ignore;
     }
@@ -80,9 +82,9 @@ public partial class JournalView : Control
         if (Journal is not { } journal)
             return;
         var size = new Vector2I((int)Size.X, (int)Size.Y);
-        DrawSetTransform(UiScreen.FrameOrigin(size));
+        _on.SetTransform(UiScreen.FrameOrigin(size));
         var alpha = journal.Alpha / 255f;
-        _ui.Image(this, MenuImages.Book, 0, 0, color: new Rgba(255, 255, 255, (byte)journal.Alpha));
+        _ui.Image(_on, MenuImages.Book, 0, 0, color: new Rgba(255, 255, 255, (byte)journal.Alpha));
         var bounds = new ScreenRect(JournalMenu.Left, JournalMenu.Top, JournalMenu.Right, JournalMenu.Bottom);
         foreach (var item in journal.Items)
         {
@@ -90,17 +92,17 @@ public partial class JournalView : Control
             if (top + item.Height <= JournalMenu.Top || top >= JournalMenu.Bottom)
                 continue;
             var color = item.Newest ? JournalMenu.NewestColor : JournalMenu.TextColor;
-            _ui.Text(this, _ui.Main, item.Text, JournalMenu.Left, top, bounds, color with { A = (byte)(color.A * alpha) });
+            _ui.Text(_on, _ui.Main, item.Text, JournalMenu.Left, top, bounds, color with { A = (byte)(color.A * alpha) });
         }
         foreach (var (top, bottom, share) in EdgeFades)
         {
-            _ui.Cut(this, MenuImages.Book, new Rect2I(FadeLeft, top, FadeRight - FadeLeft, bottom - top), FadeLeft, top,
+            _ui.Cut(_on, MenuImages.Book, new Rect2I(FadeLeft, top, FadeRight - FadeLeft, bottom - top), FadeLeft, top,
                 color: new Rgba(255, 255, 255, (byte)(journal.Alpha * share)));
         }
         if (journal.Alpha < 255)
             return;
         var arrow = WorldMenu.TextColor;
-        _ui.Image(this, MenuImages.BookUp, BookUp.X, BookUp.Y, color: arrow with { A = (byte)journal.UpArrow });
-        _ui.Image(this, MenuImages.BookDown, BookDown.X, BookDown.Y, color: arrow with { A = (byte)journal.DownArrow });
+        _ui.Image(_on, MenuImages.BookUp, BookUp.X, BookUp.Y, color: arrow with { A = (byte)journal.UpArrow });
+        _ui.Image(_on, MenuImages.BookDown, BookDown.X, BookDown.Y, color: arrow with { A = (byte)journal.DownArrow });
     }
 }

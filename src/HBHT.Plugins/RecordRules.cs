@@ -12,7 +12,7 @@ internal static class RecordRules
     [
         Problems, AiRules.Problems, WandererRules.Problems, BattleNumberRules.Problems, BattleSetupRules.Problems,
         CombatVisualRules.Problems, SheetRules.Problems, MagicKindRules.Problems, TradeRules.Problems, WorldRules.Problems,
-        SkillUseRules.Problems, AnimationRules.Problems, HandRules.Problems, HeadRules.Problems, FaceRules.Problems, ShotRules.Problems, SequenceRules.Problems, ReplacedRules.Problems,
+        SkillUseRules.Problems, AnimationRules.Problems, HandRules.Problems, HeadRules.Problems, FaceRules.Problems, ShotRules.Problems, SequenceRules.Problems, ReplacedRules.Problems, FontRules.Problems,
     ];
 
     /// <summary>

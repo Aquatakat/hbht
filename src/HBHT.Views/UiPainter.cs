@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Assets;
@@ -15,33 +16,55 @@ public sealed record UiFont(TextLayout Layout, Texture2D? Sheet)
 }
 
 /// <summary>
-/// The menus' widget kit, drawn immediately on a <see cref="UiScreen"/>'s canvas in its pixels: text
-/// in either font, UI images whole, scaled or cut out, the original's parchment popup, and scrolling
-/// lists with a cursor and arrows. Views call it from <c>_Draw</c>.
+/// The menus' widget kit, drawn immediately on a <see cref="UiCanvas"/> in the <see cref="UiScreen"/>'s pixels: text
+/// in any font, UI images whole, scaled, cut out or in nine slices, boxes drawn without one, the original's parchment popup,
+/// and scrolling lists with a cursor and arrows. Views call it from <c>_Draw</c>.
 /// </summary>
+/// <remarks>
+/// There's one for a plugin set (<see cref="For"/>), which every view of it shares on whatever screen it's on, so each font and image is
+/// decoded once. A set never changes once it's loaded, so one that's loaded again, as at each edit in the editor, has a painter of its
+/// own, and the last one's goes with its set. It keeps nothing of what's being drawn, which is the canvas's.
+/// </remarks>
 public sealed class UiPainter
 {
     /// <summary>The colour of the arrows beside a list's title (<c>COLOR_OFFWHITE</c>).</summary>
     public static readonly Rgba ArrowColor = new(225, 225, 225, 255);
 
-    public UiPainter(PluginSet plugins)
+    private static readonly ConditionalWeakTable<PluginSet, UiPainter> Made = [];
+
+    private readonly PluginSet _plugins;
+    private readonly Dictionary<RecordId, UiFont> _fonts = [];
+    private readonly List<SlicePiece> _slices = [];
+
+    private UiPainter(PluginSet plugins)
     {
+        _plugins = plugins;
         Images = new UiImages(plugins);
-        Main = Font(plugins, 0);
-        Slim = Font(plugins, 1);
     }
+
+    /// <summary>The one that draws a plugin set's.</summary>
+    public static UiPainter For(PluginSet plugins) => Made.GetValue(plugins, static p => new UiPainter(p));
 
     public UiImages Images { get; }
 
-    /// <summary>The main font, and the slim one the lists and details use (<c>SlimFont</c>).</summary>
-    public UiFont Main { get; }
+    /// <summary>The main font, and the slim one the lists and details use (<c>SlimFont</c>), which the game record names (<see cref="GameRecord"/>).</summary>
+    public UiFont Main => field ??= Font(_plugins.Singleton<GameRecord>().MainFont);
 
-    public UiFont Slim { get; }
+    public UiFont Slim => field ??= Font(_plugins.Singleton<GameRecord>().SlimFont);
 
-    private UiFont Font(PluginSet plugins, int n)
+    /// <summary>Whether the plugins have the fonts to draw with, which a set the editor has open may not.</summary>
+    public static bool HasFonts(PluginSet plugins) => plugins.TrySingleton<GameRecord>() is { } game
+        && plugins.TryGet<FontRecord>(game.MainFont) is { Sheet: not null } && plugins.TryGet<FontRecord>(game.SlimFont) is { Sheet: not null };
+
+    /// <summary>A font, by its record.</summary>
+    public UiFont Font(RecordId id)
     {
-        var record = plugins.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, n));
-        return new UiFont(new TextLayout(record), Images.Get(record.Image));
+        if (!_fonts.TryGetValue(id, out var font))
+        {
+            var layout = new TextLayout(_plugins.Get<FontRecord>(id));
+            _fonts[id] = font = new UiFont(layout, Images.Get(layout.Sheet.Image));
+        }
+        return font;
     }
 
     /// <summary>
@@ -49,7 +72,7 @@ public sealed class UiPainter
     /// what's inside them, and returns how tall it is (<c>WidgetClipText</c>).
     /// </summary>
     /// <param name="clip">A box the glyphs are cut to besides, which doesn't move the wrap, as a widget group's is.</param>
-    public int Text(CanvasItem canvas, UiFont font, string text, int x, int y, ScreenRect bounds, Rgba color, Rect2I? clip = null)
+    public int Text(UiCanvas canvas, UiFont font, string text, int x, int y, ScreenRect bounds, Rgba color, Rect2I? clip = null)
     {
         var run = font.Layout.Print(text, x, y, bounds, color);
         if (font.Sheet is { } sheet)
@@ -57,10 +80,43 @@ public sealed class UiPainter
             foreach (var glyph in run.Glyphs)
             {
                 DrawCut(canvas, sheet, new Rect2(glyph.X, glyph.Y, glyph.Width, glyph.Height),
-                    new Rect2(glyph.SourceX, glyph.SourceY, glyph.Width, glyph.Height), clip, Tint(glyph.Color), sampled: false);
+                    new Rect2(glyph.SourceX, glyph.SourceY, glyph.Width, glyph.Height), clip, canvas.Tint(glyph.Color), sampled: false);
             }
         }
         return run.Height;
+    }
+
+    /// <summary>
+    /// A box drawn by its style, without a picture (docs/systems/ui.md#boxes): over <paramref name="rect"/>, its feather past that by
+    /// <paramref name="feather"/> in place of the style's.
+    /// </summary>
+    /// <param name="alpha">How opaque it is, from 0 to 1. The canvas's own opacity isn't counted.</param>
+    public void Box(UiCanvas canvas, BoxStyle style, Rect2 rect, BoxSides feather, float alpha = 1)
+    {
+        if (rect.Size.X > 0 && rect.Size.Y > 0)
+            canvas.Box(style, rect, feather, alpha);
+    }
+
+    /// <inheritdoc cref="Box(UiCanvas, BoxStyle, Rect2, BoxSides, float)"/>
+    public void Box(UiCanvas canvas, BoxStyle style, Rect2 rect, float alpha = 1) => Box(canvas, style, rect, style.Feather, alpha);
+
+    /// <summary>The original's feathered black box, as its popups are drawn, at an alpha.</summary>
+    public void Panel(UiCanvas canvas, FeatheredPanel panel, float alpha = 1)
+    {
+        var b = panel.Band;
+        Box(canvas, BoxStyle.Popup, new Rect2(b.Left, b.Top, b.Right - b.Left, b.Bottom - b.Top), new BoxSides(panel.Left, panel.Top, panel.Right, panel.Bottom), alpha);
+    }
+
+    /// <summary>A box drawn from an image cut in nine (docs/systems/ui.md#boxes), times a colour.</summary>
+    public void Slices(UiCanvas canvas, NineSlice slices, Rect2 rect, Rgba? color = null)
+    {
+        if (Images.Get(slices.Image) is not { } texture)
+            return;
+        var size = (Vector2I)texture.GetSize();
+        slices.Lay(size.X, size.Y, rect.Position.X, rect.Position.Y, rect.End.X, rect.End.Y, _slices);
+        var tint = color is { } c ? canvas.Tint(c) : White(canvas);
+        foreach (var p in _slices)
+            texture.DrawRectRegion(canvas.Item, new Rect2(p.X, p.Y, p.Width, p.Height), new Rect2(p.SourceX, p.SourceY, p.SourceWidth, p.SourceHeight), tint);
     }
 
     /// <summary>
@@ -68,11 +124,11 @@ public sealed class UiPainter
     /// <paramref name="width"/> + 8 across and <paramref name="height"/> down, with the text 4 in, in the
     /// main font.
     /// </summary>
-    public void MessageBox(CanvasItem canvas, Vector2I screen, string text, int width, int height, Rgba color)
+    public void MessageBox(UiCanvas canvas, Vector2I screen, string text, int width, int height, Rgba color)
     {
         var x0 = (screen.X - width) / 2;
         var y0 = (screen.Y - height) / 2;
-        Images.DrawPanel(canvas, Images.Around(new ScreenRect(x0, y0, x0 + width + 8, y0 + height)));
+        Panel(canvas, FeatheredPanel.Around(new ScreenRect(x0, y0, x0 + width + 8, y0 + height)));
         Text(canvas, Main, text, x0 + 4, y0 + 4, new ScreenRect(x0 + 4, y0, x0 + 4 + width, y0 + height + 4), color);
     }
 
@@ -81,7 +137,7 @@ public sealed class UiPainter
     /// <paramref name="wrap"/>, wrapping there, and as tall as it wraps plus 5, with
     /// <paramref name="extraWidth"/> and <paramref name="extraHeight"/> more.
     /// </summary>
-    public void Message(CanvasItem canvas, Vector2I screen, string text, int wrap, Rgba color, int extraWidth = 0, int extraHeight = 0)
+    public void Message(UiCanvas canvas, Vector2I screen, string text, int wrap, Rgba color, int extraWidth = 0, int extraHeight = 0)
     {
         var width = Math.Min(Main.Width(text), wrap);
         MessageBox(canvas, screen, text, width + extraWidth, Main.Layout.Height(text, 0, width) + 5 + extraHeight, color);
@@ -91,7 +147,7 @@ public sealed class UiPainter
     /// A menu's message: fitted to its text and off-white, or in a box of its own size and white (<see cref="MenuMessage.Box"/>);
     /// a crafting popup's result has 16 more across and 5 more down (<c>WidgetCrafting::TextPopup</c>).
     /// </summary>
-    public void Message(CanvasItem canvas, Vector2I screen, MenuMessage message)
+    public void Message(UiCanvas canvas, Vector2I screen, MenuMessage message)
     {
         if (message.Box is { } box)
             MessageBox(canvas, screen, message.Text, box.Width, box.Height, MenuMessage.White);
@@ -100,37 +156,37 @@ public sealed class UiPainter
     }
 
     /// <summary>A menu's question over choices, with the cursor's option in <paramref name="cursor"/>.</summary>
-    public void Choice(CanvasItem canvas, Vector2I screen, MenuChoice choice, Rgba cursor) =>
+    public void Choice(UiCanvas canvas, Vector2I screen, MenuChoice choice, Rgba cursor) =>
         Choice(canvas, screen, choice.Text, choice.Width, choice.Gap, choice.Color, choice.ChoiceColor, choice.Choices, cursor);
 
     /// <summary>
     /// The popups a menu has open that are drawn over the screen: its question, an answered one under it as it fades out,
     /// then its message over that.
     /// </summary>
-    public void Overlay(CanvasItem canvas, Vector2I screen, MenuOverlay overlay)
+    public void Overlay(UiCanvas canvas, Vector2I screen, MenuOverlay overlay)
     {
         var question = overlay.Question;
         if (question.Leaving is { } leaving)
-            Faded(question.LeavingAlpha, () => Choice(canvas, screen, leaving, overlay.Highlight));
+            Faded(canvas, question.LeavingAlpha, () => Choice(canvas, screen, leaving, overlay.Highlight));
         if (question.Up is { } choice)
-            Faded(question.Alpha, () => Choice(canvas, screen, choice, overlay.Highlight));
+            Faded(canvas, question.Alpha, () => Choice(canvas, screen, choice, overlay.Highlight));
         if (overlay.Message is { } message)
         {
-            // The message's fade multiplies everything of it, its panel and text alike.
-            var opacity = Opacity;
-            Opacity *= (overlay.MessageFade?.Alpha ?? WidgetFade.Opaque) / 255f;
+            // The message's fade is its text's: its box has an alpha of its own (docs/systems/ui.md#the-screen).
+            var opacity = canvas.Opacity;
+            canvas.Opacity *= (overlay.MessageFade?.Alpha ?? WidgetFade.Opaque) / 255f;
             Message(canvas, screen, message);
-            Opacity = opacity;
+            canvas.Opacity = opacity;
         }
     }
 
-    /// <summary>Draws at <paramref name="alpha"/> times the opacity: a fade multiplies everything of a popup, its panel and text alike.</summary>
-    public void Faded(int alpha, Action draw)
+    /// <summary>Draws at <paramref name="alpha"/> times the opacity, but for boxes, which have an alpha of their own.</summary>
+    public void Faded(UiCanvas canvas, int alpha, Action draw)
     {
-        var opacity = Opacity;
-        Opacity *= alpha / 255f;
+        var opacity = canvas.Opacity;
+        canvas.Opacity *= alpha / 255f;
         draw();
-        Opacity = opacity;
+        canvas.Opacity = opacity;
     }
 
     /// <summary>
@@ -138,7 +194,7 @@ public sealed class UiPainter
     /// <paramref name="width"/> and its options under it, <paramref name="gap"/> apart, all centred on the
     /// screen on a feathered panel as wide as the popup, with the cursor's option in <paramref name="cursor"/>.
     /// </summary>
-    public void Choice(CanvasItem canvas, Vector2I screen, string text, int width, int gap, Rgba textColor, Rgba optionColor,
+    public void Choice(UiCanvas canvas, Vector2I screen, string text, int width, int gap, Rgba textColor, Rgba optionColor,
         MenuList<string> options, Rgba cursor)
     {
         var font = Main;
@@ -146,7 +202,7 @@ public sealed class UiPainter
         var rows = options.Rows;
         var rowHeight = font.LineHeight;
         var bottom = choicesTop + rows.Count * rowHeight;
-        Images.DrawPanel(canvas, Images.Around(new ScreenRect(left, top, right, bottom)));
+        Panel(canvas, FeatheredPanel.Around(new ScreenRect(left, top, right, bottom)));
         Text(canvas, font, text, left, top, new ScreenRect(left, top, right, choicesTop), textColor);
         for (var i = 0; i < rows.Count; i++)
         {
@@ -155,7 +211,7 @@ public sealed class UiPainter
         }
     }
 
-    /// <summary>The choice of a question under a point on the screen it's centred on, as <see cref="Choice(CanvasItem, Vector2I, MenuChoice, Rgba)"/> draws it.</summary>
+    /// <summary>The choice of a question under a point on the screen it's centred on, as <see cref="Choice(UiCanvas, Vector2I, MenuChoice, Rgba)"/> draws it.</summary>
     public int? ChoiceAt(Vector2I screen, MenuChoice choice, Vector2 at)
     {
         var (left, _, right, choicesTop) = ChoiceLayout(screen, choice.Text, choice.Width, choice.Gap, choice.Choices.Rows.Count);
@@ -175,7 +231,7 @@ public sealed class UiPainter
     }
 
     /// <summary>Prints one line unbounded but by the screen, and cut to <paramref name="clip"/> if there's one.</summary>
-    public int Text(CanvasItem canvas, UiFont font, string text, int x, int y, Rgba color, Rect2I? clip = null) =>
+    public int Text(UiCanvas canvas, UiFont font, string text, int x, int y, Rgba color, Rect2I? clip = null) =>
         Text(canvas, font, text, x, y, new ScreenRect(-4096, -4096, 4096, 4096), color, clip);
 
     /// <summary>An image's size, or 0 × 0 if no plugin has it.</summary>
@@ -187,13 +243,13 @@ public sealed class UiPainter
     /// </summary>
     /// <param name="mirror">Draws it flipped left to right.</param>
     /// <param name="clip">A box it's cut to, cropped rather than squeezed; not with <paramref name="mirror"/>.</param>
-    public void Image(CanvasItem canvas, RecordId image, int x, int y, Vector2I? size = null, Rgba? color = null, bool mirror = false,
+    public void Image(UiCanvas canvas, RecordId image, int x, int y, Vector2I? size = null, Rgba? color = null, bool mirror = false,
         Rect2I? clip = null)
     {
         if (Images.Get(image) is not { } texture)
             return;
         var drawn = size ?? (Vector2I)texture.GetSize();
-        var tint = color is { } c ? Tint(c) : White;
+        var tint = color is { } c ? canvas.Tint(c) : White(canvas);
         if (clip is not null && !mirror)
         {
             DrawCut(canvas, texture, new Rect2(x, y, drawn), new Rect2(Vector2.Zero, texture.GetSize()), clip, tint);
@@ -201,19 +257,19 @@ public sealed class UiPainter
         }
         // A rectangle of negative width draws its texture flipped, in the same place.
         var rect = new Rect2(x, y, mirror ? -drawn.X : drawn.X, drawn.Y);
-        canvas.DrawTextureRectRegion(texture, rect, Sampled(new Rect2(Vector2.Zero, texture.GetSize()), drawn), tint);
+        texture.DrawRectRegion(canvas.Item, rect, Sampled(new Rect2(Vector2.Zero, texture.GetSize()), drawn), tint);
     }
 
     /// <summary>A whole texture stretched over a rectangle, filtered as the console's are, and cut to a clip if there's one.</summary>
-    public void Texture(CanvasItem canvas, Texture2D texture, Rect2 rect, Rect2I? clip = null) =>
-        DrawCut(canvas, texture, rect, new Rect2(Vector2.Zero, texture.GetSize()), clip, White);
+    public void Texture(UiCanvas canvas, Texture2D texture, Rect2 rect, Rect2I? clip = null) =>
+        DrawCut(canvas, texture, rect, new Rect2(Vector2.Zero, texture.GetSize()), clip, White(canvas));
 
     /// <summary>
     /// Draws a texture's source rectangle over a rectangle, cut to a clip: what's outside it is cropped off, the
     /// texels left where they were.
     /// </summary>
     /// <param name="sampled">Whether to sample a scaled image as the RDP does (<see cref="Sampled"/>); glyphs are drawn 1:1.</param>
-    private static void DrawCut(CanvasItem canvas, Texture2D texture, Rect2 rect, Rect2 source, Rect2I? clip, Color color, bool sampled = true)
+    private static void DrawCut(UiCanvas canvas, Texture2D texture, Rect2 rect, Rect2 source, Rect2I? clip, Color color, bool sampled = true)
     {
         if (clip is { } box)
         {
@@ -224,24 +280,24 @@ public sealed class UiPainter
             source = new Rect2(source.Position + (cut.Position - rect.Position) * texels, cut.Size * texels);
             rect = cut;
         }
-        canvas.DrawTextureRectRegion(texture, rect, sampled ? Sampled(source, rect.Size) : source, color);
+        texture.DrawRectRegion(canvas.Item, rect, sampled ? Sampled(source, rect.Size) : source, color);
     }
 
     /// <summary>
     /// Draws an image at (x, y) at its own size, with what's painted into it covered by <paramref name="patches"/> of
     /// plain parchment (<see cref="UiImages.Plain"/>), times a colour. A tab beside the one showing is faded by it.
     /// </summary>
-    public void Plain(CanvasItem canvas, RecordId image, IReadOnlyList<PlainImage.Patch> patches, int x, int y, Rgba color)
+    public void Plain(UiCanvas canvas, RecordId image, IReadOnlyList<PlainImage.Patch> patches, int x, int y, Rgba color)
     {
         if (Images.Plain(image, patches) is { } texture)
-            canvas.DrawTextureRect(texture, new Rect2(x, y, texture.GetSize()), false, Tint(color));
+            texture.DrawRect(canvas.Item, new Rect2(x, y, texture.GetSize()), false, canvas.Tint(color));
     }
 
     /// <summary>
     /// Draws one of the HUD's images: at its place in quarter pixels, scaled or stretched, times its colour, and cut to
     /// its clip, inclusive, which crops the image rather than squeezing it (<c>WidgetBorg8::Render</c>).
     /// </summary>
-    public void Sprite(CanvasItem canvas, HudSprite sprite)
+    public void Sprite(UiCanvas canvas, HudSprite sprite)
     {
         if (Images.Get(sprite.Image) is not { } texture)
             return;
@@ -257,7 +313,7 @@ public sealed class UiPainter
             source = new Rect2((cut.Position - rect.Position) * texels, cut.Size * texels);
             rect = cut;
         }
-        canvas.DrawTextureRectRegion(texture, rect, Sampled(source, rect.Size), Tint(sprite.Color));
+        texture.DrawRectRegion(canvas.Item, rect, Sampled(source, rect.Size), canvas.Tint(sprite.Color));
     }
 
     /// <summary>
@@ -275,27 +331,27 @@ public sealed class UiPainter
     /// Draws part of an image: <paramref name="source"/>, in the image's pixels, at (x, y) at its own
     /// size or scaled to <paramref name="size"/>. The journal cuts its parchment's faded edges from the book's image with it.
     /// </summary>
-    public void Cut(CanvasItem canvas, RecordId image, Rect2I source, int x, int y, Vector2I? size = null, Rgba? color = null, bool mirror = false)
+    public void Cut(UiCanvas canvas, RecordId image, Rect2I source, int x, int y, Vector2I? size = null, Rgba? color = null, bool mirror = false)
     {
         if (Images.Get(image) is not { } texture)
             return;
         var drawn = size ?? source.Size;
-        canvas.DrawTextureRectRegion(texture, new Rect2(x, y, mirror ? -drawn.X : drawn.X, drawn.Y), Sampled(source, drawn),
-            color is { } c ? Tint(c) : White);
+        texture.DrawRectRegion(canvas.Item, new Rect2(x, y, mirror ? -drawn.X : drawn.X, drawn.Y), Sampled(source, drawn),
+            color is { } c ? canvas.Tint(c) : White(canvas));
     }
 
     /// <summary>
     /// Draws an image cut off at a right edge, as a widget's bounds cut it: the hit points bar is
     /// drawn to the share of hit points left.
     /// </summary>
-    public void ImageTo(CanvasItem canvas, RecordId image, int x, int y, Vector2I size, int right, Rgba? color = null)
+    public void ImageTo(UiCanvas canvas, RecordId image, int x, int y, Vector2I size, int right, Rgba? color = null)
     {
         if (Images.Get(image) is not { } texture || right <= x)
             return;
         var shown = Math.Min(right - x, size.X);
         var source = texture.GetSize();
-        canvas.DrawTextureRectRegion(texture, new Rect2(x, y, shown, size.Y), new Rect2(0, 0, source.X * shown / size.X, source.Y),
-            color is { } c ? Tint(c) : White);
+        texture.DrawRectRegion(canvas.Item, new Rect2(x, y, shown, size.Y), new Rect2(0, 0, source.X * shown / size.X, source.Y),
+            color is { } c ? canvas.Tint(c) : White(canvas));
     }
 
     /// <summary>
@@ -303,7 +359,7 @@ public sealed class UiPainter
     /// frame's first columns, which the TV's overscan hid on the console, fades in across them, the user's choice: the details'
     /// parchment starts at the frame's edge, where a wider screen shows the System tab beside it.
     /// </summary>
-    public void Parchment(CanvasItem canvas, int x, int y)
+    public void Parchment(UiCanvas canvas, int x, int y)
     {
         FadedIn(canvas, MenuImages.ParchmentShadow, x + 5, y + 2);
         FadedIn(canvas, MenuImages.Parchment, x, y);
@@ -313,17 +369,17 @@ public sealed class UiPainter
     private const int FadeColumns = PauseScroll.Overscan + 1;
 
     /// <summary>An image at its own size at (x, y), each of its columns in the frame's first <see cref="FadeColumns"/> drawn fainter toward the edge.</summary>
-    private void FadedIn(CanvasItem canvas, RecordId image, int x, int y)
+    private void FadedIn(UiCanvas canvas, RecordId image, int x, int y)
     {
         if (Images.Get(image) is not { } texture)
             return;
         var size = (Vector2I)texture.GetSize();
         var faded = Math.Clamp(FadeColumns - x, 0, size.X);
         for (var c = 0; c < faded; c++)
-            canvas.DrawTextureRectRegion(texture, new Rect2(x + c, y, 1, size.Y), new Rect2(c, 0, 1, size.Y),
-                new Color(1, 1, 1, Opacity * (x + c + 0.5f) / FadeColumns));
+            texture.DrawRectRegion(canvas.Item, new Rect2(x + c, y, 1, size.Y), new Rect2(c, 0, 1, size.Y),
+                new Color(1, 1, 1, canvas.Opacity * (x + c + 0.5f) / FadeColumns));
         if (faded < size.X)
-            canvas.DrawTextureRectRegion(texture, new Rect2(x + faded, y, size.X - faded, size.Y), new Rect2(faded, 0, size.X - faded, size.Y), White);
+            texture.DrawRectRegion(canvas.Item, new Rect2(x + faded, y, size.X - faded, size.Y), new Rect2(faded, 0, size.X - faded, size.Y), White(canvas));
     }
 
     /// <summary>
@@ -343,7 +399,7 @@ public sealed class UiPainter
     /// The arrows that show a list has rows above or below: up at <paramref name="up"/> and down at
     /// <paramref name="down"/>, each drawn while rows are hidden its way (<c>WidgetScrollArrows</c>).
     /// </summary>
-    public void Arrows<TRow>(CanvasItem canvas, MenuList<TRow> list, ListLayout layout)
+    public void Arrows<TRow>(UiCanvas canvas, MenuList<TRow> list, ListLayout layout)
     {
         if (list.MoreAbove)
             Image(canvas, MenuImages.ScrollUp, layout.UpArrow.X, layout.UpArrow.Y, color: ArrowColor);
@@ -353,14 +409,5 @@ public sealed class UiPainter
 
     public static Color Color8(Rgba c) => Color.Color8(c.R, c.G, c.B, c.A);
 
-    /// <summary>
-    /// How opaque what's drawn is, from 0 to 1, times each colour's own alpha: a page of the System tab fading in or
-    /// out (<c>Widget.SetAlpha</c> on the page). The message boxes and choices aren't faded by it.
-    /// </summary>
-    public float Opacity { get; set; } = 1;
-
-    /// <summary>A colour as it's drawn, its alpha times <see cref="Opacity"/>.</summary>
-    public Color Tint(Rgba c) => Color8(c) with { A = c.A / 255f * Opacity };
-
-    private Color White => new(1, 1, 1, Opacity);
+    private static Color White(UiCanvas canvas) => new(1, 1, 1, canvas.Opacity);
 }

@@ -197,7 +197,7 @@ public sealed partial class TrekLoop
         {
             // Backdrop.Start: the page opens over the world, in its picture's style, as the script starts; a page still fading out is replaced.
             if (Backdrop is null or { Closing: true })
-                Backdrop = new BackdropPage(_font ??= new TextLayout(Game.Plugins.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, 0))),
+                Backdrop = new BackdropPage(_font ??= TextLayout.Main(Game.Plugins),
                     BackdropStyle.For(Game.Plugins, runner.Script.Backdrop));
             if (runner is { Status: ScriptStatus.Showing, Page: { } backdropPage })
                 Backdrop.Show(backdropPage);

@@ -70,7 +70,7 @@ public partial class PartyTabView
         var rows = confirm.Options.Rows;
         var top = optionsTop - textHeight - BarterConfirm.Gap;
         var height = textHeight + rows.Count * font.LineHeight + BarterConfirm.Gap;
-        _ui.Images.DrawPanel(_canvas, _ui.Images.Around(new ScreenRect(left, top - 4, right, top + height + 4)));
+        _ui.Panel(_canvas, FeatheredPanel.Around(new ScreenRect(left, top - 4, right, top + height + 4)));
         _ui.Text(_canvas, font, confirm.Text, left, top, new ScreenRect(left, top, right, top + textHeight), BarterConfirm.TextColor);
         for (var i = 0; i < rows.Count; i++)
         {

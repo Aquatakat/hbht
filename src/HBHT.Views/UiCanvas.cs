@@ -1,0 +1,111 @@
+using HBHT.Core.Ui;
+using HBHT.Plugins.Records;
+using Godot;
+
+namespace HBHT.Views;
+
+/// <summary>
+/// What a view draws on with the shared <see cref="UiPainter"/>: its own canvas item, and over that as many more as its boxes ask for.
+/// A canvas item has one material for all that's drawn on it, so each box, whose numbers are its material's, is on one of its own, and
+/// what's drawn after it on another, all in the order they're drawn in. A view that uses one draws nothing by its own methods, which
+/// would come out under its boxes.
+/// </summary>
+/// <remarks>
+/// The view's modulate and clip reach the items, as those of a child's do, but not its self-modulate: a view fades by <see cref="Opacity"/>.
+/// They're drawn under the view's own children. They start again each time the view draws, are kept from one drawing to the next, and
+/// go as the view leaves the tree, which draws it again if it comes back.
+/// </remarks>
+public sealed class UiCanvas
+{
+    // Under the view's children, which are drawn in order from 0.
+    private const int FirstIndex = -4096;
+
+    private readonly CanvasItem _view;
+    private readonly List<Rid> _items = [];
+    private readonly List<BoxMaterial> _boxes = [];
+    private int _itemsUsed, _boxesUsed;
+    private Rid _item;
+    private bool _isBoxes;
+    private Transform2D _transform = Transform2D.Identity;
+
+    public UiCanvas(CanvasItem view)
+    {
+        _view = view;
+        // It's told of a drawing before the view draws, and before what's added to the event after it.
+        view.Draw += Start;
+        view.TreeExiting += Free;
+    }
+
+    /// <summary>
+    /// How opaque what's drawn is, from 0 to 1, times each colour's own alpha: a page of the System tab fading in or out (<c>Widget.SetAlpha</c>
+    /// on the page). A box has an alpha of its own instead (<see cref="UiPainter.Box(UiCanvas, BoxStyle, Rect2, BoxSides, float)"/>).
+    /// </summary>
+    public float Opacity { get; set; } = 1;
+
+    /// <summary>A colour as it's drawn, its alpha times <see cref="Opacity"/>.</summary>
+    public Color Tint(Rgba c) => UiPainter.Color8(c) with { A = c.A / 255f * Opacity };
+
+    /// <summary>Has what's drawn from here on be from a corner, turned about it.</summary>
+    public void SetTransform(Vector2 corner, float angle = 0)
+    {
+        _transform = new Transform2D(angle, corner);
+        if (!_isBoxes)
+            RenderingServer.CanvasItemAddSetTransform(_item, _transform);
+    }
+
+    /// <summary>A plain rectangle.</summary>
+    public void Fill(Rect2 rect, Color color) => RenderingServer.CanvasItemAddRect(Item, rect, color);
+
+    /// <summary>The canvas item to draw on next.</summary>
+    internal Rid Item
+    {
+        get
+        {
+            if (_isBoxes)
+                Next(null);
+            return _item;
+        }
+    }
+
+    /// <summary>Draws a box by the box shader (<see cref="BoxMaterial"/>).</summary>
+    internal void Box(BoxStyle style, Rect2 rect, BoxSides feather, float alpha)
+    {
+        if (_boxesUsed == _boxes.Count)
+            _boxes.Add(new BoxMaterial());
+        var box = _boxes[_boxesUsed++];
+        box.Set(style, rect, feather);
+        Next(box);
+        RenderingServer.CanvasItemAddRect(_item, BoxMaterial.Reach(rect, feather), new Color(1, 1, 1, alpha));
+    }
+
+    private void Start()
+    {
+        for (var i = 0; i < _itemsUsed; i++)
+            RenderingServer.CanvasItemClear(_items[i]);
+        (_itemsUsed, _boxesUsed, _isBoxes) = (0, 0, false);
+        (_item, _transform) = (_view.GetCanvasItem(), Transform2D.Identity);
+    }
+
+    private void Next(BoxMaterial? box)
+    {
+        if (_itemsUsed == _items.Count)
+        {
+            var made = RenderingServer.CanvasItemCreate();
+            RenderingServer.CanvasItemSetParent(made, _view.GetCanvasItem());
+            RenderingServer.CanvasItemSetDrawIndex(made, FirstIndex + _items.Count);
+            _items.Add(made);
+        }
+        _item = _items[_itemsUsed++];
+        _isBoxes = box is not null;
+        RenderingServer.CanvasItemSetMaterial(_item, box?.Rid ?? default);
+        RenderingServer.CanvasItemAddSetTransform(_item, _transform);
+    }
+
+    private void Free()
+    {
+        foreach (var item in _items)
+            RenderingServer.FreeRid(item);
+        _items.Clear();
+        (_itemsUsed, _boxesUsed, _isBoxes) = (0, 0, false);
+    }
+}

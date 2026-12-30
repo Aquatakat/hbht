@@ -163,7 +163,7 @@ public sealed class BarterMenuRomTests(Na10Import fixture)
     [Fact]
     public void TheCoresListLayoutsMatchTheSlimFontsLineAndTheTabsLists()
     {
-        var slim = new TextLayout(Set.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, 1)));
+        var slim = new TextLayout(Set.Get<FontRecord>(Set.Singleton<GameRecord>().SlimFont));
 
         Assert.Equal(CraftingMenu.TextRow, slim.LineHeight());
         Assert.Equal(8, PartyMenu.Layout(PartyList.Inventory).Visible);

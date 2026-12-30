@@ -20,18 +20,18 @@ public partial class ConversationBoxView : Control
 
     private readonly PluginSet _plugins;
     private readonly UiPainter _ui;
-    private readonly Texture2D? _border;
+    private readonly UiCanvas _on;
 
     /// <param name="player">The player's entity, whose portrait its own box shows over choices alone: a new game's leader by default.</param>
     public ConversationBoxView(PluginSet plugins, Func<RecordId?>? player = null)
     {
         _plugins = plugins;
-        _ui = new UiPainter(plugins);
+        _ui = UiPainter.For(plugins);
+        _on = new UiCanvas(this);
         Name = "Conversation";
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.FullRect);
-        _border = _ui.Images.Get(BorderImage);
-        var border = _border?.GetSize() ?? new Vector2(52, 52);
+        var border = _ui.Images.Get(BorderImage)?.GetSize() ?? new Vector2(52, 52);
         Box = new DialogueBox(_ui.Main.Layout, (int)border.X, (int)border.Y, player ?? (() => plugins.TrySingleton<NewGameRecord>()?.Leader));
     }
 
@@ -111,12 +111,10 @@ public partial class ConversationBoxView : Control
             return;
         _drawnAlpha = Box.Alpha;
         // The fade is the whole box's, its panel, portrait and text alike.
-        SelfModulate = new Color(1, 1, 1, Box.Alpha / 255f);
-        _ui.Images.DrawPanel(this, layout.Panel);
-        if (_border is not null)
-            DrawTexture(_border, new Vector2(layout.BorderX, layout.BorderY));
-        if (_ui.Images.Get(PortraitOf(layout.Speaker)) is { } portrait)
-            DrawTexture(portrait, new Vector2(layout.PortraitX, layout.PortraitY));
+        _on.Opacity = Box.Alpha / 255f;
+        _ui.Panel(_on, layout.Panel, _on.Opacity);
+        _ui.Image(_on, BorderImage, layout.BorderX, layout.BorderY);
+        _ui.Image(_on, PortraitOf(layout.Speaker), layout.PortraitX, layout.PortraitY);
 
         if (layout.Line is { } line)
             Print(line, DialogueBox.LineColor);
@@ -124,7 +122,7 @@ public partial class ConversationBoxView : Control
             Print(layout.Choices[i], i == layout.Highlight ? Box.HighlightNow : DialogueBox.ChoiceColor);
     }
 
-    private void Print(TextBlock block, Rgba color) => _ui.Text(this, _ui.Main, block.Text, block.X, block.Y, block.Bounds, color);
+    private void Print(TextBlock block, Rgba color) => _ui.Text(_on, _ui.Main, block.Text, block.X, block.Y, block.Bounds, color);
 
     /// <summary>A speaker's portrait, or the code's fallback for one without.</summary>
     private RecordId PortraitOf(RecordId? speaker) =>

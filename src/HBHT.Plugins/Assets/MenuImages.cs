@@ -117,21 +117,6 @@ public static class MenuImages
     /// <summary>A potion's icon (a flask) in the battle's menu.</summary>
     public static readonly RecordId Potion = Image(0x35E5, "potion, in the battle's menu");
 
-    // ---- Popups ----------------------------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// The pieces of the original's feathered popups (<c>WidgetChoiceDia::SetImages</c>), as the machine code loads them: the band, a 1 × 1 white texel of alpha 136, then the gradient above, below, left
-    /// and right, and the corners from the top left clockwise. The decomp names three of the gradients wrongly.
-    /// </summary>
-    public static readonly RecordId PopupBand = Image(0x01C4, "middle of a popup's box");
-
-    /// <inheritdoc cref="PopupBand"/>
-    public static readonly IReadOnlyList<RecordId> PopupEdges = [Image(0x01C3, "top edge of a popup's box"), Image(0x01C2, "bottom edge of a popup's box"), Image(0x01C0, "left edge of a popup's box"), Image(0x01C1, "right edge of a popup's box")];
-
-    /// <inheritdoc cref="PopupBand"/>
-    public static readonly IReadOnlyList<RecordId> PopupCorners =
-        [Image(0x01BC, "top left corner of a popup's box"), Image(0x01BD, "top right corner of a popup's box"), Image(0x01BE, "bottom right corner of a popup's box"), Image(0x01BF, "bottom left corner of a popup's box")];
-
     // ---- The title screen ------------------------------------------------------------------------------------------------
 
     /// <summary>The logo's shadow, the logo and PRESS START (<c>IntroMenu.ShowPressStart</c>).</summary>

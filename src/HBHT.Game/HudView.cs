@@ -13,10 +13,12 @@ namespace HBHT.Game;
 public partial class HudView : Control
 {
     private readonly UiPainter _ui;
+    private readonly UiCanvas _on;
 
     public HudView(PluginSet plugins)
     {
-        _ui = new UiPainter(plugins);
+        _ui = UiPainter.For(plugins);
+        _on = new UiCanvas(this);
         Name = "HUD";
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.FullRect);
@@ -35,6 +37,6 @@ public partial class HudView : Control
         var screen = (Vector2I)Size;
         // At full brightness: the runtime's fade darkens trek's whole UI screen, as the original dims the HUD with the scene.
         foreach (var sprite in trek.Hud.Draw(trek.Game, Outdoors, TrekHud.FlatLook(trek.Camera.Look), 1, screen.X, screen.Y))
-            _ui.Sprite(this, sprite);
+            _ui.Sprite(_on, sprite);
     }
 }

@@ -69,10 +69,10 @@ public partial class SystemTabView
             // The row waiting for an input stops pulsing, in the headings' darker brown, so the prompt reads at once.
             var waiting = options.Prompt is { } prompt && prompt.Control == row.Control;
             var color = waiting ? Style.Heading : i == options.Rows.Cursor ? cursor : Style.Text;
-            _ui.Text(this, _ui.Main, row.Label, ChoiceLabel, top, color);
+            _ui.Text(_on, _ui.Main, row.Label, ChoiceLabel, top, color);
             var value = waiting ? options.PromptText! : row.ValueName ?? "";
             var font = _ui.Main.Width(value) <= ControlsRight - ControlsValue ? _ui.Main : _ui.Slim;
-            _ui.Text(this, font, value, ControlsValue, top, color);
+            _ui.Text(_on, font, value, ControlsValue, top, color);
         }
         // On the parchment a little right of the frame's centre, as the rows are; on the title's box, on its centre.
         var centre = Style.Parchment ? FrameWidth / 2 + 8 : OptionsCentre(options);
@@ -92,8 +92,8 @@ public partial class SystemTabView
     /// <summary>The list's arrow (<c>0x3757</c>, pointing right) turned about its corner at (x, y) in the frame.</summary>
     private void TurnedArrow(int x, int y, float angle)
     {
-        DrawSetTransform(_pageOrigin + new Vector2(x, y), angle);
-        _ui.Image(this, MenuImages.SliderRight, 0, 0, color: Style.Text);
-        DrawSetTransform(_pageOrigin);
+        _on.SetTransform(_pageOrigin + new Vector2(x, y), angle);
+        _ui.Image(_on, MenuImages.SliderRight, 0, 0, color: Style.Text);
+        _on.SetTransform(_pageOrigin);
     }
 }

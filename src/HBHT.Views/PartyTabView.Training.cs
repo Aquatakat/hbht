@@ -30,8 +30,8 @@ public partial class PartyTabView
     {
         if (Menu.Shown is null || OwnTab || Window is not TrainingMenu training)
             return;
-        _canvas = _trainingLayer;
-        _trainingLayer.DrawSetTransform(_origin);
+        _canvas = _trainingOn;
+        _canvas.SetTransform(_origin);
         _ui.Parchment(_canvas, ClassicParchment.X, ClassicParchment.Y);
         var title = _ui.Size(training.Title);
         _ui.Image(_canvas, training.Title, PileTitleCentre - title.X / 2, TrainTitleFoot - title.Y);
@@ -56,7 +56,7 @@ public partial class PartyTabView
     {
         if (Menu.Shown is null || Window is not TrainingMenu training)
             return;
-        _canvas = _trainerLayer;
+        _canvas = _trainerOn;
         foreach (var (page, offset) in Menu.Strip.InView)
             TrainerRows(training, Menu.ListAt(page) == PartyList.Spells, MenuTween.Value(0, -PartyMenu.ListDistance, offset), _ui.Slim);
     }

@@ -129,10 +129,10 @@ public partial class ScriptPlayer : VBoxContainer
         var keys = _keys;
         if (_catalog != catalog || _game != game)
         {
-            // Plugins from before the importer wrote fonts have none to draw with.
+            // A mod may have broken them.
             _conversation?.QueueFree();
             _conversation = null;
-            if (catalog.Plugins.Contains(RecordId.Decimal(RecordTypes.Font, 0)))
+            if (UiPainter.HasFonts(catalog.Plugins))
                 Screen.Canvas.AddChild(_conversation = new ConversationBoxView(catalog.Plugins, game is null ? null : () => game.Game.Leader) { Visible = false });
         }
         var isOther = _script?.Id != script?.Id;

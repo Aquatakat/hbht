@@ -31,7 +31,7 @@ public partial class SkyView : Node
     public SkyView(PluginSet plugins, SkyDirector sky)
     {
         _plugins = plugins;
-        _images = new UiImages(plugins);
+        _images = UiPainter.For(plugins).Images;
         Sky = sky;
         Name = "Sky";
     }

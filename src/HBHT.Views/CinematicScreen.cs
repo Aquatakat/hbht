@@ -369,11 +369,13 @@ public partial class CinematicScreen : Control
     private sealed partial class CaptionView : Control
     {
         private readonly UiPainter _ui;
+        private readonly UiCanvas _on;
         private string? _caption;
 
         public CaptionView(PluginSet plugins)
         {
-            _ui = new UiPainter(plugins);
+            _ui = UiPainter.For(plugins);
+            _on = new UiCanvas(this);
             Name = "Captions";
             MouseFilter = MouseFilterEnum.Ignore;
         }
@@ -401,9 +403,9 @@ public partial class CinematicScreen : Control
             if (_caption is null)
                 return;
             var layout = CaptionBox.Layout(_ui.Main.Layout, _caption, (int)Size.X, (int)Size.Y);
-            _ui.Images.DrawPanel(this, layout.Panel);
+            _ui.Panel(_on, layout.Panel);
             var text = layout.Text;
-            _ui.Text(this, _ui.Main, text.Text, text.X, text.Y, text.Bounds, CaptionBox.TextColor);
+            _ui.Text(_on, _ui.Main, text.Text, text.X, text.Y, text.Bounds, CaptionBox.TextColor);
         }
     }
 }

@@ -27,6 +27,9 @@ internal static class TextImporter
             RecordId.Decimal(RecordTypes.Strings, (int)table), table.ToString(), [.. db.Strings[table].Select(DialogueText.Unescape)])),
     ];
 
+    /// <summary>A font's record, by its place in the original's table: 0 the main one, 1 the slim one.</summary>
+    internal static RecordId FontId(int font) => RecordId.Decimal(RecordTypes.Font, font);
+
     /// <summary>
     /// The fonts, with each glyph's width measured from its sheet as the game does, and the character
     /// map and button colours every font shares.
@@ -51,9 +54,9 @@ internal static class TextImporter
             .. fonts.Faces.Select((face, i) =>
             {
                 var sheet = Borg8Image.Parse(archive.Read(face.Image));
-                return new FontRecord(RecordId.Decimal(RecordTypes.Font, i), RecordId.Hex(RecordTypes.Image, face.Image),
+                return new FontRecord(FontId(i), Sheet: new FontSheet(RecordId.Hex(RecordTypes.Image, face.Image),
                     face.Rows, face.Columns, sheet.Width / face.Columns, sheet.Height / face.Rows,
-                    Fonts.MeasureGlyphs(sheet, face.Rows, face.Columns), glyphs, colors);
+                    Fonts.MeasureGlyphs(sheet, face.Rows, face.Columns), glyphs, colors));
             }),
         ];
     }

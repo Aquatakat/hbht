@@ -1,3 +1,4 @@
+using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;
@@ -30,16 +31,20 @@ public sealed record TextRun(IReadOnlyList<PlacedGlyph> Glyphs, int Height);
 /// </remarks>
 public sealed class TextLayout(FontRecord font)
 {
-    public FontRecord Font { get; } = font;
+    /// <summary>The font's characters, which a font that can be drawn has (<c>PluginSet.Validate</c>).</summary>
+    public FontSheet Sheet { get; } = font.Sheet ?? throw new ArgumentException($"{font.Id} has nothing to draw its characters from.");
+
+    /// <summary>The layout of the main font, which the game record names (<see cref="GameRecord.MainFont"/>).</summary>
+    public static TextLayout Main(PluginSet plugins) => new(plugins.Get<FontRecord>(plugins.Singleton<GameRecord>().MainFont));
 
     /// <summary>How far apart lines are.</summary>
-    public int LineHeight(float scaleY = 1) => (int)(Font.CellHeight * scaleY + 2f);
+    public int LineHeight(float scaleY = 1) => (int)(Sheet.CellHeight * scaleY + 2f);
 
-    /// <summary>The glyph a character draws, or none if it isn't drawn (<see cref="FontRecord.GlyphOf"/>).</summary>
-    public int? Glyph(char c) => Font.GlyphOf(c);
+    /// <summary>The glyph a character draws, or none if it isn't drawn (<see cref="FontSheet.GlyphOf"/>).</summary>
+    public int? Glyph(char c) => Sheet.GlyphOf(c);
 
     /// <summary>How far a character moves the pen (<c>GetCharWidthScaled</c>).</summary>
-    public int Advance(char c, float scaleX = 1) => Glyph(c) is { } glyph ? (int)(Font.Widths[glyph] * scaleX) : 0;
+    public int Advance(char c, float scaleX = 1) => Glyph(c) is { } glyph ? (int)(Sheet.Widths[glyph] * scaleX) : 0;
 
     /// <summary>How wide text is on one line, newlines ignored (<c>GetWidthScaled</c>).</summary>
     public int Width(string text, float scaleX = 1)
@@ -138,8 +143,8 @@ public sealed class TextLayout(FontRecord font)
     /// </summary>
     private PlacedGlyph? Clip(int glyph, int x, int y, ScreenRect bounds, float scaleX, float scaleY)
     {
-        var width = Font.Widths[glyph];
-        var height = Font.CellHeight;
+        var width = Sheet.Widths[glyph];
+        var height = Sheet.CellHeight;
         if (y + height <= bounds.Top || bounds.Bottom <= y)
             return null;
 
@@ -150,11 +155,11 @@ public sealed class TextLayout(FontRecord font)
         if (left >= width - cutRight || top >= height - cutBottom)
             return null;
 
-        var sourceX = glyph / Font.Rows * Font.CellWidth;
-        var sourceY = glyph % Font.Rows * Font.CellHeight;
+        var sourceX = glyph / Sheet.Rows * Sheet.CellWidth;
+        var sourceY = glyph % Sheet.Rows * Sheet.CellHeight;
         return new PlacedGlyph(x + left, y + top, sourceX + left, sourceY + top, width - cutRight - left, height - cutBottom - top, default);
     }
 
     private Rgba ColorOf(char c, Rgba text) =>
-        c > '~' && Font.ButtonColors?.TryGetValue(c.ToString(), out var button) == true ? button with { A = text.A } : text;
+        c > '~' && Sheet.ButtonColors?.TryGetValue(c.ToString(), out var button) == true ? button with { A = text.A } : text;
 }

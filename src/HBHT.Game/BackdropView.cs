@@ -25,10 +25,12 @@ public partial class BackdropView : Control
         (DialogueBox.OverscanSide, DialogueBox.OverscanBottom, DialogueBox.OverscanSide, DialogueBox.OverscanBottom);
 
     private readonly UiPainter _ui;
+    private readonly UiCanvas _on;
 
     public BackdropView(PluginSet plugins)
     {
-        _ui = new UiPainter(plugins);
+        _ui = UiPainter.For(plugins);
+        _on = new UiCanvas(this);
         Name = "Backdrop page";
         MouseFilter = MouseFilterEnum.Ignore;
     }
@@ -47,7 +49,7 @@ public partial class BackdropView : Control
         if (Page is not { Layout: { } layout } page)
             return;
         var size = new Vector2I((int)Size.X, (int)Size.Y);
-        DrawSetTransform(UiScreen.FrameOrigin(size));
+        _on.SetTransform(UiScreen.FrameOrigin(size));
         var alpha = page.Alpha / 255f;
         var style = layout.Style;
         Picture(style.Picture, alpha);
@@ -69,8 +71,11 @@ public partial class BackdropView : Control
     /// </summary>
     private void Picture(RecordId image, float alpha)
     {
-        if (_ui.Images.Feathered(image, Feather.Left, Feather.Top, Feather.Right, Feather.Bottom) is { } texture)
-            DrawTexture(texture, Vector2.Zero, new Color(1, 1, 1, alpha));
+        if (_ui.Images.Feathered(image, Feather.Left, Feather.Top, Feather.Right, Feather.Bottom) is not { } texture)
+            return;
+        _on.Opacity = alpha;
+        _ui.Texture(_on, texture, new Rect2(Vector2.Zero, texture.GetSize()));
+        _on.Opacity = 1;
     }
 
     /// <summary>Text at the page's alpha, over its shadow if the picture has one (<c>WidgetShadowText</c>).</summary>
@@ -79,9 +84,9 @@ public partial class BackdropView : Control
         if (shadow is { } s)
         {
             var bounds = new ScreenRect(block.Bounds.Left + s.X, block.Bounds.Top + s.Y, block.Bounds.Right + s.X, block.Bounds.Bottom + s.Y);
-            _ui.Text(this, _ui.Main, block.Text, block.X + s.X, block.Y + s.Y, bounds, s.Color with { A = (byte)(s.Color.A * alpha) });
+            _ui.Text(_on, _ui.Main, block.Text, block.X + s.X, block.Y + s.Y, bounds, s.Color with { A = (byte)(s.Color.A * alpha) });
         }
-        _ui.Text(this, _ui.Main, block.Text, block.X, block.Y, block.Bounds, color with { A = (byte)(color.A * alpha) });
+        _ui.Text(_on, _ui.Main, block.Text, block.X, block.Y, block.Bounds, color with { A = (byte)(color.A * alpha) });
     }
 }
 

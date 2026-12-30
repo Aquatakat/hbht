@@ -27,7 +27,7 @@ internal static class WorldImporter
         ctx.WriteRecords("newgame.json", new[] { BuildNewGame(ctx.Db, ctx.Chunks) });
         ctx.WriteRecords("title.json", new[] { BuildTitle(ctx.Rom, ctx.Archive) });
         ctx.WriteRecords("game.json", new[] { new GameRecord(RecordId.Decimal(RecordTypes.Game, 0), RecordId.Hex(RecordTypes.Script, EngineFlags.HelpScript),
-            Memory) });
+            MainFont: TextImporter.FontId(0), SlimFont: TextImporter.FontId(1), Memory) });
 
         ctx.Report("Sky");
         ctx.WriteRecords("sky.json", new[] { BuildSky(ctx.Rom, ctx.Archive) });

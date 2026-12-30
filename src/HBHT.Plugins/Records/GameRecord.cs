@@ -2,11 +2,14 @@ namespace HBHT.Plugins.Records;
 
 /// <summary>What the engine asks for that's no one system's (<c>aidyn:game/0</c>, the only one).</summary>
 /// <param name="Help">The script the System tab's Help starts, on the book's page: 1355, which only code starts (docs/systems/ui.md#books-and-the-help-menu).</param>
+/// <param name="MainFont">The font the menus, the conversations and all the rest are written in, but for what's in the slim one.</param>
+/// <param name="SlimFont">The font of the Party tab's lists and details, and of a name too long for the main one.</param>
 /// <param name="Memory">
 /// How much map objects remember, and for how long (docs/systems/saves.md#map-objects-memory): conversations', containers', beaten npcs' and
 /// encounters' and put-out lights' alike, so no one system's. The game needs it.
 /// </param>
-public sealed record GameRecord(RecordId Id, [property: RefersTo(RecordTypes.Script)] RecordId Help, MemoryRules? Memory = null);
+public sealed record GameRecord(RecordId Id, [property: RefersTo(RecordTypes.Script)] RecordId Help,
+    [property: RefersTo(RecordTypes.Font)] RecordId MainFont, [property: RefersTo(RecordTypes.Font)] RecordId SlimFont, MemoryRules? Memory = null);
 
 /// <summary>
 /// What map objects remember (the original's <c>VoxelChart</c>, <c>MapObjectMemory.Write</c>, <c>0x80056950</c>): how many memories it

@@ -35,7 +35,7 @@ public partial class TitleLayer : CanvasLayer
         // The N64 logo's scene, over its caption.
         _logo = new SceneCardView(models) { Visible = false };
         _screen.Canvas.AddChild(_logo);
-        _view = new TitleView(new UiPainter(plugins), plugins);
+        _view = new TitleView(plugins);
         _view.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _screen.Canvas.AddChild(_view);
         _fade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -95,9 +95,20 @@ public partial class TitleLayer : CanvasLayer
     }
 
     /// <summary>The cards and the logo, in the 320 × 240 frame at the screen's centre.</summary>
-    private sealed partial class TitleView(UiPainter ui, PluginSet plugins) : Control
+    private sealed partial class TitleView : Control
     {
         private const int FrameWidth = UiFrame.Width, FrameHeight = UiFrame.Height;
+
+        private readonly PluginSet _plugins;
+        private readonly UiPainter _ui;
+        private readonly UiCanvas _on;
+
+        public TitleView(PluginSet plugins)
+        {
+            _plugins = plugins;
+            _ui = UiPainter.For(plugins);
+            _on = new UiCanvas(this);
+        }
 
         public TitleScreen? Title { get; set; }
 
@@ -128,12 +139,11 @@ public partial class TitleLayer : CanvasLayer
         {
             if (Title is not { } title)
                 return;
-            DrawSetTransform(Origin);
+            _on.SetTransform(Origin);
             if (title.Cards is { Ended: false } cards)
                 Card(cards);
             else if (title.LogoAlpha > 0)
                 Logo(title);
-            DrawSetTransform(Vector2.Zero);
         }
 
         /// <summary>
@@ -151,7 +161,7 @@ public partial class TitleLayer : CanvasLayer
                     Centred(image.Image, new Rgba(255, 255, 255, a));
                     break;
                 case SceneCard { CaptionImage: { } caption }:
-                    ui.Image(this, caption, FrameWidth / 2 - ui.Size(caption).X / 2, IntroCards.CaptionTop, color: new Rgba(a, a, a, a));
+                    _ui.Image(_on, caption, FrameWidth / 2 - _ui.Size(caption).X / 2, IntroCards.CaptionTop, color: new Rgba(a, a, a, a));
                     break;
                 case TextCard text:
                     Lines(text, new Rgba(a, a, a, a));
@@ -162,11 +172,11 @@ public partial class TitleLayer : CanvasLayer
         /// <summary>A text's lines (<c>Title.CardLegal</c>, <c>0x8001b9bc</c>), each centred, in paragraphs.</summary>
         private void Lines(TextCard text, Rgba color)
         {
-            var lines = plugins.TryGet<StringsRecord>(text.Strings)?.Lines ?? [];
+            var lines = _plugins.TryGet<StringsRecord>(text.Strings)?.Lines ?? [];
             var y = IntroCards.TextTop;
             for (var i = 0; i < lines.Count; i++)
             {
-                ui.Text(this, ui.Slim, lines[i], (FrameWidth - ui.Slim.Width(lines[i])) / 2, y, color);
+                _ui.Text(_on, _ui.Slim, lines[i], (FrameWidth - _ui.Slim.Width(lines[i])) / 2, y, color);
                 y += IntroCards.TextPitch + (text.GapsAfter?.Contains(i) == true ? IntroCards.TextGap : 0);
             }
         }
@@ -175,16 +185,16 @@ public partial class TitleLayer : CanvasLayer
         private void Logo(TitleScreen title)
         {
             var color = new Rgba(255, 255, 255, (byte)title.LogoAlpha);
-            ui.Image(this, TitleScreen.LogoShadow, TitleScreen.LogoShadowAt.X, TitleScreen.LogoShadowAt.Y, color: color);
-            ui.Image(this, TitleScreen.Logo, TitleScreen.LogoAt.X, TitleScreen.LogoAt.Y, color: color);
+            _ui.Image(_on, TitleScreen.LogoShadow, TitleScreen.LogoShadowAt.X, TitleScreen.LogoShadowAt.Y, color: color);
+            _ui.Image(_on, TitleScreen.Logo, TitleScreen.LogoAt.X, TitleScreen.LogoAt.Y, color: color);
             if (title.PressStartShown && title.Menu is null)
-                ui.Image(this, TitleScreen.PressStart, TitleScreen.PressStartAt.X, TitleScreen.PressStartAt.Y, color: color);
+                _ui.Image(_on, TitleScreen.PressStart, TitleScreen.PressStartAt.X, TitleScreen.PressStartAt.Y, color: color);
         }
 
         private void Centred(RecordId image, Rgba color)
         {
-            var size = ui.Size(image);
-            ui.Image(this, image, (FrameWidth - size.X) / 2, (FrameHeight - size.Y) / 2, color: color);
+            var size = _ui.Size(image);
+            _ui.Image(_on, image, (FrameWidth - size.X) / 2, (FrameHeight - size.Y) / 2, color: color);
         }
     }
 

@@ -93,7 +93,8 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
     private ListLayout _listLayout = PartyMenu.Layout(PartyList.Inventory);
     private Vector2I _origin;
     /// <summary>What's being drawn on: the tab, or one of its layers.</summary>
-    private CanvasItem _canvas;
+    private UiCanvas _canvas;
+    private readonly UiCanvas _tabOn, _windowOn, _listOn, _trainingOn, _trainerOn, _craftingOn, _detailsOn, _overlayOn;
 
     /// <summary>The Party tab's list, cut to <see cref="ListClip"/>, over the tab's image and header.</summary>
     private readonly Control _listClip = new() { Name = "List", ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
@@ -122,8 +123,11 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
 
     public PartyTabView(PluginSet plugins, IPartyWindow window)
     {
-        _ui = new UiPainter(plugins);
-        _canvas = this;
+        _ui = UiPainter.For(plugins);
+        // Before the layers' own drawing, which each canvas starts again for.
+        (_tabOn, _windowOn, _listOn, _trainingOn) = (new UiCanvas(this), new UiCanvas(_windowLayer), new UiCanvas(_listLayer), new UiCanvas(_trainingLayer));
+        (_trainerOn, _craftingOn, _detailsOn, _overlayOn) = (new UiCanvas(_trainerLayer), new UiCanvas(_craftingLayer), new UiCanvas(_detailsLayer), new UiCanvas(_overlay));
+        _canvas = _tabOn;
         Window = window;
         Name = "Party tab";
         MouseFilter = MouseFilterEnum.Pass;
@@ -351,10 +355,10 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         void Turned(RecordId image, Rect2 place)
         {
             var width = _ui.Size(image).X;
-            _overlay.DrawSetTransform(_origin + place.Position + new Vector2(0, width), -Mathf.Pi / 2);
-            _ui.Image(_overlay, image, 0, 0, color: UiPainter.ArrowColor);
+            _canvas.SetTransform(_origin + place.Position + new Vector2(0, width), -Mathf.Pi / 2);
+            _ui.Image(_canvas, image, 0, 0, color: UiPainter.ArrowColor);
         }
-        _overlay.DrawSetTransform(_origin);
+        _canvas.SetTransform(_origin);
     }
 
     /// <summary>
@@ -498,8 +502,8 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         _trainerLayer.Position = new Vector2(-trainer.Left, -trainerTop);
         _trainerLayer.Size = new Vector2(FrameWidth, FrameHeight);
         _trainerLayer.QueueRedraw();
-        _canvas = this;
-        DrawSetTransform(_origin);
+        _canvas = _tabOn;
+        _canvas.SetTransform(_origin);
         _windowLayer.Modulate = new Color(1, 1, 1, WindowAlpha);
         _listClip.Modulate = new Color(1, 1, 1, OwnTab ? 1 : WindowAlpha);
         _windowLayer.QueueRedraw();
@@ -519,8 +523,8 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
     {
         if (Menu.Shown is null || OwnTab)
             return;
-        _canvas = _windowLayer;
-        _windowLayer.DrawSetTransform(_origin);
+        _canvas = _windowOn;
+        _canvas.SetTransform(_origin);
         switch (Window)
         {
             case BarterMenu barter:
@@ -546,7 +550,7 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
     {
         if (Menu.Shown is null || !OwnTab && Window is not (PostBattleMenu or TrainingMenu))
             return;
-        _canvas = _listLayer;
+        _canvas = _listOn;
         // Training's member's list pulses on the trainer's row, and is plain when the member hasn't it.
         var cursor = Window is TrainingMenu training ? MemberCursor(training) : (Rgba?)null;
         var left = PartyMenu.ClassicList.Left;
@@ -562,8 +566,8 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
     {
         if (Menu.Shown is null || !OwnTab || Menu.Crafting is not { } crafting)
             return;
-        _canvas = _craftingLayer;
-        _craftingLayer.DrawSetTransform(_origin);
+        _canvas = _craftingOn;
+        _canvas.SetTransform(_origin);
         Crafting(crafting);
     }
 
@@ -578,8 +582,8 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         var details = Window.Details();
         if (details is null)
             return;
-        _canvas = _detailsLayer;
-        _detailsLayer.DrawSetTransform(_origin);
+        _canvas = _detailsOn;
+        _canvas.SetTransform(_origin);
         _ui.Parchment(_canvas, ClassicParchment.X, ClassicParchment.Y);
         Details(details, ClassicDetails, _ui.Slim);
     }
@@ -593,8 +597,8 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
     {
         if (Menu.Shown is null)
             return;
-        _canvas = _overlay;
-        _overlay.DrawSetTransform(_origin);
+        _canvas = _overlayOn;
+        _canvas.SetTransform(_origin);
         // Training's help covers the trainer's list, which is on a layer of its own over the window's.
         if (Window is TrainingMenu { Help: { } help } && !OwnTab)
             Help(help);
@@ -602,7 +606,7 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
             DrawListArrows();
         if (Veil > 0)
             _ui.Plain(_canvas, MenuImages.PartyTab, PlainPatches, 0, 0, new Rgba(255, 255, 255, (byte)(Veil * 255)));
-        _overlay.DrawSetTransform(Vector2.Zero);
+        _canvas.SetTransform(Vector2.Zero);
         Popups();
     }
 
@@ -661,9 +665,9 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         {
             var fade = barter.ConfirmFade;
             if (fade.Leaving is { } leaving)
-                _ui.Faded(fade.LeavingAlpha, () => Confirm(leaving, barter.PopupHighlight));
+                _ui.Faded(_canvas, fade.LeavingAlpha, () => Confirm(leaving, barter.PopupHighlight));
             if (fade.Up is { } confirm)
-                _ui.Faded(fade.Alpha, () => Confirm(confirm, barter.PopupHighlight));
+                _ui.Faded(_canvas, fade.Alpha, () => Confirm(confirm, barter.PopupHighlight));
         }
         _ui.Overlay(_canvas, screen, Window.Overlay);
     }

@@ -111,7 +111,7 @@ public sealed class DialogueBox(TextLayout font, int borderWidth, int borderHeig
 
     /// <summary>The box the game's conversations and cut-scenes show their pages in: in the main font, laid out around the portrait border.</summary>
     public static DialogueBox For(GameState game) =>
-        new(new TextLayout(game.Plugins.Get<FontRecord>(RecordId.Decimal(RecordTypes.Font, 0))), BorderSize, BorderSize, () => game.Leader);
+        new(TextLayout.Main(game.Plugins), BorderSize, BorderSize, () => game.Leader);
 
     /// <summary>What the box shows now, or none before the first page. A hidden box keeps its last, to fade out on.</summary>
     public DialogueBoxLayout? Layout { get; private set; }

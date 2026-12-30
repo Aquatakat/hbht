@@ -280,7 +280,7 @@ public partial class PanelPage : RecordPage
             RecordTypes.Shop when plugins.TryGet<ShopRecord>(id) is { } shop => new ShopPanel(catalog, game, characters, items, shop, Open),
             RecordTypes.Loot when plugins.TryGet<LootRecord>(id) is { } loot => new LootPanel(catalog, game, items, loot, Open),
             RecordTypes.Recipe when plugins.TryGet<RecipeRecord>(id) is { } recipe => new RecipePanel(catalog, game, characters, items, recipe, Open),
-            RecordTypes.Inventory when characters is { } party && plugins.Contains(RecordId.Decimal(RecordTypes.Font, 0)) => new PartyTabPanel(catalog, game, party, items),
+            RecordTypes.Inventory when characters is { } party && UiPainter.HasFonts(plugins) => new PartyTabPanel(catalog, game, party, items),
             _ => null,
         };
     }

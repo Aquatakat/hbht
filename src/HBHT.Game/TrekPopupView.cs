@@ -11,6 +11,7 @@ namespace HBHT.Game;
 public partial class TrekPopupView : Control
 {
     private readonly UiPainter _ui;
+    private readonly UiCanvas _on;
 
     /// <summary>The popup to draw, or none.</summary>
     public TrekPopup? Popup
@@ -36,7 +37,8 @@ public partial class TrekPopupView : Control
 
     public TrekPopupView(PluginSet plugins)
     {
-        _ui = new UiPainter(plugins);
+        _ui = UiPainter.For(plugins);
+        _on = new UiCanvas(this);
         Name = "Trek popup";
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.FullRect);
@@ -67,12 +69,12 @@ public partial class TrekPopupView : Control
     {
         var screen = (Vector2I)Size;
         // The fade is the whole popup's, its box and text alike.
-        var opacity = _ui.Opacity;
-        _ui.Opacity = opacity * popup.Alpha / 255f;
+        var opacity = _on.Opacity;
+        _on.Opacity = opacity * popup.Alpha / 255f;
         switch (popup.Kind)
         {
             case TrekPopupKind.Message:
-                _ui.Message(this, screen, popup.Body!);
+                _ui.Message(_on, screen, popup.Body!);
                 break;
             case TrekPopupKind.Damage:
                 Damage(screen, popup);
@@ -81,7 +83,7 @@ public partial class TrekPopupView : Control
                 Choice(screen, popup);
                 break;
         }
-        _ui.Opacity = opacity;
+        _on.Opacity = opacity;
     }
 
     // TrapMenu::TakeDamage: 16 wider than the widest line, and each line as tall as the first's height plus 2.
@@ -91,11 +93,11 @@ public partial class TrekPopupView : Control
         var font = _ui.Main;
         var width = lines.Max(font.Width) + 16;
         var height = (font.Layout.Height(lines[0], 0, UiScreen.Width) + 2) * lines.Length;
-        _ui.MessageBox(this, screen, popup.Text, width, height, popup.Color);
+        _ui.MessageBox(_on, screen, popup.Text, width, height, popup.Color);
     }
 
     // WidgetChoiceDia::Update.
-    private void Choice(Vector2I screen, TrekPopup popup) => _ui.Choice(this, screen, popup.Question!, popup.Highlight);
+    private void Choice(Vector2I screen, TrekPopup popup) => _ui.Choice(_on, screen, popup.Question!, popup.Highlight);
 
     /// <summary>The choice of the popup's question under a point on the screen, as it's drawn.</summary>
     public int? ChoiceAt(Vector2 at) => Popup?.Question is { } question ? _ui.ChoiceAt((Vector2I)Size, question, at) : null;
