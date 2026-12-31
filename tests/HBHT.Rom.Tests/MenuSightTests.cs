@@ -83,9 +83,15 @@ public sealed class MenuSightTests(Na10Import fixture)
             session.Create(id, name: beginning.Label, menu: beginning);
             Assert.Empty(session.CheckRest().Report.All);
             var menu = session.Plugins.Get<MenuRecord>(id);
+            // The Party tab's lists are open one at a time.
+            var isOneAtATime = MenuModels.Of(beginning.Kind).Values.Any(v => v.Name == MenuModels.ShownList);
+            HashSet<string> open = [];
             foreach (var situation in MenuSituations.Of(beginning.Kind))
             {
                 var model = situation.Make(session.Plugins);
+                // The System tab's list isn't there while a page of its is up.
+                if (beginning.Kind == MenuKind.System && model.Value(MenuModels.Page) is not nameof(SystemPage.List))
+                    continue;
                 var run = new MenuRun(session.Plugins, model, menu, keepsPlaces: true);
                 run.Update();
                 Assert.NotEmpty(run.Pieces);
@@ -95,11 +101,50 @@ public sealed class MenuSightTests(Na10Import fixture)
                 if (beginning.Kind is MenuKind.Conversation or MenuKind.Popup)
                     Assert.Equal(beginning.Kind == MenuKind.Popup || model.Value(MenuModels.Speaking) is true, run.Pieces.Any(p => p.Element is "line" or "words" && p.Text is not null));
                 // Every row there is, or in a list that scrolls as many as there's room for.
-                foreach (var list in MenuModels.Of(beginning.Kind).Lists)
-                    Assert.Equal(model.Rows(list.Name) > 0, run.Rows.Any(r => r.List == list.Name));
+                foreach (var list in MenuModels.Of(beginning.Kind).Lists.Where(l => l.HasCursor))
+                {
+                    var isThere = run.Rows.Any(r => r.List == list.Name);
+                    if (isThere)
+                        open.Add(list.Name);
+                    Assert.True((model.Rows(list.Name) > 0) == isThere || isOneAtATime && !isThere, $"{beginning.Key}, {situation.Key}: {list.Name}");
+                }
                 // Every command there is can be clicked for, or there's nothing that says it takes any.
                 var asked = menu.Elements.Values.Select(e => e.Press).OfType<string>().ToList();
                 Assert.True(asked.Count == 0 || MenuModels.For(menu).Commands.All(c => asked.Contains(c.Name)), beginning.Key);
+            }
+            Assert.All(isOneAtATime ? MenuModels.Of(beginning.Kind).Lists.Where(l => l.HasCursor) : [], l => Assert.Contains(l.Name, open));
+        }
+    }
+
+    /// <summary>In the preview of a menu that has the game's own screens, each that's a record has its own menu there, and what's in it is picked by where it's seen.</summary>
+    [Fact]
+    public void TheMenusOnAMenusScreensAreMadeUpToo()
+    {
+        var plugins = Session().Plugins;
+        Assert.Equal(["system-trek", "party-inventory"], On(MenuKind.Pause, "party"));
+        Assert.Equal(["system-battle", "party-buying"], On(MenuKind.Pause, "shop"));
+        Assert.Equal(["system-battle", "party-paused-battle"], On(MenuKind.Pause, "battle"));
+        Assert.Equal(["system-title"], On(MenuKind.Title, "menu"));
+        Assert.Equal(["system-short-pause"], On(MenuKind.ShortPause, "up"));
+
+        var run = new MenuRun(plugins, MenuSituations.On(MenuSituations.Of(MenuKind.Title).First(s => s.Key == "menu").Make(plugins), "system")!.Make(plugins), keepsPlaces: true);
+        run.Update();
+        var item = run.Places.First(p => p is { IsSeen: true, Row: 1 });
+        var there = item.On("menu", 100, 50, 2, new MenuRect(0, 0, 4000, 4000))!;
+        Assert.Equal(($"menu.{item.Element}", 1, 100 + 2 * item.Box.Left, 50 + 2 * item.Box.Bottom), (there.Element, there.Row, there.Box.Left, there.Box.Bottom));
+        Assert.Null(item.On("menu", 100, 50, 2, new MenuRect(0, 0, 60, 60)));
+
+        IEnumerable<string> On(MenuKind kind, string situation)
+        {
+            var holder = MenuSituations.Of(kind).First(s => s.Key == situation).Make(plugins);
+            foreach (var screen in MenuModels.ScreensOf(kind))
+            {
+                if (MenuSituations.On(holder, screen) is not { } with)
+                    continue;
+                var on = new MenuRun(plugins, with.Make(plugins), keepsPlaces: true);
+                on.Update();
+                Assert.NotEmpty(on.Pieces);
+                yield return $"{screen}-{with.Key}";
             }
         }
     }

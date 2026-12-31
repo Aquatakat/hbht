@@ -24,10 +24,10 @@ public static partial class MenuModels
             ["weapon", "gloves", "ring1", "helmet", "amulet", "cloak", "armor", "belt", "boots", "shield", "wand", "ring2", "scroll1", "scroll2", "scroll3"];
     }
 
-    /// <summary>What all of these windows know besides.</summary>
     /// <summary>What each of the pause menu's tabs has, told by that menu's <c>screen.veil</c>.</summary>
     private static MenuValueInfo Veiled => new(Veil, MenuValueKind.Measure, "How far the tab has faded into its paper as it's beside the one that's open, from 0 to 1. The pause menu's own menu says how far that is.", IsMoving: true);
 
+    /// <summary>What all of these windows know besides.</summary>
     public const string InBattle = "battle", Mouse = "mouse", Veil = "veil", WindowOpacity = "window.opacity";
 
     /// <summary>Which of the member's lists is open, and a number that goes up or down as the next or the last one opens.</summary>

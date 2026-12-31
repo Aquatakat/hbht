@@ -59,7 +59,10 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
 
     public bool IsUsed(string list) => list != Beside;
 
-    public float Moving(string name) => _moves?.Invoke(name, _moved) ?? throw new ArgumentException($"Nothing called {name} moves.", nameof(name));
+    /// <summary>How far a tab's is faded into its paper, as the menu that has it says, or null for as it was made.</summary>
+    public float? Veil { get; set; }
+
+    public float Moving(string name) => name == MenuModels.Veil && Veil is { } veil ? veil : _moves?.Invoke(name, _moved) ?? throw new ArgumentException($"Nothing called {name} moves.", nameof(name));
 
     public int Ticks { get; private set; }
 
@@ -164,6 +167,23 @@ public sealed record MenuSituation(string Key, string Label, Func<PluginSet, Men
 /// <summary>What each kind of menu is shown with in the editor, the first of them unless another's picked. A new kind's go here.</summary>
 public static partial class MenuSituations
 {
+    /// <summary>What's on one of the game's own screens in a menu that's being shown, or null for one that no menu's on: the shop where the Party tab is by itself, and in a battle what there is then.</summary>
+    public static MenuSituation? On(MenuSample holder, string screen)
+    {
+        var (isAlone, isBattle) = holder.Kind == MenuKind.Pause ? ((bool)holder.Value(MenuModels.TabAlone)!, !(bool)holder.Value(MenuModels.TabWorld)! && !(bool)holder.Value(MenuModels.TabAlone)!) : (false, false);
+        return (screen, holder.Kind) switch
+        {
+            ("system", MenuKind.Title) => Of(MenuKind.System, "title"),
+            ("system", MenuKind.ShortPause) => Of(MenuKind.System, "short-pause"),
+            ("system", _) => Of(MenuKind.System, isAlone || isBattle ? "battle" : "trek"),
+            ("party", _) when isAlone => Of(MenuKind.Barter, "buying"),
+            ("party", _) => Of(MenuKind.Party, isBattle ? "paused-battle" : "inventory"),
+            _ => null,
+        };
+
+        static MenuSituation Of(MenuKind kind, string key) => MenuSituations.Of(kind).First(s => s.Key == key);
+    }
+
     private static readonly string[] Answers =
     [
         "I'm looking for the old mill.",
