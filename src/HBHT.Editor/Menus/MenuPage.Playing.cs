@@ -13,6 +13,7 @@ public partial class MenuPage
     private readonly CheckButton _changes = new() { Text = "Values", TooltipText = "Have the menu show something else than what's made up for it: its values, the flags it goes by, and the player's switches. It's only for a look, and changes nothing of the mod.", FocusMode = FocusModeEnum.None };
     private readonly Button _lua = new() { FocusMode = FocusModeEnum.None };
     private readonly Button _along = new() { Text = "Show it alongside", TooltipText = "The game shows this HUD with its own, and with other mods'. This names it in the game record's alongside, aidyn:game/0.", FocusMode = FocusModeEnum.None };
+    private readonly Button _open = new() { Text = "Open it in the game", TooltipText = "Starts the game with the mod as it is now, saved or not, from where the editor's game stands, with this menu up.", FocusMode = FocusModeEnum.None };
     private readonly MenuValues _values = new() { Visible = false };
     // What was last asked for or gone wrong, which stays until something else is done.
     private string? _heard;
@@ -21,7 +22,7 @@ public partial class MenuPage
 
     private void ListenToPlaying()
     {
-        foreach (var control in new Control[] { _along, _play, _changes, _lua })
+        foreach (var control in new Control[] { _open, _along, _play, _changes, _lua })
             _bar.AddChild(control);
         _play.Toggled += on =>
         {
@@ -29,6 +30,7 @@ public partial class MenuPage
             (Preview.IsPlayed, _heard) = (on, null);
             Say();
         };
+        _open.Pressed += () => Tab.PlayMenu(_record!.Value);
         _along.Pressed += () => Do(() => new RecordForm(State.Session, Game).AddEntry(FieldPath.Root.Field("alongside"), _record!.Value.ToString()));
         _changes.Toggled += on => _values.Visible = on && _menu is not null;
         _values.Changed += () =>
@@ -72,6 +74,9 @@ public partial class MenuPage
         (_play.Visible, _changes.Visible, _values.Visible) = (canTry, canTry, canTry && _changes.ButtonPressed);
         var game = State.Plugins.TrySingleton<GameRecord>();
         _along.Visible = canTry && State.Session.Mod is not null && MenuModels.Huds.Contains(_menu!.Kind) && game?.Menus?.GetValueOrDefault(_menu.Kind) != _record && game?.Alongside?.ContainsKey(_record!.Value) != true;
+        _open.Visible = canTry && _menu!.Kind == MenuKind.Custom;
+        // Nothing of the game's is of these kinds, for one to be used in its place.
+        _use.Visible &= _menu is { Kind: not (MenuKind.Custom or MenuKind.Part) };
         _use.Visible &= game?.Alongside?.ContainsKey(_record!.Value) != true;
         var hasFile = _menu?.Lua is { } lua && LuaFiles.IdOf(lua.File) is { } file && State.Catalog.Find(file) is not null;
         _lua.Visible = canTry && _menu!.Kind != MenuKind.Part && (hasFile || _menu.Lua is null && _fields.CanChange);

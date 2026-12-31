@@ -85,7 +85,7 @@ public sealed class PlaytestTests(Na10Import import) : IDisposable
         var settings = SettingsFile(new Settings { MusicVolume = 12, Fullscreen = true, MouseSensitivity = 3 });
         var before = FilesOf(_temp.Root);
 
-        var made = PlaytestFolder.Make(session.Plugins, "The mod", PlaytestStart.Of(session.Plugins, GameState.NewGame(session.Plugins).Save()).Save, settings);
+        var made = PlaytestFolder.Make(session.Plugins, "The mod", PlaytestStart.Of(session.Plugins, GameState.NewGame(session.Plugins).Save()).Save, settings, Id("sample:menu/ledger"));
         try
         {
             var folder = PlaytestFolder.At(made.Path)!;
@@ -99,13 +99,13 @@ public sealed class PlaytestTests(Na10Import import) : IDisposable
             Assert.Equal(("The mod", Environment.ProcessId), (folder.Name, folder.Owner));
 
             // It starts from the save, in the player's settings but for the window's.
-            Assert.Equal(["--save", Path.Combine(folder.Path, "start.json")], folder.Options);
+            Assert.Equal(["--save", Path.Combine(folder.Path, "start.json"), "--open", "sample:menu/ledger"], folder.Options);
             Assert.Empty(GameState.Load(plugins, SaveFile.Read(folder.Options[1], plugins)).Problems);
             var its = Settings.Load(Path.Combine(folder.Path, "settings.json"));
             Assert.Equal((12, 3f, false, false), (its.MusicVolume, its.MouseSensitivity, its.Fullscreen, its.CheckForUpdates));
 
             // What it's told to write by is the folder's, and what was there is as it was.
-            Assert.All(folder.Options.Skip(1).Append(folder.Log), p => Assert.StartsWith(folder.Path, p, StringComparison.Ordinal));
+            Assert.All([folder.Options[1], folder.Log], p => Assert.StartsWith(folder.Path, p, StringComparison.Ordinal));
             var after = FilesOf(_temp.Root);
             Assert.Equal(before.Keys.Order(), after.Keys.Order());
             Assert.All(before, f => Assert.Equal(f.Value, after[f.Key]));

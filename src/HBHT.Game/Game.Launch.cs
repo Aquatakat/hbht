@@ -17,6 +17,9 @@ public partial class Game
     /// <summary>The party's turns played by script (<c>--battle-plan</c>), kept for the run as the launch options' settings are (<see cref="Relaunch"/>).</summary>
     private Core.Combat.BattlePlan? _battlePlan;
 
+    /// <summary>How many seconds of trek there are before a menu comes up by <c>--open</c>.</summary>
+    private const double BeforeOpening = 1;
+
     /// <summary>
     /// Carries out the options that drive the run, in the order they apply: the menu, the free camera, the input held
     /// and pressed, the cut-scene and cinematic to play, and the screenshot, which waits for what's before it. Once a run: the
@@ -51,6 +54,13 @@ public partial class Game
                 break;
         }
 
+        if (options.Open is { } own)
+        {
+            Unreplayable("--open");
+            // The world stands still under it, so first the player lands, the camera gets behind him and the HUD comes up.
+            GetTree().CreateTimer(BeforeOpening).Timeout += () => _session!.BringUp(own);
+        }
+
         if (options.Restarted is { } asked)
             ComeBack(asked, options);
 
@@ -60,7 +70,7 @@ public partial class Game
             _camera.Current.GlobalPosition = new Vector3(p[0], p[1], p[2]);
             _camera.Current.Rotation = new Vector3(_camera.Pitch, _camera.Yaw, 0);
         }
-        var hold = Math.Max(Hold(options.Hold), Press(options.Press));
+        var hold = Math.Max(options.Open is null ? 0 : BeforeOpening, Math.Max(Hold(options.Hold), Press(options.Press)));
         if (options.CutScene is { } cutscene)
         {
             Unreplayable("--cutscene");

@@ -25,7 +25,7 @@ public partial class MainView
     /// <summary>What a game is started from.</summary>
     private enum PlayFrom { Game, Spot, NewGame }
 
-    private async Task PlayAsync(PlayFrom from, PlaytestSpot? spot = null)
+    private async Task PlayAsync(PlayFrom from, PlaytestSpot? spot = null, RecordId? opens = null)
     {
         if (_state is not { } state)
             return;
@@ -57,7 +57,7 @@ public partial class MainView
             (start, folder) = await Task.Run(() =>
             {
                 var start = game is null ? null : PlaytestStart.Of(plugins, game, spot);
-                return (start, PlaytestFolder.Make(plugins, name, start?.Save, DataPaths.Settings));
+                return (start, PlaytestFolder.Make(plugins, name, start?.Save, DataPaths.Settings, opens));
             });
         }
         catch (PlaytestException e)
@@ -76,7 +76,7 @@ public partial class MainView
         _run = PlaytestRun.Start(OS.GetExecutablePath(), AppFolder.Exported ? [] : ["--path", ProjectSettings.GlobalizePath("res://")], folder);
         if (from == PlayFrom.Spot)
             _playedAt = spot;
-        _playing = $"{name}{(start?.Save.Place is { } place ? string.Create(CultureInfo.InvariantCulture, $", from {place.Chunk} {place.Position.X:0.#},{place.Position.Z:0.#} in {RecordNames.Of(state.Catalog, place.MapSet)}") : ", from a new game's opening")}";
+        _playing = $"{name}{(start?.Save.Place is { } place ? string.Create(CultureInfo.InvariantCulture, $", from {place.Chunk} {place.Position.X:0.#},{place.Position.Z:0.#} in {RecordNames.Of(state.Catalog, place.MapSet)}") : ", from a new game's opening")}{(opens is { } menu ? $", with {RecordNames.Of(state.Catalog, menu)} up" : "")}";
         var passed = start?.Passed is { Count: > 0 } over ? $" Passed over as seen, as it starts there: {string.Join(", ", over.Select(p => RecordNames.Of(state.Catalog, p)))}." : "";
         var left = (Workspace.Typed.Records.Count > 0 ? $" What's typed on the JSON tab of {string.Join(", ", Workspace.Typed.Records)} isn't applied, so it isn't in it." : "")
             + (Refused() is { Count: > 0 } refused ? $" What's typed in {Listed(refused)} was refused, so it isn't in it." : "");

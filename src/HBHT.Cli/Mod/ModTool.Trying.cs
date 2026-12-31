@@ -309,8 +309,14 @@ internal sealed partial class ModTool
             throw new ModEditException("The game would refuse it, so it wasn't started.");
         }
         var picture = args.Get("picture") is { } file ? Path.GetFullPath(Path.Combine(_folder, file)) : null;
+        var opens = args.Get("open") is { } named ? OwnMenu(named) : (RecordId?)null;
         PlaytestStart? start = null;
-        if (!args.Has("new"))
+        if (args.Has("new"))
+        {
+            if (opens is not null)
+                throw new ModEditException("--new plays the opening first, so there's no menu to --open.");
+        }
+        else
         {
             var spot = args.Left > 0 ? PlaceOf(args) : null;
             start = StartAt(GameFor(args).Save(), spot);
@@ -322,7 +328,7 @@ internal sealed partial class ModTool
         args.Done();
         var (program, first) = Program();
         PlaytestFolder.Sweep();
-        var folder = PlaytestFolder.Make(Plugins, _mod is null ? "Everything installed" : Session.Mod!.Manifest.Name, start?.Save, DataPaths.Settings);
+        var folder = PlaytestFolder.Make(Plugins, _mod is null ? "Everything installed" : Session.Mod!.Manifest.Name, start?.Save, DataPaths.Settings, opens);
         if (picture is not null)
         {
             PlayForPicture(program, first, folder, picture);
@@ -341,6 +347,16 @@ internal sealed partial class ModTool
         }
         _out.WriteLine(run.Failed ? $"It stopped by itself, with error {run.ExitCode}." : "It was closed.");
         _failed = run.Failed;
+    }
+
+    /// <summary>A menu that can be brought up by itself, or the refusal that says where one that can't is seen.</summary>
+    private RecordId OwnMenu(string named)
+    {
+        var id = There(named);
+        if (id.Type != RecordTypes.Menu || Plugins.TryGet<MenuRecord>(id) is not { } menu)
+            throw new ModEditException($"--open is for a menu, and {id} isn't one that can be read.");
+        return menu.Kind == MenuKind.Custom ? id
+            : throw new ModEditException($"{id} is {MenuModels.Of(menu.Kind).What}, which the game brings up by itself where it belongs. --open is for a menu whose kind is Custom. mod picture {id} draws this one.");
     }
 
     /// <summary>The game with the player at a place, or for someone, beside them and facing them.</summary>

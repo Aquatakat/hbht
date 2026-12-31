@@ -46,7 +46,8 @@ internal sealed partial class ModTool
     private ModSession? _session;
     private ValueWords? _words;
     private bool _json;
-    private bool _wantsCheck;
+    // Whether what's wrong with a mod is looked for in its sounds too, which takes a while.
+    private bool _hears;
     // What was tried failed: a handler, a conversation or the game.
     private bool _failed;
     private bool _isOneOfMany;
@@ -103,9 +104,7 @@ internal sealed partial class ModTool
             return Edit(verb, args);
         verb.Do(this, args);
         args.Done();
-        if (!_wantsCheck)
-            return _failed ? HasProblems : Fine;
-        return SayProblems() ? Fine : HasProblems;
+        return _failed ? HasProblems : Fine;
     }
 
     private static ModVerb Find(string name) => Verbs.FirstOrDefault(v => v.Name == name)
@@ -195,6 +194,32 @@ internal sealed partial class ModTool
         return SayProblems() ? Fine : HasProblems;
     }
 
+    /// <summary>
+    /// Says what's wrong with the mod, or where none is named and there are several, with each in turn, and then which changes to menus aren't seen beside the other mods that are installed.
+    /// </summary>
+    private void Check()
+    {
+        IReadOnlyList<string> mods = _mod is not null ? [_mod] : [.. ModSession.ModsIn(_plugins).Select(m => m.Id)];
+        if (mods.Count == 0)
+            Opened();
+        var (asked, first) = (_mod, true);
+        foreach (var mod in mods)
+        {
+            (_mod, _session, _hears) = (mod, null, true);
+            if (asked is null && !_json)
+                _out.WriteLine($"{(first ? "" : "\n")}{mod}:");
+            _failed |= !SayProblems();
+            first = false;
+        }
+        (_mod, _session, _hears) = (asked, null, false);
+        // Each was checked over what it needs alone, and this is of all that are installed together.
+        var unseen = MenusUnseen.In(PluginSet.LoadInstalledWithProblems(_plugins)).Where(u => asked is null || u.Plugin == asked || u.By == asked).ToList();
+        if (_json)
+            Json(unseen.Select(u => (JsonNode)new JsonObject { ["plugin"] = u.Plugin, ["record"] = u.Menu.ToString(), ["path"] = "", ["message"] = u.ToString(), ["isNote"] = true }));
+        else if (unseen.Count > 0)
+            _out.WriteLine($"{(asked is null ? "\n" : "")}With all that's installed:\n{string.Join("\n", unseen.Select(u => $"  {u}"))}");
+    }
+
     /// <summary>Says what's wrong with the mod, or that nothing is. Returns whether it's clean.</summary>
     private bool SayProblems()
     {
@@ -206,7 +231,7 @@ internal sealed partial class ModTool
                 ["plugin"] = p.Plugin, ["file"] = p.File, ["line"] = p.Line, ["record"] = p.About?.ToString(), ["path"] = p is RecordProblem r ? r.Path : ((LoadProblem)p).Path, ["message"] = p.Message,
             }));
             Json(lua.Select(l => (JsonNode)new JsonObject { ["plugin"] = _mod, ["file"] = $"{LuaFiles.Folder}/{l.File.Key}", ["line"] = l.Line, ["record"] = l.File.ToString(), ["path"] = "", ["message"] = l.Message }));
-            Json(ModNotes.Of(Session, hears: _wantsCheck).Select(n => (JsonNode)new JsonObject { ["plugin"] = _mod, ["record"] = n.Record.ToString(), ["path"] = n.Path, ["message"] = n.Says, ["isNote"] = true }));
+            Json(ModNotes.Of(Session, hears: _hears).Select(n => (JsonNode)new JsonObject { ["plugin"] = _mod, ["record"] = n.Record.ToString(), ["path"] = n.Path, ["message"] = n.Says, ["isNote"] = true }));
             return report.IsClean && lua.Count == 0;
         }
         if (report.IsClean && lua.Count == 0)
@@ -240,7 +265,7 @@ internal sealed partial class ModTool
 
     private void SayNotes()
     {
-        var notes = ModNotes.Of(Session, hears: _wantsCheck);
+        var notes = ModNotes.Of(Session, hears: _hears);
         if (notes.Count == 0)
             return;
         _out.WriteLine("Worth a look, though the game starts with it:");

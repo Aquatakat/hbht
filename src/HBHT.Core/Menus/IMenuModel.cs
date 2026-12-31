@@ -18,6 +18,9 @@ public interface IMenuModel
     /// <summary>How many ticks the game has stepped it for, which everything that moves in its menu goes by.</summary>
     int Ticks { get; }
 
+    /// <summary>Whether its ticks stand still while it's up, as the game does under a menu of a mod's own. What it shows is still read, and nothing in it moves.</summary>
+    bool IsStill => false;
+
     /// <summary>Whether it's up. One that's gone keeps what it had, for its menu to fade out on.</summary>
     bool Shown { get; }
 

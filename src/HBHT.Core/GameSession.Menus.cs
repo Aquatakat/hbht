@@ -16,6 +16,9 @@ public sealed partial class GameSession
     /// <summary>What a menu's op has take over from trek, and which menu's, until the next tick.</summary>
     private (ScriptOp Op, string Asker)? _menusTakeOver;
 
+    /// <summary>Has a menu of a mod's own come up as soon as trek has nothing else up, as the op <c>menu.open</c> does.</summary>
+    public void BringUp(RecordId menu) => Menus.Do(new ScriptOp.MenuOpen(menu));
+
     private void ReadyMenus()
     {
         Menus.Warn = _host.Warn;

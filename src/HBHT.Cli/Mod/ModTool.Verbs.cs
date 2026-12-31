@@ -43,8 +43,8 @@ internal sealed partial class ModTool
               mod fields trigger do
             """, (t, a) => t.Fields(a)),
         new("changes", "[id]", "everything the mod says, field by field, against what's beneath it", "", (t, a) => t.Changes(a)),
-        new("check", "", "what's wrong with the mod, with its file, line and field",
-            $"Ends with {Fine} where nothing is and {HasProblems} where something is, as every command that changes the mod does; {Refused} is a command that was refused, which changed nothing, and {Broke} one that went wrong by a mistake of HBHT's own. What it says is worth a look, such as choices that run out in a conversation, isn't a problem. The mod's sounds are heard through for theirs, about a second for each song.", (t, a) => { t.Opened(); t._wantsCheck = true; }),
+        new("check", "", "what's wrong with the mod, or with no --mod where there are several, with each, with its file, line and field",
+            $"Ends with {Fine} where nothing is and {HasProblems} where something is, as every command that changes the mod does; {Refused} is a command that was refused, which changed nothing, and {Broke} one that went wrong by a mistake of HBHT's own. What it says is worth a look, such as choices that run out in a conversation, isn't a problem. The mod's sounds are heard through for theirs, about a second for each song. Where another mod that's installed has a menu of its own in the place of one that this changes, or the other way round, it says that too.", (t, a) => t.Check()),
         new("list", "", "the mods that are installed", "", (t, a) => t.List()),
 
         new("model", "<actor, entity, scene or shot> <file.glb>", "writes one of the game's models out, to make an animation for it in Blender, or a shot, to move its camera there",
@@ -215,13 +215,14 @@ internal sealed partial class ModTool
               mod fire sample:trigger/bounty --set sample:flag/returned
               mod fire combatant.died --about aidyn:entity/0x026D --round 3 --set sample:flag/returned
             """, (t, a) => t.Fire(a)),
-        new("play", "[place] [--new] [--join entities] [--set flags] [--clear flags] [--have items] [--game save] [--picture file.png]", "starts the game with the mod, where you say",
+        new("play", "[place] [--open menu] [--new] [--join entities] [--set flags] [--clear flags] [--have items] [--game save] [--picture file.png]", "starts the game with the mod, where you say",
             $"""
             The player stands at the place, or beside someone and facing them, in a new game whose opening is over, or a save's. It has the mod, what it needs and nothing else that's installed,
             and what's saved in it is gone once it's closed. Its window is for the author to play in: the command goes on until that's closed, and says what the game warns of meanwhile, and ends with {HasProblems} if the game crashed. With
-            --picture it's a picture of how the game looks there instead, with no window. --new is a new game from its opening.
+            --picture it's a picture of how the game looks there instead, with no window. --new is a new game from its opening. --open has a menu of the mod's own, one whose kind is Custom, come up at once.
               mod play aidyn:mapobject/0/I08/sample:maren --set sample:flag/returned
               mod play I08 17,77 --picture camp.png
+              mod play --open my_mod:menu/board --set my_mod:flag/rats
             """, (t, a) => t.Play(a)),
         new("picture", "<id or place> <file.png> [--tab preview] [--field effects[0]] [--line 12] [--outside] [--holding hbht:grip/bow] [--situation long-line] [--style smallest] [--row 12] [--then night] [--then-row 3] [--ticks 7] [--set flag.my_mod:met=true] [--pad] [--collision] [--size 1600x900] [--window]", "a picture of a record as the editor shows it, of a place on the map, or of a cut-scene at a line",
             """

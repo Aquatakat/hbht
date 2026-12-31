@@ -90,6 +90,45 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         Assert.DoesNotContain("Clear Cells", Does("check", "-m", "reaches"), StringComparison.Ordinal);
     }
 
+    /// <summary>A menu of a mod's own is the only kind that play opens, and one of the game's kinds is said to be the game's to bring up.</summary>
+    [Fact]
+    public void OnlyAMenuOfAModsOwnIsOpenedByCommand()
+    {
+        New("opens");
+        Assert.Contains("which the game brings up by itself", Refuses("play", "--open", "aidyn:menu/popup", "-m", "opens"), StringComparison.Ordinal);
+        Assert.Contains("isn't one that can be read", Refuses("play", "--open", "aidyn:item/0x0100", "-m", "opens"), StringComparison.Ordinal);
+    }
+
+    /// <summary>With no mod named each is checked in turn, and then what one changes of a menu that another has put its own in place of, which each by itself can't know.</summary>
+    [Fact]
+    public void EveryModIsCheckedAndWhatOneHidesOfAnother()
+    {
+        const string Unseen = "What colours changes of aidyn:menu/conversation isn't seen, as talk has the game use talk:menu/box in its place.";
+        try
+        {
+            New("broken");
+            Run("""{ "patch": "aidyn:item/0x0100", "price": "dear" }""", "write", "-m", "broken");
+            New("colours");
+            Run("""{ "patch": "aidyn:menu/conversation", "elements": { "box": { "y": -24 } } }""", "write", "-m", "colours");
+            New("talk");
+            Run("""[{ "id": "talk:menu/box", "kind": "Conversation", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "a" } }, "elements": { "a": { "text": "{line}", "look": "aidyn:menulook/conversation_line" } } }, { "patch": "aidyn:game/0", "menus": { "Conversation": "talk:menu/box" } }]""", "write", "-m", "talk");
+
+            var (ended, said) = Run("", "check");
+            Assert.Equal(ModTool.HasProblems, ended);
+            Assert.Matches(@"(?s)broken:\n1 problem, .*\n\ncolours:\nNo problems\.\n.*\n\ntalk:\nNo problems\.\n.*\n\nWith all that's installed:\n  " + Regex.Escape(Unseen) + "\n$", said);
+            foreach (var mod in new[] { "colours", "talk" })
+                Assert.Contains(Unseen, Does("check", "-m", mod), StringComparison.Ordinal);
+            Assert.DoesNotContain("isn't seen", Run("", "check", "-m", "broken").Said, StringComparison.Ordinal);
+            Assert.Contains("\"isNote\":true", Does("check", "--json", "-m", "talk"), StringComparison.Ordinal);
+        }
+        finally
+        {
+            // The rest are checked among what's installed too.
+            foreach (var mod in new[] { "broken", "colours", "talk" })
+                Directory.Delete(Path.Combine(plugins.Folder, mod), recursive: true);
+        }
+    }
+
     /// <summary>What's wrong in a mod's Lua is said with its line as it's written and as it's checked, though the game would find it only as it ran, and a handler that fails says where.</summary>
     [Fact]
     public void AModsLuaIsCheckedAndTried()

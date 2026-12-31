@@ -22,7 +22,8 @@ public sealed class PlaytestFolder
 
     /// <param name="Owner">The process that made it, which the game doesn't outlive.</param>
     /// <param name="Plugins">In the order they load.</param>
-    private sealed record Contents(int Owner, string Name, IReadOnlyList<Listed> Plugins);
+    /// <param name="Opens">A menu of a mod's own to begin with, or null.</param>
+    private sealed record Contents(int Owner, string Name, IReadOnlyList<Listed> Plugins, RecordId? Opens = null);
 
     /// <param name="Folder">The plugin's own, with its assets.</param>
     /// <param name="Files">The folder in this one with its text files as they're being edited, or null for those in its own.</param>
@@ -42,8 +43,8 @@ public sealed class PlaytestFolder
     /// <summary>Where the game writes its log.</summary>
     public string Log => System.IO.Path.Combine(Path, LogName);
 
-    /// <summary>The game's options: the save to start from, or with none, a new game from its opening.</summary>
-    public IReadOnlyList<string> Options => File.Exists(Start) ? ["--save", Start] : ["--opening", "on"];
+    /// <summary>The game's options: the save to start from, or with none, a new game from its opening; and the menu that comes up first, if any.</summary>
+    public IReadOnlyList<string> Options => [.. File.Exists(Start) ? ["--save", Start] : (string[])["--opening", "on"], .. _contents.Opens is { } menu ? ["--open", menu.ToString()] : (string[])[]];
 
     private string Start => System.IO.Path.Combine(Path, StartName);
 
@@ -54,7 +55,8 @@ public sealed class PlaytestFolder
     /// <param name="name">What to call it in the window's title, such as the mod's name.</param>
     /// <param name="start">The game to start from, or null for a new one with its opening.</param>
     /// <param name="settings">The player's settings file, which is copied.</param>
-    public static PlaytestFolder Make(PluginSet plugins, string name, SaveGame? start, string settings)
+    /// <param name="opens">A menu of a mod's own that comes up as the game starts, or null.</param>
+    public static PlaytestFolder Make(PluginSet plugins, string name, SaveGame? start, string settings, RecordId? opens = null)
     {
         var path = Directory.CreateTempSubdirectory(Prefix).FullName;
         try
@@ -71,7 +73,7 @@ public sealed class PlaytestFolder
                 }
                 listed.Add(new Listed(System.IO.Path.GetFullPath(plugin.Directory), files, plugin.Assets));
             }
-            var folder = new PlaytestFolder(path, new Contents(Environment.ProcessId, name, listed));
+            var folder = new PlaytestFolder(path, new Contents(Environment.ProcessId, name, listed, opens));
             File.WriteAllText(System.IO.Path.Combine(path, FileName), JsonSerializer.Serialize(folder._contents, PluginJson.Options));
             if (start is not null)
                 SaveFile.Write(folder.Start, start);

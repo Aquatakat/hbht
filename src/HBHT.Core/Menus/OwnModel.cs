@@ -121,6 +121,8 @@ public sealed class OwnModel : IMenuModel
 
     public int Ticks => Inner.Ticks;
 
+    public bool IsStill => Inner.IsStill;
+
     public bool Shown => Inner.Shown;
 
     public int ShownFrom => Inner.ShownFrom;

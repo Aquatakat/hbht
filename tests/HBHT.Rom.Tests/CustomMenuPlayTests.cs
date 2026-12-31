@@ -106,6 +106,21 @@ public sealed class CustomMenuPlayTests(Na10Import fixture, ITestOutputHelper ou
 
     private static readonly ScriptOp Board = Open("jobs:menu/board");
 
+    /// <summary>One that the command line or the editor asks for comes up once trek is ready for it, and one that can't is said.</summary>
+    [Fact]
+    public void AMenuCanBeBroughtUpAsTheGameStarts()
+    {
+        var host = HeadlessHost.From(StorySaves.Game(With(), 'C'), HeadlessOptions.Default with { LeavesMenus = false }, opening: false);
+        host.Menus = new HandsOff();
+        host.Session.BringUp(RecordId.Parse("jobs:menu/board"));
+        for (var i = 0; i < 600 && Top(host) is null; i++)
+            host.Step();
+        Assert.Equal(("board", "Jobs to do"), (Top(host)?.Record.Id.Key, Top(host)?.Value("title")));
+        Assert.Empty(Said(host));
+        host.Session.BringUp(RecordId.Named(RecordTypes.Menu, "popup"));
+        Assert.Contains("what opens is a menu whose kind is Custom", Assert.Single(Said(host)), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AModsMenuIsWorkedByThePadAndByThePointer()
     {

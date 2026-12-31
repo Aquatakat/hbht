@@ -32,6 +32,8 @@ public sealed class TrekHudModel(GameState game, TrekHud hud, Func<Vector3> look
 
     public int Ticks => hud.Ticks;
 
+    public bool IsStill => game.Menus.IsHeld;
+
     public bool Shown
     {
         get
@@ -83,8 +85,6 @@ public sealed class TrekHudModel(GameState game, TrekHud hud, Func<Vector3> look
 
     /// <summary>The minutes since midnight.</summary>
     private int Minutes => (int)(game.Clock.Time % Calendar.GameClock.Day / (Calendar.GameClock.Day / (24 * 60)));
-
-    
 
     public IMinimap Map => hud.Minimap;
 

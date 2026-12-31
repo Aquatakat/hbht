@@ -158,6 +158,35 @@ public sealed class OwnMenusGuideTests(Na10Import fixture) : IDisposable
         }
     }
 
+    /// <summary>The world stands still under the board, and the tracker has a job that's taken there at once, without anything else in it going on.</summary>
+    [Fact]
+    public void TheTrackerShowsAJobAsItsTakenOffTheBoard()
+    {
+        const string Counted = "local calls = 0 function tick() calls = calls + 1 menu.set('calls', calls) menu.set('any', menu.get('flag.mymod:rats')) end";
+        var set = With(more: """[{ "patch": "mymod:menu/tracker", "lua": { "file": "mymod:click.lua" }, "own": { "calls": { "kind": "Number" } } }]""", lua: Counted);
+        var host = Play(set);
+        var run = Show(set, TrekHudModel.For(host.Session.Trek), Assert.Single(HudsAlongside.Of(set, MenuKind.TrekHud)));
+        Open(host);
+        run.Update();
+        var calls = (int)run.Told.Value("calls")!;
+        Idle();
+        Assert.Equal((calls, false), (run.Told.Value("calls"), run.Told.Value("any")));
+        host.Press(MenuAction.Accept);
+        Idle();
+        Assert.Equal((calls + 1, true), (run.Told.Value("calls"), run.Told.Value("any")));
+        Assert.Contains(run.Pieces, p => p.Element == "rats");
+        Assert.Null(run.LuaProblem);
+
+        void Idle()
+        {
+            for (var i = 0; i < 20; i++)
+            {
+                host.Step();
+                run.Update();
+            }
+        }
+    }
+
     [Fact]
     public void TheHintsAreHiddenByTheirKeyAndSayWhichItIs()
     {

@@ -249,6 +249,7 @@ public sealed class MenuRun
                 _isTurned |= read.Read(Model.Steps(read.List), Model.Held(read.List), clock, _clock);
         }
         _own?.Bring(Model.Shown && Model.Version > 0);
+        ReadOnward(isTicked: _ticks > before);
         var screen = _screen ?? ((int)Math.Round(Height * 4 / 3.0), Height);
         var version = _told.Version;
         var prompted = _plan.HasButtons ? Prompts.Version : 0;
@@ -276,6 +277,25 @@ public sealed class MenuRun
     private const int MostLuaTicks = 10;
 
     private int _startedFrom, _shownFrom, _late;
+
+    // What there was to read when its Lua last had a tick, or a look in place of one.
+    private (int Model, int Named) _readAt;
+
+    /// <summary>
+    /// Has its Lua read what's changed while the game stands still under another menu, as a tick would once it goes on: a job that's taken on a board is on the list beside it at once. It's called once for each change, so
+    /// that nothing it moves by the tick goes on.
+    /// </summary>
+    private void ReadOnward(bool isTicked)
+    {
+        if (_own is null || !isTicked && !Model.IsStill)
+            return;
+        var now = (Model.Version, _named.Version);
+        if (now == _readAt)
+            return;
+        _readAt = now;
+        if (!isTicked)
+            _own.Tick();
+    }
 
     // Where its tracks are, and whether they were last sent somewhere by its coming up.
     private readonly MenuTracks _tracks;

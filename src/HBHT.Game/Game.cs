@@ -267,7 +267,11 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
             StartTitle(options.TitleCards && relaunch is not { TitleLogo: true });
         // Once a run: the scene started again doesn't make them again.
         if (relaunch is null)
+        {
+            foreach (var unseen in MenusUnseen.In(plugins))
+                GD.PushWarning(unseen.ToString());
             RunLaunchActions(options);
+        }
         if (fresh)
         {
             _recording?.Event(new TapeEvent(TapeEventKind.StartNewGame));

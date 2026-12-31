@@ -75,7 +75,7 @@ public partial class MainView : Control
         Workspace.RenamePressed += Rename;
         Workspace.CopyLuaPressed += file => NewLua(file);
         Workspace.KeyPressed += key => _bar.Press(key);
-        Workspace.PlayPressed += spot => _ = Report(PlayAsync(PlayFrom.Spot, spot));
+        Workspace.PlayPressed += (spot, opens) => _ = Report(PlayAsync(spot is null ? PlayFrom.Game : PlayFrom.Spot, spot, opens));
         _dock.Play.Opened += id => _ = Report(Workspace.Open(id));
         _ = BackgroundTask.Report(Task.Run(PlaytestFolder.Sweep));
         _dock.Closed += () => OpenPanel(null);

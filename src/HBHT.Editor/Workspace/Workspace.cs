@@ -88,14 +88,14 @@ public partial class Workspace : MarginContainer
     /// <summary>A tab's record is to be renamed.</summary>
     public event Action<RecordId>? RenamePressed;
 
-    /// <summary>A spot on a map is to be played from.</summary>
-    internal event Action<Core.Playtest.PlaytestSpot>? PlayPressed;
+    /// <summary>The game is to be played from a spot on a map, or with none from where the editor's stands, and with a menu that comes up at once or none.</summary>
+    internal event Action<Core.Playtest.PlaytestSpot?, RecordId?>? PlayPressed;
 
-    /// <summary>Plays from a spot, once what's being typed or nudged is taken.</summary>
-    internal void Play(Core.Playtest.PlaytestSpot spot)
+    /// <summary>Plays from a spot, or a menu, once what's being typed or nudged is taken.</summary>
+    internal void Play(Core.Playtest.PlaytestSpot? spot, RecordId? opens = null)
     {
         CommitTyping();
-        PlayPressed?.Invoke(spot);
+        PlayPressed?.Invoke(spot, opens);
     }
 
     public void Say(string text) => Said?.Invoke(text);

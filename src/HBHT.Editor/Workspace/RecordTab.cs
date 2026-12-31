@@ -106,6 +106,9 @@ public partial class RecordTab : VBoxContainer
     /// <summary>Plays the game from a spot on a map.</summary>
     internal void Play(Core.Playtest.PlaytestSpot spot) => _workspace.Play(spot);
 
+    /// <summary>Plays the game from where the editor's stands, with a menu of the mod's own coming up at once.</summary>
+    internal void PlayMenu(RecordId menu) => _workspace.Play(null, menu);
+
     /// <summary>Whether a record is open, in this tab or another.</summary>
     public bool IsOpen(RecordId record) => _workspace.Layout.Find(record) is not null;
 

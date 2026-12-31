@@ -62,7 +62,7 @@ public sealed class LaunchOptions(Dictionary<string, string> values)
     {
         "on" => true,
         "off" => false,
-        _ => !values.Keys.Any(k => k is "save" or "set" or "chunk" or "at" or "fly" or "flags" or "hold" or "press" or "menu"
+        _ => !values.Keys.Any(k => k is "save" or "set" or "chunk" or "at" or "fly" or "flags" or "hold" or "press" or "menu" or "open"
             or "cutscene" or "cinematic" or "battle" or "screenshot" or "ui-screenshot" or "frames" or "bench"),
     };
 
@@ -227,6 +227,9 @@ public sealed class LaunchOptions(Dictionary<string, string> values)
 
     /// <summary>The pause menu's tab to open, <c>1</c> for the last, or <c>loot</c>.</summary>
     public string? Menu => Text("menu");
+
+    /// <summary><c>--open &lt;menu&gt;</c>: a menu of a mod's own to bring up as soon as trek has nothing else up, as the op <c>menu.open</c> does.</summary>
+    public RecordId? Open => Text("open") is { } id ? RecordId.Parse(id) : null;
 
     /// <summary>An input to hold and for how long, as <c>action+action,seconds</c>.</summary>
     public string? Hold => Text("hold");
