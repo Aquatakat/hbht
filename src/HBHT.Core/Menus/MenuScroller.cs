@@ -10,7 +10,7 @@ public readonly record struct MenuScrolled(string Element, string List, int Row,
 /// core knows only which row the cursor is on.
 /// </summary>
 /// <remarks>All of a list's rows are measured, and only those in sight, or about to be, are laid out, so one of thousands is as quick as a short one once it has been.</remarks>
-internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease)
+internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease, MenuClipping? clip = null)
 {
     /// <summary>The most ways it's on at once. Pressed any faster, the oldest is over.</summary>
     private const int MostWays = 16;
@@ -34,6 +34,11 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
 
     // What a menu that's refused asks for is no time at all.
     private readonly float _ticks = scroll.Ticks is > 0 and <= MenuRecord.Longest ? scroll.Ticks : 0;
+
+    // How far past its edges its clip lets its rows be seen, where that's a number.
+    private readonly float _above = Past(clip?.Top), _below = Past(clip?.Bottom);
+
+    private static float Past(MenuValue<float>? by) => by?.Given is < 0 and var past ? Math.Min(-past, MenuRecord.Furthest) : 0;
 
     /// <summary>The model's list that it is.</summary>
     public string List => list;
@@ -153,9 +158,9 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
             sum += _ways[i].Off;
             (least, most) = (Math.Min(least, sum), Math.Max(most, sum));
         }
-        var first = After(least);
+        var first = After(least - _above);
         var end = first;
-        while (end < Count && _rows[end].Top < most + _window)
+        while (end < Count && _rows[end].Top < most + _window + _below)
             end++;
         Shown = (first, end - first);
     }

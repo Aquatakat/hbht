@@ -326,9 +326,9 @@ public sealed record CombatGuiFrame(
     /// <summary>The portrait of a slot's combatant in play, or null.</summary>
     public CombatPortrait? InPlay(int slot)
     {
-        foreach (var p in Portraits)
+        for (var i = 0; i < Portraits.Count; i++)
         {
-            if (p.InPlay && p.Slot == slot)
+            if (Portraits[i] is { InPlay: true } p && p.Slot == slot)
                 return p;
         }
         return null;

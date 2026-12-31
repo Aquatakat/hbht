@@ -61,9 +61,12 @@ public sealed class BattleModelTests
         Assert.Equal((2, 5f, "Fleeing", false), (model.Version, model.Moving(MenuModels.Enemies, 0, MenuModels.FighterDownFor), Of<string>(model, MenuModels.Enemies, 0, MenuModels.FighterMark), Of<bool>(model, MenuModels.Enemies, 0, MenuModels.FighterFighting)));
         drawn.Gui = Change(Frame(31), 2, p => p with { State = PortraitState.Fallen, DownAt = 25, Fled = true, Health = null });
         Assert.Equal((2, 6f), (model.Version, model.Moving(MenuModels.Enemies, 0, MenuModels.FighterDownFor)));
+        // Fallen by their own body's tick, and in play by the screen's.
+        drawn.Gui = Change(Frame(32), 2, p => p with { DownAt = 25, Health = null });
+        Assert.Equal((3, true, false), (model.Version, Of<bool>(model, MenuModels.Enemies, 0, MenuModels.FighterDown), Of<bool>(model, MenuModels.Enemies, 0, MenuModels.FighterFighting)));
         drawn.State = CombatState.TargetThrown;
-        drawn.Gui = Frame(32);
-        Assert.Equal((3, "Throw"), (model.Version, model.Value(MenuModels.Aiming)));
+        drawn.Gui = Frame(33);
+        Assert.Equal((4, "Throw"), (model.Version, model.Value(MenuModels.Aiming)));
     }
 
     private static CombatGuiFrame Change(CombatGuiFrame frame, int index, Func<CombatPortrait, CombatPortrait> to) => frame with { Portraits = [.. frame.Portraits.Select(p => p.Index == index ? to(p) : p)] };

@@ -77,7 +77,7 @@ A **track** is a line that something in a menu goes along by itself, a step each
 
 ### Edges
 
-**`clip`** cuts off what's in an element, not its own box. `{}` is at its edges. `left`, `top`, `right` and `bottom` are how far in from those it is, or by a moving value. `follow` has a side go by a part of a scene, `left_end.left_roller`: the element that has the scene, and the part; it's at the part's middle as that's drawn, and the numbers are from there. On a menu of the menus' lines a followed side is on whole pixels.
+**`clip`** cuts off what's in an element, not its own box. `{}` is at its edges. `left`, `top`, `right` and `bottom` are how far in from those it is, or by a moving value; below 0 it's past them, where a list that scrolls shows so much of the next row. `follow` has a side go by a part of a scene, `left_end.left_roller`: the element that has the scene, and the part; it's at the part's middle as that's drawn, and the numbers are from there. On a menu of the menus' lines a followed side is on whole pixels.
 
 ### Scenes
 
@@ -503,8 +503,9 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 **It differs from 1.0,** besides where the user chose to put it:
 
 - The cursor's colour goes smoothly there and back in 38 ticks, never more than 7 of 255 from 1.0's 20 steps, and the radar's throb moves each tick rather than every 2.
-- The held list gets to the cursor in 2 ticks, where 1.0's goes 10 pixels in each.
+- The held list gets to the cursor in 2 ticks however far that is, where 1.0's goes 10 pixels in each. The space under its last row isn't pointed at.
 - A popup fades over 4 ticks, as every popup does.
+- A bar may be a pixel taller where the health left comes to a whole number of them exactly, and one dot in some thousands is a pixel off, both by the last digit of a sum.
 - Two portraits that cross are drawn by their places, not in the battle's order, and a menu style that's picked in the middle of a slide has every portrait in its place at once.
 
 ## Seen in the editor

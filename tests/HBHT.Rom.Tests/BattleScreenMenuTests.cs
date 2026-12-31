@@ -202,6 +202,10 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
         step(20);
         Assert.Equal([.. Enumerable.Range(0, 5).Select(i => (120f, 76f + 19 * i))], items.Pieces.Index().Where(p => p.Item.Element == "name").Select(p => (items.DrawnOf(p.Index).Inside.Left, items.DrawnOf(p.Index).Inside.Top)));
         Assert.Equal((99f, 73f, 73f, 168f, 0f, 0f), (Of(items, "picture", 0).Image.Left, Of(items, "picture", 0).Image.Top, Of(items, "menu").Box.Top, Of(items, "menu").Box.Bottom, Of(items, "above").Opacity, Of(items, "below").Opacity));
+        // The box is cut off a pixel past its foot, where the top of a sixth shows.
+        var (_, more, _) = Hold(true, 8);
+        Assert.Equal((168f, 169f), (Of(more, "picture", 5).Image.Top, Of(more, "picture", 5).ClipInside!.Value.Bottom));
+        Assert.Equal((4, null), (more.RowAt(110, 167)?.Row, more.RowAt(110, 169)?.Row));
         // The gap under the last counts, so that three are 42 tall about 120.
         Assert.Equal((99f, 141f), Of(Hold(false, 3).Run, "menu").Box is var few ? (few.Top, few.Bottom) : default);
     }

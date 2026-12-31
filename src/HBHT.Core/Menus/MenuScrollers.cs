@@ -22,7 +22,7 @@ internal sealed class MenuScrollers(IReadOnlyList<MenuScrolled>? from = null)
     {
         if (!_all.TryGetValue(part, out var its) || its.List != list)
         {
-            _all[part] = its = new MenuScroller(list, part.Element.Scroll!, part.Element.Ease);
+            _all[part] = its = new MenuScroller(list, part.Element.Scroll!, part.Element.Ease, part.Element.Clip);
             if (from?.FirstOrDefault(f => f.Element == part.Name && f.List == list) is { Element: not null } there)
                 its.StayAt(there);
         }

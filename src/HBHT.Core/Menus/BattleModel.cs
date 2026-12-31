@@ -92,10 +92,10 @@ public sealed class BattleModel : IMenuModel
         isOther |= TakeRadar(gui.Radar);
 
         var (targets, target) = (0, default(CombatPortrait));
-        foreach (var p in gui.Portraits)
+        for (var i = 0; i < gui.Portraits.Count; i++)
         {
-            if ((p.Marks & (TargetMarks.AttackSelected | TargetMarks.SpellSelected)) != 0 && targets++ == 0)
-                target = p;
+            if ((gui.Portraits[i].Marks & (TargetMarks.AttackSelected | TargetMarks.SpellSelected)) != 0 && targets++ == 0)
+                target = gui.Portraits[i];
         }
         var rest = new Rest(gui.Log, gui.LogPortrait, AimingIn(state), targets, target.Entity, Share(target.Health), gui.Next is { } next ? gui.InPlay(next)?.Entity : null, gui.Radar is not null, gui.Radar is { Aiming: true },
             own, theirs, gui.Radar?.Bodies.Count ?? 0);
@@ -115,10 +115,12 @@ public sealed class BattleModel : IMenuModel
         {
             if (gui.Portraits[i] is not { Entity: { } entity } p || p.Place != at)
                 continue;
+            // Under Start Early someone's own body may have fallen before the screen's tick has them out of play.
+            var isFighting = p is { InPlay: true, Health: not null };
             now = now with
             {
-                Key = p.Index, There = true, Entity = entity, Hostile = p.State is PortraitState.Enemy or PortraitState.Fallen || !p.Party && p.State != PortraitState.Party, Fighting = p.InPlay,
-                Turn = p.InPlay && turn is not null && turn == p.Slot, Down = p.DownAt is not null, Fled = p.Fled, Fleeing = p.Fleeing, Mark = MarkOf(p), Health = p.Health ?? default, Known = p.Known, Effects = p.Effects,
+                Key = p.Index, There = true, Entity = entity, Hostile = p.State is PortraitState.Enemy or PortraitState.Fallen || !p.Party && p.State != PortraitState.Party, Fighting = isFighting,
+                Turn = isFighting && turn is not null && turn == p.Slot, Down = p.DownAt is not null, Fled = p.Fled, Fleeing = p.Fleeing, Mark = MarkOf(p), Health = p.Health ?? default, Known = p.Known, Effects = p.Effects,
             };
             downFor = p.DownAt is { } down ? Math.Max(gui.Ticks - down, 0) : 0;
             break;

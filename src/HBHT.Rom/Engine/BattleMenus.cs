@@ -57,7 +57,7 @@ public static class BattleMenus
 
         ["log"] = new("battle", At: new Vector2(0.5f, 1), Y: -12, Width: Px(288), Height: Px(48), Look: Menus.Box),
         ["speaker_frame"] = new("log", X: 4, Width: Px(52), Height: Px(52), Look: Menus.Portrait),
-        ["speaker"] = new("speaker_frame", X: 6, Y: 6, Width: Px(40), Height: Px(40), Image: new MenuValue<RecordId>(MenuModels.SpeakerPortrait, MenuImages.NoPortrait), Visible: new MenuGate(MenuModels.Speaking)),
+        ["speaker"] = new("speaker_frame", X: 6, Y: 6, Image: new MenuValue<RecordId>(MenuModels.SpeakerPortrait, MenuImages.NoPortrait), Visible: new MenuGate(MenuModels.Speaking)),
         ["line"] = new("log", 1, X: 60, Y: 10, Width: Px(165), Height: Px(40), Look: Log, Text: $"{{{MenuModels.Line}}}", Wrap: true),
 
         // Half a pixel a unit, held at 20 from the middle, where a dot is half as bright.
