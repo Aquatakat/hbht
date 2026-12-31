@@ -47,7 +47,7 @@ What trek draws over the world has one order: the HUD, the battle screen, the po
 
 #### Over the views that aren't records
 
-The pause menu, the title, the short pause and the editor's windows are views of their own still, and `MenusOver` (Views) puts the menus that are records over one: its pages, such as the Theatre's, and the popups over those. All of the old view goes in one holder, the first layer, and `MenusOver` is the last, which draws nothing and has the mouse first while a menu of its is up. It says what comes of that through `UiPointer`: `Point` for a row, `Accept` for A, and `Ask` for [a command](#what-a-menu-asks-for). The wheel over a question steps its cursor, as its answers don't scroll.
+The pause menu, the title, the short pause and the editor's windows are views of their own still, and `MenusOver` (Views) puts the menus that are records over one: its pages, such as the Theatre's, and the popups over those. All of the old view goes in one holder, the first layer, and `MenusOver` lies over them all on the view's own screen, draws nothing, and has the mouse first while a menu of its is up, whichever screen that is on. It says what comes of that through `UiPointer`: `Point` for a row, `Accept` for A, and `Ask` for [a command](#what-a-menu-asks-for). The wheel over a question steps its cursor, as its answers don't scroll.
 
 ### Styles
 
