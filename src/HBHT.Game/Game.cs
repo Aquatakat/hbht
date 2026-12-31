@@ -67,7 +67,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     private ObjectDistance _objectDistance = ObjectDistance.Original;
     private PluginSet? _plugins;
     private readonly UiScreen _trekScreen = new();
-    private TrekPopupView? _popupView;
+    private PopupMenus? _popups;
+    /// <summary>What's on it, each over the one before.</summary>
+    private UiLayers? _trekLayers;
     /// <summary>Trek's HUD: the sundial, the portraits, and the compass or the minimap.</summary>
     private MenuView? _hud;
     private readonly ColorRect _fade = new() { Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -425,7 +427,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _camera.Sync();
     }
 
-    /// <summary>Trek's popups, over the world and under the pause menu, and the fade over them.</summary>
+    /// <summary>What trek draws over the world and under the pause menu, in order: the HUD, the battle screen, the popups and the conversation box, and the scene's fade over them all.</summary>
     private void BuildTrekUi(PluginSet plugins, TrekLoop trek)
     {
         var trekUi = new CanvasLayer { Name = "Trek UI", Layer = PauseMenuView.MenuLayer - 1 };
@@ -433,15 +435,15 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _trekScreen.MouseFilter = Control.MouseFilterEnum.Ignore;
         trekUi.AddChild(_trekScreen);
         _hud = new MenuView(plugins, TrekHudModel.For(trek));
-        _hud.PutOn(_trekScreen);
         // As it is before trek's first tick, which its portraits come up from.
         _hud.Menu.Update();
         _battleScreen = new CombatGuiView(plugins) { Visible = false };
-        _trekScreen.Canvas.AddChild(_battleScreen);
-        _popupView = new TrekPopupView(plugins);
-        _trekScreen.Canvas.AddChild(_popupView);
+        _popups = new PopupMenus(plugins);
         _box = new MenuView(plugins, ConversationModel.For(trek.Box, trek.Game)) { Visible = false };
-        _box.PutOn(_trekScreen);
+        _trekLayers = new UiLayers(_trekScreen);
+        foreach (var view in new Control[] { _hud, _battleScreen, _popups.Leaving, _popups.Up, _box })
+            _trekLayers.Add(view);
+        trekUi.AddChild(_trekLayers);
         _fade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _fade.Visible = false;
         trekUi.AddChild(_fade);
@@ -526,8 +528,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
             screen.Lines = style.Lines;
             screen.Filter = s.UiFilter;
         }
-        _hud?.Restyle(style);
-        _box?.Restyle(style);
+        _trekLayers?.Restyle(style);
     }
 
     /// <summary>The window's mode and size as last carried out or taken from the window, so a change of any other setting leaves it be.</summary>
@@ -706,17 +707,15 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
 
     /// <summary>
     /// One 60 Hz tick of the game (<see cref="GameSession.Tick"/>), and what draws the mode that ran: the cinematic or the
-    /// credits; a cut-scene; or trek, with its popup's pulse stepped before it.
+    /// credits; a cut-scene; or trek.
     /// </summary>
     private void Tick()
     {
         if (_player is null || _camera is null || _session is not { } session)
             return;
-        // The HUD is trek's: not in a cut-scene. Under the pause menu and a backdrop's page it's drawn as it stands,
-        // as the world is, so that it lays itself out again as the window or the menu style changes.
-        _hud!.Visible = Scene is null && Battle is null && Title is null;
-        if (session.TrekRuns)
-            _popupView!.Step();
+        // The HUD and the popups are trek's: not in a cut-scene. Under the pause menu and a backdrop's page they're drawn as they stand,
+        // as the world is, so that each lays itself out again as the window or the menu style changes.
+        _hud!.Visible = _popups!.Visible = Scene is null && Battle is null && Title is null;
         var before = _player.Motion.Sphere.Position;
         // --battle-plan plays the party's turns by script, its stick over the player's.
         var planned = _battlePlan is { } plan && Drawing is { } drawing ? plan.Tick(drawing) : null;
@@ -774,7 +773,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         ScrollTextures();
         if (step == SessionStep.Frozen)
             return;
-        ShowPopup();
+        _popups!.Show(session.Trek.Use);
         _player.Sync();
         if (session.PlayerActor != _playerActor)
             DressPlayer(_plugins!);
@@ -809,17 +808,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _shadow?.ResetPhysicsInterpolation();
     }
 
-    /// <summary>Shows the popup using map objects has up, if it changed.</summary>
     /// <summary>The tick that the player's eyes blink by.</summary>
     private int _blinks;
-
-    private void ShowPopup()
-    {
-        if (_popupView!.Popup != Trek!.Use.Popup)
-            _popupView.Popup = Trek.Use.Popup;
-        if (_popupView.Leaving != Trek.Use.Leaving)
-            _popupView.Leaving = Trek.Use.Leaving;
-    }
 
     /// <summary>Darkens the screen to a brightness, from 0 for black to 1.</summary>
     private void ShowFade(float brightness)
@@ -1208,8 +1198,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     /// </summary>
     private void ShowPressed(GameSession session)
     {
-        ShowPopup();
-        _popupView!.QueueRedraw();
+        _popups!.Show(session.Trek.Use);
         _backdrop!.Draw(session.Backdrop);
         _menu!.Redraw();
         _battleScreen?.QueueRedraw();

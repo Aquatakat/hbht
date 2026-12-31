@@ -13,6 +13,8 @@ public enum MenuKind
     Conversation,
     /// <summary>What's at the edges of the screen while the player walks about: the sundial, the compass, the minimap and the party's portraits.</summary>
     TrekHud,
+    /// <summary>What comes up over the game and stops it until it's closed: a message, a question.</summary>
+    Popup,
 }
 
 /// <summary>What a menu is drawn at.</summary>

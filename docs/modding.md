@@ -489,7 +489,7 @@ Naming the same `music` again starts it over. The first shot has nothing to go o
 
 ## Menus
 
-The conversation box is a **menu**: a record that says what's in it and where, which a mod can change a little or replace. So is [the HUD](#the-hud) you see while exploring, and those are the only two so far. A menu is only how something looks. The game itself still decides what's said, which choices there are and what a press does, so a menu of yours can't break a conversation, and saves don't mind which menu they were made with.
+The conversation box is a **menu**: a record that says what's in it and where, which a mod can change a little or replace. So are [the HUD](#the-hud) you see while exploring and [the popups](#popups) that come up there, and those are the only three so far. A menu is only how something looks. The game itself still decides what's said, which choices there are and what a press does, so a menu of yours can't break a conversation, and saves don't mind which menu they were made with.
 
 **Open a menu in the editor to work on it.** Its Preview shows it as the game draws it, and changes as you do. Above it you pick what's being said: a short line, a long one, choices, someone with no portrait. The last list is the [styles](#styles) it can be in. Click on anything in it to see that part's fields, and click again for what's behind it. The list beside it has every part, also those that draw nothing or are hidden just then. Open a menu look or a menu style and you see it on a menu that uses it.
 
@@ -694,6 +694,19 @@ To do without the minimap, take its elements out: `"minimap": null, "plan": null
 - **`turn`** turns an element's own picture about its middle, in degrees clockwise. Looking east is 90, and north is then to the left, so the dial goes the other way: at 360 it has turned −360.
 - **`orbit`** is how the game's own letters go round and stay upright: `"orbit": { "angle": { "bind": "heading", "stops": [[0, 0], [360, -360]] }, "radius": 25 }`.
 - **`shift`** moves something from where it is, by `x` and `y`, and **`tint`** is a colour for the picture, times the look's.
+
+### Popups
+
+A message such as how much gold you picked up, what a trap did, and a trap's question are all `aidyn:menu/popup`. Its `text` is what's said and its `choices` are the answers, as a conversation's are, and [the table](systems/menus.md#popup) has the rest. This makes the message's box blue, with a line round it, and its text gold:
+
+```jsonc
+[
+  { "patch": "aidyn:menulook/popup_box", "box": { "fill": [20, 30, 70, 220], "feather": null, "border": 1, "borderColor": [190, 160, 90, 255] } },
+  { "patch": "aidyn:menulook/popup_message", "color": [255, 225, 150, 255] }
+]
+```
+
+If you make one of your own, give it somewhere to show `choices`. Without them the player can't see what they're answering, though the buttons still work. `fadeIn` and `fadeOut` are only how it looks: the game takes a press a fifteenth of a second after it comes up, and goes on as soon as it's closed.
 
 ### If something's wrong
 

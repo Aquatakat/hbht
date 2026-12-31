@@ -1,16 +1,17 @@
 # Menus as records (roadmap, Moddable menus)
 
-A menu is a record: what's in it, where, and how large. The game's own are records too, in the base plugin, so a mod changes one as it changes anything else. The conversation box and trek's HUD are the first, and the rest follow a screen at a time ([roadmap](../roadmap.md#moddable-menus)); until then they're views of their own ([ui](ui.md), [pause menu](pause-menu.md)). [Making a mod](../modding.md#menus) has the format for a mod's author.
+A menu is a record: what's in it, where, and how large. The game's own are records too, in the base plugin, so a mod changes one as it changes anything else. The conversation box, trek's HUD and its popups are the first, and the rest follow a screen at a time ([roadmap](../roadmap.md#moddable-menus)); until then they're views of their own ([ui](ui.md), [pause menu](pause-menu.md)). [Making a mod](../modding.md#menus) has the format for a mod's author.
 
 | Part | Where | What it does |
 | --- | --- | --- |
 | The records | `HBHT.Plugins`: `MenuRecord`, `MenuElement`, `MenuStyleRecord`, `MenuLookRecord` | The format, its merging and its checks (`MenuRules`) |
 | The styles there are | `HBHT.Core/Menus`: `MenuStyles`, `PickedMenuStyle` | What the options list, and which style answers to one that isn't there |
 | The models | `HBHT.Plugins`: `MenuModels` | What each kind of menu can show, by name, declared once |
-| The core's state | `HBHT.Core`: for a conversation, `DialogueBox`; for the HUD, `TrekHud` | What's true: the page, what's up of it, the cursor; whether the portraits are up. No place, size, colour or fade |
-| A model filled | `HBHT.Core/Menus`: `IMenuModel`, `ConversationModel`, `TrekHudModel` | The state by the models' names, and the ticks it came up and changed at |
+| The core's state | `HBHT.Core`: for a conversation, `DialogueBox`; for the HUD, `TrekHud`; for a popup, `TrekPopup` | What's true: the page, what's up of it, the cursor; whether the portraits are up; whether a popup takes presses yet. No place, size, colour or fade |
+| A model filled | `HBHT.Core/Menus`: `IMenuModel`, `ConversationModel`, `TrekHudModel`, `PopupModel` | The state by the models' names, and the ticks it came up and changed at |
 | The running part | `HBHT.Core/Menus`: `MenuRun`, over `MenuPlan` and `MenuLayout`, with `MenuMover` and `MenuMinimap` | Lays the menu out, fades and pulses it, moves what moves, and says what's under a point. No Godot in it |
 | The view | `HBHT.Views`: `MenuView` | Draws any menu's pieces, in the game and the editor |
+| Their order | `HBHT.Views`: `UiLayers` | [Which is over which](#the-order-theyre-drawn-in), whatever screens they're on |
 
 **A menu asks and never writes.** It reads its model. A press goes to the game as it does with no menu at all, and a pointer says which row it's on, which the session puts the cursor on ([ui](ui.md#input)). So nothing of a menu is in a save or a tape, a tape replays the same under any mod's menu, and a conversation can be got through whatever its menu shows: A is the core's. A menu that draws no list has nothing to aim at, so a click anywhere on it is A.
 
@@ -18,7 +19,7 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 
 **A menu**, such as `aidyn:menu/conversation`, has its `kind`, which says what model it shows; its `resolution`; `fadeIn` and `fadeOut` in ticks; its `styles`; and its `elements`. `aidyn:game/0`'s `menus` names the one that's used for each kind.
 
-**`resolution`** is `Lines`, drawn in as many lines as its [style](#styles) is tall and scaled up by the player's filter, or `Native`, drawn at the window's own pixels ([ui](ui.md#a-native-screen)). The layout is the same either way, in whole units of the menu's own. A menu that's native, or whose height isn't the lines of the screen it would share with the views that aren't records, is on a screen of its own straight over that, or for trek's HUD, which is under the rest, straight under it (`MenuView.PutOn`), which isn't drawn while nothing of the menu shows (`UiScreen.IsResting`).
+**`resolution`** is `Lines`, drawn in as many lines as its [style](#styles) is tall and scaled up by the player's filter, or `Native`, drawn at the window's own pixels ([ui](ui.md#a-native-screen)). The layout is the same either way, in whole units of the menu's own.
 
 **`elements`** is one flat map by name, each naming its `parent`, rather than a tree. So two mods can patch one menu: a map's objects merge by their fields ([plugins](plugins.md)), and only the same field of the same element conflicts, as `elements.box.y`. `null` takes an element out.
 
@@ -37,6 +38,10 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 | `map` | Has it show [the minimap](#the-minimap) |
 
 There's no type of element: any can have a box, a picture, the minimap, a text and others in it, drawn in that order.
+
+### The order they're drawn in
+
+What trek draws over the world has one order: the HUD, the battle screen, the popup that's leaving, the one that's up, the conversation box, and then the scene's fade. `UiLayers` keeps it. They share one screen, at the menus' lines, while they can. A menu that's native, or whose height isn't that many lines, is on a screen of its own, and what comes after it and shares is on another, over that. A screen that isn't the shared one isn't drawn while nothing of it shows (`UiScreen.IsResting`). So with the game's own menus there's one screen, and a mod's native popup is over the HUD and under the box whatever those are.
 
 ### Styles
 
@@ -132,6 +137,20 @@ What a menu can show. A row's values come after what the element with `rows` cal
 
 A **measure** needn't be whole, and no text shows one. There's no name for where the player is, as the game shows none. What it has is changed all over the game, so `TrekHudModel` looks it over each time it's asked for its `Version`, which allocates nothing, and counts the time and the date only once a menu has shown them.
 
+### `Popup`
+
+A message, what a trap did, or a question. Nothing in it is trek's, as the pause menu's messages are to use it too.
+
+| Name | | |
+| --- | --- | --- |
+| `text` | text | What it says or asks |
+| `lines` | number | How many lines that has, before any is too long for its room |
+| `room` | number | The widest the game wants the text to be, in pixels of the original's screen: 150 for most messages, 180 for a question, and 4,096 for as wide as it is |
+| `damage` | flag | Whether it says what a trap did, with a line for each it hurt |
+| `choices` | list, with a cursor | The answers to a question, none in a message |
+| `choices`: `text` | text | What the answer says |
+| `choices`: `number` | number | Its place, from 1 |
+
 A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `IMenuModel` that fills it, situations to [show it in](#seen-in-the-editor), and a menu in the base plugin that `aidyn:game/0` names. `MenuRules` then refuses a game without one.
 
 ## Laying out
@@ -154,7 +173,7 @@ The layout says where an element goes, and `MenuRun` then works out, at each tic
 - **`shift`** is `x` and `y` from where it's laid out. It takes no room there, as `x` and `y` don't.
 - **`orbit`** puts it on a circle about where it's laid out: `angle` in degrees clockwise from the top, and `radius`, with `radiusDown` for an oval. It stays upright.
 - **`turn`** and **`tint`** are its own picture's alone, not its box's nor of what's in it.
-- **`glide`** is how many ticks it takes to go where a value sends it. As its place in what it's in, its size, or anything of the list above changes by a value that doesn't move, it goes evenly from where it's drawn now, so turned back half way it doesn't jump, and takes the whole time again. The layout is as it will be at the end from the first, so what's stacked beside it is there at once, and one in another that also glides needs a `glide` of its own for its size. A menu that comes up, another style, or a page that starts over has it there at once; a window of another size leaves it as far off as it was. While the menu is gone its glides stand still, and what changed meanwhile is there at once as it comes back.
+- **`glide`** is how many ticks it takes to go where a value sends it. As its place in what it's in, its size, or anything of the list above changes by a value that doesn't move, it goes evenly from where it's drawn now, so turned back half way it doesn't jump. Sent back to where it set out from it goes at the pace it was going, and takes as long as it had been on its way; sent anywhere else, it takes the whole time. The layout is as it will be at the end from the first, so what's stacked beside it is there at once, and one in another that also glides needs a `glide` of its own for its size. A menu that comes up, another style, or a page that starts over has it there at once; a window of another size leaves it as far off as it was. While the menu is gone its glides stand still, and what changed meanwhile is there at once as it comes back.
 
 A `Lines` menu's boxes and pictures are drawn on quarters of a unit, as 1.0 hands its pictures to the hardware, and its text and the minimap's pieces on whole ones. A native menu's are where they are, its letters on the window's pixels.
 
@@ -206,7 +225,16 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - **A letter** of the compass is on an `orbit` whose angle is its own way less the `heading`, and as solid as the camera looks its way.
 - **`plan`** is the minimap in its box, and `plan_edges` the dark vignette over it. All of them glide in 28 ticks, as `party` does.
 
-**It differs from 1.0** only on its way from one place to another. It moves every tick, where 1.0's moves every 2, a rendered frame. The minimap's box may be a pixel and a half from 1.0's, which cuts its edges to whole pixels one by one. Portraits turned back half way take 28 ticks from there, as the minimap always did, where 1.0's go at one pace. And where the player goes into another floor's piece as the minimap is growing or shrinking, the new plan goes with the box, and 1.0's is where it will end up before the box is. Some letters are a quarter of a pixel off, at the few headings where their place is that near to the next quarter.
+**It differs from 1.0** only on its way from one place to another. It moves every tick, where 1.0's moves every 2, a rendered frame. The minimap's box may be a pixel and a half from 1.0's, which cuts its edges to whole pixels one by one. A minimap turned back half way keeps its pace, as the portraits do, where 1.0's takes its 28 ticks from there. And where the player goes into another floor's piece as the minimap is growing or shrinking, the new plan goes with the box, and 1.0's is where it will end up before the box is. Some letters are a quarter of a pixel off, at the few headings where their place is that near to the next quarter.
+
+## The popup
+
+`aidyn:menu/popup`, with the looks `popup_box`, `popup_message`, `popup_damage`, `popup_question` and `popup_answer`. `PopupMenuTests` holds it to 1.0's arithmetic, for every text the game puts in one. The rules are [the map objects'](map-objects.md#popups).
+
+- `popup` is the whole screen, the root in all three styles. In its middle is one of `message`, `damage` and `question`.
+- **When it takes presses and when it's gone are the core's** (`TrekPopup.IsOpen`, `IsGone`), 4 ticks after it comes up and 4 after the press that closes it. The menu's own `fadeIn` and `fadeOut` only draw. The base's are 4 ticks too, so it's whole when it opens. One with a longer `fadeOut` goes on fading after the core has dropped it, over a game that's going again.
+- **The one leaving is under the one that's up:** two runs of one menu, each over its own popup (`PopupMenus` in the game), as a question's answer may bring up a message at once.
+- **It differs from 1.0** in fading every tick rather than every 2. The cursor's answer pulses smoothly in 76 ticks, as long as 1.0's takes, and is never more than 25 of 255 from it. A long answer goes on under itself, where 1.0's would be over the next, and none of the game's is that long.
 
 ## Seen in the editor
 
@@ -216,4 +244,4 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 
 ## What's left
 
-Only what the conversation box and trek's HUD need is here. Trek's popups come next. Scrolling lists, components with slots, transitions other than a fade, 3D scenes, presses and Lua come with the menus that need them ([roadmap](../roadmap.md#moddable-menus)). Backdrops and the help menu keep their own view until then.
+Only what the conversation box, trek's HUD and its popups need is here. Scrolling lists, components with slots, transitions other than a fade, 3D scenes, presses and Lua come with the menus that need them ([roadmap](../roadmap.md#moddable-menus)). Backdrops and the help menu keep their own view until then.

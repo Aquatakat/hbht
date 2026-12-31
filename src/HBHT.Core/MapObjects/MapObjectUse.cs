@@ -87,6 +87,9 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
     /// </summary>
     public TrekPopup? Leaving { get; private set; }
 
+    /// <summary>How many ticks the popups have been stepped, whether or not one is up, which their menus fade and pulse by.</summary>
+    public int Ticks { get; private set; }
+
     /// <summary>
     /// The map object whose trap's menu is <see cref="Popup"/>, and the trap's level, while it's up: what its Disarm would try, which the
     /// playthrough bot weighs against the roll the menu holds still (<see cref="Items.Containers.WouldDisarm"/>).
@@ -96,6 +99,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
     /// <summary>Steps the popup up and the one fading out by a 60 Hz tick, dropping the second once it's gone.</summary>
     public void Step()
     {
+        Ticks++;
         Popup?.Step();
         Leaving?.Step();
         if (Leaving?.IsGone == true)
@@ -179,7 +183,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
     {
         if (Popup is { } popup)
         {
-            popup.Close();
+            popup.Close(Ticks);
             Leaving = popup;
         }
         Popup = null;
@@ -190,6 +194,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
 
     private void Show(TrekPopup popup, Action? then = null)
     {
+        popup.ShownFrom = Ticks;
         Popup = popup;
         Trap = null;
         _onClose = then;
@@ -512,10 +517,8 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
     private void TrapMenu(LoadedMap map, MapObject o, int level)
     {
         var danger = text[level < Sprung.ModerateFrom ? MenuText.TrapSlightly : level < Sprung.VeryFrom ? MenuText.TrapModerately : MenuText.TrapVery];
-        Popup = TrekPopup.Choice(MenuText.Fill(text[MenuText.TrapDanger], danger), 180, 10, TrekPopup.PaleGreen,
-            [text[MenuText.TrapDisarm], text[MenuText.TrapExit]]);
+        Show(TrekPopup.Choice(MenuText.Fill(text[MenuText.TrapDanger], danger), 180, [text[MenuText.TrapDisarm], text[MenuText.TrapExit]]));
         Trap = (map.Record.ObjectId(o), level);
-        _onClose = null;
         _onChoose = choice =>
         {
             if (choice == 0)

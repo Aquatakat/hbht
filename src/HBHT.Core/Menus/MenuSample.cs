@@ -156,10 +156,33 @@ public static class MenuSituations
         new("dead", "Someone dead", p => Trek(p, health: [1, 0])),
     ];
 
+    private static readonly MenuSituation[] Popup =
+    [
+        new("message", "A message", _ => Pop("There's nothing in it.")),
+        new("long-message", "A long message", _ => Pop("The well is dry. Someone has let a rope down it, and at the foot of that there's a lantern, still warm.")),
+        new("question", "A question", _ => Pop("Do you want to climb down?", room: 180, answers: 2)),
+        new("long-question", "A long question", _ => Pop("The rope is old, and it's a long way to the foot of the well. Do you want to climb down all the same?", room: 180, answers: 2)),
+        new("most-answers", "A question with many answers", _ => Pop("Who goes first?", room: 180, answers: Answers.Length)),
+        new("damage", "What a trap did", _ => Pop("The rope broke!\nMaren took 12 points of damage.", isDamage: true)),
+        new("most-damage", "What a trap did to four", _ => Pop("The rope broke!\nMaren took 12 points of damage.\nTheodosia took 9 points of damage.\nWill took 7 points of damage.\nOdo took 15 points of damage.", isDamage: true)),
+    ];
+
+    private static MenuSample Pop(string text, int room = MenuMessage.MaxWidth, int answers = 0, bool isDamage = false) => new(MenuKind.Popup, new Dictionary<string, object?>
+    {
+        [MenuModels.PopupText] = text,
+        [MenuModels.PopupLines] = text.Split('\n').Length,
+        [MenuModels.PopupRoom] = isDamage ? MenuRecord.Furthest : room,
+        [MenuModels.PopupDamage] = isDamage,
+    }, new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>
+    {
+        [MenuModels.Choices] = [.. Answers.Take(answers).Select((a, i) => new Dictionary<string, object?> { [MenuModels.ChoiceText] = a, [MenuModels.ChoiceNumber] = i + 1 })],
+    });
+
     public static IReadOnlyList<MenuSituation> Of(MenuKind kind) => kind switch
     {
         MenuKind.Conversation => Conversation,
         MenuKind.TrekHud => TrekHud,
+        MenuKind.Popup => Popup,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "This kind of menu has nothing made up to show."),
     };
 

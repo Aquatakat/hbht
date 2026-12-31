@@ -17,9 +17,14 @@ public static class Menus
     /// <summary>Trek's HUD (<c>draw_hud_elements</c>, <c>0x80020bd4</c>).</summary>
     public static readonly RecordId TrekHud = RecordId.Named(RecordTypes.Menu, "trek_hud");
 
+    /// <summary>A popup's (<c>TextPopup.New</c>, <c>0x80044C80</c>, <c>TrapMenu.Damage</c>, <c>0x80056430</c>, and <c>ChoicePopup.Create</c>, <c>0x800457F4</c>).</summary>
+    public static readonly RecordId Popup = RecordId.Named(RecordTypes.Menu, "popup");
+
     private static readonly RecordId Ring = Look("hud_ring"), Moon = Look("hud_moon"), Sun = Look("hud_sun"), Letter = Look("hud_letter"), Member = Look("hud_portrait"), Minimap = Look("hud_minimap");
 
     private static readonly RecordId Box = Look("conversation_box"), Line = Look("conversation_line"), Choice = Look("conversation_choice"), Portrait = Look("conversation_portrait");
+
+    private static readonly RecordId Panel = Look("popup_box"), Message = Look("popup_message"), Damage = Look("popup_damage"), Question = Look("popup_question"), Answer = Look("popup_answer");
 
     // Before what's made with it.
     private static readonly Vector2 Bottom = new(0.5f, 1);
@@ -27,7 +32,7 @@ public static class Menus
     private static RecordId Look(string name) => RecordId.Named(RecordTypes.MenuLook, name);
 
     /// <summary>The menu used for each kind, which the game record names.</summary>
-    public static IReadOnlyDictionary<MenuKind, RecordId> Used { get; } = new Dictionary<MenuKind, RecordId> { [MenuKind.Conversation] = Conversation, [MenuKind.TrekHud] = TrekHud };
+    public static IReadOnlyDictionary<MenuKind, RecordId> Used { get; } = new Dictionary<MenuKind, RecordId> { [MenuKind.Conversation] = Conversation, [MenuKind.TrekHud] = TrekHud, [MenuKind.Popup] = Popup };
 
     /// <summary>
     /// The styles the player picks among: the original's screen, and two on which its art, drawn for a small television, is smaller (docs/systems/menus.md#styles).
@@ -51,6 +56,21 @@ public static class Menus
         new(Choice, "A conversation's choices", Color: new Rgba(200, 180, 100, 255), Chosen: new MenuChosen(Pulse: new ColorPulse(new Rgba(50, 45, 25, 63), 92))),
         new(Portrait, "A conversation's portrait frame", Slices: new NineSlice(MenuImages.PortraitBorder)),
         .. HudLooks,
+        .. PopupLooks,
+    ];
+
+    /// <summary>
+    /// The popups' looks: their feathered black box (<c>WidgetChoiceDia::SetImages</c>), a message in off-white (<c>COLOR_OFFWHITE</c>), what a trap did in white, and its question and answers in pale green
+    /// (<c>TrapMenu::InitMenu</c>), the cursor's from grey toward white and back in 76 ticks, as long as 1.0's takes, which goes by 20ths of the way, one each of its frames of 2 ticks, and turns back a step short
+    /// (<c>WidgetScrollMenu.Step</c>, <c>0x800b01c0</c>).
+    /// </summary>
+    private static IReadOnlyList<MenuLookRecord> PopupLooks =>
+    [
+        new(Panel, "A popup's box", Box: BoxStyle.Popup),
+        new(Message, "A popup's message", Color: new Rgba(225, 225, 225, 255)),
+        new(Damage, "What a trap did, in a popup", Color: White),
+        new(Question, "A popup's question", Color: new Rgba(225, 255, 225, 255)),
+        new(Answer, "The answers to a popup's question", Color: new Rgba(225, 255, 225, 255), Chosen: new MenuChosen(new Rgba(100, 100, 100, 100), new ColorPulse(White, 76))),
     ];
 
     /// <summary>The trek HUD's looks, which are all what its pictures are multiplied by. The sun's and the rays' own colour goes by the hour, so theirs is plain.</summary>
@@ -129,6 +149,30 @@ public static class Menus
     {
         Look = Letter, Tint = new MenuValue<Rgba>(toward, null, [new(-1, White with { A = 65 }), new(1, White)]),
     };
+
+    /// <summary>
+    /// A popup, in the middle of the screen: a message with its text 4 inside a box that's 5 taller than it (<c>TextBox_Centered</c>); what a trap did in one 16 wider, and as tall as its lines are 2 apart
+    /// from one another more than they're drawn (<c>TrapMenu::TakeDamage</c>); and a question 10 above its answers in a box as wide as it can be (<c>WidgetChoiceDia::Update</c>).
+    /// </summary>
+    /// <remarks>
+    /// 1.0 has a message's middle 4 left of its box's, and a question's box an odd number tall half a pixel lower rather than higher. It's as solid as it gets in 4 ticks and gone in 4, which is when the game
+    /// has it take presses and drops it (<c>TrekPopup</c>).
+    /// </remarks>
+    public static MenuRecord PopupMenu { get; } = new(Popup, MenuKind.Popup, MenuResolution.Lines, new Dictionary<string, MenuElement>
+    {
+        ["popup"] = new(Width: MenuSize.Fill, Height: MenuSize.Fill),
+        ["notice"] = new("popup", Width: MenuSize.Fill, Height: MenuSize.Fill, Visible: new MenuGate(MenuModels.Choices, Inverted: true)),
+        ["message"] = new("notice", At: Middle, X: 4, Padding: new MenuSides(4, 4, 4, 1), Look: Panel, Visible: new MenuGate(MenuModels.PopupDamage, Inverted: true)),
+        ["message_text"] = new("message", MaxWidth: new MenuValue<int>(MenuModels.PopupRoom, null), Look: Message, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
+        ["damage"] = new("notice", 1, At: Middle, X: 4, Stack: MenuStack.Column, Padding: new MenuSides(4, 4, 20), Look: Panel, Visible: new MenuGate(MenuModels.PopupDamage)),
+        ["damage_text"] = new("damage", Margin: new MenuSides(Bottom: -4), Look: Damage, Text: $"{{{MenuModels.PopupText}}}"),
+        ["damage_room"] = new("damage", 1, Height: new MenuValue<MenuSize>(MenuModels.PopupLines, null, [new(0, MenuSize.Pixels(0)), new(100, MenuSize.Pixels(200))])),
+        ["question"] = new("popup", 1, At: Middle, Width: new MenuValue<MenuSize>(MenuModels.PopupRoom, null), Stack: MenuStack.Column, Gap: 10, Margin: new MenuSides(Top: 1), Look: Panel,
+            Visible: new MenuGate(MenuModels.Choices)),
+        ["question_text"] = new("question", Width: MenuSize.Fill, Look: Question, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
+        ["answers"] = new("question", 1, Width: MenuSize.Fill, Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "answer")),
+        ["answer"] = new("answers", Width: MenuSize.Fill, Margin: new MenuSides(Left: -1, Right: -1), Look: Answer, Text: $"{{answer.{MenuModels.ChoiceText}}}", Wrap: true),
+    }, "A popup", FadeIn: 4, FadeOut: 4, Styles: Styles.ToDictionary(s => s.Id, s => new MenuInStyle(s.Lines, "popup")));
 
     /// <summary>
     /// The conversation box, in 1.0's 320 × 240 frame at the bottom of the screen: the band from 16 to 304 and down to 228, where the overscan bars cut it; the portrait's border at

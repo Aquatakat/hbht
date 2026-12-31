@@ -35,7 +35,7 @@ public enum MenuPopupLayer
 /// </para>
 /// <para>
 /// The choice's cursor pulses between a scroll menu's own colours (<see cref="Highlight"/>) a step a menu frame, from the
-/// first colour when it's asked. Trek's popup pulses at a trek frame's rate, so it keeps its own
+/// first colour when it's asked. Trek's popup is a menu that's a record, whose look has its pulse
 /// (<see cref="MapObjects.TrekPopup"/>).
 /// </para>
 /// </remarks>

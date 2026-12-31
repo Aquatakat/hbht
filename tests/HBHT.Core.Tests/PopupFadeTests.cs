@@ -43,33 +43,26 @@ public class PopupFadeTests
     }
 
     /// <summary>
-    /// A trek message fades as the pause menu's do, 90 a step, but a trek frame a step: drawn at 90 as it's made, then
-    /// 180 and 255, where it's open; closed, 165 at once, then 75, and gone.
+    /// A trek popup takes as long to open and to go as the pause menu's messages take to fade, 90 a step, but a trek frame a step: at 90 as it's made, then
+    /// 180 and 255, where it's open; closed, 165 at once, then 75, and gone. Its question does as well, where 1.0's has no fade, the user's choice.
     /// </summary>
     [Fact]
-    public void ATrekMessageFadesNinetyATrekFrame()
+    public void ATrekPopupIsOpenAndIsGoneTwoTrekFramesOn()
     {
-        var popup = TrekPopup.Message("a");
-        var drawn = new List<int> { popup.Alpha };
-        for (var frame = 0; frame < 2; frame++)
+        foreach (var popup in new[] { TrekPopup.Message("a"), TrekPopup.Damage("a\nb"), TrekPopup.Choice("a", 180, ["b", "c"]) })
         {
-            for (var tick = 0; tick < Cadence.FrameTicks; tick++)
-                popup.Step();
-            drawn.Add(popup.Alpha);
-        }
-        Assert.Equal([90, 180, 255], drawn);
-        Assert.True(popup.IsOpen);
+            Assert.Equal([false, false, false, true, true], Ticks(() => popup.IsOpen));
+            Assert.False(popup.IsClosed || popup.IsGone);
+            popup.Close(5);
+            Assert.True(popup is { IsClosed: true, IsOpen: false, ClosedFrom: 5 });
+            Assert.Equal([false, false, true, true, true], Ticks(() => popup.IsGone));
 
-        popup.Close();
-        drawn = [popup.Alpha];
-        for (var tick = 0; tick < 2 * Cadence.FrameTicks; tick++)
-        {
-            popup.Step();
-            if (tick % Cadence.FrameTicks == Cadence.FrameTicks - 1)
-                drawn.Add(popup.Alpha);
+            IEnumerable<bool> Ticks(Func<bool> now) => [.. Enumerable.Range(0, 5).Select(_ =>
+            {
+                popup.Step();
+                return now();
+            })];
         }
-        Assert.Equal([165, 75, 0], drawn);
-        Assert.True(popup.IsGone);
     }
 
     /// <summary>
@@ -103,21 +96,5 @@ public class PopupFadeTests
         }
         Assert.Equal([165, 75, 0], drawn);
         Assert.Null(overlay.Question.Leaving);
-    }
-
-    /// <summary>The trap's question fades as a message does, where 1.0's has no fade, the user's choice.</summary>
-    [Fact]
-    public void ATrekQuestionFadesAsAMessageDoes()
-    {
-        var popup = TrekPopup.Choice("a", 180, 10, TrekPopup.PaleGreen, ["b", "c"]);
-        var drawn = new List<int> { popup.Alpha };
-        for (var tick = 0; tick < 2 * Cadence.FrameTicks; tick++)
-        {
-            popup.Step();
-            if (tick % Cadence.FrameTicks == Cadence.FrameTicks - 1)
-                drawn.Add(popup.Alpha);
-        }
-        Assert.Equal([90, 180, 255], drawn);
-        Assert.True(popup.IsOpen);
     }
 }

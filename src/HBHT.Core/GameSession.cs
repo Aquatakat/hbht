@@ -573,8 +573,8 @@ public sealed class GameSession
                 var box = Scene?.Box ?? Trek.Box;
                 box.MoveCursor(at - box.Highlight);
                 return true;
-            case Pointed.Popup when Trek.Use.Popup?.Question is { } question:
-                question.Choices.Point(at);
+            case Pointed.Popup when Trek.Use.Popup is { Kind: MapObjects.TrekPopupKind.Choice } popup:
+                popup.Choices.Point(at);
                 return true;
             case Pointed.Backdrop when Backdrop is { } page:
                 page.MoveCursor(at - page.Highlight);

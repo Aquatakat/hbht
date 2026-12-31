@@ -59,6 +59,9 @@ public static class MenuModels
         Gold = "gold", Party = "party", MemberThere = "there", MemberName = "name", MemberPortrait = "portrait", MemberHealth = "health", MemberHealthNow = "health.now",
         MemberHealthMost = "health.most", MemberDead = "dead", MemberNumber = "number";
 
+    /// <summary>A popup's, with <see cref="Choices"/>.</summary>
+    public const string PopupText = "text", PopupLines = "lines", PopupRoom = "room", PopupDamage = "damage";
+
     /// <summary>The properties of an element that a moving value can be in, as they're worked out as the menu is drawn, by their paths' first words.</summary>
     public static IReadOnlyList<string> TakesMoving { get; } = ["opacity", "tint", "shift", "orbit", "turn"];
 
@@ -110,6 +113,20 @@ public static class MenuModels
                 new(MemberNumber, MenuValueKind.Number, "Which place it is, from 1."),
             ]),
         ], HasMap: true),
+        new(MenuKind.Popup, "a popup",
+        [
+            new(PopupText, MenuValueKind.Text, "What it says or asks."),
+            new(PopupLines, MenuValueKind.Number, "How many lines that has, before any is too long for its room."),
+            new(PopupRoom, MenuValueKind.Number, "The widest that the game wants the text to be, in pixels of a screen of the original's: 150 for most, 180 for a question and 4096 for as wide as it is."),
+            new(PopupDamage, MenuValueKind.Flag, "Whether it says what a trap did, with a line for each it hurt."),
+        ],
+        [
+            new(Choices, "The answers to a question, none in a message.", HasCursor: true,
+            [
+                new(ChoiceText, MenuValueKind.Text, "What the answer says."),
+                new(ChoiceNumber, MenuValueKind.Number, "Which it is, from 1."),
+            ]),
+        ]),
     ];
 
     /// <summary>A kind's model.</summary>

@@ -14,10 +14,9 @@ namespace HBHT.Core.Ui;
 /// <param name="Box">
 /// A box of a size of its own, rather than fitted to the text, with the text in white (<c>TextPopup_New</c>).
 /// </param>
-/// <param name="Wrap">The widest the text wraps at, which the box is fitted to.</param>
-public sealed record MenuMessage(string Text, bool FromCrafting = false, (int Width, int Height)? Box = null, int Wrap = MenuMessage.MaxWidth)
+public sealed record MenuMessage(string Text, bool FromCrafting = false, (int Width, int Height)? Box = null)
 {
-    /// <summary>The widest a message wraps at.</summary>
+    /// <summary>The widest a message wraps at, which its box is fitted to.</summary>
     public const int MaxWidth = 150;
 
     /// <summary>The message's off-white (<c>COLOR_OFFWHITE</c>).</summary>

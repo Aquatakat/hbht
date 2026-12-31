@@ -130,31 +130,4 @@ public class MenuOverlayTests
         Assert.Equal((MenuMessage.MaxWidth, 0, MenuMessage.White, MenuChoice.Tan), (choice.Width, choice.Gap, choice.Color, choice.ChoiceColor));
         Assert.Equal(["Yes", "No"], choice.Choices.Rows);
     }
-
-    /// <summary>A trek popup is the menus' own message and choice models, with trek's own pulse and wrap.</summary>
-    [Fact]
-    public void ATrekPopupWrapsTheMenusMessageAndChoice()
-    {
-        var message = TrekPopup.Message("Hello", 120);
-        Assert.Equal(new MenuMessage("Hello", Wrap: 120), message.Body);
-        Assert.Equal((120, MenuMessage.Color, 0), (message.Wrap, message.Color, message.Gap));
-        Assert.Empty(message.Choices.Rows);
-
-        var damage = TrekPopup.Damage("Ouch");
-        Assert.Equal(TrekPopup.White, damage.Color);
-        Assert.Equal("Ouch", damage.Text);
-
-        var choice = TrekPopup.Choice("Which?", 180, 10, TrekPopup.PaleGreen, ["A", "B"]);
-        Assert.Equal((180, 10, TrekPopup.PaleGreen, TrekPopup.PaleGreen), (choice.Question!.Width, choice.Question.Gap, choice.Question.Color, choice.Question.ChoiceColor));
-        Assert.Same(choice.Question.Choices, choice.Choices);
-
-        // Its cursor steps a trek frame, two ticks, where a menu's steps every tick.
-        var trek = new MenuPulse(Cadence.FrameTicks);
-        for (var i = 0; i < 20; i++)
-        {
-            choice.Step();
-            trek.Step();
-            Assert.Equal(trek.Now(MenuPulse.ScrollFrom, MenuPulse.ScrollTo), choice.Highlight);
-        }
-    }
 }

@@ -165,24 +165,13 @@ public partial class Game
         int? choice = null;
         switch (session.Mode)
         {
-            case GameMode.Conversation or GameMode.CutScene when _box is { Visible: true, Menu: { Model.Shown: true } menu } box:
-                choice = box.RowAt(box.Screen!.ToCanvas(mouse.Position))?.Row;
-                // A menu that draws no choices has nothing to aim at, so that a click there is A as well.
-                if (menu.Rows.Count == 0)
+            case GameMode.Conversation or GameMode.CutScene or GameMode.Popup when MenuUp(session.Mode) is var (view, on):
+                // A menu that draws no choices, or has none, has nothing to aim at, so that a click there is A.
+                choice = view.RowAt(view.Screen!.ToCanvas(mouse.Position))?.Row;
+                if (view.Menu.Rows.Count == 0)
                     break;
                 if (choice is { } said)
-                    Pointed(session, Core.Ui.Pointed.Box, said);
-                else
-                    return click;
-                break;
-            case GameMode.Popup when _popupView?.Popup is { } popup:
-                if (popup.Question is null)
-                    break;
-                choice = _popupView.ChoiceAt(_trekScreen.ToCanvas(mouse.Position));
-                if (choice is { } picked)
-                {
-                    Pointed(session, Core.Ui.Pointed.Popup, picked);
-                }
+                    Pointed(session, on, said);
                 else
                     return click;
                 break;
@@ -210,6 +199,13 @@ public partial class Game
             ShowPressed(session);
         GetViewport().SetInputAsHandled();
         return true;
+    }
+
+    /// <summary>The menu that's a record and takes the pointer in a mode, and what a tape calls it, or null while it isn't up.</summary>
+    private (Views.MenuView View, Pointed On)? MenuUp(GameMode mode)
+    {
+        var (view, on) = mode == GameMode.Popup ? (_popups?.Up, Core.Ui.Pointed.Popup) : (_box, Core.Ui.Pointed.Box);
+        return view is { Visible: true, Menu.Model.Shown: true } ? (view, on) : null;
     }
 
     /// <summary>

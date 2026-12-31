@@ -234,7 +234,7 @@ public sealed class UiPainter
         if (message.Box is { } box)
             MessageBox(canvas, screen, message.Text, box.Width, box.Height, MenuMessage.White);
         else
-            Message(canvas, screen, message.Text, message.Wrap, MenuMessage.Color, message.FromCrafting ? 16 : 0, message.FromCrafting ? 5 : 0);
+            Message(canvas, screen, message.Text, MenuMessage.MaxWidth, MenuMessage.Color, message.FromCrafting ? 16 : 0, message.FromCrafting ? 5 : 0);
     }
 
     /// <summary>A menu's question over choices, with the cursor's option in <paramref name="cursor"/>.</summary>

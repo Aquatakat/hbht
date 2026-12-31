@@ -16,9 +16,8 @@ public partial class MenuView : Control
     private readonly UiPainter _ui;
     private readonly UiCanvas _on;
     private readonly bool _keepsPlaces;
-    // The screen it can share, and its place there, and one of its own for as long as it isn't as that is.
-    private UiScreen? _shared, _own, _only;
-    private int _place;
+    // Whether the screen is only this menu's, and is as the menu says.
+    private bool _isAlone;
 
     /// <param name="model">What the menu shows, whose kind says which menu it is.</param>
     /// <param name="menu">The menu, or null for the one the game uses for that kind.</param>
@@ -56,26 +55,17 @@ public partial class MenuView : Control
     public bool IsNative => Menu.Menu?.Resolution == MenuResolution.Native;
 
     /// <summary>The screen it's on.</summary>
-    public UiScreen? Screen => _own ?? _shared ?? _only;
-
-    /// <summary>
-    /// Puts the menu on a screen that it shares with others at the menus' lines. For as long as it's native, or is another height than that screen, it's on one of its own instead, straight over that one, or under it for what's first there, as trek's HUD is.
-    /// </summary>
-    public void PutOn(UiScreen shared)
-    {
-        (_shared, _place) = (shared, shared.Canvas.GetChildCount());
-        Settle();
-    }
+    public UiScreen? Screen { get; internal set; }
 
     /// <summary>Puts the menu on a screen that has nothing else on it, as the editor's previews are, which is as tall and drawn as the menu says.</summary>
     public void PutAloneOn(UiScreen screen)
     {
-        _only = screen;
+        (Screen, _isAlone) = (screen, true);
         screen.Canvas.AddChild(this);
         Settle();
     }
 
-    /// <summary>Shows it as another style has it, once the screen it shares is as that style and the settings have it. It goes on from where it was.</summary>
+    /// <summary>Shows it as another style has it. It goes on from where it was. One that's among others is put on its screen by them (<see cref="UiLayers.Restyle"/>).</summary>
     public void Restyle(MenuStyleRecord picked)
     {
         Menu.Restyle(picked);
@@ -84,38 +74,18 @@ public partial class MenuView : Control
         QueueRedraw();
     }
 
-    /// <summary>Puts it on the screen that it's to be on as it is now.</summary>
+    /// <summary>Goes on with what another view of the same menu shows, from where that is, which is to have another model next.</summary>
+    public void TakeOver(MenuView other)
+    {
+        Menu = other.Menu;
+        Fit();
+        QueueRedraw();
+    }
+
     private void Settle()
     {
-        if (_only is not null)
-            (_only.IsNative, _only.Lines) = (IsNative, Menu.Height);
-        if (_shared is null)
-            return;
-        var needsOwn = IsNative || Menu.Height != _shared.Lines;
-        if (needsOwn && _own is null)
-        {
-            _own = new UiScreen { Name = $"{Name} screen", MouseFilter = MouseFilterEnum.Ignore };
-            _own.SetAnchorsPreset(LayoutPreset.FullRect);
-            _shared.AddSibling(_own);
-            // What was first on it is under all of it.
-            if (_place == 0)
-                _shared.GetParent().MoveChild(_own, _shared.GetIndex());
-        }
-        if (needsOwn)
-            (_own!.IsNative, _own.Lines, _own.Filter) = (IsNative, Menu.Height, _shared.Filter);
-        var on = needsOwn ? _own!.Canvas : _shared.Canvas;
-        if (GetParent() != on)
-        {
-            GetParent()?.RemoveChild(this);
-            on.AddChild(this);
-            // Under what it was under.
-            if (!needsOwn)
-                on.MoveChild(this, Math.Min(_place, on.GetChildCount() - 1));
-        }
-        if (needsOwn)
-            return;
-        _own?.QueueFree();
-        _own = null;
+        if (_isAlone)
+            (Screen!.IsNative, Screen.Lines) = (IsNative, Menu.Height);
     }
 
     public override void _Notification(int what)
@@ -133,11 +103,7 @@ public partial class MenuView : Control
             Menu.Resize((int)Size.X, (int)Size.Y);
     }
 
-    public override void _Process(double delta)
-    {
-        CatchUp();
-        _own?.IsResting = Menu.Opacity <= 0 || !Visible;
-    }
+    public override void _Process(double delta) => CatchUp();
 
     /// <summary>The row of one of the menu's lists that's under a point of its screen, or null.</summary>
     public MenuRowPlace? RowAt(Vector2 at)
