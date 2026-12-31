@@ -264,6 +264,25 @@ public sealed class PlaythroughWorldGraphTests(Na10Import fixture)
         Assert.Equal(Graph.Fingerprint, new WorldGraph(Plugins, Path.GetTempPath()).Fingerprint);
     }
 
+    /// <summary>Several world graphs that want one from a cold cache at once explore it once between them.</summary>
+    [Fact]
+    public void AGraphThatSeveralWantIsExploredOnce()
+    {
+        var set = RecordId.Decimal(RecordTypes.MapSet, 3);
+        var folder = Path.Combine(Path.GetTempPath(), $"hbht-cache-once-{Guid.NewGuid():N}");
+        try
+        {
+            var graphs = Enumerable.Range(0, 4).Select(_ => new WorldGraph(Plugins, folder)).ToList();
+            Parallel.ForEach(graphs, g => g.Walk(set));
+            Assert.Equal([false, true, true, true], graphs.Select(g => g.Info[set].FromCache).Order());
+            Assert.All(graphs, g => Assert.Equal(graphs[0].Walk(set).EdgeCount, g.Walk(set).EdgeCount));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Fact]
     public void GraphsKeptAtOnceInOneProcessDoNotCollide()
     {

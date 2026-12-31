@@ -111,6 +111,9 @@ public sealed partial class WorldGraph
 
     public PluginSet Plugins => _plugins;
 
+    /// <summary>How each walk graph it has was come by.</summary>
+    public IReadOnlyDictionary<RecordId, WalkInfo> Info => _info;
+
     /// <summary>
     /// What the cache is keyed by: a hash of the code's graph format, the explorer's settings and, for each plugin, its manifest and
     /// its files' names and sizes, and (for any but the base plugin, which an import writes afresh and which a re-import of the same
@@ -144,6 +147,9 @@ public sealed partial class WorldGraph
     /// <summary>A map set's walk graph: read from the cache if it holds one for these plugins, else explored and kept.</summary>
     public WalkGraph Walk(RecordId mapSet) => _walks.GetOrAdd(mapSet, id => new Lazy<WalkGraph>(() => Make(id))).Value;
 
+    /// <summary>What's held while a cache file's graph is explored, by its path, for every world graph in the process.</summary>
+    private static readonly ConcurrentDictionary<string, Lock> Exploring = new(StringComparer.OrdinalIgnoreCase);
+
     private WalkGraph Make(RecordId mapSet)
     {
         var clock = Stopwatch.StartNew();
@@ -152,8 +158,17 @@ public sealed partial class WorldGraph
         var cached = graph is not null;
         if (graph is null)
         {
-            graph = WalkGraph.Explore(_plugins, _plugins.Get<MapSetRecord>(mapSet), _options, LongRunTicksFor(mapSet));
-            graph.Save(path, Fingerprint);
+            // One explores with every core there is, so another that wants the same waits for that and reads it.
+            lock (Exploring.GetOrAdd(Path.GetFullPath(path), _ => new Lock()))
+            {
+                graph = WalkGraph.TryLoad(path, Fingerprint);
+                cached = graph is not null;
+                if (graph is null)
+                {
+                    graph = WalkGraph.Explore(_plugins, _plugins.Get<MapSetRecord>(mapSet), _options, LongRunTicksFor(mapSet));
+                    graph.Save(path, Fingerprint);
+                }
+            }
         }
         clock.Stop();
         _info[mapSet] = new WalkInfo(mapSet, clock.Elapsed.TotalSeconds, cached, new FileInfo(path).Length, graph.Count, graph.EdgeCount);
