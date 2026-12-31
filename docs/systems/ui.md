@@ -11,7 +11,7 @@ The original draws its UI on a 320 × 240 screen; the Expansion Pak's high-resol
 - **The soft look is the video output.** The emulator's captures are 640 × 240: each line's 320 pixels spread over 640 by linear interpolation, lines untouched. A real console's VI adds anti-aliasing and divot filters, and the TV more.
 - **Overscan bars** (`Graphics::EndList`): in 1.0 and 1.1, black rectangles 16 pixels at the left and right and 12 at the top and bottom, drawn after everything; the EU version draws 18 and 12. The UI's own boxes run under them.
 
-`UiScreen` (in `HBHT.Views`, which the runtime and the editor share) draws the UI the same way: views draw in a `SubViewport`, in its pixels, with linear filtering, and the screen is scaled up to fill the window by one of three filters (`UiFilter`): **VideoOut** (the default, each line doubled in width with the averages between, then scaled up sharp), **Pixels** (sharp) and **Smooth** (bilinear). The screen is `Lines` pixels tall, 240 by default, and as wide as the window's shape, never narrower than 4:3. Views lay themselves out by its size; a taller screen draws the UI smaller, with room for more, and text is always drawn pixel for pixel and wraps at the same widths. Everything on it is in its own pixels, but on [a native screen](#a-native-screen). The canvas blends in on-screen values, premultiplied, so a glyph's alpha and colour multiply as the N64's do. A screen that `ForwardsMouse` passes the mouse to its views in its own pixels, where hovering a choice or row moves the cursor (the pause menu, the title and the editor's panels). The editor's `UiScreenOptions` holds a preview's zoom, aspect, lines and filter ([editor](editor.md#the-command-line)).
+`UiScreen` (in `HBHT.Views`, which the runtime and the editor share) draws the UI the same way: views draw in a `SubViewport`, in its pixels, with linear filtering, and the screen is scaled up to fill the window by one of three filters (`UiFilter`): **VideoOut** (the default, each line doubled in width with the averages between, then scaled up sharp), **Pixels** (sharp) and **Smooth** (bilinear). The screen is `Lines` pixels tall, 240 by default and the picked [menu style](menus.md#styles)'s `lines` in the game, and as wide as the window's shape, never narrower than 4:3. Views lay themselves out by its size; a taller screen draws the UI smaller, with room for more, and text is always drawn pixel for pixel and wraps at the same widths. Everything on it is in its own pixels, but on [a native screen](#a-native-screen). The canvas blends in on-screen values, premultiplied, so a glyph's alpha and colour multiply as the N64's do. A screen that `ForwardsMouse` passes the mouse to its views in its own pixels, where hovering a choice or row moves the cursor (the pause menu, the title and the editor's panels). The editor's `UiScreenOptions` holds a preview's zoom, aspect, lines and filter ([editor](editor.md#the-command-line)).
 
 **Scaled images sample as the RDP does:** its first pixel on the first texel and a step of the scale per pixel, where Godot's linear filter starts half a step in. `UiPainter` offsets the source rectangle to match.
 
@@ -22,7 +22,7 @@ The original draws its UI on a 320 × 240 screen; the Expansion Pak's high-resol
 
 ### A native screen
 
-A `UiScreen` with `IsNative` is drawn at the pixels of what it's shown on, not at its lines and scaled up. None of the game's own is one: it's for a mod's menu whose `resolution` is `Native` ([menus](menus.md#the-records)), which has a screen of its own over the one it would have shared.
+A `UiScreen` with `IsNative` is drawn at the pixels of what it's shown on, not at its lines and scaled up. None of the game's own is one: it's for a mod's menu whose `resolution` is `Native` ([menus](menus.md#the-records)), which has a screen of its own over the one it would have shared, as tall as [the style](menus.md#styles) says.
 
 - **The views don't know.** They have the same canvas, `Lines` tall, the same painter and the same mouse, all in the menus' pixels, so the layout is the same and text wraps at the same words. The `SubViewport` is as large as the screen's place in the window and stretches the canvas over it (`Size2DOverride`).
 - **Text from an outline** is drawn at the size it has there, smoothed, with each letter on a whole one of the output's pixels. A word begins where the layout put it, and its letters are spread evenly over the room it was given (`PlacedGlyph.Shift`), as the widths laid out by are whole menu pixels.
@@ -153,7 +153,7 @@ The intro cards and the title (`Title.Frame` `0x8001b154`, then game mode 0xF, `
 - **The fade** (`Title.CardFade`, `0x8001b250`): 15 more a tick until it's whole (17 ticks), the hold, 15 less a tick to 0 (17 ticks), and black until 36 ticks from when it began to fade out; the next card starts on the tick after. 53 ticks and the hold a card, 775 ticks in all, about 13 seconds.
 - **Ticks:** the cards step once a pad event, which the controller's thread pushes once a 60 Hz retrace (`Input.Thread`, `0x80091344`), so a tick each whatever the frame rate. The menu's fades and blink step the same way.
 - **No button skips them** in the original: the pad's events are only counted. **The port lets A, B or Start skip all five** to the title when there's a saved game to load, the user's choice (`IntroCards.Skippable`); with none they play through. The title's music swells as the cards end, so a skip moves it on by the ticks the cards had left (`IntroCards.Skipped`, `GameAudio.AdvanceMusic`, which plays the sequence on unheard, `AudioEngine.Advance`), and it swells as the fly-through starts, as when they play through; the user's choice too.
-- **In the port** the cards are drawn in the 320 × 240 frame at the centre of the title's own UI screen, which follows Menu Size, so they shrink with the menus; the N64 logo's scene is drawn in a view of the frame's size on that screen.
+- **In the port** the cards are drawn in the 320 × 240 frame at the centre of the title's own UI screen, which follows Menu Style, so they shrink with the menus; the N64 logo's scene is drawn in a view of the frame's size on that screen.
 
 ### The title
 
@@ -293,7 +293,7 @@ A `TextBand` (`CombatGui.LogBoxCreate`, `0x80087A78`), the cinematics' caption b
 - **While a spell, its area or a flask is aimed** (states 10, 11 and 18), the dots of set B's selected throb, each channel that isn't 0 plus the pulse, and the rest are halved. The pulse (`CombatRadar.Step`, `0x8008DE44`) goes from 0 to −150 and back, 4 a frame, 76 frames a cycle. A flask aims with set A, which the radar doesn't read, so in state 18 every dot is halved.
 ### On other screens
 
-The user chose where the screen sits on a screen of another shape (`CombatGui.Draw`), and it follows the Menu Size setting, as the HUD does:
+The user chose where the screen sits on a screen of another shape (`CombatGui.Draw`), and it follows the Menu Style setting, as the HUD does:
 
 - **The enemies' column** keeps its place from the screen's top left corner, and **the party's** from the top right.
 - **The log box** floats at the bottom centre.

@@ -26,7 +26,7 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
         return guide[from..guide.IndexOf("\n## ", from + 1, StringComparison.Ordinal)];
     }
 
-    /// <summary>The guide's examples, in order: the colours, a name over the box, and a whole box.</summary>
+    /// <summary>The guide's examples, in order: the colours, a name over the box, a whole box, what follows the game's three sizes in that, and a palette.</summary>
     private static string[] Examples => [.. JsonBlock().Matches(Guide()).Select(m => m.Groups[1].Value)];
 
     private string Mod(string id, string records)
@@ -49,13 +49,13 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
 
     private static readonly ScriptPage Page = new(new ScriptLine(0, Trahern, "Well met."), [new ScriptLine(1, null, "And you."), new ScriptLine(2, null, "Who are you?")]);
 
-    private static MenuRun Show(PluginSet set)
+    private static MenuRun Show(PluginSet set, MenuStyleRecord? style = null)
     {
         var box = new DialogueBox(() => null);
         box.Show(Page);
         for (var i = 0; i < 60; i++)
             box.Step();
-        var run = new MenuRun(set, new ConversationModel(box, set));
+        var run = new MenuRun(set, new ConversationModel(box, set), style: style);
         run.Update();
         return run;
     }
@@ -100,6 +100,70 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
         Assert.Equal(set.TryGet<DbRecord>(Trahern)!.Portrait, run.Pieces.Single(p => p.Image is not null).Image);
 
         ScreenRect Piece(string element) => run.Pieces.Single(p => p.Element == element).Box;
+    }
+
+    // ---- Styles -----------------------------------------------------------------------------------------------------------
+
+    private static MenuStyleRecord Style(PluginSet set, string id) => MenuStyles.For(set).Offered.Single(s => s.Id.ToString() == id);
+
+    /// <summary>What the core has for the game's three styles, before there are plugins to read and as the settings have them, is what the importer writes.</summary>
+    [Fact]
+    public void TheGamesStylesAreTheSettingsOwn()
+    {
+        Assert.Equal(MenuStyles.TheGames.Offered, MenuStyles.For(fixture.Data.Set).Offered);
+        Assert.Equal(MenuStyles.TheGames.Offered, Menus.Styles);
+    }
+
+    /// <summary>One style is all a menu needs: it's as that has it whichever is picked, its own at the end of the options' list among them.</summary>
+    [Fact]
+    public void AMenuInOneStyleIsAsItIsInThatWhateversPicked()
+    {
+        var set = Load(Mod("mymod", Examples[2]));
+        var offered = MenuStyles.For(set).Offered;
+        Assert.Equal(["Original", "Smaller", "Smallest", "Framed"], offered.Select(s => s.Name));
+        var framed = Show(set, offered[^1]);
+        Assert.All(offered, s =>
+        {
+            var run = Show(set, s);
+            Assert.Equal(("Framed", 240), (run.Style.Name, run.Height));
+            Assert.Equal(framed.Pieces.Select(p => (p.Element, p.Box)), run.Pieces.Select(p => (p.Element, p.Box)));
+        });
+    }
+
+    [Fact]
+    public void AMenuCanHaveAnotherLayoutAtTheSmallest()
+    {
+        var set = Load(Mod("mymod", Examples[2]), _temp.Mod("sizes", $$"""{ "patch": "mymod:menu/talk", {{Examples[3].Replace("\"styles\": {", "\"styles\": { \"mymod:menustyle/framed\": null,")}} }"""));
+        Assert.Equal(["Original", "Smaller", "Smallest"], MenuStyles.For(set).Offered.Select(s => s.Name));
+        Assert.Equal((240, "frame"), At("original"));
+        Assert.Equal((360, "frame"), At("smaller"));
+        Assert.Equal((480, "strip"), At("smallest"));
+
+        (int, string) At(string name)
+        {
+            var run = Show(set, Style(set, $"aidyn:menustyle/{name}"));
+            Assert.Equal(name != "smallest", run.Pieces.Any(p => p.Image is not null));
+            Assert.Equal(run.Height, run.Pieces[0].Box.Bottom + (name == "smallest" ? 0 : 14));
+            return (run.Height, run.Pieces[0].Element);
+        }
+    }
+
+    /// <summary>A palette changes the looks alone, over the base's box, and over another mod's whose looks it names.</summary>
+    [Fact]
+    public void APaletteIsLooksInPlaceOfOthers()
+    {
+        var set = Load(Mod("mymod", Examples[4]));
+        var (was, night) = (Show(set, Style(set, "aidyn:menustyle/smaller")), Show(set, Style(set, "mymod:menustyle/night")));
+        Assert.Equal(was.Pieces.Select(p => (p.Element, p.Row, p.Box)), night.Pieces.Select(p => (p.Element, p.Row, p.Box)));
+        Assert.Equal(["mymod:menulook/night_box", "aidyn:menulook/conversation_portrait", "mymod:menulook/night_line", "aidyn:menulook/conversation_choice", "aidyn:menulook/conversation_choice"], night.Pieces.Select(p => p.Look!.Id.ToString()));
+        Assert.All(was.Pieces, p => Assert.Equal(RecordId.BaseNamespace, p.Look!.Id.Namespace));
+
+        var both = Load(Mod("mymod", Examples[2]), _temp.Mod("dusk", """
+            [{ "id": "dusk:menulook/frame", "box": { "fill": [60, 20, 20, 235] } }, { "id": "dusk:menustyle/dusk", "name": "Dusk", "lines": 480, "looks": { "mymod:menulook/frame": "dusk:menulook/frame" } }]
+            """));
+        var dusk = Show(both, Style(both, "dusk:menustyle/dusk"));
+        // The menu's only style is another, and the palette is over it all the same.
+        Assert.Equal(("Framed", new Rgba(60, 20, 20, 235)), (dusk.Style.Name, dusk.Pieces.Single(p => p.Element == "frame").Look!.Box!.Fill));
     }
 
     /// <summary>The guide's three mistakes, made in its own menu, are said as it has them.</summary>

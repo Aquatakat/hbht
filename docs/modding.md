@@ -529,7 +529,7 @@ The menu itself is `aidyn:menu/conversation`. In it are **elements**, each with 
 - **In the editor**, *+ Element* adds one and asks what to call it, *Take out* takes out the one you've picked, and an element's *Parent* moves it into another.
 - **To take an element out**, patch it to `null`. To hide one some of the time, give it a `visible`, as below.
 
-Pixels are the menus' own: a screen is 240 of them tall, or 360 or 480 if the player chose smaller menus, and as wide as the window's shape.
+Pixels are the menus' own: a screen is 240 of them tall, or 360 or 480 if the player picked a smaller [style](#styles), and as wide as the window's shape.
 
 **Two mods can change the same menu.** They only conflict where they change the same field of the same element, and `hbht-cli conflicts` says so.
 
@@ -549,25 +549,30 @@ To replace the whole of it, make a menu and have the game use that one: `menus` 
   { "id": "mymod:menulook/plate", "font": "mymod:font/story", "color": [255, 215, 120, 255],
     "box": { "fill": [18, 20, 38, 255], "border": 1, "borderColor": [190, 160, 90, 255], "corners": { "topLeft": 3, "topRight": 3, "bottomRight": 3, "bottomLeft": 3 } } },
 
-  { "id": "mymod:menu/talk", "label": "A framed conversation", "kind": "Conversation", "resolution": "Native", "fadeIn": 8, "fadeOut": 8, "elements": {
-    "talk": { "at": [0.5, 1], "y": -14, "width": 304 },
+  { "id": "mymod:menustyle/framed", "name": "Framed", "lines": 240 },
 
-    "frame": { "parent": "talk", "width": "fill", "stack": "Row", "gap": 8, "padding": { "left": 10, "top": 10, "right": 8, "bottom": 8 }, "look": "mymod:menulook/frame" },
-    "words": { "parent": "frame", "width": "fill", "stack": "Column", "gap": 5 },
-    "line": { "parent": "words", "width": "fill", "text": "{line}", "wrap": true, "visible": { "bind": "speaking" }, "look": "mymod:menulook/words" },
-    "choices": { "parent": "words", "order": 1, "width": "fill", "stack": "Column", "gap": 3, "rows": { "bind": "choices", "as": "choice" } },
-    "choice": { "parent": "choices", "width": "fill", "text": "{choice.number}. {choice.text}", "wrap": true, "look": "mymod:menulook/answers" },
-    "portrait": { "parent": "frame", "order": 1, "width": 44, "height": 44, "padding": { "left": 2, "top": 2, "right": 2, "bottom": 2 }, "look": "mymod:menulook/face",
-      "image": { "bind": "speaker.portrait", "otherwise": "aidyn:image/0x0125" } },
+  { "id": "mymod:menu/talk", "label": "A framed conversation", "kind": "Conversation", "resolution": "Native", "fadeIn": 8, "fadeOut": 8,
+    "styles": { "mymod:menustyle/framed": { "height": 240, "root": "talk" } },
+    "elements": {
+      "talk": { "at": [0.5, 1], "y": -14, "width": 304 },
 
-    "plate": { "parent": "talk", "order": 1, "at": [0, 0], "pivot": [0, 0.5], "x": 10, "padding": { "left": 6, "top": 1, "right": 6, "bottom": 1 }, "text": "{speaker.name}",
-      "visible": { "bind": "speaker.name" }, "look": "mymod:menulook/plate" }
-  } },
+      "frame": { "parent": "talk", "width": "fill", "stack": "Row", "gap": 8, "padding": { "left": 10, "top": 10, "right": 8, "bottom": 8 }, "look": "mymod:menulook/frame" },
+      "words": { "parent": "frame", "width": "fill", "stack": "Column", "gap": 5 },
+      "line": { "parent": "words", "width": "fill", "text": "{line}", "wrap": true, "visible": { "bind": "speaking" }, "look": "mymod:menulook/words" },
+      "choices": { "parent": "words", "order": 1, "width": "fill", "stack": "Column", "gap": 3, "rows": { "bind": "choices", "as": "choice" } },
+      "choice": { "parent": "choices", "width": "fill", "text": "{choice.number}. {choice.text}", "wrap": true, "look": "mymod:menulook/answers" },
+      "portrait": { "parent": "frame", "order": 1, "width": 44, "height": 44, "padding": { "left": 2, "top": 2, "right": 2, "bottom": 2 }, "look": "mymod:menulook/face",
+        "image": { "bind": "speaker.portrait", "otherwise": "aidyn:image/0x0125" } },
+
+      "plate": { "parent": "talk", "order": 1, "at": [0, 0], "pivot": [0, 0.5], "x": 10, "padding": { "left": 6, "top": 1, "right": 6, "bottom": 1 }, "text": "{speaker.name}",
+        "visible": { "bind": "speaker.name" }, "look": "mymod:menulook/plate" }
+    } },
 
   { "patch": "aidyn:game/0", "menus": { "Conversation": "mymod:menu/talk" } }
 ]
 ```
 
+- **`styles`** says what the menu is in each [style](#styles) the player can pick. This one has a style of its own, and that's all it needs: whatever the player picks, the menu is as it says there. `height` is how many pixels tall its screen is, and `root` the element that's shown, with all that's in it.
 - **`resolution`**: `Lines` draws the menu at the menus' own size and scales it up, as the game's are. `Native` draws it at the window's own pixels, which is what a font file and a rounded corner want. Everything is in the same place and the same size either way.
 - **How large** an element is, `width` and `height`, is a number of pixels, a share of its parent such as `"50%"`, `"fill"` for all the room there is, or `"content"` for as large as what's in it. It's `"content"` if you leave it out, so the frame here grows with what's said.
 - **`stack`** puts what's in an element side by side (`Row`) or one under another (`Column`), with a `gap` between. In a stack, `"fill"` is what the others leave.
@@ -578,6 +583,42 @@ To replace the whole of it, make a menu and have the game use that one: `menus` 
 - **A look's `picture`** is for the picture itself, where `box` is for what's behind it. The portrait's `corners` are rounded there to sit inside its frame's. A large number, such as 100, makes a square picture round. `feather` fades it out toward each side, over so many pixels in from its edge: `"picture": { "feather": { "left": 8, "top": 8, "right": 8, "bottom": 8 } }`. A box's `feather` is the other way, and goes out past the box.
 
 If a menu leaves out the choices, the player can't see them, but the buttons still work as they do in the game's. [The format](systems/menus.md) has every field.
+
+### Styles
+
+**Menu Style** in the options, on the Enhancements page, is a list that mods can add to. The game's own three are sizes: `aidyn:menustyle/original`, `smaller` and `smallest`, 240, 360 and 480 lines tall. A style can be anything you like, and the player reads its `name` there. It's in the list as soon as a menu that's used has it in its `styles`, or it has `looks`.
+
+A menu doesn't have to have every style. In one that it hasn't got, it's as it is in the one of its own that has the same `lines`, or the nearest.
+
+**To follow the game's sizes too**, name those three. They can share a layout, or have one each. This has the box above at the first two, and at the smallest a plain strip along the foot of the screen, with no portrait:
+
+```jsonc
+"styles": {
+  "aidyn:menustyle/original": { "height": 240, "root": "talk" },
+  "aidyn:menustyle/smaller": { "height": 360, "root": "talk" },
+  "aidyn:menustyle/smallest": { "height": 480, "root": "strip" }
+},
+"elements": {
+  // What's there already, and:
+  "strip": { "at": [0, 1], "width": "100%", "stack": "Column", "gap": 3, "padding": { "left": 40, "top": 8, "right": 40, "bottom": 10 }, "look": "mymod:menulook/frame" },
+  "says": { "parent": "strip", "width": "fill", "text": "{line}", "wrap": true, "visible": { "bind": "speaking" }, "look": "mymod:menulook/words" },
+  "answers": { "parent": "strip", "order": 1, "width": "fill", "stack": "Column", "rows": { "bind": "choices", "as": "choice" } },
+  "answer": { "parent": "answers", "width": "fill", "text": "{choice.text}", "wrap": true, "look": "mymod:menulook/answers" }
+}
+```
+
+**Other colours for the player to pick** need no menu of yours at all. A style's `looks` are looks to use in place of others while it's picked, in every menu there is:
+
+```jsonc
+[
+  { "id": "mymod:menulook/night_box", "box": { "fill": [10, 14, 40, 220], "feather": { "left": 16, "top": 10, "right": 16, "bottom": 12 } } },
+  { "id": "mymod:menulook/night_line", "color": [190, 205, 255, 255] },
+  { "id": "mymod:menustyle/night", "name": "Night", "lines": 360,
+    "looks": { "aidyn:menulook/conversation_box": "mymod:menulook/night_box", "aidyn:menulook/conversation_line": "mymod:menulook/night_line" } }
+]
+```
+
+It works over another mod's box as well, if you name that mod's looks. There's one list of styles, so your colours at each of three sizes are three styles.
 
 ### If something's wrong
 

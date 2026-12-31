@@ -250,6 +250,9 @@ public static class RecordTypes
     /// </summary>
     public const string Menu = "menu";
 
+    /// <summary>What the player picks the menus to be like in the options (docs/systems/menus.md#styles), keyed by a name, which menus' <c>styles</c> name.</summary>
+    public const string MenuStyle = "menustyle";
+
     /// <summary>How a menu's boxes and text look (docs/systems/menus.md#looks), keyed by a name, which menus' elements name.</summary>
     public const string MenuLook = "menulook";
 
@@ -331,6 +334,7 @@ public static class RecordTypes
         new(Backdrop, typeof(BackdropRecord), KeyKind.Decimal),
         new(Typeface, null, KeyKind.Decimal),
         new(Menu, typeof(MenuRecord), KeyKind.Name),
+        new(MenuStyle, typeof(MenuStyleRecord), KeyKind.Name),
         new(MenuLook, typeof(MenuLookRecord), KeyKind.Name),
         new(Lua, null, KeyKind.File),
         new(Who, null, KeyKind.Who),

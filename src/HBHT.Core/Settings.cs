@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using HBHT.Core.Menus;
 using HBHT.Core.Movement;
 using HBHT.Core.Sky;
 using HBHT.Core.Ui;
@@ -40,8 +41,8 @@ public sealed class Settings
     /// <summary>The music's volume (<c>VolBGM</c>): 0.65 in a new game.</summary>
     public int MusicVolume { get; set; } = 65;
 
-    /// <summary>How many lines tall the UI screen is: the original's 240, or more for smaller UI with room for more.</summary>
-    public int UiLines { get; set; }
+    /// <summary>The Menu Style setting: the style the menus are in (docs/systems/menus.md#styles), which says how large the UI screen is.</summary>
+    public PickedMenuStyle MenuStyle { get; set; }
 
     /// <summary>How the UI screen is scaled up to the window.</summary>
     public UiFilter UiFilter { get; set; } = UiFilter.VideoOut;
@@ -189,13 +190,15 @@ public sealed class Settings
 
     /// <summary>
     /// The settings in a file's text. Older ones had one <c>camera</c> for trek, conversations and battles, in the player's own and in
-    /// their Custom mix: both of the settings it became take its value.
+    /// their Custom mix: both of the settings it became take its value. They had the Menu Size too, as <c>uiLines</c>: it's the style of that size.
     /// </summary>
     private static Settings Read(string json)
     {
         var node = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
         foreach (var kept in new[] { node as JsonObject, (node as JsonObject)?["customEnhancements"] as JsonObject })
         {
+            if (kept?["uiLines"] is JsonValue size && size.TryGetValue<int>(out var lines))
+                kept.TryAdd("menuStyle", JsonSerializer.SerializeToNode(PickedMenuStyle.OfLines(lines), PluginJson.Options));
             if (kept?["camera"] is not { } camera)
                 continue;
             kept.TryAdd("trekCamera", camera.DeepClone());

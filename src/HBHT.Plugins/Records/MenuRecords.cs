@@ -49,12 +49,14 @@ public enum MenuTextAlign
 /// <param name="Kind">What it's for, which says what it can show.</param>
 /// <param name="Resolution">Whether it's drawn at the menus' lines or at the window's own pixels.</param>
 /// <param name="Elements">What's in it, by name.</param>
+/// <param name="Styles">What it is in each of the styles the player can pick that it has something for. In one it hasn't, it's as it is in the one nearest that in size. It needs at least one.</param>
 /// <param name="Label">What it is, for whoever makes mods. The game never shows it.</param>
 /// <param name="FadeIn">How many ticks it takes to fade in, 0 for at once.</param>
 /// <param name="FadeOut">How many ticks it takes to fade out, 0 for at once.</param>
 public sealed record MenuRecord([property: JsonPropertyOrder(-1)] RecordId Id, [property: JsonPropertyOrder(-1)] MenuKind Kind, [property: JsonPropertyOrder(-1)] MenuResolution Resolution,
     IReadOnlyDictionary<string, MenuElement> Elements, [property: JsonPropertyOrder(-1)] string? Label = null, [property: JsonPropertyOrder(-1)] float FadeIn = 0,
-    [property: JsonPropertyOrder(-1)] float FadeOut = 0)
+    [property: JsonPropertyOrder(-1)] float FadeOut = 0,
+    [property: JsonPropertyOrder(-1), RefersTo(RecordTypes.MenuStyle)] IReadOnlyDictionary<RecordId, MenuInStyle>? Styles = null)
 {
     /// <summary>The most elements a menu has.</summary>
     public const int MostElements = 256;
@@ -64,6 +66,9 @@ public sealed record MenuRecord([property: JsonPropertyOrder(-1)] RecordId Id, [
 
     /// <summary>The furthest any place or size of a menu's goes, in its pixels.</summary>
     public const int Furthest = 4096;
+
+    /// <summary>The least and the most units tall that a menu drawn at the window's own pixels is laid out in.</summary>
+    public const int LeastHeight = 100, MostHeight = 4096;
 
     /// <summary>The longest a fade or a pulse takes, in ticks: a minute.</summary>
     public const int Longest = 3600;
@@ -79,11 +84,14 @@ public sealed record MenuRecord([property: JsonPropertyOrder(-1)] RecordId Id, [
         if (TryRead(json) is { Elements: not null } whole && whole.Elements.Values.All(e => e is not null))
             return whole;
         var sound = new JsonObject { ["id"] = json["id"]?.DeepClone(), ["kind"] = json["kind"]!.DeepClone() };
-        foreach (var (name, value) in json.Where(f => f.Key is not ("id" or "kind" or "elements")))
+        foreach (var (name, value) in json.Where(f => f.Key is not ("id" or "kind" or "elements" or "styles")))
         {
             if (TryRead(new JsonObject { ["id"] = json["id"]?.DeepClone(), [name] = value?.DeepClone() }) is not null)
                 sound[name] = value?.DeepClone();
         }
+        if (json["styles"] is JsonObject styles)
+            sound["styles"] = new JsonObject(styles.Where(s => s.Value is JsonObject && TryRead(new JsonObject { ["id"] = json["id"]?.DeepClone(), ["styles"] = new JsonObject { [s.Key] = s.Value.DeepClone() } }) is not null)
+                .Select(s => KeyValuePair.Create(s.Key, s.Value?.DeepClone())));
         var elements = new JsonObject();
         foreach (var (name, value) in json["elements"] as JsonObject ?? [])
         {
@@ -118,6 +126,30 @@ public sealed record MenuRecord([property: JsonPropertyOrder(-1)] RecordId Id, [
             return false;
         }
     }
+}
+
+/// <summary>What a menu is in one of the styles the player can pick.</summary>
+/// <param name="Height">
+/// How many units tall its screen is, which everything in the menu and its looks is measured in. For a menu drawn at the menus' lines it's how many of those there are. For one drawn at the window's own
+/// pixels it's any number, such as 1080 for one that was drawn up on a picture that tall.
+/// </param>
+/// <param name="Root">The element that's shown, with all that's in it: one that's on the screen itself, in no other. Several styles can name the same one.</param>
+public sealed record MenuInStyle(int Height, string Root);
+
+/// <summary>
+/// One of the styles that the player picks among in the options (docs/systems/menus.md#styles): a size, another layout, other colours, or whatever the menus that name it make of it.
+/// </summary>
+/// <param name="Name">What the player reads in the options.</param>
+/// <param name="Lines">
+/// How large it is, as how many lines a screen of the menus' has at that size: the game's are 240, 360 and 480, and more is smaller. The menus that aren't records are drawn at it, and it's what a menu without this
+/// style finds its nearest by.
+/// </param>
+/// <param name="Order">Its place in the options, the lowest first. Those with none come last, by their IDs.</param>
+/// <param name="Looks">Looks that take the place of others in every menu while this is picked, each by the look it's in place of. Other colours for the menus there are need nothing else.</param>
+public sealed record MenuStyleRecord(RecordId Id, string Name, int Lines, int? Order = null, [property: RefersTo(RecordTypes.MenuLook)] IReadOnlyDictionary<RecordId, RecordId>? Looks = null)
+{
+    /// <summary>The least and the most lines a screen that's scaled up has: fewer has no room for the game's menus, and more is finer than most windows.</summary>
+    public const int LeastLines = 240, MostLines = 1080;
 }
 
 /// <summary>

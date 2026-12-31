@@ -17,7 +17,7 @@ namespace HBHT.Game;
 /// <para>
 /// The world behind the menu isn't a picture: the game stops trek and its scenery's animations, and goes on drawing the
 /// world and the HUD as they stand, under a black layer as dark as the tint, which darkens them as multiplying by
-/// the tint would. So the window's size and the menu size setting redraw them as they change, as they would in
+/// the tint would. So the window's size and the Menu Style setting redraw them as they change, as they would in
 /// trek.
 /// </para>
 /// <para>

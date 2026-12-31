@@ -49,7 +49,8 @@ public sealed class MenuWorld : IDisposable
                 "glyphs": { " ": 0, "a": 1, "b": 2, "\u007F": 3, "c": 5, "d": 7 }, "buttonColors": { "\u007F": [0, 0, 164, 255] } } },
              { "id": "aidyn:menulook/conversation_line", "color": [255, 255, 255, 255], "box": { "fill": [0, 0, 0, 128] }, "chosen": { "pulse": { "color": [0, 0, 0, 255], "ticks": 10 } } },
              { "id": "aidyn:menulook/slow", "color": [100, 100, 100, 255], "chosen": { "pulse": { "color": [104, 104, 104, 255], "ticks": 40 } } },
-             { "id": "aidyn:menu/conversation", "kind": "Conversation", "resolution": "Lines", "elements": { "a": { "text": "a", "look": "aidyn:menulook/conversation_line" } } }]
+             { "id": "aidyn:menustyle/original", "name": "Original", "lines": 240, "order": 1 },
+             { "id": "aidyn:menu/conversation", "kind": "Conversation", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "a" } }, "elements": { "a": { "text": "a", "look": "aidyn:menulook/conversation_line" } } }]
             """));
         _temp.AddRaw(BasePlugin.Folder, """{ "id": "aidyn", "name": "Base", "version": "1.0.0" }""");
         foreach (var (id, width, height) in new[] { ("0x0001", 40, 30), ("0x0002", 8, 8), ("0x001C", 16, 36) })

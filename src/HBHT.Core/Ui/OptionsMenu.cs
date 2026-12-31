@@ -1,3 +1,4 @@
+using HBHT.Core.Menus;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;
@@ -112,6 +113,7 @@ public sealed partial class OptionsMenu
 
     private readonly bool _inGame;
     private readonly bool _renderer;
+    private readonly MenuStyles _styles;
 
     /// <summary>The Video page's row that shows the renderer, and asks whether to change it.</summary>
     public const string RendererRow = "Renderer";
@@ -122,8 +124,10 @@ public sealed partial class OptionsMenu
     /// Whether the Video page lists the renderer: not in combat, which can't be saved, and so can't come back through the restart a
     /// change takes.
     /// </param>
-    public OptionsMenu(Settings settings, bool inGame, ScreenInfo? screen = null, bool renderer = true)
+    /// <param name="styles">The menu styles to pick among, or null for the game's three.</param>
+    public OptionsMenu(Settings settings, bool inGame, ScreenInfo? screen = null, bool renderer = true, MenuStyles? styles = null)
     {
+        _styles = styles ?? MenuStyles.TheGames;
         Settings = settings;
         _inGame = inGame;
         _renderer = renderer;
@@ -170,7 +174,7 @@ public sealed partial class OptionsMenu
     /// <summary>A copy on the same page with the cursor on the same row, which the page fading out draws as it was.</summary>
     public OptionsMenu Copy()
     {
-        var copy = new OptionsMenu(Settings, _inGame, _screen, _renderer) { Device = Device };
+        var copy = new OptionsMenu(Settings, _inGame, _screen, _renderer, _styles) { Device = Device };
         if (Page != OptionsPage.Main)
             copy.Open(Page);
         copy.Rows.Point(Rows.Cursor);
@@ -406,8 +410,7 @@ public sealed partial class OptionsMenu
             Choice("Model Detail", ["Original", "Highest"], () => s.NearestDetail ? 1 : 0, v => s.NearestDetail = v == 1),
             Choice("Rain and Snow", ["Original", "2x", "4x", "8x"], () => NearestIndex(PrecipitationDensities, s.PrecipitationDensity),
                 v => s.PrecipitationDensity = PrecipitationDensities[v]),
-            Choice("Menu Size", ["Original", "Smaller", "Smallest"], () => Array.IndexOf(UiLines, s.UiLines) is var i and >= 0 ? i : 0,
-                v => s.UiLines = UiLines[v]),
+            .. (IEnumerable<OptionRow>)(_styles.Offered.Count > 1 ? [MenuStyleRow()] : []),
             Choice("Menu Filter", ["Sharp", "Smooth", "Video Out"], () => Array.IndexOf(Filters, s.UiFilter) is var i and >= 0 ? i : 0,
                 v => s.UiFilter = Filters[v]),
             Choice("Pace", ["Original", "Brisk"], () => s.BriskPace ? 1 : 0, v => s.BriskPace = v == 1),
@@ -425,18 +428,28 @@ public sealed partial class OptionsMenu
         ];
     }
 
+    /// <summary>The Menu Style row, by the names of the styles there are. With only one there's nothing to pick, and it isn't listed.</summary>
+    private OptionRow MenuStyleRow()
+    {
+        var offered = _styles.Offered;
+        return Choice(MenuStyleLabel, [.. offered.Select(o => o.Name)], () => offered.ToList().IndexOf(_styles.Of(Settings.MenuStyle)), v => Settings.MenuStyle = MenuStyles.Pick(offered[v]));
+    }
+
+    /// <summary>The Enhancements page's row for the style the menus are in (docs/systems/menus.md#styles).</summary>
+    public const string MenuStyleLabel = "Menu Style";
+
     /// <summary>
-    /// The Preset row, which shows which set the settings below match (<see cref="Enhancements.Preset"/>) and sets them all to one. It
+    /// The Preset row, which shows which set the settings below match (<see cref="Enhancements.PresetIn"/>) and sets them all to one. It
     /// steps through Original, Enhanced and Custom, the player's own mix as they last had it, which it keeps as it steps off Custom;
     /// before there's one, it steps between the first two.
     /// </summary>
     private OptionRow PresetRow()
     {
         var s = Settings;
-        var preset = Enhancements.From(s).Preset;
-        var custom = preset == EnhancementPreset.Custom || s.CustomEnhancements is { Preset: EnhancementPreset.Custom };
+        var preset = Enhancements.From(s).PresetIn(_styles);
+        var custom = preset == EnhancementPreset.Custom || s.CustomEnhancements?.PresetIn(_styles) == EnhancementPreset.Custom;
         return Choice(PresetLabel, custom ? ["Original", "Enhanced", "Custom"] : ["Original", "Enhanced"],
-            () => (int)Enhancements.From(s).Preset, v =>
+            () => (int)Enhancements.From(s).PresetIn(_styles), v =>
         {
             if (preset == EnhancementPreset.Custom)
                 s.CustomEnhancements = Enhancements.From(s);
@@ -451,7 +464,7 @@ public sealed partial class OptionsMenu
         new(label, OptionKind.Choice, get, set, values);
 
     // The values the pages' rows step through.
-    private static readonly int[] Samples = [0, 2, 4, 8], UiLines = [240, 360, 480];
+    private static readonly int[] Samples = [0, 2, 4, 8];
 
     /// <summary>
     /// The render resolutions: the original's 240 lines and its Expansion Pak's 480, at the window's shape, which mean the same at any

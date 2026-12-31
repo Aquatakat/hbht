@@ -4,7 +4,8 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| The records | `HBHT.Plugins`: `MenuRecord`, `MenuElement`, `MenuLookRecord` | The format, its merging and its checks (`MenuRules`) |
+| The records | `HBHT.Plugins`: `MenuRecord`, `MenuElement`, `MenuStyleRecord`, `MenuLookRecord` | The format, its merging and its checks (`MenuRules`) |
+| The styles there are | `HBHT.Core/Menus`: `MenuStyles`, `PickedMenuStyle` | What the options list, and which style answers to one that isn't there |
 | The models | `HBHT.Plugins`: `MenuModels` | What each kind of menu can show, by name, declared once |
 | The core's state | `HBHT.Core`: for a conversation, `DialogueBox` | What's true: the page, what's up of it, the cursor. No place, size, colour or fade |
 | A model filled | `HBHT.Core/Menus`: `IMenuModel`, `ConversationModel` | The state by the models' names, and the ticks it came up and changed at |
@@ -15,9 +16,9 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 
 ## The records
 
-**A menu**, such as `aidyn:menu/conversation`, has its `kind`, which says what model it shows; its `resolution`; `fadeIn` and `fadeOut` in ticks; and its `elements`. `aidyn:game/0`'s `menus` names the one that's used for each kind.
+**A menu**, such as `aidyn:menu/conversation`, has its `kind`, which says what model it shows; its `resolution`; `fadeIn` and `fadeOut` in ticks; its `styles`; and its `elements`. `aidyn:game/0`'s `menus` names the one that's used for each kind.
 
-**`resolution`** is `Lines`, drawn at the player's line count and scaled up by their filter, or `Native`, drawn at the window's own pixels ([ui](ui.md#a-native-screen)). The layout is the same either way, in whole pixels of the menus'. `MenuView.PutOn` puts a native menu on a screen of its own, straight over the one it would have shared, which isn't drawn while nothing of the menu shows (`UiScreen.IsResting`).
+**`resolution`** is `Lines`, drawn in as many lines as its [style](#styles) is tall and scaled up by the player's filter, or `Native`, drawn at the window's own pixels ([ui](ui.md#a-native-screen)). The layout is the same either way, in whole units of the menu's own. A menu that's native, or whose height isn't the lines of the screen it would share with the views that aren't records, is on a screen of its own straight over that (`MenuView.PutOn`), which isn't drawn while nothing of the menu shows (`UiScreen.IsResting`).
 
 **`elements`** is one flat map by name, each naming its `parent`, rather than a tree. So two mods can patch one menu: a map's objects merge by their fields ([plugins](plugins.md)), and only the same field of the same element conflicts, as `elements.box.y`. `null` takes an element out.
 
@@ -33,6 +34,24 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 | `look`, `image`, `text`, `wrap`, `ellipsis`, `textAlign` | What it shows |
 
 There's no type of element: any can have a box, a picture, a text and others in it, drawn in that order.
+
+### Styles
+
+A **`menustyle`** is what the player picks in the options' [Menu Style](pause-menu.md#options): a size, another layout, other colours, or whatever menus make of it. The game's are `aidyn:menustyle/original`, `smaller` and `smallest`.
+
+| Fields | |
+| --- | --- |
+| `name`, `order` | What the player reads, and its place in the list. Those with no `order` come last, by ID |
+| `lines` | How large it is, as the lines of a screen at that size: 240, 360, 480. The views that aren't records yet are drawn at it, and so are the credits, and it's what styles are matched by |
+| `looks` | Looks that take the place of others, by ID, in every menu while it's picked. One can give way to another in its turn |
+
+A menu's **`styles`** has an entry by style, at least one: its `height`, how many units tall its screen is, which for a `Lines` menu is its lines, and its `root`, the element on the screen itself that's shown with all that's in it. So each style can have a layout of its own, or several can share one, as the conversation box's three do.
+
+- **Which of a menu's is shown** (`MenuStyles.In`): the picked style's, or the first of the menu's with the same `lines`, or the nearest by `lines`, larger or smaller, and of two as near the one with fewer. First is by `order`, then ID. The picked style's `looks` are used whichever it is.
+- **The options list what does something** (`MenuStyles.For`): the styles that a menu in use names, and those with `looks`. While there are views that aren't records, those count as naming the game's three. With one style left the row isn't shown.
+- **A setting keeps the style's `lines` beside its ID** (`PickedMenuStyle`), so one whose mod is gone is matched in the same way, and is back when the mod is. An older `settings.json` has `uiLines`, which is the game's style of that size.
+- **There's one list,** so three palettes at three sizes would be nine styles. The user accepts that: the three sizes are there because the game's art was drawn for a small television, and a mod's own menus needn't have them.
+- **A change of style lays a menu out again at once** (`MenuView.Restyle`), and it goes on fading and pulsing from where it was. Nothing of a style is in a save, and all that's on a tape is its lines, for the credits.
 
 ### Looks
 
@@ -92,14 +111,17 @@ It lays out again only when the model's `Version` or the screen's size changes, 
 - A name the model hasn't, or of the wrong sort, or a row's outside its rows; a list in another's row, or with no `stack`.
 - Numbers out of range: 4,096 pixels either way, a share past its whole, a fade or a pulse past a minute.
 - A text with no look or whose look has no colour; `wrap` with `ellipsis`; a look with both a box and slices.
+- A menu in no style, a root that isn't there or is in another element, and a height out of range: 240 to 1,080 for a `Lines` menu, and 100 to 4,096 for a `Native` one.
+- A style with no name, or whose lines aren't from 240 to 1,080. A look in place of itself, or of one that gives way to it in its turn, or one with no colour in place of one that has.
 - A game with no menu for a kind, or one of another kind.
 
-**The game refuses to start with a mod whose menu has a problem,** as with any other ([plugins](plugins.md)). The editor goes on: a patch with something in it that can't be read doesn't apply, a menu that can't be had gives way to the base game's (`MenuPlan.Used`), and one that can be read but not worked out loses the elements that are in nothing, with a share of nothing taken as 0. Laying out never throws, and always ends: `MenuLayoutTests` gives it thousands of random menus and texts.
+**The game refuses to start with a mod whose menu has a problem,** as with any other ([plugins](plugins.md)). The editor goes on: a patch with something in it that can't be read doesn't apply, a menu that can't be had gives way to the base game's (`MenuPlan.Used`), and one that can be read but not worked out loses the elements that are in nothing, with a share of nothing taken as 0. One with no root to go by shows every element that's in no other. Laying out never throws, and always ends: `MenuLayoutTests` gives it thousands of random menus and texts.
 
 ## The conversation box
 
 `aidyn:menu/conversation`, with the looks `conversation_box`, `conversation_line`, `conversation_choice` and `conversation_portrait`, which the importer writes (`Menus` in `HBHT.Rom/Engine`) from what 1.0's code lays out ([ui](ui.md#the-conversation-box)). `ConversationMenuTests` holds it to 1.0's arithmetic on every page of every conversation, at three sizes.
 
+- It has an entry for each of the game's three styles, 240, 360 and 480 lines tall, all with the root `box`.
 - `box` is the band, `words` the column in it with the `line` and the `choices`, and `portrait` the frame and whoever speaks.
 - **`chooser`** is the portrait while the choices are up alone. 1.0 leaves it where the line had put it, whatever size the box is by then. All 64 such lines are short enough to fit the box at its smallest, so that's at the box's foot. A mod that moves `portrait` moves `chooser` too.
 - **It differs from 1.0** in a mod's line of 5 or more before choices that show alone, after which 1.0's portrait would stay higher than the foot, and in a line of 21 or more on its own, which no conversation has: 1.0 starts one at y 180 and lets it run off the foot of the screen, and here the box stops at the top of the screen and the line starts there.

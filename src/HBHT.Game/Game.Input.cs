@@ -166,7 +166,7 @@ public partial class Game
         switch (session.Mode)
         {
             case GameMode.Conversation or GameMode.CutScene when _box is { Visible: true, Menu: { Model.Shown: true } menu } box:
-                choice = box.RowAt(_boxScreen!.ToCanvas(mouse.Position))?.Row;
+                choice = box.RowAt(box.Screen!.ToCanvas(mouse.Position))?.Row;
                 // A menu that draws no choices has nothing to aim at, so that a click there is A as well.
                 if (menu.Rows.Count == 0)
                     break;

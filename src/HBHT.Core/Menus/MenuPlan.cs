@@ -5,7 +5,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Menus;
 
 /// <summary>
-/// A menu's record made ready to lay out: its elements in each other, in order, with their looks and fonts found. What <see cref="PluginSet.Validate"/> would refuse, which only the
+/// A menu's record made ready to lay out in a style: the elements of that, from its root, in each other, in order, with their looks and fonts found. What <see cref="PluginSet.Validate"/> would refuse, which only the
 /// editor lets this far, is left out or taken as nothing, so that what's sound of a broken menu still shows and laying it out always ends.
 /// </summary>
 internal sealed class MenuPlan
@@ -26,30 +26,39 @@ internal sealed class MenuPlan
         public IReadOnlyList<MenuTextPart> Text { get; init; } = [];
     }
 
-    private MenuPlan(MenuRecord menu, List<Part> parts) => (Menu, Parts) = (menu, parts);
+    private MenuPlan(MenuRecord menu, MenuStyleRecord style, int height, List<Part> parts) => (Menu, Style, Height, Parts) = (menu, style, height, parts);
 
     public MenuRecord Menu { get; }
 
-    /// <summary>What's on the screen itself.</summary>
+    /// <summary>The style of the menu's own that's shown, which is the one that's picked or what answers to it (<see cref="MenuStyles.In"/>).</summary>
+    public MenuStyleRecord Style { get; }
+
+    /// <summary>How many of its units tall the menu's screen is.</summary>
+    public int Height { get; }
+
+    /// <summary>What's on the screen itself: the style's root, or where a menu that's refused has none, all that's in nothing.</summary>
     public List<Part> Parts { get; }
 
-    public static MenuPlan Of(PluginSet plugins, MenuRecord menu)
+    /// <param name="picked">The style that's picked, whose looks are used whichever of the menu's own is shown.</param>
+    public static MenuPlan Of(PluginSet plugins, MenuRecord menu, MenuStyleRecord picked)
     {
+        var own = MenuStyles.In(plugins, menu, picked);
+        var root = own?.Its.Root is { } named && menu.Elements.TryGetValue(named, out var top) && top.Parent is null ? named : null;
         var under = menu.Elements.Take(MenuRecord.MostElements).ToLookup(e => e.Value.Parent ?? "", StringComparer.Ordinal);
         var main = plugins.TrySingleton<GameRecord>()?.MainFont ?? RecordId.Decimal(RecordTypes.Font, 0);
         // From the screen down, so that what's in a ring, or in nothing, is never come to.
-        return new MenuPlan(menu, In("", 0, inRow: false));
+        return new MenuPlan(menu, own?.Style ?? picked, Math.Clamp(own?.Its.Height ?? picked.Lines, 1, MenuRecord.MostHeight), In("", 0, inRow: false));
 
         List<Part> In(string parent, int deep, bool inRow)
         {
             var parts = new List<Part>();
             if (deep >= MenuRecord.MostDeep)
                 return parts;
-            foreach (var (name, element) in MenuOutline.InOrder(under[parent].Where(e => e.Key.Length > 0)))
+            foreach (var (name, element) in MenuOutline.InOrder(under[parent].Where(e => e.Key.Length > 0 && (deep > 0 || root is null || e.Key == root))))
             {
                 if (element.Rows is not null && inRow)
                     continue;
-                var look = element.Look is { Type: RecordTypes.MenuLook } id ? plugins.TryGet<MenuLookRecord>(id) : null;
+                var look = element.Look is { Type: RecordTypes.MenuLook } id ? LookOf(id) : null;
                 var font = look?.Font is { Type: RecordTypes.Font } named ? named : main;
                 var part = new Part(name, element)
                 {
@@ -61,6 +70,8 @@ internal sealed class MenuPlan
             }
             return parts;
         }
+
+        MenuLookRecord? LookOf(RecordId id) => (MenuStyles.LookFor(id, picked) is { Type: RecordTypes.MenuLook } by && by != id ? plugins.TryGet<MenuLookRecord>(by) : null) ?? plugins.TryGet<MenuLookRecord>(id);
     }
 
     /// <summary>

@@ -38,7 +38,7 @@ public sealed partial class SystemMenu
                     return null;
                 case SystemItem.Options:
                     menu.FadeFrom();
-                    menu.Options = new OptionsMenu(menu.Settings, inGame: !menu.Title, menu._screen(), menu._renderer);
+                    menu.Options = new OptionsMenu(menu.Settings, inGame: !menu.Title, menu._screen(), menu._renderer, Menus.MenuStyles.For(menu._plugins));
                     menu._page = new OptionsPage(menu);
                     return null;
                 case SystemItem.Theater:

@@ -1,3 +1,4 @@
+using HBHT.Core.Menus;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Saves;
@@ -85,7 +86,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         options.Back();
         options.Point(2);
         options.Accept();
-        Assert.Equal(["Preset", "Draw Distance", "Object Distance", "Model Detail", "Rain and Snow", "Menu Size", "Menu Filter", "Pace",
+        Assert.Equal(["Preset", "Draw Distance", "Object Distance", "Model Detail", "Rain and Snow", "Menu Style", "Menu Filter", "Pace",
                 "Movement", "Trek Camera", "Status Auras", "Combat Turns", "Combat Camera", "Battle AI"],
             options.Rows.Rows.Select(r => r.Label));
         // A new player's are the Enhanced preset's.
@@ -150,7 +151,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         ChangeRow(options, "Object Distance", 1);
         ChangeRow(options, "Model Detail", 1);
         ChangeRow(options, "Rain and Snow", 1);
-        ChangeRow(options, "Menu Size", -1);
+        ChangeRow(options, "Menu Style", -1);
         ChangeRow(options, "Pace", 1);
         ChangeRow(options, "Movement", 1);
         ChangeRow(options, "Trek Camera", 1);
@@ -368,17 +369,17 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         var options = new OptionsMenu(settings, inGame: true);
         options.Point(2);
         options.Accept();
-        options.Point(options.Rows.Rows.ToList().FindIndex(r => r.Label == "Menu Size"));
+        options.Point(options.Rows.Rows.ToList().FindIndex(r => r.Label == "Menu Style"));
 
         Assert.Equal("Original", options.Rows.Current!.ValueName);
         options.Change(1);
-        Assert.Equal(360, settings.UiLines);
+        Assert.Equal(PickedMenuStyle.Smaller, settings.MenuStyle);
         options.Accept();
-        Assert.Equal(480, settings.UiLines);
+        Assert.Equal(PickedMenuStyle.Smallest, settings.MenuStyle);
         options.Change(1);
-        Assert.Equal(240, settings.UiLines);
+        Assert.Equal(PickedMenuStyle.Original, settings.MenuStyle);
         options.Change(-1);
-        Assert.Equal(480, settings.UiLines);
+        Assert.Equal(PickedMenuStyle.Smallest, settings.MenuStyle);
 
         options.Point(options.Rows.Rows.ToList().FindIndex(r => r.Label == "Object Distance"));
         options.Change(-1);
@@ -403,13 +404,13 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         var path = Path.Combine(_saves, "settings.json");
         new Settings
         {
-            MusicVolume = 30, UiLines = 480, UiFilter = UiFilter.Smooth, BriskPace = true, ObjectDistance = 3, ExtendedDrawDistance = true,
+            MusicVolume = 30, MenuStyle = PickedMenuStyle.Smallest, UiFilter = UiFilter.Smooth, BriskPace = true, ObjectDistance = 3, ExtendedDrawDistance = true,
             Movement = Movement.MovementMode.Modern, Renderer = Renderer.Compatibility,
         }.Save(path);
 
         var read = Settings.Load(path);
 
-        Assert.Equal((30, 480, UiFilter.Smooth, true, 3f, true), (read.MusicVolume, read.UiLines, read.UiFilter, read.BriskPace, read.ObjectDistance, read.ExtendedDrawDistance));
+        Assert.Equal((30, PickedMenuStyle.Smallest, UiFilter.Smooth, true, 3f, true), (read.MusicVolume, read.MenuStyle, read.UiFilter, read.BriskPace, read.ObjectDistance, read.ExtendedDrawDistance));
         Assert.Equal(Movement.MovementMode.Modern, read.Movement);
         Assert.Equal(Renderer.Compatibility, read.Renderer);
         Assert.Contains("\"renderer\": \"Compatibility\"", File.ReadAllText(path));

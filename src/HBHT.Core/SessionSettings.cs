@@ -1,5 +1,6 @@
 using HBHT.Core.Cameras;
 using HBHT.Core.Combat;
+using HBHT.Core.Menus;
 using HBHT.Core.Movement;
 using HBHT.Core.Sky;
 
@@ -85,7 +86,8 @@ public sealed record SessionSettings
     public bool Peaceful { get; init; }
 
     /// <summary>What the core plays by of these settings: the pace is Brisk's or the original's.</summary>
-    public static SessionSettings From(Settings settings) => new()
+    /// <param name="styles">The menu styles there are, which say how large the one that's picked is, or null to go by what the settings say it was.</param>
+    public static SessionSettings From(Settings settings, MenuStyles? styles = null) => new()
     {
         SoundVolume = settings.SoundVolume,
         MusicVolume = settings.MusicVolume,
@@ -99,7 +101,7 @@ public sealed record SessionSettings
         Camera = settings.CombatCamera,
         DialogueCamera = settings.TrekCamera,
         TrekCamera = settings.TrekCamera,
-        UiLines = Math.Max(settings.UiLines, 1),
+        UiLines = styles?.Of(settings.MenuStyle).Lines ?? Math.Max(settings.MenuStyle.Lines, 1),
         WanderReach = Trek.Wanderers.ReachFor(settings.ObjectDistance),
     };
 }

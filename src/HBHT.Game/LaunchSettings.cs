@@ -1,6 +1,7 @@
 using HBHT.Core;
 using HBHT.Core.Cameras;
 using HBHT.Core.Combat;
+using HBHT.Core.Menus;
 using HBHT.Core.Movement;
 using HBHT.Core.Sky;
 
@@ -8,7 +9,7 @@ namespace HBHT.Game;
 
 /// <summary>
 /// The settings the command line sets for one run (<c>--sky</c>, <c>--object-distance</c>, <c>--draw-distance</c>, <c>--detail</c>,
-/// <c>--precipitation</c>, <c>--ui-lines</c>, <c>--spell-auras</c>, <c>--combat-turns</c>, <c>--battle-ai</c>, <c>--camera</c>, <c>--pace</c> and <c>--movement</c>): a layer over the player's settings,
+/// <c>--precipitation</c>, <c>--ui-lines</c>, <c>--menu-style</c>, <c>--spell-auras</c>, <c>--combat-turns</c>, <c>--battle-ai</c>, <c>--camera</c>, <c>--pace</c> and <c>--movement</c>): a layer over the player's settings,
 /// which the runtime draws by (<see cref="Over"/>) and makes each tick's <see cref="SessionSettings"/> from
 /// (<see cref="Session"/>), never written into them, so <c>settings.json</c> only ever holds the player's own. Each holds for
 /// the run until the player changes that setting, in the options menu or with a debug key (<see cref="Changed"/>), and then the
@@ -37,7 +38,7 @@ public sealed class LaunchSettings
             new Override<bool>(options.ExtendedDrawDistance, s => s.ExtendedDrawDistance, (s, v) => s.ExtendedDrawDistance = v),
             new Override<bool>(options.NearestDetail, s => s.NearestDetail, (s, v) => s.NearestDetail = v),
             new Override<float>(options.PrecipitationDensity, s => s.PrecipitationDensity, (s, v) => s.PrecipitationDensity = v),
-            new Override<int>(options.UiLines, s => s.UiLines, (s, v) => s.UiLines = v),
+            new Override<PickedMenuStyle>(options.MenuStyle, s => s.MenuStyle, (s, v) => s.MenuStyle = v),
             new Override<AuraTurns>(options.SpellAuras, s => s.SpellAuras, (s, v) => s.SpellAuras = v),
             new Override<CombatTurns>(options.CombatTurns, s => s.CombatTurns, (s, v) => s.CombatTurns = v),
             new Override<BattleAi>(options.BattleAi, s => s.BattleAi, (s, v) => s.BattleAi = v),
@@ -60,9 +61,10 @@ public sealed class LaunchSettings
     }
 
     /// <summary>What the core plays by: the player's settings with this run's over them, and <c>--pace</c>'s pace.</summary>
-    public SessionSettings Session(Settings player)
+    /// <param name="styles">The menu styles there are.</param>
+    public SessionSettings Session(Settings player, MenuStyles styles)
     {
-        var settings = SessionSettings.From(Over(player)) with { Peaceful = _peaceful };
+        var settings = SessionSettings.From(Over(player), styles) with { Peaceful = _peaceful };
         return _pace is { } pace ? settings with { Pace = pace } : settings;
     }
 

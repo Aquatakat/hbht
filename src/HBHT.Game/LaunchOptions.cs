@@ -185,8 +185,15 @@ public sealed class LaunchOptions(Dictionary<string, string> values)
     /// <summary><c>--precipitation &lt;scale&gt;</c>.</summary>
     public float? PrecipitationDensity => Number("precipitation");
 
-    /// <summary><c>--ui-lines &lt;n&gt;</c>.</summary>
-    public int? UiLines => Integer("ui-lines");
+    /// <summary>
+    /// <c>--menu-style &lt;id&gt;</c>, a menu style's record, or <c>--ui-lines &lt;n&gt;</c>, the one of that size: 240, 360 or 480 for the game's three. Where there's none such, it's the nearest in size.
+    /// </summary>
+    public Core.Menus.PickedMenuStyle? MenuStyle => (Text("menu-style"), Integer("ui-lines")) switch
+    {
+        ({ } id, var lines) => new(RecordId.Parse(id), lines ?? Core.Menus.PickedMenuStyle.Original.Lines),
+        (null, { } lines) => new(null, lines),
+        _ => null,
+    };
 
     /// <summary><c>--spell-auras each</c>: the options' Spell auras.</summary>
     public Core.Combat.AuraTurns? SpellAuras => Text("spell-auras") is { } auras

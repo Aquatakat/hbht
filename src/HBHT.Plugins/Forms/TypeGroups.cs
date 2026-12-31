@@ -15,7 +15,7 @@ public static class TypeGroups
         ("World", [RecordTypes.MapSet, RecordTypes.Chunk, RecordTypes.MapObject, RecordTypes.Fill, RecordTypes.Wanderers, RecordTypes.Terrain, RecordTypes.WorldMap, RecordTypes.Weather, RecordTypes.Sky, RecordTypes.Footsteps, RecordTypes.Camping, RecordTypes.Calendar]),
         ("Cinematics", [RecordTypes.Cinematic, RecordTypes.Shot, RecordTypes.CameraMove, RecordTypes.Credits, RecordTypes.Title]),
         ("Models and pictures", [RecordTypes.Scene, RecordTypes.Actor, RecordTypes.Animation, RecordTypes.Request, RecordTypes.Grip, RecordTypes.Expression, RecordTypes.Image, RecordTypes.Texture, RecordTypes.Emitters, RecordTypes.Collision]),
-        ("Menus", [RecordTypes.Menu, RecordTypes.MenuLook, RecordTypes.Font, RecordTypes.Typeface]),
+        ("Menus", [RecordTypes.Menu, RecordTypes.MenuStyle, RecordTypes.MenuLook, RecordTypes.Font, RecordTypes.Typeface]),
         ("Sound", [RecordTypes.Sequence, RecordTypes.Sample, RecordTypes.Sounds]),
         ("Magic and skills", [RecordTypes.Spell, RecordTypes.School, RecordTypes.Element, RecordTypes.Aspect, RecordTypes.Magic, RecordTypes.Skill, RecordTypes.WeaponSkill, RecordTypes.Stat, RecordTypes.Progression]),
     ];

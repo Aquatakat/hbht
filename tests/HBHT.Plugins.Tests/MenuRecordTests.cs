@@ -13,7 +13,8 @@ public sealed class MenuRecordTests : IDisposable
     private const string Records = """
         [{ "id": "aidyn:font/0", "sheet": { "image": "aidyn:image/0x001C", "rows": 1, "columns": 1, "cellWidth": 4, "cellHeight": 4, "widths": [4], "glyphs": { "a": 0 } } },
          { "id": "aidyn:menulook/conversation_line", "color": [200, 200, 200, 255] }, { "id": "aidyn:menulook/conversation_box", "box": { "fill": [0, 0, 0, 136] } },
-         { "id": "aidyn:menu/conversation", "kind": "Conversation", "resolution": "Lines", "elements": {
+         { "id": "aidyn:menustyle/original", "name": "Original", "lines": 240, "order": 1 },
+         { "id": "aidyn:menu/conversation", "kind": "Conversation", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "box" } }, "elements": {
             "box": { "at": [0.5, 1], "width": 288, "stack": "Column", "look": "aidyn:menulook/conversation_box" },
             "line": { "parent": "box", "text": "{line}", "wrap": true, "width": "fill", "look": "aidyn:menulook/conversation_line" },
             "choices": { "parent": "box", "order": 1, "stack": "Column", "width": "fill", "rows": { "bind": "choices", "as": "choice" } },
@@ -190,8 +191,103 @@ public sealed class MenuRecordTests : IDisposable
     public void TheGameNeedsAMenuForEveryKind()
     {
         Assert.Equal(["The game needs a menu for the conversation box: menus.Conversation names it."], Messages("""{ "patch": "aidyn:game/0", "menus": null }"""));
-        var replaced = With("""[{ "id": "moda:menu/talk", "kind": "Conversation", "resolution": "Native", "elements": { "a": { "text": "{line}", "look": "aidyn:menulook/conversation_line" } } }, { "patch": "aidyn:game/0", "menus": { "Conversation": "moda:menu/talk" } }]""");
+        var replaced = With("""[{ "id": "moda:menu/talk", "kind": "Conversation", "resolution": "Native", "styles": { "aidyn:menustyle/original": { "height": 1080, "root": "a" } }, "elements": { "a": { "text": "{line}", "look": "aidyn:menulook/conversation_line" } } }, { "patch": "aidyn:game/0", "menus": { "Conversation": "moda:menu/talk" } }]""");
         Assert.Empty(replaced.ValidateHeld().Problems);
+    }
+
+    // ---- Styles --------------------------------------------------------------------------------------------------------------
+
+    private static string Styles(string styles) => $$"""{ "patch": "aidyn:menu/conversation", "styles": {{styles}} }""";
+
+    [Theory]
+    [InlineData("""{ "aidyn:menustyle/original": null }""", "styles", "It's in none of the styles the player can pick, so there's nothing to show of it: give it at least one, with its height and the element that's its root.")]
+    [InlineData("""{ "aidyn:menustyle/original": { "root": "bxo" } }""", "styles.aidyn:menustyle/original.root", "The menu has no element called \"bxo\". Did you mean box?")]
+    [InlineData("""{ "aidyn:menustyle/original": { "root": "line" } }""", "styles.aidyn:menustyle/original.root", "line is in box, and the root is an element that's in no other: box.")]
+    [InlineData("""{ "aidyn:menustyle/original": { "height": 1081 } }""", "styles.aidyn:menustyle/original.height", "A menu whose resolution is Lines is from 240 to 1080 lines tall, and this is 1081. One that's Native can have a height of up to 4096.")]
+    [InlineData("""{ "aidyn:menustyle/original": { "height": 200 } }""", "styles.aidyn:menustyle/original.height", "A menu whose resolution is Lines is from 240 to 1080 lines tall, and this is 200. One that's Native can have a height of up to 4096.")]
+    public void AMenusStylesAreChecked(string styles, string path, string message)
+    {
+        var problem = Assert.Single(With(Styles(styles)).ValidateHeld().Problems);
+        Assert.Equal((Conversation, path, message), (problem.Record, problem.Path, problem.Message));
+    }
+
+    [Fact]
+    public void ANativeMenusHeightIsAnyThatsSensible()
+    {
+        const string Native = """{ "patch": "aidyn:menu/conversation", "resolution": "Native", "styles": { "aidyn:menustyle/original": { "height": HEIGHT } } }""";
+        Assert.Empty(Messages(Native.Replace("HEIGHT", "2160")));
+        Assert.Equal(["A menu is from 100 to 4096 units tall, and this is 5000."], Messages(Native.Replace("HEIGHT", "5000")));
+        Assert.Equal(["A menu is from 100 to 4096 units tall, and this is 0."], Messages(Native.Replace("HEIGHT", "0")));
+    }
+
+    [Theory]
+    [InlineData("""{ "name": " ", "lines": 240 }""", "name", "The player picks a style by its name, so it needs one.")]
+    [InlineData("""{ "name": "Fine", "lines": 2160 }""", "lines", "A style's lines are from 240 to 1080. The game's three are 240, 360 and 480, and more is smaller.")]
+    [InlineData("""{ "name": "Blue", "lines": 240, "looks": { "aidyn:menulook/conversation_line": "aidyn:menulook/conversation_line" } }""", "looks.aidyn:menulook/conversation_line",
+        "aidyn:menulook/conversation_line is in place of itself, which changes nothing: name another look, or take this out.")]
+    [InlineData("""{ "name": "Blue", "lines": 240, "looks": { "aidyn:menulook/conversation_line": "aidyn:menulook/conversation_box" } }""", "looks.aidyn:menulook/conversation_line",
+        "aidyn:menulook/conversation_box has no color, and aidyn:menulook/conversation_line has one for its text: give aidyn:menulook/conversation_box a color as well.")]
+    public void AStyleIsChecked(string style, string path, string message)
+    {
+        var problem = Assert.Single(With($$"""{ "id": "moda:menustyle/x", {{style.TrimStart('{')}}""").ValidateHeld().Problems);
+        Assert.Equal((path, message), (problem.Path, problem.Message));
+    }
+
+    [Fact]
+    public void LooksThatGiveWayToEachOtherInARingAreRefused()
+    {
+        var messages = Messages("""
+            [{ "id": "moda:menulook/a", "color": [0, 0, 0, 255] }, { "id": "moda:menulook/b", "color": [0, 0, 0, 255] }, { "id": "moda:menulook/c", "color": [0, 0, 0, 255] },
+             { "id": "moda:menustyle/x", "name": "X", "lines": 240, "looks": { "moda:menulook/a": "moda:menulook/b", "moda:menulook/b": "moda:menulook/a", "moda:menulook/c": "moda:menulook/a" } }]
+            """).ToList();
+        Assert.Equal(2, messages.Count);
+        Assert.Contains("moda:menulook/a gives way to moda:menulook/b, which gives way to moda:menulook/a, so there's no telling which is used. Take one of them out.", messages);
+    }
+
+    [Theory]
+    [InlineData("""{ "aidyn:menulook/gone": "aidyn:menulook/conversation_line" }""", "looks.aidyn:menulook/gone")]
+    [InlineData("""{ "aidyn:menulook/conversation_line": "moda:menulook/gone" }""", "looks.aidyn:menulook/conversation_line")]
+    [InlineData("""{ "aidyn:menulook/conversation_line": "aidyn:font/0" }""", "looks.aidyn:menulook/conversation_line")]
+    public void ALookThatIsntThereCantBeReplacedOrTakeAPlace(string looks, string path) =>
+        Assert.Equal(path, Assert.Single(With($$"""{ "id": "moda:menustyle/x", "name": "X", "lines": 240, "looks": {{looks}} }""").Validate().Problems, p => p.Plugin == "moda").Path);
+
+    [Fact]
+    public void AMenuInAStyleThatIsntThereIsRefused() =>
+        Assert.Equal("styles.moda:menustyle/gone", Assert.Single(With(Styles("""{ "moda:menustyle/gone": { "height": 240, "root": "box" } }""")).Validate().Problems, p => p.Plugin == "moda").Path);
+
+    [Fact]
+    public void AStyleOfAMenusWithNoRootOrHeightIsRefused()
+    {
+        foreach (var (its, missing) in new[] { ("""{ "height": 240 }""", "root"), ("""{ "root": "box" }""", "height") })
+        {
+            var problems = PluginSet.LoadWithProblems([Base(), _temp.Mod("moda", $$"""[{ "id": "moda:menustyle/x", "name": "X", "lines": 240 }, {{Styles($$"""{ "moda:menustyle/x": {{its}} }""")}}]""")]).Validate().Problems;
+            Assert.Contains(problems, p => p.Record == Conversation && p.Message.Contains(missing, StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>Two mods that each give a menu a style, or each change another field of one, don't conflict.</summary>
+    [Fact]
+    public void TwoModsStylesOfOneMenuBothHold()
+    {
+        string Mod(string id) => $$"""[{ "id": "{{id}}:menustyle/x", "name": "X", "lines": 240 }, {{Styles($$"""{ "{{id}}:menustyle/x": { "height": 240, "root": "box" } }""")}}]""";
+        var set = With(Mod("moda"), Mod("modb"));
+        Assert.Empty(set.Conflicts);
+        Assert.Empty(set.ValidateHeld().Problems);
+        Assert.Equal(["aidyn:menustyle/original", "moda:menustyle/x", "modb:menustyle/x"], set.Get<MenuRecord>(Conversation).Styles!.Keys.Select(k => k.ToString()).Order());
+    }
+
+    /// <summary>What's on the screen itself and is in no style is never shown, which a mod is told of and isn't stopped for.</summary>
+    [Fact]
+    public void AnElementThatNoStyleShowsIsWorthALook()
+    {
+        Base();
+        var session = ModSession.New(_temp.Root, new PluginManifest("mm", "My Mod", "1.0.0", ["aidyn"]));
+        session.Edit("Add one", mod => mod.Change(Conversation, json => json["elements"]!["extra"] = new JsonObject { ["width"] = 5, ["height"] = 5 }));
+        Assert.Empty(session.Check.Report.All);
+        var note = Assert.Single(ModNotes.Of(session));
+        Assert.Equal((Conversation, "elements.extra", "extra is never shown: it's in no other element, and none of the menu's styles has it as its root. Put it in box, or give it to a style."), (note.Record, note.Path, note.Says));
+        session.Edit("Put it in the box", mod => mod.Change(Conversation, json => json["elements"]!["extra"]!["parent"] = "box"));
+        Assert.Empty(ModNotes.Of(session));
     }
 
     // ---- The schema ----------------------------------------------------------------------------------------------------------
@@ -345,11 +441,13 @@ public sealed class MenuRecordTests : IDisposable
     public void WhatCantBeReadOfAMenuIsLeftOutOfWhatsShown()
     {
         var menu = MenuRecord.WhatReads(JsonNode.Parse("""
-            { "id": "mm:menu/a", "kind": "Conversation", "resolution": "Big", "fadeIn": 3, "elements": {
+            { "id": "mm:menu/a", "kind": "Conversation", "resolution": "Big", "fadeIn": 3,
+              "styles": { "mm:menustyle/a": { "height": 240, "root": "box" }, "mm:menustyle/b": { "height": "tall", "root": "box" }, "nonsense": { "height": 240, "root": "box" }, "mm:menustyle/c": 5, "mm:menustyle/d": { "height": 240 } }, "elements": {
               "box": { "width": "wide", "x": 5, "at": [0.5, "x"], "padding": { "left": 4 } }, "line": { "parent": "box", "text": "{line}", "stack": "Pile" }, "none": 7 } }
             """)!.AsObject())!;
         Assert.Equal((MenuResolution.Lines, 3f), (menu.Resolution, menu.FadeIn));
         Assert.Equal(["box", "line"], menu.Elements.Keys);
+        Assert.Equal([KeyValuePair.Create(RecordId.Parse("mm:menustyle/a"), new MenuInStyle(240, "box")), KeyValuePair.Create(RecordId.Parse("mm:menustyle/d"), new MenuInStyle(240, null!))], menu.Styles!);
         Assert.Equal(new MenuElement(X: 5, Padding: new MenuSides(Left: 4)), menu.Elements["box"]);
         Assert.Equal(new MenuElement("box", Text: "{line}"), menu.Elements["line"]);
         foreach (var kind in new[] { "", "\"kind\": \"Nothing\",", "\"kind\": 77,", "\"kind\": {}," })

@@ -75,7 +75,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     private readonly HashSet<LoadedMap> _changed = [];
     // The conversation box, trek's or the cut-scene's, and the screen it's on: trek's, or its own over that where its menu is native.
     private MenuView? _box;
-    private UiScreen? _boxScreen;
+
+    /// <summary>The menu styles there are to pick, and the one that's picked (docs/systems/menus.md#styles).</summary>
+    private MenuStyles _styles = MenuStyles.TheGames;
     /// <summary>A backdrop's or the help menu's page, over the world darkened, with the game paused.</summary>
     private BackdropLayer? _backdrop;
     /// <summary>The play test this run is (docs/systems/runtime.md#a-play-test), whose folder is the data folder, or null.</summary>
@@ -193,6 +195,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     private void Start(LaunchOptions options, Relaunch? relaunch)
     {
         var plugins = _plugins = _loadedPlugins ??= LoadPlugins();
+        _styles = MenuStyles.For(plugins);
         StartAudio(plugins);
         // A plain launch shows the title, as the game over and the ending's credits go back to it, over a new game that its New Game
         // begins.
@@ -216,7 +219,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         options.SetFlags(game);
         // The command line's settings are for this run, the scene started again included, over the player's, and never kept.
         _launch = relaunch?.Launch ?? new LaunchSettings(options, _settings);
-        _playing = _launch.Session(_settings);
+        _playing = _launch.Session(_settings, _styles);
 
         // The game as the session is about to be made on it, for the recording's new segment (Game.Recording.cs).
         var before = _recording is null ? null : game.Save();
@@ -436,7 +439,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _popupView = new TrekPopupView(plugins);
         _trekScreen.Canvas.AddChild(_popupView);
         _box = new MenuView(plugins, ConversationModel.For(trek.Box, trek.Game)) { Visible = false };
-        _boxScreen = _box.PutOn(_trekScreen);
+        _box.PutOn(_trekScreen);
         _fade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _fade.Visible = false;
         trekUi.AddChild(_fade);
@@ -491,7 +494,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     private void ApplySettings()
     {
         var s = _launch?.Over(_settings) ?? _settings;
-        _playing = _launch?.Session(_settings) ?? SessionSettings.From(_settings);
+        _playing = _launch?.Session(_settings, _styles) ?? SessionSettings.From(_settings, _styles);
         // The player's, for Godot to start with next time; a run's --rendering-method goes over it. A play test leaves the player's alone.
         if (_test is null)
             Renderers.Choose(_settings.Renderer);
@@ -512,13 +515,16 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _objectDistance = new ObjectDistance(s.ObjectDistance, s.NearestDetail);
         _extendedDrawDistance = s.ExtendedDrawDistance;
         ApplyMsaa();
-        foreach (var screen in new[] { _menu?.Screen, _backdrop?.Screen, _cinematic?.Screen, _credits?.Screen, _titleLayer?.Screen, _shortPause?.Screen, _trekScreen, _boxScreen })
+        // The menus that aren't records yet are drawn at the size of the style that's picked, and the one that is as its record has it in that.
+        var style = _styles.Of(s.MenuStyle);
+        foreach (var screen in new[] { _menu?.Screen, _backdrop?.Screen, _cinematic?.Screen, _credits?.Screen, _titleLayer?.Screen, _shortPause?.Screen, _trekScreen })
         {
             if (screen is null)
                 continue;
-            screen.Lines = s.UiLines;
+            screen.Lines = style.Lines;
             screen.Filter = s.UiFilter;
         }
+        _box?.Restyle(style);
     }
 
     /// <summary>The window's mode and size as last carried out or taken from the window, so a change of any other setting leaves it be.</summary>
@@ -704,7 +710,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         if (_player is null || _camera is null || _session is not { } session)
             return;
         // The HUD is trek's: not in a cut-scene. Under the pause menu and a backdrop's page it's drawn as it stands,
-        // as the world is, so that it lays itself out again as the window or the menu size changes.
+        // as the world is, so that it lays itself out again as the window or the menu style changes.
         _hud!.Visible = Scene is null && Battle is null && Title is null;
         _hud.QueueRedraw();
         if (session.TrekRuns)
@@ -1161,7 +1167,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
 
         if (e.IsActionPressed("cycle_ui_lines") && _menu is not null)
         {
-            _settings.UiLines = _settings.UiLines switch { < 360 => 360, < 480 => 480, _ => 240 };
+            _settings.MenuStyle = MenuStyles.Pick(_styles.After(_settings.MenuStyle));
             _settings.Notify();
         }
         else if (e.IsActionPressed("quick_save") && _session is not null && Scene is null && Battle is null)

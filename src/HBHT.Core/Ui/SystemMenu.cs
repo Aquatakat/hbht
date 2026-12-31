@@ -470,7 +470,7 @@ public sealed partial class SystemMenu
     public void ShowRestarted(Renderer asked, Renderer running)
     {
         Items.Point(Math.Max(0, Items.Rows.ToList().IndexOf(SystemItem.Options)));
-        Options = new OptionsMenu(Settings, inGame: !Title, _screen(), _renderer);
+        Options = new OptionsMenu(Settings, inGame: !Title, _screen(), _renderer, Menus.MenuStyles.For(_plugins));
         Options.Show(Ui.OptionsPage.Video, OptionsMenu.RendererRow);
         _page = new OptionsPage(this);
         (Outgoing, PageAlpha, OutgoingAlpha) = (null, 255, 0);

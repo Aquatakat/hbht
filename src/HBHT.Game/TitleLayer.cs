@@ -8,7 +8,7 @@ namespace HBHT.Game;
 /// <summary>
 /// The title screen over the world (<see cref="TitleScreen"/>): the intro cards on black, then over the fly-through's scenery the logo
 /// and PRESS START, and the menu, the System tab's pages on their feathered boxes (<see cref="SystemTabView"/> in the title's style).
-/// All of it is drawn in the original's 320 × 240 frame at the centre of a UI screen of its own, so it shrinks with the Menu Size
+/// All of it is drawn in the original's 320 × 240 frame at the centre of a UI screen of its own, so it shrinks with the Menu Style
 /// setting as the menus do. The session steps the title; this draws what each tick left (<see cref="Draw"/>).
 /// </summary>
 public partial class TitleLayer : CanvasLayer

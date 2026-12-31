@@ -6,7 +6,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Plugins;
 
 /// <summary>
-/// What a menu asks of its elements together, a menu look of its numbers, and the game record of the menus it names (docs/systems/menus.md#what-validation-refuses), so that a
+/// What a menu asks of its elements and its styles together, a menu look of its numbers, a menu style of the looks it replaces, and the game record of the menus it names (docs/systems/menus.md#what-validation-refuses), so that a
 /// menu that loads can be laid out and shows what its author meant. Each problem names the element it's in, and says what to write instead.
 /// </summary>
 internal static partial class MenuRules
@@ -16,6 +16,7 @@ internal static partial class MenuRules
         // A number for a kind is read, whatever it is.
         MenuRecord menu when !Enum.IsDefined(menu.Kind) => [("kind", $"There's no kind of menu called {menu.Kind}. There's {string.Join(", ", Enum.GetNames<MenuKind>())}.")],
         MenuRecord menu => new Checker(menu, set).Problems(),
+        MenuStyleRecord style => OfStyle(style, set),
         MenuLookRecord look => OfLook(look, set),
         GameRecord game => OfGame(game, set),
         _ => [],
@@ -31,6 +32,38 @@ internal static partial class MenuRules
             else if (set.TryGet<MenuRecord>(id) is { } menu && menu.Kind != model.Kind)
                 yield return ($"menus.{model.Kind}", $"{id} is a menu of the kind {menu.Kind}, and the one named here is for {model.What}: a menu whose kind is {model.Kind}.");
         }
+    }
+
+    // ---- A style -----------------------------------------------------------------------------------------------------------
+
+    private static IEnumerable<(string, string)> OfStyle(MenuStyleRecord style, PluginSet set)
+    {
+        if (string.IsNullOrWhiteSpace(style.Name))
+            yield return ("name", "The player picks a style by its name, so it needs one.");
+        if (style.Lines is < MenuStyleRecord.LeastLines or > MenuStyleRecord.MostLines)
+            yield return ("lines", $"A style's lines are from {MenuStyleRecord.LeastLines} to {MenuStyleRecord.MostLines}. The game's three are 240, 360 and 480, and more is smaller.");
+        foreach (var (look, by) in style.Looks ?? new Dictionary<RecordId, RecordId>())
+        {
+            if (by == look)
+                yield return ($"looks.{look}", $"{look} is in place of itself, which changes nothing: name another look, or take this out.");
+            else if (RingOf(style.Looks!, look) is { } ring)
+                yield return ($"looks.{look}", $"{ring[0]} gives way to {string.Join(", which gives way to ", ring.Skip(1))}, so there's no telling which is used. Take one of them out.");
+            else if (look.Type == RecordTypes.MenuLook && by.Type == RecordTypes.MenuLook && set.TryGet<MenuLookRecord>(look)?.Color is not null && set.TryGet<MenuLookRecord>(by) is { Color: null })
+                yield return ($"looks.{look}", $"{by} has no color, and {look} has one for its text: give {by} a color as well.");
+        }
+    }
+
+    /// <summary>The looks that give way to one another in a ring from one and back to it, or null where they don't.</summary>
+    private static List<RecordId>? RingOf(IReadOnlyDictionary<RecordId, RecordId> looks, RecordId from)
+    {
+        var way = new List<RecordId> { from };
+        for (var at = from; looks.TryGetValue(at, out var next) && way.Count <= looks.Count; at = next)
+        {
+            way.Add(next);
+            if (next == from)
+                return way;
+        }
+        return null;
     }
 
     // ---- A look -----------------------------------------------------------------------------------------------------------
@@ -113,10 +146,33 @@ internal static partial class MenuRules
                 yield return ("elements", $"A menu has at most {MenuRecord.MostElements} elements, and this has {menu.Elements.Count}.");
                 yield break;
             }
+            foreach (var problem in Styles())
+                yield return problem;
             foreach (var (name, element) in menu.Elements)
             {
                 foreach (var (field, message) in Of(name, element))
                     yield return (field.Length == 0 ? $"elements.{name}" : $"elements.{name}.{field}", message);
+            }
+        }
+
+        private IEnumerable<(string, string)> Styles()
+        {
+            if (menu.Styles is not { Count: > 0 } styles)
+            {
+                yield return ("styles", "It's in none of the styles the player can pick, so there's nothing to show of it: give it at least one, with its height and the element that's its root.");
+                yield break;
+            }
+            var tops = menu.Elements.Where(e => e.Value.Parent is null).Select(e => e.Key).ToList();
+            foreach (var (style, its) in styles)
+            {
+                if (menu.Resolution == MenuResolution.Lines && its.Height is < MenuStyleRecord.LeastLines or > MenuStyleRecord.MostLines)
+                    yield return ($"styles.{style}.height", $"A menu whose resolution is Lines is from {MenuStyleRecord.LeastLines} to {MenuStyleRecord.MostLines} lines tall, and this is {its.Height}. One that's Native can have a height of up to {MenuRecord.MostHeight}.");
+                else if (its.Height is < MenuRecord.LeastHeight or > MenuRecord.MostHeight)
+                    yield return ($"styles.{style}.height", $"A menu is from {MenuRecord.LeastHeight} to {MenuRecord.MostHeight} units tall, and this is {its.Height}.");
+                if (!menu.Elements.TryGetValue(its.Root, out var root))
+                    yield return ($"styles.{style}.root", $"The menu has no element called \"{its.Root}\".{Forms.TypedPath.Likely(its.Root, tops)}");
+                else if (root.Parent is { } parent && parent != its.Root && menu.Elements.ContainsKey(parent))
+                    yield return ($"styles.{style}.root", $"{its.Root} is in {parent}, and the root is an element that's in no other: {(tops.Count > 0 ? string.Join(" or ", tops) : $"take out {its.Root}'s parent")}.");
             }
         }
 

@@ -25,6 +25,16 @@ public static class Menus
     public static IReadOnlyDictionary<MenuKind, RecordId> Used { get; } = new Dictionary<MenuKind, RecordId> { [MenuKind.Conversation] = Conversation };
 
     /// <summary>
+    /// The styles the player picks among: the original's screen, and two on which its art, drawn for a small television, is smaller (docs/systems/menus.md#styles).
+    /// </summary>
+    public static IReadOnlyList<MenuStyleRecord> Styles { get; } =
+    [
+        new(RecordId.Named(RecordTypes.MenuStyle, "original"), "Original", 240, 1),
+        new(RecordId.Named(RecordTypes.MenuStyle, "smaller"), "Smaller", 360, 2),
+        new(RecordId.Named(RecordTypes.MenuStyle, "smallest"), "Smallest", 480, 3),
+    ];
+
+    /// <summary>
     /// The conversation's looks: its box is the popups' black, floating with its feather where 1.0's overscan bars were (the user's choice), 10 above it as 1.0's gradient is; the
     /// line is (200, 200, 200) and the choices tan (<c>COLOR_TAN</c>), the cursor's pulsing toward (50, 45, 25, 63) and back in 92 ticks, as long as 1.0's takes, which goes by 24ths of the way, one each of its frames of 2 ticks, and turns back a step short
     /// (<c>WidgetScrollMenu.Step</c>, <c>0x800b01c0</c>); and the portrait's border is a picture (<c>BORG8_PortraitHighlight</c>).
@@ -58,7 +68,7 @@ public static class Menus
             Visible: new MenuGate(MenuModels.Choices)),
         ["choice"] = new("choices", Width: MenuSize.Fill, Look: Choice, Text: $"{{choice.{MenuModels.ChoiceText}}}", Wrap: true),
         ["chooser"] = Face("box", 2) with { At = new Vector2(0, 1), Visible = new MenuGate(MenuModels.Speaking, Inverted: true) },
-    }, "The conversation box", FadeIn: 4.25f, FadeOut: 4.25f);
+    }, "The conversation box", FadeIn: 4.25f, FadeOut: 4.25f, Styles: Styles.ToDictionary(s => s.Id, s => new MenuInStyle(s.Lines, "box")));
 
     /// <summary>Whoever is shown, or with no portrait of their own, <c>BORG8_PortraitNPCMale1</c>. The border hangs 4 below the box.</summary>
     private static MenuElement Face(string parent, int order) => new(parent, order, X: 4, Padding: new MenuSides(6, 6, 6, 6), Margin: new MenuSides(Bottom: -4), Look: Portrait,

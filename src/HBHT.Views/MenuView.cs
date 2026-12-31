@@ -16,12 +16,15 @@ public partial class MenuView : Control
     private readonly UiPainter _ui;
     private readonly UiCanvas _on;
     private readonly bool _keepsPlaces;
-    private UiScreen? _own;
+    // The screen it can share, and its place there, and one of its own for as long as it isn't as that is.
+    private UiScreen? _shared, _own;
+    private int _place;
 
     /// <param name="model">What the menu shows, whose kind says which menu it is.</param>
     /// <param name="menu">The menu, or null for the one the game uses for that kind.</param>
+    /// <param name="style">The style that's picked, or null for the first there is.</param>
     /// <param name="keepsPlaces">Whether <see cref="Places"/> is wanted, as the editor does.</param>
-    public MenuView(PluginSet plugins, IMenuModel model, MenuRecord? menu = null, bool keepsPlaces = false)
+    public MenuView(PluginSet plugins, IMenuModel model, MenuRecord? menu = null, MenuStyleRecord? style = null, bool keepsPlaces = false)
     {
         (_plugins, _keepsPlaces) = (plugins, keepsPlaces);
         _ui = UiPainter.For(plugins);
@@ -29,7 +32,7 @@ public partial class MenuView : Control
         Name = $"{model.Kind} menu";
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.FullRect);
-        Menu = new MenuRun(plugins, model, menu, keepsPlaces);
+        Menu = new MenuRun(plugins, model, menu, style, keepsPlaces);
     }
 
     /// <summary>The menu, and what it shows.</summary>
@@ -43,7 +46,7 @@ public partial class MenuView : Control
         {
             if (ReferenceEquals(Menu.Model, value))
                 return;
-            Menu = new MenuRun(_plugins, value, Menu.Menu, _keepsPlaces);
+            Menu = new MenuRun(_plugins, value, Menu.Menu, Menu.Picked, _keepsPlaces);
             Fit();
             QueueRedraw();
         }
@@ -52,23 +55,54 @@ public partial class MenuView : Control
     /// <summary>Whether the menu is drawn at the window's own pixels, which its record says, so that it goes on a screen that's native (<see cref="UiScreen.IsNative"/>).</summary>
     public bool IsNative => Menu.Menu?.Resolution == MenuResolution.Native;
 
+    /// <summary>The screen it's on.</summary>
+    public UiScreen? Screen => _own ?? _shared;
+
     /// <summary>
-    /// Puts the menu on a screen of its resolution and returns that: one it shares with others at the menus' lines, or if it's native, one of its own, straight over that one
-    /// and just like it.
+    /// Puts the menu on a screen that it shares with others at the menus' lines. For as long as it's native, or is another height than that screen, it's on one of its own instead, straight over that one.
     /// </summary>
-    public UiScreen PutOn(UiScreen shared)
+    public void PutOn(UiScreen shared)
     {
-        if (!IsNative)
+        (_shared, _place) = (shared, shared.Canvas.GetChildCount());
+        Settle();
+    }
+
+    /// <summary>Shows it as another style has it, once the screen it shares is as that style and the settings have it. It goes on from where it was.</summary>
+    public void Restyle(MenuStyleRecord picked)
+    {
+        Menu.Restyle(picked);
+        Settle();
+        Fit();
+        QueueRedraw();
+    }
+
+    /// <summary>Puts it on the screen that it's to be on as it is now.</summary>
+    private void Settle()
+    {
+        if (_shared is null)
+            return;
+        var needsOwn = IsNative || Menu.Height != _shared.Lines;
+        if (needsOwn && _own is null)
         {
-            shared.Canvas.AddChild(this);
-            return shared;
+            _own = new UiScreen { Name = $"{Name} screen", MouseFilter = MouseFilterEnum.Ignore };
+            _own.SetAnchorsPreset(LayoutPreset.FullRect);
+            _shared.AddSibling(_own);
         }
-        var own = new UiScreen { Name = $"{Name} screen", IsNative = true, Lines = shared.Lines, MouseFilter = MouseFilterEnum.Ignore };
-        own.SetAnchorsPreset(LayoutPreset.FullRect);
-        _own = own;
-        own.Canvas.AddChild(this);
-        shared.AddSibling(own);
-        return own;
+        if (needsOwn)
+            (_own!.IsNative, _own.Lines, _own.Filter) = (IsNative, Menu.Height, _shared.Filter);
+        var on = needsOwn ? _own!.Canvas : _shared.Canvas;
+        if (GetParent() != on)
+        {
+            GetParent()?.RemoveChild(this);
+            on.AddChild(this);
+            // Under what it was under.
+            if (!needsOwn)
+                on.MoveChild(this, Math.Min(_place, on.GetChildCount() - 1));
+        }
+        if (needsOwn)
+            return;
+        _own?.QueueFree();
+        _own = null;
     }
 
     public override void _Notification(int what)

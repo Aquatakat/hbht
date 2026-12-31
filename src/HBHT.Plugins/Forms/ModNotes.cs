@@ -10,7 +10,7 @@ namespace HBHT.Plugins.Forms;
 public sealed record ModNote(RecordId Record, string Path, string Says);
 
 /// <summary>
-/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, someone in a pose their model can't take, an errand that can't be done as it's written, a mark that its chunk has already, one of the game's things that's moved or reaches further where the game doesn't look for it, scenery that blocks the way with nothing solid in it or with a shape that isn't used, what of its models isn't drawn, what one in place of the game's can't do (<see cref="InPlaceNotes"/>), and what of its sounds isn't heard as it may be meant. The Problems panel and
+/// What a mod has that won't be as it may be meant: what in its conversations won't play (<see cref="ScriptNotes"/>), a journal entry with no words that a flag gives, someone in a pose their model can't take, an errand that can't be done as it's written, a mark that its chunk has already, one of the game's things that's moved or reaches further where the game doesn't look for it, scenery that blocks the way with nothing solid in it or with a shape that isn't used, what of its models isn't drawn, what one in place of the game's can't do (<see cref="InPlaceNotes"/>), a part of a menu that no style shows, and what of its sounds isn't heard as it may be meant. The Problems panel and
 /// <c>mod check</c> list them apart from what's wrong.
 /// </summary>
 public static class ModNotes
@@ -29,8 +29,21 @@ public static class ModNotes
             .. touched.SelectMany(i => OfAsset(session.Plugins, i)),
             .. touched.SelectMany(i => InPlaceNotes.Of(session, i)),
             .. touched.Where(i => i.Type == RecordTypes.Font).Select(i => OfFont(session.Plugins, i)).OfType<ModNote>(),
+            .. touched.Where(i => i.Type == RecordTypes.Menu).SelectMany(i => OfMenu(session.Plugins, i)),
             .. touched.Where(i => i.Type == RecordTypes.Actor).SelectMany(i => OfFingers(session.Plugins, i)),
             .. hears ? touched.Where(i => i.Type == RecordTypes.Sequence).SelectMany(i => OfSound(session.Plugins, i)) : []];
+    }
+
+    /// <summary>What's on the screen itself in a menu and is the root of none of its styles, so it's never shown (docs/systems/menus.md#styles).</summary>
+    private static IEnumerable<ModNote> OfMenu(PluginSet plugins, RecordId id)
+    {
+        if (plugins.TryGet<MenuRecord>(id) is not { Styles.Count: > 0 } menu)
+            yield break;
+        var roots = menu.Styles.Values.Select(s => s.Root).Where(r => menu.Elements.GetValueOrDefault(r) is { Parent: null }).Distinct().ToList();
+        if (roots.Count == 0)
+            yield break;
+        foreach (var name in menu.Elements.Where(e => e.Value.Parent is null && !roots.Contains(e.Key)).Select(e => e.Key))
+            yield return new ModNote(id, $"elements.{name}", $"{name} is never shown: it's in no other element, and none of the menu's styles has it as its root. Put it in {string.Join(" or ", roots)}, or give it to a style.");
     }
 
     /// <summary>Who in a composed shot is told to have an expression that their model hasn't got, or to look with eyes that it hasn't.</summary>

@@ -12,23 +12,26 @@ namespace HBHT.Core.Menus;
 public sealed class MenuRun
 {
     private readonly PluginSet _plugins;
-    private readonly MenuPlan? _plan;
+    private MenuPlan? _plan;
     private readonly List<MenuPiece> _pieces = [];
     private readonly List<MenuRowPlace> _rows = [];
     private readonly List<MenuPlace>? _places;
     // From 0 to 255, which the game's own fades step whole numbers of.
     private float _alpha;
     private int _ticks, _version = -1;
-    private (int Width, int Height) _screen = (UiFrame.Width, UiFrame.Height), _laidFor;
+    private (int Width, int Height)? _screen;
+    private (int Width, int Height) _laidFor;
 
     /// <param name="menu">The menu, or null for the one used for the model's kind.</param>
+    /// <param name="style">The style that's picked, or null for the first there is.</param>
     /// <param name="keepsPlaces">Whether <see cref="Places"/> is wanted, as the editor does.</param>
-    public MenuRun(PluginSet plugins, IMenuModel model, MenuRecord? menu = null, bool keepsPlaces = false)
+    public MenuRun(PluginSet plugins, IMenuModel model, MenuRecord? menu = null, MenuStyleRecord? style = null, bool keepsPlaces = false)
     {
         _places = keepsPlaces ? [] : null;
         (_plugins, Model, _ticks) = (plugins, model, model.Ticks);
+        Picked = style ?? MenuStyles.For(plugins).Offered[0];
         if ((menu ?? MenuPlan.Used(plugins, model.Kind)) is { } used)
-            _plan = MenuPlan.Of(plugins, used);
+            _plan = MenuPlan.Of(plugins, used, Picked);
         // As solid as it would be by now, had this been here since it came up or went.
         if (model.Version > 0 && Menu is { } its)
         {
@@ -42,6 +45,25 @@ public sealed class MenuRun
 
     /// <summary>The menu's record, or null where no plugin has one, and nothing is drawn.</summary>
     public MenuRecord? Menu => _plan?.Menu;
+
+    /// <summary>The style that's picked.</summary>
+    public MenuStyleRecord Picked { get; private set; }
+
+    /// <summary>The style of the menu's own that answers to that, which is it if the menu has it.</summary>
+    public MenuStyleRecord Style => _plan?.Style ?? Picked;
+
+    /// <summary>How many units tall the menu's screen is, which it's laid out in.</summary>
+    public int Height => _plan?.Height ?? Picked.Lines;
+
+    /// <summary>Has it be as another style has it, from its next <see cref="Update"/>. It goes on fading and pulsing from where it was.</summary>
+    public void Restyle(MenuStyleRecord picked)
+    {
+        if (ReferenceEquals(picked, Picked))
+            return;
+        Picked = picked;
+        if (_plan is not null)
+            (_plan, _version) = (MenuPlan.Of(_plugins, _plan.Menu, picked), -1);
+    }
 
     /// <summary>How solid the whole of it is, from 0 to 1.</summary>
     public float Opacity => _alpha / WidgetFade.Opaque;
@@ -58,11 +80,11 @@ public sealed class MenuRun
     /// <summary>Where each row of its lists can be pointed at.</summary>
     public IReadOnlyList<MenuRowPlace> Rows => _rows;
 
-    /// <summary>Has it laid out for a screen of a size, in the menus' pixels.</summary>
+    /// <summary>Has it laid out for a screen of a size, in its units. Until it's told, that's a 4:3 one of its height.</summary>
     public void Resize(int width, int height) => _screen = (width, height);
 
     /// <summary>
-    /// Brings it up to its model's tick: fades it, and lays it out again if anything it shows, or the screen, has changed. Whether it's to be drawn again.
+    /// Brings it up to its model's tick: fades it, and lays it out again if anything it shows, the screen or the style has changed. Whether it's to be drawn again.
     /// </summary>
     public bool Update()
     {
@@ -72,11 +94,12 @@ public sealed class MenuRun
         // It may have come up or gone since the last time, some ticks in.
         for (; _ticks < Model.Ticks; _ticks++)
             Fade(_ticks >= Model.ShownFrom ? Model.Shown : !Model.Shown);
-        var isLaid = _version != Model.Version || _laidFor != _screen;
+        var screen = _screen ?? ((int)Math.Round(Height * 4 / 3.0), Height);
+        var isLaid = _version != Model.Version || _laidFor != screen;
         if (isLaid && Model.Version > 0)
         {
-            MenuLayout.Lay(_plan, Model, _plugins.ImageSize, _screen.Width, _screen.Height, _pieces, _rows, _places);
-            (_version, _laidFor) = (Model.Version, _screen);
+            MenuLayout.Lay(_plan, Model, _plugins.ImageSize, screen.Width, screen.Height, _pieces, _rows, _places);
+            (_version, _laidFor) = (Model.Version, screen);
         }
         return isLaid && (_alpha > 0 || was > 0) || _alpha != was || _alpha > 0 && Pulses(before, _ticks);
     }

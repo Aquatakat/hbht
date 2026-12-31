@@ -446,7 +446,7 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
             OptionsPage.Main or OptionsPage.Audio => (OptionsLeft, OptionsLeft + _ui.Size(MenuImages.VolumeBar).X),
             OptionsPage.Controls => (ChoiceLabel, ControlsRight),
             _ => (ChoiceLabel, Math.Max(ChoicesScroll(options) ? ControlsRight : 0,
-                ChoiceValue + options.Rows.Rows.SelectMany(r => r.Values).Select(_ui.Main.Width).DefaultIfEmpty(0).Max())),
+                ChoiceValue + Math.Min(ControlsRight - ChoiceValue, options.Rows.Rows.SelectMany(r => r.Values).Select(_ui.Main.Width).DefaultIfEmpty(0).Max()))),
         };
         return new ScreenRect(left - 12, OptionsTitleTop - 6, right + 12, bottom + 8);
     }
@@ -581,7 +581,8 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
             if (HasChoices(options))
             {
                 _ui.Text(_on, _ui.Main, row.Label, ChoiceLabel, top, color);
-                _ui.Text(_on, _ui.Main, row.ValueName ?? "", ChoiceValue, top, color);
+                // A menu style is called what its mod likes.
+                _ui.Text(_on, _ui.Main, _ui.Main.Layout.Fit(row.ValueName ?? "", ControlsRight - ChoiceValue), ChoiceValue, top, color);
                 continue;
             }
             if (row.Kind != OptionKind.Volume)
