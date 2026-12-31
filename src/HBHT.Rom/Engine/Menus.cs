@@ -14,22 +14,22 @@ public static class Menus
     /// <summary>The conversation box (<c>Dialogue.CreateWidgets</c>, <c>0x80046920</c>, and <c>Dialogue.Layout</c>, <c>0x80046B08</c>).</summary>
     public static readonly RecordId Conversation = RecordId.Named(RecordTypes.Menu, "conversation");
 
-    private static readonly RecordId Box = Style("conversation_box"), Line = Style("conversation_line"), Choice = Style("conversation_choice"), Portrait = Style("conversation_portrait");
+    private static readonly RecordId Box = Look("conversation_box"), Line = Look("conversation_line"), Choice = Look("conversation_choice"), Portrait = Look("conversation_portrait");
 
     // Before what's made with it.
     private static readonly Vector2 Bottom = new(0.5f, 1);
 
-    private static RecordId Style(string name) => RecordId.Named(RecordTypes.MenuStyle, name);
+    private static RecordId Look(string name) => RecordId.Named(RecordTypes.MenuLook, name);
 
     /// <summary>The menu used for each kind, which the game record names.</summary>
     public static IReadOnlyDictionary<MenuKind, RecordId> Used { get; } = new Dictionary<MenuKind, RecordId> { [MenuKind.Conversation] = Conversation };
 
     /// <summary>
-    /// The conversation's styles: its box is the popups' black, floating with its feather where 1.0's overscan bars were (the user's choice), 10 above it as 1.0's gradient is; the
+    /// The conversation's looks: its box is the popups' black, floating with its feather where 1.0's overscan bars were (the user's choice), 10 above it as 1.0's gradient is; the
     /// line is (200, 200, 200) and the choices tan (<c>COLOR_TAN</c>), the cursor's pulsing toward (50, 45, 25, 63) and back in 92 ticks, as long as 1.0's takes, which goes by 24ths of the way, one each of its frames of 2 ticks, and turns back a step short
     /// (<c>WidgetScrollMenu.Step</c>, <c>0x800b01c0</c>); and the portrait's border is a picture (<c>BORG8_PortraitHighlight</c>).
     /// </summary>
-    public static IReadOnlyList<MenuStyleRecord> Styles { get; } =
+    public static IReadOnlyList<MenuLookRecord> Looks { get; } =
     [
         new(Box, "The conversation's box", Box: BoxStyle.Popup with { Feather = new BoxSides(16, 10, 16, 12) }),
         new(Line, "What's said in a conversation", Color: new Rgba(200, 200, 200, 255)),
@@ -48,19 +48,19 @@ public static class Menus
     /// </remarks>
     public static MenuRecord ConversationMenu { get; } = new(Conversation, MenuKind.Conversation, MenuResolution.Lines, new Dictionary<string, MenuElement>
     {
-        ["box"] = new(At: Bottom, Y: -12, Width: MenuSize.Pixels(288), Style: Box),
+        ["box"] = new(At: Bottom, Y: -12, Width: MenuSize.Pixels(288), Look: Box),
         ["portrait"] = Face("box", 0) with { Visible = new MenuGate(MenuModels.Speaking) },
         ["words"] = new("box", 1, X: 62, Width: MenuSize.Pixels(216), MinHeight: 48, MaxHeight: 228, Stack: MenuStack.Column, Gap: 4, Align: new Vector2(0, 1)),
         // 4 below what's over it, with its last pixels, which no letter has, over 2 of what's under it.
-        ["line"] = new("words", Width: MenuSize.Fill, Height: MenuSize.Fill, Margin: new MenuSides(Top: 4, Bottom: -2), Style: Line, Text: $"{{{MenuModels.Line}}}", Wrap: true,
+        ["line"] = new("words", Width: MenuSize.Fill, Height: MenuSize.Fill, Margin: new MenuSides(Top: 4, Bottom: -2), Look: Line, Text: $"{{{MenuModels.Line}}}", Wrap: true,
             Visible: new MenuGate(MenuModels.Speaking)),
         ["choices"] = new("words", 1, Width: MenuSize.Fill, Stack: MenuStack.Column, Gap: 4, Margin: new MenuSides(Left: 10), Rows: new MenuRows(MenuModels.Choices, "choice"),
             Visible: new MenuGate(MenuModels.Choices)),
-        ["choice"] = new("choices", Width: MenuSize.Fill, Style: Choice, Text: $"{{choice.{MenuModels.ChoiceText}}}", Wrap: true),
+        ["choice"] = new("choices", Width: MenuSize.Fill, Look: Choice, Text: $"{{choice.{MenuModels.ChoiceText}}}", Wrap: true),
         ["chooser"] = Face("box", 2) with { At = new Vector2(0, 1), Visible = new MenuGate(MenuModels.Speaking, Inverted: true) },
     }, "The conversation box", FadeIn: 4.25f, FadeOut: 4.25f);
 
     /// <summary>Whoever is shown, or with no portrait of their own, <c>BORG8_PortraitNPCMale1</c>. The border hangs 4 below the box.</summary>
-    private static MenuElement Face(string parent, int order) => new(parent, order, X: 4, Padding: new MenuSides(6, 6, 6, 6), Margin: new MenuSides(Bottom: -4), Style: Portrait,
+    private static MenuElement Face(string parent, int order) => new(parent, order, X: 4, Padding: new MenuSides(6, 6, 6, 6), Margin: new MenuSides(Bottom: -4), Look: Portrait,
         Image: new MenuValue<RecordId>(MenuModels.SpeakerPortrait, MenuImages.NoPortrait));
 }

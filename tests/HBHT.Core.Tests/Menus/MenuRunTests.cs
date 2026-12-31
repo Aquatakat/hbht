@@ -9,7 +9,7 @@ namespace HBHT.Core.Tests.Menus;
 /// <summary>A menu over its model as time goes by (docs/systems/menus.md#fades-and-pulses).</summary>
 public sealed class MenuRunTests(MenuWorld world) : IClassFixture<MenuWorld>
 {
-    private static MenuRecord Plain(float fadeIn = 0, float fadeOut = 0) => Menu(("a", new(Text: "{line}", Style: Style))) with { FadeIn = fadeIn, FadeOut = fadeOut };
+    private static MenuRecord Plain(float fadeIn = 0, float fadeOut = 0) => Menu(("a", new(Text: "{line}", Look: Look))) with { FadeIn = fadeIn, FadeOut = fadeOut };
 
     private static int Alpha(MenuRun run) => (int)Math.Round(run.Opacity * 255);
 
@@ -97,7 +97,7 @@ public sealed class MenuRunTests(MenuWorld world) : IClassFixture<MenuWorld>
     public void TheChosenRowPulsesAndTheRestDont()
     {
         var model = new TestModel { Choices = ["a", "b"], CursorOn = 1, Ticks = 100, StartedFrom = 100 };
-        var run = world.Run(model, Menu(("list", new(Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "c"))), ("row", new("list", Text: "{c.text}", Style: Style))));
+        var run = world.Run(model, Menu(("list", new(Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "c"))), ("row", new("list", Text: "{c.text}", Look: Look))));
         var reds = new List<int>();
         for (var i = 0; i < 12; i++)
         {
@@ -106,7 +106,7 @@ public sealed class MenuRunTests(MenuWorld world) : IClassFixture<MenuWorld>
             model.Ticks++;
             Assert.True(run.Update());
         }
-        // All the way there and back in the style's 10 ticks, another colour at each.
+        // All the way there and back in the look's 10 ticks, another colour at each.
         Assert.Equal([255, 204, 153, 102, 51, 0, 51, 102, 153, 204, 255, 204], reds);
         // With no tick gone by there's nothing to draw again.
         Assert.False(run.Update());
@@ -117,7 +117,7 @@ public sealed class MenuRunTests(MenuWorld world) : IClassFixture<MenuWorld>
     public void APulseIsDrawnAgainOnlyForAnotherColour()
     {
         var model = new TestModel { Choices = ["a"], CursorOn = 0, Ticks = 100, StartedFrom = 100 };
-        var run = world.Run(model, Menu(("list", new(Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "c"))), ("row", new("list", Text: "{c.text}", Style: MenuWorld.Slow))));
+        var run = world.Run(model, Menu(("list", new(Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "c"))), ("row", new("list", Text: "{c.text}", Look: MenuWorld.Slow))));
         var (was, drawn) = (run.ColorOf(run.Pieces[0]), 0);
         for (var i = 0; i < 40; i++)
         {
@@ -152,8 +152,8 @@ public sealed class MenuRunTests(MenuWorld world) : IClassFixture<MenuWorld>
     public void OneThatStandsStillOrPulsesAllocatesNothing()
     {
         var model = new TestModel { Choices = ["a", "b"], Line = "a", Speaking = true };
-        var run = world.Run(model, Menu(("t", new(Text: "{line}", Style: Style)), ("list", new(Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "c"))),
-            ("row", new("list", Text: "{c.text}", Style: Style))) with { FadeIn = 4.25f, FadeOut = 4.25f });
+        var run = world.Run(model, Menu(("t", new(Text: "{line}", Look: Look)), ("list", new(Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "c"))),
+            ("row", new("list", Text: "{c.text}", Look: Look))) with { FadeIn = 4.25f, FadeOut = 4.25f });
         Go(300);
         var before = GC.GetAllocatedBytesForCurrentThread();
         Go(3000);

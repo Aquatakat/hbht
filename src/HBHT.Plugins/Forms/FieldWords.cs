@@ -13,7 +13,7 @@ public static partial class FieldWords
     private static readonly Dictionary<string, string> Named = new(StringComparer.Ordinal)
     {
         ["id"] = "ID", ["ai"] = "AI", ["aiSpread"] = "AI spread", ["on"] = "On event", ["handler"] = "Function",
-        ["mapobject"] = "map object", ["mapset"] = "map set", ["cameramove"] = "camera move", ["weaponskill"] = "weapon skill", ["containerkind"] = "container kind", ["newgame"] = "new game", ["menustyle"] = "menu style",
+        ["mapobject"] = "map object", ["mapset"] = "map set", ["cameramove"] = "camera move", ["weaponskill"] = "weapon skill", ["containerkind"] = "container kind", ["newgame"] = "new game", ["menulook"] = "menu look",
         ["blocks"] = "Blocks the way", ["stateflags"] = "state flags", ["lua"] = "Lua file", ["who"] = "place in the party", ["worldmap"] = "world map", ["r"] = "Red", ["g"] = "Green", ["b"] = "Blue", ["a"] = "Solid",
     };
 

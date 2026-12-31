@@ -117,35 +117,35 @@ public static class MenuSituations
 
     public static MenuSituation? Find(MenuKind kind, string key) => Of(kind).FirstOrDefault(s => s.Key == key);
 
-    /// <summary>The first situation that a menu draws something of a style's in, or the first of all where it does in none.</summary>
-    public static MenuSituation With(PluginSet plugins, MenuRecord menu, RecordId style)
+    /// <summary>The first situation that a menu draws something of a look's in, or the first of all where it does in none.</summary>
+    public static MenuSituation With(PluginSet plugins, MenuRecord menu, RecordId look)
     {
         foreach (var situation in Of(menu.Kind))
         {
             var run = new MenuRun(plugins, situation.Make(plugins), menu);
             run.Update();
-            if (run.Pieces.Any(p => p.Style?.Id == style))
+            if (run.Pieces.Any(p => p.Look?.Id == look))
                 return situation;
         }
         return Of(menu.Kind)[0];
     }
 
-    /// <summary>A menu with only a style in it, for one that no menu uses: its box, a portrait as it has pictures, and in its colour a line and rows with a cursor. Null for one with nothing to show yet.</summary>
-    public static MenuRecord? PlainOf(MenuStyleRecord style)
+    /// <summary>A menu with only a look in it, for one that no menu uses: its box, a portrait as it has pictures, and in its colour a line and rows with a cursor. Null for one with nothing to show yet.</summary>
+    public static MenuRecord? PlainOf(MenuLookRecord look)
     {
         var elements = new Dictionary<string, MenuElement> { ["plain"] = new(At: new(0.5f, 0.5f), Width: MenuSize.Pixels(200), Stack: MenuStack.Column, Gap: 14) };
-        if (style.Box is not null || style.Slices is not null)
-            elements["box"] = new("plain", Width: MenuSize.Fill, Height: MenuSize.Pixels(56), Style: style.Id);
-        if (style.Picture is not null)
+        if (look.Box is not null || look.Slices is not null)
+            elements["box"] = new("plain", Width: MenuSize.Fill, Height: MenuSize.Pixels(56), Look: look.Id);
+        if (look.Picture is not null)
         {
-            elements["picture"] = new("plain", Width: MenuSize.Pixels(64), Height: MenuSize.Pixels(64), Style: style.Id,
+            elements["picture"] = new("plain", Width: MenuSize.Pixels(64), Height: MenuSize.Pixels(64), Look: look.Id,
                 Image: new MenuValue<RecordId>(MenuModels.SpeakerPortrait, MenuImages.NoPortrait));
         }
-        if (style.Color is not null)
+        if (look.Color is not null)
         {
-            elements["line"] = new("plain", 1, Width: MenuSize.Fill, Style: style.Id, Text: $"{{{MenuModels.Line}}}", Wrap: true);
+            elements["line"] = new("plain", 1, Width: MenuSize.Fill, Look: look.Id, Text: $"{{{MenuModels.Line}}}", Wrap: true);
             elements["rows"] = new("plain", 2, Width: MenuSize.Fill, Stack: MenuStack.Column, Gap: 4, Rows: new MenuRows(MenuModels.Choices, "choice"));
-            elements["row"] = new("rows", Width: MenuSize.Fill, Style: style.Id, Text: $"{{choice.{MenuModels.ChoiceText}}}", Wrap: true);
+            elements["row"] = new("rows", Width: MenuSize.Fill, Look: look.Id, Text: $"{{choice.{MenuModels.ChoiceText}}}", Wrap: true);
         }
         return elements.Count == 1 ? null : new MenuRecord(RecordId.Named(RecordTypes.Menu, "plain"), MenuKind.Conversation, MenuResolution.Lines, elements);
     }

@@ -445,7 +445,7 @@ internal sealed partial class ModTool
                 throw new ModEditException("--collision is for a picture of a map: a place, a chunk or a map object.");
             options.AddRange(["--collision", "surface"]);
         }
-        options.AddRange(["--window", args.Get("size") ?? (args.Has("window") ? "1600x900" : args.Has("line") ? "1200x900" : id.Type is RecordTypes.Menu or RecordTypes.MenuStyle ? "1280x720" : "1600x900")]);
+        options.AddRange(["--window", args.Get("size") ?? (args.Has("window") ? "1600x900" : args.Has("line") ? "1200x900" : id.Type is RecordTypes.Menu or RecordTypes.MenuLook ? "1280x720" : "1600x900")]);
         Draw(program, options, file);
         _out.WriteLine($"Drew {file}.");
     }
@@ -453,8 +453,8 @@ internal sealed partial class ModTool
     /// <summary>What a menu's picture is to be with, by its key, or the refusal that says what there is.</summary>
     private string Situation(RecordId? of, string key)
     {
-        if (of is not { Type: RecordTypes.Menu or RecordTypes.MenuStyle } id)
-            throw new ModEditException("--situation is for a picture of a menu, or of a menu style.");
+        if (of is not { Type: RecordTypes.Menu or RecordTypes.MenuLook } id)
+            throw new ModEditException("--situation is for a picture of a menu, or of a menu look.");
         // A style is shown on a menu that uses it, whichever kind that's of.
         var kinds = id.Type == RecordTypes.Menu && Plugins.TryGet<MenuRecord>(id) is { } menu ? [menu.Kind] : Enum.GetValues<MenuKind>();
         var there = kinds.SelectMany(MenuSituations.Of).DistinctBy(s => s.Key).ToList();

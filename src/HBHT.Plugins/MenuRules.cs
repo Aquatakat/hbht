@@ -6,7 +6,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Plugins;
 
 /// <summary>
-/// What a menu asks of its elements together, a menu style of its numbers, and the game record of the menus it names (docs/systems/menus.md#what-validation-refuses), so that a
+/// What a menu asks of its elements together, a menu look of its numbers, and the game record of the menus it names (docs/systems/menus.md#what-validation-refuses), so that a
 /// menu that loads can be laid out and shows what its author meant. Each problem names the element it's in, and says what to write instead.
 /// </summary>
 internal static partial class MenuRules
@@ -16,7 +16,7 @@ internal static partial class MenuRules
         // A number for a kind is read, whatever it is.
         MenuRecord menu when !Enum.IsDefined(menu.Kind) => [("kind", $"There's no kind of menu called {menu.Kind}. There's {string.Join(", ", Enum.GetNames<MenuKind>())}.")],
         MenuRecord menu => new Checker(menu, set).Problems(),
-        MenuStyleRecord style => OfStyle(style, set),
+        MenuLookRecord look => OfLook(look, set),
         GameRecord game => OfGame(game, set),
         _ => [],
     };
@@ -33,15 +33,15 @@ internal static partial class MenuRules
         }
     }
 
-    // ---- A style -----------------------------------------------------------------------------------------------------------
+    // ---- A look -----------------------------------------------------------------------------------------------------------
 
-    private static IEnumerable<(string, string)> OfStyle(MenuStyleRecord style, PluginSet set)
+    private static IEnumerable<(string, string)> OfLook(MenuLookRecord look, PluginSet set)
     {
-        if (style is { Box: not null, Slices: not null })
-            yield return ("slices", "A style's box is drawn by its numbers (box) or from a picture (slices), not both: take one out, by null in a patch.");
-        if (style.Chosen?.Pulse is { Ticks: < 2 or > MenuRecord.Longest })
+        if (look is { Box: not null, Slices: not null })
+            yield return ("slices", "A look's box is drawn by its numbers (box) or from a picture (slices), not both: take one out, by null in a patch.");
+        if (look.Chosen?.Pulse is { Ticks: < 2 or > MenuRecord.Longest })
             yield return ("chosen.pulse.ticks", $"A pulse, there and back, takes from 2 to {MenuRecord.Longest} ticks, and there are 60 in a second.");
-        if (style.Box is { } box)
+        if (look.Box is { } box)
         {
             foreach (var problem in OfEdges(box.Feather, box.Ramp, box.Corners, "box"))
                 yield return problem;
@@ -50,12 +50,12 @@ internal static partial class MenuRules
             if (box.Border > 0 && box.BorderColor is null)
                 yield return ("box.borderColor", "A border needs a colour.");
         }
-        if (style.Picture is { } picture)
+        if (look.Picture is { } picture)
         {
             foreach (var problem in OfEdges(picture.Feather, picture.Ramp, picture.Corners, "picture"))
                 yield return problem;
         }
-        if (style.Slices is { } slices)
+        if (look.Slices is { } slices)
         {
             foreach (var problem in OfSides(slices.Cuts, "slices.cuts"))
                 yield return problem;
@@ -209,10 +209,10 @@ internal static partial class MenuRules
                 }
                 if (braces is not null)
                     yield return ("text", $"{braces} Braces go round the name of something the menu knows, such as {{{_model.Values.First(v => v.Kind == MenuValueKind.Text).Name}}}.");
-                if (e.Style is not { } style)
-                    yield return ("style", $"{name} has text, so it needs a style with a color to draw it in.");
-                else if (style.Type == RecordTypes.MenuStyle && set.TryGet<MenuStyleRecord>(style) is { Color: null })
-                    yield return ("style", $"{name} has text, and {style} has no color to draw it in.");
+                if (e.Look is not { } look)
+                    yield return ("look", $"{name} has text, so it needs a look with a color to draw it in.");
+                else if (look.Type == RecordTypes.MenuLook && set.TryGet<MenuLookRecord>(look) is { Color: null })
+                    yield return ("look", $"{name} has text, and {look} has no color to draw it in.");
                 if (e is { Wrap: true, Ellipsis: true })
                     yield return ("ellipsis", $"{name}'s text goes on under itself (wrap) or is cut short (ellipsis), not both.");
             }

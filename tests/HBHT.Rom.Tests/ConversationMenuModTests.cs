@@ -61,13 +61,13 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
     }
 
     [Fact]
-    public void AStylesPatchRecoloursItAndMovesNothing()
+    public void ALooksPatchRecoloursItAndMovesNothing()
     {
         var set = Load(Mod("mymod", Examples[0]));
         var (was, run) = (Show(fixture.Data.Set), Show(set));
         Assert.Equal(was.Pieces.Select(p => (p.Element, p.Row, p.Box)), run.Pieces.Select(p => (p.Element, p.Row, p.Box)));
         // The box keeps its feather.
-        Assert.Equal((new Rgba(20, 30, 70, 200), new BoxSides(16, 10, 16, 12)), (run.Pieces[0].Style!.Box!.Fill, run.Pieces[0].Style!.Box!.Feather!.Value));
+        Assert.Equal((new Rgba(20, 30, 70, 200), new BoxSides(16, 10, 16, 12)), (run.Pieces[0].Look!.Box!.Fill, run.Pieces[0].Look!.Box!.Feather!.Value));
         Assert.Equal([new Rgba(225, 235, 255, 255), new(255, 255, 255, 255), new(120, 200, 255, 255)], run.Pieces.Where(p => p.Text is not null).Select(run.ColorOf));
     }
 
@@ -141,7 +141,7 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
             }
             Assert.Equal(menu.Elements.Keys.Order(), seen.Order());
         }
-        // Each of the base's styles is in one of them.
-        Assert.All(Menus.Styles, s => Assert.Contains(MenuSituations.With(fixture.Data.Set, Menus.ConversationMenu, s.Id).Key, new[] { "choices" }));
+        // Each of the base's looks is in one of them.
+        Assert.All(Menus.Looks, s => Assert.Contains(MenuSituations.With(fixture.Data.Set, Menus.ConversationMenu, s.Id).Key, new[] { "choices" }));
     }
 }

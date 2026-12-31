@@ -4,7 +4,7 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| The records | `HBHT.Plugins`: `MenuRecord`, `MenuElement`, `MenuStyleRecord` | The format, its merging and its checks (`MenuRules`) |
+| The records | `HBHT.Plugins`: `MenuRecord`, `MenuElement`, `MenuLookRecord` | The format, its merging and its checks (`MenuRules`) |
 | The models | `HBHT.Plugins`: `MenuModels` | What each kind of menu can show, by name, declared once |
 | The core's state | `HBHT.Core`: for a conversation, `DialogueBox` | What's true: the page, what's up of it, the cursor. No place, size, colour or fade |
 | A model filled | `HBHT.Core/Menus`: `IMenuModel`, `ConversationModel` | The state by the models' names, and the ticks it came up and changed at |
@@ -30,15 +30,15 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 | `padding`, `margin` | Room inside its edges and outside them, by side |
 | `rows` | Has what's in it drawn once for each row of a list |
 | `visible`, `opacity`, `clip` | Whether it's there, how solid it is, and whether it cuts off what's in it |
-| `style`, `image`, `text`, `wrap`, `ellipsis`, `textAlign` | What it shows |
+| `look`, `image`, `text`, `wrap`, `ellipsis`, `textAlign` | What it shows |
 
 There's no type of element: any can have a box, a picture, a text and others in it, drawn in that order.
 
-### Styles
+### Looks
 
-A `menustyle` is how a box, a picture and a text look: the text's `font` and `color`; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another `color` and back, in so many `ticks`); a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both; and `picture`, the `corners`, `feather` and `ramp` of the element's own `image`, with either. An element doesn't take the style of what it's in. `BoxStyle`, `NineSlice` and `PictureStyle` are in `HBHT.Plugins`, and what the code draws uses the same ones.
+A `menulook` is how a box, a picture and a text look: the text's `font` and `color`; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another `color` and back, in so many `ticks`); a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both; and `picture`, the `corners`, `feather` and `ramp` of the element's own `image`, with either. An element doesn't take the look of what it's in. `BoxStyle`, `NineSlice` and `PictureStyle` are in `HBHT.Plugins`, and what the code draws uses the same ones.
 
-**A box's feather goes out past its edge, and a picture's goes in from it,** as there's nothing of a picture past its edge. So a picture's place and size are what the menu says whatever its style is, and what fades is its own border. Without a `picture` an image is drawn as the game's are, to the edges.
+**A box's feather goes out past its edge, and a picture's goes in from it,** as there's nothing of a picture past its edge. So a picture's place and size are what the menu says whatever its look is, and what fades is its own border. Without a `picture` an image is drawn as the game's are, to the edges.
 
 ### Values
 
@@ -91,14 +91,14 @@ It lays out again only when the model's `Version` or the screen's size changes, 
 - A share or `fill` of a parent that's itself as large as its content, but for `fill` along a stack; `at` or `pivot` in a stack; `gap` or `align` without one.
 - A name the model hasn't, or of the wrong sort, or a row's outside its rows; a list in another's row, or with no `stack`.
 - Numbers out of range: 4,096 pixels either way, a share past its whole, a fade or a pulse past a minute.
-- A text with no style or whose style has no colour; `wrap` with `ellipsis`; a style with both a box and slices.
+- A text with no look or whose look has no colour; `wrap` with `ellipsis`; a look with both a box and slices.
 - A game with no menu for a kind, or one of another kind.
 
 **The game refuses to start with a mod whose menu has a problem,** as with any other ([plugins](plugins.md)). The editor goes on: a patch with something in it that can't be read doesn't apply, a menu that can't be had gives way to the base game's (`MenuPlan.Used`), and one that can be read but not worked out loses the elements that are in nothing, with a share of nothing taken as 0. Laying out never throws, and always ends: `MenuLayoutTests` gives it thousands of random menus and texts.
 
 ## The conversation box
 
-`aidyn:menu/conversation`, with the styles `conversation_box`, `conversation_line`, `conversation_choice` and `conversation_portrait`, which the importer writes (`Menus` in `HBHT.Rom/Engine`) from what 1.0's code lays out ([ui](ui.md#the-conversation-box)). `ConversationMenuTests` holds it to 1.0's arithmetic on every page of every conversation, at three sizes.
+`aidyn:menu/conversation`, with the looks `conversation_box`, `conversation_line`, `conversation_choice` and `conversation_portrait`, which the importer writes (`Menus` in `HBHT.Rom/Engine`) from what 1.0's code lays out ([ui](ui.md#the-conversation-box)). `ConversationMenuTests` holds it to 1.0's arithmetic on every page of every conversation, at three sizes.
 
 - `box` is the band, `words` the column in it with the `line` and the `choices`, and `portrait` the frame and whoever speaks.
 - **`chooser`** is the portrait while the choices are up alone. 1.0 leaves it where the line had put it, whatever size the box is by then. All 64 such lines are short enough to fit the box at its smallest, so that's at the box's foot. A mod that moves `portrait` moves `chooser` too.

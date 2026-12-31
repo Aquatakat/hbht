@@ -79,7 +79,7 @@ public sealed class MenuSampleTests(MenuWorld world) : IClassFixture<MenuWorld>
     public void ReplayedItFadesOutRestsAndComesBack()
     {
         var sample = Make("choices");
-        var run = world.Run(sample, Menu(("a", new(Text: "{line}", Style: Style))) with { FadeIn = 4.25f, FadeOut = 8 });
+        var run = world.Run(sample, Menu(("a", new(Text: "{line}", Look: Look))) with { FadeIn = 4.25f, FadeOut = 8 });
         while (run.IsFading)
             Step();
         sample.PointAt(MenuModels.Choices, 1);
@@ -115,12 +115,12 @@ public sealed class MenuSampleTests(MenuWorld world) : IClassFixture<MenuWorld>
 
     private static MenuRecord Nested => Menu(
         ("box", new(X: 10, Y: 10, Stack: MenuStack.Column, Padding: new(2, 2, 2, 2))),
-        ("line", new("box", 1, Width: MenuSize.Pixels(50), Text: "a", Style: Style)),
+        ("line", new("box", 1, Width: MenuSize.Pixels(50), Text: "a", Look: Look)),
         ("picture", new("box", Image: new MenuValue<RecordId>(null, Small))),
         ("held", new("box", 2, Height: MenuSize.Pixels(5), Opacity: 0)),
-        ("inHeld", new("held", Text: "a", Style: Style)),
-        ("gone", new("box", 3, Visible: new MenuGate(MenuModels.Speaking), Text: "a", Style: Style)),
-        ("over", new(Order: 1, X: 10, Y: 10, Width: MenuSize.Pixels(30), Height: MenuSize.Pixels(6), Style: Style)),
+        ("inHeld", new("held", Text: "a", Look: Look)),
+        ("gone", new("box", 3, Visible: new MenuGate(MenuModels.Speaking), Text: "a", Look: Look)),
+        ("over", new(Order: 1, X: 10, Y: 10, Width: MenuSize.Pixels(30), Height: MenuSize.Pixels(6), Look: Look)),
         ("a", new("b")), ("b", new("a")), ("lost", new("nowhere")));
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class MenuSampleTests(MenuWorld world) : IClassFixture<MenuWorld>
     [Fact]
     public void AnElementInAListHasAPlaceInEachRow()
     {
-        var menu = Menu(("list", new(Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "choice"))), ("row", new("list", Text: "{choice.text}", Style: Style)));
+        var menu = Menu(("list", new(Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "choice"))), ("row", new("list", Text: "{choice.text}", Look: Look)));
         var run = new MenuRun(world.Set, new TestModel { Choices = ["a", "b"] }, menu, keepsPlaces: true);
         run.Update();
         Assert.Equal([("list", -1), ("row", 0), ("row", 1)], run.Places.Select(p => (p.Element, p.Row)));
@@ -168,26 +168,26 @@ public sealed class MenuSampleTests(MenuWorld world) : IClassFixture<MenuWorld>
         Assert.Null(picker.At(places, 70, 15, "screen"));
     }
 
-    // ---- A style ---------------------------------------------------------------------------------------------------------
+    // ---- A look ---------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void AStyleIsShownInASituationThatHasIt()
+    public void ALookIsShownInASituationThatHasIt()
     {
-        var menu = Menu(("alone", new(Text: "{line}", Style: Style, Visible: new MenuGate(MenuModels.Speaking, Inverted: true))));
-        Assert.Equal("choices-alone", MenuSituations.With(world.Set, menu, Style).Key);
-        Assert.Equal(MenuSituations.Of(MenuKind.Conversation)[0], MenuSituations.With(world.Set, menu, RecordId.Named(RecordTypes.MenuStyle, "other")));
+        var menu = Menu(("alone", new(Text: "{line}", Look: Look, Visible: new MenuGate(MenuModels.Speaking, Inverted: true))));
+        Assert.Equal("choices-alone", MenuSituations.With(world.Set, menu, Look).Key);
+        Assert.Equal(MenuSituations.Of(MenuKind.Conversation)[0], MenuSituations.With(world.Set, menu, RecordId.Named(RecordTypes.MenuLook, "other")));
     }
 
     [Fact]
-    public void AStyleThatNoMenuUsesIsShownByItself()
+    public void ALookThatNoMenuUsesIsShownByItself()
     {
-        var style = world.Set.Get<MenuStyleRecord>(Style);
-        Assert.Null(MenuSituations.PlainOf(style with { Box = null, Color = null }));
-        Assert.Equal(["line", "row0", "row1", "row2"], Drawn(style with { Box = null }));
-        Assert.Equal(["box", "line", "row0", "row1", "row2"], Drawn(style));
-        Assert.Equal(["box", "picture", "line", "row0", "row1", "row2"], Drawn(style with { Picture = new PictureStyle(BoxCorners.All(4)) }));
-        Assert.Equal(["picture"], Drawn(style with { Box = null, Color = null, Picture = new PictureStyle() }));
+        var look = world.Set.Get<MenuLookRecord>(Look);
+        Assert.Null(MenuSituations.PlainOf(look with { Box = null, Color = null }));
+        Assert.Equal(["line", "row0", "row1", "row2"], Drawn(look with { Box = null }));
+        Assert.Equal(["box", "line", "row0", "row1", "row2"], Drawn(look));
+        Assert.Equal(["box", "picture", "line", "row0", "row1", "row2"], Drawn(look with { Picture = new PictureStyle(BoxCorners.All(4)) }));
+        Assert.Equal(["picture"], Drawn(look with { Box = null, Color = null, Picture = new PictureStyle() }));
 
-        IEnumerable<string> Drawn(MenuStyleRecord of) => world.Run(Make("choices"), MenuSituations.PlainOf(of)!).Pieces.Select(p => p.Row < 0 ? p.Element : $"{p.Element}{p.Row}");
+        IEnumerable<string> Drawn(MenuLookRecord of) => world.Run(Make("choices"), MenuSituations.PlainOf(of)!).Pieces.Select(p => p.Row < 0 ? p.Element : $"{p.Element}{p.Row}");
     }
 }

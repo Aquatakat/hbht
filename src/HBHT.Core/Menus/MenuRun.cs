@@ -96,19 +96,19 @@ public sealed class MenuRun
             return false;
         foreach (var piece in _pieces)
         {
-            if (piece is { IsChosen: true, Text: not null, Style.Chosen.Pulse: not null } && ColorAt(piece, from) != ColorAt(piece, to))
+            if (piece is { IsChosen: true, Text: not null, Look.Chosen.Pulse: not null } && ColorAt(piece, from) != ColorAt(piece, to))
                 return true;
         }
         return false;
     }
 
-    /// <summary>The colour of a piece's text now: its style's, or in the cursor's row, what the style says it is there.</summary>
+    /// <summary>The colour of a piece's text now: its look's, or in the cursor's row, what the look says it is there.</summary>
     public Rgba ColorOf(MenuPiece piece) => ColorAt(piece, _ticks);
 
     private Rgba ColorAt(MenuPiece piece, int tick)
     {
-        var color = piece.Style?.Color ?? default;
-        if (!piece.IsChosen || piece.Style?.Chosen is not { } chosen)
+        var color = piece.Look?.Color ?? default;
+        if (!piece.IsChosen || piece.Look?.Chosen is not { } chosen)
             return color;
         color = chosen.Color ?? color;
         return chosen.Pulse is { } pulse ? Pulsed(color, pulse, tick - Model.StartedFrom) : color;

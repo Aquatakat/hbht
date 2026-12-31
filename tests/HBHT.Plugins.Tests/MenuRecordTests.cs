@@ -7,17 +7,17 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Tests;
 
-/// <summary>Menus and their styles as records (docs/systems/menus.md): two mods in one menu, what's refused and in what words, and the form.</summary>
+/// <summary>Menus and their looks as records (docs/systems/menus.md): two mods in one menu, what's refused and in what words, and the form.</summary>
 public sealed class MenuRecordTests : IDisposable
 {
     private const string Records = """
         [{ "id": "aidyn:font/0", "sheet": { "image": "aidyn:image/0x001C", "rows": 1, "columns": 1, "cellWidth": 4, "cellHeight": 4, "widths": [4], "glyphs": { "a": 0 } } },
-         { "id": "aidyn:menustyle/conversation_line", "color": [200, 200, 200, 255] }, { "id": "aidyn:menustyle/conversation_box", "box": { "fill": [0, 0, 0, 136] } },
+         { "id": "aidyn:menulook/conversation_line", "color": [200, 200, 200, 255] }, { "id": "aidyn:menulook/conversation_box", "box": { "fill": [0, 0, 0, 136] } },
          { "id": "aidyn:menu/conversation", "kind": "Conversation", "resolution": "Lines", "elements": {
-            "box": { "at": [0.5, 1], "width": 288, "stack": "Column", "style": "aidyn:menustyle/conversation_box" },
-            "line": { "parent": "box", "text": "{line}", "wrap": true, "width": "fill", "style": "aidyn:menustyle/conversation_line" },
+            "box": { "at": [0.5, 1], "width": 288, "stack": "Column", "look": "aidyn:menulook/conversation_box" },
+            "line": { "parent": "box", "text": "{line}", "wrap": true, "width": "fill", "look": "aidyn:menulook/conversation_line" },
             "choices": { "parent": "box", "order": 1, "stack": "Column", "width": "fill", "rows": { "bind": "choices", "as": "choice" } },
-            "choice": { "parent": "choices", "text": "{choice.text}", "style": "aidyn:menustyle/conversation_line" } } },
+            "choice": { "parent": "choices", "text": "{choice.text}", "look": "aidyn:menulook/conversation_line" } } },
          { "id": "aidyn:game/0", "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0", "menus": { "Conversation": "aidyn:menu/conversation" },
            "memory": { "slots": 19, "lines": 10, "checks": 10, "opened": 10, "beaten": 3, "putOut": 16 } },
          { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line" }] }]
@@ -44,7 +44,7 @@ public sealed class MenuRecordTests : IDisposable
         return _base;
     }
 
-    private static readonly RecordId Conversation = RecordId.Named(RecordTypes.Menu, "conversation"), Line = RecordId.Named(RecordTypes.MenuStyle, "conversation_line");
+    private static readonly RecordId Conversation = RecordId.Named(RecordTypes.Menu, "conversation"), Line = RecordId.Named(RecordTypes.MenuLook, "conversation_line");
 
     private PluginSet With(params string[] mods) => PluginSet.Load([Base(), .. mods.Select((m, i) => _temp.Mod($"mod{(char)('a' + i)}", m))]);
 
@@ -55,7 +55,7 @@ public sealed class MenuRecordTests : IDisposable
     [Fact]
     public void TwoModsThatChangeOneElementsFieldsBothHoldAndDontConflict()
     {
-        var set = With(Patch("""{ "box": { "y": -20 } }"""), Patch("""{ "box": { "width": 300 }, "name": { "parent": "box", "text": "{speaker.name}", "style": "aidyn:menustyle/conversation_line" } }"""));
+        var set = With(Patch("""{ "box": { "y": -20 } }"""), Patch("""{ "box": { "width": 300 }, "name": { "parent": "box", "text": "{speaker.name}", "look": "aidyn:menulook/conversation_line" } }"""));
         Assert.Empty(set.Conflicts);
         Assert.Empty(set.ValidateHeld().Problems);
         var menu = set.Get<MenuRecord>(Conversation);
@@ -120,8 +120,8 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "line": { "text": "{lin}" } }""", "line.text", "line goes by \"lin\", and the conversation box knows nothing called that. There's line, speaker.name." },
         { """{ "line": { "text": "{speaker.portrait}" } }""", "line.text", "{speaker.portrait} is a picture, which goes in image, not text." },
         { """{ "line": { "text": "{line" } }""", "line.text", "A { has no } after it. Braces go round the name of something the menu knows, such as {line}." },
-        { """{ "line": { "style": null } }""", "line.style", "line has text, so it needs a style with a color to draw it in." },
-        { """{ "line": { "style": "aidyn:menustyle/conversation_box" } }""", "line.style", "line has text, and aidyn:menustyle/conversation_box has no color to draw it in." },
+        { """{ "line": { "look": null } }""", "line.look", "line has text, so it needs a look with a color to draw it in." },
+        { """{ "line": { "look": "aidyn:menulook/conversation_box" } }""", "line.look", "line has text, and aidyn:menulook/conversation_box has no color to draw it in." },
         { """{ "line": { "ellipsis": true } }""", "line.ellipsis", "line's text goes on under itself (wrap) or is cut short (ellipsis), not both." },
     };
 
@@ -136,8 +136,8 @@ public sealed class MenuRecordTests : IDisposable
     }
 
     [Theory]
-    [InlineData("""{ "line": { "style": "aidyn:menustyle/missing" } }""", "elements.line.style")]
-    [InlineData("""{ "box": { "style": "aidyn:font/0" } }""", "elements.box.style")]
+    [InlineData("""{ "line": { "look": "aidyn:menulook/missing" } }""", "elements.line.look")]
+    [InlineData("""{ "box": { "look": "aidyn:font/0" } }""", "elements.box.look")]
     [InlineData("""{ "box": { "image": "aidyn:image/0x0999" } }""", "elements.box.image")]
     [InlineData("""{ "box": { "image": { "bind": "speaker.portrait", "otherwise": "aidyn:image/0x0999" } } }""", "elements.box.image.otherwise")]
     public void ARecordThatIsntThereIsRefusedAsAnywhere(string elements, string path) => 
@@ -179,9 +179,9 @@ public sealed class MenuRecordTests : IDisposable
     [InlineData("""{ "picture": { "ramp": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } }""", "picture.ramp", "at most 16")]
     [InlineData("""{ "chosen": { "pulse": { "color": [0, 0, 0, 0], "ticks": 1 } } }""", "chosen.pulse.ticks", "from 2")]
     [InlineData("""{ "chosen": { "pulse": { "color": [0, 0, 0, 0], "ticks": 3601 } } }""", "chosen.pulse.ticks", "to 3600")]
-    public void AStylesNumbersAreChecked(string style, string path, string says)
+    public void ALooksNumbersAreChecked(string look, string path, string says)
     {
-        var problem = Assert.Single(With($$"""{ "id": "moda:menustyle/x", {{style.TrimStart('{')}}""").ValidateHeld().Problems);
+        var problem = Assert.Single(With($$"""{ "id": "moda:menulook/x", {{look.TrimStart('{')}}""").ValidateHeld().Problems);
         Assert.Equal(path, problem.Path);
         Assert.Contains(says, problem.Message, StringComparison.Ordinal);
     }
@@ -190,7 +190,7 @@ public sealed class MenuRecordTests : IDisposable
     public void TheGameNeedsAMenuForEveryKind()
     {
         Assert.Equal(["The game needs a menu for the conversation box: menus.Conversation names it."], Messages("""{ "patch": "aidyn:game/0", "menus": null }"""));
-        var replaced = With("""[{ "id": "moda:menu/talk", "kind": "Conversation", "resolution": "Native", "elements": { "a": { "text": "{line}", "style": "aidyn:menustyle/conversation_line" } } }, { "patch": "aidyn:game/0", "menus": { "Conversation": "moda:menu/talk" } }]""");
+        var replaced = With("""[{ "id": "moda:menu/talk", "kind": "Conversation", "resolution": "Native", "elements": { "a": { "text": "{line}", "look": "aidyn:menulook/conversation_line" } } }, { "patch": "aidyn:game/0", "menus": { "Conversation": "moda:menu/talk" } }]""");
         Assert.Empty(replaced.ValidateHeld().Problems);
     }
 
@@ -243,9 +243,9 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Throws<ModEditException>(() => form.Write(FieldPath.Find(path, form.Json!, typeof(MenuRecord)), typed));
     }
 
-    /// <summary>A style's pulse and its picture's edges are given field by field in the form, and are in the mod's files as the guide has them.</summary>
+    /// <summary>A look's pulse and its picture's edges are given field by field in the form, and are in the mod's files as the guide has them.</summary>
     [Fact]
-    public void AStylesPulseAndPictureAreWrittenByTheForm()
+    public void ALooksPulseAndPictureAreWrittenByTheForm()
     {
         Base();
         _session = ModSession.New(_temp.Root, new PluginManifest("mm", "My Mod", "1.0.0", ["aidyn"]));
@@ -262,11 +262,11 @@ public sealed class MenuRecordTests : IDisposable
             }
             form.Write(at, typed);
         }
-        var style = _session.Plugins.Get<MenuStyleRecord>(Line);
-        Assert.Equal(new ColorPulse(new Rgba(255, 120, 60, 255), 60), style.Chosen!.Pulse);
-        Assert.Equal(new PictureStyle(new BoxCorners(TopLeft: 4), new BoxSides(Left: 8)), style.Picture);
+        var look = _session.Plugins.Get<MenuLookRecord>(Line);
+        Assert.Equal(new ColorPulse(new Rgba(255, 120, 60, 255), 60), look.Chosen!.Pulse);
+        Assert.Equal(new PictureStyle(new BoxCorners(TopLeft: 4), new BoxSides(Left: 8)), look.Picture);
         Assert.Empty(_session.Plugins.ValidateHeld().Problems);
-        var schema = RecordSchema.JsonSchema(typeof(MenuStyleRecord))["properties"]!["picture"]!["properties"]!.AsObject();
+        var schema = RecordSchema.JsonSchema(typeof(MenuLookRecord))["properties"]!["picture"]!["properties"]!.AsObject();
         Assert.Equal(["corners", "feather", "ramp"], schema.Select(p => p.Key));
         Assert.Equal(["topLeft", "topRight", "bottomRight", "bottomLeft"], schema["corners"]!["properties"]!.AsObject().Select(p => p.Key));
     }
@@ -275,10 +275,10 @@ public sealed class MenuRecordTests : IDisposable
     [Fact]
     public void APicturesEdgesMergeByTheField()
     {
-        const string Of = "\"patch\": \"aidyn:menustyle/conversation_line\", \"picture\": ";
+        const string Of = "\"patch\": \"aidyn:menulook/conversation_line\", \"picture\": ";
         var set = With($$"""{ {{Of}}{ "corners": { "topLeft": 4 } } }""", $$"""{ {{Of}}{ "corners": { "topRight": 6 }, "feather": { "top": 2 } } }""");
         Assert.Empty(set.Conflicts);
-        Assert.Equal(new PictureStyle(new BoxCorners(4, 6), new BoxSides(Top: 2)), set.Get<MenuStyleRecord>(Line).Picture);
+        Assert.Equal(new PictureStyle(new BoxCorners(4, 6), new BoxSides(Top: 2)), set.Get<MenuLookRecord>(Line).Picture);
     }
 
     [Fact]
@@ -329,13 +329,13 @@ public sealed class MenuRecordTests : IDisposable
     }
 
     [Fact]
-    public void RenamingAStyleRenamesItInItsMenus()
+    public void RenamingALookRenamesItInItsMenus()
     {
         Base();
         var session = ModSession.New(_temp.Root, new PluginManifest("mm", "My Mod", "1.0.0", ["aidyn"]));
-        session.Create(RecordId.Parse("mm:menustyle/a"), RecordId.Named(RecordTypes.MenuStyle, "conversation_line"));
-        session.Edit("Use it", mod => mod.Change(Conversation, json => json["elements"]!["line"]!["style"] = "mm:menustyle/a"));
-        Assert.Contains(session.Catalog.ReferencesTo(RecordId.Parse("mm:menustyle/a")), r => r.From == Conversation);
+        session.Create(RecordId.Parse("mm:menulook/a"), RecordId.Named(RecordTypes.MenuLook, "conversation_line"));
+        session.Edit("Use it", mod => mod.Change(Conversation, json => json["elements"]!["line"]!["look"] = "mm:menulook/a"));
+        Assert.Contains(session.Catalog.ReferencesTo(RecordId.Parse("mm:menulook/a")), r => r.From == Conversation);
     }
 
     // ---- In the editor -------------------------------------------------------------------------------------------------------

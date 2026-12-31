@@ -60,7 +60,7 @@ public class RecordIdTests
     [InlineData("mymod:chunk/hermit/isle")] // and one segment
     [InlineData("mymod:mapobject/isle")] // a mod's map object needs its index too
     [InlineData("mymod:flag/a/b")] // one segment unless nested
-    [InlineData("aidyn:menustyle/Box")] // and as a mod's are
+    [InlineData("aidyn:menulook/Box")] // and as a mod's are
     [InlineData("aidyn:geometry/0x0001")] // a Borg type nothing produces
     public void NonCanonicalIdsAreRejected(string text)
     {

@@ -25,7 +25,7 @@ internal static class ScriptImporter
         ctx.WriteRecordFiles(RecordTypes.Script, scripts, s => s.Id);
         ctx.WriteRecords("backdrops.json", Backdrops.All());
         ctx.WriteRecords("menus.json", new[] { Menus.ConversationMenu });
-        ctx.WriteRecords("menustyles.json", Menus.Styles);
+        ctx.WriteRecords("menulooks.json", Menus.Looks);
         ctx.Scripts = scripts;
     }
 

@@ -40,7 +40,7 @@ A `UiScreen` with `IsNative` is drawn at the pixels of what it's shown on, not a
   - An edge that ends inside one of the screen's pixels, as on a native screen, is smoothed over it, where an image with no `picture` ends on a whole one.
   - The shader goes by where a pixel is in the whole picture, so a clip cuts it and leaves its corners where they are.
 - **A corner, a box's or a picture's, is no more than half the shorter side,** so a large number makes round ends, or a round picture.
-- **All three are in a menu's style**, a `menustyle` record ([menus](menus.md#styles)). The views the code still lays out make their own.
+- **All three are in a menu's look**, a `menulook` record ([menus](menus.md#looks)). The views the code still lays out make their own.
 
 ## Laying text out
 

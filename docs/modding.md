@@ -491,19 +491,19 @@ Naming the same `music` again starts it over. The first shot has nothing to go o
 
 The conversation box is a **menu**: a record that says what's in it and where, which a mod can change a little or replace. It's the only one so far. A menu is only how something looks. The game itself still decides what's said, which choices there are and what a press does, so a menu of yours can't break a conversation, and saves don't mind which menu they were made with.
 
-**Open a menu in the editor to work on it.** Its Preview shows it as the game draws it, and changes as you do. Above it you pick what's being said: a short line, a long one, choices, someone with no portrait. Click on anything in it to see that part's fields, and click again for what's behind it. The list beside it has every part, also those that draw nothing or are hidden just then. Open a menu style and you see it on a menu that uses it.
+**Open a menu in the editor to work on it.** Its Preview shows it as the game draws it, and changes as you do. Above it you pick what's being said: a short line, a long one, choices, someone with no portrait. Click on anything in it to see that part's fields, and click again for what's behind it. The list beside it has every part, also those that draw nothing or are hidden just then. Open a menu look and you see it on a menu that uses it.
 
 To see it with real lines, open any conversation in the editor, or start one with [Play here](#trying-it-in-the-game).
 
 ### Its colours
 
-How things look is in **menu styles**. The base game's conversation has four: `aidyn:menustyle/conversation_box`, `conversation_line` for what's said, `conversation_choice` for the choices and `conversation_portrait` for the portrait's frame. To recolour it, patch those:
+How things look is in **menu looks**. The base game's conversation has four: `aidyn:menulook/conversation_box`, `conversation_line` for what's said, `conversation_choice` for the choices and `conversation_portrait` for the portrait's frame. To recolour it, patch those:
 
 ```jsonc
 [
-  { "patch": "aidyn:menustyle/conversation_box", "box": { "fill": [20, 30, 70, 200] } },
-  { "patch": "aidyn:menustyle/conversation_line", "color": [225, 235, 255, 255] },
-  { "patch": "aidyn:menustyle/conversation_choice", "color": [120, 200, 255, 255], "chosen": { "color": [255, 255, 255, 255], "pulse": null } }
+  { "patch": "aidyn:menulook/conversation_box", "box": { "fill": [20, 30, 70, 200] } },
+  { "patch": "aidyn:menulook/conversation_line", "color": [225, 235, 255, 255] },
+  { "patch": "aidyn:menulook/conversation_choice", "color": [120, 200, 255, 255], "chosen": { "color": [255, 255, 255, 255], "pulse": null } }
 ]
 ```
 
@@ -515,10 +515,10 @@ The menu itself is `aidyn:menu/conversation`. In it are **elements**, each with 
 
 ```jsonc
 [
-  { "id": "mymod:menustyle/name", "color": [255, 220, 140, 255] },
+  { "id": "mymod:menulook/name", "color": [255, 220, 140, 255] },
   { "patch": "aidyn:menu/conversation", "elements": {
     "box": { "y": -24 },
-    "name": { "parent": "box", "order": 2, "at": [0, 0], "pivot": [0, 1], "x": 62, "text": "{speaker.name}", "style": "mymod:menustyle/name" }
+    "name": { "parent": "box", "order": 2, "at": [0, 0], "pivot": [0, 1], "x": 62, "text": "{speaker.name}", "look": "mymod:menulook/name" }
   } }
 ]
 ```
@@ -541,27 +541,27 @@ To replace the whole of it, make a menu and have the game use that one: `menus` 
 [
   { "id": "mymod:font/story", "label": "Story", "fallback": "aidyn:font/0", "outline": { "file": "mymod:typeface/story", "size": 9, "lineHeight": 12, "smooth": true } },
 
-  { "id": "mymod:menustyle/frame", "box": { "fill": [18, 20, 38, 235], "border": 1, "borderColor": [190, 160, 90, 255], "corners": { "topLeft": 5, "topRight": 5, "bottomRight": 5, "bottomLeft": 5 } } },
-  { "id": "mymod:menustyle/face", "box": { "fill": [18, 20, 38, 235], "border": 1, "borderColor": [190, 160, 90, 255], "corners": { "topLeft": 5, "topRight": 5, "bottomRight": 5, "bottomLeft": 5 } },
+  { "id": "mymod:menulook/frame", "box": { "fill": [18, 20, 38, 235], "border": 1, "borderColor": [190, 160, 90, 255], "corners": { "topLeft": 5, "topRight": 5, "bottomRight": 5, "bottomLeft": 5 } } },
+  { "id": "mymod:menulook/face", "box": { "fill": [18, 20, 38, 235], "border": 1, "borderColor": [190, 160, 90, 255], "corners": { "topLeft": 5, "topRight": 5, "bottomRight": 5, "bottomLeft": 5 } },
     "picture": { "corners": { "topLeft": 3, "topRight": 3, "bottomRight": 3, "bottomLeft": 3 } } },
-  { "id": "mymod:menustyle/words", "font": "mymod:font/story", "color": [235, 230, 215, 255] },
-  { "id": "mymod:menustyle/answers", "font": "mymod:font/story", "color": [160, 160, 170, 255], "chosen": { "color": [255, 215, 120, 255] } },
-  { "id": "mymod:menustyle/plate", "font": "mymod:font/story", "color": [255, 215, 120, 255],
+  { "id": "mymod:menulook/words", "font": "mymod:font/story", "color": [235, 230, 215, 255] },
+  { "id": "mymod:menulook/answers", "font": "mymod:font/story", "color": [160, 160, 170, 255], "chosen": { "color": [255, 215, 120, 255] } },
+  { "id": "mymod:menulook/plate", "font": "mymod:font/story", "color": [255, 215, 120, 255],
     "box": { "fill": [18, 20, 38, 255], "border": 1, "borderColor": [190, 160, 90, 255], "corners": { "topLeft": 3, "topRight": 3, "bottomRight": 3, "bottomLeft": 3 } } },
 
   { "id": "mymod:menu/talk", "label": "A framed conversation", "kind": "Conversation", "resolution": "Native", "fadeIn": 8, "fadeOut": 8, "elements": {
     "talk": { "at": [0.5, 1], "y": -14, "width": 304 },
 
-    "frame": { "parent": "talk", "width": "fill", "stack": "Row", "gap": 8, "padding": { "left": 10, "top": 10, "right": 8, "bottom": 8 }, "style": "mymod:menustyle/frame" },
+    "frame": { "parent": "talk", "width": "fill", "stack": "Row", "gap": 8, "padding": { "left": 10, "top": 10, "right": 8, "bottom": 8 }, "look": "mymod:menulook/frame" },
     "words": { "parent": "frame", "width": "fill", "stack": "Column", "gap": 5 },
-    "line": { "parent": "words", "width": "fill", "text": "{line}", "wrap": true, "visible": { "bind": "speaking" }, "style": "mymod:menustyle/words" },
+    "line": { "parent": "words", "width": "fill", "text": "{line}", "wrap": true, "visible": { "bind": "speaking" }, "look": "mymod:menulook/words" },
     "choices": { "parent": "words", "order": 1, "width": "fill", "stack": "Column", "gap": 3, "rows": { "bind": "choices", "as": "choice" } },
-    "choice": { "parent": "choices", "width": "fill", "text": "{choice.number}. {choice.text}", "wrap": true, "style": "mymod:menustyle/answers" },
-    "portrait": { "parent": "frame", "order": 1, "width": 44, "height": 44, "padding": { "left": 2, "top": 2, "right": 2, "bottom": 2 }, "style": "mymod:menustyle/face",
+    "choice": { "parent": "choices", "width": "fill", "text": "{choice.number}. {choice.text}", "wrap": true, "look": "mymod:menulook/answers" },
+    "portrait": { "parent": "frame", "order": 1, "width": 44, "height": 44, "padding": { "left": 2, "top": 2, "right": 2, "bottom": 2 }, "look": "mymod:menulook/face",
       "image": { "bind": "speaker.portrait", "otherwise": "aidyn:image/0x0125" } },
 
     "plate": { "parent": "talk", "order": 1, "at": [0, 0], "pivot": [0, 0.5], "x": 10, "padding": { "left": 6, "top": 1, "right": 6, "bottom": 1 }, "text": "{speaker.name}",
-      "visible": { "bind": "speaker.name" }, "style": "mymod:menustyle/plate" }
+      "visible": { "bind": "speaker.name" }, "look": "mymod:menulook/plate" }
   } },
 
   { "patch": "aidyn:game/0", "menus": { "Conversation": "mymod:menu/talk" } }
@@ -575,7 +575,7 @@ To replace the whole of it, make a menu and have the game use that one: `menus` 
 - **`rows`** has what's in an element drawn once for each of a list. This list is the choices, each of them called `choice` in there. The cursor and the mouse work by it.
 - **`visible`** shows the element only while something is so. The line isn't up while the player chooses an answer to it, and most signs have no speaker to name.
 - **`image`** is a picture, by its ID, or as here one the game knows, with the one to show when there's none.
-- **A style's `picture`** is for the picture itself, where `box` is for what's behind it. The portrait's `corners` are rounded there to sit inside its frame's. A large number, such as 100, makes a square picture round. `feather` fades it out toward each side, over so many pixels in from its edge: `"picture": { "feather": { "left": 8, "top": 8, "right": 8, "bottom": 8 } }`. A box's `feather` is the other way, and goes out past the box.
+- **A look's `picture`** is for the picture itself, where `box` is for what's behind it. The portrait's `corners` are rounded there to sit inside its frame's. A large number, such as 100, makes a square picture round. `feather` fades it out toward each side, over so many pixels in from its edge: `"picture": { "feather": { "left": 8, "top": 8, "right": 8, "bottom": 8 } }`. A box's `feather` is the other way, and goes out past the box.
 
 If a menu leaves out the choices, the player can't see them, but the buttons still work as they do in the game's. [The format](systems/menus.md) has every field.
 

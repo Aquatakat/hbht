@@ -15,9 +15,9 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
     private static MenuValue<RecordId> Of(RecordId image) => new(null, image);
 
     /// <summary>A box of a size.</summary>
-    private static MenuElement Block(int width, int height, string? parent = null, int order = 0) => new(parent, order, Width: Px(width), Height: Px(height), Style: Style);
+    private static MenuElement Block(int width, int height, string? parent = null, int order = 0) => new(parent, order, Width: Px(width), Height: Px(height), Look: Look);
 
-    private static MenuElement Words(string text, string? parent = null, int order = 0) => new(parent, order, Text: text, Style: Style);
+    private static MenuElement Words(string text, string? parent = null, int order = 0) => new(parent, order, Text: text, Look: Look);
 
     // ---- Place ---------------------------------------------------------------------------------------------------------------
 
@@ -39,7 +39,7 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
     [Fact]
     public void XAndYMoveItFromThereAndChangeNothingElse()
     {
-        var menu = Menu(("p", new(Style: Style)), ("a", Block(50, 20, "p") with { X = 7, Y = -3 }));
+        var menu = Menu(("p", new(Look: Look)), ("a", Block(50, 20, "p") with { X = 7, Y = -3 }));
         var places = world.Places(menu);
         Assert.Equal((7, -3, 50, 20), places["a"]);
         Assert.Equal((0, 0, 50, 20), places["p"]);
@@ -67,7 +67,7 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
     public void AnElementIsAsLargeAsWhatsInItUnlessItSays()
     {
         var places = world.Places(Menu(
-            ("p", new(Style: Style, Padding: new MenuSides(1, 2, 3, 4))), ("a", Block(50, 20, "p") with { Margin = new MenuSides(5, 6, 7, 8) }), ("b", Block(10, 60, "p"))));
+            ("p", new(Look: Look, Padding: new MenuSides(1, 2, 3, 4))), ("a", Block(50, 20, "p") with { Margin = new MenuSides(5, 6, 7, 8) }), ("b", Block(10, 60, "p"))));
         // The largest of them each way, with its margins, in the padding.
         Assert.Equal((0, 0, 1 + 5 + 50 + 7 + 3, 2 + 60 + 4), places["p"]);
         Assert.Equal((1 + 5, 2 + 6, 50, 20), places["a"]);
@@ -78,8 +78,8 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
     public void ASizeIsAShareOfItsParentWithinItsPaddingOrAllOfItButItsMargin()
     {
         var places = world.Places(Menu(("p", Block(110, 50) with { Padding = new MenuSides(5, 5, 5, 5) }),
-            ("half", new("p", Width: MenuSize.Percent(50), Height: MenuSize.Percent(25), Style: Style)),
-            ("all", new("p", Width: MenuSize.Fill, Height: MenuSize.Fill, Margin: new MenuSides(1, 2, 3, 4), Style: Style))));
+            ("half", new("p", Width: MenuSize.Percent(50), Height: MenuSize.Percent(25), Look: Look)),
+            ("all", new("p", Width: MenuSize.Fill, Height: MenuSize.Fill, Margin: new MenuSides(1, 2, 3, 4), Look: Look))));
         Assert.Equal((5, 5, 50, 10), places["half"]);
         Assert.Equal((6, 7, 96, 34), places["all"]);
     }
@@ -88,7 +88,7 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
     public void LeastAndMostBoundASizeAndTheLeastWins()
     {
         var places = world.Places(Menu(("a", Block(50, 20) with { MinWidth = 60, MaxHeight = 10 }), ("b", Block(50, 20) with { MinWidth = 60, MaxWidth = 40 }),
-            ("c", new(MinWidth: 5, MinHeight: 6, Style: Style)), ("d", new(Width: MenuSize.Fill, Height: Px(1), MaxWidth: 100, Style: Style))));
+            ("c", new(MinWidth: 5, MinHeight: 6, Look: Look)), ("d", new(Width: MenuSize.Fill, Height: Px(1), MaxWidth: 100, Look: Look))));
         Assert.Equal((60, 10), (places["a"].W, places["a"].H));
         Assert.Equal(60, places["b"].W);
         Assert.Equal((5, 6), (places["c"].W, places["c"].H));
@@ -98,7 +98,7 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
     [Fact]
     public void AMarginBelowNothingHangsOver()
     {
-        var places = world.Places(Menu(("p", new(Style: Style)), ("a", Block(50, 20, "p") with { Margin = new MenuSides(Left: -3, Bottom: -4) })));
+        var places = world.Places(Menu(("p", new(Look: Look)), ("a", Block(50, 20, "p") with { Margin = new MenuSides(Left: -3, Bottom: -4) })));
         Assert.Equal((0, 0, 47, 16), places["p"]);
         Assert.Equal((-3, 0, 50, 20), places["a"]);
     }
@@ -117,7 +117,7 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
     [Fact]
     public void AColumnPutsOneUnderAnotherInOrderAGapApart()
     {
-        var places = world.Places(Menu(("p", new(Stack: MenuStack.Column, Gap: 4, Style: Style)),
+        var places = world.Places(Menu(("p", new(Stack: MenuStack.Column, Gap: 4, Look: Look)),
             ("z", Block(50, 20, "p", 0)), ("a", Block(30, 10, "p", 1) with { Margin = new MenuSides(Top: 3) })));
         Assert.Equal((0, 0, 50, 20 + 4 + 3 + 10), places["p"]);
         Assert.Equal((0, 0, 50, 20), places["z"]);
@@ -127,7 +127,7 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
     [Fact]
     public void WhatsOfOneOrderGoesByName()
     {
-        var places = world.Places(Menu(("p", new(Stack: MenuStack.Row, Style: Style)), ("b", Block(1, 1, "p")), ("a", Block(2, 1, "p"))));
+        var places = world.Places(Menu(("p", new(Stack: MenuStack.Row, Look: Look)), ("b", Block(1, 1, "p")), ("a", Block(2, 1, "p"))));
         Assert.Equal((0, 2), (places["a"].X, places["b"].X));
     }
 
@@ -144,7 +144,7 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
     [Fact]
     public void WhatFillsAStackSharesWhatsLeft()
     {
-        MenuElement Fill(int order) => new("p", order, Width: MenuSize.Fill, Height: MenuSize.Fill, Style: Style);
+        MenuElement Fill(int order) => new("p", order, Width: MenuSize.Fill, Height: MenuSize.Fill, Look: Look);
         var places = world.Places(Menu(("p", Block(101, 40) with { Stack = MenuStack.Row, Gap = 2 }), ("a", Fill(0)), ("b", Block(20, 10, "p", 1)), ("c", Fill(2))));
         // 101 less 20 and two gaps is 77: the odd pixel is the first's.
         Assert.Equal((0, 0, 39, 40), places["a"]);
@@ -155,7 +155,7 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
     [Fact]
     public void WhatFillsAStackThatsAsTallAsItsContentIsItsOwnUntilTheLeastLeavesMore()
     {
-        MenuRecord Stack(int least) => Menu(("p", new(Stack: MenuStack.Column, MinHeight: least, Style: Style)), ("a", Words("a", "p") with { Height = MenuSize.Fill }), ("b", Block(5, 10, "p", 1)));
+        MenuRecord Stack(int least) => Menu(("p", new(Stack: MenuStack.Column, MinHeight: least, Look: Look)), ("a", Words("a", "p") with { Height = MenuSize.Fill }), ("b", Block(5, 10, "p", 1)));
         Assert.Equal((11, 11, 21), (world.Places(Stack(0))["a"].H, world.Places(Stack(0))["b"].Y, world.Places(Stack(0))["p"].H));
         Assert.Equal((38, 38, 48), (world.Places(Stack(48))["a"].H, world.Places(Stack(48))["b"].Y, world.Places(Stack(48))["p"].H));
     }
@@ -171,7 +171,7 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
     [Fact]
     public void WhatsHiddenLeavesItsPlaceAndItsGapAndWhatsClearDoesnt()
     {
-        MenuRecord Stack(MenuElement middle) => Menu(("p", new(Stack: MenuStack.Column, Gap: 4, Style: Style)), ("a", Block(5, 10, "p")), ("b", middle), ("c", Block(5, 10, "p", 2)));
+        MenuRecord Stack(MenuElement middle) => Menu(("p", new(Stack: MenuStack.Column, Gap: 4, Look: Look)), ("a", Block(5, 10, "p")), ("b", middle), ("c", Block(5, 10, "p", 2)));
         var gated = Block(5, 10, "p", 1) with { Visible = new MenuGate(MenuModels.Speaking) };
         Assert.Equal(14, world.Places(Stack(gated))["c"].Y);
         Assert.Equal(28, world.Places(Stack(gated), new TestModel { Speaking = true })["c"].Y);
@@ -321,7 +321,7 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
 
     [Fact]
     public void AShareOfWhatGoesByItsContentIsNothing() =>
-        Assert.Equal((0, 0, 0, 7), world.Places(Menu(("p", new(Style: Style)), ("a", new("p", Width: MenuSize.Percent(50), Height: Px(7), Style: Style))))["p"]);
+        Assert.Equal((0, 0, 0, 7), world.Places(Menu(("p", new(Look: Look)), ("a", new("p", Width: MenuSize.Percent(50), Height: Px(7), Look: Look))))["p"]);
 
     [Fact]
     public void RandomMenusAndTextsAreAlwaysLaidOutAndSoon()
@@ -365,10 +365,10 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
         // As deep as goes, twice over at each step, each as large as what's in it and wrapping: what would double with every step if a size were worked out afresh for each asker.
         var elements = new List<(string, MenuElement)>();
         for (var i = 0; i < MenuRecord.MostElements; i++)
-            elements.Add(($"e{i}", new(i == 0 ? null : $"e{(i - 1) / (i < 200 ? 2 : 200) + (i < 200 ? 0 : i % 100 + 90)}", i, Stack: (MenuStack)(i % 2), Text: "aa bb cc dd", Wrap: true, Style: Style,
+            elements.Add(($"e{i}", new(i == 0 ? null : $"e{(i - 1) / (i < 200 ? 2 : 200) + (i < 200 ? 0 : i % 100 + 90)}", i, Stack: (MenuStack)(i % 2), Text: "aa bb cc dd", Wrap: true, Look: Look,
                 Width: i % 3 == 0 ? MenuSize.Fill : null, Rows: i == 3 ? new MenuRows(MenuModels.Choices, "c") : null)));
         for (var i = 0; i < MenuRecord.MostDeep * 2; i++)
-            elements[^(i + 1)] = ($"d{i}", new(i == 0 ? null : $"d{i - 1}", Stack: (MenuStack)(i % 2), Text: "aa bb cc dd", Wrap: true, Style: Style));
+            elements[^(i + 1)] = ($"d{i}", new(i == 0 ? null : $"d{i - 1}", Stack: (MenuStack)(i % 2), Text: "aa bb cc dd", Wrap: true, Look: Look));
         var watch = System.Diagnostics.Stopwatch.StartNew();
         world.Run(new TestModel { Choices = [.. Enumerable.Repeat("aaaa bbbb", 200)] }, Menu([.. elements]));
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"{watch.Elapsed}");
@@ -390,7 +390,7 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
             random.Next(3), Point(), Point(), Whole(), Whole(), Size(), Size(), Whole() / 2, random.Next(4) == 0 ? Whole() : null, Whole() / 2, random.Next(4) == 0 ? Whole() : null,
             random.Next(3) switch { 0 => MenuStack.Row, 1 => MenuStack.Column, _ => null }, Whole(), Point(), Sides(), Sides(),
             random.Next(4) == 0 ? new MenuRows(random.Next(4) == 0 ? Name() : "choices", "c") : null, random.Next(5) == 0 ? new MenuGate(Name(), random.Next(2) == 0) : null,
-            random.Next(5) == 0 ? Real(random) : null, random.Next(3) == 0 ? null : Style,
+            random.Next(5) == 0 ? Real(random) : null, random.Next(3) == 0 ? null : Look,
             random.Next(4) switch { 0 => new MenuValue<RecordId>(Name(), Big), 1 => Of(Small), _ => null },
             random.Next(2) == 0 ? null : random.Next(2) == 0 ? "{" + Name() + "}" : Text(random), random.Next(2) == 0, random.Next(4) == 0, (MenuTextAlign)random.Next(3), random.Next(5) == 0);
     }

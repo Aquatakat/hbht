@@ -5,7 +5,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Menus;
 
 /// <summary>
-/// A menu's record made ready to lay out: its elements in each other, in order, with their styles and fonts found. What <see cref="PluginSet.Validate"/> would refuse, which only the
+/// A menu's record made ready to lay out: its elements in each other, in order, with their looks and fonts found. What <see cref="PluginSet.Validate"/> would refuse, which only the
 /// editor lets this far, is left out or taken as nothing, so that what's sound of a broken menu still shows and laying it out always ends.
 /// </summary>
 internal sealed class MenuPlan
@@ -16,7 +16,7 @@ internal sealed class MenuPlan
         public string Name { get; } = name;
         public MenuElement Element { get; } = element;
         public List<Part> Parts { get; } = [];
-        public MenuStyleRecord? Style { get; init; }
+        public MenuLookRecord? Look { get; init; }
         public RecordId Font { get; init; }
 
         /// <summary>How its text is measured, or null for one without.</summary>
@@ -49,11 +49,11 @@ internal sealed class MenuPlan
             {
                 if (element.Rows is not null && inRow)
                     continue;
-                var style = element.Style is { Type: RecordTypes.MenuStyle } id ? plugins.TryGet<MenuStyleRecord>(id) : null;
-                var font = style?.Font is { Type: RecordTypes.Font } named ? named : main;
+                var look = element.Look is { Type: RecordTypes.MenuLook } id ? plugins.TryGet<MenuLookRecord>(id) : null;
+                var font = look?.Font is { Type: RecordTypes.Font } named ? named : main;
                 var part = new Part(name, element)
                 {
-                    Style = style, Font = font, Layout = element.Text is null || plugins.Faces(font).Count == 0 ? null : TextLayout.Of(plugins, font),
+                    Look = look, Font = font, Layout = element.Text is null || plugins.Faces(font).Count == 0 ? null : TextLayout.Of(plugins, font),
                     Text = element.Text is null ? [] : MenuTemplate.Parts(element.Text, out _),
                 };
                 part.Parts.AddRange(In(name, deep + 1, inRow || element.Rows is not null));

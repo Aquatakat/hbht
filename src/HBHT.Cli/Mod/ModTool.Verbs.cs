@@ -235,7 +235,7 @@ internal sealed partial class ModTool
               mod picture my_mod:script/coronation stage.png --line vows --outside
             With --holding, a picture of an actor is of their hand with an item in it, or the first there is that's held some way: hbht:grip/hilt, haft, dagger, bow, shield, handle or closed, or a mod's own. It's how to see a model's fingers.
               mod picture my_mod:actor/brenna hand.png --holding hbht:grip/bow
-            A picture of a menu, or of a menu style on a menu that uses it, is of the menu alone, in the shape of --size, with something made up in it. --situation says what: choices, short-line, long-line, choices-alone, most-choices,
+            A picture of a menu, or of a menu look on a menu that uses it, is of the menu alone, in the shape of --size, with something made up in it. --situation says what: choices, short-line, long-line, choices-alone, most-choices,
             no-portrait, long-name or sign for a conversation's. --field elements.line has that element outlined.
               mod picture my_mod:menu/talk talk.png --situation most-choices
             """, (t, a) => t.Picture(a)),

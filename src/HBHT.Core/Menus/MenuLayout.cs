@@ -6,7 +6,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Menus;
 
-/// <summary>Something a menu draws: an element as it is now, or as it is in one of a list's rows. It's drawn as its style's box, then its image, then its text.</summary>
+/// <summary>Something a menu draws: an element as it is now, or as it is in one of a list's rows. It's drawn as its look's box, then its image, then its text.</summary>
 /// <param name="Element">The element's name.</param>
 /// <param name="Row">Which row of a list it's in, or −1.</param>
 /// <param name="Box">Where it is, in the screen's pixels.</param>
@@ -17,7 +17,7 @@ namespace HBHT.Core.Menus;
 /// <param name="IsChosen">Whether it's in the row the cursor is on.</param>
 /// <param name="Clip">What it's cut to by what it's in, or null.</param>
 /// <param name="ClipInside">What its image and text are cut to, which are in it themselves.</param>
-public sealed record MenuPiece(string Element, int Row, ScreenRect Box, ScreenRect Inside, float Opacity, MenuStyleRecord? Style, RecordId? Image, TextRun? Text, RecordId Font,
+public sealed record MenuPiece(string Element, int Row, ScreenRect Box, ScreenRect Inside, float Opacity, MenuLookRecord? Look, RecordId? Image, TextRun? Text, RecordId Font,
     bool IsChosen, ScreenRect? Clip, ScreenRect? ClipInside);
 
 /// <summary>Where a row of a list is pointed at: from its start to the next one's, across the whole of the list.</summary>
@@ -426,8 +426,8 @@ internal static class MenuLayout
         var inside = new ScreenRect(box.Left + Off(node.Padding.Left), box.Top + Off(node.Padding.Top), box.Right - Off(node.Padding.Right), box.Bottom - Off(node.Padding.Bottom));
         var within = !e.Clip ? clip : clip is not { } outer ? box
             : new ScreenRect(Math.Max(outer.Left, box.Left), Math.Max(outer.Top, box.Top), Math.Min(outer.Right, box.Right), Math.Min(outer.Bottom, box.Bottom));
-        if (node.Part is { } part && (part.Style is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 }))
-            pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, part.Style, node.Image, node.Run, part.Font, node.IsChosen, clip, within));
+        if (node.Part is { } part && (part.Look is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 }))
+            pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, part.Look, node.Image, node.Run, part.Font, node.IsChosen, clip, within));
         if (e.Rows is not null)
             Rows(node, inside, within, rows);
         foreach (var child in node.In)

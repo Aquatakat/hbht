@@ -121,7 +121,7 @@ public sealed record MenuRecord([property: JsonPropertyOrder(-1)] RecordId Id, [
 }
 
 /// <summary>
-/// A part of a menu. It draws whichever it has of these, in this order: its style's box, its image, its text, and what's in it. Places and sizes are in the menus' pixels.
+/// A part of a menu. It draws whichever it has of these, in this order: its look's box, its image, its text, and what's in it. Places and sizes are in the menus' pixels.
 /// </summary>
 /// <param name="Parent">The element it's in, or none for the screen.</param>
 /// <param name="Order">Where it comes among those in the same parent, the lowest first: which is drawn first, and in a stack, which stands first. Those of one order go by their names.</param>
@@ -143,7 +143,7 @@ public sealed record MenuRecord([property: JsonPropertyOrder(-1)] RecordId Id, [
 /// <param name="Rows">Has what's in it drawn once for each row of a list.</param>
 /// <param name="Visible">When it's there. While it isn't, it takes no room, and nothing in it is there either. None is always.</param>
 /// <param name="Opacity">How solid it and what's in it are, from 0 to 1. It has its room whatever it is. None is wholly.</param>
-/// <param name="Style">How its box, its picture and its text look.</param>
+/// <param name="Look">How its box, its picture and its text look.</param>
 /// <param name="Image">A picture, or where it comes from.</param>
 /// <param name="Text">Its text. A name in braces is what it stands for: "{line}".</param>
 /// <param name="Wrap">Whether text too long for its width goes on under itself.</param>
@@ -171,7 +171,7 @@ public sealed record MenuElement(
     MenuRows? Rows = null,
     MenuGate? Visible = null,
     float? Opacity = null,
-    [property: RefersTo(RecordTypes.MenuStyle)] RecordId? Style = null,
+    [property: RefersTo(RecordTypes.MenuLook)] RecordId? Look = null,
     [property: RefersTo(RecordTypes.Image)] MenuValue<RecordId>? Image = null,
     string? Text = null,
     bool Wrap = false,
@@ -197,20 +197,20 @@ public sealed record MenuRows([property: OneOf("menuList")] string Bind, string 
 public sealed record MenuGate(string Bind, bool Inverted = false);
 
 /// <summary>
-/// How an element's box, picture and text look (docs/systems/menus.md#styles). What's in an element doesn't take its style.
+/// How an element's box, picture and text look (docs/systems/menus.md#looks). What's in an element doesn't take its look.
 /// </summary>
 /// <param name="Label">What it is, for whoever makes mods. The game never shows it.</param>
 /// <param name="Font">The text's font, or none for the game's main one.</param>
-/// <param name="Color">The text's colour, which a style for text needs.</param>
+/// <param name="Color">The text's colour, which a look for text needs.</param>
 /// <param name="Chosen">What's different in the row the cursor is on.</param>
 /// <param name="Box">A box drawn without a picture: filled, bordered, feathered.</param>
 /// <param name="Slices">A box drawn from a picture cut in nine, in place of <c>box</c>.</param>
 /// <param name="Picture">The corners and edges of the element's own image, with either kind of box or none.</param>
-public sealed record MenuStyleRecord(RecordId Id, string? Label = null, [property: RefersTo(RecordTypes.Font)] RecordId? Font = null, Rgba? Color = null,
+public sealed record MenuLookRecord(RecordId Id, string? Label = null, [property: RefersTo(RecordTypes.Font)] RecordId? Font = null, Rgba? Color = null,
     MenuChosen? Chosen = null, BoxStyle? Box = null, NineSlice? Slices = null, PictureStyle? Picture = null);
 
 /// <summary>What's different about text in the row the cursor is on.</summary>
-/// <param name="Color">Its colour there, or none for the style's own.</param>
+/// <param name="Color">Its colour there, or none for the look's own.</param>
 /// <param name="Pulse">Has it go toward another colour and back, over and over.</param>
 public sealed record MenuChosen(Rgba? Color = null, ColorPulse? Pulse = null);
 

@@ -124,14 +124,14 @@ public partial class MenuView : Control
         {
             var piece = Menu.Pieces[i];
             _on.Opacity = Menu.Opacity * piece.Opacity;
-            if (piece.Style?.Box is { } box)
+            if (piece.Look?.Box is { } box)
                 _ui.Box(_on, box, Rect(piece.Box), clip: Cut(piece.Clip));
-            else if (piece.Style?.Slices is { } slices)
+            else if (piece.Look?.Slices is { } slices)
                 _ui.Slices(_on, slices, Rect(piece.Box), clip: Cut(piece.Clip));
             var (inside, clip) = (piece.Inside, Cut(piece.ClipInside));
             if (piece.Image is { } image && inside.Right > inside.Left && inside.Bottom > inside.Top)
             {
-                if (piece.Style?.Picture is { } picture)
+                if (piece.Look?.Picture is { } picture)
                     _ui.Picture(_on, picture, image, Rect(inside), clip);
                 else
                     _ui.Image(_on, image, inside.Left, inside.Top, new Vector2I(inside.Right - inside.Left, inside.Bottom - inside.Top), clip: clip);
