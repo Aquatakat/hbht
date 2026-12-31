@@ -7,7 +7,7 @@ using Godot;
 namespace HBHT.Views;
 
 /// <summary>
-/// The popups over what they come up in, on a screen that takes the mouse: the pause menu, the title, the short pause and the editor's windows (docs/systems/menus.md#over-the-views-that-arent-records).
+/// The popups over what they come up in, on a screen that takes the mouse: the pause menu, the title, the short pause and the editor's windows (docs/systems/menus.md#popups-over-a-menu-with-the-mouse).
 /// It has the mouse before what's under it while one is up, and says what comes of it through <see cref="UiPointer"/>.
 /// </summary>
 /// <remarks>It draws nothing, and stays on the screen it's given whatever screens the popups are on, as only that one takes the mouse.</remarks>

@@ -106,15 +106,15 @@ An element's **`scene`** is a 3D scene drawn in its box, over its picture and un
 
 An element's **`screen`** is one of the game's own screens, in its middle: `system`, `party`, `world` or `journal`, by `show`. The pause menu and a part in it have these. The short pause and the title have `system` too, and the title `cards`, which are what comes before it. No other kind has any. `veil` is how far what's on it is faded into its paper. The view is handed the node (`MenuView.Host`) and says where it is, how large and how far it's veiled. One that it isn't handed, as in the editor, is only its paper.
 
-What it's handed can be menus that are records: a `MenuTab`, with a menu or several, one over another, and under them a view that isn't one yet. **That's how a tab becomes a menu:** a kind and a record of its own, shown where the pause menu has that `screen`, whatever a mod makes of either. All of the System tab is that: its list, and over that the options, the saves, the name entry and the Theatre's page. It's cut off by the scroll, faded and moved with what it's in, and the mouse is only on it where it's seen. It has the player's style as any menu has, and is as large as it would be by itself, but it's drawn on the pause menu's screen: one that's native has all of that drawn at the window's own pixels.
+What it's handed is a `MenuTab`, with a menu or several, one over another, each a kind and a record of its own, shown where the pause menu has that `screen`, whatever a mod makes of either. All of the System tab is that: its list, and over that the options, the saves, the name entry and the Theatre's page. It's cut off by the scroll, faded and moved with what it's in, and the mouse is only on it where it's seen. It has the player's style as any menu has, and is as large as it would be by itself, but it's drawn on the pause menu's screen: one that's native has all of that drawn at the window's own pixels.
 
 ### The order they're drawn in
 
 What trek draws over the world has one order: the HUD, the battle screen, the popup that's leaving, the one that's up, the conversation box, and then the scene's fade. `UiLayers` keeps it. They share one screen, at the menus' lines, while they can. A menu that's native, or whose height isn't that many lines, is on a screen of its own, and what comes after it and shares is on another, over that. A screen that isn't the shared one isn't drawn while nothing of it shows (`UiScreen.IsResting`). So with the game's own menus there's one screen, and a mod's native popup is over the HUD and under the box whatever those are.
 
-#### Over the views that aren't records
+#### Popups over a menu with the mouse
 
-The pause menu, the title, the short pause and the editor's windows have the mouse on a screen of theirs, and `MenusOver` (Views) puts the popups over it. What's under them is the first layer: the pause menu's own menu, or all of an older view in one holder. `MenusOver` lies over them all on that screen, draws nothing, and has the mouse first while a popup is up, whichever screen that is on. It says what comes of that through `UiPointer`: `Point` for a row, `Accept` for A, and `Ask` for [a command](#what-a-menu-asks-for), as a `MenuTab` does. The wheel over a question steps its cursor, as its answers don't scroll. The pause menu's screen is as tall and as fine as its record says, and a popup that isn't is on one of its own.
+The pause menu, the title, the short pause and the editor's windows have the mouse on a screen of theirs, and `MenusOver` (Views) puts the popups over it. What's under them is the first layer. `MenusOver` lies over them all on that screen, draws nothing, and has the mouse first while a popup is up, whichever screen that is on. It says what comes of that through `UiPointer`: `Point` for a row, `Accept` for A, and `Ask` for [a command](#what-a-menu-asks-for), as a `MenuTab` does. The wheel over a question steps its cursor, as its answers don't scroll. The pause menu's screen is as tall and as fine as its record says, and a popup that isn't is on one of its own.
 
 ### Styles
 
@@ -123,7 +123,7 @@ A **`menustyle`** is what the player picks in the options' [Menu Style](pause-me
 | Fields | |
 | --- | --- |
 | `name`, `order` | What the player reads, and its place in the list. Those with no `order` come last, by ID |
-| `lines` | How large it is, as the lines of a screen at that size: 240, 360, 480. The views that aren't records yet are drawn at it, and so are the credits, and it's what styles are matched by |
+| `lines` | How large it is, as the lines of a screen at that size: 240, 360, 480. The credits are drawn at it, and it's what styles are matched by |
 | `looks` | Looks that take the place of others, by ID, in every menu while it's picked. One can give way to another in its turn |
 
 A menu's **`styles`** has an entry by style, at least one: its `height`, how many units tall its screen is, which for a `Lines` menu is its lines, and its `root`, the element on the screen itself that's shown with all that's in it. So each style can have a layout of its own, or several can share one, as the conversation box's three do.
