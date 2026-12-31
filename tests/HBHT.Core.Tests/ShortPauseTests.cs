@@ -35,16 +35,14 @@ public class ShortPauseTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     [InlineData(ShortPauseOver.Battle)]
     [InlineData(ShortPauseOver.CutScene)]
     [InlineData(ShortPauseOver.Cinematic)]
-    public void ItsRowsAreWhatCanBeDoneThereDrawnAsTheTitlesWithNoRenderer(ShortPauseOver over)
+    public void ItsRowsAreWhatCanBeDoneThereWithNoRenderer(ShortPauseOver over)
     {
         var (pause, _) = Make(over);
         var menu = pause.Menu;
         Assert.Equal(over == ShortPauseOver.Cinematic ? [SystemItem.Skip, SystemItem.Options, SystemItem.Quit] : [SystemItem.Options, SystemItem.Quit],
             menu.Items.Rows);
         Assert.Equal(0, menu.Items.Cursor);
-        Assert.True(menu.Boxed);
-        Assert.False(menu.Title);
-        Assert.Same(SystemStyle.Title, menu.Style);
+        Assert.Equal((SystemPlace.ShortPause, false), (menu.Where, menu.Title));
         Assert.Equal("Skip", menu.Label(SystemItem.Skip));
         // Its options are the game's, with Rename Character, but no Renderer: a restart needs a save.
         menu.Items.Point(menu.Items.Rows.ToList().IndexOf(SystemItem.Options));

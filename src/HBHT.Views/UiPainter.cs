@@ -40,9 +40,6 @@ public sealed class UiFont
 /// </remarks>
 public sealed class UiPainter
 {
-    /// <summary>The colour of the arrows beside a list's title (<c>COLOR_OFFWHITE</c>).</summary>
-    public static readonly Rgba ArrowColor = new(225, 225, 225, 255);
-
     private static readonly ConditionalWeakTable<PluginSet, UiPainter> Made = [];
 
     private readonly PluginSet _plugins;
@@ -330,73 +327,6 @@ public sealed class UiPainter
         var drawn = size ?? source.Size;
         texture.DrawRectRegion(canvas.Item, new Rect2(x, y, mirror ? -drawn.X : drawn.X, drawn.Y), Sampled(source, drawn),
             color is { } c ? canvas.Tint(c) : White(canvas));
-    }
-
-    /// <summary>
-    /// Draws an image cut off at a right edge, as a widget's bounds cut it: the hit points bar is
-    /// drawn to the share of hit points left.
-    /// </summary>
-    public void ImageTo(UiCanvas canvas, RecordId image, int x, int y, Vector2I size, int right, Rgba? color = null)
-    {
-        if (Images.Get(image) is not { } texture || right <= x)
-            return;
-        var shown = Math.Min(right - x, size.X);
-        var source = texture.GetSize();
-        texture.DrawRectRegion(canvas.Item, new Rect2(x, y, shown, size.Y), new Rect2(0, 0, source.X * shown / size.X, source.Y),
-            color is { } c ? canvas.Tint(c) : White(canvas));
-    }
-
-    /// <summary>
-    /// The parchment popup at (x, y), with its shadow 5 to the right and 2 down (<c>WidgetMenuPopup</c>). What falls in the
-    /// frame's first columns, which the TV's overscan hid on the console, fades in across them, the user's choice: the details'
-    /// parchment starts at the frame's edge, where a wider screen shows the System tab beside it.
-    /// </summary>
-    public void Parchment(UiCanvas canvas, int x, int y)
-    {
-        FadedIn(canvas, MenuImages.ParchmentShadow, x + 5, y + 2);
-        FadedIn(canvas, MenuImages.Parchment, x, y);
-    }
-
-    /// <summary>The columns of the frame a parchment fades in across: the overscan, and the column more the original's clip stops short of.</summary>
-    private const int FadeColumns = UiFrame.OverscanSide + 1;
-
-    /// <summary>An image at its own size at (x, y), each of its columns in the frame's first <see cref="FadeColumns"/> drawn fainter toward the edge.</summary>
-    private void FadedIn(UiCanvas canvas, RecordId image, int x, int y)
-    {
-        if (Images.Get(image) is not { } texture)
-            return;
-        var size = (Vector2I)texture.GetSize();
-        var faded = Math.Clamp(FadeColumns - x, 0, size.X);
-        for (var c = 0; c < faded; c++)
-            texture.DrawRectRegion(canvas.Item, new Rect2(x + c, y, 1, size.Y), new Rect2(c, 0, 1, size.Y),
-                new Color(1, 1, 1, canvas.Opacity * (x + c + 0.5f) / FadeColumns));
-        if (faded < size.X)
-            texture.DrawRectRegion(canvas.Item, new Rect2(x + faded, y, size.X - faded, size.Y), new Rect2(faded, 0, size.X - faded, size.Y), White(canvas));
-    }
-
-    /// <summary>
-    /// Draws a list's rows in view, from (x, y), a row every <paramref name="rowHeight"/>, with the
-    /// cursor's row in <paramref name="cursor"/> and the rest in <paramref name="color"/>
-    /// (<c>WidgetFastScrollMenu::Update</c>).
-    /// </summary>
-    /// <param name="draw">Draws a row at its top, in its colour.</param>
-    public void List<TRow>(MenuList<TRow> list, ListLayout layout, Rgba color, Rgba cursor, Action<TRow, int, Rgba> draw)
-    {
-        var last = Math.Min(list.Rows.Count, list.First + list.Visible);
-        for (var i = list.First; i < last; i++)
-            draw(list.Rows[i], layout.Bounds.Top + (i - list.First) * layout.RowHeight, i == list.Cursor ? cursor : color);
-    }
-
-    /// <summary>
-    /// The arrows that show a list has rows above or below: up at <paramref name="up"/> and down at
-    /// <paramref name="down"/>, each drawn while rows are hidden its way (<c>WidgetScrollArrows</c>).
-    /// </summary>
-    public void Arrows<TRow>(UiCanvas canvas, MenuList<TRow> list, ListLayout layout)
-    {
-        if (list.MoreAbove)
-            Image(canvas, MenuImages.ScrollUp, layout.UpArrow.X, layout.UpArrow.Y, color: ArrowColor);
-        if (list.MoreBelow)
-            Image(canvas, MenuImages.ScrollDown, layout.DownArrow.X, layout.DownArrow.Y, color: ArrowColor);
     }
 
     public static Color Color8(Rgba c) => Color.Color8(c.R, c.G, c.B, c.A);

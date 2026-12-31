@@ -6,6 +6,7 @@ using HBHT.Core.Items;
 using HBHT.Core.Magic;
 using HBHT.Core.Rng;
 using HBHT.Core.Scripts;
+using HBHT.Core.Menus;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -89,9 +90,22 @@ public sealed class ModStatsAndSkillsTests(Na10Import fixture)
         // The Party tab shows six at once over the experience lines, so the seventh is a press past them.
         var menu = PartyMenu.From(set, game.Party);
         menu.ShowList(PartyList.Stats);
-        Assert.True(menu.Stats.MoreBelow);
+        var shown = new MenuRun(set, new PartyModel(menu, new PartySurround()));
+        shown.Resize(320, 240);
+        int[] Seen()
+        {
+            for (var i = 0; i < 30; i++)
+            {
+                menu.Step();
+                shown.Update();
+            }
+            return [.. Enumerable.Range(0, 11).Select(i => shown.RowAt(200, 104 + 11 * i)).Where(r => r?.List == MenuModels.Stats).Select(r => r!.Value.Row)];
+        }
+
+        Assert.Equal([0, 1, 2, 3, 4, 5], Seen());
         menu.MoveCursor(-1);
-        Assert.Equal((Charisma, 1, false), (menu.Stats.Current!.Stat, menu.Stats.First, menu.Stats.MoreBelow));
+        Assert.Equal(Charisma, menu.Stats.Current!.Stat);
+        Assert.Equal([1, 2, 3, 4, 5, 6], Seen());
 
         // Trained after a battle: Charisma at its record's cost, (10 + 1)² × 12.
         alaron.SpendableExp = 10_000_000;

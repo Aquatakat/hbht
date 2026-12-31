@@ -64,7 +64,7 @@ public partial class MenuPreview : Control
     public event Action? Moved;
 
     /// <summary>Where every element is that's there.</summary>
-    public IReadOnlyList<MenuPlace> Places => _view?.Places ?? [];
+    public IReadOnlyList<MenuPlace> Places => _view is null ? [] : _screens.Count == 0 ? _view.Places : [.. _view.Places, .. PlacesOnScreens()];
 
     /// <summary>Shows a menu, or with null, only the screen. One that's shown already goes on as it was.</summary>
     public void Show(PluginSet plugins, MenuRecord? menu, MenuSample? sample, MenuStyleRecord? style)
@@ -84,6 +84,7 @@ public partial class MenuPreview : Control
             if (scrolled is not null)
                 _view.Menu.ScrollTo(scrolled);
             _view.PutAloneOn(Screen);
+            PutScreens(plugins, menu, sample);
         }
         else if (was.Style != style)
         {
@@ -97,6 +98,7 @@ public partial class MenuPreview : Control
     {
         if (_view is null)
             return;
+        _screens.Clear();
         Screen.Canvas.RemoveChild(_view);
         _view.QueueFree();
         _view = null;
@@ -106,7 +108,10 @@ public partial class MenuPreview : Control
     public override void _PhysicsProcess(double delta)
     {
         if (_view is not null && !IsStopped)
+        {
             _shown!.Value.Sample.Step(_view.Menu.IsFading);
+            StepScreens();
+        }
     }
 
     /// <summary>Has what comes up by itself have done so, as the minimap's pieces do in a second, for a picture.</summary>
@@ -125,6 +130,7 @@ public partial class MenuPreview : Control
         {
             sample.Step(_view.Menu.IsFading);
             _view.Menu.Update();
+            StepScreens();
         }
         IsStopped = isStill;
         // The view draws what it finds has moved, and that's done.

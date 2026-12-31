@@ -25,6 +25,7 @@ public partial class MenuView : Control
     private bool _isAlone;
     // What it's drawn on, in order, where that isn't all this one: those in use, and then any that were.
     private readonly List<MenuSheet> _sheets = [];
+    private readonly MenuPictures _pictures = new();
 
     /// <param name="model">What the menu shows, whose kind says which menu it is.</param>
     /// <param name="menu">The menu, or null for the one the game uses for that kind.</param>
@@ -139,6 +140,8 @@ public partial class MenuView : Control
     {
         DrawWaiting();
         CatchUp();
+        if (_pictures.IsWaiting)
+            QueueRedraw();
     }
 
     /// <summary>Reads its 3D scenes now, where the first draw of each would halt the game for as long as that takes.</summary>
@@ -158,6 +161,13 @@ public partial class MenuView : Control
         return Menu.RowAt(at.X, at.Y);
     }
 
+    /// <summary>Whether a row of a list's is anywhere in it (<see cref="MenuRun.Has"/>).</summary>
+    public bool Has(string list, int row)
+    {
+        CatchUp();
+        return Menu.Has(list, row);
+    }
+
     /// <summary>What a press on a point of it asks for, or null.</summary>
     public MenuPress? PressAt(Vector2 at)
     {
@@ -170,14 +180,19 @@ public partial class MenuView : Control
     {
         CatchUp();
         isList = Menu.ScrollsAt(at.X, at.Y);
-        return Menu.Turn(at.X, at.Y, notches, out carried);
+        if (!Menu.Turn(at.X, at.Y, notches, out carried))
+            return false;
+        // It has been laid out again for that.
+        _scenes.LetGo(Menu.Pieces);
+        QueueRedraw();
+        return true;
     }
 
-    /// <summary>Turns a list by its name, with no pointer on it.</summary>
-    public bool Turn(string list, int notches, out MenuCarried? carried)
+    /// <summary>Turns the list that the cursor moves in, with no pointer on it (<see cref="MenuRun.TurnUsed"/>).</summary>
+    public bool TurnUsed(int notches, out MenuCarried? carried)
     {
         CatchUp();
-        return Menu.Turn(list, notches, out carried);
+        return Menu.TurnUsed(notches, out carried);
     }
 
     /// <summary>Where every element is now (<see cref="MenuRun.Places"/>).</summary>
@@ -202,8 +217,14 @@ public partial class MenuView : Control
     // The sheets are put up as it's drawn, since they can't be as it goes into the tree, which is when it's first told its size.
     public override void _Draw()
     {
+        // One in another's screen is given its size as that's drawn, after this was last laid out.
+        if (Menu.Update())
+            _scenes.LetGo(Menu.Pieces);
         if (_isAlone)
             Screen!.Beyond = Behind();
+        _pictures.Look(Menu);
+        foreach (var image in _pictures.Left)
+            _ui.Images.Forget(image);
         if (!Arrange())
             DrawPieces(_on, 0, Menu.Pieces.Count, Menu.Opacity);
     }
@@ -251,7 +272,13 @@ public partial class MenuView : Control
                 _ui.Slices(on, slices, Rect(now.Box), clip: Cut(now.Clip), scale: Menu.Scale);
             var clip = Cut(now.ClipInside);
             if (piece.Image is { } image)
-                _ui.Picture(on, piece.Look?.Picture, image, Rect(now.Image), now.Tint, clip, Menu.Scale, now.Turn);
+            {
+                var isRead = image.Namespace == RecordId.EngineNamespace;
+                if (isRead && _pictures.Has(image))
+                    _ui.Images.Know(image, Menu.Model.FileOf(image));
+                if (!isRead || _pictures.Has(image))
+                    _ui.Picture(on, piece.Look?.Picture, image, Rect(now.Image), now.Tint, clip, Menu.Scale, now.Turn);
+            }
             if (piece.Scene is { } scene && _scenes.Of(scene) is { } view)
                 on.Port(view.Port.GetTexture(), new Rect2(now.Inside.Left + view.Shift, now.Inside.Top, view.Size), clip is { } cut ? cut.Intersection(Rect(now.Inside)) : null);
             if (piece.Screen is { } screen)

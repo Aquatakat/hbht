@@ -26,6 +26,18 @@ public sealed record MenuPlace(string Element, int Row, ScreenRect Box, bool IsS
     /// <summary>Whether a point is on it where it can be seen, whatever it's cut off by.</summary>
     internal bool IsAt(float x, float y) => x >= Box.Left && x < Box.Right && y >= Box.Top && y < Box.Bottom && (Cut?.Now is not { } cut || x >= cut.Left && x < cut.Right && y >= cut.Top && y < cut.Bottom);
 
+    /// <summary>The same in a menu that has this one's on a screen (<see cref="MenuScreen"/>), of what's in sight there, or null for nothing.</summary>
+    /// <param name="holder">The element that the screen is in, whose name comes before this one's.</param>
+    /// <param name="scale">How many of that menu's units one of this one's is, from the corner at (<paramref name="left"/>, <paramref name="top"/>).</param>
+    /// <param name="cut">What the screen is cut off by.</param>
+    public MenuPlace? On(string holder, float left, float top, float scale, MenuRect cut)
+    {
+        if (InSight is not { } its)
+            return null;
+        var box = new MenuRect(left + its.Left * scale, top + its.Top * scale, left + its.Right * scale, top + its.Bottom * scale).Within(cut);
+        return box is { Width: >= 0, Height: >= 0 } ? new($"{holder}.{Element}", Row, new((int)MathF.Round(box.Left), (int)MathF.Round(box.Top), (int)MathF.Round(box.Right), (int)MathF.Round(box.Bottom)), IsSeen) : null;
+    }
+
     /// <summary>The room it's placed in, as it's laid out: what it's in, within its padding, or the row of a list.</summary>
     internal ScreenRect Room { get; init; }
 }

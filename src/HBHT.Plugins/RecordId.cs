@@ -79,6 +79,10 @@ public readonly record struct RecordId
         return IsName(name) ? new RecordId(BaseNamespace, type, name) : throw new ArgumentException($"\"{name}\" isn't a name: it's [a-z0-9_]+.", nameof(name));
     }
 
+    /// <summary>What the engine makes itself while the game runs, such as a save's picture, which no plugin can name or have.</summary>
+    public static RecordId OfEngine(string type, string name) =>
+        IsName(name) ? new RecordId(EngineNamespace, type, name) : throw new ArgumentException($"\"{name}\" isn't a name: it's [a-z0-9_]+.", nameof(name));
+
     private static string Spelling(KeyKind kind) => kind switch
     {
         KeyKind.Db => "its u16 ItemID, 0xHHHH",

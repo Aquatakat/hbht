@@ -44,7 +44,7 @@ public sealed class MenuRun
     {
         Prompts = prompts ?? new ButtonPrompts();
         _keepsPlaces = keepsPlaces;
-        _imageSize = plugins.ImageSize;
+        _imageSize = image => image.Namespace == RecordId.EngineNamespace ? IMenuModel.PictureSize : plugins.ImageSize(image);
         (_plugins, Model, _ticks) = (plugins, model, model.Ticks);
         Picked = style ?? MenuStyles.For(plugins).Offered[0];
         if ((menu ?? MenuPlan.Used(plugins, model.Kind)) is { } used)
@@ -147,6 +147,16 @@ public sealed class MenuRun
     /// <summary>Where one of <see cref="Pieces"/> is drawn now, and how.</summary>
     public ref readonly MenuDrawn DrawnOf(int piece) => ref _drawn[piece];
 
+    /// <summary>Whether any of a piece's picture is to be seen: it isn't clear, nor cut off by what it's in, nor off the screen.</summary>
+    public bool IsInSight(int piece)
+    {
+        ref readonly var now = ref _drawn[piece];
+        var seen = now.Image.Within(new(0, 0, _laidFor.Width, _laidFor.Height));
+        if (now.ClipInside is { } clip)
+            seen = seen.Within(clip);
+        return Opacity * now.Opacity > 0 && seen is { Width: > 0, Height: > 0 };
+    }
+
     /// <summary>The pieces of the minimap that one of <see cref="Pieces"/> draws, in order, cut to where that is. Empty for one that doesn't show it.</summary>
     public static IReadOnlyList<MenuMapPiece> MapOf(MenuPiece piece) => piece.Map?.Drawn ?? [];
 
@@ -170,6 +180,22 @@ public sealed class MenuRun
 
     /// <summary>Where each row of its lists can be pointed at, as they're laid out.</summary>
     public IReadOnlyList<MenuRowPlace> Rows => _laid.Rows;
+
+    /// <summary>Whether a row of a list's is anywhere in what it draws, in sight or only scrolled out of it.</summary>
+    public bool Has(string list, int row)
+    {
+        for (var i = 0; i < _laid.Rows.Count; i++)
+        {
+            if (_laid.Rows[i] is var its && its.Row == row && its.List == list && !its.HasNone)
+                return true;
+        }
+        for (var i = 0; i < _laid.Windows.Count; i++)
+        {
+            if (_laid.Windows[i].Scroller is var scroller && scroller.List == list && row < scroller.Count && scroller.HeightOf(row) > 0)
+                return true;
+        }
+        return false;
+    }
 
     /// <summary>Has it laid out for a screen of a size, in its units. Until it's told, that's a 4:3 one of its height.</summary>
     public void Resize(int width, int height) => _screen = (width, height);
@@ -388,6 +414,8 @@ public sealed class MenuRun
     }
 
     /// <summary>A colour so many ticks into its pulse: evenly to the pulse's and back.</summary>
+    public static Rgba Pulsed(Rgba from, ColorPulse pulse, int ticks) => Pulsed(from, pulse.Color ?? from, pulse.Ticks, ticks);
+
     private static Rgba Pulsed(Rgba from, Rgba to, int length, int ticks)
     {
         var whole = Math.Max(length, 1);
@@ -430,33 +458,68 @@ public sealed class MenuRun
     public bool ScrollsAt(float x, float y) => WindowAt(x, y) is not null;
 
     /// <summary>Whether the list that scrolls under a point has rows out of sight, one way or the other, so that there's anywhere to turn it.</summary>
-    public bool HasMoreAt(float x, float y) => WindowAt(x, y) is { IsAbove: true } or { IsBelow: true };
+    public bool HasMoreAt(float x, float y) => WindowAt(x, y)?.Scroller is { IsAbove: true } or { IsBelow: true };
 
-    /// <summary>Turns the wheel over a point, so many notches down, or up for less than 0. Whether there was a list there that had anywhere to go. The cursor stays on its row, unless the list
-    /// carries it (<see cref="MenuScroll.CarriesCursor"/>).</summary>
-    /// <param name="carried">Where the cursor is to be put then, as a pointer's row is, or null for where it is.</param>
-    public bool Turn(float x, float y, int notches, out MenuCarried? carried) => Turn(WindowAt(x, y), notches, out carried);
-
-    /// <summary>Turns a list by its name, for where there's no pointer on it, as in a menu that's held up while the mouse turns the camera.</summary>
-    public bool Turn(string list, int notches, out MenuCarried? carried) => Turn(_laid.Windows.Select(w => w.Scroller).FirstOrDefault(s => s.List == list), notches, out carried);
-
-    private bool Turn(MenuScroller? scroller, int notches, out MenuCarried? carried)
+    /// <summary>
+    /// Turns the wheel over a point, so many notches down, or up for less than 0. Whether there was a list there that had anywhere to go. The pointer is then on another of its rows, though it hasn't moved, and that's the
+    /// cursor's as any row that's pointed at is.
+    /// </summary>
+    /// <param name="carried">The row that comes under the point, for the cursor to be put on as a pointer's is, or null where none does.</param>
+    public bool Turn(float x, float y, int notches, out MenuCarried? carried)
     {
         carried = null;
-        if (scroller?.Turn(notches, _clock, out var row) != true)
+        if (WindowAt(x, y)?.Scroller is not { } turned || !Turn(turned, notches, isPointedAt: true, out _))
+            return false;
+        // Its rows may be others once there's more above it, as where one has something under it only while it's the first.
+        Update();
+        if (WindowAt(x, y) is not (var scroller, var mover))
+            return true;
+        // Where the list's rows are laid out from, as it's drawn, and so which of them it'll be once the view is there.
+        foreach (var row in _laid.Rows)
+        {
+            if (row.Mover != mover)
+                continue;
+            if (scroller.RowAt(y - (row.Place.Top - scroller.TopOf(row.Row) + (mover.Above?.Dy ?? 0)) + scroller.Target) is { } on)
+                carried = new MenuCarried(scroller.List, on);
+            break;
+        }
+        return true;
+    }
+
+    /// <summary>Turns a list by its name, for where there's no pointer on it, as in a menu that's held up while the mouse turns the camera. The cursor stays on its row, unless the list carries it (<see cref="MenuScroll.CarriesCursor"/>).</summary>
+    /// <param name="carried">Where the cursor is to be put then, as a pointer's row is, or null for where it is.</param>
+    public bool Turn(string list, int notches, out MenuCarried? carried) => Turn(_laid.Windows.Select(w => w.Scroller).FirstOrDefault(s => s.List == list), notches, isPointedAt: false, out carried);
+
+    /// <summary>Turns the list that the player's cursor moves in, of those that are up, for the wheel where the pointer is on none. The cursor stays, as with one that's turned by its name.</summary>
+    public bool TurnUsed(int notches, out MenuCarried? carried)
+    {
+        for (var i = _laid.Windows.Count - 1; i >= 0; i--)
+        {
+            var (scroller, _, mover) = _laid.Windows[i];
+            if (mover.Opacity > 0 && Model.IsUsed(scroller.List) && Model.Cursor(scroller.List) >= 0 && (scroller.IsAbove || scroller.IsBelow))
+                return Turn(scroller, notches, isPointedAt: false, out carried);
+        }
+        carried = null;
+        return false;
+    }
+
+    private bool Turn(MenuScroller? scroller, int notches, bool isPointedAt, out MenuCarried? carried)
+    {
+        carried = null;
+        if (scroller?.Turn(notches, _clock, isPointedAt, out var row) != true)
             return false;
         if (row is { } to)
             carried = new MenuCarried(scroller.List, to);
         return _isTurned = true;
     }
 
-    private MenuScroller? WindowAt(float x, float y)
+    private (MenuScroller Scroller, MenuMover Mover)? WindowAt(float x, float y)
     {
         for (var i = _laid.Windows.Count - 1; i >= 0; i--)
         {
             var (scroller, window, mover) = _laid.Windows[i];
             if (mover.Opacity > 0 && window.Now is var now && x >= now.Left && x < now.Right && y >= now.Top && y < now.Bottom)
-                return scroller;
+                return (scroller, mover);
         }
         return null;
     }

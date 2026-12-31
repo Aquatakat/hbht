@@ -159,12 +159,12 @@ public partial class MenuPage
             button.Pressed += () => Make(offer.Touch);
             _offers.AddChild(button);
         }
-        // What a part has in it is changed in the part's own menu, for all that hold it.
-        var part = Held?.Part ?? MenuParts.In(State.Plugins, _menu?.Elements.GetValueOrDefault(picked ?? ""));
+        // What a part has in it is changed in the part's own menu, for all that hold it, and what's on a screen of the game's in that menu.
+        var part = Held?.Part ?? MenuParts.In(State.Plugins, _menu?.Elements.GetValueOrDefault(picked ?? "")) ?? Preview.MenuOn(picked ?? "");
         _hand.Inside = Held is { } held ? InWords(held) : null;
         if (part is not null)
         {
-            var open = new Button { Text = "Open its menu", TooltipText = $"Go to \"{NameOf(part)}\". What you change there changes in every menu that holds it.", FocusMode = FocusModeEnum.None };
+            var open = new Button { Text = "Open its menu", TooltipText = $"Go to \"{NameOf(part)}\".{(part.Kind == MenuKind.Part ? " What you change there changes in every menu that holds it." : "")}", FocusMode = FocusModeEnum.None };
             var to = Held?.Element;
             open.Pressed += () =>
             {
@@ -180,8 +180,9 @@ public partial class MenuPage
 
     private static string NameOf(MenuRecord part) => part.Label is { Length: > 0 } label ? label : part.Id.ToString();
 
-    private static string InWords((MenuRecord Part, string Element, string Holder) held) =>
-        $"{held.Element} is in \"{NameOf(held.Part)}\", a part that {held.Holder} holds. Change it in the part's own menu, for all that hold it.";
+    private string InWords((MenuRecord Part, string Element, string Holder) held) => Preview.MenuOn(held.Holder) is { } on
+        ? held.Part == on ? $"{held.Element} is in \"{NameOf(on)}\", the menu on {held.Holder}'s screen. Change it there." : $"{held.Element} is in \"{NameOf(held.Part)}\", a part in the menu on {held.Holder}'s screen. Change it there."
+        : $"{held.Element} is in \"{NameOf(held.Part)}\", a part that {held.Holder} holds. Change it in the part's own menu, for all that hold it.";
 
     /// <summary>Another element is picked, which is moved as things of its kind are.</summary>
     private void Unhand(string? element)

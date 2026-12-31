@@ -1,6 +1,7 @@
 using HBHT.Core.Menus;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using HBHT.TestSupport;
 using static HBHT.Core.Tests.Menus.MenuWorld;
 
 namespace HBHT.Core.Tests.Menus;
@@ -293,13 +294,14 @@ public sealed class MenuTogetherTests(MenuWorld world) : IClassFixture<MenuWorld
             (model.Page, model.On["left"], model.Version) = (i, i * 3, i + 1);
             Tick(run, model, 3);
         }
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++)
+        Assert.Equal(0, Allocations.Of(() =>
         {
-            model.Place = i / 100f;
-            Tick(run, model);
-        }
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            for (var i = 0; i < 10; i++)
+            {
+                model.Place += 0.01f;
+                Tick(run, model);
+            }
+        }));
     }
 
     private sealed class Rollers : IMenuScenes

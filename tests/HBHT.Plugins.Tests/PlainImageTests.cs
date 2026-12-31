@@ -1,6 +1,6 @@
-using HBHT.Core.Ui;
+using HBHT.Plugins.Assets;
 
-namespace HBHT.Core.Tests;
+namespace HBHT.Plugins.Tests;
 
 public class PlainImageTests
 {
@@ -41,7 +41,7 @@ public class PlainImageTests
     {
         var rgba = Parchment();
         // From the plain parchment to the right, which is darker: the patch takes the tone where it's laid.
-        PlainImage.Apply(rgba, Width, Height, [new(new ScreenRect(16, 6, 44, 14), 30, 18)]);
+        PlainImage.Apply(rgba, Width, Height, [new(new PlainImage.Place(16, 6, 44, 14), 30, 18)]);
         for (var y = 6; y < 14; y++)
         {
             for (var x = 16; x < 44; x++)
@@ -54,7 +54,7 @@ public class PlainImageTests
     {
         var rgba = Parchment();
         var before = (byte[])rgba.Clone();
-        PlainImage.Apply(rgba, Width, Height, [new(new ScreenRect(2, 6, 44, 14), 20, 18)]);
+        PlainImage.Apply(rgba, Width, Height, [new(new PlainImage.Place(2, 6, 44, 14), 20, 18)]);
         for (var i = 3; i < rgba.Length; i += 4)
             Assert.Equal(before[i], rgba[i]);
         Assert.Equal(before[((20 * Width) + 20) * 4], rgba[((20 * Width) + 20) * 4]);
@@ -69,7 +69,7 @@ public class PlainImageTests
         // The rule is covered by two patches side by side; the first mustn't meet the rule where the second lies.
         PlainImage.Apply(rgba, Width, Height,
         [
-            new(new ScreenRect(16, 6, 30, 14), 30, 18), new(new ScreenRect(30, 6, 44, 14), 40, 18),
+            new(new PlainImage.Place(16, 6, 30, 14), 30, 18), new(new PlainImage.Place(30, 6, 44, 14), 40, 18),
         ]);
         for (var x = 16; x < 44; x++)
             Assert.InRange(Tone(rgba, x, 10), 200 - x - 2, 200 - x + 2);

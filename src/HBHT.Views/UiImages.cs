@@ -22,6 +22,20 @@ public sealed class UiImages(PluginSet plugins)
         return _textures[image] = texture;
     }
 
+    /// <summary>Has one of the engine's own pictures, such as a save's, be what's in a file, or nothing for null. Its ID is another one's when the file is.</summary>
+    public void Know(RecordId image, string? file)
+    {
+        if (!_textures.ContainsKey(image))
+            _textures[image] = file is null ? null : Png.Texture(file);
+    }
+
+    /// <summary>Lets go of one of those, which is read again if it's shown again.</summary>
+    public void Forget(RecordId image)
+    {
+        if (_textures.Remove(image, out var texture))
+            texture?.Dispose();
+    }
+
     /// <summary>How large an image is drawn, in the original's pixels (<see cref="PluginSet.ImageSize"/>).</summary>
     private Vector2I Drawn(RecordId image) => plugins.ImageSize(image) is var (width, height) ? new Vector2I(width, height) : Vector2I.Zero;
 

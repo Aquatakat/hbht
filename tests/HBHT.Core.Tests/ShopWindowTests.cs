@@ -46,12 +46,10 @@ public class ShopWindowTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     private static int StockRow(BarterMenu menu, RecordId item) => menu.Pile.Rows.ToList().FindIndex(r => r.Item.Id == item);
 
     [Fact]
-    public void TheStockIsTitledBuyBesideTheSellListAndHasNoCounts()
+    public void TheStockHasNoCountsAndIsWhereTheCursorStarts()
     {
         var (menu, _, _) = Open();
 
-        Assert.Equal(MenuImages.BuyTitle, menu.Title);
-        Assert.Equal(MenuImages.SellTitle, menu.PartyTitle);
         Assert.Equal([TradeData.Potion.Id, TradeData.Trinket.Id], menu.Pile.Rows.Select(r => r.Item.Id));
         Assert.All(menu.Pile.Rows, r => Assert.Equal(0, r.Quantity));
         Assert.True(menu.OnPile);

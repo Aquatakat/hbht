@@ -525,8 +525,6 @@ public sealed partial class GameSessionTests
                 session.Press(way);
                 Assert.NotEqual(list, menu.Window.Menu.List);
                 Assert.Equal([page, page], host.Sounds);
-                while (menu.Window.Menu.Strip.Moving)
-                    Tick(session);
             }
         }
         void Close()

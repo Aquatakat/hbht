@@ -1,16 +1,16 @@
 # Menus as records (roadmap, Moddable menus)
 
-A menu is a record: what's in it, where, and how large. The game's own are records too, in the base plugin, so a mod changes one as it changes anything else. The conversation box, trek's HUD, every popup, the Theatre, the battle's and the pause menu's frame are the first, and the rest follow a screen at a time ([roadmap](../roadmap.md#moddable-menus)); until then they're views of their own ([ui](ui.md), [pause menu](pause-menu.md)). [Making a mod](../modding.md#menus) has the format for a mod's author.
+A menu is a record: what's in it, where, and how large. The game's own are records too, in the base plugin, so a mod changes one as it changes anything else. The World tab, the journal, books and help are still views of their own ([ui](ui.md), [pause menu](pause-menu.md)). [Making a mod](../modding.md#menus) has the format for a mod's author.
 
 | Part | Where | What it does |
 | --- | --- | --- |
 | The records | `HBHT.Plugins`: `MenuRecord`, `MenuElement`, `MenuStyleRecord`, `MenuLookRecord` | The format, its merging and its checks (`MenuRules`) |
 | The styles there are | `HBHT.Core/Menus`: `MenuStyles`, `PickedMenuStyle` | What the options list, and which style answers to one that isn't there |
 | The models | `HBHT.Plugins`: `MenuModels` | What each kind of menu can show, by name, declared once |
-| The core's state | `HBHT.Core`: for a conversation, `DialogueBox`; for the HUD, `TrekHud`; for a popup, an `IPopup`: `TrekPopup` or `MenuPopup`; for the Theatre, `TheatreMenu`; for a battle, `CombatGui` and `CombatMenu`; for the pause menu, `PauseMenu` with its `PauseFrame` | What's true: the page, what's up of it, the cursor; whether the portraits are up; whether a popup takes presses yet. No place, size, colour or fade |
-| A model filled | `HBHT.Core/Menus`: `IMenuModel`, `ConversationModel`, `TrekHudModel`, `PopupModel`, `TheatreModel`, `BattleModel` and `BattleMenuModel` (both in `BattleScreen`), `PauseModel` | The state by the models' names, and the ticks it came up and changed at |
+| The core's state | `HBHT.Core`: for a conversation, `DialogueBox`; for the HUD, `TrekHud`; for a popup, an `IPopup`: `TrekPopup` or `MenuPopup`; for the Theatre, `TheatreMenu`; for the pause menu, `PauseMenu` with its `PauseFrame`; for the Party tab's, an `IPartyWindow`; for a battle, `CombatGui` and `CombatMenu` | What's true: the page, what's up of it, the cursor; whether the portraits are up; whether a popup takes presses yet. No place, size, colour or fade |
+| A model filled | `HBHT.Core/Menus`: `IMenuModel`, `ConversationModel`, `TrekHudModel`, `PopupModel`, `TheatreModel`, `PauseModel`, `PartyModels` for the Party tab's, and `BattleModel` and `BattleMenuModel` (both in `BattleScreen`) | The state by the models' names, and the ticks it came up and changed at |
 | The running part | `HBHT.Core/Menus`: `MenuRun`, over `MenuPlan` and `MenuLayout`, with what moves in it (`MenuMade`, of `MenuMover`, `MenuChanger`, `MenuClip` and the rest), `MenuScroller`, `MenuTracks` and `MenuMinimap` | Lays the menu out, fades and pulses it, moves what moves, and says what's under a point. No Godot in it |
-| The view | `HBHT.Views`: `MenuView`, with `MenuSceneView` for its 3D scenes, `MenuPointer` for the mouse on it, `MenuTab` for menus in the pause menu's tabs and `MenusOver` for popups over all of a view | Draws any menu's pieces, in the game and the editor |
+| The view | `HBHT.Views`: `MenuView`, with `MenuSceneView` for its 3D scenes, `MenuPointer` for the mouse on it, `MenuTab` for menus in the pause menu's tabs, `PartyViews` for the Party tab's, and `MenusOver` for popups over all of a view | Draws any menu's pieces, in the game and the editor |
 | Their order | `HBHT.Views`: `UiLayers` | [Which is over which](#the-order-theyre-drawn-in), whatever screens they're on |
 
 **A menu asks and never writes.** It reads its model. A press goes to the game as it does with no menu at all, and a pointer says which row it's on, which the session puts the cursor on ([ui](ui.md#input)). So nothing of a menu is in a save or a tape, a tape replays the same under any mod's menu, and a conversation can be got through whatever its menu shows: A is the core's. A menu that draws no list has nothing to aim at, so a click anywhere on it is A.
@@ -100,9 +100,9 @@ An element's **`scene`** is a 3D scene drawn in its box, over its picture and un
 
 ### Screens
 
-An element's **`screen`** is one of the game's own screens, in its middle: `system`, `party`, `world` or `journal`, by `show`. Only the pause menu and a part in it have any. `veil` is how far what's on it is faded into its paper. The view is handed the node (`MenuView.Host`) and says where it is, how large and how far it's veiled. One that it isn't handed, as in the editor, is only its paper.
+An element's **`screen`** is one of the game's own screens, in its middle: `system`, `party`, `world` or `journal`, by `show`. The pause menu and a part in it have these. The short pause and the title have `system` too, and the title `cards`, which are what comes before it. No other kind has any. `veil` is how far what's on it is faded into its paper. The view is handed the node (`MenuView.Host`) and says where it is, how large and how far it's veiled. One that it isn't handed, as in the editor, is only its paper.
 
-What it's handed can be menus that are records: a `MenuTab`, with a menu or several, one over another, and under them a view that isn't one yet. **That's how a tab becomes a menu:** a kind and a record of its own, shown where the pause menu has that `screen`, whatever a mod makes of either. The Theatre's page is the first, over the System tab. It's cut off by the scroll, faded and moved with what it's in, and the mouse is only on it where it's seen. It has the player's style as any menu has, and is as large as it would be by itself, but it's drawn on the pause menu's screen: one that's native has all of that drawn at the window's own pixels.
+What it's handed can be menus that are records: a `MenuTab`, with a menu or several, one over another, and under them a view that isn't one yet. **That's how a tab becomes a menu:** a kind and a record of its own, shown where the pause menu has that `screen`, whatever a mod makes of either. All of the System tab is that: its list, and over that the options, the saves, the name entry and the Theatre's page. It's cut off by the scroll, faded and moved with what it's in, and the mouse is only on it where it's seen. It has the player's style as any menu has, and is as large as it would be by itself, but it's drawn on the pause menu's screen: one that's native has all of that drawn at the window's own pixels.
 
 ### The order they're drawn in
 
@@ -142,7 +142,7 @@ A menu's **`styles`** has an entry by style, at least one: its `height`, how man
 
 ### Looks
 
-A `menulook` is how a box, a picture and a text look: the text's `font`, `size` and `color`, and a `shadow` under its letters, in a colour and so far off (`x` and `y`, 1 of each unless it says), as solid as the text is; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another `color` and back, in so many `ticks`); a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both; and `picture`, the `corners`, `feather`, `ramp` and `tint` of the element's own `image`, with either. A look's `tint` and the element's multiply, so a mod can recolour a picture whose colour goes by the hour. An element doesn't take the look of what it's in. `BoxStyle`, `NineSlice` and `PictureStyle` are in `HBHT.Plugins`, and what the code draws uses the same ones.
+A `menulook` is how a box, a picture and a text look: the text's `font`, or with `slim` the game's slim one, whichever that is, `Always` or only where the text is `TooWide` for its element's `maxWidth` in the main one; its `size` and `color`, and a `shadow` under its letters, in a colour and so far off (`x` and `y`, 1 of each unless it says), as solid as the text is; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another `color` and back, in so many `ticks`); a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both; and `picture`, the `corners`, `feather`, `ramp` and `tint` of the element's own `image`, with either. A look's `tint` and the element's multiply, so a mod can recolour a picture whose colour goes by the hour. An element doesn't take the look of what it's in. `BoxStyle`, `NineSlice` and `PictureStyle` are in `HBHT.Plugins`, and what the code draws uses the same ones.
 
 **A box's feather goes out past its edge, and a picture's goes in from it,** as there's nothing of a picture past its edge. So a picture's place and size are what the menu says whatever its look is, and what fades is its own border. Without a `picture` an image is drawn as the game's are, to the edges.
 
@@ -259,6 +259,294 @@ A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `
 
 Its transitions are `opening_system`, `opening_party`, `opening_world` and `opening_alone`, by the tab it opens on, or `opening` for those that it hasn't; and `closing_` the same. They're [the core's](#the-pause-menu).
 
+### `System`
+
+The System tab's list, in the pause menu, a battle, the title and the short pause. All of the tab's kinds say `where` they're up.
+
+| Name | | |
+| --- | --- | --- |
+| `where` | choice | Where it's up: Trek or Battle, on the pause menu's paper; Title, on the title screen; or ShortPause, over a cinematic, a cut-scene, a conversation or a battle that's going on |
+| `page` | choice | What's up: List, the list itself; or one of the menus over it, which are Options, Saves, Rename and Theatre |
+| `version` | text | Which release of HBHT it is, on the title. Empty anywhere else |
+| `veil` | measure | How far the tab has faded into its paper as it's beside the one that's open, from 0 to 1. The pause menu's own menu says how far that is. Moving |
+| `items` | list, with a cursor | What there is to choose |
+| `items`: `item` | choice | Which it is |
+| `items`: `text` | text | What it's called |
+| `items`: `number` | number | Which it is, from 1 |
+
+### `Options`
+
+The options' pages. The rows are the engine's (`OptionsMenu`), and `setting` says which each is, whatever it's called.
+
+| Name | | |
+| --- | --- | --- |
+| `where` | choice | Where it's up: Trek or Battle, on the pause menu's paper; Title, on the title screen; or ShortPause, over a cinematic, a cut-scene, a conversation or a battle that's going on |
+| `page` | choice | Which page is up: Main, the first, which has the way to the others; Audio, Video, Enhancements or Controls |
+| `message` | text | What a change to the controls came to, for a while after it. Empty the rest of the time |
+| `hint` | text | What clears the control that the cursor is on. Empty on anything else, and while one waits for a button |
+| `rows` | list, with a cursor | The page's rows |
+| `rows`: `setting` | choice | Which option it is, whatever it's called. All that's bound to a button is Control |
+| `rows`: `kind` | choice | What sort of row it is: Volume; Choice, one of a few; Link, the way to something; Binding, a control's buttons; or Command, something that's done at once |
+| `rows`: `text` | text | What it's called |
+| `rows`: `value` | text | What it's set to, or which buttons a control has. For the one that waits for a button, that it does, and for how long |
+| `rows`: `values` | text | All that it can be set to, each on a line of its own |
+| `rows`: `share` | measure | How loud a volume is, from 0 to 1 |
+| `rows`: `heading` | text | What it and those after it are for, on the first of them. Empty on the rest |
+| `rows`: `heading.next` | text | The heading of the row after it, for a menu that has headings at the foot of the row before |
+| `rows`: `gap` | flag | Whether it's the last of its sort, so that the row after it is set off from it |
+| `rows`: `waiting` | flag | Whether it's a control that's waiting for a button |
+| `rows`: `number` | number | Which it is, from 1 |
+
+### `Saves`
+
+The save and load screens. What's shown is `save.name` and so on, and `saves` has the same of every one, so a menu can be a list or a grid of them. A save's picture is a file of the player's with an ID of the engine's, `hbht:image/save_…`, which the model finds the file of (`IMenuModel.FileOf`). One is read as it comes in sight, one each time the menu's drawn, and all but the last 16 to go out of it are let go of (`MenuPictures`), so a list of hundreds opens at once.
+
+| Name | | |
+| --- | --- | --- |
+| `where` | choice | Where it's up: Trek or Battle, on the pause menu's paper; Title, on the title screen; or ShortPause, over a cinematic, a cut-scene, a conversation or a battle that's going on |
+| `saving` | flag | Whether it's to save the game. If not, it's to load one |
+| `count` | number | How many there are, a new one still to be made among them |
+| `slot` | number | Which is shown, from 1, or 0 with none |
+| `turned` | number | How far the player has turned through them since the screen came up: more for each one on, and less for each back. A game that's saved or deleted leaves it, so what slides by it doesn't then |
+| `before` | flag | Whether there's one before the one that's shown |
+| `after` | flag | Whether there's one after it |
+| `asking` | flag | Whether there's a question over it |
+| `save.there` | flag | Whether it's a save. If not, it's a new one still to be made, as the save screen has first, and has a name and no more |
+| `save.name` | text | The name of whoever leads the party, or what the save is called |
+| `save.hours` | text | How long it was played for: Hours: 18:04:28 |
+| `save.picture` | picture | Its picture of the game as it was saved, or none |
+| `save.portrait.1` | picture | The portrait of number 1 of its party, or none |
+| `save.portrait.2` | picture | The portrait of number 2 of its party, or none |
+| `save.portrait.3` | picture | The portrait of number 3 of its party, or none |
+| `save.portrait.4` | picture | The portrait of number 4 of its party, or none |
+| `saves` | list, with a cursor | Every save, the newest first. The cursor is on the one that's shown, which is what the actions are for |
+| `saves`: `there` | flag | Whether it's a save. If not, it's a new one still to be made, as the save screen has first, and has a name and no more |
+| `saves`: `name` | text | The name of whoever leads the party, or what the save is called |
+| `saves`: `hours` | text | How long it was played for: Hours: 18:04:28 |
+| `saves`: `picture` | picture | Its picture of the game as it was saved, or none |
+| `saves`: `portrait.1` | picture | The portrait of number 1 of its party, or none |
+| `saves`: `portrait.2` | picture | The portrait of number 2 of its party, or none |
+| `saves`: `portrait.3` | picture | The portrait of number 3 of its party, or none |
+| `saves`: `portrait.4` | picture | The portrait of number 4 of its party, or none |
+| `saves`: `number` | number | Which it is, from 1 |
+| `actions` | list, with a cursor | What can be done with the one that's shown |
+| `actions`: `action` | choice | Which it is |
+| `actions`: `text` | text | What it's called |
+| `actions`: `number` | number | Which it is, from 1 |
+
+### `Naming`
+
+The name entry. **How many keys are in a row is `nameColumns` of `aidyn:game/0`,** 13 unless it's said, which up and down go by. A menu is told where that puts each key, so a mod that lays them out in another shape changes the number and its menu together.
+
+| Name | | |
+| --- | --- | --- |
+| `where` | choice | Where it's up: Trek or Battle, on the pause menu's paper; Title, on the title screen; or ShortPause, over a cinematic, a cut-scene, a conversation or a battle that's going on |
+| `name` | text | The name as it stands, with the letter that the cursor is on at its end |
+| `most` | number | The most letters it can have |
+| `pulse` | measure | From 0 to 1 and back, over and over, for what's to brighten and darken with the letter that's being chosen. Moving |
+| `letters` | list, with a cursor | The name's letters, and where the next goes. The cursor is on the one being chosen. Pointing at one does nothing |
+| `letters`: `text` | text | The letter, or nothing where the next goes |
+| `letters`: `there` | flag | Whether there's one yet |
+| `letters`: `space` | flag | Whether it's a space, which no text by itself has any width for |
+| `letters`: `number` | number | Which it is, from 1 |
+| `keys` | list, with a cursor | The keys to choose from |
+| `keys`: `text` | text | What it writes, or for the last three the sign that the font has for what they do |
+| `keys`: `does` | choice | What it does: Letter, writes what it says; RubOut, rubs out the last; Cancel, leaves the name as it was; and Ok, takes it |
+| `keys`: `row` | number | Which row it's in, from 0, as up and down go. The game record's nameColumns says how many are in one |
+| `keys`: `column` | number | How far along its row it is, from 0 |
+| `keys`: `number` | number | Which it is, from 1 |
+
+### `Title`
+
+The title screen, but for the cards before it.
+
+| Name | | |
+| --- | --- | --- |
+| `logo` | measure | How much of the logo there is, from 0 to 1, as it comes and as the menu comes in its place. Moving |
+| `press_start` | flag | Whether Press Start is on, as it goes on and off until the menu comes up |
+| `menu` | flag | Whether the menu is up |
+
+### `ShortPause`
+
+What's round the System tab's list over a cinematic, a cut-scene, a conversation or a battle that's going on.
+
+| Name | | |
+| --- | --- | --- |
+| `dark` | measure | How far the world behind it has darkened, from 0 to 1. Moving |
+| `here` | measure | How much of its menu there is: 1, and on to 0 as it goes. Moving |
+
+### `Party`
+
+The pause menu's Party tab. It, and the three windows that take its place, know [what they share](#what-the-party-tabs-windows-share) besides.
+
+| Name | | |
+| --- | --- | --- |
+| `list` | choice | Which list is open |
+| `list.number` | number | A number that goes up as the next list opens, and down as the one before does, for a change that slides to know which way to go |
+| `items` | list, with a cursor | What the party wears, the member shown's first, and what it carries |
+| `spells` | list, with a cursor | The spells the member knows |
+| `skills` | list, with a cursor | The skills the member has |
+| `stats` | list, with a cursor | The member's stats, but for the level |
+| `experience` | list | The member's experience, in three lines: what there is to spend, all of it, and what the next level needs |
+
+### `Barter`
+
+Loot, and a shop, which are one window in the game.
+
+| Name | | |
+| --- | --- | --- |
+| `shop` | flag | Whether it's a shop, and not what was found |
+| `using` | choice | Which list the cursor works in: Pile, the loot or the shop's stock, or Items, the party's |
+| `summary` | text | The line under the pile, in the game's words: the gold that was found, or in a shop what the chosen row costs or brings |
+| `found` | number | The gold that was found, or 0 in a shop |
+| `price` | number | What the chosen row costs or brings in a shop, or 0 |
+| `pile` | list, with a cursor | What was found, or what the shop sells |
+| `items` | list, with a cursor | What the party wears and carries |
+
+### `Training`
+
+A trainer.
+
+| Name | | |
+| --- | --- | --- |
+| `list` | choice | Which lists are open: Skills or Spells |
+| `list.number` | number | A number that goes up as the next list opens, and down as the one before does, for a change that slides to know which way to go |
+| `cost.experience` | text | What the row costs in experience, in the game's words |
+| `cost.remaining` | text | What the member has to spend |
+| `cost.gold` | text | What it costs in gold, or a space from a trainer who asks for none |
+| `taught.skills` | list, with a cursor | The skills the trainer teaches |
+| `taught.spells` | list, with a cursor | The spells the trainer teaches |
+| `skills` | list, with a cursor | The member's own, whose cursor is on the one that the trainer's is on |
+| `spells` | list, with a cursor | The member's own, whose cursor is on the one that the trainer's is on |
+
+### `Spoils`
+
+What a battle came to, before its loot.
+
+| Name | | |
+| --- | --- | --- |
+| `list` | choice | Which list is open: Spells, Skills or Stats |
+| `list.number` | number | A number that goes up as the next list opens, and down as the one before does, for a change that slides to know which way to go |
+| `earned` | text | What experience each member earned, in the game's words |
+| `cost.experience` | text | What the row costs in experience, in the game's words |
+| `cost.remaining` | text | What the member has to spend |
+| `levelled` | list | Those who gained a level |
+| `levelled`: `text` | text | That they did, in the game's words |
+| `spells` | list, with a cursor | The spells the member knows |
+| `skills` | list, with a cursor | The skills the member has |
+| `stats` | list, with a cursor | The member's stats, but for the level |
+| `experience` | list | The member's experience, in three lines: what there is to spend, all of it, and what the next level needs |
+
+### `Details`
+
+What comes up over any of those as C-down is held, on the row the cursor is on. What it says is [the core's](pause-menu.md#the-details).
+
+| Name | | |
+| --- | --- | --- |
+| `name` | text | The name of what they're about, or nothing for a skill or a stat |
+| `icon` | picture | Its icon, or none |
+| `lines` | list | What there is to say of it, line by line |
+| `needs` | list | What a spell or a scroll needs: a rank of Wizard, and a reagent |
+| `totals` | list | What the member's armor and shield come to together, and what they would with this one |
+
+### `Crafting`
+
+What a skill can do or make, over the Party tab.
+
+| Name | | |
+| --- | --- | --- |
+| `title` | text | What it's for: the skill's action |
+| `task` | choice | What its rows are: Potions and Armor, recipes; Actions, what the skill can do; Members, whom to do it to; and Stats, which of theirs to restore |
+| `rows` | list, with a cursor | What there is to choose from |
+| `rows`: `text` | text | What it's called |
+| `rows`: `icon` | picture | The icon of what a recipe makes, or none |
+| `rows`: `portrait` | picture | A member's portrait, or none |
+| `rows`: `health` | text | A member's health, in the game's words, or nothing |
+| `rows`: `number` | number | Which it is, from 1 |
+
+### `Hint`
+
+A few words of help over any of those, as at the first potion.
+
+| Name | | |
+| --- | --- | --- |
+| `text` | text | What it says |
+
+### What the Party tab's windows share
+
+| Name | | |
+| --- | --- | --- |
+| `member.name` | text | Their name |
+| `member.portrait` | picture | Their portrait, or none |
+| `member.number` | number | Which place in the party they're in, from 1 |
+| `member.aspect` | picture | Their aspect's icon, the sun's or the moon's |
+| `member.school` | picture | Their school of magic's icon, or none |
+| `member.level` | number | Their level |
+| `member.health` | measure | How much of their health they have, from 0 to 1 |
+| `member.health.now` | number | Their hit points |
+| `member.health.most` | number | The most hit points they can have |
+| `member.dead` | flag | Whether they're dead |
+| `member.worn.weapon` | picture | What they wear there, or none, and so for `gloves`, `ring1`, `helmet`, `amulet`, `cloak`, `armor`, `belt`, `boots`, `shield`, `wand`, `ring2`, `scroll1`, `scroll2` and `scroll3` |
+| `member.worn.weapon.name` | text | What that's called, or nothing |
+| `member.changes` | number | How many times their numbers have changed over: to another member's, or as a potion, an item, a skill or training may have changed them. It's for a change to go by, as the numbers may come out the same |
+| `member.worn.weapon.changes` | number | How many times that slot has changed so that it shows: as something was put on or taken off, or for a member who wears something there where the last wore nothing, or the other way round |
+| `gold` | number | The party's gold |
+| `battle` | flag | Whether a battle is paused |
+| `mouse` | flag | Whether the mouse is being used, with nothing up over the window, so that there's a use for arrows to click |
+| `veil` | measure | How far the tab has faded into its paper as it's beside the one that's open, from 0 to 1. The pause menu's own menu says how far that is. Moving |
+| `window.opacity` | measure | How solid what's in the window is, from 0 to 1, which only what a battle came to and the loot after it are ever less than 1: one goes and the other comes, with the member shown staying. Moving |
+| `about.name` | text | The name of what the row that the cursor is on is for, or nothing for a skill or a stat |
+| `about.icon` | picture | Its icon, or none |
+| `party` | list | The party's members, in their places |
+| `party`: `name` | text | Their name |
+| `party`: `portrait` | picture | Their portrait, or none |
+| `party`: `number` | number | Which place in the party they're in, from 1 |
+| `party`: `aspect` | picture | Their aspect's icon, the sun's or the moon's |
+| `party`: `school` | picture | Their school of magic's icon, or none |
+| `party`: `level` | number | Their level |
+| `party`: `health` | measure | How much of their health they have, from 0 to 1 |
+| `party`: `health.now` | number | Their hit points |
+| `party`: `health.most` | number | The most hit points they can have |
+| `party`: `dead` | flag | Whether they're dead |
+| `party`: `worn.weapon` | picture | What they wear in the weapon slot, or none |
+| `party`: `worn.weapon.name` | text | What that's called, or nothing |
+| `party`: `place` | number | How far round the party from the member shown they are: 0 is that member |
+| `about.lines` | list | What there is to say of it, line by line |
+| `about.needs` | list | What a spell or a scroll needs: a rank of Wizard, and a reagent |
+| `about.totals` | list | What the member's armor and shield come to together, and what they would with this one |
+| `items`, `pile`: `name` | text | What it's called |
+| `items`, `pile`: `icon` | picture | Its icon |
+| `items`, `pile`: `count` | number | How many there are, or 0 for a shop's stock, which never runs out |
+| `items`, `pile`: `wearer` | picture | The portrait of whoever wears it, or none |
+| `items`, `pile`: `wearer.name` | text | Their name, or nothing |
+| `items`, `pile`: `price` | number | In a shop, what one costs or brings. Otherwise 0 |
+| `items`, `pile`: `number` | number | Which row it is, from 1 |
+| `spells`, `taught.spells`: `name` | text | The spell's name |
+| `spells`, `taught.spells`: `icon` | picture | Its icon |
+| `spells`, `taught.spells`: `rank` | number | Their rank of it |
+| `spells`, `taught.spells`: `aspect` | picture | The icon of the aspect that whoever it's cast on needs, or none |
+| `spells`, `taught.spells`: `school` | picture | Its school's icon |
+| `spells`, `taught.spells`: `number` | number | Which row it is, from 1 |
+| `skills`, `taught.skills`, `stats`: `name` | text | Its name |
+| `skills`, `taught.skills`: `icon` | picture | A skill's icon. The weapons' and the shield's have none |
+| `skills`, `taught.skills`, `stats`: `value` | number | What it is by itself |
+| `skills`, `taught.skills`, `stats`: `change` | number | How much gear and spells add to it, below 0 for how much they take |
+| `skills`, `taught.skills`, `stats`: `raised` | flag | Whether they add to it |
+| `skills`, `taught.skills`, `stats`: `lowered` | flag | Whether they take from it |
+| `skills`, `taught.skills`, `stats`: `number` | number | Which row it is, from 1 |
+| `experience`: `label` | text | What the line is about |
+| `experience`: `value` | text | How much, or the game's word for the last level |
+| `about.lines`, `about.needs`, `about.totals`, `lines`, `needs`, `totals`: `text` | text | What it says, at the left |
+| `about.lines`, `about.needs`, `about.totals`, `lines`, `needs`, `totals`: `wraps` | flag | Whether that's a description, which goes on under itself |
+| `about.lines`, `about.needs`, `about.totals`, `lines`, `needs`, `totals`: `indented` | flag | Whether it's about the line above, and so is set in |
+| `about.lines`, `about.needs`, `about.totals`, `lines`, `needs`, `totals`: `icon` | picture | A small picture after what it says, of the reagent a spell takes, or none |
+| `about.lines`, `about.needs`, `about.totals`, `lines`, `needs`, `totals`: `subject` | text | What that's of, or nothing |
+| `about.lines`, `about.needs`, `about.totals`, `lines`, `needs`, `totals`: `value` | text | The number or the word at the right, or nothing |
+| `about.lines`, `about.needs`, `about.totals`, `lines`, `needs`, `totals`: `total` | text | What that would be with the armor or the shield on, or nothing |
+| `about.lines`, `about.needs`, `about.totals`, `lines`, `needs`, `totals`: `raised` | flag | Whether that's more than it is now |
+| `about.lines`, `about.needs`, `about.totals`, `lines`, `needs`, `totals`: `lowered` | flag | Whether it's less |
+| `about.lines`, `about.needs`, `about.totals`, `lines`, `needs`, `totals`: `aspect` | picture | The icon of an aspect at the right, or none |
+
 ### `Battle`
 
 The battle screen ([ui](ui.md#the-battle-screen)), as it stands on the tick that's drawn, which under Start Early isn't the battle's own. What the game doesn't tell the player is called `hidden`.
@@ -347,7 +635,7 @@ What it's told, by its `parameters` ([parts](#parts)), and nothing else.
 
 **Every list has** `<list>.above` and `<list>.below` besides, flags for whether [it has scrolled](#a-list-that-scrolls) past rows that way, and every row of one with a cursor has `chosen`, whether that's on it. No model says those.
 
-A list whose model names a `Key` has rows that are known by it wherever they are, such as a member's by who they are. Then what's directly in a row, with a `glide`, [goes from the row's old place in the list](#what-moves-without-laying-out) to its new one. A battle's three have one.
+A list whose model names a `Key` has rows that are known by it wherever they are, such as a member's by who they are. Then what's directly in a row, with a `glide`, [goes from the row's old place in the list](#what-moves-without-laying-out) to its new one. The Party tab's `party` has one, so its portraits change places, and a battle's three have.
 
 ### What a menu asks for
 
@@ -358,6 +646,14 @@ A menu never writes to the core. An element's `press` names one of the commands 
 | `Conversation` | `accept` |
 | `Popup` | `accept`, `back` |
 | `Theatre` | `accept`, `back` |
+| `System` | `accept`, `back`, `tab.previous`, `tab.next` |
+| `Options` | `accept`, `back`, `choose` (a row), `step` and `volume` (a share) |
+| `Saves` | `accept`, `back`, `previous`, `next`, `show` (a row) |
+| `Naming` | `accept`, `back` |
+| `Title` | `accept` |
+| `Party`, `Training`, `Spoils` | `accept`, `back`, `member` of a row of `party`, `list.next`, `list.previous`, `tab.next`, `tab.previous` |
+| `Barter` | `accept`, `back`, `member`, `tab.next`, `tab.previous`, `appraise` |
+| `Crafting`, `Hint` | `accept`, `back` |
 | `BattleMenu` | `accept`, which is letting go of the button that holds it up |
 
 A command takes nothing, a `Row` of a list, or a `Share`: how far across the element within its padding the press was, in thousandths. An element in a list's row has the cursor go to that row before it asks. `GameSession.Ask` takes what's asked, and does it only while the kind of menu is up and would take the player's buttons: whatever a mod's menu shows, it can't have the game do what a controller couldn't then. A tape has [what was asked](recordings.md), never where.
@@ -374,6 +670,7 @@ A click on no element with a `press` is on the row under it, or in a menu with n
 - **A stack** places what's in it, so that has no `at`. `align` is the share of the room left over that goes before it, both ways: `[0, 1]` in a column is against the left and the bottom. Along a stack, `fill` is what the others leave, shared evenly, the odd pixels to the first. In one that's as large as its content, `fill` is the element's own content first and then what the stack's `minHeight` leaves over, which is how the conversation's line starts at the top of a box its choices end at the foot of.
 - **A margin** can be below 0, to hang over. Padding and a gap can't.
 - **What's hidden** (`visible`) takes no room and no gap. What's at `opacity` 0 keeps its room, and neither it nor a list in it is pointed at.
+- **A row that has nothing in it that's visible** has no room and no gap, as if the list hadn't it, whether or not the list scrolls.
 - **A list's rows** are as wide as it is in a column, and as tall as it is in a row, and as large as what's in them the other way. A row is pointed at across the whole of the list and down to where the next begins, so there's no gap between two that's on neither.
 - **A text** is drawn from the top left of its element within the padding, each line lined up by `textAlign`. Wrapped, it's cut at the right edge as the original's is. Without `wrap` or `ellipsis` it runs past the edge. `clip` cuts an element's picture, text and what's in it to its box.
 
@@ -384,7 +681,7 @@ The layout says where an element goes, and `MenuRun` then works out, at each tic
 - **`shift`** is `x` and `y` from where it's laid out. It takes no room there, as `x` and `y` don't.
 - **`orbit`** puts it on a circle about where it's laid out: `angle` in degrees clockwise from the top, and `radius`, with `radiusDown` for an oval. It stays upright.
 - **`turn`** and **`tint`** are its own picture's alone, not its box's nor of what's in it.
-- **`glide`** is how many ticks it takes to go where a value sends it. As its place in what it's in, its size, or anything of the list above changes by a value that doesn't move, it goes from where it's drawn now, so turned back half way it doesn't jump. Sent back to where it set out from it goes at the pace it was going, and takes as long as it had been on its way; sent anywhere else, it takes the whole time. The layout is as it will be at the end from the first, so what's stacked beside it is there at once, and one in another that also glides needs a `glide` of its own for its size. A menu that comes up, another style, or a page that starts over has it there at once; a window of another size leaves it as far off as it was. While the menu is gone its glides stand still, and what changed meanwhile is there at once as it comes back.
+- **`glide`** is how many ticks it takes to go where a value sends it. As its place in what it's in, its size, or anything of the list above changes by a value that doesn't move, it goes from where it's drawn now, so it doesn't jump. Sent on before it's there, it goes by all its ways at once, each in its own time and by its own ease (`MenuMover.SetOut`), so that a direction that's held doesn't have it stop and start. Sent back to where its last way set out from, it goes back along that at the pace it was going, and takes as long as it had been on its way. The layout is as it will be at the end from the first, so what's stacked beside it is there at once, and one in another that also glides needs a `glide` of its own for its size. A menu that comes up, another style, or a page that starts over has it there at once; a window of another size leaves it as far off as it was. While the menu is gone its glides stand still, and what changed meanwhile is there at once as it comes back.
 - **`ease`** is how a glide goes, and a [scroll](#a-list-that-scrolls) and a [change](#a-change): `Even`, `Out`, fast at first, or `InOut`, slow at both ends. Those two are the curves of the original's tweens (`MenuTween`). An element has one for all it does, but `easeBy` has others for its glide's `x`, `y`, `width` and `height`.
 - **`enter`** is where its glide brings it from as it comes to be there: an `x` and a `y` in what it's in, a `width`, a `height` and an `opacity`, any of them. That's as the menu comes up, or as its row or what it's in does. One that's made part way in, as a battle's can be, is as far on as it would be. Another style has it there at once.
 - **`snap`** has its place, its size and its orbit on whole units, down for the first two and toward the middle for the orbit, as the original's integers are.
@@ -400,14 +697,14 @@ A `Lines` menu's boxes and pictures are drawn on quarters of a unit, as 1.0 hand
 | `ticks` | How long it takes to get there, 0 for at once, by the element's `ease` |
 | `keep` | `InSight`, only as far as the cursor's row needs, or `Middle`, with it in the middle but near the ends |
 | `step` | Has it stop only at every so many units, such as a row and its gap, so that no row is cut in two. For `Middle` that's how the game's own pages go |
-| `carriesCursor` | Has the wheel bring the cursor along, to the nearest row that's wholly in sight. Otherwise it leaves the cursor where it is |
+| `carriesCursor` | Has the wheel bring the cursor along where the pointer is on no row, to the nearest that's wholly in sight. Otherwise it leaves the cursor where it is |
 
 - **The core knows the cursor's row and no more.** Where the view is belongs to `MenuScroller`, and is in no save and on no tape.
 - **Rows can be of any height,** a heading in one and a wrapped text in another. One that's taller than the window is seen from its top.
 - **Every row is measured, once** for as long as what's in it says the same, and only those that will be in sight on the way are laid out. So one of thousands costs a look at each row's values when the menu changes, and nothing else.
 - **It begins at its first row, and with the cursor's in sight,** each time the menu starts on something new (`IMenuModel.StartedFrom`), whatever it was left at.
 - **Pressed again on its way, it goes on from there** and the ways add up. One that's further than two windows starts two windows off, as nothing in between could be read.
-- **The wheel** turns the list that's under the pointer, a `step` or a row for a notch (`MenuRun.Turn`). The cursor stays, in sight or not, and the view stays where the wheel left it until the cursor is on another row. A row that's pointed at doesn't move the view either (`Hold`). A list with `carriesCursor` says which row the cursor is to be on (`MenuCarried`), which goes to the core and the tape as a pointed row does: for a menu whose button chooses the cursor's row as it's let go, so that what's chosen is always seen.
+- **The wheel** turns the list that's under the pointer, a `step` or a row for a notch (`MenuRun.Turn`). **The cursor goes to the row that comes under the pointer** (`MenuCarried`), as where the pointer is on a row that's the cursor's, and what's said of a row is what a click takes. It goes to the core and the tape as a pointed row does, and in a list that takes a while to get there it's the row that will be there. With the pointer on no list, in a tab the wheel turns the one that the cursor is in (`TurnUsed`), and the cursor stays, in sight or not. The view stays where the wheel left it until the cursor is on another row, and a row that's pointed at doesn't move it either (`Hold`). A list with `carriesCursor` that's turned with no pointer on it says which row the cursor is to be on: for a menu whose button chooses the cursor's row as it's let go, so that what's chosen is always seen.
 - **`<list>.above` and `.below`** are as it will be once it's there. A layout that those change is gone through once more. A list that two elements show has more if either does, and each scrolls by itself: pointed at in one, the other goes to that row.
 
 ### Rows with places of their own
@@ -421,7 +718,7 @@ A list with no `stack` gives each row all of its room, and what's drawn for a ro
 - **`Fade`** has one go as the other comes. Their shares are always a whole one between them.
 - **`Slide`** has them side by side, `x` or `y` apart. They go one way as a number in `on` goes up and the other as it goes down. A text or a picture only ever goes up, so a list that wraps round, or a page known by a name, needs a number from its model for which way.
 - **Changed again before it's over, all go on at once,** as the original's menus do in the port. One that's come back to is the same one, not a second.
-- An element that changes cuts nothing off: what it's in has `clip`.
+- **`clip`** cuts off what's in the element at its own edges while it changes, and only then, as a page that slides is cut and a long name on it at rest isn't. For one that's always cut, what it's in has a `clip`.
 - Its own place and size are there at once as it changes. What's to glide as well is what it's in.
 - A menu that comes up again, or that's on another screen, starts with none of what was there.
 
@@ -453,7 +750,7 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - A menu in no style, a root that isn't there or is in another element, and a height out of range: 240 to 1,080 for a `Lines` menu, and 100 to 4,096 for a `Native` one.
 - A style with no name, or whose lines aren't from 240 to 1,080. A look in place of itself, or of one that gives way to it in its turn, or one with no colour in place of one that has.
 - A part that isn't one, that comes round to itself, or that makes the menu more than 1,024 elements or 24 deep in all; what it isn't told and has to be, what it has no parameter for, and what's of another sort; something in an element whose part has no slot; and `slot` or `parameters` in a menu that's no part.
-- A track or a stop that isn't there, a transition the kind hasn't got or that takes more than ten seconds, and transitions in a part. A scene with no size, in a row, of parts the model hasn't, or whose track plays nothing; a request to what's no actor; and a camera that looks at where it is. A `screen` in any menu but the pause menu.
+- A track or a stop that isn't there, a transition the kind hasn't got or that takes more than ten seconds, and transitions in a part. A scene with no size, in a row, of parts the model hasn't, or whose track plays nothing; a request to what's no actor; and a camera that looks at where it is. A `screen` that the kind hasn't got. A `narrow` with no `maxWidth` or no text, or that's no look with a colour.
 - A game with no menu for a kind, or one of another kind.
 
 **The game refuses to start with a mod whose menu has a problem,** as with any other ([plugins](plugins.md)). The editor goes on: a patch with something in it that can't be read doesn't apply, a menu that can't be had gives way to the base game's (`MenuPlan.Used`), and one that can be read but not worked out loses the elements that are in nothing, with a share of nothing taken as 0. One with no root to go by shows every element that's in no other. Laying out never throws, and always ends: `MenuLayoutTests` gives it thousands of random menus and texts.
@@ -503,6 +800,40 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - **The world isn't in it.** `darkness` is black over a world that's drawn on ([runtime](runtime.md)), and a window narrower than 4:3 has the same past the screen's edges (`UiScreen.Beyond`), as `darkness` is the first thing in the menu, plain, and over all of its screen.
 - **It has no `fadeOut`** to speak of, as it's gone once the world is bright. A track does that.
 
+## The System tab
+
+Five menus, `aidyn:menu/system`, `options`, `saves`, `naming` and [the Theatre](#the-theatre), which the pause menu, the title and the short pause all show on their `system` [screen](#screens) (`SystemMenusView`). `SystemMenus` in the importer writes them, `SystemMenusTests` holds them to 1.0's arithmetic, and [the pause menu's doc](pause-menu.md#the-system-tab) has what 1.0 does.
+
+- **Each is there twice, by `where` it's up:** elements that begin `paper_` are on the pause menu's paper, in the original's 320 × 240 frame, and those that begin `boxed_` are in a feathered black box, for the title and the short pause. The two have looks of their own (`options_row` and `title_options_row`).
+- **A page comes and goes by two [tracks](#tracks),** `quickly` on the paper and `slowly` in a box, 60 and 20 of 255 a tick, as 1.0 has them. The core counts the same ticks (`SystemMenu.Fading`), and takes presses meanwhile.
+- **Where a page has scrolled to is the menu's,** as with [any list](#a-list-that-scrolls). A tape from before that still has the wheel's scroll of a page on it (`Pointed.View`), which does nothing.
+- **A save's page slides** by a `change` for `turned`, 30 ticks of 1.0's 60, the user's choice ([the slide](pause-menu.md#saving-and-loading)).
+
+**What a menu shows never changes what's allowed.** Saving where the game can't be saved, loading in a battle and fleeing where that's not to be had are refused by the core, whoever asks.
+
+**No mod can lock a player out of a row.** The stick and the keys go through the core's rows whatever a menu shows. While the cursor is on a row that a mod's list or options have no element for, the game's own menu is up in place of it, and the mod's is back once the cursor is on one that it has (`SystemMenusView.Whole`, by `MenuRun.Has`). The list is only asked while it's up itself, as it has no rows under its own pages. So Controls and Quit can always be had, a mod that leaves a row out sees that it did, and nothing of it is the core's or on a tape. An element that's there and can't be seen, being clear or off the screen, counts as there.
+
+## The title and the short pause
+
+`aidyn:menu/title` has the logo, which comes and goes by the model's `logo`, Press Start, and the System tab's `screen` in the middle. The title's fades from black and to a new game are the runtime's, over it. **The intro cards are the game's own** (`cards`), as one of them is a scene with a camera of its own going round it, which no other menu would want of the format. `aidyn:menu/short_pause` has `darkness`, by the core's `dark`, and the same `screen`.
+
+## The Party tab's menus
+
+Seven kinds, all on one `MenuTab` that `PartyViews` makes, for the pause menu and for the editor's previews of a shop, loot, a trainer and the tab: the windows `aidyn:menu/party`, `barter`, `training` and `spoils`, of which one is up; and over it `crafting`, `details` and `hint`, a skill's popup, C-down's details and the help. `PartyMenus` in the importer writes them, and [the pause menu's own doc](pause-menu.md#the-party-tab) has what 1.0 does.
+
+- **What they have alike is in parts,** so a mod that changes one changes it in all of them: `party_page`, the page with the member shown on it; `party_portrait`; `party_list`, a list with its title and `party_arrows`; `party_steps`, the mouse's arrows by the title; a row each, `party_item`, `party_skill`, `party_stat` and `party_spell`; and `party_parchment`. The looks are `party_row`, `party_words`, `party_number`, `party_gain`, `party_loss`, `party_parchment` and its shadow.
+- **The portraits are the `party` list,** in a holder of no size, each placed by `place`, how far round it is from the member shown. As the list's rows are known by `number`, another member shown has each `glide` to its next frame, 15 ticks, in and out.
+- **What changes over is counted by the core,** as the original starts its tweens whether or not a number comes out another: `member.changes` for the numbers, and `member.worn.<slot>.changes` for each slot. The name goes by `member.number`, and the icons of the aspect and the school by themselves. Gold changes at once.
+- **The lists slide** by `list.number`, which goes on up past the last list, so that they always go the way the stick went. A trainer's go with the member's.
+- **A list that isn't used,** the pile or the party's items, has no row that's `chosen`, though its cursor is kept in sight (`IMenuModel.IsUsed`). So has a member's beside a trainer's while they haven't what the trainer's cursor is on.
+- **The lists are under the parchment,** whose shadow reaches over their left edge, in all but what a battle came to, which has them over it.
+- **The veil** is the page's last picture, over everything in the window, as solid as `veil` says.
+- **What's said of a row is lines of words, not pictures of them:** `about.lines`, `about.needs` and `about.totals` in the windows, for a menu that shows it beside the list all the time, and the same with no `about.` in `Details`. The windows' are worked out only if a menu asks for them.
+- **What's asked for is a button's work.** `member` is refused in a shop and the loot, as C-left is, and everything is while a popup is up. A click on a row is A on it. With the details up a click does nothing.
+- **Two places are the main font's though their text is in the slim one,** as the original measured them so: a popup's title is centred, and who gained a level starts, by a text in the other font that isn't drawn.
+
+`PartyMenusTests` holds them to 1.0's arithmetic.
+
 ## The battle screen
 
 `aidyn:menu/battle` is everything over the arena but the held menus, and `aidyn:menu/battle_menu` is those. `BattleMenus` in the importer writes both, with the looks `battle_log`, `battle_radar`, `battle_menu_box` and `battle_menu_row`, and [ui](ui.md#the-battle-screen) has what 1.0 does. `BattleScreenMenuTests` holds them to its arithmetic and the user's captures.
@@ -533,4 +864,4 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 
 ## What's left
 
-The tabs, loot, shops, training, the windows after a battle and the journal are still views of their own in the pause menu, and backdrops and the help menu are too. Lua comes with the menus that need it ([roadmap](../roadmap.md#moddable-menus)).
+The World tab and the journal are still views of their own in the pause menu, and backdrops and the help menu are too. Lua comes with the menus that need it ([roadmap](../roadmap.md#moddable-menus)).

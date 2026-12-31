@@ -19,6 +19,32 @@ public enum MenuKind
     Theatre,
     /// <summary>What's round the pause menu's tabs, and holds them: the scroll that they're on, and the world darkened behind it.</summary>
     Pause,
+    /// <summary>The System tab, wherever it's up: its list, and the paper or the boxes under it and the pages over it.</summary>
+    System,
+    /// <summary>The options, all their pages.</summary>
+    Options,
+    /// <summary>The save and load screens.</summary>
+    Saves,
+    /// <summary>What a name is entered on.</summary>
+    Naming,
+    /// <summary>The title screen: the logo, and the menu that comes up in its place.</summary>
+    Title,
+    /// <summary>What's round the menu that comes up over a cinematic, a cut-scene, a conversation or a battle that's going on.</summary>
+    ShortPause,
+    /// <summary>The pause menu's Party tab: the member shown and the others, what they wear, and their four lists.</summary>
+    Party,
+    /// <summary>What's in its place at a container and in a shop: a pile, and the party's inventory beside it.</summary>
+    Barter,
+    /// <summary>What's in its place at a trainer: what's taught, and the member's skills or spells beside it.</summary>
+    Training,
+    /// <summary>What's in its place after a battle: what it came to, and what experience can be spent on.</summary>
+    Spoils,
+    /// <summary>What comes up over those, for as long as its button is held, about the row the cursor is on.</summary>
+    Details,
+    /// <summary>What a skill can do or make, over the Party tab.</summary>
+    Crafting,
+    /// <summary>A few words of help over a shop, loot or training, such as at the first potion.</summary>
+    Hint,
     /// <summary>What a battle has on the screen: both sides' portraits with their health, the log and the radar.</summary>
     Battle,
     /// <summary>What comes up in a battle for as long as its button is held, to choose a spell, a skill, a potion or an item from.</summary>
@@ -329,7 +355,7 @@ public enum MenuKeep
 /// <param name="Ticks">How many ticks it takes to get there. There are 60 in a second. 0 is at once.</param>
 /// <param name="Keep">Whether the cursor's row is only kept in sight, or in the middle.</param>
 /// <param name="Step">Has it stop only at every so many of the menu's units, such as from one row to the next where they're all as tall, so that none is cut in two. None is anywhere.</param>
-/// <param name="CarriesCursor">Whether the wheel brings the cursor along, to the nearest row that's still in sight. Otherwise it leaves the cursor where it is, in sight or not.</param>
+/// <param name="CarriesCursor">Whether the wheel brings the cursor along where the pointer is on no row, to the nearest that's still in sight. Otherwise it leaves the cursor where it is, in sight or not. With the pointer on a row, that's the cursor's.</param>
 public sealed record MenuScroll(float Ticks = 0, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuKeep Keep = MenuKeep.InSight, int? Step = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool CarriesCursor = false);
 
@@ -350,8 +376,10 @@ public enum MenuChangeHow
 /// <param name="How">Whether they fade or slide.</param>
 /// <param name="X">For a slide, how far right what comes starts from when a number in <c>on</c> goes up. When one goes down it's as far left. What's no number always goes up.</param>
 /// <param name="Y">For a slide, how far down.</param>
+/// <param name="Clip">Whether what's in the element is cut off at its edges as it changes, and only then.</param>
 public sealed record MenuChange([property: JsonConverter(typeof(OneOrMoreNamesConverter))] IReadOnlyList<string> On, float Ticks,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuChangeHow How = MenuChangeHow.Fade, int X = 0, int Y = 0)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuChangeHow How = MenuChangeHow.Fade, int X = 0, int Y = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Clip = false)
 {
     /// <summary>The most values that one is for.</summary>
     public const int Most = 16;
@@ -398,8 +426,18 @@ public sealed record MenuMap(MenuValue<bool>? Whole = null);
 /// <param name="Picture">The corners and edges of the element's own image, with either kind of box or none.</param>
 /// <param name="Buttons">How the buttons in the text are drawn, such as <c>{button.use}</c>'s. With none, each is its name in a small box in the text's colour.</param>
 /// <param name="Shadow">A shadow under the text's letters.</param>
+/// <param name="Slim">When the text is in the game's slim font, whichever that is, rather than its main one, or null for never. A look with a <c>font</c> of its own has that.</param>
 public sealed record MenuLookRecord(RecordId Id, string? Label = null, [property: RefersTo(RecordTypes.Font)] RecordId? Font = null, int? Size = null, Rgba? Color = null,
-    MenuChosen? Chosen = null, BoxStyle? Box = null, NineSlice? Slices = null, PictureStyle? Picture = null, MenuButtons? Buttons = null, MenuShadow? Shadow = null);
+    MenuChosen? Chosen = null, BoxStyle? Box = null, NineSlice? Slices = null, PictureStyle? Picture = null, MenuButtons? Buttons = null, MenuShadow? Shadow = null, MenuSlim? Slim = null);
+
+/// <summary>When a text is in the game's slim font.</summary>
+public enum MenuSlim
+{
+    /// <summary>Always.</summary>
+    Always,
+    /// <summary>Where it would be wider than its element's <c>maxWidth</c> in the main one.</summary>
+    TooWide,
+}
 
 /// <summary>A shadow under a text's letters: the letters again in another colour, a little way off, and as solid as the text is.</summary>
 /// <param name="Color">Its colour.</param>

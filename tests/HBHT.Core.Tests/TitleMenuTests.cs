@@ -1,6 +1,6 @@
+using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
-using HBHT.Core.Ui;
 
 namespace HBHT.Core.Tests;
 
@@ -76,14 +76,13 @@ public class TitleMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugins
     }
 
     [Fact]
-    public void TheTitlesListIsNewGameLoadGameAndOptionsInOffWhiteThenThePortsQuitGame()
+    public void TheTitlesListIsNewGameLoadGameAndOptionsThenThePortsQuitGame()
     {
         var menu = TitleMenu(Characters.Create(Characters.Alaron()));
 
         Assert.Equal([SystemItem.NewGame, SystemItem.LoadGame, SystemItem.Options, SystemItem.Quit], menu.Items.Rows);
         Assert.Equal(["L159", "L160", "L161", "Quit Game"], menu.Items.Rows.Select(menu.Label));
-        Assert.Same(SystemStyle.Title, menu.Style);
-        Assert.Equal(new Rgba(225, 225, 225, 255), menu.Style.Text);
+        Assert.Equal((SystemPlace.Title, true), (menu.Where, menu.Title));
         // B on the list does nothing: there's no menu to close.
         Assert.False(menu.Back());
         Assert.Equal(SystemPage.List, menu.Page);
@@ -142,16 +141,12 @@ public class TitleMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugins
         var menu = TitleMenu(Characters.Create(Characters.Alaron()));
         menu.FadeIn();
         Assert.True(menu.Fading);
-        List<byte> alphas = [];
-        while (menu.Fading)
-        {
+        var ticks = 0;
+        for (; menu.Fading; ticks++)
             menu.Step();
-            alphas.Add(menu.PageAlpha);
-        }
 
         // IntroMenu.Step (0x80042d0c): 13 ticks.
-        Assert.Equal(13, alphas.Count);
-        Assert.Equal([20, 40, 60], alphas.Take(3));
+        Assert.Equal(13, ticks);
     }
 
     [Fact]

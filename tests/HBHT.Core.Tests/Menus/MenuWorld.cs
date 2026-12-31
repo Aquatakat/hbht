@@ -32,8 +32,8 @@ internal sealed class TestModel : IMenuModel
 }
 
 /// <summary>
-/// A base plugin with little in it for menus to be laid out over: the test font as <c>aidyn:font/0</c> ('a' 5 wide, 'b' 6, 'c' 4, 'd' 8, ' ' 3, a line 11), the look
-/// <c>aidyn:menulook/conversation_line</c>, which is white text in a box, <c>aidyn:menulook/slow</c>, whose pulse hardly shows, and the pictures <c>aidyn:image/0x0001</c>, 40 × 30, and <c>0x0002</c>, 8 × 8.
+/// A base plugin with little in it for menus to be laid out over: the test font as <c>aidyn:font/0</c> ('a' 5 wide, 'b' 6, 'c' 4, 'd' 8, ' ' 3, a line 11), a slimmer one ('a' 3 wide) as the game's slim one, the look
+/// <c>aidyn:menulook/slim</c>, which is in it, <c>fitting</c>, which is where it has to be, <c>aidyn:menulook/conversation_line</c>, which is white text in a box, <c>aidyn:menulook/slow</c>, whose pulse hardly shows, and the pictures <c>aidyn:image/0x0001</c>, 40 × 30, and <c>0x0002</c>, 8 × 8.
 /// </summary>
 public sealed class MenuWorld : IDisposable
 {
@@ -47,6 +47,11 @@ public sealed class MenuWorld : IDisposable
         var dir = _temp.Add(BasePlugin.Folder, null, ("a.json", """
             [{ "id": "aidyn:font/0", "sheet": { "image": "aidyn:image/0x001C", "rows": 4, "columns": 2, "cellWidth": 8, "cellHeight": 9, "widths": [3, 5, 6, 7, 1, 4, 1, 8],
                 "glyphs": { " ": 0, "a": 1, "b": 2, "\u007F": 3, "c": 5, "d": 7 }, "buttonColors": { "\u007F": [0, 0, 164, 255] } } },
+             { "id": "aidyn:font/1", "sheet": { "image": "aidyn:image/0x001C", "rows": 4, "columns": 2, "cellWidth": 8, "cellHeight": 9, "widths": [2, 3, 4, 5, 1, 2, 1, 6],
+                "glyphs": { " ": 0, "a": 1, "b": 2, "\u007F": 3, "c": 5, "d": 7 }, "buttonColors": { "\u007F": [0, 0, 164, 255] } } },
+             { "id": "aidyn:game/0", "menus": { "Conversation": "aidyn:menu/conversation" }, "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/1" },
+             { "id": "aidyn:menulook/slim", "color": [255, 255, 255, 255], "slim": "Always" },
+             { "id": "aidyn:menulook/fitting", "color": [255, 255, 255, 255], "slim": "TooWide" },
              { "id": "aidyn:menulook/conversation_line", "color": [255, 255, 255, 255], "box": { "fill": [0, 0, 0, 128] }, "chosen": { "pulse": { "color": [0, 0, 0, 255], "ticks": 10 } } },
              { "id": "aidyn:menulook/slow", "color": [100, 100, 100, 255], "chosen": { "pulse": { "color": [104, 104, 104, 255], "ticks": 40 } } },
              { "id": "aidyn:menustyle/original", "name": "Original", "lines": 240, "order": 1 },

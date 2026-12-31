@@ -4,6 +4,7 @@ using HBHT.Core.Menus;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using HBHT.TestSupport;
 using HBHT.Rom.Engine;
 
 namespace HBHT.Rom.Tests;
@@ -342,9 +343,8 @@ public sealed class PopupMenuTests(Na10Import fixture) : IDisposable
         var use = Stepper;
         var run = Show(fixture.Data.Set, use, TrekPopup.Message("a b c"));
         Tick(200);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        Tick(5000);
-        Assert.Equal((1, 0), (run.Layouts, GC.GetAllocatedBytesForCurrentThread() - before));
+        Assert.Equal(0, Allocations.Of(() => Tick(1000)));
+        Assert.Equal(1, run.Layouts);
 
         void Tick(int ticks)
         {

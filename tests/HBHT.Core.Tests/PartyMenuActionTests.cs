@@ -340,10 +340,10 @@ public class PartyMenuActionTests
         var flask = party.Inventory.Catalog[PotionId(BasePotion.FireFlask)];
         var fighter = InBattle(party, member);
         var sword = party.Inventory.Catalog[Sword.Id].Icon;
-        Assert.Equal(sword, menu.SlotImage(EquipmentSlot.Weapon));
+        Assert.Equal(sword, menu.WornIcon(EquipmentSlot.Weapon, member));
 
         (fighter.Action, fighter.Potion) = (Core.Combat.CombatAction.Flask, flask);
-        Assert.Equal(flask.Icon, menu.SlotImage(EquipmentSlot.Weapon));
+        Assert.Equal(flask.Icon, menu.WornIcon(EquipmentSlot.Weapon, member));
         Assert.Equal(flask.Icon, menu.WornIcons[(int)EquipmentSlot.Weapon]);
         Assert.Equal(Sword.Id, member.Equipment.Weapon?.Id);
     }
@@ -450,44 +450,24 @@ public class PartyMenuActionTests
     }
 
     /// <summary>
-    /// A healing potion drunk from the Party tab changes the header as a member change does (PartyMenu.InventoryA ends with
-    /// PartyMenu.HealthGoldChange): the hit points, their maximum and the level crossfade from what they were, and the bar
-    /// tweens to the new share, over 15 frames on the menu's curve, finishing a frame later. The portraits stay, and no
-    /// member change starts until it has finished.
+    /// A healing potion drunk from the Party tab has the header's numbers change over as a member change does (PartyMenu.InventoryA ends with PartyMenu.HealthGoldChange), and nothing of the silhouette.
     /// </summary>
     [Fact]
-    public void ADrunkHealingPotionCrossfadesTheHitPointsAndTweensTheBar()
+    public void ADrunkHealingPotionChangesTheNumbersOver()
     {
         var (party, member) = Setup(null, PotionData.Member("Brenna", 1));
         party.Inventory.Add(PotionId(BasePotion.Healing));
         member.TakeDamage(1000);
         var menu = Menu(party);
         menu.Random = new ScriptedRandom(RandomFor.Range(15, 25, 20));
-        var before = new HeaderNumbers(0, member.MaxHp, member.Level);
-        Assert.Equal(before, menu.Numbers);
 
         PointAt(menu, r => r.Item.Id == PotionId(BasePotion.Healing));
         menu.Accept();
         Assert.Equal((int)(0.2f * member.MaxHp), member.Hp);
-        Assert.Equal(before, Assert.Single(menu.NumbersChange.Past).From);
-        Assert.False(menu.MemberChange.Moving);
-        Assert.True(menu.Changing);
-
-        const int width = 80;
-        var to = menu.HealthBar(width);
-        Assert.True(to > 0);
-        for (var frame = 0; frame <= PartyMenu.MemberFrames; frame++)
-        {
-            var change = MenuTween.Ease(frame, PartyMenu.MemberFrames);
-            Assert.Equal(change, menu.NumbersChange.Now);
-            Assert.Equal(MenuTween.Value(0, to, change), (int)menu.NumbersChange.Blend(to, was => was.Bar(width)));
-            Frames(menu, 1);
-        }
-        Assert.False(menu.NumbersChange.Moving);
-        Assert.Equal(1, menu.NumbersChange.Now);
-        Assert.False(menu.Changing);
+        Assert.Equal(1, menu.NumberChanges);
+        Assert.All(Enum.GetValues<EquipmentSlot>(), s => Assert.Equal(0, menu.SlotChanges(s)));
         menu.ChangeMember(1);
-        Assert.Equal(1, menu.Member);
+        Assert.Equal((1, 2), (menu.Member, menu.NumberChanges));
     }
 
     /// <summary>A potion refused with a message leaves the header as it is.</summary>
@@ -502,46 +482,54 @@ public class PartyMenuActionTests
         menu.Accept();
 
         Assert.Equal(PotionData.Messages.PotionNotNow, menu.Message!.Text);
-        Assert.False(menu.NumbersChange.Moving);
-        Assert.False(menu.SlotsChange.Moving);
-        Assert.False(menu.Changing);
+        Assert.Equal(0, menu.NumberChanges);
     }
 
     /// <summary>
-    /// Putting an item on or taking it off crossfades the silhouette from what it wore, and the header's numbers with it
-    /// (PartyMenu.EquipmentChange and HealthGoldChange); the staff that stays changes nothing.
+    /// Putting an item on or taking it off has its slot of the silhouette change over, and the header's numbers with it (PartyMenu.EquipmentChange and HealthGoldChange); the staff that stays changes nothing.
     /// </summary>
     [Fact]
-    public void EquippingCrossfadesTheSilhouetteAndTheNumbers()
+    public void EquippingChangesItsSlotAndTheNumbersOver()
     {
         var (party, member) = Setup();
         party.Inventory.Add(Sword.Id);
         party.Inventory.Add(Staff.Id);
         var menu = Menu(party);
+        (int, int, int) Changes() => (menu.SlotChanges(EquipmentSlot.Weapon), menu.SlotChanges(EquipmentSlot.Helmet), menu.NumberChanges);
 
         PointAt(menu, r => r.Item.Id == Sword.Id);
         menu.Accept();
-        Assert.Equal([(null, 1f), (Sword.Icon, 0f)], menu.SlotShares(EquipmentSlot.Weapon));
-        Assert.Equal(Sword.Icon, menu.Worn(EquipmentSlot.Weapon)!.Item.Icon);
-        Assert.Equal([(null, 1f)], menu.SlotShares(EquipmentSlot.Helmet));
-        Assert.Equal(menu.Numbers, Assert.Single(menu.NumbersChange.Past).From);
-        Assert.Equal(0, menu.SlotsChange.Now);
+        Assert.Equal((1, 0, 1), Changes());
+        Assert.Equal(Sword.Icon, menu.WornIcon(EquipmentSlot.Weapon, member));
 
-        Frames(menu, PartyMenu.MemberFrames + 1);
-        Assert.False(menu.SlotsChange.Moving);
         PointAt(menu, r => r.Item.Id == Sword.Id);
         menu.Accept();
-        Assert.Equal([(Sword.Icon, 1f), (null, 0f)], menu.SlotShares(EquipmentSlot.Weapon));
-        Assert.Null(menu.Worn(EquipmentSlot.Weapon));
+        Assert.Equal((2, 0, 2), Changes());
+        Assert.Null(menu.WornIcon(EquipmentSlot.Weapon, member));
 
-        Frames(menu, PartyMenu.MemberFrames + 1);
         Assert.Equal(EquipRefusal.None, party.Equip(member, Staff.Id));
         menu.Refresh();
         PointAt(menu, r => r.Item.Id == Staff.Id);
         menu.Accept();
         Assert.NotNull(menu.Message);
-        Assert.False(menu.SlotsChange.Moving);
-        Assert.False(menu.NumbersChange.Moving);
+        Assert.Equal((2, 0, 2), Changes());
+    }
+
+    /// <summary>Another member's silhouette changes over only where one of them wears something and the other nothing, one worn item changing to another at once: the user's choice.</summary>
+    [Fact]
+    public void AMemberChangeChangesOverOnlyTheSlotsThatFillOrEmpty()
+    {
+        var odo = PotionData.Member("Odo", 1);
+        var (party, _) = Setup(null, odo, PotionData.Member("Maren", 2));
+        party.Inventory.Add(Sword.Id, 2);
+        var menu = Menu(party);
+        Assert.Equal(EquipRefusal.None, party.Equip(party.Slots[0]!, Sword.Id));
+        Assert.Equal(EquipRefusal.None, party.Equip(odo, Sword.Id));
+
+        menu.ChangeMember(1);
+        Assert.Equal(0, menu.SlotChanges(EquipmentSlot.Weapon));
+        menu.ChangeMember(1);
+        Assert.Equal((1, 2), (menu.SlotChanges(EquipmentSlot.Weapon), menu.NumberChanges));
     }
 
     /// <summary>Reading a scroll teaches its spell and says so, naming the reader and the spell; reading it again says they know it.</summary>
@@ -690,12 +678,11 @@ public class PartyMenuActionTests
         Assert.Equal($"{MenuText.Health}|{brenna.Hp}|{brenna.MaxHp}|", targets.Rows.Rows[0].Health);
 
         var hp = brenna.Hp;
-        var header = menu.Numbers;
+        var changes = menu.NumberChanges;
         menu.Accept();
         Assert.Equal($"440|Alaron|Brenna|{brenna.Hp - hp}", menu.Message!.Text);
-        // The result crossfades the header, the Healer's, from before the Stamina it cost (MenuPopup.ShowResult).
-        Assert.Equal(header, Assert.Single(menu.NumbersChange.Past).From);
-        Assert.NotEqual(header, menu.Numbers);
+        // The result has the header change over (MenuPopup.ShowResult).
+        Assert.Equal(changes + 1, menu.NumberChanges);
         Assert.Equal(hp + 2 * 2 + 5, brenna.Hp);
         Assert.Equal(healer.Stats.Base(Stat.Stamina) - 3, healer.Stats.Modified(Stat.Stamina));
 
@@ -831,7 +818,7 @@ public class PartyMenuActionTests
         while (menu.DetailsPane.Showing)
         {
             menu.Step();
-            alphas.Add(menu.DetailsPane.Alpha);
+            alphas.Add(menu.DetailsPane.Fade?.Alpha ?? 0);
             if (!menu.DetailsPane.Showing)
                 break;
             menu.MoveCursor(1);
@@ -854,14 +841,14 @@ public class PartyMenuActionTests
         menu.PressDetails();
         for (var i = 0; i < 20; i++)
             menu.Step();
-        Assert.Equal((PopupFadeState.Open, 255), (menu.DetailsPane.Fade!.State, menu.DetailsPane.Alpha));
+        Assert.Equal((PopupFadeState.Open, 255), (menu.DetailsPane.Fade!.State, menu.DetailsPane.Fade.Alpha));
 
         // Let go, they start out on the next update, and fade from the one after.
         menu.ReleaseDetails();
         menu.Step();
-        Assert.Equal((PopupFadeState.Closing, 255), (menu.DetailsPane.Fade!.State, menu.DetailsPane.Alpha));
+        Assert.Equal((PopupFadeState.Closing, 255), (menu.DetailsPane.Fade!.State, menu.DetailsPane.Fade.Alpha));
         menu.Step();
-        Assert.Equal(195, menu.DetailsPane.Alpha);
+        Assert.Equal(195, menu.DetailsPane.Fade?.Alpha);
         menu.PressDetails();
         for (var i = 0; i < 4; i++)
             menu.Step();

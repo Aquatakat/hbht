@@ -1,4 +1,5 @@
 using HBHT.Core.Audio;
+using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;
@@ -71,6 +72,9 @@ public sealed class ShortPause
     /// <summary>Whether it has left: the world back at full brightness after it was closed.</summary>
     public bool Left { get; private set; }
 
+    /// <summary>How many ticks it has been stepped, which its menu goes by (<see cref="Menus.ShortPauseModel"/>).</summary>
+    public int Ticks { get; private set; }
+
     /// <summary>The list's and its box's alpha as a whole, 0 to 255: 255 while it's up, falling by 20 a tick as it leaves.</summary>
     public byte Alpha { get; private set; } = 255;
 
@@ -83,6 +87,7 @@ public sealed class ShortPause
     /// </summary>
     public void Step(Func<MenuAction, bool> held)
     {
+        Ticks++;
         if (Ended is not null)
         {
             Tint = WorldTint.Brighter(Tint);

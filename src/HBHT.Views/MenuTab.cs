@@ -12,13 +12,13 @@ namespace HBHT.Views;
 public sealed partial class MenuTab : Control, IPauseTab
 {
     private readonly Control? _under;
-    private readonly (MenuView View, Func<string, Pointed> Rows)[] _menus;
+    private (MenuView View, Func<string, Pointed?> Rows)[] _menus;
     private readonly Mouse _mouse;
     private bool _isShowing = true;
 
     /// <param name="under">A view that isn't a record yet, which the menus are over, or null.</param>
-    /// <param name="menus">The menus, the first of them under the rest, and what a tape calls the rows of each one's lists.</param>
-    public MenuTab(Control? under, params (MenuView View, Func<string, Pointed> Rows)[] menus)
+    /// <param name="menus">The menus, the first of them under the rest, and what a tape calls the rows of each one's lists, or null for a list that the mouse has no cursor to put on.</param>
+    public MenuTab(Control? under, params (MenuView View, Func<string, Pointed?> Rows)[] menus)
     {
         (_under, _menus, MouseFilter) = (under, menus, MouseFilterEnum.Ignore);
         if (under is not null)
@@ -29,6 +29,20 @@ public sealed partial class MenuTab : Control, IPauseTab
             AddChild(view);
         }
         AddChild(_mouse = new Mouse(this) { MouseFilter = MouseFilterEnum.Ignore });
+    }
+
+    /// <summary>What the wheel does in a menu, where the pointer is on no list that it turns, before it turns the one that the cursor moves in. Null for nothing. Whether it did anything.</summary>
+    public Func<MenuView, int, bool>? Wheel { get; init; }
+
+    /// <summary>Puts another menu over one of them, in its screen as they are, and to be shown in its place.</summary>
+    public void Add(MenuView view, MenuView over)
+    {
+        var at = Array.FindIndex(_menus, m => m.View == over);
+        (view.Screen, view.IsInOne) = (over.Screen, over.IsInOne);
+        view.SetAnchorsPreset(LayoutPreset.TopLeft);
+        _menus = [.. _menus[..(at + 1)], (view, _menus[at].Rows), .. _menus[(at + 1)..]];
+        over.AddSibling(view);
+        Fit();
     }
 
     /// <summary>Whether any of its menus is drawn at the window's own pixels.</summary>
@@ -69,8 +83,15 @@ public sealed partial class MenuTab : Control, IPauseTab
 
     public float Veil
     {
-        set => (_under as IPauseTab)?.Veil = value;
+        set
+        {
+            (_under as IPauseTab)?.Veil = value;
+            Veiled?.Invoke(value);
+        }
     }
+
+    /// <summary>Told how far it's veiled, for what its menus show to know.</summary>
+    public Action<float>? Veiled { private get; init; }
 
     public void Activate(bool showing)
     {
@@ -89,7 +110,7 @@ public sealed partial class MenuTab : Control, IPauseTab
         Fit();
     }
 
-    private (MenuView View, Func<string, Pointed> Rows)? Up
+    private (MenuView View, Func<string, Pointed?> Rows)? Up
     {
         get
         {
@@ -125,7 +146,8 @@ public sealed partial class MenuTab : Control, IPauseTab
             return;
         var at = (InputEventMouse)mouse.Duplicate();
         at.Position = view.Screen!.ToWindow(on.GetGlobalTransform() * mouse.Position);
-        if (MenuPointer.For(view, rows).Take(view, at))
+        var pointer = MenuPointer.For(view, rows);
+        if (pointer.Take(view, at) || UiPointer.Wheel(at) is not 0 and var notches && (Wheel?.Invoke(view, notches) == true || pointer.TurnUsed(view, notches)))
             on.AcceptEvent();
     }
 

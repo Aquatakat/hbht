@@ -14,9 +14,9 @@ namespace HBHT.Views;
 public sealed record MenuPointer(Func<string, int, bool> Point, Action<string, int> Ask, Action Accept)
 {
     /// <summary>The one that hands what it comes to on by <see cref="UiPointer"/>.</summary>
-    /// <param name="rows">What a tape calls the rows of each of the menu's lists, by the list's name.</param>
-    public static MenuPointer For(MenuView view, Func<string, Pointed> rows) =>
-        new((list, row) => UiPointer.Point(rows(list), row), (command, number) => UiPointer.Ask(view.Model.Kind, command, number), UiPointer.Accept);
+    /// <param name="rows">What a tape calls the rows of each of the menu's lists, by the list's name, or null for one it has no cursor to put on.</param>
+    public static MenuPointer For(MenuView view, Func<string, Pointed?> rows) =>
+        new((list, row) => rows(list) is { } on && UiPointer.Point(on, row), (command, number) => UiPointer.Ask(view.Model.Kind, command, number), UiPointer.Accept);
 
     /// <summary>Takes an event, whose place is a point of the window. Whether it was for the menu, whatever came of it.</summary>
     public bool Take(MenuView view, InputEventMouse e)
@@ -24,7 +24,7 @@ public sealed record MenuPointer(Func<string, int, bool> Point, Action<string, i
         var at = view.FromWindow(e.Position);
         if (UiPointer.Wheel(e) is not 0 and var notches)
         {
-            // The rows go by under it, so what it's on is only the cursor's once it moves.
+            // The rows go by under it, and the cursor is on whichever it's on then, as what's said of that and what a click takes are to be the same.
             if (view.Turn(at, notches, out var isList, out var carried) && carried is var (list, row))
                 PointAt(view, list, row);
             return isList;
@@ -45,12 +45,24 @@ public sealed record MenuPointer(Func<string, int, bool> Point, Action<string, i
         return true;
     }
 
+    /// <summary>The wheel where the pointer is on no list: it turns the one that the cursor moves in, and leaves the cursor alone but where the list carries it.</summary>
+    public bool TurnUsed(MenuView view, int notches)
+    {
+        if (!view.TurnUsed(notches, out var carried))
+            return false;
+        if (carried is var (list, row))
+            PointAt(view, list, row);
+        return true;
+    }
+
     private bool Hover(MenuView view, Vector2 at) => view.RowAt(at) is { } row && PointAt(view, row.List, row.Row);
 
     private bool PointAt(MenuView view, string list, int row)
     {
+        if (!Point(list, row))
+            return false;
         // A row that's pointed at stays under the pointer.
         view.Menu.Hold(list, row);
-        return Point(list, row);
+        return true;
     }
 }

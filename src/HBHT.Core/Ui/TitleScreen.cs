@@ -64,12 +64,6 @@ public sealed class TitleScreen
     /// <summary>The screen's fade out as the title ends: 0.05 a tick (the float at <c>0x800d2190</c>), 20 ticks.</summary>
     public const int LeaveTicks = 20;
 
-    /// <summary>The logo's shadow, the logo and PRESS START (<c>IntroMenu.ShowPressStart</c>).</summary>
-    public static readonly RecordId LogoShadow = MenuImages.LogoShadow, Logo = MenuImages.Logo, PressStart = MenuImages.PressStart;
-
-    /// <summary>Where the logo's shadow, the logo and PRESS START are drawn in the 320 × 240 frame.</summary>
-    public static readonly (int X, int Y) LogoShadowAt = (40, 20), LogoAt = (54, 20), PressStartAt = (123, 205);
-
     /// <summary>PRESS START's blink (<c>IntroMenu.Blink</c>): it counts to 101 and goes back to 70, turning on or off each time.</summary>
     public const int BlinkTop = 101, BlinkBack = 70;
 
@@ -134,6 +128,9 @@ public sealed class TitleScreen
     /// <summary>How bright everything is, 0 to 1: the whole screen fades out as the title ends.</summary>
     public float Brightness { get; private set; } = 1;
 
+    /// <summary>How many ticks it has been stepped, which its menu goes by (<see cref="Menus.TitleModel"/>).</summary>
+    public int Ticks { get; private set; }
+
     /// <summary>The logo's and PRESS START's alpha, 0 to 255.</summary>
     public int LogoAlpha { get; private set; }
 
@@ -183,6 +180,7 @@ public sealed class TitleScreen
     /// <param name="held">Whether a direction is held, for a volume, which steps every tick.</param>
     public void Step(Func<MenuAction, bool> held)
     {
+        Ticks++;
         FlycamStarted = false;
         CardsSkipped = 0;
         if (Phase == TitlePhase.Cards)

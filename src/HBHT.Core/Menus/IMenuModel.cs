@@ -52,11 +52,20 @@ public interface IMenuModel
     /// <summary>The minimap, for a kind of menu that has one.</summary>
     IMinimap? Map => null;
 
+    /// <summary>The file of a picture that's the engine's own (<see cref="RecordId.OfEngine"/>), such as a save's, or null for any other.</summary>
+    string? FileOf(RecordId image) => null;
+
+    /// <summary>How large the engine's own pictures are drawn where a menu doesn't say, in the original's pixels: as the save screens have a save's.</summary>
+    static (int Width, int Height) PictureSize => (104, 78);
+
     /// <summary>How many rows a list has.</summary>
     int Rows(string list);
 
     /// <summary>The row of a list the cursor is on.</summary>
     int Cursor(string list);
+
+    /// <summary>Whether a list's cursor is one that the player moves now. In a list that isn't used, no row is the one chosen, though the cursor's is kept in sight.</summary>
+    bool IsUsed(string list) => true;
 
     /// <summary>A row's value.</summary>
     object? Value(string list, int row, string name);

@@ -15,11 +15,11 @@ public sealed class MenuGuideTests(Na10Import fixture) : IDisposable
     public void Dispose() => _temp.Dispose();
 
     /// <summary>The import with the so-many-eth example of the section.</summary>
-    private PluginSet With(int example, string section = "Long lists, and things to click")
+    private PluginSet With(int example, string heading = "Long lists, and things to click")
     {
         var guide = File.ReadAllText(Path.Combine(TestRoms.RepoRoot(), "docs", "modding.md")).ReplaceLineEndings("\n");
-        var words = guide.Split($"\n### {section}\n")[1].Split("\n### ")[0];
-        var set = PluginSet.Load([fixture.Data.Dir, _temp.Mod("mymod", words.Split("```jsonc\n")[example].Split("\n```")[0])]);
+        var section = guide.Split($"\n### {heading}\n")[1].Split("\n### ")[0];
+        var set = PluginSet.Load([fixture.Data.Dir, _temp.Mod("mymod", section.Split("```jsonc\n")[example].Split("\n```")[0])]);
         Assert.Empty(set.ValidateHeld().Problems);
         return set;
     }
@@ -106,5 +106,55 @@ public sealed class MenuGuideTests(Na10Import fixture) : IDisposable
         var cross = run.Pieces.Single(p => p.Element == "cross").Box;
         Assert.Equal((MenuModels.Back, 0), (run.PressAt(cross.Left + 1, cross.Top + 1)!.Value.Command, run.PressAt(cross.Left + 1, cross.Top + 1)!.Value.Number));
         Assert.Null(run.PressAt(cross.Left - 5, cross.Top + 1));
+    }
+
+    [Theory]
+    [InlineData("buying")]
+    [InlineData("loot")]
+    public void ItsShopHasALargerPictureOfWhatsChosen(string situation)
+    {
+        var set = With(1, "The Party tab, and shops");
+        var sample = MenuSituations.Find(MenuKind.Barter, situation)!.Make(set);
+        var run = Show(set, sample);
+        var picture = run.Pieces.Single(p => p.Element == "chosen_picture");
+        Assert.Equal(sample.Value(MenuModels.About + MenuModels.AboutIcon), picture.Image);
+        // The cursor is in one list or the other, on what the picture is of.
+        Assert.Equal(picture.Image, run.Pieces.Single(p => p.IsChosen && p.Row >= 0 && p.Element.EndsWith("icon", StringComparison.Ordinal) && p.Image is not null).Image);
+        Assert.Equal((32, 32), (picture.Box.Right - picture.Box.Left, picture.Box.Bottom - picture.Box.Top));
+        Assert.NotEmpty(run.Pieces.Single(p => p.Element == "chosen_name").Text!.Glyphs);
+        // It's on the page, under the line that's there.
+        Assert.True(run.Pieces.Where(p => p.Element.StartsWith("chosen_", StringComparison.Ordinal)).All(p => p.Box.Bottom <= 240), "It goes off the page.");
+    }
+
+    [Fact]
+    public void ItsPartyTabHasEveryoneWithWhatTheyWear()
+    {
+        var set = With(2, "The Party tab, and shops");
+        var party = StorySaves.Game(set, 'A').Party;
+        var menu = PartyMenu.From(set, party);
+        var run = new MenuRun(set, new PartyModel(menu, new PartySurround()));
+        run.Resize(1440, 1080);
+        run.Update();
+        Assert.Equal("mymod:menu/company", run.Menu!.Id.ToString());
+        var members = party.Members.ToList();
+        Assert.Equal(members.Count, run.Pieces.Count(p => p.Element == "one_portrait"));
+        foreach (var (row, member) in members.Index())
+        {
+            var worn = Enum.GetValues<EquipmentSlot>().Select(s => menu.WornIcon(s, member)).OfType<RecordId>().Select(i => i.ToString()).Order(StringComparer.Ordinal).ToList();
+            Assert.Equal(worn, run.Pieces.Where(p => p.Row == row && p.Element.EndsWith(".icon", StringComparison.Ordinal) && p.Image is not null).Select(p => p.Image!.Value.ToString()).Order(StringComparer.Ordinal));
+        }
+        Assert.Equal(0, run.Pieces.Single(p => p.Element == "one_shown").Row);
+        // A click on the third shows them.
+        var third = run.Pieces.Single(p => p.Element == "one" && p.Row == 2).Box;
+        Assert.Equal((MenuModels.ShowsMember, 2), run.PressAt(third.Left + 5, third.Top + 5) is { } press ? (press.Command, press.Number) : default);
+        menu.ChangeMember(2);
+        run.Update();
+        Assert.Equal(2, run.Pieces.Single(p => p.Element == "one_shown").Row);
+        foreach (var list in Enum.GetValues<PartyList>())
+        {
+            menu.ShowList(list);
+            run.Update();
+            Assert.NotEmpty(run.Rows);
+        }
     }
 }

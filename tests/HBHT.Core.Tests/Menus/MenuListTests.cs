@@ -1,6 +1,7 @@
 using HBHT.Core.Menus;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using HBHT.TestSupport;
 using static HBHT.Core.Tests.Menus.MenuWorld;
 
 namespace HBHT.Core.Tests.Menus;
@@ -8,11 +9,11 @@ namespace HBHT.Core.Tests.Menus;
 /// <summary>A model of its own for what no menu of the game's has yet: a long list with a cursor, whose rows are known by a name, a page's number and what can be asked for.</summary>
 internal sealed class ListModel : IMenuModel
 {
-    public const string List = "entries", Text = "text", Id = "id", Page = "page", Title = "title";
+    public const string List = "entries", Text = "text", Face = "face", Id = "id", Page = "page", Title = "title";
 
     public static readonly MenuModel Made = new(MenuKind.Popup, "the test's",
         [new(Page, MenuValueKind.Number, "Which page."), new(Title, MenuValueKind.Text, "What's on it.")],
-        [new(List, "What there is.", HasCursor: true, [new(Text, MenuValueKind.Text, "What it says."), new(Id, MenuValueKind.Text, "Which it is.")], Key: Id)],
+        [new(List, "What there is.", HasCursor: true, [new(Text, MenuValueKind.Text, "What it says."), new(Face, MenuValueKind.Image, "Its picture."), new(Id, MenuValueKind.Text, "Which it is.")], Key: Id)],
         Commands: [new("accept", "Takes the row."), new("take", "Takes a row.", MenuCommandTakes.Row, List), new("volume", "Sets it.", MenuCommandTakes.Share)]);
 
     public MenuKind Kind => MenuKind.Popup;
@@ -41,6 +42,12 @@ internal sealed class ListModel : IMenuModel
         return this;
     }
 
+    private bool _isUsed = true;
+
+    public bool IsUsed(string list) => _isUsed;
+
+    public void Use(bool isUsed) => (_isUsed, Version) = (isUsed, Version + 1);
+
     public void Turn(int page, string? said = null) => (PageOn, Said, Version) = (page, said ?? Said, Version + 1);
 
     public void Show(bool shown) => (Shown, ShownFrom, Version) = (shown, Ticks, Version + 1);
@@ -48,7 +55,8 @@ internal sealed class ListModel : IMenuModel
     public object? Value(string name) => name switch { Page => PageOn, Title => Said, _ => throw new ArgumentException(name) };
     public int Rows(string list) => Entries.Count;
     public int Cursor(string list) => On;
-    public object? Value(string list, int row, string name) => name switch { Text or Id => Entries[row], _ => throw new ArgumentException(name) };
+    public static RecordId FaceOf(string entry) => RecordId.OfEngine(RecordTypes.Image, entry);
+    public object? Value(string list, int row, string name) => name switch { Text or Id => Entries[row], Face => FaceOf(Entries[row]), _ => throw new ArgumentException(name) };
 }
 
 /// <summary>Lists that scroll, rows that go from place to place and what a press asks for (docs/systems/menus.md#a-list-that-scrolls).</summary>
@@ -57,10 +65,10 @@ public sealed class MenuListTests(MenuWorld world) : IClassFixture<MenuWorld>
     private static MenuValue<MenuSize> Px(int pixels) => MenuSize.Pixels(pixels);
 
     /// <summary>A list 100 wide and so tall, at (10, 20), each of whose rows is a text's lines.</summary>
-    private static MenuRecord Listed(int height, MenuScroll scroll, MenuElement? row = null, int gap = 0, params (string Name, MenuElement Element)[] more) => Menu(
+    private static MenuRecord Listed(int? height, MenuScroll? scroll, MenuElement? row = null, int gap = 0, params (string Name, MenuElement Element)[] more) => Menu(
     [
-        ("list", new MenuElement(X: 10, Y: 20, Width: Px(100), Height: Px(height), Stack: MenuStack.Column, Gap: gap, Rows: new MenuRows(ListModel.List, "entry"), Scroll: scroll)),
-        ("row", (row ?? new MenuElement()) with { Parent = "list", Text = "{entry.text}", Look = Look }),
+        ("list", new MenuElement(X: 10, Y: 20, Width: Px(100), Height: height is { } tall ? Px(tall) : null, Stack: MenuStack.Column, Gap: gap, Rows: new MenuRows(ListModel.List, "entry"), Scroll: scroll)),
+        ("row", (row ?? new MenuElement()) with { Parent = "list", Text = row?.Image is null ? "{entry.text}" : null, Look = Look }),
         .. more,
     ]) with { Kind = MenuKind.Popup };
 
@@ -236,6 +244,22 @@ public sealed class MenuListTests(MenuWorld world) : IClassFixture<MenuWorld>
         Assert.Equal(1, Assert.Single(run.Pieces).Row);
     }
 
+    /// <summary>A list beside the one that the cursor is in has a cursor too, which is kept in sight, and no row that's chosen.</summary>
+    [Fact]
+    public void AListThatIsntUsedHasNoRowChosen()
+    {
+        var model = new ListModel().With(Many(20)).Put(12);
+        var run = world.Run(model, Listed(44, new MenuScroll()));
+        Assert.Contains(run.Pieces, p => p.IsChosen);
+        var sight = InSight(run);
+        model.Use(false);
+        Tick(run, model);
+        Assert.DoesNotContain(run.Pieces, p => p.IsChosen);
+        Assert.Equal(sight, InSight(run));
+        run = world.Run(model, Listed(44, new MenuScroll(), new MenuElement(Visible: new MenuGate("entry.chosen"))));
+        Assert.Empty(run.Pieces);
+    }
+
     [Fact]
     public void TheWheelTurnsTheViewAndTheKeysBringItBack()
     {
@@ -283,24 +307,171 @@ public sealed class MenuListTests(MenuWorld world) : IClassFixture<MenuWorld>
         Assert.Equal((true, false), (all.ScrollsAt(15, 25), all.HasMoreAt(15, 25)));
     }
 
-    /// <summary>The wheel brings the cursor along to the nearest row still in sight, where the list says so, and says which for the core to put it there.</summary>
+    /// <summary>With the pointer kept still over a list, the wheel says which row has come under it, for the cursor to go there, and so what a click takes: on its way there, over rows of any height, and past a gap.</summary>
+    [Fact]
+    public void TheWheelSaysWhichRowIsUnderThePointerThen()
+    {
+        var model = new ListModel().With(Many(20));
+        var run = world.Run(model, Listed(44, new MenuScroll()));
+        var (pointed, before) = (run.RowAt(15, 45)!.Value.Row, InSight(run)[0]);
+        Assert.True(run.Turn(15, 45, 1, out var carried));
+        Assert.Equal(new MenuCarried(ListModel.List, pointed + 1), carried);
+        Put(carried);
+        Assert.Equal((pointed + 1, before + 1), (run.RowAt(15, 45)!.Value.Row, InSight(run)[0]));
+        // Twice before the core has heard of the first, and to the end.
+        Assert.True(run.Turn(15, 45, 1, out _));
+        Assert.True(run.Turn(15, 45, 100, out carried));
+        Put(carried);
+        Assert.Equal((run.RowAt(15, 45)!.Value.Row, 19), (carried!.Value.Row, InSight(run)[^1]));
+        // At the end there's nowhere for it to go.
+        Assert.False(run.Turn(15, 45, 1, out carried));
+        Assert.Null(carried);
+
+        // One that takes a while says where it'll be.
+        run = world.Run(model.Put(0), Listed(44, new MenuScroll(20)));
+        Assert.True(run.Turn(15, 45, 3, out carried));
+        Put(carried, ticks: 5);
+        Assert.NotEqual(carried!.Value.Row, run.RowAt(15, 45)!.Value.Row);
+        Tick(run, model, 20);
+        Assert.Equal(carried.Value.Row, run.RowAt(15, 45)!.Value.Row);
+
+        void Put(MenuCarried? to, int ticks = 1)
+        {
+            model.Put(to!.Value.Row);
+            run.Hold(to.Value.List, to.Value.Row);
+            Tick(run, model, ticks);
+        }
+    }
+
+    /// <summary>Of a long list's pictures that are files of the player's, those in sight are read, one at a time, and those long out of it are let go of.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OnlyThePicturesInSightAreRead(bool isScrolled)
+    {
+        var model = new ListModel().With(Enumerable.Range(0, 300).Select(i => $"{i}"));
+        // One that doesn't scroll has every row there, and most of them off the screen.
+        var run = world.Run(model, Listed(isScrolled ? 44 : null, isScrolled ? new MenuScroll() : null, new MenuElement(Width: Px(10), Height: Px(11), Image: new MenuValue<RecordId>("entry." + ListModel.Face, null))));
+        var pictures = new MenuPictures();
+        List<int> left = [];
+        var had = Read();
+        Assert.Equal(Enumerable.Range(0, isScrolled ? 4 : 20), had);
+        if (!isScrolled)
+            return;
+        for (var i = 0; i < 100; i++)
+        {
+            run.Turn(ListModel.List, 1, out _);
+            run.Update();
+            Read();
+        }
+        Assert.Equal(Enumerable.Range(0, 100 - MenuPictures.Kept), left);
+        Assert.Equal([.. Enumerable.Range(100 - MenuPictures.Kept, 4 + MenuPictures.Kept)], Enumerable.Range(0, 300).Where(i => pictures.Has(ListModel.FaceOf($"{i}"))));
+
+        // What's read before there's no more to wait for, a picture at a time.
+        List<int> Read()
+        {
+            List<int> read = [];
+            do
+            {
+                var before = Has();
+                pictures.Look(run);
+                left.AddRange(pictures.Left.Select(p => int.Parse(p.Key)));
+                var now = Has().Except(before).ToList();
+                Assert.True(now.Count <= 1);
+                read.AddRange(now);
+            }
+            while (pictures.IsWaiting);
+            return read;
+        }
+        List<int> Has() => [.. Enumerable.Range(0, 300).Where(i => pictures.Has(ListModel.FaceOf($"{i}")))];
+    }
+
+    /// <summary>Where the rows are otherwise once the first is out of sight, as the game's Enhancements page has a gap under it only while it's there, it's the row that's there then.</summary>
+    [Fact]
+    public void TheWheelSaysWhichRowItIsWhereTheRowsChangeAsItTurns()
+    {
+        var model = new ListModel().With(Many(20));
+        var run = world.Run(model, Listed(66, new MenuScroll(), new MenuElement(Width: MenuSize.Fill, Height: Px(11)), more: ("gap", new MenuElement("list", 1, Height: Px(10), Margin: new MenuSides(Top: 11), Visible: new MenuGate(ListModel.List + ".above", Inverted: true)))));
+        for (var y = 25; y < 80; y += 5)
+        {
+            run = world.Run(model, run.Menu!);
+            Assert.True(run.Turn(15, y, 1, out var carried));
+            Tick(run, model);
+            Assert.Equal(run.RowAt(15, y)?.Row, carried?.Row);
+        }
+    }
+
+    /// <summary>As the game's Controls page has the device it's of above the list of the rest, a row that's pointed at where another element shows it leaves the list where the wheel had it.</summary>
+    [Fact]
+    public void ARowThatsPointedAtOutsideTheListIsntGoneTo()
+    {
+        var model = new ListModel().With(Many(20)).Put(5);
+        var run = world.Run(model, Listed(44, new MenuScroll()));
+        Assert.True(run.Turn(15, 25, 6, out _));
+        Tick(run, model);
+        var first = run.RowAt(15, 25)?.Row;
+        Assert.True(first > 1);
+        run.Hold(ListModel.List, 0);
+        model.Put(0);
+        Tick(run, model);
+        Assert.Equal(first, run.RowAt(15, 25)?.Row);
+    }
+
+    /// <summary>With the pointer on no list, the wheel turns the one that the cursor is in and leaves the cursor alone.</summary>
+    [Fact]
+    public void TheWheelBesideAListTurnsTheOneThatsUsedAndLeavesTheCursor()
+    {
+        var model = new ListModel().With(Many(20)).Put(2);
+        var run = world.Run(model, Listed(44, new MenuScroll()));
+        Assert.True(run.TurnUsed(3, out var carried));
+        Assert.Null(carried);
+        Tick(run, model);
+        Assert.Equal((3, 2), (InSight(run)[0], model.On));
+        model.Use(false);
+        Tick(run, model);
+        Assert.False(run.TurnUsed(3, out _));
+        Assert.False(world.Run(new ListModel().With(Many(3)), Listed(44, new MenuScroll())).TurnUsed(1, out _));
+    }
+
+    /// <summary>A row that has nothing in it that's visible has no gap either, whether the list scrolls or not.</summary>
+    [Fact]
+    public void ARowThatIsntThereHasNoGap()
+    {
+        var model = new ListModel().With("a", "", "b", "", "", "c", "");
+        var row = new MenuElement(Visible: new MenuGate("entry.text"));
+        foreach (var scroll in new[] { null, new MenuScroll() })
+        {
+            var run = world.Run(model, Listed(scroll is null ? null : 100, scroll, row, gap: 4));
+            var tops = run.Pieces.Select(p => (p.Row, p.Box.Top - run.Pieces[0].Box.Top)).ToList();
+            var tall = run.Pieces[0].Box.Bottom - run.Pieces[0].Box.Top;
+            Assert.Equal([(0, 0), (2, tall + 4), (5, 2 * (tall + 4))], tops);
+            // What's between two rows is the one's above it, and past the last there's none.
+            var left = run.Pieces[0].Box.Left + 1;
+            Assert.Equal((0, 2, null), (run.RowAt(left, run.Pieces[1].Box.Top - 1)?.Row, run.RowAt(left, run.Pieces[1].Box.Top)?.Row, run.RowAt(left, run.Pieces[2].Box.Bottom)?.Row));
+        }
+        // A list as tall as its rows is as tall as those that are there.
+        var all = new MenuRun(world.Set, model, Listed(null, null, row, gap: 4), keepsPlaces: true);
+        all.Update();
+        Assert.Equal(all.Pieces[^1].Box.Bottom, all.Places.First(p => p.Element == "list").Box.Bottom);
+    }
+
+    /// <summary>The wheel brings the cursor along to the nearest row still in sight, where the list says so and no pointer is on it, and says which for the core to put it there.</summary>
     [Fact]
     public void AListThatCarriesItsCursorKeepsItInSightAsTheWheelTurns()
     {
         var model = new ListModel().With(Many(20)).Put(1);
         var run = world.Run(model, Listed(44, new MenuScroll(8, CarriesCursor: true)));
         // Still in sight, so it stays.
-        Assert.True(run.Turn(15, 25, 1, out var carried));
+        Assert.True(run.Turn(ListModel.List, 1, out var carried));
         Assert.Null(carried);
         // Two notches before the core has heard of the first.
-        Assert.True(run.Turn(15, 25, 1, out carried));
+        Assert.True(run.Turn(ListModel.List, 1, out carried));
         Assert.Equal(new MenuCarried(ListModel.List, 2), carried);
-        Assert.True(run.Turn(15, 25, 3, out carried));
+        Assert.True(run.Turn(ListModel.List, 3, out carried));
         Assert.Equal(new MenuCarried(ListModel.List, 5), carried);
         Put(carried);
         Tick(run, model, 20);
         Assert.Equal([5, 6, 7, 8], InSight(run));
-        // By its name, with nothing pointing at it, and up again.
         Assert.True(run.Turn(ListModel.List, 100, out carried));
         Put(carried);
         Tick(run, model, 20);
@@ -404,16 +575,9 @@ public sealed class MenuListTests(MenuWorld world) : IClassFixture<MenuWorld>
         var model = new ListModel().With(Many(3000));
         var run = world.Run(model, Listed(44, new MenuScroll(Ticks: 100), new MenuElement(Glide: 100)));
         Tick(run, model, 300);
-        Assert.Equal(0, Allocated(200));
+        Assert.Equal(0, Allocations.Of(() => Tick(run, model, 200)));
         model.Put(50);
         Tick(run, model);
-        Assert.Equal(0, Allocated(90));
-
-        long Allocated(int ticks)
-        {
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            Tick(run, model, ticks);
-            return GC.GetAllocatedBytesForCurrentThread() - before;
-        }
+        Assert.Equal(0, Allocations.Of(() => Tick(run, model, 9)));
     }
 }

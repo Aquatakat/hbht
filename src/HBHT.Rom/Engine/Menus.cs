@@ -44,7 +44,9 @@ public static class Menus
     {
         [MenuKind.Conversation] = Conversation, [MenuKind.TrekHud] = TrekHud, [MenuKind.Popup] = Popup, [MenuKind.Theatre] = Theatre, [MenuKind.Pause] = PauseMenus.Pause,
         [MenuKind.Battle] = BattleMenus.Battle, [MenuKind.BattleMenu] = BattleMenus.Held,
-    };
+        [MenuKind.System] = SystemMenus.System, [MenuKind.Options] = SystemMenus.Options, [MenuKind.Saves] = SystemMenus.Saves, [MenuKind.Naming] = SystemMenus.Naming, [MenuKind.Title] = SystemMenus.Title,
+        [MenuKind.ShortPause] = SystemMenus.ShortPause,
+    }.Concat(PartyMenus.Used).ToDictionary();
 
     /// <summary>
     /// The styles the player picks among: the original's screen, and two on which its art, drawn for a small television, is smaller (docs/systems/menus.md#styles).
@@ -71,6 +73,8 @@ public static class Menus
         .. PopupLooks,
         new(Film, "The Theatre's titles", Color: new Rgba(103, 70, 60, 255), Chosen: new MenuChosen(new Rgba(103, 64, 64, 255), new ColorPulse(new Rgba(197, 174, 176, 255), 28))),
         .. PauseMenus.Looks,
+        .. SystemMenus.Looks,
+        .. PartyMenus.Looks,
         .. BattleMenus.Looks,
     ];
 
@@ -102,6 +106,17 @@ public static class Menus
         new(Member, "The party's portraits and their frames", Picture: new PictureStyle(Tint: White with { A = 128 })),
         new(Minimap, "The minimap's box and its dark edges", Picture: new PictureStyle(Tint: new Rgba(0, 0, 0, 255))),
     ];
+
+    /// <summary>One of 1.0's pulses, which goes toward a colour by whole parts of a step, so it turns back a little short of it (<c>WidgetScrollMenu.Step</c>).</summary>
+    /// <param name="steps">How many steps it would take to be there.</param>
+    /// <param name="turn">The step it turns back at.</param>
+    /// <param name="stepsATick">How many it goes in one of its frames, which the port has a tick for.</param>
+    internal static ColorPulse Reaching(Rgba from, Rgba to, int steps, int turn, int stepsATick = 1)
+    {
+        return new(new Rgba(Part(from.R, to.R), Part(from.G, to.G), Part(from.B, to.B), Part(from.A, to.A)), 2 * turn / stepsATick);
+
+        byte Part(byte a, byte b) => (byte)(a + (b - a) / steps * turn);
+    }
 
     private static MenuChosen InMenus => new(new Rgba(100, 100, 100, 100), new ColorPulse(White, 38));
 

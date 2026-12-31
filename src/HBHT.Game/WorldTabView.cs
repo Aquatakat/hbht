@@ -29,7 +29,7 @@ public partial class WorldTabView : Control, IPauseTab<WorldMenu>
 
     /// <summary>
     /// What's painted into <c>0x00DA</c>, covered by plain parchment, which the veil is drawn from so it fades the painted
-    /// layout with the widgets, as <see cref="PartyTabView"/>'s does: the calendar's days and moons, from the band above
+    /// layout with the widgets, as the Party tab's does: the calendar's days and moons, from the band above
     /// them, where the season's name is drawn by code; then the map, its grey wash with the coasts and the sea from x 32
     /// to 153 and from the torn edge to the torn edge, in three columns from the outside in, each a piece at the top and
     /// the bottom in two to follow the torn edge, leaving its darkened rim, and two in the middle; the compass rose's
@@ -71,7 +71,7 @@ public partial class WorldTabView : Control, IPauseTab<WorldMenu>
 
     public WorldMenu Menu { get; set; }
 
-    /// <summary>How far the widgets are faded into the parchment, from 0 to 1, as on <see cref="PartyTabView.Veil"/>.</summary>
+    /// <summary>How far the widgets are faded into the parchment, from 0 to 1, as the Party tab's is.</summary>
     public float Veil { get; set; }
 
     /// <summary>

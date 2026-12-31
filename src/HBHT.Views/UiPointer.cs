@@ -17,12 +17,6 @@ public static class UiPointer
     public static Action<MenuAction>? Host { get; set; }
 
     /// <summary>
-    /// The host's way to show a member a click on a small portrait picked, so far round the party from the one shown, in one
-    /// change: the runtime's session (<c>GameSession.ShowMember</c>), or the editor's window.
-    /// </summary>
-    public static Action<int>? MemberHost { get; set; }
-
-    /// <summary>
     /// The host's way to put a cursor on what the pointer is on (<see cref="Pointed"/>): the runtime's session
     /// (<c>GameSession.Point</c>), whose tape keeps it, or the editor's window. A view hit-tests and says what's there, and never moves a
     /// cursor itself. Returns whether it was there.
@@ -114,9 +108,6 @@ public static class UiPointer
 
     /// <summary>Asks for a menu's command, through the host.</summary>
     public static void Ask(MenuKind menu, string command, int number) => AskHost?.Invoke(menu, command, number);
-
-    /// <summary>Shows the member so far round the party from the one shown, through the host.</summary>
-    public static void ShowMember(int steps) => MemberHost?.Invoke(steps);
 
     /// <summary>
     /// Which way a click on a point of a pause tab's frame changes tab by where it is, if it does: on the tab beside it, beyond

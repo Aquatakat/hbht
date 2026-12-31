@@ -404,8 +404,10 @@ public partial class MenuPage : RecordPage
     /// <summary>The element that's picked, where it's one of the menu's own.</summary>
     private string? Own => Preview.Picked is { } picked && _menu?.Elements.ContainsKey(picked) == true ? picked : null;
 
-    /// <summary>What's picked, where it's in a part that the menu holds, which another record has.</summary>
-    private (MenuRecord Part, string Element, string Holder)? Held => Preview.Picked is { } picked && _menu is not null ? MenuParts.Within(State.Plugins, _menu, picked) : null;
+    /// <summary>What's picked, where it's in a part that the menu holds, or in the menu on a screen of the game's, which another record has.</summary>
+    private (MenuRecord Part, string Element, string Holder)? Held => HeldAs(Preview.Picked);
+
+    private (MenuRecord Part, string Element, string Holder)? HeldAs(string? element) => element is null || _menu is null ? null : MenuParts.Within(State.Plugins, _menu, element) ?? Preview.OnScreen(element);
 
     /// <summary>Picks an element, or with null the menu itself. One in a part that the menu holds is <c>card.title</c>, whose holder is what's picked in the list.</summary>
     /// <param name="row">Which row of a list it was picked in, or −1.</param>
@@ -413,7 +415,7 @@ public partial class MenuPage : RecordPage
     {
         // What's typed there is the record's before another's fields are shown.
         _fields.CommitTyping();
-        var holder = element is not null && _menu is not null ? MenuParts.Within(State.Plugins, _menu, element)?.Holder : null;
+        var holder = HeldAs(element)?.Holder;
         if (element is not null && !_items.ContainsKey(holder ?? element))
             (element, holder) = (null, null);
         Unhand(element);
@@ -469,7 +471,7 @@ public partial class MenuPage : RecordPage
         }
         var place = places.FirstOrDefault(p => p.Row == _row) ?? places[0];
         var box = place.Box;
-        _says.Text = string.Create(CultureInfo.InvariantCulture, $"{picked} is {box.Right - box.Left} × {box.Bottom - box.Top} pixels of the menu's, at {box.Left}, {box.Top}{((places.Count > 1 || RowsOf(picked) > 1) && place.Row >= 0 ? $", in row {place.Row + 1} of {RowsOf(picked) ?? places.Count}" : "")}{(place.IsSeen ? "" : ", and unseen")}.{(_menu?.Elements.GetValueOrDefault(picked)?.Press is { } press ? $" In the game, a click on it asks for {press}." : "")}{(MenuParts.In(State.Plugins, _menu?.Elements.GetValueOrDefault(picked)) is not null ? " Click again for what's in its part." : "")}");
+        _says.Text = string.Create(CultureInfo.InvariantCulture, $"{picked} is {box.Right - box.Left} × {box.Bottom - box.Top} pixels of the menu's, at {box.Left}, {box.Top}{((places.Count > 1 || RowsOf(picked) > 1) && place.Row >= 0 ? $", in row {place.Row + 1} of {RowsOf(picked) ?? places.Count}" : "")}{(place.IsSeen ? "" : ", and unseen")}.{(_menu?.Elements.GetValueOrDefault(picked)?.Press is { } press ? $" In the game, a click on it asks for {press}." : "")}{(MenuParts.In(State.Plugins, _menu?.Elements.GetValueOrDefault(picked)) is not null ? " Click again for what's in its part." : Preview.MenuOn(picked) is not null ? " Click again for what's on that screen." : "")}");
     }
 
     /// <summary>How many rows the list has that an element is in, in sight or not, or null for one that's in none.</summary>

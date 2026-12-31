@@ -124,7 +124,6 @@ public sealed class BarterMenuRomTests(Na10Import fixture)
         Assert.Equal((RecordId.Hex(RecordTypes.Item, 0x1004), 4), (row.Item.Id, row.Quantity));
         Assert.Equal(ItemKind.Potion, row.Item.Kind);
         Assert.True(menu.OnPile);
-        Assert.Equal(MenuImages.TreasureTitle, menu.Title);
         Assert.Equal(0, gold);
         Assert.Equal($"Found: {gold} gold.", menu.PileLine);
         Assert.Equal(1u, game.Party.Gold);
@@ -154,26 +153,5 @@ public sealed class BarterMenuRomTests(Na10Import fixture)
         Assert.Null(menu.Help);
         Assert.False(menu.Back());
         Assert.False(menu.Closed);
-    }
-
-    /// <summary>
-    /// The menus' lists are sized in the core from the original's fixed layouts: the crafting popup's rows are a line of the
-    /// slim font apart, and the lists show the rows their bounds hold.
-    /// </summary>
-    [Fact]
-    public void TheCoresListLayoutsMatchTheSlimFontsLineAndTheTabsLists()
-    {
-        var slim = TextLayout.Of(Set, Set.Singleton<GameRecord>().SlimFont);
-
-        Assert.Equal(CraftingMenu.TextRow, slim.LineHeight());
-        Assert.Equal(8, PartyMenu.Layout(PartyList.Inventory).Visible);
-        Assert.Equal(6, PartyMenu.Layout(PartyList.Stats).Visible);
-        Assert.Equal(6, BarterMenu.PileLayout.Visible);
-
-        // Every stat, skill and weapon skill of the base game's stays clear of its number, so the original's columns hold.
-        var rules = CharacterRules.From(Set);
-        var wide = slim.Width("15");
-        Assert.All(rules.Stats, s => Assert.Equal((s.Name, 0), PartyMenu.Layout(PartyList.Stats).Row(slim, s.Name, 0, 79, wide)));
-        Assert.All(rules.Skills, s => Assert.Equal((s.Name, 0), TrainingMenu.Layout.Row(slim, s.Name, 12, 79, wide)));
     }
 }

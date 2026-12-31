@@ -102,9 +102,11 @@ public sealed class AssetUses
         if (_uses.TryGetValue(id, out var known))
             return known;
         var uses = new List<Use>();
-        foreach (var reference in _catalog.PeekReferences(id).OrderBy(r => r.From, PluginCatalog.InOrder))
+        var drawn = MenuImages.Of(id);
+        // What it is in the game's own menus says more than which of them have it.
+        foreach (var reference in _catalog.PeekReferences(id).Where(r => drawn is null || r.From.Type is not (RecordTypes.Menu or RecordTypes.MenuLook)).OrderBy(r => r.From, PluginCatalog.InOrder))
             uses.AddRange(Told(reference, depth));
-        if (MenuImages.Of(id) is { } drawn)
+        if (drawn is not null)
             uses.Add(new Use(Says.What, drawn, "menu"));
         if (id.Type == RecordTypes.Texture)
         {

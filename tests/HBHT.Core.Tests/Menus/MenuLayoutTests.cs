@@ -216,12 +216,39 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
         (int, int) Size(MenuElement e) => world.Places(Menu(("a", e)))["a"] is var (_, _, w, h) ? (w, h) : default;
     }
 
+    /// <summary>A look's text is in the slim font always, or only where it's wider than its element's <c>maxWidth</c> in the main one.</summary>
+    [Theory]
+    [InlineData("slim", 4, 30, 12)]
+    [InlineData("slim", 4, null, 12)]
+    [InlineData("fitting", 6, 30, 30)]
+    [InlineData("fitting", 7, 30, 21)]
+    [InlineData("fitting", 20, null, 100)]
+    public void ATextIsInTheSlimFontWhereItsLookSays(string look, int letters, int? room, int wide)
+    {
+        var run = world.Run(new TestModel { Line = new string('a', letters) }, Menu(("a", Words("{line}") with { Look = RecordId.Named(RecordTypes.MenuLook, look), MaxWidth = room })));
+        var piece = run.Pieces.Single(p => p.Text is not null);
+        Assert.Equal((wide, RecordId.Decimal(RecordTypes.Font, wide == letters * 5 ? 0 : 1)), (piece.Box.Right - piece.Box.Left, piece.Font));
+    }
+
     [Fact]
     public void AnEllipsisCutsATextShort()
     {
         var run = world.Run(new TestModel(), Menu(("a", Words("aaaaaaaaaa") with { Ellipsis = true, Width = Px(30) }))).Pieces[0];
         Assert.True(run.Text!.Glyphs.Max(g => g.X + g.Width) <= 30);
         Assert.True(run.Text.Glyphs.Count < 10);
+    }
+
+    /// <summary>A name before a number is what's cut short, as the number can't be, whichever of them comes first.</summary>
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public void ATextThatCanBeCutShortLeavesTheRestTheirRoom(int name, int number)
+    {
+        var places = world.Places(Menu(("row", new MenuElement(Width: Px(40), Stack: MenuStack.Row)),
+            ("name", Words("aaaaaaaaaa") with { Parent = "row", Order = name, Ellipsis = true }), ("number", Words("bb") with { Parent = "row", Order = number })));
+        Assert.Equal(12, places["number"].W);
+        Assert.InRange(places["name"].W, 1, 28);
+        Assert.InRange(places["number"].X + 12, 12, 40);
     }
 
     [Theory]

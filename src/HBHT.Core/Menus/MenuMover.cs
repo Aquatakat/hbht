@@ -50,15 +50,15 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
         private T _first;
     }
 
-    /// <summary>What's left of a way to go: how far off it was when it set out, and when that was.</summary>
-    private struct Way
-    {
-        public float Off;
-        public double From;
-    }
+    /// <summary>The most ways that a part of it is on at once. Sent on any faster, the oldest is over.</summary>
+    private const int MostWays = 16;
+
+    /// <summary>A way that a part of it is still on: how far off it was as it set out, and when that was.</summary>
+    private readonly record struct Way(int Channel, float Off, double From);
 
     private Channels<float> _goal;
-    private Channels<Way> _ways;
+    // Each part's from the oldest to the last. They add up, as a list's and a change's do. Null for what isn't on its way anywhere.
+    private List<Way>? _ways;
     // What goes by a moving value, which is asked for at each step.
     private List<(MenuChannel Channel, MenuValue<float> Value, MenuSource By)>? _live;
     private (MenuValue<Rgba> Value, MenuSource By)? _liveTint, _liveFill;
@@ -174,11 +174,14 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
         void From(MenuChannel channel, float? start)
         {
             if (start is { } at)
-                _ways[(int)channel] = new Way { Off = MenuBinding.Finite(at - _goal[(int)channel]), From = from };
+                (_ways ??= []).Add(new Way((int)channel, MenuBinding.Finite(at - _goal[(int)channel]), from));
         }
     }
 
-    /// <summary>Sets out for where it's to be from where the same element was. Turned back to where it set out from, it goes as fast as it was going; sent anywhere else, it takes its whole time.</summary>
+    /// <summary>
+    /// Goes on from where the same element was: by the ways that one was still on, and by another to wherever it's to be now. So sent on again and again it never stops on its way. Turned back to where its last way set out
+    /// from, it goes back along that as fast as it was going.
+    /// </summary>
     /// <param name="was">The element as the last layout had it.</param>
     /// <param name="from">The tick it sets out at.</param>
     /// <param name="isPlaced">Whether a new place or size is somewhere to go. It isn't where the screen is another size: it goes on then as far off as it was.</param>
@@ -187,14 +190,27 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
     {
         for (var i = 0; i < Count; i++)
         {
-            if (_goal[i] == was._goal[i] || i <= (int)MenuChannel.Height && !isPlaced)
-                _ways[i] = was._ways[i];
-            else if (!isSeen || IsFollowing((MenuChannel)i))
+            var isSent = _goal[i] != was._goal[i] && (i > (int)MenuChannel.Height || isPlaced);
+            if (isSent && (!isSeen || IsFollowing((MenuChannel)i)))
                 continue;
-            else if (was._ways[i].Off != 0 && IsBack(_goal[i] - was._goal[i], was._ways[i].Off) && from - was._ways[i].From is var gone && gone < part.Element.Glide)
-                _ways[i] = new Way { Off = -was._ways[i].Off, From = from - MenuEasing.Back(EaseOf(i), Math.Max(gone, 0), part.Element.Glide) };
-            else
-                _ways[i] = new Way { Off = MenuBinding.Finite(was._goal[i] + was.Left(i, from) - _goal[i]), From = from };
+            var first = _ways?.Count ?? 0;
+            for (var j = 0; j < (was._ways?.Count ?? 0); j++)
+            {
+                if (was._ways![j] is var way && way.Channel == i && from - way.From < part.Element.Glide)
+                    (_ways ??= []).Add(way);
+            }
+            if (!isSent)
+                continue;
+            _ways ??= [];
+            var (on, last) = (MenuBinding.Finite(_goal[i] - was._goal[i]), _ways.Count - 1);
+            if (last >= first && IsBack(on, _ways[last].Off))
+            {
+                _ways[last] = new Way(i, -_ways[last].Off, from - MenuEasing.Back(EaseOf(i), Math.Max(from - _ways[last].From, 0), part.Element.Glide));
+                continue;
+            }
+            if (_ways.Count - first == MostWays)
+                _ways.RemoveAt(first);
+            _ways.Add(new Way(i, -on, from));
         }
     }
 
@@ -203,15 +219,6 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
 
     private bool IsFollowing(MenuChannel channel) => channel is >= MenuChannel.Red and <= MenuChannel.Alpha ? _liveTint is not null
         : channel is >= MenuChannel.FillRed and <= MenuChannel.FillAlpha ? _liveFill is not null : _live?.Exists(l => l.Channel == channel) == true;
-
-    /// <summary>How far off a part of it still is at a tick: less by its ease from when it set out, and nothing once its glide is over.</summary>
-    private float Left(int channel, int tick)
-    {
-        var way = _ways[channel];
-        if (way.Off == 0)
-            return 0;
-        return MenuEasing.Left(EaseOf(channel), way.Off, tick - way.From, part.Element.Glide);
-    }
 
     private MenuEase EaseOf(int channel) => (part.Element.EaseBy is not { } by ? null : (MenuChannel)channel switch
     {
@@ -245,8 +252,12 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
             Go(MenuChannel.FillRed, moving.At(fill, filled));
         Channels<float> left = default;
         var isGliding = false;
-        for (var i = 0; i < Count; i++)
-            isGliding |= (left[i] = Left(i, tick)) != 0;
+        for (var i = 0; i < (_ways?.Count ?? 0); i++)
+        {
+            var (channel, off, from) = _ways![i];
+            left[channel] += MenuEasing.Left(EaseOf(channel), off, tick - from, part.Element.Glide);
+            isGliding |= tick - from < part.Element.Glide;
+        }
         var (x, y) = (left[(int)MenuChannel.X] + Now(ref left, MenuChannel.ShiftX), left[(int)MenuChannel.Y] + Now(ref left, MenuChannel.ShiftY));
         var (wider, taller) = (left[(int)MenuChannel.Width], left[(int)MenuChannel.Height]);
         if (part.Element.Snap)

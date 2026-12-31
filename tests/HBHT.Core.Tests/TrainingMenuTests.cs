@@ -54,7 +54,6 @@ public class TrainingMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlug
 
         Assert.False(menu.OnSpells);
         Assert.Equal(PartyList.Skills, menu.Party.List);
-        Assert.Equal(MenuImages.TrainTitle, menu.Title);
         Assert.Equal([(SkillId)Skill.Alchemist, Skill.Warrior, WeaponClass.Sword], menu.Skills.Rows.Select(r => r.Skill));
         Assert.Equal([2, 5, 6], menu.Skills.Rows.Select(r => r.Value));
         Assert.All(menu.Skills.Rows, r => Assert.Equal(0, r.Change));
@@ -156,13 +155,12 @@ public class TrainingMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlug
         menu.MoveCursor(1);
         menu.Accept();
         Assert.Equal(3, alaron.Skills.Base(Skill.Warrior));
-        Assert.False(menu.Party.NumbersChange.Moving);
+        Assert.Equal(0, menu.Party.NumberChanges);
 
-        // The purchase crossfades the header's numbers, as every list's purchase ends (PartyMenu.HealthGoldChange).
-        var before = menu.Party.Numbers;
+        // The purchase has the header's numbers change over, as every list's purchase ends (PartyMenu.HealthGoldChange).
         menu.Accept();
         menu.Accept();
-        Assert.Equal(before, Assert.Single(menu.Party.NumbersChange.Past).From);
+        Assert.Equal(1, menu.Party.NumberChanges);
 
         Assert.Null(menu.Choice);
         Assert.Null(menu.Message);

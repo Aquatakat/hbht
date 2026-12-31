@@ -34,18 +34,6 @@ public sealed class PostBattleMenu : IPartyWindow
     /// <summary>The stats' refusals and question (common lines 510–512): at most, too little experience, and the price.</summary>
     public const int StatAtMost = 510, StatNeeds = 511, TrainStatFor = 512;
 
-    /// <summary>Where line 491 starts, and the width it wraps to (from x 20 to 150).</summary>
-    public static readonly (int X, int Y, int Wrap) EarnedPlace = (20, 92, 130);
-
-    /// <summary>
-    /// Where the level lines start across, and how wide they wrap (to x 155); the first is 4 under line 491's bottom as the main
-    /// font wraps it, as the original measures it while the main font is set, though every line here is drawn in the slim one.
-    /// </summary>
-    public static readonly (int X, int Wrap, int Gap) LevelPlace = (20, 135, 4);
-
-    /// <summary>The cost lines' places: "XP Cost" and "XP Remaining", 11 apart (<c>PartyMenu.CostLines</c>, <c>0x800317E0</c>).</summary>
-    public static readonly (int X, int Y, int Spacing) CostPlace = (20, 186, 11);
-
     /// <summary>The three lists, in the order the stick steps through them (spells, skills, stats, as they're made).</summary>
     public static readonly IReadOnlyList<PartyList> Lists = [PartyList.Spells, PartyList.Skills, PartyList.Stats];
 
@@ -84,9 +72,6 @@ public sealed class PostBattleMenu : IPartyWindow
     /// <summary>"X gained a level!" for each member whose level rose, in the party's order.</summary>
     public IReadOnlyList<string> Levelled { get; }
 
-    /// <summary>The title over the lines (<c>BORG8_TitleTrain</c>).</summary>
-    public RecordId Title => MenuImages.TrainTitle;
-
     /// <summary>The popups over the window: the refusal and the question, and C-down's details.</summary>
     public MenuOverlay Overlay { get; } = new();
 
@@ -107,13 +92,11 @@ public sealed class PostBattleMenu : IPartyWindow
         {
             var text = Party.Text;
             var remaining = text.Format(MenuText.XpRemainingLine, Party.Shown?.SpendableExp ?? 0);
-            if (Party.Shown is not { } member || RowCost(member) is not { } cost)
+            if (Party.Shown is not { } member || Cost(member) is not { } cost)
                 return [" ", remaining];
-            return [cost is { } e and >= 0 ? text.Format(MenuText.XpCost, e) : text[MenuText.XpCostMax], remaining];
+            return [cost.Exp is { } e ? text.Format(MenuText.XpCost, e) : text[MenuText.XpCostMax], remaining];
         }
     }
-
-    public IScrollingList Working => Party.Working;
 
     public void Point(int row)
     {
@@ -123,7 +106,7 @@ public sealed class PostBattleMenu : IPartyWindow
 
     public MenuDetails? Details() => Party.Details();
 
-    public void PressDetails() => Overlay.PressDetails(!HasPopup && Details() is not null);
+    public void PressDetails() => Overlay.PressDetails(HasPopup ? null : Details());
 
     public void ReleaseDetails() => Overlay.ReleaseDetails();
 
@@ -177,21 +160,14 @@ public sealed class PostBattleMenu : IPartyWindow
 
     public bool CloseMessage() => Overlay.CloseMessage();
 
-    /// <summary>The cursor's row's price in experience, −1 for MAX, or null with no row.</summary>
-    private long? RowCost(Character member)
+    // What the cursor's row costs, or null with no row.
+    private (uint? Exp, uint Gold)? Cost(Character member) => Party.List switch
     {
-        switch (Party.List)
-        {
-            case PartyList.Stats when Party.Stats.Current is { } row:
-                return Training.QuoteStat(member, row.Stat) is { Refusal: not (TrainingRefusal.AtMost or TrainingRefusal.CantLearn) } quote ? quote.Exp : -1;
-            case PartyList.Skills when Party.Skills.Current is { } row:
-                return Training.AtMost(member, row.Skill) ? -1 : Training.Price(member, row.Skill, null).Exp;
-            case PartyList.Spells when Party.Spells.Current is { } row:
-                return Training.AtMost(member, row.Spell.Spell) ? -1 : Training.Price(member, row.Spell.Spell, null).Exp;
-            default:
-                return null;
-        }
-    }
+        PartyList.Stats when Party.Stats.Current is { } row => Training.Shown(member, row.Stat),
+        PartyList.Skills when Party.Skills.Current is { } row => Training.Shown(member, row.Skill, null),
+        PartyList.Spells when Party.Spells.Current is { } row => Training.Shown(member, row.Spell.Spell, null),
+        _ => null,
+    };
 
     // The list's Confirm with no trainer: the refusal, or the question with the price in experience.
     private void Ask()
@@ -250,7 +226,6 @@ public sealed class PostBattleMenu : IPartyWindow
         if (choice.Choices.Cursor != 0 || Party.Shown is not { } member)
             return;
         var gold = Party.Party.Gold;
-        var before = Party.Numbers;
         var quote = Party.List switch
         {
             PartyList.Stats when Party.Stats.Current is { } row => Training.TrainStat(member, row.Stat),
@@ -262,6 +237,6 @@ public sealed class PostBattleMenu : IPartyWindow
         // Each list's purchase ends by crossfading the header's numbers (PartyMenu.HealthGoldChange, from 0x80037ccc, 0x800391e0
         // and 0x8003a90c), an Endurance point raising the maximum among them.
         if (quote?.Allowed == true)
-            Party.ChangeNumbers(before);
+            Party.ChangeNumbers();
     }
 }

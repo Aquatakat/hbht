@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using HBHT.Plugins.Editing;
 using HBHT.Plugins.Forms;
 using HBHT.Plugins.Records;
@@ -787,10 +788,14 @@ public sealed class MenuRecordTests : IDisposable
         {
             var from = doc.IndexOf($"### `{model.Kind}`", StringComparison.Ordinal);
             var section = doc[from..doc.IndexOf("\n## ", from, StringComparison.Ordinal)];
-            Assert.All(model.Values, v => Assert.Contains($"| `{v.Name}` | {(v.Kind == MenuValueKind.Image ? "picture" : v.Kind.ToString().ToLowerInvariant())} |", section, StringComparison.Ordinal));
-            Assert.All(model.Lists, l => Assert.All(l.Values, v => Assert.Contains($"| `{l.Name}`: `{v.Name}` |", section, StringComparison.Ordinal)));
+            Assert.All(model.Values, v => Assert.Contains($"| `{Slotless(v.Name)}` | {(v.Kind == MenuValueKind.Image ? "picture" : v.Kind.ToString().ToLowerInvariant())} |", section, StringComparison.Ordinal));
+            // Lists that have the same are in one row together.
+            Assert.All(model.Lists, l => Assert.All(l.Values, v => Assert.Matches($@"\| (`[^`]+`, )*`{Regex.Escape(l.Name)}`(, `[^`]+`)*: `{Regex.Escape(Slotless(v.Name))}` \|", section)));
         }
         Assert.All(RecordSchema.Properties(typeof(MenuElement)).Keys, f => Assert.Contains($"`{f}`", doc, StringComparison.Ordinal));
+
+        // What's worn is said once, for the weapon's slot.
+        static string Slotless(string name) => MenuModels.Slots.Aggregate(name, (n, slot) => n.Replace(MenuModels.Worn + slot, MenuModels.Worn + MenuModels.Slots[0], StringComparison.Ordinal));
     }
 
     // ---- Values --------------------------------------------------------------------------------------------------------------

@@ -1,8 +1,8 @@
-using HBHT.Plugins;
 using HBHT.Core;
 using HBHT.Core.Recording;
 using HBHT.Core.Controls;
 using HBHT.Core.Ui;
+using HBHT.Plugins;
 using Godot;
 using HBHT.Plugins.Records;
 
@@ -255,11 +255,7 @@ public partial class Game
             if (turn == 0)
                 return pointer.Take(held, mouse) && Handled();
             // Wherever the pointer is, as the menu is held up in the middle of a fight. The scrolling is the view's, and the game hears only of the row that the cursor is left on.
-            if (held.Turn(MenuModels.HeldRows, turn, out var carried) && carried is var (list, kept))
-            {
-                held.Menu.Hold(list, kept);
-                Pointed(session, Core.Ui.Pointed.BattleMenu, kept);
-            }
+            pointer.TurnUsed(held, turn);
             return Handled();
 
             void Choose()

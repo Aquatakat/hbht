@@ -45,7 +45,7 @@ internal sealed record MenuScope(IMenuModel Model, MenuModel Known, MenuListInfo
             if (List is not null && name.StartsWith(As + ".", StringComparison.Ordinal))
             {
                 var own = name[(As!.Length + 1)..];
-                return List.Values.Any(v => v.Name == own) ? Model.Value(List.Name, Row, own) : List.HasCursor && own == MenuModels.Chosen ? Row == Model.Cursor(List.Name) : null;
+                return List.Values.Any(v => v.Name == own) ? Model.Value(List.Name, Row, own) : List.HasCursor && own == MenuModels.Chosen ? Row == Model.Cursor(List.Name) && Model.IsUsed(List.Name) : null;
             }
             // Where a track is isn't had where the menu would have to be laid out again for it.
             if (Known.Value(name) is { IsTrack: true })

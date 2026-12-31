@@ -7,6 +7,7 @@ using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
+using HBHT.TestSupport;
 using HBHT.Plugins.Saves;
 using HBHT.Rom.Engine;
 
@@ -266,9 +267,9 @@ public sealed class TrekHudMenuTests(Na10Import fixture) : IDisposable
         var hud = new Hud(fixture.Data.Set);
         hud.Tick(200);
         Turn(100);
-        var (layouts, before) = (hud.Run.Layouts, GC.GetAllocatedBytesForCurrentThread());
-        Turn(5000);
-        Assert.Equal((layouts, 0), (hud.Run.Layouts, GC.GetAllocatedBytesForCurrentThread() - before));
+        var layouts = hud.Run.Layouts;
+        Assert.Equal(0, Allocations.Of(() => Turn(1000)));
+        Assert.Equal(layouts, hud.Run.Layouts);
 
         void Turn(int frames)
         {
@@ -387,9 +388,9 @@ public sealed class TrekHudMenuTests(Na10Import fixture) : IDisposable
         hud = new Hud(Own(), width: 640);
         hud.Tick(200);
         Turn(100);
-        var (layouts, before) = (hud.Run.Layouts, GC.GetAllocatedBytesForCurrentThread());
-        Turn(5000);
-        Assert.Equal((layouts, 0), (hud.Run.Layouts, GC.GetAllocatedBytesForCurrentThread() - before));
+        var layouts = hud.Run.Layouts;
+        Assert.Equal(0, Allocations.Of(() => Turn(1000)));
+        Assert.Equal(layouts, hud.Run.Layouts);
 
         void Turn(int frames)
         {

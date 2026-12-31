@@ -55,7 +55,7 @@ public static class MenuTween
 
 /// <summary>
 /// Changes under way that the menu draws as it was and as it is, by how much of each shows on a curve of
-/// <see cref="MenuTween"/>: the Party tab's header changing over to another member, or pages sliding (<see cref="MenuStrip"/>).
+/// <see cref="MenuTween"/>: pages sliding (<see cref="MenuStrip"/>).
 /// The owner steps it a frame.
 /// </summary>
 /// <remarks>
@@ -124,7 +124,7 @@ public sealed class MenuBlend<T>(int frames, Func<int, int, float> curve)
 }
 
 /// <summary>
-/// Pages side by side that slide past a window a page wide, as the saves and the Party tab's lists do. The page shown changes at
+/// Pages side by side that slide past a window a page wide, as the saves do. The page shown changes at
 /// once and the strip slides to it, further and faster if it's changed again meanwhile (<see cref="MenuBlend{T}"/>).
 /// </summary>
 public sealed class MenuStrip(int frames, Func<int, int, float> curve)

@@ -734,7 +734,7 @@ This keeps a conversation's choices to four lines or so, however many there are,
 } }
 ```
 
-- **`scroll`** has a list show as many rows as there's room for and follow the cursor, here in 8 ticks. The mouse's wheel turns it too, and leaves the cursor behind unless you give it `"carriesCursor": true`. The list needs a `width`, and a `height` or a `maxHeight`.
+- **`scroll`** has a list show as many rows as there's room for and follow the cursor, here in 8 ticks. The mouse's wheel turns it too, and the cursor goes to the row that comes under the pointer. The list needs a `width`, and a `height` or a `maxHeight`.
 - **`choices.above`** and **`choices.below`** are there for every list, and say whether it has more that way.
 - **`ease`** is how it gets there: `Even`, `Out`, which slows down as it arrives, or `InOut`.
 - **`change`** has what was there go as something new comes, whenever what `on` names is different. It fades, or with `"how": "Slide"` and an `x` or a `y` moves out as the new one moves in beside it. Put whatever it slides in an element with `"clip": {}`, or it's seen going all the way.
@@ -753,7 +753,7 @@ To see any of it on its way: `hbht-cli mod picture aidyn:menu/conversation half.
 
 ### The pause menu
 
-`aidyn:menu/pause` is what's round the tabs: the world darkened, the scroll they're on, and how they slide. What's on them is the game's own still, which a menu puts somewhere with `screen`. The scroll is a part of its own, `aidyn:menu/scroll`, so a change to it is a small one. This lights its rollers blue:
+`aidyn:menu/pause` is what's round the tabs: the world darkened, the scroll they're on, and how they slide. What's on them it puts somewhere with `screen`: the System tab's [menus](#saves-options-and-the-title), and the rest, which are the game's own still. The scroll is a part of its own, `aidyn:menu/scroll`, so a change to it is a small one. This lights its rollers blue:
 
 ```jsonc
 [
@@ -801,6 +801,148 @@ And this has no scroll at all: a dark window at the screen's own pixels that com
 - **It opens and closes whatever you write:** nothing takes longer than ten seconds, and with no transitions it's there at once.
 
 `hbht-cli mod picture mymod:menu/pause up.png --situation opening --ticks 8` is a picture of it 8 ticks in, and the editor's page of it opens, slides and closes it, and can be held at any tick.
+
+### Saves, options and the title
+
+The System tab's pages are each a menu: `aidyn:menu/system` is its list, and `options`, `saves` and `naming` are what it opens. They're also what the title and the short pause show, so each is in its menu twice: what begins `paper_` is for the pause menu, and what begins `boxed_` for the other two. `aidyn:menu/title` and `aidyn:menu/short_pause` are what's round them. Their looks come in twos as well: `aidyn:menulook/options_row` is on the paper, and `title_options_row` in the box.
+
+**A save screen that shows every save.** The game's has one at a time. This is a list of them all at the screen's own pixels, and a click on one picks it:
+
+```jsonc
+[
+  { "id": "mymod:menulook/sheet", "box": { "fill": [222, 200, 168, 255], "border": 3, "borderColor": [90, 60, 50, 255] } },
+  { "id": "mymod:menulook/save", "color": [90, 60, 50, 255], "chosen": { "color": [20, 10, 5, 255] } },
+  { "id": "mymod:menulook/picked", "box": { "fill": [130, 80, 50, 60], "border": 3, "borderColor": [130, 80, 50, 255] } },
+  { "id": "mymod:menu/saves", "kind": "Saves", "resolution": "Native",
+    "styles": { "aidyn:menustyle/original": { "height": 1080, "root": "page" } },
+    "elements": {
+      "page": { "at": [0.5, 0.5], "width": 1440, "height": 1080 },
+      "sheet": { "parent": "page", "at": [0.5, 0], "y": 125, "width": 960, "height": 790, "look": "mymod:menulook/sheet" },
+      "list": { "parent": "page", "order": 1, "at": [0.5, 0], "y": 150, "width": 900, "height": 660, "stack": "Column", "gap": 12, "rows": { "bind": "saves", "as": "one" }, "scroll": { "ticks": 10 }, "ease": "Out" },
+      "save": { "parent": "list", "width": "fill", "height": 102, "press": "show" },
+      "picked": { "parent": "save", "width": "fill", "height": "fill", "look": "mymod:menulook/picked", "visible": { "bind": "one.chosen" } },
+      "picture": { "parent": "save", "order": 1, "at": [0, 0.5], "x": 10, "width": 112, "height": 84, "image": { "bind": "one.picture" } },
+      "name": { "parent": "save", "order": 1, "x": 145, "y": 8, "width": 480, "text": "{one.name}", "look": "mymod:menulook/save", "ellipsis": true },
+      "hours": { "parent": "save", "order": 1, "x": 145, "y": 54, "text": "{one.hours}", "look": "mymod:menulook/save" },
+      "leader": { "parent": "save", "order": 1, "at": [1, 0.5], "x": -10, "width": 84, "height": 84, "image": { "bind": "one.portrait.1" } },
+      "does": { "parent": "page", "order": 1, "at": [0.5, 0], "y": 840, "stack": "Row", "gap": 90, "rows": { "bind": "actions", "as": "action" } },
+      "action": { "parent": "does", "text": "{action.text}", "look": "mymod:menulook/save" }
+    } },
+  { "patch": "aidyn:game/0", "menus": { "Saves": "mymod:menu/saves" } }
+]
+```
+
+- **`saves`** has every one, with the same to say of each. `save.name`, `save.picture` and so on are the one that's picked, which is what the actions are for.
+- **`one.there`** is off for the new save at the head of the save screen, which has a name and no picture.
+- **The stick's left and right** go from save to save, and up and down through the actions, however your menu lays them out.
+
+**Options in two columns.** The options are rows as well, and each says which it is, so a list can show only some of them. This has the Video page's in twos, with what each is set to under its name:
+
+```jsonc
+{ "patch": "aidyn:menu/options", "elements": {
+  "paper_video_rows": null, "paper_video_row": null, "paper_video_line": null, "paper_video_label": null, "paper_video_value": null, "paper_video_sizes": null, "paper_video_size": null,
+  "columns": { "parent": "paper_video", "x": 6, "y": 40, "stack": "Row", "gap": 8 },
+  "first": { "parent": "columns", "width": 106, "stack": "Column", "rows": { "bind": "rows", "as": "row" } },
+  "second": { "parent": "columns", "order": 1, "width": 106, "stack": "Column", "rows": { "bind": "rows", "as": "row" } },
+  "in_first": { "parent": "first", "width": "fill", "margin": { "bottom": 14 }, "stack": "Column", "visible": { "bind": "row.number", "is": [1, 3, 5, 7, 9, 11, 13, 15] } },
+  "in_second": { "parent": "second", "width": "fill", "margin": { "bottom": 14 }, "stack": "Column", "visible": { "bind": "row.number", "is": [2, 4, 6, 8, 10, 12, 14, 16] } },
+  "first_name": { "parent": "in_first", "maxWidth": 106, "text": "{row.text}", "look": "aidyn:menulook/options_row" },
+  "first_value": { "parent": "in_first", "order": 1, "x": 8, "maxWidth": 98, "text": "{row.value}", "look": "aidyn:menulook/options_row", "press": "step" },
+  "second_name": { "parent": "in_second", "maxWidth": 106, "text": "{row.text}", "look": "aidyn:menulook/options_row" },
+  "second_value": { "parent": "in_second", "order": 1, "x": 8, "maxWidth": 98, "text": "{row.value}", "look": "aidyn:menulook/options_row", "press": "step" }
+} }
+```
+
+- **The options' look is in the slim font** where a text is wider than its `maxWidth` (`"slim": "TooWide"`), so what's long fits its column.
+- **The room between them is each option's `margin`,** as a list's `gap` is there between rows that aren't seen too.
+- **`null` takes something of the game's out.** What was in it goes too, so each of those is taken out by name.
+- **`row.setting`** names an option whatever it's called, to give one a place or a picture of its own: `"visible": { "bind": "row.setting", "is": "Audio" }`.
+- **A row that you leave out is still there.** The stick goes to it, and while it's on one that your menu has nothing for, the game's own menu is up instead. So nobody is kept from their controls, or from Quit.
+- **Up and down go through the rows in order,** whatever shape they're in, and here that's from one column to the other.
+
+**The name entry's keys** are a list, `keys`, and up and down go by how many are in a row. That's 13, and to lay them out in tens, say so in the game's record beside your menu: `{ "patch": "aidyn:game/0", "nameColumns": 10 }`. Each key then has its `key.row` and `key.column`.
+
+### The Party tab, and shops
+
+The Party tab is `aidyn:menu/party`, and three more take its place: `aidyn:menu/barter` for shops and loot, `aidyn:menu/training`, and `aidyn:menu/spoils` for what a battle came to. Over them come `aidyn:menu/details`, `aidyn:menu/crafting` for a skill's choices, and `aidyn:menu/hint`. The page with the member shown on it, the lists' rows and the parchment are parts that they share, such as `aidyn:menu/party_page` and `aidyn:menu/party_item`, so a change to one is in all of them.
+
+This gives a shop, and the loot, a larger picture of what the cursor is on, with its name:
+
+```jsonc
+{ "patch": "aidyn:menu/barter", "elements": {
+  "chosen": { "parent": "window", "order": 9, "x": 30, "y": 182, "stack": "Row", "gap": 6, "visible": { "bind": "about.icon" } },
+  "chosen_picture": { "parent": "chosen", "width": 32, "height": 32, "image": { "bind": "about.icon" } },
+  "chosen_name": { "parent": "chosen", "order": 1, "width": 88, "y": 10, "text": "{about.name}", "wrap": true, "look": "aidyn:menulook/party_words" }
+} }
+```
+
+And this is a Party tab at the screen's own pixels that has everyone side by side with what they wear, and one list under them:
+
+```jsonc
+[
+  { "id": "mymod:menulook/one", "box": { "fill": [60, 40, 30, 40], "border": 2, "borderColor": [130, 80, 80, 255], "corners": { "topLeft": 16, "topRight": 16, "bottomLeft": 16, "bottomRight": 16 } } },
+  { "id": "mymod:menulook/shown", "box": { "fill": [130, 80, 80, 50], "corners": { "topLeft": 16, "topRight": 16, "bottomLeft": 16, "bottomRight": 16 } } },
+  { "id": "mymod:menulook/hollow", "box": { "fill": [60, 40, 30, 70], "corners": { "topLeft": 8, "topRight": 8, "bottomLeft": 8, "bottomRight": 8 } } },
+  { "id": "mymod:menulook/blood", "box": { "fill": [160, 40, 40, 255] } },
+  { "id": "mymod:menu/slot", "kind": "Part", "resolution": "Native", "parameters": { "icon": { "kind": "Image" } }, "elements": {
+      "hollow": { "width": 70, "height": 70, "look": "mymod:menulook/hollow" },
+      "icon": { "parent": "hollow", "at": [0.5, 0.5], "width": 64, "height": 64, "image": { "bind": "icon" } }
+    } },
+  { "id": "mymod:menu/company", "kind": "Party", "resolution": "Native",
+    "styles": { "aidyn:menustyle/original": { "height": 1080, "root": "all" } },
+    "elements": {
+      "all": { "at": [0.5, 0.5], "width": 1440, "height": 1080, "opacity": { "bind": "veil", "stops": [[0, 1], [1, 0]] }, "group": true },
+      "page": { "parent": "all", "width": "100%", "height": "100%", "image": "aidyn:image/0xF0D9" },
+      "company": { "parent": "all", "order": 1, "x": 70, "y": 100, "stack": "Row", "gap": 8, "rows": { "bind": "party", "as": "one" } },
+      "one": { "parent": "company", "width": 322, "height": 540, "look": "mymod:menulook/one", "press": "member" },
+      "one_shown": { "parent": "one", "width": "100%", "height": "100%", "look": "mymod:menulook/shown", "visible": { "bind": "one.place", "is": 0 } },
+      "one_portrait": { "parent": "one", "order": 1, "x": 10, "y": 10, "width": 130, "height": 130, "image": { "bind": "one.portrait" } },
+      "one_name": { "parent": "one", "order": 1, "x": 150, "y": 14, "width": 164, "text": "{one.name}", "ellipsis": true, "look": "aidyn:menulook/party_words" },
+      "one_health": { "parent": "one", "order": 1, "x": 150, "y": 64, "text": "{one.health.now}/{one.health.most}", "look": "aidyn:menulook/party_words" },
+      "one_bar": { "parent": "one", "order": 1, "x": 150, "y": 118, "width": 160, "height": 16, "look": "mymod:menulook/hollow" },
+      "one_left": { "parent": "one_bar", "width": { "bind": "one.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 15, "look": "mymod:menulook/blood" },
+      "gear": { "parent": "one", "order": 1, "x": 9, "y": 160 },
+      "weapon": { "parent": "gear", "x": 0, "y": 0, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.weapon" } } },
+      "shield": { "parent": "gear", "x": 78, "y": 0, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.shield" } } },
+      "helmet": { "parent": "gear", "x": 156, "y": 0, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.helmet" } } },
+      "armor": { "parent": "gear", "x": 234, "y": 0, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.armor" } } },
+      "gloves": { "parent": "gear", "x": 0, "y": 78, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.gloves" } } },
+      "boots": { "parent": "gear", "x": 78, "y": 78, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.boots" } } },
+      "cloak": { "parent": "gear", "x": 156, "y": 78, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.cloak" } } },
+      "belt": { "parent": "gear", "x": 234, "y": 78, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.belt" } } },
+      "amulet": { "parent": "gear", "x": 0, "y": 156, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.amulet" } } },
+      "ring1": { "parent": "gear", "x": 78, "y": 156, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.ring1" } } },
+      "ring2": { "parent": "gear", "x": 156, "y": 156, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.ring2" } } },
+      "wand": { "parent": "gear", "x": 234, "y": 156, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.wand" } } },
+      "scroll1": { "parent": "gear", "x": 0, "y": 234, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.scroll1" } } },
+      "scroll2": { "parent": "gear", "x": 78, "y": 234, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.scroll2" } } },
+      "scroll3": { "parent": "gear", "x": 156, "y": 234, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.scroll3" } } },
+      "items": { "parent": "all", "order": 2, "x": 70, "y": 660, "width": 620, "height": 300, "stack": "Column", "rows": { "bind": "items", "as": "item" }, "scroll": { "ticks": 8 }, "ease": "Out", "visible": { "bind": "list", "is": "Inventory" } },
+      "item": { "parent": "items", "width": "fill", "height": 50, "stack": "Row", "gap": 12 },
+      "item_icon": { "parent": "item", "width": 46, "height": 46, "image": { "bind": "item.icon" } },
+      "item_name": { "parent": "item", "order": 1, "width": "fill", "text": "{item.name}", "ellipsis": true, "look": "aidyn:menulook/party_row" },
+      "skills": { "parent": "all", "order": 2, "x": 70, "y": 660, "width": 620, "height": 300, "stack": "Column", "rows": { "bind": "skills", "as": "skill" }, "scroll": { "ticks": 8 }, "ease": "Out", "visible": { "bind": "list", "is": "Skills" } },
+      "skill": { "parent": "skills", "width": "fill", "height": 50, "text": "{skill.name} {skill.value}", "look": "aidyn:menulook/party_row" },
+      "spells": { "parent": "all", "order": 2, "x": 70, "y": 660, "width": 620, "height": 300, "stack": "Column", "rows": { "bind": "spells", "as": "spell" }, "scroll": { "ticks": 8 }, "ease": "Out", "visible": { "bind": "list", "is": "Spells" } },
+      "spell": { "parent": "spells", "width": "fill", "height": 50, "text": "{spell.name} {spell.rank}", "look": "aidyn:menulook/party_row" },
+      "stats": { "parent": "all", "order": 2, "x": 70, "y": 660, "width": 620, "height": 300, "stack": "Column", "rows": { "bind": "stats", "as": "stat" }, "scroll": { "ticks": 8 }, "ease": "Out", "visible": { "bind": "list", "is": "Stats" } },
+      "stat": { "parent": "stats", "width": "fill", "height": 50, "text": "{stat.name} {stat.value}", "look": "aidyn:menulook/party_row" },
+      "about": { "parent": "all", "order": 2, "x": 740, "y": 660, "width": 630, "height": 300, "stack": "Row", "gap": 20 },
+      "about_picture": { "parent": "about", "width": 128, "height": 128, "image": { "bind": "about.icon" }, "visible": { "bind": "about.icon" } },
+      "about_name": { "parent": "about", "order": 1, "width": "fill", "text": "{about.name}", "wrap": true, "look": "aidyn:menulook/party_words" }
+    } },
+  { "patch": "aidyn:game/0", "menus": { "Party": "mymod:menu/company" } }
+]
+```
+
+- **`party`** is a list of everyone, and what's under `one` is there for each of them: `one.name`, `one.worn.shield`. `one.place` is 0 for the member shown, and `"press": "member"` shows whoever's clicked.
+- **`list`** is which of the four is open, as the buttons turn them. Show all four, as this does, or the player opens one they can't see.
+- **`about`** is what the cursor is on. `about.lines` has what the details say of it, for a screen with room for them all the time.
+- **What can be done stays the game's:** what can be worn, and by whom, what's refused in a battle, and prices. A menu only shows and asks.
+- **`aidyn:image/0xF0D9`** is the tab's parchment with nothing painted on it.
+- **`veil`** goes from 0 to 1 as the player turns to the next tab. The game's fades into its paper, and this one fades away.
+
+To see the shop and the tab: `hbht-cli mod picture aidyn:menu/barter shop.png --situation buying`, and `hbht-cli mod picture mymod:menu/company party.png --situation inventory --size 1440x1080`.
 
 ### Buttons in a text
 

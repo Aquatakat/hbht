@@ -57,12 +57,6 @@ public sealed record BarterConfirm(string Text, MenuList<BarterOption> Options, 
 /// </remarks>
 public sealed class BarterMenu : IPartyWindow
 {
-    /// <summary>The pile's list's place and bounds in the 320 × 240 frame (<c>WidgetBarter</c>).</summary>
-    public static readonly ScreenRect ClassicPile = new(20, 88, 157, 166);
-
-    /// <summary>The pile's list: <see cref="ClassicPile"/> with its rows 13 apart, so six show.</summary>
-    public static readonly ListLayout PileLayout = new(ClassicPile, 13);
-
     private readonly FireEvent? _fire;
 
     private BarterMenu(PartyMenu party, LootWindow? loot, Shop? shop, FireEvent? fire)
@@ -71,7 +65,7 @@ public sealed class BarterMenu : IPartyWindow
         Loot = loot;
         Shop = shop;
         _fire = fire;
-        Pile = PileLayout.List(PileRows());
+        Pile = new(PileRows());
         OnPile = Pile.Rows.Count > 0;
     }
 
@@ -136,12 +130,6 @@ public sealed class BarterMenu : IPartyWindow
     /// <summary>Whether the cursor works in the pile's list, rather than the party's.</summary>
     public bool OnPile { get; private set; }
 
-    /// <summary>The pile's title: Treasure, or a shop's Buy.</summary>
-    public RecordId Title => Shop is null ? MenuImages.TreasureTitle : MenuImages.BuyTitle;
-
-    /// <summary>The party's list's title: Inventory, or beside a shop, Sell (<c>WidgetInvShop</c>).</summary>
-    public RecordId PartyTitle => Shop is null ? MenuImages.InventoryTitle : MenuImages.SellTitle;
-
     /// <summary>
     /// The line under the pile (<c>UpdateGoldText</c>, <c>0x8003cfd8</c>): the gold the loot held, or in a
     /// shop the active row's price, what buying one from the stock costs or what selling one of the
@@ -153,11 +141,15 @@ public sealed class BarterMenu : IPartyWindow
         {
             if (Shop is not { } shop)
                 return Party.Text.Format(MenuText.FoundGold, Loot!.Gold);
-            if ((OnPile ? Pile : Party.Inventory).Current is not { } row)
-                return " ";
-            return Party.Text.Format(MenuText.Value, OnPile ? shop.BuyPrice(row.Instance) : shop.SellPrice(row.Instance));
+            return (OnPile ? Pile : Party.Inventory).Current is null ? " " : Party.Text.Format(MenuText.Value, Price);
         }
     }
+
+    /// <summary>What the active row costs or brings in a shop, or 0 with none, and with no shop.</summary>
+    public int Price => (OnPile ? Pile : Party.Inventory).Current is { } row ? PriceOf(row, OnPile) : 0;
+
+    /// <summary>What buying one of the stock's costs in a shop, or selling one of the party's brings, or 0 with no shop.</summary>
+    public int PriceOf(InventoryRow row, bool isStock) => Shop is not { } shop ? 0 : isStock ? shop.BuyPrice(row.Instance) : shop.SellPrice(row.Instance);
 
     /// <summary>The popups over the window: the message, the help and the leave-items choice, and C-down's details.</summary>
     public MenuOverlay Overlay { get; } = new();
@@ -186,7 +178,7 @@ public sealed class BarterMenu : IPartyWindow
     public DetailsPane DetailsPane => Overlay.Details;
 
     /// <summary>C-down pressed: shows the details, unless a popup is up or they show already.</summary>
-    public void PressDetails() => Overlay.PressDetails(!HasPopup && Details() is not null);
+    public void PressDetails() => Overlay.PressDetails(HasPopup ? null : Details());
 
     /// <summary>C-down let go: the details fade out once they're open.</summary>
     public void ReleaseDetails() => Overlay.ReleaseDetails();
@@ -229,9 +221,6 @@ public sealed class BarterMenu : IPartyWindow
         (pile ? Pile : Party.Inventory).Point(row);
     }
 
-    /// <summary>The list the window works in: the pile's, or the party's.</summary>
-    public IScrollingList Working => OnPile ? Pile : Party.Inventory;
-
     public void Point(int row) => Point(OnPile, row);
 
     /// <inheritdoc cref="IPartyWindow.Point(Pointed, int)"/>
@@ -248,12 +237,6 @@ public sealed class BarterMenu : IPartyWindow
             case Pointed.Row or Pointed.Pile or Pointed.Carried when !HasPopup:
                 Point(on == Pointed.Row ? OnPile : on == Pointed.Pile, at);
                 return true;
-            case Pointed.Scroll:
-                return Working.ScrollBy(at);
-            case Pointed.PileScroll:
-                return Pile.ScrollBy(at);
-            case Pointed.CarriedScroll:
-                return Party.Inventory.ScrollBy(at);
             default:
                 return false;
         }
@@ -262,7 +245,7 @@ public sealed class BarterMenu : IPartyWindow
     /// <summary>What C-down shows for the active list's row.</summary>
     public MenuDetails? Details() => (OnPile ? Pile : Party.Inventory).Current is { } row ? Party.ItemDetails(row.Instance) : null;
 
-    /// <summary>Steps the cursors' pulses and the details' fade by a tick.</summary>
+    /// <summary>Steps the details' fade by a tick.</summary>
     public void Step()
     {
         Party.Step();

@@ -148,9 +148,9 @@ public sealed class PartyMenuCheckpointTests(Na10Import fixture)
         Assert.Equal([3, 0, 1, 2], PartyMenu.From(Set, party, 3).PortraitOrder);
     }
 
-    /// <summary>Hit points, level and the hit bar's cut read as the capture's header does.</summary>
+    /// <summary>Hit points and level read as the capture's header does.</summary>
     [Fact]
-    public void TheHeaderShowsHitPointsLevelAndTheBarsShare()
+    public void TheHeaderShowsHitPointsAndLevel()
     {
         var party = Party(TestRoms.Checkpoint(Checkpoint));
         var alaron = PartyMenu.From(Set, party, 0);
@@ -158,9 +158,7 @@ public sealed class PartyMenuCheckpointTests(Na10Import fixture)
         var sholeh = PartyMenu.From(Set, party, 3);
 
         Assert.Equal((116, 117, 20), (alaron.Shown!.Hp, alaron.Shown.MaxHp, alaron.Shown.Stats.Base(Stat.Level)));
-        Assert.Equal(79, alaron.HealthBar(80));
         Assert.Equal((100, 100, 19), (brenna.Shown!.Hp, brenna.Shown.MaxHp, brenna.Shown.Stats.Base(Stat.Level)));
-        Assert.Equal(80, brenna.HealthBar(80));
         Assert.Equal((112, 112, 22), (sholeh.Shown!.Hp, sholeh.Shown.MaxHp, sholeh.Shown.Stats.Base(Stat.Level)));
     }
 
@@ -263,23 +261,22 @@ public sealed class PartyMenuCheckpointTests(Na10Import fixture)
         Assert.Equal(carried.Select(r => r.Item).Order(Comparer<Item>.Create(InventoryOrder.Compare)), carried.Select(r => r.Item));
     }
 
-    /// <summary>The silhouette shows Alaron's sword, armor and shield, and the empty slots' own images.</summary>
+    /// <summary>The silhouette shows Alaron's sword, armor and shield, and the rest are empty.</summary>
     [Fact]
-    public void TheSilhouetteShowsWhatAlaronWearsAndTheEmptySlotsOwnImages()
+    public void TheSilhouetteShowsWhatAlaronWears()
     {
         var menu = Menu();
         var items = ItemCatalog.From(Set);
 
-        Assert.Equal(items.All.First(i => i.Name == "Lodin's Sword").Icon, menu.SlotImage(EquipmentSlot.Weapon));
-        Assert.Equal(items.All.First(i => i.Name == "Enchanted Hide").Icon, menu.SlotImage(EquipmentSlot.Armor));
-        Assert.Equal(items.All.First(i => i.Name == "Small Shield").Icon, menu.SlotImage(EquipmentSlot.Shield));
+        Assert.Equal(items.All.First(i => i.Name == "Lodin's Sword").Icon, menu.WornIcon(EquipmentSlot.Weapon, menu.Shown));
+        Assert.Equal(items.All.First(i => i.Name == "Enchanted Hide").Icon, menu.WornIcon(EquipmentSlot.Armor, menu.Shown));
+        Assert.Equal(items.All.First(i => i.Name == "Small Shield").Icon, menu.WornIcon(EquipmentSlot.Shield, menu.Shown));
         var empty = Enum.GetValues<EquipmentSlot>().Except([EquipmentSlot.Weapon, EquipmentSlot.Armor, EquipmentSlot.Shield]).ToList();
         Assert.All(empty, slot =>
         {
             Assert.Null(menu.Worn(slot));
-            Assert.Equal(MenuImages.EmptySlots[(int)slot], menu.SlotImage(slot));
+            Assert.Null(menu.WornIcon(slot, menu.Shown));
         });
-        Assert.Equal(RecordIds.Image(0x35F9), menu.SlotImage(EquipmentSlot.Helmet));
     }
 
     /// <summary>C-down on Lodin's Sword lists its skill, aspect, requirements, hit and damage, then what it adds, its spell and its resistance.</summary>
@@ -291,7 +288,7 @@ public sealed class PartyMenuCheckpointTests(Na10Import fixture)
         var details = menu.Details()!;
 
         Assert.Equal("Lodin's Sword", details.Title);
-        Assert.Equal(menu.SlotImage(EquipmentSlot.Weapon), details.Icon);
+        Assert.Equal(menu.WornIcon(EquipmentSlot.Weapon, menu.Shown), details.Icon);
         Assert.Empty(details.Footer);
         Assert.Null(details.FooterTop);
         Assert.Null(details.FooterBottom);
@@ -422,8 +419,7 @@ public sealed class PartyMenuCheckpointTests(Na10Import fixture)
         void Change(int by)
         {
             menu.ChangeMember(by);
-            while (menu.Changing)
-                menu.Step();
+            menu.Step();
         }
     }
 }

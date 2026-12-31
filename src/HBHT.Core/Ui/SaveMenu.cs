@@ -35,15 +35,6 @@ public enum SaveRequest
 /// </remarks>
 public sealed class SaveMenu
 {
-    /// <summary>
-    /// The ticks a save takes to slide in as the stick changes it: the original's 60 frames
-    /// (<c>WidgetGroup.Next</c>, <c>0x8002bc68</c>) halved, the user's choice.
-    /// </summary>
-    public const int SlideFrames = 30;
-
-    /// <summary>"Create New Save" and the blank slot's text (<c>COLOR_DARKBROWN</c>).</summary>
-    public static readonly Rgba BlankColor = new(103, 70, 60, 255);
-
     /// <summary>The common strings: the actions, the questions and their answers, the time played and the new slot.</summary>
     public const int LoadLine = 423, SaveLine = 424, DeleteLine = 425, ExitLine = 426, DeleteQuestion = 372, DeleteAnswer = 373,
         Cancel = 374, OverwriteQuestion = 410, OverwriteAnswer = 411, SavedLine = 422, ContinueLine = 176, HoursLine = 481,
@@ -68,14 +59,16 @@ public sealed class SaveMenu
     public SaveMenu(bool saving, string folder, MenuText text, Func<RecordId, string?> names, Func<RecordId, RecordId?> portraits,
         Func<string, IReadOnlyList<SaveSlot>>? list = null, IMenuClock? clock = null)
     {
-        Overlay = new MenuOverlay(clock);
+        Clock = clock ?? (_own = new MenuClock());
+        Overlay = new MenuOverlay(Clock);
+        ShownFrom = ActionsFrom = Clock.Ticks;
         Saving = saving;
         _folder = folder;
         _text = text;
         _names = names;
         _portraits = portraits;
         _list = list ?? SaveSlot.List;
-        Actions = new MenuList<string>([]);
+        Actions = new MenuList<SaveAction>([]);
         Refresh(0);
     }
 
@@ -85,36 +78,39 @@ public sealed class SaveMenu
 
     public bool Saving { get; }
 
+    /// <summary>What its menu goes by (<see cref="Menus.SavesModel"/>), and the ticks of it that it came up or went at, and that what can be done was last listed at.</summary>
+    public IMenuClock Clock { get; }
+    public int ShownFrom { get; private set; }
+    public int ActionsFrom { get; private set; }
+    private readonly MenuClock? _own;
+
+    /// <summary>Whether it has been left.</summary>
+    public bool IsLeft { get; private set; }
+
+    /// <summary>Goes up whenever anything it shows is otherwise, but for its question.</summary>
+    public int Revision { get; private set; } = 1;
+
+    internal void Leave() => (IsLeft, ShownFrom) = (true, Clock.Ticks);
+
     /// <summary>The slots the stick steps through: each save, and when saving, null first for "Create New Save".</summary>
     public IReadOnlyList<SaveSlot?> Slots { get; private set; } = [];
 
     /// <summary>The slot shown, or being slid to, which the actions are for.</summary>
-    public int Slot => Strip.Page;
+    public int Slot { get; private set; }
+
+    /// <summary>How far the player has turned through them (<see cref="Shift"/>), which a game that's saved or deleted leaves as it is.</summary>
+    public int Turned { get; private set; }
 
     public SaveSlot? Current => Slots.ElementAtOrDefault(Slot);
 
-    /// <summary>Whether there are slots to the left, or right, which the arrow over the name shows.</summary>
-    public bool MoreLeft => Slot > 0;
-
-    public bool MoreRight => Slot < Slots.Count - 1;
-
-    /// <summary>
-    /// The slots side by side, sliding on the ease-out curve. The original drops every press while one slides
-    /// (<c>0x8007d508</c>); the port takes them, the user's choice.
-    /// </summary>
-    public MenuStrip Strip { get; } = new(SlideFrames, MenuTween.EaseOut);
-
     /// <summary>What to do with the slot: Save or Load, Delete and Exit.</summary>
-    public MenuList<string> Actions { get; }
+    public MenuList<SaveAction> Actions { get; }
 
     /// <summary>The question over the screen, which takes every press until it's answered.</summary>
     public MenuOverlay Overlay { get; }
 
     /// <summary>A question over the screen, which takes every press until it's answered.</summary>
     public MenuChoice? Choice => Overlay.Choice;
-
-    /// <summary>The actions' pulse, over 15 steps rather than 20, 28 frames a cycle (<c>SaveMenu.Actions</c>, <c>0x8007e658</c>).</summary>
-    public MenuPulse Pulse { get; } = new(frames: 15);
 
     /// <summary>What the runtime is asked to do, and with which file.</summary>
     public SaveRequest Request { get; private set; }
@@ -126,6 +122,9 @@ public sealed class SaveMenu
 
     /// <summary>Common line <paramref name="line"/>.</summary>
     public string Text(int line) => _text[line];
+
+    /// <summary>What an action is called.</summary>
+    public string Label(SaveAction action) => Text(action switch { SaveAction.Load => LoadLine, SaveAction.Save => SaveLine, SaveAction.Delete => DeleteLine, _ => ExitLine });
 
     /// <summary>What the slot shows in place of a save: "Create New Save", or that there are none.</summary>
     public string? Blank => BlankOf(Slot);
@@ -160,15 +159,13 @@ public sealed class SaveMenu
 
     public void Step()
     {
-        Pulse.Step();
+        _own?.Step();
         Overlay.Step();
-        Strip.Step();
     }
 
     /// <summary>
-    /// The stick's left and right: the slot that way, if there is one, slides in from that side as the one shown slides
-    /// out the other, the actions changing at once (<c>WidgetGroup.Next</c>, <c>WidgetGroup.Previous</c>). Pressed again
-    /// meanwhile, it slides on to the next.
+    /// The stick's left and right: shows the slot that way, if there is one (<c>WidgetGroup.Next</c>, <c>WidgetGroup.Previous</c>), at once. The original drops every press while one slides in
+    /// (<c>0x8007d508</c>); the port takes them, the user's choice.
     /// </summary>
     public void Shift(int by)
     {
@@ -177,21 +174,25 @@ public sealed class SaveMenu
         var slot = Math.Clamp(Slot + by, 0, Math.Max(0, Slots.Count - 1));
         if (slot == Slot)
             return;
-        Strip.Move(slot - Slot);
+        (Slot, Turned) = (slot, Turned + slot - Slot);
         Build();
     }
 
     /// <summary>The stick's up and down: the action, or the question's answer.</summary>
     public void MoveCursor(int by)
     {
-        if (!Overlay.MoveCursor(by))
-            Actions.Move(by);
+        if (Overlay.MoveCursor(by))
+            return;
+        Actions.Move(by);
+        Revision++;
     }
 
     public void Point(int row)
     {
-        if (Choice is null)
-            Actions.Point(row);
+        if (Choice is not null || row == Actions.Cursor)
+            return;
+        Actions.Point(row);
+        Revision++;
     }
 
     /// <summary>A: the action, or the question's answer.</summary>
@@ -202,25 +203,23 @@ public sealed class SaveMenu
             Answer(choice.Choices.Cursor);
             return;
         }
-        var action = Actions.Cursor;
-        var line = action < _actionLines.Count ? _actionLines[action] : ExitLine;
-        switch (line)
+        switch (Actions.Rows[Actions.Cursor])
         {
-            case SaveLine when Current is not null:
+            case SaveAction.Save when Current is not null:
                 Ask(OverwriteQuestion, [Text(OverwriteAnswer), Text(Cancel)]);
                 _asking = OverwriteQuestion;
                 break;
-            case SaveLine:
+            case SaveAction.Save:
                 (Request, Target) = (SaveRequest.Save, SaveSlot.NewPath(_folder));
                 break;
-            case LoadLine when Current is { } slot:
+            case SaveAction.Load when Current is { } slot:
                 (Request, Target) = (SaveRequest.Load, slot.Path);
                 break;
-            case DeleteLine when Current is not null:
+            case SaveAction.Delete when Current is not null:
                 Ask(DeleteQuestion, [Text(DeleteAnswer), Text(Cancel)]);
                 _asking = DeleteQuestion;
                 break;
-            case ExitLine:
+            case SaveAction.Exit:
                 Closed = true;
                 break;
         }
@@ -242,7 +241,7 @@ public sealed class SaveMenu
         // The slot shown is the one just written.
         if (Slots.ToList().FindIndex(s => s?.Path == target) is var written and >= 0)
         {
-            Strip.Show(written);
+            Slot = written;
             Build();
         }
         Ask(SavedLine, [Text(ContinueLine)]);
@@ -258,11 +257,11 @@ public sealed class SaveMenu
     }
 
     private int _asking;
-    private IReadOnlyList<int> _actionLines = [];
 
     private void Answer(int choice)
     {
         Overlay.CloseChoice();
+        Revision++;
         switch (_asking)
         {
             case OverwriteQuestion when choice == 0:
@@ -284,6 +283,7 @@ public sealed class SaveMenu
     private void Ask(string question, IReadOnlyList<string> answers)
     {
         Overlay.Ask(MenuChoice.Question(question, answers, PopupAbout.Save));
+        Revision++;
     }
 
     /// <summary>Lists the saves again and shows the slot.</summary>
@@ -291,18 +291,18 @@ public sealed class SaveMenu
     {
         var saves = _list(_folder);
         Slots = Saving ? [null, .. saves] : [.. saves];
-        Strip.Show(Math.Clamp(slot, 0, Math.Max(0, Slots.Count - 1)));
+        Slot = Math.Clamp(slot, 0, Math.Max(0, Slots.Count - 1));
         Build();
     }
 
     /// <summary>The slot's actions: no Delete on the new slot, and only Exit with nothing to load.</summary>
     private void Build()
     {
-        _actionLines = Current is null
-            ? Saving ? [SaveLine, ExitLine] : [ExitLine]
-            : [Saving ? SaveLine : LoadLine, DeleteLine, ExitLine];
-        Actions.Rows = [.. _actionLines.Select(Text)];
+        Actions.Rows = Current is null
+            ? Saving ? [SaveAction.Save, SaveAction.Exit] : [SaveAction.Exit]
+            : [Saving ? SaveAction.Save : SaveAction.Load, SaveAction.Delete, SaveAction.Exit];
         Actions.Point(0);
-        Pulse.Reset();
+        ActionsFrom = Clock.Ticks;
+        Revision++;
     }
 }

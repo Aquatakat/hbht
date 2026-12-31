@@ -46,7 +46,11 @@ public sealed class MenuOverlay
     private MenuPopup? _message, _question;
 
     /// <param name="clock">What its popups go by, or null for one it steps itself. One that's gone before its last popup has needs one that isn't.</param>
-    public MenuOverlay(IMenuClock? clock = null) => _clock = clock ?? (_own = new MenuClock());
+    public MenuOverlay(IMenuClock? clock = null)
+    {
+        _clock = clock ?? (_own = new MenuClock());
+        Details = new DetailsPane(_clock);
+    }
 
     /// <summary>What its popups go by.</summary>
     public IMenuClock Clock => _clock;
@@ -74,11 +78,14 @@ public sealed class MenuOverlay
     /// <summary>The help on the parchment, which a press closes.</summary>
     public string? Help { get; private set; }
 
+    /// <summary>How many times there has been any.</summary>
+    public int Helps { get; private set; }
+
     /// <summary>A question over choices, which the menu answers.</summary>
     public MenuChoice? Choice { get; private set; }
 
     /// <summary>C-down's details of the row the menu points at, which fade as popups do (<see cref="PopupFade"/>).</summary>
-    public DetailsPane Details { get; } = new();
+    public DetailsPane Details { get; }
 
     /// <summary>The popup that takes the presses, the newest, or null if none is up.</summary>
     public MenuPopupLayer? Top =>
@@ -106,7 +113,7 @@ public sealed class MenuOverlay
     public bool MessageOpen => MessageFade?.IsOpen == true;
 
     /// <summary>Puts the help up.</summary>
-    public void ShowHelp(string text) => Help = text;
+    public void ShowHelp(string text) => (Help, Helps) = (text, Helps + 1);
 
     /// <summary>Puts a question up. 1.0's is there whole at once and gone at the press; the port's fades, the user's choice, as every other feathered box does, and takes presses as it does.</summary>
     public void Ask(MenuChoice choice)
@@ -159,8 +166,8 @@ public sealed class MenuOverlay
         return true;
     }
 
-    /// <summary>C-down pressed: opens the details if <paramref name="open"/> and they aren't showing already.</summary>
-    public void PressDetails(bool open) => Details.Press(open);
+    /// <summary>C-down pressed: opens the details, if there are any to show and they aren't showing already.</summary>
+    public void PressDetails(MenuDetails? details) => Details.Press(details);
 
     /// <summary>C-down let go: the details fade out once they're open.</summary>
     public void ReleaseDetails() => Details.Release();
