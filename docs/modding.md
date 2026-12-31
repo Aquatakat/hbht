@@ -863,7 +863,7 @@ The pause menu's World tab, the journal over it, and the page that books, signs 
 
 It's still on the scroll, as [the pause menu](#the-pause-menu) is what decides where a tab goes. A picture with no size of its own is as large on the screen as it is in the game's menus however many units those have, which is why `scale` is 1.2 and not 5.4.
 
-**A book** you add needs no menu: its script names a `backdrop`, whose record has its picture and its colours. A menu for books gets those as `picture`, `color` and `shadow`, and an element's `ink` puts them on its text in place of the look's: `"ink": { "color": { "bind": "color" }, "shadow": { "bind": "shadow" } }`. For another font in every book there is, patch the looks: `{ "patch": "aidyn:menulook/backdrop_text", "font": "mymod:font/book" }`, and `backdrop_choice` likewise.
+**A book** you add needs no menu: its script names a `backdrop`, whose record has its picture and its colours. A menu for books gets those as `picture`, `color` and `shadow`, and an element's `ink` puts them on its text in place of the look's: `"ink": { "color": { "bind": "color" }, "shadow": { "bind": "shadow" } }`. For another font in every book there is, patch the looks: `{ "patch": "aidyn:menulook/backdrop_text", "font": "mymod:font/book" }`, and `backdrop_choice` likewise. The credits and the captions of a cinematic aren't menus, but have looks to patch as well: `credits_heading`, `credits_name`, `credits_end` and `caption`.
 
 ### Buttons in a text
 

@@ -1,9 +1,7 @@
-using HBHT.Plugins.Records;
-
 namespace HBHT.Core.Ui;
 
-/// <summary>Where a cinematic's caption box puts its panel and its text on the UI screen.</summary>
-public sealed record CaptionBoxLayout(FeatheredPanel Panel, TextBlock Text);
+/// <summary>Where a cinematic's caption box puts its band and its text on the UI screen. What they look like is the menu look <c>caption</c>'s.</summary>
+public sealed record CaptionBoxLayout(ScreenRect Band, TextBlock Text);
 
 /// <summary>
 /// The box a cinematic's captions show in, across the foot of the screen (<c>TextBand.Create</c>, <c>0x80055800</c>, as
@@ -34,12 +32,6 @@ public static class CaptionBox
     /// <summary>The original's rectangle, before it grows, and where its text starts inside it.</summary>
     public const int Top = 200, Bottom = 230, TextLeft = 25, TextRight = 295, Padding = 5;
 
-    /// <summary>How tall the gradient over the band is.</summary>
-    public const int GradientHeight = 11;
-
-    /// <summary>The captions' colour.</summary>
-    public static readonly Rgba TextColor = new(225, 225, 225, 200);
-
     /// <summary>
     /// Lays a caption out on a UI screen of the given size, in the original's frame at its bottom centre, with the band
     /// from inside the side bars down to the screen's foot.
@@ -51,8 +43,7 @@ public static class CaptionBox
         var (x, y) = ((screenWidth - UiFrame.Width) / 2, screenHeight - UiFrame.Height);
         var band = new ScreenRect(x + UiFrame.OverscanSide, y + top, x + UiFrame.Width - UiFrame.OverscanSide, screenHeight);
         var textTop = y + top + Padding;
-        return new CaptionBoxLayout(
-            new FeatheredPanel(band, GradientHeight, 0, UiFrame.OverscanSide, UiFrame.OverscanSide),
+        return new CaptionBoxLayout(band,
             new TextBlock(text, x + TextLeft, textTop, new ScreenRect(x + TextLeft, textTop, x + TextRight, y + Bottom - Padding)));
     }
 }

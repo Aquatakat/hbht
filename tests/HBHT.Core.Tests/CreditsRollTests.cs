@@ -7,7 +7,7 @@ namespace HBHT.Core.Tests;
 /// <summary>The credits (<c>Credits.Step</c> and its states, 1.0 <c>0x8002c6d8</c>), at a tick a frame.</summary>
 public class CreditsRollTests
 {
-    private const int Line = 11, Screen = 240;
+    private const int Line = CreditsRoll.LineHeight, Screen = 240;
 
     /// <summary>Two cards shown alone, of one line and of three, then three that scroll, the last with a blank line before a name.</summary>
     private static readonly CreditsRecord Credits = new(RecordId.Decimal(RecordTypes.Credits, 0),
@@ -33,35 +33,35 @@ public class CreditsRollTests
     [Fact]
     public void ACardShownAloneIsCentredAndFadesInHoldsAndFadesOut()
     {
-        var roll = new CreditsRoll(Credits, Line, Screen);
+        var roll = new CreditsRoll(Credits, Screen);
 
         Assert.Empty(roll.Lines);
         // After the widget's opening and the card's set-up, it's half its height and the screen's up: 115 for a line.
         var first = StepUntil(roll, r => r.Lines.Any());
         Assert.Equal(CreditsRoll.Opening + 2, first);
-        Assert.Equal(new CreditsLine("H2O Credits", 115, CreditsRoll.Heading with { A = 4 }), roll.Lines.Single());
+        Assert.Equal(new CreditsLine("H2O Credits", 115, CreditsPart.Heading, 4, 241), roll.Lines.Single());
         // 62 ticks rising by 4 to 252, the 63rd at full, then the hold.
-        Assert.Equal(63, StepUntil(roll, r => r.Lines.Single().Color.A == 255));
-        Assert.Equal(CreditsRoll.CardHold, StepUntil(roll, r => r.Lines.Single().Color.A < 255));
+        Assert.Equal(63, StepUntil(roll, r => r.Lines.Single().Alpha == 255));
+        Assert.Equal(CreditsRoll.CardHold, StepUntil(roll, r => r.Lines.Single().Alpha < 255));
         // 63 ticks falling, and the next card is set up on the tick after the last.
         Assert.Equal(63, StepUntil(roll, r => !r.Lines.Any()));
         Assert.Equal(2, StepUntil(roll, r => r.Lines.Any()));
-        // Three lines, 33 tall: (33 + 240) / 2 up, the heading yellow over the names in white.
-        Assert.Equal([("Project Directors", 104, CreditsRoll.Heading), ("Christopher Bailey", 115, CreditsRoll.Name), ("David Dubord", 126, CreditsRoll.Name)],
-            roll.Lines.Select(l => (l.Text, l.Y, l.Color with { A = 255 })));
+        // Three lines, 33 tall: (33 + 240) / 2 up, the heading over the names.
+        Assert.Equal([("Project Directors", 104, CreditsPart.Heading, 241), ("Christopher Bailey", 115, CreditsPart.Name, 241), ("David Dubord", 126, CreditsPart.Name, 241)],
+            roll.Lines.Select(l => (l.Text, l.Y, l.Part, l.Middle)));
     }
 
     [Fact]
     public void TheRestScrollHalfAPixelATickEachJoining32AboveTheFoot()
     {
-        var roll = new CreditsRoll(Credits, Line, Screen);
+        var roll = new CreditsRoll(Credits, Screen);
         StepUntil(roll, r => r.Lines.Any(l => l.Text == "Project Directors"));
         StepUntil(roll, r => !r.Lines.Any());
 
         // The scroll moves on its second tick, and every other one after.
         var start = StepUntil(roll, r => r.Lines.Any());
         Assert.Equal(2, start);
-        Assert.Equal(new CreditsLine("Designers", Screen - 1, CreditsRoll.Heading), roll.Lines.Single());
+        Assert.Equal(new CreditsLine("Designers", Screen - 1, CreditsPart.Heading, 255, 2 * (Screen - 1) + 33), roll.Lines.Single());
         roll.Step();
         Assert.Equal(Screen - 1, roll.Lines.Single().Y);
         roll.Step();
@@ -90,13 +90,13 @@ public class CreditsRollTests
     [Fact]
     public void ABOrStartEndsThemButNotTheEndings()
     {
-        var roll = new CreditsRoll(Credits, Line, Screen);
+        var roll = new CreditsRoll(Credits, Screen);
         StepUntil(roll, r => r.Lines.Any());
         roll.Skip();
         Assert.True(roll.Ended);
         Assert.Empty(roll.Lines);
 
-        var ending = new CreditsRoll(Credits, Line, Screen, ending: true);
+        var ending = new CreditsRoll(Credits, Screen, ending: true);
         StepUntil(ending, r => r.Lines.Any());
         ending.Skip();
         Assert.False(ending.Ended);
@@ -105,14 +105,14 @@ public class CreditsRollTests
     [Fact]
     public void TheEndingsEndWithTheEndInTheMiddle()
     {
-        var roll = new CreditsRoll(Credits, Line, Screen, ending: true);
+        var roll = new CreditsRoll(Credits, Screen, ending: true);
         StepUntil(roll, r => r.Lines.Any(l => l.Text == "Special Thanks"));
         StepUntil(roll, r => r.Lines.Any(l => l.Text == "The End"));
 
-        Assert.Equal(new CreditsLine("The End", 114, CreditsRoll.EndColor with { A = 2 }), roll.Lines.Single());
+        Assert.Equal(new CreditsLine("The End", 114, CreditsPart.End, 2, 239), roll.Lines.Single());
         // 127 ticks rising by 2 to 254, the 128th at full, the hold, then 127 ticks falling.
-        Assert.Equal(127, StepUntil(roll, r => r.Lines.Single().Color.A == 255));
-        Assert.Equal(CreditsRoll.EndHold, StepUntil(roll, r => r.Lines.Single().Color.A < 255));
+        Assert.Equal(127, StepUntil(roll, r => r.Lines.Single().Alpha == 255));
+        Assert.Equal(CreditsRoll.EndHold, StepUntil(roll, r => r.Lines.Single().Alpha < 255));
         Assert.Equal(127, StepUntil(roll, r => r.Ended));
     }
 }

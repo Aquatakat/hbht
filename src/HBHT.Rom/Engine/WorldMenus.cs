@@ -46,6 +46,17 @@ public static class WorldMenus
     ];
 
     /// <summary>
+    /// The credits' (<c>Credits.Start</c>, <c>0x8002c22c</c> on) and a cinematic's captions' (<c>TextBand.Create</c>, <c>0x80055800</c>), which the code lays out. The captions' box goes down to the screen's foot, with no feather there.
+    /// </summary>
+    public static IReadOnlyList<MenuLookRecord> OtherLooks { get; } =
+    [
+        new(MenuLooks.CreditsHeading, "The credits' headings", Color: new Rgba(225, 225, 0, 255)),
+        new(MenuLooks.CreditsName, "The credits' names", Color: new Rgba(225, 225, 225, 255)),
+        new(MenuLooks.CreditsEnd, "The End, after the credits", Color: new Rgba(255, 255, 255, 255)),
+        new(MenuLooks.Caption, "A cinematic's captions", Color: new Rgba(225, 225, 225, 200), Box: BoxStyle.Popup with { Feather = new BoxSides(16, 11, 16, 0) }),
+    ];
+
+    /// <summary>
     /// What <see cref="MenuImages.WorldTabPlain"/> is made by: the World tab's page with what's painted into it covered by plain parchment. The calendar's days and moons are covered from the band above them; then the map, its
     /// grey wash with the coasts and the sea from x 32 to 153 and from torn edge to torn edge, in three columns from the outside in, each a piece at the top and the bottom in two to follow the torn edge, leaving its darkened
     /// rim, and two in the middle; the compass rose's left, outside the wash; and the arrow under the map. The map's pieces come mostly from beside the calendar, the only plain parchment as large, so several sources serve more

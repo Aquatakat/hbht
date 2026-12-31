@@ -292,11 +292,6 @@ public sealed partial class GameSession
     /// <summary>Whether a backdrop's or the help menu's page shows, or is still fading out.</summary>
     public bool BackdropShowing => Backdrop is not null;
 
-    private TextLayout? _font;
-
-    /// <summary>The main font, which a backdrop's page is laid out in.</summary>
-    private TextLayout Font => _font ??= TextLayout.Main(Game.Plugins);
-
     /// <summary>The credits rolling (<see cref="Transition.PlayCredits"/>), stepped each tick until they end (<see cref="CreditsEnded"/>).</summary>
     public CreditsShowing? Credits { get; private set; }
 
@@ -1418,7 +1413,7 @@ public sealed partial class GameSession
     /// </summary>
     private void PlayCredits(CreditsRecord credits, bool ending, bool fromMenu)
     {
-        Credits = new CreditsShowing(new CreditsRoll(credits, Font.LineHeight(), _settings.UiLines, ending), fromMenu);
+        Credits = new CreditsShowing(new CreditsRoll(credits, _settings.UiLines, ending), fromMenu);
         // Their music from its start at the music volume, in the middle, and the game's own muted, not stopped, until they end.
         var audio = Zone.Audio;
         _creditsMusic = audio.Start(Game.Sounds.CreditsMusic, Audio.GameAudio.Volume(audio.MusicVolume), MiddlePan, loop: true);

@@ -272,8 +272,7 @@ public class CinematicTests
     {
         var layout = CaptionBox.Layout(Font(), "a", 320, 240);
 
-        Assert.Equal(new ScreenRect(16, 200, 304, 240), layout.Panel.Band);
-        Assert.Equal((11, 0, 16, 16), (layout.Panel.Top, layout.Panel.Bottom, layout.Panel.Left, layout.Panel.Right));
+        Assert.Equal(new ScreenRect(16, 200, 304, 240), layout.Band);
         Assert.Equal(new TextBlock("a", 25, 205, new ScreenRect(25, 205, 295, 225)), layout.Text);
     }
 
@@ -285,7 +284,7 @@ public class CinematicTests
     {
         var layout = CaptionBox.Layout(Font(), Lines(lines), 320, 240);
 
-        Assert.Equal(top, layout.Panel.Band.Top);
+        Assert.Equal(top, layout.Band.Top);
         Assert.Equal(top + 5, layout.Text.Y);
     }
 
@@ -294,7 +293,7 @@ public class CinematicTests
     {
         var layout = CaptionBox.Layout(Font(), "a", 480, 360);
 
-        Assert.Equal(new ScreenRect(96, 320, 384, 360), layout.Panel.Band);
+        Assert.Equal(new ScreenRect(96, 320, 384, 360), layout.Band);
         Assert.Equal((105, 325), (layout.Text.X, layout.Text.Y));
     }
 

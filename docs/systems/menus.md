@@ -144,6 +144,8 @@ A `menulook` is how a box, a picture and a text look: the text's `font`, `size` 
 
 **A box's feather goes out past its edge, and a picture's goes in from it,** as there's nothing of a picture past its edge. So a picture's place and size are what the menu says whatever its look is, and what fades is its own border. Without a `picture` an image is drawn as the game's are, to the edges.
 
+Four looks are for what isn't a menu but is text on the screen: `caption`, a cinematic's captions with their box, and `credits_heading`, `credits_name` and `credits_end` (`MenuLooks`). The code lays those out, and a style's looks don't take their place.
+
 **A picture can pulse too:** `picture.pulse` has it go from the look's `tint` to another `color` and back in so many `ticks`. In a row that the cursor is on it starts as the cursor comes to it, as a text's does, and anywhere else it goes by the menu's own ticks.
 
 ### Colours the game says

@@ -70,6 +70,7 @@ public static class Menus
         new(Film, "The Theatre's titles", Color: new Rgba(103, 70, 60, 255), Chosen: new MenuChosen(new Rgba(103, 64, 64, 255), new ColorPulse(new Rgba(197, 174, 176, 255), 28))),
         .. PauseMenus.Looks,
         .. WorldMenus.Looks,
+        .. WorldMenus.OtherLooks,
     ];
 
     /// <summary>

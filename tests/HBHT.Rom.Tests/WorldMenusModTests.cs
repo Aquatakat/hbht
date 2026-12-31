@@ -47,7 +47,7 @@ public sealed class WorldMenusModTests(Na10Import fixture) : IDisposable
         Assert.Equal(38, new JournalModel(journal).Value(MenuModels.ReadNumber));
         // The row that the cursor is on is in sight.
         Assert.Contains(run.Rows, r => r.Row == 37);
-        Assert.Single(run.Pieces, p => p.Element == "text");
+        Assert.Single(run.Pieces.Index(), p => p.Item.Element == "text" && run.DrawnOf(p.Index).Opacity > 0);
 
         void Go(int ticks)
         {

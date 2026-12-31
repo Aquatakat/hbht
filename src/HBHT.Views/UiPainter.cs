@@ -79,6 +79,25 @@ public sealed class UiPainter
         return font;
     }
 
+    /// <summary>The font of a look, as large as that says.</summary>
+    public UiFont Font(MenuLookRecord look)
+    {
+        var id = look.Font ?? _plugins.Singleton<GameRecord>().MainFont;
+        return Font(id, look.Size is { } size && _plugins.Faces(id) is [{ Outline: { } outline }, ..] ? (float)Math.Clamp(size, 1, MenuRecord.MostTextSize) / Math.Max(outline.Size, 1) : 1);
+    }
+
+    /// <summary>Prints text as a look has it, over its shadow, for what the code lays out: the credits and a cinematic's captions.</summary>
+    /// <param name="bounds">What it wraps in and is cut to, or null for neither.</param>
+    public void Words(UiCanvas canvas, MenuLookRecord look, string text, int x, int y, float alpha = 1, ScreenRect? bounds = null)
+    {
+        var (font, color) = (Font(look), look.Color ?? new Rgba(255, 255, 255, 255));
+        var run = font.Layout.Print(text, x, y, bounds ?? new ScreenRect(x, y, int.MaxValue / 2, int.MaxValue / 2), color);
+        color = color with { A = (byte)(color.A * alpha) };
+        if (look.Shadow is { } shadow)
+            Text(canvas, font, run, shadow.X, shadow.Y, shadow.Color with { A = (byte)(shadow.Color.A * color.A / 255) }, isPlain: true);
+        Text(canvas, font, run, 0, 0, color);
+    }
+
     private OutlineGlyphs GlyphsOf(FontFace face) => _outlines.TryGetValue(face.Record.Id, out var glyphs) ? glyphs : _outlines[face.Record.Id] = new OutlineGlyphs(face);
 
     /// <summary>
