@@ -67,6 +67,9 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
     public int TopOf(int row) => _rows[row].Top;
     public int HeightOf(int row) => _rows[row].Height;
 
+    /// <summary>Whether there's nothing in a row, as where another element shows it.</summary>
+    public bool LeavesOut(int row) => row >= 0 && row < Count && _rows[row].IsNone;
+
     /// <summary>Starts measuring the rows.</summary>
     /// <param name="about">What the rows' heights go by besides their own values: how wide they are, and what of the menu's they show.</param>
     public void Begin(int count, int gap, object?[] about)

@@ -59,12 +59,12 @@ internal sealed class MenuScrollers(IReadOnlyList<MenuScrolled>? from = null)
     /// <summary>Whether the layout went by something that has turned out otherwise, now that its lists are as tall as they are.</summary>
     public bool IsOtherwise => _asked.Exists(a => a.Said != Now(a.Name));
 
-    /// <summary>Has a list's view stay where it is while the cursor is on a row. Another element that shows the list and hasn't the row in sight goes to it.</summary>
+    /// <summary>Has a list's view stay where it is while the cursor is on a row. Another element that shows the list and hasn't the row in sight goes to it, unless it leaves that row out.</summary>
     public void Hold(string list, int row)
     {
         foreach (var (_, its) in _all)
         {
-            if (its.List == list && row >= its.Shown.First && row < its.Shown.First + its.Shown.Count)
+            if (its.List == list && (its.LeavesOut(row) || row >= its.Shown.First && row < its.Shown.First + its.Shown.Count))
                 its.HoldAt(row);
         }
     }
