@@ -125,7 +125,7 @@ public sealed class MenuLuaWritingTests : IDisposable
         Assert.Equal("It asks the game for take with row 2 of jobs, which would do this: Call take in m:does.lua; Show a message (Taken).", MenuMadeUp.WordsOf(menu, "take", 1));
         Assert.Contains("close", MenuMadeUp.WordsOf(menu, MenuModels.Close, 0));
         var there = MenuMadeUp.Of(_session.Plugins, menu).Select(v => v.Name).ToList();
-        Assert.Equal(["title", "left"], there.Take(2));
-        Assert.Equal(["flag.m:met", "setting.m:hints"], there.TakeLast(2));
+        Assert.Equal(["title", "left", "flag.m:met", "setting.m:hints"], there.Take(4));
+        Assert.Contains("gold", there.Skip(4));
     }
 }

@@ -31,6 +31,11 @@ public partial class MenuPage
         };
         _along.Pressed += () => Do(() => new RecordForm(State.Session, Game).AddEntry(FieldPath.Root.Field("alongside"), _record!.Value.ToString()));
         _changes.Toggled += on => _values.Visible = on && _menu is not null;
+        _values.Changed += () =>
+        {
+            if (IsInsideTree())
+                _ = RefillAsync();
+        };
         Preview.Asked += (command, number) => Hear(MenuMadeUp.WordsOf(_menu!, command, number));
         _lua.Pressed += () =>
         {
@@ -39,6 +44,19 @@ public partial class MenuPage
             else
                 Do(() => Tab.Open(MenuLuaUses.Begin(State.Session, _record!.Value)));
         };
+    }
+
+    private bool _isRefilling;
+
+    /// <summary>Has the list of elements say again which are there, once the menu and its Lua have gone by what was changed.</summary>
+    private async Task RefillAsync()
+    {
+        if (_isRefilling)
+            return;
+        _isRefilling = true;
+        await ToSignal(GetTree().CreateTimer(0.1), Godot.Timer.SignalName.Timeout);
+        _isRefilling = false;
+        Fill();
     }
 
     private void Hear(string text)
@@ -72,6 +90,7 @@ public partial class MenuPage
             var (name, words) = (part.Split('=')[0].Trim(), part[(part.IndexOf('=') + 1)..].Trim());
             could &= _menu is not null && MenuMadeUp.Of(State.Plugins, _menu).FirstOrDefault(v => v.Name == name) is { } value && MenuMadeUp.TryRead(State.Plugins, value, words, out var to) && _values.Say(name, to);
         }
+        _values.Fill();
         return could;
     }
 

@@ -26,6 +26,9 @@ public partial class MenuValues : ScrollContainer
     /// <summary>The player's settings that the Preview goes by, the mods' own among them.</summary>
     public Settings Settings { get; private set; } = new();
 
+    /// <summary>One has been made something else.</summary>
+    public event Action? Changed;
+
     /// <summary>Forgets all that was said, for another menu.</summary>
     public void Forget()
     {
@@ -41,7 +44,13 @@ public partial class MenuValues : ScrollContainer
         (_plugins, _sample, _of) = (plugins, sample, of);
         if (isSame)
             return;
-        foreach (var value in of)
+        Fill();
+    }
+
+    /// <summary>Has what each is be what it's been said to be, by something other than its own control.</summary>
+    internal void Fill()
+    {
+        foreach (var value in _of)
         {
             if (_said.TryGetValue(value.Name, out var said))
                 Put(value, said);
@@ -51,16 +60,16 @@ public partial class MenuValues : ScrollContainer
             _rows.RemoveChild(child);
             child.QueueFree();
         }
-        foreach (var value in of)
+        foreach (var value in _of)
         {
             _rows.AddChild(new Label { Text = value.Name, TooltipText = value.Description, MouseFilter = MouseFilterEnum.Stop });
             var control = Editor(value, Now(value));
             control.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             _rows.AddChild(control);
         }
-
-        static string Told(MenuValueInfo value) => $"{value.Name} {value.Kind} {string.Join(',', value.Names ?? [])}";
     }
+
+    private static string Told(MenuValueInfo value) => $"{value.Name} {value.Kind} {string.Join(',', value.Names ?? [])}";
 
     /// <summary>Has one be something else. Whether there's one by that name that can be.</summary>
     public bool Say(string name, object? to)
@@ -69,6 +78,7 @@ public partial class MenuValues : ScrollContainer
             return false;
         _said[name] = to;
         Put(value, to);
+        Changed?.Invoke();
         return true;
     }
 

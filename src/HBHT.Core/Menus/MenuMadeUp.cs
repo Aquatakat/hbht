@@ -11,14 +11,14 @@ namespace HBHT.Core.Menus;
 /// </summary>
 public static class MenuMadeUp
 {
-    /// <summary>What can be otherwise: the menu's values that hold still and are in no list, those a mod's menu declares first, and then the settings and flags that it or its own Lua names.</summary>
+    /// <summary>What can be otherwise: the menu's values that hold still and are in no list, those a mod's menu declares first, then the settings and flags that it or its own Lua names, and then the rest.</summary>
     public static IReadOnlyList<MenuValueInfo> Of(PluginSet plugins, MenuRecord menu)
     {
         var model = MenuModels.For(menu);
-        var its = model.Values.Where(v => !v.IsMoving && !model.OfLists.Contains(v) && menu.Own?.ContainsKey(v.Name) != true).OrderBy(v => menu.Values?.ContainsKey(v.Name) == true ? 0 : 1);
+        var its = model.Values.Where(v => !v.IsMoving && !model.OfLists.Contains(v) && menu.Own?.ContainsKey(v.Name) != true).ToLookup(v => menu.Values?.ContainsKey(v.Name) == true);
         var texts = new[] { plugins.GetJson(menu.Id)?.ToJsonString(), menu.Lua is { } lua && LuaFiles.IdOf(lua.File) is { } file ? plugins.Lua.SourceOf(file) : null };
         var named = texts.OfType<string>().SelectMany(MenuModels.NamedIn).Distinct().Select(MenuModels.NameOf).Select(n => MenuModels.NamedValue(plugins, menu.Kind, n)).OfType<MenuValueInfo>();
-        return [.. its, .. named];
+        return [.. its[true], .. named, .. its[false]];
     }
 
     /// <summary>Reads one of them from words. Whether it can be that.</summary>

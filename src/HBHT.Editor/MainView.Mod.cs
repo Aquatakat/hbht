@@ -384,7 +384,7 @@ public partial class MainView
                 PickWhereToWrite(written);
                 break;
             case ModBar.Command.Remove when Workspace.Record is { } current:
-                var callers = session is not null && current.Type == RecordTypes.Lua ? LuaCaller.Of(session.Catalog, current).Count : 0;
+                var callers = session is not null && current.Type == RecordTypes.Lua ? LuaCaller.Of(session.Catalog, current).Count + MenuLuaUses.Of(session.Catalog, current).Count : 0;
                 session?.Remove(current);
                 if (callers > 0)
                     Say($"Took out {current.Key}, which {(callers == 1 ? "something still calls" : $"{callers} things still call")}: the Problems panel says what. Undo brings it back.");
