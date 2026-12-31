@@ -279,26 +279,42 @@ The battle screen ([ui](ui.md#the-battle-screen)), as it stands on the tick that
 | `radar` | flag | Whether there's anyone on the radar |
 | `radar.aiming` | flag | Whether a spell, its area or a throw is being aimed, when the game dims everyone it wouldn't take |
 | `party` | list | The party's places, and under them one for each who fights beside the party and isn't in it |
-| `enemies` | list | The enemies' places: four for those on the field, and then the reserves' |
-| `party`, `enemies`: `key` | number | Which portrait it is, the same all through the battle, wherever it goes |
-| `party`, `enemies`: `there` | flag | Whether there's someone in the place. If not, the rest is empty or 0 |
-| `party`, `enemies`: `name` | text | Their name |
-| `party`, `enemies`: `portrait` | picture | Their portrait, or none for someone without one |
-| `party`, `enemies`: `number` | number | Which place it is, from 1 |
-| `party`, `enemies`: `reserve` | flag | Whether it's one of the reserves' places. An enemy who has fallen goes to one as a reserve takes theirs |
-| `party`, `enemies`: `guest` | flag | Whether it's a place for someone who's in neither the party nor the enemies, as whoever is summoned is |
-| `party`, `enemies`: `hostile` | flag | Whether they fight against the party, which someone summoned by an enemy does |
-| `party`, `enemies`: `fighting` | flag | Whether they're in the fight: not waiting to come in, dead or fled |
-| `party`, `enemies`: `turn` | flag | Whether it's their turn |
-| `party`, `enemies`: `health` | measure | How much of their health they have, from 0 to 1 |
-| `party`, `enemies`: `down` | flag | Whether they're dead or have fled |
-| `party`, `enemies`: `down.for` | measure | How many ticks ago that was, or 0. There are 60 in a second. **Moving** |
-| `party`, `enemies`: `fled` | flag | Whether they have fled |
-| `party`, `enemies`: `fleeing` | flag | Whether they're on their way out |
-| `party`, `enemies`: `mark` | choice | What marks them: Nothing; Fleeing, for one who has fled too; CanAttack and CanCast, whom an attack or a spell that's aimed could be at; Attacked and Cast, whom it's at. It's the last of these that's so |
+| `party`: `key` | number | Which portrait it is, the same all through the battle, wherever it goes |
+| `party`: `there` | flag | Whether there's someone in the place. If not, the rest is empty or 0 |
+| `party`: `name` | text | Their name |
+| `party`: `portrait` | picture | Their portrait, or none for someone without one |
+| `party`: `number` | number | Which place it is, from 1 |
+| `party`: `reserve` | flag | Whether it's one of the reserves' places. An enemy who has fallen goes to one as a reserve takes theirs |
+| `party`: `guest` | flag | Whether it's a place for someone who's in neither the party nor the enemies, as whoever is summoned is |
+| `party`: `hostile` | flag | Whether they fight against the party, which someone summoned by an enemy does |
+| `party`: `fighting` | flag | Whether they're in the fight: not waiting to come in, dead or fled |
+| `party`: `turn` | flag | Whether it's their turn |
+| `party`: `health` | measure | How much of their health they have, from 0 to 1 |
+| `party`: `down` | flag | Whether they're dead or have fled |
+| `party`: `down.for` | measure | How many ticks ago that was, or 0. There are 60 in a second. **Moving** |
+| `party`: `fled` | flag | Whether they have fled |
+| `party`: `fleeing` | flag | Whether they're on their way out |
+| `party`: `mark` | choice | What marks them: Nothing; Fleeing, for one who has fled too; CanAttack and CanCast, whom an attack or a spell that's aimed could be at; Attacked and Cast, whom it's at. It's the last of these that's so |
 | `party`: `health.now` | number | Their hit points, or 0 once they're out of the fight |
 | `party`: `health.most` | number | The most hit points they can have |
 | `party`: `effects` | text | The spells and potions working on them, by name, with commas between |
+| `enemies` | list | The enemies' places: four for those on the field, and then the reserves' |
+| `enemies`: `key` | number | The same, of an enemy |
+| `enemies`: `there` | flag | The same, of an enemy |
+| `enemies`: `name` | text | The same, of an enemy |
+| `enemies`: `portrait` | picture | The same, of an enemy |
+| `enemies`: `number` | number | The same, of an enemy |
+| `enemies`: `reserve` | flag | The same, of an enemy |
+| `enemies`: `guest` | flag | The same, of an enemy |
+| `enemies`: `hostile` | flag | The same, of an enemy |
+| `enemies`: `fighting` | flag | The same, of an enemy |
+| `enemies`: `turn` | flag | The same, of an enemy |
+| `enemies`: `health` | measure | The same, of an enemy |
+| `enemies`: `down` | flag | The same, of an enemy |
+| `enemies`: `down.for` | measure | The same, of an enemy. **Moving** |
+| `enemies`: `fled` | flag | The same, of an enemy |
+| `enemies`: `fleeing` | flag | The same, of an enemy |
+| `enemies`: `mark` | choice | The same, of an enemy |
 | `enemies`: `health.known` | flag | Whether Sense Aura has told the player their hit points in this battle |
 | `enemies`: `hidden.health.now` | number | Their hit points, or 0 once they're out of the fight. The game doesn't tell the player, but for how much of it is left |
 | `enemies`: `hidden.health.most` | number | The most hit points they can have. The game doesn't tell the player, but by Sense Aura |
