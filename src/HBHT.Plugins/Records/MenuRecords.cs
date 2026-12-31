@@ -326,7 +326,7 @@ public enum MenuKeep
 /// <param name="Ticks">How many ticks it takes to get there. There are 60 in a second. 0 is at once.</param>
 /// <param name="Keep">Whether the cursor's row is only kept in sight, or in the middle.</param>
 /// <param name="Step">Has it stop only at every so many of the menu's units, such as from one row to the next where they're all as tall, so that none is cut in two. None is anywhere.</param>
-/// <param name="CarriesCursor">Whether the wheel brings the cursor along, to the nearest row that's still in sight. Otherwise it leaves the cursor where it is, in sight or not.</param>
+/// <param name="CarriesCursor">Whether the wheel brings the cursor along where the pointer is on no row, to the nearest that's still in sight. Otherwise it leaves the cursor where it is, in sight or not. With the pointer on a row, that's the cursor's.</param>
 public sealed record MenuScroll(float Ticks = 0, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuKeep Keep = MenuKeep.InSight, int? Step = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool CarriesCursor = false);
 

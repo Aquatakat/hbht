@@ -90,14 +90,12 @@ internal sealed class SystemMenusView
         Tab.Catch();
     }
 
-    /// <summary>The wheel, wherever it isn't over a list that scrolls: it turns the saves, and an options page.</summary>
-    private bool Turn(MenuView view, int notches)
+    /// <summary>The wheel over the saves, which turns them.</summary>
+    private static bool Turn(MenuView view, int notches)
     {
-        if (view.Model is SavesModel { Saves: { } saves })
-        {
-            UiPointer.Point(Pointed.Save, saves.Slot + notches);
-            return true;
-        }
-        return view.Model is OptionsModel && view.Turn(MenuModels.Options, notches, out _);
+        if (view.Model is not SavesModel { Saves: { } saves })
+            return false;
+        UiPointer.Point(Pointed.Save, saves.Slot + notches);
+        return true;
     }
 }

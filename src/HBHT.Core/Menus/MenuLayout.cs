@@ -449,10 +449,12 @@ internal static class MenuLayout
             scroller.Begin(count, Math.Min(Bound(node.Element.Gap), MenuRecord.Furthest), [room, .. about]);
             var said = new object?[part.RowNames.Count];
             Laid? aside = null;
-            Func<int, int> height = row =>
+            Func<int, int?> height = row =>
             {
                 aside ??= new Laid([], null) { Since = laid.Since with { Before = null } };
                 var made = rowOf(row, null, aside);
+                if (!IsThere(made))
+                    return null;
                 made.Width = room;
                 Widths(made);
                 return HeightIn(made, 0, asContent: true);
@@ -526,7 +528,10 @@ internal static class MenuLayout
 
     private static bool IsStack(Node node, MenuStack way) => node.Element.Stack == way;
 
-    private static int Gaps(Node node) => Bound((long)Math.Min(Bound(node.Element.Gap), MenuRecord.Furthest) * Math.Max(0, node.In.Count - 1));
+    private static int Gaps(Node node) => Bound((long)Math.Min(Bound(node.Element.Gap), MenuRecord.Furthest) * Math.Max(0, node.In.Count(IsThere) - 1));
+
+    /// <summary>Whether something in a stack has room there. A row with nothing in it that's visible has none, and no gap.</summary>
+    private static bool IsThere(Node node) => !node.IsRow || node.In.Count > 0;
 
     /// <summary>How wide an element is in some room, its margins left out of it. One that goes by its content is no wider than there's room for.</summary>
     private static int WidthIn(Node node, int room, bool asContent = false)
@@ -745,13 +750,15 @@ internal static class MenuLayout
             if (node.Scrolling is { Scroller: var scroller })
                 used = Math.Min(scroller.Total, height);
             pen = isRow ? Part(align.X, width - used) : Part(align.Y, height - used);
-            if (node.Scrolling is not null && node.In.Count > 0)
-                pen += node.Scrolling.Scroller.TopOf(node.In[0].Row);
+            var first = pen;
             foreach (var child in node.In)
             {
+                if (node.Scrolling is { Scroller: var its })
+                    pen = first + its.TopOf(child.Row);
                 var (w, h) = (child.Width + Across(child.Margin), child.Height + Down(child.Margin));
                 Put(child, isRow ? (int)pen : Part(align.X, width - w), isRow ? Part(align.Y, height - h) : (int)pen);
-                pen = Math.Clamp(pen + (isRow ? w : h) + Math.Min(Bound(e.Gap), MenuRecord.Furthest), int.MinValue / 4, int.MaxValue / 4);
+                if (IsThere(child))
+                    pen = Math.Clamp(pen + (isRow ? w : h) + Math.Min(Bound(e.Gap), MenuRecord.Furthest), int.MinValue / 4, int.MaxValue / 4);
             }
         }
         else
@@ -874,7 +881,12 @@ internal static class MenuLayout
         for (var i = 0; i < list.In.Count; i++)
         {
             var row = list.In[i];
-            var next = i + 1 < list.In.Count ? list.In[i + 1] : null;
+            if (!IsThere(row))
+                continue;
+            var after = i + 1;
+            while (after < list.In.Count && !IsThere(list.In[after]))
+                after++;
+            var next = after < list.In.Count ? list.In[after] : null;
             // What's between two rows is the first's, so that there's nowhere among them that's on neither.
             var place = IsStack(list, MenuStack.Row) ? new ScreenRect(row.X, inside.Top, next?.X ?? row.X + row.Width, inside.Bottom)
                 : new ScreenRect(inside.Left, row.Y, inside.Right, next?.Y ?? row.Y + row.Height);
@@ -882,7 +894,7 @@ internal static class MenuLayout
             if (clip is { Box: var c, Moved: null })
                 place = new ScreenRect(Math.Max(c.Left, place.Left), Math.Max(c.Top, place.Top), Math.Min(c.Right, place.Right), Math.Min(c.Bottom, place.Bottom));
             if (place.Right > place.Left && place.Bottom > place.Top)
-                rows.Add(new MenuRowPlace(list.Part!.Element.Rows!.Bind, row.Row, place) { Mover = mover, Cut = clip?.Moved, HasNone = row.In.Count == 0 || row.Width == 0 || row.Height == 0 });
+                rows.Add(new MenuRowPlace(list.Part!.Element.Rows!.Bind, row.Row, place) { Mover = mover, Cut = clip?.Moved, HasNone = row.Width == 0 || row.Height == 0 });
         }
     }
 }

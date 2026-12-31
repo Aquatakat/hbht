@@ -31,7 +31,7 @@ public sealed partial class MenuTab : Control, IPauseTab
         AddChild(_mouse = new Mouse(this) { MouseFilter = MouseFilterEnum.Ignore });
     }
 
-    /// <summary>What the wheel does over a menu where no list of its has a use for it, or null for nothing. Whether it did anything.</summary>
+    /// <summary>What the wheel does in a menu, where the pointer is on no list that it turns, before it turns the one that the cursor moves in. Null for nothing. Whether it did anything.</summary>
     public Func<MenuView, int, bool>? Wheel { get; init; }
 
     /// <summary>Puts another menu over one of them, in its screen as they are, and to be shown in its place.</summary>
@@ -146,7 +146,8 @@ public sealed partial class MenuTab : Control, IPauseTab
             return;
         var at = (InputEventMouse)mouse.Duplicate();
         at.Position = view.Screen!.ToWindow(on.GetGlobalTransform() * mouse.Position);
-        if (MenuPointer.For(view, rows).Take(view, at) || UiPointer.Wheel(at) is not 0 and var notches && Wheel?.Invoke(view, notches) == true)
+        var pointer = MenuPointer.For(view, rows);
+        if (pointer.Take(view, at) || UiPointer.Wheel(at) is not 0 and var notches && (Wheel?.Invoke(view, notches) == true || pointer.TurnUsed(view, notches)))
             on.AcceptEvent();
     }
 

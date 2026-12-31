@@ -20,11 +20,15 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
     {
         public object?[]? Said;
         public int Height, Top;
+        /// <summary>Whether there's nothing in it, so that it has no room and no gap.</summary>
+        public bool IsNone;
     }
 
     private Row[] _rows = [];
     private object?[] _about = [];
     private int _gap, _window, _cursor;
+    // Where the last row that there's anything in ends, of those measured so far.
+    private int _end;
     // The row the cursor was on as the wheel or the pointer moved it: until it's on another, the view stays where they left it.
     private int? _heldAt;
     // Where it's to be once its rows are measured, by one of them.
@@ -40,7 +44,7 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
 
     /// <summary>How many rows it has, and how tall they are with the gaps between them.</summary>
     public int Count { get; private set; }
-    public int Total => Count == 0 ? 0 : _rows[Count - 1].Top + _rows[Count - 1].Height;
+    public int Total => _end;
 
     /// <summary>How far down its rows the view starts, once it's there.</summary>
     public int Target { get; private set; }
@@ -69,19 +73,26 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
     {
         if (!about.AsSpan().SequenceEqual(_about))
             Array.Clear(_rows);
-        (_about, _gap, Count) = (about, gap, count);
+        (_about, _gap, _end, Count) = (about, gap, 0, count);
         if (_rows.Length < count)
             Array.Resize(ref _rows, Math.Max(count, _rows.Length * 2));
     }
 
     /// <summary>Has a row be as tall as it was if it says the same, or else measured. They're told in order.</summary>
     /// <param name="said">What it says, whose own array is kept only where it has changed.</param>
-    public void Measure(int row, object?[] said, Func<int, int> height)
+    /// <param name="height">How tall a row is, or null for one with nothing in it.</param>
+    public void Measure(int row, object?[] said, Func<int, int?> height)
     {
         ref var its = ref _rows[row];
         if (its.Said is null || !said.AsSpan().SequenceEqual(its.Said))
-            (its.Said, its.Height) = ([.. said], height(row));
-        its.Top = row == 0 ? 0 : (int)Math.Min((long)_rows[row - 1].Top + _rows[row - 1].Height + _gap, int.MaxValue / 4);
+        {
+            var tall = height(row);
+            (its.Said, its.Height, its.IsNone) = ([.. said], tall ?? 0, tall is null);
+        }
+        // One with nothing in it is where the next is to be.
+        its.Top = row == 0 ? 0 : _rows[row - 1] is { IsNone: true } none ? none.Top : (int)Math.Min((long)_end + _gap, int.MaxValue / 4);
+        if (!its.IsNone)
+            _end = its.Top + its.Height;
     }
 
     /// <summary>Works out where the view is to be, once the rows are measured and it's known how much room there is.</summary>
@@ -188,13 +199,31 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
         return at;
     }
 
+    /// <summary>The row that's so far down the list, as far as where the next begins, or null for past its last.</summary>
+    public int? RowAt(float down)
+    {
+        if (!(down >= 0 && down < Total))
+            return null;
+        var (low, high) = (0, Count - 1);
+        while (low < high)
+        {
+            var middle = (low + high + 1) / 2;
+            if (_rows[middle].Top <= down)
+                low = middle;
+            else
+                high = middle - 1;
+        }
+        return low;
+    }
+
     /// <summary>Has the view stay where it is while the cursor is on a row, as the pointer put it there.</summary>
     public void HoldAt(int cursor) => _heldAt = cursor;
 
     /// <summary>Moves the view by the wheel: a row's worth for each notch, or what's in sight of one that's taller. The cursor stays, in sight or not, unless the list carries it. Whether there was anywhere to go.</summary>
     /// <param name="from">The tick it sets out at.</param>
+    /// <param name="isPointedAt">Whether the pointer is on it, which has the cursor go by that and not by what's in sight.</param>
     /// <param name="carried">The row the cursor is to be put on, or null for the one it's on.</param>
-    public bool Turn(int notches, int from, out int? carried)
+    public bool Turn(int notches, int from, bool isPointedAt, out int? carried)
     {
         carried = null;
         var to = Target;
@@ -222,7 +251,8 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
         if (to == Target)
             return false;
         Go(to, from);
-        if (scroll.CarriesCursor && _cursor >= 0 && _cursor < Count && InSight(_cursor) is var row && row != _cursor)
+        ShowFrom(from);
+        if (scroll.CarriesCursor && !isPointedAt && _cursor >= 0 && _cursor < Count && InSight(_cursor) is var row && row != _cursor)
             carried = _cursor = row;
         _heldAt = _cursor;
         return true;

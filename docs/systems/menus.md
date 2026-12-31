@@ -585,6 +585,7 @@ A click on no element with a `press` is on the row under it, or in a menu with n
 - **A stack** places what's in it, so that has no `at`. `align` is the share of the room left over that goes before it, both ways: `[0, 1]` in a column is against the left and the bottom. Along a stack, `fill` is what the others leave, shared evenly, the odd pixels to the first. In one that's as large as its content, `fill` is the element's own content first and then what the stack's `minHeight` leaves over, which is how the conversation's line starts at the top of a box its choices end at the foot of.
 - **A margin** can be below 0, to hang over. Padding and a gap can't.
 - **What's hidden** (`visible`) takes no room and no gap. What's at `opacity` 0 keeps its room, and neither it nor a list in it is pointed at.
+- **A row that has nothing in it that's visible** has no room and no gap, as if the list hadn't it, whether or not the list scrolls.
 - **A list's rows** are as wide as it is in a column, and as tall as it is in a row, and as large as what's in them the other way. A row is pointed at across the whole of the list and down to where the next begins, so there's no gap between two that's on neither.
 - **A text** is drawn from the top left of its element within the padding, each line lined up by `textAlign`. Wrapped, it's cut at the right edge as the original's is. Without `wrap` or `ellipsis` it runs past the edge. `clip` cuts an element's picture, text and what's in it to its box.
 
@@ -609,13 +610,13 @@ A `Lines` menu's boxes and pictures are drawn on quarters of a unit, as 1.0 hand
 | `ticks` | How long it takes to get there, 0 for at once, by the element's `ease` |
 | `keep` | `InSight`, only as far as the cursor's row needs, or `Middle`, with it in the middle but near the ends |
 | `step` | Has it stop only at every so many units, such as a row and its gap, so that no row is cut in two. For `Middle` that's how the game's own pages go |
-| `carriesCursor` | Has the wheel bring the cursor along, to the nearest row that's wholly in sight. Otherwise it leaves the cursor where it is |
+| `carriesCursor` | Has the wheel bring the cursor along where the pointer is on no row, to the nearest that's wholly in sight. Otherwise it leaves the cursor where it is |
 
 - **The core knows the cursor's row and no more.** Where the view is belongs to `MenuScroller`, and is in no save and on no tape.
 - **Rows can be of any height,** a heading in one and a wrapped text in another. One that's taller than the window is seen from its top.
 - **Every row is measured, once** for as long as what's in it says the same, and only those that will be in sight on the way are laid out. So one of thousands costs a look at each row's values when the menu changes, and nothing else.
 - **Pressed again on its way, it goes on from there** and the ways add up. One that's further than two windows starts two windows off, as nothing in between could be read.
-- **The wheel** turns the list that's under the pointer, a `step` or a row for a notch (`MenuRun.Turn`). The cursor stays, in sight or not, and the view stays where the wheel left it until the cursor is on another row. A row that's pointed at doesn't move the view either (`Hold`). A list with `carriesCursor` says which row the cursor is to be on (`MenuCarried`), which goes to the core and the tape as a pointed row does: for a menu whose button chooses the cursor's row as it's let go, so that what's chosen is always seen.
+- **The wheel** turns the list that's under the pointer, a `step` or a row for a notch (`MenuRun.Turn`). **The cursor goes to the row that comes under the pointer** (`MenuCarried`), as where the pointer is on a row that's the cursor's, and what's said of a row is what a click takes. It goes to the core and the tape as a pointed row does, and in a list that takes a while to get there it's the row that will be there. With the pointer on no list, in a tab the wheel turns the one that the cursor is in (`TurnUsed`), and the cursor stays, in sight or not. The view stays where the wheel left it until the cursor is on another row, and a row that's pointed at doesn't move it either (`Hold`). A list with `carriesCursor` that's turned with no pointer on it says which row the cursor is to be on: for a menu whose button chooses the cursor's row as it's let go, so that what's chosen is always seen.
 - **`<list>.above` and `.below`** are as it will be once it's there. A layout that those change is gone through once more. A list that two elements show has more if either does, and each scrolls by itself: pointed at in one, the other goes to that row.
 
 ### A change

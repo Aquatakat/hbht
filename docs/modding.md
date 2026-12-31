@@ -734,7 +734,7 @@ This keeps a conversation's choices to four lines or so, however many there are,
 } }
 ```
 
-- **`scroll`** has a list show as many rows as there's room for and follow the cursor, here in 8 ticks. The mouse's wheel turns it too, and leaves the cursor behind unless you give it `"carriesCursor": true`. The list needs a `width`, and a `height` or a `maxHeight`.
+- **`scroll`** has a list show as many rows as there's room for and follow the cursor, here in 8 ticks. The mouse's wheel turns it too, and the cursor goes to the row that comes under the pointer. The list needs a `width`, and a `height` or a `maxHeight`.
 - **`choices.above`** and **`choices.below`** are there for every list, and say whether it has more that way.
 - **`ease`** is how it gets there: `Even`, `Out`, which slows down as it arrives, or `InOut`.
 - **`change`** has what was there go as something new comes, whenever what `on` names is different. It fades, or with `"how": "Slide"` and an `x` or a `y` moves out as the new one moves in beside it. Put whatever it slides in an element with `"clip": {}`, or it's seen going all the way.

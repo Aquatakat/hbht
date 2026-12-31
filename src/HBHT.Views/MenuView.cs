@@ -180,11 +180,11 @@ public partial class MenuView : Control
         return Menu.Turn(at.X, at.Y, notches, out carried);
     }
 
-    /// <summary>Turns a list by its name, with no pointer on it.</summary>
-    public bool Turn(string list, int notches, out MenuCarried? carried)
+    /// <summary>Turns the list that the cursor moves in, with no pointer on it (<see cref="MenuRun.TurnUsed"/>).</summary>
+    public bool TurnUsed(int notches, out MenuCarried? carried)
     {
         CatchUp();
-        return Menu.Turn(list, notches, out carried);
+        return Menu.TurnUsed(notches, out carried);
     }
 
     /// <summary>Where every element is now (<see cref="MenuRun.Places"/>).</summary>
