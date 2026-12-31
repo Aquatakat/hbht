@@ -370,20 +370,6 @@ public sealed class UiPainter
             color is { } c ? canvas.Tint(c) : White(canvas));
     }
 
-    /// <summary>
-    /// Draws an image cut off at a right edge, as a widget's bounds cut it: the hit points bar is
-    /// drawn to the share of hit points left.
-    /// </summary>
-    public void ImageTo(UiCanvas canvas, RecordId image, int x, int y, Vector2I size, int right, Rgba? color = null)
-    {
-        if (Images.Get(image) is not { } texture || right <= x)
-            return;
-        var shown = Math.Min(right - x, size.X);
-        var source = texture.GetSize();
-        texture.DrawRectRegion(canvas.Item, new Rect2(x, y, shown, size.Y), new Rect2(0, 0, source.X * shown / size.X, source.Y),
-            color is { } c ? canvas.Tint(c) : White(canvas));
-    }
-
     public static Color Color8(Rgba c) => Color.Color8(c.R, c.G, c.B, c.A);
 
     private static Color White(UiCanvas canvas) => new(1, 1, 1, canvas.Opacity);
