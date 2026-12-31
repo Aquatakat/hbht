@@ -51,7 +51,7 @@ public class PartyWindowTests(BarterPlugins fixture) : IClassFixture<BarterPlugi
     }
 
     /// <summary>
-    /// The pointer on each window by what it's on: a row and the wheel mean the list the window works in, the loot's two lists are each
+    /// The pointer on each window by what it's on: a row means the list the window works in, the loot's two lists are each
     /// named, a question up takes the pointer alone, and what isn't there is refused.
     /// </summary>
     [Fact]
@@ -62,14 +62,14 @@ public class PartyWindowTests(BarterPlugins fixture) : IClassFixture<BarterPlugi
         Assert.True(barter.OnPile);
         Assert.False(window.Point(Pointed.Choice, 0));
         Assert.False(window.Point(Pointed.Key, 0));
-        Assert.False(window.Point(Pointed.Scroll, 1), "one row has nowhere to scroll");
+        // An older tape's wheel, which was the menu's to say.
+        Assert.False(window.Point(Pointed.Scroll, 1));
         Assert.True(window.Point(Pointed.Carried, 0));
         Assert.False(barter.OnPile);
-        Assert.Same(barter.Party.Inventory, window.Working);
         Assert.True(window.Point(Pointed.Pile, 0));
         Assert.True(barter.OnPile);
         Assert.True(window.Point(Pointed.Row, 0));
-        Assert.Same(barter.Pile, window.Working);
+        Assert.True(barter.OnPile);
 
         var training = Training();
         window = training;
@@ -86,9 +86,6 @@ public class PartyWindowTests(BarterPlugins fixture) : IClassFixture<BarterPlugi
         var tab = new PartyMenu(PartyOfTwo(TradeData.Catalog()), Text, _ => null, _ => null);
         window = tab;
         Assert.True(window.Point(Pointed.Row, 0));
-        Assert.Same(tab.Inventory, window.Working);
-        window.Sideways(-1);
-        Assert.NotSame(tab.Inventory, window.Working);
     }
 
     /// <summary>C-left and C-right change the member in the tab and in training, and not in the loot window.</summary>
@@ -131,8 +128,8 @@ public class PartyWindowTests(BarterPlugins fixture) : IClassFixture<BarterPlugi
         Assert.False(training.OnSpells);
         ((IPartyWindow)training).Sideways(-1);
         Assert.True(training.OnSpells);
-        // The trainer's lists slide with the member's, and a press while they slide turns them back.
-        Assert.True(training.Party.Strip.Moving);
+        // The trainer's lists go with the member's.
+        Assert.Equal(PartyList.Spells, training.Party.List);
         ((IPartyWindow)training).Sideways(1);
         Assert.False(training.OnSpells);
         ((IPartyWindow)training).Sideways(1);

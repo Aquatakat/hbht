@@ -124,8 +124,8 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
             return $"{session.Mode}";
         var party = menu.Window.Menu;
         var system = menu.System;
-        return string.Join(' ', session.Mode, menu.Tab, party.Member, party.List, party.Inventory.Cursor, party.Inventory.First, party.Skills.Cursor,
-            party.Skills.First, party.Spells.Cursor, party.Stats.Cursor, system.Page, system.Items.Cursor, system.Question?.Choices.Cursor,
+        return string.Join(' ', session.Mode, menu.Tab, party.Member, party.List, party.Inventory.Cursor, party.Skills.Cursor,
+            party.Spells.Cursor, party.Stats.Cursor, system.Page, system.Items.Cursor, system.Question?.Choices.Cursor,
             system.Options?.Page, system.Options?.Rows.Cursor, system.Options?.ViewFirst, system.Options?.Prompt is not null, system.Rename?.Key,
             system.Saves?.Slot, system.Saves?.Actions.Cursor, menu.World.Cursor, menu.World.Journal is not null);
     }
@@ -190,9 +190,9 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
         var menu = host.Session.Menu;
         var party = menu.Window.Menu;
 
-        // The Party tab: the wheel scrolls the list without its cursor, and a hover puts the cursor on a row.
-        Assert.True(host.Point(Pointed.Scroll, 3));
-        Assert.Equal((0, 3), (party.Inventory.Cursor, party.Inventory.First));
+        // The Party tab: the wheel scrolls the list, which is only its menu's to know, and a hover puts the cursor on a row.
+        Assert.False(host.Point(Pointed.Scroll, 3));
+        Assert.Equal(0, party.Inventory.Cursor);
         run(2);
         Assert.True(host.Point(Pointed.Row, 5));
         Assert.Equal(5, party.Inventory.Cursor);
@@ -350,6 +350,94 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
         host.Press(MenuAction.Back);
         run(200);
         Assert.False(host.Session.Menu.IsOpen);
+    }
+
+    /// <summary>The Party tab's menus ask for a member, a list and a tab, and the skill's popup and the details for no more than a button does there, all of it on the tape.</summary>
+    [Fact]
+    public void ThePartyTabsAsksPlayAgainFromTheTape() => PlaysAgain(PlayThePartyTab);
+
+    /// <summary>So they do under another mod's, native, with every member's row at once and no list but the inventory.</summary>
+    [Fact]
+    public void ThePartyTabsTapePlaysAgainUnderAnotherModsMenu()
+    {
+        using var temp = new TempPlugins();
+        PlaysAgain(PlayThePartyTab, under: Data.With(temp, ("other", """
+            [{ "id": "other:menu/party", "kind": "Party", "resolution": "Native", "elements": {
+                "all": { "width": "100%", "height": "100%", "stack": "Row", "rows": { "bind": "party", "as": "one" } },
+                "one_name": { "parent": "all", "width": "fill", "text": "{one.name}", "look": "aidyn:menulook/party_row", "press": "member" },
+                "items": { "at": [0, 1], "width": 300, "height": 90, "stack": "Column", "rows": { "bind": "items", "as": "item" }, "scroll": { "ticks": 9 } },
+                "item": { "parent": "items", "text": "{item.name}", "look": "aidyn:menulook/party_row" } } },
+             { "patch": "aidyn:menu/crafting", "fadeOut": 40 },
+             { "patch": "aidyn:game/0", "menus": { "Party": "other:menu/party" } }]
+            """)));
+    }
+
+    private static void PlayThePartyTab(HeadlessHost host, Action<int> run)
+    {
+        OpenMenu(host, run);
+        var tab = host.Session.Menu.Window.Menu;
+        Assert.True(tab.Party.Members.Count() > 2);
+        // Each member by their row, that of the one who's shown doing nothing, sent on before the last have changed places.
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Party, MenuModels.ShowsMember, tab.Member));
+        foreach (var row in new[] { 2, 0, 1 })
+        {
+            Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Party, MenuModels.ShowsMember, row));
+            Assert.Equal(row, tab.Member);
+            run(4);
+        }
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Party, MenuModels.ShowsMember, 9));
+        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Party, MenuModels.ListPrevious));
+        Assert.Equal(PartyList.Stats, tab.List);
+        run(5);
+        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Party, MenuModels.ListPrevious));
+        Assert.Equal(PartyList.Skills, tab.List);
+        run(30);
+
+        // With the details up, nothing is asked for but by them, who ask for nothing.
+        host.Press(MenuAction.Details);
+        run(8);
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Party, MenuModels.ShowsMember, 0));
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Details, MenuModels.Accept));
+        Assert.Equal(1, tab.Member);
+        host.Press(MenuAction.DetailsRelease);
+        run(12);
+        Assert.False(tab.HasPopup);
+
+        // No other window's, and what's under a tab that isn't open isn't asked.
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Barter, MenuModels.Accept));
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Crafting, MenuModels.Accept));
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Hint, MenuModels.Accept));
+        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Party, MenuModels.TabPrevious));
+        run(60);
+        Assert.Equal(PauseTab.System, host.Session.Menu.Tab);
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Party, MenuModels.ShowsMember, 0));
+        host.Press(MenuAction.TabNext);
+        run(60);
+
+        // A skill's popup takes what's asked while it's up.
+        for (var who = 0; who < tab.Party.Members.Count(); who++)
+        {
+            if (tab.Skills.Rows.ToList().FindIndex(r => r.Skill == Core.Characters.Skill.Healer || r.Skill == Core.Characters.Skill.Alchemist) is >= 0 and var skill)
+            {
+                Assert.True(host.Point(Pointed.Row, skill));
+                host.Press(MenuAction.Accept);
+                run(8);
+                if (tab.Crafting is not null)
+                {
+                    Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Party, MenuModels.ListNext));
+                    Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Crafting, MenuModels.Back));
+                    run(8);
+                    Assert.Null(tab.Crafting);
+                    return;
+                }
+                if (tab.Message is not null)
+                    host.Press(MenuAction.Back);
+                run(12);
+            }
+            host.Press(MenuAction.MemberLeft);
+            run(20);
+        }
+        Assert.Fail("No one here has a skill to make or heal with.");
     }
 
     /// <summary>A tape names what the pointer was on, and reads whatever format it says it is up to the newest.</summary>

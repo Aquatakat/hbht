@@ -788,6 +788,88 @@ And this has no scroll at all: a dark window at the screen's own pixels that com
 
 `hbht-cli mod picture mymod:menu/pause up.png --situation opening --ticks 8` is a picture of it 8 ticks in, and the editor's page of it opens, slides and closes it, and can be held at any tick.
 
+### The Party tab, and shops
+
+The Party tab is `aidyn:menu/party`, and three more take its place: `aidyn:menu/barter` for shops and loot, `aidyn:menu/training`, and `aidyn:menu/spoils` for what a battle came to. Over them come `aidyn:menu/details`, `aidyn:menu/crafting` for a skill's choices, and `aidyn:menu/hint`. The page with the member shown on it, the lists' rows and the parchment are parts that they share, such as `aidyn:menu/party_page` and `aidyn:menu/party_item`, so a change to one is in all of them.
+
+This gives a shop, and the loot, a larger picture of what the cursor is on, with its name:
+
+```jsonc
+{ "patch": "aidyn:menu/barter", "elements": {
+  "chosen": { "parent": "window", "order": 9, "x": 30, "y": 182, "stack": "Row", "gap": 6, "visible": { "bind": "about.icon" } },
+  "chosen_picture": { "parent": "chosen", "width": 32, "height": 32, "image": { "bind": "about.icon" } },
+  "chosen_name": { "parent": "chosen", "order": 1, "width": 88, "y": 10, "text": "{about.name}", "wrap": true, "look": "aidyn:menulook/party_words" }
+} }
+```
+
+And this is a Party tab at the screen's own pixels that has everyone side by side with what they wear, and one list under them:
+
+```jsonc
+[
+  { "id": "mymod:menulook/one", "box": { "fill": [60, 40, 30, 40], "border": 2, "borderColor": [130, 80, 80, 255], "corners": { "topLeft": 16, "topRight": 16, "bottomLeft": 16, "bottomRight": 16 } } },
+  { "id": "mymod:menulook/shown", "box": { "fill": [130, 80, 80, 50], "corners": { "topLeft": 16, "topRight": 16, "bottomLeft": 16, "bottomRight": 16 } } },
+  { "id": "mymod:menulook/hollow", "box": { "fill": [60, 40, 30, 70], "corners": { "topLeft": 8, "topRight": 8, "bottomLeft": 8, "bottomRight": 8 } } },
+  { "id": "mymod:menulook/blood", "box": { "fill": [160, 40, 40, 255] } },
+  { "id": "mymod:menu/slot", "kind": "Part", "resolution": "Native", "parameters": { "icon": { "kind": "Image" } }, "elements": {
+      "hollow": { "width": 70, "height": 70, "look": "mymod:menulook/hollow" },
+      "icon": { "parent": "hollow", "at": [0.5, 0.5], "width": 64, "height": 64, "image": { "bind": "icon" } }
+    } },
+  { "id": "mymod:menu/company", "kind": "Party", "resolution": "Native",
+    "styles": { "aidyn:menustyle/original": { "height": 1080, "root": "all" } },
+    "elements": {
+      "all": { "at": [0.5, 0.5], "width": 1440, "height": 1080, "opacity": { "bind": "veil", "stops": [[0, 1], [1, 0]] }, "group": true },
+      "page": { "parent": "all", "width": "100%", "height": "100%", "image": "aidyn:image/0xF0D9" },
+      "company": { "parent": "all", "order": 1, "x": 70, "y": 100, "stack": "Row", "gap": 8, "rows": { "bind": "party", "as": "one" } },
+      "one": { "parent": "company", "width": 322, "height": 540, "look": "mymod:menulook/one", "press": "member" },
+      "one_shown": { "parent": "one", "width": "100%", "height": "100%", "look": "mymod:menulook/shown", "visible": { "bind": "one.place", "is": 0 } },
+      "one_portrait": { "parent": "one", "order": 1, "x": 10, "y": 10, "width": 130, "height": 130, "image": { "bind": "one.portrait" } },
+      "one_name": { "parent": "one", "order": 1, "x": 150, "y": 14, "width": 164, "text": "{one.name}", "ellipsis": true, "look": "aidyn:menulook/party_words" },
+      "one_health": { "parent": "one", "order": 1, "x": 150, "y": 64, "text": "{one.health.now}/{one.health.most}", "look": "aidyn:menulook/party_words" },
+      "one_bar": { "parent": "one", "order": 1, "x": 150, "y": 118, "width": 160, "height": 16, "look": "mymod:menulook/hollow" },
+      "one_left": { "parent": "one_bar", "width": { "bind": "one.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 15, "look": "mymod:menulook/blood" },
+      "gear": { "parent": "one", "order": 1, "x": 9, "y": 160 },
+      "weapon": { "parent": "gear", "x": 0, "y": 0, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.weapon" } } },
+      "shield": { "parent": "gear", "x": 78, "y": 0, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.shield" } } },
+      "helmet": { "parent": "gear", "x": 156, "y": 0, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.helmet" } } },
+      "armor": { "parent": "gear", "x": 234, "y": 0, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.armor" } } },
+      "gloves": { "parent": "gear", "x": 0, "y": 78, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.gloves" } } },
+      "boots": { "parent": "gear", "x": 78, "y": 78, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.boots" } } },
+      "cloak": { "parent": "gear", "x": 156, "y": 78, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.cloak" } } },
+      "belt": { "parent": "gear", "x": 234, "y": 78, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.belt" } } },
+      "amulet": { "parent": "gear", "x": 0, "y": 156, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.amulet" } } },
+      "ring1": { "parent": "gear", "x": 78, "y": 156, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.ring1" } } },
+      "ring2": { "parent": "gear", "x": 156, "y": 156, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.ring2" } } },
+      "wand": { "parent": "gear", "x": 234, "y": 156, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.wand" } } },
+      "scroll1": { "parent": "gear", "x": 0, "y": 234, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.scroll1" } } },
+      "scroll2": { "parent": "gear", "x": 78, "y": 234, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.scroll2" } } },
+      "scroll3": { "parent": "gear", "x": 156, "y": 234, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.scroll3" } } },
+      "items": { "parent": "all", "order": 2, "x": 70, "y": 660, "width": 620, "height": 300, "stack": "Column", "rows": { "bind": "items", "as": "item" }, "scroll": { "ticks": 8 }, "ease": "Out", "visible": { "bind": "list", "is": "Inventory" } },
+      "item": { "parent": "items", "width": "fill", "height": 50, "stack": "Row", "gap": 12 },
+      "item_icon": { "parent": "item", "width": 46, "height": 46, "image": { "bind": "item.icon" } },
+      "item_name": { "parent": "item", "order": 1, "width": "fill", "text": "{item.name}", "ellipsis": true, "look": "aidyn:menulook/party_row" },
+      "skills": { "parent": "all", "order": 2, "x": 70, "y": 660, "width": 620, "height": 300, "stack": "Column", "rows": { "bind": "skills", "as": "skill" }, "scroll": { "ticks": 8 }, "ease": "Out", "visible": { "bind": "list", "is": "Skills" } },
+      "skill": { "parent": "skills", "width": "fill", "height": 50, "text": "{skill.name} {skill.value}", "look": "aidyn:menulook/party_row" },
+      "spells": { "parent": "all", "order": 2, "x": 70, "y": 660, "width": 620, "height": 300, "stack": "Column", "rows": { "bind": "spells", "as": "spell" }, "scroll": { "ticks": 8 }, "ease": "Out", "visible": { "bind": "list", "is": "Spells" } },
+      "spell": { "parent": "spells", "width": "fill", "height": 50, "text": "{spell.name} {spell.rank}", "look": "aidyn:menulook/party_row" },
+      "stats": { "parent": "all", "order": 2, "x": 70, "y": 660, "width": 620, "height": 300, "stack": "Column", "rows": { "bind": "stats", "as": "stat" }, "scroll": { "ticks": 8 }, "ease": "Out", "visible": { "bind": "list", "is": "Stats" } },
+      "stat": { "parent": "stats", "width": "fill", "height": 50, "text": "{stat.name} {stat.value}", "look": "aidyn:menulook/party_row" },
+      "about": { "parent": "all", "order": 2, "x": 740, "y": 660, "width": 630, "height": 300, "stack": "Row", "gap": 20 },
+      "about_picture": { "parent": "about", "width": 128, "height": 128, "image": { "bind": "about.icon" }, "visible": { "bind": "about.icon" } },
+      "about_name": { "parent": "about", "order": 1, "width": "fill", "text": "{about.name}", "wrap": true, "look": "aidyn:menulook/party_words" }
+    } },
+  { "patch": "aidyn:game/0", "menus": { "Party": "mymod:menu/company" } }
+]
+```
+
+- **`party`** is a list of everyone, and what's under `one` is there for each of them: `one.name`, `one.worn.shield`. `one.place` is 0 for the member shown, and `"press": "member"` shows whoever's clicked.
+- **`list`** is which of the four is open, as the buttons turn them. Show all four, as this does, or the player opens one they can't see.
+- **`about`** is what the cursor is on. `about.lines` has what the details say of it, for a screen with room for them all the time.
+- **What can be done stays the game's:** what can be worn, and by whom, what's refused in a battle, and prices. A menu only shows and asks.
+- **`aidyn:image/0xF0D9`** is the tab's parchment with nothing painted on it.
+- **`veil`** goes from 0 to 1 as the player turns to the next tab. The game's fades into its paper, and this one fades away.
+
+To see the shop and the tab: `hbht-cli mod picture aidyn:menu/barter shop.png --situation buying`, and `hbht-cli mod picture mymod:menu/company party.png --situation inventory --size 1440x1080`.
+
 ### Buttons in a text
 
 A text can show the button for something, in any kind of menu: `"text": "{button.use} Talk"`. It's whatever that's bound to on what the player last used, so it's Space on a keyboard and A on a controller, and it changes as they do or as they pick another in the options. If nothing's bound to it, its name is there instead, such as *Camera Left*.

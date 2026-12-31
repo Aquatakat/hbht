@@ -107,7 +107,8 @@ internal sealed class MenuPlan
     public static MenuPlan Of(PluginSet plugins, MenuRecord menu, MenuStyleRecord picked, MenuModel? declared = null)
     {
         var own = MenuStyles.In(plugins, menu, picked);
-        var main = plugins.TrySingleton<GameRecord>()?.MainFont ?? RecordId.Decimal(RecordTypes.Font, 0);
+        var game = plugins.TrySingleton<GameRecord>();
+        var main = game?.MainFont ?? RecordId.Decimal(RecordTypes.Font, 0);
         var left = MenuRecord.MostInAll;
         var (style, height) = (own?.Style ?? picked, Math.Clamp(own?.Its.Height ?? picked.Lines, 1, MenuRecord.MostHeight));
         var scale = ScaleOf(style, height);
@@ -149,7 +150,7 @@ internal sealed class MenuPlan
 
         (RecordId Font, float Scale, Func<TextLayout?> Layout) FontOf(MenuLookRecord? look)
         {
-            var font = look?.Font is { Type: RecordTypes.Font } named ? named : main;
+            var font = look?.Font is { Type: RecordTypes.Font } named ? named : look is { Slim: true } ? game?.SlimFont ?? main : main;
             var faces = plugins.Faces(font);
             // A size is the outline's in place of its own, and what fills in for it is that much larger with it.
             var fontScale = look?.Size is { } size && faces is [{ Outline: { } outline }, ..] ? (float)Math.Clamp(size, 1, MenuRecord.MostTextSize) / Math.Max(outline.Size, 1) : scale;

@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using HBHT.Plugins;
+using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
 using HBHT.Rom.Borg;
+using HBHT.Rom.Engine;
 using HBHT.Rom.Graphics;
 using HBHT.Rom.Maps;
 
@@ -85,6 +87,11 @@ internal static class GraphicsImporter
         var images = archive.Listings.Where(l => l.Type == BorgType.UiImage).Select(l => l.Index).ToList();
         Parallel.ForEach(images, index =>
             ctx.WriteAsset(RecordId.Hex(RecordTypes.Image, index), "png", Png.Encode(Borg8Image.Parse(archive.Read(index)).Decode())));
+        var page = Borg8Image.Parse(archive.Read(MenuImages.PartyTab.HexValue)).Decode();
+        // An edited ROM's may be of another size, and is what it is.
+        if ((page.Width, page.Height) == (320, 240))
+            PlainImage.Apply(page.Pixels, page.Width, page.Height, PartyMenus.PlainPage);
+        ctx.WriteAsset(MenuImages.PartyTabPlain, "png", Png.Encode(page));
     }
 
     /// <summary>The particle texture slot a trapped container's explosion draws its fires and burst with (<c>Explosion.MakeFire</c>, <c>Explosion.Burst</c>).</summary>

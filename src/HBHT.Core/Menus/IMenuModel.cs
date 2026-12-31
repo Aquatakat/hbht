@@ -55,6 +55,9 @@ public interface IMenuModel
     /// <summary>The row of a list the cursor is on.</summary>
     int Cursor(string list);
 
+    /// <summary>Whether a list's cursor is one that the player moves now. In a list that isn't used, no row is the one chosen, though the cursor's is kept in sight.</summary>
+    bool IsUsed(string list) => true;
+
     /// <summary>A row's value.</summary>
     object? Value(string list, int row, string name);
 }

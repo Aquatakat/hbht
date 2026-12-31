@@ -124,6 +124,21 @@ public static class Training
         student.FindSpell(spell.Id) is { } known && known.Level >= student.Rules.Training.SpellMaxLevel;
 
     /// <summary>
+    /// What a training window shows that a skill's next level costs, whether or not it's allowed: its price, with no experience for one that's as high as training takes it, which the windows call MAX, though 1.0
+    /// has the gold there still (<c>GetPrices</c>, <c>0x80032088</c>; <c>PartyMenu.CostLines</c>, <c>0x800317E0</c>).
+    /// </summary>
+    public static (uint? Exp, uint Gold) Shown(Character student, SkillId skill, Trainer? trainer) =>
+        Price(student, skill, trainer) is var (exp, gold) && AtMost(student, skill) ? (null, gold) : (exp, gold);
+
+    /// <summary>What one shows that a spell's next level costs, or learning it.</summary>
+    public static (uint? Exp, uint Gold) Shown(Character student, SpellRecord spell, Trainer? trainer) =>
+        Price(student, spell, trainer) is var (exp, gold) && AtMost(student, spell) ? (null, gold) : (exp, gold);
+
+    /// <summary>What one shows that an attribute's next point costs.</summary>
+    public static (uint? Exp, uint Gold) Shown(Character student, Stat stat) =>
+        QuoteStat(student, stat) is { Refusal: not (TrainingRefusal.AtMost or TrainingRefusal.CantLearn) } quote ? (quote.Exp, 0) : (null, 0);
+
+    /// <summary>
     /// What raising a skill a level costs, or why it's refused (<c>WidgetSkillTrain::Confirm</c>). After a battle a skill at level 0 is
     /// refused, as only a trainer teaches it: 1.0 has it by its list alone (<see cref="SkillsOffered"/>).
     /// </summary>

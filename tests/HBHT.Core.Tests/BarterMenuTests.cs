@@ -101,7 +101,7 @@ public class BarterMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         while (menu.DetailsPane.Showing)
         {
             menu.Step();
-            alphas.Add(menu.DetailsPane.Alpha);
+            alphas.Add(menu.DetailsPane.Fade?.Alpha ?? 0);
             if (!menu.DetailsPane.Showing)
                 break;
             menu.Accept();

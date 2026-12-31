@@ -41,7 +41,7 @@ public static class Menus
     public static IReadOnlyDictionary<MenuKind, RecordId> Used { get; } = new Dictionary<MenuKind, RecordId>
     {
         [MenuKind.Conversation] = Conversation, [MenuKind.TrekHud] = TrekHud, [MenuKind.Popup] = Popup, [MenuKind.Theatre] = Theatre, [MenuKind.Pause] = PauseMenus.Pause,
-    };
+    }.Concat(PartyMenus.Used).ToDictionary();
 
     /// <summary>
     /// The styles the player picks among: the original's screen, and two on which its art, drawn for a small television, is smaller (docs/systems/menus.md#styles).
@@ -68,6 +68,7 @@ public static class Menus
         .. PopupLooks,
         new(Film, "The Theatre's titles", Color: new Rgba(103, 70, 60, 255), Chosen: new MenuChosen(new Rgba(103, 64, 64, 255), new ColorPulse(new Rgba(197, 174, 176, 255), 28))),
         .. PauseMenus.Looks,
+        .. PartyMenus.Looks,
     ];
 
     /// <summary>

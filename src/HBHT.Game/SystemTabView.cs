@@ -76,7 +76,7 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
     /// <summary>The colours the pages are drawn in, and whether on the parchment or each on a box: the pause menu's or the title's.</summary>
     private SystemStyle Style => Menu.Style;
 
-    /// <summary>How far the widgets are faded into the parchment, from 0 to 1, as on <see cref="PartyTabView.Veil"/>.</summary>
+    /// <summary>How far the widgets are faded into the parchment, from 0 to 1, as the Party tab's is.</summary>
     public float Veil { get; set; }
 
     public override void _Notification(int what)

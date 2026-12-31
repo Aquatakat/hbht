@@ -46,6 +46,9 @@ public sealed partial class PartyMenu
     /// <summary>A skill's popup, under any message, kept while it fades out.</summary>
     public CraftingMenu? Crafting { get; private set; }
 
+    /// <summary>The skill's popup that was up last, which its menu has still to fade out.</summary>
+    public CraftingMenu? LastCrafting { get; private set; }
+
     /// <summary>C-down's details, over the tab or the crafting popup.</summary>
     public DetailsPane DetailsPane => Overlay.Details;
 
@@ -60,7 +63,7 @@ public sealed partial class PartyMenu
     /// fading or the details already show. A message closes first (<see cref="CloseMessage"/>).
     /// </summary>
     public void PressDetails() =>
-        Overlay.PressDetails(Message is null && (Crafting is null || OpenCraftingPopup is not null) && Details() is not null);
+        Overlay.PressDetails(Message is null && (Crafting is null || OpenCraftingPopup is not null) ? Details() : null);
 
     /// <summary>C-down let go: the details fade out once they're open.</summary>
     public void ReleaseDetails() => Overlay.ReleaseDetails();
@@ -72,7 +75,7 @@ public sealed partial class PartyMenu
         {
             crafting.Fade.Advance();
             if (crafting.Fade.IsGone)
-                Crafting = null;
+                (Crafting, LastCrafting) = (null, crafting);
         }
         Overlay.Step();
     }
@@ -104,7 +107,7 @@ public sealed partial class PartyMenu
         if (Message is not null)
             CloseResult();
         else if (OpenCraftingPopup is { } crafting)
-            crafting.Fade.Close();
+            Close(crafting);
         else if (Crafting is null && !DetailsPane.Showing)
             return false;
         return true;
@@ -119,9 +122,16 @@ public sealed partial class PartyMenu
     /// </summary>
     private void CloseResult()
     {
-        if (Message is { FromCrafting: true } && Overlay.MessageOpen)
-            Crafting?.Fade.Close();
+        if (Message is { FromCrafting: true } && Overlay.MessageOpen && Crafting is { } crafting)
+            Close(crafting);
         Overlay.CloseMessage();
+    }
+
+    private void Close(CraftingMenu crafting)
+    {
+        if (crafting.Fade.IsUp)
+            crafting.Life.ClosedFrom = Overlay.Clock.Ticks;
+        crafting.Fade.Close();
     }
 
     // A plugin older than the messages in code has none, and says nothing.
@@ -142,10 +152,9 @@ public sealed partial class PartyMenu
     {
         if (Shown is not { } member)
             return;
-        var numbers = Numbers;
         var slots = WornIcons;
         if (Use(member, row))
-            ChangeHeader(numbers, slots);
+            ChangeHeader(slots, isOther: false);
     }
 
     // A on the row: whether it did something. What a battle allows is the battle's (Battle.Refuses, Battle.HoldFlask), and what the member
@@ -267,27 +276,29 @@ public sealed partial class PartyMenu
         {
             var record = member.Rules[skill];
             Crafting = new CraftingMenu(CraftingTask.Actions, record.ActionsTitle ?? record.Name,
-                [.. actions.Select(a => new CraftingRow(a.Name, Action: a))], Member) { Skill = skill };
+                [.. actions.Select(a => new CraftingRow(a.Name, Action: a))], Member, life: Opens()) { Skill = skill };
         }
     }
 
     // An action taken up: a craft's recipes (WidgetPotionCraft, WidgetArmorCraft), or with none offered what its text's None says (the
-    // Mechanic's makeArmorMenu); else whom to use it at. From the popup of a skill's actions, in the same popup (fade).
-    private void Open(Character member, SkillActionChoice choice, int user, PopupFade? fade)
+    // Mechanic's makeArmorMenu); else whom to use it at. From the popup of a skill's actions, in the same popup (life).
+    private void Open(Character member, SkillActionChoice choice, int user, PopupLife? life)
     {
         var action = choice.Action;
         if (action.Craft is not { } manner)
         {
-            Crafting = Targets(user, choice, fade);
+            Crafting = Targets(user, choice, life);
             return;
         }
         var rows = RecipeRows(member, choice.Skill.Record);
         if (rows.Count == 0 && action.Text?.None is { } none)
             Say(ActionText.Fill(none, user: member.Name));
         else
-            Crafting = new CraftingMenu(manner == CraftManner.Armor ? CraftingTask.Armor : CraftingTask.Potions, action.Name, rows, user, fade: fade)
+            Crafting = new CraftingMenu(manner == CraftManner.Armor ? CraftingTask.Armor : CraftingTask.Potions, action.Name, rows, user, life: life ?? Opens())
                 { Action = choice };
     }
+
+    private PopupLife Opens() => new(Overlay.Clock.Ticks);
 
     // WidgetPotionCraft and WidgetArmorCraft list each recipe offered by its product's name.
     private List<CraftingRow> RecipeRows(Character member, RecordId skill) =>
@@ -300,17 +311,16 @@ public sealed partial class PartyMenu
     {
         if (crafting.Rows.Current is not { } row || Party.Slots.ElementAtOrDefault(crafting.User) is not { } user)
             return;
-        var before = Numbers;
         switch (crafting.Task)
         {
             case CraftingTask.Potions:
-                Crafted(crafting.Action, user, row.Recipe!, Items.Crafting.Brew(Party, user, row.Recipe!, Random), before);
+                Crafted(crafting.Action, user, row.Recipe!, Items.Crafting.Brew(Party, user, row.Recipe!, Random));
                 break;
             case CraftingTask.Armor:
-                Crafted(crafting.Action, user, row.Recipe!, Items.Crafting.MakeArmor(Party, user, row.Recipe!, Random), before);
+                Crafted(crafting.Action, user, row.Recipe!, Items.Crafting.MakeArmor(Party, user, row.Recipe!, Random));
                 break;
             case CraftingTask.Actions when crafting.Skill is { } skill:
-                Open(user, new SkillActionChoice(skill, row.Action!), crafting.User, crafting.Fade);
+                Open(user, new SkillActionChoice(skill, row.Action!), crafting.User, crafting.Life);
                 break;
             case CraftingTask.Members when crafting.Action is { } choice:
                 var target = Party.Slots[row.Member!.Value]!;
@@ -319,21 +329,21 @@ public sealed partial class PartyMenu
                     Crafting = new CraftingMenu(CraftingTask.Stats, choice.Action.Name,
                     [
                         .. stats.Select(Stat.TryOf).OfType<Stat>().Where(user.Rules.Has).Select(s => new CraftingRow(user.Rules[s].Name, Stat: s)),
-                    ], crafting.User, row.Member, crafting.Fade) { Action = choice };
+                    ], crafting.User, row.Member, crafting.Life) { Action = choice };
                     break;
                 }
-                Healed(choice.Action.Text, user, target, SkillActions.Use(Party, user, choice, target, Random), before);
+                Healed(choice.Action.Text, user, target, SkillActions.Use(Party, user, choice, target, Random));
                 break;
             case CraftingTask.Stats when crafting.Action is { } choice && Party.Slots.ElementAtOrDefault(crafting.Target ?? -1) is { } restored:
                 var stat = row.Stat!.Value;
-                Healed(choice.Action.Text, user, restored, SkillActions.Use(Party, user, choice, restored, Random, stat), before, row.Text);
+                Healed(choice.Action.Text, user, restored, SkillActions.Use(Party, user, choice, restored, Random, stat), row.Text);
                 break;
         }
     }
 
     // A craft's result in its action's words (ActionText): made, or failed, or in the potions' manner (WidgetPotionCraft::AFunc) without the
     // ingredients, missing; a flask's from its flask lines, if it has them (1.0's 458-460). Armor's says failed for anything but made.
-    private void Crafted(SkillActionChoice? choice, Character user, RecipeRecord recipe, CraftResult result, HeaderNumbers before)
+    private void Crafted(SkillActionChoice? choice, Character user, RecipeRecord recipe, CraftResult result)
     {
         var text = choice?.Action.Text;
         var product = Party.Inventory.Catalog.TryGet(recipe.Product);
@@ -344,13 +354,13 @@ public sealed partial class PartyMenu
             CraftResult.MissingIngredients when choice?.Action.Craft == CraftManner.Potion => flask?.Missing ?? text?.Missing,
             _ => flask?.Failed ?? text?.Failed,
         };
-        Result(line is null ? null : ActionText.Fill(line, user: user.Name, product: product?.Name ?? recipe.Product.ToString()), before);
+        Result(line is null ? null : ActionText.Fill(line, user: user.Name, product: product?.Name ?? recipe.Product.ToString()));
     }
 
     // WidgetMenuHealer::LayOnHands and HealWithHerbs: the living members, but not the user for an action never at them (Lay On
     // Hands), in the same popup as the tasks, its title and list rebuilt in it (Healer.ShowLayOnHandsList, 0x800038e4, and
     // ShowHerbList and ShowRestoreMembers), so it neither fades nor stops taking presses.
-    private CraftingMenu Targets(int user, SkillActionChoice choice, PopupFade? fade)
+    private CraftingMenu Targets(int user, SkillActionChoice choice, PopupLife? life)
     {
         var rows = new List<CraftingRow>();
         foreach (var (member, slot) in Party.Slots.Select((m, i) => (m, i)))
@@ -359,12 +369,12 @@ public sealed partial class PartyMenu
                 continue;
             rows.Add(new CraftingRow(member.Name, Member: slot, Health: Format(MenuText.Health, member.Hp, member.MaxHp)));
         }
-        return new CraftingMenu(CraftingTask.Members, choice.Action.Name, rows, user, fade: fade) { Action = choice };
+        return new CraftingMenu(CraftingTask.Members, choice.Action.Name, rows, user, life: life ?? Opens()) { Action = choice };
     }
 
     // Party::PrintHeal, HerbHeal's and HealingFunc2's messages, in the action's words (ActionText): done, not needed, or failed, which
     // something it uses being missing says too. A restore names the stat chosen.
-    private void Healed(ActionText? text, Character user, Character who, HealResult result, HeaderNumbers before, string? stat = null)
+    private void Healed(ActionText? text, Character user, Character who, HealResult result, string? stat = null)
     {
         var line = result.Outcome switch
         {
@@ -372,16 +382,16 @@ public sealed partial class PartyMenu
             HealOutcome.AlreadyWell => text?.NotNeeded,
             _ => text?.Failed,
         };
-        Result(line is null ? null : ActionText.Fill(line, user: user.Name, target: who.Name, amount: result.Amount, stat: stat), before);
+        Result(line is null ? null : ActionText.Fill(line, user: user.Name, target: who.Name, amount: result.Amount, stat: stat));
     }
 
     // WidgetCrafting::TextPopup: the result, and the menu brought up to date under it. Showing it (MenuPopup.ShowResult,
-    // 0x80055ed4) crossfades the header's numbers from how they stood before the task (PartyMenu.HealthGoldChange), whoever
+    // 0x80055ed4) crossfades the header's numbers (PartyMenu.HealthGoldChange), whoever
     // it healed and whatever it did, for the member whose skill it is, the member shown.
-    private void Result(string? text, HeaderNumbers before)
+    private void Result(string? text)
     {
         Say(text, fromCrafting: true);
         Refresh();
-        ChangeNumbers(before);
+        ChangeNumbers();
     }
 }

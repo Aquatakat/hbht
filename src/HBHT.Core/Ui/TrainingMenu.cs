@@ -30,12 +30,6 @@ namespace HBHT.Core.Ui;
 /// </remarks>
 public sealed class TrainingMenu : IPartyWindow
 {
-    /// <summary>The trainer's list's place and bounds in the 320 × 240 frame, as the loot's pile's.</summary>
-    public static readonly ScreenRect ClassicList = BarterMenu.ClassicPile;
-
-    /// <summary>The trainer's list: <see cref="ClassicList"/> with its rows 13 apart, so six show.</summary>
-    public static readonly ListLayout Layout = new(ClassicList, 13);
-
     /// <summary>The choice's Yes and No (common lines 31 and 32).</summary>
     public const int YesLine = 31, NoLine = 32;
 
@@ -46,9 +40,9 @@ public sealed class TrainingMenu : IPartyWindow
         Party = party;
         Trainer = trainer;
         _fire = fire;
-        Skills = Layout.List<SkillRow>([.. trainer.SkillsOffered.Select(s => new SkillRow(s, party.Shown!.Rules[s].Name,
+        Skills = new([.. trainer.SkillsOffered.Select(s => new SkillRow(s, party.Shown!.Rules[s].Name,
             s.IsSkill ? party.Shown.Rules[s].Icon : null, trainer.Skills.Base(s), trainer.Skills.Modified(s) - trainer.Skills.Base(s)))]);
-        Spells = Layout.List<SpellRow>([.. trainer.Spells.Select(s => new SpellRow(new LearnedSpell(s.Spell, s.Level),
+        Spells = new([.. trainer.Spells.Select(s => new SpellRow(new LearnedSpell(s.Spell, s.Level),
             party.Shown!.Rules.AspectIcon(s.Spell.NeedsAspect), party.Shown!.Rules.SchoolIcon(s.Spell.School), s.Spell.Icon))]);
         // The member's lists in training are the spells and the skills (PartyMenu.ListsCreate, 0x80030C50).
         Party.ShowList(PartyList.Skills, [PartyList.Spells, PartyList.Skills]);
@@ -86,9 +80,6 @@ public sealed class TrainingMenu : IPartyWindow
     /// <summary>Whether both lists show spells, rather than skills.</summary>
     public bool OnSpells => Party.List == PartyList.Spells;
 
-    /// <summary>The trainer's list's title (<c>BORG8_TitleTrain</c>).</summary>
-    public RecordId Title => MenuImages.TrainTitle;
-
     /// <summary>
     /// Whether the member's list has the trainer's cursor row, so its own cursor is on it and pulses; if not,
     /// the member's list is all plain (<c>WidgetMenuSpells::SetHighlight</c>).
@@ -114,7 +105,7 @@ public sealed class TrainingMenu : IPartyWindow
     public DetailsPane DetailsPane => Overlay.Details;
 
     /// <summary>C-down pressed: shows the details, unless a popup is up or they show already.</summary>
-    public void PressDetails() => Overlay.PressDetails(!HasPopup && Details() is not null);
+    public void PressDetails() => Overlay.PressDetails(HasPopup ? null : Details());
 
     /// <summary>C-down let go: the details fade out once they're open.</summary>
     public void ReleaseDetails() => Overlay.ReleaseDetails();
@@ -136,7 +127,7 @@ public sealed class TrainingMenu : IPartyWindow
         {
             var text = Party.Text;
             var remaining = text.Format(MenuText.XpRemainingLine, Party.Shown?.SpendableExp ?? 0);
-            if (Party.Shown is not { } student || ShownCost(student) is not { } cost)
+            if (Party.Shown is not { } student || Cost(student) is not { } cost)
                 return [" ", remaining, " "];
             var exp = cost.Exp is { } e ? text.Format(MenuText.XpCost, e) : text[MenuText.XpCostMax];
             return [exp, remaining, Trainer.Free ? " " : text.Format(MenuText.GoldCost, cost.Gold)];
@@ -148,7 +139,7 @@ public sealed class TrainingMenu : IPartyWindow
     /// <paramref name="direction"/>'s way: the member's as the Party tab's do, by its own list change on the same press
     /// (<c>DollMenu.Left</c> <c>0x8003DFB0</c> and <c>Right</c> <c>0x8003E030</c> call <c>PartyMenu.ChangeList</c> and then
     /// <c>TrainingMenu.ChangeList</c>, <c>0x800323D4</c>), and the trainer's on the parchment, over the same distance and frames,
-    /// so both are drawn by the member's (<see cref="PartyMenu.Strip"/>).
+    /// so both go by the member's (<see cref="PartyMenu.ListNumber"/>).
     /// </summary>
     public void Switch(int direction = 1)
     {
@@ -179,9 +170,6 @@ public sealed class TrainingMenu : IPartyWindow
         Follow();
     }
 
-    /// <summary>The trainer's list the window works in.</summary>
-    public IScrollingList Working => OnSpells ? Spells : Skills;
-
     /// <summary>Puts the trainer's cursor on a row, as hovering does.</summary>
     public void Point(int row)
     {
@@ -210,7 +198,7 @@ public sealed class TrainingMenu : IPartyWindow
         return null;
     }
 
-    /// <summary>Steps the cursors' pulses, the lists' slide and the details' fade by a tick.</summary>
+    /// <summary>Steps the details' fade by a tick.</summary>
     public void Step()
     {
         Party.Step();
@@ -278,22 +266,9 @@ public sealed class TrainingMenu : IPartyWindow
         Overlay.Say(text.Format(line, quote.Exp, quote.Gold));
     }
 
-    // The member's list's GetExpPrice and GetGoldPrice for the trainer's row: null with no row, and no
-    // experience price at MAX.
-    private (uint? Exp, uint Gold)? ShownCost(Character student)
-    {
-        if (CurrentSkill is { } skill)
-        {
-            var (exp, gold) = Training.Price(student, skill, Trainer);
-            return (Training.AtMost(student, skill) ? null : exp, gold);
-        }
-        if (CurrentSpell is { Spell.Spell: var spell })
-        {
-            var (exp, gold) = Training.Price(student, spell, Trainer);
-            return (Training.AtMost(student, spell) ? null : exp, gold);
-        }
-        return null;
-    }
+    // The member's list's GetExpPrice and GetGoldPrice for the trainer's row, or null with no row.
+    private (uint? Exp, uint Gold)? Cost(Character student) =>
+        CurrentSkill is { } skill ? Training.Shown(student, skill, Trainer) : CurrentSpell is { Spell.Spell: var spell } ? Training.Shown(student, spell, Trainer) : null;
 
     // WST_AButtonFunc and Purchase: Yes trains the row; either closes the question.
     private void Choose(MenuChoice choice)
@@ -302,7 +277,6 @@ public sealed class TrainingMenu : IPartyWindow
         if (choice.Choices.Cursor != 0 || Party.Shown is not { } student)
             return;
         var gold = Party.Party.Gold;
-        var before = Party.Numbers;
         var trained = false;
         if (CurrentSkill is { } skill)
         {
@@ -319,7 +293,7 @@ public sealed class TrainingMenu : IPartyWindow
         Party.Refresh();
         // The lists' purchase ends by crossfading the header's numbers (PartyMenu.HealthGoldChange, from 0x80037ccc).
         if (trained)
-            Party.ChangeNumbers(before);
+            Party.ChangeNumbers();
         Follow();
     }
 

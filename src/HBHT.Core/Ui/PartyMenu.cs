@@ -19,40 +19,21 @@ public enum PartyList
 /// <summary>
 /// The pause menu's Party tab (<c>WidgetDollMenu</c>): the member shown, with their portrait, hit
 /// points, level and the party's gold, what they wear on the silhouette, and one of four lists with
-/// a cursor, whose row C-down describes. Layouts place it; the model is the same for each, and for
-/// the menu's reuses in barter and training.
+/// a cursor, whose row C-down describes. What it looks like is a menu's that's a record
+/// (docs/systems/menus.md#the-party-tabs-menus), as it is of its reuses in barter and training.
 /// </summary>
 /// <remarks>
 /// C-left and C-right change the member (<c>CHorizontal</c>), and the stick changes the list
 /// (<c>DollMenuLists::LRToggle</c>). Changing either keeps each list's cursor, as the original
-/// rebuilds the lists in place. Both are animated (<c>PartyMenu.Motion.cs</c>), and the details and the skills'
-/// popups fade (<see cref="PopupFade"/>).
+/// rebuilds the lists in place. The menu animates both, by what's counted here (<c>PartyMenu.Changes.cs</c>), and the details and the skills'
+/// popups take no press as they fade (<see cref="PopupFade"/>).
 /// </remarks>
 public sealed partial class PartyMenu : IPartyWindow
 {
-    /// <summary>The lists' bounds in the 320 × 240 frame (<c>DollMenuLists</c>): at (160, 101) and bounded to x 300 and y 205.</summary>
-    public static readonly ScreenRect ClassicList = new(160, 101, 300, 205);
-
-    /// <summary>
-    /// How many stats show at once: the original's six, with the experience lines in the rest of the list's bounds
-    /// (<see cref="ExperienceTop"/>). A mod's stats scroll in the same six rows.
-    /// </summary>
-    public const int StatsShown = 6;
-
-    private const int StatsPitch = 11, RowsPitch = 13;
-
-    /// <summary>A list's place and its rows' pitch: 11 for the stats, 13 for the rest, so the stats show 6 rows and the others 8.</summary>
-    public static ListLayout Layout(PartyList list) => list == PartyList.Stats
-        ? new(ClassicList with { Bottom = ClassicList.Top + StatsShown * StatsPitch }, StatsPitch)
-        : new(ClassicList, RowsPitch);
-
-    /// <summary>Where the first experience line goes, 4 under the stats' rows.</summary>
-    public static int ExperienceTop => Layout(PartyList.Stats).Bounds.Bottom + 4;
-
     /// <summary>The colour of a row, and of the header's numbers (<c>COLOR_RED1</c>).</summary>
     public static readonly Rgba TextColor = MenuDetailsBuilder.TextColor;
 
-    /// <summary>What the cursor's row pulses toward (<c>COLOR_PURPLE1</c>), from <see cref="HighlightFrom"/>, over <see cref="MenuPulse.Frames"/>.</summary>
+    /// <summary>What the cursor's row pulses toward (<c>COLOR_PURPLE1</c>), from <see cref="HighlightFrom"/>, there and back in 19 ticks.</summary>
     public static readonly Rgba HighlightColor = new(151, 141, 191, 255);
 
     /// <summary>The colour the cursor's row pulses from (<c>COLOR_BROWN2</c>).</summary>
@@ -61,8 +42,6 @@ public sealed partial class PartyMenu : IPartyWindow
     private readonly MenuText _text;
     private readonly Func<RecordId, SpellRecord?> _spells;
     private readonly Func<RecordId, RecordId?> _portraits;
-    private readonly MenuPulse _pulse = new();
-    private readonly FrameGate _frame = new(Cadence.MenuFrameTicks);
 
     /// <param name="portraits">Each entity's portrait.</param>
     public PartyMenu(Party party, MenuText text, Func<RecordId, SpellRecord?> spells, Func<RecordId, RecordId?> portraits, int member = 0)
@@ -75,10 +54,6 @@ public sealed partial class PartyMenu : IPartyWindow
         // The original steps back to a slot with a member (DollMenu::InitMenu).
         while (Member > 0 && party.Slots.ElementAtOrDefault(Member) is null)
             Member--;
-        Inventory = Layout(PartyList.Inventory).List<InventoryRow>([]);
-        Stats = Layout(PartyList.Stats).List<StatRow>([]);
-        Skills = Layout(PartyList.Skills).List<SkillRow>([]);
-        Spells = Layout(PartyList.Spells).List<SpellRow>([]);
         Refresh();
     }
 
@@ -108,15 +83,15 @@ public sealed partial class PartyMenu : IPartyWindow
     public MenuText Text => _text;
 
     /// <summary>The list shown, or being slid to.</summary>
-    public PartyList List => ListAt(Strip.Page);
+    public PartyList List => _lists[(ListNumber % _lists.Count + _lists.Count) % _lists.Count];
 
-    public MenuList<InventoryRow> Inventory { get; }
+    public MenuList<InventoryRow> Inventory { get; } = new([]);
 
-    public MenuList<StatRow> Stats { get; }
+    public MenuList<StatRow> Stats { get; } = new([]);
 
-    public MenuList<SkillRow> Skills { get; }
+    public MenuList<SkillRow> Skills { get; } = new([]);
 
-    public MenuList<SpellRow> Spells { get; }
+    public MenuList<SpellRow> Spells { get; } = new([]);
 
     /// <summary>The lines under the stats list.</summary>
     public ExperienceLines? Experience { get; private set; }
@@ -130,25 +105,13 @@ public sealed partial class PartyMenu : IPartyWindow
     /// <summary>An entity's portrait.</summary>
     public RecordId? Portrait(RecordId entity) => _portraits(entity);
 
-    /// <summary>The share of the bar the member's hit points fill, of <paramref name="width"/> (<c>WidgetHealthGold</c>).</summary>
-    public int HealthBar(int width) => HealthBar(Shown, width);
-
-    /// <summary>The share of the bar a member's hit points fill.</summary>
-    public static int HealthBar(Character? member, int width) => member is null ? 0 : HealthBar(member.Hp, member.MaxHp, width);
-
-    /// <summary>The share of the bar <paramref name="hp"/> of <paramref name="maxHp"/> fills: hp ÷ max × width in single precision, truncated.</summary>
-    public static int HealthBar(int hp, int maxHp, int width) => maxHp > 0 ? (int)((float)hp / maxHp * width) : 0;
-
-    /// <summary>What a slot of the silhouette shows: the worn item's icon, or the slot's own image of what it takes.</summary>
-    public RecordId SlotImage(EquipmentSlot slot) => ShownIcon(slot) ?? MenuImages.EmptySlots[(int)slot];
-
     /// <summary>
-    /// The icon a slot of the silhouette shows for the member shown: what it wears, but in a battle the weapon's slot shows the flask
+    /// The icon a slot shows for a member, or null for an empty one: what they wear, but in a battle the weapon's slot shows the flask
     /// or potion its combatant holds in hand (<c>DollEquipmentMenu::GetEntityItemId</c>'s weapon slot, <c>0x8003E66C</c>, which
     /// gives the Fire Flask's icon, <c>0x1000</c>, for any held; the port gives the held one's own, the same in the base game).
     /// </summary>
-    private RecordId? ShownIcon(EquipmentSlot slot) =>
-        slot == EquipmentSlot.Weapon && Shown is { } member && Party.Battle?.InHand(member) is { } held ? held.Icon : Worn(slot)?.Item.Icon;
+    public RecordId? WornIcon(EquipmentSlot slot, Character? who) =>
+        slot == EquipmentSlot.Weapon && who is { } member && Party.Battle?.InHand(member) is { } held ? held.Icon : Worn(slot, who)?.Item.Icon;
 
     /// <summary>What the member shown wears in a slot.</summary>
     public ItemInstance? Worn(EquipmentSlot slot) => Worn(slot, Shown);
@@ -198,8 +161,9 @@ public sealed partial class PartyMenu : IPartyWindow
         if (order.Count < 2)
             return;
         var at = order.IndexOf(Member);
-        StartMemberChange();
+        var worn = WornIcons;
         Member = order[((at + by) % order.Count + order.Count) % order.Count];
+        ChangeHeader(worn, isOther: true);
         Refresh();
     }
 
@@ -212,7 +176,7 @@ public sealed partial class PartyMenu : IPartyWindow
     public void ChangeList(int by)
     {
         if (!HasPopup)
-            Strip.Move(by);
+            ListNumber += by;
     }
 
     /// <summary>Shows a list at once.</summary>
@@ -220,7 +184,7 @@ public sealed partial class PartyMenu : IPartyWindow
     public void ShowList(PartyList list, IReadOnlyList<PartyList>? among = null)
     {
         _lists = among ?? _lists;
-        Strip.Show(_lists.TakeWhile(l => l != list).Count());
+        ListNumber = _lists.TakeWhile(l => l != list).Count();
     }
 
     /// <summary>Moves the cursor of the popup, or of the list showing.</summary>
@@ -242,15 +206,6 @@ public sealed partial class PartyMenu : IPartyWindow
             default: Spells.Move(by); break;
         }
     }
-
-    /// <summary>The list showing, or the crafting popup's while it's up.</summary>
-    public IScrollingList Working => Crafting is { } crafting ? crafting.Rows : List switch
-    {
-        PartyList.Inventory => Inventory,
-        PartyList.Stats => Stats,
-        PartyList.Skills => Skills,
-        _ => Spells,
-    };
 
     /// <summary>Puts the cursor of the popup, or of the list showing, on a row.</summary>
     public void Point(int row)
@@ -302,6 +257,7 @@ public sealed partial class PartyMenu : IPartyWindow
     /// <summary>Rebuilds the rows from the party, as a member change or anything that changes the party does.</summary>
     public void Refresh()
     {
+        Refreshes++;
         Inventory.Replace(PartyMenuRows.Inventory(Party, Member), resetPastEnd: false);
         if (Shown is { } shown)
         {
@@ -312,25 +268,6 @@ public sealed partial class PartyMenu : IPartyWindow
         }
     }
 
-    /// <summary>
-    /// Steps the cursor's pulse, the member's and list's changes, and the popup's and details' fades, by a tick. The
-    /// fades step once a menu update, a tick (<see cref="PopupFade"/>). The pulse steps twice a frame, as each
-    /// of the original's lists steps its scroll menu twice (<c>PartyMenu.ListBaseStep</c>, <c>0x80030888</c>, ends by
-    /// stepping the list's children, and the list's own step steps them again, as at <c>0x80035770</c>): 19 frames a
-    /// cycle, 3.2 a second, twice the other menus'.
-    /// </summary>
-    public void Step()
-    {
-        _pulse.Step();
-        _pulse.Step();
-        StepPopups();
-        if (_frame.Tick())
-            StepMotion();
-    }
-
-    /// <summary>
-    /// The cursor's row's colour now: from <see cref="HighlightFrom"/> toward <see cref="HighlightColor"/>
-    /// by whole steps, a 20th of the way rounded toward zero per frame (<c>WidgetFastScrollMenu::Tick</c>).
-    /// </summary>
-    public Rgba HighlightNow => _pulse.Now(HighlightFrom, HighlightColor);
+    /// <summary>Steps the popup's and the details' fades by a tick, one menu update (<see cref="PopupFade"/>).</summary>
+    public void Step() => StepPopups();
 }

@@ -24,7 +24,7 @@ internal static class ScriptImporter
         var scripts = BuildScripts(ctx.Archive, ctx.Engine, names.GetValueOrDefault, new Report(), ctx.ArenaChunks);
         ctx.WriteRecordFiles(RecordTypes.Script, scripts, s => s.Id);
         ctx.WriteRecords("backdrops.json", Backdrops.All());
-        ctx.WriteRecords("menus.json", new[] { Menus.ConversationMenu, Menus.TrekHudMenu, Menus.PopupMenu, Menus.TheatreMenu, PauseMenus.ScrollPart, PauseMenus.PauseMenu });
+        ctx.WriteRecords("menus.json", new[] { Menus.ConversationMenu, Menus.TrekHudMenu, Menus.PopupMenu, Menus.TheatreMenu, PauseMenus.ScrollPart, PauseMenus.PauseMenu }.Concat(PartyMenus.All));
         ctx.WriteRecords("menulooks.json", Menus.Looks);
         ctx.WriteRecords("menustyles.json", Menus.Styles);
         ctx.Scripts = scripts;

@@ -36,10 +36,13 @@ public sealed class PopupFade(int step = WidgetFade.Step)
 
     public bool IsGone => State == PopupFadeState.Gone;
 
+    /// <summary>Whether it hasn't started to close.</summary>
+    public bool IsUp => State is PopupFadeState.Opening or PopupFadeState.Open;
+
     /// <summary>Starts it fading out, from where it is.</summary>
     public void Close()
     {
-        if (State is PopupFadeState.Opening or PopupFadeState.Open)
+        if (IsUp)
             State = PopupFadeState.Closing;
     }
 
@@ -62,13 +65,41 @@ public sealed class PopupFade(int step = WidgetFade.Step)
     }
 }
 
+/// <summary>A popup from when it opens until it's gone, by the ticks of the menus' clock that its menu goes by, which fades as this does (<see cref="PopupFade"/>).</summary>
+/// <param name="openedAt">The tick it opened at.</param>
+public sealed class PopupLife(int openedAt)
+{
+    /// <summary>When it takes presses.</summary>
+    public PopupFade Fade { get; } = new();
+
+    public int OpenedAt => openedAt;
+
+    /// <summary>The tick it was closed at, which means something once it has been.</summary>
+    public int ClosedFrom { get; set; }
+}
+
 /// <summary>
 /// C-down's details as they fade (<see cref="PopupFade"/>): pressing C-down opens them, and once they're open, they fade
 /// out whenever it's not held (<c>PartyMenu.CloseDetails</c>, <c>0x80034c18</c>, which tests it only then). So a quick
 /// tap still fades them fully in, then straight out.
 /// </summary>
-public sealed class DetailsPane
+/// <param name="clock">What their menu goes by.</param>
+public sealed class DetailsPane(IMenuClock clock)
 {
+    /// <summary>What they say, or said when they were last up.</summary>
+    public MenuDetails? Said { get; private set; }
+
+    /// <summary>How many times they've opened, and the ticks they last opened and closed at.</summary>
+    public int Openings { get; private set; }
+    public int OpenedAt { get; private set; }
+    public int ClosedFrom { get; private set; }
+
+    /// <summary>What <see cref="OpenedAt"/> and <see cref="ClosedFrom"/> are ticks of.</summary>
+    public IMenuClock Clock => clock;
+
+    /// <summary>Whether they're up and haven't started to go.</summary>
+    public bool IsUp => Fade is { IsUp: true };
+
     /// <summary>The details' fade, while they show.</summary>
     public PopupFade? Fade { get; private set; }
 
@@ -78,15 +109,12 @@ public sealed class DetailsPane
     /// <summary>Whether the details show, fading or not.</summary>
     public bool Showing => Fade is not null;
 
-    /// <summary>Their alpha now, 0 if they don't show.</summary>
-    public int Alpha => Fade?.Alpha ?? 0;
-
-    /// <summary>C-down pressed: opens the details if <paramref name="open"/> and they aren't showing already.</summary>
-    public void Press(bool open)
+    /// <summary>C-down pressed: opens the details, if there are any to show and they aren't showing already.</summary>
+    public void Press(MenuDetails? details)
     {
         Held = true;
-        if (open && Fade is null)
-            Fade = new PopupFade();
+        if (details is not null && Fade is null)
+            (Fade, Said, Openings, OpenedAt) = (new PopupFade(), details, Openings + 1, clock.Ticks);
     }
 
     /// <summary>C-down let go.</summary>
@@ -101,6 +129,9 @@ public sealed class DetailsPane
         if (fade.IsGone)
             Fade = null;
         else if (fade.IsOpen && !Held)
+        {
             fade.Close();
+            ClosedFrom = clock.Ticks;
+        }
     }
 }

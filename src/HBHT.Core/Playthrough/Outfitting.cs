@@ -116,8 +116,6 @@ public sealed class Outfitting(IMenuPolicy? inner = null) : IMenuPolicy
             _target = null;
             return MenuAction.Accept;
         }
-        if (party.Changing)
-            return MenuAction.None;
         if (_asked is var (member, item, replaced, gain))
         {
             _asked = null;

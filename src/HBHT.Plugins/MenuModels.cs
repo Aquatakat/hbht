@@ -96,7 +96,7 @@ public sealed record MenuModel(MenuKind Kind, string What, IReadOnlyList<MenuVal
 }
 
 /// <summary>Every kind of menu's model.</summary>
-public static class MenuModels
+public static partial class MenuModels
 {
     /// <summary>The conversation's names, as the core fills them in.</summary>
     public const string Line = "line", Speaking = "speaking", SpeakerName = "speaker.name", SpeakerPortrait = "speaker.portrait", Choices = "choices", ChoiceText = "text", ChoiceNumber = "number";
@@ -229,6 +229,7 @@ public static class MenuModels
             new(Dark, MenuValueKind.Measure, "How far the world behind it has darkened, from 0 to 1.", IsMoving: true),
             new(Journal, MenuValueKind.Measure, "How far the World tab's journal has come up over the rest, from 0 to 1.", IsMoving: true),
         ], []),
+        .. OfParty,
         new(MenuKind.Part, "a part", [], []),
     ];
 

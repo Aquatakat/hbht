@@ -1,4 +1,5 @@
 using HBHT.Core.Controls;
+using HBHT.Core.Menus;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -24,6 +25,8 @@ public sealed partial class GameSession
         {
             MenuModels.Accept => Press(MenuAction.Accept),
             MenuModels.Back => Press(MenuAction.Back),
+            MenuModels.ShowsMember => ShowNthMember(number) ? PressOutcome.Taken : PressOutcome.Ignored,
+            _ when PartyWindowModel.ActionOf(command) is { } action => Press(action),
             _ => PressOutcome.Ignored,
         };
     }
@@ -33,6 +36,8 @@ public sealed partial class GameSession
     {
         MenuKind.Conversation => Mode is GameMode.Conversation or GameMode.CutScene,
         MenuKind.Popup => Mode == GameMode.Popup || (Mode == GameMode.Menu ? Menu.Popup : SystemUp?.Popup) is not null,
+        MenuKind.Party or MenuKind.Barter or MenuKind.Training or MenuKind.Spoils or MenuKind.Details or MenuKind.Crafting or MenuKind.Hint =>
+            Mode == GameMode.Menu && Menu is { Tab: PauseTab.Party, Popup: null, Window: var window } && PartyWindowModel.OnTop(window) == menu,
         MenuKind.Theatre => Mode == GameMode.Menu && Menu is { Tab: PauseTab.System, System: { Page: SystemPage.Theatre, Popup: null } },
         _ => false,
     };

@@ -224,6 +224,19 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
         Assert.True(run.Text.Glyphs.Count < 10);
     }
 
+    /// <summary>A name before a number is what's cut short, as the number can't be, whichever of them comes first.</summary>
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public void ATextThatCanBeCutShortLeavesTheRestTheirRoom(int name, int number)
+    {
+        var places = world.Places(Menu(("row", new MenuElement(Width: Px(40), Stack: MenuStack.Row)),
+            ("name", Words("aaaaaaaaaa") with { Parent = "row", Order = name, Ellipsis = true }), ("number", Words("bb") with { Parent = "row", Order = number })));
+        Assert.Equal(12, places["number"].W);
+        Assert.InRange(places["name"].W, 1, 28);
+        Assert.InRange(places["number"].X + 12, 12, 40);
+    }
+
     [Theory]
     [InlineData(MenuTextAlign.Left, 0, 0)]
     [InlineData(MenuTextAlign.Center, 45, 42)]

@@ -5,6 +5,8 @@ namespace HBHT.Core.Tests;
 
 public class MenuOverlayTests
 {
+    private static readonly MenuDetails Something = new(null, null, [], []);
+
     private static MenuChoice YesNo() => MenuChoice.Question("Sure?", ["Yes", "No"]);
 
     [Fact]
@@ -55,7 +57,7 @@ public class MenuOverlayTests
     public void TheDetailsAreTheLayerUnderTheOthers()
     {
         var overlay = new MenuOverlay();
-        overlay.PressDetails(open: true);
+        overlay.PressDetails(Something);
         Assert.Equal(MenuPopupLayer.Details, overlay.Top);
         Assert.True(overlay.HasPopup);
 
@@ -68,7 +70,7 @@ public class MenuOverlayTests
 
         // A press that isn't to open them opens nothing.
         var other = new MenuOverlay();
-        other.PressDetails(open: false);
+        other.PressDetails(null);
         Assert.False(other.HasPopup);
     }
 
@@ -77,26 +79,26 @@ public class MenuOverlayTests
     public void StepFadesTheDetailsAsADetailsPaneDoes()
     {
         var overlay = new MenuOverlay();
-        overlay.PressDetails(open: true);
+        overlay.PressDetails(Something);
         var alphas = new List<int>();
         for (var i = 0; i < 5; i++)
         {
             overlay.Step();
-            alphas.Add(overlay.Details.Alpha);
+            alphas.Add(overlay.Details.Fade?.Alpha ?? 0);
         }
         Assert.Equal([60, 120, 180, 240, 255], alphas);
 
         // Held, they stay open; let go, they fade out and are gone.
         overlay.Step();
-        Assert.Equal(255, overlay.Details.Alpha);
+        Assert.Equal(255, overlay.Details.Fade?.Alpha ?? 0);
         overlay.ReleaseDetails();
         overlay.Step();
-        Assert.Equal(255, overlay.Details.Alpha);
+        Assert.Equal(255, overlay.Details.Fade?.Alpha ?? 0);
         alphas.Clear();
         do
         {
             overlay.Step();
-            alphas.Add(overlay.Details.Alpha);
+            alphas.Add(overlay.Details.Fade?.Alpha ?? 0);
         }
         while (overlay.Details.Showing);
         Assert.Equal([195, 135, 75, 15, 0], alphas);

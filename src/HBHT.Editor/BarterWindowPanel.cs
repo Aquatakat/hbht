@@ -5,7 +5,7 @@ using HBHT.Plugins;
 namespace HBHT.Editor;
 
 /// <summary>
-/// The pause menu's barter state, drawn by the runtime's view against the editor's game: the loot window
+/// The pause menu's barter state, drawn by the runtime's menus against the editor's game: the loot window
 /// on a roll, or a shop's window. What's taken, bought, dropped or sold stays in the game, to save for
 /// the runtime. The loot table's page and a container's on the map show the loot window, and a shop's
 /// page its window.
@@ -39,7 +39,7 @@ public partial class BarterWindowPanel : MenuWindowPanel
         AddDetails("Show what C-down shows for the active row, as it does while held.");
         Presses(Accept, Back, MenuAction.Appraise);
 
-        Finish("with room, the pile goes right of the party's list.", closes: true);
+        Finish("on a wider one the window stays at the centre.", closes: true);
     }
 
     /// <summary>

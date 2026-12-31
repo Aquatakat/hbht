@@ -370,6 +370,7 @@ internal static class MenuLayout
             if (scope.Known.List(rows.Bind) is not { } list)
                 continue;
             var (count, cursor) = (scope.Model.Rows(list.Name), list.HasCursor ? scope.Model.Cursor(list.Name) : -1);
+            var isUsed = scope.Model.IsUsed(list.Name);
             if (e is { Scroll: not null, Stack: MenuStack.Column })
             {
                 var scroller = laid.Since.Scrollers.For(part, list.Name, out var isNew);
@@ -384,7 +385,7 @@ internal static class MenuLayout
 
             Node RowOf(int i, MenuMover? within, Laid into)
             {
-                var row = new Node(null, Plain, i) { IsChosen = i == cursor, List = list.Name, Key = list.Key is { } key ? scope.Model.Value(list.Name, i, key) : null, Holder = made, IsNew = made.IsNew };
+                var row = new Node(null, Plain, i) { IsChosen = i == cursor && isUsed, List = list.Name, Key = list.Key is { } key ? scope.Model.Value(list.Name, i, key) : null, Holder = made, IsNew = made.IsNew };
                 Fill(row, part.Parts, At(i), from, scale, within, into);
                 return row;
             }
@@ -545,7 +546,7 @@ internal static class MenuLayout
     }
 
     /// <summary>
-    /// The widths of what stands side by side: what goes by its content has what's left of the room by those before it, and what fills shares what the rest leave, the odd pixels
+    /// The widths of what stands side by side: what goes by its content has what's left of the room by those before it, a text that can be cut short last, and what fills shares what the rest leave, the odd pixels
     /// to the first. Returns how wide they are together, with <paramref name="set"/> null for what goes by its content, where what fills is as wide as its own.
     /// </summary>
     private static int RowWidths(Node node, int room, Action<Node, int>? set)
@@ -562,18 +563,24 @@ internal static class MenuLayout
             else if (Is(child.AskedWidth, MenuSizeKind.Pixels) || Is(child.AskedWidth, MenuSizeKind.Share))
                 used += Given(child);
         }
-        foreach (var child in node.In)
+        // A text that can be cut short comes after the rest, as they can't be: a name before a number leaves that its room.
+        foreach (var isCut in (ReadOnlySpan<bool>)[false, true])
         {
-            if (Is(child.AskedWidth, MenuSizeKind.Pixels) || Is(child.AskedWidth, MenuSizeKind.Share))
+            foreach (var child in node.In)
             {
-                set?.Invoke(child, Given(child));
-                continue;
+                if (child.Element is { Text: not null, Ellipsis: true } != isCut)
+                    continue;
+                if (Is(child.AskedWidth, MenuSizeKind.Pixels) || Is(child.AskedWidth, MenuSizeKind.Share))
+                {
+                    set?.Invoke(child, Given(child));
+                    continue;
+                }
+                if (!asContent && Is(child.AskedWidth, MenuSizeKind.Fill))
+                    continue;
+                var width = WidthIn(child, Bound(room - used + Across(child.Margin)), asContent);
+                used += width;
+                set?.Invoke(child, width);
             }
-            if (!asContent && Is(child.AskedWidth, MenuSizeKind.Fill))
-                continue;
-            var width = WidthIn(child, Bound(room - used + Across(child.Margin)), asContent);
-            used += width;
-            set?.Invoke(child, width);
         }
         if (fills > 0)
         {

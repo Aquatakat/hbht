@@ -21,6 +21,9 @@ public static class MenuImages
     /// <summary>The Party tab's parchment, with the silhouette, frames and labels painted in.</summary>
     public static readonly RecordId PartyTab = Image(0x00D9, "Party tab's parchment");
 
+    /// <summary>The same with nothing painted in, which the tab fades into. The importer makes it of that one, and its number is past the archive's last, which is 0x38F8.</summary>
+    public static readonly RecordId PartyTabPlain = Image(0xF0D9, "Party tab's parchment, with nothing painted in");
+
     /// <summary>The System tab's plain parchment (<c>BORG8_PauseBGOptions</c>), with nothing painted in.</summary>
     public static readonly RecordId SystemTab = Image(0x00D8, "System tab's parchment");
 

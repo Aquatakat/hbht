@@ -5,7 +5,7 @@ using HBHT.Plugins;
 namespace HBHT.Editor;
 
 /// <summary>
-/// The pause menu's training state at a trainer, drawn by the runtime's view against the editor's game:
+/// The pause menu's training state at a trainer, drawn by the runtime's menus against the editor's game:
 /// what's trained stays in the game, to save for the runtime. A trainer's page shows it.
 /// </summary>
 public partial class TrainingWindowPanel : MenuWindowPanel
@@ -33,7 +33,7 @@ public partial class TrainingWindowPanel : MenuWindowPanel
         AddDetails("Show what C-down shows for the trainer's row, as it does while held.");
         Presses(() => Press(MenuAction.Accept), Back, MenuAction.MemberLeft, MenuAction.MemberRight);
 
-        Finish("with room, the trainer's list goes right of the member's.", closes: true);
+        Finish("on a wider one the window stays at the centre.", closes: true);
     }
 
     private void Back()

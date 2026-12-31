@@ -6,7 +6,7 @@ using HBHT.Plugins;
 namespace HBHT.Editor;
 
 /// <summary>
-/// The pause menu's Party tab, drawn by the runtime's view with the editor's game's party: a loaded
+/// The pause menu's Party tab, drawn by the runtime's menus with the editor's game's party: a loaded
 /// checkpoint's or save's, or a new game's Alaron. It's the inventory record's preview, since the tab is where
 /// the party's items show. A and B act on the editor's game, so what's equipped, drunk, read or crafted
 /// stays in it, to save for the runtime.
@@ -36,7 +36,7 @@ public partial class PartyTabPanel : MenuWindowPanel
         AddDetails("Show what C-down shows for the cursor's row, as it does while held.");
         Presses(() => Press(MenuAction.Accept), () => _menu.Back(), MenuAction.MemberLeft, MenuAction.MemberRight);
 
-        Finish("on a wider one the tab stays at the centre, or with room, opens out.", closes: false);
+        Finish("on a wider one the tab stays at the centre.", closes: false);
     }
 
     /// <summary>

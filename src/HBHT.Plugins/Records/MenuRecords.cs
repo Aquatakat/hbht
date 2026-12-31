@@ -19,6 +19,20 @@ public enum MenuKind
     Theatre,
     /// <summary>What's round the pause menu's tabs, and holds them: the scroll that they're on, and the world darkened behind it.</summary>
     Pause,
+    /// <summary>The pause menu's Party tab: the member shown and the others, what they wear, and their four lists.</summary>
+    Party,
+    /// <summary>What's in its place at a container and in a shop: a pile, and the party's inventory beside it.</summary>
+    Barter,
+    /// <summary>What's in its place at a trainer: what's taught, and the member's skills or spells beside it.</summary>
+    Training,
+    /// <summary>What's in its place after a battle: what it came to, and what experience can be spent on.</summary>
+    Spoils,
+    /// <summary>What comes up over those, for as long as its button is held, about the row the cursor is on.</summary>
+    Details,
+    /// <summary>What a skill can do or make, over the Party tab.</summary>
+    Crafting,
+    /// <summary>A few words of help over a shop, loot or training, such as at the first potion.</summary>
+    Hint,
     /// <summary>A piece that other menus hold in an element (<see cref="MenuElement.Menu"/>), and isn't used by itself. It shows what they tell it.</summary>
     Part,
 }
@@ -367,8 +381,9 @@ public sealed record MenuMap(MenuValue<bool>? Whole = null);
 /// <param name="Picture">The corners and edges of the element's own image, with either kind of box or none.</param>
 /// <param name="Buttons">How the buttons in the text are drawn, such as <c>{button.use}</c>'s. With none, each is its name in a small box in the text's colour.</param>
 /// <param name="Shadow">A shadow under the text's letters.</param>
+/// <param name="Slim">Whether the text is in the game's slim font, whichever that is, rather than its main one. A look with a <c>font</c> of its own has that.</param>
 public sealed record MenuLookRecord(RecordId Id, string? Label = null, [property: RefersTo(RecordTypes.Font)] RecordId? Font = null, int? Size = null, Rgba? Color = null,
-    MenuChosen? Chosen = null, BoxStyle? Box = null, NineSlice? Slices = null, PictureStyle? Picture = null, MenuButtons? Buttons = null, MenuShadow? Shadow = null);
+    MenuChosen? Chosen = null, BoxStyle? Box = null, NineSlice? Slices = null, PictureStyle? Picture = null, MenuButtons? Buttons = null, MenuShadow? Shadow = null, bool Slim = false);
 
 /// <summary>A shadow under a text's letters: the letters again in another colour, a little way off, and as solid as the text is.</summary>
 /// <param name="Color">Its colour.</param>

@@ -14,9 +14,9 @@ namespace HBHT.Views;
 public sealed record MenuPointer(Func<string, int, bool> Point, Action<string, int> Ask, Action Accept)
 {
     /// <summary>The one that hands what it comes to on by <see cref="UiPointer"/>.</summary>
-    /// <param name="rows">What a tape calls the rows of each of the menu's lists, by the list's name.</param>
-    public static MenuPointer For(MenuView view, Func<string, Pointed> rows) =>
-        new((list, row) => UiPointer.Point(rows(list), row), (command, number) => UiPointer.Ask(view.Model.Kind, command, number), UiPointer.Accept);
+    /// <param name="rows">What a tape calls the rows of each of the menu's lists, by the list's name, or null for one it has no cursor to put on.</param>
+    public static MenuPointer For(MenuView view, Func<string, Pointed?> rows) =>
+        new((list, row) => rows(list) is { } on && UiPointer.Point(on, row), (command, number) => UiPointer.Ask(view.Model.Kind, command, number), UiPointer.Accept);
 
     /// <summary>Takes an event, whose place is a point of the window. Whether it was for the menu, whatever came of it.</summary>
     public bool Take(MenuView view, InputEventMouse e)

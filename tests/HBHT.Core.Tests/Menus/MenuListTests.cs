@@ -41,6 +41,12 @@ internal sealed class ListModel : IMenuModel
         return this;
     }
 
+    private bool _isUsed = true;
+
+    public bool IsUsed(string list) => _isUsed;
+
+    public void Use(bool isUsed) => (_isUsed, Version) = (isUsed, Version + 1);
+
     public void Turn(int page, string? said = null) => (PageOn, Said, Version) = (page, said ?? Said, Version + 1);
 
     public void Show(bool shown) => (Shown, ShownFrom, Version) = (shown, Ticks, Version + 1);
@@ -234,6 +240,22 @@ public sealed class MenuListTests(MenuWorld world) : IClassFixture<MenuWorld>
     {
         var run = world.Run(new ListModel().With("a", "a", "a").Put(1), Listed(44, new MenuScroll(), new MenuElement(Visible: new MenuGate("entry.chosen"))));
         Assert.Equal(1, Assert.Single(run.Pieces).Row);
+    }
+
+    /// <summary>A list beside the one that the cursor is in has a cursor too, which is kept in sight, and no row that's chosen.</summary>
+    [Fact]
+    public void AListThatIsntUsedHasNoRowChosen()
+    {
+        var model = new ListModel().With(Many(20)).Put(12);
+        var run = world.Run(model, Listed(44, new MenuScroll()));
+        Assert.Contains(run.Pieces, p => p.IsChosen);
+        var sight = InSight(run);
+        model.Use(false);
+        Tick(run, model);
+        Assert.DoesNotContain(run.Pieces, p => p.IsChosen);
+        Assert.Equal(sight, InSight(run));
+        run = world.Run(model, Listed(44, new MenuScroll(), new MenuElement(Visible: new MenuGate("entry.chosen"))));
+        Assert.Empty(run.Pieces);
     }
 
     [Fact]

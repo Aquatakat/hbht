@@ -12,13 +12,13 @@ namespace HBHT.Views;
 public sealed partial class MenuTab : Control, IPauseTab
 {
     private readonly Control? _under;
-    private readonly (MenuView View, Func<string, Pointed> Rows)[] _menus;
+    private readonly (MenuView View, Func<string, Pointed?> Rows)[] _menus;
     private readonly Mouse _mouse;
     private bool _isShowing = true;
 
     /// <param name="under">A view that isn't a record yet, which the menus are over, or null.</param>
-    /// <param name="menus">The menus, the first of them under the rest, and what a tape calls the rows of each one's lists.</param>
-    public MenuTab(Control? under, params (MenuView View, Func<string, Pointed> Rows)[] menus)
+    /// <param name="menus">The menus, the first of them under the rest, and what a tape calls the rows of each one's lists, or null for a list that the mouse has no cursor to put on.</param>
+    public MenuTab(Control? under, params (MenuView View, Func<string, Pointed?> Rows)[] menus)
     {
         (_under, _menus, MouseFilter) = (under, menus, MouseFilterEnum.Ignore);
         if (under is not null)
@@ -69,8 +69,15 @@ public sealed partial class MenuTab : Control, IPauseTab
 
     public float Veil
     {
-        set => (_under as IPauseTab)?.Veil = value;
+        set
+        {
+            (_under as IPauseTab)?.Veil = value;
+            Veiled?.Invoke(value);
+        }
     }
+
+    /// <summary>Told how far it's veiled, for what its menus show to know.</summary>
+    public Action<float>? Veiled { private get; init; }
 
     public void Activate(bool showing)
     {
@@ -89,7 +96,7 @@ public sealed partial class MenuTab : Control, IPauseTab
         Fit();
     }
 
-    private (MenuView View, Func<string, Pointed> Rows)? Up
+    private (MenuView View, Func<string, Pointed?> Rows)? Up
     {
         get
         {

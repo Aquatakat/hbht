@@ -53,21 +53,18 @@ public interface IPartyWindow
     /// <summary>C-down let go: the details fade out once they're open.</summary>
     void ReleaseDetails();
 
-    /// <summary>Steps the window's pulses, changes and fades by a tick.</summary>
+    /// <summary>Steps the window's fades by a tick.</summary>
     void Step();
 
     /// <summary>Moves the cursor of the popup that is up, or of the list the window is working in.</summary>
     void MoveCursor(int by);
 
-    /// <summary>The list the window works in, or its popup's while one with a list is up, which the pointer's rows and the wheel mean.</summary>
-    IScrollingList Working { get; }
-
-    /// <summary>Puts the cursor on a row of that list, as hovering does, unless a popup over it takes the presses.</summary>
+    /// <summary>Puts the cursor on a row of the list the window works in, or of its popup's while one with a list is up, as hovering does, unless a popup over it takes the presses.</summary>
     void Point(int row);
 
     /// <summary>
-    /// The pointer on a part of the window (<see cref="Pointed"/>): the question's choice while one is up, a row, or the wheel over the
-    /// list. Whether it was there, or the wheel moved the list.
+    /// The pointer on a part of the window (<see cref="Pointed"/>): the question's choice while one is up, or a row. Whether it was
+    /// there. The wheel over a list is its menu's, which keeps how far it's scrolled, so an older tape's (<see cref="Pointed.Scroll"/>) does nothing.
     /// </summary>
     bool Point(Pointed on, int at)
     {
@@ -79,8 +76,6 @@ public interface IPartyWindow
             case Pointed.Row when Overlay.Choice is null:
                 Point(at);
                 return true;
-            case Pointed.Scroll:
-                return Working.ScrollBy(at);
             default:
                 return false;
         }

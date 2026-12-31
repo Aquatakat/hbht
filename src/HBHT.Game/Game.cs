@@ -148,12 +148,6 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         Views.UiPointer.PointHost = (on, at) => _session is { } session && Pointed(session, on, at);
         Views.UiPointer.AskHost = PointerAsk;
         Views.UiPointer.HostTracks = true;
-        Views.UiPointer.MemberHost = steps =>
-        {
-            _recording?.Event(new TapeEvent(TapeEventKind.ShowMember, Number: steps));
-            if (_session is { } session && session.ShowMember(steps))
-                ShowPressed(session);
-        };
         AddChild(_limiter);
         var hud = new CanvasLayer();
         StyleOverlay();
