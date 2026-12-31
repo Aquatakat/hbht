@@ -393,7 +393,7 @@ public sealed class MenuRun
     }
 
     /// <summary>A colour so many ticks into its pulse: evenly to the pulse's and back.</summary>
-    private static Rgba Pulsed(Rgba from, ColorPulse pulse, int ticks)
+    public static Rgba Pulsed(Rgba from, ColorPulse pulse, int ticks)
     {
         var whole = Math.Max(pulse.Ticks, 1);
         var into = Math.Max(ticks, 0) % whole;

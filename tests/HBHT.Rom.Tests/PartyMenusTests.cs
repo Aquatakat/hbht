@@ -628,6 +628,20 @@ public sealed class PartyMenusTests(Na10Import fixture)
     }
 
     /// <summary>The lists slide 140 in 20 ticks, right for the next one, with the title and both of them cut off at the sides; and the trainer's with the member's.</summary>
+    /// <summary>The cursor's row is the colour that 1.0's pulse has it, a step at a time and two of them a tick.</summary>
+    [Fact]
+    public void TheCursorsRowPulsesAsItDoesIn10()
+    {
+        var look = Set.Get<MenuLookRecord>(RecordId.Named(RecordTypes.MenuLook, "party_row")).Chosen!;
+        var pulse = new MenuPulse();
+        for (var tick = 0; tick < 2 * look.Pulse!.Ticks; tick++)
+        {
+            Assert.Equal(pulse.Now(new Rgba(68, 42, 34, 255), new Rgba(151, 141, 191, 255)), MenuRun.Pulsed(look.Color!.Value, look.Pulse, tick));
+            pulse.Step();
+            pulse.Step();
+        }
+    }
+
     [Fact]
     public void TheListsSlide()
     {

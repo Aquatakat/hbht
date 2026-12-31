@@ -77,29 +77,19 @@ public static class SystemMenus
         new(SlotLit, "Where the next letter of a name goes, at its brightest", Box: new BoxStyle(LightGrey)),
     ];
 
-    /// <summary>One of 1.0's pulses, which goes toward a colour by whole parts of a step, so it turns back a little short of it (<c>WidgetScrollMenu.Step</c>).</summary>
-    /// <param name="steps">How many steps it would take to be there.</param>
-    /// <param name="turn">The step it turns back at.</param>
-    private static ColorPulse Reaching(Rgba from, Rgba to, int steps, int turn)
-    {
-        return new(new Rgba(Part(from.R, to.R), Part(from.G, to.G), Part(from.B, to.B), Part(from.A, to.A)), 2 * turn);
-
-        byte Part(byte a, byte b) => (byte)(a + (b - a) / steps * turn);
-    }
-
     private static IEnumerable<MenuLookRecord> LooksOf(Side side)
     {
         var (on, from, to) = side.IsBoxed ? (" in a box", Grey, White) : ("", new Rgba(68, 42, 34, 255), new Rgba(151, 141, 191, 255));
-        var chosen = new MenuChosen(Pulse: Reaching(side.Ink, side.IsBoxed ? Grey : Brown with { A = 15 }, 20, 20));
+        var chosen = new MenuChosen(Pulse: Menus.Reaching(side.Ink, side.IsBoxed ? Grey : Brown with { A = 15 }, 20, 20));
         var heading = side.IsBoxed ? Dim : new Rgba(90, 55, 45, 255);
         return
         [
-            new(side.Of("system_item"), $"The System tab's list{on}", Color: side.Ink, Chosen: new MenuChosen(from, Reaching(from, to, 20, 19))),
+            new(side.Of("system_item"), $"The System tab's list{on}", Color: side.Ink, Chosen: new MenuChosen(from, Menus.Reaching(from, to, 20, 19))),
             new(side.Of("system_note"), $"What the System tab says besides{on}", Color: side.IsBoxed ? Dim : Brown),
             new(side.Of("options_row"), $"The options{on}", Slim: MenuSlim.TooWide, Color: side.Ink, Chosen: chosen),
             new(side.Of("options_heading"), $"The options' headings{on}, and a control that waits for a button", Slim: MenuSlim.TooWide, Color: heading),
             new(side.Of("saves_text"), $"What the save and load screens say of a game{on}", Slim: MenuSlim.TooWide, Color: side.Ink),
-            new(side.Of("saves_action"), $"What can be done with a saved game{on}", Color: side.Ink, Chosen: new MenuChosen(from, Reaching(from, to, 15, 14))),
+            new(side.Of("saves_action"), $"What can be done with a saved game{on}", Color: side.Ink, Chosen: new MenuChosen(from, Menus.Reaching(from, to, 15, 14))),
             new(side.Of("naming_letter"), $"A name's letters{on} as it's entered", Color: side.Ink, Chosen: new MenuChosen(DarkGrey, new ColorPulse(LightGrey, 54))),
             new(side.Of("naming_key"), $"The keys{on} that a name is entered with", Color: side.Ink, Chosen: new MenuChosen(new Rgba(0, 0, 0, 255))),
         ];

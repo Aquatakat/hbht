@@ -103,6 +103,17 @@ public static class Menus
         new(Minimap, "The minimap's box and its dark edges", Picture: new PictureStyle(Tint: new Rgba(0, 0, 0, 255))),
     ];
 
+    /// <summary>One of 1.0's pulses, which goes toward a colour by whole parts of a step, so it turns back a little short of it (<c>WidgetScrollMenu.Step</c>).</summary>
+    /// <param name="steps">How many steps it would take to be there.</param>
+    /// <param name="turn">The step it turns back at.</param>
+    /// <param name="stepsATick">How many it goes in one of its frames, which the port has a tick for.</param>
+    internal static ColorPulse Reaching(Rgba from, Rgba to, int steps, int turn, int stepsATick = 1)
+    {
+        return new(new Rgba(Part(from.R, to.R), Part(from.G, to.G), Part(from.B, to.B), Part(from.A, to.A)), 2 * turn / stepsATick);
+
+        byte Part(byte a, byte b) => (byte)(a + (b - a) / steps * turn);
+    }
+
     private static MenuChosen InMenus => new(new Rgba(100, 100, 100, 100), new ColorPulse(White, 38));
 
     private static Rgba White => new(255, 255, 255, 255);
