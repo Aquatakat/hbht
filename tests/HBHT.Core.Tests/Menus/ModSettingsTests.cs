@@ -1,3 +1,4 @@
+using HBHT.Core.Combat;
 using HBHT.Core.Controls;
 using HBHT.Core.Lua;
 using HBHT.Core.Menus;
@@ -185,6 +186,29 @@ public sealed class ModSettingsTests(MenuWorld world) : IClassFixture<MenuWorld>
             Assert.Equal(binding, Binding.Of(Binding.ButtonOf(binding)));
         Assert.All(new[] { "key.wasd", "pad.dpad", "mouse.move", "pad.nope", "" }, b => Assert.Null(Binding.Of(b)));
         Assert.Equal(Binding.Reserved.Order(), SettingRules.Kept.Select(k => Binding.Of(k)!).Order());
+    }
+
+    /// <summary>A battle's screen can have menus with it as trek's HUD can, in their order, and they know the game's flags.</summary>
+    [Fact]
+    public void ABattlesScreenHasOthersAlongsideToo()
+    {
+        const string Styles = "\"resolution\": \"Lines\", \"styles\": { \"aidyn:menustyle/original\": { \"height\": 240, \"root\": \"a\" } }";
+        var set = With($$"""
+            { "id": "m:flag/met", "label": "Met" },
+            { "id": "m:menu/one", "kind": "Battle", {{Styles}}, "elements": { "a": { "visible": { "bind": "flag.m:met" }, "text": "a", "look": "aidyn:menulook/slow" } } },
+            { "id": "m:menu/two", "kind": "Battle", {{Styles}}, "elements": { "a": { } } }, { "id": "m:menu/three", "kind": "TrekHud", {{Styles}}, "elements": { "a": { } } },
+            { "patch": "aidyn:game/0", "alongside": { "m:menu/one": { "order": 2 }, "m:menu/two": { "order": 1 }, "m:menu/three": { } } }
+            """);
+        Assert.True(set.Validate().IsClean, set.Validate().Describe());
+        Assert.Equal(["two", "one"], HudsAlongside.Of(set, MenuKind.Battle).Select(m => m.Id.Key));
+        Assert.Equal(["three"], HudsAlongside.Of(set, MenuKind.TrekHud).Select(m => m.Id.Key));
+        var met = false;
+        var run = new MenuRun(set, new BattleModel(set, () => new(new CombatGuiFrame(0, "", null, new(0, 0, 0), [], null), CombatState.Turn, null), () => 0, _ => met), set.Get<MenuRecord>(RecordId.Parse("m:menu/one")));
+        run.Update();
+        Assert.Empty(run.Pieces);
+        met = true;
+        run.Update();
+        Assert.Single(run.Pieces);
     }
 
     [Fact]

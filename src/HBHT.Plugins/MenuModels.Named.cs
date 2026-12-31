@@ -30,11 +30,11 @@ public static partial class MenuModels
     /// <summary>What a menu calls a setting or a flag.</summary>
     public static string NameOf(RecordId id) => $"{(id.Type == RecordTypes.Setting ? SettingPrefix : FlagPrefix)}{id.Namespace}:{id.Key}";
 
-    /// <summary>Whether a kind of menu knows the game's flags: those over trek, which are the ones that mods add to.</summary>
-    public static bool KnowsFlags(MenuKind kind) => kind is MenuKind.TrekHud or MenuKind.Custom;
+    /// <summary>Whether a kind of menu knows the game's flags: those that are there while it's played, which are the ones that mods add to, and mods' own.</summary>
+    public static bool KnowsFlags(MenuKind kind) => kind == MenuKind.Custom || Huds.Contains(kind);
 
     /// <summary>The kinds that are there while the game's played, and that others can be shown alongside (<see cref="GameRecord.Alongside"/>).</summary>
-    public static IReadOnlyList<MenuKind> Huds { get; } = [MenuKind.TrekHud];
+    public static IReadOnlyList<MenuKind> Huds { get; } = [MenuKind.TrekHud, MenuKind.Battle];
 
     /// <summary>A setting or a flag as a value of a menu's, or null where there isn't one, or the kind of menu doesn't know it.</summary>
     public static MenuValueInfo? NamedValue(PluginSet set, MenuKind kind, string name)

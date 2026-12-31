@@ -71,7 +71,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     private PopupMenus? _popups;
 
     /// <summary>The HUDs that mods have alongside the game's, over it in order.</summary>
-    private MenuView[] _huds = [];
+    private MenuView[] _huds = [], _battleHuds = [];
 
     /// <summary>The menus of mods' own, under those.</summary>
     private CustomMenuViews? _modMenus;
@@ -444,14 +444,17 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _hud = new MenuView(plugins, TrekHudModel.For(trek), prompts: _prompts);
         // As it is before trek's first tick, which its portraits come up from.
         _hud.Menu.Update();
-        _huds = [.. Core.Menus.HudsAlongside.Of(plugins, MenuKind.TrekHud).Select(m => new MenuView(plugins, _hud.Model, m, prompts: _prompts) { Name = $"{m.Id.Key} HUD" })];
+        _huds = Alongside(MenuKind.TrekHud, _hud.Model);
         _battleView = new MenuView(plugins, BattleModel.None, prompts: _prompts) { Visible = false };
+        _battleHuds = Alongside(MenuKind.Battle, BattleModel.None);
+        foreach (var view in _battleHuds)
+            view.Visible = false;
         _heldView = new MenuView(plugins, BattleMenuModel.None, prompts: _prompts) { Visible = false };
         _battlePopups = new PopupMenus(plugins, _prompts) { Visible = false };
         _popups = new PopupMenus(plugins, _prompts);
         _box = new MenuView(plugins, ConversationModel.For(trek.Box, trek.Game), prompts: _prompts) { Visible = false };
         _trekLayers = new UiLayers(_trekScreen);
-        foreach (var view in (Control[])[_hud, .. _huds, _battleView, _heldView, _battlePopups.Leaving, _battlePopups.Up, _popups.Leaving, _popups.Up, _box])
+        foreach (var view in (Control[])[_hud, .. _huds, _battleView, .. _battleHuds, _heldView, _battlePopups.Leaving, _battlePopups.Up, _popups.Leaving, _popups.Up, _box])
             _trekLayers.Add(view);
         _modMenus = new CustomMenuViews(plugins, _trekLayers, _popups.Leaving, _hud.Model, _prompts);
         trekUi.AddChild(_trekLayers);
@@ -459,6 +462,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _fade.Visible = false;
         trekUi.AddChild(_fade);
         AddChild(trekUi);
+
+        MenuView[] Alongside(MenuKind kind, IMenuModel model) =>
+            [.. Core.Menus.HudsAlongside.Of(plugins, kind).Select(m => new MenuView(plugins, model, m, prompts: _prompts) { Name = $"{m.Id.Key} HUD" })];
     }
 
     /// <summary>The pause menu's view on the session's menu, the backdrop's page, the cinematic and the credits layers.</summary>

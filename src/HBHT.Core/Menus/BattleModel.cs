@@ -19,17 +19,19 @@ public sealed class BattleModel : IMenuModel
     private readonly PluginSet? _plugins;
     private readonly Func<Seen>? _look;
     private readonly Func<int> _drawn;
+    private readonly Func<RecordId, bool>? _isSet;
 
     /// <param name="drawing">What draws the battle.</param>
-    public BattleModel(PluginSet plugins, BattleDrawing drawing) : this(plugins, () => new(drawing.Frame.Gui, drawing.Frame.State, drawing.Frame.Current?.Slot), () => drawing.Drawn)
+    public BattleModel(PluginSet plugins, BattleDrawing drawing) : this(plugins, () => new(drawing.Frame.Gui, drawing.Frame.State, drawing.Frame.Current?.Slot), () => drawing.Drawn, drawing.Battle.Game is { } game ? game.Flags.IsSet : null)
     {
     }
 
     /// <param name="look">What the frame drawn now says, or null for no battle, which shows nothing.</param>
     /// <param name="drawn">How many ticks have been drawn.</param>
-    internal BattleModel(PluginSet? plugins, Func<Seen>? look, Func<int> drawn)
+    /// <param name="isSet">Whether a flag of the game's is set, or null for a battle in no game.</param>
+    internal BattleModel(PluginSet? plugins, Func<Seen>? look, Func<int> drawn, Func<RecordId, bool>? isSet = null)
     {
-        (_plugins, _look, _drawn) = (plugins, look, drawn);
+        (_plugins, _look, _drawn, _isSet) = (plugins, look, drawn, isSet);
         // The first frame drawn may be some ticks into the battle's.
         ShownFrom = look is null ? 0 : drawn() - look().Gui.Ticks;
     }
@@ -63,6 +65,9 @@ public sealed class BattleModel : IMenuModel
     public int ShownFrom { get; }
 
     public int StartedFrom => ShownFrom;
+
+    /// <summary>As the game has it now, which under Start Early may be a little ahead of what's drawn.</summary>
+    public bool? Flag(RecordId flag) => _isSet?.Invoke(flag) ?? false;
 
     public int Version
     {

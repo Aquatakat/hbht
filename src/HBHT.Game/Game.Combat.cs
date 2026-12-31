@@ -76,6 +76,8 @@ public partial class Game
         _battleScreen = new BattleScreen(_plugins!, Drawing!);
         (_battleView!.Model, _heldView!.Model) = (_battleScreen.Screen, _battleScreen.Held);
         _battleView.Visible = _heldView.Visible = _battlePopups!.Visible = true;
+        foreach (var view in _battleHuds)
+            (view.Model, view.Visible) = (_battleScreen.Screen, true);
         SyncBattle();
         _camera.ResetPhysicsInterpolation();
     }
@@ -278,6 +280,8 @@ public partial class Game
         _arenaView = null;
         _battleView!.Visible = _heldView!.Visible = _battlePopups!.Visible = false;
         (_battleView.Model, _heldView.Model, _battleScreen) = (BattleModel.None, BattleMenuModel.None, null);
+        foreach (var view in _battleHuds)
+            (view.Model, view.Visible) = (BattleModel.None, false);
         _battlePopups.Show(null);
         _joined.Clear();
     }

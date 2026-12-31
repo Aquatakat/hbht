@@ -1268,7 +1268,7 @@ return board
 
 ### Something of yours alongside the HUD
 
-A mod that puts its own HUD in the game's place takes the place from every other mod's. One that only adds something needn't. **`alongside`** in the game record has a HUD of yours shown with the game's, whichever that is, and with other mods' too. This one says what jobs have been taken from the board above. `records/tracker.json`:
+A mod that puts its own HUD in the game's place takes the place from every other mod's. One that only adds something needn't. **`alongside`** in the game record has a HUD of yours shown with the game's, whichever that is, and with other mods' too. It's of the kind `TrekHud` or, for a battle, `Battle`. This one says what jobs have been taken from the board above. `records/tracker.json`:
 
 ```jsonc
 [

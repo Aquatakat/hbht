@@ -1062,9 +1062,9 @@ Any menu that's no part can have Lua of its own, the game's kinds among them: fo
 
 ## More than one HUD
 
-The game record's `menus` names the HUD, and `alongside` names others to show with it, by their ID, each with an `order`: `"alongside": { "mymod:menu/tracker": { "order": 1 } }`. Several mods can each add one, as fields of a record merge. Each is a menu of a HUD's kind (`MenuModels.Huds`), which is `TrekHud` so far, over the same model, and is drawn over the game's own and under popups, the lowest `order` first and then by ID (`HudsAlongside`). They come and go with the game's own.
+The game record's `menus` names the HUD, and `alongside` names others to show with it, by their ID, each with an `order`: `"alongside": { "mymod:menu/tracker": { "order": 1 } }`. Several mods can each add one, as fields of a record merge. Each is a menu of a HUD's kind (`MenuModels.Huds`), `TrekHud` or `Battle`, over the same model as the game's own of that kind. It's drawn over that and under popups, and a battle's under a held menu, the lowest `order` first and then by ID (`HudsAlongside`). They come and go with the game's own, and one alongside a battle goes by the frame that's drawn as that does.
 
-**A HUD knows the game's flags**, so that a tracker needs nothing else: `flag.mymod:took_job` is the flag `mymod:flag/took_job`, set or not. A `Custom` menu knows them too, and no other kind does. A part is told what it needs.
+**A HUD knows the game's flags**, so that a tracker needs nothing else: `flag.mymod:took_job` is the flag `mymod:flag/took_job`, set or not. The battle's are as the game has them now, which under Start Early may be a little ahead of what's drawn. A `Custom` menu knows them too, and no other kind does. A part is told what it needs.
 
 ## A player's switches
 
