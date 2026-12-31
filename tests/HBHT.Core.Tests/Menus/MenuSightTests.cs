@@ -457,6 +457,23 @@ public sealed class MenuSightTests : IClassFixture<MenuWorld>, IDisposable
         Assert.Equal([4f, 14f], sight.Size("more", -1, MenuSide.Right, 5, 0).Elements["more"].Width!.Value.Stops!.Select(s => s.Value.Value));
     }
 
+    [Fact]
+    public void WhatItSaysOfAnElementReadsPlainly()
+    {
+        var sight = Sight(Menu(("s", Block(320, 240)), ("list", new("s", X: 10, Width: Px(100), MaxHeight: 50, Stack: MenuStack.Column, Rows: new MenuRows("choices", "c"), Scroll: new MenuScroll())),
+            ("row", new("list", Y: new MenuValue<int>("c.number", null), Text: "{c.text}", Look: Look)), ("ring", Block(9, 9, "s", 1) with { Orbit = new(30f, 12f) })), new TestModel { Choices = ["a", "b"] });
+        Assert.Equal("list is as tall as its rows, and 50 at the most.", sight.HoldOf("list").Tall);
+        Assert.Equal("row's y is {c.number}, a number of the game's, so it can't be moved up or down.", sight.HoldOf("row").Down);
+        var offer = sight.HoldOf("row").Offers[0];
+        Assert.Equal(("Give it a y of its own", "Give row a y"), (offer.Label, offer.Touch.What));
+        Assert.Equal("Its orbit has it drawn away from its place. Dragging it moves that place, and it goes as far from there.", sight.HoldOf("ring").Says);
+        var part = Menu(("box", Block(10, 10) with { X = new MenuValue<int>("wide", null) })) with { Kind = MenuKind.Part, Parameters = new Dictionary<string, MenuParameter> { ["wide"] = new(MenuValueKind.Number, Otherwise: 40f) } };
+        Assert.Equal("box's x is {wide}, which the menu that holds this part tells it, so it can't be moved sideways.",
+            Sight(part, new MenuSample(MenuKind.Part, new Dictionary<string, object?>(), new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>())).HoldOf("box").Across);
+        Assert.Equal("the game's party screen · cuts off what's in it · fades as one", MenuOutline.WordsOf(new(Screen: new("party"), Clip: new(), Group: true), _set));
+        Assert.Equal("the part A stack", MenuOutline.WordsOf(new(Menu: Stacked), _set));
+    }
+
     // ---- Over random menus -----------------------------------------------------------------------------------------------------
 
     /// <summary>

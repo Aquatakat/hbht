@@ -79,11 +79,17 @@ public static class MenuOutline
         if (element.Image is not null)
             words.Add("a picture");
         if (element.Menu is { } part)
-            words.Add($"the part {part}");
+            words.Add($"the part {(part.Type == RecordTypes.Menu && plugins.TryGet<MenuRecord>(part) is { Label: { Length: > 0 } label } ? label : part)}");
         if (element.Scene is { } scene)
             words.Add($"the scene {scene.Of}");
+        if (element.Screen is { } screen)
+            words.Add($"the game's {screen.Show} screen");
         if (element.Slot)
             words.Add("the slot");
+        if (element.Clip is not null)
+            words.Add("cuts off what's in it");
+        if (element.Group)
+            words.Add("fades as one");
         if (element.Map is not null)
             words.Add("the minimap");
         if (element.Text is { } text)

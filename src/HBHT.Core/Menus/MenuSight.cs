@@ -156,13 +156,15 @@ public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRe
                 return null;
             }
             var now = Whole(e, its, row);
-            offers.Add(new($"Give it an {field} of its own", $"Its {field} is {now} from now on, whatever {{{bind}}} is.", One($"Give {name} an {field}", name, across ? e with { X = now } : e with { Y = now })));
-            return $"{name}'s {field} is {{{bind}}}, a number of the game's, so it can't be moved {(across ? "sideways" : "up or down")}.";
+            offers.Add(new($"Give it {(across ? "an x" : "a y")} of its own", $"Its {field} is {now} from now on, whatever {{{bind}}} is.", One($"Give {name} {(across ? "an x" : "a y")}", name, across ? e with { X = now } : e with { Y = now })));
+            return $"{name}'s {field} is {{{bind}}}, {Whose(bind)}, so it can't be moved {(across ? "sideways" : "up or down")}.";
         }
         var (x, y) = (Move(e.X, "x", true), Move(e.Y, "y", false));
         var (wide, tall) = (Size(true), Size(false));
         if (place is not null && (wide is not null || tall is not null))
             says.Clear();
+        if ((e.Shift, e.Orbit) is not (null, null))
+            says.Add($"Its {(e.Shift is null ? "orbit" : e.Orbit is null ? "shift" : "shift and its orbit")} {(e.Shift is null || e.Orbit is null ? "has" : "have")} it drawn away from its place. Dragging it moves that place, and it goes as far from there.");
         var sides = stack is null ? Everywhere : SidesIn(Around(e)!.Align ?? default);
         if (stack is not null && OutOf(name, row) is { } outside)
             offers.Add(new($"Take it out of {e.Parent}", outside.Says, outside));
@@ -178,10 +180,10 @@ public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRe
             {
                 { Bind: { } bind, Stops: { Count: > 0 } } its => StopAt(e, its, row) is not null ? null
                     : $"{name}'s {field} goes by {{{bind}}}, and is between two of its stops here. Show it with that at one of them to drag that one.",
-                { Bind: { } bind } => $"{name}'s {field} is {{{bind}}}, a number of the game's.",
+                { Bind: { } bind } => $"{name}'s {field} is {{{bind}}}, {Whose(bind)}.",
                 { Given: { Kind: MenuSizeKind.Pixels or MenuSizeKind.Share } } => null,
                 { Given: { Kind: MenuSizeKind.Fill } } => $"{name} fills all the room there is {(across ? "across" : "down")}, so it's as {large} as that. Its margins would hold it in.",
-                _ => $"{name} is as {large} as what's in it.",
+                _ => $"{name} is as {large} as {(e.Rows is null ? "what's in it" : "its rows")}{((across ? e.MaxWidth : e.MaxHeight) is { Given: { } most } ? $", and {most} at the most" : "")}.",
             };
             if (why is null || place is null)
                 return why;
@@ -196,6 +198,9 @@ public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRe
             return why;
         }
     }
+
+    /// <summary>Who says what a value is: the game, or for a part, the menu that holds it.</summary>
+    private string Whose(string bind) => menu.Kind == MenuKind.Part && menu.Parameters?.ContainsKey(bind) == true ? "which the menu that holds this part tells it" : "a number of the game's";
 
     // What's lined up at the far side grows from the near one.
     private static MenuSide SidesIn(Vector2 align) => (align.X >= 1 ? MenuSide.Left : MenuSide.Right) | (align.Y >= 1 ? MenuSide.Top : MenuSide.Bottom);
