@@ -445,8 +445,12 @@ public sealed class MenuRun
     public bool Turn(float x, float y, int notches, out MenuCarried? carried)
     {
         carried = null;
-        if (WindowAt(x, y) is not (var scroller, var mover) || !Turn(scroller, notches, isPointedAt: true, out _))
+        if (WindowAt(x, y)?.Scroller is not { } turned || !Turn(turned, notches, isPointedAt: true, out _))
             return false;
+        // Its rows may be others once there's more above it, as where one has something under it only while it's the first.
+        Update();
+        if (WindowAt(x, y) is not (var scroller, var mover))
+            return true;
         // Where the list's rows are laid out from, as it's drawn, and so which of them it'll be once the view is there.
         foreach (var row in _laid.Rows)
         {

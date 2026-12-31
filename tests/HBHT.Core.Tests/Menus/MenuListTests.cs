@@ -386,6 +386,21 @@ public sealed class MenuListTests(MenuWorld world) : IClassFixture<MenuWorld>
         List<int> Has() => [.. Enumerable.Range(0, 300).Where(i => pictures.Has(ListModel.FaceOf($"{i}")))];
     }
 
+    /// <summary>Where the rows are otherwise once the first is out of sight, as the game's Enhancements page has a gap under it only while it's there, it's the row that's there then.</summary>
+    [Fact]
+    public void TheWheelSaysWhichRowItIsWhereTheRowsChangeAsItTurns()
+    {
+        var model = new ListModel().With(Many(20));
+        var run = world.Run(model, Listed(66, new MenuScroll(), new MenuElement(Width: MenuSize.Fill, Height: Px(11)), more: ("gap", new MenuElement("list", 1, Height: Px(10), Margin: new MenuSides(Top: 11), Visible: new MenuGate(ListModel.List + ".above", Inverted: true)))));
+        for (var y = 25; y < 80; y += 5)
+        {
+            run = world.Run(model, run.Menu!);
+            Assert.True(run.Turn(15, y, 1, out var carried));
+            Tick(run, model);
+            Assert.Equal(run.RowAt(15, y)?.Row, carried?.Row);
+        }
+    }
+
     /// <summary>With the pointer on no list, the wheel turns the one that the cursor is in and leaves the cursor alone.</summary>
     [Fact]
     public void TheWheelBesideAListTurnsTheOneThatsUsedAndLeavesTheCursor()

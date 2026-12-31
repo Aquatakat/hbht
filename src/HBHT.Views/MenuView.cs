@@ -180,7 +180,12 @@ public partial class MenuView : Control
     {
         CatchUp();
         isList = Menu.ScrollsAt(at.X, at.Y);
-        return Menu.Turn(at.X, at.Y, notches, out carried);
+        if (!Menu.Turn(at.X, at.Y, notches, out carried))
+            return false;
+        // It has been laid out again for that.
+        _scenes.LetGo(Menu.Pieces);
+        QueueRedraw();
+        return true;
     }
 
     /// <summary>Turns the list that the cursor moves in, with no pointer on it (<see cref="MenuRun.TurnUsed"/>).</summary>
