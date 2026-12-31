@@ -112,6 +112,38 @@ public sealed class MenuSampleTests(MenuWorld world) : IClassFixture<MenuWorld>
         }
     }
 
+    /// <summary>The HUD's hour and heading go by themselves until they're held, and it goes from one situation to another by what its menu glides.</summary>
+    [Fact]
+    public void WhatMovesByItselfCanBeHeldAndAnotherSituationIsComeTo()
+    {
+        MenuSample Hud(string situation) => MenuSituations.Find(MenuKind.TrekHud, situation)!.Make(world.Set);
+        var sample = Hud("day");
+        var run = world.Run(sample, Menu(("a", new(Y: new MenuValue<int>(MenuModels.Raised, null, [new(0, 100), new(1, 0)]), Glide: 10, Image: new MenuValue<RecordId>(null, Small),
+            Turn: new MenuValue<float>(MenuModels.Heading, null)))) with { Kind = MenuKind.TrekHud });
+        var from = sample.Moving(MenuModels.Heading);
+        Step(10);
+        Assert.True(sample.Moves && sample.Moving(MenuModels.Heading) > from && sample.Moving(MenuModels.Hour) > 10);
+        sample.IsHeld = true;
+        var held = sample.Moving(MenuModels.Heading);
+        Step(10);
+        Assert.Equal((held, held), (sample.Moving(MenuModels.Heading), run.DrawnOf(0).Turn));
+        sample.HoldAtStart();
+        Assert.Equal(from, sample.Moving(MenuModels.Heading));
+
+        sample.Become(Hud("portraits-down"));
+        Step(5);
+        Assert.Equal(50, run.DrawnOf(0).Image.Top);
+
+        void Step(int ticks)
+        {
+            for (; ticks > 0; ticks--)
+            {
+                sample.Step(run.IsFading);
+                run.Update();
+            }
+        }
+    }
+
     // ---- The elements ----------------------------------------------------------------------------------------------------
 
     private static MenuRecord Nested => Menu(

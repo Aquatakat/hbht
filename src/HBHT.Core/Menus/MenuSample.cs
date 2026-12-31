@@ -19,6 +19,9 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
     public const int Rest = 20;
 
     private readonly Dictionary<string, int> _cursors = [];
+    private IReadOnlyDictionary<string, object?> _values = values;
+    private IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> _lists = lists;
+    private Func<string, int, float>? _moves = moves;
     // The tick it had wholly faded out at, as it's replayed.
     private int? _goneAt;
     private bool _comesBack;
@@ -28,7 +31,7 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
     public MenuKind Kind => kind;
 
     /// <summary>Whether what moves by itself does.</summary>
-    public bool Moves => moves is not null;
+    public bool Moves => _moves is not null;
 
     /// <summary>Whether that's held where it is.</summary>
     public bool IsHeld { get; set; }
@@ -36,9 +39,9 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
     /// <summary>Holds what moves by itself as it was to begin with, for a picture that's the same each time.</summary>
     public void HoldAtStart() => (IsHeld, _moved) = (true, 0);
 
-    public IMinimap? Map => map;
+    public IMinimap? Map { get; private set; } = map;
 
-    public float Moving(string name) => moves?.Invoke(name, _moved) ?? throw new ArgumentException($"Nothing called {name} moves.", nameof(name));
+    public float Moving(string name) => _moves?.Invoke(name, _moved) ?? throw new ArgumentException($"Nothing called {name} moves.", nameof(name));
 
     public int Ticks { get; private set; }
 
@@ -50,13 +53,13 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
 
     public int Version { get; private set; } = 1;
 
-    public object? Value(string name) => MenuModels.Of(kind).Value(name) is { IsMoving: true } ? Moving(name) : values[name];
+    public object? Value(string name) => MenuModels.Of(kind).Value(name) is { IsMoving: true } ? Moving(name) : _values[name];
 
-    public int Rows(string list) => lists[list].Count;
+    public int Rows(string list) => _lists[list].Count;
 
     public int Cursor(string list) => _cursors.GetValueOrDefault(list);
 
-    public object? Value(string list, int row, string name) => lists[list][row][name];
+    public object? Value(string list, int row, string name) => _lists[list][row][name];
 
     /// <summary>Puts a list's cursor on a row, as pointing at it does in the game, where it has one.</summary>
     public void PointAt(string list, int row)
@@ -70,14 +73,10 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
     /// <summary>Has it be another of its kind from now on, so that what its menu glides does.</summary>
     public void Become(MenuSample other)
     {
-        (values, lists, moves, map, _moved) = (other._values, other._lists, other._moves, other.Map, 0);
+        (_values, _lists, _moves, Map, _moved) = (other._values, other._lists, other._moves, other.Map, 0);
         _cursors.Clear();
         Version++;
     }
-
-    private IReadOnlyDictionary<string, object?> _values => values;
-    private IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> _lists => lists;
-    private Func<string, int, float>? _moves => moves;
 
     /// <summary>Has it go, and come back once it's gone.</summary>
     public void Replay()
