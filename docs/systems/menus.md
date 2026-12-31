@@ -338,7 +338,7 @@ Five menus, `aidyn:menu/system`, `options`, `saves`, `naming` and [the Theatre](
 
 - **Each is there twice, by `where` it's up:** elements that begin `paper_` are on the pause menu's paper, in the original's 320 × 240 frame, and those that begin `boxed_` are in a feathered black box, for the title and the short pause. The two have looks of their own (`options_row` and `title_options_row`).
 - **A page comes and goes by two [tracks](#tracks),** `quickly` on the paper and `slowly` in a box, 60 and 20 of 255 a tick, as 1.0 has them. The core counts the same ticks (`SystemMenu.Fading`), and takes presses meanwhile.
-- **Where a page has scrolled to is the menu's,** as with [any list](#a-list-that-scrolls). A tape from before that still has the wheel's scroll of a page on it (`Pointed.View`), which does nothing.
+- **Where a page has scrolled to is the menu's,** as with [any list](#a-list-that-scrolls). An older tape has the wheel's scroll of a page on it (`Pointed.View`), which does nothing.
 - **A save's page slides** by a `change` for `turned`, 30 ticks of 1.0's 60, the user's choice ([the slide](pause-menu.md#saving-and-loading)).
 
 **What a menu shows never changes what's allowed.** Saving where the game can't be saved, loading in a battle and fleeing where that's not to be had are refused by the core, whoever asks.
@@ -382,7 +382,7 @@ Seven kinds, all on one `MenuTab` that `PartyViews` makes, for the pause menu an
 
 **The core keeps which entry the player is at** (`JournalMenu`), by the presses, and when it has gone. The base's list doesn't go by that, as 1.0's shows every entry that a press can bring in, but a mod's can: one that shows an entry at a time has it as `reading.text`.
 
-**It differs from what the port had:** the arrows come in with the book. With nothing new, a list that's up to 15 taller than its room opens at its top rather than its foot, as its last entry is in sight there.
+The arrows come in with the book. With nothing new, a list that's up to 15 taller than its room opens at its top and not its foot, as its last entry is in sight there.
 
 ## Books and help
 

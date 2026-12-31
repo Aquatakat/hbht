@@ -366,22 +366,6 @@ end
 - **To see it with some jobs taken,** *Play* with their flags set, or `hbht-cli mod picture mymod:menu/tracker tracker.png --set flag.mymod:rats=true,flag.mymod:wolves=true`, or tick them under *Values* on its Preview.
 - **`order`** in `alongside`, `{ "order": 1 }`, puts one over another.
 
-### Hints that a key hides
-
-The [HUD of your own](#a-hud-of-your-own) has its hints up for good. With this beside it, in a file whose name comes after, the player can be rid of them:
-
-```jsonc
-[
-  { "id": "mymod:setting/hints", "name": "Button Hints", "control": { "key": "key.h", "button": "pad.rs" } },
-  { "patch": "mymod:menu/hud", "elements": {
-    "hints": { "visible": { "bind": "setting.mymod:hints" },
-      "text": "{button.move} Walk\n{button.camera} Camera\n{button.use} Talk, open, search\n{button.portraits} Party\n{button.sneak} + {button.move} Sneak\n{button.pause} Pause menu\n{button.setting.mymod:hints} Hide these" }
-  } }
-]
-```
-
-- **`{button.setting.mymod:hints}`** is the button for it, as `{button.use}` is for the game's. It's whatever the player has made it.
-
 ## What any menu can have
 
 ### Things that go by a number
@@ -610,6 +594,22 @@ This is a whole HUD in one file, `records/hud.json`, with none of your own art i
 - The last record has the game use it.
 
 To see it: `hbht-cli mod picture mymod:menu/hud hud.png --situation night --pad`.
+
+### Hints that a key hides
+
+The HUD above has its hints up for good. With this beside it, in a file whose name comes after, the player can be rid of them:
+
+```jsonc
+[
+  { "id": "mymod:setting/hints", "name": "Button Hints", "control": { "key": "key.h", "button": "pad.rs" } },
+  { "patch": "mymod:menu/hud", "elements": {
+    "hints": { "visible": { "bind": "setting.mymod:hints" },
+      "text": "{button.move} Walk\n{button.camera} Camera\n{button.use} Talk, open, search\n{button.portraits} Party\n{button.sneak} + {button.move} Sneak\n{button.pause} Pause menu\n{button.setting.mymod:hints} Hide these" }
+  } }
+]
+```
+
+- **`{button.setting.mymod:hints}`** is the button for it, as `{button.use}` is for the game's. It's whatever the player has made it.
 
 ### Popups
 
