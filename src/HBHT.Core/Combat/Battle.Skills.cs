@@ -450,7 +450,10 @@ public sealed partial class Battle
         if (level >= shows.Rank)
             lines.Add(target.Slot == LeaderSlot && !LeaderGone ? text.Leader : text.Follower);
         if (level >= shows.HitPoints)
+        {
+            Gui.Reveal(target.Slot);
             lines.Add(Fill(text.HitPoints, SenseAuraText.HitPointsName, target.Sheet.MaxHp));
+        }
         if (level >= shows.Level)
             lines.Add(Fill(text.Level, SenseAuraText.LevelName, target.Sheet.Stats.Base(Stat.Level)));
         if (level >= shows.Resistances)

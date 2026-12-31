@@ -65,7 +65,7 @@ public sealed class MenuSightTests(Na10Import fixture)
         Assert.Empty(session.Mod!.FilesOf(session.Plugins.TrySingleton<GameRecord>()!.Menus![MenuKind.Conversation]));
     }
 
-    private static bool IsAll(MenuValue<MenuSize>? size) => size?.Given is { Kind: MenuSizeKind.Share, Value: 100 };
+    private static bool IsAll(MenuValue<MenuSize>? size) => (size?.Given ?? size?.Stops?[^1].Value) is { Kind: MenuSizeKind.Share, Value: 100 };
 
     [Fact]
     public void WhatANewMenuBeginsWithIsSoundAndShowsAllThereIsToShow()

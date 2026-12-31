@@ -18,6 +18,17 @@ public sealed class TurnOrder
     /// <summary>The turn now (<c>+0x31</c>).</summary>
     public int Now { get; internal set; }
 
+    /// <summary>Whose turn comes after this one in the round, by slot, of those who can take one as things stand. Null for the round's last, as the next one's order isn't drawn yet.</summary>
+    public int? Next(Battle battle)
+    {
+        for (var i = Now + 1; i < _turns.Count; i++)
+        {
+            if (battle.Slots[_turns[i]] is { Active: true, Gone: false, Sheet.IsDead: false })
+                return _turns[i];
+        }
+        return null;
+    }
+
     /// <summary>The alternation toggle (<c>+0x34</c>): a band with an alternate (1.0's 18–24 and 30–34) takes it while it's set.</summary>
     public bool Toggle { get; internal set; }
 

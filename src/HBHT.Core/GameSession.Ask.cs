@@ -22,6 +22,8 @@ public sealed partial class GameSession
             return PressOutcome.Ignored;
         return command switch
         {
+            // Letting go of the button that holds it up is what chooses there.
+            MenuModels.Accept when menu == MenuKind.BattleMenu => Press(Battle!.Menu!.Items ? MenuAction.AppraiseRelease : MenuAction.DetailsRelease),
             MenuModels.Accept => Press(MenuAction.Accept),
             MenuModels.Back => Press(MenuAction.Back),
             _ => PressOutcome.Ignored,
@@ -34,6 +36,7 @@ public sealed partial class GameSession
         MenuKind.Conversation => Mode is GameMode.Conversation or GameMode.CutScene,
         MenuKind.Popup => Mode == GameMode.Popup || (Mode == GameMode.Menu ? Menu.Popup : SystemUp?.Popup) is not null,
         MenuKind.Theatre => Mode == GameMode.Menu && Menu is { Tab: PauseTab.System, System: { Page: SystemPage.Theatre, Popup: null } },
+        MenuKind.BattleMenu => Mode == GameMode.Combat && Battle?.Menu is { Empty: null },
         _ => false,
     };
 }

@@ -1,3 +1,4 @@
+using HBHT.Plugins;
 using HBHT.Core;
 using HBHT.Core.Recording;
 using HBHT.Core.Controls;
@@ -36,7 +37,6 @@ public partial class Game
         Add("toggle_sky_placement", Key.F6);
         Add("cycle_ui_lines", Key.F7);
         Add("quick_save", Key.F8);
-        Add("toggle_radar_anchor", Key.F9);
         Add("battle_rout", Key.F10);
         Add("battle_collapse", Key.F11);
         ApplyControls();
@@ -249,25 +249,24 @@ public partial class Game
         if (session.Mode != GameMode.Combat || Battle is not { } battle || e is not InputEventMouse mouse)
             return false;
         var turn = Views.UiPointer.Wheel(e);
-        if (battle.Menu is { Empty: null } menu && _battleScreen is { } screen)
+        if (battle.Menu is { Empty: null } menu && _heldView is { } held)
         {
-            var list = screen.Held(menu);
-            var frame = _trekScreen.ToCanvas(mouse.Position) - (Vector2)Views.UiScreen.FrameOrigin(_trekScreen.CanvasSize);
-            var row = list.RowAt(frame.X, frame.Y);
-            if (turn != 0)
+            var pointer = new Views.MenuPointer((_, row) => Pointed(session, Core.Ui.Pointed.BattleMenu, row), (command, number) => PointerAsk(MenuKind.BattleMenu, command, number), Choose);
+            if (turn == 0)
+                return pointer.Take(held, mouse) && Handled();
+            // Wherever the pointer is, as the menu is held up in the middle of a fight. The scrolling is the view's, and the game hears only of the row that the cursor is left on.
+            if (held.Turn(MenuModels.HeldRows, turn, out var carried) && carried is var (list, kept))
             {
-                // The scrolling is the view's; the game hears only of the row that the cursor is left on.
-                if (list.ScrollBy(turn) is { } kept)
-                    Pointed(session, Core.Ui.Pointed.BattleMenu, kept);
-                return Handled();
+                held.Menu.Hold(list, kept);
+                Pointed(session, Core.Ui.Pointed.BattleMenu, kept);
             }
-            // A pointer that hasn't moved hovers nothing, so a mouse left lying over a row doesn't take the cursor back from the keys.
-            if (row is not { } at || e is InputEventMouseMotion && Views.UiPointer.Still)
-                return false;
-            Pointed(session, Core.Ui.Pointed.BattleMenu, at);
-            if (Views.UiPointer.Clicked(e) && Pressed(session, menu.Items ? MenuAction.AppraiseRelease : MenuAction.DetailsRelease) != PressOutcome.Ignored)
-                ShowPressed(session);
             return Handled();
+
+            void Choose()
+            {
+                if (Pressed(session, menu.Items ? MenuAction.AppraiseRelease : MenuAction.DetailsRelease) != PressOutcome.Ignored)
+                    ShowPressed(session);
+            }
         }
         if (!InputBindings.MouseLook(_settings.Controls))
             return false;
@@ -299,7 +298,6 @@ public partial class Game
 
         bool Handled()
         {
-            _battleScreen?.QueueRedraw();
             GetViewport().SetInputAsHandled();
             return true;
         }

@@ -267,9 +267,9 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
             Fill = Colour(ref left, MenuChannel.FillRed);
         return isGliding;
 
-        // As near a whole one as a sum of its shares comes is that one.
+        // As near a whole one as what it was worked out from comes is that one.
         static float Down(float at) => MathF.Floor(at + 0.001f);
-        static float Inward(float at) => MathF.Truncate(at + MathF.CopySign(0.001f, at));
+        static float Inward(float at) => MathF.Truncate(at + MathF.CopySign(0.00002f, at));
     }
 
     private Vector4 Colour(ref Channels<float> left, MenuChannel first) => new(Now(ref left, first), Now(ref left, first + 1), Now(ref left, first + 2), Now(ref left, first + 3));

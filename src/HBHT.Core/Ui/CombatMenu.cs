@@ -39,7 +39,7 @@ public sealed record CombatMenuRow(CombatMenuChoice Choice, string Text, RecordI
 /// Combat's held menus (<c>CombatMenu</c>, <c>0x80087C60</c>–<c>0x80089780</c>, states 22 and 23): C-down's spells and skills, C-up's
 /// potions and item spells. They open on the button's press, the stick or the D-pad moves the cursor, wrapping, and letting the
 /// button go chooses the row under it; nothing else does anything while one is open. With nothing to list, a message says so instead.
-/// It has the rows and which the cursor is on; where the rows are, and which are in view, is <see cref="CombatMenuList"/>'s.
+/// It has the rows and which the cursor is on; where the rows are, and which are in view, is its menu's (<see cref="Menus.BattleMenuModel"/>).
 /// </summary>
 /// <param name="items">Whether it's C-up's.</param>
 /// <param name="empty">The message with nothing to list.</param>
@@ -69,19 +69,12 @@ public sealed class CombatMenu(bool items, IReadOnlyList<CombatMenuRow> rows, st
     /// <summary>The ticks it has been open for.</summary>
     public int Ticks { get; private set; }
 
-    /// <summary>
-    /// How many times the stick has moved the cursor, and not the pointer. A list follows a cursor the stick moves, and holds still under
-    /// one the pointer does.
-    /// </summary>
-    public int Moves { get; private set; }
-
     /// <summary>Moves the cursor a row up (−1) or down (+1), round from the end to the start (<c>FUN_80027BE0</c>, <c>FUN_80027C10</c>).</summary>
     public void Move(int by)
     {
         if (Rows.Count == 0 || by == 0)
             return;
         Cursor = (Cursor + Math.Sign(by) + Rows.Count) % Rows.Count;
-        Moves++;
     }
 
     /// <summary>Puts the cursor on a row, as the pointer over it does, or the wheel that has scrolled the one it was on out of view.</summary>

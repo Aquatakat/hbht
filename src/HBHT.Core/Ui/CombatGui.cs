@@ -46,8 +46,8 @@ public readonly record struct CombatHealth(int Now, int Most);
 
 /// <summary>
 /// A portrait's entry (<c>CombatGui.Portraits</c>, 0x18 bytes each): whose it is, which combatant's slot it follows, how that one
-/// stands, and the places it has had since when. Where on the screen that puts it, and how it looks there, are
-/// <see cref="CombatScreenLayout"/>'s.
+/// stands, and the places it has had since when. Where on the screen that puts it, and how it looks there, are the battle's menu's
+/// (<see cref="Menus.BattleModel"/>).
 /// </summary>
 /// <param name="Index">Which of the battle's portraits it is, the same on every tick: what tells a slot's fallen portrait from its present occupant's.</param>
 /// <param name="Entity">Whose portrait it is, or none for a placeholder not used yet (<c>+0x08</c>).</param>
@@ -81,6 +81,12 @@ public readonly record struct CombatPortrait(int Index, RecordId? Entity, bool P
     /// <summary>Its combatant's hit points, or null out of play.</summary>
     public CombatHealth? Health { get; init; }
 
+    /// <summary>The spells and potions working on it while it's in play.</summary>
+    public IReadOnlyList<RecordId> Effects { get; init; } = [];
+
+    /// <summary>Whether Sense Aura has told the player its hit points (<see cref="CombatGui.Reveal"/>).</summary>
+    public bool Known { get; init; }
+
     /// <summary>Whether its combatant is in play (not waiting, fallen, fled or gone), the one portrait of its slot that is.</summary>
     public bool InPlay => State is PortraitState.Party or PortraitState.Enemy;
 
@@ -98,7 +104,7 @@ public readonly record struct CombatPlaces(int Party, int Spares, int Enemies);
 /// What the battle screen says (<c>combatgui.cpp</c>, <c>0x80085A80</c>–<c>0x80087C60</c> in 1.0): whose portrait has which place, how each
 /// one stands, whose line the log box has, and who's on the radar. The battle holds it (<see cref="Battle.Gui"/>), tells it who joins
 /// and leaves and steps it each tick; a battle's recording keeps <see cref="Snapshot"/>. It knows no pixel, colour or ease: what's drawn of
-/// it is <see cref="CombatScreenLayout"/>'s. See docs/systems/ui.md's battle screen.
+/// it is a menu's (<see cref="Menus.BattleModel"/>). See docs/systems/ui.md's battle screen.
 /// </summary>
 /// <remarks>
 /// C-left toggles a flag in the original (<c>CombatGui.Shown</c>, <c>0x800E3140</c>) that nothing reads, so it hides
@@ -229,6 +235,13 @@ public sealed class CombatGui
             _portraits[i] = _portraits[i] with { State = PortraitState.Gone, Fled = true, DownAt = Ticks };
     }
 
+    /// <summary>The player has been told a combatant's hit points, by Sense Aura.</summary>
+    public void Reveal(int slot)
+    {
+        if (Find(p => p.Slot == slot && p.InPlay) is >= 0 and var i)
+            _portraits[i] = _portraits[i] with { Known = true };
+    }
+
     /// <summary>
     /// A tick (<c>CombatGui.Draw</c>, <c>0x80085F64</c>): the first gives the reserves their places in the list's
     /// order; then the log box's portrait follows whose turn it is, and each portrait has what the target sets and the AI say of its
@@ -280,20 +293,21 @@ public sealed class CombatGui
         for (var i = 0; i < _portraits.Length; i++)
         {
             ref var entry = ref _portraits[i];
-            CombatHealth? health = entry is { InPlay: true, Slot: { } slot } && battle.Slots[slot] is { } combatant
-                ? new CombatHealth(combatant.Sheet.Hp, combatant.Sheet.MaxHp) : null;
-            if (entry.Health != health)
-                entry = entry with { Health = health };
+            var combatant = entry is { InPlay: true, Slot: { } slot } ? battle.Slots[slot] : null;
+            CombatHealth? health = combatant is null ? null : new CombatHealth(combatant.Sheet.Hp, combatant.Sheet.MaxHp);
+            var effects = combatant?.Sheet.InForce(entry.Effects) ?? [];
+            if (entry.Health != health || entry.Effects != effects)
+                entry = entry with { Health = health, Effects = effects };
         }
         if (_kept is null || !_portraits.AsSpan().SequenceEqual(_kept))
             _kept = [.. _portraits];
-        return new CombatGuiFrame(Ticks, battle.Lines.Text, LogPortrait, Places, _kept, CombatRadarEntries.Of(battle, Ticks));
+        return new CombatGuiFrame(Ticks, battle.Lines.Text, LogPortrait, Places, _kept, CombatRadarEntries.Of(battle, Ticks)) { Next = battle.Order.Next(battle) };
     }
 }
 
 /// <summary>
 /// What the battle screen says on one tick (<see cref="CombatGui.Snapshot"/>), with nothing of where any of it is drawn: the log's line and
-/// whose portrait is beside it, the places each side has, the portraits, and the radar. <see cref="CombatScreenLayout.Draw"/> draws it.
+/// whose portrait is beside it, the places each side has, the portraits, and the radar. Its menu shows it (<see cref="Menus.BattleModel"/>).
 /// </summary>
 /// <param name="Ticks">The screen's clock on the tick, which the portraits' moments are by.</param>
 /// <param name="Portraits">In the battle's order (<see cref="CombatPortrait.Index"/>).</param>
@@ -306,6 +320,9 @@ public sealed record CombatGuiFrame(
     IReadOnlyList<CombatPortrait> Portraits,
     CombatRadarEntries? Radar)
 {
+    /// <summary>The slot whose turn is next in the round, or null at its end (<see cref="TurnOrder.Next"/>).</summary>
+    public int? Next { get; init; }
+
     /// <summary>The portrait of a slot's combatant in play, or null.</summary>
     public CombatPortrait? InPlay(int slot)
     {

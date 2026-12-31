@@ -27,7 +27,9 @@ public static class Menus
 
     private static readonly RecordId Ring = Look("hud_ring"), Moon = Look("hud_moon"), Sun = Look("hud_sun"), Letter = Look("hud_letter"), Member = Look("hud_portrait"), Minimap = Look("hud_minimap");
 
-    private static readonly RecordId Box = Look("conversation_box"), Line = Look("conversation_line"), Choice = Look("conversation_choice"), Portrait = Look("conversation_portrait");
+    private static readonly RecordId Line = Look("conversation_line"), Choice = Look("conversation_choice");
+
+    internal static readonly RecordId Box = Look("conversation_box"), Portrait = Look("conversation_portrait");
 
     private static readonly RecordId Panel = Look("popup_box"), Message = Look("popup_message"), Damage = Look("popup_damage"), Question = Look("popup_question"), Answer = Look("popup_answer"), Asked = Look("popup_asked"), Option = Look("popup_option"),
         SaveOption = Look("popup_save_option");
@@ -41,6 +43,7 @@ public static class Menus
     public static IReadOnlyDictionary<MenuKind, RecordId> Used { get; } = new Dictionary<MenuKind, RecordId>
     {
         [MenuKind.Conversation] = Conversation, [MenuKind.TrekHud] = TrekHud, [MenuKind.Popup] = Popup, [MenuKind.Theatre] = Theatre, [MenuKind.Pause] = PauseMenus.Pause,
+        [MenuKind.Battle] = BattleMenus.Battle, [MenuKind.BattleMenu] = BattleMenus.Held,
     };
 
     /// <summary>
@@ -68,6 +71,7 @@ public static class Menus
         .. PopupLooks,
         new(Film, "The Theatre's titles", Color: new Rgba(103, 70, 60, 255), Chosen: new MenuChosen(new Rgba(103, 64, 64, 255), new ColorPulse(new Rgba(197, 174, 176, 255), 28))),
         .. PauseMenus.Looks,
+        .. BattleMenus.Looks,
     ];
 
     /// <summary>

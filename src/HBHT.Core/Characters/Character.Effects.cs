@@ -29,6 +29,25 @@ public sealed partial class Character
     /// <summary>The potions working on it, by slot.</summary>
     public IReadOnlyList<ActiveEffect> PotionEffects => [.. PotionEffectSlots.OfType<ActiveEffect>()];
 
+    /// <summary>What's working on it for a while, spells and then potions, by the record each came from: not what it wears.</summary>
+    /// <param name="was">What it was when last asked, which it's again while nothing has changed.</param>
+    public IReadOnlyList<RecordId> InForce(IReadOnlyList<RecordId> was)
+    {
+        var (count, isSame) = (0, true);
+        for (var i = 0; i < SpellEffectSlots.Length + PotionEffectSlots.Length; i++)
+        {
+            if (At(i) is not { Worn: false } its)
+                continue;
+            isSame &= count < was.Count && was[count] == its.Source;
+            count++;
+        }
+        if (isSame && count == was.Count)
+            return was;
+        return [.. Enumerable.Range(0, SpellEffectSlots.Length + PotionEffectSlots.Length).Select(At).Where(e => e is { Worn: false }).Select(e => e!.Source)];
+
+        ActiveEffect? At(int i) => i < SpellEffectSlots.Length ? SpellEffectSlots[i] : PotionEffectSlots[i - SpellEffectSlots.Length];
+    }
+
     /// <summary>
     /// What the potions working on it add to its protection: the Defence potion's and Acid's corrosion, which stay off the sheet's byte
     /// and count only in the total (<c>Combatant.TotalProtection</c>, <c>0x8005F570</c>, which subtracts each kind-3 record's power and

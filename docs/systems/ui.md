@@ -258,14 +258,14 @@ The minimap (`MiniMap`, `minimap.cpp`) is pieces of a drawn plan, one per chunk 
 
 ## The battle screen
 
-What a battle draws over its arena (`combatgui.cpp`, `0x80085A80`–`0x80087C60`, and the radar, `0x8008DD30`–`0x8008E3C0`). `CombatGui` (`HBHT.Core.Ui`) is what it says, which the battle holds (`Battle.Gui`) and steps each tick, and `CombatScreenLayout` is where all of it goes: neither knows the other's part ([below](#what-it-says-and-where-it-goes)). `CombatGuiView` (`HBHT.Game`) draws it on trek's UI screen. Every part is drawn in every state of a battle, the original's in this order (`CombatGui.Draw`, `0x80085F64`; `DrawAll`, `0x800863E4`): the log box, the radar, the frames, the portraits, the HP bars.
+What a battle draws over its arena (`combatgui.cpp`, `0x80085A80`–`0x80087C60`, and the radar, `0x8008DD30`–`0x8008E3C0`). `CombatGui` (`HBHT.Core.Ui`) is what it says, which the battle holds (`Battle.Gui`) and steps each tick, and where all of it goes is a menu's, `aidyn:menu/battle` ([menus](menus.md#the-battle-screen)): neither knows the other's part ([below](#what-it-says-and-where-it-goes)). Every part is drawn in every state of a battle, the original's in this order (`CombatGui.Draw`, `0x80085F64`; `DrawAll`, `0x800863E4`): the log box, the radar, the frames, the portraits, the HP bars.
 
 ### What it says and where it goes
 
 - **`CombatGui` is rules and events alone**: which portrait has which place (`CombatPlace`, a side and a number in it), whose slot it follows, in play, fallen or out, what the target sets and the AI say of it, its hit points, whose line the log box has, and who's on the radar. What began when is a tick of its own clock (`Ticks`): a portrait's `Moves`, each place it took and since when, and `DownAt`. It has no pixel, size, ease or colour.
 - **A battle's recording keeps `CombatGui.Snapshot`** (`CombatGuiFrame`, `BattleFrame.Gui`) each tick, and Start Early composes what it draws from those ([combat](combat.md#overlapping-the-ais-turns)). It's kept in memory for the drawing's sake alone: no file, save or tape has any of it. Snapshots share their portraits while none changes.
-- **`CombatScreenLayout` works out the rest** from one of those and the screen's size: the frames' places, the slides, the skull's fade, the bars, the tints, the radar's dots and pulse, the log box. It has no state, so a tick always draws the same.
-- **The held menus are parted the same way** ([below](#the-held-menus)): `CombatMenu` has the rows and the cursor, and `CombatMenuList` where they are.
+- **The menu has the rest**, over a `BattleModel` of one of those: the frames' places, the slides, the skull's fade, the bars, the tints, the radar's dots and pulse, the log box.
+- **The held menus are parted the same way** ([below](#the-held-menus)): `CombatMenu` has the rows and the cursor, and `aidyn:menu/battle_menu` where they are.
 
 ### The portraits
 
@@ -282,7 +282,7 @@ What a battle draws over its arena (`combatgui.cpp`, `0x80085A80`–`0x80087C60`
 
 ### The log box
 
-A `TextBand` (`CombatGui.LogBoxCreate`, `0x80087A78`), the cinematics' caption box's widget ([cinematics](cinematics.md#the-caption-box)), not the conversation box's, that never drops away. `CombatScreenLayout.LogBox` lays it out.
+A `TextBand` (`CombatGui.LogBoxCreate`, `0x80087A78`), the cinematics' caption box's widget ([cinematics](cinematics.md#the-caption-box)), not the conversation box's, that never drops away.
 
 - **The original's** rectangle is (0, 180) to (246, 240), with no growing: the band from 180 down and the gradient 11 tall above it, both right across the frame; the line in the main font in (225, 225, 225, 200) at (76, 190), wrapping at 241 and cut at 230, which keeps it off the radar; the conversation box's border `0x00DF` at (20, 174) and the current combatant's portrait at (26, 180), level with the band's top. An enemy's turn shows the enemy's portrait. Before the first turn's line it shows only the band.
 - **The port floats it as the conversation box**, the user's choice, so the two read as one panel: laid out in the original's frame at the bottom centre of the UI screen, the band from 16 to 304 and 180 to 228, feathered on every side as the conversation box is (10 above, 12 below, 16 beside), and the border and portrait at (20, 180) and (26, 186), level with the box's top as the conversation box has them, 6 lower than the original's. The line stays at the original's (76, 190), lowered as the box rarely holds more than one.
@@ -301,11 +301,11 @@ A `TextBand` (`CombatGui.LogBoxCreate`, `0x80087A78`), the cinematics' caption b
 
 ### On other screens
 
-The user chose where the screen sits on a screen of another shape (`CombatScreenLayout.Draw`), and it follows the Menu Style setting, as the HUD does:
+The user chose where the screen sits on a screen of another shape, and it follows the Menu Style setting, as the HUD does:
 
 - **The enemies' column** keeps its place from the screen's top left corner, and **the party's** from the top right.
 - **The log box** floats at the bottom centre.
-- **The radar** sits in the screen's bottom right corner, the user's choice, its place in the frame kept from that corner as the compass's is, so on a wide screen it's clear of the log box; or, as the original has it, in the log box at its place in the frame (`RadarAnchor`). On a 4:3 screen the two are the same. F9 swaps them, and `--radar box` starts in the box.
+- **The radar** sits in the screen's bottom right corner, the user's choice, its place in the frame kept from that corner as the compass's is, so on a wide screen it's clear of the log box, where the original has it.
 
 ### In the port
 
@@ -316,17 +316,17 @@ The user chose where the screen sits on a screen of another shape (`CombatScreen
 
 ### The held menus
 
-C-down's spells and skills and C-up's potions and item spells (`CombatMenu`, states 22 and 23), open while their button is held and chosen from as it's let go; [combat](combat-actions.md#spells-potions-and-skills-in-a-turn) has what they list and do. `Ui.CombatMenu` is what the battle holds (`Battle.Menu`): its rows, the cursor's, how long it has been open and how often the stick has moved the cursor. `CombatMenuList` is where its rows are and how far they've scrolled, which the view keeps (`CombatGuiView.Held`) and steps by the menu's ticks, and `CombatGuiView.DrawMenu` draws it over the battle screen at the original frame's centre.
+C-down's spells and skills and C-up's potions and item spells (`CombatMenu`, states 22 and 23), open while their button is held and chosen from as it's let go; [combat](combat-actions.md#spells-potions-and-skills-in-a-turn) has what they list and do. `Ui.CombatMenu` is what the battle holds (`Battle.Menu`): its rows, the cursor's, and how long it has been open. Where its rows are and how far they've scrolled is `aidyn:menu/battle_menu`'s ([menus](menus.md#the-battle-screen)), over a `BattleMenuModel`. The numbers here are 1.0's.
 
 - **The list** is a `ChoicePopup` (`ChoicePopup.CreateList`, `0x80045AF4`, with 120 and 95; 55 without the Expansion Pak, and the port has the Pak's): a `WidgetPulseMenu` 120 wide at x 99, cut to x 99–221 and its top to its bottom, inclusive (`Widget.SetClipRect`, `0x80004C38`). `ChoicePopup.Layout` (`0x80046488`) makes it as tall as its rows up to 95 and puts its top at 120 less half that, so 73 for a full list.
 - **The panel** is the conversation box's feathered black one (`ChoicePopup.CreatePanel`, `0x80045F24`: `0x01C4` drawn black, edges `0x01C0`–`0x01C3`, corners `0x01BC`–`0x01BF`), each piece an inclusive rectangle (`Widget.CreateImageBoxItem`, `0x800B310C`): the centre 100 to 220 across, the list's height down, a pixel right of the list's left edge; the top and bottom edges a pixel taller than their images, the sides a pixel wider and a pixel further out. No title, no padding.
 - **A row** (`CombatMenu.MakeEntry`, `0x80088714`) is its icon at the list's left edge and its text in the main font after it, at the menu's icon width + 5 (10, the lute's, for C-down; 16, the flask's, for C-up, whatever the row's own icon is: so x 114 and 120) and half that width less half the text's 11 down (0 and 3). A row is as tall as its icon or its text, 11 for C-down's and 16 for C-up's, and **3 more under it** (`Widget.SetSpacing`, `0x800B2098`, which both builders call on the list before laying it out; `WidgetPulseMenu.Step`, `0x80027C98`, adds it after every row, the last too), so C-down's rows are 14 apart and C-up's 19. Five of C-up's fill the 95 exactly. A spell with no school (the `vs.` spells) has no icon and its text keeps its place. The icons are drawn as they are; the text is the row's colour: skills blue (0, 128, 225, 225), spells red (225, 80, 80, 225), potions green (0, 200, 0, 225), item spells yellow (200, 200, 0, 225).
 - **The cursor** has no box: its row's colour goes from (100, 100, 100, 100) toward its own and back, 20 ticks each way (`WidgetPulseMenu.Draw`, `0x8002809C`; `Color.Mix`, `0x80027F1C`, truncating each channel), its icon unchanged. It wraps; the stick's or D-pad's up and down move it, and a held stick repeats as the menus' do ([input](#input)).
-- **Scrolling**: the list follows the cursor 10 pixels a tick, until the cursor's row, its gap left out, is inside it. The scroll is the view's alone (`CombatMenuList`), and the battle never asks for it.
+- **Scrolling**: the list follows the cursor 10 pixels a tick, until the cursor's row, its gap left out, is inside it. The scroll is the menu's alone, and the battle never asks for it.
 - **The arrows** `0x38D0` and `0x38CF` (5 × 8, white) are placed as the menu is built, 8 left of the list (x 91), the up arrow its height and 2 above the list's top and the down arrow 2 below its bottom (y 170 for a full list). `ScrollArrows` (`Create` `0x800B1640`, `Step` `0x800B1908`) fades each from 0 as the menu opens, 20 a tick to 255 and back: the up arrow while the first row is above the list's top, the down arrow while the last row's foot is below its bottom, so a list that just fits shows none.
-- **The mouse**, the port's: a held menu lets a captured mouse go (`Game.CaptureMouse`). Hovering a row puts the cursor on it and holds the list where it is, so a row half in view doesn't scroll the next under a still pointer; a click chooses it as letting the button go would. The wheel scrolls the list a row (`CombatMenuList.ScrollBy`), keeping the cursor among the rows in view, since letting the button go chooses it: where that's another row, the view points at it as the pointer does (`Pointed.BattleMenu`), which is all the game and its tape hear. Aiming takes the mouse too ([combat](combat-actions.md#an-attack)).
-- **Nothing to list** shows the Party tab's message instead: "No spells or skills available" or "No potions or item spells available".
-- **Sense Aura's popup** is that message box too, its lines white and centred, as wide as its longest up to seven pixels a character (`CombatGuiView.DrawAura`).
+- **The mouse**, the port's: a held menu lets a captured mouse go (`Game.CaptureMouse`). Hovering a row puts the cursor on it and holds the list where it is, so a row half in view doesn't scroll the next under a still pointer; a click chooses it as letting the button go would. The wheel scrolls the list a row (`MenuRun.Turn`), keeping the cursor among the rows in view, since letting the button go chooses it: where that's another row, the view points at it as the pointer does (`Pointed.BattleMenu`), which is all the game and its tape hear. Aiming takes the mouse too ([combat](combat-actions.md#an-attack)).
+- **Nothing to list** shows a popup instead, as wide as the Party tab's message: "No spells or skills available" or "No potions or item spells available".
+- **Sense Aura's popup** is one too, its lines white and centred, as wide as its longest up to seven pixels a character (`BattleScreen`).
 
 ## A faithful mode, later
 

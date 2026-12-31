@@ -1,3 +1,5 @@
+using HBHT.Views;
+using HBHT.Core.Menus;
 using HBHT.Core.Chunks;
 using HBHT.Core.Combat;
 using HBHT.Core.Ui;
@@ -17,7 +19,9 @@ public partial class Game
 {
     private ChunkStreamerView? _arenaView;
     private CombatRingView? _ringView;
-    private CombatGuiView? _battleScreen;
+    private BattleScreen? _battleScreen;
+    private MenuView? _battleView, _heldView;
+    private PopupMenus? _battlePopups;
     private CombatNumbersView? _numbersView;
     private MissileView? _missileView;
     private AimMarkerView? _aimView;
@@ -69,8 +73,9 @@ public partial class Game
             _spellFxView = new SpellFxView(_plugins!, _models!, _particles, c => _combatantViews.GetValueOrDefault(c));
             AddChild(_spellFxView);
         }
-        _battleScreen!.Drawing = Drawing;
-        _battleScreen.Visible = true;
+        _battleScreen = new BattleScreen(_plugins!, Drawing!);
+        (_battleView!.Model, _heldView!.Model) = (_battleScreen.Screen, _battleScreen.Held);
+        _battleView.Visible = _heldView.Visible = _battlePopups!.Visible = true;
         SyncBattle();
         _camera.ResetPhysicsInterpolation();
     }
@@ -162,6 +167,7 @@ public partial class Game
             _camera.ResetPhysicsInterpolation();
         ShowFade(frame.Fade);
         _battleScreen!.Step();
+        _battlePopups!.Show(_battleScreen.Popup);
 
         static IEnumerable<int> Starts(BattleFrame frame, Combatant c)
         {
@@ -227,8 +233,8 @@ public partial class Game
     }
 
     /// <summary>
-    /// The battle's debug keys: F9 moves the radar between the log box and the screen's bottom right corner, F10 routs the enemies
-    /// and F11 fells the party (<see cref="Battle.Rout"/>, <see cref="Battle.Collapse"/>). Whether the event was one.
+    /// The battle's debug keys: F10 routs the enemies and F11 fells the party (<see cref="Battle.Rout"/>, <see cref="Battle.Collapse"/>).
+    /// Whether the event was one.
     /// </summary>
     private bool CombatDebugKey(InputEvent e)
     {
@@ -245,11 +251,7 @@ public partial class Game
             Battle!.Collapse();
             return true;
         }
-        if (!e.IsActionPressed("toggle_radar_anchor"))
-            return false;
-        _battleScreen!.Radar = _battleScreen.Radar == RadarAnchor.LogBox ? RadarAnchor.Corner : RadarAnchor.LogBox;
-        _battleScreen.QueueRedraw();
-        return true;
+        return false;
     }
 
     /// <summary>
@@ -274,8 +276,9 @@ public partial class Game
         _particles?.Head.Room = default;
         _arenaView?.QueueFree();
         _arenaView = null;
-        _battleScreen!.Visible = false;
-        _battleScreen.Drawing = null;
+        _battleView!.Visible = _heldView!.Visible = _battlePopups!.Visible = false;
+        (_battleView.Model, _heldView.Model, _battleScreen) = (BattleModel.None, BattleMenuModel.None, null);
+        _battlePopups.Show(null);
         _joined.Clear();
     }
 }

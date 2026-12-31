@@ -246,9 +246,6 @@ public sealed class LaunchOptions(Dictionary<string, string> values)
     /// </summary>
     public string? BattlePlan => Text("battle-plan");
 
-    /// <summary>Where the battle screen's radar sits: <c>--radar box</c> for the log box, as the original has it, rather than the screen's corner.</summary>
-    public string? Radar => Text("radar");
-
 
     /// <summary>A cinematic to play, as <c>n[,shot[,time[,hold]]]</c>.</summary>
     public string? Cinematic => Text("cinematic");

@@ -76,8 +76,6 @@ public partial class Game
             Unreplayable("--battle");
             BattleFromCommandLine(battle);
         }
-        if (options.Radar == "box")
-            _battleScreen!.Radar = Core.Ui.RadarAnchor.LogBox;
         StartBench(options);
         if (options.Screenshot is { } png)
             _ = Screenshot(png, hold, options.Frames, options.UiScreenshot);

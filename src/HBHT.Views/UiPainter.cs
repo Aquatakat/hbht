@@ -211,33 +211,6 @@ public sealed class UiPainter
             DrawCut(canvas, texture, new Rect2(p.X * scale, p.Y * scale, p.Width * scale, p.Height * scale), new Rect2(p.SourceX, p.SourceY, p.SourceWidth, p.SourceHeight), clip, tint, sampled: false);
     }
 
-    /// <summary>
-    /// A message box at the centre of a screen of the size (<c>TextPopup_New</c>): a feathered black box
-    /// <paramref name="width"/> + 8 across and <paramref name="height"/> down, with the text 4 in, in the
-    /// main font.
-    /// </summary>
-    public void MessageBox(UiCanvas canvas, Vector2I screen, string text, int width, int height, Rgba color)
-    {
-        var x0 = (screen.X - width) / 2;
-        var y0 = (screen.Y - height) / 2;
-        Panel(canvas, FeatheredPanel.Around(new ScreenRect(x0, y0, x0 + width + 8, y0 + height)));
-        Text(canvas, Main, text, x0 + 4, y0 + 4, new ScreenRect(x0 + 4, y0, x0 + 4 + width, y0 + height + 4), color);
-    }
-
-    /// <summary>
-    /// A message fitted to its text (<c>TextBox_Centered</c>): as wide as the text up to
-    /// <paramref name="wrap"/>, wrapping there, and as tall as it wraps plus 5, with
-    /// <paramref name="extraWidth"/> and <paramref name="extraHeight"/> more.
-    /// </summary>
-    public void Message(UiCanvas canvas, Vector2I screen, string text, int wrap, Rgba color, int extraWidth = 0, int extraHeight = 0)
-    {
-        var width = Math.Min(Main.Width(text), wrap);
-        MessageBox(canvas, screen, text, width + extraWidth, Main.Layout.Height(text, 0, width) + 5 + extraHeight, color);
-    }
-
-    /// <summary>A message as the menus' is, fitted to its text and off-white (<see cref="MenuMessage"/>), for the battle screen's.</summary>
-    public void Message(UiCanvas canvas, Vector2I screen, MenuMessage message) => Message(canvas, screen, message.Text, MenuMessage.MaxWidth, MenuMessage.Color);
-
     /// <summary>Prints one line unbounded but by the screen, and cut to <paramref name="clip"/> if there's one.</summary>
     public int Text(UiCanvas canvas, UiFont font, string text, int x, int y, Rgba color, Rect2? clip = null) =>
         Text(canvas, font, text, x, y, new ScreenRect(-4096, -4096, 4096, 4096), color, clip);
@@ -333,29 +306,6 @@ public sealed class UiPainter
     {
         if (Images.Plain(image, patches) is { } texture)
             texture.DrawRect(canvas.Item, new Rect2(x, y, texture.GetSize()), false, canvas.Tint(color));
-    }
-
-    /// <summary>
-    /// Draws one of the HUD's images: at its place in quarter pixels, scaled or stretched, times its colour, and cut to
-    /// its clip, inclusive, which crops the image rather than squeezing it (<c>WidgetBorg8::Render</c>).
-    /// </summary>
-    public void Sprite(UiCanvas canvas, HudSprite sprite)
-    {
-        if (Images.Get(sprite.Image) is not { } texture)
-            return;
-        var source = new Rect2(Vector2.Zero, texture.GetSize());
-        var size = sprite.Size is var (w, h) ? new Vector2(w, h) : source.Size * sprite.Scale;
-        var rect = new Rect2(sprite.X, sprite.Y, size);
-        if (sprite.Clip is { } c)
-        {
-            var cut = rect.Intersection(new Rect2(c.Left, c.Top, c.Right - c.Left + 1, c.Bottom - c.Top + 1));
-            if (cut.Size.X <= 0 || cut.Size.Y <= 0)
-                return;
-            var texels = source.Size / size;
-            source = new Rect2((cut.Position - rect.Position) * texels, cut.Size * texels);
-            rect = cut;
-        }
-        texture.DrawRectRegion(canvas.Item, rect, Sampled(source, rect.Size), canvas.Tint(sprite.Color));
     }
 
     /// <summary>

@@ -1,3 +1,4 @@
+using HBHT.Core.Menus;
 using System.Numerics;
 using HBHT.Core;
 using HBHT.Core.Combat;
@@ -36,7 +37,12 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
             {
                 if (++_open == 5)
                 {
-                    var row = CombatMenuList.For(menu, host.Session.Game.Plugins).ScrollBy(4)!.Value;
+                    var held = new BattleMenuModel(new MenuClock());
+                    held.Show(menu);
+                    var run = new MenuRun(host.Session.Game.Plugins, held);
+                    run.Update();
+                    Assert.True(run.Turn(MenuModels.HeldRows, 4, out var carried));
+                    var row = carried!.Value.Row;
                     if (older is not null)
                     {
                         older.Event(TapeEvent.Pointing(Pointed.BattleScroll, 4));

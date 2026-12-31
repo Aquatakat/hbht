@@ -1,3 +1,5 @@
+using HBHT.Plugins;
+using HBHT.Core.Menus;
 using System.Numerics;
 using HBHT.Core.Combat;
 using HBHT.Core.Controls;
@@ -93,7 +95,7 @@ public sealed partial class HeadlessHost
         var tape = _tape ?? throw new InvalidOperationException("This host isn't replaying a tape.");
         tape.Reads = 0;
         var step = Step(tick);
-        HeldList()?.Step();
+        TurnedList();
         if (step is not null && tape.Reads != tick.Reads.Count)
             tape.Problems.Add($"{tick.Tick}: the session read the controls {tape.Reads} times, where the tape has {tick.Reads.Count}.");
         if (step is not null)
@@ -230,27 +232,34 @@ public sealed partial class HeadlessHost
     }
 
     /// <summary>
-    /// The list of the battle's held menu as the game's view would have it, for the wheel of a tape from before the view kept that
-    /// (<see cref="Pointed.BattleScroll"/>); null with none up.
+    /// The wheel over the battle's held menu on a tape from before the view kept where its list is (<see cref="Pointed.BattleScroll"/>): the list is turned as the game's view would, and the cursor goes along. Whether
+    /// there's one up.
     /// </summary>
-    private CombatMenuList? HeldList()
-    {
-        var menu = Session.Battle?.Menu;
-        if (_heldList?.Menu != menu)
-            _heldList = menu is null ? null : CombatMenuList.For(menu, Session.Game.Plugins);
-        return _heldList;
-    }
-
-    private CombatMenuList? _heldList;
-
     private bool Wheel(int rows)
     {
-        if (HeldList() is not { } list)
+        if (TurnedList() is not { } list)
             return false;
-        if (list.ScrollBy(rows) is { } row)
-            list.Menu.Point(row);
+        if (list.Turn(MenuModels.HeldRows, rows, out var carried) && carried is var (_, row))
+            Session.Battle!.Menu!.Point(row);
         return true;
     }
+
+    /// <summary>That menu as it's laid out, looked at on every tick so that it has gone after the cursor as the view had, or null for none.</summary>
+    private MenuRun? TurnedList()
+    {
+        if (Session.Battle?.Menu is not { Empty: null } menu)
+            return _turned = null;
+        if ((_turned?.Model as BattleMenuModel)?.Menu != menu)
+        {
+            var model = new BattleMenuModel(new MenuClock());
+            model.Show(menu);
+            _turned = new MenuRun(Session.Game.Plugins, model);
+        }
+        _turned!.Update();
+        return _turned;
+    }
+
+    private MenuRun? _turned;
 
     private SessionSettings TapeSettings(TapeTick tick)
     {

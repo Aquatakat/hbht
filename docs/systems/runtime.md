@@ -102,7 +102,6 @@ Every control can be rebound on the options' Controls page ([pause menu](pause-m
 | F3 | `toggle_overlay` | The debug overlay: in trek the chunk, position, surface, speed, request, pace, camera and what a cut-scene waits for; in a battle its state, turns and combatants, and what the battle camera is trying to do ([the battle camera](battle-camera.md#13-plugging-it-in)). |
 | F5, F6, F7 | `toggle_pace`, `toggle_sky_placement`, `cycle_ui_lines` | The pace, the sky's placement, the UI screen's height. |
 | F8 | `quick_save` | Saves to `quick.json` in the saves folder, where the game can be saved ([ui](ui.md#what-a-menu-may-ask)). |
-| F9 | `toggle_radar_anchor` | In a battle, moves the radar between the log box and the screen's corner. |
 | F10, F11 | `battle_rout`, `battle_collapse` | In a battle, routs the enemies or fells the party, so the next turn's change (Z) wins or loses it (`Battle.Rout`, `Collapse`). |
 | L3 or R3 | `fast_forward` | Turns fast-forward on or off, which the overlay shows: the tick rate goes from 60 to 240 a second, as far as the machine keeps up. The pause menu stays at 60, and doesn't take the press. A load or a game over starts with it off. |
 | B, Backspace, held 2 s | | In a battle, wins it on the next turn the player plays (`Battle.ForceWin`), by the clock's seconds, so fast-forward doesn't shorten them. Not in the Shadow's battles. |

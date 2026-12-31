@@ -19,6 +19,10 @@ public enum MenuKind
     Theatre,
     /// <summary>What's round the pause menu's tabs, and holds them: the scroll that they're on, and the world darkened behind it.</summary>
     Pause,
+    /// <summary>What a battle has on the screen: both sides' portraits with their health, the log and the radar.</summary>
+    Battle,
+    /// <summary>What comes up in a battle for as long as its button is held, to choose a spell, a skill, a potion or an item from.</summary>
+    BattleMenu,
     /// <summary>A piece that other menus hold in an element (<see cref="MenuElement.Menu"/>), and isn't used by itself. It shows what they tell it.</summary>
     Part,
 }

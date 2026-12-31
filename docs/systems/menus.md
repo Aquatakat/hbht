@@ -1,14 +1,14 @@
 # Menus as records (roadmap, Moddable menus)
 
-A menu is a record: what's in it, where, and how large. The game's own are records too, in the base plugin, so a mod changes one as it changes anything else. The conversation box, trek's HUD, every popup, the Theatre and the pause menu's frame are the first, and the rest follow a screen at a time ([roadmap](../roadmap.md#moddable-menus)); until then they're views of their own ([ui](ui.md), [pause menu](pause-menu.md)). [Making a mod](../modding.md#menus) has the format for a mod's author.
+A menu is a record: what's in it, where, and how large. The game's own are records too, in the base plugin, so a mod changes one as it changes anything else. The conversation box, trek's HUD, every popup, the Theatre, the battle's and the pause menu's frame are the first, and the rest follow a screen at a time ([roadmap](../roadmap.md#moddable-menus)); until then they're views of their own ([ui](ui.md), [pause menu](pause-menu.md)). [Making a mod](../modding.md#menus) has the format for a mod's author.
 
 | Part | Where | What it does |
 | --- | --- | --- |
 | The records | `HBHT.Plugins`: `MenuRecord`, `MenuElement`, `MenuStyleRecord`, `MenuLookRecord` | The format, its merging and its checks (`MenuRules`) |
 | The styles there are | `HBHT.Core/Menus`: `MenuStyles`, `PickedMenuStyle` | What the options list, and which style answers to one that isn't there |
 | The models | `HBHT.Plugins`: `MenuModels` | What each kind of menu can show, by name, declared once |
-| The core's state | `HBHT.Core`: for a conversation, `DialogueBox`; for the HUD, `TrekHud`; for a popup, an `IPopup`: `TrekPopup` or `MenuPopup`; for the Theatre, `TheatreMenu`; for the pause menu, `PauseMenu` with its `PauseFrame` | What's true: the page, what's up of it, the cursor; whether the portraits are up; whether a popup takes presses yet. No place, size, colour or fade |
-| A model filled | `HBHT.Core/Menus`: `IMenuModel`, `ConversationModel`, `TrekHudModel`, `PopupModel`, `TheatreModel`, `PauseModel` | The state by the models' names, and the ticks it came up and changed at |
+| The core's state | `HBHT.Core`: for a conversation, `DialogueBox`; for the HUD, `TrekHud`; for a popup, an `IPopup`: `TrekPopup` or `MenuPopup`; for the Theatre, `TheatreMenu`; for a battle, `CombatGui` and `CombatMenu`; for the pause menu, `PauseMenu` with its `PauseFrame` | What's true: the page, what's up of it, the cursor; whether the portraits are up; whether a popup takes presses yet. No place, size, colour or fade |
+| A model filled | `HBHT.Core/Menus`: `IMenuModel`, `ConversationModel`, `TrekHudModel`, `PopupModel`, `TheatreModel`, `BattleModel` and `BattleMenuModel` (both in `BattleScreen`), `PauseModel` | The state by the models' names, and the ticks it came up and changed at |
 | The running part | `HBHT.Core/Menus`: `MenuRun`, over `MenuPlan` and `MenuLayout`, with what moves in it (`MenuMade`, of `MenuMover`, `MenuChanger`, `MenuClip` and the rest), `MenuScroller`, `MenuTracks` and `MenuMinimap` | Lays the menu out, fades and pulses it, moves what moves, and says what's under a point. No Godot in it |
 | The view | `HBHT.Views`: `MenuView`, with `MenuSceneView` for its 3D scenes, `MenuPointer` for the mouse on it, `MenuTab` for menus in the pause menu's tabs and `MenusOver` for popups over all of a view | Draws any menu's pieces, in the game and the editor |
 | Their order | `HBHT.Views`: `UiLayers` | [Which is over which](#the-order-theyre-drawn-in), whatever screens they're on |
@@ -259,13 +259,79 @@ A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `
 
 Its transitions are `opening_system`, `opening_party`, `opening_world` and `opening_alone`, by the tab it opens on, or `opening` for those that it hasn't; and `closing_` the same. They're [the core's](#the-pause-menu).
 
+### `Battle`
+
+The battle screen ([ui](ui.md#the-battle-screen)), as it stands on the tick that's drawn, which under Start Early isn't the battle's own. What the game doesn't tell the player is called `hidden`.
+
+| Name | | |
+| --- | --- | --- |
+| `line` | text | The last line of the battle's log |
+| `speaking` | flag | Whether there's anyone beside the line, which there isn't before the first turn |
+| `speaker.name` | text | The name of whoever is beside the line: whose turn it is, or whom the line is about |
+| `speaker.portrait` | picture | Their portrait, or none for someone without one |
+| `aiming` | choice | What the player is aiming: Nothing; Attack, a skill or a potion too; Throw, which a bow is as well; Spell; or Area, a spell's |
+| `targets` | number | How many are aimed at |
+| `target.name` | text | The name of the first of them, or nothing |
+| `target.portrait` | picture | Their portrait, or none |
+| `target.health` | measure | How much of their health they have, from 0 to 1 |
+| `hidden.next.name` | text | Whose turn is next in this round, or nothing at its end, as the next round's order isn't drawn yet. The game doesn't tell the player |
+| `hidden.next.portrait` | picture | Their portrait, or none. The game doesn't tell the player |
+| `radar` | flag | Whether there's anyone on the radar |
+| `radar.aiming` | flag | Whether a spell, its area or a throw is being aimed, when the game dims everyone it wouldn't take |
+| `party` | list | The party's places, and under them one for each who fights beside the party and isn't in it |
+| `enemies` | list | The enemies' places: four for those on the field, and then the reserves' |
+| `party`, `enemies`: `key` | number | Which portrait it is, the same all through the battle, wherever it goes |
+| `party`, `enemies`: `there` | flag | Whether there's someone in the place. If not, the rest is empty or 0 |
+| `party`, `enemies`: `name` | text | Their name |
+| `party`, `enemies`: `portrait` | picture | Their portrait, or none for someone without one |
+| `party`, `enemies`: `number` | number | Which place it is, from 1 |
+| `party`, `enemies`: `reserve` | flag | Whether it's one of the reserves' places. An enemy who has fallen goes to one as a reserve takes theirs |
+| `party`, `enemies`: `guest` | flag | Whether it's a place for someone who's in neither the party nor the enemies, as whoever is summoned is |
+| `party`, `enemies`: `hostile` | flag | Whether they fight against the party, which someone summoned by an enemy does |
+| `party`, `enemies`: `fighting` | flag | Whether they're in the fight: not waiting to come in, dead or fled |
+| `party`, `enemies`: `turn` | flag | Whether it's their turn |
+| `party`, `enemies`: `health` | measure | How much of their health they have, from 0 to 1 |
+| `party`, `enemies`: `down` | flag | Whether they're dead or have fled |
+| `party`, `enemies`: `down.for` | measure | How many ticks ago that was, or 0. There are 60 in a second. **Moving** |
+| `party`, `enemies`: `fled` | flag | Whether they have fled |
+| `party`, `enemies`: `fleeing` | flag | Whether they're on their way out |
+| `party`, `enemies`: `mark` | choice | What marks them: Nothing; Fleeing, for one who has fled too; CanAttack and CanCast, whom an attack or a spell that's aimed could be at; Attacked and Cast, whom it's at. It's the last of these that's so |
+| `party`: `health.now` | number | Their hit points, or 0 once they're out of the fight |
+| `party`: `health.most` | number | The most hit points they can have |
+| `party`: `effects` | text | The spells and potions working on them, by name, with commas between |
+| `enemies`: `health.known` | flag | Whether Sense Aura has told the player their hit points in this battle |
+| `enemies`: `hidden.health.now` | number | Their hit points, or 0 once they're out of the fight. The game doesn't tell the player, but for how much of it is left |
+| `enemies`: `hidden.health.most` | number | The most hit points they can have. The game doesn't tell the player, but by Sense Aura |
+| `enemies`: `hidden.effects` | text | The spells and potions working on them, by name, with commas between. The game doesn't tell the player |
+| `bodies` | list | Everyone on the radar |
+| `bodies`: `key` | number | Which body it is, the same for as long as it's there |
+| `bodies`: `side` | choice | Whose it is: Middle, whoever the radar is about; Party; or Others |
+| `bodies`: `aimed` | choice | What a spell or a throw that's aimed makes of them: Unaimed, with none; Passed, for one it wouldn't take; or Taken |
+| `bodies`: `bearing` | measure | Which way they are from the middle, in degrees clockwise from the way the camera looks, from -180 to 180. **Moving** |
+| `bodies`: `distance` | measure | How far they are from the middle. A step is about 1, and the original's radar goes to 40. **Moving** |
+
+The fighters' lists go by `key`, so that a portrait whose place changes goes there: a reserve who takes a fallen one's, and the fallen one to the reserve's. A radar's bodies do too. `BattleModel` compares what each frame says with the last, and only a difference counts as a change: the bearings, the distances and `down.for` never do.
+
+### `BattleMenu`
+
+What C-down or C-up holds up ([ui](ui.md#the-held-menus)).
+
+| Name | | |
+| --- | --- | --- |
+| `items` | flag | Whether it's the one with potions and items' spells, and not the one with skills and spells |
+| `rows` | list, with a cursor | What there is to choose from. With nothing, a popup says so and this menu isn't there |
+| `rows`: `text` | text | Its name |
+| `rows`: `picture` | picture | Its picture, or none |
+| `rows`: `kind` | choice | What it is: Skill, Spell, Potion or ItemSpell, one that an item casts |
+| `rows`: `number` | number | Which it is, from 1 |
+
 ### `Part`
 
 What it's told, by its `parameters` ([parts](#parts)), and nothing else.
 
 **Every list has** `<list>.above` and `<list>.below` besides, flags for whether [it has scrolled](#a-list-that-scrolls) past rows that way, and every row of one with a cursor has `chosen`, whether that's on it. No model says those.
 
-A list whose model names a `Key` has rows that are known by it wherever they are, such as a member's by who they are. Then what's directly in a row, with a `glide`, [goes from the row's old place in the list](#what-moves-without-laying-out) to its new one. None of the models above has one.
+A list whose model names a `Key` has rows that are known by it wherever they are, such as a member's by who they are. Then what's directly in a row, with a `glide`, [goes from the row's old place in the list](#what-moves-without-laying-out) to its new one. A battle's three have one.
 
 ### What a menu asks for
 
@@ -276,6 +342,7 @@ A menu never writes to the core. An element's `press` names one of the commands 
 | `Conversation` | `accept` |
 | `Popup` | `accept`, `back` |
 | `Theatre` | `accept`, `back` |
+| `BattleMenu` | `accept`, which is letting go of the button that holds it up |
 
 A command takes nothing, a `Row` of a list, or a `Share`: how far across the element within its padding the press was, in thousandths. An element in a list's row has the cursor go to that row before it asks. `GameSession.Ask` takes what's asked, and does it only while the kind of menu is up and would take the player's buttons: whatever a mod's menu shows, it can't have the game do what a controller couldn't then. A tape has [what was asked](recordings.md), never where.
 
@@ -419,6 +486,27 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - **The world isn't in it.** `darkness` is black over a world that's drawn on ([runtime](runtime.md)), and a window narrower than 4:3 has the same past the screen's edges (`UiScreen.Beyond`), as `darkness` is the first thing in the menu, plain, and over all of its screen.
 - **It has no `fadeOut`** to speak of, as it's gone once the world is bright. A track does that.
 
+## The battle screen
+
+`aidyn:menu/battle` is everything over the arena but the held menus, and `aidyn:menu/battle_menu` is those. `BattleMenus` in the importer writes both, with the looks `battle_log`, `battle_radar`, `battle_menu_box` and `battle_menu_row`, and [ui](ui.md#the-battle-screen) has what 1.0 does. `BattleScreenMenuTests` holds them to its arithmetic and the user's captures.
+
+**One kind for the screen, and one for the held menus.** A mod can patch any element of the screen by itself, and a HUD of its own moves the portraits, the log and the radar about together, so they're in one menu. A held menu comes and goes, takes the pointer and has a cursor, so it's its own. Sense Aura's lines, and that there's nothing to choose, are [popups](#the-popup) about `Anything`.
+
+- `battle` is the whole screen. `log` is in the middle of its foot, `radar` at the foot on the right, and each side's column is the original's frame against its own edge, so that a wide screen has the columns at its sides.
+- **Each side has three lists,** `party_frames`, `party_portraits` and `party_bars` and the enemies' the same, one over another, as 1.0 draws every frame before any portrait. None has a `stack`: a row is a place by its `number`.
+- **A portrait** comes in from the middle by `enter`, glides 60 ticks between places with its own ease each way (`easeBy`), and is on whole pixels (`snap`).
+- **The radar's dots** are on an `orbit` by `bearing` and `distance`, held at 20 pixels by the stops' end, a picture for each thing an aim can make of them. The track `beat` goes round by itself, which is what those that a spell takes throb by.
+- **Letting the button go chooses the cursor's row,** whatever is drawn, so the list has `carriesCursor`: the wheel brings the cursor along.
+
+**Under Start Early** the menu goes by the frame that's drawn (`BattleDrawing.Frame`), so a portrait goes to a place as the drawing gets there, and what moves goes by the ticks that have been drawn (`BattleDrawing.Drawn`), which never go back or skip. The skull's fade is by the frame's own clock, `down.for`. Where the drawing jumps on in the middle of a slide, 1.0's sums would have the portrait jump along with it, and here it goes on at its pace.
+
+**It differs from 1.0,** besides where the user chose to put it:
+
+- The cursor's colour goes smoothly there and back in 38 ticks, never more than 7 of 255 from 1.0's 20 steps, and the radar's throb moves each tick rather than every 2.
+- The held list gets to the cursor in 2 ticks, where 1.0's goes 10 pixels in each.
+- A popup fades over 4 ticks, as every popup does.
+- Two portraits that cross are drawn by their places, not in the battle's order, and a menu style that's picked in the middle of a slide has every portrait in its place at once.
+
 ## Seen in the editor
 
 [A menu's page](editor.md#a-menus-page) shows one over a `MenuSample`, a model of made-up values. `MenuSituations` has what there is to pick for each kind, in one place, and the first is what a menu opens with. **A new kind of menu adds its own there**, and a test holds each to have every value its model declares. In the HUD's the hour and the camera go round by themselves, unless they're held, and picking another situation has it glide there (`MenuSample.Become`). The Theatre's `many` is a list that scrolls. One with a `MenuPlay` opens, slides and closes by itself, over and over. A part's `tracks` have its own go out and back, as nothing sends them. Any can be held at a tick, with the page's Tick or `mod picture --ticks`, counted from when it came up, or with `--then` from when it went on to another situation. The page, and `hbht-cli mod picture --style`, show it in any style that makes something of it (`MenuStyles.ToSee`).
@@ -427,4 +515,4 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 
 ## What's left
 
-The tabs, loot, shops, training, the windows after a battle and the journal are still views of their own in the pause menu, and the battle screen, backdrops and the help menu are too. Lua comes with the menus that need it ([roadmap](../roadmap.md#moddable-menus)).
+The tabs, loot, shops, training, the windows after a battle and the journal are still views of their own in the pause menu, and backdrops and the help menu are too. Lua comes with the menus that need it ([roadmap](../roadmap.md#moddable-menus)).

@@ -30,7 +30,7 @@ namespace HBHT.Game;
 /// <remarks>
 /// The command line's options are <see cref="LaunchOptions"/>, and what they drive is in Game.Launch.cs. A debug build's keys: F
 /// toggles the free camera, F3 the overlay (Game.Overlay.cs), F5 the pace, F6 the sky's placement and F7 the UI screen's height,
-/// and F8 saves to <c>quick</c> in the saves folder. In a battle, F9 moves the radar between the log box and the screen's corner.
+/// and F8 saves to <c>quick</c> in the saves folder.
 /// </remarks>
 public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, ICombatHost
 {
@@ -440,11 +440,13 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _hud = new MenuView(plugins, TrekHudModel.For(trek), prompts: _prompts);
         // As it is before trek's first tick, which its portraits come up from.
         _hud.Menu.Update();
-        _battleScreen = new CombatGuiView(plugins) { Visible = false };
+        _battleView = new MenuView(plugins, BattleModel.None, prompts: _prompts) { Visible = false };
+        _heldView = new MenuView(plugins, BattleMenuModel.None, prompts: _prompts) { Visible = false };
+        _battlePopups = new PopupMenus(plugins, _prompts) { Visible = false };
         _popups = new PopupMenus(plugins, _prompts);
         _box = new MenuView(plugins, ConversationModel.For(trek.Box, trek.Game), prompts: _prompts) { Visible = false };
         _trekLayers = new UiLayers(_trekScreen);
-        foreach (var view in new Control[] { _hud, _battleScreen, _popups.Leaving, _popups.Up, _box })
+        foreach (var view in new Control[] { _hud, _battleView, _heldView, _battlePopups.Leaving, _battlePopups.Up, _popups.Leaving, _popups.Up, _box })
             _trekLayers.Add(view);
         trekUi.AddChild(_trekLayers);
         _fade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -1208,7 +1210,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _popups!.Show(session.Trek.Use.Popup);
         _backdrop!.Draw(session.Backdrop);
         _menu!.Redraw();
-        _battleScreen?.QueueRedraw();
+        _battlePopups!.Show(_battleScreen?.Popup);
         _titleLayer?.Redraw();
         _shortPause?.Draw(session.ShortPause);
     }

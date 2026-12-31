@@ -75,7 +75,10 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
 
     public int Cursor(string list) => _cursors.GetValueOrDefault(list);
 
-    public object? Value(string list, int row, string name) => _lists[list][row][name];
+    public object? Value(string list, int row, string name) => _lists[list][row][name] is Func<int, float> its ? its(_moved) : _lists[list][row][name];
+
+    // What moves in a row is what it is so many ticks in.
+    public float Moving(string list, int row, string name) => _lists[list][row][name] is Func<int, float> its ? its(_moved) : throw new ArgumentException($"Nothing called {name} moves in {list}.", nameof(name));
 
     /// <summary>Puts a list's cursor on a row, as pointing at it does in the game, where it has one.</summary>
     public void PointAt(string list, int row)
@@ -157,7 +160,7 @@ public sealed record MenuPlay(int Length, int Still, int? Goes = null, IReadOnly
 public sealed record MenuSituation(string Key, string Label, Func<PluginSet, MenuSample> Make);
 
 /// <summary>What each kind of menu is shown with in the editor, the first of them unless another's picked. A new kind's go here.</summary>
-public static class MenuSituations
+public static partial class MenuSituations
 {
     private static readonly string[] Answers =
     [
@@ -315,6 +318,8 @@ public static class MenuSituations
         MenuKind.Popup => Popup,
         MenuKind.Theatre => Theatre,
         MenuKind.Pause => Pause,
+        MenuKind.Battle => Battle,
+        MenuKind.BattleMenu => BattleMenu,
         MenuKind.Part => Part,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "This kind of menu has nothing made up to show."),
     };

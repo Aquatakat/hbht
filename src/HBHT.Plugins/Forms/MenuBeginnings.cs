@@ -40,6 +40,8 @@ public static partial class MenuBeginnings
         .. Popups,
         .. Theatres,
         .. Pauses,
+        .. Battles,
+        .. BattleMenus,
         .. Parts,
     ];
 

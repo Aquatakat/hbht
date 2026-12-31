@@ -45,13 +45,13 @@ public sealed partial class BattleComposer
                 var own = at.Frame.Gui;
                 if (Occupant(at.Frame, slot) != who || own.Portraits.All(q => q.Slot != slot))
                 {
-                    p = p with { DownAt = CombatPortrait.LongAgo, Health = null };
+                    p = p with { DownAt = CombatPortrait.LongAgo, Health = null, Effects = [] };
                 }
                 else
                 {
                     var q = own.Portraits[p.Index];
                     // Its moment by this tick's clock: as long before this as it was before its own.
-                    p = p with { DownAt = q.DownAt + g.Ticks - own.Ticks, Health = q.Health };
+                    p = p with { DownAt = q.DownAt + g.Ticks - own.Ticks, Health = q.Health, Effects = q.Effects, Known = q.Known };
                     if (q.InPlay)
                         p = p with { Fleeing = q.Fleeing, Marks = q.Marks };
                 }

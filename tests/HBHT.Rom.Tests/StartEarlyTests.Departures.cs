@@ -1,3 +1,4 @@
+using HBHT.Core.Menus;
 using System.Numerics;
 using HBHT.Core.Combat;
 using HBHT.Core.Ui;
@@ -51,13 +52,14 @@ public sealed partial class StartEarlyTests
                     continue;
                 if (p.Place is not { Reserve: true } place)
                     continue;
-                var at = PortraitFrame.At(place);
-                var frame = CombatScreenLayout.Draw(g, _ => null).Frames.Single(f => (f.X, f.Y) == (at.FrameX, at.FrameY));
-                var orange = frame.Color == CombatScreenLayout.FledColor;
+                var model = new BattleModel(r.Battle.Game.Plugins, r.Drawing);
+                _ = model.Version;
+                var mark = (string)model.Value(MenuModels.Enemies, place.Index, MenuModels.FighterMark)!;
+                var orange = mark == nameof(BattleMark.Fleeing);
                 if (orange)
                     fled.Add(p.Index);
                 else if (fled.Contains(p.Index))
-                    lost.Add($"tick {tick}: portrait {p.Index} at {place}, its frame {frame.Color}");
+                    lost.Add($"tick {tick}: portrait {p.Index} at {place}, marked {mark}");
                 if (p.Slot is { } slot && g.Portraits.Any(q => q.InPlay && q.Slot == slot) && fled.Contains(p.Index))
                 {
                     reserveTook = true;

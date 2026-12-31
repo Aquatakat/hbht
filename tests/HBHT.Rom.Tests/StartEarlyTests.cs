@@ -1393,8 +1393,11 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         if (f.Handed)
             s.Append("handed");
         else
-            s.Append(CultureInfo.InvariantCulture, $"camera {V(f.Camera.Position)} {V(f.Camera.Aim)} dots {string.Join(",", CombatScreenLayout.RadarDots(f.Gui.Radar).Select(d => $"{d.X}:{d.Y}"))} sounds {f.Sounds.Count}");
+            s.Append(CultureInfo.InvariantCulture, $"camera {V(f.Camera.Position)} {V(f.Camera.Aim)} dots {string.Join(",", f.Gui.Radar is { } radar ? radar.Bodies.Select(b => Dot(b.Centre - radar.Centre, radar.Look)) : [])} sounds {f.Sounds.Count}");
         return s.ToString();
+
+        // Half a pixel a unit, right and up from the middle, as the radar has them.
+        static string Dot(System.Numerics.Vector3 off, System.Numerics.Vector2 look) => $"{(int)((off.Z * look.X - off.X * look.Y) / 2)}:{(int)((off.X * look.X + off.Z * look.Y) / 2)}";
 
         static string Owner(object o) => o switch
         {
