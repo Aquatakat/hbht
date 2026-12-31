@@ -131,15 +131,11 @@ public sealed class OutlineFontTests : IDisposable
 
     private PluginSet With(string records, byte[]? file = null, string name = "runes.ttf", bool held = true)
     {
-        var game = _temp.Add(BasePlugin.Folder, null, ("a.json", """
+        var game = _temp.Add(BasePlugin.Folder, null, ("a.json", $$$"""
             [{ "id": "aidyn:font/0", "sheet": { "image": "aidyn:image/0x001C", "rows": 1, "columns": 2, "cellWidth": 4, "cellHeight": 4, "widths": [4, 3], "glyphs": { "a": 0, "\u007F": 1, "<": 1 } } },
              { "id": "aidyn:menustyle/original", "name": "Original", "lines": 240, "order": 1 },
-             { "id": "aidyn:menu/conversation", "kind": "Conversation", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "box" } }, "elements": { "box": {} } },
-             { "id": "aidyn:menu/trek_hud", "kind": "TrekHud", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "hud" } }, "elements": { "hud": {} } },
-             { "id": "aidyn:menu/popup", "kind": "Popup", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "popup" } }, "elements": { "popup": {} } },
-             { "id": "aidyn:menu/theatre", "kind": "Theatre", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "theatre" } }, "elements": { "theatre": {} } },
-             { "id": "aidyn:menu/pause", "kind": "Pause", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "pause" } }, "elements": { "pause": {} } },
-             { "id": "aidyn:game/0", "menus": { "Conversation": "aidyn:menu/conversation", "TrekHud": "aidyn:menu/trek_hud", "Popup": "aidyn:menu/popup", "Theatre": "aidyn:menu/theatre", "Pause": "aidyn:menu/pause" }, "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0",
+             {{{SmallMenus.Records()}}},
+             { "id": "aidyn:game/0", "menus": {{{SmallMenus.Named}}}, "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0",
                "memory": { "slots": 19, "lines": 10, "checks": 10, "opened": 10, "beaten": 3, "putOut": 16 } },
              { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line" }] }]
             """));

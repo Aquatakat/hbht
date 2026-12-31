@@ -10,7 +10,7 @@ namespace HBHT.Plugins.Tests;
 /// <summary>Menus and their looks as records (docs/systems/menus.md): two mods in one menu, what's refused and in what words, and the form.</summary>
 public sealed class MenuRecordTests : IDisposable
 {
-    private const string Records = """
+    private static readonly string Records = $$$"""
         [{ "id": "aidyn:font/0", "sheet": { "image": "aidyn:image/0x001C", "rows": 1, "columns": 1, "cellWidth": 4, "cellHeight": 4, "widths": [4], "glyphs": { "a": 0 } } },
          { "id": "aidyn:menulook/conversation_line", "color": [200, 200, 200, 255] }, { "id": "aidyn:menulook/conversation_box", "box": { "fill": [0, 0, 0, 136] } },
          { "id": "aidyn:menustyle/original", "name": "Original", "lines": 240, "order": 1 },
@@ -22,10 +22,8 @@ public sealed class MenuRecordTests : IDisposable
          { "id": "aidyn:menu/trek_hud", "kind": "TrekHud", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "hud" } }, "elements": {
             "hud": { "width": "100%", "height": "100%" }, "party": { "parent": "hud", "stack": "Row", "rows": { "bind": "party", "as": "member" } },
             "face": { "parent": "party", "image": { "bind": "member.portrait" } }, "needle": { "parent": "hud", "image": "aidyn:image/0x0001" }, "map": { "parent": "hud", "width": 50, "height": 50, "map": {} } } },
-         { "id": "aidyn:menu/popup", "kind": "Popup", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "popup" } }, "elements": { "popup": {} } },
-         { "id": "aidyn:menu/theatre", "kind": "Theatre", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "theatre" } }, "elements": { "theatre": {} } },
-         { "id": "aidyn:menu/pause", "kind": "Pause", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "pause" } }, "elements": { "pause": {} } },
-         { "id": "aidyn:game/0", "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0", "menus": { "Conversation": "aidyn:menu/conversation", "TrekHud": "aidyn:menu/trek_hud", "Popup": "aidyn:menu/popup", "Theatre": "aidyn:menu/theatre", "Pause": "aidyn:menu/pause" },
+         {{{SmallMenus.Records(MenuKind.Conversation, MenuKind.TrekHud)}}},
+         { "id": "aidyn:game/0", "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0", "menus": {{{SmallMenus.Named}}},
            "memory": { "slots": 19, "lines": 10, "checks": 10, "opened": 10, "beaten": 3, "putOut": 16 } },
          { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line" }] }]
         """;
@@ -468,8 +466,7 @@ public sealed class MenuRecordTests : IDisposable
     [Fact]
     public void TheGameNeedsAMenuForEveryKind()
     {
-        Assert.Equal(["The game needs a menu for the conversation box: menus.Conversation names it.", "The game needs a menu for the trek HUD: menus.TrekHud names it.",
-            "The game needs a menu for a popup: menus.Popup names it.", "The game needs a menu for the Theatre: menus.Theatre names it.", "The game needs a menu for the pause menu: menus.Pause names it."], Messages("""{ "patch": "aidyn:game/0", "menus": null }"""));
+        Assert.Equal(SmallMenus.Kinds.Select(k => $"The game needs a menu for {MenuModels.Of(k).What}: menus.{k} names it."), Messages("""{ "patch": "aidyn:game/0", "menus": null }"""));
         var replaced = With("""[{ "id": "moda:menu/talk", "kind": "Conversation", "resolution": "Native", "styles": { "aidyn:menustyle/original": { "height": 1080, "root": "a" } }, "elements": { "a": { "text": "{line}", "look": "aidyn:menulook/conversation_line" } } }, { "patch": "aidyn:game/0", "menus": { "Conversation": "moda:menu/talk" } }]""");
         Assert.Empty(replaced.ValidateHeld().Problems);
     }
