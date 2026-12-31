@@ -678,6 +678,8 @@ public sealed partial class GameSession
         {
             StepSounds();
             Trek.Use.Step();
+            // The box of the conversation that opened it fades out.
+            Trek.Box.Step();
             return SessionStep.Held;
         }
         if (Scene is { } scene)

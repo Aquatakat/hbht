@@ -780,7 +780,7 @@ A menu of the kind `Custom` is a screen the game never had. It says its own mode
 - **`values`**, by name, each have a `kind`: `Text`, `Number`, `Flag`, `Image`, `Measure` or `List`. `start` is what it is to begin with. A `List` has a `row`, the names its rows have and their sorts, `rows` to begin with, whether it has a `cursor`, and the `key` its rows are known by. Names may have dots in them, as the game's do.
 - **`commands`**: [below](#its-commands).
 - **`opens`** is ops that run as it comes up, before it's first drawn, which fill its values.
-- **`heldBy`** is whether the game stands still under it: it does unless this is false. Under one it doesn't hold, the world goes on, time and wanderers with it, and the player stands where they are, as the buttons are the menu's.
+- **`heldBy`** is whether the game stands still under it: it does unless this is false. The HUD stands still with it, and shows what a command changed once the menu's gone. Under one it doesn't hold, the world goes on, time and wanderers with it, and the player stands where they are, as the buttons are the menu's.
 
 **`menu.open`, `menu.close` and `menu.set`** are the ops. `menu.open` names a menu and may give it `values`; `menu.set` gives the menu that's up one `value`, `to` something or, for a list, `rows`; `menu.close` closes it. They run in a trigger outside a battle and as a script node's effect, and Lua has them as [`menu`](lua.md#menus). In a battle they're refused, by validation and as they're run. An item's use brings one up by the event [`item.used`](events.md#the-events).
 

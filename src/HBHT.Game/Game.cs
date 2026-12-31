@@ -202,6 +202,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _styles = MenuStyles.For(plugins);
         _modSettings = ModSettings.For(plugins);
         _settings.Controls.Offer(_modSettings.Controls);
+        ApplyControls();
         StartAudio(plugins);
         // A plain launch shows the title, as the game over and the ending's credits go back to it, over a new game that its New Game
         // begins.
@@ -727,6 +728,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         // The HUD and the popups are trek's: not in a cut-scene. Under the pause menu and a backdrop's page they're drawn as they stand,
         // as the world is, so that each lays itself out again as the window or the menu style changes.
         _hud!.Visible = _popups!.Visible = _modMenus!.Visible = Scene is null && Battle is null && Title is null;
+        foreach (var hud in _huds)
+            hud.Visible = _hud.Visible;
         var before = _player.Motion.Sphere.Position;
         // --battle-plan plays the party's turns by script, its stick over the player's.
         var planned = _battlePlan is { } plan && Drawing is { } drawing ? plan.Tick(drawing) : null;

@@ -221,6 +221,18 @@ public sealed class CustomMenuPlayTests(Na10Import fixture, ITestOutputHelper ou
         Run(host, 200);
     }
 
+    /// <summary>The box of a conversation that has just ended is on its way out as the menu it opened comes up, and goes on out under it.</summary>
+    [Fact]
+    public void WhatWasSaidFadesOutUnderAMenu()
+    {
+        var host = Play(With());
+        Assert.Equal("board", Ask(host, Open("jobs:menu/board")));
+        var (session, box) = (host.Session, host.Session.Trek!.Box.Ticks);
+        Assert.True(session.Held);
+        Run(host, 30);
+        Assert.Equal(box + 30, session.Trek.Box.Ticks);
+    }
+
     [Fact]
     public void AMenuThatTheWorldGoesOnUnderHasThePlayerStandStill()
     {
