@@ -594,7 +594,7 @@ public static class RecordSchema
             // The exporter writes a nullable struct's schema with a default as the default alone.
             var converter = property.Member?.GetCustomAttribute<System.Text.Json.Serialization.JsonConverterAttribute>()?.ConverterType;
             if (converter == typeof(Records.OneOrMoreConverter))
-                schema["type"] = new JsonArray("integer", "array", "null");
+                schema["type"] = new JsonArray("integer", "string", "array", "null");
             else if (converter == typeof(Records.OneOrMoreNamesConverter))
                 schema["type"] = new JsonArray("string", "array");
             var spelt = ShapeOf(property.Type);

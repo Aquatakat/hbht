@@ -268,10 +268,10 @@ internal static class MenuLayout
         /// <summary>Whether what goes by a gate is there.</summary>
         public bool Opens(MenuGate gate)
         {
-            if (gate.Is is not { } numbers)
+            if (gate.Is is not { } can)
                 return Holds(gate.Bind) != gate.Inverted;
             var value = this[gate.Bind];
-            return (value is int or float or bool && numbers.Any(n => MenuBinding.Number(value) == n)) != gate.Inverted;
+            return (value is string its ? can.Contains(its) : value is int or float or bool && can.Any(n => MenuBinding.Number(value) == MenuGate.NumberOf(n))) != gate.Inverted;
         }
 
         public bool Is(MenuValue<bool>? value) => value is { } its && (its.Bind is { } bind ? MenuBinding.Number(this[bind]) != 0 : its.Given == true);

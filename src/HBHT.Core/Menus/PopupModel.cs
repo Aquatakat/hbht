@@ -44,7 +44,7 @@ public sealed class PopupModel(IPopup? popup) : IMenuModel
         MenuModels.PopupLines => _lines,
         MenuModels.PopupRoom => Math.Min(Popup?.Room ?? MenuRecord.Furthest, MenuRecord.Furthest),
         MenuModels.PopupDamage => Popup?.About == PopupAbout.Trap,
-        MenuModels.PopupAbout => (int)(Popup?.About ?? PopupAbout.Anything),
+        MenuModels.PopupSubject => (Popup?.About ?? PopupAbout.Anything).ToString(),
         _ => throw new ArgumentException($"A popup has nothing called {name}.", nameof(name)),
     };
 

@@ -389,7 +389,7 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
         return new MenuElement(random.Next(4) == 0 ? null : isSane ? index == 0 ? null : names[random.Next(index)] : random.Next(9) == 0 ? "nothing" : names[random.Next(names.Length)],
             random.Next(3), Point(), Point(), Whole(), Whole(), Size(), Size(), Whole() / 2, random.Next(4) == 0 ? Whole() : null, Whole() / 2, random.Next(4) == 0 ? Whole() : null,
             random.Next(3) switch { 0 => MenuStack.Row, 1 => MenuStack.Column, _ => null }, Whole(), Point(), Sides(), Sides(),
-            Rows: random.Next(4) == 0 ? new MenuRows(random.Next(4) == 0 ? Name() : "choices", "c") : null, Visible: random.Next(5) == 0 ? new MenuGate(Name(), random.Next(2) == 0, random.Next(3) == 0 ? [0, 1] : null) : null,
+            Rows: random.Next(4) == 0 ? new MenuRows(random.Next(4) == 0 ? Name() : "choices", "c") : null, Visible: random.Next(5) == 0 ? new MenuGate(Name(), random.Next(2) == 0, random.Next(3) == 0 ? ["0", "1", "MustTake"] : null) : null,
             Opacity: random.Next(5) == 0 ? Moving() : null, Look: random.Next(3) == 0 ? null : Look,
             Image: random.Next(4) switch { 0 => new MenuValue<RecordId>(Name(), Big), 1 => Of(Small), _ => null },
             Text: random.Next(2) == 0 ? null : random.Next(2) == 0 ? "{" + Name() + "}" : Text(random), Wrap: random.Next(2) == 0, Ellipsis: random.Next(4) == 0, TextAlign: (MenuTextAlign)random.Next(3), Clip: random.Next(5) == 0)

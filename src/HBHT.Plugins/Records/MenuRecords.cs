@@ -304,8 +304,12 @@ public sealed record MenuChange([property: JsonConverter(typeof(OneOrMoreNamesCo
 /// <summary>A condition on something the menu's model knows: a flag that's on, or a text, a picture or a list that isn't empty.</summary>
 /// <param name="Bind">What it goes by, such as <c>speaking</c> or <c>speaker.name</c>.</param>
 /// <param name="Inverted">Whether it's the other way round.</param>
-/// <param name="Is">The number it has to be, or a list of those it can be. Of a list of the menu's, that's how many rows it has.</param>
-public sealed record MenuGate(string Bind, bool Inverted = false, [property: JsonConverter(typeof(OneOrMoreConverter))] IReadOnlyList<int>? Is = null);
+/// <param name="Is">What it has to be, or a list of those it can be: a number, or a name for a value that's one of a few. Of a list of the menu's, it's how many rows it has.</param>
+public sealed record MenuGate(string Bind, bool Inverted = false, [property: JsonConverter(typeof(OneOrMoreConverter))] IReadOnlyList<string>? Is = null)
+{
+    /// <summary>The number that one of <see cref="Is"/> is, or null for a name.</summary>
+    public static int? NumberOf(string said) => int.TryParse(said, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number) ? number : null;
+}
 
 /// <summary>How far an element is drawn from its place.</summary>
 /// <param name="X">How far right.</param>
@@ -575,33 +579,39 @@ public sealed class MenuValueConverter : JsonConverterFactory
     }
 }
 
-/// <summary>A list of whole numbers that one alone can be written for.</summary>
-public sealed class OneOrMoreConverter : JsonConverter<IReadOnlyList<int>>
+/// <summary>A list of whole numbers and names that one alone can be written for. A number is kept as its digits.</summary>
+public sealed class OneOrMoreConverter : JsonConverter<IReadOnlyList<string>>
 {
-    public override IReadOnlyList<int>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override IReadOnlyList<string>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        const string shape = "It's a whole number, or a list of them, such as [1, 2].";
-        if (reader.TokenType == JsonTokenType.Number)
-            return [reader.TryGetInt32(out var one) ? one : throw new JsonException(shape)];
         if (reader.TokenType != JsonTokenType.StartArray)
-            throw new JsonException(shape);
-        var all = new List<int>();
+            return [One(ref reader)];
+        var all = new List<string>();
         while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
-            all.Add(reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var number) ? number : throw new JsonException(shape));
+            all.Add(One(ref reader));
         return all;
     }
 
-    public override void Write(Utf8JsonWriter writer, IReadOnlyList<int> value, JsonSerializerOptions options)
+    private static string One(ref Utf8JsonReader reader) => reader.TokenType switch
     {
-        if (value is [var one])
+        JsonTokenType.Number when reader.TryGetInt32(out var number) => number.ToString(CultureInfo.InvariantCulture),
+        JsonTokenType.String => reader.GetString()!,
+        _ => throw new JsonException("It's a whole number or a name, or a list of them, such as [1, 2]."),
+    };
+
+    public override void Write(Utf8JsonWriter writer, IReadOnlyList<string> value, JsonSerializerOptions options)
+    {
+        if (value is not [_])
+            writer.WriteStartArray();
+        foreach (var said in value)
         {
-            writer.WriteNumberValue(one);
-            return;
+            if (MenuGate.NumberOf(said) is { } number)
+                writer.WriteNumberValue(number);
+            else
+                writer.WriteStringValue(said);
         }
-        writer.WriteStartArray();
-        foreach (var number in value)
-            writer.WriteNumberValue(number);
-        writer.WriteEndArray();
+        if (value is not [_])
+            writer.WriteEndArray();
     }
 }
 

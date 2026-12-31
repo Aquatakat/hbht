@@ -211,7 +211,7 @@ public static class MenuSituations
         [MenuModels.PopupLines] = text.Split('\n').Length,
         [MenuModels.PopupRoom] = isDamage ? MenuRecord.Furthest : room,
         [MenuModels.PopupDamage] = isDamage,
-        [MenuModels.PopupAbout] = (int)(isDamage ? PopupAbout.Trap : about),
+        [MenuModels.PopupSubject] = (isDamage ? PopupAbout.Trap : about).ToString(),
     }, new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>
     {
         [MenuModels.Choices] = [.. Answers.Take(answers).Select((a, i) => new Dictionary<string, object?> { [MenuModels.ChoiceText] = a, [MenuModels.ChoiceNumber] = i + 1 })],

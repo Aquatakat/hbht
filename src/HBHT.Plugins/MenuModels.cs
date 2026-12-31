@@ -15,6 +15,8 @@ public enum MenuValueKind
     Number,
     /// <summary>A number that needn't be whole, such as a share or an angle. No text shows it, but a size, a place or a colour can go by it.</summary>
     Measure,
+    /// <summary>One of a few names (<see cref="MenuValueInfo.Names"/>), which a gate's <see cref="MenuGate.Is"/> goes by.</summary>
+    Choice,
 }
 
 /// <summary>A value a menu's model has.</summary>
@@ -23,7 +25,8 @@ public enum MenuValueKind
 /// <param name="IsMoving">
 /// Whether it changes all the time, and so is read as the menu is drawn, which isn't laid out again for it. Only what's drawn without laying out can go by it (<see cref="MenuModels.TakesMoving"/>).
 /// </param>
-public sealed record MenuValueInfo(string Name, MenuValueKind Kind, string Description, bool IsMoving = false)
+/// <param name="Names">For a <see cref="MenuValueKind.Choice"/>, all that it can be.</param>
+public sealed record MenuValueInfo(string Name, MenuValueKind Kind, string Description, bool IsMoving = false, IReadOnlyList<string>? Names = null)
 {
     /// <summary>Whether a number can go by it, by stops or as it is: a number, or a flag, which is 0 or 1.</summary>
     public bool IsNumeric => Kind is MenuValueKind.Number or MenuValueKind.Measure or MenuValueKind.Flag;
@@ -100,7 +103,7 @@ public static class MenuModels
         MemberHealthMost = "health.most", MemberDead = "dead", MemberNumber = "number";
 
     /// <summary>A popup's, with <see cref="Choices"/>.</summary>
-    public const string PopupText = "text", PopupLines = "lines", PopupRoom = "room", PopupDamage = "damage", PopupAbout = "about";
+    public const string PopupText = "text", PopupLines = "lines", PopupRoom = "room", PopupDamage = "damage", PopupSubject = "about";
 
     /// <summary>What the Theatre's menu shows.</summary>
     public const string Films = "films", FilmText = "text", FilmSeen = "seen", FilmNumber = "number";
@@ -168,7 +171,8 @@ public static class MenuModels
             new(PopupLines, MenuValueKind.Number, "How many lines that has, before any is too long for its room."),
             new(PopupRoom, MenuValueKind.Number, "The widest that the game wants the text to be, in pixels of a screen of the original's: 150 for most, 180 for a question and 4096 for as wide as it is."),
             new(PopupDamage, MenuValueKind.Flag, "Whether it says what a trap did, with a line for each it hurt."),
-            new(PopupAbout, MenuValueKind.Number, "What it's about: 0 anything else, 1 what a trap did, 2 how making something went, 3 what must be taken, 4 a question in the pause menu, 5 one that says first what an answer would lose, 6 the save screens' question, and 7 how many to sell or drop."),
+            new(PopupSubject, MenuValueKind.Choice, "What it's about: Trap, what one did; Making, how making something or healing someone went; MustTake, what can't be left; Question, one in the pause menu; Warning, one that says first what an answer would lose; Save, the save screens'; Amount, how many to sell or drop; and Anything, the rest.",
+                Names: Enum.GetNames<PopupAbout>()),
         ],
         [
             new(Choices, "The answers to a question, none in a message.", HasCursor: true,

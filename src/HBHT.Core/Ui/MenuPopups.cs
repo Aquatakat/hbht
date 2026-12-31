@@ -1,3 +1,4 @@
+using HBHT.Plugins;
 using HBHT.Core.Characters;
 using HBHT.Plugins.Records;
 

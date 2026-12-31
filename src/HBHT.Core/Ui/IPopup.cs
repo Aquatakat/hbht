@@ -1,3 +1,5 @@
+using HBHT.Plugins;
+
 namespace HBHT.Core.Ui;
 
 /// <summary>What counts ticks for a menu that's a record, so that what's gone goes on fading by it (<see cref="Menus.IMenuModel.Ticks"/>).</summary>
@@ -12,34 +14,6 @@ public sealed class MenuClock : IMenuClock
     public int Ticks { get; private set; }
 
     public void Step() => Ticks++;
-}
-
-/// <summary>What a popup is about, which its menu goes by as a number (docs/systems/menus.md#popup). A number is never changed.</summary>
-public enum PopupAbout
-{
-    /// <summary>Anything else: a message wherever it is, or a question over the world.</summary>
-    Anything = 0,
-
-    /// <summary>What a trap did, with a line for each it hurt.</summary>
-    Trap = 1,
-
-    /// <summary>How making something, or healing someone, went.</summary>
-    Making = 2,
-
-    /// <summary>That there's something here that must be taken.</summary>
-    MustTake = 3,
-
-    /// <summary>A question in the pause menu.</summary>
-    Question = 4,
-
-    /// <summary>One that says first what an answer would lose.</summary>
-    Warning = 5,
-
-    /// <summary>The save and load screens' question.</summary>
-    Save = 6,
-
-    /// <summary>How many to sell, or to drop.</summary>
-    Amount = 7,
 }
 
 /// <summary>A message or a question over what's under it, wherever it is, as its menu is told of it (<see cref="Menus.PopupModel"/>).</summary>

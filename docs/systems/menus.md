@@ -96,7 +96,7 @@ A `menulook` is how a box, a picture and a text look: the text's `font`, `size` 
 
 A text names what it shows in braces, `{speaker.name}`. There's no way to write a brace that isn't one. What a name stands for is put in as it is and not looked through again. A picture is an ID, or `{ "bind": "speaker.portrait", "otherwise": "aidyn:image/0x0125" }`. There are no expressions.
 
-**`visible`** goes by whether there's any of something: a flag that's on, or a text, picture, number or list that isn't empty, 0 or none. With `is`, a number or a list of them, it goes by whether it's one of those, and for a list of the model's, whether it has that many rows: `{ "bind": "party", "is": [2, 3, 4] }`.
+**`visible`** goes by whether there's any of something: a flag that's on, or a text, picture, number or list that isn't empty, 0 or none. With `is`, a number, one of the names a value may be, or a list of either, it goes by whether it's one of those, and for a list of the model's, whether it has that many rows: `{ "bind": "party", "is": [2, 3, 4] }`.
 
 **A number, a size or a colour goes by a number with `stops`:** `{ "bind": "time.hour", "stops": [[5, 0.3], [7, 0.6]] }`. Each stop is at a number and says what the property is there, with an even way between two, and past the ends it stays. A flag is 0 or 1. A size's stops are all pixels or all shares. A number with no `stops` is the value as it is. `MenuValue<T>` is the one shape for a property that can be bound (`MenuBinding` works one out).
 
@@ -150,7 +150,7 @@ What a menu can show. A row's values come after what the element with `rows` cal
 | `party`: `dead` | flag | Whether they're dead |
 | `party`: `number` | number | Which place it is, from 1 |
 
-A **measure** needn't be whole, and no text shows one. There's no name for where the player is, as the game shows none. What it has is changed all over the game, so `TrekHudModel` looks it over each time it's asked for its `Version`, which allocates nothing, and counts the time and the date only once a menu has shown them.
+A **measure** needn't be whole, and no text shows one. A **choice** is one of a few names, which `is` goes by. There's no name for where the player is, as the game shows none. What it has is changed all over the game, so `TrekHudModel` looks it over each time it's asked for its `Version`, which allocates nothing, and counts the time and the date only once a menu has shown them.
 
 ### `Popup`
 
@@ -162,7 +162,7 @@ A message, what a trap did, or a question, over the world, the pause menu, a sho
 | `lines` | number | How many lines that has, before any is too long for its room |
 | `room` | number | The widest the game wants the text to be, in pixels of the original's screen: 150 for most messages and the pause menu's questions, 155 for what must be taken, 160 for how many to sell, 180 for a question over the world, and 4,096 for as wide as it is |
 | `damage` | flag | Whether it says what a trap did, with a line for each it hurt |
-| `about` | number | What it's about: 0 anything else, 1 what a trap did, 2 how making or healing went, 3 what must be taken, 4 a question in the pause menu, 5 one that says first what an answer would lose, 6 the save screens' question, 7 how many to sell or drop (`PopupAbout`) |
+| `about` | choice | What it's about: `Trap`, what one did; `Making`, how making or healing went; `MustTake`; `Question`, one in the pause menu; `Warning`, one that says first what an answer would lose; `Save`, the save screens'; `Amount`, how many to sell or drop; or `Anything` (`PopupAbout`) |
 | `choices` | list, with a cursor | The answers to a question, none in a message |
 | `choices`: `text` | text | What the answer says |
 | `choices`: `number` | number | Its place, from 1 |
@@ -270,7 +270,7 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - Numbers out of range: 4,096 pixels either way, a share past its whole, a fade or a pulse past a minute.
 - A `size` for a font that's a picture of its letters, or one that isn't from 1 to 1,000.
 - `stops` that aren't from the least number to the most, or two at one, or fewer than two; a size's of both pixels and shares; and a colour with none.
-- A moving value where it can't go, with what can go by it. A number for a flag, `is` with a text or a picture, and `otherwise` on anything but a picture.
+- A moving value where it can't go, with what can go by it. A number for a flag, `is` with a text or a picture, or with a name the value never is, and `otherwise` on anything but a picture.
 - `turn`, `tint` or `scale` with no picture, `scale` with a size that the picture is drawn at, and a `map` in a menu with no minimap, in a row, or in an element with no size.
 - `scroll` with no rows, or with rows side by side, or on a list that's as large as its rows; a `change` that's for nothing, or a slide that goes nowhere; and a `press` for what the model can't be asked for, or for a row outside its list's.
 - A text with no look or whose look has no colour; `wrap` with `ellipsis`; a look with both a box and slices.

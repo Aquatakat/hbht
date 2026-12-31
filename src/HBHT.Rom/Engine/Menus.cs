@@ -175,46 +175,43 @@ public static class Menus
     {
         ["popup"] = new(Width: MenuSize.Fill, Height: MenuSize.Fill),
         ["notice"] = new("popup", Width: MenuSize.Fill, Height: MenuSize.Fill, Visible: new MenuGate(MenuModels.Choices, Inverted: true)),
-        ["message"] = new("notice", At: Middle, X: 4, Padding: new MenuSides(4, 4, 4, 1), Look: Panel, Visible: About(PopupAnything)),
+        ["message"] = new("notice", At: Middle, X: 4, Padding: new MenuSides(4, 4, 4, 1), Look: Panel, Visible: About(PopupAbout.Anything)),
         ["message_text"] = new("message", MaxWidth: new MenuValue<int>(MenuModels.PopupRoom, null), Look: Message, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
-        ["damage"] = new("notice", 1, At: Middle, X: 4, Stack: MenuStack.Column, Padding: new MenuSides(4, 4, 20), Look: Panel, Visible: About(PopupTrap)),
+        ["damage"] = new("notice", 1, At: Middle, X: 4, Stack: MenuStack.Column, Padding: new MenuSides(4, 4, 20), Look: Panel, Visible: About(PopupAbout.Trap)),
         ["damage_text"] = new("damage", Margin: new MenuSides(Bottom: -4), Look: Damage, Text: $"{{{MenuModels.PopupText}}}"),
         ["damage_room"] = new("damage", 1, Height: new MenuValue<MenuSize>(MenuModels.PopupLines, null, [new(0, MenuSize.Pixels(0)), new(100, MenuSize.Pixels(200))])),
         // 16 wider and 5 taller than its text comes to in its room, which only gives the box its size, as the text itself wraps in all of that.
-        ["made"] = new("notice", 2, At: Middle, X: 4, Padding: new MenuSides(4, 4, 4, 6), Look: Panel, Visible: About(PopupMaking)),
+        ["made"] = new("notice", 2, At: Middle, X: 4, Padding: new MenuSides(4, 4, 4, 6), Look: Panel, Visible: About(PopupAbout.Making)),
         ["made_size"] = new("made", MaxWidth: new MenuValue<int>(MenuModels.PopupRoom, null), Margin: new MenuSides(Right: 16), Opacity: 0, Look: Message, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
         ["made_text"] = new("made", 1, MaxWidth: 166, Look: Message, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
-        ["must_take"] = new("notice", 3, At: Middle, X: 4, Width: MenuSize.Pixels(163), Height: MenuSize.Pixels(40), Padding: new MenuSides(4, 4, 4), Look: Panel, Visible: About(PopupMustTake)),
+        ["must_take"] = new("notice", 3, At: Middle, X: 4, Width: MenuSize.Pixels(163), Height: MenuSize.Pixels(40), Padding: new MenuSides(4, 4, 4), Look: Panel, Visible: About(PopupAbout.MustTake)),
         ["must_take_text"] = new("must_take", Width: MenuSize.Fill, Look: Asked, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
         ["asking"] = new("popup", 1, Width: MenuSize.Fill, Height: MenuSize.Fill, Visible: new MenuGate(MenuModels.Choices)),
         ["question"] = new("asking", 1, At: Middle, Width: new MenuValue<MenuSize>(MenuModels.PopupRoom, null), Stack: MenuStack.Column, Gap: 10, Margin: new MenuSides(Top: 1), Look: Panel,
-            Visible: About(PopupAnything)),
+            Visible: About(PopupAbout.Anything)),
         ["question_text"] = new("question", Width: MenuSize.Fill, Look: Question, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
         ["answers"] = new("question", 1, Width: MenuSize.Fill, Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "answer")),
         ["answer"] = new("answers", Width: MenuSize.Fill, Margin: new MenuSides(Left: -1, Right: -1), Look: Answer, Text: $"{{answer.{MenuModels.ChoiceText}}}", Wrap: true),
         // The pause menu's questions: a warning is 8 over its answers, and the others are right on theirs.
         ["ask"] = new("asking", 2, At: Middle, Width: new MenuValue<MenuSize>(MenuModels.PopupRoom, null), Stack: MenuStack.Column, Margin: new MenuSides(Top: 1), Look: Panel,
-            Visible: About(PopupQuestion, PopupWarning)),
+            Visible: About(PopupAbout.Question, PopupAbout.Warning)),
         ["ask_text"] = new("ask", Width: MenuSize.Fill, Look: Asked, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
-        ["ask_gap"] = new("ask", 1, Height: MenuSize.Pixels(8), Visible: About(PopupWarning)),
+        ["ask_gap"] = new("ask", 1, Height: MenuSize.Pixels(8), Visible: About(PopupAbout.Warning)),
         ["options"] = new("ask", 2, Width: MenuSize.Fill, Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "answer")),
         ["option"] = new("options", Width: MenuSize.Fill, Margin: new MenuSides(Left: -1, Right: -1), Look: Option, Text: $"{{answer.{MenuModels.ChoiceText}}}", Wrap: true),
-        ["save"] = new("asking", 3, At: Middle, Width: new MenuValue<MenuSize>(MenuModels.PopupRoom, null), Stack: MenuStack.Column, Margin: new MenuSides(Top: 1), Look: Panel, Visible: About(PopupSave)),
+        ["save"] = new("asking", 3, At: Middle, Width: new MenuValue<MenuSize>(MenuModels.PopupRoom, null), Stack: MenuStack.Column, Margin: new MenuSides(Top: 1), Look: Panel, Visible: About(PopupAbout.Save)),
         ["save_text"] = new("save", Width: MenuSize.Fill, Look: Message, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
         ["save_options"] = new("save", 1, Width: MenuSize.Fill, Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "answer")),
         ["save_option"] = new("save_options", Width: MenuSize.Fill, Margin: new MenuSides(Left: -1, Right: -1), Look: SaveOption, Text: $"{{answer.{MenuModels.ChoiceText}}}", Wrap: true),
         // How many to sell or drop: 4 beyond its text above and below.
         ["amount"] = new("asking", 4, At: Middle, Width: new MenuValue<MenuSize>(MenuModels.PopupRoom, null), Stack: MenuStack.Column, Gap: 8, Padding: new MenuSides(Top: 4, Bottom: 4), Look: Panel,
-            Visible: About(PopupAmount)),
+            Visible: About(PopupAbout.Amount)),
         ["amount_text"] = new("amount", Width: MenuSize.Fill, Look: Asked, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
         ["amounts"] = new("amount", 1, Width: MenuSize.Fill, Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "answer")),
         ["amount_option"] = new("amounts", Width: MenuSize.Fill, Look: Option, Text: $"{{answer.{MenuModels.ChoiceText}}}", Wrap: true),
     }, "A popup", FadeIn: 4, FadeOut: 4, Styles: Styles.ToDictionary(s => s.Id, s => new MenuInStyle(s.Lines, "popup")));
 
-    // What a popup is about, by the numbers its model gives (PopupAbout, which is the core's).
-    private const int PopupAnything = 0, PopupTrap = 1, PopupMaking = 2, PopupMustTake = 3, PopupQuestion = 4, PopupWarning = 5, PopupSave = 6, PopupAmount = 7;
-
-    private static MenuGate About(params int[] about) => new(MenuModels.PopupAbout, Is: about);
+    private static MenuGate About(params PopupAbout[] about) => new(MenuModels.PopupSubject, Is: [.. about.Select(a => a.ToString())]);
 
     /// <summary>
     /// The Theatre's page of the System tab, in the original's 320 × 240 frame in the middle of the screen: its title's picture at y 50, and its rows 16 apart from y 90, each centred on x 160 with the space the DB ends it with.

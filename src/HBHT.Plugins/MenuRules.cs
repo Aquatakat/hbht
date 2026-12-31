@@ -311,9 +311,16 @@ internal static partial class MenuRules
                 else if (gate is { IsMoving: true })
                     yield return ("visible.bind", Moves("visible", visible.Bind));
                 else if (visible.Is is { Count: 0 })
-                    yield return ("visible.is", $"{name}'s visible has no numbers in its is, so it would never be there. Take it out, or give it at least one.");
+                    yield return ("visible.is", $"{name}'s visible has nothing in its is, so it would never be there. Take it out, or give it at least one.");
+                else if (visible.Is is { } those && gate is { Kind: MenuValueKind.Choice, Names: { } names })
+                {
+                    foreach (var other in those.Where(o => !names.Contains(o)))
+                        yield return ("visible.is", $"{visible.Bind} is never \"{other}\".{Forms.TypedPath.Likely(other, names)}");
+                }
                 else if (visible.Is is not null && gate is { IsNumeric: false })
                     yield return ("visible.is", $"{visible.Bind} is no number, so it can't be one of those in is.{Offer(scope, v => v is { IsNumeric: true, IsMoving: false })}");
+                else if (visible.Is?.FirstOrDefault(i => MenuGate.NumberOf(i) is null) is { } word)
+                    yield return ("visible.is", $"{visible.Bind} is a number, and never \"{word}\".");
             }
             foreach (var problem in Bindable("opacity", e.Opacity, o => InRange(o, 0, 1), "from 0, for nothing of it, to 1").Concat(Bindable("tint", e.Tint, _ => true, "")))
                 yield return problem;
@@ -361,7 +368,7 @@ internal static partial class MenuRules
                     else if (value.Kind is not (MenuValueKind.Text or MenuValueKind.Number))
                     {
                         yield return ("text", value.Kind == MenuValueKind.Measure ? $"{{{part.Text}}} is a number for a size, a place or a colour to go by, and no text shows it.{Offer(scope, MenuValueKind.Text)}"
-                            : $"{{{part.Text}}} is {(value.Kind == MenuValueKind.Image ? "a picture, which goes in image" : "a flag, which goes in visible")}, not text.");
+                            : $"{{{part.Text}}} is {(value.Kind == MenuValueKind.Image ? "a picture, which goes in image" : value.Kind == MenuValueKind.Choice ? "a name for visible's is to go by" : "a flag, which goes in visible")}, not text.");
                     }
                 }
                 if (braces is not null)

@@ -175,7 +175,8 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "hud": { "glide": -1 } }""", "hud.glide", "hud's glide takes from 0 to 3600 ticks, and there are 60 in a second." },
         { """{ "needle": { "scale": 0.5, "width": 10 } }""", "needle.scale", "needle has a width, which its picture is drawn at, so its scale does nothing: take one of them out." },
         { """{ "hud": { "visible": { "bind": "date", "is": 1 } } }""", "hud.visible.is", "date is no number, so it can't be one of those in is. There's raised, outdoors, sky, minimap, moon.phase, moon.waxing, gold." },
-        { """{ "hud": { "visible": { "bind": "party", "is": [] } } }""", "hud.visible.is", "hud's visible has no numbers in its is, so it would never be there. Take it out, or give it at least one." },
+        { """{ "hud": { "visible": { "bind": "party", "is": "two" } } }""", "hud.visible.is", "party is a number, and never \"two\"." },
+        { """{ "hud": { "visible": { "bind": "party", "is": [] } } }""", "hud.visible.is", "hud's visible has nothing in its is, so it would never be there. Take it out, or give it at least one." },
         { """{ "map": { "width": null } }""", "map.map", "map shows the minimap, which has no size of its own: give map a width." },
         { """{ "face": { "map": {}, "width": 5, "height": 5 } }""", "face.map", "face is in a list's row, and there's one minimap: put it outside the list." },
         { """{ "face": { "text": "{member.health}", "look": "aidyn:menulook/conversation_line" } }""", "face.text",
@@ -209,10 +210,10 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Empty(set.ValidateHeld().Problems);
         var hud = RecordId.Named(RecordTypes.Menu, "trek_hud");
         var menu = set.Get<MenuRecord>(hud);
-        Assert.Equal([2, 3, 4], menu.Elements["party"].Visible!.Is!);
+        Assert.Equal(["2", "3", "4"], menu.Elements["party"].Visible!.Is!);
         Assert.True(JsonNode.DeepEquals(set.GetJson(hud), JsonSerializer.SerializeToNode(menu, PluginJson.Options)));
         // One number is as good as a list of it.
-        Assert.Equal([2], With("""{ "patch": "aidyn:menu/trek_hud", "elements": { "party": { "visible": { "bind": "party", "is": 2 } } } }""").Get<MenuRecord>(hud).Elements["party"].Visible!.Is!);
+        Assert.Equal(["2"], With("""{ "patch": "aidyn:menu/trek_hud", "elements": { "party": { "visible": { "bind": "party", "is": 2 } } } }""").Get<MenuRecord>(hud).Elements["party"].Visible!.Is!);
     }
 
     /// <summary>A list that scrolls, a change and a press are sound, and read back as they were.</summary>
@@ -308,6 +309,16 @@ public sealed class MenuRecordTests : IDisposable
         Assert.EndsWith("battle_ranged_right, battle_pause.", message, StringComparison.Ordinal);
         Assert.Equal(["line's text has 33 different buttons, and 32 is the most."], Messages(Patch($$"""{ "line": { "text": "{{string.Concat(MenuButtonNames.Actions.Select(a => $"{{button.{a.Id}}}"))}}" } }""")));
         Assert.Contains("{button.use} is the button for a control, so a row can't be called \"button\".", Messages(Patch("""{ "choices": { "rows": { "bind": "choices", "as": "button" } } }""")));
+    }
+
+    /// <summary>A value that's one of a few names is gone by with those alone.</summary>
+    [Fact]
+    public void AGateGoesByTheNamesThatAValueMayBe()
+    {
+        static string Popup(string visible) => $$"""{ "patch": "aidyn:menu/popup", "elements": { "a": { "visible": {{visible}} } } }""";
+        Assert.Empty(Messages(Popup("""{ "bind": "about", "is": ["MustTake", "Making"] }""")));
+        Assert.Equal(["about is never \"MustTak\". Did you mean MustTake?"], Messages(Popup("""{ "bind": "about", "is": "MustTak" }""")));
+        Assert.Single(Messages(Popup("""{ "bind": "about", "is": 3 }""")));
     }
 
     [Fact]
@@ -428,7 +439,7 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Contains("raised", by, StringComparison.Ordinal);
         Assert.Contains("a row of party's health", by, StringComparison.Ordinal);
         Assert.DoesNotContain("speaker.name", by, StringComparison.Ordinal);
-        Assert.Equal(["integer", "array", "null"], element["visible"]!["properties"]!["is"]!["type"]!.AsArray().Select(t => (string)t!));
+        Assert.Equal(["integer", "string", "array", "null"], element["visible"]!["properties"]!["is"]!["type"]!.AsArray().Select(t => (string)t!));
         var image = element["image"]!["anyOf"]!.AsArray();
         Assert.Equal(["image"], image[0]!["x-refersTo"]!.AsArray().Select(t => (string)t!));
         Assert.Contains("speaker.portrait", (string)image[1]!["properties"]!["bind"]!["description"]!, StringComparison.Ordinal);

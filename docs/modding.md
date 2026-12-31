@@ -706,7 +706,7 @@ A message such as how much gold you picked up, what a trap did, and a question s
 ]
 ```
 
-If you make one of your own, give it somewhere to show `choices`. Without them the player can't see what they're answering, though the buttons still work. To have some look different from the rest, go by `about`, a number for what the popup is about: `"visible": { "bind": "about", "is": [3] }` is only for what must be taken. `fadeIn` and `fadeOut` are only how it looks: the game takes a press a fifteenth of a second after it comes up, and goes on as soon as it's closed.
+If you make one of your own, give it somewhere to show `choices`. Without them the player can't see what they're answering, though the buttons still work. To have some look different from the rest, go by `about`, which names what the popup is about: `"visible": { "bind": "about", "is": "MustTake" }` is only for what must be taken. `fadeIn` and `fadeOut` are only how it looks: the game takes a press a fifteenth of a second after it comes up, and goes on as soon as it's closed.
 
 ### Long lists, and things to click
 
