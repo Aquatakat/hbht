@@ -77,14 +77,24 @@ public static class SystemMenus
         new(SlotLit, "Where the next letter of a name goes, at its brightest", Box: new BoxStyle(LightGrey)),
     ];
 
+    /// <summary>One of 1.0's pulses, which goes toward a colour by whole parts of a step, so it turns back a little short of it (<c>WidgetScrollMenu.Step</c>).</summary>
+    /// <param name="steps">How many steps it would take to be there.</param>
+    /// <param name="turn">The step it turns back at.</param>
+    private static ColorPulse Reaching(Rgba from, Rgba to, int steps, int turn)
+    {
+        return new(new Rgba(Part(from.R, to.R), Part(from.G, to.G), Part(from.B, to.B), Part(from.A, to.A)), 2 * turn);
+
+        byte Part(byte a, byte b) => (byte)(a + (b - a) / steps * turn);
+    }
+
     private static IEnumerable<MenuLookRecord> LooksOf(Side side)
     {
         var (on, from, to) = side.IsBoxed ? (" in a box", Grey, White) : ("", new Rgba(68, 42, 34, 255), new Rgba(151, 141, 191, 255));
-        var chosen = new MenuChosen(Pulse: new ColorPulse(side.IsBoxed ? Grey : Brown with { A = 15 }, 40));
+        var chosen = new MenuChosen(Pulse: Reaching(side.Ink, side.IsBoxed ? Grey : Brown with { A = 15 }, 20, 20));
         var heading = side.IsBoxed ? Dim : new Rgba(90, 55, 45, 255);
         return
         [
-            new(side.Of("system_item"), $"The System tab's list{on}", Color: side.Ink, Chosen: new MenuChosen(from, new ColorPulse(to, 38))),
+            new(side.Of("system_item"), $"The System tab's list{on}", Color: side.Ink, Chosen: new MenuChosen(from, Reaching(from, to, 20, 19))),
             new(side.Of("system_note"), $"What the System tab says besides{on}", Color: side.IsBoxed ? Dim : Brown),
             new(side.Of("options_row"), $"The options{on}", Color: side.Ink, Chosen: chosen),
             new(side.Of("options_row_slim"), $"What an option is set to{on}, where it's long", Font: Slim, Color: side.Ink, Chosen: chosen),
@@ -92,7 +102,7 @@ public static class SystemMenus
             new(side.Of("options_heading_slim"), $"A control that waits for a button{on}, where that's long", Font: Slim, Color: heading),
             new(side.Of("saves_text"), $"What the save and load screens say of a game{on}", Color: side.Ink),
             new(side.Of("saves_text_slim"), $"A saved game's name{on}, where it's long", Font: Slim, Color: side.Ink),
-            new(side.Of("saves_action"), $"What can be done with a saved game{on}", Color: side.Ink, Chosen: new MenuChosen(from, new ColorPulse(to, 28))),
+            new(side.Of("saves_action"), $"What can be done with a saved game{on}", Color: side.Ink, Chosen: new MenuChosen(from, Reaching(from, to, 15, 14))),
             new(side.Of("naming_letter"), $"A name's letters{on} as it's entered", Color: side.Ink, Chosen: new MenuChosen(DarkGrey, new ColorPulse(LightGrey, 54))),
             new(side.Of("naming_key"), $"The keys{on} that a name is entered with", Color: side.Ink, Chosen: new MenuChosen(new Rgba(0, 0, 0, 255))),
         ];
@@ -271,12 +281,14 @@ public static class SystemMenus
         const string its_ = MenuModels.ShownSave + ".";
 
         its[side.Name] = new("menu", side.IsBoxed ? 1 : 0, At: Middle, Width: Px(320), Height: Px(240), Visible: side.Here, Opacity: side.Shown);
-        its[N("panel")] = new(side.Name, X: 67, Y: 24, Width: Px(219), Height: Px(192), Look: side.IsBoxed ? Box : null, Clip: new MenuClipping());
+        if (side.IsBoxed)
+            its[N("box")] = new(side.Name, X: 67, Y: 24, Width: Px(219), Height: Px(192), Look: Box);
+        its[N("panel")] = new(side.Name, 2, X: 67, Y: 24, Width: Px(219), Height: Px(192), Clip: new MenuClipping());
         foreach (var (name, image, gate) in new[] { ("save", MenuImages.SaveTitle, new MenuGate(MenuModels.Saving)), ("load", MenuImages.LoadTitle, Not(MenuModels.Saving)) })
             its[N(name)] = side.IsBoxed ? new(N("panel"), At: Top, Image: Of(image), Visible: gate) : new(N("panel"), X: 65, Image: Of(image), Visible: gate);
 
         // What slides, from the panel's corner.
-        its[N("slot")] = new(N("panel"), 1, Width: Px(219), Height: Px(192), Change: new MenuChange([MenuModels.SaveSlotShown], 30, MenuChangeHow.Slide, X: 219), Ease: MenuEase.Out);
+        its[N("slot")] = new(N("panel"), 1, Width: Px(219), Height: Px(192), Change: new MenuChange([MenuModels.SavesTurned], 30, MenuChangeHow.Slide, X: 219), Ease: MenuEase.Out);
         its[N("picture")] = new(N("slot"), X: 6, Y: 28, Width: Px(104), Height: Px(78), Image: new MenuValue<RecordId>(its_ + MenuModels.SavePicture, null));
         for (var i = 0; i < MenuModels.SavePortraits; i++)
             its[N($"portrait_{i + 1}")] = new(N("slot"), 1 + i, X: 6 + 55 * i, Y: 109, Width: Px(40), Height: Px(40), Image: new MenuValue<RecordId>(its_ + MenuModels.PortraitOf(i + 1), null));
@@ -290,8 +302,9 @@ public static class SystemMenus
         its[N("only_after")] = new(N("last"), Y: 2, Image: Of(MenuImages.SliderRight), Tint: side.Ink, Visible: new MenuGate(MenuModels.SaveAfter));
         its[N("to_after")] = new(N("more"), 2, X: 24, Width: Px(23), Height: Px(12), Press: MenuModels.SaveNext, Visible: new MenuGate(MenuModels.SaveAfter));
 
+        // Under the pictures, which a long name goes by behind.
         its[N("words")] = new(side.Name, 1, X: 67, Y: 24, Width: Px(253), Height: Px(192), Clip: new MenuClipping());
-        its[N("said")] = new(N("words"), Width: Px(253), Height: Px(192), Change: new MenuChange([MenuModels.SaveSlotShown], 30, MenuChangeHow.Slide, X: 219), Ease: MenuEase.Out);
+        its[N("said")] = new(N("words"), Width: Px(253), Height: Px(192), Change: new MenuChange([MenuModels.SavesTurned], 30, MenuChangeHow.Slide, X: 219), Ease: MenuEase.Out);
         its[N("game")] = new(N("said"), Width: All, Height: All, Visible: new MenuGate(its_ + MenuModels.SaveThere));
         its[N("name")] = new(N("game"), X: 116, Y: 87, MaxWidth: 129, Look: text, Narrow: side.Of("saves_text_slim"), Text: $"{{{its_}{MenuModels.SaveName}}}");
         its[N("hours")] = new(N("game"), 1, X: 116, Y: 98, Look: text, Text: $"{{{its_}{MenuModels.SaveHours}}}");
@@ -301,7 +314,7 @@ public static class SystemMenus
         its[N("no_games")] = new(N("no_game"), 1, X: side.IsBoxed ? -7 : 6, Y: 87, Width: Px(233), Look: side.Of("system_note"), Text: $"{{{its_}{MenuModels.SaveName}}}", TextAlign: MenuTextAlign.Center, Visible: Not(MenuModels.Saving));
 
         // The cursor's row doesn't pulse under a question.
-        its[N("actions")] = new(side.Name, 2, X: 237, Y: 180, Width: Px(83), Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Actions, Action));
+        its[N("actions")] = new(side.Name, 3, X: 237, Y: 180, Width: Px(83), Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Actions, Action));
         its[N("action")] = new(N("actions"), Width: MenuSize.Fill, Height: Px(11), Look: side.Of("saves_action"), Text: $"{{{Action}.{MenuModels.ActionText}}}", Visible: Not(MenuModels.Asking));
         its[N("action_asked")] = new(N("actions"), 1, Width: MenuSize.Fill, Height: Px(11), Look: text, Text: $"{{{Action}.{MenuModels.ActionText}}}", Visible: new MenuGate(MenuModels.Asking));
         return its;

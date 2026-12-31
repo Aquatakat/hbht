@@ -305,6 +305,7 @@ The save and load screens. What's shown is `save.name` and so on, and `saves` ha
 | `saving` | flag | Whether it's to save the game. If not, it's to load one |
 | `count` | number | How many there are, a new one still to be made among them |
 | `slot` | number | Which is shown, from 1, or 0 with none |
+| `turned` | number | How far the player has turned through them since the screen came up: more for each one on, and less for each back. A game that's saved or deleted leaves it, so what slides by it doesn't then |
 | `before` | flag | Whether there's one before the one that's shown |
 | `after` | flag | Whether there's one after it |
 | `asking` | flag | Whether there's a question over it |
@@ -537,11 +538,11 @@ Five menus, `aidyn:menu/system`, `options`, `saves`, `naming` and [the Theatre](
 - **Each is there twice, by `where` it's up:** elements that begin `paper_` are on the pause menu's paper, in the original's 320 × 240 frame, and those that begin `boxed_` are in a feathered black box, for the title and the short pause. The two have looks of their own (`options_row` and `title_options_row`).
 - **A page comes and goes by two [tracks](#tracks),** `quickly` on the paper and `slowly` in a box, 60 and 20 of 255 a tick, as 1.0 has them. The core counts the same ticks (`SystemMenu.Fading`), and takes presses meanwhile.
 - **Where a page has scrolled to is the menu's,** as with [any list](#a-list-that-scrolls). A tape from before that still has the wheel's scroll of a page on it (`Pointed.View`), which does nothing.
-- **A save's page slides** by a `change` for `slot`, 30 ticks of 1.0's 60, the user's choice ([the slide](pause-menu.md#saving-and-loading)).
+- **A save's page slides** by a `change` for `turned`, 30 ticks of 1.0's 60, the user's choice ([the slide](pause-menu.md#saving-and-loading)).
 
 **What a menu shows never changes what's allowed.** Saving where the game can't be saved, loading in a battle and fleeing where that's not to be had are refused by the core, whoever asks.
 
-**No mod can lock a player out of a row.** The stick and the keys go through the core's rows whatever a menu shows. While the cursor is on a row that a mod's list or options have no element for, the game's own menu is up in place of it, and the mod's is back once the cursor is on one that it has (`SystemMenusView.Whole`, by `MenuRun.Has`). So Controls and Quit can always be had, a mod that leaves a row out sees that it did, and nothing of it is the core's or on a tape. An element that's there and can't be seen, being clear or off the screen, counts as there.
+**No mod can lock a player out of a row.** The stick and the keys go through the core's rows whatever a menu shows. While the cursor is on a row that a mod's list or options have no element for, the game's own menu is up in place of it, and the mod's is back once the cursor is on one that it has (`SystemMenusView.Whole`, by `MenuRun.Has`). The list is only asked while it's up itself, as it has no rows under its own pages. So Controls and Quit can always be had, a mod that leaves a row out sees that it did, and nothing of it is the core's or on a tape. An element that's there and can't be seen, being clear or off the screen, counts as there.
 
 ## The title and the short pause
 

@@ -38,6 +38,7 @@ public sealed class SavesModel(SaveMenu? saves, SystemPlace where = SystemPlace.
         MenuModels.Where => where.ToString(),
         MenuModels.Saving => Saves!.Saving,
         MenuModels.SaveCount => Saves!.Slots.Count,
+        MenuModels.SavesTurned => Saves!.Turned,
         MenuModels.SaveSlotShown => Math.Min(Saves!.Slot + 1, Saves.Slots.Count),
         MenuModels.SaveBefore => Saves!.Slot > 0,
         MenuModels.SaveAfter => Saves!.Slot < Saves.Slots.Count - 1,

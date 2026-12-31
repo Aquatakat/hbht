@@ -25,7 +25,9 @@ internal sealed class SystemMenusView
         /// <summary>Puts the menu that has the cursor's row in sight.</summary>
         public void Show(MenuTab tab)
         {
-            var isThere = !view.Model.Shown || view.Model.Version == 0 || view.Has(list, view.Model.Cursor(list));
+            // The list has no rows under its own pages, and goes as what it was, as one that's on its way out does.
+            var isUp = view.Model.Shown && view.Model is not SystemModel { System.Page: not SystemPage.List };
+            var isThere = !isUp || view.Has(list, view.Model.Cursor(list));
             if (!isThere && _own is null && !_hasNone)
             {
                 if (view.Menu.Menu is { } its && plugins.MenuInBase(RecordId.Named(RecordTypes.Menu, its.Kind.ToString().ToLowerInvariant())) is { } own)
@@ -35,8 +37,7 @@ internal sealed class SystemMenusView
             }
             if (_own is null)
                 return;
-            // One that's on its way out goes as what it was.
-            if (view.Model.Shown)
+            if (isUp)
                 (view.Visible, _own.Visible) = (isThere, !isThere);
             _own.Model = view.Model;
         }

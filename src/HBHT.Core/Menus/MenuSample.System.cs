@@ -110,7 +110,7 @@ public static partial class MenuSituations
         SaveAction[] can = count == 0 ? [SaveAction.Exit] : isSaving && shown == 1 ? [SaveAction.Save, SaveAction.Exit] : [isSaving ? SaveAction.Save : SaveAction.Load, SaveAction.Delete, SaveAction.Exit];
         var values = new Dictionary<string, object?>
         {
-            [MenuModels.Where] = where.ToString(), [MenuModels.Saving] = isSaving, [MenuModels.SaveCount] = count, [MenuModels.SaveSlotShown] = shown, [MenuModels.Asking] = isAsking,
+            [MenuModels.Where] = where.ToString(), [MenuModels.Saving] = isSaving, [MenuModels.SaveCount] = count, [MenuModels.SaveSlotShown] = shown, [MenuModels.SavesTurned] = shown, [MenuModels.Asking] = isAsking,
             [MenuModels.SaveBefore] = shown > 1, [MenuModels.SaveAfter] = shown < count,
         };
         foreach (var (name, value) in saves.ElementAtOrDefault(shown - 1) ?? Said(SaveMenu.NoSaves))

@@ -17,7 +17,7 @@ public static partial class MenuModels
         SetVolume = "volume";
 
     /// <summary>The save and load screens'.</summary>
-    public const string Saving = "saving", SaveSlotShown = "slot", SaveCount = "count", Asking = "asking", ShownSave = "save", SaveThere = "there", SaveName = "name", SaveHours = "hours", SavePicture = "picture",
+    public const string Saving = "saving", SaveSlotShown = "slot", SavesTurned = "turned", SaveCount = "count", Asking = "asking", ShownSave = "save", SaveThere = "there", SaveName = "name", SaveHours = "hours", SavePicture = "picture",
         SavePortrait = "portrait", SaveNumber = "number", Saves = "saves", Actions = "actions", ActionIs = "action", ActionText = "text", ActionNumber = "number", SavePrevious = "previous", SaveNext = "next",
         ShowSave = "show", SaveBefore = "before", SaveAfter = "after";
 
@@ -108,6 +108,7 @@ public static partial class MenuModels
         new(Saving, MenuValueKind.Flag, "Whether it's to save the game. If not, it's to load one."),
         new(SaveCount, MenuValueKind.Number, "How many there are, a new one still to be made among them."),
         new(SaveSlotShown, MenuValueKind.Number, "Which is shown, from 1, or 0 with none."),
+        new(SavesTurned, MenuValueKind.Number, "How far the player has turned through them since the screen came up: more for each one on, and less for each back. A game that's saved or deleted leaves it, so what slides by it doesn't then."),
         new(SaveBefore, MenuValueKind.Flag, "Whether there's one before the one that's shown."),
         new(SaveAfter, MenuValueKind.Flag, "Whether there's one after it."),
         new(Asking, MenuValueKind.Flag, "Whether there's a question over it."),

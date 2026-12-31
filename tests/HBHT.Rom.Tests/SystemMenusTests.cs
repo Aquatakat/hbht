@@ -242,6 +242,19 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
         saves.Accept();
         run.Update();
         Assert.Equal((0, 3), (Texts("paper_action").Length, Texts("paper_action_asked").Length));
+        saves.Choice!.Choices.Point(1);
+        saves.Accept();
+
+        // One that's saved over is the newest from then on, and what's shown goes there with it without a slide.
+        saves.Point(0);
+        saves.Accept();
+        saves.Accept();
+        Assert.Equal((SaveRequest.Save, 3), (saves.Request, saves.Slot));
+        slots.Reverse();
+        saves.Saved();
+        run.Update();
+        Assert.Equal(1, saves.Slot);
+        Assert.Equal(183, Assert.Single(Texts("paper_name")).X);
 
         RecordId? Arrow() => run.Pieces.SingleOrDefault(p => p.Element is "paper_both" or "paper_only_before" or "paper_only_after")?.Image;
         (int X, int Y, string Text)[] Texts(string of) => TextsOf(run, 320, 240, of);

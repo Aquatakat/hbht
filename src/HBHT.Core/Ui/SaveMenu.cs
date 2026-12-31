@@ -98,6 +98,9 @@ public sealed class SaveMenu
     /// <summary>The slot shown, or being slid to, which the actions are for.</summary>
     public int Slot { get; private set; }
 
+    /// <summary>How far the player has turned through them (<see cref="Shift"/>), which a game that's saved or deleted leaves as it is.</summary>
+    public int Turned { get; private set; }
+
     public SaveSlot? Current => Slots.ElementAtOrDefault(Slot);
 
     /// <summary>What to do with the slot: Save or Load, Delete and Exit.</summary>
@@ -171,7 +174,7 @@ public sealed class SaveMenu
         var slot = Math.Clamp(Slot + by, 0, Math.Max(0, Slots.Count - 1));
         if (slot == Slot)
             return;
-        Slot = slot;
+        (Slot, Turned) = (slot, Turned + slot - Slot);
         Build();
     }
 
