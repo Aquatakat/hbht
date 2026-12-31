@@ -82,7 +82,7 @@ public sealed record MenuCommandInfo(string Name, string Description, MenuComman
 }
 
 /// <summary>
-/// What a kind of menu can show (docs/systems/menus.md#models): all that the core tells a menu, by name. It's declared here alone, for what checks a menu, its schema, the editor,
+/// What a kind of menu can show (docs/systems/menu-models.md): all that the core tells a menu, by name. It's declared here alone, for what checks a menu, its schema, the editor,
 /// the docs and the core, which fills it in.
 /// </summary>
 /// <param name="What">What a menu of the kind is, in a few words.</param>

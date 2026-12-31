@@ -3,7 +3,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Menus;
 
-/// <summary>How far along something is that takes so many ticks, by its ease (docs/systems/menus.md#what-moves-without-laying-out). The two that aren't even are the curves of the original's tweens (<see cref="MenuTween"/>).</summary>
+/// <summary>How far along something is that takes so many ticks, by its ease (docs/systems/menus.md#what-moves-without-laying-out). The two that aren't even are the curves of the original's tweens (<c>Tween.SineInOut</c>, <c>0x800e6590</c>, and <c>MenuTween.EaseOut</c>, <c>0x800e65c0</c>).</summary>
 internal static class MenuEasing
 {
     /// <summary>What's left of a way that was so long as it set out: all of it then, and nothing once its ticks are over.</summary>

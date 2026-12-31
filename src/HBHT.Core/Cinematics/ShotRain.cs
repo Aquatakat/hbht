@@ -7,7 +7,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Cinematics;
 
 /// <summary>
-/// The rain or snow of a composed shot (docs/systems/cinematics.md#rain-and-snow), by the game's own (<see cref="WeatherParticles"/>), about where the shot's camera is, tick by tick, from the shot's
+/// The rain or snow of a composed shot (docs/systems/cinematics.md#weather-wind-and-lightning), by the game's own (<see cref="WeatherParticles"/>), about where the shot's camera is, tick by tick, from the shot's
 /// beginning or a cut to the next: each is another's, which has been falling already in its first picture.
 /// </summary>
 internal sealed class ShotRain : ShotRun

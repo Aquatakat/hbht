@@ -146,18 +146,6 @@ public class PartyMenuMotionTests
         return new PartyMenu(party, new MenuText([]), _ => null, _ => null);
     }
 
-    /// <summary>The menu's curve eases in and out: none of the way at first, half at the middle, all of it at the end.</summary>
-    [Fact]
-    public void TheTweensCurveStartsAndEndsSlowly()
-    {
-        Assert.Equal(0, MenuTween.Ease(0, 20), 5);
-        Assert.Equal(0.5f, MenuTween.Ease(10, 20), 5);
-        Assert.Equal(1, MenuTween.Ease(20, 20), 5);
-        Assert.True(MenuTween.Ease(1, 20) < 0.01f);
-        // Truncated each step, as the original's shorts and bytes are.
-        Assert.Equal(228, MenuTween.Value(160, 300, MenuTween.Ease(10, 20) - 0.01f));
-    }
-
     /// <summary>
     /// A click on a small portrait shows that member in one change (docs/systems/ui.md#input): two round the party at once.
     /// </summary>

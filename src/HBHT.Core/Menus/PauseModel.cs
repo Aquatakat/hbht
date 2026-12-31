@@ -4,7 +4,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Menus;
 
-/// <summary>What the pause menu's frame shows (docs/systems/menus.md#pause), for one opening of it. The tabs are models of their own.</summary>
+/// <summary>What the pause menu's frame shows (docs/systems/menu-models.md#pause), for one opening of it. The tabs are models of their own.</summary>
 public sealed class PauseModel(PauseMenu menu) : IMenuModel
 {
     private readonly PauseFrame _frame = menu.Frame;

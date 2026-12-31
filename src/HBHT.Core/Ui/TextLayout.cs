@@ -57,9 +57,6 @@ public sealed class TextLayout
     /// <summary>The character that stands for a layout's first inset. The next are those after it, which Unicode keeps from being anyone's.</summary>
     private const char FirstInset = '\uFDD0';
 
-    /// <summary>The most insets a layout has.</summary>
-    public const int MostInsets = 32;
-
     /// <summary>The character that a layout given insets has one stand for.</summary>
     public static char Inset(int inset) => (char)(FirstInset + inset);
 

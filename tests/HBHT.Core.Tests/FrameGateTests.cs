@@ -73,27 +73,4 @@ public class FrameGateTests
         Assert.True(gate.Tick());
         Assert.Equal(2 * Cadence.FrameTicks, Cadence.Frames(2));
     }
-
-    /// <summary>A pulse's restart keeps the ticks toward its next step, but its reset starts the frame over.</summary>
-    [Fact]
-    public void APulseRestartKeepsTheFrameAndItsResetDoesNot()
-    {
-        var from = new Rgba(0, 0, 0, 0);
-        var to = new Rgba(200, 200, 200, 200);
-
-        var kept = new MenuPulse(Cadence.TextureFrameTicks);
-        kept.Step();
-        kept.Step();
-        kept.Restart();
-        kept.Step();
-
-        var reset = new MenuPulse(Cadence.TextureFrameTicks);
-        reset.Step();
-        reset.Step();
-        reset.Reset();
-        reset.Step();
-
-        Assert.Equal(new Rgba(10, 10, 10, 10), kept.Now(from, to));
-        Assert.Equal(from, reset.Now(from, to));
-    }
 }

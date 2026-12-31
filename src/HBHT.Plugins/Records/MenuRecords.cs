@@ -218,7 +218,7 @@ public sealed record MenuInStyle(int Height, string Root);
 /// </summary>
 /// <param name="Name">What the player reads in the options.</param>
 /// <param name="Lines">
-/// How large it is, as how many lines a screen of the menus' has at that size: the game's are 240, 360 and 480, and more is smaller. The menus that aren't records are drawn at it, and it's what a menu without this
+/// How large it is, as how many lines a screen of the menus' has at that size: the game's are 240, 360 and 480, and more is smaller. The credits and a cinematic's captions are drawn at it, and it's what a menu without this
 /// style finds its nearest by.
 /// </param>
 /// <param name="Order">Its place in the options, the lowest first. Those with none come last, by their IDs.</param>

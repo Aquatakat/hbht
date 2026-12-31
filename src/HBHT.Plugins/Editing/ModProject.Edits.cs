@@ -123,7 +123,7 @@ public sealed partial class ModProject
     }
 
     /// <summary>
-    /// Merges a patch into a record as the loader would, written as a mod's file has one (docs/systems/plugins.md#patches) but for its <c>patch</c>, into the record as it is now: a list
+    /// Merges a patch into a record as the loader would, written as a mod's file has one (docs/systems/plugins.md) but for its <c>patch</c>, into the record as it is now: a list
     /// operation's places are those of the list <see cref="GetJson"/> gives. What can't merge is refused, all of it.
     /// </summary>
     /// <param name="file">Where the mod's patch goes if it has none to the record yet.</param>

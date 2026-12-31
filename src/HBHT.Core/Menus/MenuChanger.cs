@@ -6,7 +6,7 @@ namespace HBHT.Core.Menus;
 /// An element that keeps what it showed for a while as something else comes (docs/systems/menus.md#a-change). What it showed is the last layout's, which goes on moving and pulsing as it goes.
 /// </summary>
 /// <remarks>
-/// Each change is a turn from one page to the next, and those that aren't over add up, as the original's menus' do in the port (<see cref="Ui.MenuBlend{T}"/>): the shares of what's fading always come to 1, and
+/// Each change is a turn from one page to the next, and those that aren't over add up: the shares of what's fading always come to 1, and
 /// what slides goes past everything in between. A page that's come back to is the same page, so that nothing is drawn twice.
 /// </remarks>
 /// <param name="values">What it goes by, as of this layout.</param>

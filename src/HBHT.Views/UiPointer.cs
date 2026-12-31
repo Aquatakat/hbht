@@ -24,7 +24,7 @@ public static class UiPointer
     public static Func<Pointed, int, bool>? PointHost { get; set; }
 
     /// <summary>
-    /// The host's way to ask for what an element of a menu says as it's pressed (docs/systems/menus.md#what-a-menu-asks-for), with its number: the runtime's session (<c>GameSession.Ask</c>), or the
+    /// The host's way to ask for what an element of a menu says as it's pressed (docs/systems/menu-models.md#what-a-menu-asks-for), with its number: the runtime's session (<c>GameSession.Ask</c>), or the
     /// editor's window.
     /// </summary>
     public static Action<MenuKind, string, int>? AskHost { get; set; }
@@ -108,12 +108,6 @@ public static class UiPointer
 
     /// <summary>Asks for a menu's command, through the host.</summary>
     public static void Ask(MenuKind menu, string command, int number) => AskHost?.Invoke(menu, command, number);
-
-    /// <summary>
-    /// Which way a click on a point of a pause tab's frame changes tab by where it is, if it does: on the tab beside it, beyond
-    /// the frame's sides on a wider screen, from the scroll's top to its foot.
-    /// </summary>
-    public static int? TabBeside(Vector2 at) => at.Y < 30 || at.Y >= 210 ? null : at.X < 0 ? -1 : at.X >= 320 ? 1 : null;
 
     /// <summary>Presses A through the host: what a click on a row or a choice comes to once the cursor is on it.</summary>
     public static void Accept() => Press(MenuAction.Accept);

@@ -7,7 +7,7 @@ using static HBHT.Core.Tests.Menus.MenuWorld;
 
 namespace HBHT.Core.Tests.Menus;
 
-/// <summary>A list that's read and goes at a pace (docs/systems/menus.md#a-list-thats-read), and the colours that a model says (docs/systems/menus.md#colours-the-game-says).</summary>
+/// <summary>A list that's read and goes at a pace (docs/systems/menus.md#a-list-thats-read), and the colours that a model says (docs/systems/menus.md#ink).</summary>
 public sealed class MenuReadTests(MenuWorld world) : IClassFixture<MenuWorld>
 {
     private static MenuValue<MenuSize> Px(int pixels) => MenuSize.Pixels(pixels);

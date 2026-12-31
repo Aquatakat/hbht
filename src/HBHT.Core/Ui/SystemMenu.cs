@@ -49,7 +49,7 @@ public interface ISystemPage
 /// will be lost, unless the game was saved from this opening of the menu and nothing has changed since (<see cref="PauseMenu.Unsaved"/>).
 /// </para>
 /// <para>
-/// Each page is a menu that's a record (docs/systems/menus.md#system), which crossfades with the one before (<c>OptionsMenu.Step</c>, <c>0x8003f81c</c>): 60 of 255 a tick in the pause menu, and 20 on the
+/// Each page is a menu that's a record (docs/systems/menu-models.md#system), which crossfades with the one before (<c>OptionsMenu.Step</c>, <c>0x8003f81c</c>): 60 of 255 a tick in the pause menu, and 20 on the
 /// title and the short pause, which take no press until it's over (<see cref="Fading"/>).
 /// </para>
 /// </remarks>

@@ -2,7 +2,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins;
 
-/// <content>The System tab's: its list, the options, the saves and the name entry, the title and the short pause (docs/systems/menus.md#system).</content>
+/// <content>The System tab's: its list, the options, the saves and the name entry, the title and the short pause (docs/systems/menu-models.md#system).</content>
 public static partial class MenuModels
 {
     /// <summary>What all of the System tab's pages show: where they're up, and which one is.</summary>

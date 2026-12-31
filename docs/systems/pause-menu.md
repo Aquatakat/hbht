@@ -69,10 +69,10 @@ The port's, the user's choice: where the full menu has nothing to offer, Start b
 
 The original drops a press while what it would move is still sliding or crossfading. The port takes it, the user's choice, so a few quick presses go that many saves, lists, members, tabs or entries on. What's shown changes at once, and the drawing catches up as long after the last press as one press takes.
 
-- **The saves** add up (`MenuBlend`, `MenuStrip`): each press runs its own tween, the original's curve and length, and what's drawn is their sum. One press alone moves just as the original's does.
+- **The saves** add up (`MenuChanger`): each press runs its own tween, the original's curve and length, and what's drawn is their sum. One press alone moves just as the original's does.
 - **The Party tab's and training's lists, and the header,** are [the menu's to move](menus.md#what-moves-without-laying-out): each press goes on from where they are, on the original's curve and in its time.
 - **The tabs and the journal** move at a constant speed, so a press meanwhile raises it to arrive in time (`PauseMenu.ChangeTab`, and a `pace` of [the journal's menu](menus.md#a-list-that-scrolls)), never below the original's. Summed, a press and one back would stand still.
-- **A key held** repeats only where a held stick does (`PauseMenu.HoldRepeats`). The system's repeats used to be dropped by the slides, and would spin the Party tab's lists. The journal's menu reads the hold itself, an entry at a time.
+- **A key held** repeats only where a held stick does (`PauseMenu.HoldRepeats`). The system's repeats aren't taken: they'd spin the Party tab's lists. The journal's menu reads the hold itself, an entry at a time.
 
 ## The Party tab
 

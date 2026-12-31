@@ -539,7 +539,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _objectDistance = new ObjectDistance(s.ObjectDistance, s.NearestDetail);
         _extendedDrawDistance = s.ExtendedDrawDistance;
         ApplyMsaa();
-        // The menus that aren't records yet are drawn at the size of the style that's picked, and those that are as their records have them in that.
+        // The credits and a cinematic's captions are drawn at the size of the style that's picked, and the menus as their records have them in that.
         var style = _styles.Of(s.MenuStyle);
         foreach (var screen in new[] { _cinematic?.Screen, _credits?.Screen, _trekScreen })
         {

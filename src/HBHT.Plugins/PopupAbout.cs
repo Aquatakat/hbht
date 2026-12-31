@@ -1,6 +1,6 @@
 namespace HBHT.Plugins;
 
-/// <summary>What a popup is about, which its menu goes by, by name (docs/systems/menus.md#popup).</summary>
+/// <summary>What a popup is about, which its menu goes by, by name (docs/systems/menu-models.md#popup).</summary>
 public enum PopupAbout
 {
     /// <summary>Anything else: a message wherever it is, or a question over the world.</summary>

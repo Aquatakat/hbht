@@ -240,7 +240,7 @@ public sealed class PopupMenuTests(Na10Import fixture) : IDisposable
     {
         var use = Stepper;
         var run = Show(fixture.Data.Set, use, TrekPopup.Choice("a", 180, ["b", "c"]));
-        var its = new MenuPulse(Cadence.FrameTicks);
+        var its = new WidgetPulse(Cadence.FrameTicks);
         for (var i = 0; i < 400; i++)
         {
             var (was, now) = (its.Now(MenuPulse.ScrollFrom, MenuPulse.ScrollTo), run.ColorOf(run.Pieces[2]));

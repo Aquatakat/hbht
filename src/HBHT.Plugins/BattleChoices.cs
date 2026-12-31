@@ -1,6 +1,6 @@
 namespace HBHT.Plugins;
 
-/// <summary>What the player is aiming in a battle, which its menu goes by, by name (docs/systems/menus.md#battle).</summary>
+/// <summary>What the player is aiming in a battle, which its menu goes by, by name (docs/systems/menu-models.md#battle).</summary>
 public enum BattleAiming
 {
     /// <summary>Nothing.</summary>

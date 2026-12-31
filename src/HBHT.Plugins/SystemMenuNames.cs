@@ -1,6 +1,6 @@
 namespace HBHT.Plugins;
 
-/// <summary>Where the System tab's pages are up, which their menus go by, by name (docs/systems/menus.md#system).</summary>
+/// <summary>Where the System tab's pages are up, which their menus go by, by name (docs/systems/menu-models.md#system).</summary>
 public enum SystemPlace
 {
     /// <summary>The pause menu's System tab, out walking about.</summary>

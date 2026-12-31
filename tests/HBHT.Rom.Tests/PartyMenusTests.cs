@@ -633,7 +633,7 @@ public sealed class PartyMenusTests(Na10Import fixture)
     public void TheCursorsRowPulsesAsItDoesIn10()
     {
         var look = Set.Get<MenuLookRecord>(RecordId.Named(RecordTypes.MenuLook, "party_row")).Chosen!;
-        var pulse = new MenuPulse();
+        var pulse = new WidgetPulse();
         for (var tick = 0; tick < 2 * look.Pulse!.Ticks; tick++)
         {
             Assert.Equal(pulse.Now(new Rgba(68, 42, 34, 255), new Rgba(151, 141, 191, 255)), MenuRun.Pulsed(look.Color!.Value, look.Pulse, tick));

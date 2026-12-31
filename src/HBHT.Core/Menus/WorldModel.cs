@@ -4,7 +4,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Menus;
 
-/// <summary>The World tab's model (docs/systems/menus.md#world), for one opening of the pause menu.</summary>
+/// <summary>The World tab's model (docs/systems/menu-models.md#world), for one opening of the pause menu.</summary>
 /// <param name="menu">The pause menu, or null for none, which shows nothing.</param>
 public sealed class WorldModel(PauseMenu? menu) : IMenuModel
 {

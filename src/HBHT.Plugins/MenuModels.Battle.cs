@@ -2,7 +2,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins;
 
-/// <content>What a battle's menus know (docs/systems/menus.md#battle). What the player isn't told is called <c>hidden</c>.</content>
+/// <content>What a battle's menus know (docs/systems/menu-models.md#battle). What the player isn't told is called <c>hidden</c>.</content>
 public static partial class MenuModels
 {
     /// <summary>The battle screen's, with <see cref="Line"/>, <see cref="Speaking"/>, the speaker's, and the <see cref="Party"/>'s members' names.</summary>

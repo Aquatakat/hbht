@@ -7,7 +7,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Tests.Menus;
 
-/// <summary>What a battle's menus are told (docs/systems/menus.md#battle), from what the battle screen says on the tick that's drawn.</summary>
+/// <summary>What a battle's menus are told (docs/systems/menu-models.md#battle), from what the battle screen says on the tick that's drawn.</summary>
 public sealed class BattleModelTests
 {
     private static CombatPortrait Portrait(int index, CombatPlace place, PortraitState state, int? slot = null) =>

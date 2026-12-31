@@ -7,7 +7,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Menus;
 
 /// <summary>
-/// The battle screen's model (docs/systems/menus.md#battle), from the frame of the battle that's drawn (<see cref="BattleDrawing.Frame"/>) and nothing else of it: under Start Early the battle itself is
+/// The battle screen's model (docs/systems/menu-models.md#battle), from the frame of the battle that's drawn (<see cref="BattleDrawing.Frame"/>) and nothing else of it: under Start Early the battle itself is
 /// ahead of what's seen. It counts the ticks drawn, so what glides in its menu goes on at the drawing's pace.
 /// </summary>
 public sealed class BattleModel : IMenuModel

@@ -1,12 +1,12 @@
 # Aidyn Chronicles Reimplementation: Roadmap
 
-Sep 26, 2026 · Updated Dec 30, 2026
+Sep 26, 2026 · Updated Dec 31, 2026
 
 This file has two things: [what's open](#where-things-stand), and [what the task numbers mean](#task-numbers). How anything was built is in its system's doc.
 
 ## Where things stand
 
-The game plays end to end, on the user's word (Dec 11, 2026). Phases 0 to 4 are done, and so is every slice planned so far for the editor, for what mods need, for composed shots, for bodies and for music as notes. What's left is the rest of Phase 5 (the mod system and its tools), one item of Phase 6, and the smaller items listed by area below.
+The game plays end to end, on the user's word (Dec 11, 2026). Phases 0 to 4 are done, and so is every slice planned so far for the editor, for what mods need, for composed shots, for bodies, for music as notes and for menus. What's left is the rest of Phase 5 (the mod system and its tools), one item of Phase 6, and the smaller items listed by area below.
 
 This is the one list of open work. When something finishes, take it off, and leave at most its number and a link under [Task numbers](#task-numbers). When a playtest or a finished task leaves work behind, add it here. What only the user can check is in [user-checks](user-checks.md).
 
@@ -16,8 +16,7 @@ The larger tasks, in order. Sizes, where one was given, are relative: S, M, L.
 
 | Task | Size |
 | --- | --- |
-| **Moddable menus,** [below](#moddable-menus): every menu and HUD as records a mod can patch or replace, the game's own among them. | L |
-| **The rest of the editor:** the World tab, which the runtime draws and the editor doesn't yet, and using doors, tripwires and teleporters from their map object pages. Then the [smaller items](#the-editor) | |
+| **The rest of the editor:** the World tab and the journal over the editor's game, as the Party tab is, which it shows only with [made-up values](systems/editor.md#a-menus-page), and using doors, tripwires and teleporters from their map object pages. Then the [smaller items](#the-editor) | |
 | **A bugfix mod:** the content fixes the user chooses, as patches to the base plugin ([ADR 0029](adr/0029-content-fixes-wait-for-a-bugfix-mod.md)). So far: link script 1040's node 24 to node 25, so that the harbour reunion plays with Dougal in the party ([scripts](systems/scripts.md#faults)); and Sense Aura's "Hitpoints" becomes "Hit Points" ([combat-actions](systems/combat-actions.md#spells-potions-and-skills-in-a-turn)). Those are the least of it. The user knows of more from playing, each to be looked into and settled by itself: Becan disappears in some circumstances; the end of Shamsuk's Tower can be done out of order, which keeps Farris, who's only meant to be along for a while, in the party; and Fyrsil offers to barter but has no shop. The rest are to be found by going through the game town by town, so it's a run of slices with no known end, not one | L |
 | **The cheats' toggles and `!version`,** which need engine options first ([hardcoded content](hardcoded-content.md#cheats)) | S |
 | **The wording audit,** [below](#wording-audit). For later | |
@@ -34,33 +33,6 @@ The user's request, Dec 29, 2026, for later. Claude wrote most of the text that 
 - **The game's own menus and messages** mostly stay. They have little room, so dense wording suits them: "Combat Turns: Start Early" is about the longest row that fits, and "Pace: Brisk" is an odd choice of word that describes a 1.3x walking speed well.
 - **First step:** collect the habits from the text itself and agree on a list with the user. The list then guides the rewrite and anything written afterwards.
 - Some tests compare messages word for word, and will need updating with them.
-
-### Moddable menus
-
-The user's request, Dec 30, 2026. A menu or a HUD becomes a record that a mod can patch by the element or replace whole, and the game's own move to it one screen at a time, so there's one menu system in the end ([ADR 0014](adr/0014-menus-keep-the-originals-layouts.md)). A screen's old view goes once its new one looks the same. Pixel-exact isn't the bar: the user accepts a small difference, such as a feathered corner's shading.
-
-What the design holds to, which a prototype (G0, in two rounds, Dec 30, 2026, on the branch `spike/menus-g0`, not for merging) bore out on a message box, the Party tab's item list with its details, and the scroll:
-
-- **A format of our own, not Godot scenes.** A `.tscn` can run code as it loads, with no script file in it, and two mods can't patch one by the field. The format names nothing of Godot's. Built from Godot's controls, the item list took about half the code, but text wrapped at other words and the pixels didn't match.
-- **Five layout rules:** a place (a fraction of the parent, a pivot and an offset), a size by axis (a number, a share, the content's or what's left, with a largest), a row or column with margins, a bound list that scrolls, and a clip, whose edge may be soft.
-- **Elements are keyed by name,** each with its `parent` and `order`, in one flat map rather than nested, so that two mods can patch one menu. How things look, and the styles that the player picks among, are records of their own ([menus](systems/menus.md#styles)).
-- **The core keeps the rules.** It publishes what a menu knows and the commands it takes, and a menu shows the one and asks for the other. It never writes state. The core holds which element and row is chosen, never pixels or measured text, so that no font, window size or mod's layout reaches a save or a tape.
-- **A menu's resolution is its own:** `lines`, as many whole lines as its style has with the player's filter, or `native`, drawn at the output's pixels in units of its own. A 3D scene in a `lines` menu is drawn at the menu's lines, as the scroll's rollers are now, so that it matches the art around it.
-- **Fonts** are a mod's own, bitmap or TTF/OTF. **Boxes** are drawn without textures: feather by side, border, rounded corners. A 9-slice is there for art.
-- **Components.** A menu can hold another as an element, with parameters and a slot for what goes inside it.
-- **The scroll is a component, not a part built into the engine,** the user's suggestion, and is one now, with the pause menu's frame round it ([menus](systems/menus.md#the-pause-menu)). Any box can mask what's in it, and a mask's edge is a property like any other: fixed, eased over a transition, set by Lua, or following a named part of a 3D scene in the same menu. The scroll is two 3D scenes, and a masked slot for the tabs whose edges follow the rollers. Following is worked out on each drawn frame, after the scenes are posed; Lua runs by the tick, so an edge it sets lags on a faster display. The parts a menu follows are named in the scene's or actor's record.
-- **What the scroll asks of the format,** each an option any menu can use, which a second round proved against today's scroll in every way it opens, holds, turns back and closes, at five sizes:
-  - **A track** joins animations into one movement with named stops, and a transition says which stop to head for. An element can have a furthest stop of its own, as the World end's roller does in a battle. The way back has animations of its own, matched to the way out by position, as the original's closings aren't its openings backwards (up to about 10 pixels off). Tracks are the core's, in whole ticks, so that the core no longer asks the view for the animation's frame.
-  - **A transition's input length,** apart from its animation's.
-  - **A camera that follows a part** once it's far enough from the middle, with how far its picture moves. A fixed one, or an orthographic one, draws the rollers wrong. **Which parts a 3D scene shows,** as each roller is drawn from a copy of the scroll.
-  - **Parameters for a component,** and **a group that fades as one picture,** without which one roller shows faintly through the other as the Party tab's scroll fades.
-  - It differs from today's in two ways, both accepted: no sliver of the world shows between a roller and the paper, and closing from the Party tab in the last two ticks of the scroll's running on takes 1 or 2 ticks less.
-- **Lua for menus has a sandbox of its own,** which reads the game and asks only for the menu's commands. Its state goes when the menu closes.
-- **A mod whose menu has a problem is refused as the game starts,** as any mod with a problem is, naming the element, and the editor shows the base game's in its place ([menus](systems/menus.md#what-validation-refuses)). There's always a way out: a press is the game's, whatever a menu shows. The import page and error messages can't be replaced.
-
-| Slice | | Size |
-| --- | --- | --- |
-| **G10** | Editing a menu by sight, which is [done](systems/editor.md#editing-a-menu-by-sight), the guide, and a replaced menu in the sample mod | L |
 
 ### Total conversions
 
@@ -195,11 +167,9 @@ The reasons and the likely fixes are in [lua](systems/lua.md#whats-left).
 - A map object copied with `with` loses the name it was read with. Nothing copies one today.
 - A mod's own skills and stats are left out of a 1.0 Controller Pak save. One whose name is cut short in a list can't be read whole anywhere, as its details have no title ([characters](systems/characters.md#a-mods-own-stats-and-skills)).
 
-### The menus' layout
+### Smaller things in the views
 
-Work that's in the views and could be the core's, where a test can reach it ([ui](systems/ui.md)):
-
-- `UiPainter` works out a popup's layout and its mouse hit-testing from the measured text.
+- The one row of pixels under a battle's held list, where the next row's first line shows, is pointed at as that row ([ui](systems/ui.md#the-held-menus)).
 - The aim marker's view sweeps the world for its floor on every drawn frame. The battle's frame could carry it, as it does the ring's ground.
 
 ### Releases
@@ -252,7 +222,7 @@ The [plugin format](systems/plugins.md), the [mod writer](systems/mod-writer.md)
 - **[Composed shots](systems/cinematics.md#composed-shots):** **C0** [the timeline](systems/editor.md#a-cinematics-timeline) · **C1** the shots, played · **C2** [the camera](systems/editor.md#a-composed-shots-camera) · **C2b** [the cast](systems/editor.md#a-composed-shots-cast) · **C2c** [animations that carry](systems/cinematics.md#carried-by-an-animation) · **C3** [a camera from Blender](systems/cinematics.md#a-move-from-blender) · **C4** [dissolves](systems/cinematics.md#dissolves) and [shake](systems/cinematics.md#a-camera-that-shakes) · **C5** [weather](systems/cinematics.md#weather-wind-and-lightning) and [effects](systems/cinematics.md#effects) · **C5b** [sound effects](systems/cinematics.md#sounds) · **C6** [a mod's own sounds and music](systems/audio.md#a-mods-own-sounds)
 - **Bodies:** **B1** [places in an animation](systems/editor.md#a-place-in-an-animation) · **B2** [looking](systems/scripts.md#looking-at-something) · **B3** [a new model for one of the game's people](formats/actors.md#one-in-place-of-another) · **B4** [grips](formats/actors.md#grips) · **B5** [eyes and faces](formats/actors.md#expressions)
 - **Music as notes:** **N1** [to a tracker and back](systems/audio.md#music-from-a-tracker)
-- **Moddable menus:** **G0** the prototype · **G1** drawing: [one painter](systems/ui.md#the-screen), [boxes](systems/ui.md#boxes), [a mod's fonts](formats/text.md#a-mods-own-font) and [native resolution](systems/ui.md#a-native-screen) · **G2** [the rules out of the menus](systems/ui.md#what-a-menu-may-ask) and [the pointer on the tape](systems/recordings.md#where-a-replay-can-part) · **G3** [the format](systems/menus.md), [the conversation box](systems/menus.md#the-conversation-box) on it, [its preview in the editor](systems/editor.md#a-menus-page) and [the player's menu styles](systems/menus.md#styles) · **G4** [the trek HUD](systems/menus.md#the-trek-hud) and [the popups](systems/menus.md#the-popup) on it, [buttons in a text](systems/menus.md#buttons-in-a-text) and [a HUD in the guide](modding.md#a-hud-of-your-own) · **G5** [the Theatre](systems/menus.md#the-theatre), [the System tab](systems/menus.md#the-system-tab), and [the title and the short pause](systems/menus.md#the-title-and-the-short-pause) · **G6** [the Party tab, loot, shops, training, what a battle came to, and what's over them](systems/menus.md#the-party-tabs-menus), with [a Party tab of a mod's own](modding.md#the-party-tab-and-shops) in the guide · **G7** [the World tab](systems/menus.md#the-world-tab), [the journal](systems/menus.md#the-journal), [books and help](systems/menus.md#books-and-help), [the scroll and the pause menu's frame](systems/menus.md#the-pause-menu), [parts](systems/menus.md#parts) and [a 3D scene in a menu](modding.md#something-in-3d) · **G8** [the battle's screen and held menus](systems/menus.md#the-battle-screen) · **G9** [menus of a mod's own](systems/menus.md#a-menu-of-a-mods-own), [a menu's Lua](systems/menus.md#a-menus-lua), [HUDs alongside the game's](systems/menus.md#more-than-one-hud) and [a player's switches](systems/menus.md#a-players-switches), with [three in the guide](modding.md#a-menu-of-your-own)
+- **Moddable menus:** **G0** the prototype · **G1** drawing: [one painter](systems/ui.md#the-screen), [boxes](systems/ui.md#boxes), [a mod's fonts](formats/text.md#a-mods-own-font) and [native resolution](systems/ui.md#a-native-screen) · **G2** [the rules out of the menus](systems/ui.md#what-a-menu-may-ask) and [the pointer on the tape](systems/recordings.md#where-a-replay-can-part) · **G3** [the format](systems/menus.md), [the conversation box](systems/menus.md#the-conversation-box) on it, [its preview in the editor](systems/editor.md#a-menus-page) and [the player's menu styles](systems/menus.md#styles) · **G4** [the trek HUD](systems/menus.md#the-trek-hud) and [the popups](systems/menus.md#the-popup) on it, [buttons in a text](systems/menus.md#buttons-in-a-text) and [a HUD in the guide](modding-menus.md#a-hud-of-your-own) · **G5** [the Theatre](systems/menus.md#the-theatre), [the System tab](systems/menus.md#the-system-tab), and [the title and the short pause](systems/menus.md#the-title-and-the-short-pause) · **G6** [the Party tab, loot, shops, training, what a battle came to, and what's over them](systems/menus.md#the-party-tabs-menus), with [a Party tab of a mod's own](modding-menus.md#the-party-tab-and-shops) in the guide · **G7** [the World tab](systems/menus.md#the-world-tab), [the journal](systems/menus.md#the-journal), [books and help](systems/menus.md#books-and-help), [the scroll and the pause menu's frame](systems/menus.md#the-pause-menu), [parts](systems/menus.md#parts) and [a 3D scene in a menu](modding-menus.md#something-in-3d) · **G8** [the battle's screen and held menus](systems/menus.md#the-battle-screen) · **G9** [menus of a mod's own](systems/menus.md#a-menu-of-a-mods-own), [a menu's Lua](systems/menus.md#a-menus-lua), [HUDs alongside the game's](systems/menus.md#more-than-one-hud) and [a player's switches](systems/menus.md#a-players-switches), with [three in the guide](modding-menus.md#a-screen-of-your-own) · **G10** [editing one by sight](systems/editor.md#editing-a-menu-by-sight), [the guide](modding-menus.md), [two menus in the sample mod](modding.md#two-menus-ledgerjson-tallyjson-luatallylua) and [what one mod hides of another](systems/menus.md#two-mods-and-one-menu)
 
 ### Phase 6: Enhancements
 

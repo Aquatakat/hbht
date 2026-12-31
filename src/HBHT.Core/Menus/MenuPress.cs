@@ -3,7 +3,7 @@ using HBHT.Plugins;
 
 namespace HBHT.Core.Menus;
 
-/// <summary>What a press on a menu asks the game for (docs/systems/menus.md#what-a-menu-asks-for).</summary>
+/// <summary>What a press on a menu asks the game for (docs/systems/menu-models.md#what-a-menu-asks-for).</summary>
 /// <param name="Element">The element that was pressed.</param>
 /// <param name="Command">What it asks for, which the menu's model declares.</param>
 /// <param name="Number">The row, the share in thousandths (<see cref="MenuCommandInfo.Whole"/>), or 0 for what takes nothing.</param>

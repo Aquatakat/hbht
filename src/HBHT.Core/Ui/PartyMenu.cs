@@ -33,12 +33,6 @@ public sealed partial class PartyMenu : IPartyWindow
     /// <summary>The colour of a row, and of the header's numbers (<c>COLOR_RED1</c>).</summary>
     public static readonly Rgba TextColor = MenuDetailsBuilder.TextColor;
 
-    /// <summary>What the cursor's row pulses toward (<c>COLOR_PURPLE1</c>), from <see cref="HighlightFrom"/>, there and back in 19 ticks.</summary>
-    public static readonly Rgba HighlightColor = new(151, 141, 191, 255);
-
-    /// <summary>The colour the cursor's row pulses from (<c>COLOR_BROWN2</c>).</summary>
-    public static readonly Rgba HighlightFrom = new(68, 42, 34, 255);
-
     private readonly MenuText _text;
     private readonly Func<RecordId, SpellRecord?> _spells;
     private readonly Func<RecordId, RecordId?> _portraits;
