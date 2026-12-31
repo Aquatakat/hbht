@@ -296,7 +296,7 @@ The options' pages. The rows are the engine's (`OptionsMenu`), and `setting` say
 
 ### `Saves`
 
-The save and load screens. What's shown is `save.name` and so on, and `saves` has the same of every one, so a menu can be a list or a grid of them. A save's picture is a file of the player's with an ID of the engine's, `hbht:image/save_…`, which the model finds the file of (`IMenuModel.FileOf`).
+The save and load screens. What's shown is `save.name` and so on, and `saves` has the same of every one, so a menu can be a list or a grid of them. A save's picture is a file of the player's with an ID of the engine's, `hbht:image/save_…`, which the model finds the file of (`IMenuModel.FileOf`). One is read as it comes in sight, one each time the menu's drawn, and all but the last 16 to go out of it are let go of (`MenuPictures`), so a list of hundreds opens at once.
 
 | Name | | |
 | --- | --- | --- |

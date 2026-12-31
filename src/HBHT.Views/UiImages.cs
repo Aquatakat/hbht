@@ -29,6 +29,13 @@ public sealed class UiImages(PluginSet plugins)
             _textures[image] = file is null ? null : Png.Texture(file);
     }
 
+    /// <summary>Lets go of one of those, which is read again if it's shown again.</summary>
+    public void Forget(RecordId image)
+    {
+        if (_textures.Remove(image, out var texture))
+            texture?.Dispose();
+    }
+
     /// <summary>How large an image is drawn, in the original's pixels (<see cref="PluginSet.ImageSize"/>).</summary>
     private Vector2I Drawn(RecordId image) => plugins.ImageSize(image) is var (width, height) ? new Vector2I(width, height) : Vector2I.Zero;
 

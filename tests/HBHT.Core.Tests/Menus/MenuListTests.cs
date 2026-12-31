@@ -8,11 +8,11 @@ namespace HBHT.Core.Tests.Menus;
 /// <summary>A model of its own for what no menu of the game's has yet: a long list with a cursor, whose rows are known by a name, a page's number and what can be asked for.</summary>
 internal sealed class ListModel : IMenuModel
 {
-    public const string List = "entries", Text = "text", Id = "id", Page = "page", Title = "title";
+    public const string List = "entries", Text = "text", Face = "face", Id = "id", Page = "page", Title = "title";
 
     public static readonly MenuModel Made = new(MenuKind.Popup, "the test's",
         [new(Page, MenuValueKind.Number, "Which page."), new(Title, MenuValueKind.Text, "What's on it.")],
-        [new(List, "What there is.", HasCursor: true, [new(Text, MenuValueKind.Text, "What it says."), new(Id, MenuValueKind.Text, "Which it is.")], Key: Id)],
+        [new(List, "What there is.", HasCursor: true, [new(Text, MenuValueKind.Text, "What it says."), new(Face, MenuValueKind.Image, "Its picture."), new(Id, MenuValueKind.Text, "Which it is.")], Key: Id)],
         Commands: [new("accept", "Takes the row."), new("take", "Takes a row.", MenuCommandTakes.Row, List), new("volume", "Sets it.", MenuCommandTakes.Share)]);
 
     public MenuKind Kind => MenuKind.Popup;
@@ -54,7 +54,8 @@ internal sealed class ListModel : IMenuModel
     public object? Value(string name) => name switch { Page => PageOn, Title => Said, _ => throw new ArgumentException(name) };
     public int Rows(string list) => Entries.Count;
     public int Cursor(string list) => On;
-    public object? Value(string list, int row, string name) => name switch { Text or Id => Entries[row], _ => throw new ArgumentException(name) };
+    public static RecordId FaceOf(string entry) => RecordId.OfEngine(RecordTypes.Image, entry);
+    public object? Value(string list, int row, string name) => name switch { Text or Id => Entries[row], Face => FaceOf(Entries[row]), _ => throw new ArgumentException(name) };
 }
 
 /// <summary>Lists that scroll, rows that go from place to place and what a press asks for (docs/systems/menus.md#a-list-that-scrolls).</summary>
@@ -66,7 +67,7 @@ public sealed class MenuListTests(MenuWorld world) : IClassFixture<MenuWorld>
     private static MenuRecord Listed(int? height, MenuScroll? scroll, MenuElement? row = null, int gap = 0, params (string Name, MenuElement Element)[] more) => Menu(
     [
         ("list", new MenuElement(X: 10, Y: 20, Width: Px(100), Height: height is { } tall ? Px(tall) : null, Stack: MenuStack.Column, Gap: gap, Rows: new MenuRows(ListModel.List, "entry"), Scroll: scroll)),
-        ("row", (row ?? new MenuElement()) with { Parent = "list", Text = "{entry.text}", Look = Look }),
+        ("row", (row ?? new MenuElement()) with { Parent = "list", Text = row?.Image is null ? "{entry.text}" : null, Look = Look }),
         .. more,
     ]) with { Kind = MenuKind.Popup };
 
@@ -339,6 +340,49 @@ public sealed class MenuListTests(MenuWorld world) : IClassFixture<MenuWorld>
             run.Hold(to.Value.List, to.Value.Row);
             Tick(run, model, ticks);
         }
+    }
+
+    /// <summary>Of a long list's pictures that are files of the player's, those in sight are read, one at a time, and those long out of it are let go of.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OnlyThePicturesInSightAreRead(bool isScrolled)
+    {
+        var model = new ListModel().With(Enumerable.Range(0, 300).Select(i => $"{i}"));
+        // One that doesn't scroll has every row there, and most of them off the screen.
+        var run = world.Run(model, Listed(isScrolled ? 44 : null, isScrolled ? new MenuScroll() : null, new MenuElement(Width: Px(10), Height: Px(11), Image: new MenuValue<RecordId>("entry." + ListModel.Face, null))));
+        var pictures = new MenuPictures();
+        List<int> left = [];
+        var had = Read();
+        Assert.Equal(Enumerable.Range(0, isScrolled ? 4 : 20), had);
+        if (!isScrolled)
+            return;
+        for (var i = 0; i < 100; i++)
+        {
+            run.Turn(ListModel.List, 1, out _);
+            run.Update();
+            Read();
+        }
+        Assert.Equal(Enumerable.Range(0, 100 - MenuPictures.Kept), left);
+        Assert.Equal([.. Enumerable.Range(100 - MenuPictures.Kept, 4 + MenuPictures.Kept)], Enumerable.Range(0, 300).Where(i => pictures.Has(ListModel.FaceOf($"{i}"))));
+
+        // What's read before there's no more to wait for, a picture at a time.
+        List<int> Read()
+        {
+            List<int> read = [];
+            do
+            {
+                var before = Has();
+                pictures.Look(run);
+                left.AddRange(pictures.Left.Select(p => int.Parse(p.Key)));
+                var now = Has().Except(before).ToList();
+                Assert.True(now.Count <= 1);
+                read.AddRange(now);
+            }
+            while (pictures.IsWaiting);
+            return read;
+        }
+        List<int> Has() => [.. Enumerable.Range(0, 300).Where(i => pictures.Has(ListModel.FaceOf($"{i}")))];
     }
 
     /// <summary>With the pointer on no list, the wheel turns the one that the cursor is in and leaves the cursor alone.</summary>

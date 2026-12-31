@@ -25,6 +25,7 @@ public partial class MenuView : Control
     private bool _isAlone;
     // What it's drawn on, in order, where that isn't all this one: those in use, and then any that were.
     private readonly List<MenuSheet> _sheets = [];
+    private readonly MenuPictures _pictures = new();
 
     /// <param name="model">What the menu shows, whose kind says which menu it is.</param>
     /// <param name="menu">The menu, or null for the one the game uses for that kind.</param>
@@ -139,6 +140,8 @@ public partial class MenuView : Control
     {
         DrawWaiting();
         CatchUp();
+        if (_pictures.IsWaiting)
+            QueueRedraw();
     }
 
     /// <summary>Reads its 3D scenes now, where the first draw of each would halt the game for as long as that takes.</summary>
@@ -214,6 +217,9 @@ public partial class MenuView : Control
             _scenes.LetGo(Menu.Pieces);
         if (_isAlone)
             Screen!.Beyond = Behind();
+        _pictures.Look(Menu);
+        foreach (var image in _pictures.Left)
+            _ui.Images.Forget(image);
         if (!Arrange())
             DrawPieces(_on, 0, Menu.Pieces.Count, Menu.Opacity);
     }
@@ -260,9 +266,11 @@ public partial class MenuView : Control
             var clip = Cut(now.ClipInside);
             if (piece.Image is { } image)
             {
-                if (image.Namespace == RecordId.EngineNamespace)
+                var isRead = image.Namespace == RecordId.EngineNamespace;
+                if (isRead && _pictures.Has(image))
                     _ui.Images.Know(image, Menu.Model.FileOf(image));
-                _ui.Picture(on, piece.Look?.Picture, image, Rect(now.Image), now.Tint, clip, Menu.Scale, now.Turn);
+                if (!isRead || _pictures.Has(image))
+                    _ui.Picture(on, piece.Look?.Picture, image, Rect(now.Image), now.Tint, clip, Menu.Scale, now.Turn);
             }
             if (piece.Scene is { } scene && _scenes.Of(scene) is { } view)
                 on.Port(view.Port.GetTexture(), new Rect2(now.Inside.Left + view.Shift, now.Inside.Top, view.Size), clip is { } cut ? cut.Intersection(Rect(now.Inside)) : null);

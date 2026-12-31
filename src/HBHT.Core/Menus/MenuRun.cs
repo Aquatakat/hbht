@@ -145,6 +145,16 @@ public sealed class MenuRun
     /// <summary>Where one of <see cref="Pieces"/> is drawn now, and how.</summary>
     public ref readonly MenuDrawn DrawnOf(int piece) => ref _drawn[piece];
 
+    /// <summary>Whether any of a piece's picture is to be seen: it isn't clear, nor cut off by what it's in, nor off the screen.</summary>
+    public bool IsInSight(int piece)
+    {
+        ref readonly var now = ref _drawn[piece];
+        var seen = now.Image.Within(new(0, 0, _laidFor.Width, _laidFor.Height));
+        if (now.ClipInside is { } clip)
+            seen = seen.Within(clip);
+        return Opacity * now.Opacity > 0 && seen is { Width: > 0, Height: > 0 };
+    }
+
     /// <summary>The pieces of the minimap that one of <see cref="Pieces"/> draws, in order, cut to where that is. Empty for one that doesn't show it.</summary>
     public static IReadOnlyList<MenuMapPiece> MapOf(MenuPiece piece) => piece.Map?.Drawn ?? [];
 
