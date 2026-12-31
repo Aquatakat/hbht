@@ -13,10 +13,10 @@ public sealed class UiFont
     // One of the two for each of the layout's faces, or neither for a sheet whose picture isn't there.
     private readonly (Texture2D? Sheet, OutlineGlyphs? Outline)[] _faces;
 
-    internal UiFont(TextLayout layout, UiImages images)
+    internal UiFont(TextLayout layout, UiImages images, Func<FontFace, OutlineGlyphs> outline)
     {
         Layout = layout;
-        _faces = [.. layout.Faces.Select(f => f.Sheet is { } sheet ? (images.Get(sheet.Image), null) : ((Texture2D?)null, new OutlineGlyphs(f)))];
+        _faces = [.. layout.Faces.Select(f => f.Sheet is { } sheet ? (images.Get(sheet.Image), null) : ((Texture2D?)null, outline(f)))];
     }
 
     public TextLayout Layout { get; }
@@ -46,7 +46,9 @@ public sealed class UiPainter
     private static readonly ConditionalWeakTable<PluginSet, UiPainter> Made = [];
 
     private readonly PluginSet _plugins;
-    private readonly Dictionary<RecordId, UiFont> _fonts = [];
+    private readonly Dictionary<(RecordId Id, float Scale), UiFont> _fonts = [];
+    // By its font, for every scale of that.
+    private readonly Dictionary<RecordId, OutlineGlyphs> _outlines = [];
     private readonly List<SlicePiece> _slices = [];
 
     private UiPainter(PluginSet plugins)
@@ -69,13 +71,15 @@ public sealed class UiPainter
     public static bool HasFonts(PluginSet plugins) => plugins.TrySingleton<GameRecord>() is { } game
         && plugins.Faces(game.MainFont).Count > 0 && plugins.Faces(game.SlimFont).Count > 0;
 
-    /// <summary>A font, by its record.</summary>
-    public UiFont Font(RecordId id)
+    /// <summary>A font, by its record, and how many times that's size it is.</summary>
+    public UiFont Font(RecordId id, float scale = 1)
     {
-        if (!_fonts.TryGetValue(id, out var font))
-            _fonts[id] = font = new UiFont(TextLayout.Of(_plugins, id), Images);
+        if (!_fonts.TryGetValue((id, scale), out var font))
+            _fonts[(id, scale)] = font = new UiFont(TextLayout.Of(_plugins, id, scale), Images, GlyphsOf);
         return font;
     }
+
+    private OutlineGlyphs GlyphsOf(FontFace face) => _outlines.TryGetValue(face.Record.Id, out var glyphs) ? glyphs : _outlines[face.Record.Id] = new OutlineGlyphs(face);
 
     /// <summary>
     /// Prints text from (x, y), wrapping at <paramref name="bounds"/>' right edge and drawing only
@@ -99,6 +103,8 @@ public sealed class UiPainter
             var (sheet, outline) = font.Face(glyph.Face);
             if (outline is not null)
                 Outline(canvas, font.Layout.Faces[glyph.Face], outline, glyph, clip);
+            else if (sheet is not null && font.Layout.Faces[glyph.Face] is { Scale: not 1 } scaled)
+                Enlarged(canvas, scaled, sheet, glyph, clip);
             else if (sheet is not null)
             {
                 var shift = glyph.Shift != 0 && canvas.IsNative ? glyph.Shift : 0;
@@ -106,6 +112,34 @@ public sealed class UiPainter
                     new Rect2(glyph.SourceX, glyph.SourceY, glyph.Width, glyph.Height), clip, canvas.Tint(glyph.Color), sampled: false);
             }
         }
+    }
+
+    /// <summary>A sheet's glyph at another size than its own: the whole of it from the pen, cut only on a side where the layout cut its place.</summary>
+    private static void Enlarged(UiCanvas canvas, FontFace face, Texture2D texture, in PlacedGlyph glyph, Rect2I? clip)
+    {
+        var sheet = face.Sheet!;
+        var texels = new Rect2(glyph.Glyph / sheet.Rows * sheet.CellWidth, glyph.Glyph % sheet.Rows * sheet.CellHeight, sheet.Widths[glyph.Glyph], sheet.CellHeight);
+        var pen = new Vector2(glyph.X - glyph.SourceX + (canvas.IsNative ? glyph.Shift : 0), glyph.Y - glyph.SourceY);
+        var whole = new Rect2(pen, texels.Size * face.Scale);
+        if (Shown(face, glyph, whole, clip) is { } shown)
+            texture.DrawRectRegion(canvas.Item, shown, new Rect2(texels.Position + (shown.Position - whole.Position) / face.Scale, shown.Size / face.Scale), canvas.Tint(glyph.Color));
+    }
+
+    /// <summary>What shows of a glyph that takes up a rectangle: all of it, but for what the layout cut off its place, and what a clip does. Null for nothing.</summary>
+    private static Rect2? Shown(FontFace face, in PlacedGlyph glyph, Rect2 whole, Rect2I? clip)
+    {
+        float left = whole.Position.X, top = whole.Position.Y, right = whole.End.X, bottom = whole.End.Y;
+        if (glyph.SourceX > 0)
+            left = Math.Max(left, glyph.X);
+        if (glyph.SourceY > 0)
+            top = Math.Max(top, glyph.Y);
+        if (glyph.SourceX + glyph.Width < face.WidthOf(glyph.Glyph))
+            right = Math.Min(right, glyph.X + glyph.Width);
+        if (glyph.SourceY + glyph.Height < face.Height)
+            bottom = Math.Min(bottom, glyph.Y + glyph.Height);
+        if (clip is { } box)
+            (left, top, right, bottom) = (Math.Max(left, box.Position.X), Math.Max(top, box.Position.Y), Math.Min(right, box.End.X), Math.Min(bottom, box.End.Y));
+        return left < right && top < bottom ? new Rect2(left, top, right - left, bottom - top) : null;
     }
 
     /// <summary>
@@ -119,28 +153,16 @@ public sealed class UiPainter
         var drawn = Vector2.One;
         if (canvas.IsNative)
         {
-            ink = glyphs.At(canvas.Scale, glyph.Glyph, out drawn);
+            ink = glyphs.At(canvas.Scale, face.Scale, glyph.Glyph, out drawn);
             pen = canvas.OnPixel(pen + new Vector2(glyph.Shift, 0));
         }
         else
-            ink = glyphs.AtMenus(glyph.Glyph);
+            ink = glyphs.AtMenus(face.Scale, glyph.Glyph, out drawn);
         if (!ink.Texture.IsValid)
             return;
         var whole = new Rect2(pen + ink.Offset / drawn, ink.Source.Size / drawn);
-        float left = whole.Position.X, top = whole.Position.Y, right = whole.End.X, bottom = whole.End.Y;
-        if (glyph.SourceX > 0)
-            left = Math.Max(left, glyph.X);
-        if (glyph.SourceY > 0)
-            top = Math.Max(top, glyph.Y);
-        if (glyph.SourceX + glyph.Width < face.WidthOf(glyph.Glyph))
-            right = Math.Min(right, glyph.X + glyph.Width);
-        if (glyph.SourceY + glyph.Height < face.Height)
-            bottom = Math.Min(bottom, glyph.Y + glyph.Height);
-        if (clip is { } box)
-            (left, top, right, bottom) = (Math.Max(left, box.Position.X), Math.Max(top, box.Position.Y), Math.Min(right, box.End.X), Math.Min(bottom, box.End.Y));
-        if (left >= right || top >= bottom)
+        if (Shown(face, glyph, whole, clip) is not { } shown)
             return;
-        var shown = new Rect2(left, top, right - left, bottom - top);
         RenderingServer.CanvasItemAddTextureRectRegion(canvas.Item, shown, ink.Texture, new Rect2(ink.Source.Position + (shown.Position - whole.Position) * drawn, shown.Size * drawn), canvas.Tint(glyph.Color));
     }
 
@@ -167,15 +189,16 @@ public sealed class UiPainter
     }
 
     /// <summary>A box drawn from an image cut in nine (docs/systems/ui.md#boxes), times a colour.</summary>
-    public void Slices(UiCanvas canvas, NineSlice slices, Rect2 rect, Rgba? color = null, Rect2I? clip = null)
+    /// <param name="scale">How many of the canvas's units a pixel of the image is, on a menu whose units are finer.</param>
+    public void Slices(UiCanvas canvas, NineSlice slices, Rect2 rect, Rgba? color = null, Rect2I? clip = null, float scale = 1)
     {
         if (Images.Get(slices.Image) is not { } texture)
             return;
         var size = (Vector2I)texture.GetSize();
-        slices.Lay(size.X, size.Y, rect.Position.X, rect.Position.Y, rect.End.X, rect.End.Y, _slices);
+        slices.Lay(size.X, size.Y, rect.Position.X / scale, rect.Position.Y / scale, rect.End.X / scale, rect.End.Y / scale, _slices);
         var tint = color is { } c ? canvas.Tint(c) : White(canvas);
         foreach (var p in _slices)
-            DrawCut(canvas, texture, new Rect2(p.X, p.Y, p.Width, p.Height), new Rect2(p.SourceX, p.SourceY, p.SourceWidth, p.SourceHeight), clip, tint, sampled: false);
+            DrawCut(canvas, texture, new Rect2(p.X * scale, p.Y * scale, p.Width * scale, p.Height * scale), new Rect2(p.SourceX, p.SourceY, p.SourceWidth, p.SourceHeight), clip, tint, sampled: false);
     }
 
     /// <summary>
@@ -301,8 +324,9 @@ public sealed class UiPainter
     /// </summary>
     /// <param name="mirror">Draws it flipped left to right.</param>
     /// <param name="clip">A box it's cut to, cropped rather than squeezed; not with <paramref name="mirror"/>.</param>
+    /// <param name="scale">How many of the canvas's units an image's pixel is at its own size, on a menu whose units are finer: it's sampled as it is where they're the same.</param>
     public void Image(UiCanvas canvas, RecordId image, int x, int y, Vector2I? size = null, Rgba? color = null, bool mirror = false,
-        Rect2I? clip = null)
+        Rect2I? clip = null, float scale = 1)
     {
         if (Images.Get(image) is not { } texture)
             return;
@@ -310,23 +334,24 @@ public sealed class UiPainter
         var tint = color is { } c ? canvas.Tint(c) : White(canvas);
         if (clip is not null && !mirror)
         {
-            DrawCut(canvas, texture, new Rect2(x, y, drawn), new Rect2(Vector2.Zero, texture.GetSize()), clip, tint);
+            DrawCut(canvas, texture, new Rect2(x, y, drawn), new Rect2(Vector2.Zero, texture.GetSize()), clip, tint, scale: scale);
             return;
         }
         // A rectangle of negative width draws its texture flipped, in the same place.
         var rect = new Rect2(x, y, mirror ? -drawn.X : drawn.X, drawn.Y);
-        texture.DrawRectRegion(canvas.Item, rect, Sampled(new Rect2(Vector2.Zero, texture.GetSize()), drawn), tint);
+        texture.DrawRectRegion(canvas.Item, rect, Sampled(new Rect2(Vector2.Zero, texture.GetSize()), (Vector2)drawn / scale), tint);
     }
 
     /// <summary>An image scaled over a rectangle as <see cref="Image"/> has it, its corners rounded and its edges faded by a style (docs/systems/ui.md#boxes).</summary>
     /// <param name="clip">A box it's cut to, which leaves its corners and its fade where they are.</param>
-    public void Picture(UiCanvas canvas, PictureStyle style, RecordId image, Rect2 rect, Rect2I? clip = null)
+    /// <param name="scale">As <see cref="Image"/> has it.</param>
+    public void Picture(UiCanvas canvas, PictureStyle style, RecordId image, Rect2 rect, Rect2I? clip = null, float scale = 1)
     {
         if (Images.Get(image) is not { } texture || !rect.HasArea())
             return;
         // A pixel more on every side, as a box has, for an edge that ends inside one: the shader cuts it off where the picture ends.
         var texels = texture.GetSize() / rect.Size;
-        DrawCut(canvas.Picture(style, rect), texture, rect.Grow(1), new Rect2(-texels, texture.GetSize() + 2 * texels), clip, White(canvas));
+        DrawCut(canvas.Picture(style, rect), texture, rect.Grow(1), new Rect2(-texels, texture.GetSize() + 2 * texels), clip, White(canvas), scale: scale);
     }
 
     /// <summary>A whole texture stretched over a rectangle, filtered as the console's are, and cut to a clip if there's one.</summary>
@@ -338,10 +363,10 @@ public sealed class UiPainter
     /// texels left where they were.
     /// </summary>
     /// <param name="sampled">Whether to sample a scaled image as the RDP does (<see cref="Sampled"/>); glyphs are drawn 1:1.</param>
-    private static void DrawCut(UiCanvas canvas, Texture2D texture, Rect2 rect, Rect2 source, Rect2I? clip, Color color, bool sampled = true) =>
-        DrawCut(canvas.Item, texture, rect, source, clip, color, sampled);
+    private static void DrawCut(UiCanvas canvas, Texture2D texture, Rect2 rect, Rect2 source, Rect2I? clip, Color color, bool sampled = true, float scale = 1) =>
+        DrawCut(canvas.Item, texture, rect, source, clip, color, sampled, scale);
 
-    private static void DrawCut(Rid item, Texture2D texture, Rect2 rect, Rect2 source, Rect2I? clip, Color color, bool sampled = true)
+    private static void DrawCut(Rid item, Texture2D texture, Rect2 rect, Rect2 source, Rect2I? clip, Color color, bool sampled = true, float scale = 1)
     {
         if (clip is { } box)
         {
@@ -352,7 +377,7 @@ public sealed class UiPainter
             source = new Rect2(source.Position + (cut.Position - rect.Position) * texels, cut.Size * texels);
             rect = cut;
         }
-        texture.DrawRectRegion(item, rect, sampled ? Sampled(source, rect.Size) : source, color);
+        texture.DrawRectRegion(item, rect, sampled ? Sampled(source, rect.Size / scale) : source, color);
     }
 
     /// <summary>

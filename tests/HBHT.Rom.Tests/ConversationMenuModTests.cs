@@ -26,7 +26,7 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
         return guide[from..guide.IndexOf("\n## ", from + 1, StringComparison.Ordinal)];
     }
 
-    /// <summary>The guide's examples, in order: the colours, a name over the box, a whole box, what follows the game's three sizes in that, and a palette.</summary>
+    /// <summary>The guide's examples, in order: the colours, a name over the box, a whole box, what follows the game's three sizes in that, a menu 1,080 units tall and its looks, and a palette.</summary>
     private static string[] Examples => [.. JsonBlock().Matches(Guide()).Select(m => m.Groups[1].Value)];
 
     private string Mod(string id, string records)
@@ -148,11 +148,30 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
         }
     }
 
+    /// <summary>A menu that's 1,080 units tall has its portrait as large on the screen as the game's, and its text as large as it says, in its units.</summary>
+    [Fact]
+    public void AMenuCanHaveFinerUnitsThanTheGames()
+    {
+        var set = Load(Mod("mymod", Examples[2]), _temp.Mod("fine", $$"""
+            [{{Examples[4].TrimEnd().Replace("mymod:menu/", "fine:menu/", StringComparison.Ordinal)}}, {{Examples[5].Trim()[1..^1].Replace("\"mymod:menulook/fine", "\"fine:menulook/fine", StringComparison.Ordinal)}},
+             { "patch": "aidyn:game/0", "menus": { "Conversation": "fine:menu/fine" } }]
+            """.Replace("\"look\": \"mymod:", "\"look\": \"fine:", StringComparison.Ordinal)));
+        var run = Show(set);
+        Assert.Equal((1080, 4.5f), (run.Height, run.Scale));
+        var portrait = run.Pieces.Single(p => p.Element == "portrait").Box;
+        var natural = set.ImageSize(run.Pieces.Single(p => p.Element == "portrait").Image!.Value);
+        Assert.Equal((natural.Width * 4.5f, natural.Height * 4.5f), (portrait.Right - portrait.Left, portrait.Bottom - portrait.Top));
+        // 34 for the font's own 9, whose lines are 12 apart.
+        var line = run.Pieces.Single(p => p.Element == "line");
+        Assert.Equal((34 / 9f, 45), (line.FontScale, line.Text!.Height));
+        Assert.Equal(1440 / 2, (run.Pieces[0].Box.Left + run.Pieces[0].Box.Right) / 2);
+    }
+
     /// <summary>A palette changes the looks alone, over the base's box, and over another mod's whose looks it names.</summary>
     [Fact]
     public void APaletteIsLooksInPlaceOfOthers()
     {
-        var set = Load(Mod("mymod", Examples[4]));
+        var set = Load(Mod("mymod", Examples[6]));
         var (was, night) = (Show(set, Style(set, "aidyn:menustyle/smaller")), Show(set, Style(set, "mymod:menustyle/night")));
         Assert.Equal(was.Pieces.Select(p => (p.Element, p.Row, p.Box)), night.Pieces.Select(p => (p.Element, p.Row, p.Box)));
         Assert.Equal(["mymod:menulook/night_box", "aidyn:menulook/conversation_portrait", "mymod:menulook/night_line", "aidyn:menulook/conversation_choice", "aidyn:menulook/conversation_choice"], night.Pieces.Select(p => p.Look!.Id.ToString()));

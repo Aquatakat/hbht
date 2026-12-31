@@ -24,9 +24,9 @@ The original draws its UI on a 320 × 240 screen; the Expansion Pak's high-resol
 
 A `UiScreen` with `IsNative` is drawn at the pixels of what it's shown on, not at its lines and scaled up. None of the game's own is one: it's for a mod's menu whose `resolution` is `Native` ([menus](menus.md#the-records)), which has a screen of its own over the one it would have shared, as tall as [the style](menus.md#styles) says.
 
-- **The views don't know.** They have the same canvas, `Lines` tall, the same painter and the same mouse, all in the menus' pixels, so the layout is the same and text wraps at the same words. The `SubViewport` is as large as the screen's place in the window and stretches the canvas over it (`Size2DOverride`).
+- **The views don't know.** They have the same canvas, `Lines` tall, the same painter and the same mouse, all in the menu's [units](menus.md#units), so the layout is the same as at those lines and text wraps at the same words. The `SubViewport` is as large as the screen's place in the window and stretches the canvas over it (`Size2DOverride`).
 - **Text from an outline** is drawn at the size it has there, smoothed, with each letter on a whole one of the output's pixels. A word begins where the layout put it, and its letters are spread evenly over the room it was given (`PlacedGlyph.Shift`), as the widths laid out by are whole menu pixels.
-- **Boxes** are told how large a pixel is, so an edge or a border is smoothed over one of those. **Images,** and fonts with a sheet, are filtered as they're enlarged.
+- **Boxes** are told how large a pixel is, so an edge or a border is smoothed over one of those. **Images,** and fonts with a sheet, are filtered as they're enlarged, the same however fine the menu's units are.
 - **A new size draws every view again,** so a resized window is sharp. A view that's moved without being drawn again may have its letters between two pixels, a little soft, until it is.
 - **There's no video filter,** as there's nothing to scale up, and the canvas reaches the window's very edges: its width is rounded to a whole number of the menus' pixels, so it's stretched across by about a thousandth.
 
@@ -60,7 +60,7 @@ A `UiScreen` with `IsNative` is drawn at the pixels of what it's shown on, not a
 A font of a mod's can be a TTF or an OTF ([text](../formats/text.md#a-font-from-a-ttf-or-an-otf)), laid out by the same rules.
 
 - **The core measures it, and Godot only draws it.** `OutlineFont` reads the widths and which glyph each character is, so text is the same length headless, in a tape's replay and on every machine. `OutlineGlyphs` asks Godot's text server for one glyph at a time by its number, and `UiPainter` puts it where the layout has it. Godot never shapes a line, and never looks in the system's fonts.
-- **Widths are whole pixels,** each character's rounded by itself.
+- **Widths are whole pixels,** each character's rounded by itself, or whole units of [a menu that has its own](menus.md#units) (`FontFace.At`).
 - **On the menus' pixels** a glyph is drawn without smoothing, hinted by the font's own instructions, unless the record says `smooth`. A font made of pixels comes out as it was drawn, at its own size.
 - **A glyph's ink may lean out of its place,** as an italic's does. It's cut only on a side where the layout cut the place.
 - **Trap: the sizes drawn are kept, the last 16 of them.** One that's dropped takes its pictures with it, so a view that was drawn at it has to be drawn again, as every view of a resized screen is.

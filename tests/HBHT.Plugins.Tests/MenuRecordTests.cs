@@ -187,6 +187,17 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Contains(says, problem.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("""{ "size": 20 }""", "The game's main font, aidyn:font/0, is a picture of its letters, so it's always the size it is. Take the size out, or give the look a font made from a font file.")]
+    [InlineData("""{ "font": "aidyn:font/0", "size": 20 }""", "aidyn:font/0 is a picture of its letters, so it's always the size it is. Take the size out, or give the look a font made from a font file.")]
+    [InlineData("""{ "size": 0 }""", "A text's size is from 1 to 1000 of the menu's units.")]
+    [InlineData("""{ "size": 1001 }""", "A text's size is from 1 to 1000 of the menu's units.")]
+    public void OnlyAFontFilesTextHasASize(string look, string message)
+    {
+        var problem = Assert.Single(With($$"""{ "id": "moda:menulook/x", {{look.TrimStart('{')}}""").ValidateHeld().Problems);
+        Assert.Equal(("size", message), (problem.Path, problem.Message));
+    }
+
     [Fact]
     public void TheGameNeedsAMenuForEveryKind()
     {

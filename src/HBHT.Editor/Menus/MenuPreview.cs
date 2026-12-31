@@ -68,7 +68,7 @@ public partial class MenuPreview : Control
             Clear();
             _shown = (plugins, menu, sample);
             Screen.Canvas.AddChild(_view = new MenuView(plugins, sample, menu, keepsPlaces: true));
-            Screen.IsNative = _view.IsNative;
+            (Screen.IsNative, Screen.Lines) = (_view.IsNative, _view.Menu.Height);
         }
         Tell();
     }

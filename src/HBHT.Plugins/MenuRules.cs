@@ -72,6 +72,14 @@ internal static partial class MenuRules
     {
         if (look is { Box: not null, Slices: not null })
             yield return ("slices", "A look's box is drawn by its numbers (box) or from a picture (slices), not both: take one out, by null in a patch.");
+        if (look.Size is { } tall)
+        {
+            var font = look.Font ?? set.TrySingleton<GameRecord>()?.MainFont;
+            if (tall is < 1 or > MenuRecord.MostTextSize)
+                yield return ("size", $"A text's size is from 1 to {MenuRecord.MostTextSize} of the menu's units.");
+            else if (font is { Type: RecordTypes.Font } its && set.TryGet<FontRecord>(its) is { Sheet: not null })
+                yield return ("size", $"{(look.Font is null ? $"The game's main font, {its}," : its.ToString())} is a picture of its letters, so it's always the size it is. Take the size out, or give the look a font made from a font file.");
+        }
         if (look.Chosen?.Pulse is { Ticks: < 2 or > MenuRecord.Longest })
             yield return ("chosen.pulse.ticks", $"A pulse, there and back, takes from 2 to {MenuRecord.Longest} ticks, and there are 60 in a second.");
         if (look.Box is { } box)

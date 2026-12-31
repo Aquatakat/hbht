@@ -53,9 +53,19 @@ A menu's **`styles`** has an entry by style, at least one: its `height`, how man
 - **There's one list,** so three palettes at three sizes would be nine styles. The user accepts that: the three sizes are there because the game's art was drawn for a small television, and a mod's own menus needn't have them.
 - **A change of style lays a menu out again at once** (`MenuView.Restyle`), and it goes on fading and pulsing from where it was. Nothing of a style is in a save, and all that's on a tape is its lines, for the credits.
 
+### Units
+
+**Everything in a menu and its looks is in the menu's own units,** of which its screen is `height` tall: places, sizes, gaps, borders, feathers and corners. A native menu 1,080 tall can put a line a pixel wide on a 1080p screen, where one of 240 has units of four and a half.
+
+**What's brought into it is as large on the screen as it would be in the game's own menus of that style.** A font, a picture with no `width` or `height`, and the cuts of a nine-slice are measured in pixels of a screen of the style's `lines`, and there are `height` / `lines` of the menu's units to one (`MenuRun.Scale`). So a 40-pixel portrait, a sixth of a screen of 240 lines, is 180 units of 1,080.
+
+- **A look's `size`** is its text's in the menu's units, for a font made from a font file. It takes the place of the font's own `outline.size`, and its lines' height and what fills in for it are larger or smaller by as much.
+- **A text is measured at the size it's drawn** (`FontFace.At`): each letter's width, the lines' height and the gap are rounded to whole units by themselves. So on a taller menu a line may break at another word than on one of 240. A word's letters are spread over the room it takes, as [an outline's](ui.md#a-native-screen) are.
+- **At a scale of 1, which the game's own three are,** nothing is measured or drawn any differently.
+
 ### Looks
 
-A `menulook` is how a box, a picture and a text look: the text's `font` and `color`; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another `color` and back, in so many `ticks`); a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both; and `picture`, the `corners`, `feather` and `ramp` of the element's own `image`, with either. An element doesn't take the look of what it's in. `BoxStyle`, `NineSlice` and `PictureStyle` are in `HBHT.Plugins`, and what the code draws uses the same ones.
+A `menulook` is how a box, a picture and a text look: the text's `font`, `size` and `color`; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another `color` and back, in so many `ticks`); a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both; and `picture`, the `corners`, `feather` and `ramp` of the element's own `image`, with either. An element doesn't take the look of what it's in. `BoxStyle`, `NineSlice` and `PictureStyle` are in `HBHT.Plugins`, and what the code draws uses the same ones.
 
 **A box's feather goes out past its edge, and a picture's goes in from it,** as there's nothing of a picture past its edge. So a picture's place and size are what the menu says whatever its look is, and what fades is its own border. Without a `picture` an image is drawn as the game's are, to the edges.
 
@@ -85,7 +95,7 @@ A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `
 
 ## Laying out
 
-`MenuLayout` works in passes: widths from the screen in, as a text's height hangs on its width; heights from what's in an element out, then from the screen in; then places. All are whole pixels.
+`MenuLayout` works in passes: widths from the screen in, as a text's height hangs on its width; heights from what's in an element out, then from the screen in; then places. All are whole [units](#units) of the menu's.
 
 - **A place** is a point of the parent, `at`, and the same point of the element, or its `pivot`. Both are shares, across and down, taken of the parent within its padding and of the element with its margin. Half a pixel goes left and up, as the original's divisions do. `x` and `y` then move it, and nothing else.
 - **A size** each way is a number; a share of the parent; `fill`, all of the parent but the element's margin; or its content's, which is what leaving it out means. The least and the most bound it, and the least wins.
@@ -100,7 +110,7 @@ A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `
 
 `MenuRun` goes by its model's ticks (`IMenuModel.Ticks`), which the core counts as it steps, so a menu moves at the game's pace, stops with it, and shows the same at the same tick whenever it's looked at. A fade takes off or puts on 255 over its ticks at each tick and ends once no more than that is left, as the original's widgets fade (`WidgetFade`), so the base's 4.25 is their 60 a tick. One that comes up again as it fades out goes on from there. A pulse goes evenly to its colour and back in its `ticks`, from the tick the page came up at, with a colour of its own at each tick. The menus that aren't records yet step theirs as the original does (`MenuPulse`).
 
-It lays out again only when the model's `Version` or the screen's size changes, and draws again only for that, a step of a fade or another colour of a pulse that's showing. A menu that stands still allocates nothing.
+It lays out again only when the model's `Version`, the screen's size or the style changes, and draws again only for that, a step of a fade or another colour of a pulse that's showing. A menu that stands still allocates nothing.
 
 ## What validation refuses
 
@@ -110,6 +120,7 @@ It lays out again only when the model's `Version` or the screen's size changes, 
 - A share or `fill` of a parent that's itself as large as its content, but for `fill` along a stack; `at` or `pivot` in a stack; `gap` or `align` without one.
 - A name the model hasn't, or of the wrong sort, or a row's outside its rows; a list in another's row, or with no `stack`.
 - Numbers out of range: 4,096 pixels either way, a share past its whole, a fade or a pulse past a minute.
+- A `size` for a font that's a picture of its letters, or one that isn't from 1 to 1,000.
 - A text with no look or whose look has no colour; `wrap` with `ellipsis`; a look with both a box and slices.
 - A menu in no style, a root that isn't there or is in another element, and a height out of range: 240 to 1,080 for a `Lines` menu, and 100 to 4,096 for a `Native` one.
 - A style with no name, or whose lines aren't from 240 to 1,080. A look in place of itself, or of one that gives way to it in its turn, or one with no colour in place of one that has.

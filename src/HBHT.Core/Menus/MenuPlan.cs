@@ -19,6 +19,9 @@ internal sealed class MenuPlan
         public MenuLookRecord? Look { get; init; }
         public RecordId Font { get; init; }
 
+        /// <summary>How many times its record's size the font is.</summary>
+        public float FontScale { get; init; } = 1;
+
         /// <summary>How its text is measured, or null for one without.</summary>
         public TextLayout? Layout { get; init; }
 
@@ -26,7 +29,7 @@ internal sealed class MenuPlan
         public IReadOnlyList<MenuTextPart> Text { get; init; } = [];
     }
 
-    private MenuPlan(MenuRecord menu, MenuStyleRecord style, int height, List<Part> parts) => (Menu, Style, Height, Parts) = (menu, style, height, parts);
+    private MenuPlan(MenuRecord menu, MenuStyleRecord style, int height, List<Part> parts) => (Menu, Style, Height, Scale, Parts) = (menu, style, height, ScaleOf(style, height), parts);
 
     public MenuRecord Menu { get; }
 
@@ -35,6 +38,11 @@ internal sealed class MenuPlan
 
     /// <summary>How many of its units tall the menu's screen is.</summary>
     public int Height { get; }
+
+    /// <summary>How many of its units there are to a pixel of a screen of the style's lines, which is what a font and a picture are sized in (docs/systems/menus.md#units).</summary>
+    public float Scale { get; }
+
+    private static float ScaleOf(MenuStyleRecord style, int height) => (float)height / Math.Max(style.Lines, 1);
 
     /// <summary>What's on the screen itself: the style's root, or where a menu that's refused has none, all that's in nothing.</summary>
     public List<Part> Parts { get; }
@@ -46,8 +54,10 @@ internal sealed class MenuPlan
         var root = own?.Its.Root is { } named && menu.Elements.TryGetValue(named, out var top) && top.Parent is null ? named : null;
         var under = menu.Elements.Take(MenuRecord.MostElements).ToLookup(e => e.Value.Parent ?? "", StringComparer.Ordinal);
         var main = plugins.TrySingleton<GameRecord>()?.MainFont ?? RecordId.Decimal(RecordTypes.Font, 0);
+        var (style, height) = (own?.Style ?? picked, Math.Clamp(own?.Its.Height ?? picked.Lines, 1, MenuRecord.MostHeight));
+        var scale = ScaleOf(style, height);
         // From the screen down, so that what's in a ring, or in nothing, is never come to.
-        return new MenuPlan(menu, own?.Style ?? picked, Math.Clamp(own?.Its.Height ?? picked.Lines, 1, MenuRecord.MostHeight), In("", 0, inRow: false));
+        return new MenuPlan(menu, style, height, In("", 0, inRow: false));
 
         List<Part> In(string parent, int deep, bool inRow)
         {
@@ -60,9 +70,12 @@ internal sealed class MenuPlan
                     continue;
                 var look = element.Look is { Type: RecordTypes.MenuLook } id ? LookOf(id) : null;
                 var font = look?.Font is { Type: RecordTypes.Font } named ? named : main;
+                var faces = plugins.Faces(font);
+                // A size is the outline's in place of its own, and what fills in for it is that much larger with it.
+                var fontScale = look?.Size is { } size && faces is [{ Outline: { } outline }, ..] ? (float)Math.Clamp(size, 1, MenuRecord.MostTextSize) / Math.Max(outline.Size, 1) : scale;
                 var part = new Part(name, element)
                 {
-                    Look = look, Font = font, Layout = element.Text is null || plugins.Faces(font).Count == 0 ? null : TextLayout.Of(plugins, font),
+                    Look = look, Font = font, FontScale = fontScale, Layout = element.Text is null || faces.Count == 0 ? null : TextLayout.Of(plugins, font, fontScale),
                     Text = element.Text is null ? [] : MenuTemplate.Parts(element.Text, out _),
                 };
                 part.Parts.AddRange(In(name, deep + 1, inRow || element.Rows is not null));

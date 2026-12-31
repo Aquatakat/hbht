@@ -20,15 +20,22 @@ internal sealed class OutlineGlyphs(FontFace face)
 
     private readonly Look _menus = new(face, face.Outline!.Smooth), _native = new(face, true);
 
-    /// <summary>A glyph at the menus' own pixels.</summary>
-    public GlyphInk AtMenus(int glyph) => _menus.Get(face.Outline!.Size, glyph);
+    /// <summary>A glyph at the menus' own pixels, at a scale of the font (<see cref="FontFace.Scale"/>), and how many of those it was drawn with to one.</summary>
+    public GlyphInk AtMenus(float scale, int glyph, out Vector2 drawn)
+    {
+        var size = Size(scale);
+        drawn = size == MostPixels ? Vector2.One * size / (face.Outline!.Size * scale) : Vector2.One;
+        return _menus.Get(size, glyph);
+    }
+
+    private int Size(float scale) => Math.Clamp((int)MathF.Round(face.Outline!.Size * scale), 1, MostPixels);
 
     /// <summary>A glyph as it's drawn with so many of the screen's pixels to one of the menus', and how many it was drawn with.</summary>
-    public GlyphInk At(Vector2 scale, int glyph, out Vector2 drawn)
+    public GlyphInk At(Vector2 scale, float font, int glyph, out Vector2 drawn)
     {
-        var size = Math.Clamp((int)MathF.Round(face.Outline!.Size * scale.Y), 1, MostPixels);
+        var size = Size(font * scale.Y);
         // Its size is whole, but it's drawn pixel for pixel, a hair larger or smaller, but for one past the largest.
-        drawn = size == MostPixels ? Vector2.One * size / face.Outline.Size : scale;
+        drawn = size == MostPixels ? Vector2.One * size / (face.Outline!.Size * font) : scale;
         return _native.Get(size, glyph);
     }
 

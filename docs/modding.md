@@ -607,6 +607,33 @@ A menu doesn't have to have every style. In one that it hasn't got, it's as it i
 }
 ```
 
+**Finer than the game's pixels.** A `Native` menu can be as many units tall as you like. At 1,080, everything you write is in 1,080ths of the screen's height, so there's room for a thin line or a small step:
+
+```jsonc
+{ "id": "mymod:menu/fine", "label": "A fine-lined box", "kind": "Conversation", "resolution": "Native",
+  "styles": { "mymod:menustyle/framed": { "height": 1080, "root": "talk" } },
+  "elements": {
+    "talk": { "at": [0.5, 1], "y": -60, "width": 1300, "stack": "Row", "gap": 32, "padding": { "left": 40, "top": 36, "right": 40, "bottom": 36 }, "look": "mymod:menulook/fine_box" },
+    "portrait": { "parent": "talk", "image": { "bind": "speaker.portrait", "otherwise": "aidyn:image/0x0125" } },
+    "words": { "parent": "talk", "order": 1, "width": "fill", "stack": "Column", "gap": 20 },
+    "line": { "parent": "words", "width": "fill", "text": "{line}", "wrap": true, "visible": { "bind": "speaking" }, "look": "mymod:menulook/fine_words" },
+    "choices": { "parent": "words", "order": 1, "width": "fill", "stack": "Column", "gap": 10, "rows": { "bind": "choices", "as": "choice" } },
+    "choice": { "parent": "choices", "width": "fill", "text": "{choice.text}", "wrap": true, "look": "mymod:menulook/fine_answers" }
+  } }
+```
+
+with looks in the same units, where `size` is how tall the text is:
+
+```jsonc
+[
+  { "id": "mymod:menulook/fine_box", "box": { "fill": [12, 14, 28, 235], "border": 2, "borderColor": [190, 160, 90, 255], "corners": { "topLeft": 18, "topRight": 18, "bottomRight": 18, "bottomLeft": 18 } } },
+  { "id": "mymod:menulook/fine_words", "font": "mymod:font/story", "size": 34, "color": [235, 230, 215, 255] },
+  { "id": "mymod:menulook/fine_answers", "font": "mymod:font/story", "size": 34, "color": [160, 160, 170, 255], "chosen": { "color": [255, 215, 120, 255] } }
+]
+```
+
+The portrait has no width or height here, and a picture without is as large as it is in the game's menus, whatever the menu's height: 40 pixels of a 240-line screen, so 180 of these. So is text with no `size`, which only a font from a font file can have.
+
 **Other colours for the player to pick** need no menu of yours at all. A style's `looks` are looks to use in place of others while it's picked, in every menu there is:
 
 ```jsonc

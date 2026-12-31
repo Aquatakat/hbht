@@ -161,17 +161,17 @@ public partial class MenuView : Control
             if (piece.Look?.Box is { } box)
                 _ui.Box(_on, box, Rect(piece.Box), clip: Cut(piece.Clip));
             else if (piece.Look?.Slices is { } slices)
-                _ui.Slices(_on, slices, Rect(piece.Box), clip: Cut(piece.Clip));
+                _ui.Slices(_on, slices, Rect(piece.Box), clip: Cut(piece.Clip), scale: Menu.Scale);
             var (inside, clip) = (piece.Inside, Cut(piece.ClipInside));
             if (piece.Image is { } image && inside.Right > inside.Left && inside.Bottom > inside.Top)
             {
                 if (piece.Look?.Picture is { } picture)
-                    _ui.Picture(_on, picture, image, Rect(inside), clip);
+                    _ui.Picture(_on, picture, image, Rect(inside), clip, Menu.Scale);
                 else
-                    _ui.Image(_on, image, inside.Left, inside.Top, new Vector2I(inside.Right - inside.Left, inside.Bottom - inside.Top), clip: clip);
+                    _ui.Image(_on, image, inside.Left, inside.Top, new Vector2I(inside.Right - inside.Left, inside.Bottom - inside.Top), clip: clip, scale: Menu.Scale);
             }
             if (piece.Text is { } text)
-                _ui.Text(_on, _ui.Font(piece.Font), text, inside.Left, inside.Top, Menu.ColorOf(piece), clip);
+                _ui.Text(_on, _ui.Font(piece.Font, piece.FontScale), text, inside.Left, inside.Top, Menu.ColorOf(piece), clip);
         }
     }
 

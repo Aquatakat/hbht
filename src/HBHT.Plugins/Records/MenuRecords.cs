@@ -68,7 +68,7 @@ public sealed record MenuRecord([property: JsonPropertyOrder(-1)] RecordId Id, [
     public const int Furthest = 4096;
 
     /// <summary>The least and the most units tall that a menu drawn at the window's own pixels is laid out in.</summary>
-    public const int LeastHeight = 100, MostHeight = 4096;
+    public const int LeastHeight = 100, MostHeight = 4096, MostTextSize = 1000;
 
     /// <summary>The longest a fade or a pulse takes, in ticks: a minute.</summary>
     public const int Longest = 3600;
@@ -233,12 +233,16 @@ public sealed record MenuGate(string Bind, bool Inverted = false);
 /// </summary>
 /// <param name="Label">What it is, for whoever makes mods. The game never shows it.</param>
 /// <param name="Font">The text's font, or none for the game's main one.</param>
+/// <param name="Size">
+/// How large the text is, in the menu's units, for a font made from a font file: its <c>outline.size</c> in place of its own, with its lines as far apart for that. With none, the text is as large on the screen
+/// as in the game's own menus of that style.
+/// </param>
 /// <param name="Color">The text's colour, which a look for text needs.</param>
 /// <param name="Chosen">What's different in the row the cursor is on.</param>
 /// <param name="Box">A box drawn without a picture: filled, bordered, feathered.</param>
 /// <param name="Slices">A box drawn from a picture cut in nine, in place of <c>box</c>.</param>
 /// <param name="Picture">The corners and edges of the element's own image, with either kind of box or none.</param>
-public sealed record MenuLookRecord(RecordId Id, string? Label = null, [property: RefersTo(RecordTypes.Font)] RecordId? Font = null, Rgba? Color = null,
+public sealed record MenuLookRecord(RecordId Id, string? Label = null, [property: RefersTo(RecordTypes.Font)] RecordId? Font = null, int? Size = null, Rgba? Color = null,
     MenuChosen? Chosen = null, BoxStyle? Box = null, NineSlice? Slices = null, PictureStyle? Picture = null);
 
 /// <summary>What's different about text in the row the cursor is on.</summary>

@@ -12,6 +12,7 @@ namespace HBHT.Core.Menus;
 public sealed class MenuRun
 {
     private readonly PluginSet _plugins;
+    private readonly Func<RecordId, (int Width, int Height)> _imageSize;
     private MenuPlan? _plan;
     private readonly List<MenuPiece> _pieces = [];
     private readonly List<MenuRowPlace> _rows = [];
@@ -28,6 +29,7 @@ public sealed class MenuRun
     public MenuRun(PluginSet plugins, IMenuModel model, MenuRecord? menu = null, MenuStyleRecord? style = null, bool keepsPlaces = false)
     {
         _places = keepsPlaces ? [] : null;
+        _imageSize = ImageSize;
         (_plugins, Model, _ticks) = (plugins, model, model.Ticks);
         Picked = style ?? MenuStyles.For(plugins).Offered[0];
         if ((menu ?? MenuPlan.Used(plugins, model.Kind)) is { } used)
@@ -54,6 +56,17 @@ public sealed class MenuRun
 
     /// <summary>How many units tall the menu's screen is, which it's laid out in.</summary>
     public int Height => _plan?.Height ?? Picked.Lines;
+
+    /// <summary>How many of its units there are to a pixel of a screen of its style's lines, which its pictures and their cuts are drawn at.</summary>
+    public float Scale => _plan?.Scale ?? 1;
+
+    private (int Width, int Height) ImageSize(RecordId image)
+    {
+        var (width, height) = _plugins.ImageSize(image);
+        return (Scaled(width), Scaled(height));
+
+        int Scaled(int size) => (int)MathF.Round(size * Scale, MidpointRounding.AwayFromZero);
+    }
 
     /// <summary>Has it be as another style has it, from its next <see cref="Update"/>. It goes on fading and pulsing from where it was.</summary>
     public void Restyle(MenuStyleRecord picked)
@@ -98,7 +111,7 @@ public sealed class MenuRun
         var isLaid = _version != Model.Version || _laidFor != screen;
         if (isLaid && Model.Version > 0)
         {
-            MenuLayout.Lay(_plan, Model, _plugins.ImageSize, screen.Width, screen.Height, _pieces, _rows, _places);
+            MenuLayout.Lay(_plan, Model, _imageSize, screen.Width, screen.Height, _pieces, _rows, _places);
             (_version, _laidFor) = (Model.Version, screen);
         }
         return isLaid && (_alpha > 0 || was > 0) || _alpha != was || _alpha > 0 && Pulses(before, _ticks);
