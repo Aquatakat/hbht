@@ -7,7 +7,7 @@ using Godot;
 namespace HBHT.Game;
 
 /// <summary>
-/// Draws the battle screen (<see cref="CombatGui"/>) on trek's <see cref="UiScreen"/>, as trek's HUD is drawn: the log box
+/// Draws the battle screen (<see cref="CombatGui"/>, laid out by <see cref="CombatScreenLayout"/>) on trek's <see cref="UiScreen"/>, as trek's HUD is drawn: the log box
 /// across the foot with the current combatant's portrait and line, the radar, the portraits' frames, the portraits with
 /// their skulls, and the HP bars, in the original's order. It's drawn as it stands under the pause menu, as the original's
 /// is in the frame its menu darkens. It draws the battle's recording on the tick drawn (<see cref="BattleFrame.Gui"/>, Start Early).
@@ -42,14 +42,14 @@ public partial class CombatGuiView : Control
         if (Drawing?.Frame is not { } tick)
             return;
         var screen = (Vector2I)Size;
-        var drawn = tick.Gui.Draw(Portrait, Radar, screen.X, screen.Y);
+        var drawn = CombatScreenLayout.Draw(tick.Gui, Portrait, Radar, screen.X, screen.Y);
 
         var log = drawn.Log;
         _ui.Panel(_on, log.Panel);
-        _ui.Image(_on, CombatLogBox.Border, log.BorderX, log.BorderY);
+        _ui.Image(_on, CombatScreenLayout.LogBorder, log.BorderX, log.BorderY);
         if (log.Portrait is { } portrait)
             _ui.Image(_on, portrait, log.PortraitX, log.PortraitY);
-        _ui.Text(_on, _ui.Main, log.Text.Text, log.Text.X, log.Text.Y, log.Text.Bounds, CombatLogBox.TextColor);
+        _ui.Text(_on, _ui.Main, log.Text.Text, log.Text.X, log.Text.Y, log.Text.Bounds, CombatScreenLayout.LogColor);
 
         _ui.Sprite(_on, drawn.RadarRing);
         Fill(drawn.RadarDots);

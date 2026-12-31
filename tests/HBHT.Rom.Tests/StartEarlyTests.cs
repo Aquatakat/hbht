@@ -811,18 +811,17 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         {
             var g = f.Gui;
             var tick = at ?? f.Tick;
-            foreach (var slot in g.HpSlots.Distinct())
+            foreach (var p in g.Portraits)
             {
-                if (!g.Portraits.Any(p => p.Slot == slot))
-                    w.Wrong.Add($"{kind} tick {tick}: an HP bar for slot {slot}, which has no portrait");
-            }
-            foreach (var slot in g.FrameSlots)
-            {
-                if (slot is { } held && !g.Portraits.Any(p => p.Slot == held))
-                    w.Wrong.Add($"{kind} tick {tick}: a frame for slot {held}, which has no portrait");
+                if (p.Health is not null && (!p.InPlay || p.Place is null))
+                    w.Wrong.Add($"{kind} tick {tick}: an HP bar for slot {p.Slot}, whose portrait is {p.State} at {p.Place}");
+                if (p.Place is { } place && g.Portraits.Any(q => q.Index < p.Index && q.Place == place))
+                    w.Wrong.Add($"{kind} tick {tick}: two portraits at {place}");
+                if (p is { InPlay: true, Slot: { } slot } && g.InPlay(slot)?.Index != p.Index)
+                    w.Wrong.Add($"{kind} tick {tick}: two portraits in play for slot {slot}");
             }
             // Where each portrait rests, not where it is as it slides.
-            var layout = string.Join(" ", g.Portraits.Select(p => $"{(p.Party ? "P" : "E")}{p.Slot?.ToString() ?? "-"}:{p.Width}")) + " | " + string.Join(",", g.FrameSlots);
+            var layout = string.Join(" ", g.Portraits.Select(p => $"{p.Slot?.ToString() ?? "-"}:{p.Place}{(p.InPlay ? "" : " out")}"));
             if (w.Layouts.Count == 0 || w.Layouts[^1].Layout != layout)
             {
                 var before = w.Layouts.FindIndex(l => l.Layout == layout);
@@ -1385,7 +1384,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         if (f.Missile is { } m)
             s.Append(CultureInfo.InvariantCulture, $" | missile {m.Flight.Scene} {V(m.Drawn)}");
         s.Append(CultureInfo.InvariantCulture, $" | aim {f.Aim} ring {f.Ring.Length} {f.RingShown} | log {f.Gui.Log} ({f.Gui.LogPortrait})");
-        s.Append(CultureInfo.InvariantCulture, $" bars {string.Join(",", f.Gui.HpBars.Select(h => $"{h.Fill.Y}:{h.Fill.Height}"))}");
+        s.Append(CultureInfo.InvariantCulture, $" bars {string.Join(",", f.Gui.Portraits.Select(p => p.Health))}");
         s.Append(CultureInfo.InvariantCulture, $" menu {f.Menu is not null} aura {f.Aura}");
         s.Append(CultureInfo.InvariantCulture, $" | emitters {string.Join(",", f.Emitters.Select(e => $"{Owner(e.Owner)}:{e.Request}"))}");
         s.Append(" | cues ").AppendJoin("; ", f.Cues.Select(Cue));
@@ -1394,7 +1393,7 @@ public sealed partial class StartEarlyTests(Na10Import fixture)
         if (f.Handed)
             s.Append("handed");
         else
-            s.Append(CultureInfo.InvariantCulture, $"camera {V(f.Camera.Position)} {V(f.Camera.Aim)} dots {string.Join(",", f.Gui.RadarDots.Select(d => $"{d.X}:{d.Y}"))} sounds {f.Sounds.Count}");
+            s.Append(CultureInfo.InvariantCulture, $"camera {V(f.Camera.Position)} {V(f.Camera.Aim)} dots {string.Join(",", CombatScreenLayout.RadarDots(f.Gui.Radar).Select(d => $"{d.X}:{d.Y}"))} sounds {f.Sounds.Count}");
         return s.ToString();
 
         static string Owner(object o) => o switch

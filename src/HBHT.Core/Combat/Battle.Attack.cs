@@ -70,7 +70,7 @@ public sealed partial class Battle
     internal CombatRecord Rules => _rules;
 
     /// <summary>
-    /// What the target sets say of one slot, which tints its portrait (<see cref="Ui.CombatGui.Tint"/>): A's candidate and
+    /// What the target sets say of one slot, which its portrait has (<see cref="Ui.CombatPortrait.Marks"/>): A's candidate and
     /// selected, B's candidate and selected.
     /// </summary>
     public TargetMarks Marks(int slot) =>

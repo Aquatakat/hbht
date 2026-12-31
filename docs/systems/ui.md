@@ -258,11 +258,17 @@ The minimap (`MiniMap`, `minimap.cpp`) is pieces of a drawn plan, one per chunk 
 
 ## The battle screen
 
-What a battle draws over its arena (`combatgui.cpp`, `0x80085A80`–`0x80087C60`, and the radar, `0x8008DD30`–`0x8008E3C0`). `CombatGui` (`HBHT.Core.Ui`) is the model, which the battle holds (`Battle.Gui`) and steps each tick; `CombatRadar` and `CombatLogBox` are its radar and log box; `CombatGuiView` (`HBHT.Game`) draws it on trek's UI screen. Every part is drawn in every state of a battle, the original's in this order (`CombatGui.Draw`, `0x80085F64`; `DrawAll`, `0x800863E4`): the log box, the radar, the frames, the portraits, the HP bars.
+What a battle draws over its arena (`combatgui.cpp`, `0x80085A80`–`0x80087C60`, and the radar, `0x8008DD30`–`0x8008E3C0`). `CombatGui` (`HBHT.Core.Ui`) is what it says, which the battle holds (`Battle.Gui`) and steps each tick, and `CombatScreenLayout` is where all of it goes: neither knows the other's part ([below](#what-it-says-and-where-it-goes)). `CombatGuiView` (`HBHT.Game`) draws it on trek's UI screen. Every part is drawn in every state of a battle, the original's in this order (`CombatGui.Draw`, `0x80085F64`; `DrawAll`, `0x800863E4`): the log box, the radar, the frames, the portraits, the HP bars.
+
+### What it says and where it goes
+
+- **`CombatGui` is rules and events alone**: which portrait has which place (`CombatPlace`, a side and a number in it), whose slot it follows, in play, fallen or out, what the target sets and the AI say of it, its hit points, whose line the log box has, and who's on the radar. What began when is a tick of its own clock (`Ticks`): a portrait's `Moves`, each place it took and since when, and `DownAt`. It has no pixel, size, ease or colour.
+- **A battle's recording keeps `CombatGui.Snapshot`** (`CombatGuiFrame`, `BattleFrame.Gui`) each tick, and Start Early composes what it draws from those ([combat](combat.md#overlapping-the-ais-turns)). It's kept in memory for the drawing's sake alone: no file, save or tape has any of it. Snapshots share their portraits while none changes.
+- **`CombatScreenLayout` works out the rest** from one of those and the screen's size: the frames' places, the slides, the skull's fade, the bars, the tints, the radar's dots and pulse, the log box. It has no state, so a tick always draws the same.
 
 ### The portraits
 
-`CombatGui.Create` (`0x80085B80`) makes an entry for each party member, two placeholders and each of the enemy list, reserves too, and a frame (a "bar", `CombatGui.Bars`) for each member, two spares under them and each of the list (`CreateBars`, `0x800864F4`). Their order is fixed.
+`CombatGui.Create` (`0x80085B80`) makes an entry for each party member, two placeholders and each of the enemy list, reserves too, and a frame (a "bar", `CombatGui.Bars`) for each member, two spares under them and each of the list (`CreateBars`, `0x800864F4`; the port's are places). Their order is fixed.
 
 - **The frames** are opaque images drawn under the portraits and tinted, so only their rims show: large `0x01C6` (28 × 26) with a 23-square portrait, small `0x01C7` (14 × 13) with an 11 × 10 one, the portraits scaled from 40. The party's run down x 270 and the enemies' x 21, from y 18, 28 apart; the party's portrait is 4 in (its HP bar's strip on the left), the enemies' 2 (the strip on the right). The first four of the list are large; the rest are small, 12 apart from y 130 (overlapping a pixel), four at x 21 and then at 35. The two spares under the party (y 18 + 28 × size) are hidden, for whoever's in neither list (a summons). The Shadow is in its battles' enemy lists, so it takes an enemy's frame. Empty frames draw nothing.
 - **Who goes where** (`AssignPortrait`, `0x80085FC8`, as `Combat.CreateBody` makes each body): the first waiting entry of the combatant's entity takes its slot and the first free frame of its side, so the party in slot order top to bottom and the enemies on the field in the large frames. The first tick gives the reserves the small frames in the list's order (`0x80086C84`). A reserve that joins (`Combat.SpawnReserves`, [combat](combat-actions.md#an-attack)) swaps frames with the first dead or fled enemy, which goes out of the fight into the small frame. Anyone in neither list takes a placeholder and the first spare.
@@ -275,7 +281,7 @@ What a battle draws over its arena (`combatgui.cpp`, `0x80085A80`–`0x80087C60`
 
 ### The log box
 
-A `TextBand` (`CombatGui.LogBoxCreate`, `0x80087A78`), the cinematics' caption box's widget ([cinematics](cinematics.md#the-caption-box)), not the conversation box's, that never drops away. `CombatLogBox` lays it out.
+A `TextBand` (`CombatGui.LogBoxCreate`, `0x80087A78`), the cinematics' caption box's widget ([cinematics](cinematics.md#the-caption-box)), not the conversation box's, that never drops away. `CombatScreenLayout.LogBox` lays it out.
 
 - **The original's** rectangle is (0, 180) to (246, 240), with no growing: the band from 180 down and the gradient 11 tall above it, both right across the frame; the line in the main font in (225, 225, 225, 200) at (76, 190), wrapping at 241 and cut at 230, which keeps it off the radar; the conversation box's border `0x00DF` at (20, 174) and the current combatant's portrait at (26, 180), level with the band's top. An enemy's turn shows the enemy's portrait. Before the first turn's line it shows only the band.
 - **The port floats it as the conversation box**, the user's choice, so the two read as one panel: laid out in the original's frame at the bottom centre of the UI screen, the band from 16 to 304 and 180 to 228, feathered on every side as the conversation box is (10 above, 12 below, 16 beside), and the border and portrait at (20, 180) and (26, 186), level with the box's top as the conversation box has them, 6 lower than the original's. The line stays at the original's (76, 190), lowered as the box rarely holds more than one.
@@ -291,9 +297,10 @@ A `TextBand` (`CombatGui.LogBoxCreate`, `0x80087A78`), the cinematics' caption b
 - **The dots** are 2 × 2, alpha 164, one for each body in use, by slot: the camera's owner yellow (150, 150, 0) at (274, 199), the party green (0, 150, 0) and the rest red (150, 0, 0), under the frames.
 - **It's centred on the camera's owner** (`0x800D8448`): the current combatant, or while an attack is aimed the target cursor's body (`Battle.CameraOwner`). A body gone from the field has no dot. **It turns with the camera**: with (a, b) the camera's look in X and Z (`rotationXZ`), a body (dx, dz) from the owner goes (dx × −b + dz × a) × 0.5 right and (dx × a + dz × b) × 0.5 up, truncated, so the way the camera looks is up. Half a pixel a unit. A body more than 20 pixels out is held at 20, its colour halved.
 - **While a spell, its area or a flask is aimed** (states 10, 11 and 18), the dots of set B's selected throb, each channel that isn't 0 plus the pulse, and the rest are halved. The pulse (`CombatRadar.Step`, `0x8008DE44`) goes from 0 to −150 and back, 4 a frame, 76 frames a cycle. A flask aims with set A, which the radar doesn't read, so in state 18 every dot is halved.
+
 ### On other screens
 
-The user chose where the screen sits on a screen of another shape (`CombatGui.Draw`), and it follows the Menu Style setting, as the HUD does:
+The user chose where the screen sits on a screen of another shape (`CombatScreenLayout.Draw`), and it follows the Menu Style setting, as the HUD does:
 
 - **The enemies' column** keeps its place from the screen's top left corner, and **the party's** from the top right.
 - **The log box** floats at the bottom centre.
@@ -301,7 +308,7 @@ The user chose where the screen sits on a screen of another shape (`CombatGui.Dr
 
 ### In the port
 
-- **Ticks:** the portraits' tweens step a tick at a time (the original's delta), and the radar's pulse once a frame at 30 fps.
+- **Ticks:** the portraits' tweens go by the tick (the original's delta), and the radar's pulse by the frame at 30 fps.
 - **The fade** darkens the whole UI screen, as for the HUD; the original fades each widget's colour but not the HP bars' black.
 - **The target sets** are the battle's ([combat](combat-actions.md#an-attack)), which the tints and the radar read through `Battle.Marks`, with the AI's fleeing flag (`Combatant.Fleeing`).
 - **The aim's marker** (`Combat.DrawTargetCounts`, `0x80021448`) isn't the GUI's and draws no numbers: it's a cylinder in the arena ([combat](combat-actions.md#spells-potions-and-skills-in-a-turn)), the runtime's `AimMarkerView`.
