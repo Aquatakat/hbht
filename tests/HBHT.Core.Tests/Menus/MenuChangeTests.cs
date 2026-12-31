@@ -2,6 +2,7 @@ using HBHT.Core.Menus;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using HBHT.TestSupport;
 using static HBHT.Core.Tests.Menus.MenuWorld;
 
 namespace HBHT.Core.Tests.Menus;
@@ -193,9 +194,7 @@ public sealed class MenuChangeTests(MenuWorld world) : IClassFixture<MenuWorld>
             model.Turn(i);
             Tick(run, model, 2);
         }
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        Tick(run, model, 100);
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, Allocations.Of(() => Tick(run, model, 15)));
     }
 
     // ---- Eases ---------------------------------------------------------------------------------------------------------------

@@ -3,6 +3,7 @@ using HBHT.Core.Menus;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using HBHT.TestSupport;
 using static HBHT.Core.Tests.Menus.MenuWorld;
 
 namespace HBHT.Core.Tests.Menus;
@@ -108,10 +109,12 @@ public sealed class MenuButtonTests(MenuWorld world) : IClassFixture<MenuWorld>
         prompts.Device = ControlDevice.Controller;
         for (var i = 0; i < 100; i++)
             run.Update();
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 1000; i++)
-            run.Update();
-        Assert.Equal((3, 0), (run.Layouts, GC.GetAllocatedBytesForCurrentThread() - before));
+        Assert.Equal(0, Allocations.Of(() =>
+        {
+            for (var i = 0; i < 1000; i++)
+                run.Update();
+        }));
+        Assert.Equal(3, run.Layouts);
     }
 
     [Fact]

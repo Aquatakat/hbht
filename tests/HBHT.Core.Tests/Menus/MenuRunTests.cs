@@ -2,6 +2,7 @@ using HBHT.Core.Menus;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using HBHT.TestSupport;
 using static HBHT.Core.Tests.Menus.MenuWorld;
 
 namespace HBHT.Core.Tests.Menus;
@@ -155,9 +156,7 @@ public sealed class MenuRunTests(MenuWorld world) : IClassFixture<MenuWorld>
         var run = world.Run(model, Menu(("t", new(Text: "{line}", Look: Look)), ("list", new(Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "c"))),
             ("row", new("list", Text: "{c.text}", Look: Look))) with { FadeIn = 4.25f, FadeOut = 4.25f });
         Go(300);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        Go(3000);
-        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+        Assert.Equal(0, Allocations.Of(() => Go(3000)));
 
         void Go(int ticks)
         {

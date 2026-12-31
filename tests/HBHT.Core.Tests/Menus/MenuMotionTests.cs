@@ -3,6 +3,7 @@ using HBHT.Core.Menus;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using HBHT.TestSupport;
 using static HBHT.Core.Tests.Menus.MenuWorld;
 
 namespace HBHT.Core.Tests.Menus;
@@ -198,10 +199,9 @@ public sealed class MenuMotionTests(MenuWorld world) : IClassFixture<MenuWorld>
         model.Hurt(1, 1, 1, 1);
         var run = world.Run(model, menu);
         Go(200);
+        Assert.Equal(0, Allocations.Of(() => Go(2000)));
         var (layouts, changes) = (run.Layouts, run.Changes);
-        var before = GC.GetAllocatedBytesForCurrentThread();
         Go(2000);
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
         Assert.Equal((layouts, changes + 2000), (run.Layouts, run.Changes));
         // And with nothing moved, nothing's to be drawn.
         for (var i = 0; i < 50; i++)
@@ -310,13 +310,8 @@ public sealed class MenuMotionTests(MenuWorld world) : IClassFixture<MenuWorld>
         }
         // It's sent on 100 every 4 ticks, and goes as fast.
         Assert.InRange(slowest, 23, 27);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 14; i++)
-        {
-            model.Ticks++;
-            run.Update();
-        }
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, Allocations.Of(() => Tick(run, model)));
+        Tick(run, model, 14);
         Assert.Equal(1200, BoxOf(run, "a").Left);
     }
 

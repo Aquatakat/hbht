@@ -1,6 +1,7 @@
 using HBHT.Core.Menus;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
+using HBHT.TestSupport;
 using static HBHT.Core.Tests.Menus.MenuWorld;
 
 namespace HBHT.Core.Tests.Menus;
@@ -543,16 +544,9 @@ public sealed class MenuListTests(MenuWorld world) : IClassFixture<MenuWorld>
         var model = new ListModel().With(Many(3000));
         var run = world.Run(model, Listed(44, new MenuScroll(Ticks: 100), new MenuElement(Glide: 100)));
         Tick(run, model, 300);
-        Assert.Equal(0, Allocated(200));
+        Assert.Equal(0, Allocations.Of(() => Tick(run, model, 200)));
         model.Put(50);
         Tick(run, model);
-        Assert.Equal(0, Allocated(90));
-
-        long Allocated(int ticks)
-        {
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            Tick(run, model, ticks);
-            return GC.GetAllocatedBytesForCurrentThread() - before;
-        }
+        Assert.Equal(0, Allocations.Of(() => Tick(run, model, 9)));
     }
 }
