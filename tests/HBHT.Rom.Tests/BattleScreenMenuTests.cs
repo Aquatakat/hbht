@@ -103,6 +103,8 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
         Assert.InRange(screen.Image("enemy_portrait", 4).Y, fallen.Y, fallen.Y + 5);
         screen.Step(29);
         Assert.Equal((274, 20, 23, 23), screen.Image("party_portrait", 0));
+        // The skull goes with the portrait it's over, all the way.
+        Assert.Equal(screen.Image("enemy_portrait", 4), screen.Image("enemy_skull", 4));
         screen.Step(31);
         Assert.Equal(((23f, 48f, 23f, 23f), (22f, 131f, 11f, 10f), (22f, 131f, 11f, 10f)), (screen.Image("enemy_portrait", 1), screen.Image("enemy_portrait", 4), screen.Image("enemy_skull", 4)));
     }

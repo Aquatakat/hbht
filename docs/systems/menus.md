@@ -494,7 +494,7 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 
 - `battle` is the whole screen. `log` is in the middle of its foot, `radar` at the foot on the right, and each side's column is the original's frame against its own edge, so that a wide screen has the columns at its sides.
 - **Each side has three lists,** `party_frames`, `party_portraits` and `party_bars` and the enemies' the same, one over another, as 1.0 draws every frame before any portrait. None has a `stack`: a row is a place by its `number`.
-- **A portrait** comes in from the middle by `enter`, glides 60 ticks between places with its own ease each way (`easeBy`), and is on whole pixels (`snap`).
+- **A portrait** comes in from the middle by `enter`, glides 60 ticks between places with its own ease each way (`easeBy`), and is on whole pixels (`snap`). Its skull is always over it, clear until they fall, as one that came up then would be its last size at once.
 - **The radar's dots** are on an `orbit` by `bearing` and `distance`, held at 20 pixels by the stops' end, a picture for each thing an aim can make of them. The track `beat` goes round by itself, which is what those that a spell takes throb by.
 - **Letting the button go chooses the cursor's row,** whatever is drawn, so the list has `carriesCursor`: the wheel brings the cursor along.
 

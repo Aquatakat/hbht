@@ -129,15 +129,20 @@ public static class BattleMenus
 
     private static MenuElement Portrait(string parent, string row)
     {
-        MenuValue<int> size = new($"{row}.{MenuModels.FighterGuest}", null, [new(0, 40), new(1, 32)]);
-        return new(parent, Glide: Slide, EaseBy: Slides, Enter: new MenuEnter(160, 120, size, size), Snap: true, Visible: new MenuGate($"{row}.{MenuModels.MemberThere}"),
+        return new(parent, Glide: Slide, EaseBy: Slides, Enter: new MenuEnter(160, 120, Large(row), Large(row)), Snap: true, Visible: new MenuGate($"{row}.{MenuModels.MemberThere}"),
             Image: new MenuValue<RecordId>($"{row}.{MenuModels.MemberPortrait}", MenuImages.NoPortrait));
     }
 
+    /// <summary>How large a portrait is where it comes from.</summary>
+    private static MenuValue<int> Large(string row) => new($"{row}.{MenuModels.FighterGuest}", null, [new(0, 40), new(1, 32)]);
+
     private static MenuEases Slides => new(MenuEase.Even, MenuEase.Out, MenuEase.InOut, MenuEase.InOut);
 
-    /// <summary>The skull over the dead and the fled, as large as the portrait it's over as that slides (<c>CombatGui.AddSkull</c>, <c>0x800873F0</c>).</summary>
-    private static MenuElement Skull(string parent, string row) => new(parent, Glide: Slide, EaseBy: Slides, Snap: true, Visible: new MenuGate($"{row}.{MenuModels.FighterDown}"), Image: Of(MenuImages.Skull),
+    /// <summary>
+    /// The skull over the dead and the fled, as large as the portrait it's over as that slides (<c>CombatGui.AddSkull</c>, <c>0x800873F0</c>). It's over everyone, and clear until they fall, so that it's on its way with the portrait
+    /// of one whose place is taken as they do.
+    /// </summary>
+    private static MenuElement Skull(string parent, string row) => new(parent, Glide: Slide, EaseBy: Slides, Enter: new MenuEnter(Width: Large(row), Height: Large(row)), Snap: true, Image: Of(MenuImages.Skull),
         Opacity: new MenuValue<float>($"{row}.{MenuModels.FighterDownFor}", null, [new(0, 0), new(Slide, 1)]));
 
     private static MenuElement Bar(string parent, string row) => new(parent, Width: Px(3), Fill: Black, Visible: new MenuGate($"{row}.{MenuModels.FighterFighting}"));
