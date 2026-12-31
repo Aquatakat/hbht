@@ -543,7 +543,7 @@ Open a menu in the editor, and its Preview is where you change it. Try this on t
 4. **Turn on Space**, and the handles are for the room inside an element, round it, and between things in a stack.
 5. **Drag `portrait` onto `words`** in the list of elements, and read what it says before you let go: `words` stacks what's in it, so the portrait would take its turn there. Escape changes your mind.
 
-Turn the wheel to look closer, and hold the right button to move about. F2 renames an element, Ctrl+D makes another like it, and Ctrl+C and Ctrl+V take it to another menu.
+Turn the wheel to look closer, and hold the right button to move about. Over a list that scrolls the wheel turns the list, so hold Ctrl to look closer there. F2 renames an element, Ctrl+D makes another like it, and Ctrl+C and Ctrl+V take it to another menu.
 
 What you do to one of the game's menus is a patch, which works beside other mods' patches. To change most of it, press *Make a copy to change*: the copy is yours, and the game uses it.
 

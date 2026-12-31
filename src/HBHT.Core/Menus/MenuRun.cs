@@ -395,6 +395,9 @@ public sealed class MenuRun
     /// <summary>Whether there's a list that scrolls under a point.</summary>
     public bool ScrollsAt(float x, float y) => WindowAt(x, y) is not null;
 
+    /// <summary>Whether the list that scrolls under a point has rows out of sight, one way or the other, so that there's anywhere to turn it.</summary>
+    public bool HasMoreAt(float x, float y) => WindowAt(x, y) is { IsAbove: true } or { IsBelow: true };
+
     /// <summary>Turns the wheel over a point, so many notches down, or up for less than 0. Whether there was a list there that had anywhere to go. The cursor stays on its row, unless the list
     /// carries it (<see cref="MenuScroll.CarriesCursor"/>).</summary>
     /// <param name="carried">Where the cursor is to be put then, as a pointer's row is, or null for where it is.</param>

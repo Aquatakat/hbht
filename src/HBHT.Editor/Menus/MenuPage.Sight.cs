@@ -30,7 +30,7 @@ public partial class MenuPage
     private readonly NinePoints _align = new() { Does = p => $"Line up what's in it at the {p}." };
     private readonly Button _far = new() { Icon = Icons.Far, TooltipText = "Look from further off (−)", FocusMode = FocusModeEnum.None };
     private readonly Button _nearness = new() { TooltipText = "See all of it (Ctrl+0)", FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(58, 0) };
-    private readonly Button _near = new() { Icon = Icons.Near, TooltipText = "Look closer (+). The wheel does that where the pointer is, and the right button drags the menu about.", FocusMode = FocusModeEnum.None };
+    private readonly Button _near = new() { Icon = Icons.Near, TooltipText = "Look closer (+). The wheel does that where the pointer is, with Ctrl over a list that it turns, and the right button drags the menu about.", FocusMode = FocusModeEnum.None };
     private readonly Label _under = new() { TooltipText = "The unit under the pointer, across and down", CustomMinimumSize = new Vector2(76, 0), Modulate = new Color(1, 1, 1, 0.68f) };
     // Two lines, and a row of buttons, are always there, so that the menu isn't another size for something being picked.
     private readonly Label _why = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(100, 42), MaxLinesVisible = 3, Modulate = new Color(1, 0.86f, 0.6f) };
