@@ -278,7 +278,9 @@ public partial class UiScreen : Control
             _viewport.Size = pixels;
             _viewport.Size2DOverride = stretches ? size : Vector2I.Zero;
             _viewport.Size2DOverrideStretch = stretches;
-            _viewport.CanvasTransform = from;
+            // Godot has nothing to set it on, and says so, before the viewport is up.
+            if (_viewport.CanvasTransform != from)
+                _viewport.CanvasTransform = from;
             // What's drawn for one number of pixels isn't sharp at another.
             if (redraw)
                 Canvas.PropagateCall(CanvasItem.MethodName.QueueRedraw);
