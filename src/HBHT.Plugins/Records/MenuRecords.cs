@@ -15,6 +15,8 @@ public enum MenuKind
     TrekHud,
     /// <summary>What comes up over the game and stops it until it's closed: a message, a question.</summary>
     Popup,
+    /// <summary>What's round the pause menu's tabs, and holds them: the scroll that they're on, and the world darkened behind it.</summary>
+    Pause,
     /// <summary>A piece that other menus hold in an element (<see cref="MenuElement.Menu"/>), and isn't used by itself. It shows what they tell it.</summary>
     Part,
 }
@@ -247,7 +249,8 @@ public sealed record MenuElement(
     [property: RefersTo(RecordTypes.Menu)] RecordId? Menu = null,
     IReadOnlyDictionary<string, MenuValue<MenuGiven>>? With = null,
     bool Slot = false,
-    MenuScene? Scene = null);
+    MenuScene? Scene = null,
+    MenuScreen? Screen = null);
 
 /// <summary>Room along each side of an element, in whole pixels of the menus'.</summary>
 /// <param name="Left">The left side's.</param>

@@ -425,6 +425,12 @@ internal sealed partial class ModTool
                 options.AddRange(["--situation", situation]);
             if (style is not null)
                 options.AddRange(["--menu-style", style]);
+            if (args.Get("tick") is { } tick)
+            {
+                if (id.Type is not (RecordTypes.Menu or RecordTypes.MenuStyle or RecordTypes.MenuLook) || !int.TryParse(tick, NumberStyles.None, CultureInfo.InvariantCulture, out var ticks) || ticks > MenuRecord.Longest)
+                    throw new ModEditException($"--tick is for a picture of a menu, a menu style or a menu look, and is a whole number of ticks after it came up, up to {MenuRecord.Longest}.");
+                options.AddRange(["--tick", tick]);
+            }
             if (args.Has("pad"))
             {
                 if (id.Type is not (RecordTypes.Menu or RecordTypes.MenuStyle or RecordTypes.MenuLook))

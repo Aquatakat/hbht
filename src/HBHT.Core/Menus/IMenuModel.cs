@@ -40,6 +40,9 @@ public interface IMenuModel
     /// </summary>
     MenuTracks? Tracks => null;
 
+    /// <summary>The transitions that bring its menu up, or take it away, the first of them that the menu has: <c>opening_party</c>, and then <c>opening</c>.</summary>
+    string[] Transitions(bool isClosing) => isClosing ? MenuTracks.Closing : MenuTracks.Opening;
+
     /// <summary>The minimap, for a kind of menu that has one.</summary>
     IMinimap? Map => null;
 

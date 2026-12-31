@@ -636,7 +636,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         var levelUp = session.Game.Sounds.Menu.LevelUp;
         Assert.DoesNotContain(levelUp, host.Sounds);
         var ticks = 0;
-        while (!session.Menu.Scroll.ShowsMenu && ticks++ < 60)
+        while (!session.Menu.Frame.ShowsMenu && ticks++ < 60)
             Run(1);
         // 13 frames darkening, built on the 14th.
         Assert.Equal(14, ticks);

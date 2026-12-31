@@ -22,6 +22,13 @@ public sealed record MenuClipping(MenuValue<float>? Left = null, MenuValue<float
 /// <param name="Bottom">What the bottom goes by.</param>
 public sealed record MenuClipFollow(string? Left = null, string? Top = null, string? Right = null, string? Bottom = null);
 
+// ---- The game's own screens ------------------------------------------------------------------------------------------------
+
+/// <summary>One of the game's own screens in an element of a menu that holds some, as the pause menu does its tabs. It's in the element's middle, as large as the game draws it, and under what's in the element.</summary>
+/// <param name="Show">Which.</param>
+/// <param name="Veil">How far what's on it is faded into its paper, from 0 to 1, as on a tab beside the one that's open.</param>
+public sealed record MenuScreen([property: OneOf("menuScreen")] string Show, MenuValue<float>? Veil = null);
+
 // ---- Tracks ----------------------------------------------------------------------------------------------------------------
 
 /// <summary>

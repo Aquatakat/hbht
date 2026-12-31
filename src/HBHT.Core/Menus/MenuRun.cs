@@ -200,7 +200,9 @@ public sealed class MenuRun
     {
         if (Model.Tracks is not null)
             return;
-        if (isShown == _isUp)
+        if (Model.Kind == MenuKind.Part)
+            _tracks.Sweep((Model as MenuSample)?.Swept);
+        else if (isShown == _isUp)
             _tracks.Step();
         else
             Turn(isShown);
@@ -209,7 +211,10 @@ public sealed class MenuRun
     private void Turn(bool isShown)
     {
         _isUp = isShown;
-        _tracks.Begin(isClosing: !isShown, isShown ? "opening" : "closing");
+        if (Model.Kind == MenuKind.Part)
+            _tracks.Sweep((Model as MenuSample)?.Swept);
+        else
+            _tracks.Begin(isClosing: !isShown, Model.Transitions(isClosing: !isShown));
     }
 
     /// <summary>What poses its 3D scenes, or null while nothing does, and what goes by a part of one is where it would be without.</summary>
@@ -245,7 +250,7 @@ public sealed class MenuRun
                 mover.SetOut(same, from, isPlaced: screen == _laidFor, isSeen);
         }
         // An edge can go by a scene, and what's in a scene by the ticks.
-        _moves |= _laid.HasSides || _laid.Scenes.Exists(p => p.Scene!.IsLive);
+        _moves |= _laid.HasSides || _laid.Scenes.Exists(p => p.Scene!.IsLive) || _laid.Screens.Exists(s => s.IsLive);
         if (Model.Map is not { } map)
             return;
         foreach (var shown in _maps)
@@ -269,6 +274,8 @@ public sealed class MenuRun
         var isOther = isLaid;
         foreach (var piece in _laid.Scenes)
             isOther |= piece.Scene!.Step(_moving, _clock, MenuDrawn.Moved(piece.Inside, piece.Mover, piece.MovesItself, onLines));
+        foreach (var screen in _laid.Screens)
+            isOther |= screen.Step(_moving);
         foreach (var clip in _laid.Clips)
             clip.Step(_moving, _partAt, onLines);
         foreach (var group in _laid.Groups)

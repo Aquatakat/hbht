@@ -77,6 +77,29 @@ public sealed class MenuShownScene
     private RecordId? Asked(RecordId request) => _actor is not null && request.Type == RecordTypes.Request && _actor.StateFor(Requests.Number(request)) is { } state ? _actor.StateAt(state)?.Animation : null;
 }
 
+/// <summary>One of the game's own screens in an element (<see cref="MenuScreen"/>), which the view that draws the menu is handed and puts there.</summary>
+public sealed class MenuShownScreen
+{
+    private readonly MenuNumber _veil;
+
+    internal MenuShownScreen(MenuScreen record, MenuScope scope) => (Show, _veil) = (record.Show ?? "", scope.Number(record.Veil, 0));
+
+    /// <summary>Which it is.</summary>
+    public string Show { get; }
+
+    /// <summary>How far what's on it is faded into its paper.</summary>
+    public float Veil { get; private set; }
+
+    internal bool IsLive => _veil.IsLive;
+
+    internal bool Step(MenuMoving moving)
+    {
+        var was = Veil;
+        Veil = Math.Clamp(_veil.Now(moving), 0, 1);
+        return was != Veil;
+    }
+}
+
 /// <summary>What poses a menu's 3D scenes, which the parts that its edges go by are asked of (<see cref="MenuClipFollow"/>): the view that draws it.</summary>
 public interface IMenuScenes
 {

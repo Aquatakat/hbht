@@ -92,7 +92,7 @@ public partial class BackdropView : Control
 
 /// <summary>
 /// A backdrop's or the help menu's page over the world: the world and the HUD, still as the game stops them, darkened
-/// to half as it fades in, as the pause menu darkens them (<see cref="PauseScroll.Dark"/>), and the page on a UI screen
+/// to half as it fades in, as the pause menu darkens them (<see cref="WorldTint.Dark"/>), and the page on a UI screen
 /// of its own over them. The session makes and steps the page (<see cref="Core.GameSession.Backdrop"/>); this draws it.
 /// The game is paused while it shows, and the world goes on being drawn under a black layer, so the window's size
 /// redraws it. The original draws the world on behind its opaque page, which covers its whole
@@ -142,7 +142,7 @@ public partial class BackdropLayer : CanvasLayer
         if (page is null)
             return;
         var alpha = page.Alpha / 255f;
-        var tint = Mathf.Lerp(1f, PauseScroll.Dark / 255f, alpha);
+        var tint = Mathf.Lerp(1f, WorldTint.Dark / 255f, alpha);
         _darkness.Color = new Color(0, 0, 0, 1 - tint);
         _view.QueueRedraw();
     }

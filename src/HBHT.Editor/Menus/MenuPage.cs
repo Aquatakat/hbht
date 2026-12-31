@@ -27,7 +27,8 @@ public partial class MenuPage : RecordPage
     private readonly OptionButton _on = new() { TooltipText = "The menu that it's shown on" };
     private readonly OptionButton _situation = new() { TooltipText = "What the menu is shown with. It's all made up: a script's page shows a real conversation." };
     private readonly Button _replay = new() { Text = "Fade out and in", TooltipText = "Have it go and come back, as it does in the game" };
-    private readonly CheckButton _hold = new() { Text = "Hold still", TooltipText = "Keep the time and the camera where they are, rather than going round", FocusMode = FocusModeEnum.None };
+    private readonly CheckButton _hold = new() { Text = "Hold still", TooltipText = "Keep what moves by itself where it is", FocusMode = FocusModeEnum.None };
+    private readonly SpinBox _tick = new() { TooltipText = "How many ticks in it is, of which there are 60 in a second. Changing it holds it there.", Prefix = "Tick", MaxValue = 9999, Rounded = true, Visible = false };
     private readonly CheckButton _pad = new() { Text = "Controller", TooltipText = "Show a controller's buttons in the text, and not the keyboard's", FocusMode = FocusModeEnum.None, Visible = false };
     private readonly Button _use = new() { Text = "Have the game use it", TooltipText = "The game shows another menu here. This names yours in the game record, aidyn:game/0, in its place." };
     private readonly UiScreenOptions _options;
@@ -60,7 +61,7 @@ public partial class MenuPage : RecordPage
     {
         _options = new UiScreenOptions(Preview.Screen, "a menu is placed by the screen's own edges and middle.", fills: true);
         _bar.AddThemeConstantOverride("h_separation", 6);
-        foreach (var control in new Control[] { _on, _situation, _replay, _hold, _pad, _use })
+        foreach (var control in new Control[] { _on, _situation, _replay, _hold, _tick, _pad, _use })
             _bar.AddChild(control);
         _box.AddChild(Preview);
         var shown = new VBoxContainer { CustomMinimumSize = new Vector2(280, 230), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.4f };
@@ -109,6 +110,7 @@ public partial class MenuPage : RecordPage
         _options.Restyled += _ => ShowMenu();
         _replay.Pressed += () => _sample?.Replay();
         _hold.Toggled += isHeld => _sample?.IsHeld = isHeld;
+        _tick.ValueChanged += at => GoTo((int)at);
         _pad.Toggled += isPad => Preview.Prompts.Device = isPad ? ControlDevice.Controller : ControlDevice.Keyboard;
         _situation.ItemSelected += i => Situate(MenuSituations.Of(_menu!.Kind)[(int)i]);
         _on.ItemSelected += i =>
@@ -180,9 +182,9 @@ public partial class MenuPage : RecordPage
             if (_with is null || MenuSituations.Find(_menu.Kind, _with.Key) != _with)
                 (_with, _sample) = (_record.Value.Type == RecordTypes.MenuLook ? MenuSituations.With(plugins, _menu, _record.Value, _options.Style) : MenuSituations.Of(_menu.Kind)[0], null);
             _sample ??= _with.Make(plugins);
-            _hold.Visible = _sample.Moves;
+            (_hold.Visible, _tick.Visible) = (_sample.Moves, _sample.Play is not null);
             _pad.Visible = _menu.Elements.Values.Any(e => e.Text?.Contains('{' + MenuButtonNames.Prefix, StringComparison.Ordinal) == true);
-            if (_isAlone)
+            if (_isAlone && _sample.Play is null)
                 _sample.HoldAtStart();
             else
                 _sample.IsHeld = _hold.ButtonPressed;
@@ -255,7 +257,7 @@ public partial class MenuPage : RecordPage
     {
         _with = situation;
         // A menu that's always up goes from the one to the other as it would in the game, with what glides on its way.
-        if (_sample is { Moves: true })
+        if (_sample is { GoesOn: true } && situation.Make(State.Plugins) is { GoesOn: true })
             _sample.Become(situation.Make(State.Plugins));
         else
             _sample = null;
@@ -280,16 +282,38 @@ public partial class MenuPage : RecordPage
         _split.Vertical = Size.X < Narrow;
     }
 
+    /// <summary>Shows what's picked as it is some ticks after it came up, held still.</summary>
+    private void GoTo(int tick)
+    {
+        if (_menu is null)
+            return;
+        _sample = null;
+        _hold.SetPressedNoSignal(false);
+        ShowMenu();
+        Preview.Go(tick);
+        _sample?.IsHeld = true;
+        _hold.SetPressedNoSignal(true);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_tick.Visible && !_hold.ButtonPressed)
+            _tick.SetValueNoSignal(Preview.Ticks);
+    }
+
     /// <summary>Has only the menu in the page, over the whole window and in its shape, for a picture of it.</summary>
-    public void FillWindow()
+    /// <param name="tick">How long after it came up it's to be, held still (<c>--tick</c>), or null for once it's settled, or as what it does by itself is best seen.</param>
+    public void FillWindow(int? tick = null)
     {
         (_isAlone, TopLevel, ZIndex) = (true, true, 100);
         // What the last situation left on its way isn't in the picture.
-        if (_sample is { Moves: true })
+        if (_sample is { Moves: true } || tick is not null)
         {
             _sample = null;
+            _hold.SetPressedNoSignal(false);
             ShowMenu();
-            Preview.Settle();
+            // What comes up by itself, as the minimap's pieces do, has in a second.
+            Preview.Go(tick ?? _sample?.Play?.Still ?? 60, isStill: tick is not null || _sample?.Play is not null);
         }
         foreach (var control in new Control[] { _bar, _options, _says, _side })
             control.Visible = false;

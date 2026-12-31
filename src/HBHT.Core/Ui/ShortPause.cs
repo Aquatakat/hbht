@@ -23,7 +23,7 @@ public enum ShortPauseOver
 /// The short pause, the port's (the user's choice): Start where the full pause menu has nothing to offer, in a battle drawn off the
 /// player's turn, in a cinematic and in a cut-scene, brings up the title's menu (<see cref="SystemMenu"/> drawn as the title's, on its
 /// feathered black box under the "Menu" title art) with only what can be done there, over the world darkened as the pause menu darkens
-/// it (<see cref="PauseScroll.Dark"/>, <see cref="PauseScroll.TintStep"/> a tick), with no scroll. While it's up the session steps
+/// it (<see cref="WorldTint"/>), with no scroll. While it's up the session steps
 /// nothing under it (<see cref="GameSession.ShortPause"/>). A chooses; B and Start close it on the list, and B steps back from a page
 /// as it does in the System tab. Options opens the options as the pause menu's do; Quit Game asks the pause menu's question.
 /// </summary>
@@ -54,7 +54,7 @@ public sealed class ShortPause
 
     public SystemMenu Menu { get; }
 
-    /// <summary>The world's brightness behind it, 255 down to <see cref="PauseScroll.Dark"/>, as each channel's multiplier.</summary>
+    /// <summary>The world's brightness behind it, 255 down to <see cref="WorldTint.Dark"/>, as each channel's multiplier.</summary>
     public byte Tint { get; private set; } = 255;
 
     /// <summary>How it ended, once: closed, Skip, or Quit Game's answer. Null while it's up.</summary>
@@ -85,12 +85,12 @@ public sealed class ShortPause
     {
         if (Ended is not null)
         {
-            Tint = (byte)Math.Min(255, Tint + PauseScroll.TintStep);
+            Tint = WorldTint.Brighter(Tint);
             Alpha = (byte)WidgetFade.Out(Alpha, 20);
             Left = Tint == 255;
             return;
         }
-        Tint = (byte)Math.Max(PauseScroll.Dark, Tint - PauseScroll.TintStep);
+        Tint = WorldTint.Darker(Tint);
         if (!Menu.Fading && Menu.OnVolume && Ended is null)
         {
             var by = (held(MenuAction.Right) ? 1 : 0) - (held(MenuAction.Left) ? 1 : 0);

@@ -23,7 +23,8 @@ public sealed class MenuRecordTests : IDisposable
             "hud": { "width": "100%", "height": "100%" }, "party": { "parent": "hud", "stack": "Row", "rows": { "bind": "party", "as": "member" } },
             "face": { "parent": "party", "image": { "bind": "member.portrait" } }, "needle": { "parent": "hud", "image": "aidyn:image/0x0001" }, "map": { "parent": "hud", "width": 50, "height": 50, "map": {} } } },
          { "id": "aidyn:menu/popup", "kind": "Popup", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "popup" } }, "elements": { "popup": {} } },
-         { "id": "aidyn:game/0", "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0", "menus": { "Conversation": "aidyn:menu/conversation", "TrekHud": "aidyn:menu/trek_hud", "Popup": "aidyn:menu/popup" },
+         { "id": "aidyn:menu/pause", "kind": "Pause", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "pause" } }, "elements": { "pause": {} } },
+         { "id": "aidyn:game/0", "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0", "menus": { "Conversation": "aidyn:menu/conversation", "TrekHud": "aidyn:menu/trek_hud", "Popup": "aidyn:menu/popup", "Pause": "aidyn:menu/pause" },
            "memory": { "slots": 19, "lines": 10, "checks": 10, "opened": 10, "beaten": 3, "putOut": 16 } },
          { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line" }] }]
         """;
@@ -143,9 +144,9 @@ public sealed class MenuRecordTests : IDisposable
     /// <summary>What's refused of a value that something goes by, in the trek HUD, which has some that move.</summary>
     public static TheoryData<string, string, string> BrokenValues => new()
     {
-        { """{ "hud": { "x": { "bind": "heading" } } }""", "hud.x.bind", "heading changes all the time, and the menu isn't laid out again for it, so x can't go by it. What can is opacity, tint, shift, orbit, turn, clip and scene." },
-        { """{ "hud": { "visible": { "bind": "time.hour" } } }""", "hud.visible.bind", "time.hour changes all the time, and the menu isn't laid out again for it, so visible can't go by it. What can is opacity, tint, shift, orbit, turn, clip and scene." },
-        { """{ "map": { "map": { "whole": { "bind": "heading" } } } }""", "map.map.whole.bind", "heading changes all the time, and the menu isn't laid out again for it, so map.whole can't go by it. What can is opacity, tint, shift, orbit, turn, clip and scene." },
+        { """{ "hud": { "x": { "bind": "heading" } } }""", "hud.x.bind", "heading changes all the time, and the menu isn't laid out again for it, so x can't go by it. What can is opacity, tint, shift, orbit, turn, clip, scene and screen." },
+        { """{ "hud": { "visible": { "bind": "time.hour" } } }""", "hud.visible.bind", "time.hour changes all the time, and the menu isn't laid out again for it, so visible can't go by it. What can is opacity, tint, shift, orbit, turn, clip, scene and screen." },
+        { """{ "map": { "map": { "whole": { "bind": "heading" } } } }""", "map.map.whole.bind", "heading changes all the time, and the menu isn't laid out again for it, so map.whole can't go by it. What can is opacity, tint, shift, orbit, turn, clip, scene and screen." },
         { """{ "hud": { "x": { "bind": "date" } } }""", "hud.x.bind", "date is no number, so hud's x can't go by it. There's raised, outdoors, sky, minimap, moon.phase, moon.waxing, gold." },
         { """{ "hud": { "x": { "bind": "rasied" } } }""", "hud.x.bind", "hud goes by \"rasied\", and the trek HUD knows nothing called that. There's raised, outdoors, sky, minimap, moon.phase, moon.waxing, gold." },
         { """{ "hud": { "x": { "bind": "raised", "stops": [[1, 5], [0, 6]] } } }""", "hud.x.stops", "Stop 2 of hud's x is at 0, and the one before it at 1: they go from the least to the most, and no two are alike." },
@@ -396,7 +397,7 @@ public sealed class MenuRecordTests : IDisposable
     public void TheGameNeedsAMenuForEveryKind()
     {
         Assert.Equal(["The game needs a menu for the conversation box: menus.Conversation names it.", "The game needs a menu for the trek HUD: menus.TrekHud names it.",
-            "The game needs a menu for a popup: menus.Popup names it."], Messages("""{ "patch": "aidyn:game/0", "menus": null }"""));
+            "The game needs a menu for a popup: menus.Popup names it.", "The game needs a menu for the pause menu: menus.Pause names it."], Messages("""{ "patch": "aidyn:game/0", "menus": null }"""));
         var replaced = With("""[{ "id": "moda:menu/talk", "kind": "Conversation", "resolution": "Native", "styles": { "aidyn:menustyle/original": { "height": 1080, "root": "a" } }, "elements": { "a": { "text": "{line}", "look": "aidyn:menulook/conversation_line" } } }, { "patch": "aidyn:game/0", "menus": { "Conversation": "moda:menu/talk" } }]""");
         Assert.Empty(replaced.ValidateHeld().Problems);
     }

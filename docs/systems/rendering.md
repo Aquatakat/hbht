@@ -113,7 +113,7 @@ A Borg5 can list Borg4 lights (see [scenes](../formats/scenes.md)). `BorgAnimDra
 - **Which scenes.** No chunk scene of the chunk lists and no scene object's Borg5 has a light, so scenery gets the white ambient. The one exception is the lit lighthouse's A05 (`0x35AF`), which only the zone engine's swap draws ([maps](../formats/maps.md)): a directional light and a white ambient. The port draws it as all scenery, with the white ambient, and 1.0's looks the same: its colours are baked into the vertices, and its lights change nothing seen. Most actors' scenes have lights, but bodies and the actors maps place have the engine-lit bit, so theirs are ignored for the sky's and the point lights. That leaves three users, which the port lights by their own:
   - *A cinematic's shots* ([cinematics](cinematics.md#drawing)).
   - *The spells' visuals*, their actors and lasting scenes in a battle, whose prim is the screen's fade (`Scene.SetTint`).
-  - *The pause menu's scroll* (`0x0E63`): a dim blue (0.19, 0.18, 0.25) and a warm (0.83, 0.73, 0.62) directional light and a black ambient (`PauseScrollView`, [ui](pause-menu.md#opening-and-closing)).
+  - *The pause menu's scroll* (`0x0E63`): a dim blue (0.19, 0.18, 0.25) and a warm (0.83, 0.73, 0.62) directional light and a black ambient (its menu's `light`, [menus](menus.md#scenes)).
 - **In the port**, the export puts each light transform's scale on its light node and its animation, and `OwnLights`, which the cinematic view and the spells' visuals share, tints each light and the ambient by it each frame and hands them to the N64 material (`N64Material.Lighting.Own`).
 
 ## Draw distance

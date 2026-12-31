@@ -161,7 +161,7 @@ public partial class Editor : Control
                 menu.ShowPad();
             // The menu is what a picture's of, and the fields' own page is there for them.
             if (png is not null && args.ContainsKey("page-only"))
-                menu.FillWindow();
+                menu.FillWindow(args.TryGetValue("tick", out var still) ? int.Parse(still, CultureInfo.InvariantCulture) : null);
         }
         if (_main.Workspace.Active?.Page is FieldsPage fields && field is not null && args.TryGetValue("hand", out var dialled))
         {

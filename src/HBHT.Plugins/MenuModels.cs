@@ -65,8 +65,21 @@ public static class MenuModels
     /// <summary>A popup's, with <see cref="Choices"/>.</summary>
     public const string PopupText = "text", PopupLines = "lines", PopupRoom = "room", PopupDamage = "damage";
 
+    /// <summary>The pause menu's.</summary>
+    public const string PauseShown = "shown", Tab = "tab", TabPosition = "tab.position", TabSystem = "tabs.system", TabParty = "tabs.party", TabWorld = "tabs.world", TabAlone = "tabs.alone",
+        FramePosition = "frame.position", Dark = "dark", Journal = "journal";
+
+    /// <summary>The game's own screens that a menu can hold (<see cref="MenuScreen"/>), which are all the pause menu's, with what each is.</summary>
+    public static IReadOnlyList<(string Name, string Description)> Screens { get; } =
+    [
+        ("system", "The System tab."),
+        ("party", "The Party tab, and what's in its place: loot, a shop, training, and what a battle came to."),
+        ("world", "The World tab."),
+        ("journal", "The journal, which comes up over the rest."),
+    ];
+
     /// <summary>The properties of an element that a moving value can be in, as they're worked out as the menu is drawn, by their paths' first words.</summary>
-    public static IReadOnlyList<string> TakesMoving { get; } = ["opacity", "tint", "shift", "orbit", "turn", "clip", "scene"];
+    public static IReadOnlyList<string> TakesMoving { get; } = ["opacity", "tint", "shift", "orbit", "turn", "clip", "scene", "screen"];
 
     public static IReadOnlyList<MenuModel> All { get; } =
     [
@@ -130,11 +143,29 @@ public static class MenuModels
                 new(ChoiceNumber, MenuValueKind.Number, "Which it is, from 1."),
             ]),
         ]),
+        new(MenuKind.Pause, "the pause menu",
+        [
+            new(PauseShown, MenuValueKind.Flag, "Whether the menu itself is there: once the world has darkened, and until it has gone and the world brightens."),
+            new(Tab, MenuValueKind.Number, "Which tab is open, or being gone to: 0 is System, 1 is Party and 2 is World."),
+            new(TabPosition, MenuValueKind.Measure, "Where the tabs are, counted as tab is: 0.5 is halfway from System to Party.", IsMoving: true),
+            new(TabSystem, MenuValueKind.Flag, "Whether there's a System tab."),
+            new(TabParty, MenuValueKind.Flag, "Whether there's a Party tab, which is loot, a shop, training or what a battle came to as well."),
+            new(TabWorld, MenuValueKind.Flag, "Whether there's a World tab, which there isn't in a battle."),
+            new(TabAlone, MenuValueKind.Flag, "Whether the tab that's open is the only one."),
+            new(FramePosition, MenuValueKind.Measure, "Where something round the tabs is, which is tab.position, or 1 where there's a tab alone, whichever that is.", IsMoving: true),
+            new(Dark, MenuValueKind.Measure, "How far the world behind it has darkened, from 0 to 1.", IsMoving: true),
+            new(Journal, MenuValueKind.Measure, "How far the World tab's journal has come up over the rest, from 0 to 1.", IsMoving: true),
+        ], []),
         new(MenuKind.Part, "a part", [], []),
     ];
 
     /// <summary>The transitions that a kind of menu has, by the names the game begins them by.</summary>
-    public static IReadOnlyList<string> TransitionsOf(MenuKind kind) => kind == MenuKind.Part ? [] : ["opening", "closing"];
+    public static IReadOnlyList<string> TransitionsOf(MenuKind kind) => kind switch
+    {
+        MenuKind.Part => [],
+        MenuKind.Pause => ["opening", "opening_system", "opening_party", "opening_world", "opening_alone", "closing", "closing_system", "closing_party", "closing_world", "closing_alone"],
+        _ => ["opening", "closing"],
+    };
 
     /// <summary>A kind's model.</summary>
     public static MenuModel Of(MenuKind kind) => All.First(m => m.Kind == kind);

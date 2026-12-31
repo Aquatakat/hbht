@@ -62,9 +62,9 @@ public class ShortPauseTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         Assert.Null(pause.Ended);
         Assert.Empty(played);
         pause.Step(_ => false);
-        Assert.Equal(255 - PauseScroll.TintStep, pause.Tint);
+        Assert.Equal(255 - WorldTint.Step, pause.Tint);
         Settle(pause);
-        Assert.Equal(PauseScroll.Dark, pause.Tint);
+        Assert.Equal(WorldTint.Dark, pause.Tint);
         Assert.False(pause.Menu.Fading);
         Assert.True(pause.Repeats);
     }
@@ -96,7 +96,7 @@ public class ShortPauseTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
             pause.Step(_ => false);
             ticks++;
         }
-        Assert.Equal(PauseScroll.BrightenTicks, ticks);
+        Assert.Equal(WorldTint.Ticks, ticks);
         Assert.Equal((255, 0), (pause.Tint, pause.Alpha));
         Assert.Empty(played);
         Assert.Equal(PauseExit.Close, pause.Ended);

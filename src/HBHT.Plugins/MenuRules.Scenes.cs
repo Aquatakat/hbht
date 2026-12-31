@@ -119,6 +119,17 @@ internal static partial class MenuRules
                         yield return ($"clip.follow.{field}", none);
                 }
             }
+            if (e.Screen is { } screen)
+            {
+                if (menu.Kind is not (MenuKind.Pause or MenuKind.Part))
+                    yield return ("screen", $"{name} shows one of the game's own screens, which only the pause menu and a part in it can.");
+                if (scope is not null)
+                    yield return ("screen", $"{name} is in a list's row, and there's one of each of the game's screens: put it outside the list.");
+                if (!MenuModels.Screens.Any(s => s.Name == screen.Show))
+                    yield return ("screen.show", $"The game has no screen called \"{screen.Show}\". There's {string.Join(", ", MenuModels.Screens.Select(s => s.Name))}.");
+                foreach (var problem in Value(name, "screen.veil", screen.Veil, scope, n => InRange(n, 0, 1), "from 0 to 1"))
+                    yield return problem;
+            }
             if (e.Scene is not { } its)
                 yield break;
             if (scope is not null)

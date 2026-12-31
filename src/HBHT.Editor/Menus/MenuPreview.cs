@@ -73,7 +73,7 @@ public partial class MenuPreview : Control
         else if (_shown is not { } was || was.Plugins != plugins || was.Menu != menu || was.Sample != sample)
         {
             Clear();
-            _shown = (plugins, menu, sample, style);
+            (_shown, _isStill) = ((plugins, menu, sample, style), false);
             _view = new MenuView(plugins, sample, menu, style, keepsPlaces: true, Prompts);
             _view.PutAloneOn(Screen);
         }
@@ -97,19 +97,29 @@ public partial class MenuPreview : Control
     /// <summary>It fades and pulses by the tick, as the game's do.</summary>
     public override void _PhysicsProcess(double delta)
     {
-        if (_view is not null)
+        if (_view is not null && !_isStill)
             _shown!.Value.Sample.Step(_view.Menu.IsFading);
     }
 
-    /// <summary>Has what comes up by itself have done so, as the minimap's pieces do in a second, for a picture.</summary>
-    public void Settle()
+    /// <summary>Has what's shown, which has only now come up, go on by so many ticks at once.</summary>
+    /// <param name="isStill">Whether it's to stay there.</param>
+    public void Go(int ticks, bool isStill = false)
     {
-        for (var i = 0; i < 60 && _view is not null; i++)
+        if (_view is null)
+            return;
+        var sample = _shown!.Value.Sample;
+        for (var i = 0; i < ticks; i++)
         {
-            _shown!.Value.Sample.Step(_view.Menu.IsFading);
+            sample.Step(_view.Menu.IsFading);
             _view.Menu.Update();
         }
+        _isStill = isStill;
     }
+
+    private bool _isStill;
+
+    /// <summary>How many ticks it has been shown for.</summary>
+    public int Ticks => _shown?.Sample.Ticks ?? 0;
 
     public override void _Process(double delta)
     {

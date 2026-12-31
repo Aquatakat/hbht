@@ -456,7 +456,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     private void BuildMenus(PluginSet plugins)
     {
         var session = _session!;
-        var menu = _menu = new PauseMenuView(plugins, session.Menu);
+        var menu = _menu = new PauseMenuView(plugins, session.Menu, _prompts!, _models!);
         AddChild(menu);
         // The held directions are the session's.
         _stick.Hold = (direction, repeats) =>
@@ -520,9 +520,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _objectDistance = new ObjectDistance(s.ObjectDistance, s.NearestDetail);
         _extendedDrawDistance = s.ExtendedDrawDistance;
         ApplyMsaa();
-        // The menus that aren't records yet are drawn at the size of the style that's picked, and the one that is as its record has it in that.
+        // The menus that aren't records yet are drawn at the size of the style that's picked, and those that are as their records have them in that.
         var style = _styles.Of(s.MenuStyle);
-        foreach (var screen in new[] { _menu?.Screen, _backdrop?.Screen, _cinematic?.Screen, _credits?.Screen, _titleLayer?.Screen, _shortPause?.Screen, _trekScreen })
+        foreach (var screen in new[] { _backdrop?.Screen, _cinematic?.Screen, _credits?.Screen, _titleLayer?.Screen, _shortPause?.Screen, _trekScreen })
         {
             if (screen is null)
                 continue;
@@ -530,6 +530,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
             screen.Filter = s.UiFilter;
         }
         _trekLayers?.Restyle(style);
+        _menu?.Restyle(style, s.UiFilter);
     }
 
     /// <summary>The window's mode and size as last carried out or taken from the window, so a change of any other setting leaves it be.</summary>
@@ -1339,16 +1340,13 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         }
     }
 
-    /// <summary>The pause menu's sounds and the scroll's steps (<see cref="IPauseMenuHost"/>).</summary>
+    /// <summary>The pause menu's sounds (<see cref="IPauseMenuHost"/>).</summary>
     void IPauseMenuHost.Cue(PauseMenuCue cue)
     {
         switch (cue)
         {
             case MenuSoundCue sound:
                 _audio?.Play(sound.Sound);
-                break;
-            case ScrollPlayCue scroll:
-                _menu?.PlayScroll(scroll.Cue);
                 break;
         }
     }

@@ -95,6 +95,8 @@ public partial class UiScreen : Control
         Canvas.AddChild(_backdrop);
         _viewport.AddChild(Canvas);
         AddChild(_viewport);
+        AddChild(_beyond);
+        _beyond.Draw += DrawBeyond;
         Filter = UiFilter.VideoOut;
     }
 
@@ -170,6 +172,33 @@ public partial class UiScreen : Control
         }
     }
 
+    /// <summary>What's drawn over what's behind it past the screen's edges, in a window that's of another shape: nothing, unless a menu has it all of one colour (<see cref="MenuView"/>).</summary>
+    public Color Beyond
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            _beyond.Visible = value.A > 0;
+            _beyond.QueueRedraw();
+        }
+    } = Colors.Transparent;
+
+    // On a node of its own, as the screen's own material takes what it draws for the screen's picture.
+    private readonly Control _beyond = new() { Name = "Beyond", Visible = false, MouseFilter = MouseFilterEnum.Ignore };
+
+    private void DrawBeyond()
+    {
+        var rect = ScreenRect;
+        foreach (var bar in new Rect2[] { new(0, 0, Size.X, rect.Position.Y), new(0, rect.End.Y, Size.X, Size.Y - rect.End.Y), new(0, rect.Position.Y, rect.Position.X, rect.Size.Y), new(rect.End.X, rect.Position.Y, Size.X - rect.End.X, rect.Size.Y) })
+        {
+            if (bar.HasArea())
+                _beyond.DrawRect(bar, Beyond);
+        }
+    }
+
     /// <summary>Where the screen is drawn: as large as fits, centred.</summary>
     public Rect2 ScreenRect
     {
@@ -230,6 +259,7 @@ public partial class UiScreen : Control
                 Canvas.PropagateCall(CanvasItem.MethodName.QueueRedraw);
         }
         QueueRedraw();
+        _beyond.QueueRedraw();
     }
 
     /// <summary>From this control to the pixels it's shown on.</summary>

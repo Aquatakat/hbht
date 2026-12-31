@@ -119,7 +119,7 @@ internal sealed class MenuSceneView
         _perUnit = pixels;
         _scene.Node.Transform = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(shown.Turn)), new Vector3(shown.X, 0, 0));
         _scene.Pose(shown.Animation, FrameOf(shown));
-        Aim(shown.Record.Camera, size, scale);
+        Aim(shown, size, scale);
         Port.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
     }
 
@@ -131,8 +131,9 @@ internal sealed class MenuSceneView
         return shown.Loops ? 1 + (shown.Frame - 1) % length : Math.Clamp(shown.Frame, 1, length);
     }
 
-    private void Aim(MenuCamera? camera, Vector2I size, float scale)
+    private void Aim(MenuShownScene shown, Vector2I size, float scale)
     {
+        var camera = shown.Record.Camera;
         var fov = Math.Clamp(camera?.Fov ?? DefaultFov, 1, 170);
         // How many pixels a unit is across, one unit away, which is the same however tall the element is.
         var tall = camera?.Tall is { } own ? own * scale * _perUnit.Y : size.Y;
@@ -141,7 +142,7 @@ internal sealed class MenuSceneView
         (_camera.Fov, _camera.Near, _camera.Far) = (Math.Clamp(Mathf.RadToDeg(2 * MathF.Atan(size.Y / 2f / across)), 1, 179), away / 27, away / 27 * 256);
         _camera.Transform = Looking(_from, _aim);
         Shift = 0;
-        if (camera?.Follow is not { } follow || Middle(follow.Part) is not { } part)
+        if (camera?.Follow is not { } follow || Middle(shown.PartOf(follow.Part)) is not { } part)
             return;
         // Along the scene's own side, as the scene is moved.
         var beyond = Math.Min(0, part.X - follow.Left ?? 0) + Math.Max(0, part.X - follow.Right ?? 0);

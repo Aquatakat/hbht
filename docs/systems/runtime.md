@@ -38,7 +38,7 @@ The tick returns a `SessionStep`, and the runtime draws the mode it names, holdi
 - `ITransitionHost.Transition`: every ending of a mode, the menu or a script, in order, decided in the core ([below](#transitions)).
 - `ITrekHost`: a teleporter's arrival, a conversation's page, a wanderer's root motion, a scene object's animation, change or path light put out, and the scene objects a mod's `world.regate` brought, took or changed (`GatedAgain`, which places those alone and gates the ring).
 - `ICombatHost`: a battle's one-offs as cues, each as its tick is drawn ([combat](combat.md#what-a-battle-tells-its-host)).
-- `IPauseMenuHost`: the menu's sounds and the scroll's steps (`Cue`), a save with the menu's snapshot (`Save`) and the screen the window is on (`Screen`) ([pause menu](pause-menu.md)).
+- `IPauseMenuHost`: the menu's sounds (`Cue`), a save with the menu's snapshot (`Save`) and the screen the window is on (`Screen`) ([pause menu](pause-menu.md)).
 
 A press is the session's too: the runtime turns Godot's event into a `MenuAction` (`MenuStick`), and `GameSession.Press` sends it to the mode that runs ([ui](ui.md#input)). `Game._Process` draws between ticks, and Godot's physics interpolation smooths bodies.
 

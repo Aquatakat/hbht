@@ -44,6 +44,9 @@ public sealed record MenuPiece(string Element, int Row, ScreenRect Box, ScreenRe
     /// <summary>Its 3D scene, or null for none.</summary>
     public MenuShownScene? Scene { get; init; }
 
+    /// <summary>The game's own screen that's in it, or null for none.</summary>
+    public MenuShownScreen? Screen { get; init; }
+
     /// <summary>The minimap, for an element that shows it.</summary>
     internal MenuMinimap? Map { get; init; }
 
@@ -139,6 +142,7 @@ internal static class MenuLayout
         public float Opacity = 1;
         public MenuMover? Mover;
         public MenuShownScene? Scene;
+        public MenuShownScreen? Screen;
         public MenuClipSide[]? Sides;
 
         /// <summary>The width of its text's longest line, were it never wrapped.</summary>
@@ -201,6 +205,9 @@ internal static class MenuLayout
         /// <summary>The 3D scenes.</summary>
         public List<MenuPiece> Scenes { get; } = [];
 
+        /// <summary>The game's own screens.</summary>
+        public List<MenuShownScreen> Screens { get; } = [];
+
         /// <summary>Whether a clip's edges are anywhere but at its element's.</summary>
         public bool HasSides { get; set; }
 
@@ -221,6 +228,7 @@ internal static class MenuLayout
             Clips.Clear();
             Groups.Clear();
             Scenes.Clear();
+            Screens.Clear();
             HasSides = false;
         }
     }
@@ -283,6 +291,8 @@ internal static class MenuLayout
                 laid.Movers.Add((mover, made, node));
             if (e.Scene is { } shown)
                 made.Scene = new MenuShownScene(part.Name, shown, from.Plugins, scope);
+            if (e.Screen is { } screen)
+                made.Screen = new MenuShownScreen(screen, scope);
             if (e.Clip is { } edges && edges != new MenuClipping())
                 (made.Sides, laid.HasSides) = (SidesOf(edges, scope), true);
             if (part.Layout is { } layout)
@@ -660,14 +670,16 @@ internal static class MenuLayout
         if (node.Part is { } part)
         {
             var map = e.Map is not null ? laid.MapOf(part.Name) : null;
-            if (part.Look is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null || node.Scene is not null)
+            if (part.Look is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null || node.Scene is not null || node.Screen is not null)
             {
                 laid.Pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, part.Look, node.Image, node.Run, part.Font, part.FontScale, node.IsChosen, clip?.Box, within?.Box)
                 {
-                    Mover = mover, MovesItself = node.Mover is not null, Buttons = node.Buttons, ImageSize = node.Scaled, Cut = clip?.Moved, CutInside = within?.Moved, Map = map, Group = group, Scene = node.Scene,
+                    Mover = mover, MovesItself = node.Mover is not null, Buttons = node.Buttons, ImageSize = node.Scaled, Cut = clip?.Moved, CutInside = within?.Moved, Map = map, Group = group, Scene = node.Scene, Screen = node.Screen,
                 });
                 if (node.Scene is not null)
                     laid.Scenes.Add(laid.Pieces[^1]);
+                if (node.Screen is not null)
+                    laid.Screens.Add(node.Screen);
             }
         }
         if (e.Rows is not null)

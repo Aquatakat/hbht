@@ -149,6 +149,8 @@ public partial class MenuView : Control
     // The sheets are put up as it's drawn, since they can't be as it goes into the tree, which is when it's first told its size.
     public override void _Draw()
     {
+        if (_isAlone)
+            Screen!.Beyond = Behind();
         if (!Arrange())
             DrawPieces(_on, 0, Menu.Pieces.Count, Menu.Opacity);
     }
@@ -156,7 +158,7 @@ public partial class MenuView : Control
     /// <summary>Has what's drawn on as many sheets as it takes, or on none where this one will do. Whether it takes any.</summary>
     private bool Arrange()
     {
-        var isSplit = Menu.Opacity > 0 && Menu.Pieces.Any(p => p.Group is not null);
+        var isSplit = Menu.Opacity > 0 && (_hosted.Count > 0 || Menu.Pieces.Any(p => p.Group is not null));
         var used = 0;
         for (var from = 0; isSplit && from < Menu.Pieces.Count;)
         {
@@ -197,6 +199,8 @@ public partial class MenuView : Control
                 _ui.Picture(on, piece.Look?.Picture, image, Rect(now.Image), now.Tint, clip, Menu.Scale, now.Turn);
             if (piece.Scene is { } scene && _scenes.Of(scene) is { } view)
                 on.Port(view.Port.GetTexture(), new Rect2(now.Inside.Left + view.Shift, now.Inside.Top, view.Port.Size / PixelsOfAUnit()), clip is { } cut ? cut.Intersection(Rect(now.Inside)) : null);
+            if (piece.Screen is { } screen)
+                StandIn(on, screen, now.Inside, clip);
             foreach (var part in MenuRun.MapOf(piece))
                 _ui.Picture(on, null, part.Image, Rect(part.Place), part.Color, Cut(now.ClipInside is { } within ? within.Within(now.Inside) : now.Inside), Menu.Scale);
             if (piece.Text is { } text)

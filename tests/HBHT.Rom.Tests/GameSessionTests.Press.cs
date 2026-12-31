@@ -318,7 +318,7 @@ public sealed partial class GameSessionTests
         var menu = session.Menu;
         var sounds = session.Game.Sounds!.Menu;
         Assert.Equal(PressOutcome.MenuOpened, session.Press(MenuAction.Start));
-        Assert.Equal((GameMode.Menu, true, PauseTab.System, PauseScrollPhase.Darkening), (session.Mode, menu.IsOpen, menu.Tab, menu.Scroll.Phase));
+        Assert.Equal((GameMode.Menu, true, PauseTab.System, PausePhase.Darkening), (session.Mode, menu.IsOpen, menu.Tab, menu.Frame.Phase));
         // Nothing reaches the menu while it opens: B is swallowed, and the menu stays.
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Back));
         Assert.True(menu.IsOpen);
@@ -329,7 +329,6 @@ public sealed partial class GameSessionTests
         Assert.Equal(52, ticks);
         // The scroll's unrolling plays a tab's sound, back on System.
         Assert.Equal([sounds.TabBack], host.Sounds);
-        Assert.Contains(host.Cues, c => c is ScrollPlayCue { Cue.Request: not 0 });
 
         // R slides to the Party tab over 32 frames, with its sound, and presses wait while it slides.
         host.Cues.Clear();
@@ -386,7 +385,7 @@ public sealed partial class GameSessionTests
         // B rolls the scroll up, with the closing slide's sound, back from World, then B's own; the session says when it has closed.
         host.Cues.Clear();
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Back));
-        Assert.Equal(PauseScrollPhase.Rolling, menu.Scroll.Phase);
+        Assert.Equal(PausePhase.Closing, menu.Frame.Phase);
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Start));
         TickUntilMenuClosed(session);
         Assert.Equal([sounds.TabBack, sounds.Back], host.Sounds);
@@ -460,7 +459,7 @@ public sealed partial class GameSessionTests
             session.Press(MenuAction.Down);
         // Help rolls the menu up as closing does, and the help menu's page opens once it has.
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Accept));
-        Assert.Equal(PauseScrollPhase.Rolling, menu.Scroll.Phase);
+        Assert.Equal(PausePhase.Closing, menu.Frame.Phase);
         TickUntilMenuClosed(session);
         Assert.Equal(GameMode.Backdrop, session.Mode);
         Assert.NotNull(session.Trek.Backdrop);
@@ -627,7 +626,7 @@ public sealed partial class GameSessionTests
         bool Coins() => host.Cues.Any(c => c is MenuSoundCue { Sound: { Delay: Core.Audio.OneShot.MenuTicks } s } && s.Sequence == session.Game.Sounds!.GoldGained);
         Assert.False(Coins());
         var ticks = 0;
-        while (!menu.Scroll.ShowsMenu && ticks++ < 60)
+        while (!menu.Frame.ShowsMenu && ticks++ < 60)
             Tick(session);
         Assert.True(Coins());
         while (!menu.Taking && ticks++ < 120)
@@ -669,7 +668,7 @@ public sealed partial class GameSessionTests
         Assert.Equal(0, loot.Choice!.Choices.Cursor);
         // "Yes, leave them." rolls the scroll up as B on an empty pile does (BarterMenu.LeaveItems, 0x8003d5f4: PauseMenu.CloseToTrek).
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Accept));
-        Assert.Equal(PauseScrollPhase.Rolling, menu.Scroll.Phase);
+        Assert.Equal(PausePhase.Closing, menu.Frame.Phase);
         TickUntilMenuClosed(session);
     }
 

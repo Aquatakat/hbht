@@ -481,7 +481,7 @@ public sealed class UiPainter
     }
 
     /// <summary>The columns of the frame a parchment fades in across: the overscan, and the column more the original's clip stops short of.</summary>
-    private const int FadeColumns = PauseScroll.Overscan + 1;
+    private const int FadeColumns = UiFrame.OverscanSide + 1;
 
     /// <summary>An image at its own size at (x, y), each of its columns in the frame's first <see cref="FadeColumns"/> drawn fainter toward the edge.</summary>
     private void FadedIn(UiCanvas canvas, RecordId image, int x, int y)

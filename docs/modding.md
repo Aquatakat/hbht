@@ -708,6 +708,56 @@ A message such as how much gold you picked up, what a trap did, and a trap's que
 
 If you make one of your own, give it somewhere to show `choices`. Without them the player can't see what they're answering, though the buttons still work. `fadeIn` and `fadeOut` are only how it looks: the game takes a press a fifteenth of a second after it comes up, and goes on as soon as it's closed.
 
+### The pause menu
+
+`aidyn:menu/pause` is what's round the tabs: the world darkened, the scroll they're on, and how they slide. What's on them is the game's own still, which a menu puts somewhere with `screen`. The scroll is a part of its own, `aidyn:menu/scroll`, so a change to it is a small one. This lights its rollers blue, and has the right one stay where it is, with the paper's edge at a place rather than at the roller:
+
+```jsonc
+[
+  { "patch": "aidyn:menu/scroll",
+    "elements": {
+      "left_end": { "scene": { "light": { "own": false, "ambient": [60, 70, 130, 255], "lamps": [{ "color": [150, 180, 255, 255], "from": [-1, 1, 0] }] } } },
+      "right_end": { "scene": { "holds": { "at": "beside", "while": null }, "light": { "own": false, "ambient": [60, 70, 130, 255], "lamps": [{ "color": [150, 180, 255, 255], "from": [1, 1, 0] }] } } },
+      "paper": { "clip": { "right": 40, "follow": { "right": null } } }
+    } }
+]
+```
+
+And this has no scroll at all: a dark window at the screen's own pixels that comes up as the world darkens, whose tabs fade from one to the next:
+
+```jsonc
+[
+  { "id": "mymod:menulook/night", "box": { "fill": [8, 10, 30, 255] } },
+  { "id": "mymod:menulook/window", "box": { "fill": [60, 50, 40, 255], "corners": { "topLeft": 40, "topRight": 40, "bottomLeft": 40, "bottomRight": 40 }, "border": 3, "borderColor": [200, 170, 110, 255] } },
+  { "id": "mymod:menu/pause", "kind": "Pause", "resolution": "Native",
+    "styles": { "aidyn:menustyle/original": { "height": 1080, "root": "screen" } },
+    "tracks": { "up": { "stops": { "away": 0, "there": 15 } } },
+    "transitions": {
+      "opening": { "moves": [{ "track": "up", "from": "away", "to": "there" }], "input": 10, "meanwhile": true },
+      "closing": { "moves": [{ "track": "up", "to": "away" }], "meanwhile": true }
+    },
+    "elements": {
+      "screen": { "width": "100%", "height": "100%" },
+      "dark": { "parent": "screen", "width": "100%", "height": "100%", "look": "mymod:menulook/night", "opacity": { "bind": "dark", "stops": [[0, 0], [1, 0.7]] } },
+      "window": { "parent": "screen", "order": 1, "at": [0.5, 0.5], "width": 1460, "height": 1040, "look": "mymod:menulook/window", "visible": { "bind": "shown" }, "group": true,
+        "opacity": { "bind": "up", "stops": [[0, 0], [15, 1]] }, "shift": { "y": { "bind": "up", "stops": [[0, 60], [15, 0]] } }, "clip": {} },
+      "system": { "parent": "window", "at": [0.5, 0.5], "width": 1440, "height": 1080, "visible": { "bind": "tabs.system" }, "opacity": { "bind": "tab.position", "stops": [[0, 1], [0.5, 0]] }, "screen": { "show": "system" } },
+      "party": { "parent": "window", "at": [0.5, 0.5], "width": 1440, "height": 1080, "visible": { "bind": "tabs.party" }, "opacity": { "bind": "tab.position", "stops": [[0.5, 0], [1, 1], [1.5, 0]] }, "screen": { "show": "party" } },
+      "world": { "parent": "window", "at": [0.5, 0.5], "width": 1440, "height": 1080, "visible": { "bind": "tabs.world" }, "opacity": { "bind": "tab.position", "stops": [[1.5, 0], [2, 1]] }, "screen": { "show": "world" } },
+      "journal": { "parent": "screen", "order": 2, "width": "100%", "height": "100%", "visible": { "bind": "shown" }, "screen": { "show": "journal" } }
+    } },
+  { "patch": "aidyn:game/0", "menus": { "Pause": "mymod:menu/pause" } }
+]
+```
+
+- **A tab is as large as the game's,** 320 by 240 of its pixels. The original style has 240 of those to a screen, so here, where the screen is 1,080 tall, it's 1,440 by 1,080.
+- **`tab.position`** is 0 on the System tab, 1 on the Party tab and 2 on the World tab, and between them as they slide. `tabs.system` and the others say which there are, as a battle has no World tab and a shop has only the Party tab.
+- **`input`** is how many ticks it is before the player can press anything. `meanwhile` has it come up while the world darkens, rather than after.
+- **`opening` and `closing`** are for every tab. `opening_system`, `opening_party`, `opening_world` and `opening_alone`, a shop's, are for one, and there's a `closing_` for each.
+- **It opens and closes whatever you write:** nothing takes longer than ten seconds, and with no transitions it's there at once.
+
+`hbht-cli mod picture mymod:menu/pause up.png --situation opening --tick 8` is a picture of it 8 ticks in, and the editor's page of it opens, slides and closes it, and can be held at any tick.
+
 ### Buttons in a text
 
 A text can show the button for something, in any kind of menu: `"text": "{button.use} Talk"`. It's whatever that's bound to on what the player last used, so it's Space on a keyboard and A on a controller, and it changes as they do or as they pick another in the options. If nothing's bound to it, its name is there instead, such as *Camera Left*.

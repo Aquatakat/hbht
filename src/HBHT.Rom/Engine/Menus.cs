@@ -32,7 +32,7 @@ public static class Menus
     private static RecordId Look(string name) => RecordId.Named(RecordTypes.MenuLook, name);
 
     /// <summary>The menu used for each kind, which the game record names.</summary>
-    public static IReadOnlyDictionary<MenuKind, RecordId> Used { get; } = new Dictionary<MenuKind, RecordId> { [MenuKind.Conversation] = Conversation, [MenuKind.TrekHud] = TrekHud, [MenuKind.Popup] = Popup };
+    public static IReadOnlyDictionary<MenuKind, RecordId> Used { get; } = new Dictionary<MenuKind, RecordId> { [MenuKind.Conversation] = Conversation, [MenuKind.TrekHud] = TrekHud, [MenuKind.Popup] = Popup, [MenuKind.Pause] = PauseMenus.Pause };
 
     /// <summary>
     /// The styles the player picks among: the original's screen, and two on which its art, drawn for a small television, is smaller (docs/systems/menus.md#styles).
@@ -57,6 +57,7 @@ public static class Menus
         new(Portrait, "A conversation's portrait frame", Slices: new NineSlice(MenuImages.PortraitBorder)),
         .. HudLooks,
         .. PopupLooks,
+        .. PauseMenus.Looks,
     ];
 
     /// <summary>

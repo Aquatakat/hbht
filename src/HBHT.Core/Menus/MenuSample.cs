@@ -12,8 +12,9 @@ namespace HBHT.Core.Menus;
 /// <param name="lists">Every list, by name, each row with its values.</param>
 /// <param name="moves">What the moving values among those are so many ticks in, or null for a kind with none.</param>
 /// <param name="map">The minimap, for a kind that has one.</param>
+/// <param name="play">What it does by itself besides, for one that can be held still at any tick of that, or null.</param>
 public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object?> values, IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> lists,
-    Func<string, int, float>? moves = null, IMinimap? map = null) : IMenuModel
+    Func<string, int, float>? moves = null, IMinimap? map = null, MenuPlay? play = null) : IMenuModel
 {
     /// <summary>How many ticks it stays gone before it comes back, as it's replayed.</summary>
     public const int Rest = 20;
@@ -30,10 +31,19 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
 
     public MenuKind Kind => kind;
 
-    /// <summary>Whether what moves by itself does.</summary>
-    public bool Moves => _moves is not null;
+    /// <summary>Whether something moves by itself.</summary>
+    public bool Moves => _moves is not null || play is not null;
 
-    /// <summary>Whether that's held where it is.</summary>
+    /// <summary>What it does by itself, by the tick, which it can be held still in, or null.</summary>
+    public MenuPlay? Play => play;
+
+    /// <summary>Whether another of its kind can take its place as it stands, as one of a menu that's always up can (<see cref="Become"/>).</summary>
+    public bool GoesOn => _moves is not null && play is null;
+
+    /// <summary>For a part by itself, how far its tracks are into going out and back (<see cref="MenuTracks.Sweep"/>), or null for at their ends.</summary>
+    internal int? Swept => play is { Sweeps: true } ? Ticks : null;
+
+    /// <summary>Whether that's held where it is. With a <see cref="Play"/>, so is everything.</summary>
     public bool IsHeld { get; set; }
 
     /// <summary>Holds what moves by itself as it was to begin with, for a picture that's the same each time.</summary>
@@ -53,7 +63,10 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
 
     public int Version { get; private set; } = 1;
 
-    public object? Value(string name) => MenuModels.Of(kind).Value(name) is { IsMoving: true } ? Moving(name) : _values[name];
+    public object? Value(string name) => MenuModels.Of(kind).Value(name) is { IsMoving: true } ? Moving(name) : play?.Turns?.LastOrDefault(t => t.At <= _moved && t.Name == name).Value ?? _values[name];
+
+    public string[] Transitions(bool isClosing) =>
+        kind == MenuKind.Pause ? PauseFrame.Names(isClosing, (PauseTab)(int)_values[MenuModels.Tab]!, (bool)_values[MenuModels.TabAlone]!) : isClosing ? MenuTracks.Closing : MenuTracks.Opening;
 
     public int Rows(string list) => _lists[list].Count;
 
@@ -90,19 +103,40 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
     /// <param name="isFading">Whether its menu is still coming or going.</param>
     public void Step(bool isFading)
     {
+        if (IsHeld && play is not null)
+            return;
         Ticks++;
         if (!IsHeld)
             _moved++;
+        if (play is not null)
+        {
+            if (_moved >= play.Length && play.Goes is null)
+                _moved = 0;
+            if (play.Turns?.Any(t => t.At == _moved) == true)
+                Version++;
+            if (play.Goes is { } goes && Shown && !_comesBack && _moved >= goes)
+                Replay();
+        }
         if (!_comesBack || isFading)
             return;
         _goneAt ??= Ticks;
         if (Ticks - _goneAt < Rest)
             return;
         (_comesBack, Shown, ShownFrom, StartedFrom) = (false, true, Ticks, Ticks);
+        if (play is not null)
+            _moved = 0;
         _cursors.Clear();
         Version++;
     }
 }
+
+/// <summary>What a sample does by itself, over and over, by the tick.</summary>
+/// <param name="Length">How many ticks it is, as far as there's anything to see.</param>
+/// <param name="Still">Which of them a picture of it is at, unless it's asked for at another.</param>
+/// <param name="Goes">The tick it's closed at, after which it comes back, or null for not at all.</param>
+/// <param name="Turns">Values that come to be others, and when, in order.</param>
+/// <param name="Sweeps">Whether a part's tracks go out and back.</param>
+public sealed record MenuPlay(int Length, int Still, int? Goes = null, IReadOnlyList<(int At, string Name, object Value)>? Turns = null, bool Sweeps = false);
 
 /// <summary>Something a kind of menu may have to show, for its author to see it with.</summary>
 /// <param name="Key">What a command calls it: <c>long-line</c>.</param>
@@ -180,13 +214,67 @@ public static class MenuSituations
 
     /// <summary>A part by itself, which is what its parameters are where it isn't told (<see cref="MenuHeld.Untold"/>).</summary>
     private static IReadOnlyList<MenuSituation> Part { get; } =
-        [new("untold", "By Itself", _ => new MenuSample(MenuKind.Part, new Dictionary<string, object?>(), new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>()))];
+    [
+        new("untold", "By itself", _ => Alone(null)),
+        new("tracks", "Its tracks going out and back", _ => Alone(new MenuPlay(300, 30, Sweeps: true))),
+    ];
+
+    private static MenuSample Alone(MenuPlay? play) => new(MenuKind.Part, new Dictionary<string, object?>(), new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>(), play: play);
+
+    private static readonly MenuSituation[] Pause =
+    [
+        new("system", "On the System tab", _ => Paused(PauseTab.System)),
+        new("party", "On the Party tab", _ => Paused(PauseTab.Party)),
+        new("world", "On the World tab", _ => Paused(PauseTab.World)),
+        new("sliding", "Going from tab to tab", _ => Paused(PauseTab.System, new MenuPlay(4 * TabTicks, TabTicks - SlideTicks / 2,
+            Turns: [(0, MenuModels.Tab, 0), (TabTicks - SlideTicks, MenuModels.Tab, 1), (2 * TabTicks - SlideTicks, MenuModels.Tab, 2), (3 * TabTicks - SlideTicks, MenuModels.Tab, 1), (4 * TabTicks - SlideTicks, MenuModels.Tab, 0)]))),
+        new("opening", "Opening, on the Party tab", _ => Paused(PauseTab.Party, new MenuPlay(270, 50, Goes: 180))),
+        new("opening-system", "Opening, on the System tab", _ => Paused(PauseTab.System, new MenuPlay(270, 20, Goes: 180))),
+        new("closing", "Closing, from the Party tab", _ => Paused(PauseTab.Party, new MenuPlay(270, 180 + 40, Goes: 180))),
+        new("closing-world", "Closing, from the World tab", _ => Paused(PauseTab.World, new MenuPlay(230, 180 + 20, Goes: 180))),
+        new("shop", "A shop, loot or training", _ => Paused(PauseTab.Party, isAlone: true)),
+        new("battle", "In a battle, on a turn", _ => Paused(PauseTab.Party, isBattle: true)),
+        new("battle-waiting", "In a battle, off a turn", _ => Paused(PauseTab.System, isBattle: true, isAlone: true)),
+        new("journal", "Under the journal", _ => Paused(PauseTab.World, journal: 1)),
+    ];
+
+    /// <summary>How long a tab is stayed on as they're gone through, with the slide to the next, which is as long as the game's.</summary>
+    private const int TabTicks = 120, SlideTicks = 32;
+
+    private static MenuSample Paused(PauseTab tab, MenuPlay? play = null, bool isAlone = false, bool isBattle = false, float journal = 0)
+    {
+        return new MenuSample(MenuKind.Pause, new Dictionary<string, object?>
+        {
+            [MenuModels.PauseShown] = true,
+            [MenuModels.Tab] = (int)tab,
+            [MenuModels.TabSystem] = !isAlone || tab == PauseTab.System,
+            [MenuModels.TabParty] = !isAlone || tab == PauseTab.Party,
+            [MenuModels.TabWorld] = !isAlone && !isBattle,
+            [MenuModels.TabAlone] = isAlone,
+        }, new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>(), (name, ticks) => name switch
+        {
+            MenuModels.TabPosition => Position(ticks),
+            MenuModels.FramePosition => isAlone ? 1 : Position(ticks),
+            MenuModels.Dark => 1,
+            _ => journal,
+        }, play: play ?? new MenuPlay(120, 120));
+
+        // Going through them, each is gone to at the end of its time, and then back the same way.
+        float Position(int ticks)
+        {
+            if (play?.Turns is null)
+                return (int)tab;
+            var (at, into) = (ticks / TabTicks % 4, Math.Clamp((ticks % TabTicks - (TabTicks - SlideTicks)) / (float)SlideTicks, 0, 1));
+            return at < 2 ? at + into : 4 - at - into;
+        }
+    }
 
     public static IReadOnlyList<MenuSituation> Of(MenuKind kind) => kind switch
     {
         MenuKind.Conversation => Conversation,
         MenuKind.TrekHud => TrekHud,
         MenuKind.Popup => Popup,
+        MenuKind.Pause => Pause,
         MenuKind.Part => Part,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "This kind of menu has nothing made up to show."),
     };

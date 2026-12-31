@@ -15,6 +15,10 @@ public sealed class MenuTracks
     private readonly List<Line> _going = [];
     private bool _isClosing;
 
+    /// <summary>The transitions of a menu that comes up and goes in one way.</summary>
+    internal static string[] Opening { get; } = ["opening"];
+    internal static string[] Closing { get; } = ["closing"];
+
     /// <param name="menu">The menu, or null for none, whose tracks are none and whose transitions take no time.</param>
     public MenuTracks(PluginSet plugins, MenuRecord? menu)
     {
@@ -51,7 +55,7 @@ public sealed class MenuTracks
     public bool HasArrived => _going.TrueForAll(l => l.Position == l.Goal && l.Wait <= 0);
 
     /// <summary>Whether presses are taken, by the transition it's in: never while it's closing.</summary>
-    public bool Takes => !_isClosing && (Transition is not null && _transitions[Transition].Input is { } input ? Ticks >= input : HasArrived);
+    public bool Takes => !_isClosing && (Transition is not null && _transitions[Transition].Input is { } input ? Ticks >= Math.Min(input, MenuTransition.Longest) : HasArrived);
 
     /// <summary>Whether the menu comes up while the world darkens, or goes while it brightens, by the transition it's in.</summary>
     public bool IsMeanwhile => Transition is not null && _transitions[Transition].Meanwhile;
@@ -99,11 +103,21 @@ public sealed class MenuTracks
     /// <param name="most">A stop that it goes no further along than, or null.</param>
     public (MenuTrackPiece Piece, float Frame)? Plays(string track, string? most) => _lines.GetValueOrDefault(track)?.Plays(most);
 
-    /// <summary>Puts a track at a place on it, as one that's looked at by itself is.</summary>
-    internal void Put(string track, float at, string? toward)
+    /// <summary>How long a track stays at each end as it's swept.</summary>
+    private const int SweepRest = 45;
+
+    /// <summary>Puts every track somewhere for a part that's looked at by itself, which nothing sends along.</summary>
+    /// <param name="ticks">How far into going from its first stop to its last and back, over and over, or null for at the last.</param>
+    internal void Sweep(int? ticks)
     {
-        if (_lines.TryGetValue(track, out var line))
-            line.Put(at, toward);
+        foreach (var line in _lines.Values)
+        {
+            var (first, last) = line.Ends;
+            var span = last.Value - first.Value;
+            var into = ticks % (2 * (span + SweepRest)) ?? span;
+            var isBack = into >= span + SweepRest;
+            line.Put(isBack ? Math.Max(first.Value, last.Value - (into - span - SweepRest)) : Math.Min(last.Value, first.Value + into), isBack ? first.Key : last.Key, isBack);
+        }
     }
 
     private sealed class Line
@@ -147,11 +161,10 @@ public sealed class MenuTracks
                 Position = _isBack ? Math.Max(Position - 1, Goal) : Math.Min(Position + 1, Goal);
         }
 
-        public void Put(float at, string? toward)
-        {
-            _isBack = toward is not null && _track.Stops.TryGetValue(toward, out var to) && to < at;
-            (Position, Goal, To, Wait) = (at, at, toward, 0);
-        }
+        /// <summary>Its least stop and its furthest.</summary>
+        public (KeyValuePair<string, int> First, KeyValuePair<string, int> Last) Ends => (_track.Stops.MinBy(s => s.Value), _track.Stops.MaxBy(s => s.Value));
+
+        public void Put(float at, string toward, bool isBack) => (Position, Goal, To, Wait, _isBack) = (at, at, toward, 0, isBack);
 
         public (MenuTrackPiece, float)? Plays(string? most)
         {
