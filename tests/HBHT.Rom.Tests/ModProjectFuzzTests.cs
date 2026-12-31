@@ -81,7 +81,7 @@ public sealed class ModProjectFuzzTests(Na10Import fixture) : IDisposable
         File.WriteAllText(Path.Combine(gate, "plugin.json"), TempPlugins.Manifest("gate", "aidyn"));
         File.WriteAllText(Path.Combine(gate, "records", "gate.json"), ComposedShotTests.Guide());
         File.WriteAllText(Path.Combine(gate, "records", "grip.json"), """{ "id": "gate:grip/pinch", "label": "pinch", "near": "hbht:grip/dagger" }""");
-        File.WriteAllText(Path.Combine(gate, "records", "smirk.json"), """[{ "id": "gate:expression/smirk", "label": "smirk" }]""");
+        File.WriteAllText(Path.Combine(gate, "records", "smirk.json"), """[{ "id": "gate:expression/smirk", "label": "smirk" }, { "id": "gate:setting/hints", "name": "Hints", "control": { "key": "key.h" } }]""");
         var folders = new List<string> { fixture.Data.Dir, gate };
 
         // The records this round edits: one of a type the seed says, so that all are, and some others.
@@ -93,6 +93,8 @@ public sealed class ModProjectFuzzTests(Na10Import fixture) : IDisposable
                 return RecordId.Parse("gate:grip/pinch");
             if (type == RecordTypes.Expression)
                 return RecordId.Parse("gate:expression/smirk");
+            if (type == RecordTypes.Setting)
+                return RecordId.Parse("gate:setting/hints");
             var ids = fixture.Data.Set.IdsOf(type);
             return ids[random.Next(ids.Count)];
         }
