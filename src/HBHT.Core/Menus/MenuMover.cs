@@ -51,8 +51,8 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
     private Channels<float> _goal;
     private Channels<Way> _ways;
     // What goes by a moving value, which is asked for at each step.
-    private List<(MenuChannel Channel, MenuValue<float> Value)>? _live;
-    private MenuValue<Rgba>? _liveTint;
+    private List<(MenuChannel Channel, MenuValue<float> Value, string By)>? _live;
+    private (MenuValue<Rgba> Value, string By)? _liveTint;
 
     public MenuPlan.Part Part => part;
     public int Row => row;
@@ -65,8 +65,18 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
     public float WiderBy { get; private set; }
     public float TallerBy { get; private set; }
 
-    /// <summary>How solid it makes all that's in it, by its own opacity and those of the movers it's in.</summary>
+    /// <summary>Whether it and all in it are drawn as one picture (<see cref="MenuGroup"/>), and whether it's in one that is, or is that itself.</summary>
+    public bool IsGroup { get; } = part.Element.Group && above is not { IsInGroup: true };
+    public bool IsInGroup => IsGroup || above is { IsInGroup: true };
+
+    /// <summary>How solid it is, by its own opacity and those of the movers it's in, up to the picture it's in one of.</summary>
     public float Opacity { get; private set; } = 1;
+
+    /// <summary>How solid that makes what's in it, which on a picture of its own is wholly.</summary>
+    public float Within => IsGroup ? 1 : Opacity;
+
+    /// <summary>How solid it is on the screen, whatever pictures it's in.</summary>
+    public float Shown { get; private set; } = 1;
 
     /// <summary>How far its picture is turned, in degrees clockwise.</summary>
     public float Turn { get; private set; }
@@ -81,7 +91,8 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
     public void Go(MenuChannel channel, float to) => _goal[(int)channel] = to;
 
     /// <summary>Has a part of it go by a moving value.</summary>
-    public void Follow(MenuChannel channel, MenuValue<float> value) => (_live ??= []).Add((channel, value));
+    /// <param name="by">What that's called in the model, which what binds it, in a part, may know by another name.</param>
+    public void Follow(MenuChannel channel, MenuValue<float> value, string by) => (_live ??= []).Add((channel, value, by));
 
     public void Go(Vector4 tint)
     {
@@ -89,7 +100,7 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
             _goal[(int)MenuChannel.Red + i] = tint[i];
     }
 
-    public void Follow(MenuValue<Rgba> tint) => _liveTint = tint;
+    public void Follow(MenuValue<Rgba> tint, string by) => _liveTint = (tint, by);
 
     /// <summary>Sets out for where it's to be from where the same element was. Turned back to where it set out from, it goes as fast as it was going; sent anywhere else, it takes its whole time.</summary>
     /// <param name="was">The element as the last layout had it.</param>
@@ -131,11 +142,11 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
     {
         if (_live is not null)
         {
-            foreach (var (channel, value) in _live)
-                Go(channel, MenuBinding.At(value, model.Moving(value.Bind!)));
+            foreach (var (channel, value, by) in _live)
+                Go(channel, MenuBinding.At(value, model.Moving(by)));
         }
-        if (_liveTint is { } tint)
-            Go(MenuBinding.At(tint, model.Moving(tint.Bind!)));
+        if (_liveTint is var (tint, tinted))
+            Go(MenuBinding.At(tint, model.Moving(tinted)));
         Channels<float> left = default;
         var isGliding = false;
         for (var i = 0; i < Count; i++)
@@ -148,7 +159,8 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
         }
         (Dx, Dy) = ((above?.Dx ?? 0) + x, (above?.Dy ?? 0) + y);
         (WiderBy, TallerBy) = (left[(int)MenuChannel.Width], left[(int)MenuChannel.Height]);
-        Opacity = (above?.Opacity ?? 1) * Math.Clamp(Now(ref left, MenuChannel.Opacity), 0, 1);
+        var own = Math.Clamp(Now(ref left, MenuChannel.Opacity), 0, 1);
+        (Opacity, Shown) = ((above?.Within ?? 1) * own, (above?.Shown ?? 1) * own);
         Turn = Now(ref left, MenuChannel.Turn);
         Tint = new(Now(ref left, MenuChannel.Red), Now(ref left, MenuChannel.Green), Now(ref left, MenuChannel.Blue), Now(ref left, MenuChannel.Alpha));
         return isGliding;

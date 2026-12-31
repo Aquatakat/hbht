@@ -174,6 +174,80 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Equal(($"elements.{path}", message), (problem.Path, problem.Message));
     }
 
+    // ---- Parts ---------------------------------------------------------------------------------------------------------------
+
+    private const string Card = """
+        { "id": "moda:menu/card", "kind": "Part", "resolution": "Lines",
+          "parameters": { "title": { "kind": "Text", "label": "Its name" }, "size": { "kind": "Number", "otherwise": 5 }, "way": { "kind": "Measure", "otherwise": 0, "moves": true }, "face": { "kind": "Image" } },
+          "elements": { "box": { "stack": "Column" }, "name": { "parent": "box", "text": "{title}", "look": "aidyn:menulook/conversation_line" }, "room": { "parent": "box", "order": 1, "slot": true } } }
+        """;
+
+    /// <summary>What's refused of an element that holds a part, in the trek HUD.</summary>
+    public static TheoryData<string, string, string> BrokenHolders => new()
+    {
+        { """{ "h": { "menu": "moda:menu/card" } }""", "h.with", "moda:menu/card needs to be told title (Its name), words: give h's with one." },
+        { """{ "h": { "menu": "moda:menu/card", "with": { "titel": "a", "title": "a" } } }""", "h.with.titel", "moda:menu/card has no parameter called \"titel\". Did you mean title?" },
+        { """{ "h": { "menu": "moda:menu/card", "with": { "title": true } } }""", "h.with.title", "title is words, and \"true\" isn't." },
+        { """{ "h": { "menu": "moda:menu/card", "with": { "title": "a", "size": 1.5 } } }""", "h.with.size", "size is a whole number, and \"1.5\" isn't." },
+        { """{ "h": { "menu": "moda:menu/card", "with": { "title": "a", "size": { "bind": "heading" } } } }""", "h.with.size.bind", "heading changes all the time, and moda:menu/card doesn't say that size may: its parameter needs moves to be true." },
+        { """{ "h": { "menu": "moda:menu/card", "with": { "title": { "bind": "raised" } } } }""", "h.with.title.bind", "title is words, and raised is a flag, true or false. There's time, date, moon.phase, gold." },
+        { """{ "h": { "menu": "moda:menu/card", "with": { "title": { "bind": "tiem" } } } }""", "h.with.title.bind", "h goes by \"tiem\", and the trek HUD knows nothing called that. There's time, date, moon.phase, gold." },
+        { """{ "h": { "menu": "moda:menu/card", "with": { "title": "a", "face": "aidyn:image/0x0999" } } }""", "h.with.face", "There's no picture aidyn:image/0x0999." },
+        { """{ "h": { "with": { "title": "a" } } }""", "h.with", "h holds no part to tell anything: give it a menu, which names one." },
+        { """{ "h": { "menu": "aidyn:menu/popup" } }""", "h.menu", "aidyn:menu/popup is a popup, which can't be in another menu. What can is a menu whose kind is Part." },
+        { """{ "h": { "slot": true } }""", "h.slot", "Only a part has a slot, for what the menu that holds it puts there, and this is the trek HUD." },
+        { """{ "h": { "menu": "moda:menu/bare" }, "in": { "parent": "h" } }""", "h.menu", "in is in h, and moda:menu/bare has no slot to put it in: have one of the part's elements be its slot, or put in elsewhere." },
+        { """{ "h": { "menu": "moda:menu/wide" } }""", "h.width", "moda:menu/wide's e is as wide as the room it's given, and h as what's in it, so neither can be worked out. Give h a width." },
+        { """{ "party": { "menu": "moda:menu/bare" } }""", "party.menu", "party draws a list's rows, so what's in each is an element in it: have one in party hold the part." },
+    };
+
+    [Theory]
+    [MemberData(nameof(BrokenHolders))]
+    public void AProblemWithAPartIsSaidWhereItsHeld(string elements, string path, string message)
+    {
+        var problems = With($$"""
+            [{{Card}}, { "id": "moda:menu/bare", "kind": "Part", "resolution": "Lines", "elements": { "e": {} } }, { "id": "moda:menu/wide", "kind": "Part", "resolution": "Lines", "elements": { "e": { "width": "50%" } } },
+             { "patch": "aidyn:menu/trek_hud", "elements": {{elements}} }]
+            """).ValidateHeld().Problems.Where(p => !p.Message.StartsWith("face is in party", StringComparison.Ordinal));
+        var problem = Assert.Single(problems);
+        Assert.Equal(($"elements.{path}", message), (problem.Path, problem.Message));
+    }
+
+    [Theory]
+    [InlineData("""{ "a": { "kind": "Number", "otherwise": "x" } }""", "a.otherwise", "a is a whole number, and \"x\" isn't.")]
+    [InlineData("""{ "a": { "kind": "Text", "moves": true } }""", "a.moves", "Only a Measure changes all the time, and a is a Text: take moves out, or make it a Measure.")]
+    [InlineData("""{ "button": { "kind": "Text" } }""", "button", "\"button\" can't be a parameter's name: it's letters, digits and _, starting with a letter, and not \"button\".")]
+    public void AParameterThatCantBeIsRefused(string parameters, string path, string message)
+    {
+        var problem = Assert.Single(With($$"""{ "id": "moda:menu/p", "kind": "Part", "resolution": "Lines", "parameters": {{parameters}}, "elements": { "e": {} } }""").ValidateHeld().Problems);
+        Assert.Equal(($"parameters.{path}", message), (problem.Path, problem.Message));
+    }
+
+    [Fact]
+    public void PartsInARingOrWithTooMuchInThemAreRefusedAndOnlyThose()
+    {
+        static string Part(string name, string elements) => $$"""{ "id": "moda:menu/{{name}}", "kind": "Part", "resolution": "Lines", "elements": { {{elements}} } }""";
+        static string Eight(int next) => string.Join(", ", Enumerable.Range(0, 8).Select(i => $$"""
+            "e{{i}}": { "menu": "moda:menu/p{{next}}" }
+            """));
+        Assert.Equal(["e holds moda:menu/b, which holds moda:menu/a, and so would go on without end. Take one of them out.", "e holds moda:menu/a, which holds moda:menu/b, and so would go on without end. Take one of them out."],
+            Messages($"[{Part("a", """ "e": { "menu": "moda:menu/b" } """)}, {Part("b", """ "e": { "menu": "moda:menu/a" } """)}]"));
+        Assert.Equal(["e holds moda:menu/a, which is this part itself."], Messages(Part("a", """ "e": { "menu": "moda:menu/a" } """)));
+        // 16 elements with those in them, 136, and then 1,096.
+        var many = With($"[{Part("p0", """ "e": {} """)}, {string.Join(", ", Enumerable.Range(1, 3).Select(i => Part($"p{i}", Eight(i - 1))))}]").ValidateHeld().Problems;
+        Assert.Equal("moda:menu/p3", Assert.Single(many.Select(p => p.Record.ToString()).Distinct()));
+        Assert.Contains(many, p => p.Message == "With the parts in it, it has more than 1024 elements, which is the most.");
+    }
+
+    [Fact]
+    public void AMenuForTheGameIsNoPartAndWhatAPartIsToldIsTypedOnOneLine()
+    {
+        Assert.Empty(With($$"""[{{Card}}, { "patch": "aidyn:menu/trek_hud", "elements": { "h": { "menu": "moda:menu/card", "with": { "title": { "bind": "gold" }, "way": { "bind": "heading" }, "face": "aidyn:image/0x0001" } } } }]""").ValidateHeld().Problems);
+        var told = FieldType.Of(typeof(MenuValue<MenuGiven>));
+        foreach (var (typed, json) in new[] { ("ab", "\"ab\""), ("12", "12"), ("true", "true"), ("\"12\"", "\"12\""), ("{gold}", """{"bind":"gold"}"""), ("{a.b} or none", """{"bind":"a.b","otherwise":"none"}""") })
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(json), FieldText.Read(typed, told)), typed);
+    }
+
     [Fact]
     public void OnlyAMenuOfAKindWithAMinimapShowsIt() =>
         Assert.Equal(["The conversation box has no minimap to show. Only the trek HUD has one."], Messages(Patch("""{ "m": { "width": 5, "height": 5, "map": {} } }""")));

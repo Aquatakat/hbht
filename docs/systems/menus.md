@@ -32,12 +32,29 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 | `padding`, `margin` | Room inside its edges and outside them, by side |
 | `rows` | Has what's in it drawn once for each row of a list |
 | `visible`, `opacity`, `clip` | Whether it's there, how solid it is, and whether it cuts off what's in it |
+| `group` | Has it and all in it [fade as one picture](#one-picture) |
+| `menu`, `with`, `slot` | Has it hold [a part](#parts) |
 | `shift`, `orbit`, `glide` | [Moves it](#what-moves-without-laying-out), with what's in it, from where it's laid out |
 | `look`, `image`, `text`, `wrap`, `ellipsis`, `textAlign` | What it shows |
 | `scale`, `turn`, `tint` | How its own `image` is drawn: so many times its size, turned about its middle in degrees clockwise, and times a colour, how solid it is too |
 | `map` | Has it show [the minimap](#the-minimap) |
 
 There's no type of element: any can have a box, a picture, the minimap, a text and others in it, drawn in that order.
+
+### Parts
+
+A **part** is a menu of the kind `Part`, which other menus hold: an element's `menu` names it, and it's laid out in that element, in the units of the menu that holds it. It's what a frame, a button or a member's card is made once as and used in many places. No game screen is a part, so the game record names none.
+
+- **It's told things.** Its `parameters`, by name, each have a `kind` (`Text`, `Flag`, `Image`, `Number`, `Measure`), what it is `otherwise`, and whether it `moves`. The element's `with` says each: a value, or a `bind` to what's known where the element is, a list's row among it. In the part they're names like a model's, and there are no others: a part doesn't see the menu it's in. One without an `otherwise` has to be told, but for a picture, which can be none.
+- **It has a `slot`,** an element of its own that everything goes in that's in the element holding the part. What's there means what it says where it's written, so a frame can go round anything.
+- **It's put in place as the menu is made ready** (`MenuPlan`), so a part costs nothing as it's drawn. Its elements' names have the holder's before them, `card.name`, which is how two uses of one part are told apart, and what the editor's preview says. A mod patches the part, for everywhere it's used, or the `with` of one element.
+- **Its `styles` are its own,** by the style that's picked: one with a layout for each has a `root` for each, and one with none shows all of its elements that are in no other. The heights only say how large the editor shows it.
+- **A part can hold parts,** down to the 24 deep and 1,024 elements that a menu and all in it come to. One that comes round to itself is refused, and in the editor is left out.
+- A part has no lists and no minimap: what draws a list goes in the slot.
+
+### One picture
+
+An element with **`group`** fades with all that's in it as one picture, by its own opacity and those of what it's in. Without it, each thing fades by itself, and what's under another shows through. One in another is only faded, and the menu's own `fadeIn` and `fadeOut` do it to every group and everything else apart. It costs a copy of the screen, and only while it's between gone and solid.
 
 ### The order they're drawn in
 
@@ -162,6 +179,10 @@ A message, what a trap did, or a question. Nothing in it is trek's, as the pause
 
 A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `IMenuModel` that fills it, situations to [show it in](#seen-in-the-editor), and a menu in the base plugin that `aidyn:game/0` names. `MenuRules` then refuses a game without one.
 
+### `Part`
+
+What it's told, by its `parameters` ([parts](#parts)), and nothing else.
+
 ## Laying out
 
 `MenuLayout` works in passes: widths from the screen in, as a text's height hangs on its width; heights from what's in an element out, then from the screen in; then places. All are whole [units](#units) of the menu's.
@@ -211,6 +232,7 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - A text with no look or whose look has no colour; `wrap` with `ellipsis`; a look with both a box and slices.
 - A menu in no style, a root that isn't there or is in another element, and a height out of range: 240 to 1,080 for a `Lines` menu, and 100 to 4,096 for a `Native` one.
 - A style with no name, or whose lines aren't from 240 to 1,080. A look in place of itself, or of one that gives way to it in its turn, or one with no colour in place of one that has.
+- A part that isn't one, that comes round to itself, or that makes the menu more than 1,024 elements or 24 deep in all; what it isn't told and has to be, what it has no parameter for, and what's of another sort; something in an element whose part has no slot; and `slot` or `parameters` in a menu that's no part.
 - A game with no menu for a kind, or one of another kind.
 
 **The game refuses to start with a mod whose menu has a problem,** as with any other ([plugins](plugins.md)). The editor goes on: a patch with something in it that can't be read doesn't apply, a menu that can't be had gives way to the base game's (`MenuPlan.Used`), and one that can be read but not worked out loses the elements that are in nothing, with a share of nothing taken as 0. One with no root to go by shows every element that's in no other. Laying out never throws, and always ends: `MenuLayoutTests` gives it thousands of random menus and texts.

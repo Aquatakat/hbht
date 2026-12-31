@@ -7,7 +7,7 @@ namespace HBHT.Core.Menus;
 /// <param name="Box">Where its look's box goes.</param>
 /// <param name="Inside">Where it is within its padding, which its text begins at the top left of.</param>
 /// <param name="Image">Where its image goes.</param>
-/// <param name="Opacity">How solid it is, by its own opacity and those of what it's in.</param>
+/// <param name="Opacity">How solid it is, by its own opacity and those of what it's in, up to its <see cref="MenuPiece.Group"/>, which is as solid as that says besides.</param>
 /// <param name="Tint">What its image is multiplied by, by its look and its own.</param>
 /// <param name="Turn">How far its image is turned about its middle, in degrees clockwise.</param>
 /// <param name="Clip">What it's cut to by what it's in, or null.</param>
@@ -27,7 +27,7 @@ public readonly record struct MenuDrawn(MenuRect Box, MenuRect Inside, MenuRect 
             var own = mover.Tint;
             tint = new(Times(tint.R, own.X), Times(tint.G, own.Y), Times(tint.B, own.Z), Times(tint.A, own.W));
         }
-        return new(Moved(piece.Box, mover, piece.MovesItself, onQuarters), inside, image, piece.Opacity * (mover?.Opacity ?? 1), tint, mover is not null && piece.MovesItself ? mover.Turn : 0,
+        return new(Moved(piece.Box, mover, piece.MovesItself, onQuarters), inside, image, piece.Opacity * (mover?.Within ?? 1), tint, mover is not null && piece.MovesItself ? mover.Turn : 0,
             piece.Cut?.Now ?? (piece.Clip is { } clip ? MenuRect.Of(clip) : null), piece.CutInside?.Now ?? (piece.ClipInside is { } within ? MenuRect.Of(within) : null));
 
         static byte Times(byte look, float own) => (byte)Math.Clamp(MathF.Round(look * own / 255), 0, 255);

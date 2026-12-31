@@ -40,6 +40,8 @@ public enum FieldKind
     Object,
     /// <summary>A size of a menu's element: pixels, a share, or a word (<see cref="MenuSize"/>).</summary>
     Size,
+    /// <summary>What a menu's part is told: words, a picture's ID, a number, or true or false (<see cref="MenuGiven"/>).</summary>
+    Told,
     /// <summary>What's either given or comes from what a menu knows (<see cref="MenuValue{T}"/>), typed on one line.</summary>
     Bound,
 }
@@ -70,6 +72,10 @@ public sealed class FieldType
         else if (type == typeof(MenuSize))
         {
             Kind = FieldKind.Size;
+        }
+        else if (type == typeof(MenuGiven))
+        {
+            Kind = FieldKind.Told;
         }
         else if (MenuValueConverter.TypeIn(type) is { } given)
         {

@@ -20,6 +20,8 @@ public partial class MenuView : Control
     private readonly bool _keepsPlaces;
     // Whether the screen is only this menu's, and is as the menu says.
     private bool _isAlone;
+    // What it's drawn on, in order, where that isn't all this one: those in use, and then any that were.
+    private readonly List<MenuSheet> _sheets = [];
 
     /// <param name="model">What the menu shows, whose kind says which menu it is.</param>
     /// <param name="menu">The menu, or null for the one the game uses for that kind.</param>
@@ -132,67 +134,98 @@ public partial class MenuView : Control
             QueueRedraw();
     }
 
+    // The sheets are put up as it's drawn, since they can't be as it goes into the tree, which is when it's first told its size.
     public override void _Draw()
     {
-        if (Menu.Opacity <= 0)
-            return;
-        for (var i = 0; i < Menu.Pieces.Count; i++)
+        if (!Arrange())
+            DrawPieces(_on, 0, Menu.Pieces.Count, Menu.Opacity);
+    }
+
+    /// <summary>Has what's drawn on as many sheets as it takes, or on none where this one will do. Whether it takes any.</summary>
+    private bool Arrange()
+    {
+        var isSplit = Menu.Opacity > 0 && Menu.Pieces.Any(p => p.Group is not null);
+        var used = 0;
+        for (var from = 0; isSplit && from < Menu.Pieces.Count;)
+        {
+            var group = Menu.Pieces[from].Group;
+            var to = from + 1;
+            while (to < Menu.Pieces.Count && Menu.Pieces[to].Group == group)
+                to++;
+            if (used == _sheets.Count)
+            {
+                _sheets.Add(new MenuSheet(this));
+                AddChild(_sheets[used]);
+            }
+            _sheets[used++].Take(from, to, group);
+            from = to;
+        }
+        for (; used < _sheets.Count; used++)
+            _sheets[used].Visible = false;
+        return isSplit;
+    }
+
+    /// <summary>Draws some of the menu's pieces.</summary>
+    /// <param name="opacity">How solid they are, but for their own.</param>
+    internal void DrawPieces(UiCanvas on, int from, int to, float opacity)
+    {
+        for (var i = from; i < Math.Min(to, Menu.Pieces.Count); i++)
         {
             var piece = Menu.Pieces[i];
             ref readonly var now = ref Menu.DrawnOf(i);
-            _on.Opacity = Menu.Opacity * now.Opacity;
-            if (_on.Opacity <= 0)
+            on.Opacity = opacity * now.Opacity;
+            if (on.Opacity <= 0)
                 continue;
             if (piece.Look?.Box is { } box)
-                _ui.Box(_on, box, Rect(now.Box), clip: Cut(now.Clip));
+                _ui.Box(on, box, Rect(now.Box), clip: Cut(now.Clip));
             else if (piece.Look?.Slices is { } slices)
-                _ui.Slices(_on, slices, Rect(now.Box), clip: Cut(now.Clip), scale: Menu.Scale);
+                _ui.Slices(on, slices, Rect(now.Box), clip: Cut(now.Clip), scale: Menu.Scale);
             var clip = Cut(now.ClipInside);
             if (piece.Image is { } image)
-                _ui.Picture(_on, piece.Look?.Picture, image, Rect(now.Image), now.Tint, clip, Menu.Scale, now.Turn);
+                _ui.Picture(on, piece.Look?.Picture, image, Rect(now.Image), now.Tint, clip, Menu.Scale, now.Turn);
             foreach (var part in MenuRun.MapOf(piece))
-                _ui.Picture(_on, null, part.Image, Rect(part.Place), part.Color, Cut(now.ClipInside is { } within ? within.Within(now.Inside) : now.Inside), Menu.Scale);
+                _ui.Picture(on, null, part.Image, Rect(part.Place), part.Color, Cut(now.ClipInside is { } within ? within.Within(now.Inside) : now.Inside), Menu.Scale);
             if (piece.Text is { } text)
-                Text(piece, text, new Vector2(now.Inside.Left, now.Inside.Top), clip);
+                Text(on, piece, text, new Vector2(now.Inside.Left, now.Inside.Top), clip);
         }
     }
 
     /// <summary>A piece's text from a corner, which goes on whole pixels of the menus', or with a native menu's on those of the window that are nearest.</summary>
-    private void Text(MenuPiece piece, TextRun text, Vector2 at, Rect2? clip)
+    private void Text(UiCanvas on, MenuPiece piece, TextRun text, Vector2 at, Rect2? clip)
     {
         var whole = (Vector2I)at.Floor();
         var past = IsNative ? at - whole : Vector2.Zero;
         if (past != Vector2.Zero)
         {
-            _on.SetTransform(past);
+            on.SetTransform(past);
             clip = clip is { } cut ? cut with { Position = cut.Position - past } : null;
         }
         var color = Menu.ColorOf(piece);
-        _ui.Text(_on, _ui.Font(piece.Font, piece.FontScale), text, whole.X, whole.Y, color, clip);
+        _ui.Text(on, _ui.Font(piece.Font, piece.FontScale), text, whole.X, whole.Y, color, clip);
         for (var i = 0; i < text.Insets.Count; i++)
-            Button(piece.Buttons[text.Insets[i].Inset], whole.X + text.Insets[i].X, whole.Y + text.Insets[i].Y, color, clip);
+            Button(on, piece.Buttons[text.Insets[i].Inset], whole.X + text.Insets[i].X, whole.Y + text.Insets[i].Y, color, clip);
         if (past != Vector2.Zero)
-            _on.SetTransform(Vector2.Zero);
+            on.SetTransform(Vector2.Zero);
     }
 
     /// <summary>A button in a text of a colour, as solid as that is.</summary>
-    private void Button(MenuButton button, int x, int y, Rgba color, Rect2? clip)
+    private void Button(UiCanvas on, MenuButton button, int x, int y, Rgba color, Rect2? clip)
     {
         var rect = new Rect2(x, y, button.Width, button.Height);
         if (button.Image is { } image)
         {
-            _ui.Picture(_on, null, image, rect, new Rgba(255, 255, 255, color.A), clip);
+            _ui.Picture(on, null, image, rect, new Rgba(255, 255, 255, color.A), clip);
             return;
         }
         var name = button.Color is { } own ? own with { A = (byte)(own.A * color.A / 255) } : color;
         if (button.Cap?.Box is { } box)
-            _ui.Box(_on, box, rect, color.A / 255f, clip);
+            _ui.Box(on, box, rect, color.A / 255f, clip);
         else if (button.Cap?.Slices is { } slices)
-            _ui.Slices(_on, slices, rect, new Rgba(255, 255, 255, color.A), clip, Menu.Scale);
+            _ui.Slices(on, slices, rect, new Rgba(255, 255, 255, color.A), clip, Menu.Scale);
         else if (button.Cap is null)
-            _ui.Box(_on, button.PlainBox(name), rect, clip: clip);
+            _ui.Box(on, button.PlainBox(name), rect, clip: clip);
         if (button.Text is { } text)
-            _ui.Text(_on, _ui.Font(button.Font, button.FontScale), text, x + button.TextX, y + button.TextY, name, clip);
+            _ui.Text(on, _ui.Font(button.Font, button.FontScale), text, x + button.TextX, y + button.TextY, name, clip);
     }
 
     private static Rect2 Rect(MenuRect r) => new(r.Left, r.Top, r.Width, r.Height);

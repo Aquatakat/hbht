@@ -26,7 +26,7 @@ internal static partial class MenuRules
     /// <summary>The game record's menus: one for every kind, and each of the kind it's named for.</summary>
     private static IEnumerable<(string, string)> OfGame(GameRecord game, PluginSet set)
     {
-        foreach (var model in MenuModels.All)
+        foreach (var model in MenuModels.Used)
         {
             if (game.Menus?.TryGetValue(model.Kind, out var id) != true)
                 yield return ("menus", $"The game needs a menu for {model.What}: menus.{model.Kind} names it.");
@@ -148,9 +148,9 @@ internal static partial class MenuRules
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]*$")]
     private static partial Regex Name();
 
-    private sealed class Checker(MenuRecord menu, PluginSet set)
+    private sealed partial class Checker(MenuRecord menu, PluginSet set)
     {
-        private readonly MenuModel _model = MenuModels.Of(menu.Kind);
+        private readonly MenuModel _model = MenuModels.For(menu);
 
         public IEnumerable<(string Path, string Message)> Problems()
         {
@@ -165,7 +165,7 @@ internal static partial class MenuRules
                 yield return ("elements", $"A menu has at most {MenuRecord.MostElements} elements, and this has {menu.Elements.Count}.");
                 yield break;
             }
-            foreach (var problem in Styles())
+            foreach (var problem in Styles().Concat(Parameters()).Concat(InAll()))
                 yield return problem;
             foreach (var (name, element) in menu.Elements)
             {
@@ -178,6 +178,9 @@ internal static partial class MenuRules
         {
             if (menu.Styles is not { Count: > 0 } styles)
             {
+                // One says nothing of styles where it's the same in all of them.
+                if (menu.Kind == MenuKind.Part)
+                    yield break;
                 yield return ("styles", "It's in none of the styles the player can pick, so there's nothing to show of it: give it at least one, with its height and the element that's its root.");
                 yield break;
             }
@@ -217,7 +220,7 @@ internal static partial class MenuRules
             if (above.Count >= MenuRecord.MostDeep)
                 yield return ("parent", $"{name} is {above.Count + 1} elements deep, and {MenuRecord.MostDeep} is the most.");
 
-            var holder = e.Parent is { } p ? menu.Elements[p] : null;
+            var holder = RoomOf(e.Parent is { } p ? menu.Elements[p] : null);
             var isStacked = holder is { Stack: not null, Rows: null };
             foreach (var (field, point) in new[] { ("at", e.At), ("pivot", e.Pivot) })
             {
@@ -285,6 +288,9 @@ internal static partial class MenuRules
                     yield return ("rows", $"{name} is in a row of {above.First(a => menu.Elements[a].Rows is not null)}'s, and a list can't be in another's row.");
             }
 
+            foreach (var problem in Parts(name, e, scope))
+                yield return problem;
+
             // What it shows.
             if (e.Visible is { } visible)
             {
@@ -348,7 +354,7 @@ internal static partial class MenuRules
                     }
                 }
                 if (braces is not null)
-                    yield return ("text", $"{braces} Braces go round the name of something the menu knows, such as {{{_model.Values.First(v => v.Kind == MenuValueKind.Text).Name}}}.");
+                    yield return ("text", $"{braces} Braces go round the name of something the menu knows, such as {{{_model.Values.FirstOrDefault(v => v.Kind == MenuValueKind.Text)?.Name ?? "name"}}}.");
                 if (e.Look is not { } look)
                     yield return ("look", $"{name} has text, so it needs a look with a color to draw it in.");
                 else if (look.Type == RecordTypes.MenuLook && set.TryGet<MenuLookRecord>(look) is { Color: null })

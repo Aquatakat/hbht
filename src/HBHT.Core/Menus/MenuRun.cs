@@ -61,7 +61,7 @@ public sealed class MenuRun
     [MemberNotNull(nameof(_laid), nameof(_spare))]
     private void Ready()
     {
-        _maps = _plan is null || !MenuModels.Of(_plan.Menu.Kind).HasMap ? []
+        _maps = _plan is null || !_plan.Model.HasMap ? []
             : [.. _plan.Maps.Select(p => (p.Name, Scale: Scale * (p.Element.Scale is { } times ? Math.Clamp(MenuBinding.Finite(times), 0, MenuRecord.Furthest) : 1)))
                 .Select(p => _maps.FirstOrDefault(m => m.Name == p.Name && m.Scale == p.Scale) ?? new MenuMinimap(p.Name, p.Scale, _imageSize))];
         (_laid, _spare) = (Empty(), Empty());
@@ -128,7 +128,7 @@ public sealed class MenuRun
         if (place.Mover is not { } mover)
             return place;
         var now = MenuDrawn.Moved(place.Box, mover, place.MovesItself, onQuarters: true);
-        return place with { Box = new((int)MathF.Round(now.Left), (int)MathF.Round(now.Top), (int)MathF.Round(now.Right), (int)MathF.Round(now.Bottom)), IsSeen = place.IsSeen && mover.Opacity > 0 };
+        return place with { Box = new((int)MathF.Round(now.Left), (int)MathF.Round(now.Top), (int)MathF.Round(now.Right), (int)MathF.Round(now.Bottom)), IsSeen = place.IsSeen && mover.Shown > 0 };
     }
 
     /// <summary>Where each row of its lists can be pointed at, as they're laid out.</summary>
@@ -210,7 +210,7 @@ public sealed class MenuRun
             var part = plan.Maps.First(p => p.Name == shown.Name);
             // One that isn't there keeps the room that it had.
             var room = _laid.Pieces.Find(p => p.Map == shown) is { } piece ? (piece.Inside.Right - piece.Inside.Left, piece.Inside.Bottom - piece.Inside.Top) : shown.Room;
-            shown.Take(map, MenuLayout.IsWhole(part, Model), room, isAfresh, isSeen, from);
+            shown.Take(map, MenuLayout.IsWhole(plan, part, Model), room, isAfresh, isSeen, from);
         }
     }
 
@@ -225,6 +225,9 @@ public sealed class MenuRun
             _isGliding |= mover.Step(Model, _clock);
         foreach (var clip in _laid.Clips)
             clip.Step(onLines);
+        var isOther = isLaid;
+        foreach (var group in _laid.Groups)
+            isOther |= group.Step();
         for (; frames > 0; frames--)
         {
             for (var i = 0; i < _maps.Count; i++)
@@ -232,7 +235,6 @@ public sealed class MenuRun
         }
         if (_drawn.Length < _laid.Pieces.Count)
             _drawn = new MenuDrawn[_laid.Pieces.Count];
-        var isOther = isLaid;
         for (var i = 0; i < _laid.Pieces.Count; i++)
         {
             var piece = _laid.Pieces[i];

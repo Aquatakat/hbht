@@ -798,6 +798,38 @@ This is a whole HUD in one file, `records/hud.json`, with none of your own art i
 
 To see it: `hbht-cli mod picture mymod:menu/hud hud.png --situation night --pad`.
 
+### Parts: made once, used in many places
+
+A frame, a button or a member's card that several menus have can be a menu of its own, whose kind is `Part`. Others hold it, and tell it what's different each time. Here's a plate with a title over whatever's put in it. The conversation box has two of them over it, one round the speaker's portrait and a fainter one round what they say:
+
+```jsonc
+[
+  { "id": "mymod:menulook/plate", "color": [255, 225, 150, 255], "box": { "fill": [20, 30, 70, 255], "border": 1, "borderColor": [190, 160, 90, 255] } },
+  { "id": "mymod:menu/plate", "kind": "Part", "resolution": "Lines",
+    "parameters": {
+      "title": { "kind": "Text", "label": "What it says at the top" },
+      "solid": { "kind": "Measure", "otherwise": 1 }
+    },
+    "elements": {
+      "plate": { "stack": "Column", "gap": 2, "padding": { "left": 4, "top": 4, "right": 4, "bottom": 4 }, "look": "mymod:menulook/plate", "group": true, "opacity": { "bind": "solid" } },
+      "title": { "parent": "plate", "text": "{title}", "look": "aidyn:menulook/conversation_line" },
+      "inside": { "parent": "plate", "order": 1, "slot": true }
+    } },
+  { "patch": "aidyn:menu/conversation", "elements": {
+      "who": { "parent": "box", "at": [0, 0], "pivot": [0, 1], "y": -8, "menu": "mymod:menu/plate", "with": { "title": { "bind": "speaker.name" } } },
+      "who_face": { "parent": "who", "image": { "bind": "speaker.portrait", "otherwise": "aidyn:image/0x0125" } },
+      "note": { "parent": "box", "at": [1, 0], "pivot": [1, 1], "y": -8, "menu": "mymod:menu/plate", "with": { "title": "Said", "solid": 0.6 } },
+      "note_text": { "parent": "note", "width": 80, "wrap": true, "text": "{line}", "look": "aidyn:menulook/conversation_line" }
+    } }
+]
+```
+
+- **`parameters`** are what it's told, each with its kind: `Text`, `Flag`, `Image`, `Number`, or `Measure` for a number that needn't be whole. In the part they're names like any other. `otherwise` is what one is if it isn't told, and one without has to be, but for a picture.
+- **`menu`** has an element hold the part, and **`with`** tells it: a value, or a `bind` to something the menu knows. For what changes all the time, as `heading` does, the parameter needs `"moves": true`.
+- **`slot`** is where everything goes that's in the element holding the part, as the portrait is in `who`. What's there can go by anything the menu knows. The part itself knows only what it's told.
+- **`group`** has the plate fade as one picture. Without it, at 0.6 the blue would show through the text, and anything under anything else would show through that.
+- A part can hold others. The editor shows one by itself, with each parameter's label where it isn't told anything.
+
 ### If something's wrong
 
 A menu with a mistake is refused by the game. In the editor its Preview still shows what it can, and the Problems panel and `hbht-cli mod check` say which element and what to do about it:

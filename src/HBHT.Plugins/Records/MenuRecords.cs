@@ -15,6 +15,8 @@ public enum MenuKind
     TrekHud,
     /// <summary>What comes up over the game and stops it until it's closed: a message, a question.</summary>
     Popup,
+    /// <summary>A piece that other menus hold in an element (<see cref="MenuElement.Menu"/>), and isn't used by itself. It shows what they tell it.</summary>
+    Part,
 }
 
 /// <summary>What a menu is drawn at.</summary>
@@ -57,11 +59,16 @@ public enum MenuTextAlign
 /// <param name="Label">What it is, for whoever makes mods. The game never shows it.</param>
 /// <param name="FadeIn">How many ticks it takes to fade in, 0 for at once.</param>
 /// <param name="FadeOut">How many ticks it takes to fade out, 0 for at once.</param>
+/// <param name="Parameters">For a part, what the menu that holds it tells it, by name.</param>
 public sealed record MenuRecord([property: JsonPropertyOrder(-1)] RecordId Id, [property: JsonPropertyOrder(-1)] MenuKind Kind, [property: JsonPropertyOrder(-1)] MenuResolution Resolution,
     IReadOnlyDictionary<string, MenuElement> Elements, [property: JsonPropertyOrder(-1)] string? Label = null, [property: JsonPropertyOrder(-1)] float FadeIn = 0,
     [property: JsonPropertyOrder(-1)] float FadeOut = 0,
-    [property: JsonPropertyOrder(-1), RefersTo(RecordTypes.MenuStyle)] IReadOnlyDictionary<RecordId, MenuInStyle>? Styles = null)
+    [property: JsonPropertyOrder(-1), RefersTo(RecordTypes.MenuStyle)] IReadOnlyDictionary<RecordId, MenuInStyle>? Styles = null,
+    [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuParameter>? Parameters = null)
 {
+    /// <summary>The most elements there are in a menu and all the parts it holds.</summary>
+    public const int MostInAll = 1024;
+
     /// <summary>The most elements a menu has.</summary>
     public const int MostElements = 256;
 
@@ -193,6 +200,10 @@ public sealed record MenuStyleRecord(RecordId Id, string Name, int Lines, int? O
 /// <param name="Ellipsis">Whether text too long for its width is cut short to end in "...".</param>
 /// <param name="TextAlign">Where each line of its text is across it.</param>
 /// <param name="Clip">Whether what's in it is cut off at its edges.</param>
+/// <param name="Group">Whether it and all that's in it fade as one picture, so that nothing of it is seen through the rest.</param>
+/// <param name="Menu">A part, a menu of that kind, that's in it. What's in this element besides is in the part's slot.</param>
+/// <param name="With">What the part is told, by the names of its parameters.</param>
+/// <param name="Slot">In a part, whether it's what everything goes in that's in the element holding the part.</param>
 public sealed record MenuElement(
     string? Parent = null,
     int Order = 0,
@@ -227,7 +238,11 @@ public sealed record MenuElement(
     bool Wrap = false,
     bool Ellipsis = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuTextAlign TextAlign = MenuTextAlign.Left,
-    bool Clip = false);
+    bool Clip = false,
+    bool Group = false,
+    [property: RefersTo(RecordTypes.Menu)] RecordId? Menu = null,
+    IReadOnlyDictionary<string, MenuValue<MenuGiven>>? With = null,
+    bool Slot = false);
 
 /// <summary>Room along each side of an element, in whole pixels of the menus'.</summary>
 /// <param name="Left">The left side's.</param>
@@ -398,7 +413,7 @@ public sealed class MenuValueConverter : JsonConverterFactory
     public static Type? TypeIn(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(MenuValue<>) ? type.GetGenericArguments()[0] : null;
 
     /// <summary>Whether a property of a type can go by stops, as there's something between two of its values.</summary>
-    public static bool HasStops(Type type) => type != typeof(RecordId) && type != typeof(bool);
+    public static bool HasStops(Type type) => type != typeof(RecordId) && type != typeof(bool) && type != typeof(MenuGiven);
 
     public override JsonConverter? CreateConverter(Type typeToConvert, JsonSerializerOptions options) => TypeIn(typeToConvert) switch
     {
@@ -409,6 +424,7 @@ public sealed class MenuValueConverter : JsonConverterFactory
         { } t when t == typeof(bool) => new Of<bool>(),
         { } t when t == typeof(Rgba) => new Of<Rgba>(),
         { } t when t == typeof(MenuSize) => new Of<MenuSize>(),
+        { } t when t == typeof(MenuGiven) => new Of<MenuGiven>(),
         { } t => throw new NotSupportedException($"No menu value is of {t.Name}."),
         null => null,
     };

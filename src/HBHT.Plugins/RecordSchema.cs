@@ -509,7 +509,7 @@ public static class RecordSchema
         if (ShapeOf(context.TypeInfo.Type) is { } shape)
             return shape;
         if (Records.MenuValueConverter.TypeIn(type) is { } bound)
-            return BoundSchema(bound, GivenSchema(bound, nullable), IdSchema(nullable: true));
+            return BoundSchema(bound, GivenSchema(bound, nullable), bound == typeof(Records.MenuGiven) ? GivenSchema(bound, nullable: true) : IdSchema(nullable: true));
         if (node is JsonObject array && array["items"] is JsonObject elements && context.PropertyInfo?.AttributeProvider is PropertyInfo member)
         {
             // A list of a nullable reference type, such as the sounds record's kinds, holds nulls; the exporter doesn't read that annotation.
@@ -559,7 +559,8 @@ public static class RecordSchema
     private static JsonObject? ShapeOf(Type type, bool nullable) => type == typeof(System.Numerics.Vector3) ? Tuple(3, new JsonObject { ["type"] = "number" }, nullable)
             : type == typeof(System.Numerics.Vector2) ? Tuple(2, new JsonObject { ["type"] = "number" }, nullable)
             : type == typeof(Records.Rgba) ? Tuple(4, new JsonObject { ["type"] = "integer", ["minimum"] = 0, ["maximum"] = 255 }, nullable)
-            : type == typeof(Records.MenuSize) ? SizeSchema(nullable) : null;
+            : type == typeof(Records.MenuSize) ? SizeSchema(nullable)
+            : type == typeof(Records.MenuGiven) ? new JsonObject { ["type"] = nullable ? new JsonArray("string", "number", "boolean", "null") : new JsonArray("string", "number", "boolean") } : null;
 
     /// <summary>
     /// Adds what the exporter doesn't say to an object's schema, by its type's properties: each one's description, the types an ID
@@ -684,7 +685,7 @@ public static class RecordSchema
     private static JsonObject BoundSchema(Type of, JsonObject given, JsonObject otherwise)
     {
         // A row's own values are said by what the element calls a row, which no schema knows.
-        bool Fits(MenuValueInfo v) => of == typeof(RecordId) ? v.Kind == MenuValueKind.Image : of == typeof(bool) ? v.Kind == MenuValueKind.Flag : v.IsNumeric;
+        bool Fits(MenuValueInfo v) => of == typeof(Records.MenuGiven) || (of == typeof(RecordId) ? v.Kind == MenuValueKind.Image : of == typeof(bool) ? v.Kind == MenuValueKind.Flag : v.IsNumeric);
         var properties = new JsonObject
         {
             [Records.MenuValueConverter.Bind] = new JsonObject
@@ -693,7 +694,7 @@ public static class RecordSchema
                 ["description"] = "What it comes from: " + BoundNames(m => m.Values.Where(Fits).Select(v => v.Name).Concat(m.Lists.SelectMany(l => l.Values.Where(Fits).Select(v => $"a row of {l.Name}'s {v.Name}")))),
             },
         };
-        if (of == typeof(RecordId))
+        if (of == typeof(RecordId) || of == typeof(Records.MenuGiven))
             properties[Records.MenuValueConverter.Otherwise] = otherwise;
         if (Records.MenuValueConverter.HasStops(of))
         {

@@ -178,11 +178,16 @@ public static class MenuSituations
         [MenuModels.Choices] = [.. Answers.Take(answers).Select((a, i) => new Dictionary<string, object?> { [MenuModels.ChoiceText] = a, [MenuModels.ChoiceNumber] = i + 1 })],
     });
 
+    /// <summary>A part by itself, which is what its parameters are where it isn't told (<see cref="MenuHeld.Untold"/>).</summary>
+    private static IReadOnlyList<MenuSituation> Part { get; } =
+        [new("untold", "By Itself", _ => new MenuSample(MenuKind.Part, new Dictionary<string, object?>(), new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>()))];
+
     public static IReadOnlyList<MenuSituation> Of(MenuKind kind) => kind switch
     {
         MenuKind.Conversation => Conversation,
         MenuKind.TrekHud => TrekHud,
         MenuKind.Popup => Popup,
+        MenuKind.Part => Part,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "This kind of menu has nothing made up to show."),
     };
 

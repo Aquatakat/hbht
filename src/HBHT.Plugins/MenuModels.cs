@@ -127,10 +127,22 @@ public static class MenuModels
                 new(ChoiceNumber, MenuValueKind.Number, "Which it is, from 1."),
             ]),
         ]),
+        new(MenuKind.Part, "a part", [], []),
     ];
 
     /// <summary>A kind's model.</summary>
     public static MenuModel Of(MenuKind kind) => All.First(m => m.Kind == kind);
+
+    /// <summary>The kinds that the game shows a menu of, which its record names one for: all but parts, which others hold.</summary>
+    public static IEnumerable<MenuModel> Used => All.Where(m => m.Kind != MenuKind.Part);
+
+    /// <summary>What's known in a menu: what its kind's model has, and in a part, what it's told.</summary>
+    public static MenuModel For(MenuRecord menu)
+    {
+        var model = Of(menu.Kind);
+        return menu is not { Kind: MenuKind.Part, Parameters.Count: > 0 } ? model
+            : model with { Values = [.. model.Values, .. menu.Parameters.Where(p => p.Value is not null).Select(p => new MenuValueInfo(p.Key, p.Value.Kind, p.Value.Label ?? "", p.Value.Moves))] };
+    }
 }
 
 /// <summary>A piece of a menu's text: words as they are, or the name of what stands there.</summary>

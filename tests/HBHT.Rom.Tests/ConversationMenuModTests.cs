@@ -45,6 +45,23 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
         return set;
     }
 
+    /// <summary>The guide's part, held twice and told other things: each has in it what's in the element that holds it.</summary>
+    [Fact]
+    public void TheGuidesPlateIsRoundTwoThings()
+    {
+        var run = Show(Load(Mod("mymod", Examples.Single(e => e.Contains("menu/plate", StringComparison.Ordinal)))));
+        var by = run.Pieces.Where(p => p.Row < 0).ToDictionary(p => p.Element);
+        Assert.True(by["who.title"].Text!.Glyphs.Count > by["note.title"].Text!.Glyphs.Count);
+        Assert.Equal((1, 0.6f), (by["who.plate"].Group!.Opacity, by["note.plate"].Group!.Opacity));
+        foreach (var (plate, inside) in new[] { ("who.plate", "who_face"), ("note.plate", "note_text") })
+        {
+            var (outer, inner) = (by[plate].Box, by[inside].Box);
+            Assert.True(inner.Left >= outer.Left + 4 && inner.Top >= outer.Top + 4 && inner.Right <= outer.Right - 4 && inner.Bottom <= outer.Bottom - 4, $"{inside} is at {inner}, and its plate at {outer}");
+            Assert.Same(by[plate].Group, by[inside].Group);
+            Assert.True(outer.Bottom < by["box"].Box.Top);
+        }
+    }
+
     private static readonly RecordId Trahern = RecordId.Hex(RecordTypes.Entity, 0x0239);
 
     private static readonly ScriptPage Page = new(new ScriptLine(0, Trahern, "Well met."), [new ScriptLine(1, null, "And you."), new ScriptLine(2, null, "Who are you?")]);

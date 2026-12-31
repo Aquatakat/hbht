@@ -66,6 +66,11 @@ public static partial class FieldText
             case FieldKind.Size:
                 return MenuSize.Parse(text.ToLowerInvariant().Replace(" ", "", StringComparison.Ordinal)) is { } size ? JsonSerializer.SerializeToNode(size, PluginJson.Options)
                     : throw new ModEditException(MenuSize.Shape);
+            case FieldKind.Told:
+                return bool.TryParse(text, out var flag) ? JsonValue.Create(flag)
+                    : float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && float.IsFinite(number) ? Number(text)
+                    // In quotes it's words whatever they are.
+                    : JsonValue.Create(text is ['"', .., '"'] and { Length: > 1 } ? text[1..^1] : text);
             case FieldKind.Bound:
                 return Bound(text, type.Element!);
             case FieldKind.Switch:
