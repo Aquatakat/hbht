@@ -175,7 +175,7 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "hud": { "glide": -1 } }""", "hud.glide", "hud's glide takes from 0 to 3600 ticks, and there are 60 in a second." },
         { """{ "needle": { "scale": 0.5, "width": 10 } }""", "needle.scale", "needle has a width, which its picture is drawn at, so its scale does nothing: take one of them out." },
         { """{ "hud": { "visible": { "bind": "date", "is": 1 } } }""", "hud.visible.is", "date is no number, so it can't be one of those in is. There's raised, outdoors, sky, minimap, moon.phase, moon.waxing, gold." },
-        { """{ "hud": { "width": 50, "height": 50, "stack": "Column", "rows": { "bind": "party", "as": "who" }, "scroll": { "carriesCursor": true } } }""", "hud.scroll.carriesCursor", "party has no cursor for the wheel to bring along." },
+        { """{ "party": { "width": 50, "height": 50, "stack": "Column", "scroll": { "carriesCursor": true } } }""", "party.scroll.carriesCursor", "party has no cursor for the wheel to bring along." },
         { """{ "hud": { "visible": { "bind": "party", "is": "two" } } }""", "hud.visible.is", "party is a number, and never \"two\"." },
         { """{ "hud": { "visible": { "bind": "party", "is": [] } } }""", "hud.visible.is", "hud's visible has nothing in its is, so it would never be there. Take it out, or give it at least one." },
         { """{ "map": { "width": null } }""", "map.map", "map shows the minimap, which has no size of its own: give map a width." },

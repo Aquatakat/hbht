@@ -10,7 +10,7 @@ namespace HBHT.Views;
 /// The menus that are records over the views that aren't yet, on a screen that takes the mouse: the pause menu's, the title's, the short pause's and the editor's windows (docs/systems/menus.md#over-the-views-that-arent-records).
 /// Any of them are its pages, such as the Theatre's, with the popups over them all. It has the mouse before what's under it while one is up, and says what comes of it through <see cref="UiPointer"/>.
 /// </summary>
-/// <remarks>It's a layer of them itself, the last, which draws nothing: a menu may be on a screen of its own, which takes no mouse.</remarks>
+/// <remarks>It draws nothing, and stays on the screen it's given whatever screens the menus are on, as only that one takes the mouse.</remarks>
 public sealed partial class MenusOver : Control
 {
     private readonly PopupMenus _popups;
@@ -27,9 +27,11 @@ public sealed partial class MenusOver : Control
         SetAnchorsPreset(LayoutPreset.FullRect);
         _popups = new PopupMenus(plugins, prompts);
         _layers = new UiLayers(screen);
-        foreach (var layer in (Control[])[under, .. pages.Select(p => p.View), _popups.Leaving, _popups.Up, this])
+        foreach (var layer in (Control[])[under, .. pages.Select(p => p.View), _popups.Leaving, _popups.Up])
             _layers.Add(layer);
         screen.GetParent().AddChild(_layers);
+        // Over whichever of them share it, which are put in their places under it.
+        screen.Canvas.AddChild(this);
     }
 
     /// <summary>Shows the popup that's up now, or none.</summary>
