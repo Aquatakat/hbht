@@ -47,11 +47,11 @@ public static class PartyMenus
     /// </summary>
     public static IReadOnlyList<MenuLookRecord> Looks =>
     [
-        new(Row, "The rows of the Party tab's lists", Slim: true, Color: Red, Chosen: new MenuChosen(new Rgba(68, 42, 34, 255), new ColorPulse(new Rgba(151, 141, 191, 255), 19))),
-        new(Words, "What else is written on the Party tab", Slim: true, Color: Red),
+        new(Row, "The rows of the Party tab's lists", Slim: MenuSlim.Always, Color: Red, Chosen: new MenuChosen(new Rgba(68, 42, 34, 255), new ColorPulse(new Rgba(151, 141, 191, 255), 19))),
+        new(Words, "What else is written on the Party tab", Slim: MenuSlim.Always, Color: Red),
         new(Number, "The numbers beside the Party tab's bar, and the help", Color: Red),
-        new(Gain, "What gear and spells add", Slim: true, Color: new Rgba(0, 128, 0, 255)),
-        new(Loss, "What gear and spells take", Slim: true, Color: new Rgba(128, 0, 0, 255)),
+        new(Gain, "What gear and spells add", Slim: MenuSlim.Always, Color: new Rgba(0, 128, 0, 255)),
+        new(Loss, "What gear and spells take", Slim: MenuSlim.Always, Color: new Rgba(128, 0, 0, 255)),
         new(Paper, "The parchment of the details, shops and training", Picture: FadedIn(0)),
         new(PaperShadow, "The parchment's shadow", Picture: FadedIn(5)),
     ];

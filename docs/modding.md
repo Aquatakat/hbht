@@ -846,13 +846,14 @@ The System tab's pages are each a menu: `aidyn:menu/system` is its list, and `op
   "second": { "parent": "columns", "order": 1, "width": 106, "stack": "Column", "rows": { "bind": "rows", "as": "row" } },
   "in_first": { "parent": "first", "width": "fill", "margin": { "bottom": 14 }, "stack": "Column", "visible": { "bind": "row.number", "is": [1, 3, 5, 7, 9, 11, 13, 15] } },
   "in_second": { "parent": "second", "width": "fill", "margin": { "bottom": 14 }, "stack": "Column", "visible": { "bind": "row.number", "is": [2, 4, 6, 8, 10, 12, 14, 16] } },
-  "first_name": { "parent": "in_first", "text": "{row.text}", "look": "aidyn:menulook/options_row_slim" },
-  "first_value": { "parent": "in_first", "order": 1, "x": 8, "text": "{row.value}", "look": "aidyn:menulook/options_row_slim", "press": "step" },
-  "second_name": { "parent": "in_second", "text": "{row.text}", "look": "aidyn:menulook/options_row_slim" },
-  "second_value": { "parent": "in_second", "order": 1, "x": 8, "text": "{row.value}", "look": "aidyn:menulook/options_row_slim", "press": "step" }
+  "first_name": { "parent": "in_first", "maxWidth": 106, "text": "{row.text}", "look": "aidyn:menulook/options_row" },
+  "first_value": { "parent": "in_first", "order": 1, "x": 8, "maxWidth": 98, "text": "{row.value}", "look": "aidyn:menulook/options_row", "press": "step" },
+  "second_name": { "parent": "in_second", "maxWidth": 106, "text": "{row.text}", "look": "aidyn:menulook/options_row" },
+  "second_value": { "parent": "in_second", "order": 1, "x": 8, "maxWidth": 98, "text": "{row.value}", "look": "aidyn:menulook/options_row", "press": "step" }
 } }
 ```
 
+- **The options' look is in the slim font** where a text is wider than its `maxWidth` (`"slim": "TooWide"`), so what's long fits its column.
 - **The room between them is each option's `margin`,** as a list's `gap` is there between rows that aren't seen too.
 - **`null` takes something of the game's out.** What was in it goes too, so each of those is taken out by name.
 - **`row.setting`** names an option whatever it's called, to give one a place or a picture of its own: `"visible": { "bind": "row.setting", "is": "Audio" }`.

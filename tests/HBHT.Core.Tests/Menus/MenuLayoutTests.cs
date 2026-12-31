@@ -216,15 +216,18 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
         (int, int) Size(MenuElement e) => world.Places(Menu(("a", e)))["a"] is var (_, _, w, h) ? (w, h) : default;
     }
 
-    /// <summary>A text that's wider than its room is in its narrow look, and in no other case.</summary>
-    [Fact]
-    public void ATextThatsTooWideHasItsNarrowLook()
+    /// <summary>A look's text is in the slim font always, or only where it's wider than its element's <c>maxWidth</c> in the main one.</summary>
+    [Theory]
+    [InlineData("slim", 4, 30, 12)]
+    [InlineData("slim", 4, null, 12)]
+    [InlineData("fitting", 6, 30, 30)]
+    [InlineData("fitting", 7, 30, 21)]
+    [InlineData("fitting", 20, null, 100)]
+    public void ATextIsInTheSlimFontWhereItsLookSays(string look, int letters, int? room, int wide)
     {
-        foreach (var (text, look) in new[] { ("aaaa", Look), ("aaaaaaaaaa", Slow) })
-        {
-            var run = world.Run(new TestModel { Line = text }, Menu(("a", Words("{line}") with { Narrow = Slow, MaxWidth = 30 })));
-            Assert.Equal(look, run.Pieces.Single(p => p.Text is not null).Look?.Id);
-        }
+        var run = world.Run(new TestModel { Line = new string('a', letters) }, Menu(("a", Words("{line}") with { Look = RecordId.Named(RecordTypes.MenuLook, look), MaxWidth = room })));
+        var piece = run.Pieces.Single(p => p.Text is not null);
+        Assert.Equal((wide, RecordId.Decimal(RecordTypes.Font, wide == letters * 5 ? 0 : 1)), (piece.Box.Right - piece.Box.Left, piece.Font));
     }
 
     [Fact]
@@ -416,7 +419,7 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
             Rows: random.Next(4) == 0 ? new MenuRows(random.Next(4) == 0 ? Name() : "choices", "c") : null, Visible: random.Next(5) == 0 ? new MenuGate(Name(), random.Next(2) == 0, random.Next(3) == 0 ? ["0", "1", "MustTake"] : null) : null,
             Opacity: random.Next(5) == 0 ? Moving() : null, Look: random.Next(3) == 0 ? null : Look,
             Image: random.Next(4) switch { 0 => new MenuValue<RecordId>(Name(), Big), 1 => Of(Small), _ => null },
-            Text: random.Next(2) == 0 ? null : random.Next(2) == 0 ? "{" + Name() + "}" : Text(random), Wrap: random.Next(2) == 0, Ellipsis: random.Next(4) == 0, Narrow: random.Next(4) == 0 ? Slow : null, TextAlign: (MenuTextAlign)random.Next(3), Clip: random.Next(5) == 0 ? new MenuClipping() : null)
+            Text: random.Next(2) == 0 ? null : random.Next(2) == 0 ? "{" + Name() + "}" : Text(random), Wrap: random.Next(2) == 0, Ellipsis: random.Next(4) == 0, TextAlign: (MenuTextAlign)random.Next(3), Clip: random.Next(5) == 0 ? new MenuClipping() : null)
         {
             Shift = random.Next(5) == 0 ? new MenuShift(Moving(), Moving()) : null, Orbit = random.Next(5) == 0 ? new MenuOrbit(Moving(), Moving()) : null, Turn = random.Next(5) == 0 ? Moving() : null,
             Glide = random.Next(3) == 0 ? Whole() : 0, Scale = random.Next(5) == 0 ? Real(random) : null,

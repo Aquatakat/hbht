@@ -83,6 +83,27 @@ public sealed class MenuChangeTests(MenuWorld world) : IClassFixture<MenuWorld>
         Assert.Equal([("a", 1f, 60f), ("c", 1f, -40f)], Seen(run));
     }
 
+    /// <summary>One that's cut at its own edges as it changes is cut there while anything's on its way, the page that's going too, and at rest it runs on past them.</summary>
+    [Fact]
+    public void WhatsCutAsItChangesIsWholeAtRest()
+    {
+        var model = new ListModel();
+        var menu = Changing(Sliding with { Clip = true });
+        var run = world.Run(model, menu with { Elements = new Dictionary<string, MenuElement>(menu.Elements) { ["window"] = menu.Elements["window"] with { Clip = null } } });
+        Assert.Empty(Cuts());
+        model.Turn(1, "b");
+        Tick(run, model, 4);
+        Assert.Equal([(10f, 110f), (10f, 110f)], Cuts());
+        model.Turn(2, "c");
+        Tick(run, model, 9);
+        Assert.Equal([(10f, 110f), (10f, 110f)], Cuts());
+        Tick(run, model);
+        Assert.Empty(Cuts());
+
+        // The sides of what's cut, for each text that's to be seen.
+        List<(float, float)> Cuts() => [.. Enumerable.Range(0, run.Pieces.Count).Where(i => run.Pieces[i].Text is not null).Select(i => run.DrawnOf(i)).Where(d => d.Opacity > 0 && d.Clip is { Right: < 1000 } cut && d.Box.Right > cut.Left && d.Box.Left < cut.Right).Select(d => (d.Clip!.Value.Left, d.Clip.Value.Right))];
+    }
+
     [Theory]
     [InlineData(MenuChangeHow.Fade)]
     [InlineData(MenuChangeHow.Slide)]

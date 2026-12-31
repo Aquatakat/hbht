@@ -27,7 +27,7 @@ public static class SystemMenus
     /// <summary>The name entry's greys, which the letter being chosen goes between, and the cursor over the keys.</summary>
     private static readonly Rgba DarkGrey = new(95, 95, 95, 255), LightGrey = new(230, 230, 230, 255);
 
-    private static readonly RecordId Slim = RecordId.Decimal(RecordTypes.Font, 1), Box = Look("title_box"), Slot = Look("naming_slot"), SlotLit = Look("naming_slot_lit");
+    private static readonly RecordId Box = Look("title_box"), Slot = Look("naming_slot"), SlotLit = Look("naming_slot_lit");
 
     /// <summary>One of the two ways that each of them is drawn.</summary>
     /// <param name="Name">What comes before its elements' names, and its looks'.</param>
@@ -96,12 +96,9 @@ public static class SystemMenus
         [
             new(side.Of("system_item"), $"The System tab's list{on}", Color: side.Ink, Chosen: new MenuChosen(from, Reaching(from, to, 20, 19))),
             new(side.Of("system_note"), $"What the System tab says besides{on}", Color: side.IsBoxed ? Dim : Brown),
-            new(side.Of("options_row"), $"The options{on}", Color: side.Ink, Chosen: chosen),
-            new(side.Of("options_row_slim"), $"What an option is set to{on}, where it's long", Font: Slim, Color: side.Ink, Chosen: chosen),
-            new(side.Of("options_heading"), $"The options' headings{on}, and a control that waits for a button", Color: heading),
-            new(side.Of("options_heading_slim"), $"A control that waits for a button{on}, where that's long", Font: Slim, Color: heading),
-            new(side.Of("saves_text"), $"What the save and load screens say of a game{on}", Color: side.Ink),
-            new(side.Of("saves_text_slim"), $"A saved game's name{on}, where it's long", Font: Slim, Color: side.Ink),
+            new(side.Of("options_row"), $"The options{on}", Slim: MenuSlim.TooWide, Color: side.Ink, Chosen: chosen),
+            new(side.Of("options_heading"), $"The options' headings{on}, and a control that waits for a button", Slim: MenuSlim.TooWide, Color: heading),
+            new(side.Of("saves_text"), $"What the save and load screens say of a game{on}", Slim: MenuSlim.TooWide, Color: side.Ink),
             new(side.Of("saves_action"), $"What can be done with a saved game{on}", Color: side.Ink, Chosen: new MenuChosen(from, Reaching(from, to, 15, 14))),
             new(side.Of("naming_letter"), $"A name's letters{on} as it's entered", Color: side.Ink, Chosen: new MenuChosen(DarkGrey, new ColorPulse(LightGrey, 54))),
             new(side.Of("naming_key"), $"The keys{on} that a name is entered with", Color: side.Ink, Chosen: new MenuChosen(new Rgba(0, 0, 0, 255))),
@@ -260,7 +257,7 @@ public static class SystemMenus
             {
                 its[$"{line}_{part}"] = new(line, Width: All, Height: All, Visible: gate);
                 its[$"{line}_{part}_label"] = new($"{line}_{part}", X: 28, Look: side.Of(look), Text: RowText);
-                its[$"{line}_{part}_value"] = new($"{line}_{part}", 1, X: 144, MaxWidth: 116, Look: side.Of(look), Narrow: side.Of(look + "_slim"), Text: RowValue, Press: MenuModels.StepValue);
+                its[$"{line}_{part}_value"] = new($"{line}_{part}", 1, X: 144, MaxWidth: 116, Look: side.Of(look), Text: RowValue, Press: MenuModels.StepValue);
             }
         }
     }
@@ -269,7 +266,7 @@ public static class SystemMenus
 
     /// <summary>
     /// The save and load screens: a saved game at a time, its picture drawn 104 × 78, its party's portraits 40 square, an arrow for which ways there are more, its name and how long it was played, and what can be done with it
-    /// in the corner. They slide by, 219 apart, in 30 ticks (<c>WidgetGroup.Next</c>), cut to their panel (<c>SaveMenu.Actions</c>, <c>0x8007e658</c>), but for the name and the hours, whose long ones hang over it.
+    /// in the corner. They slide by, 219 apart, in 30 ticks (<c>WidgetGroup.Next</c>), cut to their panel as they do (<c>SaveMenu.Actions</c>, <c>0x8007e658</c>). At rest a long name hangs over it.
     /// </summary>
     public static MenuRecord SavesMenu => Made(Saves, MenuKind.Saves, "The save and load screens", null, new(
         ((IEnumerable<KeyValuePair<string, MenuElement>>)new Dictionary<string, MenuElement> { ["menu"] = new(Width: All, Height: All) }).Concat(SavesOn(Paper)).Concat(SavesOn(Boxed))));
@@ -283,12 +280,12 @@ public static class SystemMenus
         its[side.Name] = new("menu", side.IsBoxed ? 1 : 0, At: Middle, Width: Px(320), Height: Px(240), Visible: side.Here, Opacity: side.Shown);
         if (side.IsBoxed)
             its[N("box")] = new(side.Name, X: 67, Y: 24, Width: Px(219), Height: Px(192), Look: Box);
-        its[N("panel")] = new(side.Name, 2, X: 67, Y: 24, Width: Px(219), Height: Px(192), Clip: new MenuClipping());
+        its[N("panel")] = new(side.Name, 2, X: 67, Y: 24, Width: Px(219), Height: Px(192));
         foreach (var (name, image, gate) in new[] { ("save", MenuImages.SaveTitle, new MenuGate(MenuModels.Saving)), ("load", MenuImages.LoadTitle, Not(MenuModels.Saving)) })
             its[N(name)] = side.IsBoxed ? new(N("panel"), At: Top, Image: Of(image), Visible: gate) : new(N("panel"), X: 65, Image: Of(image), Visible: gate);
 
         // What slides, from the panel's corner.
-        its[N("slot")] = new(N("panel"), 1, Width: Px(219), Height: Px(192), Change: new MenuChange([MenuModels.SavesTurned], 30, MenuChangeHow.Slide, X: 219), Ease: MenuEase.Out);
+        its[N("slot")] = new(N("panel"), 1, Width: Px(219), Height: Px(192), Change: new MenuChange([MenuModels.SavesTurned], 30, MenuChangeHow.Slide, X: 219, Clip: true), Ease: MenuEase.Out);
         its[N("picture")] = new(N("slot"), X: 6, Y: 28, Width: Px(104), Height: Px(78), Image: new MenuValue<RecordId>(its_ + MenuModels.SavePicture, null));
         for (var i = 0; i < MenuModels.SavePortraits; i++)
             its[N($"portrait_{i + 1}")] = new(N("slot"), 1 + i, X: 6 + 55 * i, Y: 109, Width: Px(40), Height: Px(40), Image: new MenuValue<RecordId>(its_ + MenuModels.PortraitOf(i + 1), null));
@@ -302,11 +299,10 @@ public static class SystemMenus
         its[N("only_after")] = new(N("last"), Y: 2, Image: Of(MenuImages.SliderRight), Tint: side.Ink, Visible: new MenuGate(MenuModels.SaveAfter));
         its[N("to_after")] = new(N("more"), 2, X: 24, Width: Px(23), Height: Px(12), Press: MenuModels.SaveNext, Visible: new MenuGate(MenuModels.SaveAfter));
 
-        // Under the pictures, which a long name goes by behind.
-        its[N("words")] = new(side.Name, 1, X: 67, Y: 24, Width: Px(253), Height: Px(192), Clip: new MenuClipping());
-        its[N("said")] = new(N("words"), Width: Px(253), Height: Px(192), Change: new MenuChange([MenuModels.SavesTurned], 30, MenuChangeHow.Slide, X: 219), Ease: MenuEase.Out);
+        // Under the pictures, which a long name goes by behind. At rest it runs on past the panel, and past the paper.
+        its[N("said")] = new(side.Name, 1, X: 67, Y: 24, Width: Px(219), Height: Px(192), Change: new MenuChange([MenuModels.SavesTurned], 30, MenuChangeHow.Slide, X: 219, Clip: true), Ease: MenuEase.Out);
         its[N("game")] = new(N("said"), Width: All, Height: All, Visible: new MenuGate(its_ + MenuModels.SaveThere));
-        its[N("name")] = new(N("game"), X: 116, Y: 87, MaxWidth: 129, Look: text, Narrow: side.Of("saves_text_slim"), Text: $"{{{its_}{MenuModels.SaveName}}}");
+        its[N("name")] = new(N("game"), X: 116, Y: 87, MaxWidth: 129, Look: text, Text: $"{{{its_}{MenuModels.SaveName}}}");
         its[N("hours")] = new(N("game"), 1, X: 116, Y: 98, Look: text, Text: $"{{{its_}{MenuModels.SaveHours}}}");
         // A new one that's still to be made, or that there are none, which is on one line under the title.
         its[N("no_game")] = new(N("said"), 1, Width: All, Height: All, Visible: Not(its_ + MenuModels.SaveThere));

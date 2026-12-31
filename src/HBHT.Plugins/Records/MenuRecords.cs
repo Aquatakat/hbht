@@ -246,7 +246,6 @@ public sealed record MenuStyleRecord(RecordId Id, string Name, int Lines, int? O
 /// <param name="Text">Its text. A name in braces is what it stands for: "{line}".</param>
 /// <param name="Wrap">Whether text too long for its width goes on under itself.</param>
 /// <param name="Ellipsis">Whether text too long for its width is cut short to end in "...".</param>
-/// <param name="Narrow">The look it has instead, such as one in a slimmer font, where its text would be wider than <paramref name="MaxWidth"/> in its own.</param>
 /// <param name="TextAlign">Where each line of its text is across it.</param>
 /// <param name="Clip">Has what's in it cut off at its edges, or at others: {} is at its own.</param>
 /// <param name="Group">Whether it and all that's in it fade as one picture, so that nothing of it is seen through the rest.</param>
@@ -298,8 +297,7 @@ public sealed record MenuElement(
     IReadOnlyDictionary<string, MenuValue<MenuGiven>>? With = null,
     bool Slot = false,
     MenuScene? Scene = null,
-    MenuScreen? Screen = null,
-    [property: RefersTo(RecordTypes.MenuLook)] RecordId? Narrow = null);
+    MenuScreen? Screen = null);
 
 /// <summary>Room along each side of an element, in whole pixels of the menus'.</summary>
 /// <param name="Left">The left side's.</param>
@@ -347,8 +345,10 @@ public enum MenuChangeHow
 /// <param name="How">Whether they fade or slide.</param>
 /// <param name="X">For a slide, how far right what comes starts from when a number in <c>on</c> goes up. When one goes down it's as far left. What's no number always goes up.</param>
 /// <param name="Y">For a slide, how far down.</param>
+/// <param name="Clip">Whether what's in the element is cut off at its edges as it changes, and only then.</param>
 public sealed record MenuChange([property: JsonConverter(typeof(OneOrMoreNamesConverter))] IReadOnlyList<string> On, float Ticks,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuChangeHow How = MenuChangeHow.Fade, int X = 0, int Y = 0)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuChangeHow How = MenuChangeHow.Fade, int X = 0, int Y = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Clip = false)
 {
     /// <summary>The most values that one is for.</summary>
     public const int Most = 16;
@@ -395,9 +395,18 @@ public sealed record MenuMap(MenuValue<bool>? Whole = null);
 /// <param name="Picture">The corners and edges of the element's own image, with either kind of box or none.</param>
 /// <param name="Buttons">How the buttons in the text are drawn, such as <c>{button.use}</c>'s. With none, each is its name in a small box in the text's colour.</param>
 /// <param name="Shadow">A shadow under the text's letters.</param>
-/// <param name="Slim">Whether the text is in the game's slim font, whichever that is, rather than its main one. A look with a <c>font</c> of its own has that.</param>
+/// <param name="Slim">When the text is in the game's slim font, whichever that is, rather than its main one, or null for never. A look with a <c>font</c> of its own has that.</param>
 public sealed record MenuLookRecord(RecordId Id, string? Label = null, [property: RefersTo(RecordTypes.Font)] RecordId? Font = null, int? Size = null, Rgba? Color = null,
-    MenuChosen? Chosen = null, BoxStyle? Box = null, NineSlice? Slices = null, PictureStyle? Picture = null, MenuButtons? Buttons = null, MenuShadow? Shadow = null, bool Slim = false);
+    MenuChosen? Chosen = null, BoxStyle? Box = null, NineSlice? Slices = null, PictureStyle? Picture = null, MenuButtons? Buttons = null, MenuShadow? Shadow = null, MenuSlim? Slim = null);
+
+/// <summary>When a text is in the game's slim font.</summary>
+public enum MenuSlim
+{
+    /// <summary>Always.</summary>
+    Always,
+    /// <summary>Where it would be wider than its element's <c>maxWidth</c> in the main one.</summary>
+    TooWide,
+}
 
 /// <summary>A shadow under a text's letters: the letters again in another colour, a little way off, and as solid as the text is.</summary>
 /// <param name="Color">Its colour.</param>

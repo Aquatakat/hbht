@@ -34,8 +34,8 @@ internal sealed class MenuPlan
         /// <summary>What a button's name is drawn in, where its look says.</summary>
         public CapParts? Cap { get; init; }
 
-        /// <summary>The look its text has where it's too wide for its own, with its font found and how it's measured.</summary>
-        public CapParts? Narrow { get; init; }
+        /// <summary>Its look with the game's slim font found and how it's measured, for where its text is too wide, if its look says so.</summary>
+        public CapParts? Slim { get; init; }
 
         /// <summary>Whether it's drawn anywhere but where it's laid out, or in another colour, or goes there by a glide.</summary>
         public bool Moves { get; } = element is { Glide: > 0 } or { Shift: not null } or { Orbit: not null } or { Turn: not null } or { Tint: not null } or { Change: not null } or { Group: true };
@@ -137,7 +137,7 @@ internal sealed class MenuPlan
                 {
                     Look = look, Font = font, FontScale = fontScale, Layout = element.Text is null ? null : layout(), Text = text, Buttons = buttons,
                     Cap = buttons.Count > 0 && look?.Buttons?.Cap is { Type: RecordTypes.MenuLook } cap && LookOf(cap) is { } box && FontOf(box) is var (capFont, capScale, capLayout) ? new(box, capFont, capScale, capLayout()) : null,
-                    Narrow = element is { Text: not null, MaxWidth: not null, Narrow: { Type: RecordTypes.MenuLook } slim } && LookOf(slim) is { } slimLook && FontOf(slimLook) is var (slimFont, slimScale, slimLayout) ? new(slimLook, slimFont, slimScale, slimLayout()) : null,
+                    Slim = element is { Text: not null, MaxWidth: not null } && look is { Slim: MenuSlim.TooWide, Font: null } && FontOf(look with { Slim = MenuSlim.Always }) is var (slimFont, slimScale, slimLayout) ? new(look, slimFont, slimScale, slimLayout()) : null,
                     Fades = element.Opacity is { Bind: { } fades } && (element.Glide > 0 || its.Model.Value(fades) is { IsMoving: true }),
                     Held = held is null ? null : new MenuHeld(held.Menu, held.Model, element.With ?? new Dictionary<string, MenuValue<MenuGiven>>()),
                 };
@@ -154,7 +154,7 @@ internal sealed class MenuPlan
 
         (RecordId Font, float Scale, Func<TextLayout?> Layout) FontOf(MenuLookRecord? look)
         {
-            var font = look?.Font is { Type: RecordTypes.Font } named ? named : look is { Slim: true } ? game?.SlimFont ?? main : main;
+            var font = look?.Font is { Type: RecordTypes.Font } named ? named : look is { Slim: MenuSlim.Always } ? game?.SlimFont ?? main : main;
             var faces = plugins.Faces(font);
             // A size is the outline's in place of its own, and what fills in for it is that much larger with it.
             var fontScale = look?.Size is { } size && faces is [{ Outline: { } outline }, ..] ? (float)Math.Clamp(size, 1, MenuRecord.MostTextSize) / Math.Max(outline.Size, 1) : scale;

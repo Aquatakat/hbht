@@ -45,6 +45,9 @@ internal sealed class MenuChanger(MenuPlan.Part part, int row, object? key, obje
     public int X, Y;
     public MenuClip? Cut;
 
+    /// <summary>Whether it was on its way from one thing to another when it was last worked out.</summary>
+    public bool IsChanging { get; private set; }
+
     public bool IsOf(MenuChanger other) => ReferenceEquals(part, other.Part) && MenuMover.IsSameRow(row, key, other.Row, other.Key);
     private int Row => row;
     private object? Key => key;
@@ -161,7 +164,7 @@ internal sealed class MenuChanger(MenuPlan.Part part, int row, object? key, obje
                     turn.Left.Mover!.Share = turn.Left.Mover.IsGone ? 0 : 1;
             }
         }
-        return _turns.Count > 0 && tick - _turns[^1].From < _ticks;
+        return IsChanging = _turns.Count > 0 && tick - _turns[^1].From < _ticks;
 
         // Each a whole page from the next, however far they have all gone.
         void Slide(MenuMover of, int pages)

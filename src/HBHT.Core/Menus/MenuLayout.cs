@@ -67,7 +67,13 @@ internal sealed class MenuClip(ScreenRect box, MenuMover? mover, bool movesItsel
     /// <summary>Its edges now, within those it's in.</summary>
     public MenuRect Now { get; private set; }
 
-    private static readonly MenuRect Everywhere = new(-MenuRecord.Furthest * 4, -MenuRecord.Furthest * 4, MenuRecord.Furthest * 4, MenuRecord.Furthest * 4);
+    /// <summary>What cuts nothing.</summary>
+    public static readonly ScreenRect Anywhere = new(-MenuRecord.Furthest * 4, -MenuRecord.Furthest * 4, MenuRecord.Furthest * 4, MenuRecord.Furthest * 4);
+
+    /// <summary>What it's only there for as it changes, or null for one that's always there.</summary>
+    public MenuChanger? While { get; init; }
+
+    private static readonly MenuRect Everywhere = MenuRect.Of(Anywhere);
     private bool _isJoined;
     private MenuClip? _joined;
 
@@ -84,7 +90,7 @@ internal sealed class MenuClip(ScreenRect box, MenuMover? mover, bool movesItsel
             Now = _joined?.Now ?? Everywhere;
             return;
         }
-        Now = MenuDrawn.Moved(box, mover, movesItself, by.OnLines);
+        Now = While is { IsChanging: false } ? Everywhere : MenuDrawn.Moved(box, mover, movesItself, by.OnLines);
         if (sides is not null)
             Now = new(Side(0, Now.Left, 1, by), Side(1, Now.Top, 1, by), Side(2, Now.Right, -1, by), Side(3, Now.Bottom, -1, by));
         if (above is not null)
@@ -145,8 +151,8 @@ internal static class MenuLayout
         /// <summary>How its text is measured, with its buttons.</summary>
         public TextLayout? Layout;
         public IReadOnlyList<MenuButton> Buttons = [];
-        /// <summary>The look it has in place of its own, as its text is too wide in that.</summary>
-        public MenuPlan.CapParts? Narrow;
+        /// <summary>Its look in the slim font, where its text is too wide in the main one.</summary>
+        public MenuPlan.CapParts? Slim;
         public TextRun? Run;
         public RecordId? Image;
         public (int Width, int Height) ImageSize;
@@ -362,9 +368,9 @@ internal static class MenuLayout
                 made.Text = TextOf(part.Text, scope, action => ButtonIn(part, action, buttons!));
                 (made.Layout, made.Buttons) = buttons is { Count: > 0 } ? (layout.With([.. buttons.Select(b => new TextInset(b.Width, b.Height))]), buttons) : (layout, []);
                 made.TextWidth = Longest(made.Layout, made.Text);
-                if (part.Narrow is { Layout: { } slim } narrow && made.TextWidth > made.MaxWidth)
+                if (part.Slim is { Layout: { } slim } its && made.TextWidth > made.MaxWidth)
                 {
-                    (made.Narrow, made.Layout) = (narrow, made.Buttons.Count > 0 ? slim.With([.. made.Buttons.Select(b => new TextInset(b.Width, b.Height))]) : slim);
+                    (made.Slim, made.Layout) = (its, made.Buttons.Count > 0 ? slim.With([.. made.Buttons.Select(b => new TextInset(b.Width, b.Height))]) : slim);
                     made.TextWidth = Longest(made.Layout, made.Text);
                 }
             }
@@ -791,6 +797,13 @@ internal static class MenuLayout
         opacity *= Math.Clamp(node.Opacity, 0, 1);
         if (node.Changer is { } changer)
         {
+            if (node.Element.Change!.Clip)
+            {
+                // It's at the element's own place, which what slides goes by.
+                var cut = new MenuClip(BoxOf(node), above, false, clip?.Moved) { While = changer };
+                laid.Clips.Add(cut);
+                clip = (clip?.Box ?? MenuClip.Anywhere, cut);
+            }
             // What it showed is under what it shows now, and gone where that is.
             changer.Join(above, clip?.Moved);
             foreach (var page in opacity > 0 ? changer.Leaving : [])
@@ -833,10 +846,9 @@ internal static class MenuLayout
         if (node.Part is { } part)
         {
             var map = e.Map is not null ? laid.MapOf(part.Name) : null;
-            var look = node.Narrow is { } narrow ? narrow.Look : part.Look;
-            if (look is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null || node.Scene is not null || node.Screen is not null)
+            if (part.Look is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null || node.Scene is not null || node.Screen is not null)
             {
-                laid.Pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, look, node.Image, node.Run, node.Narrow?.Font ?? part.Font, node.Narrow?.FontScale ?? part.FontScale, node.IsChosen, clip?.Box, within?.Box)
+                laid.Pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, part.Look, node.Image, node.Run, node.Slim?.Font ?? part.Font, node.Slim?.FontScale ?? part.FontScale, node.IsChosen, clip?.Box, within?.Box)
                 {
                     Mover = mover, MovesItself = node.Mover is not null, Buttons = node.Buttons, ImageSize = node.Scaled, Cut = clip?.Moved, CutInside = within?.Moved, Map = map, Group = group, Scene = node.Scene, Screen = node.Screen,
                 });

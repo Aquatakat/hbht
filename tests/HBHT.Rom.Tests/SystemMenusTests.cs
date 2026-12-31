@@ -235,8 +235,18 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
         saves.Shift(2);
         run = Show(Set, model);
         Assert.Equal(MenuImages.SliderLeft, Arrow());
-        // One that's too long for its room is in the slim font.
+        // One that's too long for its room is in the slim font, and runs on past the paper, cut only as it slides.
+        run.Resize(427, 240);
+        run.Update();
+        Assert.True(NameNow() is { Clip: null or { Right: > 427 } });
+        saves.Shift(-1);
+        run.Update();
+        saves.Shift(1);
+        run.Update();
+        Assert.Equal(53 + 286, NameNow().Clip!.Value.Right);
+        run = Show(Set, model);
         Assert.Equal(Set.TrySingleton<GameRecord>()!.SlimFont, run.Pieces.Single(p => p.Element == "paper_name").Font);
+        MenuDrawn NameNow() => run.DrawnOf(Enumerable.Range(0, run.Pieces.Count).Last(i => run.Pieces[i].Element == "paper_name"));
         // Under a question the cursor's row stops pulsing.
         saves.Point(1);
         saves.Accept();

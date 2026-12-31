@@ -38,7 +38,6 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 | `menu`, `with`, `slot` | Has it hold [a part](#parts) |
 | `shift`, `orbit`, `glide`, `ease` | [Moves it](#what-moves-without-laying-out), with what's in it, from where it's laid out |
 | `look`, `image`, `text`, `wrap`, `ellipsis`, `textAlign` | What it shows |
-| `narrow` | The look it has instead, such as one in a slimmer font, where its text is wider than its `maxWidth` |
 | `scale`, `turn`, `tint` | How its own `image` is drawn: so many times its size, turned about its middle in degrees clockwise, and times a colour, how solid it is too |
 | `map` | Has it show [the minimap](#the-minimap) |
 | `scene` | Has it show [a 3D scene](#scenes) |
@@ -140,7 +139,7 @@ A menu's **`styles`** has an entry by style, at least one: its `height`, how man
 
 ### Looks
 
-A `menulook` is how a box, a picture and a text look: the text's `font`, or with `slim` the game's slim one, whichever that is; its `size` and `color`, and a `shadow` under its letters, in a colour and so far off (`x` and `y`, 1 of each unless it says), as solid as the text is; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another `color` and back, in so many `ticks`); a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both; and `picture`, the `corners`, `feather`, `ramp` and `tint` of the element's own `image`, with either. A look's `tint` and the element's multiply, so a mod can recolour a picture whose colour goes by the hour. An element doesn't take the look of what it's in. `BoxStyle`, `NineSlice` and `PictureStyle` are in `HBHT.Plugins`, and what the code draws uses the same ones.
+A `menulook` is how a box, a picture and a text look: the text's `font`, or with `slim` the game's slim one, whichever that is, `Always` or only where the text is `TooWide` for its element's `maxWidth` in the main one; its `size` and `color`, and a `shadow` under its letters, in a colour and so far off (`x` and `y`, 1 of each unless it says), as solid as the text is; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another `color` and back, in so many `ticks`); a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both; and `picture`, the `corners`, `feather`, `ramp` and `tint` of the element's own `image`, with either. A look's `tint` and the element's multiply, so a mod can recolour a picture whose colour goes by the hour. An element doesn't take the look of what it's in. `BoxStyle`, `NineSlice` and `PictureStyle` are in `HBHT.Plugins`, and what the code draws uses the same ones.
 
 **A box's feather goes out past its edge, and a picture's goes in from it,** as there's nothing of a picture past its edge. So a picture's place and size are what the menu says whatever its look is, and what fades is its own border. Without a `picture` an image is drawn as the game's are, to the edges.
 
@@ -626,7 +625,7 @@ A `Lines` menu's boxes and pictures are drawn on quarters of a unit, as 1.0 hand
 - **`Fade`** has one go as the other comes. Their shares are always a whole one between them.
 - **`Slide`** has them side by side, `x` or `y` apart. They go one way as a number in `on` goes up and the other as it goes down. A text or a picture only ever goes up, so a list that wraps round, or a page known by a name, needs a number from its model for which way.
 - **Changed again before it's over, all go on at once,** as the original's menus do in the port. One that's come back to is the same one, not a second.
-- An element that changes cuts nothing off: what it's in has `clip`.
+- **`clip`** cuts off what's in the element at its own edges while it changes, and only then, as a page that slides is cut and a long name on it at rest isn't. For one that's always cut, what it's in has a `clip`.
 - Its own place and size are there at once as it changes. What's to glide as well is what it's in.
 - A menu that comes up again, or that's on another screen, starts with none of what was there.
 

@@ -47,7 +47,7 @@ public sealed class MenuSightTests(Na10Import fixture)
                     var now = Sight(with).PlaceOf(name)!.Box;
                     Assert.Equal((was.Left + (hold.Across is null ? 5 : 0), was.Top - (hold.Down is null ? 3 : 0)), (now.Left, now.Top));
                     Do(s => s.Move(name, -1, -5, 3));
-                    Assert.Null(session.ChangeTo(id));
+                    Assert.True(session.ChangeTo(id) is null, $"{id} {style.Id} {name}: moved back, {string.Join(", ", Changed())} is still changed");
 
                     // Smaller first for all of what it's in, which gets no larger.
                     var (across, down) = (IsAll(menu.Elements[name].Width) ? 4 : -4, IsAll(menu.Elements[name].Height) ? -6 : 6);
