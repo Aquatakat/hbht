@@ -289,6 +289,36 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
     [Fact]
     public void ThePauseMenusOwnAsksPlayAgainFromTheTape() => PlaysAgain(PlayTheMenus);
 
+    /// <summary>The World tab and the journal over it ask for a tab, the journal's opening and closing and the entry it's read at, on the tape, and for nothing where the other's up.</summary>
+    [Fact]
+    public void TheWorldTabsAndTheJournalsAsksPlayAgainFromTheTape() => PlaysAgain((host, run) =>
+    {
+        OpenMenu(host, run);
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.World, MenuModels.Accept));
+        host.Press(MenuAction.TabNext);
+        run(60);
+        var menu = host.Session.Menu;
+        Assert.Equal(PauseTab.World, menu.Tab);
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Journal, MenuModels.Back));
+        Assert.True(host.Point(Pointed.Row, (int)WorldChoice.Journal));
+        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.World, MenuModels.Accept));
+        run(20);
+        var journal = menu.World.Journal!;
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.World, MenuModels.TabBefore));
+        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Journal, MenuModels.ReadEntry, 3));
+        run(20);
+        var third = journal.Cursor;
+        host.Press(MenuAction.Down);
+        run(20);
+        Assert.Equal(third + 1, journal.Cursor);
+        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Journal, MenuModels.Back));
+        run(40);
+        Assert.Null(menu.World.Journal);
+        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.World, MenuModels.TabBefore));
+        run(60);
+        Assert.Equal(PauseTab.Party, menu.Tab);
+    });
+
     /// <summary>The tape says what was asked and which row was pointed at, and nothing of how the menus are drawn, so it plays again under others: the Theatre's in two parts with a list each, whose rows change, and a popup that takes its time to go, both native.</summary>
     [Fact]
     public void ATapePlaysAgainUnderAnotherModsMenus()
