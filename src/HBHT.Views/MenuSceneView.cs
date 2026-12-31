@@ -87,6 +87,9 @@ internal sealed class MenuSceneView
     /// <summary>The viewport.</summary>
     public SubViewport Port { get; }
 
+    /// <summary>How large the picture is, in the menu's units.</summary>
+    public Vector2 Size => Port.Size / _perUnit;
+
     /// <summary>How far the picture is drawn out to the side of its element, in the menu's units, as its camera has gone with a part.</summary>
     public float Shift { get; private set; }
 
@@ -118,6 +121,8 @@ internal sealed class MenuSceneView
             return;
         _shown = now;
         var room = shown.Room;
+        // One that's looked at so closely that it would be larger than a viewport can be is drawn coarser.
+        pixels *= Math.Min(1, MostPixels / Math.Max(Math.Max(room.Width * pixels.X, room.Height * pixels.Y), 1));
         var size = new Vector2I(Math.Clamp(Mathf.CeilToInt(room.Width * pixels.X - 0.001f), 1, MostPixels), Math.Clamp(Mathf.CeilToInt(room.Height * pixels.Y - 0.001f), 1, MostPixels));
         if (Port.Size != size)
             Port.Size = size;

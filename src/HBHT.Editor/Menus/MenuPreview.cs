@@ -32,6 +32,7 @@ public partial class MenuPreview : Control
         AddChild(_over);
         _over.Draw += DrawPicked;
         _over.GuiInput += OnInput;
+        ListenToLooks();
     }
 
     public UiScreen Screen { get; } = new() { IsEven = true, Backdrop = new Color(0.22f, 0.25f, 0.3f) };
@@ -68,6 +69,8 @@ public partial class MenuPreview : Control
     /// <summary>Shows a menu, or with null, only the screen. One that's shown already goes on as it was.</summary>
     public void Show(PluginSet plugins, MenuRecord? menu, MenuSample? sample, MenuStyleRecord? style)
     {
+        // One that has changed under it goes on where its lists were.
+        var scrolled = _shown is { } last && last.Sample == sample && last.Menu.Id == menu?.Id ? _view?.Menu.ScrolledTo() : null;
         if (menu is null || sample is null || style is null)
         {
             Clear();
@@ -78,6 +81,8 @@ public partial class MenuPreview : Control
             Clear();
             (_shown, IsStopped) = ((plugins, menu, sample, style), false);
             _view = new MenuView(plugins, sample, menu, style, keepsPlaces: true, Prompts);
+            if (scrolled is not null)
+                _view.Menu.ScrollTo(scrolled);
             _view.PutAloneOn(Screen);
         }
         else if (was.Style != style)
@@ -156,7 +161,14 @@ public partial class MenuPreview : Control
 
     private void OnInput(InputEvent e)
     {
-        if (_view is null || e is not InputEventMouse mouse)
+        if (_view is null)
+            return;
+        if (Looks(e) || Hand?.Takes(e) == true || e is InputEventKey { Pressed: true } key && KeyPressed?.Invoke(key) == true)
+        {
+            _over.AcceptEvent();
+            return;
+        }
+        if (e is not InputEventMouse mouse)
             return;
         var at = OnMenu(mouse.Position);
         if (e is InputEventMouseMotion && _view.RowAt(at) is { } row)
@@ -176,11 +188,6 @@ public partial class MenuPreview : Control
             }
             _over.AcceptEvent();
         }
-        else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && CanPick)
-        {
-            Clicked?.Invoke(_picker.At(_view.Places, at.X, at.Y, Picked));
-            _over.AcceptEvent();
-        }
     }
 
     private Vector2 OnMenu(Vector2 here)
@@ -194,10 +201,15 @@ public partial class MenuPreview : Control
 
     private void DrawPicked()
     {
-        foreach (var place in Places.Where(p => p.Element == Picked))
+        DrawUnits();
+        var picked = Places.Where(p => p.Element == Picked).ToList();
+        foreach (var place in picked)
         {
-            var from = Here(new Vector2(place.Box.Left, place.Box.Top));
-            var rect = new Rect2(from, Here(new Vector2(place.Box.Right, place.Box.Bottom)) - from);
+            // In the other rows, only what's in sight of it.
+            if ((picked.Count > 1 && place.Row != Hand?.Row ? place.InSight : place.Box) is not { } box)
+                continue;
+            var from = Here(new Vector2(box.Left, box.Top));
+            var rect = new Rect2(from, Here(new Vector2(box.Right, box.Bottom)) - from);
             // One as large as nothing is a dot, which is still to be seen.
             if (rect.Size.X < 1 || rect.Size.Y < 1)
                 rect = rect.Grow(2);
@@ -205,5 +217,6 @@ public partial class MenuPreview : Control
             _over.DrawRect(rect.Grow(1), Under, filled: false, width: 3);
             _over.DrawRect(rect.Grow(1), line, filled: false, width: 1);
         }
+        Hand?.Draw(_over);
     }
 }

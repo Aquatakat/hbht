@@ -291,6 +291,20 @@ public sealed class MenuListTests(MenuWorld world) : IClassFixture<MenuWorld>
         Assert.Equal(11, InSight(run)[0]);
     }
 
+    /// <summary>Where the editor's wheel looks closer: beside a list, and on one that's all in sight.</summary>
+    [Fact]
+    public void AListHasMoreOnlyWhereItsRowsAreOutOfSight()
+    {
+        var run = world.Run(new ListModel().With(Many(20)), Listed(44, new MenuScroll()));
+        Assert.Equal((false, true), (run.HasMoreAt(5, 5), run.HasMoreAt(15, 25)));
+        // At its end it's still a list to turn, so that one notch too many looks no closer.
+        run.Turn(15, 25, 100, out _);
+        run.Update();
+        Assert.True(run.HasMoreAt(15, 25));
+        var all = world.Run(new ListModel().With(Many(3)), Listed(44, new MenuScroll()));
+        Assert.Equal((true, false), (all.ScrollsAt(15, 25), all.HasMoreAt(15, 25)));
+    }
+
     /// <summary>The wheel brings the cursor along to the nearest row still in sight, where the list says so, and says which for the core to put it there.</summary>
     [Fact]
     public void AListThatCarriesItsCursorKeepsItInSightAsTheWheelTurns()

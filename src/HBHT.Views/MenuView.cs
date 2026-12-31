@@ -93,6 +93,16 @@ public partial class MenuView : Control
         QueueRedraw();
     }
 
+    /// <summary>Shows it as another record of the same kind has it, from where it was (<see cref="MenuRun.Reshape"/>).</summary>
+    /// <param name="scrolled">Where its lists are to be, or null for where they are.</param>
+    public void Reshape(MenuRecord menu, IReadOnlyList<MenuScrolled>? scrolled = null)
+    {
+        Menu.Reshape(menu, scrolled);
+        Settle();
+        Fit();
+        QueueRedraw();
+    }
+
     /// <summary>Goes on with what another view of the same menu shows, from where that is, which is to have another model next.</summary>
     public void TakeOver(MenuView other)
     {
@@ -244,7 +254,7 @@ public partial class MenuView : Control
             if (piece.Image is { } image)
                 _ui.Picture(on, piece.Look?.Picture, image, Rect(now.Image), now.Tint, clip, Menu.Scale, now.Turn);
             if (piece.Scene is { } scene && _scenes.Of(scene) is { } view)
-                on.Port(view.Port.GetTexture(), new Rect2(now.Inside.Left + view.Shift, now.Inside.Top, view.Port.Size / PixelsOfAUnit()), clip is { } cut ? cut.Intersection(Rect(now.Inside)) : null);
+                on.Port(view.Port.GetTexture(), new Rect2(now.Inside.Left + view.Shift, now.Inside.Top, view.Size), clip is { } cut ? cut.Intersection(Rect(now.Inside)) : null);
             if (piece.Screen is { } screen)
                 StandIn(on, screen, now.Inside, clip);
             foreach (var part in MenuRun.MapOf(piece))

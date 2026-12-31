@@ -172,6 +172,23 @@ public partial class UiScreen : Control
         }
     }
 
+    /// <summary>
+    /// Where in this control the screen is put instead of as large as fits, which may be larger than the control and partly out of it, for looking closely at some of it, or null. A native screen draws only what's in sight, as
+    /// sharp as ever. What's out of this control is for what it's in to cut off.
+    /// </summary>
+    public Rect2? Placed
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            Fit();
+            _beyond.QueueRedraw();
+        }
+    }
+
     /// <summary>What's drawn over what's behind it past the screen's edges, in a window that's of another shape: nothing, unless a menu has it all of one colour (<see cref="MenuView"/>).</summary>
     public Color Beyond
     {
@@ -199,8 +216,11 @@ public partial class UiScreen : Control
         }
     }
 
-    /// <summary>Where the screen is drawn: as large as fits, centred.</summary>
-    public Rect2 ScreenRect
+    /// <summary>Where the screen is drawn: as large as fits, centred, unless it's <see cref="Placed"/>.</summary>
+    public Rect2 ScreenRect => Placed ?? FittedRect;
+
+    /// <summary>Where the screen is as large as fits, centred.</summary>
+    public Rect2 FittedRect
     {
         get
         {
@@ -247,13 +267,18 @@ public partial class UiScreen : Control
             Canvas.Size = size;
             _backdrop.Size = size;
         }
-        var pixels = IsNative ? (Vector2I)(ScreenRect.Size * OnOutput.Scale).Round().Max(Vector2.One) : size;
-        if (_viewport.Size != pixels || _viewport.Size2DOverrideStretch != IsNative || IsNative && _viewport.Size2DOverride != size)
+        // One that's looked at closely has a window's worth of pixels, whatever of it is in that.
+        var part = IsNative ? Placed : null;
+        var pixels = IsNative ? (Vector2I)((part is null ? ScreenRect.Size : Size) * OnOutput.Scale).Round().Max(Vector2.One) : size;
+        var stretches = IsNative && part is null;
+        var from = part is { } there ? new Transform2D(0, there.Size / size * OnOutput.Scale, 0, (there.Position * OnOutput.Scale).Round()) : Transform2D.Identity;
+        if (_viewport.Size != pixels || _viewport.Size2DOverrideStretch != stretches || stretches && _viewport.Size2DOverride != size || _viewport.CanvasTransform != from)
         {
-            var redraw = IsNative || _viewport.Size2DOverrideStretch;
+            var redraw = IsNative || _viewport.Size2DOverrideStretch || _viewport.CanvasTransform != from;
             _viewport.Size = pixels;
-            _viewport.Size2DOverride = IsNative ? size : Vector2I.Zero;
-            _viewport.Size2DOverrideStretch = IsNative;
+            _viewport.Size2DOverride = stretches ? size : Vector2I.Zero;
+            _viewport.Size2DOverrideStretch = stretches;
+            _viewport.CanvasTransform = from;
             // What's drawn for one number of pixels isn't sharp at another.
             if (redraw)
                 Canvas.PropagateCall(CanvasItem.MethodName.QueueRedraw);
@@ -333,7 +358,7 @@ public partial class UiScreen : Control
         {
             // From a whole pixel, and as large as it was drawn.
             var output = OnOutput;
-            var corner = output.AffineInverse() * (output * rect.Position).Round();
+            var corner = output.AffineInverse() * (output * (Placed is null ? rect.Position : Vector2.Zero)).Round();
             rect = new Rect2(corner, _viewport.Size / output.Scale);
         }
         DrawTextureRect(_viewport.GetTexture(), rect, false);

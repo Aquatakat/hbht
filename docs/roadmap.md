@@ -64,7 +64,7 @@ What the design holds to, which a prototype (G0, in two rounds, Dec 30, 2026, on
 | **G7** | The World tab, the journal and books. The pause menu's frame shows each tab's old view until it's a menu, which then goes in its place | M |
 | **G8** | The battle HUD, over [what the battle screen says](systems/ui.md#what-it-says-and-where-it-goes), which knows no place of it | L |
 | **G9** | Lua, and new menus that a mod opens, with a switch for the player to hide a HUD's hints | M |
-| **G10** | Editing a menu by sight, the guide, and a replaced menu in the sample mod | L |
+| **G10** | Editing a menu by sight, which is [done](systems/editor.md#editing-a-menu-by-sight), the guide, and a replaced menu in the sample mod | L |
 
 ### Total conversions
 

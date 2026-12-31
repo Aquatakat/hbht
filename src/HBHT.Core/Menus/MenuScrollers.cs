@@ -4,7 +4,8 @@ using HBHT.Plugins.Records;
 namespace HBHT.Core.Menus;
 
 /// <summary>A menu's lists that scroll, each by the element that draws it, and what the menu asks of them as it's laid out (<see cref="MenuModel.OfLists"/>).</summary>
-internal sealed class MenuScrollers
+/// <param name="from">Where its lists are to be to begin with, or null for at their cursors.</param>
+internal sealed class MenuScrollers(IReadOnlyList<MenuScrolled>? from = null)
 {
     private readonly Dictionary<MenuPlan.Part, MenuScroller> _all = [];
     private readonly List<(string Name, bool Said)> _asked = [];
@@ -20,7 +21,11 @@ internal sealed class MenuScrollers
     public MenuScroller For(MenuPlan.Part part, string list, out bool isNew)
     {
         if (!_all.TryGetValue(part, out var its) || its.List != list)
+        {
             _all[part] = its = new MenuScroller(list, part.Element.Scroll!, part.Element.Ease);
+            if (from?.FirstOrDefault(f => f.Element == part.Name && f.List == list) is { Element: not null } there)
+                its.StayAt(there);
+        }
         if (its.LaidIn != _layout)
             (its.IsNew, its.LaidIn) = (its.LaidIn != _layout - 1, _layout);
         isNew = its.IsNew;
@@ -46,6 +51,10 @@ internal sealed class MenuScrollers
         }
         return false;
     }
+
+    /// <summary>Where its lists are, or are going, each by a row of its own that's to stay where it is.</summary>
+    /// <param name="row">Which row that is in a list that has it in sight, or else the first there is.</param>
+    public IReadOnlyList<MenuScrolled> At(int row) => _layout == 0 ? from ?? [] : [.. _all.Where(s => s.Value.LaidIn == _layout && s.Value.Count > 0).Select(s => s.Value.Now(s.Key.Name, row))];
 
     /// <summary>Whether the layout went by something that has turned out otherwise, now that its lists are as tall as they are.</summary>
     public bool IsOtherwise => _asked.Exists(a => a.Said != Now(a.Name));

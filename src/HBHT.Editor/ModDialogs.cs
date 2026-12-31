@@ -74,11 +74,11 @@ internal static partial class ModDialogs
 
     /// <summary>
     /// Asks what a new record is to be called, which makes its ID, of what type it is, and which record it starts as a copy of, if any, and hands those to
-    /// <paramref name="make"/> with its name, and for a script what it's to be.
+    /// <paramref name="make"/> with its name, for a script what it's to be, and for a menu that isn't a copy what it begins with.
     /// </summary>
     /// <param name="type">The type to start on, or null for a flag.</param>
     /// <param name="copied">The record to start as a copy of.</param>
-    public static void NewRecord(Window over, ModSession session, string? type, RecordId? copied, Action<RecordId, RecordId?, string, ScriptMode?> make)
+    public static void NewRecord(Window over, ModSession session, string? type, RecordId? copied, Action<RecordId, RecordId?, string, ScriptMode?, MenuBeginning?> make)
     {
         var mod = session.Mod!.Id;
         var types = RecordTypes.Registry.Where(t => t is { Class: not null, Singleton: false }).Select(t => t.Name).OrderBy(FieldWords.TypeName, StringComparer.Ordinal).ToList();
@@ -98,6 +98,7 @@ internal static partial class ModDialogs
         var modes = new ScriptModePick();
         ScriptMode ModeOf(RecordId? script) => ScriptLimits.ModeOf(script is { Type: RecordTypes.Script } s ? session.GetJson(s) : null);
         modes.Mode = ModeOf(copied);
+        var menus = new MenuBeginningPick(session.Catalog, copied);
         // The ID follows the name until it's given one of its own.
         var made = "";
         string Type() => types[kind.Selected];
@@ -107,6 +108,8 @@ internal static partial class ModDialogs
             if (copied?.Type != Type())
                 copied = null;
             modes.Visible = Type() == RecordTypes.Script;
+            // There are few enough menus that those to copy are listed with the rest.
+            (menus.Visible, from.Visible) = (Type() == RecordTypes.Menu, Type() != RecordTypes.Menu);
             name.PlaceholderText = RecordNames.WordsOf(Type()) switch { null => "It has no name, so this only makes its ID", "text" => "What it says", _ => "Maren's Bow" };
             from.Text = copied is { } c ? $"A copy of {RecordNames.Of(session.Catalog, c)}" : "Nothing but what it needs";
             if (key.Text == made)
@@ -135,14 +138,15 @@ internal static partial class ModDialogs
             }, _ => null).Open(from);
         };
         Follow();
-        var dialog = Form(over, "New record", "Make it", ("Type", kind), ("Kind", modes), ("Name", name), ("ID", id), ("Starts as", from));
+        var dialog = Form(over, "New record", "Make it", ("Type", kind), ("Kind", modes), ("Begins with", menus), ("Name", name), ("ID", id), ("Starts as", from));
         dialog.Submitted = () =>
         {
             if (key.Text.Trim().Length == 0)
                 throw new ModEditException("Give the record a name.");
             if (!RecordId.TryParse($"{start.Text}{key.Text.Trim()}", out var record, out var error))
                 throw new ModEditException($"{start.Text}{key.Text.Trim()} can't be a record's ID: {error}");
-            make(record, copied, name.Text.Trim(), Type() == RecordTypes.Script ? modes.Mode : null);
+            var isMenu = Type() == RecordTypes.Menu;
+            make(record, isMenu ? menus.Copied : copied, name.Text.Trim(), Type() == RecordTypes.Script ? modes.Mode : null, isMenu ? menus.Beginning : null);
             return Task.CompletedTask;
         };
         dialog.RegisterTextEnter(name);
