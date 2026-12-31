@@ -59,7 +59,7 @@ A **part** is a menu of the kind `Part`, which other menus hold: an element's `m
 
 ### One picture
 
-An element with **`group`** fades with all that's in it as one picture, by its own opacity and those of what it's in. Without it, each thing fades by itself, and what's under another shows through. One in another is only faded, and the menu's own `fadeIn` and `fadeOut` do it to every group and everything else apart. It costs a copy of the screen, and only while it's between gone and solid. One that [changes](#a-change) has a picture for each thing it shows.
+An element with **`group`** fades with all that's in it as one picture, by its own opacity and those of what it's in. Without it, each thing fades by itself, and what's under another shows through. One in another is only faded, and the menu's own `fadeIn` and `fadeOut` do it to every group and everything else apart. It costs a copy of the screen, and only while it's between gone and solid. One that [changes](#a-change) has a picture for each thing it shows. A menu in another's [`screen`](#screens) has none while what it's in is fading as one, as Godot has a single picture for it, so its groups then fade as if they weren't (`MenuView.IsInOne`).
 
 ### Tracks
 

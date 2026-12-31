@@ -14,8 +14,9 @@ internal sealed partial class MenuSheet : Control
     // In order: a page, then a frame with a screen in it and the page that's over that, for each.
     private readonly List<Page> _pages = [];
     private readonly List<Control> _frames = [];
-    private MenuGroup? _group;
     private bool _isOne;
+    // How solid its pieces are drawn, but for their own.
+    private float _within = 1;
 
     public MenuSheet(MenuView menu)
     {
@@ -35,13 +36,14 @@ internal sealed partial class MenuSheet : Control
     /// <summary>Has it draw some of the menu's pieces, all of one group's or of none.</summary>
     public void Take(int from, int to, MenuGroup? group)
     {
-        _group = group;
         var opacity = group is null ? 1 : _menu.Menu.Opacity * group.Opacity;
         Visible = opacity > 0;
         // Godot gives an empty group a rectangle to be drawn by, which is white once it isn't one.
         RenderingServer.CanvasItemClear(GetCanvasItem());
         // Drawn as one only while it's seen through, as a picture of the whole screen's isn't had for nothing.
-        var isOne = opacity is > 0 and < 1;
+        // One in what's already being drawn so can't be another: Godot has a single picture to draw them all on, and shows it white.
+        var isOne = opacity is > 0 and < 1 && !_menu.IsInOne;
+        _within = group is null ? _menu.Menu.Opacity : isOne ? 1 : opacity;
         if (isOne != _isOne)
         {
             _isOne = isOne;
@@ -61,7 +63,7 @@ internal sealed partial class MenuSheet : Control
                 AddPage();
             }
             _pages[used].Take(from, i + 1);
-            _menu.Place(screen, i, _frames[used++], Within);
+            _menu.Place(screen, i, _frames[used++], _within, isOne || _menu.IsInOne);
             from = i + 1;
         }
         _pages[used].Take(from, to);
@@ -71,9 +73,6 @@ internal sealed partial class MenuSheet : Control
             _pages[i + 1].Take(to, to);
         }
     }
-
-    /// <summary>How solid its pieces are drawn, but for their own.</summary>
-    private float Within => _group is null ? _menu.Menu.Opacity : 1;
 
     private sealed partial class Page : Control
     {
@@ -94,6 +93,6 @@ internal sealed partial class MenuSheet : Control
             QueueRedraw();
         }
 
-        public override void _Draw() => _sheet._menu.DrawPieces(_on, _from, _to, _sheet.Within);
+        public override void _Draw() => _sheet._menu.DrawPieces(_on, _from, _to, _sheet._within);
     }
 }

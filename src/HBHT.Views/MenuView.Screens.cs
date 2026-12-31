@@ -45,8 +45,22 @@ public partial class MenuView
     /// <summary>The screen in one of the menu's pieces that it has been handed, or null.</summary>
     internal Control? HostedIn(int piece) => Menu.Pieces[piece].Screen is { } screen ? _hosted.GetValueOrDefault(screen.Show) : null;
 
+    /// <summary>Whether what it's in is being faded as one picture, in which none of its own can be: its groups' pieces then fade each by itself, as in a group of one menu's that's in another.</summary>
+    internal bool IsInOne
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            QueueRedraw();
+        }
+    }
+
     /// <summary>Puts a screen in a frame that cuts it off, where its piece is now.</summary>
-    internal void Place(Control view, int piece, Control frame, float opacity)
+    /// <param name="isInOne">Whether the frame is in what's being faded as one picture.</param>
+    internal void Place(Control view, int piece, Control frame, float opacity, bool isInOne)
     {
         ref readonly var now = ref Menu.DrawnOf(piece);
         var room = Rect(now.Inside);
@@ -68,7 +82,7 @@ public partial class MenuView
         var at = room.Position - seen.Position;
         (view.Position, view.Scale, view.Size) = (IsNative ? at : at.Round(), new Vector2(Menu.Scale, Menu.Scale), (room.Size / Menu.Scale).Round());
         if (view is MenuTab { } menus)
-            menus.Lines = Menu.Height / Menu.Scale;
+            (menus.Lines, menus.IsInOne) = (Menu.Height / Menu.Scale, isInOne);
         if (view is IPauseTab tab)
             tab.Veil = Menu.Pieces[piece].Screen!.Veil;
     }

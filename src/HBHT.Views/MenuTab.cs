@@ -44,6 +44,16 @@ public sealed partial class MenuTab : Control, IPauseTab
         }
     }
 
+    /// <summary>Whether it's in what's being faded as one picture (<see cref="MenuView.IsInOne"/>).</summary>
+    internal bool IsInOne
+    {
+        set
+        {
+            foreach (var (view, _) in _menus)
+                view.IsInOne = value;
+        }
+    }
+
     /// <summary>How many of its own pixels the whole screen that it's on is tall.</summary>
     internal float Lines
     {
