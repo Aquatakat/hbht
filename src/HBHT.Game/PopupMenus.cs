@@ -1,3 +1,4 @@
+using HBHT.Core.Controls;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Menus;
 using HBHT.Plugins;
@@ -9,11 +10,11 @@ namespace HBHT.Game;
 /// The popup that's up over the world, and under it the last one for as long as its menu takes to go: two runs of one menu (docs/systems/menus.md#the-popup). The core has it closed, and trek on its
 /// way, from the press.
 /// </summary>
-internal sealed class PopupMenus(PluginSet plugins)
+internal sealed class PopupMenus(PluginSet plugins, ButtonPrompts prompts)
 {
-    public MenuView Leaving { get; } = new(plugins, PopupModel.None);
+    public MenuView Leaving { get; } = new(plugins, PopupModel.None, prompts: prompts);
 
-    public MenuView Up { get; } = new(plugins, PopupModel.None);
+    public MenuView Up { get; } = new(plugins, PopupModel.None, prompts: prompts);
 
     public bool Visible
     {

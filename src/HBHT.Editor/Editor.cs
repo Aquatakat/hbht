@@ -157,6 +157,8 @@ public partial class Editor : Control
                 await _main.SettledAsync();
                 await new MenuHand(menu, _main).DoAsync(worked);
             }
+            if (args.ContainsKey("pad"))
+                menu.ShowPad();
             // The menu is what a picture's of, and the fields' own page is there for them.
             if (png is not null && args.ContainsKey("page-only"))
                 menu.FillWindow();

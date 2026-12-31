@@ -8,7 +8,7 @@ namespace HBHT.Editor;
 internal sealed class MenuHand(MenuPage page, MainView main)
 {
     /// <param name="steps">
-    /// With semicolons between: <c>point 160,210</c>, <c>click 160,210</c>, <c>pick NAME</c>, in the list, <c>situation KEY</c>, <c>field PATH</c>, gone to, <c>type TEXT</c>, <c>key Ctrl+Z</c>,
+    /// With semicolons between: <c>point 160,210</c>, <c>click 160,210</c>, <c>pick NAME</c>, in the list, <c>situation KEY</c>, <c>pad</c>, <c>field PATH</c>, gone to, <c>type TEXT</c>, <c>key Ctrl+Z</c>,
     /// <c>choose WORDS</c>, in the drop-down that has the keys, <c>button WORDS</c>, by what's on it, <c>wait SECONDS</c> and <c>picture FILE</c>, of the window or the list that's open over it.
     /// </param>
     public async Task DoAsync(string steps)
@@ -39,6 +39,9 @@ internal sealed class MenuHand(MenuPage page, MainView main)
             case "situation":
                 if (!page.Situate(what))
                     throw new ArgumentException($"There's no situation {what}.");
+                break;
+            case "pad":
+                page.ShowPad();
                 break;
             case "field":
                 page.PointAt(what);

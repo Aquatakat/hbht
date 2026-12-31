@@ -708,6 +708,27 @@ A message such as how much gold you picked up, what a trap did, and a trap's que
 
 If you make one of your own, give it somewhere to show `choices`. Without them the player can't see what they're answering, though the buttons still work. `fadeIn` and `fadeOut` are only how it looks: the game takes a press a fifteenth of a second after it comes up, and goes on as soon as it's closed.
 
+### Buttons in a text
+
+A text can show the button for something, in any kind of menu: `"text": "{button.use} Talk"`. It's whatever that's bound to on what the player last used, so it's Space on a keyboard and A on a controller, and it changes as they do or as they pick another in the options. If nothing's bound to it, its name is there instead, such as *Camera Left*.
+
+| While | Its names |
+| --- | --- |
+| Exploring | `move`, `camera`, `camera_hold`, `camera_left`, `camera_right`, `walk`, `sneak`, `use`, `portraits`, `pause` |
+| In menus, conversations and popups | `menu_cursor`, `menu_accept`, `menu_back`, `menu_close`, `menu_details`, `menu_appraise`, `menu_member_left`, `menu_member_right`, `menu_tab_previous`, `menu_tab_next`, `menu_member_1`, `menu_member_2`, `menu_member_3`, `menu_member_4` |
+| In battle | `battle_target`, `battle_attack`, `battle_cancel`, `battle_skip`, `battle_spells`, `battle_items`, `battle_ranged_left`, `battle_ranged_right`, `battle_pause` |
+
+A button is drawn as its name with a line round it, until the text's look says otherwise in `buttons`:
+
+- **`cap`** is another look, for the box and the name in it.
+- **`colors`** gives some of them a colour, such as a green A.
+- **`pictures`** has your own art in place of both: `"pictures": { "pad.a": "mymod:image/a_button", "key.space": "mymod:image/space" }`. Those you leave out are still drawn as a name in a box.
+- **`height`** is how tall they are, in the menu's units.
+
+A controller's are `pad.a`, `pad.b`, `pad.x`, `pad.y`, `pad.lb`, `pad.rb`, `pad.lt`, `pad.rt`, `pad.start`, `pad.view`, `pad.left_stick`, `pad.right_stick` and `pad.dpad`, and `pad.ls` and `pad.rs` are the sticks pressed in. The mouse's are `mouse.left`, `mouse.right`, `mouse.middle` and `mouse.move`. A key is `key.` and its name: `key.e`, `key.space`, `key.wasd`.
+
+In the editor, *Controller* over a menu's Preview shows them as a controller's, and `mod picture` does with `--pad`.
+
 ### If something's wrong
 
 A menu with a mistake is refused by the game. In the editor its Preview still shows what it can, and the Problems panel and `hbht-cli mod check` say which element and what to do about it:

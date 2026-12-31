@@ -4,6 +4,7 @@ using HBHT.Core.Recording;
 using HBHT.Core.Audio;
 using HBHT.Core.Chunks;
 using HBHT.Core.Combat;
+using HBHT.Core.Controls;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Menus;
 using HBHT.Core.Movement;
@@ -430,16 +431,17 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     /// <summary>What trek draws over the world and under the pause menu, in order: the HUD, the battle screen, the popups and the conversation box, and the scene's fade over them all.</summary>
     private void BuildTrekUi(PluginSet plugins, TrekLoop trek)
     {
+        _prompts = new ButtonPrompts(() => _settings.Controls) { Device = Input.GetConnectedJoypads().Count > 0 ? ControlDevice.Controller : ControlDevice.Keyboard };
         var trekUi = new CanvasLayer { Name = "Trek UI", Layer = PauseMenuView.MenuLayer - 1 };
         _trekScreen.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _trekScreen.MouseFilter = Control.MouseFilterEnum.Ignore;
         trekUi.AddChild(_trekScreen);
-        _hud = new MenuView(plugins, TrekHudModel.For(trek));
+        _hud = new MenuView(plugins, TrekHudModel.For(trek), prompts: _prompts);
         // As it is before trek's first tick, which its portraits come up from.
         _hud.Menu.Update();
         _battleScreen = new CombatGuiView(plugins) { Visible = false };
-        _popups = new PopupMenus(plugins);
-        _box = new MenuView(plugins, ConversationModel.For(trek.Box, trek.Game)) { Visible = false };
+        _popups = new PopupMenus(plugins, _prompts);
+        _box = new MenuView(plugins, ConversationModel.For(trek.Box, trek.Game), prompts: _prompts) { Visible = false };
         _trekLayers = new UiLayers(_trekScreen);
         foreach (var view in new Control[] { _hud, _battleScreen, _popups.Leaving, _popups.Up, _box })
             _trekLayers.Add(view);
@@ -1069,7 +1071,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
 
     /// <summary>
     /// Every event, before the views take theirs: Alt+Enter, wherever the game is; whether the pointer moved
-    /// (<see cref="Views.UiPointer.Watch"/>), and which the player is using in the menus, the mouse or a controller (<see cref="TrackPointer"/>).
+    /// (<see cref="Views.UiPointer.Watch"/>), which the player is using in the menus, the mouse or a controller (<see cref="TrackPointer"/>), and
+    /// whose buttons a menu's text shows (<see cref="TrackDevice"/>).
     /// </summary>
     public override void _Input(InputEvent e)
     {
@@ -1083,6 +1086,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         }
         Views.UiPointer.Watch(e);
         TrackPointer(e);
+        TrackDevice(e);
     }
 
     /// <summary>Alt+Enter: full screen, or back to the window as it was, which is the Video page's Display and is kept as it is.</summary>

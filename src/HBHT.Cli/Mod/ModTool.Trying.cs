@@ -425,6 +425,12 @@ internal sealed partial class ModTool
                 options.AddRange(["--situation", situation]);
             if (style is not null)
                 options.AddRange(["--menu-style", style]);
+            if (args.Has("pad"))
+            {
+                if (id.Type is not (RecordTypes.Menu or RecordTypes.MenuStyle or RecordTypes.MenuLook))
+                    throw new ModEditException("--pad is for a picture of a menu, a menu style or a menu look.");
+                options.Add("--pad");
+            }
             if (args.Get("line") is { } line)
             {
                 Line(id, line);

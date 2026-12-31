@@ -241,6 +241,10 @@ public sealed class MenuRecordTests : IDisposable
     [InlineData("""{ "slices": { "image": "aidyn:image/0x0001" }, "picture": { "corners": { "topLeft": 257 } } }""", "picture.corners", "to 256")]
     [InlineData("""{ "box": { "fill": [0, 0, 0, 0] }, "picture": { "ramp": [2] } }""", "picture.ramp[0]", "of the picture")]
     [InlineData("""{ "picture": { "ramp": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } }""", "picture.ramp", "at most 16")]
+    [InlineData("""{ "buttons": { "height": 0 } }""", "buttons.height", "from 1 to 1000")]
+    [InlineData("""{ "buttons": { "colors": { "pad.lbb": [0, 0, 0, 0] } } }""", "buttons.colors.pad.lbb", "Did you mean pad.lb")]
+    [InlineData("""{ "buttons": { "pictures": { "mouse.lefty": "aidyn:image/0x0001" } } }""", "buttons.pictures.mouse.lefty", "Did you mean mouse.left")]
+    [InlineData("""{ "buttons": { "pictures": { "Key:E": "aidyn:image/0x0001" } } }""", "buttons.pictures.Key:E", "such as pad.a, mouse.left or key.e")]
     [InlineData("""{ "chosen": { "pulse": { "color": [0, 0, 0, 0], "ticks": 1 } } }""", "chosen.pulse.ticks", "from 2")]
     [InlineData("""{ "chosen": { "pulse": { "color": [0, 0, 0, 0], "ticks": 3601 } } }""", "chosen.pulse.ticks", "to 3600")]
     public void ALooksNumbersAreChecked(string look, string path, string says)
@@ -259,6 +263,18 @@ public sealed class MenuRecordTests : IDisposable
     {
         var problem = Assert.Single(With($$"""{ "id": "moda:menulook/x", {{look.TrimStart('{')}}""").ValidateHeld().Problems);
         Assert.Equal(("size", message), (problem.Path, problem.Message));
+    }
+
+    /// <summary>A control that isn't one is refused, with those there are, and what was probably meant.</summary>
+    [Fact]
+    public void ATextsButtonsAreTheGamesControls()
+    {
+        Assert.Empty(Messages(Patch("""{ "line": { "text": "{button.use} {button.menu_accept}{line}" } }""")));
+        var message = Assert.Single(Messages(Patch("""{ "line": { "text": "{button.menu_acept}" } }""")));
+        Assert.StartsWith("line has {button.menu_acept}, and the game has no control called \"menu_acept\". Did you mean menu_accept? There's move, camera, camera_hold,", message, StringComparison.Ordinal);
+        Assert.EndsWith("battle_ranged_right, battle_pause.", message, StringComparison.Ordinal);
+        Assert.Equal(["line's text has 33 different buttons, and 32 is the most."], Messages(Patch($$"""{ "line": { "text": "{{string.Concat(MenuButtonNames.Actions.Select(a => $"{{button.{a.Id}}}"))}}" } }""")));
+        Assert.Contains("{button.use} is the button for a control, so a row can't be called \"button\".", Messages(Patch("""{ "choices": { "rows": { "bind": "choices", "as": "button" } } }""")));
     }
 
     [Fact]

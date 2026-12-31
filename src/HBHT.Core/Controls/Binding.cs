@@ -103,6 +103,24 @@ public static class Binding
         _ => binding,
     };
 
+    /// <summary>What a menu look calls the button that a binding is (<see cref="HBHT.Plugins.MenuButtonNames"/>): <c>key.w</c>, <c>mouse.left</c>, <c>pad.lb</c>, <c>pad.left_stick</c>.</summary>
+    public static string ButtonOf(string binding) => Split(binding) switch
+    {
+        ("Source", "Mouse") or ("Mouse", "Motion") => "mouse.move",
+        ("Source", _) when InputSource.Find(binding) is { } source => source.Device == ControlDevice.Keyboard ? $"key.{Small(source.Label)}" : $"pad.{Small(source.Label)}",
+        ("Joy", var button) => "pad." + Small(JoyNames.GetValueOrDefault(button, button)),
+        ("Axis", var axis) => "pad." + Small(AxisNames.GetValueOrDefault(axis, axis)),
+        ("Mouse", "WheelUp") => "mouse.wheel_up",
+        ("Mouse", "WheelDown") => "mouse.wheel_down",
+        ("Mouse", var button) => "mouse." + Small(button),
+        // The digits are Key0 to Key9.
+        ("Key", ['K', 'e', 'y', >= '0' and <= '9' and var digit]) => $"key.{digit}",
+        ("Key", var key) => "key." + Small(key),
+        _ => binding,
+    };
+
+    private static string Small(string name) => name.Replace(' ', '_').Replace("D-Pad", "dpad", StringComparison.Ordinal).ToLowerInvariant();
+
     /// <summary>
     /// What the page shows for a cell: its bindings' names joined, "Both Sticks" for the two sticks, or "None".
     /// </summary>

@@ -97,6 +97,16 @@ internal static partial class MenuRules
             foreach (var problem in OfEdges(picture.Feather, picture.Ramp, picture.Corners, "picture"))
                 yield return problem;
         }
+        if (look.Buttons is { } buttons)
+        {
+            if (buttons.Height is < 1 or > MenuRecord.MostTextSize)
+                yield return ("buttons.height", $"A button is from 1 to {MenuRecord.MostTextSize} of the menu's units tall.");
+            foreach (var (field, name) in (buttons.Pictures?.Keys ?? []).Select(n => ("pictures", n)).Concat((buttons.Colors?.Keys ?? []).Select(n => ("colors", n))))
+            {
+                if (MenuButtonNames.Problem(name) is { } problem)
+                    yield return ($"buttons.{field}.{name}", problem);
+            }
+        }
         if (look.Slices is { } slices)
         {
             foreach (var problem in OfSides(slices.Cuts, "slices.cuts"))
@@ -267,6 +277,8 @@ internal static partial class MenuRules
                     yield return ("rows.bind", $"{_model.What[..1].ToUpperInvariant()}{_model.What[1..]} has no list called \"{rows.Bind}\".{Forms.TypedPath.Likely(rows.Bind, [.. _model.Lists.Select(l => l.Name)])}");
                 if (!Name().IsMatch(rows.As))
                     yield return ("rows.as", $"What a row is called is letters, digits and _, starting with a letter, such as \"choice\".");
+                else if (rows.As + "." == MenuButtonNames.Prefix)
+                    yield return ("rows.as", "{button.use} is the button for a control, so a row can't be called \"button\".");
                 else if (_model.Values.Any(v => v.Name == rows.As || v.Name.StartsWith(rows.As + ".", StringComparison.Ordinal)))
                     yield return ("rows.as", $"\"{rows.As}\" already means something in {_model.What}, so a row can't be called that.");
                 if (above.Any(a => menu.Elements[a].Rows is not null))
@@ -317,7 +329,15 @@ internal static partial class MenuRules
             if (e.Text is { } text)
             {
                 var parts = MenuTemplate.Parts(text, out var braces);
-                foreach (var part in parts.Where(t => t.IsName))
+                var buttons = parts.Where(t => t.IsName).Select(t => MenuButtonNames.ActionOf(t.Text)).OfType<string>().Distinct().ToList();
+                foreach (var action in buttons.Where(a => MenuButtonNames.LabelOf(a) is null))
+                {
+                    var near = Forms.TypedPath.Nearest(action, [.. MenuButtonNames.Actions.Select(a => a.Id)]);
+                    yield return ("text", $"{name} has {{{MenuButtonNames.Prefix}{action}}}, and the game has no control called \"{action}\".{(near is null ? "" : $" Did you mean {near}?")} There's {string.Join(", ", MenuButtonNames.Actions.Select(a => a.Id))}.");
+                }
+                if (buttons.Count > MenuButtons.Most)
+                    yield return ("text", $"{name}'s text has {buttons.Count} different buttons, and {MenuButtons.Most} is the most.");
+                foreach (var part in parts.Where(t => t.IsName && MenuButtonNames.ActionOf(t.Text) is null))
                 {
                     if (Find(part.Text, scope) is not { } value)
                         yield return ("text", Unknown(name, part.Text, scope, MenuValueKind.Text));

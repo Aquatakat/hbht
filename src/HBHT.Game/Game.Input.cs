@@ -136,6 +136,24 @@ public partial class Game
         Views.UiPointer.Track(e);
     }
 
+    /// <summary>Which buttons the menus' texts show (docs/systems/menus.md#buttons-in-a-text).</summary>
+    private ButtonPrompts? _prompts;
+
+    /// <summary>How far the mouse goes in one event, in pixels, to be the player's hand on it and not a knock to the desk.</summary>
+    private const float MovedMouse = 4;
+
+    /// <summary>Has the menus' texts show the buttons of what the player has just used. A stick at rest isn't, nor is the mouse as it's captured or let go.</summary>
+    private void TrackDevice(InputEvent e)
+    {
+        if (_prompts is null)
+            return;
+        if (e is InputEventJoypadButton { Pressed: true } or InputEventJoypadMotion { AxisValue: > 0.5f or < -0.5f })
+            _prompts.Device = ControlDevice.Controller;
+        else if (e is InputEventKey { Pressed: true } or InputEventMouseButton { Pressed: true }
+            || e is InputEventMouseMotion motion && motion.ScreenRelative.Length() >= MovedMouse && Time.GetTicksMsec() - _mouseModeAt >= MouseModeSettleMsec)
+            _prompts.Device = ControlDevice.Keyboard;
+    }
+
     /// <summary>
     /// A press from the pointer (<see cref="Views.UiPointer"/>): a view put the cursor on what was clicked and presses A, which
     /// goes to the session as a key's press would, unless the Controls page's prompt is waiting.

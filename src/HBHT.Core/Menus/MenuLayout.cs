@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using HBHT.Core.Controls;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -26,6 +27,9 @@ public sealed record MenuPiece(string Element, int Row, ScreenRect Box, ScreenRe
 {
     /// <summary>What it's drawn wherever that goes: itself, or the nearest it's in that isn't simply drawn where it's laid out. Null for neither.</summary>
     internal MenuMover? Mover { get; init; }
+
+    /// <summary>The buttons in its text, by their place in its insets.</summary>
+    public IReadOnlyList<MenuButton> Buttons { get; init; } = [];
 
     /// <summary>How large its image is at a scale of its own, or null for as large as the element.</summary>
     internal (float Width, float Height)? ImageSize { get; init; }
@@ -95,6 +99,9 @@ internal static class MenuLayout
         public readonly List<Node> In = [];
         public bool IsChosen;
         public string? Text;
+        /// <summary>How its text is measured, with its buttons.</summary>
+        public TextLayout? Layout;
+        public IReadOnlyList<MenuButton> Buttons = [];
         public TextRun? Run;
         public RecordId? Image;
         public (int Width, int Height) ImageSize;
@@ -124,11 +131,11 @@ internal static class MenuLayout
 
     /// <summary>Lays a menu out on a screen.</summary>
     /// <param name="imageSize">How many pixels an image is, before it's scaled.</param>
-    public static void Lay(MenuPlan plan, IMenuModel model, Func<RecordId, (int Width, int Height)> imageSize, int width, int height, Laid laid)
+    public static void Lay(MenuPlan plan, IMenuModel model, Func<RecordId, (int Width, int Height)> imageSize, ButtonPrompts prompts, int width, int height, Laid laid)
     {
         laid.Clear();
         var screen = new Node(null, Plain, -1);
-        Fill(screen, plan.Parts, new Scope(model, null, null, -1), imageSize, plan.Scale, null, laid);
+        Fill(screen, plan.Parts, new Scope(model, null, null, -1), (imageSize, prompts), plan.Scale, null, laid);
         (screen.Width, screen.Height) = (Bound(width), Bound(height));
         Widths(screen);
         Heights(screen);
@@ -273,7 +280,7 @@ internal static class MenuLayout
     /// <summary>Whether an element that shows the minimap has it whole, there or not.</summary>
     public static bool IsWhole(MenuPlan.Part part, IMenuModel model) => new Scope(model, null, null, -1).Is(part.Element.Map?.Whole);
 
-    private static void Fill(Node node, List<MenuPlan.Part> parts, Scope scope, Func<RecordId, (int Width, int Height)> imageSize, float scale, MenuMover? above, Laid laid)
+    private static void Fill(Node node, List<MenuPlan.Part> parts, Scope scope, (Func<RecordId, (int Width, int Height)> ImageSize, ButtonPrompts Prompts) from, float scale, MenuMover? above, Laid laid)
     {
         foreach (var part in parts)
         {
@@ -291,19 +298,21 @@ internal static class MenuLayout
                 laid.Movers.Add((mover, made, node));
             if (part.Layout is { } layout)
             {
-                made.Text = TextOf(part.Text, scope);
-                made.TextWidth = Longest(layout, made.Text);
+                List<MenuButton>? buttons = part.Buttons.Count > 0 ? [] : null;
+                made.Text = TextOf(part.Text, scope, action => ButtonIn(part, action, buttons!));
+                (made.Layout, made.Buttons) = buttons is { Count: > 0 } ? (layout.With([.. buttons.Select(b => new TextInset(b.Width, b.Height))]), buttons) : (layout, []);
+                made.TextWidth = Longest(made.Layout, made.Text);
             }
             if (e.Image is { } image && ((image.Bind is { } bind ? scope[bind] as RecordId? : null) ?? image.Given) is { Type: RecordTypes.Image } picture)
             {
-                var (its, own) = (imageSize(picture), e.Scale is { } times ? scale * Math.Clamp(MenuBinding.Finite(times), 0, MenuRecord.Furthest) : scale);
+                var (its, own) = (from.ImageSize(picture), e.Scale is { } times ? scale * Math.Clamp(MenuBinding.Finite(times), 0, MenuRecord.Furthest) : scale);
                 (made.Image, made.ImageSize) = (picture, (Rounded(its.Width * own), Rounded(its.Height * own)));
                 if (e is { Scale: not null, Width: null, Height: null })
                     made.Scaled = (its.Width * own, its.Height * own);
             }
             if (e.Rows is not { } rows)
             {
-                Fill(made, part.Parts, scope, imageSize, scale, made.Mover ?? above, laid);
+                Fill(made, part.Parts, scope, from, scale, made.Mover ?? above, laid);
                 continue;
             }
             if (MenuModels.Of(scope.Model.Kind).List(rows.Bind) is not { } list)
@@ -313,21 +322,34 @@ internal static class MenuLayout
             {
                 var row = new Node(null, Plain, i) { IsChosen = i == cursor };
                 made.In.Add(row);
-                Fill(row, part.Parts, new Scope(scope.Model, list, rows.As, i), imageSize, scale, made.Mover ?? above, laid);
+                Fill(row, part.Parts, new Scope(scope.Model, list, rows.As, i), from, scale, made.Mover ?? above, laid);
             }
+        }
+
+        // A button is a character of the text's, and one that's bound to nothing is what its control is called.
+        string ButtonIn(MenuPlan.Part part, string action, List<MenuButton> there)
+        {
+            if (!part.Buttons.Contains(action))
+                return "";
+            if (MenuButton.Of(action, part, from.Prompts, from.ImageSize) is not { } button)
+                return GameControls.Find(action)?.Label ?? "";
+            if (there.FindIndex(b => b.Name == button.Name) is >= 0 and var same)
+                return TextLayout.Inset(same).ToString();
+            there.Add(button);
+            return TextLayout.Inset(there.Count - 1).ToString();
         }
 
         static int Rounded(float size) => Bound((long)MathF.Round(size, MidpointRounding.AwayFromZero));
     }
 
-    private static string TextOf(IReadOnlyList<MenuTextPart> parts, Scope scope)
+    private static string TextOf(IReadOnlyList<MenuTextPart> parts, Scope scope, Func<string, string> button)
     {
-        static string Said(object? value) => value switch { string s => s, int n => n.ToString(CultureInfo.InvariantCulture), _ => "" };
+        string Said(string name) => MenuButtonNames.ActionOf(name) is { } action ? button(action) : scope[name] switch { string s => s, int n => n.ToString(CultureInfo.InvariantCulture), _ => "" };
         if (parts is [var only])
-            return only.IsName ? Said(scope[only.Text]) : only.Text;
+            return only.IsName ? Said(only.Text) : only.Text;
         var text = new StringBuilder();
         foreach (var part in parts)
-            text.Append(part.IsName ? Said(scope[part.Text]) : part.Text);
+            text.Append(part.IsName ? Said(part.Text) : part.Text);
         return text.ToString();
     }
 
@@ -467,7 +489,7 @@ internal static class MenuLayout
             return known;
         var (e, room) = (node.Element, Bound(node.Width - Across(node.Padding)));
         long height = node.ImageSize.Height;
-        if (node.Text is { } text && node.Part!.Layout is { } layout)
+        if (node.Text is { } text && node.Layout is { } layout)
         {
             node.Run = Print(layout, e, text, room);
             height = Math.Max(height, node.Run.Height);
@@ -535,16 +557,21 @@ internal static class MenuLayout
         if (e.Ellipsis && !e.Wrap)
             text = string.Join('\n', text.Split('\n').Select(l => layout.Fit(l, width)));
         var run = layout.Print(text, 0, 0, new ScreenRect(0, 0, e.Wrap ? Math.Max(width, 1) : int.MaxValue / 2, int.MaxValue / 2), TextColor);
-        if (e.TextAlign == MenuTextAlign.Left || run.Glyphs.Count == 0)
+        if (e.TextAlign == MenuTextAlign.Left || run.Glyphs.Count + run.Insets.Count == 0)
             return run;
         var line = layout.LineHeight();
         var ends = new Dictionary<int, int>();
         foreach (var g in run.Glyphs)
             ends[g.Y / line] = Math.Max(ends.GetValueOrDefault(g.Y / line), g.X + g.Width);
+        foreach (var i in run.Insets)
+            ends[i.Y / line] = Math.Max(ends.GetValueOrDefault(i.Y / line), i.X + layout.Advance(TextLayout.Inset(i.Inset)));
         return run with
         {
-            Glyphs = [.. run.Glyphs.Select(g => g with { X = g.X + (int)Math.Floor((width - ends[g.Y / line]) * (e.TextAlign == MenuTextAlign.Center ? 0.5 : 1)) })],
+            Glyphs = [.. run.Glyphs.Select(g => g with { X = g.X + Along(g.Y / line) })],
+            Insets = [.. run.Insets.Select(i => i with { X = i.X + Along(i.Y / line) })],
         };
+
+        int Along(int at) => (int)Math.Floor((width - ends[at]) * (e.TextAlign == MenuTextAlign.Center ? 0.5 : 1));
     }
 
     /// <summary>What a run's glyphs are laid out in, which a view draws in the piece's colour instead (<see cref="PlacedGlyph.HasOwnColor"/>).</summary>
@@ -625,11 +652,11 @@ internal static class MenuLayout
         if (node.Part is { } part)
         {
             var map = e.Map is not null ? laid.MapOf(part.Name) : null;
-            if (part.Look is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 } || map is not null)
+            if (part.Look is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null)
             {
                 laid.Pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, part.Look, node.Image, node.Run, part.Font, part.FontScale, node.IsChosen, clip?.Box, within?.Box)
                 {
-                    Mover = mover, MovesItself = node.Mover is not null, ImageSize = node.Scaled, Cut = clip?.Moved, CutInside = within?.Moved, Map = map,
+                    Mover = mover, MovesItself = node.Mover is not null, Buttons = node.Buttons, ImageSize = node.Scaled, Cut = clip?.Moved, CutInside = within?.Moved, Map = map,
                 });
             }
         }

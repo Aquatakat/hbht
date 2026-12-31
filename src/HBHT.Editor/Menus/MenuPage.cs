@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Globalization;
+using HBHT.Core.Controls;
 using HBHT.Core.Menus;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
@@ -27,6 +28,7 @@ public partial class MenuPage : RecordPage
     private readonly OptionButton _situation = new() { TooltipText = "What the menu is shown with. It's all made up: a script's page shows a real conversation." };
     private readonly Button _replay = new() { Text = "Fade out and in", TooltipText = "Have it go and come back, as it does in the game" };
     private readonly CheckButton _hold = new() { Text = "Hold still", TooltipText = "Keep the time and the camera where they are, rather than going round", FocusMode = FocusModeEnum.None };
+    private readonly CheckButton _pad = new() { Text = "Controller", TooltipText = "Show a controller's buttons in the text, and not the keyboard's", FocusMode = FocusModeEnum.None, Visible = false };
     private readonly Button _use = new() { Text = "Have the game use it", TooltipText = "The game shows another menu here. This names yours in the game record, aidyn:game/0, in its place." };
     private readonly UiScreenOptions _options;
     private readonly AspectRatioContainer _box = new() { SizeFlagsVertical = SizeFlags.ExpandFill, AlignmentVertical = AspectRatioContainer.AlignmentMode.Begin };
@@ -58,7 +60,7 @@ public partial class MenuPage : RecordPage
     {
         _options = new UiScreenOptions(Preview.Screen, "a menu is placed by the screen's own edges and middle.", fills: true);
         _bar.AddThemeConstantOverride("h_separation", 6);
-        foreach (var control in new Control[] { _on, _situation, _replay, _hold, _use })
+        foreach (var control in new Control[] { _on, _situation, _replay, _hold, _pad, _use })
             _bar.AddChild(control);
         _box.AddChild(Preview);
         var shown = new VBoxContainer { CustomMinimumSize = new Vector2(280, 230), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.4f };
@@ -107,6 +109,7 @@ public partial class MenuPage : RecordPage
         _options.Restyled += _ => ShowMenu();
         _replay.Pressed += () => _sample?.Replay();
         _hold.Toggled += isHeld => _sample?.IsHeld = isHeld;
+        _pad.Toggled += isPad => Preview.Prompts.Device = isPad ? ControlDevice.Controller : ControlDevice.Keyboard;
         _situation.ItemSelected += i => Situate(MenuSituations.Of(_menu!.Kind)[(int)i]);
         _on.ItemSelected += i =>
         {
@@ -178,6 +181,7 @@ public partial class MenuPage : RecordPage
                 (_with, _sample) = (_record.Value.Type == RecordTypes.MenuLook ? MenuSituations.With(plugins, _menu, _record.Value, _options.Style) : MenuSituations.Of(_menu.Kind)[0], null);
             _sample ??= _with.Make(plugins);
             _hold.Visible = _sample.Moves;
+            _pad.Visible = _menu.Elements.Values.Any(e => e.Text?.Contains('{' + MenuButtonNames.Prefix, StringComparison.Ordinal) == true);
             if (_isAlone)
                 _sample.HoldAtStart();
             else
@@ -257,6 +261,9 @@ public partial class MenuPage : RecordPage
             _sample = null;
         ShowMenu();
     }
+
+    /// <summary>Has its texts show a controller's buttons, and not the keyboard's (<c>--pad</c>).</summary>
+    public void ShowPad() => _pad.ButtonPressed = true;
 
     /// <summary>Shows a situation by its key, and says whether there is one (<c>--situation</c>).</summary>
     public bool Situate(string key)

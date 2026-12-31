@@ -77,6 +77,15 @@ A `menulook` is how a box, a picture and a text look: the text's `font`, `size` 
 
 **A box's feather goes out past its edge, and a picture's goes in from it,** as there's nothing of a picture past its edge. So a picture's place and size are what the menu says whatever its look is, and what fades is its own border. Without a `picture` an image is drawn as the game's are, to the edges.
 
+### Buttons in a text
+
+`{button.use}` in a text is the button for that control now: the first it's bound to on what the player last used, the keyboard with its mouse or a controller. The controls are the Controls page's ([pause menu](pause-menu.md#controls)), the same in every kind of menu, and `MenuButtonNames.Actions` lists them, which a test holds to `GameControls`. One with nothing bound there is what it's called, as plain words. `camera` is what turns it by itself, as the stick that walks turns it only with Camera Hold.
+
+- **A button is a letter of its word** (`TextInset`): it's measured, wraps, is cut short and is lined up as one, with its middle on the letters'. One that's taller than the letters has the text's lines as much further apart, so a text with buttons is a little taller than one without.
+- **A look says how they're drawn,** in its `buttons`. Without that each is its name in a small box, a line of the text's colour. `cap` is a look for the box and the name, which gives way to a style's as any does; `height` is in the menu's units; `colors` are for some names, and `pictures` take the place of the box, by the button's own name: `pad.a`, `mouse.left`, `key.e`, `key.wasd` (`Binding.ButtonOf`). A name no controller or mouse has is refused; a key's can't be checked.
+- **It's laid out again** as the device or a binding changes, and only a menu that has a button in it (`ButtonPrompts.Version`). The device is the runtime's to say (`Game.TrackDevice`): a button, a stick past half way, a key, or the mouse moved by 4 pixels at once. It's no part of the rules, of a save or of a tape.
+- The base's menus have none, as 1.0's don't.
+
 ### Values
 
 A text names what it shows in braces, `{speaker.name}`. There's no way to write a brace that isn't one. What a name stands for is put in as it is and not looked through again. A picture is an ID, or `{ "bind": "speaker.portrait", "otherwise": "aidyn:image/0x0125" }`. There are no expressions.

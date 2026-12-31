@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using HBHT.Core.Controls;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -26,15 +27,17 @@ public sealed class MenuRun
     private int _clock;
     // From 0 to 255, which the game's own fades step whole numbers of.
     private float _alpha;
-    private int _ticks, _version = -1;
+    private int _ticks, _version = -1, _prompted;
     private (int Width, int Height)? _screen;
     private (int Width, int Height) _laidFor;
 
     /// <param name="menu">The menu, or null for the one used for the model's kind.</param>
     /// <param name="style">The style that's picked, or null for the first there is.</param>
     /// <param name="keepsPlaces">Whether <see cref="Places"/> is wanted, as the editor does.</param>
-    public MenuRun(PluginSet plugins, IMenuModel model, MenuRecord? menu = null, MenuStyleRecord? style = null, bool keepsPlaces = false)
+    /// <param name="prompts">Which buttons its texts show, or null for the keyboard's by default.</param>
+    public MenuRun(PluginSet plugins, IMenuModel model, MenuRecord? menu = null, MenuStyleRecord? style = null, bool keepsPlaces = false, ButtonPrompts? prompts = null)
     {
+        Prompts = prompts ?? new ButtonPrompts();
         _keepsPlaces = keepsPlaces;
         _imageSize = plugins.ImageSize;
         (_plugins, Model, _ticks) = (plugins, model, model.Ticks);
@@ -67,6 +70,9 @@ public sealed class MenuRun
     }
 
     public IMenuModel Model { get; }
+
+    /// <summary>Which buttons its texts show.</summary>
+    public ButtonPrompts Prompts { get; }
 
     /// <summary>The menu's record, or null where no plugin has one, and nothing is drawn.</summary>
     public MenuRecord? Menu => _plan?.Menu;
@@ -150,12 +156,13 @@ public sealed class MenuRun
         FadeAtOnce();
         var screen = _screen ?? ((int)Math.Round(Height * 4 / 3.0), Height);
         var version = Model.Version;
-        var isLaid = _version != version || _laidFor != screen;
+        var prompted = _plan.HasButtons ? Prompts.Version : 0;
+        var isLaid = _version != version || _laidFor != screen || _prompted != prompted;
         if (isLaid && version > 0)
         {
             // What changes set out as it did, which was since the last look, or a few ticks ago where that's long since.
             Lay(_plan, screen, isAfresh: _version < 0 || Model.StartedFrom != _startedFrom, isSeen: was > 0, Math.Max(clock, _clock - LongestFrame));
-            (_version, _laidFor, _startedFrom) = (version, screen, Model.StartedFrom);
+            (_version, _laidFor, _startedFrom, _prompted) = (version, screen, Model.StartedFrom, prompted);
             (frames, _late) = (frames + _late / Cadence.FrameTicks, 0);
         }
         var isOther = (isLaid || was <= 0 && _alpha > 0 || _alpha > 0 && _moves || _clock != clock && (_isGliding || HasMovingMap)) && Move(isLaid, frames);
@@ -187,7 +194,7 @@ public sealed class MenuRun
     private void Lay(MenuPlan plan, (int Width, int Height) screen, bool isAfresh, bool isSeen, int from)
     {
         (_laid, _spare) = (_spare, _laid);
-        MenuLayout.Lay(plan, Model, _imageSize, screen.Width, screen.Height, _laid);
+        MenuLayout.Lay(plan, Model, _imageSize, Prompts, screen.Width, screen.Height, _laid);
         Layouts++;
         _moves = false;
         foreach (var (mover, _, _) in _laid.Movers)

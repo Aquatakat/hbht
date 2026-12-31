@@ -1,3 +1,4 @@
+using HBHT.Core.Controls;
 using HBHT.Core.Menus;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -46,6 +47,9 @@ public partial class MenuPreview : Control
         }
     }
 
+    /// <summary>Whose buttons the menu's texts show, by the game's own bindings.</summary>
+    public ButtonPrompts Prompts { get; } = new();
+
     /// <summary>Whether a click picks an element.</summary>
     public bool CanPick { get; set; } = true;
 
@@ -70,7 +74,7 @@ public partial class MenuPreview : Control
         {
             Clear();
             _shown = (plugins, menu, sample, style);
-            _view = new MenuView(plugins, sample, menu, style, keepsPlaces: true);
+            _view = new MenuView(plugins, sample, menu, style, keepsPlaces: true, Prompts);
             _view.PutAloneOn(Screen);
         }
         else if (was.Style != style)

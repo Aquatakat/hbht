@@ -276,8 +276,21 @@ public sealed record MenuMap(MenuValue<bool>? Whole = null);
 /// <param name="Box">A box drawn without a picture: filled, bordered, feathered.</param>
 /// <param name="Slices">A box drawn from a picture cut in nine, in place of <c>box</c>.</param>
 /// <param name="Picture">The corners and edges of the element's own image, with either kind of box or none.</param>
+/// <param name="Buttons">How the buttons in the text are drawn, such as <c>{button.use}</c>'s. With none, each is its name in a small box in the text's colour.</param>
 public sealed record MenuLookRecord(RecordId Id, string? Label = null, [property: RefersTo(RecordTypes.Font)] RecordId? Font = null, int? Size = null, Rgba? Color = null,
-    MenuChosen? Chosen = null, BoxStyle? Box = null, NineSlice? Slices = null, PictureStyle? Picture = null);
+    MenuChosen? Chosen = null, BoxStyle? Box = null, NineSlice? Slices = null, PictureStyle? Picture = null, MenuButtons? Buttons = null);
+
+/// <summary>How the buttons in a text are drawn (docs/systems/menus.md#buttons-in-a-text).</summary>
+/// <param name="Cap">The look of the small box that a button's name is in: its box or slices, and its text's font, size and colour. With none, a line round it in the text's colour.</param>
+/// <param name="Height">How tall a button is, in the menu's units, or none for as tall as a line of the text.</param>
+/// <param name="Pictures">Pictures in place of the box and the name, by the button's name: <c>pad.a</c>, <c>mouse.left</c>, <c>key.e</c>. One is as tall as a button, and as wide as that makes it.</param>
+/// <param name="Colors">Colours for the names of some buttons, by the button's name, in place of the cap's or the text's.</param>
+public sealed record MenuButtons([property: RefersTo(RecordTypes.MenuLook)] RecordId? Cap = null, int? Height = null,
+    [property: RefersTo(RecordTypes.Image)] IReadOnlyDictionary<string, RecordId>? Pictures = null, IReadOnlyDictionary<string, Rgba>? Colors = null)
+{
+    /// <summary>The most buttons that one text has.</summary>
+    public const int Most = 32;
+}
 
 /// <summary>What's different about text in the row the cursor is on.</summary>
 /// <param name="Color">Its colour there, or none for the look's own.</param>

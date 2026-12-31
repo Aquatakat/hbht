@@ -33,7 +33,7 @@ public sealed class TrekHudMenuTests(Na10Import fixture) : IDisposable
             Rules.Start();
             var picked = MenuStyles.For(plugins).Offered.First(s => style is null || s.Name == style);
             Run = new MenuRun(plugins, new TrekHudModel(Game, Rules, () => Look, () => true), style: picked);
-            Run.Resize(width, picked.Lines);
+            Run.Resize(width, Run.Height);
             Run.Update();
         }
 
@@ -301,5 +301,23 @@ public sealed class TrekHudMenuTests(Na10Import fixture) : IDisposable
             Assert.NotEmpty(seen.SelectMany(m => m.Seen));
             return string.Join("; ", seen.Select(m => $"{m.MapSet}: {string.Join(",", m.Seen)}"));
         }
+    }
+
+    // ---- docs/modding.md ---------------------------------------------------------------------------------------------------
+
+    private static string Guide(string heading)
+    {
+        var guide = File.ReadAllText(Path.Combine(TestRoms.RepoRoot(), "docs", "modding.md")).ReplaceLineEndings("\n");
+        var from = guide.IndexOf($"\n### {heading}\n", StringComparison.Ordinal);
+        return guide[from..guide.IndexOf("\n### ", from + 1, StringComparison.Ordinal)];
+    }
+
+    /// <summary>The guide's table of buttons has every control there is, once.</summary>
+    [Fact]
+    public void TheGuideNamesEveryButton()
+    {
+        var rows = Guide("Buttons in a text").Split('\n').Where(l => l.StartsWith("| ", StringComparison.Ordinal)).Skip(2);
+        var named = rows.SelectMany(r => r.Split('|')[2].Split(',')).Select(n => n.Trim().Trim('`')).ToList();
+        Assert.Equal(MenuButtonNames.Actions.Select(a => a.Id), named);
     }
 }

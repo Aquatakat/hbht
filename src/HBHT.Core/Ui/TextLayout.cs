@@ -24,7 +24,17 @@ public readonly record struct PlacedGlyph(int X, int Y, int SourceX, int SourceY
 public readonly record struct ScreenRect(int Left, int Top, int Right, int Bottom);
 
 /// <summary>Printed text: its glyphs, and how tall its lines are all together.</summary>
-public sealed record TextRun(IReadOnlyList<PlacedGlyph> Glyphs, int Height);
+public sealed record TextRun(IReadOnlyList<PlacedGlyph> Glyphs, int Height)
+{
+    /// <summary>What stands among them that's no character, where it's laid out.</summary>
+    public IReadOnlyList<PlacedInset> Insets { get; init; } = [];
+}
+
+/// <summary>Something in a text that isn't one of its font's characters, as a button's picture is, by its size.</summary>
+public readonly record struct TextInset(int Width, int Height);
+
+/// <summary>Where one is, by its place in what the layout was given (<see cref="TextLayout.With"/>).</summary>
+public readonly record struct PlacedInset(int Inset, int X, int Y);
 
 /// <summary>
 /// Lays text out in a font as the original's font engine does (<c>Font::PrintMain</c>,
@@ -42,6 +52,32 @@ public sealed class TextLayout
 {
     // Whether its letters' true widths aren't whole, so that a word's are spread over the room it takes.
     private readonly bool _spreads;
+    private IReadOnlyList<TextInset> _insets = [];
+
+    /// <summary>The character that stands for a layout's first inset. The next are those after it, which Unicode keeps from being anyone's.</summary>
+    private const char FirstInset = '\uFDD0';
+
+    /// <summary>The most insets a layout has.</summary>
+    public const int MostInsets = 32;
+
+    /// <summary>The character that a layout given insets has one stand for.</summary>
+    public static char Inset(int inset) => (char)(FirstInset + inset);
+
+    /// <summary>
+    /// This layout with insets: each is a letter of its word, in the middle of the line. One that's taller than the letters has lines as much further apart.
+    /// </summary>
+    public TextLayout With(IReadOnlyList<TextInset> insets) => new(Faces) { _insets = insets };
+
+    private TextInset? InsetOf(char c) => c >= FirstInset && c - FirstInset < _insets.Count ? _insets[c - FirstInset] : null;
+
+    /// <summary>How much further apart lines are for the insets.</summary>
+    private int Extra(float scaleY)
+    {
+        var most = 0;
+        for (var i = 0; i < _insets.Count; i++)
+            most = Math.Max(most, _insets[i].Height);
+        return Math.Max(0, most - (int)(Faces[0].Height * scaleY));
+    }
 
     /// <param name="faces">What its characters are drawn from, each filling in for those before it (<see cref="PluginSet.Faces"/>). Lines are as far apart as the first's.</param>
     public TextLayout(IReadOnlyList<FontFace> faces)
@@ -68,7 +104,7 @@ public sealed class TextLayout
     public static TextLayout Main(PluginSet plugins) => Of(plugins, plugins.Singleton<GameRecord>().MainFont);
 
     /// <summary>How far apart lines are.</summary>
-    public int LineHeight(float scaleY = 1) => (int)(Faces[0].Height * scaleY + Faces[0].Gap);
+    public int LineHeight(float scaleY = 1) => (int)(Faces[0].Height * scaleY + Faces[0].Gap) + Extra(scaleY);
 
     /// <summary>The glyph a character draws, or none if it isn't drawn (<see cref="FontFace.GlyphOf"/>).</summary>
     public int? Glyph(char c) => Find(c)?.Glyph;
@@ -84,7 +120,7 @@ public sealed class TextLayout
     }
 
     /// <summary>How far a character moves the pen (<c>GetCharWidthScaled</c>).</summary>
-    public int Advance(char c, float scaleX = 1) => Find(c) is var (face, glyph) ? (int)(Faces[face].WidthOf(glyph) * scaleX) : 0;
+    public int Advance(char c, float scaleX = 1) => InsetOf(c) is { } inset ? inset.Width : Find(c) is var (face, glyph) ? (int)(Faces[face].WidthOf(glyph) * scaleX) : 0;
 
     /// <summary>How wide text is on one line, newlines ignored (<c>GetWidthScaled</c>).</summary>
     public int Width(string text, float scaleX = 1)
@@ -129,6 +165,7 @@ public sealed class TextLayout
         if (bounds.Right <= bounds.Left || bounds.Bottom <= bounds.Top)
             return new TextRun([], 0);
         var glyphs = new List<PlacedGlyph>(text.Length);
+        List<PlacedInset>? insets = null;
         var lastLine = Walk(text, x, y, bounds.Right, scaleX, scaleY, (c, glyph, penX, penY, shift) =>
         {
             if (Clip(glyph, penX, penY, bounds, scaleX, scaleY) is { } placed)
@@ -136,17 +173,20 @@ public sealed class TextLayout
                 var button = ButtonColor(c, Faces[glyph.Face]);
                 glyphs.Add(placed with { Color = button is { } own ? own with { A = color.A } : color, Shift = shift, HasOwnColor = button is not null });
             }
-        });
-        return new TextRun(glyphs, lastLine + LineHeight(scaleY) - y);
+        }, (inset, penX, penY) => (insets ??= []).Add(new(inset, penX, penY + (int)Math.Floor((Faces[0].Height * scaleY - _insets[inset].Height) / 2))));
+        return new TextRun(glyphs, lastLine + LineHeight(scaleY) - y) { Insets = insets ?? [] };
     }
 
     /// <summary>
     /// Moves the pen through the text, calling <paramref name="draw"/> for each glyph, and returns the
     /// last line's top.
     /// </summary>
-    private int Walk(string text, int x, int y, int right, float scaleX, float scaleY, Action<char, (int Face, int Glyph), int, int, float>? draw)
+    private int Walk(string text, int x, int y, int right, float scaleX, float scaleY, Action<char, (int Face, int Glyph), int, int, float>? draw,
+        Action<int, int, int>? drawInset = null)
     {
         var lineHeight = LineHeight(scaleY);
+        // What a line is taller by is over and under its letters.
+        var over = (Extra(scaleY) + 1) / 2;
         var penX = x;
         // The word that the pen is in: where it begins, how far its letters would have gone by now, and how much of that they're to go.
         var (word, within, share) = (x, 0f, 1f);
@@ -158,6 +198,14 @@ public sealed class TextLayout
                 y += lineHeight;
                 penX = x;
             }
+            else if (InsetOf(c) is { } inset)
+            {
+                drawInset?.Invoke(c - FirstInset, penX, y + over);
+                penX += inset.Width;
+                // The letters after it are spread among themselves.
+                if (draw is not null && _spreads)
+                    (word, within, share) = (penX, 0, Share(text, i + 1));
+            }
             else if (Find(c) is not { } glyph)
             {
             }
@@ -165,7 +213,7 @@ public sealed class TextLayout
             {
                 if (draw is not null && _spreads && (i == 0 || text[i - 1] is ' ' or '\n'))
                     (word, within, share) = (penX, 0, Share(text, i));
-                draw?.Invoke(c, glyph, penX, y, _spreads ? word + within * share * scaleX - penX : 0);
+                draw?.Invoke(c, glyph, penX, y + over, _spreads ? word + within * share * scaleX - penX : 0);
                 penX += Advance(c, scaleX);
                 within += Faces[glyph.Face].TrueWidthOf(glyph.Glyph);
             }
@@ -189,7 +237,7 @@ public sealed class TextLayout
     private float Share(string text, int start)
     {
         var (whole, exact) = (0, 0f);
-        for (var i = start; i < text.Length && text[i] is not ' ' and not '\n'; i++)
+        for (var i = start; i < text.Length && text[i] is not ' ' and not '\n' && InsetOf(text[i]) is null; i++)
         {
             if (Find(text[i]) is not var (face, glyph))
                 continue;

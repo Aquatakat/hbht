@@ -60,7 +60,11 @@ public sealed class MenuWorld : IDisposable
             File.WriteAllBytes(path, TestArt.Png(width, height, 0xFFFFFFFF));
         }
         Set = PluginSet.Load([dir]);
+        Folder = dir;
     }
+
+    /// <summary>The plugin's folder, to load it with a mod.</summary>
+    public string Folder { get; }
 
     public PluginSet Set { get; }
 

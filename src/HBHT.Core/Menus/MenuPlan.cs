@@ -28,6 +28,12 @@ internal sealed class MenuPlan
         /// <summary>Its text's words and names.</summary>
         public IReadOnlyList<MenuTextPart> Text { get; init; } = [];
 
+        /// <summary>The controls whose buttons its text shows, each once.</summary>
+        public IReadOnlyList<string> Buttons { get; init; } = [];
+
+        /// <summary>What a button's name is drawn in, where its look says.</summary>
+        public CapParts? Cap { get; init; }
+
         /// <summary>Whether it's drawn anywhere but where it's laid out, or in another colour, or goes there by a glide.</summary>
         public bool Moves { get; } = element is { Glide: > 0 } or { Shift: not null } or { Orbit: not null } or { Turn: not null } or { Tint: not null };
 
@@ -35,7 +41,11 @@ internal sealed class MenuPlan
         public bool Fades { get; init; }
     }
 
-    private MenuPlan(MenuRecord menu, MenuStyleRecord style, int height, List<Part> parts) => (Menu, Style, Height, Scale, Parts) = (menu, style, height, ScaleOf(style, height), parts);
+    /// <summary>The look of a button's box, with its font found and how its name is measured.</summary>
+    internal sealed record CapParts(MenuLookRecord? Look, RecordId Font, float FontScale, TextLayout? Layout);
+
+    private MenuPlan(MenuRecord menu, MenuStyleRecord style, int height, List<Part> parts) =>
+        (Menu, Style, Height, Scale, Parts, HasButtons) = (menu, style, height, ScaleOf(style, height), parts, All(parts).Any(p => p.Buttons.Count > 0));
 
     public MenuRecord Menu { get; }
 
@@ -55,6 +65,9 @@ internal sealed class MenuPlan
 
     /// <summary>The elements that show the minimap, as each does it at a pace of its own, there or not.</summary>
     public IEnumerable<Part> Maps => All(Parts).Where(p => p.Element.Map is not null);
+
+    /// <summary>Whether any of its texts shows a button.</summary>
+    public bool HasButtons { get; }
 
     private static IEnumerable<Part> All(List<Part> parts) => parts.SelectMany(p => All(p.Parts).Prepend(p));
 
@@ -81,20 +94,28 @@ internal sealed class MenuPlan
                 if (element.Rows is not null && inRow)
                     continue;
                 var look = element.Look is { Type: RecordTypes.MenuLook } id ? LookOf(id) : null;
-                var font = look?.Font is { Type: RecordTypes.Font } named ? named : main;
-                var faces = plugins.Faces(font);
-                // A size is the outline's in place of its own, and what fills in for it is that much larger with it.
-                var fontScale = look?.Size is { } size && faces is [{ Outline: { } outline }, ..] ? (float)Math.Clamp(size, 1, MenuRecord.MostTextSize) / Math.Max(outline.Size, 1) : scale;
+                var (font, fontScale, layout) = FontOf(look);
+                IReadOnlyList<MenuTextPart> text = element.Text is null ? [] : MenuTemplate.Parts(element.Text, out _);
+                List<string> buttons = [.. text.Where(t => t.IsName).Select(t => MenuButtonNames.ActionOf(t.Text)).OfType<string>().Distinct().Take(MenuButtons.Most)];
                 var part = new Part(name, element)
                 {
-                    Look = look, Font = font, FontScale = fontScale, Layout = element.Text is null || faces.Count == 0 ? null : TextLayout.Of(plugins, font, fontScale),
-                    Text = element.Text is null ? [] : MenuTemplate.Parts(element.Text, out _),
+                    Look = look, Font = font, FontScale = fontScale, Layout = element.Text is null ? null : layout(), Text = text, Buttons = buttons,
+                    Cap = buttons.Count > 0 && look?.Buttons?.Cap is { Type: RecordTypes.MenuLook } cap && LookOf(cap) is { } its && FontOf(its) is var (capFont, capScale, capLayout) ? new(its, capFont, capScale, capLayout()) : null,
                     Fades = element.Opacity is { Bind: { } fades } && (element.Glide > 0 || model.Value(fades) is { IsMoving: true }),
                 };
                 part.Parts.AddRange(In(name, deep + 1, inRow || element.Rows is not null));
                 parts.Add(part);
             }
             return parts;
+        }
+
+        (RecordId Font, float Scale, Func<TextLayout?> Layout) FontOf(MenuLookRecord? look)
+        {
+            var font = look?.Font is { Type: RecordTypes.Font } named ? named : main;
+            var faces = plugins.Faces(font);
+            // A size is the outline's in place of its own, and what fills in for it is that much larger with it.
+            var fontScale = look?.Size is { } size && faces is [{ Outline: { } outline }, ..] ? (float)Math.Clamp(size, 1, MenuRecord.MostTextSize) / Math.Max(outline.Size, 1) : scale;
+            return (font, fontScale, () => faces.Count == 0 ? null : TextLayout.Of(plugins, font, fontScale));
         }
 
         MenuLookRecord? LookOf(RecordId id) => (MenuStyles.LookFor(id, picked) is { Type: RecordTypes.MenuLook } by && by != id ? plugins.TryGet<MenuLookRecord>(by) : null) ?? plugins.TryGet<MenuLookRecord>(id);

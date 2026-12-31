@@ -1,8 +1,10 @@
+using HBHT.Core.Controls;
 using HBHT.Core.Menus;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using Godot;
+using MenuButton = HBHT.Core.Menus.MenuButton;
 
 namespace HBHT.Views;
 
@@ -23,7 +25,8 @@ public partial class MenuView : Control
     /// <param name="menu">The menu, or null for the one the game uses for that kind.</param>
     /// <param name="style">The style that's picked, or null for the first there is.</param>
     /// <param name="keepsPlaces">Whether <see cref="Places"/> is wanted, as the editor does.</param>
-    public MenuView(PluginSet plugins, IMenuModel model, MenuRecord? menu = null, MenuStyleRecord? style = null, bool keepsPlaces = false)
+    /// <param name="prompts">Which buttons its texts show, or null for the keyboard's by default.</param>
+    public MenuView(PluginSet plugins, IMenuModel model, MenuRecord? menu = null, MenuStyleRecord? style = null, bool keepsPlaces = false, ButtonPrompts? prompts = null)
     {
         (_plugins, _keepsPlaces) = (plugins, keepsPlaces);
         _ui = UiPainter.For(plugins);
@@ -31,7 +34,7 @@ public partial class MenuView : Control
         Name = $"{model.Kind} menu";
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.FullRect);
-        Menu = new MenuRun(plugins, model, menu, style, keepsPlaces);
+        Menu = new MenuRun(plugins, model, menu, style, keepsPlaces, prompts);
     }
 
     /// <summary>The menu, and what it shows.</summary>
@@ -45,7 +48,7 @@ public partial class MenuView : Control
         {
             if (ReferenceEquals(Menu.Model, value))
                 return;
-            Menu = new MenuRun(_plugins, value, Menu.Menu, Menu.Picked, _keepsPlaces);
+            Menu = new MenuRun(_plugins, value, Menu.Menu, Menu.Picked, _keepsPlaces, Menu.Prompts);
             Fit();
             QueueRedraw();
         }
@@ -164,9 +167,32 @@ public partial class MenuView : Control
             _on.SetTransform(past);
             clip = clip is { } cut ? cut with { Position = cut.Position - past } : null;
         }
-        _ui.Text(_on, _ui.Font(piece.Font, piece.FontScale), text, whole.X, whole.Y, Menu.ColorOf(piece), clip);
+        var color = Menu.ColorOf(piece);
+        _ui.Text(_on, _ui.Font(piece.Font, piece.FontScale), text, whole.X, whole.Y, color, clip);
+        for (var i = 0; i < text.Insets.Count; i++)
+            Button(piece.Buttons[text.Insets[i].Inset], whole.X + text.Insets[i].X, whole.Y + text.Insets[i].Y, color, clip);
         if (past != Vector2.Zero)
             _on.SetTransform(Vector2.Zero);
+    }
+
+    /// <summary>A button in a text of a colour, as solid as that is.</summary>
+    private void Button(MenuButton button, int x, int y, Rgba color, Rect2? clip)
+    {
+        var rect = new Rect2(x, y, button.Width, button.Height);
+        if (button.Image is { } image)
+        {
+            _ui.Picture(_on, null, image, rect, new Rgba(255, 255, 255, color.A), clip);
+            return;
+        }
+        var name = button.Color is { } own ? own with { A = (byte)(own.A * color.A / 255) } : color;
+        if (button.Cap?.Box is { } box)
+            _ui.Box(_on, box, rect, color.A / 255f, clip);
+        else if (button.Cap?.Slices is { } slices)
+            _ui.Slices(_on, slices, rect, new Rgba(255, 255, 255, color.A), clip, Menu.Scale);
+        else if (button.Cap is null)
+            _ui.Box(_on, button.PlainBox(name), rect, clip: clip);
+        if (button.Text is { } text)
+            _ui.Text(_on, _ui.Font(button.Font, button.FontScale), text, x + button.TextX, y + button.TextY, name, clip);
     }
 
     private static Rect2 Rect(MenuRect r) => new(r.Left, r.Top, r.Width, r.Height);
