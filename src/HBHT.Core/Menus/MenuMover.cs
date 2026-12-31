@@ -51,8 +51,8 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
     private Channels<float> _goal;
     private Channels<Way> _ways;
     // What goes by a moving value, which is asked for at each step.
-    private List<(MenuChannel Channel, MenuValue<float> Value, string By)>? _live;
-    private (MenuValue<Rgba> Value, string By)? _liveTint;
+    private List<(MenuChannel Channel, MenuValue<float> Value, MenuSource By)>? _live;
+    private (MenuValue<Rgba> Value, MenuSource By)? _liveTint;
 
     public MenuPlan.Part Part => part;
     public int Row => row;
@@ -91,8 +91,8 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
     public void Go(MenuChannel channel, float to) => _goal[(int)channel] = to;
 
     /// <summary>Has a part of it go by a moving value.</summary>
-    /// <param name="by">What that's called in the model, which what binds it, in a part, may know by another name.</param>
-    public void Follow(MenuChannel channel, MenuValue<float> value, string by) => (_live ??= []).Add((channel, value, by));
+    /// <param name="by">What that is, which what binds it, in a part, may know by another name.</param>
+    public void Follow(MenuChannel channel, MenuValue<float> value, MenuSource by) => (_live ??= []).Add((channel, value, by));
 
     public void Go(Vector4 tint)
     {
@@ -100,7 +100,7 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
             _goal[(int)MenuChannel.Red + i] = tint[i];
     }
 
-    public void Follow(MenuValue<Rgba> tint, string by) => _liveTint = (tint, by);
+    public void Follow(MenuValue<Rgba> tint, MenuSource by) => _liveTint = (tint, by);
 
     /// <summary>Sets out for where it's to be from where the same element was. Turned back to where it set out from, it goes as fast as it was going; sent anywhere else, it takes its whole time.</summary>
     /// <param name="was">The element as the last layout had it.</param>
@@ -138,15 +138,15 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
     }
 
     /// <summary>Works out where it is at a tick, once what it's in has been. Whether it's still on its way anywhere.</summary>
-    public bool Step(IMenuModel model, int tick)
+    public bool Step(MenuMoving moving, int tick)
     {
         if (_live is not null)
         {
             foreach (var (channel, value, by) in _live)
-                Go(channel, MenuBinding.At(value, model.Moving(by)));
+                Go(channel, moving.At(value, by));
         }
         if (_liveTint is var (tint, tinted))
-            Go(MenuBinding.At(tint, model.Moving(tinted)));
+            Go(moving.At(tint, tinted));
         Channels<float> left = default;
         var isGliding = false;
         for (var i = 0; i < Count; i++)

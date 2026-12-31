@@ -187,7 +187,7 @@ public sealed class MenuMotionTests(MenuWorld world) : IClassFixture<MenuWorld>
     public void AMovingValueLaysNothingOutAndAllocatesNothing()
     {
         var heading = new MenuValue<float>(MenuModels.Heading, null);
-        var menu = Hud(("all", new(Width: MenuSize.Fill, Height: MenuSize.Fill, Clip: true)),
+        var menu = Hud(("all", new(Width: MenuSize.Fill, Height: MenuSize.Fill, Clip: new MenuClipping())),
             ("a", Picture("all") with
             {
                 X = 50, Y = 50, Turn = heading, Orbit = new MenuOrbit(heading, 20), Shift = new MenuShift(new MenuValue<float>(MenuModels.Hour, null)), Opacity = new MenuValue<float>(MenuModels.Heading, null, [new(0, 0.5f), new(360, 1)]),

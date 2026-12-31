@@ -18,6 +18,9 @@ public partial class MenuView : Control
     private readonly UiPainter _ui;
     private readonly UiCanvas _on;
     private readonly bool _keepsPlaces;
+    private readonly MenuSceneViews _scenes;
+    private readonly bool _ownsModels;
+    private Models? _models;
     // Whether the screen is only this menu's, and is as the menu says.
     private bool _isAlone;
     // What it's drawn on, in order, where that isn't all this one: those in use, and then any that were.
@@ -28,7 +31,8 @@ public partial class MenuView : Control
     /// <param name="style">The style that's picked, or null for the first there is.</param>
     /// <param name="keepsPlaces">Whether <see cref="Places"/> is wanted, as the editor does.</param>
     /// <param name="prompts">Which buttons its texts show, or null for the keyboard's by default.</param>
-    public MenuView(PluginSet plugins, IMenuModel model, MenuRecord? menu = null, MenuStyleRecord? style = null, bool keepsPlaces = false, ButtonPrompts? prompts = null)
+    /// <param name="models">What makes its 3D scenes, or null for one of its own if it has any.</param>
+    public MenuView(PluginSet plugins, IMenuModel model, MenuRecord? menu = null, MenuStyleRecord? style = null, bool keepsPlaces = false, ButtonPrompts? prompts = null, Models? models = null)
     {
         (_plugins, _keepsPlaces) = (plugins, keepsPlaces);
         _ui = UiPainter.For(plugins);
@@ -36,8 +40,13 @@ public partial class MenuView : Control
         Name = $"{model.Kind} menu";
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.FullRect);
-        Menu = new MenuRun(plugins, model, menu, style, keepsPlaces, prompts);
+        (_models, _ownsModels) = (models, models is null);
+        _scenes = new MenuSceneViews(this, plugins, () => _models ??= new Models(plugins), PixelsOfAUnit, () => Menu!.Scale);
+        Menu = new MenuRun(plugins, model, menu, style, keepsPlaces, prompts) { Scenes = _scenes };
     }
+
+    /// <summary>How many of the screen's pixels one of the menu's units is, across and down.</summary>
+    private Vector2 PixelsOfAUnit() => GetViewport() is SubViewport { Size2DOverrideStretch: true } ? (GetViewportTransform() * GetGlobalTransform()).Scale : Vector2.One;
 
     /// <summary>The menu, and what it shows.</summary>
     public MenuRun Menu { get; private set; }
@@ -50,7 +59,7 @@ public partial class MenuView : Control
         {
             if (ReferenceEquals(Menu.Model, value))
                 return;
-            Menu = new MenuRun(_plugins, value, Menu.Menu, Menu.Picked, _keepsPlaces, Menu.Prompts);
+            Menu = new MenuRun(_plugins, value, Menu.Menu, Menu.Picked, _keepsPlaces, Menu.Prompts) { Scenes = _scenes };
             Fit();
             QueueRedraw();
         }
@@ -83,6 +92,7 @@ public partial class MenuView : Control
     public void TakeOver(MenuView other)
     {
         Menu = other.Menu;
+        Menu.Scenes = _scenes;
         Fit();
         QueueRedraw();
     }
@@ -95,6 +105,8 @@ public partial class MenuView : Control
 
     public override void _Notification(int what)
     {
+        if (what == NotificationPredelete && _ownsModels)
+            _models?.Dispose();
         if (what == NotificationResized)
         {
             Fit();
@@ -183,6 +195,8 @@ public partial class MenuView : Control
             var clip = Cut(now.ClipInside);
             if (piece.Image is { } image)
                 _ui.Picture(on, piece.Look?.Picture, image, Rect(now.Image), now.Tint, clip, Menu.Scale, now.Turn);
+            if (piece.Scene is { } scene && _scenes.Of(scene) is { } view)
+                on.Port(view.Port.GetTexture(), new Rect2(now.Inside.Left + view.Shift, now.Inside.Top, view.Port.Size / PixelsOfAUnit()), clip is { } cut ? cut.Intersection(Rect(now.Inside)) : null);
             foreach (var part in MenuRun.MapOf(piece))
                 _ui.Picture(on, null, part.Image, Rect(part.Place), part.Color, Cut(now.ClipInside is { } within ? within.Within(now.Inside) : now.Inside), Menu.Scale);
             if (piece.Text is { } text)

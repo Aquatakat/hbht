@@ -60,11 +60,14 @@ public enum MenuTextAlign
 /// <param name="FadeIn">How many ticks it takes to fade in, 0 for at once.</param>
 /// <param name="FadeOut">How many ticks it takes to fade out, 0 for at once.</param>
 /// <param name="Parameters">For a part, what the menu that holds it tells it, by name.</param>
+/// <param name="Tracks">Lines that things in it move along, by name.</param>
+/// <param name="Transitions">What its tracks, and those of the parts it holds, do as it comes up and goes: <c>opening</c> and <c>closing</c>.</param>
 public sealed record MenuRecord([property: JsonPropertyOrder(-1)] RecordId Id, [property: JsonPropertyOrder(-1)] MenuKind Kind, [property: JsonPropertyOrder(-1)] MenuResolution Resolution,
     IReadOnlyDictionary<string, MenuElement> Elements, [property: JsonPropertyOrder(-1)] string? Label = null, [property: JsonPropertyOrder(-1)] float FadeIn = 0,
     [property: JsonPropertyOrder(-1)] float FadeOut = 0,
     [property: JsonPropertyOrder(-1), RefersTo(RecordTypes.MenuStyle)] IReadOnlyDictionary<RecordId, MenuInStyle>? Styles = null,
-    [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuParameter>? Parameters = null)
+    [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuParameter>? Parameters = null, [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuTrack>? Tracks = null,
+    [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuTransition>? Transitions = null)
 {
     /// <summary>The most elements there are in a menu and all the parts it holds.</summary>
     public const int MostInAll = 1024;
@@ -199,10 +202,11 @@ public sealed record MenuStyleRecord(RecordId Id, string Name, int Lines, int? O
 /// <param name="Wrap">Whether text too long for its width goes on under itself.</param>
 /// <param name="Ellipsis">Whether text too long for its width is cut short to end in "...".</param>
 /// <param name="TextAlign">Where each line of its text is across it.</param>
-/// <param name="Clip">Whether what's in it is cut off at its edges.</param>
+/// <param name="Clip">Has what's in it cut off at its edges, or at others: {} is at its own.</param>
 /// <param name="Group">Whether it and all that's in it fade as one picture, so that nothing of it is seen through the rest.</param>
 /// <param name="Menu">A part, a menu of that kind, that's in it. What's in this element besides is in the part's slot.</param>
 /// <param name="With">What the part is told, by the names of its parameters.</param>
+/// <param name="Scene">A 3D scene that it shows, over its box and its picture and under its text and what's in it.</param>
 /// <param name="Slot">In a part, whether it's what everything goes in that's in the element holding the part.</param>
 public sealed record MenuElement(
     string? Parent = null,
@@ -238,11 +242,12 @@ public sealed record MenuElement(
     bool Wrap = false,
     bool Ellipsis = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuTextAlign TextAlign = MenuTextAlign.Left,
-    bool Clip = false,
+    MenuClipping? Clip = null,
     bool Group = false,
     [property: RefersTo(RecordTypes.Menu)] RecordId? Menu = null,
     IReadOnlyDictionary<string, MenuValue<MenuGiven>>? With = null,
-    bool Slot = false);
+    bool Slot = false,
+    MenuScene? Scene = null);
 
 /// <summary>Room along each side of an element, in whole pixels of the menus'.</summary>
 /// <param name="Left">The left side's.</param>
@@ -392,8 +397,9 @@ public readonly record struct MenuSize(MenuSizeKind Kind, float Value = 0)
 /// <param name="Bind">The model's value it is, or null where it's given.</param>
 /// <param name="Given">What it is, or where it's bound, what it is while the model has none.</param>
 /// <param name="Stops">What it is at some of the model's numbers, from the least. Between two it goes evenly, and past the ends it stays. A flag is 0 or 1.</param>
+/// <param name="Toward">For one that goes by a track, other stops in place of those while that's going to a stop or is there, by the stop.</param>
 [JsonConverter(typeof(MenuValueConverter))]
-public readonly record struct MenuValue<T>(string? Bind, T? Given, IReadOnlyList<MenuStop<T>>? Stops = null) where T : struct
+public readonly record struct MenuValue<T>(string? Bind, T? Given, IReadOnlyList<MenuStop<T>>? Stops = null, IReadOnlyDictionary<string, IReadOnlyList<MenuStop<T>>>? Toward = null) where T : struct
 {
     public static implicit operator MenuValue<T>(T given) => new(null, given);
 }
@@ -405,7 +411,7 @@ public readonly record struct MenuStop<T>(float At, T Value) where T : struct;
 public sealed class MenuValueConverter : JsonConverterFactory
 {
     /// <summary>The fields of one that's bound.</summary>
-    public const string Bind = "bind", Otherwise = "otherwise", Stops = "stops";
+    public const string Bind = "bind", Otherwise = "otherwise", Stops = "stops", Toward = "toward";
 
     public override bool CanConvert(Type typeToConvert) => TypeIn(typeToConvert) is not null;
 
@@ -438,6 +444,7 @@ public sealed class MenuValueConverter : JsonConverterFactory
             string? bind = null;
             T? otherwise = null;
             List<MenuStop<T>>? stops = null;
+            Dictionary<string, IReadOnlyList<MenuStop<T>>>? toward = null;
             var (isStrict, hasStops) = (options.UnmappedMemberHandling == JsonUnmappedMemberHandling.Disallow, HasStops(typeof(T)));
             while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
             {
@@ -449,12 +456,29 @@ public sealed class MenuValueConverter : JsonConverterFactory
                     otherwise = reader.TokenType == JsonTokenType.Null ? null : Given(ref reader, options);
                 else if (name == Stops && hasStops)
                     stops = reader.TokenType == JsonTokenType.Null ? null : ReadStops(ref reader, options);
+                else if (name == Toward && hasStops)
+                    toward = reader.TokenType == JsonTokenType.Null ? null : ReadToward(ref reader, options);
                 else if (isStrict)
                     throw new JsonException($"There's no field called \"{name}\" here: it's bind, and {(hasStops ? "stops" : "otherwise")}.");
                 else
                     reader.Skip();
             }
-            return new(bind ?? throw new JsonException("It needs its bind, the name of something the menu knows."), otherwise, stops);
+            return new(bind ?? throw new JsonException("It needs its bind, the name of something the menu knows."), otherwise, stops, toward);
+        }
+
+        private static Dictionary<string, IReadOnlyList<MenuStop<T>>> ReadToward(ref Utf8JsonReader reader, JsonSerializerOptions options)
+        {
+            const string shape = "toward has stops by the stop that a track is going to, such as { \"away\": [[0, 1], [10, 0]] }.";
+            var toward = new Dictionary<string, IReadOnlyList<MenuStop<T>>>();
+            if (reader.TokenType != JsonTokenType.StartObject)
+                throw new JsonException(shape);
+            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+            {
+                var to = reader.GetString()!;
+                reader.Read();
+                toward[to] = reader.TokenType == JsonTokenType.StartArray ? ReadStops(ref reader, options) : throw new JsonException(shape);
+            }
+            return toward;
         }
 
         private const string StopShape = "Stops are a list of pairs, each a number and what it is there, such as [[5, 0], [7, 1]].";
@@ -500,8 +524,30 @@ public sealed class MenuValueConverter : JsonConverterFactory
             writer.WriteString(Bind, bind);
             if (value.Stops is { } stops)
             {
-                writer.WriteStartArray(Stops);
-                foreach (var stop in stops)
+                writer.WritePropertyName(Stops);
+                WriteStops(stops);
+            }
+            if (value.Toward is { } toward)
+            {
+                writer.WriteStartObject(Toward);
+                foreach (var (to, its) in toward)
+                {
+                    writer.WritePropertyName(to);
+                    WriteStops(its);
+                }
+                writer.WriteEndObject();
+            }
+            if (value.Given is { } otherwise)
+            {
+                writer.WritePropertyName(Otherwise);
+                JsonSerializer.Serialize(writer, otherwise, options);
+            }
+            writer.WriteEndObject();
+
+            void WriteStops(IReadOnlyList<MenuStop<T>> all)
+            {
+                writer.WriteStartArray();
+                foreach (var stop in all)
                 {
                     writer.WriteStartArray();
                     writer.WriteNumberValue(stop.At);
@@ -510,12 +556,6 @@ public sealed class MenuValueConverter : JsonConverterFactory
                 }
                 writer.WriteEndArray();
             }
-            if (value.Given is { } otherwise)
-            {
-                writer.WritePropertyName(Otherwise);
-                JsonSerializer.Serialize(writer, otherwise, options);
-            }
-            writer.WriteEndObject();
         }
     }
 }

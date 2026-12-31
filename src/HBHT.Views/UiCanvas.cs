@@ -119,6 +119,23 @@ public sealed class UiCanvas
     /// <param name="rect">Where the whole picture goes, whatever of it is drawn.</param>
     internal Rid Picture(PictureStyle style, Rect2 rect) => Shaped(BoxLook.Of(style), BoxShape.Of(style, rect.Position.X, rect.Position.Y, rect.End.X, rect.End.Y));
 
+    // What a viewport over nothing has is times its own alpha already.
+    private static readonly CanvasItemMaterial Premultiplied = new() { BlendMode = CanvasItemMaterial.BlendModeEnum.PremultAlpha };
+
+    /// <summary>Draws a viewport's picture, which is clear where nothing is, as solid as <see cref="Opacity"/>.</summary>
+    /// <param name="clip">What it's cut to, or null.</param>
+    internal void Port(Texture2D texture, Rect2 rect, Rect2? clip)
+    {
+        var seen = clip is { } cut ? rect.Intersection(cut) : rect;
+        if (!seen.HasArea())
+            return;
+        Next(null);
+        RenderingServer.CanvasItemSetMaterial(_item, Premultiplied.GetRid());
+        var pixels = texture.GetSize() / rect.Size;
+        RenderingServer.CanvasItemAddTextureRectRegion(_item, seen, texture.GetRid(), new Rect2((seen.Position - rect.Position) * pixels, seen.Size * pixels), new Color(Opacity, Opacity, Opacity, Opacity));
+        Next(null);
+    }
+
     /// <summary>A canvas item with the box shader's material, for one box or picture.</summary>
     private Rid Shaped(in BoxLook look, in BoxShape shape)
     {

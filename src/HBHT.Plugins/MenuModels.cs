@@ -25,6 +25,9 @@ public enum MenuValueKind
 /// </param>
 public sealed record MenuValueInfo(string Name, MenuValueKind Kind, string Description, bool IsMoving = false)
 {
+    /// <summary>Whether it's where one of the menu's own tracks is (<see cref="MenuRecord.Tracks"/>), and not the model's.</summary>
+    public bool IsTrack { get; init; }
+
     /// <summary>Whether a number can go by it, by stops or as it is: a number, or a flag, which is 0 or 1.</summary>
     public bool IsNumeric => Kind is MenuValueKind.Number or MenuValueKind.Measure or MenuValueKind.Flag;
 }
@@ -63,7 +66,7 @@ public static class MenuModels
     public const string PopupText = "text", PopupLines = "lines", PopupRoom = "room", PopupDamage = "damage";
 
     /// <summary>The properties of an element that a moving value can be in, as they're worked out as the menu is drawn, by their paths' first words.</summary>
-    public static IReadOnlyList<string> TakesMoving { get; } = ["opacity", "tint", "shift", "orbit", "turn"];
+    public static IReadOnlyList<string> TakesMoving { get; } = ["opacity", "tint", "shift", "orbit", "turn", "clip", "scene"];
 
     public static IReadOnlyList<MenuModel> All { get; } =
     [
@@ -130,18 +133,23 @@ public static class MenuModels
         new(MenuKind.Part, "a part", [], []),
     ];
 
+    /// <summary>The transitions that a kind of menu has, by the names the game begins them by.</summary>
+    public static IReadOnlyList<string> TransitionsOf(MenuKind kind) => kind == MenuKind.Part ? [] : ["opening", "closing"];
+
     /// <summary>A kind's model.</summary>
     public static MenuModel Of(MenuKind kind) => All.First(m => m.Kind == kind);
 
     /// <summary>The kinds that the game shows a menu of, which its record names one for: all but parts, which others hold.</summary>
     public static IEnumerable<MenuModel> Used => All.Where(m => m.Kind != MenuKind.Part);
 
-    /// <summary>What's known in a menu: what its kind's model has, and in a part, what it's told.</summary>
+    /// <summary>What's known in a menu: what its kind's model has, in a part what it's told, and where its own tracks are.</summary>
     public static MenuModel For(MenuRecord menu)
     {
         var model = Of(menu.Kind);
-        return menu is not { Kind: MenuKind.Part, Parameters.Count: > 0 } ? model
-            : model with { Values = [.. model.Values, .. menu.Parameters.Where(p => p.Value is not null).Select(p => new MenuValueInfo(p.Key, p.Value.Kind, p.Value.Label ?? "", p.Value.Moves))] };
+        if (menu is { Kind: MenuKind.Part, Parameters.Count: > 0 })
+            model = model with { Values = [.. model.Values, .. menu.Parameters.Where(p => p.Value is not null).Select(p => new MenuValueInfo(p.Key, p.Value.Kind, p.Value.Label ?? "", p.Value.Moves))] };
+        return menu.Tracks is not { Count: > 0 } tracks ? model
+            : model with { Values = [.. model.Values, .. tracks.Keys.Select(t => new MenuValueInfo(t, MenuValueKind.Measure, "Where one of the menu's tracks is.", IsMoving: true) { IsTrack = true })] };
     }
 }
 

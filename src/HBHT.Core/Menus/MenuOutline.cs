@@ -63,6 +63,12 @@ public static class MenuOutline
             words.Add("a box");
         if (element.Image is not null)
             words.Add("a picture");
+        if (element.Menu is { } part)
+            words.Add($"the part {part}");
+        if (element.Scene is { } scene)
+            words.Add($"the scene {scene.Of}");
+        if (element.Slot)
+            words.Add("the slot");
         if (element.Map is not null)
             words.Add("the minimap");
         if (element.Text is { } text)

@@ -698,10 +698,10 @@ public static class RecordSchema
             properties[Records.MenuValueConverter.Otherwise] = otherwise;
         if (Records.MenuValueConverter.HasStops(of))
         {
-            properties[Records.MenuValueConverter.Stops] = new JsonObject
+            JsonObject Stops(string description) => new()
             {
                 ["type"] = new JsonArray("array", "null"),
-                ["description"] = "What it is at some of the numbers it goes by, from the least, each as [number, what it is there]. Between two it goes evenly, and past the ends it stays. A flag is 0 or 1.",
+                ["description"] = description,
                 ["items"] = new JsonObject
                 {
                     ["type"] = "array",
@@ -709,6 +709,14 @@ public static class RecordSchema
                     ["minItems"] = 2,
                     ["maxItems"] = 2,
                 },
+            };
+            properties[Records.MenuValueConverter.Stops] =
+                Stops("What it is at some of the numbers it goes by, from the least, each as [number, what it is there]. Between two it goes evenly, and past the ends it stays. A flag is 0 or 1.");
+            properties[Records.MenuValueConverter.Toward] = new JsonObject
+            {
+                ["type"] = new JsonArray("object", "null"),
+                ["description"] = "For one that goes by a track: other stops while that's going to one of its own or is there, by its name.",
+                ["additionalProperties"] = Stops("What it is along the way there."),
             };
         }
         var bound = new JsonObject

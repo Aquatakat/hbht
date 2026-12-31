@@ -44,13 +44,21 @@ public sealed class MenuRun
         Picked = style ?? MenuStyles.For(plugins).Offered[0];
         if ((menu ?? MenuPlan.Used(plugins, model.Kind)) is { } used)
             _plan = MenuPlan.Of(plugins, used, Picked);
+        _tracks = model.Tracks ?? new MenuTracks(plugins, _plan?.Menu);
+        _moving = new MenuMoving(model, _tracks);
+        _partAt = PartAt;
         Ready();
         // As solid as it would be by now, had this been here since it came up or went.
         if (model.Version > 0 && Menu is { } its)
         {
             _alpha = model.Shown ? 0 : WidgetFade.Opaque;
-            for (var i = Math.Min(model.Ticks - model.ShownFrom, (int)Math.Min(model.Shown ? its.FadeIn : its.FadeOut, MenuRecord.Longest) + 1); i > 0; i--)
+            _isUp = !model.Shown;
+            StepTracks(model.Shown);
+            for (var i = Math.Min(model.Ticks - model.ShownFrom, (int)Math.Min(model.Shown ? its.FadeIn : its.FadeOut, MenuRecord.Longest) + 1 + MenuTransition.Longest); i > 0; i--)
+            {
+                StepTracks(model.Shown);
                 Fade(model.Shown);
+            }
             FadeAtOnce();
             // And a minimap's pieces as bright as they'd be, which takes them a second.
             _late = model.Shown ? Math.Clamp(model.Ticks - model.ShownFrom, 0, Cadence.TicksPerSecond) : 0;
@@ -149,10 +157,14 @@ public sealed class MenuRun
         for (; _ticks < Model.Ticks; _ticks++)
         {
             var isShown = _ticks >= Model.ShownFrom ? Model.Shown : !Model.Shown;
+            StepTracks(isShown);
             Fade(isShown);
             if (isShown && ++_clock % Cadence.FrameTicks == 0)
                 frames++;
         }
+        // It may have come up or gone with no tick since.
+        if (Model.Version > 0 && Model.Tracks is null && _isUp != Model.Shown)
+            Turn(Model.Shown);
         FadeAtOnce();
         var screen = _screen ?? ((int)Math.Round(Height * 4 / 3.0), Height);
         var version = Model.Version;
@@ -176,6 +188,35 @@ public sealed class MenuRun
 
     private int _startedFrom, _late;
 
+    // Where its tracks are, and whether they were last sent somewhere by its coming up.
+    private readonly MenuTracks _tracks;
+    private readonly MenuMoving _moving;
+    // Made once, as it's asked at every step.
+    private readonly Func<string, string, System.Numerics.Vector2?> _partAt;
+    private bool _isUp;
+
+    /// <summary>A tick of its tracks, where they're its own: from the tick it comes up or goes, which sends them somewhere.</summary>
+    private void StepTracks(bool isShown)
+    {
+        if (Model.Tracks is not null)
+            return;
+        if (isShown == _isUp)
+            _tracks.Step();
+        else
+            Turn(isShown);
+    }
+
+    private void Turn(bool isShown)
+    {
+        _isUp = isShown;
+        _tracks.Begin(isClosing: !isShown, isShown ? "opening" : "closing");
+    }
+
+    /// <summary>What poses its 3D scenes, or null while nothing does, and what goes by a part of one is where it would be without.</summary>
+    public IMenuScenes? Scenes { get; set; }
+
+    private System.Numerics.Vector2? PartAt(string element, string part) => Scenes is { } scenes && _laid.Scenes.Find(p => p.Element == element) is { Scene: { } scene } ? scenes.PlaceOf(scene, part) : null;
+
     private bool HasMovingMap
     {
         get
@@ -194,7 +235,7 @@ public sealed class MenuRun
     private void Lay(MenuPlan plan, (int Width, int Height) screen, bool isAfresh, bool isSeen, int from)
     {
         (_laid, _spare) = (_spare, _laid);
-        MenuLayout.Lay(plan, Model, _imageSize, Prompts, screen.Width, screen.Height, _laid);
+        MenuLayout.Lay(_plugins, plan, Model, _imageSize, Prompts, screen.Width, screen.Height, _laid);
         Layouts++;
         _moves = false;
         foreach (var (mover, _, _) in _laid.Movers)
@@ -203,6 +244,8 @@ public sealed class MenuRun
             if (!isAfresh && mover.Part.Element.Glide > 0 && _spare.Movers.Find(m => m.Mover.Part == mover.Part && m.Mover.Row == mover.Row).Mover is { } same)
                 mover.SetOut(same, from, isPlaced: screen == _laidFor, isSeen);
         }
+        // An edge can go by a scene, and what's in a scene by the ticks.
+        _moves |= _laid.HasSides || _laid.Scenes.Exists(p => p.Scene!.IsLive);
         if (Model.Map is not { } map)
             return;
         foreach (var shown in _maps)
@@ -222,10 +265,12 @@ public sealed class MenuRun
         var onLines = _plan!.Menu.Resolution == MenuResolution.Lines;
         _isGliding = false;
         foreach (var (mover, _, _) in _laid.Movers)
-            _isGliding |= mover.Step(Model, _clock);
-        foreach (var clip in _laid.Clips)
-            clip.Step(onLines);
+            _isGliding |= mover.Step(_moving, _clock);
         var isOther = isLaid;
+        foreach (var piece in _laid.Scenes)
+            isOther |= piece.Scene!.Step(_moving, _clock, MenuDrawn.Moved(piece.Inside, piece.Mover, piece.MovesItself, onLines));
+        foreach (var clip in _laid.Clips)
+            clip.Step(_moving, _partAt, onLines);
         foreach (var group in _laid.Groups)
             isOther |= group.Step();
         for (; frames > 0; frames--)
@@ -252,13 +297,16 @@ public sealed class MenuRun
     {
         var ticks = shown ? Menu!.FadeIn : Menu!.FadeOut;
         var step = ticks > 0 ? WidgetFade.Opaque / ticks : WidgetFade.Opaque;
+        // It's there until its closing is done.
+        if (!shown && !_tracks.HasArrived)
+            return;
         _alpha = shown ? _alpha < WidgetFade.Opaque - step ? _alpha + step : WidgetFade.Opaque : _alpha <= step ? 0 : _alpha - step;
     }
 
     /// <summary>One that takes no time to come or go has done so, whether or not the game has stepped since.</summary>
     private void FadeAtOnce()
     {
-        if (!((Model.Shown ? Menu!.FadeIn : Menu!.FadeOut) > 0))
+        if (!((Model.Shown ? Menu!.FadeIn : Menu!.FadeOut) > 0) && (Model.Shown || _tracks.HasArrived))
             _alpha = Model.Shown ? WidgetFade.Opaque : 0;
     }
 

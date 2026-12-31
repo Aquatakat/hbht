@@ -830,6 +830,32 @@ A frame, a button or a member's card that several menus have can be a menu of it
 - **`group`** has the plate fade as one picture. Without it, at 0.6 the blue would show through the text, and anything under anything else would show through that.
 - A part can hold others. The editor shows one by itself, with each parameter's label where it isn't told anything.
 
+### Something in 3D
+
+An element can show an actor or a scene, the game's or [your own](#models), with `scene`. This has Alaron walking beside the conversation box, in a plate that opens like a pair of doors as the box comes up:
+
+```jsonc
+[
+  { "id": "mymod:menulook/stage", "box": { "fill": [40, 50, 80, 255] } },
+  { "patch": "aidyn:menu/conversation",
+    "tracks": { "doors": { "stops": { "shut": 0, "open": 20 } } },
+    "transitions": { "opening": { "moves": [{ "track": "doors", "from": "shut", "to": "open" }] }, "closing": { "moves": [{ "track": "doors", "to": "shut" }] } },
+    "elements": {
+      "doors": { "parent": "box", "at": [1, 0], "pivot": [1, 1], "y": -8, "width": 70, "height": 100,
+        "clip": { "left": { "bind": "doors", "stops": [[0, 35], [20, 0]] }, "right": { "bind": "doors", "stops": [[0, 35], [20, 0]] } } },
+      "stage": { "parent": "doors", "width": "fill", "height": "fill", "look": "mymod:menulook/stage",
+        "scene": { "of": "aidyn:actor/0x25F9", "request": "aidyn:request/2", "turn": 30 } }
+    } }
+]
+```
+
+- **`of`** is what's shown. An actor does what `request` asks, over and over, or stands idle; a scene plays an `animation`.
+- With no **`camera`** all of it is in sight, from the front. `"camera": { "at": [0, 1.6, 2], "aim": [0, 1.5, 0] }` puts one somewhere, in the model's own units.
+- With no **`light`** it's lit from the front. `ambient` and `lamps` are for your own: `"light": { "ambient": [90, 90, 120, 255], "lamps": [{ "color": [255, 220, 160, 255], "from": [1, 1, 1] }] }`.
+- **`show`** has only some of its parts drawn, by the names in its model, or those that `parts` in the actor's record gives them.
+- **`tracks`** are lines that things move along, a step a tick, and **`transitions`** send them from stop to stop as the menu opens and closes. Anything that can go by the way the camera looks can go by one: `opacity`, `shift`, `turn` and the rest.
+- **`clip`** cuts off what's in the element at its edges, or further in. An edge can go by a part of a 3D scene too: [the format](systems/menus.md#edges) has how.
+
 ### If something's wrong
 
 A menu with a mistake is refused by the game. In the editor its Preview still shows what it can, and the Problems panel and `hbht-cli mod check` say which element and what to do about it:

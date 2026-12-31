@@ -34,7 +34,8 @@ internal sealed record MenuHeld(MenuRecord Menu, MenuModel Model, IReadOnlyDicti
 /// <param name="Known">What the menu that the element is in knows, by its record (<see cref="MenuModels.For"/>).</param>
 /// <param name="Held">The part it's in, or null for the menu itself.</param>
 /// <param name="Outer">What names mean where that's held.</param>
-internal sealed record MenuScope(IMenuModel Model, MenuModel Known, MenuListInfo? List = null, string? As = null, int Row = -1, MenuHeld? Held = null, MenuScope? Outer = null)
+/// <param name="Prefix">What comes before the names of the elements and the tracks that are in the same menu or part.</param>
+internal sealed record MenuScope(IMenuModel Model, MenuModel Known, MenuListInfo? List = null, string? As = null, int Row = -1, MenuHeld? Held = null, MenuScope? Outer = null, string Prefix = "")
 {
     public object? this[string name]
     {
@@ -45,6 +46,9 @@ internal sealed record MenuScope(IMenuModel Model, MenuModel Known, MenuListInfo
                 var own = name[(As!.Length + 1)..];
                 return List.Values.Any(v => v.Name == own) ? Model.Value(List.Name, Row, own) : null;
             }
+            // Where a track is isn't had where the menu would have to be laid out again for it.
+            if (Known.Value(name) is { IsTrack: true })
+                return 0f;
             if (Held is null)
                 return Known.Value(name) is not null ? Model.Value(name) : Known.List(name) is not null ? Model.Rows(name) : null;
             if (Known.Value(name) is not { } info)
@@ -59,11 +63,13 @@ internal sealed record MenuScope(IMenuModel Model, MenuModel Known, MenuListInfo
         }
     }
 
-    /// <summary>The model's own value that a moving one is, however many parts it's told through, or null for one that isn't moving.</summary>
-    public string? MovingBy(string name)
+    /// <summary>The model's own value or the track that a moving one is, however many parts it's told through, or null for one that isn't moving.</summary>
+    public MenuSource? MovingBy(string name)
     {
+        if (Known.Value(name) is { IsTrack: true })
+            return new(Prefix + name, true);
         if (Held is null)
-            return Known.Value(name) is { IsMoving: true } ? name : null;
+            return Known.Value(name) is { IsMoving: true } ? new(name, false) : null;
         return Known.Value(name) is { IsMoving: true } && Held.Of(name) is { Bind: { } bind } ? Outer?.MovingBy(bind) : null;
     }
 
@@ -91,6 +97,12 @@ internal sealed record MenuScope(IMenuModel Model, MenuModel Known, MenuListInfo
         var size = MenuBinding.At(its, MenuBinding.Number(this[bind]));
         return size.Kind == MenuSizeKind.Pixels ? size with { Value = Math.Clamp(MathF.Round(size.Value, MidpointRounding.AwayFromZero), 0, MenuRecord.Furthest) } : size;
     }
+
+    /// <summary>A track that's known here, by what it's called to the whole menu. One that isn't is itself, which nothing is on.</summary>
+    public string TrackOf(string name) => MovingBy(name) is { IsTrack: true, Name: var its } ? its : Prefix + name;
+
+    /// <summary>A number of an element's own, whether or not it moves.</summary>
+    public MenuNumber Number(MenuValue<float>? value, float otherwise) => Now(value, otherwise) is { } now ? new(now) : new(0, value, MovingBy(value!.Value.Bind!)!.Value);
 
     /// <summary>A number of an element's own, or null for one that goes by a moving value, whose is asked for as it's drawn.</summary>
     public float? Now(MenuValue<float>? value, float otherwise)

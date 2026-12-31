@@ -35,6 +35,11 @@ public interface IMenuModel
     /// </summary>
     float Moving(string name) => throw new ArgumentException($"Nothing called {name} moves.", nameof(name));
 
+    /// <summary>
+    /// Where the menu's tracks are, for one whose opening and closing are the core's, as the pause menu's are. Null for one that only its menu has any use for, which steps its own (<see cref="MenuRun"/>).
+    /// </summary>
+    MenuTracks? Tracks => null;
+
     /// <summary>The minimap, for a kind of menu that has one.</summary>
     IMinimap? Map => null;
 

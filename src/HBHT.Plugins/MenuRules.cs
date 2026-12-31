@@ -19,6 +19,7 @@ internal static partial class MenuRules
         MenuRecord menu => new Checker(menu, set).Problems(),
         MenuStyleRecord style => OfStyle(style, set),
         MenuLookRecord look => OfLook(look, set),
+        ActorRecord actor => OfParts(actor, set),
         GameRecord game => OfGame(game, set),
         _ => [],
     };
@@ -165,7 +166,7 @@ internal static partial class MenuRules
                 yield return ("elements", $"A menu has at most {MenuRecord.MostElements} elements, and this has {menu.Elements.Count}.");
                 yield break;
             }
-            foreach (var problem in Styles().Concat(Parameters()).Concat(InAll()))
+            foreach (var problem in Styles().Concat(Parameters()).Concat(InAll()).Concat(Tracks()))
                 yield return problem;
             foreach (var (name, element) in menu.Elements)
             {
@@ -288,7 +289,7 @@ internal static partial class MenuRules
                     yield return ("rows", $"{name} is in a row of {above.First(a => menu.Elements[a].Rows is not null)}'s, and a list can't be in another's row.");
             }
 
-            foreach (var problem in Parts(name, e, scope))
+            foreach (var problem in Parts(name, e, scope).Concat(Scenes(name, e, scope)))
                 yield return problem;
 
             // What it shows.
@@ -402,6 +403,18 @@ internal static partial class MenuRules
                 yield return ($"{field}.bind", $"{bind} is no {(typeof(T) == typeof(bool) ? "flag" : "number")}, so {name}'s {field} can't go by it.{Offer(scope, Can)}");
             if (its.Given is not null)
                 yield return ($"{field}.otherwise", $"There's always a {bind}, so {name}'s {field} has no use for otherwise: take it out. {(MenuValueConverter.HasStops(typeof(T)) ? "What it is at which number goes in stops." : "")}".TrimEnd());
+            if (its.Toward is { Count: > 0 } toward)
+            {
+                if (Find(bind, scope) is { IsTrack: false })
+                    yield return ($"{field}.toward", $"Only a track goes toward a stop, and {bind} is none: take toward out.");
+                foreach (var (to, along) in toward)
+                {
+                    if (menu.Tracks?.GetValueOrDefault(bind)?.Stops?.ContainsKey(to) == false)
+                        yield return ($"{field}.toward.{to}", $"{bind} has no stop called \"{to}\".{Forms.TypedPath.Likely(to, [.. menu.Tracks[bind].Stops.Keys])}");
+                    foreach (var problem in Value(name, field, new MenuValue<T>(bind, null, along), scope, isInRange, range))
+                        yield return (problem.Item1.Replace(".stops", $".toward.{to}", StringComparison.Ordinal), problem.Item2);
+                }
+            }
             if (its.Stops is not { } stops)
             {
                 if (typeof(T) == typeof(Rgba))

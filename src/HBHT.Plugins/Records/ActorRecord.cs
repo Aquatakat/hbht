@@ -33,6 +33,7 @@ namespace HBHT.Plugins.Records;
 /// <param name="Grips">The poses of its fingers as it holds things, one for each way of holding that it has one for (docs/formats/actors.md#grips). For a way that isn't here the nearest that is does.</param>
 /// <param name="Expressions">What its expressions are made of, for a model whose shape keys and animations aren't named for them. Any that isn't here is by those names.</param>
 /// <param name="Unblinking">It doesn't blink by itself, though its model has what it would blink by.</param>
+/// <param name="Parts">Names for parts of the model, each by what the model calls it, for a menu that shows some of them or goes by one (docs/systems/menus.md#scenes).</param>
 public sealed record ActorRecord(RecordId Id, [property: RefersTo(RecordTypes.Scene)] RecordId Scene, [property: KeepZero] int RootTransform, [property: KeepZero, KeyOf("states")] int InitialState,
     [property: KeyedList(nameof(ActorState.Index), Positional = true)] IReadOnlyList<ActorState> States,
     ActorHead? Head = null,
@@ -43,7 +44,8 @@ public sealed record ActorRecord(RecordId Id, [property: RefersTo(RecordTypes.Sc
     ActorLooking? Look = null,
     [property: KeyedList(nameof(ActorGrip.Grip))] IReadOnlyList<ActorGrip>? Grips = null,
     [property: KeyedList(nameof(ActorExpression.Expression))] IReadOnlyList<ActorExpression>? Expressions = null,
-    bool Unblinking = false)
+    bool Unblinking = false,
+    IReadOnlyDictionary<string, string>? Parts = null)
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ActorRecord, ActorState?[]> _byPosition = new();
 

@@ -41,6 +41,9 @@ public sealed record MenuPiece(string Element, int Row, ScreenRect Box, ScreenRe
     internal MenuClip? Cut { get; init; }
     internal MenuClip? CutInside { get; init; }
 
+    /// <summary>Its 3D scene, or null for none.</summary>
+    public MenuShownScene? Scene { get; init; }
+
     /// <summary>The minimap, for an element that shows it.</summary>
     internal MenuMinimap? Map { get; init; }
 
@@ -48,19 +51,36 @@ public sealed record MenuPiece(string Element, int Row, ScreenRect Box, ScreenRe
     internal bool MovesItself { get; init; }
 }
 
-/// <summary>An element that cuts off what's in it at its edges, wherever those are now.</summary>
-internal sealed class MenuClip(ScreenRect box, MenuMover? mover, bool movesItself, MenuClip? above)
+/// <summary>A side of a clip that isn't simply the element's: how far in it is, and the part of a scene that it goes by.</summary>
+/// <param name="Scene">The element that has the scene, or null for the clip's own side.</param>
+internal readonly record struct MenuClipSide(MenuNumber In, string? Scene = null, string? Part = null);
+
+/// <summary>An element that cuts off what's in it at its edges, wherever those are now, or at others.</summary>
+/// <param name="sides">Its left, top, right and bottom, or null for its own four.</param>
+internal sealed class MenuClip(ScreenRect box, MenuMover? mover, bool movesItself, MenuClip? above, MenuClipSide[]? sides = null)
 {
     /// <summary>Its edges now, within those it's in.</summary>
     public MenuRect Now { get; private set; }
 
-    /// <summary>Works its edges out, once those of what it's in have been.</summary>
-    /// <param name="onQuarters">Whether they go on quarters of a unit.</param>
-    public void Step(bool onQuarters)
+    /// <summary>Works its edges out, once those of what it's in have been, and what it goes by.</summary>
+    /// <param name="onLines">Whether they go on quarters of a unit, as what moves does on a screen of the menus' lines, and on whole ones where a scene says where they are.</param>
+    /// <param name="partAt">Where a part of an element's scene is drawn, or null where nothing's to be had of it.</param>
+    public void Step(MenuMoving moving, Func<string, string, System.Numerics.Vector2?> partAt, bool onLines)
     {
-        Now = MenuDrawn.Moved(box, mover, movesItself, onQuarters);
+        Now = MenuDrawn.Moved(box, mover, movesItself, onLines);
+        if (sides is not null)
+            Now = new(Side(0, Now.Left, 1), Side(1, Now.Top, 1), Side(2, Now.Right, -1), Side(3, Now.Bottom, -1));
         if (above is not null)
             Now = Now.Within(above.Now);
+
+        float Side(int i, float own, int inward)
+        {
+            var side = sides[i];
+            if (side.Scene is { } scene && partAt(scene, side.Part!) is { } part)
+                own = i % 2 == 0 ? part.X : part.Y;
+            own = MenuBinding.Finite(own + side.In.Now(moving) * inward);
+            return !onLines ? own : side.Scene is null ? MathF.Floor(own * 4) / 4 : MathF.Round(own);
+        }
     }
 }
 
@@ -118,6 +138,8 @@ internal static class MenuLayout
         /// <summary>How solid it is, but for what's worked out as it's drawn.</summary>
         public float Opacity = 1;
         public MenuMover? Mover;
+        public MenuShownScene? Scene;
+        public MenuClipSide[]? Sides;
 
         /// <summary>The width of its text's longest line, were it never wrapped.</summary>
         public int TextWidth;
@@ -134,11 +156,11 @@ internal static class MenuLayout
 
     /// <summary>Lays a menu out on a screen.</summary>
     /// <param name="imageSize">How many pixels an image is, before it's scaled.</param>
-    public static void Lay(MenuPlan plan, IMenuModel model, Func<RecordId, (int Width, int Height)> imageSize, ButtonPrompts prompts, int width, int height, Laid laid)
+    public static void Lay(PluginSet plugins, MenuPlan plan, IMenuModel model, Func<RecordId, (int Width, int Height)> imageSize, ButtonPrompts prompts, int width, int height, Laid laid)
     {
         laid.Clear();
         var screen = new Node(null, Plain, -1);
-        Fill(screen, plan.Parts, ScopeOf(plan, model), (imageSize, prompts), plan.Scale, null, laid);
+        Fill(screen, plan.Parts, ScopeOf(plan, model), (imageSize, prompts, plugins), plan.Scale, null, laid);
         (screen.Width, screen.Height) = (Bound(width), Bound(height));
         Widths(screen);
         Heights(screen);
@@ -176,6 +198,12 @@ internal static class MenuLayout
         /// <summary>What isn't simply drawn where it's laid out, each after what it's in, with the nodes that are its own and what it's in's.</summary>
         public List<(MenuMover Mover, object Node, object In)> Movers { get; } = [];
 
+        /// <summary>The 3D scenes.</summary>
+        public List<MenuPiece> Scenes { get; } = [];
+
+        /// <summary>Whether a clip's edges are anywhere but at its element's.</summary>
+        public bool HasSides { get; set; }
+
         /// <summary>What cuts off what's in it, each after what it's in. Empty where nothing moves.</summary>
         public List<MenuClip> Clips { get; } = [];
 
@@ -192,6 +220,8 @@ internal static class MenuLayout
             Movers.Clear();
             Clips.Clear();
             Groups.Clear();
+            Scenes.Clear();
+            HasSides = false;
         }
     }
 
@@ -225,7 +255,7 @@ internal static class MenuLayout
             if (scope.Now(value, otherwise) is { } now)
                 mover.Go(channel, now);
             else
-                mover.Follow(channel, value!.Value, scope.MovingBy(value.Value.Bind!)!);
+                mover.Follow(channel, value!.Value, scope.MovingBy(value.Value.Bind!)!.Value);
         }
     }
 
@@ -235,7 +265,7 @@ internal static class MenuLayout
     /// <summary>What names mean in a menu's own elements. A part that's looked at by itself is told nothing.</summary>
     private static MenuScope ScopeOf(MenuPlan plan, IMenuModel model) => new(model, plan.Model, Held: plan.Menu.Kind == MenuKind.Part ? new MenuHeld(plan.Menu, plan.Model, null) : null);
 
-    private static void Fill(Node node, List<MenuPlan.Part> parts, MenuScope scope, (Func<RecordId, (int Width, int Height)> ImageSize, ButtonPrompts Prompts) from, float scale, MenuMover? above, Laid laid)
+    private static void Fill(Node node, List<MenuPlan.Part> parts, MenuScope scope, (Func<RecordId, (int Width, int Height)> ImageSize, ButtonPrompts Prompts, PluginSet Plugins) from, float scale, MenuMover? above, Laid laid)
     {
         foreach (var part in parts)
         {
@@ -251,6 +281,10 @@ internal static class MenuLayout
             node.In.Add(made);
             if (made.Mover is { } mover)
                 laid.Movers.Add((mover, made, node));
+            if (e.Scene is { } shown)
+                made.Scene = new MenuShownScene(part.Name, shown, from.Plugins, scope);
+            if (e.Clip is { } edges && edges != new MenuClipping())
+                (made.Sides, laid.HasSides) = (SidesOf(edges, scope), true);
             if (part.Layout is { } layout)
             {
                 List<MenuButton>? buttons = part.Buttons.Count > 0 ? [] : null;
@@ -267,7 +301,7 @@ internal static class MenuLayout
             }
             if (e.Rows is not { } rows)
             {
-                Fill(made, part.Parts, part.Held is { } held ? new MenuScope(scope.Model, held.Model, Held: held, Outer: scope) : scope, from, scale, made.Mover ?? above, laid);
+                Fill(made, part.Parts, part.Held is { } held ? new MenuScope(scope.Model, held.Model, Held: held, Outer: scope, Prefix: part.Name + ".") : scope, from, scale, made.Mover ?? above, laid);
                 // What's in the element that holds the part means there what it says.
                 if (part.Slotted.Count > 0 && scope.Outer is { } outer)
                     Fill(made, part.Slotted, outer, from, scale, made.Mover ?? above, laid);
@@ -298,6 +332,17 @@ internal static class MenuLayout
         }
 
         static int Rounded(float size) => Bound((long)MathF.Round(size, MidpointRounding.AwayFromZero));
+    }
+
+    private static MenuClipSide[] SidesOf(MenuClipping clip, MenuScope scope)
+    {
+        return [Side(clip.Left, clip.Follow?.Left), Side(clip.Top, clip.Follow?.Top), Side(clip.Right, clip.Follow?.Right), Side(clip.Bottom, clip.Follow?.Bottom)];
+
+        MenuClipSide Side(MenuValue<float>? by, string? follows)
+        {
+            var into = scope.Number(by, 0);
+            return follows?.LastIndexOf('.') is > 0 and var dot ? new(into, scope.Prefix + follows[..dot], follows[(dot + 1)..]) : new(into);
+        }
     }
 
     private static string TextOf(IReadOnlyList<MenuTextPart> parts, MenuScope scope, Func<string, string> button)
@@ -601,26 +646,28 @@ internal static class MenuLayout
         var box = BoxOf(node);
         var inside = new ScreenRect(box.Left + Off(node.Padding.Left), box.Top + Off(node.Padding.Top), box.Right - Off(node.Padding.Right), box.Bottom - Off(node.Padding.Bottom));
         var within = clip;
-        if (e.Clip)
+        if (e.Clip is not null)
         {
             within = (clip is not { Box: var outer } ? box
                 : new ScreenRect(Math.Max(outer.Left, box.Left), Math.Max(outer.Top, box.Top), Math.Min(outer.Right, box.Right), Math.Min(outer.Bottom, box.Bottom)), clip?.Moved);
             // With nothing that moves there's no working it out again.
-            if (laid.Movers.Count > 0)
+            if (laid.Movers.Count > 0 || laid.HasSides)
             {
-                within = within.Value with { Moved = new MenuClip(box, mover, node.Mover is not null, clip?.Moved) };
+                within = within.Value with { Moved = new MenuClip(box, mover, node.Mover is not null, clip?.Moved, node.Sides) };
                 laid.Clips.Add(within.Value.Moved!);
             }
         }
         if (node.Part is { } part)
         {
             var map = e.Map is not null ? laid.MapOf(part.Name) : null;
-            if (part.Look is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null)
+            if (part.Look is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null || node.Scene is not null)
             {
                 laid.Pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, part.Look, node.Image, node.Run, part.Font, part.FontScale, node.IsChosen, clip?.Box, within?.Box)
                 {
-                    Mover = mover, MovesItself = node.Mover is not null, Buttons = node.Buttons, ImageSize = node.Scaled, Cut = clip?.Moved, CutInside = within?.Moved, Map = map, Group = group,
+                    Mover = mover, MovesItself = node.Mover is not null, Buttons = node.Buttons, ImageSize = node.Scaled, Cut = clip?.Moved, CutInside = within?.Moved, Map = map, Group = group, Scene = node.Scene,
                 });
+                if (node.Scene is not null)
+                    laid.Scenes.Add(laid.Pieces[^1]);
             }
         }
         if (e.Rows is not null)

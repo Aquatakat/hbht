@@ -18,7 +18,7 @@ public static partial class FieldText
     {
         null => "",
         JsonValue v when v.TryGetValue(out string? text) => text,
-        JsonObject o when type.Kind == FieldKind.Bound && o[MenuValueConverter.Bind] is { } bind =>
+        JsonObject o when type.Kind == FieldKind.Bound && o[MenuValueConverter.Bind] is { } bind && o[MenuValueConverter.Toward] is null =>
             $"{{{bind}}}" + (o[MenuValueConverter.Stops] is JsonArray stops ? " " + string.Join("; ", stops.Select(s => s is JsonArray and [var at, var there] ? $"{at?.ToJsonString()}: {Of(there, type.Element!)}" : s?.ToJsonString())) : "")
                 + (o[MenuValueConverter.Otherwise] is { } otherwise ? $" or {Of(otherwise, type.Element!)}" : ""),
         JsonArray a when type.Kind is FieldKind.Vector or FieldKind.Colour or FieldKind.Numbers => string.Join(", ", a.Select(n => n?.ToJsonString() ?? "none")),

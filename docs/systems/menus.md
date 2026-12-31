@@ -17,7 +17,7 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 
 ## The records
 
-**A menu**, such as `aidyn:menu/conversation`, has its `kind`, which says what model it shows; its `resolution`; `fadeIn` and `fadeOut` in ticks; its `styles`; and its `elements`. `aidyn:game/0`'s `menus` names the one that's used for each kind.
+**A menu**, such as `aidyn:menu/conversation`, has its `kind`, which says what model it shows; its `resolution`; `fadeIn` and `fadeOut` in ticks; its [`tracks` and `transitions`](#tracks); its `styles`; and its `elements`. `aidyn:game/0`'s `menus` names the one that's used for each kind.
 
 **`resolution`** is `Lines`, drawn in as many lines as its [style](#styles) is tall and scaled up by the player's filter, or `Native`, drawn at the window's own pixels ([ui](ui.md#a-native-screen)). The layout is the same either way, in whole units of the menu's own.
 
@@ -31,7 +31,7 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 | `stack`, `gap`, `align` | Puts what's in it side by side or one under another |
 | `padding`, `margin` | Room inside its edges and outside them, by side |
 | `rows` | Has what's in it drawn once for each row of a list |
-| `visible`, `opacity`, `clip` | Whether it's there, how solid it is, and whether it cuts off what's in it |
+| `visible`, `opacity`, `clip` | Whether it's there, how solid it is, and whether it [cuts off what's in it](#edges) |
 | `group` | Has it and all in it [fade as one picture](#one-picture) |
 | `menu`, `with`, `slot` | Has it hold [a part](#parts) |
 | `shift`, `orbit`, `glide` | [Moves it](#what-moves-without-laying-out), with what's in it, from where it's laid out |
@@ -39,7 +39,9 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 | `scale`, `turn`, `tint` | How its own `image` is drawn: so many times its size, turned about its middle in degrees clockwise, and times a colour, how solid it is too |
 | `map` | Has it show [the minimap](#the-minimap) |
 
-There's no type of element: any can have a box, a picture, the minimap, a text and others in it, drawn in that order.
+| `scene` | Has it show [a 3D scene](#scenes) |
+
+There's no type of element: any can have a box, a picture, a 3D scene, the minimap, a text and others in it, drawn in that order.
 
 ### Parts
 
@@ -55,6 +57,40 @@ A **part** is a menu of the kind `Part`, which other menus hold: an element's `m
 ### One picture
 
 An element with **`group`** fades with all that's in it as one picture, by its own opacity and those of what it's in. Without it, each thing fades by itself, and what's under another shows through. One in another is only faded, and the menu's own `fadeIn` and `fadeOut` do it to every group and everything else apart. It costs a copy of the screen, and only while it's between gone and solid.
+
+### Tracks
+
+A **track** is a line that something in a menu goes along by itself, a step each tick, with named `stops`. It's a moving value by its name, so whatever can go by one of the model's goes by it, and it's what a scroll unrolls by. `MenuTracks` keeps them, and those of the parts in the menu, whatever the style is.
+
+- **Transitions send them along.** A menu's `transitions`, by the names the game begins them by, `opening` and `closing`, have `moves`, by track: the stop it goes `to`, the one it starts `from`, or none for where it is, and how many ticks it `wait`s first. A part's track is called by the element that holds the part and its own name, `scroll.unroll`, and only the menu itself has transitions.
+- **`input`** is how many ticks in the menu takes presses, whatever's still moving; without it, it's once all is where it's going. Only a kind whose opening is the core's goes by it, as others say themselves when they take presses.
+- **It always ends.** A transition that isn't there takes no time, and none takes more than 600 ticks. So a menu can be opened and closed whatever its record says.
+- **A menu is there until its closing is done,** and then has its `fadeOut`.
+- **`toward`**, beside a property's `stops`, has others while the track is going to a stop or is there: `{ "bind": "unroll", "stops": [[2, 0], [13, 1]], "toward": { "below": [[0, 0], [12, 1]] } }`. What fades in as it comes can fade out by another line as it goes. It's typed as JSON in the form.
+- **`out` and `back`** are the animations a [scene](#scenes) on the track plays as it goes up and down: each `at` a place, with a `request` or an `animation`, and the frame it's there at, `from`. With no `back`, `out` is played backwards.
+
+### Edges
+
+**`clip`** cuts off what's in an element, not its own box. `{}` is at its edges. `left`, `top`, `right` and `bottom` are how far in from those it is, or by a moving value. `follow` has a side go by a part of a scene, `left_end.left_roller`: the element that has the scene, and the part; it's at the part's middle as that's drawn, and the numbers are from there. On a menu of the menus' lines a followed side is on whole pixels.
+
+### Scenes
+
+An element's **`scene`** is a 3D scene drawn in its box, over its picture and under its text, at the menu's own resolution: so what's modelled and what's drawn beside it are as fine as each other, in lines or native.
+
+| Fields | |
+| --- | --- |
+| `of` | An actor or a scene, the game's or a mod's |
+| `show` | The parts that are drawn, or none for all |
+| `track`, `holds` | The [track](#tracks) it plays along, and a stop it goes no further than, `while` something is so |
+| `request`, `animation` | With no track: what an actor's asked, or the animation, over and over. An actor with neither stands idle |
+| `x`, `turn` | How far it's moved to the side, in the scene's units, and turned about its up. Both can go by a moving value |
+| `camera` | Where it's seen from: `at`, what it `aim`s at, `fov`, and how `tall` on the screen what that sees is. With none it's from the front, with all of it in sight |
+| `light` | With none it's lit from the front. `own` has the lights in the scene itself, `ambient` is from everywhere, and `lamps`, up to four, are far off |
+
+- **A part has a name:** `parts` in the actor's record gives them, as the scroll's `left_roller`, and what the model calls it does as well, `transform 5` or what a mod's author called a bone.
+- **`camera.follow`** has the camera go to the side with a part once that's past `left` or `right`, and the picture out by as much, so that something that slides off the screen isn't seen from an angle.
+- **The core says what it plays and where it stands** (`MenuShownScene`), and the view poses it (`MenuSceneView`) and is asked where a part is (`IMenuScenes`). None of that reaches the core. It's drawn again only when it's otherwise.
+- There are none in a list's rows. Each is a viewport and a copy of its model, so a menu wants few.
 
 ### The order they're drawn in
 
@@ -111,7 +147,7 @@ A text names what it shows in braces, `{speaker.name}`. There's no way to write 
 
 **A number, a size or a colour goes by a number with `stops`:** `{ "bind": "time.hour", "stops": [[5, 0.3], [7, 0.6]] }`. Each stop is at a number and says what the property is there, with an even way between two, and past the ends it stays. A flag is 0 or 1. A size's stops are all pixels or all shares. A number with no `stops` is the value as it is. `MenuValue<T>` is the one shape for a property that can be bound (`MenuBinding` works one out).
 
-**Some values move.** The way the camera looks and the hour are different at every frame, so a menu isn't laid out again for them (`MenuValueInfo.IsMoving`): the model's `Version` doesn't go up, and they're asked for as the menu is drawn (`IMenuModel.Moving`). So only what's worked out then can go by one: `opacity`, `tint`, `shift`, `orbit` and `turn`. Those go by any other number too, and so do `x`, `y`, `width`, `height` and their least and most.
+**Some values move.** The way the camera looks and the hour are different at every frame, so a menu isn't laid out again for them (`MenuValueInfo.IsMoving`): the model's `Version` doesn't go up, and they're asked for as the menu is drawn (`IMenuModel.Moving`). So only what's worked out then can go by one: `opacity`, `tint`, `shift`, `orbit`, `turn`, `clip` and a `scene`'s `x` and `turn`. Those go by any other number too, and so do `x`, `y`, `width`, `height` and their least and most.
 
 In the form and on the command line a bound value is typed on one line, `{speaker.portrait} or aidyn:image/0x0125` and `{raised} 0: 42; 1: -14`, and a size as `120`, `50%`, `content` or `fill`.
 
@@ -233,6 +269,7 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - A menu in no style, a root that isn't there or is in another element, and a height out of range: 240 to 1,080 for a `Lines` menu, and 100 to 4,096 for a `Native` one.
 - A style with no name, or whose lines aren't from 240 to 1,080. A look in place of itself, or of one that gives way to it in its turn, or one with no colour in place of one that has.
 - A part that isn't one, that comes round to itself, or that makes the menu more than 1,024 elements or 24 deep in all; what it isn't told and has to be, what it has no parameter for, and what's of another sort; something in an element whose part has no slot; and `slot` or `parameters` in a menu that's no part.
+- A track or a stop that isn't there, a transition the kind hasn't got or that takes more than ten seconds, and transitions in a part. A scene with no size, in a row, of parts the model hasn't, or whose track plays nothing; a request to what's no actor; and a camera that looks at where it is.
 - A game with no menu for a kind, or one of another kind.
 
 **The game refuses to start with a mod whose menu has a problem,** as with any other ([plugins](plugins.md)). The editor goes on: a patch with something in it that can't be read doesn't apply, a menu that can't be had gives way to the base game's (`MenuPlan.Used`), and one that can be read but not worked out loses the elements that are in nothing, with a share of nothing taken as 0. One with no root to go by shows every element that's in no other. Laying out never throws, and always ends: `MenuLayoutTests` gives it thousands of random menus and texts.

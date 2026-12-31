@@ -143,9 +143,9 @@ public sealed class MenuRecordTests : IDisposable
     /// <summary>What's refused of a value that something goes by, in the trek HUD, which has some that move.</summary>
     public static TheoryData<string, string, string> BrokenValues => new()
     {
-        { """{ "hud": { "x": { "bind": "heading" } } }""", "hud.x.bind", "heading changes all the time, and the menu isn't laid out again for it, so x can't go by it. What can is opacity, tint, shift, orbit and turn." },
-        { """{ "hud": { "visible": { "bind": "time.hour" } } }""", "hud.visible.bind", "time.hour changes all the time, and the menu isn't laid out again for it, so visible can't go by it. What can is opacity, tint, shift, orbit and turn." },
-        { """{ "map": { "map": { "whole": { "bind": "heading" } } } }""", "map.map.whole.bind", "heading changes all the time, and the menu isn't laid out again for it, so map.whole can't go by it. What can is opacity, tint, shift, orbit and turn." },
+        { """{ "hud": { "x": { "bind": "heading" } } }""", "hud.x.bind", "heading changes all the time, and the menu isn't laid out again for it, so x can't go by it. What can is opacity, tint, shift, orbit, turn, clip and scene." },
+        { """{ "hud": { "visible": { "bind": "time.hour" } } }""", "hud.visible.bind", "time.hour changes all the time, and the menu isn't laid out again for it, so visible can't go by it. What can is opacity, tint, shift, orbit, turn, clip and scene." },
+        { """{ "map": { "map": { "whole": { "bind": "heading" } } } }""", "map.map.whole.bind", "heading changes all the time, and the menu isn't laid out again for it, so map.whole can't go by it. What can is opacity, tint, shift, orbit, turn, clip and scene." },
         { """{ "hud": { "x": { "bind": "date" } } }""", "hud.x.bind", "date is no number, so hud's x can't go by it. There's raised, outdoors, sky, minimap, moon.phase, moon.waxing, gold." },
         { """{ "hud": { "x": { "bind": "rasied" } } }""", "hud.x.bind", "hud goes by \"rasied\", and the trek HUD knows nothing called that. There's raised, outdoors, sky, minimap, moon.phase, moon.waxing, gold." },
         { """{ "hud": { "x": { "bind": "raised", "stops": [[1, 5], [0, 6]] } } }""", "hud.x.stops", "Stop 2 of hud's x is at 0, and the one before it at 1: they go from the least to the most, and no two are alike." },
@@ -221,6 +221,47 @@ public sealed class MenuRecordTests : IDisposable
     {
         var problem = Assert.Single(With($$"""{ "id": "moda:menu/p", "kind": "Part", "resolution": "Lines", "parameters": {{parameters}}, "elements": { "e": {} } }""").ValidateHeld().Problems);
         Assert.Equal(($"parameters.{path}", message), (problem.Path, problem.Message));
+    }
+
+    /// <summary>What's refused of tracks, transitions, clips and scenes, in the trek HUD.</summary>
+    public static TheoryData<string, string, string> BrokenTracks => new()
+    {
+        { """ "tracks": { "raised": { "stops": { "a": 0 } } } """, "tracks.raised", "\"raised\" already means something in the trek HUD, so a track can't be called that." },
+        { """ "tracks": { "t": { "stops": {} } } """, "tracks.t.stops", "t has nowhere to stop: give it at least one, such as { \"shut\": 0, \"open\": 30 }." },
+        { """ "tracks": { "t": { "stops": { "a": 0 }, "out": [{ "at": 0 }] } } """, "tracks.t.out[0]", "It plays either what a request asks of an actor or an animation: give it one of request and animation." },
+        { """ "transitions": { "opened": {} } """, "transitions.opened", "The trek HUD has no transition called \"opened\". There's opening, closing." },
+        { """ "transitions": { "opening": { "moves": [{ "track": "t", "to": "a" }] } } """, "transitions.opening.moves[t]", "Neither the menu nor a part in it has a track called \"t\"." },
+        { """ "tracks": { "t": { "stops": { "shut": 0 } } }, "transitions": { "opening": { "moves": [{ "track": "t", "to": "shutt" }] } } """, "transitions.opening.moves[t].to", "t has no stop called \"shutt\". Did you mean shut?" },
+        { """ "tracks": { "t": { "stops": { "a": 0, "b": 601 } } }, "transitions": { "opening": { "moves": [{ "track": "t", "from": "a", "to": "b" }] } } """, "transitions.opening.moves[t]",
+            "It would take more than 600 ticks, ten seconds, which is the most: the menu is open or closed by then wherever its tracks are." },
+        { """ "transitions": { "opening": { "input": 601 } } """, "transitions.opening.input", "A menu takes presses within 600 ticks of coming up, and there are 60 in a second." },
+        { """ "elements": { "hud": { "opacity": { "bind": "heading", "toward": { "a": [[0, 1], [1, 0]] } } } } """, "elements.hud.opacity.toward", "Only a track goes toward a stop, and heading is none: take toward out." },
+        { """ "tracks": { "t": { "stops": { "a": 0 } } }, "elements": { "hud": { "opacity": { "bind": "t", "toward": { "b": [[0, 1], [1, 0]] } } } } """, "elements.hud.opacity.toward.b", "t has no stop called \"b\". Did you mean a?" },
+        { """ "elements": { "hud": { "clip": { "follow": { "left": "map" } } } } """, "elements.hud.clip.follow.left", "\"map\" is no part of a scene here: it's the name of an element with a scene, a dot, and the part's name, such as left_end.roller." },
+        { """ "elements": { "hud": { "clip": { "follow": { "left": "map.x" } } } } """, "elements.hud.clip.follow.left", "map has no scene, so there's no x to go by." },
+        { """ "elements": { "hud": { "clip": { "left": 5000 } } } """, "elements.hud.clip.left", "hud's clip.left is at most 4096 pixels either way." },
+        { """ "elements": { "s": { "height": 5, "scene": { "of": "moda:scene/x" } } } """, "elements.s.scene", "s shows a scene, which has no size of its own: give s a width." },
+        { """ "elements": { "s": { "width": 5, "height": 5, "scene": { "of": "moda:scene/x", "request": "aidyn:request/2" } } } """, "elements.s.scene.request", "Only an actor takes requests, and moda:scene/x is a scene: give it an animation." },
+        { """ "elements": { "s": { "width": 5, "height": 5, "scene": { "of": "moda:scene/x", "camera": { "at": [0, 0, 0] } } } } """, "elements.s.scene.camera.at", "The camera is where it's looking, so there's no telling which way that is: move one of them." },
+        { """ "tracks": { "t": { "stops": { "a": 0 } } }, "elements": { "s": { "width": 5, "height": 5, "scene": { "of": "moda:scene/x", "track": "t" } } } """, "elements.s.scene.track", "t says no animations for s to play along it: give it an out." },
+        { """ "elements": { "s": { "parent": "party", "width": 5, "height": 5, "scene": { "of": "moda:scene/x" } } } """, "elements.s.scene", "s is in a list's row, and a scene is drawn by itself, not for each: put it outside the list." },
+    };
+
+    [Theory]
+    [MemberData(nameof(BrokenTracks))]
+    public void AProblemWithATrackOrASceneSaysWhatToWrite(string fields, string path, string message)
+    {
+        var problem = Assert.Single(With($$"""{ "patch": "aidyn:menu/trek_hud", {{fields}} }""").ValidateHeld().Problems, p => !p.Message.Contains("moda:scene/x isn't", StringComparison.Ordinal));
+        Assert.Equal((path, message), (problem.Path, problem.Message));
+    }
+
+    [Fact]
+    public void WhatGoesTowardAStopReadsBackAsItsWritten()
+    {
+        var json = JsonNode.Parse("""{ "bind": "t", "stops": [[2, 0.5], [13, 1]], "toward": { "below": [[0, 0], [12, 1]] } }""")!;
+        Assert.True(JsonNode.DeepEquals(json, JsonSerializer.SerializeToNode(json.Deserialize<MenuValue<float>>(PluginJson.Options), PluginJson.Options)));
+        var type = FieldType.Of(typeof(MenuValue<float>));
+        Assert.True(JsonNode.DeepEquals(json, FieldText.Read(FieldText.Of(json, type), type)));
     }
 
     [Fact]

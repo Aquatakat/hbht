@@ -47,7 +47,7 @@ public sealed class PosedScene
     /// <summary>Poses it.</summary>
     /// <param name="animation">The animation, or null for it to be at rest.</param>
     /// <param name="clock">How far into it, from 1.</param>
-    public void Pose(RecordId? animation, int clock)
+    public void Pose(RecordId? animation, double clock)
     {
         if (animation is { } its && _player is not null && _player.HasAnimation(SceneNames.Animation(its)))
         {
@@ -71,16 +71,23 @@ public sealed class PosedScene
         _skinned?.Update();
         if (_shapes is null)
             return;
-        _face!.At(animation, clock - 1, _weights);
+        _face!.At(animation, (int)clock - 1, _weights);
         _shapes.Set(_weights);
     }
+
+    /// <summary>How many ticks one of its animations is, or 0 for one it hasn't got.</summary>
+    public int LengthOf(RecordId animation) => _player is not null && _player.HasAnimation(SceneNames.Animation(animation)) ? (int)Math.Round(_player.GetAnimation(SceneNames.Animation(animation)).Length * 60) : 0;
 
     /// <summary>Has its scrolling textures as they are once it's been drawn so many times.</summary>
     public void Scroll(int draws) => _scrolling?.DrawTo(draws);
 
     private void Rest()
     {
+        // Its own camera and lights may have been let go of.
         foreach (var (node, at) in _rest)
-            node.Transform = at;
+        {
+            if (GodotObject.IsInstanceValid(node))
+                node.Transform = at;
+        }
     }
 }
