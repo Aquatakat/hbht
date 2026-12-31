@@ -312,6 +312,33 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Contains("{button.use} is the button for a control, so a row can't be called \"button\".", Messages(Patch("""{ "choices": { "rows": { "bind": "choices", "as": "button" } } }""")));
     }
 
+    /// <summary>What one name or number stands for a list of is typed on a line in the form, and one alone stays alone.</summary>
+    [Theory]
+    [InlineData("is", "MustTake", "\"MustTake\"")]
+    [InlineData("is", "3", "3")]
+    [InlineData("is", "MustTake, Making", """["MustTake","Making"]""")]
+    [InlineData("is", "2, 3", "[2,3]")]
+    [InlineData("on", "line, party", """["line","party"]""")]
+    public void NamesAndNumbersAreTypedOnALine(string field, string typed, string json)
+    {
+        var type = FieldType.Of(RecordSchema.Find(field == "is" ? typeof(MenuGate) : typeof(MenuChange), field)!);
+        Assert.Equal(FieldKind.Names, type.Kind);
+        var value = FieldText.Read(typed, type);
+        Assert.Equal(json, value!.ToJsonString());
+        Assert.Equal(typed, FieldText.Of(value, type));
+        Assert.Equal(json, TypedPath.Value(json.StartsWith('[') ? json : typed, type)!.ToJsonString());
+    }
+
+    /// <summary>A colour that's given where one could be bound is typed as any colour is.</summary>
+    [Fact]
+    public void AGivenColourReadsBackWhereOneCouldBeBound()
+    {
+        var type = FieldType.Of(RecordSchema.Find(typeof(MenuElement), "tint")!);
+        var text = FieldText.Of(new JsonArray(103, 70, 60, 255), type);
+        Assert.Equal("103, 70, 60, 255", text);
+        Assert.Equal("[103,70,60,255]", FieldText.Read(text, type)!.ToJsonString());
+    }
+
     /// <summary>A value that's one of a few names is gone by with those alone.</summary>
     [Fact]
     public void AGateGoesByTheNamesThatAValueMayBe()

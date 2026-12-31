@@ -22,6 +22,9 @@ public static partial class FieldText
             $"{{{bind}}}" + (o[MenuValueConverter.Stops] is JsonArray stops ? " " + string.Join("; ", stops.Select(s => s is JsonArray and [var at, var there] ? $"{at?.ToJsonString()}: {Of(there, type.Element!)}" : s?.ToJsonString())) : "")
                 + (o[MenuValueConverter.Otherwise] is { } otherwise ? $" or {Of(otherwise, type.Element!)}" : ""),
         JsonArray a when type.Kind is FieldKind.Vector or FieldKind.Colour or FieldKind.Numbers => string.Join(", ", a.Select(n => n?.ToJsonString() ?? "none")),
+        // A colour that's given where one could have come from the menu.
+        JsonArray when type.Kind == FieldKind.Bound => Of(value, type.Element!),
+        JsonArray a when type.Kind == FieldKind.Names => string.Join(", ", a.Select(n => Of(n, type.Element!))),
         _ => value.ToJsonString(PluginJson.Options),
     };
 
@@ -43,6 +46,9 @@ public static partial class FieldText
                 if (type.Element!.Kind == FieldKind.Number)
                     RefuseDecimalCommas(text);
                 return new JsonArray([.. Parts(text).Select(p => Read(p, type.Element!))]);
+            case FieldKind.Names:
+                var names = Parts(text).Select(p => MenuGate.NumberOf(p) is { } number ? JsonValue.Create(number) : JsonValue.Create(p)).ToList();
+                return names is [var alone] ? alone : new JsonArray([.. names]);
             case FieldKind.Vector:
                 RefuseDecimalCommas(text, type.Count);
                 var parts = Parts(text);
