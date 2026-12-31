@@ -985,7 +985,7 @@ Seven kinds, all on one `MenuTab` that `PartyViews` makes, for the pause menu an
 **One kind for the screen, and one for the held menus.** A mod can patch any element of the screen by itself, and a HUD of its own moves the portraits, the log and the radar about together, so they're in one menu. A held menu comes and goes, takes the pointer and has a cursor, so it's its own. Sense Aura's lines, and that there's nothing to choose, are [popups](#the-popup) about `Anything`.
 
 - `battle` is the whole screen. `log` is in the middle of its foot, `radar` at the foot on the right, and each side's column is the original's frame against its own edge, so that a wide screen has the columns at its sides.
-- **Each side has three lists,** `party_frames`, `party_portraits` and `party_bars` and the enemies' the same, one over another, as 1.0 draws every frame before any portrait. None has a `stack`: a row is a place by its `number`.
+- **Each side has three lists,** `party_frames`, `party_portraits` and `party_bars` and the enemies' the same, one over another, as 1.0 draws every frame before any portrait. None has a `stack`: a row is a place by its `number`, and where two portraits cross, whoever came into the battle later is over the other (`MenuListInfo.IsDrawnByKey`).
 - **A portrait** comes in from the middle by `enter`, glides 60 ticks between places with its own ease each way (`easeBy`), and is on whole pixels (`snap`). Its skull is always over it, clear until they fall, as one that came up then would be its last size at once.
 - **The radar's dots** are on an `orbit` by `bearing` and `distance`, held at 20 pixels by the stops' end, a picture for each thing an aim can make of them. The track `beat` goes round by itself, which is what those that a spell takes throb by.
 - **Letting the button go chooses the cursor's row,** whatever is drawn, so the list has `carriesCursor`: the wheel brings the cursor along.
@@ -998,7 +998,7 @@ Seven kinds, all on one `MenuTab` that `PartyViews` makes, for the pause menu an
 - The held list gets to the cursor in 2 ticks however far that is, where 1.0's goes 10 pixels in each. The space under its last row isn't pointed at.
 - A popup fades over 4 ticks, as every popup does.
 - A bar may be a pixel taller where the health left comes to a whole number of them exactly, and one dot in some thousands is a pixel off, both by the last digit of a sum.
-- Two portraits that cross are drawn by their places, not in the battle's order, and a menu style that's picked in the middle of a slide has every portrait in its place at once.
+- A menu style that's picked in the middle of a slide has every portrait in its place at once.
 
 ## A menu of a mod's own
 

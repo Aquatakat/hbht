@@ -101,6 +101,8 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
         screen.Step(1);
         Assert.InRange(screen.Image("enemy_portrait", 1).X, joiner.X - 3, joiner.X + 1);
         Assert.InRange(screen.Image("enemy_portrait", 4).Y, fallen.Y, fallen.Y + 5);
+        // Whoever comes on is drawn over the one they cross.
+        Assert.Equal([4, 1], screen.Run.Pieces.Where(p => p.Element == "enemy_portrait" && p.Row is 1 or 4).Select(p => p.Row));
         screen.Step(29);
         Assert.Equal((274, 20, 23, 23), screen.Image("party_portrait", 0));
         // The skull goes with the portrait it's over, all the way.

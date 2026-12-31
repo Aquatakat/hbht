@@ -421,6 +421,8 @@ internal static class MenuLayout
             }
             for (var i = 0; i < count; i++)
                 made.In.Add(RowOf(i, made.Mover ?? above, laid));
+            if (list.IsDrawnByKey && e.Stack is null)
+                made.In.Sort((a, b) => ((int)a.Key!).CompareTo((int)b.Key!));
 
             MenuScope At(int i) => scope with { List = list, As = rows.As, Row = i };
 

@@ -41,7 +41,7 @@ public static partial class MenuModels
             new(MemberHealthNow, MenuValueKind.Number, "Their hit points, or 0 once they're out of the fight."),
             new(MemberHealthMost, MenuValueKind.Number, "The most hit points they can have."),
             new(FighterEffects, MenuValueKind.Text, "The spells and potions working on them, by name, with commas between."),
-        ], Key: FighterKey),
+        ], Key: FighterKey) { IsDrawnByKey = true },
         new(Enemies, "The enemies' places: four for those on the field, and then the reserves'.", HasCursor: false,
         [
             .. OfFighters,
@@ -49,7 +49,7 @@ public static partial class MenuModels
             new(HiddenHealthNow, MenuValueKind.Number, "Their hit points, or 0 once they're out of the fight. The game doesn't tell the player, but for how much of it is left."),
             new(HiddenHealthMost, MenuValueKind.Number, "The most hit points they can have. The game doesn't tell the player, but by Sense Aura."),
             new(HiddenEffects, MenuValueKind.Text, "The spells and potions working on them, by name, with commas between. The game doesn't tell the player."),
-        ], Key: FighterKey),
+        ], Key: FighterKey) { IsDrawnByKey = true },
         new(Bodies, "Everyone on the radar.", HasCursor: false,
         [
             new(BodyKey, MenuValueKind.Number, "Which body it is, the same for as long as it's there."),

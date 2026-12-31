@@ -48,6 +48,9 @@ public sealed record MenuValueInfo(string Name, MenuValueKind Kind, string Descr
 /// <param name="Key">The value that no two rows share and that a row keeps wherever in the list it goes, such as whose portrait it is, or null for rows that are only told by their places.</param>
 public sealed record MenuListInfo(string Name, string Description, bool HasCursor, IReadOnlyList<MenuValueInfo> Values, string? Key = null)
 {
+    /// <summary>Whether its rows are drawn by their <see cref="Key"/>, a number, where they've places of their own and not a stack's: of two that cross, whoever came later is over the other.</summary>
+    public bool IsDrawnByKey { get; init; }
+
     /// <summary>A row's value by its name, whether it's the cursor's among them.</summary>
     public MenuValueInfo? Value(string name) => Values.FirstOrDefault(v => v.Name == name) ?? (HasCursor && name == MenuModels.Chosen ? CursorsRow : null);
 
