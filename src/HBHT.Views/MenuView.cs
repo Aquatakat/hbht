@@ -120,7 +120,11 @@ public partial class MenuView : Control
             Menu.Resize((int)Size.X, (int)Size.Y);
     }
 
-    public override void _Process(double delta) => CatchUp();
+    public override void _Process(double delta)
+    {
+        DrawWaiting();
+        CatchUp();
+    }
 
     /// <summary>The row of one of the menu's lists that's under a point of its screen, or null.</summary>
     public MenuRowPlace? RowAt(Vector2 at)

@@ -18,7 +18,22 @@ public partial class MenuView
     {
         _hosted[screen] = view;
         view.SetAnchorsPreset(LayoutPreset.TopLeft);
+        if (_waiting is null)
+            AddChild(_waiting = new Control { Modulate = Colors.Transparent, MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Disabled, MouseFilter = MouseFilterEnum.Ignore });
+        view.GetParent()?.RemoveChild(view);
+        _waiting.AddChild(view);
+        _isWaitingNew = true;
         QueueRedraw();
+    }
+
+    // A screen is drawn once, unseen, as it's handed over. What it draws the first time takes a while to load, which would show as a halt were it first drawn as its paper came into sight.
+    private Control? _waiting;
+    private bool _isWaitingNew;
+
+    private void DrawWaiting()
+    {
+        _waiting?.Visible = _isWaitingNew;
+        _isWaitingNew = false;
     }
 
     /// <summary>The screen in one of the menu's pieces that it has been handed, or null.</summary>
