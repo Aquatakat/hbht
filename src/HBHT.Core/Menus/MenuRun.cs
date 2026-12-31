@@ -204,6 +204,8 @@ public sealed class MenuRun
         var isLaid = _version != version || _laidFor != screen || _prompted != prompted || _isTurned;
         if (isLaid && version > 0)
         {
+            if (_version >= 0 && Model.StartedFrom != _startedFrom)
+                _scrollers.Restart();
             // What changes set out as it did, which was since the last look, or a few ticks ago where that's long since.
             Lay(_plan, screen, isAfresh: _version < 0 || Model.StartedFrom != _startedFrom, isSeen: was > 0, Math.Max(clock, _clock - LongestFrame));
             (_version, _laidFor, _startedFrom, _prompted, _shownFrom, _isTurned) = (version, screen, Model.StartedFrom, prompted, Model.ShownFrom, false);

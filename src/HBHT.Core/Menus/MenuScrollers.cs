@@ -14,6 +14,13 @@ internal sealed class MenuScrollers(IReadOnlyList<MenuScrolled>? from = null)
     /// <summary>Starts another layout, which may be gone through twice.</summary>
     public void Next() => _layout++;
 
+    /// <summary>Has every list start from its first row again, as the menu has begun again on something else.</summary>
+    public void Restart()
+    {
+        foreach (var (_, its) in _all)
+            its.Restart();
+    }
+
     /// <summary>Starts going through a layout.</summary>
     public void Begin() => _asked.Clear();
 

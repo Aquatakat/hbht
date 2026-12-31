@@ -89,6 +89,13 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
         its.Top = row == 0 ? 0 : (int)Math.Min((long)_rows[row - 1].Top + _rows[row - 1].Height + _gap, int.MaxValue / 4);
     }
 
+    /// <summary>Has it start from its first row again, as what it lists is another's. One that's to stay by a row does.</summary>
+    public void Restart()
+    {
+        (Target, _heldAt) = (0, null);
+        _ways.Clear();
+    }
+
     /// <summary>Works out where the view is to be, once the rows are measured and it's known how much room there is.</summary>
     /// <param name="cursor">The row the cursor is on, or −1 for none.</param>
     /// <param name="isAtOnce">Whether it's there at once, as in a menu that has only just come up.</param>

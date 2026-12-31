@@ -229,6 +229,25 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
         Assert.Equal(157f, Of(far, "name", 9).Inside.Top);
     }
 
+    /// <summary>One that's held up again begins at its top, wherever the last was left.</summary>
+    [Fact]
+    public void AMenuHeldUpAgainBeginsAtItsTop()
+    {
+        var clock = new MenuClock();
+        var model = new BattleMenuModel(clock);
+        var run = new MenuRun(Set, model);
+        CombatMenu Open(int cursor) => new(true, [.. Enumerable.Range(0, 9).Select(i => new CombatMenuRow(CombatMenuChoice.Potion, $"row {i}", CombatMenu.PotionIcon))], null, cursor);
+        model.Show(Open(8));
+        run.Update();
+        Assert.True(Of(run, "name", 8).Inside.Top < 168);
+        model.Show(null);
+        clock.Step();
+        run.Update();
+        model.Show(Open(4));
+        run.Update();
+        Assert.Equal((76f, 152f), (Of(run, "name", 0).Inside.Top, Of(run, "name", 4).Inside.Top));
+    }
+
     /// <summary>The wheel turns the list a row at a time and has the cursor go along, as letting the button go chooses its row.</summary>
     [Fact]
     public void TheWheelBringsTheCursorAlongAndAPointIsTheRowUnderIt()
