@@ -65,7 +65,7 @@ public partial class MenuPage : RecordPage
             _bar.AddChild(control);
         _box.AddChild(Preview);
         var shown = new VBoxContainer { CustomMinimumSize = new Vector2(280, 230), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.4f };
-        foreach (var control in new Control[] { _bar, _options, _says, _box, _sight })
+        foreach (var control in new Control[] { _bar, _options, _values, _says, _box, _sight })
             shown.AddChild(control);
         _elements.SetColumnExpandRatio(0, 2);
         _elements.SetColumnExpandRatio(1, 3);
@@ -84,6 +84,7 @@ public partial class MenuPage : RecordPage
         AddChild(_split);
         Listen();
         ListenToSight();
+        ListenToPlaying();
     }
 
     /// <summary>The menu itself.</summary>
@@ -127,6 +128,7 @@ public partial class MenuPage : RecordPage
             if (!_filling && _elements.GetSelected() is { } item)
                 Pick(item.GetMetadata(0).AsString() is { Length: > 0 } name ? name : null);
         };
+        Preview.Clicked += place => _heard = null;
         Preview.Clicked += place => Pick(place?.Element, place?.Row ?? -1);
         Preview.Moved += Say;
         _fields.Opened += id => Tab.Open(id);
@@ -155,6 +157,8 @@ public partial class MenuPage : RecordPage
         {
             (_with, _sample, _menu, _picksOn, _row) = (null, null, null, null, -1);
             Preview.Picked = null;
+            _heard = null;
+            _values.Forget();
         }
         _record = showing.Record;
         _fields.Typed = Tab.TypedFields;
@@ -201,6 +205,7 @@ public partial class MenuPage : RecordPage
         (_situation.Disabled, _replay.Disabled) = (_menu is null, _menu is null);
         if (Preview.Picked is not null && Own is null && Held is null)
             Preview.Picked = null;
+        ShowPlaying();
         Preview.Show(plugins, _menu, _sample, _options.Style);
         ShowSight();
         Fill();
@@ -348,7 +353,7 @@ public partial class MenuPage : RecordPage
             // What comes up by itself, as the minimap's pieces do, has in a second.
             Preview.Go(tick ?? _sample?.Play?.Still ?? 60, isStill: tick is not null || _sample?.Play is not null);
         }
-        foreach (var control in new Control[] { _bar, _options, _says, _sight, _side })
+        foreach (var control in new Control[] { _bar, _options, _values, _says, _sight, _side })
             control.Visible = false;
         (Position, Size) = (Vector2.Zero, GetViewportRect().Size);
         Arrange();
@@ -458,9 +463,14 @@ public partial class MenuPage : RecordPage
             _says.Text = _problem;
             return;
         }
+        if (_heard is not null && Preview.Picked is null || Preview.LuaProblem is not null)
+        {
+            _says.Text = Preview.LuaProblem ?? _heard;
+            return;
+        }
         if (Preview.Picked is not { } picked)
         {
-            _says.Text = !IsMenu ? UsedBy() : _menu?.Elements.Count == 0 ? "It has nothing in it yet. Add an element to it." : "Click an element to see its fields. Click again for what's behind it.";
+            _says.Text = Preview.IsPlayed ? "Click something on the menu to see what it does." : !IsMenu ? UsedBy() : _menu?.Elements.Count == 0 ? "It has nothing in it yet. Add an element to it." : "Click an element to see its fields. Click again for what's behind it.";
             return;
         }
         var places = Preview.Places.Where(p => p.Element == picked).ToList();

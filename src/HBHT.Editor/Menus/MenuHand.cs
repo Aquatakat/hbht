@@ -9,7 +9,7 @@ namespace HBHT.Editor;
 internal sealed class MenuHand(MenuPage page, MainView main)
 {
     /// <param name="steps">
-    /// With semicolons between: <c>point 160,210</c>, <c>click 160,210</c>, <c>pick NAME</c>, in the list, <c>situation KEY</c>, <c>pad</c>, <c>field PATH</c>, gone to, <c>type TEXT</c>, <c>key Ctrl+Z</c>,
+    /// With semicolons between: <c>point 160,210</c>, <c>click 160,210</c>, <c>pick NAME</c>, in the list, <c>situation KEY</c>, <c>pad</c>, <c>use</c>, to have clicks press what is on the menu, <c>hit NAME</c>, an element pressed, <c>set NAME=VALUE</c>, <c>field PATH</c>, gone to, <c>type TEXT</c>, <c>key Ctrl+Z</c>,
     /// <c>drag 160,210 172,210</c>, with the left button, <c>grab Right 12,0</c>, a handle of what's picked, by its sides, <c>Padding.Left</c> or <c>Gap</c>, each with <c>free</c> after it for Alt and <c>stay</c> to go on holding it, <c>letgo</c>,
     /// <c>over NAME ON SECTION</c>, in the list, before it, on it or after it by −1, 0 or 1, and <c>drop</c> to let go there, <c>wheel 160,210,2</c>, notches down, or up for less than 0, with <c>ctrl</c> after it for that, <c>pan 12,0</c>, <c>nine 0 1,0.5</c>, one of nine points on the first square of them, <c>write TEXT</c>, in the window that asks something, and <c>ok</c>, <c>press Left</c> and <c>release Left</c>, a key,
     /// <c>choose WORDS</c>, in the drop-down that has the keys, <c>button WORDS</c>, by what's on it, <c>wait SECONDS</c> and <c>picture FILE</c>, of the window or the list that's open over it.
@@ -107,6 +107,17 @@ internal sealed class MenuHand(MenuPage page, MainView main)
             case "situation":
                 if (!page.Situate(what))
                     throw new ArgumentException($"There's no situation {what}.");
+                break;
+            case "use":
+                page.Play();
+                break;
+            case "hit":
+                if (!page.Press(what))
+                    throw new ArgumentException($"There's no {what} to press.");
+                break;
+            case "set":
+                if (!page.Set(what))
+                    throw new ArgumentException($"{what} can't be.");
                 break;
             case "pad":
                 page.ShowPad();

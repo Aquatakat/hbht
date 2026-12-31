@@ -199,7 +199,10 @@ public partial class LuaView : VBoxContainer
         _rename.Visible = _box.Editable;
 
         Empty(_callers);
-        _callers.AddChild(new Label { Text = _writer!.Callers.Count == 0 ? "Nothing calls this yet. A trigger or a conversation does with “Call Lua”." : "Called by", Modulate = Dim });
+        _callers.AddChild(new Label { Text = _writer!.Menus.Count > 0 ? "It draws, for" : _writer.Callers.Count == 0 ? "Nothing calls this yet. A trigger or a conversation does with “Call Lua”." : "Called by", Modulate = Dim });
+        foreach (var menu in _writer.Menus)
+            _callers.AddChild(Link(RecordNames.Of(_session.Catalog, menu.Id), $"{menu.Id}\nClick to open it. Its Preview runs this.", () => _tab.OpenAt(menu.Id, "lua")));
+        _try.Visible = _writer.Menus.Count == 0;
         foreach (var caller in _writer.Callers)
             _callers.AddChild(Link(caller.InWords(_session.Catalog), $"{caller.Record}, {caller.Op}\nClick to open it.", () => _tab.OpenAt(caller.Record, caller.Op.Text)));
     }

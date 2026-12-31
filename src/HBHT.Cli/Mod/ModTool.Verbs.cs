@@ -221,7 +221,7 @@ internal sealed partial class ModTool
               mod play aidyn:mapobject/0/I08/sample:maren --set sample:flag/returned
               mod play I08 17,77 --picture camp.png
             """, (t, a) => t.Play(a)),
-        new("picture", "<id or place> <file.png> [--tab preview] [--field effects[0]] [--line 12] [--outside] [--holding hbht:grip/bow] [--situation long-line] [--style smallest] [--row 12] [--then night] [--then-row 3] [--ticks 7] [--pad] [--collision] [--size 1600x900] [--window]", "a picture of a record as the editor shows it, of a place on the map, or of a cut-scene at a line",
+        new("picture", "<id or place> <file.png> [--tab preview] [--field effects[0]] [--line 12] [--outside] [--holding hbht:grip/bow] [--situation long-line] [--style smallest] [--row 12] [--then night] [--then-row 3] [--ticks 7] [--set flag.my_mod:met=true] [--pad] [--collision] [--size 1600x900] [--window]", "a picture of a record as the editor shows it, of a place on the map, or of a cut-scene at a line",
             """
             The editor draws it, out of sight, in some seconds. --tab is preview, fields, json, used-by or atlas, and --field goes to a field there, folded out. --size is the editor's window's, of which the page is the most part, and --window
             has all of it in.
@@ -239,7 +239,7 @@ internal sealed partial class ModTool
             no-portrait, long-name or sign for a conversation's; day, night, dusk, portraits-down, minimap, minimap-small, cave, party-of-one, party-of-four, hurt or dead for the trek HUD's, whose time and camera stand still;
             message, long-message, question, long-question, most-answers, damage, most-damage, made, must-take, menu-question, warning, save-question or amount for a popup's; some-seen, none-seen, one or many for the Theatre's;
             system, party, world, sliding, opening, opening-system, closing, closing-world, shop, battle, battle-waiting or journal for the pause menu's, each at a tick that shows it;
-            trek, battle, title, update, short-pause, page or beside for the System tab's; main, audio, video, enhancements, controls, controller, waiting, changed, main-boxed, audio-boxed, video-boxed, enhancements-boxed or controls-boxed for the options'; load,
+            trek, battle, title, update, short-pause, page or beside for the System tab's; main, audio, video, enhancements, controls, controller, waiting, changed, mods, main-boxed, audio-boxed, video-boxed, enhancements-boxed, controls-boxed or mods-boxed for the options'; load,
             first, only, long-name, none, save, new, asking, title or many for the saves'; name, empty, full, spaces or title for the name entry's; logo, coming or menu for the title's; up or leaving for the short pause's;
             inventory, stats, skills, spells, long-list, nothing, alone, paused-battle or no-mouse for the Party tab's; loot, buying, selling, long-list or nothing for loot's and shops'; skills, spells or long-list for training's;
             stats, skills, spells, no-level or four-levels for what a battle came to; sword, armor, spell or text-alone for the details'; potions, pieces, actions, members or which-stat for a skill's popup's; words for the help's; opened, rows, many-rows or no-rows for a mod's own, by what it declares; untold or tracks for a part's, which is it by itself, and
@@ -247,10 +247,12 @@ internal sealed partial class ModTool
             --style says which of the player's menu styles it's in, of the menu's own and those that change its looks: the first unless it's said.
             --ticks has it held still so many ticks after it came up, of which there are 60 a second, or after it goes on to --then, another situation, or to the row --then-row, for what moves on its way.
             --row has the cursor of its list on that row, counted from 1, and a list that scrolls is where that takes it.
+            --set has some of what it shows be otherwise: the values it's told, setting.my_mod:hints for a player's switch and flag.my_mod:met for a flag that it goes by, with commas between.
             Where its text shows buttons, such as {button.use}, they're the keyboard's and the mouse's, or with --pad a controller's.
               mod picture my_mod:menu/talk talk.png --situation most-choices
               mod picture aidyn:menu/conversation small.png --style smallest
               mod picture aidyn:menu/trek_hud night.png --situation night
+              mod picture my_mod:menu/tracker tracker.png --set flag.my_mod:met=true,setting.my_mod:hints=false
               mod picture aidyn:menu/pause rising.png --situation opening --ticks 30
               mod picture aidyn:menu/theatre films.png --situation many --row 12
               mod picture aidyn:menu/theatre on-its-way.png --situation many --row 1 --then-row 12 --ticks 4
@@ -277,6 +279,11 @@ internal sealed partial class ModTool
         {string.Join('\n', LuaApi.All.Where(f => LuaApi.Tables.Contains(f.Table)).Select(f => $"  {f.Signature}{(f.Gives is null ? "" : $" gives {f.Gives}")}\n      {f.Does}"))}
 
         And Lua 5.2's own: {string.Join(", ", LuaApi.In("").Select(f => f.Name))}; {string.Join("; ", LuaApi.AllTables.Except(LuaApi.Tables).Select(t => $"{t}: {string.Join(", ", LuaApi.In(t).Select(f => f.Name))}"))}.
+
+        A menu's own Lua, which a menu's lua names, is another sort: it draws while the menu's up, keeps what it has, and can't touch the game. Its functions are opened(), tick(), pressed(what) and pointed(what), those that the menu's lua says it has.
+        Beside Lua's own it can call only:
+
+        {string.Join('\n', LuaKnown.Menus.In("menu").Select(f => $"  {f.Signature}{(f.Gives is null ? "" : $" gives {f.Gives}")}\n      {f.Does}"))}
         """;
 
     private void Help(ModArgs args)

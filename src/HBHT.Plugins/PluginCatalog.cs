@@ -227,13 +227,27 @@ public sealed class PluginCatalog
                     && (text.IndexOf('/', colon) > 0 && RecordId.TryParse(text, out var to) || text.EndsWith(".lua", StringComparison.Ordinal) && LuaFiles.TryIdOf(text, out to)):
                     if (!references.TryGetValue(to, out var list))
                         references[to] = list = [];
-                    var path = new StringBuilder();
-                    foreach (var (name, at) in way)
-                        _ = name is null ? path.Append(CultureInfo.InvariantCulture, $"[{at}]") : path.Append(path.Length == 0 ? "" : ".").Append(name);
-                    list.Add(new RecordReference(from, path.ToString()));
+                    list.Add(new RecordReference(from, Path()));
+                    break;
+                // A menu names flags and settings its own way, in a bind or among words.
+                case JsonValue v when from.Type == RecordTypes.Menu && v.GetValueKind() == JsonValueKind.String:
+                    foreach (var named in MenuModels.NamedIn(v.GetValue<string>()).Distinct())
+                    {
+                        if (!references.TryGetValue(named, out var its))
+                            references[named] = its = [];
+                        its.Add(new RecordReference(from, Path()));
+                    }
                     break;
             }
             way.RemoveAt(way.Count - 1);
+        }
+
+        string Path()
+        {
+            var path = new StringBuilder();
+            foreach (var (name, at) in way)
+                _ = name is null ? path.Append(CultureInfo.InvariantCulture, $"[{at}]") : path.Append(path.Length == 0 ? "" : ".").Append(name);
+            return path.ToString();
         }
     }
 

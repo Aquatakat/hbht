@@ -131,7 +131,7 @@ public static class LuaEdits
         return IsTaken(session, path) ? throw new ModEditException($"There's already a {path}.") : file;
     }
 
-    /// <summary>Gives a file another name or folder, and has every op that names it name that.</summary>
+    /// <summary>Gives a file another name or folder, and has every op and menu that names it name that.</summary>
     /// <returns>What it's called now.</returns>
     public static RecordId Rename(ModSession session, RecordId file, string path)
     {
@@ -141,12 +141,14 @@ public static class LuaEdits
         if (WhyNotCalled(session, file, path) is { } why)
             throw new ModEditException(why);
         var now = FileOf(session, path);
-        var callers = LuaCaller.Of(session.Catalog, file);
+        var (callers, menus) = (LuaCaller.Of(session.Catalog, file), MenuLuaUses.Of(session.Catalog, file).Select(m => m.Id).ToList());
         session.Edit($"Rename {file.Key} to {path}", mod =>
         {
             mod.RenameLua(file.Key, path);
             foreach (var by in callers.GroupBy(c => c.Record))
                 mod.Change(by.Key, record => Each(record, by, op => op["file"] = LuaFiles.NameOf(now)));
+            foreach (var menu in menus)
+                mod.Change(menu, record => record["lua"]!["file"] = LuaFiles.NameOf(now));
         });
         return now;
     }

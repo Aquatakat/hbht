@@ -179,7 +179,7 @@ public partial class MenuPreview
     /// <param name="beneath">The menu as it is without the mod.</param>
     /// <param name="scrolled">Where its lists are, or null for where they're shown.</param>
     internal MenuSight? See(MenuRecord? beneath, IReadOnlyList<MenuScrolled>? scrolled = null) =>
-        _shown is { } shown && _view is not null ? new(shown.Plugins, shown.Menu, beneath, shown.Style, shown.Sample, (Screen.CanvasSize.X, Screen.CanvasSize.Y), Prompts, scrolled ?? _view.Menu.ScrolledTo()) : null;
+        _shown is { } shown && _view is not null ? new(shown.Plugins, shown.Menu, beneath, shown.Style, _view.Menu.Told, (Screen.CanvasSize.X, Screen.CanvasSize.Y), Prompts, scrolled ?? _view.Menu.ScrolledTo()) : null;
 
     /// <summary>Where its lists are.</summary>
     /// <param name="row">The row that's to stay where it is, or −1.</param>

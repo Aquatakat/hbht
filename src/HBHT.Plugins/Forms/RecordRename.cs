@@ -239,7 +239,7 @@ public sealed class RecordRename
         if (Id.Type == RecordTypes.Lua)
         {
             var file = HBHT.Plugins.LuaFiles.NameOf(Id);
-            return new RenameFacts(LuaCaller.Of(_catalog, Id).Select(c => c.Record).Distinct().Count(), 0, [.. InOthers(t => t.Contains($"\"{file}\"", StringComparison.Ordinal))]);
+            return new RenameFacts(LuaCaller.Of(_catalog, Id).Select(c => c.Record).Concat(MenuLuaUses.Of(_catalog, Id).Select(m => m.Id)).Distinct().Count(), 0, [.. InOthers(t => t.Contains($"\"{file}\"", StringComparison.Ordinal))]);
         }
         // Anything it could be called shows what's changed.
         var ids = new NewIds(_family.ToDictionary(f => f.Was, f => RecordId.Parse(Unused(f.Was))));

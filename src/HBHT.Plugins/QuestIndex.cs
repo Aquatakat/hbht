@@ -278,6 +278,13 @@ public sealed class QuestIndex
                 uses.Add(new FlagUse(battle, script.Id, FlagAccess.Read, FlagRole.ScriptBattle));
         }
 
+        // What a mod's menus do, as triggers do it.
+        foreach (var menu in plugins.All<MenuRecord>(RecordTypes.Menu).Where(m => m.Kind == MenuKind.Custom))
+        {
+            foreach (var op in (menu.Opens ?? []).Concat(menu.Commands?.Values.SelectMany(c => (c.If ?? []).Concat(c.Do ?? [])) ?? []))
+                AddOp(op, menu.Id, FlagRole.TriggerOp);
+        }
+
         foreach (var trigger in plugins.All<TriggerRecord>(RecordTypes.Trigger).Where(t => !t.Disabled))
         {
             var about = trigger.Subject is { Type: RecordTypes.Flag } encounter ? encounter : (RecordId?)null;

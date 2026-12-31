@@ -426,6 +426,8 @@ internal sealed partial class ModTool
             if (style is not null)
                 options.AddRange(["--menu-style", style]);
             Moves(args, id, options);
+            if (args.Get("set") is { } set)
+                options.AddRange(["--set", MadeUp(id, set)]);
             if (args.Has("pad"))
             {
                 if (id.Type is not (RecordTypes.Menu or RecordTypes.MenuStyle or RecordTypes.MenuLook))
@@ -458,6 +460,25 @@ internal sealed partial class ModTool
         options.AddRange(["--window", args.Get("size") ?? (args.Has("window") ? "1600x900" : args.Has("line") ? "1200x900" : id.Type is RecordTypes.Menu or RecordTypes.MenuStyle or RecordTypes.MenuLook ? "1280x720" : "1600x900")]);
         Draw(program, options, file);
         _out.WriteLine($"Drew {file}.");
+    }
+
+    /// <summary>What a menu's picture is to show otherwise than its situation does, as <c>name=value</c> with commas between, or the refusal that says what can be.</summary>
+    private string MadeUp(RecordId id, string set)
+    {
+        if (id.Type != RecordTypes.Menu || Plugins.TryGet<MenuRecord>(id) is not { } menu)
+            throw new ModEditException("--set is for a picture of a menu.");
+        var there = MenuMadeUp.Of(Plugins, menu);
+        foreach (var part in set.Split(','))
+        {
+            var name = part.Split('=')[0].Trim();
+            if (!part.Contains('=', StringComparison.Ordinal))
+                throw new ModEditException($"--set is name=value, with commas between: {part} has no =.");
+            if (there.FirstOrDefault(v => v.Name == name) is not { } value)
+                throw new ModEditException($"{id} has no {name} that can be set for a picture. There's {string.Join(", ", there.Select(v => v.Name))}.");
+            if (!MenuMadeUp.TryRead(Plugins, value, part[(part.IndexOf('=') + 1)..].Trim(), out _))
+                throw new ModEditException($"{name} can't be {part[(part.IndexOf('=') + 1)..]}: it's {(value.Names is { } names ? string.Join(", ", names) : value.Kind switch { MenuValueKind.Flag => "true or false", MenuValueKind.Number => "a whole number", MenuValueKind.Measure => "a number", _ => "a picture's ID" })}.");
+        }
+        return set;
     }
 
     /// <summary>What a menu's picture is to have its list and what moves do.</summary>

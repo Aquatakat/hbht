@@ -1069,7 +1069,7 @@ This is a notice board with three jobs on it. A job that's taken is a flag, so a
       "jobs": { "parent": "board", "order": 1, "width": "fill", "stack": "Column", "gap": 4, "rows": { "bind": "jobs", "as": "job" } },
       "job": { "parent": "jobs", "width": "fill", "height": 22, "look": "mymod:menulook/paper", "press": "take" },
       "picked": { "parent": "job", "width": "fill", "height": "fill", "look": "mymod:menulook/picked", "visible": { "bind": "job.chosen" } },
-      "name": { "parent": "job", "order": 1, "at": [0, 0.5], "x": 8, "text": "{job.name}", "look": "mymod:menulook/ink", "opacity": { "bind": "job.taken", "stops": [[0, 1], [1, 0.4]] } },
+      "name": { "parent": "job", "order": 1, "at": [0, 0.5], "x": 8, "text": "{job.name}", "maxWidth": 134, "ellipsis": true, "look": "mymod:menulook/ink", "opacity": { "bind": "job.taken", "stops": [[0, 1], [1, 0.4]] } },
       "pay": { "parent": "job", "order": 1, "at": [1, 0.5], "x": -8, "text": "{job.pay} gold", "look": "mymod:menulook/ink", "visible": { "bind": "job.taken", "inverted": true } },
       "gone": { "parent": "job", "order": 1, "at": [1, 0.5], "x": -8, "text": "Taken", "look": "mymod:menulook/ink", "visible": { "bind": "job.taken" }, "opacity": 0.4 },
       "keys": { "parent": "board", "order": 2, "text": "{button.menu_accept} Take   {button.menu_back} Leave", "look": "mymod:menulook/title" }
@@ -1123,7 +1123,7 @@ return board
 - **The world waits** while it's up, unless you give it `"heldBy": false`.
 - **The trigger** has the game's Letter to Txomin open it, `aidyn:item/0x0100`, once it's used in the pause menu. For a board on a wall, put the same `menu.open` in the effect of a sign's script. It comes up once the conversation is over.
 
-`hbht-cli mod picture mymod:menu/board board.png` is a picture of it, with rows made up for the ones that Lua fills.
+`hbht-cli mod picture mymod:menu/board board.png` is a picture of it, with rows made up for the ones that Lua fills. In the editor, *Use it* on its Preview has your clicks press things, and says what each would do.
 
 ### Something of yours alongside the HUD
 
@@ -1173,6 +1173,7 @@ end
 - **It's only for how things look.** No trigger, script or handler can ask what one is.
 - **`control`** gives it a key, which steps it while the player walks about, and they can change it on the Controls page. If the game or another mod has the key already, yours begins with none.
 - **`lua`** here is of another sort than a handler. It's the menu's own: it runs while the menu's up and [keeps what it has](systems/menus.md#a-menus-lua) from one call to the next, and it draws and can't touch the game. `menu.get` reads what the menu could show, and `menu.set` sets what the menu has as its `own`. `has` says which functions are in the file: `Opened`, `Tick`, `Pressed` and `Pointed`.
+- **To see it with some jobs taken,** `hbht-cli mod picture mymod:menu/tracker tracker.png --set flag.mymod:rats=true,flag.mymod:wolves=true`, or tick them under *Values* on its Preview.
 - **`order`** in `alongside`, `{ "order": 1 }`, puts one over another.
 
 ### Hints that a key hides

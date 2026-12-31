@@ -21,6 +21,12 @@ public static partial class MenuModels
         return id.IndexOf(':') is > 0 and var colon && RecordId.TryParse($"{id[..colon]}:{type}/{id[(colon + 1)..]}", out var its) ? its : null;
     }
 
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<![a-z0-9_.])(?:setting|flag)\.[a-z0-9_]+:[a-z0-9_]+")]
+    private static partial System.Text.RegularExpressions.Regex Named();
+
+    /// <summary>Every setting and flag that a text names so, a bind, words with values in them or a Lua file among them.</summary>
+    public static IEnumerable<RecordId> NamedIn(string text) => text.Contains(FlagPrefix, StringComparison.Ordinal) || text.Contains(SettingPrefix, StringComparison.Ordinal) ? Named().Matches(text).Select(m => NamedBy(m.Value)).OfType<RecordId>() : [];
+
     /// <summary>What a menu calls a setting or a flag.</summary>
     public static string NameOf(RecordId id) => $"{(id.Type == RecordTypes.Setting ? SettingPrefix : FlagPrefix)}{id.Namespace}:{id.Key}";
 

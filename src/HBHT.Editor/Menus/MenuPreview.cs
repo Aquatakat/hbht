@@ -17,6 +17,7 @@ public partial class MenuPreview : Control
 
     private readonly Control _over = new() { MouseFilter = MouseFilterEnum.Stop };
     private readonly MenuPicker _picker = new();
+    private readonly ControlBindings _controls = new();
     private MenuView? _view;
     private (PluginSet Plugins, MenuRecord Menu, MenuSample Sample, MenuStyleRecord Style)? _shown;
     private (int Version, Vector2I Size)? _told;
@@ -26,6 +27,7 @@ public partial class MenuPreview : Control
 
     public MenuPreview()
     {
+        Prompts = new(() => _controls);
         Screen.SetAnchorsPreset(LayoutPreset.FullRect);
         _over.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(Screen);
@@ -49,7 +51,7 @@ public partial class MenuPreview : Control
     }
 
     /// <summary>Whose buttons the menu's texts show, by the game's own bindings.</summary>
-    public ButtonPrompts Prompts { get; } = new();
+    public ButtonPrompts Prompts { get; }
 
     /// <summary>Whether it stays as it is, for a picture of it on its way.</summary>
     public bool IsStopped { get; private set; }
@@ -163,6 +165,11 @@ public partial class MenuPreview : Control
     {
         if (_view is null)
             return;
+        if (Plays(e))
+        {
+            _over.AcceptEvent();
+            return;
+        }
         if (Looks(e) || Hand?.Takes(e) == true || e is InputEventKey { Pressed: true } key && KeyPressed?.Invoke(key) == true)
         {
             _over.AcceptEvent();
