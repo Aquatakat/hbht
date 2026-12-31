@@ -32,6 +32,7 @@ public partial class MenuPreview : Control
         AddChild(_over);
         _over.Draw += DrawPicked;
         _over.GuiInput += OnInput;
+        ListenToLooks();
     }
 
     public UiScreen Screen { get; } = new() { IsEven = true, Backdrop = new Color(0.22f, 0.25f, 0.3f) };
@@ -137,17 +138,19 @@ public partial class MenuPreview : Control
 
     private void OnInput(InputEvent e)
     {
-        if (_view is null || e is not InputEventMouse mouse)
+        if (_view is null)
+            return;
+        if (Looks(e) || Hand?.Takes(e) == true || e is InputEventKey { Pressed: true } key && KeyPressed?.Invoke(key) == true)
+        {
+            _over.AcceptEvent();
+            return;
+        }
+        if (e is not InputEventMouse mouse)
             return;
         var at = OnMenu(mouse.Position);
         if (e is InputEventMouseMotion && _view.RowAt(at) is { } row)
         {
             _shown!.Value.Sample.PointAt(row.List, row.Row);
-        }
-        else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && CanPick)
-        {
-            Clicked?.Invoke(_picker.At(_view.Places, at.X, at.Y, Picked));
-            _over.AcceptEvent();
         }
     }
 
@@ -162,6 +165,7 @@ public partial class MenuPreview : Control
 
     private void DrawPicked()
     {
+        DrawUnits();
         foreach (var place in Places.Where(p => p.Element == Picked))
         {
             var from = Here(new Vector2(place.Box.Left, place.Box.Top));
@@ -173,5 +177,6 @@ public partial class MenuPreview : Control
             _over.DrawRect(rect.Grow(1), Under, filled: false, width: 3);
             _over.DrawRect(rect.Grow(1), line, filled: false, width: 1);
         }
+        Hand?.Draw(_over);
     }
 }

@@ -160,7 +160,7 @@ A message, what a trap did, or a question. Nothing in it is trek's, as the pause
 | `choices`: `text` | text | What the answer says |
 | `choices`: `number` | number | Its place, from 1 |
 
-A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `IMenuModel` that fills it, situations to [show it in](#seen-in-the-editor), and a menu in the base plugin that `aidyn:game/0` names. `MenuRules` then refuses a game without one.
+A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `IMenuModel` that fills it, situations to [show it in](#seen-in-the-editor), something plain for a new one to begin with (`MenuBeginnings`), and a menu in the base plugin that `aidyn:game/0` names. `MenuRules` then refuses a game without one.
 
 ## Laying out
 

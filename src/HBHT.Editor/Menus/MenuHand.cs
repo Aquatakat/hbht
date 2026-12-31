@@ -1,4 +1,5 @@
 using System.Globalization;
+using HBHT.Core.Menus;
 using HBHT.Views;
 using Godot;
 
@@ -9,6 +10,8 @@ internal sealed class MenuHand(MenuPage page, MainView main)
 {
     /// <param name="steps">
     /// With semicolons between: <c>point 160,210</c>, <c>click 160,210</c>, <c>pick NAME</c>, in the list, <c>situation KEY</c>, <c>pad</c>, <c>field PATH</c>, gone to, <c>type TEXT</c>, <c>key Ctrl+Z</c>,
+    /// <c>drag 160,210 172,210</c>, with the left button, <c>grab Right 12,0</c>, a handle of what's picked, by its sides, <c>Padding.Left</c> or <c>Gap</c>, each with <c>free</c> after it for Alt and <c>stay</c> to go on holding it, <c>letgo</c>,
+    /// <c>over NAME ON SECTION</c>, in the list, before it, on it or after it by −1, 0 or 1, and <c>drop</c> to let go there, <c>wheel 3 160,210</c>, nearer, or further off for less than 0, <c>pan 12,0</c>, <c>nine 0 1,0.5</c>, one of nine points on the first square of them, <c>write TEXT</c>, in the window that asks something, and <c>ok</c>,  <c>press Left</c> and <c>release Left</c>, a key,
     /// <c>choose WORDS</c>, in the drop-down that has the keys, <c>button WORDS</c>, by what's on it, <c>wait SECONDS</c> and <c>picture FILE</c>, of the window or the list that's open over it.
     /// </param>
     public async Task DoAsync(string steps)
@@ -19,7 +22,7 @@ internal sealed class MenuHand(MenuPage page, MainView main)
             await StepAsync(words[0], words.Length > 1 ? words[1] : "");
             await CommandLine.Frames(page, 4);
             await main.SettledAsync();
-            GD.Print($"hand: {step}: {page.Says}{(main.LastSaid == said ? "" : $" Said: {main.LastSaid}")}");
+            GD.Print($"hand: {step}: {page.Says}{(page.Why.Length == 0 ? "" : $" Under it: {page.Why}")}{(main.LastSaid == said ? "" : $" Said: {main.LastSaid}")}");
         }
     }
 
@@ -32,6 +35,70 @@ internal sealed class MenuHand(MenuPage page, MainView main)
                 page.GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }, true);
                 foreach (var isDown in does == "click" ? new[] { true, false } : [])
                     page.GetViewport().PushInput(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = isDown }, true);
+                break;
+            case "drag" or "grab":
+                var parts2 = what.Split(' ');
+                var from = does == "drag" ? Place(parts2[0]) : page.Hand.Handles().First(h => Named(h.Grip) == parts2[0]).At;
+                var to2 = does == "drag" ? Place(parts2[1]) : from + (Place(parts2[1]) - Place("0,0"));
+                _isFree = parts2.Contains("free");
+                Mouse(from, null);
+                Mouse(from, true);
+                // Some way at a time, as a hand does.
+                var (slowest, all) = (TimeSpan.Zero, System.Diagnostics.Stopwatch.StartNew());
+                for (var i = 1; i <= Steps; i++)
+                {
+                    var one = System.Diagnostics.Stopwatch.StartNew();
+                    Mouse(from.Lerp(to2, i / (float)Steps), null);
+                    // The first makes ready for the rest.
+                    if (i > 2 && one.Elapsed > slowest)
+                        slowest = one.Elapsed;
+                    await CommandLine.Frames(page, 1);
+                }
+                GD.Print(string.Create(CultureInfo.InvariantCulture, $"hand: a step took {slowest.TotalMilliseconds:0.0} ms at most, and with the frame it's drawn in {all.Elapsed.TotalMilliseconds / Steps:0.0} on average"));
+                if (!parts2.Contains("stay"))
+                    Mouse(to2, false);
+                _held = to2;
+                break;
+            case "letgo":
+                Mouse(_held, false);
+                break;
+            case "over":
+                var over = what.Split(' ');
+                // Handed to the list as Godot would, which goes by where the real pointer is in what it asks as something's dragged.
+                _carried = (page.OnList(over[1] == "-" ? "" : over[1], int.Parse(over[2], CultureInfo.InvariantCulture)), page.Carried(over[0]));
+                page.CanDrop(_carried.At, _carried.What);
+                break;
+            case "drop":
+                page.Drop(_carried.At, _carried.What);
+                break;
+            case "nine":
+                var nine = what.Split(' ');
+                var points = Nodes.FindAll<NinePoints>(page).Where(p => p.IsVisibleInTree()).ElementAt(int.Parse(nine[0], CultureInfo.InvariantCulture));
+                var share = CommandLine.Floats(nine[1])!;
+                var press = points.GlobalPosition + points.Size * (new Vector2(share[0], share[1]) * 0.8f + new Vector2(0.1f, 0.1f));
+                foreach (var isDown in new[] { true, false })
+                    page.GetViewport().PushInput(new InputEventMouseButton { Position = press, GlobalPosition = press, ButtonIndex = MouseButton.Left, Pressed = isDown }, true);
+                break;
+            case "write":
+                _asks = ModDialogs.Type(what) as AcceptDialog ?? throw new ArgumentException("Nothing's being asked.");
+                break;
+            case "ok":
+                _asks!.GetOkButton().EmitSignal(BaseButton.SignalName.Pressed);
+                break;
+            case "wheel":
+                var turns = what.Split(' ');
+                var by = int.Parse(turns[0], CultureInfo.InvariantCulture);
+                for (var i = 0; i < Math.Abs(by); i++)
+                    Push(new InputEventMouseButton { ButtonIndex = by > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, Pressed = true }, Place(turns[1]));
+                break;
+            case "pan":
+                var pan = Place(what) - Place("0,0");
+                Push(new InputEventMouseButton { ButtonIndex = MouseButton.Middle, Pressed = true }, page.Preview.Size / 2);
+                Push(new InputEventMouseMotion { Relative = pan }, page.Preview.Size / 2 + pan);
+                Push(new InputEventMouseButton { ButtonIndex = MouseButton.Middle }, page.Preview.Size / 2 + pan);
+                break;
+            case "press" or "release":
+                Focused.PushInput(new InputEventKey { Keycode = Enum.Parse<Key>(what), Pressed = does == "press" });
                 break;
             case "pick":
                 page.Pick(what);
@@ -67,19 +134,43 @@ internal sealed class MenuHand(MenuPage page, MainView main)
                 choice.EmitSignal(OptionButton.SignalName.ItemSelected, choice.Selected);
                 break;
             case "button":
-                Nodes.FindAll<Button>(page).Where(b => b.IsVisibleInTree() && !b.Disabled).OrderBy(b => b.GlobalPosition.Y).First(b => b.Text.StartsWith(what, StringComparison.Ordinal))
-                    .EmitSignal(BaseButton.SignalName.Pressed);
+                var button = Nodes.FindAll<Button>(page).Where(b => b.IsVisibleInTree() && !b.Disabled).OrderBy(b => b.GlobalPosition.Y).First(b => b.Text.StartsWith(what, StringComparison.Ordinal));
+                if (button.ToggleMode)
+                    button.ButtonPressed = !button.ButtonPressed;
+                else
+                    button.EmitSignal(BaseButton.SignalName.Pressed);
                 break;
             case "wait":
                 await page.ToSignal(page.GetTree().CreateTimer(double.Parse(what, CultureInfo.InvariantCulture)), SceneTreeTimer.SignalName.Timeout);
                 break;
             case "picture":
                 await CommandLine.Frames(page, 6);
-                Focused.GetTexture().GetImage().SavePng(what);
+                (_asks is not null && GodotObject.IsInstanceValid(_asks) && _asks.Visible ? _asks : Focused).GetTexture().GetImage().SavePng(what);
                 break;
             default:
                 throw new ArgumentException($"{does} isn't something the hand does.");
         }
+    }
+
+    private const int Steps = 12;
+
+    private bool _isFree;
+    private (Vector2 At, Variant What) _carried;
+    private AcceptDialog? _asks;
+    private Vector2 _held;
+
+    private Vector2 Place(string what) => page.Preview.Here(CommandLine.Floats(what) is [var x, var y] ? new Vector2(x, y) : throw new ArgumentException($"{what} isn't a place."));
+
+    private static string Named(MenuGrip grip) => grip.Kind switch { MenuGripKind.Side => grip.Sides.ToString().Replace(", ", "+", StringComparison.Ordinal), MenuGripKind.Gap => "Gap", var kind => $"{kind}.{grip.Sides}" };
+
+    /// <summary>The left button, on the preview: pressed, let go of, or with null, only somewhere else.</summary>
+    private void Mouse(Vector2 at, bool? isDown) =>
+        Push(isDown is { } down ? new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down } : new InputEventMouseMotion { AltPressed = _isFree }, at);
+
+    private void Push(InputEventMouse e, Vector2 at)
+    {
+        e.Position = e.GlobalPosition = page.Preview.GlobalPosition + at;
+        page.GetViewport().PushInput(e, true);
     }
 
     /// <summary>What the keys go to: a list that's open over the page, or its window.</summary>

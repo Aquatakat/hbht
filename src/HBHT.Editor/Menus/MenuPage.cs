@@ -64,7 +64,7 @@ public partial class MenuPage : RecordPage
             _bar.AddChild(control);
         _box.AddChild(Preview);
         var shown = new VBoxContainer { CustomMinimumSize = new Vector2(280, 230), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.4f };
-        foreach (var control in new Control[] { _bar, _options, _says, _box })
+        foreach (var control in new Control[] { _bar, _options, _says, _box, _sight })
             shown.AddChild(control);
         _elements.SetColumnExpandRatio(0, 2);
         _elements.SetColumnExpandRatio(1, 3);
@@ -73,6 +73,7 @@ public partial class MenuPage : RecordPage
         var edits = new HBoxContainer();
         edits.AddChild(_add);
         edits.AddChild(_take);
+        edits.AddChild(_what);
         _list.AddChild(edits);
         _list.AddChild(_elements);
         _side.AddChild(_list);
@@ -81,6 +82,7 @@ public partial class MenuPage : RecordPage
         _split.AddChild(_side);
         AddChild(_split);
         Listen();
+        ListenToSight();
     }
 
     /// <summary>The menu itself.</summary>
@@ -139,7 +141,7 @@ public partial class MenuPage : RecordPage
             return true;
         };
         _add.Pressed += () => _fields.Add(_fields.Form.At(Elements)!, _add);
-        _take.Pressed += () => Do(() => _fields.Form.Remove(Elements.Entry(Preview.Picked!)));
+        _take.Pressed += TakeOut;
         _use.Pressed += () => Do(() => new RecordForm(State.Session, Game).Link(Use, _record!.Value));
     }
 
@@ -196,6 +198,7 @@ public partial class MenuPage : RecordPage
         if (Preview.Picked is { } picked && _menu?.Elements.ContainsKey(picked) != true)
             Preview.Picked = null;
         Preview.Show(plugins, _menu, _sample, _options.Style);
+        ShowSight();
         Fill();
         ShowFields();
     }
@@ -291,7 +294,7 @@ public partial class MenuPage : RecordPage
             ShowMenu();
             Preview.Settle();
         }
-        foreach (var control in new Control[] { _bar, _options, _says, _side })
+        foreach (var control in new Control[] { _bar, _options, _says, _sight, _side })
             control.Visible = false;
         (Position, Size) = (Vector2.Zero, GetViewportRect().Size);
         Arrange();
@@ -354,7 +357,8 @@ public partial class MenuPage : RecordPage
         _fields.CommitTyping();
         if (element is not null && !_items.ContainsKey(element))
             element = null;
-        (Preview.Picked, _row) = (element, row);
+        Unhand(element);
+        (Preview.Picked, _row, _hand.Row) = (element, row, row);
         _filling = true;
         var item = element is null ? _elements.GetRoot() : _items[element];
         item?.Select(0);
@@ -369,6 +373,7 @@ public partial class MenuPage : RecordPage
     {
         _fields.Show(State.Session, _record!.Value, Preview.Picked is { } picked ? Elements.Entry(picked) : null);
         (_add.Disabled, _take.Disabled) = (!_fields.CanChange, !_fields.CanChange || Preview.Picked is null);
+        ShowHold();
     }
 
     /// <summary>Does something to the mod, once what's typed is in it, and says along the bottom what's wrong where it can't be.</summary>

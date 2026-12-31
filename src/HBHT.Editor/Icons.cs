@@ -30,7 +30,7 @@ public sealed class Icon(string hex, string shapes)
 /// </summary>
 public static class Icons
 {
-    private static Texture2D? _passing, _scrub, _back, _down, _cross, _more, _grip, _pictures, _picture, _rows, _play, _pause, _shotBack, _shotOn, _tickBack, _tickOn, _snap, _sound, _near, _far, _all;
+    private static Texture2D? _passing, _scrub, _back, _down, _cross, _more, _grip, _pictures, _picture, _rows, _play, _pause, _shotBack, _shotOn, _tickBack, _tickOn, _snap, _room, _sound, _near, _far, _all;
 
     /// <summary>For the tab that the next record opens in.</summary>
     public static Texture2D Passing => _passing ??= Draw14("<circle cx='7' cy='7' r='3.5' fill='none' stroke='#cfd6e6' stroke-width='1.5' stroke-dasharray='2.2 1.5'/>");
@@ -79,6 +79,9 @@ public static class Icons
 
     /// <summary>For having what's dragged go to what's near it.</summary>
     public static Texture2D Snap => _snap ??= Draw14("<path d='M3 2v5a4 4 0 0 0 8 0V2H8.5v5a1.5 1.5 0 0 1-3 0V2zM3 4.2h2.5M8.5 4.2H11' fill='none' stroke='#cfd6e6' stroke-width='1.1' stroke-linejoin='round'/>");
+
+    /// <summary>For what's round something and in it: its margin, its padding and its gaps.</summary>
+    public static Texture2D Room => _room ??= Draw14("<rect x='1.5' y='1.5' width='11' height='11' fill='none' stroke='#cfd6e6' stroke-width='1.1' stroke-dasharray='1.6 1.4'/><rect x='4.5' y='4.5' width='5' height='5' fill='#cfd6e6'/>");
 
     public static Texture2D Sound => _sound ??= Draw14("<path d='M2 5h2l3-3v10L4 9H2z' fill='#cfd6e6'/><path d='M9 4.5a3.5 3.5 0 0 1 0 5M10.7 2.8a6 6 0 0 1 0 8.4' fill='none' stroke='#cfd6e6' stroke-width='1.2' stroke-linecap='round'/>");
 
