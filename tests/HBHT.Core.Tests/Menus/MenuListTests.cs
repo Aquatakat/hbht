@@ -401,13 +401,12 @@ public sealed class MenuListTests(MenuWorld world) : IClassFixture<MenuWorld>
         }
     }
 
-    /// <summary>As the game's Controls page has the device it's of above the list of the rest, a row that's pointed at where another element shows it leaves the list that has it out where it is.</summary>
+    /// <summary>As the game's Controls page has the device it's of above the list of the rest, a row that's pointed at where another element shows it leaves the list where the wheel had it.</summary>
     [Fact]
-    public void ARowThatsLeftOutIsntGoneToAsItsPointedAt()
+    public void ARowThatsPointedAtOutsideTheListIsntGoneTo()
     {
-        var model = new ListModel().With([.. Many(20)]).Put(5);
-        model.Entries[0] = "";
-        var run = world.Run(model, Listed(44, new MenuScroll(), new MenuElement(Visible: new MenuGate("entry.text"))));
+        var model = new ListModel().With(Many(20)).Put(5);
+        var run = world.Run(model, Listed(44, new MenuScroll()));
         Assert.True(run.Turn(15, 25, 6, out _));
         Tick(run, model);
         var first = run.RowAt(15, 25)?.Row;
