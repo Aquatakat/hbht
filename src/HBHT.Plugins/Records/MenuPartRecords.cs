@@ -30,6 +30,7 @@ public readonly record struct MenuGiven(string? Text, float? Number = null, bool
     public bool Fits(MenuValueKind kind) => kind switch
     {
         MenuValueKind.Text => Text is not null || Number is not null,
+        MenuValueKind.Command => Text is not null,
         MenuValueKind.Image => Text is not null && RecordId.TryParse(Text, out var id) && id.Type == RecordTypes.Image,
         MenuValueKind.Flag => Flag is not null,
         MenuValueKind.Number => Number is { } n && n == MathF.Floor(n) && Math.Abs(n) < 1e9f,
@@ -39,7 +40,7 @@ public readonly record struct MenuGiven(string? Text, float? Number = null, bool
     /// <summary>It as a model's value of a kind is (<c>IMenuModel.Value</c>), or as nothing where it isn't one.</summary>
     public object? As(MenuValueKind kind) => kind switch
     {
-        MenuValueKind.Text => Text ?? Number?.ToString(CultureInfo.InvariantCulture) ?? "",
+        MenuValueKind.Text or MenuValueKind.Command => Text ?? Number?.ToString(CultureInfo.InvariantCulture) ?? "",
         MenuValueKind.Image => Fits(kind) && RecordId.TryParse(Text!, out var id) ? id : null,
         MenuValueKind.Flag => Flag ?? false,
         MenuValueKind.Number => Fits(kind) ? (int)Number!.Value : 0,

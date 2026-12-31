@@ -31,6 +31,9 @@ public sealed class MenuShownScene
 
     public MenuScene Record { get; }
 
+    /// <summary>Which copy of the scene it's drawn by: 0, or another where the element goes on showing what it showed as it changes (<see cref="MenuChange"/>), as each is posed by itself.</summary>
+    public int Copy { get; internal set; }
+
     /// <summary>The scene that's drawn, or null where there's none to be had.</summary>
     public RecordId? Scene { get; }
 

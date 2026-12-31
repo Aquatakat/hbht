@@ -46,7 +46,7 @@ public partial class MenuView : Control
     }
 
     /// <summary>How many of the screen's pixels one of the menu's units is, across and down.</summary>
-    private Vector2 PixelsOfAUnit() => GetViewport() is SubViewport { Size2DOverrideStretch: true } ? (GetViewportTransform() * GetGlobalTransform()).Scale : Vector2.One;
+    private Vector2 PixelsOfAUnit() => GetViewport() is SubViewport ? (GetViewportTransform() * GetGlobalTransform()).Scale : Vector2.One;
 
     /// <summary>The menu, and what it shows.</summary>
     public MenuRun Menu { get; private set; }
@@ -71,6 +71,9 @@ public partial class MenuView : Control
     /// <summary>The screen it's on.</summary>
     public UiScreen? Screen { get; internal set; }
 
+    /// <summary>Whether its screen is only its own, and is as tall and drawn as it says (<see cref="PutAloneOn"/>).</summary>
+    public bool IsAlone => _isAlone;
+
     /// <summary>Puts the menu on a screen that has nothing else on it, as the editor's previews are, which is as tall and drawn as the menu says.</summary>
     public void PutAloneOn(UiScreen screen)
     {
@@ -83,6 +86,8 @@ public partial class MenuView : Control
     public void Restyle(MenuStyleRecord picked)
     {
         Menu.Restyle(picked);
+        foreach (var tab in _hosted.Values.OfType<MenuTab>())
+            tab.Restyle(picked);
         Settle();
         Fit();
         QueueRedraw();
@@ -100,7 +105,7 @@ public partial class MenuView : Control
     private void Settle()
     {
         if (_isAlone)
-            (Screen!.IsNative, Screen.Lines) = (IsNative, Menu.Height);
+            (Screen!.IsNative, Screen.Lines) = (IsNative || _hosted.Values.OfType<MenuTab>().Any(t => t.IsNative), Menu.Height);
     }
 
     public override void _Notification(int what)
@@ -126,11 +131,36 @@ public partial class MenuView : Control
         CatchUp();
     }
 
-    /// <summary>The row of one of the menu's lists that's under a point of its screen, or null.</summary>
+    /// <summary>A point of the window, as a mouse event gives it, in the menu's own units, wherever on its screen it is and however large.</summary>
+    public Vector2 FromWindow(Vector2 point) => GetGlobalTransform().AffineInverse() * Screen!.ToCanvas(point);
+
+    /// <summary>The row of one of the menu's lists that's under a point of it, or null.</summary>
     public MenuRowPlace? RowAt(Vector2 at)
     {
         CatchUp();
         return Menu.RowAt(at.X, at.Y);
+    }
+
+    /// <summary>What a press on a point of it asks for, or null.</summary>
+    public MenuPress? PressAt(Vector2 at)
+    {
+        CatchUp();
+        return Menu.PressAt(at.X, at.Y);
+    }
+
+    /// <summary>Turns the wheel over a point of it (<see cref="MenuRun.Turn"/>). Whether a list went anywhere, whether there's one there that scrolls, and where that has its cursor go.</summary>
+    public bool Turn(Vector2 at, int notches, out bool isList, out MenuCarried? carried)
+    {
+        CatchUp();
+        isList = Menu.ScrollsAt(at.X, at.Y);
+        return Menu.Turn(at.X, at.Y, notches, out carried);
+    }
+
+    /// <summary>Turns a list by its name, with no pointer on it.</summary>
+    public bool Turn(string list, int notches, out MenuCarried? carried)
+    {
+        CatchUp();
+        return Menu.Turn(list, notches, out carried);
     }
 
     /// <summary>Where every element is now (<see cref="MenuRun.Places"/>).</summary>
@@ -146,8 +176,10 @@ public partial class MenuView : Control
     /// <summary>What's asked of it before its next frame goes by what's there now, as a press since the last may have changed that.</summary>
     private void CatchUp()
     {
-        if (Menu.Update())
-            QueueRedraw();
+        if (!Menu.Update())
+            return;
+        _scenes.LetGo(Menu.Pieces);
+        QueueRedraw();
     }
 
     // The sheets are put up as it's drawn, since they can't be as it goes into the tree, which is when it's first told its size.
@@ -223,6 +255,8 @@ public partial class MenuView : Control
             clip = clip is { } cut ? cut with { Position = cut.Position - past } : null;
         }
         var color = Menu.ColorOf(piece);
+        if (piece.Look?.Shadow is { } shadow)
+            _ui.Text(on, _ui.Font(piece.Font, piece.FontScale), text, whole.X + shadow.X, whole.Y + shadow.Y, shadow.Color with { A = (byte)(shadow.Color.A * color.A / 255) }, clip, isPlain: true);
         _ui.Text(on, _ui.Font(piece.Font, piece.FontScale), text, whole.X, whole.Y, color, clip);
         for (var i = 0; i < text.Insets.Count; i++)
             Button(on, piece.Buttons[text.Insets[i].Inset], whole.X + text.Insets[i].X, whole.Y + text.Insets[i].Y, color, clip);

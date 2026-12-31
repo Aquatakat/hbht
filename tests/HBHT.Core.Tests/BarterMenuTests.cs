@@ -648,7 +648,7 @@ public class BarterMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
 
         var message = menu.Message!;
         Assert.Equal(Line(MenuText.MustTake), message.Text);
-        Assert.Equal((155, 40), message.Box);
+        Assert.Equal(PopupAbout.MustTake, message.About);
         Assert.Null(menu.Choice);
         Assert.False(menu.Closed);
     }

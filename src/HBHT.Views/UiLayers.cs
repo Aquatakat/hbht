@@ -6,7 +6,8 @@ namespace HBHT.Views;
 
 /// <summary>
 /// Views drawn one over another in one order, whatever screens they're on (docs/systems/menus.md#the-order-theyre-drawn-in). They share a screen at the menus' lines. A menu that's native, or whose height
-/// is another, is on a screen of its own, and those over it that would share are on another one then, over that.
+/// is another, is on a screen of its own, and those over it that would share are on another one then, over that. A menu that the shared screen is as tall and drawn as (<see cref="MenuView.IsAlone"/>), as the
+/// pause menu is, stays there.
 /// </summary>
 public sealed partial class UiLayers : Node
 {
@@ -57,7 +58,7 @@ public sealed partial class UiLayers : Node
         var count = 0;
         foreach (var layer in _layers)
         {
-            if (layer.Menu is { } menu && (menu.IsNative || menu.Menu.Height != _shared.Lines))
+            if (layer.Menu is { IsAlone: false } menu && (menu.IsNative != _shared.IsNative || menu.Menu.Height != _shared.Lines))
             {
                 screens.Add(layer.Own ??= Make($"{menu.Name} screen"));
                 (layer.Own.IsNative, layer.Own.Lines, layer.Own.Filter) = (menu.IsNative, menu.Menu.Height, _shared.Filter);
@@ -74,7 +75,7 @@ public sealed partial class UiLayers : Node
                     if (more == _more.Count)
                         _more.Add(Make($"UI screen {more + 2}"));
                     last = _more[more++];
-                    (last.Lines, last.Filter) = (_shared.Lines, _shared.Filter);
+                    (last.IsNative, last.Lines, last.Filter) = (_shared.IsNative, _shared.Lines, _shared.Filter);
                 }
                 screens.Add(last);
                 count = 0;

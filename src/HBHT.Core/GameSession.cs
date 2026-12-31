@@ -127,7 +127,7 @@ public enum SessionStep
 /// (<see cref="Press"/>), and the held directions repeat here (<see cref="Stick"/>). Combat is a mode here too, on a stage of
 /// trek's zone engine as a cut-scene is (<see cref="BeginBattle"/>).
 /// </remarks>
-public sealed class GameSession
+public sealed partial class GameSession
 {
     /// <summary>The plans the battle camera searched on the worker, for a tape: what's recorded, or what a replay lands by.</summary>
     public SearchTape Searches { get; } = new();

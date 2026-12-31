@@ -593,8 +593,11 @@ public static class RecordSchema
                 continue;
             var schema = value as JsonObject ?? [];
             // The exporter writes a nullable struct's schema with a default as the default alone.
-            if (property.Member?.GetCustomAttribute<System.Text.Json.Serialization.JsonConverterAttribute>()?.ConverterType == typeof(Records.OneOrMoreConverter))
-                schema["type"] = new JsonArray("integer", "array", "null");
+            var converter = property.Member?.GetCustomAttribute<System.Text.Json.Serialization.JsonConverterAttribute>()?.ConverterType;
+            if (converter == typeof(Records.OneOrMoreConverter))
+                schema["type"] = new JsonArray("integer", "string", "array", "null");
+            else if (converter == typeof(Records.OneOrMoreNamesConverter))
+                schema["type"] = new JsonArray("string", "array");
             var spelt = ShapeOf(property.Type);
             if (Records.MenuValueConverter.TypeIn(Nullable.GetUnderlyingType(property.Type) ?? property.Type) is { } bound && bound != typeof(RecordId))
                 spelt = BoundSchema(bound, GivenSchema(bound, nullable: true), []);
@@ -617,7 +620,7 @@ public static class RecordSchema
             if (property.Member is { } m && RecordDocs.Of(m) is { } description)
                 schema.Insert(0, "description", description);
             if (name == "bind" && schema.ContainsKey("description"))
-                schema["description"] = $"{schema["description"]} {BoundNames(m => type == typeof(Records.MenuRows) ? m.Lists.Select(l => l.Name) : m.Values.Where(v => !v.IsMoving).Select(v => v.Name).Concat(m.Lists.Select(l => l.Name)))}";
+                schema["description"] = $"{schema["description"]} {BoundNames(m => type == typeof(Records.MenuRows) ? m.Lists.Select(l => l.Name) : m.Values.Where(v => !v.IsMoving).Concat(m.OfLists).Select(v => v.Name).Concat(m.Lists.Select(l => l.Name)))}";
             properties[name] = schema;
             Decorate(schema, property.Type);
         }

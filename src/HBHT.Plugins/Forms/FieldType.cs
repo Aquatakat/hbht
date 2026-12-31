@@ -32,6 +32,8 @@ public enum FieldKind
     Colour,
     /// <summary>A plain list of numbers, written on one line.</summary>
     Numbers,
+    /// <summary>A plain list of names, or of names and numbers, which one alone stands for too, written on one line.</summary>
+    Names,
     /// <summary>Elements of one type, in order.</summary>
     List,
     /// <summary>Values by key, such as a sheet's levels by skill.</summary>
@@ -90,7 +92,8 @@ public sealed class FieldType
             Element = new FieldType(element, property) { IsElement = true };
             Keyed = property?.Keyed;
             // Numbers alone need no line each, but a key needs saying what it's the key of.
-            Kind = Element.Kind is FieldKind.Whole or FieldKind.Number && Keyed is null ? FieldKind.Numbers : FieldKind.List;
+            Kind = Element.Kind is FieldKind.Whole or FieldKind.Number && Keyed is null ? FieldKind.Numbers
+                : property?.Member?.GetCustomAttribute<JsonConverterAttribute>()?.ConverterType is { } reads && (reads == typeof(OneOrMoreConverter) || reads == typeof(OneOrMoreNamesConverter)) ? FieldKind.Names : FieldKind.List;
         }
         else if (KeyOf is not null)
         {

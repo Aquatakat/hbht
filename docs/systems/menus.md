@@ -1,16 +1,16 @@
 # Menus as records (roadmap, Moddable menus)
 
-A menu is a record: what's in it, where, and how large. The game's own are records too, in the base plugin, so a mod changes one as it changes anything else. The conversation box, trek's HUD, its popups and the pause menu's frame are the first, and the rest follow a screen at a time ([roadmap](../roadmap.md#moddable-menus)); until then they're views of their own ([ui](ui.md), [pause menu](pause-menu.md)). [Making a mod](../modding.md#menus) has the format for a mod's author.
+A menu is a record: what's in it, where, and how large. The game's own are records too, in the base plugin, so a mod changes one as it changes anything else. The conversation box, trek's HUD, every popup, the Theatre and the pause menu's frame are the first, and the rest follow a screen at a time ([roadmap](../roadmap.md#moddable-menus)); until then they're views of their own ([ui](ui.md), [pause menu](pause-menu.md)). [Making a mod](../modding.md#menus) has the format for a mod's author.
 
 | Part | Where | What it does |
 | --- | --- | --- |
 | The records | `HBHT.Plugins`: `MenuRecord`, `MenuElement`, `MenuStyleRecord`, `MenuLookRecord` | The format, its merging and its checks (`MenuRules`) |
 | The styles there are | `HBHT.Core/Menus`: `MenuStyles`, `PickedMenuStyle` | What the options list, and which style answers to one that isn't there |
 | The models | `HBHT.Plugins`: `MenuModels` | What each kind of menu can show, by name, declared once |
-| The core's state | `HBHT.Core`: for a conversation, `DialogueBox`; for the HUD, `TrekHud`; for a popup, `TrekPopup`; for the pause menu, `PauseMenu` with its `PauseFrame` | What's true: the page, what's up of it, the cursor; whether the portraits are up; whether a popup takes presses yet. No place, size, colour or fade |
-| A model filled | `HBHT.Core/Menus`: `IMenuModel`, `ConversationModel`, `TrekHudModel`, `PopupModel`, `PauseModel` | The state by the models' names, and the ticks it came up and changed at |
-| The running part | `HBHT.Core/Menus`: `MenuRun`, over `MenuPlan` and `MenuLayout`, with `MenuMover`, `MenuTracks` and `MenuMinimap` | Lays the menu out, fades and pulses it, moves what moves, and says what's under a point. No Godot in it |
-| The view | `HBHT.Views`: `MenuView`, with `MenuSceneView` for its 3D scenes | Draws any menu's pieces, in the game and the editor |
+| The core's state | `HBHT.Core`: for a conversation, `DialogueBox`; for the HUD, `TrekHud`; for a popup, an `IPopup`: `TrekPopup` or `MenuPopup`; for the Theatre, `TheatreMenu`; for the pause menu, `PauseMenu` with its `PauseFrame` | What's true: the page, what's up of it, the cursor; whether the portraits are up; whether a popup takes presses yet. No place, size, colour or fade |
+| A model filled | `HBHT.Core/Menus`: `IMenuModel`, `ConversationModel`, `TrekHudModel`, `PopupModel`, `TheatreModel`, `PauseModel` | The state by the models' names, and the ticks it came up and changed at |
+| The running part | `HBHT.Core/Menus`: `MenuRun`, over `MenuPlan` and `MenuLayout`, with what moves in it (`MenuMade`, of `MenuMover`, `MenuChanger`, `MenuClip` and the rest), `MenuScroller`, `MenuTracks` and `MenuMinimap` | Lays the menu out, fades and pulses it, moves what moves, and says what's under a point. No Godot in it |
+| The view | `HBHT.Views`: `MenuView`, with `MenuSceneView` for its 3D scenes, `MenuPointer` for the mouse on it, `MenuTab` for menus in the pause menu's tabs and `MenusOver` for popups over all of a view | Draws any menu's pieces, in the game and the editor |
 | Their order | `HBHT.Views`: `UiLayers` | [Which is over which](#the-order-theyre-drawn-in), whatever screens they're on |
 
 **A menu asks and never writes.** It reads its model. A press goes to the game as it does with no menu at all, and a pointer says which row it's on, which the session puts the cursor on ([ui](ui.md#input)). So nothing of a menu is in a save or a tape, a tape replays the same under any mod's menu, and a conversation can be got through whatever its menu shows: A is the core's. A menu that draws no list has nothing to aim at, so a click anywhere on it is A.
@@ -30,11 +30,13 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 | `width`, `height`, `minWidth`, `maxWidth`, `minHeight`, `maxHeight` | How large |
 | `stack`, `gap`, `align` | Puts what's in it side by side or one under another |
 | `padding`, `margin` | Room inside its edges and outside them, by side |
-| `rows` | Has what's in it drawn once for each row of a list |
+| `rows`, `scroll` | Has what's in it drawn once for each row of a list, and has [the list scroll](#a-list-that-scrolls) in the room there is |
+| `press` | [What a click on it asks the game for](#what-a-menu-asks-for) |
+| `change` | Has what it showed go as [something else comes](#a-change) |
 | `visible`, `opacity`, `clip` | Whether it's there, how solid it is, and whether it [cuts off what's in it](#edges) |
 | `group` | Has it and all in it [fade as one picture](#one-picture) |
 | `menu`, `with`, `slot` | Has it hold [a part](#parts) |
-| `shift`, `orbit`, `glide` | [Moves it](#what-moves-without-laying-out), with what's in it, from where it's laid out |
+| `shift`, `orbit`, `glide`, `ease` | [Moves it](#what-moves-without-laying-out), with what's in it, from where it's laid out |
 | `look`, `image`, `text`, `wrap`, `ellipsis`, `textAlign` | What it shows |
 | `scale`, `turn`, `tint` | How its own `image` is drawn: so many times its size, turned about its middle in degrees clockwise, and times a colour, how solid it is too |
 | `map` | Has it show [the minimap](#the-minimap) |
@@ -47,16 +49,17 @@ There's no type of element: any can have a box, a picture, a 3D scene, the minim
 
 A **part** is a menu of the kind `Part`, which other menus hold: an element's `menu` names it, and it's laid out in that element, in the units of the menu that holds it. It's what a frame, a button or a member's card is made once as and used in many places. No game screen is a part, so the game record names none.
 
-- **It's told things.** Its `parameters`, by name, each have a `kind` (`Text`, `Flag`, `Image`, `Number`, `Measure`), what it is `otherwise`, and whether it `moves`. The element's `with` says each: a value, or a `bind` to what's known where the element is, a list's row among it. In the part they're names like a model's, and there are no others: a part doesn't see the menu it's in. One without an `otherwise` has to be told, but for a picture, which can be none.
+- **It's told things.** Its `parameters`, by name, each have a `kind` (`Text`, `Flag`, `Image`, `Number`, `Measure`, `Command`), what it is `otherwise`, and whether it `moves`. The element's `with` says each: a value, or a `bind` to what's known where the element is, a list's row among it. In the part they're names like a model's, and there are no others: a part doesn't see the menu it's in. One without an `otherwise` has to be told, but for a picture, which can be none, and a command.
+- **A `Command` is what a press in it asks for:** an element in the part has that parameter's name as its [`press`](#what-a-menu-asks-for), and `with` names one of the commands of the menu that holds it, `"asks": "accept"`. It's asked as if the element were there itself, so one that takes a row needs the part to be in that list's row. Where it isn't told, a click does nothing.
 - **It has a `slot`,** an element of its own that everything goes in that's in the element holding the part. What's there means what it says where it's written, so a frame can go round anything.
 - **It's put in place as the menu is made ready** (`MenuPlan`), so a part costs nothing as it's drawn. Its elements' names have the holder's before them, `card.name`, which is how two uses of one part are told apart, and what the editor's preview says. A mod patches the part, for everywhere it's used, or the `with` of one element.
 - **Its `styles` are its own,** by the style that's picked: one with a layout for each has a `root` for each, and one with none shows all of its elements that are in no other. The heights only say how large the editor shows it.
 - **A part can hold parts,** down to the 24 deep and 1,024 elements that a menu and all in it come to. One that comes round to itself is refused, and in the editor is left out.
-- A part has no lists and no minimap: what draws a list goes in the slot.
+- A part has no lists and no minimap: what draws a list goes in the slot, or the part goes in the list's rows. A part can still show whether there's more of one, as a flag it's told: `"more": { "bind": "films.below" }`.
 
 ### One picture
 
-An element with **`group`** fades with all that's in it as one picture, by its own opacity and those of what it's in. Without it, each thing fades by itself, and what's under another shows through. One in another is only faded, and the menu's own `fadeIn` and `fadeOut` do it to every group and everything else apart. It costs a copy of the screen, and only while it's between gone and solid.
+An element with **`group`** fades with all that's in it as one picture, by its own opacity and those of what it's in. Without it, each thing fades by itself, and what's under another shows through. One in another is only faded, and the menu's own `fadeIn` and `fadeOut` do it to every group and everything else apart. It costs a copy of the screen, and only while it's between gone and solid. One that [changes](#a-change) has a picture for each thing it shows.
 
 ### Tracks
 
@@ -94,11 +97,17 @@ An element's **`scene`** is a 3D scene drawn in its box, over its picture and un
 
 ### Screens
 
-An element's **`screen`** is one of the game's own screens that isn't a menu itself yet, in its middle: `system`, `party`, `world` or `journal`, by `show`. Only the pause menu and a part in it have any. `veil` is how far what's on it is faded into its paper. The view is handed the node (`MenuView.Host`) and says where it is, how large and how far it's veiled. One that it isn't handed, as in the editor, is only its paper. As a tab becomes a menu of its own, its `screen` gives way to a `menu`.
+An element's **`screen`** is one of the game's own screens, in its middle: `system`, `party`, `world` or `journal`, by `show`. Only the pause menu and a part in it have any. `veil` is how far what's on it is faded into its paper. The view is handed the node (`MenuView.Host`) and says where it is, how large and how far it's veiled. One that it isn't handed, as in the editor, is only its paper.
+
+What it's handed can be menus that are records: a `MenuTab`, with a menu or several, one over another, and under them a view that isn't one yet. **That's how a tab becomes a menu:** a kind and a record of its own, shown where the pause menu has that `screen`, whatever a mod makes of either. The Theatre's page is the first, over the System tab. It's cut off by the scroll, faded and moved with what it's in, and the mouse is only on it where it's seen. It has the player's style as any menu has, and is as large as it would be by itself, but it's drawn on the pause menu's screen: one that's native has all of that drawn at the window's own pixels.
 
 ### The order they're drawn in
 
 What trek draws over the world has one order: the HUD, the battle screen, the popup that's leaving, the one that's up, the conversation box, and then the scene's fade. `UiLayers` keeps it. They share one screen, at the menus' lines, while they can. A menu that's native, or whose height isn't that many lines, is on a screen of its own, and what comes after it and shares is on another, over that. A screen that isn't the shared one isn't drawn while nothing of it shows (`UiScreen.IsResting`). So with the game's own menus there's one screen, and a mod's native popup is over the HUD and under the box whatever those are.
+
+#### Over the views that aren't records
+
+The pause menu, the title, the short pause and the editor's windows have the mouse on a screen of theirs, and `MenusOver` (Views) puts the popups over it. What's under them is the first layer: the pause menu's own menu, or all of an older view in one holder. `MenusOver` lies over them all on that screen, draws nothing, and has the mouse first while a popup is up, whichever screen that is on. It says what comes of that through `UiPointer`: `Point` for a row, `Accept` for A, and `Ask` for [a command](#what-a-menu-asks-for), as a `MenuTab` does. The wheel over a question steps its cursor, as its answers don't scroll. The pause menu's screen is as tall and as fine as its record says, and a popup that isn't is on one of its own.
 
 ### Styles
 
@@ -130,7 +139,7 @@ A menu's **`styles`** has an entry by style, at least one: its `height`, how man
 
 ### Looks
 
-A `menulook` is how a box, a picture and a text look: the text's `font`, `size` and `color`; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another `color` and back, in so many `ticks`); a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both; and `picture`, the `corners`, `feather`, `ramp` and `tint` of the element's own `image`, with either. A look's `tint` and the element's multiply, so a mod can recolour a picture whose colour goes by the hour. An element doesn't take the look of what it's in. `BoxStyle`, `NineSlice` and `PictureStyle` are in `HBHT.Plugins`, and what the code draws uses the same ones.
+A `menulook` is how a box, a picture and a text look: the text's `font`, `size` and `color`, and a `shadow` under its letters, in a colour and so far off (`x` and `y`, 1 of each unless it says), as solid as the text is; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another `color` and back, in so many `ticks`); a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both; and `picture`, the `corners`, `feather`, `ramp` and `tint` of the element's own `image`, with either. A look's `tint` and the element's multiply, so a mod can recolour a picture whose colour goes by the hour. An element doesn't take the look of what it's in. `BoxStyle`, `NineSlice` and `PictureStyle` are in `HBHT.Plugins`, and what the code draws uses the same ones.
 
 **A box's feather goes out past its edge, and a picture's goes in from it,** as there's nothing of a picture past its edge. So a picture's place and size are what the menu says whatever its look is, and what fades is its own border. Without a `picture` an image is drawn as the game's are, to the edges.
 
@@ -147,7 +156,7 @@ A `menulook` is how a box, a picture and a text look: the text's `font`, `size` 
 
 A text names what it shows in braces, `{speaker.name}`. There's no way to write a brace that isn't one. What a name stands for is put in as it is and not looked through again. A picture is an ID, or `{ "bind": "speaker.portrait", "otherwise": "aidyn:image/0x0125" }`. There are no expressions.
 
-**`visible`** goes by whether there's any of something: a flag that's on, or a text, picture, number or list that isn't empty, 0 or none. With `is`, a number or a list of them, it goes by whether it's one of those, and for a list of the model's, whether it has that many rows: `{ "bind": "party", "is": [2, 3, 4] }`.
+**`visible`** goes by whether there's any of something: a flag that's on, or a text, picture, number or list that isn't empty, 0 or none. With `is`, a number, one of the names a value may be, or a list of either, it goes by whether it's one of those, and for a list of the model's, whether it has that many rows: `{ "bind": "party", "is": [2, 3, 4] }`.
 
 **A number, a size or a colour goes by a number with `stops`:** `{ "bind": "time.hour", "stops": [[5, 0.3], [7, 0.6]] }`. Each stop is at a number and says what the property is there, with an even way between two, and past the ends it stays. A flag is 0 or 1. A size's stops are all pixels or all shares. A number with no `stops` is the value as it is. `MenuValue<T>` is the one shape for a property that can be bound (`MenuBinding` works one out).
 
@@ -201,21 +210,32 @@ What a menu can show. A row's values come after what the element with `rows` cal
 | `party`: `dead` | flag | Whether they're dead |
 | `party`: `number` | number | Which place it is, from 1 |
 
-A **measure** needn't be whole, and no text shows one. There's no name for where the player is, as the game shows none. What it has is changed all over the game, so `TrekHudModel` looks it over each time it's asked for its `Version`, which allocates nothing, and counts the time and the date only once a menu has shown them.
+A **measure** needn't be whole, and no text shows one. A **choice** is one of a few names, which `is` goes by. There's no name for where the player is, as the game shows none. What it has is changed all over the game, so `TrekHudModel` looks it over each time it's asked for its `Version`, which allocates nothing, and counts the time and the date only once a menu has shown them.
 
 ### `Popup`
 
-A message, what a trap did, or a question. Nothing in it is trek's, as the pause menu's messages are to use it too.
+A message, what a trap did, or a question, over the world, the pause menu, a shop or the loot, training, the title or the short pause.
 
 | Name | | |
 | --- | --- | --- |
 | `text` | text | What it says or asks |
 | `lines` | number | How many lines that has, before any is too long for its room |
-| `room` | number | The widest the game wants the text to be, in pixels of the original's screen: 150 for most messages, 180 for a question, and 4,096 for as wide as it is |
+| `room` | number | The widest the game wants the text to be, in pixels of the original's screen: 150 for most messages and the pause menu's questions, 155 for what must be taken, 160 for how many to sell, 180 for a question over the world, and 4,096 for as wide as it is |
 | `damage` | flag | Whether it says what a trap did, with a line for each it hurt |
+| `about` | choice | What it's about: `Trap`, what one did; `Making`, how making or healing went; `MustTake`; `Question`, one in the pause menu; `Warning`, one that says first what an answer would lose; `Save`, the save screens'; `Amount`, how many to sell or drop; or `Anything` (`PopupAbout`) |
 | `choices` | list, with a cursor | The answers to a question, none in a message |
 | `choices`: `text` | text | What the answer says |
 | `choices`: `number` | number | Its place, from 1 |
+
+### `Theatre`
+
+The System tab's Theater page ([cinematics](cinematics.md#the-theatre)), in its one list, `films`, with a cursor.
+
+| Name | | |
+| --- | --- | --- |
+| `films`: `text` | text | What it's called, with the space the DB ends a title with, or 16 dashes for one that hasn't been seen |
+| `films`: `seen` | flag | Whether it has been seen, so that it can be watched |
+| `films`: `number` | number | Its place, from 1 |
 
 A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `IMenuModel` that fills it, situations to [show it in](#seen-in-the-editor), and a menu in the base plugin that `aidyn:game/0` names. `MenuRules` then refuses a game without one.
 
@@ -240,6 +260,24 @@ Its transitions are `opening_system`, `opening_party`, `opening_world` and `open
 
 What it's told, by its `parameters` ([parts](#parts)), and nothing else.
 
+**Every list has** `<list>.above` and `<list>.below` besides, flags for whether [it has scrolled](#a-list-that-scrolls) past rows that way, and every row of one with a cursor has `chosen`, whether that's on it. No model says those.
+
+A list whose model names a `Key` has rows that are known by it wherever they are, such as a member's by who they are. Then what's directly in a row, with a `glide`, [goes from the row's old place in the list](#what-moves-without-laying-out) to its new one. None of the models above has one.
+
+### What a menu asks for
+
+A menu never writes to the core. An element's `press` names one of the commands its model declares (`MenuCommandInfo`), and a click on it asks for that, by what's drawn last there (`MenuRun.PressAt`).
+
+| Kind | Commands |
+| --- | --- |
+| `Conversation` | `accept` |
+| `Popup` | `accept`, `back` |
+| `Theatre` | `accept`, `back` |
+
+A command takes nothing, a `Row` of a list, or a `Share`: how far across the element within its padding the press was, in thousandths. An element in a list's row has the cursor go to that row before it asks. `GameSession.Ask` takes what's asked, and does it only while the kind of menu is up and would take the player's buttons: whatever a mod's menu shows, it can't have the game do what a controller couldn't then. A tape has [what was asked](recordings.md), never where.
+
+A click on no element with a `press` is on the row under it, or in a menu with no rows is A, as it always was.
+
 ## Laying out
 
 `MenuLayout` works in passes: widths from the screen in, as a text's height hangs on its width; heights from what's in an element out, then from the screen in; then places. All are whole [units](#units) of the menu's.
@@ -260,9 +298,39 @@ The layout says where an element goes, and `MenuRun` then works out, at each tic
 - **`shift`** is `x` and `y` from where it's laid out. It takes no room there, as `x` and `y` don't.
 - **`orbit`** puts it on a circle about where it's laid out: `angle` in degrees clockwise from the top, and `radius`, with `radiusDown` for an oval. It stays upright.
 - **`turn`** and **`tint`** are its own picture's alone, not its box's nor of what's in it.
-- **`glide`** is how many ticks it takes to go where a value sends it. As its place in what it's in, its size, or anything of the list above changes by a value that doesn't move, it goes evenly from where it's drawn now, so turned back half way it doesn't jump. Sent back to where it set out from it goes at the pace it was going, and takes as long as it had been on its way; sent anywhere else, it takes the whole time. The layout is as it will be at the end from the first, so what's stacked beside it is there at once, and one in another that also glides needs a `glide` of its own for its size. A menu that comes up, another style, or a page that starts over has it there at once; a window of another size leaves it as far off as it was. While the menu is gone its glides stand still, and what changed meanwhile is there at once as it comes back.
+- **`glide`** is how many ticks it takes to go where a value sends it. As its place in what it's in, its size, or anything of the list above changes by a value that doesn't move, it goes from where it's drawn now, so turned back half way it doesn't jump. Sent back to where it set out from it goes at the pace it was going, and takes as long as it had been on its way; sent anywhere else, it takes the whole time. The layout is as it will be at the end from the first, so what's stacked beside it is there at once, and one in another that also glides needs a `glide` of its own for its size. A menu that comes up, another style, or a page that starts over has it there at once; a window of another size leaves it as far off as it was. While the menu is gone its glides stand still, and what changed meanwhile is there at once as it comes back.
+- **`ease`** is how a glide goes, and a [scroll](#a-list-that-scrolls) and a [change](#a-change): `Even`, `Out`, fast at first, or `InOut`, slow at both ends. Those two are the curves of the original's tweens (`MenuTween`). An element has one for all it does; two of them take two elements.
 
 A `Lines` menu's boxes and pictures are drawn on quarters of a unit, as 1.0 hands its pictures to the hardware, and its text and the minimap's pieces on whole ones. A native menu's are where they are, its letters on the window's pixels.
+
+### A list that scrolls
+
+`scroll` on the element with `rows` cuts them off at its padding and keeps the cursor's row in sight. It needs a height, or a most, and a width, as it's laid out by those of its rows that are in sight alone; `stack` is `Column`.
+
+| Field | |
+| --- | --- |
+| `ticks` | How long it takes to get there, 0 for at once, by the element's `ease` |
+| `keep` | `InSight`, only as far as the cursor's row needs, or `Middle`, with it in the middle but near the ends |
+| `step` | Has it stop only at every so many units, such as a row and its gap, so that no row is cut in two. For `Middle` that's how the game's own pages go |
+| `carriesCursor` | Has the wheel bring the cursor along, to the nearest row that's wholly in sight. Otherwise it leaves the cursor where it is |
+
+- **The core knows the cursor's row and no more.** Where the view is belongs to `MenuScroller`, and is in no save and on no tape.
+- **Rows can be of any height,** a heading in one and a wrapped text in another. One that's taller than the window is seen from its top.
+- **Every row is measured, once** for as long as what's in it says the same, and only those that will be in sight on the way are laid out. So one of thousands costs a look at each row's values when the menu changes, and nothing else.
+- **Pressed again on its way, it goes on from there** and the ways add up. One that's further than two windows starts two windows off, as nothing in between could be read.
+- **The wheel** turns the list that's under the pointer, a `step` or a row for a notch (`MenuRun.Turn`). The cursor stays, in sight or not, and the view stays where the wheel left it until the cursor is on another row. A row that's pointed at doesn't move the view either (`Hold`). A list with `carriesCursor` says which row the cursor is to be on (`MenuCarried`), which goes to the core and the tape as a pointed row does: for a menu whose button chooses the cursor's row as it's let go, so that what's chosen is always seen.
+- **`<list>.above` and `.below`** are as it will be once it's there. A layout that those change is gone through once more.
+
+### A change
+
+`change` has an element go on showing what it showed as something else comes: `{ "on": "page", "ticks": 15, "how": "Slide", "x": 320 }`. `on` is a value, or a list of them, and once one is another, all that's in the element is new. What was in it is kept as it was laid out (`MenuChanger`), goes on pulsing and moving, its 3D scenes and what fades as one with it, and can't be pointed at.
+
+- **`Fade`** has one go as the other comes. Their shares are always a whole one between them.
+- **`Slide`** has them side by side, `x` or `y` apart. They go one way as a number in `on` goes up and the other as it goes down. A text or a picture only ever goes up, so a list that wraps round, or a page known by a name, needs a number from its model for which way.
+- **Changed again before it's over, all go on at once,** as the original's menus do in the port. One that's come back to is the same one, not a second.
+- An element that changes cuts nothing off: what it's in has `clip`.
+- Its own place and size are there at once as it changes. What's to glide as well is what it's in.
+- A menu that comes up again, or that's on another screen, starts with none of what was there.
 
 ### The minimap
 
@@ -284,8 +352,9 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - Numbers out of range: 4,096 pixels either way, a share past its whole, a fade or a pulse past a minute.
 - A `size` for a font that's a picture of its letters, or one that isn't from 1 to 1,000.
 - `stops` that aren't from the least number to the most, or two at one, or fewer than two; a size's of both pixels and shares; and a colour with none.
-- A moving value where it can't go, with what can go by it. A number for a flag, `is` with a text or a picture, and `otherwise` on anything but a picture.
+- A moving value where it can't go, with what can go by it. A number for a flag, `is` with a text or a picture, or with a name the value never is, and `otherwise` on anything but a picture.
 - `turn`, `tint` or `scale` with no picture, `scale` with a size that the picture is drawn at, and a `map` in a menu with no minimap, in a row, or in an element with no size.
+- `scroll` with no rows, or with rows side by side, or on a list that's as large as its rows; a `change` that's for nothing, or a slide that goes nowhere; and a `press` for what the model can't be asked for, or for a row outside its list's.
 - A text with no look or whose look has no colour; `wrap` with `ellipsis`; a look with both a box and slices.
 - A menu in no style, a root that isn't there or is in another element, and a height out of range: 240 to 1,080 for a `Lines` menu, and 100 to 4,096 for a `Native` one.
 - A style with no name, or whose lines aren't from 240 to 1,080. A look in place of itself, or of one that gives way to it in its turn, or one with no colour in place of one that has.
@@ -318,16 +387,20 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 
 ## The popup
 
-`aidyn:menu/popup`, with the looks `popup_box`, `popup_message`, `popup_damage`, `popup_question` and `popup_answer`. `PopupMenuTests` holds it to 1.0's arithmetic, for every text the game puts in one. The rules are [the map objects'](map-objects.md#popups).
+`aidyn:menu/popup`, with the looks `popup_box`, `popup_message`, `popup_damage`, `popup_question` and `popup_answer`, and for the pause menu's `popup_asked`, `popup_option` and `popup_save_option`. `PopupMenuTests` holds it to 1.0's arithmetic, for every text the game puts in one. The rules are [the map objects'](map-objects.md#popups) over the world, and [the pause menu's](pause-menu.md#the-party-tabs-actions) there.
 
-- `popup` is the whole screen, the root in all three styles. In its middle is one of `message`, `damage` and `question`.
-- **When it takes presses and when it's gone are the core's** (`TrekPopup.IsOpen`, `IsGone`), 4 ticks after it comes up and 4 after the press that closes it. The menu's own `fadeIn` and `fadeOut` only draw. The base's are 4 ticks too, so it's whole when it opens. One with a longer `fadeOut` goes on fading after the core has dropped it, over a game that's going again.
-- **The one leaving is under the one that's up:** two runs of one menu, each over its own popup (`PopupMenus` in the game), as a question's answer may bring up a message at once.
-- **It differs from 1.0** in fading every tick rather than every 2. The cursor's answer pulses smoothly in 76 ticks, as long as 1.0's takes, and is never more than 25 of 255 from it. A long answer goes on under itself, where 1.0's would be over the next, and none of the game's is that long.
+- `popup` is the whole screen, the root in all three styles. In its middle is one of these, by what the popup is `about`: `message`, `damage`, `made` (which `made_size` gives its size, as 1.0 measures the text narrower than it draws it) and `must_take`, in `notice`; and `question`, `ask` (with `ask_gap` over a warning's answers), `save` and `amount`, in `asking`.
+- **When it takes presses and when it's gone are the core's.** Over the world (`TrekPopup.IsOpen`, `IsGone`) that's 4 ticks after it comes up and 4 after the press that closes it. In the pause menu (`MenuOverlay`) a message takes them after 3 and holds what's under it for 3, and a question takes them at once. The menu's own `fadeIn` and `fadeOut` only draw. The base's are 4 ticks too, so it's whole when it opens. One with a longer `fadeOut` goes on fading after the core has dropped it, over a game that's going again.
+- **The one leaving is under the one that's up:** two runs of one menu, each over its own popup (`PopupMenus`), as a question's answer may bring up a message at once.
+- **It differs from 1.0** in fading every tick rather than every 2, and in the pause menu in 4 ticks rather than 3, with the questions fading too, the user's choice. The cursor's answer pulses smoothly in 76 ticks, as long as 1.0's takes, and is never more than 25 of 255 from it; in the pause menu it takes 38. A long answer goes on under itself, where 1.0's would be over the next, and none of the game's is that long.
+
+## The Theatre
+
+`aidyn:menu/theatre`, with the look `theatre_film`. `page` is the original's 320 × 240 frame in the middle of the screen, the root in all three styles, with `title`, the list `films`, and the arrows `above` and `below`. `TheatreMenuTests` holds it to 1.0's arithmetic. Seven rows fit, and with more, which only mods can add, it scrolls: the port's, as 1.0 has four and no more. The cursor's pulse goes smoothly over its 28 ticks. The pause menu shows it [on the System tab](#screens).
 
 ## The pause menu
 
-`aidyn:menu/pause` is what's round the tabs: the world darkened, the scroll, and where each tab goes. What's on the tabs is [the game's own screens](#screens). `PauseMenus` in the importer writes it, and [the pause menu's own doc](pause-menu.md#opening-and-closing) has what 1.0 does.
+`aidyn:menu/pause` is what's round the tabs: the world darkened, the scroll, and where each tab goes. What's on the tabs is [the game's own screens](#screens), and the popups are [over it](#over-the-views-that-arent-records). `PauseMenus` in the importer writes it, and [the pause menu's own doc](pause-menu.md#opening-and-closing) has what 1.0 does.
 
 - **`aidyn:menu/scroll` is a part,** for any menu to hold: a `slot` that's cut off at two rollers. Its track `unroll` goes from `below` the screen (1) by `shut` at its middle (45) and `beside` what's in its middle (55) to `open` (84), a line that all four of 1.0's animations are on. `position` moves it with the tabs, and with `opens_right` off its right end stays `beside`. It fades as one picture.
 - **Each end is a scene of its own,** with one roller, as one can be held while the other goes on, each with its own camera past the frame.
@@ -338,10 +411,10 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 
 ## Seen in the editor
 
-[A menu's page](editor.md#a-menus-page) shows one over a `MenuSample`, a model of made-up values. `MenuSituations` has what there is to pick for each kind, in one place, and the first is what a menu opens with. **A new kind of menu adds its own there**, and a test holds each to have every value its model declares. In the HUD's the hour and the camera go round by themselves, unless they're held, and picking another situation has it glide there (`MenuSample.Become`). One with a `MenuPlay` opens, slides and closes by itself, over and over, and can be held at any tick of that, with the page's Tick or `mod picture --tick`. A part's `tracks` have its own go out and back, as nothing sends them. The page, and `hbht-cli mod picture --style`, show it in any style that makes something of it (`MenuStyles.ToSee`).
+[A menu's page](editor.md#a-menus-page) shows one over a `MenuSample`, a model of made-up values. `MenuSituations` has what there is to pick for each kind, in one place, and the first is what a menu opens with. **A new kind of menu adds its own there**, and a test holds each to have every value its model declares. In the HUD's the hour and the camera go round by themselves, unless they're held, and picking another situation has it glide there (`MenuSample.Become`). The Theatre's `many` is a list that scrolls. One with a `MenuPlay` opens, slides and closes by itself, over and over. A part's `tracks` have its own go out and back, as nothing sends them. Any can be held at a tick, with the page's Tick or `mod picture --ticks`, counted from when it came up, or with `--then` from when it went on to another situation. The page, and `hbht-cli mod picture --style`, show it in any style that makes something of it (`MenuStyles.ToSee`).
 
 `MenuRun` keeps every element's place, those that draw nothing among them, only when it's asked to (`keepsPlaces`), as the game has no use for them. `MenuOutline` says what order the elements are listed in, which is the order they're drawn in, so `MenuPlan` goes by it too.
 
 ## What's left
 
-Only what the conversation box, trek's HUD, its popups and the pause menu's frame need is here. The tabs, loot, shops, training, the windows after a battle and the journal are still views of their own in it. Scrolling lists, presses and Lua come with the menus that need them ([roadmap](../roadmap.md#moddable-menus)). Backdrops and the help menu keep their own view until then.
+The tabs, loot, shops, training, the windows after a battle and the journal are still views of their own in the pause menu, and the battle screen, backdrops and the help menu are too. Lua comes with the menus that need it ([roadmap](../roadmap.md#moddable-menus)).

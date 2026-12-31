@@ -9,7 +9,7 @@ namespace HBHT.Game;
 /// <summary>
 /// Draws the pause menu's System tab (<see cref="SystemMenu"/>) on a <see cref="UiScreen"/>'s canvas: its list, the
 /// options with their pages, the save and load screens and the name entry, in the original's 320 × 240 frame
-/// at the screen's centre, on the tab's image, <c>0x00D8</c>.
+/// at the screen's centre, on the tab's image, <c>0x00D8</c>. The Theatre's page and what comes up over them all are menus that are records (<see cref="MenusOver"/>).
 /// </summary>
 public partial class SystemTabView : Control, IPauseTab<SystemMenu>
 {
@@ -23,9 +23,6 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
     private const int ListPitch = 16, ListCentre = 160;
 
     private static readonly Vector2I ListArrow = new(170, 204);
-
-    /// <summary>The Theatre's page (<c>Theatre.Build</c>): the title's top, and its rows', 16 apart, centred on the list's centre.</summary>
-    private const int TheatreTitleTop = 50, TheatreTop = 90;
 
     /// <summary>
     /// The options' title's top, the Audio page's labels' left (over their bars, which are centred) and the first row's top. Their
@@ -95,8 +92,8 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
     private Vector2I Origin() => UiScreen.FrameOrigin((Vector2I)Size);
 
     /// <summary>
-    /// The mouse (docs/systems/ui.md#input): hovering a row, a choice or a key puts the cursor on it; the wheel scrolls a page that scrolls, steps a
-    /// question's choices and turns the saves; a click takes what's under it as A would (<see cref="UiPointer"/>), a click on a
+    /// The mouse (docs/systems/ui.md#input): hovering a row or a key puts the cursor on it; the wheel scrolls a page that scrolls and
+    /// turns the saves; a click takes what's under it as A would (<see cref="UiPointer"/>), a click on a
     /// value's left half stepping it back, on a volume's bar setting it there and on a save's arrow turning that way. A click on
     /// nothing does nothing, and a message closes to a click anywhere.
     /// </summary>
@@ -118,19 +115,12 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
         AcceptEvent();
     }
 
-    /// <summary>Whether a message is up over the page, which a click anywhere closes.</summary>
+    /// <summary>Whether a message is up over the page, whose menu takes the mouse, or is on its way out, when nothing does.</summary>
     private bool MessageUp => Menu.Overlay.Message is not null || Menu.Saves?.Overlay.Message is not null;
 
-    /// <summary>Puts the cursor on what's under a point: a question's choice, a key of the name entry, or a row. Whether there was one.</summary>
+    /// <summary>Puts the cursor on what's under a point: a key of the name entry, or a row. Whether there was one.</summary>
     private bool Hover(Vector2 point)
     {
-        if (Menu.Question is { } question)
-        {
-            if (_ui.ChoiceAt(new Vector2I((int)Size.X, (int)Size.Y), question, point) is not { } choice)
-                return false;
-            UiPointer.Point(Pointed.Choice, choice);
-            return true;
-        }
         if (MessageUp)
             return false;
         var at = point - _origin;
@@ -160,16 +150,11 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
     }
 
     /// <summary>
-    /// The wheel: a question's choices step, the saves turn, and the Video, Enhancements and Controls pages scroll, the cursor
+    /// The wheel: the saves turn, and the Video, Enhancements and Controls pages scroll, the cursor
     /// going to the row then under the pointer.
     /// </summary>
     private bool Wheel(int turn, Vector2 point)
     {
-        if (Menu.Question is { } question)
-        {
-            UiPointer.Point(Pointed.Choice, question.Choices.From(turn));
-            return true;
-        }
         if (MessageUp)
             return false;
         if (Menu is { Page: SystemPage.Saves, Saves: { } saves })
@@ -194,13 +179,13 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
     /// <summary>A click: what's under the pointer, put the cursor on and taken. Whether it was on something.</summary>
     private bool Click(Vector2 point)
     {
-        if (MessageUp && Menu.Question is null)
+        if (MessageUp)
         {
             UiPointer.Accept();
             return true;
         }
         var at = point - _origin;
-        if (Menu.Question is null && Menu.Page == SystemPage.Saves && Menu.Saves is { } saves && SlotArrowSide(saves, at) is { } side)
+        if (Menu.Page == SystemPage.Saves && Menu.Saves is { } saves && SlotArrowSide(saves, at) is { } side)
         {
             UiPointer.Press(side < 0 ? MenuAction.Left : MenuAction.Right);
             return true;
@@ -208,7 +193,7 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
         if (!Hover(point))
         {
             // The arrow under the list, or the tab beside, slides to the Party tab.
-            if (Menu.Question is not null || Menu.Boxed || Menu.Page != SystemPage.List)
+            if (Menu.Boxed || Menu.Page != SystemPage.List)
                 return false;
             var arrow = new Rect2(ListArrow, _ui.Size(MenuImages.SliderRight)).GrowIndividual(2, 3, 2, 3);
             if ((arrow.HasPoint(at) ? 1 : UiPointer.TabBeside(at)) is not { } way)
@@ -216,7 +201,7 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
             UiPointer.Press(way < 0 ? MenuAction.TabPrevious : MenuAction.TabNext);
             return true;
         }
-        if (Menu.Question is null && Menu.Page == SystemPage.Options && Menu.Options is { Rows.Current: { } row } options)
+        if (Menu.Page == SystemPage.Options && Menu.Options is { Rows.Current: { } row } options)
         {
             at -= OptionsShift(options);
             switch (row.Kind)
@@ -293,9 +278,6 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
                         return i;
                 }
                 return null;
-            case SystemPage.Theatre when Menu.Theatre is { } theatre:
-                var seat = (int)Math.Floor((at.Y - TheatreTop + 2) / ListPitch);
-                return at.X >= ListCentre - 70 && at.X < ListCentre + 70 && seat >= 0 && seat < theatre.Items.Rows.Count ? seat : null;
             case SystemPage.Saves when Menu.Saves is { Choice: null } saves:
                 var action = (int)Math.Floor((at.Y - SaveActions.Y) / 11);
                 return at.X >= SaveActions.X && action >= 0 && action < saves.Actions.Rows.Count ? action : null;
@@ -326,9 +308,6 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
         if (Veil > 0)
             _ui.Image(_on, MenuImages.SystemTab, 0, 0, color: new Rgba(255, 255, 255, (byte)(Veil * 255)));
         _on.SetTransform(Vector2.Zero);
-        if (Menu.Saves is { } saves)
-            _ui.Overlay(_on, size, saves.Overlay);
-        _ui.Overlay(_on, size, Menu.Overlay);
     }
 
     /// <summary>A page of the tab at an alpha, everything on it faded alike.</summary>
@@ -348,9 +327,6 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
                 break;
             case SystemPage.Rename:
                 Rename(screen.Rename!);
-                break;
-            case SystemPage.Theatre:
-                Theatre(screen.Theatre!);
                 break;
         }
         _on.Opacity = 1;
@@ -476,23 +452,6 @@ public partial class SystemTabView : Control, IPauseTab<SystemMenu>
     }
 
     private static ScreenRect Shifted(ScreenRect r, Vector2I by) => new(r.Left + by.X, r.Top + by.Y, r.Right + by.X, r.Bottom + by.Y);
-
-    /// <summary>
-    /// The Theatre's page: "Theater" and a row a cinematic, its title or the dashes. A title is centred with the space the
-    /// DB ends it with, as the original's is.
-    /// </summary>
-    private void Theatre(TheatreMenu theatre)
-    {
-        CentredImage(MenuImages.TheatreTitle, ListCentre, TheatreTitleTop);
-        var cursor = theatre.Pulse.Now(TheatreMenu.PulseFrom, TheatreMenu.PulseTo);
-        for (var i = 0; i < theatre.Items.Rows.Count; i++)
-        {
-            var row = theatre.Items.Rows[i];
-            var width = _ui.Main.Width(row.Seen ? row.Label + " " : row.Label);
-            _ui.Text(_on, _ui.Main, row.Label, ListCentre - width / 2, TheatreTop + i * ListPitch,
-                i == theatre.Items.Cursor ? cursor : TheatreMenu.RowColor);
-        }
-    }
 
     /// <summary>Whether the options' page lists settings with their values beside them, in two columns.</summary>
     private static bool HasChoices(OptionsMenu options) => options.Page is OptionsPage.Video or OptionsPage.Enhancements;

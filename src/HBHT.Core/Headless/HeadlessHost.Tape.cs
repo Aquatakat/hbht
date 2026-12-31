@@ -3,6 +3,7 @@ using HBHT.Core.Combat;
 using HBHT.Core.Controls;
 using HBHT.Core.Recording;
 using HBHT.Core.Ui;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Headless;
 
@@ -189,6 +190,12 @@ public sealed partial class HeadlessHost
                 case TapeEventKind.Point:
                     if (!Enum.TryParse<Pointed>(e.Text, ignoreCase: true, out var on) || !(on == Pointed.BattleScroll ? Wheel(e.Number) : session.Point(on, e.Number)))
                         tape.Problems.Add($"{tick.Tick}: the mouse pointed at {e.Text} {e.Number}, which isn't up.");
+                    break;
+                case TapeEventKind.Ask:
+                    if (e.Text!.Split('/') is not [var menu, var command] || !Enum.TryParse<MenuKind>(menu, ignoreCase: true, out var kind))
+                        tape.Problems.Add($"{tick.Tick}: a menu asked for {e.Text}, which there's no such menu for.");
+                    else if (session.Ask(kind, command, e.Number).ToString() is var came && e.Outcome is { } then && came != then)
+                        tape.Problems.Add($"{tick.Tick}: {e.Text} came to {came}, where it came to {then} as played.");
                     break;
                 case TapeEventKind.Hold:
                     session.Hold(Enum.Parse<MenuAction>(e.Text!), e.Flag);

@@ -81,7 +81,7 @@ public static partial class TypedPath
         var typed = text.Trim();
         if (type.Kind is FieldKind.List && typed.Length > 0 && typed[0] != '[' && !type.Element!.IsNest)
             return new JsonArray([.. typed.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(t => FieldText.Read(t, type.Element!))]);
-        if (!type.IsNest && !(typed.StartsWith('[') && type.Kind is FieldKind.Numbers or FieldKind.Colour))
+        if (!type.IsNest && !(typed.StartsWith('[') && type.Kind is FieldKind.Numbers or FieldKind.Names or FieldKind.Colour))
             return FieldText.Read(text, type);
         if (typed.Length == 0)
             return null;
@@ -94,7 +94,7 @@ public static partial class TypedPath
         {
             throw new ModEditException($"This is {(type.Kind == FieldKind.List ? "a list" : "an object")}, so it goes as JSON, and {typed[..Math.Min(40, typed.Length)]} can't be read: {e.Message}", e);
         }
-        return json is JsonArray == type.Kind is FieldKind.List or FieldKind.Numbers or FieldKind.Colour ? json
+        return json is JsonArray == type.Kind is FieldKind.List or FieldKind.Numbers or FieldKind.Names or FieldKind.Colour ? json
             : throw new ModEditException(type.Kind == FieldKind.List ? "This is a list, in [ and ]." : "This is an object, in { and }.");
     }
 

@@ -64,9 +64,11 @@ public sealed class SaveMenu
     /// <param name="names">An entity's name, for a save whose leader has their record's.</param>
     /// <param name="portraits">An entity's portrait.</param>
     /// <param name="list">Lists the saves in the folder; <see cref="SaveSlot.List"/> by default.</param>
+    /// <param name="clock">What its question goes by, which goes on fading once this screen is gone.</param>
     public SaveMenu(bool saving, string folder, MenuText text, Func<RecordId, string?> names, Func<RecordId, RecordId?> portraits,
-        Func<string, IReadOnlyList<SaveSlot>>? list = null)
+        Func<string, IReadOnlyList<SaveSlot>>? list = null, IMenuClock? clock = null)
     {
+        Overlay = new MenuOverlay(clock);
         Saving = saving;
         _folder = folder;
         _text = text;
@@ -77,9 +79,9 @@ public sealed class SaveMenu
         Refresh(0);
     }
 
-    public static SaveMenu From(PluginSet plugins, bool saving, string folder, Func<string, IReadOnlyList<SaveSlot>>? list = null) =>
+    public static SaveMenu From(PluginSet plugins, bool saving, string folder, Func<string, IReadOnlyList<SaveSlot>>? list = null, IMenuClock? clock = null) =>
         new(saving, folder, MenuText.From(plugins),
-            id => plugins.TryGet<EntityRecord>(id)?.Name, id => plugins.TryGet<EntityRecord>(id)?.Portrait, list);
+            id => plugins.TryGet<EntityRecord>(id)?.Name, id => plugins.TryGet<EntityRecord>(id)?.Portrait, list, clock);
 
     public bool Saving { get; }
 
@@ -106,7 +108,7 @@ public sealed class SaveMenu
     public MenuList<string> Actions { get; }
 
     /// <summary>The question over the screen, which takes every press until it's answered.</summary>
-    public MenuOverlay Overlay { get; } = new();
+    public MenuOverlay Overlay { get; }
 
     /// <summary>A question over the screen, which takes every press until it's answered.</summary>
     public MenuChoice? Choice => Overlay.Choice;
@@ -278,10 +280,10 @@ public sealed class SaveMenu
 
     private void Ask(int line, IReadOnlyList<string> answers) => Ask(Text(line), answers);
 
-    // WidgetChoiceDia, 150 wide in the menu, in off-white.
+    // WidgetChoiceDia, in off-white.
     private void Ask(string question, IReadOnlyList<string> answers)
     {
-        Overlay.Ask(new MenuChoice(question, MenuMessage.MaxWidth, 0, MenuMessage.Color, MenuMessage.Color, new MenuList<string>(answers)));
+        Overlay.Ask(MenuChoice.Question(question, answers, PopupAbout.Save));
     }
 
     /// <summary>Lists the saves again and shows the slot.</summary>

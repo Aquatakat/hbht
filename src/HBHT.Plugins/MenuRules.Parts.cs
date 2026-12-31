@@ -21,6 +21,10 @@ internal static partial class MenuRules
             {
                 if (!Name().IsMatch(name) || name + "." == MenuButtonNames.Prefix)
                     yield return ($"parameters.{name}", $"\"{name}\" can't be a parameter's name: it's letters, digits and _, starting with a letter, and not \"button\".");
+                else if (!Enum.IsDefined(its.Kind) || its.Kind == MenuValueKind.Choice)
+                    yield return ($"parameters.{name}.kind", $"What a part is told is {string.Join(", ", Enum.GetNames<MenuValueKind>().Where(k => k != nameof(MenuValueKind.Choice)))}, and {name} is a {its.Kind}. What goes by one of a few names is the menu that holds it: tell the part a Flag, or have an element there for each.");
+                else if (its is { Kind: MenuValueKind.Command, Otherwise: not null })
+                    yield return ($"parameters.{name}.otherwise", $"What {name} asks for is up to the menu that holds the part, so it has no otherwise. Where it isn't told, a press on it does nothing.");
                 else if (its.Moves && its.Kind != MenuValueKind.Measure)
                     yield return ($"parameters.{name}.moves", $"Only a {MenuValueKind.Measure} changes all the time, and {name} is a {its.Kind}: take moves out, or make it a {MenuValueKind.Measure}.");
                 if (its.Otherwise is { } otherwise && !otherwise.Fits(its.Kind))
@@ -79,7 +83,11 @@ internal static partial class MenuRules
                         yield return ($"with.{told}", $"{told} is {Said(its.Kind)}, and \"{given}\" isn't.");
                     else if (IsMissing(value.Given, its.Kind))
                         yield return ($"with.{told}", $"There's no picture {value.Given}.");
+                    else if (its.Kind == MenuValueKind.Command && Refused(name, value.Given?.Text ?? "", scope) is { } refused)
+                        yield return ($"with.{told}", refused);
                 }
+                else if (its.Kind == MenuValueKind.Command)
+                    yield return ($"with.{told}.bind", $"{told} is something to ask the game for, which is named and not bound: \"{told}\": \"accept\".");
                 else if (Find(bind, scope) is not { } info)
                     yield return ($"with.{told}.bind", Unknown(name, bind, scope, v => Tells(v, its)));
                 else if (info.IsMoving && !its.Moves)
@@ -89,7 +97,7 @@ internal static partial class MenuRules
             }
             foreach (var (needed, its) in part.Parameters ?? new Dictionary<string, MenuParameter>())
             {
-                if (its is { Otherwise: null } && its.Kind != MenuValueKind.Image && e.With?.ContainsKey(needed) != true)
+                if (its is { Otherwise: null } && its.Kind is not (MenuValueKind.Image or MenuValueKind.Command) && e.With?.ContainsKey(needed) != true)
                     yield return ("with", $"{id} needs to be told {needed}{(its.Label is { Length: > 0 } label ? $" ({label})" : "")}, {Said(its.Kind)}: give {name}'s with one.");
             }
             if (SlotOf(part) is null && menu.Elements.FirstOrDefault(o => o.Value.Parent == name).Key is { } inside)
@@ -196,6 +204,8 @@ internal static partial class MenuRules
             MenuValueKind.Flag => "a flag, true or false",
             MenuValueKind.Image => "a picture, by its ID",
             MenuValueKind.Number => "a whole number",
+            MenuValueKind.Choice => "one of a few names",
+            MenuValueKind.Command => "what a press asks for",
             _ => "a number",
         };
     }

@@ -35,7 +35,27 @@ internal sealed class MenuPlan
         public CapParts? Cap { get; init; }
 
         /// <summary>Whether it's drawn anywhere but where it's laid out, or in another colour, or goes there by a glide.</summary>
-        public bool Moves { get; } = element is { Glide: > 0 } or { Shift: not null } or { Orbit: not null } or { Turn: not null } or { Tint: not null } or { Group: true };
+        public bool Moves { get; } = element is { Glide: > 0 } or { Shift: not null } or { Orbit: not null } or { Turn: not null } or { Tint: not null } or { Change: not null } or { Group: true };
+
+        /// <summary>For a list that scrolls, what of a row's own values, and what else, those in it go by, as how tall a row is does.</summary>
+        public IReadOnlyList<string> RowNames { get; private set; } = [];
+        public IReadOnlyList<string> OtherNames { get; private set; } = [];
+
+        /// <summary>Finds those, once what's in it is there.</summary>
+        public void FindNames()
+        {
+            if (Element is not { Rows: { } rows, Scroll: not null })
+                return;
+            var isRows = Beside(Parts).SelectMany(p => NamesIn(p.Element).Concat(p.Text.Where(t => t.IsName).Select(t => t.Text))).Distinct().ToLookup(n => n.StartsWith(rows.As + ".", StringComparison.Ordinal));
+            (RowNames, OtherNames) = ([.. isRows[true]], [.. isRows[false].Where(n => MenuButtonNames.ActionOf(n) is null)]);
+        }
+
+        /// <summary>Some elements with all in them where names mean the same: not those of a part that's held, but what's in its slot.</summary>
+        private static IEnumerable<Part> Beside(List<Part> parts) =>
+            parts.SelectMany(p => (p.Held is null ? Beside(p.Parts) : Beside(p.Parts).SelectMany(s => Beside(s.Slotted))).Prepend(p));
+
+        private static IEnumerable<string> NamesIn(MenuElement e) =>
+            new[] { e.Visible?.Bind, e.Width?.Bind, e.Height?.Bind, e.MinWidth?.Bind, e.MinHeight?.Bind, e.MaxWidth?.Bind, e.MaxHeight?.Bind, e.Image?.Bind }.Concat((e.With?.Values ?? []).Select(v => v.Bind)).OfType<string>();
 
         /// <summary>Whether its opacity is worked out as it's drawn, as it glides or goes by a moving value.</summary>
         public bool Fades { get; init; }
@@ -81,7 +101,8 @@ internal sealed class MenuPlan
     private static IEnumerable<Part> All(List<Part> parts) => parts.SelectMany(p => All(p.Parts).Concat(All(p.Slotted)).Prepend(p));
 
     /// <param name="picked">The style that's picked, whose looks are used whichever of the menu's own is shown.</param>
-    public static MenuPlan Of(PluginSet plugins, MenuRecord menu, MenuStyleRecord picked)
+    /// <param name="declared">What its model declares, or null for what its kind's does.</param>
+    public static MenuPlan Of(PluginSet plugins, MenuRecord menu, MenuStyleRecord picked, MenuModel? declared = null)
     {
         var own = MenuStyles.In(plugins, menu, picked);
         var main = plugins.TrySingleton<GameRecord>()?.MainFont ?? RecordId.Decimal(RecordTypes.Font, 0);
@@ -89,7 +110,7 @@ internal sealed class MenuPlan
         var (style, height) = (own?.Style ?? picked, Math.Clamp(own?.Its.Height ?? picked.Lines, 1, MenuRecord.MostHeight));
         var scale = ScaleOf(style, height);
         // From the screen down, so that what's in a ring, or in nothing, is never come to.
-        var whole = new Within(menu, picked, plugins, "", null);
+        var whole = new Within(menu, picked, plugins, "", null, declared);
         return new MenuPlan(menu, whole.Model, style, height, In(whole, "", 0, inRow: false));
 
         List<Part> In(Within its, string parent, int deep, bool inRow)
@@ -118,6 +139,7 @@ internal sealed class MenuPlan
                 // What's in the element besides goes in the part's slot. A part without one has nowhere for it.
                 if (held is not null && All(part.Parts).FirstOrDefault(p => p.Element is { Slot: true, Menu: null } && held.Menu.Elements.TryGetValue(p.Name[held.Prefix.Length..], out var slot) && slot == p.Element) is { } into)
                     into.Slotted.AddRange(In(its, name, deep + 1, rows));
+                part.FindNames();
                 parts.Add(part);
             }
             return parts;
@@ -137,10 +159,11 @@ internal sealed class MenuPlan
 
     /// <summary>A menu's own elements, or those of a part in it, on the way to being made ready.</summary>
     /// <param name="prefix">What comes before its elements' names: the elements that hold it, each with a dot after.</param>
-    private sealed class Within(MenuRecord menu, MenuStyleRecord picked, PluginSet plugins, string prefix, Within? above)
+    /// <param name="declared">What its model declares, or null for what its kind's does.</param>
+    private sealed class Within(MenuRecord menu, MenuStyleRecord picked, PluginSet plugins, string prefix, Within? above, MenuModel? declared = null)
     {
         public MenuRecord Menu { get; } = menu;
-        public MenuModel Model { get; } = MenuModels.For(menu);
+        public MenuModel Model { get; } = MenuModels.For(menu, declared);
         public string Prefix { get; } = prefix;
 
         /// <summary>The element that the style shows, or null for all that are in no other, as in a part that says nothing of styles.</summary>

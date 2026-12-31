@@ -347,7 +347,7 @@ public sealed class FormFlow
                 var wide = _ruler.WidthOf(text, FormText.Value) + 20;
                 var most = Math.Min(4, columns.Count * 2);
                 return field.Name is "text" or "description" || text.Contains('\n') || wide > columns.Of(most) ? (most, true) : (columns.Holding(wide, 2), false);
-            case FieldKind.Numbers or FieldKind.Key:
+            case FieldKind.Numbers or FieldKind.Names or FieldKind.Key:
                 return (columns.Holding(_ruler.WidthOf(TextOf(field), FormText.Value) + 20, 2), false);
             default:
                 return (2, false);

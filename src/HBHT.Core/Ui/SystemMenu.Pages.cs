@@ -33,7 +33,7 @@ public sealed partial class SystemMenu
                     return null;
                 case SystemItem.LoadGame or SystemItem.SaveGame:
                     menu.FadeFrom();
-                    menu.Saves = SaveMenu.From(menu._plugins, item == SystemItem.SaveGame, menu._savesFolder, menu._listSaves);
+                    menu.Saves = SaveMenu.From(menu._plugins, item == SystemItem.SaveGame, menu._savesFolder, menu._listSaves, menu.Clock);
                     menu._page = new SavesPage(menu);
                     return null;
                 case SystemItem.Options:

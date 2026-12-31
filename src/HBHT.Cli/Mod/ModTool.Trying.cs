@@ -425,12 +425,7 @@ internal sealed partial class ModTool
                 options.AddRange(["--situation", situation]);
             if (style is not null)
                 options.AddRange(["--menu-style", style]);
-            if (args.Get("tick") is { } tick)
-            {
-                if (id.Type is not (RecordTypes.Menu or RecordTypes.MenuStyle or RecordTypes.MenuLook) || !int.TryParse(tick, NumberStyles.None, CultureInfo.InvariantCulture, out var ticks) || ticks > MenuRecord.Longest)
-                    throw new ModEditException($"--tick is for a picture of a menu, a menu style or a menu look, and is a whole number of ticks after it came up, up to {MenuRecord.Longest}.");
-                options.AddRange(["--tick", tick]);
-            }
+            Moves(args, id, options);
             if (args.Has("pad"))
             {
                 if (id.Type is not (RecordTypes.Menu or RecordTypes.MenuStyle or RecordTypes.MenuLook))
@@ -463,6 +458,27 @@ internal sealed partial class ModTool
         options.AddRange(["--window", args.Get("size") ?? (args.Has("window") ? "1600x900" : args.Has("line") ? "1200x900" : id.Type is RecordTypes.Menu or RecordTypes.MenuStyle or RecordTypes.MenuLook ? "1280x720" : "1600x900")]);
         Draw(program, options, file);
         _out.WriteLine($"Drew {file}.");
+    }
+
+    /// <summary>What a menu's picture is to have its list and what moves do.</summary>
+    private void Moves(ModArgs args, RecordId id, List<string> options)
+    {
+        var then = args.Get("then");
+        List<(string Name, int Least, int Most)> numbers = [("row", 1, MenuSample.MostRows), ("then-row", 1, MenuSample.MostRows), ("ticks", 0, MenuRecord.Longest)];
+        var said = numbers.Where(n => args.Get(n.Name) is not null).ToList();
+        if (then is null && said.Count == 0)
+            return;
+        if (id.Type is not (RecordTypes.Menu or RecordTypes.MenuStyle or RecordTypes.MenuLook))
+            throw new ModEditException($"--{(then is not null ? "then" : said[0].Name)} is for a picture of a menu, a menu style or a menu look.");
+        foreach (var (name, least, most) in said)
+        {
+            var number = args.Number(name, least);
+            if (number < least || number > most)
+                throw new ModEditException($"--{name} is a whole number from {least} to {most:N0}.");
+            options.AddRange([$"--{name}", number.ToString(CultureInfo.InvariantCulture)]);
+        }
+        if (then is not null)
+            options.AddRange(["--then", Situation(id, then)]);
     }
 
     /// <summary>The style a menu's picture is to be in, by its ID or the last of that, or the refusal that says what there is.</summary>

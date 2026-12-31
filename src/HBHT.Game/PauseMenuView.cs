@@ -11,7 +11,7 @@ namespace HBHT.Game;
 /// <summary>
 /// Draws the pause menu (<see cref="Core.Ui.PauseMenu"/>, <c>BigAssMenu</c>): the menu used for it, <c>aidyn:menu/pause</c> (<see cref="MenuView"/>, docs/systems/menus.md#the-pause-menu), which has the scroll, the
 /// darkened world and where everything goes, and in it the game's own screens: the System tab (<see cref="SystemTabView"/>), the Party tab (<see cref="PartyTabView"/>), the World tab (<see cref="WorldTabView"/>)
-/// and the journal (<see cref="JournalView"/>). The state and the rules are the core's, which this reads each tick (<see cref="Sync"/>).
+/// and the journal (<see cref="JournalView"/>), with the Theatre's page on the first (<see cref="MenuTab"/>) and the popups over all of it (<see cref="MenusOver"/>). The state and the rules are the core's, which this reads each tick (<see cref="Sync"/>).
 /// </summary>
 /// <remarks>
 /// The world behind the menu isn't a picture: the game stops trek and its scenery's animations, and goes on drawing the
@@ -28,12 +28,18 @@ public partial class PauseMenuView : CanvasLayer
     private readonly Core.Ui.PauseMenu _menu;
     private readonly UiScreen _screen = new() { ForwardsMouse = true };
     private readonly MenuView _frame;
+    private readonly MenuView _theatre;
+    /// <summary>The popups over it all.</summary>
+    private readonly MenusOver _over;
     private readonly JournalView _journal;
     private PartyTabView? _view;
     private SystemTabView? _system;
+    /// <summary>The System tab with the Theatre's page over it, which is a menu that's a record.</summary>
+    private MenuTab? _systemTab;
     private WorldTabView? _world;
 
     /// <param name="menu">The menu's state, which the session owns and steps.</param>
+    /// <param name="prompts">Which buttons its menus' texts show.</param>
     /// <param name="models">What makes the scroll.</param>
     public PauseMenuView(PluginSet plugins, Core.Ui.PauseMenu menu, ButtonPrompts prompts, Models models)
     {
@@ -44,6 +50,8 @@ public partial class PauseMenuView : CanvasLayer
         _frame = new MenuView(plugins, new PauseModel(menu), prompts: prompts, models: models);
         _frame.PutAloneOn(_screen);
         _frame.Host("journal", _journal = new JournalView(plugins));
+        _theatre = new MenuView(plugins, TheatreModel.None, prompts: prompts);
+        _over = new MenusOver(plugins, _screen, _frame, prompts);
     }
 
     /// <summary>Whether the menu is drawn: from its opening until the core says it has closed.</summary>
@@ -59,7 +67,7 @@ public partial class PauseMenuView : CanvasLayer
     public void Restyle(MenuStyleRecord style, UiFilter filter)
     {
         _screen.Filter = filter;
-        _frame.Restyle(style);
+        _over.Restyle(style);
     }
 
     /// <summary>
@@ -71,19 +79,24 @@ public partial class PauseMenuView : CanvasLayer
         Snapshot = GetViewport().GetTexture().GetImage();
         _frame.Model = new PauseModel(_menu);
         _view = Show("party", _view, _menu.Window, (p, m) => new PartyTabView(p, m) { StepsWindow = false });
-        _system = Show("system", _system, _menu.System, (p, m) => new SystemTabView(p, m));
+        _system = Show("system", _system, _menu.System, (p, m) => new SystemTabView(p, m), v => _systemTab = new MenuTab(v, (_theatre, _ => Pointed.Row)));
         _world = Show("world", _world, _menu.World, (p, m) => new WorldTabView(p, m));
         Visible = true;
         Activate();
+        ShowMenus();
     }
 
     /// <summary>A tab's view on a model: made the first time, for the menu to put where it goes, and after that given the new model.</summary>
-    private T Show<T, TModel>(string screen, T? view, TModel model, Func<PluginSet, TModel, T> make) where T : Control, IPauseTab<TModel>
+    /// <param name="hold">What it's put in, or null for nothing.</param>
+    private T Show<T, TModel>(string screen, T? view, TModel model, Func<PluginSet, TModel, T> make, Func<T, Control>? hold = null) where T : Control, IPauseTab<TModel>
     {
         if (view is not null)
             ((IPauseTab<TModel>)view).Model = model;
         else
-            _frame.Host(screen, view = make(_plugins, model));
+        {
+            view = make(_plugins, model);
+            _frame.Host(screen, hold?.Invoke(view) ?? view);
+        }
         return view;
     }
 
@@ -119,6 +132,8 @@ public partial class PauseMenuView : CanvasLayer
         Visible = false;
         Snapshot = null;
         _journal.Journal = null;
+        _theatre.Model = TheatreModel.None;
+        _over.Show(null);
         _view?.ProcessMode = ProcessModeEnum.Disabled;
         _system?.ProcessMode = ProcessModeEnum.Disabled;
     }
@@ -130,12 +145,24 @@ public partial class PauseMenuView : CanvasLayer
         _system?.QueueRedraw();
         _world?.QueueRedraw();
         _journal.QueueRedraw();
+        ShowMenus();
+    }
+
+    /// <summary>The menus over the tabs as the core has them: the Theatre's page, and what's up over whatever tab.</summary>
+    private void ShowMenus()
+    {
+        if (!Visible)
+            return;
+        if (_menu.System.Theatre is { } theatre && ((TheatreModel)_theatre.Model).Theatre != theatre)
+            _theatre.Model = new TheatreModel(theatre);
+        _systemTab?.Catch();
+        _over.Show(_menu.Popup);
     }
 
     /// <summary>Only the tab showing processes, and takes the mouse.</summary>
     private void Activate()
     {
-        foreach (var (view, tab) in new (IPauseTab, PauseTab)[] { (_system!, PauseTab.System), (_view!, PauseTab.Party), (_world!, PauseTab.World) })
+        foreach (var (view, tab) in new (IPauseTab, PauseTab)[] { (_systemTab!, PauseTab.System), (_view!, PauseTab.Party), (_world!, PauseTab.World) })
             view.Activate(_menu.Tab == tab);
     }
 }

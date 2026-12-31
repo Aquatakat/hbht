@@ -221,7 +221,7 @@ internal sealed partial class ModTool
               mod play aidyn:mapobject/0/I08/sample:maren --set sample:flag/returned
               mod play I08 17,77 --picture camp.png
             """, (t, a) => t.Play(a)),
-        new("picture", "<id or place> <file.png> [--tab preview] [--field effects[0]] [--line 12] [--outside] [--holding hbht:grip/bow] [--situation long-line] [--style smallest] [--tick 40] [--pad] [--collision] [--size 1600x900] [--window]", "a picture of a record as the editor shows it, of a place on the map, or of a cut-scene at a line",
+        new("picture", "<id or place> <file.png> [--tab preview] [--field effects[0]] [--line 12] [--outside] [--holding hbht:grip/bow] [--situation long-line] [--style smallest] [--row 12] [--then night] [--then-row 3] [--ticks 7] [--pad] [--collision] [--size 1600x900] [--window]", "a picture of a record as the editor shows it, of a place on the map, or of a cut-scene at a line",
             """
             The editor draws it, out of sight, in some seconds. --tab is preview, fields, json, used-by or atlas, and --field goes to a field there, folded out. --size is the editor's window's, of which the page is the most part, and --window
             has all of it in.
@@ -237,15 +237,19 @@ internal sealed partial class ModTool
               mod picture my_mod:actor/brenna hand.png --holding hbht:grip/bow
             A picture of a menu, or of a menu look or a menu style on a menu that has it, is of the menu alone, in the shape of --size, with something made up in it. --situation says what: choices, short-line, long-line, choices-alone, most-choices,
             no-portrait, long-name or sign for a conversation's; day, night, dusk, portraits-down, minimap, minimap-small, cave, party-of-one, party-of-four, hurt or dead for the trek HUD's, whose time and camera stand still;
-            message, long-message, question, long-question, most-answers, damage or most-damage for a popup's; untold or tracks for a part's, which is it by itself, and with its tracks on their way;
-            system, party, world, sliding, opening, opening-system, closing, closing-world, shop, battle, battle-waiting or journal for the pause menu's, each at a tick that shows it, or at --tick. --field elements.line has that element outlined.
+            message, long-message, question, long-question, most-answers, damage, most-damage, made, must-take, menu-question, warning, save-question or amount for a popup's; some-seen, none-seen, one or many for the Theatre's;
+            system, party, world, sliding, opening, opening-system, closing, closing-world, shop, battle, battle-waiting or journal for the pause menu's, each at a tick that shows it; untold or tracks for a part's, which is it by itself, and
+            with its tracks on their way. --field elements.line has that element outlined.
             --style says which of the player's menu styles it's in, of the menu's own and those that change its looks: the first unless it's said.
-            --tick has it as it is so many ticks after it came up, held still, of which there are 60 in a second.
+            --ticks has it held still so many ticks after it came up, of which there are 60 a second, or after it goes on to --then, another situation, or to the row --then-row, for what moves on its way.
+            --row has the cursor of its list on that row, counted from 1, and a list that scrolls is where that takes it.
             Where its text shows buttons, such as {button.use}, they're the keyboard's and the mouse's, or with --pad a controller's.
               mod picture my_mod:menu/talk talk.png --situation most-choices
               mod picture aidyn:menu/conversation small.png --style smallest
               mod picture aidyn:menu/trek_hud night.png --situation night
-              mod picture aidyn:menu/pause rising.png --situation opening --tick 30
+              mod picture aidyn:menu/pause rising.png --situation opening --ticks 30
+              mod picture aidyn:menu/theatre films.png --situation many --row 12
+              mod picture aidyn:menu/theatre on-its-way.png --situation many --row 1 --then-row 12 --ticks 4
             """, (t, a) => t.Picture(a)),
         new("pictures", "<words> <file.png> [--type actor] [--from 0]", "many models, images or textures side by side with their numbers, found by what has them",
             $"""

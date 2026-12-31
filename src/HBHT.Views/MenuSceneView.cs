@@ -9,7 +9,7 @@ namespace HBHT.Views;
 /// <summary>The 3D scenes of one menu's (<see cref="MenuShownScene"/>), each posed as the menu says and drawn on a viewport of its own, as large as its element is on the screen (docs/systems/menus.md#scenes).</summary>
 internal sealed class MenuSceneViews(Node holder, PluginSet plugins, Func<Models> models, Func<Vector2> pixels, Func<float> scale) : IMenuScenes
 {
-    private readonly Dictionary<string, (MenuScene Of, MenuSceneView? View)> _views = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Element, int Copy), (MenuScene Of, MenuSceneView? View)> _views = [];
 
     /// <summary>An element's as it is now, or null for one that there's no scene for.</summary>
     public MenuSceneView? Of(MenuShownScene scene)
@@ -17,10 +17,10 @@ internal sealed class MenuSceneViews(Node holder, PluginSet plugins, Func<Models
         // Where a part is can't be told until then.
         if (!holder.IsInsideTree())
             return null;
-        if (!_views.TryGetValue(scene.Element, out var known) || known.Of != scene.Record)
+        if (!_views.TryGetValue((scene.Element, scene.Copy), out var known) || known.Of != scene.Record)
         {
             known.View?.Free();
-            known = _views[scene.Element] = (scene.Record, MenuSceneView.Make(plugins, models(), scene));
+            known = _views[(scene.Element, scene.Copy)] = (scene.Record, MenuSceneView.Make(plugins, models(), scene));
             if (known.View is { } made)
                 holder.AddChild(made.Port);
         }
@@ -30,12 +30,16 @@ internal sealed class MenuSceneViews(Node holder, PluginSet plugins, Func<Models
 
     public System.Numerics.Vector2? PlaceOf(MenuShownScene scene, string part) => Of(scene)?.PlaceOf(scene.PartOf(part)) is { } at ? new(at.X, at.Y) : null;
 
-    /// <summary>Lets go of them all, as another menu's are to be shown.</summary>
-    public void Clear()
+    /// <summary>Lets go of the copies that an element had as it changed, once it has. Each element keeps its own, there or not, as another takes a while to make.</summary>
+    public void LetGo(IReadOnlyList<MenuPiece> pieces)
     {
-        foreach (var (_, view) in _views.Values)
+        foreach (var (key, (_, view)) in _views)
+        {
+            if (key.Copy == 0 || pieces.Any(p => p.Scene is { } scene && scene.Element == key.Element && scene.Copy == key.Copy))
+                continue;
             view?.Free();
-        _views.Clear();
+            _views.Remove(key);
+        }
     }
 }
 

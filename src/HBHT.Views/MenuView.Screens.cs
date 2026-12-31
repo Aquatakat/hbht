@@ -18,6 +18,12 @@ public partial class MenuView
     {
         _hosted[screen] = view;
         view.SetAnchorsPreset(LayoutPreset.TopLeft);
+        if (view is MenuTab tab)
+        {
+            tab.Screen = Screen;
+            tab.Restyle(Menu.Picked);
+        }
+        Settle();
         if (_waiting is null)
             AddChild(_waiting = new Control { Modulate = Colors.Transparent, MouseBehaviorRecursive = MouseBehaviorRecursiveEnum.Disabled, MouseFilter = MouseFilterEnum.Ignore });
         view.GetParent()?.RemoveChild(view);
@@ -61,6 +67,8 @@ public partial class MenuView
         // It has the game's own pixels, however many of the menu's units one of those is.
         var at = room.Position - seen.Position;
         (view.Position, view.Scale, view.Size) = (IsNative ? at : at.Round(), new Vector2(Menu.Scale, Menu.Scale), (room.Size / Menu.Scale).Round());
+        if (view is MenuTab { } menus)
+            menus.Lines = Menu.Height / Menu.Scale;
         if (view is IPauseTab tab)
             tab.Veil = Menu.Pieces[piece].Screen!.Veil;
     }

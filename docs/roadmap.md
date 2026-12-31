@@ -60,7 +60,7 @@ What the design holds to, which a prototype (G0, in two rounds, Dec 30, 2026, on
 
 | Slice | | Size |
 | --- | --- | --- |
-| **G5** | The simple lists: the System tab, options, saves, the title and the short pause, with the pause menu's own messages and questions. Each view that becomes a menu names the game's three styles, and once all are, the game's three stop counting as there by themselves (`MenuStyles.For`) | M |
+| **G5** | The simple lists: the System tab, options, saves, the title and the short pause. The pause menu's [messages and questions](systems/menus.md#the-popup) and [the Theatre](systems/menus.md#the-theatre) are done. Each view that becomes a menu names the game's three styles, and once all are, the game's three stop counting as there by themselves (`MenuStyles.For`) | M |
 | **G6** | The Party tab, loot, shops, training and the post-battle windows. How a list slides and a member crossfades is the main thing G0 didn't try | L |
 | **G7** | The World tab, the journal and books. The pause menu's frame shows each tab's old view until it's a menu, which then goes in its place | M |
 | **G8** | The battle HUD, over [what the battle screen says](systems/ui.md#what-it-says-and-where-it-goes), which knows no place of it | L |

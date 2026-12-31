@@ -146,6 +146,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         AddInputs();
         Views.UiPointer.Host = PointerPress;
         Views.UiPointer.PointHost = (on, at) => _session is { } session && Pointed(session, on, at);
+        Views.UiPointer.AskHost = PointerAsk;
         Views.UiPointer.HostTracks = true;
         Views.UiPointer.MemberHost = steps =>
         {
@@ -475,9 +476,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         AddChild(_cinematic);
         _credits = new CreditsLayer(plugins);
         AddChild(_credits);
-        _titleLayer = new TitleLayer(plugins, _models!);
+        _titleLayer = new TitleLayer(plugins, _models!, _prompts);
         AddChild(_titleLayer);
-        _shortPause = new ShortPauseLayer(plugins);
+        _shortPause = new ShortPauseLayer(plugins, _prompts);
         AddChild(_shortPause);
     }
 
@@ -531,6 +532,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         }
         _trekLayers?.Restyle(style);
         _menu?.Restyle(style, s.UiFilter);
+        _titleLayer?.Restyle(style);
+        _shortPause?.Restyle(style);
     }
 
     /// <summary>The window's mode and size as last carried out or taken from the window, so a change of any other setting leaves it be.</summary>
@@ -775,7 +778,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         ScrollTextures();
         if (step == SessionStep.Frozen)
             return;
-        _popups!.Show(session.Trek.Use);
+        _popups!.Show(session.Trek.Use.Popup);
         _player.Sync();
         if (session.PlayerActor != _playerActor)
             DressPlayer(_plugins!);
@@ -1202,7 +1205,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     /// </summary>
     private void ShowPressed(GameSession session)
     {
-        _popups!.Show(session.Trek.Use);
+        _popups!.Show(session.Trek.Use.Popup);
         _backdrop!.Draw(session.Backdrop);
         _menu!.Redraw();
         _battleScreen?.QueueRedraw();

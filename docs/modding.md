@@ -489,7 +489,7 @@ Naming the same `music` again starts it over. The first shot has nothing to go o
 
 ## Menus
 
-The conversation box is a **menu**: a record that says what's in it and where, which a mod can change a little or replace. So are [the HUD](#the-hud) you see while exploring and [the popups](#popups) that come up there, and those are the only three so far. A menu is only how something looks. The game itself still decides what's said, which choices there are and what a press does, so a menu of yours can't break a conversation, and saves don't mind which menu they were made with.
+The conversation box is a **menu**: a record that says what's in it and where, which a mod can change a little or replace. So are [the HUD](#the-hud) you see while exploring, [the popups](#popups), the Theater page of the System tab, and [what's round the pause menu's tabs](#the-pause-menu), and those are the only five so far. A menu is only how something looks. The game itself still decides what's said, which choices there are and what a press does, so a menu of yours can't break a conversation, and saves don't mind which menu they were made with.
 
 **Open a menu in the editor to work on it.** Its Preview shows it as the game draws it, and changes as you do. Above it you pick what's being said: a short line, a long one, choices, someone with no portrait. The last list is the [styles](#styles) it can be in. Click on anything in it to see that part's fields, and click again for what's behind it. The list beside it has every part, also those that draw nothing or are hidden just then. Open a menu look or a menu style and you see it on a menu that uses it.
 
@@ -697,7 +697,7 @@ To do without the minimap, take its elements out: `"minimap": null, "plan": null
 
 ### Popups
 
-A message such as how much gold you picked up, what a trap did, and a trap's question are all `aidyn:menu/popup`. Its `text` is what's said and its `choices` are the answers, as a conversation's are, and [the table](systems/menus.md#popup) has the rest. This makes the message's box blue, with a line round it, and its text gold:
+A message such as how much gold you picked up, what a trap did, and a question such as a trap's are all `aidyn:menu/popup`, wherever they come up: over the world, the pause menu, a shop or the title. Its `text` is what's said and its `choices` are the answers, as a conversation's are, and [the table](systems/menus.md#popup) has the rest. This makes the message's box blue, with a line round it, and its text gold:
 
 ```jsonc
 [
@@ -706,7 +706,36 @@ A message such as how much gold you picked up, what a trap did, and a trap's que
 ]
 ```
 
-If you make one of your own, give it somewhere to show `choices`. Without them the player can't see what they're answering, though the buttons still work. `fadeIn` and `fadeOut` are only how it looks: the game takes a press a fifteenth of a second after it comes up, and goes on as soon as it's closed.
+If you make one of your own, give it somewhere to show `choices`. Without them the player can't see what they're answering, though the buttons still work. To have some look different from the rest, go by `about`, which names what the popup is about: `"visible": { "bind": "about", "is": "MustTake" }` is only for what must be taken. `fadeIn` and `fadeOut` are only how it looks: the game takes a press a fifteenth of a second after it comes up, and goes on as soon as it's closed.
+
+### Long lists, and things to click
+
+This keeps a conversation's choices to four lines or so, however many there are, and has each new line fade in over the last:
+
+```jsonc
+{ "patch": "aidyn:menu/conversation", "elements": {
+  "choices": { "maxHeight": 56, "scroll": { "ticks": 8 }, "ease": "Out" },
+  "more": { "parent": "box", "order": 3, "at": [0, 1], "x": 24, "y": -8, "text": "more", "look": "aidyn:menulook/conversation_choice", "visible": { "bind": "choices.below" } },
+  "line": { "change": { "on": "line", "ticks": 10 } }
+} }
+```
+
+- **`scroll`** has a list show as many rows as there's room for and follow the cursor, here in 8 ticks. The mouse's wheel turns it too, and leaves the cursor behind unless you give it `"carriesCursor": true`. The list needs a `width`, and a `height` or a `maxHeight`.
+- **`choices.above`** and **`choices.below`** are there for every list, and say whether it has more that way.
+- **`ease`** is how it gets there: `Even`, `Out`, which slows down as it arrives, or `InOut`.
+- **`change`** has what was there go as something new comes, whenever what `on` names is different. It fades, or with `"how": "Slide"` and an `x` or a `y` moves out as the new one moves in beside it. Put whatever it slides in an element with `"clip": {}`, or it's seen going all the way.
+
+`press` makes something of your menu a button for the mouse, that asks the game for one of [the things that kind of menu can](systems/menus.md#what-a-menu-asks-for). This is a cross in the corner of a message that closes it:
+
+```jsonc
+{ "patch": "aidyn:menu/popup", "elements": {
+  "cross": { "parent": "message", "order": 1, "at": [1, 0], "x": 10, "y": -8, "text": "x", "look": "aidyn:menulook/popup_message", "press": "back" }
+} }
+```
+
+A text can have a shadow, in its look: `"shadow": { "color": [0, 0, 0, 160] }`.
+
+To see any of it on its way: `hbht-cli mod picture aidyn:menu/conversation half.png --situation short-line --then long-line --ticks 5`.
 
 ### The pause menu
 
@@ -757,7 +786,7 @@ And this has no scroll at all: a dark window at the screen's own pixels that com
 - **`opening` and `closing`** are for every tab. `opening_system`, `opening_party`, `opening_world` and `opening_alone`, a shop's, are for one, and there's a `closing_` for each.
 - **It opens and closes whatever you write:** nothing takes longer than ten seconds, and with no transitions it's there at once.
 
-`hbht-cli mod picture mymod:menu/pause up.png --situation opening --tick 8` is a picture of it 8 ticks in, and the editor's page of it opens, slides and closes it, and can be held at any tick.
+`hbht-cli mod picture mymod:menu/pause up.png --situation opening --ticks 8` is a picture of it 8 ticks in, and the editor's page of it opens, slides and closes it, and can be held at any tick.
 
 ### Buttons in a text
 
@@ -875,7 +904,7 @@ A frame, a button or a member's card that several menus have can be a menu of it
 ]
 ```
 
-- **`parameters`** are what it's told, each with its kind: `Text`, `Flag`, `Image`, `Number`, or `Measure` for a number that needn't be whole. In the part they're names like any other. `otherwise` is what one is if it isn't told, and one without has to be, but for a picture.
+- **`parameters`** are what it's told, each with its kind: `Text`, `Flag`, `Image`, `Number`, `Measure` for a number that needn't be whole, or `Command` for [what a click asks for](#long-lists-and-things-to-click). In the part they're names like any other. `otherwise` is what one is if it isn't told, and one without has to be, but for a picture or a command.
 - **`menu`** has an element hold the part, and **`with`** tells it: a value, or a `bind` to something the menu knows. For what changes all the time, as `heading` does, the parameter needs `"moves": true`.
 - **`slot`** is where everything goes that's in the element holding the part, as the portrait is in `who`. What's there can go by anything the menu knows. The part itself knows only what it's told.
 - **`group`** has the plate fade as one picture. Without it, at 0.6 the blue would show through the text, and anything under anything else would show through that.

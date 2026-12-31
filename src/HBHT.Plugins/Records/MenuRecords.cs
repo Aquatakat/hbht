@@ -15,6 +15,8 @@ public enum MenuKind
     TrekHud,
     /// <summary>What comes up over the game and stops it until it's closed: a message, a question.</summary>
     Popup,
+    /// <summary>The System tab's Theater page, which lists the cinematics to watch again.</summary>
+    Theatre,
     /// <summary>What's round the pause menu's tabs, and holds them: the scroll that they're on, and the world darkened behind it.</summary>
     Pause,
     /// <summary>A piece that other menus hold in an element (<see cref="MenuElement.Menu"/>), and isn't used by itself. It shows what they tell it.</summary>
@@ -37,6 +39,17 @@ public enum MenuStack
     Row,
     /// <summary>One under another, from the top.</summary>
     Column,
+}
+
+/// <summary>How something goes from one thing to another in the time it takes.</summary>
+public enum MenuEase
+{
+    /// <summary>At one pace all the way.</summary>
+    Even,
+    /// <summary>Fast at first, and slower to the end.</summary>
+    Out,
+    /// <summary>Slow at first and at the end.</summary>
+    InOut,
 }
 
 /// <summary>Where each line of a text is across its element.</summary>
@@ -191,7 +204,11 @@ public sealed record MenuStyleRecord(RecordId Id, string Name, int Lines, int? O
 /// <param name="Shift">How far from its place it's drawn, with all that's in it. Nothing else makes room for it.</param>
 /// <param name="Orbit">Has it go round its place, upright, as a compass's letters go round their ring.</param>
 /// <param name="Glide">How many ticks it takes to go to a new place, size, <c>opacity</c>, <c>shift</c>, <c>orbit</c>, <c>turn</c> or <c>tint</c>, once what they go by changes. There are 60 in a second. 0 is at once.</param>
+/// <param name="Ease">How its glide, its scroll and its change go. None is at one pace all the way.</param>
 /// <param name="Rows">Has what's in it drawn once for each row of a list.</param>
+/// <param name="Scroll">Has its list keep to the room there is, cut off at its edges, with the row the cursor is on in sight.</param>
+/// <param name="Change">Has what it showed go as something else comes, once what it's for changes.</param>
+/// <param name="Press">What a click on it asks the game for, such as <c>accept</c> or <c>back</c>. In a list's row, the cursor goes there first.</param>
 /// <param name="Visible">When it's there. While it isn't, it takes no room, and nothing in it is there either. None is always.</param>
 /// <param name="Opacity">How solid it and what's in it are, from 0 to 1. It has its room whatever it is. None is wholly.</param>
 /// <param name="Look">How its box, its picture and its text look.</param>
@@ -231,7 +248,11 @@ public sealed record MenuElement(
     MenuShift? Shift = null,
     MenuOrbit? Orbit = null,
     int Glide = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuEase Ease = MenuEase.Even,
     MenuRows? Rows = null,
+    MenuScroll? Scroll = null,
+    MenuChange? Change = null,
+    [property: OneOf("menuCommand")] string? Press = null,
     MenuGate? Visible = null,
     MenuValue<float>? Opacity = null,
     [property: RefersTo(RecordTypes.MenuLook)] RecordId? Look = null,
@@ -264,11 +285,56 @@ public readonly record struct MenuSides(int Left = 0, int Top = 0, int Right = 0
 /// <param name="As">What a row is called in what's drawn for it: with <c>choice</c>, its text is <c>choice.text</c>.</param>
 public sealed record MenuRows([property: OneOf("menuList")] string Bind, string As);
 
+/// <summary>Which rows of a list that scrolls are in sight.</summary>
+public enum MenuKeep
+{
+    /// <summary>Those that were, for as long as the cursor's row is one of them.</summary>
+    InSight,
+    /// <summary>The cursor's row is in the middle, but near the list's ends.</summary>
+    Middle,
+}
+
+/// <summary>A list that scrolls (docs/systems/menus.md#a-list-that-scrolls). The wheel moves it too.</summary>
+/// <param name="Ticks">How many ticks it takes to get there. There are 60 in a second. 0 is at once.</param>
+/// <param name="Keep">Whether the cursor's row is only kept in sight, or in the middle.</param>
+/// <param name="Step">Has it stop only at every so many of the menu's units, such as from one row to the next where they're all as tall, so that none is cut in two. None is anywhere.</param>
+/// <param name="CarriesCursor">Whether the wheel brings the cursor along, to the nearest row that's still in sight. Otherwise it leaves the cursor where it is, in sight or not.</param>
+public sealed record MenuScroll(float Ticks = 0, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuKeep Keep = MenuKeep.InSight, int? Step = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool CarriesCursor = false);
+
+/// <summary>How what an element showed goes as something else comes.</summary>
+public enum MenuChangeHow
+{
+    /// <summary>One fades out as the other fades in.</summary>
+    Fade,
+    /// <summary>One moves out as the other moves in after it, as pages side by side do.</summary>
+    Slide,
+}
+
+/// <summary>
+/// Has an element show what it showed before, for a while, as what it shows now comes (docs/systems/menus.md#a-change). Changed again before it's over, all of them go on at once.
+/// </summary>
+/// <param name="On">What it's for: a value, or a list of them. Once one of them is another, the element changes.</param>
+/// <param name="Ticks">How many ticks it takes. There are 60 in a second.</param>
+/// <param name="How">Whether they fade or slide.</param>
+/// <param name="X">For a slide, how far right what comes starts from when a number in <c>on</c> goes up. When one goes down it's as far left. What's no number always goes up.</param>
+/// <param name="Y">For a slide, how far down.</param>
+public sealed record MenuChange([property: JsonConverter(typeof(OneOrMoreNamesConverter))] IReadOnlyList<string> On, float Ticks,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuChangeHow How = MenuChangeHow.Fade, int X = 0, int Y = 0)
+{
+    /// <summary>The most values that one is for.</summary>
+    public const int Most = 16;
+}
+
 /// <summary>A condition on something the menu's model knows: a flag that's on, or a text, a picture or a list that isn't empty.</summary>
 /// <param name="Bind">What it goes by, such as <c>speaking</c> or <c>speaker.name</c>.</param>
 /// <param name="Inverted">Whether it's the other way round.</param>
-/// <param name="Is">The number it has to be, or a list of those it can be. Of a list of the menu's, that's how many rows it has.</param>
-public sealed record MenuGate(string Bind, bool Inverted = false, [property: JsonConverter(typeof(OneOrMoreConverter))] IReadOnlyList<int>? Is = null);
+/// <param name="Is">What it has to be, or a list of those it can be: a number, or a name for a value that's one of a few. Of a list of the menu's, it's how many rows it has.</param>
+public sealed record MenuGate(string Bind, bool Inverted = false, [property: JsonConverter(typeof(OneOrMoreConverter))] IReadOnlyList<string>? Is = null)
+{
+    /// <summary>The number that one of <see cref="Is"/> is, or null for a name.</summary>
+    public static int? NumberOf(string said) => int.TryParse(said, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number) ? number : null;
+}
 
 /// <summary>How far an element is drawn from its place.</summary>
 /// <param name="X">How far right.</param>
@@ -300,8 +366,19 @@ public sealed record MenuMap(MenuValue<bool>? Whole = null);
 /// <param name="Slices">A box drawn from a picture cut in nine, in place of <c>box</c>.</param>
 /// <param name="Picture">The corners and edges of the element's own image, with either kind of box or none.</param>
 /// <param name="Buttons">How the buttons in the text are drawn, such as <c>{button.use}</c>'s. With none, each is its name in a small box in the text's colour.</param>
+/// <param name="Shadow">A shadow under the text's letters.</param>
 public sealed record MenuLookRecord(RecordId Id, string? Label = null, [property: RefersTo(RecordTypes.Font)] RecordId? Font = null, int? Size = null, Rgba? Color = null,
-    MenuChosen? Chosen = null, BoxStyle? Box = null, NineSlice? Slices = null, PictureStyle? Picture = null, MenuButtons? Buttons = null);
+    MenuChosen? Chosen = null, BoxStyle? Box = null, NineSlice? Slices = null, PictureStyle? Picture = null, MenuButtons? Buttons = null, MenuShadow? Shadow = null);
+
+/// <summary>A shadow under a text's letters: the letters again in another colour, a little way off, and as solid as the text is.</summary>
+/// <param name="Color">Its colour.</param>
+/// <param name="X">How far right of the letters it is, in the menu's units.</param>
+/// <param name="Y">How far below them it is.</param>
+public sealed record MenuShadow(Rgba Color, int X = 1, int Y = 1)
+{
+    /// <summary>The furthest one is from its letters.</summary>
+    public const int Furthest = 256;
+}
 
 /// <summary>How the buttons in a text are drawn (docs/systems/menus.md#buttons-in-a-text).</summary>
 /// <param name="Cap">The look of the small box that a button's name is in: its box or slices, and its text's font, size and colour. With none, a line round it in the text's colour.</param>
@@ -563,32 +640,68 @@ public sealed class MenuValueConverter : JsonConverterFactory
     }
 }
 
-/// <summary>A list of whole numbers that one alone can be written for.</summary>
-public sealed class OneOrMoreConverter : JsonConverter<IReadOnlyList<int>>
+/// <summary>A list of whole numbers and names that one alone can be written for. A number is kept as its digits.</summary>
+public sealed class OneOrMoreConverter : JsonConverter<IReadOnlyList<string>>
 {
-    public override IReadOnlyList<int>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override IReadOnlyList<string>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        const string shape = "It's a whole number, or a list of them, such as [1, 2].";
-        if (reader.TokenType == JsonTokenType.Number)
-            return [reader.TryGetInt32(out var one) ? one : throw new JsonException(shape)];
         if (reader.TokenType != JsonTokenType.StartArray)
-            throw new JsonException(shape);
-        var all = new List<int>();
+            return [One(ref reader)];
+        var all = new List<string>();
         while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
-            all.Add(reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var number) ? number : throw new JsonException(shape));
+            all.Add(One(ref reader));
         return all;
     }
 
-    public override void Write(Utf8JsonWriter writer, IReadOnlyList<int> value, JsonSerializerOptions options)
+    private static string One(ref Utf8JsonReader reader) => reader.TokenType switch
+    {
+        JsonTokenType.Number when reader.TryGetInt32(out var number) => number.ToString(CultureInfo.InvariantCulture),
+        JsonTokenType.String => reader.GetString()!,
+        _ => throw new JsonException("It's a whole number or a name, or a list of them, such as [1, 2]."),
+    };
+
+    public override void Write(Utf8JsonWriter writer, IReadOnlyList<string> value, JsonSerializerOptions options)
+    {
+        if (value is not [_])
+            writer.WriteStartArray();
+        foreach (var said in value)
+        {
+            if (MenuGate.NumberOf(said) is { } number)
+                writer.WriteNumberValue(number);
+            else
+                writer.WriteStringValue(said);
+        }
+        if (value is not [_])
+            writer.WriteEndArray();
+    }
+}
+
+/// <summary>A list of names that one alone can be written for.</summary>
+public sealed class OneOrMoreNamesConverter : JsonConverter<IReadOnlyList<string>>
+{
+    public override IReadOnlyList<string>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        const string shape = "It's a name, or a list of them, such as [\"line\", \"speaker.name\"].";
+        if (reader.TokenType == JsonTokenType.String)
+            return [reader.GetString()!];
+        if (reader.TokenType != JsonTokenType.StartArray)
+            throw new JsonException(shape);
+        var all = new List<string>();
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+            all.Add(reader.TokenType == JsonTokenType.String ? reader.GetString()! : throw new JsonException(shape));
+        return all;
+    }
+
+    public override void Write(Utf8JsonWriter writer, IReadOnlyList<string> value, JsonSerializerOptions options)
     {
         if (value is [var one])
         {
-            writer.WriteNumberValue(one);
+            writer.WriteStringValue(one);
             return;
         }
         writer.WriteStartArray();
-        foreach (var number in value)
-            writer.WriteNumberValue(number);
+        foreach (var name in value)
+            writer.WriteStringValue(name);
         writer.WriteEndArray();
     }
 }

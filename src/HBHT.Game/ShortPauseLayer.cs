@@ -1,5 +1,7 @@
+using HBHT.Core.Controls;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
+using HBHT.Plugins.Records;
 using Godot;
 
 namespace HBHT.Game;
@@ -15,10 +17,12 @@ public partial class ShortPauseLayer : CanvasLayer
     private readonly UiScreen _screen = new() { ForwardsMouse = true };
     private readonly ColorRect _darkness = new() { Name = "Darkness", Color = Colors.Transparent, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly PluginSet _plugins;
+    private readonly Control _views = new() { Name = "Views", MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly MenusOver _over;
     private SystemTabView? _view;
     private ShortPause? _shown;
 
-    public ShortPauseLayer(PluginSet plugins)
+    public ShortPauseLayer(PluginSet plugins, ButtonPrompts? prompts = null)
     {
         _plugins = plugins;
         Name = "Short pause";
@@ -29,6 +33,8 @@ public partial class ShortPauseLayer : CanvasLayer
         AddChild(_darkness);
         _screen.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_screen);
+        _views.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _over = new MenusOver(plugins, _screen, _views, prompts);
     }
 
     /// <summary>The UI screen it's drawn on, whose lines and filter the game sets.</summary>
@@ -47,7 +53,7 @@ public partial class ShortPauseLayer : CanvasLayer
         {
             _view?.QueueFree();
             _view = new SystemTabView(_plugins, pause.Menu);
-            _screen.Canvas.AddChild(_view);
+            _views.AddChild(_view);
             _shown = pause;
         }
         Visible = true;
@@ -55,10 +61,19 @@ public partial class ShortPauseLayer : CanvasLayer
         // The list and its box fade out as it leaves, the world brightening under them.
         _view!.Modulate = new Color(1, 1, 1, pause.Alpha / 255f);
         _view!.QueueRedraw();
+        _over.Opacity = pause.Alpha / 255f;
+        _over.Show(pause.Menu.Popup);
     }
 
+    /// <summary>Shows its popups as another style has them, once the screen is as that and the settings have it.</summary>
+    public void Restyle(MenuStyleRecord style) => _over.Restyle(style);
+
     /// <summary>Draws again at once what a press changed.</summary>
-    public void Redraw() => _view?.QueueRedraw();
+    public void Redraw()
+    {
+        _view?.QueueRedraw();
+        _over.Show(_shown?.Menu.Popup);
+    }
 
     private new void Hide()
     {
@@ -66,5 +81,6 @@ public partial class ShortPauseLayer : CanvasLayer
         _view?.QueueFree();
         _view = null;
         _shown = null;
+        _over.Show(null);
     }
 }

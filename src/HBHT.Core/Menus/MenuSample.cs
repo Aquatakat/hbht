@@ -19,6 +19,9 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
     /// <summary>How many ticks it stays gone before it comes back, as it's replayed.</summary>
     public const int Rest = 20;
 
+    /// <summary>More rows than any made-up list has.</summary>
+    public const int MostRows = 10_000;
+
     private readonly Dictionary<string, int> _cursors = [];
     private IReadOnlyDictionary<string, object?> _values = values;
     private IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> _lists = lists;
@@ -81,6 +84,15 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
             return;
         _cursors[list] = row;
         Version++;
+    }
+
+    /// <summary>Puts the cursor of its first list that has one on a row, counted from 0, or as near as there is. Whether it has one.</summary>
+    public bool PointAt(int row)
+    {
+        if (MenuModels.Of(kind).Lists.FirstOrDefault(l => l.HasCursor && Rows(l.Name) > 0) is not { } list)
+            return false;
+        PointAt(list.Name, Math.Clamp(row, 0, Rows(list.Name) - 1));
+        return true;
     }
 
     /// <summary>Has it be another of its kind from now on, so that what its menu glides does.</summary>
@@ -199,14 +211,41 @@ public static class MenuSituations
         new("most-answers", "A question with many answers", _ => Pop("Who goes first?", room: 180, answers: Answers.Length)),
         new("damage", "What a trap did", _ => Pop("The rope broke!\nMaren took 12 points of damage.", isDamage: true)),
         new("most-damage", "What a trap did to four", _ => Pop("The rope broke!\nMaren took 12 points of damage.\nTheodosia took 9 points of damage.\nWill took 7 points of damage.\nOdo took 15 points of damage.", isDamage: true)),
+        new("made", "How making something went", _ => Pop("You've plaited a fine new rope.", about: PopupAbout.Making)),
+        new("must-take", "What must be taken", _ => Pop("There's something here that you can't leave behind.", MenuMessage.MustTakeWidth, about: PopupAbout.MustTake)),
+        new("menu-question", "A question in the pause menu", _ => Pop("Do you want to leave the rest of the rope?", answers: 2, about: PopupAbout.Question)),
+        new("warning", "A question that says what would be lost", _ => Pop("The rope will be gone.", answers: 3, about: PopupAbout.Warning)),
+        new("save-question", "The save screen's question", _ => Pop("Is this the one to save over?", answers: 2, about: PopupAbout.Save)),
+        new("amount", "How many to sell or drop", _ => Pop("How many of the lanterns do you want to sell?", 160, answers: 5, about: PopupAbout.Amount)),
     ];
 
-    private static MenuSample Pop(string text, int room = MenuMessage.MaxWidth, int answers = 0, bool isDamage = false) => new(MenuKind.Popup, new Dictionary<string, object?>
+    private static readonly IReadOnlyList<MenuSituation> Theatre =
+    [
+        new("some-seen", "Some that have been seen", _ => Films(4, seen: 2)),
+        new("none-seen", "None that has been seen", _ => Films(4, seen: 0)),
+        new("one", "Only one", _ => Films(1, seen: 1)),
+        new("many", "More than there's room for", _ => Films(24, seen: 20)),
+    ];
+
+    private static readonly string[] Titles = ["The Lantern", "The Well", "Over the Hills Before the Snow", "The Old Mill", "What the Lake Took"];
+
+    private static MenuSample Films(int count, int seen) => new(MenuKind.Theatre, new Dictionary<string, object?>(), new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>
+    {
+        [MenuModels.Films] = [.. Enumerable.Range(0, count).Select(i => new Dictionary<string, object?>
+        {
+            [MenuModels.FilmText] = i >= seen ? TheatreRow.Dashes : i < Titles.Length ? Titles[i] : $"{Titles[i % Titles.Length]}, part {i / Titles.Length + 1}",
+            [MenuModels.FilmSeen] = i < seen,
+            [MenuModels.FilmNumber] = i + 1,
+        })],
+    });
+
+    private static MenuSample Pop(string text, int room = MenuMessage.MaxWidth, int answers = 0, bool isDamage = false, PopupAbout about = PopupAbout.Anything) => new(MenuKind.Popup, new Dictionary<string, object?>
     {
         [MenuModels.PopupText] = text,
         [MenuModels.PopupLines] = text.Split('\n').Length,
         [MenuModels.PopupRoom] = isDamage ? MenuRecord.Furthest : room,
         [MenuModels.PopupDamage] = isDamage,
+        [MenuModels.PopupSubject] = (isDamage ? PopupAbout.Trap : about).ToString(),
     }, new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>
     {
         [MenuModels.Choices] = [.. Answers.Take(answers).Select((a, i) => new Dictionary<string, object?> { [MenuModels.ChoiceText] = a, [MenuModels.ChoiceNumber] = i + 1 })],
@@ -274,6 +313,7 @@ public static class MenuSituations
         MenuKind.Conversation => Conversation,
         MenuKind.TrekHud => TrekHud,
         MenuKind.Popup => Popup,
+        MenuKind.Theatre => Theatre,
         MenuKind.Pause => Pause,
         MenuKind.Part => Part,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "This kind of menu has nothing made up to show."),

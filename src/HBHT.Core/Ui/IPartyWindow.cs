@@ -23,6 +23,9 @@ public interface IPartyWindow
     /// <summary>The popups over the window: its message, help and question, and C-down's details.</summary>
     MenuOverlay Overlay { get; }
 
+    /// <summary>The message or the question that's up, for its menu, or null.</summary>
+    IPopup? Popup => Overlay.Popup;
+
     /// <summary>Whether a popup or the details are taking the presses, fading or not.</summary>
     bool HasPopup { get; }
 

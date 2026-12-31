@@ -130,12 +130,12 @@ public sealed class MenuMotionTests(MenuWorld world) : IClassFixture<MenuWorld>
     [Fact]
     public void AGateGoesByOneOrMoreNumbersAndByHowManyRowsAListHas()
     {
-        Assert.Equal([1, 3], Enumerable.Range(0, 4).Where(phase => IsThere(new HudModel { Phase = phase }, new MenuGate(MenuModels.MoonPhase, Is: [1, 3]))));
-        Assert.Equal([0, 2], Enumerable.Range(0, 4).Where(phase => IsThere(new HudModel { Phase = phase }, new MenuGate(MenuModels.MoonPhase, Inverted: true, Is: [1, 3]))));
+        Assert.Equal([1, 3], Enumerable.Range(0, 4).Where(phase => IsThere(new HudModel { Phase = phase }, new MenuGate(MenuModels.MoonPhase, Is: ["1", "3"]))));
+        Assert.Equal([0, 2], Enumerable.Range(0, 4).Where(phase => IsThere(new HudModel { Phase = phase }, new MenuGate(MenuModels.MoonPhase, Inverted: true, Is: ["1", "3"]))));
         var two = new HudModel();
         two.Hurt(1, 1);
-        Assert.True(IsThere(two, new MenuGate(MenuModels.Party, Is: [2])));
-        Assert.False(IsThere(two, new MenuGate(MenuModels.Party, Is: [0, 1, 3])));
+        Assert.True(IsThere(two, new MenuGate(MenuModels.Party, Is: ["2"])));
+        Assert.False(IsThere(two, new MenuGate(MenuModels.Party, Is: ["0", "1", "3"])));
 
         bool IsThere(HudModel model, MenuGate gate) => world.Run(model, Hud(("a", Picture() with { Visible = gate }))).Pieces.Count == 1;
     }

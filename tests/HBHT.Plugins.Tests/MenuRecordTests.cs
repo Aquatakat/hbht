@@ -23,8 +23,9 @@ public sealed class MenuRecordTests : IDisposable
             "hud": { "width": "100%", "height": "100%" }, "party": { "parent": "hud", "stack": "Row", "rows": { "bind": "party", "as": "member" } },
             "face": { "parent": "party", "image": { "bind": "member.portrait" } }, "needle": { "parent": "hud", "image": "aidyn:image/0x0001" }, "map": { "parent": "hud", "width": 50, "height": 50, "map": {} } } },
          { "id": "aidyn:menu/popup", "kind": "Popup", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "popup" } }, "elements": { "popup": {} } },
+         { "id": "aidyn:menu/theatre", "kind": "Theatre", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "theatre" } }, "elements": { "theatre": {} } },
          { "id": "aidyn:menu/pause", "kind": "Pause", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "pause" } }, "elements": { "pause": {} } },
-         { "id": "aidyn:game/0", "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0", "menus": { "Conversation": "aidyn:menu/conversation", "TrekHud": "aidyn:menu/trek_hud", "Popup": "aidyn:menu/popup", "Pause": "aidyn:menu/pause" },
+         { "id": "aidyn:game/0", "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0", "menus": { "Conversation": "aidyn:menu/conversation", "TrekHud": "aidyn:menu/trek_hud", "Popup": "aidyn:menu/popup", "Theatre": "aidyn:menu/theatre", "Pause": "aidyn:menu/pause" },
            "memory": { "slots": 19, "lines": 10, "checks": 10, "opened": 10, "beaten": 3, "putOut": 16 } },
          { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line" }] }]
         """;
@@ -128,6 +129,19 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "line": { "text": "{line" } }""", "line.text", "A { has no } after it. Braces go round the name of something the menu knows, such as {line}." },
         { """{ "line": { "look": null } }""", "line.look", "line has text, so it needs a look with a color to draw it in." },
         { """{ "line": { "look": "aidyn:menulook/conversation_box" } }""", "line.look", "line has text, and aidyn:menulook/conversation_box has no color to draw it in." },
+        { """{ "choices": { "rows": { "as": "choices" } } }""", "choices.rows.as", "\"choices\" is a list of the conversation box's, so a row can't be called that." },
+        { """{ "line": { "scroll": {} } }""", "line.scroll", "line draws no list's rows, so there's nothing to scroll: put scroll on the element that has rows." },
+        { """{ "choices": { "width": 50, "scroll": { "ticks": 5 } } }""", "choices.scroll", "choices is as tall as its rows, so none is ever out of sight: give it a height or a maxHeight." },
+        { """{ "choices": { "width": 50, "height": 50, "stack": "Row", "scroll": {} } }""", "choices.scroll", "choices puts its rows side by side, and only a list with one row under another scrolls: make its stack Column." },
+        { """{ "choices": { "width": null, "maxHeight": 50, "scroll": {} } }""", "choices.scroll", "choices is as wide as its rows, and those out of sight aren't there to go by: give it a width, such as \"fill\"." },
+        { """{ "choices": { "width": 50, "maxHeight": 50, "scroll": { "ticks": -1 } } }""", "choices.scroll.ticks", "choices takes from 0 to 3600 ticks to scroll, and there are 60 in a second." },
+        { """{ "choices": { "width": 50, "maxHeight": 50, "scroll": { "step": 0 } } }""", "choices.scroll.step", "choices stops at every so many units, from 1 to 4096." },
+        { """{ "line": { "change": { "on": "lin", "ticks": 5 } } }""", "line.change.on", "line goes by \"lin\", and the conversation box knows nothing called that. There's line, speaking, speaker.name, speaker.portrait, choices." },
+        { """{ "line": { "change": { "on": [], "ticks": 5 } } }""", "line.change.on", "line changes for from 1 to 16 values, and this names 0." },
+        { """{ "line": { "change": { "on": ["line", "choices"], "ticks": 0 } } }""", "line.change.ticks", "line takes more than 0 ticks to change, and at most 3600. There are 60 in a second." },
+        { """{ "line": { "change": { "on": "line", "ticks": 5, "how": "Slide" } } }""", "line.change.how", "line slides, so it needs to know how far: give its change an x, a y or both." },
+        { """{ "line": { "change": { "on": "line", "ticks": 5, "x": 50 } } }""", "line.change.how", "line fades where it is, so its change's x and y do nothing: take them out, or have it Slide." },
+        { """{ "line": { "press": "acept" } }""", "line.press", "line asks for \"acept\", and the conversation box can't ask for that. Did you mean accept?" },
         { """{ "line": { "ellipsis": true } }""", "line.ellipsis", "line's text goes on under itself (wrap) or is cut short (ellipsis), not both." },
     };
 
@@ -157,10 +171,14 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "hud": { "width": { "bind": "raised", "stops": [[0, 5], [1, "fill"]] } } }""", "hud.width.stops", "Stop 2 of hud's width is \"fill\", and there's nothing between that and another: stops are pixels, or shares such as \"50%\"." },
         { """{ "needle": { "tint": { "bind": "raised" } } }""", "needle.tint.stops", "raised is a number, and needle's tint is a colour: give it stops, such as [[0, [255, 0, 0, 255]], [1, [255, 255, 255, 255]]]." },
         { """{ "hud": { "turn": 5 } }""", "hud.turn", "hud has no picture of its own, which is all that turn is for: give it an image, or have turn on the element that has one." },
+        { """{ "hud": { "press": "accept" } }""", "hud.press", "hud asks for \"accept\", and there's nothing that the trek HUD can ask for." },
+        { """{ "hud": { "change": { "on": "heading", "ticks": 5 } } }""", "hud.change.on", "heading changes all the time, so hud would never have done changing. Name something that doesn't." },
         { """{ "hud": { "glide": -1 } }""", "hud.glide", "hud's glide takes from 0 to 3600 ticks, and there are 60 in a second." },
         { """{ "needle": { "scale": 0.5, "width": 10 } }""", "needle.scale", "needle has a width, which its picture is drawn at, so its scale does nothing: take one of them out." },
         { """{ "hud": { "visible": { "bind": "date", "is": 1 } } }""", "hud.visible.is", "date is no number, so it can't be one of those in is. There's raised, outdoors, sky, minimap, moon.phase, moon.waxing, gold." },
-        { """{ "hud": { "visible": { "bind": "party", "is": [] } } }""", "hud.visible.is", "hud's visible has no numbers in its is, so it would never be there. Take it out, or give it at least one." },
+        { """{ "party": { "width": 50, "height": 50, "stack": "Column", "scroll": { "carriesCursor": true } } }""", "party.scroll.carriesCursor", "party has no cursor for the wheel to bring along." },
+        { """{ "hud": { "visible": { "bind": "party", "is": "two" } } }""", "hud.visible.is", "party is a number, and never \"two\"." },
+        { """{ "hud": { "visible": { "bind": "party", "is": [] } } }""", "hud.visible.is", "hud's visible has nothing in its is, so it would never be there. Take it out, or give it at least one." },
         { """{ "map": { "width": null } }""", "map.map", "map shows the minimap, which has no size of its own: give map a width." },
         { """{ "face": { "map": {}, "width": 5, "height": 5 } }""", "face.map", "face is in a list's row, and there's one minimap: put it outside the list." },
         { """{ "face": { "text": "{member.health}", "look": "aidyn:menulook/conversation_line" } }""", "face.text",
@@ -309,10 +327,25 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Empty(set.ValidateHeld().Problems);
         var hud = RecordId.Named(RecordTypes.Menu, "trek_hud");
         var menu = set.Get<MenuRecord>(hud);
-        Assert.Equal([2, 3, 4], menu.Elements["party"].Visible!.Is!);
+        Assert.Equal(["2", "3", "4"], menu.Elements["party"].Visible!.Is!);
         Assert.True(JsonNode.DeepEquals(set.GetJson(hud), JsonSerializer.SerializeToNode(menu, PluginJson.Options)));
         // One number is as good as a list of it.
-        Assert.Equal([2], With("""{ "patch": "aidyn:menu/trek_hud", "elements": { "party": { "visible": { "bind": "party", "is": 2 } } } }""").Get<MenuRecord>(hud).Elements["party"].Visible!.Is!);
+        Assert.Equal(["2"], With("""{ "patch": "aidyn:menu/trek_hud", "elements": { "party": { "visible": { "bind": "party", "is": 2 } } } }""").Get<MenuRecord>(hud).Elements["party"].Visible!.Is!);
+    }
+
+    /// <summary>A list that scrolls, a change and a press are sound, and read back as they were.</summary>
+    [Fact]
+    public void AListThatScrollsAChangeAndAPressAreSoundAndReadBack()
+    {
+        var set = With(Patch("""
+            { "choices": { "width": 90, "maxHeight": 40, "scroll": { "ticks": 8, "keep": "Middle", "step": 11 }, "ease": "Out", "change": { "on": "line", "ticks": 12 } },
+              "up": { "text": "{line}", "look": "aidyn:menulook/conversation_line", "visible": { "bind": "choices.above" }, "press": "accept", "change": { "on": ["speaker.name", "choices"], "ticks": 9, "how": "Slide", "y": -20 } },
+              "mark": { "parent": "choices", "width": 3, "height": 3, "visible": { "bind": "choice.chosen" } } }
+            """));
+        Assert.Empty(set.ValidateHeld().Problems);
+        var menu = set.Get<MenuRecord>(Conversation);
+        Assert.Equal(["line"], menu.Elements["choices"].Change!.On);
+        Assert.True(JsonNode.DeepEquals(set.GetJson(Conversation), JsonSerializer.SerializeToNode(menu, PluginJson.Options)));
     }
 
     [Theory]
@@ -357,6 +390,8 @@ public sealed class MenuRecordTests : IDisposable
     [InlineData("""{ "slices": { "image": "aidyn:image/0x0001" }, "picture": { "corners": { "topLeft": 257 } } }""", "picture.corners", "to 256")]
     [InlineData("""{ "box": { "fill": [0, 0, 0, 0] }, "picture": { "ramp": [2] } }""", "picture.ramp[0]", "of the picture")]
     [InlineData("""{ "picture": { "ramp": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } }""", "picture.ramp", "at most 16")]
+    [InlineData("""{ "shadow": { "color": [0, 0, 0, 0] } }""", "shadow", "no color for any")]
+    [InlineData("""{ "color": [0, 0, 0, 0], "shadow": { "color": [0, 0, 0, 0], "x": 257 } }""", "shadow", "at most 256")]
     [InlineData("""{ "buttons": { "height": 0 } }""", "buttons.height", "from 1 to 1000")]
     [InlineData("""{ "buttons": { "colors": { "pad.lbb": [0, 0, 0, 0] } } }""", "buttons.colors.pad.lbb", "Did you mean pad.lb")]
     [InlineData("""{ "buttons": { "pictures": { "mouse.lefty": "aidyn:image/0x0001" } } }""", "buttons.pictures.mouse.lefty", "Did you mean mouse.left")]
@@ -393,11 +428,48 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Contains("{button.use} is the button for a control, so a row can't be called \"button\".", Messages(Patch("""{ "choices": { "rows": { "bind": "choices", "as": "button" } } }""")));
     }
 
+    /// <summary>What one name or number stands for a list of is typed on a line in the form, and one alone stays alone.</summary>
+    [Theory]
+    [InlineData("is", "MustTake", "\"MustTake\"")]
+    [InlineData("is", "3", "3")]
+    [InlineData("is", "MustTake, Making", """["MustTake","Making"]""")]
+    [InlineData("is", "2, 3", "[2,3]")]
+    [InlineData("on", "line, party", """["line","party"]""")]
+    public void NamesAndNumbersAreTypedOnALine(string field, string typed, string json)
+    {
+        var type = FieldType.Of(RecordSchema.Find(field == "is" ? typeof(MenuGate) : typeof(MenuChange), field)!);
+        Assert.Equal(FieldKind.Names, type.Kind);
+        var value = FieldText.Read(typed, type);
+        Assert.Equal(json, value!.ToJsonString());
+        Assert.Equal(typed, FieldText.Of(value, type));
+        Assert.Equal(json, TypedPath.Value(json.StartsWith('[') ? json : typed, type)!.ToJsonString());
+    }
+
+    /// <summary>A colour that's given where one could be bound is typed as any colour is.</summary>
+    [Fact]
+    public void AGivenColourReadsBackWhereOneCouldBeBound()
+    {
+        var type = FieldType.Of(RecordSchema.Find(typeof(MenuElement), "tint")!);
+        var text = FieldText.Of(new JsonArray(103, 70, 60, 255), type);
+        Assert.Equal("103, 70, 60, 255", text);
+        Assert.Equal("[103,70,60,255]", FieldText.Read(text, type)!.ToJsonString());
+    }
+
+    /// <summary>A value that's one of a few names is gone by with those alone.</summary>
+    [Fact]
+    public void AGateGoesByTheNamesThatAValueMayBe()
+    {
+        static string Popup(string visible) => $$"""{ "patch": "aidyn:menu/popup", "elements": { "a": { "visible": {{visible}} } } }""";
+        Assert.Empty(Messages(Popup("""{ "bind": "about", "is": ["MustTake", "Making"] }""")));
+        Assert.Equal(["about is never \"MustTak\". Did you mean MustTake?"], Messages(Popup("""{ "bind": "about", "is": "MustTak" }""")));
+        Assert.Single(Messages(Popup("""{ "bind": "about", "is": 3 }""")));
+    }
+
     [Fact]
     public void TheGameNeedsAMenuForEveryKind()
     {
         Assert.Equal(["The game needs a menu for the conversation box: menus.Conversation names it.", "The game needs a menu for the trek HUD: menus.TrekHud names it.",
-            "The game needs a menu for a popup: menus.Popup names it.", "The game needs a menu for the pause menu: menus.Pause names it."], Messages("""{ "patch": "aidyn:game/0", "menus": null }"""));
+            "The game needs a menu for a popup: menus.Popup names it.", "The game needs a menu for the Theatre: menus.Theatre names it.", "The game needs a menu for the pause menu: menus.Pause names it."], Messages("""{ "patch": "aidyn:game/0", "menus": null }"""));
         var replaced = With("""[{ "id": "moda:menu/talk", "kind": "Conversation", "resolution": "Native", "styles": { "aidyn:menustyle/original": { "height": 1080, "root": "a" } }, "elements": { "a": { "text": "{line}", "look": "aidyn:menulook/conversation_line" } } }, { "patch": "aidyn:game/0", "menus": { "Conversation": "moda:menu/talk" } }]""");
         Assert.Empty(replaced.ValidateHeld().Problems);
     }
@@ -511,7 +583,7 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Contains("raised", by, StringComparison.Ordinal);
         Assert.Contains("a row of party's health", by, StringComparison.Ordinal);
         Assert.DoesNotContain("speaker.name", by, StringComparison.Ordinal);
-        Assert.Equal(["integer", "array", "null"], element["visible"]!["properties"]!["is"]!["type"]!.AsArray().Select(t => (string)t!));
+        Assert.Equal(["integer", "string", "array", "null"], element["visible"]!["properties"]!["is"]!["type"]!.AsArray().Select(t => (string)t!));
         var image = element["image"]!["anyOf"]!.AsArray();
         Assert.Equal(["image"], image[0]!["x-refersTo"]!.AsArray().Select(t => (string)t!));
         Assert.Contains("speaker.portrait", (string)image[1]!["properties"]!["bind"]!["description"]!, StringComparison.Ordinal);

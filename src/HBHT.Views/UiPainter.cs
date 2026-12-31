@@ -94,12 +94,13 @@ public sealed class UiPainter
     }
 
     /// <summary>Prints text that's been laid out already, from (x, y) and in a colour, but for the characters that have their own.</summary>
-    public void Text(UiCanvas canvas, UiFont font, TextRun run, int x, int y, Rgba color, Rect2? clip = null)
+    /// <param name="isPlain">Whether those are in the colour too, as in a shadow.</param>
+    public void Text(UiCanvas canvas, UiFont font, TextRun run, int x, int y, Rgba color, Rect2? clip = null, bool isPlain = false)
     {
         for (var i = 0; i < run.Glyphs.Count; i++)
         {
             var glyph = run.Glyphs[i];
-            glyph = glyph with { X = glyph.X + x, Y = glyph.Y + y, Color = glyph.HasOwnColor ? glyph.Color with { A = color.A } : color };
+            glyph = glyph with { X = glyph.X + x, Y = glyph.Y + y, Color = glyph.HasOwnColor && !isPlain ? glyph.Color with { A = color.A } : color };
             var (sheet, outline) = font.Face(glyph.Face);
             if (outline is not null)
                 Outline(canvas, font.Layout.Faces[glyph.Face], outline, glyph, clip);
@@ -225,91 +226,8 @@ public sealed class UiPainter
         MessageBox(canvas, screen, text, width + extraWidth, Main.Layout.Height(text, 0, width) + 5 + extraHeight, color);
     }
 
-    /// <summary>
-    /// A menu's message: fitted to its text and off-white, or in a box of its own size and white (<see cref="MenuMessage.Box"/>);
-    /// a crafting popup's result has 16 more across and 5 more down (<c>WidgetCrafting::TextPopup</c>).
-    /// </summary>
-    public void Message(UiCanvas canvas, Vector2I screen, MenuMessage message)
-    {
-        if (message.Box is { } box)
-            MessageBox(canvas, screen, message.Text, box.Width, box.Height, MenuMessage.White);
-        else
-            Message(canvas, screen, message.Text, MenuMessage.MaxWidth, MenuMessage.Color, message.FromCrafting ? 16 : 0, message.FromCrafting ? 5 : 0);
-    }
-
-    /// <summary>A menu's question over choices, with the cursor's option in <paramref name="cursor"/>.</summary>
-    public void Choice(UiCanvas canvas, Vector2I screen, MenuChoice choice, Rgba cursor) =>
-        Choice(canvas, screen, choice.Text, choice.Width, choice.Gap, choice.Color, choice.ChoiceColor, choice.Choices, cursor);
-
-    /// <summary>
-    /// The popups a menu has open that are drawn over the screen: its question, an answered one under it as it fades out,
-    /// then its message over that.
-    /// </summary>
-    public void Overlay(UiCanvas canvas, Vector2I screen, MenuOverlay overlay)
-    {
-        var question = overlay.Question;
-        if (question.Leaving is { } leaving)
-            Faded(canvas, question.LeavingAlpha, () => Choice(canvas, screen, leaving, overlay.Highlight));
-        if (question.Up is { } choice)
-            Faded(canvas, question.Alpha, () => Choice(canvas, screen, choice, overlay.Highlight));
-        if (overlay.Message is { } message)
-        {
-            var opacity = canvas.Opacity;
-            canvas.Opacity *= (overlay.MessageFade?.Alpha ?? WidgetFade.Opaque) / 255f;
-            Message(canvas, screen, message);
-            canvas.Opacity = opacity;
-        }
-    }
-
-    /// <summary>Draws at <paramref name="alpha"/>, out of 255, times the opacity.</summary>
-    public void Faded(UiCanvas canvas, int alpha, Action draw)
-    {
-        var opacity = canvas.Opacity;
-        canvas.Opacity *= alpha / 255f;
-        draw();
-        canvas.Opacity = opacity;
-    }
-
-    /// <summary>
-    /// A question over choices (<c>WidgetChoiceDia::Update</c>): the question wrapped to
-    /// <paramref name="width"/> and its options under it, <paramref name="gap"/> apart, all centred on the
-    /// screen on a feathered panel as wide as the popup, with the cursor's option in <paramref name="cursor"/>.
-    /// </summary>
-    public void Choice(UiCanvas canvas, Vector2I screen, string text, int width, int gap, Rgba textColor, Rgba optionColor,
-        MenuList<string> options, Rgba cursor)
-    {
-        var font = Main;
-        var (left, top, right, choicesTop) = ChoiceLayout(screen, text, width, gap, options.Rows.Count);
-        var rows = options.Rows;
-        var rowHeight = font.LineHeight;
-        var bottom = choicesTop + rows.Count * rowHeight;
-        Panel(canvas, FeatheredPanel.Around(new ScreenRect(left, top, right, bottom)));
-        Text(canvas, font, text, left, top, new ScreenRect(left, top, right, choicesTop), textColor);
-        for (var i = 0; i < rows.Count; i++)
-        {
-            Text(canvas, font, rows[i], left - 1, choicesTop + i * rowHeight, new ScreenRect(left - 1, choicesTop, right + 1, bottom),
-                i == options.Cursor ? cursor : optionColor);
-        }
-    }
-
-    /// <summary>The choice of a question under a point on the screen it's centred on, as <see cref="Choice(UiCanvas, Vector2I, MenuChoice, Rgba)"/> draws it.</summary>
-    public int? ChoiceAt(Vector2I screen, MenuChoice choice, Vector2 at)
-    {
-        var (left, _, right, choicesTop) = ChoiceLayout(screen, choice.Text, choice.Width, choice.Gap, choice.Choices.Rows.Count);
-        var row = (int)Math.Floor((at.Y - choicesTop) / Main.LineHeight);
-        return at.X >= left && at.X < right && row >= 0 && row < choice.Choices.Rows.Count ? row : null;
-    }
-
-    /// <summary>A question's sides, its top and its choices' top, all centred on the screen.</summary>
-    private (int Left, int Top, int Right, int ChoicesTop) ChoiceLayout(Vector2I screen, string text, int width, int gap, int choices)
-    {
-        var half = width / 2;
-        var centre = new Vector2I(screen.X / 2, screen.Y / 2);
-        var (left, right) = (centre.X - half, centre.X + half);
-        var textHeight = Main.Layout.Height(text, left, right);
-        var top = centre.Y - (choices * Main.LineHeight + textHeight + gap) / 2;
-        return (left, top, right, top + textHeight + gap);
-    }
+    /// <summary>A message as the menus' is, fitted to its text and off-white (<see cref="MenuMessage"/>), for the battle screen's.</summary>
+    public void Message(UiCanvas canvas, Vector2I screen, MenuMessage message) => Message(canvas, screen, message.Text, MenuMessage.MaxWidth, MenuMessage.Color);
 
     /// <summary>Prints one line unbounded but by the screen, and cut to <paramref name="clip"/> if there's one.</summary>
     public int Text(UiCanvas canvas, UiFont font, string text, int x, int y, Rgba color, Rect2? clip = null) =>

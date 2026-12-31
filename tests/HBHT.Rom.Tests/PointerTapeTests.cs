@@ -265,6 +265,60 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
         Assert.Equal(5, list.Cursor);
     });
 
+    /// <summary>What a menu asks for is done only while it's up, and only what it can ask for.</summary>
+    [Fact]
+    public void WhatAMenuAsksForIsRefusedWhereAButtonWouldBe()
+    {
+        var host = HeadlessHost.From(StorySaves.Game(Data.Set, 'C'), HeadlessOptions.Default, opening: false);
+        host.Menus = new HandsOff();
+        Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Popup, MenuModels.Accept));
+        var use = host.Session.Trek.Use;
+        use.Tell("A message.");
+        host.RunUntil(_ => use.Popup!.IsOpen, 20);
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Conversation, MenuModels.Accept));
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Popup, "volume", 5));
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Popup, MenuModels.Accept, 1));
+        Assert.NotNull(use.Popup);
+        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Popup, MenuModels.Back));
+        Assert.True(use.Popup is null or { IsClosed: true });
+    }
+
+    /// <summary>The pause menu's menus that are records, the Theatre's page and the question over it all, ask for what a button does there, on the tape, and for nothing where they aren't what's up.</summary>
+    [Fact]
+    public void ThePauseMenusOwnAsksPlayAgainFromTheTape() => PlaysAgain((host, run) =>
+    {
+        OpenMenu(host, run);
+        host.Press(MenuAction.TabPrevious);
+        run(60);
+        var system = host.Session.Menu.System;
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Theatre, MenuModels.Back));
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Popup, MenuModels.Accept));
+
+        Assert.True(host.Point(Pointed.Row, system.Items.Rows.ToList().IndexOf(SystemItem.Theater)));
+        host.Press(MenuAction.Accept);
+        run(10);
+        Assert.Equal(SystemPage.Theatre, system.Page);
+        Assert.True(host.Point(Pointed.Row, 2));
+        run(3);
+        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Theatre, MenuModels.Back));
+        run(10);
+        Assert.Equal(SystemPage.List, system.Page);
+
+        Assert.True(host.Point(Pointed.Row, system.Items.Rows.ToList().IndexOf(SystemItem.Quit)));
+        host.Press(MenuAction.Accept);
+        run(5);
+        var asked = host.Session.Menu.Popup!;
+        Assert.Equal(PopupAbout.Warning, asked.About);
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Theatre, MenuModels.Back));
+        Assert.True(host.Point(Pointed.Choice, 2));
+        Assert.Equal(2, asked.Cursor);
+        run(3);
+        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Popup, MenuModels.Accept));
+        Assert.Equal((true, (IPopup?)null), (asked.IsClosed, host.Session.Menu.Popup));
+        run(5);
+    });
+
     /// <summary>A tape names what the pointer was on, and reads whatever format it says it is up to the newest.</summary>
     [Fact]
     public void ATapeKeepsWhatThePointerWasOnByItsName() => PlaysAgain((host, run) =>
@@ -275,7 +329,7 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
     }, tape =>
     {
         var (header, ticks) = SessionTape.Read(tape);
-        Assert.Equal(3, header.Format);
+        Assert.Equal(4, header.Format);
         Assert.Equal(("row", 2), ticks.SelectMany(t => t.Events).Where(e => e.Kind == TapeEventKind.Point).Select(e => (e.Text, e.Number)).Single());
         // The names tapes have had since before the menus' own were on them.
         Assert.Equal(["box", "popup", "backdrop", "battleMenu", "battleScroll"],

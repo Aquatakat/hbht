@@ -8,7 +8,7 @@ namespace HBHT.Editor;
 internal sealed class MenuHand(MenuPage page, MainView main)
 {
     /// <param name="steps">
-    /// With semicolons between: <c>point 160,210</c>, <c>click 160,210</c>, <c>pick NAME</c>, in the list, <c>situation KEY</c>, <c>pad</c>, <c>field PATH</c>, gone to, <c>type TEXT</c>, <c>key Ctrl+Z</c>,
+    /// With semicolons between: <c>point 160,210</c>, <c>click 160,210</c>, <c>wheel 160,210,2</c>, notches down, <c>pick NAME</c>, in the list, <c>situation KEY</c>, <c>pad</c>, <c>field PATH</c>, gone to, <c>type TEXT</c>, <c>key Ctrl+Z</c>,
     /// <c>choose WORDS</c>, in the drop-down that has the keys, <c>button WORDS</c>, by what's on it, <c>wait SECONDS</c> and <c>picture FILE</c>, of the window or the list that's open over it.
     /// </param>
     public async Task DoAsync(string steps)
@@ -32,6 +32,13 @@ internal sealed class MenuHand(MenuPage page, MainView main)
                 page.GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }, true);
                 foreach (var isDown in does == "click" ? new[] { true, false } : [])
                     page.GetViewport().PushInput(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = isDown }, true);
+                break;
+            case "wheel":
+                if (CommandLine.Floats(what) is not [var over, var down, var notches])
+                    throw new ArgumentException($"{what} isn't a place and how many notches.");
+                var there = page.Preview.GlobalPosition + page.Preview.Here(new Vector2(over, down));
+                for (var i = Math.Abs(notches); i > 0; i--)
+                    page.GetViewport().PushInput(new InputEventMouseButton { Position = there, GlobalPosition = there, ButtonIndex = notches > 0 ? MouseButton.WheelDown : MouseButton.WheelUp, Pressed = true, Factor = 1 }, true);
                 break;
             case "pick":
                 page.Pick(what);
