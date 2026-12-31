@@ -1173,6 +1173,165 @@ For the held menu, whatever yours shows, letting the button go chooses the row t
 
 To see it: `hbht-cli mod picture mymod:menu/battle battle.png --situation aim-attack --size 1920x1080`. [What a battle's menus know](systems/menus.md#battle) is all there.
 
+### A menu of your own
+
+A menu whose `kind` is `Custom` is a screen that the game never had. It says itself what it shows, its **`values`**, and what the player can do on it, its **`commands`**. Nothing opens it until you say so, by the op `menu.open`: in a trigger, in a conversation's effect, or when an item's used.
+
+This is a notice board with three jobs on it. A job that's taken is a flag, so a save keeps it, and the board is filled from the flags whenever it's opened. It's two files, `records/board.json`:
+
+```jsonc
+[
+  { "id": "mymod:flag/rats", "label": "Took the job in the cellar" },
+  { "id": "mymod:flag/parcel", "label": "Took the parcel" },
+  { "id": "mymod:flag/wolves", "label": "Took the wolves" },
+
+  { "id": "mymod:menulook/board", "box": { "fill": [96, 62, 34, 245], "border": 2, "borderColor": [48, 28, 14, 255], "corners": { "topLeft": 4, "topRight": 4, "bottomRight": 4, "bottomLeft": 4 } } },
+  { "id": "mymod:menulook/paper", "box": { "fill": [226, 208, 166, 255] } },
+  { "id": "mymod:menulook/picked", "box": { "fill": [255, 244, 206, 255], "border": 1, "borderColor": [150, 60, 30, 255] } },
+  { "id": "mymod:menulook/title", "color": [246, 226, 180, 255] },
+  { "id": "mymod:menulook/ink", "color": [60, 36, 24, 255] },
+
+  { "id": "mymod:menu/board", "label": "The notice board", "kind": "Custom", "resolution": "Lines", "fadeIn": 8, "fadeOut": 8,
+    "values": {
+      "left": { "kind": "Number" },
+      "jobs": { "kind": "List", "cursor": true, "row": { "name": "Text", "pay": "Number", "taken": "Flag" } }
+    },
+    "commands": {
+      "take": { "label": "Takes the job", "takes": "Row", "list": "jobs", "button": "Accept",
+        "do": [{ "op": "lua", "file": "mymod:board.lua", "handler": "take", "writes": ["mymod:flag/rats", "mymod:flag/parcel", "mymod:flag/wolves"] }] }
+    },
+    "opens": [{ "op": "lua", "file": "mymod:board.lua", "handler": "fill", "reads": ["mymod:flag/rats", "mymod:flag/parcel", "mymod:flag/wolves"] }],
+    "styles": { "aidyn:menustyle/original": { "height": 240, "root": "screen" } },
+    "elements": {
+      "screen": { "width": "100%", "height": "100%" },
+      "board": { "parent": "screen", "at": [0.5, 0.5], "width": 220, "stack": "Column", "align": [0.5, 0], "gap": 6, "padding": { "left": 10, "top": 8, "right": 10, "bottom": 8 }, "look": "mymod:menulook/board" },
+      "title": { "parent": "board", "text": "Work, {left} going", "look": "mymod:menulook/title" },
+      "jobs": { "parent": "board", "order": 1, "width": "fill", "stack": "Column", "gap": 4, "rows": { "bind": "jobs", "as": "job" } },
+      "job": { "parent": "jobs", "width": "fill", "height": 22, "look": "mymod:menulook/paper", "press": "take" },
+      "picked": { "parent": "job", "width": "fill", "height": "fill", "look": "mymod:menulook/picked", "visible": { "bind": "job.chosen" } },
+      "name": { "parent": "job", "order": 1, "at": [0, 0.5], "x": 8, "text": "{job.name}", "maxWidth": 134, "ellipsis": true, "look": "mymod:menulook/ink", "opacity": { "bind": "job.taken", "stops": [[0, 1], [1, 0.4]] } },
+      "pay": { "parent": "job", "order": 1, "at": [1, 0.5], "x": -8, "text": "{job.pay} gold", "look": "mymod:menulook/ink", "visible": { "bind": "job.taken", "inverted": true } },
+      "gone": { "parent": "job", "order": 1, "at": [1, 0.5], "x": -8, "text": "Taken", "look": "mymod:menulook/ink", "visible": { "bind": "job.taken" }, "opacity": 0.4 },
+      "keys": { "parent": "board", "order": 2, "text": "{button.menu_accept} Take   {button.menu_back} Leave", "look": "mymod:menulook/title" }
+    } },
+
+  { "id": "mymod:trigger/board", "on": "item.used", "subject": "aidyn:item/0x0100", "do": [{ "op": "menu.open", "menu": "mymod:menu/board" }] }
+]
+```
+
+and `lua/board.lua`:
+
+```lua
+local board = {}
+
+local jobs = {
+  { name = 'Rats in the cellar', pay = 10, flag = 'mymod:flag/rats' },
+  { name = 'A parcel for Erromon', pay = 25, flag = 'mymod:flag/parcel' },
+  { name = 'Wolves on the road', pay = 60, flag = 'mymod:flag/wolves' },
+}
+
+function board.fill()
+  local rows, left = {}, 0
+  for i, job in ipairs(jobs) do
+    local taken = flag.isSet(job.flag)
+    if not taken then left = left + 1 end
+    rows[i] = { name = job.name, pay = job.pay, taken = taken }
+  end
+  menu.set('jobs', rows)
+  menu.set('left', left)
+end
+
+function board.take(e)
+  if e.values.taken then
+    message.show("You've taken that one.")
+    return
+  end
+  flag.set(jobs[e.row].flag)
+  board.fill()
+  message.show(e.values.name .. ': ' .. e.values.pay .. ' gold when it\'s done.')
+end
+
+return board
+```
+
+- **`values`** each have a `kind`: `Text`, `Number`, `Flag`, `Image`, `Measure` or `List`. One can have a `start`. An element binds one as it binds the game's in any menu, and a list's rows are bound by `rows`. `job.chosen` is there without your saying so, as `cursor` gives the list one.
+- **`opens`** is ops that run before it's first drawn, and here that's what fills the list.
+- **A command** has ops to `do`, as a trigger has, and can have an `if`. This one takes a row of `jobs`, so its handler is given `e.row`, counted from 1, and that row's `e.values`. The `press` on `job` asks for it with a click, and its `button` with a pad or a key.
+- **`menu.set`** changes what the menu shows. Without Lua it's an op: `{ "op": "menu.set", "value": "left", "to": 2 }`.
+- **The player can always leave.** B closes it, and so does Start. A command called `back` has B do something else.
+- **Its values go when it closes.** What's to be remembered is a flag.
+- **The world waits** while it's up, unless you give it `"heldBy": false`.
+- **The trigger** has the game's Letter to Txomin open it, `aidyn:item/0x0100`, once it's used in the pause menu. For a board on a wall, put the same `menu.open` in the effect of a sign's script. It comes up once the conversation is over.
+
+`hbht-cli mod picture mymod:menu/board board.png` is a picture of it, with rows made up for the ones that Lua fills. In the editor, *Use it* on its Preview has your clicks press things, and says what each would do.
+
+### Something of yours alongside the HUD
+
+A mod that puts its own HUD in the game's place takes the place from every other mod's. One that only adds something needn't. **`alongside`** in the game record has a HUD of yours shown with the game's, whichever that is, and with other mods' too. This one says what jobs have been taken from the board above. `records/tracker.json`:
+
+```jsonc
+[
+  { "id": "mymod:setting/tracker", "name": "Job Tracker", "control": { "key": "key.j" },
+    "values": [{ "key": "all", "name": "Every Job" }, { "key": "count", "name": "How Many" }, { "key": "off", "name": "Off" }] },
+
+  { "id": "mymod:menulook/tracker", "color": [250, 236, 200, 255], "box": { "fill": [0, 0, 0, 110], "feather": { "left": 10, "top": 6, "right": 10, "bottom": 6 } } },
+  { "id": "mymod:menulook/to_do", "color": [250, 236, 200, 255] },
+
+  { "id": "mymod:menu/tracker", "label": "The jobs that have been taken", "kind": "TrekHud", "resolution": "Native",
+    "lua": { "file": "mymod:tracker.lua", "has": ["Tick"] },
+    "own": { "count": { "kind": "Number" }, "any": { "kind": "Flag" } },
+    "styles": { "aidyn:menustyle/smaller": { "height": 360, "root": "hud" } },
+    "elements": {
+      "hud": { "width": "100%", "height": "100%", "visible": { "bind": "setting.mymod:tracker", "is": ["all", "count"] } },
+      "tracker": { "parent": "hud", "at": [1, 0], "x": -14, "y": 14, "stack": "Column", "gap": 3, "padding": { "left": 8, "top": 5, "right": 8, "bottom": 5 }, "look": "mymod:menulook/tracker", "visible": { "bind": "any" } },
+      "count": { "parent": "tracker", "text": "Jobs: {count}", "look": "mymod:menulook/to_do" },
+      "list": { "parent": "tracker", "order": 1, "stack": "Column", "gap": 2, "visible": { "bind": "setting.mymod:tracker", "is": "all" } },
+      "rats": { "parent": "list", "text": "Rats in the cellar", "look": "mymod:menulook/to_do", "visible": { "bind": "flag.mymod:rats" } },
+      "parcel": { "parent": "list", "order": 1, "text": "A parcel for Erromon", "look": "mymod:menulook/to_do", "visible": { "bind": "flag.mymod:parcel" } },
+      "wolves": { "parent": "list", "order": 2, "text": "Wolves on the road", "look": "mymod:menulook/to_do", "visible": { "bind": "flag.mymod:wolves" } }
+    } },
+
+  { "patch": "aidyn:game/0", "alongside": { "mymod:menu/tracker": {} } }
+]
+```
+
+and `lua/tracker.lua`:
+
+```lua
+function tick()
+  local count = 0
+  for _, job in ipairs({ 'rats', 'parcel', 'wolves' }) do
+    if menu.get('flag.mymod:' .. job) then count = count + 1 end
+  end
+  menu.set('count', count)
+  menu.set('any', count > 0)
+end
+```
+
+- **`flag.mymod:rats`** is the flag `mymod:flag/rats`: its ID with `flag.` before it and no `flag/` in it. A HUD and a menu of your own know every flag, the game's too.
+- **`setting.mymod:tracker`** is a switch for the player, by a `setting` record. The options have a page for them, **Mods**, under your mod's name, and what the player picks is kept with their settings. Without `values` one is on or off, and a menu has it as a flag. With them it's one of a few, and `is` asks which. In a text it's what the player reads: `{setting.mymod:tracker}` is *Every Job*.
+- **It's only for how things look.** No trigger, script or handler can ask what one is.
+- **`control`** gives it a key, which steps it while the player walks about, and they can change it on the Controls page. If the game or another mod has the key already, yours begins with none.
+- **`lua`** here is of another sort than a handler. It's the menu's own: it runs while the menu's up and [keeps what it has](systems/menus.md#a-menus-lua) from one call to the next, and it draws and can't touch the game. `menu.get` reads what the menu could show, and `menu.set` sets what the menu has as its `own`. `has` says which functions are in the file: `Opened`, `Tick`, `Pressed` and `Pointed`.
+- **To see it with some jobs taken,** `hbht-cli mod picture mymod:menu/tracker tracker.png --set flag.mymod:rats=true,flag.mymod:wolves=true`, or tick them under *Values* on its Preview.
+- **`order`** in `alongside`, `{ "order": 1 }`, puts one over another.
+
+### Hints that a key hides
+
+The [HUD of your own](#a-hud-of-your-own) has its hints up for good. With this beside it, in a file whose name comes after, the player can be rid of them:
+
+```jsonc
+[
+  { "id": "mymod:setting/hints", "name": "Button Hints", "control": { "key": "key.h", "button": "pad.rs" } },
+  { "patch": "mymod:menu/hud", "elements": {
+    "hints": { "visible": { "bind": "setting.mymod:hints" },
+      "text": "{button.move} Walk\n{button.camera} Camera\n{button.use} Talk, open, search\n{button.portraits} Party\n{button.sneak} + {button.move} Sneak\n{button.pause} Pause menu\n{button.setting.mymod:hints} Hide these" }
+  } }
+]
+```
+
+- **`{button.setting.mymod:hints}`** is the button for it, as `{button.use}` is for the game's. It's whatever the player has made it.
+
 ### Parts: made once, used in many places
 
 A frame, a button or a member's card that several menus have can be a menu of its own, whose kind is `Part`. Others hold it, and tell it what's different each time. Here's a plate with a title over whatever's put in it. The conversation box has two of them over it, one round the speaker's portrait and a fainter one round what they say:

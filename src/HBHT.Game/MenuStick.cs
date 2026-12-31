@@ -23,7 +23,7 @@ public sealed class MenuStick
     public const float Press = 0.58f, Release = 0.5f;
 
     /// <summary>The actions an axis can drive: every button's, as any can be bound to a trigger, and the directions'.</summary>
-    private static readonly string[] Tracked = InputBindings.Actions;
+    private static IReadOnlyList<string> Tracked => InputBindings.Actions;
 
     /// <summary>The axes' actions past their threshold.</summary>
     private readonly HashSet<string> _held = [];
@@ -105,7 +105,7 @@ public sealed class MenuStick
         e is InputEventJoypadMotion ? _pressed.Contains(action) : e.IsActionPressed(action, allowEcho: true);
 
     /// <summary>Whether an event presses an action, but not a key's repeat.</summary>
-    private bool PressedOnce(InputEvent e, string action) =>
+    public bool PressedOnce(InputEvent e, string action) =>
         e is InputEventJoypadMotion ? _pressed.Contains(action) : e.IsActionPressed(action);
 
     private bool Released(InputEvent e, string action) =>

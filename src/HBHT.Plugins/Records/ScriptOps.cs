@@ -157,6 +157,10 @@ public enum WorldValue
 [JsonDerivedType(typeof(CharacterRaiseProtection), "character.raiseProtection")]
 // The world's.
 [JsonDerivedType(typeof(WorldRegate), "world.regate")]
+// A menu of a mod's own.
+[JsonDerivedType(typeof(MenuOpen), "menu.open")]
+[JsonDerivedType(typeof(MenuClose), "menu.close")]
+[JsonDerivedType(typeof(MenuSet), "menu.set")]
 // A trigger's alone.
 [JsonDerivedType(typeof(CinematicPlay), "cinematic.play")]
 [JsonDerivedType(typeof(StartScript), "script.start")]

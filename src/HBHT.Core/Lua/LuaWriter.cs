@@ -1,5 +1,6 @@
 using HBHT.Plugins;
 using HBHT.Plugins.Forms;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Lua;
 
@@ -56,6 +57,12 @@ public sealed class LuaWriter(PluginCatalog catalog, RecordId file)
 
     /// <summary>The ops that call the file's functions.</summary>
     public IReadOnlyList<LuaCaller> Callers { get; } = LuaCaller.Of(catalog, file);
+
+    /// <summary>The menus whose own Lua it is, which has no handlers.</summary>
+    public IReadOnlyList<MenuRecord> Menus { get; } = MenuLuaUses.Of(catalog, file);
+
+    /// <summary>What it has to call.</summary>
+    public LuaKnown Api => Menus.Count > 0 ? LuaKnown.Menus : LuaKnown.Handlers;
 
     /// <summary>The file taken apart, once for a text.</summary>
     public LuaSource Read(string text) => _source?.Text == text ? _source : _source = LuaSource.Of(text);
@@ -123,19 +130,25 @@ public sealed class LuaWriter(PluginCatalog catalog, RecordId file)
     }
 
     /// <summary>What a text can do: the string library's, with the text itself before the colon.</summary>
-    private static IEnumerable<LuaOffer> Methods(LuaExpression of) => of is LuaName { Local: null } name && LuaApi.AllTables.Contains(name.Name) ? []
-        : LuaApi.In("string").Where(f => f.Parameters is [{ Name: "text" }, ..]).Select(f => Function(f, asMethod: true));
+    private IEnumerable<LuaOffer> Methods(LuaExpression of) => of is LuaName { Local: null } name && Api.AllTables.Contains(name.Name) ? []
+        : Api.In("string").Where(f => f.Parameters is [{ Name: "text" }, ..]).Select(f => Function(f, asMethod: true));
 
     private IEnumerable<LuaOffer> In(LuaSource source, LuaExpression of)
     {
-        if (of is LuaName { Local: null } table && LuaApi.AllTables.Contains(table.Name))
-            return LuaApi.In(table.Name).Select(f => Function(f));
+        if (of is LuaName { Local: null } table && Api.AllTables.Contains(table.Name))
+            return Api.In(table.Name).Select(f => Function(f));
+        if (of is LuaName { Local: { } what } && FactsOfMenu(source, what) is { Count: > 0 } told)
+            return told.Select(f => new LuaOffer(f.Name, f.Name, LuaOfferKind.Fact, $"It's {f.Is}."));
         if (of is LuaName { Local: { } given } && GivenBy(source, given) is { } callers)
             return FactsOf(callers).Select(f => new LuaOffer(f.Name, f.Name, LuaOfferKind.Fact, $"It's {f.Is}."));
         if (of is LuaField { Name: "args", Of: LuaName { Local: { } by } } && GivenBy(source, by) is { } those)
             return those.SelectMany(c => c.Args).Distinct().Select(a => new LuaOffer(a, a, LuaOfferKind.Fact, "It's what the op's Args say for it."));
         return source.NamesIn(of).Select(n => new LuaOffer(n, n, LuaOfferKind.Own, ""));
     }
+
+    /// <summary>What the game hands a function of a menu's own, where a local's that.</summary>
+    private IReadOnlyList<LuaFact> FactsOfMenu(LuaSource source, LuaVariable given) => Menus.Count == 0 ? []
+        : source.Handlers?.Where(h => h.Value.Parameters is [var first, ..] && first == given).Select(h => MenuLuaUses.FactsOf(h.Key)).FirstOrDefault() ?? [];
 
     /// <summary>The ops whose facts a local is, as a handler's argument or handed on from one, or null for a local that's something else. None, where nothing calls the handler yet.</summary>
     private IReadOnlyList<LuaCaller>? GivenBy(LuaSource source, LuaVariable given, int deep = 0)
@@ -163,9 +176,9 @@ public sealed class LuaWriter(PluginCatalog catalog, RecordId file)
             yield return new LuaOffer(local.Name, local.Name, LuaOfferKind.Own, local.Kind switch { LuaVariableKind.Parameter => GivenBy(source, local) is null ? "The function's argument." : "What the handler is given.", LuaVariableKind.Loop => "The loop's.", _ => "A local of the file's." });
         foreach (var name in source.Assignments.Select(a => a.Target).OfType<LuaName>().Where(n => n.Local is null).Select(n => n.Name).Distinct())
             yield return new LuaOffer(name, name, LuaOfferKind.Own, "The file's own.");
-        foreach (var table in LuaApi.AllTables)
-            yield return new LuaOffer(table, table, LuaOfferKind.Table, LuaApi.About(table));
-        foreach (var function in LuaApi.In(""))
+        foreach (var table in Api.AllTables)
+            yield return new LuaOffer(table, table, LuaOfferKind.Table, Api.About(table));
+        foreach (var function in Api.In(""))
             yield return Function(function);
         foreach (var word in LuaTokens.Keywords.Order(StringComparer.Ordinal))
             yield return new LuaOffer(word, word, LuaOfferKind.Keyword, "");
@@ -190,6 +203,8 @@ public sealed class LuaWriter(PluginCatalog catalog, RecordId file)
         if (text is not null && source.Calls.FirstOrDefault(c => c.Arguments.Contains(text)) is { } call && Called(source, call.Function) is { } function && call.Arguments.IndexOf(text) is var place && place < function.Parameters.Count)
         {
             var wants = function.Parameters[place];
+            if (place == 0 && Menus.Count > 0 && function.Table == "menu")
+                return Offers(start, end, typed, Menus.SelectMany(m => LuaCheck.NamesFor(function.Name, m)).Distinct().Select(n => new LuaOffer(n, n + close, LuaOfferKind.Word, "")), isCalled: false, asked: true);
             if (wants.Types is { } types)
                 return Records(types, typed, start, end, close, wants.Declared ? [.. Callers.SelectMany(c => wants.Writes ? c.Writes : c.Reads.Concat(c.Writes)).Where(r => types.Contains(r.Type)).Distinct()] : []);
         }
@@ -212,13 +227,13 @@ public sealed class LuaWriter(PluginCatalog catalog, RecordId file)
     }
 
     /// <summary>The game's or a library's function that something is, or null.</summary>
-    private static LuaFunctionInfo? Called(LuaSource source, LuaExpression function)
+    private LuaFunctionInfo? Called(LuaSource source, LuaExpression function)
     {
         bool IsOwn(string name) => source.Assignments.Any(a => a.Target is LuaName { Local: null } global && global.Name == name);
         return function switch
         {
-            LuaField { Name: { Length: > 0 } name, Of: LuaName { Local: null } table } when !IsOwn(table.Name) => LuaApi.Of($"{table.Name}.{name}"),
-            LuaName { Local: null } global when !IsOwn(global.Name) && LuaApi.Of(global.Name) is { Table: "" } found => found,
+            LuaField { Name: { Length: > 0 } name, Of: LuaName { Local: null } table } when !IsOwn(table.Name) => Api.Of($"{table.Name}.{name}"),
+            LuaName { Local: null } global when !IsOwn(global.Name) && Api.Of(global.Name) is { Table: "" } found => found,
             _ => null,
         };
     }
@@ -259,6 +274,8 @@ public sealed class LuaWriter(PluginCatalog catalog, RecordId file)
         {
             if (Called(source, field) is { } function)
                 return Of(function, token);
+            if (field.Of is LuaName { Local: { } what } && FactsOfMenu(source, what).FirstOrDefault(f => f.Name == token.Value) is { } told)
+                return new LuaAbout(token.Start, token.End, $"{what.Name}.{told.Name}", $"It's {told.Is}.");
             if (field.Of is LuaName { Local: { } given } && GivenBy(source, given) is { } callers && FactsOf(callers).FirstOrDefault(f => f.Name == token.Value) is { } fact)
                 return new LuaAbout(token.Start, token.End, $"{given.Name}.{fact.Name}", $"It's {fact.Is}{(fact.Values.Count is > 0 and <= 5 ? $": {string.Join(", ", fact.Values.Select(v => $"'{v}'"))}" : "")}.");
             return source.PlaceOf(field) is { } made ? new LuaAbout(token.Start, token.End, token.Value, source.CommentOver(made) ?? $"It's on line {source.LineOf(made)}.", GoTo: made) : null;
@@ -273,7 +290,7 @@ public sealed class LuaWriter(PluginCatalog catalog, RecordId file)
         }
         if (source.Assignments.FirstOrDefault(a => a.Target is LuaName { Local: null } global && global.Name == name.Name).Target is { } set)
             return new LuaAbout(token.Start, token.End, source.FunctionOf(name) is { } own ? $"{name.Name}({string.Join(", ", own.Parameters.Select(p => p.Name))})" : name.Name, source.CommentOver(set.Start) ?? $"It's on line {source.LineOf(set.Start)}.", GoTo: set.Start);
-        return LuaApi.AllTables.Contains(name.Name) ? new LuaAbout(token.Start, token.End, name.Name, LuaApi.About(name.Name)) : LuaApi.Of(name.Name) is { Table: "" } known ? Of(known, token) : null;
+        return Api.AllTables.Contains(name.Name) ? new LuaAbout(token.Start, token.End, name.Name, Api.About(name.Name)) : Api.Of(name.Name) is { Table: "" } known ? Of(known, token) : null;
     }
 
     private static LuaAbout Of(LuaFunctionInfo function, LuaToken token) => new(token.Start, token.End, function.Signature + (function.Gives is null || function.IsValue ? "" : $" gives {function.Gives}"), function.Does);

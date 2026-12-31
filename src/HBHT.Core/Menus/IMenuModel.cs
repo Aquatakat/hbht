@@ -58,6 +58,9 @@ public interface IMenuModel
     /// <summary>How large the engine's own pictures are drawn where a menu doesn't say, in the original's pixels: as the save screens have a save's.</summary>
     static (int Width, int Height) PictureSize => (104, 78);
 
+    /// <summary>Whether one of the game's flags is set, or null for a kind of menu that doesn't know them (<see cref="MenuModels.KnowsFlags"/>).</summary>
+    bool? Flag(RecordId flag) => null;
+
     /// <summary>How many rows a list has.</summary>
     int Rows(string list);
 

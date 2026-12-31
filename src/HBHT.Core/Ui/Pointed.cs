@@ -58,4 +58,7 @@ public enum Pointed
 
     /// <summary>A place along the bar of the volume the cursor is on, as the volume it stands for.</summary>
     Volume,
+
+    /// <summary>A row of a list of a mod's own menu's, whose name goes with it.</summary>
+    Custom,
 }

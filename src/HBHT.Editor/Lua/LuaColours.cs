@@ -11,6 +11,9 @@ public partial class LuaColours : SyntaxHighlighter
     private static readonly Color Plain = new(0.9f, 0.9f, 0.9f), Keyword = new(1f, 0.72f, 0.5f), Number = new(0.72f, 0.84f, 0.6f), Text = new(0.86f, 0.8f, 0.58f), Id = new(0.62f, 0.8f, 1f), Comment = new(0.56f, 0.64f, 0.56f),
         Game = new(0.62f, 0.86f, 0.8f), Library = new(0.78f, 0.74f, 0.95f), Symbol = new(0.72f, 0.72f, 0.76f), Wrong = new(1f, 0.5f, 0.45f);
 
+    /// <summary>What the file has to call.</summary>
+    public LuaKnown Api { get; set; } = LuaKnown.Handlers;
+
     private string? _text;
     private readonly List<LuaToken> _tokens = [];
     // Where each line starts, in the text as C# counts it.
@@ -93,8 +96,8 @@ public partial class LuaColours : SyntaxHighlighter
         // A table's name, or what comes after its dot.
         var of = i >= 2 && _tokens[i - 1].Is(".") && _tokens[i - 2].Kind == LuaTokenKind.Name && !(i >= 3 && _tokens[i - 3].Is(".")) ? _tokens[i - 2].Value : "";
         var isField = i >= 1 && (_tokens[i - 1].Is(".") || _tokens[i - 1].Is(":"));
-        if (isField ? of.Length > 0 && LuaApi.Of($"{of}.{token.Value}") is not null : LuaApi.AllTables.Contains(token.Value) && i + 1 < _tokens.Count && _tokens[i + 1].Is("."))
-            return LuaApi.Tables.Contains(isField ? of : token.Value) ? Game : Library;
-        return !isField && LuaApi.Of(token.Value) is { Table: "" } ? Library : Plain;
+        if (isField ? of.Length > 0 && Api.Of($"{of}.{token.Value}") is not null : Api.AllTables.Contains(token.Value) && i + 1 < _tokens.Count && _tokens[i + 1].Is("."))
+            return Api.Tables.Contains(isField ? of : token.Value) ? Game : Library;
+        return !isField && Api.Of(token.Value) is { Table: "" } ? Library : Plain;
     }
 }

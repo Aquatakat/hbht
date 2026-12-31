@@ -26,17 +26,33 @@ public static class LuaFacts
 
     /// <summary>Every name there is, on whatever event.</summary>
     public static IReadOnlyList<string> Names { get; } =
-        ["place", "event", "subject", "round", "outcome", "side", "hitsTaken", "striker", "strikerSide", "damage", "spell", "text", "script", "node", "args"];
+        ["place", "event", "subject", "round", "outcome", "side", "hitsTaken", "striker", "strikerSide", "damage", "spell", "text", "script", "node", "menu", "command", "row", "values", "share", "args"];
 
     /// <summary>Those that say which op is calling, for a handler that serves several to tell them apart by.</summary>
-    public static IReadOnlyList<string> OfCaller { get; } = ["place", "event", "args", "script", "node"];
+    public static IReadOnlyList<string> OfCaller { get; } = ["place", "event", "args", "script", "node", "menu", "command"];
 
     /// <summary>Those that are a record's ID.</summary>
     public static IReadOnlyList<string> Ids { get; } =
         [.. TriggerEvents.All.SelectMany(e => For(OpUse.Trigger, e.Name)).Concat(For(OpUse.Effect, null)).Where(f => f.Targets.Count > 0).Select(f => f.Name).Distinct()];
 
     /// <summary>What one caller gives.</summary>
-    public static IReadOnlyList<LuaFact> For(LuaCaller caller) => For(caller.Place, caller.Event, caller.Args.Count > 0);
+    public static IReadOnlyList<LuaFact> For(LuaCaller caller) => caller.Record.Type != RecordTypes.Menu ? For(caller.Place, caller.Event, caller.Args.Count > 0) : OfMenu(caller);
+
+    /// <summary>What a command of a menu's gives, or what runs as it opens.</summary>
+    private static IReadOnlyList<LuaFact> OfMenu(LuaCaller caller)
+    {
+        List<LuaFact> facts = [new("place", "where it's called from", ["trigger", "condition"], []), new("menu", "the menu", [], [RecordTypes.Menu])];
+        if (caller.Op.Text.StartsWith("commands.", StringComparison.Ordinal))
+        {
+            facts.Add(new("command", "the menu's command, by its name", [], []));
+            facts.Add(new("row", "the row it's asked with, from 1, for a command that takes a row", [], [], IsNumber: true));
+            facts.Add(new("values", "what that row has, by name", [], []));
+            facts.Add(new("share", "how far across it was pressed, from 0 to 1, for a command that takes a share", [], [], IsNumber: true));
+        }
+        if (caller.Args.Count > 0)
+            facts.Add(new("args", "what the op's Args say, by their names", [], []));
+        return facts;
+    }
 
     /// <param name="hasArgs">Whether the op has <c>args</c>.</param>
     public static IReadOnlyList<LuaFact> For(OpUse place, string? on, bool hasArgs = false)

@@ -192,17 +192,23 @@ public static class SystemMenus
         its[$"{audio}_rope"] = new($"{audio}_loud", Image: Of(MenuImages.VolumeBar), Tint: side.Ink);
 
         // ---- Settings with what they're set to beside them.
-        foreach (var page in new[] { OptionsPage.Video, OptionsPage.Enhancements })
+        foreach (var page in new[] { OptionsPage.Video, OptionsPage.Enhancements, OptionsPage.Mods })
         {
             // The box is as wide as the widest that anything on it can be set to, so that changing one doesn't move it, or as the arrows need.
-            var isLong = page == OptionsPage.Enhancements;
+            var (isLong, isMods) = (page != OptionsPage.Video, page == OptionsPage.Mods);
             // 1.0's divisions go toward 0, so a box that's taller than the frame allows is a pixel lower.
             var name = Page(page, 60, isLong ? 256 : null, null, isLong ? new MenuValue<int>(Above, null, [new(0, 1), new(1, 0)]) : null);
             its[$"{name}_rows"] = new(name, 1, Width: Px(isLong ? 260 : 232), MaxHeight: isLong ? new MenuValue<int>(Above, null, [new(0, 136), new(1, 128)]) : null, Margin: new MenuSides(Left: -16, Top: 40, Right: isLong ? 12 : -60, Bottom: -5),
                 Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Options, Row), Scroll: isLong ? new MenuScroll(Keep: MenuKeep.Middle, Step: 16) : null);
             its[$"{name}_row"] = new($"{name}_rows", Width: MenuSize.Fill, Stack: MenuStack.Column);
             its[$"{name}_line"] = new($"{name}_row", Width: MenuSize.Fill, Height: Px(16));
-            its[$"{name}_label"] = new($"{name}_line", X: 28, Look: text, Text: RowText);
+            // What a mod calls its settings is its own to say.
+            its[$"{name}_label"] = isMods ? new($"{name}_line", X: 28, MaxWidth: 126, Look: text, Text: RowText, Ellipsis: true) : new($"{name}_line", X: 28, Look: text, Text: RowText);
+            if (isMods)
+            {
+                its[$"{name}_heading"] = new($"{name}_row", -1, Width: Px(233), Height: Px(16), Margin: new MenuSides(Left: side.IsBoxed ? 28 : 8), Look: heading, Text: $"{{{Row}.{MenuModels.OptionHeading}}}", TextAlign: MenuTextAlign.Center,
+                    Visible: new MenuGate($"{Row}.{MenuModels.OptionHeading}"));
+            }
             // What a menu style is called is its mod's to say.
             its[$"{name}_value"] = new($"{name}_line", 1, X: 160, MaxWidth: 100, Look: text, Text: RowValue, Ellipsis: true, Press: MenuModels.StepValue);
             if (!isLong)
@@ -211,9 +217,12 @@ public static class SystemMenus
                 its[$"{name}_size"] = new($"{name}_sizes", MaxWidth: 100, Look: text, Text: $"{{{Row}.{MenuModels.OptionValues}}}");
                 continue;
             }
-            // What sets the first of them off from the rest goes as soon as that's out of sight.
-            its[$"{name}_first"] = new($"{name}_row", 1, Visible: Not(Above));
-            its[$"{name}_gap"] = new($"{name}_first", Height: Px(8), Visible: new MenuGate(RowGap));
+            if (!isMods)
+            {
+                // What sets the first of them off from the rest goes as soon as that's out of sight.
+                its[$"{name}_first"] = new($"{name}_row", 1, Visible: Not(Above));
+                its[$"{name}_gap"] = new($"{name}_first", Height: Px(8), Visible: new MenuGate(RowGap));
+            }
             Arrow(name, true, 90);
             Arrow(name, false, 182);
         }

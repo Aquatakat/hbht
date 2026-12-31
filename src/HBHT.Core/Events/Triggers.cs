@@ -61,15 +61,21 @@ public static class GameEvents
     /// </summary>
     public const string CheatEntered = "cheat.entered";
 
+    /// <summary>
+    /// A member has used an item in the Party tab's inventory, out of a battle: drunk a potion, read a scroll, or been asked to use one that can't be worn, which does nothing without a trigger here.
+    /// The port's own. About the item. Fired in the menu, where nothing can take over; a menu of a mod's own that it opens has the pause menu close for it.
+    /// </summary>
+    public const string ItemUsed = "item.used";
+
     /// <summary>Every event the core fires.</summary>
-    public static IReadOnlyList<string> All { get; } = [GameStarted, ScriptEnded, CinematicEnded, BattleEnded, CampStarted, CheatEntered, SpellTrained, ItemGained, JournalAdded,
+    public static IReadOnlyList<string> All { get; } = [GameStarted, ScriptEnded, CinematicEnded, BattleEnded, CampStarted, CheatEntered, SpellTrained, ItemGained, ItemUsed, JournalAdded,
         .. BattleEvents.All];
 
     /// <summary>The events after which trek comes back, its world built again, so a trigger can say where (<see cref="ScriptOp.TrekReturnTo"/>).</summary>
     public static IReadOnlyList<string> ReturnToTrek { get; } = [ScriptEnded, CinematicEnded, BattleEnded];
 
     /// <summary>The events fired where nothing can take over from what's showing: a window's, and trek's notice.</summary>
-    public static IReadOnlyList<string> InPlace { get; } = [SpellTrained, ItemGained, JournalAdded, CheatEntered];
+    public static IReadOnlyList<string> InPlace { get; } = [SpellTrained, ItemGained, ItemUsed, JournalAdded, CheatEntered];
 
     /// <summary>
     /// The events fired inside a battle as it's played (<see cref="BattleEvents"/>): nothing can take over, and only the ops marked
@@ -288,13 +294,52 @@ public sealed class Triggers
                         warn($"{trigger.Id}: {refused} It's passed over.");
                         continue;
                     }
-                    Apply(game, ops, trigger, one, warn, show, returnTo, battle);
+                    Apply(game, ops, trigger.Id.ToString(), trigger.On, one, warn, show, returnTo, battle);
                 }
             }
         }
         return (null, wentOff);
     }
 
+
+    /// <summary>
+    /// Does ops that no event is behind, a menu's of a mod's own, as a trigger's are done, where its conditions hold: up to one that takes over from trek, which is handed back.
+    /// </summary>
+    /// <param name="who">Whose they are, for what can't be done to be said of.</param>
+    /// <returns>What takes over, and whether any of it couldn't be done.</returns>
+    public (ScriptOp? TakeOver, bool IsWrong) Do(GameState game, string who, IReadOnlyList<ScriptOp>? conditions, IReadOnlyList<ScriptOp> todo, Lua.LuaCall call, Action<string> warn, IScriptHost? host,
+        Action<string>? show)
+    {
+        var ops = new ScriptOps(game.Flags, game, game.Random.World, game.StateFlagsRecord.RandomSkillChecks, host);
+        var isWrong = false;
+        if (conditions is not null && !conditions.All(c => Holds(game, ops, null, BattleOutcome.None, null, null, null, c, call)))
+            return (null, false);
+        foreach (var op in todo)
+        {
+            IReadOnlyList<ScriptOp> asked = [op];
+            if (op is ScriptOp.Lua lua)
+            {
+                var ran = game.Lua.Run(lua, call);
+                (asked, isWrong) = (ran.Ops, isWrong || !ran.Completed);
+            }
+            foreach (var one in asked)
+            {
+                if (TakesOver(one))
+                    return (one, isWrong);
+                if (BattleEvents.Refuses(one, null) is { } refused)
+                    Warn($"{who}: {refused} It's passed over.");
+                else
+                    Apply(game, ops, who, "a menu's command", one, Warn, show, null, null);
+            }
+        }
+        return (null, isWrong);
+
+        void Warn(string text)
+        {
+            isWrong = true;
+            warn(text);
+        }
+    }
 
     /// <summary>
     /// A <see cref="FireEvent"/> on <paramref name="game"/>'s triggers, for a window or trek's notice: the ops' sounds go to
@@ -345,7 +390,7 @@ public sealed class Triggers
     /// trek comes back, handed to <paramref name="returnTo"/>, or what the battle the event is fired in is asked
     /// (<paramref name="battle"/>), which it reads as the firing returns.
     /// </summary>
-    private static void Apply(GameState game, ScriptOps ops, TriggerRecord trigger, ScriptOp op, Action<string> warn, Action<string>? show,
+    private static void Apply(GameState game, ScriptOps ops, string who, string on, ScriptOp op, Action<string> warn, Action<string>? show,
         Action<ScriptOp.TrekReturnTo>? returnTo, Combat.Battle? battle)
     {
         switch (op)
@@ -357,17 +402,17 @@ public sealed class Triggers
                 break;
             case ScriptOp.CharacterRaise raise when battle?.Joining is { } joining:
                 if (raise.Entity is { } named && named != joining.Entity)
-                    warn($"{trigger.Id}: {op.Name} on {trigger.On} raises only the enemy joining, {joining.Entity}, not {named}, and is passed over.");
+                    warn($"{who}: {op.Name} on {on} raises only the enemy joining, {joining.Entity}, not {named}, and is passed over.");
                 else if (joining.Raise(raise, game.Plugins.TryGet<SpellRecord>) is { } wrong)
-                    warn($"{trigger.Id}: {wrong}, and is passed over.");
+                    warn($"{who}: {wrong}, and is passed over.");
                 break;
             case ScriptOp.CharacterRaise raise when ScriptOps.RaisesLevel(raise):
-                warn($"{trigger.Id}: a member's Level follows their experience, so {op.Name} of it is passed over.");
+                warn($"{who}: a member's Level follows their experience, so {op.Name} of it is passed over.");
                 break;
             case ScriptOp.CharacterRaise raise:
                 // Nothing for someone not in the party, as party.addExperience.
                 if (((IScriptWorld)game).Member(raise.Entity)?.Raise(raise, game.Plugins.TryGet<SpellRecord>) is { } problem)
-                    warn($"{trigger.Id}: {problem}, and is passed over.");
+                    warn($"{who}: {problem}, and is passed over.");
                 break;
             case var _ when ScriptOps.ChangesState(op):
                 ops.Effect(op);
@@ -382,7 +427,7 @@ public sealed class Triggers
                 break;
             case ScriptOp.PartyRestoreStat restore:
                 if (Stat.TryOf(restore.Stat) is not { } stat)
-                    warn($"{trigger.Id}: party.restoreStat names {restore.Stat}, which isn't a stat the core plays.");
+                    warn($"{who}: party.restoreStat names {restore.Stat}, which isn't a stat the core plays.");
                 else if ((restore.Member is { } member ? game.Party.Get(member) : game.Party.Leader) is { } restored)
                     restored.Stats.ChangeCurrent(stat, restored.Stats.RawBase(stat) - restored.Stats.Current(stat));
                 break;
@@ -390,24 +435,24 @@ public sealed class Triggers
                 if (returnTo is not null)
                     returnTo(place);
                 else
-                    warn($"{trigger.Id}: trek.returnTo on {trigger.On}, after which trek doesn't come back, is passed over.");
+                    warn($"{who}: trek.returnTo on {on}, after which trek doesn't come back, is passed over.");
                 break;
             case ScriptOp.MessageShow message:
                 if (show is not null)
                     show(message.Text);
                 else
-                    warn($"{trigger.Id}: message.show has nowhere to show its text on {trigger.On}.");
+                    warn($"{who}: message.show has nowhere to show its text on {on}.");
                 break;
             case ScriptOp.BattleHeal or ScriptOp.BattleLockLine or ScriptOp.BattleVictoryLine or ScriptOp.BattleSpare or ScriptOp.BattleHold
                 or ScriptOp.BattleDamage or ScriptOp.BattleKeelOver or ScriptOp.BattleAura or ScriptOp.BattleInterrupt
                 or ScriptOp.BattleSeek when battle is null:
-                warn($"{trigger.Id}: {op.Name} on {trigger.On} has no battle to act on, and is passed over.");
+                warn($"{who}: {op.Name} on {on} has no battle to act on, and is passed over.");
                 break;
             case ScriptOp.BattleDamage or ScriptOp.BattleKeelOver when battle!.Blow is null:
-                warn($"{trigger.Id}: {op.Name} on {trigger.On} has no blow about to land to act on, and is passed over.");
+                warn($"{who}: {op.Name} on {on} has no blow about to land to act on, and is passed over.");
                 break;
             case ScriptOp.BattleDamage { Amount: < 1 or > 255 } damage:
-                warn($"{trigger.Id}: battle.damage of {damage.Amount} isn't 1 to 255 hit points, and is passed over.");
+                warn($"{who}: battle.damage of {damage.Amount} isn't 1 to 255 hit points, and is passed over.");
                 break;
             case ScriptOp.BattleDamage damage:
                 battle!.Blow!.SetDamage(damage.Amount);
@@ -417,7 +462,7 @@ public sealed class Triggers
                 break;
             case ScriptOp.BattleHeal heal:
                 if (!battle!.Heal(heal.Member, heal.Amount))
-                    warn($"{trigger.Id}: battle.heal finds {heal.Member?.ToString() ?? "the party's leader"} fallen or not fighting, and heals no one.");
+                    warn($"{who}: battle.heal finds {heal.Member?.ToString() ?? "the party's leader"} fallen or not fighting, and heals no one.");
                 break;
             case ScriptOp.BattleLockLine line:
                 battle!.LockLine(line.Text, line.Speaker);
@@ -433,21 +478,21 @@ public sealed class Triggers
                 break;
             case ScriptOp.BattleAura aura:
                 if (!battle!.AskAura(aura.Entity, aura.Squared))
-                    warn($"{trigger.Id}: battle.aura finds no {aura.Entity} with an aura standing in the battle, and hurts no one.");
+                    warn($"{who}: battle.aura finds no {aura.Entity} with an aura standing in the battle, and hurts no one.");
                 break;
             case ScriptOp.BattleInterrupt { Frames: < 0 } end:
-                warn($"{trigger.Id}: battle.interrupt holds {end.Frames} frames, which isn't 0 or more, and is passed over.");
+                warn($"{who}: battle.interrupt holds {end.Frames} frames, which isn't 0 or more, and is passed over.");
                 break;
             case ScriptOp.BattleInterrupt end:
                 if (!battle!.AskEnd(end))
-                    warn($"{trigger.Id}: battle.interrupt finds no {end.Entity} in the battle, and is passed over.");
+                    warn($"{who}: battle.interrupt finds no {end.Entity} in the battle, and is passed over.");
                 break;
             case ScriptOp.BattleSeek seek:
                 if (!battle!.SeekJoining(seek.Target))
-                    warn($"{trigger.Id}: battle.seek has no enemy joining to set walking, and is passed over.");
+                    warn($"{who}: battle.seek has no enemy joining to set walking, and is passed over.");
                 break;
             default:
-                warn($"{trigger.Id}: {op.Name ?? "an op this build doesn't know"} isn't an op a trigger can run.");
+                warn($"{who}: {op.Name ?? "an op this build doesn't know"} isn't an op a trigger can run.");
                 break;
         }
     }

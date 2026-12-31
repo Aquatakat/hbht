@@ -30,17 +30,23 @@ public sealed record MenuPointer(Func<string, int, bool> Point, Action<string, i
             return isList;
         }
         if (e is InputEventMouseMotion)
-            return !UiPointer.Still && Hover(view, at);
+        {
+            if (UiPointer.Still)
+                return false;
+            view.Menu.Point((at.X, at.Y));
+            return Hover(view, at);
+        }
         if (!UiPointer.Clicked(e))
             return false;
         if (view.PressAt(at) is { } press)
         {
             if (press.List is { } list)
                 PointAt(view, list, press.Row);
-            Ask(press.Command, press.Number);
+            if (!view.Menu.TakePress(press))
+                Ask(press.Command, press.Number);
         }
-        // With no rows there's nothing to aim at, so that a click anywhere is A.
-        else if (Hover(view, at) || view.Menu.Rows.Count == 0)
+        // With nothing to aim at, a click anywhere is A. The game's own menus have their rows for that, whatever else of them asks for something.
+        else if (Hover(view, at) || view.Menu.Rows.Count == 0 && !(view.Model.Kind == Plugins.Records.MenuKind.Custom && view.Menu.HasPresses))
             Accept();
         return true;
     }

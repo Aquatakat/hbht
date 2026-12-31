@@ -44,12 +44,14 @@ public sealed class MenuWorld : IDisposable
 
     public MenuWorld()
     {
-        var dir = _temp.Add(BasePlugin.Folder, null, ("a.json", """
+        var dir = _temp.Add(BasePlugin.Folder, null, ("a.json", $$$"""
             [{ "id": "aidyn:font/0", "sheet": { "image": "aidyn:image/0x001C", "rows": 4, "columns": 2, "cellWidth": 8, "cellHeight": 9, "widths": [3, 5, 6, 7, 1, 4, 1, 8],
                 "glyphs": { " ": 0, "a": 1, "b": 2, "\u007F": 3, "c": 5, "d": 7 }, "buttonColors": { "\u007F": [0, 0, 164, 255] } } },
              { "id": "aidyn:font/1", "sheet": { "image": "aidyn:image/0x001C", "rows": 4, "columns": 2, "cellWidth": 8, "cellHeight": 9, "widths": [2, 3, 4, 5, 1, 2, 1, 6],
                 "glyphs": { " ": 0, "a": 1, "b": 2, "\u007F": 3, "c": 5, "d": 7 }, "buttonColors": { "\u007F": [0, 0, 164, 255] } } },
-             { "id": "aidyn:game/0", "menus": { "Conversation": "aidyn:menu/conversation" }, "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/1" },
+             { "id": "aidyn:game/0", "menus": {{{SmallMenus.Named}}}, "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/1", "memory": { "slots": 19, "lines": 10, "checks": 10, "opened": 10, "beaten": 3, "putOut": 16 } },
+             { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line" }] },
+             {{{SmallMenus.Records(MenuKind.Conversation)}}},
              { "id": "aidyn:menulook/slim", "color": [255, 255, 255, 255], "slim": "Always" },
              { "id": "aidyn:menulook/fitting", "color": [255, 255, 255, 255], "slim": "TooWide" },
              { "id": "aidyn:menulook/conversation_line", "color": [255, 255, 255, 255], "box": { "fill": [0, 0, 0, 128] }, "chosen": { "pulse": { "color": [0, 0, 0, 255], "ticks": 10 } } },

@@ -366,7 +366,8 @@ public sealed partial class TrekLoop : IMapObjectHost
                 Use.TouchCameras(centre, at);
         }
         // The animation a use asked for holds while trek doesn't read the controls, and goes as it reads them again (Actor::Move).
-        var gated = fading || Use.Popup is not null || talking || _using is not null;
+        // So does a mod's menu that the world goes on under.
+        var gated = fading || Use.Popup is not null || talking || _using is not null || Game.Menus.Up.Count > 0;
         if (!gated)
             motion.Latched = null;
         var input = gated ? new PlayerInput(Vector2.Zero) : readInput();

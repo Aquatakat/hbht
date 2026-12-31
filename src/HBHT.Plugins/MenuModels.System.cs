@@ -73,14 +73,14 @@ public static partial class MenuModels
     private static MenuModel OptionsModel => new(MenuKind.Options, "the options",
     [
         Place,
-        new(Page, MenuValueKind.Choice, "Which page is up: Main, the first, which has the way to the others; Audio, Video, Enhancements or Controls.", Names: Enum.GetNames<OptionsPage>()),
+        new(Page, MenuValueKind.Choice, "Which page is up: Main, the first, which has the way to the others; Audio, Video, Enhancements, Controls or Mods, which has the settings of mods' own.", Names: Enum.GetNames<OptionsPage>()),
         new(OptionMessage, MenuValueKind.Text, "What a change to the controls came to, for a while after it. Empty the rest of the time."),
         new(OptionHint, MenuValueKind.Text, "What clears the control that the cursor is on. Empty on anything else, and while one waits for a button."),
     ],
     [
         new(Options, "The page's rows.", HasCursor: true,
         [
-            new(OptionIs, MenuValueKind.Choice, "Which option it is, whatever it's called. All that's bound to a button is Control.", Names: Enum.GetNames<OptionSetting>()),
+            new(OptionIs, MenuValueKind.Choice, "Which option it is, whatever it's called. All that's bound to a button is Control, and every setting of a mod's is ModSetting.", Names: Enum.GetNames<OptionSetting>()),
             new(OptionSort, MenuValueKind.Choice, "What sort of row it is: Volume; Choice, one of a few; Link, the way to something; Binding, a control's buttons; or Command, something that's done at once.",
                 Names: Enum.GetNames<OptionKind>()),
             new(OptionText, MenuValueKind.Text, "What it's called."),

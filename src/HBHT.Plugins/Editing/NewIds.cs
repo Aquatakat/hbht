@@ -15,6 +15,7 @@ public sealed class NewIds
     private readonly Dictionary<RecordId, RecordId> _ids;
     // What is found in a text: whole IDs, and what the IDs of a renamed chunk's objects begin with.
     private readonly Dictionary<string, string> _whole = new(StringComparer.Ordinal), _begins = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _called = new(StringComparer.Ordinal);
     private readonly Regex _any;
 
     public NewIds(IReadOnlyDictionary<RecordId, RecordId> ids)
@@ -23,6 +24,9 @@ public sealed class NewIds
         foreach (var (was, now) in ids)
         {
             _whole[was.ToString()] = now.ToString();
+            // What a menu calls it.
+            if (was.Type is RecordTypes.Flag or RecordTypes.Setting)
+                _whole[MenuModels.NameOf(was)] = _called[MenuModels.NameOf(was)] = MenuModels.NameOf(now);
             if (was.Type == RecordTypes.Chunk)
                 _begins[ObjectsOf(was)] = ObjectsOf(now);
         }
@@ -132,7 +136,39 @@ public sealed class NewIds
     /// a reference, whatever is in it. A map's texts may be: a Lua op's <c>args</c> are.
     /// </summary>
     /// <param name="type">What the value is, or null where that isn't known.</param>
-    internal bool Rename(JsonNode? node, FieldType? type)
+    internal bool Rename(JsonNode? node, FieldType? type) => (_called.Count > 0 && type?.Type == typeof(MenuRecord) && Called(node)) | Named(node, type);
+
+    /// <summary>What a menu shows or goes by of a flag or a setting, in its texts too.</summary>
+    private bool Called(JsonNode? node)
+    {
+        var changed = false;
+        switch (node)
+        {
+            case JsonObject o:
+                foreach (var (name, value) in o.ToList())
+                {
+                    if (Text(value) is not { } text)
+                        changed |= Called(value);
+                    else if (InCalled(text) is { } now)
+                        (o[name], changed) = (now, true);
+                }
+                break;
+            case JsonArray a:
+                for (var i = 0; i < a.Count; i++)
+                {
+                    if (Text(a[i]) is not { } text)
+                        changed |= Called(a[i]);
+                    else if (InCalled(text) is { } now)
+                        (a[i], changed) = (now, true);
+                }
+                break;
+        }
+        return changed;
+    }
+
+    private string? InCalled(string text) => _called.Keys.Any(k => text.Contains(k, StringComparison.Ordinal)) && _any.Replace(text, m => _called.GetValueOrDefault(m.Value, m.Value)) is var now && now != text ? now : null;
+
+    private bool Named(JsonNode? node, FieldType? type)
     {
         var changed = false;
         switch (node)
@@ -150,7 +186,7 @@ public sealed class NewIds
                     }
                     else
                     {
-                        changed |= Rename(value, of);
+                        changed |= Named(value, of);
                     }
                 }
                 if (o.Any(p => For(p.Key) is not null))
@@ -170,7 +206,7 @@ public sealed class NewIds
                 {
                     if (Text(a[i]) is not { } text)
                     {
-                        changed |= Rename(a[i], type?.Element);
+                        changed |= Named(a[i], type?.Element);
                     }
                     else if (For(text) is { } now)
                     {

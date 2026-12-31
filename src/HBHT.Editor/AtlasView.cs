@@ -182,6 +182,7 @@ public partial class AtlasView : VBoxContainer
         var how = use.Role switch
         {
             FlagRole.ScriptOp => use.Access == FlagAccess.Read ? "a check" : "an op",
+            FlagRole.TriggerOp when use.By.Type == RecordTypes.Menu => use.Access == FlagAccess.Read ? "a menu's condition" : "a menu",
             FlagRole.TriggerOp => use.Access == FlagAccess.Read ? "a trigger's condition" : "a trigger",
             FlagRole.TriggerSubject => "a trigger about its battle",
             FlagRole.BattleSpared => "a trigger sparing the loss",

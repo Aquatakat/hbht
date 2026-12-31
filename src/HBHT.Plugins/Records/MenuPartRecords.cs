@@ -17,13 +17,13 @@ public sealed record MenuParameter(MenuValueKind Kind, string? Label = null, Men
 
 /// <summary>What a part is told, as it's written: words, the ID of a picture, a number, or true or false.</summary>
 [JsonConverter(typeof(Converter))]
-public readonly record struct MenuGiven(string? Text, float? Number = null, bool? Flag = null)
+public readonly record struct MenuGiven(string? Text, double? Number = null, bool? Flag = null)
 {
     /// <summary>What there is to write, in words.</summary>
     public const string Shape = "It's words, the ID of a picture, a number, or true or false.";
 
     public static implicit operator MenuGiven(string text) => new(text);
-    public static implicit operator MenuGiven(float number) => new(null, number);
+    public static implicit operator MenuGiven(float number) => new(null, float.IsFinite(number) ? (double)(decimal)number : number);
     public static implicit operator MenuGiven(bool flag) => new(null, Flag: flag);
 
     /// <summary>Whether it's something a value of a kind can be.</summary>
@@ -33,8 +33,8 @@ public readonly record struct MenuGiven(string? Text, float? Number = null, bool
         MenuValueKind.Command => Text is not null,
         MenuValueKind.Image => Text is not null && RecordId.TryParse(Text, out var id) && id.Type == RecordTypes.Image,
         MenuValueKind.Flag => Flag is not null,
-        MenuValueKind.Number => Number is { } n && n == MathF.Floor(n) && Math.Abs(n) < 1e9f,
-        _ => Number is { } n && float.IsFinite(n),
+        MenuValueKind.Number => Number is { } n && n == Math.Floor(n) && Math.Abs(n) <= int.MaxValue,
+        _ => Number is { } n && float.IsFinite((float)n),
     };
 
     /// <summary>It as a model's value of a kind is (<c>IMenuModel.Value</c>), or as nothing where it isn't one.</summary>
@@ -44,7 +44,7 @@ public readonly record struct MenuGiven(string? Text, float? Number = null, bool
         MenuValueKind.Image => Fits(kind) && RecordId.TryParse(Text!, out var id) ? id : null,
         MenuValueKind.Flag => Flag ?? false,
         MenuValueKind.Number => Fits(kind) ? (int)Number!.Value : 0,
-        _ => Fits(kind) ? Number!.Value : 0f,
+        _ => Fits(kind) ? (float)Number!.Value : 0f,
     };
 
     public override string ToString() => Text ?? Number?.ToString(CultureInfo.InvariantCulture) ?? (Flag == true ? "true" : "false");
@@ -54,7 +54,7 @@ public readonly record struct MenuGiven(string? Text, float? Number = null, bool
         public override MenuGiven Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch
         {
             JsonTokenType.String => new(reader.GetString()),
-            JsonTokenType.Number when reader.TryGetSingle(out var number) => new(null, number),
+            JsonTokenType.Number when reader.TryGetDouble(out var number) => new(null, number),
             JsonTokenType.True or JsonTokenType.False => new(null, Flag: reader.GetBoolean()),
             _ => throw new JsonException(Shape),
         };

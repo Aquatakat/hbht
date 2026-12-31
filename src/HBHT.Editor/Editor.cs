@@ -157,6 +157,8 @@ public partial class Editor : Control
                 await _main.SettledAsync();
                 await new MenuHand(menu, _main).DoAsync(worked);
             }
+            if (args.TryGetValue("set", out var madeUp) && !menu.Set(madeUp))
+                GD.PrintErr($"--set: {madeUp} can't all be.");
             if (args.ContainsKey("pad"))
                 menu.ShowPad();
             // The ticks are counted from when it came up, but for one that goes on to something else.

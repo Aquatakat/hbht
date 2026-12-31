@@ -66,7 +66,7 @@ public sealed record LuaFunctionInfo(string Table, string Name, IReadOnlyList<Lu
 public static class LuaApi
 {
     /// <summary>The game's own tables.</summary>
-    public static IReadOnlyList<string> Tables { get; } = ["flag", "party", "character", "message", "world", "battle"];
+    public static IReadOnlyList<string> Tables { get; } = ["flag", "party", "character", "message", "world", "menu", "battle"];
 
     private static LuaParameter Reads(string name, string type) => new(name, LuaArgument.Id, Types: [type], Declared: true);
 
@@ -132,6 +132,12 @@ public static class LuaApi
 
         Game("message.show", null, "Shows a message: in a battle its log's line, on the map the box, and in a window its help.", Text("text")),
         Game("world.regate", null, "Goes by the flags again for what's on the map, so that something a flag lets in or keeps out comes or goes while the player's near."),
+
+        Game("menu.open", null, "Has a menu of a mod's own come up, with a table of what its values are to be, if there's one: once nothing else is showing, or from a menu's command over that menu.",
+            Rule("menu", RecordTypes.Menu), Maybe(new LuaParameter("values", LuaArgument.Table))),
+        Game("menu.close", null, "Closes the menu, or the one that's still to come up."),
+        Game("menu.set", null, "Has one of the menu's values be something else: words, a picture's ID, a number, true or false, or for a list its rows, a list of tables. With nil it's nothing.", Text("name"), new LuaParameter("value", LuaArgument.Any)),
+        Game("menu.get", "the value, or nil", "Says what one of the menu's values is, with what this handler has set so far. A list is a list of tables.", Text("name")),
 
         Game("battle.heal", null, "Heals a member who's fighting, or the leader with none named, in full or by an amount. It never stands up one who has fallen.", Maybe(Writes("member", Entity)), Maybe(Whole("amount", 1))),
         Game("battle.lockLine", null, "Holds a line in the battle's log for the rest of it, under a speaker's portrait if one's named.", Text("text"), Maybe(Reads("speaker", Entity))),
@@ -247,6 +253,7 @@ public static class LuaApi
         "character" => "The sheets of the party's members, and in a battle of everyone in it: read, and raised.",
         "message" => "Saying something to the player.",
         "world" => "What's on the map.",
+        "menu" => "The menu that a mod has up, or is having come up.",
         "battle" => "The battle that the event is in.",
         "string" => "Lua's functions for text, which a text has as methods too: name:upper().",
         "table" => "Lua's functions for lists.",

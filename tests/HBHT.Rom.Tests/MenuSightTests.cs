@@ -91,7 +91,7 @@ public sealed class MenuSightTests(Na10Import fixture)
             HashSet<string> open = [];
             foreach (var situation in MenuSituations.Of(beginning.Kind))
             {
-                var model = situation.Make(session.Plugins);
+                var model = situation.MakeOf(session.Plugins, menu);
                 // The System tab's list isn't there while a page of its is up.
                 if (beginning.Kind == MenuKind.System && model.Value(MenuModels.Page) is not nameof(SystemPage.List))
                     continue;
@@ -104,7 +104,7 @@ public sealed class MenuSightTests(Na10Import fixture)
                 if (beginning.Kind is MenuKind.Conversation or MenuKind.Popup)
                     Assert.Equal(beginning.Kind == MenuKind.Popup || model.Value(MenuModels.Speaking) is true, run.Pieces.Any(p => p.Element is "line" or "words" && p.Text is not null));
                 // Every row there is, or in a list that scrolls as many as there's room for.
-                foreach (var list in MenuModels.Of(beginning.Kind).Lists.Where(l => l.HasCursor))
+                foreach (var list in MenuModels.For(menu).Lists.Where(l => l.HasCursor && (beginning.Kind != MenuKind.Custom || MenuModels.Of(MenuKind.Custom).List(l.Name) is null)))
                 {
                     var isThere = run.Rows.Any(r => r.List == list.Name);
                     if (isThere)

@@ -1,6 +1,7 @@
 using HBHT.Core;
-using HBHT.Core.Recording;
 using HBHT.Core.Controls;
+using HBHT.Core.Menus;
+using HBHT.Core.Recording;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using Godot;
@@ -162,12 +163,33 @@ public partial class Game
     private void PointerPress(MenuAction action)
     {
         if (_session is not { } session || session.Mode is not (GameMode.Menu or GameMode.Title or GameMode.Conversation or GameMode.Popup
-            or GameMode.Backdrop or GameMode.CutScene or GameMode.ShortPause))
+            or GameMode.Backdrop or GameMode.CutScene or GameMode.ShortPause or GameMode.Custom))
             return;
         if (session.SystemUp?.Options?.Prompt is not null)
             return;
-        if (Pressed(session, action) != PressOutcome.Ignored)
+        if (!TakenByMenu(session, action) && Pressed(session, action) != PressOutcome.Ignored)
             ShowPressed(session);
+    }
+
+    /// <summary>Whether a press is one that the Lua of the mod's menu that's up has a use for (<see cref="Core.Menus.MenuRun.TakeButton"/>). The game doesn't hear of it, but of what that asks for.</summary>
+    private bool TakenByMenu(GameSession session, MenuAction action) =>
+        session.Mode == GameMode.Custom && Core.Menus.CustomMenus.ButtonOf(action) is { } button && _modMenus?.Top?.Menu.TakeButton(button) == true;
+
+    /// <summary>The mods' own settings, whose controls step them.</summary>
+    private ModSettings? _modSettings;
+
+    /// <summary>Whether an event is one of the mods' controls, which steps its setting (docs/systems/menus.md#a-players-switches). It's no press of the game's, and no tape has it.</summary>
+    private bool SetByControl(InputEvent e)
+    {
+        foreach (var control in _settings.Controls.Mods)
+        {
+            if (!_stick.PressedOnce(e, control.Id) || _modSettings?.ByControl(control.Id) is not { } setting)
+                continue;
+            ModSettings.Set(setting, _settings, ModSettings.At(setting, _settings) + 1);
+            _settings.Notify();
+            return true;
+        }
+        return false;
     }
 
     /// <summary>What a click on a menu's element asks for (<see cref="GameSession.Ask"/>), and what comes of it shown.</summary>
@@ -187,7 +209,7 @@ public partial class Game
     {
         if (e is InputEventMouse on && MenuUp(session.Mode) is var (view, what))
         {
-            var pointer = new Views.MenuPointer((_, row) => Pointed(session, what, row), (command, number) => PointerAsk(view.Menu.Model.Kind, command, number), () => PointerPress(MenuAction.Accept));
+            var pointer = new Views.MenuPointer((list, row) => Pointed(session, what, row, what == Core.Ui.Pointed.Custom ? list : null), (command, number) => PointerAsk(view.Menu.Model.Kind, command, number), () => PointerPress(MenuAction.Accept));
             if (!pointer.Take(view, on))
                 return false;
             if (!Views.UiPointer.Clicked(e))
@@ -206,6 +228,7 @@ public partial class Game
             GameMode.Popup => (_popups?.Up, Core.Ui.Pointed.Popup),
             GameMode.Conversation or GameMode.CutScene => (_box, Core.Ui.Pointed.Box),
             GameMode.Backdrop => (_backdrop?.View, Core.Ui.Pointed.Backdrop),
+            GameMode.Custom => (_modMenus?.Top, Core.Ui.Pointed.Custom),
             _ => default,
         };
         return view is { Visible: true, Menu.Model.Shown: true } ? (view, on) : null;

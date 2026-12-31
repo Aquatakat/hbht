@@ -47,11 +47,12 @@ public sealed class ModKeysTests(Na10Import fixture) : IDisposable
         var records = new JsonArray();
         foreach (var type in Types)
         {
-            // The base game has no composed shots, nor expressions, nor ways of holding things, but the engine's.
+            // The base game has no composed shots, nor expressions, nor ways of holding things, but the engine's, nor settings of a mod's.
             var copy = type.Name switch
             {
                 RecordTypes.Shot => JsonNode.Parse(Shot)!.AsObject(),
                 RecordTypes.Grip => new JsonObject { ["label"] = "pinch", ["near"] = "hbht:grip/dagger" },
+                RecordTypes.Setting => new JsonObject { ["name"] = "Hints" },
                 RecordTypes.Expression => new JsonObject { ["label"] = "smirk" },
                 _ => Base.GetJson(Source(type.Name))!.DeepClone().AsObject(),
             };

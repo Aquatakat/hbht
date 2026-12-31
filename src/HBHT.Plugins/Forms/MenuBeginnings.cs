@@ -58,6 +58,7 @@ public static partial class MenuBeginnings
         .. Worlds,
         .. Journals,
         .. Backdrops,
+        .. Customs,
         .. Parts,
     ];
 

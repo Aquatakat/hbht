@@ -12,7 +12,7 @@ internal static class RecordRules
     [
         Problems, AiRules.Problems, WandererRules.Problems, BattleNumberRules.Problems, BattleSetupRules.Problems,
         CombatVisualRules.Problems, SheetRules.Problems, MagicKindRules.Problems, TradeRules.Problems, WorldRules.Problems,
-        SkillUseRules.Problems, AnimationRules.Problems, HandRules.Problems, HeadRules.Problems, FaceRules.Problems, ShotRules.Problems, SequenceRules.Problems, ReplacedRules.Problems, FontRules.Problems, MenuRules.Problems,
+        SkillUseRules.Problems, AnimationRules.Problems, HandRules.Problems, HeadRules.Problems, FaceRules.Problems, ShotRules.Problems, SequenceRules.Problems, ReplacedRules.Problems, FontRules.Problems, MenuRules.Problems, SettingRules.Problems,
     ];
 
     /// <summary>
@@ -256,7 +256,7 @@ internal static class RecordRules
     /// op's reads and writes, whose records the references' check finds.
     /// </summary>
     /// <param name="condition">Whether the op is a condition, where a trigger's may have a range.</param>
-    private static IEnumerable<string> LuaRules(ScriptOp op, PluginSet set, bool condition)
+    internal static IEnumerable<string> LuaRules(ScriptOp op, PluginSet set, bool condition)
     {
         if (op is not ScriptOp.Lua lua)
             yield break;
@@ -300,7 +300,7 @@ internal static class RecordRules
     private const string LevelRaised = "A member's Level follows their experience, so party.addExperience raises it; character.raiseStat raises only a joining enemy's.";
 
     /// <summary>What's wrong with an op where it is: it can't run there, or a camera move doesn't say where to.</summary>
-    private static IEnumerable<string> OpRules(ScriptOp op, OpUse place, string where)
+    internal static IEnumerable<string> OpRules(ScriptOp op, OpUse place, string where)
     {
         if (op.Use == OpUse.None)
             yield return $"{where} has an op this build doesn't know, which does nothing.";
@@ -313,6 +313,12 @@ internal static class RecordRules
             yield return $"{op.Name} needs a mark or an entity, and not both.";
         switch (op)
         {
+            case ScriptOp.MenuSet { Value: null or "" }:
+                yield return "It doesn't say which of the menu's values it sets.";
+                break;
+            case ScriptOp.MenuSet { To: not null, Rows: not null }:
+                yield return $"{op.Name} sets a value to something, or a list to its rows, and not both.";
+                break;
             case ScriptOp.BattleSpare { Wakes: < 0 or >= 24 }:
                 yield return "The party wakes at an hour of the day, 0 to 23.";
                 break;

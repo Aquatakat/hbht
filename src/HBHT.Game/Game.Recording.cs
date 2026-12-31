@@ -55,11 +55,11 @@ public partial class Game
     }
 
     /// <summary>The pointer on something with a cursor (<see cref="GameSession.Point"/>), on the tape if it was up. Whether it was.</summary>
-    private static bool Pointed(GameSession session, Pointed on, int at)
+    private static bool Pointed(GameSession session, Pointed on, int at, string? list = null)
     {
-        if (!session.Point(on, at))
+        if (!session.Point(on, at, list))
             return false;
-        _recording?.Event(TapeEvent.Pointing(on, at));
+        _recording?.Event(TapeEvent.Pointing(on, at, list));
         return true;
     }
 

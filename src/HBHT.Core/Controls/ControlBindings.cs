@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using HBHT.Plugins;
 
 namespace HBHT.Core.Controls;
 
@@ -38,25 +39,78 @@ public sealed class ControlBindings
 {
     private readonly Dictionary<string, List<string>> _bindings = [];
 
+    // The mods' controls that the player has changed, and what they had for those of mods that aren't there now, by their IDs.
+    private readonly HashSet<string> _changedMods = [];
+    private readonly Dictionary<string, List<string>> _kept = [];
+
     public ControlBindings() => Reset();
 
     /// <summary>Counts the changes, so the runtime rebuilds its input actions only when they change.</summary>
     public int Version { get; private set; }
 
-    /// <summary>A control's bindings on both devices.</summary>
-    public IReadOnlyList<string> Get(string control) => _bindings[control];
+    /// <summary>The controls that mods have, after the game's (<see cref="Menus.ModSettings.Controls"/>).</summary>
+    public IReadOnlyList<GameControl> Mods { get; private set; } = [];
+
+    /// <summary>Every control there is: the game's, then the mods'.</summary>
+    public IEnumerable<GameControl> All => GameControls.All.Concat(Mods);
+
+    /// <summary>A control by its ID, of the game's or a mod's, or null.</summary>
+    public GameControl? Find(string id) => GameControls.Find(id) ?? Mods.FirstOrDefault(c => c.Id == id);
+
+    /// <summary>
+    /// Has the mods' controls be among these, bound to what the player bound them to, or else to what their mods say where nothing else has that. What a file has for a mod that isn't there stays in it.
+    /// </summary>
+    public void Offer(IReadOnlyList<GameControl> mods)
+    {
+        if (Mods.Select(m => m.Id).SequenceEqual(mods.Select(m => m.Id)))
+            return;
+        foreach (var gone in Mods)
+        {
+            if (_bindings.Remove(gone.Id, out var had) && _changedMods.Remove(gone.Id))
+                _kept[gone.Id] = had;
+        }
+        Mods = mods;
+        foreach (var control in mods)
+        {
+            if (!_kept.Remove(control.Id, out var kept))
+                continue;
+            // What has been given to another control since is that one's.
+            var taken = GameControls.All.Where(c => (c.LiveIn & control.LiveIn) != Situation.None).SelectMany(c => _bindings[c.Id]).SelectMany(Binding.Inputs).ToHashSet();
+            _bindings[control.Id] = [.. kept.Where(b => !taken.Contains(b))];
+            _changedMods.Add(control.Id);
+        }
+        BeginMods();
+        Version++;
+    }
+
+    /// <summary>Has each of the mods' controls that the player hasn't changed be what its mod says, but for what something else has.</summary>
+    private void BeginMods()
+    {
+        foreach (var control in Mods.Where(c => !_changedMods.Contains(c.Id)))
+            _bindings.Remove(control.Id);
+        foreach (var control in Mods.Where(c => !_changedMods.Contains(c.Id)))
+        {
+            var taken = All.Where(c => _bindings.ContainsKey(c.Id) && (c.LiveIn & control.LiveIn) != Situation.None).SelectMany(c => _bindings[c.Id]).SelectMany(Binding.Inputs).ToHashSet();
+            _bindings[control.Id] = [.. control.Keyboard.Concat(control.Controller).Where(b => !Binding.Inputs(b).Any(taken.Contains))];
+        }
+    }
+
+    /// <summary>A control's bindings on both devices, or none for one there isn't.</summary>
+    public IReadOnlyList<string> Get(string control) => _bindings.TryGetValue(control, out var its) ? its : [];
 
     /// <summary>A control's bindings on a device.</summary>
-    public IReadOnlyList<string> Get(string control, ControlDevice device) => [.. _bindings[control].Where(b => Binding.DeviceOf(b) == device)];
+    public IReadOnlyList<string> Get(string control, ControlDevice device) => [.. Get(control).Where(b => Binding.DeviceOf(b) == device)];
 
     /// <summary>Whether every control has its default bindings.</summary>
-    public bool IsDefault => GameControls.All.All(c => _bindings[c.Id].SequenceEqual([.. c.Keyboard, .. c.Controller]));
+    public bool IsDefault => GameControls.All.All(c => _bindings[c.Id].SequenceEqual([.. c.Keyboard, .. c.Controller])) && _changedMods.Count == 0;
 
     /// <summary>Every control back to its defaults.</summary>
     public void Reset()
     {
         foreach (var control in GameControls.All)
             _bindings[control.Id] = [.. control.Keyboard, .. control.Controller];
+        _changedMods.Clear();
+        BeginMods();
         Version++;
     }
 
@@ -66,6 +120,10 @@ public sealed class ControlBindings
         var copy = new ControlBindings();
         foreach (var (id, list) in _bindings)
             copy._bindings[id] = [.. list];
+        copy.Mods = Mods;
+        copy._changedMods.UnionWith(_changedMods);
+        foreach (var (id, list) in _kept)
+            copy._kept[id] = [.. list];
         return copy;
     }
 
@@ -76,7 +134,7 @@ public sealed class ControlBindings
     /// </summary>
     public BindResult Rebind(string id, ControlDevice device, string binding)
     {
-        var control = GameControls.Get(id);
+        var control = Find(id)!;
         if (control.Kind != ControlKind.Button || Binding.IsSource(binding) || Binding.DeviceOf(binding) != device)
             return BindResult.Refused(device == ControlDevice.Keyboard ? "Not a Key" : "Not a Button");
         if (Binding.Reserved.Contains(binding))
@@ -100,12 +158,12 @@ public sealed class ControlBindings
     }
 
     /// <summary>Leaves a control with nothing on a device, unless it's essential.</summary>
-    public BindResult Clear(string id, ControlDevice device) => Change(GameControls.Get(id), device, []);
+    public BindResult Clear(string id, ControlDevice device) => Change(Find(id)!, device, []);
 
     /// <summary>Every pair of controls that share an input in a situation they're both live in. The defaults have none.</summary>
     public IEnumerable<BindingConflict> Conflicts()
     {
-        var all = GameControls.All;
+        var all = All.ToList();
         for (var i = 0; i < all.Count; i++)
         {
             for (var j = i + 1; j < all.Count; j++)
@@ -124,7 +182,8 @@ public sealed class ControlBindings
     /// <summary>The controls whose bindings aren't their defaults, with all their bindings: what <c>settings.json</c> keeps.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Changed() =>
         GameControls.All.Where(c => !_bindings[c.Id].SequenceEqual([.. c.Keyboard, .. c.Controller]))
-            .ToDictionary(c => c.Id, c => (IReadOnlyList<string>)_bindings[c.Id]);
+            .Concat(Mods.Where(c => _changedMods.Contains(c.Id))).Select(c => (c.Id, List: _bindings[c.Id])).Concat(_kept.Select(k => (Id: k.Key, List: k.Value)))
+            .ToDictionary(c => c.Id, c => (IReadOnlyList<string>)c.List);
 
     /// <summary>
     /// Sets a control's bindings from a file, over its defaults: unknown controls and bindings that aren't one of the forms (or are
@@ -134,7 +193,12 @@ public sealed class ControlBindings
     public void Load(string id, IEnumerable<string> bindings)
     {
         if (GameControls.Find(id) is not { } control)
+        {
+            // A mod's, which may not be there: it's kept as it is.
+            if (MenuModels.NamedBy(id) is { Type: RecordTypes.Setting })
+                _kept[id] = [.. bindings.Where(b => Binding.IsValid(b) && !Binding.Reserved.Contains(b) && !Binding.IsSource(b)).Distinct()];
             return;
+        }
         var list = bindings.Where(b => Binding.IsValid(b) && !Binding.Reserved.Contains(b)
             && (control.Kind == ControlKind.Sources ? control.Allowed!.Contains(b) : !Binding.IsSource(b))).Distinct().ToList();
         foreach (var device in Enum.GetValues<ControlDevice>())
@@ -156,7 +220,7 @@ public sealed class ControlBindings
             return BindResult.Refused($"{control.Label} Needs a Binding");
         var inputs = cell.SelectMany(Binding.Inputs).ToHashSet();
         var losses = new Dictionary<string, List<string>>();
-        foreach (var other in GameControls.All)
+        foreach (var other in All)
         {
             if (other == control || (other.LiveIn & control.LiveIn) == Situation.None
                 || other.Kind == ControlKind.Sources && control.Kind == ControlKind.Sources)
@@ -170,11 +234,12 @@ public sealed class ControlBindings
         }
         foreach (var (id, kept) in losses)
             _bindings[id] = kept;
+        _changedMods.UnionWith(losses.Keys.Append(control.Id).Where(id => GameControls.Find(id) is null));
         _bindings[control.Id] = [.. _bindings[control.Id].Where(b => Binding.DeviceOf(b) != device), .. cell];
         // Keyboard first, as the defaults are.
         _bindings[control.Id] = [.. _bindings[control.Id].OrderBy(b => Binding.DeviceOf(b))];
         Version++;
-        return new BindResult([.. losses.Keys.Select(id => GameControls.Get(id).Label)]);
+        return new BindResult([.. losses.Keys.Select(id => Find(id)!.Label)]);
     }
 }
 

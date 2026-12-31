@@ -41,6 +41,7 @@ public static class TriggerEvents
         new("cheat.entered", "A cheat code is entered", "As a name typed into the Options' Rename is a code some trigger looks for with a name condition. It's about nothing."),
         new("spell.trained", "A spell is learned from a trainer", "As a member learns a spell new to them from a trainer, in the training window. It's about the spell.", RecordTypes.Spell),
         new("item.gained", "An item is bought or looted", "As the party takes an item in a shop's or a loot window. It's about the item.", RecordTypes.Item),
+        new("item.used", "An item is used from the inventory", "As a member drinks a potion, reads a scroll, or is asked to use something that can't be worn, out of a battle. It's about the item.", RecordTypes.Item),
         new("journal.added", "A journal entry is added", "As the game tells of a new journal entry. It's about the entry, the newest of them.", RecordTypes.Journal),
         new(BattleEvents.Started, "A battle starts", "Before a battle's first turn, with everyone in place. It's about the battle's encounter flag.", RecordTypes.Flag),
         new(BattleEvents.RoundEnded, "A round has ended", "Between two rounds of a battle, the next one's order settled. It's about the battle's encounter flag.", RecordTypes.Flag),

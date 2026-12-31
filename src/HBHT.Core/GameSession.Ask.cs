@@ -16,10 +16,11 @@ public sealed partial class GameSession
     /// <returns>What it came to, <see cref="PressOutcome.Ignored"/> for what's refused.</returns>
     public PressOutcome Ask(MenuKind menu, string command, int number = 0)
     {
+        if (menu == MenuKind.Custom)
+            return Mode == GameMode.Custom ? AskMenus(command, number) : PressOutcome.Ignored;
         if (!Takes(menu) || MenuModels.Of(menu).Command(command) is not { } its)
             return PressOutcome.Ignored;
-        var isOne = its.Takes switch { MenuCommandTakes.Row => number >= 0, MenuCommandTakes.Share => number is >= 0 and <= MenuCommandInfo.Whole, _ => number == 0 };
-        if (!isOne)
+        if (!IsOne(its, number))
             return PressOutcome.Ignored;
         return command switch
         {

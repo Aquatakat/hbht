@@ -53,7 +53,8 @@ public static partial class LuaCheck
         // Until it compiles nothing more can be made of it without guessing.
         if (LuaSyntax.Wrong(source) is var (start, end, message))
             return new LuaReport([new LuaMistake(start, end, message, StopsAll: true)], []);
-        return new Looking(catalog, source, callers ?? LuaCaller.Of(catalog, file)).Report();
+        var menus = MenuLuaUses.Of(catalog, file);
+        return new Looking(catalog, source, callers ?? LuaCaller.Of(catalog, file), menus, menus.Count > 0 ? LuaKnown.Menus : LuaKnown.Handlers).Report();
     }
 
     /// <summary>
@@ -74,7 +75,7 @@ public static partial class LuaCheck
         return found;
     }
 
-    private sealed partial class Looking(PluginCatalog catalog, LuaSource source, IReadOnlyList<LuaCaller> callers)
+    private sealed partial class Looking(PluginCatalog catalog, LuaSource source, IReadOnlyList<LuaCaller> callers, IReadOnlyList<MenuRecord> menus, LuaKnown api)
     {
         private readonly List<LuaMistake> _mistakes = [];
         private readonly HashSet<string> _globals = [.. source.Assignments.Select(a => a.Target).OfType<LuaName>().Where(n => n.Local is null).Select(n => n.Name)];
@@ -94,6 +95,7 @@ public static partial class LuaCheck
                 Id(text);
             foreach (var name in source.HasEnvironment ? [] : source.Names)
                 Name(name);
+            Menus();
             var lacks = new List<LuaLack>();
             foreach (var by in callers.GroupBy(c => c.Handler))
             {
@@ -120,12 +122,12 @@ public static partial class LuaCheck
         // ---- What there is to call -----------------------------------------------------------------------------------------
 
         /// <summary>The game's or a library's table that something is, or null: a name by itself that the file hasn't made its own.</summary>
-        private string? TableOf(LuaExpression value) => value is LuaName { Local: null } name && !_globals.Contains(name.Name) && LuaApi.AllTables.Contains(name.Name) ? name.Name : null;
+        private string? TableOf(LuaExpression value) => value is LuaName { Local: null } name && !_globals.Contains(name.Name) && api.AllTables.Contains(name.Name) ? name.Name : null;
 
         private LuaFunctionInfo? FunctionOf(LuaExpression value) => value switch
         {
-            LuaField { Name: { Length: > 0 } name, Of: var of } when TableOf(of) is { } table => LuaApi.Of($"{table}.{name}"),
-            LuaName { Local: null } global when !_globals.Contains(global.Name) && LuaApi.Of(global.Name) is { Table: "" } known => known,
+            LuaField { Name: { Length: > 0 } name, Of: var of } when TableOf(of) is { } table => api.Of($"{table}.{name}"),
+            LuaName { Local: null } global when !_globals.Contains(global.Name) && api.Of(global.Name) is { Table: "" } known => known,
             _ => null,
         };
 
@@ -135,23 +137,23 @@ public static partial class LuaCheck
                 return;
             var end = field.NameAt + (field.Key is null ? name.Length : name.Length + 2);
             if (source.Assignments.Any(a => a.Target == field))
-                _mistakes.Add(new LuaMistake(field.Start, field.End, $"{table} is {(LuaApi.Tables.Contains(table) ? "the game's" : "Lua's")} own, so nothing in it can be changed."));
-            else if (LuaApi.Of($"{table}.{name}") is null && (LuaApi.Tables.Contains(table) || source.Calls.Any(c => c.Function == field)))
-                _mistakes.Add(new LuaMistake(field.NameAt, end, $"{table} has no {name}.{TypedPath.Likely(name, [.. LuaApi.In(table).Select(f => f.Name)])}",
-                    Fix: field.Key is null ? Instead(TypedPath.Nearest(name, [.. LuaApi.In(table).Select(f => f.Name)]), field.NameAt, end) : null));
+                _mistakes.Add(new LuaMistake(field.Start, field.End, $"{table} is {(api.Tables.Contains(table) ? "the game's" : "Lua's")} own, so nothing in it can be changed."));
+            else if (api.Of($"{table}.{name}") is null && (api.Tables.Contains(table) || source.Calls.Any(c => c.Function == field)))
+                _mistakes.Add(new LuaMistake(field.NameAt, end, $"{table} has no {name}.{TypedPath.Likely(name, [.. api.In(table).Select(f => f.Name)])}",
+                    Fix: field.Key is null ? Instead(TypedPath.Nearest(name, [.. api.In(table).Select(f => f.Name)]), field.NameAt, end) : null));
         }
 
         private void Name(LuaName name)
         {
-            if (name.Local is not null || _globals.Contains(name.Name) || LuaApi.AllTables.Contains(name.Name) || LuaApi.Of(name.Name) is { Table: "" })
+            if (name.Local is not null || _globals.Contains(name.Name) || api.AllTables.Contains(name.Name) || api.Of(name.Name) is { Table: "" })
                 return;
-            if (LuaApi.Without(name.Name) is { } without)
+            if (api.Without(name.Name) is { } without)
             {
                 if (!IsAsked(name))
                     Say(name, $"There's no {name.Name}. {without}");
                 return;
             }
-            var near = TypedPath.Nearest(name.Name, [.. source.VisibleAt(name.Start).Select(v => v.Name), .. _globals, .. LuaApi.AllTables, .. LuaApi.In("").Select(f => f.Name)]);
+            var near = TypedPath.Nearest(name.Name, [.. source.VisibleAt(name.Start).Select(v => v.Name), .. _globals, .. api.AllTables, .. api.In("").Select(f => f.Name)]);
             // Something asked whether it's there may be meant not to be, unless it's a slip for something that is.
             if (near is not null || !IsAsked(name))
                 Say(name, $"Nothing here is called {name.Name}, so it's nil.{(near is null ? "" : $" Did you mean {near}?")}", Instead(near, name.Start, name.End));
@@ -165,7 +167,7 @@ public static partial class LuaCheck
 
         private void Call(LuaCallExpression call)
         {
-            if (call.Method is { Length: > 0 } method && TableOf(call.Function) is { } table && LuaApi.Of($"{table}.{method}") is not null && table != "string")
+            if (call.Method is { Length: > 0 } method && TableOf(call.Function) is { } table && api.Of($"{table}.{method}") is not null && table != "string")
             {
                 _mistakes.Add(new LuaMistake(call.Start, call.End, $"{table}.{method} is called with a dot: a : hands it {table} itself first."));
                 return;
@@ -179,7 +181,7 @@ public static partial class LuaCheck
                 Say(call, $"{function.Signature} also wants {string.Join(" and ", lacking)}.");
             }
             // What a library is given too much of it passes over, as what a call gives back often is.
-            if (!LuaApi.Tables.Contains(function.Table))
+            if (!api.Tables.Contains(function.Table))
                 return;
             if (call.Arguments.Count > function.Parameters.Count && !function.TakesMore)
                 Say(call.Arguments[function.Parameters.Count], function.Parameters.Count == 0 ? $"{function.FullName} takes nothing." : $"{function.Signature} takes {(function.Parameters.Count == 1 ? "one thing" : $"{function.Parameters.Count} things")}.");

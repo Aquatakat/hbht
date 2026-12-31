@@ -176,6 +176,7 @@ public sealed class Settings
         var copy = (Settings)MemberwiseClone();
         copy.Changed = null;
         copy.Controls = Controls.Copy();
+        copy.ModSettings = new(ModSettings);
         return copy;
     }
 
@@ -224,6 +225,11 @@ public sealed class Settings
 
     /// <summary>The player's bindings, on the keyboard and mouse and on a controller (the options' Controls page, ADR 0026).</summary>
     public HBHT.Core.Controls.ControlBindings Controls { get; set; } = new();
+
+    /// <summary>
+    /// What the player has set the mods' own settings to, by the settings' IDs (<see cref="Menus.ModSettings"/>). One whose mod isn't there now is kept for when it is again.
+    /// </summary>
+    public Dictionary<string, string> ModSettings { get; set => field = value ?? []; } = [];
 
     /// <summary>How far the mouse turns the camera and moves a battle's cursors, as a multiple of <see cref="HBHT.Core.Controls.PlayerControls.DragToStick"/>, which is 1x.</summary>
     public float MouseSensitivity { get; set; } = 1;

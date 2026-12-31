@@ -7,7 +7,7 @@ public static partial class MenuBeginnings
 {
     private static IReadOnlyList<MenuBeginning> Battles =>
     [
-        new("rows", MenuKind.Battle, "A battle: the party along the foot, and the enemies along the top", "Names over bars that glide, the log in a box of its own, and the radar in a corner.", """
+        new("fight", MenuKind.Battle, "A battle: the party along the foot, and the enemies along the top", "Names over bars that glide, the log in a box of its own, and the radar in a corner.", """
             {
               "hud": { "parent": "screen", "width": "100%", "height": "100%" },
               "enemies": { "parent": "hud", "at": [0.5, 0], "y": 12, "stack": "Row", "rows": { "bind": "enemies", "as": "enemy" } },
@@ -32,7 +32,7 @@ public static partial class MenuBeginnings
 
     private static IReadOnlyList<MenuBeginning> BattleMenus =>
     [
-        new("list", MenuKind.BattleMenu, "A battle's held menu: a box with the list in it", "What there is to choose in a list that scrolls, each in the colour of what it is.", """
+        new("held", MenuKind.BattleMenu, "A battle's held menu: a box with the list in it", "What there is to choose in a list that scrolls, each in the colour of what it is.", """
             {
               "box": { "parent": "screen", "at": [0.5, 0.5], "padding": { "left": 8, "top": 6, "right": 8, "bottom": 6 }, "look": "aidyn:menulook/popup_box" },
               "rows": { "parent": "box", "width": 150, "maxHeight": 110, "stack": "Column", "gap": 3, "rows": { "bind": "rows", "as": "row" }, "scroll": { "ticks": 6, "carriesCursor": true }, "ease": "Out" },

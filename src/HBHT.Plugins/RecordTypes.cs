@@ -256,6 +256,9 @@ public static class RecordTypes
     /// <summary>How a menu's boxes and text look (docs/systems/menus.md#looks), keyed by a name, which menus' elements name.</summary>
     public const string MenuLook = "menulook";
 
+    /// <summary>A switch of a mod's own for the player, in the options (docs/systems/menus.md#a-players-switches), keyed by a name.</summary>
+    public const string Setting = "setting";
+
     /// <summary>
     /// A plugin's Lua file, by its path in <c>lua/</c>: <c>mymod:lua/bounty.lua</c>. No record names one so, as an op names its file <c>mymod:bounty.lua</c>: it's what the catalog,
     /// and so the editor and the command line, list and open the file by (docs/systems/lua.md#the-file-as-an-entry).
@@ -336,6 +339,7 @@ public static class RecordTypes
         new(Menu, typeof(MenuRecord), KeyKind.Name),
         new(MenuStyle, typeof(MenuStyleRecord), KeyKind.Name),
         new(MenuLook, typeof(MenuLookRecord), KeyKind.Name),
+        new(Setting, typeof(SettingRecord), KeyKind.Name),
         new(Lua, null, KeyKind.File),
         new(Who, null, KeyKind.Who),
     ];

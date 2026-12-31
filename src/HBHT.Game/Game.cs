@@ -69,6 +69,12 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     private PluginSet? _plugins;
     private readonly UiScreen _trekScreen = new();
     private PopupMenus? _popups;
+
+    /// <summary>The HUDs that mods have alongside the game's, over it in order.</summary>
+    private MenuView[] _huds = [];
+
+    /// <summary>The menus of mods' own, under those.</summary>
+    private CustomMenuViews? _modMenus;
     /// <summary>What's on it, each over the one before.</summary>
     private UiLayers? _trekLayers;
     /// <summary>Trek's HUD: the sundial, the portraits, and the compass or the minimap.</summary>
@@ -194,6 +200,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     {
         var plugins = _plugins = _loadedPlugins ??= LoadPlugins();
         _styles = MenuStyles.For(plugins);
+        _modSettings = ModSettings.For(plugins);
+        _settings.Controls.Offer(_modSettings.Controls);
+        ApplyControls();
         StartAudio(plugins);
         // A plain launch shows the title, as the game over and the ending's credits go back to it, over a new game that its New Game
         // begins.
@@ -427,6 +436,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     private void BuildTrekUi(PluginSet plugins, TrekLoop trek)
     {
         _prompts = new ButtonPrompts(() => _settings.Controls) { Device = Input.GetConnectedJoypads().Count > 0 ? ControlDevice.Controller : ControlDevice.Keyboard };
+        (_prompts.Ties.Switches, _prompts.Ties.Ask, _prompts.Ties.Warn, _prompts.Ties.Print) = (new PlayerSwitches(plugins, () => _settings), PointerAsk, text => GD.PushWarning(text), text => GD.Print(text));
         var trekUi = new CanvasLayer { Name = "Trek UI", Layer = PauseMenuView.MenuLayer - 1 };
         _trekScreen.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _trekScreen.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -434,14 +444,16 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _hud = new MenuView(plugins, TrekHudModel.For(trek), prompts: _prompts);
         // As it is before trek's first tick, which its portraits come up from.
         _hud.Menu.Update();
+        _huds = [.. Core.Menus.HudsAlongside.Of(plugins, MenuKind.TrekHud).Select(m => new MenuView(plugins, _hud.Model, m, prompts: _prompts) { Name = $"{m.Id.Key} HUD" })];
         _battleView = new MenuView(plugins, BattleModel.None, prompts: _prompts) { Visible = false };
         _heldView = new MenuView(plugins, BattleMenuModel.None, prompts: _prompts) { Visible = false };
         _battlePopups = new PopupMenus(plugins, _prompts) { Visible = false };
         _popups = new PopupMenus(plugins, _prompts);
         _box = new MenuView(plugins, ConversationModel.For(trek.Box, trek.Game), prompts: _prompts) { Visible = false };
         _trekLayers = new UiLayers(_trekScreen);
-        foreach (var view in new Control[] { _hud, _battleView, _heldView, _battlePopups.Leaving, _battlePopups.Up, _popups.Leaving, _popups.Up, _box })
+        foreach (var view in (Control[])[_hud, .. _huds, _battleView, _heldView, _battlePopups.Leaving, _battlePopups.Up, _popups.Leaving, _popups.Up, _box])
             _trekLayers.Add(view);
+        _modMenus = new CustomMenuViews(plugins, _trekLayers, _popups.Leaving, _hud.Model, _prompts);
         trekUi.AddChild(_trekLayers);
         _fade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _fade.Visible = false;
@@ -526,6 +538,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
             screen.Lines = style.Lines;
             screen.Filter = s.UiFilter;
         }
+        _modMenus?.Restyle(style);
         _trekLayers?.Restyle(style);
         _menu?.Restyle(style, s.UiFilter);
         _backdrop?.Restyle(style, s.UiFilter);
@@ -717,7 +730,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
             return;
         // The HUD and the popups are trek's: not in a cut-scene. Under the pause menu and a backdrop's page they're drawn as they stand,
         // as the world is, so that each lays itself out again as the window or the menu style changes.
-        _hud!.Visible = _popups!.Visible = Scene is null && Battle is null && Title is null;
+        _hud!.Visible = _popups!.Visible = _modMenus!.Visible = Scene is null && Battle is null && Title is null;
+        foreach (var hud in _huds)
+            hud.Visible = _hud.Visible;
         var before = _player.Motion.Sphere.Position;
         // --battle-plan plays the party's turns by script, its stick over the player's.
         var planned = _battlePlan is { } plan && Drawing is { } drawing ? plan.Tick(drawing) : null;
@@ -732,6 +747,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _backdrop!.Show(session.Backdrop);
         // The short pause over what it holds: nothing under it is drawn onward while it's up.
         _shortPause!.Draw(session.ShortPause);
+        _modMenus.Show(session.Menus);
+        if (session.Menus.IsHeld)
+            _popups.Show(session.Trek.Use.Popup);
         switch (step)
         {
             case SessionStep.ShortPaused:
@@ -1132,13 +1150,19 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
             && !session.Menu.HoldRepeats(held))
             return;
         var action = _stick.Translate(e);
-        var outcome = Pressed(session, action, keyboard: e is InputEventKey);
+        if (session.Mode == GameMode.Trek && SetByControl(e))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        var isMenus = TakenByMenu(session, action);
+        var outcome = isMenus ? PressOutcome.Taken : Pressed(session, action, keyboard: e is InputEventKey);
         if (outcome != PressOutcome.Ignored)
             ShowPressed(session);
         switch (session.Mode)
         {
             case GameMode.Cinematic or GameMode.Credits or GameMode.Backdrop or GameMode.Popup or GameMode.Conversation or GameMode.Title
-                or GameMode.ShortPause:
+                or GameMode.ShortPause or GameMode.Custom:
                 return;
             case GameMode.Menu:
                 if (outcome == PressOutcome.Taken)
@@ -1203,6 +1227,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     private void ShowPressed(GameSession session)
     {
         _popups!.Show(session.Trek.Use.Popup);
+        _modMenus!.Show(session.Menus);
         _backdrop!.Show(session.Backdrop);
         _menu!.Redraw();
         _battlePopups!.Show(_battleScreen?.Popup);

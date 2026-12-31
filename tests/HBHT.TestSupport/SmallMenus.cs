@@ -6,7 +6,7 @@ namespace HBHT.TestSupport;
 public static class SmallMenus
 {
     /// <summary>Every kind that the game needs a menu of, in order.</summary>
-    public static IReadOnlyList<MenuKind> Kinds { get; } = [.. Enum.GetValues<MenuKind>().Where(k => k != MenuKind.Part)];
+    public static IReadOnlyList<MenuKind> Kinds { get; } = [.. Enum.GetValues<MenuKind>().Where(k => k is not (MenuKind.Part or MenuKind.Custom))];
 
     /// <summary>The menus as records with commas between them, <c>aidyn:menu/trek_hud</c> for <see cref="MenuKind.TrekHud"/>, but for kinds that the test has its own of.</summary>
     public static string Records(params MenuKind[] but) => string.Join(",\n", Kinds.Except(but).Select(k =>

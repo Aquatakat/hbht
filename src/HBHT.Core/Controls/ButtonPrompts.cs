@@ -17,6 +17,9 @@ public sealed class ButtonPrompts(Func<ControlBindings>? bindings = null)
         return () => defaults;
     }
 
+    /// <summary>What else the menus that show these have to do with the program round them.</summary>
+    public Menus.MenuTies Ties { get; } = new();
+
     /// <summary>What the player last used.</summary>
     public ControlDevice Device
     {
@@ -40,10 +43,13 @@ public sealed class ButtonPrompts(Func<ControlBindings>? bindings = null)
         }
     }
 
+    /// <summary>What a control is called, a mod's among them, or null where there's none.</summary>
+    public string? LabelOf(string control) => _bindings().Find(control)?.Label;
+
     /// <summary>What a control is bound to (<see cref="Binding"/>), or null where that's nothing on the device, or there's no such control.</summary>
     public string? Of(string control)
     {
-        if (GameControls.Find(control) is null)
+        if (_bindings().Find(control) is null)
             return null;
         var bound = _bindings().Get(control, Device);
         // What walks him turns the camera only under Camera Hold, so its own is the one to say.

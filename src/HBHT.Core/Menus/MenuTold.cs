@@ -38,10 +38,15 @@ internal sealed record MenuHeld(MenuRecord Menu, MenuModel Model, IReadOnlyDicti
 /// <param name="Scrollers">For the menu itself, what knows whether a list has more rows than are in sight, or null where none's laid out.</param>
 internal sealed record MenuScope(IMenuModel Model, MenuModel Known, MenuListInfo? List = null, string? As = null, int Row = -1, MenuHeld? Held = null, MenuScope? Outer = null, string Prefix = "", MenuScrollers? Scrollers = null)
 {
+    /// <summary>What's known by a record's ID, in a part as in the menu that holds it, or null where nothing is.</summary>
+    public MenuNamed? Named { get; init; }
+
     public object? this[string name]
     {
         get
         {
+            if (MenuModels.IsNamed(name))
+                return Named?[name];
             if (List is not null && name.StartsWith(As + ".", StringComparison.Ordinal))
             {
                 var own = name[(As!.Length + 1)..];

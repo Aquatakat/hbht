@@ -37,6 +37,9 @@ public sealed partial class PartyMenu
     /// <summary>The recipes the Alchemist and Mechanic offer, in order.</summary>
     public IReadOnlyList<RecipeRecord> Recipes { get; init; } = [];
 
+    /// <summary>Says that an item was used, or is to be, to the triggers on that (<see cref="Events.GameEvents.ItemUsed"/>), with where what they say goes. Whether there's any for it.</summary>
+    public Func<RecordId, Action<string>, bool>? ItemUsed { get; set; }
+
     /// <summary>The message and C-down's details, which take the presses ahead of the tab and the crafting popup.</summary>
     public MenuOverlay Overlay { get; } = new();
 
@@ -180,9 +183,16 @@ public sealed partial class PartyMenu
                     _ => null,
                 });
                 Refresh();
+                if (drink == DrinkResult.Drunk)
+                    ItemUsed?.Invoke(row.Item.Id, text => Say(text));
                 return drink == DrinkResult.Drunk;
             case ItemKind.Scroll when !Party.InBattle:
                 Read(member, row.Item);
+                Refresh();
+                ItemUsed?.Invoke(row.Item.Id, text => Say(text));
+                return true;
+            case ItemKind.Misc or ItemKind.Key when !Party.InBattle && ItemUsed?.Invoke(row.Item.Id, text => Say(text)) == true:
+                // What can't be worn has a use where a mod gives it one.
                 Refresh();
                 return true;
             default:

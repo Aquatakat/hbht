@@ -57,7 +57,16 @@ public partial class LuaBox : CodeEdit
     }
 
     /// <summary>What knows what can be written, over the records as they are now.</summary>
-    public LuaWriter? Writer { get; set; }
+    public LuaWriter? Writer
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value is not null)
+                ((LuaColours)SyntaxHighlighter).Api = value.Api;
+        }
+    }
 
     /// <summary>The text.</summary>
     public string Source => _source;

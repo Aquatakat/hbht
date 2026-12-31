@@ -163,7 +163,7 @@ public static class Icons
         ["script"] = Talk, ["script.call"] = Run, ["script.start"] = Run, ["script.wait"] = new(OfTime, ClockFace), ["script.resetChoices"] = new(OfScript, Round), ["script.end"] = new(OfTime, "<rect x='3' y='3' width='8' height='8' rx='1' fill='$'/>"),
         ["script.randomLine"] = new(OfScript, "<path fill-rule='evenodd' d='M3 1.2h8c1 0 1.8.8 1.8 1.8v8c0 1-.8 1.8-1.8 1.8H3c-1 0-1.8-.8-1.8-1.8V3c0-1 .8-1.8 1.8-1.8zM4.4 3.2a1.2 1.2 0 1 0 .01 0zM7 5.8a1.2 1.2 0 1 0 .01 0zM9.6 8.4a1.2 1.2 0 1 0 .01 0z' fill='$'/>"),
         ["world"] = new(OfWay, Round), ["trek"] = new(OfWay, "<path d='M7 13C3.9 9.3 2.6 7.2 2.6 5.2a4.4 4.4 0 0 1 8.8 0C11.4 7.2 10.1 9.3 7 13z' fill='none' stroke='$' stroke-width='1.5'/><circle cx='7' cy='5.2' r='1.6' fill='$'/>"),
-        ["message"] = Talk, ["cinematic"] = Reel(), ["credits"] = Credits,
+        ["message"] = Talk, ["menu"] = new(OfScript, "<rect x='1.2' y='1.6' width='11.6' height='10.8' rx='1.6' fill='none' stroke='$' stroke-width='1.4'/><path d='M3.7 4.6h6.6M3.7 7h6.6M3.7 9.4h4' stroke='$' stroke-width='1.3' stroke-linecap='round'/>"), ["cinematic"] = Reel(), ["credits"] = Credits,
         ["game"] = new(OfNpc, "<path fill-rule='evenodd' d='M7 1a5.4 5.4 0 0 0-3 9.9v2h6v-2A5.4 5.4 0 0 0 7 1zM4.9 5.2a1.4 1.4 0 1 0 .01 0zM9.1 5.2a1.4 1.4 0 1 0 .01 0z' fill='$'/>"), ["lua"] = Lua,
     };
 
@@ -219,6 +219,7 @@ public static class Icons
         [RecordTypes.Menu] = new(OfTime, "<rect x='1.2' y='2' width='11.6' height='10' rx='1.2' fill='none' stroke='$' stroke-width='1.3'/><path d='M3.3 5.2h3v3.6h-3z' fill='$'/><path d='M8 5.7h3M8 8.3h3' stroke='$' stroke-width='1.2' stroke-linecap='round'/>"),
         [RecordTypes.MenuStyle] = new(OfTime, "<rect x='1.2' y='3.8' width='9.2' height='8.4' rx='1' fill='none' stroke='$' stroke-width='1.3'/><path d='M4.4 1.6h7.2c.7 0 1.2.5 1.2 1.2v6' fill='none' stroke='$' stroke-width='1.3' stroke-linecap='round'/><path d='M3.3 9h3v1.600h-3z' fill='$'/>"),
         [RecordTypes.MenuLook] = new(OfTime, "<path d='M12.3 1.7L7.3 8' stroke='$' stroke-width='1.8' stroke-linecap='round'/><path d='M6.9 7.6c1.5.4 1.7 1.9.8 3-1.3 1.6-3.6 1.7-5.8 1.3 1.3-.6 1.4-1.5 1.9-2.7.5-1.2 1.7-2 3.1-1.6z' fill='$'/><path d='M1.7 2h6M1.7 4.7h4' stroke='$' stroke-width='1.2' stroke-linecap='round'/>"),
+        [RecordTypes.Setting] = new(OfTime, "<rect x='1.8' y='4.2' width='10.4' height='5.6' rx='2.8' fill='none' stroke='$' stroke-width='1.3'/><circle cx='9.3' cy='7' r='1.6' fill='$'/>"),
         // Sounds.
         [RecordTypes.Sequence] = new(OfSound, "<ellipse cx='3.9' cy='10.9' rx='2.3' ry='1.9' fill='$'/><path d='M5.4 10.8V2.9l6-1.6v3L6.2 5.7' fill='none' stroke='$' stroke-width='1.6' stroke-linejoin='round'/>"), [RecordTypes.Sample] = new(OfSound, "<path d='M1.5 5.8v2.4M4.2 3.8v6.4M7 1.6v10.8M9.8 4.2v5.6M12.5 5.8v2.4' stroke='$' stroke-width='1.5' stroke-linecap='round'/>"), [RecordTypes.Sounds] = Ops["sound"],
         // Magic and skills.

@@ -181,7 +181,7 @@ internal static partial class MenuRules
                 yield return ("elements", $"A menu has at most {MenuRecord.MostElements} elements, and this has {menu.Elements.Count}.");
                 yield break;
             }
-            foreach (var problem in Styles().Concat(Parameters()).Concat(InAll()).Concat(Tracks()))
+            foreach (var problem in Styles().Concat(Parameters()).Concat(InAll()).Concat(Tracks()).Concat(OwnRules()).Concat(LuaRules()))
                 yield return problem;
             foreach (var (name, element) in menu.Elements)
             {
@@ -387,7 +387,9 @@ internal static partial class MenuRules
             {
                 var parts = MenuTemplate.Parts(text, out var braces);
                 var buttons = parts.Where(t => t.IsName).Select(t => MenuButtonNames.ActionOf(t.Text)).OfType<string>().Distinct().ToList();
-                foreach (var action in buttons.Where(a => MenuButtonNames.LabelOf(a) is null))
+                foreach (var action in buttons.Where(a => MenuButtonNames.LabelOf(a) is null && MenuModels.NamedBy(a) is { Type: RecordTypes.Setting } its && set.TryGet<SettingRecord>(its) is { } setting && setting.Control is null))
+                    yield return ("text", $"{name} has {{{MenuButtonNames.Prefix}{action}}}, and that setting has no control for the button to be of: give it one.");
+                foreach (var action in buttons.Where(a => MenuButtonNames.LabelOf(a) is null && (MenuModels.NamedBy(a) is not { Type: RecordTypes.Setting } its || set.TryGet<SettingRecord>(its) is null)))
                 {
                     var near = Forms.TypedPath.Nearest(action, [.. MenuButtonNames.Actions.Select(a => a.Id)]);
                     yield return ("text", $"{name} has {{{MenuButtonNames.Prefix}{action}}}, and the game has no control called \"{action}\".{(near is null ? "" : $" Did you mean {near}?")} There's {string.Join(", ", MenuButtonNames.Actions.Select(a => a.Id))}.");
@@ -398,7 +400,7 @@ internal static partial class MenuRules
                 {
                     if (Find(part.Text, scope) is not { } value)
                         yield return ("text", Unknown(name, part.Text, scope, MenuValueKind.Text));
-                    else if (value.Kind is not (MenuValueKind.Text or MenuValueKind.Number))
+                    else if (value.Kind is not (MenuValueKind.Text or MenuValueKind.Number) && !value.IsSetting)
                     {
                         yield return ("text", value.Kind == MenuValueKind.Measure ? $"{{{part.Text}}} is a number for a size, a place or a colour to go by, and no text shows it.{Offer(scope, MenuValueKind.Text)}"
                             : $"{{{part.Text}}} is {(value.Kind == MenuValueKind.Image ? "a picture, which goes in image" : value.Kind == MenuValueKind.Color ? "a colour, which goes in ink or tint" : value.Kind == MenuValueKind.Choice ? "a name for visible's is to go by" : "a flag, which goes in visible")}, not text.");
@@ -667,7 +669,7 @@ internal static partial class MenuRules
 
         /// <summary>A value by its name, a row's among them where it's in one.</summary>
         private MenuValueInfo? Find(string name, MenuRows? scope) =>
-            scope is not null && name.StartsWith(scope.As + ".", StringComparison.Ordinal) ? _model.List(scope.Bind)?.Value(name[(scope.As.Length + 1)..]) : _model.Value(name);
+            scope is not null && name.StartsWith(scope.As + ".", StringComparison.Ordinal) ? _model.List(scope.Bind)?.Value(name[(scope.As.Length + 1)..]) : _model.Value(name) ?? MenuModels.NamedValue(set, menu.Kind, name);
 
         /// <param name="fits">Which of them there's a use for, or null for all that something can be there by.</param>
         private string Offer(MenuRows? scope, Func<MenuValueInfo, bool>? fits)
@@ -686,6 +688,12 @@ internal static partial class MenuRules
 
         private string Unknown(string element, string name, MenuRows? scope, Func<MenuValueInfo, bool>? kind)
         {
+            if (MenuModels.IsNamed(name))
+            {
+                return name.StartsWith(MenuModels.FlagPrefix, StringComparison.Ordinal) && !MenuModels.KnowsFlags(menu.Kind)
+                    ? $"{element} goes by {name}, and {_model.What} doesn't know the game's flags: only a menu whose kind is {MenuKind.TrekHud} or {MenuKind.Custom} does."
+                    : $"{element} goes by \"{name}\", and there's no such {(name.StartsWith(MenuModels.FlagPrefix, StringComparison.Ordinal) ? "flag" : "setting")}: it's the ID without its type, such as {name[..(name.IndexOf('.') + 1)]}my_mod:hints.";
+            }
             // A row's own, asked for outside the rows.
             var list = _model.Lists.FirstOrDefault(l => l.Values.Any(v => name.EndsWith("." + v.Name, StringComparison.Ordinal))
                 && menu.Elements.Values.Any(e => e.Rows?.Bind == l.Name && name.StartsWith(e.Rows.As + ".", StringComparison.Ordinal)));
