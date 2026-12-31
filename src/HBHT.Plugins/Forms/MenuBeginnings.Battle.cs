@@ -10,8 +10,8 @@ public static partial class MenuBeginnings
         new("rows", MenuKind.Battle, "A battle: the party along the foot, and the enemies along the top", "Names over bars that glide, the log in a box of its own, and the radar in a corner.", """
             {
               "hud": { "parent": "screen", "width": "100%", "height": "100%" },
-              "enemies": { "parent": "hud", "at": [0.5, 0], "y": 12, "stack": "Row", "gap": 6, "rows": { "bind": "enemies", "as": "enemy" } },
-              "enemy": { "parent": "enemies", "width": 58, "stack": "Column", "gap": 1, "visible": { "bind": "enemy.fighting" } },
+              "enemies": { "parent": "hud", "at": [0.5, 0], "y": 12, "stack": "Row", "rows": { "bind": "enemies", "as": "enemy" } },
+              "enemy": { "parent": "enemies", "width": 58, "margin": { "left": 3, "right": 3 }, "stack": "Column", "gap": 1, "visible": { "bind": "enemy.fighting" } },
               "enemy_name": { "parent": "enemy", "width": "fill", "text": "{enemy.name}", "ellipsis": true, "look": "aidyn:menulook/popup_message", "color": { "bind": "enemy.mark", "stops": [["Nothing", [225, 225, 225, 255]], ["CanAttack", [120, 220, 120, 255]], ["CanCast", [225, 120, 120, 255]], ["Attacked", [0, 255, 0, 255]], ["Cast", [255, 60, 60, 255]]] } },
               "enemy_bar": { "parent": "enemy", "order": 1, "width": "fill", "height": 4, "fill": [0, 0, 0, 200] },
               "enemy_health": { "parent": "enemy_bar", "width": { "bind": "enemy.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "100%", "glide": 20, "ease": "Out", "fill": [200, 60, 50, 255] },

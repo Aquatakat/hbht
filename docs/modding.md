@@ -892,6 +892,82 @@ This is a whole HUD in one file, `records/hud.json`, with none of your own art i
 
 To see it: `hbht-cli mod picture mymod:menu/hud hud.png --situation night --pad`.
 
+### A battle's screen
+
+In a battle there are two menus. `Battle` is all that's over the arena: the portraits with their bars, the log and the radar. `BattleMenu` is the list of spells or potions that comes up while its button is held. The game's own, `aidyn:menu/battle` and `aidyn:menu/battle_menu`, can be [patched](#moving-things-and-adding-some) like any other. This makes the log's box a little taller:
+
+```jsonc
+{ "patch": "aidyn:menu/battle", "elements": { "log": { "height": 60 } } }
+```
+
+Or make one of your own. This has the party along the foot with their health in numbers, the enemies along the top with those still to come under them, and a larger radar in the corner. It's one file, `records/battle.json`, with no art or font of its own:
+
+```jsonc
+[
+  { "id": "mymod:menulook/card", "box": { "fill": [14, 16, 26, 215], "border": 2, "borderColor": [96, 104, 132, 255], "corners": { "topLeft": 10, "topRight": 10, "bottomRight": 10, "bottomLeft": 10 } } },
+  { "id": "mymod:menulook/glow", "box": { "fill": [255, 206, 110, 30], "border": 4, "borderColor": [255, 206, 110, 255], "corners": { "topLeft": 12, "topRight": 12, "bottomRight": 12, "bottomLeft": 12 } } },
+  { "id": "mymod:menulook/round", "picture": { "corners": { "topLeft": 8, "topRight": 8, "bottomRight": 8, "bottomLeft": 8 } } },
+  { "id": "mymod:menulook/words", "color": [232, 234, 242, 255], "shadow": { "color": [0, 0, 0, 200], "x": 2, "y": 2 } },
+  { "id": "mymod:menulook/dial", "box": { "fill": [14, 16, 26, 190], "border": 2, "borderColor": [96, 104, 132, 255], "corners": { "topLeft": 110, "topRight": 110, "bottomRight": 110, "bottomLeft": 110 } } },
+
+  { "id": "mymod:menu/battle", "label": "A battle HUD", "kind": "Battle", "resolution": "Native",
+    "styles": { "aidyn:menustyle/smallest": { "height": 1080, "root": "hud" } },
+    "elements": {
+      "hud": { "width": "fill", "height": "fill" },
+
+      "party": { "parent": "hud", "at": [0.5, 1], "y": -28, "stack": "Row", "gap": 14, "rows": { "bind": "party", "as": "ally" } },
+      "ally": { "parent": "party", "width": 220, "height": 92, "y": { "bind": "ally.turn", "stops": [[0, 0], [1, -14]] }, "glide": 14, "ease": "Out", "look": "mymod:menulook/card",
+        "visible": { "bind": "ally.there" }, "opacity": { "bind": "ally.down", "stops": [[0, 1], [1, 0.45]] } },
+      "ally_glow": { "parent": "ally", "order": 1, "width": "fill", "height": "fill", "look": "mymod:menulook/glow", "opacity": { "bind": "ally.turn", "stops": [[0, 0], [1, 1]] }, "glide": 14 },
+      "ally_face": { "parent": "ally", "x": 10, "y": 10, "width": 72, "height": 72, "image": { "bind": "ally.portrait", "otherwise": "aidyn:image/0x0125" }, "look": "mymod:menulook/round" },
+      "ally_name": { "parent": "ally", "x": 92, "y": 8, "width": 120, "text": "{ally.name}", "ellipsis": true, "look": "mymod:menulook/words" },
+      "ally_bar": { "parent": "ally", "x": 92, "y": 40, "width": 116, "height": 12, "fill": [0, 0, 0, 220] },
+      "ally_lost": { "parent": "ally_bar", "width": { "bind": "ally.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 90, "ease": "InOut", "fill": [240, 226, 190, 255] },
+      "ally_health": { "parent": "ally_bar", "order": 1, "width": { "bind": "ally.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 20, "ease": "Out",
+        "fill": { "bind": "ally.health", "stops": [[0, [214, 48, 40, 255]], [0.5, [226, 176, 52, 255]], [1, [84, 190, 96, 255]]] } },
+      "ally_points": { "parent": "ally", "x": 92, "y": 58, "text": "{ally.health.now} / {ally.health.most}", "look": "mymod:menulook/words" },
+
+      "enemies": { "parent": "hud", "at": [0.5, 0], "y": 24, "stack": "Row", "rows": { "bind": "enemies", "as": "enemy" } },
+      "enemy": { "parent": "enemies", "width": 250, "height": 74, "margin": { "left": 7, "right": 7 }, "look": "mymod:menulook/card", "visible": { "bind": "enemy.fighting" }, "enter": { "y": -90, "opacity": 0 }, "glide": 24, "ease": "Out" },
+      "enemy_face": { "parent": "enemy", "x": 9, "y": 9, "width": 56, "height": 56, "image": { "bind": "enemy.portrait", "otherwise": "aidyn:image/0x0125" }, "look": "mymod:menulook/round" },
+      "enemy_name": { "parent": "enemy", "x": 76, "y": 8, "width": 166, "text": "{enemy.name}", "ellipsis": true, "look": "mymod:menulook/words",
+        "color": { "bind": "enemy.mark", "stops": [["Nothing", [232, 234, 242, 255]], ["Fleeing", [240, 176, 40, 255]], ["CanAttack", [150, 214, 150, 255]], ["CanCast", [224, 150, 150, 255]], ["Attacked", [70, 255, 90, 255]], ["Cast", [255, 74, 74, 255]]] } },
+      "enemy_bar": { "parent": "enemy", "x": 76, "y": 36, "width": 160, "height": 8, "fill": [0, 0, 0, 220] },
+      "enemy_lost": { "parent": "enemy_bar", "width": { "bind": "enemy.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 90, "ease": "InOut", "fill": [240, 226, 190, 255] },
+      "enemy_health": { "parent": "enemy_bar", "order": 1, "width": { "bind": "enemy.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 20, "ease": "Out", "fill": [206, 58, 50, 255] },
+      "enemy_points": { "parent": "enemy", "order": 1, "x": 172, "y": 45, "text": "of {enemy.hidden.health.most}", "visible": { "bind": "enemy.health.known" }, "look": "mymod:menulook/words" },
+
+      "waiting": { "parent": "hud", "at": [0.5, 0], "y": 110, "stack": "Row", "rows": { "bind": "enemies", "as": "enemy" } },
+      "waits": { "parent": "waiting", "width": 36, "height": 36, "margin": { "left": 3, "right": 3 }, "visible": { "bind": "enemy.reserve" }, "image": { "bind": "enemy.portrait", "otherwise": "aidyn:image/0x0125" }, "look": "mymod:menulook/round",
+        "opacity": { "bind": "enemy.down", "stops": [[0, 0.9], [1, 0.3]] } },
+
+      "log": { "parent": "hud", "order": 1, "at": [0.5, 1], "y": -148, "width": 720, "padding": { "left": 20, "top": 10, "right": 20, "bottom": 10 }, "look": "mymod:menulook/card" },
+      "line": { "parent": "log", "width": "fill", "text": "{line}", "wrap": true, "textAlign": "Center", "look": "mymod:menulook/words" },
+
+      "radar": { "parent": "hud", "order": 2, "at": [1, 1], "x": -28, "y": -28, "width": 220, "height": 220, "look": "mymod:menulook/dial" },
+      "ahead": { "parent": "radar", "at": [0.5, 0], "y": 8, "width": 4, "height": 16, "fill": [160, 168, 196, 255] },
+      "bodies": { "parent": "radar", "width": "fill", "height": "fill", "rows": { "bind": "bodies", "as": "body" } },
+      "body": { "parent": "bodies", "at": [0.5, 0.5], "width": 10, "height": 10, "orbit": { "angle": { "bind": "body.bearing" }, "radius": { "bind": "body.distance", "stops": [[0, 0], [40, 98]] } },
+        "fill": { "bind": "body.side", "stops": [["Middle", [255, 214, 90, 255]], ["Party", [96, 214, 110, 255]], ["Others", [230, 66, 58, 255]]] },
+        "opacity": { "bind": "body.aimed", "stops": [["Unaimed", 1], ["Passed", 0.4], ["Taken", 1]] } }
+    } },
+
+  { "patch": "aidyn:game/0", "menus": { "Battle": "mymod:menu/battle" } }
+]
+```
+
+- **It's `Native` and 1,080 units tall,** so its lines are fine and its corners round. Its style is the game's *Smallest*, so the game's font and pictures come in at that size, which suits so much on the screen.
+- **`party` and `enemies`** are lists with a row for everyone. In `enemies` the first four are on the field and the rest wait, so `enemies` shows those who are `fighting`, and `waiting` those in `reserve`. A row that isn't shown takes no room, but the `gap` beside it would still be there, so these have a `margin`.
+- **The bars** `glide` to where they belong. `ally_lost` is the same bar under it in a pale colour, and slower, so what a blow took stays for a moment.
+- **A row goes by who's in it, not by its place.** When someone comes on, their card comes down from the top by its `enter`.
+- **`color` and `fill`** can go by names, as `mark`'s do: what the player is aiming at someone.
+- **`radar`**: each body is on an `orbit` by its `bearing` and its `distance`, 0 to 40 steps, held at the edge past that.
+- **What starts with `hidden`** is what the game doesn't tell the player, such as an enemy's hit points in numbers or whose turn is next. It's yours to show, but it makes the game easier. This one shows an enemy's most hit points only where `health.known` is set, once Sense Aura has told the player.
+
+For the held menu, whatever yours shows, letting the button go chooses the row that the cursor is on. Give its list `"scroll": { "carriesCursor": true }`, so that the mouse's wheel takes the cursor along.
+
+To see it: `hbht-cli mod picture mymod:menu/battle battle.png --situation aim-attack --size 1920x1080`. [What a battle's menus know](systems/menus.md#battle) is all there.
+
 ### Parts: made once, used in many places
 
 A frame, a button or a member's card that several menus have can be a menu of its own, whose kind is `Part`. Others hold it, and tell it what's different each time. Here's a plate with a title over whatever's put in it. The conversation box has two of them over it, one round the speaker's portrait and a fainter one round what they say:

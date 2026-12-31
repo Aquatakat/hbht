@@ -7,7 +7,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Rom.Tests;
 
-/// <summary>docs/modding.md's list that scrolls, line that fades and cross to click, as it has them.</summary>
+/// <summary>docs/modding.md's list that scrolls, line that fades, cross to click and battle screen, as it has them.</summary>
 public sealed class MenuGuideTests(Na10Import fixture) : IDisposable
 {
     private readonly TempPlugins _temp = new();
@@ -15,11 +15,11 @@ public sealed class MenuGuideTests(Na10Import fixture) : IDisposable
     public void Dispose() => _temp.Dispose();
 
     /// <summary>The import with the so-many-eth example of the section.</summary>
-    private PluginSet With(int example)
+    private PluginSet With(int example, string section = "Long lists, and things to click")
     {
         var guide = File.ReadAllText(Path.Combine(TestRoms.RepoRoot(), "docs", "modding.md")).ReplaceLineEndings("\n");
-        var section = guide.Split("\n### Long lists, and things to click\n")[1].Split("\n### ")[0];
-        var set = PluginSet.Load([fixture.Data.Dir, _temp.Mod("mymod", section.Split("```jsonc\n")[example].Split("\n```")[0])]);
+        var words = guide.Split($"\n### {section}\n")[1].Split("\n### ")[0];
+        var set = PluginSet.Load([fixture.Data.Dir, _temp.Mod("mymod", words.Split("```jsonc\n")[example].Split("\n```")[0])]);
         Assert.Empty(set.ValidateHeld().Problems);
         return set;
     }
@@ -69,6 +69,32 @@ public sealed class MenuGuideTests(Na10Import fixture) : IDisposable
         run.Update();
         var lines = Enumerable.Range(0, run.Pieces.Count).Where(i => run.Pieces[i].Element == "line").Select(i => run.DrawnOf(i).Opacity).ToList();
         Assert.Equal([0.5f, 0.5f], lines.Select(o => MathF.Round(o, 3)));
+    }
+
+    /// <summary>The battle screen is all on the screen at either shape, with no two of its parts over one another, and says an enemy's hit points only once the player has been told them.</summary>
+    [Fact]
+    public void ItsBattleScreenFitsAndKeepsWhatsHidden()
+    {
+        Assert.Equal(60, With(1, "A battle's screen").Get<MenuRecord>(RecordId.Named(RecordTypes.Menu, "battle")).Elements["log"].Height!.Value.Given!.Value.Value);
+        var set = With(2, "A battle's screen");
+        foreach (var situation in MenuSituations.Of(MenuKind.Battle).Where(s => s.Key != "guest"))
+        {
+            foreach (var width in new[] { 1440, 1920 })
+            {
+                var sample = situation.Make(set);
+                var run = new MenuRun(set, sample);
+                run.Resize(width, 1080);
+                run.Update();
+                for (var i = 0; i < 100; i++)
+                    sample.Step(false);
+                run.Update();
+                Assert.All(run.Pieces, p => Assert.True(p.Box is { Left: >= 0, Top: >= 0, Bottom: <= 1080 } && p.Box.Right <= width, $"{situation.Key}: {p.Element} is at {p.Box}"));
+                var parts = run.Pieces.Where(p => p.Element is "ally" or "enemy" or "waits" or "log" or "radar").ToList();
+                Assert.All(parts, a => Assert.DoesNotContain(parts, b => a != b && a.Box.Left < b.Box.Right && b.Box.Left < a.Box.Right && a.Box.Top < b.Box.Bottom && b.Box.Top < a.Box.Bottom));
+                Assert.Equal(situation.Key == "one-fleeing" ? 3 : 4, run.Pieces.Count(p => p.Element == "enemy"));
+                Assert.Equal([0], run.Pieces.Where(p => p.Element == "enemy_points").Select(p => p.Row));
+            }
+        }
     }
 
     [Fact]
