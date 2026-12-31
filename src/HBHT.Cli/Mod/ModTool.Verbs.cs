@@ -106,7 +106,9 @@ internal sealed partial class ModTool
             changed too, and so is what goes by its name, as a moving model's actor and animations do. It says what still has the old ID: other mods, saved games, comments, and Lua that puts IDs
             together from parts. None of those is changed.
               mod rename sample:flag/asked bow_asked_for
+            A menu's element has a new name for all that names it, and it says where the menu's Lua or its ops still have the old one.
               mod rename sample:script/maren nodes[3] 12
+              mod rename sample:menu/board elements.title heading
             """, (t, a) => t.Rename(a), Edits: true),
         new("revert", "<id> [path]", "makes someone else's record, or a part of it, what it is without the mod", "", (t, a) => t.Revert(a), Edits: true),
         new("lua", "<path> [file or -] [--remove]", "writes a Lua file of the mod's, by its path in lua/, from a file or standard input", LuaInHelp, (t, a) => t.Lua(a), Edits: true),

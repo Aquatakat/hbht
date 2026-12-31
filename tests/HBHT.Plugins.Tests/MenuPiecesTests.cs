@@ -122,6 +122,26 @@ public sealed class MenuPiecesTests : IDisposable
         Assert.Equal(("far.in.hand.point", true), ((string?)Of(It(session), "edge")["clip"]!["follow"]!["right"], session.GetJson(RecordId.Parse("mymod:menu/between"))!["elements"]!["in"] is not null));
     }
 
+    /// <summary>A menu's Lua and its ops keep the old name, as it may be something else's there, and where it still is is said.</summary>
+    [Fact]
+    public void WhereTheMenusLuaAndOpsStillSayTheOldNameIsSaid()
+    {
+        var session = Session();
+        var board = RecordId.Parse("mymod:menu/board");
+        session.Edit("Add it", m =>
+        {
+            m.Set(board, (JsonObject)JsonNode.Parse("""
+                { "id": "mymod:menu/board", "kind": "Custom", "resolution": "Lines", "lua": { "file": "mymod:own.lua", "has": ["Tick"] }, "own": { "title": { "kind": "Text" } }, "values": { "words": { "kind": "Text" } },
+                  "commands": { "title": { "do": [{ "op": "menu.set", "value": "words", "to": "title" }, { "op": "lua", "file": "mymod:does.lua", "handler": "title" }] } },
+                  "styles": { "aidyn:menustyle/original": { "height": 240, "root": "title" } }, "elements": { "title": { } } }
+                """)!);
+            m.SetLua("own.lua", "function tick()\n  menu.set('title', 'a')\n  menu.set(\"titles\", 'b')\nend");
+            m.SetLua("does.lua", "return { title = function() menu.set('words', \"title.a\") end }");
+        });
+        Assert.Equal(["commands.title.do[0].to", "mymod:own.lua on line 2", "mymod:does.lua on line 1"], MenuEdits.Rename(new RecordForm(session, board), "title", "heading"));
+        Assert.Empty(MenuEdits.Rename(new RecordForm(session, board), "heading", "head"));
+    }
+
     [Fact]
     public void ACopyGoesByItsOwnAndEveryLengthOfItIsAsManyTimesAsLarge()
     {

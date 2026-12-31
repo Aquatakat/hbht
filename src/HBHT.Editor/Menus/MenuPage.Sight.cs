@@ -263,7 +263,8 @@ public partial class MenuPage
                 {
                     if (to.Trim() == picked)
                         return;
-                    MenuEdits.Rename(form, picked, to.Trim());
+                    if (MenuEdits.Rename(form, picked, to.Trim()) is { Count: > 0 } left)
+                        Tab.Say($"{picked} is {to.Trim()} now, but the menu's Lua and ops aren't changed. They still say {picked} here: {string.Join("; ", left)}.");
                     Callable.From(() => Pick(to.Trim())).CallDeferred();
                 });
                 break;

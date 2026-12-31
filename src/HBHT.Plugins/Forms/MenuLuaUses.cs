@@ -13,6 +13,49 @@ public static class MenuLuaUses
             .Select(MenuRecord.WhatReads).OfType<MenuRecord>().Where(m => m.Lua?.File == name)];
     }
 
+    /// <summary>
+    /// Where a menu's own Lua, that of its commands' and its <c>opens</c>, and their ops have a name written by itself or before a dot, for whoever has called what has that name something else.
+    /// </summary>
+    public static IReadOnlyList<string> StillSaying(Editing.ModSession session, RecordId menu, string name)
+    {
+        if (session.Plugins.TryGet<MenuRecord>(menu) is not { } its || session.GetJson(menu) is not { } json)
+            return [];
+        List<string> found = [];
+        HashSet<string> files = [];
+        if (its.Lua is { File: { } own })
+            files.Add(own);
+        foreach (var part in (string[])["opens", "commands"])
+            In(json[part], part);
+        foreach (var file in files)
+        {
+            var lines = (LuaFiles.IdOf(file) is { } id ? session.Plugins.Lua.SourceOf(id) : null)?.Split('\n') ?? [];
+            var on = Enumerable.Range(1, lines.Length).Where(i => System.Text.RegularExpressions.Regex.IsMatch(lines[i - 1], $@"(['""]){System.Text.RegularExpressions.Regex.Escape(name)}(\.|\1)")).ToList();
+            if (on.Count > 0)
+                found.Add($"{file} on line{(on.Count == 1 ? "" : "s")} {string.Join(", ", on)}");
+        }
+        return found;
+
+        void In(System.Text.Json.Nodes.JsonNode? node, string path)
+        {
+            switch (node)
+            {
+                case System.Text.Json.Nodes.JsonObject its:
+                    if (its["op"]?.ToString() == "lua" && its["file"]?.ToString() is { } file)
+                        files.Add(file);
+                    foreach (var (key, value) in its.Where(i => i.Key is not ("op" or "file" or "handler")))
+                        In(value, $"{path}.{key}");
+                    break;
+                case System.Text.Json.Nodes.JsonArray list:
+                    for (var i = 0; i < list.Count; i++)
+                        In(list[i], $"{path}[{i}]");
+                    break;
+                case System.Text.Json.Nodes.JsonValue value when value.TryGetValue(out string? said) && (said == name || said.StartsWith(name + ".", StringComparison.Ordinal)):
+                    found.Add(path);
+                    break;
+            }
+        }
+    }
+
     /// <summary>What a function of a menu's is given, its one argument, by the function's name.</summary>
     public static IReadOnlyList<LuaFact> FactsOf(string function) => function switch
     {

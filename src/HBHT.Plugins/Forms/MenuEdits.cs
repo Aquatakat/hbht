@@ -35,9 +35,11 @@ public static class MenuEdits
             ? $"{name} isn't the mod's own, and other mods change it by that name." : null);
 
     /// <summary>
-    /// Calls an element something else, for all that names it, as one step: in the menu itself (<see cref="MenuPieces.Rename"/>), and in those that hold it, whose edges and transitions can go by what's in it.
+    /// Calls an element something else, for all that names it, as one step: in the menu itself (<see cref="MenuPieces.Rename"/>), and in those that hold it, whose edges and transitions can go by what's in it. What
+    /// a menu's Lua or its commands' ops say isn't changed, as the same word there may be something else's.
     /// </summary>
-    public static void Rename(RecordForm form, string name, string to)
+    /// <returns>Where the old name still is among those, each in words.</returns>
+    public static IReadOnlyList<string> Rename(RecordForm form, string name, string to)
     {
         if (form.WhyNot is { } why)
             throw new ModEditException(why);
@@ -50,6 +52,7 @@ public static class MenuEdits
             foreach (var (id, prefixes) in holding)
                 mod.Change(id, json => Follow(json, prefixes));
         });
+        return name == to ? [] : MenuLuaUses.StillSaying(session, menu, name);
 
         bool Follow(JsonObject json, IReadOnlyList<string> prefixes) => prefixes.Select(p => MenuPieces.Follow(json, $"{p}{name}.", $"{p}{to}.")).ToList().Contains(true);
     }

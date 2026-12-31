@@ -337,7 +337,18 @@ internal sealed partial class ModTool
             var form = FormOver(id);
             if (form.WhyNot is { } why)
                 throw new ModEditException(why);
-            Did(form.Rename(PathIn(form, typed).Path is { IsRoot: false } path ? path : throw new ModEditException("It needs an element's path, such as nodes[3], before the element's new name."), name).Text);
+            var at = PathIn(form, typed).Path is { IsRoot: false } path ? path : throw new ModEditException("It needs an element's path, such as nodes[3], before the element's new name.");
+            if (id.Type == RecordTypes.Menu && at.Parent!.Text == "elements")
+            {
+                if (MenuEdits.WhyCantRename(form, at.Name) is { } cant)
+                    throw new ModEditException(cant);
+                var left = MenuEdits.Rename(form, at.Name, name);
+                Did(at.Parent.Entry(name).Text);
+                if (left.Count > 0)
+                    Say($"The menu's Lua and ops aren't changed, and still say {at.Name} here: {string.Join("; ", left)}.", matters: true);
+                return;
+            }
+            Did(form.Rename(at, name).Text);
             return;
         }
         var done = new RecordRename(Session, id).Do(typed);
