@@ -92,6 +92,8 @@ public sealed class MenuGuideTests(Na10Import fixture) : IDisposable
         var run = Show(set, sample);
         var picture = run.Pieces.Single(p => p.Element == "chosen_picture");
         Assert.Equal(sample.Value(MenuModels.About + MenuModels.AboutIcon), picture.Image);
+        // The cursor is in one list or the other, on what the picture is of.
+        Assert.Equal(picture.Image, run.Pieces.Single(p => p.IsChosen && p.Row >= 0 && p.Element.EndsWith("icon", StringComparison.Ordinal) && p.Image is not null).Image);
         Assert.Equal((32, 32), (picture.Box.Right - picture.Box.Left, picture.Box.Bottom - picture.Box.Top));
         Assert.NotEmpty(run.Pieces.Single(p => p.Element == "chosen_name").Text!.Glyphs);
         // It's on the page, under the line that's there.

@@ -593,6 +593,7 @@ Seven kinds, all on one `MenuTab` that `PartyViews` makes, for the pause menu an
 - **What changes over is counted by the core,** as the original starts its tweens whether or not a number comes out another: `member.changes` for the numbers, and `member.worn.<slot>.changes` for each slot. The name goes by `member.number`, and the icons of the aspect and the school by themselves. Gold changes at once.
 - **The lists slide** by `list.number`, which goes on up past the last list, so that they always go the way the stick went. A trainer's go with the member's.
 - **A list that isn't used,** the pile or the party's items, has no row that's `chosen`, though its cursor is kept in sight (`IMenuModel.IsUsed`). So has a member's beside a trainer's while they haven't what the trainer's cursor is on.
+- **The lists are under the parchment,** whose shadow reaches over their left edge, in all but what a battle came to, which has them over it.
 - **The veil** is the page's last picture, over everything in the window, as solid as `veil` says.
 - **What's said of a row is lines of words, not pictures of them:** `about.lines`, `about.needs` and `about.totals` in the windows, for a menu that shows it beside the list all the time, and the same with no `about.` in `Details`. The windows' are worked out only if a menu asks for them.
 - **What's asked for is a button's work.** `member` is refused in a shop and the loot, as C-left is, and everything is while a popup is up. A click on a row is A on it. With the details up a click does nothing.

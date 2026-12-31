@@ -192,6 +192,9 @@ public partial class MenuView : Control
     // The sheets are put up as it's drawn, since they can't be as it goes into the tree, which is when it's first told its size.
     public override void _Draw()
     {
+        // One in another's screen is given its size as that's drawn, after this was last laid out.
+        if (Menu.Update())
+            _scenes.LetGo(Menu.Pieces);
         if (_isAlone)
             Screen!.Beyond = Behind();
         if (!Arrange())

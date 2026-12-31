@@ -97,8 +97,10 @@ public static partial class MenuSituations
         (values[MenuModels.Gold], values[MenuModels.InBattle], values[MenuModels.Mouse]) = (1250, isBattle, hasMouse);
         (values[MenuModels.ShownList], values[MenuModels.ShownListNumber]) = (list.ToString(), (int)list);
         var item = kind == MenuKind.Party && list == PartyList.Inventory || kind == MenuKind.Barter;
-        values[MenuModels.About + MenuModels.AboutName] = item && rows > 0 ? Goods[0] : "";
-        values[MenuModels.About + MenuModels.AboutIcon] = item && rows > 0 ? Nth(icons, 0) : null;
+        // What's in the pile starts further on.
+        var first = kind == MenuKind.Barter && isUsingPile ? 3 : 0;
+        values[MenuModels.About + MenuModels.AboutName] = item && rows > 0 ? Goods[first] : "";
+        values[MenuModels.About + MenuModels.AboutIcon] = item && rows > 0 ? Nth(icons, first) : null;
         (values[MenuModels.Shop], values[MenuModels.Using], values[MenuModels.Found], values[MenuModels.Price]) = (isShop, isUsingPile ? "Pile" : "Items", isShop ? 0 : 45, isShop && rows > 0 ? 20 : 0);
         values[MenuModels.Summary] = !isShop ? "Gold: 45" : rows > 0 ? "Value: 20" : " ";
         (values[MenuModels.CostExperience], values[MenuModels.CostRemaining], values[MenuModels.CostGold]) = ("XP Cost: 340", "XP Remaining: 1200", "Gold Cost: 75");
@@ -117,7 +119,7 @@ public static partial class MenuSituations
         lists[MenuModels.Stats] = [.. new[] { "Intelligence", "Willpower", "Dexterity", "Endurance", "Strength", "Stamina" }.Select((s, i) => Numbered(i, s, null))];
         lists[MenuModels.Experience] = [.. new[] { ("XP Remaining:", "1200"), ("Total XP:", "4800"), ("Next Level:", "650") }.Select(l => new Dictionary<string, object?> { [MenuModels.RowLabel] = l.Item1, [MenuModels.RowValue] = l.Item2 })];
         lists[MenuModels.Levelled] = [.. members.Take(levelled).Select(m => new Dictionary<string, object?> { [MenuModels.RowText] = $"{m[MenuModels.MemberName]} has gained a level!" })];
-        return new MenuSample(kind, values, lists, (name, _) => name == MenuModels.WindowOpacity ? 1 : 0);
+        return new MenuSample(kind, values, lists, (name, _) => name == MenuModels.WindowOpacity ? 1 : 0) { Beside = kind != MenuKind.Barter ? null : isUsingPile ? MenuModels.Items : MenuModels.Pile };
 
         List<IReadOnlyDictionary<string, object?>> Many(Func<int, Dictionary<string, object?>> make) => [.. Enumerable.Range(0, rows).Select(make)];
 

@@ -371,6 +371,13 @@ public static class PartyMenus
         ["title_room"] = new("window", 3, X: 20, Y: foot - 25, Width: Px(ListWidth + 1), Height: Px(25)),
     }.Concat(titles.Select((t, i) => KeyValuePair.Create(i == 0 ? "title" : $"title_{i + 1}", new MenuElement("title_room", At: new Vector2(0.5f, 1), Image: Of(t.Title), Visible: t.When)))).ToDictionary();
 
+    /// <summary>The lists drawn after the parchment, over its shadow, where what a battle came to has them.</summary>
+    private static Dictionary<string, MenuElement> OverParchment(Dictionary<string, MenuElement> lists)
+    {
+        lists["lists"] = lists["lists"] with { Order = 6 };
+        return lists;
+    }
+
     private static MenuElement Line(int y, string text, int x = 30, int order = 5) => new("window", order, X: x, Y: y, Look: Words, Text: Said(text));
 
     /// <summary>The loot's window and shops (<c>WidgetBarter</c>): the pile on the parchment, and the party's inventory beside it, with the cursor in one or the other.</summary>
@@ -410,7 +417,7 @@ public static class PartyMenus
     /// What a battle came to (<c>PartyMenu.ListsCreate</c>, <c>0x80030C50</c>): what each member earned, and who gained a level, which starts 4 under that as the main font has it, as the original measures it so, though all of
     /// it is in the slim one; and what the row costs.
     /// </summary>
-    private static MenuRecord SpoilsMenu => Window(Spoils, MenuKind.Spoils, "What a battle came to", With(Lists("Spells", "Skills", "Stats"), OnParchment(88, (MenuImages.TrainTitle, null)), new Dictionary<string, MenuElement>
+    private static MenuRecord SpoilsMenu => Window(Spoils, MenuKind.Spoils, "What a battle came to", With(OverParchment(Lists("Spells", "Skills", "Stats")), OnParchment(88, (MenuImages.TrainTitle, null)), new Dictionary<string, MenuElement>
     {
         ["news"] = new("window", 4, X: 20, Y: 92, Width: Px(135), Stack: MenuStack.Column),
         ["earned"] = new("news", Width: Px(130), Margin: new MenuSides(Bottom: 4)),

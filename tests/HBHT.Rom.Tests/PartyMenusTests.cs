@@ -454,6 +454,8 @@ public sealed class PartyMenusTests(Na10Import fixture)
             var levelled = party.Members.Take(count).ToList();
             var spoils = PostBattleMenu.For(Set, party, new BattleSpoils(0, 12_345, new ItemPile(party.Inventory.Catalog), levelled));
             var run = Run(new SpoilsModel(spoils, new PartySurround()));
+            // The list is drawn over the parchment's shadow, which reaches under it.
+            Assert.True(run.Pieces.Index().First(p => p.Item.Element.StartsWith("stats_row", StringComparison.Ordinal)).Index > run.Pieces.Index().Last(p => p.Item.Image == MenuImages.ParchmentShadow || p.Item.Image == MenuImages.Parchment).Index);
             foreach (var row in Enumerable.Range(0, 6))
             {
                 spoils.Point(row);

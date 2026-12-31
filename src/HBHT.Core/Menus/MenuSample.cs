@@ -54,6 +54,11 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
 
     public IMinimap? Map { get; private set; } = map;
 
+    /// <summary>The list beside the one that's used, or null.</summary>
+    public string? Beside { get; internal set; }
+
+    public bool IsUsed(string list) => list != Beside;
+
     public float Moving(string name) => _moves?.Invoke(name, _moved) ?? throw new ArgumentException($"Nothing called {name} moves.", nameof(name));
 
     public int Ticks { get; private set; }
@@ -98,7 +103,7 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
     /// <summary>Has it be another of its kind from now on, so that what its menu glides does.</summary>
     public void Become(MenuSample other)
     {
-        (_values, _lists, _moves, Map, _moved) = (other._values, other._lists, other._moves, other.Map, 0);
+        (_values, _lists, _moves, Map, Beside, _moved) = (other._values, other._lists, other._moves, other.Map, other.Beside, 0);
         _cursors.Clear();
         Version++;
     }
