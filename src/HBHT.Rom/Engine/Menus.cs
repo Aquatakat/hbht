@@ -26,14 +26,14 @@ public static class Menus
 
     /// <summary>
     /// The conversation's styles: its box is the popups' black, floating with its feather where 1.0's overscan bars were (the user's choice), 10 above it as 1.0's gradient is; the
-    /// line is (200, 200, 200) and the choices tan (<c>COLOR_TAN</c>), the cursor's pulsing toward (50, 45, 25, 63) and back in 96 ticks, where 1.0's goes by 24ths of the way, one each of its frames of 2 ticks
+    /// line is (200, 200, 200) and the choices tan (<c>COLOR_TAN</c>), the cursor's pulsing toward (50, 45, 25, 63) and back in 92 ticks, as long as 1.0's takes, which goes by 24ths of the way, one each of its frames of 2 ticks, and turns back a step short
     /// (<c>WidgetScrollMenu.Step</c>, <c>0x800b01c0</c>); and the portrait's border is a picture (<c>BORG8_PortraitHighlight</c>).
     /// </summary>
     public static IReadOnlyList<MenuStyleRecord> Styles { get; } =
     [
         new(Box, "The conversation's box", Box: BoxStyle.Popup with { Feather = new BoxSides(16, 10, 16, 12) }),
         new(Line, "What's said in a conversation", Color: new Rgba(200, 200, 200, 255)),
-        new(Choice, "A conversation's choices", Color: new Rgba(200, 180, 100, 255), Chosen: new MenuChosen(Pulse: new ColorPulse(new Rgba(50, 45, 25, 63), 96))),
+        new(Choice, "A conversation's choices", Color: new Rgba(200, 180, 100, 255), Chosen: new MenuChosen(Pulse: new ColorPulse(new Rgba(50, 45, 25, 63), 92))),
         new(Portrait, "A conversation's portrait frame", Slices: new NineSlice(MenuImages.PortraitBorder)),
     ];
 

@@ -103,7 +103,7 @@ It lays out again only when the model's `Version` or the screen's size changes, 
 - `box` is the band, `words` the column in it with the `line` and the `choices`, and `portrait` the frame and whoever speaks.
 - **`chooser`** is the portrait while the choices are up alone. 1.0 leaves it where the line had put it, whatever size the box is by then. All 64 such lines are short enough to fit the box at its smallest, so that's at the box's foot. A mod that moves `portrait` moves `chooser` too.
 - **It differs from 1.0** in a mod's line of 5 or more before choices that show alone, after which 1.0's portrait would stay higher than the foot, and in a line of 21 or more on its own, which no conversation has: 1.0 starts one at y 180 and lets it run off the foot of the screen, and here the box stops at the top of the screen and the line starts there.
-- **The cursor's choice pulses smoothly,** the user's choice, all the way to its colour and back in 96 ticks. 1.0's takes a step every 2 ticks, of a 24th of the way in whole numbers, and turns back a step short, so its pulse is 92 ticks. In the first pulse on a page no channel is more than 25 of 255 from 1.0's, and after it the two come out of step, by 4 ticks a pulse.
+- **The cursor's choice pulses smoothly,** the user's choice, all the way to its colour and back in 92 ticks, which is how long 1.0's takes: that goes a step every 2 ticks, of a 24th of the way in whole numbers, and turns back a step short. The two stay in step, and no channel is ever more than 22 of 255 from 1.0's.
 
 ## Seen in the editor
 
