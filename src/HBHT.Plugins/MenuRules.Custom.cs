@@ -19,7 +19,7 @@ internal static partial class MenuRules
         {
             if (menu.Kind != MenuKind.Custom)
             {
-                foreach (var (field, isThere) in new[] { ("values", menu.Values is { Count: > 0 }), ("commands", menu.Commands is { Count: > 0 }), ("opens", menu.Opens is { Count: > 0 }), ("heldBy", menu.HeldBy is not null) })
+                foreach (var (field, isThere) in new[] { ("values", menu.Values is { Count: > 0 }), ("commands", menu.Commands is { Count: > 0 }), ("opens", menu.Opens is { Count: > 0 }), ("heldBy", menu.HeldBy is not null), ("sounds", menu.Sounds is not null) })
                 {
                     if (isThere)
                         yield return (field, $"Only a menu whose kind is {MenuKind.Custom} says this. This is {_model.What}, and what it knows and can ask for is the game's.");

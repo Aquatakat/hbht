@@ -122,17 +122,18 @@ public sealed class CustomMenu
         return true;
     }
 
-    /// <summary>Moves the cursor of the list that the stick is in.</summary>
-    internal void Move(int by)
+    /// <summary>Moves the cursor of the list that the stick is in. Whether there was anywhere to go.</summary>
+    internal bool Move(int by)
     {
         if (!_lists.TryGetValue(Focus, out var its) || its.List.Rows.Count < 2)
-            return;
+            return false;
         its.List.Move(by);
         Version++;
+        return true;
     }
 
-    /// <summary>Has the stick move in the next list with a cursor and any rows, or the one before.</summary>
-    internal void MoveAcross(int by)
+    /// <summary>Has the stick move in the next list with a cursor and any rows, or the one before. Whether there was one.</summary>
+    internal bool MoveAcross(int by)
     {
         for (var (i, at) = (1, _cursors.IndexOf(Focus)); i < _cursors.Count; i++)
         {
@@ -140,8 +141,9 @@ public sealed class CustomMenu
             if (RowsOf(next) == 0)
                 continue;
             (Focus, Version) = (next, Version + 1);
-            return;
+            return true;
         }
+        return false;
     }
 
     internal void Close()

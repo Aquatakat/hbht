@@ -1258,7 +1258,8 @@ return board
 - **`opens`** is ops that run before it's first drawn, and here that's what fills the list.
 - **A command** has ops to `do`, as a trigger has, and can have an `if`. This one takes a row of `jobs`, so its handler is given `e.row`, counted from 1, and that row's `e.values`. The `press` on `job` asks for it with a click, and its `button` with a pad or a key.
 - **`menu.set`** changes what the menu shows. Without Lua it's an op: `{ "op": "menu.set", "value": "left", "to": 2 }`.
-- **The player can always leave.** B closes it, and so does Start. A command called `back` has B do something else.
+- **The player can always leave.** Start closes it whatever you do, and so does B, unless a command called `back` has B do something else.
+- **It sounds like the game's menus,** as it comes up and goes, as the cursor moves, and as a command is done or refused. `"sounds": { "opens": { "sound": "mymod:sequence/creak" }, "cursor": {} }` has it creak open, and the cursor silent.
 - **Its values go when it closes.** What's to be remembered is a flag.
 - **The world waits** while it's up, unless you give it `"heldBy": false`.
 - **The trigger** has the game's Letter to Txomin open it, `aidyn:item/0x0100`, once it's used in the pause menu. For a board on a wall, put the same `menu.open` in the effect of a sign's script. It comes up once the conversation is over.

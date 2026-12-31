@@ -34,6 +34,7 @@ public sealed class CustomMenuPlayTests(Na10Import fixture, ITestOutputHelper ou
             "take": { "takes": "Row", "list": "jobs", "button": "Accept", "do": [{ "op": "lua", "file": "jobs:board.lua", "handler": "take", "writes": ["jobs:flag/took"] }] },
             "read": { "button": "Details", "do": [{ "op": "menu.open", "menu": "jobs:menu/slip", "values": { "says": "Read me." } }, { "op": "menu.set", "value": "more", "to": true }] },
             "say": { "button": "Appraise", "if": [{ "op": "check.flag", "flag": "jobs:flag/took" }], "do": [{ "op": "message.show", "text": "You have one." }] },
+            "broken": { "do": [{ "op": "lua", "file": "jobs:board.lua", "handler": "broken" }] },
             "bar": { "takes": "Share", "do": [{ "op": "lua", "file": "jobs:board.lua", "handler": "bar" }] } },
           "opens": [{ "op": "menu.set", "value": "title", "to": "Jobs to do" }],
           "styles": { "aidyn:menustyle/original": { "height": 240, "root": "all" } },
@@ -55,6 +56,7 @@ public sealed class CustomMenuPlayTests(Na10Import fixture, ITestOutputHelper ou
           menu.set('left', menu.get('left') - 1)
         end
         function jobs.bar(e) menu.set('title', string.format('%.2f of %s', e.share, e.command)) end
+        function jobs.broken(e) error('No.') end
         return jobs
         """;
 
@@ -161,6 +163,41 @@ public sealed class CustomMenuPlayTests(Na10Import fixture, ITestOutputHelper ou
         Assert.True(session.Game.Clock.Time > time);
         Assert.True(session.CanSave);
         Assert.Empty(Said(host));
+    }
+
+    /// <summary>It sounds as the game's own menus do as it comes up and goes, as the cursor moves and as a command is done or refused, or as it says, or not at all.</summary>
+    [Fact]
+    public void AMenuSoundsAsTheGamesDoUnlessItSaysOtherwise()
+    {
+        var set = With();
+        var game = set.Singleton<SoundsRecord>().Menu;
+        Assert.Equal([[game.TabBack], [game.Cursor], [], [game.CheatRejected], [game.Accept], [game.CheatRejected], [game.Back]], Heard(set));
+        var other = game.LevelUp;
+        var patched = With($$"""{ "patch": "jobs:menu/board", "sounds": { "opens": { "sound": "{{other}}" }, "cursor": { }, "choice": { "sound": "{{other}}" }, "refused": { } } }""");
+        Assert.True(patched.Validate().IsClean, patched.Validate().Describe());
+        Assert.Equal([[other], [], [], [], [other], [], [game.Back]], Heard(patched));
+
+        static List<List<RecordId>> Heard(PluginSet set)
+        {
+            var host = Play(set);
+            List<List<RecordId>> all = [];
+            host.Heard = sound => all[^1].Add(sound.Sequence);
+            Then(() => Ask(host, Board));
+            Then(() => host.Press(MenuAction.Down));
+            Then(() => host.Point(Pointed.Custom, 0, "jobs"));
+            // With no job, it has nothing to say.
+            Then(() => host.Press(MenuAction.Appraise));
+            Then(() => host.Press(MenuAction.Accept));
+            Then(() => host.Ask(MenuKind.Custom, "broken"));
+            Then(() => host.Press(MenuAction.Back));
+            return all;
+
+            void Then(Action what)
+            {
+                all.Add([]);
+                what();
+            }
+        }
     }
 
     [Fact]

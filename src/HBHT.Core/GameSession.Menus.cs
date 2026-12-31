@@ -23,8 +23,21 @@ public sealed partial class GameSession
         {
             if (menu.Record.Opens is { Count: > 0 } opens)
                 Run(menu, null, null, opens, 0);
+            Sound(menu.Record.Sounds?.Opens, m => m.TabBack, Audio.OneShot.MenuTicks);
         };
+        Menus.Went = GoingSound;
     }
+
+    private void GoingSound(CustomMenu menu) => Sound(menu.Record.Sounds?.Closes, m => m.Back, Audio.OneShot.MenuTicks);
+
+    /// <summary>Plays one of a menu's sounds, or where it says nothing of that, the game's own menus'.</summary>
+    private void Sound(MenuOwnSound? own, Func<MenuSounds, RecordId> pick, int ticks)
+    {
+        if ((own is null ? pick(Game.Sounds.Menu) : own.Sound) is { } sound)
+            _menuHost.Cue(new MenuSoundCue(new Audio.OneShot(sound, ticks)));
+    }
+
+    private void CursorSound(CustomMenu menu) => Sound(menu.Record.Sounds?.Cursor, m => m.Cursor, Audio.OneShot.ShortTicks);
 
     /// <summary>Whether a menu that waits can come up: with trek running and nothing else up or about to be.</summary>
     private bool CanBringUp => Menus.IsWaiting && Mode == GameMode.Trek && TrekSettled && Trek.CuedBattle is null && _reopen is null && !_frozen;
@@ -67,7 +80,8 @@ public sealed partial class GameSession
         switch (action)
         {
             case MenuAction.Up or MenuAction.Down:
-                menu.Move(action.Vertical());
+                if (menu.Move(action.Vertical()))
+                    CursorSound(menu);
                 return PressOutcome.Taken;
             case MenuAction.Start:
                 Menus.Close(menu);
@@ -76,8 +90,10 @@ public sealed partial class GameSession
                 if (menu.Record.Commands?.GetValueOrDefault(MenuModels.Back) is not { } back)
                     Menus.Close(menu);
                 // B is the way out, so one that can't do what it means to closes.
-                else if (Run(menu, MenuModels.Back, back.If, back.Do, 0))
+                else if (Run(menu, MenuModels.Back, back.If, back.Do, 0).IsWrong)
                     Menus.Close(menu);
+                else if (!menu.IsClosed)
+                    GoingSound(menu);
                 return PressOutcome.Taken;
         }
         var button = CustomMenus.ButtonOf(action);
@@ -89,8 +105,8 @@ public sealed partial class GameSession
                 continue;
             return its.Takes == MenuCommandTakes.Row ? AskMenus(name, menu.CursorOf(its.List ?? "")) : AskMenus(name, 0);
         }
-        if (action.IsDirection())
-            menu.MoveAcross(action.Horizontal());
+        if (action.IsDirection() && menu.MoveAcross(action.Horizontal()))
+            CursorSound(menu);
         return action.IsDirection() ? PressOutcome.Taken : PressOutcome.Ignored;
     }
 
@@ -105,7 +121,13 @@ public sealed partial class GameSession
         if (command == MenuModels.Close)
             Menus.Close(menu);
         else if (menu.Record.Commands?.GetValueOrDefault(command) is { } does)
-            Run(menu, command, does.If, does.Do, number);
+        {
+            var (isMet, isWrong) = Run(menu, command, does.If, does.Do, number);
+            if (isMet && !isWrong)
+                Sound(menu.Record.Sounds?.Choice, m => m.Accept, Audio.OneShot.MenuTicks);
+            else
+                Sound(menu.Record.Sounds?.Refused, m => m.CheatRejected, Audio.OneShot.MenuTicks);
+        }
         return PressOutcome.Taken;
     }
 
@@ -116,11 +138,11 @@ public sealed partial class GameSession
         _ => number == 0,
     };
 
-    /// <summary>Runs a menu's ops as a trigger's, up to one that takes over from trek, which closes every menu. Whether something in them couldn't be done.</summary>
+    /// <summary>Runs a menu's ops as a trigger's, up to one that takes over from trek, which closes every menu. Whether the conditions held, and whether something in them couldn't be done.</summary>
     /// <param name="command">The command, or null for what the menu does as it comes up.</param>
-    private bool Run(CustomMenu menu, string? command, IReadOnlyList<ScriptOp>? conditions, IReadOnlyList<ScriptOp>? ops, int number)
+    private (bool IsMet, bool IsWrong) Run(CustomMenu menu, string? command, IReadOnlyList<ScriptOp>? conditions, IReadOnlyList<ScriptOp>? ops, int number)
     {
-        var (was, isWrong) = (Menus.IsRunning, false);
+        var (was, isWrong, isMet) = (Menus.IsRunning, false, false);
         var (warned, name) = (Menus.Warn, $"{menu.Record.Id} {command ?? "opens"}");
         Menus.IsRunning = true;
         // What the menus' ops can't do is said to them, and counts as wrong here.
@@ -138,7 +160,7 @@ public sealed partial class GameSession
                 Share = info is { Takes: MenuCommandTakes.Share } ? number / (float)MenuCommandInfo.Whole : null,
             };
             var done = Triggers.Do(Game, name, conditions, ops ?? [], call, _host.Warn, _relay, Trek.Use.Tell);
-            isWrong |= done.IsWrong;
+            (isMet, isWrong) = (done.IsMet, isWrong || done.IsWrong);
             // It's carried out as the next tick begins, as a trigger's is in one.
             if (done.TakeOver is { } takesOver)
                 _menusTakeOver ??= (takesOver, name);
@@ -147,6 +169,6 @@ public sealed partial class GameSession
         {
             (Menus.IsRunning, Menus.Warn) = (was, warned);
         }
-        return isWrong;
+        return (isMet, isWrong);
     }
 }

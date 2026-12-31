@@ -61,6 +61,9 @@ public sealed class CustomMenus(PluginSet plugins)
     /// <summary>What's done as one comes up, which runs its own ops, for the session. While that or a command runs, one that's opened comes up at once, over it.</summary>
     internal Action<CustomMenu>? CameUp { get; set; }
 
+    /// <summary>Told of one that's closed by the player or an op, and not by something else taking the screen.</summary>
+    internal Action<CustomMenu>? Went { get; set; }
+
     /// <summary>Whether a menu's ops are being run.</summary>
     internal bool IsRunning { get; set; }
 
@@ -143,11 +146,14 @@ public sealed class CustomMenus(PluginSet plugins)
     }
 
     /// <summary>Closes one that's up, whatever is over it.</summary>
-    internal void Close(CustomMenu menu)
+    /// <param name="isTaken">Whether that's as something else takes the screen.</param>
+    internal void Close(CustomMenu menu, bool isTaken = false)
     {
         if (!_up.Remove(menu))
             return;
         menu.Close();
+        if (!isTaken)
+            Went?.Invoke(menu);
         _leaving.Add(menu);
         if (_leaving.Count > MostOver)
             _leaving.RemoveAt(0);
@@ -157,7 +163,7 @@ public sealed class CustomMenus(PluginSet plugins)
     internal void CloseAll()
     {
         while (Top is { } top)
-            Close(top);
+            Close(top, isTaken: true);
     }
 
     /// <summary>A tick of those that are up and those that are going.</summary>

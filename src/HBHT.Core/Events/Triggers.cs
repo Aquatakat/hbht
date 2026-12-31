@@ -306,14 +306,14 @@ public sealed class Triggers
     /// Does ops that no event is behind, a menu's of a mod's own, as a trigger's are done, where its conditions hold: up to one that takes over from trek, which is handed back.
     /// </summary>
     /// <param name="who">Whose they are, for what can't be done to be said of.</param>
-    /// <returns>What takes over, and whether any of it couldn't be done.</returns>
-    public (ScriptOp? TakeOver, bool IsWrong) Do(GameState game, string who, IReadOnlyList<ScriptOp>? conditions, IReadOnlyList<ScriptOp> todo, Lua.LuaCall call, Action<string> warn, IScriptHost? host,
+    /// <returns>What takes over, whether any of it couldn't be done, and whether the conditions held.</returns>
+    public (ScriptOp? TakeOver, bool IsWrong, bool IsMet) Do(GameState game, string who, IReadOnlyList<ScriptOp>? conditions, IReadOnlyList<ScriptOp> todo, Lua.LuaCall call, Action<string> warn, IScriptHost? host,
         Action<string>? show)
     {
         var ops = new ScriptOps(game.Flags, game, game.Random.World, game.StateFlagsRecord.RandomSkillChecks, host);
         var isWrong = false;
         if (conditions is not null && !conditions.All(c => Holds(game, ops, null, BattleOutcome.None, null, null, null, c, call)))
-            return (null, false);
+            return (null, false, false);
         foreach (var op in todo)
         {
             IReadOnlyList<ScriptOp> asked = [op];
@@ -325,14 +325,14 @@ public sealed class Triggers
             foreach (var one in asked)
             {
                 if (TakesOver(one))
-                    return (one, isWrong);
+                    return (one, isWrong, true);
                 if (BattleEvents.Refuses(one, null) is { } refused)
                     Warn($"{who}: {refused} It's passed over.");
                 else
                     Apply(game, ops, who, "a menu's command", one, Warn, show, null, null);
             }
         }
-        return (null, isWrong);
+        return (null, isWrong, true);
 
         void Warn(string text)
         {

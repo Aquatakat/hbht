@@ -90,3 +90,15 @@ public sealed record MenuOwnCommand(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuCommandTakes Takes = MenuCommandTakes.Nothing,
     string? List = null,
     MenuOwnButton? Button = null);
+
+/// <summary>What a menu of a mod's own sounds like. Whatever it leaves out is the game's own menus' sound, and one that's there and names none is silent.</summary>
+/// <param name="Opens">As it comes up. The game's is that of a popup's.</param>
+/// <param name="Closes">As it goes, and as B does the command <c>back</c>.</param>
+/// <param name="Cursor">As the stick moves the cursor, or goes to another list.</param>
+/// <param name="Choice">As a command is done.</param>
+/// <param name="Refused">As one isn't, by its <c>if</c> or for something in it that can't be. The game's is that of a wrong cheat code.</param>
+public sealed record MenuOwnSounds(MenuOwnSound? Opens = null, MenuOwnSound? Closes = null, MenuOwnSound? Cursor = null, MenuOwnSound? Choice = null, MenuOwnSound? Refused = null);
+
+/// <summary>One of a menu's sounds.</summary>
+/// <param name="Sound">What's played, or null for nothing.</param>
+public sealed record MenuOwnSound([property: RefersTo(RecordTypes.Sequence)] RecordId? Sound = null);

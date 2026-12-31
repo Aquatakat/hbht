@@ -121,6 +121,7 @@ public enum MenuTextAlign
 /// <param name="Lua">The Lua that draws with it, or null for none.</param>
 /// <param name="Own">What that Lua sets for the menu to show, by name, as the model's values are bound.</param>
 /// <param name="HeldBy">For one of that kind, whether the game stands still under it, which it does where this is left out. False has the world go on, though the player still has only the menu.</param>
+/// <param name="Sounds">For one of that kind, what it sounds like where it isn't as the game's own menus do.</param>
 public sealed record MenuRecord([property: JsonPropertyOrder(-1)] RecordId Id, [property: JsonPropertyOrder(-1)] MenuKind Kind, [property: JsonPropertyOrder(-1)] MenuResolution Resolution,
     IReadOnlyDictionary<string, MenuElement> Elements, [property: JsonPropertyOrder(-1)] string? Label = null, [property: JsonPropertyOrder(-1)] float FadeIn = 0,
     [property: JsonPropertyOrder(-1)] float FadeOut = 0,
@@ -129,7 +130,7 @@ public sealed record MenuRecord([property: JsonPropertyOrder(-1)] RecordId Id, [
     [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuTransition>? Transitions = null,
     [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuOwnValue>? Values = null, [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuOwnCommand>? Commands = null,
     [property: JsonPropertyOrder(-1), OpPlace(OpUse.Trigger)] IReadOnlyList<ScriptOp>? Opens = null, [property: JsonPropertyOrder(-1)] bool? HeldBy = null,
-    [property: JsonPropertyOrder(-1)] MenuLua? Lua = null, [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuOwnValue>? Own = null)
+    [property: JsonPropertyOrder(-1)] MenuLua? Lua = null, [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuOwnValue>? Own = null, [property: JsonPropertyOrder(-1)] MenuOwnSounds? Sounds = null)
 {
     /// <summary>The most elements there are in a menu and all the parts it holds.</summary>
     public const int MostInAll = 1024;

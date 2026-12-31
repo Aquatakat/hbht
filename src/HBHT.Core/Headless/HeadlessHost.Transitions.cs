@@ -149,9 +149,14 @@ public sealed partial class HeadlessHost : ITrekHost, IPauseMenuHost, ICombatHos
 
     // The pause menu's asks.
 
+    /// <summary>Told of each sound that a menu makes, or null for no one listening.</summary>
+    public Action<Audio.OneShot>? Heard { get; set; }
+
     /// <summary>The menu's sounds and the scroll's steps: nothing to hear or draw. The scroll takes as long as in play, by the core's own count.</summary>
     void IPauseMenuHost.Cue(PauseMenuCue cue)
     {
+        if (cue is MenuSoundCue { Sound: var sound })
+            Heard?.Invoke(sound);
     }
 
     /// <summary>The System tab's Save, as the runtime's (<c>Game.SaveTo</c>) with no screenshot beside it.</summary>

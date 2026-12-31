@@ -390,7 +390,7 @@ public sealed class ModSoundFilesTests : IDisposable
         Assert.Equal(
         [
             "ChunkRecord.Music", "CinematicShot.Music", "CinematicSound.Sound", "ContainerKindRecord.Sound", "MagicPresentation.Sound", "MapSetRecord.Music",
-            "MenuSounds.Accept", "MenuSounds.Back", "MenuSounds.CheatAccepted", "MenuSounds.CheatRejected", "MenuSounds.Cursor", "MenuSounds.LevelUp", "MenuSounds.Member", "MenuSounds.PageCursor", "MenuSounds.TabBack", "MenuSounds.TabForward",
+            "MenuOwnSound.Sound", "MenuSounds.Accept", "MenuSounds.Back", "MenuSounds.CheatAccepted", "MenuSounds.CheatRejected", "MenuSounds.Cursor", "MenuSounds.LevelUp", "MenuSounds.Member", "MenuSounds.PageCursor", "MenuSounds.TabBack", "MenuSounds.TabForward",
             "SoundKey.Sounds", "SoundObject.Sound", "SoundPlay.Sound", "SoundsRecord.CreditsMusic", "SoundsRecord.Experience", "SoundsRecord.Explosions", "SoundsRecord.GoldGained", "SoundsRecord.GoldPaid", "SoundsRecord.Rain", "SoundsRecord.TitleMusic",
             "TimedSound.Sound", "WeaponStats.Sounds",
         ], fields);
