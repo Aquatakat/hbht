@@ -172,6 +172,42 @@ public sealed class TrekHudMenuTests(Na10Import fixture) : IDisposable
         hud.Rules.PressB();
         hud.Tick(28);
         Assert.Equal(240, hud["frame", 0].Image.Top);
+
+        // Turned back on their way, they keep their pace: up for 10 ticks, and down again in 10.
+        hud.Rules.PressB();
+        hud.Tick(10);
+        Assert.Equal(220, hud["frame", 0].Image.Top);
+        hud.Rules.PressB();
+        hud.Tick(5);
+        Assert.Equal(230, hud["frame", 0].Image.Top);
+        hud.Tick(5);
+        Assert.Equal(240, hud["frame", 0].Image.Top);
+    }
+
+    /// <summary>The minimap's box and the plan in it turn back together.</summary>
+    [Fact]
+    public void AMinimapTurnedBackHalfWayKeepsItsPieceInItsBox()
+    {
+        var hud = new Hud(fixture.Data.Set, 4, isOutdoors: false);
+        hud.Tick(80);
+        Assert.True(hud.Rules.Minimap.Showing);
+        var there = Now();
+        hud.Rules.PressB();
+        List<string> ways = [there];
+        for (var i = 0; i < 12; i++)
+        {
+            hud.Tick();
+            ways.Add(Now());
+        }
+        Assert.Equal(13, ways.Distinct().Count());
+        hud.Rules.PressB();
+        for (var i = 11; i >= 0; i--)
+        {
+            hud.Tick();
+            Assert.Equal(ways[i], Now());
+        }
+
+        string Now() => $"{hud["minimap"].Image} {hud["plan"].Inside} {string.Join(' ', hud.Map.Select(p => p.Place))}";
     }
 
     /// <summary>In every map set that has a minimap, whole and small, from each of its chunks: where the box and the player's piece are.</summary>

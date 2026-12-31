@@ -242,7 +242,7 @@ public sealed class MenuMotionTests(MenuWorld world) : IClassFixture<MenuWorld>
     }
 
     [Fact]
-    public void AGlideTurnedBackGoesFromWhereItIsAndTakesItsTimeAgain()
+    public void AGlideTurnedBackGoesAtItsPaceFromWhereItIs()
     {
         var model = new HudModel();
         var run = world.Run(model, Sliding);
@@ -251,11 +251,40 @@ public sealed class MenuMotionTests(MenuWorld world) : IClassFixture<MenuWorld>
         Assert.Equal(40, BoxOf(run, "a").Left);
         model.Raise(false);
         Tick(run, model);
-        Assert.Equal(38, BoxOf(run, "a").Left);
-        Tick(run, model, 18);
-        Assert.Equal(2, BoxOf(run, "a").Left);
+        Assert.Equal(35, BoxOf(run, "a").Left);
+        // And back again, as if it had never turned.
+        Tick(run, model, 2);
+        model.Raise(true);
+        Tick(run, model, 15);
+        Assert.Equal(100, BoxOf(run, "a").Left);
+        // Once there, going back is a way of its own.
+        model.Raise(false);
+        Tick(run, model, 10);
+        Assert.Equal(50, BoxOf(run, "a").Left);
+        Tick(run, model, 9);
+        Assert.Equal(5, BoxOf(run, "a").Left);
         Tick(run, model);
         Assert.Equal(0, BoxOf(run, "a").Left);
+    }
+
+    [Fact]
+    public void AGlideSentSomewhereNewTakesItsWholeTimeFromWhereItIs()
+    {
+        var model = new HudModel();
+        var run = world.Run(model, Hud(("a", Picture() with { X = new MenuValue<int>(MenuModels.MoonPhase, null, [new(0, 0), new(1, 100), new(2, 240)]), Glide = 20 })));
+        Phase(1);
+        Tick(run, model, 8);
+        Phase(2);
+        Tick(run, model, 5);
+        Assert.Equal(90, BoxOf(run, "a").Left);
+        // It set out from 40, which isn't where 0 is.
+        Phase(0);
+        Tick(run, model, 10);
+        Assert.Equal(45, BoxOf(run, "a").Left);
+        Tick(run, model, 10);
+        Assert.Equal(0, BoxOf(run, "a").Left);
+
+        void Phase(int phase) => (model.Phase, model.Version) = (phase, model.Version + 1);
     }
 
     [Fact]

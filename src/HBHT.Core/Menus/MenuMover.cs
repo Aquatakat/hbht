@@ -91,7 +91,7 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
 
     public void Follow(MenuValue<Rgba> tint) => _liveTint = tint;
 
-    /// <summary>Sets out for where it's to be from where the same element was.</summary>
+    /// <summary>Sets out for where it's to be from where the same element was. Turned back to where it set out from, it goes as fast as it was going; sent anywhere else, it takes its whole time.</summary>
     /// <param name="was">The element as the last layout had it.</param>
     /// <param name="from">The tick it sets out at.</param>
     /// <param name="isPlaced">Whether a new place or size is somewhere to go. It isn't where the screen is another size: it goes on then as far off as it was.</param>
@@ -102,10 +102,17 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
         {
             if (_goal[i] == was._goal[i] || i <= (int)MenuChannel.Height && !isPlaced)
                 _ways[i] = was._ways[i];
-            else if (isSeen && !IsFollowing((MenuChannel)i))
+            else if (!isSeen || IsFollowing((MenuChannel)i))
+                continue;
+            else if (was._ways[i].Off != 0 && IsBack(_goal[i] - was._goal[i], was._ways[i].Off) && from - was._ways[i].From is var gone && gone < part.Element.Glide)
+                _ways[i] = new Way { Off = -was._ways[i].Off, From = from - part.Element.Glide + Math.Max(gone, 0) };
+            else
                 _ways[i] = new Way { Off = MenuBinding.Finite(was._goal[i] + was.Left(i, from) - _goal[i]), From = from };
         }
     }
+
+    /// <summary>Whether going so far on is going back to where a way so far off began.</summary>
+    internal static bool IsBack(float on, float off) => Math.Abs(on - off) < 0.001f;
 
     private bool IsFollowing(MenuChannel channel) => channel is >= MenuChannel.Red and <= MenuChannel.Alpha ? _liveTint is not null : _live?.Exists(l => l.Channel == channel) == true;
 

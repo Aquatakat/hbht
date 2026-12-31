@@ -84,6 +84,8 @@ internal sealed class MenuMinimap(string name, float scale, Func<RecordId, (int 
         var place = PlaceOf(plan);
         if (isAfresh || place != _place && !isSeen)
             _off = default;
+        else if (place != _place && _off != default && MenuMover.IsBack(place.X - _place.X, _off.X) && MenuMover.IsBack(place.Y - _place.Y, _off.Y) && from - _from < SlideTicks)
+            (_off, _from) = ((-_off.X, -_off.Y), from - SlideTicks + Math.Max(from - _from, 0));
         else if (place != _place)
         {
             var (x, y) = Off(from);
