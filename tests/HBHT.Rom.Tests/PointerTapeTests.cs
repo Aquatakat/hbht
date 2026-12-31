@@ -134,7 +134,8 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
     /// Plays <paramref name="play"/> from story save C with a recording, then its tape: every tick of the replay has the menus' cursors where
     /// they were, and nothing on the tape was refused.
     /// </summary>
-    private void PlaysAgain(Action<HeadlessHost, Action<int>> play, Action<string>? onTape = null)
+    /// <param name="under">What the tape is played again with, or null for what it was recorded with.</param>
+    private void PlaysAgain(Action<HeadlessHost, Action<int>> play, Action<string>? onTape = null, PluginSet? under = null)
     {
         var root = Path.Combine(Path.GetTempPath(), "hbht-tape-" + Guid.NewGuid().ToString("N"));
         try
@@ -155,7 +156,7 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
             recording.Dispose();
             var tape = Assert.Single(SessionTape.Segments(recording.Folder));
             onTape?.Invoke(tape);
-            var result = TapeReplay.Run(Data.Set, tape, visit: (replay, tick) =>
+            var result = TapeReplay.Run(under ?? Data.Set, tape, visit: (replay, tick) =>
             {
                 if (played[(int)tick.Tick] is { Length: > 0 } was)
                     Assert.Equal((tick.Tick, was), (tick.Tick, Cursors(replay.Session)));
@@ -286,7 +287,35 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
 
     /// <summary>The pause menu's menus that are records, the Theatre's page and the question over it all, ask for what a button does there, on the tape, and for nothing where they aren't what's up.</summary>
     [Fact]
-    public void ThePauseMenusOwnAsksPlayAgainFromTheTape() => PlaysAgain((host, run) =>
+    public void ThePauseMenusOwnAsksPlayAgainFromTheTape() => PlaysAgain(PlayTheMenus);
+
+    /// <summary>The tape says what was asked and which row was pointed at, and nothing of how the menus are drawn, so it plays again under others: the Theatre's in two parts with a list each, whose rows change, and a popup that takes its time to go, both native.</summary>
+    [Fact]
+    public void ATapePlaysAgainUnderAnotherModsMenus()
+    {
+        using var temp = new TempPlugins();
+        PlaysAgain(PlayTheMenus, under: Data.With(temp, ("other", OtherMenus)));
+    }
+
+    private const string OtherMenus = """
+        [{ "id": "other:menu/panel", "kind": "Part", "resolution": "Lines", "parameters": { "title": { "kind": "Text" }, "asks": { "kind": "Command" } }, "elements": {
+            "whole": { "width": 120, "height": 80, "group": true, "opacity": 0.8 },
+            "title": { "parent": "whole", "text": "{title}", "look": "aidyn:menulook/theatre_film", "press": "asks" },
+            "room": { "parent": "whole", "y": 20, "width": 120, "height": 48, "slot": true } } },
+         { "id": "other:menu/film", "kind": "Part", "resolution": "Lines", "parameters": { "says": { "kind": "Text" }, "lit": { "kind": "Flag" } }, "elements": {
+            "film": { "width": "fill", "height": 14, "change": { "on": "lit", "ticks": 16 } },
+            "says": { "parent": "film", "text": "{says}", "look": "aidyn:menulook/theatre_film" } } },
+         { "patch": "aidyn:menu/popup", "resolution": "Native", "fadeOut": 40 },
+         { "patch": "aidyn:menu/theatre", "resolution": "Native", "elements": { "title": null, "films": null, "film": null, "above": null, "below": null,
+            "one": { "parent": "page", "menu": "other:menu/panel", "with": { "title": "One", "asks": "back" } },
+            "two": { "parent": "page", "x": 170, "menu": "other:menu/panel", "with": { "title": "Two" } },
+            "one_list": { "parent": "one", "width": 120, "height": 48, "stack": "Column", "rows": { "bind": "films", "as": "film" }, "scroll": { "ticks": 12 } },
+            "two_list": { "parent": "two", "width": 120, "height": 48, "stack": "Column", "rows": { "bind": "films", "as": "film" }, "scroll": {} },
+            "one_film": { "parent": "one_list", "width": "fill", "menu": "other:menu/film", "with": { "says": { "bind": "film.text" }, "lit": { "bind": "film.chosen" } } },
+            "two_film": { "parent": "two_list", "width": "fill", "menu": "other:menu/film", "with": { "says": { "bind": "film.text" }, "lit": { "bind": "film.chosen" } } } } }]
+        """;
+
+    private static void PlayTheMenus(HeadlessHost host, Action<int> run)
     {
         OpenMenu(host, run);
         host.Press(MenuAction.TabPrevious);
@@ -317,7 +346,11 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
         Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Popup, MenuModels.Accept));
         Assert.Equal((true, (IPopup?)null), (asked.IsClosed, host.Session.Menu.Popup));
         run(5);
-    });
+        // The menu closes, and trek goes on.
+        host.Press(MenuAction.Back);
+        run(200);
+        Assert.False(host.Session.Menu.IsOpen);
+    }
 
     /// <summary>A tape names what the pointer was on, and reads whatever format it says it is up to the newest.</summary>
     [Fact]
