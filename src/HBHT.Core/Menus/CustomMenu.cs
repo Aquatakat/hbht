@@ -56,6 +56,11 @@ public sealed class CustomMenu
     /// <summary>Whether the game stands still under it.</summary>
     public bool Holds => Record.HeldBy != false;
 
+    /// <summary>Which way the player scrolls its pages (<see cref="MenuScroll.Pace"/>), where none of its lists has a cursor to move.</summary>
+    private readonly ScrollHold _hold = new();
+
+    public int Scrolling => _hold.Way;
+
     /// <summary>What it's stepped by, which goes on once it has closed, for it to fade out.</summary>
     public MenuClock Clock { get; } = new();
 
@@ -122,9 +127,18 @@ public sealed class CustomMenu
         return true;
     }
 
-    /// <summary>Moves the cursor of the list that the stick is in. Whether there was anywhere to go.</summary>
+    /// <summary>A 60 Hz tick, with which way is held of up and down.</summary>
+    internal void Step(int held)
+    {
+        Clock.Step();
+        _hold.Step(_cursors.Count > 0 || IsClosed ? 0 : held);
+    }
+
+    /// <summary>Moves the cursor of the list that the stick is in, or where there's none, scrolls. Whether there was a cursor with anywhere to go.</summary>
     internal bool Move(int by)
     {
+        if (_cursors.Count == 0)
+            _hold.Press(by);
         if (!_lists.TryGetValue(Focus, out var its) || its.List.Rows.Count < 2)
             return false;
         its.List.Move(by);
@@ -195,6 +209,8 @@ public sealed class CustomModel(CustomMenu menu, IMenuModel? game = null) : IMen
     public int Cursor(string list) => Every.List(list) is null ? Menu.CursorOf(list) : -1;
 
     public bool IsUsed(string list) => Menu.Focus == list;
+
+    public int Held(string list) => Menu.Scrolling;
 
     public object? Value(string list, int row, string name) => Every.List(list) is null ? Menu.Value(list, row, name) : game?.Value(list, row, name);
 }

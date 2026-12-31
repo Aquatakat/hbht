@@ -64,7 +64,7 @@ public sealed class WorldTabRomTests(Na10Import fixture)
         // The captures show entries 64, 65, 67 and 68 at the foot; 66 isn't set.
         Assert.Equal(32, journal.Entries.Count);
         Assert.StartsWith("At last I have joined with my darker self.", journal.Entries[^1].Text);
-        Assert.Equal(31, journal.Cursor);
+        Assert.Equal(31, journal.Start);
     }
 
     [Fact]

@@ -40,11 +40,8 @@ public sealed partial class MenuSample(MenuKind kind, IReadOnlyDictionary<string
     /// <summary>Whether none of its lists' rows is the one chosen, as beside another tab.</summary>
     public bool HasNoCursor { get => _hasNoCursor; init => _hasNoCursor = value; }
 
-    /// <summary>The row its cursors are on to begin with.</summary>
+    /// <summary>The row its cursors are on to begin with, and that one that's scrolled freely has in sight.</summary>
     public int Starts { get; init; }
-
-    /// <summary>The values that go by the row its first list's cursor is on, or null for a kind with none.</summary>
-    public Func<string, int, object?>? ByCursor { get; init; }
 
     public MenuModel Declared => _model;
 
@@ -88,7 +85,7 @@ public sealed partial class MenuSample(MenuKind kind, IReadOnlyDictionary<string
 
     public int Version { get; private set; } = 1;
 
-    public object? Value(string name) => _model.Value(name) is { IsMoving: true } ? Moving(name) : play?.Turns?.LastOrDefault(t => t.At <= _moved && t.Name == name).Value ?? (_values.TryGetValue(name, out var its) ? its : ByCursor!(name, Cursor(_model.Lists[0].Name)));
+    public object? Value(string name) => _model.Value(name) is { IsMoving: true } ? Moving(name) : play?.Turns?.LastOrDefault(t => t.At <= _moved && t.Name == name).Value ?? _values[name];
 
     public string[] Transitions(bool isClosing) =>
         kind == MenuKind.Pause ? PauseFrame.Names(isClosing, (PauseTab)(int)_values[MenuModels.Tab]!, (bool)_values[MenuModels.TabAlone]!) : isClosing ? MenuTracks.Closing : MenuTracks.Opening;
@@ -96,6 +93,8 @@ public sealed partial class MenuSample(MenuKind kind, IReadOnlyDictionary<string
     public int Rows(string list) => _lists[list].Count;
 
     public int Cursor(string list) => HasNoCursor ? -1 : _cursors.GetValueOrDefault(list, Starts);
+
+    public int Start(string list) => Starts;
 
     public object? Value(string list, int row, string name) => _lists[list][row][name] is Func<int, float> its ? its(_moved) : _lists[list][row][name];
 
@@ -257,17 +256,17 @@ public static partial class MenuSituations
     [
         new("message", "A message", _ => Pop("There's nothing in it.")),
         new("long-message", "A long message", _ => Pop("The well is dry. Someone has let a rope down it, and at the foot of that there's a lantern, still warm.")),
-        new("question", "A question", _ => Pop("Do you want to climb down?", room: 180, answers: 2)),
-        new("long-question", "A long question", _ => Pop("The rope is old, and it's a long way to the foot of the well. Do you want to climb down all the same?", room: 180, answers: 2)),
-        new("most-answers", "A question with many answers", _ => Pop("Who goes first?", room: 180, answers: Answers.Length)),
-        new("damage", "What a trap did", _ => Pop("The rope broke!\nMaren took 12 points of damage.", isDamage: true)),
-        new("most-damage", "What a trap did to four", _ => Pop("The rope broke!\nMaren took 12 points of damage.\nTheodosia took 9 points of damage.\nWill took 7 points of damage.\nOdo took 15 points of damage.", isDamage: true)),
+        new("question", "A question", _ => Pop("Do you want to climb down?", answers: 2)),
+        new("long-question", "A long question", _ => Pop("The rope is old, and it's a long way to the foot of the well. Do you want to climb down all the same?", answers: 2)),
+        new("most-answers", "A question with many answers", _ => Pop("Who goes first?", answers: Answers.Length)),
+        new("damage", "What a trap did", _ => Pop("The rope broke!\nMaren took 12 damage.", about: PopupAbout.Trap)),
+        new("most-damage", "What a trap did to four", _ => Pop("The rope broke!\nMaren took 12 damage.\nTheodosia took 9 damage.\nWill took 7 damage.\nOdo took 15 damage.", about: PopupAbout.Trap)),
         new("made", "How making something went", _ => Pop("You've plaited a fine new rope.", about: PopupAbout.Making)),
-        new("must-take", "What must be taken", _ => Pop("There's something here that you can't leave behind.", MenuMessage.MustTakeWidth, about: PopupAbout.MustTake)),
+        new("must-take", "What must be taken", _ => Pop("There's something here that you can't leave behind.", about: PopupAbout.MustTake)),
         new("menu-question", "A question in the pause menu", _ => Pop("Do you want to leave the rest of the rope?", answers: 2, about: PopupAbout.Question)),
         new("warning", "A question that says what would be lost", _ => Pop("The rope will be gone.", answers: 3, about: PopupAbout.Warning)),
         new("save-question", "The save screen's question", _ => Pop("Is this the one to save over?", answers: 2, about: PopupAbout.Save)),
-        new("amount", "How many to sell or drop", _ => Pop("How many of the lanterns do you want to sell?", 160, answers: 5, about: PopupAbout.Amount)),
+        new("amount", "How many to sell or drop", _ => Pop("How many of the lanterns do you want to sell?", answers: 5, about: PopupAbout.Amount)),
     ];
 
     private static readonly IReadOnlyList<MenuSituation> Theatre =
@@ -290,13 +289,10 @@ public static partial class MenuSituations
         })],
     });
 
-    private static MenuSample Pop(string text, int room = MenuMessage.MaxWidth, int answers = 0, bool isDamage = false, PopupAbout about = PopupAbout.Anything) => new(MenuKind.Popup, new Dictionary<string, object?>
+    private static MenuSample Pop(string text, int answers = 0, PopupAbout about = PopupAbout.Anything) => new(MenuKind.Popup, new Dictionary<string, object?>
     {
         [MenuModels.PopupText] = text,
-        [MenuModels.PopupLines] = text.Split('\n').Length,
-        [MenuModels.PopupRoom] = isDamage ? MenuRecord.Furthest : room,
-        [MenuModels.PopupDamage] = isDamage,
-        [MenuModels.PopupSubject] = (isDamage ? PopupAbout.Trap : about).ToString(),
+        [MenuModels.PopupSubject] = about.ToString(),
     }, new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>
     {
         [MenuModels.Choices] = [.. Answers.Take(answers).Select((a, i) => new Dictionary<string, object?> { [MenuModels.ChoiceText] = a, [MenuModels.ChoiceNumber] = i + 1 })],

@@ -34,9 +34,6 @@ public sealed class BattleScreen : IMenuClock
         if (_popup is { IsClosed: false } up && up.Text != says)
             up.Close();
         if (says is not null && _popup is not { IsClosed: false })
-            _popup = new MenuPopup(this, says, frame.Aura is { } aura && says == aura ? AuraRoom(aura) : MenuMessage.MaxWidth, PopupAbout.Anything, []);
+            _popup = new MenuPopup(this, says, PopupAbout.Anything, []);
     }
-
-    /// <summary>How wide Sense Aura's popup may be (<c>Entity.SenseAura</c>'s message box, the Party tab's): seven pixels a character of its longest line.</summary>
-    private static int AuraRoom(string aura) => 7 * aura.Split('\n').Max(l => l.Length);
 }

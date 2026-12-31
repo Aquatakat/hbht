@@ -44,9 +44,9 @@ public sealed class TrekPopup : IPopup
 
     private readonly PopupFade _fade = new(MenuOverlay.MessageStep);
 
-    private TrekPopup(TrekPopupKind kind, string text, int? room = null, IReadOnlyList<string>? choices = null)
+    private TrekPopup(TrekPopupKind kind, string text, IReadOnlyList<string>? choices = null)
     {
-        (Kind, Text, Room, Choices) = (kind, text, room, new MenuList<string>(choices ?? []));
+        (Kind, Text, Choices) = (kind, text, new MenuList<string>(choices ?? []));
         // Made on a press, it steps once before that frame is drawn.
         _fade.Advance();
     }
@@ -79,9 +79,6 @@ public sealed class TrekPopup : IPopup
 
     public string Text { get; }
 
-    /// <summary>The widest its text is to be, in the pixels of the original's screen, or null for as wide as it is.</summary>
-    public int? Room { get; }
-
     /// <summary>A choice's options, with the cursor; empty for a message.</summary>
     public MenuList<string> Choices { get; }
 
@@ -98,10 +95,9 @@ public sealed class TrekPopup : IPopup
             _fade.Advance();
     }
 
-    /// <summary>A message whose text is no wider than <paramref name="room"/>, 150 for most (<c>TrekTextPopup</c>).</summary>
-    public static TrekPopup Message(string text, int room = MenuMessage.MaxWidth) => new(TrekPopupKind.Message, text, room);
+    public static TrekPopup Message(string text) => new(TrekPopupKind.Message, text);
 
     public static TrekPopup Damage(string text) => new(TrekPopupKind.Damage, text);
 
-    public static TrekPopup Choice(string text, int room, IReadOnlyList<string> choices) => new(TrekPopupKind.Choice, text, room, choices);
+    public static TrekPopup Choice(string text, IReadOnlyList<string> choices) => new(TrekPopupKind.Choice, text, choices);
 }

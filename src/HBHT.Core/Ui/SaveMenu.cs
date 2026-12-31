@@ -279,7 +279,7 @@ public sealed class SaveMenu
 
     private void Ask(int line, IReadOnlyList<string> answers) => Ask(Text(line), answers);
 
-    // WidgetChoiceDia, in off-white.
+    // WidgetChoiceDia.
     private void Ask(string question, IReadOnlyList<string> answers)
     {
         Overlay.Ask(MenuChoice.Question(question, answers, PopupAbout.Save));

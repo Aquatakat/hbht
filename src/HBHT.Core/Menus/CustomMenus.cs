@@ -167,15 +167,16 @@ public sealed class CustomMenus(PluginSet plugins)
     }
 
     /// <summary>A tick of those that are up and those that are going.</summary>
-    internal void Step()
+    /// <param name="held">Which way the player holds of up and down, for the one on top: 1 is down, −1 up and 0 neither.</param>
+    internal void Step(int held)
     {
         _opened = 0;
         foreach (var menu in _up)
-            menu.Clock.Step();
+            menu.Step(menu == Top ? held : 0);
         for (var i = _leaving.Count - 1; i >= 0; i--)
         {
             var menu = _leaving[i];
-            menu.Clock.Step();
+            menu.Step(0);
             if (menu.Clock.Ticks - menu.ClosedFrom > Math.Clamp(menu.Record.FadeOut, 0, MenuRecord.Longest) + MenuTransition.Longest)
                 _leaving.RemoveAt(i);
         }

@@ -376,17 +376,16 @@ public enum MenuKeep
     InSight,
     /// <summary>The cursor's row is in the middle, but near the list's ends.</summary>
     Middle,
-    /// <summary>
-    /// What's being read: up and down go to the next row that isn't wholly in sight that way, wherever the cursor is, and on for as long as they're held. It starts at the cursor's row, or at the end where that has it in sight.
-    /// </summary>
-    Reading,
 }
 
-/// <summary>A list that scrolls (docs/systems/menus.md#a-list-that-scrolls). The wheel moves it too.</summary>
-/// <param name="Ticks">How many ticks it takes to get there. There are 60 in a second. 0 is at once.</param>
+/// <summary>
+/// A list that scrolls (docs/systems/menus.md#a-list-that-scrolls). One with a cursor follows it, by <c>ticks</c>, <c>keep</c>, <c>step</c> and <c>carriesCursor</c>. One with none is a page to read, scrolled freely by its
+/// <c>pace</c>. The wheel moves either.
+/// </summary>
+/// <param name="Ticks">How many ticks it takes to be at rest with the cursor's row in sight, however far that is. There are 60 in a second. 0 is at once.</param>
 /// <param name="Keep">Whether the cursor's row is only kept in sight, or in the middle.</param>
 /// <param name="Step">Has it stop only at every so many of the menu's units, such as from one row to the next where they're all as tall, so that none is cut in two. None is anywhere.</param>
-/// <param name="Pace">How many of the menu's units it goes in a tick, in place of <c>ticks</c>, so that a long way takes longer than a short one. Sent on before it's there, it goes faster, to be there as soon as it would have been.</param>
+/// <param name="Pace">For a list with no cursor, how many of the menu's units it goes in a tick while up or down is held. Let go, it stops where it is.</param>
 /// <param name="Ends">How much room there is before the first row and after the last, which goes by with them, as for edges that fade.</param>
 /// <param name="CarriesCursor">Whether the wheel brings the cursor along where the pointer is on no row, to the nearest that's still in sight. Otherwise it leaves the cursor where it is, in sight or not. With the pointer on a row, that's the cursor's.</param>
 public sealed record MenuScroll(float Ticks = 0, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuKeep Keep = MenuKeep.InSight, int? Step = null,

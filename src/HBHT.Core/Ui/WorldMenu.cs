@@ -102,13 +102,14 @@ public sealed class WorldMenu
             (Cursor, MovedFrom) = (to, Ticks);
     }
 
-    /// <summary>The pointer on Camp or Journal, as <see cref="WorldChoice"/>'s number, or on an entry of the journal while that's up (<see cref="Pointed.Row"/>). Whether what it was on is there.</summary>
+    /// <summary>
+    /// The pointer on Camp or Journal, as <see cref="WorldChoice"/>'s number (<see cref="Pointed.Row"/>). Whether what it was on is there. While the journal is up only a tape from when the pointer could be on one of its
+    /// entries says so, and it does nothing.
+    /// </summary>
     public bool Point(Pointed on, int at)
     {
         if (on != Pointed.Row || Message is not null)
             return false;
-        if (Journal is { } journal)
-            return journal.Point(at);
         MoveCursor(at == (int)WorldChoice.Camp ? -1 : 1);
         return true;
     }

@@ -213,18 +213,18 @@ A `Lines` menu's boxes and pictures are drawn on quarters of a unit, as 1.0 hand
 
 ### A list that scrolls
 
-`scroll` on the element with `rows` cuts them off at its padding and keeps the cursor's row in sight. It needs a height, or a most, and a width, as it's laid out by those of its rows that are in sight alone; `stack` is `Column`.
+`scroll` on the element with `rows` cuts them off at its padding. It needs a height, or a most, and a width, as it's laid out by those of its rows that are in sight alone; `stack` is `Column`. A list with a cursor keeps the cursor's row in sight, and one with none is [scrolled freely](#a-list-thats-scrolled-freely), by its `pace`.
 
 | Field | |
 | --- | --- |
-| `ticks` | How long it takes to get there, 0 for at once, by the element's `ease` |
-| `pace` | How many units it goes in a tick, in place of `ticks`, so that a long way takes longer. It keeps to that however often it's sent on, but in a list that's read, which goes faster then, to be there as soon as the longer of the two ways would have been |
-| `keep` | `InSight`, only as far as the cursor's row needs, or `Middle`, with it in the middle but near the ends, or `Reading`, [below](#a-list-thats-read) |
+| `ticks` | How long it takes to be at rest, however far it has to go, 0 for at once, by the element's `ease` |
+| `pace` | For a list with no cursor: how many units it goes in a tick while up or down is held |
+| `keep` | `InSight`, only as far as the cursor's row needs, or `Middle`, with it in the middle but near the ends |
 | `ends` | Room before the first row and after the last, which goes by with them, for edges that fade |
 | `step` | Has it stop only at every so many units, such as a row and its gap, so that no row is cut in two. For `Middle` that's how the game's own pages go |
 | `carriesCursor` | Has the wheel bring the cursor along where the pointer is on no row, to the nearest that's wholly in sight. Otherwise it leaves the cursor where it is |
 
-- **The core knows the cursor's row and no more.** Where the view is belongs to `MenuScroller`, and is in no save and on no tape.
+- **The core knows the cursor's row and no more,** or for a list with none, which way is held. Where the view is belongs to `MenuScroller`, and is in no save and on no tape.
 - **Rows can be of any height,** a heading in one and a wrapped text in another. One that's taller than the window is seen from its top.
 - **Every row is measured, once** for as long as what's in it says the same, and only those that will be in sight on the way are laid out. So one of thousands costs a look at each row's values when the menu changes, and nothing else.
 - **It begins at its first row, and with the cursor's in sight,** each time the menu starts on something new (`IMenuModel.StartedFrom`), whatever it was left at.
@@ -232,9 +232,16 @@ A `Lines` menu's boxes and pictures are drawn on quarters of a unit, as 1.0 hand
 - **The wheel** turns the list that's under the pointer, a `step` or a row for a notch (`MenuRun.Turn`). **The cursor goes to the row that comes under the pointer** (`MenuCarried`), as where the pointer is on a row that's the cursor's, and what's said of a row is what a click takes. It goes to the core and the tape as a pointed row does, and in a list that takes a while to get there it's the row that will be there. With the pointer on no list, in a tab the wheel turns the one that the cursor is in (`TurnUsed`), and the cursor stays, in sight or not. The view stays where the wheel left it until the cursor is on another row, and a row that's pointed at doesn't move it either (`Hold`). A list with `carriesCursor` that's turned with no pointer on it says which row the cursor is to be on: for a menu whose button chooses the cursor's row as it's let go, so that what's chosen is always seen.
 - **`<list>.above` and `.below`** are as it will be once it's there. A layout that those change is gone through once more. A list that two elements show has more if either does, and each scrolls by itself: pointed at in one, the other goes to that row.
 
-#### A list that's read
+#### A list that's scrolled freely
 
-With `"keep": "Reading"` the list goes by what's in sight and not by the cursor, as the journal does. Down goes to the foot of the first row that isn't wholly in sight, and up to the top of the first above, so each press shows something new, and a row that's taller than the list is read a window at a time with nothing passed over. Held, it goes on with no wait. The core knows nothing of that: the model counts the presses down, less those up (`IMenuModel.Steps`), and says which way is held (`Held`), and `MenuScroller.Read` does the rest. It starts with the cursor's row in sight, at the list's foot where that has it. The wheel is a press for each notch. A menu whose list keeps the cursor in sight instead has the same presses go from row to row.
+A list with no cursor is a page to read, as the journal is: it moves by `pace` for as long as up or down is held and stops where it is once let go, with no row chosen or stopped at. `ticks`, `keep`, `step` and `carriesCursor` go by a cursor, so validation refuses them here.
+
+- **It's up to its pace in 6 ticks and stops in 6** (`MenuFreeScroll`), and it slows down the same way before either end, so nothing starts, stops or lands with a jolt.
+- **A tap goes on for 6 ticks** however short it is (`ScrollHold`), which comes to six times the pace: 36 units in the journal, about three lines. A key's own repeats while it's held add nothing.
+- **The wheel** sends it on by a quarter of what's in sight for a notch, fast at first, and notches add up. In a tab, one with the pointer on no list turns it too, if no list has a cursor in use.
+- **It starts** with the row in sight that the model says (`IMenuModel.Start`), at the top or as near as the list's end lets it be, and stays there till the player moves it.
+- **Its rows aren't pointed at,** so a click on them is whatever a click on what they're in is.
+- **Which way is held is the model's to say** (`IMenuModel.Held`). The journal's does, and a menu of a mod's own does while none of its lists has a cursor. In any other kind up and down have something else to do, so there only the wheel moves such a list.
 
 ### Rows with places of their own
 
@@ -279,7 +286,7 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - A menu in no style, a root that isn't there or is in another element, and a height out of range: 240 to 1,080 for a `Lines` menu, and 100 to 4,096 for a `Native` one.
 - A style with no name, or whose lines aren't from 240 to 1,080. A look in place of itself, or of one that gives way to it in its turn, or one with no colour in place of one that has.
 - A part that isn't one, that comes round to itself, or that makes the menu more than 1,024 elements or 24 deep in all; what it isn't told and has to be, what it has no parameter for, and what's of another sort; something in an element whose part has no slot; and `slot` or `parameters` in a menu that's no part.
-- `ink` with no text, or a `pulse` in it for a look that has none; a colour the game says with `stops` or an `otherwise`; `pace` with `ticks`, or that isn't above 0; and `Reading` with `carriesCursor`.
+- `ink` with no text, or a `pulse` in it for a look that has none; a colour the game says with `stops` or an `otherwise`; a `pace` that isn't above 0, or on a list with a cursor; and a list with none that has no `pace`, or has what goes by a cursor.
 - A track or a stop that isn't there, a transition the kind hasn't got or that takes more than ten seconds, and transitions in a part. A scene with no size, in a row, of parts the model hasn't, or whose track plays nothing; a request to what's no actor; and a camera that looks at where it is. A `screen` that the kind hasn't got.
 - A game with no menu for a kind, or one of another kind, or alongside, one that's no HUD or is the one used.
 - A setting or a flag that there isn't, a flag in a kind that doesn't know them, and the button of a setting with no `control`. A setting with no name, one value or over 20, two of one key, a `start` it can't be, or a `control` that's no one button (`SettingRules`).
@@ -289,12 +296,11 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 
 ## The conversation box
 
-`aidyn:menu/conversation`, with the looks `conversation_box`, `conversation_line`, `conversation_choice` and `conversation_portrait`, which the importer writes (`Menus` in `HBHT.Rom/Engine`) from what 1.0's code lays out ([ui](ui.md#the-conversation-box)). `ConversationMenuTests` holds it to 1.0's arithmetic on every page of every conversation, at three sizes.
+`aidyn:menu/conversation`, with the looks `conversation_box`, `conversation_line`, `conversation_choice` and `conversation_portrait`, which the importer writes (`Menus` in `HBHT.Rom/Engine`) from what 1.0's code lays out ([ui](ui.md#the-conversation-box)). `ConversationMenuTests` holds its texts to 1.0's arithmetic on every page of every conversation, at three sizes.
 
 - It has an entry for each of the game's three styles, 240, 360 and 480 lines tall, all with the root `box`.
-- `box` is the band, `words` the column in it with the `line` and the `choices`, and `portrait` the frame and whoever speaks.
-- **`chooser`** is the portrait while the choices are up alone. 1.0 leaves it where the line had put it, whatever size the box is by then. All 64 such lines are short enough to fit the box at its smallest, so that's at the box's foot. A mod that moves `portrait` moves `chooser` too.
-- **It differs from 1.0** in a mod's line of 5 or more before choices that show alone, after which 1.0's portrait would stay higher than the foot, and in a line of 21 or more on its own, which no conversation has: 1.0 starts one at y 180 and lets it run off the foot of the screen, and here the box stops at the top of the screen and the line starts there.
+- `box` is the band, `words` the column in it with the `line` and the `choices`, and `portrait` the frame and whoever speaks, or who's choosing while the choices are up alone, always at the top of the box.
+- **It differs from 1.0** while the choices are up alone, as 1.0 leaves the portrait where the line had put it, whatever size the box is by then. It differs too in a line of 21 or more on its own, which no conversation has: 1.0 starts one at y 180 and lets it run off the foot of the screen, and here the box stops at the top of the screen and the line starts there.
 - **The cursor's choice pulses smoothly,** the user's choice, all the way to its colour and back in 92 ticks, which is how long 1.0's takes: that goes a step every 2 ticks, of a 24th of the way in whole numbers, and turns back a step short. The two stay in step, and no channel is ever more than 22 of 255 from 1.0's.
 
 ## The trek HUD
@@ -310,12 +316,12 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 
 ## The popup
 
-`aidyn:menu/popup`, with the looks `popup_box`, `popup_message`, `popup_damage`, `popup_question` and `popup_answer`, and for the pause menu's `popup_asked`, `popup_option` and `popup_save_option`. `PopupMenuTests` holds it to 1.0's arithmetic, for every text the game puts in one. The rules are [the map objects'](map-objects.md#popups) over the world, and [the pause menu's](pause-menu.md#the-party-tabs-actions) there.
+`aidyn:menu/popup`, with the looks `popup_box`, `popup_message`, `popup_question` and `popup_answer`. `PopupMenuTests` lays out every text the game puts in one. The rules are [the map objects'](map-objects.md#popups) over the world, and [the pause menu's](pause-menu.md#the-party-tabs-actions) there.
 
-- `popup` is the whole screen, the root in all three styles. In its middle is one of these, by what the popup is `about`: `message`, `damage`, `made` (which `made_size` gives its size, as 1.0 measures the text narrower than it draws it) and `must_take`, in `notice`; and `question`, `ask` (with `ask_gap` over a warning's answers), `save` and `amount`, in `asking`.
+- `popup` is the whole screen, the root in all three styles. In its middle is `message`, which is as wide as its text up to 180, or if there are answers `question`, always 180 wide, with `question_text` over the `answers`. A question that says nothing, as Quit Game's with nothing to lose, is its answers alone. Every popup is one of the two, whatever it's `about`, which is there for a mod to go by.
 - **When it takes presses and when it's gone are the core's.** Over the world (`TrekPopup.IsOpen`, `IsGone`) that's 4 ticks after it comes up and 4 after the press that closes it. In the pause menu (`MenuOverlay`) a message takes them after 3 and holds what's under it for 3, and a question takes them at once. The menu's own `fadeIn` and `fadeOut` only draw. The base's are 4 ticks too, so it's whole when it opens. One with a longer `fadeOut` goes on fading after the core has dropped it, over a game that's going again.
 - **The one leaving is under the one that's up:** two runs of one menu, each over its own popup (`PopupMenus`), as a question's answer may bring up a message at once.
-- **It differs from 1.0** in fading every tick rather than every 2, and in the pause menu in 4 ticks rather than 3, with the questions fading too, the user's choice. The cursor's answer pulses smoothly in 76 ticks, as long as 1.0's takes, and is never more than 25 of 255 from it; in the pause menu it takes 38. A long answer goes on under itself, where 1.0's would be over the next, and none of the game's is that long.
+- **It differs from 1.0** in fading every tick rather than every 2, and in the pause menu in 4 ticks rather than 3, with the questions fading too, the user's choice. The cursor's answer pulses smoothly in 76 ticks, as long as 1.0's takes, and is never more than 25 of 255 from it. 1.0 also has a size, a gap or a colour of its own for what a trap did, what was made, what must be taken, the save questions and how many to sell, and here they're all alike. A long answer goes on under itself, where 1.0's would be over the next, and none of the game's is that long.
 
 ## The Theatre
 
@@ -362,7 +368,6 @@ Seven kinds, all on one `MenuTab` that `PartyViews` makes, for the pause menu an
 - **The veil** is the page's last picture, over everything in the window, as solid as `veil` says.
 - **What's said of a row is lines of words, not pictures of them:** `about.lines`, `about.needs` and `about.totals` in the windows, for a menu that shows it beside the list all the time, and the same with no `about.` in `Details`. The windows' are worked out only if a menu asks for them.
 - **What's asked for is a button's work.** `member` is refused in a shop and the loot, as C-left is, and everything is while a popup is up. A click on a row is A on it. With the details up a click does nothing.
-- **Two places are the main font's though their text is in the slim one,** as the original measured them so: a popup's title is centred, and who gained a level starts, by a text in the other font that isn't drawn.
 
 `PartyMenusTests` holds them to 1.0's arithmetic.
 
@@ -378,11 +383,13 @@ Seven kinds, all on one `MenuTab` that `PartyViews` makes, for the pause menu an
 
 ## The journal
 
-`aidyn:menu/journal`, with the looks `journal_entry`, `journal_entry_new` and `journal_arrow`. `journal` is the whole screen, and takes a click anywhere as A; `book` is the original's frame. `entries` is [read](#a-list-thats-read) at 5 units a tick, and `edge_1` to `edge_8` are strips of the book's picture again, over its ends.
+`aidyn:menu/journal`, with the looks `journal_entry`, `journal_entry_new` and `journal_arrow`. `journal` is the whole screen, and takes a click anywhere as A; `book` is the original's frame. `entries` is [scrolled freely](#a-list-thats-scrolled-freely) at 6 units a tick, and `edge_1` to `edge_8` are strips of the book's picture again, over its ends.
 
-**The core keeps which entry the player is at** (`JournalMenu`), by the presses, and when it has gone. The base's list doesn't go by that, as 1.0's shows every entry that a press can bring in, but a mod's can: one that shows an entry at a time has it as `reading.text`.
+**The pace is the port's,** picked so that a long journal is quick to go through: what's in sight goes by in about half a second, all 71 of the game's entries in some ten, and a hundred in about fifteen.
 
-The arrows come in with the book. With nothing new, a list that's up to 15 taller than its room opens at its top and not its foot, as its last entry is in sight there.
+**The core keeps which way it's scrolled** (`JournalMenu`), by the presses and what's held, and when the journal has gone. Where it's scrolled to is the menu's.
+
+The arrows come in with the book. It opens with the newest entry in sight, which as the last is at its foot, or with nothing new at its foot.
 
 ## Books and help
 

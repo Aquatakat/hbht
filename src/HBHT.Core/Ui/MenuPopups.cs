@@ -8,17 +8,11 @@ namespace HBHT.Core.Ui;
 /// A message over the menu, which A, B or C-down closes: why something can't be used, or how a task went
 /// (<c>TextBox_Centered</c>, <c>WidgetCrafting::TextPopup</c>).
 /// </summary>
-/// <param name="About">What it's about, which its box goes by (docs/systems/menus.md#the-popup).</param>
+/// <param name="About">What it's about (docs/systems/menus.md#the-popup).</param>
 public sealed record MenuMessage(string Text, PopupAbout About = PopupAbout.Anything)
 {
     /// <summary>Whether it's a crafting popup's result, whose closing closes the crafting popup too (<c>WidgetCrafting_ClosePopup</c>).</summary>
     public bool FromCrafting => About == PopupAbout.Making;
-
-    /// <summary>The widest that what must be taken wraps at, whose box is of a size of its own (<c>TextPopup_New</c>).</summary>
-    public const int MustTakeWidth = 155;
-
-    /// <summary>The widest a message wraps at, which its box is fitted to.</summary>
-    public const int MaxWidth = 150;
 
     /// <summary>The message's off-white (<c>COLOR_OFFWHITE</c>).</summary>
     public static readonly Rgba Color = new(225, 225, 225, 255);
@@ -28,7 +22,7 @@ public sealed record MenuMessage(string Text, PopupAbout About = PopupAbout.Anyt
 /// A question over choices, centred on the screen on a feathered panel (<c>WidgetChoiceDia</c>): the stick
 /// moves the cursor, and A chooses.
 /// </summary>
-/// <param name="About">What it's about, which how it looks goes by (docs/systems/menus.md#the-popup).</param>
+/// <param name="About">What it's about (docs/systems/menus.md#the-popup).</param>
 public sealed record MenuChoice(string Text, PopupAbout About, MenuList<string> Choices)
 {
     /// <summary>A question, such as whether to leave the loot's items (<c>WidgetBarter::BFunc</c>) or to train.</summary>

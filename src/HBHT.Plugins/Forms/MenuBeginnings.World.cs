@@ -31,13 +31,13 @@ public static partial class MenuBeginnings
 
     private static IReadOnlyList<MenuBeginning> Journals =>
     [
-        new("entries", MenuKind.Journal, "The journal: a list, and the entry it's on", "The entries down the left, each cut short, and at the right the whole of the one that the cursor is on.", $$"""
+        new("entries", MenuKind.Journal, "The journal: a page to scroll", "All of the entries one under another, the newest in a colour of its own, which up and down and the wheel scroll.", $$"""
             {
               "book": { "parent": "screen", "at": [0.5, 0.5], "width": 320, "height": 240, "image": "{{MenuImages.Book}}" },
-              "entries": { "parent": "book", "x": 60, "y": 34, "width": 70, "height": 170, "stack": "Column", "gap": 4, "rows": { "bind": "entries", "as": "entry" }, "scroll": { "ticks": 8 }, "ease": "Out" },
-              "entry": { "parent": "entries", "width": "fill", "text": "{entry.text}", "ellipsis": true, "press": "read", "look": "aidyn:menulook/theatre_film" },
-              "reading": { "parent": "book", "order": 1, "x": 140, "y": 34, "width": 110, "height": 170, "clip": {} },
-              "text": { "parent": "reading", "width": "100%", "text": "{reading.text}{none}", "wrap": true, "look": "aidyn:menulook/journal_entry" },
+              "entries": { "parent": "book", "x": 64, "y": 34, "width": 180, "height": 165, "stack": "Column", "gap": 6, "rows": { "bind": "entries", "as": "entry" }, "scroll": { "pace": 6 } },
+              "old": { "parent": "entries", "width": "fill", "text": "{entry.text}", "wrap": true, "visible": { "bind": "entry.new", "inverted": true }, "look": "aidyn:menulook/journal_entry" },
+              "newest": { "parent": "entries", "order": 1, "width": "fill", "text": "{entry.text}", "wrap": true, "visible": { "bind": "entry.new" }, "look": "aidyn:menulook/journal_entry_new" },
+              "none": { "parent": "book", "order": 1, "x": 64, "y": 34, "width": 180, "text": "{none}", "wrap": true, "look": "aidyn:menulook/journal_entry" },
               "buttons": { "parent": "book", "order": 2, "x": 60, "y": 208, "stack": "Row", "gap": 12 },
               "close": { "parent": "buttons", "text": "Close", "press": "accept", "look": "aidyn:menulook/journal_entry" },
               "back": { "parent": "buttons", "order": 1, "text": "Back", "press": "back", "look": "aidyn:menulook/journal_entry" }

@@ -415,7 +415,7 @@ internal static class MenuLayout
             if (e is { Scroll: not null, Stack: MenuStack.Column })
             {
                 var scroller = laid.Since.Scrollers.For(part, list.Name, out var isNew);
-                made.Scrolling = new Scrolling(scroller, part, count, cursor, isNew || made.IsNew || laid.Since.IsAtOnce || !laid.Since.IsSeen, laid, new MenuMover(part, node.Row, made.Mover ?? above, null, scroller),
+                made.Scrolling = new Scrolling(scroller, part, count, cursor, scope.Model.Start(list.Name), isNew || made.IsNew || laid.Since.IsAtOnce || !laid.Since.IsSeen, laid, new MenuMover(part, node.Row, made.Mover ?? above, null, scroller),
                     [from.Prompts.Version, .. part.OtherNames.Select(name => scope[name])], (i, name) => At(i)[name], RowOf);
                 continue;
             }
@@ -477,7 +477,7 @@ internal static class MenuLayout
     /// <param name="about">What the rows' heights go by besides their own values.</param>
     /// <param name="value">A row's value, by what an element calls it.</param>
     /// <param name="rowOf">Makes a row.</param>
-    private sealed class Scrolling(MenuScroller scroller, MenuPlan.Part part, int count, int cursor, bool isAtOnce, Laid laid, MenuMover mover, object?[] about, Func<int, string, object?> value, Func<int, MenuMover?, Laid, Node> rowOf)
+    private sealed class Scrolling(MenuScroller scroller, MenuPlan.Part part, int count, int cursor, int start, bool isAtOnce, Laid laid, MenuMover mover, object?[] about, Func<int, string, object?> value, Func<int, MenuMover?, Laid, Node> rowOf)
     {
         public MenuScroller Scroller => scroller;
         public MenuMover Mover => mover;
@@ -508,7 +508,7 @@ internal static class MenuLayout
 
         public void Show(Node node)
         {
-            scroller.Settle(Bound(node.Height - Down(node.Padding)), cursor, isAtOnce, laid.Since.From);
+            scroller.Settle(Bound(node.Height - Down(node.Padding)), cursor, start, isAtOnce, laid.Since.From);
             laid.Movers.Add(mover);
             laid.Nodes.Add(null);
             var room = Bound(node.Width - Across(node.Padding));
@@ -903,7 +903,8 @@ internal static class MenuLayout
             laid.Windows.Add((scrolling.Scroller, within!.Value.Moved!, scrolling.Mover));
             mover = scrolling.Mover;
         }
-        if (e.Rows is not null)
+        // What's scrolled freely is only read, so there's no row of it to be on.
+        if (e.Rows is not null && node.Scrolling is not { Scroller.IsFree: true })
             Rows(node, inside, within, mover, laid.Rows);
         foreach (var child in node.In)
             Collect(child, opacity, within, mover, group, laid);

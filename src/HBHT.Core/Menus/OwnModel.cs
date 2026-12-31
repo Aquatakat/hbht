@@ -163,6 +163,10 @@ public sealed class OwnModel : IMenuModel
 
     public bool IsUsed(string list) => !_own.ContainsKey(list) && Inner.IsUsed(list);
 
+    public int Start(string list) => _own.ContainsKey(list) ? 0 : Inner.Start(list);
+
+    public int Held(string list) => Inner.Held(list);
+
     public object? Value(string list, int row, string name)
     {
         if (!_own.TryGetValue(list, out var own))

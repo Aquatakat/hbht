@@ -380,7 +380,7 @@ public sealed class PauseMenu
         else if (Tab == PauseTab.System)
             System.Step();
         var showing = Tab == PauseTab.World;
-        World.Step(showing, Sliding, !showing ? 0 : _stick.Held(MenuAction.Up) ? -1 : _stick.Held(MenuAction.Down) ? 1 : 0);
+        World.Step(showing, Sliding, showing ? _stick.Vertical : 0);
     }
 
     /// <summary>
@@ -788,7 +788,7 @@ public sealed class PauseMenu
     /// <summary>
     /// Whether a direction held presses again, as the stick's do (<see cref="Repeat"/>) and a key's: up and down move the cursor on,
     /// and on the System tab, left and right a save, an option or the name entry's key. Left and right repeat nowhere else, and
-    /// the journal's menu goes by what's held itself (<see cref="JournalMenu.Held"/>).
+    /// the journal goes by what's held itself (<see cref="JournalMenu.Scrolling"/>).
     /// </summary>
     public bool HoldRepeats(MenuAction direction) => direction.IsDirection()
         && (Tab == PauseTab.System || (direction is MenuAction.Up or MenuAction.Down && !(Tab == PauseTab.World && World.Journal is not null)));

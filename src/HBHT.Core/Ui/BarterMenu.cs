@@ -13,14 +13,10 @@ public sealed record BarterOption(string Text, int Quantity);
 
 /// <summary>
 /// The question that drops some of what the party carries, or sells it (<c>DollBarterConfirm</c>): the
-/// question over its options, 160 wide. A chooses; B does nothing, as the original's has no B.
+/// question over its options. A chooses; B does nothing, as the original's has no B.
 /// </summary>
 /// <param name="Price">What one sells for, or 0 to drop.</param>
-public sealed record BarterConfirm(string Text, MenuList<BarterOption> Options, RecordId Item, int Price)
-{
-    /// <summary>The widest it wraps at.</summary>
-    public const int Width = 160;
-}
+public sealed record BarterConfirm(string Text, MenuList<BarterOption> Options, RecordId Item, int Price);
 
 /// <summary>
 /// The pause menu's barter state (<c>WidgetDollMenu</c> with <c>WidgetBarter</c>): the Party tab's header
@@ -374,7 +370,7 @@ public sealed class BarterMenu : IPartyWindow
         }
         var question = selling ? text.Format(MenuText.SellConfirm, price, row.Item.Name) : text.Format(MenuText.DropConfirm, row.Item.Name);
         var confirm = Confirm = new BarterConfirm(question, new MenuList<BarterOption>(options), row.Item.Id, price);
-        _confirming = new MenuPopup(Overlay.Clock, question, BarterConfirm.Width, PopupAbout.Amount, [.. options.Select(o => o.Text)], () => confirm.Options.Cursor);
+        _confirming = new MenuPopup(Overlay.Clock, question, PopupAbout.Amount, [.. options.Select(o => o.Text)], () => confirm.Options.Cursor);
     }
 
     // DollBarterConfirm::AFunc: the cursor stays on the row, which what's left or the next moves up into.

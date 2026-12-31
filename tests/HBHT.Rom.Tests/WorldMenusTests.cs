@@ -109,99 +109,77 @@ public sealed class WorldMenusTests(Na10Import fixture)
         Assert.Null(run.PressAt(x + 100, 100));
     }
 
-    /// <summary>1.0's list of the journal's (<c>WSL_UpFunc</c>, <c>WSL_DownFunc</c>), with a press while it moves sending it further in the time of the longer: where the list is from tick to tick.</summary>
-    private sealed class ScrollList
-    {
-        private readonly List<(int Top, int Height)> _items = [];
-        private readonly int _total;
-        private int _on, _target, _speed = 5, _ticks;
-
-        public int Scroll { get; private set; }
-
-        public ScrollList(IEnumerable<int> heights, int on)
-        {
-            var y = 0;
-            foreach (var height in heights.Prepend(11).Append(11))
-            {
-                _items.Add((y, height));
-                y += height + 4;
-            }
-            (_total, _on) = (y - 4, on + 1);
-            if (_items[_on].Top + _items[_on].Height > 190)
-                Scroll = _target = 190 - _total;
-        }
-
-        public void Move(int way)
-        {
-            for (var i = _on + way; i >= 0 && i < _items.Count; i += way)
-            {
-                var top = _items[i].Top + _target;
-                if (way > 0 ? top + _items[i].Height <= 190 : top >= 0)
-                    continue;
-                _on = i;
-                var to = way > 0 ? Math.Max(_target - (top + _items[i].Height - 190), 190 - _total) : Math.Min(_target - top, 0);
-                _ticks = Math.Max((Math.Abs(to - _target) + 4) / 5, _ticks);
-                _target = to;
-                if (_ticks > 0)
-                    _speed = Math.Max(5, (Math.Abs(_target - Scroll) + _ticks - 1) / _ticks);
-                return;
-            }
-        }
-
-        public void Step(int held)
-        {
-            if (Scroll != _target)
-            {
-                Scroll = Scroll < _target ? Math.Min(Scroll + _speed, _target) : Math.Max(Scroll - _speed, _target);
-                _ticks = Scroll != _target ? Math.Max(0, _ticks - 1) : 0;
-            }
-            else if (held != 0)
-                Move(held);
-        }
-
-        public int TopOf(int entry) => _items[entry + 1].Top + Scroll;
-    }
-
-    /// <summary>Every entry there is, and few, in the journal's list as 1.0 has it, at every tick as it's held and pressed up and down.</summary>
+    /// <summary>Every entry there is, and few, in the journal's book: it opens at its end, where 1.0's does, and each entry is where it was in 1.0's from there, at every tick as it's scrolled up and down.</summary>
     [Theory]
     [InlineData(1, 240)]
     [InlineData(5, 240)]
     [InlineData(12, 360)]
     [InlineData(71, 240)]
     [InlineData(71, 480)]
-    public void TheJournalScrollsAs10sDoes(int count, int lines)
+    public void TheJournalIsAPageThatsScrolled(int count, int lines)
     {
         var font = TextLayout.Main(Set);
         var entries = Set.All<JournalRecord>(RecordTypes.Journal).Take(count).Select(j => j.Text).ToList();
-        var random = new Random(count);
+        // A blank line and the gap before the first and after the last.
+        var tops = new List<int>();
+        var total = 15;
+        foreach (var entry in entries)
+        {
+            tops.Add(total);
+            total += font.Height(entry, 64, 245) + 4;
+        }
+        total += 11;
         foreach (var hasNew in new[] { true, false })
         {
             var journal = new JournalMenu([.. entries.Select((t, i) => new JournalEntry(t, hasNew && i == count - 1))], "none");
-            var list = new ScrollList(entries.Select(t => font.Height(t, 64, 245)), count - 1);
             var run = Show(new JournalModel(journal), lines * 4 / 3, lines);
-            // Until it's seen it's put where it's going.
-            journal.Step();
-            run.Update();
-            // Up all the way held, down all the way held, and then whatever.
-            for (var tick = 0; tick < 6000; tick++)
+            var furthest = Math.Max(0, total - 190);
+            Assert.Equal(furthest, Down());
+            // As it opens, before the arrows have come in.
+            for (var i = 0; i < 20; i++)
+                Step(0);
+            Assert.Equal((furthest > 0 ? 1 : 0, 0f), (Arrow("above"), Arrow("below")));
+            var ticks = 0;
+            for (; Down() > 0; ticks++)
+                Step(-1);
+            // All of it goes by in 10 seconds, held.
+            Assert.InRange(ticks, furthest / 6, Math.Min(furthest / 6 + 15, 620));
+            for (var i = 0; i < 20; i++)
+                Step(-1);
+            Assert.Equal((0f, furthest > 0 ? 1 : 0), (Arrow("above"), Arrow("below")));
+            var random = new Random(count);
+            for (var tick = 0; tick < 2000; tick++)
             {
-                var held = tick < 2000 ? -1 : tick < 4000 ? 1 : tick / 97 % 3 - 1;
-                if (tick > 4000 && random.Next(8) == 0)
-                {
-                    var way = random.Next(2) * 2 - 1;
-                    journal.Move(way);
-                    list.Move(way);
-                }
-                journal.Step(held);
-                list.Step(held);
-                run.Update();
-                foreach (var (i, piece) in run.Pieces.Index())
-                {
-                    if (piece.Element is "entry" or "entry_new")
-                        Assert.True(30 + list.TopOf(piece.Row) + (lines - 240) / 2 == run.DrawnOf(i).Box.Top, $"{hasNew}: at {tick}, {piece.Row} is at {run.DrawnOf(i).Box.Top}, not {30 + list.TopOf(piece.Row) + (lines - 240) / 2}");
-                }
+                if (random.Next(8) == 0)
+                    journal.Move(random.Next(2) * 2 - 1);
+                Step(tick / 97 % 3 - 1);
             }
+            Assert.InRange(Down(), 0, furthest);
+
+            void Step(int held)
+            {
+                journal.Step(held);
+                run.Update();
+                Down();
+            }
+
+            // All of them are as far down as each other.
+            float Down() => run.Pieces.Index().Where(p => p.Item.Element is "entry" or "entry_new").Select(p => 30 + tops[p.Item.Row] + (lines - 240) / 2 - run.DrawnOf(p.Index).Box.Top).Distinct().Single();
+
+            float Arrow(string name) => run.DrawnOf(run.Pieces.Index().First(p => p.Item.Element == name).Index).Opacity;
         }
+    }
+
+    /// <summary>A click anywhere on the journal closes it, on an entry too.</summary>
+    [Fact]
+    public void AClickAnywhereClosesTheJournal()
+    {
+        var journal = new JournalMenu([new JournalEntry("One.", false), new JournalEntry("Two.", true)], "none");
+        var run = Show(new JournalModel(journal), 427, 240);
+        journal.Step();
+        run.Update();
+        foreach (var (x, y) in new[] { (5, 5), (150, 50), (150, 65), (420, 235) })
+            Assert.Equal((MenuModels.Accept, null), (run.PressAt(x, y)?.Command, run.RowAt(x, y)?.Row));
     }
 
     /// <summary>

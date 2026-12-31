@@ -74,19 +74,12 @@ public static partial class MenuSituations
     {
         // It's opened on the last.
         IReadOnlyList<(string Text, bool IsNew)> entries = [.. Enumerable.Range(0, count).Select(i => (Noted[i % Noted.Length], hasNew && i == count - 1))];
-        return new MenuSample(MenuKind.Journal, new Dictionary<string, object?>(), new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>
+        return new MenuSample(MenuKind.Journal, new Dictionary<string, object?> { [MenuModels.NoEntries] = count > 0 ? "" : "There's nothing in the journal yet." }, new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>
         {
             [MenuModels.Entries] = [.. entries.Select((e, i) => new Dictionary<string, object?> { [MenuModels.EntryText] = e.Text, [MenuModels.EntryNew] = e.IsNew, [MenuModels.EntryNumber] = i + 1 })],
         })
         {
             Starts = Math.Max(count - 1, 0),
-            ByCursor = (name, row) => name switch
-            {
-                MenuModels.ReadText => count > 0 ? entries[row].Text : "",
-                MenuModels.ReadNew => count > 0 && entries[row].IsNew,
-                MenuModels.ReadNumber => count > 0 ? row + 1 : 0,
-                _ => count > 0 ? "" : "There's nothing in the journal yet.",
-            },
         };
     }
 

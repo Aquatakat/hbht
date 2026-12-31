@@ -28,30 +28,28 @@ public sealed class WorldMenusModTests(Na10Import fixture) : IDisposable
     }
 
     [Fact]
-    public void ItsJournalShowsTheEntryTheCursorIsOn()
+    public void ItsJournalIsAPageWithTheNewestInGold()
     {
         var set = With(1);
         var journal = new JournalMenu([.. Enumerable.Range(1, 40).Select(i => new JournalEntry($"Entry {i} of many.", i == 40))], "none");
         var run = Show(set, new JournalModel(journal));
-        Assert.Contains(run.Pieces, p => p.Element == "entry" && p.Row == 39);
-        // Nothing is pointed at before it's seen.
-        Go(10);
-        var box = run.DrawnOf(run.Pieces.Index().Single(p => p.Item.Element == "entry" && p.Item.Row == 36).Index).Box;
-        var press = run.PressAt(box.Left + 5, box.Top + 2)!.Value;
-        Assert.Equal((MenuModels.ReadEntry, 36, 36), (press.Command, press.Number, press.Row));
-        journal.Move(-1);
-        journal.Move(-1);
-        Go(20);
-        Assert.Equal(38, new JournalModel(journal).Value(MenuModels.ReadNumber));
-        // The row that the cursor is on is in sight.
-        Assert.Contains(run.Rows, r => r.Row == 37);
-        Assert.Single(run.Pieces.Index(), p => p.Item.Element == "text" && run.DrawnOf(p.Index).Opacity > 0);
+        Go(10, 0);
+        Assert.Equal((true, false, true), (InSight(39), InSight(0), run.PressAt(run.Pieces.First(p => p.Element == "close").Box is var close ? close.Left + 2 : 0, close.Top + 2)?.Command == MenuModels.Back));
+        Assert.Equal((new Rgba(255, 210, 120, 255), new Rgba(235, 228, 210, 255)), (run.ColorOf(Row(39)), run.ColorOf(Row(38))));
+        Assert.DoesNotContain(run.Pieces, p => p.Element == "more");
+        Go(300, -1);
+        Assert.Equal((false, true), (InSight(39), InSight(0)));
+        Assert.Contains(run.Pieces, p => p.Element == "more");
 
-        void Go(int ticks)
+        MenuPiece Row(int row) => run.Pieces.Single(p => p.Element == "entry" && p.Row == row);
+
+        bool InSight(int row) => run.Pieces.Index().Any(p => p.Item.Element == "entry" && p.Item.Row == row && run.DrawnOf(p.Index) is { ClipInside: { } clip, Box: var box } && box.Top >= clip.Top && box.Bottom <= clip.Bottom);
+
+        void Go(int ticks, int held)
         {
             for (var i = 0; i < ticks; i++)
             {
-                journal.Step();
+                journal.Step(held);
                 run.Update();
             }
         }

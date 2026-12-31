@@ -119,7 +119,7 @@ public static partial class MenuModels
         MemberHealthMost = "health.most", MemberDead = "dead", MemberNumber = "number";
 
     /// <summary>A popup's, with <see cref="Choices"/>.</summary>
-    public const string PopupText = "text", PopupLines = "lines", PopupRoom = "room", PopupDamage = "damage", PopupSubject = "about";
+    public const string PopupText = "text", PopupSubject = "about";
 
     /// <summary>What the Theatre's menu shows.</summary>
     public const string Films = "films", FilmText = "text", FilmSeen = "seen", FilmNumber = "number";
@@ -201,9 +201,6 @@ public static partial class MenuModels
         new(MenuKind.Popup, "a popup",
         [
             new(PopupText, MenuValueKind.Text, "What it says or asks."),
-            new(PopupLines, MenuValueKind.Number, "How many lines that has, before any is too long for its room."),
-            new(PopupRoom, MenuValueKind.Number, "The widest that the game wants the text to be, in pixels of a screen of the original's: 150 for most, 180 for a question and 4096 for as wide as it is."),
-            new(PopupDamage, MenuValueKind.Flag, "Whether it says what a trap did, with a line for each it hurt."),
             new(PopupSubject, MenuValueKind.Choice, "What it's about: Trap, what one did; Making, how making something or healing someone went; MustTake, what can't be left; Question, one in the pause menu; Warning, one that says first what an answer would lose; Save, the save screens'; Amount, how many to sell or drop; and Anything, the rest.",
                 Names: Enum.GetNames<PopupAbout>()),
         ],

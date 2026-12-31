@@ -73,13 +73,10 @@ public interface IMenuModel
     /// <summary>Whether a list's cursor is one that the player moves now. In a list that isn't used, no row is the one chosen, though the cursor's is kept in sight.</summary>
     bool IsUsed(string list) => true;
 
-    /// <summary>
-    /// How many times the player has gone down a list, less how many they've gone up, whether or not its cursor had anywhere to go. It's for a list whose view goes by that and not by the cursor
-    /// (<see cref="MenuKeep.Reading"/>).
-    /// </summary>
-    int Steps(string list) => 0;
+    /// <summary>The row that a list that's scrolled freely has in sight to begin with (<see cref="MenuScroll.Pace"/>).</summary>
+    int Start(string list) => 0;
 
-    /// <summary>Which way the player is holding to go along such a list: 1 is down, −1 up and 0 neither.</summary>
+    /// <summary>Which way the player is scrolling such a list by up and down (<see cref="ScrollHold"/>): 1 is down, −1 up and 0 neither.</summary>
     int Held(string list) => 0;
 
     /// <summary>A row's value.</summary>

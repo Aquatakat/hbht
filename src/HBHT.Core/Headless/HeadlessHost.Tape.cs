@@ -194,6 +194,9 @@ public sealed partial class HeadlessHost
                     if (!Enum.TryParse<Pointed>(parts[0], ignoreCase: true, out var on) || !(on == Pointed.BattleScroll ? Wheel(e.Number) : session.Point(on, e.Number, parts.ElementAtOrDefault(1))))
                         tape.Problems.Add($"{tick.Tick}: the mouse pointed at {e.Text} {e.Number}, which isn't up.");
                     break;
+                // A click on one of the journal's entries, on a tape from when it had a cursor to put there.
+                case TapeEventKind.Ask when e.Text == "journal/read":
+                    break;
                 case TapeEventKind.Ask:
                     if (e.Text!.Split('/') is not [var menu, var command] || !Enum.TryParse<MenuKind>(menu, ignoreCase: true, out var kind))
                         tape.Problems.Add($"{tick.Tick}: a menu asked for {e.Text}, which there's no such menu for.");

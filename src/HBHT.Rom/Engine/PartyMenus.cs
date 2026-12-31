@@ -414,15 +414,12 @@ public static class PartyMenus
     }, RowsOf(TaughtSkills, "taught_skills_list", "taught_skills", 78), RowsOf(TaughtSpells, "taught_spells_list", "taught_spells", 78)));
 
     /// <summary>
-    /// What a battle came to (<c>PartyMenu.ListsCreate</c>, <c>0x80030C50</c>): what each member earned, and who gained a level, which starts 4 under that as the main font has it, as the original measures it so, though all of
-    /// it is in the slim one; and what the row costs.
+    /// What a battle came to (<c>PartyMenu.ListsCreate</c>, <c>0x80030C50</c>): what each member earned, and 4 under that who gained a level; and what the row costs.
     /// </summary>
     private static MenuRecord SpoilsMenu => Window(Spoils, MenuKind.Spoils, "What a battle came to", With(OverParchment(Lists("Spells", "Skills", "Stats")), OnParchment(88, (MenuImages.TrainTitle, null)), new Dictionary<string, MenuElement>
     {
         ["news"] = new("window", 4, X: 20, Y: 92, Width: Px(135), Stack: MenuStack.Column),
-        ["earned"] = new("news", Width: Px(130), Margin: new MenuSides(Bottom: 4)),
-        ["earned_room"] = new("earned", Width: All100, Opacity: 0, Look: Number, Text: Said(Earned), Wrap: true),
-        ["earned_words"] = new("earned", 1, Width: All100, Look: Words, Text: Said(Earned), Wrap: true),
+        ["earned"] = new("news", Width: Px(130), Margin: new MenuSides(Bottom: 4), Look: Words, Text: Said(Earned), Wrap: true),
         ["levelled"] = new("news", 1, Width: All100, Stack: MenuStack.Column, Rows: new MenuRows(Levelled, "gain")),
         ["levelled_words"] = new("levelled", Width: All100, Look: Words, Text: Said($"gain.{RowText}"), Wrap: true),
         ["cost_experience"] = Line(186, CostExperience, 20), ["cost_remaining"] = Line(197, CostRemaining, 20),
@@ -478,15 +475,13 @@ public static class PartyMenus
     };
 
     /// <summary>
-    /// A skill's popup (<c>WidgetCrafting</c>): its title over what there is to choose from. The original measures the title as it builds the popup, in the main font, and draws it in the slim one. A member's row is their
+    /// A skill's popup (<c>WidgetCrafting</c>): its title over what there is to choose from. A member's row is their
     /// portrait's 25 in the original, so that the portraits touch and the next name is 2 over the health; the port leaves 3 between them, the user's choice.
     /// </summary>
     private static MenuRecord CraftingMenu => Over(Crafting, MenuKind.Crafting, "A skill's popup", new Dictionary<string, MenuElement>
     {
         ["title_room"] = new("frame", 1, X: 23, Y: 70, Width: Px(141)),
-        ["title"] = new("title_room", At: new Vector2(0.5f, 0), MaxWidth: 126),
-        ["title_width"] = new("title", Opacity: 0, Look: Number, Text: Said(CraftingTitle)),
-        ["title_words"] = new("title", 1, Look: Words, Text: Said(CraftingTitle), Ellipsis: true),
+        ["title"] = new("title_room", At: new Vector2(0.5f, 0), MaxWidth: 126, Look: Words, Text: Said(CraftingTitle), Ellipsis: true),
         ["choices"] = new("frame", 2, X: 23, Y: 81, Width: Px(126), Height: new MenuValue<MenuSize>(null, Px(110)), Stack: MenuStack.Column, Rows: new MenuRows(CraftingRows, "choice"), Scroll: new MenuScroll(Step: 11),
             Visible: Is(CraftingTask, "Armor", "Actions", "Stats")),
         ["choice"] = new("choices", Width: All100, Height: Px(11), Look: Row, Text: Said($"choice.{RowText}"), Ellipsis: true),

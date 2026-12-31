@@ -27,7 +27,7 @@ public sealed class MenuRun
     private IReadOnlyList<MenuMinimap> _maps = [];
     private MenuDrawn[] _drawn = [];
     private MenuScrollers _scrollers = new();
-    // Whether the wheel has turned one of its lists since it was laid out.
+    // Whether the wheel has turned one of its lists since it was laid out, or one that's scrolled freely has other rows in sight.
     private bool _isTurned;
     // Whether it's of another style or record since then, so that what's there isn't only now coming to be.
     private bool _isRemade;
@@ -243,10 +243,14 @@ public sealed class MenuRun
         // By when it came up, so that one made late is where it would be. One that's gone stops where it was.
         if (Model.Shown && _tracks.HasRound)
             _tracks.GoRound(Model.Ticks - Model.ShownFrom);
+        var hasScrolled = false;
         for (var i = 0; i < _laid.Windows.Count; i++)
         {
-            if (_laid.Windows[i].Scroller is { IsRead: true } read)
-                _isTurned |= read.Read(Model.Steps(read.List), Model.Held(read.List), clock, _clock);
+            if (_laid.Windows[i].Scroller is { IsFree: true } free)
+            {
+                hasScrolled |= free.Scroll(_told.Held(free.List), _clock - clock, out var isToBeLaid);
+                _isTurned |= isToBeLaid;
+            }
         }
         // Its Lua begins again as it comes up, and has read nothing.
         if (_own?.Bring(Model.Shown && Model.Version > 0) == true)
@@ -266,7 +270,7 @@ public sealed class MenuRun
             _namedSeen = _named.Version;
             (frames, _late) = (frames + _late / Cadence.FrameTicks, 0);
         }
-        var isOther = (isLaid || was <= 0 && _alpha > 0 || _alpha > 0 && _moves || _clock != clock && (_isGliding || HasMovingMap)) && Move(isLaid, frames);
+        var isOther = (isLaid || was <= 0 && _alpha > 0 || _alpha > 0 && _moves || hasScrolled || _clock != clock && (_isGliding || HasMovingMap)) && Move(isLaid, frames);
         if (isOther)
             Changes++;
         return (isLaid || isOther) && (_alpha > 0 || was > 0) || _alpha != was || _alpha > 0 && Pulses(before, _ticks);
@@ -563,6 +567,8 @@ public sealed class MenuRun
         carried = null;
         if (WindowAt(x, y)?.Scroller is not { } turned || !Turn(turned, notches, isPointedAt: true, out _))
             return false;
+        if (turned.IsFree)
+            return true;
         // Its rows may be others once there's more above it, as where one has something under it only while it's the first.
         Update();
         if (WindowAt(x, y) is not (var scroller, var mover))
@@ -583,17 +589,23 @@ public sealed class MenuRun
     /// <param name="carried">Where the cursor is to be put then, as a pointer's row is, or null for where it is.</param>
     public bool Turn(string list, int notches, out MenuCarried? carried) => Turn(_laid.Windows.Select(w => w.Scroller).FirstOrDefault(s => s.List == list), notches, isPointedAt: false, out carried);
 
-    /// <summary>Turns the list that the player's cursor moves in, of those that are up, for the wheel where the pointer is on none. The cursor stays, as with one that's turned by its name.</summary>
+    /// <summary>
+    /// Turns the list that the player's cursor moves in, of those that are up, for the wheel where the pointer is on none, or else one that's scrolled freely. The cursor stays, as with one that's turned by its name.
+    /// </summary>
     public bool TurnUsed(int notches, out MenuCarried? carried)
     {
+        MenuScroller? free = null;
         for (var i = _laid.Windows.Count - 1; i >= 0; i--)
         {
             var (scroller, _, mover) = _laid.Windows[i];
-            if (mover.Opacity > 0 && Model.IsUsed(scroller.List) && Model.Cursor(scroller.List) >= 0 && (scroller.IsAbove || scroller.IsBelow))
+            if (mover.Opacity <= 0 || !scroller.IsAbove && !scroller.IsBelow)
+                continue;
+            if (scroller.IsFree)
+                free ??= scroller;
+            else if (Model.IsUsed(scroller.List) && Model.Cursor(scroller.List) >= 0)
                 return Turn(scroller, notches, isPointedAt: false, out carried);
         }
-        carried = null;
-        return false;
+        return Turn(free, notches, isPointedAt: false, out carried);
     }
 
     private bool Turn(MenuScroller? scroller, int notches, bool isPointedAt, out MenuCarried? carried)
@@ -603,7 +615,9 @@ public sealed class MenuRun
             return false;
         if (row is { } to)
             carried = new MenuCarried(scroller.List, to);
-        return _isTurned = true;
+        // One that's scrolled freely goes on by the tick.
+        _isTurned |= !scroller.IsFree;
+        return true;
     }
 
     private (MenuScroller Scroller, MenuMover Mover)? WindowAt(float x, float y)

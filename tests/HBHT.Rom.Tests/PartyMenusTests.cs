@@ -184,12 +184,12 @@ public sealed class PartyMenusTests(Na10Import fixture)
             Image(MenuImages.Parchment, 0, 58);
         }
 
-        /// <summary>A popup's title, measured in the main font and drawn in the slim one, and its rows.</summary>
+        /// <summary>A popup's title, in the middle, and its rows.</summary>
         public void Popup(PartyMenu menu, CraftingMenu popup)
         {
             Parchment();
-            var x = Math.Max(23, 93 - _main.Width(popup.Title) / 2);
-            Text(Fit(popup.Title, 149 - x), x, 70, Red);
+            var title = Fit(popup.Title, 126);
+            Text(title, 23 + (141 - _slim.Width(title)) / 2, 70, Red);
             var isMembers = popup.Task == CraftingTask.Members;
             var first = Math.Max(0, popup.Rows.Cursor + 1 - (isMembers ? 4 : popup.Task == CraftingTask.Potions ? 11 : 10));
             for (var i = first; i < popup.Rows.Rows.Count && i < first + (isMembers ? 4 : popup.Task == CraftingTask.Potions ? 11 : 10); i++)
@@ -253,8 +253,6 @@ public sealed class PartyMenusTests(Na10Import fixture)
             }
             return height;
         }
-
-        public int MainHeight(string text, int x, int right) => _main.Height(text, x, right);
     }
 
     private MenuRun Run(IMenuModel model, int width = 320, int height = 240)
@@ -465,8 +463,7 @@ public sealed class PartyMenusTests(Na10Import fixture)
                     d.List(spoils.Party);
                     d.Parchment();
                     d.Title(MenuImages.TrainTitle, 90, foot: 88);
-                    d.Text(spoils.Earned, 20, 92, Red, right: 150);
-                    var y = 92 + d.MainHeight(spoils.Earned, 20, 150) + 4;
+                    var y = 92 + d.Text(spoils.Earned, 20, 92, Red, right: 150) + 4;
                     foreach (var line in spoils.Levelled)
                         y += d.Text(line, 20, y, Red, right: 155);
                     d.Text(spoils.CostLines[0], 20, 186, Red);

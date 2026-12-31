@@ -53,9 +53,6 @@ A message, what a trap did, or a question, over the world, the pause menu, a sho
 | Name | | |
 | --- | --- | --- |
 | `text` | text | What it says or asks |
-| `lines` | number | How many lines that has, before any is too long for its room |
-| `room` | number | The widest the game wants the text to be, in pixels of the original's screen: 150 for most messages and the pause menu's questions, 155 for what must be taken, 160 for how many to sell, 180 for a question over the world, and 4,096 for as wide as it is |
-| `damage` | flag | Whether it says what a trap did, with a line for each it hurt |
 | `about` | choice | What it's about: `Trap`, what one did; `Making`, how making or healing went; `MustTake`; `Question`, one in the pause menu; `Warning`, one that says first what an answer would lose; `Save`, the save screens'; `Amount`, how many to sell or drop; or `Anything` (`PopupAbout`) |
 | `choices` | list, with a cursor | The answers to a question, none in a message |
 | `choices`: `text` | text | What the answer says |
@@ -416,11 +413,8 @@ The pause menu's [World tab](pause-menu.md#the-world-tab).
 
 | Name | | |
 | --- | --- | --- |
-| `reading.text` | text | The entry that the cursor is on, for a page that shows one at a time. Empty with none |
-| `reading.new` | flag | Whether it's the newest |
-| `reading.number` | number | Which it is, from 1, or 0 with none |
 | `none` | text | What's said while there are none, and otherwise nothing |
-| `entries` | list, with a cursor | The journal's entries, in the order they came. The cursor starts on the newest, or the last |
+| `entries` | list | The journal's entries, in the order they came. They're [a page to scroll](menus.md#a-list-thats-scrolled-freely), which opens with the newest in sight, or at its end |
 | `entries`: `text` | text | What it says |
 | `entries`: `new` | flag | Whether it's the newest, which hasn't been read before |
 | `entries`: `number` | number | Which it is, from 1 |
@@ -580,7 +574,7 @@ A menu never writes to the core. An element's `press` names one of the commands 
 | `Crafting`, `Hint` | `accept`, `back` |
 | `BattleMenu` | `accept`, which is letting go of the button that holds it up |
 | `World` | `accept`, `back`, and `tab.previous` and `tab.next` for the tab at either side |
-| `Journal` | `accept`, `back`, and `read`, which takes an entry and puts the cursor on it |
+| `Journal` | `accept`, `back` |
 | `Backdrop` | `accept`, `back` |
 | `Custom` | `close`, and the menu's own [`commands`](menus.md#its-commands) |
 

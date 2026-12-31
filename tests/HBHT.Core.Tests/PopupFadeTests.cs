@@ -50,7 +50,7 @@ public class PopupFadeTests
     [Fact]
     public void ATrekPopupIsOpenAndIsGoneTwoTrekFramesOn()
     {
-        foreach (var popup in new[] { TrekPopup.Message("a"), TrekPopup.Damage("a\nb"), TrekPopup.Choice("a", 180, ["b", "c"]) })
+        foreach (var popup in new[] { TrekPopup.Message("a"), TrekPopup.Damage("a\nb"), TrekPopup.Choice("a", ["b", "c"]) })
         {
             Assert.Equal([false, false, false, true, true], Ticks(() => popup.IsOpen));
             Assert.False(popup.IsClosed || popup.IsGone);

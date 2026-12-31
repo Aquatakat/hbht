@@ -48,7 +48,7 @@ public partial class PauseMenuView : CanvasLayer
         _frame = new MenuView(plugins, new PauseModel(menu), prompts: prompts, models: models);
         _frame.PutAloneOn(_screen);
         _frame.Host("world", _worldTab = new MenuTab((_world = new MenuView(plugins, WorldModel.None, prompts: prompts), _ => Pointed.Row)) { Veiled = veil => ((WorldModel)_world!.Model).Veil = veil });
-        _frame.Host("journal", _journalPage = new MenuTab((_journal = new MenuView(plugins, JournalModel.None, prompts: prompts), _ => Pointed.Row)));
+        _frame.Host("journal", _journalPage = new MenuTab((_journal = new MenuView(plugins, JournalModel.None, prompts: prompts), _ => null)));
         _system = new SystemMenusView(plugins, prompts);
         _frame.Host("system", _system.Tab);
         _over = new MenusOver(plugins, _screen, _frame, prompts);

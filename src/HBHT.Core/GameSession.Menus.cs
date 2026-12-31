@@ -52,7 +52,7 @@ public sealed partial class GameSession
     {
         if (Scene is not null || Battle is not null || Trek.Cued is not null || Trek.CuedBattle is not null)
             Menus.CloseAll();
-        Menus.Step();
+        Menus.Step(Mode != GameMode.Custom ? 0 : Stick.Vertical);
         if (_menusTakeOver is { } next)
         {
             _menusTakeOver = null;

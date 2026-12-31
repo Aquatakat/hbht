@@ -21,9 +21,6 @@ public interface IPopup
 {
     string Text { get; }
 
-    /// <summary>The widest its text is to be, in the pixels of the original's screen, or null for as wide as it is.</summary>
-    int? Room { get; }
-
     PopupAbout About { get; }
 
     /// <summary>The answers to a question, none for a message, and the one the cursor is on.</summary>
@@ -40,10 +37,9 @@ public interface IPopup
 
 /// <summary>A popup of the pause menu's, the title's or the short pause's (<see cref="MenuOverlay"/>).</summary>
 /// <param name="cursor">The answer the cursor is on, for a question.</param>
-public sealed class MenuPopup(IMenuClock clock, string text, int room, PopupAbout about, IReadOnlyList<string> answers, Func<int>? cursor = null) : IPopup
+public sealed class MenuPopup(IMenuClock clock, string text, PopupAbout about, IReadOnlyList<string> answers, Func<int>? cursor = null) : IPopup
 {
     public string Text => text;
-    public int? Room => room;
     public PopupAbout About => about;
     public IReadOnlyList<string> Answers => answers;
     public int Cursor => cursor?.Invoke() ?? 0;

@@ -103,7 +103,7 @@ public sealed class MenuOverlay
     {
         Message = message;
         MessageFade = new PopupFade(MessageStep);
-        _message = new MenuPopup(_clock, message.Text, message.About == PopupAbout.MustTake ? MenuMessage.MustTakeWidth : MenuMessage.MaxWidth, message.About, []);
+        _message = new MenuPopup(_clock, message.Text, message.About, []);
     }
 
     /// <summary>Puts a message of the usual shape up.</summary>
@@ -119,7 +119,7 @@ public sealed class MenuOverlay
     public void Ask(MenuChoice choice)
     {
         Choice = choice;
-        _question = new MenuPopup(_clock, choice.Text, MenuMessage.MaxWidth, choice.About, choice.Choices.Rows, () => choice.Choices.Cursor);
+        _question = new MenuPopup(_clock, choice.Text, choice.About, choice.Choices.Rows, () => choice.Choices.Cursor);
     }
 
     /// <summary>

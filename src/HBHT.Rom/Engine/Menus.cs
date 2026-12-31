@@ -17,7 +17,7 @@ public static class Menus
     /// <summary>Trek's HUD (<c>draw_hud_elements</c>, <c>0x80020bd4</c>).</summary>
     public static readonly RecordId TrekHud = RecordId.Named(RecordTypes.Menu, "trek_hud");
 
-    /// <summary>A popup's (<c>TextPopup.New</c>, <c>0x80044C80</c>, <c>TrapMenu.Damage</c>, <c>0x80056430</c>, and <c>ChoicePopup.Create</c>, <c>0x800457F4</c>).</summary>
+    /// <summary>A popup's (<c>TextPopup.New</c>, <c>0x80044C80</c>, and <c>ChoicePopup.Create</c>, <c>0x800457F4</c>).</summary>
     public static readonly RecordId Popup = RecordId.Named(RecordTypes.Menu, "popup");
 
     /// <summary>The Theatre's (<c>Theatre.Build</c>, <c>0x80044444</c>).</summary>
@@ -31,8 +31,7 @@ public static class Menus
 
     internal static readonly RecordId Box = Look("conversation_box"), Portrait = Look("conversation_portrait");
 
-    private static readonly RecordId Panel = Look("popup_box"), Message = Look("popup_message"), Damage = Look("popup_damage"), Question = Look("popup_question"), Answer = Look("popup_answer"), Asked = Look("popup_asked"), Option = Look("popup_option"),
-        SaveOption = Look("popup_save_option");
+    private static readonly RecordId Panel = Look("popup_box"), Message = Look("popup_message"), Question = Look("popup_question"), Answer = Look("popup_answer");
 
     // Before what's made with it.
     private static readonly Vector2 Bottom = new(0.5f, 1);
@@ -82,21 +81,15 @@ public static class Menus
     ];
 
     /// <summary>
-    /// The popups' looks: their feathered black box (<c>WidgetChoiceDia::SetImages</c>), a message in off-white (<c>COLOR_OFFWHITE</c>), what a trap did in white, and its question and answers in pale green
-    /// (<c>TrapMenu::InitMenu</c>), the cursor's from grey toward white and back in 76 ticks, as long as 1.0's takes, which goes by 20ths of the way, one each of its frames of 2 ticks, and turns back a step short
-    /// (<c>WidgetScrollMenu.Step</c>, <c>0x800b01c0</c>). In the pause menu a question is white over tan answers (<c>COLOR_TAN</c>, <c>WidgetBarter::BFunc</c>), but the save screens', which is off-white over off-white, and
-    /// the cursor's goes twice as fast, a step each of its frames of a tick.
+    /// The popups' looks: their feathered black box (<c>WidgetChoiceDia::SetImages</c>), a message and a question in off-white (<c>COLOR_OFFWHITE</c>), and the answers in tan (<c>COLOR_TAN</c>), the cursor's from grey toward
+    /// white and back. Those are the pause menu's colours for them, which the port has everywhere.
     /// </summary>
     private static IReadOnlyList<MenuLookRecord> PopupLooks =>
     [
         new(Panel, "A popup's box", Box: BoxStyle.Popup),
         new(Message, "A popup's message", Color: new Rgba(225, 225, 225, 255)),
-        new(Damage, "What a trap did, in a popup", Color: White),
-        new(Question, "A popup's question", Color: new Rgba(225, 255, 225, 255)),
-        new(Answer, "The answers to a popup's question", Color: new Rgba(225, 255, 225, 255), Chosen: new MenuChosen(new Rgba(100, 100, 100, 100), new ColorPulse(White, 76))),
-        new(Asked, "A question in the pause menu, and what must be taken", Color: White),
-        new(Option, "The answers to a question in the pause menu", Color: new Rgba(200, 180, 100, 255), Chosen: InMenus),
-        new(SaveOption, "The answers to the save and load screens' question", Color: new Rgba(225, 225, 225, 255), Chosen: InMenus),
+        new(Question, "A popup's question", Color: new Rgba(225, 225, 225, 255)),
+        new(Answer, "The answers to a popup's question", Color: new Rgba(200, 180, 100, 255), Chosen: new MenuChosen(new Rgba(100, 100, 100, 100), new ColorPulse(White, 76))),
     ];
 
     /// <summary>The trek HUD's looks, which are all what its pictures are multiplied by. The sun's and the rays' own colour goes by the hour, so theirs is plain.</summary>
@@ -120,8 +113,6 @@ public static class Menus
 
         byte Part(byte a, byte b) => (byte)(a + (b - a) / steps * turn);
     }
-
-    private static MenuChosen InMenus => new(new Rgba(100, 100, 100, 100), new ColorPulse(White, 38));
 
     private static Rgba White => new(255, 255, 255, 255);
 
@@ -190,54 +181,25 @@ public static class Menus
     };
 
     /// <summary>
-    /// A popup, in the middle of the screen: a message with its text 4 inside a box that's 5 taller than it (<c>TextBox_Centered</c>); what a trap did in one 16 wider, and as tall as its lines are 2 apart
-    /// from one another more than they're drawn (<c>TrapMenu::TakeDamage</c>); and a question 10 above its answers in a box as wide as it can be (<c>WidgetChoiceDia::Update</c>).
+    /// A popup, in the middle of the screen: a message, in a box as large as it comes to, or a question over its answers. Either is up to 180 wide, which is what 1.0 has for a question over the world.
     /// </summary>
-    /// <remarks>
-    /// 1.0 has a message's middle 4 left of its box's, and a question's box an odd number tall half a pixel lower rather than higher. It's as solid as it gets in 4 ticks and gone in 4, which is when the game
-    /// has it take presses and drops it (<c>TrekPopup</c>).
-    /// </remarks>
+    /// <remarks>It's as solid as it gets in 4 ticks and gone in 4, which is when the game has it take presses and drops it (<c>TrekPopup</c>).</remarks>
     public static MenuRecord PopupMenu { get; } = new(Popup, MenuKind.Popup, MenuResolution.Lines, new Dictionary<string, MenuElement>
     {
         ["popup"] = new(Width: MenuSize.Fill, Height: MenuSize.Fill),
-        ["notice"] = new("popup", Width: MenuSize.Fill, Height: MenuSize.Fill, Visible: new MenuGate(MenuModels.Choices, Inverted: true)),
-        ["message"] = new("notice", At: Middle, X: 4, Padding: new MenuSides(4, 4, 4, 1), Look: Panel, Visible: About(PopupAbout.Anything)),
-        ["message_text"] = new("message", MaxWidth: new MenuValue<int>(MenuModels.PopupRoom, null), Look: Message, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
-        ["damage"] = new("notice", 1, At: Middle, X: 4, Stack: MenuStack.Column, Padding: new MenuSides(4, 4, 20), Look: Panel, Visible: About(PopupAbout.Trap)),
-        ["damage_text"] = new("damage", Margin: new MenuSides(Bottom: -4), Look: Damage, Text: $"{{{MenuModels.PopupText}}}"),
-        ["damage_room"] = new("damage", 1, Height: new MenuValue<MenuSize>(MenuModels.PopupLines, null, [new(0, MenuSize.Pixels(0)), new(100, MenuSize.Pixels(200))])),
-        // 16 wider and 5 taller than its text comes to in its room, which only gives the box its size, as the text itself wraps in all of that.
-        ["made"] = new("notice", 2, At: Middle, X: 4, Padding: new MenuSides(4, 4, 4, 6), Look: Panel, Visible: About(PopupAbout.Making)),
-        ["made_size"] = new("made", MaxWidth: new MenuValue<int>(MenuModels.PopupRoom, null), Margin: new MenuSides(Right: 16), Opacity: 0, Look: Message, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
-        ["made_text"] = new("made", 1, MaxWidth: 166, Look: Message, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
-        ["must_take"] = new("notice", 3, At: Middle, X: 4, Width: MenuSize.Pixels(163), Height: MenuSize.Pixels(40), Padding: new MenuSides(4, 4, 4), Look: Panel, Visible: About(PopupAbout.MustTake)),
-        ["must_take_text"] = new("must_take", Width: MenuSize.Fill, Look: Asked, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
-        ["asking"] = new("popup", 1, Width: MenuSize.Fill, Height: MenuSize.Fill, Visible: new MenuGate(MenuModels.Choices)),
-        ["question"] = new("asking", 1, At: Middle, Width: new MenuValue<MenuSize>(MenuModels.PopupRoom, null), Stack: MenuStack.Column, Gap: 10, Margin: new MenuSides(Top: 1), Look: Panel,
-            Visible: About(PopupAbout.Anything)),
-        ["question_text"] = new("question", Width: MenuSize.Fill, Look: Question, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
-        ["answers"] = new("question", 1, Width: MenuSize.Fill, Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "answer")),
-        ["answer"] = new("answers", Width: MenuSize.Fill, Margin: new MenuSides(Left: -1, Right: -1), Look: Answer, Text: $"{{answer.{MenuModels.ChoiceText}}}", Wrap: true),
-        // The pause menu's questions: a warning is 8 over its answers, and the others are right on theirs.
-        ["ask"] = new("asking", 2, At: Middle, Width: new MenuValue<MenuSize>(MenuModels.PopupRoom, null), Stack: MenuStack.Column, Margin: new MenuSides(Top: 1), Look: Panel,
-            Visible: About(PopupAbout.Question, PopupAbout.Warning)),
-        ["ask_text"] = new("ask", Width: MenuSize.Fill, Look: Asked, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
-        ["ask_gap"] = new("ask", 1, Height: MenuSize.Pixels(8), Visible: About(PopupAbout.Warning)),
-        ["options"] = new("ask", 2, Width: MenuSize.Fill, Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "answer")),
-        ["option"] = new("options", Width: MenuSize.Fill, Margin: new MenuSides(Left: -1, Right: -1), Look: Option, Text: $"{{answer.{MenuModels.ChoiceText}}}", Wrap: true),
-        ["save"] = new("asking", 3, At: Middle, Width: new MenuValue<MenuSize>(MenuModels.PopupRoom, null), Stack: MenuStack.Column, Margin: new MenuSides(Top: 1), Look: Panel, Visible: About(PopupAbout.Save)),
-        ["save_text"] = new("save", Width: MenuSize.Fill, Look: Message, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
-        ["save_options"] = new("save", 1, Width: MenuSize.Fill, Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "answer")),
-        ["save_option"] = new("save_options", Width: MenuSize.Fill, Margin: new MenuSides(Left: -1, Right: -1), Look: SaveOption, Text: $"{{answer.{MenuModels.ChoiceText}}}", Wrap: true),
-        // How many to sell or drop: 4 beyond its text above and below.
-        ["amount"] = new("asking", 4, At: Middle, Width: new MenuValue<MenuSize>(MenuModels.PopupRoom, null), Stack: MenuStack.Column, Gap: 8, Padding: new MenuSides(Top: 4, Bottom: 4), Look: Panel,
-            Visible: About(PopupAbout.Amount)),
-        ["amount_text"] = new("amount", Width: MenuSize.Fill, Look: Asked, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
-        ["amounts"] = new("amount", 1, Width: MenuSize.Fill, Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "answer")),
-        ["amount_option"] = new("amounts", Width: MenuSize.Fill, Look: Option, Text: $"{{answer.{MenuModels.ChoiceText}}}", Wrap: true),
+        ["message"] = new("popup", At: Middle, Padding: InPopups, Look: Panel, Visible: new MenuGate(MenuModels.Choices, Inverted: true)),
+        ["message_text"] = new("message", MaxWidth: PopupRoom, Look: Message, Text: $"{{{MenuModels.PopupText}}}", Wrap: true),
+        ["question"] = new("popup", 1, At: Middle, Stack: MenuStack.Column, Gap: 8, Padding: InPopups, Look: Panel, Visible: new MenuGate(MenuModels.Choices)),
+        // One may ask nothing, as leaving the game does where there's nothing to lose.
+        ["question_text"] = new("question", Width: MenuSize.Pixels(PopupRoom), Look: Question, Text: $"{{{MenuModels.PopupText}}}", Wrap: true, Visible: new MenuGate(MenuModels.PopupText)),
+        ["answers"] = new("question", 1, Width: MenuSize.Pixels(PopupRoom), Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "answer")),
+        ["answer"] = new("answers", Width: MenuSize.Fill, Look: Answer, Text: $"{{answer.{MenuModels.ChoiceText}}}", Wrap: true),
     }, "A popup", FadeIn: 4, FadeOut: 4, Styles: Styles.ToDictionary(s => s.Id, s => new MenuInStyle(s.Lines, "popup")));
 
-    private static MenuGate About(params PopupAbout[] about) => new(MenuModels.PopupSubject, Is: [.. about.Select(a => a.ToString())]);
+    /// <summary>How wide a popup's words may be.</summary>
+    private const int PopupRoom = 180;
+
+    private static MenuSides InPopups => new(4, 4, 4, 4);
 
     /// <summary>
     /// The Theatre's page of the System tab, in the original's 320 × 240 frame in the middle of the screen: its title's picture at y 50, and its rows 16 apart from y 90, each centred on x 160 with the space the DB ends it with.
@@ -256,17 +218,14 @@ public static class Menus
 
     /// <summary>
     /// The conversation box, in 1.0's 320 × 240 frame at the bottom of the screen: the band from 16 to 304 and down to 228, where the overscan bars cut it; the portrait's border at
-    /// x 20 with the portrait 6 inside it; the line from 78 to 294, 4 below the box's top and ending 2 above what's under it; and the choices from 88, 4 apart, ending at 228. The box
+    /// x 20 with the portrait 6 inside it, at the box's top; the line from 78 to 294, 4 below the box's top and ending 2 above what's under it; and the choices from 88, 4 apart, ending at 228. The box
     /// is never less than 48 tall. It fades as the menus' widgets do, 60 of 255 a tick, which 1.0's doesn't (the user's choice).
     /// </summary>
-    /// <remarks>
-    /// With the choices up alone, 1.0 leaves the portrait where the line put it, whatever size the box is by then (<c>Dialogue.Layout</c> doesn't move it on that path). Every line
-    /// of the game's that shows so is short enough to sit in the least of the box, so that's at the box's foot, where <c>chooser</c> is.
-    /// </remarks>
     public static MenuRecord ConversationMenu { get; } = new(Conversation, MenuKind.Conversation, MenuResolution.Lines, new Dictionary<string, MenuElement>
     {
         ["box"] = new(At: Bottom, Y: -12, Width: MenuSize.Pixels(288), Look: Box),
-        ["portrait"] = Face("box", 0) with { Visible = new MenuGate(MenuModels.Speaking) },
+        // Whoever is shown, or with no portrait of their own, BORG8_PortraitNPCMale1. The border hangs 4 below a box that's no taller than it.
+        ["portrait"] = new("box", X: 4, Padding: new MenuSides(6, 6, 6, 6), Margin: new MenuSides(Bottom: -4), Look: Portrait, Image: new MenuValue<RecordId>(MenuModels.SpeakerPortrait, MenuImages.NoPortrait)),
         ["words"] = new("box", 1, X: 62, Width: MenuSize.Pixels(216), MinHeight: 48, MaxHeight: 228, Stack: MenuStack.Column, Gap: 4, Align: new Vector2(0, 1)),
         // 4 below what's over it, with its last pixels, which no letter has, over 2 of what's under it.
         ["line"] = new("words", Width: MenuSize.Fill, Height: MenuSize.Fill, Margin: new MenuSides(Top: 4, Bottom: -2), Look: Line, Text: $"{{{MenuModels.Line}}}", Wrap: true,
@@ -274,10 +233,5 @@ public static class Menus
         ["choices"] = new("words", 1, Width: MenuSize.Fill, Stack: MenuStack.Column, Gap: 4, Margin: new MenuSides(Left: 10), Rows: new MenuRows(MenuModels.Choices, "choice"),
             Visible: new MenuGate(MenuModels.Choices)),
         ["choice"] = new("choices", Width: MenuSize.Fill, Look: Choice, Text: $"{{choice.{MenuModels.ChoiceText}}}", Wrap: true),
-        ["chooser"] = Face("box", 2) with { At = new Vector2(0, 1), Visible = new MenuGate(MenuModels.Speaking, Inverted: true) },
     }, "The conversation box", FadeIn: 4.25f, FadeOut: 4.25f, Styles: Styles.ToDictionary(s => s.Id, s => new MenuInStyle(s.Lines, "box")));
-
-    /// <summary>Whoever is shown, or with no portrait of their own, <c>BORG8_PortraitNPCMale1</c>. The border hangs 4 below the box.</summary>
-    private static MenuElement Face(string parent, int order) => new(parent, order, X: 4, Padding: new MenuSides(6, 6, 6, 6), Margin: new MenuSides(Bottom: -4), Look: Portrait,
-        Image: new MenuValue<RecordId>(MenuModels.SpeakerPortrait, MenuImages.NoPortrait));
 }

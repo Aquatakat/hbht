@@ -139,8 +139,8 @@ public static class WorldMenus
     private static readonly (int Top, int Bottom, float Share)[] Edges = [(28, 33, 0.75f), (33, 35, 0.5f), (35, 37, 0.25f), (37, 40, 0.125f), (210, 213, 0.125f), (213, 215, 0.25f), (215, 217, 0.5f), (217, 220, 0.75f)];
 
     /// <summary>
-    /// The journal (<c>InitMenu</c>, <c>0x80052228</c>): the book, and the entries from (64, 30) to (245, 220), 4 apart, with a blank line and the gap before the first and after the last (<c>boundY0</c>, <c>vSpace</c>). Up and
-    /// down bring in the next entry that isn't wholly in sight, 5 pixels a tick (<c>scrollSpeed</c>), and the book's own picture over its ends fades it into the page.
+    /// The journal (<c>InitMenu</c>, <c>0x80052228</c>): the book, and the entries from (64, 30) to (245, 220), 4 apart, with a blank line and the gap before the first and after the last (<c>boundY0</c>, <c>vSpace</c>). It's a page that's scrolled
+    /// freely, 6 a tick while up or down is held, where 1.0 goes from entry to entry at 5. The book's own picture over its ends fades it into the page.
     /// </summary>
     public static MenuRecord JournalMenu
     {
@@ -151,7 +151,7 @@ public static class WorldMenus
                 ["journal"] = new(Width: Whole, Height: Whole, Press: MenuModels.Accept),
                 ["book"] = new("journal", At: Middle, Width: Px(320), Height: Px(240), Image: Of(MenuImages.Book)),
                 ["entries"] = new("book", X: 64, Y: 30, Width: Px(181), Height: Px(190), Stack: MenuStack.Column, Gap: 4, Rows: new MenuRows(MenuModels.Entries, "entry"),
-                    Scroll: new MenuScroll(Keep: MenuKeep.Reading, Pace: 5, Ends: 15)),
+                    Scroll: new MenuScroll(Pace: 6, Ends: 15)),
                 ["entry"] = new("entries", Width: MenuSize.Fill, Look: Entry, Text: $"{{entry.{MenuModels.EntryText}}}", Wrap: true, Visible: Not($"entry.{MenuModels.EntryNew}")),
                 ["entry_new"] = new("entries", 1, Width: MenuSize.Fill, Look: EntryNew, Text: $"{{entry.{MenuModels.EntryText}}}", Wrap: true, Visible: Is($"entry.{MenuModels.EntryNew}")),
                 ["none"] = new("book", 1, X: 64, Y: 45, Width: Px(181), Look: Entry, Text: $"{{{MenuModels.NoEntries}}}", Wrap: true, Visible: Is(MenuModels.NoEntries)),
@@ -165,7 +165,6 @@ public static class WorldMenus
             }
             return new(Journal, MenuKind.Journal, MenuResolution.Lines, elements, "The journal", FadeIn: 4.25f, FadeOut: 4.25f, Styles: InAll("journal"));
 
-            // They come and go at half the book's pace.
             static MenuElement Way(RecordId image, int y, string more) =>
                 new("book", 3, X: 247, Y: y, Look: Arrow, Image: Of(image), Opacity: new MenuValue<float>($"{MenuModels.Entries}.{more}", null, [new(0, 0), new(1, 1)]), Glide: 9);
         }

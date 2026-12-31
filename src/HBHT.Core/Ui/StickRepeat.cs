@@ -31,6 +31,9 @@ public sealed class StickRepeat
     /// <summary>Whether a direction is held, by the stick, the D-pad or a key.</summary>
     public bool Held(MenuAction direction) => _held.ContainsKey(direction);
 
+    /// <summary>Which way is held of up and down: 1 is down, −1 up and 0 neither.</summary>
+    public int Vertical => Held(MenuAction.Up) ? -1 : Held(MenuAction.Down) ? 1 : 0;
+
     /// <summary>Forgets what's held, so nothing repeats until it's pressed again: as a menu opens or closes, or a mode that has no cursor runs.</summary>
     public void Clear() => _held.Clear();
 

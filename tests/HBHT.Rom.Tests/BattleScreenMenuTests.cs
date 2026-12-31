@@ -256,7 +256,7 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
     {
         var (menu, run, step) = Hold(false, 10);
         Wheel(2);
-        step(5);
+        step(8);
         Assert.Equal((2, 73f), (menu.Cursor, Of(run, "name", 2).Inside.Top));
         Assert.Equal((2, 3), (run.RowAt(99, 73)!.Value.Row, run.RowAt(149, 87)!.Value.Row));
         Assert.Null(run.RowAt(98, 73));
@@ -278,7 +278,7 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
         }
     }
 
-    /// <summary>A list that's on its way goes 10 pixels a tick, and the pointer is on whichever row is drawn under it, as letting the button go would choose that.</summary>
+    /// <summary>A list that's on its way is there in 8 ticks however far it goes, slowing down, and the pointer is on whichever row is drawn under it, as letting the button go would choose that.</summary>
     [Fact]
     public void APointOnAListThatsStillScrollingIsTheRowDrawnThere()
     {
@@ -286,12 +286,19 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
         Assert.True(run.Turn(MenuModels.HeldRows, 3, out var carried));
         run.Hold(MenuModels.HeldRows, carried!.Value.Row);
         menu.Point(carried.Value.Row);
-        foreach (var (row, top) in new[] { (1, 82f), (2, 91f), (3, 100f), (3, 90f), (4, 99f), (4, 92f), (4, 92f) })
+        // Three rows of 19, from where the first is at 73.
+        List<float> firsts = [73];
+        for (var tick = 1; tick <= 10; tick++)
         {
             step(1);
             var on = run.RowAt(110, 100)!.Value.Row;
-            Assert.Equal((row, top), (on, Of(run, "picture", on).Image.Top));
+            var top = Of(run, "picture", on).Image.Top;
+            Assert.InRange(top, 100 - 19, 100);
+            firsts.Add(top - 19 * on);
+            Assert.Equal(tick >= 8, firsts[^1] == 73 - 3 * 19);
         }
+        var steps = firsts.Zip(firsts.Skip(1), (a, b) => a - b).ToList();
+        Assert.All(steps.Zip(steps.Skip(1)), s => Assert.True(s.Second <= s.First + 1, string.Join(' ', steps)));
     }
 
     /// <summary>A notch passes a row that has only the space before it in sight, and with nowhere to go still has the cursor back in sight.</summary>

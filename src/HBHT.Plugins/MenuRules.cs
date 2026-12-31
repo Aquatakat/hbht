@@ -544,16 +544,25 @@ internal static partial class MenuRules
             }
             if (scroll.Pace is { } pace && !(pace > 0 && pace <= MenuRecord.Furthest))
                 yield return ("scroll.pace", $"{name} goes more than 0 of the menu's units in a tick, and at most {MenuRecord.Furthest}.");
-            else if (scroll is { Pace: not null, Ticks: not 0 })
-                yield return ("scroll.pace", $"{name} has a pace, by which it takes as long as the way is, and ticks, by which it always takes as long: take one of them out.");
+            if (e.Rows is { } rows && _model.List(rows.Bind) is { } list)
+            {
+                if (list.HasCursor && scroll.Pace is not null)
+                    yield return ("scroll.pace", $"{rows.Bind} has a cursor, and {name} follows it, in so many ticks: a pace is for a list with none, which up and down scroll freely. Give it ticks.");
+                else if (!list.HasCursor)
+                {
+                    if (scroll.Pace is null)
+                        yield return ("scroll.pace", $"{rows.Bind} has no cursor for {name} to follow, so it's scrolled freely: give it a pace, which is how many units it goes in a tick while up or down is held.");
+                    foreach (var (field, isGiven) in new[] { ("ticks", scroll.Ticks != 0), ("keep", scroll.Keep != default), ("step", scroll.Step is not null), ("carriesCursor", scroll.CarriesCursor) })
+                    {
+                        if (isGiven)
+                            yield return ($"scroll.{field}", $"{rows.Bind} has no cursor, and {name} is scrolled freely, so {field} is nothing to it: take it out.");
+                    }
+                }
+            }
             if (scroll.Ends is < 0 or > MenuRecord.Furthest)
                 yield return ("scroll.ends", $"{name} has from 0 to {MenuRecord.Furthest} pixels before its first row and after its last.");
-            if (scroll is { Keep: MenuKeep.Reading, CarriesCursor: true })
-                yield return ("scroll.carriesCursor", $"{name}'s keep is Reading, which goes by what's in sight and not by the cursor, so there's nothing to bring along.");
             if (!InRange(scroll.Ticks, 0, MenuRecord.Longest))
                 yield return ("scroll.ticks", $"{name} takes from 0 to {MenuRecord.Longest} ticks to scroll, and there are 60 in a second.");
-            if (scroll.CarriesCursor && e.Rows is { } rows && _model.List(rows.Bind) is { HasCursor: false })
-                yield return ("scroll.carriesCursor", $"{rows.Bind} has no cursor for the wheel to bring along.");
             if (!Enum.IsDefined(scroll.Keep))
                 yield return ("scroll.keep", $"{name}'s keep is {string.Join(" or ", Enum.GetNames<MenuKeep>())}.");
             if (scroll.Step is < 1 or > MenuRecord.Furthest)

@@ -11,7 +11,6 @@ public sealed class PopupModel(IPopup? popup) : IMenuModel
     /// <summary>No popup.</summary>
     public static PopupModel None { get; } = new(null);
 
-    private readonly int _lines = popup?.Text.Count(c => c == '\n') + 1 ?? 0;
     private int _version = popup is null ? 0 : 1;
     private int _cursor = popup?.Cursor ?? 0;
 
@@ -41,9 +40,6 @@ public sealed class PopupModel(IPopup? popup) : IMenuModel
     public object? Value(string name) => name switch
     {
         MenuModels.PopupText => Popup?.Text ?? "",
-        MenuModels.PopupLines => _lines,
-        MenuModels.PopupRoom => Math.Min(Popup?.Room ?? MenuRecord.Furthest, MenuRecord.Furthest),
-        MenuModels.PopupDamage => Popup?.About == PopupAbout.Trap,
         MenuModels.PopupSubject => (Popup?.About ?? PopupAbout.Anything).ToString(),
         _ => throw new ArgumentException($"A popup has nothing called {name}.", nameof(name)),
     };

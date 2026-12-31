@@ -347,8 +347,7 @@ public sealed partial class SystemMenu
     }
 
     /// <summary>
-    /// Puts Quit Game's question up, its cursor on Quit to Desktop, warning of progress to lose if there's any: in the shop's colours,
-    /// white over tan (<see cref="MenuChoice.Question"/>), which show the cursor better among three choices than the save screen's off-white.
+    /// Puts Quit Game's question up, its cursor on Quit to Desktop, warning of progress to lose if there's any.
     /// </summary>
     private void AskQuit()
     {

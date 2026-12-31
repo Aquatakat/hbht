@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using HBHT.Core.Menus;
 using System.Numerics;
 using HBHT.Core;
@@ -295,7 +296,7 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
     [Fact]
     public void ThePauseMenusOwnAsksPlayAgainFromTheTape() => PlaysAgain(PlayTheMenus);
 
-    /// <summary>The World tab and the journal over it ask for a tab, the journal's opening and closing and the entry it's read at, on the tape, and for nothing where the other's up.</summary>
+    /// <summary>The World tab and the journal over it ask for a tab, the journal's opening and closing on the tape, and for nothing where the other's up.</summary>
     [Fact]
     public void TheWorldTabsAndTheJournalsAsksPlayAgainFromTheTape() => PlaysAgain((host, run) =>
     {
@@ -311,18 +312,29 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
         run(20);
         var journal = menu.World.Journal!;
         Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.World, MenuModels.TabPrevious));
-        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Journal, MenuModels.ReadEntry, 3));
+        host.Press(MenuAction.Up);
+        run(1);
+        Assert.Equal(-1, journal.Scrolling);
         run(20);
-        var third = journal.Cursor;
-        host.Press(MenuAction.Down);
-        run(20);
-        Assert.Equal(third + 1, journal.Cursor);
+        // What a tape from when an entry could be pointed at has.
+        Assert.True(host.Point(Pointed.Row, 3));
         Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Journal, MenuModels.Back));
         run(40);
         Assert.Null(menu.World.Journal);
         Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.World, MenuModels.TabPrevious));
         run(60);
         Assert.Equal(PauseTab.Party, menu.Tab);
+    }, tape =>
+    {
+        // A click on the entry too, which one from then has as what the journal was asked for.
+        const string Point = """{"e":"Point","x":"row","n":3}""", Ask = """{"e":"Ask","x":"journal/read","n":3,"o":"Taken"}""";
+        string text;
+        using (var read = new StreamReader(new GZipStream(File.OpenRead(tape), CompressionMode.Decompress)))
+            text = read.ReadToEnd();
+        Assert.Contains(Point, text, StringComparison.Ordinal);
+        using (var write = new StreamWriter(new GZipStream(File.Create(tape), CompressionMode.Compress)))
+            write.Write(text.Replace(Point, $"{Point}\n{Ask}", StringComparison.Ordinal));
+        Assert.Single(SessionTape.Read(tape).Ticks.SelectMany(t => t.Events), e => e.Text == "journal/read");
     });
 
     /// <summary>The tape says what was asked and which row was pointed at, and nothing of how the menus are drawn, so it plays again under others: the Theatre's in two parts with a list each, whose rows change, and a popup that takes its time to go, both native.</summary>

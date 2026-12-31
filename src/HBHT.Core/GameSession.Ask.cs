@@ -38,8 +38,6 @@ public sealed partial class GameSession
             MenuModels.StepValue => Press(number < MenuCommandInfo.Whole / 2 && SystemUp?.Options?.Rows.Current?.Kind == OptionKind.Choice ? MenuAction.Left : MenuAction.Accept),
             MenuModels.SetVolume => Pointing(Pointed.Volume, (int)MathF.Round(number * HBHT.Core.Settings.MaxVolume / (float)MenuCommandInfo.Whole)),
             MenuModels.ShowsMember => ShowNthMember(number) ? PressOutcome.Taken : PressOutcome.Ignored,
-            // Where the cursor is put isn't a press, so it makes no sound.
-            MenuModels.ReadEntry => Menu.World.Journal!.Point(number) ? PressOutcome.Taken : PressOutcome.Ignored,
             _ when PartyWindowModel.ActionOf(command) is { } action => Press(action),
             _ => PressOutcome.Ignored,
         };

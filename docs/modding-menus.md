@@ -417,6 +417,7 @@ This keeps a conversation's choices to four lines or so, however many there are,
 ```
 
 - **`scroll`** has a list show as many rows as there's room for and follow the cursor, here in 8 ticks. The mouse's wheel turns it too, and the cursor goes to the row that comes under the pointer. The list needs a `width`, and a `height` or a `maxHeight`.
+- **A list with no cursor** is a page to read, and has a `pace` in place of `ticks`, as [the journal](#the-map-the-journal-and-books) does.
 - **`choices.above`** and **`choices.below`** are there for every list, and say whether it has more that way.
 - **`ease`** is how it gets there: `Even`, `Out`, which slows down as it arrives, or `InOut`.
 - **`change`** has what was there go as something new comes, whenever what `on` names is different. It fades, or with `"how": "Slide"` and an `x` or a `y` moves out as the new one moves in beside it. Put whatever it slides in an element with `"clip": {}`, or it's seen going all the way.
@@ -613,7 +614,7 @@ The HUD above has its hints up for good. With this beside it, in a file whose na
 
 ### Popups
 
-A message such as how much gold you picked up, what a trap did, and a question such as a trap's are all `aidyn:menu/popup`, wherever they come up: over the world, the pause menu, a shop or the title. Its `text` is what's said and its `choices` are the answers, as a conversation's are, and [the table](systems/menu-models.md#popup) has the rest. This makes the message's box blue, with a line round it, and its text gold. The game's box fades out past its edge, and has its words right up to it, so one with a line round it needs room inside. The menu has a box for each sort of popup, by what it's about:
+A message such as how much gold you picked up, what a trap did, and a question such as a trap's are all `aidyn:menu/popup`, wherever they come up: over the world, the pause menu, a shop or the title. Its `text` is what's said and its `choices` are the answers, as a conversation's are, and [the table](systems/menu-models.md#popup) has the rest. This makes the message's box blue, with a line round it, and its text gold. The game's box fades out past its edge, and has little room inside, so one with a line round it needs more. The menu has two boxes, one for a message and one for a question:
 
 ```jsonc
 [
@@ -621,13 +622,7 @@ A message such as how much gold you picked up, what a trap did, and a question s
   { "patch": "aidyn:menulook/popup_message", "color": [255, 225, 150, 255] },
   { "patch": "aidyn:menu/popup", "elements": {
     "message": { "padding": { "left": 8, "top": 7, "right": 8, "bottom": 7 } },
-    "damage": { "padding": { "left": 8, "top": 7, "right": 8, "bottom": 7 } },
-    "made": { "padding": { "left": 8, "top": 7, "right": 8, "bottom": 7 } },
-    "must_take": { "height": "content", "padding": { "left": 8, "top": 7, "right": 8, "bottom": 7 } },
-    "question": { "padding": { "left": 8, "top": 7, "right": 8, "bottom": 7 } },
-    "ask": { "padding": { "left": 8, "top": 7, "right": 8, "bottom": 7 } },
-    "save": { "padding": { "left": 8, "top": 7, "right": 8, "bottom": 7 } },
-    "amount": { "padding": { "left": 8, "top": 7, "right": 8, "bottom": 7 } }
+    "question": { "padding": { "left": 8, "top": 7, "right": 8, "bottom": 7 } }
   } }
 ]
 ```
@@ -831,31 +826,32 @@ To see the shop and the tab: `hbht-cli mod picture aidyn:menu/barter shop.png --
 
 The pause menu's World tab, the journal over it, and the page that books, signs and help share are menus of their own, `aidyn:menu/world`, `aidyn:menu/journal` and `aidyn:menu/backdrop`.
 
-**The journal** can be anything from a list to a page for each entry. This is a window at the screen's own pixels, with the entries down its left, each on a line, and at its right the whole of the one the cursor is on:
+**The journal** is a page of text that the player scrolls, its entries one under another. This has it in a window at the screen's own pixels, the newest entry in gold:
 
 ```jsonc
 [
   { "id": "mymod:menulook/journal", "box": { "fill": [30, 26, 40, 245], "corners": { "topLeft": 30, "topRight": 30, "bottomLeft": 30, "bottomRight": 30 }, "border": 3, "borderColor": [200, 170, 110, 255] } },
-  { "id": "mymod:menulook/journal_line", "font": "aidyn:font/0", "color": [170, 160, 150, 255], "chosen": { "color": [255, 220, 150, 255] } },
   { "id": "mymod:menulook/journal_text", "font": "aidyn:font/0", "color": [235, 228, 210, 255] },
   { "id": "mymod:menu/journal", "kind": "Journal", "resolution": "Native", "fadeIn": 8, "fadeOut": 5,
     "styles": { "aidyn:menustyle/original": { "height": 540, "root": "screen" } },
     "elements": {
       "screen": { "width": "100%", "height": "100%" },
       "window": { "parent": "screen", "at": [0.5, 0.5], "width": 680, "height": 480, "look": "mymod:menulook/journal" },
-      "entries": { "parent": "window", "x": 24, "y": 24, "width": 220, "height": 400, "stack": "Column", "gap": 6, "rows": { "bind": "entries", "as": "entry" }, "scroll": { "ticks": 8 }, "ease": "Out" },
-      "entry": { "parent": "entries", "width": "fill", "text": "{entry.number}. {entry.text}", "ellipsis": true, "press": "read", "look": "mymod:menulook/journal_line" },
-      "page": { "parent": "window", "order": 1, "x": 280, "y": 24, "width": 376, "height": 400, "clip": {}, "change": { "on": "reading.number", "ticks": 10 } },
-      "text": { "parent": "page", "width": "100%", "text": "{reading.text}{none}", "wrap": true, "look": "mymod:menulook/journal_text" },
-      "close": { "parent": "window", "order": 2, "at": [1, 1], "x": -24, "y": -20, "text": "Close", "press": "back", "look": "mymod:menulook/journal_line" }
+      "entries": { "parent": "window", "x": 30, "y": 26, "width": 620, "height": 390, "stack": "Column", "gap": 16, "rows": { "bind": "entries", "as": "entry" }, "scroll": { "pace": 14 } },
+      "entry": { "parent": "entries", "width": "fill", "text": "{entry.number}. {entry.text}", "wrap": true, "look": "mymod:menulook/journal_text",
+        "ink": { "color": { "bind": "entry.new", "stops": [[0, [235, 228, 210, 255]], [1, [255, 210, 120, 255]]] } } },
+      "none": { "parent": "window", "x": 30, "y": 26, "width": 620, "text": "{none}", "wrap": true, "look": "mymod:menulook/journal_text" },
+      "more": { "parent": "window", "order": 1, "at": [0.5, 1], "y": -20, "text": "More below", "visible": { "bind": "entries.below" }, "look": "mymod:menulook/journal_text" },
+      "close": { "parent": "window", "order": 1, "at": [1, 1], "x": -30, "y": -20, "text": "Close", "press": "back", "look": "mymod:menulook/journal_text" }
     } },
   { "patch": "aidyn:game/0", "menus": { "Journal": "mymod:menu/journal" } }
 ]
 ```
 
-- **`reading.text`** is the entry that the cursor is on, which up and down move. `"press": "read"` has a click put it on another.
-- **For letters of your own,** give the two looks [your font](modding.md#fonts) and a `size`.
-- **The game's list is read rather than chosen from:** `"keep": "Reading"` in its `scroll` has each press go on to the next entry that's not all in sight, and `pace` is how many units it goes in a tick. `ends` is room before the first and after the last.
+- **`pace`** is how many of the menu's units the page goes in a tick while up or down is held, so 14 here is more than the whole window in a second. It gets up to that and slows to a stop by itself. A tap moves it a few lines, and the mouse's wheel a quarter of what's in sight. It's for a list with no cursor: one with a cursor follows it, in so many `ticks`.
+- **It opens** with the newest entry in sight, or at its end.
+- **Your own pages can have it too:** in a [menu of your own](#a-screen-of-your-own) where no list has a cursor, up and down scroll any list that has a `pace`.
+- **For letters of your own,** give the look [your font](modding.md#fonts) and a `size`.
 
 **The map** is `pieces`, those the party has found, each with a picture and a place on the game's page, 320 by 240. To have it larger, stretch the places with `stops` and the pictures with `scale` by as much. This is a map as tall as the screen, a fifth larger than the game's, with the date, the moon and the choices beside it. The holder with no size keeps every piece at the same corner:
 

@@ -121,6 +121,51 @@ public sealed class CustomMenuPlayTests(Na10Import fixture, ITestOutputHelper ou
         Assert.Contains("what opens is a menu whose kind is Custom", Assert.Single(Said(host)), StringComparison.Ordinal);
     }
 
+    /// <summary>Up and down scroll a page in one that has no list with a cursor, for as long as they're held.</summary>
+    [Fact]
+    public void AModsPageIsScrolledByUpAndDown()
+    {
+        var rows = string.Join(", ", Enumerable.Range(1, 60).Select(i => $$"""{ "says": "Line {{i}}" }"""));
+        var set = With($$"""
+            { "id": "jobs:menu/page", "kind": "Custom", "resolution": "Lines",
+              "values": { "lines": { "kind": "List", "row": { "says": "Text" }, "rows": [{{rows}}] } },
+              "styles": { "aidyn:menustyle/original": { "height": 240, "root": "all" } },
+              "elements": { "all": { "width": 200, "height": 100, "stack": "Column", "rows": { "bind": "lines", "as": "line" }, "scroll": { "pace": 5 } }, "one": { "parent": "all", "text": "{line.says}", "look": "aidyn:menulook/conversation_choice" } } }
+            """);
+        Assert.True(set.Validate().IsClean, set.Validate().Describe());
+        var host = Play(set);
+        Assert.Equal("page", Ask(host, Open("jobs:menu/page")));
+        var run = new MenuRun(set, new CustomModel(Top(host)!), Top(host)!.Record);
+        run.Resize(320, 240);
+        run.Update();
+        Assert.Equal(0, Down());
+        host.Session.Hold(MenuAction.Down, true);
+        host.Press(MenuAction.Down);
+        Go(60);
+        // Up to its pace in six ticks, and at that from then on.
+        Assert.InRange(Down(), 5 * 60 - 20, 5 * 60);
+        host.Session.LetGo(MenuAction.Down);
+        Go(10);
+        var stopped = Down();
+        Go(10);
+        Assert.Equal(stopped, Down());
+        host.Press(MenuAction.Up);
+        Go(20);
+        Assert.Equal(stopped - 30, Down());
+
+        void Go(int ticks)
+        {
+            for (var i = 0; i < ticks; i++)
+            {
+                host.Step();
+                run.Update();
+            }
+        }
+
+        // Its lines are 11 tall.
+        float Down() => run.Pieces.Index().Where(p => p.Item.Row >= 0).Select(p => 11 * p.Item.Row - run.DrawnOf(p.Index).Box.Top).Distinct().Single();
+    }
+
     [Fact]
     public void AModsMenuIsWorkedByThePadAndByThePointer()
     {

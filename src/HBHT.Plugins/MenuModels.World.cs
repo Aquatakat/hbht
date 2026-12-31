@@ -15,7 +15,7 @@ public static partial class MenuModels
     /// <summary>What a tab can ask for besides: the tab at either side of it.</summary>
 
     /// <summary>What the journal's menu shows.</summary>
-    public const string Entries = "entries", EntryText = "text", EntryNew = "new", EntryNumber = "number", ReadText = "reading.text", ReadNew = "reading.new", ReadNumber = "reading.number", NoEntries = "none", ReadEntry = "read";
+    public const string Entries = "entries", EntryText = "text", EntryNew = "new", EntryNumber = "number", NoEntries = "none";
 
     /// <summary>What a book's shows, with <see cref="Choices"/>.</summary>
     public const string PageText = "text", PagePicture = "picture", PageColor = "color", PulseFrom = "pulse.from", PulseTo = "pulse.to", PageShadow = "shadow", PageShadowX = "shadow.x", PageShadowY = "shadow.y", PageNarrow = "narrow",
@@ -69,13 +69,10 @@ public static partial class MenuModels
         ]),
         new(MenuKind.Journal, "the journal",
         [
-            new(ReadText, MenuValueKind.Text, "The entry that the cursor is on, for a page that shows one at a time. Empty with none."),
-            new(ReadNew, MenuValueKind.Flag, "Whether it's the newest."),
-            new(ReadNumber, MenuValueKind.Number, "Which it is, from 1, or 0 with none."),
             new(NoEntries, MenuValueKind.Text, "What's said while there are none, and otherwise nothing."),
         ],
         [
-            new(Entries, "The journal's entries, in the order they came. The cursor starts on the newest, or the last.", HasCursor: true,
+            new(Entries, "The journal's entries, in the order they came. They're a page to scroll, which opens with the newest in sight, or at its end.", HasCursor: false,
             [
                 new(EntryText, MenuValueKind.Text, "What it says."),
                 new(EntryNew, MenuValueKind.Flag, "Whether it's the newest, which hasn't been read before."),
@@ -85,7 +82,6 @@ public static partial class MenuModels
         [
             new(Accept, "Closes the journal."),
             new(Back, "Closes the journal."),
-            new(ReadEntry, "Puts the cursor on the entry that was pressed, and leaves the journal open.", MenuCommandTakes.Row, Entries),
         ]),
         new(MenuKind.Backdrop, "a book",
         [

@@ -517,7 +517,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
     private void TrapMenu(LoadedMap map, MapObject o, int level)
     {
         var danger = text[level < Sprung.ModerateFrom ? MenuText.TrapSlightly : level < Sprung.VeryFrom ? MenuText.TrapModerately : MenuText.TrapVery];
-        Show(TrekPopup.Choice(MenuText.Fill(text[MenuText.TrapDanger], danger), 180, [text[MenuText.TrapDisarm], text[MenuText.TrapExit]]));
+        Show(TrekPopup.Choice(MenuText.Fill(text[MenuText.TrapDanger], danger), [text[MenuText.TrapDisarm], text[MenuText.TrapExit]]));
         Trap = (map.Record.ObjectId(o), level);
         _onChoose = choice =>
         {
@@ -563,7 +563,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
 
         if (hurt is null)
         {
-            Show(TrekPopup.Message(text[MenuText.TrapDisarmed], 120), () => AfterTrap(map, o));
+            Show(TrekPopup.Message(text[MenuText.TrapDisarmed]), () => AfterTrap(map, o));
             return;
         }
         var lines = new List<string> { text[MenuText.TrapExploded] };

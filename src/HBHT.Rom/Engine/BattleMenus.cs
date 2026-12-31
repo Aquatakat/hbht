@@ -176,7 +176,7 @@ public static class BattleMenus
         // Its middle is half a pixel above the screen's where it's an odd number tall.
         ["menu"] = new("screen", At: new Vector2(0, 0.5f), X: 100, Width: Px(121), MaxHeight: 95, Margin: new MenuSides(Top: 1), Look: Panel),
         ["rows"] = new("menu", X: -1, Width: Px(120), MaxHeight: 95, Stack: MenuStack.Column, Gap: 3, Rows: new MenuRows(MenuModels.HeldRows, "row", GapAfter: true),
-            Scroll: new MenuScroll(Pace: 10, CarriesCursor: true), Clip: new MenuClipping(Right: -3, Bottom: -1)),
+            Scroll: new MenuScroll(8, CarriesCursor: true), Ease: MenuEase.Out, Clip: new MenuClipping(Right: -3, Bottom: -1)),
         ["row"] = new("rows", Width: MenuSize.Fill),
         ["picture"] = new("row", Image: new MenuValue<RecordId>($"row.{MenuModels.HeldPicture}", null)),
         ["name"] = new("row", 1, X: new MenuValue<int>(MenuModels.HeldItems, null, [new(0, 15), new(1, 21)]), Y: new MenuValue<int>(MenuModels.HeldItems, null, [new(0, 0), new(1, 3)]), Look: Row,

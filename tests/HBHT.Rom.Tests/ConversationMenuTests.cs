@@ -10,12 +10,12 @@ using HBHT.Rom.Engine;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The base game's conversation box, a menu (<see cref="Menus"/>), against 1.0's own arithmetic (<c>Dialogue.Layout</c>, <c>0x80046B08</c>) over every page there is.
+/// The base game's conversation box, a menu (<see cref="Menus"/>), against 1.0's own arithmetic (<c>Dialogue.Layout</c>, <c>0x80046B08</c>) over every page there is, but that the portrait is always at the box's top.
 /// </summary>
 public sealed class ConversationMenuTests(Na10Import fixture)
 {
-    /// <summary>1.0's box in its 320 × 240 frame: the band, the portrait's border and each text with where it's cut. A line too tall for the screen is the one thing the menu does otherwise.</summary>
-    private sealed record Original(ScreenRect Band, int BorderY, ScriptLine? Line, int LineY, List<(ScriptLine Line, int Y)> Choices)
+    /// <summary>1.0's box in its 320 × 240 frame: the band, each text with where it's cut. A line too tall for the screen is the one thing the menu does otherwise.</summary>
+    private sealed record Original(ScreenRect Band, ScriptLine? Line, int LineY, List<(ScriptLine Line, int Y)> Choices)
     {
         public const int TextLeft = 78, ChoiceLeft = 88, TextRight = 294, BorderX = 20;
 
@@ -30,11 +30,11 @@ public sealed class ConversationMenuTests(Na10Import fixture)
                 for (var i = 0; i < heights.Count; y += heights[i++] + 4)
                     choices.Add((page.Choices[i], y));
             }
-            // The line ends 2 above the choices, and the border goes with it, even once the choices are up alone.
+            // The line ends 2 above the choices.
             var lineTop = Math.Min((isShowing && !isAlone ? top : 232) - 2 - font.Height(page.Line.Text, TextLeft, TextRight) - 4, 180);
             if (!isAlone)
                 top = lineTop;
-            return new Original(new ScreenRect(16, Math.Min(top, 180), 304, 228), lineTop, isAlone ? null : page.Line, lineTop + 4, choices);
+            return new Original(new ScreenRect(16, Math.Min(top, 180), 304, 228), isAlone ? null : page.Line, lineTop + 4, choices);
         }
     }
 
@@ -87,13 +87,13 @@ public sealed class ConversationMenuTests(Na10Import fixture)
         {
             var expected = Original.Lay(page, isAlone, font);
             var why = $"\"{page.Line.Text}\", {page.Choices.Count} choices{(isAlone ? " alone" : "")}";
-            Assert.True(expected.BorderY >= 0 && expected.Band.Top >= 0, why);
+            Assert.True(expected.Band.Top >= 0, why);
             run.Update();
             var pieces = run.Pieces.ToLookup(p => p.Element);
             Assert.True(new ScreenRect(expected.Band.Left + ox, expected.Band.Top + oy, expected.Band.Right + ox, expected.Band.Bottom + oy) == Assert.Single(pieces["box"]).Box, why);
 
             var portrait = Assert.Single(run.Pieces, p => p.Image is not null);
-            Assert.True((Original.BorderX + ox, expected.BorderY + oy, 52, 52) == (portrait.Box.Left, portrait.Box.Top, portrait.Box.Right - portrait.Box.Left, portrait.Box.Bottom - portrait.Box.Top), why);
+            Assert.True((Original.BorderX + ox, expected.Band.Top + oy, 52, 52) == (portrait.Box.Left, portrait.Box.Top, portrait.Box.Right - portrait.Box.Left, portrait.Box.Bottom - portrait.Box.Top), why);
             Assert.Equal(((isAlone ? Player : page.Line.Speaker) is { } who ? set.TryGet<DbRecord>(who)?.Portrait : null) ?? MenuImages.NoPortrait, portrait.Image);
 
             Text("line", expected.Line, Original.TextLeft, expected.LineY, null);
