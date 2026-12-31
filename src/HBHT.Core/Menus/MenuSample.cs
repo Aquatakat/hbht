@@ -13,8 +13,9 @@ namespace HBHT.Core.Menus;
 /// <param name="moves">What the moving values among those are so many ticks in, or null for a kind with none.</param>
 /// <param name="map">The minimap, for a kind that has one.</param>
 /// <param name="play">What it does by itself besides, for one that can be held still at any tick of that, or null.</param>
-public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object?> values, IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> lists,
-    Func<string, int, float>? moves = null, IMinimap? map = null, MenuPlay? play = null) : IMenuModel
+/// <param name="model">What there is of it, or null for what its kind has.</param>
+public sealed partial class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object?> values, IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> lists,
+    Func<string, int, float>? moves = null, IMinimap? map = null, MenuPlay? play = null, MenuModel? model = null) : IMenuModel
 {
     /// <summary>How many ticks it stays gone before it comes back, as it's replayed.</summary>
     public const int Rest = 20;
@@ -23,9 +24,10 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
     public const int MostRows = 10_000;
 
     private readonly Dictionary<string, int> _cursors = [];
+    private readonly MenuModel _model = model ?? MenuModels.Of(kind);
     private IReadOnlyDictionary<string, object?> _values = values;
     private IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> _lists = lists;
-    private Func<string, int, float>? _moves = moves;
+    internal Func<string, int, float>? _moves = moves;
     // The tick it had wholly faded out at, as it's replayed.
     private int? _goneAt;
     private bool _comesBack;
@@ -33,6 +35,8 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
     private int _moved;
 
     public MenuKind Kind => kind;
+
+    public MenuModel Declared => _model;
 
     /// <summary>Whether something moves by itself.</summary>
     public bool Moves => _moves is not null || play is not null;
@@ -71,7 +75,7 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
 
     public int Version { get; private set; } = 1;
 
-    public object? Value(string name) => MenuModels.Of(kind).Value(name) is { IsMoving: true } ? Moving(name) : play?.Turns?.LastOrDefault(t => t.At <= _moved && t.Name == name).Value ?? _values[name];
+    public object? Value(string name) => _model.Value(name) is { IsMoving: true } ? Moving(name) : play?.Turns?.LastOrDefault(t => t.At <= _moved && t.Name == name).Value ?? _values[name];
 
     public string[] Transitions(bool isClosing) =>
         kind == MenuKind.Pause ? PauseFrame.Names(isClosing, (PauseTab)(int)_values[MenuModels.Tab]!, (bool)_values[MenuModels.TabAlone]!) : isClosing ? MenuTracks.Closing : MenuTracks.Opening;
@@ -85,7 +89,7 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
     /// <summary>Puts a list's cursor on a row, as pointing at it does in the game, where it has one.</summary>
     public void PointAt(string list, int row)
     {
-        if (MenuModels.Of(kind).List(list) is not { HasCursor: true } || row < 0 || row >= Rows(list) || Cursor(list) == row)
+        if (_model.List(list) is not { HasCursor: true } || row < 0 || row >= Rows(list) || Cursor(list) == row)
             return;
         _cursors[list] = row;
         Version++;
@@ -94,7 +98,7 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
     /// <summary>Puts the cursor of its first list that has one on a row, counted from 0, or as near as there is. Whether it has one.</summary>
     public bool PointAt(int row)
     {
-        if (MenuModels.Of(kind).Lists.FirstOrDefault(l => l.HasCursor && Rows(l.Name) > 0) is not { } list)
+        if (_model.Lists.FirstOrDefault(l => l.HasCursor && Rows(l.Name) > 0) is not { } list)
             return false;
         PointAt(list.Name, Math.Clamp(row, 0, Rows(list.Name) - 1));
         return true;
@@ -159,7 +163,14 @@ public sealed record MenuPlay(int Length, int Still, int? Goes = null, IReadOnly
 /// <param name="Key">What a command calls it: <c>long-line</c>.</param>
 /// <param name="Label">What the editor does.</param>
 /// <param name="Make">Its values, over the plugins that have the pictures.</param>
-public sealed record MenuSituation(string Key, string Label, Func<PluginSet, MenuSample> Make);
+public sealed record MenuSituation(string Key, string Label, Func<PluginSet, MenuSample> Make)
+{
+    /// <summary>The same for a menu that says itself what it shows, or null for a kind where they all show the same.</summary>
+    internal Func<PluginSet, MenuRecord, MenuSample>? OfMenu { get; init; }
+
+    /// <summary>Its values for a menu.</summary>
+    public MenuSample MakeOf(PluginSet plugins, MenuRecord menu) => OfMenu?.Invoke(plugins, menu) ?? Make(plugins);
+}
 
 /// <summary>What each kind of menu is shown with in the editor, the first of them unless another's picked. A new kind's go here.</summary>
 public static partial class MenuSituations
@@ -333,6 +344,7 @@ public static partial class MenuSituations
         MenuKind.Details => Details,
         MenuKind.Crafting => Crafting,
         MenuKind.Hint => Hint,
+        MenuKind.Custom => Custom,
         MenuKind.Part => Part,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "This kind of menu has nothing made up to show."),
     };
@@ -344,7 +356,7 @@ public static partial class MenuSituations
     {
         foreach (var situation in Of(menu.Kind))
         {
-            var run = new MenuRun(plugins, situation.Make(plugins), menu, style);
+            var run = new MenuRun(plugins, situation.MakeOf(plugins, menu), menu, style);
             run.Update();
             if (run.Pieces.Any(p => p.Look?.Id == look))
                 return situation;

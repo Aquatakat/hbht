@@ -353,11 +353,11 @@ public sealed partial class HeadlessHost
         Recording is { } recording ? recording.Press(action, false, Session.Press(action)) : Session.Press(action);
 
     /// <summary>The pointer, to what's up (<see cref="GameSession.Point"/>), as the mouse's between ticks. Whether what it was on is up.</summary>
-    public bool Point(Pointed on, int at)
+    public bool Point(Pointed on, int at, string? list = null)
     {
-        if (!Session.Point(on, at))
+        if (!Session.Point(on, at, list))
             return false;
-        Recording?.Event(TapeEvent.Pointing(on, at));
+        Recording?.Event(TapeEvent.Pointing(on, at, list));
         return true;
     }
 

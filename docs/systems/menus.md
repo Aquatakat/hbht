@@ -8,6 +8,8 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 | The styles there are | `HBHT.Core/Menus`: `MenuStyles`, `PickedMenuStyle` | What the options list, and which style answers to one that isn't there |
 | The models | `HBHT.Plugins`: `MenuModels` | What each kind of menu can show, by name, declared once |
 | The core's state | `HBHT.Core`: for a conversation, `DialogueBox`; for the HUD, `TrekHud`; for a popup, an `IPopup`: `TrekPopup` or `MenuPopup`; for the Theatre, `TheatreMenu`; for the pause menu, `PauseMenu` with its `PauseFrame`; for the Party tab's, an `IPartyWindow` | What's true: the page, what's up of it, the cursor; whether the portraits are up; whether a popup takes presses yet. No place, size, colour or fade |
+| A menu's own Lua | `HBHT.Core`: `Lua/MenuLuaHost`, `Menus/OwnModel`, `Menus/MenuTies` | [What it sets, over the model](#a-menus-lua) |
+| Menus of mods' own | `HBHT.Core/Menus`: `CustomMenus`, `CustomMenu`, `CustomModel`; `GameSession.Menus`; `HBHT.Views`: `CustomMenuViews` | [What's up of them](#a-menu-of-a-mods-own), what they're asked, and their views |
 | A model filled | `HBHT.Core/Menus`: `IMenuModel`, `ConversationModel`, `TrekHudModel`, `PopupModel`, `TheatreModel`, `PauseModel`, and `PartyModels` for the Party tab's | The state by the models' names, and the ticks it came up and changed at |
 | The running part | `HBHT.Core/Menus`: `MenuRun`, over `MenuPlan` and `MenuLayout`, with what moves in it (`MenuMade`, of `MenuMover`, `MenuChanger`, `MenuClip` and the rest), `MenuScroller`, `MenuTracks` and `MenuMinimap` | Lays the menu out, fades and pulses it, moves what moves, and says what's under a point. No Godot in it |
 | The view | `HBHT.Views`: `MenuView`, with `MenuSceneView` for its 3D scenes, `MenuPointer` for the mouse on it, `MenuTab` for menus in the pause menu's tabs, `PartyViews` for the Party tab's, and `MenusOver` for popups over all of a view | Draws any menu's pieces, in the game and the editor |
@@ -545,6 +547,32 @@ A few words of help over any of those, as at the first potion.
 | `about.lines`, `about.needs`, `about.totals`, `lines`, `needs`, `totals`: `lowered` | flag | Whether it's less |
 | `about.lines`, `about.needs`, `about.totals`, `lines`, `needs`, `totals`: `aspect` | picture | The icon of an aspect at the right, or none |
 
+### `Custom`
+
+What any [menu of a mod's own](#a-menu-of-a-mods-own) knows without declaring it, which is what the trek HUD has that means the same anywhere, by the same names, and besides that what it declares.
+
+| Name | | |
+| --- | --- | --- |
+| `outdoors` | flag | Whether the player is under an open sky |
+| `sky` | flag | Whether the sun and the moon can be told, which they can't in a cave |
+| `time.hour` | measure | The hour of the day, from 0 to 24. **Moving** |
+| `time` | text | The time of day, as `06:30` |
+| `date` | text | The half of the season it is |
+| `moon.phase` | number | 0 new, 1 crescent, 2 quarter, 3 full |
+| `moon.waxing` | flag | Whether a crescent or a quarter is on its way to full |
+| `moon.picture` | picture | The game's picture of it |
+| `gold` | number | The party's |
+| `focus` | text | The name of the list that the stick moves in, of those it declares with a cursor |
+| `party` | list | Its four places, those with no one in them too |
+| `party`: `there` | flag | Whether there's someone in it |
+| `party`: `name` | text | Their name |
+| `party`: `portrait` | picture | Their portrait, or none |
+| `party`: `health` | measure | How much of their health they have, from 0 to 1 |
+| `party`: `health.now` | number | Their hit points |
+| `party`: `health.most` | number | The most they can have |
+| `party`: `dead` | flag | Whether they're dead |
+| `party`: `number` | number | Which place it is, from 1 |
+
 ### `Part`
 
 What it's told, by its `parameters` ([parts](#parts)), and nothing else.
@@ -570,6 +598,7 @@ A menu never writes to the core. An element's `press` names one of the commands 
 | `Party`, `Training`, `Spoils` | `accept`, `back`, `member` of a row of `party`, `list.next`, `list.previous`, `tab.next`, `tab.previous` |
 | `Barter` | `accept`, `back`, `member`, `tab.next`, `tab.previous`, `appraise` |
 | `Crafting`, `Hint` | `accept`, `back` |
+| `Custom` | `close`, and the menu's own [`commands`](#its-commands) |
 
 A command takes nothing, a `Row` of a list, or a `Share`: how far across the element within its padding the press was, in thousandths. An element in a list's row has the cursor go to that row before it asks. `GameSession.Ask` takes what's asked, and does it only while the kind of menu is up and would take the player's buttons: whatever a mod's menu shows, it can't have the game do what a controller couldn't then. A tape has [what was asked](recordings.md), never where.
 
@@ -659,6 +688,7 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - A part that isn't one, that comes round to itself, or that makes the menu more than 1,024 elements or 24 deep in all; what it isn't told and has to be, what it has no parameter for, and what's of another sort; something in an element whose part has no slot; and `slot` or `parameters` in a menu that's no part.
 - A track or a stop that isn't there, a transition the kind hasn't got or that takes more than ten seconds, and transitions in a part. A scene with no size, in a row, of parts the model hasn't, or whose track plays nothing; a request to what's no actor; and a camera that looks at where it is. A `screen` that the kind hasn't got. A `narrow` with no `maxWidth` or no text, or that's no look with a colour.
 - A game with no menu for a kind, or one of another kind.
+- Of a menu of a mod's own: a name the kind has already, more than 100 values, commands or a list's names, a beginning or a row that isn't of its sort, a command that takes a row of no list with a cursor, two for one button, and an op that a trigger couldn't run or that has nothing to run it. `values`, `commands`, `opens` and `heldBy` in a menu of any other kind.
 
 **The game refuses to start with a mod whose menu has a problem,** as with any other ([plugins](plugins.md)). The editor goes on: a patch with something in it that can't be read doesn't apply, a menu that can't be had gives way to the base game's (`MenuPlan.Used`), and one that can be read but not worked out loses the elements that are in nothing, with a share of nothing taken as 0. One with no root to go by shows every element that's in no other. Laying out never throws, and always ends: `MenuLayoutTests` gives it thousands of random menus and texts.
 
@@ -741,6 +771,65 @@ Seven kinds, all on one `MenuTab` that `PartyViews` makes, for the pause menu an
 
 `PartyMenusTests` holds them to 1.0's arithmetic.
 
+## A menu of a mod's own
+
+A menu of the kind `Custom` is a screen the game never had. It says its own model, and ops bring it up. `CustomMenus`, on the `GameState`, has the ones that are up, each a `CustomMenu` with its values and cursors; `GameSession.Menus` steps them and gives them the player's buttons; `CustomModel` is what the menu's elements see, over the trek HUD's model for what's the game's; and `CustomMenuViews` draws them.
+
+- **`values`**, by name, each have a `kind`: `Text`, `Number`, `Flag`, `Image`, `Measure` or `List`. `start` is what it is to begin with. A `List` has a `row`, the names its rows have and their sorts, `rows` to begin with, whether it has a `cursor`, and the `key` its rows are known by. Names may have dots in them, as the game's do.
+- **`commands`**: [below](#its-commands).
+- **`opens`** is ops that run as it comes up, before it's first drawn, which fill its values.
+- **`heldBy`** is whether the game stands still under it: it does unless this is false. Under one it doesn't hold, the world goes on, time and wanderers with it, and the player stands where they are, as the buttons are the menu's.
+
+**`menu.open`, `menu.close` and `menu.set`** are the ops. `menu.open` names a menu and may give it `values`; `menu.set` gives the menu that's up one `value`, `to` something or, for a list, `rows`; `menu.close` closes it. They run in a trigger outside a battle and as a script node's effect, and Lua has them as [`menu`](lua.md#menus). In a battle they're refused, by validation and as they're run. An item's use brings one up by the event [`item.used`](events.md#the-events).
+
+**When it comes up.** Asked for by a menu's own op, it comes up over that menu at once. From anywhere else it waits until trek has nothing up, no conversation, message, window or fade, as `world.regate` does, and the game can't be saved while one waits. The pause menu closes by itself where an item used in it asked for one. Up to four are up over one another and eight wait; past that the op is passed over with a warning, so one that opens itself as it opens stops there. It's over trek only: a cut-scene, a cinematic or a battle closes them all, and a command whose op takes over has its menus closed first and what it asked for a tick later.
+
+**Everything of it goes as it closes.** Its values are the core's while it's up, the game can't be saved then, and no save has any of it: what a menu is to remember goes in a flag.
+
+### Its commands
+
+A command has ops to `do`, as a trigger has, with conditions it runs `if`. So a menu can do what a trigger can and no more, and the ops are carried out by the trigger's own code (`Triggers.Do`). It `takes` nothing, a `Row` of its `list`, or a `Share`. A handler run by one is given `menu`, `command`, and `row`, counted from 1, with that row's `values`, or `share`, from 0 to 1.
+
+An element's `press` asks for one, as in any menu. **A pad has no pointer, so a command says which `button` asks for it**: `Accept`, `Details`, `Appraise`, `Left`, `Right`, `TabPrevious` or `TabNext`, by [what they're called in the controls](ui.md#input). One that takes a row is asked with the row under its list's cursor. Up and down move the cursor of the list that has the `focus`; left and right go to the next list with a cursor where there's more than one and no command has them. A menu makes no sounds of its own: a command's `sound.play` does.
+
+**There's always a way out.** B closes the menu, whatever it shows, unless it has a command called `back`, which B asks for instead. If that goes wrong in any way, a handler that fails or an op that's refused, the menu closes all the same. Start closes it at once whatever its commands say, on a press rather than by being held, as the core isn't told how long a button is down.
+
+**What goes wrong is said and passed over**, as a trigger's is, with the menu and the command named: a value that isn't there, with the nearest that is, one of another sort, a text of over 4,000 letters, a list of over 1,000 rows. The value stays as it was.
+
+**On a tape** are the presses, the pointer's rows with the list they're in, and what was asked for. The menu's records aren't, so a tape plays the same under a version of the menu that looks otherwise.
+
+## A menu's Lua
+
+Any menu that's no part can have Lua of its own, the game's kinds among them: for what's folded open, what's moving, a text put together, a list sorted. It's the view's (`MenuLuaHost`, made by `MenuRun`), so it draws and never plays: it reads what the menu shows, sets values of the menu's own, and changes nothing else.
+
+- **`lua`** has the `file`, as a `lua` op names one, and which functions it `has`, of the four in the table. A file that hasn't one it's said to have is a problem.
+- **`own`** declares what it sets, by name, as [`values`](#a-menu-of-a-mods-own) are declared. They bind as the model's do. A `Measure` that `moves` may be set at every tick without the menu being laid out again, and goes where a moving value can.
+- **`presses`**, in `lua`, are things an element's `press` can ask it for in place of a command of the game's, with what each `takes`. In a `Custom` menu one can have a `button`.
+
+| Function | When |
+| --- | --- |
+| `opened()` | The menu has come up, before it's first drawn. The file has just run afresh |
+| `tick()` | Sixty times a second while it's up; at most ten at once, where it hasn't been drawn for a while |
+| `pressed(what)` | One of its `presses`. `what` has `press`, and `row` with `values`, or `share` |
+| `pointed(what)` | The pointer has come to be on something else. `what` has `press`, and `list` with `row`, or is nil where it's on nothing |
+
+| It can call | |
+| --- | --- |
+| `menu.get(name)` | A value of the model's or its own. A list's is all its rows, a table each |
+| `menu.get(list, row, name)` | One value of one row, which makes no tables |
+| `menu.count(list)`, `menu.cursor(list)` | How many rows there are, and which has the cursor, or nil |
+| `menu.set(name, value)` | Sets one of its own, a list's to a list of tables, and with nil to nothing. The menu is laid out again only where it's another than it was |
+| `menu.ask(command [, row or share])` | Asks the game for one of the menu's commands. Only in `pressed` and `pointed`, and eight at once at the most |
+| `menu.ticks()` | How many ticks it has been up |
+
+**It can't play the game.** What it asks for goes the way a click's does, `GameSession.Ask`, which does only what the player's buttons could then, and is on the tape as asked. Nothing else of it is, so a tape plays the same without it, and a game with nothing drawn runs none of it. `math.random` draws on a stream of its own, not the game's. `MenuLuaTests` lists all that it can reach.
+
+**It keeps what it has between calls,** where [a handler keeps nothing](lua.md#how-a-call-runs). A handler's leavings would be a part of the game that no save has. A menu's never get to the game, and go with the menu: each time it comes up the file runs afresh. What's to last goes in a flag, by a command.
+
+**The sandbox and the budget are the handlers'** ([lua](lua.md#the-sandbox)), with a tenth of the budget for a `tick`. It may keep 200,000 values, counted whenever it has allocated 8 MB more. One that fails in any way stops there, is said once, and doesn't run again while that view of the menu's there: the menu goes on with its own values as they were. A tick that changes nothing takes some ten microseconds and under a kilobyte.
+
+`OwnModel` is how the menu sees it: the model with the menu's own over it, which only a menu that has any is given.
+
 ## Seen in the editor
 
 [A menu's page](editor.md#a-menus-page) shows one over a `MenuSample`, a model of made-up values. `MenuSituations` has what there is to pick for each kind, in one place, and the first is what a menu opens with. **A new kind of menu adds its own there**, and a test holds each to have every value its model declares. In the HUD's the hour and the camera go round by themselves, unless they're held, and picking another situation has it glide there (`MenuSample.Become`). The Theatre's `many` is a list that scrolls. One with a `MenuPlay` opens, slides and closes by itself, over and over. A part's `tracks` have its own go out and back, as nothing sends them. Any can be held at a tick, with the page's Tick or `mod picture --ticks`, counted from when it came up, or with `--then` from when it went on to another situation. The page, and `hbht-cli mod picture --style`, show it in any style that makes something of it (`MenuStyles.ToSee`).
@@ -749,4 +838,4 @@ Seven kinds, all on one `MenuTab` that `PartyViews` makes, for the pause menu an
 
 ## What's left
 
-The World tab and the journal are still views of their own in the pause menu, and the battle screen, backdrops and the help menu are too. Lua comes with the menus that need it ([roadmap](../roadmap.md#moddable-menus)).
+The World tab and the journal are still views of their own in the pause menu, and the battle screen, backdrops and the help menu are too.

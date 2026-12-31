@@ -17,6 +17,9 @@ public sealed class ButtonPrompts(Func<ControlBindings>? bindings = null)
         return () => defaults;
     }
 
+    /// <summary>What else the menus that show these have to do with the program round them.</summary>
+    public Menus.MenuTies Ties { get; } = new();
+
     /// <summary>What the player last used.</summary>
     public ControlDevice Device
     {

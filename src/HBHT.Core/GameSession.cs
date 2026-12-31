@@ -61,6 +61,9 @@ public enum GameMode
     /// holds as it's drawn: over what it holds.
     /// </summary>
     ShortPause,
+
+    /// <summary>A menu of a mod's own (<see cref="GameSession.Menus"/>): the world is held still, unless the menu has it go on. It's over trek alone, under a popup or a conversation. Last here, as a tape has a mode by its number.</summary>
+    Custom,
 }
 
 /// <summary>What a tick of the game came to, for whoever draws it.</summary>
@@ -167,7 +170,8 @@ public sealed partial class GameSession
         _relay = new Relay(this, host);
         Trek = new TrekLoop(game, _relay, zone, player, camera);
         zone.Sky.Warn = host.Warn;
-        Menu = new PauseMenu(game, _playerSettings, _savesFolder, Where, _menuHost, Stick, FireInPlace, EnterCheat);
+        Menu = new PauseMenu(game, _playerSettings, _savesFolder, Where, _menuHost, Stick, FireInPlace, EnterCheat) { ItemUsed = UseItem };
+        ReadyMenus();
         _settings = playing ?? SessionSettings.Original;
         Apply();
     }
@@ -342,11 +346,12 @@ public sealed partial class GameSession
         : Trek.Conversation is not null ? GameMode.Conversation
         : Scene is not null ? GameMode.CutScene
         : Battle is not null ? GameMode.Combat
+        : Menus.Up.Count > 0 ? GameMode.Custom
         : GameMode.Trek;
 
     /// <summary>Whether the world is held still: under the pause menu, a backdrop's page, the credits or a cinematic.</summary>
     public bool Held => Mode is GameMode.Menu or GameMode.Backdrop or GameMode.Credits or GameMode.Cinematic or GameMode.Title
-        or GameMode.ShortPause;
+        or GameMode.ShortPause || Menus.IsHeld && Scene is null && Battle is null;
 
     /// <summary>Whether trek steps this tick: nothing holds the world and no cut-scene or battle plays in its place.</summary>
     public bool TrekRuns => !Held && Scene is null && Battle is null;
@@ -442,6 +447,7 @@ public sealed partial class GameSession
             Sky.StepTwinkle();
             return SessionStep.MenuClosed;
         }
+        MakeWay();
         var step = Step(readInput, frozen, actors);
         // A backdrop's page fades and pulses in every mode, after the mode's step: once it has faded out, it's gone from the next tick's mode.
         Trek.StepBackdrop();
@@ -469,7 +475,7 @@ public sealed partial class GameSession
                 if (Menu.Repeats)
                     Stick.Tick(Menu.Repeat);
                 break;
-            case GameMode.Popup or GameMode.Conversation or GameMode.CutScene or GameMode.Backdrop:
+            case GameMode.Popup or GameMode.Conversation or GameMode.CutScene or GameMode.Backdrop or GameMode.Custom:
             case GameMode.Combat when Battle?.Menu is not null:
                 Stick.Tick(direction => Press(direction));
                 break;
@@ -530,6 +536,8 @@ public sealed partial class GameSession
                     return PressOutcome.Taken;
                 }
                 return Scene!.Press(action) ? PressOutcome.Taken : PressOutcome.Ignored;
+            case GameMode.Custom:
+                return PressMenus(action);
             case GameMode.Conversation when action == MenuAction.Start:
                 // The box takes no Start (it was ignored): a conversation, as a cut-scene, brings up the short pause, trek held under it.
                 OpenShortPause(ShortPauseOver.Conversation);
@@ -547,10 +555,13 @@ public sealed partial class GameSession
     /// <paramref name="at"/> which row, choice or key of it (<see cref="Pointed"/>). It's the one way the pointer moves the game's
     /// cursors, so a tape keeps all it did (docs/systems/recordings.md); a click is this, then <see cref="Press"/>. Whether what it was on is up.
     /// </summary>
-    public bool Point(Pointed on, int at)
+    /// <param name="list">For a menu of a mod's own (<see cref="Pointed.Custom"/>), which of its lists the row is in.</param>
+    public bool Point(Pointed on, int at, string? list = null)
     {
         switch (on)
         {
+            case Pointed.Custom:
+                return Mode == GameMode.Custom && list is not null && Menus.Top!.Point(list, at);
             case Pointed.Box:
                 var box = Scene?.Box ?? Trek.Box;
                 box.MoveCursor(at - box.Highlight);
@@ -661,6 +672,13 @@ public sealed partial class GameSession
                 // The menu's frame keeps the map's sounds going, with everything held still (PauseMenu.Frame).
                 StepSounds();
                 return SessionStep.Held;
+        }
+        // Under a mod's menu the world stands still, and what a command of it said fades in and out over it.
+        if (StepMenus())
+        {
+            StepSounds();
+            Trek.Use.Step();
+            return SessionStep.Held;
         }
         if (Scene is { } scene)
         {
@@ -1170,7 +1188,7 @@ public sealed partial class GameSession
     /// under that menu. A save keeps none of what else may be up, so not in a battle, its windows after it, a cut-scene, a conversation, a
     /// shop, training or loot, whose pile, with what must be taken from it, would be lost.
     /// </summary>
-    public bool CanSave => Battle is null && Scene is null && PostBattle is null && TrekSettled
+    public bool CanSave => Battle is null && Scene is null && PostBattle is null && TrekSettled && !Menus.IsWaiting
         && (Mode == GameMode.Trek || (Mode == GameMode.Menu && !Menu.TabsLocked));
 
     /// <summary>
@@ -1542,6 +1560,15 @@ public sealed partial class GameSession
     /// </summary>
     internal void FireInPlace(string name, RecordId? subject, Action<string> show) =>
         Triggers.Fire(Game, name, subject, _host.Warn, _relay, show);
+
+    /// <summary>Fires <see cref="GameEvents.ItemUsed"/> about an item used in the inventory. Whether a trigger is on it for that item.</summary>
+    private bool UseItem(RecordId item, Action<string> show)
+    {
+        if (!Triggers.On(GameEvents.ItemUsed).Any(t => t.Subject is null || t.Subject == item))
+            return false;
+        FireInPlace(GameEvents.ItemUsed, item, show);
+        return true;
+    }
 
     /// <summary>
     /// Starts the script a script object starts, at once and in place of trek: a cut-scene on the object's stage from its

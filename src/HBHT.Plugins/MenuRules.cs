@@ -177,7 +177,7 @@ internal static partial class MenuRules
                 yield return ("elements", $"A menu has at most {MenuRecord.MostElements} elements, and this has {menu.Elements.Count}.");
                 yield break;
             }
-            foreach (var problem in Styles().Concat(Parameters()).Concat(InAll()).Concat(Tracks()))
+            foreach (var problem in Styles().Concat(Parameters()).Concat(InAll()).Concat(Tracks()).Concat(OwnRules()).Concat(LuaRules()))
                 yield return problem;
             foreach (var (name, element) in menu.Elements)
             {

@@ -32,9 +32,9 @@ public sealed partial class GameSessionTests
     {
         var triggers = new Triggers(Data.Set);
         Assert.Empty(triggers.Problems);
-        // Every event but round.ended, combatant.died and battle.fled, inside a battle: the Goblin Ambush's handlers are on the others
+        // Every event but item.used, which is the port's, and round.ended, combatant.died and battle.fled, inside a battle: the Goblin Ambush's handlers are on the others
         // (docs/systems/events.md#the-base-plugins).
-        Assert.Equal(GameEvents.All.Except([BattleEvents.RoundEnded, BattleEvents.CombatantDied, BattleEvents.Fled]).Order(),
+        Assert.Equal(GameEvents.All.Except([GameEvents.ItemUsed, BattleEvents.RoundEnded, BattleEvents.CombatantDied, BattleEvents.Fled]).Order(),
             Data.Set.All<TriggerRecord>(RecordTypes.Trigger).Select(t => t.On).Distinct().Order());
     }
 

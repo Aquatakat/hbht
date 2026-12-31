@@ -124,7 +124,9 @@ public sealed record TapeEvent(TapeEventKind Kind, string? Text = null, int Numb
     string? Outcome = null)
 {
     /// <summary>The pointer on something (<see cref="TapeEventKind.Point"/>).</summary>
-    public static TapeEvent Pointing(Pointed on, int at) => new(TapeEventKind.Point, JsonNamingPolicy.CamelCase.ConvertName(on.ToString()), at);
+    /// <param name="list">For a menu of a mod's own, the list that the row is in.</param>
+    public static TapeEvent Pointing(Pointed on, int at, string? list = null) =>
+        new(TapeEventKind.Point, JsonNamingPolicy.CamelCase.ConvertName(on.ToString()) + (list is null ? "" : $"/{list}"), at);
 
     /// <summary>A menu's asking (<see cref="TapeEventKind.Ask"/>).</summary>
     public static TapeEvent Asking(MenuKind menu, string command, int number, PressOutcome outcome) =>

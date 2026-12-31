@@ -591,6 +591,13 @@ public sealed class GameState : IScriptWorld
 
     void IScriptWorld.Regate() => RegateAsked = true;
 
+    /// <summary>The menus of mods' own that are up or waiting to be (<see cref="ScriptOp.MenuOpen"/>). Never saved: a game can't be while there's one.</summary>
+    public Menus.CustomMenus Menus => _menus ??= new(Plugins);
+
+    private Menus.CustomMenus? _menus;
+
+    bool IScriptWorld.Menu(ScriptOp op) => Menus.Do(op);
+
     bool IScriptWorld.TryRecall(Memory memory, out int value) => Memory.TryRecall(memory, out value);
 
     void IScriptWorld.Remember(Memory memory, int value) => Memory.Remember(memory, value);

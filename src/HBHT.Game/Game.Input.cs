@@ -163,13 +163,17 @@ public partial class Game
     private void PointerPress(MenuAction action)
     {
         if (_session is not { } session || session.Mode is not (GameMode.Menu or GameMode.Title or GameMode.Conversation or GameMode.Popup
-            or GameMode.Backdrop or GameMode.CutScene or GameMode.ShortPause))
+            or GameMode.Backdrop or GameMode.CutScene or GameMode.ShortPause or GameMode.Custom))
             return;
         if (session.SystemUp?.Options?.Prompt is not null)
             return;
-        if (Pressed(session, action) != PressOutcome.Ignored)
+        if (!TakenByMenu(session, action) && Pressed(session, action) != PressOutcome.Ignored)
             ShowPressed(session);
     }
+
+    /// <summary>Whether a press is one that the Lua of the mod's menu that's up has a use for (<see cref="Core.Menus.MenuRun.TakeButton"/>). The game doesn't hear of it, but of what that asks for.</summary>
+    private bool TakenByMenu(GameSession session, MenuAction action) =>
+        session.Mode == GameMode.Custom && Core.Menus.CustomMenus.ButtonOf(action) is { } button && _modMenus?.Top?.Menu.TakeButton(button) == true;
 
     /// <summary>What a click on a menu's element asks for (<see cref="GameSession.Ask"/>), and what comes of it shown.</summary>
     private void PointerAsk(MenuKind menu, string command, int number)
@@ -188,7 +192,7 @@ public partial class Game
     {
         if (e is InputEventMouse on && MenuUp(session.Mode) is var (view, what))
         {
-            var pointer = new Views.MenuPointer((_, row) => Pointed(session, what, row), (command, number) => PointerAsk(view.Menu.Model.Kind, command, number), () => PointerPress(MenuAction.Accept));
+            var pointer = new Views.MenuPointer((list, row) => Pointed(session, what, row, what == Core.Ui.Pointed.Custom ? list : null), (command, number) => PointerAsk(view.Menu.Model.Kind, command, number), () => PointerPress(MenuAction.Accept));
             if (!pointer.Take(view, on))
                 return false;
             if (!Views.UiPointer.Clicked(e))
@@ -231,6 +235,8 @@ public partial class Game
     /// <summary>The menu that's a record and takes the pointer in a mode, and what a tape calls it, or null while it isn't up.</summary>
     private (Views.MenuView View, Pointed On)? MenuUp(GameMode mode)
     {
+        if (mode == GameMode.Custom)
+            return _modMenus?.Top is { Visible: true } its ? (its, Core.Ui.Pointed.Custom) : null;
         if (mode is not (GameMode.Conversation or GameMode.CutScene or GameMode.Popup))
             return null;
         var (view, on) = mode == GameMode.Popup ? (_popups?.Up, Core.Ui.Pointed.Popup) : (_box, Core.Ui.Pointed.Box);

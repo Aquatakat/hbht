@@ -104,6 +104,9 @@ public interface IScriptWorld
     {
     }
 
+    /// <summary>Does what an op of a mod's menus asks (<see cref="ScriptOp.MenuOpen"/>, <see cref="ScriptOp.MenuClose"/>, <see cref="ScriptOp.MenuSet"/>). Whether it could; it can't where there are none.</summary>
+    bool Menu(ScriptOp op) => false;
+
     /// <summary>
     /// What the map object that started a script remembers from an earlier run, such as the
     /// party's skill level the last time a check was made (<see cref="MapObjectMemory"/>).

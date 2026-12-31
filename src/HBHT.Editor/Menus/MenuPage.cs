@@ -183,7 +183,9 @@ public partial class MenuPage : RecordPage
                 _options.Offer(MenuStyles.ToSee(plugins, _menu), IsMenu || _with is not null ? null : MenuStyles.SeenIn(plugins, _menu, _record.Value));
             if (_with is null || MenuSituations.Find(_menu.Kind, _with.Key) != _with)
                 (_with, _sample) = (_record.Value.Type == RecordTypes.MenuLook ? MenuSituations.With(plugins, _menu, _record.Value, _options.Style) : MenuSituations.Of(_menu.Kind)[0], null);
-            _sample ??= _with.Make(plugins);
+            if (_sample?.IsStillOf(_menu) == false)
+                _sample = null;
+            _sample ??= _with.MakeOf(plugins, _menu);
             (_hold.Visible, _tick.Visible) = (_sample.Moves, _sample.Play is not null);
             _pad.Visible = _menu.Elements.Values.Any(e => e.Text?.Contains('{' + MenuButtonNames.Prefix, StringComparison.Ordinal) == true);
             if (_isAlone && _sample.Play is null)
@@ -260,8 +262,8 @@ public partial class MenuPage : RecordPage
     {
         _with = situation;
         // A menu that's always up goes from the one to the other as it would in the game, with what glides on its way.
-        if (_sample is { GoesOn: true } && situation.Make(State.Plugins) is { GoesOn: true })
-            _sample.Become(situation.Make(State.Plugins));
+        if (_sample is { GoesOn: true } && situation.MakeOf(State.Plugins, _menu!) is { GoesOn: true } to)
+            _sample.Become(to);
         else
             _sample = null;
         ShowMenu();
@@ -300,7 +302,7 @@ public partial class MenuPage : RecordPage
             return false;
         Preview.Settle();
         if (key is not null)
-            _sample.Become(to.Make(State.Plugins));
+            _sample.Become(to.MakeOf(State.Plugins, _menu!));
         if (row is { } at)
             _sample.PointAt(at - 1);
         Preview.Go(ticks, isStill: true);
@@ -477,7 +479,7 @@ public partial class MenuPage : RecordPage
     {
         for (var (at, left) = (_menu?.Elements.GetValueOrDefault(Held?.Holder ?? element), MenuRecord.MostDeep); at is not null && left > 0; at = _menu!.Elements.GetValueOrDefault(at.Parent ?? ""), left--)
         {
-            if (at.Rows is { } rows && MenuModels.Of(_menu!.Kind).List(rows.Bind) is not null)
+            if (at.Rows is { } rows && MenuModels.For(_menu!).List(rows.Bind) is not null)
                 return _sample?.Rows(rows.Bind);
         }
         return null;

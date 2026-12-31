@@ -53,6 +53,11 @@ public sealed partial class HeadlessHost
             case GameMode.Popup when session.Trek.Use.Popup is { IsOpen: true } popup:
                 PressPopup(popup);
                 return still;
+            case GameMode.Custom when Options.LeavesMenus && _sincePress >= MenuPressGap:
+                // A mod's menu, which no plan knows the use of.
+                Press(MenuAction.Start);
+                _sincePress = 0;
+                return still;
             case GameMode.Conversation when session.Trek.Conversation?.Runner is { Status: ScriptStatus.Showing, Page: not null } runner:
                 Read(PageSource.Conversation, runner, session.Trek.Box, null);
                 return still;

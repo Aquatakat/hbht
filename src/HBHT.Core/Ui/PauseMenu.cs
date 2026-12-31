@@ -99,6 +99,9 @@ public sealed class PauseMenu
         Frame = new PauseFrame(game.Plugins, _record, PauseTab.System);
     }
 
+    /// <summary>What's asked as an item is used in the Party tab (<see cref="PartyMenu.ItemUsed"/>).</summary>
+    public Func<RecordId, Action<string>, bool>? ItemUsed { get; init; }
+
     public bool IsOpen { get; private set; }
 
     /// <summary>The tab showing, or being slid to.</summary>
@@ -299,6 +302,7 @@ public sealed class PauseMenu
             _member = slot;
         // Skill checks and potions in trek draw from the world's stream.
         var party = Party = PartyMenu.From(_game.Plugins, _game.Party, _member, random: _game.Random.World);
+        party.ItemUsed = _combat is null ? ItemUsed : null;
         // An empty slot steps back to a member's, which is kept (DollMenu::InitMenu).
         _member = party.Member;
         Window = party;
@@ -462,6 +466,13 @@ public sealed class PauseMenu
         Frame.Close(Tab);
         Window.ReleaseDetails();
         _stick.Clear();
+    }
+
+    /// <summary>Closes the menu for what waits behind it, once nothing is up over it: not a window that was opened on something, which the player closes.</summary>
+    internal void MakeWay()
+    {
+        if (Taking && !Sliding && !TabsLocked && Popup is null && !Window.HasPopup)
+            Close(PauseExit.Close);
     }
 
     /// <summary>

@@ -55,7 +55,7 @@ internal sealed class LuaStopped(string message, bool memory) : OperationCancele
 /// proxies, a fresh environment for each call, an instruction budget per call, the pattern functions charged to it, caps on the calls that
 /// make a long string in one go, and a <c>tostring</c> that doesn't print where a table lives.
 /// </summary>
-internal sealed class LuaSandbox
+internal sealed partial class LuaSandbox
 {
     /// <summary>The libraries' functions a handler reaches, by library (<c>""</c> the basic one's, as globals).</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Allowed = new Dictionary<string, string[]>
@@ -208,8 +208,8 @@ internal sealed class LuaSandbox
     public void Charge(long steps)
     {
         _used += steps;
-        if (_used > LuaLimits.Budget)
-            throw new LuaStopped($"it went over its budget of {LuaLimits.Budget:N0} instructions", memory: false);
+        if (_used > _budget)
+            throw new LuaStopped($"it went over its budget of {_budget:N0} instructions", memory: false);
     }
 
     /// <summary>

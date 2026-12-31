@@ -59,7 +59,7 @@ Reading these isn't touching a record, and needs no declaration. `outcome` on `b
 
 ## The API
 
-The handler's environment has six tables besides the libraries. Each write is the op of the same name, so a trigger's author can read it. `LuaApi` describes every one, and the libraries' functions, for whoever writes a handler: its arguments, which of them are records and of what types, whether the op has to declare them, and what numbers it takes. A test holds it to what the host and the sandbox have, so one that's added there is asked for there too, and the editor needs nothing more. `character`'s functions are [below](#characters), and the battle's ops after them.
+The handler's environment has seven tables besides the libraries. Each write is the op of the same name, so a trigger's author can read it. `LuaApi` describes every one, and the libraries' functions, for whoever writes a handler: its arguments, which of them are records and of what types, whether the op has to declare them, and what numbers it takes. A test holds it to what the host and the sandbox have, so one that's added there is asked for there too, and the editor needs nothing more. `character`'s functions are [below](#characters), and the battle's ops after them.
 
 | Function | Op | |
 | --- | --- | --- |
@@ -72,6 +72,7 @@ The handler's environment has six tables besides the libraries. Each write is th
 | `party.addItem(id)`, `party.takeItem(id)` | `party.addItem`, `party.takeItem` | |
 | `message.show(text)` | `message.show` | |
 | `world.regate()` | `world.regate` | |
+| `menu.open(id [, values])`, `menu.close()`, `menu.set(name, value)`, `menu.get(name)` | `menu.open`, `menu.close`, `menu.set` | [below](#menus) |
 | `battle.heal([member [, amount]])` | `battle.heal` | the leader with no member, in full with no amount; `amount` from 1 |
 | `battle.lockLine(text [, speaker])` | `battle.lockLine` | `speaker` an entity, declared in `reads` |
 | `battle.victoryLine([text])` | `battle.victoryLine` | on `battle.won`: none keeps the win quiet |
@@ -117,6 +118,20 @@ The `character` table reads a sheet as it stands and raises what's on it, for a 
 - **Its own raises are read back.** The first raise of someone copies their sheet's numbers (`Character.NumbersCopy`), and each is done to the copy by the code that will do it to the sheet (`Character.Raise`), so hit points, caps and a new spell's place in the list all follow.
 - **Where a battle has several of one entity**, the sheet read is the one the event is about, or on `blow.landing` the striker's; else the party member's; else the first still on the field in slot order (`Battle.SheetOf`).
 - **An ID no plugin has is an error**, not a 0, so a misspelt skill is found the first time.
+
+### Menus
+
+The `menu` table is for [menus of a mod's own](menus.md#a-menu-of-a-mods-own). `menu.open(id, values)` opens one, `values` a table by name. In a handler that a menu's command or `opens` runs, `menu.set(name, value)` gives it a value, a list's as an array of tables, one for each row, and `menu.get(name)` gives what it has, with what the handler has set. Anywhere else there's no menu to set, and both are errors. A menu's ID needs no declaring, as it's no part of what the game remembers.
+
+A handler run by a command is given these besides:
+
+| Field | What |
+| --- | --- |
+| `menu`, `command` | The menu's ID, and the command's name, or none as it opens |
+| `row`, `values` | For a command that takes a row, which it is, counted from 1, and what it has by name |
+| `share` | For one that takes a share, how far across, from 0 to 1 |
+
+A menu has Lua of [a second kind](menus.md#a-menus-lua), which draws and can't reach the game.
 
 ### The battle's ops
 

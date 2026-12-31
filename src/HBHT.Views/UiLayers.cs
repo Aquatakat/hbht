@@ -42,6 +42,25 @@ public sealed partial class UiLayers : Node
         Arrange();
     }
 
+    /// <summary>Puts a view in just under another that's there.</summary>
+    public void Insert(Control view, Control under)
+    {
+        var at = _layers.FindIndex(l => l.View == under);
+        _layers.Insert(at < 0 ? _layers.Count : at, new Layer(view));
+        Arrange();
+    }
+
+    /// <summary>Takes a view out, which whoever had it then frees.</summary>
+    public void Remove(Control view)
+    {
+        if (_layers.Find(l => l.View == view) is not { } layer)
+            return;
+        _layers.Remove(layer);
+        view.GetParent()?.RemoveChild(view);
+        layer.Own?.QueueFree();
+        Arrange();
+    }
+
     /// <summary>Shows the menus as another style has them, once the shared screen is as that and the settings have it.</summary>
     public void Restyle(MenuStyleRecord picked)
     {

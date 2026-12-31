@@ -46,6 +46,13 @@ public sealed record LuaCall(OpUse Place, string? Event = null, RecordId? Subjec
     /// <summary>The battle the event is fired in, whose combatants' sheets a handler may read (<c>character.*</c>).</summary>
     internal Combat.Battle? Battle { get; init; }
 
+    /// <summary>The menu of a mod's own whose ops these are, with which of its commands, or none as it comes up, and what goes with that: a row of a list, or a share.</summary>
+    public Menus.CustomMenu? Menu { get; init; }
+    public string? Command { get; init; }
+    public string? List { get; init; }
+    public int? Row { get; init; }
+    public float? Share { get; init; }
+
     /// <summary>The combatant the event is about, whose sheet is read where the battle has several of its entity.</summary>
     internal Combat.Combatant? About { get; init; }
 
@@ -53,7 +60,8 @@ public sealed record LuaCall(OpUse Place, string? Event = null, RecordId? Subjec
     public bool InBattle => Event is not null && BattleEvents.All.Contains(Event);
 
     /// <summary>How a message names where it is.</summary>
-    public string Where => Event is not null
+    public string Where => Menu is not null ? (Place == OpUse.Condition ? "a command's if" : Command is null ? "a menu's opens" : "a command's do")
+        : Event is not null
         ? (Place == OpUse.Condition ? $"a trigger's if on {Event}" : $"a trigger's do on {Event}") + (InBattle ? ", inside a battle" : "")
         : Place switch
         {
@@ -92,7 +100,7 @@ public sealed record LuaResult(bool Completed, int Value, IReadOnlyList<ScriptOp
 /// its budget spent, a record it didn't declare) asks for nothing, and the Lua stream is put back as it was.
 /// </para>
 /// </remarks>
-public sealed class LuaHost
+public sealed partial class LuaHost
 {
     private readonly PluginSet _plugins;
     private readonly IScriptWorld _world;
@@ -206,7 +214,7 @@ public sealed class LuaHost
         }
     }
 
-    private static LuaStopped? Stopped(Exception? e)
+    internal static LuaStopped? Stopped(Exception? e)
     {
         for (; e is not null; e = e.InnerException)
         {
@@ -297,6 +305,20 @@ public sealed class LuaHost
             t["script"] = script.ToString();
         if (call.Node is { } node)
             t["node"] = node;
+        if (call.Menu is { } menu)
+        {
+            t["menu"] = menu.Record.Id.ToString();
+            if (call.Command is { } command)
+                t["command"] = command;
+            if (call.Share is { } share)
+                t["share"] = share;
+            if (call.Row is { } row)
+            {
+                // Counted from 1, as Lua counts, with what's in it.
+                t["row"] = row + 1;
+                t["values"] = RowOf(menu, call.List!, row);
+            }
+        }
         if (args is { Count: > 0 })
         {
             var given = new LuaTable();
@@ -320,6 +342,10 @@ public sealed class LuaHost
         public readonly Dictionary<RecordId, bool> Flags = [];
         public readonly Dictionary<RecordId, int> Items = [];
         public uint? Gold;
+
+        /// <summary>What it has set of a menu's values, and whether that menu isn't the one that was there, as it opened or closed one.</summary>
+        public readonly Dictionary<string, ScriptOp.MenuSet> MenuValues = new(StringComparer.Ordinal);
+        public bool IsOtherMenu;
 
         /// <summary>The characters raised so far, with what was asked for done to them (<see cref="Character.NumbersCopy"/>).</summary>
         public readonly Dictionary<RecordId, Character> Raised = [];
@@ -481,7 +507,7 @@ public sealed class LuaHost
                 return c.Return();
             }),
         };
-        return new() { ["flag"] = flag, ["party"] = party, ["character"] = Characters(), ["message"] = message, ["world"] = world, ["battle"] = battle };
+        return new() { ["flag"] = flag, ["party"] = party, ["character"] = Characters(), ["message"] = message, ["world"] = world, ["menu"] = Menu(), ["battle"] = battle };
     }
 
     /// <summary>

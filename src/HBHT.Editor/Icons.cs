@@ -163,7 +163,7 @@ public static class Icons
         ["script"] = Talk, ["script.call"] = Run, ["script.start"] = Run, ["script.wait"] = new(OfTime, ClockFace), ["script.resetChoices"] = new(OfScript, Round), ["script.end"] = new(OfTime, "<rect x='3' y='3' width='8' height='8' rx='1' fill='$'/>"),
         ["script.randomLine"] = new(OfScript, "<path fill-rule='evenodd' d='M3 1.2h8c1 0 1.8.8 1.8 1.8v8c0 1-.8 1.8-1.8 1.8H3c-1 0-1.8-.8-1.8-1.8V3c0-1 .8-1.8 1.8-1.8zM4.4 3.2a1.2 1.2 0 1 0 .01 0zM7 5.8a1.2 1.2 0 1 0 .01 0zM9.6 8.4a1.2 1.2 0 1 0 .01 0z' fill='$'/>"),
         ["world"] = new(OfWay, Round), ["trek"] = new(OfWay, "<path d='M7 13C3.9 9.3 2.6 7.2 2.6 5.2a4.4 4.4 0 0 1 8.8 0C11.4 7.2 10.1 9.3 7 13z' fill='none' stroke='$' stroke-width='1.5'/><circle cx='7' cy='5.2' r='1.6' fill='$'/>"),
-        ["message"] = Talk, ["cinematic"] = Reel(), ["credits"] = Credits,
+        ["message"] = Talk, ["menu"] = new(OfScript, "<rect x='1.2' y='1.6' width='11.6' height='10.8' rx='1.6' fill='none' stroke='$' stroke-width='1.4'/><path d='M3.7 4.6h6.6M3.7 7h6.6M3.7 9.4h4' stroke='$' stroke-width='1.3' stroke-linecap='round'/>"), ["cinematic"] = Reel(), ["credits"] = Credits,
         ["game"] = new(OfNpc, "<path fill-rule='evenodd' d='M7 1a5.4 5.4 0 0 0-3 9.9v2h6v-2A5.4 5.4 0 0 0 7 1zM4.9 5.2a1.4 1.4 0 1 0 .01 0zM9.1 5.2a1.4 1.4 0 1 0 .01 0z' fill='$'/>"), ["lua"] = Lua,
     };
 

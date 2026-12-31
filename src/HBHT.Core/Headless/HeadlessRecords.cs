@@ -15,12 +15,14 @@ namespace HBHT.Core.Headless;
 /// <param name="SkipCredits">Whether credits that can be skipped are, with A.</param>
 /// <param name="CreditsPace">How many ticks of the ending's credits, which can't be skipped, play in each of the session's ticks.</param>
 /// <param name="SavesFolder">Where the pause menu's save and load screens list saves: the data folder's if none.</param>
+/// <param name="LeavesMenus">Whether a mod's menu that comes up is closed with Start.</param>
 public sealed record HeadlessOptions(
     SessionSettings? Settings = null,
     bool SkipCinematics = true,
     bool SkipCredits = true,
     int CreditsPace = 8,
-    string? SavesFolder = null)
+    string? SavesFolder = null,
+    bool LeavesMenus = true)
 {
     public static readonly HeadlessOptions Default = new();
 

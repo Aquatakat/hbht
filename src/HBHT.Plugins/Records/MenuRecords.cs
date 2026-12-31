@@ -45,6 +45,8 @@ public enum MenuKind
     Crafting,
     /// <summary>A few words of help over a shop, loot or training, such as at the first potion.</summary>
     Hint,
+    /// <summary>A menu of a mod's own, which an op opens (<see cref="ScriptOp.MenuOpen"/>) and which says itself what it knows and what can be asked of it.</summary>
+    Custom,
     /// <summary>A piece that other menus hold in an element (<see cref="MenuElement.Menu"/>), and isn't used by itself. It shows what they tell it.</summary>
     Part,
 }
@@ -103,12 +105,21 @@ public enum MenuTextAlign
 /// <param name="Parameters">For a part, what the menu that holds it tells it, by name.</param>
 /// <param name="Tracks">Lines that things in it move along, by name.</param>
 /// <param name="Transitions">What its tracks, and those of the parts it holds, do as it comes up and goes: <c>opening</c> and <c>closing</c>.</param>
+/// <param name="Values">For one of the kind <see cref="MenuKind.Custom"/>, what it knows, by name, besides what every such menu does.</param>
+/// <param name="Commands">For one of that kind, what it can ask for, by name, and what the game does then.</param>
+/// <param name="Opens">For one of that kind, what the game does as it comes up, such as giving its values what they're to show.</param>
+/// <param name="Lua">The Lua that draws with it, or null for none.</param>
+/// <param name="Own">What that Lua sets for the menu to show, by name, as the model's values are bound.</param>
+/// <param name="HeldBy">For one of that kind, whether the game stands still under it, which it does where this is left out. False has the world go on, though the player still has only the menu.</param>
 public sealed record MenuRecord([property: JsonPropertyOrder(-1)] RecordId Id, [property: JsonPropertyOrder(-1)] MenuKind Kind, [property: JsonPropertyOrder(-1)] MenuResolution Resolution,
     IReadOnlyDictionary<string, MenuElement> Elements, [property: JsonPropertyOrder(-1)] string? Label = null, [property: JsonPropertyOrder(-1)] float FadeIn = 0,
     [property: JsonPropertyOrder(-1)] float FadeOut = 0,
     [property: JsonPropertyOrder(-1), RefersTo(RecordTypes.MenuStyle)] IReadOnlyDictionary<RecordId, MenuInStyle>? Styles = null,
     [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuParameter>? Parameters = null, [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuTrack>? Tracks = null,
-    [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuTransition>? Transitions = null)
+    [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuTransition>? Transitions = null,
+    [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuOwnValue>? Values = null, [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuOwnCommand>? Commands = null,
+    [property: JsonPropertyOrder(-1), OpPlace(OpUse.Trigger)] IReadOnlyList<ScriptOp>? Opens = null, [property: JsonPropertyOrder(-1)] bool? HeldBy = null,
+    [property: JsonPropertyOrder(-1)] MenuLua? Lua = null, [property: JsonPropertyOrder(-1)] IReadOnlyDictionary<string, MenuOwnValue>? Own = null)
 {
     /// <summary>The most elements there are in a menu and all the parts it holds.</summary>
     public const int MostInAll = 1024;

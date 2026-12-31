@@ -110,6 +110,9 @@ The set of ops is the `JsonDerivedType` list on `ScriptOp` (`ScriptOps.cs`), wit
 | `battle.aura` | `entity`, `squared`? | trigger, on `round.ending` | (engine code: the Shadow's aura, `Combat.ShadowAura`; [events](events.md#inside-a-battle)) |
 | `battle.interrupt` | `text`?, `frames`?, `entity`? | trigger, on `round.ending`, `combatant.touching`, `aura.overwhelming` | (engine code: the Shadow's two endings, dissipating, `Combat.ShadowDissipates`, state 29, and merging, state 17) |
 | `battle.seek` | `target` | trigger, on `combatant.joining` | (engine code: the Shadow walking at Alaron with the Horn, `EnemyAI.RunStyle`) |
+| `menu.open` | `menu`, `values`? | effect, trigger | (the port's: [a menu of a mod's own](menus.md#a-menu-of-a-mods-own), up as the conversation ends) |
+| `menu.close` | | effect, trigger | (the port's) |
+| `menu.set` | `value`, `to` or `rows` | effect, trigger | (the port's) |
 | `world.regate` | | effect, trigger | (the port's: the loaded chunks' map objects are gated again as the conversation ends, or once trek next has nothing up, [map objects](map-objects.md#gating-again)) |
 | `lua` | `file`, `handler`, `reads`?, `writes`?, `args`? | any, and a trigger's `if` and `do` | (the port's: a plugin's Lua handler, [lua](lua.md)) |
 

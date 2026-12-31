@@ -68,6 +68,9 @@ public sealed record MenuCommandInfo(string Name, string Description, MenuComman
 {
     /// <summary>What a share is counted in, so that a tape has the very one that the game took: a whole one is so many.</summary>
     public const int Whole = 1000;
+
+    /// <summary>Whether it's the menu's own Lua that's asked, and not the game.</summary>
+    public bool IsLua { get; init; }
 }
 
 /// <summary>
@@ -79,7 +82,7 @@ public sealed record MenuCommandInfo(string Name, string Description, MenuComman
 /// <param name="Commands">What it can ask for.</param>
 public sealed record MenuModel(MenuKind Kind, string What, IReadOnlyList<MenuValueInfo> Values, IReadOnlyList<MenuListInfo> Lists, bool HasMap = false, IReadOnlyList<MenuCommandInfo>? Commands = null)
 {
-    public IReadOnlyList<MenuCommandInfo> Commands { get; } = Commands ?? [];
+    public IReadOnlyList<MenuCommandInfo> Commands { get; init; } = Commands ?? [];
 
     /// <summary>What the menu knows of its own lists as they scroll, which no model has to say: whether there's more of each than is in sight.</summary>
     public IReadOnlyList<MenuValueInfo> OfLists { get; } = [.. Lists.SelectMany(l => new MenuValueInfo[]
@@ -139,7 +142,7 @@ public static partial class MenuModels
     /// <summary>The properties of an element that a moving value can be in, as they're worked out as the menu is drawn, by their paths' first words.</summary>
     public static IReadOnlyList<string> TakesMoving { get; } = ["opacity", "tint", "shift", "orbit", "turn", "clip", "scene", "screen"];
 
-    public static IReadOnlyList<MenuModel> All { get; } =
+    public static IReadOnlyList<MenuModel> All { get; } = WithCustom(
     [
         new(MenuKind.Conversation, "the conversation box",
         [
@@ -236,7 +239,7 @@ public static partial class MenuModels
         SystemModel, OptionsModel, SavesModel, NamingModel, TitleModel, ShortPauseModel,
         .. OfParty,
         new(MenuKind.Part, "a part", [], []),
-    ];
+    ]);
 
     /// <summary>The screens that a kind of menu can hold.</summary>
     public static IReadOnlyList<string> ScreensOf(MenuKind kind) => kind switch
@@ -259,8 +262,8 @@ public static partial class MenuModels
     /// <summary>A kind's model.</summary>
     public static MenuModel Of(MenuKind kind) => All.First(m => m.Kind == kind);
 
-    /// <summary>The kinds that the game shows a menu of, which its record names one for: all but parts, which others hold.</summary>
-    public static IEnumerable<MenuModel> Used => All.Where(m => m.Kind != MenuKind.Part);
+    /// <summary>The kinds that the game shows a menu of, which its record names one for: all but parts, which others hold, and mods' own, which ops open by their IDs.</summary>
+    public static IEnumerable<MenuModel> Used => All.Where(m => m.Kind is not (MenuKind.Part or MenuKind.Custom));
 
     /// <summary>What's known in a menu: what its kind's model has, in a part what it's told, and where its own tracks are.</summary>
     /// <param name="model">What its model declares, or null for what its kind's does.</param>
@@ -273,6 +276,10 @@ public static partial class MenuModels
             model = new(model.Kind, model.What, [.. model.Values, .. told[false].Select(p => new MenuValueInfo(p.Key, p.Value.Kind, p.Value.Label ?? "", p.Value.Moves))], model.Lists, model.HasMap,
                 [.. told[true].Select(p => new MenuCommandInfo(p.Key, p.Value.Label ?? ""))]);
         }
+        if (menu.Kind == MenuKind.Custom)
+            model = WithDeclared(menu, model);
+        if (menu.Kind != MenuKind.Part && (menu.Own is { Count: > 0 } || menu.Lua is not null))
+            model = WithOwn(menu, model);
         return menu.Tracks is not { Count: > 0 } tracks ? model
             : model with { Values = [.. model.Values, .. tracks.Keys.Select(t => new MenuValueInfo(t, MenuValueKind.Measure, "Where one of the menu's tracks is.", IsMoving: true) { IsTrack = true })] };
     }

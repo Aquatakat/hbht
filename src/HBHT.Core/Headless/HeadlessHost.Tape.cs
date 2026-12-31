@@ -188,7 +188,8 @@ public sealed partial class HeadlessHost
                     session.Trek.Chunks.Update(SessionTape.ReadPoint(e.Text!));
                     break;
                 case TapeEventKind.Point:
-                    if (!Enum.TryParse<Pointed>(e.Text, ignoreCase: true, out var on) || !(on == Pointed.BattleScroll ? Wheel(e.Number) : session.Point(on, e.Number)))
+                    var parts = e.Text!.Split('/', 2);
+                    if (!Enum.TryParse<Pointed>(parts[0], ignoreCase: true, out var on) || !(on == Pointed.BattleScroll ? Wheel(e.Number) : session.Point(on, e.Number, parts.ElementAtOrDefault(1))))
                         tape.Problems.Add($"{tick.Tick}: the mouse pointed at {e.Text} {e.Number}, which isn't up.");
                     break;
                 case TapeEventKind.Ask:

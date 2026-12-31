@@ -80,7 +80,7 @@ public sealed class MenuSightTests(Na10Import fixture)
             var menu = session.Plugins.Get<MenuRecord>(id);
             foreach (var situation in MenuSituations.Of(beginning.Kind))
             {
-                var model = situation.Make(session.Plugins);
+                var model = situation.MakeOf(session.Plugins, menu);
                 var run = new MenuRun(session.Plugins, model, menu, keepsPlaces: true);
                 run.Update();
                 Assert.NotEmpty(run.Pieces);
@@ -90,7 +90,7 @@ public sealed class MenuSightTests(Na10Import fixture)
                 if (beginning.Kind is MenuKind.Conversation or MenuKind.Popup)
                     Assert.Equal(beginning.Kind == MenuKind.Popup || model.Value(MenuModels.Speaking) is true, run.Pieces.Any(p => p.Element is "line" or "words" && p.Text is not null));
                 // Every row there is, or in a list that scrolls as many as there's room for.
-                foreach (var list in MenuModels.Of(beginning.Kind).Lists)
+                foreach (var list in MenuModels.For(menu).Lists.Where(l => beginning.Kind != MenuKind.Custom || MenuModels.Of(MenuKind.Custom).List(l.Name) is null))
                     Assert.Equal(model.Rows(list.Name) > 0, run.Rows.Any(r => r.List == list.Name));
                 // Every command there is can be clicked for, or there's nothing that says it takes any.
                 var asked = menu.Elements.Values.Select(e => e.Press).OfType<string>().ToList();

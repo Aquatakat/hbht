@@ -17,6 +17,9 @@ public sealed class MenuRun
     private readonly Func<RecordId, (int Width, int Height)> _imageSize;
     private readonly bool _keepsPlaces;
     private MenuPlan? _plan;
+    // The model with what's the menu's own over it, or as it is.
+    private readonly IMenuModel _told;
+    private readonly OwnModel? _own;
     // What's shown, and the last, which the next is laid out in.
     private MenuLayout.Laid _laid, _spare;
     private IReadOnlyList<MenuMinimap> _maps = [];
@@ -43,12 +46,16 @@ public sealed class MenuRun
         Prompts = prompts ?? new ButtonPrompts();
         _keepsPlaces = keepsPlaces;
         _imageSize = image => image.Namespace == RecordId.EngineNamespace ? IMenuModel.PictureSize : plugins.ImageSize(image);
-        (_plugins, Model, _ticks) = (plugins, model, model.Ticks);
+        (_plugins, Model, _ticks) = (plugins, (model as OwnModel)?.Inner ?? model, model.Ticks);
         Picked = style ?? MenuStyles.For(plugins).Offered[0];
-        if ((menu ?? MenuPlan.Used(plugins, model.Kind)) is { } used)
+        menu ??= MenuPlan.Used(plugins, model.Kind);
+        _told = OwnModel.Over(plugins, model, menu, Prompts.Ties);
+        // One that's handed over by another menu is that one's to step.
+        _own = ReferenceEquals(_told, model) ? null : _told as OwnModel;
+        if (menu is { } used)
             _plan = MenuPlan.Of(plugins, used, Picked, model.Declared);
         _tracks = model.Tracks ?? new MenuTracks(plugins, _plan?.Menu);
-        _moving = new MenuMoving(model, _tracks);
+        _moving = new MenuMoving(_told, _tracks);
         Ready();
         // As solid as it would be by now, had this been here since it came up or went.
         if (model.Version > 0 && Menu is { } its)
@@ -80,6 +87,9 @@ public sealed class MenuRun
     }
 
     public IMenuModel Model { get; }
+
+    /// <summary>That with what the menu's own Lua has set over it, as its elements see it.</summary>
+    public IMenuModel Told => _told;
 
     /// <summary>Which buttons its texts show.</summary>
     public ButtonPrompts Prompts { get; }
@@ -202,6 +212,9 @@ public sealed class MenuRun
             var isShown = _ticks >= Model.ShownFrom ? Model.Shown : !Model.Shown;
             StepTracks(isShown);
             Fade(isShown);
+            _own?.Bring(isShown && Model.Version > 0);
+            if (Model.Ticks - _ticks <= MostLuaTicks)
+                _own?.Tick();
             if (isShown && ++_clock % Cadence.FrameTicks == 0)
                 frames++;
         }
@@ -209,8 +222,9 @@ public sealed class MenuRun
         if (Model.Version > 0 && Model.Tracks is null && _isUp != Model.Shown)
             Turn(Model.Shown);
         FadeAtOnce();
+        _own?.Bring(Model.Shown && Model.Version > 0);
         var screen = _screen ?? ((int)Math.Round(Height * 4 / 3.0), Height);
-        var version = Model.Version;
+        var version = _told.Version;
         var prompted = _plan.HasButtons ? Prompts.Version : 0;
         var isLaid = _version != version || _laidFor != screen || _prompted != prompted || _isTurned;
         if (isLaid && version > 0)
@@ -228,6 +242,9 @@ public sealed class MenuRun
 
     /// <summary>The most ticks a drawn frame is taken to have covered: a glide seen after more than that sets out no longer ago.</summary>
     private const int LongestFrame = 4;
+
+    /// <summary>The most ticks that its Lua is stepped at one look, so that one that's seen again after a long while doesn't run it for all of that.</summary>
+    private const int MostLuaTicks = 10;
 
     private int _startedFrom, _shownFrom, _late;
 
@@ -286,7 +303,7 @@ public sealed class MenuRun
         for (var i = 0; i < 2; i++)
         {
             _scrollers.Begin();
-            MenuLayout.Lay(_plugins, plan, Model, _imageSize, Prompts, screen.Width, screen.Height, _laid);
+            MenuLayout.Lay(_plugins, plan, _told, _imageSize, Prompts, screen.Width, screen.Height, _laid);
             if (!_scrollers.IsOtherwise)
                 break;
         }
@@ -308,7 +325,7 @@ public sealed class MenuRun
             var part = plan.Maps.First(p => p.Name == shown.Name);
             // One that isn't there keeps the room that it had.
             var room = _laid.Pieces.Find(p => p.Map == shown) is { } piece ? (piece.Inside.Right - piece.Inside.Left, piece.Inside.Bottom - piece.Inside.Top) : shown.Room;
-            shown.Take(map, MenuLayout.IsWhole(plan, part, Model), room, isAfresh, isSeen, from);
+            shown.Take(map, MenuLayout.IsWhole(plan, part, _told), room, isAfresh, isSeen, from);
         }
     }
 
@@ -406,6 +423,40 @@ public sealed class MenuRun
 
     /// <summary>Every 3D scene that its elements may show, for a view to have read before they do.</summary>
     public IEnumerable<RecordId> ScenesUsed => _plan?.Scenes.Select(p => MenuShownScene.Drawn(p.Element.Scene!, _plugins)).OfType<RecordId>().Distinct() ?? [];
+
+    /// <summary>Whether any of it asks for something as it's pressed.</summary>
+    public bool HasPresses => _laid.Presses.Count > 0;
+
+    /// <summary>Has the menu's own Lua take a press, where that's whose it is. Whether it was: any other is the game's to be asked for.</summary>
+    public bool TakePress(MenuPress press) => TakePress(press.Command, press.Number);
+
+    private bool TakePress(string command, int number)
+    {
+        if (_plan?.Model.Command(command) is not { IsLua: true } its)
+            return false;
+        _own?.Lua?.Press(its, number);
+        return true;
+    }
+
+    /// <summary>Has its own Lua take a button, where that has a use for it, with the row that the cursor's on. Whether it did.</summary>
+    public bool TakeButton(MenuOwnButton button)
+    {
+        if (Menu?.Lua?.Presses?.FirstOrDefault(p => p.Value?.Button == button) is not { Key: { } name, Value: { } its } || Menu.Commands?.Values.Any(c => c?.Button == button) == true)
+            return false;
+        return TakePress(name, its is { Takes: MenuCommandTakes.Row, List: { } list } ? _told.Cursor(list) : 0);
+    }
+
+    /// <summary>Tells its own Lua what the pointer is on, or null for off it.</summary>
+    public void Point((float X, float Y)? at)
+    {
+        if (_own?.Lua is not { } lua)
+            return;
+        var (press, row) = at is var (x, y) ? (PressAt(x, y), RowAt(x, y)) : (null, null);
+        lua.Point(press?.Command, row?.List ?? press?.List, row?.Row ?? press?.Row ?? -1);
+    }
+
+    /// <summary>What went wrong with its own Lua, or null.</summary>
+    public string? LuaProblem => _own?.Lua?.Problem;
 
     /// <summary>What a press on a point of the screen asks for, of what's drawn last there, or null.</summary>
     public MenuPress? PressAt(float x, float y)

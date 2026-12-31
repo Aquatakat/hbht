@@ -40,6 +40,7 @@ public static partial class MenuBeginnings
         .. Popups,
         .. Theatres,
         .. Pauses,
+        .. Customs,
         .. Parts,
     ];
 
