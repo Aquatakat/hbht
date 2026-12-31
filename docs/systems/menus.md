@@ -780,7 +780,7 @@ A click on no element with a `press` is on the row under it, or in a menu with n
 - **A margin** can be below 0, to hang over. Padding and a gap can't.
 - **What's hidden** (`visible`) takes no room and no gap. What's at `opacity` 0 keeps its room, and neither it nor a list in it is pointed at.
 - **A row that has nothing in it that's visible** has no room and no gap, as if the list hadn't it, whether or not the list scrolls.
-- **A list's rows** are as wide as it is in a column, and as tall as it is in a row, and as large as what's in them the other way. A row is pointed at across the whole of the list and down to where the next begins, so there's no gap between two that's on neither.
+- **A list's rows** are as wide as it is in a column, and as tall as it is in a row, and as large as what's in them the other way. A row is pointed at across the whole of the list and down to where the next begins, so there's no gap between two that's on neither. With `gapAfter` the last has the stack's gap after it too, and the list is that much taller.
 - **A text** is drawn from the top left of its element within the padding, each line lined up by `textAlign`. Wrapped, it's cut at the right edge as the original's is. Without `wrap` or `ellipsis` it runs past the edge. `clip` cuts an element's picture, text and what's in it to its box.
 
 ## What moves without laying out
@@ -804,7 +804,7 @@ A `Lines` menu's boxes and pictures are drawn on quarters of a unit, as 1.0 hand
 | Field | |
 | --- | --- |
 | `ticks` | How long it takes to get there, 0 for at once, by the element's `ease` |
-| `pace` | How many units it goes in a tick, in place of `ticks`, so that a long way takes longer. Sent on before it's there, it goes faster, to be there as soon as the longer of the two ways would have been |
+| `pace` | How many units it goes in a tick, in place of `ticks`, so that a long way takes longer. It keeps to that however often it's sent on, but in a list that's read, which goes faster then, to be there as soon as the longer of the two ways would have been |
 | `keep` | `InSight`, only as far as the cursor's row needs, or `Middle`, with it in the middle but near the ends, or `Reading`, [below](#a-list-thats-read) |
 | `ends` | Room before the first row and after the last, which goes by with them, for edges that fade |
 | `step` | Has it stop only at every so many units, such as a row and its gap, so that no row is cut in two. For `Middle` that's how the game's own pages go |
@@ -995,7 +995,6 @@ Seven kinds, all on one `MenuTab` that `PartyViews` makes, for the pause menu an
 **It differs from 1.0,** besides where the user chose to put it:
 
 - The cursor's colour goes smoothly there and back in 38 ticks, never more than 7 of 255 from 1.0's 20 steps, and the radar's throb moves each tick rather than every 2.
-- The held list gets to the cursor in 2 ticks however far that is, where 1.0's goes 10 pixels in each. The space under its last row isn't pointed at.
 - A popup fades over 4 ticks, as every popup does.
 - A bar may be a pixel taller where the health left comes to a whole number of them exactly, and one dot in some thousands is a pixel off, both by the last digit of a sum.
 - A menu style that's picked in the middle of a slide has every portrait in its place at once.

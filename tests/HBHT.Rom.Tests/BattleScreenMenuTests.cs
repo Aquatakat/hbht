@@ -260,8 +260,11 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
         Assert.Equal((2, 73f), (menu.Cursor, Of(run, "name", 2).Inside.Top));
         Assert.Equal((2, 3), (run.RowAt(99, 73)!.Value.Row, run.RowAt(149, 87)!.Value.Row));
         Assert.Null(run.RowAt(98, 73));
+        // The space under the last is its own where the list is short enough to have it.
+        var (_, few, _) = Hold(false, 3);
+        Assert.Equal((2, 2, null), (few.RowAt(110, 137)!.Value.Row, few.RowAt(110, 140)!.Value.Row, few.RowAt(110, 141)?.Row));
         Wheel(10);
-        step(5);
+        step(8);
         Assert.Equal((157f, true), (Of(run, "name", 9).Inside.Top, menu.Cursor >= 3));
 
         void Wheel(int notches)
@@ -273,6 +276,44 @@ public sealed class BattleScreenMenuTests(Na10Import fixture)
                 menu.Point(row);
             }
         }
+    }
+
+    /// <summary>A list that's on its way goes 10 pixels a tick, and the pointer is on whichever row is drawn under it, as letting the button go would choose that.</summary>
+    [Fact]
+    public void APointOnAListThatsStillScrollingIsTheRowDrawnThere()
+    {
+        var (menu, run, step) = Hold(true, 10);
+        Assert.True(run.Turn(MenuModels.HeldRows, 3, out var carried));
+        run.Hold(MenuModels.HeldRows, carried!.Value.Row);
+        menu.Point(carried.Value.Row);
+        foreach (var (row, top) in new[] { (1, 82f), (2, 91f), (3, 100f), (3, 90f), (4, 99f), (4, 92f), (4, 92f) })
+        {
+            step(1);
+            var on = run.RowAt(110, 100)!.Value.Row;
+            Assert.Equal((row, top), (on, Of(run, "picture", on).Image.Top));
+        }
+    }
+
+    /// <summary>A notch passes a row that has only the space before it in sight, and with nowhere to go still has the cursor back in sight.</summary>
+    [Fact]
+    public void ANotchIsAWholeRowAndHasTheCursorBackInSight()
+    {
+        var (menu, run, step) = Hold(true, 10);
+        for (var i = 0; i < 6; i++)
+            menu.Move(1);
+        step(8);
+        // The third's foot is where the list begins.
+        Assert.Equal(76f, Of(run, "picture", 2).Image.Top);
+        Assert.True(run.Turn(MenuModels.HeldRows, 1, out _));
+        step(8);
+        Assert.Equal(73f, Of(run, "picture", 3).Image.Top);
+        Assert.True(run.Turn(MenuModels.HeldRows, 9, out _));
+        step(20);
+        run.Hold(MenuModels.HeldRows, 0);
+        menu.Point(0);
+        step(1);
+        Assert.True(run.Turn(MenuModels.HeldRows, 1, out var carried));
+        Assert.Equal(5, carried?.Row);
     }
 
     [Fact]

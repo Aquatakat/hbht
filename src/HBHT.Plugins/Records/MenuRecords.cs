@@ -365,7 +365,8 @@ public readonly record struct MenuSides(int Left = 0, int Top = 0, int Right = 0
 /// <summary>A list of the menu's model's, whose rows an element draws what's in it for.</summary>
 /// <param name="Bind">The list. Where it has a cursor, pointing at a row moves it there and a click takes the row. In an element with no stack each row has all of its room, and what's drawn for it a place of its own.</param>
 /// <param name="As">What a row is called in what's drawn for it: with <c>choice</c>, its text is <c>choice.text</c>.</param>
-public sealed record MenuRows([property: OneOf("menuList")] string Bind, string As);
+/// <param name="GapAfter">Whether the last row has the stack's gap after it as the others have, so that the element is that much larger and pointing there is pointing at the row.</param>
+public sealed record MenuRows([property: OneOf("menuList")] string Bind, string As, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool GapAfter = false);
 
 /// <summary>Which rows of a list that scrolls are in sight.</summary>
 public enum MenuKeep

@@ -316,6 +316,8 @@ internal static partial class MenuRules
                     yield return ("rows.as", $"\"{rows.As}\" already means something in {_model.What}, so a row can't be called that.");
                 else if (_model.List(rows.As) is not null)
                     yield return ("rows.as", $"\"{rows.As}\" is a list of {_model.What}'s, so a row can't be called that.");
+                if (rows.GapAfter && (e.Stack is null || e.Gap <= 0))
+                    yield return ("rows.gapAfter", $"{name} has no gap between its rows for its last to have after it: give it a stack and a gap, or take this out.");
                 if (above.Any(a => menu.Elements[a].Rows is not null))
                     yield return ("rows", $"{name} is in a row of {above.First(a => menu.Elements[a].Rows is not null)}'s, and a list can't be in another's row.");
             }

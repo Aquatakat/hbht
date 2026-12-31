@@ -485,7 +485,7 @@ internal static class MenuLayout
         public void Measure(Node node)
         {
             var room = Bound(node.Width - Across(node.Padding));
-            scroller.Begin(count, Math.Min(Bound(node.Element.Gap), MenuRecord.Furthest), [room, .. about]);
+            scroller.Begin(count, GapOf(node), [room, .. about]);
             var said = new object?[part.RowNames.Count];
             Laid? aside = null;
             Func<int, int?> height = row =>
@@ -567,7 +567,12 @@ internal static class MenuLayout
 
     private static bool IsStack(Node node, MenuStack way) => node.Element.Stack == way;
 
-    private static int Gaps(Node node) => Bound((long)Math.Min(Bound(node.Element.Gap), MenuRecord.Furthest) * Math.Max(0, node.In.Count(IsThere) - 1));
+    private static int Gaps(Node node) => Bound((long)GapOf(node) * Math.Max(0, node.In.Count(IsThere) - (HasGapAfter(node) ? 0 : 1)));
+
+    /// <summary>Whether the last of a list's rows has a gap after it too.</summary>
+    private static bool HasGapAfter(Node node) => node.Element.Rows is { GapAfter: true };
+
+    private static int GapOf(Node node) => Math.Min(Bound(node.Element.Gap), MenuRecord.Furthest);
 
     /// <summary>Whether something in a stack has room there. A row with nothing in it that's visible has none, and no gap.</summary>
     private static bool IsThere(Node node) => !node.IsRow || node.In.Count > 0;
@@ -685,7 +690,7 @@ internal static class MenuLayout
             height = Math.Max(height, node.Run.Height);
         }
         var isColumn = IsStack(node, MenuStack.Column);
-        long along = node.Scrolling?.Scroller.Total ?? (isColumn ? Gaps(node) : 0);
+        long along = node.Scrolling is { Scroller: var its } ? its.Total + (HasGapAfter(node) && its.Total > 0 ? GapOf(node) : 0L) : (isColumn ? Gaps(node) : 0);
         foreach (var child in node.In)
         {
             var outer = HeightIn(child, 0, asContent: true) + (long)Down(child.Margin);
@@ -940,8 +945,9 @@ internal static class MenuLayout
                 after++;
             var next = after < list.In.Count ? list.In[after] : null;
             // What's between two rows is the first's, so that there's nowhere among them that's on neither.
-            var place = IsStack(list, MenuStack.Row) ? new ScreenRect(row.X, inside.Top, next?.X ?? row.X + row.Width, inside.Bottom)
-                : new ScreenRect(inside.Left, row.Y, inside.Right, next?.Y ?? row.Y + row.Height);
+            var past = HasGapAfter(list) ? GapOf(list) : 0;
+            var place = IsStack(list, MenuStack.Row) ? new ScreenRect(row.X, inside.Top, next?.X ?? row.X + row.Width + past, inside.Bottom)
+                : new ScreenRect(inside.Left, row.Y, inside.Right, next?.Y ?? row.Y + row.Height + past);
             Add(row, place, mover);
         }
 
