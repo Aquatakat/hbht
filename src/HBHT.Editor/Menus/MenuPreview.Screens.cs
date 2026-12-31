@@ -25,7 +25,7 @@ public partial class MenuPreview
                 view.Free();
                 continue;
             }
-            var tab = new MenuTab(null, (view, _ => null)) { Name = screen, Veiled = veil => made.Veil = veil };
+            var tab = new MenuTab((view, _ => null)) { Name = screen, Veiled = veil => made.Veil = veil };
             _screens.Add((screen, tab, view, made));
             _view!.Host(screen, tab);
         }

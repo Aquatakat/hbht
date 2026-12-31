@@ -12,7 +12,7 @@ public partial class MenuView
 {
     private readonly Dictionary<string, Control> _hosted = new(StringComparer.Ordinal);
 
-    /// <summary>Hands it one of the game's own screens to show wherever its menu has that, from now on. The menu's owns the node, and says where it is, how large, and how far it's veiled (<see cref="IPauseTab.Veil"/>).</summary>
+    /// <summary>Hands it one of the game's own screens to show wherever its menu has that, from now on. The menu's owns the node, and says where it is, how large, and how far it's veiled (<see cref="MenuTab.Veil"/>).</summary>
     /// <param name="screen">Which it is (<see cref="MenuModels.Screens"/>).</param>
     public void Host(string screen, Control view)
     {
@@ -82,9 +82,7 @@ public partial class MenuView
         var at = room.Position - seen.Position;
         (view.Position, view.Scale, view.Size) = (IsNative ? at : at.Round(), new Vector2(Menu.Scale, Menu.Scale), (room.Size / Menu.Scale).Round());
         if (view is MenuTab { } menus)
-            (menus.Lines, menus.IsInOne) = (Menu.Height / Menu.Scale, isInOne);
-        if (view is IPauseTab tab)
-            tab.Veil = Menu.Pieces[piece].Screen!.Veil;
+            (menus.Lines, menus.IsInOne, menus.Veil) = (Menu.Height / Menu.Scale, isInOne, Menu.Pieces[piece].Screen!.Veil);
     }
 
     /// <summary>What's drawn for a screen that it hasn't been handed, as in the editor: the paper that it's on, or nothing for the journal while it isn't up.</summary>

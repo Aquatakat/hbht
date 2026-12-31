@@ -47,8 +47,8 @@ public partial class PauseMenuView : CanvasLayer
         AddChild(_screen);
         _frame = new MenuView(plugins, new PauseModel(menu), prompts: prompts, models: models);
         _frame.PutAloneOn(_screen);
-        _frame.Host("world", _worldTab = new MenuTab(null, (_world = new MenuView(plugins, WorldModel.None, prompts: prompts), _ => Pointed.Row)) { Veiled = veil => ((WorldModel)_world!.Model).Veil = veil });
-        _frame.Host("journal", _journalPage = new MenuTab(null, (_journal = new MenuView(plugins, JournalModel.None, prompts: prompts), _ => Pointed.Row)));
+        _frame.Host("world", _worldTab = new MenuTab((_world = new MenuView(plugins, WorldModel.None, prompts: prompts), _ => Pointed.Row)) { Veiled = veil => ((WorldModel)_world!.Model).Veil = veil });
+        _frame.Host("journal", _journalPage = new MenuTab((_journal = new MenuView(plugins, JournalModel.None, prompts: prompts), _ => Pointed.Row)));
         _system = new SystemMenusView(plugins, prompts);
         _frame.Host("system", _system.Tab);
         _over = new MenusOver(plugins, _screen, _frame, prompts);
@@ -88,19 +88,6 @@ public partial class PauseMenuView : CanvasLayer
         Visible = true;
         Activate();
         ShowMenus();
-    }
-
-    /// <summary>A tab's view on a model: made the first time, for the menu to put where it goes, and after that given the new model.</summary>
-    private T Show<T, TModel>(string screen, T? view, TModel model, Func<PluginSet, TModel, T> make) where T : Control, IPauseTab<TModel>
-    {
-        if (view is not null)
-            ((IPauseTab<TModel>)view).Model = model;
-        else
-        {
-            view = make(_plugins, model);
-            _frame.Host(screen, view);
-        }
-        return view;
     }
 
     /// <summary>
@@ -155,7 +142,7 @@ public partial class PauseMenuView : CanvasLayer
     /// <summary>Only the tab showing processes, and takes the mouse.</summary>
     private void Activate()
     {
-        foreach (var (view, tab) in new (IPauseTab, PauseTab)[] { (_system.Tab, PauseTab.System), (_party.Tab, PauseTab.Party), (_worldTab, PauseTab.World) })
+        foreach (var (view, tab) in new (MenuTab, PauseTab)[] { (_system.Tab, PauseTab.System), (_party.Tab, PauseTab.Party), (_worldTab, PauseTab.World) })
             view.Activate(_menu.Tab == tab);
     }
 }

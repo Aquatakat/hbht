@@ -24,7 +24,7 @@ public sealed class PartyViews
         _crafting = new MenuView(plugins, CraftingModel.None, prompts: prompts);
         _details = new MenuView(plugins, DetailsModel.None, prompts: prompts);
         _hint = new MenuView(plugins, HintModel.None, prompts: prompts);
-        Tab = new MenuTab(null, [.. _windows.Select(w => (w.Value, (Func<string, Pointed?>)(list => RowsOf(w.Key, list)))), (_crafting, _ => Pointed.Row), (_details, _ => null), (_hint, _ => null)])
+        Tab = new MenuTab([.. _windows.Select(w => (w.Value, (Func<string, Pointed?>)(list => RowsOf(w.Key, list)))), (_crafting, _ => Pointed.Row), (_details, _ => null), (_hint, _ => null)])
         {
             Name = "Party tab", Veiled = veil => _around.Veil = veil,
         };

@@ -9,20 +9,16 @@ namespace HBHT.Views;
 /// (docs/systems/menus.md#screens). What it's in cuts it off, fades it and moves it, and it has the mouse for the last of them that's up, before what's under them.
 /// </summary>
 /// <remarks>Its menus are drawn on the screen of the menu that it's in, so one that's native has all of that be. A menu of another height is as large on it as on a screen of its own.</remarks>
-public sealed partial class MenuTab : Control, IPauseTab
+public sealed partial class MenuTab : Control
 {
-    private readonly Control? _under;
     private (MenuView View, Func<string, Pointed?> Rows)[] _menus;
     private readonly Mouse _mouse;
     private bool _isShowing = true;
 
-    /// <param name="under">A view that isn't a record yet, which the menus are over, or null.</param>
     /// <param name="menus">The menus, the first of them under the rest, and what a tape calls the rows of each one's lists, or null for a list that the mouse has no cursor to put on.</param>
-    public MenuTab(Control? under, params (MenuView View, Func<string, Pointed?> Rows)[] menus)
+    public MenuTab(params (MenuView View, Func<string, Pointed?> Rows)[] menus)
     {
-        (_under, _menus, MouseFilter) = (under, menus, MouseFilterEnum.Ignore);
-        if (under is not null)
-            AddChild(under);
+        (_menus, MouseFilter) = (menus, MouseFilterEnum.Ignore);
         foreach (var (view, _) in menus)
         {
             view.SetAnchorsPreset(LayoutPreset.TopLeft);
@@ -81,22 +77,16 @@ public sealed partial class MenuTab : Control, IPauseTab
         }
     } = UiScreen.Height;
 
-    public float Veil
-    {
-        set
-        {
-            (_under as IPauseTab)?.Veil = value;
-            Veiled?.Invoke(value);
-        }
-    }
+    /// <summary>How far its menus are faded into the paper they're on, as it's beside the tab that's open.</summary>
+    internal float Veil { set => Veiled?.Invoke(value); }
 
     /// <summary>Told how far it's veiled, for what its menus show to know.</summary>
     public Action<float>? Veiled { private get; init; }
 
+    /// <summary>Whether it's the tab that's open, which alone has the mouse.</summary>
     public void Activate(bool showing)
     {
         _isShowing = showing;
-        (_under as IPauseTab)?.Activate(showing);
         Catch();
     }
 
@@ -132,7 +122,6 @@ public sealed partial class MenuTab : Control, IPauseTab
     private void Fit()
     {
         _mouse?.Size = Size;
-        _under?.Size = Size;
         foreach (var (view, _) in _menus ?? [])
         {
             var times = Lines / view.Menu.Height;

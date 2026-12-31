@@ -54,7 +54,7 @@ internal sealed class SystemMenusView
         _options = new MenuView(plugins, OptionsModel.None, prompts: prompts);
         _saves = new MenuView(plugins, SavesModel.None, prompts: prompts);
         _naming = new MenuView(plugins, NamingModel.None, prompts: prompts);
-        Tab = new MenuTab(null, (_list, _ => Pointed.Row), (_theatre, _ => Pointed.Row), (_options, _ => Pointed.Row), (_saves, list => list == MenuModels.Saves ? Pointed.Save : Pointed.Row),
+        Tab = new MenuTab((_list, _ => Pointed.Row), (_theatre, _ => Pointed.Row), (_options, _ => Pointed.Row), (_saves, list => list == MenuModels.Saves ? Pointed.Save : Pointed.Row),
             (_naming, list => list == MenuModels.NameKeys ? Pointed.Key : Pointed.Row)) { Wheel = Turn, Veiled = Fade };
         _wholes = [new(plugins, _list, MenuModels.Items, prompts), new(plugins, _options, MenuModels.Options, prompts)];
     }
