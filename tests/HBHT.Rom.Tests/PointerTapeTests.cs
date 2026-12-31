@@ -126,7 +126,7 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
         var system = menu.System;
         return string.Join(' ', session.Mode, menu.Tab, party.Member, party.List, party.Inventory.Cursor, party.Inventory.First, party.Skills.Cursor,
             party.Skills.First, party.Spells.Cursor, party.Stats.Cursor, system.Page, system.Items.Cursor, system.Question?.Choices.Cursor,
-            system.Options?.Page, system.Options?.Rows.Cursor, system.Options?.ViewFirst, system.Options?.Prompt is not null, system.Rename?.Key,
+            system.Options?.Page, system.Options?.Rows.Cursor, system.Options?.Prompt is not null, system.Rename?.Key,
             system.Saves?.Slot, system.Saves?.Actions.Cursor, menu.World.Cursor, menu.World.Journal is not null);
     }
 
@@ -141,7 +141,8 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
         try
         {
             using var recording = SessionRecording.Start(root);
-            var host = HeadlessHost.From(StorySaves.Game(Data.Set, 'C'), HeadlessOptions.Default, opening: false, recording: recording);
+            // Not this computer's own saves, which a replay hasn't got.
+            var host = HeadlessHost.From(StorySaves.Game(Data.Set, 'C'), HeadlessOptions.Default with { SavesFolder = Path.Combine(root, "saves") }, opening: false, recording: recording);
             host.Menus = new HandsOff();
             Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
             var played = Enumerable.Repeat("", (int)recording.Tick).ToList();
@@ -200,7 +201,7 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
         Assert.False(host.Point(Pointed.Choice, 1));
         Assert.False(host.Point(Pointed.BattleMenu, 1));
 
-        // The System tab: Options by a hover and A, its Controls page scrolled, a key bound at its prompt, and back.
+        // The System tab: Options by a hover and A, a key bound on its Controls page at its prompt, and back.
         host.Press(MenuAction.TabPrevious);
         run(60);
         var system = menu.System;
@@ -211,10 +212,9 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
         host.Press(MenuAction.Accept);
         run(20);
         Assert.Equal(OptionsPage.Controls, system.Options!.Page);
-        Assert.True(host.Point(Pointed.View, 4));
         Assert.True(host.Point(Pointed.Row, 7));
         run(2);
-        Assert.Equal((4, 7), (system.Options.ViewFirst, system.Options.Rows.Cursor));
+        Assert.Equal(7, system.Options.Rows.Cursor);
         host.Press(MenuAction.Accept);
         run(2);
         Assert.NotNull(system.Options.Prompt);
@@ -350,6 +350,93 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
         host.Press(MenuAction.Back);
         run(200);
         Assert.False(host.Session.Menu.IsOpen);
+    }
+
+    /// <summary>The System tab's pages ask for what the stick and A do there, by name, and each only while it's up.</summary>
+    [Fact]
+    public void TheSystemTabsAsksPlayAgainFromTheTape() => PlaysAgain(PlayTheSystemTab);
+
+    /// <summary>And under a mod's that show other rows, in other shapes, at the window's own pixels: what's asked for is of the core's rows.</summary>
+    [Fact]
+    public void TheSystemTabsTapePlaysAgainUnderAnotherModsMenus()
+    {
+        using var temp = new TempPlugins();
+        PlaysAgain(PlayTheSystemTab, under: Data.With(temp, ("other", """
+            [{ "patch": "aidyn:menu/system", "resolution": "Native", "fadeIn": 60, "elements": { "paper_item": { "visible": { "bind": "item.item", "is": "Quit" } } } },
+             { "patch": "aidyn:menu/options", "resolution": "Native", "elements": { "paper_main_rows": null, "paper_controls_rows": { "scroll": { "ticks": 50 } } } },
+             { "patch": "aidyn:menu/saves", "elements": { "paper_action": null } },
+             { "patch": "aidyn:menu/naming", "elements": { "paper_key": { "x": 40 } } }]
+            """)));
+    }
+
+    private static void PlayTheSystemTab(HeadlessHost host, Action<int> run)
+    {
+        OpenMenu(host, run);
+        // Another tab is up.
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.System, MenuModels.Accept));
+        host.Press(MenuAction.TabPrevious);
+        run(60);
+        var system = host.Session.Menu.System;
+        Choose(SystemItem.Options);
+        var options = system.Options!;
+        Assert.Equal(SystemPage.Options, system.Page);
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.System, MenuModels.Accept));
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Saves, MenuModels.Back));
+
+        Option(OptionSetting.Audio);
+        Asks(MenuKind.Options, MenuModels.Choose, 1);
+        Asks(MenuKind.Options, MenuModels.SetVolume, 500);
+        // A row that there isn't is nowhere for the cursor to go.
+        Asks(MenuKind.Options, MenuModels.Choose, 99);
+        Assert.Equal((1, Settings.MaxVolume / 2), (options.Rows.Cursor, options.Rows.Current!.Value));
+        Asks(MenuKind.Options, MenuModels.Back);
+        Option(OptionSetting.Video);
+        var was = options.Rows.Current!.ValueName;
+        Asks(MenuKind.Options, MenuModels.StepValue, 900);
+        Assert.NotEqual(was, options.Rows.Current!.ValueName);
+        Asks(MenuKind.Options, MenuModels.StepValue, 100);
+        Assert.Equal(was, options.Rows.Current!.ValueName);
+        Asks(MenuKind.Options, MenuModels.Back);
+
+        Option(OptionSetting.RenameCharacter);
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Options, MenuModels.Back));
+        var name = system.Rename!.Name;
+        Assert.True(host.Point(Pointed.Key, 5));
+        Asks(MenuKind.Naming, MenuModels.Accept);
+        Assert.NotEqual(name, system.Rename!.Name);
+        Asks(MenuKind.Naming, MenuModels.Back);
+        Asks(MenuKind.Options, MenuModels.Back);
+        Assert.Equal(SystemPage.List, system.Page);
+
+        Choose(SystemItem.SaveGame);
+        // There's only a new one to make.
+        Asks(MenuKind.Saves, MenuModels.ShowSave, 5);
+        Assert.Equal((0, 1), (system.Saves!.Slot, system.Saves.Slots.Count));
+        Asks(MenuKind.Saves, MenuModels.Back);
+        Asks(MenuKind.System, MenuModels.TabNext);
+        run(60);
+        Assert.Equal(PauseTab.Party, host.Session.Menu.Tab);
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.System, MenuModels.Back));
+        host.Press(MenuAction.Back);
+        run(200);
+
+        void Choose(SystemItem item)
+        {
+            Assert.True(host.Point(Pointed.Row, system.Items.Rows.ToList().IndexOf(item)));
+            Asks(MenuKind.System, MenuModels.Accept);
+        }
+
+        void Option(OptionSetting setting)
+        {
+            Asks(MenuKind.Options, MenuModels.Choose, options.Rows.Rows.ToList().FindIndex(r => r.Setting == setting));
+            Asks(MenuKind.Options, MenuModels.Accept);
+        }
+
+        void Asks(MenuKind kind, string command, int number = 0)
+        {
+            Assert.NotEqual(PressOutcome.Ignored, host.Ask(kind, command, number));
+            run(20);
+        }
     }
 
     /// <summary>A tape names what the pointer was on, and reads whatever format it says it is up to the newest.</summary>

@@ -238,7 +238,9 @@ internal sealed partial class ModTool
             A picture of a menu, or of a menu look or a menu style on a menu that has it, is of the menu alone, in the shape of --size, with something made up in it. --situation says what: choices, short-line, long-line, choices-alone, most-choices,
             no-portrait, long-name or sign for a conversation's; day, night, dusk, portraits-down, minimap, minimap-small, cave, party-of-one, party-of-four, hurt or dead for the trek HUD's, whose time and camera stand still;
             message, long-message, question, long-question, most-answers, damage, most-damage, made, must-take, menu-question, warning, save-question or amount for a popup's; some-seen, none-seen, one or many for the Theatre's;
-            system, party, world, sliding, opening, opening-system, closing, closing-world, shop, battle, battle-waiting or journal for the pause menu's, each at a tick that shows it; untold or tracks for a part's, which is it by itself, and
+            system, party, world, sliding, opening, opening-system, closing, closing-world, shop, battle, battle-waiting or journal for the pause menu's, each at a tick that shows it;
+            trek, battle, title, update, short-pause, page or beside for the System tab's; main, audio, video, enhancements, controls, controller, waiting, changed, main-boxed, audio-boxed, video-boxed, enhancements-boxed or controls-boxed for the options'; load,
+            first, only, long-name, none, save, new, asking, title or many for the saves'; name, empty, full, spaces or title for the name entry's; logo, coming or menu for the title's; up or leaving for the short pause's; untold or tracks for a part's, which is it by itself, and
             with its tracks on their way. --field elements.line has that element outlined.
             --style says which of the player's menu styles it's in, of the menu's own and those that change its looks: the first unless it's said.
             --ticks has it held still so many ticks after it came up, of which there are 60 a second, or after it goes on to --then, another situation, or to the row --then-row, for what moves on its way.

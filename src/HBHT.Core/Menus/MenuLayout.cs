@@ -110,6 +110,9 @@ public readonly record struct MenuRowPlace(string List, int Row, ScreenRect Plac
     /// <summary>What it's cut to besides, where anything in the menu moves.</summary>
     internal MenuClip? Cut { get; init; }
 
+    /// <summary>Whether there's nothing in the row, and it's only what's between two others.</summary>
+    internal bool HasNone { get; init; }
+
     /// <summary>Whether a point is on it as it's drawn now.</summary>
     internal bool IsAt(float x, float y)
     {
@@ -142,6 +145,8 @@ internal static class MenuLayout
         /// <summary>How its text is measured, with its buttons.</summary>
         public TextLayout? Layout;
         public IReadOnlyList<MenuButton> Buttons = [];
+        /// <summary>The look it has in place of its own, as its text is too wide in that.</summary>
+        public MenuPlan.CapParts? Narrow;
         public TextRun? Run;
         public RecordId? Image;
         public (int Width, int Height) ImageSize;
@@ -351,6 +356,11 @@ internal static class MenuLayout
                 made.Text = TextOf(part.Text, scope, action => ButtonIn(part, action, buttons!));
                 (made.Layout, made.Buttons) = buttons is { Count: > 0 } ? (layout.With([.. buttons.Select(b => new TextInset(b.Width, b.Height))]), buttons) : (layout, []);
                 made.TextWidth = Longest(made.Layout, made.Text);
+                if (part.Narrow is { Layout: { } slim } narrow && made.TextWidth > made.MaxWidth)
+                {
+                    (made.Narrow, made.Layout) = (narrow, made.Buttons.Count > 0 ? slim.With([.. made.Buttons.Select(b => new TextInset(b.Width, b.Height))]) : slim);
+                    made.TextWidth = Longest(made.Layout, made.Text);
+                }
             }
             if (e.Image is { } image && ((image.Bind is { } bind ? scope[bind] as RecordId? : null) ?? image.Given) is { Type: RecordTypes.Image } picture)
             {
@@ -803,9 +813,10 @@ internal static class MenuLayout
         if (node.Part is { } part)
         {
             var map = e.Map is not null ? laid.MapOf(part.Name) : null;
-            if (part.Look is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null || node.Scene is not null || node.Screen is not null)
+            var look = node.Narrow is { } narrow ? narrow.Look : part.Look;
+            if (look is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null || node.Scene is not null || node.Screen is not null)
             {
-                laid.Pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, part.Look, node.Image, node.Run, part.Font, part.FontScale, node.IsChosen, clip?.Box, within?.Box)
+                laid.Pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, look, node.Image, node.Run, node.Narrow?.Font ?? part.Font, node.Narrow?.FontScale ?? part.FontScale, node.IsChosen, clip?.Box, within?.Box)
                 {
                     Mover = mover, MovesItself = node.Mover is not null, Buttons = node.Buttons, ImageSize = node.Scaled, Cut = clip?.Moved, CutInside = within?.Moved, Map = map, Group = group, Scene = node.Scene, Screen = node.Screen,
                 });
@@ -854,7 +865,7 @@ internal static class MenuLayout
             if (clip is { Box: var c, Moved: null })
                 place = new ScreenRect(Math.Max(c.Left, place.Left), Math.Max(c.Top, place.Top), Math.Min(c.Right, place.Right), Math.Min(c.Bottom, place.Bottom));
             if (place.Right > place.Left && place.Bottom > place.Top)
-                rows.Add(new MenuRowPlace(list.Part!.Element.Rows!.Bind, row.Row, place) { Mover = mover, Cut = clip?.Moved });
+                rows.Add(new MenuRowPlace(list.Part!.Element.Rows!.Bind, row.Row, place) { Mover = mover, Cut = clip?.Moved, HasNone = row.In.Count == 0 || row.Width == 0 || row.Height == 0 });
         }
     }
 }

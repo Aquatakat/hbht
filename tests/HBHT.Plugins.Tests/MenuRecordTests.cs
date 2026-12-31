@@ -140,6 +140,7 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "line": { "change": { "on": "line", "ticks": 5, "how": "Slide" } } }""", "line.change.how", "line slides, so it needs to know how far: give its change an x, a y or both." },
         { """{ "line": { "change": { "on": "line", "ticks": 5, "x": 50 } } }""", "line.change.how", "line fades where it is, so its change's x and y do nothing: take them out, or have it Slide." },
         { """{ "line": { "press": "acept" } }""", "line.press", "line asks for \"acept\", and the conversation box can't ask for that. Did you mean accept?" },
+        { """{ "line": { "narrow": "aidyn:menulook/conversation_line" } }""", "line.narrow", "line has a narrow look, which is for a text that would be wider than its maxWidth, so it needs both." },
         { """{ "line": { "ellipsis": true } }""", "line.ellipsis", "line's text goes on under itself (wrap) or is cut short (ellipsis), not both." },
     };
 

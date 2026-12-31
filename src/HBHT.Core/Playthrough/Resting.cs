@@ -2,6 +2,7 @@ using HBHT.Core.Characters;
 using HBHT.Core.Headless;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Ui;
+using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Playthrough;

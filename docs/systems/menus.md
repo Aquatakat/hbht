@@ -1,6 +1,6 @@
 # Menus as records (roadmap, Moddable menus)
 
-A menu is a record: what's in it, where, and how large. The game's own are records too, in the base plugin, so a mod changes one as it changes anything else. The conversation box, trek's HUD, every popup, the Theatre and the pause menu's frame are the first, and the rest follow a screen at a time ([roadmap](../roadmap.md#moddable-menus)); until then they're views of their own ([ui](ui.md), [pause menu](pause-menu.md)). [Making a mod](../modding.md#menus) has the format for a mod's author.
+A menu is a record: what's in it, where, and how large. The game's own are records too, in the base plugin, so a mod changes one as it changes anything else. The conversation box, trek's HUD, every popup, the Theatre, the pause menu's frame, the System tab and the title are the first, and the rest follow a screen at a time ([roadmap](../roadmap.md#moddable-menus)); until then they're views of their own ([ui](ui.md), [pause menu](pause-menu.md)). [Making a mod](../modding.md#menus) has the format for a mod's author.
 
 | Part | Where | What it does |
 | --- | --- | --- |
@@ -38,6 +38,7 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 | `menu`, `with`, `slot` | Has it hold [a part](#parts) |
 | `shift`, `orbit`, `glide`, `ease` | [Moves it](#what-moves-without-laying-out), with what's in it, from where it's laid out |
 | `look`, `image`, `text`, `wrap`, `ellipsis`, `textAlign` | What it shows |
+| `narrow` | The look it has instead, such as one in a slimmer font, where its text is wider than its `maxWidth` |
 | `scale`, `turn`, `tint` | How its own `image` is drawn: so many times its size, turned about its middle in degrees clockwise, and times a colour, how solid it is too |
 | `map` | Has it show [the minimap](#the-minimap) |
 | `scene` | Has it show [a 3D scene](#scenes) |
@@ -97,9 +98,9 @@ An element's **`scene`** is a 3D scene drawn in its box, over its picture and un
 
 ### Screens
 
-An element's **`screen`** is one of the game's own screens, in its middle: `system`, `party`, `world` or `journal`, by `show`. Only the pause menu and a part in it have any. `veil` is how far what's on it is faded into its paper. The view is handed the node (`MenuView.Host`) and says where it is, how large and how far it's veiled. One that it isn't handed, as in the editor, is only its paper.
+An element's **`screen`** is one of the game's own screens, in its middle: `system`, `party`, `world` or `journal`, by `show`. The pause menu and a part in it have these. The short pause and the title have `system` too, and the title `cards`, which are what comes before it. No other kind has any. `veil` is how far what's on it is faded into its paper. The view is handed the node (`MenuView.Host`) and says where it is, how large and how far it's veiled. One that it isn't handed, as in the editor, is only its paper.
 
-What it's handed can be menus that are records: a `MenuTab`, with a menu or several, one over another, and under them a view that isn't one yet. **That's how a tab becomes a menu:** a kind and a record of its own, shown where the pause menu has that `screen`, whatever a mod makes of either. The Theatre's page is the first, over the System tab. It's cut off by the scroll, faded and moved with what it's in, and the mouse is only on it where it's seen. It has the player's style as any menu has, and is as large as it would be by itself, but it's drawn on the pause menu's screen: one that's native has all of that drawn at the window's own pixels.
+What it's handed can be menus that are records: a `MenuTab`, with a menu or several, one over another, and under them a view that isn't one yet. **That's how a tab becomes a menu:** a kind and a record of its own, shown where the pause menu has that `screen`, whatever a mod makes of either. All of the System tab is that: its list, and over that the options, the saves, the name entry and the Theatre's page. It's cut off by the scroll, faded and moved with what it's in, and the mouse is only on it where it's seen. It has the player's style as any menu has, and is as large as it would be by itself, but it's drawn on the pause menu's screen: one that's native has all of that drawn at the window's own pixels.
 
 ### The order they're drawn in
 
@@ -256,6 +257,121 @@ A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `
 
 Its transitions are `opening_system`, `opening_party`, `opening_world` and `opening_alone`, by the tab it opens on, or `opening` for those that it hasn't; and `closing_` the same. They're [the core's](#the-pause-menu).
 
+### `System`
+
+The System tab's list, in the pause menu, a battle, the title and the short pause. All of the tab's kinds say `where` they're up.
+
+| Name | | |
+| --- | --- | --- |
+| `where` | choice | Where it's up: Trek or Battle, on the pause menu's paper; Title, on the title screen; or ShortPause, over a cinematic, a cut-scene, a conversation or a battle that's going on |
+| `page` | choice | What's up: List, the list itself; or one of the menus over it, which are Options, Saves, Rename and Theatre |
+| `version` | text | Which release of HBHT it is, on the title. Empty anywhere else |
+| `tab.position` | measure | How far the pause menu's tabs have gone from this one: 0 is here, and 1 is on the Party tab. Moving |
+| `items` | list, with a cursor | What there is to choose |
+| `items`: `item` | choice | Which it is |
+| `items`: `text` | text | What it's called |
+| `items`: `number` | number | Which it is, from 1 |
+
+### `Options`
+
+The options' pages. The rows are the engine's (`OptionsMenu`), and `setting` says which each is, whatever it's called.
+
+| Name | | |
+| --- | --- | --- |
+| `where` | choice | Where it's up: Trek or Battle, on the pause menu's paper; Title, on the title screen; or ShortPause, over a cinematic, a cut-scene, a conversation or a battle that's going on |
+| `page` | choice | Which page is up: Main, the first, which has the way to the others; Audio, Video, Enhancements or Controls |
+| `message` | text | What a change to the controls came to, for a while after it. Empty the rest of the time |
+| `hint` | text | What clears the control that the cursor is on. Empty on anything else, and while one waits for a button |
+| `rows` | list, with a cursor | The page's rows |
+| `rows`: `setting` | choice | Which option it is, whatever it's called. All that's bound to a button is Control |
+| `rows`: `kind` | choice | What sort of row it is: Volume; Choice, one of a few; Link, the way to something; Binding, a control's buttons; or Command, something that's done at once |
+| `rows`: `text` | text | What it's called |
+| `rows`: `value` | text | What it's set to, or which buttons a control has. For the one that waits for a button, that it does, and for how long |
+| `rows`: `values` | text | All that it can be set to, each on a line of its own |
+| `rows`: `share` | measure | How loud a volume is, from 0 to 1 |
+| `rows`: `heading` | text | What it and those after it are for, on the first of them. Empty on the rest |
+| `rows`: `heading.next` | text | The heading of the row after it, for a menu that has headings at the foot of the row before |
+| `rows`: `gap` | flag | Whether it's the last of its sort, so that the row after it is set off from it |
+| `rows`: `waiting` | flag | Whether it's a control that's waiting for a button |
+| `rows`: `number` | number | Which it is, from 1 |
+
+### `Saves`
+
+The save and load screens. What's shown is `save.name` and so on, and `saves` has the same of every one, so a menu can be a list or a grid of them. A save's picture is a file of the player's with an ID of the engine's, `hbht:image/save_…`, which the model finds the file of (`IMenuModel.FileOf`).
+
+| Name | | |
+| --- | --- | --- |
+| `where` | choice | Where it's up: Trek or Battle, on the pause menu's paper; Title, on the title screen; or ShortPause, over a cinematic, a cut-scene, a conversation or a battle that's going on |
+| `saving` | flag | Whether it's to save the game. If not, it's to load one |
+| `count` | number | How many there are, a new one still to be made among them |
+| `slot` | number | Which is shown, from 1, or 0 with none |
+| `before` | flag | Whether there's one before the one that's shown |
+| `after` | flag | Whether there's one after it |
+| `asking` | flag | Whether there's a question over it |
+| `save.there` | flag | Whether it's a save. If not, it's a new one still to be made, as the save screen has first, and has a name and no more |
+| `save.name` | text | The name of whoever leads the party, or what the save is called |
+| `save.hours` | text | How long it was played for: Hours: 18:04:28 |
+| `save.picture` | picture | Its picture of the game as it was saved, or none |
+| `save.portrait.1` | picture | The portrait of number 1 of its party, or none |
+| `save.portrait.2` | picture | The portrait of number 2 of its party, or none |
+| `save.portrait.3` | picture | The portrait of number 3 of its party, or none |
+| `save.portrait.4` | picture | The portrait of number 4 of its party, or none |
+| `saves` | list, with a cursor | Every save, the newest first. The cursor is on the one that's shown, which is what the actions are for |
+| `saves`: `there` | flag | Whether it's a save. If not, it's a new one still to be made, as the save screen has first, and has a name and no more |
+| `saves`: `name` | text | The name of whoever leads the party, or what the save is called |
+| `saves`: `hours` | text | How long it was played for: Hours: 18:04:28 |
+| `saves`: `picture` | picture | Its picture of the game as it was saved, or none |
+| `saves`: `portrait.1` | picture | The portrait of number 1 of its party, or none |
+| `saves`: `portrait.2` | picture | The portrait of number 2 of its party, or none |
+| `saves`: `portrait.3` | picture | The portrait of number 3 of its party, or none |
+| `saves`: `portrait.4` | picture | The portrait of number 4 of its party, or none |
+| `saves`: `number` | number | Which it is, from 1 |
+| `actions` | list, with a cursor | What can be done with the one that's shown |
+| `actions`: `action` | choice | Which it is |
+| `actions`: `text` | text | What it's called |
+| `actions`: `number` | number | Which it is, from 1 |
+
+### `Naming`
+
+The name entry. **How many keys are in a row is `nameColumns` of `aidyn:game/0`,** 13 unless it's said, which up and down go by. A menu is told where that puts each key, so a mod that lays them out in another shape changes the number and its menu together.
+
+| Name | | |
+| --- | --- | --- |
+| `where` | choice | Where it's up: Trek or Battle, on the pause menu's paper; Title, on the title screen; or ShortPause, over a cinematic, a cut-scene, a conversation or a battle that's going on |
+| `name` | text | The name as it stands, with the letter that the cursor is on at its end |
+| `most` | number | The most letters it can have |
+| `pulse` | measure | From 0 to 1 and back, over and over, for what's to brighten and darken with the letter that's being chosen. Moving |
+| `letters` | list, with a cursor | The name's letters, and where the next goes. The cursor is on the one being chosen. Pointing at one does nothing |
+| `letters`: `text` | text | The letter, or nothing where the next goes |
+| `letters`: `there` | flag | Whether there's one yet |
+| `letters`: `space` | flag | Whether it's a space, which no text by itself has any width for |
+| `letters`: `number` | number | Which it is, from 1 |
+| `keys` | list, with a cursor | The keys to choose from |
+| `keys`: `text` | text | What it writes, or for the last three the sign that the font has for what they do |
+| `keys`: `does` | choice | What it does: Letter, writes what it says; RubOut, rubs out the last; Cancel, leaves the name as it was; and Ok, takes it |
+| `keys`: `row` | number | Which row it's in, from 0, as up and down go. The game record's nameColumns says how many are in one |
+| `keys`: `column` | number | How far along its row it is, from 0 |
+| `keys`: `number` | number | Which it is, from 1 |
+
+### `Title`
+
+The title screen, but for the cards before it.
+
+| Name | | |
+| --- | --- | --- |
+| `logo` | measure | How much of the logo there is, from 0 to 1, as it comes and as the menu comes in its place. Moving |
+| `press_start` | flag | Whether Press Start is on, as it goes on and off until the menu comes up |
+| `menu` | flag | Whether the menu is up |
+
+### `ShortPause`
+
+What's round the System tab's list over a cinematic, a cut-scene, a conversation or a battle that's going on.
+
+| Name | | |
+| --- | --- | --- |
+| `dark` | measure | How far the world behind it has darkened, from 0 to 1. Moving |
+| `here` | measure | How much of its menu there is: 1, and on to 0 as it goes. Moving |
+
 ### `Part`
 
 What it's told, by its `parameters` ([parts](#parts)), and nothing else.
@@ -273,6 +389,11 @@ A menu never writes to the core. An element's `press` names one of the commands 
 | `Conversation` | `accept` |
 | `Popup` | `accept`, `back` |
 | `Theatre` | `accept`, `back` |
+| `System` | `accept`, `back`, `tab.previous`, `tab.next` |
+| `Options` | `accept`, `back`, `choose` (a row), `step` and `volume` (a share) |
+| `Saves` | `accept`, `back`, `previous`, `next`, `show` (a row) |
+| `Naming` | `accept`, `back` |
+| `Title` | `accept` |
 
 A command takes nothing, a `Row` of a list, or a `Share`: how far across the element within its padding the press was, in thousandths. An element in a list's row has the cursor go to that row before it asks. `GameSession.Ask` takes what's asked, and does it only while the kind of menu is up and would take the player's buttons: whatever a mod's menu shows, it can't have the game do what a controller couldn't then. A tape has [what was asked](recordings.md), never where.
 
@@ -359,7 +480,7 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - A menu in no style, a root that isn't there or is in another element, and a height out of range: 240 to 1,080 for a `Lines` menu, and 100 to 4,096 for a `Native` one.
 - A style with no name, or whose lines aren't from 240 to 1,080. A look in place of itself, or of one that gives way to it in its turn, or one with no colour in place of one that has.
 - A part that isn't one, that comes round to itself, or that makes the menu more than 1,024 elements or 24 deep in all; what it isn't told and has to be, what it has no parameter for, and what's of another sort; something in an element whose part has no slot; and `slot` or `parameters` in a menu that's no part.
-- A track or a stop that isn't there, a transition the kind hasn't got or that takes more than ten seconds, and transitions in a part. A scene with no size, in a row, of parts the model hasn't, or whose track plays nothing; a request to what's no actor; and a camera that looks at where it is. A `screen` in any menu but the pause menu.
+- A track or a stop that isn't there, a transition the kind hasn't got or that takes more than ten seconds, and transitions in a part. A scene with no size, in a row, of parts the model hasn't, or whose track plays nothing; a request to what's no actor; and a camera that looks at where it is. A `screen` that the kind hasn't got. A `narrow` with no `maxWidth` or no text, or that's no look with a colour.
 - A game with no menu for a kind, or one of another kind.
 
 **The game refuses to start with a mod whose menu has a problem,** as with any other ([plugins](plugins.md)). The editor goes on: a patch with something in it that can't be read doesn't apply, a menu that can't be had gives way to the base game's (`MenuPlan.Used`), and one that can be read but not worked out loses the elements that are in nothing, with a share of nothing taken as 0. One with no root to go by shows every element that's in no other. Laying out never throws, and always ends: `MenuLayoutTests` gives it thousands of random menus and texts.
@@ -409,6 +530,23 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - **The world isn't in it.** `darkness` is black over a world that's drawn on ([runtime](runtime.md)), and a window narrower than 4:3 has the same past the screen's edges (`UiScreen.Beyond`), as `darkness` is the first thing in the menu, plain, and over all of its screen.
 - **It has no `fadeOut`** to speak of, as it's gone once the world is bright. A track does that.
 
+## The System tab
+
+Five menus, `aidyn:menu/system`, `options`, `saves`, `naming` and [the Theatre](#the-theatre), which the pause menu, the title and the short pause all show on their `system` [screen](#screens) (`SystemMenusView`). `SystemMenus` in the importer writes them, `SystemMenusTests` holds them to 1.0's arithmetic, and [the pause menu's doc](pause-menu.md#the-system-tab) has what 1.0 does.
+
+- **Each is there twice, by `where` it's up:** elements that begin `paper_` are on the pause menu's paper, in the original's 320 × 240 frame, and those that begin `boxed_` are in a feathered black box, for the title and the short pause. The two have looks of their own (`options_row` and `title_options_row`).
+- **A page comes and goes by two [tracks](#tracks),** `quickly` on the paper and `slowly` in a box, 60 and 20 of 255 a tick, as 1.0 has them. The core counts the same ticks (`SystemMenu.Fading`), and takes presses meanwhile.
+- **Where a page has scrolled to is the menu's,** as with [any list](#a-list-that-scrolls). A tape from before that still has the wheel's scroll of a page on it (`Pointed.View`), which does nothing.
+- **A save's page slides** by a `change` for `slot`, 30 ticks of 1.0's 60, the user's choice ([the slide](pause-menu.md#saving-and-loading)).
+
+**What a menu shows never changes what's allowed.** Saving where the game can't be saved, loading in a battle and fleeing where that's not to be had are refused by the core, whoever asks.
+
+**No mod can lock a player out of a row.** The stick and the keys go through the core's rows whatever a menu shows. While the cursor is on a row that a mod's list or options have no element for, the game's own menu is up in place of it, and the mod's is back once the cursor is on one that it has (`SystemMenusView.Whole`, by `MenuRun.Has`). So Controls and Quit can always be had, a mod that leaves a row out sees that it did, and nothing of it is the core's or on a tape. An element that's there and can't be seen, being clear or off the screen, counts as there.
+
+## The title and the short pause
+
+`aidyn:menu/title` has the logo, which comes and goes by the model's `logo`, Press Start, and the System tab's `screen` in the middle. The title's fades from black and to a new game are the runtime's, over it. **The intro cards are the game's own** (`cards`), as one of them is a scene with a camera of its own going round it, which no other menu would want of the format. `aidyn:menu/short_pause` has `darkness`, by the core's `dark`, and the same `screen`.
+
 ## Seen in the editor
 
 [A menu's page](editor.md#a-menus-page) shows one over a `MenuSample`, a model of made-up values. `MenuSituations` has what there is to pick for each kind, in one place, and the first is what a menu opens with. **A new kind of menu adds its own there**, and a test holds each to have every value its model declares. In the HUD's the hour and the camera go round by themselves, unless they're held, and picking another situation has it glide there (`MenuSample.Become`). The Theatre's `many` is a list that scrolls. One with a `MenuPlay` opens, slides and closes by itself, over and over. A part's `tracks` have its own go out and back, as nothing sends them. Any can be held at a tick, with the page's Tick or `mod picture --ticks`, counted from when it came up, or with `--then` from when it went on to another situation. The page, and `hbht-cli mod picture --style`, show it in any style that makes something of it (`MenuStyles.ToSee`).
@@ -417,4 +555,4 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 
 ## What's left
 
-The tabs, loot, shops, training, the windows after a battle and the journal are still views of their own in the pause menu, and the battle screen, backdrops and the help menu are too. Lua comes with the menus that need it ([roadmap](../roadmap.md#moddable-menus)).
+The Party and World tabs, loot, shops, training, the windows after a battle and the journal are still views of their own in the pause menu, and the battle screen, backdrops and the help menu are too. Lua comes with the menus that need it ([roadmap](../roadmap.md#moddable-menus)).

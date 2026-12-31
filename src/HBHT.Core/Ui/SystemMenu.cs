@@ -4,77 +4,6 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;
 
-/// <summary>The System tab's rows (<c>WidgetOptionsMenu::MakeScrollList</c>).</summary>
-public enum SystemItem
-{
-    LoadGame,
-    SaveGame,
-    Options,
-    Theater,
-    Credits,
-    Help,
-
-    /// <summary>Combat's alone, while the party can flee.</summary>
-    Flee,
-
-    /// <summary>The title's alone: the name entry, then a new game (<c>IntroMenu::ProcessIntroMenu</c>).</summary>
-    NewGame,
-
-    /// <summary>
-    /// The port's, last in every list: the title's quits at once, and the pause menu's asks where to go (<see cref="SystemMenu.Quitting"/>).
-    /// </summary>
-    Quit,
-
-    /// <summary>The short pause's over a cinematic, first in its list: the cinematic is skipped (<see cref="PauseExit.Skip"/>). The port's.</summary>
-    Skip,
-
-    /// <summary>
-    /// The title's, under its version, once a newer release is found: the program updates itself to it (<see cref="PauseExit.Update"/>,
-    /// docs/systems/updates.md). The port's.
-    /// </summary>
-    Update,
-}
-
-/// <summary>
-/// The colours the System tab's pages are drawn in: the pause menu's browns on the parchment, or the title menu's whites on its
-/// feathered boxes (<c>IntroMenu</c>): the same pages in the same layout.
-/// </summary>
-/// <param name="Text">The rows' colour: the list's, the options', the save screens' and the name entry's.</param>
-/// <param name="CursorFrom">Where the list's and the save screens' cursor pulses from.</param>
-/// <param name="CursorTo">And toward.</param>
-/// <param name="OptionsCursor">What the options' cursor pulses toward from <paramref name="Text"/>.</param>
-/// <param name="Blank">"Create New Save" and the empty load screen's line.</param>
-/// <param name="Heading">The Controls page's situations.</param>
-/// <param name="BarEmpty">The volume bars' empty part.</param>
-/// <param name="Parchment">Whether the pages are on the System tab's parchment, or each on a feathered black box.</param>
-public sealed record SystemStyle(Rgba Text, Rgba CursorFrom, Rgba CursorTo, Rgba OptionsCursor, Rgba Blank, Rgba Heading, Rgba BarEmpty,
-    bool Parchment)
-{
-    /// <summary>The pause menu's: <c>COLOR_RED1</c> pulsing to <c>COLOR_PURPLE1</c>, and the options' to dark brown, its alpha falling.</summary>
-    public static readonly SystemStyle Pause = new(PartyMenu.TextColor, PartyMenu.HighlightFrom, PartyMenu.HighlightColor,
-        OptionsMenu.HighlightColor, SaveMenu.BlankColor, new Rgba(90, 55, 45, 255), OptionsMenu.BarEmpty, Parchment: true);
-
-    /// <summary>
-    /// The title's (<c>IntroMenu.MakeList</c>, <c>0x80043ae8</c>; <c>IntroMenu.ShowLoad</c>, <c>0x800439a8</c>; <c>OptionsPage.Create</c>
-    /// with 0): off-white, the cursor pulsing between the scroll menu's grey (<see cref="MenuPulse.ScrollFrom"/>) and white.
-    /// </summary>
-    public static readonly SystemStyle Title = new(new Rgba(225, 225, 225, 255), MenuPulse.ScrollFrom, MenuPulse.ScrollTo, MenuPulse.ScrollFrom,
-        new Rgba(160, 160, 160, 255), new Rgba(160, 160, 160, 255), new Rgba(100, 100, 100, 63), Parchment: false);
-}
-
-/// <summary>What the System tab shows: its list, or a screen it opened.</summary>
-public enum SystemPage
-{
-    List,
-    Options,
-    Saves,
-    Rename,
-    Theatre,
-}
-
-/// <summary>A page of the System tab as it was when the tab left it, which fades out over the next.</summary>
-public sealed record SystemScreen(SystemPage Page, OptionsMenu? Options, SaveMenu? Saves, NameEntry? Rename, TheatreMenu? Theatre);
-
 /// <summary>A page of the System tab, and what the stick, A, B and the mouse do on it.</summary>
 public interface ISystemPage
 {
@@ -120,10 +49,8 @@ public interface ISystemPage
 /// will be lost, unless the game was saved from this opening of the menu and nothing has changed since (<see cref="PauseMenu.Unsaved"/>).
 /// </para>
 /// <para>
-/// Each page crossfades with the one before (<c>OptionsMenu.Step</c>, <c>0x8003f81c</c>): the new one comes in at alpha 0
-/// and the old stays at 255, then each tick the new rises by 60 and the old falls by 60, 5 ticks each way. The
-/// original fades the list, the options, the save and load screens and the Theatre's page so; the port fades the
-/// options' pages and the name entry the same, as the user asked.
+/// Each page is a menu that's a record (docs/systems/menus.md#system), which crossfades with the one before (<c>OptionsMenu.Step</c>, <c>0x8003f81c</c>): 60 of 255 a tick in the pause menu, and 20 on the
+/// title and the short pause, which take no press until it's over (<see cref="Fading"/>).
 /// </para>
 /// </remarks>
 public sealed partial class SystemMenu
@@ -161,12 +88,10 @@ public sealed partial class SystemMenu
     /// <summary>The renderers the Renderer's box offers, in its choices' order: the one running, then the others.</summary>
     private Renderer[] _renderers = [];
 
-    private SystemMenu(PluginSet plugins, Settings settings, Party party, string savesFolder, IReadOnlyList<SystemItem> rows, bool boxed, bool title,
+    private SystemMenu(PluginSet plugins, Settings settings, Party party, string savesFolder, IReadOnlyList<SystemItem> rows, SystemPlace where,
         bool renderer, Func<string, IReadOnlyList<SaveSlot>>? listSaves, Func<RecordId, bool>? isSet, Func<ScreenInfo>? screen, Func<bool>? unsaved)
     {
-        Title = title;
-        Boxed = boxed;
-        Style = boxed ? SystemStyle.Title : SystemStyle.Pause;
+        Where = where;
         _isSet = isSet ?? (_ => false);
         _screen = screen ?? (() => ScreenInfo.Default);
         _unsaved = unsaved ?? (() => true);
@@ -194,7 +119,7 @@ public sealed partial class SystemMenu
         Func<bool>? unsaved = null) =>
         new(plugins, settings, party, savesFolder,
             [SystemItem.LoadGame, SystemItem.SaveGame, SystemItem.Options, SystemItem.Theater, SystemItem.Credits, SystemItem.Help, SystemItem.Quit],
-            boxed: false, title: false, renderer: true, listSaves, isSet, screen, unsaved);
+            SystemPlace.Trek, renderer: true, listSaves, isSet, screen, unsaved);
 
     /// <summary>
     /// The pause menu's tab in combat (<c>OptionsMenu.OptionsMenu</c>'s branch for game mode 3): Options alone, and Flee with it while the
@@ -206,27 +131,26 @@ public sealed partial class SystemMenu
         Func<bool>? unsaved = null) =>
         new(plugins, settings, party, savesFolder,
             canFlee ? [SystemItem.Options, SystemItem.Flee, SystemItem.Quit] : [SystemItem.Options, SystemItem.Quit],
-            boxed: false, title: false, renderer: false, listSaves, isSet, screen, unsaved);
+            SystemPlace.Battle, renderer: false, listSaves, isSet, screen, unsaved);
 
     /// <summary>
-    /// The title's menu (<c>IntroMenu</c>): New Game, Load Game, Options and Quit Game, in <see cref="SystemStyle.Title"/>, its pages
+    /// The title's menu (<c>IntroMenu</c>): New Game, Load Game, Options and Quit Game, its pages
     /// crossfading 20 a tick (<c>IntroMenu.Step</c>, <c>0x80042d0c</c>). Its options have no Rename Character, and its load screen loads.
     /// </summary>
     public static SystemMenu ForTitle(PluginSet plugins, Settings settings, Party party, string savesFolder,
         Func<string, IReadOnlyList<SaveSlot>>? listSaves = null, Func<RecordId, bool>? isSet = null, Func<ScreenInfo>? screen = null,
         Func<bool>? unsaved = null) =>
         new(plugins, settings, party, savesFolder, [SystemItem.NewGame, SystemItem.LoadGame, SystemItem.Options, SystemItem.Quit],
-            boxed: true, title: true, renderer: true, listSaves, isSet, screen, unsaved);
+            SystemPlace.Title, renderer: true, listSaves, isSet, screen, unsaved);
 
     /// <summary>
-    /// The short pause's list (<see cref="ShortPause"/>): <paramref name="rows"/>, drawn as the title's is, on its feathered box in
-    /// <see cref="SystemStyle.Title"/>, while its options and its Quit Game are the pause menu's, in the game. No Renderer: a restart
+    /// The short pause's list (<see cref="ShortPause"/>): <paramref name="rows"/>, drawn as the title's is, on its feathered box, while its options and its Quit Game are the pause menu's, in the game. No Renderer: a restart
     /// needs a save, which a battle, a cut-scene or a cinematic can't be.
     /// </summary>
     public static SystemMenu ForShortPause(PluginSet plugins, Settings settings, Party party, string savesFolder, IReadOnlyList<SystemItem> rows,
         Func<string, IReadOnlyList<SaveSlot>>? listSaves = null, Func<RecordId, bool>? isSet = null, Func<ScreenInfo>? screen = null,
         Func<bool>? unsaved = null) =>
-        new(plugins, settings, party, savesFolder, rows, boxed: true, title: false, renderer: false, listSaves, isSet, screen, unsaved);
+        new(plugins, settings, party, savesFolder, rows, SystemPlace.ShortPause, renderer: false, listSaves, isSet, screen, unsaved);
 
     /// <summary>
     /// The title's line under its list, dimmed, saying which release this is ("HBHT beta 4"), or null for none. Not a row: the cursor
@@ -254,11 +178,14 @@ public sealed partial class SystemMenu
 
     public Settings Settings { get; }
 
-    /// <summary>Whether it's the title's menu, which starts a new game or loads one.</summary>
-    public bool Title { get; }
+    /// <summary>Where it's up.</summary>
+    public SystemPlace Where { get; }
 
-    /// <summary>Whether it's drawn as the title's is, each page on a feathered black box: the title's menu and the short pause's.</summary>
-    public bool Boxed { get; }
+    /// <summary>Whether it's the title's menu, which starts a new game or loads one.</summary>
+    public bool Title => Where == SystemPlace.Title;
+
+    /// <summary>How many ticks a page's crossfade takes: 5 of 60 in the pause menu, and 13 of 20 on the title and the short pause (<c>IntroMenu.Step</c>, <c>0x80042d0c</c>).</summary>
+    private int FadeTicks => Where is SystemPlace.Title or SystemPlace.ShortPause ? 13 : 5;
 
     /// <summary>
     /// Whether a name confirmed in the name entry is a cheat code, having carried it out, its text, if any, to the message given
@@ -267,12 +194,6 @@ public sealed partial class SystemMenu
     /// </summary>
     public Func<string, Action<string>, bool>? Cheat { get; set; }
 
-    /// <summary>The colours its pages are drawn in.</summary>
-    public SystemStyle Style { get; }
-
-    /// <summary>How much a page's alpha changes a tick as it crossfades: the pause menu's 60, the title's 20.</summary>
-    public int FadeStep => Boxed ? 20 : WidgetFade.Step;
-
     /// <summary>
     /// The title's New Game, once its name is confirmed, or its Quit Game: how the menu ends (<see cref="PauseExit.NewGame"/>,
     /// <see cref="PauseExit.Quit"/>). Null until then.
@@ -280,13 +201,14 @@ public sealed partial class SystemMenu
     public PauseExit? Ended { get; private set; }
 
     /// <summary>Whether the pages are still crossfading, which the title's menu takes no presses through (<c>IntroMenu.Input</c>, <c>0x80043e44</c>).</summary>
-    public bool Fading => PageAlpha < 255 || Outgoing is not null;
+    public bool Fading => _fading > 0;
+
+    /// <summary>How many ticks the crossfade has left.</summary>
+    private int _fading;
 
     public Party Party { get; }
 
     public MenuList<SystemItem> Items { get; }
-
-    public MenuPulse Pulse { get; } = new();
 
     public SystemPage Page => _page.Kind;
 
@@ -301,13 +223,12 @@ public sealed partial class SystemMenu
 
     public TheatreMenu? Theatre { get; private set; }
 
-    /// <summary>The page fading out, or null.</summary>
-    public SystemScreen? Outgoing { get; private set; }
+    /// <summary>The ticks of <see cref="Clock"/> that its list was last come to at, and that the menu itself came up at, which was long since where it was there at once.</summary>
+    public int ListFrom { get; private set; }
+    public int ShownFrom { get; private set; } = -LongSince;
 
-    /// <summary>The page's alpha, rising to 255 as it fades in, and the page fading out's, falling to 0 (<see cref="WidgetFade"/>).</summary>
-    public byte PageAlpha { get; private set; } = 255;
-
-    public byte OutgoingAlpha { get; private set; }
+    /// <summary>Longer ago than any menu takes to come up.</summary>
+    internal const int LongSince = 2 * MenuRecord.Longest;
 
     /// <summary>Whether the cursor is on a volume, which the stick steps every tick it's held (<see cref="OptionsMenu.OnVolume"/>).</summary>
     public bool OnVolume => Page == SystemPage.Options && Options!.OnVolume;
@@ -347,19 +268,12 @@ public sealed partial class SystemMenu
     public void Step()
     {
         OfferUpdate();
-        PageAlpha = (byte)WidgetFade.In(PageAlpha, FadeStep);
-        if (Outgoing is not null)
-        {
-            OutgoingAlpha = (byte)WidgetFade.Out(OutgoingAlpha, FadeStep);
-            if (OutgoingAlpha == 0)
-                Outgoing = null;
-        }
-        Pulse.Step();
+        if (_fading > 0)
+            _fading--;
         Clock.Step();
         Overlay.Step();
         Options?.Step();
         Saves?.Step();
-        Rename?.Step();
     }
 
     /// <inheritdoc cref="ISystemPage.MoveCursor"/>
@@ -400,7 +314,7 @@ public sealed partial class SystemMenu
 
     /// <summary>
     /// The pointer on a part of the menu (<see cref="Pointed"/>): the question's choice while one is up, a row of the page, a key of the
-    /// name entry, a save, an options page's first line in view, or a place on a volume's bar. Whether it was there.
+    /// name entry, a save, or a place on a volume's bar. Whether it was there.
     /// </summary>
     public bool Point(Pointed on, int at)
     {
@@ -412,7 +326,7 @@ public sealed partial class SystemMenu
         }
         switch (on)
         {
-            case Pointed.Row:
+            case Pointed.Row when Page != SystemPage.Rename:
                 Point(at);
                 return true;
             case Pointed.Key when Rename is { } entry && Overlay.Message is null:
@@ -422,7 +336,7 @@ public sealed partial class SystemMenu
                 Saves!.Shift(at - Saves.Slot);
                 return true;
             case Pointed.View when Page == SystemPage.Options && Options!.Prompt is null:
-                Options.ScrollTo(at);
+                // Where a page was scrolled to, on a tape from before that was the view's alone (docs/systems/recordings.md). No cursor goes by it.
                 return true;
             case Pointed.Volume when OnVolume:
                 Options!.Change(at - Options.Rows.Current!.Value);
@@ -471,10 +385,10 @@ public sealed partial class SystemMenu
     public void ShowRestarted(Renderer asked, Renderer running)
     {
         Items.Point(Math.Max(0, Items.Rows.ToList().IndexOf(SystemItem.Options)));
-        Options = new OptionsMenu(Settings, inGame: !Title, _screen(), _renderer, Menus.MenuStyles.For(_plugins));
-        Options.Show(Ui.OptionsPage.Video, OptionsMenu.RendererRow);
+        Options = MakeOptions(fades: false);
+        Options.Show(Plugins.OptionsPage.Video, OptionsMenu.RendererRow);
         _page = new OptionsPage(this);
-        (Outgoing, PageAlpha, OutgoingAlpha) = (null, 255, 0);
+        (_fading, ShownFrom) = (0, Clock.Ticks - LongSince);
         Overlay.Say(Restarted(asked, running));
     }
 
@@ -510,7 +424,7 @@ public sealed partial class SystemMenu
         if (fade)
             FadeFrom();
         else
-            (Outgoing, PageAlpha, OutgoingAlpha) = (null, 255, 0);
+            _fading = 0;
         Theatre = new TheatreMenu(_plugins, _isSet, Clock, fade);
         _page = new TheatrePage(this);
     }
@@ -519,7 +433,11 @@ public sealed partial class SystemMenu
     /// Starts the page shown fading in from nothing, as the title's list does as Start brings it up over the logo
     /// (<c>IntroMenu.ShowList</c>, <c>0x80043598</c>).
     /// </summary>
-    public void FadeIn() => (Outgoing, PageAlpha, OutgoingAlpha) = (null, 0, 0);
+    public void FadeIn() => (_fading, ShownFrom) = (FadeTicks, Clock.Ticks);
+
+    private OptionsMenu MakeOptions(bool fades = true) => new(Settings, inGame: !Title, _screen(), _renderer, Menus.MenuStyles.For(_plugins), Clock, fades);
+
+    private NameEntry EnterName(string name, bool fades = true) => new(name, _plugins.TrySingleton<GameRecord>()?.NameColumns ?? NameEntry.DefaultColumns, Clock, fades);
 
     private void CloseRename()
     {
@@ -528,7 +446,7 @@ public sealed partial class SystemMenu
         // Cheats.Check: a code puts the name back (strcpy of the one the entry opened on), and the entry goes on, on OK.
         if (rename.Chosen is { } typed && Cheat?.Invoke(typed, Overlay.Say) == true)
         {
-            Rename = new NameEntry(rename.Was);
+            Rename = EnterName(rename.Was, fades: false);
             return;
         }
         if (Title)
@@ -541,13 +459,16 @@ public sealed partial class SystemMenu
                 return;
             }
             ToList();
+            rename.Close();
             Rename = null;
             return;
         }
         FadeFrom();
         if (rename.Chosen is { } name)
             Party.NameLeader(name);
+        rename.Close();
         Rename = null;
+        Options!.Return();
         _page = new OptionsPage(this);
     }
 
@@ -590,24 +511,19 @@ public sealed partial class SystemMenu
         return true;
     }
 
-    /// <summary>
-    /// Starts the page shown fading out as the next fades in: as it stands, or as <paramref name="options"/>, a copy of
-    /// the options from before they changed page.
-    /// </summary>
-    private void FadeFrom(OptionsMenu? options = null)
-    {
-        Outgoing = new SystemScreen(Page, options ?? (Page == SystemPage.Options ? Options?.Copy() : Options), Saves, Rename, Theatre);
-        PageAlpha = 0;
-        OutgoingAlpha = 255;
-    }
+    /// <summary>Starts the crossfade from the page shown to the next.</summary>
+    private void FadeFrom() => _fading = FadeTicks;
 
     private void ToList()
     {
         FadeFrom();
+        if (Page == SystemPage.Options)
+            Options?.Leave();
         _page = new ListPage(this);
+        Saves?.Leave();
         Saves = null;
         Theatre?.Close();
         Theatre = null;
-        Pulse.Reset();
+        ListFrom = Clock.Ticks;
     }
 }

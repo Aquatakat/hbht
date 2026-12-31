@@ -1,26 +1,8 @@
 using HBHT.Core.Menus;
+using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;
-
-/// <summary>What an options row is, which says how it's drawn and what the stick and A do on it.</summary>
-public enum OptionKind
-{
-    /// <summary>A volume, drawn as the original's rope bar under its label: the stick's left and right step it.</summary>
-    Volume,
-
-    /// <summary>A setting with named values beside its label: the stick's left and right, or A, change it.</summary>
-    Choice,
-
-    /// <summary>A row that opens something: another page, or the name entry. A opens it.</summary>
-    Link,
-
-    /// <summary>A control's binding on the Controls page: A waits for an input to bind, and the menus' Appraise clears it.</summary>
-    Binding,
-
-    /// <summary>A row that does something at once, as Reset to Defaults does: A carries it out (its <see cref="OptionRow.Set"/>).</summary>
-    Command,
-}
 
 /// <summary>Where an options row that's a <see cref="OptionKind.Link"/> leads: one of the menu's pages, or out of it.</summary>
 public enum OptionLink
@@ -43,7 +25,8 @@ public enum OptionLink
 /// <param name="Shown">For a binding, what it shows as its value.</param>
 /// <param name="Control">For a control's row, its ID (<see cref="Controls.GameControl.Id"/>).</param>
 /// <param name="Heading">A heading drawn above it, on a line of its own: the situation its controls are in.</param>
-public sealed record OptionRow(string Label, OptionKind Kind, Func<int> Get, Action<int> Set, IReadOnlyList<string> Values,
+/// <param name="Setting">Which of them all it is.</param>
+public sealed record OptionRow(OptionSetting Setting, string Label, OptionKind Kind, Func<int> Get, Action<int> Set, IReadOnlyList<string> Values,
     OptionLink? Link = null, bool GapBefore = false, Func<string>? Shown = null, string? Control = null, string? Heading = null)
 {
     /// <summary>How many steps the value has: a volume's from silent to full, or a choice's values.</summary>
@@ -67,25 +50,6 @@ public sealed record ScreenInfo(int Width, int Height, int UsableWidth, int Usab
     public static readonly ScreenInfo Default = new(1920, 1080, 1920, 1040, 1280, 960, 60);
 }
 
-/// <summary>The options menu's pages.</summary>
-public enum OptionsPage
-{
-    /// <summary>The pages' links, and in a game Rename Character.</summary>
-    Main,
-
-    /// <summary>The original's volumes, with their rope bars.</summary>
-    Audio,
-
-    /// <summary>The window, and how the 3D world is drawn into it.</summary>
-    Video,
-
-    /// <summary>The port's settings that go beyond the original's look and feel.</summary>
-    Enhancements,
-
-    /// <summary>The controls' bindings, on the keyboard and mouse or on a controller (ADR 0026).</summary>
-    Controls,
-}
-
 /// <summary>
 /// The options menu (<c>OptionsMenu</c>): links to its pages, the original's volumes on Audio and the port's settings on
 /// Video and Enhancements, and, in a game, renaming Alaron. The pause menu's System tab opens it, and so does the
@@ -99,18 +63,6 @@ public enum OptionsPage
 /// </remarks>
 public sealed partial class OptionsMenu
 {
-    /// <summary>The gap a row can have before it: half a line of the menus' lists, which are 16 apart.</summary>
-    public const int Gap = 8;
-
-    /// <summary>
-    /// The rows' colour (<c>COLOR_RED1</c>), and what the cursor's row pulses toward from it over
-    /// <see cref="MenuPulse.Frames"/>: dark brown, its alpha falling by 12 a step (<c>WidgetOptionsConfig::Tick</c>).
-    /// </summary>
-    public static readonly Rgba TextColor = PartyMenu.TextColor, HighlightColor = new(103, 70, 60, 15);
-
-    /// <summary>The volume bars' empty part, drawn under the full part at a quarter of its alpha.</summary>
-    public static readonly Rgba BarEmpty = new(100, 100, 100, 63);
-
     private readonly bool _inGame;
     private readonly bool _renderer;
     private readonly MenuStyles _styles;
@@ -125,8 +77,12 @@ public sealed partial class OptionsMenu
     /// change takes.
     /// </param>
     /// <param name="styles">The menu styles to pick among, or null for the game's three.</param>
-    public OptionsMenu(Settings settings, bool inGame, ScreenInfo? screen = null, bool renderer = true, MenuStyles? styles = null)
+    /// <param name="clock">What its menu goes by, which goes on once the page is gone.</param>
+    /// <param name="fades">Whether it fades in, rather than being there at once.</param>
+    public OptionsMenu(Settings settings, bool inGame, ScreenInfo? screen = null, bool renderer = true, MenuStyles? styles = null, IMenuClock? clock = null, bool fades = true)
     {
+        Clock = clock ?? new MenuClock();
+        (PageFrom, ShownFrom) = (Clock.Ticks, fades ? Clock.Ticks : Clock.Ticks - SystemMenu.LongSince);
         _styles = styles ?? MenuStyles.TheGames;
         Settings = settings;
         _inGame = inGame;
@@ -141,44 +97,41 @@ public sealed partial class OptionsMenu
 
     public MenuList<OptionRow> Rows { get; }
 
-    /// <summary>The cursor's pulse, which turns at 20 rather than 19, 40 frames a cycle (<c>OptionsPage.Draw</c>, <c>0x800419c8</c>).</summary>
-    public MenuPulse Pulse { get; } = new(top: MenuPulse.Frames);
+    /// <summary>What its menu goes by (<see cref="Menus.OptionsModel"/>), and the ticks of it that it last came up or went at, and that the page was opened at.</summary>
+    public IMenuClock Clock { get; }
+    public int ShownFrom { get; private set; }
+    public int PageFrom { get; private set; }
+
+    /// <summary>Whether it has been left, for the list or the name entry.</summary>
+    public bool IsLeft { get; private set; }
+
+    /// <summary>Goes up whenever anything it shows is otherwise, but for what the settings say (<see cref="Settings.Revision"/>).</summary>
+    public int Revision { get; private set; } = 1;
+
+    internal void Leave()
+    {
+        if (!IsLeft)
+            (IsLeft, ShownFrom) = (true, Clock.Ticks);
+    }
+
+    internal void Return()
+    {
+        if (IsLeft)
+            (IsLeft, ShownFrom) = (false, Clock.Ticks);
+    }
 
     /// <summary>A setting changed since the menu opened, so the runtime keeps them.</summary>
     public bool Changed { get; private set; }
 
-    /// <summary>Steps by a 60 Hz tick: the cursor's pulse, and the Controls page's prompt and message.</summary>
-    public void Step()
-    {
-        Pulse.Step();
-        StepPrompt();
-    }
+    /// <summary>Steps the Controls page's prompt and message by a 60 Hz tick.</summary>
+    public void Step() => StepPrompt();
 
     public void MoveCursor(int by)
     {
         if (Prompt is not null)
             return;
         Rows.Move(by);
-        ViewFirst = null;
-    }
-
-    /// <summary>
-    /// The first line in view where the mouse's wheel scrolled the page to (docs/systems/ui.md#input), or null while the page keeps the cursor's
-    /// row in the middle. Hovering keeps it; the stick or the keys moving the cursor, or another page, let it go.
-    /// </summary>
-    public int? ViewFirst { get; private set; }
-
-    /// <summary>Scrolls the page's view to a first line, which the view has clamped to its lines.</summary>
-    public void ScrollTo(int first) => ViewFirst = first;
-
-    /// <summary>A copy on the same page with the cursor on the same row, which the page fading out draws as it was.</summary>
-    public OptionsMenu Copy()
-    {
-        var copy = new OptionsMenu(Settings, _inGame, _screen, _renderer, _styles) { Device = Device };
-        if (Page != OptionsPage.Main)
-            copy.Open(Page);
-        copy.Rows.Point(Rows.Cursor);
-        return copy;
+        Revision++;
     }
 
     /// <summary>
@@ -190,12 +143,15 @@ public sealed partial class OptionsMenu
         _screen = screen;
         if (Page == OptionsPage.Video)
             Rows.Rows = VideoRows();
+        Revision++;
     }
 
     public void Point(int row)
     {
-        if (Prompt is null)
-            Rows.Point(row);
+        if (Prompt is not null || row == Rows.Cursor)
+            return;
+        Rows.Point(row);
+        Revision++;
     }
 
     /// <summary>Whether the cursor is on a volume, which steps every tick the stick is held rather than once a press.</summary>
@@ -222,6 +178,7 @@ public sealed partial class OptionsMenu
             Rows.Rows = VideoRows();
         else if (Page == OptionsPage.Enhancements)
             Rows.Rows = EnhancementRows();
+        Revision++;
         Settings.Notify();
     }
 
@@ -257,6 +214,7 @@ public sealed partial class OptionsMenu
         Open(OptionsPage.Main);
         // Back on the row that led there.
         Rows.Point(Rows.Rows.ToList().FindIndex(r => r.Link is { } link && PageOf(link) == from));
+        Revision++;
         return true;
     }
 
@@ -289,23 +247,23 @@ public sealed partial class OptionsMenu
             _ => MainRows(),
         };
         Rows.Point(0);
-        ViewFirst = null;
-        Pulse.Reset();
+        PageFrom = Clock.Ticks;
+        Revision++;
     }
 
     private List<OptionRow> MainRows()
     {
         List<OptionRow> rows =
         [
-            Link("Audio", OptionLink.Audio),
-            Link("Video", OptionLink.Video),
-            Link("Enhancements", OptionLink.Enhancements),
-            Link("Controls", OptionLink.Controls),
+            Link(OptionSetting.Audio, "Audio", OptionLink.Audio),
+            Link(OptionSetting.Video, "Video", OptionLink.Video),
+            Link(OptionSetting.Enhancements, "Enhancements", OptionLink.Enhancements),
+            Link(OptionSetting.Controls, "Controls", OptionLink.Controls),
         ];
         if (_inGame)
-            rows.Add(Link("Rename Character", OptionLink.RenameCharacter, gapBefore: true));
+            rows.Add(Link(OptionSetting.RenameCharacter, "Rename Character", OptionLink.RenameCharacter, gapBefore: true));
         else
-            rows.Add(Choice(UpdatesRow, ["On", "Off"], () => Settings.CheckForUpdates ? 0 : 1, v => Settings.CheckForUpdates = v == 0)
+            rows.Add(Choice(OptionSetting.CheckForUpdates, UpdatesRow, ["On", "Off"], () => Settings.CheckForUpdates ? 0 : 1, v => Settings.CheckForUpdates = v == 0)
                 with { GapBefore = true });
         return rows;
     }
@@ -316,16 +274,16 @@ public sealed partial class OptionsMenu
     /// </summary>
     public const string UpdatesRow = "Check for Updates";
 
-    private static OptionRow Link(string label, OptionLink link, bool gapBefore = false) =>
-        new(label, OptionKind.Link, () => 0, _ => { }, [], link, gapBefore);
+    private static OptionRow Link(OptionSetting setting, string label, OptionLink link, bool gapBefore = false) =>
+        new(setting, label, OptionKind.Link, () => 0, _ => { }, [], link, gapBefore);
 
     private List<OptionRow> AudioRows()
     {
         var s = Settings;
         return
         [
-            new("Sound Volume", OptionKind.Volume, () => s.SoundVolume, v => s.SoundVolume = v, []),
-            new("Music Volume", OptionKind.Volume, () => s.MusicVolume, v => s.MusicVolume = v, []),
+            new(OptionSetting.SoundVolume, "Sound Volume", OptionKind.Volume, () => s.SoundVolume, v => s.SoundVolume = v, []),
+            new(OptionSetting.MusicVolume, "Music Volume", OptionKind.Volume, () => s.MusicVolume, v => s.MusicVolume = v, []),
         ];
     }
 
@@ -339,17 +297,17 @@ public sealed partial class OptionsMenu
         var output = Output();
         return
         [
-            Choice("Display", ["Windowed", "Fullscreen"], () => s.Fullscreen ? 1 : 0, v => s.Fullscreen = v == 1),
-            s.Fullscreen ? Choice("Window Size", [Size(output)], () => 0, _ => { }) : WindowSizeRow(Restored()),
-            Choice("Render Resolution", [.. Renders.Select(r => r.Lines > 0 ? $"{r.Lines}p" : $"{r.Scale * 100:0}%")],
+            Choice(OptionSetting.Display, "Display", ["Windowed", "Fullscreen"], () => s.Fullscreen ? 1 : 0, v => s.Fullscreen = v == 1),
+            s.Fullscreen ? Choice(OptionSetting.WindowSize, "Window Size", [Size(output)], () => 0, _ => { }) : WindowSizeRow(Restored()),
+            Choice(OptionSetting.RenderResolution, "Render Resolution", [.. Renders.Select(r => r.Lines > 0 ? $"{r.Lines}p" : $"{r.Scale * 100:0}%")],
                 () => s.WorldLines > 0
                     ? Array.FindIndex(Renders, r => r.Lines == s.WorldLines) is var i and >= 0 ? i : 0
                     : RenderLineCounts.Length + NearestIndex(Scales, s.RenderScale),
                 v => (s.WorldLines, s.RenderScale) = Renders[v]),
-            Choice("Frame Rate Limit", [.. FrameRates.Select(r => r switch { Settings.DisplayRate => "Display", 0 => "Unlimited", _ => $"{r} FPS" })],
+            Choice(OptionSetting.FrameRateLimit, "Frame Rate Limit", [.. FrameRates.Select(r => r switch { Settings.DisplayRate => "Display", 0 => "Unlimited", _ => $"{r} FPS" })],
                 () => Array.IndexOf(FrameRates, s.FrameRateLimit) is var i and >= 0 ? i : 0, v => s.FrameRateLimit = FrameRates[v]),
-            Choice("V-Sync", ["On", "Off"], () => s.VSync ? 0 : 1, v => s.VSync = v == 0),
-            Choice("Anti-Aliasing", ["Off", "2x", "4x", "8x"], () => Array.IndexOf(Samples, s.Antialiasing) is var i and >= 0 ? i : 0,
+            Choice(OptionSetting.VSync, "V-Sync", ["On", "Off"], () => s.VSync ? 0 : 1, v => s.VSync = v == 0),
+            Choice(OptionSetting.AntiAliasing, "Anti-Aliasing", ["Off", "2x", "4x", "8x"], () => Array.IndexOf(Samples, s.Antialiasing) is var i and >= 0 ? i : 0,
                 v => s.Antialiasing = Samples[v]),
             .. (IEnumerable<OptionRow>)(_renderer ? [RendererLink()] : []),
         ];
@@ -357,7 +315,7 @@ public sealed partial class OptionsMenu
 
     /// <summary>The Renderer row, showing the renderer running, which A asks whether to change (<see cref="OptionLink.Renderer"/>).</summary>
     private OptionRow RendererLink() =>
-        new(RendererRow, OptionKind.Link, () => 0, _ => { }, [], OptionLink.Renderer, Shown: () => _screen.Renderer.Name());
+        new(OptionSetting.Renderer, RendererRow, OptionKind.Link, () => 0, _ => { }, [], OptionLink.Renderer, Shown: () => _screen.Renderer.Name());
 
     /// <summary>
     /// What the 3D world is scaled to: the screen in fullscreen, the window as it is when it's maximized, else the window at its
@@ -386,7 +344,7 @@ public sealed partial class OptionsMenu
         if (!sizes.Contains(window))
             sizes.Add(window);
         sizes.Sort((a, b) => (a.Width * a.Height).CompareTo(b.Width * b.Height));
-        return Choice("Window Size", [.. sizes.Select(Size), "Maximized"], () => s.Maximized ? sizes.Count : sizes.IndexOf(window), v =>
+        return Choice(OptionSetting.WindowSize, "Window Size", [.. sizes.Select(Size), "Maximized"], () => s.Maximized ? sizes.Count : sizes.IndexOf(window), v =>
         {
             if (v == sizes.Count)
                 s.Maximized = true;
@@ -403,28 +361,28 @@ public sealed partial class OptionsMenu
         return
         [
             PresetRow(),
-            Choice("Draw Distance", ["Original", "Extended"], () => s.ExtendedDrawDistance ? 1 : 0, v => s.ExtendedDrawDistance = v == 1)
+            Choice(OptionSetting.DrawDistance, "Draw Distance", ["Original", "Extended"], () => s.ExtendedDrawDistance ? 1 : 0, v => s.ExtendedDrawDistance = v == 1)
                 with { GapBefore = true },
-            Choice("Object Distance", ["Original", "2x", "3x"], () => NearestIndex(ObjectDistances, s.ObjectDistance),
+            Choice(OptionSetting.ObjectDistance, "Object Distance", ["Original", "2x", "3x"], () => NearestIndex(ObjectDistances, s.ObjectDistance),
                 v => s.ObjectDistance = ObjectDistances[v]),
-            Choice("Model Detail", ["Original", "Highest"], () => s.NearestDetail ? 1 : 0, v => s.NearestDetail = v == 1),
-            Choice("Rain and Snow", ["Original", "2x", "4x", "8x"], () => NearestIndex(PrecipitationDensities, s.PrecipitationDensity),
+            Choice(OptionSetting.ModelDetail, "Model Detail", ["Original", "Highest"], () => s.NearestDetail ? 1 : 0, v => s.NearestDetail = v == 1),
+            Choice(OptionSetting.RainAndSnow, "Rain and Snow", ["Original", "2x", "4x", "8x"], () => NearestIndex(PrecipitationDensities, s.PrecipitationDensity),
                 v => s.PrecipitationDensity = PrecipitationDensities[v]),
             .. (IEnumerable<OptionRow>)(_styles.Offered.Count > 1 ? [MenuStyleRow()] : []),
-            Choice("Menu Filter", ["Sharp", "Smooth", "Video Out"], () => Array.IndexOf(Filters, s.UiFilter) is var i and >= 0 ? i : 0,
+            Choice(OptionSetting.MenuFilter, "Menu Filter", ["Sharp", "Smooth", "Video Out"], () => Array.IndexOf(Filters, s.UiFilter) is var i and >= 0 ? i : 0,
                 v => s.UiFilter = Filters[v]),
-            Choice("Pace", ["Original", "Brisk"], () => s.BriskPace ? 1 : 0, v => s.BriskPace = v == 1),
-            Choice("Movement", ["Original", "Smoother"], () => (int)s.Movement, v => s.Movement = (Movement.MovementMode)v),
-            Choice("Trek Camera", ["Original", "Enhanced"], () => (int)s.TrekCamera, v => s.TrekCamera = (Cameras.CameraStyle)v),
-            Choice("Status Auras", ["Original", "More Often"], () => s.SpellAuras == Combat.AuraTurns.EachCharacter ? 1 : 0,
+            Choice(OptionSetting.Pace, "Pace", ["Original", "Brisk"], () => s.BriskPace ? 1 : 0, v => s.BriskPace = v == 1),
+            Choice(OptionSetting.Movement, "Movement", ["Original", "Smoother"], () => (int)s.Movement, v => s.Movement = (Movement.MovementMode)v),
+            Choice(OptionSetting.TrekCamera, "Trek Camera", ["Original", "Enhanced"], () => (int)s.TrekCamera, v => s.TrekCamera = (Cameras.CameraStyle)v),
+            Choice(OptionSetting.StatusAuras, "Status Auras", ["Original", "More Often"], () => s.SpellAuras == Combat.AuraTurns.EachCharacter ? 1 : 0,
                 v => s.SpellAuras = v == 1 ? Combat.AuraTurns.EachCharacter : Combat.AuraTurns.Battle),
-            Choice("Combat Turns", ["Original", "Start Early"], () => (int)s.CombatTurns, v => s.CombatTurns = (Combat.CombatTurns)v),
+            Choice(OptionSetting.CombatTurns, "Combat Turns", ["Original", "Start Early"], () => (int)s.CombatTurns, v => s.CombatTurns = (Combat.CombatTurns)v),
             // Under Start Early a battle's camera is always the enhanced one, filming the drawing (its director), so the row says so and
             // can't be changed.
             s.CombatTurns == Combat.CombatTurns.StartEarly
-                ? Choice("Combat Camera", ["Enhanced"], () => 0, _ => { })
-                : Choice("Combat Camera", ["Original", "Enhanced"], () => (int)s.CombatCamera, v => s.CombatCamera = (Cameras.CameraStyle)v),
-            Choice("Battle AI", ["Original", "Enhanced"], () => (int)s.BattleAi, v => s.BattleAi = (Combat.BattleAi)v),
+                ? Choice(OptionSetting.CombatCamera, "Combat Camera", ["Enhanced"], () => 0, _ => { })
+                : Choice(OptionSetting.CombatCamera, "Combat Camera", ["Original", "Enhanced"], () => (int)s.CombatCamera, v => s.CombatCamera = (Cameras.CameraStyle)v),
+            Choice(OptionSetting.BattleAi, "Battle AI", ["Original", "Enhanced"], () => (int)s.BattleAi, v => s.BattleAi = (Combat.BattleAi)v),
         ];
     }
 
@@ -432,7 +390,7 @@ public sealed partial class OptionsMenu
     private OptionRow MenuStyleRow()
     {
         var offered = _styles.Offered;
-        return Choice(MenuStyleLabel, [.. offered.Select(o => o.Name)], () => offered.ToList().IndexOf(_styles.Of(Settings.MenuStyle)), v => Settings.MenuStyle = MenuStyles.Pick(offered[v]));
+        return Choice(OptionSetting.MenuStyle, MenuStyleLabel, [.. offered.Select(o => o.Name)], () => offered.ToList().IndexOf(_styles.Of(Settings.MenuStyle)), v => Settings.MenuStyle = MenuStyles.Pick(offered[v]));
     }
 
     /// <summary>The Enhancements page's row for the style the menus are in (docs/systems/menus.md#styles).</summary>
@@ -448,7 +406,7 @@ public sealed partial class OptionsMenu
         var s = Settings;
         var preset = Enhancements.From(s).PresetIn(_styles);
         var custom = preset == EnhancementPreset.Custom || s.CustomEnhancements?.PresetIn(_styles) == EnhancementPreset.Custom;
-        return Choice(PresetLabel, custom ? ["Original", "Enhanced", "Custom"] : ["Original", "Enhanced"],
+        return Choice(OptionSetting.Preset, PresetLabel, custom ? ["Original", "Enhanced", "Custom"] : ["Original", "Enhanced"],
             () => (int)Enhancements.From(s).PresetIn(_styles), v =>
         {
             if (preset == EnhancementPreset.Custom)
@@ -460,8 +418,8 @@ public sealed partial class OptionsMenu
     /// <summary>The Enhancements page's first row, which sets the rest together.</summary>
     public const string PresetLabel = "Preset";
 
-    private static OptionRow Choice(string label, IReadOnlyList<string> values, Func<int> get, Action<int> set) =>
-        new(label, OptionKind.Choice, get, set, values);
+    private static OptionRow Choice(OptionSetting setting, string label, IReadOnlyList<string> values, Func<int> get, Action<int> set) =>
+        new(setting, label, OptionKind.Choice, get, set, values);
 
     // The values the pages' rows step through.
     private static readonly int[] Samples = [0, 2, 4, 8];

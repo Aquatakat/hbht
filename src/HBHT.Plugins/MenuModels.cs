@@ -96,7 +96,7 @@ public sealed record MenuModel(MenuKind Kind, string What, IReadOnlyList<MenuVal
 }
 
 /// <summary>Every kind of menu's model.</summary>
-public static class MenuModels
+public static partial class MenuModels
 {
     /// <summary>The conversation's names, as the core fills them in.</summary>
     public const string Line = "line", Speaking = "speaking", SpeakerName = "speaker.name", SpeakerPortrait = "speaker.portrait", Choices = "choices", ChoiceText = "text", ChoiceNumber = "number";
@@ -123,13 +123,14 @@ public static class MenuModels
     public const string PauseShown = "shown", Tab = "tab", TabPosition = "tab.position", TabSystem = "tabs.system", TabParty = "tabs.party", TabWorld = "tabs.world", TabAlone = "tabs.alone",
         FramePosition = "frame.position", Dark = "dark", Journal = "journal";
 
-    /// <summary>The game's own screens that a menu can hold (<see cref="MenuScreen"/>), which are all the pause menu's, with what each is.</summary>
+    /// <summary>The game's own screens that a menu can hold (<see cref="MenuScreen"/>), with what each is.</summary>
     public static IReadOnlyList<(string Name, string Description)> Screens { get; } =
     [
-        ("system", "The System tab."),
+        ("system", "The System tab, with its pages: the pause menu's, the title's or the short pause's."),
         ("party", "The Party tab, and what's in its place: loot, a shop, training, and what a battle came to."),
         ("world", "The World tab."),
         ("journal", "The journal, which comes up over the rest."),
+        ("cards", "The title's cards, before the title itself."),
     ];
 
     /// <summary>The properties of an element that a moving value can be in, as they're worked out as the menu is drawn, by their paths' first words.</summary>
@@ -229,8 +230,19 @@ public static class MenuModels
             new(Dark, MenuValueKind.Measure, "How far the world behind it has darkened, from 0 to 1.", IsMoving: true),
             new(Journal, MenuValueKind.Measure, "How far the World tab's journal has come up over the rest, from 0 to 1.", IsMoving: true),
         ], []),
+        SystemModel, OptionsModel, SavesModel, NamingModel, TitleModel, ShortPauseModel,
         new(MenuKind.Part, "a part", [], []),
     ];
+
+    /// <summary>The screens that a kind of menu can hold.</summary>
+    public static IReadOnlyList<string> ScreensOf(MenuKind kind) => kind switch
+    {
+        MenuKind.Pause => ["system", "party", "world", "journal"],
+        MenuKind.Title => ["system", "cards"],
+        MenuKind.ShortPause => ["system"],
+        MenuKind.Part => [.. Screens.Select(s => s.Name)],
+        _ => [],
+    };
 
     /// <summary>The transitions that a kind of menu has, by the names the game begins them by.</summary>
     public static IReadOnlyList<string> TransitionsOf(MenuKind kind) => kind switch

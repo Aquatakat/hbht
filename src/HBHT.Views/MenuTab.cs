@@ -12,7 +12,7 @@ namespace HBHT.Views;
 public sealed partial class MenuTab : Control, IPauseTab
 {
     private readonly Control? _under;
-    private readonly (MenuView View, Func<string, Pointed> Rows)[] _menus;
+    private (MenuView View, Func<string, Pointed> Rows)[] _menus;
     private readonly Mouse _mouse;
     private bool _isShowing = true;
 
@@ -29,6 +29,20 @@ public sealed partial class MenuTab : Control, IPauseTab
             AddChild(view);
         }
         AddChild(_mouse = new Mouse(this) { MouseFilter = MouseFilterEnum.Ignore });
+    }
+
+    /// <summary>What the wheel does over a menu where no list of its has a use for it, or null for nothing. Whether it did anything.</summary>
+    public Func<MenuView, int, bool>? Wheel { get; init; }
+
+    /// <summary>Puts another menu over one of them, in its screen as they are, and to be shown in its place.</summary>
+    public void Add(MenuView view, MenuView over)
+    {
+        var at = Array.FindIndex(_menus, m => m.View == over);
+        (view.Screen, view.IsInOne) = (over.Screen, over.IsInOne);
+        view.SetAnchorsPreset(LayoutPreset.TopLeft);
+        _menus = [.. _menus[..(at + 1)], (view, _menus[at].Rows), .. _menus[(at + 1)..]];
+        over.AddSibling(view);
+        Fit();
     }
 
     /// <summary>Whether any of its menus is drawn at the window's own pixels.</summary>
@@ -125,7 +139,7 @@ public sealed partial class MenuTab : Control, IPauseTab
             return;
         var at = (InputEventMouse)mouse.Duplicate();
         at.Position = view.Screen!.ToWindow(on.GetGlobalTransform() * mouse.Position);
-        if (MenuPointer.For(view, rows).Take(view, at))
+        if (MenuPointer.For(view, rows).Take(view, at) || UiPointer.Wheel(at) is not 0 and var notches && Wheel?.Invoke(view, notches) == true)
             on.AcceptEvent();
     }
 

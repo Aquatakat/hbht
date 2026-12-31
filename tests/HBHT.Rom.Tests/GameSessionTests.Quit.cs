@@ -1,5 +1,6 @@
 using HBHT.Core;
 using HBHT.Core.Ui;
+using HBHT.Plugins;
 
 namespace HBHT.Rom.Tests;
 

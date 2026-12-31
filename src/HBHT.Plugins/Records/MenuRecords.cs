@@ -19,6 +19,18 @@ public enum MenuKind
     Theatre,
     /// <summary>What's round the pause menu's tabs, and holds them: the scroll that they're on, and the world darkened behind it.</summary>
     Pause,
+    /// <summary>The System tab, wherever it's up: its list, and the paper or the boxes under it and the pages over it.</summary>
+    System,
+    /// <summary>The options, all their pages.</summary>
+    Options,
+    /// <summary>The save and load screens.</summary>
+    Saves,
+    /// <summary>What a name is entered on.</summary>
+    Naming,
+    /// <summary>The title screen: the logo, and the menu that comes up in its place.</summary>
+    Title,
+    /// <summary>What's round the menu that comes up over a cinematic, a cut-scene, a conversation or a battle that's going on.</summary>
+    ShortPause,
     /// <summary>A piece that other menus hold in an element (<see cref="MenuElement.Menu"/>), and isn't used by itself. It shows what they tell it.</summary>
     Part,
 }
@@ -220,6 +232,7 @@ public sealed record MenuStyleRecord(RecordId Id, string Name, int Lines, int? O
 /// <param name="Text">Its text. A name in braces is what it stands for: "{line}".</param>
 /// <param name="Wrap">Whether text too long for its width goes on under itself.</param>
 /// <param name="Ellipsis">Whether text too long for its width is cut short to end in "...".</param>
+/// <param name="Narrow">The look it has instead, such as one in a slimmer font, where its text would be wider than <paramref name="MaxWidth"/> in its own.</param>
 /// <param name="TextAlign">Where each line of its text is across it.</param>
 /// <param name="Clip">Has what's in it cut off at its edges, or at others: {} is at its own.</param>
 /// <param name="Group">Whether it and all that's in it fade as one picture, so that nothing of it is seen through the rest.</param>
@@ -271,7 +284,8 @@ public sealed record MenuElement(
     IReadOnlyDictionary<string, MenuValue<MenuGiven>>? With = null,
     bool Slot = false,
     MenuScene? Scene = null,
-    MenuScreen? Screen = null);
+    MenuScreen? Screen = null,
+    [property: RefersTo(RecordTypes.MenuLook)] RecordId? Narrow = null);
 
 /// <summary>Room along each side of an element, in whole pixels of the menus'.</summary>
 /// <param name="Left">The left side's.</param>
