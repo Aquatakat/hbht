@@ -319,7 +319,7 @@ A `Lines` menu's boxes and pictures are drawn on quarters of a unit, as 1.0 hand
 - **Every row is measured, once** for as long as what's in it says the same, and only those that will be in sight on the way are laid out. So one of thousands costs a look at each row's values when the menu changes, and nothing else.
 - **Pressed again on its way, it goes on from there** and the ways add up. One that's further than two windows starts two windows off, as nothing in between could be read.
 - **The wheel** turns the list that's under the pointer, a `step` or a row for a notch (`MenuRun.Turn`). The cursor stays, in sight or not, and the view stays where the wheel left it until the cursor is on another row. A row that's pointed at doesn't move the view either (`Hold`). A list with `carriesCursor` says which row the cursor is to be on (`MenuCarried`), which goes to the core and the tape as a pointed row does: for a menu whose button chooses the cursor's row as it's let go, so that what's chosen is always seen.
-- **`<list>.above` and `.below`** are as it will be once it's there. A layout that those change is gone through once more.
+- **`<list>.above` and `.below`** are as it will be once it's there. A layout that those change is gone through once more. A list that two elements show has more if either does, and each scrolls by itself: pointed at in one, the other goes to that row.
 
 ### A change
 

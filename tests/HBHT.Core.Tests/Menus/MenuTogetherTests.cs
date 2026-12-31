@@ -127,6 +127,27 @@ public sealed class MenuTogetherTests(MenuWorld world) : IClassFixture<MenuWorld
     }
 
     [Fact]
+    public void OneListInTwoPlacesScrollsInEachAndHasMoreIfEitherDoes()
+    {
+        var model = new TwoLists();
+        var run = Run(model, Framed.Replace("\"bind\": \"right", "\"bind\": \"left"));
+        Assert.True(run.Turn(10, 20, 7, out _));
+        Tick(run, model, 10);
+        Assert.Equal([8, 9, 10], Rows(run, "one_row").Select(r => r.Letters));
+        Assert.Equal([1, 2, 3], Rows(run, "two_row").Select(r => r.Letters));
+        Assert.True(HasPiece(run, "one.more"));
+        // Pointed at in one, the other goes there.
+        run.Hold("left", 7);
+        (model.On["left"], model.Version) = (7, 2);
+        Tick(run, model, 10);
+        Assert.Equal([8, 9, 10], Rows(run, "one_row").Select(r => r.Letters));
+        Assert.Equal([6, 7, 8], Rows(run, "two_row").Select(r => r.Letters));
+        Assert.True(run.Turn(210, 20, 7, out _));
+        Tick(run, model, 10);
+        Assert.False(HasPiece(run, "one.more"));
+    }
+
+    [Fact]
     public void APressInAPartAsksForWhatThePartIsToldAndOneInItsSlotForItsOwn()
     {
         var model = new TwoLists();
