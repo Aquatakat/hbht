@@ -476,7 +476,8 @@ public sealed class ValidationTests : IDisposable
               { "id": "aidyn:entity/0x0001", "name": "Ally", "combat": { "spawnLetter": "dd" } },
               { "id": "aidyn:menustyle/original", "name": "Original", "lines": 240, "order": 1 },
               { "id": "aidyn:menu/conversation", "kind": "Conversation", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "box" } }, "elements": { "box": {} } },
-              { "id": "aidyn:game/0", "menus": { "Conversation": "aidyn:menu/conversation" }, "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0",
+              { "id": "aidyn:menu/trek_hud", "kind": "TrekHud", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "hud" } }, "elements": { "hud": {} } },
+              { "id": "aidyn:game/0", "menus": { "Conversation": "aidyn:menu/conversation", "TrekHud": "aidyn:menu/trek_hud" }, "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0",
                 "memory": { "slots": 20, "lines": 0, "checks": 10, "opened": 10, "beaten": 128, "putOut": 16 } },
               { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation",
                 "nodes": [{ "index": 0, "kind": "Line", "setup": [{ "op": "battle.pace", "pace": 4 }] }] }
@@ -955,7 +956,8 @@ public sealed class ValidationTests : IDisposable
               { "id": "aidyn:chunk/0/A01", "mapSet": "aidyn:mapset/0", "row": 1, "column": 1, "terrain": "aidyn:terrain/0", "objects": [] },
               { "id": "aidyn:menustyle/original", "name": "Original", "lines": 240, "order": 1 },
               { "id": "aidyn:menu/conversation", "kind": "Conversation", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "box" } }, "elements": { "box": {} } },
-              { "id": "aidyn:game/0", "menus": { "Conversation": "aidyn:menu/conversation" }, "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0" },
+              { "id": "aidyn:menu/trek_hud", "kind": "TrekHud", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "hud" } }, "elements": { "hud": {} } },
+              { "id": "aidyn:game/0", "menus": { "Conversation": "aidyn:menu/conversation", "TrekHud": "aidyn:menu/trek_hud" }, "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0" },
               { "id": "aidyn:script/0x0002", "number": 2, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line",
                 "effect": { "op": "party.campHeal", "heal": 2, "hours": -1 } }] }
             ]

@@ -17,7 +17,7 @@ The larger tasks, in order. Sizes, where one was given, are relative: S, M, L.
 | Task | Size |
 | --- | --- |
 | **Moddable menus,** [below](#moddable-menus): every menu and HUD as records a mod can patch or replace, the game's own among them. | L |
-| **The rest of the editor:** the HUD and the World tab, which the runtime draws and the editor doesn't yet, and using doors, tripwires and teleporters from their map object pages. Then the [smaller items](#the-editor) | |
+| **The rest of the editor:** the World tab, which the runtime draws and the editor doesn't yet, and using doors, tripwires and teleporters from their map object pages. Then the [smaller items](#the-editor) | |
 | **A bugfix mod:** the content fixes the user chooses, as patches to the base plugin ([ADR 0029](adr/0029-content-fixes-wait-for-a-bugfix-mod.md)). So far: link script 1040's node 24 to node 25, so that the harbour reunion plays with Dougal in the party ([scripts](systems/scripts.md#faults)); and Sense Aura's "Hitpoints" becomes "Hit Points" ([combat-actions](systems/combat-actions.md#spells-potions-and-skills-in-a-turn)). Those are the least of it. The user knows of more from playing, each to be looked into and settled by itself: Becan disappears in some circumstances; the end of Shamsuk's Tower can be done out of order, which keeps Farris, who's only meant to be along for a while, in the party; and Fyrsil offers to barter but has no shop. The rest are to be found by going through the game town by town, so it's a run of slices with no known end, not one | L |
 | **The cheats' toggles and `!version`,** which need engine options first ([hardcoded content](hardcoded-content.md#cheats)) | S |
 | **The wording audit,** [below](#wording-audit). For later | |
@@ -60,7 +60,7 @@ What the design holds to, which a prototype (G0, in two rounds, Dec 30, 2026, on
 
 | Slice | | Size |
 | --- | --- | --- |
-| **G4** | The trek HUD and popups. The minimap's seen pieces are saved, so they're marked whether or not a minimap is drawn. What changes every frame, as a compass does, is read as it's drawn: a menu is laid out again only when its model says something changed. Each view that becomes a menu names the game's three styles, and once all are, the game's three stop counting as there by themselves (`MenuStyles.For`). A mod's HUD should be able to be native, with the party's portraits together in one ornate frame, a sundial for the time of day, a compass whose letters go round its ring and dim at the far side, and hints with the buttons' pictures inside their text | M |
+| **G4** | Trek's popups, buttons' pictures inside a text, and a HUD of its own in the guide. Each view that becomes a menu names the game's three styles, and once all are, the game's three stop counting as there by themselves (`MenuStyles.For`). The guide's HUD is to be native, with the party's portraits together in one ornate frame, a sundial for the time of day, a compass whose letters go round its ring and dim at the far side, and hints with the buttons' pictures inside their text | M |
 | **G5** | The simple lists: the System tab, options, saves, the title and the short pause | M |
 | **G6** | The Party tab, loot, shops, training and the post-battle windows. How a list slides and a member crossfades is the main thing G0 didn't try | L |
 | **G7** | The scroll, the World tab, the journal and books. The scroll's clock, which says when the pause menu takes presses and when it has closed, is still its actor's in the view, so it becomes the core's | L |

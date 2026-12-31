@@ -31,8 +31,11 @@ public sealed class TrekHud(GameState game)
 
     private bool? _outdoors;
 
-    /// <summary>How many ticks it has been up for, which what moves in it goes by.</summary>
+    /// <summary>How many ticks it has been up or gone for, which what moves in it goes by. It stands still under a backdrop's page.</summary>
     public int Ticks { get; private set; }
+
+    /// <summary>A tick while it's gone, as a conversation is up.</summary>
+    public void Wait() => Ticks++;
 
     /// <summary>Raises or lowers the portraits, and grows or shrinks the minimap with them.</summary>
     public void Raise(bool up) => Raised = up;

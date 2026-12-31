@@ -19,7 +19,8 @@ public static partial class FieldText
         null => "",
         JsonValue v when v.TryGetValue(out string? text) => text,
         JsonObject o when type.Kind == FieldKind.Bound && o[MenuValueConverter.Bind] is { } bind =>
-            $"{{{bind}}}" + (o[MenuValueConverter.Otherwise] is { } otherwise ? $" or {Of(otherwise, type.Element!)}" : ""),
+            $"{{{bind}}}" + (o[MenuValueConverter.Stops] is JsonArray stops ? " " + string.Join("; ", stops.Select(s => s is JsonArray and [var at, var there] ? $"{at?.ToJsonString()}: {Of(there, type.Element!)}" : s?.ToJsonString())) : "")
+                + (o[MenuValueConverter.Otherwise] is { } otherwise ? $" or {Of(otherwise, type.Element!)}" : ""),
         JsonArray a when type.Kind is FieldKind.Vector or FieldKind.Colour or FieldKind.Numbers => string.Join(", ", a.Select(n => n?.ToJsonString() ?? "none")),
         _ => value.ToJsonString(PluginJson.Options),
     };
@@ -74,16 +75,21 @@ public static partial class FieldText
         }
     }
 
-    /// <summary>What's given, or in braces the name of what it comes from, with what it is while there's none after "or": <c>{speaker.portrait} or aidyn:image/0x0125</c>. Or the JSON of either.</summary>
+    /// <summary>
+    /// What's given, or in braces the name of what it comes from: with what it is while there's none after "or", <c>{speaker.portrait} or aidyn:image/0x0125</c>, or with what it is at some of
+    /// its numbers, <c>{time.hour} 5: 0; 7: 1</c>. Or the JSON of any of them.
+    /// </summary>
     private static JsonNode? Bound(string text, FieldType given)
     {
         if (!text.StartsWith('{'))
             return Read(text, given);
-        if (BoundText().Match(text) is { Success: true } typed)
+        if (BoundText().Match(text) is { Success: true } typed && !(typed.Groups[2].Success && MenuValueConverter.HasStops(given.Type)))
         {
             var bound = new JsonObject { [MenuValueConverter.Bind] = typed.Groups[1].Value };
             if (typed.Groups[2].Success)
                 bound[MenuValueConverter.Otherwise] = Read(typed.Groups[2].Value, given);
+            if (typed.Groups[3].Success)
+                bound[MenuValueConverter.Stops] = Stops(typed.Groups[3].Value, given);
             return bound;
         }
         try
@@ -94,10 +100,24 @@ public static partial class FieldText
         catch (JsonException)
         {
         }
-        throw new ModEditException("In braces goes the name of what it comes from, such as {speaker.portrait}, and after \"or\" what it is while there's none.");
+        throw new ModEditException(MenuValueConverter.HasStops(given.Type) ? "In braces goes the name of what it goes by, such as {raised}, and after it what it is at which number, such as {raised} 0: 56; 1: 0."
+            : "In braces goes the name of what it comes from, such as {speaker.portrait}, and after \"or\" what it is while there's none.");
     }
 
-    [GeneratedRegex(@"^\{\s*([A-Za-z][\w.]*)\s*\}(?:\s+or\s+(\S.*))?$")]
+    private static JsonArray Stops(string text, FieldType given)
+    {
+        var stops = new JsonArray();
+        foreach (var stop in text.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (stop.IndexOf(':', StringComparison.Ordinal) is not (> 0 and var colon) || !MenuValueConverter.HasStops(given.Type))
+                throw new ModEditException(MenuValueConverter.HasStops(given.Type) ? $"What it is at a number is written with a colon between, and a semicolon before the next, such as 0: 56; 1: 0. This isn't: {stop}"
+                    : "There's nothing between two of these, so it can't go by a number's stops.");
+            stops.Add(new JsonArray(Number(stop[..colon].Trim()), Read(stop[(colon + 1)..], given)));
+        }
+        return stops;
+    }
+
+    [GeneratedRegex(@"^\{\s*([A-Za-z][\w.]*)\s*\}(?:\s+or\s+(\S.*)|\s*:?\s+(-?[\d.].*))?$", RegexOptions.Singleline)]
     private static partial Regex BoundText();
 
     /// <summary>A link to a record, refused where the field names records of other types.</summary>

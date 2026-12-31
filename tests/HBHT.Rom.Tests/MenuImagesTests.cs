@@ -20,8 +20,8 @@ public sealed class MenuImagesTests(Na10Import fixture)
         // popups' boxes, which are drawn without pictures (docs/systems/ui.md#boxes).
         Assert.Equal(["0x0043", "0x007F", "0x00DB", "0x00E1", "0x00E3", "0x00E5", "0x00E8", "0x00EA", "0x00F4", "0x00F7", "0x00FB", "0x00FC", "0x00FE", "0x0105", "0x0197", "0x01BC", "0x01BD", "0x01BE", "0x01BF", "0x01C0", "0x01C1", "0x01C2", "0x01C3", "0x01C4", "0x01C5", "0x01C8", "0x35C1", "0x3759",
             "0x375A", "0x375B", "0x37C3"], images.Where(i => uses[i] == AssetUse.Unused).Select(i => i.Key));
-        // The portrait's border is named by the conversation's menu too.
-        Assert.Equal(69, images.Count(i => MenuImages.Of(i) is not null && catalog.ReferencesTo(i).Count == 0));
+        // The portrait's border is named by the conversation's menu too, and ten of the HUD's by its own.
+        Assert.Equal(59, images.Count(i => MenuImages.Of(i) is not null && catalog.ReferencesTo(i).Count == 0));
         Assert.All(MenuImages.All, i => Assert.Contains(i, images));
         // Two that look alike are told apart.
         Assert.Equal(MenuImages.All.Count, MenuImages.All.Select(MenuImages.Of).Distinct().Count());

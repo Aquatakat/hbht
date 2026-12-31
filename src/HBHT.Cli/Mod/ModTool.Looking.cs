@@ -447,6 +447,8 @@ internal sealed partial class ModTool
         FieldKind.Vector => type.Count == 2 ? "two numbers, such as [0.5, 1]" : "three numbers, [x, y, z]",
         FieldKind.Colour => "a colour, [red, green, blue, how solid] from 0 to 255",
         FieldKind.Size => "a whole number of pixels, a share such as \"50%\", \"content\" or \"fill\"",
+        FieldKind.Bound when MenuValueConverter.HasStops(type.Element!.Type) => $"{TypeWords(type.Element!)}, or {{ \"bind\": a number it goes by, \"stops\": [[at which number, what it is there], ...] }}",
+        FieldKind.Bound when type.Element!.Kind == FieldKind.Switch => $"{TypeWords(type.Element!)}, or {{ \"bind\": a flag it goes by }}",
         FieldKind.Bound => $"{TypeWords(type.Element!)}, or {{ \"bind\": what it comes from, \"otherwise\": what it is while there's none }}",
         FieldKind.Numbers => $"a list: each {TypeWords(type.Element!)}",
         FieldKind.List => type.Element!.Kind == FieldKind.Object ? $"a list of {(type.Element.Kinds.Count > 0 ? $"{KindsOf(type.Element).Count()} kinds of object" : "objects")}" : $"a list: each {TypeWords(type.Element)}",

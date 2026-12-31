@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using System.Text.RegularExpressions;
 using HBHT.Plugins.Assets;
@@ -217,7 +218,10 @@ internal static partial class MenuRules
                 else if (!IsShare(point.Value))
                     yield return (field, $"{name}'s {field} is a share of the way across and down, each from 0 to 1, such as [0.5, 1] for the middle of the bottom. x and y are the pixels.");
             }
-            foreach (var (field, number) in new[] { ("x", e.X), ("y", e.Y), ("gap", e.Gap) }.Concat(Sides("padding", e.Padding)).Concat(Sides("margin", e.Margin)))
+            var scope = above.Prepend(name).Skip(1).Select(a => menu.Elements[a].Rows).FirstOrDefault(r => r is not null);
+            foreach (var problem in Bindable("x", e.X, IsFar, far).Concat(Bindable("y", e.Y, IsFar, far)))
+                yield return problem;
+            foreach (var (field, number) in new[] { ("gap", e.Gap) }.Concat(Sides("padding", e.Padding)).Concat(Sides("margin", e.Margin)))
             {
                 if (number is < -MenuRecord.Furthest or > MenuRecord.Furthest)
                     yield return (field, $"{name}'s {field} is at most {MenuRecord.Furthest} pixels either way.");
@@ -227,6 +231,22 @@ internal static partial class MenuRules
 
             // How large it is.
             foreach (var problem in Size(name, e, holder, "width", e.Width, e.MinWidth, e.MaxWidth, across: true).Concat(Size(name, e, holder, "height", e.Height, e.MinHeight, e.MaxHeight, across: false)))
+                yield return problem;
+            foreach (var (field, bound) in new[] { ("width", e.Width), ("height", e.Height) })
+            {
+                // What one that's given is refused for is said of its size.
+                foreach (var problem in bound is { Bind: not null } ? Bindable(field, bound, s => InRange(s.Value, 0, s.Kind == MenuSizeKind.Share ? 100 : MenuRecord.Furthest), $"from 0 to {MenuRecord.Furthest} pixels, or \"0%\" to \"100%\"") : [])
+                    yield return problem;
+            }
+            foreach (var problem in Bindable("minWidth", e.MinWidth, IsSize, size).Concat(Bindable("maxWidth", e.MaxWidth, IsSize, size)).Concat(Bindable("minHeight", e.MinHeight, IsSize, size))
+                .Concat(Bindable("maxHeight", e.MaxHeight, IsSize, size)))
+                yield return problem;
+
+            // How it moves.
+            if (!InRange(e.Glide, 0, MenuRecord.Longest))
+                yield return ("glide", $"{name}'s glide takes from 0 to {MenuRecord.Longest} ticks, and there are 60 in a second.");
+            foreach (var problem in Bindable("shift.x", e.Shift?.X, IsFarOff, far).Concat(Bindable("shift.y", e.Shift?.Y, IsFarOff, far)).Concat(Bindable("orbit.angle", e.Orbit?.Angle, IsAngle, angle))
+                .Concat(Bindable("orbit.radius", e.Orbit?.Radius, IsRadius, size)).Concat(Bindable("orbit.radiusDown", e.Orbit?.RadiusDown, IsRadius, size)).Concat(Bindable("turn", e.Turn, IsAngle, angle)))
                 yield return problem;
 
             // What it does with what's in it.
@@ -254,13 +274,46 @@ internal static partial class MenuRules
             }
 
             // What it shows.
-            var scope = above.Prepend(name).Skip(1).Select(a => menu.Elements[a].Rows).FirstOrDefault(r => r is not null);
-            if (e.Visible is { } visible && Find(visible.Bind, scope) is null && _model.List(visible.Bind) is null)
-                yield return ("visible.bind", Unknown(name, visible.Bind, scope, null));
-            if (e.Opacity is { } opacity && !InRange(opacity, 0, 1))
-                yield return ("opacity", $"{name}'s opacity is from 0, for nothing of it, to 1.");
+            if (e.Visible is { } visible)
+            {
+                var gate = Find(visible.Bind, scope);
+                if (gate is null && _model.List(visible.Bind) is null)
+                    yield return ("visible.bind", Unknown(name, visible.Bind, scope, null));
+                else if (gate is { IsMoving: true })
+                    yield return ("visible.bind", Moves("visible", visible.Bind));
+                else if (visible.Is is { Count: 0 })
+                    yield return ("visible.is", $"{name}'s visible has no numbers in its is, so it would never be there. Take it out, or give it at least one.");
+                else if (visible.Is is not null && gate is { IsNumeric: false })
+                    yield return ("visible.is", $"{visible.Bind} is no number, so it can't be one of those in is.{Offer(scope, v => v is { IsNumeric: true, IsMoving: false })}");
+            }
+            foreach (var problem in Bindable("opacity", e.Opacity, o => InRange(o, 0, 1), "from 0, for nothing of it, to 1").Concat(Bindable("tint", e.Tint, _ => true, "")))
+                yield return problem;
             if (e.Image is { Bind: { } bind } && Find(bind, scope) is var picture && picture is not { Kind: MenuValueKind.Image })
                 yield return ("image.bind", picture is null ? Unknown(name, bind, scope, MenuValueKind.Image) : $"{bind} isn't a picture, so {name}'s image can't be it.{Offer(scope, MenuValueKind.Image)}");
+            if (e.Image is null)
+            {
+                foreach (var field in new[] { e.Turn is null ? null : "turn", e.Tint is null ? null : "tint", e.Scale is null || e.Map is not null ? null : "scale" }.OfType<string>())
+                    yield return (field, $"{name} has no picture of its own, which is all that {field} is for: give it an image{(field == "scale" ? " or a map" : $", or have {field} on the element that has one")}.");
+            }
+            if (e.Scale is { } scale)
+            {
+                if (!InRange(scale, 0.01f, MostScale))
+                    yield return ("scale", $"{name}'s scale is from 0.01 to {MostScale} times the picture's own size.");
+                else if (e.Image is not null && e.Map is null && (e.Width is not null || e.Height is not null))
+                    yield return ("scale", $"{name} has a {(e.Width is not null ? "width" : "height")}, which its picture is drawn at, so its scale does nothing: take one of them out.");
+            }
+            if (e.Map is { } map)
+            {
+                if (!_model.HasMap)
+                    yield return ("map", $"{_model.What[..1].ToUpperInvariant()}{_model.What[1..]} has no minimap to show. Only {string.Join(" and ", MenuModels.All.Where(m => m.HasMap).Select(m => m.What))} has one.");
+                if (scope is not null)
+                    yield return ("map", $"{name} is in a list's row, and there's one minimap: put it outside the list.");
+                var isContent = (MenuValue<MenuSize>? s) => (KindOf(s) ?? MenuSizeKind.Content) == MenuSizeKind.Content;
+                if ((isContent(e.Width) ? "width" : isContent(e.Height) ? "height" : null) is { } none)
+                    yield return ("map", $"{name} shows the minimap, which has no size of its own: give {name} a {none}.");
+                foreach (var problem in Bindable("map.whole", map.Whole, _ => true, ""))
+                    yield return problem;
+            }
             if (e.Text is { } text)
             {
                 var parts = MenuTemplate.Parts(text, out var braces);
@@ -269,7 +322,10 @@ internal static partial class MenuRules
                     if (Find(part.Text, scope) is not { } value)
                         yield return ("text", Unknown(name, part.Text, scope, MenuValueKind.Text));
                     else if (value.Kind is not (MenuValueKind.Text or MenuValueKind.Number))
-                        yield return ("text", $"{{{part.Text}}} is {(value.Kind == MenuValueKind.Image ? "a picture, which goes in image" : "a flag, which goes in visible")}, not text.");
+                    {
+                        yield return ("text", value.Kind == MenuValueKind.Measure ? $"{{{part.Text}}} is a number for a size, a place or a colour to go by, and no text shows it.{Offer(scope, MenuValueKind.Text)}"
+                            : $"{{{part.Text}}} is {(value.Kind == MenuValueKind.Image ? "a picture, which goes in image" : "a flag, which goes in visible")}, not text.");
+                    }
                 }
                 if (braces is not null)
                     yield return ("text", $"{braces} Braces go round the name of something the menu knows, such as {{{_model.Values.First(v => v.Kind == MenuValueKind.Text).Name}}}.");
@@ -280,7 +336,78 @@ internal static partial class MenuRules
                 if (e is { Wrap: true, Ellipsis: true })
                     yield return ("ellipsis", $"{name}'s text goes on under itself (wrap) or is cut short (ellipsis), not both.");
             }
+
+            IEnumerable<(string, string)> Bindable<T>(string field, MenuValue<T>? value, Func<T, bool> isInRange, string range) where T : struct => Value(name, field, value, scope, isInRange, range);
         }
+
+        private const string far = "at most 4096 pixels either way", size = "from 0 to 4096 pixels", angle = "in degrees, at most 36000 either way";
+
+        /// <summary>The most times its own size a picture is, and the most stops a property has.</summary>
+        private const int MostScale = 64, MostStops = 64;
+
+        private static bool IsFar(int number) => number is >= -MenuRecord.Furthest and <= MenuRecord.Furthest;
+
+        private static bool IsFarOff(float number) => InRange(number, -MenuRecord.Furthest, MenuRecord.Furthest);
+
+        private static bool IsSize(int number) => number is >= 0 and <= MenuRecord.Furthest;
+
+        private static bool IsRadius(float number) => InRange(number, 0, MenuRecord.Furthest);
+
+        private static bool IsAngle(float number) => InRange(number, -36000, 36000);
+
+        /// <summary>What's wrong with a property that can be bound: a number out of range, a value it can't go by, or stops that aren't in order.</summary>
+        private IEnumerable<(string, string)> Value<T>(string name, string field, MenuValue<T>? value, MenuRows? scope, Func<T, bool> isInRange, string range) where T : struct
+        {
+            if (value is not { } its)
+                yield break;
+            if (its.Bind is not { } bind)
+            {
+                if (its.Given is { } given && !isInRange(given))
+                    yield return (field, $"{name}'s {field} is {range}.");
+                yield break;
+            }
+            var takesMoving = MenuModels.TakesMoving.Contains(field.Split('.')[0]);
+            bool Can(MenuValueInfo v) => typeof(T) == typeof(bool) ? v.Kind == MenuValueKind.Flag : v.IsNumeric && (takesMoving || !v.IsMoving);
+            if (Find(bind, scope) is not { } info)
+                yield return ($"{field}.bind", Unknown(name, bind, scope, Can));
+            else if (info.IsMoving && !takesMoving)
+                yield return ($"{field}.bind", Moves(field, bind));
+            else if (!Can(info))
+                yield return ($"{field}.bind", $"{bind} is no {(typeof(T) == typeof(bool) ? "flag" : "number")}, so {name}'s {field} can't go by it.{Offer(scope, Can)}");
+            if (its.Given is not null)
+                yield return ($"{field}.otherwise", $"There's always a {bind}, so {name}'s {field} has no use for otherwise: take it out. {(MenuValueConverter.HasStops(typeof(T)) ? "What it is at which number goes in stops." : "")}".TrimEnd());
+            if (its.Stops is not { } stops)
+            {
+                if (typeof(T) == typeof(Rgba))
+                    yield return ($"{field}.stops", $"{bind} is a number, and {name}'s {field} is a colour: give it stops, such as [[0, [255, 0, 0, 255]], [1, [255, 255, 255, 255]]].");
+                yield break;
+            }
+            if (stops.Count is < 2 or > MostStops)
+                yield return ($"{field}.stops", $"{name}'s {field} has from 2 to {MostStops} stops, and this has {stops.Count}.");
+            for (var i = 0; i < stops.Count; i++)
+            {
+                var (at, there) = stops[i];
+                if (!InRange(at, -MostAt, MostAt))
+                    yield return ($"{field}.stops", $"Stop {i + 1} of {name}'s {field} is at no number {bind} could be.");
+                else if (i > 0 && at <= stops[i - 1].At)
+                    yield return ($"{field}.stops", string.Create(CultureInfo.InvariantCulture, $"Stop {i + 1} of {name}'s {field} is at {at}, and the one before it at {stops[i - 1].At}: they go from the least to the most, and no two are alike."));
+                if (there is MenuSize { Kind: MenuSizeKind.Content or MenuSizeKind.Fill } word)
+                    yield return ($"{field}.stops", $"Stop {i + 1} of {name}'s {field} is \"{word}\", and there's nothing between that and another: stops are pixels, or shares such as \"50%\".");
+                else if (there is MenuSize of && stops[0].Value is MenuSize first && of.Kind != first.Kind && first.Kind is MenuSizeKind.Pixels or MenuSizeKind.Share)
+                    yield return ($"{field}.stops", $"Stop {i + 1} of {name}'s {field} is {(of.Kind == MenuSizeKind.Share ? "a share" : "in pixels")}, and the first is {(first.Kind == MenuSizeKind.Share ? "a share" : "in pixels")}: they're all one or the other.");
+                else if (!isInRange(there))
+                    yield return ($"{field}.stops", $"Stop {i + 1} of {name}'s {field} is out of range: it's {range}.");
+            }
+        }
+
+        /// <summary>The furthest from 0 a stop is at.</summary>
+        private const float MostAt = 1e9f;
+
+        private static string Moves(string field, string bind) =>
+            $"{bind} changes all the time, and the menu isn't laid out again for it, so {field} can't go by it. What can is {string.Join(", ", MenuModels.TakesMoving.SkipLast(1))} and {MenuModels.TakesMoving[^1]}.";
+
+        /// <summary>What sort of size one is, by its stops where it has them; pixels where it's a number of the menu's as it is.</summary>
+        private static MenuSizeKind? KindOf(MenuValue<MenuSize>? size) => size is not { } its ? null : its.Bind is null ? its.Given?.Kind : its.Stops is [var first, ..] ? first.Value.Kind : MenuSizeKind.Pixels;
 
         private static bool IsShare(Vector2 point) => InRange(point.X, 0, 1) && InRange(point.Y, 0, 1);
 
@@ -291,27 +418,26 @@ internal static partial class MenuRules
         /// What's wrong with a size. A share or what's left of a parent that's itself as large as what's in it would go round in a ring, but for what's left along a stack, which has a
         /// size of its own to start from: its content's.
         /// </summary>
-        private IEnumerable<(string, string)> Size(string name, MenuElement e, MenuElement? holder, string field, MenuSize? size, int least, int? most, bool across)
+        private IEnumerable<(string, string)> Size(string name, MenuElement e, MenuElement? holder, string field, MenuValue<MenuSize>? bindable, MenuValue<int>? min, MenuValue<int>? max, bool across)
         {
+            var size = bindable is { Bind: not null } ? null : bindable?.Given;
             if (size is { Kind: MenuSizeKind.Pixels, Value: < 0 or > MenuRecord.Furthest })
                 yield return (field, $"{name}'s {field} is from 0 to {MenuRecord.Furthest} pixels.");
             if (size is { Kind: MenuSizeKind.Share } share && !InRange(share.Value, 0, 100))
                 yield return (field, $"{name}'s {field} is a share of its parent, from \"0%\" to \"100%\".");
-            var (min, max) = across ? ("minWidth", "maxWidth") : ("minHeight", "maxHeight");
-            if (least is < 0 or > MenuRecord.Furthest)
-                yield return (min, $"{name}'s {min} is from 0 to {MenuRecord.Furthest} pixels.");
-            if (most is < 0 or > MenuRecord.Furthest)
-                yield return (max, $"{name}'s {max} is from 0 to {MenuRecord.Furthest} pixels.");
-            else if (most < least)
-                yield return (max, $"{name}'s {max}, {most}, is less than its {min}, {least}.");
-            if (size?.Kind is not (MenuSizeKind.Share or MenuSizeKind.Fill) || holder is null || IsGiven(holder, across, inRow: true))
+            var (least, most) = across ? ("minWidth", "maxWidth") : ("minHeight", "maxHeight");
+            if (max is { Bind: null, Given: { } no } && no < (min is { Bind: null, Given: { } from } ? from : 0) && IsSize(no))
+                yield return (most, $"{name}'s {most}, {no}, is less than its {least}, {min?.Given ?? 0}.");
+            var kind = KindOf(bindable);
+            if (kind is not (MenuSizeKind.Share or MenuSizeKind.Fill) || holder is null || IsGiven(holder, across, inRow: true))
                 yield break;
+            var said = size?.ToString() ?? bindable!.Value.Stops![0].Value.ToString();
             var along = holder.Rows is null && holder.Stack == (across ? MenuStack.Row : MenuStack.Column);
-            if (size.Value.Kind == MenuSizeKind.Fill && along)
+            if (kind == MenuSizeKind.Fill && along)
                 yield break;
             yield return (field, holder.Rows is not null && !IsAcross(holder, across)
-                ? $"{name}'s {field} is \"{size}\" of a row of {e.Parent}'s, and a row is as {(across ? "wide" : "tall")} as what's in it. Give {name} a number, or \"content\"."
-                : $"{name}'s {field} is \"{size}\" of {e.Parent}, and {e.Parent} is as {(across ? "wide" : "tall")} as what's in it, so neither can be worked out. Give {e.Parent} a {field}, or {name} a number or \"content\".");
+                ? $"{name}'s {field} is \"{said}\" of a row of {e.Parent}'s, and a row is as {(across ? "wide" : "tall")} as what's in it. Give {name} a number, or \"content\"."
+                : $"{name}'s {field} is \"{said}\" of {e.Parent}, and {e.Parent} is as {(across ? "wide" : "tall")} as what's in it, so neither can be worked out. Give {e.Parent} a {field}, or {name} a number or \"content\".");
         }
 
         /// <summary>Whether a list's rows are as large as it is this way: as wide in a column, as tall in a row.</summary>
@@ -320,7 +446,7 @@ internal static partial class MenuRules
         /// <summary>Whether an element's size one way is known without looking at what's in it.</summary>
         /// <param name="inRow">Whether what's asked is the room of what's in it, which in a list is a row's.</param>
         private static bool IsGiven(MenuElement e, bool across, bool inRow) =>
-            !(inRow && e.Rows is not null && !IsAcross(e, across)) && (across ? e.Width : e.Height)?.Kind is MenuSizeKind.Pixels or MenuSizeKind.Share or MenuSizeKind.Fill;
+            !(inRow && e.Rows is not null && !IsAcross(e, across)) && KindOf(across ? e.Width : e.Height) is MenuSizeKind.Pixels or MenuSizeKind.Share or MenuSizeKind.Fill;
 
         /// <summary>The elements it's in, the nearest first. Null where one of them is in one there isn't or in a ring it's not part of, which is said of that one.</summary>
         private List<string>? Above(string name, out string? ring)
@@ -347,15 +473,22 @@ internal static partial class MenuRules
         private MenuValueInfo? Find(string name, MenuRows? scope) =>
             scope is not null && name.StartsWith(scope.As + ".", StringComparison.Ordinal) ? _model.List(scope.Bind)?.Values.FirstOrDefault(v => v.Name == name[(scope.As.Length + 1)..]) : _model.Value(name);
 
-        private IEnumerable<string> Names(MenuRows? scope, MenuValueKind? kind) => _model.Values.Where(v => Fits(v, kind)).Select(v => v.Name)
-            .Concat(scope is null ? [] : (_model.List(scope.Bind)?.Values ?? []).Where(v => Fits(v, kind)).Select(v => $"{scope.As}.{v.Name}"))
-            .Concat(kind is null ? _model.Lists.Select(l => l.Name) : []);
+        /// <param name="fits">Which of them there's a use for, or null for all that something can be there by.</param>
+        private string Offer(MenuRows? scope, Func<MenuValueInfo, bool>? fits)
+        {
+            bool Fits(MenuValueInfo v) => fits?.Invoke(v) ?? !v.IsMoving;
+            List<string> names = [.. _model.Values.Where(Fits).Select(v => v.Name), .. (scope is null ? null : _model.List(scope.Bind)?.Values)?.Where(Fits).Select(v => $"{scope!.As}.{v.Name}") ?? [],
+                .. fits is null ? _model.Lists.Select(l => l.Name) : []];
+            return names.Count == 0 ? "" : $" There's {string.Join(", ", names)}.";
+        }
 
-        private static bool Fits(MenuValueInfo value, MenuValueKind? kind) => kind is null || value.Kind == kind || kind == MenuValueKind.Text && value.Kind == MenuValueKind.Number;
+        private string Offer(MenuRows? scope, MenuValueKind kind) => Offer(scope, v => Fits(v, kind));
 
-        private string Offer(MenuRows? scope, MenuValueKind? kind) => $" There's {string.Join(", ", Names(scope, kind))}.";
+        private static bool Fits(MenuValueInfo value, MenuValueKind kind) => value.Kind == kind || kind == MenuValueKind.Text && value.Kind == MenuValueKind.Number;
 
-        private string Unknown(string element, string name, MenuRows? scope, MenuValueKind? kind)
+        private string Unknown(string element, string name, MenuRows? scope, MenuValueKind kind) => Unknown(element, name, scope, v => Fits(v, kind));
+
+        private string Unknown(string element, string name, MenuRows? scope, Func<MenuValueInfo, bool>? kind)
         {
             // A row's own, asked for outside the rows.
             var list = _model.Lists.FirstOrDefault(l => l.Values.Any(v => name.EndsWith("." + v.Name, StringComparison.Ordinal))

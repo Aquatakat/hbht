@@ -44,6 +44,9 @@ public sealed class FormImportTests(Na10Import fixture, ITestOutputHelper output
                 Assert.True(field.Type is not null, $"{id} {field.Path}");
                 Assert.False(field.IsMissing, $"{id} {field.Path}");
                 kinds.Add((field.Type!.Kind, field.IsSet));
+                // A size is only ever where a value may be.
+                if (field.Type.Kind == FieldKind.Bound)
+                    kinds.Add((field.Type.Element!.Kind, field.IsSet));
                 count++;
                 if (field.Value is not { } value)
                     continue;

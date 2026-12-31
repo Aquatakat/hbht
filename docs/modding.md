@@ -489,7 +489,7 @@ Naming the same `music` again starts it over. The first shot has nothing to go o
 
 ## Menus
 
-The conversation box is a **menu**: a record that says what's in it and where, which a mod can change a little or replace. It's the only one so far. A menu is only how something looks. The game itself still decides what's said, which choices there are and what a press does, so a menu of yours can't break a conversation, and saves don't mind which menu they were made with.
+The conversation box is a **menu**: a record that says what's in it and where, which a mod can change a little or replace. So is [the HUD](#the-hud) you see while exploring, and those are the only two so far. A menu is only how something looks. The game itself still decides what's said, which choices there are and what a press does, so a menu of yours can't break a conversation, and saves don't mind which menu they were made with.
 
 **Open a menu in the editor to work on it.** Its Preview shows it as the game draws it, and changes as you do. Above it you pick what's being said: a short line, a long one, choices, someone with no portrait. The last list is the [styles](#styles) it can be in. Click on anything in it to see that part's fields, and click again for what's behind it. The list beside it has every part, also those that draw nothing or are hidden just then. Open a menu look or a menu style and you see it on a menu that uses it.
 
@@ -648,6 +648,52 @@ The portrait has no width or height here, and a picture without is as large as i
 ```
 
 It works over another mod's box as well, if you name that mod's looks. There's one list of styles, so your colours at each of three sizes are three styles.
+
+### The HUD
+
+What's along the foot of the screen while you explore is `aidyn:menu/trek_hud`: the sundial, the party's portraits, and the compass or the minimap. Its Preview has the time go by and the camera go round, until you tick *Hold still*, and shows it by night, in a cave, with the minimap and so on.
+
+Its colours are looks, as the conversation's are, each with a `tint` that its pictures are multiplied by: `aidyn:menulook/hud_ring`, `hud_moon`, `hud_sun`, `hud_letter`, `hud_portrait` and `hud_minimap`. This has the compass's letters green:
+
+```jsonc
+{ "patch": "aidyn:menulook/hud_letter", "picture": { "tint": [120, 255, 190, 255] } }
+```
+
+To do without the minimap, take its elements out: `"minimap": null, "plan": null, "plan_edges": null`.
+
+**Something can go by a number that the game knows.** This puts a health bar under each portrait:
+
+```jsonc
+[
+  { "id": "mymod:menulook/bar", "box": { "fill": [0, 0, 0, 150] } },
+  { "id": "mymod:menulook/health", "box": { "fill": [200, 40, 30, 220] } },
+  { "patch": "aidyn:menu/trek_hud", "elements": {
+    "bar": { "parent": "frame", "at": [0.5, 1], "y": 2, "width": 32, "height": 4, "padding": { "left": 1, "top": 1, "right": 1, "bottom": 1 },
+      "visible": { "bind": "member.there" }, "look": "mymod:menulook/bar" },
+    "health": { "parent": "bar", "width": { "bind": "member.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 20, "look": "mymod:menulook/health" }
+  } }
+]
+```
+
+- **`frame`** is in the party's list, so what's in it is there for each of them, and each is called `member`.
+- **`stops`** say what something is at some of the numbers it goes by, from the least to the most. `member.health` is from 0 to 1, so the bar is empty at 0 and full at 1, and in between it's in between. A size, a place, a colour, an `opacity` and more can have them. Something that's so or not, as `raised` is, counts as 1 or 0.
+- **`glide`** has it take its time over a change, here 20 ticks, a third of a second. Without one it's there at once.
+- **`visible`** can ask for a number too: `{ "bind": "party", "is": [2, 3, 4] }` is only there in a party of so many, but as the party's list has its four places always, `member.there` is what to ask in this one.
+
+**Some of what the game knows is never still:** the way the camera looks (`heading`, in degrees from north) and the hour (`time.hour`). They can be in `turn`, `orbit`, `shift`, `tint` and `opacity`, which are only how something's drawn. They can't be in a size or a place, and `mod check` says so. This has a dial that turns under one needle, in place of the compass's letters:
+
+```jsonc
+{ "patch": "aidyn:menu/trek_hud", "elements": {
+  "north": null, "south": null, "west": null, "east": null,
+  "compass": { "image": null, "width": 60, "height": 60 },
+  "dial": { "parent": "compass", "width": 60, "height": 60, "image": "mymod:image/dial", "turn": { "bind": "heading", "stops": [[0, 0], [360, -360]] } },
+  "needle": { "parent": "compass", "order": 1, "at": [0.5, 0], "y": -6, "image": "mymod:image/needle" }
+} }
+```
+
+- **`turn`** turns an element's own picture about its middle, in degrees clockwise. Looking east is 90, and north is then to the left, so the dial goes the other way: at 360 it has turned −360.
+- **`orbit`** is how the game's own letters go round and stay upright: `"orbit": { "angle": { "bind": "heading", "stops": [[0, 0], [360, -360]] }, "radius": 25 }`.
+- **`shift`** moves something from where it is, by `x` and `y`, and **`tint`** is a colour for the picture, times the look's.
 
 ### If something's wrong
 

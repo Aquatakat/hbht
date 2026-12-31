@@ -1,3 +1,4 @@
+using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
@@ -26,8 +27,16 @@ public interface IMenuModel
     /// <summary>Goes up whenever anything below changes, so that a menu is laid out again only then. 0 for one with nothing to show yet.</summary>
     int Version { get; }
 
-    /// <summary>A value: a string for text, a bool for a flag, an int for a number, and a <see cref="RecordId"/> or null for a picture.</summary>
+    /// <summary>A value: a string for text, a bool for a flag, an int for a number, a float for a measure, and a <see cref="RecordId"/> or null for a picture.</summary>
     object? Value(string name);
+
+    /// <summary>
+    /// A moving value as it is now (<see cref="MenuValueInfo.IsMoving"/>), which <see cref="Version"/> doesn't go up for: it's asked for as the menu is drawn, and so isn't boxed.
+    /// </summary>
+    float Moving(string name) => throw new ArgumentException($"Nothing called {name} moves.", nameof(name));
+
+    /// <summary>The minimap, for a kind of menu that has one.</summary>
+    IMinimap? Map => null;
 
     /// <summary>How many rows a list has.</summary>
     int Rows(string list);

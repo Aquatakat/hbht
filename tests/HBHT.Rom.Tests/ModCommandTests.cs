@@ -970,6 +970,6 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
     [GeneratedRegex(@"(?:hbht-cli mod|^ +mod|`mod) ([a-z]+)", RegexOptions.Multiline)]
     private static partial Regex CommandIn();
 
-    [GeneratedRegex(@"aidyn:[a-z]+/[0-9A-Za-z/]+")]
+    [GeneratedRegex(@"aidyn:[a-z]+/[0-9A-Za-z_/]+")]
     private static partial Regex BaseIds();
 }

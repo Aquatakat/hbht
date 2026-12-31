@@ -14,6 +14,11 @@ public static class Menus
     /// <summary>The conversation box (<c>Dialogue.CreateWidgets</c>, <c>0x80046920</c>, and <c>Dialogue.Layout</c>, <c>0x80046B08</c>).</summary>
     public static readonly RecordId Conversation = RecordId.Named(RecordTypes.Menu, "conversation");
 
+    /// <summary>Trek's HUD (<c>draw_hud_elements</c>, <c>0x80020bd4</c>).</summary>
+    public static readonly RecordId TrekHud = RecordId.Named(RecordTypes.Menu, "trek_hud");
+
+    private static readonly RecordId Ring = Look("hud_ring"), Moon = Look("hud_moon"), Sun = Look("hud_sun"), Letter = Look("hud_letter"), Member = Look("hud_portrait"), Minimap = Look("hud_minimap");
+
     private static readonly RecordId Box = Look("conversation_box"), Line = Look("conversation_line"), Choice = Look("conversation_choice"), Portrait = Look("conversation_portrait");
 
     // Before what's made with it.
@@ -22,7 +27,7 @@ public static class Menus
     private static RecordId Look(string name) => RecordId.Named(RecordTypes.MenuLook, name);
 
     /// <summary>The menu used for each kind, which the game record names.</summary>
-    public static IReadOnlyDictionary<MenuKind, RecordId> Used { get; } = new Dictionary<MenuKind, RecordId> { [MenuKind.Conversation] = Conversation };
+    public static IReadOnlyDictionary<MenuKind, RecordId> Used { get; } = new Dictionary<MenuKind, RecordId> { [MenuKind.Conversation] = Conversation, [MenuKind.TrekHud] = TrekHud };
 
     /// <summary>
     /// The styles the player picks among: the original's screen, and two on which its art, drawn for a small television, is smaller (docs/systems/menus.md#styles).
@@ -45,7 +50,85 @@ public static class Menus
         new(Line, "What's said in a conversation", Color: new Rgba(200, 200, 200, 255)),
         new(Choice, "A conversation's choices", Color: new Rgba(200, 180, 100, 255), Chosen: new MenuChosen(Pulse: new ColorPulse(new Rgba(50, 45, 25, 63), 92))),
         new(Portrait, "A conversation's portrait frame", Slices: new NineSlice(MenuImages.PortraitBorder)),
+        .. HudLooks,
     ];
+
+    /// <summary>The trek HUD's looks, which are all what its pictures are multiplied by. The sun's and the rays' own colour goes by the hour, so theirs is plain.</summary>
+    private static IReadOnlyList<MenuLookRecord> HudLooks =>
+    [
+        new(Ring, "The ring of the sundial and the compass", Picture: new PictureStyle(Tint: White with { A = 80 })),
+        new(Moon, "The moon on the sundial", Picture: new PictureStyle(Tint: new Rgba(160, 160, 220, 160))),
+        new(Sun, "The sun and the rays on the sundial", Picture: new PictureStyle(Tint: White)),
+        new(Letter, "The compass's letters", Picture: new PictureStyle(Tint: new Rgba(160, 160, 220, 255))),
+        new(Member, "The party's portraits and their frames", Picture: new PictureStyle(Tint: White with { A = 128 })),
+        new(Minimap, "The minimap's box and its dark edges", Picture: new PictureStyle(Tint: new Rgba(0, 0, 0, 255))),
+    ];
+
+    private static Rgba White => new(255, 255, 255, 255);
+
+    /// <summary>
+    /// Trek's HUD, in the corners of whatever the screen is: the sundial (<c>Sundial::Draw</c>, <c>0x800248a4</c>), the party's portraits (<c>Portraits::Draw</c>, <c>0x8002583c</c>), and the minimap
+    /// (<c>MiniMap::Render</c>), or else the compass (<c>Compass::Draw</c>, <c>0x800240b8</c>) under an open sky.
+    /// </summary>
+    /// <remarks>
+    /// The sun goes round 25 from the middle twice a day, a glow by day and a dot by night, and it and the rays are peach by day and blue by night, going from one to the other from 5 to 7 and from 21 to
+    /// 23. The compass's letters are brightest at the top and dimmest at the foot. The portraits come up from under the screen, and the minimap grows, in 28 ticks: 14 of 1.0's frames.
+    /// </remarks>
+    public static MenuRecord TrekHudMenu { get; } = new(TrekHud, MenuKind.TrekHud, MenuResolution.Lines, new Dictionary<string, MenuElement>
+    {
+        ["hud"] = new(Width: MenuSize.Fill, Height: MenuSize.Fill),
+        ["sundial"] = new("hud", At: new Vector2(0, 1), X: 19, Y: -11, Look: Ring, Image: Of(MenuImages.SundialRing)),
+        ["moon"] = new("sundial", At: Middle, Look: Moon, Image: new MenuValue<RecordId>(MenuModels.MoonPicture, null), Visible: new MenuGate(MenuModels.Sky)),
+        ["rays"] = new("sundial", 1, At: Middle, Look: Sun, Image: Of(MenuImages.SundialRays), Tint: ByHour(80, 80)),
+        ["sun"] = Orbiting("sundial", 2, MenuImages.SunGlow, MenuModels.Hour, new(0, 0), new(24, 720)) with { Look = Sun, Tint = ByHour(0, 160), Visible = new MenuGate(MenuModels.Sky) },
+        ["sun_by_night"] = Orbiting("sundial", 3, MenuImages.SunDot, MenuModels.Hour, new(0, 0), new(24, 720)) with { Look = Sun, Tint = ByHour(160, 0), Visible = new MenuGate(MenuModels.Sky) },
+        ["party"] = new("hud", 1, At: Bottom, Y: Raised<int>(42, -14), Glide: Slide, Stack: MenuStack.Row, Rows: new MenuRows(MenuModels.Party, "member")),
+        // 38 from one to the next, over whose edge its frame goes. A place with no one in it keeps its frame.
+        ["frame"] = new("party", Margin: new MenuSides(Right: -4), Look: Member, Image: Of(MenuImages.PortraitBorder), Scale: 0.8f),
+        ["portrait"] = new("frame", X: 6, Y: 6, Width: MenuSize.Pixels(30), Height: MenuSize.Pixels(30), Look: Member,
+            Image: new MenuValue<RecordId>($"member.{MenuModels.MemberPortrait}", null)),
+        ["no_minimap"] = new("hud", 2, Width: MenuSize.Fill, Height: MenuSize.Fill, Visible: new MenuGate(MenuModels.Minimap, Inverted: true)),
+        ["compass"] = new("no_minimap", At: new Vector2(1, 1), X: -19, Y: -11, Look: Ring, Image: Of(MenuImages.SundialRing), Visible: new MenuGate(MenuModels.Outdoors)),
+        ["north"] = LetterAt(0, MenuImages.CompassNorth, MenuModels.HeadingNorth, 0),
+        ["south"] = LetterAt(1, MenuImages.CompassSouth, MenuModels.HeadingSouth, 180),
+        ["west"] = LetterAt(2, MenuImages.CompassWest, MenuModels.HeadingWest, 270),
+        ["east"] = LetterAt(3, MenuImages.CompassEast, MenuModels.HeadingEast, 90),
+        ["minimap"] = new("hud", 3, At: new Vector2(1, 1), X: Raised<int>(-15, -7), Y: Raised<int>(-9, -52), Width: Raised(MenuSize.Pixels(76), MenuSize.Pixels(152)),
+            Height: Raised(MenuSize.Pixels(76), MenuSize.Pixels(152)), Glide: Slide, Look: Minimap, Image: Of(MenuImages.MinimapBox), Visible: new MenuGate(MenuModels.Minimap)),
+        ["plan"] = new("minimap", X: Raised<int>(8, 16), Y: Raised<int>(8, 16), Width: Plan, Height: Plan, Glide: Slide, Map: new MenuMap(new MenuValue<bool>(MenuModels.Raised, null))),
+        ["plan_edges"] = new("plan", Width: Plan, Height: Plan, Glide: Slide, Look: Minimap, Image: Of(MenuImages.MinimapVignette)),
+    }, "The trek HUD", Styles: Styles.ToDictionary(s => s.Id, s => new MenuInStyle(s.Lines, "hud")));
+
+    /// <summary>How long the portraits and the minimap take to come and go.</summary>
+    private const int Slide = 28;
+
+    private static Vector2 Middle => new(0.5f, 0.5f);
+
+    /// <summary>The room for the plan of the minimap, in its box: a pixel more each way than 1.0's rectangle says, whose last row and column are in it.</summary>
+    private static MenuValue<MenuSize> Plan => Raised(MenuSize.Pixels(61), MenuSize.Pixels(121));
+
+    private static MenuValue<RecordId> Of(RecordId image) => new(null, image);
+
+    /// <summary>One thing with the portraits down, and another with them up.</summary>
+    private static MenuValue<T> Raised<T>(T down, T up) where T : struct => new(MenuModels.Raised, null, [new(0, down), new(1, up)]);
+
+    /// <summary>The sun's colour by the hour, so solid by night and by day.</summary>
+    private static MenuValue<Rgba> ByHour(byte night, byte day)
+    {
+        var (blue, peach) = (new Rgba(120, 100, 190, night), new Rgba(255, 190, 150, day));
+        return new(MenuModels.Hour, null, [new(5, blue), new(7, peach), new(21, peach), new(23, blue)]);
+    }
+
+    /// <summary>A picture that goes round 25 from the middle of what it's in, by a value.</summary>
+    private static MenuElement Orbiting(string parent, int order, RecordId image, string by, MenuStop<float> from, MenuStop<float> to) =>
+        new(parent, order, At: Middle, Orbit: new MenuOrbit(new MenuValue<float>(by, null, [from, to]), 25), Image: Of(image));
+
+    /// <summary>A letter of the compass, which is as far round it from the top as its way is from the way that the camera looks.</summary>
+    /// <param name="bearing">Its way, in degrees clockwise from north.</param>
+    private static MenuElement LetterAt(int order, RecordId image, string toward, int bearing) => Orbiting("compass", order, image, MenuModels.Heading, new(0, bearing), new(360, bearing - 360)) with
+    {
+        Look = Letter, Tint = new MenuValue<Rgba>(toward, null, [new(-1, White with { A = 65 }), new(1, White)]),
+    };
 
     /// <summary>
     /// The conversation box, in 1.0's 320 × 240 frame at the bottom of the screen: the band from 16 to 304 and down to 228, where the overscan bars cut it; the portrait's border at

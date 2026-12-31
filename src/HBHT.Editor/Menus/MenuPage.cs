@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Globalization;
 using HBHT.Core.Menus;
 using HBHT.Core.Ui;
@@ -25,6 +26,7 @@ public partial class MenuPage : RecordPage
     private readonly OptionButton _on = new() { TooltipText = "The menu that it's shown on" };
     private readonly OptionButton _situation = new() { TooltipText = "What the menu is shown with. It's all made up: a script's page shows a real conversation." };
     private readonly Button _replay = new() { Text = "Fade out and in", TooltipText = "Have it go and come back, as it does in the game" };
+    private readonly CheckButton _hold = new() { Text = "Hold still", TooltipText = "Keep the time and the camera where they are, rather than going round", FocusMode = FocusModeEnum.None };
     private readonly Button _use = new() { Text = "Have the game use it", TooltipText = "The game shows another menu here. This names yours in the game record, aidyn:game/0, in its place." };
     private readonly UiScreenOptions _options;
     private readonly AspectRatioContainer _box = new() { SizeFlagsVertical = SizeFlags.ExpandFill, AlignmentVertical = AspectRatioContainer.AlignmentMode.Begin };
@@ -56,7 +58,7 @@ public partial class MenuPage : RecordPage
     {
         _options = new UiScreenOptions(Preview.Screen, "a menu is placed by the screen's own edges and middle.", fills: true);
         _bar.AddThemeConstantOverride("h_separation", 6);
-        foreach (var control in new Control[] { _on, _situation, _replay, _use })
+        foreach (var control in new Control[] { _on, _situation, _replay, _hold, _use })
             _bar.AddChild(control);
         _box.AddChild(Preview);
         var shown = new VBoxContainer { CustomMinimumSize = new Vector2(280, 230), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.4f };
@@ -104,6 +106,7 @@ public partial class MenuPage : RecordPage
         _options.Reshaped += Arrange;
         _options.Restyled += _ => ShowMenu();
         _replay.Pressed += () => _sample?.Replay();
+        _hold.Toggled += isHeld => _sample?.IsHeld = isHeld;
         _situation.ItemSelected += i => Situate(MenuSituations.Of(_menu!.Kind)[(int)i]);
         _on.ItemSelected += i =>
         {
@@ -174,6 +177,11 @@ public partial class MenuPage : RecordPage
             if (_with is null || MenuSituations.Find(_menu.Kind, _with.Key) != _with)
                 (_with, _sample) = (_record.Value.Type == RecordTypes.MenuLook ? MenuSituations.With(plugins, _menu, _record.Value, _options.Style) : MenuSituations.Of(_menu.Kind)[0], null);
             _sample ??= _with.Make(plugins);
+            _hold.Visible = _sample.Moves;
+            if (_isAlone)
+                _sample.HoldAtStart();
+            else
+                _sample.IsHeld = _hold.ButtonPressed;
             _situation.Clear();
             foreach (var situation in MenuSituations.Of(_menu.Kind))
                 _situation.AddItem(situation.Label);
@@ -193,7 +201,17 @@ public partial class MenuPage : RecordPage
     /// <summary>Where the game record names the menu for this one's kind.</summary>
     private FieldPath Use => FieldPath.Root.Field("menus").Entry(_menu!.Kind.ToString());
 
-    private MenuRecord? WhatReads(RecordId id) => State.Plugins.GetJson(id) is { } json ? MenuRecord.WhatReads(json) : null;
+    /// <summary>What can be read of a menu: the same as last time where nothing of it has changed, so that one that's shown goes on.</summary>
+    private MenuRecord? WhatReads(RecordId id)
+    {
+        if (State.Plugins.GetJson(id) is not { } json)
+            return null;
+        if (!_read.TryGetValue(id, out var last) || !JsonNode.DeepEquals(last.Json, json))
+            _read[id] = last = (json.DeepClone(), MenuRecord.WhatReads(json));
+        return last.Menu;
+    }
+
+    private readonly Dictionary<RecordId, (JsonNode Json, MenuRecord? Menu)> _read = [];
 
     /// <summary>
     /// Finds a menu for a look or a style to be shown on: the one that was picked, or the first that has it, by itself or by a style that puts it in another's place, one the game shows before one it
@@ -231,7 +249,12 @@ public partial class MenuPage : RecordPage
 
     private void Situate(MenuSituation situation)
     {
-        (_with, _sample) = (situation, null);
+        _with = situation;
+        // A menu that's always up goes from the one to the other as it would in the game, with what glides on its way.
+        if (_sample is { Moves: true })
+            _sample.Become(situation.Make(State.Plugins));
+        else
+            _sample = null;
         ShowMenu();
     }
 
@@ -254,6 +277,13 @@ public partial class MenuPage : RecordPage
     public void FillWindow()
     {
         (_isAlone, TopLevel, ZIndex) = (true, true, 100);
+        // What the last situation left on its way isn't in the picture.
+        if (_sample is { Moves: true })
+        {
+            _sample = null;
+            ShowMenu();
+            Preview.Settle();
+        }
         foreach (var control in new Control[] { _bar, _options, _says, _side })
             control.Visible = false;
         (Position, Size) = (Vector2.Zero, GetViewportRect().Size);

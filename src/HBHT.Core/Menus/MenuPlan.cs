@@ -27,6 +27,12 @@ internal sealed class MenuPlan
 
         /// <summary>Its text's words and names.</summary>
         public IReadOnlyList<MenuTextPart> Text { get; init; } = [];
+
+        /// <summary>Whether it's drawn anywhere but where it's laid out, or in another colour, or goes there by a glide.</summary>
+        public bool Moves { get; } = element is { Glide: > 0 } or { Shift: not null } or { Orbit: not null } or { Turn: not null } or { Tint: not null };
+
+        /// <summary>Whether its opacity is worked out as it's drawn, as it glides or goes by a moving value.</summary>
+        public bool Fades { get; init; }
     }
 
     private MenuPlan(MenuRecord menu, MenuStyleRecord style, int height, List<Part> parts) => (Menu, Style, Height, Scale, Parts) = (menu, style, height, ScaleOf(style, height), parts);
@@ -47,6 +53,11 @@ internal sealed class MenuPlan
     /// <summary>What's on the screen itself: the style's root, or where a menu that's refused has none, all that's in nothing.</summary>
     public List<Part> Parts { get; }
 
+    /// <summary>The elements that show the minimap, as each does it at a pace of its own, there or not.</summary>
+    public IEnumerable<Part> Maps => All(Parts).Where(p => p.Element.Map is not null);
+
+    private static IEnumerable<Part> All(List<Part> parts) => parts.SelectMany(p => All(p.Parts).Prepend(p));
+
     /// <param name="picked">The style that's picked, whose looks are used whichever of the menu's own is shown.</param>
     public static MenuPlan Of(PluginSet plugins, MenuRecord menu, MenuStyleRecord picked)
     {
@@ -54,6 +65,7 @@ internal sealed class MenuPlan
         var root = own?.Its.Root is { } named && menu.Elements.TryGetValue(named, out var top) && top.Parent is null ? named : null;
         var under = menu.Elements.Take(MenuRecord.MostElements).ToLookup(e => e.Value.Parent ?? "", StringComparer.Ordinal);
         var main = plugins.TrySingleton<GameRecord>()?.MainFont ?? RecordId.Decimal(RecordTypes.Font, 0);
+        var model = MenuModels.Of(menu.Kind);
         var (style, height) = (own?.Style ?? picked, Math.Clamp(own?.Its.Height ?? picked.Lines, 1, MenuRecord.MostHeight));
         var scale = ScaleOf(style, height);
         // From the screen down, so that what's in a ring, or in nothing, is never come to.
@@ -77,6 +89,7 @@ internal sealed class MenuPlan
                 {
                     Look = look, Font = font, FontScale = fontScale, Layout = element.Text is null || faces.Count == 0 ? null : TextLayout.Of(plugins, font, fontScale),
                     Text = element.Text is null ? [] : MenuTemplate.Parts(element.Text, out _),
+                    Fades = element.Opacity is { Bind: { } fades } && (element.Glide > 0 || model.Value(fades) is { IsMoving: true }),
                 };
                 part.Parts.AddRange(In(name, deep + 1, inRow || element.Rows is not null));
                 parts.Add(part);

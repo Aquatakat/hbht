@@ -85,6 +85,8 @@ public static class FormEdits
                 return new JsonArray([.. Enumerable.Repeat(0, type.Count).Select(n => (JsonNode)n)]);
             case FieldKind.Colour:
                 return new JsonArray(255, 255, 255, 255);
+            case FieldKind.Bound:
+                return Starting(type.Element!, link: link);
             case FieldKind.List or FieldKind.Numbers:
                 return new JsonArray();
             case FieldKind.Map:

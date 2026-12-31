@@ -86,7 +86,7 @@ public sealed class UiPainter
     /// what's inside them, and returns how tall it is (<c>WidgetClipText</c>).
     /// </summary>
     /// <param name="clip">A box the glyphs are cut to besides, which doesn't move the wrap, as a widget group's is.</param>
-    public int Text(UiCanvas canvas, UiFont font, string text, int x, int y, ScreenRect bounds, Rgba color, Rect2I? clip = null)
+    public int Text(UiCanvas canvas, UiFont font, string text, int x, int y, ScreenRect bounds, Rgba color, Rect2? clip = null)
     {
         var run = font.Layout.Print(text, x, y, bounds, color);
         Text(canvas, font, run, 0, 0, color, clip);
@@ -94,7 +94,7 @@ public sealed class UiPainter
     }
 
     /// <summary>Prints text that's been laid out already, from (x, y) and in a colour, but for the characters that have their own.</summary>
-    public void Text(UiCanvas canvas, UiFont font, TextRun run, int x, int y, Rgba color, Rect2I? clip = null)
+    public void Text(UiCanvas canvas, UiFont font, TextRun run, int x, int y, Rgba color, Rect2? clip = null)
     {
         for (var i = 0; i < run.Glyphs.Count; i++)
         {
@@ -115,7 +115,7 @@ public sealed class UiPainter
     }
 
     /// <summary>A sheet's glyph at another size than its own: the whole of it from the pen, cut only on a side where the layout cut its place.</summary>
-    private static void Enlarged(UiCanvas canvas, FontFace face, Texture2D texture, in PlacedGlyph glyph, Rect2I? clip)
+    private static void Enlarged(UiCanvas canvas, FontFace face, Texture2D texture, in PlacedGlyph glyph, Rect2? clip)
     {
         var sheet = face.Sheet!;
         var texels = new Rect2(glyph.Glyph / sheet.Rows * sheet.CellWidth, glyph.Glyph % sheet.Rows * sheet.CellHeight, sheet.Widths[glyph.Glyph], sheet.CellHeight);
@@ -126,7 +126,7 @@ public sealed class UiPainter
     }
 
     /// <summary>What shows of a glyph that takes up a rectangle: all of it, but for what the layout cut off its place, and what a clip does. Null for nothing.</summary>
-    private static Rect2? Shown(FontFace face, in PlacedGlyph glyph, Rect2 whole, Rect2I? clip)
+    private static Rect2? Shown(FontFace face, in PlacedGlyph glyph, Rect2 whole, Rect2? clip)
     {
         float left = whole.Position.X, top = whole.Position.Y, right = whole.End.X, bottom = whole.End.Y;
         if (glyph.SourceX > 0)
@@ -146,7 +146,7 @@ public sealed class UiPainter
     /// An outline's glyph where the layout has it, pixel for pixel: at the menus' pixels, or at the screen's own at its size there and on a whole one of those, so that it's sharp on either.
     /// Its ink may lean out of its place, as an italic's does, and is cut only on a side where the layout cut that.
     /// </summary>
-    private static void Outline(UiCanvas canvas, FontFace face, OutlineGlyphs glyphs, in PlacedGlyph glyph, Rect2I? clip)
+    private static void Outline(UiCanvas canvas, FontFace face, OutlineGlyphs glyphs, in PlacedGlyph glyph, Rect2? clip)
     {
         var pen = new Vector2(glyph.X - glyph.SourceX, glyph.Y - glyph.SourceY + face.Baseline);
         GlyphInk ink;
@@ -172,14 +172,14 @@ public sealed class UiPainter
     /// </summary>
     /// <param name="alpha">How opaque it is, from 0 to 1, times the canvas's own opacity.</param>
     /// <param name="clip">A box it's cut to, its feather and all.</param>
-    public void Box(UiCanvas canvas, BoxStyle style, Rect2 rect, BoxSides feather, float alpha = 1, Rect2I? clip = null)
+    public void Box(UiCanvas canvas, BoxStyle style, Rect2 rect, BoxSides feather, float alpha = 1, Rect2? clip = null)
     {
         if (rect.Size.X > 0 && rect.Size.Y > 0)
             canvas.Box(style, rect, feather, alpha * canvas.Opacity, clip);
     }
 
-    /// <inheritdoc cref="Box(UiCanvas, BoxStyle, Rect2, BoxSides, float, Rect2I?)"/>
-    public void Box(UiCanvas canvas, BoxStyle style, Rect2 rect, float alpha = 1, Rect2I? clip = null) => Box(canvas, style, rect, style.Feather ?? default, alpha, clip);
+    /// <inheritdoc cref="Box(UiCanvas, BoxStyle, Rect2, BoxSides, float, Rect2?)"/>
+    public void Box(UiCanvas canvas, BoxStyle style, Rect2 rect, float alpha = 1, Rect2? clip = null) => Box(canvas, style, rect, style.Feather ?? default, alpha, clip);
 
     /// <summary>The original's feathered black box, as its popups are drawn, at an alpha.</summary>
     public void Panel(UiCanvas canvas, FeatheredPanel panel, float alpha = 1)
@@ -190,7 +190,7 @@ public sealed class UiPainter
 
     /// <summary>A box drawn from an image cut in nine (docs/systems/ui.md#boxes), times a colour.</summary>
     /// <param name="scale">How many of the canvas's units a pixel of the image is, on a menu whose units are finer.</param>
-    public void Slices(UiCanvas canvas, NineSlice slices, Rect2 rect, Rgba? color = null, Rect2I? clip = null, float scale = 1)
+    public void Slices(UiCanvas canvas, NineSlice slices, Rect2 rect, Rgba? color = null, Rect2? clip = null, float scale = 1)
     {
         if (Images.Get(slices.Image) is not { } texture)
             return;
@@ -312,7 +312,7 @@ public sealed class UiPainter
     }
 
     /// <summary>Prints one line unbounded but by the screen, and cut to <paramref name="clip"/> if there's one.</summary>
-    public int Text(UiCanvas canvas, UiFont font, string text, int x, int y, Rgba color, Rect2I? clip = null) =>
+    public int Text(UiCanvas canvas, UiFont font, string text, int x, int y, Rgba color, Rect2? clip = null) =>
         Text(canvas, font, text, x, y, new ScreenRect(-4096, -4096, 4096, 4096), color, clip);
 
     /// <summary>An image's size, or 0 × 0 if no plugin has it.</summary>
@@ -326,7 +326,7 @@ public sealed class UiPainter
     /// <param name="clip">A box it's cut to, cropped rather than squeezed; not with <paramref name="mirror"/>.</param>
     /// <param name="scale">How many of the canvas's units an image's pixel is at its own size, on a menu whose units are finer: it's sampled as it is where they're the same.</param>
     public void Image(UiCanvas canvas, RecordId image, int x, int y, Vector2I? size = null, Rgba? color = null, bool mirror = false,
-        Rect2I? clip = null, float scale = 1)
+        Rect2? clip = null, float scale = 1)
     {
         if (Images.Get(image) is not { } texture)
             return;
@@ -342,20 +342,38 @@ public sealed class UiPainter
         texture.DrawRectRegion(canvas.Item, rect, Sampled(new Rect2(Vector2.Zero, texture.GetSize()), (Vector2)drawn / scale), tint);
     }
 
-    /// <summary>An image scaled over a rectangle as <see cref="Image"/> has it, its corners rounded and its edges faded by a style (docs/systems/ui.md#boxes).</summary>
+    /// <summary>
+    /// An image scaled over a rectangle as <see cref="Image"/> has it, times a colour, its corners rounded and its edges faded by a style that says so (docs/systems/ui.md#boxes).
+    /// </summary>
     /// <param name="clip">A box it's cut to, which leaves its corners and its fade where they are.</param>
     /// <param name="scale">As <see cref="Image"/> has it.</param>
-    public void Picture(UiCanvas canvas, PictureStyle style, RecordId image, Rect2 rect, Rect2I? clip = null, float scale = 1)
+    /// <param name="turn">How far it's turned about its middle, in degrees clockwise.</param>
+    public void Picture(UiCanvas canvas, PictureStyle? style, RecordId image, Rect2 rect, Rgba color, Rect2? clip = null, float scale = 1, float turn = 0)
     {
-        if (Images.Get(image) is not { } texture || !rect.HasArea())
+        if (Images.Get(image) is not { } texture || !rect.HasArea() || color.A == 0)
             return;
+        if (turn % 360 != 0)
+        {
+            // Turned, it's cut by its canvas item, as its own edges aren't the cut's.
+            canvas.SetTransform(rect.GetCenter(), Mathf.DegToRad(turn % 360));
+            canvas.Cut(clip);
+            Picture(canvas, style, image, new Rect2(-rect.Size / 2, rect.Size), color, scale: scale);
+            canvas.Cut(null);
+            canvas.SetTransform(Vector2.Zero);
+            return;
+        }
+        if (style is not { HasEdges: true })
+        {
+            DrawCut(canvas, texture, rect, new Rect2(Vector2.Zero, texture.GetSize()), clip, canvas.Tint(color), scale: scale);
+            return;
+        }
         // A pixel more on every side, as a box has, for an edge that ends inside one: the shader cuts it off where the picture ends.
         var texels = texture.GetSize() / rect.Size;
-        DrawCut(canvas.Picture(style, rect), texture, rect.Grow(1), new Rect2(-texels, texture.GetSize() + 2 * texels), clip, White(canvas), scale: scale);
+        DrawCut(canvas.Picture(style, rect), texture, rect.Grow(1), new Rect2(-texels, texture.GetSize() + 2 * texels), clip, canvas.Tint(color), scale: scale);
     }
 
     /// <summary>A whole texture stretched over a rectangle, filtered as the console's are, and cut to a clip if there's one.</summary>
-    public void Texture(UiCanvas canvas, Texture2D texture, Rect2 rect, Rect2I? clip = null) =>
+    public void Texture(UiCanvas canvas, Texture2D texture, Rect2 rect, Rect2? clip = null) =>
         DrawCut(canvas, texture, rect, new Rect2(Vector2.Zero, texture.GetSize()), clip, White(canvas));
 
     /// <summary>
@@ -363,10 +381,10 @@ public sealed class UiPainter
     /// texels left where they were.
     /// </summary>
     /// <param name="sampled">Whether to sample a scaled image as the RDP does (<see cref="Sampled"/>); glyphs are drawn 1:1.</param>
-    private static void DrawCut(UiCanvas canvas, Texture2D texture, Rect2 rect, Rect2 source, Rect2I? clip, Color color, bool sampled = true, float scale = 1) =>
+    private static void DrawCut(UiCanvas canvas, Texture2D texture, Rect2 rect, Rect2 source, Rect2? clip, Color color, bool sampled = true, float scale = 1) =>
         DrawCut(canvas.Item, texture, rect, source, clip, color, sampled, scale);
 
-    private static void DrawCut(Rid item, Texture2D texture, Rect2 rect, Rect2 source, Rect2I? clip, Color color, bool sampled = true, float scale = 1)
+    private static void DrawCut(Rid item, Texture2D texture, Rect2 rect, Rect2 source, Rect2? clip, Color color, bool sampled = true, float scale = 1)
     {
         if (clip is { } box)
         {

@@ -69,7 +69,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     private readonly UiScreen _trekScreen = new();
     private TrekPopupView? _popupView;
     /// <summary>Trek's HUD: the sundial, the portraits, and the compass or the minimap.</summary>
-    private HudView? _hud;
+    private MenuView? _hud;
     private readonly ColorRect _fade = new() { Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore };
     /// <summary>Chunks whose scenery changed this tick, built again before the frame is drawn.</summary>
     private readonly HashSet<LoadedMap> _changed = [];
@@ -432,8 +432,10 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _trekScreen.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _trekScreen.MouseFilter = Control.MouseFilterEnum.Ignore;
         trekUi.AddChild(_trekScreen);
-        _hud = new HudView(plugins) { Trek = trek };
-        _trekScreen.Canvas.AddChild(_hud);
+        _hud = new MenuView(plugins, TrekHudModel.For(trek));
+        _hud.PutOn(_trekScreen);
+        // As it is before trek's first tick, which its portraits come up from.
+        _hud.Menu.Update();
         _battleScreen = new CombatGuiView(plugins) { Visible = false };
         _trekScreen.Canvas.AddChild(_battleScreen);
         _popupView = new TrekPopupView(plugins);
@@ -524,6 +526,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
             screen.Lines = style.Lines;
             screen.Filter = s.UiFilter;
         }
+        _hud?.Restyle(style);
         _box?.Restyle(style);
     }
 
@@ -712,7 +715,6 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         // The HUD is trek's: not in a cut-scene. Under the pause menu and a backdrop's page it's drawn as it stands,
         // as the world is, so that it lays itself out again as the window or the menu style changes.
         _hud!.Visible = Scene is null && Battle is null && Title is null;
-        _hud.QueueRedraw();
         if (session.TrekRuns)
             _popupView!.Step();
         var before = _player.Motion.Sphere.Position;

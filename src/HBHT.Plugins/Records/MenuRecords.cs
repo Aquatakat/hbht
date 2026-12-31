@@ -11,6 +11,8 @@ public enum MenuKind
 {
     /// <summary>The box that a conversation, a sign or a cut-scene shows its lines and choices in.</summary>
     Conversation,
+    /// <summary>What's at the edges of the screen while the player walks about: the sundial, the compass, the minimap and the party's portraits.</summary>
+    TrekHud,
 }
 
 /// <summary>What a menu is drawn at.</summary>
@@ -153,7 +155,7 @@ public sealed record MenuStyleRecord(RecordId Id, string Name, int Lines, int? O
 }
 
 /// <summary>
-/// A part of a menu. It draws whichever it has of these, in this order: its look's box, its image, its text, and what's in it. Places and sizes are in the menus' pixels.
+/// A part of a menu. It draws whichever it has of these, in this order: its look's box, its image, the minimap, its text, and what's in it. Places and sizes are in the menus' pixels.
 /// </summary>
 /// <param name="Parent">The element it's in, or none for the screen.</param>
 /// <param name="Order">Where it comes among those in the same parent, the lowest first: which is drawn first, and in a stack, which stands first. Those of one order go by their names.</param>
@@ -172,11 +174,18 @@ public sealed record MenuStyleRecord(RecordId Id, string Name, int Lines, int? O
 /// <param name="Align">Where a stack puts them in the room they leave, across and down, from 0 to 1: [0, 1] is at the bottom. None is the top left.</param>
 /// <param name="Padding">The room it keeps clear inside each of its sides.</param>
 /// <param name="Margin">The room its parent keeps clear outside each of its sides. Below 0, it hangs over by that much.</param>
+/// <param name="Shift">How far from its place it's drawn, with all that's in it. Nothing else makes room for it.</param>
+/// <param name="Orbit">Has it go round its place, upright, as a compass's letters go round their ring.</param>
+/// <param name="Glide">How many ticks it takes to go to a new place, size, <c>opacity</c>, <c>shift</c>, <c>orbit</c>, <c>turn</c> or <c>tint</c>, once what they go by changes. There are 60 in a second. 0 is at once.</param>
 /// <param name="Rows">Has what's in it drawn once for each row of a list.</param>
 /// <param name="Visible">When it's there. While it isn't, it takes no room, and nothing in it is there either. None is always.</param>
 /// <param name="Opacity">How solid it and what's in it are, from 0 to 1. It has its room whatever it is. None is wholly.</param>
 /// <param name="Look">How its box, its picture and its text look.</param>
 /// <param name="Image">A picture, or where it comes from.</param>
+/// <param name="Scale">How many times as large as it would be its picture is, with no width or height given, or the minimap's pieces are. None is 1.</param>
+/// <param name="Turn">How far its picture is turned about its middle, in degrees clockwise. Its box, its text and what's in it stay upright.</param>
+/// <param name="Tint">A colour that its picture is multiplied by, how solid it is too. White changes nothing.</param>
+/// <param name="Map">Has it show the minimap, in a menu of a kind that has one.</param>
 /// <param name="Text">Its text. A name in braces is what it stands for: "{line}".</param>
 /// <param name="Wrap">Whether text too long for its width goes on under itself.</param>
 /// <param name="Ellipsis">Whether text too long for its width is cut short to end in "...".</param>
@@ -187,24 +196,31 @@ public sealed record MenuElement(
     int Order = 0,
     Vector2? At = null,
     Vector2? Pivot = null,
-    int X = 0,
-    int Y = 0,
-    MenuSize? Width = null,
-    MenuSize? Height = null,
-    int MinWidth = 0,
-    int? MaxWidth = null,
-    int MinHeight = 0,
-    int? MaxHeight = null,
+    MenuValue<int>? X = null,
+    MenuValue<int>? Y = null,
+    MenuValue<MenuSize>? Width = null,
+    MenuValue<MenuSize>? Height = null,
+    MenuValue<int>? MinWidth = null,
+    MenuValue<int>? MaxWidth = null,
+    MenuValue<int>? MinHeight = null,
+    MenuValue<int>? MaxHeight = null,
     MenuStack? Stack = null,
     int Gap = 0,
     Vector2? Align = null,
     MenuSides? Padding = null,
     MenuSides? Margin = null,
+    MenuShift? Shift = null,
+    MenuOrbit? Orbit = null,
+    int Glide = 0,
     MenuRows? Rows = null,
     MenuGate? Visible = null,
-    float? Opacity = null,
+    MenuValue<float>? Opacity = null,
     [property: RefersTo(RecordTypes.MenuLook)] RecordId? Look = null,
     [property: RefersTo(RecordTypes.Image)] MenuValue<RecordId>? Image = null,
+    float? Scale = null,
+    MenuValue<float>? Turn = null,
+    MenuValue<Rgba>? Tint = null,
+    MenuMap? Map = null,
     string? Text = null,
     bool Wrap = false,
     bool Ellipsis = false,
@@ -226,7 +242,23 @@ public sealed record MenuRows([property: OneOf("menuList")] string Bind, string 
 /// <summary>A condition on something the menu's model knows: a flag that's on, or a text, a picture or a list that isn't empty.</summary>
 /// <param name="Bind">What it goes by, such as <c>speaking</c> or <c>speaker.name</c>.</param>
 /// <param name="Inverted">Whether it's the other way round.</param>
-public sealed record MenuGate(string Bind, bool Inverted = false);
+/// <param name="Is">The number it has to be, or a list of those it can be. Of a list of the menu's, that's how many rows it has.</param>
+public sealed record MenuGate(string Bind, bool Inverted = false, [property: JsonConverter(typeof(OneOrMoreConverter))] IReadOnlyList<int>? Is = null);
+
+/// <summary>How far an element is drawn from its place.</summary>
+/// <param name="X">How far right.</param>
+/// <param name="Y">How far down.</param>
+public sealed record MenuShift(MenuValue<float>? X = null, MenuValue<float>? Y = null);
+
+/// <summary>An element's way round its place.</summary>
+/// <param name="Angle">Where it is on it, in degrees clockwise from the top.</param>
+/// <param name="Radius">How far from its place it is.</param>
+/// <param name="RadiusDown">How far above and below it is, for an oval. None is the same as <c>radius</c>.</param>
+public sealed record MenuOrbit(MenuValue<float> Angle, MenuValue<float> Radius, MenuValue<float>? RadiusDown = null);
+
+/// <summary>The minimap in an element: the pieces of its plan that the party has seen, the player's bright, cut off at the element's edges. The game says which there are.</summary>
+/// <param name="Whole">Whether it's the whole plan, from its top left. While it isn't, or with none, the player's piece is in the middle.</param>
+public sealed record MenuMap(MenuValue<bool>? Whole = null);
 
 /// <summary>
 /// How an element's box, picture and text look (docs/systems/menus.md#looks). What's in an element doesn't take its look.
@@ -324,29 +356,44 @@ public readonly record struct MenuSize(MenuSizeKind Kind, float Value = 0)
 }
 
 /// <summary>
-/// A property of a menu's that's either given or comes from what the menu's model knows: a literal, such as an image's ID, or
-/// <c>{ "bind": "speaker.portrait", "otherwise": "mymod:image/nobody" }</c>. Every property that can be bound has this one shape.
+/// A property of a menu's that's either given or comes from what the menu's model knows: a literal, such as an image's ID; or
+/// <c>{ "bind": "speaker.portrait", "otherwise": "mymod:image/nobody" }</c>; or by stops, <c>{ "bind": "time.hour", "stops": [[5, 0], [7, 1]] }</c>. Every property that can be bound has this one shape.
 /// </summary>
 /// <param name="Bind">The model's value it is, or null where it's given.</param>
 /// <param name="Given">What it is, or where it's bound, what it is while the model has none.</param>
+/// <param name="Stops">What it is at some of the model's numbers, from the least. Between two it goes evenly, and past the ends it stays. A flag is 0 or 1.</param>
 [JsonConverter(typeof(MenuValueConverter))]
-public readonly record struct MenuValue<T>(string? Bind, T? Given) where T : struct;
+public readonly record struct MenuValue<T>(string? Bind, T? Given, IReadOnlyList<MenuStop<T>>? Stops = null) where T : struct
+{
+    public static implicit operator MenuValue<T>(T given) => new(null, given);
+}
+
+/// <summary>What a property is at one of the numbers it goes by, written as the two in a list: <c>[7, 0.6]</c>.</summary>
+public readonly record struct MenuStop<T>(float At, T Value) where T : struct;
 
 /// <summary>Reads and writes a <see cref="MenuValue{T}"/> of any type.</summary>
 public sealed class MenuValueConverter : JsonConverterFactory
 {
     /// <summary>The fields of one that's bound.</summary>
-    public const string Bind = "bind", Otherwise = "otherwise";
+    public const string Bind = "bind", Otherwise = "otherwise", Stops = "stops";
 
     public override bool CanConvert(Type typeToConvert) => TypeIn(typeToConvert) is not null;
 
     /// <summary>What a <see cref="MenuValue{T}"/> is of, or null for any other type.</summary>
     public static Type? TypeIn(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(MenuValue<>) ? type.GetGenericArguments()[0] : null;
 
+    /// <summary>Whether a property of a type can go by stops, as there's something between two of its values.</summary>
+    public static bool HasStops(Type type) => type != typeof(RecordId) && type != typeof(bool);
+
     public override JsonConverter? CreateConverter(Type typeToConvert, JsonSerializerOptions options) => TypeIn(typeToConvert) switch
     {
         // Named, as the packages' runtime is trimmed of what's only made by its type.
         { } t when t == typeof(RecordId) => new Of<RecordId>(),
+        { } t when t == typeof(int) => new Of<int>(),
+        { } t when t == typeof(float) => new Of<float>(),
+        { } t when t == typeof(bool) => new Of<bool>(),
+        { } t when t == typeof(Rgba) => new Of<Rgba>(),
+        { } t when t == typeof(MenuSize) => new Of<MenuSize>(),
         { } t => throw new NotSupportedException($"No menu value is of {t.Name}."),
         null => null,
     };
@@ -359,6 +406,8 @@ public sealed class MenuValueConverter : JsonConverterFactory
                 return new(null, Given(ref reader, options));
             string? bind = null;
             T? otherwise = null;
+            List<MenuStop<T>>? stops = null;
+            var (isStrict, hasStops) = (options.UnmappedMemberHandling == JsonUnmappedMemberHandling.Disallow, HasStops(typeof(T)));
             while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
             {
                 var name = reader.GetString();
@@ -367,12 +416,33 @@ public sealed class MenuValueConverter : JsonConverterFactory
                     bind = reader.TokenType == JsonTokenType.String ? reader.GetString() : throw new JsonException("bind is the name of something the menu knows.");
                 else if (name == Otherwise)
                     otherwise = reader.TokenType == JsonTokenType.Null ? null : Given(ref reader, options);
-                else if (options.UnmappedMemberHandling == JsonUnmappedMemberHandling.Disallow)
-                    throw new JsonException($"There's no field called \"{name}\" here: it's bind, and otherwise.");
+                else if (name == Stops && hasStops)
+                    stops = reader.TokenType == JsonTokenType.Null ? null : ReadStops(ref reader, options);
+                else if (isStrict)
+                    throw new JsonException($"There's no field called \"{name}\" here: it's bind, and {(hasStops ? "stops" : "otherwise")}.");
                 else
                     reader.Skip();
             }
-            return new(bind ?? throw new JsonException("It needs its bind, the name of something the menu knows."), otherwise);
+            return new(bind ?? throw new JsonException("It needs its bind, the name of something the menu knows."), otherwise, stops);
+        }
+
+        private const string StopShape = "Stops are a list of pairs, each a number and what it is there, such as [[5, 0], [7, 1]].";
+
+        private static List<MenuStop<T>> ReadStops(ref Utf8JsonReader reader, JsonSerializerOptions options)
+        {
+            var stops = new List<MenuStop<T>>();
+            if (reader.TokenType != JsonTokenType.StartArray)
+                throw new JsonException(StopShape);
+            while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+            {
+                if (reader.TokenType != JsonTokenType.StartArray || !reader.Read() || reader.TokenType != JsonTokenType.Number || !reader.TryGetSingle(out var at) || !reader.Read()
+                    || reader.TokenType == JsonTokenType.EndArray)
+                    throw new JsonException(StopShape);
+                stops.Add(new(at, Given(ref reader, options)));
+                if (!reader.Read() || reader.TokenType != JsonTokenType.EndArray)
+                    throw new JsonException(StopShape);
+            }
+            return stops;
         }
 
         // An exception with a path of its own, as reading another type throws, would keep the serializer from giving the field's.
@@ -397,6 +467,18 @@ public sealed class MenuValueConverter : JsonConverterFactory
             }
             writer.WriteStartObject();
             writer.WriteString(Bind, bind);
+            if (value.Stops is { } stops)
+            {
+                writer.WriteStartArray(Stops);
+                foreach (var stop in stops)
+                {
+                    writer.WriteStartArray();
+                    writer.WriteNumberValue(stop.At);
+                    JsonSerializer.Serialize(writer, stop.Value, options);
+                    writer.WriteEndArray();
+                }
+                writer.WriteEndArray();
+            }
             if (value.Given is { } otherwise)
             {
                 writer.WritePropertyName(Otherwise);
@@ -404,5 +486,35 @@ public sealed class MenuValueConverter : JsonConverterFactory
             }
             writer.WriteEndObject();
         }
+    }
+}
+
+/// <summary>A list of whole numbers that one alone can be written for.</summary>
+public sealed class OneOrMoreConverter : JsonConverter<IReadOnlyList<int>>
+{
+    public override IReadOnlyList<int>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        const string shape = "It's a whole number, or a list of them, such as [1, 2].";
+        if (reader.TokenType == JsonTokenType.Number)
+            return [reader.TryGetInt32(out var one) ? one : throw new JsonException(shape)];
+        if (reader.TokenType != JsonTokenType.StartArray)
+            throw new JsonException(shape);
+        var all = new List<int>();
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+            all.Add(reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var number) ? number : throw new JsonException(shape));
+        return all;
+    }
+
+    public override void Write(Utf8JsonWriter writer, IReadOnlyList<int> value, JsonSerializerOptions options)
+    {
+        if (value is [var one])
+        {
+            writer.WriteNumberValue(one);
+            return;
+        }
+        writer.WriteStartArray();
+        foreach (var number in value)
+            writer.WriteNumberValue(number);
+        writer.WriteEndArray();
     }
 }

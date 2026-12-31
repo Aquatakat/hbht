@@ -19,6 +19,9 @@ public partial class MenuPreview : Control
     private MenuView? _view;
     private (PluginSet Plugins, MenuRecord Menu, MenuSample Sample, MenuStyleRecord Style)? _shown;
     private (int Version, Vector2I Size)? _told;
+    // How many ticks there are at least between telling of what moves by itself.
+    private const int Often = 15;
+    private int _changes, _drawn, _toldAt;
 
     public MenuPreview()
     {
@@ -94,10 +97,26 @@ public partial class MenuPreview : Control
             _shown!.Value.Sample.Step(_view.Menu.IsFading);
     }
 
+    /// <summary>Has what comes up by itself have done so, as the minimap's pieces do in a second, for a picture.</summary>
+    public void Settle()
+    {
+        for (var i = 0; i < 60 && _view is not null; i++)
+        {
+            _shown!.Value.Sample.Step(_view.Menu.IsFading);
+            _view.Menu.Update();
+        }
+    }
+
     public override void _Process(double delta)
     {
-        if (_view is not null && _told != Now)
+        if (_view is null)
+            return;
+        // What moves by itself does at every frame, which its outline follows, and what's said of it now and then.
+        if (_told != Now || _view.Menu.Changes != _changes && _shown!.Value.Sample.Ticks - _toldAt >= Often)
             Tell();
+        else if (_view.Menu.Changes != _drawn)
+            _over.QueueRedraw();
+        _drawn = _view.Menu.Changes;
     }
 
     private (int, Vector2I)? Now => _shown is { } shown ? (shown.Sample.Version, Screen.CanvasSize) : null;
@@ -105,6 +124,7 @@ public partial class MenuPreview : Control
     private void Tell()
     {
         _told = Now;
+        (_changes, _toldAt) = (_view?.Menu.Changes ?? 0, _shown?.Sample.Ticks ?? 0);
         _over.QueueRedraw();
         Moved?.Invoke();
     }

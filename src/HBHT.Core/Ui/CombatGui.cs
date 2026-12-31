@@ -597,7 +597,7 @@ public sealed record CombatScreen(
 public sealed class CombatRadar
 {
     /// <summary>The ring, the sundial's (60 square).</summary>
-    public static readonly RecordId RingImage = Sundial.Ring;
+    public static readonly RecordId RingImage = MenuImages.SundialRing;
 
     /// <summary>The radar's place: its dots' top left for a body where the camera's owner is (<c>CombatRadar.Create</c>).</summary>
     public const int X = 274, Y = 199;

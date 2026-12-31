@@ -4,6 +4,19 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;
 
+/// <summary>What there is of a minimap to draw.</summary>
+public interface IMinimap
+{
+    /// <summary>The map set whose minimap it is, or null where there's none.</summary>
+    MapSetRecord? Set { get; }
+
+    /// <summary>The piece the player's in, by its place in the plan, or null for none.</summary>
+    int? Section { get; }
+
+    /// <summary>Whether the party has seen a piece.</summary>
+    bool IsSeen(int section);
+}
+
 /// <summary>
 /// The minimap's rules (<c>MiniMap</c>, <c>minimap.cpp</c>), in the map sets that have one: the piece of the plan the player is in, and that he has seen it, which a save keeps. It goes on
 /// whether or not anything draws it. How it's drawn is a view's.
@@ -12,7 +25,7 @@ namespace HBHT.Core.Ui;
 /// The original chooses the piece again only when the player changes chunk or crosses one of its rules' bounds
 /// (<c>SpecialSections</c>, <c>UpdateSection</c>); choosing every frame comes to the same.
 /// </remarks>
-public sealed class Minimap(MinimapSeen seen)
+public sealed class Minimap(MinimapSeen seen) : IMinimap
 {
     /// <summary>The map set whose minimap it is, or null where there's none.</summary>
     public MapSetRecord? Set { get; private set; }

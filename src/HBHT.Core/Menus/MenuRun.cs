@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -13,10 +14,16 @@ public sealed class MenuRun
 {
     private readonly PluginSet _plugins;
     private readonly Func<RecordId, (int Width, int Height)> _imageSize;
+    private readonly bool _keepsPlaces;
     private MenuPlan? _plan;
-    private readonly List<MenuPiece> _pieces = [];
-    private readonly List<MenuRowPlace> _rows = [];
-    private readonly List<MenuPlace>? _places;
+    // What's shown, and the last, which the next is laid out in.
+    private MenuLayout.Laid _laid, _spare;
+    private IReadOnlyList<MenuMinimap> _maps = [];
+    private MenuDrawn[] _drawn = [];
+    // Whether any of it goes by a moving value or is on its way somewhere, and so has to be looked at again at every tick.
+    private bool _moves, _isGliding;
+    // The ticks that it has been up for, which what glides goes by: what's gone stands still, and goes on once it's back.
+    private int _clock;
     // From 0 to 255, which the game's own fades step whole numbers of.
     private float _alpha;
     private int _ticks, _version = -1;
@@ -28,19 +35,35 @@ public sealed class MenuRun
     /// <param name="keepsPlaces">Whether <see cref="Places"/> is wanted, as the editor does.</param>
     public MenuRun(PluginSet plugins, IMenuModel model, MenuRecord? menu = null, MenuStyleRecord? style = null, bool keepsPlaces = false)
     {
-        _places = keepsPlaces ? [] : null;
-        _imageSize = ImageSize;
+        _keepsPlaces = keepsPlaces;
+        _imageSize = plugins.ImageSize;
         (_plugins, Model, _ticks) = (plugins, model, model.Ticks);
         Picked = style ?? MenuStyles.For(plugins).Offered[0];
         if ((menu ?? MenuPlan.Used(plugins, model.Kind)) is { } used)
             _plan = MenuPlan.Of(plugins, used, Picked);
+        Ready();
         // As solid as it would be by now, had this been here since it came up or went.
         if (model.Version > 0 && Menu is { } its)
         {
             _alpha = model.Shown ? 0 : WidgetFade.Opaque;
             for (var i = Math.Min(model.Ticks - model.ShownFrom, (int)Math.Min(model.Shown ? its.FadeIn : its.FadeOut, MenuRecord.Longest) + 1); i > 0; i--)
                 Fade(model.Shown);
+            FadeAtOnce();
+            // And a minimap's pieces as bright as they'd be, which takes them a second.
+            _late = model.Shown ? Math.Clamp(model.Ticks - model.ShownFrom, 0, Cadence.TicksPerSecond) : 0;
         }
+    }
+
+    /// <summary>Has what's shown start with nothing before it, as another style's elements aren't these.</summary>
+    [MemberNotNull(nameof(_laid), nameof(_spare))]
+    private void Ready()
+    {
+        _maps = _plan is null || !MenuModels.Of(_plan.Menu.Kind).HasMap ? []
+            : [.. _plan.Maps.Select(p => (p.Name, Scale: Scale * (p.Element.Scale is { } times ? Math.Clamp(MenuBinding.Finite(times), 0, MenuRecord.Furthest) : 1)))
+                .Select(p => _maps.FirstOrDefault(m => m.Name == p.Name && m.Scale == p.Scale) ?? new MenuMinimap(p.Name, p.Scale, _imageSize))];
+        (_laid, _spare) = (Empty(), Empty());
+
+        MenuLayout.Laid Empty() => new(_maps, _keepsPlaces ? [] : null);
     }
 
     public IMenuModel Model { get; }
@@ -60,22 +83,16 @@ public sealed class MenuRun
     /// <summary>How many of its units there are to a pixel of a screen of its style's lines, which its pictures and their cuts are drawn at.</summary>
     public float Scale => _plan?.Scale ?? 1;
 
-    private (int Width, int Height) ImageSize(RecordId image)
-    {
-        var (width, height) = _plugins.ImageSize(image);
-        return (Scaled(width), Scaled(height));
-
-        int Scaled(int size) => (int)MathF.Round(size * Scale, MidpointRounding.AwayFromZero);
-    }
-
     /// <summary>Has it be as another style has it, from its next <see cref="Update"/>. It goes on fading and pulsing from where it was.</summary>
     public void Restyle(MenuStyleRecord picked)
     {
         if (ReferenceEquals(picked, Picked))
             return;
         Picked = picked;
-        if (_plan is not null)
-            (_plan, _version) = (MenuPlan.Of(_plugins, _plan.Menu, picked), -1);
+        if (_plan is null)
+            return;
+        (_plan, _version) = (MenuPlan.Of(_plugins, _plan.Menu, picked), -1);
+        Ready();
     }
 
     /// <summary>How solid the whole of it is, from 0 to 1.</summary>
@@ -85,36 +102,140 @@ public sealed class MenuRun
     public bool IsFading => Menu is not null && Model.Version > 0 && _alpha != (Model.Shown ? WidgetFade.Opaque : 0);
 
     /// <summary>What it draws, in order, as of the last <see cref="Update"/>.</summary>
-    public IReadOnlyList<MenuPiece> Pieces => _pieces;
+    public IReadOnlyList<MenuPiece> Pieces => _laid.Pieces;
+
+    /// <summary>Where one of <see cref="Pieces"/> is drawn now, and how.</summary>
+    public ref readonly MenuDrawn DrawnOf(int piece) => ref _drawn[piece];
+
+    /// <summary>The pieces of the minimap that one of <see cref="Pieces"/> draws, in order, cut to where that is. Empty for one that doesn't show it.</summary>
+    public static IReadOnlyList<MenuMapPiece> MapOf(MenuPiece piece) => piece.Map?.Drawn ?? [];
+
+    /// <summary>How many times it has been laid out, and how many times something it draws has come to be otherwise.</summary>
+    public int Layouts { get; private set; }
+    public int Changes { get; private set; }
 
     /// <summary>Where every element that's there is, those that draw nothing among them, each after what it's in. Empty unless it was asked to keep them.</summary>
-    public IReadOnlyList<MenuPlace> Places => _places ?? [];
+    public IReadOnlyList<MenuPlace> Places => _laid.Places is not { } places ? [] : _laid.Movers.Count == 0 ? places : [.. places.Select(NowOf)];
 
-    /// <summary>Where each row of its lists can be pointed at.</summary>
-    public IReadOnlyList<MenuRowPlace> Rows => _rows;
+    private static MenuPlace NowOf(MenuPlace place)
+    {
+        if (place.Mover is not { } mover)
+            return place;
+        var now = MenuDrawn.Moved(place.Box, mover, place.MovesItself, onQuarters: true);
+        return place with { Box = new((int)MathF.Round(now.Left), (int)MathF.Round(now.Top), (int)MathF.Round(now.Right), (int)MathF.Round(now.Bottom)), IsSeen = place.IsSeen && mover.Opacity > 0 };
+    }
+
+    /// <summary>Where each row of its lists can be pointed at, as they're laid out.</summary>
+    public IReadOnlyList<MenuRowPlace> Rows => _laid.Rows;
 
     /// <summary>Has it laid out for a screen of a size, in its units. Until it's told, that's a 4:3 one of its height.</summary>
     public void Resize(int width, int height) => _screen = (width, height);
 
     /// <summary>
-    /// Brings it up to its model's tick: fades it, and lays it out again if anything it shows, the screen or the style has changed. Whether it's to be drawn again.
+    /// Brings it up to its model's tick: fades it, lays it out again if anything it shows, the screen or the style has changed, and moves what moves. Whether it's to be drawn again.
     /// </summary>
     public bool Update()
     {
         if (_plan is null)
             return false;
-        var (was, before) = (_alpha, _ticks);
+        var (was, before, clock, frames) = (_alpha, _ticks, _clock, 0);
         // It may have come up or gone since the last time, some ticks in.
         for (; _ticks < Model.Ticks; _ticks++)
-            Fade(_ticks >= Model.ShownFrom ? Model.Shown : !Model.Shown);
-        var screen = _screen ?? ((int)Math.Round(Height * 4 / 3.0), Height);
-        var isLaid = _version != Model.Version || _laidFor != screen;
-        if (isLaid && Model.Version > 0)
         {
-            MenuLayout.Lay(_plan, Model, _imageSize, screen.Width, screen.Height, _pieces, _rows, _places);
-            (_version, _laidFor) = (Model.Version, screen);
+            var isShown = _ticks >= Model.ShownFrom ? Model.Shown : !Model.Shown;
+            Fade(isShown);
+            if (isShown && ++_clock % Cadence.FrameTicks == 0)
+                frames++;
         }
-        return isLaid && (_alpha > 0 || was > 0) || _alpha != was || _alpha > 0 && Pulses(before, _ticks);
+        FadeAtOnce();
+        var screen = _screen ?? ((int)Math.Round(Height * 4 / 3.0), Height);
+        var version = Model.Version;
+        var isLaid = _version != version || _laidFor != screen;
+        if (isLaid && version > 0)
+        {
+            // What changes set out as it did, which was since the last look, or a few ticks ago where that's long since.
+            Lay(_plan, screen, isAfresh: _version < 0 || Model.StartedFrom != _startedFrom, isSeen: was > 0, Math.Max(clock, _clock - LongestFrame));
+            (_version, _laidFor, _startedFrom) = (version, screen, Model.StartedFrom);
+            (frames, _late) = (frames + _late / Cadence.FrameTicks, 0);
+        }
+        var isOther = (isLaid || was <= 0 && _alpha > 0 || _alpha > 0 && _moves || _clock != clock && (_isGliding || HasMovingMap)) && Move(isLaid, frames);
+        if (isOther)
+            Changes++;
+        return (isLaid || isOther) && (_alpha > 0 || was > 0) || _alpha != was || _alpha > 0 && Pulses(before, _ticks);
+    }
+
+    /// <summary>The most ticks a drawn frame is taken to have covered: a glide seen after more than that sets out no longer ago.</summary>
+    private const int LongestFrame = 4;
+
+    private int _startedFrom, _late;
+
+    private bool HasMovingMap
+    {
+        get
+        {
+            for (var i = 0; i < _maps.Count; i++)
+            {
+                if (_maps[i].IsMoving)
+                    return true;
+            }
+            return false;
+        }
+    }
+
+    /// <summary>Lays it out, and has what glides set out from where it was, unless it's afresh.</summary>
+    /// <param name="isSeen">Whether it was there to be seen. What changed while it was gone is where it's to be at once, and what was on its way before goes on.</param>
+    private void Lay(MenuPlan plan, (int Width, int Height) screen, bool isAfresh, bool isSeen, int from)
+    {
+        (_laid, _spare) = (_spare, _laid);
+        MenuLayout.Lay(plan, Model, _imageSize, screen.Width, screen.Height, _laid);
+        Layouts++;
+        _moves = false;
+        foreach (var (mover, _, _) in _laid.Movers)
+        {
+            _moves |= mover.IsLive;
+            if (!isAfresh && mover.Part.Element.Glide > 0 && _spare.Movers.Find(m => m.Mover.Part == mover.Part && m.Mover.Row == mover.Row).Mover is { } same)
+                mover.SetOut(same, from, isPlaced: screen == _laidFor, isSeen);
+        }
+        if (Model.Map is not { } map)
+            return;
+        foreach (var shown in _maps)
+        {
+            var part = plan.Maps.First(p => p.Name == shown.Name);
+            // One that isn't there keeps the room that it had.
+            var room = _laid.Pieces.Find(p => p.Map == shown) is { } piece ? (piece.Inside.Right - piece.Inside.Left, piece.Inside.Bottom - piece.Inside.Top) : shown.Room;
+            shown.Take(map, MenuLayout.IsWhole(part, Model), room, isAfresh, isSeen, from);
+        }
+    }
+
+    /// <summary>Works out where everything is drawn now. Whether any of it is otherwise than it was.</summary>
+    /// <param name="frames">How many of the original's frames have gone by, which the minimap's colours step at.</param>
+    private bool Move(bool isLaid, int frames)
+    {
+        // A menu drawn at the menus' lines is on quarters of those, and its minimap on whole ones, as 1.0's are. One at the window's own pixels goes where it goes.
+        var onLines = _plan!.Menu.Resolution == MenuResolution.Lines;
+        _isGliding = false;
+        foreach (var (mover, _, _) in _laid.Movers)
+            _isGliding |= mover.Step(Model, _clock);
+        foreach (var clip in _laid.Clips)
+            clip.Step(onLines);
+        for (; frames > 0; frames--)
+        {
+            for (var i = 0; i < _maps.Count; i++)
+                _maps[i].StepFrame(_clock);
+        }
+        if (_drawn.Length < _laid.Pieces.Count)
+            _drawn = new MenuDrawn[_laid.Pieces.Count];
+        var isOther = isLaid;
+        for (var i = 0; i < _laid.Pieces.Count; i++)
+        {
+            var piece = _laid.Pieces[i];
+            var now = MenuDrawn.Of(piece, onLines);
+            isOther |= now != _drawn[i];
+            _drawn[i] = now;
+            if (piece.Map is { } map)
+                isOther |= map.Lay(now.Inside.Left, now.Inside.Top, _clock, onLines);
+        }
+        return isOther;
     }
 
     /// <summary>A step of the fade: so much of 255 a tick, and to the end once there's no more than a step to go, as the original's widgets fade (<see cref="WidgetFade"/>).</summary>
@@ -125,12 +246,19 @@ public sealed class MenuRun
         _alpha = shown ? _alpha < WidgetFade.Opaque - step ? _alpha + step : WidgetFade.Opaque : _alpha <= step ? 0 : _alpha - step;
     }
 
+    /// <summary>One that takes no time to come or go has done so, whether or not the game has stepped since.</summary>
+    private void FadeAtOnce()
+    {
+        if (!((Model.Shown ? Menu!.FadeIn : Menu!.FadeOut) > 0))
+            _alpha = Model.Shown ? WidgetFade.Opaque : 0;
+    }
+
     /// <summary>Whether a text that's drawn has pulsed to another colour between two ticks.</summary>
     private bool Pulses(int from, int to)
     {
         if (from == to)
             return false;
-        foreach (var piece in _pieces)
+        foreach (var piece in _laid.Pieces)
         {
             if (piece is { IsChosen: true, Text: not null, Look.Chosen.Pulse: not null } && ColorAt(piece, from) != ColorAt(piece, to))
                 return true;
@@ -164,11 +292,10 @@ public sealed class MenuRun
     /// <summary>The row of a list's that's under a point of the screen, the last drawn first, or null.</summary>
     public MenuRowPlace? RowAt(float x, float y)
     {
-        for (var i = _rows.Count - 1; i >= 0; i--)
+        for (var i = _laid.Rows.Count - 1; i >= 0; i--)
         {
-            var place = _rows[i].Place;
-            if (x >= place.Left && x < place.Right && y >= place.Top && y < place.Bottom)
-                return _rows[i];
+            if (_laid.Rows[i].IsAt(x, y))
+                return _laid.Rows[i];
         }
         return null;
     }

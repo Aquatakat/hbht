@@ -8,7 +8,12 @@ namespace HBHT.Core.Menus;
 /// <param name="Row">Which row of a list it's in, or −1.</param>
 /// <param name="Box">In the menus' pixels.</param>
 /// <param name="IsSeen">Whether anything of it would show: not at an opacity of 0, its own or that of what it's in.</param>
-public sealed record MenuPlace(string Element, int Row, ScreenRect Box, bool IsSeen);
+public sealed record MenuPlace(string Element, int Row, ScreenRect Box, bool IsSeen)
+{
+    /// <summary>What it's wherever that goes, or null for where it's laid out, and whether that's its own.</summary>
+    internal MenuMover? Mover { get; init; }
+    internal bool MovesItself { get; init; }
+}
 
 /// <summary>An element in the list of a menu's.</summary>
 /// <param name="Depth">How many it's in.</param>
@@ -58,6 +63,8 @@ public static class MenuOutline
             words.Add("a box");
         if (element.Image is not null)
             words.Add("a picture");
+        if (element.Map is not null)
+            words.Add("the minimap");
         if (element.Text is { } text)
             words.Add(text.ReplaceLineEndings(" "));
         return string.Join(" · ", words);

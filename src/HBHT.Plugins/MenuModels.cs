@@ -13,12 +13,21 @@ public enum MenuValueKind
     Image,
     /// <summary>A whole number, which a text shows.</summary>
     Number,
+    /// <summary>A number that needn't be whole, such as a share or an angle. No text shows it, but a size, a place or a colour can go by it.</summary>
+    Measure,
 }
 
 /// <summary>A value a menu's model has.</summary>
 /// <param name="Name">What a menu calls it: <c>speaker.name</c>.</param>
 /// <param name="Description">What it is, for a mod's author.</param>
-public sealed record MenuValueInfo(string Name, MenuValueKind Kind, string Description);
+/// <param name="IsMoving">
+/// Whether it changes all the time, and so is read as the menu is drawn, which isn't laid out again for it. Only what's drawn without laying out can go by it (<see cref="MenuModels.TakesMoving"/>).
+/// </param>
+public sealed record MenuValueInfo(string Name, MenuValueKind Kind, string Description, bool IsMoving = false)
+{
+    /// <summary>Whether a number can go by it, by stops or as it is: a number, or a flag, which is 0 or 1.</summary>
+    public bool IsNumeric => Kind is MenuValueKind.Number or MenuValueKind.Measure or MenuValueKind.Flag;
+}
 
 /// <summary>A list a menu's model has.</summary>
 /// <param name="HasCursor">Whether one of its rows is the one chosen, which pointing at a row changes and a click takes.</param>
@@ -30,7 +39,8 @@ public sealed record MenuListInfo(string Name, string Description, bool HasCurso
 /// the docs and the core, which fills it in.
 /// </summary>
 /// <param name="What">What a menu of the kind is, in a few words.</param>
-public sealed record MenuModel(MenuKind Kind, string What, IReadOnlyList<MenuValueInfo> Values, IReadOnlyList<MenuListInfo> Lists)
+/// <param name="HasMap">Whether an element can show the minimap (<see cref="MenuElement.Map"/>).</param>
+public sealed record MenuModel(MenuKind Kind, string What, IReadOnlyList<MenuValueInfo> Values, IReadOnlyList<MenuListInfo> Lists, bool HasMap = false)
 {
     public MenuValueInfo? Value(string name) => Values.FirstOrDefault(v => v.Name == name);
 
@@ -42,6 +52,15 @@ public static class MenuModels
 {
     /// <summary>The conversation's names, as the core fills them in.</summary>
     public const string Line = "line", Speaking = "speaking", SpeakerName = "speaker.name", SpeakerPortrait = "speaker.portrait", Choices = "choices", ChoiceText = "text", ChoiceNumber = "number";
+
+    /// <summary>The trek HUD's.</summary>
+    public const string Raised = "raised", Outdoors = "outdoors", Sky = "sky", Minimap = "minimap", Heading = "heading", HeadingNorth = "heading.north", HeadingEast = "heading.east",
+        HeadingSouth = "heading.south", HeadingWest = "heading.west", Hour = "time.hour", Time = "time", Date = "date", MoonPhase = "moon.phase", MoonWaxing = "moon.waxing", MoonPicture = "moon.picture",
+        Gold = "gold", Party = "party", MemberThere = "there", MemberName = "name", MemberPortrait = "portrait", MemberHealth = "health", MemberHealthNow = "health.now",
+        MemberHealthMost = "health.most", MemberDead = "dead", MemberNumber = "number";
+
+    /// <summary>The properties of an element that a moving value can be in, as they're worked out as the menu is drawn, by their paths' first words.</summary>
+    public static IReadOnlyList<string> TakesMoving { get; } = ["opacity", "tint", "shift", "orbit", "turn"];
 
     public static IReadOnlyList<MenuModel> All { get; } =
     [
@@ -59,6 +78,38 @@ public static class MenuModels
                 new(ChoiceNumber, MenuValueKind.Number, "Which it is, from 1."),
             ]),
         ]),
+        new(MenuKind.TrekHud, "the trek HUD",
+        [
+            new(Raised, MenuValueKind.Flag, "Whether the party's portraits are up, and the minimap whole. B raises and lowers them, and walking lowers them."),
+            new(Outdoors, MenuValueKind.Flag, "Whether the player is under an open sky, where there's a compass."),
+            new(Sky, MenuValueKind.Flag, "Whether the sun and the moon can be told, which they can't in a cave."),
+            new(Minimap, MenuValueKind.Flag, "Whether there's a piece of the minimap for where the player is."),
+            new(Heading, MenuValueKind.Measure, "Which way the camera looks, in degrees clockwise from north, from 0 to 360.", IsMoving: true),
+            new(HeadingNorth, MenuValueKind.Measure, "How far north the camera looks: 1 is north, 0 is east or west, and -1 south.", IsMoving: true),
+            new(HeadingEast, MenuValueKind.Measure, "How far east it looks, from -1 to 1.", IsMoving: true),
+            new(HeadingSouth, MenuValueKind.Measure, "How far south it looks, from -1 to 1.", IsMoving: true),
+            new(HeadingWest, MenuValueKind.Measure, "How far west it looks, from -1 to 1.", IsMoving: true),
+            new(Hour, MenuValueKind.Measure, "The hour of the day, from 0 to 24, in thirtieths: 6.5 is half past six in the morning.", IsMoving: true),
+            new(Time, MenuValueKind.Text, "The time of day, by a clock of 24 hours: 06:30."),
+            new(Date, MenuValueKind.Text, "The half of the season it is, as the World tab has it."),
+            new(MoonPhase, MenuValueKind.Number, "The moon's phase: 0 is new, 1 a crescent, 2 a quarter and 3 full."),
+            new(MoonWaxing, MenuValueKind.Flag, "Whether a crescent or a quarter is on its way to full."),
+            new(MoonPicture, MenuValueKind.Image, "The game's picture of the moon as it is."),
+            new(Gold, MenuValueKind.Number, "The party's gold."),
+        ],
+        [
+            new(Party, "The party's four places, those with no one in them too.", HasCursor: false,
+            [
+                new(MemberThere, MenuValueKind.Flag, "Whether there's someone in it. If not, the rest is empty or 0."),
+                new(MemberName, MenuValueKind.Text, "Their name."),
+                new(MemberPortrait, MenuValueKind.Image, "Their portrait, or none."),
+                new(MemberHealth, MenuValueKind.Measure, "How much of their health they have, from 0 to 1."),
+                new(MemberHealthNow, MenuValueKind.Number, "Their hit points."),
+                new(MemberHealthMost, MenuValueKind.Number, "The most hit points they can have."),
+                new(MemberDead, MenuValueKind.Flag, "Whether they're dead."),
+                new(MemberNumber, MenuValueKind.Number, "Which place it is, from 1."),
+            ]),
+        ], HasMap: true),
     ];
 
     /// <summary>A kind's model.</summary>

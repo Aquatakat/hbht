@@ -59,7 +59,7 @@ public partial class MenuView : Control
     public UiScreen? Screen => _own ?? _shared ?? _only;
 
     /// <summary>
-    /// Puts the menu on a screen that it shares with others at the menus' lines. For as long as it's native, or is another height than that screen, it's on one of its own instead, straight over that one.
+    /// Puts the menu on a screen that it shares with others at the menus' lines. For as long as it's native, or is another height than that screen, it's on one of its own instead, straight over that one, or under it for what's first there, as trek's HUD is.
     /// </summary>
     public void PutOn(UiScreen shared)
     {
@@ -97,6 +97,9 @@ public partial class MenuView : Control
             _own = new UiScreen { Name = $"{Name} screen", MouseFilter = MouseFilterEnum.Ignore };
             _own.SetAnchorsPreset(LayoutPreset.FullRect);
             _shared.AddSibling(_own);
+            // What was first on it is under all of it.
+            if (_place == 0)
+                _shared.GetParent().MoveChild(_own, _shared.GetIndex());
         }
         if (needsOwn)
             (_own!.IsNative, _own.Lines, _own.Filter) = (IsNative, Menu.Height, _shared.Filter);
@@ -167,25 +170,40 @@ public partial class MenuView : Control
         for (var i = 0; i < Menu.Pieces.Count; i++)
         {
             var piece = Menu.Pieces[i];
-            _on.Opacity = Menu.Opacity * piece.Opacity;
+            ref readonly var now = ref Menu.DrawnOf(i);
+            _on.Opacity = Menu.Opacity * now.Opacity;
+            if (_on.Opacity <= 0)
+                continue;
             if (piece.Look?.Box is { } box)
-                _ui.Box(_on, box, Rect(piece.Box), clip: Cut(piece.Clip));
+                _ui.Box(_on, box, Rect(now.Box), clip: Cut(now.Clip));
             else if (piece.Look?.Slices is { } slices)
-                _ui.Slices(_on, slices, Rect(piece.Box), clip: Cut(piece.Clip), scale: Menu.Scale);
-            var (inside, clip) = (piece.Inside, Cut(piece.ClipInside));
-            if (piece.Image is { } image && inside.Right > inside.Left && inside.Bottom > inside.Top)
-            {
-                if (piece.Look?.Picture is { } picture)
-                    _ui.Picture(_on, picture, image, Rect(inside), clip, Menu.Scale);
-                else
-                    _ui.Image(_on, image, inside.Left, inside.Top, new Vector2I(inside.Right - inside.Left, inside.Bottom - inside.Top), clip: clip, scale: Menu.Scale);
-            }
+                _ui.Slices(_on, slices, Rect(now.Box), clip: Cut(now.Clip), scale: Menu.Scale);
+            var clip = Cut(now.ClipInside);
+            if (piece.Image is { } image)
+                _ui.Picture(_on, piece.Look?.Picture, image, Rect(now.Image), now.Tint, clip, Menu.Scale, now.Turn);
+            foreach (var part in MenuRun.MapOf(piece))
+                _ui.Picture(_on, null, part.Image, Rect(part.Place), part.Color, Cut(now.ClipInside is { } within ? within.Within(now.Inside) : now.Inside), Menu.Scale);
             if (piece.Text is { } text)
-                _ui.Text(_on, _ui.Font(piece.Font, piece.FontScale), text, inside.Left, inside.Top, Menu.ColorOf(piece), clip);
+                Text(piece, text, new Vector2(now.Inside.Left, now.Inside.Top), clip);
         }
     }
 
-    private static Rect2 Rect(ScreenRect r) => new(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+    /// <summary>A piece's text from a corner, which goes on whole pixels of the menus', or with a native menu's on those of the window that are nearest.</summary>
+    private void Text(MenuPiece piece, TextRun text, Vector2 at, Rect2? clip)
+    {
+        var whole = (Vector2I)at.Floor();
+        var past = IsNative ? at - whole : Vector2.Zero;
+        if (past != Vector2.Zero)
+        {
+            _on.SetTransform(past);
+            clip = clip is { } cut ? cut with { Position = cut.Position - past } : null;
+        }
+        _ui.Text(_on, _ui.Font(piece.Font, piece.FontScale), text, whole.X, whole.Y, Menu.ColorOf(piece), clip);
+        if (past != Vector2.Zero)
+            _on.SetTransform(Vector2.Zero);
+    }
 
-    private static Rect2I? Cut(ScreenRect? clip) => clip is { } c ? new Rect2I(c.Left, c.Top, Math.Max(c.Right - c.Left, 0), Math.Max(c.Bottom - c.Top, 0)) : null;
+    private static Rect2 Rect(MenuRect r) => new(r.Left, r.Top, r.Width, r.Height);
+
+    private static Rect2? Cut(MenuRect? clip) => clip is { } c ? new Rect2(c.Left, c.Top, Math.Max(c.Width, 0), Math.Max(c.Height, 0)) : null;
 }

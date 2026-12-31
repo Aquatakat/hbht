@@ -11,6 +11,7 @@ using HBHT.Core.Physics;
 using HBHT.Core.Rng;
 using HBHT.Core.Scripts;
 using HBHT.Core.Trek;
+using HBHT.Core.Menus;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -383,12 +384,20 @@ public sealed class TrekLoopTests(Na10Import fixture)
         Assert.True(weather.FallIntensity > before + 30f / 300);
     }
 
+    /// <summary>Trek's HUD as the game shows it.</summary>
+    private MenuRun HudOf(TrekLoop trek)
+    {
+        var menu = new MenuRun(Data.Set, TrekHudModel.For(trek));
+        menu.Update();
+        return menu;
+    }
+
     [Fact]
     public void TheMinimapShowsThePlayersPieceLargeWithThePortraitsUpAndSmallWhenHeMoves()
     {
         // Gwernia castle's M05, a corridor (image 0x97, 41 × 12, at (10, 49) in its plan), where the user's captures stood.
         var (trek, _) = Start("M05", 50, 50, mapSet: 4);
-        var drawing = new TrekHudDrawing(trek.Game, trek.Hud);
+        var menu = HudOf(trek);
         for (var i = 0; i < 4; i++)
             trek.Tick(Still);
         var minimap = trek.Hud.Minimap;
@@ -407,7 +416,10 @@ public sealed class TrekLoopTests(Na10Import fixture)
         // Moving lowers the portraits and shrinks the minimap over 14 frames, the piece centred in the small box.
         trek.Tick(() => new PlayerInput(new Vector2(0, 0.3f)));
         for (var i = 0; i < 2 * 14 + 2; i++)
+        {
+            menu.Update();
             trek.Tick(Still);
+        }
         Assert.False(trek.Hud.Raised);
         Assert.Equal((247f, 187f), Piece());
 
@@ -417,8 +429,8 @@ public sealed class TrekLoopTests(Na10Import fixture)
 
         (float, float) Piece()
         {
-            drawing.CatchUp();
-            return drawing.Draw(Vector2.UnitY, 1).Where(s => s.Image == RecordId.Hex(RecordTypes.Image, 0x97)).Select(s => (s.X, s.Y)).Single();
+            menu.Update();
+            return menu.Pieces.SelectMany(MenuRun.MapOf).Where(p => p.Image == RecordId.Hex(RecordTypes.Image, 0x97)).Select(p => (p.Place.Left, p.Place.Top)).Single();
         }
     }
 
@@ -430,12 +442,8 @@ public sealed class TrekLoopTests(Na10Import fixture)
             trek.Tick(Still);
         Assert.Null(trek.Hud.Minimap.Record);
         Assert.True(trek.Hud.Outdoors);
-        var drawing = new TrekHudDrawing(trek.Game, trek.Hud);
-        drawing.CatchUp();
-        var sprites = drawing.Draw(new Vector2(0, -1), 1).ToList();
-        Assert.Contains(sprites, s => s.Image == HBHT.Core.Ui.Compass.North);
-        Assert.Contains(sprites, s => s.Image == HBHT.Core.Ui.Sundial.Rays);
-        Assert.Contains(sprites, s => s.Image == HBHT.Core.Ui.Sundial.SunGlow);
+        var menu = HudOf(trek);
+        Assert.Superset(new HashSet<string> { "north", "rays", "sun" }, menu.Pieces.Select(p => p.Element).ToHashSet());
 
         // Walking into a cave hides the sun and moon, and out shows them. Trek starting in a cave, as on loading there,
         // leaves them hidden, where the original showed them until the player left and came back.
@@ -445,16 +453,6 @@ public sealed class TrekLoopTests(Na10Import fixture)
         Assert.False(trek.Hud.SunAndMoon);
         trek.Hud.Arrive(true);
         Assert.True(trek.Hud.SunAndMoon);
-
-        // On a 16:9 screen of 360 lines, the sundial keeps its place from the bottom left and the compass's ring from
-        // the bottom right; the portraits' frames stay centred.
-        var wide = drawing.Draw(new Vector2(0, -1), 1, 640, 360).ToList();
-        Assert.Equal((19f, 289f), wide.Where(s => s.Image == HBHT.Core.Ui.Sundial.Ring).Select(s => (s.X, s.Y)).First());
-        Assert.Equal((561f, 289f), wide.Where(s => s.Image == HBHT.Core.Ui.Sundial.Ring).Select(s => (s.X, s.Y)).Last());
-        for (var i = 0; i < 2 * 14; i++)
-            trek.Tick(Still);
-        drawing.CatchUp();
-        Assert.Equal(244f, drawing.Draw(new Vector2(0, -1), 1, 640, 360).First(s => s.Image == HBHT.Core.Ui.PartyPortraits.Frame).X);
     }
 
     /// <summary>

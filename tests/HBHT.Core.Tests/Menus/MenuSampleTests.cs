@@ -37,6 +37,7 @@ public sealed class MenuSampleTests(MenuWorld world) : IClassFixture<MenuWorld>
             MenuValueKind.Text => has is string,
             MenuValueKind.Flag => has is bool,
             MenuValueKind.Number => has is int,
+            MenuValueKind.Measure => has is float,
             _ => has is null or RecordId { Type: RecordTypes.Image },
         }, $"{value.Name} is {has}");
     }

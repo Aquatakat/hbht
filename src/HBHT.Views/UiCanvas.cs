@@ -27,6 +27,7 @@ public sealed class UiCanvas
     private Rid _item;
     private bool _isBoxes;
     private Transform2D _transform = Transform2D.Identity;
+    private Rect2? _cut;
 
     public UiCanvas(CanvasItem view)
     {
@@ -81,6 +82,15 @@ public sealed class UiCanvas
             RenderingServer.CanvasItemAddSetTransform(_item, _transform);
     }
 
+    /// <summary>Has all that's drawn from here on be cut to a rectangle of the view's, whatever way it's turned, or no longer.</summary>
+    internal void Cut(Rect2? to)
+    {
+        if (to == _cut)
+            return;
+        _cut = to;
+        Next(null);
+    }
+
     /// <summary>A plain rectangle.</summary>
     public void Fill(Rect2 rect, Color color) => RenderingServer.CanvasItemAddRect(Item, rect, color);
 
@@ -125,7 +135,7 @@ public sealed class UiCanvas
         for (var i = 0; i < _itemsUsed; i++)
             RenderingServer.CanvasItemClear(_items[i]);
         (_itemsUsed, _boxesUsed, _isBoxes, _isKnown) = (0, 0, false, false);
-        (_item, _transform) = (_view.GetCanvasItem(), Transform2D.Identity);
+        (_item, _transform, _cut) = (_view.GetCanvasItem(), Transform2D.Identity, null);
     }
 
     private void Next(BoxMaterial? box)
@@ -140,6 +150,9 @@ public sealed class UiCanvas
         _item = _items[_itemsUsed++];
         _isBoxes = box is not null;
         RenderingServer.CanvasItemSetMaterial(_item, box?.Rid ?? default);
+        // An item cuts what's on it to its own rectangle, which is given to it here.
+        RenderingServer.CanvasItemSetClip(_item, _cut is not null);
+        RenderingServer.CanvasItemSetCustomRect(_item, _cut is not null, _cut ?? default);
         RenderingServer.CanvasItemAddSetTransform(_item, _transform);
     }
 

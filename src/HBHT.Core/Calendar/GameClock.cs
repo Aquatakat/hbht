@@ -55,6 +55,12 @@ public sealed class GameClock(CalendarRecord calendar)
     /// <summary>The day of the season, from 0.</summary>
     public int DayOfSeason => (int)(Time % Season / Day);
 
+    /// <summary>The days in each half of a season, which the calendar has a page for; the first has an odd one over.</summary>
+    public int DaysPerHalf => (calendar.WeeksPerSeason * calendar.DaysPerWeek + 1) / 2;
+
+    /// <summary>The name of the season's half that it is, as THE EARTH SEASON or LATE EARTH SEASON.</summary>
+    public string SeasonName => calendar.Seasons[(int)(Time / Season) % calendar.Seasons.Count] is var name && DayOfSeason >= DaysPerHalf ? name.Second : name.First;
+
     private PartOfDay PartAt(int hour)
     {
         var from = calendar.PartsOfDay;
@@ -168,8 +174,10 @@ public sealed class GameClock(CalendarRecord calendar)
             var day = (int)(Time / Day % (uint)moon.Days);
             var hour = (int)(Time % Day / Hour);
             var last = moon.Turns[^1];
-            foreach (var turn in moon.Turns)
+            // Asked for at every frame, so with no enumerator made.
+            for (var i = 0; i < moon.Turns.Count; i++)
             {
+                var turn = moon.Turns[i];
                 if (turn.Day > day || turn.Day == day && turn.Hour > hour)
                     break;
                 last = turn;

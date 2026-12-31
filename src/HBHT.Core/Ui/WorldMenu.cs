@@ -52,12 +52,10 @@ public sealed class WorldMenu
         _cannotCamp = camping.CannotCamp;
         _canCamp = Camping.Allowed(plugins, place);
 
-        var calendar = game.Clock.Calendar;
         var dayOfSeason = game.Clock.DayOfSeason;
-        // The days in each half of a season, at most the 28 the calendar is painted with; the first has an odd one over.
-        var half = (calendar.WeeksPerSeason * calendar.DaysPerWeek + 1) / 2;
-        var name = calendar.Seasons[game.Clock.Date.Season];
-        SeasonName = dayOfSeason >= half ? name.Second : name.First;
+        // At most the 28 the calendar is painted with.
+        var half = game.Clock.DaysPerHalf;
+        SeasonName = game.Clock.SeasonName;
         // The grid starts on its fourth column.
         var cell = dayOfSeason % half + 3;
         var (row, column) = (cell / 7, cell % 7);

@@ -1,3 +1,4 @@
+using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
@@ -9,7 +10,10 @@ namespace HBHT.Core.Menus;
 /// </summary>
 /// <param name="values">Every value its kind has, by name (<see cref="MenuModels"/>).</param>
 /// <param name="lists">Every list, by name, each row with its values.</param>
-public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object?> values, IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> lists) : IMenuModel
+/// <param name="moves">What the moving values among those are so many ticks in, or null for a kind with none.</param>
+/// <param name="map">The minimap, for a kind that has one.</param>
+public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object?> values, IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> lists,
+    Func<string, int, float>? moves = null, IMinimap? map = null) : IMenuModel
 {
     /// <summary>How many ticks it stays gone before it comes back, as it's replayed.</summary>
     public const int Rest = 20;
@@ -18,8 +22,23 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
     // The tick it had wholly faded out at, as it's replayed.
     private int? _goneAt;
     private bool _comesBack;
+    // How long what moves by itself has.
+    private int _moved;
 
     public MenuKind Kind => kind;
+
+    /// <summary>Whether what moves by itself does.</summary>
+    public bool Moves => moves is not null;
+
+    /// <summary>Whether that's held where it is.</summary>
+    public bool IsHeld { get; set; }
+
+    /// <summary>Holds what moves by itself as it was to begin with, for a picture that's the same each time.</summary>
+    public void HoldAtStart() => (IsHeld, _moved) = (true, 0);
+
+    public IMinimap? Map => map;
+
+    public float Moving(string name) => moves?.Invoke(name, _moved) ?? throw new ArgumentException($"Nothing called {name} moves.", nameof(name));
 
     public int Ticks { get; private set; }
 
@@ -31,7 +50,7 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
 
     public int Version { get; private set; } = 1;
 
-    public object? Value(string name) => values[name];
+    public object? Value(string name) => MenuModels.Of(kind).Value(name) is { IsMoving: true } ? Moving(name) : values[name];
 
     public int Rows(string list) => lists[list].Count;
 
@@ -48,6 +67,18 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
         Version++;
     }
 
+    /// <summary>Has it be another of its kind from now on, so that what its menu glides does.</summary>
+    public void Become(MenuSample other)
+    {
+        (values, lists, moves, map, _moved) = (other._values, other._lists, other._moves, other.Map, 0);
+        _cursors.Clear();
+        Version++;
+    }
+
+    private IReadOnlyDictionary<string, object?> _values => values;
+    private IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> _lists => lists;
+    private Func<string, int, float>? _moves => moves;
+
     /// <summary>Has it go, and come back once it's gone.</summary>
     public void Replay()
     {
@@ -61,6 +92,8 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
     public void Step(bool isFading)
     {
         Ticks++;
+        if (!IsHeld)
+            _moved++;
         if (!_comesBack || isFading)
             return;
         _goneAt ??= Ticks;
@@ -109,9 +142,25 @@ public static class MenuSituations
         new("sign", "A sign, which no one says", p => Talk(p, "TO THE FERRY\nRing twice, and wait.", name: "", hasPortrait: false)),
     ];
 
+    private static readonly MenuSituation[] TrekHud =
+    [
+        new("day", "By day, with the portraits up", p => Trek(p)),
+        new("night", "By night", p => Trek(p, hour: 1.5f)),
+        new("dusk", "At dusk", p => Trek(p, hour: 21.4f)),
+        new("portraits-down", "The portraits down", p => Trek(p, isRaised: false)),
+        new("minimap", "The minimap, whole", p => Trek(p, hasMap: true)),
+        new("minimap-small", "The minimap, small", p => Trek(p, hasMap: true, isRaised: false)),
+        new("cave", "In a cave", p => Trek(p, isCave: true)),
+        new("party-of-one", "A party of one", p => Trek(p, party: 1)),
+        new("party-of-four", "A party of four", p => Trek(p, party: 4)),
+        new("hurt", "Someone hurt", p => Trek(p, health: [0.2f])),
+        new("dead", "Someone dead", p => Trek(p, health: [1, 0])),
+    ];
+
     public static IReadOnlyList<MenuSituation> Of(MenuKind kind) => kind switch
     {
         MenuKind.Conversation => Conversation,
+        MenuKind.TrekHud => TrekHud,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "This kind of menu has nothing made up to show."),
     };
 
@@ -166,6 +215,83 @@ public static class MenuSituations
         {
             [MenuModels.Choices] = [.. Answers.Take(choices).Select((text, i) => new Dictionary<string, object?> { [MenuModels.ChoiceText] = text, [MenuModels.ChoiceNumber] = i + 1 })],
         });
+    }
+
+    /// <summary>How long a turn of the camera takes, and an hour of the day, where they go by themselves: slow enough to follow, and soon enough to be seen to move.</summary>
+    private const int TurnTicks = 16 * Cadence.TicksPerSecond, HourTicks = 6 * Cadence.TicksPerSecond;
+
+    /// <param name="health">How much of theirs the party has, in order, and all of it past the last.</param>
+    private static MenuSample Trek(PluginSet plugins, float hour = 10, bool isRaised = true, bool hasMap = false, bool isCave = false, int party = 3, float[]? health = null)
+    {
+        var map = hasMap ? SampleMap.Of(plugins) : null;
+        var player = plugins.TrySingleton<NewGameRecord>()?.Leader;
+        List<RecordId?> who = [player, .. plugins.IdsOf(RecordTypes.Entity).Where(e => e != player && PortraitOf(plugins, e) is not null).DistinctBy(e => PortraitOf(plugins, e)).Take(party - 1)];
+        var whole = (int)hour;
+        return new MenuSample(MenuKind.TrekHud, new Dictionary<string, object?>
+        {
+            [MenuModels.Raised] = isRaised,
+            [MenuModels.Outdoors] = !isCave && map is null,
+            [MenuModels.Sky] = !isCave,
+            [MenuModels.Minimap] = map is not null,
+            [MenuModels.Time] = $"{whole:00}:{(int)((hour - whole) * 60):00}",
+            [MenuModels.Date] = plugins.TrySingleton<CalendarRecord>()?.Seasons is [var season, ..] ? season.First : "",
+            [MenuModels.MoonPhase] = 2,
+            [MenuModels.MoonWaxing] = true,
+            [MenuModels.MoonPicture] = TrekHudModel.PictureOf((2, true)),
+            [MenuModels.Gold] = 1250,
+        }, new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>
+        {
+            [MenuModels.Party] = [.. Enumerable.Range(0, Characters.Party.MaxSize).Select(i => Member(i, i < party ? who.ElementAtOrDefault(i) : null, health is not null && i < health.Length ? health[i] : 1))],
+        }, Moving, map);
+
+        // The time's text stays, as a menu isn't laid out again for what moves.
+        float Moving(string name, int ticks)
+        {
+            // Not from due north, so that the letters are seen not to stand still.
+            var heading = (30 + ticks * 360f / TurnTicks) % 360;
+            var (east, north) = MathF.SinCos(heading * (MathF.PI / 180));
+            return name switch
+            {
+                MenuModels.Hour => (hour + (float)ticks / HourTicks) % 24,
+                MenuModels.Heading => heading,
+                MenuModels.HeadingNorth => north,
+                MenuModels.HeadingEast => east,
+                MenuModels.HeadingSouth => -north,
+                _ => -east,
+            };
+        }
+
+        IReadOnlyDictionary<string, object?> Member(int place, RecordId? id, float share)
+        {
+            var isThere = place < party;
+            var most = isThere ? 40 - 6 * place : 0;
+            var now = (int)MathF.Ceiling(most * share);
+            return new Dictionary<string, object?>
+            {
+                [MenuModels.MemberThere] = isThere,
+                [MenuModels.MemberName] = isThere ? (id is { } entity ? plugins.PeekString(entity, "name") : null) ?? "Someone" : "",
+                [MenuModels.MemberPortrait] = id is { } shown ? PortraitOf(plugins, shown) : null,
+                [MenuModels.MemberHealth] = most > 0 ? (float)now / most : 0f,
+                [MenuModels.MemberHealthNow] = now,
+                [MenuModels.MemberHealthMost] = most,
+                [MenuModels.MemberDead] = isThere && now == 0,
+                [MenuModels.MemberNumber] = place + 1,
+            };
+        }
+    }
+
+    /// <summary>The largest minimap there is, with the player halfway along its largest part, all of which has been seen.</summary>
+    private sealed record SampleMap(MapSetRecord Set, int? Section) : IMinimap
+    {
+        public bool IsSeen(int section) => true;
+
+        public static SampleMap? Of(PluginSet plugins)
+        {
+            if (plugins.All<MapSetRecord>(RecordTypes.MapSet).Where(s => s.Minimap is { Sections.Count: > 0 }).MaxBy(s => s.Minimap!.Sections.Count) is not { } set)
+                return null;
+            var part = set.Minimap!.Sections.Index().GroupBy(s => s.Item.Group).MaxBy(g => g.Count())!.ToList();
+            return new(set, part[part.Count / 2].Index);
+        }
     }
 
     /// <summary>The first with a portrait who isn't the player.</summary>

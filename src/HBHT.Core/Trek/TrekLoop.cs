@@ -436,6 +436,8 @@ public sealed partial class TrekLoop : IMapObjectHost
             var chunk = Chunks.ChunkAt(motion.Sphere.Position);
             Hud.Tick(Chunks.MapSet, chunk, chunk is null ? motion.Sphere.Position : motion.Sphere.Position - Chunks.Origin(chunk), Game.Flags);
         }
+        else if (!HudSeen)
+            Hud.Wait();
         // RenderVoxelScenes, as the frame is drawn.
         if (_drawFrame.Tick())
             PutOut();

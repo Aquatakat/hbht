@@ -205,7 +205,7 @@ The credits widget (game mode 0x13, `Credits.Frame` at `0x8001f648`, `Credits.St
 
 ## The trek HUD
 
-Trek's HUD (`draw_hud_elements`, `0x80020bd4`) is the sundial at the bottom left, the party's portraits at the bottom centre, and at the bottom right the minimap where the player's chunk has a piece, or else the compass under an outdoor sky (sky type 3), or nothing. `TrekHud` (`HBHT.Core.Ui`), which `TrekLoop` owns, is the rules: whether the portraits are up, whether the sun and moon show, and the `Minimap`'s piece, with those seen. They go on whatever is drawn. `TrekHudDrawing` is what `HudView` draws of them, with `Sundial`, `Compass`, `PartyPortraits` and `MinimapDrawing`.
+Trek's HUD (`draw_hud_elements`, `0x80020bd4`) is the sundial at the bottom left, the party's portraits at the bottom centre, and at the bottom right the minimap where the player's chunk has a piece, or else the compass under an outdoor sky (sky type 3), or nothing. `TrekHud` (`HBHT.Core.Ui`), which `TrekLoop` owns, is the rules: whether the portraits are up, whether the sun and moon show, and the `Minimap`'s piece, with those seen. They go on whatever is drawn. What's drawn of them is a [menu](menus.md#the-trek-hud), `aidyn:menu/trek_hud`, over `TrekHudModel`. This is what 1.0 draws, which that is held to.
 
 - **Drawn only in trek frames**, and not while a conversation or sign shows (`diaClass->menu`), the pause menu, a shop, training or a cut-scene. Popups draw over it. Every colour and alpha is the scene's brightness times its own, so it fades with the screen.
 - **The images** are texture rectangles at quarter-pixel positions, texel × colour, blended (`borg8DlistInit` with flag 6, `Borg8_DrawSimple`). The rings and the frames have their feathering painted in.
@@ -252,9 +252,9 @@ The minimap (`MiniMap`, `minimap.cpp`) is pieces of a drawn plan, one per chunk 
 
 ### In the port
 
-- **Frames:** the portraits' slide and the minimap's choice and animation step once every two ticks, the original's frame at an idealized 30 fps ([ADR 0017](../adr/0017-the-core-steps-every-tick.md)).
+- **Frames:** the minimap's choice and its pieces' colours step once every two ticks, the original's frame at an idealized 30 fps ([ADR 0017](../adr/0017-the-core-steps-every-tick.md)). What slides goes evenly, every tick, in as long.
+- **Where it isn't 1.0's to the pixel** is in [the menu's own list](menus.md#the-trek-hud).
 - **The fade:** the runtime's fade is a black overlay on trek's whole UI screen, so the HUD is drawn at full brightness under it, where the original dims each colour and alpha.
-- **Not ported yet:** the editor showing the HUD.
 
 ## The battle screen
 
