@@ -363,6 +363,9 @@ public sealed class MenuRun
         return null;
     }
 
+    /// <summary>Every 3D scene that its elements may show, for a view to have read before they do.</summary>
+    public IEnumerable<RecordId> ScenesUsed => _plan?.Scenes.Select(p => MenuShownScene.Drawn(p.Element.Scene!, _plugins)).OfType<RecordId>().Distinct() ?? [];
+
     /// <summary>What a press on a point of the screen asks for, of what's drawn last there, or null.</summary>
     public MenuPress? PressAt(float x, float y)
     {

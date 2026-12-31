@@ -152,9 +152,10 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         _craftingLayer.Draw += DrawCrafting;
         _detailsLayer.Draw += DrawDetails;
         _overlay.Draw += DrawOverlay;
-        // The veil's image is made now, as the menu first opens, rather than as a tab is first slid from.
-        _ui.Images.Plain(MenuImages.PartyTab, PlainPatches);
     }
+
+    /// <summary>Makes the veil's image, which would halt the game as a tab was first slid from.</summary>
+    public static void Load(PluginSet plugins) => UiPainter.For(plugins).Images.Plain(MenuImages.PartyTab, PlainPatches);
 
     /// <summary>What the tab shows and takes the presses: the tab, the barter state or the training state, which the runtime's menu starts afresh each time it opens.</summary>
     public IPartyWindow Window

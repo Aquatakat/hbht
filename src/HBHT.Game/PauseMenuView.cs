@@ -52,6 +52,10 @@ public partial class PauseMenuView : CanvasLayer
         _frame.Host("journal", _journal = new JournalView(plugins));
         _theatre = new MenuView(plugins, TheatreModel.None, prompts: prompts);
         _over = new MenusOver(plugins, _screen, _frame, prompts);
+        // What takes longest to make is made as the game loads, and not as the menu first opens.
+        _frame.LoadScenes();
+        PartyTabView.Load(plugins);
+        WorldTabView.Load(plugins);
     }
 
     /// <summary>Whether the menu is drawn: from its opening until the core says it has closed.</summary>

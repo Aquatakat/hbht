@@ -131,6 +131,13 @@ public partial class MenuView : Control
         CatchUp();
     }
 
+    /// <summary>Reads its 3D scenes now, where the first draw of each would halt the game for as long as that takes.</summary>
+    public void LoadScenes()
+    {
+        foreach (var scene in Menu.ScenesUsed)
+            (_models ??= new Models(_plugins)).Instantiate(scene)?.Free();
+    }
+
     /// <summary>A point of the window, as a mouse event gives it, in the menu's own units, wherever on its screen it is and however large.</summary>
     public Vector2 FromWindow(Vector2 point) => GetGlobalTransform().AffineInverse() * Screen!.ToCanvas(point);
 

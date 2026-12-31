@@ -93,6 +93,8 @@ internal sealed class MenuPlan
     public List<Part> Parts { get; }
 
     /// <summary>The elements that show the minimap, as each does it at a pace of its own, there or not.</summary>
+    public IEnumerable<Part> Scenes => All(Parts).Where(p => p.Element.Scene is not null);
+
     public IEnumerable<Part> Maps => All(Parts).Where(p => p.Element.Map is not null);
 
     /// <summary>Whether any of its texts shows a button.</summary>

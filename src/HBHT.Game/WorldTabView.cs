@@ -64,8 +64,10 @@ public partial class WorldTabView : Control, IPauseTab<WorldMenu>
         Name = "World tab";
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.FullRect);
-        _ui.Images.Plain(MenuImages.WorldTab, PlainPatches);
     }
+
+    /// <summary>Makes the veil's image, which would halt the game as a tab was first slid from.</summary>
+    public static void Load(PluginSet plugins) => UiPainter.For(plugins).Images.Plain(MenuImages.WorldTab, PlainPatches);
 
     public WorldMenu Menu { get; set; }
 

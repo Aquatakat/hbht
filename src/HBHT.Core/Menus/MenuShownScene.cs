@@ -17,7 +17,7 @@ public sealed class MenuShownScene
     {
         (Element, Record) = (element, record);
         _actor = record.Of.Type == RecordTypes.Actor ? plugins.TryGet<ActorRecord>(record.Of) : null;
-        Scene = _actor?.Scene ?? (record.Of.Type == RecordTypes.Scene ? record.Of : null);
+        Scene = Drawn(record, plugins);
         _track = record.Track is { } track ? scope.TrackOf(track) : null;
         _most = record.Holds is { At: { } at } holds && (holds.While is not { } gate || scope.Opens(gate)) ? at : null;
         (_x, _turn) = (scope.Number(record.X, 0), scope.Number(record.Turn, 0));
@@ -25,6 +25,10 @@ public sealed class MenuShownScene
             Animation = record.Request is { } request ? Asked(request) : record.Animation ?? (_actor is null ? null : _actor.StateAt(_actor.InitialState)?.Animation);
         Shows = record.Show is { } show ? [.. show.Where(s => s is not null).Select(PartOf)] : null;
     }
+
+    /// <summary>The scene that's drawn for an element's, or null where there's none to be had.</summary>
+    internal static RecordId? Drawn(MenuScene record, PluginSet plugins) =>
+        record.Of.Type == RecordTypes.Actor ? plugins.TryGet<ActorRecord>(record.Of)?.Scene : record.Of.Type == RecordTypes.Scene ? record.Of : null;
 
     /// <summary>The element's name.</summary>
     public string Element { get; }
