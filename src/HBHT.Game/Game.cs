@@ -470,9 +470,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         AddChild(_cinematic);
         _credits = new CreditsLayer(plugins);
         AddChild(_credits);
-        _titleLayer = new TitleLayer(plugins, _models!, _prompts);
+        _titleLayer = new TitleLayer(plugins, _models!, _prompts!);
         AddChild(_titleLayer);
-        _shortPause = new ShortPauseLayer(plugins, _prompts);
+        _shortPause = new ShortPauseLayer(plugins, _prompts!);
         AddChild(_shortPause);
     }
 
@@ -517,7 +517,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         ApplyMsaa();
         // The menus that aren't records yet are drawn at the size of the style that's picked, and those that are as their records have them in that.
         var style = _styles.Of(s.MenuStyle);
-        foreach (var screen in new[] { _backdrop?.Screen, _cinematic?.Screen, _credits?.Screen, _titleLayer?.Screen, _shortPause?.Screen, _trekScreen })
+        foreach (var screen in new[] { _backdrop?.Screen, _cinematic?.Screen, _credits?.Screen, _trekScreen })
         {
             if (screen is null)
                 continue;
@@ -526,8 +526,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         }
         _trekLayers?.Restyle(style);
         _menu?.Restyle(style, s.UiFilter);
-        _titleLayer?.Restyle(style);
-        _shortPause?.Restyle(style);
+        _titleLayer?.Restyle(style, s.UiFilter);
+        _shortPause?.Restyle(style, s.UiFilter);
     }
 
     /// <summary>The window's mode and size as last carried out or taken from the window, so a change of any other setting leaves it be.</summary>

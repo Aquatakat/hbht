@@ -1,3 +1,5 @@
+using HBHT.Plugins;
+
 namespace HBHT.Core.Ui;
 
 /// <summary>The System tab's pages (<see cref="ISystemPage"/>): what the stick, A, B and the mouse do on each.</summary>
@@ -28,7 +30,7 @@ public sealed partial class SystemMenu
                 case SystemItem.NewGame:
                     // The name entry on the new game's leader, Alaron (IntroMenu.ShowNameEntry, 0x800437f8).
                     menu.FadeFrom();
-                    menu.Rename = new NameEntry(menu.Party.Leader?.Name ?? "");
+                    menu.Rename = menu.EnterName(menu.Party.Leader?.Name ?? "");
                     menu._page = new RenamePage(menu);
                     return null;
                 case SystemItem.LoadGame or SystemItem.SaveGame:
@@ -38,7 +40,7 @@ public sealed partial class SystemMenu
                     return null;
                 case SystemItem.Options:
                     menu.FadeFrom();
-                    menu.Options = new OptionsMenu(menu.Settings, inGame: !menu.Title, menu._screen(), menu._renderer, Menus.MenuStyles.For(menu._plugins));
+                    menu.Options = menu.MakeOptions();
                     menu._page = new OptionsPage(menu);
                     return null;
                 case SystemItem.Theater:
@@ -109,20 +111,21 @@ public sealed partial class SystemMenu
             if (menu.Overlay.Choice is { } choice)
                 return menu.AnswerRenderer(choice.Choices.Cursor);
             var options = menu.Options!;
-            var before = options.Copy();
+            var before = options.Page;
             switch (options.Accept())
             {
                 case OptionLink.RenameCharacter when menu.Party.Leader is { } leader:
-                    menu.FadeFrom(before);
-                    menu.Rename = new NameEntry(leader.Name);
+                    menu.FadeFrom();
+                    options.Leave();
+                    menu.Rename = menu.EnterName(leader.Name);
                     menu._page = new RenamePage(menu);
                     break;
                 case OptionLink.Renderer:
                     menu.AskRenderer();
                     break;
                 default:
-                    if (options.Page != before.Page)
-                        menu.FadeFrom(before);
+                    if (options.Page != before)
+                        menu.FadeFrom();
                     break;
             }
             return null;
@@ -138,11 +141,10 @@ public sealed partial class SystemMenu
                 return true;
             }
             var options = menu.Options!;
-            var before = options.Copy();
             if (!options.Back())
                 menu.ToList();
             else
-                menu.FadeFrom(before);
+                menu.FadeFrom();
             return true;
         }
 

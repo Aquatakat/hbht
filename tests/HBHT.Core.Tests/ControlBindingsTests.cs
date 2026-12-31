@@ -1,5 +1,6 @@
 using HBHT.Core.Controls;
 using HBHT.Core.Ui;
+using HBHT.Plugins;
 
 namespace HBHT.Core.Tests;
 
@@ -315,20 +316,6 @@ public class ControlBindingsTests : IDisposable
         Assert.Equal(["Invert Camera Y", "Reset to Defaults"], options.Rows.Rows.TakeLast(2).Select(r => r.Label));
     }
 
-    /// <summary>The wheel's scroll of a page holds while the pointer points at rows, and the keys moving the cursor let it go.</summary>
-    [Fact]
-    public void TheWheelsScrollHoldsUntilTheCursorMovesByKey()
-    {
-        var options = ControlsPage(new Settings());
-        Assert.Null(options.ViewFirst);
-
-        options.ScrollTo(5);
-        options.Point(12);
-        Assert.Equal(5, options.ViewFirst);
-        options.MoveCursor(1);
-        Assert.Null(options.ViewFirst);
-    }
-
     [Fact]
     public void ThePromptBindsTheNextInputOfItsDevice()
     {
@@ -412,21 +399,6 @@ public class ControlBindingsTests : IDisposable
 
         Assert.DoesNotContain("None", options.Rows.Current!.Values);
         Assert.Equal(3, options.Rows.Current.Steps);
-    }
-
-    [Fact]
-    public void TheFadingCopyShowsTheSameDevice()
-    {
-        var settings = new Settings();
-        var options = ControlsPage(settings);
-        options.Point(RowOf(options, GameControls.Sneak));
-        options.Clear();
-
-        Assert.Empty(settings.Controls.Get(GameControls.Sneak, Keys));
-        // The copy the page fades out with shows the same device.
-        options.Point(0);
-        options.Change(1);
-        Assert.Equal(ControlDevice.Controller, options.Copy().Device);
     }
 
     private static string[] Split(string list) => list.Split(' ', StringSplitOptions.RemoveEmptyEntries);

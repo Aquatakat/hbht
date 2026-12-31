@@ -385,6 +385,13 @@ internal static partial class MenuRules
                 if (e is { Wrap: true, Ellipsis: true })
                     yield return ("ellipsis", $"{name}'s text goes on under itself (wrap) or is cut short (ellipsis), not both.");
             }
+            if (e.Narrow is { } narrow)
+            {
+                if (e.Text is null || e.MaxWidth is null)
+                    yield return ("narrow", $"{name} has a narrow look, which is for a text that would be wider than its maxWidth, so it needs both.");
+                else if (narrow.Type == RecordTypes.MenuLook && set.TryGet<MenuLookRecord>(narrow) is { Color: null })
+                    yield return ("narrow", $"{name} has text, and {narrow} has no color to draw it in.");
+            }
 
             IEnumerable<(string, string)> Bindable<T>(string field, MenuValue<T>? value, Func<T, bool> isInRange, string range) where T : struct => Value(name, field, value, scope, isInRange, range);
         }

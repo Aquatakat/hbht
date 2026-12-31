@@ -84,7 +84,7 @@ public sealed class MenuStyles
     {
         var all = plugins.All<MenuStyleRecord>().Order(InOrder).ToList();
         var own = all.Where(s => menu.Styles?.GetValueOrDefault(s.Id) is not null).ToList();
-        var looks = menu.Elements.Values.Select(e => e.Look).OfType<RecordId>().ToHashSet();
+        var looks = menu.Elements.Values.SelectMany(e => new[] { e.Look, e.Narrow }).OfType<RecordId>().ToHashSet();
         return [.. own.Count > 0 ? own : [For(plugins).Offered[0]], .. all.Where(s => !own.Contains(s) && looks.Any(l => LookFor(l, s) != l))];
     }
 
@@ -93,7 +93,7 @@ public sealed class MenuStyles
     {
         return ToSee(plugins, menu).FirstOrDefault(s => Has(MenuPlan.Of(plugins, menu, s).Parts));
 
-        bool Has(List<MenuPlan.Part> parts) => parts.Any(p => p.Look?.Id == look || Has(p.Parts));
+        bool Has(List<MenuPlan.Part> parts) => parts.Any(p => p.Look?.Id == look || p.Narrow?.Look?.Id == look || Has(p.Parts));
     }
 
     /// <summary>What a style makes of a menu, in a sentence or two for its author.</summary>
@@ -101,7 +101,7 @@ public sealed class MenuStyles
     {
         var says = menu.Styles?.GetValueOrDefault(style.Id) is { } its ? $"Here the menu is {its.Height} {(menu.Resolution == MenuResolution.Native ? "units" : "lines")} tall and shows {its.Root}."
             : In(plugins, menu, style) is { } by ? $"The menu hasn't got this style, so it's as it is in {by.Style.Name}, {(by.Style.Lines == style.Lines ? "which has as many lines" : "whose lines are the nearest")}." : "The menu is in no style.";
-        var others = menu.Elements.Values.Select(e => e.Look).OfType<RecordId>().Distinct().Select(l => (Of: l, By: LookFor(l, style))).Where(l => l.By != l.Of).Select(l => $"{l.By} for {l.Of.Key}").ToList();
+        var others = menu.Elements.Values.SelectMany(e => new[] { e.Look, e.Narrow }).OfType<RecordId>().Distinct().Select(l => (Of: l, By: LookFor(l, style))).Where(l => l.By != l.Of).Select(l => $"{l.By} for {l.Of.Key}").ToList();
         return others.Count > 0 ? $"{says} Its looks: {string.Join(", ", others)}." : says;
     }
 

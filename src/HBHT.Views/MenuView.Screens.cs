@@ -99,7 +99,7 @@ public partial class MenuView
 
     private RecordId? PaperOf(string screen) => screen switch
     {
-        "system" => MenuImages.SystemTab,
+        "system" when Model.Kind is MenuKind.Pause or MenuKind.Part => MenuImages.SystemTab,
         "party" => MenuImages.PartyTab,
         "world" => MenuImages.WorldTab,
         "journal" when Model.Kind == MenuKind.Pause && Model.Moving(MenuModels.Journal) > 0 => MenuImages.Book,

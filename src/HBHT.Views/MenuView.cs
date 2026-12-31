@@ -158,6 +158,13 @@ public partial class MenuView : Control
         return Menu.RowAt(at.X, at.Y);
     }
 
+    /// <summary>Whether a row of a list's is anywhere in it (<see cref="MenuRun.Has"/>).</summary>
+    public bool Has(string list, int row)
+    {
+        CatchUp();
+        return Menu.Has(list, row);
+    }
+
     /// <summary>What a press on a point of it asks for, or null.</summary>
     public MenuPress? PressAt(Vector2 at)
     {
@@ -252,7 +259,11 @@ public partial class MenuView : Control
                 _ui.Slices(on, slices, Rect(now.Box), clip: Cut(now.Clip), scale: Menu.Scale);
             var clip = Cut(now.ClipInside);
             if (piece.Image is { } image)
+            {
+                if (image.Namespace == RecordId.EngineNamespace)
+                    _ui.Images.Know(image, Menu.Model.FileOf(image));
                 _ui.Picture(on, piece.Look?.Picture, image, Rect(now.Image), now.Tint, clip, Menu.Scale, now.Turn);
+            }
             if (piece.Scene is { } scene && _scenes.Of(scene) is { } view)
                 on.Port(view.Port.GetTexture(), new Rect2(now.Inside.Left + view.Shift, now.Inside.Top, view.Size), clip is { } cut ? cut.Intersection(Rect(now.Inside)) : null);
             if (piece.Screen is { } screen)

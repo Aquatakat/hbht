@@ -750,6 +750,20 @@ public sealed partial class PluginSet
         return Json(id);
     }
 
+    /// <summary>A menu as the base plugin has it, whatever mods do to it, or null for one that isn't its own.</summary>
+    public MenuRecord? MenuInBase(RecordId id)
+    {
+        foreach (var plugin in Plugins.Where(p => p.Manifest.Id == RecordId.BaseNamespace))
+        {
+            foreach (var file in plugin.RecordFiles().Where(f => Path.GetFileName(f).StartsWith("menus", StringComparison.Ordinal)))
+            {
+                if (JsonNode.Parse(plugin.ReadJson(file).Span) is JsonArray all && all.OfType<JsonObject>().FirstOrDefault(o => (string?)o["id"] == id.ToString()) is { } its)
+                    return MenuRecord.WhatReads(its);
+            }
+        }
+        return null;
+    }
+
     /// <summary>The record's JSON without noting that it was looked at, or null for one that can't be read either.</summary>
     internal JsonObject? Peek(RecordId id)
     {

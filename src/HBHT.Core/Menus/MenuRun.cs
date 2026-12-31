@@ -42,7 +42,7 @@ public sealed class MenuRun
     {
         Prompts = prompts ?? new ButtonPrompts();
         _keepsPlaces = keepsPlaces;
-        _imageSize = plugins.ImageSize;
+        _imageSize = image => image.Namespace == RecordId.EngineNamespace ? IMenuModel.PictureSize : plugins.ImageSize(image);
         (_plugins, Model, _ticks) = (plugins, model, model.Ticks);
         Picked = style ?? MenuStyles.For(plugins).Offered[0];
         if ((menu ?? MenuPlan.Used(plugins, model.Kind)) is { } used)
@@ -168,6 +168,22 @@ public sealed class MenuRun
 
     /// <summary>Where each row of its lists can be pointed at, as they're laid out.</summary>
     public IReadOnlyList<MenuRowPlace> Rows => _laid.Rows;
+
+    /// <summary>Whether a row of a list's is anywhere in what it draws, in sight or only scrolled out of it.</summary>
+    public bool Has(string list, int row)
+    {
+        for (var i = 0; i < _laid.Rows.Count; i++)
+        {
+            if (_laid.Rows[i] is var its && its.Row == row && its.List == list && !its.HasNone)
+                return true;
+        }
+        for (var i = 0; i < _laid.Windows.Count; i++)
+        {
+            if (_laid.Windows[i].Scroller is var scroller && scroller.List == list && row < scroller.Count && scroller.HeightOf(row) > 0)
+                return true;
+        }
+        return false;
+    }
 
     /// <summary>Has it laid out for a screen of a size, in its units. Until it's told, that's a 4:3 one of its height.</summary>
     public void Resize(int width, int height) => _screen = (width, height);

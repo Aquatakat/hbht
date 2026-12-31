@@ -49,6 +49,12 @@ public interface IMenuModel
     /// <summary>The minimap, for a kind of menu that has one.</summary>
     IMinimap? Map => null;
 
+    /// <summary>The file of a picture that's the engine's own (<see cref="RecordId.OfEngine"/>), such as a save's, or null for any other.</summary>
+    string? FileOf(RecordId image) => null;
+
+    /// <summary>How large the engine's own pictures are drawn where a menu doesn't say, in the original's pixels: as the save screens have a save's.</summary>
+    static (int Width, int Height) PictureSize => (104, 78);
+
     /// <summary>How many rows a list has.</summary>
     int Rows(string list);
 

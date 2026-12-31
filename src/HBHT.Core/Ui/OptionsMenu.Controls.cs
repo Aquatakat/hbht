@@ -1,5 +1,6 @@
 using System.Globalization;
 using HBHT.Core.Controls;
+using HBHT.Plugins;
 
 namespace HBHT.Core.Ui;
 
@@ -7,7 +8,11 @@ namespace HBHT.Core.Ui;
 /// <param name="Control">The control's ID.</param>
 /// <param name="Device">The device whose input it takes.</param>
 /// <param name="TicksLeft">The ticks until it gives up, changing nothing.</param>
-public sealed record ControlPrompt(string Control, ControlDevice Device, int TicksLeft);
+public sealed record ControlPrompt(string Control, ControlDevice Device, int TicksLeft)
+{
+    /// <summary>The seconds, a part of one as a whole one.</summary>
+    public int SecondsLeft => (TicksLeft + 59) / 60;
+}
 
 public sealed partial class OptionsMenu
 {
@@ -33,7 +38,7 @@ public sealed partial class OptionsMenu
 
     /// <summary>The prompt's text, in the cell it binds: "Press a Key... 5".</summary>
     public string? PromptText => Prompt is { } prompt
-        ? $"{(prompt.Device == ControlDevice.Keyboard ? "Press a Key..." : "Press a Button...")} {(prompt.TicksLeft + 59) / 60}"
+        ? $"{(prompt.Device == ControlDevice.Keyboard ? "Press a Key..." : "Press a Button...")} {prompt.SecondsLeft}"
         : null;
 
     /// <summary>What clears a binding on the device shown, for the page's foot: the menus' Appraise.</summary>
@@ -52,7 +57,7 @@ public sealed partial class OptionsMenu
     {
         List<OptionRow> rows =
         [
-            new("Device", OptionKind.Choice, () => (int)Device, v =>
+            new(OptionSetting.Device, "Device", OptionKind.Choice, () => (int)Device, v =>
             {
                 Device = (ControlDevice)v;
                 Rows.Rows = ControlRows();
@@ -67,16 +72,16 @@ public sealed partial class OptionsMenu
         }
         if (Device == ControlDevice.Keyboard)
         {
-            rows.Add(new("Mouse Sensitivity", OptionKind.Choice, () => NearestIndex(Sensitivities, Settings.MouseSensitivity),
+            rows.Add(new(OptionSetting.MouseSensitivity, "Mouse Sensitivity", OptionKind.Choice, () => NearestIndex(Sensitivities, Settings.MouseSensitivity),
                 v => Settings.MouseSensitivity = Sensitivities[v], [.. Sensitivities.Select(s => s.ToString("0.##", CultureInfo.InvariantCulture) + "x")], GapBefore: true));
-            rows.Add(new("Invert Mouse Y", OptionKind.Choice, () => Settings.InvertMouseY ? 1 : 0, v => Settings.InvertMouseY = v == 1, ["Off", "On"]));
+            rows.Add(new(OptionSetting.InvertMouseY, "Invert Mouse Y", OptionKind.Choice, () => Settings.InvertMouseY ? 1 : 0, v => Settings.InvertMouseY = v == 1, ["Off", "On"]));
         }
         else
         {
-            rows.Add(new("Invert Camera Y", OptionKind.Choice, () => Settings.InvertCameraY ? 1 : 0, v => Settings.InvertCameraY = v == 1, ["Off", "On"],
+            rows.Add(new(OptionSetting.InvertCameraY, "Invert Camera Y", OptionKind.Choice, () => Settings.InvertCameraY ? 1 : 0, v => Settings.InvertCameraY = v == 1, ["Off", "On"],
                 GapBefore: true));
         }
-        rows.Add(new("Reset to Defaults", OptionKind.Command, () => 0, _ =>
+        rows.Add(new(OptionSetting.ResetToDefaults, "Reset to Defaults", OptionKind.Command, () => 0, _ =>
         {
             Bindings.Reset();
             Say("Controls Reset");
@@ -85,7 +90,7 @@ public sealed partial class OptionsMenu
     }
 
     private OptionRow BindingRow(GameControl control, string? heading) =>
-        new(control.Label, OptionKind.Binding, () => 0, _ => { }, [], Shown: () => Binding.Describe(Bindings.Get(control.Id, Device)),
+        new(OptionSetting.Control, control.Label, OptionKind.Binding, () => 0, _ => { }, [], Shown: () => Binding.Describe(Bindings.Get(control.Id, Device)),
             Control: control.Id, Heading: heading);
 
     /// <summary>A direction's row: its sources' combinations on the device, none first, but for an essential control, which needs one.</summary>
@@ -98,7 +103,7 @@ public sealed partial class OptionsMenu
             .Where(set => set.Count > 0 || !control.Essential)
             .OrderBy(set => set.Count)
             .ToList();
-        return new(control.Label, OptionKind.Choice,
+        return new(OptionSetting.Control, control.Label, OptionKind.Choice,
             () => Math.Max(0, sets.FindIndex(set => set.SequenceEqual(Bindings.Get(control.Id, device)))),
             v => Report(Bindings.SetSources(control.Id, device, sets[v])),
             [.. sets.Select(Binding.Describe)], Control: control.Id, Heading: heading);
@@ -112,6 +117,7 @@ public sealed partial class OptionsMenu
             case { Kind: OptionKind.Binding, Control: { } control }:
                 Prompt = new ControlPrompt(control, Device, PromptTicks);
                 Message = null;
+                Revision++;
                 return true;
             case { Kind: OptionKind.Command } command:
                 command.Set(0);
@@ -132,6 +138,7 @@ public sealed partial class OptionsMenu
         if (Prompt is not { } prompt || Binding.DeviceOf(binding) != prompt.Device || Binding.Reserved.Contains(binding))
             return false;
         Prompt = null;
+        Revision++;
         Report(Bindings.Rebind(prompt.Control, prompt.Device, binding));
         return true;
     }
@@ -158,14 +165,23 @@ public sealed partial class OptionsMenu
     private void Say(string? message)
     {
         Message = message;
+        Revision++;
         _messageTicks = message is null ? 0 : MessageTicks;
     }
 
     private void StepPrompt()
     {
         if (Prompt is { } prompt)
+        {
             Prompt = prompt.TicksLeft > 1 ? prompt with { TicksLeft = prompt.TicksLeft - 1 } : null;
+            // The seconds it shows.
+            if (Prompt is null || Prompt.SecondsLeft != prompt.SecondsLeft)
+                Revision++;
+        }
         if (_messageTicks > 0 && --_messageTicks == 0)
+        {
             Message = null;
+            Revision++;
+        }
     }
 }

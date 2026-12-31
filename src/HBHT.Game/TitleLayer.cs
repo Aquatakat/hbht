@@ -1,4 +1,5 @@
 using HBHT.Core.Controls;
+using HBHT.Core.Menus;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -7,26 +8,21 @@ using Godot;
 namespace HBHT.Game;
 
 /// <summary>
-/// The title screen over the world (<see cref="TitleScreen"/>): the intro cards on black, then over the fly-through's scenery the logo
-/// and PRESS START, and the menu, the System tab's pages on their feathered boxes (<see cref="SystemTabView"/> in the title's style).
-/// All of it is drawn in the original's 320 × 240 frame at the centre of a UI screen of its own, so it shrinks with the Menu Style
-/// setting as the menus do. The session steps the title; this draws what each tick left (<see cref="Draw"/>).
+/// The title screen over the world (<see cref="TitleScreen"/>): the menu used for it (docs/systems/menus.md#the-title-and-the-short-pause), which has the logo and PRESS START over the fly-through's scenery, and in that the
+/// intro cards on black, which are the game's own (<see cref="CardsView"/>), and the System tab's menus (<see cref="SystemMenusView"/>). The session steps the title; this draws what each tick left (<see cref="Draw"/>).
 /// </summary>
 public partial class TitleLayer : CanvasLayer
 {
     private readonly UiScreen _screen = new() { ForwardsMouse = true };
     private readonly ColorRect _black = new() { Name = "Cards' black", Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly ColorRect _fade = new() { Name = "Fade", Color = Colors.Transparent, MouseFilter = Control.MouseFilterEnum.Ignore };
-    private readonly TitleView _view;
-    private readonly SceneCardView _logo;
-    private readonly Control _views = new() { Name = "Views", MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly MenuView _frame;
+    private readonly CardsView _cards;
+    private readonly SystemMenusView _system;
     private readonly MenusOver _over;
-    private SystemTabView? _menu;
-    private readonly PluginSet _plugins;
 
-    public TitleLayer(PluginSet plugins, Models models, ButtonPrompts? prompts = null)
+    public TitleLayer(PluginSet plugins, Models models, ButtonPrompts prompts)
     {
-        _plugins = plugins;
         Name = "Title";
         // Over the cinematic's and the credits' layers: nothing else shows while the title does.
         Layer = PauseMenuView.MenuLayer + 2;
@@ -35,25 +31,24 @@ public partial class TitleLayer : CanvasLayer
         AddChild(_black);
         _screen.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_screen);
-        // The N64 logo's scene, over its caption.
-        _logo = new SceneCardView(models) { Visible = false };
-        _views.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        _views.AddChild(_logo);
-        _view = new TitleView(plugins);
-        _view.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        _views.AddChild(_view);
-        _over = new MenusOver(plugins, _screen, _views, prompts);
+        _frame = new MenuView(plugins, TitleModel.None, prompts: prompts);
+        _frame.PutAloneOn(_screen);
+        _frame.Host("cards", _cards = new CardsView(plugins, models));
+        _system = new SystemMenusView(plugins, prompts);
+        _frame.Host("system", _system.Tab);
+        _screen.Canvas.AddChild(new Clicks(_frame));
+        _over = new MenusOver(plugins, _screen, _frame, prompts);
         _fade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_fade);
     }
 
-    /// <summary>The UI screen the title is on, whose lines and filter the game sets.</summary>
+    /// <summary>The UI screen the title is on.</summary>
     public UiScreen Screen => _screen;
 
     /// <summary>Shows the title the session has started: its cards on black, or the title over the scenery.</summary>
     public void Show(TitleScreen title)
     {
-        _view.Title = title;
+        _frame.Model = new TitleModel(title);
         Visible = true;
         Draw(title);
     }
@@ -61,72 +56,93 @@ public partial class TitleLayer : CanvasLayer
     /// <summary>Draws the tick the session stepped: the card at its alpha, or the logo, PRESS START and the menu, and the fade out as it ends.</summary>
     public void Draw(TitleScreen title)
     {
-        _view.Title = title;
         _black.Visible = title.Phase == TitlePhase.Cards;
-        var cards = title.Cards;
-        var scene = cards?.Card as SceneCard;
-        _logo.Visible = scene is not null;
-        if (scene is not null)
-            _logo.Pose(scene, cards!.SceneAngle, cards.Alpha, _view.Origin);
-        if (title.Menu is { } menu)
-        {
-            if (_menu is null)
-            {
-                _menu = new SystemTabView(_plugins, menu);
-                _views.AddChild(_menu);
-            }
-            _menu.Menu = menu;
-            _menu.QueueRedraw();
-        }
-        _over.Show(title.Menu?.Popup);
         _fade.Color = new Color(0, 0, 0, 1 - title.Brightness);
-        _view.QueueRedraw();
+        Redraw();
     }
 
-    /// <summary>The title has ended: the layer hides, and the menu's view goes with this title's menu.</summary>
+    /// <summary>The title has ended: the layer hides, and shows nothing of it.</summary>
     public void End()
     {
         Visible = false;
-        _view.Title = null;
-        _logo.Visible = false;
-        _menu?.QueueFree();
-        _menu = null;
-        _over.Show(null);
+        _frame.Model = TitleModel.None;
+        Redraw();
     }
 
-    /// <summary>Shows its popups as another style has them, once the screen is as that and the settings have it.</summary>
-    public void Restyle(MenuStyleRecord style) => _over.Restyle(style);
+    /// <summary>Has it be as another style has it.</summary>
+    public void Restyle(MenuStyleRecord style, UiFilter filter)
+    {
+        _screen.Filter = filter;
+        _over.Restyle(style);
+    }
 
     /// <summary>Draws again at once what a press changed.</summary>
     public void Redraw()
     {
-        _view.QueueRedraw();
-        _menu?.QueueRedraw();
-        _over.Show(_view.Title?.Menu?.Popup);
+        var title = ((TitleModel)_frame.Model).Title;
+        _cards.Show(title?.Cards);
+        _system.Show(title?.Menu);
+        _over.Show(title?.Menu?.Popup);
     }
 
-    /// <summary>The cards and the logo, in the 320 × 240 frame at the screen's centre.</summary>
-    private sealed partial class TitleView : Control
+    /// <summary>
+    /// What takes the mouse until the menu is up (docs/systems/ui.md#input): a click is what the title's menu says, or A, which skips a card as it can be skipped and brings the list up.
+    /// </summary>
+    private sealed partial class Clicks : Control
+    {
+        private readonly MenuView _title;
+
+        public Clicks(MenuView title)
+        {
+            (_title, MouseFilter) = (title, MouseFilterEnum.Pass);
+            SetAnchorsPreset(LayoutPreset.FullRect);
+        }
+
+        // It's under the menu's own, which is only there once this has nothing to take.
+        public override bool _HasPoint(Vector2 point) => ((TitleModel)_title.Model).Title is { Menu: null };
+
+        public override void _GuiInput(InputEvent @event)
+        {
+            if (@event is not InputEventMouse mouse)
+                return;
+            var at = (InputEventMouse)mouse.Duplicate();
+            at.Position = _title.Screen!.ToWindow(mouse.Position);
+            if (MenuPointer.For(_title, _ => Pointed.Row).Take(_title, at))
+                AcceptEvent();
+        }
+    }
+
+    /// <summary>
+    /// The cards before the title, in the 320 × 240 frame at the screen's centre. They're the game's own, as one is a scene that a camera goes round.
+    /// </summary>
+    private sealed partial class CardsView : Control
     {
         private const int FrameWidth = UiFrame.Width, FrameHeight = UiFrame.Height;
 
         private readonly PluginSet _plugins;
         private readonly UiPainter _ui;
         private readonly UiCanvas _on;
+        private readonly SceneCardView _scene;
+        private IntroCards? _shown;
 
-        public TitleView(PluginSet plugins)
+        public CardsView(PluginSet plugins, Models models)
         {
-            _plugins = plugins;
-            _ui = UiPainter.For(plugins);
-            _on = new UiCanvas(this);
+            (_plugins, _ui, _on, MouseFilter) = (plugins, UiPainter.For(plugins), new UiCanvas(this), MouseFilterEnum.Ignore);
+            // The N64 logo's scene, under its caption.
+            AddChild(_scene = new SceneCardView(models) { Visible = false, ShowBehindParent = true });
         }
 
-        public TitleScreen? Title { get; set; }
-
-        /// <summary>Where the frame's corner is on the screen.</summary>
-        public Vector2I Origin => UiScreen.FrameOrigin((Vector2I)Size);
-
-        public override void _Ready() => MouseFilter = MouseFilterEnum.Pass;
+        public void Show(IntroCards? cards)
+        {
+            if (cards is null && _shown is null)
+                return;
+            _shown = cards;
+            var scene = cards?.Card as SceneCard;
+            _scene.Visible = scene is not null;
+            if (scene is not null)
+                _scene.Pose(scene, cards!.SceneAngle, cards.Alpha, UiScreen.FrameOrigin((Vector2I)Size));
+            QueueRedraw();
+        }
 
         public override void _Notification(int what)
         {
@@ -134,27 +150,12 @@ public partial class TitleLayer : CanvasLayer
                 QueueRedraw();
         }
 
-        /// <summary>
-        /// A click on a card or on PRESS START is A (docs/systems/ui.md#input), which skips a card as it can be skipped and brings the list up; the
-        /// list's own view, over this one, takes the clicks once it's up.
-        /// </summary>
-        public override void _GuiInput(InputEvent @event)
-        {
-            if (!UiPointer.Clicked(@event) || Title is not { Menu: null })
-                return;
-            UiPointer.Accept();
-            AcceptEvent();
-        }
-
         public override void _Draw()
         {
-            if (Title is not { } title)
+            if (_shown is not { Ended: false } cards)
                 return;
-            _on.SetTransform(Origin);
-            if (title.Cards is { Ended: false } cards)
-                Card(cards);
-            else if (title.LogoAlpha > 0)
-                Logo(title);
+            _on.SetTransform(UiScreen.FrameOrigin((Vector2I)Size));
+            Card(cards);
         }
 
         /// <summary>
@@ -190,16 +191,6 @@ public partial class TitleLayer : CanvasLayer
                 _ui.Text(_on, _ui.Slim, lines[i], (FrameWidth - _ui.Slim.Width(lines[i])) / 2, y, color);
                 y += IntroCards.TextPitch + (text.GapsAfter?.Contains(i) == true ? IntroCards.TextGap : 0);
             }
-        }
-
-        /// <summary>The logo's shadow, the logo over it, and PRESS START while it blinks on, all at the logo's alpha.</summary>
-        private void Logo(TitleScreen title)
-        {
-            var color = new Rgba(255, 255, 255, (byte)title.LogoAlpha);
-            _ui.Image(_on, TitleScreen.LogoShadow, TitleScreen.LogoShadowAt.X, TitleScreen.LogoShadowAt.Y, color: color);
-            _ui.Image(_on, TitleScreen.Logo, TitleScreen.LogoAt.X, TitleScreen.LogoAt.Y, color: color);
-            if (title.PressStartShown && title.Menu is null)
-                _ui.Image(_on, TitleScreen.PressStart, TitleScreen.PressStartAt.X, TitleScreen.PressStartAt.Y, color: color);
         }
 
         private void Centred(RecordId image, Rgba color)

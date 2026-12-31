@@ -16,7 +16,7 @@ public static class PauseMenus
 {
     public static readonly RecordId Scroll = RecordId.Named(RecordTypes.Menu, "scroll"), Pause = RecordId.Named(RecordTypes.Menu, "pause");
 
-    private static readonly RecordId Shade = RecordId.Named(RecordTypes.MenuLook, "pause_darkness");
+    internal static readonly RecordId Shade = RecordId.Named(RecordTypes.MenuLook, "pause_darkness");
 
     /// <summary>The scroll's actor, and what its record calls the parts of it: each roller, and the shadow the left one casts on the paper.</summary>
     internal const int ScrollActor = 0x0E6B;

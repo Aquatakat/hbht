@@ -160,7 +160,15 @@ public sealed class Settings
     public event Action? Changed;
 
     /// <summary>Says a setting changed, for whoever carries them out.</summary>
-    public void Notify() => Changed?.Invoke();
+    public void Notify()
+    {
+        Revision++;
+        Changed?.Invoke();
+    }
+
+    /// <summary>How many times that has been said, which what shows the settings goes by.</summary>
+    [JsonIgnore]
+    public int Revision { get; private set; }
 
     /// <summary>A copy of these settings, without whoever hears of this one's changes.</summary>
     public Settings Copy()

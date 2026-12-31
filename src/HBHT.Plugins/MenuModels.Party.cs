@@ -31,7 +31,7 @@ public static partial class MenuModels
     public const string ShownList = "list", ShownListNumber = "list.number";
 
     /// <summary>The member's lists, and what's in them.</summary>
-    public const string Items = "items", Stats = "stats", Skills = "skills", Spells = "spells", Experience = "experience";
+    public const string Stats = "stats", Skills = "skills", Spells = "spells", Experience = "experience";
 
     public const string RowName = "name", RowIcon = "icon", RowNumber = "number", ItemCount = "count", ItemWearer = "wearer", ItemWearerName = "wearer.name", ItemPrice = "price", RowValue = "value", RowChange = "change",
         RowRaised = "raised", RowLowered = "lowered", SpellRank = "rank", SpellAspect = "aspect", SpellSchool = "school", RowText = "text", RowLabel = "label";
@@ -51,7 +51,7 @@ public static partial class MenuModels
     public const string CraftingTitle = "title", CraftingTask = "task", CraftingRows = "rows", RowPortrait = "portrait", RowHealth = "health", HintText = "text";
 
     /// <summary>What they can ask for besides A and B.</summary>
-    public const string ShowsMember = "member", ListNext = "list.next", ListPrevious = "list.previous", TabNext = "tab.next", TabPrevious = "tab.previous", Appraise = "appraise";
+    public const string ShowsMember = "member", ListNext = "list.next", ListPrevious = "list.previous", Appraise = "appraise";
 
     private static MenuCommandInfo[] Common =>
     [

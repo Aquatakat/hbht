@@ -594,39 +594,74 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         Assert.Equal(SystemPage.Options, system.Page);
     }
 
+    /// <summary>A page fades by the menu's clock, 60 of 255 a tick (<c>0x8003f81c</c>), and each says when it came up and went. That it fades is drawn; that it's still fading is the core's.</summary>
     [Fact]
     public void EachPageCrossfadesWithTheOneBeforeIn5Ticks()
     {
         var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));
         var system = SystemMenu.ForTrek(fixture.Plugins, new Settings(), party, _saves);
-        Assert.Equal((255, null), (system.PageAlpha, system.Outgoing));
+        Assert.False(system.Fading);
 
-        // The new page comes in at 0 and the old stays at 255, then each tick 60 more and 60 less (0x8003f81c).
+        system.Step();
         system.Items.Point((int)SystemItem.Options);
         system.Accept();
-        Assert.Equal((SystemPage.Options, SystemPage.List), (system.Page, system.Outgoing!.Page));
-        List<(byte, byte)> alphas = [];
+        var options = system.Options!;
+        Assert.Equal((SystemPage.Options, true, 1), (system.Page, system.Fading, options.ShownFrom));
         for (var i = 0; i < 5; i++)
         {
+            Assert.True(system.Fading);
             system.Step();
-            alphas.Add((system.PageAlpha, system.OutgoingAlpha));
         }
-        Assert.Equal([(60, 195), (120, 135), (180, 75), (240, 15), (255, 0)], alphas);
-        Assert.Null(system.Outgoing);
+        Assert.False(system.Fading);
 
-        // The Enhancements page fades out as it was, though the options have gone back to their main page.
-        system.Options!.Point(2);
+        // The options have gone back to their main page, on the way there.
+        options.Point(2);
         system.Accept();
-        Assert.Equal((OptionsPage.Enhancements, OptionsPage.Main), (system.Options.Page, system.Outgoing!.Options!.Page));
+        Assert.Equal((OptionsPage.Enhancements, true), (options.Page, system.Fading));
         system.Back();
-        Assert.Equal((OptionsPage.Main, OptionsPage.Enhancements), (system.Options.Page, system.Outgoing!.Options!.Page));
-        Assert.Equal(2, system.Options.Rows.Cursor);
+        Assert.Equal((OptionsPage.Main, 2), (options.Page, options.Rows.Cursor));
         // Back to the list, which the options fade out over.
         system.Back();
-        Assert.Equal((SystemPage.List, SystemPage.Options, (byte)0), (system.Page, system.Outgoing!.Page, system.PageAlpha));
+        Assert.Equal((SystemPage.List, true, 6, 6), (system.Page, options.IsLeft, options.ShownFrom, system.ListFrom));
         // The Theatre's page as the menu reopens on it after a cinematic shows at once.
         system.ShowTheatre(fade: false);
-        Assert.Equal((byte)255, system.PageAlpha);
+        Assert.False(system.Fading);
+    }
+
+    /// <summary>The name entry comes up in place of the options, which come back as they were.</summary>
+    [Fact]
+    public void TheOptionsGoWhileANameIsEnteredAndComeBack()
+    {
+        var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));
+        var system = SystemMenu.ForTrek(fixture.Plugins, new Settings(), party, _saves);
+        system.Items.Point((int)SystemItem.Options);
+        system.Accept();
+        var options = system.Options!;
+        options.Point(options.Rows.Rows.ToList().FindIndex(r => r.Setting == OptionSetting.RenameCharacter));
+        system.Accept();
+        var entry = system.Rename!;
+        Assert.Equal((true, false), (options.IsLeft, entry.IsLeft));
+        // The letters aren't rows that a pointer puts the cursor on, and the keys are.
+        Assert.False(system.Point(Pointed.Row, 0));
+        Assert.True(system.Point(Pointed.Key, 3));
+        Assert.Equal(3, entry.Key);
+        system.Back();
+        Assert.Equal((false, true, SystemPage.Options), (options.IsLeft, entry.IsLeft, system.Page));
+        Assert.Same(options, system.Options);
+    }
+
+    /// <summary>Where a page was scrolled to was in the core once, and on tapes. One of those still plays.</summary>
+    [Fact]
+    public void AnOldTapesScrollIsHeardAndDoesNothing()
+    {
+        var party = TradeData.PartyOf(TradeData.Catalog(), ItemData.Flags(), Characters.Create(Characters.Alaron()));
+        var system = SystemMenu.ForTrek(fixture.Plugins, new Settings(), party, _saves);
+        system.Items.Point((int)SystemItem.Options);
+        system.Accept();
+        system.Options!.Point(3);
+        var was = system.Options.Revision;
+        Assert.True(system.Point(Pointed.View, 4));
+        Assert.Equal((3, was), (system.Options.Rows.Cursor, system.Options.Revision));
     }
 
     [Fact]
@@ -866,91 +901,40 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         static IReadOnlyDictionary<RecordId, int> Stats() => SaveStats.From([10, 10, 10, 10, 10, 10, 1]);
     }
 
-    /// <summary>Lets a slide between saves finish.</summary>
-    private static void Settle(SaveMenu screen)
-    {
-        for (var i = 0; i <= SaveMenu.SlideFrames; i++)
-            screen.Step();
-        Assert.False(screen.Strip.Moving);
-    }
-
     [Fact]
-    public void TheSavesSlideOnTheEaseOutCurveAndTakePressesMeanwhile()
-    {
-        for (var i = 0; i < 6; i++)
-            Write($"save{i}", 0, minutesAgo: i);
-        var screen = Screen(saving: false);
-
-        screen.Shift(1);
-        Assert.Equal((1, 0f), (screen.Slot, screen.Strip.Position));
-        // sin(π t / 2): quick at first, slow at the end, and done in half the original's 60 frames.
-        for (var i = 0; i < SaveMenu.SlideFrames / 2; i++)
-            screen.Step();
-        Assert.Equal(MathF.Sin(MathF.PI / 4), screen.Strip.Position, 5);
-        // More presses go on from where it is, and it's there as long after the last as one takes.
-        var before = screen.Strip.Position;
-        screen.Shift(1);
-        screen.Shift(1);
-        screen.Shift(1);
-        Assert.Equal(4, screen.Slot);
-        Assert.Equal(before, screen.Strip.Position, 5);
-        for (var i = 0; i < SaveMenu.SlideFrames; i++)
-        {
-            screen.Step();
-            Assert.InRange(screen.Strip.Position, before, 4);
-            before = screen.Strip.Position;
-        }
-        Assert.Equal(4, screen.Strip.Position, 5);
-        Settle(screen);
-        // A slot that isn't there doesn't slide.
-        screen.Shift(5);
-        Settle(screen);
-        screen.Shift(1);
-        Assert.False(screen.Strip.Moving);
-        // The rest act on the slot being slid to, at once.
-        screen.Shift(-1);
-        screen.Accept();
-        Assert.Equal((SaveRequest.Load, screen.Slots[4]!.Path), (screen.Request, screen.Target));
-        screen.Back();
-        Assert.True(screen.Closed);
-    }
-
-    [Fact]
-    public void ASaveSlideStepsItsEaseOutShareEachFrameAndFinishesOneFrameLater()
-    {
-        Write("old", 0, minutesAgo: 10);
-        Write("recent", 0);
-        var screen = Screen(saving: false);
-        screen.Shift(1);
-        for (var frame = 0; frame <= SaveMenu.SlideFrames + 2; frame++)
-        {
-            var sliding = frame <= SaveMenu.SlideFrames;
-            Assert.Equal(sliding, screen.Strip.Moving);
-            Assert.Equal(sliding ? MenuTween.EaseOut(frame, SaveMenu.SlideFrames) : 1, screen.Strip.Position, 5);
-            screen.Step();
-        }
-    }
-
-    [Fact]
-    public void LoadingListsTheSavesNewestFirstWithTheirArrows()
+    public void LoadingListsTheSavesNewestFirst()
     {
         var old = Write("old", 3905657, minutesAgo: 10);
         var recent = Write("recent", 100);
         var screen = Screen(saving: false);
 
         Assert.Equal([recent, old], screen.Slots.Select(s => s!.Path));
-        Assert.Equal((false, true), (screen.MoreLeft, screen.MoreRight));
-        Assert.Equal(["L423", "L425", "L426"], screen.Actions.Rows);
+        Assert.Equal([SaveAction.Load, SaveAction.Delete, SaveAction.Exit], screen.Actions.Rows);
         screen.Shift(1);
-        Settle(screen);
-        Assert.Equal((true, false), (screen.MoreLeft, screen.MoreRight));
         screen.Shift(1);
-        Settle(screen);
         Assert.Equal(1, screen.Slot);
         // 3,905,657 ticks is 18 hours, 4 minutes and 54 seconds, which the original prints unpadded and the port pads.
         Assert.Equal("Hours: 18:04:54", screen.Hours(screen.Current!));
         Assert.Equal("Alaron", screen.Name(screen.Current!));
         Assert.Equal(2, screen.Portraits(screen.Current!).Count);
+    }
+
+    /// <summary>The save that's shown is another at once, however it slides there, and that's what the actions are for.</summary>
+    [Fact]
+    public void ThePressesActOnTheSaveThatsShownAtOnce()
+    {
+        for (var i = 0; i < 6; i++)
+            Write($"save{i}", 0, minutesAgo: i);
+        var screen = Screen(saving: false);
+        screen.Point(1);
+        screen.Shift(1);
+        screen.Shift(1);
+        Assert.Equal((2, 0), (screen.Slot, screen.Actions.Cursor));
+        // There's none past the last.
+        screen.Shift(9);
+        screen.Shift(1);
+        screen.Accept();
+        Assert.Equal((SaveRequest.Load, screen.Slots[5]!.Path), (screen.Request, screen.Target));
     }
 
     [Fact]
@@ -982,7 +966,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
 
         Assert.Empty(screen.Slots);
         Assert.Equal(SaveMenu.NoSaves, screen.Blank);
-        Assert.Equal(["L426"], screen.Actions.Rows);
+        Assert.Equal([SaveAction.Exit], screen.Actions.Rows);
         screen.Accept();
         Assert.True(screen.Closed);
     }
@@ -995,7 +979,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
 
         Assert.Null(screen.Slots[0]);
         Assert.Equal("L553", screen.Blank);
-        Assert.Equal(["L424", "L426"], screen.Actions.Rows);
+        Assert.Equal([SaveAction.Save, SaveAction.Exit], screen.Actions.Rows);
         screen.Accept();
         Assert.Equal((SaveRequest.Save, Path.Combine(_saves, "Save 2.json")), (screen.Request, screen.Target));
 
@@ -1016,7 +1000,6 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         var path = Write("one", 0);
         var screen = Screen(saving: true);
         screen.Shift(1);
-        Settle(screen);
         screen.Accept();
 
         Assert.Equal("L410", screen.Choice!.Text);
@@ -1041,9 +1024,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         File.WriteAllBytes(SaveSlot.ScreenshotPath(b), [1, 2, 3]);
         var screen = Screen(saving: false);
         screen.Shift(1);
-        Settle(screen);
         screen.Shift(-1);
-        Settle(screen);
         screen.Point(1);
         screen.Accept();
 
@@ -1061,7 +1042,6 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
     {
         var screen = Screen(saving: true);
 
-        Assert.DoesNotContain("L425", screen.Actions.Rows);
-        Assert.True((screen.MoreLeft, screen.MoreRight) == (false, false));
+        Assert.DoesNotContain(SaveAction.Delete, screen.Actions.Rows);
     }
 }

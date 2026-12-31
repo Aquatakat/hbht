@@ -965,22 +965,6 @@ public class MenuPulseTests
     }
 
     [Fact]
-    public void TheNameEntrysGreyStartsAt150AndGoes5AStepBetween95And230()
-    {
-        var entry = new NameEntry("Alaron");
-        var greys = new List<byte>();
-        for (var i = 0; i < 54; i++)
-        {
-            greys.Add(entry.Pulse.Now(NameEntry.PulseFrom, NameEntry.PulseTo).R);
-            entry.Step();
-        }
-        Assert.Equal(150, greys[0]);
-        Assert.Equal((95, 230), (greys.Min(), greys.Max()));
-        Assert.Equal(150, entry.Pulse.Now(NameEntry.PulseFrom, NameEntry.PulseTo).R);
-        Assert.All(greys.Zip(greys.Skip(1)), p => Assert.Equal(5, Math.Abs(p.First - p.Second)));
-    }
-
-    [Fact]
     public void ThePulseStartsAtItsFirstColour()
     {
         Assert.Equal(From, new MenuPulse().Now(From, To));

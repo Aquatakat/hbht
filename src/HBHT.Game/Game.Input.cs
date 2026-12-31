@@ -2,6 +2,7 @@ using HBHT.Core;
 using HBHT.Core.Recording;
 using HBHT.Core.Controls;
 using HBHT.Core.Ui;
+using HBHT.Plugins;
 using Godot;
 using HBHT.Plugins.Records;
 
