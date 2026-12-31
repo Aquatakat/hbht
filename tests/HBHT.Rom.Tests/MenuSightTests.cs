@@ -23,7 +23,8 @@ public sealed class MenuSightTests(Na10Import fixture)
         foreach (var id in session.Plugins.TrySingleton<GameRecord>()!.Menus!.Values)
         {
             var menu = session.Plugins.Get<MenuRecord>(id);
-            foreach (var style in MenuStyles.ToSee(session.Plugins, menu))
+            // Styles that show the same of it differ only in how much room there is.
+            foreach (var style in MenuStyles.ToSee(session.Plugins, menu).DistinctBy(s => menu.Styles![s.Id].Root))
             {
                 foreach (var name in menu.Elements.Keys)
                 {
@@ -49,12 +50,15 @@ public sealed class MenuSightTests(Na10Import fixture)
                     Do(s => s.Move(name, -1, -5, 3));
                     Assert.True(session.ChangeTo(id) is null, $"{id} {style.Id} {name}: moved back, {string.Join(", ", Changed())} is still changed");
 
+                    // What's no size at all is only made to be measured by, and once it has one it isn't dragged to nothing.
+                    if (was.Left == was.Right || was.Top == was.Bottom)
+                        continue;
                     // Smaller first for all of what it's in, which gets no larger.
                     var (across, down) = (IsAll(menu.Elements[name].Width) ? 4 : -4, IsAll(menu.Elements[name].Height) ? -6 : 6);
                     Do(s => s.Size(name, -1, MenuSide.Left | MenuSide.Bottom, across, down));
                     Assert.Subset(new HashSet<string> { "x", "y", "width", "height" }, Changed().ToHashSet());
                     Do(s => s.Size(name, -1, MenuSide.Left | MenuSide.Bottom, -across, -down));
-                    Assert.Null(session.ChangeTo(id));
+                    Assert.True(session.ChangeTo(id) is null, $"{id} {style.Id} {name}: sized back, {string.Join(", ", Changed())} is still changed");
                     Assert.Empty(session.Check.Report.All);
                     done++;
                 }
@@ -65,7 +69,8 @@ public sealed class MenuSightTests(Na10Import fixture)
         Assert.Empty(session.Mod!.FilesOf(session.Plugins.TrySingleton<GameRecord>()!.Menus![MenuKind.Conversation]));
     }
 
-    private static bool IsAll(MenuValue<MenuSize>? size) => size?.Given is { Kind: MenuSizeKind.Share, Value: 100 };
+    /// <summary>Whether it's, or comes to be, as large as what it's in, as a volume's bar is where it's full.</summary>
+    private static bool IsAll(MenuValue<MenuSize>? size) => size is { } its && (its.Stops?.Select(s => (MenuSize?)s.Value) ?? [its.Given]).Any(s => s is { Kind: MenuSizeKind.Share, Value: 100 });
 
     [Fact]
     public void WhatANewMenuBeginsWithIsSoundAndShowsAllThereIsToShow()

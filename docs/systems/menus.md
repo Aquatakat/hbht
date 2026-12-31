@@ -265,7 +265,7 @@ The System tab's list, in the pause menu, a battle, the title and the short paus
 | `where` | choice | Where it's up: Trek or Battle, on the pause menu's paper; Title, on the title screen; or ShortPause, over a cinematic, a cut-scene, a conversation or a battle that's going on |
 | `page` | choice | What's up: List, the list itself; or one of the menus over it, which are Options, Saves, Rename and Theatre |
 | `version` | text | Which release of HBHT it is, on the title. Empty anywhere else |
-| `tab.position` | measure | How far the pause menu's tabs have gone from this one: 0 is here, and 1 is on the Party tab. Moving |
+| `veil` | measure | How far the tab has faded into its paper as it's beside the one that's open, from 0 to 1. The pause menu's own menu says how far that is. Moving |
 | `items` | list, with a cursor | What there is to choose |
 | `items`: `item` | choice | Which it is |
 | `items`: `text` | text | What it's called |

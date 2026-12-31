@@ -53,7 +53,7 @@ public static partial class MenuModels
         Place,
         new(Page, MenuValueKind.Choice, "What's up: List, the list itself; or one of the menus over it, which are Options, Saves, Rename and Theatre.", Names: Enum.GetNames<SystemPage>()),
         new(Version, MenuValueKind.Text, "Which release of HBHT it is, on the title. Empty anywhere else."),
-        new(TabPosition, MenuValueKind.Measure, "How far the pause menu's tabs have gone from this one: 0 is here, and 1 is on the Party tab.", IsMoving: true),
+        Veiled,
     ],
     [
         new(Items, "What there is to choose.", HasCursor: true,

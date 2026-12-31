@@ -16,12 +16,12 @@ public static partial class MenuSituations
         new("update", "On the title, with a newer release", _ => Listed(SystemPlace.Title, SystemItem.NewGame, SystemItem.LoadGame, SystemItem.Options, SystemItem.Quit, SystemItem.Update)),
         new("short-pause", "In the short pause", _ => Listed(SystemPlace.ShortPause, SystemItem.Skip, SystemItem.Options, SystemItem.Quit)),
         new("page", "Under one of its pages", _ => Listed(SystemPlace.Trek, SystemPage.Options, 0, SystemItem.Options)),
-        new("beside", "On the way to the Party tab", _ => Listed(SystemPlace.Trek, SystemPage.List, 0.5f, SystemItem.LoadGame, SystemItem.SaveGame, SystemItem.Options, SystemItem.Theater, SystemItem.Credits, SystemItem.Help, SystemItem.Quit)),
+        new("beside", "On the way to the Party tab", _ => Listed(SystemPlace.Trek, SystemPage.List, 0.3f, SystemItem.LoadGame, SystemItem.SaveGame, SystemItem.Options, SystemItem.Theater, SystemItem.Credits, SystemItem.Help, SystemItem.Quit)),
     ];
 
     private static MenuSample Listed(SystemPlace where, params SystemItem[] items) => Listed(where, SystemPage.List, 0, items);
 
-    private static MenuSample Listed(SystemPlace where, SystemPage page, float position, params SystemItem[] items) => new(MenuKind.System, new Dictionary<string, object?>
+    private static MenuSample Listed(SystemPlace where, SystemPage page, float veil, params SystemItem[] items) => new(MenuKind.System, new Dictionary<string, object?>
     {
         [MenuModels.Where] = where.ToString(), [MenuModels.Page] = page.ToString(), [MenuModels.Version] = where == SystemPlace.Title ? "HBHT beta 4" : "",
     }, new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>
@@ -34,7 +34,7 @@ public static partial class MenuSituations
                 SystemItem.LoadGame => "Load Game", SystemItem.SaveGame => "Save Game", SystemItem.NewGame => "New Game", SystemItem.Quit => "Quit Game", SystemItem.Update => "Update to beta 5", _ => item.ToString(),
             },
         })],
-    }, (_, _) => position);
+    }, (_, _) => veil);
 
     private static readonly MenuSituation[] Options =
     [

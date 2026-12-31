@@ -30,7 +30,6 @@ public partial class PauseMenuView : CanvasLayer
     private readonly MenuView _frame;
     /// <summary>The System tab.</summary>
     private readonly SystemMenusView _system;
-    private readonly Func<float> _position;
     /// <summary>The popups over it all.</summary>
     private readonly MenusOver _over;
     private readonly JournalView _journal;
@@ -49,7 +48,7 @@ public partial class PauseMenuView : CanvasLayer
         _frame = new MenuView(plugins, new PauseModel(menu), prompts: prompts, models: models);
         _frame.PutAloneOn(_screen);
         _frame.Host("journal", _journal = new JournalView(plugins));
-        (_system, _position) = (new SystemMenusView(plugins, prompts), () => menu.Position);
+        _system = new SystemMenusView(plugins, prompts);
         _frame.Host("system", _system.Tab);
         _over = new MenusOver(plugins, _screen, _frame, prompts);
         // What takes longest to make is made as the game loads, and not as the menu first opens.
@@ -150,7 +149,7 @@ public partial class PauseMenuView : CanvasLayer
     {
         if (!Visible)
             return;
-        _system.Show(_menu.System, _position);
+        _system.Show(_menu.System);
         _party.Show(_menu.Window, _menu.WindowAlpha);
         _over.Show(_menu.Popup);
     }

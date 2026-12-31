@@ -6,14 +6,16 @@ namespace HBHT.Core.Menus;
 
 /// <summary>The System tab's list, from its state (<see cref="SystemMenu"/>), wherever it's up. It's there under its own pages too, which its menu goes by.</summary>
 /// <param name="menu">The tab, or null for none, which shows nothing.</param>
-/// <param name="position">How far the pause menu's tabs have gone from it, or null where there are none.</param>
-public sealed class SystemModel(SystemMenu? menu, Func<float>? position = null) : IMenuModel
+public sealed class SystemModel(SystemMenu? menu) : IMenuModel
 {
     /// <summary>No tab.</summary>
     public static SystemModel None { get; } = new(null);
 
     private (IReadOnlyList<SystemItem> Items, int Cursor, SystemPage Page, string? Version)? _seen;
     private int _version;
+
+    /// <summary>How far it has faded into its paper, as the pause menu's menu says.</summary>
+    public float Veil { get; set; }
 
     /// <summary>The tab it's of.</summary>
     public SystemMenu? System { get; } = menu;
@@ -46,7 +48,7 @@ public sealed class SystemModel(SystemMenu? menu, Func<float>? position = null) 
         _ => Moving(name),
     };
 
-    public float Moving(string name) => name == MenuModels.TabPosition ? position?.Invoke() ?? 0 : throw new ArgumentException($"Nothing called {name} moves.", nameof(name));
+    public float Moving(string name) => name == MenuModels.Veil ? Veil : throw new ArgumentException($"Nothing called {name} moves.", nameof(name));
 
     public int Rows(string list) => list == MenuModels.Items ? System?.Items.Rows.Count ?? 0 : throw new ArgumentException($"The System tab has no list called {list}.", nameof(list));
 

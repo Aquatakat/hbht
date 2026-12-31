@@ -25,6 +25,9 @@ public static partial class MenuModels
     }
 
     /// <summary>What all of these windows know besides.</summary>
+    /// <summary>What each of the pause menu's tabs has, told by that menu's <c>screen.veil</c>.</summary>
+    private static MenuValueInfo Veiled => new(Veil, MenuValueKind.Measure, "How far the tab has faded into its paper as it's beside the one that's open, from 0 to 1. The pause menu's own menu says how far that is.", IsMoving: true);
+
     public const string InBattle = "battle", Mouse = "mouse", Veil = "veil", WindowOpacity = "window.opacity";
 
     /// <summary>Which of the member's lists is open, and a number that goes up or down as the next or the last one opens.</summary>
@@ -95,7 +98,7 @@ public static partial class MenuModels
         new(Gold, MenuValueKind.Number, "The party's gold."),
         new(InBattle, MenuValueKind.Flag, "Whether a battle is paused."),
         new(Mouse, MenuValueKind.Flag, "Whether the mouse is being used, with nothing up over the window, so that there's a use for arrows to click."),
-        new(Veil, MenuValueKind.Measure, "How far the tab has faded into its paper as it's beside the one that's open, from 0 to 1. The pause menu's own menu says how far that is.", IsMoving: true),
+        Veiled,
         new(WindowOpacity, MenuValueKind.Measure, "How solid what's in the window is, from 0 to 1, which only what a battle came to and the loot after it are ever less than 1: one goes and the other comes, with the member shown staying.", IsMoving: true),
         new(About + AboutName, MenuValueKind.Text, "The name of what the row that the cursor is on is for, or nothing for a skill or a stat."),
         new(About + AboutIcon, MenuValueKind.Image, "Its icon, or none."),

@@ -157,6 +157,8 @@ public sealed class SystemMenusTests(Na10Import fixture) : IDisposable
         audio.Options!.Show(OptionsPage.Audio, "");
         var its = Show(Set, new OptionsModel(audio.Options));
         Assert.Equal((MenuModels.SetVolume, 0, true), its.PressAt(160, 90) is { } press ? (press.Command, press.Row, press.Number is > 490 and < 510) : default);
+        // A little beside its ends it's nothing or as loud as it goes, and further off there's no row.
+        Assert.Equal([null, 0, 0, MenuCommandInfo.Whole, MenuCommandInfo.Whole, null], new[] { 43, 45, 83, 237, 275, 277 }.Select(x => its.PressAt(x, 90)?.Number));
         // Its name only puts the cursor there.
         Assert.Equal((MenuModels.Choose, 1), its.PressAt(100, 108) is { } label ? (label.Command, label.Row) : default);
     }

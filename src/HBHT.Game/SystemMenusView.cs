@@ -45,6 +45,7 @@ internal sealed class SystemMenusView
 
     private readonly MenuView _list, _theatre, _options, _saves, _naming;
     private readonly Whole[] _wholes;
+    private float _veil;
 
     public SystemMenusView(PluginSet plugins, ButtonPrompts prompts)
     {
@@ -54,7 +55,7 @@ internal sealed class SystemMenusView
         _saves = new MenuView(plugins, SavesModel.None, prompts: prompts);
         _naming = new MenuView(plugins, NamingModel.None, prompts: prompts);
         Tab = new MenuTab(null, (_list, _ => Pointed.Row), (_theatre, _ => Pointed.Row), (_options, _ => Pointed.Row), (_saves, list => list == MenuModels.Saves ? Pointed.Save : Pointed.Row),
-            (_naming, list => list == MenuModels.NameKeys ? Pointed.Key : Pointed.Row)) { Wheel = Turn };
+            (_naming, list => list == MenuModels.NameKeys ? Pointed.Key : Pointed.Row)) { Wheel = Turn, Veiled = Fade };
         _wholes = [new(plugins, _list, MenuModels.Items, prompts), new(plugins, _options, MenuModels.Options, prompts)];
     }
 
@@ -62,8 +63,7 @@ internal sealed class SystemMenusView
     public MenuTab Tab { get; }
 
     /// <summary>Shows the menu as the core has it, or none.</summary>
-    /// <param name="position">How far the pause menu's tabs have gone from it, or null where there are none.</param>
-    public void Show(SystemMenu? menu, Func<float>? position = null)
+    public void Show(SystemMenu? menu)
     {
         if (menu is null)
         {
@@ -74,7 +74,7 @@ internal sealed class SystemMenusView
             if (((SystemModel)_list.Model).System != menu)
             {
                 Show(null);
-                _list.Model = new SystemModel(menu, position);
+                _list.Model = new SystemModel(menu) { Veil = _veil };
             }
             if (menu.Theatre is { } theatre && ((TheatreModel)_theatre.Model).Theatre != theatre)
                 _theatre.Model = new TheatreModel(theatre);
@@ -88,6 +88,13 @@ internal sealed class SystemMenusView
         foreach (var whole in _wholes)
             whole.Show(Tab);
         Tab.Catch();
+    }
+
+    private void Fade(float veil)
+    {
+        _veil = veil;
+        if (_list.Model is SystemModel { System: not null } its)
+            its.Veil = veil;
     }
 
     /// <summary>The wheel over the saves, which turns them.</summary>

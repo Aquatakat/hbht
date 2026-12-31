@@ -126,7 +126,7 @@ public static class SystemMenus
         ["tab_left"] = new("paper", 1, X: -1000, Y: 30, Width: Px(1000), Height: Px(180), Press: MenuModels.TabPrevious, Visible: IsPage(SystemPage.List)),
         ["tab_right"] = new("paper", 2, X: 320, Y: 30, Width: Px(1000), Height: Px(180), Press: MenuModels.TabNext, Visible: IsPage(SystemPage.List)),
         // Its paper again, over it as the tabs go by.
-        ["veil"] = new("paper", 3, Image: Of(MenuImages.SystemTab), Opacity: new MenuValue<float>(MenuModels.TabPosition, null, [new(0, 0), new(1, 0.6f)])),
+        ["veil"] = new("paper", 3, Image: Of(MenuImages.SystemTab), Opacity: new MenuValue<float>(MenuModels.Veil, null)),
         ["boxed"] = new("menu", 1, At: Middle, Width: Px(320), Height: Px(240), Visible: Boxed.Here),
         ["boxed_page"] = new("boxed", Width: All, Height: All, Change: new MenuChange([MenuModels.Page], Boxed.Fade)),
         ["boxed_list"] = new("boxed_page", X: 94, Y: 67, Width: Px(132), Stack: MenuStack.Column, Align: Top, Padding: new MenuSides(Top: 8, Bottom: 13), Look: Box, Visible: IsPage(SystemPage.List)),
@@ -196,7 +196,8 @@ public static class SystemMenus
         its[$"{audio}_rows"] = new(audio, 1, Width: Px(232), Margin: new MenuSides(Left: -28, Top: 40, Right: -28, Bottom: -3), Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Options, Row));
         its[$"{audio}_row"] = new($"{audio}_rows", Width: MenuSize.Fill, Height: Px(32), Press: MenuModels.Choose);
         its[$"{audio}_label"] = new($"{audio}_row", X: 40, Look: text, Text: RowText);
-        its[$"{audio}_bar"] = new($"{audio}_row", 1, X: 40, Y: 11, Width: Px(152), Height: Px(18), Image: Of(MenuImages.VolumeBar), Tint: Grey with { A = 63 }, Press: MenuModels.SetVolume);
+        // It takes a press beside its ends too, as nothing or as loud as it goes.
+        its[$"{audio}_bar"] = new($"{audio}_row", 1, Y: 11, Width: Px(232), Height: Px(18), Padding: new MenuSides(Left: 40, Right: 40), Image: Of(MenuImages.VolumeBar), Tint: Grey with { A = 63 }, Press: MenuModels.SetVolume);
         its[$"{audio}_loud"] = new($"{audio}_bar", Width: new MenuValue<MenuSize>($"{Row}.{MenuModels.OptionShare}", null, [new(0, MenuSize.Percent(0)), new(1, MenuSize.Percent(100))]), Height: MenuSize.Fill, Clip: new MenuClipping());
         its[$"{audio}_rope"] = new($"{audio}_loud", Image: Of(MenuImages.VolumeBar), Tint: side.Ink);
 
