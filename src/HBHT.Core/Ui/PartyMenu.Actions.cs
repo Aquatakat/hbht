@@ -128,7 +128,7 @@ public sealed partial class PartyMenu
     private void Say(string? text, bool fromCrafting = false)
     {
         if (text is not null)
-            Overlay.Say(new MenuMessage(text, fromCrafting));
+            Overlay.Say(new MenuMessage(text, fromCrafting ? PopupAbout.Making : PopupAbout.Anything));
     }
 
     private string Format(int line, params object[] args) => _text.Format(line, args);

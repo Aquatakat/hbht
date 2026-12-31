@@ -1,14 +1,14 @@
 # Menus as records (roadmap, Moddable menus)
 
-A menu is a record: what's in it, where, and how large. The game's own are records too, in the base plugin, so a mod changes one as it changes anything else. The conversation box, trek's HUD and its popups are the first, and the rest follow a screen at a time ([roadmap](../roadmap.md#moddable-menus)); until then they're views of their own ([ui](ui.md), [pause menu](pause-menu.md)). [Making a mod](../modding.md#menus) has the format for a mod's author.
+A menu is a record: what's in it, where, and how large. The game's own are records too, in the base plugin, so a mod changes one as it changes anything else. The conversation box, trek's HUD, every popup and the Theatre are the first, and the rest follow a screen at a time ([roadmap](../roadmap.md#moddable-menus)); until then they're views of their own ([ui](ui.md), [pause menu](pause-menu.md)). [Making a mod](../modding.md#menus) has the format for a mod's author.
 
 | Part | Where | What it does |
 | --- | --- | --- |
 | The records | `HBHT.Plugins`: `MenuRecord`, `MenuElement`, `MenuStyleRecord`, `MenuLookRecord` | The format, its merging and its checks (`MenuRules`) |
 | The styles there are | `HBHT.Core/Menus`: `MenuStyles`, `PickedMenuStyle` | What the options list, and which style answers to one that isn't there |
 | The models | `HBHT.Plugins`: `MenuModels` | What each kind of menu can show, by name, declared once |
-| The core's state | `HBHT.Core`: for a conversation, `DialogueBox`; for the HUD, `TrekHud`; for a popup, `TrekPopup` | What's true: the page, what's up of it, the cursor; whether the portraits are up; whether a popup takes presses yet. No place, size, colour or fade |
-| A model filled | `HBHT.Core/Menus`: `IMenuModel`, `ConversationModel`, `TrekHudModel`, `PopupModel` | The state by the models' names, and the ticks it came up and changed at |
+| The core's state | `HBHT.Core`: for a conversation, `DialogueBox`; for the HUD, `TrekHud`; for a popup, an `IPopup`: `TrekPopup` or `MenuPopup`; for the Theatre, `TheatreMenu` | What's true: the page, what's up of it, the cursor; whether the portraits are up; whether a popup takes presses yet. No place, size, colour or fade |
+| A model filled | `HBHT.Core/Menus`: `IMenuModel`, `ConversationModel`, `TrekHudModel`, `PopupModel`, `TheatreModel` | The state by the models' names, and the ticks it came up and changed at |
 | The running part | `HBHT.Core/Menus`: `MenuRun`, over `MenuPlan` and `MenuLayout`, with `MenuMover` and `MenuMinimap` | Lays the menu out, fades and pulses it, moves what moves, and says what's under a point. No Godot in it |
 | The view | `HBHT.Views`: `MenuView` | Draws any menu's pieces, in the game and the editor |
 | Their order | `HBHT.Views`: `UiLayers` | [Which is over which](#the-order-theyre-drawn-in), whatever screens they're on |
@@ -44,6 +44,10 @@ There's no type of element: any can have a box, a picture, the minimap, a text a
 ### The order they're drawn in
 
 What trek draws over the world has one order: the HUD, the battle screen, the popup that's leaving, the one that's up, the conversation box, and then the scene's fade. `UiLayers` keeps it. They share one screen, at the menus' lines, while they can. A menu that's native, or whose height isn't that many lines, is on a screen of its own, and what comes after it and shares is on another, over that. A screen that isn't the shared one isn't drawn while nothing of it shows (`UiScreen.IsResting`). So with the game's own menus there's one screen, and a mod's native popup is over the HUD and under the box whatever those are.
+
+#### Over the views that aren't records
+
+The pause menu, the title, the short pause and the editor's windows are views of their own still, and `MenusOver` (Views) puts the menus that are records over one: its pages, such as the Theatre's, and the popups over those. All of the old view goes in one holder, the first layer, and `MenusOver` is the last, which draws nothing and has the mouse first while a menu of its is up. It says what comes of that through `UiPointer`: `Point` for a row, `Accept` for A, and `Ask` for [a command](#what-a-menu-asks-for). The wheel over a question steps its cursor, as its answers don't scroll.
 
 ### Styles
 
@@ -150,23 +154,34 @@ A **measure** needn't be whole, and no text shows one. There's no name for where
 
 ### `Popup`
 
-A message, what a trap did, or a question. Nothing in it is trek's, as the pause menu's messages are to use it too.
+A message, what a trap did, or a question, over the world, the pause menu, a shop or the loot, training, the title or the short pause.
 
 | Name | | |
 | --- | --- | --- |
 | `text` | text | What it says or asks |
 | `lines` | number | How many lines that has, before any is too long for its room |
-| `room` | number | The widest the game wants the text to be, in pixels of the original's screen: 150 for most messages, 180 for a question, and 4,096 for as wide as it is |
+| `room` | number | The widest the game wants the text to be, in pixels of the original's screen: 150 for most messages and the pause menu's questions, 155 for what must be taken, 160 for how many to sell, 180 for a question over the world, and 4,096 for as wide as it is |
 | `damage` | flag | Whether it says what a trap did, with a line for each it hurt |
+| `about` | number | What it's about: 0 anything else, 1 what a trap did, 2 how making or healing went, 3 what must be taken, 4 a question in the pause menu, 5 one that says first what an answer would lose, 6 the save screens' question, 7 how many to sell or drop (`PopupAbout`) |
 | `choices` | list, with a cursor | The answers to a question, none in a message |
 | `choices`: `text` | text | What the answer says |
 | `choices`: `number` | number | Its place, from 1 |
+
+### `Theatre`
+
+The System tab's Theater page ([cinematics](cinematics.md#the-theatre)), in its one list, `films`, with a cursor.
+
+| Name | | |
+| --- | --- | --- |
+| `films`: `text` | text | What it's called, with the space the DB ends a title with, or 16 dashes for one that hasn't been seen |
+| `films`: `seen` | flag | Whether it has been seen, so that it can be watched |
+| `films`: `number` | number | Its place, from 1 |
 
 A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `IMenuModel` that fills it, situations to [show it in](#seen-in-the-editor), and a menu in the base plugin that `aidyn:game/0` names. `MenuRules` then refuses a game without one.
 
 **Every list has** `<list>.above` and `<list>.below` besides, flags for whether [it has scrolled](#a-list-that-scrolls) past rows that way, and every row of one with a cursor has `chosen`, whether that's on it. No model says those.
 
-A list whose model names a `Key` has rows that are known by it wherever they are, such as a member's by who they are. Then what's directly in a row, with a `glide`, [goes from the row's old place in the list](#what-moves-without-laying-out) to its new one. None of the three models above has one.
+A list whose model names a `Key` has rows that are known by it wherever they are, such as a member's by who they are. Then what's directly in a row, with a `glide`, [goes from the row's old place in the list](#what-moves-without-laying-out) to its new one. None of the models above has one.
 
 ### What a menu asks for
 
@@ -176,6 +191,7 @@ A menu never writes to the core. An element's `press` names one of the commands 
 | --- | --- |
 | `Conversation` | `accept` |
 | `Popup` | `accept`, `back` |
+| `Theatre` | `accept`, `back` |
 
 A command takes nothing, a `Row` of a list, or a `Share`: how far across the element within its padding the press was, in thousandths. An element in a list's row has the cursor go to that row before it asks. `GameSession.Ask` takes what's asked, and does it only while the kind of menu is up and would take the player's buttons: whatever a mod's menu shows, it can't have the game do what a controller couldn't then. A tape has [what was asked](recordings.md), never where.
 
@@ -287,12 +303,16 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 
 ## The popup
 
-`aidyn:menu/popup`, with the looks `popup_box`, `popup_message`, `popup_damage`, `popup_question` and `popup_answer`. `PopupMenuTests` holds it to 1.0's arithmetic, for every text the game puts in one. The rules are [the map objects'](map-objects.md#popups).
+`aidyn:menu/popup`, with the looks `popup_box`, `popup_message`, `popup_damage`, `popup_question` and `popup_answer`, and for the pause menu's `popup_asked`, `popup_option` and `popup_save_option`. `PopupMenuTests` holds it to 1.0's arithmetic, for every text the game puts in one. The rules are [the map objects'](map-objects.md#popups) over the world, and [the pause menu's](pause-menu.md#the-party-tabs-actions) there.
 
-- `popup` is the whole screen, the root in all three styles. In its middle is one of `message`, `damage` and `question`.
-- **When it takes presses and when it's gone are the core's** (`TrekPopup.IsOpen`, `IsGone`), 4 ticks after it comes up and 4 after the press that closes it. The menu's own `fadeIn` and `fadeOut` only draw. The base's are 4 ticks too, so it's whole when it opens. One with a longer `fadeOut` goes on fading after the core has dropped it, over a game that's going again.
-- **The one leaving is under the one that's up:** two runs of one menu, each over its own popup (`PopupMenus` in the game), as a question's answer may bring up a message at once.
-- **It differs from 1.0** in fading every tick rather than every 2. The cursor's answer pulses smoothly in 76 ticks, as long as 1.0's takes, and is never more than 25 of 255 from it. A long answer goes on under itself, where 1.0's would be over the next, and none of the game's is that long.
+- `popup` is the whole screen, the root in all three styles. In its middle is one of these, by what the popup is `about`: `message`, `damage`, `made` (which `made_size` gives its size, as 1.0 measures the text narrower than it draws it) and `must_take`, in `notice`; and `question`, `ask` (with `ask_gap` over a warning's answers), `save` and `amount`, in `asking`.
+- **When it takes presses and when it's gone are the core's.** Over the world (`TrekPopup.IsOpen`, `IsGone`) that's 4 ticks after it comes up and 4 after the press that closes it. In the pause menu (`MenuOverlay`) a message takes them after 3 and holds what's under it for 3, and a question takes them at once. The menu's own `fadeIn` and `fadeOut` only draw. The base's are 4 ticks too, so it's whole when it opens. One with a longer `fadeOut` goes on fading after the core has dropped it, over a game that's going again.
+- **The one leaving is under the one that's up:** two runs of one menu, each over its own popup (`PopupMenus`), as a question's answer may bring up a message at once.
+- **It differs from 1.0** in fading every tick rather than every 2, and in the pause menu in 4 ticks rather than 3, with the questions fading too, the user's choice. The cursor's answer pulses smoothly in 76 ticks, as long as 1.0's takes, and is never more than 25 of 255 from it; in the pause menu it takes 38. A long answer goes on under itself, where 1.0's would be over the next, and none of the game's is that long.
+
+## The Theatre
+
+`aidyn:menu/theatre`, with the look `theatre_film`. `page` is the original's 320 × 240 frame in the middle of the screen, the root in all three styles, with `title`, the list `films`, and the arrows `above` and `below`. `TheatreMenuTests` holds it to 1.0's arithmetic. Seven rows fit, and with more, which only mods can add, it scrolls: the port's, as 1.0 has four and no more. The cursor's pulse goes smoothly over its 28 ticks. The pause menu shows it over the System tab, cut and faded as that is (`PauseMenuView.Place`).
 
 ## Seen in the editor
 
@@ -302,4 +322,4 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 
 ## What's left
 
-Only what the conversation box, trek's HUD and its popups need is here. Components with slots, 3D scenes and Lua come with the menus that need them ([roadmap](../roadmap.md#moddable-menus)). Backdrops and the help menu keep their own view until then.
+Only what these menus need is here, with what the lists still to come do. Components with slots, 3D scenes and Lua come with the menus that need them ([roadmap](../roadmap.md#moddable-menus)). Backdrops and the help menu keep their own view until then.

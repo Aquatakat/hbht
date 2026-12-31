@@ -1,5 +1,8 @@
+using HBHT.Core.Controls;
+using HBHT.Core.Menus;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
+using HBHT.Plugins.Records;
 using Godot;
 
 namespace HBHT.Game;
@@ -52,6 +55,11 @@ public partial class PauseMenuView : CanvasLayer
     private readonly Control _tabs = new() { Name = "Tabs", ClipContents = true, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Models _models;
     private readonly PauseScrollView? _scrollView;
+    /// <summary>All of what isn't a menu that's a record, and those over it: the Theatre's and the popups.</summary>
+    private readonly Control _views = new() { Name = "Views", MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly MenusOver _over;
+    private readonly MenuView _theatre;
+
     /// <summary>The World tab's journal, over the tabs and the scroll, which fade out under it.</summary>
     private readonly JournalView _journal;
     private PartyTabView? _view;
@@ -59,7 +67,8 @@ public partial class PauseMenuView : CanvasLayer
     private WorldTabView? _world;
 
     /// <param name="menu">The menu's state, which the session owns and steps.</param>
-    public PauseMenuView(PluginSet plugins, Core.Ui.PauseMenu menu)
+    /// <param name="prompts">Which buttons its menus' texts show.</param>
+    public PauseMenuView(PluginSet plugins, Core.Ui.PauseMenu menu, ButtonPrompts? prompts = null)
     {
         _plugins = plugins;
         _menu = menu;
@@ -71,16 +80,19 @@ public partial class PauseMenuView : CanvasLayer
         AddChild(_darkness);
         _screen.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_screen);
-        _screen.Canvas.AddChild(_tabs);
+        _views.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _views.AddChild(_tabs);
         _scrollView = PauseScrollView.Create(plugins, _models);
         if (_scrollView is not null)
         {
             _scrollView.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-            _screen.Canvas.AddChild(_scrollView);
+            _views.AddChild(_scrollView);
         }
         _journal = new JournalView(plugins);
         _journal.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        _screen.Canvas.AddChild(_journal);
+        _views.AddChild(_journal);
+        _theatre = new MenuView(plugins, TheatreModel.None, prompts: prompts);
+        _over = new MenusOver(plugins, _screen, _views, prompts, (_theatre, Pointed.Row));
     }
 
     public override void _ExitTree() => _models.Dispose();
@@ -90,6 +102,9 @@ public partial class PauseMenuView : CanvasLayer
 
     /// <summary>The UI screen, whose lines and filter the game sets.</summary>
     public UiScreen Screen => _screen;
+
+    /// <summary>Shows its menus as another style has them, once the screen is as that and the settings have it.</summary>
+    public void Restyle(MenuStyleRecord style) => _over.Restyle(style);
 
     /// <summary>The frame on screen when the menu opened, which a save's screenshot is cut from.</summary>
     public Image? Snapshot { get; private set; }
@@ -116,6 +131,7 @@ public partial class PauseMenuView : CanvasLayer
         Visible = true;
         Activate();
         ShowScroll();
+        ShowMenus();
     }
 
     /// <summary>The tabs' views on the models this opening built: made the first time, and after that given the new model.</summary>
@@ -178,6 +194,8 @@ public partial class PauseMenuView : CanvasLayer
         _scrollView?.Rendering = false;
         Snapshot = null;
         _journal.Journal = null;
+        _theatre.Model = TheatreModel.None;
+        _over.Show(null);
         _view?.ProcessMode = ProcessModeEnum.Disabled;
         _system?.ProcessMode = ProcessModeEnum.Disabled;
     }
@@ -189,6 +207,17 @@ public partial class PauseMenuView : CanvasLayer
         _system?.QueueRedraw();
         _world?.QueueRedraw();
         _journal.QueueRedraw();
+        ShowMenus();
+    }
+
+    /// <summary>The menus over the tabs as the core has them: the Theatre's page, and what's up over whatever tab.</summary>
+    private void ShowMenus()
+    {
+        if (!Visible)
+            return;
+        if (_menu.System.Theatre is { } theatre && ((TheatreModel)_theatre.Model).Theatre != theatre)
+            _theatre.Model = new TheatreModel(theatre);
+        _over.Show(_menu.Popup);
     }
 
     /// <summary>The tabs' views, left to right, by <see cref="PauseTab"/>.</summary>
@@ -250,6 +279,11 @@ public partial class PauseMenuView : CanvasLayer
         right = Math.Clamp(right, 0, screen.X);
         _tabs.Position = new Vector2(left, 0);
         _tabs.Size = new Vector2(Math.Max(right - left, 0), screen.Y);
+        // The Theatre's page is the System tab's, cut and faded with it, on whatever screen that is. It's left before the tab is.
+        _theatre.Visible = _tabs.Visible && position == 0;
+        _theatre.Modulate = _tabs.Modulate;
+        if (_theatre.Screen is { } its)
+            _theatre.Within = new Rect2(left * its.CanvasSize.X / screen.X, 0, Math.Max(right - left, 0) * its.CanvasSize.X / screen.X, its.CanvasSize.Y);
         foreach (var (control, tab) in Tabs)
         {
             var offset = ((int)tab - position) * UiScreen.Width;

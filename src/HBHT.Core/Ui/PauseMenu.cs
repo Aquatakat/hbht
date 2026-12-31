@@ -675,6 +675,14 @@ public sealed class PauseMenu
         _ => !Window.HasPopup,
     };
 
+    /// <summary>The message or the question that's up over the tab showing, for its menu, or null.</summary>
+    public IPopup? Popup => !IsOpen ? null : Tab switch
+    {
+        PauseTab.System => System.Popup,
+        PauseTab.World => World.Overlay.Popup,
+        _ => Window.Popup,
+    };
+
     /// <summary>
     /// The pointer on a part of the tab showing (<see cref="Pointed"/>). Pointing isn't a press: it makes no sound, and reaches the tab while
     /// the menu slides, opens or closes. Whether what it was on is there.

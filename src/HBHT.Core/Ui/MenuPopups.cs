@@ -7,42 +7,31 @@ namespace HBHT.Core.Ui;
 /// A message over the menu, which A, B or C-down closes: why something can't be used, or how a task went
 /// (<c>TextBox_Centered</c>, <c>WidgetCrafting::TextPopup</c>).
 /// </summary>
-/// <param name="FromCrafting">
-/// A crafting popup's result, whose box has 16 more pixels across and 5 more down, and whose closing
-/// closes the crafting popup too (<c>WidgetCrafting_ClosePopup</c>).
-/// </param>
-/// <param name="Box">
-/// A box of a size of its own, rather than fitted to the text, with the text in white (<c>TextPopup_New</c>).
-/// </param>
-public sealed record MenuMessage(string Text, bool FromCrafting = false, (int Width, int Height)? Box = null)
+/// <param name="About">What it's about, which its box goes by (docs/systems/menus.md#the-popup).</param>
+public sealed record MenuMessage(string Text, PopupAbout About = PopupAbout.Anything)
 {
+    /// <summary>Whether it's a crafting popup's result, whose closing closes the crafting popup too (<c>WidgetCrafting_ClosePopup</c>).</summary>
+    public bool FromCrafting => About == PopupAbout.Making;
+
+    /// <summary>The widest that what must be taken wraps at, whose box is of a size of its own (<c>TextPopup_New</c>).</summary>
+    public const int MustTakeWidth = 155;
+
     /// <summary>The widest a message wraps at, which its box is fitted to.</summary>
     public const int MaxWidth = 150;
 
     /// <summary>The message's off-white (<c>COLOR_OFFWHITE</c>).</summary>
     public static readonly Rgba Color = new(225, 225, 225, 255);
-
-    /// <summary>A sized box's text (<c>COLOR_WHITE</c>).</summary>
-    public static readonly Rgba White = new(255, 255, 255, 255);
 }
 
 /// <summary>
 /// A question over choices, centred on the screen on a feathered panel (<c>WidgetChoiceDia</c>): the stick
-/// moves the cursor, which pulses between a scroll menu's own colours, and A chooses.
+/// moves the cursor, and A chooses.
 /// </summary>
-/// <param name="Width">The widest the question wraps at, and the panel's width.</param>
-/// <param name="Gap">The space between the question and its choices.</param>
-public sealed record MenuChoice(string Text, int Width, int Gap, Rgba Color, Rgba ChoiceColor, MenuList<string> Choices)
+/// <param name="About">What it's about, which how it looks goes by (docs/systems/menus.md#the-popup).</param>
+public sealed record MenuChoice(string Text, PopupAbout About, MenuList<string> Choices)
 {
-    /// <summary>The leave-items choice's question, in white, and its choices, in tan (<c>WidgetBarter::BFunc</c>).</summary>
-    public static readonly Rgba Tan = new(200, 180, 100, 255);
-
-    /// <summary>
-    /// The shop's and the training window's question, 150 wide with no gap, in white over its answers in tan
-    /// (<c>WidgetBarter::BFunc</c>): the leave-items question, or whether to train.
-    /// </summary>
-    public static MenuChoice Question(string text, IReadOnlyList<string> answers) =>
-        new(text, MenuMessage.MaxWidth, 0, MenuMessage.White, Tan, new MenuList<string>(answers));
+    /// <summary>A question, such as whether to leave the loot's items (<c>WidgetBarter::BFunc</c>) or to train.</summary>
+    public static MenuChoice Question(string text, IReadOnlyList<string> answers, PopupAbout about = PopupAbout.Question) => new(text, about, new MenuList<string>(answers));
 }
 
 /// <summary>What a skill's popup is offering (docs/systems/characters.md#skill-actions).</summary>

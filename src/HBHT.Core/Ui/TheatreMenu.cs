@@ -22,16 +22,18 @@ public sealed record TheatreRow(CinematicRecord Cinematic, bool Seen)
 /// <remarks>
 /// The rows are the DB's titles in their order, each listed by its flag (<c>Theatre.AddRows</c>, <c>0x800447e8</c>), which
 /// the importer keeps on the cinematics' records, so the rows are the cinematics with a title in their order: the
-/// opening, the Shadow's, Roog's and the ending. The cursor starts on the first, and wraps.
+/// opening, the Shadow's, Roog's and the ending. The cursor starts on the first, and wraps. What it looks like is a menu's that's a record (docs/systems/menus.md#the-theatre).
 /// </remarks>
 public sealed class TheatreMenu
 {
-    /// <summary>The rows' colour, the dashes' too, and the cursor's pulse, over 15 steps (<c>Theatre.Build</c>).</summary>
-    public static readonly Rgba RowColor = new(103, 70, 60, 255), PulseFrom = new(103, 64, 64, 255), PulseTo = new(197, 174, 176, 255);
-
     /// <param name="isSet">Whether a flag is set, for the cinematics' done flags.</param>
-    public TheatreMenu(PluginSet plugins, Func<RecordId, bool> isSet)
+    /// <param name="clock">What its menu goes by, which goes on once the page is gone.</param>
+    /// <param name="fades">Whether it fades in, rather than being there at once.</param>
+    public TheatreMenu(PluginSet plugins, Func<RecordId, bool> isSet, IMenuClock? clock = null, bool fades = true)
     {
+        Clock = clock ?? new MenuClock();
+        OpenedAt = Clock.Ticks;
+        ShownFrom = fades ? OpenedAt : OpenedAt - (int)MenuRecord.Longest;
         Items = new MenuList<TheatreRow>([.. plugins.InOrder(plugins.All<CinematicRecord>(RecordTypes.Cinematic), c => c.Id)
             .Where(c => c.Name is not null)
             .Select(c => new TheatreRow(c, CinematicPlayer.InTheatre(c, isSet)))]);
@@ -39,12 +41,19 @@ public sealed class TheatreMenu
 
     public MenuList<TheatreRow> Items { get; }
 
-    public MenuPulse Pulse { get; } = new(frames: 15);
+    /// <summary>What its menu goes by (<see cref="Menus.TheatreModel"/>), the ticks of it that the page opened and was left at, and the one it has been up from as it's drawn.</summary>
+    public IMenuClock Clock { get; }
+    public int OpenedAt { get; }
+    public int ShownFrom { get; }
+    public int ClosedFrom { get; private set; }
+
+    /// <summary>Whether it has been left.</summary>
+    public bool IsClosed { get; private set; }
+
+    internal void Close() => (IsClosed, ClosedFrom) = (true, Clock.Ticks);
 
     /// <summary>The cinematic A chose to play, which closes the menu.</summary>
     public CinematicRecord? Chosen { get; private set; }
-
-    public void Step() => Pulse.Step();
 
     public void MoveCursor(int by) => Items.Move(by);
 

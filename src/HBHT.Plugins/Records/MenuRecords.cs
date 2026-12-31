@@ -15,6 +15,8 @@ public enum MenuKind
     TrekHud,
     /// <summary>What comes up over the game and stops it until it's closed: a message, a question.</summary>
     Popup,
+    /// <summary>The System tab's Theater page, which lists the cinematics to watch again.</summary>
+    Theatre,
 }
 
 /// <summary>What a menu is drawn at.</summary>

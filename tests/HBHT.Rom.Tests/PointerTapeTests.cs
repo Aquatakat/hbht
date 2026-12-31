@@ -272,6 +272,41 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
         Assert.True(use.Popup is null or { IsClosed: true });
     }
 
+    /// <summary>The pause menu's menus that are records, the Theatre's page and the question over it all, ask for what a button does there, on the tape, and for nothing where they aren't what's up.</summary>
+    [Fact]
+    public void ThePauseMenusOwnAsksPlayAgainFromTheTape() => PlaysAgain((host, run) =>
+    {
+        OpenMenu(host, run);
+        host.Press(MenuAction.TabPrevious);
+        run(60);
+        var system = host.Session.Menu.System;
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Theatre, MenuModels.Back));
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Popup, MenuModels.Accept));
+
+        Assert.True(host.Point(Pointed.Row, system.Items.Rows.ToList().IndexOf(SystemItem.Theater)));
+        host.Press(MenuAction.Accept);
+        run(10);
+        Assert.Equal(SystemPage.Theatre, system.Page);
+        Assert.True(host.Point(Pointed.Row, 2));
+        run(3);
+        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Theatre, MenuModels.Back));
+        run(10);
+        Assert.Equal(SystemPage.List, system.Page);
+
+        Assert.True(host.Point(Pointed.Row, system.Items.Rows.ToList().IndexOf(SystemItem.Quit)));
+        host.Press(MenuAction.Accept);
+        run(5);
+        var asked = host.Session.Menu.Popup!;
+        Assert.Equal(PopupAbout.Warning, asked.About);
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Theatre, MenuModels.Back));
+        Assert.True(host.Point(Pointed.Choice, 2));
+        Assert.Equal(2, asked.Cursor);
+        run(3);
+        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Popup, MenuModels.Accept));
+        Assert.Equal((true, (IPopup?)null), (asked.IsClosed, host.Session.Menu.Popup));
+        run(5);
+    });
+
     /// <summary>A tape names what the pointer was on, and reads whatever format it says it is up to the newest.</summary>
     [Fact]
     public void ATapeKeepsWhatThePointerWasOnByItsName() => PlaysAgain((host, run) =>

@@ -32,7 +32,8 @@ public sealed partial class GameSession
     private bool Takes(MenuKind menu) => menu switch
     {
         MenuKind.Conversation => Mode is GameMode.Conversation or GameMode.CutScene,
-        MenuKind.Popup => Mode == GameMode.Popup,
+        MenuKind.Popup => Mode == GameMode.Popup || (Mode == GameMode.Menu ? Menu.Popup : SystemUp?.Popup) is not null,
+        MenuKind.Theatre => Mode == GameMode.Menu && Menu is { Tab: PauseTab.System, System: { Page: SystemPage.Theatre, Popup: null } },
         _ => false,
     };
 }

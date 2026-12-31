@@ -1,4 +1,5 @@
 using HBHT.Core.Ui;
+using HBHT.Plugins.Records;
 using Godot;
 
 namespace HBHT.Views;
@@ -27,6 +28,12 @@ public static class UiPointer
     /// cursor itself. Returns whether it was there.
     /// </summary>
     public static Func<Pointed, int, bool>? PointHost { get; set; }
+
+    /// <summary>
+    /// The host's way to ask for what an element of a menu says as it's pressed (docs/systems/menus.md#what-a-menu-asks-for), with its number: the runtime's session (<c>GameSession.Ask</c>), or the
+    /// editor's window.
+    /// </summary>
+    public static Action<MenuKind, string, int>? AskHost { get; set; }
 
     /// <summary>
     /// Whether the mouse is being used, so the menus show what only it needs, such as the arrows that step a list by a click:
@@ -104,6 +111,9 @@ public static class UiPointer
 
     /// <summary>Puts the cursor on what the pointer is on, or turns the wheel over it, through the host. Whether it was there, or the wheel moved the list.</summary>
     public static bool Point(Pointed on, int at) => PointHost?.Invoke(on, at) ?? false;
+
+    /// <summary>Asks for a menu's command, through the host.</summary>
+    public static void Ask(MenuKind menu, string command, int number) => AskHost?.Invoke(menu, command, number);
 
     /// <summary>Shows the member so far round the party from the one shown, through the host.</summary>
     public static void ShowMember(int steps) => MemberHost?.Invoke(steps);

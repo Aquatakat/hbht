@@ -100,7 +100,10 @@ public static class MenuModels
         MemberHealthMost = "health.most", MemberDead = "dead", MemberNumber = "number";
 
     /// <summary>A popup's, with <see cref="Choices"/>.</summary>
-    public const string PopupText = "text", PopupLines = "lines", PopupRoom = "room", PopupDamage = "damage";
+    public const string PopupText = "text", PopupLines = "lines", PopupRoom = "room", PopupDamage = "damage", PopupAbout = "about";
+
+    /// <summary>What the Theatre's menu shows.</summary>
+    public const string Films = "films", FilmText = "text", FilmSeen = "seen", FilmNumber = "number";
 
     /// <summary>What every list has as it scrolls, and every row of one with a cursor.</summary>
     public const string Above = "above", Below = "below", Chosen = "chosen";
@@ -165,6 +168,7 @@ public static class MenuModels
             new(PopupLines, MenuValueKind.Number, "How many lines that has, before any is too long for its room."),
             new(PopupRoom, MenuValueKind.Number, "The widest that the game wants the text to be, in pixels of a screen of the original's: 150 for most, 180 for a question and 4096 for as wide as it is."),
             new(PopupDamage, MenuValueKind.Flag, "Whether it says what a trap did, with a line for each it hurt."),
+            new(PopupAbout, MenuValueKind.Number, "What it's about: 0 anything else, 1 what a trap did, 2 how making something went, 3 what must be taken, 4 a question in the pause menu, 5 one that says first what an answer would lose, 6 the save screens' question, and 7 how many to sell or drop."),
         ],
         [
             new(Choices, "The answers to a question, none in a message.", HasCursor: true,
@@ -176,6 +180,19 @@ public static class MenuModels
         [
             new(Accept, "Closes a message, or gives the answer that the cursor is on."),
             new(Back, "Closes a message, or a question with no answer given."),
+        ]),
+        new(MenuKind.Theatre, "the Theatre", [],
+        [
+            new(Films, "The cinematics that can be watched again, those that haven't been seen yet among them.", HasCursor: true,
+            [
+                new(FilmText, MenuValueKind.Text, "What it's called, or dashes for one that hasn't been seen."),
+                new(FilmSeen, MenuValueKind.Flag, "Whether it has been seen, so that it can be watched."),
+                new(FilmNumber, MenuValueKind.Number, "Which it is, from 1."),
+            ]),
+        ], Commands:
+        [
+            new(Accept, "Plays the cinematic that the cursor is on, if it has been seen."),
+            new(Back, "Goes back to the System tab's list."),
         ]),
     ];
 

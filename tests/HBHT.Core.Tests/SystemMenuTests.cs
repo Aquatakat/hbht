@@ -830,7 +830,7 @@ public class SystemMenuTests(BarterPlugins fixture) : IClassFixture<BarterPlugin
         // Saved and unchanged since, it asks only where to go.
         unsaved = false;
         system.Accept();
-        Assert.Equal(("", 0), (system.Quitting!.Text, system.Quitting.Gap));
+        Assert.Equal(("", PopupAbout.Question), (system.Quitting!.Text, system.Quitting.About));
         Assert.Equal(PauseExit.Quit, system.Accept());
     }
 

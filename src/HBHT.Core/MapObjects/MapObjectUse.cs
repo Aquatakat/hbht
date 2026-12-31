@@ -63,7 +63,7 @@ public interface IMapObjectHost
 /// objects take the camera (<see cref="Camera"/>).
 /// </para>
 /// </remarks>
-public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObjectHost host)
+public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObjectHost host) : IMenuClock
 {
     /// <summary>How many objects A weighs at once (<c>obj_ref_func</c>'s list).</summary>
     public const int MaxCandidates = 16;
@@ -194,7 +194,7 @@ public sealed partial class MapObjectUse(GameState game, MenuText text, IMapObje
 
     private void Show(TrekPopup popup, Action? then = null)
     {
-        popup.ShownFrom = Ticks;
+        (popup.Clock, popup.ShownFrom) = (this, Ticks);
         Popup = popup;
         Trap = null;
         _onClose = then;

@@ -60,6 +60,19 @@ public partial class MenuView : Control
     /// <summary>The screen it's on.</summary>
     public UiScreen? Screen { get; internal set; }
 
+    /// <summary>What it's cut to, in its screen's pixels, by what it's shown in, or null.</summary>
+    public Rect2? Within
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            QueueRedraw();
+        }
+    }
+
     /// <summary>Puts the menu on a screen that has nothing else on it, as the editor's previews are, which is as tall and drawn as the menu says.</summary>
     public void PutAloneOn(UiScreen screen)
     {
@@ -214,5 +227,11 @@ public partial class MenuView : Control
 
     private static Rect2 Rect(MenuRect r) => new(r.Left, r.Top, r.Width, r.Height);
 
-    private static Rect2? Cut(MenuRect? clip) => clip is { } c ? new Rect2(c.Left, c.Top, Math.Max(c.Width, 0), Math.Max(c.Height, 0)) : null;
+    private Rect2? Cut(MenuRect? clip)
+    {
+        if (clip is not { } c)
+            return Within;
+        var its = new Rect2(c.Left, c.Top, Math.Max(c.Width, 0), Math.Max(c.Height, 0));
+        return Within is { } within ? its.Intersection(within) : its;
+    }
 }

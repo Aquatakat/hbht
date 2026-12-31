@@ -489,7 +489,7 @@ Naming the same `music` again starts it over. The first shot has nothing to go o
 
 ## Menus
 
-The conversation box is a **menu**: a record that says what's in it and where, which a mod can change a little or replace. So are [the HUD](#the-hud) you see while exploring and [the popups](#popups) that come up there, and those are the only three so far. A menu is only how something looks. The game itself still decides what's said, which choices there are and what a press does, so a menu of yours can't break a conversation, and saves don't mind which menu they were made with.
+The conversation box is a **menu**: a record that says what's in it and where, which a mod can change a little or replace. So are [the HUD](#the-hud) you see while exploring, [the popups](#popups), and the Theater page of the System tab, and those are the only four so far. A menu is only how something looks. The game itself still decides what's said, which choices there are and what a press does, so a menu of yours can't break a conversation, and saves don't mind which menu they were made with.
 
 **Open a menu in the editor to work on it.** Its Preview shows it as the game draws it, and changes as you do. Above it you pick what's being said: a short line, a long one, choices, someone with no portrait. The last list is the [styles](#styles) it can be in. Click on anything in it to see that part's fields, and click again for what's behind it. The list beside it has every part, also those that draw nothing or are hidden just then. Open a menu look or a menu style and you see it on a menu that uses it.
 
@@ -697,7 +697,7 @@ To do without the minimap, take its elements out: `"minimap": null, "plan": null
 
 ### Popups
 
-A message such as how much gold you picked up, what a trap did, and a trap's question are all `aidyn:menu/popup`. Its `text` is what's said and its `choices` are the answers, as a conversation's are, and [the table](systems/menus.md#popup) has the rest. This makes the message's box blue, with a line round it, and its text gold:
+A message such as how much gold you picked up, what a trap did, and a question such as a trap's are all `aidyn:menu/popup`, wherever they come up: over the world, the pause menu, a shop or the title. Its `text` is what's said and its `choices` are the answers, as a conversation's are, and [the table](systems/menus.md#popup) has the rest. This makes the message's box blue, with a line round it, and its text gold:
 
 ```jsonc
 [
@@ -706,7 +706,7 @@ A message such as how much gold you picked up, what a trap did, and a trap's que
 ]
 ```
 
-If you make one of your own, give it somewhere to show `choices`. Without them the player can't see what they're answering, though the buttons still work. `fadeIn` and `fadeOut` are only how it looks: the game takes a press a fifteenth of a second after it comes up, and goes on as soon as it's closed.
+If you make one of your own, give it somewhere to show `choices`. Without them the player can't see what they're answering, though the buttons still work. To have some look different from the rest, go by `about`, a number for what the popup is about: `"visible": { "bind": "about", "is": [3] }` is only for what must be taken. `fadeIn` and `fadeOut` are only how it looks: the game takes a press a fifteenth of a second after it comes up, and goes on as soon as it's closed.
 
 ### Buttons in a text
 
