@@ -316,7 +316,7 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 
 ## Seen in the editor
 
-[A menu's page](editor.md#a-menus-page) shows one over a `MenuSample`, a model of made-up values. `MenuSituations` has what there is to pick for each kind, in one place, and the first is what a menu opens with. **A new kind of menu adds its own there**, and a test holds each to have every value its model declares. In the HUD's the hour and the camera go round by themselves, unless they're held, and picking another situation has it glide there (`MenuSample.Become`). The page, and `hbht-cli mod picture --style`, show it in any style that makes something of it (`MenuStyles.ToSee`).
+[A menu's page](editor.md#a-menus-page) shows one over a `MenuSample`, a model of made-up values. `MenuSituations` has what there is to pick for each kind, in one place, and the first is what a menu opens with. **A new kind of menu adds its own there**, and a test holds each to have every value its model declares. In the HUD's the hour and the camera go round by themselves, unless they're held, and picking another situation has it glide there (`MenuSample.Become`). The Theatre's `many` is a list that scrolls. The page, and `hbht-cli mod picture --style`, show it in any style that makes something of it (`MenuStyles.ToSee`).
 
 `MenuRun` keeps every element's place, those that draw nothing among them, only when it's asked to (`keepsPlaces`), as the game has no use for them. `MenuOutline` says what order the elements are listed in, which is the order they're drawn in, so `MenuPlan` goes by it too.
 

@@ -708,6 +708,35 @@ A message such as how much gold you picked up, what a trap did, and a question s
 
 If you make one of your own, give it somewhere to show `choices`. Without them the player can't see what they're answering, though the buttons still work. To have some look different from the rest, go by `about`, a number for what the popup is about: `"visible": { "bind": "about", "is": [3] }` is only for what must be taken. `fadeIn` and `fadeOut` are only how it looks: the game takes a press a fifteenth of a second after it comes up, and goes on as soon as it's closed.
 
+### Long lists, and things to click
+
+This keeps a conversation's choices to four lines or so, however many there are, and has each new line fade in over the last:
+
+```jsonc
+{ "patch": "aidyn:menu/conversation", "elements": {
+  "choices": { "maxHeight": 56, "scroll": { "ticks": 8 }, "ease": "Out" },
+  "more": { "parent": "box", "order": 3, "at": [0, 1], "x": 24, "y": -8, "text": "more", "look": "aidyn:menulook/conversation_choice", "visible": { "bind": "choices.below" } },
+  "line": { "change": { "on": "line", "ticks": 10 } }
+} }
+```
+
+- **`scroll`** has a list show as many rows as there's room for and follow the cursor, here in 8 ticks. The mouse's wheel turns it too. The list needs a `width`, and a `height` or a `maxHeight`.
+- **`choices.above`** and **`choices.below`** are there for every list, and say whether it has more that way.
+- **`ease`** is how it gets there: `Even`, `Out`, which slows down as it arrives, or `InOut`.
+- **`change`** has what was there go as something new comes, whenever what `on` names is different. It fades, or with `"how": "Slide"` and an `x` or a `y` moves out as the new one moves in beside it. Put whatever it slides in an element with `"clip": true`, or it's seen going all the way.
+
+`press` makes something of your menu a button for the mouse, that asks the game for one of [the things that kind of menu can](systems/menus.md#what-a-menu-asks-for). This is a cross in the corner of a message that closes it:
+
+```jsonc
+{ "patch": "aidyn:menu/popup", "elements": {
+  "cross": { "parent": "message", "order": 1, "at": [1, 0], "x": 10, "y": -8, "text": "x", "look": "aidyn:menulook/popup_message", "press": "back" }
+} }
+```
+
+A text can have a shadow, in its look: `"shadow": { "color": [0, 0, 0, 160] }`.
+
+To see any of it on its way: `hbht-cli mod picture aidyn:menu/conversation half.png --situation short-line --then long-line --ticks 5`.
+
 ### Buttons in a text
 
 A text can show the button for something, in any kind of menu: `"text": "{button.use} Talk"`. It's whatever that's bound to on what the player last used, so it's Space on a keyboard and A on a controller, and it changes as they do or as they pick another in the options. If nothing's bound to it, its name is there instead, such as *Camera Left*.

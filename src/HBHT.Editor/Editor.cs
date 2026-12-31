@@ -162,6 +162,15 @@ public partial class Editor : Control
             // The menu is what a picture's of, and the fields' own page is there for them.
             if (png is not null && args.ContainsKey("page-only"))
                 menu.FillWindow();
+            int? Whole(string name) => args.TryGetValue(name, out var said) ? int.Parse(said, CultureInfo.InvariantCulture) : null;
+            if (Whole("row") is { } cursor && !menu.PutCursor(cursor))
+                GD.PrintErr("--row: it has no list with a cursor.");
+            if (args.ContainsKey("then") || Whole("ticks") is not null || Whole("then-row") is not null)
+            {
+                await _main.SettledAsync();
+                if (!menu.GoTo(args.GetValueOrDefault("then"), Whole("ticks") ?? 0, Whole("then-row")))
+                    GD.PrintErr($"--then: \"{args.GetValueOrDefault("then")}\" isn't one that this menu has.");
+            }
         }
         if (_main.Workspace.Active?.Page is FieldsPage fields && field is not null && args.TryGetValue("hand", out var dialled))
         {

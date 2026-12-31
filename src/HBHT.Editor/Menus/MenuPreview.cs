@@ -8,7 +8,7 @@ using Godot;
 namespace HBHT.Editor;
 
 /// <summary>
-/// A menu as the game draws it, by its own view, over made-up values (<see cref="MenuSample"/>), with an outline round the element that's picked. The pointer moves a list's cursor as it does
+/// A menu as the game draws it, by its own view, over made-up values (<see cref="MenuSample"/>), with an outline round the element that's picked. The pointer moves a list's cursor and the wheel turns one that scrolls, as they do
 /// in the game, and a click picks an element (<see cref="MenuPicker"/>).
 /// </summary>
 public partial class MenuPreview : Control
@@ -49,6 +49,19 @@ public partial class MenuPreview : Control
 
     /// <summary>Whose buttons the menu's texts show, by the game's own bindings.</summary>
     public ButtonPrompts Prompts { get; } = new();
+
+    /// <summary>Whether it stays as it is, for a picture of it on its way.</summary>
+    public bool IsStopped { get; private set; }
+
+    /// <summary>Goes on so many ticks at once from where it is, and stops there.</summary>
+    public void StopAfter(int ticks)
+    {
+        Go(ticks);
+        IsStopped = true;
+        // The view draws what it finds has moved, and that's done.
+        _view?.QueueRedraw();
+        Tell();
+    }
 
     /// <summary>Whether a click picks an element.</summary>
     public bool CanPick { get; set; } = true;
@@ -97,14 +110,18 @@ public partial class MenuPreview : Control
     /// <summary>It fades and pulses by the tick, as the game's do.</summary>
     public override void _PhysicsProcess(double delta)
     {
-        if (_view is not null)
+        if (_view is not null && !IsStopped)
             _shown!.Value.Sample.Step(_view.Menu.IsFading);
     }
 
     /// <summary>Has what comes up by itself have done so, as the minimap's pieces do in a second, for a picture.</summary>
-    public void Settle()
+    public void Settle() => Go(60);
+
+    private void Go(int ticks)
     {
-        for (var i = 0; i < 60 && _view is not null; i++)
+        // What has changed starts from where it was, so that's laid out first.
+        _view?.Menu.Update();
+        for (; ticks > 0 && _view is not null; ticks--)
         {
             _shown!.Value.Sample.Step(_view.Menu.IsFading);
             _view.Menu.Update();
@@ -143,6 +160,12 @@ public partial class MenuPreview : Control
         if (e is InputEventMouseMotion && _view.RowAt(at) is { } row)
         {
             _shown!.Value.Sample.PointAt(row.List, row.Row);
+        }
+        else if (UiPointer.Wheel(e) is not 0 and var notches)
+        {
+            if (_view.Turn(at, notches, out _))
+                Tell();
+            _over.AcceptEvent();
         }
         else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && CanPick)
         {

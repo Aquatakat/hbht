@@ -67,6 +67,12 @@ public static class MenuOutline
             words.Add("the minimap");
         if (element.Text is { } text)
             words.Add(text.ReplaceLineEndings(" "));
+        if (element.Scroll is not null)
+            words.Add("scrolls");
+        if (element.Change is { } change)
+            words.Add($"{(change.How == MenuChangeHow.Slide ? "slides" : "fades")} as {string.Join(" or ", change.On)} changes");
+        if (element.Press is { } press)
+            words.Add($"asks for {press}");
         return string.Join(" · ", words);
     }
 }

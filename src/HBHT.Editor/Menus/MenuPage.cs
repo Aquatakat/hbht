@@ -274,6 +274,34 @@ public partial class MenuPage : RecordPage
         return true;
     }
 
+    /// <summary>Puts the cursor of its list on a row, counted from 1 (<c>--row</c>), and has the list be there. Whether it has one.</summary>
+    public bool PutCursor(int row)
+    {
+        if (_sample?.PointAt(row - 1) != true)
+            return false;
+        Preview.Settle();
+        return true;
+    }
+
+    /// <summary>
+    /// Has it go from the situation shown to another as the game would, and stop so many ticks in (<c>--then</c>, <c>--ticks</c>), for a picture of what changes, glides or scrolls on its way.
+    /// Whether there is one by that key.
+    /// </summary>
+    /// <param name="row">The row its cursor is on then, counted from 1, or null for the first.</param>
+    public bool GoTo(string? key, int ticks, int? row)
+    {
+        var to = key is null ? _with : _menu is null ? null : MenuSituations.Find(_menu.Kind, key);
+        if (to is null || _sample is null)
+            return false;
+        Preview.Settle();
+        if (key is not null)
+            _sample.Become(to.Make(State.Plugins));
+        if (row is { } at)
+            _sample.PointAt(at - 1);
+        Preview.StopAfter(ticks);
+        return true;
+    }
+
     private void Arrange()
     {
         _box.Ratio = _isAlone ? Size.X / Math.Max(1, Size.Y) : _options.Shape;
@@ -405,7 +433,7 @@ public partial class MenuPage : RecordPage
         }
         var place = places.FirstOrDefault(p => p.Row == _row) ?? places[0];
         var box = place.Box;
-        _says.Text = string.Create(CultureInfo.InvariantCulture, $"{picked} is {box.Right - box.Left} × {box.Bottom - box.Top} pixels of the menu's, at {box.Left}, {box.Top}{(places.Count > 1 && place.Row >= 0 ? $", in row {place.Row + 1} of {places.Count}" : "")}{(place.IsSeen ? "" : ", and unseen")}.");
+        _says.Text = string.Create(CultureInfo.InvariantCulture, $"{picked} is {box.Right - box.Left} × {box.Bottom - box.Top} pixels of the menu's, at {box.Left}, {box.Top}{(places.Count > 1 && place.Row >= 0 ? $", in row {place.Row + 1} of {places.Count}" : "")}{(place.IsSeen ? "" : ", and unseen")}.{(_menu?.Elements.GetValueOrDefault(picked)?.Press is { } press ? $" In the game, a click on it asks for {press}." : "")}");
     }
 
     private string UsedBy() => _uses.Count == 0 || _menu is null ? "" : _record!.Value.Type == RecordTypes.MenuStyle ? MenuStyles.WordsOn(State.Plugins, _menu, _options.Style)
