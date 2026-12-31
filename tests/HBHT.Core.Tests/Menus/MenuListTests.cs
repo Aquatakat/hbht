@@ -241,11 +241,11 @@ public sealed class MenuListTests(MenuWorld world) : IClassFixture<MenuWorld>
     {
         var model = new ListModel().With(Many(20));
         var run = world.Run(model, Listed(44, new MenuScroll()));
-        Assert.False(run.Turn(5, 5, 1));
+        Assert.False(run.Turn(5, 5, 1, out _));
         Assert.True(run.ScrollsAt(15, 25));
-        Assert.False(run.Turn(15, 25, -1));
-        Assert.True(run.Turn(15, 25, 1));
-        Assert.True(run.Turn(15, 25, 5));
+        Assert.False(run.Turn(15, 25, -1, out _));
+        Assert.True(run.Turn(15, 25, 1, out _));
+        Assert.True(run.Turn(15, 25, 5, out _));
         run.Update();
         Assert.Equal([6, 7, 8, 9], InSight(run));
         // Whatever else changes leaves it there.
@@ -260,13 +260,70 @@ public sealed class MenuListTests(MenuWorld world) : IClassFixture<MenuWorld>
         model.Put(10);
         Tick(run, model);
         Assert.Equal([7, 8, 9, 10], InSight(run));
-        Assert.True(run.Turn(15, 25, 100));
+        Assert.True(run.Turn(15, 25, 100, out _));
         run.Update();
         Assert.Equal([16, 17, 18, 19], InSight(run));
-        Assert.False(run.Turn(15, 25, 1));
+        Assert.False(run.Turn(15, 25, 1, out _));
         model.Put(11);
         Tick(run, model);
         Assert.Equal(11, InSight(run)[0]);
+    }
+
+    /// <summary>The wheel brings the cursor along to the nearest row still in sight, where the list says so, and says which for the core to put it there.</summary>
+    [Fact]
+    public void AListThatCarriesItsCursorKeepsItInSightAsTheWheelTurns()
+    {
+        var model = new ListModel().With(Many(20)).Put(1);
+        var run = world.Run(model, Listed(44, new MenuScroll(8, CarriesCursor: true)));
+        // Still in sight, so it stays.
+        Assert.True(run.Turn(15, 25, 1, out var carried));
+        Assert.Null(carried);
+        // Two notches before the core has heard of the first.
+        Assert.True(run.Turn(15, 25, 1, out carried));
+        Assert.Equal(new MenuCarried(ListModel.List, 2), carried);
+        Assert.True(run.Turn(15, 25, 3, out carried));
+        Assert.Equal(new MenuCarried(ListModel.List, 5), carried);
+        Put(carried);
+        Tick(run, model, 20);
+        Assert.Equal([5, 6, 7, 8], InSight(run));
+        // By its name, with nothing pointing at it, and up again.
+        Assert.True(run.Turn(ListModel.List, 100, out carried));
+        Put(carried);
+        Tick(run, model, 20);
+        Assert.Equal((16, 16), (carried!.Value.Row, InSight(run)[0]));
+        Assert.False(run.Turn(ListModel.List, 1, out carried));
+        Assert.Null(carried);
+        Assert.True(run.Turn(ListModel.List, -5, out carried));
+        Put(carried);
+        Tick(run, model, 20);
+        Assert.Equal((14, 14), (carried!.Value.Row, InSight(run)[^1]));
+        Assert.False(run.Turn("others", 1, out _));
+        // One the core doesn't put there is seen where it is.
+        Assert.True(run.Turn(ListModel.List, -5, out carried));
+        Tick(run, model, 20);
+        model.Put(14);
+        Tick(run, model, 20);
+        Assert.Contains(14, InSight(run));
+
+        void Put(MenuCarried? to)
+        {
+            run.Hold(to!.Value.List, to.Value.Row);
+            model.Put(to.Value.Row);
+        }
+    }
+
+    /// <summary>With a row taller than the window, the cursor goes to the one that's there.</summary>
+    [Fact]
+    public void AListThatCarriesItsCursorPutsItOnARowTallerThanItsWindow()
+    {
+        var model = new ListModel().With("a", string.Join(' ', Enumerable.Repeat("aaa", 60)), "b", "c");
+        var run = world.Run(model, Listed(30, new MenuScroll(CarriesCursor: true), new MenuElement(Width: MenuSize.Fill, Wrap: true)));
+        Assert.True(run.Turn(ListModel.List, 1, out var carried));
+        Assert.Equal(1, carried!.Value.Row);
+        for (var i = 0; i < 100 && run.Turn(ListModel.List, 1, out carried); i++)
+            if (carried is { } to)
+                model.Put(to.Row);
+        Assert.InRange(model.On, 2, 3);
     }
 
     [Fact]

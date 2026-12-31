@@ -271,11 +271,13 @@ public enum MenuKeep
     Middle,
 }
 
-/// <summary>A list that scrolls (docs/systems/menus.md#a-list-that-scrolls). The wheel moves it too, and leaves the cursor where it is.</summary>
+/// <summary>A list that scrolls (docs/systems/menus.md#a-list-that-scrolls). The wheel moves it too.</summary>
 /// <param name="Ticks">How many ticks it takes to get there. There are 60 in a second. 0 is at once.</param>
 /// <param name="Keep">Whether the cursor's row is only kept in sight, or in the middle.</param>
 /// <param name="Step">Has it stop only at every so many of the menu's units, such as from one row to the next where they're all as tall, so that none is cut in two. None is anywhere.</param>
-public sealed record MenuScroll(float Ticks = 0, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuKeep Keep = MenuKeep.InSight, int? Step = null);
+/// <param name="CarriesCursor">Whether the wheel brings the cursor along, to the nearest row that's still in sight. Otherwise it leaves the cursor where it is, in sight or not.</param>
+public sealed record MenuScroll(float Ticks = 0, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuKeep Keep = MenuKeep.InSight, int? Step = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool CarriesCursor = false);
 
 /// <summary>How what an element showed goes as something else comes.</summary>
 public enum MenuChangeHow

@@ -451,7 +451,7 @@ internal static partial class MenuRules
             $"{bind} changes all the time, and the menu isn't laid out again for it, so {field} can't go by it. What can is {string.Join(", ", MenuModels.TakesMoving.SkipLast(1))} and {MenuModels.TakesMoving[^1]}.";
 
         /// <summary>What's wrong with how a list scrolls: it needs room that isn't its rows', and to know how wide they are before how tall.</summary>
-        private static IEnumerable<(string, string)> Scrolls(string name, MenuElement e)
+        private IEnumerable<(string, string)> Scrolls(string name, MenuElement e)
         {
             if (e.Scroll is not { } scroll)
                 yield break;
@@ -468,6 +468,8 @@ internal static partial class MenuRules
             }
             if (!InRange(scroll.Ticks, 0, MenuRecord.Longest))
                 yield return ("scroll.ticks", $"{name} takes from 0 to {MenuRecord.Longest} ticks to scroll, and there are 60 in a second.");
+            if (scroll.CarriesCursor && e.Rows is { } rows && _model.List(rows.Bind) is { HasCursor: false })
+                yield return ("scroll.carriesCursor", $"{rows.Bind} has no cursor for the wheel to bring along.");
             if (!Enum.IsDefined(scroll.Keep))
                 yield return ("scroll.keep", $"{name}'s keep is {string.Join(" or ", Enum.GetNames<MenuKeep>())}.");
             if (scroll.Step is < 1 or > MenuRecord.Furthest)

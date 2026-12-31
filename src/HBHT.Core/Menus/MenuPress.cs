@@ -11,6 +11,9 @@ namespace HBHT.Core.Menus;
 /// <param name="Row">That row, which the cursor goes to first.</param>
 public readonly record struct MenuPress(string Element, string Command, int Number, string? List, int Row);
 
+/// <summary>The row that the wheel brings a list's cursor to (<see cref="MenuRun.Turn(float, float, int, out MenuCarried?)"/>). The menu only says so: whoever shows it has the core put it there.</summary>
+public readonly record struct MenuCarried(string List, int Row);
+
 /// <summary>Where an element that asks for something can be pressed.</summary>
 /// <param name="Box">All of it.</param>
 /// <param name="Inside">It within its padding, which a share is across.</param>

@@ -171,10 +171,12 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
     /// <summary>Has the view stay where it is while the cursor is on a row, as the pointer put it there.</summary>
     public void HoldAt(int cursor) => _heldAt = cursor;
 
-    /// <summary>Moves the view by the wheel: a row's worth for each notch, or what's in sight of one that's taller. The cursor stays, in sight or not. Whether there was anywhere to go.</summary>
+    /// <summary>Moves the view by the wheel: a row's worth for each notch, or what's in sight of one that's taller. The cursor stays, in sight or not, unless the list carries it. Whether there was anywhere to go.</summary>
     /// <param name="from">The tick it sets out at.</param>
-    public bool Turn(int notches, int from)
+    /// <param name="carried">The row the cursor is to be put on, or null for the one it's on.</param>
+    public bool Turn(int notches, int from, out int? carried)
     {
+        carried = null;
         var to = Target;
         for (; notches != 0; notches -= Math.Sign(notches))
         {
@@ -199,8 +201,22 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
         }
         if (to == Target)
             return false;
-        _heldAt = _cursor;
         Go(to, from);
+        if (scroll.CarriesCursor && _cursor >= 0 && _cursor < Count && InSight(_cursor) is var row && row != _cursor)
+            carried = _cursor = row;
+        _heldAt = _cursor;
         return true;
+    }
+
+    /// <summary>The nearest row to one that's wholly in sight once the view is there, or where there's no room for a whole one, the one that's there.</summary>
+    private int InSight(int row)
+    {
+        var first = After(Target);
+        if (first < Count - 1 && _rows[first].Top < Target && _rows[first + 1].Top + _rows[first + 1].Height <= Target + _window)
+            first++;
+        var last = first;
+        while (last < Count - 1 && _rows[last + 1].Top + _rows[last + 1].Height <= Target + _window)
+            last++;
+        return Math.Clamp(row, first, last);
     }
 }

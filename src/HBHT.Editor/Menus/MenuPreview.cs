@@ -163,8 +163,15 @@ public partial class MenuPreview : Control
         }
         else if (UiPointer.Wheel(e) is not 0 and var notches)
         {
-            if (_view.Turn(at, notches, out _))
+            if (_view.Turn(at, notches, out _, out var carried))
+            {
+                if (carried is var (list, to))
+                {
+                    _view.Menu.Hold(list, to);
+                    _shown!.Value.Sample.PointAt(list, to);
+                }
                 Tell();
+            }
             _over.AcceptEvent();
         }
         else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && CanPick)

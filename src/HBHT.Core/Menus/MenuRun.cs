@@ -334,8 +334,23 @@ public sealed class MenuRun
     /// <summary>Whether there's a list that scrolls under a point.</summary>
     public bool ScrollsAt(float x, float y) => WindowAt(x, y) is not null;
 
-    /// <summary>Turns the wheel over a point, so many notches down, or up for less than 0. Whether there was a list there that had anywhere to go. The cursor stays on its row.</summary>
-    public bool Turn(float x, float y, int notches) => WindowAt(x, y)?.Turn(notches, _clock) == true && (_isTurned = true);
+    /// <summary>Turns the wheel over a point, so many notches down, or up for less than 0. Whether there was a list there that had anywhere to go. The cursor stays on its row, unless the list
+    /// carries it (<see cref="MenuScroll.CarriesCursor"/>).</summary>
+    /// <param name="carried">Where the cursor is to be put then, as a pointer's row is, or null for where it is.</param>
+    public bool Turn(float x, float y, int notches, out MenuCarried? carried) => Turn(WindowAt(x, y), notches, out carried);
+
+    /// <summary>Turns a list by its name, for where there's no pointer on it, as in a menu that's held up while the mouse turns the camera.</summary>
+    public bool Turn(string list, int notches, out MenuCarried? carried) => Turn(_laid.Windows.Select(w => w.Scroller).FirstOrDefault(s => s.List == list), notches, out carried);
+
+    private bool Turn(MenuScroller? scroller, int notches, out MenuCarried? carried)
+    {
+        carried = null;
+        if (scroller?.Turn(notches, _clock, out var row) != true)
+            return false;
+        if (row is { } to)
+            carried = new MenuCarried(scroller.List, to);
+        return _isTurned = true;
+    }
 
     private MenuScroller? WindowAt(float x, float y)
     {

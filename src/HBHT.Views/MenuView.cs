@@ -135,12 +135,19 @@ public partial class MenuView : Control
         return Menu.PressAt(at.X, at.Y);
     }
 
-    /// <summary>Turns the wheel over a point of its screen (<see cref="MenuRun.Turn"/>). Whether a list went anywhere, and whether there's one there that scrolls.</summary>
-    public bool Turn(Vector2 at, int notches, out bool isList)
+    /// <summary>Turns the wheel over a point of its screen (<see cref="MenuRun.Turn"/>). Whether a list went anywhere, whether there's one there that scrolls, and where that has its cursor go.</summary>
+    public bool Turn(Vector2 at, int notches, out bool isList, out MenuCarried? carried)
     {
         CatchUp();
         isList = Menu.ScrollsAt(at.X, at.Y);
-        return isList && Menu.Turn(at.X, at.Y, notches);
+        return Menu.Turn(at.X, at.Y, notches, out carried);
+    }
+
+    /// <summary>Turns a list by its name, with no pointer on it.</summary>
+    public bool Turn(string list, int notches, out MenuCarried? carried)
+    {
+        CatchUp();
+        return Menu.Turn(list, notches, out carried);
     }
 
     /// <summary>Where every element is now (<see cref="MenuRun.Places"/>).</summary>

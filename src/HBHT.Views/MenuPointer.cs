@@ -18,10 +18,10 @@ public sealed record MenuPointer(Func<string, int, bool> Point, Action<string, i
         var at = view.Screen!.ToCanvas(e.Position);
         if (UiPointer.Wheel(e) is not 0 and var notches)
         {
-            if (!view.Turn(at, notches, out var isList))
-                return isList;
-            Hover(view, at);
-            return true;
+            // The rows go by under it, so what it's on is only the cursor's once it moves.
+            if (view.Turn(at, notches, out var isList, out var carried) && carried is var (list, row))
+                PointAt(view, list, row);
+            return isList;
         }
         if (e is InputEventMouseMotion)
             return !UiPointer.Still && Hover(view, at);
