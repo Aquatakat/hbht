@@ -451,7 +451,7 @@ What a battle came to, before its loot.
 
 ### `Details`
 
-What comes up over any of those as C-down is held, on the row the cursor is on. What it says is [the core's](pause-menu.md#the-details).
+What comes up over any of those as C-down is held, on the row the cursor is on. What it says is [the core's](pause-menu.md#the-party-tab).
 
 | Name | | |
 | --- | --- | --- |
@@ -909,7 +909,7 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 
 ## The pause menu
 
-`aidyn:menu/pause` is what's round the tabs: the world darkened, the scroll, and where each tab goes. What's on the tabs is [the game's own screens](#screens), and the popups are [over it](#over-the-views-that-arent-records). `PauseMenus` in the importer writes it, and [the pause menu's own doc](pause-menu.md#opening-and-closing) has what 1.0 does.
+`aidyn:menu/pause` is what's round the tabs: the world darkened, the scroll, and where each tab goes. What's on the tabs is [the game's own screens](#screens), and the popups are [over it](#popups-over-a-menu-with-the-mouse). `PauseMenus` in the importer writes it, and [the pause menu's own doc](pause-menu.md#opening-and-closing) has what 1.0 does.
 
 - **`aidyn:menu/scroll` is a part,** for any menu to hold: a `slot` that's cut off at two rollers. Its track `unroll` goes from `below` the screen (1) by `shut` at its middle (45) and `beside` what's in its middle (55) to `open` (84), a line that all four of 1.0's animations are on. `position` moves it with the tabs, and with `opens_right` off its right end stays `beside`. It fades as one picture.
 - **Each end is a scene of its own,** with one roller, as one can be held while the other goes on, each with its own camera past the frame.
