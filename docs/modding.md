@@ -710,18 +710,19 @@ If you make one of your own, give it somewhere to show `choices`. Without them t
 
 ### The pause menu
 
-`aidyn:menu/pause` is what's round the tabs: the world darkened, the scroll they're on, and how they slide. What's on them is the game's own still, which a menu puts somewhere with `screen`. The scroll is a part of its own, `aidyn:menu/scroll`, so a change to it is a small one. This lights its rollers blue, and has the right one stay where it is, with the paper's edge at a place rather than at the roller:
+`aidyn:menu/pause` is what's round the tabs: the world darkened, the scroll they're on, and how they slide. What's on them is the game's own still, which a menu puts somewhere with `screen`. The scroll is a part of its own, `aidyn:menu/scroll`, so a change to it is a small one. This lights its rollers blue:
 
 ```jsonc
 [
   { "patch": "aidyn:menu/scroll",
     "elements": {
       "left_end": { "scene": { "light": { "own": false, "ambient": [60, 70, 130, 255], "lamps": [{ "color": [150, 180, 255, 255], "from": [-1, 1, 0] }] } } },
-      "right_end": { "scene": { "holds": { "at": "beside", "while": null }, "light": { "own": false, "ambient": [60, 70, 130, 255], "lamps": [{ "color": [150, 180, 255, 255], "from": [1, 1, 0] }] } } },
-      "paper": { "clip": { "right": 40, "follow": { "right": null } } }
+      "right_end": { "scene": { "light": { "own": false, "ambient": [60, 70, 130, 255], "lamps": [{ "color": [150, 180, 255, 255], "from": [1, 1, 0] }] } } }
     } }
 ]
 ```
+
+The paper's edges go with the rollers. For one that stays where it is instead, take its roller away and give the edge a place: `"left_end": null, "paper": { "clip": { "left": 40, "follow": { "left": null } } }` starts the paper 40 from the screen's left, and it unrolls to the right.
 
 And this has no scroll at all: a dark window at the screen's own pixels that comes up as the world darkens, whose tabs fade from one to the next:
 

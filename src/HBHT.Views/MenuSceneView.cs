@@ -47,7 +47,8 @@ internal sealed class MenuSceneView
     private readonly PosedScene _scene;
     private readonly Camera3D _camera;
     private readonly Dictionary<string, List<MeshInstance3D>> _parts = new(StringComparer.Ordinal);
-    private readonly Vector3 _from, _aim;
+    private Vector3 _from, _aim;
+    private readonly Aabb _all;
     private (RecordId? Animation, float Frame, float X, float Turn, MenuRect Room, Vector2 Pixels, float Scale)? _shown;
     private Vector2 _perUnit = Vector2.One, _corner;
 
@@ -73,7 +74,8 @@ internal sealed class MenuSceneView
         Port.AddChild(scene.Node);
         Port.AddChild(_camera);
         _camera.Current = true;
-        (_from, _aim) = shown.Record.Camera is { } its ? (ToGodot(its.At), ToGodot(its.Aim ?? default)) : AllInSight();
+        (_from, _aim) = shown.Record.Camera is { } its ? (ToGodot(its.At), ToGodot(its.Aim ?? default)) : default;
+        _all = Measured();
     }
 
     private Func<string, string> NodeOf { get; }
@@ -134,6 +136,8 @@ internal sealed class MenuSceneView
     private void Aim(MenuShownScene shown, Vector2I size, float scale)
     {
         var camera = shown.Record.Camera;
+        if (camera is null)
+            (_from, _aim) = AllInSight(shown.Turn, size);
         var fov = Math.Clamp(camera?.Fov ?? DefaultFov, 1, 170);
         // How many pixels a unit is across, one unit away, which is the same however tall the element is.
         var tall = camera?.Tall is { } own ? own * scale * _perUnit.Y : size.Y;
@@ -161,8 +165,8 @@ internal sealed class MenuSceneView
 
     private const float DefaultFov = 45;
 
-    /// <summary>Where a camera in front of it is to have all that shows of it in sight, as it stands to begin with.</summary>
-    private (Vector3 From, Vector3 To) AllInSight()
+    /// <summary>What shows of it, as it stands to begin with.</summary>
+    private Aabb Measured()
     {
         Aabb? all = null;
         foreach (var mesh in Nodes.FindAll<MeshInstance3D>(_scene.Node).Where(m => m.Visible && m.Mesh is not null))
@@ -170,9 +174,15 @@ internal sealed class MenuSceneView
             var its = Within(mesh, _scene.Node) * mesh.GetAabb();
             all = all?.Merge(its) ?? its;
         }
-        var box = all ?? new Aabb(-Vector3.One, Vector3.One * 2);
-        var (middle, reach) = (box.GetCenter(), Math.Max(box.Size.X, Math.Max(box.Size.Y, 0.01f)) * 0.55f);
-        return (middle + new Vector3(0, 0, reach / MathF.Tan(Mathf.DegToRad(DefaultFov / 2)) + box.Size.Z / 2), middle);
+        return all ?? new Aabb(-Vector3.One, Vector3.One * 2);
+    }
+
+    /// <summary>Where a camera in front of it is to have all of it in sight in an element of this shape. It's as far off whichever way it's turned, so one that spins stays the size it is.</summary>
+    private (Vector3 From, Vector3 To) AllInSight(float turn, Vector2I size)
+    {
+        var (middle, round) = (_all.GetCenter().Rotated(Vector3.Up, Mathf.DegToRad(turn)), new Vector2(_all.Size.X, _all.Size.Z).Length() / 2);
+        var reach = Math.Max(Math.Max(_all.Size.Y / 2, round * size.Y / size.X), 0.01f) * 1.05f;
+        return (middle + new Vector3(0, 0, reach / MathF.Tan(Mathf.DegToRad(DefaultFov / 2)) + round), middle);
     }
 
     /// <summary>Where a part's middle is drawn, in the menu's units on its screen, or null for one it hasn't got.</summary>
@@ -198,7 +208,7 @@ internal sealed class MenuSceneView
     private static Vector3 ToGodot(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
 
     /// <summary>What lights one that says nothing of it: something from everywhere, and a lamp in front of it, over its left.</summary>
-    private static readonly MenuLight FromTheFront = new(Ambient: new Rgba(150, 150, 150, 255), Lamps: [new(new Rgba(200, 200, 200, 255), new(-0.5f, 0.8f, 1))]);
+    private static readonly MenuLight FromTheFront = new(Ambient: new Rgba(130, 130, 130, 255), Lamps: [new(new Rgba(140, 140, 140, 255), new(-0.5f, 0.8f, 1))]);
 
     /// <summary>Lights it by what the menu says, with its scene's own lights where that says so, each of which shines along its node's −Z. Godot's are dropped, as the material lights it.</summary>
     private static void Light(Node3D scene, SceneExtras extras, MenuLight? by)
