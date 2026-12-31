@@ -76,7 +76,7 @@ public sealed class OwnMenusGuideTests(Na10Import fixture) : IDisposable
         var board = Open(host);
         Assert.Equal((3, 3, false), (board.RowsOf("jobs"), board.Value("left"), board.Value("jobs", 1, "taken")));
         var run = Show(host.Session.Game.Plugins, new CustomModel(board, TrekHudModel.For(host.Session.Trek)), board.Record);
-        Assert.Equal((3, 1, 3, 0), (Count("name"), Count("picked"), Count("pay"), Count("gone")));
+        Assert.Equal((3, 1, 3, 0), (Count("name"), run.Pieces.Count(p => p is { Element: "job", Look.Box.Border: 1 }), Count("pay"), Count("gone")));
 
         // Down, and A.
         host.Press(MenuAction.Down);

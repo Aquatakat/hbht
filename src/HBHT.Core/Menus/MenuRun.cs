@@ -35,8 +35,8 @@ public sealed class MenuRun
     private bool _moves, _isGliding;
     // The ticks that it has been up for, which what glides goes by: what's gone stands still, and goes on once it's back.
     private int _clock;
-    // From 0 to 255, which the game's own fades step whole numbers of.
-    private float _alpha;
+    // How solid it is, from 0 to 1, as a sum of its steps.
+    private double _solid;
     private int _ticks, _version = -1, _prompted;
     private (int Width, int Height)? _screen;
     private (int Width, int Height) _laidFor;
@@ -63,12 +63,12 @@ public sealed class MenuRun
         _moving = new MenuMoving(_told, _tracks);
         Ready();
         // As solid as it would be by now, had this been here since it came up or went.
-        if (model.Version > 0 && Menu is { } its)
+        if (model.Version > 0 && Menu is not null)
         {
-            _alpha = model.Shown ? 0 : WidgetFade.Opaque;
+            _solid = model.Shown ? 0 : 1;
             _isUp = !model.Shown;
             StepTracks(model.Shown);
-            for (var i = Math.Min(model.Ticks - model.ShownFrom, (int)Math.Min(model.Shown ? its.FadeIn : its.FadeOut, MenuRecord.Longest) + 1 + MenuTransition.Longest); i > 0; i--)
+            for (var i = Math.Min(model.Ticks - model.ShownFrom, FadeTicks(model.Shown) + 1 + MenuTransition.Longest); i > 0; i--)
             {
                 StepTracks(model.Shown);
                 Fade(model.Shown);
@@ -152,10 +152,10 @@ public sealed class MenuRun
     internal MenuNamed Named => _named;
 
     /// <summary>How solid the whole of it is, from 0 to 1.</summary>
-    public float Opacity => _alpha / WidgetFade.Opaque;
+    public float Opacity => (float)_solid;
 
     /// <summary>Whether it's fading in or out.</summary>
-    public bool IsFading => Menu is not null && Model.Version > 0 && _alpha != (Model.Shown ? WidgetFade.Opaque : 0);
+    public bool IsFading => Menu is not null && Model.Version > 0 && _solid != (Model.Shown ? 1 : 0);
 
     /// <summary>What it draws, in order, as of the last <see cref="Update"/>.</summary>
     public IReadOnlyList<MenuPiece> Pieces => _laid.Pieces;
@@ -223,7 +223,7 @@ public sealed class MenuRun
     {
         if (_plan is null)
             return false;
-        var (was, before, clock, frames) = (_alpha, _ticks, _clock, 0);
+        var (was, before, clock, frames) = (_solid, _ticks, _clock, 0);
         // It may have come up or gone since the last time, some ticks in.
         for (; _ticks < Model.Ticks; _ticks++)
         {
@@ -266,10 +266,10 @@ public sealed class MenuRun
             _namedSeen = _named.Version;
             (frames, _late) = (frames + _late / Cadence.FrameTicks, 0);
         }
-        var isOther = (isLaid || was <= 0 && _alpha > 0 || _alpha > 0 && _moves || _clock != clock && (_isGliding || HasMovingMap)) && Move(isLaid, frames);
+        var isOther = (isLaid || was <= 0 && _solid > 0 || _solid > 0 && _moves || _clock != clock && (_isGliding || HasMovingMap)) && Move(isLaid, frames);
         if (isOther)
             Changes++;
-        return (isLaid || isOther) && (_alpha > 0 || was > 0) || _alpha != was || _alpha > 0 && Pulses(before, _ticks);
+        return (isLaid || isOther) && (_solid > 0 || was > 0) || _solid != was || _solid > 0 && Pulses(before, _ticks);
     }
 
     /// <summary>The most ticks a drawn frame is taken to have covered: a glide seen after more than that sets out no longer ago.</summary>
@@ -421,22 +421,27 @@ public sealed class MenuRun
         return isOther;
     }
 
-    /// <summary>A step of the fade: so much of 255 a tick, and to the end once there's no more than a step to go, as the original's widgets fade (<see cref="WidgetFade"/>).</summary>
+    /// <summary>How many ticks it takes to come up or to go now, by whatever that goes by.</summary>
+    private int FadeTicks(bool shown) => (shown ? Menu!.FadeIn : Menu!.FadeOut) is not { } ticks ? 0
+        : Math.Clamp((ticks.Bind is null ? ticks.Given : (MenuLayout.ScopeOf(_plan!.Menu, _plan.Model, _told) with { Named = _named }).Whole(ticks)) ?? 0, 0, MenuRecord.Longest);
+
+    /// <summary>A step of the fade: as much each tick, so that from nothing it's whole after just its ticks. Turned back on the way, it goes on from where it was.</summary>
     private void Fade(bool shown)
     {
-        var ticks = shown ? Menu!.FadeIn : Menu!.FadeOut;
-        var step = ticks > 0 ? WidgetFade.Opaque / ticks : WidgetFade.Opaque;
         // It's there until its closing is done.
-        if (!shown && !_tracks.HasArrived)
+        if (_solid == (shown ? 1 : 0) || !shown && !_tracks.HasArrived)
             return;
-        _alpha = shown ? _alpha < WidgetFade.Opaque - step ? _alpha + step : WidgetFade.Opaque : _alpha <= step ? 0 : _alpha - step;
+        var ticks = FadeTicks(shown);
+        var next = ticks > 0 ? _solid + (shown ? 1.0 : -1.0) / ticks : shown ? 1 : 0;
+        // As near an end as a sum of steps comes to it is that end.
+        _solid = next < 1e-9 ? 0 : next > 1 - 1e-9 ? 1 : next;
     }
 
     /// <summary>One that takes no time to come or go has done so, whether or not the game has stepped since.</summary>
     private void FadeAtOnce()
     {
-        if (!((Model.Shown ? Menu!.FadeIn : Menu!.FadeOut) > 0) && (Model.Shown || _tracks.HasArrived))
-            _alpha = Model.Shown ? WidgetFade.Opaque : 0;
+        if (_solid != (Model.Shown ? 1 : 0) && (Model.Shown || _tracks.HasArrived) && FadeTicks(Model.Shown) == 0)
+            _solid = Model.Shown ? 1 : 0;
     }
 
     /// <summary>Whether a text that's drawn has pulsed to another colour between two ticks.</summary>

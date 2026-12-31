@@ -63,11 +63,13 @@ public partial class FormRowView : Control
             if (label is not null)
                 AddChild(label);
             AddChild(editor.Control);
-            var stop = StopOf(editor);
-            stop.FocusEntered += Light;
-            stop.FocusExited += Light;
-            if (editor is TextEditor or LongTextEditor)
-                stop.FocusExited += () => _form.Left(this);
+            foreach (var stop in editor is BoundLinkEditor either ? [either.Link.Name, either.Text.Control] : new[] { StopOf(editor) })
+            {
+                stop.FocusEntered += Light;
+                stop.FocusExited += Light;
+                if (editor is TextEditor or LongTextEditor)
+                    stop.FocusExited += () => _form.Left(this);
+            }
         }
         FocusEntered += Light;
         FocusExited += Light;
@@ -527,13 +529,13 @@ public partial class FormRowView : Control
     /// <summary>What takes the focus for one of the fields in the row, or null for a field that isn't one of several.</summary>
     public Control? StopFor(FieldPath path) => Row.Kind == FormRowKind.Compact && Row.Parts.ToList().FindIndex(p => p.Path.Equals(path)) is >= 0 and var at && StopOf(_editors[at].Editor) is { FocusMode: FocusModeEnum.All } stop ? stop : null;
 
-    private static Control StopOf(FieldEditor editor) => editor switch { LinkEditor link => link.Name, LuaEditor lua => lua.Name, ColourEditor colour => colour.Text.Control, ShareEditor share => share.Text.Control, _ => editor.Control };
+    private static Control StopOf(FieldEditor editor) => editor switch { LinkEditor link => link.Name, BoundLinkEditor bound => bound.Stop, LuaEditor lua => lua.Name, ColourEditor colour => colour.Text.Control, ShareEditor share => share.Text.Control, _ => editor.Control };
 
     /// <summary>The editor with the focus, or the first.</summary>
     public FieldEditor? Editor => _editors.FirstOrDefault(e => Holds(e.Editor.Control)).Editor ?? _editors.FirstOrDefault().Editor;
 
     /// <summary>The links in it, for a record that's dropped.</summary>
-    public IEnumerable<RecordButton> Links => _editors.Select(e => e.Editor).OfType<LinkEditor>().Select(l => l.Name);
+    public IEnumerable<RecordButton> Links => _editors.Select(e => e.Editor is BoundLinkEditor bound ? bound.Link : e.Editor as LinkEditor).OfType<LinkEditor>().Where(l => l.Control.Visible).Select(l => l.Name);
 
     public override void _GuiInput(InputEvent e)
     {

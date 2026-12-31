@@ -765,7 +765,7 @@ public partial class FormView : VBoxContainer, IFormRuler
 
     /// <summary>Whether a row has a button that takes it out: an element, or an object or a link that may be none. A list is cleared by its menu alone, as that's much to lose to a click.</summary>
     internal bool CanRemove(FormField field) => field.IsSet && !field.IsRequired && field.Path.Parent is { } parent && !Form.IsKey(field.Path) && !Form.Part.Equals(field.Path)
-        && (Form.At(parent)?.Type?.Kind != FieldKind.Object || field.Type is null or { Kind: FieldKind.Object or FieldKind.Link });
+        && (Form.At(parent)?.Type?.Kind != FieldKind.Object || field.Type is null or { Kind: FieldKind.Object } or { IsLink: true });
 
     internal void Remove(FormRow row)
     {
@@ -907,6 +907,7 @@ public partial class FormView : VBoxContainer, IFormRuler
                 PickLink(targets, Focused ?? under, pick => Link(field, pick), "", null, null, only: Form.OfferedAt(field.Path));
                 break;
             case FieldKind.Link:
+            case FieldKind.Bound when field.Type.IsLink:
                 GoTo(field.Path);
                 PickLink(Form.TargetsAt(field), Focused ?? under, pick => Link(field, pick), "", null, null, only: Form.OfferedAt(field.Path));
                 break;
@@ -1087,7 +1088,7 @@ public partial class FormView : VBoxContainer, IFormRuler
     /// <summary>What would put a link to nothing right, where needing another mod would: what to call that, and doing it.</summary>
     internal (string Text, Action Do)? FixOf(FormField field)
     {
-        if (!CanChange || field.Type?.Kind != FieldKind.Link || !RecordId.TryParse(FieldText.Of(field.Value, field.Type), out var id) || ModDetails.Lacking(Form.Session, id) is not { } mod)
+        if (!CanChange || !RecordId.TryParse(field.Type?.LinkOf(field.Value), out var id) || ModDetails.Lacking(Form.Session, id) is not { } mod)
             return null;
         return ($"Have the mod need {mod.Name}", () => Try(field.Path, _ => new ModDetails(Form.Session).Need(mod.Id, true)));
     }
@@ -1105,8 +1106,8 @@ public partial class FormView : VBoxContainer, IFormRuler
             menu.SetItemDisabled(menu.ItemCount - 1, !enabled);
             menu.SetItemTooltip(menu.ItemCount - 1, tooltip ?? "");
         }
-        if (field.Type?.Kind == FieldKind.Link && field.IsSet)
-            Item(Pick.Open, $"Open {Form.Words.Link(FieldText.Of(field.Value, field.Type))}");
+        if (field.Type?.LinkOf(field.Value) is { } link)
+            Item(Pick.Open, $"Open {Form.Words.Link(link)}");
         else if (KeyOf(field) is { } key)
             Item(Pick.OpenKey, $"Open {Form.Words.Link(key.ToString())}");
         if (CanChange)

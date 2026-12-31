@@ -69,6 +69,13 @@ internal sealed record MenuScope(IMenuModel Model, MenuModel Known, MenuListInfo
         }
     }
 
+    /// <summary>A value as a change goes by it, which for one of a few names is its place among those, so that it can go up and down as a number does.</summary>
+    public object? Placed(string name)
+    {
+        var info = List is not null && name.StartsWith(As + ".", StringComparison.Ordinal) ? List.Value(name[(As!.Length + 1)..]) : Known.Value(name);
+        return this[name] is string its && info is { Kind: MenuValueKind.Choice, Names: { } names } ? names.ToList().IndexOf(its) : this[name];
+    }
+
     /// <summary>The model's own value or the track that a moving one is, however many parts it's told through, or null for one that isn't moving.</summary>
     public MenuSource? MovingBy(string name)
     {
@@ -104,6 +111,14 @@ internal sealed record MenuScope(IMenuModel Model, MenuModel Known, MenuListInfo
             return value?.Given;
         var size = MenuBinding.At(its, MenuBinding.Number(this[bind], its));
         return size.Kind == MenuSizeKind.Pixels ? size with { Value = Math.Clamp(MathF.Round(size.Value, MidpointRounding.AwayFromZero), 0, MenuRecord.Furthest) } : size;
+    }
+
+    /// <summary>What a property that has nothing between two of its stops is: what it's given, what it is at the stop it goes by, or what the model has. Null for nothing.</summary>
+    public RecordId? Picked(MenuValue<RecordId>? value)
+    {
+        if (value is not { Bind: { } bind } its)
+            return value?.Given;
+        return its.Stops is { Count: > 0 } stops ? stops[MenuBinding.StopOf(this[bind], its)].Value : this[bind] as RecordId? ?? its.Given;
     }
 
     /// <summary>What an element's press asks the game for, which in a part is a command that it's told, or null for nothing.</summary>

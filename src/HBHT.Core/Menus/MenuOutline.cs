@@ -86,7 +86,7 @@ public static class MenuOutline
             words.Add($"a list: {rows.Bind}");
         else if (element.Stack is { } stack)
             words.Add(stack == MenuStack.Row ? "side by side" : "one under another");
-        if (element.Look is { Type: RecordTypes.MenuLook } look && plugins.TryGet<MenuLookRecord>(look) is { } its && (its.Box is not null || its.Slices is not null))
+        if (element.Look.All().Any(l => l.Type == RecordTypes.MenuLook && plugins.TryGet<MenuLookRecord>(l) is { Box: not null } or { Slices: not null } or { Chosen.Box: not null }))
             words.Add("a box");
         if (element.Image is not null)
             words.Add("a picture");

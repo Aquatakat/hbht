@@ -50,20 +50,18 @@ public sealed class TheatreMenuTests(Na10Import fixture) : IDisposable
         }
     }
 
-    /// <summary>It fades in with the page, 60 of 255 a tick, and goes as that does once it's left, by the menu's clock; reopened on it after a cinematic, it's there at once.</summary>
+    /// <summary>It fades in with the page, in 5 ticks, and goes as that does once it's left, by the menu's clock; reopened on it after a cinematic, it's there at once.</summary>
     [Fact]
     public void ItComesAndGoesWithThePage()
     {
         var theatre = new TheatreMenu(fixture.Data.Set, _ => true, new MenuClock());
         var clock = (MenuClock)theatre.Clock;
         var run = Show(fixture.Data.Set, theatre);
-        var alpha = 0;
         for (var i = 0; i < 8; i++)
         {
-            Assert.Equal(alpha, (int)MathF.Round(run.Opacity * 255));
+            Assert.Equal(Math.Min(i / 5f, 1), run.Opacity, 5);
             clock.Step();
             run.Update();
-            alpha = WidgetFade.In(alpha, 60);
         }
         Assert.Equal(1, Show(fixture.Data.Set, new TheatreMenu(fixture.Data.Set, _ => true, fades: false)).Opacity);
     }

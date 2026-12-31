@@ -170,6 +170,7 @@ public static partial class MenuPieces
             JsonObject { } o when o[MenuValueConverter.Bind] is not null => new JsonObject(o.Select(f => KeyValuePair.Create(f.Key, (f.Key, f.Value) switch
             {
                 (MenuValueConverter.Stops, JsonArray stops) => Stops(stops),
+                (MenuValueConverter.From or MenuValueConverter.Each, JsonValue v) => Amount(v),
                 (MenuValueConverter.Toward, JsonObject toward) => new JsonObject(toward.Select(t => KeyValuePair.Create(t.Key, t.Value is JsonArray stops ? Stops(stops) : t.Value?.DeepClone()))),
                 _ => f.Value?.DeepClone(),
             }))),
@@ -178,6 +179,9 @@ public static partial class MenuPieces
             JsonValue v when v.TryGetValue(out double number) => JsonValue.Create(Clamped((int)Math.Round(Math.Clamp(number * times, -1e6, 1e6), MidpointRounding.AwayFromZero)) is var made && made == 0 ? Math.Sign(number) : made),
             _ => value?.DeepClone(),
         };
+
+        // So much for each needn't be whole, and a share is one of whatever it's in.
+        JsonNode Amount(JsonValue v) => v.TryGetValue(out double number) ? JsonValue.Create(Math.Round(number * times, 4)) : v.DeepClone();
 
         // Only what it is there, not the number it's there at.
         JsonNode Stops(JsonArray stops) => new JsonArray([.. stops.Select(s => s is JsonArray { Count: 2 } pair ? new JsonArray(pair[0]?.DeepClone(), Times(pair[1])) : s?.DeepClone())]);

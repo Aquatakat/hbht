@@ -150,7 +150,7 @@ public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRe
         {
             if (value is not { Bind: { } bind } its)
                 return null;
-            if (its.Stops is { Count: > 0 })
+            if (its.Stops is { Count: > 0 } || its.Each is not null)
             {
                 says.Add($"Its {field} goes by {{{bind}}}, and wherever that puts it is moved as far.");
                 return null;
@@ -180,7 +180,7 @@ public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRe
             {
                 { Bind: { } bind, Stops: { Count: > 0 } } its => StopAt(e, its, row) is not null ? null
                     : $"{name}'s {field} goes by {{{bind}}}, and is between two of its stops here. Show it with that at one of them to drag that one.",
-                { Bind: { } bind } => $"{name}'s {field} is {{{bind}}}, {Whose(bind)}.",
+                { Bind: { } bind } its => $"{name}'s {field} {(its.Each is null ? "is" : "goes by")} {{{bind}}}, {Whose(bind)}.",
                 { Given: { Kind: MenuSizeKind.Pixels or MenuSizeKind.Share } } => null,
                 { Given: { Kind: MenuSizeKind.Fill } } => $"{name} fills all the room there is {(across ? "across" : "down")}, so it's as {large} as that. Its margins would hold it in.",
                 _ => $"{name} is as {large} as {(e.Rows is null ? "what's in it" : "its rows")}{((across ? e.MaxWidth : e.MaxHeight) is { Given: { } most } ? $", and {most} at the most" : "")}.",
@@ -255,6 +255,8 @@ public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRe
 
     private MenuValue<int>? Off(MenuElement e, MenuValue<int>? value, MenuValue<int>? was, int by, int? onlyStopIn = null)
     {
+        if (by != 0 && value is { Each: not null } counted)
+            return counted with { From = Math.Clamp((counted.From?.Value ?? 0) + by, -MenuRecord.Furthest, MenuRecord.Furthest) is var from && from == 0 && was?.From is null ? null : from };
         if (by == 0 || value is { Bind: not null, Stops: null or { Count: 0 } })
             return value;
         if (value is not { Stops: { } stops, Bind: { } bind })

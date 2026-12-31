@@ -38,7 +38,7 @@ public static class MenuParts
             || Is(e.Shift?.X) || Is(e.Shift?.Y) || Is(e.Orbit?.Radius) || Is(e.Orbit?.RadiusDown) || Is(e.Clip?.Left) || Is(e.Clip?.Top) || Is(e.Clip?.Right) || Is(e.Clip?.Bottom) || Is(e.Ink?.ShadowX) || Is(e.Ink?.ShadowY)
             || deep > 0 && e.With is { } with && In(plugins, e) is { } inner && with.Any(w => w.Value.Bind == parameter && IsLength(plugins, inner, w.Key, deep - 1)));
 
-        bool Is<T>(MenuValue<T>? value) where T : struct => value is { Stops: null } its && its.Bind == parameter;
+        bool Is<T>(MenuValue<T>? value) where T : struct => value is { Stops: null, Each: null } its && its.Bind == parameter;
     }
 
     /// <summary>What comes before the names of a part's elements and tracks in a menu that holds it, once for each time it does: <c>card.</c>, or by a part between them <c>row.card.</c>.</summary>

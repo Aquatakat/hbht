@@ -10,15 +10,15 @@ namespace HBHT.Core.Tests.Menus;
 /// <summary>A menu over its model as time goes by (docs/systems/menus.md#fades-and-pulses).</summary>
 public sealed class MenuRunTests(MenuWorld world) : IClassFixture<MenuWorld>
 {
-    private static MenuRecord Plain(float fadeIn = 0, float fadeOut = 0) => Menu(("a", new(Text: "{line}", Look: Look))) with { FadeIn = fadeIn, FadeOut = fadeOut };
+    private static MenuRecord Plain(int fadeIn = 0, int fadeOut = 0) => Menu(("a", new(Text: "{line}", Look: Look))) with { FadeIn = fadeIn, FadeOut = fadeOut };
 
     private static int Alpha(MenuRun run) => (int)Math.Round(run.Opacity * 255);
 
     [Fact]
-    public void ItFadesASixtyATickAsTheOriginalsWidgetsDo()
+    public void ItFadesEvenlyAndTakesItsTicks()
     {
         var model = new TestModel { Line = "a" };
-        var run = world.Run(model, Plain(4.25f, 4.25f));
+        var run = world.Run(model, Plain(5, 5));
         var alphas = new List<int>();
         for (var i = 0; i < 5; i++)
         {
@@ -27,7 +27,7 @@ public sealed class MenuRunTests(MenuWorld world) : IClassFixture<MenuWorld>
             Assert.True(run.Update());
             alphas.Add(Alpha(run));
         }
-        Assert.Equal([60, 120, 180, 240, 255], alphas);
+        Assert.Equal([51, 102, 153, 204, 255], alphas);
         Assert.False(run.IsFading);
         model.Ticks++;
         Assert.False(run.Update());
@@ -40,7 +40,7 @@ public sealed class MenuRunTests(MenuWorld world) : IClassFixture<MenuWorld>
             Assert.True(run.Update());
             alphas.Add(Alpha(run));
         }
-        Assert.Equal([195, 135, 75, 15, 0], alphas);
+        Assert.Equal([204, 153, 102, 51, 0], alphas);
         Assert.False(run.IsFading);
     }
 
@@ -48,7 +48,7 @@ public sealed class MenuRunTests(MenuWorld world) : IClassFixture<MenuWorld>
     public void OneShownAgainAsItFadesOutFadesBackInFromThere()
     {
         var model = new TestModel { Line = "a", Ticks = 100 };
-        var run = world.Run(model, Plain(4.25f, 4.25f));
+        var run = world.Run(model, Plain(5, 5));
         Assert.Equal(255, Alpha(run));
         (model.Shown, model.ShownFrom) = (false, 100);
         model.Ticks += 2;
@@ -56,7 +56,52 @@ public sealed class MenuRunTests(MenuWorld world) : IClassFixture<MenuWorld>
         (model.Shown, model.ShownFrom) = (true, 102);
         model.Ticks++;
         run.Update();
-        Assert.Equal(135 + 60, Alpha(run));
+        Assert.Equal(153 + 51, Alpha(run));
+    }
+
+    /// <summary>However many ticks it's said to take, it's whole after just those and not one sooner, and gone likewise.</summary>
+    [Fact]
+    public void AFadeOfAnyLengthTakesJustItsTicks()
+    {
+        foreach (var ticks in new[] { 1, 2, 3, 5, 7, 13, 49, 60, 1000, MenuRecord.Longest })
+        {
+            var model = new TestModel { Line = "a" };
+            var run = world.Run(model, Plain(ticks, ticks));
+            foreach (var shown in new[] { true, false })
+            {
+                (model.Shown, model.ShownFrom) = (shown, model.Ticks);
+                model.Ticks += ticks - 1;
+                run.Update();
+                Assert.True(run.IsFading);
+                model.Ticks++;
+                run.Update();
+                Assert.Equal((shown ? 1 : 0, false), (run.Opacity, run.IsFading));
+            }
+        }
+    }
+
+    /// <summary>How long it takes can go by something the menu knows, which is asked as it fades.</summary>
+    [Fact]
+    public void AFadeCanGoByAValue()
+    {
+        var model = new TestModel { Line = "a", Speaking = true };
+        var run = world.Run(model, Plain() with { FadeIn = new(MenuModels.Speaking, null, [new(0, 0), new(1, 10)]), FadeOut = new(MenuModels.Speaking, null, [new(0, 0), new(1, 4)]) });
+        Go(5);
+        Assert.Equal(0.5f, run.Opacity, 4);
+        Go(5);
+        Assert.Equal(1, run.Opacity);
+        (model.Shown, model.ShownFrom) = (false, model.Ticks);
+        Go(1);
+        Assert.Equal(0.75f, run.Opacity, 4);
+        (model.Speaking, model.Version) = (false, 2);
+        Go(1);
+        Assert.Equal(0, run.Opacity);
+
+        void Go(int ticks)
+        {
+            model.Ticks += ticks;
+            run.Update();
+        }
     }
 
     [Fact]
@@ -87,11 +132,11 @@ public sealed class MenuRunTests(MenuWorld world) : IClassFixture<MenuWorld>
     [Fact]
     public void OneMadeLateIsAsSolidAsItWouldBe()
     {
-        Assert.Equal(120, Alpha(world.Run(new TestModel { Ticks = 12, ShownFrom = 10 }, Plain(4.25f, 4.25f))));
-        Assert.Equal(135, Alpha(world.Run(new TestModel { Ticks = 12, ShownFrom = 10, Shown = false }, Plain(4.25f, 4.25f))));
-        Assert.Equal(0, Alpha(world.Run(new TestModel { Ticks = 1000, ShownFrom = 10, Shown = false }, Plain(4.25f, 4.25f))));
+        Assert.Equal(102, Alpha(world.Run(new TestModel { Ticks = 12, ShownFrom = 10 }, Plain(5, 5))));
+        Assert.Equal(153, Alpha(world.Run(new TestModel { Ticks = 12, ShownFrom = 10, Shown = false }, Plain(5, 5))));
+        Assert.Equal(0, Alpha(world.Run(new TestModel { Ticks = 1000, ShownFrom = 10, Shown = false }, Plain(5, 5))));
         // One that's never had anything to show.
-        Assert.Equal(0, Alpha(world.Run(new TestModel { Version = 0, Shown = false }, Plain(4.25f, 4.25f))));
+        Assert.Equal(0, Alpha(world.Run(new TestModel { Version = 0, Shown = false }, Plain(5, 5))));
     }
 
     [Fact]
@@ -154,7 +199,7 @@ public sealed class MenuRunTests(MenuWorld world) : IClassFixture<MenuWorld>
     {
         var model = new TestModel { Choices = ["a", "b"], Line = "a", Speaking = true };
         var run = world.Run(model, Menu(("t", new(Text: "{line}", Look: Look)), ("list", new(Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "c"))),
-            ("row", new("list", Text: "{c.text}", Look: Look))) with { FadeIn = 4.25f, FadeOut = 4.25f });
+            ("row", new("list", Text: "{c.text}", Look: Look))) with { FadeIn = 5, FadeOut = 5 });
         Go(300);
         Assert.Equal(0, Allocations.Of(() => Go(3000)));
 

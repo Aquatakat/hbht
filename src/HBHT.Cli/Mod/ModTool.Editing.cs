@@ -174,7 +174,7 @@ internal sealed partial class ModTool
         }
         return said;
 
-        string Said(JsonNode? value, FieldType type) => value is null ? "not set" : type.Kind == FieldKind.Link ? $"{value} ({Words.Of(value, type)})" : PluginCatalog.Truncate(type.IsNest ? Words.Of(value, type) : FieldText.Of(value, type), 100);
+        string Said(JsonNode? value, FieldType type) => value is null ? "not set" : type.LinkOf(value) is not null ? $"{value} ({Words.Of(value, type)})" : PluginCatalog.Truncate(type.IsNest ? Words.Of(value, type) : FieldText.Of(value, type), 100);
     }
 
     /// <summary>Does something with what was typed for a field, whose name goes with a refusal.</summary>

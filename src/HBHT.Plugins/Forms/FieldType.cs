@@ -233,6 +233,12 @@ public sealed class FieldType
     /// <summary>Whether it holds others: a list, a map or an object.</summary>
     public bool IsNest => Kind is FieldKind.List or FieldKind.Map or FieldKind.Object;
 
+    /// <summary>Whether its value is a record's ID, or for one that can come from the menu, may be.</summary>
+    public bool IsLink => Kind == FieldKind.Link || Kind == FieldKind.Bound && Element!.Kind == FieldKind.Link;
+
+    /// <summary>The ID of a record as a value of the type has it alone, or null for one that names none, or that goes by something.</summary>
+    public string? LinkOf(JsonNode? value) => IsLink && value is JsonValue v && v.TryGetValue(out string? id) ? id : null;
+
     /// <summary>The C# type an object of this one is, by its kind.</summary>
     public Type ConcreteOf(JsonNode? value) => Kinds.Count > 0 && value is JsonObject o ? RecordSchema.Concrete(Type, o) : Type;
 

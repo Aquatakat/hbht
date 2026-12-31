@@ -16,14 +16,9 @@ internal sealed class MenuPlan
         public string Name { get; } = name;
         public MenuElement Element { get; } = element;
         public List<Part> Parts { get; } = [];
-        public MenuLookRecord? Look { get; init; }
-        public RecordId Font { get; init; }
 
-        /// <summary>How many times its record's size the font is.</summary>
-        public float FontScale { get; init; } = 1;
-
-        /// <summary>How its text is measured, or null for one without.</summary>
-        public TextLayout? Layout { get; init; }
+        /// <summary>Every look it can have: one, or one for each of its stops where it goes by a value.</summary>
+        public IReadOnlyList<LookParts> Looks { get; init; } = [];
 
         /// <summary>Its text's words and names.</summary>
         public IReadOnlyList<MenuTextPart> Text { get; init; } = [];
@@ -31,11 +26,8 @@ internal sealed class MenuPlan
         /// <summary>The controls whose buttons its text shows, each once.</summary>
         public IReadOnlyList<string> Buttons { get; init; } = [];
 
-        /// <summary>What a button's name is drawn in, where its look says.</summary>
-        public CapParts? Cap { get; init; }
-
-        /// <summary>Its look with the game's slim font found and how it's measured, for where its text is too wide, if its look says so.</summary>
-        public CapParts? Slim { get; init; }
+        /// <summary>The look it has where it is.</summary>
+        public LookParts LookIn(MenuScope scope) => Element.Look is { Bind: { } bind } look && Looks.Count > 1 ? Looks[Math.Min(MenuBinding.StopOf(scope[bind], look), Looks.Count - 1)] : Looks[0];
 
         /// <summary>Whether it's drawn anywhere but where it's laid out, or in another colour, or goes there by a glide.</summary>
         public bool Moves { get; } = element is { Glide: > 0 } or { Shift: not null } or { Orbit: not null } or { Turn: not null } or { Tint: not null } or { Change: not null } or { Group: true };
@@ -61,7 +53,7 @@ internal sealed class MenuPlan
             parts.SelectMany(p => (p.Held is null ? Beside(p.Parts) : Beside(p.Parts).SelectMany(s => Beside(s.Slotted))).Prepend(p));
 
         private static IEnumerable<string> NamesIn(MenuElement e) =>
-            new[] { e.Visible?.Bind, e.Width?.Bind, e.Height?.Bind, e.MinWidth?.Bind, e.MinHeight?.Bind, e.MaxWidth?.Bind, e.MaxHeight?.Bind, e.Image?.Bind }.Concat((e.With?.Values ?? []).Select(v => v.Bind)).OfType<string>();
+            new[] { e.Visible?.Bind, e.Width?.Bind, e.Height?.Bind, e.MinWidth?.Bind, e.MinHeight?.Bind, e.MaxWidth?.Bind, e.MaxHeight?.Bind, e.Image?.Bind, e.Look?.Bind }.Concat((e.With?.Values ?? []).Select(v => v.Bind)).OfType<string>();
 
         /// <summary>Whether its opacity is worked out as it's drawn, as it glides or goes by a moving value.</summary>
         public bool Fades { get; init; }
@@ -72,6 +64,15 @@ internal sealed class MenuPlan
         /// <summary>In a part's slot, what's in the element that holds the part, where names mean what they do there.</summary>
         public List<Part> Slotted { get; } = [];
     }
+
+    /// <summary>A look that an element has, with its fonts found and how its text is measured.</summary>
+    /// <param name="Look">It, or null for none.</param>
+    /// <param name="InRow">What it is in the cursor's row, with the box and the picture that it says are there.</param>
+    /// <param name="FontScale">How many times its record's size the font is.</param>
+    /// <param name="Layout">How the element's text is measured, or null for one without.</param>
+    /// <param name="Cap">What a button's name is drawn in, where the look says.</param>
+    /// <param name="Slim">The same look with the game's slim font found and how it's measured, for where the text is too wide, if it says so.</param>
+    internal sealed record LookParts(MenuLookRecord? Look, MenuLookRecord? InRow, RecordId Font, float FontScale, TextLayout? Layout, CapParts? Cap, CapParts? Slim);
 
     /// <summary>The look of a button's box, with its font found and how its name is measured.</summary>
     internal sealed record CapParts(MenuLookRecord? Look, RecordId Font, float FontScale, TextLayout? Layout);
@@ -131,16 +132,13 @@ internal sealed class MenuPlan
             {
                 if (element.Rows is not null && inRow || --left < 0)
                     continue;
-                var look = element.Look is { Type: RecordTypes.MenuLook } id ? LookOf(id) : null;
-                var (font, fontScale, layout) = FontOf(look);
                 IReadOnlyList<MenuTextPart> text = element.Text is null ? [] : MenuTemplate.Parts(element.Text, out _);
                 List<string> buttons = [.. text.Where(t => t.IsName).Select(t => MenuButtonNames.ActionOf(t.Text)).OfType<string>().Distinct().Take(MenuButtons.Most)];
                 var held = element.Menu is { Type: RecordTypes.Menu } of && plugins.TryGet<MenuRecord>(of) is { Kind: MenuKind.Part, Elements: not null } there && !its.IsIn(there) ? new Within(there, picked, plugins, $"{its.Prefix}{name}.", its) : null;
                 var part = new Part(its.Prefix + name, element)
                 {
-                    Look = look, Font = font, FontScale = fontScale, Layout = element.Text is null ? null : layout(), Text = text, Buttons = buttons,
-                    Cap = buttons.Count > 0 && look?.Buttons?.Cap is { Type: RecordTypes.MenuLook } cap && LookOf(cap) is { } box && FontOf(box) is var (capFont, capScale, capLayout) ? new(box, capFont, capScale, capLayout()) : null,
-                    Slim = element is { Text: not null, MaxWidth: not null } && look is { Slim: MenuSlim.TooWide, Font: null } && FontOf(look with { Slim = MenuSlim.Always }) is var (slimFont, slimScale, slimLayout) ? new(look, slimFont, slimScale, slimLayout()) : null,
+                    Looks = element.Look is { Bind: not null, Stops: { Count: > 0 } looks } ? [.. looks.Select(s => PartsOf(s.Value, element, buttons.Count > 0))] : [PartsOf(element.Look?.Given, element, buttons.Count > 0)],
+                    Text = text, Buttons = buttons,
                     Fades = element.Opacity is { Bind: { } fades } && (element.Glide > 0 || its.Moves(fades)) || element is { Glide: > 0, Enter.Opacity: not null },
                     FillMoves = element.Fill is { Bind: { } fills } && its.Moves(fills),
                     Held = held is null ? null : new MenuHeld(held.Menu, held.Model, element.With ?? new Dictionary<string, MenuValue<MenuGiven>>()),
@@ -158,6 +156,18 @@ internal sealed class MenuPlan
             }
             return parts;
         }
+
+        LookParts PartsOf(RecordId? id, MenuElement element, bool hasButtons)
+        {
+            var look = id is { Type: RecordTypes.MenuLook } its ? LookOf(its) : null;
+            var (font, fontScale, layout) = FontOf(look);
+            return new LookParts(look, look?.Chosen is { Picture: null, Box: null } or null ? look : InRowOf(look), font, fontScale, element.Text is null ? null : layout(),
+                hasButtons && look?.Buttons?.Cap is { Type: RecordTypes.MenuLook } cap && LookOf(cap) is { } box && FontOf(box) is var (capFont, capScale, capLayout) ? new(box, capFont, capScale, capLayout()) : null,
+                element is { Text: not null, MaxWidth: not null } && look is { Slim: MenuSlim.TooWide, Font: null } && FontOf(look with { Slim = MenuSlim.Always }) is var (slimFont, slimScale, slimLayout) ? new(look, slimFont, slimScale, slimLayout()) : null);
+        }
+
+        static MenuLookRecord InRowOf(MenuLookRecord look) =>
+            look with { Box = look.Chosen!.Box ?? look.Box, Slices = look.Chosen.Box is null ? look.Slices : null, Picture = look.Chosen.Picture ?? look.Picture };
 
         (RecordId Font, float Scale, Func<TextLayout?> Layout) FontOf(MenuLookRecord? look)
         {

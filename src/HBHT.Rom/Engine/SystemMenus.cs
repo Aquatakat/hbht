@@ -31,9 +31,9 @@ public static class SystemMenus
 
     /// <summary>One of the two ways that each of them is drawn.</summary>
     /// <param name="Name">What comes before its elements' names, and its looks'.</param>
-    /// <param name="Fade">How long its pages take to come and go.</param>
+    /// <param name="Fade">How many ticks its pages take to come and go.</param>
     /// <param name="Ink">What it's written in.</param>
-    private sealed record Side(string Name, bool IsBoxed, float Fade, Rgba Ink)
+    private sealed record Side(string Name, bool IsBoxed, int Fade, Rgba Ink)
     {
         public RecordId Of(string look) => Look(IsBoxed ? "title_" + look : look);
 
@@ -42,16 +42,13 @@ public static class SystemMenus
         /// <summary>The track that it comes and goes by.</summary>
         public string Track { get; } = IsBoxed ? "slowly" : "quickly";
 
-        /// <summary>How long that is: the ticks it takes, in whole ones.</summary>
-        public int Ticks { get; } = (int)MathF.Ceiling(Fade);
-
-        /// <summary>How much of it there is, which goes down by as much a tick as it came up by.</summary>
-        public MenuValue<float> Shown => new(Track, null, [new(0, 0), new(Fade, 1)], new Dictionary<string, IReadOnlyList<MenuStop<float>>> { [Gone] = [new(Ticks - Fade, 0), new(Ticks, 1)] });
+        /// <summary>How much of it there is.</summary>
+        public MenuValue<float> Shown => new(Track, null, [new(0, 0), new(Fade, 1)]);
     }
 
     private const string Gone = "gone", There = "there";
 
-    private static readonly Side Paper = new("paper", false, 4.25f, Red), Boxed = new("boxed", true, 12.75f, Pale);
+    private static readonly Side Paper = new("paper", false, 5, Red), Boxed = new("boxed", true, 13, Pale);
 
     private static RecordId Menu(string name) => RecordId.Named(RecordTypes.Menu, name);
     private static RecordId Look(string name) => RecordId.Named(RecordTypes.MenuLook, name);
@@ -102,7 +99,7 @@ public static class SystemMenus
     /// rows 19 apart from y 115, the box as tall as they are (<c>IntroMenu.ShowList</c>); the title's version is where the next row would be, with Update closer under it.
     /// </summary>
     /// <remarks>1.0 has the rows centred on x 160 with half a pixel to the left, which a list of an odd width has.</remarks>
-    public static MenuRecord SystemMenu => Made(System, MenuKind.System, "The System tab", 12.75f, new()
+    public static MenuRecord SystemMenu => Made(System, MenuKind.System, "The System tab", Boxed.Fade, new()
     {
         ["menu"] = new(Width: All, Height: All),
         ["paper"] = new("menu", At: Middle, Width: Px(320), Height: Px(240), Image: Of(MenuImages.SystemTab), Visible: Paper.Here),
@@ -383,12 +380,12 @@ public static class SystemMenus
     private static Dictionary<RecordId, MenuInStyle> InAll(string root) => Engine.Menus.Styles.ToDictionary(s => s.Id, s => new MenuInStyle(s.Lines, root));
 
     /// <param name="fadeIn">How long it takes to come up, or null for as long as each of its sides does.</param>
-    private static MenuRecord Made(RecordId id, MenuKind kind, string label, float? fadeIn, Dictionary<string, MenuElement> elements)
+    private static MenuRecord Made(RecordId id, MenuKind kind, string label, int? fadeIn, Dictionary<string, MenuElement> elements)
     {
         if (fadeIn is { } ticks)
             return new(id, kind, MenuResolution.Lines, elements, label, FadeIn: ticks, Styles: InAll("menu"));
         Side[] sides = [Paper, Boxed];
-        return new(id, kind, MenuResolution.Lines, elements, label, Styles: InAll("menu"), Tracks: sides.ToDictionary(s => s.Track, s => new MenuTrack(new Dictionary<string, int> { [Gone] = 0, [There] = s.Ticks })),
+        return new(id, kind, MenuResolution.Lines, elements, label, Styles: InAll("menu"), Tracks: sides.ToDictionary(s => s.Track, s => new MenuTrack(new Dictionary<string, int> { [Gone] = 0, [There] = s.Fade })),
             Transitions: new Dictionary<string, MenuTransition> { ["opening"] = new([.. sides.Select(s => new MenuMove(s.Track, There))]), ["closing"] = new([.. sides.Select(s => new MenuMove(s.Track, Gone))]) });
     }
 }

@@ -252,7 +252,7 @@ public static class Menus
         ["film"] = new("films", At: new Vector2(0.5f, 0), Look: Film, Text: $"{{film.{MenuModels.FilmText}}}", Ellipsis: true),
         ["above"] = new("page", 2, X: 238, Y: 91, Image: Of(MenuImages.SliderRight), Turn: -90, Tint: new Rgba(103, 70, 60, 255), Visible: new MenuGate($"{MenuModels.Films}.{MenuModels.Above}")),
         ["below"] = new("page", 3, At: new Vector2(0, 1), X: 238, Y: -46, Image: Of(MenuImages.SliderRight), Turn: 90, Tint: new Rgba(103, 70, 60, 255), Visible: new MenuGate($"{MenuModels.Films}.{MenuModels.Below}")),
-    }, "The Theatre", FadeIn: 4.25f, FadeOut: 4.25f, Styles: Styles.ToDictionary(s => s.Id, s => new MenuInStyle(s.Lines, "page")));
+    }, "The Theatre", FadeIn: 5, FadeOut: 5, Styles: Styles.ToDictionary(s => s.Id, s => new MenuInStyle(s.Lines, "page")));
 
     /// <summary>
     /// The conversation box, in 1.0's 320 × 240 frame at the bottom of the screen: the band from 16 to 304 and down to 228, where the overscan bars cut it; the portrait's border at
@@ -275,7 +275,7 @@ public static class Menus
             Visible: new MenuGate(MenuModels.Choices)),
         ["choice"] = new("choices", Width: MenuSize.Fill, Look: Choice, Text: $"{{choice.{MenuModels.ChoiceText}}}", Wrap: true),
         ["chooser"] = Face("box", 2) with { At = new Vector2(0, 1), Visible = new MenuGate(MenuModels.Speaking, Inverted: true) },
-    }, "The conversation box", FadeIn: 4.25f, FadeOut: 4.25f, Styles: Styles.ToDictionary(s => s.Id, s => new MenuInStyle(s.Lines, "box")));
+    }, "The conversation box", FadeIn: 5, FadeOut: 5, Styles: Styles.ToDictionary(s => s.Id, s => new MenuInStyle(s.Lines, "box")));
 
     /// <summary>Whoever is shown, or with no portrait of their own, <c>BORG8_PortraitNPCMale1</c>. The border hangs 4 below the box.</summary>
     private static MenuElement Face(string parent, int order) => new(parent, order, X: 4, Padding: new MenuSides(6, 6, 6, 6), Margin: new MenuSides(Bottom: -4), Look: Portrait,

@@ -111,7 +111,7 @@ internal static partial class MenuRules
             {
                 // What's left along a stack is worked out from what's in it (Size).
                 var isAlong = e.Stack == (across ? MenuStack.Row : MenuStack.Column);
-                if (!IsGiven(e, across, inRow: false) && TopsOf(part).FirstOrDefault(t => KindOf(across ? t.Value.Width : t.Value.Height) is var kind && (kind == MenuSizeKind.Share || kind == MenuSizeKind.Fill && !isAlong)) is { Key: { } top })
+                if (!IsGiven(e, across, inRow: false) && TopsOf(part).FirstOrDefault(t => MenuSize.KindOf(across ? t.Value.Width : t.Value.Height) is var kind && (kind == MenuSizeKind.Share || kind == MenuSizeKind.Fill && !isAlong)) is { Key: { } top })
                     yield return (field, $"{id}'s {top} is as {(across ? "wide" : "tall")} as the room it's given, and {name} as what's in it, so neither can be worked out. Give {name} a {field}.");
             }
         }

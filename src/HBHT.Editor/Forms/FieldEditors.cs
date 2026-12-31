@@ -52,6 +52,7 @@ public abstract class FieldEditor(FormView form)
             FieldKind.Choice => new ChoiceEditor(form),
             FieldKind.Flags => new FlagsEditor(form),
             FieldKind.Link => new LinkEditor(form),
+            FieldKind.Bound when type.IsLink => new BoundLinkEditor(form),
             FieldKind.Key when !form.Form.IsKey(field.Path) => new WordEditor(form),
             FieldKind.Text when type.Words is not null => new WordEditor(form),
             FieldKind.Text when LuaEditor.IsFor(form, field) => new LuaEditor(form),
@@ -84,6 +85,15 @@ public sealed class TextEditor : FieldEditor
     public override Control Control => _box;
 
     public override bool IsTyping => _box.Text != _shown;
+
+    /// <summary>Takes the focus with something typed in it already.</summary>
+    public void Type(string text)
+    {
+        _box.GrabFocus();
+        _box.Text = text;
+        _box.CaretColumn = text.Length;
+        Form.Typing(Field.Path, text);
+    }
 
     protected override void Show()
     {
@@ -454,6 +464,9 @@ public sealed class LinkEditor : FieldEditor
     /// <summary>What takes the focus, and a record that's dropped.</summary>
     public RecordButton Name => _name;
 
+    /// <summary>Takes what's typed on it, rather than looking for that, where it says it does.</summary>
+    public Func<string, bool>? Typed { get; set; }
+
     private RecordId? Target => RecordId.TryParse(FieldText.Of(Field.Value, Field.Type!), out var id) ? id : null;
 
     protected override void Show()
@@ -494,7 +507,8 @@ public sealed class LinkEditor : FieldEditor
         else if (Form.StartsTyping(e) is { } typed)
         {
             _name.AcceptEvent();
-            Open(typed);
+            if (Typed?.Invoke(typed) != true)
+                Open(typed);
         }
     }
 
@@ -503,6 +517,65 @@ public sealed class LinkEditor : FieldEditor
         var field = Field;
         Form.PickLink(Form.Form.TargetsAt(field), _row, pick => Form.Link(field, pick), typed, FieldText.Of(field.Value, field.Type!), field.IsSet && !field.IsRequired ? () => Form.Set(field, null) : null,
             id => Form.Form.IsTaken(field.Path, id), only: Form.Form.OfferedAt(field.Path));
+    }
+}
+
+/// <summary>A link that may go by what a menu knows: the record it names, picked as any other is, or a box with what it goes by, which a brace typed on the link opens.</summary>
+public sealed class BoundLinkEditor : FieldEditor
+{
+    private readonly HBoxContainer _row = new() { MouseFilter = Control.MouseFilterEnum.Pass };
+    private readonly Button _bind = new() { Text = "{ }", FocusMode = Control.FocusModeEnum.None, TooltipText = "Have it go by something the menu knows ({)" };
+
+    public BoundLinkEditor(FormView form) : base(form)
+    {
+        (Link, Text) = (new LinkEditor(form) { Typed = typed => typed == "{" && Bind() }, new TextEditor(form));
+        foreach (var control in new[] { Link.Control, Text.Control })
+        {
+            control.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _row.AddChild(control);
+        }
+        _bind.Pressed += () => Bind();
+        _row.AddThemeConstantOverride("separation", 0);
+        _row.AddChild(_bind);
+        // Left with nothing in it, it's the link again.
+        Text.Control.FocusExited += () => Callable.From(Show).CallDeferred();
+    }
+
+    public override Control Control => _row;
+
+    public LinkEditor Link { get; }
+
+    public TextEditor Text { get; }
+
+    /// <summary>What takes the focus of the two.</summary>
+    public Control Stop => Text.Control.Visible ? Text.Control : Link.Name;
+
+    public override bool IsTyping => Text.Control.Visible && Text.IsTyping;
+
+    public override void Commit()
+    {
+        if (IsTyping)
+            Text.Commit();
+    }
+
+    public override void PutBack() => Text.PutBack();
+
+    protected override void Show()
+    {
+        if (!GodotObject.IsInstanceValid(_row))
+            return;
+        Link.Show(Field);
+        Text.Show(Field);
+        // What can't be read as a link is in the box too, to be put right.
+        var isTyped = Field.Value is JsonObject || Form.TypedAt(Field.Path) is not null || Text.Control.HasFocus();
+        (Text.Control.Visible, Link.Control.Visible, _bind.Visible) = (isTyped, !isTyped, !isTyped && Form.CanChange);
+    }
+
+    private bool Bind()
+    {
+        (Text.Control.Visible, Link.Control.Visible, _bind.Visible) = (true, false, false);
+        Text.Type("{");
+        return true;
     }
 }
 

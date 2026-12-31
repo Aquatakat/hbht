@@ -118,6 +118,13 @@ public static partial class MenuModels
         Gold = "gold", Party = "party", MemberThere = "there", MemberName = "name", MemberPortrait = "portrait", MemberHealth = "health", MemberHealthNow = "health.now",
         MemberHealthMost = "health.most", MemberDead = "dead", MemberNumber = "number";
 
+    /// <summary>What <see cref="MoonPhase"/> and <see cref="Tab"/> can be, each in the order the game counts them.</summary>
+    public static IReadOnlyList<string> MoonPhases { get; } = ["New", "Crescent", "Quarter", "Full"];
+    public static IReadOnlyList<string> Tabs { get; } = ["System", "Party", "World"];
+
+    /// <summary>What a phase of the moon's is called, by the calendar's number for it.</summary>
+    public static string MoonPhaseOf(int phase) => MoonPhases[Math.Clamp(phase, 0, MoonPhases.Count - 1)];
+
     /// <summary>A popup's, with <see cref="Choices"/>.</summary>
     public const string PopupText = "text", PopupLines = "lines", PopupRoom = "room", PopupDamage = "damage", PopupSubject = "about";
 
@@ -180,7 +187,7 @@ public static partial class MenuModels
             new(Hour, MenuValueKind.Measure, "The hour of the day, from 0 to 24, in thirtieths: 6.5 is half past six in the morning.", IsMoving: true),
             new(Time, MenuValueKind.Text, "The time of day, by a clock of 24 hours: 06:30."),
             new(Date, MenuValueKind.Text, "The half of the season it is, as the World tab has it."),
-            new(MoonPhase, MenuValueKind.Number, "The moon's phase: 0 is new, 1 a crescent, 2 a quarter and 3 full."),
+            new(MoonPhase, MenuValueKind.Choice, "The moon's phase: New, Crescent, Quarter or Full.", Names: MoonPhases),
             new(MoonWaxing, MenuValueKind.Flag, "Whether a crescent or a quarter is on its way to full."),
             new(MoonPicture, MenuValueKind.Image, "The game's picture of the moon as it is."),
             new(Gold, MenuValueKind.Number, "The party's gold."),
@@ -234,8 +241,8 @@ public static partial class MenuModels
         new(MenuKind.Pause, "the pause menu",
         [
             new(PauseShown, MenuValueKind.Flag, "Whether the menu itself is there: once the world has darkened, and until it has gone and the world brightens."),
-            new(Tab, MenuValueKind.Number, "Which tab is open, or being gone to: 0 is System, 1 is Party and 2 is World."),
-            new(TabPosition, MenuValueKind.Measure, "Where the tabs are, counted as tab is: 0.5 is halfway from System to Party.", IsMoving: true),
+            new(Tab, MenuValueKind.Choice, "Which tab is open, or being gone to: System, Party or World.", Names: Tabs),
+            new(TabPosition, MenuValueKind.Measure, "Where the tabs are: 0 is on System, 1 on Party and 2 on World, and 0.5 is halfway from System to Party.", IsMoving: true),
             new(TabSystem, MenuValueKind.Flag, "Whether there's a System tab."),
             new(TabParty, MenuValueKind.Flag, "Whether there's a Party tab, which is loot, a shop, training or what a battle came to as well."),
             new(TabWorld, MenuValueKind.Flag, "Whether there's a World tab, which there isn't in a battle."),

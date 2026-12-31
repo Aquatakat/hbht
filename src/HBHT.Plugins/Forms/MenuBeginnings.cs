@@ -92,7 +92,7 @@ public static partial class MenuBeginnings
               "party": { "parent": "screen", "at": [0.5, 1], "y": { "bind": "raised", "stops": [[0, 48], [1, -8]] }, "glide": 28, "stack": "Row", "rows": { "bind": "party", "as": "member" } },
               "portrait": { "parent": "party", "width": 32, "height": 32, "margin": { "left": 2, "right": 2 }, "visible": { "bind": "member.there" }, "image": { "bind": "member.portrait" } },
               "compass": { "parent": "screen", "order": 1, "at": [1, 1], "x": -16, "y": -12, "visible": { "bind": "outdoors" }, "look": "aidyn:menulook/hud_ring", "image": "{{MenuImages.SundialRing}}" },
-              "north": { "parent": "compass", "at": [0.5, 0.5], "look": "aidyn:menulook/hud_letter", "image": "{{MenuImages.CompassNorth}}", "orbit": { "angle": { "bind": "heading", "stops": [[0, 0], [360, -360]] }, "radius": 25 } },
+              "north": { "parent": "compass", "at": [0.5, 0.5], "look": "aidyn:menulook/hud_letter", "image": "{{MenuImages.CompassNorth}}", "orbit": { "angle": { "bind": "heading", "each": -1 }, "radius": 25 } },
               "minimap": { "parent": "screen", "order": 1, "at": [1, 1], "x": -12, "y": -8, "width": 68, "height": 68, "padding": { "left": 4, "top": 4, "right": 4, "bottom": 4 }, "visible": { "bind": "minimap" }, "look": "aidyn:menulook/popup_box" },
               "plan": { "parent": "minimap", "width": "fill", "height": "fill", "map": {} }
             }

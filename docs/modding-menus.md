@@ -90,7 +90,7 @@ The conversation has four looks: `aidyn:menulook/conversation_box`, `conversatio
 ]
 ```
 
-A colour is red, green, blue and how solid it is, each from 0 to 255. `chosen` is what's different about the choice the cursor is on. The game has it `pulse` toward another colour and back. Here it doesn't pulse, and is white instead. For a pulse of your own, write `"pulse": { "color": [255, 120, 60, 255], "ticks": 60 }`: the colour it goes to, and how long it takes there and back, in ticks of a 60th of a second.
+A colour is red, green, blue and how solid it is, each from 0 to 255. `chosen` is what's different about the choice the cursor is on. The game has it `pulse` toward another colour and back. Here it doesn't pulse, and is white instead. For a pulse of your own, write `"pulse": { "color": [255, 120, 60, 255], "ticks": 60 }`: the colour it goes to, and how long it takes there and back, in ticks of a 60th of a second. It can have a `box` as well, and a `picture`, each in place of the look's own in that row, so a row that lights up is one element with one look.
 
 - **A box** (`box`) has a `fill`, a `border` with its `borderColor`, rounded `corners`, and a `feather`, which fades it out past its edge, over so many pixels a side.
 - **A text** has a `color`, a `font`, and a `shadow`: `"shadow": { "color": [0, 0, 0, 160] }`. With `"slim": "Always"` it's in the game's slim font, and with `"TooWide"` only where it wouldn't fit its element's `maxWidth`.
@@ -233,8 +233,8 @@ This is a notice board with three jobs on it. A job that's taken is a flag, so a
   { "id": "mymod:flag/wolves", "label": "Took the wolves" },
 
   { "id": "mymod:menulook/board", "box": { "fill": [96, 62, 34, 245], "border": 2, "borderColor": [48, 28, 14, 255], "corners": { "topLeft": 4, "topRight": 4, "bottomRight": 4, "bottomLeft": 4 } } },
-  { "id": "mymod:menulook/paper", "box": { "fill": [226, 208, 166, 255] } },
-  { "id": "mymod:menulook/picked", "box": { "fill": [255, 244, 206, 255], "border": 1, "borderColor": [150, 60, 30, 255] } },
+  { "id": "mymod:menulook/paper", "box": { "fill": [226, 208, 166, 255] },
+    "chosen": { "box": { "fill": [255, 244, 206, 255], "border": 1, "borderColor": [150, 60, 30, 255] } } },
   { "id": "mymod:menulook/title", "color": [246, 226, 180, 255] },
   { "id": "mymod:menulook/ink", "color": [60, 36, 24, 255] },
 
@@ -255,7 +255,6 @@ This is a notice board with three jobs on it. A job that's taken is a flag, so a
       "title": { "parent": "board", "text": "Work, {left} going", "look": "mymod:menulook/title" },
       "jobs": { "parent": "board", "order": 1, "width": "fill", "stack": "Column", "gap": 4, "rows": { "bind": "jobs", "as": "job" } },
       "job": { "parent": "jobs", "width": "fill", "height": 22, "look": "mymod:menulook/paper", "press": "take" },
-      "picked": { "parent": "job", "width": "fill", "height": "fill", "look": "mymod:menulook/picked", "visible": { "bind": "job.chosen" } },
       "name": { "parent": "job", "order": 1, "at": [0, 0.5], "x": 8, "text": "{job.name}", "maxWidth": 134, "ellipsis": true, "look": "mymod:menulook/ink", "opacity": { "bind": "job.taken", "stops": [[0, 1], [1, 0.4]] } },
       "pay": { "parent": "job", "order": 1, "at": [1, 0.5], "x": -8, "text": "{job.pay} gold", "look": "mymod:menulook/ink", "visible": { "bind": "job.taken", "inverted": true } },
       "gone": { "parent": "job", "order": 1, "at": [1, 0.5], "x": -8, "text": "Taken", "look": "mymod:menulook/ink", "visible": { "bind": "job.taken" }, "opacity": 0.4 },
@@ -379,13 +378,15 @@ A size, a place or a colour can go by a number that the game knows. This puts a 
   { "patch": "aidyn:menu/trek_hud", "elements": {
     "bar": { "parent": "frame", "at": [0.5, 1], "y": 2, "width": 32, "height": 4, "padding": { "left": 1, "top": 1, "right": 1, "bottom": 1 },
       "visible": { "bind": "member.there" }, "look": "mymod:menulook/bar" },
-    "health": { "parent": "bar", "width": { "bind": "member.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 20, "look": "mymod:menulook/health" }
+    "health": { "parent": "bar", "width": { "bind": "member.health", "each": "100%" }, "height": "fill", "glide": 20, "look": "mymod:menulook/health" }
   } }
 ]
 ```
 
 - **`frame`** is in the party's list, so what's in it is there for each of them, and each is called `member`.
-- **`stops`** say what something is at some of the numbers it goes by, from the least to the most. `member.health` is from 0 to 1, so the bar is empty at 0 and full at 1, and in between it's in between. A size, a place, a colour, an `opacity` and more can have them. Something that's so or not, as `raised` is, counts as 1 or 0.
+- **`each`** is how much there is for each one of the number, and `from`, where you write it, what there is at 0: `"x": { "bind": "ally.number", "from": -10, "each": 28 }` puts the first of them at 18 and the next at 46. `member.health` is from 0 to 1, so at `"100%"` for each the bar is empty at 0 and full at 1.
+- **`stops`** are for anything less even, and for colours: they say what something is at some of the numbers it goes by, from the least to the most, as `"stops": [[0, 56], [1, -8]]`. In between two it's in between, and past the ends it stays. Something that's so or not, as `raised` is, counts as 1 or 0.
+- **A look or a picture** can go by something that's so or not, or that's one of a few names, by the same `stops`: `"look": { "bind": "raised", "stops": [[0, "mymod:menulook/plain"], [1, "mymod:menulook/lit"]] }`. There's nothing in between two of them.
 - **`glide`** has it take its time over a change, here 20 ticks, a third of a second. Without one it's there at once.
 - **`visible`** can ask for a number too: `{ "bind": "party", "is": [2, 3, 4] }` is only there in a party of so many, but as the party's list has its four places always, `member.there` is what to ask in this one.
 
@@ -395,13 +396,13 @@ A size, a place or a colour can go by a number that the game knows. This puts a 
 { "patch": "aidyn:menu/trek_hud", "elements": {
   "north": null, "south": null, "west": null, "east": null,
   "compass": { "image": null, "width": 60, "height": 60 },
-  "dial": { "parent": "compass", "width": 60, "height": 60, "image": "mymod:image/dial", "turn": { "bind": "heading", "stops": [[0, 0], [360, -360]] } },
+  "dial": { "parent": "compass", "width": 60, "height": 60, "image": "mymod:image/dial", "turn": { "bind": "heading", "each": -1 } },
   "needle": { "parent": "compass", "order": 1, "at": [0.5, 0], "y": -6, "image": "mymod:image/needle" }
 } }
 ```
 
-- **`turn`** turns an element's own picture about its middle, in degrees clockwise. Looking east is 90, and north is then to the left, so the dial goes the other way: at 360 it has turned −360.
-- **`orbit`** is how the game's own letters go round and stay upright: `"orbit": { "angle": { "bind": "heading", "stops": [[0, 0], [360, -360]] }, "radius": 25 }`.
+- **`turn`** turns an element's own picture about its middle, in degrees clockwise. Looking east is 90, and north is then to the left, so the dial goes the other way, one degree back for each.
+- **`orbit`** is how the game's own letters go round and stay upright: `"orbit": { "angle": { "bind": "heading", "each": -1 }, "radius": 25 }`.
 - **`shift`** moves something from where it is, by `x` and `y`, and **`tint`** is a colour for the picture, times the look's.
 
 ### Long lists, and things to click
@@ -564,16 +565,16 @@ This is a whole HUD in one file, `records/hud.json`, with none of your own art i
         "tint": { "bind": "member.dead", "stops": [[0, [255, 255, 255, 255]], [1, [90, 80, 90, 255]]] } },
       "name": { "parent": "place", "order": 1, "maxWidth": 48, "ellipsis": true, "text": "{member.name}", "look": "mymod:menulook/hud_name" },
       "bar": { "parent": "place", "order": 2, "width": 48, "height": 5, "padding": { "left": 1, "top": 1, "right": 1, "bottom": 1 }, "look": "mymod:menulook/hud_bar" },
-      "health": { "parent": "bar", "width": { "bind": "member.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 20, "look": "mymod:menulook/hud_health" },
+      "health": { "parent": "bar", "width": { "bind": "member.health", "each": "100%" }, "height": "fill", "glide": 20, "look": "mymod:menulook/hud_health" },
 
       "compass": { "parent": "hud", "order": 2, "at": [1, 1], "x": -24, "y": -22, "visible": { "bind": "minimap", "inverted": true }, "look": "mymod:menulook/ring", "image": "aidyn:image/0x001B" },
-      "north": { "parent": "compass", "at": [0.5, 0.5], "image": "aidyn:image/0x0018", "orbit": { "angle": { "bind": "heading", "stops": [[0, 0], [360, -360]] }, "radius": 27 },
+      "north": { "parent": "compass", "at": [0.5, 0.5], "image": "aidyn:image/0x0018", "orbit": { "angle": { "bind": "heading", "each": -1 }, "radius": 27 },
         "tint": { "bind": "heading.north", "stops": [[-1, [255, 255, 255, 60]], [1, [255, 255, 255, 255]]] } },
-      "east": { "parent": "compass", "at": [0.5, 0.5], "image": "aidyn:image/0x0017", "orbit": { "angle": { "bind": "heading", "stops": [[0, 90], [360, -270]] }, "radius": 27 },
+      "east": { "parent": "compass", "at": [0.5, 0.5], "image": "aidyn:image/0x0017", "orbit": { "angle": { "bind": "heading", "from": 90, "each": -1 }, "radius": 27 },
         "tint": { "bind": "heading.east", "stops": [[-1, [255, 255, 255, 60]], [1, [255, 255, 255, 255]]] } },
-      "south": { "parent": "compass", "at": [0.5, 0.5], "image": "aidyn:image/0x0019", "orbit": { "angle": { "bind": "heading", "stops": [[0, 180], [360, -180]] }, "radius": 27 },
+      "south": { "parent": "compass", "at": [0.5, 0.5], "image": "aidyn:image/0x0019", "orbit": { "angle": { "bind": "heading", "from": 180, "each": -1 }, "radius": 27 },
         "tint": { "bind": "heading.south", "stops": [[-1, [255, 255, 255, 60]], [1, [255, 255, 255, 255]]] } },
-      "west": { "parent": "compass", "at": [0.5, 0.5], "image": "aidyn:image/0x001A", "orbit": { "angle": { "bind": "heading", "stops": [[0, 270], [360, -90]] }, "radius": 27 },
+      "west": { "parent": "compass", "at": [0.5, 0.5], "image": "aidyn:image/0x001A", "orbit": { "angle": { "bind": "heading", "from": 270, "each": -1 }, "radius": 27 },
         "tint": { "bind": "heading.west", "stops": [[-1, [255, 255, 255, 60]], [1, [255, 255, 255, 255]]] } },
 
       "minimap": { "parent": "hud", "order": 2, "at": [1, 1], "x": -16, "y": -14, "width": 84, "height": 84, "padding": { "left": 3, "top": 3, "right": 3, "bottom": 3 },
@@ -695,15 +696,14 @@ The System tab's pages are each a menu: `aidyn:menu/system` is its list, and `op
 [
   { "id": "mymod:menulook/sheet", "box": { "fill": [222, 200, 168, 255], "border": 3, "borderColor": [90, 60, 50, 255] } },
   { "id": "mymod:menulook/save", "color": [90, 60, 50, 255], "chosen": { "color": [20, 10, 5, 255] } },
-  { "id": "mymod:menulook/save_picked", "box": { "fill": [130, 80, 50, 60], "border": 3, "borderColor": [130, 80, 50, 255] } },
+  { "id": "mymod:menulook/save_row", "chosen": { "box": { "fill": [130, 80, 50, 60], "border": 3, "borderColor": [130, 80, 50, 255] } } },
   { "id": "mymod:menu/saves", "kind": "Saves", "resolution": "Native",
     "styles": { "aidyn:menustyle/original": { "height": 1080, "root": "page" } },
     "elements": {
       "page": { "at": [0.5, 0.5], "width": 1440, "height": 1080 },
       "sheet": { "parent": "page", "at": [0.5, 0], "y": 125, "width": 960, "height": 790, "look": "mymod:menulook/sheet" },
       "list": { "parent": "page", "order": 1, "at": [0.5, 0], "y": 150, "width": 900, "height": 660, "stack": "Column", "gap": 12, "rows": { "bind": "saves", "as": "one" }, "scroll": { "ticks": 10 }, "ease": "Out" },
-      "save": { "parent": "list", "width": "fill", "height": 102, "press": "show" },
-      "picked": { "parent": "save", "width": "fill", "height": "fill", "look": "mymod:menulook/save_picked", "visible": { "bind": "one.chosen" } },
+      "save": { "parent": "list", "width": "fill", "height": 102, "press": "show", "look": "mymod:menulook/save_row" },
       "picture": { "parent": "save", "order": 1, "at": [0, 0.5], "x": 10, "width": 112, "height": 84, "image": { "bind": "one.picture" } },
       "name": { "parent": "save", "order": 1, "x": 145, "y": 8, "width": 480, "text": "{one.name}", "look": "mymod:menulook/save", "ellipsis": true },
       "hours": { "parent": "save", "order": 1, "x": 145, "y": 54, "text": "{one.hours}", "look": "mymod:menulook/save" },
@@ -783,7 +783,7 @@ And this is a Party tab at the screen's own pixels that has everyone side by sid
       "one_name": { "parent": "one", "order": 1, "x": 150, "y": 14, "width": 164, "text": "{one.name}", "ellipsis": true, "look": "aidyn:menulook/party_words" },
       "one_health": { "parent": "one", "order": 1, "x": 150, "y": 64, "text": "{one.health.now}/{one.health.most}", "look": "aidyn:menulook/party_words" },
       "one_bar": { "parent": "one", "order": 1, "x": 150, "y": 118, "width": 160, "height": 16, "look": "mymod:menulook/hollow" },
-      "one_left": { "parent": "one_bar", "width": { "bind": "one.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 15, "look": "mymod:menulook/blood" },
+      "one_left": { "parent": "one_bar", "width": { "bind": "one.health", "each": "100%" }, "height": "fill", "glide": 15, "look": "mymod:menulook/blood" },
       "gear": { "parent": "one", "order": 1, "x": 9, "y": 160 },
       "weapon": { "parent": "gear", "x": 0, "y": 0, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.weapon" } } },
       "shield": { "parent": "gear", "x": 78, "y": 0, "menu": "mymod:menu/slot", "with": { "icon": { "bind": "one.worn.shield" } } },
@@ -857,7 +857,7 @@ The pause menu's World tab, the journal over it, and the page that books, signs 
 - **For letters of your own,** give the two looks [your font](modding.md#fonts) and a `size`.
 - **The game's list is read rather than chosen from:** `"keep": "Reading"` in its `scroll` has each press go on to the next entry that's not all in sight, and `pace` is how many units it goes in a tick. `ends` is room before the first and after the last.
 
-**The map** is `pieces`, those the party has found, each with a picture and a place on the game's page, 320 by 240. To have it larger, stretch the places with `stops` and the pictures with `scale` by as much. This is a map as tall as the screen, a fifth larger than the game's, with the date, the moon and the choices beside it. The holder with no size keeps every piece at the same corner:
+**The map** is `pieces`, those the party has found, each with a picture and a place on the game's page, 320 by 240. To have it larger, stretch the places with `each`, how many pixels there are for each of the page's, and the pictures with `scale` by as much. This is a map as tall as the screen, a fifth larger than the game's, with the date, the moon and the choices beside it. The holder with no size keeps every piece at the same corner:
 
 ```jsonc
 [
@@ -871,11 +871,11 @@ The pause menu's World tab, the journal over it, and the page that books, signs 
       "sheet": { "parent": "map", "y": -81, "width": 1728, "height": 1296, "image": "aidyn:image/0x00DA" },
       "pieces": { "parent": "sheet", "width": "100%", "stack": "Column", "rows": { "bind": "pieces", "as": "piece" } },
       "piece_place": { "parent": "pieces", "width": 0, "height": 0 },
-      "piece": { "parent": "piece_place", "x": { "bind": "piece.x", "stops": [[0, 0], [320, 1728]] }, "y": { "bind": "piece.y", "stops": [[0, 0], [240, 1296]] }, "scale": 1.2, "image": { "bind": "piece.picture" }, "look": "aidyn:menulook/world_piece" },
+      "piece": { "parent": "piece_place", "x": { "bind": "piece.x", "each": 5.4 }, "y": { "bind": "piece.y", "each": 5.4 }, "scale": 1.2, "image": { "bind": "piece.picture" }, "look": "aidyn:menulook/world_piece" },
       "towns": { "parent": "sheet", "order": 1, "width": "100%", "stack": "Column", "rows": { "bind": "towns", "as": "town" } },
       "town_place": { "parent": "towns", "width": 0, "height": 0 },
-      "town": { "parent": "town_place", "x": { "bind": "town.x", "stops": [[0, 0], [320, 1728]] }, "y": { "bind": "town.y", "stops": [[0, 0], [240, 1296]] }, "scale": 1.2, "image": { "bind": "town.picture" } },
-      "ring": { "parent": "sheet", "order": 2, "x": { "bind": "here.x", "stops": [[0, 0], [320, 1728]] }, "y": { "bind": "here.y", "stops": [[0, 0], [240, 1296]] }, "scale": 1.2, "image": { "bind": "here.picture" }, "visible": { "bind": "here" }, "look": "aidyn:menulook/world_ring" },
+      "town": { "parent": "town_place", "x": { "bind": "town.x", "each": 5.4 }, "y": { "bind": "town.y", "each": 5.4 }, "scale": 1.2, "image": { "bind": "town.picture" } },
+      "ring": { "parent": "sheet", "order": 2, "x": { "bind": "here.x", "each": 5.4 }, "y": { "bind": "here.y", "each": 5.4 }, "scale": 1.2, "image": { "bind": "here.picture" }, "visible": { "bind": "here" }, "look": "aidyn:menulook/world_ring" },
       "side": { "parent": "screen", "order": 1, "at": [0, 0.5], "x": 960, "width": 460, "stack": "Column", "gap": 30 },
       "date": { "parent": "side", "width": "fill", "text": "{season}, day {day}", "wrap": true, "look": "mymod:menulook/map" },
       "moon": { "parent": "side", "order": 1, "scale": 2, "image": { "bind": "moon.picture" } },
@@ -920,8 +920,8 @@ Or make one of your own. This has the party along the foot with their health in 
       "ally_face": { "parent": "ally", "x": 10, "y": 10, "width": 72, "height": 72, "image": { "bind": "ally.portrait", "otherwise": "aidyn:image/0x0125" }, "look": "mymod:menulook/round" },
       "ally_name": { "parent": "ally", "x": 92, "y": 8, "width": 120, "text": "{ally.name}", "ellipsis": true, "look": "mymod:menulook/battle_words" },
       "ally_bar": { "parent": "ally", "x": 92, "y": 40, "width": 116, "height": 12, "fill": [0, 0, 0, 220] },
-      "ally_lost": { "parent": "ally_bar", "width": { "bind": "ally.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 90, "ease": "InOut", "fill": [240, 226, 190, 255] },
-      "ally_health": { "parent": "ally_bar", "order": 1, "width": { "bind": "ally.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 20, "ease": "Out",
+      "ally_lost": { "parent": "ally_bar", "width": { "bind": "ally.health", "each": "100%" }, "height": "fill", "glide": 90, "ease": "InOut", "fill": [240, 226, 190, 255] },
+      "ally_health": { "parent": "ally_bar", "order": 1, "width": { "bind": "ally.health", "each": "100%" }, "height": "fill", "glide": 20, "ease": "Out",
         "fill": { "bind": "ally.health", "stops": [[0, [214, 48, 40, 255]], [0.5, [226, 176, 52, 255]], [1, [84, 190, 96, 255]]] } },
       "ally_points": { "parent": "ally", "x": 92, "y": 58, "text": "{ally.health.now} / {ally.health.most}", "look": "mymod:menulook/battle_words" },
 
@@ -931,8 +931,8 @@ Or make one of your own. This has the party along the foot with their health in 
       "enemy_name": { "parent": "enemy", "x": 76, "y": 8, "width": 166, "text": "{enemy.name}", "ellipsis": true, "look": "mymod:menulook/battle_words",
         "ink": { "color": { "bind": "enemy.mark", "stops": [["Nothing", [232, 234, 242, 255]], ["Fleeing", [240, 176, 40, 255]], ["CanAttack", [150, 214, 150, 255]], ["CanCast", [224, 150, 150, 255]], ["Attacked", [70, 255, 90, 255]], ["Cast", [255, 74, 74, 255]]] } } },
       "enemy_bar": { "parent": "enemy", "x": 76, "y": 36, "width": 160, "height": 8, "fill": [0, 0, 0, 220] },
-      "enemy_lost": { "parent": "enemy_bar", "width": { "bind": "enemy.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 90, "ease": "InOut", "fill": [240, 226, 190, 255] },
-      "enemy_health": { "parent": "enemy_bar", "order": 1, "width": { "bind": "enemy.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 20, "ease": "Out", "fill": [206, 58, 50, 255] },
+      "enemy_lost": { "parent": "enemy_bar", "width": { "bind": "enemy.health", "each": "100%" }, "height": "fill", "glide": 90, "ease": "InOut", "fill": [240, 226, 190, 255] },
+      "enemy_health": { "parent": "enemy_bar", "order": 1, "width": { "bind": "enemy.health", "each": "100%" }, "height": "fill", "glide": 20, "ease": "Out", "fill": [206, 58, 50, 255] },
       "enemy_points": { "parent": "enemy", "order": 1, "x": 172, "y": 45, "text": "of {enemy.hidden.health.most}", "visible": { "bind": "enemy.health.known" }, "look": "mymod:menulook/battle_words" },
 
       "waiting": { "parent": "hud", "at": [0.5, 0], "y": 110, "stack": "Row", "gap": 6, "rows": { "bind": "enemies", "as": "enemy" } },

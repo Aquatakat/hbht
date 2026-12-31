@@ -282,12 +282,21 @@ public sealed class RecordForm
     /// <summary>What's wrong with a link, or null for one that names something there is, of a type it may.</summary>
     public string? Broken(FormField field)
     {
-        if (field is not { Type.Kind: FieldKind.Link, Value: { } value })
+        if (field.Type is not { } type || (type.Kind == FieldKind.Link && field.Value is { } value ? FieldText.Of(value, type) : type.LinkOf(field.Value)) is not { } link)
             return null;
-        if (!RecordId.TryParse(FieldText.Of(value, field.Type), out var id))
+        if (!RecordId.TryParse(link, out var id))
             return "This isn't a record's ID.";
-        return field.Type.Targets is { } targets && !targets.Contains(id.Type) ? $"This is {FieldWords.A(FieldWords.TypeName(id.Type))}, where {FieldWords.Either(targets)} goes."
+        return type.Targets is { } targets && !targets.Contains(id.Type) ? $"This is {FieldWords.A(FieldWords.TypeName(id.Type))}, where {FieldWords.Either(targets)} goes."
             : !RecordNames.IsThere(Session.Catalog, id) ? $"There's no {id}." : null;
+    }
+
+    /// <summary>The records that a field itself names: a link's, or each that one that goes by something can be.</summary>
+    public static IEnumerable<RecordId> LinksIn(FormField field)
+    {
+        if (field.Type is not { IsLink: true } type || field.Value is not { } value)
+            return [];
+        IEnumerable<JsonNode?> all = value is JsonObject by ? [by[MenuValueConverter.Otherwise], .. (by[MenuValueConverter.Stops] as JsonArray ?? []).Select(s => s is JsonArray and [_, var there] ? there : null)] : [value];
+        return [.. all.Select(v => RecordId.TryParse(type.LinkOf(v), out var id) ? id : (RecordId?)null).OfType<RecordId>()];
     }
 
     /// <summary>The first link that something can't be without and hasn't, in it or in an object in it, as a tripwire's flag is in what it does. Null where it lacks none.</summary>

@@ -33,7 +33,7 @@ public static partial class MenuModels
             new(DayRow, MenuValueKind.Number, "Which row of the calendar the day is in, from 0 to 4."),
             new(DayColumn, MenuValueKind.Number, "Which column it's in, from 0 to 6. The calendar's first day is in column 3."),
             new(DaySquare, MenuValueKind.Number, "Which square that is, counted along the rows from 0 to 34, for a picture whose squares aren't quite even."),
-            new(MoonPhase, MenuValueKind.Number, "The moon's phase: 0 is new, 1 a crescent, 2 a quarter and 3 full."),
+            new(MoonPhase, MenuValueKind.Choice, "The moon's phase: New, Crescent, Quarter or Full.", Names: MoonPhases),
             new(MoonWaxing, MenuValueKind.Flag, "Whether a crescent or a quarter is on its way to full."),
             new(MoonPicture, MenuValueKind.Image, "The game's picture of the moon as it is."),
             new(Here, MenuValueKind.Flag, "Whether the party is somewhere that's on the map: under the open sky in its country."),

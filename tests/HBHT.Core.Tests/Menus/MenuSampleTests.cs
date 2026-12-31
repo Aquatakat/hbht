@@ -82,7 +82,7 @@ public sealed class MenuSampleTests(MenuWorld world) : IClassFixture<MenuWorld>
     public void ReplayedItFadesOutRestsAndComesBack()
     {
         var sample = Make("choices");
-        var run = world.Run(sample, Menu(("a", new(Text: "{line}", Look: Look))) with { FadeIn = 4.25f, FadeOut = 8 });
+        var run = world.Run(sample, Menu(("a", new(Text: "{line}", Look: Look))) with { FadeIn = 5, FadeOut = 8 });
         while (run.IsFading)
             Step();
         sample.PointAt(MenuModels.Choices, 1);

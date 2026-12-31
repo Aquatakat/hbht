@@ -42,7 +42,7 @@ public sealed class PauseModel(PauseMenu menu) : IMenuModel
     public object? Value(string name) => name switch
     {
         MenuModels.PauseShown => _frame.ShowsMenu,
-        MenuModels.Tab => (int)menu.Tab,
+        MenuModels.Tab => menu.Tab.ToString(),
         MenuModels.TabSystem => Has(PauseTab.System),
         MenuModels.TabParty => Has(PauseTab.Party),
         MenuModels.TabWorld => Has(PauseTab.World),

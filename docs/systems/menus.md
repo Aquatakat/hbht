@@ -20,7 +20,7 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 
 ## The records
 
-**A menu**, such as `aidyn:menu/conversation`, has its `kind`, which says what model it shows; its `resolution`; `fadeIn` and `fadeOut` in ticks; its [`tracks` and `transitions`](#tracks); its `styles`; and its `elements`. `aidyn:game/0`'s `menus` names the one that's used for each kind.
+**A menu**, such as `aidyn:menu/conversation`, has its `kind`, which says what model it shows; its `resolution`; [`fadeIn` and `fadeOut`](#fades-and-pulses); its [`tracks` and `transitions`](#tracks); its `styles`; and its `elements`. `aidyn:game/0`'s `menus` names the one that's used for each kind.
 
 **`resolution`** is `Lines`, drawn in as many lines as its [style](#styles) is tall and scaled up by the player's filter, or `Native`, drawn at the window's own pixels ([ui](ui.md#a-native-screen)). The layout is the same either way, in whole units of the menu's own.
 
@@ -146,7 +146,7 @@ A menu's **`styles`** has an entry by style, at least one: its `height`, how man
 
 ### Looks
 
-A `menulook` is how a box, a picture and a text look: the text's `font`, or with `slim` the game's slim one, whichever that is, `Always` or only where the text is `TooWide` for its element's `maxWidth` in the main one; its `size` and `color`, and a `shadow` under its letters, in a colour and so far off (`x` and `y`, 1 of each unless it says), as solid as the text is; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another `color` and back, in so many `ticks`); a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both; and `picture`, the `corners`, `feather`, `ramp` and `tint` of the element's own `image`, with either. A look's `tint` and the element's multiply, so a mod can recolour a picture whose colour goes by the hour. An element doesn't take the look of what it's in. `BoxStyle`, `NineSlice` and `PictureStyle` are in `HBHT.Plugins`, and what the code draws uses the same ones.
+A `menulook` is how a box, a picture and a text look: the text's `font`, or with `slim` the game's slim one, whichever that is, `Always` or only where the text is `TooWide` for its element's `maxWidth` in the main one; its `size` and `color`, and a `shadow` under its letters, in a colour and so far off (`x` and `y`, 1 of each unless it says), as solid as the text is; what's different in the row the cursor is on ([`chosen`](#the-cursors-row)); a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both; and `picture`, the `corners`, `feather`, `ramp` and `tint` of the element's own `image`, with either. A look's `tint` and the element's multiply, so a mod can recolour a picture whose colour goes by the hour. An element doesn't take the look of what it's in. `BoxStyle`, `NineSlice` and `PictureStyle` are in `HBHT.Plugins`, and what the code draws uses the same ones.
 
 **A box's feather goes out past its edge, and a picture's goes in from it,** as there's nothing of a picture past its edge. So a picture's place and size are what the menu says whatever its look is, and what fades is its own border. Without a `picture` an image is drawn as the game's are, to the edges.
 
@@ -154,9 +154,17 @@ Four looks are for what isn't a menu but is text on the screen: `caption`, a cin
 
 **A picture can pulse too:** `picture.pulse` has it go from the look's `tint` to another `color` and back in so many `ticks`. In a row that the cursor is on it starts as the cursor comes to it, as a text's does, and anywhere else it goes by the menu's own ticks.
 
+#### The cursor's row
+
+A look's `chosen` is what it is in the row the cursor is on: a `color` for the text, a `pulse` of it toward another `color` and back in so many `ticks`, a `box` in place of the look's own box or slices, and a `picture` in place of its own `picture`. What it doesn't say is as it is anywhere else. So a row that's lit is one element, and not two of which one is there at a time. A look with only `chosen.box` has a box in the cursor's row alone. It's any element in the row that has it, not only the row's own (`MenuPlan.LookParts`).
+
+#### One of several
+
+An element's `look`, and its `image`, can go by a value that's one of a few names, or by a flag: `{ "bind": "where", "stops": [["Trek", "aidyn:menulook/options_row"], ["Title", "aidyn:menulook/title_options_row"]] }`. There's nothing between two of them, a name that's left out is as the first, and a flag's are at 0 and 1. A style's `looks` take the place of whichever comes of it. Each is a look the element uses (`MenuValues.All`), so all of them are checked, followed as a look is given another ID, and said where a look says what uses it.
+
 ### Ink
 
-An element's `ink` has its text in colours in place of its look's: `color`, the text's own; `pulse`, what the cursor's row goes toward, in the ticks that the look's `chosen.pulse` has; and `shadow`, with `shadowX` and `shadowY`. Each is a colour, or goes by a value's `stops`, as a held menu's rows go by what they are, or is one that the game says. Those are data and not the menu's, as each book has its own, and are of the kind `Color`: `{ "color": { "bind": "color" }, "shadow": { "bind": "shadow" } }`. A shadow the game has none of is no shadow, whatever the look has. The rest of the look stays, its font among it, so a style can still change that. `tint` takes such a colour as well.
+An element's `ink` has its text in colours in place of its look's: `color`, the text's own; `chosen`, what that is in the cursor's row; `pulse`, what the cursor's row goes toward, in the ticks that the look's `chosen.pulse` has; and `shadow`, with `shadowX` and `shadowY`. Each is a colour, or goes by a value's `stops`, as a held menu's rows go by what they are, or is one that the game says. Those are data and not the menu's, as each book has its own, and are of the kind `Color`: `{ "color": { "bind": "color" }, "shadow": { "bind": "shadow" } }`. A shadow the game has none of is no shadow, whatever the look has. The rest of the look stays, its font among it, so a style can still change that. `tint` takes such a colour as well.
 
 ### Buttons in a text
 
@@ -175,13 +183,15 @@ A text names what it shows in braces, `{speaker.name}`. There's no way to write 
 
 **A number, a size or a colour goes by a number with `stops`:** `{ "bind": "time.hour", "stops": [[5, 0.3], [7, 0.6]] }`. Each stop is at a number and says what the property is there, with an even way between two, and past the ends it stays. A flag is 0 or 1. For a value that's one of a few names they're at names, `{ "bind": "row.kind", "stops": [["Skill", [0, 128, 225, 255]], ["Spell", [225, 80, 80, 255]]] }`, and one that's left out is as the first. A size's stops are all pixels or all shares. A number with no `stops` is the value as it is. `MenuValue<T>` is the one shape for a property that can be bound (`MenuBinding` works one out).
 
+**Where it's so much for each one of a number,** that's `each`, and `from` what it is at 0, or 0 if it isn't said: `{ "bind": "ally.number", "from": -10, "each": 28 }` is 18 for the first and 46 for the second. Both can be fractions, and what comes of them is whole where the property is, as with stops. For a size they're pixels, or both shares: `{ "bind": "member.health", "each": "100%" }`. Anything that can go by stops can have it but a colour, a look and a picture, and it can't be with `stops`. It has no ends to stay at, so a number that goes past what's wanted is one for stops.
+
 **Some values move.** The way the camera looks and the hour are different at every frame, so a menu isn't laid out again for them (`MenuValueInfo.IsMoving`): the model's `Version` doesn't go up, and they're asked for as the menu is drawn (`IMenuModel.Moving`). A list's rows can have some too. So only what's worked out then can go by one: `opacity`, `tint`, `fill`, `shift`, `orbit`, `turn`, `clip`, a `scene`'s `x` and `turn`, and a `screen`'s `veil`. Those go by any other number too, and so do `x`, `y`, `width`, `height` and their least and most.
 
-In the form and on the command line a bound value is typed on one line, `{speaker.portrait} or aidyn:image/0x0125` and `{raised} 0: 42; 1: -14`, and a si## Models
+In the form and on the command line a bound value is typed on one line, `{speaker.portrait} or aidyn:image/0x0125`, `{raised} 0: 42; 1: -14`, `{ally.number} from -10 each 28` and `{where} Trek: aidyn:menulook/options_row; Title: aidyn:menulook/title_options_row`, and a size as `120`, `50%`, `content` or `fill`. A look or a picture in the form is picked as any [link](editor.md#the-form) is, and its `{ }`, or a brace typed on it, opens the line to type.
+
+## Models
 
 What each kind of menu can show and ask for is in [menu models](menu-models.md): a table for each kind, by name, and [the commands](menu-models.md#what-a-menu-asks-for).
-
-ze as `120`, `50%`, `content` or `fill`.
 
 ## Laying out
 
@@ -245,7 +255,7 @@ A list with no `stack` gives each row all of its room, and what's drawn for a ro
 `change` has an element go on showing what it showed as something else comes: `{ "on": "page", "ticks": 15, "how": "Slide", "x": 320 }`. `on` is a value, or a list of them, and once one is another, all that's in the element is new. What was in it is kept as it was laid out (`MenuChanger`), goes on pulsing and moving, its 3D scenes and what fades as one with it, and can't be pointed at.
 
 - **`Fade`** has one go as the other comes. Their shares are always a whole one between them.
-- **`Slide`** has them side by side, `x` or `y` apart. They go one way as a number in `on` goes up and the other as it goes down. A text or a picture only ever goes up, so a list that wraps round, or a page known by a name, needs a number from its model for which way.
+- **`Slide`** has them side by side, `x` or `y` apart. They go one way as a number in `on` goes up and the other as it goes down. One of a few names goes up to a later one in its table and down to an earlier. A text or a picture only ever goes up, so a list that wraps round needs a number from its model for which way.
 - **Changed again before it's over, all go on at once,** as the original's menus do in the port. One that's come back to is the same one, not a second.
 - **`clip`** cuts off what's in the element at its own edges while it changes, and only then, as a page that slides is cut and a long name on it at rest isn't. For one that's always cut, what it's in has a `clip`.
 - Its own place and size are there at once as it changes. What's to glide as well is what it's in.
@@ -257,7 +267,7 @@ A list with no `stack` gives each row all of its room, and what's drawn for a ro
 
 ## Fades and pulses
 
-`MenuRun` goes by its model's ticks (`IMenuModel.Ticks`), which the core counts as it steps, so a menu moves at the game's pace, stops with it, and shows the same at the same tick whenever it's looked at. A fade takes off or puts on 255 over its ticks at each tick and ends once no more than that is left, as the original's widgets fade (`WidgetFade`), so the base's 4.25 is their 60 a tick. One that comes up again as it fades out goes on from there. A pulse goes evenly to its colour and back in its `ticks`, from the tick the page came up at, with a colour of its own at each tick. A pulse with no colour goes to the text's own from the look's `chosen` one.
+`MenuRun` goes by its model's ticks (`IMenuModel.Ticks`), which the core counts as it steps, so a menu moves at the game's pace, stops with it, and shows the same at the same tick whenever it's looked at. `fadeIn` and `fadeOut` are whole ticks, at once where they're left out, and can go by a value as anything else that's a number can, but for one that moves: `{ "bind": "where", "stops": [["Trek", 5], ["Title", 13]] }`. A fade is even: gone at 0, and whole after just its ticks. One that's turned back on its way goes on from where it was at the same rate. The game's own waits, as for a popup's closing, are the core's and go by no menu's fade. A pulse goes evenly to its colour and back in its `ticks`, from the tick the page came up at, with a colour of its own at each tick. A pulse with no colour goes to the text's own from the look's `chosen` one.
 
 It lays out again only when the model's `Version`, the screen's size or the style changes, and draws again only for that, a step of a fade, another colour of a pulse that's showing, or something that moves and is drawn elsewhere for it. A menu that stands still allocates nothing.
 
@@ -270,8 +280,9 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - A name the model hasn't, or of the wrong sort, or a row's outside its rows; a list in another's row.
 - Numbers out of range: 4,096 pixels either way, a share past its whole, a fade or a pulse past a minute.
 - A `size` for a font that's a picture of its letters, or one that isn't from 1 to 1,000.
-- `stops` that aren't from the least number to the most, or two at one, or fewer than two; for a value that's one of a few names, one for what it never is, or a number; a size's of both pixels and shares; and a colour with none.
-- A moving value where it can't go, with what can go by it. A number for a flag, `is` with a text or a picture, or with a name the value never is, and `otherwise` on anything but a picture.
+- `stops` that aren't from the least number to the most, or two at one, or fewer than two; for a value that's one of a few names, one for what it never is, or a number; a size's of both pixels and shares; and a colour, a look or a picture by a flag with none, or a flag's anywhere but at 0 and 1.
+- `from` without `each`, either with `stops`, for one of a few names or for a colour, one in pixels and the other a share, a share for what's no size, and either past 36,000.
+- A moving value where it can't go, with what can go by it. A number for a flag, `is` with a text or a picture, or with a name the value never is, and `otherwise` on anything but a picture, and a look or a picture by what's neither a flag nor one of a few names.
 - An `enter` or `easeBy` with no `glide`, a `color` with no text, and a `fill` over a look's slices.
 - `turn` or `scale` with no picture, `tint` with neither that nor a `fill`, `scale` with a size that the picture is drawn at, and a `map` in a menu with no minimap, in a row, or in an element with no size.
 - `scroll` with no rows, or with rows side by side, or on a list that's as large as its rows; a `change` that's for nothing, or a slide that goes nowhere; and a `press` for what the model can't be asked for, or for a row outside its list's.
@@ -279,7 +290,7 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - A menu in no style, a root that isn't there or is in another element, and a height out of range: 240 to 1,080 for a `Lines` menu, and 100 to 4,096 for a `Native` one.
 - A style with no name, or whose lines aren't from 240 to 1,080. A look in place of itself, or of one that gives way to it in its turn, or one with no colour in place of one that has.
 - A part that isn't one, that comes round to itself, or that makes the menu more than 1,024 elements or 24 deep in all; what it isn't told and has to be, what it has no parameter for, and what's of another sort; something in an element whose part has no slot; and `slot` or `parameters` in a menu that's no part.
-- `ink` with no text, or a `pulse` in it for a look that has none; a colour the game says with `stops` or an `otherwise`; `pace` with `ticks`, or that isn't above 0; and `Reading` with `carriesCursor`.
+- `ink` with no text, a `pulse` in it for a look that has none, or a `chosen` where there's no cursor's row; a colour the game says with `stops` or an `otherwise`; `pace` with `ticks`, or that isn't above 0; and `Reading` with `carriesCursor`.
 - A track or a stop that isn't there, a transition the kind hasn't got or that takes more than ten seconds, and transitions in a part. A scene with no size, in a row, of parts the model hasn't, or whose track plays nothing; a request to what's no actor; and a camera that looks at where it is. A `screen` that the kind hasn't got.
 - A game with no menu for a kind, or one of another kind, or alongside, one that's no HUD or is the one used.
 - A setting or a flag that there isn't, a flag in a kind that doesn't know them, and the button of a setting with no `control`. A setting with no name, one value or over 20, two of one key, a `start` it can't be, or a `control` that's no one button (`SettingRules`).

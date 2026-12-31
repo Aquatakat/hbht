@@ -109,7 +109,7 @@ public sealed class TrekHudModel(GameState game, TrekHud hud, Func<Vector3> look
                 _hasDate = true;
                 return game.Clock.SeasonName;
             case MenuModels.MoonPhase:
-                return game.Clock.Moon.Phase;
+                return MenuModels.MoonPhaseOf(game.Clock.Moon.Phase);
             case MenuModels.MoonWaxing:
                 return game.Clock.Moon.Waxing;
             case MenuModels.MoonPicture:

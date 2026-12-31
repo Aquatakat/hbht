@@ -317,6 +317,12 @@ public static class RecordSchema
             var (given, at) = value is JsonObject from ? (from[Records.MenuValueConverter.Otherwise], $"{path}.{Records.MenuValueConverter.Otherwise}") : (value, path);
             foreach (var r in given is null ? [] : Ids(given, bound, at))
                 yield return r;
+            var stops = (value as JsonObject)?[Records.MenuValueConverter.Stops] as JsonArray;
+            for (var i = 0; i < stops?.Count; i++)
+            {
+                foreach (var r in stops[i] is JsonArray and [_, { } there] ? Ids(there, bound, $"{path}.{Records.MenuValueConverter.Stops}[{i}][1]") : [])
+                    yield return r;
+            }
         }
         else if (DictionaryTypes(type) is { } map)
         {
@@ -509,7 +515,7 @@ public static class RecordSchema
         if (ShapeOf(context.TypeInfo.Type) is { } shape)
             return shape;
         if (Records.MenuValueConverter.TypeIn(type) is { } bound)
-            return BoundSchema(bound, GivenSchema(bound, nullable), bound == typeof(Records.MenuGiven) ? GivenSchema(bound, nullable: true) : IdSchema(nullable: true));
+            return BoundSchema(bound, GivenSchema(bound, nullable), GivenSchema(bound, nullable: false), bound == typeof(Records.MenuGiven) || bound == typeof(RecordId) ? GivenSchema(bound, nullable: true) : null);
         if (node is JsonObject array && array["items"] is JsonObject elements && context.PropertyInfo?.AttributeProvider is PropertyInfo member)
         {
             // A list of a nullable reference type, such as the sounds record's kinds, holds nulls; the exporter doesn't read that annotation.
@@ -600,7 +606,7 @@ public static class RecordSchema
                 schema["type"] = new JsonArray("string", "array");
             var spelt = ShapeOf(property.Type);
             if (Records.MenuValueConverter.TypeIn(Nullable.GetUnderlyingType(property.Type) ?? property.Type) is { } bound && bound != typeof(RecordId))
-                spelt = BoundSchema(bound, GivenSchema(bound, nullable: true), []);
+                spelt = BoundSchema(bound, GivenSchema(bound, nullable: true), GivenSchema(bound, nullable: false), bound == typeof(Records.MenuGiven) ? GivenSchema(bound, nullable: true) : null);
             if (!schema.ContainsKey("type") && !schema.ContainsKey("anyOf") && spelt is not null)
             {
                 foreach (var (keyword, says) in spelt)
@@ -641,7 +647,7 @@ public static class RecordSchema
             return id;
         }
         if (Records.MenuValueConverter.TypeIn(type) is { } bound)
-            return BoundSchema(bound, IdSchema(underlying is not null, targets), IdSchema(nullable: true, targets));
+            return BoundSchema(bound, IdSchema(underlying is not null, targets), IdSchema(nullable: false, targets), targets.Contains(RecordTypes.Image) ? IdSchema(nullable: true, targets) : null);
         if (DictionaryTypes(type) is { } map)
         {
             if (HoldsIds(map.Key))
@@ -684,11 +690,13 @@ public static class RecordSchema
     /// <summary>A property that's given or comes from a menu's model (<see cref="Records.MenuValue{T}"/>).</summary>
     /// <param name="of">What the property is.</param>
     /// <param name="given">What it can be given as.</param>
-    /// <param name="otherwise">For one that there may be none of, what it is then.</param>
-    private static JsonObject BoundSchema(Type of, JsonObject given, JsonObject otherwise)
+    /// <param name="stop">What it can be at a stop.</param>
+    /// <param name="otherwise">For one that the menu can have and that there may be none of, what it is then. Null for any other.</param>
+    private static JsonObject BoundSchema(Type of, JsonObject given, JsonObject stop, JsonObject? otherwise)
     {
+        var hasBetween = Records.MenuValueConverter.HasBetween(of);
         // A row's own values are said by what the element calls a row, which no schema knows.
-        bool Fits(MenuValueInfo v) => of == typeof(Records.MenuGiven) || (of == typeof(RecordId) ? v.Kind == MenuValueKind.Image : of == typeof(bool) ? v.Kind == MenuValueKind.Flag
+        bool Fits(MenuValueInfo v) => of == typeof(Records.MenuGiven) || (of == typeof(RecordId) ? v.Kind is MenuValueKind.Flag or MenuValueKind.Choice || v.Kind == MenuValueKind.Image && otherwise is not null : of == typeof(bool) ? v.Kind == MenuValueKind.Flag
             : v.IsNumeric || v.Kind == MenuValueKind.Choice || of == typeof(Records.Rgba) && v.Kind == MenuValueKind.Color);
         var properties = new JsonObject
         {
@@ -698,24 +706,28 @@ public static class RecordSchema
                 ["description"] = "What it comes from: " + BoundNames(m => m.Values.Where(Fits).Select(v => v.Name).Concat(m.Lists.SelectMany(l => l.Values.Where(Fits).Select(v => $"a row of {l.Name}'s {v.Name}")))),
             },
         };
-        if (of == typeof(RecordId) || of == typeof(Records.MenuGiven))
+        if (otherwise is not null)
             properties[Records.MenuValueConverter.Otherwise] = otherwise;
         if (Records.MenuValueConverter.HasStops(of))
         {
-            JsonObject Stops(string description) => new()
-            {
-                ["type"] = new JsonArray("array", "null"),
-                ["description"] = description,
-                ["items"] = new JsonObject
-                {
-                    ["type"] = "array",
-                    ["prefixItems"] = new JsonArray(new JsonObject { ["type"] = new JsonArray("number", "string") }, GivenSchema(of, nullable: false)),
-                    ["minItems"] = 2,
-                    ["maxItems"] = 2,
-                },
-            };
             properties[Records.MenuValueConverter.Stops] =
-                Stops("What it is at some of the numbers it goes by, from the least, each as [number, what it is there]. Between two it goes evenly, and past the ends it stays. A flag is 0 or 1. For a value that's one of a few names, each is [name, what it is then].");
+                Stops(hasBetween ? "What it is at some of the numbers it goes by, from the least, each as [number, what it is there]. Between two it goes evenly, and past the ends it stays. A flag is 0 or 1. For a value that's one of a few names, each is [name, what it is then]."
+                    : "What it is by one of a few names, each as [name, what it is then], one that's left out being as the first. By a flag, it's what it is at 0, which is off, and at 1, which is on.");
+        }
+        if (Records.MenuValueConverter.HasEach(of))
+        {
+            JsonObject Amount(string description)
+            {
+                var amount = new JsonObject { ["type"] = new JsonArray("number", "null"), ["description"] = description };
+                if (of == typeof(Records.MenuSize))
+                    (amount["type"], amount["pattern"]) = (new JsonArray("number", "string", "null"), @"^-?\d+(\.\d+)?%$");
+                return amount;
+            }
+            properties[Records.MenuValueConverter.From] = Amount("With each: what it is while the number it goes by is 0, or none for 0.");
+            properties[Records.MenuValueConverter.Each] = Amount($"How much more it is for each one of the number it goes by, in place of stops{(of == typeof(Records.MenuSize) ? ": pixels, or a share such as \"100%\"" : "")}. It needn't be whole.");
+        }
+        if (hasBetween)
+        {
             properties[Records.MenuValueConverter.Toward] = new JsonObject
             {
                 ["type"] = new JsonArray("object", "null"),
@@ -731,6 +743,19 @@ public static class RecordSchema
             ["additionalProperties"] = false,
         };
         return new JsonObject { ["anyOf"] = new JsonArray(given, bound) };
+
+        JsonObject Stops(string description) => new()
+        {
+            ["type"] = new JsonArray("array", "null"),
+            ["description"] = description,
+            ["items"] = new JsonObject
+            {
+                ["type"] = "array",
+                ["prefixItems"] = new JsonArray(new JsonObject { ["type"] = new JsonArray("number", "string") }, stop.DeepClone()),
+                ["minItems"] = 2,
+                ["maxItems"] = 2,
+            },
+        };
     }
 
     /// <summary>What a bindable property is where it's given.</summary>
