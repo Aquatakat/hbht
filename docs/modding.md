@@ -721,13 +721,82 @@ A text can show the button for something, in any kind of menu: `"text": "{button
 A button is drawn as its name with a line round it, until the text's look says otherwise in `buttons`:
 
 - **`cap`** is another look, for the box and the name in it.
-- **`colors`** gives some of them a colour, such as a green A.
+- **`colors`** gives some of them a colour, as the A and B of the HUD below have.
 - **`pictures`** has your own art in place of both: `"pictures": { "pad.a": "mymod:image/a_button", "key.space": "mymod:image/space" }`. Those you leave out are still drawn as a name in a box.
 - **`height`** is how tall they are, in the menu's units.
 
 A controller's are `pad.a`, `pad.b`, `pad.x`, `pad.y`, `pad.lb`, `pad.rb`, `pad.lt`, `pad.rt`, `pad.start`, `pad.view`, `pad.left_stick`, `pad.right_stick` and `pad.dpad`, and `pad.ls` and `pad.rs` are the sticks pressed in. The mouse's are `mouse.left`, `mouse.right`, `mouse.middle` and `mouse.move`. A key is `key.` and its name: `key.e`, `key.space`, `key.wasd`.
 
 In the editor, *Controller* over a menu's Preview shows them as a controller's, and `mod picture` does with `--pad`.
+
+### A HUD of your own
+
+This is a whole HUD in one file, `records/hud.json`, with none of your own art in it: hints at the top, a sundial, the party together in one frame, and a compass, or the minimap where there is one.
+
+```jsonc
+[
+  { "id": "mymod:menulook/panel", "box": { "fill": [18, 14, 12, 225], "border": 2, "borderColor": [178, 128, 62, 255], "corners": { "topLeft": 6, "topRight": 6, "bottomRight": 6, "bottomLeft": 6 } } },
+  { "id": "mymod:menulook/face", "box": { "fill": [52, 40, 96, 255], "border": 1, "borderColor": [214, 172, 96, 255] } },
+  { "id": "mymod:menulook/name", "color": [240, 226, 196, 255] },
+  { "id": "mymod:menulook/bar", "box": { "fill": [0, 0, 0, 200], "border": 1, "borderColor": [90, 64, 36, 255] } },
+  { "id": "mymod:menulook/health", "box": { "fill": [196, 44, 32, 255] } },
+  { "id": "mymod:menulook/ring", "picture": { "tint": [255, 206, 120, 190] } },
+  { "id": "mymod:menulook/hint", "color": [246, 240, 226, 255], "box": { "fill": [0, 0, 0, 96], "feather": { "left": 14, "top": 14, "right": 14, "bottom": 14 } },
+    "buttons": { "cap": "mymod:menulook/cap", "colors": { "pad.a": [130, 230, 120, 255], "pad.b": [250, 110, 96, 255] } } },
+  { "id": "mymod:menulook/cap", "color": [255, 255, 255, 255], "box": { "fill": [40, 44, 56, 235], "border": 1, "borderColor": [170, 176, 190, 255], "corners": { "topLeft": 4, "topRight": 4, "bottomRight": 4, "bottomLeft": 4 } } },
+
+  { "id": "mymod:menu/hud", "label": "A framed HUD", "kind": "TrekHud", "resolution": "Native",
+    "styles": { "aidyn:menustyle/smaller": { "height": 360, "root": "hud" } },
+    "elements": {
+      "hud": { "width": "fill", "height": "fill" },
+
+      "hints": { "parent": "hud", "x": 18, "y": 16, "look": "mymod:menulook/hint",
+        "text": "{button.move} Walk\n{button.camera} Camera\n{button.use} Talk, open, search\n{button.portraits} Party\n{button.sneak} + {button.move} Sneak\n{button.pause} Pause menu" },
+
+      "sundial": { "parent": "hud", "at": [0, 1], "x": 24, "y": -22, "look": "mymod:menulook/ring", "image": "aidyn:image/0x001B" },
+      "rays": { "parent": "sundial", "at": [0.5, 0.5], "image": "aidyn:image/0x01BA", "tint": [255, 214, 150, 110] },
+      "moon": { "parent": "sundial", "order": 1, "at": [0.5, 0.5], "visible": { "bind": "sky" }, "image": { "bind": "moon.picture" }, "tint": [190, 200, 255, 200] },
+      "sun": { "parent": "sundial", "order": 2, "at": [0.5, 0.5], "visible": { "bind": "sky" }, "image": "aidyn:image/0x01BB",
+        "orbit": { "angle": { "bind": "time.hour", "stops": [[0, 180], [24, 540]] }, "radius": 26 },
+        "tint": { "bind": "time.hour", "stops": [[5, [120, 100, 190, 120]], [7, [255, 200, 130, 255]], [19, [255, 200, 130, 255]], [21, [120, 100, 190, 120]]] } },
+
+      "party": { "parent": "hud", "order": 1, "at": [0.5, 1], "y": { "bind": "raised", "stops": [[0, 90], [1, -10]] }, "glide": 28, "look": "mymod:menulook/panel",
+        "padding": { "left": 5, "top": 7, "right": 5, "bottom": 6 }, "stack": "Row", "rows": { "bind": "party", "as": "member" } },
+      "place": { "parent": "party", "visible": { "bind": "member.there" }, "margin": { "left": 3, "right": 3 }, "stack": "Column", "align": [0.5, 0], "gap": 2 },
+      "face": { "parent": "place", "width": 48, "height": 48, "padding": { "left": 2, "top": 2, "right": 2, "bottom": 2 }, "look": "mymod:menulook/face", "image": { "bind": "member.portrait" },
+        "tint": { "bind": "member.dead", "stops": [[0, [255, 255, 255, 255]], [1, [90, 80, 90, 255]]] } },
+      "name": { "parent": "place", "order": 1, "maxWidth": 48, "ellipsis": true, "text": "{member.name}", "look": "mymod:menulook/name" },
+      "bar": { "parent": "place", "order": 2, "width": 48, "height": 5, "padding": { "left": 1, "top": 1, "right": 1, "bottom": 1 }, "look": "mymod:menulook/bar" },
+      "health": { "parent": "bar", "width": { "bind": "member.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 20, "look": "mymod:menulook/health" },
+
+      "compass": { "parent": "hud", "order": 2, "at": [1, 1], "x": -24, "y": -22, "visible": { "bind": "minimap", "inverted": true }, "look": "mymod:menulook/ring", "image": "aidyn:image/0x001B" },
+      "north": { "parent": "compass", "at": [0.5, 0.5], "image": "aidyn:image/0x0018", "orbit": { "angle": { "bind": "heading", "stops": [[0, 0], [360, -360]] }, "radius": 27 },
+        "tint": { "bind": "heading.north", "stops": [[-1, [255, 255, 255, 60]], [1, [255, 255, 255, 255]]] } },
+      "east": { "parent": "compass", "at": [0.5, 0.5], "image": "aidyn:image/0x0017", "orbit": { "angle": { "bind": "heading", "stops": [[0, 90], [360, -270]] }, "radius": 27 },
+        "tint": { "bind": "heading.east", "stops": [[-1, [255, 255, 255, 60]], [1, [255, 255, 255, 255]]] } },
+      "south": { "parent": "compass", "at": [0.5, 0.5], "image": "aidyn:image/0x0019", "orbit": { "angle": { "bind": "heading", "stops": [[0, 180], [360, -180]] }, "radius": 27 },
+        "tint": { "bind": "heading.south", "stops": [[-1, [255, 255, 255, 60]], [1, [255, 255, 255, 255]]] } },
+      "west": { "parent": "compass", "at": [0.5, 0.5], "image": "aidyn:image/0x001A", "orbit": { "angle": { "bind": "heading", "stops": [[0, 270], [360, -90]] }, "radius": 27 },
+        "tint": { "bind": "heading.west", "stops": [[-1, [255, 255, 255, 60]], [1, [255, 255, 255, 255]]] } },
+
+      "minimap": { "parent": "hud", "order": 2, "at": [1, 1], "x": -16, "y": -14, "width": 84, "height": 84, "padding": { "left": 3, "top": 3, "right": 3, "bottom": 3 },
+        "visible": { "bind": "minimap" }, "look": "mymod:menulook/panel" },
+      "plan": { "parent": "minimap", "width": "fill", "height": "fill", "map": {} }
+    } },
+  { "patch": "aidyn:game/0", "menus": { "TrekHud": "mymod:menu/hud" } }
+]
+```
+
+- **It has one style,** 360 units tall, so it's that whichever menu style the player picks. The game's font and pictures come in at the size they have in *Smaller*, which has 360 lines.
+- **`hints`** is one text with a `\n` between its lines, with [buttons](#buttons-in-a-text) in it.
+- **`sundial`**: the sun's `orbit` takes it once round in a day, from the foot at midnight to the top at noon, and its `tint` dims it by night. `rays` and `moon` are in the ring, so they go where it goes.
+- **`party`** is the frame, and its rows are the four places in the party. `place` is only there with someone in it, and the frame is as wide as those there are. That's why the room between them is `place`'s `margin`: a `gap` would be there for an empty place too.
+- **`face`** has both a box and the portrait, and its `padding` keeps the picture off the box's line. Someone who's dead is darker, by the `tint`.
+- **`y`** goes by `raised`, so that B puts the party away and walking brings it down, as in the game's own HUD, and `glide` is how long that takes.
+- **`compass`**: each letter goes round by the way the camera looks, and is brightest at the top, where it's looking. `heading.north` is 1 when that's north and −1 when it's south.
+- The last record has the game use it.
+
+To see it: `hbht-cli mod picture mymod:menu/hud hud.png --situation night --pad`.
 
 ### If something's wrong
 

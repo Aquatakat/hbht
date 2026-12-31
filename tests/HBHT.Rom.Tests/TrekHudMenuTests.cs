@@ -1,6 +1,7 @@
 using System.Numerics;
 using HBHT.Core;
 using HBHT.Core.Calendar;
+using HBHT.Core.Controls;
 using HBHT.Core.Menus;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
@@ -303,13 +304,102 @@ public sealed class TrekHudMenuTests(Na10Import fixture) : IDisposable
         }
     }
 
-    // ---- docs/modding.md ---------------------------------------------------------------------------------------------------
+    // ---- docs/modding.md's own HUD -------------------------------------------------------------------------------------------
 
     private static string Guide(string heading)
     {
         var guide = File.ReadAllText(Path.Combine(TestRoms.RepoRoot(), "docs", "modding.md")).ReplaceLineEndings("\n");
         var from = guide.IndexOf($"\n### {heading}\n", StringComparison.Ordinal);
         return guide[from..guide.IndexOf("\n### ", from + 1, StringComparison.Ordinal)];
+    }
+
+    private PluginSet Own()
+    {
+        var section = Guide("A HUD of your own");
+        var from = section.IndexOf("```jsonc\n", StringComparison.Ordinal) + 9;
+        var set = PluginSet.Load([fixture.Data.Dir, _temp.Mod("mymod", section[from..section.IndexOf("\n```", from, StringComparison.Ordinal)])]);
+        Assert.Empty(set.ValidateHeld().Problems);
+        return set;
+    }
+
+    private static string[] Buttons(MenuPiece piece) => [.. piece.Text!.Insets.Select(i => piece.Buttons[i.Inset].Name)];
+
+    [Fact]
+    public void TheGuidesHudHasThePartyInOneFrameAndTheButtonsInItsHints()
+    {
+        var hud = new Hud(Own(), width: 640);
+        hud.Tick(40);
+        // 360 tall whichever style is picked: the first, here.
+        Assert.Equal((360, 1.0f), (hud.Run.Height, hud.Run.Scale));
+        var frame = hud["party"].Box;
+        // Alaron alone: 48 of portrait, 6 of margins and 10 of padding, in the middle, 10 off the foot.
+        Assert.Equal(new MenuRect(288, 270, 352, 350), new MenuRect(frame.Left, 270, frame.Right, frame.Bottom));
+        var face = Assert.Single(hud.Run.Pieces, p => p.Element == "face");
+        Assert.Equal((296f, 344f), (hud["face", 0].Box.Left, hud["face", 0].Box.Right));
+        Assert.Equal(new MenuRect(hud["face", 0].Box.Left + 2, hud["face", 0].Box.Top + 2, hud["face", 0].Box.Right - 2, hud["face", 0].Box.Bottom - 2), hud["face", 0].Image);
+        Assert.NotNull(face.Image);
+        Assert.Equal(46, hud["health", 0].Box.Width);
+        Assert.Equal(["key.wasd", "mouse.move", "key.space", "key.backspace", "key.ctrl", "key.wasd", "key.enter"], Buttons(hud.Run.Pieces.First(p => p.Element == "hints")));
+
+        hud.Run.Prompts.Device = ControlDevice.Controller;
+        hud.Tick();
+        var hints = hud.Run.Pieces.First(p => p.Element == "hints");
+        Assert.Equal(["pad.left_stick", "pad.right_stick", "pad.a", "pad.b", "pad.lt", "pad.left_stick", "pad.start"], Buttons(hints));
+        Assert.Equal(new Rgba(130, 230, 120, 255), hints.Buttons.First(b => b.Name == "pad.a").Color);
+        Assert.All(hints.Buttons, b => Assert.NotNull(b.Cap?.Box));
+
+        hud.Rules.PressB();
+        hud.Tick(28);
+        Assert.True(hud["party"].Box.Top >= 360);
+    }
+
+    [Fact]
+    public void TheGuidesHudHasTheSunAtItsTopAtNoonAndTheLettersGoRound()
+    {
+        var hud = new Hud(Own(), width: 640);
+        hud.Tick();
+        Assert.False(hud.Has("minimap"));
+        var (ring, north, south) = (hud["compass"].Image, hud["north"], hud["south"]);
+        Assert.Equal((ring.Left + ring.Right) / 2, (north.Image.Left + north.Image.Right) / 2, 0.01f);
+        Assert.True(north.Image.Top < ring.Top && south.Image.Bottom > ring.Bottom);
+        Assert.Equal((255, 60), (north.Tint.A, south.Tint.A));
+        hud.Look = Vector3.UnitX;
+        hud.Run.Update();
+        Assert.True(hud["north"].Image.Left < ring.Left && hud["east"].Tint.A == 255);
+
+        foreach (var (hour, x, y) in new[] { (0, 0, 26), (6, -26, 0), (12, 0, -26), (18, 26, 0) })
+        {
+            hud.Game.Clock.SetTimeOfDay(hour);
+            hud.Run.Update();
+            var (sun, dial) = (hud["sun"].Image, hud["sundial"].Image);
+            Assert.Equal((dial.Left + dial.Right) / 2 + x, (sun.Left + sun.Right) / 2, 0.1f);
+            Assert.Equal((dial.Top + dial.Bottom) / 2 + y, (sun.Top + sun.Bottom) / 2, 0.1f);
+        }
+    }
+
+    [Fact]
+    public void TheGuidesHudHasTheMinimapWhereThereIsOneAndAllocatesNothing()
+    {
+        var hud = new Hud(Own(), 4, width: 640, isOutdoors: false);
+        hud.Tick(200);
+        Assert.True(hud.Has("minimap") && !hud.Has("compass") && hud.Map.Count > 0);
+
+        hud = new Hud(Own(), width: 640);
+        hud.Tick(200);
+        Turn(100);
+        var (layouts, before) = (hud.Run.Layouts, GC.GetAllocatedBytesForCurrentThread());
+        Turn(5000);
+        Assert.Equal((layouts, 0), (hud.Run.Layouts, GC.GetAllocatedBytesForCurrentThread() - before));
+
+        void Turn(int frames)
+        {
+            for (var i = 0; i < frames; i++)
+            {
+                hud.Look = Vector3.Transform(hud.Look, Quaternion.CreateFromAxisAngle(Vector3.UnitY, 0.01f));
+                hud.Game.Clock.Step();
+                hud.Run.Update();
+            }
+        }
     }
 
     /// <summary>The guide's table of buttons has every control there is, once.</summary>
