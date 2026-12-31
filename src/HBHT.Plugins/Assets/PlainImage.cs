@@ -1,8 +1,8 @@
-namespace HBHT.Core.Ui;
+namespace HBHT.Plugins.Assets;
 
 /// <summary>
 /// A tab's image with what's painted into it covered by plain parchment from elsewhere in it: the pause menu draws it over a
-/// tab beside the one showing to fade the tab into the parchment, the painted layout with the widgets.
+/// tab beside the one showing to fade the tab into the parchment, the painted layout with the widgets. The Party tab's is made by the importer.
 /// </summary>
 /// <remarks>
 /// Each patch copies a piece of plain parchment over an area and blends it in seamlessly: the copy keeps its own grain,
@@ -13,8 +13,11 @@ namespace HBHT.Core.Ui;
 /// </remarks>
 public static class PlainImage
 {
+    /// <summary>Some of an image, its right and its bottom not in it.</summary>
+    public readonly record struct Place(int Left, int Top, int Right, int Bottom);
+
     /// <summary>A piece of plain parchment, from (<paramref name="SourceX"/>, <paramref name="SourceY"/>), laid over an area.</summary>
-    public readonly record struct Patch(ScreenRect Area, int SourceX, int SourceY);
+    public readonly record struct Patch(Place Area, int SourceX, int SourceY);
 
     /// <summary>The over-relaxation's passes and factor, enough to settle a patch 50 pixels across.</summary>
     private const int Passes = 200;
@@ -59,7 +62,7 @@ public static class PlainImage
         return false;
     }
 
-    private static void Lay(byte[] rgba, byte[] original, bool[] torn, int width, int height, Patch patch, List<ScreenRect> later)
+    private static void Lay(byte[] rgba, byte[] original, bool[] torn, int width, int height, Patch patch, List<Place> later)
     {
         var area = patch.Area;
         int w = area.Right - area.Left, h = area.Bottom - area.Top;
@@ -150,5 +153,5 @@ public static class PlainImage
         }
     }
 
-    private static bool Contains(ScreenRect r, int x, int y) => x >= r.Left && x < r.Right && y >= r.Top && y < r.Bottom;
+    private static bool Contains(Place r, int x, int y) => x >= r.Left && x < r.Right && y >= r.Top && y < r.Bottom;
 }

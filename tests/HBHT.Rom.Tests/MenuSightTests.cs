@@ -47,14 +47,17 @@ public sealed class MenuSightTests(Na10Import fixture)
                     var now = Sight(with).PlaceOf(name)!.Box;
                     Assert.Equal((was.Left + (hold.Across is null ? 5 : 0), was.Top - (hold.Down is null ? 3 : 0)), (now.Left, now.Top));
                     Do(s => s.Move(name, -1, -5, 3));
-                    Assert.Null(session.ChangeTo(id));
+                    Assert.True(session.ChangeTo(id) is null, $"{id} {name}: {session.ChangeTo(id)?.Fields[0].Path}");
 
+                    // What has no room of its own, as a holder of what's at a place of the map's, gets no smaller.
+                    if (menu.Elements[name].Width?.Given == MenuSize.Pixels(0))
+                        continue;
                     // Smaller first for all of what it's in, which gets no larger.
                     var (across, down) = (IsAll(menu.Elements[name].Width) ? 4 : -4, IsAll(menu.Elements[name].Height) ? -6 : 6);
                     Do(s => s.Size(name, -1, MenuSide.Left | MenuSide.Bottom, across, down));
                     Assert.Subset(new HashSet<string> { "x", "y", "width", "height" }, Changed().ToHashSet());
                     Do(s => s.Size(name, -1, MenuSide.Left | MenuSide.Bottom, -across, -down));
-                    Assert.Null(session.ChangeTo(id));
+                    Assert.True(session.ChangeTo(id) is null, $"{id} {name}: {session.ChangeTo(id)?.Fields[0].Path}");
                     Assert.Empty(session.Check.Report.All);
                     done++;
                 }
@@ -89,8 +92,8 @@ public sealed class MenuSightTests(Na10Import fixture)
                 Assert.All(run.Pieces, p => Assert.True(p.Box.Left >= 0 && p.Box.Right <= 320 && p.Box.Top >= 0 && p.Box.Bottom <= 240 || p.Row >= 0, $"{beginning.Key}, {situation.Key}: {p.Element} is at {p.Box}"));
                 if (beginning.Kind is MenuKind.Conversation or MenuKind.Popup)
                     Assert.Equal(beginning.Kind == MenuKind.Popup || model.Value(MenuModels.Speaking) is true, run.Pieces.Any(p => p.Element is "line" or "words" && p.Text is not null));
-                // Every row there is, or in a list that scrolls as many as there's room for.
-                foreach (var list in MenuModels.Of(beginning.Kind).Lists)
+                // Every row there is that can be pointed at, or in a list that scrolls as many as there's room for.
+                foreach (var list in MenuModels.Of(beginning.Kind).Lists.Where(l => l.HasCursor))
                     Assert.Equal(model.Rows(list.Name) > 0, run.Rows.Any(r => r.List == list.Name));
                 // Every command there is can be clicked for, or there's nothing that says it takes any.
                 var asked = menu.Elements.Values.Select(e => e.Press).OfType<string>().ToList();

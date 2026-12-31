@@ -655,7 +655,7 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Equal(new PictureStyle(new BoxCorners(TopLeft: 4), new BoxSides(Left: 8)), look.Picture);
         Assert.Empty(_session.Plugins.ValidateHeld().Problems);
         var schema = RecordSchema.JsonSchema(typeof(MenuLookRecord))["properties"]!["picture"]!["properties"]!.AsObject();
-        Assert.Equal(["corners", "feather", "ramp", "tint"], schema.Select(p => p.Key));
+        Assert.Equal(["corners", "feather", "ramp", "tint", "pulse"], schema.Select(p => p.Key));
         Assert.Equal(["topLeft", "topRight", "bottomRight", "bottomLeft"], schema["corners"]!["properties"]!.AsObject().Select(p => p.Key));
     }
 

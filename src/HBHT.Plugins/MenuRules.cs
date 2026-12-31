@@ -84,6 +84,8 @@ internal static partial class MenuRules
         }
         if (look.Chosen?.Pulse is { Ticks: < 2 or > MenuRecord.Longest })
             yield return ("chosen.pulse.ticks", $"A pulse, there and back, takes from 2 to {MenuRecord.Longest} ticks, and there are 60 in a second.");
+        if (look.Picture?.Pulse is { Ticks: < 2 or > MenuRecord.Longest })
+            yield return ("picture.pulse.ticks", $"A pulse, there and back, takes from 2 to {MenuRecord.Longest} ticks, and there are 60 in a second.");
         if (look.Shadow is { } shadow)
         {
             if (look.Color is null)
@@ -328,6 +330,16 @@ internal static partial class MenuRules
             }
             foreach (var problem in Bindable("opacity", e.Opacity, o => InRange(o, 0, 1), "from 0, for nothing of it, to 1").Concat(Bindable("tint", e.Tint, _ => true, "")))
                 yield return problem;
+            if (e.Ink is { } ink)
+            {
+                if (e.Text is null)
+                    yield return ("ink", $"{name} has no text of its own, which is all that ink is for: have it on the element that has one.");
+                if (ink.Pulse is not null && e.Look is { Type: RecordTypes.MenuLook } its && set.TryGet<MenuLookRecord>(its) is { Chosen.Pulse: null })
+                    yield return ("ink.pulse", $"{its} has no pulse for {name}'s ink to be the colour of: give it a chosen.pulse, which says how many ticks it takes.");
+                foreach (var problem in Bindable("ink.color", ink.Color, _ => true, "").Concat(Bindable("ink.pulse", ink.Pulse, _ => true, "")).Concat(Bindable("ink.shadow", ink.Shadow, _ => true, ""))
+                    .Concat(Bindable("ink.shadowX", ink.ShadowX, IsNear, near)).Concat(Bindable("ink.shadowY", ink.ShadowY, IsNear, near)))
+                    yield return problem;
+            }
             if (e.Image is { Bind: { } bind } && Find(bind, scope) is var picture && picture is not { Kind: MenuValueKind.Image })
                 yield return ("image.bind", picture is null ? Unknown(name, bind, scope, MenuValueKind.Image) : $"{bind} isn't a picture, so {name}'s image can't be it.{Offer(scope, MenuValueKind.Image)}");
             if (e.Image is null)
@@ -372,14 +384,14 @@ internal static partial class MenuRules
                     else if (value.Kind is not (MenuValueKind.Text or MenuValueKind.Number))
                     {
                         yield return ("text", value.Kind == MenuValueKind.Measure ? $"{{{part.Text}}} is a number for a size, a place or a colour to go by, and no text shows it.{Offer(scope, MenuValueKind.Text)}"
-                            : $"{{{part.Text}}} is {(value.Kind == MenuValueKind.Image ? "a picture, which goes in image" : value.Kind == MenuValueKind.Choice ? "a name for visible's is to go by" : "a flag, which goes in visible")}, not text.");
+                            : $"{{{part.Text}}} is {(value.Kind == MenuValueKind.Image ? "a picture, which goes in image" : value.Kind == MenuValueKind.Color ? "a colour, which goes in ink or tint" : value.Kind == MenuValueKind.Choice ? "a name for visible's is to go by" : "a flag, which goes in visible")}, not text.");
                     }
                 }
                 if (braces is not null)
                     yield return ("text", $"{braces} Braces go round the name of something the menu knows, such as {{{_model.Values.FirstOrDefault(v => v.Kind == MenuValueKind.Text)?.Name ?? "name"}}}.");
                 if (e.Look is not { } look)
                     yield return ("look", $"{name} has text, so it needs a look with a color to draw it in.");
-                else if (look.Type == RecordTypes.MenuLook && set.TryGet<MenuLookRecord>(look) is { Color: null })
+                else if (look.Type == RecordTypes.MenuLook && e.Ink?.Color is null && set.TryGet<MenuLookRecord>(look) is { Color: null })
                     yield return ("look", $"{name} has text, and {look} has no color to draw it in.");
                 if (e is { Wrap: true, Ellipsis: true })
                     yield return ("ellipsis", $"{name}'s text goes on under itself (wrap) or is cut short (ellipsis), not both.");
@@ -388,7 +400,7 @@ internal static partial class MenuRules
             IEnumerable<(string, string)> Bindable<T>(string field, MenuValue<T>? value, Func<T, bool> isInRange, string range) where T : struct => Value(name, field, value, scope, isInRange, range);
         }
 
-        private const string far = "at most 4096 pixels either way", size = "from 0 to 4096 pixels", angle = "in degrees, at most 36000 either way";
+        private const string far = "at most 4096 pixels either way", size = "from 0 to 4096 pixels", angle = "in degrees, at most 36000 either way", near = "at most 256 pixels either way";
 
         /// <summary>The most times its own size a picture is, and the most stops a property has.</summary>
         private const int MostScale = 64, MostStops = 64;
@@ -396,6 +408,8 @@ internal static partial class MenuRules
         private static bool IsFar(int number) => number is >= -MenuRecord.Furthest and <= MenuRecord.Furthest;
 
         private static bool IsFarOff(float number) => InRange(number, -MenuRecord.Furthest, MenuRecord.Furthest);
+
+        private static bool IsNear(int number) => number is >= -MenuShadow.Furthest and <= MenuShadow.Furthest;
 
         private static bool IsSize(int number) => number is >= 0 and <= MenuRecord.Furthest;
 
@@ -415,7 +429,16 @@ internal static partial class MenuRules
                 yield break;
             }
             var takesMoving = MenuModels.TakesMoving.Contains(field.Split('.')[0]);
-            bool Can(MenuValueInfo v) => typeof(T) == typeof(bool) ? v.Kind == MenuValueKind.Flag : v.IsNumeric && (takesMoving || !v.IsMoving);
+            bool Can(MenuValueInfo v) => typeof(T) == typeof(bool) ? v.Kind == MenuValueKind.Flag : (v.IsNumeric || typeof(T) == typeof(Rgba) && v.Kind == MenuValueKind.Color) && (takesMoving || !v.IsMoving);
+            // A colour that the game says is what it is, and has no numbers for stops to be at.
+            if (typeof(T) == typeof(Rgba) && Find(bind, scope) is { Kind: MenuValueKind.Color })
+            {
+                if (its.Stops is not null || its.Toward is not null)
+                    yield return ($"{field}.{(its.Stops is not null ? "stops" : "toward")}", $"{bind} is a colour already, so {name}'s {field} has no use for stops: take them out.");
+                if (its.Given is not null)
+                    yield return ($"{field}.otherwise", $"Where there's no {bind}, {name}'s {field} is what it would be with nothing said, so otherwise does nothing: take it out.");
+                yield break;
+            }
             if (Find(bind, scope) is not { } info)
                 yield return ($"{field}.bind", Unknown(name, bind, scope, Can));
             else if (info.IsMoving && !takesMoving)
@@ -482,6 +505,14 @@ internal static partial class MenuRules
                 if ((KindOf(e.Width) ?? MenuSizeKind.Content) == MenuSizeKind.Content)
                     yield return ("scroll", $"{name} is as wide as its rows, and those out of sight aren't there to go by: give it a width, such as \"fill\".");
             }
+            if (scroll.Pace is { } pace && !(pace > 0 && pace <= MenuRecord.Furthest))
+                yield return ("scroll.pace", $"{name} goes more than 0 of the menu's units in a tick, and at most {MenuRecord.Furthest}.");
+            else if (scroll is { Pace: not null, Ticks: not 0 })
+                yield return ("scroll.pace", $"{name} has a pace, by which it takes as long as the way is, and ticks, by which it always takes as long: take one of them out.");
+            if (scroll.Ends is < 0 or > MenuRecord.Furthest)
+                yield return ("scroll.ends", $"{name} has from 0 to {MenuRecord.Furthest} pixels before its first row and after its last.");
+            if (scroll is { Keep: MenuKeep.Reading, CarriesCursor: true })
+                yield return ("scroll.carriesCursor", $"{name}'s keep is Reading, which goes by what's in sight and not by the cursor, so there's nothing to bring along.");
             if (!InRange(scroll.Ticks, 0, MenuRecord.Longest))
                 yield return ("scroll.ticks", $"{name} takes from 0 to {MenuRecord.Longest} ticks to scroll, and there are 60 in a second.");
             if (scroll.CarriesCursor && e.Rows is { } rows && _model.List(rows.Bind) is { HasCursor: false })

@@ -361,19 +361,6 @@ public sealed class UiPainter
     }
 
     /// <summary>
-    /// Draws part of an image: <paramref name="source"/>, in the image's pixels, at (x, y) at its own
-    /// size or scaled to <paramref name="size"/>. The journal cuts its parchment's faded edges from the book's image with it.
-    /// </summary>
-    public void Cut(UiCanvas canvas, RecordId image, Rect2I source, int x, int y, Vector2I? size = null, Rgba? color = null, bool mirror = false)
-    {
-        if (Images.Get(image) is not { } texture)
-            return;
-        var drawn = size ?? source.Size;
-        texture.DrawRectRegion(canvas.Item, new Rect2(x, y, mirror ? -drawn.X : drawn.X, drawn.Y), Sampled(source, drawn),
-            color is { } c ? canvas.Tint(c) : White(canvas));
-    }
-
-    /// <summary>
     /// Draws an image cut off at a right edge, as a widget's bounds cut it: the hit points bar is
     /// drawn to the share of hit points left.
     /// </summary>

@@ -14,14 +14,14 @@ namespace HBHT.Core.Menus;
 /// <param name="ClipInside">What its image and text are cut to, which are in it themselves.</param>
 public readonly record struct MenuDrawn(MenuRect Box, MenuRect Inside, MenuRect Image, float Opacity, Rgba Tint, float Turn, MenuRect? Clip, MenuRect? ClipInside)
 {
-    private static readonly Rgba White = new(255, 255, 255, 255);
+    internal static readonly Rgba White = new(255, 255, 255, 255);
 
-    internal static MenuDrawn Of(MenuPiece piece, bool onQuarters)
+    /// <param name="tint">What its look multiplies its image by now.</param>
+    internal static MenuDrawn Of(MenuPiece piece, bool onQuarters, Rgba tint)
     {
         var mover = piece.Mover;
         var inside = Moved(piece.Inside, mover, piece.MovesItself, onQuarters);
         var image = piece.ImageSize is var (width, height) ? new MenuRect(inside.Left, inside.Top, inside.Left + width, inside.Top + height) : inside;
-        var tint = piece.Look?.Picture?.Tint ?? White;
         if (mover is not null && piece.MovesItself)
         {
             var own = mover.Tint;

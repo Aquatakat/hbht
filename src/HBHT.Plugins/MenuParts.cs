@@ -35,7 +35,7 @@ public static class MenuParts
     private static bool IsLength(PluginSet plugins, MenuRecord part, string parameter, int deep)
     {
         return part.Elements.Values.Any(e => Is(e.X) || Is(e.Y) || Is(e.Width) || Is(e.Height) || Is(e.MinWidth) || Is(e.MaxWidth) || Is(e.MinHeight) || Is(e.MaxHeight)
-            || Is(e.Shift?.X) || Is(e.Shift?.Y) || Is(e.Orbit?.Radius) || Is(e.Orbit?.RadiusDown) || Is(e.Clip?.Left) || Is(e.Clip?.Top) || Is(e.Clip?.Right) || Is(e.Clip?.Bottom)
+            || Is(e.Shift?.X) || Is(e.Shift?.Y) || Is(e.Orbit?.Radius) || Is(e.Orbit?.RadiusDown) || Is(e.Clip?.Left) || Is(e.Clip?.Top) || Is(e.Clip?.Right) || Is(e.Clip?.Bottom) || Is(e.Ink?.ShadowX) || Is(e.Ink?.ShadowY)
             || deep > 0 && e.With is { } with && In(plugins, e) is { } inner && with.Any(w => w.Value.Bind == parameter && IsLength(plugins, inner, w.Key, deep - 1)));
 
         bool Is<T>(MenuValue<T>? value) where T : struct => value is { Stops: null } its && its.Bind == parameter;

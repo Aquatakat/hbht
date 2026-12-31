@@ -152,7 +152,7 @@ public sealed partial class GameSessionTests(Na10Import fixture)
         var page = session.Backdrop!;
         var conversation = session.Trek.Conversation!;
         Assert.Equal(Ids.Script(0x054B), conversation.Runner.Script.Id);
-        Assert.NotNull(page.Layout);
+        Assert.NotNull(page.Shown);
         // It fades in over a few ticks, held.
         for (var i = 0; i < 10; i++)
             Assert.Equal(SessionStep.Held, Tick(session));

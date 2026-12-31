@@ -20,6 +20,14 @@ internal static class MenuBinding
     public static Vector4 At(MenuValue<Rgba> value, float at) =>
         value.Stops is { } stops && Between(stops, at, out var low, out var high, out var share) ? Vector4.Lerp(Parts(low), Parts(high), share) : Parts(new Rgba(255, 255, 255, 255));
 
+    /// <summary>A colour as it's laid out with, by a value that may be one itself, or null for a value that's none.</summary>
+    public static Rgba? Color(MenuValue<Rgba> value, object? at) => at switch
+    {
+        Rgba its => its,
+        null => null,
+        _ => At(value, Number(at)) is var c ? new Rgba((byte)MathF.Round(c.X), (byte)MathF.Round(c.Y), (byte)MathF.Round(c.Z), (byte)MathF.Round(c.W)) : null,
+    };
+
     public static MenuSize At(MenuValue<MenuSize> value, float at)
     {
         if (value.Stops is not { } stops)

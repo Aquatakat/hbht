@@ -172,7 +172,7 @@ public partial class Game
         }
         var screen = _titleLayer is { Visible: true } title ? title.Screen
             : _menu is { IsOpen: true } menu ? menu.Screen
-            : _backdrop is { Page: not null } backdrop ? backdrop.Screen
+            : _backdrop is { Visible: true } backdrop ? backdrop.Screen
             : _trekScreen;
         var canvas = frame + (Vector2)Views.UiScreen.FrameOrigin(screen.CanvasSize);
         var window = screen.ToWindow(canvas);

@@ -143,6 +143,8 @@ internal static class MenuLayout
         public TextLayout? Layout;
         public IReadOnlyList<MenuButton> Buttons = [];
         public TextRun? Run;
+        /// <summary>Its look, with its ink in place of the look's own colours.</summary>
+        public MenuLookRecord? Look = part?.Look;
         public RecordId? Image;
         public (int Width, int Height) ImageSize;
         /// <summary>How large its image is drawn, where it's at a scale of its own.</summary>
@@ -286,7 +288,7 @@ internal static class MenuLayout
             if (scope.MovingBy(bind) is { } moving)
                 mover.Follow(tint, moving);
             else
-                mover.Go(MenuBinding.At(tint, MenuBinding.Number(scope[bind])));
+                mover.Go(scope[bind] is Rgba its ? MenuBinding.Parts(its) : MenuBinding.At(tint, MenuBinding.Number(scope[bind])));
         }
         else
             mover.Go(MenuBinding.Parts(e.Tint?.Given ?? new Rgba(255, 255, 255, 255)));
@@ -357,6 +359,8 @@ internal static class MenuLayout
                 made.Text = TextOf(part.Text, scope, action => ButtonIn(part, action, buttons!));
                 (made.Layout, made.Buttons) = buttons is { Count: > 0 } ? (layout.With([.. buttons.Select(b => new TextInset(b.Width, b.Height))]), buttons) : (layout, []);
                 made.TextWidth = Longest(made.Layout, made.Text);
+                if (e.Ink is { } ink && part.Look is { } look)
+                    made.Look = InkedIn(look, ink, scope);
             }
             if (e.Image is { } image && ((image.Bind is { } bind ? scope[bind] as RecordId? : null) ?? image.Given) is { Type: RecordTypes.Image } picture)
             {
@@ -410,6 +414,20 @@ internal static class MenuLayout
         }
 
         static int Rounded(float size) => Bound((long)MathF.Round(size, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>A look with an element's ink in place of its own colours.</summary>
+    private static MenuLookRecord InkedIn(MenuLookRecord look, MenuInk ink, MenuScope scope)
+    {
+        if (Of(ink.Color) is { } color)
+            look = look with { Color = color };
+        if (Of(ink.Pulse) is { } pulse && look.Chosen?.Pulse is { } its)
+            look = look with { Chosen = look.Chosen with { Pulse = its with { Color = pulse } } };
+        if (ink is { Shadow: null, ShadowX: null, ShadowY: null } || (ink.Shadow is null ? look.Shadow?.Color : Of(ink.Shadow)) is not { } shade)
+            return ink.Shadow is null ? look : look with { Shadow = null };
+        return look with { Shadow = new MenuShadow(shade, scope.Whole(ink.ShadowX) ?? look.Shadow?.X ?? 1, scope.Whole(ink.ShadowY) ?? look.Shadow?.Y ?? 1) };
+
+        Rgba? Of(MenuValue<Rgba>? value) => value is not { } given ? null : given.Bind is { } bind ? MenuBinding.Color(given, scope[bind]) : given.Given;
     }
 
     private static MenuClipSide[] SidesOf(MenuClipping clip, MenuScope scope)
@@ -809,9 +827,9 @@ internal static class MenuLayout
         if (node.Part is { } part)
         {
             var map = e.Map is not null ? laid.MapOf(part.Name) : null;
-            if (part.Look is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null || node.Scene is not null || node.Screen is not null)
+            if (node.Look is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null || node.Scene is not null || node.Screen is not null)
             {
-                laid.Pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, part.Look, node.Image, node.Run, part.Font, part.FontScale, node.IsChosen, clip?.Box, within?.Box)
+                laid.Pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, node.Look, node.Image, node.Run, part.Font, part.FontScale, node.IsChosen, clip?.Box, within?.Box)
                 {
                     Mover = mover, MovesItself = node.Mover is not null, Buttons = node.Buttons, ImageSize = node.Scaled, Cut = clip?.Moved, CutInside = within?.Moved, Map = map, Group = group, Scene = node.Scene, Screen = node.Screen,
                 });

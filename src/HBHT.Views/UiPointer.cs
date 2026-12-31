@@ -126,20 +126,4 @@ public static class UiPointer
 
     /// <summary>Presses A through the host: what a click on a row or a choice comes to once the cursor is on it.</summary>
     public static void Accept() => Press(MenuAction.Accept);
-
-    /// <summary>
-    /// Which of a column of laid-out choices is under a point: each reaches down to the next one's top, the last to the bottom of
-    /// its bounds, all within their bounds' sides.
-    /// </summary>
-    public static int? BlockAt(IReadOnlyList<TextBlock> blocks, Vector2 at)
-    {
-        for (var i = 0; i < blocks.Count; i++)
-        {
-            var block = blocks[i];
-            var bottom = i + 1 < blocks.Count ? blocks[i + 1].Y : Math.Max(block.Bounds.Bottom, block.Y + 1);
-            if (at.Y >= block.Y && at.Y < bottom && at.X >= block.Bounds.Left && at.X < block.Bounds.Right)
-                return i;
-        }
-        return null;
-    }
 }

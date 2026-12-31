@@ -30,6 +30,9 @@ public static class MenuImages
     /// </summary>
     public static readonly RecordId WorldTab = Image(0x00DA, "World tab's parchment, with the map and the calendar");
 
+    /// <summary>The same with nothing painted in, which the tab fades into. The importer makes it of that one, and its number is past the archive's last, which is 0x38F8.</summary>
+    public static readonly RecordId WorldTabPlain = Image(0xF0DA, "World tab's parchment, with nothing painted in");
+
     /// <summary>
     /// The World tab's widgets: today's square on the calendar (drawn 17 square), Camp (<c>BORG8_TitleCamp</c>) and
     /// Journal; and the journal's book and its arrows, up and down.

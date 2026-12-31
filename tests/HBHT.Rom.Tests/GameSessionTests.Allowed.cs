@@ -105,7 +105,7 @@ public sealed partial class GameSessionTests
         var (session, host) = Start("C05", 50, 50, 6);
         var place = session.Where().Place;
         Assert.False(Camping.Allowed(Data.Set, place));
-        var tab = new WorldMenu(Data.Set, session.Game, TextLayout.Main(Data.Set), place, outdoors: false);
+        var tab = new WorldMenu(Data.Set, session.Game, place, outdoors: false);
         tab.MoveCursor(-1);
         Assert.Null(tab.Accept());
         Assert.NotNull(tab.Message);

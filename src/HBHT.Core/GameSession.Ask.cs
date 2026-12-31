@@ -24,6 +24,10 @@ public sealed partial class GameSession
         {
             MenuModels.Accept => Press(MenuAction.Accept),
             MenuModels.Back => Press(MenuAction.Back),
+            MenuModels.TabBefore => Press(MenuAction.TabPrevious),
+            MenuModels.TabAfter => Press(MenuAction.TabNext),
+            // Where the cursor is put isn't a press, so it makes no sound.
+            MenuModels.ReadEntry => Menu.World.Journal!.Point(number) ? PressOutcome.Taken : PressOutcome.Ignored,
             _ => PressOutcome.Ignored,
         };
     }
@@ -34,6 +38,11 @@ public sealed partial class GameSession
         MenuKind.Conversation => Mode is GameMode.Conversation or GameMode.CutScene,
         MenuKind.Popup => Mode == GameMode.Popup || (Mode == GameMode.Menu ? Menu.Popup : SystemUp?.Popup) is not null,
         MenuKind.Theatre => Mode == GameMode.Menu && Menu is { Tab: PauseTab.System, System: { Page: SystemPage.Theatre, Popup: null } },
+        MenuKind.World => OnWorld && Menu.World.Journal is null,
+        MenuKind.Journal => OnWorld && Menu.World.Journal is { Closing: false },
+        MenuKind.Backdrop => Mode == GameMode.Backdrop && Backdrop is { Closing: false },
         _ => false,
     };
+
+    private bool OnWorld => Mode == GameMode.Menu && Menu is { Tab: PauseTab.World, World.Message: null };
 }

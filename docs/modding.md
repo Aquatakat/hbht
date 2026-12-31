@@ -753,7 +753,7 @@ To see any of it on its way: `hbht-cli mod picture aidyn:menu/conversation half.
 
 ### The pause menu
 
-`aidyn:menu/pause` is what's round the tabs: the world darkened, the scroll they're on, and how they slide. What's on them is the game's own still, which a menu puts somewhere with `screen`. The scroll is a part of its own, `aidyn:menu/scroll`, so a change to it is a small one. This lights its rollers blue:
+`aidyn:menu/pause` is what's round the tabs: the world darkened, the scroll they're on, and how they slide. What's on them are screens of their own, which a menu puts somewhere with `screen`. The World tab and the journal are [menus too](#the-map-the-journal-and-books), and the others are the game's own still. The scroll is a part of its own, `aidyn:menu/scroll`, so a change to it is a small one. This lights its rollers blue:
 
 ```jsonc
 [
@@ -801,6 +801,69 @@ And this has no scroll at all: a dark window at the screen's own pixels that com
 - **It opens and closes whatever you write:** nothing takes longer than ten seconds, and with no transitions it's there at once.
 
 `hbht-cli mod picture mymod:menu/pause up.png --situation opening --ticks 8` is a picture of it 8 ticks in, and the editor's page of it opens, slides and closes it, and can be held at any tick.
+
+### The map, the journal and books
+
+The pause menu's World tab, the journal over it, and the page that books, signs and help share are menus of their own, `aidyn:menu/world`, `aidyn:menu/journal` and `aidyn:menu/backdrop`.
+
+**The journal** can be anything from a list to a page for each entry. This is a window at the screen's own pixels, with the entries down its left, each on a line, and at its right the whole of the one the cursor is on:
+
+```jsonc
+[
+  { "id": "mymod:menulook/journal", "box": { "fill": [30, 26, 40, 245], "corners": { "topLeft": 30, "topRight": 30, "bottomLeft": 30, "bottomRight": 30 }, "border": 3, "borderColor": [200, 170, 110, 255] } },
+  { "id": "mymod:menulook/journal_line", "font": "aidyn:font/0", "color": [170, 160, 150, 255], "chosen": { "color": [255, 220, 150, 255] } },
+  { "id": "mymod:menulook/journal_text", "font": "aidyn:font/0", "color": [235, 228, 210, 255] },
+  { "id": "mymod:menu/journal", "kind": "Journal", "resolution": "Native", "fadeIn": 8, "fadeOut": 5,
+    "styles": { "aidyn:menustyle/original": { "height": 540, "root": "screen" } },
+    "elements": {
+      "screen": { "width": "100%", "height": "100%" },
+      "window": { "parent": "screen", "at": [0.5, 0.5], "width": 680, "height": 480, "look": "mymod:menulook/journal" },
+      "entries": { "parent": "window", "x": 24, "y": 24, "width": 220, "height": 400, "stack": "Column", "gap": 6, "rows": { "bind": "entries", "as": "entry" }, "scroll": { "ticks": 8 }, "ease": "Out" },
+      "entry": { "parent": "entries", "width": "fill", "text": "{entry.number}. {entry.text}", "ellipsis": true, "press": "read", "look": "mymod:menulook/journal_line" },
+      "page": { "parent": "window", "order": 1, "x": 280, "y": 24, "width": 376, "height": 400, "clip": {}, "change": { "on": "reading.number", "ticks": 10 } },
+      "text": { "parent": "page", "width": "100%", "text": "{reading.text}{none}", "wrap": true, "look": "mymod:menulook/journal_text" },
+      "close": { "parent": "window", "order": 2, "at": [1, 1], "x": -24, "y": -20, "text": "Close", "press": "back", "look": "mymod:menulook/journal_line" }
+    } },
+  { "patch": "aidyn:game/0", "menus": { "Journal": "mymod:menu/journal" } }
+]
+```
+
+- **`reading.text`** is the entry that the cursor is on, which up and down move. `"press": "read"` has a click put it on another.
+- **For letters of your own,** give the two looks [your font](#fonts) and a `size`.
+- **The game's list is read rather than chosen from:** `"keep": "Reading"` in its `scroll` has each press go on to the next entry that's not all in sight, and `pace` is how many units it goes in a tick. `ends` is room before the first and after the last.
+
+**The map** is `pieces`, those the party has found, each with a picture and a place on the game's page, 320 by 240. To have it larger, stretch the places with `stops` and the pictures with `scale` by as much. This is a map as tall as the screen, a fifth larger than the game's, with the date, the moon and the choices beside it. The holder with no size keeps every piece at the same corner:
+
+```jsonc
+[
+  { "id": "mymod:menulook/map", "color": [70, 40, 30, 255], "font": "aidyn:font/0", "chosen": { "color": [170, 60, 40, 255] } },
+  { "id": "mymod:menulook/map_paper", "box": { "fill": [214, 186, 160, 255] } },
+  { "id": "mymod:menu/world", "kind": "World", "resolution": "Lines",
+    "styles": { "aidyn:menustyle/original": { "height": 1080, "root": "screen" } },
+    "elements": {
+      "screen": { "width": "100%", "height": "100%", "look": "mymod:menulook/map_paper" },
+      "map": { "parent": "screen", "at": [0, 0.5], "x": 60, "width": 850, "height": 1080, "clip": {} },
+      "sheet": { "parent": "map", "y": -81, "width": 1728, "height": 1296, "image": "aidyn:image/0x00DA" },
+      "pieces": { "parent": "sheet", "width": "100%", "stack": "Column", "rows": { "bind": "pieces", "as": "piece" } },
+      "piece_place": { "parent": "pieces", "width": 0, "height": 0 },
+      "piece": { "parent": "piece_place", "x": { "bind": "piece.x", "stops": [[0, 0], [320, 1728]] }, "y": { "bind": "piece.y", "stops": [[0, 0], [240, 1296]] }, "scale": 1.2, "image": { "bind": "piece.picture" }, "look": "aidyn:menulook/world_piece" },
+      "towns": { "parent": "sheet", "order": 1, "width": "100%", "stack": "Column", "rows": { "bind": "towns", "as": "town" } },
+      "town_place": { "parent": "towns", "width": 0, "height": 0 },
+      "town": { "parent": "town_place", "x": { "bind": "town.x", "stops": [[0, 0], [320, 1728]] }, "y": { "bind": "town.y", "stops": [[0, 0], [240, 1296]] }, "scale": 1.2, "image": { "bind": "town.picture" } },
+      "ring": { "parent": "sheet", "order": 2, "x": { "bind": "here.x", "stops": [[0, 0], [320, 1728]] }, "y": { "bind": "here.y", "stops": [[0, 0], [240, 1296]] }, "scale": 1.2, "image": { "bind": "here.picture" }, "visible": { "bind": "here" }, "look": "aidyn:menulook/world_ring" },
+      "side": { "parent": "screen", "order": 1, "at": [0, 0.5], "x": 960, "width": 460, "stack": "Column", "gap": 30 },
+      "date": { "parent": "side", "width": "fill", "text": "{season}, day {day}", "wrap": true, "look": "mymod:menulook/map" },
+      "moon": { "parent": "side", "order": 1, "scale": 2, "image": { "bind": "moon.picture" } },
+      "places": { "parent": "side", "order": 2, "width": "fill", "stack": "Column", "gap": 16, "rows": { "bind": "places", "as": "place" } },
+      "place": { "parent": "places", "text": "{place.text}", "press": "accept", "look": "mymod:menulook/map" }
+    } },
+  { "patch": "aidyn:game/0", "menus": { "World": "mymod:menu/world" } }
+]
+```
+
+It's still on the scroll, as [the pause menu](#the-pause-menu) is what decides where a tab goes. A picture with no size of its own is as large on the screen as it is in the game's menus however many units those have, which is why `scale` is 1.2 and not 5.4.
+
+**A book** you add needs no menu: its script names a `backdrop`, whose record has its picture and its colours. A menu for books gets those as `picture`, `color` and `shadow`, and an element's `ink` puts them on its text in place of the look's: `"ink": { "color": { "bind": "color" }, "shadow": { "bind": "shadow" } }`. For another font in every book there is, patch the looks: `{ "patch": "aidyn:menulook/backdrop_text", "font": "mymod:font/book" }`, and `backdrop_choice` likewise.
 
 ### Buttons in a text
 

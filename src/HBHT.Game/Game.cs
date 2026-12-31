@@ -470,7 +470,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
             session.LetGo(direction);
             _recording?.Event(new TapeEvent(TapeEventKind.LetGo, direction.ToString()));
         };
-        _backdrop = new BackdropLayer(plugins);
+        _backdrop = new BackdropLayer(plugins, _prompts);
         AddChild(_backdrop);
         _cinematic = new CinematicLayer(plugins, _models!, _audio!);
         AddChild(_cinematic);
@@ -523,7 +523,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         ApplyMsaa();
         // The menus that aren't records yet are drawn at the size of the style that's picked, and those that are as their records have them in that.
         var style = _styles.Of(s.MenuStyle);
-        foreach (var screen in new[] { _backdrop?.Screen, _cinematic?.Screen, _credits?.Screen, _titleLayer?.Screen, _shortPause?.Screen, _trekScreen })
+        foreach (var screen in new[] { _cinematic?.Screen, _credits?.Screen, _titleLayer?.Screen, _shortPause?.Screen, _trekScreen })
         {
             if (screen is null)
                 continue;
@@ -532,6 +532,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         }
         _trekLayers?.Restyle(style);
         _menu?.Restyle(style, s.UiFilter);
+        _backdrop?.Restyle(style, s.UiFilter);
         _titleLayer?.Restyle(style);
         _shortPause?.Restyle(style);
     }
@@ -732,7 +733,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         }
         var step = session.Tick(_playing, read, _camera.Flying,
             actor => _actorViews.TryGetValue(actor, out var view) ? view.Motion : null);
-        _backdrop!.Draw(session.Backdrop);
+        _backdrop!.Show(session.Backdrop);
         // The short pause over what it holds: nothing under it is drawn onward while it's up.
         _shortPause!.Draw(session.ShortPause);
         switch (step)
@@ -1206,7 +1207,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     private void ShowPressed(GameSession session)
     {
         _popups!.Show(session.Trek.Use.Popup);
-        _backdrop!.Draw(session.Backdrop);
+        _backdrop!.Show(session.Backdrop);
         _menu!.Redraw();
         _battleScreen?.QueueRedraw();
         _titleLayer?.Redraw();
@@ -1244,7 +1245,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     /// </summary>
     void ITrekHost.ConversationChanged()
     {
-        _backdrop!.Draw(_session!.Backdrop);
+        _backdrop!.Show(_session!.Backdrop);
         var trek = Trek!;
         ShowBox(trek.Box);
     }

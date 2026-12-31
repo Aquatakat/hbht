@@ -21,8 +21,8 @@ internal static partial class MenuRules
             {
                 if (!Name().IsMatch(name) || name + "." == MenuButtonNames.Prefix)
                     yield return ($"parameters.{name}", $"\"{name}\" can't be a parameter's name: it's letters, digits and _, starting with a letter, and not \"button\".");
-                else if (!Enum.IsDefined(its.Kind) || its.Kind == MenuValueKind.Choice)
-                    yield return ($"parameters.{name}.kind", $"What a part is told is {string.Join(", ", Enum.GetNames<MenuValueKind>().Where(k => k != nameof(MenuValueKind.Choice)))}, and {name} is a {its.Kind}. What goes by one of a few names is the menu that holds it: tell the part a Flag, or have an element there for each.");
+                else if (!Enum.IsDefined(its.Kind) || its.Kind is MenuValueKind.Choice or MenuValueKind.Color)
+                    yield return ($"parameters.{name}.kind", $"What a part is told is {string.Join(", ", Enum.GetNames<MenuValueKind>().Where(k => k is not (nameof(MenuValueKind.Choice) or nameof(MenuValueKind.Color))))}, and {name} is a {its.Kind}. What goes by one of a few names is the menu that holds it: tell the part a Flag, or have an element there for each.");
                 else if (its is { Kind: MenuValueKind.Command, Otherwise: not null })
                     yield return ($"parameters.{name}.otherwise", $"What {name} asks for is up to the menu that holds the part, so it has no otherwise. Where it isn't told, a press on it does nothing.");
                 else if (its.Moves && its.Kind != MenuValueKind.Measure)
@@ -205,6 +205,7 @@ internal static partial class MenuRules
             MenuValueKind.Number => "a whole number",
             MenuValueKind.Choice => "one of a few names",
             MenuValueKind.Command => "what a press asks for",
+            MenuValueKind.Color => "a colour",
             _ => "a number",
         };
     }
