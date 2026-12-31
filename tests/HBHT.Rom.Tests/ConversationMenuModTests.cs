@@ -143,6 +143,34 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
 
     // ---- Styles -----------------------------------------------------------------------------------------------------------
 
+    /// <summary>With every one of the game's menus replaced by one in the same one style, there's nothing to pick, and the options have no row for it.</summary>
+    [Fact]
+    public void WithEveryMenuInOneStyleTheOptionsHaveNoMenuStyle()
+    {
+        var game = fixture.Data.Set.Singleton<GameRecord>();
+        var records = new List<string> { """{ "id": "mymod:menustyle/plain", "name": "Plain", "lines": 240 }""" };
+        foreach (var (kind, used) in game.Menus!)
+        {
+            var json = fixture.Data.Set.GetJson(used)!;
+            json["id"] = $"mymod:menu/{kind.ToString().ToLowerInvariant()}";
+            json["styles"] = new System.Text.Json.Nodes.JsonObject { ["mymod:menustyle/plain"] = json["styles"]!["aidyn:menustyle/original"]!.DeepClone() };
+            records.Add(json.ToJsonString());
+        }
+        records.Add($"{{ \"patch\": \"aidyn:game/0\", \"menus\": {{ {string.Join(", ", game.Menus.Keys.Select(k => $"\"{k}\": \"mymod:menu/{k.ToString().ToLowerInvariant()}\""))} }} }}");
+        var set = PluginSet.Load([fixture.Data.Dir, _temp.Mod("mymod", $"[{string.Join(",\n", records)}]")]);
+        Assert.True(set.Validate().IsClean, set.Validate().Describe());
+        Assert.Equal(["Plain"], MenuStyles.For(set).Offered.Select(s => s.Name));
+        Assert.DoesNotContain(Options(set).Rows.Rows, r => r.Label == HBHT.Core.Ui.OptionsMenu.MenuStyleLabel);
+        Assert.Contains(Options(fixture.Data.Set).Rows.Rows, r => r.Label == HBHT.Core.Ui.OptionsMenu.MenuStyleLabel);
+
+        static HBHT.Core.Ui.OptionsMenu Options(PluginSet set)
+        {
+            var options = new HBHT.Core.Ui.OptionsMenu(new HBHT.Core.Settings(), inGame: true, styles: MenuStyles.For(set));
+            options.Show(OptionsPage.Enhancements, HBHT.Core.Ui.OptionsMenu.PresetLabel);
+            return options;
+        }
+    }
+
     private static MenuStyleRecord Style(PluginSet set, string id) => MenuStyles.For(set).Offered.Single(s => s.Id.ToString() == id);
 
     /// <summary>What the core has for the game's three styles, before there are plugins to read and as the settings have them, is what the importer writes.</summary>

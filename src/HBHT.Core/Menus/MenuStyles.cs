@@ -41,15 +41,13 @@ public sealed class MenuStyles
     public IReadOnlyList<MenuStyleRecord> Offered { get; }
 
     /// <summary>
-    /// The styles that do something: those a menu that's used names, and those that replace looks. While some of the game's menus aren't records, as the pause menu isn't, those answer to
-    /// the game's three.
+    /// The styles that do something: those a menu that's used names, and those that replace looks. A HUD alongside the game's and a menu of a mod's own are the same whichever is picked where they have one, and so
+    /// name none then.
     /// </summary>
-    /// <param name="isEveryMenuARecord">Whether there are no such menus left.</param>
-    public static MenuStyles For(PluginSet plugins, bool isEveryMenuARecord = false)
+    public static MenuStyles For(PluginSet plugins)
     {
         var named = Enum.GetValues<MenuKind>().SelectMany(k => MenuPlan.Used(plugins, k)?.Styles?.Keys ?? []).ToHashSet();
-        if (!isEveryMenuARecord)
-            named.UnionWith(TheGames.Offered.Select(s => s.Id));
+        named.UnionWith(plugins.All<MenuRecord>().Where(m => m.Kind == MenuKind.Custom).Concat(MenuModels.Huds.SelectMany(k => HudsAlongside.Of(plugins, k))).Where(m => m.Styles is { Count: > 1 }).SelectMany(m => m.Styles!.Keys));
         return new MenuStyles(plugins.All<MenuStyleRecord>().Where(s => named.Contains(s.Id) || s.Looks is { Count: > 0 }));
     }
 

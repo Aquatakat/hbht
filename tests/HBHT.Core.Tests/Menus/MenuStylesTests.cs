@@ -72,21 +72,26 @@ public sealed class MenuStylesTests(MenuWorld world) : IClassFixture<MenuWorld>,
         Assert.Equal(["Original", "Smaller", "Smallest", "Night", "Tall"], Names(MenuStyles.For(set)));
     }
 
-    /// <summary>Once every menu is a record, a mod that has them all in one style leaves the player nothing to pick. Until then the game's three are there for the rest.</summary>
+    /// <summary>A mod that has every menu in one style leaves the player nothing to pick, whatever a menu of its own that's the same in any style names.</summary>
     [Fact]
-    public void AMenuInOneStyleLeavesNoChoiceOnceEveryMenuIsARecord()
+    public void MenusInOneStyleLeaveNoChoice()
     {
         var set = Load("""
             [{ "id": "moda:menustyle/tall", "name": "Tall", "lines": 240 },
              { "patch": "aidyn:menu/conversation", "styles": { "aidyn:menustyle/original": null, "aidyn:menustyle/smaller": null, "aidyn:menustyle/smallest": null, "moda:menustyle/tall": { "height": 240, "root": "box" } } }]
-            """);
-        Assert.Equal(["Original", "Smaller", "Smallest", "Tall"], Names(MenuStyles.For(set)));
-        var alone = MenuStyles.For(set, isEveryMenuARecord: true);
+            """, """[{ "id": "modb:menu/own", "kind": "Custom", "resolution": "Lines", "styles": { "aidyn:menustyle/smaller": { "height": 360, "root": "a" } }, "elements": { "a": { } } }]""");
+        var alone = MenuStyles.For(set);
         Assert.Equal(["Tall"], Names(alone));
 
         var settings = new Settings();
         Assert.DoesNotContain(Page(alone).Rows.Rows, r => r.Label == OptionsMenu.MenuStyleLabel);
-        Assert.Contains(Page(MenuStyles.For(set)).Rows.Rows, r => r.Label == OptionsMenu.MenuStyleLabel);
+        Assert.Contains(Page(MenuStyles.For(Load())).Rows.Rows, r => r.Label == OptionsMenu.MenuStyleLabel);
+        // One that has two is otherwise by which is picked.
+        var two = Load("""
+            [{ "id": "moda:menu/own", "kind": "Custom", "resolution": "Lines", "styles": { "moda:menustyle/a": { "height": 360, "root": "a" }, "moda:menustyle/b": { "height": 240, "root": "a" } }, "elements": { "a": { } } },
+            { "id": "moda:menustyle/a", "name": "A", "lines": 360 }, { "id": "moda:menustyle/b", "name": "B", "lines": 240 }]
+            """);
+        Assert.Equal(["Original", "Smaller", "Smallest", "A", "B"], Names(MenuStyles.For(two)));
         // Its presets are still told apart by the rest.
         Assert.Equal(EnhancementPreset.Enhanced, Enhancements.From(settings).PresetIn(alone));
     }
