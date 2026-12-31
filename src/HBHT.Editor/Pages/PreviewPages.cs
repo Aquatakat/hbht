@@ -22,7 +22,7 @@ public static class PreviewKinds
         RecordTypes.Cinematic when state.Plugins.GetJson(id) is not null => Timeline,
         RecordTypes.Lua => Lua,
         RecordTypes.Sequence when state.Plugins.GetJson(id) is not null => Sound,
-        RecordTypes.Menu or RecordTypes.MenuLook when state.Plugins.GetJson(id) is not null => Menu,
+        RecordTypes.Menu or RecordTypes.MenuStyle or RecordTypes.MenuLook when state.Plugins.GetJson(id) is not null => Menu,
         // It has nothing to draw: it's seen on the timeline.
         RecordTypes.CameraMove => Panel,
         RecordTypes.Actor when ModelPage.SceneOf(state.Plugins, id) is not null => Model,

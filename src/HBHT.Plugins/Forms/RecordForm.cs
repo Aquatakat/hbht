@@ -521,7 +521,12 @@ public sealed class RecordForm
     public FieldPath AddEntry(FieldPath map, string key, LinkPick? link = null)
     {
         var at = map;
-        Edit($"Add to {InWords(map)}", map, r => at = FormEdits.AddEntry(r, Type, map, key), link);
+        Edit($"Add to {InWords(map)}", map, r =>
+        {
+            at = FormEdits.AddEntry(r, Type, map, key);
+            if (Type.Type == typeof(MenuRecord))
+                MenuEdits.Added(r, at, Session.Plugins);
+        }, link);
         return at;
     }
 

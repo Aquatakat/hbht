@@ -543,6 +543,8 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         Assert.All(MenuSituations.Of(MenuKind.Conversation), s => Assert.Contains(s.Key, help, StringComparison.Ordinal));
         Assert.Contains("most-choices (the most choices)", Refuses("picture", "aidyn:menu/conversation", "a.png", "--situation", "many"), StringComparison.Ordinal);
         Assert.Contains("of a menu", Refuses("picture", "aidyn:item/0x0701", "a.png", "--situation", "sign"), StringComparison.Ordinal);
+        Assert.Contains("There's aidyn:menustyle/original (Original), aidyn:menustyle/smaller (Smaller), aidyn:menustyle/smallest (Smallest).", Refuses("picture", "aidyn:menu/conversation", "a.png", "--style", "tiny"), StringComparison.Ordinal);
+        Assert.Contains("is in it already", Refuses("picture", "aidyn:menustyle/smaller", "a.png", "--style", "smaller"), StringComparison.Ordinal);
     }
 
     /// <summary>A picture that isn't drawn leaves the one that's there.</summary>

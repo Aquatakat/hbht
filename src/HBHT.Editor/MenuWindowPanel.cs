@@ -1,3 +1,4 @@
+using HBHT.Core.Menus;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using Godot;
@@ -20,11 +21,13 @@ public abstract partial class MenuWindowPanel : VBoxContainer
     private readonly HFlowContainer _bar = new();
     private readonly Label _state = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly Dictionary<string, Action> _presses = [];
+    private readonly PluginSet _plugins;
     private UiScreenOptions? _options;
 
     protected MenuWindowPanel(PluginSet plugins, IPartyWindow window)
     {
         AddThemeConstantOverride("separation", 6);
+        _plugins = plugins;
         View = new PartyTabView(plugins, window);
         _screen.Canvas.AddChild(View);
         // The window's clicks press it here (docs/systems/ui.md#input): whichever panel the mouse is over takes them.
@@ -116,6 +119,8 @@ public abstract partial class MenuWindowPanel : VBoxContainer
         _bar.AddThemeConstantOverride("h_separation", 6);
         AddChild(_bar);
         AddChild(_options = new UiScreenOptions(_screen, shape));
+        _options.Offer(MenuStyles.For(_plugins).Offered);
+        _options.Restyled += style => _screen.Lines = style.Lines;
         AddChild(_screen);
         if (closes)
             AddChild(_state);
@@ -132,8 +137,8 @@ public abstract partial class MenuWindowPanel : VBoxContainer
             button.Disabled = true;
     }
 
-    /// <summary>Sets how the screen is shown (<c>--zoom</c>, <c>--ui-filter</c>, <c>--aspect</c>, <c>--ui-lines</c>).</summary>
-    public void SetScreen(int? zoom, UiFilter? filter, bool? wide, int? lines) => _options?.Set(zoom, filter, wide, lines);
+    /// <summary>Sets how the screen is shown (<c>--zoom</c>, <c>--ui-filter</c>, <c>--aspect</c>, <c>--menu-style</c>, <c>--ui-lines</c>).</summary>
+    public void SetScreen(int? zoom, UiFilter? filter, bool? wide, RecordId? style, int? lines) => _options?.Set(zoom, filter, wide, style, lines);
 
     /// <summary>Presses the controls <see cref="Presses"/> names, in turn (<c>--press</c>), for screenshots.</summary>
     public void Press(IEnumerable<string> buttons)

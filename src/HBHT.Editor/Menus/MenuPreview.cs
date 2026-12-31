@@ -17,7 +17,7 @@ public partial class MenuPreview : Control
     private readonly Control _over = new() { MouseFilter = MouseFilterEnum.Stop };
     private readonly MenuPicker _picker = new();
     private MenuView? _view;
-    private (PluginSet Plugins, MenuRecord Menu, MenuSample Sample)? _shown;
+    private (PluginSet Plugins, MenuRecord Menu, MenuSample Sample, MenuStyleRecord Style)? _shown;
     private (int Version, Vector2I Size)? _told;
 
     public MenuPreview()
@@ -56,9 +56,9 @@ public partial class MenuPreview : Control
     public IReadOnlyList<MenuPlace> Places => _view?.Places ?? [];
 
     /// <summary>Shows a menu, or with null, only the screen. One that's shown already goes on as it was.</summary>
-    public void Show(PluginSet plugins, MenuRecord? menu, MenuSample? sample)
+    public void Show(PluginSet plugins, MenuRecord? menu, MenuSample? sample, MenuStyleRecord? style)
     {
-        if (menu is null || sample is null)
+        if (menu is null || sample is null || style is null)
         {
             Clear();
             _shown = null;
@@ -66,9 +66,14 @@ public partial class MenuPreview : Control
         else if (_shown is not { } was || was.Plugins != plugins || was.Menu != menu || was.Sample != sample)
         {
             Clear();
-            _shown = (plugins, menu, sample);
-            Screen.Canvas.AddChild(_view = new MenuView(plugins, sample, menu, keepsPlaces: true));
-            (Screen.IsNative, Screen.Lines) = (_view.IsNative, _view.Menu.Height);
+            _shown = (plugins, menu, sample, style);
+            _view = new MenuView(plugins, sample, menu, style, keepsPlaces: true);
+            _view.PutAloneOn(Screen);
+        }
+        else if (was.Style != style)
+        {
+            _shown = was with { Style = style };
+            _view!.Restyle(style);
         }
         Tell();
     }

@@ -189,7 +189,7 @@ public partial class Workspace : MarginContainer
         if (record.Type == RecordTypes.MapObject && !IsThere(record))
             record = PlaceOf(record);
         // A script's lines are gone to where they're written, but for one the mod takes out, which only its fields have. A menu's fields are beside it.
-        var at = record.Type is RecordTypes.Lua or RecordTypes.Menu or RecordTypes.MenuLook || State is { } state && ScriptView.Has(state.Session, record, path) ? PageSlot.Preview : PageSlot.Fields;
+        var at = record.Type is RecordTypes.Lua or RecordTypes.Menu or RecordTypes.MenuStyle or RecordTypes.MenuLook || State is { } state && ScriptView.Has(state.Session, record, path) ? PageSlot.Preview : PageSlot.Fields;
         await Open(record, how, from, at);
         if (Active is not { } tab || tab.Record != record)
             return;

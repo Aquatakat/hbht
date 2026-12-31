@@ -117,12 +117,12 @@ public static class MenuSituations
 
     public static MenuSituation? Find(MenuKind kind, string key) => Of(kind).FirstOrDefault(s => s.Key == key);
 
-    /// <summary>The first situation that a menu draws something of a look's in, or the first of all where it does in none.</summary>
-    public static MenuSituation With(PluginSet plugins, MenuRecord menu, RecordId look)
+    /// <summary>The first situation that a menu draws something of a look's in while a style is picked, or the first of all where it does in none.</summary>
+    public static MenuSituation With(PluginSet plugins, MenuRecord menu, RecordId look, MenuStyleRecord? style = null)
     {
         foreach (var situation in Of(menu.Kind))
         {
-            var run = new MenuRun(plugins, situation.Make(plugins), menu);
+            var run = new MenuRun(plugins, situation.Make(plugins), menu, style);
             run.Update();
             if (run.Pieces.Any(p => p.Look?.Id == look))
                 return situation;

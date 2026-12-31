@@ -393,9 +393,47 @@ public sealed class MenuRecordTests : IDisposable
     {
         var form = Form();
         var name = form.AddEntry(FieldPath.Find("elements", form.Json!, typeof(MenuRecord)), "name");
+        // It's in what the menu shows, until it's put elsewhere.
+        Assert.Equal("box", _session!.Plugins.Get<MenuRecord>(Conversation).Elements["name"].Parent);
         form.Write(name.Field("parent"), "box");
         Assert.Equal("box", _session!.Plugins.Get<MenuRecord>(Conversation).Elements["name"].Parent);
         Assert.Equal(["elements.name"], Assert.Single(_session.Changes).Fields.Select(f => f.Path));
+    }
+
+    /// <summary>A menu that's made in the editor is in a style from the first, and what's added to it is in what that shows, so that there's never one that's sound and shows nothing.</summary>
+    [Fact]
+    public void ANewMenuHasAStyleAndWhatsAddedToItIsSeen()
+    {
+        Base();
+        _session = ModSession.New(_temp.Root, new PluginManifest("mm", "My Mod", "1.0.0", ["aidyn"]));
+        var id = RecordId.Parse("mm:menu/mine");
+        _session.Create(id);
+        var form = new RecordForm(_session, id);
+        FieldPath At(string path) => FieldPath.Find(path, form.Json!, typeof(MenuRecord));
+        form.AddEntry(At("elements"), "box");
+        var menu = _session.Plugins.Get<MenuRecord>(id);
+        Assert.Equal(new MenuElement(Width: MenuSize.Percent(100), Height: MenuSize.Percent(100)), menu.Elements["screen"]);
+        Assert.Equal(new MenuElement("screen"), menu.Elements["box"]);
+        Assert.Equal([KeyValuePair.Create(RecordId.Named(RecordTypes.MenuStyle, "original"), new MenuInStyle(240, "screen"))], menu.Styles!);
+
+        // A style of its own, which is new too, shows the same until it's told otherwise.
+        var style = RecordId.Parse("mm:menustyle/tall");
+        _session.Create(style, name: "Tall");
+        Assert.Equal(new MenuStyleRecord(style, "Tall", 240), _session.Plugins.Get<MenuStyleRecord>(style));
+        new RecordForm(_session, style).Write(FieldPath.Root.Field("lines"), "480");
+        form.AddEntry(At("styles"), style.ToString());
+        Assert.Equal(new MenuInStyle(480, "screen"), _session.Plugins.Get<MenuRecord>(id).Styles![style]);
+        Assert.Empty(_session.Check.Report.All);
+        Assert.Empty(ModNotes.Of(_session));
+
+        // One written by hand with neither gets both with its first element, and the next is in that.
+        var bare = RecordId.Parse("mm:menu/bare");
+        _session.SetJson(bare, """{ "id": "mm:menu/bare", "kind": "Conversation", "resolution": "Lines", "elements": {} }""");
+        form = new RecordForm(_session, bare);
+        form.AddEntry(At("elements"), "a");
+        form.AddEntry(At("elements"), "b");
+        menu = _session.Plugins.Get<MenuRecord>(bare);
+        Assert.Equal((null, "a", "a", 240), (menu.Elements["a"].Parent, menu.Elements["b"].Parent, Assert.Single(menu.Styles!).Value.Root, menu.Styles!.Values.First().Height));
     }
 
     private ModSession? _session;

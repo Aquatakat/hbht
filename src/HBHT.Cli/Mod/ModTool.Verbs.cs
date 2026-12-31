@@ -221,7 +221,7 @@ internal sealed partial class ModTool
               mod play aidyn:mapobject/0/I08/sample:maren --set sample:flag/returned
               mod play I08 17,77 --picture camp.png
             """, (t, a) => t.Play(a)),
-        new("picture", "<id or place> <file.png> [--tab preview] [--field effects[0]] [--line 12] [--outside] [--holding hbht:grip/bow] [--situation long-line] [--collision] [--size 1600x900] [--window]", "a picture of a record as the editor shows it, of a place on the map, or of a cut-scene at a line",
+        new("picture", "<id or place> <file.png> [--tab preview] [--field effects[0]] [--line 12] [--outside] [--holding hbht:grip/bow] [--situation long-line] [--style smallest] [--collision] [--size 1600x900] [--window]", "a picture of a record as the editor shows it, of a place on the map, or of a cut-scene at a line",
             """
             The editor draws it, out of sight, in some seconds. --tab is preview, fields, json, used-by or atlas, and --field goes to a field there, folded out. --size is the editor's window's, of which the page is the most part, and --window
             has all of it in.
@@ -235,9 +235,11 @@ internal sealed partial class ModTool
               mod picture my_mod:script/coronation stage.png --line vows --outside
             With --holding, a picture of an actor is of their hand with an item in it, or the first there is that's held some way: hbht:grip/hilt, haft, dagger, bow, shield, handle or closed, or a mod's own. It's how to see a model's fingers.
               mod picture my_mod:actor/brenna hand.png --holding hbht:grip/bow
-            A picture of a menu, or of a menu look on a menu that uses it, is of the menu alone, in the shape of --size, with something made up in it. --situation says what: choices, short-line, long-line, choices-alone, most-choices,
+            A picture of a menu, or of a menu look or a menu style on a menu that has it, is of the menu alone, in the shape of --size, with something made up in it. --situation says what: choices, short-line, long-line, choices-alone, most-choices,
             no-portrait, long-name or sign for a conversation's. --field elements.line has that element outlined.
+            --style says which of the player's menu styles it's in, of the menu's own and those that change its looks: the first unless it's said.
               mod picture my_mod:menu/talk talk.png --situation most-choices
+              mod picture aidyn:menu/conversation small.png --style smallest
             """, (t, a) => t.Picture(a)),
         new("pictures", "<words> <file.png> [--type actor] [--from 0]", "many models, images or textures side by side with their numbers, found by what has them",
             $"""

@@ -482,6 +482,10 @@ public sealed class ModSession
             // A script starts with its first line, to write what it says.
             if (type == typeof(Records.ScriptRecord) && !isBare)
                 Forms.ScriptEdits.Begin(json);
+            else if (type == typeof(Records.MenuRecord))
+                Forms.MenuEdits.Begin(json);
+            else if (type == typeof(Records.MenuStyleRecord))
+                json["lines"] = Records.MenuStyleRecord.LeastLines;
         }
         json.Remove("id");
         json.Insert(0, "id", id.ToString());

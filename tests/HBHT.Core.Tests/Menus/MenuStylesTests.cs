@@ -271,4 +271,35 @@ public sealed class MenuStylesTests(MenuWorld world) : IClassFixture<MenuWorld>,
             return run.Pieces.Select(p => p.Look!.Id);
         }
     }
+
+    // ---- In the editor ----------------------------------------------------------------------------------------------------
+
+    /// <summary>What a menu can be seen in: its own styles, and a palette that changes a look of its, but not one that changes another's.</summary>
+    [Fact]
+    public void AMenuIsSeenInItsOwnStylesAndInThoseThatChangeItsLooks()
+    {
+        var set = Load("""
+            [{ "id": "moda:menulook/night", "box": { "fill": [0, 0, 40, 255] } }, { "id": "moda:menulook/ours", "color": [1, 2, 3, 255] }, { "id": "moda:menulook/theirs", "color": [1, 2, 3, 255] },
+             { "id": "moda:menustyle/night", "name": "Night", "lines": 360, "looks": { "aidyn:menulook/box": "moda:menulook/night" } },
+             { "id": "moda:menustyle/other", "name": "Other", "lines": 480, "looks": { "moda:menulook/ours": "moda:menulook/theirs" } },
+             { "id": "moda:menu/two", "kind": "Conversation", "resolution": "Native", "styles": { "moda:menustyle/night": { "height": 720, "root": "a" }, "aidyn:menustyle/smallest": { "height": 480, "root": "b" } },
+               "elements": { "a": { "look": "aidyn:menulook/box" }, "b": { "text": "x", "look": "moda:menulook/ours" } } }]
+            """);
+        var (first, two) = (set.Get<MenuRecord>(RecordId.Named(RecordTypes.Menu, "conversation")), set.Get<MenuRecord>(Id("moda:menu/two")));
+        Assert.Equal(["Original", "Smaller", "Smallest", "Night"], MenuStyles.ToSee(set, first).Select(s => s.Name));
+        Assert.Equal(["Smallest", "Night", "Other"], MenuStyles.ToSee(set, two).Select(s => s.Name));
+        Assert.Equal(["Original"], MenuStyles.ToSee(set, first with { Styles = null, Elements = new Dictionary<string, MenuElement>() }).Select(s => s.Name));
+
+        // A look is seen in the style that has it in place of another, or whose root has it in.
+        Assert.Equal("Night", MenuStyles.SeenIn(set, first, Id("moda:menulook/night"))!.Name);
+        Assert.Equal("Smallest", MenuStyles.SeenIn(set, two, Id("moda:menulook/ours"))!.Name);
+        Assert.Equal("Other", MenuStyles.SeenIn(set, two, Id("moda:menulook/theirs"))!.Name);
+        Assert.Null(MenuStyles.SeenIn(set, first, Id("moda:menulook/ours")));
+
+        string Says(MenuRecord menu, string style) => MenuStyles.WordsOn(set, menu, set.Get<MenuStyleRecord>(Id(style)));
+        Assert.Equal("Here the menu is 480 lines tall and shows box.", Says(first, "aidyn:menustyle/smallest"));
+        Assert.Equal("Here the menu is 720 units tall and shows a. Its looks: moda:menulook/night for box.", Says(two, "moda:menustyle/night"));
+        Assert.Equal("The menu hasn't got this style, so it's as it is in Smaller, which has as many lines. Its looks: moda:menulook/night for box.", Says(first, "moda:menustyle/night"));
+        Assert.Equal("The menu hasn't got this style, so it's as it is in Night, whose lines are the nearest.", Says(two, "aidyn:menustyle/original"));
+    }
 }

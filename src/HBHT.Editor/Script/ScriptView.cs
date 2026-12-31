@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HBHT.Core.Menus;
 using HBHT.Core.Scripts;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
@@ -159,6 +160,7 @@ public partial class ScriptView : VBoxContainer
             FitBox();
         };
         _screen.Reshaped += FitBox;
+        _screen.Restyled += style => _player.Style = style;
     }
 
     /// <summary>How much of its most the box was dragged to, or null where it wasn't.</summary>
@@ -288,6 +290,8 @@ public partial class ScriptView : VBoxContainer
         if (isPlayed)
         {
             _isFollowing = true;
+            _screen.Offer(MenuStyles.For(state.Plugins).Offered);
+            _player.Style = _screen.Style;
             _player.Show(state.Catalog, state.Game, Read(state.Plugins, script));
             _stage.Follow(state, Read(state.Plugins, script), _player.FixedChecks);
             _isFollowing = false;

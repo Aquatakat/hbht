@@ -79,6 +79,32 @@ public sealed class MenuStyles
         return Match(there, picked.Id, picked.Lines) is { } style ? (style, menu.Styles![style.Id]) : null;
     }
 
+    /// <summary>What there is to see a menu in, for the editor: the styles it names, or where it names none, the first there is; and then those that change a look of its.</summary>
+    public static IReadOnlyList<MenuStyleRecord> ToSee(PluginSet plugins, MenuRecord menu)
+    {
+        var all = plugins.All<MenuStyleRecord>().Order(InOrder).ToList();
+        var own = all.Where(s => menu.Styles?.GetValueOrDefault(s.Id) is not null).ToList();
+        var looks = menu.Elements.Values.Select(e => e.Look).OfType<RecordId>().ToHashSet();
+        return [.. own.Count > 0 ? own : [For(plugins).Offered[0]], .. all.Where(s => !own.Contains(s) && looks.Any(l => LookFor(l, s) != l))];
+    }
+
+    /// <summary>The first of those that a menu draws something of a look's in, at its own root and with the looks the style puts in others' places, or null.</summary>
+    public static MenuStyleRecord? SeenIn(PluginSet plugins, MenuRecord menu, RecordId look)
+    {
+        return ToSee(plugins, menu).FirstOrDefault(s => Has(MenuPlan.Of(plugins, menu, s).Parts));
+
+        bool Has(List<MenuPlan.Part> parts) => parts.Any(p => p.Look?.Id == look || Has(p.Parts));
+    }
+
+    /// <summary>What a style makes of a menu, in a sentence or two for its author.</summary>
+    public static string WordsOn(PluginSet plugins, MenuRecord menu, MenuStyleRecord style)
+    {
+        var says = menu.Styles?.GetValueOrDefault(style.Id) is { } its ? $"Here the menu is {its.Height} {(menu.Resolution == MenuResolution.Native ? "units" : "lines")} tall and shows {its.Root}."
+            : In(plugins, menu, style) is { } by ? $"The menu hasn't got this style, so it's as it is in {by.Style.Name}, {(by.Style.Lines == style.Lines ? "which has as many lines" : "whose lines are the nearest")}." : "The menu is in no style.";
+        var others = menu.Elements.Values.Select(e => e.Look).OfType<RecordId>().Distinct().Select(l => (Of: l, By: LookFor(l, style))).Where(l => l.By != l.Of).Select(l => $"{l.By} for {l.Of.Key}").ToList();
+        return others.Count > 0 ? $"{says} Its looks: {string.Join(", ", others)}." : says;
+    }
+
     /// <summary>The look that's drawn where a menu names one, while a style is picked: that, or what the style has in its place, and so on from there.</summary>
     public static RecordId LookFor(RecordId look, MenuStyleRecord picked)
     {

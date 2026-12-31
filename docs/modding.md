@@ -491,7 +491,7 @@ Naming the same `music` again starts it over. The first shot has nothing to go o
 
 The conversation box is a **menu**: a record that says what's in it and where, which a mod can change a little or replace. It's the only one so far. A menu is only how something looks. The game itself still decides what's said, which choices there are and what a press does, so a menu of yours can't break a conversation, and saves don't mind which menu they were made with.
 
-**Open a menu in the editor to work on it.** Its Preview shows it as the game draws it, and changes as you do. Above it you pick what's being said: a short line, a long one, choices, someone with no portrait. Click on anything in it to see that part's fields, and click again for what's behind it. The list beside it has every part, also those that draw nothing or are hidden just then. Open a menu look and you see it on a menu that uses it.
+**Open a menu in the editor to work on it.** Its Preview shows it as the game draws it, and changes as you do. Above it you pick what's being said: a short line, a long one, choices, someone with no portrait. The last list is the [styles](#styles) it can be in. Click on anything in it to see that part's fields, and click again for what's behind it. The list beside it has every part, also those that draw nothing or are hidden just then. Open a menu look or a menu style and you see it on a menu that uses it.
 
 To see it with real lines, open any conversation in the editor, or start one with [Play here](#trying-it-in-the-game).
 
@@ -526,7 +526,7 @@ The menu itself is `aidyn:menu/conversation`. In it are **elements**, each with 
 - **`parent`** is the element it's in. One with none is on the screen itself. What's in an element is drawn over it, by `order`.
 - **`at`** is a point of its parent, from 0 to 1 across and down: `[0, 0]` is the top left, and `[0.5, 1]` the middle of the bottom. **`pivot`** is the point of the element itself that goes there, and is the same as `at` unless you say. So the name's bottom left corner is at the box's top left. `x` and `y` then move it, in pixels.
 - **`{speaker.name}`** in a text is something the game knows. [The table](systems/menus.md#models) has all of them.
-- **In the editor**, *+ Element* adds one and asks what to call it, *Take out* takes out the one you've picked, and an element's *Parent* moves it into another.
+- **In the editor**, *+ Element* adds one, in what the menu shows, and asks what to call it, *Take out* takes out the one you've picked, and an element's *Parent* moves it into another.
 - **To take an element out**, patch it to `null`. To hide one some of the time, give it a `visible`, as below.
 
 Pixels are the menus' own: a screen is 240 of them tall, or 360 or 480 if the player picked a smaller [style](#styles), and as wide as the window's shape.
@@ -585,6 +585,8 @@ To replace the whole of it, make a menu and have the game use that one: `menus` 
 If a menu leaves out the choices, the player can't see them, but the buttons still work as they do in the game's. [The format](systems/menus.md) has every field.
 
 ### Styles
+
+A menu you make in the editor begins in the game's Original style, with one element, `screen`, for the rest to be in. That's all a menu needs, as a style it hasn't got gives way to one that it has. The rest of this is for more than that.
 
 **Menu Style** in the options, on the Enhancements page, is a list that mods can add to. The game's own three are sizes: `aidyn:menustyle/original`, `smaller` and `smallest`, 240, 360 and 480 lines tall. A style can be anything you like, and the player reads its `name` there. It's in the list as soon as a menu that's used has it in its `styles`, or it has `looks`.
 

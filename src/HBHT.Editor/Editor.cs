@@ -184,6 +184,7 @@ public partial class Editor : Control
         _main.SetUiScreen(args.TryGetValue("zoom", out var zoom) ? int.Parse(zoom, CultureInfo.InvariantCulture) : null,
             args.TryGetValue("ui-filter", out var filter) ? Enum.Parse<HBHT.Core.Ui.UiFilter>(filter, ignoreCase: true) : null,
             args.TryGetValue("aspect", out var aspect) ? aspect == "16:9" : null,
+            args.TryGetValue("menu-style", out var style) ? RecordId.Parse(style) : null,
             args.TryGetValue("ui-lines", out var lines) ? int.Parse(lines, CultureInfo.InvariantCulture) : null);
         _main.ShowPartyTab(args.TryGetValue("member", out var member) ? int.Parse(member, CultureInfo.InvariantCulture) : null,
             args.TryGetValue("list", out var list) ? Enum.Parse<HBHT.Core.Ui.PartyList>(list, ignoreCase: true) : null,

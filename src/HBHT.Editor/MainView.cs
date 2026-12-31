@@ -206,14 +206,14 @@ public partial class MainView : Control
 
     /// <summary>
     /// Sets how the preview's UI screen is shown, if it has one: a script's conversation box, a menu or the
-    /// Party tab (<c>--zoom</c>, <c>--ui-filter</c>, <c>--aspect</c>, <c>--ui-lines</c>).
+    /// Party tab (<c>--zoom</c>, <c>--ui-filter</c>, <c>--aspect</c>, <c>--menu-style</c>, <c>--ui-lines</c>).
     /// </summary>
-    public void SetUiScreen(int? zoom, HBHT.Core.Ui.UiFilter? filter, bool? wide, int? lines)
+    public void SetUiScreen(int? zoom, HBHT.Core.Ui.UiFilter? filter, bool? wide, RecordId? style, int? lines)
     {
-        Page<GraphPage>()?.Script?.ScreenOptions.Set(zoom, filter, wide, lines);
-        Page<MenuPage>()?.ScreenOptions.Set(zoom, filter, wide, lines);
+        Page<GraphPage>()?.Script?.ScreenOptions.Set(zoom, filter, wide, style, lines);
+        Page<MenuPage>()?.ScreenOptions.Set(zoom, filter, wide, style, lines);
         foreach (var window in MenuWindows)
-            window.SetScreen(zoom, filter, wide, lines);
+            window.SetScreen(zoom, filter, wide, style, lines);
     }
 
     /// <summary>The window of the pause menu on the preview: the Party tab itself, a trainer's, or the barter window a loot table's roll, a shop or a container opened.</summary>

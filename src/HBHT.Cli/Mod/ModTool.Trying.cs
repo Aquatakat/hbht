@@ -402,6 +402,7 @@ internal sealed partial class ModTool
         var what = args.Need("a record's ID, or a place in quotes, such as \"I08 17,77\"");
         var file = Path.GetFullPath(Path.Combine(_folder, args.Need("the picture's file, such as bow.png")));
         var situation = args.Get("situation") is { } asked ? Situation(RecordId.TryParse(what, out var menu) ? menu : null, asked) : null;
+        var style = args.Get("style") is { } worn ? Style(RecordId.TryParse(what, out var shown) ? shown : null, worn) : null;
         var (program, start) = Program();
         List<string> options = [.. start, "--edit", "--rendering-method", "forward_plus", "--data", Path.GetFullPath(_plugins)];
         if (!args.Has("window") && !args.Has("line"))
@@ -422,6 +423,8 @@ internal sealed partial class ModTool
             }
             if (situation is not null)
                 options.AddRange(["--situation", situation]);
+            if (style is not null)
+                options.AddRange(["--menu-style", style]);
             if (args.Get("line") is { } line)
             {
                 Line(id, line);
@@ -445,17 +448,29 @@ internal sealed partial class ModTool
                 throw new ModEditException("--collision is for a picture of a map: a place, a chunk or a map object.");
             options.AddRange(["--collision", "surface"]);
         }
-        options.AddRange(["--window", args.Get("size") ?? (args.Has("window") ? "1600x900" : args.Has("line") ? "1200x900" : id.Type is RecordTypes.Menu or RecordTypes.MenuLook ? "1280x720" : "1600x900")]);
+        options.AddRange(["--window", args.Get("size") ?? (args.Has("window") ? "1600x900" : args.Has("line") ? "1200x900" : id.Type is RecordTypes.Menu or RecordTypes.MenuStyle or RecordTypes.MenuLook ? "1280x720" : "1600x900")]);
         Draw(program, options, file);
         _out.WriteLine($"Drew {file}.");
+    }
+
+    /// <summary>The style a menu's picture is to be in, by its ID or the last of that, or the refusal that says what there is.</summary>
+    private string Style(RecordId? of, string key)
+    {
+        if (of is not { Type: RecordTypes.Menu or RecordTypes.MenuLook } id)
+            throw new ModEditException("--style is for a picture of a menu or of a menu look. A menu style's own picture is in it already.");
+        var menus = id.Type == RecordTypes.Menu ? [id] : Plugins.IdsOf(RecordTypes.Menu);
+        var there = menus.Select(m => Plugins.TryGet<MenuRecord>(m)).OfType<MenuRecord>().Where(m => id.Type == RecordTypes.Menu || MenuStyles.SeenIn(Plugins, m, id) is not null)
+            .SelectMany(m => MenuStyles.ToSee(Plugins, m)).DistinctBy(s => s.Id).ToList();
+        return there.FirstOrDefault(s => s.Id.ToString() == key || s.Id.Key == key)?.Id.ToString()
+            ?? throw new ModEditException($"It isn't in a style called {key}, and none by that name changes its looks. There's {string.Join(", ", there.Select(s => $"{s.Id} ({s.Name})"))}.");
     }
 
     /// <summary>What a menu's picture is to be with, by its key, or the refusal that says what there is.</summary>
     private string Situation(RecordId? of, string key)
     {
-        if (of is not { Type: RecordTypes.Menu or RecordTypes.MenuLook } id)
-            throw new ModEditException("--situation is for a picture of a menu, or of a menu look.");
-        // A style is shown on a menu that uses it, whichever kind that's of.
+        if (of is not { Type: RecordTypes.Menu or RecordTypes.MenuStyle or RecordTypes.MenuLook } id)
+            throw new ModEditException("--situation is for a picture of a menu, a menu style or a menu look.");
+        // A style or a look is shown on a menu that has it, whichever kind that's of.
         var kinds = id.Type == RecordTypes.Menu && Plugins.TryGet<MenuRecord>(id) is { } menu ? [menu.Kind] : Enum.GetValues<MenuKind>();
         var there = kinds.SelectMany(MenuSituations.Of).DistinctBy(s => s.Key).ToList();
         return there.Any(s => s.Key == key) ? key : throw new ModEditException($"There's no situation called {key}. There's {string.Join(", ", there.Select(s => $"{s.Key} ({s.Label.ToLowerInvariant()})"))}.");

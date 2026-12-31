@@ -97,6 +97,18 @@ public partial class ScriptPlayer : VBoxContainer
     /// <summary>The screen the game's box is drawn on, for whoever holds this to place.</summary>
     public UiScreen Screen { get; } = new() { IsEven = true, Backdrop = new Color(0.22f, 0.25f, 0.3f) };
 
+    /// <summary>The menu style the box is shown in, or null for the first there is.</summary>
+    public MenuStyleRecord? Style
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value is not null)
+                _conversation?.Restyle(value);
+        }
+    }
+
     /// <summary>It's come to another node, by its key, or to none.</summary>
     public event Action<string?>? CameTo;
 
@@ -156,8 +168,8 @@ public partial class ScriptPlayer : VBoxContainer
             {
                 _box = new DialogueBox(() => game is null ? catalog.Plugins.TrySingleton<NewGameRecord>()?.Leader : game.Game.Leader);
                 (_catalog, _game, _scenes) = (catalog, game, null);
-                Screen.Canvas.AddChild(_conversation = new MenuView(catalog.Plugins, ModelOf(_box)) { Visible = false });
-                Screen.IsNative = _conversation.IsNative;
+                _conversation = new MenuView(catalog.Plugins, ModelOf(_box), style: Style) { Visible = false };
+                _conversation.PutAloneOn(Screen);
             }
         }
         var isOther = _script?.Id != script?.Id;

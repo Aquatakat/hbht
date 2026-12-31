@@ -11,8 +11,8 @@ using Godot;
 namespace HBHT.Editor;
 
 /// <summary>
-/// A menu, or a menu's look, as the game draws it, beside its fields (docs/systems/editor.md#a-menus-page). What it shows is made up, and picked by situation (<see cref="MenuSituations"/>). A
-/// menu's elements are listed by what they're in, and the one that's picked there, or by a click on the menu, has its fields shown. A look is shown on a menu that uses it, or by itself where none does.
+/// A menu, a menu's look or a menu style, as the game draws it, beside its fields (docs/systems/editor.md#a-menus-page). What it shows is made up, and picked by situation (<see cref="MenuSituations"/>). A
+/// menu's elements are listed by what they're in, and the one that's picked there, or by a click on the menu, has its fields shown. A look is shown on a menu that uses it, or by itself where none does, and a style on a menu that it does something to.
 /// </summary>
 public partial class MenuPage : RecordPage
 {
@@ -22,7 +22,7 @@ public partial class MenuPage : RecordPage
     private static readonly Color Gone = new(1, 1, 1, 0.42f), Wrong = new(1, 0.6f, 0.5f);
 
     private readonly HFlowContainer _bar = new();
-    private readonly OptionButton _on = new() { TooltipText = "The menu that it's shown on, of those that use it" };
+    private readonly OptionButton _on = new() { TooltipText = "The menu that it's shown on" };
     private readonly OptionButton _situation = new() { TooltipText = "What the menu is shown with. It's all made up: a script's page shows a real conversation." };
     private readonly Button _replay = new() { Text = "Fade out and in", TooltipText = "Have it go and come back, as it does in the game" };
     private readonly Button _use = new() { Text = "Have the game use it", TooltipText = "The game shows another menu here. This names yours in the game record, aidyn:game/0, in its place." };
@@ -96,12 +96,13 @@ public partial class MenuPage : RecordPage
     /// <summary>What's wrong with a record may be found only as the rest is checked, behind the edit.</summary>
     public override bool IsOfTheAtlas => true;
 
-    private bool IsLook => _record?.Type == RecordTypes.MenuLook;
+    private bool IsMenu => _record?.Type == RecordTypes.Menu;
 
     private void Listen()
     {
         Resized += Arrange;
         _options.Reshaped += Arrange;
+        _options.Restyled += _ => ShowMenu();
         _replay.Pressed += () => _sample?.Replay();
         _situation.ItemSelected += i => Situate(MenuSituations.Of(_menu!.Kind)[(int)i]);
         _on.ItemSelected += i =>
@@ -153,9 +154,9 @@ public partial class MenuPage : RecordPage
 
     private void ShowMenu()
     {
-        (_list.Visible, _on.Visible, Preview.CanPick) = (!IsLook, IsLook, !IsLook);
+        (_list.Visible, _on.Visible, Preview.CanPick) = (IsMenu, !IsMenu, IsMenu);
         _problem = null;
-        if (IsLook)
+        if (!IsMenu)
             FindUse();
         else if (WhatReads(_record!.Value) is { } read)
             _menu = read;
@@ -166,19 +167,23 @@ public partial class MenuPage : RecordPage
             (_menu, _problem) = (null, "These plugins have no fonts to show it with.");
         if (_menu is not null)
         {
+            if (plugins.TryGet<MenuStyleRecord>(_record!.Value) is { } style)
+                _options.Offer([style]);
+            else
+                _options.Offer(MenuStyles.ToSee(plugins, _menu), IsMenu || _with is not null ? null : MenuStyles.SeenIn(plugins, _menu, _record.Value));
             if (_with is null || MenuSituations.Find(_menu.Kind, _with.Key) != _with)
-                (_with, _sample) = (IsLook ? MenuSituations.With(plugins, _menu, _record!.Value) : MenuSituations.Of(_menu.Kind)[0], null);
+                (_with, _sample) = (_record.Value.Type == RecordTypes.MenuLook ? MenuSituations.With(plugins, _menu, _record.Value, _options.Style) : MenuSituations.Of(_menu.Kind)[0], null);
             _sample ??= _with.Make(plugins);
             _situation.Clear();
             foreach (var situation in MenuSituations.Of(_menu.Kind))
                 _situation.AddItem(situation.Label);
             _situation.Select(MenuSituations.Of(_menu.Kind).ToList().IndexOf(_with));
         }
-        _use.Visible = !IsLook && _menu is not null && State.Session.Mod is not null && State.Plugins.TrySingleton<GameRecord>()?.Menus?.GetValueOrDefault(_menu.Kind) != _record;
+        _use.Visible = IsMenu && _menu is not null && State.Session.Mod is not null && State.Plugins.TrySingleton<GameRecord>()?.Menus?.GetValueOrDefault(_menu.Kind) != _record;
         (_situation.Disabled, _replay.Disabled) = (_menu is null, _menu is null);
         if (Preview.Picked is { } picked && _menu?.Elements.ContainsKey(picked) != true)
             Preview.Picked = null;
-        Preview.Show(plugins, _menu, _sample);
+        Preview.Show(plugins, _menu, _sample, _options.Style);
         Fill();
         ShowFields();
     }
@@ -190,18 +195,32 @@ public partial class MenuPage : RecordPage
 
     private MenuRecord? WhatReads(RecordId id) => State.Plugins.GetJson(id) is { } json ? MenuRecord.WhatReads(json) : null;
 
-    /// <summary>Finds a menu for a look to be shown on: the one that was picked, or the first that uses it, one the game shows before one it doesn't.</summary>
+    /// <summary>
+    /// Finds a menu for a look or a style to be shown on: the one that was picked, or the first that has it, by itself or by a style that puts it in another's place, one the game shows before one it
+    /// doesn't. A style that does nothing to any is shown on what the game shows all the same.
+    /// </summary>
     private void FindUse()
     {
         var used = State.Plugins.TrySingleton<GameRecord>()?.Menus?.Values.ToHashSet() ?? [];
-        _uses = [.. State.Catalog.ReferencesTo(_record!.Value).Select(r => r.From).Where(id => id.Type == RecordTypes.Menu && WhatReads(id) is not null).Distinct().OrderByDescending(used.Contains)];
+        var (plugins, record) = (State.Plugins, _record!.Value);
+        var isStyle = record.Type == RecordTypes.MenuStyle;
+        if (isStyle && plugins.TryGet<MenuStyleRecord>(record) is null)
+        {
+            (_uses, _menu, _problem) = ([], null, "It can't be shown until the game can read it.");
+            _on.Clear();
+            return;
+        }
+        List<(RecordId Id, MenuRecord Menu)> menus = [.. plugins.IdsOf(RecordTypes.Menu).Select(id => (id, WhatReads(id)!)).Where(m => m.Item2 is not null).OrderByDescending(m => used.Contains(m.id))];
+        _uses = [.. menus.Where(m => isStyle ? MenuStyles.ToSee(plugins, m.Menu).Any(s => s.Id == record) : MenuStyles.SeenIn(plugins, m.Menu, record) is not null).Select(m => m.Id)];
+        if (isStyle && _uses.Count == 0)
+            _uses = [.. menus.Select(m => m.Id).Where(used.Contains)];
         _on.Clear();
         foreach (var id in _uses)
             _on.AddItem($"On {RecordNames.Of(State.Catalog, id)}");
         if (_uses.Count == 0)
         {
             _on.AddItem("By itself, as no menu uses it");
-            _menu = State.Plugins.TryGet<MenuLookRecord>(_record.Value) is { } look ? MenuSituations.PlainOf(look) : null;
+            _menu = plugins.TryGet<MenuLookRecord>(record) is { } look ? MenuSituations.PlainOf(look) : null;
             _problem = _menu is null ? "It has nothing to show yet. Give it a color for text, or a box." : null;
             return;
         }
@@ -245,7 +264,7 @@ public partial class MenuPage : RecordPage
 
     private void Fill()
     {
-        if (IsLook || _menu is null)
+        if (!IsMenu || _menu is null)
             return;
         _filling = true;
         _elements.Clear();
@@ -280,7 +299,7 @@ public partial class MenuPage : RecordPage
             item.SetTooltipText(0, wrong.Count > 0 ? string.Join("\n", wrong) : why switch
             {
                 "in nothing" => "What it's in isn't on the screen: look at its parent.",
-                "hidden" => "It isn't there in the situation shown.",
+                "hidden" => "It isn't there in the situation and the style shown.",
                 "unseen" => "It has its place, and nothing of it shows, as its opacity or that of what it's in is 0.",
                 _ => row.Name,
             });
@@ -338,13 +357,13 @@ public partial class MenuPage : RecordPage
         }
         if (Preview.Picked is not { } picked)
         {
-            _says.Text = IsLook ? UsedBy() : _menu?.Elements.Count == 0 ? "It has nothing in it yet. Add an element to it." : "Click an element to see its fields. Click again for what's behind it.";
+            _says.Text = !IsMenu ? UsedBy() : _menu?.Elements.Count == 0 ? "It has nothing in it yet. Add an element to it." : "Click an element to see its fields. Click again for what's behind it.";
             return;
         }
         var places = Preview.Places.Where(p => p.Element == picked).ToList();
         if (places.Count == 0)
         {
-            _says.Text = MenuOutline.Of(_menu!).Any(r => r.Name == picked && r.IsLost) ? $"{picked} is in nothing that's on the screen: look at its parent." : $"{picked} isn't there in this situation.";
+            _says.Text = MenuOutline.Of(_menu!).Any(r => r.Name == picked && r.IsLost) ? $"{picked} is in nothing that's on the screen: look at its parent." : $"{picked} isn't there in this situation and style.";
             return;
         }
         var place = places.FirstOrDefault(p => p.Row == _row) ?? places[0];
@@ -352,12 +371,13 @@ public partial class MenuPage : RecordPage
         _says.Text = string.Create(CultureInfo.InvariantCulture, $"{picked} is {box.Right - box.Left} × {box.Bottom - box.Top} pixels of the menu's, at {box.Left}, {box.Top}{(places.Count > 1 && place.Row >= 0 ? $", in row {place.Row + 1} of {places.Count}" : "")}{(place.IsSeen ? "" : ", and unseen")}.");
     }
 
-    private string UsedBy() => _uses.Count == 0 || _menu is null ? "" : _menu.Elements.Where(e => e.Value.Look == _record).Select(e => e.Key).ToList() is { Count: > 0 } names ? $"It's the look of {string.Join(", ", names)}." : "";
+    private string UsedBy() => _uses.Count == 0 || _menu is null ? "" : _record!.Value.Type == RecordTypes.MenuStyle ? MenuStyles.WordsOn(State.Plugins, _menu, _options.Style)
+        : _menu.Elements.Where(e => e.Value.Look is { } look && MenuStyles.LookFor(look, _options.Style) == _record).Select(e => e.Key).ToList() is { Count: > 0 } names ? $"It's the look of {string.Join(", ", names)}." : "";
 
     /// <summary>Goes to a field, of the element that has it.</summary>
     public override void PointAt(string path)
     {
-        if (!IsLook && State.Plugins.GetJson(_record!.Value) is { } json)
+        if (IsMenu && State.Plugins.GetJson(_record!.Value) is { } json)
         {
             for (var at = FieldPath.Find(path, json, typeof(MenuRecord)); !at.IsRoot; at = at.Parent!)
             {
@@ -369,7 +389,7 @@ public partial class MenuPage : RecordPage
                     return;
             }
         }
-        if (IsLook || Preview.Picked is null || !path.StartsWith($"elements.{Preview.Picked}.", StringComparison.Ordinal))
+        if (!IsMenu || Preview.Picked is null || !path.StartsWith($"elements.{Preview.Picked}.", StringComparison.Ordinal))
             Pick(null);
         _fields.PointAt(path);
     }
