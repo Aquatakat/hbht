@@ -582,9 +582,6 @@ public sealed class GameSession
             case Pointed.BattleMenu when Battle?.Menu is { } held:
                 held.Point(at);
                 return true;
-            case Pointed.BattleScroll when Battle?.Menu is { } held:
-                held.ScrollBy(at);
-                return true;
             case Pointed.Box or Pointed.Popup or Pointed.Backdrop or Pointed.BattleMenu or Pointed.BattleScroll:
                 return false;
             default:

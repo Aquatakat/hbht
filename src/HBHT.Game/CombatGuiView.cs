@@ -37,6 +37,25 @@ public partial class CombatGuiView : Control
     /// </summary>
     public RadarAnchor Radar { get; set; } = RadarAnchor.Corner;
 
+    /// <summary>A tick of the battle: a held menu's list goes on with it, and what it shows is drawn.</summary>
+    public void Step()
+    {
+        if (Drawing?.Battle.Menu is { } menu)
+            Held(menu);
+        QueueRedraw();
+    }
+
+    /// <summary>Where a held menu has its rows now, which a pointer over it goes by too.</summary>
+    public CombatMenuList Held(CombatMenu menu)
+    {
+        if (_held?.Menu != menu)
+            _held = CombatMenuList.For(menu, _plugins);
+        _held.Step();
+        return _held;
+    }
+
+    private CombatMenuList? _held;
+
     public override void _Draw()
     {
         if (Drawing?.Frame is not { } tick)
@@ -79,8 +98,9 @@ public partial class CombatGuiView : Control
         }
         var (ox, oy) = UiFrame.Origin(screen.X, screen.Y);
         var textHeight = _ui.Main.Layout.LineHeight();
-        var layout = menu.Layout();
-        _ui.Panel(_on, CombatMenu.PanelAround(FeatheredPanel.Around(Offset(layout.Panel, ox, oy))));
+        var list = Held(menu);
+        var layout = list.Layout();
+        _ui.Panel(_on, CombatMenuList.PanelAround(FeatheredPanel.Around(Offset(layout.Panel, ox, oy))));
         var band = Offset(layout.List, ox, oy);
         var cut = Offset(layout.Clip, ox, oy);
         var clip = new Rect2I(cut.Left, cut.Top, cut.Right - cut.Left, cut.Bottom - cut.Top);
@@ -88,26 +108,28 @@ public partial class CombatGuiView : Control
         {
             var row = menu.Rows[i];
             var top = band.Top + layout.RowTops[i] - layout.Scroll;
-            if (top + menu.Heights[i] <= cut.Top || top >= cut.Bottom)
+            if (top + list.Heights[i] <= cut.Top || top >= cut.Bottom)
                 continue;
-            var color = i == menu.Cursor ? menu.CursorColor(row.Color) : row.Color;
+            var color = CombatMenuList.ColorOf(row.Choice);
+            if (i == menu.Cursor)
+                color = list.CursorColor(color);
             if (row.Icon is { } icon)
                 _ui.Image(_on, icon, band.Left, top, clip: clip);
             var x = layout.TextX + ox;
             // Never wrapped, which would run over the next row: a name too long for the panel is cut at its edge.
-            _ui.Text(_on, _ui.Main, row.Text, x, top + menu.TextTop(textHeight), new ScreenRect(x, cut.Top, x + _ui.Main.Width(row.Text), cut.Bottom), color, clip);
+            _ui.Text(_on, _ui.Main, row.Text, x, top + list.TextTop(textHeight), new ScreenRect(x, cut.Top, x + _ui.Main.Width(row.Text), cut.Bottom), color, clip);
         }
-        if (layout.UpArrow > 0 && layout.UpArrowAt(IconSize(CombatMenu.UpArrow).Y) is var (ux, uy))
-            _ui.Image(_on, CombatMenu.UpArrow, ux + ox, uy + oy, color: new Rgba(255, 255, 255, (byte)layout.UpArrow));
+        if (layout.UpArrow > 0 && layout.UpArrowAt(IconSize(CombatMenuList.UpArrow).Y) is var (ux, uy))
+            _ui.Image(_on, CombatMenuList.UpArrow, ux + ox, uy + oy, color: new Rgba(255, 255, 255, (byte)layout.UpArrow));
         if (layout.DownArrow > 0 && layout.DownArrowAt is var (dx, dy))
-            _ui.Image(_on, CombatMenu.DownArrow, dx + ox, dy + oy, color: new Rgba(255, 255, 255, (byte)layout.DownArrow));
+            _ui.Image(_on, CombatMenuList.DownArrow, dx + ox, dy + oy, color: new Rgba(255, 255, 255, (byte)layout.DownArrow));
     }
 
     private static ScreenRect Offset(ScreenRect r, int x, int y) => new(r.Left + x, r.Top + y, r.Right + x, r.Bottom + y);
 
 
-    /// <summary>Sense Aura's popup: its lines, white, centred (<see cref="CombatMenu.AuraWrap"/>).</summary>
-    private void DrawAura(string aura, Vector2I screen) => _ui.Message(_on, screen, aura, CombatMenu.AuraWrap(aura, _ui.Main.Width), MenuMessage.Color);
+    /// <summary>Sense Aura's popup: its lines, white, centred (<see cref="CombatScreenLayout.AuraWrap"/>).</summary>
+    private void DrawAura(string aura, Vector2I screen) => _ui.Message(_on, screen, aura, CombatScreenLayout.AuraWrap(aura, _ui.Main.Width), MenuMessage.Color);
 
     private Vector2I IconSize(RecordId? image) => image is { } id && _ui.Images.Get(id) is { } texture ? (Vector2I)texture.GetSize() : Vector2I.Zero;
 

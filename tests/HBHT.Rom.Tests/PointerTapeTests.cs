@@ -20,7 +20,8 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
     private Na10Import.Loaded Data => fixture.Data;
 
     /// <summary>Opens C-down's menu on the first turn whose member has spells enough to scroll, turns the wheel over it, and lets the button go.</summary>
-    private sealed class Wheeler : IBattlePolicy
+    /// <param name="older">The recording, if its tape is to have the wheel's turn on it, as it did before the view kept how far the list is scrolled.</param>
+    private sealed class Wheeler(SessionRecording? older) : IBattlePolicy
     {
         private int _open;
 
@@ -35,7 +36,16 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
             {
                 if (++_open == 5)
                 {
-                    Assert.True(host.Point(Pointed.BattleScroll, 4));
+                    var row = CombatMenuList.For(menu, host.Session.Game.Plugins).ScrollBy(4)!.Value;
+                    if (older is not null)
+                    {
+                        older.Event(TapeEvent.Pointing(Pointed.BattleScroll, 4));
+                        menu.Point(row);
+                    }
+                    else
+                    {
+                        Assert.True(host.Point(Pointed.BattleMenu, row));
+                    }
                 }
                 else if (_open == 10)
                 {
@@ -51,8 +61,10 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
         }
     }
 
-    [Fact]
-    public void TheWheelOverABattlesHeldMenuChoosesTheSameRowInAReplay()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheWheelOverABattlesHeldMenuChoosesTheSameRowInAReplay(bool older)
     {
         var root = Path.Combine(Path.GetTempPath(), "hbht-tape-" + Guid.NewGuid().ToString("N"));
         try
@@ -63,7 +75,7 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
             foreach (var spell in Data.Set.All<SpellRecord>("spell").Where(s => wizard.FindSpell(s.Id) is null).Take(12))
                 wizard.LearnSpell(spell);
             var host = HeadlessHost.From(game, HeadlessOptions.Default, opening: false, recording: recording);
-            var wheeler = new Wheeler();
+            var wheeler = new Wheeler(older ? recording : null);
             host.Battles = wheeler;
             Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
             // A second of trek first, so the cue falls after a tick on the tape.

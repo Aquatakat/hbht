@@ -74,7 +74,7 @@ public readonly record struct PortraitFrame(bool Large, int FrameX, int FrameY, 
 
 /// <summary>
 /// Where the battle screen puts what it says (<see cref="CombatGuiFrame"/>), and how each of it looks: every place, size, ease and colour
-/// of it is here, and nothing of the battle's rules reads them. See
+/// of it is here, and nothing of the battle's rules reads them. The held menus' are <see cref="CombatMenuList"/>'s. See
 /// docs/systems/ui.md's battle screen.
 /// </summary>
 /// <remarks>
@@ -363,4 +363,16 @@ public static class CombatScreenLayout
         G = c.G == 0 ? (byte)0 : (byte)(c.G + pulse),
         B = c.B == 0 ? (byte)0 : (byte)(c.B + pulse),
     };
+
+    // ---- Sense Aura's popup ----
+
+    /// <summary>
+    /// How wide Sense Aura's popup wraps (<c>Entity.SenseAura</c>'s message box, the Party tab's): as wide as its longest line, up to
+    /// seven pixels a character of the longest.
+    /// </summary>
+    public static int AuraWrap(string aura, Func<string, int> width)
+    {
+        var lines = aura.Split('\n');
+        return Math.Min(7 * lines.Max(l => l.Length), lines.Max(width));
+    }
 }

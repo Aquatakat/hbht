@@ -239,13 +239,16 @@ public partial class Game
         if (session.Mode != GameMode.Combat || Battle is not { } battle || e is not InputEventMouse mouse)
             return false;
         var turn = Views.UiPointer.Wheel(e);
-        if (battle.Menu is { Empty: null } menu)
+        if (battle.Menu is { Empty: null } menu && _battleScreen is { } screen)
         {
+            var list = screen.Held(menu);
             var frame = _trekScreen.ToCanvas(mouse.Position) - (Vector2)Views.UiScreen.FrameOrigin(_trekScreen.CanvasSize);
-            var row = menu.RowAt(frame.X, frame.Y);
+            var row = list.RowAt(frame.X, frame.Y);
             if (turn != 0)
             {
-                Pointed(session, Core.Ui.Pointed.BattleScroll, turn);
+                // The scrolling is the view's; the game hears only of the row that the cursor is left on.
+                if (list.ScrollBy(turn) is { } kept)
+                    Pointed(session, Core.Ui.Pointed.BattleMenu, kept);
                 return Handled();
             }
             // A pointer that hasn't moved hovers nothing, so a mouse left lying over a row doesn't take the cursor back from the keys.
