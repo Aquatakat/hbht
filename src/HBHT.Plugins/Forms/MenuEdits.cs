@@ -35,6 +35,26 @@ public static class MenuEdits
             ? $"{name} isn't the mod's own, and other mods change it by that name." : null);
 
     /// <summary>
+    /// Calls an element something else, for all that names it, as one step: in the menu itself (<see cref="MenuPieces.Rename"/>), and in those that hold it, whose edges and transitions can go by what's in it.
+    /// </summary>
+    public static void Rename(RecordForm form, string name, string to)
+    {
+        if (form.WhyNot is { } why)
+            throw new ModEditException(why);
+        var (session, menu) = (form.Session, form.Record);
+        var holding = session.Plugins.All<MenuRecord>().Where(m => m.Id != menu).Select(m => (m.Id, Prefixes: MenuParts.PrefixesOf(session.Plugins, m, menu)))
+            .Where(m => m.Prefixes.Count > 0 && session.GetJson(m.Id) is { } json && Follow(json, m.Prefixes)).ToList();
+        session.Edit($"Rename {name}, in {RecordNames.Of(session.Catalog, menu)}", mod =>
+        {
+            mod.Change(menu, json => MenuPieces.Rename(json, name, to));
+            foreach (var (id, prefixes) in holding)
+                mod.Change(id, json => Follow(json, prefixes));
+        });
+
+        bool Follow(JsonObject json, IReadOnlyList<string> prefixes) => prefixes.Select(p => MenuPieces.Follow(json, $"{p}{name}.", $"{p}{to}.")).ToList().Contains(true);
+    }
+
+    /// <summary>
     /// Makes a copy of a menu that's the mod's own, and has the game use it in that one's place where it used that, all as one step. Returns what it is.
     /// </summary>
     public static RecordId MakeOwn(ModSession session, RecordId menu)

@@ -5,8 +5,12 @@ using HBHT.Plugins.Forms;
 namespace HBHT.Plugins.Tests;
 
 /// <summary>Whole elements of a menu, with what's in them: copied, put elsewhere, called something else and taken out (docs/systems/editor.md#editing-a-menu-by-sight).</summary>
-public sealed class MenuPiecesTests
+public sealed class MenuPiecesTests : IDisposable
 {
+    private readonly TempPlugins _temp = new();
+
+    public void Dispose() => _temp.Dispose();
+
     private static JsonObject Menu() => JsonNode.Parse("""
         { "kind": "Conversation", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "box" }, "aidyn:menustyle/smaller": { "height": 360, "root": "box" }, "aidyn:menustyle/smallest": { "height": 480, "root": "other" } },
           "elements": {
@@ -63,6 +67,109 @@ public sealed class MenuPiecesTests
         Assert.Equal(["band", "band"], new[] { "line", "list" }.Select(n => (string?)Of(menu, n)["parent"]));
         foreach (var (to, why) in new[] { ("line", "already"), ("2nd", "starting with a letter"), ("a b", "letters"), ("", "letters") })
             Assert.Contains(why, Assert.Throws<ModEditException>(() => MenuPieces.Rename(menu, "band", to)).Message);
+    }
+
+    private const string Dial = """
+        { "id": "mymod:menu/dial", "kind": "Part", "resolution": "Lines",
+          "parameters": { "wide": { "kind": "Measure" }, "share": { "kind": "Measure" }, "says": { "kind": "Text" } }, "tracks": { "spin": { "stops": { "off": 0, "on": 9 } } },
+          "elements": { "ring": { "stack": "Row", "slot": true, "width": { "bind": "wide" }, "opacity": { "bind": "share" } }, "needle": { "parent": "ring", "width": 9, "height": 9, "scene": { "of": "aidyn:scene/0x0001" } } } }
+        """;
+
+    /// <summary>What holds the part, by a part between them too, and goes by what's in it.</summary>
+    private const string Round = """
+        { "id": "mymod:menu/between", "kind": "Part", "resolution": "Lines", "elements": { "in": { "menu": "mymod:menu/dial", "with": { "wide": 5, "share": 1, "says": "" } } } },
+        { "id": "mymod:menu/it", "kind": "Pause", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "all" } },
+          "tracks": { "up": { "stops": { "away": 0, "there": 9 } } },
+          "transitions": { "opening": { "moves": [{ "track": "up", "to": "there" }, { "track": "dial.spin", "to": "on" }, { "track": "far.in.spin", "to": "on" }] } },
+          "elements": {
+            "all": { "width": "100%", "height": "100%" },
+            "dial": { "parent": "all", "width": 50, "menu": "mymod:menu/dial", "with": { "wide": 40, "share": 1, "says": "7" } },
+            "far": { "parent": "all", "menu": "mymod:menu/between" },
+            "edge": { "parent": "all", "clip": { "left": 3, "right": { "bind": "up", "stops": [[0, 6]], "toward": { "away": [[0, 8]] } }, "follow": { "left": "dial.needle.point", "right": "far.in.needle.point", "top": "own.point" } } },
+            "own": { "parent": "edge", "width": 9, "height": 9, "scene": { "of": "aidyn:scene/0x0001" } } } }
+        """;
+
+    private ModSession Session()
+    {
+        _temp.Add(BasePlugin.Folder, null, ("base.json", "[]"));
+        _temp.AddRaw(BasePlugin.Folder, """{ "id": "aidyn", "name": "Base", "version": "1.0.0" }""");
+        var session = ModSession.New(_temp.Root, new PluginManifest("mymod", "My Mod", "1.0.0", ["aidyn"]));
+        foreach (var json in JsonNode.Parse($"[{Dial}, {Round}]")!.AsArray())
+            session.Edit("Add it", m => m.Set(RecordId.Parse((string)json!["id"]!), (JsonObject)json.DeepClone()));
+        return session;
+    }
+
+    private static JsonObject It(ModSession session) => session.GetJson(RecordId.Parse("mymod:menu/it"))!;
+
+    private static IEnumerable<string?> Tracks(JsonObject menu) => menu["transitions"]!["opening"]!["moves"]!.AsArray().Select(m => (string?)m!["track"]);
+
+    [Fact]
+    public void AnotherNameReachesTheEdgesAndTheTransitionsThatGoByWhatsInItHereAndInMenusThatHoldIt()
+    {
+        var session = Session();
+        MenuEdits.Rename(new RecordForm(session, RecordId.Parse("mymod:menu/it")), "dial", "clock");
+        var it = It(session);
+        Assert.Equal(["up", "clock.spin", "far.in.spin"], Tracks(it));
+        Assert.Equal("""{"left":"clock.needle.point","right":"far.in.needle.point","top":"own.point"}""", Of(it, "edge")["clip"]!["follow"]!.ToJsonString());
+
+        MenuEdits.Rename(new RecordForm(session, RecordId.Parse("mymod:menu/dial")), "needle", "hand");
+        Assert.Equal("""{"left":"clock.hand.point","right":"far.in.hand.point","top":"own.point"}""", Of(It(session), "edge")["clip"]!["follow"]!.ToJsonString());
+        MenuEdits.Rename(new RecordForm(session, RecordId.Parse("mymod:menu/between")), "in", "within");
+        Assert.Equal(["up", "clock.spin", "far.within.spin"], Tracks(It(session)));
+        Assert.Equal("far.within.hand.point", (string?)Of(It(session), "edge")["clip"]!["follow"]!["right"]);
+        // Each is one step.
+        session.Undo();
+        Assert.Equal(("far.in.hand.point", true), ((string?)Of(It(session), "edge")["clip"]!["follow"]!["right"], session.GetJson(RecordId.Parse("mymod:menu/between"))!["elements"]!["in"] is not null));
+    }
+
+    [Fact]
+    public void ACopyGoesByItsOwnAndEveryLengthOfItIsAsManyTimesAsLarge()
+    {
+        var session = Session();
+        var menu = It(session);
+        // Beside what it was copied from, its edges go by the scene that came along, and by the others that didn't.
+        Assert.Equal("edge2", MenuPieces.Duplicate(menu, "edge", 4, session.Plugins));
+        Assert.Equal("""{"left":"dial.needle.point","right":"far.in.needle.point","top":"own2.point"}""", Of(menu, "edge2")["clip"]!["follow"]!.ToJsonString());
+        MenuPieces.Paste(menu, MenuPieces.Copy(menu, "edge", 240), "all", 480, 0, session.Plugins);
+        Assert.Equal("""{"left":6,"right":{"bind":"up","stops":[[0,12]],"toward":{"away":[[0,16]]}}}""", new JsonObject(Of(menu, "edge3")["clip"]!.AsObject().Where(c => c.Key != "follow").Select(c => KeyValuePair.Create(c.Key, c.Value?.DeepClone()))).ToJsonString());
+        // A part is told how wide it is, but its share and its words are no lengths.
+        MenuPieces.Paste(menu, MenuPieces.Copy(menu, "dial", 240), "all", 480, 0, session.Plugins);
+        Assert.Equal(("""{"wide":80,"share":1,"says":"7"}""", 100), (Of(menu, "dial2")["with"]!.ToJsonString(), (int)Of(menu, "dial2")["width"]!));
+        // The rest of what's measured in units.
+        var list = JsonNode.Parse("""{ "kind": "Popup", "elements": { "list": { "scroll": { "ticks": 8, "step": 14 }, "change": { "on": "page", "ticks": 15, "how": "Slide", "x": 160, "y": -1 } } } }""")!.AsObject();
+        MenuPieces.Paste(list, MenuPieces.Copy(list, "list", 240), null, 480);
+        Assert.Equal("""{"scroll":{"ticks":8,"step":28},"change":{"on":"page","ticks":15,"how":"Slide","x":320,"y":-2}}""", Of(list, "list2").ToJsonString());
+    }
+
+    [Fact]
+    public void APartHasOneSlotAndWhatsPutInOneIsPlacedByItsStack()
+    {
+        var session = Session();
+        var dial = session.GetJson(RecordId.Parse("mymod:menu/dial"))!;
+        dial["elements"]!["inner"] = JsonNode.Parse("""{ "parent": "ring", "slot": true }""");
+        Of(dial, "ring").Remove("slot");
+        Assert.Null(Of(dial, MenuPieces.Duplicate(dial, "inner", 4))["slot"]);
+        // A second layout, for another style, has its own.
+        Assert.NotNull(Of(dial, MenuPieces.Duplicate(dial, "ring", 4))["parent"] ?? Of(dial, "inner3")["slot"]);
+        var menu = It(session);
+        MenuPieces.Paste(menu, MenuPieces.Copy(dial, "ring", 240), "all", 240, 0, session.Plugins);
+        Assert.Equal(("ring", null), ((string?)Of(menu, "inner")["parent"], Of(menu, "inner")["slot"]));
+        var made = Of(menu, MenuPieces.Paste(menu, new MenuCopy("words", 240, JsonNode.Parse("""{ "words": { "at": [1, 1], "x": 4 } }""")!.AsObject()), "dial", 240, 0, session.Plugins));
+        Assert.Equal((null, null, "dial"), ((object?)made["at"], (object?)made["x"], (string?)made["parent"]));
+        // In a list's row there's no 3D scene.
+        Of(menu, "all")["rows"] = new JsonObject { ["bind"] = "tabs", ["as"] = "tab" };
+        Assert.Contains("a 3D scene", Assert.Throws<ModEditException>(() => MenuPieces.Paste(menu, MenuPieces.Copy(menu, "own", 240), "dial", 240, 0, session.Plugins)).Message);
+    }
+
+    /// <summary>The first is the part's top, and the next goes in that, in no style.</summary>
+    [Fact]
+    public void WhatsAddedToAPartIsInWhatItHasAndMakesItNoStyle()
+    {
+        var session = Session();
+        var form = new RecordForm(session, RecordId.Parse("mymod:menu/dial"));
+        form.AddEntry(FieldPath.Root.Field("elements"), "more");
+        var dial = session.GetJson(form.Record)!;
+        Assert.Equal(("ring", null), ((string?)Of(dial, "more")["parent"], dial["styles"]));
     }
 
     [Fact]

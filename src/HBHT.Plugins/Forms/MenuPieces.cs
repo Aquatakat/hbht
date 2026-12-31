@@ -55,22 +55,26 @@ public static partial class MenuPieces
     /// <param name="parent">What it's to be in, or null for the screen itself.</param>
     /// <param name="height">How many units tall the menu is where it's put.</param>
     /// <param name="off">How far from the place it had it's put, right and down, so that it isn't out of sight over what it was copied from.</param>
-    public static string Paste(JsonObject menu, MenuCopy copy, string? parent, int height, int off = 0)
+    /// <param name="plugins">What has the parts that are held, whose slot can be a stack, and which can be told lengths. With none, nothing is known of those.</param>
+    public static string Paste(JsonObject menu, MenuCopy copy, string? parent, int height, int off = 0, PluginSet? plugins = null)
     {
         var elements = ElementsOf(menu);
         if (elements.Count + copy.Elements.Count > MenuRecord.MostElements)
             throw new ModEditException($"A menu has at most {MenuRecord.MostElements} elements, and with these it would have {elements.Count + copy.Elements.Count}.");
-        var isStacked = false;
+        var (isStacked, hasSlot) = (false, menu["kind"]?.ToString() != nameof(MenuKind.Part));
         if (parent is not null)
         {
             var holder = Find(menu, parent);
-            isStacked = holder["stack"] is not null && holder["rows"] is null;
+            isStacked = PartIn(holder, plugins) is { } held && MenuParts.SlotOf(held) is { } room ? room.Stack is not null : holder["stack"] is not null && holder["rows"] is null;
             var isInRow = false;
-            var at = parent;
-            for (var left = MenuRecord.MostDeep; at is not null && left > 0; at = ParentOf(elements[at]), left--)
-                isInRow |= (elements[at] as JsonObject)?["rows"] is not null;
+            var top = parent;
+            for (var (at, left) = ((string?)parent, MenuRecord.MostDeep); at is not null && left > 0; at = ParentOf(elements[at]), left--)
+                (top, isInRow) = (at, isInRow || (elements[at] as JsonObject)?["rows"] is not null);
+            hasSlot |= Within(menu, top).Any(n => (elements[n] as JsonObject)?["slot"] is not null);
             if (isInRow && copy.Elements.FirstOrDefault(e => (e.Value as JsonObject)?["rows"] is not null).Key is { } list)
                 throw new ModEditException($"{parent} is in a list's row, and {list} is a list too, which can't be in another's row.");
+            if (isInRow && copy.Elements.FirstOrDefault(e => (e.Value as JsonObject)?["scene"] is not null || (e.Value as JsonObject)?["screen"] is not null).Key is { } one)
+                throw new ModEditException($"{parent} is in a list's row, and {one} shows {((copy.Elements[one] as JsonObject)!["scene"] is not null ? "a 3D scene" : "one of the game's screens")}, which can't be in one.");
         }
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (name, _) in copy.Elements)
@@ -79,7 +83,11 @@ public static partial class MenuPieces
         {
             var made = (JsonObject)value!.DeepClone();
             if (height != copy.Height)
-                Resize(made, (double)height / Math.Max(copy.Height, 1));
+                Resize(made, (double)height / Math.Max(copy.Height, 1), plugins);
+            // What's put in a part goes in one place, and nothing is put in another menu.
+            if (hasSlot)
+                made.Remove("slot");
+            Follow(made, by => names.FirstOrDefault(n => by.StartsWith($"{n.Key}.", StringComparison.Ordinal)) is { Key: { } was, Value: { } now } ? now + by[was.Length..] : by);
             if (name == copy.Name)
             {
                 foreach (var field in isStacked ? ["at", "pivot", "x", "y"] : Array.Empty<string>())
@@ -102,6 +110,21 @@ public static partial class MenuPieces
         return names[copy.Name];
     }
 
+    private static MenuRecord? PartIn(JsonObject element, PluginSet? plugins) =>
+        plugins is not null && element["menu"] is JsonValue v && v.TryGetValue(out string? text) && RecordId.TryParse(text, out var id) ? MenuParts.In(plugins, new MenuElement(Menu: id)) : null;
+
+    /// <summary>Puts other names for the elements with scenes that an element's edges go by, each with what comes after it, <c>left_end.left_roller</c>.</summary>
+    private static bool Follow(JsonObject element, Func<string, string> call) =>
+        (element["clip"] as JsonObject)?["follow"] is JsonObject follow && follow.Select(f => f.Key).ToList().Select(side => Call(follow, side, call)).ToList().Contains(true);
+
+    private static bool Call(JsonObject of, string field, Func<string, string> call)
+    {
+        if (of[field] is not JsonValue v || !v.TryGetValue(out string? was) || call(was) is var now && now == was)
+            return false;
+        of[field] = now;
+        return true;
+    }
+
     private static int Clamped(int value) => Math.Clamp(value, -MenuRecord.Furthest, MenuRecord.Furthest);
 
     /// <summary>A name that nothing has: the one that's wanted, or that with a number after it.</summary>
@@ -120,37 +143,49 @@ public static partial class MenuPieces
     // What's in the menu's units: the rest are shares, times, names and angles.
     private static readonly string[] Measures = ["x", "y", "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "gap", "padding", "margin", "shift"];
 
-    private static void Resize(JsonObject element, double times)
+    // The same of what's in a field of its own. A 3D scene's are in the scene's units, or as large as they are in any menu.
+    private static readonly (string Field, string[] Measures)[] Inner = [("orbit", ["radius", "radiusDown"]), ("change", ["x", "y"]), ("scroll", ["step"]), ("clip", ["left", "top", "right", "bottom"])];
+
+    private static void Resize(JsonObject element, double times, PluginSet? plugins)
     {
         foreach (var field in Measures)
         {
             if (element[field] is { } value)
                 element[field] = Times(value);
         }
-        if (element["orbit"] is JsonObject orbit)
+        foreach (var (field, measures) in Inner)
         {
-            foreach (var field in new[] { "radius", "radiusDown" })
-            {
-                if (orbit[field] is { } value)
-                    orbit[field] = Times(value);
-            }
+            foreach (var one in element[field] is JsonObject its ? measures.Where(m => its[m] is not null) : [])
+                element[field]![one] = Times(element[field]![one]);
+        }
+        // What a part is told can be a length in the part.
+        if (element["with"] is JsonObject with && PartIn(element, plugins) is { } part)
+        {
+            foreach (var told in with.Where(w => w.Value is JsonValue && MenuParts.IsLength(plugins!, part, w.Key)).Select(w => w.Key).ToList())
+                with[told] = Times(with[told]);
         }
 
         JsonNode? Times(JsonNode? value) => value switch
         {
-            JsonObject { } o when o[MenuValueConverter.Bind] is not null => new JsonObject(o.Select(f => KeyValuePair.Create(f.Key, f.Key == MenuValueConverter.Stops && f.Value is JsonArray stops
-                // Only what it is there, not the number it's there at.
-                ? new JsonArray([.. stops.Select(s => s is JsonArray { Count: 2 } pair ? new JsonArray(pair[0]?.DeepClone(), Times(pair[1])) : s?.DeepClone())]) : f.Value?.DeepClone()))),
+            JsonObject { } o when o[MenuValueConverter.Bind] is not null => new JsonObject(o.Select(f => KeyValuePair.Create(f.Key, (f.Key, f.Value) switch
+            {
+                (MenuValueConverter.Stops, JsonArray stops) => Stops(stops),
+                (MenuValueConverter.Toward, JsonObject toward) => new JsonObject(toward.Select(t => KeyValuePair.Create(t.Key, t.Value is JsonArray stops ? Stops(stops) : t.Value?.DeepClone()))),
+                _ => f.Value?.DeepClone(),
+            }))),
             JsonObject sides => new JsonObject(sides.Select(f => KeyValuePair.Create(f.Key, Times(f.Value)))),
             // A line stays a line, however thin.
             JsonValue v when v.TryGetValue(out double number) => JsonValue.Create(Clamped((int)Math.Round(Math.Clamp(number * times, -1e6, 1e6), MidpointRounding.AwayFromZero)) is var made && made == 0 ? Math.Sign(number) : made),
             _ => value?.DeepClone(),
         };
+
+        // Only what it is there, not the number it's there at.
+        JsonNode Stops(JsonArray stops) => new JsonArray([.. stops.Select(s => s is JsonArray { Count: 2 } pair ? new JsonArray(pair[0]?.DeepClone(), Times(pair[1])) : s?.DeepClone())]);
     }
 
     /// <summary>Puts another of an element, with all that's in it, right after it, and returns what that's called.</summary>
     /// <param name="off">How far from it that is, right and down, where no stack places it.</param>
-    public static string Duplicate(JsonObject menu, string name, int off) => Paste(menu, Copy(menu, name, 1), ParentOf(Find(menu, name)), 1, off);
+    public static string Duplicate(JsonObject menu, string name, int off, PluginSet? plugins = null) => Paste(menu, Copy(menu, name, 1), ParentOf(Find(menu, name)), 1, off, plugins);
 
     /// <summary>Takes an element out with all that's in it.</summary>
     public static void TakeOut(JsonObject menu, string name)
@@ -169,7 +204,10 @@ public static partial class MenuPieces
         !Name().IsMatch(name) ? "An element's name is letters, digits and _, starting with a letter."
         : ElementsOf(menu).ContainsKey(name) ? $"There's a {name} in the menu already." : null;
 
-    /// <summary>Calls an element something else, for what's in it and for the styles that show it too. It keeps its place in the file.</summary>
+    /// <summary>
+    /// Calls an element something else, for all in the menu that names it too: what's in it, the styles that show it, the edges that go by its scene and the transitions that send its part's tracks. It keeps its
+    /// place in the file. Other menus that hold this one are <see cref="MenuEdits.Rename"/>'s.
+    /// </summary>
     public static void Rename(JsonObject menu, string name, string to)
     {
         _ = Find(menu, name);
@@ -189,5 +227,16 @@ public static partial class MenuPieces
             if (style["root"] is JsonValue v && v.TryGetValue(out string? root) && root == name)
                 style["root"] = to;
         }
+        Follow(menu, $"{name}.", $"{to}.");
+    }
+
+    /// <summary>Whether anything in a menu goes by the scene or the tracks of an element whose name with those before it starts so, which is then called something else there.</summary>
+    internal static bool Follow(JsonObject menu, string was, string now)
+    {
+        var elements = (menu["elements"] as JsonObject)?.Select(e => e.Value).OfType<JsonObject>().ToList() ?? [];
+        var moves = (menu["transitions"] as JsonObject)?.Select(t => (t.Value as JsonObject)?["moves"]).OfType<JsonArray>().SelectMany(m => m.OfType<JsonObject>()).ToList() ?? [];
+        return elements.Select(e => Follow(e, Called)).Concat(moves.Select(m => Call(m, "track", Called))).ToList().Contains(true);
+
+        string Called(string name) => name.StartsWith(was, StringComparison.Ordinal) ? now + name[was.Length..] : name;
     }
 }

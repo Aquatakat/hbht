@@ -237,16 +237,16 @@ public partial class MenuPage
                     return;
                 }
                 _fields.CommitTyping();
-                ModDialogs.Rename(GetWindow(), $"Rename {picked}", "What's in it, and the styles that show it, go by its new name.", picked, to =>
+                ModDialogs.Rename(GetWindow(), $"Rename {picked}", "Whatever goes by its name goes by the new one.", picked, to =>
                 {
                     if (to.Trim() == picked)
                         return;
-                    form.Change($"Rename {picked}", json => MenuPieces.Rename(json, picked, to.Trim()));
+                    MenuEdits.Rename(form, picked, to.Trim());
                     Callable.From(() => Pick(to.Trim())).CallDeferred();
                 });
                 break;
             case More.Duplicate when picked is not null:
-                Change($"Duplicate {picked}", json => MenuPieces.Duplicate(json, picked, Math.Max(1, Tall / 30)));
+                Change($"Duplicate {picked}", json => MenuPieces.Duplicate(json, picked, Math.Max(1, Tall / 30), State.Plugins));
                 break;
             case More.Copy when picked is not null && State.Plugins.GetJson(_record!.Value) is { } json:
                 _copied = MenuPieces.Copy(json, picked, Tall);
@@ -255,8 +255,8 @@ public partial class MenuPage
             case More.Paste when _copied is { } copy:
                 // In what's picked where that holds things, and else beside it.
                 var into = picked is null ? _menu.Styles?.GetValueOrDefault(_options.Style.Id)?.Root
-                    : _menu.Elements[picked].Stack is not null || _menu.Elements[picked].Parent is null || _menu.Elements.Values.Any(e => e.Parent == picked) ? picked : _menu.Elements[picked].Parent;
-                Change($"Paste {copy.Name}", json => MenuPieces.Paste(json, copy, into, Tall, picked == copy.Name || _menu.Elements.ContainsKey(copy.Name) ? Math.Max(1, Tall / 30) : 0));
+                    : _menu.Elements[picked] is { Stack: not null } or { Parent: null } or { Menu: not null } || _menu.Elements.Values.Any(e => e.Parent == picked) ? picked : _menu.Elements[picked].Parent;
+                Change($"Paste {copy.Name}", json => MenuPieces.Paste(json, copy, into, Tall, picked == copy.Name || _menu.Elements.ContainsKey(copy.Name) ? Math.Max(1, Tall / 30) : 0, State.Plugins));
                 break;
         }
     }

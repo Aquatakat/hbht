@@ -130,10 +130,9 @@ internal static partial class MenuRules
         }
 
         /// <summary>What's in an element is really in: the element, or where that holds a part, the part's slot.</summary>
-        private MenuElement? RoomOf(MenuElement? holder) =>
-            holder?.Menu is { Type: RecordTypes.Menu } id && set.TryGet<MenuRecord>(id) is { Kind: MenuKind.Part } part && SlotOf(part) is { } slot ? slot : holder;
+        private MenuElement? RoomOf(MenuElement? holder) => MenuParts.RoomOf(set, holder);
 
-        private static MenuElement? SlotOf(MenuRecord part) => part.Elements?.Values.FirstOrDefault(o => o is { Slot: true, Menu: null });
+        private static MenuElement? SlotOf(MenuRecord part) => MenuParts.SlotOf(part);
 
         /// <summary>The parts from one in this menu back to one that's there already, which is this menu itself or one on the way, or null where there's no such ring.</summary>
         private List<RecordId>? RingOf(MenuRecord part)
