@@ -19,8 +19,6 @@ public sealed class WorldTabRomTests(Na10Import fixture)
 
     private PluginSet Set => fixture.Data.Set;
 
-    private TextLayout MainFont => TextLayout.Main(Set);
-
     private GameState Checkpoint()
     {
         var problems = new List<string>();
@@ -43,50 +41,30 @@ public sealed class WorldTabRomTests(Na10Import fixture)
     public void BeforeTheFinalEncounterTheTabShowsTheEarthSeasonsThirteenthAndTheWholeMap()
     {
         var game = Checkpoint();
-        var menu = new WorldMenu(Set, game, MainFont, Ids.Chunk(0, "M06"), outdoors: true);
+        var menu = new WorldMenu(Set, game, Ids.Chunk(0, "M06"), outdoors: true);
 
         Assert.Equal("THE EARTH SEASON", menu.SeasonName.Trim());
-        Assert.Equal((173, 93), menu.Today);
+        Assert.Equal((13, 2, 1), (menu.Day, menu.DayRow, menu.DayColumn));
         Assert.Equal(18, menu.Pieces.Count);
         // The blue ring in the capture, its centre at (112.5, 46.5).
         Assert.Equal((108, 42), menu.Marker);
-        Assert.Null(new WorldMenu(Set, game, MainFont, Ids.Chunk(6, "C05"), outdoors: true).Marker);
-        Assert.Null(new WorldMenu(Set, game, MainFont, Ids.Chunk(0, "M06"), outdoors: false).Marker);
+        Assert.Null(new WorldMenu(Set, game, Ids.Chunk(6, "C05"), outdoors: true).Marker);
+        Assert.Null(new WorldMenu(Set, game, Ids.Chunk(0, "M06"), outdoors: false).Marker);
     }
 
     [Fact]
-    public void TheRingPulsesFromBlackAStepATickWhileTheTabShowsAndStandsStillWhileItSlides()
-    {
-        var menu = new WorldMenu(Set, GameState.NewGame(Set), MainFont, null, outdoors: false);
-        var color = WorldMenu.MarkerColor;
-        int step = 0, sign = 1;
-        for (var tick = 0; tick < 60; tick++)
-        {
-            // Sliding to the tab holds the ring, and so does another tab showing.
-            menu.Step(showing: true, sliding: true);
-            menu.Step(showing: false, sliding: false);
-            Assert.Equal(new Rgba((byte)(color.R / 10 * step), (byte)(color.G / 10 * step), (byte)(color.B / 10 * step), 255), menu.MarkerNow);
-            menu.Step(showing: true, sliding: false);
-            step += sign;
-            if (step is 0 or WorldMenu.MarkerSteps)
-                sign = -sign;
-            Assert.Equal(new Rgba((byte)(color.R / 10 * step), (byte)(color.G / 10 * step), (byte)(color.B / 10 * step), 255), menu.MarkerNow);
-        }
-    }
-
-    [Fact]
-    public void TheJournalListsTheCheckpointsEntriesEndingWithTheDarkerSelfAndOpensAtTheFoot()
+    public void TheJournalListsTheCheckpointsEntriesEndingWithTheDarkerSelfAndOpensOnThat()
     {
         var game = Checkpoint();
-        var menu = new WorldMenu(Set, game, MainFont, null, outdoors: false);
+        var menu = new WorldMenu(Set, game, null, outdoors: false);
         menu.MoveCursor(1);
         menu.Accept();
         var journal = menu.Journal!;
 
         // The captures show entries 64, 65, 67 and 68 at the foot; 66 isn't set.
-        Assert.Equal(32 + 2, journal.Items.Count);
-        Assert.StartsWith("At last I have joined with my darker self.", journal.Items[^2].Text);
-        Assert.Equal(JournalMenu.View - journal.ListHeight, journal.Scroll);
+        Assert.Equal(32, journal.Entries.Count);
+        Assert.StartsWith("At last I have joined with my darker self.", journal.Entries[^1].Text);
+        Assert.Equal(31, journal.Cursor);
     }
 
     [Fact]
@@ -94,7 +72,7 @@ public sealed class WorldTabRomTests(Na10Import fixture)
     {
         var game = GameState.NewGame(Set);
         // MiscInteriors' chunks, but I05, allow no camping.
-        var menu = new WorldMenu(Set, game, MainFont, Ids.Chunk(6, "C05"), outdoors: false);
+        var menu = new WorldMenu(Set, game, Ids.Chunk(6, "C05"), outdoors: false);
         Assert.Null(menu.Accept());
         Assert.Equal("The party cannot camp here.", menu.Message?.Text);
         // The message fades in before a press closes it, and out after (MenuOverlay.MessageFade).
@@ -106,10 +84,10 @@ public sealed class WorldTabRomTests(Na10Import fixture)
         Assert.Null(menu.Message);
 
         // Nor does Gwernia's country, terrain 19, where the checkpoint stands; G14, terrain 0, does.
-        var gwernia = new WorldMenu(Set, game, MainFont, Ids.Chunk(0, "M06"), outdoors: true);
+        var gwernia = new WorldMenu(Set, game, Ids.Chunk(0, "M06"), outdoors: true);
         gwernia.Accept();
         Assert.NotNull(gwernia.Message);
-        var outside = new WorldMenu(Set, game, MainFont, Ids.Chunk(0, "G14"), outdoors: true);
+        var outside = new WorldMenu(Set, game, Ids.Chunk(0, "G14"), outdoors: true);
         // Camp ends the menu, and the party camps once it has rolled up.
         Assert.Equal(PauseExit.Camp, outside.Accept());
         Assert.Equal(1, (int)PauseExitCode.Camp);

@@ -224,6 +224,11 @@ public sealed class MenuRun
         // By when it came up, so that one made late is where it would be. One that's gone stops where it was.
         if (Model.Shown && _tracks.HasRound)
             _tracks.GoRound(Model.Ticks - Model.ShownFrom);
+        for (var i = 0; i < _laid.Windows.Count; i++)
+        {
+            if (_laid.Windows[i].Scroller is { IsRead: true } read)
+                _isTurned |= read.Read(Model.Steps(read.List), Model.Held(read.List), clock, _clock);
+        }
         var screen = _screen ?? ((int)Math.Round(Height * 4 / 3.0), Height);
         var version = Model.Version;
         var prompted = _plan.HasButtons ? Prompts.Version : 0;
@@ -329,6 +334,7 @@ public sealed class MenuRun
                 mover.SetOut(same, from, isPlaced: screen == _laidFor, isSeen);
         }
         _isRemade = false;
+        _moves |= _laid.Pieces.Exists(p => p.Image is not null && p.Look?.Picture?.Pulse is not null);
         // An edge can go by a scene, and what's in a scene by the ticks.
         _moves |= _laid.HasSides || _laid.Scenes.Exists(p => p.Scene!.IsLive) || _laid.Screens.Exists(s => s.IsLive);
         if (Model.Map is not { } map)
@@ -360,7 +366,7 @@ public sealed class MenuRun
         for (var i = 0; i < _laid.Pieces.Count; i++)
         {
             var piece = _laid.Pieces[i];
-            var now = MenuDrawn.Of(piece, onLines);
+            var now = MenuDrawn.Of(piece, onLines, TintOf(piece));
             isOther |= now != _drawn[i];
             _drawn[i] = now;
             if (piece.Map is { } map)
@@ -405,12 +411,19 @@ public sealed class MenuRun
 
     private Rgba ColorAt(MenuPiece piece, int tick)
     {
-        var color = piece.Color ?? piece.Look?.Color ?? default;
+        var color = piece.Look?.Color ?? default;
         var own = color;
         if (!piece.IsChosen || piece.Look?.Chosen is not { } chosen)
             return color;
         color = chosen.Color ?? color;
         return chosen.Pulse is { } pulse ? Pulsed(color, pulse.Color ?? own, pulse.Ticks, tick - Model.StartedFrom) : color;
+    }
+
+    /// <summary>What a piece's picture is multiplied by now, by its look. On the cursor's row its pulse starts over with the text's, and elsewhere it goes by the ticks alone.</summary>
+    private Rgba TintOf(MenuPiece piece)
+    {
+        var tint = piece.Look?.Picture?.Tint ?? MenuDrawn.White;
+        return piece.Look?.Picture?.Pulse is { } pulse ? Pulsed(tint, pulse, piece.IsChosen ? _ticks - Model.StartedFrom : _ticks) : tint;
     }
 
     /// <summary>A colour so many ticks into its pulse: evenly to the pulse's and back.</summary>

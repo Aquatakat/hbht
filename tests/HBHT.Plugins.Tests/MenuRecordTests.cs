@@ -125,7 +125,7 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "line": { "text": "{lin}" } }""", "line.text", "line goes by \"lin\", and the conversation box knows nothing called that. There's line, speaker.name." },
         { """{ "line": { "text": "{speaker.portrait}" } }""", "line.text", "{speaker.portrait} is a picture, which goes in image, not text." },
         { """{ "line": { "text": "{line" } }""", "line.text", "A { has no } after it. Braces go round the name of something the menu knows, such as {line}." },
-        { """{ "line": { "look": null } }""", "line.look", "line has text, so it needs a look with a color to draw it in, or a color of its own." },
+        { """{ "line": { "look": null } }""", "line.look", "line has text, so it needs a look with a color to draw it in." },
         { """{ "line": { "look": "aidyn:menulook/conversation_box" } }""", "line.look", "line has text, and aidyn:menulook/conversation_box has no color to draw it in." },
         { """{ "choices": { "rows": { "as": "choices" } } }""", "choices.rows.as", "\"choices\" is a list of the conversation box's, so a row can't be called that." },
         { """{ "line": { "scroll": {} } }""", "line.scroll", "line draws no list's rows, so there's nothing to scroll: put scroll on the element that has rows." },
@@ -174,7 +174,7 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "hud": { "easeBy": { "x": "Out" } } }""", "hud.easeBy", "hud has no glide, so it's where it's to be at once: give it one, for how many ticks it takes, or take its easeBy out." },
         { """{ "hud": { "glide": 5, "enter": { "x": 5000 } } }""", "hud.enter.x", "hud's enter.x is at most 4096 pixels either way." },
         { """{ "hud": { "glide": 5, "enter": { "opacity": 2 } } }""", "hud.enter.opacity", "hud comes in from 0, for nothing of it, to 1." },
-        { """{ "hud": { "color": [1, 2, 3, 4] } }""", "hud.color", "hud has no text of its own, which is what color is for: have it on the element that has the text. What its box is filled with is fill." },
+        { """{ "hud": { "ink": { "color": [1, 2, 3, 4] } } }""", "hud.ink", "hud has no text of its own, which is all that ink is for: have it on the element that has one. What its box is filled with is fill." },
         { """{ "hud": { "x": { "bind": "raised", "stops": [["Yes", 5], [1, 6]] } } }""", "hud.x.stops", "Stop 1 of hud's x is at \"Yes\", and raised is a number: its stops are at numbers." },
         { """{ "hud": { "press": "accept" } }""", "hud.press", "hud asks for \"accept\", and there's nothing that the trek HUD can ask for." },
         { """{ "hud": { "change": { "on": "heading", "ticks": 5 } } }""", "hud.change.on", "heading changes all the time, so hud would never have done changing. Name something that doesn't." },
@@ -706,7 +706,7 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Equal(new PictureStyle(new BoxCorners(TopLeft: 4), new BoxSides(Left: 8)), look.Picture);
         Assert.Empty(_session.Plugins.ValidateHeld().Problems);
         var schema = RecordSchema.JsonSchema(typeof(MenuLookRecord))["properties"]!["picture"]!["properties"]!.AsObject();
-        Assert.Equal(["corners", "feather", "ramp", "tint"], schema.Select(p => p.Key));
+        Assert.Equal(["corners", "feather", "ramp", "tint", "pulse"], schema.Select(p => p.Key));
         Assert.Equal(["topLeft", "topRight", "bottomRight", "bottomLeft"], schema["corners"]!["properties"]!.AsObject().Select(p => p.Key));
     }
 

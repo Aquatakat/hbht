@@ -180,10 +180,10 @@ public static class BattleMenus
         ["row"] = new("rows", Width: MenuSize.Fill),
         ["picture"] = new("row", Image: new MenuValue<RecordId>($"row.{MenuModels.HeldPicture}", null)),
         ["name"] = new("row", 1, X: new MenuValue<int>(MenuModels.HeldItems, null, [new(0, 15), new(1, 21)]), Y: new MenuValue<int>(MenuModels.HeldItems, null, [new(0, 0), new(1, 3)]), Look: Row,
-            Text: $"{{row.{MenuModels.HeldText}}}", Color: new MenuValue<Rgba>($"row.{MenuModels.HeldKind}", null,
+            Text: $"{{row.{MenuModels.HeldText}}}", Ink: new MenuInk(new MenuValue<Rgba>($"row.{MenuModels.HeldKind}", null,
             [
                 new("Skill", new Rgba(0, 128, 225, 225)), new("Spell", new Rgba(225, 80, 80, 225)), new("Potion", new Rgba(0, 200, 0, 225)), new("ItemSpell", new Rgba(200, 200, 0, 225)),
-            ])),
+            ]))),
         ["above"] = Arrow(MenuImages.ScrollUp, MenuModels.Above) with { Y = -10 },
         ["below"] = Arrow(MenuImages.ScrollDown, MenuModels.Below) with { At = new Vector2(0, 1), Y = 10 },
     }, "A battle's held menu", Styles: Menus.Styles.ToDictionary(s => s.Id, s => new MenuInStyle(s.Lines, "screen")));

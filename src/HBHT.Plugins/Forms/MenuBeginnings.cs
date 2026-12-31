@@ -55,6 +55,9 @@ public static partial class MenuBeginnings
         .. Hints,
         .. Battles,
         .. BattleMenus,
+        .. Worlds,
+        .. Journals,
+        .. Backdrops,
         .. Parts,
     ];
 

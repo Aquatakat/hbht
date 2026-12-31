@@ -365,16 +365,17 @@ public partial class CinematicScreen : Control
         _fade.Color = Color.Color8(fade.R, fade.G, fade.B, fade.A);
     }
 
-    /// <summary>The caption box (<see cref="CaptionBox"/>) and its caption, in the main font.</summary>
+    /// <summary>The caption box (<see cref="CaptionBox"/>) and its caption, by the menu look <c>caption</c>.</summary>
     private sealed partial class CaptionView : Control
     {
         private readonly UiPainter _ui;
+        private readonly PluginSet _plugins;
         private readonly UiCanvas _on;
         private string? _caption;
 
         public CaptionView(PluginSet plugins)
         {
-            _ui = UiPainter.For(plugins);
+            (_ui, _plugins) = (UiPainter.For(plugins), plugins);
             _on = new UiCanvas(this);
             Name = "Captions";
             MouseFilter = MouseFilterEnum.Ignore;
@@ -402,10 +403,14 @@ public partial class CinematicScreen : Control
         {
             if (_caption is null)
                 return;
-            var layout = CaptionBox.Layout(_ui.Main.Layout, _caption, (int)Size.X, (int)Size.Y);
-            _ui.Panel(_on, layout.Panel);
-            var text = layout.Text;
-            _ui.Text(_on, _ui.Main, text.Text, text.X, text.Y, text.Bounds, CaptionBox.TextColor);
+            var look = _plugins.TryGet<MenuLookRecord>(MenuLooks.Caption) ?? new MenuLookRecord(MenuLooks.Caption);
+            var (band, text) = CaptionBox.Layout(_ui.Font(look).Layout, _caption, (int)Size.X, (int)Size.Y);
+            var box = new Rect2(band.Left, band.Top, band.Right - band.Left, band.Bottom - band.Top);
+            if (look.Box is { } style)
+                _ui.Box(_on, style, box);
+            else if (look.Slices is { } slices)
+                _ui.Slices(_on, slices, box);
+            _ui.Words(_on, look, text.Text, text.X, text.Y, bounds: text.Bounds);
         }
     }
 }

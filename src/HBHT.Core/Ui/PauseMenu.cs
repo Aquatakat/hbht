@@ -55,7 +55,6 @@ public sealed class PauseMenu
     /// <summary>The menu that's used for the pause menu, by whose transitions it opens and closes.</summary>
     private readonly MenuRecord? _record;
     private readonly FrameGate _frame = new(Cadence.MenuFrameTicks);
-    private TextLayout? _mainFont;
     /// <summary>In combat, whether it has the Party tab and Flee (<see cref="OpenCombat"/>); null in trek.</summary>
     private (bool PartyTab, bool CanFlee)? _combat;
     /// <summary>How the menu ends once the scroll has rolled up (<c>PauseMenu.Exit</c>).</summary>
@@ -309,8 +308,7 @@ public sealed class PauseMenu
                 screen: () => _host.Screen, unsaved: () => Unsaved);
         System.Cheat = _cheat;
         var (place, outdoors) = _where();
-        World = new WorldMenu(_game.Plugins, _game, _mainFont ??= TextLayout.Main(_game.Plugins),
-            place, outdoors);
+        World = new WorldMenu(_game.Plugins, _game, place, outdoors);
         Tab = tab;
         Position = (float)tab;
         TabsLocked = tabsLocked;
@@ -378,7 +376,7 @@ public sealed class PauseMenu
         else if (Tab == PauseTab.System)
             System.Step();
         var showing = Tab == PauseTab.World;
-        World.Step(showing, Sliding, showing && _stick.Held(MenuAction.Up), showing && _stick.Held(MenuAction.Down));
+        World.Step(showing, Sliding, !showing ? 0 : _stick.Held(MenuAction.Up) ? -1 : _stick.Held(MenuAction.Down) ? 1 : 0);
     }
 
     /// <summary>
@@ -661,16 +659,9 @@ public sealed class PauseMenu
     private static void Vertical(WorldMenu world, int by)
     {
         if (world.Journal is { } journal)
-        {
-            if (by < 0)
-                journal.Up();
-            else
-                journal.Down();
-        }
+            journal.Move(by);
         else
-        {
             world.MoveCursor(by);
-        }
     }
 
     /// <summary>Whether the tab showing can be left: the System tab from its list, the Party tab with no popup up, the World tab with no message or journal.</summary>
@@ -786,7 +777,7 @@ public sealed class PauseMenu
     /// <summary>
     /// Whether a direction held presses again, as the stick's do (<see cref="Repeat"/>) and a key's: up and down move the cursor on,
     /// and on the System tab, left and right a save, an option or the name entry's key. Left and right repeat nowhere else, and
-    /// the journal reads what's held itself (<see cref="JournalMenu.Step"/>).
+    /// the journal's menu goes by what's held itself (<see cref="JournalMenu.Held"/>).
     /// </summary>
     public bool HoldRepeats(MenuAction direction) => direction.IsDirection()
         && (Tab == PauseTab.System || (direction is MenuAction.Up or MenuAction.Down && !(Tab == PauseTab.World && World.Journal is not null)));

@@ -40,9 +40,6 @@ public sealed record MenuPiece(string Element, int Row, ScreenRect Box, ScreenRe
     /// <summary>What its box is filled with, or null for its look's. Where that moves, <see cref="MenuDrawn.Fill"/> has it.</summary>
     public Rgba? Fill { get; init; }
 
-    /// <summary>Its text's colour, or null for its look's.</summary>
-    public Rgba? Color { get; init; }
-
     /// <summary>What it's cut to, and what its image and text are, where what does that is moved itself.</summary>
     internal MenuClip? Cut { get; init; }
     internal MenuClip? CutInside { get; init; }
@@ -160,6 +157,8 @@ internal static class MenuLayout
         /// <summary>Its look in the slim font, where its text is too wide in the main one.</summary>
         public MenuPlan.CapParts? Slim;
         public TextRun? Run;
+        /// <summary>Its look, with its ink in place of the look's own colours.</summary>
+        public MenuLookRecord? Look = part?.Look;
         public RecordId? Image;
         public (int Width, int Height) ImageSize;
         /// <summary>How large its image is drawn, where it's at a scale of its own.</summary>
@@ -172,7 +171,7 @@ internal static class MenuLayout
         /// <summary>How solid it is, but for what's worked out as it's drawn.</summary>
         public float Opacity = 1;
         /// <summary>What its box is filled with, but for what's worked out as it's drawn, and its text's colour, or null for its look's.</summary>
-        public Rgba? Fill, Color;
+        public Rgba? Fill;
         public MenuMover? Mover;
         public MenuShownScene? Scene;
         public MenuShownScreen? Screen;
@@ -315,7 +314,7 @@ internal static class MenuLayout
             else if (scope.MovingBy(bind) is { } moving)
                 mover.Follow(first, colour, moving);
             else
-                mover.Go(first, MenuBinding.At(colour, MenuBinding.Number(scope[bind], colour)));
+                mover.Go(first, scope[bind] is Rgba its ? MenuBinding.Parts(its) : MenuBinding.At(colour, MenuBinding.Number(scope[bind], colour)));
         }
 
         void Go(MenuChannel channel, MenuValue<float>? value, float otherwise)
@@ -348,7 +347,7 @@ internal static class MenuLayout
                 IsChosen = node.IsChosen, AskedWidth = scope.Size(e.Width), AskedHeight = scope.Size(e.Height), MinWidth = scope.Whole(e.MinWidth) ?? 0, MinHeight = scope.Whole(e.MinHeight) ?? 0,
                 MaxWidth = scope.Whole(e.MaxWidth), MaxHeight = scope.Whole(e.MaxHeight), OffX = scope.Whole(e.X) ?? 0, OffY = scope.Whole(e.Y) ?? 0,
                 Opacity = part.Fades ? 1 : scope.Now(e.Opacity, 1) ?? 1,
-                Key = node.Key, IsNew = node.IsNew, List = node.List, Fill = e.Fill is null ? null : scope.Colour(e.Fill) ?? default(Rgba), Color = scope.Colour(e.Color),
+                Key = node.Key, IsNew = node.IsNew, List = node.List, Fill = e.Fill is null ? null : scope.Colour(e.Fill) ?? default(Rgba),
             };
             node.In.Add(made);
             if (part.Element.Change is { } change)
@@ -388,6 +387,8 @@ internal static class MenuLayout
                     (made.Slim, made.Layout) = (its, made.Buttons.Count > 0 ? slim.With([.. made.Buttons.Select(b => new TextInset(b.Width, b.Height))]) : slim);
                     made.TextWidth = Longest(made.Layout, made.Text);
                 }
+                if (e.Ink is { } ink && part.Look is { } look)
+                    made.Look = InkedIn(look, ink, scope);
             }
             if (e.Image is { } image && ((image.Bind is { } bind ? scope[bind] as RecordId? : null) ?? image.Given) is { Type: RecordTypes.Image } picture)
             {
@@ -442,6 +443,18 @@ internal static class MenuLayout
         }
 
         static int Rounded(float size) => Bound((long)MathF.Round(size, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>A look with an element's ink in place of its own colours.</summary>
+    private static MenuLookRecord InkedIn(MenuLookRecord look, MenuInk ink, MenuScope scope)
+    {
+        if (scope.Colour(ink.Color) is { } color)
+            look = look with { Color = color };
+        if (scope.Colour(ink.Pulse) is { } pulse && look.Chosen?.Pulse is { } its)
+            look = look with { Chosen = look.Chosen with { Pulse = its with { Color = pulse } } };
+        if (ink is { Shadow: null, ShadowX: null, ShadowY: null } || (ink.Shadow is null ? look.Shadow?.Color : scope.Colour(ink.Shadow)) is not { } shade)
+            return ink.Shadow is null ? look : look with { Shadow = null };
+        return look with { Shadow = new MenuShadow(shade, scope.Whole(ink.ShadowX) ?? look.Shadow?.X ?? 1, scope.Whole(ink.ShadowY) ?? look.Shadow?.Y ?? 1) };
     }
 
     private static MenuClipSide[] SidesOf(MenuClipping clip, MenuScope scope)
@@ -861,11 +874,11 @@ internal static class MenuLayout
         if (node.Part is { } part)
         {
             var map = e.Map is not null ? laid.MapOf(part.Name) : null;
-            if (part.Look is { Box: not null } or { Slices: not null } || node.Fill is not null || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null || node.Scene is not null || node.Screen is not null)
+            if (node.Look is { Box: not null } or { Slices: not null } || node.Fill is not null || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null || node.Scene is not null || node.Screen is not null)
             {
-                laid.Pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, part.Look, node.Image, node.Run, node.Slim?.Font ?? part.Font, node.Slim?.FontScale ?? part.FontScale, node.IsChosen, clip?.Box, within?.Box)
+                laid.Pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, node.Look, node.Image, node.Run, node.Slim?.Font ?? part.Font, node.Slim?.FontScale ?? part.FontScale, node.IsChosen, clip?.Box, within?.Box)
                 {
-                    Mover = mover, MovesItself = node.Mover is not null, Buttons = node.Buttons, ImageSize = node.Scaled, Fill = node.Fill, Color = node.Color, Cut = clip?.Moved, CutInside = within?.Moved, Map = map, Group = group, Scene = node.Scene, Screen = node.Screen,
+                    Mover = mover, MovesItself = node.Mover is not null, Buttons = node.Buttons, ImageSize = node.Scaled, Fill = node.Fill, Cut = clip?.Moved, CutInside = within?.Moved, Map = map, Group = group, Scene = node.Scene, Screen = node.Screen,
                 });
                 if (node.Scene is not null)
                     laid.Scenes.Add(laid.Pieces[^1]);

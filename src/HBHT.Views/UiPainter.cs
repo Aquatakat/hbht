@@ -76,6 +76,26 @@ public sealed class UiPainter
         return font;
     }
 
+    /// <summary>The font of a look, as large as that says.</summary>
+    public UiFont Font(MenuLookRecord look)
+    {
+        var game = _plugins.Singleton<GameRecord>();
+        var id = look.Font ?? (look.Slim is MenuSlim.Always ? game.SlimFont : game.MainFont);
+        return Font(id, look.Size is { } size && _plugins.Faces(id) is [{ Outline: { } outline }, ..] ? (float)Math.Clamp(size, 1, MenuRecord.MostTextSize) / Math.Max(outline.Size, 1) : 1);
+    }
+
+    /// <summary>Prints text as a look has it, over its shadow, for what the code lays out: the credits and a cinematic's captions.</summary>
+    /// <param name="bounds">What it wraps in and is cut to, or null for neither.</param>
+    public void Words(UiCanvas canvas, MenuLookRecord look, string text, int x, int y, float alpha = 1, ScreenRect? bounds = null)
+    {
+        var (font, color) = (Font(look), look.Color ?? new Rgba(255, 255, 255, 255));
+        var run = font.Layout.Print(text, x, y, bounds ?? new ScreenRect(x, y, int.MaxValue / 2, int.MaxValue / 2), color);
+        color = color with { A = (byte)(color.A * alpha) };
+        if (look.Shadow is { } shadow)
+            Text(canvas, font, run, shadow.X, shadow.Y, shadow.Color with { A = (byte)(shadow.Color.A * color.A / 255) }, isPlain: true);
+        Text(canvas, font, run, 0, 0, color);
+    }
+
     private OutlineGlyphs GlyphsOf(FontFace face) => _outlines.TryGetValue(face.Record.Id, out var glyphs) ? glyphs : _outlines[face.Record.Id] = new OutlineGlyphs(face);
 
     /// <summary>
@@ -296,16 +316,6 @@ public sealed class UiPainter
     }
 
     /// <summary>
-    /// Draws an image at (x, y) at its own size, with what's painted into it covered by <paramref name="patches"/> of
-    /// plain parchment (<see cref="UiImages.Plain"/>), times a colour. A tab beside the one showing is faded by it.
-    /// </summary>
-    public void Plain(UiCanvas canvas, RecordId image, IReadOnlyList<PlainImage.Patch> patches, int x, int y, Rgba color)
-    {
-        if (Images.Plain(image, patches) is { } texture)
-            texture.DrawRect(canvas.Item, new Rect2(x, y, texture.GetSize()), false, canvas.Tint(color));
-    }
-
-    /// <summary>
     /// Where to read a source rectangle from so that scaling it samples as the RDP does: its first
     /// pixel on the first texel's centre and each next one a step of the scale on, where Godot's
     /// first sample is half a step in.
@@ -314,19 +324,6 @@ public sealed class UiPainter
     {
         var step = source.Size / drawn;
         return new Rect2(source.Position + (Vector2.One - step) / 2, source.Size);
-    }
-
-    /// <summary>
-    /// Draws part of an image: <paramref name="source"/>, in the image's pixels, at (x, y) at its own
-    /// size or scaled to <paramref name="size"/>. The journal cuts its parchment's faded edges from the book's image with it.
-    /// </summary>
-    public void Cut(UiCanvas canvas, RecordId image, Rect2I source, int x, int y, Vector2I? size = null, Rgba? color = null, bool mirror = false)
-    {
-        if (Images.Get(image) is not { } texture)
-            return;
-        var drawn = size ?? source.Size;
-        texture.DrawRectRegion(canvas.Item, new Rect2(x, y, mirror ? -drawn.X : drawn.X, drawn.Y), Sampled(source, drawn),
-            color is { } c ? canvas.Tint(c) : White(canvas));
     }
 
     public static Color Color8(Rgba c) => Color.Color8(c.R, c.G, c.B, c.A);

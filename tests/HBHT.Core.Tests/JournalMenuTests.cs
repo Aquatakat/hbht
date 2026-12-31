@@ -1,135 +1,74 @@
+using HBHT.Core.Menus;
 using HBHT.Core.Ui;
+using HBHT.Plugins;
 
 namespace HBHT.Core.Tests;
 
-/// <summary>The journal's list (<c>Journal</c>, <c>WidgetScrollList</c>), with the test font's 11-pixel lines.</summary>
+/// <summary>Which entry of the journal's the player is at, and how it comes and goes.</summary>
 public class JournalMenuTests
 {
-    private static readonly TextLayout Font = new(TextLayoutTests.Font());
+    private static JournalMenu Journal(int entries, int newest = -1) => new([.. Enumerable.Range(0, entries).Select(i => new JournalEntry($"{i}", i == newest))], "none");
 
-    /// <summary>One-line entries, 15 apart with the gap, between the blank lines at either end.</summary>
-    private static JournalMenu Journal(int entries, int newest = -1) =>
-        new(Font, [.. Enumerable.Range(0, entries).Select(i => ("a", i == newest))], "none");
-
-    private static void Ticks(JournalMenu journal, int ticks)
-    {
-        for (var i = 0; i < ticks; i++)
-            journal.Step();
-    }
+    [Theory]
+    [InlineData(20, -1, 19)]
+    [InlineData(20, 19, 19)]
+    [InlineData(20, 7, 7)]
+    [InlineData(1, -1, 0)]
+    [InlineData(0, -1, 0)]
+    public void ItOpensOnTheNewestOrTheLast(int entries, int newest, int on) => Assert.Equal(on, Journal(entries, newest).Cursor);
 
     [Fact]
-    public void TheEntriesGoBetweenBlankLinesFourApart()
+    public void UpAndDownGoFromEntryToEntryAndEveryPressCounts()
     {
         var journal = Journal(3);
-        Assert.Equal(["  ", "a", "a", "a", "  "], journal.Items.Select(i => i.Text));
-        Assert.Equal([0, 15, 30, 45, 60], journal.Items.Select(i => i.Top));
-        Assert.Equal(71, journal.ListHeight);
+        journal.Move(1);
+        Assert.Equal((2, 1), (journal.Cursor, journal.Steps));
+        for (var i = 0; i < 4; i++)
+            journal.Move(-1);
+        Assert.Equal((0, -3), (journal.Cursor, journal.Steps));
+        Assert.False(journal.Point(3));
+        Assert.True(journal.Point(1));
+        Assert.Equal((1, -3), (journal.Cursor, journal.Steps));
+
+        var none = Journal(0);
+        none.Move(-1);
+        none.Move(1);
+        Assert.Equal(0, none.Cursor);
+        Assert.False(none.Point(0));
     }
 
     [Fact]
-    public void AnEmptyJournalSaysSo()
+    public void OnceClosedItTakesNothingAndIsGoneInFiveTicks()
     {
-        Assert.Equal(["  ", "none", "  "], Journal(0).Items.Select(i => i.Text));
-    }
-
-    [Fact]
-    public void ALongJournalOpensAtTheFootAndAShortOneAtTheTop()
-    {
-        Assert.Equal(0, Journal(3).Scroll);
-        // 22 items: the last blank's foot at 326, brought up to 190.
-        var journal = Journal(20, newest: 19);
-        Assert.Equal((20, -136), (journal.Highlight, journal.Scroll));
-        Assert.True(journal.Items[20].Newest);
-    }
-
-    [Fact]
-    public void UpBringsTheFirstEntryAboveTheViewDownToItsTop()
-    {
-        var journal = Journal(20, newest: 19);
-        // Item 9's top is at 30 + 135 − 136 = 29, a pixel above the view.
-        journal.Up();
-        Assert.Equal(9, journal.Highlight);
-        Ticks(journal, 1);
-        Assert.Equal(-135, journal.Scroll);
-        journal.Up();
-        Assert.Equal(8, journal.Highlight);
-        // 15 pixels at 5 a tick.
-        Ticks(journal, 2);
-        Assert.Equal(-125, journal.Scroll);
-        Ticks(journal, 1);
-        Assert.Equal(-120, journal.Scroll);
-    }
-
-    [Fact]
-    public void PressesWhileTheListMovesSendItFurtherInTheTimeOfOne()
-    {
-        var journal = Journal(20, newest: 19);
-        journal.Up();
-        Ticks(journal, 1);
-        // Three entries of 15 pixels, in the 3 ticks one takes.
-        for (var i = 0; i < 3; i++)
-            journal.Up();
-        Assert.Equal(6, journal.Highlight);
-        Ticks(journal, 3);
-        Assert.Equal(-90, journal.Scroll);
-        // The next alone goes at its own pace again.
-        journal.Up();
-        Ticks(journal, 1);
-        Assert.Equal(-85, journal.Scroll);
-    }
-
-    [Fact]
-    public void DownBringsTheNextEntryBelowTheViewUpToItsFootAndStopsAtTheEnd()
-    {
-        var journal = Journal(20);
-        Assert.Equal(-136, journal.Scroll);
-        journal.Down();
-        Ticks(journal, 1);
-        Assert.Equal(-136, journal.Scroll);
-
-        while (journal.Highlight > 0)
-        {
-            journal.Up();
-            Ticks(journal, 40);
-        }
-        Assert.Equal(0, journal.Scroll);
-        // Item 12's foot is at 30 + 180 + 11 = 221, a pixel below.
-        journal.Down();
-        Assert.Equal(12, journal.Highlight);
-        Ticks(journal, 1);
-        Assert.Equal(-1, journal.Scroll);
-    }
-
-    [Fact]
-    public void AHeldDirectionKeepsScrollingWithNoWait()
-    {
-        var journal = Journal(20);
-        for (var i = 0; i < 40; i++)
-            journal.Step(upHeld: true);
-        Assert.Equal(0, journal.Scroll);
-    }
-
-    [Fact]
-    public void TheBookFadesSixtyATickAndTheArrowsShowWhereThereIsMore()
-    {
-        var journal = Journal(20);
-        var alphas = new List<int>();
+        var journal = Journal(3);
         for (var i = 0; i < 5; i++)
-        {
-            journal.Step();
-            alphas.Add(journal.Alpha);
-        }
-        Assert.Equal([60, 120, 180, 240, 255], alphas);
-        // At the foot: more above, none below.
-        Assert.Equal((150, 0), (journal.UpArrow, journal.DownArrow));
-        Ticks(journal, 4);
-        Assert.Equal(255, journal.UpArrow);
-
+            journal.Step(-1);
+        Assert.Equal((255, -1), (journal.Alpha, journal.Held));
         journal.Close();
-        Ticks(journal, 4);
-        Assert.Equal(15, journal.Alpha);
-        Assert.False(journal.Closed);
-        Ticks(journal, 1);
+        journal.Move(-1);
+        Assert.False(journal.Point(0));
+        Assert.Equal((2, 0, 0), (journal.Cursor, journal.Steps, journal.Held));
+        for (var i = 0; i < 4; i++)
+            journal.Step(-1);
+        Assert.Equal((false, 0), (journal.Closed, journal.Held));
+        journal.Step();
         Assert.True(journal.Closed);
+    }
+
+    [Fact]
+    public void ItsModelSaysTheEntryItsOnAndTheNoteWhereThereAreNone()
+    {
+        var journal = Journal(3, newest: 1);
+        var model = new JournalModel(journal);
+        Assert.Equal(("1", true, 2, ""), (model.Value(MenuModels.ReadText), model.Value(MenuModels.ReadNew), model.Value(MenuModels.ReadNumber), model.Value(MenuModels.NoEntries)));
+        var version = model.Version;
+        journal.Step();
+        Assert.Equal(version, model.Version);
+        journal.Move(1);
+        Assert.NotEqual(version, model.Version);
+        Assert.Equal(("2", false, 3), (model.Value(MenuModels.ReadText), model.Value(MenuModels.ReadNew), model.Value(MenuModels.ReadNumber)));
+
+        var none = new JournalModel(Journal(0));
+        Assert.Equal(("", 0, "none", 0), (none.Value(MenuModels.ReadText), none.Value(MenuModels.ReadNumber), none.Value(MenuModels.NoEntries), none.Rows(MenuModels.Entries)));
     }
 }

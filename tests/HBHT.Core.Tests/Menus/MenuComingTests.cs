@@ -175,12 +175,12 @@ public sealed class MenuComingTests(MenuWorld world) : IClassFixture<MenuWorld>
     {
         var fill = new MenuValue<Rgba>("kind", null, [new("Mid", Red), new("High", Blue)]);
         var model = new Places();
-        var run = world.Run(model, Of(("a", new(Width: Px(10), Height: Px(10), Fill: fill, Tint: new Rgba(255, 255, 255, 51))), ("t", new(Text: "a", Look: Look, Color: fill))));
+        var run = world.Run(model, Of(("a", new(Width: Px(10), Height: Px(10), Fill: fill, Tint: new Rgba(255, 255, 255, 51))), ("t", new(Text: "a", Look: Look, Ink: new MenuInk(fill)))));
         foreach (var (name, colour) in new[] { ("Low", Red), ("High", Blue), ("Mid", Red) })
         {
             model.Call(name);
             Tick(run, model);
-            Assert.Equal((colour with { A = 51 }, colour), (Drawn(run, "a").Fill!.Value, run.Pieces[IndexOf(run, "t", -1)].Color!.Value));
+            Assert.Equal((colour with { A = 51 }, colour), (Drawn(run, "a").Fill!.Value, run.Pieces[IndexOf(run, "t", -1)].Look!.Color!.Value));
         }
     }
 

@@ -112,7 +112,7 @@ internal sealed record MenuScope(IMenuModel Model, MenuModel Known, MenuListInfo
     {
         if (value is not { Bind: { } bind } its)
             return value?.Given;
-        return MovingBy(bind) is null ? MenuBinding.Colour(MenuBinding.At(its, MenuBinding.Number(this[bind], its))) : null;
+        return MovingBy(bind) is not null ? null : this[bind] switch { Rgba given => given, null => null, var at => MenuBinding.Colour(MenuBinding.At(its, MenuBinding.Number(at, its))) };
     }
 
     /// <summary>A number of an element's own, whether or not it moves.</summary>

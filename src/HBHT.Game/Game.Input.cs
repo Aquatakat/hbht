@@ -195,44 +195,19 @@ public partial class Game
             GetViewport().SetInputAsHandled();
             return true;
         }
-        var click = Views.UiPointer.Clicked(e);
-        if (e is not InputEventMouse mouse || !click && (e is not InputEventMouseMotion || Views.UiPointer.Still))
-            return false;
-        int? choice = null;
-        switch (session.Mode)
-        {
-            case GameMode.Backdrop when _backdrop?.Page is { Layout: { } page }:
-                if (page.Choices.Count == 0)
-                    break;
-                var screen = _backdrop.Screen;
-                var frame = Views.UiScreen.FrameOrigin(screen.CanvasSize);
-                choice = Views.UiPointer.BlockAt(page.Choices, screen.ToCanvas(mouse.Position) - frame);
-                if (choice is { } row)
-                {
-                    Pointed(session, Core.Ui.Pointed.Backdrop, row);
-                }
-                else
-                    return click;
-                break;
-            default:
-                return false;
-        }
-        if (click)
-            PointerPress(MenuAction.Accept);
-        else if (choice is null)
-            return false;
-        else
-            ShowPressed(session);
-        GetViewport().SetInputAsHandled();
-        return true;
+        return false;
     }
 
     /// <summary>The menu that's a record and takes the pointer in a mode, and what a tape calls it, or null while it isn't up.</summary>
     private (Views.MenuView View, Pointed On)? MenuUp(GameMode mode)
     {
-        if (mode is not (GameMode.Conversation or GameMode.CutScene or GameMode.Popup))
-            return null;
-        var (view, on) = mode == GameMode.Popup ? (_popups?.Up, Core.Ui.Pointed.Popup) : (_box, Core.Ui.Pointed.Box);
+        var (view, on) = mode switch
+        {
+            GameMode.Popup => (_popups?.Up, Core.Ui.Pointed.Popup),
+            GameMode.Conversation or GameMode.CutScene => (_box, Core.Ui.Pointed.Box),
+            GameMode.Backdrop => (_backdrop?.View, Core.Ui.Pointed.Backdrop),
+            _ => default,
+        };
         return view is { Visible: true, Menu.Model.Shown: true } ? (view, on) : null;
     }
 

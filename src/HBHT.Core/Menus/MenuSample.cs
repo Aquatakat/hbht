@@ -31,8 +31,18 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
     private bool _comesBack;
     // How long what moves by itself has.
     private int _moved;
+    private bool _hasNoCursor;
 
     public MenuKind Kind => kind;
+
+    /// <summary>Whether none of its lists' rows is the one chosen, as beside another tab.</summary>
+    public bool HasNoCursor { get => _hasNoCursor; init => _hasNoCursor = value; }
+
+    /// <summary>The row its cursors are on to begin with.</summary>
+    public int Starts { get; init; }
+
+    /// <summary>The values that go by the row its first list's cursor is on, or null for a kind with none.</summary>
+    public Func<string, int, object?>? ByCursor { get; init; }
 
     /// <summary>Whether something moves by itself.</summary>
     public bool Moves => _moves is not null || play is not null;
@@ -74,14 +84,14 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
 
     public int Version { get; private set; } = 1;
 
-    public object? Value(string name) => MenuModels.Of(kind).Value(name) is { IsMoving: true } ? Moving(name) : play?.Turns?.LastOrDefault(t => t.At <= _moved && t.Name == name).Value ?? _values[name];
+    public object? Value(string name) => MenuModels.Of(kind).Value(name) is { IsMoving: true } ? Moving(name) : play?.Turns?.LastOrDefault(t => t.At <= _moved && t.Name == name).Value ?? (_values.TryGetValue(name, out var its) ? its : ByCursor!(name, Cursor(MenuModels.Of(kind).Lists[0].Name)));
 
     public string[] Transitions(bool isClosing) =>
         kind == MenuKind.Pause ? PauseFrame.Names(isClosing, (PauseTab)(int)_values[MenuModels.Tab]!, (bool)_values[MenuModels.TabAlone]!) : isClosing ? MenuTracks.Closing : MenuTracks.Opening;
 
     public int Rows(string list) => _lists[list].Count;
 
-    public int Cursor(string list) => _cursors.GetValueOrDefault(list);
+    public int Cursor(string list) => HasNoCursor ? -1 : _cursors.GetValueOrDefault(list, Starts);
 
     public object? Value(string list, int row, string name) => _lists[list][row][name] is Func<int, float> its ? its(_moved) : _lists[list][row][name];
 
@@ -109,7 +119,7 @@ public sealed class MenuSample(MenuKind kind, IReadOnlyDictionary<string, object
     /// <summary>Has it be another of its kind from now on, so that what its menu glides does.</summary>
     public void Become(MenuSample other)
     {
-        (_values, _lists, _moves, Map, Beside, _moved) = (other._values, other._lists, other._moves, other.Map, other.Beside, 0);
+        (_values, _lists, _moves, Map, Beside, _moved, _hasNoCursor) = (other._values, other._lists, other._moves, other.Map, other.Beside, 0, other._hasNoCursor);
         _cursors.Clear();
         Version++;
     }
@@ -181,6 +191,8 @@ public static partial class MenuSituations
             ("system", _) => Of(MenuKind.System, isAlone || isBattle ? "battle" : "trek"),
             ("party", _) when isAlone => Of(MenuKind.Barter, "buying"),
             ("party", _) => Of(MenuKind.Party, isBattle ? "paused-battle" : "inventory"),
+            ("world", _) when !isAlone && !isBattle => Of(MenuKind.World, "found"),
+            ("journal", _) when !isAlone && !isBattle => Of(MenuKind.Journal, "some-entries"),
             _ => null,
         };
 
@@ -358,6 +370,9 @@ public static partial class MenuSituations
         MenuKind.Hint => Hint,
         MenuKind.Battle => Battle,
         MenuKind.BattleMenu => BattleMenu,
+        MenuKind.World => World,
+        MenuKind.Journal => Journal,
+        MenuKind.Backdrop => Backdrop,
         MenuKind.Part => Part,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "This kind of menu has nothing made up to show."),
     };

@@ -46,12 +46,12 @@ public sealed partial class GameSessionTests
 
     private bool NewEntryWaiting(GameSession session) => session.Game.Flags.Peek(session.Game.Flags.Handle(session.Game.StateFlagsRecord.NewJournalEntry));
 
-    private IReadOnlyList<JournalItem> OpenJournal(GameState game)
+    private IReadOnlyList<JournalEntry> OpenJournal(GameState game)
     {
-        var menu = new WorldMenu(Data.Set, game, TextLayout.Main(Data.Set), null, outdoors: false);
+        var menu = new WorldMenu(Data.Set, game, null, outdoors: false);
         menu.MoveCursor(1);
         menu.Accept();
-        return menu.Journal!.Items;
+        return menu.Journal!.Entries;
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public sealed partial class GameSessionTests
         Assert.True(flags.IsSet(RecordId.Decimal(RecordTypes.Flag, 154)));
         Assert.Equal(31, TicksToJournalNotice(session));
         Assert.Equal(RecordId.Decimal(RecordTypes.Journal, 14), flags.NewestJournalEntry);
-        Assert.True(Assert.Single(OpenJournal(session.Game), e => e.Text.StartsWith("We killed the goblin king Kitarak")).Newest);
+        Assert.True(Assert.Single(OpenJournal(session.Game), e => e.Text.StartsWith("We killed the goblin king Kitarak")).IsNew);
     }
 
     [Fact]
@@ -169,15 +169,14 @@ public sealed partial class GameSessionTests
 
         // Reading entry 32's flag brings the network up to date as the journal is listed, which adds Kitarak's entry: listed
         // after the lighthouse's, as it came after, but not in the newest's colour, which the next opening shows.
-        // A blank line comes first and last.
-        var items = OpenJournal(game).Skip(1).SkipLast(1).ToList();
+        var items = OpenJournal(game);
         Assert.Equal(2, items.Count);
         Assert.StartsWith("Lighthouse light is back on!", items[0].Text);
         Assert.StartsWith("We killed the goblin king Kitarak", items[1].Text);
-        Assert.False(items[1].Newest);
+        Assert.False(items[1].IsNew);
         Assert.Equal([RecordId.Decimal(RecordTypes.Journal, 32), RecordId.Decimal(RecordTypes.Journal, 14)], flags.JournalOrder);
         Assert.True(flags.Peek(flags.Handle(game.StateFlagsRecord.NewJournalEntry)));
-        Assert.True(OpenJournal(game).Single(i => i.Text.StartsWith("We killed")).Newest);
+        Assert.True(OpenJournal(game).Single(i => i.Text.StartsWith("We killed")).IsNew);
     }
 
     private static readonly short[] Mixed = new short[2 * 735];

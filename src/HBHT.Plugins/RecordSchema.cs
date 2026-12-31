@@ -688,7 +688,8 @@ public static class RecordSchema
     private static JsonObject BoundSchema(Type of, JsonObject given, JsonObject otherwise)
     {
         // A row's own values are said by what the element calls a row, which no schema knows.
-        bool Fits(MenuValueInfo v) => of == typeof(Records.MenuGiven) || (of == typeof(RecordId) ? v.Kind == MenuValueKind.Image : of == typeof(bool) ? v.Kind == MenuValueKind.Flag : v.IsNumeric || v.Kind == MenuValueKind.Choice);
+        bool Fits(MenuValueInfo v) => of == typeof(Records.MenuGiven) || (of == typeof(RecordId) ? v.Kind == MenuValueKind.Image : of == typeof(bool) ? v.Kind == MenuValueKind.Flag
+            : v.IsNumeric || v.Kind == MenuValueKind.Choice || of == typeof(Records.Rgba) && v.Kind == MenuValueKind.Color);
         var properties = new JsonObject
         {
             [Records.MenuValueConverter.Bind] = new JsonObject

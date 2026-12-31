@@ -2,8 +2,18 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;
 
-/// <summary>A line of the credits as it stands: its text, its top on the screen, and its colour with its alpha.</summary>
-public readonly record struct CreditsLine(string Text, int Y, Rgba Color);
+/// <summary>What a line of the credits is.</summary>
+public enum CreditsPart
+{
+    Heading,
+    Name,
+    /// <summary>"The End".</summary>
+    End,
+}
+
+/// <summary>A line of the credits as it stands: its text, its top on the screen with every line <see cref="CreditsRoll.LineHeight"/> tall, and how solid it is, to 255.</summary>
+/// <param name="Middle">Twice how far down the middle of all that goes with it is, its card, from which whoever draws it in a taller font has it as much further.</param>
+public readonly record struct CreditsLine(string Text, int Y, CreditsPart Part, int Alpha, int Middle);
 
 /// <summary>
 /// The credits (game mode 0x13, the credits widget, <c>Credits.Step</c> at <c>0x8002c6d8</c> in 1.0) over a black screen:
@@ -17,7 +27,7 @@ public readonly record struct CreditsLine(string Text, int Y, Rgba Color);
 /// tick at a time, so it runs as the original's would at 60 frames a second.
 /// </para>
 /// <para>
-/// Each card is its heading over its names, 11 pixels a line in the main font and centred across, a name with a
+/// Each card is its heading over its names, 11 pixels a line and centred across, a name with a
 /// newline in it taking a line more. Every card starts with its top at the screen's foot. One shown alone is moved up
 /// by half its height and the screen's (<c>Credits.StepCards</c>, <c>0x8002c7b8</c>), which centres it, and fades in
 /// by 4 a tick, holds 120 ticks and fades out by 4. The next is set up on the tick after, and the cards before the
@@ -30,8 +40,8 @@ public readonly record struct CreditsLine(string Text, int Y, Rgba Color);
 /// </remarks>
 public sealed class CreditsRoll
 {
-    /// <summary>The headings' colour, the names' and "The End"'s (<c>Credits.Start</c>, <c>0x8002c22c</c> on).</summary>
-    public static readonly Rgba Heading = new(225, 225, 0, 255), Name = new(225, 225, 225, 255), EndColor = new(255, 255, 255, 255);
+    /// <summary>A line's height in 1.0's main font. How long the credits take goes by this, whatever font they're drawn in.</summary>
+    public const int LineHeight = 11;
 
     /// <summary>The ticks a card shown alone holds at full strength (120.0 / delta frames), and "The End" (240 frames).</summary>
     public const int CardHold = 120, EndHold = 240;
@@ -56,7 +66,7 @@ public sealed class CreditsRoll
     }
 
     private readonly List<Card> _cards;
-    private readonly int _shown, _lineHeight, _screenHeight;
+    private readonly int _shown, _screenHeight;
     private readonly string _end;
     private State _state;
     private int _timer = Opening, _current, _hold;
@@ -64,12 +74,10 @@ public sealed class CreditsRoll
     private int _endAlpha;
     private bool _endShown;
 
-    /// <param name="lineHeight">A line's height in the main font (<see cref="TextLayout.LineHeight"/>): 11.</param>
     /// <param name="screenHeight">The screen's height, 240 on the console's.</param>
     /// <param name="ending">Whether the ending started them, so they can't be skipped and end with "The End".</param>
-    public CreditsRoll(CreditsRecord credits, int lineHeight, int screenHeight, bool ending = false)
+    public CreditsRoll(CreditsRecord credits, int screenHeight, bool ending = false)
     {
-        _lineHeight = lineHeight;
         _screenHeight = screenHeight;
         _shown = Math.Min(credits.Shown, credits.Cards.Count);
         _end = credits.End;
@@ -102,12 +110,12 @@ public sealed class CreditsRoll
                 {
                     var height = Height(card.Lines[i]);
                     if (y < _screenHeight && y + height > 0)
-                        yield return new CreditsLine(card.Lines[i], y, (i == 0 ? Heading : Name) with { A = (byte)card.Alpha });
+                        yield return new CreditsLine(card.Lines[i], y, i == 0 ? CreditsPart.Heading : CreditsPart.Name, card.Alpha, 2 * card.Y + card.Height);
                     y += height;
                 }
             }
             if (_endShown && _endAlpha > 0)
-                yield return new CreditsLine(_end, (_screenHeight - _lineHeight) / 2, EndColor with { A = (byte)_endAlpha });
+                yield return new CreditsLine(_end, (_screenHeight - LineHeight) / 2, CreditsPart.End, _endAlpha, 2 * ((_screenHeight - LineHeight) / 2) + LineHeight);
         }
     }
 
@@ -140,7 +148,7 @@ public sealed class CreditsRoll
     }
 
     /// <summary>A line's height: a line of the font for each line of the string, its newlines with it.</summary>
-    private int Height(string line) => _lineHeight * (1 + line.Count(c => c == '\n'));
+    private static int Height(string line) => LineHeight * (1 + line.Count(c => c == '\n'));
 
     private void StepCard()
     {

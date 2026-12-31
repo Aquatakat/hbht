@@ -49,45 +49,4 @@ public sealed class UiImages(PluginSet plugins)
             data.Resize(drawn.X, drawn.Y, Image.Interpolation.Lanczos);
         return data;
     }
-
-    // Keyed by the patches list too (by reference: each view passes one static list), so one image patched two ways is two textures.
-    private readonly Dictionary<(RecordId, IReadOnlyList<PlainImage.Patch>), Texture2D?> _plain = [];
-
-    /// <summary>
-    /// An image with what's painted into it covered by plain parchment from elsewhere in it (<see cref="PlainImage"/>),
-    /// made the first time it's asked for, or null if no plugin has the image.
-    /// </summary>
-    public Texture2D? Plain(RecordId image, IReadOnlyList<PlainImage.Patch> patches)
-    {
-        if (_plain.TryGetValue((image, patches), out var plain))
-            return plain;
-        if (Pixels(image) is { } data)
-        {
-            var (width, height) = (data.GetWidth(), data.GetHeight());
-            var bytes = data.GetData();
-            PlainImage.Apply(bytes, width, height, patches);
-            plain = ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rgba8, bytes));
-        }
-        return _plain[(image, patches)] = plain;
-    }
-
-    private readonly Dictionary<(RecordId, int, int, int, int), Texture2D?> _feathered = [];
-
-    /// <summary>
-    /// An image faded out at its edges with round corners, by the feathered boxes' own ramp (<see cref="EdgeFeather"/>),
-    /// made the first time it's asked for, or null if no plugin has the image.
-    /// </summary>
-    public Texture2D? Feathered(RecordId image, int left, int top, int right, int bottom)
-    {
-        if (_feathered.TryGetValue((image, left, top, right, bottom), out var feathered))
-            return feathered;
-        if (Pixels(image) is { } data)
-        {
-            var (width, height) = (data.GetWidth(), data.GetHeight());
-            var bytes = data.GetData();
-            EdgeFeather.Apply(bytes, width, height, left, top, right, bottom, BoxStyle.Popup.Ramp!);
-            feathered = ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rgba8, bytes));
-        }
-        return _feathered[(image, left, top, right, bottom)] = feathered;
-    }
 }

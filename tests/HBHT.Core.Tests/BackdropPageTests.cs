@@ -1,82 +1,21 @@
-using System.Text.Json;
+using HBHT.Core.Menus;
 using HBHT.Core.Scripts;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Assets;
 using HBHT.Plugins.Records;
-using static HBHT.Core.Tests.TextData;
 
 namespace HBHT.Core.Tests;
 
 public class BackdropPageTests
 {
-    private static BackdropPage Page(BackdropStyle? style = null) => new(new TextLayout(TextLayoutTests.Font()), style ?? BackdropStyle.Book);
-
-    private static readonly BackdropRecord Scroll = new(RecordId.Decimal(RecordTypes.Backdrop, 4), RecordId.Hex(RecordTypes.Image, 0x3608),
-        new Rgba(103, 70, 60, 255), MenuPulse.ScrollFrom, MenuPulse.ScrollTo, Narrow: true);
-
     private static ScriptPage Node(string text, params string[] choices) =>
         new(new ScriptLine(0, null, text), [.. choices.Select((c, i) => new ScriptLine(i + 1, null, c))]);
 
     [Fact]
-    public void TheTextStartsAt64And30AndWrapsAt256AboveY205()
-    {
-        var layout = Page().Show(Node("a"));
-
-        Assert.Equal(new TextBlock("a", 64, 30, new ScreenRect(64, 30, 256, 205)), layout.Text);
-        Assert.Empty(layout.Choices);
-    }
-
-    [Fact]
-    public void ChoicesAreNeverAboveY55()
-    {
-        // One line is 11 tall, and 4 below it is 45.
-        var layout = Page().Show(Node("a", "b", "c"));
-
-        Assert.Equal(new TextBlock("b", 75, 55, new ScreenRect(75, 55, 256, 205)), layout.Choices[0]);
-        Assert.Equal(new TextBlock("c", 75, 70, new ScreenRect(75, 55, 256, 205)), layout.Choices[1]);
-    }
-
-    [Fact]
-    public void ChoicesAre4BelowATallText()
-    {
-        // Five lines are 55 tall: 30 + 55 + 4 = 89. A choice of two lines is 22, and 4 between.
-        var layout = Page().Show(Node(Lines(5), Lines(2), "c"));
-
-        Assert.Equal((89, 115), (layout.Choices[0].Y, layout.Choices[1].Y));
-    }
-
-    [Fact]
-    public void ANarrowBackdropNarrowsOnlyItsText()
-    {
-        var layout = Page(BackdropStyle.Of(Scroll)).Show(Node("a", "b"));
-
-        Assert.Equal(240, layout.Text.Bounds.Right);
-        Assert.Equal(256, layout.Choices[0].Bounds.Right);
-        Assert.Equal(256, BackdropStyle.Of(Scroll with { Narrow = false }).TextRight);
-    }
-
-    [Fact]
-    public void TheListSlidesToKeepTheCursorsChoiceInsideTheMenu()
-    {
-        // A choice of three lines is 33 tall, 37 with the gap. The one-line text pushes the list down 10, to 55.
-        var page = Page();
-        page.Show(Node("a", [.. Enumerable.Range(0, 8).Select(_ => Lines(3))]));
-        Assert.Equal(55, page.Layout!.Choices[0].Y);
-
-        // The fifth's top is at 55 + 4 × 37 = 203, its foot 31 past 205: the list slides up 31, cutting the first.
-        page.MoveCursor(4);
-        Assert.Equal((24, 172), (page.Layout.Choices[0].Y, page.Layout.Choices[4].Y));
-        Assert.Equal(new ScreenRect(75, 55, 256, 205), page.Layout.Choices[0].Bounds);
-
-        page.MoveCursor(-4);
-        Assert.Equal(55, page.Layout.Choices[0].Y);
-    }
-
-    [Fact]
     public void TheCursorWrapsAndANewNodePutsItOnTheFirstChoice()
     {
-        var page = Page();
+        var page = new BackdropPage(null);
         page.Show(Node("a", "b", "c", "d"));
         page.MoveCursor(-1);
         Assert.Equal(2, page.Highlight);
@@ -87,25 +26,13 @@ public class BackdropPageTests
         page.Show(Node("e", "f", "g"));
 
         Assert.Equal(0, page.Highlight);
-        Assert.Equal("e", page.Layout!.Text.Text);
-    }
-
-    [Fact]
-    public void TheSlideIsKeptFromNodeToNode()
-    {
-        // As the original never resets it: after a one-line text's 10, five lines' choices are 14 below, not 4.
-        var page = Page();
-        page.Show(Node("a", "b"));
-
-        var layout = page.Show(Node(Lines(5), "c"));
-
-        Assert.Equal(99, layout.Choices[0].Y);
+        Assert.Equal("e", page.Shown!.Line.Text);
     }
 
     [Fact]
     public void ThePageFadesInAndOutAtTheJournals60AFrame()
     {
-        var page = Page();
+        var page = new BackdropPage(null);
         page.Show(Node("a"));
         var alphas = new List<int>();
         for (var i = 0; i < 5; i++)
@@ -124,36 +51,21 @@ public class BackdropPageTests
     }
 
     [Fact]
-    public void TheCursorsChoicePulsesAStepATick()
+    public void ItsModelHasTheLookItsScriptNamesAndTheBooksWhereThatNamesNone()
     {
-        // The book's pulse, from (100, 100, 100, 100) toward white, 7 a step: 19 steps up and 19 back, 38 ticks.
-        var page = Page();
-        page.Show(Node("a", "b"));
-        page.Step();
-        Assert.Equal(new Rgba(107, 107, 107, 107), page.HighlightNow);
-        for (var i = 1; i < 19; i++)
-            page.Step();
-        Assert.Equal(new Rgba(233, 233, 233, 233), page.HighlightNow);
-        for (var i = 0; i < 19; i++)
-            page.Step();
-        Assert.Equal(MenuPulse.ScrollFrom, page.HighlightNow);
-    }
+        var stone = new BackdropRecord(RecordId.Decimal(RecordTypes.Backdrop, 10), RecordId.Hex(RecordTypes.Image, 0x3602), new Rgba(1, 2, 3, 255), new Rgba(4, 5, 6, 255), new Rgba(7, 8, 9, 255),
+            new TextShadow(new Rgba(217, 209, 204, 177), 1, -1), Narrow: true);
+        var page = new BackdropPage(stone, isHelp: true);
+        page.Show(Node("a", "b", "c"));
+        page.MoveCursor(1);
+        var model = new BackdropModel(page);
+        Assert.Equal((stone.Picture, stone.TextColor, stone.PulseFrom, stone.PulseTo), (model.Value(MenuModels.PagePicture), model.Value(MenuModels.PageColor), model.Value(MenuModels.PulseFrom), model.Value(MenuModels.PulseTo)));
+        Assert.Equal((stone.Shadow!.Value.Color, 1, -1, true, true),
+            (model.Value(MenuModels.PageShadow), model.Value(MenuModels.PageShadowX), model.Value(MenuModels.PageShadowY), model.Value(MenuModels.PageNarrow), model.Value(MenuModels.PageHelp)));
+        Assert.Equal((2, 1, "c", 2), (model.Rows(MenuModels.Choices), model.Cursor(MenuModels.Choices), model.Value(MenuModels.Choices, 1, MenuModels.ChoiceText), model.Value(MenuModels.Choices, 1, MenuModels.ChoiceNumber)));
 
-    [Fact]
-    public void AScriptsBackdropRecordDressesItsPageAndOneThatNamesNoneShowsTheBook()
-    {
-        var stone = Scroll with
-        {
-            Id = RecordId.Decimal(RecordTypes.Backdrop, 10), Picture = RecordId.Hex(RecordTypes.Image, 0x3602), Narrow = false,
-            Shadow = new TextShadow(new Rgba(217, 209, 204, 177), 1, -1),
-        };
-        using var temp = new TempPlugins();
-        var plugins = temp.Aidyn(("backdrops.json", JsonSerializer.Serialize(new[] { stone }, PluginJson.Options)));
-
-        Assert.Equal(new BackdropStyle(stone.Picture, stone.TextColor, stone.PulseFrom, stone.PulseTo, stone.Shadow, BackdropPage.Right),
-            BackdropStyle.For(plugins, stone.Id));
-        Assert.Same(BackdropStyle.Book, BackdropStyle.For(plugins, null));
-        Assert.Same(BackdropStyle.Book, BackdropStyle.For(plugins, RecordId.Decimal(RecordTypes.Backdrop, 3)));
-        Assert.Equal(MenuImages.Book, BackdropStyle.Book.Picture);
+        var plain = new BackdropModel(new BackdropPage(null));
+        Assert.Equal((MenuImages.Book, new Rgba(103, 70, 60, 255), MenuPulse.ScrollFrom, MenuPulse.ScrollTo), (plain.Value(MenuModels.PagePicture), plain.Value(MenuModels.PageColor), plain.Value(MenuModels.PulseFrom), plain.Value(MenuModels.PulseTo)));
+        Assert.Null(plain.Value(MenuModels.PageShadow));
     }
 }

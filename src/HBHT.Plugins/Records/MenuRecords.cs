@@ -49,6 +49,12 @@ public enum MenuKind
     Battle,
     /// <summary>What comes up in a battle for as long as its button is held, to choose a spell, a skill, a potion or an item from.</summary>
     BattleMenu,
+    /// <summary>The pause menu's World tab: the map, the calendar, and Camp and the Journal.</summary>
+    World,
+    /// <summary>The journal, which comes up over the World tab.</summary>
+    Journal,
+    /// <summary>A picture over the game with a text on it, and choices: a book, a sign that's a picture, the help menu.</summary>
+    Backdrop,
     /// <summary>A piece that other menus hold in an element (<see cref="MenuElement.Menu"/>), and isn't used by itself. It shows what they tell it.</summary>
     Part,
 }
@@ -242,6 +248,7 @@ public sealed record MenuStyleRecord(RecordId Id, string Name, int Lines, int? O
 /// <param name="Visible">When it's there. While it isn't, it takes no room, and nothing in it is there either. None is always.</param>
 /// <param name="Opacity">How solid it and what's in it are, from 0 to 1. It has its room whatever it is. None is wholly.</param>
 /// <param name="Look">How its box, its picture and its text look.</param>
+/// <param name="Ink">Colours for its text in place of its look's, where the game says what those are, as a book's record does.</param>
 /// <param name="Image">A picture, or where it comes from.</param>
 /// <param name="Scale">How many times as large as it would be its picture is, with no width or height given, or the minimap's pieces are. None is 1.</param>
 /// <param name="Turn">How far its picture is turned about its middle, in degrees clockwise. Its box, its text and what's in it stay upright.</param>
@@ -261,7 +268,6 @@ public sealed record MenuStyleRecord(RecordId Id, string Name, int Lines, int? O
 /// <param name="Enter">Where its glide brings it from as it comes to be there.</param>
 /// <param name="Snap">Has it go only on whole units as it moves, for pictures whose pixels are to stay sharp.</param>
 /// <param name="Fill">The colour that its box is filled with, in place of its look's. With no box in its look, it's a plain rectangle of that.</param>
-/// <param name="Color">The colour of its text, in place of its look's.</param>
 public sealed record MenuElement(
     string? Parent = null,
     int Order = 0,
@@ -311,7 +317,7 @@ public sealed record MenuElement(
     MenuEnter? Enter = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Snap = false,
     MenuValue<Rgba>? Fill = null,
-    MenuValue<Rgba>? Color = null);
+    MenuInk? Ink = null);
 
 /// <summary>Eases for an element's place and its size as they glide, each by itself. One that isn't here goes by the element's <c>ease</c>.</summary>
 /// <param name="X">Its way across.</param>
@@ -329,6 +335,14 @@ public sealed record MenuEases(MenuEase? X = null, MenuEase? Y = null, MenuEase?
 /// <param name="Height">How tall it starts.</param>
 /// <param name="Opacity">How solid it starts, from 0 to 1.</param>
 public sealed record MenuEnter(MenuValue<int>? X = null, MenuValue<int>? Y = null, MenuValue<int>? Width = null, MenuValue<int>? Height = null, float? Opacity = null);
+
+/// <summary>What a text is written in, in place of what its look says: each that's here takes the place of the look's own (docs/systems/menus.md#ink).</summary>
+/// <param name="Color">The text's colour.</param>
+/// <param name="Pulse">The colour that the cursor's row goes toward and back, in as many ticks as the look's pulse takes.</param>
+/// <param name="Shadow">Its shadow's colour. Where it comes from the game and there's none, there's no shadow.</param>
+/// <param name="ShadowX">How far right of the letters the shadow is, or none for as far as the look's is, or 1.</param>
+/// <param name="ShadowY">How far below them it is, likewise.</param>
+public sealed record MenuInk(MenuValue<Rgba>? Color = null, MenuValue<Rgba>? Pulse = null, MenuValue<Rgba>? Shadow = null, MenuValue<int>? ShadowX = null, MenuValue<int>? ShadowY = null);
 
 /// <summary>Room along each side of an element, in whole pixels of the menus'.</summary>
 /// <param name="Left">The left side's.</param>
@@ -349,15 +363,21 @@ public enum MenuKeep
     InSight,
     /// <summary>The cursor's row is in the middle, but near the list's ends.</summary>
     Middle,
+    /// <summary>
+    /// What's being read: up and down go to the next row that isn't wholly in sight that way, wherever the cursor is, and on for as long as they're held. It starts at the cursor's row, or at the end where that has it in sight.
+    /// </summary>
+    Reading,
 }
 
 /// <summary>A list that scrolls (docs/systems/menus.md#a-list-that-scrolls). The wheel moves it too.</summary>
 /// <param name="Ticks">How many ticks it takes to get there. There are 60 in a second. 0 is at once.</param>
 /// <param name="Keep">Whether the cursor's row is only kept in sight, or in the middle.</param>
 /// <param name="Step">Has it stop only at every so many of the menu's units, such as from one row to the next where they're all as tall, so that none is cut in two. None is anywhere.</param>
+/// <param name="Pace">How many of the menu's units it goes in a tick, in place of <c>ticks</c>, so that a long way takes longer than a short one. Sent on before it's there, it goes faster, to be there as soon as it would have been.</param>
+/// <param name="Ends">How much room there is before the first row and after the last, which goes by with them, as for edges that fade.</param>
 /// <param name="CarriesCursor">Whether the wheel brings the cursor along where the pointer is on no row, to the nearest that's still in sight. Otherwise it leaves the cursor where it is, in sight or not. With the pointer on a row, that's the cursor's.</param>
 public sealed record MenuScroll(float Ticks = 0, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MenuKeep Keep = MenuKeep.InSight, int? Step = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool CarriesCursor = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool CarriesCursor = false, float? Pace = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Ends = 0);
 
 /// <summary>How what an element showed goes as something else comes.</summary>
 public enum MenuChangeHow

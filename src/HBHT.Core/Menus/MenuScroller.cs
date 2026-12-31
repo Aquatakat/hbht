@@ -44,12 +44,26 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
 
     private static float Past(MenuValue<float>? by) => by?.Given is < 0 and var past ? Math.Min(-past, MenuRecord.Furthest) : 0;
 
+    // For one that goes by a pace, the way it's on: where from, when, how far it goes in a tick, and how many it takes.
+    private readonly float _pace = scroll.Pace is > 0 and <= MenuRecord.Furthest and var pace ? pace : 0;
+    private (float At, int From, float Speed, int Ticks) _way;
+
+    // How far down its first row is, and how much room there is after its last.
+    private readonly int _ends = Math.Clamp(scroll.Ends, 0, MenuRecord.Furthest);
+
+    // For one that's read, whether it has been put where it starts, and how far the player had gone down it by the last look (IMenuModel.Steps).
+    private bool _hasBegun;
+    private int _steps;
+
+    /// <summary>Whether it goes by what's in sight, and not by the cursor.</summary>
+    public bool IsRead => scroll.Keep == MenuKeep.Reading;
+
     /// <summary>The model's list that it is.</summary>
     public string List => list;
 
     /// <summary>How many rows it has, and how tall they are with the gaps between them.</summary>
     public int Count { get; private set; }
-    public int Total => _end;
+    public int Total => Count == 0 ? 0 : _end + _ends;
 
     /// <summary>How far down its rows the view starts, once it's there.</summary>
     public int Target { get; private set; }
@@ -95,7 +109,7 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
             (its.Said, its.Height, its.IsNone) = ([.. said], tall ?? 0, tall is null);
         }
         // One with nothing in it is where the next is to be.
-        its.Top = row == 0 ? 0 : _rows[row - 1] is { IsNone: true } none ? none.Top : (int)Math.Min((long)_end + _gap, int.MaxValue / 4);
+        its.Top = row == 0 ? _ends : _rows[row - 1] is { IsNone: true } none ? none.Top : (int)Math.Min((long)_end + _gap, int.MaxValue / 4);
         if (!its.IsNone)
             _end = its.Top + its.Height;
     }
@@ -103,7 +117,7 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
     /// <summary>Has it start from its first row again, as what it lists is another's. One that's to stay by a row does.</summary>
     public void Restart()
     {
-        (Target, _heldAt) = (0, null);
+        (Target, _heldAt, _hasBegun, _way) = (0, null, false, default);
         _ways.Clear();
     }
 
@@ -116,15 +130,20 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
         (_window, _cursor) = (window, cursor);
         if (_stays is { } there)
         {
+            _hasBegun = true;
             (Target, _heldAt, _stays) = (there.Row < Count ? _rows[there.Row].Top - there.Down : 0, there.Cursor, null);
             Target = Math.Clamp(Target, 0, Furthest);
         }
         if (cursor != _heldAt)
             _heldAt = null;
-        var to = _heldAt is null && cursor >= 0 && cursor < Count ? For(cursor) : Target;
+        var to = _heldAt is null && cursor >= 0 && cursor < Count && !(IsRead && _hasBegun) ? For(cursor) : Target;
+        _hasBegun = true;
         Go(Math.Clamp(to, 0, Furthest), from);
         if (isAtOnce)
+        {
             _ways.Clear();
+            _way = (Target, from, 0, 0);
+        }
         ShowFrom(from);
     }
 
@@ -142,11 +161,16 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
     private int For(int row)
     {
         var (top, height, step) = (_rows[row].Top, _rows[row].Height, Math.Max(scroll.Step ?? 1, 1));
+        if (IsRead)
+            return top + height <= _window ? 0 : top >= Furthest ? Furthest : top;
         // Its beginning, for one that there's no room for.
         if (height >= _window)
             return top;
         if (scroll.Keep == MenuKeep.Middle)
             return (int)Math.Floor((top + height / 2.0 - _window / 2.0) / step) * step;
+        // The room at either end is in sight with the row that it's beside.
+        if (_ends > 0 && (row == 0 || row == Count - 1))
+            return row == 0 ? 0 : Furthest;
         if (top < Target)
             return top / step * step;
         return top + height > Target + _window ? (top + height - _window + step - 1) / step * step : Target;
@@ -156,7 +180,15 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
     {
         if (to == Target)
             return;
-        if (_ticks > 0)
+        if (_pace > 0)
+        {
+            var left = Math.Max(_way.From + _way.Ticks - from, 0);
+            var ticks = Math.Max((int)MathF.Ceiling(Math.Abs(to - Target) / _pace), left);
+            // From no further than one that takes a time does.
+            var at = Math.Clamp(At(from, out _), to - 2 * _window, to + 2 * _window);
+            _way = (at, from, Math.Max(_pace, MathF.Ceiling(Math.Abs(to - at) / Math.Max(ticks, 1))), ticks);
+        }
+        else if (_ticks > 0)
         {
             if (_ways.Count == MostWays)
                 _ways.RemoveAt(0);
@@ -171,6 +203,8 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
     {
         _ways.RemoveAll(w => tick - w.From >= _ticks);
         double least = Target, most = Target, sum = Target;
+        if (_pace > 0)
+            (least, most) = At(tick, out _) is var now ? (Math.Min(least, now), Math.Max(most, now)) : default;
         for (var i = _ways.Count - 1; i >= 0; i--)
         {
             sum += _ways[i].Off;
@@ -201,6 +235,12 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
     /// <summary>How far down its rows the view starts at a tick, and whether it's still on its way.</summary>
     public float At(int tick, out bool isMoving)
     {
+        if (_pace > 0)
+        {
+            var gone = _way.Speed * Math.Max(tick - _way.From, 0);
+            isMoving = Math.Abs(Target - _way.At) > gone;
+            return !isMoving ? Target : _way.At < Target ? _way.At + gone : _way.At - gone;
+        }
         (var at, isMoving) = ((float)Target, false);
         foreach (var (off, from) in _ways)
         {
@@ -231,6 +271,56 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
     /// <summary>Has the view stay where it is while the cursor is on a row, as the pointer put it there.</summary>
     public void HoldAt(int cursor) => _heldAt = cursor;
 
+    /// <summary>
+    /// For one that's read, goes on as the player has since the last look: a step for each time they went up or down, and while they hold a way, another as soon as it's there. Whether it's to be laid out again.
+    /// </summary>
+    /// <param name="steps">How far they've gone down it (<see cref="IMenuModel.Steps"/>).</param>
+    /// <param name="held">Which way they hold (<see cref="IMenuModel.Held"/>).</param>
+    /// <param name="last">The tick of the last look.</param>
+    public bool Read(int steps, int held, int last, int tick)
+    {
+        var was = Target;
+        var by = steps - _steps;
+        _steps = steps;
+        for (; by != 0; by -= Math.Sign(by))
+            Go(Next(Math.Sign(by)), last);
+        for (; held != 0 && last < tick; last++)
+        {
+            At(last, out var isMoving);
+            if (isMoving)
+                continue;
+            var next = Next(held);
+            if (next == Target)
+                break;
+            Go(next, last + 1);
+        }
+        return Target != was;
+    }
+
+    /// <summary>
+    /// Where the view of one that's read goes next: down until the foot of the first row that isn't wholly in sight is, or up until the top of the first above is, and at the ends to the room there. It's never further than
+    /// what's in sight now, so that none of a row that's taller is passed over.
+    /// </summary>
+    private int Next(int way)
+    {
+        if (way > 0)
+        {
+            var foot = Target + _window;
+            for (var i = After(foot - 1); i < Count; i++)
+            {
+                if (_rows[i].Top + _rows[i].Height > foot)
+                    return Math.Min(Math.Min(_rows[i].Top + _rows[i].Height - _window, Target + Math.Max(_window, 1)), Furthest);
+            }
+            return Furthest;
+        }
+        for (var i = Math.Min(After(Target), Count - 1); i >= 0; i--)
+        {
+            if (_rows[i].Top < Target)
+                return Math.Max(_rows[i].Top, Target - Math.Max(_window, 1));
+        }
+        return 0;
+    }
+
     /// <summary>Moves the view by the wheel: a row's worth for each notch, or what's in sight of one that's taller. The cursor stays, in sight or not, unless the list carries it. Whether there was anywhere to go.</summary>
     /// <param name="from">The tick it sets out at.</param>
     /// <param name="isPointedAt">Whether the pointer is on it, which has the cursor go by that and not by what's in sight.</param>
@@ -238,6 +328,13 @@ internal sealed class MenuScroller(string list, MenuScroll scroll, MenuEase ease
     public bool Turn(int notches, int from, bool isPointedAt, out int? carried)
     {
         carried = null;
+        if (IsRead)
+        {
+            var was = Target;
+            for (; notches != 0; notches -= Math.Sign(notches))
+                Go(Next(Math.Sign(notches)), from);
+            return Target != was;
+        }
         var to = Target;
         for (; notches != 0; notches -= Math.Sign(notches))
         {

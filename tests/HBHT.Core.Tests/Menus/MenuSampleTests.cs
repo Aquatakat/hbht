@@ -39,6 +39,7 @@ public sealed class MenuSampleTests(MenuWorld world) : IClassFixture<MenuWorld>
             MenuValueKind.Number => has is int,
             MenuValueKind.Measure => has is float,
             MenuValueKind.Choice => has is string name && value.Names!.Contains(name),
+            MenuValueKind.Color => has is null or Rgba,
             _ => has is null or RecordId { Type: RecordTypes.Image },
         }, $"{value.Name} is {has}");
     }

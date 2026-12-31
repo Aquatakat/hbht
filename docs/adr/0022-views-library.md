@@ -16,6 +16,6 @@ Status: Accepted · Oct 21, 2026 · Revised Dec 13, 2026
 
 ## Consequences
 
-- The pause menu's tab interface (`IPauseTab`) is public in the library, beside the Party tab, which is one of the tabs and which the editor shows on its own. The runtime's System and World tabs implement it there.
+- The pause menu's tab interface (`IPauseTab`) is public in the library, beside the Party tab, which is one of the tabs and which the editor shows on its own. The runtime's System tab implements it there, and a tab that's a menu does by `MenuTab`.
 - The program loads one `HBHT.Views.dll` for the runtime and the editor both.
 - A shared file can't reach the runtime's own types any more, so the build says when one would.

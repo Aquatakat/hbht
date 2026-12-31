@@ -53,6 +53,9 @@ public sealed class MenuSightTests(Na10Import fixture)
                     // What's no size at all is only made to be measured by, and once it has one it isn't dragged to nothing.
                     if (was.Left == was.Right || was.Top == was.Bottom)
                         continue;
+                    // What has no room of its own, as a holder of what's at a place of the map's, gets no smaller.
+                    if (menu.Elements[name].Width?.Given == MenuSize.Pixels(0))
+                        continue;
                     // Smaller first for all of what it's in, which gets no larger.
                     var (across, down) = (IsAll(menu.Elements[name].Width) ? 4 : -4, IsAll(menu.Elements[name].Height) ? -6 : 6);
                     Do(s => s.Size(name, -1, MenuSide.Left | MenuSide.Bottom, across, down));
@@ -121,7 +124,7 @@ public sealed class MenuSightTests(Na10Import fixture)
     public void TheMenusOnAMenusScreensAreMadeUpToo()
     {
         var plugins = Session().Plugins;
-        Assert.Equal(["system-trek", "party-inventory"], On(MenuKind.Pause, "party"));
+        Assert.Equal(["system-trek", "party-inventory", "world-found", "journal-some-entries"], On(MenuKind.Pause, "party"));
         Assert.Equal(["system-battle", "party-buying"], On(MenuKind.Pause, "shop"));
         Assert.Equal(["system-battle", "party-paused-battle"], On(MenuKind.Pause, "battle"));
         Assert.Equal(["system-title"], On(MenuKind.Title, "menu"));

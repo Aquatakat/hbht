@@ -43,6 +43,7 @@ public static class Menus
     public static IReadOnlyDictionary<MenuKind, RecordId> Used { get; } = new Dictionary<MenuKind, RecordId>
     {
         [MenuKind.Conversation] = Conversation, [MenuKind.TrekHud] = TrekHud, [MenuKind.Popup] = Popup, [MenuKind.Theatre] = Theatre, [MenuKind.Pause] = PauseMenus.Pause,
+        [MenuKind.World] = WorldMenus.World, [MenuKind.Journal] = WorldMenus.Journal, [MenuKind.Backdrop] = WorldMenus.Backdrop,
         [MenuKind.Battle] = BattleMenus.Battle, [MenuKind.BattleMenu] = BattleMenus.Held,
         [MenuKind.System] = SystemMenus.System, [MenuKind.Options] = SystemMenus.Options, [MenuKind.Saves] = SystemMenus.Saves, [MenuKind.Naming] = SystemMenus.Naming, [MenuKind.Title] = SystemMenus.Title,
         [MenuKind.ShortPause] = SystemMenus.ShortPause,
@@ -76,6 +77,8 @@ public static class Menus
         .. SystemMenus.Looks,
         .. PartyMenus.Looks,
         .. BattleMenus.Looks,
+        .. WorldMenus.Looks,
+        .. WorldMenus.OtherLooks,
     ];
 
     /// <summary>

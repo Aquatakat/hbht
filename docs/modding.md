@@ -753,7 +753,7 @@ To see any of it on its way: `hbht-cli mod picture aidyn:menu/conversation half.
 
 ### The pause menu
 
-`aidyn:menu/pause` is what's round the tabs: the world darkened, the scroll they're on, and how they slide. What's on them it puts somewhere with `screen`: the System tab's [menus](#saves-options-and-the-title), and the rest, which are the game's own still. The scroll is a part of its own, `aidyn:menu/scroll`, so a change to it is a small one. This lights its rollers blue:
+`aidyn:menu/pause` is what's round the tabs: the world darkened, the scroll they're on, and how they slide. What's on them it puts somewhere with `screen`: [the System tab's](#saves-options-and-the-title), [the Party tab](#the-party-tab-and-shops), and [the World tab and the journal](#the-map-the-journal-and-books), each a menu of its own. The scroll is a part of its own, `aidyn:menu/scroll`, so a change to it is a small one. This lights its rollers blue:
 
 ```jsonc
 [
@@ -842,10 +842,10 @@ The System tab's pages are each a menu: `aidyn:menu/system` is its list, and `op
 { "patch": "aidyn:menu/options", "elements": {
   "paper_video_rows": null, "paper_video_row": null, "paper_video_line": null, "paper_video_label": null, "paper_video_value": null, "paper_video_sizes": null, "paper_video_size": null,
   "columns": { "parent": "paper_video", "x": 6, "y": 40, "stack": "Row", "gap": 8 },
-  "first": { "parent": "columns", "width": 106, "stack": "Column", "rows": { "bind": "rows", "as": "row" } },
-  "second": { "parent": "columns", "order": 1, "width": 106, "stack": "Column", "rows": { "bind": "rows", "as": "row" } },
-  "in_first": { "parent": "first", "width": "fill", "margin": { "bottom": 14 }, "stack": "Column", "visible": { "bind": "row.number", "is": [1, 3, 5, 7, 9, 11, 13, 15] } },
-  "in_second": { "parent": "second", "width": "fill", "margin": { "bottom": 14 }, "stack": "Column", "visible": { "bind": "row.number", "is": [2, 4, 6, 8, 10, 12, 14, 16] } },
+  "first": { "parent": "columns", "width": 106, "stack": "Column", "gap": 14, "rows": { "bind": "rows", "as": "row" } },
+  "second": { "parent": "columns", "order": 1, "width": 106, "stack": "Column", "gap": 14, "rows": { "bind": "rows", "as": "row" } },
+  "in_first": { "parent": "first", "width": "fill", "stack": "Column", "visible": { "bind": "row.number", "is": [1, 3, 5, 7, 9, 11, 13, 15] } },
+  "in_second": { "parent": "second", "width": "fill", "stack": "Column", "visible": { "bind": "row.number", "is": [2, 4, 6, 8, 10, 12, 14, 16] } },
   "first_name": { "parent": "in_first", "maxWidth": 106, "text": "{row.text}", "look": "aidyn:menulook/options_row" },
   "first_value": { "parent": "in_first", "order": 1, "x": 8, "maxWidth": 98, "text": "{row.value}", "look": "aidyn:menulook/options_row", "press": "step" },
   "second_name": { "parent": "in_second", "maxWidth": 106, "text": "{row.text}", "look": "aidyn:menulook/options_row" },
@@ -854,7 +854,7 @@ The System tab's pages are each a menu: `aidyn:menu/system` is its list, and `op
 ```
 
 - **The options' look is in the slim font** where a text is wider than its `maxWidth` (`"slim": "TooWide"`), so what's long fits its column.
-- **The room between them is each option's `margin`,** as a list's `gap` is there between rows that aren't seen too.
+- **Each column has a row for every option,** and shows half of them. A row with nothing in it to see takes no room, and has no `gap`.
 - **`null` takes something of the game's out.** What was in it goes too, so each of those is taken out by name.
 - **`row.setting`** names an option whatever it's called, to give one a place or a picture of its own: `"visible": { "bind": "row.setting", "is": "Audio" }`.
 - **A row that you leave out is still there.** The stick goes to it, and while it's on one that your menu has nothing for, the game's own menu is up instead. So nobody is kept from their controls, or from Quit.
@@ -943,6 +943,69 @@ And this is a Party tab at the screen's own pixels that has everyone side by sid
 - **`veil`** goes from 0 to 1 as the player turns to the next tab. The game's fades into its paper, and this one fades away.
 
 To see the shop and the tab: `hbht-cli mod picture aidyn:menu/barter shop.png --situation buying`, and `hbht-cli mod picture mymod:menu/company party.png --situation inventory --size 1440x1080`.
+
+### The map, the journal and books
+
+The pause menu's World tab, the journal over it, and the page that books, signs and help share are menus of their own, `aidyn:menu/world`, `aidyn:menu/journal` and `aidyn:menu/backdrop`.
+
+**The journal** can be anything from a list to a page for each entry. This is a window at the screen's own pixels, with the entries down its left, each on a line, and at its right the whole of the one the cursor is on:
+
+```jsonc
+[
+  { "id": "mymod:menulook/journal", "box": { "fill": [30, 26, 40, 245], "corners": { "topLeft": 30, "topRight": 30, "bottomLeft": 30, "bottomRight": 30 }, "border": 3, "borderColor": [200, 170, 110, 255] } },
+  { "id": "mymod:menulook/journal_line", "font": "aidyn:font/0", "color": [170, 160, 150, 255], "chosen": { "color": [255, 220, 150, 255] } },
+  { "id": "mymod:menulook/journal_text", "font": "aidyn:font/0", "color": [235, 228, 210, 255] },
+  { "id": "mymod:menu/journal", "kind": "Journal", "resolution": "Native", "fadeIn": 8, "fadeOut": 5,
+    "styles": { "aidyn:menustyle/original": { "height": 540, "root": "screen" } },
+    "elements": {
+      "screen": { "width": "100%", "height": "100%" },
+      "window": { "parent": "screen", "at": [0.5, 0.5], "width": 680, "height": 480, "look": "mymod:menulook/journal" },
+      "entries": { "parent": "window", "x": 24, "y": 24, "width": 220, "height": 400, "stack": "Column", "gap": 6, "rows": { "bind": "entries", "as": "entry" }, "scroll": { "ticks": 8 }, "ease": "Out" },
+      "entry": { "parent": "entries", "width": "fill", "text": "{entry.number}. {entry.text}", "ellipsis": true, "press": "read", "look": "mymod:menulook/journal_line" },
+      "page": { "parent": "window", "order": 1, "x": 280, "y": 24, "width": 376, "height": 400, "clip": {}, "change": { "on": "reading.number", "ticks": 10 } },
+      "text": { "parent": "page", "width": "100%", "text": "{reading.text}{none}", "wrap": true, "look": "mymod:menulook/journal_text" },
+      "close": { "parent": "window", "order": 2, "at": [1, 1], "x": -24, "y": -20, "text": "Close", "press": "back", "look": "mymod:menulook/journal_line" }
+    } },
+  { "patch": "aidyn:game/0", "menus": { "Journal": "mymod:menu/journal" } }
+]
+```
+
+- **`reading.text`** is the entry that the cursor is on, which up and down move. `"press": "read"` has a click put it on another.
+- **For letters of your own,** give the two looks [your font](#fonts) and a `size`.
+- **The game's list is read rather than chosen from:** `"keep": "Reading"` in its `scroll` has each press go on to the next entry that's not all in sight, and `pace` is how many units it goes in a tick. `ends` is room before the first and after the last.
+
+**The map** is `pieces`, those the party has found, each with a picture and a place on the game's page, 320 by 240. To have it larger, stretch the places with `stops` and the pictures with `scale` by as much. This is a map as tall as the screen, a fifth larger than the game's, with the date, the moon and the choices beside it. The holder with no size keeps every piece at the same corner:
+
+```jsonc
+[
+  { "id": "mymod:menulook/map", "color": [70, 40, 30, 255], "font": "aidyn:font/0", "chosen": { "color": [170, 60, 40, 255] } },
+  { "id": "mymod:menulook/map_paper", "box": { "fill": [214, 186, 160, 255] } },
+  { "id": "mymod:menu/world", "kind": "World", "resolution": "Lines",
+    "styles": { "aidyn:menustyle/original": { "height": 1080, "root": "screen" } },
+    "elements": {
+      "screen": { "width": "100%", "height": "100%", "look": "mymod:menulook/map_paper" },
+      "map": { "parent": "screen", "at": [0, 0.5], "x": 60, "width": 850, "height": 1080, "clip": {} },
+      "sheet": { "parent": "map", "y": -81, "width": 1728, "height": 1296, "image": "aidyn:image/0x00DA" },
+      "pieces": { "parent": "sheet", "width": "100%", "stack": "Column", "rows": { "bind": "pieces", "as": "piece" } },
+      "piece_place": { "parent": "pieces", "width": 0, "height": 0 },
+      "piece": { "parent": "piece_place", "x": { "bind": "piece.x", "stops": [[0, 0], [320, 1728]] }, "y": { "bind": "piece.y", "stops": [[0, 0], [240, 1296]] }, "scale": 1.2, "image": { "bind": "piece.picture" }, "look": "aidyn:menulook/world_piece" },
+      "towns": { "parent": "sheet", "order": 1, "width": "100%", "stack": "Column", "rows": { "bind": "towns", "as": "town" } },
+      "town_place": { "parent": "towns", "width": 0, "height": 0 },
+      "town": { "parent": "town_place", "x": { "bind": "town.x", "stops": [[0, 0], [320, 1728]] }, "y": { "bind": "town.y", "stops": [[0, 0], [240, 1296]] }, "scale": 1.2, "image": { "bind": "town.picture" } },
+      "ring": { "parent": "sheet", "order": 2, "x": { "bind": "here.x", "stops": [[0, 0], [320, 1728]] }, "y": { "bind": "here.y", "stops": [[0, 0], [240, 1296]] }, "scale": 1.2, "image": { "bind": "here.picture" }, "visible": { "bind": "here" }, "look": "aidyn:menulook/world_ring" },
+      "side": { "parent": "screen", "order": 1, "at": [0, 0.5], "x": 960, "width": 460, "stack": "Column", "gap": 30 },
+      "date": { "parent": "side", "width": "fill", "text": "{season}, day {day}", "wrap": true, "look": "mymod:menulook/map" },
+      "moon": { "parent": "side", "order": 1, "scale": 2, "image": { "bind": "moon.picture" } },
+      "places": { "parent": "side", "order": 2, "width": "fill", "stack": "Column", "gap": 16, "rows": { "bind": "places", "as": "place" } },
+      "place": { "parent": "places", "text": "{place.text}", "press": "accept", "look": "mymod:menulook/map" }
+    } },
+  { "patch": "aidyn:game/0", "menus": { "World": "mymod:menu/world" } }
+]
+```
+
+It's still on the scroll, as [the pause menu](#the-pause-menu) is what decides where a tab goes. A picture with no size of its own is as large on the screen as it is in the game's menus however many units those have, which is why `scale` is 1.2 and not 5.4.
+
+**A book** you add needs no menu: its script names a `backdrop`, whose record has its picture and its colours. A menu for books gets those as `picture`, `color` and `shadow`, and an element's `ink` puts them on its text in place of the look's: `"ink": { "color": { "bind": "color" }, "shadow": { "bind": "shadow" } }`. For another font in every book there is, patch the looks: `{ "patch": "aidyn:menulook/backdrop_text", "font": "mymod:font/book" }`, and `backdrop_choice` likewise. The credits and the captions of a cinematic aren't menus, but have looks to patch as well: `credits_heading`, `credits_name`, `credits_end` and `caption`.
 
 ### Buttons in a text
 
@@ -1069,18 +1132,18 @@ Or make one of your own. This has the party along the foot with their health in 
         "fill": { "bind": "ally.health", "stops": [[0, [214, 48, 40, 255]], [0.5, [226, 176, 52, 255]], [1, [84, 190, 96, 255]]] } },
       "ally_points": { "parent": "ally", "x": 92, "y": 58, "text": "{ally.health.now} / {ally.health.most}", "look": "mymod:menulook/words" },
 
-      "enemies": { "parent": "hud", "at": [0.5, 0], "y": 24, "stack": "Row", "rows": { "bind": "enemies", "as": "enemy" } },
-      "enemy": { "parent": "enemies", "width": 250, "height": 74, "margin": { "left": 7, "right": 7 }, "look": "mymod:menulook/card", "visible": { "bind": "enemy.fighting" }, "enter": { "y": -90, "opacity": 0 }, "glide": 24, "ease": "Out" },
+      "enemies": { "parent": "hud", "at": [0.5, 0], "y": 24, "stack": "Row", "gap": 14, "rows": { "bind": "enemies", "as": "enemy" } },
+      "enemy": { "parent": "enemies", "width": 250, "height": 74, "look": "mymod:menulook/card", "visible": { "bind": "enemy.fighting" }, "enter": { "y": -90, "opacity": 0 }, "glide": 24, "ease": "Out" },
       "enemy_face": { "parent": "enemy", "x": 9, "y": 9, "width": 56, "height": 56, "image": { "bind": "enemy.portrait", "otherwise": "aidyn:image/0x0125" }, "look": "mymod:menulook/round" },
       "enemy_name": { "parent": "enemy", "x": 76, "y": 8, "width": 166, "text": "{enemy.name}", "ellipsis": true, "look": "mymod:menulook/words",
-        "color": { "bind": "enemy.mark", "stops": [["Nothing", [232, 234, 242, 255]], ["Fleeing", [240, 176, 40, 255]], ["CanAttack", [150, 214, 150, 255]], ["CanCast", [224, 150, 150, 255]], ["Attacked", [70, 255, 90, 255]], ["Cast", [255, 74, 74, 255]]] } },
+        "ink": { "color": { "bind": "enemy.mark", "stops": [["Nothing", [232, 234, 242, 255]], ["Fleeing", [240, 176, 40, 255]], ["CanAttack", [150, 214, 150, 255]], ["CanCast", [224, 150, 150, 255]], ["Attacked", [70, 255, 90, 255]], ["Cast", [255, 74, 74, 255]]] } } },
       "enemy_bar": { "parent": "enemy", "x": 76, "y": 36, "width": 160, "height": 8, "fill": [0, 0, 0, 220] },
       "enemy_lost": { "parent": "enemy_bar", "width": { "bind": "enemy.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 90, "ease": "InOut", "fill": [240, 226, 190, 255] },
       "enemy_health": { "parent": "enemy_bar", "order": 1, "width": { "bind": "enemy.health", "stops": [[0, "0%"], [1, "100%"]] }, "height": "fill", "glide": 20, "ease": "Out", "fill": [206, 58, 50, 255] },
       "enemy_points": { "parent": "enemy", "order": 1, "x": 172, "y": 45, "text": "of {enemy.hidden.health.most}", "visible": { "bind": "enemy.health.known" }, "look": "mymod:menulook/words" },
 
-      "waiting": { "parent": "hud", "at": [0.5, 0], "y": 110, "stack": "Row", "rows": { "bind": "enemies", "as": "enemy" } },
-      "waits": { "parent": "waiting", "width": 36, "height": 36, "margin": { "left": 3, "right": 3 }, "visible": { "bind": "enemy.reserve" }, "image": { "bind": "enemy.portrait", "otherwise": "aidyn:image/0x0125" }, "look": "mymod:menulook/round",
+      "waiting": { "parent": "hud", "at": [0.5, 0], "y": 110, "stack": "Row", "gap": 6, "rows": { "bind": "enemies", "as": "enemy" } },
+      "waits": { "parent": "waiting", "width": 36, "height": 36, "visible": { "bind": "enemy.reserve" }, "image": { "bind": "enemy.portrait", "otherwise": "aidyn:image/0x0125" }, "look": "mymod:menulook/round",
         "opacity": { "bind": "enemy.down", "stops": [[0, 0.9], [1, 0.3]] } },
 
       "log": { "parent": "hud", "order": 1, "at": [0.5, 1], "y": -148, "width": 720, "padding": { "left": 20, "top": 10, "right": 20, "bottom": 10 }, "look": "mymod:menulook/card" },
@@ -1099,10 +1162,10 @@ Or make one of your own. This has the party along the foot with their health in 
 ```
 
 - **It's `Native` and 1,080 units tall,** so its lines are fine and its corners round. Its style is the game's *Smallest*, so the game's font and pictures come in at that size, which suits so much on the screen.
-- **`party` and `enemies`** are lists with a row for everyone. In `enemies` the first four are on the field and the rest wait, so `enemies` shows those who are `fighting`, and `waiting` those in `reserve`. A row that isn't shown takes no room, but the `gap` beside it would still be there, so these have a `margin`.
+- **`party` and `enemies`** are lists with a row for everyone. In `enemies` the first four are on the field and the rest wait, so `enemies` shows those who are `fighting`, and `waiting` those in `reserve`. A row that isn't shown takes no room, and has no `gap`.
 - **The bars** `glide` to where they belong. `ally_lost` is the same bar under it in a pale colour, and slower, so what a blow took stays for a moment.
 - **A row goes by who's in it, not by its place.** When someone comes on, their card comes down from the top by its `enter`.
-- **`color` and `fill`** can go by names, as `mark`'s do: what the player is aiming at someone.
+- **`fill` and `ink`'s `color`** can go by names, as `mark`'s do: what the player is aiming at someone.
 - **`radar`**: each body is on an `orbit` by its `bearing` and its `distance`, 0 to 40 steps, held at the edge past that.
 - **What starts with `hidden`** is what the game doesn't tell the player, such as an enemy's hit points in numbers or whose turn is next. It's yours to show, but it makes the game easier. This one shows an enemy's most hit points only where `health.known` is set, once Sense Aura has told the player.
 

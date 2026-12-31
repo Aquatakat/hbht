@@ -1,12 +1,14 @@
 using HBHT.Core.Ui;
 using HBHT.Plugins;
+using HBHT.Plugins.Records;
+using HBHT.Views;
 using Godot;
 
 namespace HBHT.Game;
 
 /// <summary>
 /// The credits over everything (game mode 0x13, <c>Credits.Frame</c>, <c>0x8001f648</c>): a black screen, and on it the
-/// lines of <see cref="CreditsRoll"/> in the main font, each centred across. The session steps the roll a tick at a time
+/// lines of <see cref="CreditsRoll"/>, each centred across, by the menu looks <c>credits_heading</c>, <c>credits_name</c> and <c>credits_end</c>. The session steps the roll a tick at a time
 /// and carries out its end (<see cref="Core.GameSession.Credits"/>); this draws it.
 /// </summary>
 public partial class CreditsLayer : CanvasLayer
@@ -52,11 +54,12 @@ public partial class CreditsLayer : CanvasLayer
     private sealed partial class CreditsView : Control
     {
         private readonly UiPainter _ui;
+        private readonly PluginSet _plugins;
         private readonly UiCanvas _on;
 
         public CreditsView(PluginSet plugins)
         {
-            _ui = UiPainter.For(plugins);
+            (_ui, _plugins) = (UiPainter.For(plugins), plugins);
             _on = new UiCanvas(this);
         }
 
@@ -70,7 +73,19 @@ public partial class CreditsLayer : CanvasLayer
                 return;
             var width = (int)Size.X;
             foreach (var line in Roll.Lines)
-                _ui.Text(_on, _ui.Main, line.Text, (width - _ui.Main.Width(line.Text)) / 2, line.Y, line.Color);
+            {
+                var look = LookOf(line.Part);
+                var font = _ui.Font(look);
+                // The core has the lines as tall as 1.0's font. In a taller one a card is as much taller about its middle.
+                var y = font.LineHeight == CreditsRoll.LineHeight ? line.Y : (int)MathF.Floor((line.Middle + (2 * line.Y - line.Middle) * (float)font.LineHeight / CreditsRoll.LineHeight) / 2);
+                _ui.Words(_on, look, line.Text, (width - font.Width(line.Text)) / 2, y, line.Alpha / 255f);
+            }
+        }
+
+        private MenuLookRecord LookOf(CreditsPart part)
+        {
+            var id = part switch { CreditsPart.Heading => MenuLooks.CreditsHeading, CreditsPart.Name => MenuLooks.CreditsName, _ => MenuLooks.CreditsEnd };
+            return _plugins.TryGet<MenuLookRecord>(id) ?? new MenuLookRecord(id);
         }
     }
 }

@@ -59,7 +59,8 @@ public sealed record BoxStyle(Rgba Fill, BoxSides? Feather = null, IReadOnlyList
 /// <param name="Feather">How far in from its edge each side fades, from nothing at the edge, or none for clean edges.</param>
 /// <param name="Ramp">How the feather fades, from its outside in, as a box's does: up to 16 shares of the picture, from 0 to 1. None for a smooth one.</param>
 /// <param name="Tint">A colour the picture is multiplied by, how solid it is too, or none for as it is.</param>
-public sealed record PictureStyle(BoxCorners? Corners = null, BoxSides? Feather = null, IReadOnlyList<float>? Ramp = null, Rgba? Tint = null)
+/// <param name="Pulse">Has that go toward another colour and back, over and over. On a chosen row it starts at <c>tint</c> as the cursor comes to it.</param>
+public sealed record PictureStyle(BoxCorners? Corners = null, BoxSides? Feather = null, IReadOnlyList<float>? Ramp = null, Rgba? Tint = null, ColorPulse? Pulse = null)
 {
     /// <summary>Whether its edges are any different from the picture's own.</summary>
     [JsonIgnore]

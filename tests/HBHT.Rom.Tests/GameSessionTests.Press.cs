@@ -153,7 +153,7 @@ public sealed partial class GameSessionTests
             Assert.Equal(SessionStep.Held, Tick(session));
         Assert.Equal(255, page.Alpha);
         Assert.Equal(Ids.Script(0x054B), trek.Conversation!.Runner.Script.Id);
-        var top = page.Layout!;
+        var top = page.Shown!;
         Assert.True(top.Choices.Count > 1, "the help menu's first page lists its topics");
 
         // The stick moves the cursor; a backdrop's page wraps.
@@ -170,7 +170,7 @@ public sealed partial class GameSessionTests
         var changes = host.ConversationChanges;
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Accept));
         Assert.True(host.ConversationChanges > changes);
-        Assert.NotSame(top, page.Layout);
+        Assert.NotSame(top, page.Shown);
         Assert.Equal(0, page.Highlight);
 
         // B takes the last choice, back and then Exit Help, until the script ends; the page fades out, and the game goes on.

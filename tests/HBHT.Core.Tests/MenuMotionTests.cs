@@ -33,10 +33,9 @@ public class MenuMotionTests
     [Fact]
     public void TheJournalsBookFadesAsTheWidgetsDoFromWhereverItCloses()
     {
-        var entries = new List<(string, bool)> { ("a", false) };
         foreach (var open in OpenedFor())
         {
-            var journal = new JournalMenu(new TextLayout(TextLayoutTests.Font()), entries, "none");
+            var journal = new JournalMenu([new JournalEntry("a", false)], "none");
             List<int> alphas = [];
             for (var i = 0; i < open; i++)
             {
@@ -59,7 +58,7 @@ public class MenuMotionTests
     {
         foreach (var open in OpenedFor())
         {
-            var page = new BackdropPage(new TextLayout(TextLayoutTests.Font()), BackdropStyle.Book);
+            var page = new BackdropPage(null);
             List<int> alphas = [];
             List<bool> closed = [];
             for (var i = 0; i < open; i++)

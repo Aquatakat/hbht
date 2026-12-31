@@ -17,6 +17,8 @@ public enum MenuValueKind
     Measure,
     /// <summary>One of a few names (<see cref="MenuValueInfo.Names"/>), which a gate's <see cref="MenuGate.Is"/> goes by.</summary>
     Choice,
+    /// <summary>A colour, or none, which a text's ink or a picture's tint can be.</summary>
+    Color,
     /// <summary>Something to ask the game for (<see cref="MenuElement.Press"/>), which only a part is told: one of the commands of whatever menu holds it.</summary>
     Command,
 }
@@ -236,6 +238,7 @@ public static partial class MenuModels
         SystemModel, OptionsModel, SavesModel, NamingModel, TitleModel, ShortPauseModel,
         .. OfParty,
         OfBattle, OfBattleMenu,
+        .. OfWorld,
         new(MenuKind.Part, "a part", [], []),
     ];
 

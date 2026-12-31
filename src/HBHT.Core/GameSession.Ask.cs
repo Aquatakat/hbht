@@ -37,6 +37,8 @@ public sealed partial class GameSession
             MenuModels.StepValue => Press(number < MenuCommandInfo.Whole / 2 && SystemUp?.Options?.Rows.Current?.Kind == OptionKind.Choice ? MenuAction.Left : MenuAction.Accept),
             MenuModels.SetVolume => Pointing(Pointed.Volume, (int)MathF.Round(number * HBHT.Core.Settings.MaxVolume / (float)MenuCommandInfo.Whole)),
             MenuModels.ShowsMember => ShowNthMember(number) ? PressOutcome.Taken : PressOutcome.Ignored,
+            // Where the cursor is put isn't a press, so it makes no sound.
+            MenuModels.ReadEntry => Menu.World.Journal!.Point(number) ? PressOutcome.Taken : PressOutcome.Ignored,
             _ when PartyWindowModel.ActionOf(command) is { } action => Press(action),
             _ => PressOutcome.Ignored,
         };
@@ -56,6 +58,9 @@ public sealed partial class GameSession
         MenuKind.Naming => Has(SystemPage.Rename),
         MenuKind.Title => Mode == GameMode.Title && Title!.Menu is null,
         MenuKind.BattleMenu => Mode == GameMode.Combat && Battle?.Menu is { Empty: null },
+        MenuKind.World => OnWorld && Menu.World.Journal is null,
+        MenuKind.Journal => OnWorld && Menu.World.Journal is { Closing: false },
+        MenuKind.Backdrop => Mode == GameMode.Backdrop && Backdrop is { Closing: false },
         _ => false,
     };
 
@@ -63,4 +68,6 @@ public sealed partial class GameSession
     private bool Has(SystemPage page) => SystemUp is { Popup: null } its && its.Page == page && (Mode != GameMode.Menu || Menu.Tab == PauseTab.System);
 
     private PressOutcome Pointing(Pointed on, int at) => Point(on, at) ? PressOutcome.Taken : PressOutcome.Ignored;
+
+    private bool OnWorld => Mode == GameMode.Menu && Menu is { Tab: PauseTab.World, World.Message: null };
 }
