@@ -133,7 +133,7 @@ public static class MenuModels
     ];
 
     /// <summary>The properties of an element that a moving value can be in, as they're worked out as the menu is drawn, by their paths' first words.</summary>
-    public static IReadOnlyList<string> TakesMoving { get; } = ["opacity", "tint", "shift", "orbit", "turn", "clip", "scene", "screen"];
+    public static IReadOnlyList<string> TakesMoving { get; } = ["opacity", "tint", "fill", "shift", "orbit", "turn", "clip", "scene", "screen"];
 
     public static IReadOnlyList<MenuModel> All { get; } =
     [

@@ -9,10 +9,11 @@ namespace HBHT.Core.Menus;
 /// <param name="Image">Where its image goes.</param>
 /// <param name="Opacity">How solid it is, by its own opacity and those of what it's in, up to its <see cref="MenuPiece.Group"/>, which is as solid as that says besides.</param>
 /// <param name="Tint">What its image is multiplied by, by its look and its own.</param>
+/// <param name="Fill">What its box is filled with, by its own tint too, or null for its look's.</param>
 /// <param name="Turn">How far its image is turned about its middle, in degrees clockwise.</param>
 /// <param name="Clip">What it's cut to by what it's in, or null.</param>
 /// <param name="ClipInside">What its image and text are cut to, which are in it themselves.</param>
-public readonly record struct MenuDrawn(MenuRect Box, MenuRect Inside, MenuRect Image, float Opacity, Rgba Tint, float Turn, MenuRect? Clip, MenuRect? ClipInside)
+public readonly record struct MenuDrawn(MenuRect Box, MenuRect Inside, MenuRect Image, float Opacity, Rgba Tint, float Turn, MenuRect? Clip, MenuRect? ClipInside, Rgba? Fill)
 {
     private static readonly Rgba White = new(255, 255, 255, 255);
 
@@ -21,14 +22,21 @@ public readonly record struct MenuDrawn(MenuRect Box, MenuRect Inside, MenuRect 
         var mover = piece.Mover;
         var inside = Moved(piece.Inside, mover, piece.MovesItself, onQuarters);
         var image = piece.ImageSize is var (width, height) ? new MenuRect(inside.Left, inside.Top, inside.Left + width, inside.Top + height) : inside;
-        var tint = piece.Look?.Picture?.Tint ?? White;
+        var (tint, fill) = (piece.Look?.Picture?.Tint ?? White, piece.Fill);
         if (mover is not null && piece.MovesItself)
         {
             var own = mover.Tint;
+            if (fill is not null)
+            {
+                var by = mover.Fill;
+                fill = new(Of(by.X * own.X), Of(by.Y * own.Y), Of(by.Z * own.Z), Of(by.W * own.W));
+            }
             tint = new(Times(tint.R, own.X), Times(tint.G, own.Y), Times(tint.B, own.Z), Times(tint.A, own.W));
         }
         return new(Moved(piece.Box, mover, piece.MovesItself, onQuarters), inside, image, piece.Opacity * (mover?.Within ?? 1), tint, mover is not null && piece.MovesItself ? mover.Turn : 0,
-            piece.Cut?.Now ?? (piece.Clip is { } clip ? MenuRect.Of(clip) : null), piece.CutInside?.Now ?? (piece.ClipInside is { } within ? MenuRect.Of(within) : null));
+            piece.Cut?.Now ?? (piece.Clip is { } clip ? MenuRect.Of(clip) : null), piece.CutInside?.Now ?? (piece.ClipInside is { } within ? MenuRect.Of(within) : null), fill);
+
+        static byte Of(float times) => (byte)Math.Clamp(MathF.Round(times / 255), 0, 255);
 
         static byte Times(byte look, float own) => (byte)Math.Clamp(MathF.Round(look * own / 255), 0, 255);
     }

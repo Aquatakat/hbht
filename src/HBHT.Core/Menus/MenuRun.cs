@@ -24,6 +24,8 @@ public sealed class MenuRun
     private MenuScrollers _scrollers = new();
     // Whether the wheel has turned one of its lists since it was laid out.
     private bool _isTurned;
+    // Whether it's of another style or record since then, so that what's there isn't only now coming to be.
+    private bool _isRemade;
     // Whether any of it goes by a moving value or is on its way somewhere, and so has to be looked at again at every tick.
     private bool _moves, _isGliding;
     // The ticks that it has been up for, which what glides goes by: what's gone stands still, and goes on once it's back.
@@ -107,7 +109,7 @@ public sealed class MenuRun
         Picked = picked;
         if (_plan is null)
             return;
-        (_plan, _version) = (MenuPlan.Of(_plugins, _plan.Menu, picked, Model.Declared), -1);
+        (_plan, _version, _isRemade) = (MenuPlan.Of(_plugins, _plan.Menu, picked, Model.Declared), -1, true);
         Ready();
     }
 
@@ -118,7 +120,7 @@ public sealed class MenuRun
         if (_plan is null || menu.Kind != _plan.Menu.Kind)
             return;
         scrolled ??= ScrolledTo();
-        (_plan, _version) = (MenuPlan.Of(_plugins, menu, Picked, Model.Declared), -1);
+        (_plan, _version, _isRemade) = (MenuPlan.Of(_plugins, menu, Picked, Model.Declared), -1, true);
         Ready();
         _scrollers = new(scrolled);
     }
@@ -193,6 +195,9 @@ public sealed class MenuRun
         if (Model.Version > 0 && Model.Tracks is null && _isUp != Model.Shown)
             Turn(Model.Shown);
         FadeAtOnce();
+        // By when it came up, so that one made late is where it would be. One that's gone stops where it was.
+        if (Model.Shown && _tracks.HasRound)
+            _tracks.GoRound(Model.Ticks - Model.ShownFrom);
         var screen = _screen ?? ((int)Math.Round(Height * 4 / 3.0), Height);
         var version = Model.Version;
         var prompted = _plan.HasButtons ? Prompts.Version : 0;
@@ -264,6 +269,7 @@ public sealed class MenuRun
     {
         (_laid, _spare) = (_spare, _laid);
         // What changes does so for a new page too, and not where the menu has come up anew or is on another screen.
+        var isComing = !_isRemade && (_version < 0 || Model.Shown && Model.ShownFrom != _shownFrom);
         var isAnew = _version < 0 || screen != _laidFor || Model.Shown && Model.ShownFrom != _shownFrom;
         _laid.Since = new(isAnew ? null : _spare, isSeen, from, isAnew || isAfresh, _scrollers);
         _scrollers.Next();
@@ -280,9 +286,21 @@ public sealed class MenuRun
         foreach (var mover in _laid.Movers)
         {
             _moves |= mover.IsLive;
-            if (!isAfresh && !mover.IsNew && mover.Part.Element.Glide > 0 && _spare.Movers.Find(mover.IsOf) is { } same)
+            if (mover.Part.Element.Glide <= 0)
+                continue;
+            var same = mover.IsNew ? null : _spare.Movers.Find(mover.IsOf);
+            if (isComing && mover.Entry is not null)
+                // As far on its way as it would be by now, had this been here since it came up.
+                mover.SetOut(_clock - Math.Max(Model.Ticks - Model.ShownFrom, 0));
+            else if (same is null)
+            {
+                if (isSeen && !isComing && !_isRemade)
+                    mover.SetOut(from);
+            }
+            else if (!isAfresh)
                 mover.SetOut(same, from, isPlaced: screen == _laidFor, isSeen);
         }
+        _isRemade = false;
         // An edge can go by a scene, and what's in a scene by the ticks.
         _moves |= _laid.HasSides || _laid.Scenes.Exists(p => p.Scene!.IsLive) || _laid.Screens.Exists(s => s.IsLive);
         if (Model.Map is not { } map)
@@ -359,20 +377,21 @@ public sealed class MenuRun
 
     private Rgba ColorAt(MenuPiece piece, int tick)
     {
-        var color = piece.Look?.Color ?? default;
+        var color = piece.Color ?? piece.Look?.Color ?? default;
+        var own = color;
         if (!piece.IsChosen || piece.Look?.Chosen is not { } chosen)
             return color;
         color = chosen.Color ?? color;
-        return chosen.Pulse is { } pulse ? Pulsed(color, pulse, tick - Model.StartedFrom) : color;
+        return chosen.Pulse is { } pulse ? Pulsed(color, pulse.Color ?? own, pulse.Ticks, tick - Model.StartedFrom) : color;
     }
 
     /// <summary>A colour so many ticks into its pulse: evenly to the pulse's and back.</summary>
-    private static Rgba Pulsed(Rgba from, ColorPulse pulse, int ticks)
+    private static Rgba Pulsed(Rgba from, Rgba to, int length, int ticks)
     {
-        var whole = Math.Max(pulse.Ticks, 1);
+        var whole = Math.Max(length, 1);
         var into = Math.Max(ticks, 0) % whole;
         var share = 2f * Math.Min(into, whole - into) / whole;
-        return new(Mix(from.R, pulse.Color.R), Mix(from.G, pulse.Color.G), Mix(from.B, pulse.Color.B), Mix(from.A, pulse.Color.A));
+        return new(Mix(from.R, to.R), Mix(from.G, to.G), Mix(from.B, to.B), Mix(from.A, to.A));
 
         byte Mix(byte a, byte b) => (byte)MathF.Round(a + (b - a) * share);
     }

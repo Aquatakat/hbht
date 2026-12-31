@@ -37,8 +37,10 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 | `group` | Has it and all in it [fade as one picture](#one-picture) |
 | `menu`, `with`, `slot` | Has it hold [a part](#parts) |
 | `shift`, `orbit`, `glide`, `ease` | [Moves it](#what-moves-without-laying-out), with what's in it, from where it's laid out |
+| `easeBy`, `enter`, `snap` | [How its glide goes each way](#what-moves-without-laying-out), where that brings it in from, and whether it goes on whole units alone |
 | `look`, `image`, `text`, `wrap`, `ellipsis`, `textAlign` | What it shows |
-| `scale`, `turn`, `tint` | How its own `image` is drawn: so many times its size, turned about its middle in degrees clockwise, and times a colour, how solid it is too |
+| `fill`, `color` | A colour of its own for its box and for its text, in place of its look's. With no box in its look, a `fill` is a plain rectangle |
+| `scale`, `turn`, `tint` | How its own `image` is drawn: so many times its size, turned about its middle in degrees clockwise, and times a colour, how solid it is too, which its `fill` is taken times as well |
 | `map` | Has it show [the minimap](#the-minimap) |
 | `scene` | Has it show [a 3D scene](#scenes) |
 | `screen` | Has it show [one of the game's own screens](#screens) |
@@ -70,6 +72,7 @@ A **track** is a line that something in a menu goes along by itself, a step each
 - **It always ends.** A transition that isn't there takes no time, and none takes more than 600 ticks. So a menu can be opened and closed whatever its record says.
 - **A menu is there until its closing is done,** and then has its `fadeOut`.
 - **`toward`**, beside a property's `stops`, has others while the track is going to a stop or is there: `{ "bind": "unroll", "stops": [[2, 0], [13, 1]], "toward": { "below": [[0, 0], [12, 1]] } }`. What fades in as it comes can fade out by another line as it goes. It's typed as JSON in the form.
+- **`round`** has it go round by itself in so many ticks, from when the menu came up, with no stops and nothing sending it. What goes by it pulses: `"tracks": { "beat": { "round": 60 } }`.
 - **`out` and `back`** are the animations a [scene](#scenes) on the track plays as it goes up and down: each `at` a place, with a `request` or an `animation`, and the frame it's there at, `from`. With no `back`, `out` is played backwards.
 
 ### Edges
@@ -158,9 +161,9 @@ A text names what it shows in braces, `{speaker.name}`. There's no way to write 
 
 **`visible`** goes by whether there's any of something: a flag that's on, or a text, picture, number or list that isn't empty, 0 or none. With `is`, a number, one of the names a value may be, or a list of either, it goes by whether it's one of those, and for a list of the model's, whether it has that many rows: `{ "bind": "party", "is": [2, 3, 4] }`.
 
-**A number, a size or a colour goes by a number with `stops`:** `{ "bind": "time.hour", "stops": [[5, 0.3], [7, 0.6]] }`. Each stop is at a number and says what the property is there, with an even way between two, and past the ends it stays. A flag is 0 or 1. A size's stops are all pixels or all shares. A number with no `stops` is the value as it is. `MenuValue<T>` is the one shape for a property that can be bound (`MenuBinding` works one out).
+**A number, a size or a colour goes by a number with `stops`:** `{ "bind": "time.hour", "stops": [[5, 0.3], [7, 0.6]] }`. Each stop is at a number and says what the property is there, with an even way between two, and past the ends it stays. A flag is 0 or 1. For a value that's one of a few names they're at names, `{ "bind": "row.kind", "stops": [["Skill", [0, 128, 225, 255]], ["Spell", [225, 80, 80, 255]]] }`, and one that's left out is as the first. A size's stops are all pixels or all shares. A number with no `stops` is the value as it is. `MenuValue<T>` is the one shape for a property that can be bound (`MenuBinding` works one out).
 
-**Some values move.** The way the camera looks and the hour are different at every frame, so a menu isn't laid out again for them (`MenuValueInfo.IsMoving`): the model's `Version` doesn't go up, and they're asked for as the menu is drawn (`IMenuModel.Moving`). So only what's worked out then can go by one: `opacity`, `tint`, `shift`, `orbit`, `turn`, `clip`, a `scene`'s `x` and `turn`, and a `screen`'s `veil`. Those go by any other number too, and so do `x`, `y`, `width`, `height` and their least and most.
+**Some values move.** The way the camera looks and the hour are different at every frame, so a menu isn't laid out again for them (`MenuValueInfo.IsMoving`): the model's `Version` doesn't go up, and they're asked for as the menu is drawn (`IMenuModel.Moving`). A list's rows can have some too. So only what's worked out then can go by one: `opacity`, `tint`, `fill`, `shift`, `orbit`, `turn`, `clip`, a `scene`'s `x` and `turn`, and a `screen`'s `veil`. Those go by any other number too, and so do `x`, `y`, `width`, `height` and their least and most.
 
 In the form and on the command line a bound value is typed on one line, `{speaker.portrait} or aidyn:image/0x0125` and `{raised} 0: 42; 1: -14`, and a size as `120`, `50%`, `content` or `fill`.
 
@@ -299,7 +302,9 @@ The layout says where an element goes, and `MenuRun` then works out, at each tic
 - **`orbit`** puts it on a circle about where it's laid out: `angle` in degrees clockwise from the top, and `radius`, with `radiusDown` for an oval. It stays upright.
 - **`turn`** and **`tint`** are its own picture's alone, not its box's nor of what's in it.
 - **`glide`** is how many ticks it takes to go where a value sends it. As its place in what it's in, its size, or anything of the list above changes by a value that doesn't move, it goes from where it's drawn now, so turned back half way it doesn't jump. Sent back to where it set out from it goes at the pace it was going, and takes as long as it had been on its way; sent anywhere else, it takes the whole time. The layout is as it will be at the end from the first, so what's stacked beside it is there at once, and one in another that also glides needs a `glide` of its own for its size. A menu that comes up, another style, or a page that starts over has it there at once; a window of another size leaves it as far off as it was. While the menu is gone its glides stand still, and what changed meanwhile is there at once as it comes back.
-- **`ease`** is how a glide goes, and a [scroll](#a-list-that-scrolls) and a [change](#a-change): `Even`, `Out`, fast at first, or `InOut`, slow at both ends. Those two are the curves of the original's tweens (`MenuTween`). An element has one for all it does; two of them take two elements.
+- **`ease`** is how a glide goes, and a [scroll](#a-list-that-scrolls) and a [change](#a-change): `Even`, `Out`, fast at first, or `InOut`, slow at both ends. Those two are the curves of the original's tweens (`MenuTween`). An element has one for all it does, but `easeBy` has others for its glide's `x`, `y`, `width` and `height`.
+- **`enter`** is where its glide brings it from as it comes to be there: an `x` and a `y` in what it's in, a `width`, a `height` and an `opacity`, any of them. That's as the menu comes up, or as its row or what it's in does. One that's made part way in, as a battle's can be, is as far on as it would be. Another style has it there at once.
+- **`snap`** has its place, its size and its orbit on whole units, down for the first two and toward the middle for the orbit, as the original's integers are.
 
 A `Lines` menu's boxes and pictures are drawn on quarters of a unit, as 1.0 hands its pictures to the hardware, and its text and the minimap's pieces on whole ones. A native menu's are where they are, its letters on the window's pixels.
 
@@ -321,6 +326,10 @@ A `Lines` menu's boxes and pictures are drawn on quarters of a unit, as 1.0 hand
 - **The wheel** turns the list that's under the pointer, a `step` or a row for a notch (`MenuRun.Turn`). The cursor stays, in sight or not, and the view stays where the wheel left it until the cursor is on another row. A row that's pointed at doesn't move the view either (`Hold`). A list with `carriesCursor` says which row the cursor is to be on (`MenuCarried`), which goes to the core and the tape as a pointed row does: for a menu whose button chooses the cursor's row as it's let go, so that what's chosen is always seen.
 - **`<list>.above` and `.below`** are as it will be once it's there. A layout that those change is gone through once more. A list that two elements show has more if either does, and each scrolls by itself: pointed at in one, the other goes to that row.
 
+### Rows with places of their own
+
+A list with no `stack` gives each row all of its room, and what's drawn for a row says where it is by the row's values: an `x` by `stops` of its place's number, or an `orbit` by its bearing. A row that has another place glides there, as the list's rows are known by their key. Such a row is pointed at where what's in it is, and the list doesn't scroll.
+
 ### A change
 
 `change` has an element go on showing what it showed as something else comes: `{ "on": "page", "ticks": 15, "how": "Slide", "x": 320 }`. `on` is a value, or a list of them, and once one is another, all that's in the element is new. What was in it is kept as it was laid out (`MenuChanger`), goes on pulsing and moving, its 3D scenes and what fades as one with it, and can't be pointed at.
@@ -338,7 +347,7 @@ A `Lines` menu's boxes and pictures are drawn on quarters of a unit, as 1.0 hand
 
 ## Fades and pulses
 
-`MenuRun` goes by its model's ticks (`IMenuModel.Ticks`), which the core counts as it steps, so a menu moves at the game's pace, stops with it, and shows the same at the same tick whenever it's looked at. A fade takes off or puts on 255 over its ticks at each tick and ends once no more than that is left, as the original's widgets fade (`WidgetFade`), so the base's 4.25 is their 60 a tick. One that comes up again as it fades out goes on from there. A pulse goes evenly to its colour and back in its `ticks`, from the tick the page came up at, with a colour of its own at each tick. The menus that aren't records yet step theirs as the original does (`MenuPulse`).
+`MenuRun` goes by its model's ticks (`IMenuModel.Ticks`), which the core counts as it steps, so a menu moves at the game's pace, stops with it, and shows the same at the same tick whenever it's looked at. A fade takes off or puts on 255 over its ticks at each tick and ends once no more than that is left, as the original's widgets fade (`WidgetFade`), so the base's 4.25 is their 60 a tick. One that comes up again as it fades out goes on from there. A pulse goes evenly to its colour and back in its `ticks`, from the tick the page came up at, with a colour of its own at each tick. A pulse with no colour goes to the text's own from the look's `chosen` one. The menus that aren't records yet step theirs as the original does (`MenuPulse`).
 
 It lays out again only when the model's `Version`, the screen's size or the style changes, and draws again only for that, a step of a fade, another colour of a pulse that's showing, or something that moves and is drawn elsewhere for it. A menu that stands still allocates nothing.
 
@@ -348,12 +357,13 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 
 - A parent that isn't there, a ring of them, more than 256 elements or 24 deep, and a name that isn't letters, digits and `_`.
 - A share or `fill` of a parent that's itself as large as its content, but for `fill` along a stack; `at` or `pivot` in a stack; `gap` or `align` without one.
-- A name the model hasn't, or of the wrong sort, or a row's outside its rows; a list in another's row, or with no `stack`.
+- A name the model hasn't, or of the wrong sort, or a row's outside its rows; a list in another's row.
 - Numbers out of range: 4,096 pixels either way, a share past its whole, a fade or a pulse past a minute.
 - A `size` for a font that's a picture of its letters, or one that isn't from 1 to 1,000.
-- `stops` that aren't from the least number to the most, or two at one, or fewer than two; a size's of both pixels and shares; and a colour with none.
+- `stops` that aren't from the least number to the most, or two at one, or fewer than two; for a value that's one of a few names, one for what it never is, or a number; a size's of both pixels and shares; and a colour with none.
 - A moving value where it can't go, with what can go by it. A number for a flag, `is` with a text or a picture, or with a name the value never is, and `otherwise` on anything but a picture.
-- `turn`, `tint` or `scale` with no picture, `scale` with a size that the picture is drawn at, and a `map` in a menu with no minimap, in a row, or in an element with no size.
+- An `enter` or `easeBy` with no `glide`, a `color` with no text, and a `fill` over a look's slices.
+- `turn` or `scale` with no picture, `tint` with neither that nor a `fill`, `scale` with a size that the picture is drawn at, and a `map` in a menu with no minimap, in a row, or in an element with no size.
 - `scroll` with no rows, or with rows side by side, or on a list that's as large as its rows; a `change` that's for nothing, or a slide that goes nowhere; and a `press` for what the model can't be asked for, or for a row outside its list's.
 - A text with no look or whose look has no colour; `wrap` with `ellipsis`; a look with both a box and slices.
 - A menu in no style, a root that isn't there or is in another element, and a height out of range: 240 to 1,080 for a `Lines` menu, and 100 to 4,096 for a `Native` one.

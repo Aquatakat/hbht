@@ -37,6 +37,9 @@ internal sealed class MenuPlan
         /// <summary>Whether it's drawn anywhere but where it's laid out, or in another colour, or goes there by a glide.</summary>
         public bool Moves { get; } = element is { Glide: > 0 } or { Shift: not null } or { Orbit: not null } or { Turn: not null } or { Tint: not null } or { Change: not null } or { Group: true };
 
+        /// <summary>Whether its box is filled by something that moves, so that it's worked out as it's drawn.</summary>
+        public bool FillMoves { get; init; }
+
         /// <summary>For a list that scrolls, what of a row's own values, and what else, those in it go by, as how tall a row is does.</summary>
         public IReadOnlyList<string> RowNames { get; private set; } = [];
         public IReadOnlyList<string> OtherNames { get; private set; } = [];
@@ -133,14 +136,18 @@ internal sealed class MenuPlan
                 {
                     Look = look, Font = font, FontScale = fontScale, Layout = element.Text is null ? null : layout(), Text = text, Buttons = buttons,
                     Cap = buttons.Count > 0 && look?.Buttons?.Cap is { Type: RecordTypes.MenuLook } cap && LookOf(cap) is { } box && FontOf(box) is var (capFont, capScale, capLayout) ? new(box, capFont, capScale, capLayout()) : null,
-                    Fades = element.Opacity is { Bind: { } fades } && (element.Glide > 0 || its.Model.Value(fades) is { IsMoving: true }),
+                    Fades = element.Opacity is { Bind: { } fades } && (element.Glide > 0 || its.Moves(fades)) || element is { Glide: > 0, Enter.Opacity: not null },
+                    FillMoves = element.Fill is { Bind: { } fills } && its.Moves(fills),
                     Held = held is null ? null : new MenuHeld(held.Menu, held.Model, element.With ?? new Dictionary<string, MenuValue<MenuGiven>>()),
                 };
                 var rows = inRow || element.Rows is not null;
+                its.Rows = element.Rows ?? its.Rows;
                 part.Parts.AddRange(In(held ?? its, held is null ? name : "", deep + 1, rows));
                 // What's in the element besides goes in the part's slot. A part without one has nowhere for it.
                 if (held is not null && All(part.Parts).FirstOrDefault(p => p.Element is { Slot: true, Menu: null } && held.Menu.Elements.TryGetValue(p.Name[held.Prefix.Length..], out var slot) && slot == p.Element) is { } into)
                     into.Slotted.AddRange(In(its, name, deep + 1, rows));
+                if (element.Rows is not null)
+                    its.Rows = null;
                 part.FindNames();
                 parts.Add(part);
             }
@@ -172,6 +179,13 @@ internal sealed class MenuPlan
         public string? Root { get; } = MenuStyles.In(plugins, menu, picked)?.Its.Root is { } named && menu.Elements.TryGetValue(named, out var top) && top.Parent is null ? named : null;
 
         public ILookup<string, KeyValuePair<string, MenuElement>> Under { get; } = menu.Elements.Take(MenuRecord.MostElements).ToLookup(e => e.Value.Parent ?? "", StringComparer.Ordinal);
+
+        /// <summary>The list whose rows what's being made ready is in one of, or null for none.</summary>
+        public MenuRows? Rows { get; set; }
+
+        /// <summary>Whether a value moves, a row's among them.</summary>
+        public bool Moves(string name) =>
+            (Rows is { } rows && name.StartsWith(rows.As + ".", StringComparison.Ordinal) ? Model.List(rows.Bind)?.Value(name[(rows.As.Length + 1)..]) : Model.Value(name)) is { IsMoving: true };
 
         /// <summary>Whether it's a menu or in one, which can't be in it in its turn.</summary>
         public bool IsIn(MenuRecord menu) => Menu.Id == menu.Id || above?.IsIn(menu) == true;

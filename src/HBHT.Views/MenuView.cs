@@ -244,7 +244,9 @@ public partial class MenuView : Control
             if (on.Opacity <= 0)
                 continue;
             if (piece.Look?.Box is { } box)
-                _ui.Box(on, box, Rect(now.Box), clip: Cut(now.Clip));
+                _ui.Box(on, now.Fill is { } filled ? box with { Fill = filled } : box, Rect(now.Box), clip: Cut(now.Clip));
+            else if (now.Fill is { } fill)
+                UiPainter.Fill(on, Rect(now.Box), fill, Cut(now.Clip));
             else if (piece.Look?.Slices is { } slices)
                 _ui.Slices(on, slices, Rect(now.Box), clip: Cut(now.Clip), scale: Menu.Scale);
             var clip = Cut(now.ClipInside);

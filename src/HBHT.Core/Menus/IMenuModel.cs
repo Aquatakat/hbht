@@ -38,6 +38,9 @@ public interface IMenuModel
     /// </summary>
     float Moving(string name) => throw new ArgumentException($"Nothing called {name} moves.", nameof(name));
 
+    /// <summary>A moving value of a row's as it is now. The row is there still: that there's another in its place, or none, is a new <see cref="Version"/>.</summary>
+    float Moving(string list, int row, string name) => throw new ArgumentException($"Nothing called {name} moves in {list}.", nameof(name));
+
     /// <summary>
     /// Where the menu's tracks are, for one whose opening and closing are the core's, as the pause menu's are. Null for one that only its menu has any use for, which steps its own (<see cref="MenuRun"/>).
     /// </summary>

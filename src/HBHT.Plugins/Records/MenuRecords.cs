@@ -215,7 +215,7 @@ public sealed record MenuStyleRecord(RecordId Id, string Name, int Lines, int? O
 /// <param name="Image">A picture, or where it comes from.</param>
 /// <param name="Scale">How many times as large as it would be its picture is, with no width or height given, or the minimap's pieces are. None is 1.</param>
 /// <param name="Turn">How far its picture is turned about its middle, in degrees clockwise. Its box, its text and what's in it stay upright.</param>
-/// <param name="Tint">A colour that its picture is multiplied by, how solid it is too. White changes nothing.</param>
+/// <param name="Tint">A colour that its picture, and its <c>fill</c>, is multiplied by, how solid it is too. White changes nothing.</param>
 /// <param name="Map">Has it show the minimap, in a menu of a kind that has one.</param>
 /// <param name="Text">Its text. A name in braces is what it stands for: "{line}".</param>
 /// <param name="Wrap">Whether text too long for its width goes on under itself.</param>
@@ -227,6 +227,11 @@ public sealed record MenuStyleRecord(RecordId Id, string Name, int Lines, int? O
 /// <param name="With">What the part is told, by the names of its parameters.</param>
 /// <param name="Scene">A 3D scene that it shows, over its box and its picture and under its text and what's in it.</param>
 /// <param name="Slot">In a part, whether it's what everything goes in that's in the element holding the part.</param>
+/// <param name="EaseBy">Eases for its place and its size as they glide, each by itself, in place of <c>ease</c>.</param>
+/// <param name="Enter">Where its glide brings it from as it comes to be there.</param>
+/// <param name="Snap">Has it go only on whole units as it moves, for pictures whose pixels are to stay sharp.</param>
+/// <param name="Fill">The colour that its box is filled with, in place of its look's. With no box in its look, it's a plain rectangle of that.</param>
+/// <param name="Color">The colour of its text, in place of its look's.</param>
 public sealed record MenuElement(
     string? Parent = null,
     int Order = 0,
@@ -271,7 +276,29 @@ public sealed record MenuElement(
     IReadOnlyDictionary<string, MenuValue<MenuGiven>>? With = null,
     bool Slot = false,
     MenuScene? Scene = null,
-    MenuScreen? Screen = null);
+    MenuScreen? Screen = null,
+    MenuEases? EaseBy = null,
+    MenuEnter? Enter = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Snap = false,
+    MenuValue<Rgba>? Fill = null,
+    MenuValue<Rgba>? Color = null);
+
+/// <summary>Eases for an element's place and its size as they glide, each by itself. One that isn't here goes by the element's <c>ease</c>.</summary>
+/// <param name="X">Its way across.</param>
+/// <param name="Y">Its way up and down.</param>
+/// <param name="Width">Its width's.</param>
+/// <param name="Height">Its height's.</param>
+public sealed record MenuEases(MenuEase? X = null, MenuEase? Y = null, MenuEase? Width = null, MenuEase? Height = null);
+
+/// <summary>
+/// Where an element comes from, by its <c>glide</c>, as it comes to be there: as the menu comes up, or as its row or what it's in does. What isn't said is as it's to be from the first.
+/// </summary>
+/// <param name="X">How far right its left edge starts, from that of what it's in.</param>
+/// <param name="Y">How far down its top starts, from that of what it's in.</param>
+/// <param name="Width">How wide it starts.</param>
+/// <param name="Height">How tall it starts.</param>
+/// <param name="Opacity">How solid it starts, from 0 to 1.</param>
+public sealed record MenuEnter(MenuValue<int>? X = null, MenuValue<int>? Y = null, MenuValue<int>? Width = null, MenuValue<int>? Height = null, float? Opacity = null);
 
 /// <summary>Room along each side of an element, in whole pixels of the menus'.</summary>
 /// <param name="Left">The left side's.</param>
@@ -281,7 +308,7 @@ public sealed record MenuElement(
 public readonly record struct MenuSides(int Left = 0, int Top = 0, int Right = 0, int Bottom = 0);
 
 /// <summary>A list of the menu's model's, whose rows an element draws what's in it for.</summary>
-/// <param name="Bind">The list. Where it has a cursor, pointing at a row moves it there and a click takes the row.</param>
+/// <param name="Bind">The list. Where it has a cursor, pointing at a row moves it there and a click takes the row. In an element with no stack each row has all of its room, and what's drawn for it a place of its own.</param>
 /// <param name="As">What a row is called in what's drawn for it: with <c>choice</c>, its text is <c>choice.text</c>.</param>
 public sealed record MenuRows([property: OneOf("menuList")] string Bind, string As);
 
@@ -398,9 +425,9 @@ public sealed record MenuButtons([property: RefersTo(RecordTypes.MenuLook)] Reco
 public sealed record MenuChosen(Rgba? Color = null, ColorPulse? Pulse = null);
 
 /// <summary>A colour going smoothly toward another and back, over and over.</summary>
-/// <param name="Color">The colour it goes toward, and comes to halfway through.</param>
+/// <param name="Color">The colour it goes toward, and comes to halfway through, or none for the text's own, which <c>chosen</c>'s then goes toward and back.</param>
 /// <param name="Ticks">How many ticks one pulse takes, there and back. There are 60 in a second.</param>
-public sealed record ColorPulse(Rgba Color, int Ticks);
+public sealed record ColorPulse(Rgba? Color, int Ticks);
 
 /// <summary>What a <see cref="MenuSize"/>'s number is, if it has one.</summary>
 public enum MenuSizeKind
@@ -476,7 +503,10 @@ public readonly record struct MenuSize(MenuSizeKind Kind, float Value = 0)
 /// </summary>
 /// <param name="Bind">The model's value it is, or null where it's given.</param>
 /// <param name="Given">What it is, or where it's bound, what it is while the model has none.</param>
-/// <param name="Stops">What it is at some of the model's numbers, from the least. Between two it goes evenly, and past the ends it stays. A flag is 0 or 1.</param>
+/// <param name="Stops">
+/// What it is at some of the model's numbers, from the least. Between two it goes evenly, and past the ends it stays. A flag is 0 or 1. For a value that's one of a few names, what it is for each, and for one
+/// that's left out what it is for the first.
+/// </param>
 /// <param name="Toward">For one that goes by a track, other stops in place of those while that's going to a stop or is there, by the stop.</param>
 [JsonConverter(typeof(MenuValueConverter))]
 public readonly record struct MenuValue<T>(string? Bind, T? Given, IReadOnlyList<MenuStop<T>>? Stops = null, IReadOnlyDictionary<string, IReadOnlyList<MenuStop<T>>>? Toward = null) where T : struct
@@ -484,8 +514,14 @@ public readonly record struct MenuValue<T>(string? Bind, T? Given, IReadOnlyList
     public static implicit operator MenuValue<T>(T given) => new(null, given);
 }
 
-/// <summary>What a property is at one of the numbers it goes by, written as the two in a list: <c>[7, 0.6]</c>.</summary>
-public readonly record struct MenuStop<T>(float At, T Value) where T : struct;
+/// <summary>What a property is at one of the numbers it goes by, written as the two in a list: <c>[7, 0.6]</c>. Or at one of the names: <c>["Spell", 0.6]</c>.</summary>
+/// <param name="Name">The name it's at, or null for a number.</param>
+public readonly record struct MenuStop<T>(float At, T Value, string? Name = null) where T : struct
+{
+    public MenuStop(string name, T value) : this(0, value, name)
+    {
+    }
+}
 
 /// <summary>Reads and writes a <see cref="MenuValue{T}"/> of any type.</summary>
 public sealed class MenuValueConverter : JsonConverterFactory
@@ -561,7 +597,7 @@ public sealed class MenuValueConverter : JsonConverterFactory
             return toward;
         }
 
-        private const string StopShape = "Stops are a list of pairs, each a number and what it is there, such as [[5, 0], [7, 1]].";
+        private const string StopShape = "Stops are a list of pairs, each a number, or a name for a value that's one of a few, and what it is there, such as [[5, 0], [7, 1]].";
 
         private static List<MenuStop<T>> ReadStops(ref Utf8JsonReader reader, JsonSerializerOptions options)
         {
@@ -570,10 +606,12 @@ public sealed class MenuValueConverter : JsonConverterFactory
                 throw new JsonException(StopShape);
             while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
             {
-                if (reader.TokenType != JsonTokenType.StartArray || !reader.Read() || reader.TokenType != JsonTokenType.Number || !reader.TryGetSingle(out var at) || !reader.Read()
-                    || reader.TokenType == JsonTokenType.EndArray)
+                if (reader.TokenType != JsonTokenType.StartArray || !reader.Read())
                     throw new JsonException(StopShape);
-                stops.Add(new(at, Given(ref reader, options)));
+                var (at, name) = (0f, reader.TokenType == JsonTokenType.String ? reader.GetString() : null);
+                if (name is null && (reader.TokenType != JsonTokenType.Number || !reader.TryGetSingle(out at)) || !reader.Read() || reader.TokenType == JsonTokenType.EndArray)
+                    throw new JsonException(StopShape);
+                stops.Add(new(at, Given(ref reader, options), name));
                 if (!reader.Read() || reader.TokenType != JsonTokenType.EndArray)
                     throw new JsonException(StopShape);
             }
@@ -630,7 +668,10 @@ public sealed class MenuValueConverter : JsonConverterFactory
                 foreach (var stop in all)
                 {
                     writer.WriteStartArray();
-                    writer.WriteNumberValue(stop.At);
+                    if (stop.Name is { } name)
+                        writer.WriteStringValue(name);
+                    else
+                        writer.WriteNumberValue(stop.At);
                     JsonSerializer.Serialize(writer, stop.Value, options);
                     writer.WriteEndArray();
                 }

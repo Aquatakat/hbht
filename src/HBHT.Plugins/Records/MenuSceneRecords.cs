@@ -34,10 +34,11 @@ public sealed record MenuScreen([property: OneOf("menuScreen")] string Show, Men
 /// <summary>
 /// A line that something in the menu goes along, a step each tick, with named places to stop. It's a moving value by its name, and a 3D scene can play its animations by it.
 /// </summary>
-/// <param name="Stops">The places on it that a transition can send it to, by name. Two that are 30 apart are half a second.</param>
+/// <param name="Stops">The places on it that a transition can send it to, by name. Two that are 30 apart are half a second. One that goes round has none.</param>
 /// <param name="Out">The animations that a scene on it plays as it goes up: each from its place to the next one's. A track that no scene is on has none.</param>
 /// <param name="Back">The same as it goes down, from the highest. With none, <c>out</c> is played backwards.</param>
-public sealed record MenuTrack(IReadOnlyDictionary<string, int> Stops, IReadOnlyList<MenuTrackPiece>? Out = null, IReadOnlyList<MenuTrackPiece>? Back = null);
+/// <param name="Round">Has it go round by itself for as long as the menu is up: from 0, a step each tick, to so many, where it's at 0 again. Whatever goes by it pulses.</param>
+public sealed record MenuTrack(IReadOnlyDictionary<string, int>? Stops = null, IReadOnlyList<MenuTrackPiece>? Out = null, IReadOnlyList<MenuTrackPiece>? Back = null, int? Round = null);
 
 /// <summary>An animation along a track.</summary>
 /// <param name="At">Where on the track it starts.</param>

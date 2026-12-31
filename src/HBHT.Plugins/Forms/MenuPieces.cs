@@ -144,7 +144,7 @@ public static partial class MenuPieces
     private static readonly string[] Measures = ["x", "y", "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "gap", "padding", "margin", "shift"];
 
     // The same of what's in a field of its own. A 3D scene's are in the scene's units, or as large as they are in any menu.
-    private static readonly (string Field, string[] Measures)[] Inner = [("orbit", ["radius", "radiusDown"]), ("change", ["x", "y"]), ("scroll", ["step"]), ("clip", ["left", "top", "right", "bottom"])];
+    private static readonly (string Field, string[] Measures)[] Inner = [("orbit", ["radius", "radiusDown"]), ("change", ["x", "y"]), ("enter", ["x", "y", "width", "height"]), ("scroll", ["step"]), ("clip", ["left", "top", "right", "bottom"])];
 
     private static void Resize(JsonObject element, double times, PluginSet? plugins)
     {

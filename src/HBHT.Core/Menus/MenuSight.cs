@@ -218,12 +218,14 @@ public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRe
     }
 
     private int Whole(MenuElement e, MenuValue<int> value, int row) =>
-        (int)Math.Clamp(MathF.Round(MenuBinding.At(value, MenuBinding.Number(ValueOf(e, value.Bind!, row))), MidpointRounding.AwayFromZero), -MenuRecord.Furthest, MenuRecord.Furthest);
+        (int)Math.Clamp(MathF.Round(MenuBinding.At(value, MenuBinding.Number(ValueOf(e, value.Bind!, row), value)), MidpointRounding.AwayFromZero), -MenuRecord.Furthest, MenuRecord.Furthest);
 
     /// <summary>Which of its stops a value that goes by them is at, or past at either end, or null for between two.</summary>
     private int? StopAt<T>(MenuElement e, MenuValue<T> value, int row) where T : struct
     {
-        var (at, stops) = (MenuBinding.Number(ValueOf(e, value.Bind!, row)), value.Stops!);
+        var (at, stops) = (MenuBinding.Number(ValueOf(e, value.Bind!, row), value), value.Stops!);
+        if (stops[0].Name is not null)
+            return (int)at;
         if (at <= stops[0].At)
             return 0;
         for (var i = 1; i < stops.Count; i++)

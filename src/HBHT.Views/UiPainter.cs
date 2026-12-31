@@ -182,6 +182,15 @@ public sealed class UiPainter
     /// <inheritdoc cref="Box(UiCanvas, BoxStyle, Rect2, BoxSides, float, Rect2?)"/>
     public void Box(UiCanvas canvas, BoxStyle style, Rect2 rect, float alpha = 1, Rect2? clip = null) => Box(canvas, style, rect, style.Feather ?? default, alpha, clip);
 
+    /// <summary>A plain rectangle of a colour, times the canvas's own opacity.</summary>
+    public static void Fill(UiCanvas canvas, Rect2 rect, Rgba color, Rect2? clip = null)
+    {
+        if (clip is { } cut)
+            rect = rect.Intersection(cut);
+        if (rect.HasArea() && color.A > 0)
+            canvas.Fill(rect, canvas.Tint(color));
+    }
+
     /// <summary>The original's feathered black box, as its popups are drawn, at an alpha.</summary>
     public void Panel(UiCanvas canvas, FeatheredPanel panel, float alpha = 1)
     {

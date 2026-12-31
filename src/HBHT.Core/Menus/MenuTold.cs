@@ -69,6 +69,8 @@ internal sealed record MenuScope(IMenuModel Model, MenuModel Known, MenuListInfo
     {
         if (Known.Value(name) is { IsTrack: true })
             return new(Prefix + name, true);
+        if (List is not null && name.StartsWith(As + ".", StringComparison.Ordinal))
+            return List.Value(name[(As!.Length + 1)..]) is { IsMoving: true } own ? new(own.Name, false, List.Name, Row) : null;
         if (Held is null)
             return Known.Value(name) is { IsMoving: true } ? new(name, false) : null;
         return Known.Value(name) is { IsMoving: true } && Held.Of(name) is { Bind: { } bind } ? Outer?.MovingBy(bind) : null;
@@ -89,13 +91,13 @@ internal sealed record MenuScope(IMenuModel Model, MenuModel Known, MenuListInfo
     public bool Is(MenuValue<bool>? value) => value is { } its && (its.Bind is { } bind ? MenuBinding.Number(this[bind]) != 0 : its.Given == true);
 
     public int? Whole(MenuValue<int>? value) => value is not { } its ? null
-        : its.Bind is { } bind ? (int)Math.Clamp(MathF.Round(MenuBinding.At(its, MenuBinding.Number(this[bind])), MidpointRounding.AwayFromZero), -MenuRecord.Furthest * 4, MenuRecord.Furthest * 4) : its.Given;
+        : its.Bind is { } bind ? (int)Math.Clamp(MathF.Round(MenuBinding.At(its, MenuBinding.Number(this[bind], its)), MidpointRounding.AwayFromZero), -MenuRecord.Furthest * 4, MenuRecord.Furthest * 4) : its.Given;
 
     public MenuSize? Size(MenuValue<MenuSize>? value)
     {
         if (value is not { Bind: { } bind } its)
             return value?.Given;
-        var size = MenuBinding.At(its, MenuBinding.Number(this[bind]));
+        var size = MenuBinding.At(its, MenuBinding.Number(this[bind], its));
         return size.Kind == MenuSizeKind.Pixels ? size with { Value = Math.Clamp(MathF.Round(size.Value, MidpointRounding.AwayFromZero), 0, MenuRecord.Furthest) } : size;
     }
 
@@ -104,6 +106,14 @@ internal sealed record MenuScope(IMenuModel Model, MenuModel Known, MenuListInfo
 
     /// <summary>A track that's known here, by what it's called to the whole menu. One that isn't is itself, which nothing is on.</summary>
     public string TrackOf(string name) => MovingBy(name) is { IsTrack: true, Name: var its } ? its : Prefix + name;
+
+    /// <summary>A colour of an element's own, where it doesn't move, or null for none.</summary>
+    public Rgba? Colour(MenuValue<Rgba>? value)
+    {
+        if (value is not { Bind: { } bind } its)
+            return value?.Given;
+        return MovingBy(bind) is null ? MenuBinding.Colour(MenuBinding.At(its, MenuBinding.Number(this[bind], its))) : null;
+    }
 
     /// <summary>A number of an element's own, whether or not it moves.</summary>
     public MenuNumber Number(MenuValue<float>? value, float otherwise) => Now(value, otherwise) is { } now ? new(now) : new(0, value, MovingBy(value!.Value.Bind!)!.Value);
@@ -115,6 +125,6 @@ internal sealed record MenuScope(IMenuModel Model, MenuModel Known, MenuListInfo
             return otherwise;
         if (its.Bind is not { } bind)
             return MenuBinding.Finite(its.Given ?? otherwise);
-        return MovingBy(bind) is not null ? null : MenuBinding.At(its, MenuBinding.Number(this[bind]));
+        return MovingBy(bind) is not null ? null : MenuBinding.At(its, MenuBinding.Number(this[bind], its));
     }
 }

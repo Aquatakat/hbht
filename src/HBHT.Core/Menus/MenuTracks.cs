@@ -13,6 +13,7 @@ public sealed class MenuTracks
     private readonly Dictionary<string, Line> _lines = new(StringComparer.Ordinal);
     private readonly IReadOnlyDictionary<string, MenuTransition> _transitions;
     private readonly List<Line> _going = [];
+    private readonly List<Line> _round = [];
     private bool _isClosing;
 
     /// <summary>The transitions of a menu that comes up and goes in one way.</summary>
@@ -27,13 +28,14 @@ public sealed class MenuTracks
             return;
         var left = MenuRecord.MostInAll;
         Add(menu, "", []);
+        _round.AddRange(_lines.Values.Where(l => l.Round > 0));
 
         // Whatever the style is, so that a menu opens in as long in all of them.
         void Add(MenuRecord of, string prefix, List<RecordId> within)
         {
             foreach (var (name, track) in of.Tracks ?? new Dictionary<string, MenuTrack>())
             {
-                if (track?.Stops is { Count: > 0 })
+                if (track is { Stops.Count: > 0 } or { Round: > 0 })
                     _lines[prefix + name] = new Line(track);
             }
             foreach (var (name, element) in of.Elements ?? new Dictionary<string, MenuElement>())
@@ -82,6 +84,16 @@ public sealed class MenuTracks
         }
     }
 
+    /// <summary>Puts those that go round by themselves where they are so many ticks after the menu came up.</summary>
+    internal void GoRound(int ticks)
+    {
+        foreach (var line in _round)
+            line.GoRound(ticks);
+    }
+
+    /// <summary>Whether any goes round by itself, and so is never still.</summary>
+    internal bool HasRound => _round.Count > 0;
+
     /// <summary>A tick of it.</summary>
     public void Step()
     {
@@ -112,6 +124,8 @@ public sealed class MenuTracks
     {
         foreach (var line in _lines.Values)
         {
+            if (line.Round > 0)
+                continue;
             var (first, last) = line.Ends;
             var span = last.Value - first.Value;
             var into = ticks % (2 * (span + SweepRest)) ?? span;
@@ -128,11 +142,16 @@ public sealed class MenuTracks
 
         public Line(MenuTrack track)
         {
-            _track = track;
-            Position = Goal = track.Stops.Values.Min();
+            (_track, Round) = (track, Math.Min(track.Round ?? 0, MenuRecord.Longest));
+            Position = Goal = Round > 0 ? 0 : track.Stops!.Values.Min();
             _out = [.. (track.Out ?? []).OrderBy(p => p.At)];
             _back = [.. (track.Back ?? []).OrderBy(p => p.At)];
         }
+
+        /// <summary>How many ticks it goes round in, or 0 for one that's sent along.</summary>
+        public int Round { get; }
+
+        public void GoRound(int ticks) => Position = Goal = Math.Max(ticks, 0) % Round;
 
         public float Position { get; private set; }
         public float Goal { get; private set; }
@@ -142,7 +161,7 @@ public sealed class MenuTracks
         /// <summary>Sends it somewhere. False for a stop that it hasn't got, which only a menu that's refused asks for.</summary>
         public bool Go(MenuMove move)
         {
-            if (move.To is null || !_track.Stops.TryGetValue(move.To, out var to))
+            if (Round > 0 || move.To is null || !_track.Stops!.TryGetValue(move.To, out var to))
                 return false;
             if (move.From is { } from && _track.Stops.TryGetValue(from, out var start))
                 Position = start;
@@ -162,13 +181,13 @@ public sealed class MenuTracks
         }
 
         /// <summary>Its least stop and its furthest.</summary>
-        public (KeyValuePair<string, int> First, KeyValuePair<string, int> Last) Ends => (_track.Stops.MinBy(s => s.Value), _track.Stops.MaxBy(s => s.Value));
+        public (KeyValuePair<string, int> First, KeyValuePair<string, int> Last) Ends => (_track.Stops!.MinBy(s => s.Value), _track.Stops!.MaxBy(s => s.Value));
 
         public void Put(float at, string toward, bool isBack) => (Position, Goal, To, Wait, _isBack) = (at, at, toward, 0, isBack);
 
         public (MenuTrackPiece, float)? Plays(string? most)
         {
-            var at = most is not null && _track.Stops.TryGetValue(most, out var end) ? Math.Min(Position, end) : Position;
+            var at = most is not null && _track.Stops?.TryGetValue(most, out var end) == true ? Math.Min(Position, end) : Position;
             if (_isBack && _back.Count > 0)
             {
                 // A closing's animations go on from the highest place down.

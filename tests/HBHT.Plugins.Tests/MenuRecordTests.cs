@@ -114,7 +114,6 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "choice": { "height": "fill" } }""", "choice.height", "choice's height is \"fill\" of a row of choices's, and a row is as tall as what's in it. Give choice a number, or \"content\"." },
         { """{ "line": { "gap": 4 } }""", "line.gap", "line isn't a stack, so it has no gap: give it a stack, Row or Column." },
         { """{ "line": { "align": [0, 1] } }""", "line.align", "line isn't a stack, so it lines nothing up: give it a stack, Row or Column, or what's in it an at." },
-        { """{ "choices": { "stack": null } }""", "choices.stack", "choices draws a list's rows, so it needs a stack to put them in: Column for one under another, or Row." },
         { """{ "choices": { "rows": { "bind": "choice" } } }""", "choices.rows.bind", "The conversation box has no list called \"choice\". Did you mean choices?" },
         { """{ "choices": { "rows": { "as": "speaker" } } }""", "choices.rows.as", "\"speaker\" already means something in the conversation box, so a row can't be called that." },
         { """{ "more": { "parent": "choice", "stack": "Row", "rows": { "bind": "choices", "as": "c" } } }""", "more.rows", "more is in a row of choices's, and a list can't be in another's row." },
@@ -125,7 +124,7 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "line": { "text": "{lin}" } }""", "line.text", "line goes by \"lin\", and the conversation box knows nothing called that. There's line, speaker.name." },
         { """{ "line": { "text": "{speaker.portrait}" } }""", "line.text", "{speaker.portrait} is a picture, which goes in image, not text." },
         { """{ "line": { "text": "{line" } }""", "line.text", "A { has no } after it. Braces go round the name of something the menu knows, such as {line}." },
-        { """{ "line": { "look": null } }""", "line.look", "line has text, so it needs a look with a color to draw it in." },
+        { """{ "line": { "look": null } }""", "line.look", "line has text, so it needs a look with a color to draw it in, or a color of its own." },
         { """{ "line": { "look": "aidyn:menulook/conversation_box" } }""", "line.look", "line has text, and aidyn:menulook/conversation_box has no color to draw it in." },
         { """{ "choices": { "rows": { "as": "choices" } } }""", "choices.rows.as", "\"choices\" is a list of the conversation box's, so a row can't be called that." },
         { """{ "line": { "scroll": {} } }""", "line.scroll", "line draws no list's rows, so there's nothing to scroll: put scroll on the element that has rows." },
@@ -156,9 +155,9 @@ public sealed class MenuRecordTests : IDisposable
     /// <summary>What's refused of a value that something goes by, in the trek HUD, which has some that move.</summary>
     public static TheoryData<string, string, string> BrokenValues => new()
     {
-        { """{ "hud": { "x": { "bind": "heading" } } }""", "hud.x.bind", "heading changes all the time, and the menu isn't laid out again for it, so x can't go by it. What can is opacity, tint, shift, orbit, turn, clip, scene and screen." },
-        { """{ "hud": { "visible": { "bind": "time.hour" } } }""", "hud.visible.bind", "time.hour changes all the time, and the menu isn't laid out again for it, so visible can't go by it. What can is opacity, tint, shift, orbit, turn, clip, scene and screen." },
-        { """{ "map": { "map": { "whole": { "bind": "heading" } } } }""", "map.map.whole.bind", "heading changes all the time, and the menu isn't laid out again for it, so map.whole can't go by it. What can is opacity, tint, shift, orbit, turn, clip, scene and screen." },
+        { """{ "hud": { "x": { "bind": "heading" } } }""", "hud.x.bind", "heading changes all the time, and the menu isn't laid out again for it, so x can't go by it. What can is opacity, tint, fill, shift, orbit, turn, clip, scene and screen." },
+        { """{ "hud": { "visible": { "bind": "time.hour" } } }""", "hud.visible.bind", "time.hour changes all the time, and the menu isn't laid out again for it, so visible can't go by it. What can is opacity, tint, fill, shift, orbit, turn, clip, scene and screen." },
+        { """{ "map": { "map": { "whole": { "bind": "heading" } } } }""", "map.map.whole.bind", "heading changes all the time, and the menu isn't laid out again for it, so map.whole can't go by it. What can is opacity, tint, fill, shift, orbit, turn, clip, scene and screen." },
         { """{ "hud": { "x": { "bind": "date" } } }""", "hud.x.bind", "date is no number, so hud's x can't go by it. There's raised, outdoors, sky, minimap, moon.phase, moon.waxing, gold." },
         { """{ "hud": { "x": { "bind": "rasied" } } }""", "hud.x.bind", "hud goes by \"rasied\", and the trek HUD knows nothing called that. There's raised, outdoors, sky, minimap, moon.phase, moon.waxing, gold." },
         { """{ "hud": { "x": { "bind": "raised", "stops": [[1, 5], [0, 6]] } } }""", "hud.x.stops", "Stop 2 of hud's x is at 0, and the one before it at 1: they go from the least to the most, and no two are alike." },
@@ -169,6 +168,13 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "hud": { "width": { "bind": "raised", "stops": [[0, 5], [1, "fill"]] } } }""", "hud.width.stops", "Stop 2 of hud's width is \"fill\", and there's nothing between that and another: stops are pixels, or shares such as \"50%\"." },
         { """{ "needle": { "tint": { "bind": "raised" } } }""", "needle.tint.stops", "raised is a number, and needle's tint is a colour: give it stops, such as [[0, [255, 0, 0, 255]], [1, [255, 255, 255, 255]]]." },
         { """{ "hud": { "turn": 5 } }""", "hud.turn", "hud has no picture of its own, which is all that turn is for: give it an image, or have turn on the element that has one." },
+        { """{ "hud": { "tint": [1, 2, 3, 4] } }""", "hud.tint", "hud has no picture of its own and no fill, which is all that tint is for: give it an image, or have tint on the element that has one." },
+        { """{ "hud": { "enter": { "x": 5 } } }""", "hud.enter", "hud has no glide, so it's where it's to be at once: give it one, for how many ticks it takes, or take its enter out." },
+        { """{ "hud": { "easeBy": { "x": "Out" } } }""", "hud.easeBy", "hud has no glide, so it's where it's to be at once: give it one, for how many ticks it takes, or take its easeBy out." },
+        { """{ "hud": { "glide": 5, "enter": { "x": 5000 } } }""", "hud.enter.x", "hud's enter.x is at most 4096 pixels either way." },
+        { """{ "hud": { "glide": 5, "enter": { "opacity": 2 } } }""", "hud.enter.opacity", "hud comes in from 0, for nothing of it, to 1." },
+        { """{ "hud": { "color": [1, 2, 3, 4] } }""", "hud.color", "hud has no text of its own, which is what color is for: have it on the element that has the text. What its box is filled with is fill." },
+        { """{ "hud": { "x": { "bind": "raised", "stops": [["Yes", 5], [1, 6]] } } }""", "hud.x.stops", "Stop 1 of hud's x is at \"Yes\", and raised is a number: its stops are at numbers." },
         { """{ "hud": { "press": "accept" } }""", "hud.press", "hud asks for \"accept\", and there's nothing that the trek HUD can ask for." },
         { """{ "hud": { "change": { "on": "heading", "ticks": 5 } } }""", "hud.change.on", "heading changes all the time, so hud would never have done changing. Name something that doesn't." },
         { """{ "hud": { "glide": -1 } }""", "hud.glide", "hud's glide takes from 0 to 3600 ticks, and there are 60 in a second." },
@@ -189,6 +195,40 @@ public sealed class MenuRecordTests : IDisposable
     {
         var problem = Assert.Single(With($$"""{ "patch": "aidyn:menu/trek_hud", "elements": {{elements}} }""").ValidateHeld().Problems);
         Assert.Equal(($"elements.{path}", message), (problem.Path, problem.Message));
+    }
+
+    /// <summary>What's refused of a value that's one of a few names, in the popup.</summary>
+    public static TheoryData<string, string, string> BrokenNames => new()
+    {
+        { """{ "bind": "about" }""", "stops", "about is one of a few names, so box's x needs stops for them, each as [name, what it is then]. There's Anything, Trap, Making, MustTake, Question, Warning, Save, Amount." },
+        { """{ "bind": "about", "stops": [[0, 5], ["Trap", 6]] }""", "stops", "Stop 1 of box's x is at a number, and about is one of a few names: Anything, Trap, Making, MustTake, Question, Warning, Save, Amount." },
+        { """{ "bind": "about", "stops": [["Trapp", 5]] }""", "stops", "about is never \"Trapp\". Did you mean Trap?" },
+        { """{ "bind": "about", "stops": [["Trap", 5], ["Trap", 6]] }""", "stops", "box's x has two stops for Trap: take one of them out." },
+    };
+
+    [Theory]
+    [MemberData(nameof(BrokenNames))]
+    public void AStopForANameIsForOneThatTheValueCanBe(string x, string field, string message)
+    {
+        var problem = Assert.Single(With($$"""{ "id": "moda:menu/popup", "kind": "Popup", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "box" } }, "elements": { "box": { "x": {{x}} } } }""").ValidateHeld().Problems);
+        Assert.Equal(($"elements.box.x.{field}", message), (problem.Path, problem.Message));
+    }
+
+    /// <summary>What goes round by itself is sent nowhere, and what's for names is written as it's read.</summary>
+    [Fact]
+    public void StopsForNamesAndATrackThatGoesRoundAreWrittenAsTheyreRead()
+    {
+        const string Popup = """
+            { "id": "moda:menu/popup", "kind": "Popup", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "box" } }, "tracks": { "round": { "round": 40 } },
+              "elements": { "box": { "width": 10, "height": 10, "fill": { "bind": "about", "stops": [["Anything", [1, 2, 3, 4]], ["Trap", [5, 6, 7, 8]]] }, "tint": { "bind": "round", "stops": [[0, [0, 0, 0, 0]], [40, [9, 9, 9, 9]]] },
+                "glide": 9, "easeBy": { "x": "Out" }, "enter": { "x": 5, "opacity": 0 }, "snap": true } } }
+            """;
+        var set = With(Popup);
+        Assert.Empty(set.ValidateHeld().Problems);
+        var written = JsonSerializer.SerializeToNode(set.Get<MenuRecord>(RecordId.Parse("moda:menu/popup")), PluginJson.Options)!;
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(Popup)!["elements"], written["elements"]), written.ToJsonString());
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(Popup)!["tracks"], written["tracks"]), written.ToJsonString());
+        Assert.Contains(With(Popup.Replace("\"round\": 40", "\"round\": 40, \"stops\": { \"a\": 0 }")).ValidateHeld().Problems, p => p.Message == "round goes round by itself, so nothing sends it to a stop: take its stops out, or its round.");
     }
 
     // ---- Parts ---------------------------------------------------------------------------------------------------------------
@@ -244,7 +284,7 @@ public sealed class MenuRecordTests : IDisposable
     public static TheoryData<string, string, string> BrokenTracks => new()
     {
         { """ "tracks": { "raised": { "stops": { "a": 0 } } } """, "tracks.raised", "\"raised\" already means something in the trek HUD, so a track can't be called that." },
-        { """ "tracks": { "t": { "stops": {} } } """, "tracks.t.stops", "t has nowhere to stop: give it at least one, such as { \"shut\": 0, \"open\": 30 }." },
+        { """ "tracks": { "t": { "stops": {} } } """, "tracks.t.stops", "t has nowhere to stop: give it at least one, such as { \"shut\": 0, \"open\": 30 }, or round, for how many ticks it goes round in by itself." },
         { """ "tracks": { "t": { "stops": { "a": 0 }, "out": [{ "at": 0 }] } } """, "tracks.t.out[0]", "It plays either what a request asks of an actor or an animation: give it one of request and animation." },
         { """ "transitions": { "opened": {} } """, "transitions.opened", "The trek HUD has no transition called \"opened\". There's opening, closing." },
         { """ "transitions": { "opening": { "moves": [{ "track": "t", "to": "a" }] } } """, "transitions.opening.moves[t]", "Neither the menu nor a part in it has a track called \"t\"." },
@@ -443,6 +483,16 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Equal(json, TypedPath.Value(json.StartsWith('[') ? json : typed, type)!.ToJsonString());
     }
 
+    [Fact]
+    public void StopsForNamesAreTypedOnALine()
+    {
+        var type = FieldType.Of(RecordSchema.Find(typeof(MenuElement), "x")!);
+        const string Typed = "{about} Trap: 5; Save: -3";
+        var value = FieldText.Read(Typed, type);
+        Assert.Equal("""{"bind":"about","stops":[["Trap",5],["Save",-3]]}""", value!.ToJsonString());
+        Assert.Equal(Typed, FieldText.Of(value, type));
+    }
+
     /// <summary>A colour that's given where one could be bound is typed as any colour is.</summary>
     [Fact]
     public void AGivenColourReadsBackWhereOneCouldBeBound()
@@ -574,7 +624,7 @@ public sealed class MenuRecordTests : IDisposable
         var element = RecordSchema.JsonSchema(typeof(MenuRecord))["properties"]!["elements"]!["additionalProperties"]!["properties"]!;
         Assert.Equal("^(content|fill|\\d+(\\.\\d+)?%)$", (string)element["width"]!["anyOf"]![0]!["pattern"]!);
         var stop = element["width"]!["anyOf"]![1]!["properties"]!["stops"]!["items"]!["prefixItems"]!;
-        Assert.Equal(("number", "^(content|fill|\\d+(\\.\\d+)?%)$"), ((string)stop[0]!["type"]!, (string)stop[1]!["pattern"]!));
+        Assert.Equal(("number,string", "^(content|fill|\\d+(\\.\\d+)?%)$"), (string.Join(",", stop[0]!["type"]!.AsArray()), (string)stop[1]!["pattern"]!));
         // Numbers and flags are what a size can go by, a row's too.
         var by = (string)element["width"]!["anyOf"]![1]!["properties"]!["bind"]!["description"]!;
         Assert.Contains("raised", by, StringComparison.Ordinal);

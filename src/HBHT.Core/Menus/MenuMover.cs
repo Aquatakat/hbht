@@ -22,9 +22,12 @@ internal enum MenuChannel
     // Its place in what it's in, and its size.
     X, Y, Width, Height,
     // The rest are its own.
-    ShiftX, ShiftY, Angle, Radius, RadiusDown, Turn, Red, Green, Blue, Alpha, Opacity,
+    ShiftX, ShiftY, Angle, Radius, RadiusDown, Turn, Red, Green, Blue, Alpha, FillRed, FillGreen, FillBlue, FillAlpha, Opacity,
     Count,
 }
+
+/// <summary>Where an element comes from as it comes to be there (<see cref="MenuEnter"/>), in the units of the menu. What's null is where it's to be from the first.</summary>
+internal readonly record struct MenuEntry(int? X, int? Y, int? Width, int? Height, float? Opacity);
 
 /// <summary>
 /// An element that's shifted, turned, tinted, in orbit, or that glides: where it's going, as of the last layout, and where it is now (docs/systems/menus.md#what-moves-without-laying-out).
@@ -58,7 +61,7 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
     private Channels<Way> _ways;
     // What goes by a moving value, which is asked for at each step.
     private List<(MenuChannel Channel, MenuValue<float> Value, MenuSource By)>? _live;
-    private (MenuValue<Rgba> Value, MenuSource By)? _liveTint;
+    private (MenuValue<Rgba> Value, MenuSource By)? _liveTint, _liveFill;
 
     public MenuPlan.Part Part => part;
     public int Row => row;
@@ -124,11 +127,15 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
     /// <summary>How far its picture is turned, in degrees clockwise.</summary>
     public float Turn { get; private set; }
 
-    /// <summary>What its picture is multiplied by, from 0 to 255.</summary>
+    /// <summary>What its picture is multiplied by, from 0 to 255, and what its box is filled with, for one that has a colour of its own.</summary>
     public Vector4 Tint { get; private set; }
+    public Vector4 Fill { get; private set; }
+
+    /// <summary>Where it comes from as it comes to be there, or null for nowhere.</summary>
+    public MenuEntry? Entry { get; init; }
 
     /// <summary>Whether any of it goes by a moving value, so that it has to be looked at again at every step.</summary>
-    public bool IsLive => _live is not null || _liveTint is not null;
+    public bool IsLive => _live is not null || _liveTint is not null || _liveFill is not null;
 
     /// <summary>Where a part of it is to be.</summary>
     public void Go(MenuChannel channel, float to) => _goal[(int)channel] = to;
@@ -137,13 +144,39 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
     /// <param name="by">What that is, which what binds it, in a part, may know by another name.</param>
     public void Follow(MenuChannel channel, MenuValue<float> value, MenuSource by) => (_live ??= []).Add((channel, value, by));
 
-    public void Go(Vector4 tint)
+    /// <param name="first">The red of the tint's or the fill's.</param>
+    public void Go(MenuChannel first, Vector4 colour)
     {
         for (var i = 0; i < 4; i++)
-            _goal[(int)MenuChannel.Red + i] = tint[i];
+            _goal[(int)first + i] = colour[i];
     }
 
-    public void Follow(MenuValue<Rgba> tint, MenuSource by) => _liveTint = (tint, by);
+    public void Follow(MenuChannel first, MenuValue<Rgba> colour, MenuSource by)
+    {
+        if (first == MenuChannel.Red)
+            _liveTint = (colour, by);
+        else
+            _liveFill = (colour, by);
+    }
+
+    /// <summary>Sets out for where it's to be from where it's said to come from, as it has only just come to be there.</summary>
+    public void SetOut(int from)
+    {
+        if (Entry is not { } entry || part.Element.Glide <= 0)
+            return;
+        From(MenuChannel.X, entry.X);
+        From(MenuChannel.Y, entry.Y);
+        From(MenuChannel.Width, entry.Width);
+        From(MenuChannel.Height, entry.Height);
+        if (!IsFollowing(MenuChannel.Opacity))
+            From(MenuChannel.Opacity, entry.Opacity);
+
+        void From(MenuChannel channel, float? start)
+        {
+            if (start is { } at)
+                _ways[(int)channel] = new Way { Off = MenuBinding.Finite(at - _goal[(int)channel]), From = from };
+        }
+    }
 
     /// <summary>Sets out for where it's to be from where the same element was. Turned back to where it set out from, it goes as fast as it was going; sent anywhere else, it takes its whole time.</summary>
     /// <param name="was">The element as the last layout had it.</param>
@@ -159,7 +192,7 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
             else if (!isSeen || IsFollowing((MenuChannel)i))
                 continue;
             else if (was._ways[i].Off != 0 && IsBack(_goal[i] - was._goal[i], was._ways[i].Off) && from - was._ways[i].From is var gone && gone < part.Element.Glide)
-                _ways[i] = new Way { Off = -was._ways[i].Off, From = from - MenuEasing.Back(part.Element.Ease, Math.Max(gone, 0), part.Element.Glide) };
+                _ways[i] = new Way { Off = -was._ways[i].Off, From = from - MenuEasing.Back(EaseOf(i), Math.Max(gone, 0), part.Element.Glide) };
             else
                 _ways[i] = new Way { Off = MenuBinding.Finite(was._goal[i] + was.Left(i, from) - _goal[i]), From = from };
         }
@@ -168,7 +201,8 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
     /// <summary>Whether going so far on is going back to where a way so far off began.</summary>
     internal static bool IsBack(float on, float off) => Math.Abs(on - off) < 0.001f;
 
-    private bool IsFollowing(MenuChannel channel) => channel is >= MenuChannel.Red and <= MenuChannel.Alpha ? _liveTint is not null : _live?.Exists(l => l.Channel == channel) == true;
+    private bool IsFollowing(MenuChannel channel) => channel is >= MenuChannel.Red and <= MenuChannel.Alpha ? _liveTint is not null
+        : channel is >= MenuChannel.FillRed and <= MenuChannel.FillAlpha ? _liveFill is not null : _live?.Exists(l => l.Channel == channel) == true;
 
     /// <summary>How far off a part of it still is at a tick: less by its ease from when it set out, and nothing once its glide is over.</summary>
     private float Left(int channel, int tick)
@@ -176,8 +210,17 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
         var way = _ways[channel];
         if (way.Off == 0)
             return 0;
-        return MenuEasing.Left(part.Element.Ease, way.Off, tick - way.From, part.Element.Glide);
+        return MenuEasing.Left(EaseOf(channel), way.Off, tick - way.From, part.Element.Glide);
     }
+
+    private MenuEase EaseOf(int channel) => (part.Element.EaseBy is not { } by ? null : (MenuChannel)channel switch
+    {
+        MenuChannel.X => by.X,
+        MenuChannel.Y => by.Y,
+        MenuChannel.Width => by.Width,
+        MenuChannel.Height => by.Height,
+        _ => null,
+    }) ?? part.Element.Ease;
 
     /// <summary>Works out where it is at a tick, once what it's in has been. Whether it's still on its way anywhere.</summary>
     /// <param name="onLines">Whether a list scrolls by whole units.</param>
@@ -197,25 +240,39 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, o
                 Go(channel, moving.At(value, by));
         }
         if (_liveTint is var (tint, tinted))
-            Go(moving.At(tint, tinted));
+            Go(MenuChannel.Red, moving.At(tint, tinted));
+        if (_liveFill is var (fill, filled))
+            Go(MenuChannel.FillRed, moving.At(fill, filled));
         Channels<float> left = default;
         var isGliding = false;
         for (var i = 0; i < Count; i++)
             isGliding |= (left[i] = Left(i, tick)) != 0;
         var (x, y) = (left[(int)MenuChannel.X] + Now(ref left, MenuChannel.ShiftX), left[(int)MenuChannel.Y] + Now(ref left, MenuChannel.ShiftY));
+        var (wider, taller) = (left[(int)MenuChannel.Width], left[(int)MenuChannel.Height]);
+        if (part.Element.Snap)
+            (x, y, wider, taller) = (Down(x), Down(y), Down(wider), Down(taller));
         if (part.Element.Orbit is not null)
         {
             var (sin, cos) = MathF.SinCos(Now(ref left, MenuChannel.Angle) * (MathF.PI / 180));
-            (x, y) = (x + Now(ref left, MenuChannel.Radius) * sin, y - Now(ref left, MenuChannel.RadiusDown) * cos);
+            var (across, down) = (Now(ref left, MenuChannel.Radius) * sin, -Now(ref left, MenuChannel.RadiusDown) * cos);
+            (x, y) = part.Element.Snap ? (x + Inward(across), y + Inward(down)) : (x + across, y + down);
         }
         (Dx, Dy) = ((_above?.Dx ?? 0) + x + SlideX + _joined.X, (_above?.Dy ?? 0) + y + SlideY + _joined.Y);
-        (WiderBy, TallerBy) = (left[(int)MenuChannel.Width], left[(int)MenuChannel.Height]);
+        (WiderBy, TallerBy) = (wider, taller);
         var own = Share * Math.Clamp(Now(ref left, MenuChannel.Opacity), 0, 1);
         (Opacity, Shown) = ((_above?.Within ?? 1) * own, (_above?.Shown ?? 1) * own);
         Turn = Now(ref left, MenuChannel.Turn);
-        Tint = new(Now(ref left, MenuChannel.Red), Now(ref left, MenuChannel.Green), Now(ref left, MenuChannel.Blue), Now(ref left, MenuChannel.Alpha));
+        Tint = Colour(ref left, MenuChannel.Red);
+        if (part.Element.Fill is not null)
+            Fill = Colour(ref left, MenuChannel.FillRed);
         return isGliding;
+
+        // As near a whole one as a sum of its shares comes is that one.
+        static float Down(float at) => MathF.Floor(at + 0.001f);
+        static float Inward(float at) => MathF.Truncate(at + MathF.CopySign(0.001f, at));
     }
+
+    private Vector4 Colour(ref Channels<float> left, MenuChannel first) => new(Now(ref left, first), Now(ref left, first + 1), Now(ref left, first + 2), Now(ref left, first + 3));
 
     private float Now(ref Channels<float> left, MenuChannel channel) => _goal[(int)channel] + left[(int)channel];
 }

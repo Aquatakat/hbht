@@ -37,6 +37,12 @@ public sealed record MenuPiece(string Element, int Row, ScreenRect Box, ScreenRe
     /// <summary>How large its image is at a scale of its own, or null for as large as the element.</summary>
     internal (float Width, float Height)? ImageSize { get; init; }
 
+    /// <summary>What its box is filled with, or null for its look's. Where that moves, <see cref="MenuDrawn.Fill"/> has it.</summary>
+    public Rgba? Fill { get; init; }
+
+    /// <summary>Its text's colour, or null for its look's.</summary>
+    public Rgba? Color { get; init; }
+
     /// <summary>What it's cut to, and what its image and text are, where what does that is moved itself.</summary>
     internal MenuClip? Cut { get; init; }
     internal MenuClip? CutInside { get; init; }
@@ -154,6 +160,8 @@ internal static class MenuLayout
         public int? MaxWidth, MaxHeight;
         /// <summary>How solid it is, but for what's worked out as it's drawn.</summary>
         public float Opacity = 1;
+        /// <summary>What its box is filled with, but for what's worked out as it's drawn, and its text's colour, or null for its look's.</summary>
+        public Rgba? Fill, Color;
         public MenuMover? Mover;
         public MenuShownScene? Scene;
         public MenuShownScreen? Screen;
@@ -272,7 +280,10 @@ internal static class MenuLayout
     /// <summary>What an element is moved by, with where each part of it is to be but its place, which isn't known yet.</summary>
     private static MenuMover MoverOf(MenuPlan.Part part, Node node, MenuMover? above, MenuScope scope)
     {
-        var (e, mover) = (part.Element, new MenuMover(part, node.Row, above, node.Key) { IsNew = node.IsNew });
+        var (e, mover) = (part.Element, new MenuMover(part, node.Row, above, node.Key)
+        {
+            IsNew = node.IsNew, Entry = part.Element.Enter is { } enter ? new(scope.Whole(enter.X), scope.Whole(enter.Y), scope.Whole(enter.Width), scope.Whole(enter.Height), enter.Opacity) : null,
+        });
         Go(MenuChannel.ShiftX, e.Shift?.X, 0);
         Go(MenuChannel.ShiftY, e.Shift?.Y, 0);
         Go(MenuChannel.Angle, e.Orbit?.Angle, 0);
@@ -281,16 +292,20 @@ internal static class MenuLayout
         Go(MenuChannel.Turn, e.Turn, 0);
         // One that isn't is in the pieces' own.
         Go(MenuChannel.Opacity, part.Fades ? e.Opacity : null, 1);
-        if (e.Tint is { Bind: { } bind } tint)
-        {
-            if (scope.MovingBy(bind) is { } moving)
-                mover.Follow(tint, moving);
-            else
-                mover.Go(MenuBinding.At(tint, MenuBinding.Number(scope[bind])));
-        }
-        else
-            mover.Go(MenuBinding.Parts(e.Tint?.Given ?? new Rgba(255, 255, 255, 255)));
+        Tint(MenuChannel.Red, e.Tint);
+        if (e.Fill is not null)
+            Tint(MenuChannel.FillRed, e.Fill);
         return mover;
+
+        void Tint(MenuChannel first, MenuValue<Rgba>? value)
+        {
+            if (value is not { Bind: { } bind } colour)
+                mover.Go(first, MenuBinding.Parts(value?.Given ?? new Rgba(255, 255, 255, 255)));
+            else if (scope.MovingBy(bind) is { } moving)
+                mover.Follow(first, colour, moving);
+            else
+                mover.Go(first, MenuBinding.At(colour, MenuBinding.Number(scope[bind], colour)));
+        }
 
         void Go(MenuChannel channel, MenuValue<float>? value, float otherwise)
         {
@@ -322,7 +337,7 @@ internal static class MenuLayout
                 IsChosen = node.IsChosen, AskedWidth = scope.Size(e.Width), AskedHeight = scope.Size(e.Height), MinWidth = scope.Whole(e.MinWidth) ?? 0, MinHeight = scope.Whole(e.MinHeight) ?? 0,
                 MaxWidth = scope.Whole(e.MaxWidth), MaxHeight = scope.Whole(e.MaxHeight), OffX = scope.Whole(e.X) ?? 0, OffY = scope.Whole(e.Y) ?? 0,
                 Opacity = part.Fades ? 1 : scope.Now(e.Opacity, 1) ?? 1,
-                Key = node.Key, IsNew = node.IsNew, List = node.List,
+                Key = node.Key, IsNew = node.IsNew, List = node.List, Fill = e.Fill is null ? null : scope.Colour(e.Fill) ?? default(Rgba), Color = scope.Colour(e.Color),
             };
             node.In.Add(made);
             if (part.Element.Change is { } change)
@@ -335,7 +350,7 @@ internal static class MenuLayout
                     made.Changer.GoOn(laid.Since.Before, laid.Since.IsSeen, laid.Since.From);
                 laid.Changers.Add(made.Changer);
             }
-            else if (part.Moves || part.Fades)
+            else if (part.Moves || part.Fades || part.FillMoves)
                 made.Mover = MoverOf(part, made, above, scope);
             if (e.Press is { } press && scope.Command(press) is { } command && (command.Takes != MenuCommandTakes.Row || command.List == node.List))
                 made.Command = command;
@@ -809,11 +824,11 @@ internal static class MenuLayout
         if (node.Part is { } part)
         {
             var map = e.Map is not null ? laid.MapOf(part.Name) : null;
-            if (part.Look is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null || node.Scene is not null || node.Screen is not null)
+            if (part.Look is { Box: not null } or { Slices: not null } || node.Fill is not null || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null || node.Scene is not null || node.Screen is not null)
             {
                 laid.Pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, part.Look, node.Image, node.Run, part.Font, part.FontScale, node.IsChosen, clip?.Box, within?.Box)
                 {
-                    Mover = mover, MovesItself = node.Mover is not null, Buttons = node.Buttons, ImageSize = node.Scaled, Cut = clip?.Moved, CutInside = within?.Moved, Map = map, Group = group, Scene = node.Scene, Screen = node.Screen,
+                    Mover = mover, MovesItself = node.Mover is not null, Buttons = node.Buttons, ImageSize = node.Scaled, Fill = node.Fill, Color = node.Color, Cut = clip?.Moved, CutInside = within?.Moved, Map = map, Group = group, Scene = node.Scene, Screen = node.Screen,
                 });
                 if (node.Scene is not null)
                     laid.Scenes.Add(laid.Pieces[^1]);
@@ -856,10 +871,22 @@ internal static class MenuLayout
         for (var i = 0; i < list.In.Count; i++)
         {
             var row = list.In[i];
+            // Each of those that aren't in a stack is wherever what's drawn for it is.
+            if (list.Element.Stack is null)
+            {
+                foreach (var its in row.In)
+                    Add(row, BoxOf(its), its.Mover ?? mover);
+                continue;
+            }
             var next = i + 1 < list.In.Count ? list.In[i + 1] : null;
             // What's between two rows is the first's, so that there's nowhere among them that's on neither.
             var place = IsStack(list, MenuStack.Row) ? new ScreenRect(row.X, inside.Top, next?.X ?? row.X + row.Width, inside.Bottom)
                 : new ScreenRect(inside.Left, row.Y, inside.Right, next?.Y ?? row.Y + row.Height);
+            Add(row, place, mover);
+        }
+
+        void Add(Node row, ScreenRect place, MenuMover? mover)
+        {
             // Where either may move, it's cut as it's pointed at.
             if (clip is { Box: var c, Moved: null })
                 place = new ScreenRect(Math.Max(c.Left, place.Left), Math.Max(c.Top, place.Top), Math.Min(c.Right, place.Right), Math.Min(c.Bottom, place.Bottom));

@@ -3,15 +3,15 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Menus;
 
-/// <summary>What a moving value is: one of the model's, or a track of the menu's or of a part's, by the elements that hold it.</summary>
-internal readonly record struct MenuSource(string Name, bool IsTrack);
+/// <summary>What a moving value is: one of the model's, or of a row of one of its lists, or a track of the menu's or of a part's, by the elements that hold it.</summary>
+internal readonly record struct MenuSource(string Name, bool IsTrack, string? List = null, int Row = -1);
 
 /// <summary>What the moving values of a menu are now: its model's, and where its tracks are.</summary>
 internal sealed class MenuMoving(IMenuModel model, MenuTracks tracks)
 {
     public MenuTracks Tracks => tracks;
 
-    public float Of(MenuSource source) => source.IsTrack ? tracks.Position(source.Name) : model.Moving(source.Name);
+    public float Of(MenuSource source) => source.IsTrack ? tracks.Position(source.Name) : source.List is { } list ? model.Moving(list, source.Row, source.Name) : model.Moving(source.Name);
 
     public float At(MenuValue<float> value, MenuSource by) => MenuBinding.At(Now(value, by), Of(by));
 

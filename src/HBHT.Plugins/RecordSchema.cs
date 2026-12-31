@@ -688,7 +688,7 @@ public static class RecordSchema
     private static JsonObject BoundSchema(Type of, JsonObject given, JsonObject otherwise)
     {
         // A row's own values are said by what the element calls a row, which no schema knows.
-        bool Fits(MenuValueInfo v) => of == typeof(Records.MenuGiven) || (of == typeof(RecordId) ? v.Kind == MenuValueKind.Image : of == typeof(bool) ? v.Kind == MenuValueKind.Flag : v.IsNumeric);
+        bool Fits(MenuValueInfo v) => of == typeof(Records.MenuGiven) || (of == typeof(RecordId) ? v.Kind == MenuValueKind.Image : of == typeof(bool) ? v.Kind == MenuValueKind.Flag : v.IsNumeric || v.Kind == MenuValueKind.Choice);
         var properties = new JsonObject
         {
             [Records.MenuValueConverter.Bind] = new JsonObject
@@ -708,13 +708,13 @@ public static class RecordSchema
                 ["items"] = new JsonObject
                 {
                     ["type"] = "array",
-                    ["prefixItems"] = new JsonArray(new JsonObject { ["type"] = "number" }, GivenSchema(of, nullable: false)),
+                    ["prefixItems"] = new JsonArray(new JsonObject { ["type"] = new JsonArray("number", "string") }, GivenSchema(of, nullable: false)),
                     ["minItems"] = 2,
                     ["maxItems"] = 2,
                 },
             };
             properties[Records.MenuValueConverter.Stops] =
-                Stops("What it is at some of the numbers it goes by, from the least, each as [number, what it is there]. Between two it goes evenly, and past the ends it stays. A flag is 0 or 1.");
+                Stops("What it is at some of the numbers it goes by, from the least, each as [number, what it is there]. Between two it goes evenly, and past the ends it stays. A flag is 0 or 1. For a value that's one of a few names, each is [name, what it is then].");
             properties[Records.MenuValueConverter.Toward] = new JsonObject
             {
                 ["type"] = new JsonArray("object", "null"),

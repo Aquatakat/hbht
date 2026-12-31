@@ -24,8 +24,17 @@ internal static partial class MenuRules
                     yield return (path, $"\"{name}\" can't be a track's name: it's letters, digits and _, starting with a letter.");
                 else if (_model.Values.Any(v => !v.IsTrack && v.Name == name) || _model.List(name) is not null)
                     yield return (path, $"\"{name}\" already means something in {_model.What}, so a track can't be called that.");
-                if (track.Stops is not { Count: > 0 })
-                    yield return ($"{path}.stops", $"{name} has nowhere to stop: give it at least one, such as {{ \"shut\": 0, \"open\": 30 }}.");
+                if (track.Round is { } round)
+                {
+                    if (round is < 2 or > MenuRecord.Longest)
+                        yield return ($"{path}.round", $"A track goes round in from 2 to {MenuRecord.Longest} ticks, and there are 60 in a second.");
+                    if (track.Stops is { Count: > 0 })
+                        yield return ($"{path}.stops", $"{name} goes round by itself, so nothing sends it to a stop: take its stops out, or its round.");
+                    if ((track.Out ?? track.Back) is not null)
+                        yield return ($"{path}.{(track.Out is null ? "back" : "out")}", $"{name} goes round by itself, and a scene plays along a track with stops. One with no track plays its animation over and over.");
+                }
+                else if (track.Stops is not { Count: > 0 })
+                    yield return ($"{path}.stops", $"{name} has nowhere to stop: give it at least one, such as {{ \"shut\": 0, \"open\": 30 }}, or round, for how many ticks it goes round in by itself.");
                 foreach (var (stop, at) in track.Stops ?? new Dictionary<string, int>())
                 {
                     if (!Name().IsMatch(stop))
@@ -166,7 +175,7 @@ internal static partial class MenuRules
                 if (its.Track is null)
                     yield return ("scene.holds", $"{name} is on no track, so it has no stop to be held at.");
                 else if (menu.Tracks?.GetValueOrDefault(its.Track)?.Stops?.ContainsKey(holds.At) == false)
-                    yield return ("scene.holds.at", $"{its.Track} has no stop called \"{holds.At}\".{Forms.TypedPath.Likely(holds.At, [.. menu.Tracks[its.Track].Stops.Keys])}");
+                    yield return ("scene.holds.at", $"{its.Track} has no stop called \"{holds.At}\".{Forms.TypedPath.Likely(holds.At, [.. menu.Tracks[its.Track].Stops!.Keys])}");
                 if (holds.While is { } gate)
                 {
                     if (Find(gate.Bind, scope) is not { } value)

@@ -10,6 +10,19 @@ internal static class MenuBinding
     /// <summary>A model's value as a number: a flag is 0 or 1, and what's no number is 0.</summary>
     public static float Number(object? value) => value switch { float f => Finite(f), int n => n, true => 1, _ => 0 };
 
+    /// <summary>What stands for a value among a property's stops: itself as a number, or for a name, the place of its stop, or 0 for the first where it has none.</summary>
+    public static float Number<T>(object? value, MenuValue<T> property) where T : struct
+    {
+        if (value is not string name || property.Stops is not { } stops)
+            return Number(value);
+        for (var i = 0; i < stops.Count; i++)
+        {
+            if (stops[i].Name == name)
+                return i;
+        }
+        return 0;
+    }
+
     public static float Finite(float value) => float.IsFinite(value) ? value : 0;
 
     public static float At(MenuValue<float> value, float at) => value.Stops is { } stops ? Between(stops, at, out var low, out var high, out var share) ? Mix(low, high, share) : 0 : Finite(at);
@@ -29,6 +42,13 @@ internal static class MenuBinding
 
     public static Vector4 Parts(Rgba c) => new(c.R, c.G, c.B, c.A);
 
+    public static Rgba Colour(Vector4 parts)
+    {
+        return new(Of(parts.X), Of(parts.Y), Of(parts.Z), Of(parts.W));
+
+        static byte Of(float part) => (byte)Math.Clamp(MathF.Round(part), 0, 255);
+    }
+
     private static float Mix(float low, float high, float share) => Finite(low + (high - low) * share);
 
     /// <summary>The two stops that a number is between, and how far it is from the one to the other. False where there are none.</summary>
@@ -37,6 +57,12 @@ internal static class MenuBinding
         (low, high, share) = (default, default, 0);
         if (stops.Count == 0)
             return false;
+        // Those for names are by their places, and there's nothing between two.
+        if (stops[0].Name is not null)
+        {
+            low = high = stops[at > 0 && at < stops.Count ? (int)at : 0].Value;
+            return true;
+        }
         at = Finite(at);
         low = high = stops[0].Value;
         for (var i = 0; i < stops.Count; i++)
