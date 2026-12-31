@@ -19,7 +19,11 @@ public enum Pointed
     /// <summary>A row of a battle's held menu.</summary>
     BattleMenu,
 
-    /// <summary>The wheel over a battle's held menu, by rows.</summary>
+    /// <summary>
+    /// The wheel over a battle's held menu, by rows, on a tape from before the view kept how far the list is scrolled. The view now says
+    /// only the row the cursor is left on (<see cref="BattleMenu"/>), and a replay works that out for an older tape's
+    /// (<see cref="Headless.HeadlessHost.ReplayTape"/>).
+    /// </summary>
     BattleScroll,
 
     /// <summary>A choice of the question up over a menu.</summary>

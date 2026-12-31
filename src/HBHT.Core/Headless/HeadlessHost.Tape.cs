@@ -92,6 +92,7 @@ public sealed partial class HeadlessHost
         var tape = _tape ?? throw new InvalidOperationException("This host isn't replaying a tape.");
         tape.Reads = 0;
         var step = Step(tick);
+        HeldList()?.Step();
         if (step is not null && tape.Reads != tick.Reads.Count)
             tape.Problems.Add($"{tick.Tick}: the session read the controls {tape.Reads} times, where the tape has {tick.Reads.Count}.");
         if (step is not null)
@@ -186,7 +187,7 @@ public sealed partial class HeadlessHost
                     session.Trek.Chunks.Update(SessionTape.ReadPoint(e.Text!));
                     break;
                 case TapeEventKind.Point:
-                    if (!Enum.TryParse<Pointed>(e.Text, ignoreCase: true, out var on) || !session.Point(on, e.Number))
+                    if (!Enum.TryParse<Pointed>(e.Text, ignoreCase: true, out var on) || !(on == Pointed.BattleScroll ? Wheel(e.Number) : session.Point(on, e.Number)))
                         tape.Problems.Add($"{tick.Tick}: the mouse pointed at {e.Text} {e.Number}, which isn't up.");
                     break;
                 case TapeEventKind.Hold:
@@ -219,6 +220,29 @@ public sealed partial class HeadlessHost
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// The list of the battle's held menu as the game's view would have it, for the wheel of a tape from before the view kept that
+    /// (<see cref="Pointed.BattleScroll"/>); null with none up.
+    /// </summary>
+    private CombatMenuList? HeldList()
+    {
+        var menu = Session.Battle?.Menu;
+        if (_heldList?.Menu != menu)
+            _heldList = menu is null ? null : CombatMenuList.For(menu, Session.Game.Plugins);
+        return _heldList;
+    }
+
+    private CombatMenuList? _heldList;
+
+    private bool Wheel(int rows)
+    {
+        if (HeldList() is not { } list)
+            return false;
+        if (list.ScrollBy(rows) is { } row)
+            list.Menu.Point(row);
+        return true;
     }
 
     private SessionSettings TapeSettings(TapeTick tick)

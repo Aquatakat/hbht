@@ -161,7 +161,7 @@ public partial class Game
         if (cut)
             _camera.ResetPhysicsInterpolation();
         ShowFade(frame.Fade);
-        _battleScreen!.QueueRedraw();
+        _battleScreen!.Step();
 
         static IEnumerable<int> Starts(BattleFrame frame, Combatant c)
         {

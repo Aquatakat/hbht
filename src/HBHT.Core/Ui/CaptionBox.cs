@@ -8,7 +8,7 @@ public sealed record CaptionBoxLayout(FeatheredPanel Panel, TextBlock Text);
 /// <summary>
 /// The box a cinematic's captions show in, across the foot of the screen (<c>TextBand.Create</c>, <c>0x80055800</c>, as
 /// <c>Cinematic.CaptionsCreate</c>, <c>0x800545d0</c>, makes it): a <c>TextBand</c> with its grow flag set, the widget the
-/// battle's log box is too (<see cref="CombatLogBox"/>).
+/// battle's log box is too (<see cref="CombatScreenLayout.LogBox"/>).
 /// </summary>
 /// <remarks>
 /// <para>

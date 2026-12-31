@@ -1,8 +1,6 @@
 using System.Numerics;
 using HBHT.Core.Combat;
 using HBHT.Plugins;
-using HBHT.Plugins.Assets;
-using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;
 
@@ -29,162 +27,78 @@ public enum PortraitState : byte
 }
 
 /// <summary>
-/// A frame a portrait sits in (<c>CombatGui.Bars</c>, 0x18 bytes each): a large one in a column (28 × 26, image
-/// <c>0x01C6</c>, its portrait 23 square) or a reserve's small one (14 × 13, <c>0x01C7</c>, its portrait 11 × 10).
-/// Positions are in the original's 320 × 240 frame.
+/// A place of a side's a portrait can have (<c>CombatGui.Bars</c>, in their order): the party's, one a member and then the two spares, or
+/// the enemies', one for each of their list, the first <see cref="Battle.OnField"/> for those on the field and the rest for the reserves.
 /// </summary>
-public sealed class CombatBar
+/// <param name="Party">Whether it's on the party's side.</param>
+/// <param name="Index">Which of the side's it is, from 0.</param>
+public readonly record struct CombatPlace(bool Party, int Index)
 {
-    internal CombatBar(bool party, bool large, int frameX, int frameY, bool spare)
-    {
-        Party = party;
-        Large = large;
-        FrameX = frameX;
-        FrameY = frameY;
-        Blocked = Hidden = spare;
-    }
-
-    /// <summary>Whether it's on the party's side, at the top right; else the enemies', at the top left.</summary>
-    public bool Party { get; }
-
-    /// <summary>Whether it's a large frame, or a reserve's small one.</summary>
-    public bool Large { get; }
-
-    public int FrameX { get; }
-    public int FrameY { get; }
-
-    /// <summary>Its frame's image.</summary>
-    public RecordId Frame => Large ? CombatGui.LargeFrame : CombatGui.SmallFrame;
-
-    public int FrameWidth => Large ? 28 : 14;
-    public int FrameHeight => Large ? 26 : 13;
-
-    /// <summary>
-    /// Its portrait's place in it (<c>+0x04</c>, <c>+0x06</c>): large ones 2 down and 2 in from the side away from the HP bar's
-    /// strip (the party's strip is on the left, the enemies' on the right), small ones 1 in.
-    /// </summary>
-    public int X => FrameX + (Large ? Party ? 4 : 2 : 1);
-
-    public int Y => FrameY + (Large ? 2 : 1);
-
-    /// <summary>Its portrait's size (<c>+0x08</c>, <c>+0x0A</c>).</summary>
-    public int Width => Large ? 23 : 11;
-
-    public int Height => Large ? 23 : 10;
-
-    /// <summary>Whether no one has taken it (<c>+0x0C</c>).</summary>
-    public bool Free { get; internal set; } = true;
-
-    /// <summary>Whether it's one of the two spares under the party, kept for a placeholder (<c>+0x14</c>).</summary>
-    public bool Blocked { get; internal set; }
-
-    /// <summary>Whether its frame is hidden: the spares are, until they're used (the frame widget's <c>+0x7C</c>).</summary>
-    public bool Hidden { get; internal set; }
-
-    /// <summary>The frame's colour: black at 200 but where a tint has it (<see cref="CombatGui.Tint"/>).</summary>
-    public Rgba Tint { get; internal set; } = CombatGui.FrameColor;
+    /// <summary>Whether it's one of the reserves' places.</summary>
+    public bool Reserve => !Party && Index >= Battle.OnField;
 }
+
+/// <summary>A place a portrait took, and when, by the battle screen's ticks (<see cref="CombatGui.Ticks"/>).</summary>
+public readonly record struct PortraitMove(CombatPlace Place, int At);
+
+/// <summary>A combatant's hit points, and the most it can have.</summary>
+public readonly record struct CombatHealth(int Now, int Most);
 
 /// <summary>
-/// A portrait's entry (<c>CombatGui.Portraits</c>, 0x18 bytes each): whose it is, which combatant's slot it follows, which
-/// frame it's in, and the portrait's own place and size, which slide into a frame over a second, with the skull that fades
-/// in over it once it's dead or fled.
+/// A portrait's entry (<c>CombatGui.Portraits</c>, 0x18 bytes each): whose it is, which combatant's slot it follows, how that one
+/// stands, and the places it has had since when. Where on the screen that puts it, and how it looks there, are
+/// <see cref="CombatScreenLayout"/>'s.
 /// </summary>
-public sealed class CombatPortrait
+/// <param name="Index">Which of the battle's portraits it is, the same on every tick: what tells a slot's fallen portrait from its present occupant's.</param>
+/// <param name="Entity">Whose portrait it is, or none for a placeholder not used yet (<c>+0x08</c>).</param>
+/// <param name="Party">Which side it was made for (<c>+0x0C</c>): the party's members and the placeholders, else the enemy list's.</param>
+public readonly record struct CombatPortrait(int Index, RecordId? Entity, bool Party, PortraitState State)
 {
-    internal CombatPortrait(RecordId? entity, bool party, PortraitState state, int x, int y, int size)
-    {
-        Entity = entity;
-        Party = party;
-        State = state;
-        (X, Y, Width, Height) = (x, y, size, size);
-    }
+    /// <summary>Whether it was made as a placeholder.</summary>
+    public bool Spare { get; init; }
 
-    /// <summary>Whose portrait it is, or none for a placeholder not used yet (<c>+0x08</c>).</summary>
-    public RecordId? Entity { get; internal set; }
+    /// <summary>The combatant's slot it follows, once in play (<c>+0x0A</c>). A fallen or fled portrait keeps it, so a slot a reserve has taken has two.</summary>
+    public int? Slot { get; init; }
 
-    /// <summary>Which side it was made for (<c>+0x0C</c>): the party's members, else the enemy list's.</summary>
-    public bool Party { get; }
+    /// <summary>The places it has had, the one it has now last; none before it's given one.</summary>
+    public IReadOnlyList<PortraitMove> Moves { get; init; } = [];
 
-    /// <summary>The combatant's slot it follows, once in play (<c>+0x0A</c>).</summary>
-    public int? Slot { get; internal set; }
+    /// <summary>When its combatant died or left (<see cref="CombatGui.Ticks"/>), or null.</summary>
+    public int? DownAt { get; init; }
 
-    public PortraitState State { get; internal set; }
+    /// <summary>Whether it left by fleeing, rather than died (<c>+0x14</c>).</summary>
+    public bool Fled { get; init; }
 
-    /// <summary>The frame it's in (<c>+0x10</c>).</summary>
-    public CombatBar? Bar { get; internal set; }
-
-    /// <summary>Whether it fled, rather than died (<c>+0x14</c>): its frame turns orange.</summary>
-    public bool Fled { get; internal set; }
-
-    /// <summary>Where it's drawn now, and how big, in the 320 × 240 frame.</summary>
-    public int X { get; private set; }
-
-    public int Y { get; private set; }
-    public int Width { get; private set; }
-    public int Height { get; private set; }
-
-    /// <summary>Whether it has the skull over it, and the skull's alpha.</summary>
-    public bool Skull { get; private set; }
-
-    public byte SkullAlpha => _skull is null ? (byte)0 : (byte)MenuTween.Value(0, 255, (float)_skull.Value / CombatGui.TweenTicks);
-
-    private (int X, int Y, int Width, int Height, int Ticks)? _from;
-    private int? _skull;
-
-    /// <summary>Whether it's sliding to its frame.</summary>
-    public bool Sliding => _from is not null;
+    /// <summary>Whether the AI has it fleeing, still in play.</summary>
+    public bool Fleeing { get; init; }
 
     /// <summary>
-    /// Starts it toward its frame (<c>CombatGui.PlaceInBar</c>, <c>0x800869F4</c>): four tweens of 60 ticks, x in a straight
-    /// line, y easing out, and the width and height easing in and out.
+    /// What the target sets say of it while it's in play. A set's selected is there only for a candidate, while a target is chosen from that
+    /// set: A's as an attack or a flask is aimed (states 9 and 18), B's as a spell or its area is (10 and 11).
     /// </summary>
-    internal void SlideTo(CombatBar bar)
-    {
-        Bar = bar;
-        _from = (X, Y, Width, Height, 0);
-    }
+    public TargetMarks Marks { get; init; }
 
-    /// <summary>The skull over it, fading in from nothing over 60 ticks (<c>CombatGui.AddSkull</c>, <c>0x800873F0</c>).</summary>
-    internal void AddSkull()
-    {
-        Skull = true;
-        _skull = 0;
-    }
+    /// <summary>Its combatant's hit points, or null out of play.</summary>
+    public CombatHealth? Health { get; init; }
 
-    /// <summary>A tick of its tweens (<c>MenuTween.ListStep</c> with the frame's delta).</summary>
-    internal void Tick()
-    {
-        if (_skull is < CombatGui.TweenTicks)
-            _skull++;
-        if (_from is not { } start || Bar is not { } bar)
-            return;
-        var ticks = Math.Min(start.Ticks + 1, CombatGui.TweenTicks);
-        X = MenuTween.Value(start.X, bar.X, (float)ticks / CombatGui.TweenTicks);
-        Y = MenuTween.Value(start.Y, bar.Y, MenuTween.EaseOut(ticks, CombatGui.TweenTicks));
-        Width = MenuTween.Value(start.Width, bar.Width, MenuTween.Ease(ticks, CombatGui.TweenTicks));
-        Height = MenuTween.Value(start.Height, bar.Height, MenuTween.Ease(ticks, CombatGui.TweenTicks));
-        _from = ticks >= CombatGui.TweenTicks ? null : start with { Ticks = ticks };
-    }
+    /// <summary>Whether its combatant is in play (not waiting, fallen, fled or gone), the one portrait of its slot that is.</summary>
+    public bool InPlay => State is PortraitState.Party or PortraitState.Enemy;
+
+    /// <summary>The place it has, or null before it's given one.</summary>
+    public CombatPlace? Place => Moves.Count > 0 ? Moves[^1].Place : null;
+
+    /// <summary>A <see cref="DownAt"/> for one that went down so long ago that nothing still marks it.</summary>
+    public const int LongAgo = -1_000_000;
 }
 
-/// <summary>Where the radar sits: in the log box, as the original has it, or in the screen's bottom right corner.</summary>
-public enum RadarAnchor
-{
-    /// <summary>In the log box at the bottom centre, at the original's (274, 199).</summary>
-    LogBox,
-
-    /// <summary>The same place from the screen's bottom right corner, which on a wide screen is clear of the box.</summary>
-    Corner,
-}
+/// <summary>How many places each side has: the party's, the spares under it that are taken, and the enemies'.</summary>
+public readonly record struct CombatPlaces(int Party, int Spares, int Enemies);
 
 /// <summary>
-/// The battle screen (<c>combatgui.cpp</c>, <c>0x80085A80</c>–<c>0x80087C60</c> in 1.0, and the radar,
-/// <c>0x8008DD30</c>–<c>0x8008E3C0</c>): the enemies' portraits down the top left and the party's down the top right, each
-/// in its frame with its hit points beside it and tinted by the target sets, the reserves' small ones under the enemies',
-/// the log box across the foot with the current combatant's portrait and the log's line, and the radar. The battle holds
-/// it (<see cref="Battle.Gui"/>) and steps it each tick; the runtime draws what <see cref="Draw"/> lays out. See
-/// docs/systems/ui.md's battle screen.
+/// What the battle screen says (<c>combatgui.cpp</c>, <c>0x80085A80</c>–<c>0x80087C60</c> in 1.0): whose portrait has which place, how each
+/// one stands, whose line the log box has, and who's on the radar. The battle holds it (<see cref="Battle.Gui"/>), tells it who joins
+/// and leaves and steps it each tick; a battle's recording keeps <see cref="Snapshot"/>. It knows no pixel, colour or ease: what's drawn of
+/// it is <see cref="CombatScreenLayout"/>'s. See docs/systems/ui.md's battle screen.
 /// </summary>
 /// <remarks>
 /// C-left toggles a flag in the original (<c>CombatGui.Shown</c>, <c>0x800E3140</c>) that nothing reads, so it hides
@@ -192,93 +106,49 @@ public enum RadarAnchor
 /// </remarks>
 public sealed class CombatGui
 {
-    /// <summary>A large frame (28 × 26) and a small one (14 × 13), opaque: a white ring, a black one and grey within.</summary>
-    public static readonly RecordId LargeFrame = MenuImages.LargeFrame, SmallFrame = MenuImages.SmallFrame;
+    /// <summary>The spare places under the party's.</summary>
+    public const int Spares = 2;
 
-    /// <summary>The skull over the dead and fled (40 square, sized to the portrait).</summary>
-    public static readonly RecordId SkullImage = MenuImages.Skull;
+    private readonly CombatPortrait[] _portraits;
+    private readonly int _party, _enemies;
 
-    /// <summary>A portrait for an entity without one (<c>Entity.PortraitImage</c>, <c>0x8006C2D4</c>).</summary>
-    public static readonly RecordId NoPortrait = MenuImages.NoPortrait;
+    // The places taken. One is never given back, so the first free is the next of its side's.
+    private int _partyTaken, _sparesTaken, _enemiesTaken;
 
-    /// <summary>The ticks a portrait takes to slide into its frame, and the skull to fade in (<c>0x800D43E4</c>, 60.0).</summary>
-    public const int TweenTicks = 60;
-
-    /// <summary>The columns' frames: the enemies' at x 21 (and a second column of small ones at 35), the party's at 270.</summary>
-    public const int EnemyColumn = 21, EnemyColumn2 = 35, PartyColumn = 270;
-
-    /// <summary>The large frames' tops, 28 apart from 18, and the small ones', 12 apart from 130.</summary>
-    public const int Top = 18, Pitch = 28, SmallTop = 130, SmallPitch = 12;
-
-    /// <summary>Where every portrait starts, at its image's size, before it slides into its frame (<c>0x80086464</c>).</summary>
-    public const int StartX = 160, StartY = 120, StartSize = 40, PlaceholderSize = 32;
-
-    /// <summary>An HP bar's x from its frame's portrait: the party's 4 left of it, an enemy's 24 right (<c>0x800D43E8</c>).</summary>
-    public const int PartyBarOffset = -4, EnemyBarOffset = 24, BarWidth = 3;
-
-    /// <summary>The frames' colours (<c>CombatGui.TintAll</c>, <c>0x8008713C</c>), each later one over the earlier.</summary>
-    public static readonly Rgba FrameColor = new(0, 0, 0, 200),
-        FledColor = new(200, 164, 0, 255),
-        AttackCandidateColor = new(0, 200, 0, 150),
-        SpellCandidateColor = new(200, 0, 0, 150),
-        AttackSelectedColor = new(0, 255, 0, 255),
-        SpellSelectedColor = new(255, 0, 0, 255);
-
-    private readonly List<CombatPortrait> _portraits = [];
-    private readonly List<CombatBar> _bars = [];
-    private bool _firstDraw = true;
-    private readonly FrameGate _frame = new(Cadence.FrameTicks);
+    private CombatPortrait[]? _kept;
 
     /// <summary>The portraits' entries, in the original's order: the party's members, the two placeholders, then the enemy list.</summary>
     public IReadOnlyList<CombatPortrait> Portraits => _portraits;
 
-    /// <summary>The frames: the party's (and two hidden spares), then the enemies' by the list, the first four large.</summary>
-    public IReadOnlyList<CombatBar> Bars => _bars;
+    /// <summary>How many places each side has now.</summary>
+    public CombatPlaces Places => new(_party, _sparesTaken, _enemies);
 
-    /// <summary>The radar.</summary>
-    public CombatRadar Radar { get; } = new();
+    /// <summary>How many times it has been stepped, the clock its moments are by.</summary>
+    public int Ticks { get; private set; }
 
     /// <summary>The entity the log box's portrait is for (<c>0x800E3164</c>), the current combatant's.</summary>
     public RecordId? LogPortrait { get; private set; }
 
     /// <summary>
-    /// The state the tints are worked out for, in place of the battle's, for the runtime's debug key while nothing chooses
-    /// targets; null for the battle's own.
-    /// </summary>
-    public CombatState? TintState { get; set; }
-
-    /// <summary>
     /// The screen for a battle with <paramref name="party"/>'s members and <paramref name="enemies"/> (<c>CombatGui.Create</c>,
     /// <c>0x80085B80</c>): an entry for each member, two placeholders and an entry for each of the list, reserves too, all
-    /// waiting at the screen's middle; a frame for each member and two hidden spares under them, and one for each of the
-    /// list, the first four large and the rest small in two columns.
+    /// waiting; and a place (<c>CreateBars</c>, <c>0x800864F4</c>) for each member, two spares under them, and one for each of the list.
     /// </summary>
     public CombatGui(IReadOnlyList<RecordId> party, IReadOnlyList<RecordId> enemies)
     {
-        foreach (var member in party)
-            _portraits.Add(new CombatPortrait(member, true, PortraitState.Waiting, StartX, StartY, StartSize));
-        for (var i = 0; i < 2; i++)
-            _portraits.Add(new CombatPortrait(null, true, PortraitState.Placeholder, StartX, StartY, PlaceholderSize));
-        foreach (var enemy in enemies)
-            _portraits.Add(new CombatPortrait(enemy, false, PortraitState.Waiting, StartX, StartY, StartSize));
-
-        // CombatGui.CreateBars, 0x800864F4.
-        for (var i = 0; i < party.Count + 2; i++)
-            _bars.Add(new CombatBar(true, true, PartyColumn, Top + Pitch * i, spare: i >= party.Count));
-        for (var i = 0; i < enemies.Count; i++)
+        (_party, _enemies) = (party.Count, enemies.Count);
+        _portraits = new CombatPortrait[_party + Spares + _enemies];
+        for (var i = 0; i < _portraits.Length; i++)
         {
-            _bars.Add(i switch
-            {
-                < Battle.OnField => new CombatBar(false, true, EnemyColumn, Top + Pitch * i, false),
-                < 2 * Battle.OnField => new CombatBar(false, false, EnemyColumn, SmallTop + SmallPitch * (i - Battle.OnField), false),
-                _ => new CombatBar(false, false, EnemyColumn2, SmallTop + SmallPitch * (i - 2 * Battle.OnField), false),
-            });
+            _portraits[i] = i < _party ? new CombatPortrait(i, party[i], true, PortraitState.Waiting)
+                : i < _party + Spares ? new CombatPortrait(i, null, true, PortraitState.Placeholder) { Spare = true }
+                : new CombatPortrait(i, enemies[i - _party - Spares], false, PortraitState.Waiting);
         }
     }
 
     /// <summary>
     /// The screen for <paramref name="battle"/>: its party's members (or, with no game, its party's combatants), its enemy
-    /// list, and every combatant's portrait put in its frame in slot order, as each one's body is made
+    /// list, and every combatant's portrait given its place in slot order, as each one's body is made
     /// (<c>Combat.CreateBody</c>, <c>0x8005C474</c>).
     /// </summary>
     public static CombatGui For(Battle battle)
@@ -294,418 +164,204 @@ public sealed class CombatGui
 
     /// <summary>
     /// A combatant's body is made, or a reserve joins (<c>CombatGui.AssignPortrait</c>, <c>0x80085FC8</c>): the first
-    /// waiting entry of its entity takes its slot and slides into the first free frame of its side. With none free, a
-    /// joining enemy swaps frames with the first dead or fled one, which goes out of the fight into the joiner's small
-    /// frame. An entity in neither list takes a placeholder and the first spare frame under the party.
+    /// waiting entry of its entity takes its slot and the first free place of its side. With none free, a
+    /// joining enemy swaps places with the first dead or fled one, which goes out of the fight into the joiner's.
+    /// An entity in neither list takes a placeholder and the first spare place under the party.
     /// </summary>
     public void Assign(RecordId entity, int slot, bool enemy)
     {
-        if (_portraits.FirstOrDefault(p => p.State == PortraitState.Waiting && p.Entity == entity) is { } entry)
+        var state = enemy ? PortraitState.Enemy : PortraitState.Party;
+        if (Find(p => p.State == PortraitState.Waiting && p.Entity == entity) is >= 0 and var i)
         {
-            entry.State = enemy ? PortraitState.Enemy : PortraitState.Party;
-            entry.Slot = slot;
-            if (FreeBar(enemy) is { } bar)
+            _portraits[i] = _portraits[i] with { State = state, Slot = slot };
+            if (TakeFree(enemy) is { } free)
             {
-                Place(bar, entry);
+                Put(i, free);
             }
-            else if (enemy && _portraits.FirstOrDefault(p => p.State == PortraitState.Fallen) is { } fallen && fallen.Bar is { } large)
+            else if (enemy && Find(p => p.State == PortraitState.Fallen) is >= 0 and var fallen && _portraits[fallen].Place is { } theirs)
             {
-                fallen.State = PortraitState.Gone;
-                var small = entry.Bar;
-                if (small is not null)
-                    Place(small, fallen);
-                Place(large, entry);
+                _portraits[fallen] = _portraits[fallen] with { State = PortraitState.Gone };
+                if (_portraits[i].Place is { } mine)
+                    Put(fallen, mine);
+                Put(i, theirs);
             }
             return;
         }
-        if (_portraits.FirstOrDefault(p => p.State == PortraitState.Placeholder) is { } spare)
+        if (Find(p => p.State == PortraitState.Placeholder) is >= 0 and var spare)
         {
-            spare.Entity = entity;
-            spare.Slot = slot;
-            spare.State = enemy ? PortraitState.Enemy : PortraitState.Party;
-            if (_bars.FirstOrDefault(b => b.Blocked) is { } bar)
-                Place(bar, spare);
+            _portraits[spare] = _portraits[spare] with { Entity = entity, Slot = slot, State = state };
+            if (_sparesTaken < Spares)
+                Put(spare, new CombatPlace(true, _party + _sparesTaken++));
         }
     }
 
-    /// <summary>The first free frame of a side (<c>CombatGui.FindFreeBar</c>, <c>0x80086984</c>).</summary>
-    private CombatBar? FreeBar(bool enemy) => _bars.FirstOrDefault(b => b.Party != enemy && b.Free && !b.Blocked);
+    private int Find(Predicate<CombatPortrait> of) => Array.FindIndex(_portraits, of);
 
-    /// <summary>Takes a frame for an entry and slides it in (<c>CombatGui.PlaceInBar</c>, <c>0x800869F4</c>).</summary>
-    private static void Place(CombatBar bar, CombatPortrait entry)
-    {
-        bar.Free = false;
-        bar.Blocked = false;
-        bar.Hidden = false;
-        entry.SlideTo(bar);
-    }
+    /// <summary>The first free place of a side, taken (<c>CombatGui.FindFreeBar</c>, <c>0x80086984</c>), or null.</summary>
+    private CombatPlace? TakeFree(bool enemy) =>
+        enemy ? _enemiesTaken < _enemies ? new CombatPlace(false, _enemiesTaken++) : null
+        : _partyTaken < _party ? new CombatPlace(true, _partyTaken++) : null;
+
+    /// <summary>Gives a portrait a place, from now (<c>CombatGui.PlaceInBar</c>, <c>0x800869F4</c>).</summary>
+    private void Put(int i, CombatPlace place) => _portraits[i] = _portraits[i] with { Moves = [.. _portraits[i].Moves, new PortraitMove(place, Ticks)] };
 
     /// <summary>
     /// A combatant's body has gone, dead (<c>CombatGui.MarkDead</c>, <c>0x80086208</c>, as <c>Combat.FreeBody</c> frees
-    /// it) or fled (<c>MarkFled</c>, <c>0x80086230</c>, as <c>Combatant.Leave</c> ends its flight): the skull fades in over
-    /// its portrait, which stays in its frame; an enemy's is fallen, and a fled one's frame turns orange, and a party
-    /// member's is gone.
+    /// it) or fled (<c>MarkFled</c>, <c>0x80086230</c>, as <c>Combatant.Leave</c> ends its flight): its portrait is down from now, and
+    /// stays in its place; an enemy's is fallen, and a party member's is gone.
     /// </summary>
     public void MarkGone(int slot, bool fled = false)
     {
         // CombatGui.MarkGone, 0x80086258.
-        if (_portraits.FirstOrDefault(p => p.Slot == slot && p.State is PortraitState.Party or PortraitState.Enemy) is not { } entry)
+        if (Find(p => p.Slot == slot && p.InPlay) is not (>= 0 and var i))
             return;
-        entry.AddSkull();
-        if (entry.State == PortraitState.Enemy)
-        {
-            entry.State = PortraitState.Fallen;
-            entry.Fled = fled;
-        }
-        else
-        {
-            entry.State = PortraitState.Gone;
-        }
+        var enemy = _portraits[i].State == PortraitState.Enemy;
+        _portraits[i] = _portraits[i] with { State = enemy ? PortraitState.Fallen : PortraitState.Gone, Fled = enemy && fled, DownAt = Ticks, Health = null };
     }
 
     /// <summary>
-    /// A reserve fled as it came (<c>CombatGui.MarkReserveFled</c>, <c>0x80086338</c>): its small portrait gets the skull
-    /// and an orange frame, out of the fight.
+    /// A reserve fled as it came (<c>CombatGui.MarkReserveFled</c>, <c>0x80086338</c>): it's down, and out of the fight, in the
+    /// reserves' place it had.
     /// </summary>
     public void MarkReserveFled(RecordId entity)
     {
-        if (_portraits.FirstOrDefault(p => p.State == PortraitState.Waiting && p.Entity == entity) is not { } entry)
-            return;
-        entry.State = PortraitState.Gone;
-        entry.Fled = true;
-        entry.AddSkull();
+        if (Find(p => p.State == PortraitState.Waiting && p.Entity == entity) is >= 0 and var i)
+            _portraits[i] = _portraits[i] with { State = PortraitState.Gone, Fled = true, DownAt = Ticks };
     }
 
     /// <summary>
-    /// A tick (<c>CombatGui.Draw</c>, <c>0x80085F64</c>): the first gives the reserves their small frames in the list's
-    /// order; then the portraits' tweens step, the radar's pulse once a frame, the log box's portrait follows whose turn it
-    /// is, and the frames are tinted.
+    /// A tick (<c>CombatGui.Draw</c>, <c>0x80085F64</c>): the first gives the reserves their places in the list's
+    /// order; then the log box's portrait follows whose turn it is, and each portrait has what the target sets and the AI say of its
+    /// combatant (<c>CombatGui.TintAll</c>, <c>0x8008713C</c>; <c>TintByState</c>, <c>0x80086EB4</c>).
     /// </summary>
     public void Tick(Battle battle)
     {
-        if (_firstDraw)
+        if (Ticks == 0)
         {
             // CombatGui.AssignBarsFirstDraw, 0x80086C84.
-            _firstDraw = false;
-            foreach (var entry in _portraits.Where(p => p.Bar is null && p.State != PortraitState.Placeholder))
+            for (var i = 0; i < _portraits.Length; i++)
             {
-                if (FreeBar(enemy: !entry.Party) is { } bar)
-                    Place(bar, entry);
+                if (_portraits[i] is { Place: null, State: not PortraitState.Placeholder } entry && TakeFree(enemy: !entry.Party) is { } place)
+                    Put(i, place);
             }
         }
-        foreach (var entry in _portraits)
-            entry.Tick();
-        if (_frame.Tick())
-            Radar.StepFrame();
+        Ticks++;
         if (battle.Lines.Locked)
             LogPortrait = battle.Lines.LockedPortrait ?? LogPortrait;
         else if (battle.Current is { } current)
             LogPortrait = current.Entity;
-        Tint(battle);
-    }
-
-    /// <summary>
-    /// The frames' colours (<c>CombatGui.TintAll</c>, <c>0x8008713C</c>): all black at 200; a fled one's orange; then for
-    /// each in play by its combatant (<c>CombatGui.TintByState</c>, <c>0x80086EB4</c>), each later rule over the earlier:
-    /// orange while the AI has it fleeing, dim green as set A's candidate, dim red as set B's, bright green as set A's
-    /// selected while an attack or a flask is aimed (states 9 and 18), and bright red as set B's selected while a spell or
-    /// its area is (10 and 11). Side doesn't matter: a party member a healing spell could reach is dim red.
-    /// </summary>
-    public void Tint(Battle battle)
-    {
-        foreach (var bar in _bars)
-            bar.Tint = FrameColor;
-        foreach (var entry in _portraits.Where(p => p.Fled && p.Bar is not null))
-            entry.Bar!.Tint = FledColor;
-        var state = TintState ?? battle.State;
-        foreach (var entry in _portraits)
+        for (var i = 0; i < _portraits.Length; i++)
         {
-            if (entry is not { State: PortraitState.Party or PortraitState.Enemy, Bar: { } bar, Slot: { } slot })
-                continue;
-            var marks = battle.Marks(slot);
-            if (battle.Slots[slot] is { Fleeing: true })
-                bar.Tint = FledColor;
-            if (marks.HasFlag(TargetMarks.AttackCandidate))
-                bar.Tint = AttackCandidateColor;
-            if (marks.HasFlag(TargetMarks.SpellCandidate))
-                bar.Tint = SpellCandidateColor;
-            if (marks.HasFlag(TargetMarks.AttackSelected | TargetMarks.AttackCandidate) && state is CombatState.TargetAttack or CombatState.TargetThrown)
-                bar.Tint = AttackSelectedColor;
-            if (marks.HasFlag(TargetMarks.SpellSelected | TargetMarks.SpellCandidate) && state is CombatState.TargetSpell or CombatState.PlaceArea)
-                bar.Tint = SpellSelectedColor;
+            ref var entry = ref _portraits[i];
+            var slot = entry.InPlay ? entry.Slot : null;
+            var fleeing = slot is { } at && battle.Slots[at] is { Fleeing: true };
+            var marks = slot is { } of ? Marked(battle.Marks(of), battle.State) : 0;
+            if (entry.Fleeing != fleeing || entry.Marks != marks)
+                entry = entry with { Fleeing = fleeing, Marks = marks };
         }
     }
 
-    /// <summary>
-    /// An HP bar's colour (<c>CombatGui.HpColour</c>, <c>0x80085A80</c>): from green at full through (128, 127, 0) at half
-    /// to red, with no steps.
-    /// </summary>
-    public static Rgba HpColor(int hp, int max)
+    /// <summary>A slot's marks as its portrait has them (<see cref="CombatPortrait.Marks"/>).</summary>
+    private static TargetMarks Marked(TargetMarks marks, CombatState state)
     {
-        var u = max <= 0 ? 0 : Math.Min(255, hp * 255 / max);
-        return new Rgba((byte)(255 - u), (byte)u, 0, 255);
+        if (!marks.HasFlag(TargetMarks.AttackCandidate) || state is not (CombatState.TargetAttack or CombatState.TargetThrown))
+            marks &= ~TargetMarks.AttackSelected;
+        if (!marks.HasFlag(TargetMarks.SpellCandidate) || state is not (CombatState.TargetSpell or CombatState.PlaceArea))
+            marks &= ~TargetMarks.SpellSelected;
+        return marks;
     }
 
     /// <summary>
-    /// What the screen draws on a screen of <paramref name="width"/> × <paramref name="height"/>, in the order it's drawn:
-    /// the log box, the radar, the frames, the portraits with their skulls, and the HP bars.
-    /// </summary>
-    /// <remarks>
-    /// Laid out in the original's frame, then placed on the screen as the user chose: the enemies' column from the top
-    /// left corner, the party's from the top right, the log box floating at the bottom centre as the conversation and
-    /// caption boxes do, and the radar in the log box or in the bottom right corner (<paramref name="radar"/>).
-    /// </remarks>
-    public CombatScreen Draw(Battle battle, Func<RecordId, RecordId?> portrait, RadarAnchor radar = RadarAnchor.LogBox,
-        int width = UiFrame.Width, int height = UiFrame.Height) => Snapshot(battle).Draw(portrait, radar, width, height);
-
-    /// <summary>
-    /// What the screen draws now, laid out in the original's frame and before it's placed on a screen: what a battle's recording keeps
-    /// of it each tick (<see cref="BattleFrame.Gui"/>), which <see cref="CombatGuiFrame.Draw"/> places as <see cref="Draw"/> does.
+    /// What the screen says now, which a battle's recording keeps each tick (<see cref="BattleFrame.Gui"/>), with the hit points as they
+    /// are. While no portrait changes, the snapshots share the portraits.
     /// </summary>
     public CombatGuiFrame Snapshot(Battle battle)
     {
-        var frames = new List<(HudSprite, bool)>();
-        var frameSlots = new List<int?>();
-        foreach (var bar in _bars.Where(b => !b.Hidden))
+        for (var i = 0; i < _portraits.Length; i++)
         {
-            frames.Add((new HudSprite(bar.Frame, bar.FrameX, bar.FrameY, 1, bar.Tint, (bar.FrameWidth, bar.FrameHeight)), bar.Party));
-            frameSlots.Add(_portraits.FirstOrDefault(p => p.Bar == bar && p.Slot is not null && p.State is PortraitState.Party or PortraitState.Enemy)?.Slot);
+            ref var entry = ref _portraits[i];
+            CombatHealth? health = entry is { InPlay: true, Slot: { } slot } && battle.Slots[slot] is { } combatant
+                ? new CombatHealth(combatant.Sheet.Hp, combatant.Sheet.MaxHp) : null;
+            if (entry.Health != health)
+                entry = entry with { Health = health };
         }
-
-        var portraits = new List<CombatGuiPortrait>();
-        for (var i = 0; i < _portraits.Count; i++)
-        {
-            var entry = _portraits[i];
-            if (entry.Entity is not { } entity || entry.Bar is not { } bar)
-                continue;
-            portraits.Add(new CombatGuiPortrait(entity, entry.X, entry.Y, entry.Width, entry.Height, entry.Skull, entry.SkullAlpha, bar.Party)
-                { Slot = entry.Slot, Index = i, InPlay = entry.State is PortraitState.Party or PortraitState.Enemy });
-        }
-        // CombatGui.DrawHpBars, 0x80087168: over everything, at the frame's place at once, from the live hit points.
-        var bars = new List<(HudFill, bool)>();
-        var barSlots = new List<int>();
-        foreach (var entry in _portraits)
-        {
-            if (entry is not { State: PortraitState.Party or PortraitState.Enemy, Bar: { } bar, Slot: { } slot } || battle.Slots[slot] is not { } combatant)
-                continue;
-            var left = bar.X + (entry.State == PortraitState.Party ? PartyBarOffset : EnemyBarOffset);
-            var (hp, max) = (combatant.Sheet.Hp, combatant.Sheet.MaxHp);
-            var fill = (int)(bar.Height * Math.Min(1f, max <= 0 ? 0 : (float)hp / max));
-            var top = bar.Y + bar.Height - fill;
-            if (top == bar.Y + bar.Height)
-                top--;
-            bars.Add((new HudFill(left, bar.Y, BarWidth, bar.Height, new Rgba(0, 0, 0, 255)), bar.Party));
-            bars.Add((new HudFill(left, top, BarWidth, bar.Y + bar.Height - top, HpColor(hp, max)), bar.Party));
-            barSlots.Add(slot);
-            barSlots.Add(slot);
-        }
-        var radar = Radar.Entries(battle, TintState);
-        return new CombatGuiFrame(battle.Lines.Text, LogPortrait, CombatRadar.Dots(radar, 0, 0), Radar.Ring(0, 0), frames, portraits, bars)
-        {
-            FrameSlots = frameSlots,
-            HpSlots = barSlots,
-            Radar = radar,
-        };
+        if (_kept is null || !_portraits.AsSpan().SequenceEqual(_kept))
+            _kept = [.. _portraits];
+        return new CombatGuiFrame(Ticks, battle.Lines.Text, LogPortrait, Places, _kept, CombatRadarEntries.Of(battle, Ticks));
     }
 }
 
-/// <summary>A filled rectangle on the UI screen (<c>Screen.FillRect</c>, <c>0x8009CBE8</c>), its colour blended by its alpha.</summary>
-public readonly record struct HudFill(int X, int Y, int Width, int Height, Rgba Color);
-
-/// <summary>A portrait on the battle screen as <see cref="CombatGui.Snapshot"/> keeps it: whose, where in the original's frame, its skull, and its side.</summary>
-public readonly record struct CombatGuiPortrait(RecordId Entity, int X, int Y, int Width, int Height, bool Skull, byte SkullAlpha, bool Party)
-{
-    /// <summary>The combatant's slot it follows, once in play. A fallen or fled portrait keeps it, so a slot a reserve has taken has two.</summary>
-    public int? Slot { get; init; }
-
-    /// <summary>Which of the battle's portraits it is, the same on every tick of one battle: what tells a slot's fallen portrait from its present occupant's.</summary>
-    public int Index { get; init; }
-
-    /// <summary>Whether its combatant is in play (not fallen, fled or gone), the one portrait of its slot that is.</summary>
-    public bool InPlay { get; init; }
-}
-
 /// <summary>
-/// The battle screen as it stands on one tick, before it's placed on a screen (<see cref="CombatGui.Snapshot"/>): the log's line and
-/// portrait, the radar's dots and ring about its place in the original's frame, and the frames, portraits and HP bars, each by its side.
+/// What the battle screen says on one tick (<see cref="CombatGui.Snapshot"/>), with nothing of where any of it is drawn: the log's line and
+/// whose portrait is beside it, the places each side has, the portraits, and the radar. <see cref="CombatScreenLayout.Draw"/> draws it.
 /// </summary>
+/// <param name="Ticks">The screen's clock on the tick, which the portraits' moments are by.</param>
+/// <param name="Portraits">In the battle's order (<see cref="CombatPortrait.Index"/>).</param>
+/// <param name="Radar">What's on the radar, or none without a body for its middle.</param>
 public sealed record CombatGuiFrame(
+    int Ticks,
     string Log,
     RecordId? LogPortrait,
-    IReadOnlyList<HudFill> RadarDots,
-    HudSprite RadarRing,
-    IReadOnlyList<(HudSprite Sprite, bool Party)> Frames,
-    IReadOnlyList<CombatGuiPortrait> Portraits,
-    IReadOnlyList<(HudFill Fill, bool Party)> HpBars)
+    CombatPlaces Places,
+    IReadOnlyList<CombatPortrait> Portraits,
+    CombatRadarEntries? Radar)
 {
-    private static readonly Rgba White = new(255, 255, 255, 255);
-
-    /// <summary>The slot whose portrait each of <see cref="Frames"/> holds, or null for a frame no one in play has (a fallen or fled portrait's among them).</summary>
-    public IReadOnlyList<int?> FrameSlots { get; init; } = [];
-
-    /// <summary>The slot each of <see cref="HpBars"/> is for, two fills a slot.</summary>
-    public IReadOnlyList<int> HpSlots { get; init; } = [];
-
-    /// <summary>
-    /// What <see cref="RadarDots"/> was drawn from (<see cref="CombatRadar.Entries"/>), so a drawing that composes bodies from different
-    /// ticks can place each dot where its body is drawn (Start Early).
-    /// </summary>
-    public CombatRadarEntries? Radar { get; init; }
-
-    /// <summary>
-    /// What the screen draws on a screen of <paramref name="width"/> × <paramref name="height"/>, in the order it's drawn, as
-    /// <see cref="CombatGui.Draw"/> lays it out: the enemies' column from the top left corner, the party's from the top right, the log box
-    /// at the bottom centre, and the radar in the log box or the bottom right corner.
-    /// </summary>
-    public CombatScreen Draw(Func<RecordId, RecordId?> portrait, RadarAnchor radar = RadarAnchor.LogBox, int width = UiFrame.Width, int height = UiFrame.Height)
+    /// <summary>The portrait of a slot's combatant in play, or null.</summary>
+    public CombatPortrait? InPlay(int slot)
     {
-        var right = width - UiFrame.Width;
-        var (centreX, foot) = ((width - UiFrame.Width) / 2, height - UiFrame.Height);
-        int Side(bool party) => party ? right : 0;
-
-        var log = CombatLogBox.Layout(Log, LogPortrait is { } who ? portrait(who) ?? CombatGui.NoPortrait : null, width, height);
-        var (rx, ry) = radar == RadarAnchor.LogBox ? (centreX, foot) : (width - UiFrame.Width, foot);
-        var dots = RadarDots.Select(d => d with { X = d.X + rx, Y = d.Y + ry }).ToList();
-        var frames = Frames.Select(f => f.Sprite with { X = f.Sprite.X + Side(f.Party) }).ToList();
-        var portraits = new List<HudSprite>();
         foreach (var p in Portraits)
         {
-            var x = p.X + Side(p.Party);
-            portraits.Add(new HudSprite(portrait(p.Entity) ?? CombatGui.NoPortrait, x, p.Y, 1, White, (p.Width, p.Height)));
-            if (p.Skull)
-                portraits.Add(new HudSprite(CombatGui.SkullImage, x, p.Y, 1, White with { A = p.SkullAlpha }, (p.Width, p.Height)));
+            if (p.InPlay && p.Slot == slot)
+                return p;
         }
-        var bars = HpBars.Select(b => b.Fill with { X = b.Fill.X + Side(b.Party) }).ToList();
-        return new CombatScreen(log, RadarRing with { X = RadarRing.X + rx, Y = RadarRing.Y + ry }, dots, frames, portraits, bars);
+        return null;
     }
 }
 
-/// <summary>What the battle screen draws, in order: the log box, the radar's ring and dots, the frames, the portraits and the HP bars.</summary>
-public sealed record CombatScreen(
-    CombatLogBoxLayout Log,
-    HudSprite RadarRing,
-    IReadOnlyList<HudFill> RadarDots,
-    IReadOnlyList<HudSprite> Frames,
-    IReadOnlyList<HudSprite> Portraits,
-    IReadOnlyList<HudFill> HpBars);
+/// <summary>Whose a body on the radar is.</summary>
+public enum RadarSide : byte
+{
+    /// <summary>The camera's owner, in the middle.</summary>
+    Owner,
+    Party,
+    Others,
+}
+
+/// <summary>A body on the radar: its slot, where it stands, whose it is, and whether a spell being aimed would take it.</summary>
+public readonly record struct CombatRadarEntry(int Slot, Vector3 Centre, RadarSide Side, bool Targeted);
 
 /// <summary>
-/// The battle's radar (<c>CombatRadar</c>, <c>0x8008DD30</c>–<c>0x8008E3C0</c>): the sundial's ring at alpha 164, and a
-/// 2 × 2 dot for every body, the camera's owner yellow at the middle, the party green and the rest red, half a pixel to a
-/// unit, turned so the camera looks up the radar, and those over 20 pixels out held at 20 and dimmed.
+/// What's on the battle's radar (<c>CombatRadar.Draw</c>, <c>0x8008DF04</c>): every body on the field, about the camera's owner.
 /// </summary>
-public sealed class CombatRadar
+/// <param name="Owner">The slot of the camera's owner (<see cref="Battle.CameraOwner"/>), or of whose turn it is without one.</param>
+/// <param name="Centre">Where it stands.</param>
+/// <param name="Look">Which way the camera looks, in X and Z, which is up the radar.</param>
+/// <param name="Aiming">Whether a spell, its area or a flask is being aimed (states 10, 11 and 18), when those not targeted are dimmed.</param>
+/// <param name="Ticks">The screen's clock on the tick (<see cref="CombatGui.Ticks"/>), which the targeted throb by.</param>
+public sealed record CombatRadarEntries(int Owner, Vector3 Centre, Vector2 Look, bool Aiming, int Ticks, IReadOnlyList<CombatRadarEntry> Bodies)
 {
-    /// <summary>The ring, the sundial's (60 square).</summary>
-    public static readonly RecordId RingImage = MenuImages.SundialRing;
-
-    /// <summary>The radar's place: its dots' top left for a body where the camera's owner is (<c>CombatRadar.Create</c>).</summary>
-    public const int X = 274, Y = 199;
-
-    /// <summary>Its alpha, the ring's and the dots'.</summary>
-    public const byte Alpha = 164;
-
-    /// <summary>Pixels a unit (<c>0x800D5150</c>), and how far out a dot may be (<c>0x800D5154</c>).</summary>
-    public const float Scale = 0.5f, Radius = 20;
-
-    public static readonly Rgba Owner = new(150, 150, 0, Alpha), Party = new(0, 150, 0, Alpha), Others = new(150, 0, 0, Alpha);
-
-    /// <summary>The pulse of a spell's targets (<c>+0x80</c>), from 0 down to −150 and back, 4 a frame.</summary>
-    public int Pulse { get; private set; }
-
-    private int _step = -4;
-
-    /// <summary>A frame (<c>CombatRadar.Step</c>, <c>0x8008DE44</c>): the pulse moves 4, turning at −150 and 0, 76 frames a cycle.</summary>
-    public void StepFrame()
-    {
-        Pulse += _step;
-        if (Pulse < -150)
-        {
-            Pulse = -150;
-            _step = -_step;
-        }
-        else if (Pulse > 0)
-        {
-            Pulse = 0;
-            _step = -_step;
-        }
-    }
-
-    /// <summary>The ring, its frame's place moved by (<paramref name="x"/>, <paramref name="y"/>).</summary>
-    public HudSprite Ring(int x, int y) => new(RingImage, X - 30 + 1 + x, Y - 30 + 1 + y, 1, new Rgba(255, 255, 255, Alpha));
-
-    /// <summary>
-    /// What <see cref="Draw"/> draws its dots from: the camera's owner and where it stands, which way the camera looks, and each body on
-    /// the field with where it stands and its colour within the radar and held at its edge; none without an owner.
-    /// </summary>
-    public CombatRadarEntries? Entries(Battle battle, CombatState? state = null)
+    /// <summary>What's on a battle's radar now, or null without a body for its middle.</summary>
+    internal static CombatRadarEntries? Of(Battle battle, int ticks)
     {
         if ((battle.CameraOwner is { Freed: false } o ? o : battle.Current) is not { } owner)
             return null;
         var look = battle.CombatCamera is { } camera ? camera.Shown.LookXZ : Vector2.UnitX;
-        var targeting = (state ?? battle.State) is CombatState.TargetSpell or CombatState.PlaceArea or CombatState.TargetThrown;
-        var bodies = new List<CombatRadarEntry>();
-        foreach (var c in battle.Combatants.Where(c => !c.Freed))
+        var aiming = battle.State is CombatState.TargetSpell or CombatState.PlaceArea or CombatState.TargetThrown;
+        var slots = battle.Slots;
+        var count = 0;
+        for (var i = 0; i < slots.Count; i++)
         {
-            var near = c == owner ? Owner : c.Slot < battle.PartySize ? Party : Others;
-            var far = Halve(near);
-            if (targeting)
-            {
-                var selected = battle.Marks(c.Slot).HasFlag(TargetMarks.SpellSelected);
-                (near, far) = selected ? (Throb(near), Throb(far)) : (Halve(near), Halve(far));
-            }
-            bodies.Add(new CombatRadarEntry(c.Slot, c.Body.Sphere.Position, near, far));
+            if (slots[i] is { Freed: false })
+                count++;
         }
-        return new CombatRadarEntries(owner.Slot, owner.Body.Sphere.Position, look, bodies);
-    }
-
-    /// <summary>
-    /// The dots for <paramref name="entries"/>, about the owner's place (or <paramref name="centre"/>), each body where
-    /// <paramref name="at"/> has it (its own by default); the frame's place is moved by (<paramref name="x"/>, <paramref name="y"/>).
-    /// </summary>
-    public static IReadOnlyList<HudFill> Dots(CombatRadarEntries? entries, int x, int y, Func<CombatRadarEntry, Vector3>? at = null,
-        Vector3? centre = null)
-    {
-        var dots = new List<HudFill>();
-        if (entries is null)
-            return dots;
-        var middle = centre ?? entries.Centre;
-        foreach (var e in entries.Bodies)
+        var bodies = new CombatRadarEntry[count];
+        for (var (i, n) = (0, 0); i < slots.Count; i++)
         {
-            var (dx, dy, far) = Place((at?.Invoke(e) ?? e.Centre) - middle, entries.Look);
-            dots.Add(new HudFill(X + dx + x, Y - dy + y, 2, 2, far ? e.Far : e.Near));
+            if (slots[i] is not { Freed: false } c)
+                continue;
+            var side = c == owner ? RadarSide.Owner : c.Slot < battle.PartySize ? RadarSide.Party : RadarSide.Others;
+            bodies[n++] = new CombatRadarEntry(c.Slot, c.Body.Sphere.Position, side, aiming && battle.Marks(c.Slot).HasFlag(TargetMarks.SpellSelected));
         }
-        return dots;
+        return new CombatRadarEntries(owner.Slot, owner.Body.Sphere.Position, look, aiming, ticks, bodies);
     }
-
-    private static Rgba Halve(Rgba c) => c with { R = (byte)(c.R >> 1), G = (byte)(c.G >> 1), B = (byte)(c.B >> 1) };
-
-    /// <summary>
-    /// Where a body <paramref name="offset"/> from the camera's owner goes on the radar, in pixels right and up from the
-    /// middle, with the camera looking along <paramref name="look"/> (its X and Z) up the radar: half a pixel a unit, and
-    /// one more than 20 out held at 20 (<paramref name="far"/>), each truncated toward zero.
-    /// </summary>
-    public static (int X, int Y, bool Far) Place(Vector3 offset, Vector2 look)
-    {
-        var (a, b) = (look.X, look.Y);
-        var at = new Vector2((offset.X * -b + offset.Z * a) * Scale, (offset.X * a + offset.Z * b) * Scale);
-        var far = at.Length() > Radius;
-        if (far)
-            at = Vector2.Normalize(at) * Radius;
-        return ((int)at.X, (int)at.Y, far);
-    }
-
-    /// <summary>A target's dot: each channel that isn't 0 plus the pulse's low byte, as the original adds it.</summary>
-    private Rgba Throb(Rgba c) => c with
-    {
-        R = c.R == 0 ? (byte)0 : (byte)(c.R + Pulse),
-        G = c.G == 0 ? (byte)0 : (byte)(c.G + Pulse),
-        B = c.B == 0 ? (byte)0 : (byte)(c.B + Pulse),
-    };
 }
-
-/// <summary>A body's dot on the radar: its slot, where it stands, and its colour within the radar and held at its edge.</summary>
-public readonly record struct CombatRadarEntry(int Slot, Vector3 Centre, Rgba Near, Rgba Far);
-
-/// <summary>The radar's dots as <see cref="CombatRadar.Entries"/> found them: the camera's owner's slot and place, the camera's look, and the bodies.</summary>
-public sealed record CombatRadarEntries(int Owner, Vector3 Centre, Vector2 Look, IReadOnlyList<CombatRadarEntry> Bodies);

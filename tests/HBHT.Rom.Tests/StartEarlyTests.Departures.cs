@@ -49,19 +49,15 @@ public sealed partial class StartEarlyTests
                 // A fled one's portrait, out of play where it's drawn (the battle's own screen, run ahead, has it fled for good).
                 if (p.Party || p.InPlay || !r.Battle.Gui.Portraits[p.Index].Fled)
                     continue;
-                var at = -1;
-                for (var i = 0; i < g.Frames.Count; i++)
-                {
-                    if (g.Frames[i].Sprite.X == p.X - 1 && g.Frames[i].Sprite.Y == p.Y - 1)
-                        at = i;
-                }
-                if (at < 0)
+                if (p.Place is not { Reserve: true } place)
                     continue;
-                var orange = g.Frames[at].Sprite.Color == CombatGui.FledColor;
+                var at = PortraitFrame.At(place);
+                var frame = CombatScreenLayout.Draw(g, _ => null).Frames.Single(f => (f.X, f.Y) == (at.FrameX, at.FrameY));
+                var orange = frame.Color == CombatScreenLayout.FledColor;
                 if (orange)
                     fled.Add(p.Index);
                 else if (fled.Contains(p.Index))
-                    lost.Add($"tick {tick}: portrait {p.Index} at {p.X},{p.Y}, its frame {g.Frames[at].Sprite.Color}");
+                    lost.Add($"tick {tick}: portrait {p.Index} at {place}, its frame {frame.Color}");
                 if (p.Slot is { } slot && g.Portraits.Any(q => q.InPlay && q.Slot == slot) && fled.Contains(p.Index))
                 {
                     reserveTook = true;
