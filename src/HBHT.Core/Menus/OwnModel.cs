@@ -93,19 +93,20 @@ public sealed class OwnModel : IMenuModel
     internal void Changed() => _changes++;
 
     /// <summary>Has the Lua begin afresh where the menu has come up, before it's first laid out.</summary>
-    internal void Bring(bool isUp)
+    internal bool Bring(bool isUp)
     {
         if (isUp == _isUp)
-            return;
+            return false;
         _isUp = isUp;
         if (!isUp)
-            return;
+            return false;
         foreach (var own in _own.Values)
         {
             if (own.Reset())
                 _changes++;
         }
         _lua?.Open();
+        return true;
     }
 
     /// <summary>A 60 Hz tick of the menu's Lua, while it's up.</summary>

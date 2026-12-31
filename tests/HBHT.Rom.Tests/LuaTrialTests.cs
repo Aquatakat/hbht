@@ -64,7 +64,7 @@ public sealed class LuaTrialTests(Na10Import fixture) : IDisposable
         Assert.Equal(gold + 4, game.Party.Gold);
         Assert.Equal(["Maren's bounty: 4 gold for the giant rat."], paid.Shown);
         var ran = Assert.Single(paid.Ran);
-        Assert.Equal(["Give gold: 4", "Show a message: “Maren's bounty: 4 gold for the giant rat.”", "Set flag: Maren paid a bounty"], ran.Asked);
+        Assert.Equal(["Give gold: 4", "Show a message: “Maren's bounty: 4 gold for the giant rat.”", "Set flag: Brought down a giant rat", "Set flag: Maren paid a bounty"], ran.Asked);
         Assert.Null(ran.Problem);
         Assert.Contains("set sample:flag/hunted (Maren paid a bounty)", paid.Did);
         Assert.Contains($"gold {gold} → {gold + 4}", paid.Did);
@@ -214,17 +214,18 @@ public sealed class LuaTrialTests(Na10Import fixture) : IDisposable
     {
         var catalog = PluginCatalog.Build(Sample());
         var files = catalog.Entries.Where(e => e.Id.Type == RecordTypes.Lua).Select(e => e.Id).ToList();
-        Assert.Equal(["aidyn:lua/shadow-merge.lua", "sample:lua/bounty.lua"], files.Select(f => f.ToString()));
+        Assert.Equal(["aidyn:lua/shadow-merge.lua", "sample:lua/tally.lua", "sample:lua/bounty.lua"], files.Select(f => f.ToString()));
         foreach (var file in files)
         {
             var writer = new LuaWriter(catalog, file);
             var report = writer.Check(catalog.Plugins.Lua.SourceOf(file)!);
             Assert.True(report.IsClean, string.Join('\n', report.Mistakes));
-            Assert.Single(writer.Callers);
+            // The ledger opens by the bounty's file as well, and the tally's is a menu's own, which nothing calls.
+            Assert.Equal(file.ToString() switch { "sample:lua/bounty.lua" => 2, "sample:lua/tally.lua" => 0, _ => 1 }, writer.Callers.Count);
         }
         // A line too many, and an ID a letter off, aren't let by.
-        var text = catalog.Plugins.Lua.SourceOf(files[1])!;
-        Assert.Contains("one too many", Assert.Single(LuaCheck.Of(catalog, files[1], text + "end").Mistakes).Message, StringComparison.Ordinal);
-        Assert.Equal(2, LuaCheck.Of(catalog, files[1], text.Replace("flag/hunted", "flag/hunter", StringComparison.Ordinal)).Mistakes.Count);
+        var text = catalog.Plugins.Lua.SourceOf(files[2])!;
+        Assert.Contains("one too many", Assert.Single(LuaCheck.Of(catalog, files[2], text + "end").Mistakes).Message, StringComparison.Ordinal);
+        Assert.Equal(2, LuaCheck.Of(catalog, files[2], text.Replace("flag/hunted", "flag/hunter", StringComparison.Ordinal)).Mistakes.Count);
     }
 }

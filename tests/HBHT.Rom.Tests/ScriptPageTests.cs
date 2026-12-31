@@ -396,9 +396,13 @@ public sealed class ScriptPageTests(Na10Import fixture)
         var lesson = by.Line("Shall we begin a lesson?", Maren);
         form.End(lesson);
         var teach = by.Choice(lesson, "Yes, teach me.");
+        var hunt = by.Choice(lesson, "How does the hunt go?");
         by.Choice(lesson, "Another time.");
         by.At = teach;
         by.Does("training.open", Maren);
+        by.At = hunt;
+        by.Line("It's all in my ledger. See for yourself.", Maren);
+        by.Does("menu.open", "sample:menu/ledger");
         var (_, back) = form.AddTest(ScriptGraph.Start, "check.flag", RecordId.Parse("sample:flag/returned"));
         form.Speak(back, RecordId.Parse(Maren));
         form.Write(back, "Back again? Good.");

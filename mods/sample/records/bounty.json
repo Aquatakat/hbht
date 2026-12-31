@@ -1,15 +1,34 @@
 // Maren's bounty: a trigger on a combatant's death, for an enemy, once she has her bow back, which calls a Lua handler
 // (lua/bounty.lua). A trigger is how a handler hangs on an event: its "if" decides whether it runs, as for any trigger.
 // The lua op names its file (this plugin's ID, a colon, its path in lua/) and the function to call, and lists every record the
-// handler reads or changes: here the flag it sets. Gold needs no listing.
-{
-  "id": "sample:trigger/bounty",
-  "on": "combatant.died",
-  "if": [
-    { "op": "check.subjectSide", "side": "Enemies" },
-    { "op": "check.flag", "flag": "sample:flag/returned" }
-  ],
-  "do": [
-    { "op": "lua", "file": "sample:bounty.lua", "handler": "onKill", "writes": ["sample:flag/hunted"] }
-  ]
-}
+// handler reads or changes: here the flags it sets. Gold needs no listing.
+[
+  {
+    "id": "sample:trigger/bounty",
+    "on": "combatant.died",
+    "if": [
+      { "op": "check.subjectSide", "side": "Enemies" },
+      { "op": "check.flag", "flag": "sample:flag/returned" }
+    ],
+    "do": [
+      { "op": "lua", "file": "sample:bounty.lua", "handler": "onKill", "writes": [
+        "sample:flag/hunted",
+        "sample:flag/bagged_rat", "sample:flag/bagged_tomb_rat", "sample:flag/bagged_bat",
+        "sample:flag/bagged_wolf", "sample:flag/bagged_dire_wolf", "sample:flag/bagged_boar",
+        "sample:flag/bagged_giant_boar", "sample:flag/bagged_bear", "sample:flag/bagged_cave_bear"
+      ] }
+    ]
+  },
+
+  // One for each kind of beast, set the first time one is brought down. A save keeps them, and both menus go by them:
+  // the ledger (ledger.json) and the tally beside the HUD (tally.json).
+  { "id": "sample:flag/bagged_rat", "label": "Brought down a giant rat" },
+  { "id": "sample:flag/bagged_tomb_rat", "label": "Brought down a tomb rat" },
+  { "id": "sample:flag/bagged_bat", "label": "Brought down a giant bat" },
+  { "id": "sample:flag/bagged_wolf", "label": "Brought down a wolf" },
+  { "id": "sample:flag/bagged_dire_wolf", "label": "Brought down a dire wolf" },
+  { "id": "sample:flag/bagged_boar", "label": "Brought down a boar" },
+  { "id": "sample:flag/bagged_giant_boar", "label": "Brought down a giant boar" },
+  { "id": "sample:flag/bagged_bear", "label": "Brought down a bear" },
+  { "id": "sample:flag/bagged_cave_bear", "label": "Brought down a cave bear" }
+]

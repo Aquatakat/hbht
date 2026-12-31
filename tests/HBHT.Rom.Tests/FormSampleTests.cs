@@ -10,7 +10,7 @@ using HBHT.Plugins.Records;
 namespace HBHT.Rom.Tests;
 
 /// <summary>
-/// The sample mod's quest, spell, bounty and Maren herself (<c>mods/sample/records</c>) made from an empty mod by what a form can do and nothing else: a record made by its name, a field
+/// The sample mod's quest, spell, bounty and Maren herself (<c>mods/sample/records</c>, but for its menus, which are made by sight) made from an empty mod by what a form can do and nothing else: a record made by its name, a field
 /// typed in, a link picked or made, a list added to, a kind chosen (docs/systems/editor.md#the-form). Where a form has no gesture for something, this is where it shows.
 /// </summary>
 public sealed class FormSampleTests(Na10Import fixture)
@@ -20,6 +20,8 @@ public sealed class FormSampleTests(Na10Import fixture)
     private ModSession New() => ModSession.New(Path.GetDirectoryName(fixture.Data.Dir)!, new PluginManifest("sample", "Maren the Ranger (sample mod)", "1.0.0", ["aidyn"]));
 
     private static RecordId Id(string id) => RecordId.Parse(id);
+
+    private static readonly string[] Beasts = ["rat", "tomb rat", "bat", "wolf", "dire wolf", "boar", "giant boar", "bear", "cave bear"];
 
     /// <summary>A form as a person has it: fields gone to by the labels on them.</summary>
     private sealed class Hands(ModSession session, RecordId id)
@@ -107,6 +109,8 @@ public sealed class FormSampleTests(Na10Import fixture)
             new Hands(session, Id($"sample:journal/{entry}")).Type(text, "Text");
         }
         session.Create(Id("sample:flag/chest_opened"), name: "Opened the chest with Maren's bow");
+        foreach (var beast in Beasts)
+            session.Create(Id($"sample:flag/bagged_{beast.Replace(' ', '_')}"), name: $"Brought down a {(beast is "rat" or "bat" ? $"giant {beast}" : beast)}");
 
         var bow = Make(session, "item", "Maren's Bow", "sample:item/marens_bow");
         bow.Pick("aidyn:image/0x35CA", "Icon");
@@ -146,6 +150,8 @@ public sealed class FormSampleTests(Na10Import fixture)
         bounty.Type("sample:bounty.lua", "Do", "0", "File");
         bounty.Type("onKill", "Do", "0", "Function");
         bounty.Add(null, "Maren paid a bounty", "Do", "0", "Writes");
+        foreach (var beast in Beasts)
+            bounty.Add(null, $"sample:flag/bagged_{beast.Replace(' ', '_')}", "Do", "0", "Writes");
         Assert.Equal("Call Lua: onKill, in sample:bounty.lua", bounty.Form.Words.Of(bounty.At("Do", "0").Value, bounty.At("Do", "0").Type!));
 
         var maren = Make(session, "entity", "Maren", "sample:entity/maren");
@@ -179,7 +185,7 @@ public sealed class FormSampleTests(Na10Import fixture)
         Assert.All(session.Check.Report.Problems, p => Assert.Contains("bounty.lua", p.Message, StringComparison.Ordinal));
 
         var sample = PluginSet.Load([fixture.Data.Dir, SampleFolder]);
-        var left = new[] { "chunk", "script" };
+        var left = new[] { "chunk", "script", "menu", "menulook", "setting", "game" };
         Assert.Equal(sample.Ids.Where(i => sample.Sources(i).Count > 0 && !left.Contains(i.Type)).ToHashSet(), session.Touched.ToHashSet());
         foreach (var id in session.Touched)
         {

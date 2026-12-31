@@ -191,7 +191,15 @@ The bow is in a chest in K08, two chunks on, which is there once she's asked (`"
 
 ### A bounty in Lua: `bounty.json`, `lua/bounty.lua`
 
-Once Maren has her bow back, she pays for every beast the party kills: more for a bigger one, double in a battle's first two rounds. A trigger can't say that without one trigger per beast and round, so a trigger calls Lua instead. `bounty.json` is a trigger on `combatant.died` whose `if` asks for an enemy and the `returned` flag, and whose `do` is one `lua` op. `lua/bounty.lua` looks the dead beast up in a table, pays, says so in the battle's log, and sets a flag whose journal entry tells of the bounty the first time. [Lua](#lua) below says how it works.
+Once Maren has her bow back, she pays for every beast the party kills: more for a bigger one, double in a battle's first two rounds. A trigger can't say that without one trigger per beast and round, so a trigger calls Lua instead. `bounty.json` is a trigger on `combatant.died` whose `if` asks for an enemy and the `returned` flag, and whose `do` is one `lua` op. `lua/bounty.lua` looks the dead beast up in a table, pays, says so in the battle's log, sets the flag for that kind of beast, and the first time one whose journal entry tells of the bounty. [Lua](#lua) below says how it works.
+
+### Two menus: `ledger.json`, `tally.json`, `lua/tally.lua`
+
+Asked how the hunt goes, Maren shows her **ledger**: an open book, with every beast she pays for on the left and a page on the one that's picked on the right. It's a [menu of the mod's own](#menus), which `menu.open` brings up as the effect of a line in her conversation. A handler in `lua/bounty.lua` fills it from the table that pays the bounties, so a beast that's added there is in the book too.
+
+While the player walks about, a small **tally** in the corner says how many kinds have been brought down. It's shown beside the game's HUD and not in its place, so other mods' are there as well. The player can hide it, by a key or in the options, and its count is a few lines of [Lua of the menu's own](#menus).
+
+`hbht-cli mod play --open sample:menu/ledger --set sample:flag/returned,sample:flag/bagged_wolf` has a look at both at once.
 
 ### A rebalance: `dragon-flames.json`
 

@@ -38,12 +38,14 @@
     { "index": 26, "kind": "Line", "text": "", "effect": { "op": "flag.set", "flag": "sample:flag/returned" }, "links": [27] },
     { "index": 27, "kind": "Line", "speaker": "sample:entity/maren", "text": "And come to me when you want to learn the bow, or the ways of the woods. I'll pay for every beast you bring down, too: the Mirari have lost enough goats.", "links": [31] },
 
-    // Once the bow is back: she teaches.
+    // Once the bow is back: she teaches, and shows how the hunt goes. What opens a menu waits until the talk is over.
     { "index": 30, "kind": "Line", "speaker": "sample:entity/maren", "text": "Back again? Good.", "links": [31] },
-    { "index": 31, "kind": "Menu", "speaker": "sample:entity/maren", "text": "Shall we begin a lesson?", "links": [32, 34] },
+    { "index": 31, "kind": "Menu", "speaker": "sample:entity/maren", "text": "Shall we begin a lesson?", "links": [32, 35, 34] },
     { "index": 32, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "Yes, teach me.", "links": [33] },
     { "index": 33, "kind": "Line", "text": "", "effect": { "op": "training.open", "trainer": "sample:entity/maren" } },
     { "index": 34, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "Another time.", "links": [40] },
+    { "index": 35, "kind": "Line", "speaker": "aidyn:entity/0x023F", "text": "How does the hunt go?", "links": [36] },
+    { "index": 36, "kind": "Line", "speaker": "sample:entity/maren", "text": "It's all in my ledger. See for yourself.", "effect": { "op": "menu.open", "menu": "sample:menu/ledger" }, "links": [40] },
 
     { "index": 40, "kind": "Line", "text": "", "effect": { "op": "script.end" } }
   ]

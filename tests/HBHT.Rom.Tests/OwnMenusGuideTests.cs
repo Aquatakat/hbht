@@ -177,6 +177,17 @@ public sealed class OwnMenusGuideTests(Na10Import fixture) : IDisposable
         Assert.Contains(run.Pieces, p => p.Element == "rats");
         Assert.Null(run.LuaProblem);
 
+        // One that was hidden, as it is through the talk that brings a board up, reads as much as it comes back beside it.
+        var isSeen = false;
+        run = Show(set, new TrekHudModel(host.Session.Game, host.Session.Trek.Hud, () => host.Session.Trek.Camera.Look, () => isSeen), run.Menu!);
+        host.Press(MenuAction.Back);
+        Idle();
+        Assert.Empty(run.Pieces);
+        Open(host);
+        isSeen = true;
+        run.Update();
+        Assert.Contains(run.Pieces, p => p.Element == "rats");
+
         void Idle()
         {
             for (var i = 0; i < 20; i++)

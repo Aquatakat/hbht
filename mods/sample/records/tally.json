@@ -1,0 +1,47 @@
+// How the hunt goes, in the corner while the player walks about: a HUD of the mod's own beside the game's.
+[
+  // The player's switch for it, which the options have on their Mods page. Its key steps it in the game, and can be changed
+  // on the Controls page.
+  { "id": "sample:setting/tally", "name": "Bounty Tally", "control": { "key": "key.b" } },
+
+  { "id": "sample:menulook/tally", "label": "Behind the tally", "box": {
+    "fill": [30, 20, 14, 170], "border": 1, "borderColor": [196, 160, 104, 200],
+    "corners": { "topLeft": 5, "topRight": 5, "bottomRight": 5, "bottomLeft": 5 } } },
+  { "id": "sample:menulook/tally_text", "label": "The tally's words", "slim": "Always", "color": [244, 230, 198, 255], "shadow": { "color": [0, 0, 0, 160] } },
+  { "id": "sample:menulook/tally_face", "label": "Maren on the tally", "picture": {
+    "corners": { "topLeft": 12, "topRight": 12, "bottomRight": 12, "bottomLeft": 12 }, "feather": { "left": 2, "top": 2, "right": 2, "bottom": 2 } } },
+  { "id": "sample:menulook/tally_track", "label": "The tally's bar, empty", "box": {
+    "fill": [0, 0, 0, 140], "corners": { "topLeft": 2, "topRight": 2, "bottomRight": 2, "bottomLeft": 2 } } },
+  { "id": "sample:menulook/tally_bar", "label": "The tally's bar", "box": {
+    "fill": [214, 160, 66, 255], "corners": { "topLeft": 2, "topRight": 2, "bottomRight": 2, "bottomLeft": 2 } } },
+
+  {
+    "id": "sample:menu/tally",
+    "label": "How Maren's hunt goes",
+    "kind": "TrekHud",
+    // Drawn at the window's own pixels, so its thin lines are thin.
+    "resolution": "Native",
+    // Its own Lua counts the flags. It runs while the menu's up and can only draw.
+    "lua": { "file": "sample:tally.lua", "has": ["Tick"] },
+    "own": { "count": { "kind": "Number", "label": "How many kinds have been brought down" } },
+    "styles": {
+      "aidyn:menustyle/original": { "height": 240, "root": "screen" },
+      "aidyn:menustyle/smaller": { "height": 360, "root": "screen" },
+      "aidyn:menustyle/smallest": { "height": 480, "root": "screen" }
+    },
+    "elements": {
+      // One element goes by the switch and the one in it by the quest, so it's there only with both.
+      "screen": { "width": "100%", "height": "100%", "visible": { "bind": "setting.sample:tally" } },
+      "tally": { "parent": "screen", "at": [1, 0], "x": -12, "y": 12, "stack": "Row", "gap": 6, "align": [0, 0.5],
+        "padding": { "left": 5, "top": 4, "right": 8, "bottom": 4 }, "look": "sample:menulook/tally", "visible": { "bind": "flag.sample:returned" } },
+      "face": { "parent": "tally", "width": 24, "height": 24, "image": "aidyn:image/0x0124", "look": "sample:menulook/tally_face" },
+      "words": { "parent": "tally", "order": 1, "width": 104, "stack": "Column", "gap": 3 },
+      "says": { "parent": "words", "text": "Maren's Bounty  {count}/9", "look": "sample:menulook/tally_text" },
+      "track": { "parent": "words", "order": 1, "width": "fill", "height": 4, "look": "sample:menulook/tally_track" },
+      "bar": { "parent": "track", "height": "fill", "width": { "bind": "count", "stops": [[0, "0%"], [9, "100%"]] }, "look": "sample:menulook/tally_bar", "visible": { "bind": "count" } }
+    }
+  },
+
+  // Beside the game's HUD, whichever that is, rather than in its place, so other mods' are there too.
+  { "patch": "aidyn:game/0", "alongside": { "sample:menu/tally": {} } }
+]

@@ -248,7 +248,9 @@ public sealed class MenuRun
             if (_laid.Windows[i].Scroller is { IsRead: true } read)
                 _isTurned |= read.Read(Model.Steps(read.List), Model.Held(read.List), clock, _clock);
         }
-        _own?.Bring(Model.Shown && Model.Version > 0);
+        // Its Lua begins again as it comes up, and has read nothing.
+        if (_own?.Bring(Model.Shown && Model.Version > 0) == true)
+            _readAt = (-1, -1);
         ReadOnward(isTicked: _ticks > before);
         var screen = _screen ?? ((int)Math.Round(Height * 4 / 3.0), Height);
         var version = _told.Version;

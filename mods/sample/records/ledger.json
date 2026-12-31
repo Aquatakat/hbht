@@ -1,0 +1,93 @@
+// Maren's ledger: a menu the game never had, an open book with her beasts on the left and the one that's picked on the right.
+// She shows it when she's asked how the hunt goes (maren-talk.json), by the op menu.open.
+[
+  // How things look, apart from where they are, so that another mod, or a menu style, can change one without the other.
+  // Leather, with a page on either side.
+  { "id": "sample:menulook/leather", "label": "The ledger's cover", "box": {
+    "fill": [92, 52, 28, 255], "border": 1, "borderColor": [44, 24, 14, 255],
+    "corners": { "topLeft": 5, "topRight": 5, "bottomRight": 5, "bottomLeft": 5 } } },
+  { "id": "sample:menulook/page", "label": "A page of the ledger", "box": {
+    "fill": [232, 216, 178, 255], "border": 1, "borderColor": [186, 158, 112, 255],
+    "corners": { "topLeft": 3, "topRight": 3, "bottomRight": 3, "bottomLeft": 3 } } },
+  // The shade where the pages meet: a box one unit wide that fades out to its sides.
+  { "id": "sample:menulook/fold", "label": "The shade in the ledger's fold", "box": { "fill": [70, 40, 20, 150], "feather": { "left": 9, "right": 9 } } },
+  { "id": "sample:menulook/line", "label": "A line ruled in the ledger", "box": { "fill": [150, 104, 64, 255] } },
+
+  { "id": "sample:menulook/heading", "label": "A heading in the ledger", "color": [122, 44, 28, 255] },
+  { "id": "sample:menulook/ink", "label": "Maren's hand", "slim": "Always", "color": [66, 42, 28, 255] },
+  { "id": "sample:menulook/picked", "label": "The beast that's picked", "box": {
+    "fill": [206, 172, 112, 255], "corners": { "topLeft": 2, "topRight": 2, "bottomRight": 2, "bottomLeft": 2 } } },
+  { "id": "sample:menulook/unmarked", "label": "A beast still to be brought down", "box": {
+    "fill": [0, 0, 0, 0], "border": 1, "borderColor": [150, 104, 64, 255],
+    "corners": { "topLeft": 3, "topRight": 3, "bottomRight": 3, "bottomLeft": 3 } } },
+  { "id": "sample:menulook/marked", "label": "One that has been", "box": {
+    "fill": [164, 40, 28, 255], "corners": { "topLeft": 3, "topRight": 3, "bottomRight": 3, "bottomLeft": 3 } } },
+  // The portrait fades into the page at its edges.
+  { "id": "sample:menulook/drawing", "label": "A drawing in the ledger", "picture": {
+    "corners": { "topLeft": 8, "topRight": 8, "bottomRight": 8, "bottomLeft": 8 },
+    "feather": { "left": 7, "top": 7, "right": 7, "bottom": 7 } } },
+  { "id": "sample:menulook/keys", "label": "The buttons under the ledger", "slim": "Always", "color": [240, 222, 182, 255] },
+
+  {
+    "id": "sample:menu/ledger",
+    "label": "Maren's ledger",
+    "kind": "Custom",
+    "resolution": "Lines",
+    "fadeIn": 8,
+    "fadeOut": 8,
+
+    // What it shows, all filled by openLedger as it opens. The stick moves the cursor of a list that has one.
+    "values": {
+      "count": { "kind": "Number", "label": "How many kinds have been brought down" },
+      "beasts": { "kind": "List", "label": "What Maren pays for", "cursor": true,
+        "row": { "name": "Text", "gold": "Number", "face": "Image", "says": "Text", "bagged": "Flag" } }
+    },
+    "opens": [
+      { "op": "lua", "file": "sample:bounty.lua", "handler": "openLedger", "reads": [
+        "sample:flag/bagged_rat", "sample:flag/bagged_tomb_rat", "sample:flag/bagged_bat",
+        "sample:flag/bagged_wolf", "sample:flag/bagged_dire_wolf", "sample:flag/bagged_boar",
+        "sample:flag/bagged_giant_boar", "sample:flag/bagged_bear", "sample:flag/bagged_cave_bear"
+      ] }
+    ],
+
+    // One layout for each of the player's menu styles: the same book, on a screen of more lines, so it's smaller.
+    "styles": {
+      "aidyn:menustyle/original": { "height": 240, "root": "screen" },
+      "aidyn:menustyle/smaller": { "height": 360, "root": "screen" },
+      "aidyn:menustyle/smallest": { "height": 480, "root": "screen" }
+    },
+
+    "elements": {
+      "screen": { "width": "100%", "height": "100%" },
+      "book": { "parent": "screen", "at": [0.5, 0.5], "width": 292, "height": 196, "look": "sample:menulook/leather" },
+
+      // The left page: a row for each beast, with a mark by those that have been brought down.
+      "left": { "parent": "book", "x": 6, "y": 6, "width": 140, "height": 170, "padding": { "left": 8, "top": 7, "right": 10, "bottom": 5 }, "look": "sample:menulook/page" },
+      "title": { "parent": "left", "text": "Maren's Bounty", "look": "sample:menulook/heading" },
+      "title_line": { "parent": "left", "y": 14, "width": "fill", "height": 1, "look": "sample:menulook/line" },
+      "beasts": { "parent": "left", "y": 18, "width": "fill", "stack": "Column", "rows": { "bind": "beasts", "as": "beast" } },
+      "beast": { "parent": "beasts", "width": "fill", "height": 15 },
+      "picked": { "parent": "beast", "width": "fill", "height": "fill", "look": "sample:menulook/picked", "visible": { "bind": "beast.chosen" } },
+      "unmarked": { "parent": "beast", "order": 1, "at": [0, 0.5], "x": 4, "width": 7, "height": 7, "look": "sample:menulook/unmarked" },
+      "marked": { "parent": "beast", "order": 2, "at": [0, 0.5], "x": 4, "width": 7, "height": 7, "look": "sample:menulook/marked", "visible": { "bind": "beast.bagged" } },
+      "name": { "parent": "beast", "order": 1, "at": [0, 0.5], "x": 16, "y": 1, "text": "{beast.name}", "look": "sample:menulook/ink" },
+      "gold": { "parent": "beast", "order": 1, "at": [1, 0.5], "x": -5, "y": 1, "text": "{beast.gold}", "look": "sample:menulook/ink" },
+
+      // The right page is the same list again, with all of it hidden but the row the cursor is on.
+      "right": { "parent": "book", "at": [1, 0], "x": -6, "y": 6, "width": 140, "height": 170, "padding": { "left": 10, "top": 7, "right": 8, "bottom": 7 }, "look": "sample:menulook/page" },
+      "pages": { "parent": "right", "width": "fill", "height": "fill", "rows": { "bind": "beasts", "as": "beast" } },
+      "about": { "parent": "pages", "width": "fill", "height": "fill", "stack": "Column", "align": [0.5, 0], "gap": 4, "visible": { "bind": "beast.chosen" } },
+      "about_name": { "parent": "about", "text": "{beast.name}", "look": "sample:menulook/heading" },
+      "about_face": { "parent": "about", "order": 1, "width": 60, "height": 60, "image": { "bind": "beast.face" }, "look": "sample:menulook/drawing" },
+      "about_gold": { "parent": "about", "order": 2, "text": "{beast.gold} gold, twice if it's quick", "look": "sample:menulook/ink" },
+      "about_line": { "parent": "about", "order": 3, "width": "60%", "height": 1, "look": "sample:menulook/line" },
+      "about_says": { "parent": "about", "order": 4, "width": "fill", "wrap": true, "textAlign": "Center", "text": "{beast.says}", "look": "sample:menulook/ink" },
+
+      "fold": { "parent": "book", "order": 1, "at": [0.5, 0], "y": 7, "width": 1, "height": 168, "look": "sample:menulook/fold" },
+
+      // {button.…} is the button for it on whatever the player last used.
+      "count": { "parent": "book", "order": 1, "at": [0, 1], "x": 12, "y": -5, "text": "{count} of 9 brought down", "look": "sample:menulook/keys" },
+      "keys": { "parent": "book", "order": 1, "at": [1, 1], "x": -12, "y": -5, "text": "{button.menu_back} Close", "look": "sample:menulook/keys" }
+    }
+  }
+]

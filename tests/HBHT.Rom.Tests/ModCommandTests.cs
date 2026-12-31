@@ -196,6 +196,12 @@ public sealed partial class ModCommandTests(CommandPlugins plugins, Na10Import i
         Does("new", "sample", "Maren the Ranger (sample mod)");
         // The flag it sets isn't there yet, which is said.
         Assert.Contains("There's no sample:flag/hunted", Run("", "lua", "bounty.lua", Path.Combine(SampleFolder, "lua", "bounty.lua"), "--mod", "sample").Said, StringComparison.Ordinal);
+        // Her ledger and her tally, as they were drawn in the editor. The flags they go by are made next.
+        foreach (var (lua, records) in new[] { ("bounty.lua", "ledger.json"), ("tally.lua", "tally.json") })
+        {
+            Run("", "lua", lua, Path.Combine(SampleFolder, "lua", lua), "--mod", "sample");
+            Run("", "write", Path.Combine(SampleFolder, "records", records), "--mod", "sample");
+        }
         var said = Does("run", Path.Combine(AppContext.BaseDirectory, "Mods", "sample.txt"), "--mod", "sample");
         Assert.Contains("No problems.", said, StringComparison.Ordinal);
 

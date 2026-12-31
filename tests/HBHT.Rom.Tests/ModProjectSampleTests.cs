@@ -59,7 +59,10 @@ public sealed class ModProjectSampleTests(Na10Import fixture) : IDisposable
             mod.Change(Id("aidyn:chunk/0/K08"), chunk => Objects(chunk).Add(Object(sample, "aidyn:chunk/0/K08", "sample:chest")));
             mod.Change(Id("aidyn:chunk/0/K08"), chunk => Objects(chunk).Add(Object(sample, "aidyn:chunk/0/K08", "sample:chest_look")));
         });
-        mod.SetLua("bounty.lua", File.ReadAllText(Path.Combine(SampleFolder, "lua", "bounty.lua")));
+        // Her tally beside the game's HUD.
+        mod.Change(Id("aidyn:game/0"), game => game["alongside"] = sample.GetJson(Id("aidyn:game/0"))!["alongside"]!.DeepClone());
+        foreach (var lua in new[] { "bounty.lua", "tally.lua" })
+            mod.SetLua(lua, File.ReadAllText(Path.Combine(SampleFolder, "lua", lua)));
         return mod;
     }
 
@@ -113,7 +116,7 @@ public sealed class ModProjectSampleTests(Na10Import fixture) : IDisposable
         Assert.Empty(made.Conflicts);
         Assert.Equal(sample.Ids.ToHashSet(), made.Ids.ToHashSet());
         var touched = sample.Ids.Where(i => sample.Sources(i).Count > 0).ToList();
-        Assert.Equal(15, touched.Count);
+        Assert.Equal(44, touched.Count);
         foreach (var id in touched)
         {
             Assert.True(JsonNode.DeepEquals(sample.GetJson(id), made.GetJson(id)), $"{id}\n{made.GetJson(id)}");
@@ -220,7 +223,7 @@ public sealed class ModProjectSampleTests(Na10Import fixture) : IDisposable
     public void HandingBackWhatWasReadChangesNothing()
     {
         var mod = ModProject.Open(Copy(), [Base]);
-        Assert.Equal(15, mod.Records.Count);
+        Assert.Equal(44, mod.Records.Count);
         foreach (var id in mod.Records)
         {
             Assert.False(mod.Set(id, mod.GetJson(id)!).Changed, $"{id}");
