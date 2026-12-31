@@ -63,7 +63,7 @@ What the design holds to, which a prototype (G0, in two rounds, Dec 30, 2026, on
 | **G5** | The simple lists: the System tab, options, saves, the title and the short pause, with the pause menu's own messages and questions. Each view that becomes a menu names the game's three styles, and once all are, the game's three stop counting as there by themselves (`MenuStyles.For`) | M |
 | **G6** | The Party tab, loot, shops, training and the post-battle windows. How a list slides and a member crossfades is the main thing G0 didn't try | L |
 | **G7** | The scroll, the World tab, the journal and books. The scroll's clock, which says when the pause menu takes presses and when it has closed, is still its actor's in the view, so it becomes the core's | L |
-| **G8** | The battle HUD, late because the recorded battle holds where its parts are drawn | L |
+| **G8** | The battle HUD, over [what the battle screen says](systems/ui.md#what-it-says-and-where-it-goes), which knows no place of it | L |
 | **G9** | Lua, and new menus that a mod opens, with a switch for the player to hide a HUD's hints | M |
 | **G10** | Editing a menu by sight, the guide, and a replaced menu in the sample mod | L |
 
