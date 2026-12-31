@@ -7,7 +7,7 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Rom.Tests;
 
-/// <summary>docs/modding.md's list that scrolls, line that fades, cross to click and battle screen, as it has them.</summary>
+/// <summary>docs/modding-menus.md's list that scrolls, line that fades, cross to click and battle screen, as it has them.</summary>
 public sealed class MenuGuideTests(Na10Import fixture) : IDisposable
 {
     private readonly TempPlugins _temp = new();
@@ -17,11 +17,29 @@ public sealed class MenuGuideTests(Na10Import fixture) : IDisposable
     /// <summary>The import with the so-many-eth example of the section.</summary>
     private PluginSet With(int example, string heading = "Long lists, and things to click")
     {
-        var guide = File.ReadAllText(Path.Combine(TestRoms.RepoRoot(), "docs", "modding.md")).ReplaceLineEndings("\n");
-        var section = guide.Split($"\n### {heading}\n")[1].Split("\n### ")[0];
-        var set = PluginSet.Load([fixture.Data.Dir, _temp.Mod("mymod", section.Split("```jsonc\n")[example].Split("\n```")[0])]);
+        var set = PluginSet.Load([fixture.Data.Dir, _temp.Mod("mymod", GuideText.Example(heading, example - 1))]);
         Assert.Empty(set.ValidateHeld().Problems);
         return set;
+    }
+
+    /// <summary>Every example that's a record or more loads, but for the art and the other examples that some of them name.</summary>
+    [Fact]
+    public void EveryExampleLoads()
+    {
+        var examples = GuideText.Examples(GuideText.Whole("modding-menus.md"));
+        var ids = examples.SelectMany(e => System.Text.RegularExpressions.Regex.Matches(e, "\"id\": \"([^\"]+)\"").Select(m => m.Groups[1].Value)).ToHashSet();
+        var loaded = 0;
+        for (var i = 0; i < examples.Count; i++)
+        {
+            // Two are only what goes in a menu.
+            if (examples[i][0] is not ('[' or '{'))
+                continue;
+            loaded++;
+            var set = PluginSet.LoadWithProblems([fixture.Data.Dir, _temp.Mod($"mymod{i}", examples[i])]);
+            Assert.All(set.ValidateHeld().Problems, p => Assert.True(ids.Any(id => p.Message.Contains(id, StringComparison.Ordinal)) || p.Message.Contains("mymod:image/", StringComparison.Ordinal)
+                || p.Message.Contains("mymod:typeface/", StringComparison.Ordinal) || p.Message.Contains("mymod:font/", StringComparison.Ordinal) || p.Message.Contains(".lua", StringComparison.Ordinal), $"Example {i}, {examples[i][..Math.Min(80, examples[i].Length)]}: {p}"));
+        }
+        Assert.True(loaded >= 25, $"{loaded} loaded");
     }
 
     private static MenuRun Show(PluginSet set, IMenuModel model)

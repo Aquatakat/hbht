@@ -783,16 +783,19 @@ public sealed class MenuRecordTests : IDisposable
         var root = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(root, "HBHT.slnx")))
             root = Path.GetDirectoryName(root)!;
-        var doc = File.ReadAllText(Path.Combine(root, "docs", "systems", "menus.md"));
+        string Doc(string file) => File.ReadAllText(Path.Combine(root, "docs", "systems", file));
+        var (models, format) = (Doc("menu-models.md"), Doc("menus.md"));
         foreach (var model in MenuModels.All)
         {
-            var from = doc.IndexOf($"### `{model.Kind}`", StringComparison.Ordinal);
-            var section = doc[from..doc.IndexOf("\n## ", from, StringComparison.Ordinal)];
+            // To the end, as what the Party tab's windows share comes after them.
+            var from = models.IndexOf($"\n## `{model.Kind}`", StringComparison.Ordinal);
+            Assert.True(from > 0, $"{model.Kind} has no table");
+            var section = models[from..];
             Assert.All(model.Values, v => Assert.Contains($"| `{Slotless(v.Name)}` | {(v.Kind == MenuValueKind.Image ? "picture" : v.Kind.ToString().ToLowerInvariant())} |", section, StringComparison.Ordinal));
             // Lists that have the same are in one row together.
             Assert.All(model.Lists, l => Assert.All(l.Values, v => Assert.Matches($@"\| (`[^`]+`, )*`{Regex.Escape(l.Name)}`(, `[^`]+`)*: `{Regex.Escape(Slotless(v.Name))}` \|", section)));
         }
-        Assert.All(RecordSchema.Properties(typeof(MenuElement)).Keys, f => Assert.Contains($"`{f}`", doc, StringComparison.Ordinal));
+        Assert.All(RecordSchema.Properties(typeof(MenuElement)).Keys, f => Assert.Contains($"`{f}`", format, StringComparison.Ordinal));
 
         // What's worn is said once, for the weapon's slot.
         static string Slotless(string name) => MenuModels.Slots.Aggregate(name, (n, slot) => n.Replace(MenuModels.Worn + slot, MenuModels.Worn + MenuModels.Slots[0], StringComparison.Ordinal));

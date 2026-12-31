@@ -13,7 +13,7 @@ using HBHT.Rom.Engine;
 
 namespace HBHT.Rom.Tests;
 
-/// <summary>Trek's HUD, a menu of the base game's (<see cref="Menus.TrekHudMenu"/>), against 1.0's own arithmetic (docs/systems/ui.md#treks-hud) and the user's captures.</summary>
+/// <summary>Trek's HUD, a menu of the base game's (<see cref="Menus.TrekHudMenu"/>), against 1.0's own arithmetic (docs/systems/ui.md#the-trek-hud) and the user's captures.</summary>
 public sealed class TrekHudMenuTests(Na10Import fixture) : IDisposable
 {
     private readonly TempPlugins _temp = new();
@@ -305,20 +305,11 @@ public sealed class TrekHudMenuTests(Na10Import fixture) : IDisposable
         }
     }
 
-    // ---- docs/modding.md's own HUD -------------------------------------------------------------------------------------------
-
-    private static string Guide(string heading)
-    {
-        var guide = File.ReadAllText(Path.Combine(TestRoms.RepoRoot(), "docs", "modding.md")).ReplaceLineEndings("\n");
-        var from = guide.IndexOf($"\n### {heading}\n", StringComparison.Ordinal);
-        return guide[from..guide.IndexOf("\n### ", from + 1, StringComparison.Ordinal)];
-    }
+    // ---- docs/modding-menus.md's own HUD -------------------------------------------------------------------------------------------
 
     private PluginSet Own()
     {
-        var section = Guide("A HUD of your own");
-        var from = section.IndexOf("```jsonc\n", StringComparison.Ordinal) + 9;
-        var set = PluginSet.Load([fixture.Data.Dir, _temp.Mod("mymod", section[from..section.IndexOf("\n```", from, StringComparison.Ordinal)])]);
+        var set = PluginSet.Load([fixture.Data.Dir, _temp.Mod("mymod", GuideText.Example("A HUD of your own"))]);
         Assert.Empty(set.ValidateHeld().Problems);
         return set;
     }
@@ -407,7 +398,7 @@ public sealed class TrekHudMenuTests(Na10Import fixture) : IDisposable
     [Fact]
     public void TheGuideNamesEveryButton()
     {
-        var rows = Guide("Buttons in a text").Split('\n').Where(l => l.StartsWith("| ", StringComparison.Ordinal)).Skip(2);
+        var rows = GuideText.Section("Buttons in a text").Split('\n').Where(l => l.StartsWith("| ", StringComparison.Ordinal)).Skip(2);
         var named = rows.SelectMany(r => r.Split('|')[2].Split(',')).Select(n => n.Trim().Trim('`')).ToList();
         Assert.Equal(MenuButtonNames.Actions.Select(a => a.Id), named);
     }

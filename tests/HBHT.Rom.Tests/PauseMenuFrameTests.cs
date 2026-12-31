@@ -77,11 +77,7 @@ public sealed class PauseMenuFrameTests(Na10Import fixture) : IDisposable
     [Fact]
     public void TheGuidesPauseMenusOpenAndClose()
     {
-        var root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "HBHT.slnx")))
-            root = Path.GetDirectoryName(root)!;
-        var examples = System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(root, "docs", "modding.md")), @"```jsonc\r?\n(.*?)```", System.Text.RegularExpressions.RegexOptions.Singleline)
-            .Select(m => m.Groups[1].Value).Where(e => e.Contains("aidyn:menu/scroll\"", StringComparison.Ordinal) || e.Contains("\"kind\": \"Pause\"", StringComparison.Ordinal)).ToList();
+        var examples = GuideText.Examples(GuideText.Whole("modding-menus.md")).Where(e => e.Contains("aidyn:menu/scroll\"", StringComparison.Ordinal) || e.Contains("\"kind\": \"Pause\"", StringComparison.Ordinal)).ToList();
         Assert.Equal(2, examples.Count);
         foreach (var example in examples)
         {

@@ -325,16 +325,25 @@ public sealed class PopupMenuTests(Na10Import fixture) : IDisposable
         Assert.Empty(Show(Load("""{ "patch": "aidyn:menu/popup", "elements": { "answers": null, "answer": null } }"""), Stepper, popup).Rows);
     }
 
-    /// <summary>docs/modding.md's popup, over the game's.</summary>
+    /// <summary>docs/modding-menus.md's popup, over the game's.</summary>
     [Fact]
-    public void TheGuidesPopupIsRecolouredWhereItWas()
+    public void TheGuidesPopupIsRecolouredWithRoomInsideItsLine()
     {
-        var guide = File.ReadAllText(Path.Combine(TestRoms.RepoRoot(), "docs", "modding.md")).ReplaceLineEndings("\n");
-        var from = guide.IndexOf("```jsonc\n", guide.IndexOf("\n### Popups\n", StringComparison.Ordinal), StringComparison.Ordinal) + 9;
-        var (was, now) = (Show(fixture.Data.Set, Stepper, TrekPopup.Message("a b")), Show(Load(guide[from..guide.IndexOf("\n```", from, StringComparison.Ordinal)]), Stepper, TrekPopup.Message("a b")));
-        Assert.Equal(was.Pieces.Select(p => (p.Element, p.Box)), now.Pieces.Select(p => (p.Element, p.Box)));
+        var set = Load(GuideText.Example("Popups"));
+        var (was, now) = (Show(fixture.Data.Set, Stepper, TrekPopup.Message("a b")), Show(set, Stepper, TrekPopup.Message("a b")));
+        Assert.Equal(was.Pieces.Select(p => p.Element), now.Pieces.Select(p => p.Element));
         Assert.Equal((new Rgba(20, 30, 70, 220), null, 1f), (now.Pieces[0].Look!.Box!.Fill, now.Pieces[0].Look!.Box!.Feather, now.Pieces[0].Look!.Box!.Border));
         Assert.Equal(new Rgba(255, 225, 150, 255), now.ColorOf(now.Pieces[1]));
+
+        // Whatever a popup's about, its words are clear of the line.
+        foreach (var situation in MenuSituations.Of(MenuKind.Popup))
+        {
+            var run = new MenuRun(set, situation.Make(set));
+            run.Resize(320, 240);
+            run.Update();
+            var box = Assert.Single(run.Pieces, p => p.Look?.Id.ToString() == "aidyn:menulook/popup_box").Box;
+            Assert.All(run.Pieces.Where(p => p.Text is not null), p => Assert.True(p.Box.Left >= box.Left + 7 && p.Box.Right <= box.Right - 7 && p.Box.Top >= box.Top + 7 && p.Box.Bottom <= box.Bottom - 7, $"{situation.Key}: {p.Element} is at {p.Box}, in {box}"));
+        }
     }
 
     [Fact]

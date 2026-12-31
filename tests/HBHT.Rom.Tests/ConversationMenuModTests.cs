@@ -9,25 +9,15 @@ using HBHT.Rom.Engine;
 
 namespace HBHT.Rom.Tests;
 
-/// <summary>Mods of the conversation box over NA 1.0's import (docs/systems/menus.md): docs/modding.md's three as it has them, two that change it together, and a broken one.</summary>
+/// <summary>Mods of the conversation box over NA 1.0's import (docs/systems/menus.md): docs/modding-menus.md's three as it has them, two that change it together, and a broken one.</summary>
 public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisposable
 {
     private readonly TempPlugins _temp = new();
 
     public void Dispose() => _temp.Dispose();
 
-    [GeneratedRegex("```jsonc?\n(.*?)\n```", RegexOptions.Singleline)]
-    private static partial Regex JsonBlock();
-
-    private static string Guide()
-    {
-        var guide = File.ReadAllText(Path.Combine(TestRoms.RepoRoot(), "docs", "modding.md")).ReplaceLineEndings("\n");
-        var from = guide.IndexOf("\n## Menus\n", StringComparison.Ordinal);
-        return guide[from..guide.IndexOf("\n## ", from + 1, StringComparison.Ordinal)];
-    }
-
-    /// <summary>The guide's examples, in order: the colours, a name over the box, a whole box, what follows the game's three sizes in that, a menu 1,080 units tall and its looks, and a palette.</summary>
-    private static string[] Examples => [.. JsonBlock().Matches(Guide()).Select(m => m.Groups[1].Value)];
+    // The guide's box, which several others go on from.
+    private static string Box => GuideText.Example("One in the game's place");
 
     private string Mod(string id, string records)
     {
@@ -49,7 +39,7 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
     [Fact]
     public void TheGuidesPlateIsRoundTwoThings()
     {
-        var run = Show(Load(Mod("mymod", Examples.Single(e => e.Contains("menu/plate", StringComparison.Ordinal)))));
+        var run = Show(Load(Mod("mymod", GuideText.Example("Parts: made once, used in many places"))));
         var by = run.Pieces.Where(p => p.Row < 0).ToDictionary(p => p.Element);
         Assert.True(by["who.title"].Text!.Glyphs.Count > by["note.title"].Text!.Glyphs.Count);
         Assert.Equal((1, 0.6f), (by["who.plate"].Group!.Opacity, by["note.plate"].Group!.Opacity));
@@ -66,7 +56,7 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
     [Fact]
     public void TheGuidesFigureWalksBetweenDoorsThatOpen()
     {
-        var set = Load(Mod("mymod", Examples.Single(e => e.Contains("\"doors\"", StringComparison.Ordinal))));
+        var set = Load(Mod("mymod", GuideText.Example("Something in 3D")));
         var box = new DialogueBox(() => null);
         box.Show(Page);
         var run = new MenuRun(set, new ConversationModel(box, set));
@@ -102,7 +92,7 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
     [Fact]
     public void ALooksPatchRecoloursItAndMovesNothing()
     {
-        var set = Load(Mod("mymod", Examples[0]));
+        var set = Load(Mod("mymod", GuideText.Example("How things look")));
         var (was, run) = (Show(fixture.Data.Set), Show(set));
         Assert.Equal(was.Pieces.Select(p => (p.Element, p.Row, p.Box)), run.Pieces.Select(p => (p.Element, p.Row, p.Box)));
         // The box keeps its feather.
@@ -113,7 +103,7 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
     [Fact]
     public void TwoModsThatEachChangeAnElementAreBothSeen()
     {
-        var set = Load(Mod("mymod", Examples[1]), Mod("wide", """{ "patch": "aidyn:menu/conversation", "elements": { "box": { "width": 296 }, "words": { "width": 224 } } }"""));
+        var set = Load(Mod("mymod", GuideText.Example("Changing one by its fields")), Mod("wide", """{ "patch": "aidyn:menu/conversation", "elements": { "box": { "width": 296 }, "words": { "width": 224 } } }"""));
         Assert.DoesNotContain(set.Conflicts, c => c.Record.Type == RecordTypes.Menu);
         var run = Show(set);
         var box = run.Pieces.Single(p => p.Element == "box").Box;
@@ -126,7 +116,7 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
     [Fact]
     public void AWholeReplacementIsTheMenuTheGameUses()
     {
-        var set = Load(Mod("mymod", Examples[2]));
+        var set = Load(Mod("mymod", Box));
         var run = Show(set);
         Assert.Equal((RecordId.Parse("mymod:menu/talk"), MenuResolution.Native), (run.Menu!.Id, run.Menu.Resolution));
         var (frame, portrait, plate) = (Piece("frame"), Piece("portrait"), Piece("plate"));
@@ -185,7 +175,7 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
     [Fact]
     public void AMenuInOneStyleIsAsItIsInThatWhateversPicked()
     {
-        var set = Load(Mod("mymod", Examples[2]));
+        var set = Load(Mod("mymod", Box));
         var offered = MenuStyles.For(set).Offered;
         Assert.Equal(["Original", "Smaller", "Smallest", "Framed"], offered.Select(s => s.Name));
         var framed = Show(set, offered[^1]);
@@ -200,7 +190,7 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
     [Fact]
     public void AMenuCanHaveAnotherLayoutAtTheSmallest()
     {
-        var set = Load(Mod("mymod", Examples[2]), _temp.Mod("sizes", $$"""{ "patch": "mymod:menu/talk", {{Examples[3].Replace("\"styles\": {", "\"styles\": { \"mymod:menustyle/framed\": null,")}} }"""));
+        var set = Load(Mod("mymod", Box), _temp.Mod("sizes", $$"""{ "patch": "mymod:menu/talk", {{GuideText.Example("In more than one size").Replace("\"styles\": {", "\"styles\": { \"mymod:menustyle/framed\": null,")}} }"""));
         Assert.Equal(["Original", "Smaller", "Smallest"], MenuStyles.For(set).Offered.Select(s => s.Name));
         Assert.Equal((240, "frame"), At("original"));
         Assert.Equal((360, "frame"), At("smaller"));
@@ -219,8 +209,9 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
     [Fact]
     public void AMenuCanHaveFinerUnitsThanTheGames()
     {
-        var set = Load(Mod("mymod", Examples[2]), _temp.Mod("fine", $$"""
-            [{{Examples[4].TrimEnd().Replace("mymod:menu/", "fine:menu/", StringComparison.Ordinal)}}, {{Examples[5].Trim()[1..^1].Replace("\"mymod:menulook/fine", "\"fine:menulook/fine", StringComparison.Ordinal)}},
+        const string Finer = "Finer than the game's pixels";
+        var set = Load(Mod("mymod", Box), _temp.Mod("fine", $$"""
+            [{{GuideText.Example(Finer).TrimEnd().Replace("mymod:menu/", "fine:menu/", StringComparison.Ordinal)}}, {{GuideText.Example(Finer, 1).Trim()[1..^1].Replace("\"mymod:menulook/fine", "\"fine:menulook/fine", StringComparison.Ordinal)}},
              { "patch": "aidyn:game/0", "menus": { "Conversation": "fine:menu/fine" } }]
             """.Replace("\"look\": \"mymod:", "\"look\": \"fine:", StringComparison.Ordinal)));
         var run = Show(set);
@@ -238,13 +229,13 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
     [Fact]
     public void APaletteIsLooksInPlaceOfOthers()
     {
-        var set = Load(Mod("mymod", Examples[6]));
+        var set = Load(Mod("mymod", GuideText.Example("A style to pick")));
         var (was, night) = (Show(set, Style(set, "aidyn:menustyle/smaller")), Show(set, Style(set, "mymod:menustyle/night")));
         Assert.Equal(was.Pieces.Select(p => (p.Element, p.Row, p.Box)), night.Pieces.Select(p => (p.Element, p.Row, p.Box)));
         Assert.Equal(["mymod:menulook/night_box", "aidyn:menulook/conversation_portrait", "mymod:menulook/night_line", "aidyn:menulook/conversation_choice", "aidyn:menulook/conversation_choice"], night.Pieces.Select(p => p.Look!.Id.ToString()));
         Assert.All(was.Pieces, p => Assert.Equal(RecordId.BaseNamespace, p.Look!.Id.Namespace));
 
-        var both = Load(Mod("mymod", Examples[2]), _temp.Mod("dusk", """
+        var both = Load(Mod("mymod", Box), _temp.Mod("dusk", """
             [{ "id": "dusk:menulook/frame", "box": { "fill": [60, 20, 20, 235] } }, { "id": "dusk:menustyle/dusk", "name": "Dusk", "lines": 480, "looks": { "mymod:menulook/frame": "dusk:menulook/frame" } }]
             """));
         var dusk = Show(both, Style(both, "dusk:menustyle/dusk"));
@@ -256,10 +247,10 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
     [Fact]
     public void ABrokenMenuSaysWhereAndWhatToDo()
     {
-        var broken = Examples[2].Replace("\"line\": { \"parent\": \"words\"", "\"line\": { \"parent\": \"wrods\"").Replace("{choice.text}", "{choice.txt}")
+        var broken = Box.Replace("\"line\": { \"parent\": \"words\"", "\"line\": { \"parent\": \"wrods\"").Replace("{choice.text}", "{choice.txt}")
             .Replace("\"portrait\": { \"parent\": \"frame\",", "\"portrait\": { \"parent\": \"frame\", \"at\": [1, 0],");
         var problems = PluginSet.Load([fixture.Data.Dir, Mod("mymod", broken)]).Validate().Problems.Where(p => p.Plugin == "mymod").Select(p => $"{p.Path}: {p.Message}");
-        var said = Guide().Split("```\n")[^2].TrimEnd('\n').Split('\n');
+        var said = GuideText.Example("If something's wrong", language: "").Split('\n');
         Assert.Equal(said.Order(), problems.Order());
     }
 
@@ -276,7 +267,7 @@ public sealed partial class ConversationMenuModTests(Na10Import fixture) : IDisp
     [Fact]
     public void WhatTheEditorShowsAMenuWithHasAllOfItInSight()
     {
-        var guides = Load(Mod("mymod", Examples[2]));
+        var guides = Load(Mod("mymod", Box));
         foreach (var (set, id) in new[] { (fixture.Data.Set, Menus.Conversation), (guides, RecordId.Parse("mymod:menu/talk")) })
         {
             var menu = MenuRecord.WhatReads(set.GetJson(id)!)!;

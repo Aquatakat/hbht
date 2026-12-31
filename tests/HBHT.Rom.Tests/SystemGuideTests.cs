@@ -7,7 +7,7 @@ using HBHT.Rom.Engine;
 
 namespace HBHT.Rom.Tests;
 
-/// <summary>docs/modding.md's save screen with every save on it, and its options in two columns, as it has them.</summary>
+/// <summary>docs/modding-menus.md's save screen with every save on it, and its options in two columns, as it has them.</summary>
 public sealed class SystemGuideTests(Na10Import fixture) : IDisposable
 {
     private readonly TempPlugins _temp = new();
@@ -17,9 +17,7 @@ public sealed class SystemGuideTests(Na10Import fixture) : IDisposable
     /// <summary>The import with the so-many-eth example of the section.</summary>
     private PluginSet With(int example)
     {
-        var guide = File.ReadAllText(Path.Combine(TestRoms.RepoRoot(), "docs", "modding.md")).ReplaceLineEndings("\n");
-        var section = guide.Split("\n### Saves, options and the title\n")[1].Split("\n### ")[0];
-        var set = PluginSet.Load([fixture.Data.Dir, _temp.Mod("mymod", section.Split("```jsonc\n")[example].Split("\n```")[0])]);
+        var set = PluginSet.Load([fixture.Data.Dir, _temp.Mod("mymod", GuideText.Example("Saves, options and the title", example - 1))]);
         Assert.Empty(set.ValidateHeld().Problems);
         return set;
     }

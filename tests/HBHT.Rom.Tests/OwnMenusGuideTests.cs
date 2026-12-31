@@ -11,26 +11,23 @@ using HBHT.Plugins.Records;
 
 namespace HBHT.Rom.Tests;
 
-/// <summary>docs/modding.md's notice board, its tracker of the jobs alongside the HUD, and the HUD's hints that a key hides, loaded as it has them and played in trek.</summary>
+/// <summary>docs/modding-menus.md's notice board, its tracker of the jobs alongside the HUD, and the HUD's hints that a key hides, loaded as it has them and played in trek.</summary>
 public sealed class OwnMenusGuideTests(Na10Import fixture) : IDisposable
 {
     private readonly TempPlugins _temp = new();
 
     public void Dispose() => _temp.Dispose();
 
-    private static string Example(string heading, string language) => File.ReadAllText(Path.Combine(TestRoms.RepoRoot(), "docs", "modding.md")).ReplaceLineEndings("\n")
-        .Split($"\n### {heading}\n")[1].Split("\n### ")[0].Split($"```{language}\n")[1].Split("\n```")[0];
-
     /// <summary>The import with all of it in one mod, or without the tracker.</summary>
     private PluginSet With(bool hasTracker = true, string? more = null, string lua = "")
     {
-        const string Board = "A menu of your own", Tracker = "Something of yours alongside the HUD";
-        var folder = _temp.Add("mymod", ["aidyn"], ("board.json", Example(Board, "jsonc")), ("hud.json", Example("A HUD of your own", "jsonc")), ("hud_hints.json", Example("Hints that a key hides", "jsonc")), ("tracker.json", hasTracker ? Example(Tracker, "jsonc") : "[]"), ("z.json", more ?? "[]"));
-        TempPlugins.Lua(folder, "board.lua", Example(Board, "lua"));
+        const string Board = "A screen of your own", Tracker = "Something alongside the HUD";
+        var folder = _temp.Add("mymod", ["aidyn"], ("board.json", GuideText.Example(Board)), ("hud.json", GuideText.Example("A HUD of your own")), ("hud_hints.json", GuideText.Example("Hints that a key hides")), ("tracker.json", hasTracker ? GuideText.Example(Tracker) : "[]"), ("z.json", more ?? "[]"));
+        TempPlugins.Lua(folder, "board.lua", GuideText.Example(Board, language: "lua"));
         if (more is not null)
             TempPlugins.Lua(folder, "click.lua", lua);
         if (hasTracker)
-            TempPlugins.Lua(folder, "tracker.lua", Example(Tracker, "lua"));
+            TempPlugins.Lua(folder, "tracker.lua", GuideText.Example(Tracker, language: "lua"));
         var set = PluginSet.Load([fixture.Data.Dir, folder]);
         Assert.True(set.Validate().IsClean, set.Validate().Describe());
         return set;
