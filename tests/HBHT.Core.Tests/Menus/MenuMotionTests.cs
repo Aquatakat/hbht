@@ -267,8 +267,9 @@ public sealed class MenuMotionTests(MenuWorld world) : IClassFixture<MenuWorld>
         Assert.Equal(0, BoxOf(run, "a").Left);
     }
 
+    /// <summary>One that's sent on before it's there goes by both ways at once, each in its own time.</summary>
     [Fact]
-    public void AGlideSentSomewhereNewTakesItsWholeTimeFromWhereItIs()
+    public void TheWaysOfAGlideSentOnBeforeItsThereAddUp()
     {
         var model = new HudModel();
         var run = world.Run(model, Hud(("a", Picture() with { X = new MenuValue<int>(MenuModels.MoonPhase, null, [new(0, 0), new(1, 100), new(2, 240)]), Glide = 20 })));
@@ -276,15 +277,47 @@ public sealed class MenuMotionTests(MenuWorld world) : IClassFixture<MenuWorld>
         Tick(run, model, 8);
         Phase(2);
         Tick(run, model, 5);
-        Assert.Equal(90, BoxOf(run, "a").Left);
-        // It set out from 40, which isn't where 0 is.
+        Assert.Equal(65 + 35, BoxOf(run, "a").Left);
+        // Back to where it was at first, which isn't where it last set out from.
         Phase(0);
         Tick(run, model, 10);
-        Assert.Equal(45, BoxOf(run, "a").Left);
-        Tick(run, model, 10);
+        Assert.Equal(100 + 105 - 120, BoxOf(run, "a").Left);
+        Tick(run, model, 9);
+        Assert.Equal(12, BoxOf(run, "a").Left);
+        Tick(run, model);
         Assert.Equal(0, BoxOf(run, "a").Left);
 
         void Phase(int phase) => (model.Phase, model.Version) = (phase, model.Version + 1);
+    }
+
+    /// <summary>With an ease that starts and ends slowly, one that's sent on again and again keeps going, and as it goes nothing's allocated.</summary>
+    [Fact]
+    public void AGlideWithAnEaseDoesntStopAsItsSentOn()
+    {
+        var model = new HudModel();
+        var run = world.Run(model, Hud(("a", Picture() with { X = new MenuValue<int>(MenuModels.MoonPhase, null, [new(0, 0), new(100, 10000)]), Glide = 15, Ease = MenuEase.InOut })));
+        float at = 0, slowest = float.MaxValue;
+        for (var press = 1; press <= 12; press++)
+        {
+            (model.Phase, model.Version) = (press, model.Version + 1);
+            for (var i = 0; i < 4; i++)
+            {
+                Tick(run, model);
+                if (press > 3)
+                    slowest = Math.Min(slowest, BoxOf(run, "a").Left - at);
+                at = BoxOf(run, "a").Left;
+            }
+        }
+        // It's sent on 100 every 4 ticks, and goes as fast.
+        Assert.InRange(slowest, 23, 27);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 14; i++)
+        {
+            model.Ticks++;
+            run.Update();
+        }
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(1200, BoxOf(run, "a").Left);
     }
 
     [Fact]
