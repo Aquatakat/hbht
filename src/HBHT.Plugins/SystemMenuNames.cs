@@ -66,6 +66,9 @@ public enum OptionsPage
 
     /// <summary>The controls' bindings, on the keyboard and mouse or on a controller (ADR 0026).</summary>
     Controls,
+
+    /// <summary>The settings that mods have, under each mod's name. It's there only where one has any.</summary>
+    Mods,
 }
 
 /// <summary>What an options row is, which says how it's drawn and what the stick and A do on it.</summary>
@@ -100,6 +103,8 @@ public enum OptionSetting
     Preset, DrawDistance, ObjectDistance, ModelDetail, RainAndSnow, MenuStyle, MenuFilter, Pace, Movement, TrekCamera, StatusAuras, CombatTurns, CombatCamera, BattleAi,
     // Controls': the device whose they are, each control, and the rest.
     Device, Control, MouseSensitivity, InvertMouseY, InvertCameraY, ResetToDefaults,
+    // The way to the mods' page, and each of what's on it.
+    Mods, ModSetting,
 }
 
 /// <summary>What the save and load screens can do with a save.</summary>

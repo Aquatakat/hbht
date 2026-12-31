@@ -46,21 +46,30 @@ public static partial class MenuSituations
         new("controller", "A controller's", _ => Page(OptionsPage.Controls, does: o => o.Change(1))),
         new("waiting", "A control that waits for a button", _ => Page(OptionsPage.Controls, does: o => { o.Point(6); o.Accept(); })),
         new("changed", "What a change to the controls came to", _ => Page(OptionsPage.Controls, does: o => { o.Point(6); o.Accept(); o.Bind("Key:Space"); })),
+        new("mods", "The mods' own settings", p => Page(OptionsPage.Mods, mods: Mods(p))),
         new("main-boxed", "The first page, on the title", _ => Page(OptionsPage.Main, SystemPlace.Title)),
         new("audio-boxed", "The volumes, on the title", _ => Page(OptionsPage.Audio, SystemPlace.Title)),
         new("video-boxed", "Video, on the title", _ => Page(OptionsPage.Video, SystemPlace.Title)),
         new("enhancements-boxed", "Enhancements, on the title", _ => Page(OptionsPage.Enhancements, SystemPlace.Title)),
         new("controls-boxed", "The controls, on the title", _ => Page(OptionsPage.Controls, SystemPlace.Title)),
+        new("mods-boxed", "The mods' own settings, on the title", p => Page(OptionsPage.Mods, SystemPlace.Title, mods: Mods(p))),
     ];
 
     // The options are the engine's own, so they're what's shown.
-    private static MenuSample Page(OptionsPage page, SystemPlace where = SystemPlace.Trek, Action<OptionsMenu>? does = null)
+    private static MenuSample Page(OptionsPage page, SystemPlace where = SystemPlace.Trek, Action<OptionsMenu>? does = null, ModSettings? mods = null)
     {
-        var options = new OptionsMenu(new Settings(), inGame: where != SystemPlace.Title);
+        var options = new OptionsMenu(new Settings(), inGame: where != SystemPlace.Title, mods: mods);
         options.Show(page, "");
         does?.Invoke(options);
         return Of(new OptionsModel(options, where));
     }
+
+    // The plugins' own where they have any.
+    private static ModSettings Mods(PluginSet plugins) => ModSettings.For(plugins) is { Groups.Count: > 0 } its ? its : ModSettings.Of(
+    [
+        new("Notice Board", [new(RecordId.Parse("mods:setting/tracker"), "Quest Tracker"), new(RecordId.Parse("mods:setting/corner"), "Tracker's Place", [new("left", "Left"), new("right", "Right")])]),
+        new("Hints", [new(RecordId.Parse("mods:setting/hints"), "Hints")]),
+    ]);
 
     private static readonly MenuSituation[] Naming =
     [

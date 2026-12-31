@@ -20,6 +20,8 @@ public sealed class MenuRun
     // The model with what's the menu's own over it, or as it is.
     private readonly IMenuModel _told;
     private readonly OwnModel? _own;
+    private readonly MenuNamed _named;
+    private int _namedSeen;
     // What's shown, and the last, which the next is laid out in.
     private MenuLayout.Laid _laid, _spare;
     private IReadOnlyList<MenuMinimap> _maps = [];
@@ -49,7 +51,8 @@ public sealed class MenuRun
         (_plugins, Model, _ticks) = (plugins, (model as OwnModel)?.Inner ?? model, model.Ticks);
         Picked = style ?? MenuStyles.For(plugins).Offered[0];
         menu ??= MenuPlan.Used(plugins, model.Kind);
-        _told = OwnModel.Over(plugins, model, menu, Prompts.Ties);
+        _named = (model as OwnModel)?.Named ?? new MenuNamed(plugins, Model, Prompts.Ties);
+        _told = OwnModel.Over(plugins, model, menu, Prompts.Ties, _named);
         // One that's handed over by another menu is that one's to step.
         _own = ReferenceEquals(_told, model) ? null : _told as OwnModel;
         if (menu is { } used)
@@ -83,7 +86,7 @@ public sealed class MenuRun
                 .Select(p => _maps.FirstOrDefault(m => m.Name == p.Name && m.Scale == p.Scale) ?? new MenuMinimap(p.Name, p.Scale, _imageSize))];
         (_laid, _spare, _scrollers) = (Empty(), Empty(), new());
 
-        MenuLayout.Laid Empty() => new(_maps, _keepsPlaces ? [] : null);
+        MenuLayout.Laid Empty() => new(_maps, _keepsPlaces ? [] : null) { Named = _named };
     }
 
     public IMenuModel Model { get; }
@@ -142,6 +145,9 @@ public sealed class MenuRun
 
     /// <summary>What says whether its lists have more rows than are in sight.</summary>
     internal MenuScrollers Scrollers => _scrollers;
+
+    /// <summary>What it knows by a record's ID.</summary>
+    internal MenuNamed Named => _named;
 
     /// <summary>How solid the whole of it is, from 0 to 1.</summary>
     public float Opacity => _alpha / WidgetFade.Opaque;
@@ -226,12 +232,13 @@ public sealed class MenuRun
         var screen = _screen ?? ((int)Math.Round(Height * 4 / 3.0), Height);
         var version = _told.Version;
         var prompted = _plan.HasButtons ? Prompts.Version : 0;
-        var isLaid = _version != version || _laidFor != screen || _prompted != prompted || _isTurned;
+        var isLaid = _version != version || _laidFor != screen || _prompted != prompted || _isTurned || _named.Version != _namedSeen;
         if (isLaid && version > 0)
         {
             // What changes set out as it did, which was since the last look, or a few ticks ago where that's long since.
             Lay(_plan, screen, isAfresh: _version < 0 || Model.StartedFrom != _startedFrom, isSeen: was > 0, Math.Max(clock, _clock - LongestFrame));
             (_version, _laidFor, _startedFrom, _prompted, _shownFrom, _isTurned) = (version, screen, Model.StartedFrom, prompted, Model.ShownFrom, false);
+            _namedSeen = _named.Version;
             (frames, _late) = (frames + _late / Cadence.FrameTicks, 0);
         }
         var isOther = (isLaid || was <= 0 && _alpha > 0 || _alpha > 0 && _moves || _clock != clock && (_isGliding || HasMovingMap)) && Move(isLaid, frames);

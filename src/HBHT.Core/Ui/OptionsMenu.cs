@@ -11,6 +11,7 @@ public enum OptionLink
     Video,
     Enhancements,
     Controls,
+    Mods,
     RenameCharacter,
 
     /// <summary>The Video page's Renderer, which asks whether to restart on another (<see cref="SystemMenu"/>).</summary>
@@ -78,9 +79,12 @@ public sealed partial class OptionsMenu
     /// </param>
     /// <param name="styles">The menu styles to pick among, or null for the game's three.</param>
     /// <param name="clock">What its menu goes by, which goes on once the page is gone.</param>
+    /// <param name="mods">The mods' own settings, or null for none.</param>
     /// <param name="fades">Whether it fades in, rather than being there at once.</param>
-    public OptionsMenu(Settings settings, bool inGame, ScreenInfo? screen = null, bool renderer = true, MenuStyles? styles = null, IMenuClock? clock = null, bool fades = true)
+    public OptionsMenu(Settings settings, bool inGame, ScreenInfo? screen = null, bool renderer = true, MenuStyles? styles = null, IMenuClock? clock = null, bool fades = true, ModSettings? mods = null)
     {
+        _mods = mods;
+        settings.Controls.Offer(mods?.Controls ?? settings.Controls.Mods);
         Clock = clock ?? new MenuClock();
         (PageFrom, ShownFrom) = (Clock.Ticks, fades ? Clock.Ticks : Clock.Ticks - SystemMenu.LongSince);
         _styles = styles ?? MenuStyles.TheGames;
@@ -225,6 +229,7 @@ public sealed partial class OptionsMenu
         OptionLink.Video => OptionsPage.Video,
         OptionLink.Enhancements => OptionsPage.Enhancements,
         OptionLink.Controls => OptionsPage.Controls,
+        OptionLink.Mods => OptionsPage.Mods,
         _ => null,
     };
 
@@ -244,6 +249,7 @@ public sealed partial class OptionsMenu
             OptionsPage.Video => VideoRows(),
             OptionsPage.Enhancements => EnhancementRows(),
             OptionsPage.Controls => ControlRows(),
+            OptionsPage.Mods => ModRows(),
             _ => MainRows(),
         };
         Rows.Point(0);
@@ -260,6 +266,8 @@ public sealed partial class OptionsMenu
             Link(OptionSetting.Enhancements, "Enhancements", OptionLink.Enhancements),
             Link(OptionSetting.Controls, "Controls", OptionLink.Controls),
         ];
+        if (_mods?.Groups.Count > 0)
+            rows.Add(Link(OptionSetting.Mods, ModsRow, OptionLink.Mods));
         if (_inGame)
             rows.Add(Link(OptionSetting.RenameCharacter, "Rename Character", OptionLink.RenameCharacter, gapBefore: true));
         else

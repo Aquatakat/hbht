@@ -202,7 +202,7 @@ public sealed class CustomMenuPlayTests(Na10Import fixture, ITestOutputHelper ou
     }
 
     /// <summary>Has the pause menu's Party tab use the first item that can't be worn, by its buttons, and waits for what that opens.</summary>
-    private static void UseAnItem(HeadlessHost host)
+    internal static void UseAnItem(HeadlessHost host)
     {
         var session = host.Session;
         Assert.Equal(PressOutcome.MenuOpened, host.Press(MenuAction.Start));

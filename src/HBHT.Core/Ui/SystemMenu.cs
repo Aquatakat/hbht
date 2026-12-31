@@ -435,7 +435,7 @@ public sealed partial class SystemMenu
     /// </summary>
     public void FadeIn() => (_fading, ShownFrom) = (FadeTicks, Clock.Ticks);
 
-    private OptionsMenu MakeOptions(bool fades = true) => new(Settings, inGame: !Title, _screen(), _renderer, Menus.MenuStyles.For(_plugins), Clock, fades);
+    private OptionsMenu MakeOptions(bool fades = true) => new(Settings, inGame: !Title, _screen(), _renderer, Menus.MenuStyles.For(_plugins), Clock, fades, Menus.ModSettings.For(_plugins));
 
     private NameEntry EnterName(string name, bool fades = true) => new(name, _plugins.TrySingleton<GameRecord>()?.NameColumns ?? NameEntry.DefaultColumns, Clock, fades);
 

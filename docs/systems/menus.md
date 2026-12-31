@@ -9,6 +9,7 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 | The models | `HBHT.Plugins`: `MenuModels` | What each kind of menu can show, by name, declared once |
 | The core's state | `HBHT.Core`: for a conversation, `DialogueBox`; for the HUD, `TrekHud`; for a popup, an `IPopup`: `TrekPopup` or `MenuPopup`; for the Theatre, `TheatreMenu`; for the pause menu, `PauseMenu` with its `PauseFrame`; for the Party tab's, an `IPartyWindow` | What's true: the page, what's up of it, the cursor; whether the portraits are up; whether a popup takes presses yet. No place, size, colour or fade |
 | A menu's own Lua | `HBHT.Core`: `Lua/MenuLuaHost`, `Menus/OwnModel`, `Menus/MenuTies` | [What it sets, over the model](#a-menus-lua) |
+| Switches and flags | `HBHT.Core/Menus`: `ModSettings`, `PlayerSwitches`, `MenuNamed`, `HudsAlongside` | [What a mod lets the player set](#a-players-switches), what menus know by a record's ID, and the HUDs shown together |
 | Menus of mods' own | `HBHT.Core/Menus`: `CustomMenus`, `CustomMenu`, `CustomModel`; `GameSession.Menus`; `HBHT.Views`: `CustomMenuViews` | [What's up of them](#a-menu-of-a-mods-own), what they're asked, and their views |
 | A model filled | `HBHT.Core/Menus`: `IMenuModel`, `ConversationModel`, `TrekHudModel`, `PopupModel`, `TheatreModel`, `PauseModel`, and `PartyModels` for the Party tab's | The state by the models' names, and the ticks it came up and changed at |
 | The running part | `HBHT.Core/Menus`: `MenuRun`, over `MenuPlan` and `MenuLayout`, with what moves in it (`MenuMade`, of `MenuMover`, `MenuChanger`, `MenuClip` and the rest), `MenuScroller`, `MenuTracks` and `MenuMinimap` | Lays the menu out, fades and pulses it, moves what moves, and says what's under a point. No Godot in it |
@@ -281,11 +282,11 @@ The options' pages. The rows are the engine's (`OptionsMenu`), and `setting` say
 | Name | | |
 | --- | --- | --- |
 | `where` | choice | Where it's up: Trek or Battle, on the pause menu's paper; Title, on the title screen; or ShortPause, over a cinematic, a cut-scene, a conversation or a battle that's going on |
-| `page` | choice | Which page is up: Main, the first, which has the way to the others; Audio, Video, Enhancements or Controls |
+| `page` | choice | Which page is up: Main, the first, which has the way to the others; Audio, Video, Enhancements, Controls or Mods, which has [the settings of mods' own](#a-players-switches) |
 | `message` | text | What a change to the controls came to, for a while after it. Empty the rest of the time |
 | `hint` | text | What clears the control that the cursor is on. Empty on anything else, and while one waits for a button |
 | `rows` | list, with a cursor | The page's rows |
-| `rows`: `setting` | choice | Which option it is, whatever it's called. All that's bound to a button is Control |
+| `rows`: `setting` | choice | Which option it is, whatever it's called. All that's bound to a button is Control, and every setting of a mod's is ModSetting |
 | `rows`: `kind` | choice | What sort of row it is: Volume; Choice, one of a few; Link, the way to something; Binding, a control's buttons; or Command, something that's done at once |
 | `rows`: `text` | text | What it's called |
 | `rows`: `value` | text | What it's set to, or which buttons a control has. For the one that waits for a button, that it does, and for how long |
@@ -687,7 +688,8 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - A style with no name, or whose lines aren't from 240 to 1,080. A look in place of itself, or of one that gives way to it in its turn, or one with no colour in place of one that has.
 - A part that isn't one, that comes round to itself, or that makes the menu more than 1,024 elements or 24 deep in all; what it isn't told and has to be, what it has no parameter for, and what's of another sort; something in an element whose part has no slot; and `slot` or `parameters` in a menu that's no part.
 - A track or a stop that isn't there, a transition the kind hasn't got or that takes more than ten seconds, and transitions in a part. A scene with no size, in a row, of parts the model hasn't, or whose track plays nothing; a request to what's no actor; and a camera that looks at where it is. A `screen` that the kind hasn't got. A `narrow` with no `maxWidth` or no text, or that's no look with a colour.
-- A game with no menu for a kind, or one of another kind.
+- A game with no menu for a kind, or one of another kind, or alongside, one that's no HUD or is the one used.
+- A setting or a flag that there isn't, a flag in a kind that doesn't know them, and the button of a setting with no `control`. A setting with no name, one value or over 20, two of one key, a `start` it can't be, or a `control` that's no one button (`SettingRules`).
 - Of a menu of a mod's own: a name the kind has already, more than 100 values, commands or a list's names, a beginning or a row that isn't of its sort, a command that takes a row of no list with a cursor, two for one button, and an op that a trigger couldn't run or that has nothing to run it. `values`, `commands`, `opens` and `heldBy` in a menu of any other kind.
 
 **The game refuses to start with a mod whose menu has a problem,** as with any other ([plugins](plugins.md)). The editor goes on: a patch with something in it that can't be read doesn't apply, a menu that can't be had gives way to the base game's (`MenuPlan.Used`), and one that can be read but not worked out loses the elements that are in nothing, with a share of nothing taken as 0. One with no root to go by shows every element that's in no other. Laying out never throws, and always ends: `MenuLayoutTests` gives it thousands of random menus and texts.
@@ -815,7 +817,7 @@ Any menu that's no part can have Lua of its own, the game's kinds among them: fo
 
 | It can call | |
 | --- | --- |
-| `menu.get(name)` | A value of the model's or its own. A list's is all its rows, a table each |
+| `menu.get(name)` | A value of the model's or its own, or [a player's switch or a flag](#a-players-switches), as `setting.mymod:hints`. A list's is all its rows, a table each |
 | `menu.get(list, row, name)` | One value of one row, which makes no tables |
 | `menu.count(list)`, `menu.cursor(list)` | How many rows there are, and which has the cursor, or nil |
 | `menu.set(name, value)` | Sets one of its own, a list's to a list of tables, and with nil to nothing. The menu is laid out again only where it's another than it was |
@@ -829,6 +831,24 @@ Any menu that's no part can have Lua of its own, the game's kinds among them: fo
 **The sandbox and the budget are the handlers'** ([lua](lua.md#the-sandbox)), with a tenth of the budget for a `tick`. It may keep 200,000 values, counted whenever it has allocated 8 MB more. One that fails in any way stops there, is said once, and doesn't run again while that view of the menu's there: the menu goes on with its own values as they were. A tick that changes nothing takes some ten microseconds and under a kilobyte.
 
 `OwnModel` is how the menu sees it: the model with the menu's own over it, which only a menu that has any is given.
+
+## More than one HUD
+
+The game record's `menus` names the HUD, and `alongside` names others to show with it, by their ID, each with an `order`: `"alongside": { "mymod:menu/tracker": { "order": 1 } }`. Several mods can each add one, as fields of a record merge. Each is a menu of a HUD's kind (`MenuModels.Huds`), which is `TrekHud` so far, over the same model, and is drawn over the game's own and under popups, the lowest `order` first and then by ID (`HudsAlongside`). They come and go with the game's own.
+
+**A HUD knows the game's flags**, so that a tracker needs nothing else: `flag.mymod:took_job` is the flag `mymod:flag/took_job`, set or not. A `Custom` menu knows them too, and no other kind does. A part is told what it needs.
+
+## A player's switches
+
+A `setting` record is a switch that a mod gives the player: a `name`; `values`, each a `key` and a `name`, or none for on and off; and which it `start`s at, the first if it doesn't say. `ModSettings` lists them by mod.
+
+- **The options have a page for them, Mods,** under each mod's name in the order the mods load, and `order` within one. With none there's no such page and no way to it ([pause-menu](pause-menu.md#options)).
+- **What the player picks is in `settings.json`**, by the setting's ID (`Settings.ModSettings`). It stays there while the mod is gone. One set to a value that its mod no longer has is as it begins.
+- **A menu binds one** as `setting.mymod:hints`, which is `mymod:setting/hints`: a flag for one that's on or off, and otherwise a choice, whose names are the `values`' keys. In a text it's what the player reads. Every kind of menu knows them, and parts.
+- **Rules don't read one.** Nothing in the core does but the menus and the options, no op or handler can, and none is on a tape: a tape plays the same whatever they are. They're for how things look.
+- **`control`** gives one a `key` and a `button`, by [menus' names for them](#buttons-in-a-text), which step it while the player walks about. It's on the Controls page after the game's, under the mod's name, and `{button.setting.mymod:hints}` shows it. Where a control of the game's or of an earlier mod's has the key, it begins with none (`ControlBindings.Offer`). What the player binds it to is kept as the game's controls are, and while the mod's gone too, but for a key they've given to something else since.
+
+`MenuNamed` is how a menu that's shown knows both. It looks at those it was asked for each time it's updated, and has it laid out again when one is otherwise.
 
 ## Seen in the editor
 

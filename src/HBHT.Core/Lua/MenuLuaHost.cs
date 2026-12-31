@@ -191,6 +191,8 @@ internal sealed class MenuLuaHost
                         list[i + 1] = RowOf(name, i);
                     return c.Return(list);
                 }
+                if (MenuModels.IsNamed(name))
+                    return c.Return(MenuModels.NamedValue(_plugins, _menu.Kind, name) is null ? throw Unknown(c, name) : LuaHost.Told(_model.Named[name]));
                 if (_model.Of(name) is { } own)
                     return c.Return(own.Declared.Moves ? own.Now : LuaHost.Told(own.Value));
                 return c.Return(_model.Known.Value(name) is not { } known || _model.Known.OfLists.Contains(known) ? throw Unknown(c, name) : known.IsMoving ? _model.Moving(name) : LuaHost.Told(_model.Value(name)));

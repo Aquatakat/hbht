@@ -199,7 +199,7 @@ internal static class MenuLayout
     {
         laid.Clear();
         var screen = new Node(null, Plain, -1);
-        Fill(screen, plan.Parts, ScopeOf(plan, model) with { Scrollers = laid.Since.Scrollers }, (imageSize, prompts, plugins), plan.Scale, null, laid);
+        Fill(screen, plan.Parts, ScopeOf(plan, model) with { Scrollers = laid.Since.Scrollers, Named = laid.Named }, (imageSize, prompts, plugins), plan.Scale, null, laid);
         (screen.Width, screen.Height) = (Bound(width), Bound(height));
         Widths(screen);
         Heights(screen);
@@ -242,6 +242,9 @@ internal static class MenuLayout
         public List<MenuRowPlace> Rows { get; } = [];
 
         public List<MenuPlace>? Places => places;
+
+        /// <summary>What it knows by a record's ID, or null where nothing is.</summary>
+        public MenuNamed? Named { get; init; }
 
         /// <summary>What it goes on from, which is to be said before each layout.</summary>
         public Passed Since { get; set; } = new(null, false, 0, true, new MenuScrollers());
@@ -377,7 +380,7 @@ internal static class MenuLayout
             }
             if (e.Rows is not { } rows)
             {
-                Fill(made, part.Parts, part.Held is { } held ? new MenuScope(scope.Model, held.Model, Held: held, Outer: scope, Prefix: part.Name + ".") : scope, from, scale, made.Mover ?? above, laid);
+                Fill(made, part.Parts, part.Held is { } held ? new MenuScope(scope.Model, held.Model, Held: held, Outer: scope, Prefix: part.Name + ".") { Named = scope.Named } : scope, from, scale, made.Mover ?? above, laid);
                 // What's in the element that holds the part means there what it says.
                 if (part.Slotted.Count > 0 && scope.Outer is { } outer)
                     Fill(made, part.Slotted, outer, from, scale, made.Mover ?? above, laid);
@@ -413,7 +416,7 @@ internal static class MenuLayout
             if (!part.Buttons.Contains(action))
                 return "";
             if (MenuButton.Of(action, part, from.Prompts, from.ImageSize) is not { } button)
-                return GameControls.Find(action)?.Label ?? "";
+                return from.Prompts.LabelOf(action) ?? "";
             if (there.FindIndex(b => b.Name == button.Name) is >= 0 and var same)
                 return TextLayout.Inset(same).ToString();
             there.Add(button);
@@ -485,7 +488,7 @@ internal static class MenuLayout
 
     private static string TextOf(IReadOnlyList<MenuTextPart> parts, MenuScope scope, Func<string, string> button)
     {
-        string Said(string name) => MenuButtonNames.ActionOf(name) is { } action ? button(action) : scope[name] switch { string s => s, int n => n.ToString(CultureInfo.InvariantCulture), _ => "" };
+        string Said(string name) => MenuButtonNames.ActionOf(name) is { } action ? button(action) : scope.Named?.Words(name) ?? scope[name] switch { string s => s, int n => n.ToString(CultureInfo.InvariantCulture), _ => "" };
         if (parts is [var only])
             return only.IsName ? Said(only.Text) : only.Text;
         var text = new StringBuilder();

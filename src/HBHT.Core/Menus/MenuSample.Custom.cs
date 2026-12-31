@@ -67,6 +67,20 @@ public sealed partial class MenuSample
 
     private static string Told(MenuRecord menu) => JsonSerializer.Serialize(new { menu.Values, menu.Opens }, PluginJson.Options);
 
+    // The flags that are shown set.
+    private readonly HashSet<RecordId> _flags = [];
+
+    public bool? Flag(RecordId flag) => _flags.Contains(flag);
+
+    /// <summary>Has a flag of the game's be set in it, or not.</summary>
+    public void Show(RecordId flag, bool isSet)
+    {
+        if (isSet)
+            _flags.Add(flag);
+        else
+            _flags.Remove(flag);
+    }
+
     /// <summary>What it's asked to show instead of one of its values, for an author to see the menu with, or null where it has none by that name.</summary>
     public bool Show(string name, object? value)
     {

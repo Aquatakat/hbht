@@ -77,7 +77,7 @@ public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRe
     public IReadOnlyList<MenuPlace> Places => _places ??= Laid(menu);
 
     // What names mean in the menu, with whether its lists have more than is in sight.
-    private MenuScope Scope => field ??= MenuLayout.ScopeOf(menu, MenuModels.For(menu, model.Declared), model) with { Scrollers = Run(menu).Scrollers };
+    private MenuScope Scope => field ??= Run(menu) is var run ? MenuLayout.ScopeOf(menu, MenuModels.For(menu, model.Declared), run.Told) with { Scrollers = run.Scrollers, Named = run.Named } : null!;
 
     /// <summary>How many times it has been laid out, to see where something goes.</summary>
     internal int Layouts { get; private set; }

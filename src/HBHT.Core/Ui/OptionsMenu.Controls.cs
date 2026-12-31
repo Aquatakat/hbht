@@ -70,6 +70,12 @@ public sealed partial class OptionsMenu
             heading = control.Heading;
             rows.Add(control.Kind == ControlKind.Sources ? SourcesRow(control, title) : BindingRow(control, title));
         }
+        string? mod = null;
+        foreach (var control in Bindings.Mods)
+        {
+            rows.Add(BindingRow(control, control.Under != mod ? control.Under : null));
+            mod = control.Under;
+        }
         if (Device == ControlDevice.Keyboard)
         {
             rows.Add(new(OptionSetting.MouseSensitivity, "Mouse Sensitivity", OptionKind.Choice, () => NearestIndex(Sensitivities, Settings.MouseSensitivity),

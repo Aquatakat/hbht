@@ -186,6 +186,8 @@ public sealed class CustomModel(CustomMenu menu, IMenuModel? game = null) : IMen
 
     public float Moving(string name) => game?.Moving(name) ?? 0;
 
+    public bool? Flag(RecordId flag) => game?.Flag(flag);
+
     public int Rows(string list) => Every.List(list) is null ? Menu.RowsOf(list) : game?.Rows(list) ?? 0;
 
     public int Cursor(string list) => Every.List(list) is null ? Menu.CursorOf(list) : -1;

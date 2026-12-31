@@ -71,6 +71,9 @@ public enum ControlKind
 public sealed record GameControl(string Id, string Label, Situation Heading, Situation LiveIn, ControlKind Kind, MenuAction? Press,
     MenuAction? Release, bool Essential, IReadOnlyList<string> Keyboard, IReadOnlyList<string> Controller, IReadOnlyList<string>? Allowed = null)
 {
+    /// <summary>For one of a mod's, what the mod is called, which it's listed under on the Controls page.</summary>
+    public string? Under { get; init; }
+
     /// <summary>Its default bindings on a device.</summary>
     public IReadOnlyList<string> Defaults(ControlDevice device) => device == ControlDevice.Keyboard ? Keyboard : Controller;
 

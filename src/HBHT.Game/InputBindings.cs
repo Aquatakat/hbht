@@ -35,9 +35,11 @@ public static class InputBindings
         Target = ["target_up", "target_down", "target_left", "target_right"];
 
     /// <summary>Every action the bindings make: the buttons', and the directions'.</summary>
-    public static readonly string[] Actions =
+    public static IReadOnlyList<string> Actions { get; private set; } = Names([]);
+
+    private static string[] Names(IReadOnlyList<GameControl> mods) =>
     [
-        .. GameControls.All.Where(c => c.Kind == ControlKind.Button).Select(c => c.Id), .. Move, .. Steer, .. SteerPad, .. Look, .. LookPad, .. Menu, .. Target,
+        .. GameControls.All.Where(c => c.Kind == ControlKind.Button).Select(c => c.Id), .. Move, .. Steer, .. SteerPad, .. Look, .. LookPad, .. Menu, .. Target, .. mods.Select(c => c.Id),
     ];
 
     private static readonly Dictionary<string, JoyButton> Buttons = new()
@@ -66,13 +68,14 @@ public static class InputBindings
     /// <summary>Makes the actions afresh from the bindings, as the game starts and whenever they change.</summary>
     public static void Apply(ControlBindings bindings)
     {
+        Actions = Names(bindings.Mods);
         foreach (var action in Actions)
         {
             if (!InputMap.HasAction(action))
                 InputMap.AddAction(action, Deadzone);
             InputMap.ActionEraseEvents(action);
         }
-        foreach (var control in GameControls.All.Where(c => c.Kind == ControlKind.Button))
+        foreach (var control in bindings.All.Where(c => c.Kind == ControlKind.Button))
         {
             foreach (var binding in bindings.Get(control.Id))
                 Add(control.Id, binding);

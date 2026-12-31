@@ -1,6 +1,7 @@
 using HBHT.Core;
-using HBHT.Core.Recording;
 using HBHT.Core.Controls;
+using HBHT.Core.Menus;
+using HBHT.Core.Recording;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using Godot;
@@ -174,6 +175,23 @@ public partial class Game
     /// <summary>Whether a press is one that the Lua of the mod's menu that's up has a use for (<see cref="Core.Menus.MenuRun.TakeButton"/>). The game doesn't hear of it, but of what that asks for.</summary>
     private bool TakenByMenu(GameSession session, MenuAction action) =>
         session.Mode == GameMode.Custom && Core.Menus.CustomMenus.ButtonOf(action) is { } button && _modMenus?.Top?.Menu.TakeButton(button) == true;
+
+    /// <summary>The mods' own settings, whose controls step them.</summary>
+    private ModSettings? _modSettings;
+
+    /// <summary>Whether an event is one of the mods' controls, which steps its setting (docs/systems/menus.md#a-players-switches). It's no press of the game's, and no tape has it.</summary>
+    private bool SetByControl(InputEvent e)
+    {
+        foreach (var control in _settings.Controls.Mods)
+        {
+            if (!_stick.PressedOnce(e, control.Id) || _modSettings?.ByControl(control.Id) is not { } setting)
+                continue;
+            ModSettings.Set(setting, _settings, ModSettings.At(setting, _settings) + 1);
+            _settings.Notify();
+            return true;
+        }
+        return false;
+    }
 
     /// <summary>What a click on a menu's element asks for (<see cref="GameSession.Ask"/>), and what comes of it shown.</summary>
     private void PointerAsk(MenuKind menu, string command, int number)

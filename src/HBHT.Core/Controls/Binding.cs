@@ -119,6 +119,19 @@ public static class Binding
         _ => binding,
     };
 
+    /// <summary>The binding that a menu's name for a button is (<see cref="ButtonOf"/>), or null for what's no one button.</summary>
+    public static string? Of(string button)
+    {
+        if (button.StartsWith("key.", StringComparison.Ordinal))
+        {
+            var key = button[4..];
+            // The digits are Key0 to Key9, and the rest are as Godot spells them, with their first letter a capital.
+            var binding = key.Length == 0 || key is "wasd" or "arrows" ? "" : key is [>= '0' and <= '9'] ? $"Key:Key{key}" : $"Key:{char.ToUpperInvariant(key[0])}{key[1..]}";
+            return IsValid(binding) ? binding : null;
+        }
+        return MouseNames.Keys.Where(n => n != "Motion").Select(n => "Mouse:" + n).Concat(JoyNames.Keys.Select(n => "Joy:" + n)).Concat(AxisNames.Keys.Select(n => "Axis:" + n)).FirstOrDefault(b => ButtonOf(b) == button);
+    }
+
     private static string Small(string name) => name.Replace(' ', '_').Replace("D-Pad", "dpad", StringComparison.Ordinal).ToLowerInvariant();
 
     /// <summary>

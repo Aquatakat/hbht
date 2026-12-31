@@ -70,6 +70,9 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     private readonly UiScreen _trekScreen = new();
     private PopupMenus? _popups;
 
+    /// <summary>The HUDs that mods have alongside the game's, over it in order.</summary>
+    private MenuView[] _huds = [];
+
     /// <summary>The menus of mods' own, under those.</summary>
     private CustomMenuViews? _modMenus;
     /// <summary>What's on it, each over the one before.</summary>
@@ -197,6 +200,8 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     {
         var plugins = _plugins = _loadedPlugins ??= LoadPlugins();
         _styles = MenuStyles.For(plugins);
+        _modSettings = ModSettings.For(plugins);
+        _settings.Controls.Offer(_modSettings.Controls);
         StartAudio(plugins);
         // A plain launch shows the title, as the game over and the ending's credits go back to it, over a new game that its New Game
         // begins.
@@ -430,7 +435,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
     private void BuildTrekUi(PluginSet plugins, TrekLoop trek)
     {
         _prompts = new ButtonPrompts(() => _settings.Controls) { Device = Input.GetConnectedJoypads().Count > 0 ? ControlDevice.Controller : ControlDevice.Keyboard };
-        (_prompts.Ties.Ask, _prompts.Ties.Warn, _prompts.Ties.Print) = (PointerAsk, text => GD.PushWarning(text), text => GD.Print(text));
+        (_prompts.Ties.Switches, _prompts.Ties.Ask, _prompts.Ties.Warn, _prompts.Ties.Print) = (new PlayerSwitches(plugins, () => _settings), PointerAsk, text => GD.PushWarning(text), text => GD.Print(text));
         var trekUi = new CanvasLayer { Name = "Trek UI", Layer = PauseMenuView.MenuLayer - 1 };
         _trekScreen.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _trekScreen.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -438,11 +443,12 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         _hud = new MenuView(plugins, TrekHudModel.For(trek), prompts: _prompts);
         // As it is before trek's first tick, which its portraits come up from.
         _hud.Menu.Update();
+        _huds = [.. Core.Menus.HudsAlongside.Of(plugins, MenuKind.TrekHud).Select(m => new MenuView(plugins, _hud.Model, m, prompts: _prompts) { Name = $"{m.Id.Key} HUD" })];
         _battleScreen = new CombatGuiView(plugins) { Visible = false };
         _popups = new PopupMenus(plugins, _prompts);
         _box = new MenuView(plugins, ConversationModel.For(trek.Box, trek.Game), prompts: _prompts) { Visible = false };
         _trekLayers = new UiLayers(_trekScreen);
-        foreach (var view in new Control[] { _hud, _battleScreen, _popups.Leaving, _popups.Up, _box })
+        foreach (var view in (Control[])[_hud, .. _huds, _battleScreen, _popups.Leaving, _popups.Up, _box])
             _trekLayers.Add(view);
         _modMenus = new CustomMenuViews(plugins, _trekLayers, _popups.Leaving, _hud.Model, _prompts);
         trekUi.AddChild(_trekLayers);
@@ -1138,6 +1144,11 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
             && !session.Menu.HoldRepeats(held))
             return;
         var action = _stick.Translate(e);
+        if (session.Mode == GameMode.Trek && SetByControl(e))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         var isMenus = TakenByMenu(session, action);
         var outcome = isMenus ? PressOutcome.Taken : Pressed(session, action, keyboard: e is InputEventKey);
         if (outcome != PressOutcome.Ignored)

@@ -33,6 +33,9 @@ public sealed record MenuValueInfo(string Name, MenuValueKind Kind, string Descr
     /// <summary>Whether it's where one of the menu's own tracks is (<see cref="MenuRecord.Tracks"/>), and not the model's.</summary>
     public bool IsTrack { get; init; }
 
+    /// <summary>Whether it's a player's setting, whose name a text can show whatever sort of thing it is.</summary>
+    public bool IsSetting { get; init; }
+
     /// <summary>Whether a number can go by it, by stops or as it is: a number, or a flag, which is 0 or 1.</summary>
     public bool IsNumeric => Kind is MenuValueKind.Number or MenuValueKind.Measure or MenuValueKind.Flag;
 }

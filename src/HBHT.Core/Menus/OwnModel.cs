@@ -53,9 +53,9 @@ public sealed class OwnModel : IMenuModel
     private int _changes, _seen = -1, _seenChanges, _version;
     private bool _isUp;
 
-    private OwnModel(PluginSet plugins, IMenuModel inner, MenuRecord menu, MenuTies ties)
+    private OwnModel(PluginSet plugins, IMenuModel inner, MenuRecord menu, MenuTies ties, MenuNamed named)
     {
-        Inner = inner;
+        (Inner, Named) = (inner, named);
         _known = MenuModels.For(menu with { Own = null, Lua = null, Tracks = null }, inner.Declared);
         foreach (var (name, declared) in MenuModels.Declared(menu.Own))
         {
@@ -69,11 +69,14 @@ public sealed class OwnModel : IMenuModel
     }
 
     /// <summary>A model as a menu has it: with its own over it, or as it is for one with nothing of its own.</summary>
-    internal static IMenuModel Over(PluginSet plugins, IMenuModel model, MenuRecord? menu, MenuTies ties) =>
-        model is OwnModel || menu is null or { Kind: MenuKind.Part } || menu.Lua is null && menu.Own is not { Count: > 0 } ? model : new OwnModel(plugins, model, menu, ties);
+    internal static IMenuModel Over(PluginSet plugins, IMenuModel model, MenuRecord? menu, MenuTies ties, MenuNamed named) =>
+        model is OwnModel || menu is null or { Kind: MenuKind.Part } || menu.Lua is null && menu.Own is not { Count: > 0 } ? model : new OwnModel(plugins, model, menu, ties, named);
 
     /// <summary>The core's.</summary>
     public IMenuModel Inner { get; }
+
+    /// <summary>What the menu knows by a record's ID.</summary>
+    internal MenuNamed Named { get; }
 
     /// <summary>What the core's has, without the menu's own.</summary>
     internal MenuModel Known => _known;
@@ -148,6 +151,8 @@ public sealed class OwnModel : IMenuModel
     public object? Value(string name) => _own.TryGetValue(name, out var own) ? own.Declared.Moves ? own.Now : own.Value : Inner.Value(name);
 
     public float Moving(string name) => _own.TryGetValue(name, out var own) ? own.Now : Inner.Moving(name);
+
+    public bool? Flag(RecordId flag) => Inner.Flag(flag);
 
     public int Rows(string list) => _own.TryGetValue(list, out var own) ? own.Rows.Count : Inner.Rows(list);
 

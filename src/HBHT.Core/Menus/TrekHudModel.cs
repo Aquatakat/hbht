@@ -88,6 +88,8 @@ public sealed class TrekHudModel(GameState game, TrekHud hud, Func<Vector3> look
 
     public IMinimap Map => hud.Minimap;
 
+    public bool? Flag(RecordId flag) => game.Flags.IsSet(flag);
+
     public object? Value(string name)
     {
         switch (name)

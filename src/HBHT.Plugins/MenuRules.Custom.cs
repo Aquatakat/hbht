@@ -95,8 +95,8 @@ internal static partial class MenuRules
                 var at = $"{field}.{name}";
                 if (its is null)
                     continue;
-                if (!OwnName().IsMatch(name) || name == "button" || name.StartsWith(MenuButtonNames.Prefix, StringComparison.Ordinal))
-                    yield return (at, $"\"{name}\" can't be a value's name: {OwnNameIs} What starts with \"button\" is the button for a control.");
+                if (!OwnName().IsMatch(name) || name == "button" || name.StartsWith(MenuButtonNames.Prefix, StringComparison.Ordinal) || MenuModels.IsNamed(name))
+                    yield return (at, $"\"{name}\" can't be a value's name: {OwnNameIs} What starts with \"button\", \"setting\" or \"flag\" is one of those.");
                 else if (there.Value(name) is not null || there.List(name) is not null)
                     yield return (at, $"{_model.What[..1].ToUpperInvariant()}{_model.What[1..]} knows {name} already, which is the game's: call this something else.");
                 if (!Enum.IsDefined(its.Kind))
