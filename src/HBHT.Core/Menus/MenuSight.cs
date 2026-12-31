@@ -44,7 +44,7 @@ public sealed record MenuOffer(string Label, string Tooltip, MenuTouch Touch);
 /// <param name="Stack">Which way the stack it's in goes, where a stack places it.</param>
 /// <param name="Says">What else there is to know before dragging it, such as that its place goes by a value, or nothing.</param>
 /// <param name="Offers">What would let it be dragged as it can't be.</param>
-public sealed record MenuHold(string? Across, string? Down, string? Wide, string? Tall, MenuSide Sides, MenuStack? Stack, string Says, IReadOnlyList<MenuOffer> Offers)
+public sealed record MenuGrasp(string? Across, string? Down, string? Wide, string? Tall, MenuSide Sides, MenuStack? Stack, string Says, IReadOnlyList<MenuOffer> Offers)
 {
     /// <summary>Whether its place goes by stops, one of which is what's shown, so that that one alone could be moved.</summary>
     public bool IsAtStop { get; init; }
@@ -115,16 +115,16 @@ public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRe
     // ---- What can be done ----------------------------------------------------------------------------------------------------
 
     /// <summary>What can be done to an element by hand.</summary>
-    public MenuHold HoldOf(string name, int row = -1)
+    public MenuGrasp HoldOf(string name, int row = -1)
     {
         if (!_holds.TryGetValue((name, row), out var hold))
             _holds[(name, row)] = hold = HoldFor(name, row);
         return hold;
     }
 
-    private readonly Dictionary<(string, int), MenuHold> _holds = [];
+    private readonly Dictionary<(string, int), MenuGrasp> _holds = [];
 
-    private MenuHold HoldFor(string name, int row)
+    private MenuGrasp HoldFor(string name, int row)
     {
         var e = menu.Elements[name];
         var place = PlaceOf(name, row);
@@ -150,7 +150,7 @@ public sealed partial class MenuSight(PluginSet plugins, MenuRecord menu, MenuRe
         var sides = stack is null ? Everywhere : SidesIn(Holder(e)!.Align ?? default);
         if (stack is not null && OutOf(name, row) is { } outside)
             offers.Add(new($"Take it out of {e.Parent}", outside.Says, outside));
-        return new MenuHold(x, y, wide, tall, sides, stack, string.Join(" ", says), offers)
+        return new MenuGrasp(x, y, wide, tall, sides, stack, string.Join(" ", says), offers)
         {
             IsAtStop = stack is null && (e.X is { Bind: not null, Stops: not null } across && StopAt(e, across, row) is not null || e.Y is { Bind: not null, Stops: not null } down && StopAt(e, down, row) is not null),
         };

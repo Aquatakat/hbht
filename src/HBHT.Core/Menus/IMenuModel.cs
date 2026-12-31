@@ -12,6 +12,9 @@ public interface IMenuModel
 {
     MenuKind Kind { get; }
 
+    /// <summary>What there is of it, which its kind says.</summary>
+    MenuModel Declared => MenuModels.Of(Kind);
+
     /// <summary>How many ticks the game has stepped it for, which everything that moves in its menu goes by.</summary>
     int Ticks { get; }
 
@@ -34,6 +37,14 @@ public interface IMenuModel
     /// A moving value as it is now (<see cref="MenuValueInfo.IsMoving"/>), which <see cref="Version"/> doesn't go up for: it's asked for as the menu is drawn, and so isn't boxed.
     /// </summary>
     float Moving(string name) => throw new ArgumentException($"Nothing called {name} moves.", nameof(name));
+
+    /// <summary>
+    /// Where the menu's tracks are, for one whose opening and closing are the core's, as the pause menu's are. Null for one that only its menu has any use for, which steps its own (<see cref="MenuRun"/>).
+    /// </summary>
+    MenuTracks? Tracks => null;
+
+    /// <summary>The transitions that bring its menu up, or take it away, the first of them that the menu has: <c>opening_party</c>, and then <c>opening</c>.</summary>
+    string[] Transitions(bool isClosing) => isClosing ? MenuTracks.Closing : MenuTracks.Opening;
 
     /// <summary>The minimap, for a kind of menu that has one.</summary>
     IMinimap? Map => null;

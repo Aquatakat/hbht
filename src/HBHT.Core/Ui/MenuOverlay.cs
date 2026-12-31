@@ -1,3 +1,4 @@
+using HBHT.Plugins;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Ui;
@@ -34,14 +35,24 @@ public enum MenuPopupLayer
 /// popup, stay with it, and count in its own <c>HasPopup</c>.
 /// </para>
 /// <para>
-/// The choice's cursor pulses between a scroll menu's own colours (<see cref="Highlight"/>) a step a menu frame, from the
-/// first colour when it's asked. Trek's popup is a menu that's a record, whose look has its pulse
-/// (<see cref="MapObjects.TrekPopup"/>).
+/// What a message and a question look like is a menu's that's a record (docs/systems/menus.md#the-popup), as trek's popups' is, which is told of the one that's up (<see cref="Popup"/>). It fades by itself: a
+/// message takes no press till its own fade here is over, and a question does at once.
 /// </para>
 /// </remarks>
 public sealed class MenuOverlay
 {
-    private readonly MenuPulse _pulse = new();
+    private readonly MenuClock? _own;
+    private readonly IMenuClock _clock;
+    private MenuPopup? _message, _question;
+
+    /// <param name="clock">What its popups go by, or null for one it steps itself. One that's gone before its last popup has needs one that isn't.</param>
+    public MenuOverlay(IMenuClock? clock = null) => _clock = clock ?? (_own = new MenuClock());
+
+    /// <summary>What its popups go by.</summary>
+    public IMenuClock Clock => _clock;
+
+    /// <summary>The message or the question that's up, for its menu: the newest that hasn't been closed, or null.</summary>
+    public IPopup? Popup => _message is { IsClosed: false } ? _message : _question is { IsClosed: false } ? _question : null;
 
     /// <summary>A message over everything, which a press closes, up while it fades in and out (<see cref="MessageFade"/>).</summary>
     public MenuMessage? Message { get; private set; }
@@ -64,10 +75,7 @@ public sealed class MenuOverlay
     public string? Help { get; private set; }
 
     /// <summary>A question over choices, which the menu answers.</summary>
-    public MenuChoice? Choice => Question.Up;
-
-    /// <summary>The question as it fades in and out, the port's (<see cref="QuestionFade{T}"/>).</summary>
-    public QuestionFade<MenuChoice> Question { get; } = new();
+    public MenuChoice? Choice { get; private set; }
 
     /// <summary>C-down's details of the row the menu points at, which fade as popups do (<see cref="PopupFade"/>).</summary>
     public DetailsPane Details { get; } = new();
@@ -83,14 +91,12 @@ public sealed class MenuOverlay
     /// <summary>Whether a popup or the details are taking the presses, fading or not.</summary>
     public bool HasPopup => Top is not null;
 
-    /// <summary>The colour the choice's cursor pulses to now.</summary>
-    public Rgba Highlight => _pulse.Now(MenuPulse.ScrollFrom, MenuPulse.ScrollTo);
-
     /// <summary>Puts a message up, over what is open, fading in.</summary>
     public void Say(MenuMessage message)
     {
         Message = message;
         MessageFade = new PopupFade(MessageStep);
+        _message = new MenuPopup(_clock, message.Text, message.About == PopupAbout.MustTake ? MenuMessage.MustTakeWidth : MenuMessage.MaxWidth, message.About, []);
     }
 
     /// <summary>Puts a message of the usual shape up.</summary>
@@ -102,15 +108,12 @@ public sealed class MenuOverlay
     /// <summary>Puts the help up.</summary>
     public void ShowHelp(string text) => Help = text;
 
-    /// <summary>Puts a question up, its cursor pulsing from the first colour.</summary>
+    /// <summary>Puts a question up. 1.0's is there whole at once and gone at the press; the port's fades, the user's choice, as every other feathered box does, and takes presses as it does.</summary>
     public void Ask(MenuChoice choice)
     {
-        Question.Ask(choice);
-        ResetPulse();
+        Choice = choice;
+        _question = new MenuPopup(_clock, choice.Text, MenuMessage.MaxWidth, choice.About, choice.Choices.Rows, () => choice.Choices.Cursor);
     }
-
-    /// <summary>Starts the cursor's pulse again from the first colour, for a popup of the menu's own that shares it.</summary>
-    public void ResetPulse() => _pulse.Reset();
 
     /// <summary>
     /// A press on the message: it fades out if it's open (<c>TextPopup.Close</c>, <c>0x80044C5C</c>), and does nothing while it
@@ -121,7 +124,10 @@ public sealed class MenuOverlay
         if (Message is null)
             return false;
         if (MessageOpen)
+        {
             MessageFade!.Close();
+            _message!.Close();
+        }
         return true;
     }
 
@@ -137,8 +143,12 @@ public sealed class MenuOverlay
     /// <summary>Closes the message, else the help: the layers a press closes outright. True if one closed.</summary>
     public bool Dismiss() => CloseMessage() || CloseHelp();
 
-    /// <summary>Takes the question down, answered or not, to fade out.</summary>
-    public void CloseChoice() => Question.Close();
+    /// <summary>Takes the question down, answered or not. What was under it takes the presses at once.</summary>
+    public void CloseChoice()
+    {
+        Choice = null;
+        _question?.Close();
+    }
 
     /// <summary>Moves the question's cursor, if it's the popup that takes the presses. True if it was.</summary>
     public bool MoveCursor(int by)
@@ -155,11 +165,10 @@ public sealed class MenuOverlay
     /// <summary>C-down let go: the details fade out once they're open.</summary>
     public void ReleaseDetails() => Details.Release();
 
-    /// <summary>Steps the choice's pulse, the question's fade, the message's and the details' by a tick.</summary>
+    /// <summary>Steps the message's fade and the details' by a tick.</summary>
     public void Step()
     {
-        _pulse.Step();
-        Question.Step();
+        _own?.Step();
         Details.Advance();
         MessageFade?.Advance();
         if (MessageFade?.IsGone == true)

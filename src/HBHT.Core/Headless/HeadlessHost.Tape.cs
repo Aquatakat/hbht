@@ -3,6 +3,7 @@ using HBHT.Core.Combat;
 using HBHT.Core.Controls;
 using HBHT.Core.Recording;
 using HBHT.Core.Ui;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Core.Headless;
 
@@ -92,6 +93,7 @@ public sealed partial class HeadlessHost
         var tape = _tape ?? throw new InvalidOperationException("This host isn't replaying a tape.");
         tape.Reads = 0;
         var step = Step(tick);
+        HeldList()?.Step();
         if (step is not null && tape.Reads != tick.Reads.Count)
             tape.Problems.Add($"{tick.Tick}: the session read the controls {tape.Reads} times, where the tape has {tick.Reads.Count}.");
         if (step is not null)
@@ -186,8 +188,14 @@ public sealed partial class HeadlessHost
                     session.Trek.Chunks.Update(SessionTape.ReadPoint(e.Text!));
                     break;
                 case TapeEventKind.Point:
-                    if (!Enum.TryParse<Pointed>(e.Text, ignoreCase: true, out var on) || !session.Point(on, e.Number))
+                    if (!Enum.TryParse<Pointed>(e.Text, ignoreCase: true, out var on) || !(on == Pointed.BattleScroll ? Wheel(e.Number) : session.Point(on, e.Number)))
                         tape.Problems.Add($"{tick.Tick}: the mouse pointed at {e.Text} {e.Number}, which isn't up.");
+                    break;
+                case TapeEventKind.Ask:
+                    if (e.Text!.Split('/') is not [var menu, var command] || !Enum.TryParse<MenuKind>(menu, ignoreCase: true, out var kind))
+                        tape.Problems.Add($"{tick.Tick}: a menu asked for {e.Text}, which there's no such menu for.");
+                    else if (session.Ask(kind, command, e.Number).ToString() is var came && e.Outcome is { } then && came != then)
+                        tape.Problems.Add($"{tick.Tick}: {e.Text} came to {came}, where it came to {then} as played.");
                     break;
                 case TapeEventKind.Hold:
                     session.Hold(Enum.Parse<MenuAction>(e.Text!), e.Flag);
@@ -221,6 +229,29 @@ public sealed partial class HeadlessHost
         }
     }
 
+    /// <summary>
+    /// The list of the battle's held menu as the game's view would have it, for the wheel of a tape from before the view kept that
+    /// (<see cref="Pointed.BattleScroll"/>); null with none up.
+    /// </summary>
+    private CombatMenuList? HeldList()
+    {
+        var menu = Session.Battle?.Menu;
+        if (_heldList?.Menu != menu)
+            _heldList = menu is null ? null : CombatMenuList.For(menu, Session.Game.Plugins);
+        return _heldList;
+    }
+
+    private CombatMenuList? _heldList;
+
+    private bool Wheel(int rows)
+    {
+        if (HeldList() is not { } list)
+            return false;
+        if (list.ScrollBy(rows) is { } row)
+            list.Menu.Point(row);
+        return true;
+    }
+
     private SessionSettings TapeSettings(TapeTick tick)
     {
         var tape = _tape!;
@@ -252,9 +283,6 @@ public sealed partial class HeadlessHost
             }
         }
         _lastCheck = tick.Check;
-        // The pause menu rolls up by the scroll actor's clock, which the runtime's view keeps: the tick's as it was read, or past any state's end.
-        var scroll = tick.Scroll ?? (1000, 1);
-        Session.ScrollClock = () => scroll;
         return tape.Settings;
     }
 

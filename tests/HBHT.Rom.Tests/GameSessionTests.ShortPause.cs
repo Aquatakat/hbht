@@ -86,7 +86,7 @@ public sealed partial class GameSessionTests
                 Assert.Equal(recorded, rules.Count);
                 Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Start));
                 // The world brightens back over 13 ticks, the battle held through them, and goes on from the tick it came up on.
-                Assert.Equal(PauseScroll.BrightenTicks, Leave(session, settings));
+                Assert.Equal(WorldTint.Ticks, Leave(session, settings));
                 Assert.Same(frame, drawing.Frame);
                 Assert.Equal(recorded, rules.Count);
                 Assert.Equal(GameMode.Combat, session.Mode);
@@ -140,7 +140,7 @@ public sealed partial class GameSessionTests
                 Assert.Equal(SessionStep.ShortPaused, Tick(session));
             Assert.Equal(before, Snapshot(session));
             session.Press(MenuAction.Back);
-            Assert.Equal(PauseScroll.BrightenTicks, Leave(session));
+            Assert.Equal(WorldTint.Ticks, Leave(session));
             Assert.Equal(before, Snapshot(session));
             Assert.Equal(GameMode.Conversation, session.Mode);
         }
@@ -225,13 +225,13 @@ public sealed partial class GameSessionTests
         Assert.Equal((shot, time), (player.Shot, player.Time));
         Assert.True(session.Zone.Audio.Holding);
         Assert.False(player.Skipped);
-        Assert.Equal(PauseScroll.Dark, pause.Tint);
+        Assert.Equal(WorldTint.Dark, pause.Tint);
 
         // B closes it: it takes no press as the world brightens back, the cinematic still held, and then goes on from where it was held.
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Back));
         Assert.True(pause.Leaving);
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Start));
-        Assert.Equal(PauseScroll.BrightenTicks, Leave(session));
+        Assert.Equal(WorldTint.Ticks, Leave(session));
         Assert.Equal((shot, time), (player.Shot, player.Time));
         Assert.False(session.Zone.Audio.Holding);
         Assert.Equal(SessionStep.Cinematic, Tick(session));

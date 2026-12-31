@@ -49,9 +49,11 @@ public sealed class MenuSightTests(Na10Import fixture)
                     Do(s => s.Move(name, -1, -5, 3));
                     Assert.Null(session.ChangeTo(id));
 
-                    Do(s => s.Size(name, -1, MenuSide.Left | MenuSide.Bottom, -4, 6));
+                    // Smaller first for all of what it's in, which gets no larger.
+                    var (across, down) = (IsAll(menu.Elements[name].Width) ? 4 : -4, IsAll(menu.Elements[name].Height) ? -6 : 6);
+                    Do(s => s.Size(name, -1, MenuSide.Left | MenuSide.Bottom, across, down));
                     Assert.Subset(new HashSet<string> { "x", "y", "width", "height" }, Changed().ToHashSet());
-                    Do(s => s.Size(name, -1, MenuSide.Left | MenuSide.Bottom, 4, -6));
+                    Do(s => s.Size(name, -1, MenuSide.Left | MenuSide.Bottom, -across, -down));
                     Assert.Null(session.ChangeTo(id));
                     Assert.Empty(session.Check.Report.All);
                     done++;
@@ -62,6 +64,8 @@ public sealed class MenuSightTests(Na10Import fixture)
         Assert.True(done > 90, $"{done}");
         Assert.Empty(session.Mod!.FilesOf(session.Plugins.TrySingleton<GameRecord>()!.Menus![MenuKind.Conversation]));
     }
+
+    private static bool IsAll(MenuValue<MenuSize>? size) => size?.Given is { Kind: MenuSizeKind.Share, Value: 100 };
 
     [Fact]
     public void WhatANewMenuBeginsWithIsSoundAndShowsAllThereIsToShow()
@@ -79,12 +83,18 @@ public sealed class MenuSightTests(Na10Import fixture)
                 var model = situation.Make(session.Plugins);
                 var run = new MenuRun(session.Plugins, model, menu, keepsPlaces: true);
                 run.Update();
-                Assert.All(run.Pieces, p => Assert.True(p.Box.Left >= 0 && p.Box.Right <= 320 && p.Box.Top >= 0 || beginning.Kind == MenuKind.TrekHud, $"{beginning.Key}, {situation.Key}: {p.Element} is at {p.Box}"));
+                Assert.NotEmpty(run.Pieces);
                 if (beginning.Kind == MenuKind.TrekHud)
                     continue;
-                var said = beginning.Kind == MenuKind.Conversation ? model.Value(MenuModels.Speaking) is true : true;
-                Assert.Equal(said, run.Pieces.Any(p => p.Element is "line" or "words" && p.Text is not null));
-                Assert.Equal(model.Rows(MenuModels.Choices), run.Rows.Count);
+                Assert.All(run.Pieces, p => Assert.True(p.Box.Left >= 0 && p.Box.Right <= 320 && p.Box.Top >= 0 && p.Box.Bottom <= 240 || p.Row >= 0, $"{beginning.Key}, {situation.Key}: {p.Element} is at {p.Box}"));
+                if (beginning.Kind is MenuKind.Conversation or MenuKind.Popup)
+                    Assert.Equal(beginning.Kind == MenuKind.Popup || model.Value(MenuModels.Speaking) is true, run.Pieces.Any(p => p.Element is "line" or "words" && p.Text is not null));
+                // Every row there is, or in a list that scrolls as many as there's room for.
+                foreach (var list in MenuModels.Of(beginning.Kind).Lists)
+                    Assert.Equal(model.Rows(list.Name) > 0, run.Rows.Any(r => r.List == list.Name));
+                // Every command there is can be clicked for, or there's nothing that says it takes any.
+                var asked = menu.Elements.Values.Select(e => e.Press).OfType<string>().ToList();
+                Assert.True(asked.Count == 0 || MenuModels.For(menu).Commands.All(c => asked.Contains(c.Name)), beginning.Key);
             }
         }
     }

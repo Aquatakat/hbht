@@ -1,3 +1,4 @@
+using HBHT.Plugins;
 using HBHT.Core.Ui;
 
 namespace HBHT.Core.MapObjects;
@@ -36,7 +37,7 @@ public enum TrekPopupKind
 /// the user's choice, as every other feathered box fades.
 /// </para>
 /// </remarks>
-public sealed class TrekPopup
+public sealed class TrekPopup : IPopup
 {
     /// <summary>The trek frame the fade steps by.</summary>
     private readonly FrameGate _frame = new(Cadence.FrameTicks);
@@ -59,7 +60,10 @@ public sealed class TrekPopup
     /// <summary>Whether it has had the time to fade out after closing.</summary>
     public bool IsGone => _fade.IsGone;
 
-    /// <summary>The ticks of <see cref="MapObjectUse.Ticks"/> it came up at, and was closed at.</summary>
+    /// <summary>What it's stepped by (<see cref="MapObjectUse"/>), once it's up.</summary>
+    public IMenuClock? Clock { get; internal set; }
+
+    /// <summary>The ticks of that it came up at, and was closed at.</summary>
     public int ShownFrom { get; internal set; }
     public int ClosedFrom { get; private set; }
 
@@ -80,6 +84,12 @@ public sealed class TrekPopup
 
     /// <summary>A choice's options, with the cursor; empty for a message.</summary>
     public MenuList<string> Choices { get; }
+
+    public PopupAbout About => Kind == TrekPopupKind.Damage ? PopupAbout.Trap : PopupAbout.Anything;
+
+    IReadOnlyList<string> IPopup.Answers => Choices.Rows;
+
+    int IPopup.Cursor => Choices.Cursor;
 
     /// <summary>A 60 Hz tick, which steps the fade if it's a trek frame's last.</summary>
     internal void Step()

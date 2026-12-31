@@ -20,7 +20,8 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
     private Na10Import.Loaded Data => fixture.Data;
 
     /// <summary>Opens C-down's menu on the first turn whose member has spells enough to scroll, turns the wheel over it, and lets the button go.</summary>
-    private sealed class Wheeler : IBattlePolicy
+    /// <param name="older">The recording, if its tape is to have the wheel's turn on it, as it did before the view kept how far the list is scrolled.</param>
+    private sealed class Wheeler(SessionRecording? older) : IBattlePolicy
     {
         private int _open;
 
@@ -35,7 +36,16 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
             {
                 if (++_open == 5)
                 {
-                    Assert.True(host.Point(Pointed.BattleScroll, 4));
+                    var row = CombatMenuList.For(menu, host.Session.Game.Plugins).ScrollBy(4)!.Value;
+                    if (older is not null)
+                    {
+                        older.Event(TapeEvent.Pointing(Pointed.BattleScroll, 4));
+                        menu.Point(row);
+                    }
+                    else
+                    {
+                        Assert.True(host.Point(Pointed.BattleMenu, row));
+                    }
                 }
                 else if (_open == 10)
                 {
@@ -51,8 +61,10 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
         }
     }
 
-    [Fact]
-    public void TheWheelOverABattlesHeldMenuChoosesTheSameRowInAReplay()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheWheelOverABattlesHeldMenuChoosesTheSameRowInAReplay(bool older)
     {
         var root = Path.Combine(Path.GetTempPath(), "hbht-tape-" + Guid.NewGuid().ToString("N"));
         try
@@ -63,7 +75,7 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
             foreach (var spell in Data.Set.All<SpellRecord>("spell").Where(s => wizard.FindSpell(s.Id) is null).Take(12))
                 wizard.LearnSpell(spell);
             var host = HeadlessHost.From(game, HeadlessOptions.Default, opening: false, recording: recording);
-            var wheeler = new Wheeler();
+            var wheeler = new Wheeler(older ? recording : null);
             host.Battles = wheeler;
             Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
             // A second of trek first, so the cue falls after a tick on the tape.
@@ -122,7 +134,8 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
     /// Plays <paramref name="play"/> from story save C with a recording, then its tape: every tick of the replay has the menus' cursors where
     /// they were, and nothing on the tape was refused.
     /// </summary>
-    private void PlaysAgain(Action<HeadlessHost, Action<int>> play, Action<string>? onTape = null)
+    /// <param name="under">What the tape is played again with, or null for what it was recorded with.</param>
+    private void PlaysAgain(Action<HeadlessHost, Action<int>> play, Action<string>? onTape = null, PluginSet? under = null)
     {
         var root = Path.Combine(Path.GetTempPath(), "hbht-tape-" + Guid.NewGuid().ToString("N"));
         try
@@ -143,7 +156,7 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
             recording.Dispose();
             var tape = Assert.Single(SessionTape.Segments(recording.Folder));
             onTape?.Invoke(tape);
-            var result = TapeReplay.Run(Data.Set, tape, visit: (replay, tick) =>
+            var result = TapeReplay.Run(under ?? Data.Set, tape, visit: (replay, tick) =>
             {
                 if (played[(int)tick.Tick] is { Length: > 0 } was)
                     Assert.Equal((tick.Tick, was), (tick.Tick, Cursors(replay.Session)));
@@ -253,6 +266,92 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
         Assert.Equal(5, list.Cursor);
     });
 
+    /// <summary>What a menu asks for is done only while it's up, and only what it can ask for.</summary>
+    [Fact]
+    public void WhatAMenuAsksForIsRefusedWhereAButtonWouldBe()
+    {
+        var host = HeadlessHost.From(StorySaves.Game(Data.Set, 'C'), HeadlessOptions.Default, opening: false);
+        host.Menus = new HandsOff();
+        Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Popup, MenuModels.Accept));
+        var use = host.Session.Trek.Use;
+        use.Tell("A message.");
+        host.RunUntil(_ => use.Popup!.IsOpen, 20);
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Conversation, MenuModels.Accept));
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Popup, "volume", 5));
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Popup, MenuModels.Accept, 1));
+        Assert.NotNull(use.Popup);
+        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Popup, MenuModels.Back));
+        Assert.True(use.Popup is null or { IsClosed: true });
+    }
+
+    /// <summary>The pause menu's menus that are records, the Theatre's page and the question over it all, ask for what a button does there, on the tape, and for nothing where they aren't what's up.</summary>
+    [Fact]
+    public void ThePauseMenusOwnAsksPlayAgainFromTheTape() => PlaysAgain(PlayTheMenus);
+
+    /// <summary>The tape says what was asked and which row was pointed at, and nothing of how the menus are drawn, so it plays again under others: the Theatre's in two parts with a list each, whose rows change, and a popup that takes its time to go, both native.</summary>
+    [Fact]
+    public void ATapePlaysAgainUnderAnotherModsMenus()
+    {
+        using var temp = new TempPlugins();
+        PlaysAgain(PlayTheMenus, under: Data.With(temp, ("other", OtherMenus)));
+    }
+
+    private const string OtherMenus = """
+        [{ "id": "other:menu/panel", "kind": "Part", "resolution": "Lines", "parameters": { "title": { "kind": "Text" }, "asks": { "kind": "Command" } }, "elements": {
+            "whole": { "width": 120, "height": 80, "group": true, "opacity": 0.8 },
+            "title": { "parent": "whole", "text": "{title}", "look": "aidyn:menulook/theatre_film", "press": "asks" },
+            "room": { "parent": "whole", "y": 20, "width": 120, "height": 48, "slot": true } } },
+         { "id": "other:menu/film", "kind": "Part", "resolution": "Lines", "parameters": { "says": { "kind": "Text" }, "lit": { "kind": "Flag" } }, "elements": {
+            "film": { "width": "fill", "height": 14, "change": { "on": "lit", "ticks": 16 } },
+            "says": { "parent": "film", "text": "{says}", "look": "aidyn:menulook/theatre_film" } } },
+         { "patch": "aidyn:menu/popup", "resolution": "Native", "fadeOut": 40 },
+         { "patch": "aidyn:menu/theatre", "resolution": "Native", "elements": { "title": null, "films": null, "film": null, "above": null, "below": null,
+            "one": { "parent": "page", "menu": "other:menu/panel", "with": { "title": "One", "asks": "back" } },
+            "two": { "parent": "page", "x": 170, "menu": "other:menu/panel", "with": { "title": "Two" } },
+            "one_list": { "parent": "one", "width": 120, "height": 48, "stack": "Column", "rows": { "bind": "films", "as": "film" }, "scroll": { "ticks": 12 } },
+            "two_list": { "parent": "two", "width": 120, "height": 48, "stack": "Column", "rows": { "bind": "films", "as": "film" }, "scroll": {} },
+            "one_film": { "parent": "one_list", "width": "fill", "menu": "other:menu/film", "with": { "says": { "bind": "film.text" }, "lit": { "bind": "film.chosen" } } },
+            "two_film": { "parent": "two_list", "width": "fill", "menu": "other:menu/film", "with": { "says": { "bind": "film.text" }, "lit": { "bind": "film.chosen" } } } } }]
+        """;
+
+    private static void PlayTheMenus(HeadlessHost host, Action<int> run)
+    {
+        OpenMenu(host, run);
+        host.Press(MenuAction.TabPrevious);
+        run(60);
+        var system = host.Session.Menu.System;
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Theatre, MenuModels.Back));
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Popup, MenuModels.Accept));
+
+        Assert.True(host.Point(Pointed.Row, system.Items.Rows.ToList().IndexOf(SystemItem.Theater)));
+        host.Press(MenuAction.Accept);
+        run(10);
+        Assert.Equal(SystemPage.Theatre, system.Page);
+        Assert.True(host.Point(Pointed.Row, 2));
+        run(3);
+        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Theatre, MenuModels.Back));
+        run(10);
+        Assert.Equal(SystemPage.List, system.Page);
+
+        Assert.True(host.Point(Pointed.Row, system.Items.Rows.ToList().IndexOf(SystemItem.Quit)));
+        host.Press(MenuAction.Accept);
+        run(5);
+        var asked = host.Session.Menu.Popup!;
+        Assert.Equal(PopupAbout.Warning, asked.About);
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Theatre, MenuModels.Back));
+        Assert.True(host.Point(Pointed.Choice, 2));
+        Assert.Equal(2, asked.Cursor);
+        run(3);
+        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Popup, MenuModels.Accept));
+        Assert.Equal((true, (IPopup?)null), (asked.IsClosed, host.Session.Menu.Popup));
+        run(5);
+        // The menu closes, and trek goes on.
+        host.Press(MenuAction.Back);
+        run(200);
+        Assert.False(host.Session.Menu.IsOpen);
+    }
+
     /// <summary>A tape names what the pointer was on, and reads whatever format it says it is up to the newest.</summary>
     [Fact]
     public void ATapeKeepsWhatThePointerWasOnByItsName() => PlaysAgain((host, run) =>
@@ -263,7 +362,7 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
     }, tape =>
     {
         var (header, ticks) = SessionTape.Read(tape);
-        Assert.Equal(3, header.Format);
+        Assert.Equal(4, header.Format);
         Assert.Equal(("row", 2), ticks.SelectMany(t => t.Events).Where(e => e.Kind == TapeEventKind.Point).Select(e => (e.Text, e.Number)).Single());
         // The names tapes have had since before the menus' own were on them.
         Assert.Equal(["box", "popup", "backdrop", "battleMenu", "battleScroll"],

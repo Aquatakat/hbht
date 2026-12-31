@@ -152,9 +152,10 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         _craftingLayer.Draw += DrawCrafting;
         _detailsLayer.Draw += DrawDetails;
         _overlay.Draw += DrawOverlay;
-        // The veil's image is made now, as the menu first opens, rather than as a tab is first slid from.
-        _ui.Images.Plain(MenuImages.PartyTab, PlainPatches);
     }
+
+    /// <summary>Makes the veil's image, which would halt the game as a tab was first slid from.</summary>
+    public static void Load(PluginSet plugins) => UiPainter.For(plugins).Images.Plain(MenuImages.PartyTab, PlainPatches);
 
     /// <summary>What the tab shows and takes the presses: the tab, the barter state or the training state, which the runtime's menu starts afresh each time it opens.</summary>
     public IPartyWindow Window
@@ -227,12 +228,7 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         }
         else if (UiPointer.Wheel(@event) is var turn and not 0 && @event is InputEventMouseButton wheel)
         {
-            // A question's choices don't scroll: the wheel steps them, as the stick does.
-            if (Window is BarterMenu { Confirm: { } confirm })
-                UiPointer.Point(Pointed.Choice, confirm.Options.From(turn));
-            else if (Window.Overlay.Choice is { } choice)
-                UiPointer.Point(Pointed.Choice, choice.Choices.From(turn));
-            else if (UiPointer.Point(ListUnder(wheel.Position - (Vector2)_origin), turn))
+            if (UiPointer.Point(ListUnder(wheel.Position - (Vector2)_origin), turn))
                 Hover(wheel.Position);
         }
         else if (UiPointer.Clicked(@event) && @event is InputEventMouseButton click)
@@ -247,18 +243,13 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
     }
 
     /// <summary>
-    /// A click: on a popup's choice, the choice taken; on a message or the help, closing it; on a row, the row taken. Each puts
-    /// the cursor there and presses A. Whether it was on something.
+    /// A click: on the help, closing it; on a row, the row taken, the cursor put there and A pressed. Whether it was on something. A message and a question are menus over the window, which take theirs
+    /// (<see cref="MenusOver"/>).
     /// </summary>
     private bool Click(Vector2 point)
     {
         var overlay = Window.Overlay;
-        if (Window is BarterMenu { Confirm: not null } || overlay.Choice is not null)
-        {
-            if (!Hover(point))
-                return false;
-        }
-        else if (overlay.Message is null && overlay.Help is null && !Hover(point))
+        if (overlay.Message is null && overlay.Help is null && !Hover(point))
             return Header(point - _origin);
         UiPointer.Accept();
         return true;
@@ -393,21 +384,6 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
     /// </summary>
     private bool Hover(Vector2 point)
     {
-        // A question up over the window: its choice under the pointer.
-        if (Window is BarterMenu { Confirm: { } confirm })
-        {
-            if (ConfirmAt(confirm, point) is not { } option)
-                return false;
-            UiPointer.Point(Pointed.Choice, option);
-            return true;
-        }
-        if (Window.Overlay.Choice is { } choice)
-        {
-            if (_ui.ChoiceAt((Vector2I)Size, choice, point) is not { } picked)
-                return false;
-            UiPointer.Point(Pointed.Choice, picked);
-            return true;
-        }
         var at = point - (Vector2)_origin;
         switch (Window)
         {
@@ -588,7 +564,6 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
         if (Veil > 0)
             _ui.Plain(_canvas, MenuImages.PartyTab, PlainPatches, 0, 0, new Rgba(255, 255, 255, (byte)(Veil * 255)));
         _canvas.SetTransform(Vector2.Zero);
-        Popups();
     }
 
     private void DrawTab()
@@ -631,26 +606,6 @@ public partial class PartyTabView : Control, IPauseTab<IPartyWindow>
                 _ui.Text(_canvas, font, font.Layout.Fit(row.Text, ClassicDetails.Right - x), x, y, bounds, color);
             }
         });
-    }
-
-    /// <summary>
-    /// The popups over the window, centred on the screen: the barter state's drop question, then the window's own question
-    /// and its message, which is off-white over a feathered black box (<c>TextBox_Centered</c>): as wide as its text up to
-    /// 150, and as tall as it wraps, plus 5; a crafting popup's result has 16 more across and 5 more down
-    /// (<c>WidgetCrafting::TextPopup</c>).
-    /// </summary>
-    private void Popups()
-    {
-        var screen = (Vector2I)Size;
-        if (Window is BarterMenu barter)
-        {
-            var fade = barter.ConfirmFade;
-            if (fade.Leaving is { } leaving)
-                _ui.Faded(_canvas, fade.LeavingAlpha, () => Confirm(leaving, barter.PopupHighlight));
-            if (fade.Up is { } confirm)
-                _ui.Faded(_canvas, fade.Alpha, () => Confirm(confirm, barter.PopupHighlight));
-        }
-        _ui.Overlay(_canvas, screen, Window.Overlay);
     }
 
     /// <summary>

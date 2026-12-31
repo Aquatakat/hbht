@@ -131,9 +131,6 @@ public sealed partial class SystemMenu
     /// <summary>The quit box's choices, and what it says above them while there's progress to lose.</summary>
     public const string QuitToDesktop = "Quit to Desktop", ReturnToTitle = "Return to Title", Unsaved = "Unsaved progress will be lost.";
 
-    /// <summary>The space between the quit box's warning and its choices.</summary>
-    public const int QuitGap = 8;
-
     /// <summary>What the Renderer's box says above its choices, as the user wrote it.</summary>
     public const string RendererQuestion = "Changing the renderer requires a restart, which will happen automatically.";
 
@@ -181,6 +178,7 @@ public sealed partial class SystemMenu
         _savesFolder = savesFolder;
         _listSaves = listSaves;
         Items = new MenuList<SystemItem>(rows);
+        Overlay = new MenuOverlay(Clock);
         _page = new ListPage(this);
     }
 
@@ -318,7 +316,13 @@ public sealed partial class SystemMenu
     public bool OnList => Page == SystemPage.List && Quitting is null;
 
     /// <summary>The quit box over the list, which takes every press until it's answered or B closes it.</summary>
-    public MenuOverlay Overlay { get; } = new();
+    public MenuOverlay Overlay { get; }
+
+    /// <summary>What the menus that are records over it go by, which its pages' own are too, as they're gone before what was on them has faded.</summary>
+    public MenuClock Clock { get; } = new();
+
+    /// <summary>The message or the question that's up, over whatever page, for its menu.</summary>
+    public IPopup? Popup => Overlay.Popup ?? Saves?.Overlay.Popup;
 
     /// <summary>Quit Game's question: where to go, and a warning if there's unsaved progress. Null while it isn't up.</summary>
     public MenuChoice? Quitting => Overlay.Choice;
@@ -351,11 +355,11 @@ public sealed partial class SystemMenu
                 Outgoing = null;
         }
         Pulse.Step();
+        Clock.Step();
         Overlay.Step();
         Options?.Step();
         Saves?.Step();
         Rename?.Step();
-        Theatre?.Step();
     }
 
     /// <inheritdoc cref="ISystemPage.MoveCursor"/>
@@ -435,10 +439,7 @@ public sealed partial class SystemMenu
     private void AskQuit()
     {
         var unsaved = _unsaved();
-        Overlay.Ask(MenuChoice.Question(unsaved ? Unsaved : "", [QuitToDesktop, ReturnToTitle, _text[SaveMenu.Cancel]]) with
-        {
-            Gap = unsaved ? QuitGap : 0,
-        });
+        Overlay.Ask(MenuChoice.Question(unsaved ? Unsaved : "", [QuitToDesktop, ReturnToTitle, _text[SaveMenu.Cancel]], unsaved ? PopupAbout.Warning : PopupAbout.Question));
     }
 
     /// <summary>
@@ -449,7 +450,7 @@ public sealed partial class SystemMenu
     {
         var running = _screen().Renderer;
         _renderers = [running, .. RendererNames.All.Where(r => r != running)];
-        Overlay.Ask(MenuChoice.Question(RendererQuestion, [.. _renderers.Select((r, i) => i == 0 ? Remain(r) : ChangeTo(r))]) with { Gap = QuitGap });
+        Overlay.Ask(MenuChoice.Question(RendererQuestion, [.. _renderers.Select((r, i) => i == 0 ? Remain(r) : ChangeTo(r))], PopupAbout.Warning));
     }
 
     /// <summary>A on the Renderer's box: staying takes it down, and another renderer ends the menu to restart on it.</summary>
@@ -510,7 +511,7 @@ public sealed partial class SystemMenu
             FadeFrom();
         else
             (Outgoing, PageAlpha, OutgoingAlpha) = (null, 255, 0);
-        Theatre = new TheatreMenu(_plugins, _isSet);
+        Theatre = new TheatreMenu(_plugins, _isSet, Clock, fade);
         _page = new TheatrePage(this);
     }
 
@@ -605,6 +606,7 @@ public sealed partial class SystemMenu
         FadeFrom();
         _page = new ListPage(this);
         Saves = null;
+        Theatre?.Close();
         Theatre = null;
         Pulse.Reset();
     }

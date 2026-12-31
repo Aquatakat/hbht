@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="HBHT.Plugins.Tests" />
+    <InternalsVisibleTo Include="HBHT.Core.Tests" />
     <InternalsVisibleTo Include="hbht-cli" />
     <InternalsVisibleTo Include="HBHT.Rom.Tests" />
   </ItemGroup>

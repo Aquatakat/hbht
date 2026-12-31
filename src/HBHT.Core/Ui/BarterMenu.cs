@@ -13,19 +13,13 @@ public sealed record BarterOption(string Text, int Quantity);
 
 /// <summary>
 /// The question that drops some of what the party carries, or sells it (<c>DollBarterConfirm</c>): the
-/// question in white over its options in tan, on a feathered panel 160 wide at the screen's centre. A
-/// chooses; B does nothing, as the original's has no B.
+/// question over its options, 160 wide. A chooses; B does nothing, as the original's has no B.
 /// </summary>
 /// <param name="Price">What one sells for, or 0 to drop.</param>
 public sealed record BarterConfirm(string Text, MenuList<BarterOption> Options, RecordId Item, int Price)
 {
-    /// <summary>The panel's width, and its left in the 320-wide frame: the question wraps from x 80 to 240.</summary>
+    /// <summary>The widest it wraps at.</summary>
     public const int Width = 160;
-
-    /// <summary>The space between the question and the options.</summary>
-    public const int Gap = 8;
-
-    public static readonly Rgba TextColor = MenuMessage.White, OptionColor = MenuChoice.Tan;
 }
 
 /// <summary>
@@ -175,10 +169,12 @@ public sealed class BarterMenu : IPartyWindow
     public string? Help => Overlay.Help;
 
     /// <summary>The question that drops or sells some of what the party carries.</summary>
-    public BarterConfirm? Confirm => ConfirmFade.Up;
+    public BarterConfirm? Confirm { get; private set; }
 
-    /// <summary>The drop's or the sale's question as it fades in and out, the port's (<see cref="QuestionFade{T}"/>).</summary>
-    public QuestionFade<BarterConfirm> ConfirmFade { get; } = new();
+    private MenuPopup? _confirming;
+
+    /// <summary>The message or the question that's up, that one among them.</summary>
+    public IPopup? Popup => Overlay.Popup ?? (_confirming is { IsClosed: false } ? _confirming : null);
 
     /// <summary>Whether to leave the items that are left.</summary>
     public MenuChoice? Choice => Overlay.Choice;
@@ -200,9 +196,6 @@ public sealed class BarterMenu : IPartyWindow
 
     /// <summary>A shop closes at any time, and loot by <see cref="LootWindow.CanLeave"/>.</summary>
     public bool CanClose => Loot is null || Loot.CanLeave;
-
-    /// <summary>The colour the popups' cursors pulse to now.</summary>
-    public Rgba PopupHighlight => Overlay.Highlight;
 
     /// <summary>Makes the pile's list the active one (<c>WidgetBarter::LeftFunc</c>), unless it's empty.</summary>
     public void ShowPile()
@@ -274,7 +267,6 @@ public sealed class BarterMenu : IPartyWindow
     {
         Party.Step();
         Overlay.Step();
-        ConfirmFade.Step();
     }
 
     /// <summary>A: closes a message or the help, chooses in a popup, or takes, buys, drops or sells the active row.</summary>
@@ -310,7 +302,7 @@ public sealed class BarterMenu : IPartyWindow
         else if (Loot.CanLeave)
             Overlay.Ask(MenuChoice.Question(Party.Text[MenuText.LeaveItems], [Party.Text[MenuText.LeaveItemsYes], Party.Text[MenuText.LeaveItemsNo]]));
         else
-            Overlay.Say(new MenuMessage(Party.Text[MenuText.MustTake], Box: (155, 40)));
+            Overlay.Say(new MenuMessage(Party.Text[MenuText.MustTake], PopupAbout.MustTake));
         return true;
     }
 
@@ -398,14 +390,15 @@ public sealed class BarterMenu : IPartyWindow
                 : text.Format(selling ? MenuText.SellSome : MenuText.DropSome, q), q)));
         }
         var question = selling ? text.Format(MenuText.SellConfirm, price, row.Item.Name) : text.Format(MenuText.DropConfirm, row.Item.Name);
-        ConfirmFade.Ask(new BarterConfirm(question, new MenuList<BarterOption>(options), row.Item.Id, price));
-        Overlay.ResetPulse();
+        var confirm = Confirm = new BarterConfirm(question, new MenuList<BarterOption>(options), row.Item.Id, price);
+        _confirming = new MenuPopup(Overlay.Clock, question, BarterConfirm.Width, PopupAbout.Amount, [.. options.Select(o => o.Text)], () => confirm.Options.Cursor);
     }
 
     // DollBarterConfirm::AFunc: the cursor stays on the row, which what's left or the next moves up into.
     private void Trade(BarterConfirm confirm)
     {
-        ConfirmFade.Close();
+        Confirm = null;
+        _confirming?.Close();
         if (confirm.Options.Current is not { Quantity: > 0 } option)
             return;
         if (Shop is { } shop)

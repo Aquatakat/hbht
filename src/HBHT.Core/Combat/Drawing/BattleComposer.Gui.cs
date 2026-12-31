@@ -1,3 +1,4 @@
+using System.Numerics;
 using HBHT.Core.Ui;
 
 namespace HBHT.Core.Combat;
@@ -5,127 +6,76 @@ namespace HBHT.Core.Combat;
 public sealed partial class BattleComposer
 {
     /// <summary>
-    /// The battle screen (Start Early). Its frames, portraits and HP bars are those of one tick, the oldest any action drawing is at
-    /// (<see cref="Oldest"/>), so they're laid out as one moment had them; over that, each combatant in play then has the skull, the
-    /// frame's colour and the HP bar of the tick its own body is drawn from, and one drawn past its leaving its slot (dead, and
-    /// its slot since taken) is under its skull with no bar. The frames an aim colours take the newest action's colours, the
-    /// player's own aim's. The radar is the newest action's, its dots where the bodies are drawn, and the log's last line drawn stands
-    /// with the portrait of its own tick.
+    /// The battle screen (Start Early). It's one tick's, the oldest any action drawing is at (<see cref="Oldest"/>), so the portraits have
+    /// the places one moment had them in; over that, each combatant in play stands as it did on the tick its own body is drawn from:
+    /// down or not, fleeing, its marks and its hit points; and one drawn past its leaving its slot (dead, and its slot since taken) is
+    /// long down, with no hit points. What an aim marks is as the newest action has it, the player's own aim's. The radar is the newest
+    /// action's, its bodies where they're drawn, and the log's last line drawn stands with the portrait of its own tick.
     /// </summary>
     /// <remarks>
-    /// It was the newest action's screen, with each slot's frame, portrait and bar swapped for those of the tick the slot's body was
-    /// drawn from, places and all. The newest action is the furthest on, so its screen had deaths and reserves' joinings not drawn
-    /// yet; a slot is one combatant's and then, once it's dead, the reserve's who takes it, and the two were told apart only by slot;
-    /// and a portrait swapped in came with the place it had on its own tick, mid-slide or in a reserve's small frame. So a frame
-    /// stood empty with its bar, reserves' portraits came and went, and they flickered through the enemies' turns.
+    /// The newest action is the furthest on, so its screen has deaths and reserves' joinings not drawn yet. And a slot is one
+    /// combatant's and then, once it's dead, the reserve's who takes it, so a portrait is told by its index and never by its slot alone.
     /// </remarks>
     private CombatGuiFrame Gui(BattleFrame lead, Dictionary<Combatant, (DrawnBody Body, BattleFrame Frame)> where)
     {
         var from = Oldest(lead);
         var g = from.Gui;
-        // Who has a slot's portrait on the screen laid out, and the tick their own body is drawn from if it's another: null where
-        // the slot is theirs on both; the frame, where they've left it there.
-        (Combatant? Who, BattleFrame? Own, bool Left) Of(int slot)
+        var portraits = new CombatPortrait[g.Portraits.Count];
+        for (var i = 0; i < portraits.Length; i++)
         {
-            if (Occupant(from, slot) is not { } who || !where.TryGetValue(who, out var at) || at.Frame == from)
-                return (null, null, false);
-            return (who, at.Frame, Occupant(at.Frame, slot) != who || at.Frame.Gui.Portraits.All(q => q.Slot != slot));
-        }
-
-        var frames = new List<(HudSprite, bool)>(g.Frames.Count);
-        for (var i = 0; i < g.Frames.Count; i++)
-        {
-            var mine = g.Frames[i];
-            if (i < g.FrameSlots.Count && g.FrameSlots[i] is { } slot)
-            {
-                var (who, own, left) = Of(slot);
-                if (own is not null && !left && Sprite(own.Gui, slot) is { } theirs)
-                    mine = (mine.Sprite with { Color = theirs.Sprite.Color }, mine.Party);
-                // An aim's colours are the newest action's: the turn the player plays.
-                if (lead != from && Occupant(lead, slot) == (who ?? Occupant(from, slot)) && Sprite(lead.Gui, slot) is { } aimed
-                    && aimed.Sprite.Color != CombatGui.FrameColor && aimed.Sprite.Color != CombatGui.FledColor)
-                    mine = (mine.Sprite with { Color = aimed.Sprite.Color }, mine.Party);
-            }
-            frames.Add(mine);
-        }
-        var portraits = new List<CombatGuiPortrait>(g.Portraits.Count);
-        foreach (var p in g.Portraits)
-        {
-            var mine = p;
+            var p = g.Portraits[i];
             // Only the slot's present occupant's portrait follows its body: a fallen or fled one beside it keeps this tick's.
-            if (p is { Slot: { } slot, InPlay: true })
-            {
-                var (_, own, left) = Of(slot);
-                if (own is not null && left)
-                    mine = p with { Skull = true, SkullAlpha = 255 };
-                else if (own is not null)
-                {
-                    foreach (var q in own.Gui.Portraits)
-                    {
-                        if (q.Index == p.Index)
-                        {
-                            mine = p with { Skull = q.Skull, SkullAlpha = q.SkullAlpha };
-                            break;
-                        }
-                    }
-                }
-            }
-            portraits.Add(mine);
+            portraits[i] = p is { Slot: { } slot, InPlay: true } ? Standing(p, slot) : p;
         }
-        var bars = new List<(HudFill, bool)>(g.HpBars.Count);
-        var barSlots = new List<int>(g.HpSlots.Count);
-        for (var i = 0; i < g.HpBars.Count; i++)
-        {
-            var slot = i < g.HpSlots.Count ? g.HpSlots[i] : -1;
-            var mine = g.HpBars[i];
-            var (_, own, left) = Of(slot);
-            if (own is not null)
-            {
-                // The same fill of the slot's pair there, the black and then the colour; none where it has none (it's dead there).
-                var nth = i > 0 && g.HpSlots[i - 1] == slot ? 1 : 0;
-                var at = left ? -1 : IndexOf(own.Gui.HpSlots, slot);
-                if (at < 0 || at + nth >= own.Gui.HpBars.Count)
-                    continue;
-                mine = own.Gui.HpBars[at + nth];
-            }
-            bars.Add(mine);
-            barSlots.Add(slot);
-        }
-        var radar = lead.Gui.Radar is { } entries
-            ? CombatRadar.Dots(entries, 0, 0, e => Occupant(lead, e.Slot) is { } who && where.TryGetValue(who, out var at) ? at.Body.Centre : e.Centre,
-                Occupant(lead, entries.Owner) is { } owner && where.TryGetValue(owner, out var centre) ? centre.Body.Centre : null)
-            : lead.Gui.RadarDots;
         return g with
         {
             // One after another, the log's box is the tick's own, as it was recorded.
-            Log = Overlaps ? _log : lead.Gui.Log, LogPortrait = Overlaps ? _logPortrait : lead.Gui.LogPortrait, RadarDots = radar, RadarRing = lead.Gui.RadarRing, Radar = lead.Gui.Radar, Frames = frames,
-            Portraits = portraits, HpBars = bars, FrameSlots = g.FrameSlots, HpSlots = barSlots,
+            Log = Overlaps ? _log : lead.Gui.Log,
+            LogPortrait = Overlaps ? _logPortrait : lead.Gui.LogPortrait,
+            Portraits = portraits,
+            Radar = lead.Gui.Radar is { } radar ? Drawn(radar) : null,
         };
 
-        static (HudSprite Sprite, bool Party)? Sprite(CombatGuiFrame gui, int slot)
+        CombatPortrait Standing(CombatPortrait p, int slot)
         {
-            for (var j = 0; j < gui.FrameSlots.Count && j < gui.Frames.Count; j++)
+            var who = Occupant(from, slot);
+            // The tick their own body is drawn from, if it's another.
+            if (who is not null && where.TryGetValue(who, out var at) && at.Frame != from)
             {
-                if (gui.FrameSlots[j] == slot)
-                    return gui.Frames[j];
+                var own = at.Frame.Gui;
+                if (Occupant(at.Frame, slot) != who || own.Portraits.All(q => q.Slot != slot))
+                {
+                    p = p with { DownAt = CombatPortrait.LongAgo, Health = null };
+                }
+                else
+                {
+                    var q = own.Portraits[p.Index];
+                    // Its moment by this tick's clock: as long before this as it was before its own.
+                    p = p with { DownAt = q.DownAt + g.Ticks - own.Ticks, Health = q.Health };
+                    if (q.InPlay)
+                        p = p with { Fleeing = q.Fleeing, Marks = q.Marks };
+                }
             }
-            return null;
+            // An aim's marks are the newest action's: the turn the player plays.
+            if (lead != from && Occupant(lead, slot) == who && lead.Gui.InPlay(slot) is { Marks: not 0 and var marks })
+                p = p with { Marks = marks };
+            return p;
         }
 
-        static int IndexOf(IReadOnlyList<int> slots, int slot)
+        CombatRadarEntries Drawn(CombatRadarEntries radar)
         {
-            for (var j = 0; j < slots.Count; j++)
-            {
-                if (slots[j] == slot)
-                    return j;
-            }
-            return -1;
+            var bodies = new CombatRadarEntry[radar.Bodies.Count];
+            for (var i = 0; i < bodies.Length; i++)
+                bodies[i] = radar.Bodies[i] with { Centre = At(radar.Bodies[i].Slot) ?? radar.Bodies[i].Centre };
+            return radar with { Bodies = bodies, Centre = At(radar.Owner) ?? radar.Centre };
         }
+
+        Vector3? At(int slot) => Occupant(lead, slot) is { } who && where.TryGetValue(who, out var at) ? at.Body.Centre : null;
     }
 
     /// <summary>
-    /// The frame of the oldest tick any action drawing is at, no later than <paramref name="lead"/>'s: what the battle screen is laid
-    /// out by (<see cref="Gui"/>), so it shows nothing the drawing hasn't come to.
+    /// The frame of the oldest tick any action drawing is at, no later than <paramref name="lead"/>'s: the battle screen's own
+    /// (<see cref="Gui"/>), so it shows nothing the drawing hasn't come to.
     /// </summary>
     private BattleFrame Oldest(BattleFrame lead)
     {

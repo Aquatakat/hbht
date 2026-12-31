@@ -15,6 +15,10 @@ public enum MenuValueKind
     Number,
     /// <summary>A number that needn't be whole, such as a share or an angle. No text shows it, but a size, a place or a colour can go by it.</summary>
     Measure,
+    /// <summary>One of a few names (<see cref="MenuValueInfo.Names"/>), which a gate's <see cref="MenuGate.Is"/> goes by.</summary>
+    Choice,
+    /// <summary>Something to ask the game for (<see cref="MenuElement.Press"/>), which only a part is told: one of the commands of whatever menu holds it.</summary>
+    Command,
 }
 
 /// <summary>A value a menu's model has.</summary>
@@ -23,8 +27,12 @@ public enum MenuValueKind
 /// <param name="IsMoving">
 /// Whether it changes all the time, and so is read as the menu is drawn, which isn't laid out again for it. Only what's drawn without laying out can go by it (<see cref="MenuModels.TakesMoving"/>).
 /// </param>
-public sealed record MenuValueInfo(string Name, MenuValueKind Kind, string Description, bool IsMoving = false)
+/// <param name="Names">For a <see cref="MenuValueKind.Choice"/>, all that it can be.</param>
+public sealed record MenuValueInfo(string Name, MenuValueKind Kind, string Description, bool IsMoving = false, IReadOnlyList<string>? Names = null)
 {
+    /// <summary>Whether it's where one of the menu's own tracks is (<see cref="MenuRecord.Tracks"/>), and not the model's.</summary>
+    public bool IsTrack { get; init; }
+
     /// <summary>Whether a number can go by it, by stops or as it is: a number, or a flag, which is 0 or 1.</summary>
     public bool IsNumeric => Kind is MenuValueKind.Number or MenuValueKind.Measure or MenuValueKind.Flag;
 }
@@ -32,7 +40,35 @@ public sealed record MenuValueInfo(string Name, MenuValueKind Kind, string Descr
 /// <summary>A list a menu's model has.</summary>
 /// <param name="HasCursor">Whether one of its rows is the one chosen, which pointing at a row changes and a click takes.</param>
 /// <param name="Values">What each row has. In a menu they come after what the element calls a row: <c>choice.text</c>.</param>
-public sealed record MenuListInfo(string Name, string Description, bool HasCursor, IReadOnlyList<MenuValueInfo> Values);
+/// <param name="Key">The value that no two rows share and that a row keeps wherever in the list it goes, such as whose portrait it is, or null for rows that are only told by their places.</param>
+public sealed record MenuListInfo(string Name, string Description, bool HasCursor, IReadOnlyList<MenuValueInfo> Values, string? Key = null)
+{
+    /// <summary>A row's value by its name, whether it's the cursor's among them.</summary>
+    public MenuValueInfo? Value(string name) => Values.FirstOrDefault(v => v.Name == name) ?? (HasCursor && name == MenuModels.Chosen ? CursorsRow : null);
+
+    private static readonly MenuValueInfo CursorsRow = new(MenuModels.Chosen, MenuValueKind.Flag, "Whether the cursor is on it.");
+}
+
+/// <summary>What goes with a command that a menu asks for.</summary>
+public enum MenuCommandTakes
+{
+    /// <summary>Nothing.</summary>
+    Nothing,
+    /// <summary>Which row of a list was pressed, which the element has to be in.</summary>
+    Row,
+    /// <summary>How far across the element it was pressed, as a volume's bar is.</summary>
+    Share,
+}
+
+/// <summary>Something that a menu can ask the game for (<see cref="MenuElement.Press"/>). The game does it only while it would for the player's buttons.</summary>
+/// <param name="Name">What a menu calls it: <c>accept</c>.</param>
+/// <param name="Description">What it does, for a mod's author.</param>
+/// <param name="List">For one that takes a row, the list it's a row of.</param>
+public sealed record MenuCommandInfo(string Name, string Description, MenuCommandTakes Takes = MenuCommandTakes.Nothing, string? List = null)
+{
+    /// <summary>What a share is counted in, so that a tape has the very one that the game took: a whole one is so many.</summary>
+    public const int Whole = 1000;
+}
 
 /// <summary>
 /// What a kind of menu can show (docs/systems/menus.md#models): all that the core tells a menu, by name. It's declared here alone, for what checks a menu, its schema, the editor,
@@ -40,9 +76,21 @@ public sealed record MenuListInfo(string Name, string Description, bool HasCurso
 /// </summary>
 /// <param name="What">What a menu of the kind is, in a few words.</param>
 /// <param name="HasMap">Whether an element can show the minimap (<see cref="MenuElement.Map"/>).</param>
-public sealed record MenuModel(MenuKind Kind, string What, IReadOnlyList<MenuValueInfo> Values, IReadOnlyList<MenuListInfo> Lists, bool HasMap = false)
+/// <param name="Commands">What it can ask for.</param>
+public sealed record MenuModel(MenuKind Kind, string What, IReadOnlyList<MenuValueInfo> Values, IReadOnlyList<MenuListInfo> Lists, bool HasMap = false, IReadOnlyList<MenuCommandInfo>? Commands = null)
 {
-    public MenuValueInfo? Value(string name) => Values.FirstOrDefault(v => v.Name == name);
+    public IReadOnlyList<MenuCommandInfo> Commands { get; } = Commands ?? [];
+
+    /// <summary>What the menu knows of its own lists as they scroll, which no model has to say: whether there's more of each than is in sight.</summary>
+    public IReadOnlyList<MenuValueInfo> OfLists { get; } = [.. Lists.SelectMany(l => new MenuValueInfo[]
+    {
+        new($"{l.Name}.{MenuModels.Above}", MenuValueKind.Flag, $"Whether {l.Name} has rows above those in sight, where it scrolls."),
+        new($"{l.Name}.{MenuModels.Below}", MenuValueKind.Flag, $"Whether it has rows below them."),
+    })];
+
+    public MenuValueInfo? Value(string name) => Values.FirstOrDefault(v => v.Name == name) ?? OfLists.FirstOrDefault(v => v.Name == name);
+
+    public MenuCommandInfo? Command(string name) => Commands.FirstOrDefault(c => c.Name == name);
 
     public MenuListInfo? List(string name) => Lists.FirstOrDefault(l => l.Name == name);
 }
@@ -60,10 +108,32 @@ public static class MenuModels
         MemberHealthMost = "health.most", MemberDead = "dead", MemberNumber = "number";
 
     /// <summary>A popup's, with <see cref="Choices"/>.</summary>
-    public const string PopupText = "text", PopupLines = "lines", PopupRoom = "room", PopupDamage = "damage";
+    public const string PopupText = "text", PopupLines = "lines", PopupRoom = "room", PopupDamage = "damage", PopupSubject = "about";
+
+    /// <summary>What the Theatre's menu shows.</summary>
+    public const string Films = "films", FilmText = "text", FilmSeen = "seen", FilmNumber = "number";
+
+    /// <summary>What every list has as it scrolls, and every row of one with a cursor.</summary>
+    public const string Above = "above", Below = "below", Chosen = "chosen";
+
+    /// <summary>What most menus can ask for: what A does, and what B does.</summary>
+    public const string Accept = "accept", Back = "back";
+
+    /// <summary>The pause menu's.</summary>
+    public const string PauseShown = "shown", Tab = "tab", TabPosition = "tab.position", TabSystem = "tabs.system", TabParty = "tabs.party", TabWorld = "tabs.world", TabAlone = "tabs.alone",
+        FramePosition = "frame.position", Dark = "dark", Journal = "journal";
+
+    /// <summary>The game's own screens that a menu can hold (<see cref="MenuScreen"/>), which are all the pause menu's, with what each is.</summary>
+    public static IReadOnlyList<(string Name, string Description)> Screens { get; } =
+    [
+        ("system", "The System tab."),
+        ("party", "The Party tab, and what's in its place: loot, a shop, training, and what a battle came to."),
+        ("world", "The World tab."),
+        ("journal", "The journal, which comes up over the rest."),
+    ];
 
     /// <summary>The properties of an element that a moving value can be in, as they're worked out as the menu is drawn, by their paths' first words.</summary>
-    public static IReadOnlyList<string> TakesMoving { get; } = ["opacity", "tint", "shift", "orbit", "turn"];
+    public static IReadOnlyList<string> TakesMoving { get; } = ["opacity", "tint", "shift", "orbit", "turn", "clip", "scene", "screen"];
 
     public static IReadOnlyList<MenuModel> All { get; } =
     [
@@ -80,7 +150,7 @@ public static class MenuModels
                 new(ChoiceText, MenuValueKind.Text, "What the choice says."),
                 new(ChoiceNumber, MenuValueKind.Number, "Which it is, from 1."),
             ]),
-        ]),
+        ], Commands: [new(Accept, "Goes on from a line that has been read, or takes the choice that the cursor is on.")]),
         new(MenuKind.TrekHud, "the trek HUD",
         [
             new(Raised, MenuValueKind.Flag, "Whether the party's portraits are up, and the minimap whole. B raises and lowers them, and walking lowers them."),
@@ -119,6 +189,8 @@ public static class MenuModels
             new(PopupLines, MenuValueKind.Number, "How many lines that has, before any is too long for its room."),
             new(PopupRoom, MenuValueKind.Number, "The widest that the game wants the text to be, in pixels of a screen of the original's: 150 for most, 180 for a question and 4096 for as wide as it is."),
             new(PopupDamage, MenuValueKind.Flag, "Whether it says what a trap did, with a line for each it hurt."),
+            new(PopupSubject, MenuValueKind.Choice, "What it's about: Trap, what one did; Making, how making something or healing someone went; MustTake, what can't be left; Question, one in the pause menu; Warning, one that says first what an answer would lose; Save, the save screens'; Amount, how many to sell or drop; and Anything, the rest.",
+                Names: Enum.GetNames<PopupAbout>()),
         ],
         [
             new(Choices, "The answers to a question, none in a message.", HasCursor: true,
@@ -126,11 +198,68 @@ public static class MenuModels
                 new(ChoiceText, MenuValueKind.Text, "What the answer says."),
                 new(ChoiceNumber, MenuValueKind.Number, "Which it is, from 1."),
             ]),
+        ], Commands:
+        [
+            new(Accept, "Closes a message, or gives the answer that the cursor is on."),
+            new(Back, "Closes a message, or a question with no answer given."),
         ]),
+        new(MenuKind.Theatre, "the Theatre", [],
+        [
+            new(Films, "The cinematics that can be watched again, those that haven't been seen yet among them.", HasCursor: true,
+            [
+                new(FilmText, MenuValueKind.Text, "What it's called, or dashes for one that hasn't been seen."),
+                new(FilmSeen, MenuValueKind.Flag, "Whether it has been seen, so that it can be watched."),
+                new(FilmNumber, MenuValueKind.Number, "Which it is, from 1."),
+            ]),
+        ], Commands:
+        [
+            new(Accept, "Plays the cinematic that the cursor is on, if it has been seen."),
+            new(Back, "Goes back to the System tab's list."),
+        ]),
+        new(MenuKind.Pause, "the pause menu",
+        [
+            new(PauseShown, MenuValueKind.Flag, "Whether the menu itself is there: once the world has darkened, and until it has gone and the world brightens."),
+            new(Tab, MenuValueKind.Number, "Which tab is open, or being gone to: 0 is System, 1 is Party and 2 is World."),
+            new(TabPosition, MenuValueKind.Measure, "Where the tabs are, counted as tab is: 0.5 is halfway from System to Party.", IsMoving: true),
+            new(TabSystem, MenuValueKind.Flag, "Whether there's a System tab."),
+            new(TabParty, MenuValueKind.Flag, "Whether there's a Party tab, which is loot, a shop, training or what a battle came to as well."),
+            new(TabWorld, MenuValueKind.Flag, "Whether there's a World tab, which there isn't in a battle."),
+            new(TabAlone, MenuValueKind.Flag, "Whether the tab that's open is the only one."),
+            new(FramePosition, MenuValueKind.Measure, "Where something round the tabs is, which is tab.position, or 1 where there's a tab alone, whichever that is.", IsMoving: true),
+            new(Dark, MenuValueKind.Measure, "How far the world behind it has darkened, from 0 to 1.", IsMoving: true),
+            new(Journal, MenuValueKind.Measure, "How far the World tab's journal has come up over the rest, from 0 to 1.", IsMoving: true),
+        ], []),
+        new(MenuKind.Part, "a part", [], []),
     ];
+
+    /// <summary>The transitions that a kind of menu has, by the names the game begins them by.</summary>
+    public static IReadOnlyList<string> TransitionsOf(MenuKind kind) => kind switch
+    {
+        MenuKind.Part => [],
+        MenuKind.Pause => ["opening", "opening_system", "opening_party", "opening_world", "opening_alone", "closing", "closing_system", "closing_party", "closing_world", "closing_alone"],
+        _ => ["opening", "closing"],
+    };
 
     /// <summary>A kind's model.</summary>
     public static MenuModel Of(MenuKind kind) => All.First(m => m.Kind == kind);
+
+    /// <summary>The kinds that the game shows a menu of, which its record names one for: all but parts, which others hold.</summary>
+    public static IEnumerable<MenuModel> Used => All.Where(m => m.Kind != MenuKind.Part);
+
+    /// <summary>What's known in a menu: what its kind's model has, in a part what it's told, and where its own tracks are.</summary>
+    /// <param name="model">What its model declares, or null for what its kind's does.</param>
+    public static MenuModel For(MenuRecord menu, MenuModel? model = null)
+    {
+        model ??= Of(menu.Kind);
+        if (menu is { Kind: MenuKind.Part, Parameters.Count: > 0 })
+        {
+            var told = menu.Parameters.Where(p => p.Value is not null).ToLookup(p => p.Value.Kind == MenuValueKind.Command);
+            model = new(model.Kind, model.What, [.. model.Values, .. told[false].Select(p => new MenuValueInfo(p.Key, p.Value.Kind, p.Value.Label ?? "", p.Value.Moves))], model.Lists, model.HasMap,
+                [.. told[true].Select(p => new MenuCommandInfo(p.Key, p.Value.Label ?? ""))]);
+        }
+        return menu.Tracks is not { Count: > 0 } tracks ? model
+            : model with { Values = [.. model.Values, .. tracks.Keys.Select(t => new MenuValueInfo(t, MenuValueKind.Measure, "Where one of the menu's tracks is.", IsMoving: true) { IsTrack = true })] };
+    }
 }
 
 /// <summary>A piece of a menu's text: words as they are, or the name of what stands there.</summary>

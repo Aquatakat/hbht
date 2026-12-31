@@ -1,3 +1,4 @@
+using HBHT.Plugins;
 using HBHT.Core.MapObjects;
 using HBHT.Core.Ui;
 
@@ -66,35 +67,38 @@ public class PopupFadeTests
     }
 
     /// <summary>
-    /// A menu's question fades as a message does, 90 an update, where 1.0's has no fade, the user's choice. Answered, it's
-    /// gone from the overlay at once, and fades out from under it.
+    /// A menu's question is there for its menu from when it's asked, and takes presses at once. Answered, it's gone from the overlay, and its menu has it still to fade out, by the clock it came up on. A
+    /// message is, until the press that closes it.
     /// </summary>
     [Fact]
-    public void AMenusQuestionFadesInAndOutNinetyAnUpdate()
+    public void WhatsUpIsThereForItsMenuUntilItsClosed()
     {
         var overlay = new MenuOverlay();
-        var choice = MenuChoice.Question("a", ["b", "c"]);
-        overlay.Ask(choice);
-        var drawn = new List<int>();
-        for (var i = 0; i < 3; i++)
-        {
-            overlay.Step();
-            drawn.Add(overlay.Question.Alpha);
-        }
-        Assert.Equal([90, 180, 255], drawn);
-        Assert.False(overlay.Question.Fading);
-
+        overlay.Step();
+        overlay.Ask(MenuChoice.Question("a", ["b", "c"], PopupAbout.Warning));
+        var question = overlay.Popup!;
+        Assert.Equal(("a", PopupAbout.Warning, 1, 0), (question.Text, question.About, question.ShownFrom, question.Cursor));
+        Assert.Equal(["b", "c"], question.Answers);
+        overlay.MoveCursor(1);
+        Assert.Equal(1, question.Cursor);
+        overlay.Step();
         overlay.CloseChoice();
-        Assert.Null(overlay.Choice);
+        Assert.Equal((true, 2, 2), (question.IsClosed, question.ClosedFrom, question.Clock!.Ticks));
+        Assert.Null(overlay.Popup);
         Assert.False(overlay.HasPopup);
-        Assert.Same(choice, overlay.Question.Leaving);
-        drawn = [];
+
+        overlay.Say("d");
+        var message = overlay.Popup!;
+        Assert.Empty(message.Answers);
+        // It takes no press till it's open.
+        overlay.CloseMessage();
+        Assert.False(message.IsClosed);
         for (var i = 0; i < 3; i++)
-        {
             overlay.Step();
-            drawn.Add(overlay.Question.LeavingAlpha);
-        }
-        Assert.Equal([165, 75, 0], drawn);
-        Assert.Null(overlay.Question.Leaving);
+        overlay.CloseMessage();
+        Assert.True(message.IsClosed);
+        Assert.Null(overlay.Popup);
+        // What was under it waits till it's gone.
+        Assert.True(overlay.HasPopup);
     }
 }

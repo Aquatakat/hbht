@@ -95,7 +95,7 @@ public sealed class BattleFrame
     /// </summary>
     public bool Handed { get; init; }
 
-    /// <summary>The battle screen.</summary>
+    /// <summary>What the battle screen says: the views work out where it goes (<see cref="CombatScreenLayout"/>).</summary>
     public required CombatGuiFrame Gui { get; init; }
 
     /// <summary>

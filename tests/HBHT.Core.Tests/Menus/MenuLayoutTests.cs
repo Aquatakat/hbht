@@ -302,7 +302,7 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
     [Fact]
     public void AClipCutsWhatsInItAndNotItsOwnBox()
     {
-        var run = world.Run(new TestModel { Choices = ["a", "a", "a"] }, Menu(("p", Block(50, 20) with { Clip = true, Text = "a" }), ("a", Block(500, 500, "p") with { Clip = true, X = 10 }),
+        var run = world.Run(new TestModel { Choices = ["a", "a", "a"] }, Menu(("p", Block(50, 20) with { Clip = new MenuClipping(), Text = "a" }), ("a", Block(500, 500, "p") with { Clip = new MenuClipping(), X = 10 }),
             ("list", new("a", Width: Px(60), Stack: MenuStack.Column, Rows: new MenuRows(MenuModels.Choices, "c"))), ("row", Words("a", "list"))));
         Assert.Equal((null, new ScreenRect(0, 0, 50, 20)), (run.Pieces[0].Clip, run.Pieces[0].ClipInside));
         Assert.Equal((new ScreenRect(0, 0, 50, 20), new ScreenRect(10, 0, 50, 20)), (run.Pieces[1].Clip, run.Pieces[1].ClipInside));
@@ -389,10 +389,10 @@ public sealed class MenuLayoutTests(MenuWorld world) : IClassFixture<MenuWorld>
         return new MenuElement(random.Next(4) == 0 ? null : isSane ? index == 0 ? null : names[random.Next(index)] : random.Next(9) == 0 ? "nothing" : names[random.Next(names.Length)],
             random.Next(3), Point(), Point(), Whole(), Whole(), Size(), Size(), Whole() / 2, random.Next(4) == 0 ? Whole() : null, Whole() / 2, random.Next(4) == 0 ? Whole() : null,
             random.Next(3) switch { 0 => MenuStack.Row, 1 => MenuStack.Column, _ => null }, Whole(), Point(), Sides(), Sides(),
-            Rows: random.Next(4) == 0 ? new MenuRows(random.Next(4) == 0 ? Name() : "choices", "c") : null, Visible: random.Next(5) == 0 ? new MenuGate(Name(), random.Next(2) == 0, random.Next(3) == 0 ? [0, 1] : null) : null,
+            Rows: random.Next(4) == 0 ? new MenuRows(random.Next(4) == 0 ? Name() : "choices", "c") : null, Visible: random.Next(5) == 0 ? new MenuGate(Name(), random.Next(2) == 0, random.Next(3) == 0 ? ["0", "1", "MustTake"] : null) : null,
             Opacity: random.Next(5) == 0 ? Moving() : null, Look: random.Next(3) == 0 ? null : Look,
             Image: random.Next(4) switch { 0 => new MenuValue<RecordId>(Name(), Big), 1 => Of(Small), _ => null },
-            Text: random.Next(2) == 0 ? null : random.Next(2) == 0 ? "{" + Name() + "}" : Text(random), Wrap: random.Next(2) == 0, Ellipsis: random.Next(4) == 0, TextAlign: (MenuTextAlign)random.Next(3), Clip: random.Next(5) == 0)
+            Text: random.Next(2) == 0 ? null : random.Next(2) == 0 ? "{" + Name() + "}" : Text(random), Wrap: random.Next(2) == 0, Ellipsis: random.Next(4) == 0, TextAlign: (MenuTextAlign)random.Next(3), Clip: random.Next(5) == 0 ? new MenuClipping() : null)
         {
             Shift = random.Next(5) == 0 ? new MenuShift(Moving(), Moving()) : null, Orbit = random.Next(5) == 0 ? new MenuOrbit(Moving(), Moving()) : null, Turn = random.Next(5) == 0 ? Moving() : null,
             Glide = random.Next(3) == 0 ? Whole() : 0, Scale = random.Next(5) == 0 ? Real(random) : null,

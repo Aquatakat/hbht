@@ -13,7 +13,10 @@ public static class Vocabulary
     {
         "event" => [.. TriggerEvents.All.Select(e => new Word(e.Name, e.Label, e.When))],
         "effect" => [.. RecordSchema.DerivedTypes(typeof(Effect)).Select(e => new Word(e.Discriminator, FieldWords.Label(e.Discriminator), FieldWords.Plain(RecordSchema.Description(e.Type))))],
+        "menuScreen" => [.. MenuModels.Screens.Select(s => new Word(s.Name, FieldWords.Label(s.Name), s.Description))],
         "menuList" => [.. MenuModels.All.SelectMany(m => m.Lists).Select(l => new Word(l.Name, FieldWords.Label(l.Name), l.Description))],
+        // A command of several kinds of menu is one word.
+        "menuCommand" => [.. MenuModels.All.SelectMany(m => m.Commands).GroupBy(c => c.Name).Select(c => new Word(c.Key, FieldWords.Label(c.Key), string.Join(" ", c.Select(k => k.Description).Distinct())))],
         _ => throw new ArgumentException($"There are no words called {words}.", nameof(words)),
     };
 }

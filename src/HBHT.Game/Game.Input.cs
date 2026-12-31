@@ -3,6 +3,7 @@ using HBHT.Core.Recording;
 using HBHT.Core.Controls;
 using HBHT.Core.Ui;
 using Godot;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Game;
 
@@ -169,6 +170,13 @@ public partial class Game
             ShowPressed(session);
     }
 
+    /// <summary>What a click on a menu's element asks for (<see cref="GameSession.Ask"/>), and what comes of it shown.</summary>
+    private void PointerAsk(MenuKind menu, string command, int number)
+    {
+        if (_session is { } session && session.SystemUp?.Options?.Prompt is null && Asked(session, menu, command, number) != PressOutcome.Ignored)
+            ShowPressed(session);
+    }
+
     /// <summary>
     /// The mouse in a conversation, a cut-scene's box, trek's popups and a backdrop's page, which draw on screens of their own
     /// that don't take it (docs/systems/ui.md#input): hovering a choice puts the cursor on it and a click takes it; where there are no choices,
@@ -177,22 +185,22 @@ public partial class Game
     /// </summary>
     private bool TalkPointer(GameSession session, InputEvent e)
     {
+        if (e is InputEventMouse on && MenuUp(session.Mode) is var (view, what))
+        {
+            var pointer = new Views.MenuPointer((_, row) => Pointed(session, what, row), (command, number) => PointerAsk(view.Menu.Model.Kind, command, number), () => PointerPress(MenuAction.Accept));
+            if (!pointer.Take(view, on))
+                return false;
+            if (!Views.UiPointer.Clicked(e))
+                ShowPressed(session);
+            GetViewport().SetInputAsHandled();
+            return true;
+        }
         var click = Views.UiPointer.Clicked(e);
         if (e is not InputEventMouse mouse || !click && (e is not InputEventMouseMotion || Views.UiPointer.Still))
             return false;
         int? choice = null;
         switch (session.Mode)
         {
-            case GameMode.Conversation or GameMode.CutScene or GameMode.Popup when MenuUp(session.Mode) is var (view, on):
-                // A menu that draws no choices, or has none, has nothing to aim at, so that a click there is A.
-                choice = view.RowAt(view.Screen!.ToCanvas(mouse.Position))?.Row;
-                if (view.Menu.Rows.Count == 0)
-                    break;
-                if (choice is { } said)
-                    Pointed(session, on, said);
-                else
-                    return click;
-                break;
             case GameMode.Backdrop when _backdrop?.Page is { Layout: { } page }:
                 if (page.Choices.Count == 0)
                     break;
@@ -222,6 +230,8 @@ public partial class Game
     /// <summary>The menu that's a record and takes the pointer in a mode, and what a tape calls it, or null while it isn't up.</summary>
     private (Views.MenuView View, Pointed On)? MenuUp(GameMode mode)
     {
+        if (mode is not (GameMode.Conversation or GameMode.CutScene or GameMode.Popup))
+            return null;
         var (view, on) = mode == GameMode.Popup ? (_popups?.Up, Core.Ui.Pointed.Popup) : (_box, Core.Ui.Pointed.Box);
         return view is { Visible: true, Menu.Model.Shown: true } ? (view, on) : null;
     }
@@ -239,13 +249,16 @@ public partial class Game
         if (session.Mode != GameMode.Combat || Battle is not { } battle || e is not InputEventMouse mouse)
             return false;
         var turn = Views.UiPointer.Wheel(e);
-        if (battle.Menu is { Empty: null } menu)
+        if (battle.Menu is { Empty: null } menu && _battleScreen is { } screen)
         {
+            var list = screen.Held(menu);
             var frame = _trekScreen.ToCanvas(mouse.Position) - (Vector2)Views.UiScreen.FrameOrigin(_trekScreen.CanvasSize);
-            var row = menu.RowAt(frame.X, frame.Y);
+            var row = list.RowAt(frame.X, frame.Y);
             if (turn != 0)
             {
-                Pointed(session, Core.Ui.Pointed.BattleScroll, turn);
+                // The scrolling is the view's; the game hears only of the row that the cursor is left on.
+                if (list.ScrollBy(turn) is { } kept)
+                    Pointed(session, Core.Ui.Pointed.BattleMenu, kept);
                 return Handled();
             }
             // A pointer that hasn't moved hovers nothing, so a mouse left lying over a row doesn't take the cursor back from the keys.

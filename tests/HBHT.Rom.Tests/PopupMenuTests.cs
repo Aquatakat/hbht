@@ -74,7 +74,14 @@ public sealed class PopupMenuTests(Na10Import fixture) : IDisposable
 
     private static MenuRun Show(PluginSet plugins, MapObjectUse use, TrekPopup popup, int width = 320, int height = 240)
     {
-        var run = new MenuRun(plugins, new PopupModel(use, popup), style: MenuStyles.For(plugins).Offered.First(s => s.Lines == height));
+        // One that using something put up has its clock.
+        popup.Clock ??= use;
+        return Show(plugins, popup, width, height);
+    }
+
+    private static MenuRun Show(PluginSet plugins, IPopup popup, int width, int height)
+    {
+        var run = new MenuRun(plugins, new PopupModel(popup), style: MenuStyles.For(plugins).Offered.First(s => s.Lines == height));
         run.Resize(width, height);
         run.Update();
         return run;
@@ -134,6 +141,92 @@ public sealed class PopupMenuTests(Na10Import fixture) : IDisposable
                         Assert.Equal(Letters(font.Print(answers[i], left - 1, y, new ScreenRect(left - 1, under, right + 1, 999), default)), Letters(run.Pieces[2 + i]));
                         Assert.Equal(i == n - 1, run.Pieces[2 + i].IsChosen);
                         Assert.Equal(new ScreenRect(left, y, right, y + font.LineHeight()), run.Rows[i].Place);
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- Over the pause menu, the title and the short pause ------------------------------------------------------------------
+
+    /// <summary>What the pause menu's messages say, with the longest and the shortest that go in them.</summary>
+    private IEnumerable<string> Said() => Enumerable.Range(0, 600).Select(i => MenuText.From(fixture.Data.Set)[i]).Where(t => t.Length > 0).Distinct().Concat(Texts());
+
+    private static MenuPopup Over(string text, int room, PopupAbout about, params string[] answers) => new(new MenuClock(), text, room, about, answers, () => answers.Length - 1);
+
+    /// <summary><c>WidgetCrafting::TextPopup</c>: a message with 16 more across and 5 more down. The box is by what it comes to 150 wide, and it wraps at 166.</summary>
+    [Fact]
+    public void HowMakingWentIsWhere10HasIt()
+    {
+        var font = TextLayout.Main(fixture.Data.Set);
+        foreach (var said in Said())
+        {
+            var width = Math.Min(font.Width(said), 150);
+            var height = font.Height(said, 0, width) + 10;
+            foreach (var (sx, sy) in Screens.Where(s => s.Height >= height))
+            {
+                var run = Show(fixture.Data.Set, Over(said, 150, PopupAbout.Making), sx, sy);
+                var (x, y) = ((sx - width - 16) / 2, (sy - height) / 2);
+                Assert.Equal(["made", "made_text"], run.Pieces.Select(p => p.Element));
+                Assert.Equal(new ScreenRect(x, y, x + width + 24, y + height), run.Pieces[0].Box);
+                Assert.Equal(new Rgba(225, 225, 225, 255), run.ColorOf(run.Pieces[^1]));
+                Assert.Equal(Letters(font.Print(said, x + 4, y + 4, new ScreenRect(x + 4, y, x + 20 + width, y + height + 4), default)), Letters(run.Pieces[^1]));
+            }
+        }
+    }
+
+    /// <summary><c>TextPopup_New</c>: 155 by 40, in white.</summary>
+    [Fact]
+    public void WhatMustBeTakenIsWhere10HasIt()
+    {
+        var (font, said) = (TextLayout.Main(fixture.Data.Set), MenuText.From(fixture.Data.Set)[MenuText.MustTake]);
+        foreach (var (sx, sy) in Screens)
+        {
+            var run = Show(fixture.Data.Set, Over(said, MenuMessage.MustTakeWidth, PopupAbout.MustTake), sx, sy);
+            var (x, y) = ((sx - 155) / 2, (sy - 40) / 2);
+            Assert.Equal(new ScreenRect(x, y, x + 163, y + 40), run.Pieces[0].Box);
+            Assert.Equal(Letters(font.Print(said, x + 4, y + 4, new ScreenRect(x + 4, y, x + 159, y + 44), default)), Letters(run.Pieces[1]));
+            Assert.Equal(new Rgba(255, 255, 255, 255), run.ColorOf(run.Pieces[1]));
+        }
+    }
+
+    /// <summary><c>WidgetChoiceDia::Update</c> at 150 wide, and <c>DollBarterConfirm</c> at 160: the question and its answers, and where each is pointed at.</summary>
+    [Theory]
+    [InlineData(PopupAbout.Question, 150, 0, 0, 1)]
+    [InlineData(PopupAbout.Warning, 150, 8, 0, 1)]
+    [InlineData(PopupAbout.Save, 150, 0, 0, 1)]
+    [InlineData(PopupAbout.Amount, 160, 8, 4, 0)]
+    public void TheMenusQuestionsAreWhereTheyWere(PopupAbout about, int width, int gap, int beyond, int further)
+    {
+        var font = TextLayout.Main(fixture.Data.Set);
+        var text = MenuText.From(fixture.Data.Set);
+        string[] answers = [text[MenuText.LeaveItemsYes], text[MenuText.LeaveItemsNo], SystemMenu.QuitToDesktop, SystemMenu.ReturnToTitle, text[SaveMenu.Cancel]];
+        var (asked, option) = about == PopupAbout.Save ? (new Rgba(225, 225, 225, 255), new Rgba(225, 225, 225, 255)) : (new Rgba(255, 255, 255, 255), new Rgba(200, 180, 100, 255));
+        foreach (var question in Said().Append("").Append(SystemMenu.Unsaved).Append(SystemMenu.RendererQuestion))
+        {
+            for (var n = 1; n <= answers.Length; n++)
+            {
+                foreach (var (sx, sy) in Screens)
+                {
+                    var tall = font.Height(question, 0, width);
+                    var all = tall + gap + n * font.LineHeight();
+                    if (all + 2 * beyond > sy)
+                        continue;
+                    var run = Show(fixture.Data.Set, Over(question, width, about, answers[..n]), sx, sy);
+                    // The one's middle is a whole pixel's and the other's is by halves.
+                    var (left, top) = about == PopupAbout.Amount ? ((sx - width) / 2, (sy - all) / 2) : (sx / 2 - width / 2, sy / 2 - all / 2);
+                    var under = top + tall + gap;
+                    Assert.Equal(new ScreenRect(left, top - beyond, left + width, top + all + beyond), run.Pieces[0].Box);
+                    var said = run.Pieces.Where(p => p.Row < 0 && p.Text is not null).ToList();
+                    Assert.Equal(Letters(font.Print(question, left, top, new ScreenRect(left, top, left + width, under), default)), said.SelectMany(Letters));
+                    Assert.All(said, p => Assert.Equal(asked, run.ColorOf(p)));
+                    var rows = run.Pieces.Where(p => p.Row >= 0).ToList();
+                    for (var i = 0; i < n; i++)
+                    {
+                        var y = under + i * font.LineHeight();
+                        Assert.Equal(Letters(font.Print(answers[i], left - further, y, new ScreenRect(left - further, under, left + width + further, 999), default)), Letters(rows[i]));
+                        Assert.Equal(i == n - 1 ? new Rgba(100, 100, 100, 100) : option, run.ColorOf(rows[i]));
+                        Assert.Equal(new ScreenRect(left, y, left + width, y + font.LineHeight()), run.Rows[i].Place);
                     }
                 }
             }

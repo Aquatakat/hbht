@@ -11,7 +11,7 @@ internal sealed class MenuHand(MenuPage page, MainView main)
     /// <param name="steps">
     /// With semicolons between: <c>point 160,210</c>, <c>click 160,210</c>, <c>pick NAME</c>, in the list, <c>situation KEY</c>, <c>pad</c>, <c>field PATH</c>, gone to, <c>type TEXT</c>, <c>key Ctrl+Z</c>,
     /// <c>drag 160,210 172,210</c>, with the left button, <c>grab Right 12,0</c>, a handle of what's picked, by its sides, <c>Padding.Left</c> or <c>Gap</c>, each with <c>free</c> after it for Alt and <c>stay</c> to go on holding it, <c>letgo</c>,
-    /// <c>over NAME ON SECTION</c>, in the list, before it, on it or after it by −1, 0 or 1, and <c>drop</c> to let go there, <c>wheel 3 160,210</c>, nearer, or further off for less than 0, <c>pan 12,0</c>, <c>nine 0 1,0.5</c>, one of nine points on the first square of them, <c>write TEXT</c>, in the window that asks something, and <c>ok</c>,  <c>press Left</c> and <c>release Left</c>, a key,
+    /// <c>over NAME ON SECTION</c>, in the list, before it, on it or after it by −1, 0 or 1, and <c>drop</c> to let go there, <c>wheel 160,210,2</c>, notches down, or up for less than 0, with <c>ctrl</c> after it for that, <c>pan 12,0</c>, <c>nine 0 1,0.5</c>, one of nine points on the first square of them, <c>write TEXT</c>, in the window that asks something, and <c>ok</c>, <c>press Left</c> and <c>release Left</c>, a key,
     /// <c>choose WORDS</c>, in the drop-down that has the keys, <c>button WORDS</c>, by what's on it, <c>wait SECONDS</c> and <c>picture FILE</c>, of the window or the list that's open over it.
     /// </param>
     public async Task DoAsync(string steps)
@@ -87,9 +87,10 @@ internal sealed class MenuHand(MenuPage page, MainView main)
                 break;
             case "wheel":
                 var turns = what.Split(' ');
-                var by = int.Parse(turns[0], CultureInfo.InvariantCulture);
-                for (var i = 0; i < Math.Abs(by); i++)
-                    Push(new InputEventMouseButton { ButtonIndex = by > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, Pressed = true }, Place(turns[1]));
+                if (CommandLine.Floats(turns[0]) is not [var across, var below, var notches])
+                    throw new ArgumentException($"{turns[0]} isn't a place and how many notches.");
+                for (var i = Math.Abs(notches); i > 0; i--)
+                    Push(new InputEventMouseButton { ButtonIndex = notches > 0 ? MouseButton.WheelDown : MouseButton.WheelUp, Pressed = true, Factor = 1, CtrlPressed = turns.Contains("ctrl") }, page.Preview.Here(new Vector2(across, below)));
                 break;
             case "pan":
                 var pan = Place(what) - Place("0,0");

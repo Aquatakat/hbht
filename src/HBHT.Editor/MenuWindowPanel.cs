@@ -22,6 +22,9 @@ public abstract partial class MenuWindowPanel : VBoxContainer
     private readonly Label _state = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly Dictionary<string, Action> _presses = [];
     private readonly PluginSet _plugins;
+    private readonly MenusOver _over;
+    // As large as the screen, for a popup with one of its own to be over it.
+    private readonly MarginContainer _box = new() { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, SizeFlagsVertical = SizeFlags.ShrinkBegin };
     private UiScreenOptions? _options;
 
     protected MenuWindowPanel(PluginSet plugins, IPartyWindow window)
@@ -29,12 +32,18 @@ public abstract partial class MenuWindowPanel : VBoxContainer
         AddThemeConstantOverride("separation", 6);
         _plugins = plugins;
         View = new PartyTabView(plugins, window);
-        _screen.Canvas.AddChild(View);
+        var views = new Control { Name = "Views", MouseFilter = MouseFilterEnum.Ignore };
+        views.SetAnchorsPreset(LayoutPreset.FullRect);
+        views.AddChild(View);
+        _box.AddChild(_screen);
+        _over = new MenusOver(plugins, _screen, views);
         // The window's clicks press it here (docs/systems/ui.md#input): whichever panel the mouse is over takes them.
         _screen.MouseEntered += () =>
         {
             UiPointer.Host = Press;
             UiPointer.PointHost = (on, at) => View.Window.Point(on, at);
+            // What a popup asks for is what its buttons do.
+            UiPointer.AskHost = (_, command, _) => (command == MenuModels.Back ? _presses.GetValueOrDefault("b") : () => Press(MenuAction.Accept))?.Invoke();
             UiPointer.MemberHost = steps =>
             {
                 View.Window.ChangeMember(steps);
@@ -45,6 +54,9 @@ public abstract partial class MenuWindowPanel : VBoxContainer
 
     /// <summary>The runtime's view of the window.</summary>
     protected PartyTabView View { get; }
+
+    /// <summary>The window's popups, as it steps itself.</summary>
+    public override void _Process(double delta) => _over.Show(View.Window.Popup);
 
     /// <summary>The Details checkbox, once <see cref="AddDetails"/> has made it.</summary>
     protected CheckBox? DetailsBox { get; private set; }
@@ -120,8 +132,12 @@ public abstract partial class MenuWindowPanel : VBoxContainer
         AddChild(_bar);
         AddChild(_options = new UiScreenOptions(_screen, shape));
         _options.Offer(MenuStyles.For(_plugins).Offered);
-        _options.Restyled += style => _screen.Lines = style.Lines;
-        AddChild(_screen);
+        _options.Restyled += style =>
+        {
+            _screen.Lines = style.Lines;
+            _over.Restyle(style);
+        };
+        AddChild(_box);
         if (closes)
             AddChild(_state);
     }

@@ -35,7 +35,8 @@ internal static class GraphicsImporter
                 actor.RootTransform, actor.InitialState,
                 [.. actor.States.Select((s, n) => new ActorState(n, RecordId.Hex(RecordTypes.Animation, s.Animation),
                     [.. s.Branches.Select(b => new ActorBranch(b.Request == Requests.Any ? null : Requests.Id(b.Request), b.Chance, b.Interrupts, b.State))]))],
-                index == AlaronActor ? new ActorHead(RecordId.Hex(RecordTypes.Scene, AlaronHead), 3) : null));
+                index == AlaronActor ? new ActorHead(RecordId.Hex(RecordTypes.Scene, AlaronHead), 3) : null,
+                Parts: index == Engine.PauseMenus.ScrollActor ? Engine.PauseMenus.ScrollParts : null));
         }
         ctx.WriteRecordFiles(RecordTypes.Actor, actorRecords, a => a.Id);
 

@@ -8,7 +8,7 @@ using Godot;
 namespace HBHT.Editor;
 
 /// <summary>
-/// A menu as the game draws it, by its own view, over made-up values (<see cref="MenuSample"/>), with an outline round the element that's picked. The pointer moves a list's cursor as it does
+/// A menu as the game draws it, by its own view, over made-up values (<see cref="MenuSample"/>), with an outline round the element that's picked. The pointer moves a list's cursor and the wheel turns one that scrolls, as they do
 /// in the game, and a click picks an element (<see cref="MenuPicker"/>).
 /// </summary>
 public partial class MenuPreview : Control
@@ -51,6 +51,9 @@ public partial class MenuPreview : Control
     /// <summary>Whose buttons the menu's texts show, by the game's own bindings.</summary>
     public ButtonPrompts Prompts { get; } = new();
 
+    /// <summary>Whether it stays as it is, for a picture of it on its way.</summary>
+    public bool IsStopped { get; private set; }
+
     /// <summary>Whether a click picks an element.</summary>
     public bool CanPick { get; set; } = true;
 
@@ -74,7 +77,7 @@ public partial class MenuPreview : Control
         else if (_shown is not { } was || was.Plugins != plugins || was.Menu != menu || was.Sample != sample)
         {
             Clear();
-            _shown = (plugins, menu, sample, style);
+            (_shown, IsStopped) = ((plugins, menu, sample, style), false);
             _view = new MenuView(plugins, sample, menu, style, keepsPlaces: true, Prompts);
             _view.PutAloneOn(Screen);
         }
@@ -98,19 +101,35 @@ public partial class MenuPreview : Control
     /// <summary>It fades and pulses by the tick, as the game's do.</summary>
     public override void _PhysicsProcess(double delta)
     {
-        if (_view is not null)
+        if (_view is not null && !IsStopped)
             _shown!.Value.Sample.Step(_view.Menu.IsFading);
     }
 
     /// <summary>Has what comes up by itself have done so, as the minimap's pieces do in a second, for a picture.</summary>
-    public void Settle()
+    public void Settle() => Go(60);
+
+    /// <summary>Has what's shown go on by so many ticks at once.</summary>
+    /// <param name="isStill">Whether it's to stay there.</param>
+    public void Go(int ticks, bool isStill = false)
     {
-        for (var i = 0; i < 60 && _view is not null; i++)
+        if (_view is null)
+            return;
+        // What has changed starts from where it was, so that's laid out first.
+        _view.Menu.Update();
+        var sample = _shown!.Value.Sample;
+        for (var i = 0; i < ticks; i++)
         {
-            _shown!.Value.Sample.Step(_view.Menu.IsFading);
+            sample.Step(_view.Menu.IsFading);
             _view.Menu.Update();
         }
+        IsStopped = isStill;
+        // The view draws what it finds has moved, and that's done.
+        _view.QueueRedraw();
+        Tell();
     }
+
+    /// <summary>How many ticks it has been shown for.</summary>
+    public int Ticks => _shown?.Sample.Ticks ?? 0;
 
     public override void _Process(double delta)
     {
@@ -151,6 +170,19 @@ public partial class MenuPreview : Control
         if (e is InputEventMouseMotion && _view.RowAt(at) is { } row)
         {
             _shown!.Value.Sample.PointAt(row.List, row.Row);
+        }
+        else if (UiPointer.Wheel(e) is not 0 and var notches)
+        {
+            if (_view.Turn(at, notches, out _, out var carried))
+            {
+                if (carried is var (list, to))
+                {
+                    _view.Menu.Hold(list, to);
+                    _shown!.Value.Sample.PointAt(list, to);
+                }
+                Tell();
+            }
+            _over.AcceptEvent();
         }
     }
 

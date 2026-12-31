@@ -159,9 +159,20 @@ public partial class Editor : Control
             }
             if (args.ContainsKey("pad"))
                 menu.ShowPad();
+            // The ticks are counted from when it came up, but for one that goes on to something else.
+            var goesOn = args.ContainsKey("then") || args.ContainsKey("then-row") || args.ContainsKey("row");
             // The menu is what a picture's of, and the fields' own page is there for them.
             if (png is not null && args.ContainsKey("page-only"))
-                menu.FillWindow();
+                menu.FillWindow(goesOn ? null : Whole("ticks"));
+            int? Whole(string name) => args.TryGetValue(name, out var said) ? int.Parse(said, CultureInfo.InvariantCulture) : null;
+            if (Whole("row") is { } cursor && !menu.PutCursor(cursor))
+                GD.PrintErr("--row: it has no list with a cursor.");
+            if (goesOn && (args.ContainsKey("then") || Whole("then-row") is not null || Whole("ticks") is not null))
+            {
+                await _main.SettledAsync();
+                if (!menu.GoTo(args.GetValueOrDefault("then"), Whole("ticks") ?? 0, Whole("then-row")))
+                    GD.PrintErr($"--then: \"{args.GetValueOrDefault("then")}\" isn't one that this menu has.");
+            }
         }
         if (_main.Workspace.Active?.Page is FieldsPage fields && field is not null && args.TryGetValue("hand", out var dialled))
         {

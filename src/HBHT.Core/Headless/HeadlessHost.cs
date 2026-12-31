@@ -361,6 +361,14 @@ public sealed partial class HeadlessHost
         return true;
     }
 
+    /// <summary>What a menu asks for (<see cref="GameSession.Ask"/>), as a click's between ticks.</summary>
+    public PressOutcome Ask(MenuKind menu, string command, int number = 0)
+    {
+        var outcome = Session.Ask(menu, command, number);
+        Recording?.Event(TapeEvent.Asking(menu, command, number, outcome));
+        return outcome;
+    }
+
     /// <summary>A direction pressed on the stick and held (<see cref="GameSession.Hold"/>), as the runtime tells it, with the press that goes with it.</summary>
     public void Hold(MenuAction direction)
     {

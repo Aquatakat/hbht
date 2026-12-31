@@ -18,10 +18,13 @@ public static partial class FieldText
     {
         null => "",
         JsonValue v when v.TryGetValue(out string? text) => text,
-        JsonObject o when type.Kind == FieldKind.Bound && o[MenuValueConverter.Bind] is { } bind =>
+        JsonObject o when type.Kind == FieldKind.Bound && o[MenuValueConverter.Bind] is { } bind && o[MenuValueConverter.Toward] is null =>
             $"{{{bind}}}" + (o[MenuValueConverter.Stops] is JsonArray stops ? " " + string.Join("; ", stops.Select(s => s is JsonArray and [var at, var there] ? $"{at?.ToJsonString()}: {Of(there, type.Element!)}" : s?.ToJsonString())) : "")
                 + (o[MenuValueConverter.Otherwise] is { } otherwise ? $" or {Of(otherwise, type.Element!)}" : ""),
         JsonArray a when type.Kind is FieldKind.Vector or FieldKind.Colour or FieldKind.Numbers => string.Join(", ", a.Select(n => n?.ToJsonString() ?? "none")),
+        // A colour that's given where one could have come from the menu.
+        JsonArray when type.Kind == FieldKind.Bound => Of(value, type.Element!),
+        JsonArray a when type.Kind == FieldKind.Names => string.Join(", ", a.Select(n => Of(n, type.Element!))),
         _ => value.ToJsonString(PluginJson.Options),
     };
 
@@ -43,6 +46,9 @@ public static partial class FieldText
                 if (type.Element!.Kind == FieldKind.Number)
                     RefuseDecimalCommas(text);
                 return new JsonArray([.. Parts(text).Select(p => Read(p, type.Element!))]);
+            case FieldKind.Names:
+                var names = Parts(text).Select(p => MenuGate.NumberOf(p) is { } number ? JsonValue.Create(number) : JsonValue.Create(p)).ToList();
+                return names is [var alone] ? alone : new JsonArray([.. names]);
             case FieldKind.Vector:
                 RefuseDecimalCommas(text, type.Count);
                 var parts = Parts(text);
@@ -66,6 +72,11 @@ public static partial class FieldText
             case FieldKind.Size:
                 return MenuSize.Parse(text.ToLowerInvariant().Replace(" ", "", StringComparison.Ordinal)) is { } size ? JsonSerializer.SerializeToNode(size, PluginJson.Options)
                     : throw new ModEditException(MenuSize.Shape);
+            case FieldKind.Told:
+                return bool.TryParse(text, out var flag) ? JsonValue.Create(flag)
+                    : float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && float.IsFinite(number) ? Number(text)
+                    // In quotes it's words whatever they are.
+                    : JsonValue.Create(text is ['"', .., '"'] and { Length: > 1 } ? text[1..^1] : text);
             case FieldKind.Bound:
                 return Bound(text, type.Element!);
             case FieldKind.Switch:

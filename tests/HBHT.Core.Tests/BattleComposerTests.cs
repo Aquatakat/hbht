@@ -957,7 +957,7 @@ public sealed class BattleComposerTests
                 SkyDim = 1,
                 FogLifted = false,
                 Camera = new DrawnCamera(_at[current] + new Vector3(0, 10, -10), _at[current], Vector2.UnitY),
-                Gui = new CombatGuiFrame("", null, [], default, [], [], []),
+                Gui = new CombatGuiFrame(0, "", null, default, [], null),
                 Menu = null,
                 Aura = null,
                 Cues = [.. _cues],

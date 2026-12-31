@@ -102,32 +102,4 @@ public class MenuOverlayTests
         Assert.Equal([195, 135, 75, 15, 0], alphas);
         Assert.False(overlay.HasPopup);
     }
-
-    /// <summary>The question's cursor starts from the first colour when it's asked, and steps a tick at a time.</summary>
-    [Fact]
-    public void TheQuestionsCursorPulsesFromTheFirstColourWhenAsked()
-    {
-        var overlay = new MenuOverlay();
-        Assert.Equal(MenuPulse.ScrollFrom, overlay.Highlight);
-        overlay.Ask(YesNo());
-        for (var i = 0; i < 10; i++)
-            overlay.Step();
-        Assert.NotEqual(MenuPulse.ScrollFrom, overlay.Highlight);
-
-        overlay.Ask(YesNo());
-        Assert.Equal(MenuPulse.ScrollFrom, overlay.Highlight);
-
-        var reference = new MenuPulse();
-        overlay.Step();
-        reference.Step();
-        Assert.Equal(reference.Now(MenuPulse.ScrollFrom, MenuPulse.ScrollTo), overlay.Highlight);
-    }
-
-    [Fact]
-    public void TheQuestionShapeIsWhiteOverTanAnswers()
-    {
-        var choice = MenuChoice.Question("Train?", ["Yes", "No"]);
-        Assert.Equal((MenuMessage.MaxWidth, 0, MenuMessage.White, MenuChoice.Tan), (choice.Width, choice.Gap, choice.Color, choice.ChoiceColor));
-        Assert.Equal(["Yes", "No"], choice.Choices.Rows);
-    }
 }

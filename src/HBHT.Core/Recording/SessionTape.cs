@@ -32,7 +32,8 @@ public sealed record TapeStart(string Set, string Chunk, float[] Local, float[] 
 /// <param name="Format">
 /// 2 since each drawn tick of a battle says what its budgets came to (<see cref="TapeBattle"/>). A tape of format 1 reads and replays
 /// still, but a battle on it under Combat Turns: Start Early parts (<see cref="BattlesTaped"/>). 3 since the pointer in the menus, a direction
-/// held and an input bound are on it: an older tape has only the presses, so what the others did in a menu isn't replayed.
+/// held and an input bound are on it: an older tape has only the presses, so what the others did in a menu isn't replayed. 4 since what
+/// a menu's elements ask for is on it, which no older menu did.
 /// </param>
 /// <param name="SavesFolder">The folder the pause menu listed saves from, which the replay copies so its menus list the same.</param>
 /// <param name="SearchesTaped">
@@ -46,7 +47,7 @@ public sealed record TapeStart(string Set, string Chunk, float[] Local, float[] 
 public sealed record TapeHeader(int Format, int Segment, DateTimeOffset Started, string[] Args, TapeStart Start, SessionSettings Playing,
     string[] Plugins, string? SavesFolder, bool SearchesTaped = false, bool SteersTaped = false)
 {
-    public const int CurrentFormat = 3;
+    public const int CurrentFormat = 4;
 
     /// <summary>The first format whose battles' ticks are on the tape (<see cref="TapeBattle"/>).</summary>
     public const int BattlesTaped = 2;
@@ -104,6 +105,12 @@ public enum TapeEventKind
     /// </summary>
     Name,
 
+    /// <summary>
+    /// What an element of a menu asked for as it was pressed (<see cref="GameSession.Ask"/>), with what it came to: <see cref="TapeEvent.Text"/> is the kind of menu and the command,
+    /// <c>popup/accept</c>, and <see cref="TapeEvent.Number"/> the command's number.
+    /// </summary>
+    Ask,
+
     /// <summary>Something the runtime did to the game that the replay can't carry out, such as a debug key: the replay warns of it.</summary>
     Unreplayable,
 }
@@ -118,6 +125,10 @@ public sealed record TapeEvent(TapeEventKind Kind, string? Text = null, int Numb
 {
     /// <summary>The pointer on something (<see cref="TapeEventKind.Point"/>).</summary>
     public static TapeEvent Pointing(Pointed on, int at) => new(TapeEventKind.Point, JsonNamingPolicy.CamelCase.ConvertName(on.ToString()), at);
+
+    /// <summary>A menu's asking (<see cref="TapeEventKind.Ask"/>).</summary>
+    public static TapeEvent Asking(MenuKind menu, string command, int number, PressOutcome outcome) =>
+        new(TapeEventKind.Ask, $"{JsonNamingPolicy.CamelCase.ConvertName(menu.ToString())}/{command}", number, Outcome: outcome.ToString());
 }
 
 /// <summary>
@@ -206,8 +217,7 @@ public readonly record struct TapeBattle(int Ahead, int Search, int Present, int
 /// <param name="Searches">The battle camera's plans searched on the worker that landed in the tick (<see cref="TapeHeader.SearchesTaped"/>).</param>
 /// <param name="Steer">The look trek's stick was turned by in the tick, to the bit, on a tape that keeps it (<see cref="TapeHeader.SteersTaped"/>).</param>
 public sealed record TapeTick(long Tick, IReadOnlyList<TapeEvent> Events, SessionSettings? Settings, IReadOnlyList<PlayerInput> Reads,
-    bool Frozen, TapeCheck Check, TapeBattle? Battle = null, IReadOnlyList<TapedSearch>? Searches = null, Vector2? Steer = null,
-    (int Frame, int Length)? Scroll = null);
+    bool Frozen, TapeCheck Check, TapeBattle? Battle = null, IReadOnlyList<TapedSearch>? Searches = null, Vector2? Steer = null);
 
 /// <summary>
 /// A segment of a recording of play (docs/systems/cameras.md, the camera recordings): its header, the game it starts from, and every tick's
@@ -355,14 +365,9 @@ public static class SessionTape
             var v = k.EnumerateArray().Select(x => x.GetInt32()).ToArray();
             steer = new Vector2(BitConverter.Int32BitsToSingle(v[0]), BitConverter.Int32BitsToSingle(v[1]));
         }
-        (int, int)? scroll = null;
-        if (e.TryGetProperty("m", out var m))
-        {
-            var v = m.EnumerateArray().Select(x => x.GetInt32()).ToArray();
-            scroll = (v[0], v[1]);
-        }
+        // An older tape's "m" was the pause menu's clock, which was its view's then. The core has its own now, which comes to the same.
         return new TapeTick(e.GetProperty("t").GetInt64(), events, settings, reads, e.TryGetProperty("z", out var z) && z.GetBoolean(), check, battle,
-            searches, steer, scroll);
+            searches, steer);
     }
 
     /// <summary>Every plan searched on the worker that landed on a tape, by its number (<see cref="TapeHeader.SearchesTaped"/>).</summary>
@@ -398,7 +403,7 @@ public static class SessionTape
     }
 
     internal static void WriteTick(Utf8JsonWriter w, long tick, SessionSettings? settings, IReadOnlyList<PlayerInput> reads, bool frozen, TapeCheck check,
-        TapeBattle? battle, IReadOnlyList<TapedSearch>? searches = null, Vector2? steer = null, (int Frame, int Length)? scroll = null)
+        TapeBattle? battle, IReadOnlyList<TapedSearch>? searches = null, Vector2? steer = null)
     {
         w.WriteStartObject();
         w.WriteNumber("t", tick);
@@ -470,13 +475,6 @@ public static class SessionTape
             w.WriteStartArray("k");
             w.WriteNumberValue(BitConverter.SingleToInt32Bits(turned.X));
             w.WriteNumberValue(BitConverter.SingleToInt32Bits(turned.Y));
-            w.WriteEndArray();
-        }
-        if (scroll is { } clock)
-        {
-            w.WriteStartArray("m");
-            w.WriteNumberValue(clock.Frame);
-            w.WriteNumberValue(clock.Length);
             w.WriteEndArray();
         }
         w.WriteEndObject();

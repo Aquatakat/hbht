@@ -2,6 +2,7 @@ using HBHT.Core;
 using HBHT.Core.Recording;
 using HBHT.Core.Ui;
 using Godot;
+using HBHT.Plugins.Records;
 
 namespace HBHT.Game;
 
@@ -60,6 +61,14 @@ public partial class Game
             return false;
         _recording?.Event(TapeEvent.Pointing(on, at));
         return true;
+    }
+
+    /// <summary>What a menu asks for (<see cref="GameSession.Ask"/>), on the tape with what it came to, as a press is.</summary>
+    private static PressOutcome Asked(GameSession session, MenuKind menu, string command, int number)
+    {
+        var outcome = session.Ask(menu, command, number);
+        _recording?.Event(TapeEvent.Asking(menu, command, number, outcome));
+        return outcome;
     }
 
     /// <summary>Something done to the game that the replay can't do again, on the tape for the replay to say.</summary>

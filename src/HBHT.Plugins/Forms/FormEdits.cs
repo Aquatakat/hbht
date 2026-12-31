@@ -87,7 +87,7 @@ public static class FormEdits
                 return new JsonArray(255, 255, 255, 255);
             case FieldKind.Bound:
                 return Starting(type.Element!, link: link);
-            case FieldKind.List or FieldKind.Numbers:
+            case FieldKind.List or FieldKind.Numbers or FieldKind.Names:
                 return new JsonArray();
             case FieldKind.Map:
                 return new JsonObject();

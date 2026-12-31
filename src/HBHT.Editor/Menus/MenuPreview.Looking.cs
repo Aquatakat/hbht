@@ -123,12 +123,15 @@ public partial class MenuPreview
         static float Kept(float from, float size, float room) => size <= room ? (room - size) / 2 : Math.Clamp(from, room - size - Bare, Bare);
     }
 
+    /// <summary>Whether there's a list that the wheel turns at a point of this control's.</summary>
+    private bool ScrollsAt(Vector2 here) => _view is not null && OnMenu(here) is var at && _view.Menu.ScrollsAt(at.X, at.Y);
+
     /// <summary>Whether an event was for looking elsewhere.</summary>
     private bool Looks(InputEvent e)
     {
         switch (e)
         {
-            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel:
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel when wheel.CtrlPressed || !ScrollsAt(wheel.Position):
                 LookNearer(wheel.ButtonIndex == MouseButton.WheelUp ? 1.25f : 0.8f, wheel.Position);
                 return true;
             case InputEventMouseButton { ButtonIndex: MouseButton.Middle or MouseButton.Right } button:

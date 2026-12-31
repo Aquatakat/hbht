@@ -66,7 +66,7 @@ internal sealed class MenuHandles(MenuPreview preview)
     public MenuSight? Sight => _sight ??= Fresh();
 
     /// <summary>What can be done to the picked element, or null where it isn't there.</summary>
-    public MenuHold? Hold => Picked is { } name && Sight is { } sight && sight.Menu.Elements.ContainsKey(name) && sight.PlaceOf(name, Row) is not null ? sight.HoldOf(name, Row) : null;
+    public MenuGrasp? Hold => Picked is { } name && Sight is { } sight && sight.Menu.Elements.ContainsKey(name) && sight.PlaceOf(name, Row) is not null ? sight.HoldOf(name, Row) : null;
 
     private MenuSight? Fresh()
     {

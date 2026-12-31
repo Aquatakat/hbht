@@ -9,23 +9,41 @@ namespace HBHT.Plugins.Forms;
 /// <param name="Key">What a command calls it.</param>
 /// <param name="Label">What the editor does.</param>
 /// <param name="Description">What's in it, in a sentence.</param>
-/// <param name="Elements">Its elements in <see cref="MenuEdits.Whole"/>, which is the screen, as a menu of 240 units has them.</param>
-public sealed record MenuBeginning(string Key, MenuKind Kind, string Label, string Description, string Elements)
+/// <param name="Elements">Its elements in <see cref="MenuEdits.Whole"/>, which is the screen, as a menu of 240 units has them. A part's are in whatever holds it.</param>
+/// <param name="Rest">What else its record has, such as a part's parameters, or null for nothing.</param>
+public sealed record MenuBeginning(string Key, MenuKind Kind, string Label, string Description, string Elements, string? Rest = null)
 {
     /// <summary>Puts it in a menu that has just been made.</summary>
     internal void Write(JsonObject menu)
     {
         menu["kind"] = Kind.ToString();
         MenuEdits.Begin(menu);
-        foreach (var (name, element) in JsonNode.Parse(Elements, documentOptions: PluginJson.DocumentOptions)!.AsObject())
-            menu["elements"]![name] = element!.DeepClone();
+        var elements = menu["elements"]!.AsObject();
+        menu.Remove("elements");
+        foreach (var (name, value) in Rest is null ? [] : Read(Rest))
+            menu[name] = value?.DeepClone();
+        foreach (var (name, element) in Read(Elements))
+            elements[name] = element!.DeepClone();
+        menu["elements"] = elements;
+
+        static JsonObject Read(string json) => JsonNode.Parse(json, documentOptions: PluginJson.DocumentOptions)!.AsObject();
     }
 }
 
-/// <summary>What a new menu can begin with, by its kind. A new kind of menu adds its own here.</summary>
-public static class MenuBeginnings
+/// <summary>What a new menu can begin with, by its kind. A new kind of menu adds a line to <see cref="All"/>, and has its own in a file beside this one, as properties with a getter.</summary>
+public static partial class MenuBeginnings
 {
     public static IReadOnlyList<MenuBeginning> All { get; } =
+    [
+        .. Conversations,
+        .. TrekHuds,
+        .. Popups,
+        .. Theatres,
+        .. Pauses,
+        .. Parts,
+    ];
+
+    private static IReadOnlyList<MenuBeginning> Conversations =>
     [
         new("talk", MenuKind.Conversation, "A conversation: a box with a portrait", "A box along the foot of the screen, with whoever speaks at the left of it.", $$"""
             {
@@ -46,6 +64,10 @@ public static class MenuBeginnings
               "choice": { "parent": "choices", "width": "fill", "text": "{choice.text}", "wrap": true, "look": "aidyn:menulook/conversation_choice" }
             }
             """),
+    ];
+
+    private static IReadOnlyList<MenuBeginning> TrekHuds =>
+    [
         new("party", MenuKind.TrekHud, "A HUD: the party, and a compass or the minimap", "The party's portraits in the middle of the foot, and at the right the minimap, or where there's none a compass.", $$"""
             {
               "party": { "parent": "screen", "at": [0.5, 1], "y": { "bind": "raised", "stops": [[0, 48], [1, -8]] }, "glide": 28, "stack": "Row", "rows": { "bind": "party", "as": "member" } },
@@ -63,6 +85,10 @@ public static class MenuBeginnings
               "date": { "parent": "clock", "order": 1, "text": "{date}", "look": "aidyn:menulook/popup_message" }
             }
             """),
+    ];
+
+    private static IReadOnlyList<MenuBeginning> Popups =>
+    [
         new("box", MenuKind.Popup, "A popup: a box in the middle", "What's said, and the answers to a question under it.", """
             {
               "box": { "parent": "screen", "at": [0.5, 0.5], "stack": "Column", "gap": 10, "padding": { "left": 8, "top": 6, "right": 8, "bottom": 6 }, "look": "aidyn:menulook/popup_box" },

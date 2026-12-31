@@ -14,9 +14,17 @@ public static class MenuEdits
 
     private const int FirstLines = 240;
 
-    /// <summary>Gives a new menu an element that's the whole screen, which is what it shows in its one style, the game's first.</summary>
+    private static bool IsPart(JsonObject menu) => menu["kind"]?.ToString() == nameof(MenuKind.Part);
+
+    /// <summary>Gives a new menu an element that's the whole screen, which is what it shows in its one style, the game's first. A part is on no screen, and is the same in every style until it says otherwise.</summary>
     public static void Begin(JsonObject menu)
     {
+        if (IsPart(menu))
+        {
+            menu.Remove("styles");
+            menu["elements"] = new JsonObject();
+            return;
+        }
         menu["styles"] = new JsonObject { [First.ToString()] = new JsonObject { ["height"] = FirstLines, ["root"] = Whole } };
         menu["elements"] = new JsonObject { [Whole] = new JsonObject { ["width"] = "100%", ["height"] = "100%" } };
     }
@@ -54,6 +62,10 @@ public static class MenuEdits
             return;
         var styles = menu["styles"] as JsonObject;
         var shown = (styles ?? []).Select(s => (s.Value as JsonObject)?["root"]?.ToString()).FirstOrDefault(r => r is not null && r != at.Name && elements[r] is JsonObject its && its["parent"] is null);
+        // A part that's in no style shows all of its elements.
+        var isAll = IsPart(menu) && styles is not { Count: > 0 };
+        if (isAll)
+            shown = elements.FirstOrDefault(e => e.Key != at.Name && e.Value is JsonObject its && its["parent"] is null).Key;
         if (at.Parent!.Text == "elements")
         {
             if (shown is not null)
@@ -61,6 +73,8 @@ public static class MenuEdits
                 made["parent"] = shown;
                 return;
             }
+            if (isAll)
+                return;
             if (styles is not { Count: > 0 })
                 menu["styles"] = styles = new JsonObject { [First.ToString()] = new JsonObject { ["height"] = FirstLines } };
             foreach (var its in styles.Select(s => s.Value).OfType<JsonObject>())

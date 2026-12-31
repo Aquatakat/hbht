@@ -489,7 +489,7 @@ Naming the same `music` again starts it over. The first shot has nothing to go o
 
 ## Menus
 
-The conversation box is a **menu**: a record that says what's in it and where, which a mod can change a little or replace. So are [the HUD](#the-hud) you see while exploring and [the popups](#popups) that come up there, and those are the only three so far. A menu is only how something looks. The game itself still decides what's said, which choices there are and what a press does, so a menu of yours can't break a conversation, and saves don't mind which menu they were made with.
+The conversation box is a **menu**: a record that says what's in it and where, which a mod can change a little or replace. So are [the HUD](#the-hud) you see while exploring, [the popups](#popups), the Theater page of the System tab, and [what's round the pause menu's tabs](#the-pause-menu), and those are the only five so far. A menu is only how something looks. The game itself still decides what's said, which choices there are and what a press does, so a menu of yours can't break a conversation, and saves don't mind which menu they were made with.
 
 **Open a menu in the editor to work on it.** Its Preview shows it as the game draws it, and changes as you do. Above it you pick what's being said: a short line, a long one, choices, someone with no portrait. The last list is the [styles](#styles) it can be in. Click on anything in it to see that part's fields, and click again for what's behind it. The list beside it has every part, also those that draw nothing or are hidden just then. Open a menu look or a menu style and you see it on a menu that uses it.
 
@@ -711,7 +711,7 @@ To do without the minimap, take its elements out: `"minimap": null, "plan": null
 
 ### Popups
 
-A message such as how much gold you picked up, what a trap did, and a trap's question are all `aidyn:menu/popup`. Its `text` is what's said and its `choices` are the answers, as a conversation's are, and [the table](systems/menus.md#popup) has the rest. This makes the message's box blue, with a line round it, and its text gold:
+A message such as how much gold you picked up, what a trap did, and a question such as a trap's are all `aidyn:menu/popup`, wherever they come up: over the world, the pause menu, a shop or the title. Its `text` is what's said and its `choices` are the answers, as a conversation's are, and [the table](systems/menus.md#popup) has the rest. This makes the message's box blue, with a line round it, and its text gold:
 
 ```jsonc
 [
@@ -720,7 +720,87 @@ A message such as how much gold you picked up, what a trap did, and a trap's que
 ]
 ```
 
-If you make one of your own, give it somewhere to show `choices`. Without them the player can't see what they're answering, though the buttons still work. `fadeIn` and `fadeOut` are only how it looks: the game takes a press a fifteenth of a second after it comes up, and goes on as soon as it's closed.
+If you make one of your own, give it somewhere to show `choices`. Without them the player can't see what they're answering, though the buttons still work. To have some look different from the rest, go by `about`, which names what the popup is about: `"visible": { "bind": "about", "is": "MustTake" }` is only for what must be taken. `fadeIn` and `fadeOut` are only how it looks: the game takes a press a fifteenth of a second after it comes up, and goes on as soon as it's closed.
+
+### Long lists, and things to click
+
+This keeps a conversation's choices to four lines or so, however many there are, and has each new line fade in over the last:
+
+```jsonc
+{ "patch": "aidyn:menu/conversation", "elements": {
+  "choices": { "maxHeight": 56, "scroll": { "ticks": 8 }, "ease": "Out" },
+  "more": { "parent": "box", "order": 3, "at": [0, 1], "x": 24, "y": -8, "text": "more", "look": "aidyn:menulook/conversation_choice", "visible": { "bind": "choices.below" } },
+  "line": { "change": { "on": "line", "ticks": 10 } }
+} }
+```
+
+- **`scroll`** has a list show as many rows as there's room for and follow the cursor, here in 8 ticks. The mouse's wheel turns it too, and leaves the cursor behind unless you give it `"carriesCursor": true`. The list needs a `width`, and a `height` or a `maxHeight`.
+- **`choices.above`** and **`choices.below`** are there for every list, and say whether it has more that way.
+- **`ease`** is how it gets there: `Even`, `Out`, which slows down as it arrives, or `InOut`.
+- **`change`** has what was there go as something new comes, whenever what `on` names is different. It fades, or with `"how": "Slide"` and an `x` or a `y` moves out as the new one moves in beside it. Put whatever it slides in an element with `"clip": {}`, or it's seen going all the way.
+
+`press` makes something of your menu a button for the mouse, that asks the game for one of [the things that kind of menu can](systems/menus.md#what-a-menu-asks-for). This is a cross in the corner of a message that closes it:
+
+```jsonc
+{ "patch": "aidyn:menu/popup", "elements": {
+  "cross": { "parent": "message", "order": 1, "at": [1, 0], "x": 10, "y": -8, "text": "x", "look": "aidyn:menulook/popup_message", "press": "back" }
+} }
+```
+
+A text can have a shadow, in its look: `"shadow": { "color": [0, 0, 0, 160] }`.
+
+To see any of it on its way: `hbht-cli mod picture aidyn:menu/conversation half.png --situation short-line --then long-line --ticks 5`.
+
+### The pause menu
+
+`aidyn:menu/pause` is what's round the tabs: the world darkened, the scroll they're on, and how they slide. What's on them is the game's own still, which a menu puts somewhere with `screen`. The scroll is a part of its own, `aidyn:menu/scroll`, so a change to it is a small one. This lights its rollers blue:
+
+```jsonc
+[
+  { "patch": "aidyn:menu/scroll",
+    "elements": {
+      "left_end": { "scene": { "light": { "own": false, "ambient": [60, 70, 130, 255], "lamps": [{ "color": [150, 180, 255, 255], "from": [-1, 1, 0] }] } } },
+      "right_end": { "scene": { "light": { "own": false, "ambient": [60, 70, 130, 255], "lamps": [{ "color": [150, 180, 255, 255], "from": [1, 1, 0] }] } } }
+    } }
+]
+```
+
+The paper's edges go with the rollers. For one that stays where it is instead, take its roller away and give the edge a place: `"left_end": null, "paper": { "clip": { "left": 40, "follow": { "left": null } } }` starts the paper 40 from the screen's left, and it unrolls to the right.
+
+And this has no scroll at all: a dark window at the screen's own pixels that comes up as the world darkens, whose tabs fade from one to the next:
+
+```jsonc
+[
+  { "id": "mymod:menulook/night", "box": { "fill": [8, 10, 30, 255] } },
+  { "id": "mymod:menulook/window", "box": { "fill": [60, 50, 40, 255], "corners": { "topLeft": 40, "topRight": 40, "bottomLeft": 40, "bottomRight": 40 }, "border": 3, "borderColor": [200, 170, 110, 255] } },
+  { "id": "mymod:menu/pause", "kind": "Pause", "resolution": "Native",
+    "styles": { "aidyn:menustyle/original": { "height": 1080, "root": "screen" } },
+    "tracks": { "up": { "stops": { "away": 0, "there": 15 } } },
+    "transitions": {
+      "opening": { "moves": [{ "track": "up", "from": "away", "to": "there" }], "input": 10, "meanwhile": true },
+      "closing": { "moves": [{ "track": "up", "to": "away" }], "meanwhile": true }
+    },
+    "elements": {
+      "screen": { "width": "100%", "height": "100%" },
+      "dark": { "parent": "screen", "width": "100%", "height": "100%", "look": "mymod:menulook/night", "opacity": { "bind": "dark", "stops": [[0, 0], [1, 0.7]] } },
+      "window": { "parent": "screen", "order": 1, "at": [0.5, 0.5], "width": 1460, "height": 1040, "look": "mymod:menulook/window", "visible": { "bind": "shown" }, "group": true,
+        "opacity": { "bind": "up", "stops": [[0, 0], [15, 1]] }, "shift": { "y": { "bind": "up", "stops": [[0, 60], [15, 0]] } }, "clip": {} },
+      "system": { "parent": "window", "at": [0.5, 0.5], "width": 1440, "height": 1080, "visible": { "bind": "tabs.system" }, "opacity": { "bind": "tab.position", "stops": [[0, 1], [0.5, 0]] }, "screen": { "show": "system" } },
+      "party": { "parent": "window", "at": [0.5, 0.5], "width": 1440, "height": 1080, "visible": { "bind": "tabs.party" }, "opacity": { "bind": "tab.position", "stops": [[0.5, 0], [1, 1], [1.5, 0]] }, "screen": { "show": "party" } },
+      "world": { "parent": "window", "at": [0.5, 0.5], "width": 1440, "height": 1080, "visible": { "bind": "tabs.world" }, "opacity": { "bind": "tab.position", "stops": [[1.5, 0], [2, 1]] }, "screen": { "show": "world" } },
+      "journal": { "parent": "screen", "order": 2, "width": "100%", "height": "100%", "visible": { "bind": "shown" }, "screen": { "show": "journal" } }
+    } },
+  { "patch": "aidyn:game/0", "menus": { "Pause": "mymod:menu/pause" } }
+]
+```
+
+- **A tab is as large as the game's,** 320 by 240 of its pixels. The original style has 240 of those to a screen, so here, where the screen is 1,080 tall, it's 1,440 by 1,080.
+- **`tab.position`** is 0 on the System tab, 1 on the Party tab and 2 on the World tab, and between them as they slide. `tabs.system` and the others say which there are, as a battle has no World tab and a shop has only the Party tab.
+- **`input`** is how many ticks it is before the player can press anything. `meanwhile` has it come up while the world darkens, rather than after.
+- **`opening` and `closing`** are for every tab. `opening_system`, `opening_party`, `opening_world` and `opening_alone`, a shop's, are for one, and there's a `closing_` for each.
+- **It opens and closes whatever you write:** nothing takes longer than ten seconds, and with no transitions it's there at once.
+
+`hbht-cli mod picture mymod:menu/pause up.png --situation opening --ticks 8` is a picture of it 8 ticks in, and the editor's page of it opens, slides and closes it, and can be held at any tick.
 
 ### Buttons in a text
 
@@ -811,6 +891,64 @@ This is a whole HUD in one file, `records/hud.json`, with none of your own art i
 - The last record has the game use it.
 
 To see it: `hbht-cli mod picture mymod:menu/hud hud.png --situation night --pad`.
+
+### Parts: made once, used in many places
+
+A frame, a button or a member's card that several menus have can be a menu of its own, whose kind is `Part`. Others hold it, and tell it what's different each time. Here's a plate with a title over whatever's put in it. The conversation box has two of them over it, one round the speaker's portrait and a fainter one round what they say:
+
+```jsonc
+[
+  { "id": "mymod:menulook/plate", "color": [255, 225, 150, 255], "box": { "fill": [20, 30, 70, 255], "border": 1, "borderColor": [190, 160, 90, 255] } },
+  { "id": "mymod:menu/plate", "kind": "Part", "resolution": "Lines",
+    "parameters": {
+      "title": { "kind": "Text", "label": "What it says at the top" },
+      "solid": { "kind": "Measure", "otherwise": 1 }
+    },
+    "elements": {
+      "plate": { "stack": "Column", "gap": 2, "padding": { "left": 4, "top": 4, "right": 4, "bottom": 4 }, "look": "mymod:menulook/plate", "group": true, "opacity": { "bind": "solid" } },
+      "title": { "parent": "plate", "text": "{title}", "look": "aidyn:menulook/conversation_line" },
+      "inside": { "parent": "plate", "order": 1, "slot": true }
+    } },
+  { "patch": "aidyn:menu/conversation", "elements": {
+      "who": { "parent": "box", "at": [0, 0], "pivot": [0, 1], "y": -8, "menu": "mymod:menu/plate", "with": { "title": { "bind": "speaker.name" } } },
+      "who_face": { "parent": "who", "image": { "bind": "speaker.portrait", "otherwise": "aidyn:image/0x0125" } },
+      "note": { "parent": "box", "at": [1, 0], "pivot": [1, 1], "y": -8, "menu": "mymod:menu/plate", "with": { "title": "Said", "solid": 0.6 } },
+      "note_text": { "parent": "note", "width": 80, "wrap": true, "text": "{line}", "look": "aidyn:menulook/conversation_line" }
+    } }
+]
+```
+
+- **`parameters`** are what it's told, each with its kind: `Text`, `Flag`, `Image`, `Number`, `Measure` for a number that needn't be whole, or `Command` for [what a click asks for](#long-lists-and-things-to-click). In the part they're names like any other. `otherwise` is what one is if it isn't told, and one without has to be, but for a picture or a command.
+- **`menu`** has an element hold the part, and **`with`** tells it: a value, or a `bind` to something the menu knows. For what changes all the time, as `heading` does, the parameter needs `"moves": true`.
+- **`slot`** is where everything goes that's in the element holding the part, as the portrait is in `who`. What's there can go by anything the menu knows. The part itself knows only what it's told.
+- **`group`** has the plate fade as one picture. Without it, at 0.6 the blue would show through the text, and anything under anything else would show through that.
+- A part can hold others. The editor shows one by itself, with each parameter's label where it isn't told anything.
+
+### Something in 3D
+
+An element can show an actor or a scene, the game's or [your own](#models), with `scene`. This has Alaron walking beside the conversation box, in a plate that opens like a pair of doors as the box comes up:
+
+```jsonc
+[
+  { "id": "mymod:menulook/stage", "box": { "fill": [40, 50, 80, 255] } },
+  { "patch": "aidyn:menu/conversation",
+    "tracks": { "doors": { "stops": { "shut": 0, "open": 20 } } },
+    "transitions": { "opening": { "moves": [{ "track": "doors", "from": "shut", "to": "open" }] }, "closing": { "moves": [{ "track": "doors", "to": "shut" }] } },
+    "elements": {
+      "doors": { "parent": "box", "at": [1, 0], "pivot": [1, 1], "y": -8, "width": 70, "height": 100,
+        "clip": { "left": { "bind": "doors", "stops": [[0, 35], [20, 0]] }, "right": { "bind": "doors", "stops": [[0, 35], [20, 0]] } } },
+      "stage": { "parent": "doors", "width": "fill", "height": "fill", "look": "mymod:menulook/stage",
+        "scene": { "of": "aidyn:actor/0x25F9", "request": "aidyn:request/2", "turn": 30 } }
+    } }
+]
+```
+
+- **`of`** is what's shown. An actor does what `request` asks, over and over, or stands idle; a scene plays an `animation`.
+- With no **`camera`** all of it is in sight, from the front. `"camera": { "at": [0, 1.6, 2], "aim": [0, 1.5, 0] }` puts one somewhere, in the model's own units.
+- With no **`light`** it's lit from the front. `ambient` and `lamps` are for your own: `"light": { "ambient": [90, 90, 120, 255], "lamps": [{ "color": [255, 220, 160, 255], "from": [1, 1, 1] }] }`.
+- **`show`** has only some of its parts drawn, by the names in its model, or those that `parts` in the actor's record gives them.
+- **`tracks`** are lines that things move along, a step a tick, and **`transitions`** send them from stop to stop as the menu opens and closes. Anything that can go by the way the camera looks can go by one: `opacity`, `shift`, `turn` and the rest.
+- **`clip`** cuts off what's in the element at its edges, or further in. An edge can go by a part of a 3D scene too: [the format](systems/menus.md#edges) has how.
 
 ### If something's wrong
 

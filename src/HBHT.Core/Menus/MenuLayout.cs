@@ -28,6 +28,9 @@ public sealed record MenuPiece(string Element, int Row, ScreenRect Box, ScreenRe
     /// <summary>What it's drawn wherever that goes: itself, or the nearest it's in that isn't simply drawn where it's laid out. Null for neither.</summary>
     internal MenuMover? Mover { get; init; }
 
+    /// <summary>The picture it's on with the rest of what it's in, which fades as one, or null for none.</summary>
+    public MenuGroup? Group { get; init; }
+
     /// <summary>The buttons in its text, by their place in its insets.</summary>
     public IReadOnlyList<MenuButton> Buttons { get; init; } = [];
 
@@ -38,6 +41,12 @@ public sealed record MenuPiece(string Element, int Row, ScreenRect Box, ScreenRe
     internal MenuClip? Cut { get; init; }
     internal MenuClip? CutInside { get; init; }
 
+    /// <summary>Its 3D scene, or null for none.</summary>
+    public MenuShownScene? Scene { get; init; }
+
+    /// <summary>The game's own screen that's in it, or null for none.</summary>
+    public MenuShownScreen? Screen { get; init; }
+
     /// <summary>The minimap, for an element that shows it.</summary>
     internal MenuMinimap? Map { get; init; }
 
@@ -45,19 +54,50 @@ public sealed record MenuPiece(string Element, int Row, ScreenRect Box, ScreenRe
     internal bool MovesItself { get; init; }
 }
 
-/// <summary>An element that cuts off what's in it at its edges, wherever those are now.</summary>
-internal sealed class MenuClip(ScreenRect box, MenuMover? mover, bool movesItself, MenuClip? above)
+/// <summary>A side of a clip that isn't simply the element's: how far in it is, and the part of a scene that it goes by.</summary>
+/// <param name="Scene">The element that has the scene, or null for the clip's own side.</param>
+internal readonly record struct MenuClipSide(MenuNumber In, string? Scene = null, string? Part = null);
+
+/// <summary>An element that cuts off what's in it at its edges, wherever those are now, or at others.</summary>
+/// <param name="sides">Its left, top, right and bottom, or null for its own four.</param>
+internal sealed class MenuClip(ScreenRect box, MenuMover? mover, bool movesItself, MenuClip? above, MenuClipSide[]? sides = null)
 {
+    public MenuMover? Mover => mover;
+
     /// <summary>Its edges now, within those it's in.</summary>
     public MenuRect Now { get; private set; }
 
-    /// <summary>Works its edges out, once those of what it's in have been.</summary>
-    /// <param name="onQuarters">Whether they go on quarters of a unit.</param>
-    public void Step(bool onQuarters)
+    private static readonly MenuRect Everywhere = new(-MenuRecord.Furthest * 4, -MenuRecord.Furthest * 4, MenuRecord.Furthest * 4, MenuRecord.Furthest * 4);
+    private bool _isJoined;
+    private MenuClip? _joined;
+
+    /// <summary>Has it cut as another does from now on, or not at all.</summary>
+    public void JoinTo(MenuClip? other) => (_isJoined, _joined) = (true, other);
+
+    /// <summary>Works its edges out, once those of what it's in have been, and what it goes by.</summary>
+    /// <param name="by">Whether they go on quarters of a unit, as what moves does on a screen of the menus' lines, and on whole ones where a scene says where they are.</param>
+    /// <param name="its">What it was laid out with, whose scenes its sides go by.</param>
+    public void Step(in MenuStep by, MenuMade its)
     {
-        Now = MenuDrawn.Moved(box, mover, movesItself, onQuarters);
+        if (_isJoined)
+        {
+            Now = _joined?.Now ?? Everywhere;
+            return;
+        }
+        Now = MenuDrawn.Moved(box, mover, movesItself, by.OnLines);
+        if (sides is not null)
+            Now = new(Side(0, Now.Left, 1, by), Side(1, Now.Top, 1, by), Side(2, Now.Right, -1, by), Side(3, Now.Bottom, -1, by));
         if (above is not null)
             Now = Now.Within(above.Now);
+
+        float Side(int i, float own, int inward, in MenuStep by)
+        {
+            var side = sides[i];
+            if (side.Scene is { } scene && its.PlaceOf(by.Scenes, scene, side.Part!) is { } part)
+                own = i % 2 == 0 ? part.X : part.Y;
+            own = MenuBinding.Finite(own + side.In.Now(by.Moving) * inward);
+            return !by.OnLines ? own : side.Scene is null ? MathF.Floor(own * 4) / 4 : MathF.Round(own);
+        }
     }
 }
 
@@ -73,7 +113,7 @@ public readonly record struct MenuRowPlace(string List, int Row, ScreenRect Plac
     /// <summary>Whether a point is on it as it's drawn now.</summary>
     internal bool IsAt(float x, float y)
     {
-        if (Mover is { Opacity: <= 0 } || Cut?.Now is { } cut && !(x >= cut.Left && x < cut.Right && y >= cut.Top && y < cut.Bottom))
+        if (Mover is { Shown: <= 0 } || Cut?.Now is { } cut && !(x >= cut.Left && x < cut.Right && y >= cut.Top && y < cut.Bottom))
             return false;
         (x, y) = (x - (Mover?.Dx ?? 0), y - (Mover?.Dy ?? 0));
         return x >= Place.Left && x < Place.Right && y >= Place.Top && y < Place.Bottom;
@@ -115,6 +155,22 @@ internal static class MenuLayout
         /// <summary>How solid it is, but for what's worked out as it's drawn.</summary>
         public float Opacity = 1;
         public MenuMover? Mover;
+        public MenuShownScene? Scene;
+        public MenuShownScreen? Screen;
+        public MenuClipSide[]? Sides;
+        public MenuChanger? Changer;
+        public Scrolling? Scrolling;
+
+        /// <summary>What a press on it asks for, and the list whose row it's in.</summary>
+        public MenuCommandInfo? Command;
+        public string? List;
+
+        /// <summary>For a row that's known by something wherever it goes, that, and the list it's in.</summary>
+        public object? Key;
+        public Node? Holder;
+
+        /// <summary>Whether what it's in has changed, so that it has nothing to come from.</summary>
+        public bool IsNew;
 
         /// <summary>The width of its text's longest line, were it never wrapped.</summary>
         public int TextWidth;
@@ -131,124 +187,89 @@ internal static class MenuLayout
 
     /// <summary>Lays a menu out on a screen.</summary>
     /// <param name="imageSize">How many pixels an image is, before it's scaled.</param>
-    public static void Lay(MenuPlan plan, IMenuModel model, Func<RecordId, (int Width, int Height)> imageSize, ButtonPrompts prompts, int width, int height, Laid laid)
+    public static void Lay(PluginSet plugins, MenuPlan plan, IMenuModel model, Func<RecordId, (int Width, int Height)> imageSize, ButtonPrompts prompts, int width, int height, Laid laid)
     {
         laid.Clear();
         var screen = new Node(null, Plain, -1);
-        Fill(screen, plan.Parts, new Scope(model, null, null, -1), (imageSize, prompts), plan.Scale, null, laid);
+        Fill(screen, plan.Parts, ScopeOf(plan, model) with { Scrollers = laid.Since.Scrollers }, (imageSize, prompts, plugins), plan.Scale, null, laid);
         (screen.Width, screen.Height) = (Bound(width), Bound(height));
         Widths(screen);
         Heights(screen);
         Places(screen);
-        foreach (var mover in laid.Movers)
-            Place(mover);
-        Collect(screen, 1, null, null, laid);
+        for (var i = 0; i < laid.Movers.Count; i++)
+        {
+            if (laid.Nodes[i] is (Node node, Node holder))
+                Place(laid.Movers[i], node, holder);
+        }
+        Collect(screen, 1, null, null, null, laid);
+        laid.CopyScenes();
         if (laid.Places is not null)
             Note(screen, null, true, null, laid.Places);
 
         // Where each is in what it's in, whose own moves are its own.
-        void Place((MenuMover Mover, object Node, object In) of)
+        static void Place(MenuMover mover, Node node, Node holder)
         {
-            var (node, holder) = ((Node)of.Node, (Node)of.In);
-            of.Mover.Go(MenuChannel.X, node.X - holder.X);
-            of.Mover.Go(MenuChannel.Y, node.Y - holder.Y);
-            of.Mover.Go(MenuChannel.Width, node.Width);
-            of.Mover.Go(MenuChannel.Height, node.Height);
+            mover.Go(MenuChannel.X, node.X - holder.X);
+            mover.Go(MenuChannel.Y, node.Y - holder.Y);
+            mover.Go(MenuChannel.Width, node.Width);
+            mover.Go(MenuChannel.Height, node.Height);
+            if (node.Changer is { } changer)
+                (changer.X, changer.Y) = (holder.X, holder.Y);
         }
     }
+
+    /// <summary>What a layout goes on from.</summary>
+    /// <param name="Before">The last, for what changes, or null for one that starts afresh.</param>
+    /// <param name="IsSeen">Whether that was there to be seen.</param>
+    /// <param name="From">The tick that what's otherwise sets out at.</param>
+    /// <param name="IsAtOnce">Whether its lists are at their cursors at once.</param>
+    internal readonly record struct Passed(Laid? Before, bool IsSeen, int From, bool IsAtOnce, MenuScrollers Scrollers);
 
     /// <summary>What a menu comes to on a screen, in the lists of whoever has it laid out.</summary>
     /// <param name="maps">What shows the minimap, by the elements' names.</param>
     /// <param name="places">Has where every element that's there is, drawn or not, or null where no one asks.</param>
-    internal sealed class Laid(IReadOnlyList<MenuMinimap> maps, List<MenuPlace>? places)
+    internal sealed class Laid(IReadOnlyList<MenuMinimap> maps, List<MenuPlace>? places) : MenuMade
     {
-        /// <summary>What it draws, in order.</summary>
-        public List<MenuPiece> Pieces { get; } = [];
-
         /// <summary>Its lists' rows.</summary>
         public List<MenuRowPlace> Rows { get; } = [];
 
         public List<MenuPlace>? Places => places;
 
-        /// <summary>What isn't simply drawn where it's laid out, each after what it's in, with the nodes that are its own and what it's in's.</summary>
-        public List<(MenuMover Mover, object Node, object In)> Movers { get; } = [];
+        /// <summary>What it goes on from, which is to be said before each layout.</summary>
+        public Passed Since { get; set; } = new(null, false, 0, true, new MenuScrollers());
 
-        /// <summary>What cuts off what's in it, each after what it's in. Empty where nothing moves.</summary>
-        public List<MenuClip> Clips { get; } = [];
+        /// <summary>By the places of <see cref="MenuMade.Movers"/>, the nodes that are its own and what it's in's, which what scrolls a list's rows has none of.</summary>
+        public List<(object Node, object In)?> Nodes { get; } = [];
+
+        /// <summary>What can be pressed, in the order it's drawn.</summary>
+        public List<MenuPressPlace> Presses { get; } = [];
+
+        /// <summary>The windows of the lists that scroll.</summary>
+        public List<(MenuScroller Scroller, MenuClip Window, MenuMover Mover)> Windows { get; } = [];
+
+        /// <summary>Whether a clip's edges are anywhere but at its element's.</summary>
+        public bool HasSides { get; set; }
 
         public MenuMinimap? MapOf(string element) => maps.FirstOrDefault(m => m.Name == element);
 
-        public void Clear()
+        public override void Clear()
         {
-            Pieces.Clear();
+            base.Clear();
             Rows.Clear();
             places?.Clear();
-            Movers.Clear();
-            Clips.Clear();
+            Nodes.Clear();
+            Presses.Clear();
+            Windows.Clear();
+            HasSides = false;
         }
     }
 
     // ---- What's there ------------------------------------------------------------------------------------------------------
 
-    /// <summary>What names mean where an element is: the model's values, and a row's.</summary>
-    private readonly record struct Scope(IMenuModel Model, MenuListInfo? List, string? As, int Row)
-    {
-        public object? this[string name]
-        {
-            get
-            {
-                if (List is not null && name.StartsWith(As + ".", StringComparison.Ordinal))
-                {
-                    var own = name[(As!.Length + 1)..];
-                    return List.Values.Any(v => v.Name == own) ? Model.Value(List.Name, Row, own) : null;
-                }
-                var known = MenuModels.Of(Model.Kind);
-                return known.Value(name) is not null ? Model.Value(name) : known.List(name) is not null ? Model.Rows(name) : null;
-            }
-        }
-
-        /// <summary>Whether a value holds something: a flag that's on, or a text, picture, number or list that isn't empty.</summary>
-        private bool Holds(string name) => this[name] is not (null or false or 0 or 0f or "");
-
-        /// <summary>Whether what goes by a gate is there.</summary>
-        public bool Opens(MenuGate gate)
-        {
-            if (gate.Is is not { } numbers)
-                return Holds(gate.Bind) != gate.Inverted;
-            var value = this[gate.Bind];
-            return (value is int or float or bool && numbers.Any(n => MenuBinding.Number(value) == n)) != gate.Inverted;
-        }
-
-        public bool Is(MenuValue<bool>? value) => value is { } its && (its.Bind is { } bind ? MenuBinding.Number(this[bind]) != 0 : its.Given == true);
-
-        public int? Whole(MenuValue<int>? value) => value is not { } its ? null
-            : its.Bind is { } bind ? (int)Math.Clamp(MathF.Round(MenuBinding.At(its, MenuBinding.Number(this[bind])), MidpointRounding.AwayFromZero), -MenuRecord.Furthest * 4, MenuRecord.Furthest * 4) : its.Given;
-
-        public MenuSize? Size(MenuValue<MenuSize>? value)
-        {
-            if (value is not { Bind: { } bind } its)
-                return value?.Given;
-            var size = MenuBinding.At(its, MenuBinding.Number(this[bind]));
-            return size.Kind == MenuSizeKind.Pixels ? size with { Value = Math.Clamp(MathF.Round(size.Value, MidpointRounding.AwayFromZero), 0, MenuRecord.Furthest) } : size;
-        }
-
-        /// <summary>A number of an element's own, or null for one that goes by a moving value, whose is asked for as it's drawn.</summary>
-        public float? Now(MenuValue<float>? value, float otherwise)
-        {
-            if (value is not { } its)
-                return otherwise;
-            if (its.Bind is not { } bind)
-                return MenuBinding.Finite(its.Given ?? otherwise);
-            return IsMoving(bind) ? null : MenuBinding.At(its, MenuBinding.Number(this[bind]));
-        }
-
-        public bool IsMoving(string name) => MenuModels.Of(Model.Kind).Value(name) is { IsMoving: true };
-    }
-
     /// <summary>What an element is moved by, with where each part of it is to be but its place, which isn't known yet.</summary>
-    private static MenuMover MoverOf(MenuPlan.Part part, int row, MenuMover? above, Scope scope)
+    private static MenuMover MoverOf(MenuPlan.Part part, Node node, MenuMover? above, MenuScope scope)
     {
-        var (e, mover) = (part.Element, new MenuMover(part, row, above));
+        var (e, mover) = (part.Element, new MenuMover(part, node.Row, above, node.Key) { IsNew = node.IsNew });
         Go(MenuChannel.ShiftX, e.Shift?.X, 0);
         Go(MenuChannel.ShiftY, e.Shift?.Y, 0);
         Go(MenuChannel.Angle, e.Orbit?.Angle, 0);
@@ -259,8 +280,8 @@ internal static class MenuLayout
         Go(MenuChannel.Opacity, part.Fades ? e.Opacity : null, 1);
         if (e.Tint is { Bind: { } bind } tint)
         {
-            if (scope.IsMoving(bind))
-                mover.Follow(tint);
+            if (scope.MovingBy(bind) is { } moving)
+                mover.Follow(tint, moving);
             else
                 mover.Go(MenuBinding.At(tint, MenuBinding.Number(scope[bind])));
         }
@@ -273,14 +294,17 @@ internal static class MenuLayout
             if (scope.Now(value, otherwise) is { } now)
                 mover.Go(channel, now);
             else
-                mover.Follow(channel, value!.Value);
+                mover.Follow(channel, value!.Value, scope.MovingBy(value.Value.Bind!)!.Value);
         }
     }
 
     /// <summary>Whether an element that shows the minimap has it whole, there or not.</summary>
-    public static bool IsWhole(MenuPlan.Part part, IMenuModel model) => new Scope(model, null, null, -1).Is(part.Element.Map?.Whole);
+    public static bool IsWhole(MenuPlan plan, MenuPlan.Part part, IMenuModel model) => ScopeOf(plan, model).Is(part.Element.Map?.Whole);
 
-    private static void Fill(Node node, List<MenuPlan.Part> parts, Scope scope, (Func<RecordId, (int Width, int Height)> ImageSize, ButtonPrompts Prompts) from, float scale, MenuMover? above, Laid laid)
+    /// <summary>What names mean in a menu's own elements. A part that's looked at by itself is told nothing.</summary>
+    private static MenuScope ScopeOf(MenuPlan plan, IMenuModel model) => new(model, plan.Model, Held: plan.Menu.Kind == MenuKind.Part ? new MenuHeld(plan.Menu, plan.Model, null) : null);
+
+    private static void Fill(Node node, List<MenuPlan.Part> parts, MenuScope scope, (Func<RecordId, (int Width, int Height)> ImageSize, ButtonPrompts Prompts, PluginSet Plugins) from, float scale, MenuMover? above, Laid laid)
     {
         foreach (var part in parts)
         {
@@ -291,11 +315,36 @@ internal static class MenuLayout
             {
                 IsChosen = node.IsChosen, AskedWidth = scope.Size(e.Width), AskedHeight = scope.Size(e.Height), MinWidth = scope.Whole(e.MinWidth) ?? 0, MinHeight = scope.Whole(e.MinHeight) ?? 0,
                 MaxWidth = scope.Whole(e.MaxWidth), MaxHeight = scope.Whole(e.MaxHeight), OffX = scope.Whole(e.X) ?? 0, OffY = scope.Whole(e.Y) ?? 0,
-                Opacity = part.Fades ? 1 : scope.Now(e.Opacity, 1) ?? 1, Mover = part.Moves || part.Fades ? MoverOf(part, node.Row, above, scope) : null,
+                Opacity = part.Fades ? 1 : scope.Now(e.Opacity, 1) ?? 1,
+                Key = node.Key, IsNew = node.IsNew, List = node.List,
             };
             node.In.Add(made);
+            if (part.Element.Change is { } change)
+            {
+                // What it goes by says whether it's new itself, and what goes with it then is.
+                object?[] values = [.. change.On.Take(MenuChange.Most).Select(name => scope[name])];
+                made.IsNew |= MenuChanger.IsOther(part, node.Row, node.Key, values, laid.Since.Before);
+                made.Changer = new MenuChanger(part, node.Row, node.Key, values, made.Mover = MoverOf(part, made, above, scope));
+                if (!node.IsNew)
+                    made.Changer.GoOn(laid.Since.Before, laid.Since.IsSeen, laid.Since.From);
+                laid.Changers.Add(made.Changer);
+            }
+            else if (part.Moves || part.Fades)
+                made.Mover = MoverOf(part, made, above, scope);
+            if (e.Press is { } press && scope.Command(press) is { } command && (command.Takes != MenuCommandTakes.Row || command.List == node.List))
+                made.Command = command;
             if (made.Mover is { } mover)
-                laid.Movers.Add((mover, made, node));
+            {
+                laid.Movers.Add(mover);
+                // One in a row that's known goes from where that was in the list to where it is.
+                laid.Nodes.Add((made, node.IsRow && node.Key is not null ? node.Holder! : node));
+            }
+            if (e.Scene is { } shown)
+                made.Scene = new MenuShownScene(part.Name, shown, from.Plugins, scope);
+            if (e.Screen is { } screen)
+                made.Screen = new MenuShownScreen(screen, scope);
+            if (e.Clip is { } edges && edges != new MenuClipping())
+                (made.Sides, laid.HasSides) = (SidesOf(edges, scope), true);
             if (part.Layout is { } layout)
             {
                 List<MenuButton>? buttons = part.Buttons.Count > 0 ? [] : null;
@@ -312,17 +361,32 @@ internal static class MenuLayout
             }
             if (e.Rows is not { } rows)
             {
-                Fill(made, part.Parts, scope, from, scale, made.Mover ?? above, laid);
+                Fill(made, part.Parts, part.Held is { } held ? new MenuScope(scope.Model, held.Model, Held: held, Outer: scope, Prefix: part.Name + ".") : scope, from, scale, made.Mover ?? above, laid);
+                // What's in the element that holds the part means there what it says.
+                if (part.Slotted.Count > 0 && scope.Outer is { } outer)
+                    Fill(made, part.Slotted, outer, from, scale, made.Mover ?? above, laid);
                 continue;
             }
-            if (MenuModels.Of(scope.Model.Kind).List(rows.Bind) is not { } list)
+            if (scope.Known.List(rows.Bind) is not { } list)
                 continue;
             var (count, cursor) = (scope.Model.Rows(list.Name), list.HasCursor ? scope.Model.Cursor(list.Name) : -1);
-            for (var i = 0; i < count; i++)
+            if (e is { Scroll: not null, Stack: MenuStack.Column })
             {
-                var row = new Node(null, Plain, i) { IsChosen = i == cursor };
-                made.In.Add(row);
-                Fill(row, part.Parts, new Scope(scope.Model, list, rows.As, i), from, scale, made.Mover ?? above, laid);
+                var scroller = laid.Since.Scrollers.For(part, list.Name, out var isNew);
+                made.Scrolling = new Scrolling(scroller, part, count, cursor, isNew || made.IsNew || laid.Since.IsAtOnce || !laid.Since.IsSeen, laid, new MenuMover(part, node.Row, made.Mover ?? above, null, scroller),
+                    [from.Prompts.Version, .. part.OtherNames.Select(name => scope[name])], (i, name) => At(i)[name], RowOf);
+                continue;
+            }
+            for (var i = 0; i < count; i++)
+                made.In.Add(RowOf(i, made.Mover ?? above, laid));
+
+            MenuScope At(int i) => scope with { List = list, As = rows.As, Row = i };
+
+            Node RowOf(int i, MenuMover? within, Laid into)
+            {
+                var row = new Node(null, Plain, i) { IsChosen = i == cursor, List = list.Name, Key = list.Key is { } key ? scope.Model.Value(list.Name, i, key) : null, Holder = made, IsNew = made.IsNew };
+                Fill(row, part.Parts, At(i), from, scale, within, into);
+                return row;
             }
         }
 
@@ -342,7 +406,65 @@ internal static class MenuLayout
         static int Rounded(float size) => Bound((long)MathF.Round(size, MidpointRounding.AwayFromZero));
     }
 
-    private static string TextOf(IReadOnlyList<MenuTextPart> parts, Scope scope, Func<string, string> button)
+    private static MenuClipSide[] SidesOf(MenuClipping clip, MenuScope scope)
+    {
+        return [Side(clip.Left, clip.Follow?.Left), Side(clip.Top, clip.Follow?.Top), Side(clip.Right, clip.Follow?.Right), Side(clip.Bottom, clip.Follow?.Bottom)];
+
+        MenuClipSide Side(MenuValue<float>? by, string? follows)
+        {
+            var into = scope.Number(by, 0);
+            return follows?.LastIndexOf('.') is > 0 and var dot ? new(into, scope.Prefix + follows[..dot], follows[(dot + 1)..]) : new(into);
+        }
+    }
+
+    /// <summary>A list that scrolls, as it's laid out: its rows are measured once it's known how wide they are, and those in sight are made once it's known how tall it is.</summary>
+    /// <param name="about">What the rows' heights go by besides their own values.</param>
+    /// <param name="value">A row's value, by what an element calls it.</param>
+    /// <param name="rowOf">Makes a row.</param>
+    private sealed class Scrolling(MenuScroller scroller, MenuPlan.Part part, int count, int cursor, bool isAtOnce, Laid laid, MenuMover mover, object?[] about, Func<int, string, object?> value, Func<int, MenuMover?, Laid, Node> rowOf)
+    {
+        public MenuScroller Scroller => scroller;
+        public MenuMover Mover => mover;
+
+        public void Measure(Node node)
+        {
+            var room = Bound(node.Width - Across(node.Padding));
+            scroller.Begin(count, Math.Min(Bound(node.Element.Gap), MenuRecord.Furthest), [room, .. about]);
+            var said = new object?[part.RowNames.Count];
+            Laid? aside = null;
+            Func<int, int> height = row =>
+            {
+                aside ??= new Laid([], null) { Since = laid.Since with { Before = null } };
+                var made = rowOf(row, null, aside);
+                made.Width = room;
+                Widths(made);
+                return HeightIn(made, 0, asContent: true);
+            };
+            for (var i = 0; i < count; i++)
+            {
+                for (var j = 0; j < said.Length; j++)
+                    said[j] = value(i, part.RowNames[j]);
+                scroller.Measure(i, said, height);
+            }
+        }
+
+        public void Show(Node node)
+        {
+            scroller.Settle(Bound(node.Height - Down(node.Padding)), cursor, isAtOnce, laid.Since.From);
+            laid.Movers.Add(mover);
+            laid.Nodes.Add(null);
+            var room = Bound(node.Width - Across(node.Padding));
+            for (var i = 0; i < scroller.Shown.Count; i++)
+            {
+                var row = rowOf(scroller.Shown.First + i, mover, laid);
+                row.Width = room;
+                Widths(row);
+                node.In.Add(row);
+            }
+        }
+    }
+
+    private static string TextOf(IReadOnlyList<MenuTextPart> parts, MenuScope scope, Func<string, string> button)
     {
         string Said(string name) => MenuButtonNames.ActionOf(name) is { } action ? button(action) : scope[name] switch { string s => s, int n => n.ToString(CultureInfo.InvariantCulture), _ => "" };
         if (parts is [var only])
@@ -470,6 +592,7 @@ internal static class MenuLayout
 
     private static void Widths(Node node)
     {
+        node.Scrolling?.Measure(node);
         var room = Bound(node.Width - Across(node.Padding));
         if (IsStack(node, MenuStack.Row))
             RowWidths(node, room, static (child, width) => child.Width = width);
@@ -495,7 +618,7 @@ internal static class MenuLayout
             height = Math.Max(height, node.Run.Height);
         }
         var isColumn = IsStack(node, MenuStack.Column);
-        long along = isColumn ? Gaps(node) : 0;
+        long along = node.Scrolling?.Scroller.Total ?? (isColumn ? Gaps(node) : 0);
         foreach (var child in node.In)
         {
             var outer = HeightIn(child, 0, asContent: true) + (long)Down(child.Margin);
@@ -519,6 +642,7 @@ internal static class MenuLayout
     private static void Heights(Node node)
     {
         ContentHeight(node);
+        node.Scrolling?.Show(node);
         var room = Bound(node.Height - Down(node.Padding));
         if (IsStack(node, MenuStack.Column))
         {
@@ -595,7 +719,11 @@ internal static class MenuLayout
             long used = Gaps(node);
             foreach (var child in node.In)
                 used += isRow ? child.Width + Across(child.Margin) : child.Height + Down(child.Margin);
+            if (node.Scrolling is { Scroller: var scroller })
+                used = Math.Min(scroller.Total, height);
             pen = isRow ? Part(align.X, width - used) : Part(align.Y, height - used);
+            if (node.Scrolling is not null && node.In.Count > 0)
+                pen += node.Scrolling.Scroller.TopOf(node.In[0].Row);
             foreach (var child in node.In)
             {
                 var (w, h) = (child.Width + Across(child.Margin), child.Height + Down(child.Margin));
@@ -628,42 +756,76 @@ internal static class MenuLayout
 
     // ---- What's drawn ------------------------------------------------------------------------------------------------------
 
-    private static void Collect(Node node, float opacity, (ScreenRect Box, MenuClip? Moved)? clip, MenuMover? above, Laid laid)
+    private static void Collect(Node node, float opacity, (ScreenRect Box, MenuClip? Moved)? clip, MenuMover? above, MenuGroup? group, Laid laid)
+    {
+        opacity *= Math.Clamp(node.Opacity, 0, 1);
+        if (node.Changer is { } changer)
+        {
+            // What it showed is under what it shows now, and gone where that is.
+            changer.Join(above, clip?.Moved);
+            foreach (var page in opacity > 0 ? changer.Leaving : [])
+                laid.Pieces.AddRange(group is null ? page.Its.Pieces : page.Its.Pieces.Select(p => p with { Group = group }));
+            (changer.Cut, changer.From) = (clip?.Moved, laid.Mark());
+            CollectIn(node, opacity, clip, above, group, laid);
+            changer.To = laid.Mark();
+        }
+        else
+            CollectIn(node, opacity, clip, above, group, laid);
+    }
+
+    private static void CollectIn(Node node, float opacity, (ScreenRect Box, MenuClip? Moved)? clip, MenuMover? above, MenuGroup? group, Laid laid)
     {
         var (e, mover) = (node.Element, node.Mover ?? above);
-        opacity *= Math.Clamp(node.Opacity, 0, 1);
         // Nothing of it is drawn, or can be pointed at.
         if (opacity <= 0)
             return;
+        if (node.Mover is { IsGroup: true } whole)
+        {
+            laid.Groups.Add(group = new MenuGroup(node.Part!.Name, opacity, whole));
+            opacity = 1;
+        }
         var box = BoxOf(node);
         var inside = new ScreenRect(box.Left + Off(node.Padding.Left), box.Top + Off(node.Padding.Top), box.Right - Off(node.Padding.Right), box.Bottom - Off(node.Padding.Bottom));
         var within = clip;
-        if (e.Clip)
+        if (e.Clip is not null || node.Scrolling is not null)
         {
-            within = (clip is not { Box: var outer } ? box
-                : new ScreenRect(Math.Max(outer.Left, box.Left), Math.Max(outer.Top, box.Top), Math.Min(outer.Right, box.Right), Math.Min(outer.Bottom, box.Bottom)), clip?.Moved);
+            // A list's rows go by within its padding.
+            var edges = node.Scrolling is null ? box : inside;
+            within = (clip is not { Box: var outer } ? edges
+                : new ScreenRect(Math.Max(outer.Left, edges.Left), Math.Max(outer.Top, edges.Top), Math.Min(outer.Right, edges.Right), Math.Min(outer.Bottom, edges.Bottom)), clip?.Moved);
             // With nothing that moves there's no working it out again.
-            if (laid.Movers.Count > 0)
+            if (laid.Movers.Count > 0 || laid.HasSides)
             {
-                within = within.Value with { Moved = new MenuClip(box, mover, node.Mover is not null, clip?.Moved) };
+                within = within.Value with { Moved = new MenuClip(edges, mover, node.Mover is not null, clip?.Moved, node.Sides) };
                 laid.Clips.Add(within.Value.Moved!);
             }
         }
         if (node.Part is { } part)
         {
             var map = e.Map is not null ? laid.MapOf(part.Name) : null;
-            if (part.Look is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null)
+            if (part.Look is { Box: not null } or { Slices: not null } || node.Image is not null || node.Run is { Glyphs.Count: > 0 } or { Insets.Count: > 0 } || map is not null || node.Scene is not null || node.Screen is not null)
             {
                 laid.Pieces.Add(new MenuPiece(part.Name, node.Row, box, inside, opacity, part.Look, node.Image, node.Run, part.Font, part.FontScale, node.IsChosen, clip?.Box, within?.Box)
                 {
-                    Mover = mover, MovesItself = node.Mover is not null, Buttons = node.Buttons, ImageSize = node.Scaled, Cut = clip?.Moved, CutInside = within?.Moved, Map = map,
+                    Mover = mover, MovesItself = node.Mover is not null, Buttons = node.Buttons, ImageSize = node.Scaled, Cut = clip?.Moved, CutInside = within?.Moved, Map = map, Group = group, Scene = node.Scene, Screen = node.Screen,
                 });
+                if (node.Scene is not null)
+                    laid.Scenes.Add(laid.Pieces[^1]);
+                if (node.Screen is not null)
+                    laid.Screens.Add(node.Screen);
             }
+        }
+        if (node.Command is { } command)
+            laid.Presses.Add(new MenuPressPlace(node.Part!.Name, command, node.List, node.Row, box, inside, mover, node.Mover is not null, clip?.Box, clip?.Moved));
+        if (node.Scrolling is { } scrolling)
+        {
+            laid.Windows.Add((scrolling.Scroller, within!.Value.Moved!, scrolling.Mover));
+            mover = scrolling.Mover;
         }
         if (e.Rows is not null)
             Rows(node, inside, within, mover, laid.Rows);
         foreach (var child in node.In)
-            Collect(child, opacity, within, mover, laid);
+            Collect(child, opacity, within, mover, group, laid);
     }
 
     /// <summary>Notes where everything is, each after what it's in and what's drawn before it.</summary>
@@ -674,7 +836,7 @@ internal static class MenuLayout
         if (node.Part is { } part)
             places.Add(new MenuPlace(part.Name, node.Row, BoxOf(node), isSeen) { Mover = mover, MovesItself = node.Mover is not null, Room = InsideOf(holder!) });
         foreach (var child in node.In)
-            Note(child, node, isSeen, mover, places);
+            Note(child, node, isSeen, node.Scrolling?.Mover ?? mover, places);
     }
 
     /// <summary>Where what's in a node is placed: within its padding.</summary>

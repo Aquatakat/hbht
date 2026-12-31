@@ -35,19 +35,48 @@ internal sealed class MenuPlan
         public CapParts? Cap { get; init; }
 
         /// <summary>Whether it's drawn anywhere but where it's laid out, or in another colour, or goes there by a glide.</summary>
-        public bool Moves { get; } = element is { Glide: > 0 } or { Shift: not null } or { Orbit: not null } or { Turn: not null } or { Tint: not null };
+        public bool Moves { get; } = element is { Glide: > 0 } or { Shift: not null } or { Orbit: not null } or { Turn: not null } or { Tint: not null } or { Change: not null } or { Group: true };
+
+        /// <summary>For a list that scrolls, what of a row's own values, and what else, those in it go by, as how tall a row is does.</summary>
+        public IReadOnlyList<string> RowNames { get; private set; } = [];
+        public IReadOnlyList<string> OtherNames { get; private set; } = [];
+
+        /// <summary>Finds those, once what's in it is there.</summary>
+        public void FindNames()
+        {
+            if (Element is not { Rows: { } rows, Scroll: not null })
+                return;
+            var isRows = Beside(Parts).SelectMany(p => NamesIn(p.Element).Concat(p.Text.Where(t => t.IsName).Select(t => t.Text))).Distinct().ToLookup(n => n.StartsWith(rows.As + ".", StringComparison.Ordinal));
+            (RowNames, OtherNames) = ([.. isRows[true]], [.. isRows[false].Where(n => MenuButtonNames.ActionOf(n) is null)]);
+        }
+
+        /// <summary>Some elements with all in them where names mean the same: not those of a part that's held, but what's in its slot.</summary>
+        private static IEnumerable<Part> Beside(List<Part> parts) =>
+            parts.SelectMany(p => (p.Held is null ? Beside(p.Parts) : Beside(p.Parts).SelectMany(s => Beside(s.Slotted))).Prepend(p));
+
+        private static IEnumerable<string> NamesIn(MenuElement e) =>
+            new[] { e.Visible?.Bind, e.Width?.Bind, e.Height?.Bind, e.MinWidth?.Bind, e.MinHeight?.Bind, e.MaxWidth?.Bind, e.MaxHeight?.Bind, e.Image?.Bind }.Concat((e.With?.Values ?? []).Select(v => v.Bind)).OfType<string>();
 
         /// <summary>Whether its opacity is worked out as it's drawn, as it glides or goes by a moving value.</summary>
         public bool Fades { get; init; }
+
+        /// <summary>The part it holds, whose elements <see cref="Parts"/> then are, or null.</summary>
+        public MenuHeld? Held { get; init; }
+
+        /// <summary>In a part's slot, what's in the element that holds the part, where names mean what they do there.</summary>
+        public List<Part> Slotted { get; } = [];
     }
 
     /// <summary>The look of a button's box, with its font found and how its name is measured.</summary>
     internal sealed record CapParts(MenuLookRecord? Look, RecordId Font, float FontScale, TextLayout? Layout);
 
-    private MenuPlan(MenuRecord menu, MenuStyleRecord style, int height, List<Part> parts) =>
-        (Menu, Style, Height, Scale, Parts, HasButtons) = (menu, style, height, ScaleOf(style, height), parts, All(parts).Any(p => p.Buttons.Count > 0));
+    private MenuPlan(MenuRecord menu, MenuModel model, MenuStyleRecord style, int height, List<Part> parts) =>
+        (Menu, Model, Style, Height, Scale, Parts, HasButtons) = (menu, model, style, height, ScaleOf(style, height), parts, All(parts).Any(p => p.Buttons.Count > 0));
 
     public MenuRecord Menu { get; }
+
+    /// <summary>What's known in it (<see cref="MenuModels.For"/>).</summary>
+    public MenuModel Model { get; }
 
     /// <summary>The style of the menu's own that's shown, which is the one that's picked or what answers to it (<see cref="MenuStyles.In"/>).</summary>
     public MenuStyleRecord Style { get; }
@@ -64,46 +93,55 @@ internal sealed class MenuPlan
     public List<Part> Parts { get; }
 
     /// <summary>The elements that show the minimap, as each does it at a pace of its own, there or not.</summary>
+    public IEnumerable<Part> Scenes => All(Parts).Where(p => p.Element.Scene is not null);
+
     public IEnumerable<Part> Maps => All(Parts).Where(p => p.Element.Map is not null);
 
     /// <summary>Whether any of its texts shows a button.</summary>
     public bool HasButtons { get; }
 
-    private static IEnumerable<Part> All(List<Part> parts) => parts.SelectMany(p => All(p.Parts).Prepend(p));
+    private static IEnumerable<Part> All(List<Part> parts) => parts.SelectMany(p => All(p.Parts).Concat(All(p.Slotted)).Prepend(p));
 
     /// <param name="picked">The style that's picked, whose looks are used whichever of the menu's own is shown.</param>
-    public static MenuPlan Of(PluginSet plugins, MenuRecord menu, MenuStyleRecord picked)
+    /// <param name="declared">What its model declares, or null for what its kind's does.</param>
+    public static MenuPlan Of(PluginSet plugins, MenuRecord menu, MenuStyleRecord picked, MenuModel? declared = null)
     {
         var own = MenuStyles.In(plugins, menu, picked);
-        var root = own?.Its.Root is { } named && menu.Elements.TryGetValue(named, out var top) && top.Parent is null ? named : null;
-        var under = menu.Elements.Take(MenuRecord.MostElements).ToLookup(e => e.Value.Parent ?? "", StringComparer.Ordinal);
         var main = plugins.TrySingleton<GameRecord>()?.MainFont ?? RecordId.Decimal(RecordTypes.Font, 0);
-        var model = MenuModels.Of(menu.Kind);
+        var left = MenuRecord.MostInAll;
         var (style, height) = (own?.Style ?? picked, Math.Clamp(own?.Its.Height ?? picked.Lines, 1, MenuRecord.MostHeight));
         var scale = ScaleOf(style, height);
         // From the screen down, so that what's in a ring, or in nothing, is never come to.
-        return new MenuPlan(menu, style, height, In("", 0, inRow: false));
+        var whole = new Within(menu, picked, plugins, "", null, declared);
+        return new MenuPlan(menu, whole.Model, style, height, In(whole, "", 0, inRow: false));
 
-        List<Part> In(string parent, int deep, bool inRow)
+        List<Part> In(Within its, string parent, int deep, bool inRow)
         {
             var parts = new List<Part>();
             if (deep >= MenuRecord.MostDeep)
                 return parts;
-            foreach (var (name, element) in MenuOutline.InOrder(under[parent].Where(e => e.Key.Length > 0 && (deep > 0 || root is null || e.Key == root))))
+            foreach (var (name, element) in MenuOutline.InOrder(its.Under[parent].Where(e => e.Key.Length > 0 && (parent.Length > 0 || its.Root is null || e.Key == its.Root))))
             {
-                if (element.Rows is not null && inRow)
+                if (element.Rows is not null && inRow || --left < 0)
                     continue;
                 var look = element.Look is { Type: RecordTypes.MenuLook } id ? LookOf(id) : null;
                 var (font, fontScale, layout) = FontOf(look);
                 IReadOnlyList<MenuTextPart> text = element.Text is null ? [] : MenuTemplate.Parts(element.Text, out _);
                 List<string> buttons = [.. text.Where(t => t.IsName).Select(t => MenuButtonNames.ActionOf(t.Text)).OfType<string>().Distinct().Take(MenuButtons.Most)];
-                var part = new Part(name, element)
+                var held = element.Menu is { Type: RecordTypes.Menu } of && plugins.TryGet<MenuRecord>(of) is { Kind: MenuKind.Part, Elements: not null } there && !its.IsIn(there) ? new Within(there, picked, plugins, $"{its.Prefix}{name}.", its) : null;
+                var part = new Part(its.Prefix + name, element)
                 {
                     Look = look, Font = font, FontScale = fontScale, Layout = element.Text is null ? null : layout(), Text = text, Buttons = buttons,
-                    Cap = buttons.Count > 0 && look?.Buttons?.Cap is { Type: RecordTypes.MenuLook } cap && LookOf(cap) is { } its && FontOf(its) is var (capFont, capScale, capLayout) ? new(its, capFont, capScale, capLayout()) : null,
-                    Fades = element.Opacity is { Bind: { } fades } && (element.Glide > 0 || model.Value(fades) is { IsMoving: true }),
+                    Cap = buttons.Count > 0 && look?.Buttons?.Cap is { Type: RecordTypes.MenuLook } cap && LookOf(cap) is { } box && FontOf(box) is var (capFont, capScale, capLayout) ? new(box, capFont, capScale, capLayout()) : null,
+                    Fades = element.Opacity is { Bind: { } fades } && (element.Glide > 0 || its.Model.Value(fades) is { IsMoving: true }),
+                    Held = held is null ? null : new MenuHeld(held.Menu, held.Model, element.With ?? new Dictionary<string, MenuValue<MenuGiven>>()),
                 };
-                part.Parts.AddRange(In(name, deep + 1, inRow || element.Rows is not null));
+                var rows = inRow || element.Rows is not null;
+                part.Parts.AddRange(In(held ?? its, held is null ? name : "", deep + 1, rows));
+                // What's in the element besides goes in the part's slot. A part without one has nowhere for it.
+                if (held is not null && All(part.Parts).FirstOrDefault(p => p.Element is { Slot: true, Menu: null } && held.Menu.Elements.TryGetValue(p.Name[held.Prefix.Length..], out var slot) && slot == p.Element) is { } into)
+                    into.Slotted.AddRange(In(its, name, deep + 1, rows));
+                part.FindNames();
                 parts.Add(part);
             }
             return parts;
@@ -119,6 +157,24 @@ internal sealed class MenuPlan
         }
 
         MenuLookRecord? LookOf(RecordId id) => (MenuStyles.LookFor(id, picked) is { Type: RecordTypes.MenuLook } by && by != id ? plugins.TryGet<MenuLookRecord>(by) : null) ?? plugins.TryGet<MenuLookRecord>(id);
+    }
+
+    /// <summary>A menu's own elements, or those of a part in it, on the way to being made ready.</summary>
+    /// <param name="prefix">What comes before its elements' names: the elements that hold it, each with a dot after.</param>
+    /// <param name="declared">What its model declares, or null for what its kind's does.</param>
+    private sealed class Within(MenuRecord menu, MenuStyleRecord picked, PluginSet plugins, string prefix, Within? above, MenuModel? declared = null)
+    {
+        public MenuRecord Menu { get; } = menu;
+        public MenuModel Model { get; } = MenuModels.For(menu, declared);
+        public string Prefix { get; } = prefix;
+
+        /// <summary>The element that the style shows, or null for all that are in no other, as in a part that says nothing of styles.</summary>
+        public string? Root { get; } = MenuStyles.In(plugins, menu, picked)?.Its.Root is { } named && menu.Elements.TryGetValue(named, out var top) && top.Parent is null ? named : null;
+
+        public ILookup<string, KeyValuePair<string, MenuElement>> Under { get; } = menu.Elements.Take(MenuRecord.MostElements).ToLookup(e => e.Value.Parent ?? "", StringComparer.Ordinal);
+
+        /// <summary>Whether it's a menu or in one, which can't be in it in its turn.</summary>
+        public bool IsIn(MenuRecord menu) => Menu.Id == menu.Id || above?.IsIn(menu) == true;
     }
 
     /// <summary>

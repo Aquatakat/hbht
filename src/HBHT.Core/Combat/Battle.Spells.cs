@@ -164,9 +164,7 @@ public sealed partial class Battle
         var remembered = slot >= 0 ? cursors[slot] : -1;
         var text = _rules.Text;
         var rows = items ? ItemRows(c) : SpellRows(c);
-        var textHeight = TextLayout.Main(Game.Plugins).LineHeight();
-        Menu = new CombatMenu(items, rows, [.. rows.Select(r => CombatMenu.RowHeight(items, r.Icon is { } icon ? Game.Plugins.ImageSize(icon).Height : 0, textHeight))],
-            items ? text.NoItems : text.NoSpells, remembered);
+        Menu = new CombatMenu(items, rows, items ? text.NoItems : text.NoSpells, remembered);
         State = items ? CombatState.MenuItems : CombatState.MenuSpells;
         return true;
     }
@@ -197,7 +195,7 @@ public sealed partial class Battle
         return true;
     }
 
-    /// <summary>A tick of the open menu (<c>CombatMenu.Step</c>, states 22 and 23): its pulse and scroll.</summary>
+    /// <summary>A tick of the open menu (<c>CombatMenu.Step</c>, states 22 and 23).</summary>
     private void StepMenu() => Menu?.Tick();
 
     /// <summary>
@@ -214,8 +212,7 @@ public sealed partial class Battle
         foreach (var choice in SkillActions.InBattle(sheet, Game.Party.Inventory))
         {
             var action = choice.Action;
-            rows.Add(new(CombatMenuChoice.Skill, action.BattleName ?? action.Name, action.Icon ?? sheet.Rules[choice.Skill].Icon,
-                CombatMenu.SkillColor, Action: choice));
+            rows.Add(new(CombatMenuChoice.Skill, action.BattleName ?? action.Name, action.Icon ?? sheet.Rules[choice.Skill].Icon, Action: choice));
         }
         var magic = Game.Rules.Magic;
         var known = new List<(string Name, int Index, SpellRecord Spell)>();
@@ -229,7 +226,7 @@ public sealed partial class Battle
             known.Add((spell.Name, i, spell));
         }
         foreach (var (name, index, spell) in known.OrderBy(k => k.Name, StringComparer.Ordinal))
-            rows.Add(new(CombatMenuChoice.Spell, name, CombatMenu.SchoolIcon(c.Sheet.Rules, spell.School), CombatMenu.SpellColor, new SpellChoice(SpellSourceKind.Known, index)));
+            rows.Add(new(CombatMenuChoice.Spell, name, CombatMenu.SchoolIcon(c.Sheet.Rules, spell.School), new SpellChoice(SpellSourceKind.Known, index)));
         return rows;
     }
 
@@ -248,7 +245,7 @@ public sealed partial class Battle
             if (!Potions.Use(item).HasFlag(PotionUse.DrinkInBattle) || !inventory.Has(item.Id))
                 continue;
             if (Potions.CanDrink(c.Sheet, item, inBattle: true) == DrinkResult.Drunk)
-                rows.Add(new(CombatMenuChoice.Potion, item.Name, CombatMenu.PotionIcon, CombatMenu.PotionColor, Potion: item));
+                rows.Add(new(CombatMenuChoice.Potion, item.Name, CombatMenu.PotionIcon, Potion: item));
         }
         var equipment = c.Sheet.Equipment;
         AddItemSpell(equipment.Weapon, new SpellChoice(SpellSourceKind.Weapon));
@@ -263,7 +260,7 @@ public sealed partial class Battle
         {
             if (item?.Item.Bonuses.Spell is not { } spell || item.Charges is not > 0 || Game.Rules.Magic.Spell(spell.Spell) is not { } record)
                 return;
-            rows.Add(new(CombatMenuChoice.ItemSpell, record.Name, item.Item.Icon, CombatMenu.ItemSpellColor, choice));
+            rows.Add(new(CombatMenuChoice.ItemSpell, record.Name, item.Item.Icon, choice));
         }
     }
 

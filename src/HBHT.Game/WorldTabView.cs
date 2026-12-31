@@ -64,8 +64,10 @@ public partial class WorldTabView : Control, IPauseTab<WorldMenu>
         Name = "World tab";
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.FullRect);
-        _ui.Images.Plain(MenuImages.WorldTab, PlainPatches);
     }
+
+    /// <summary>Makes the veil's image, which would halt the game as a tab was first slid from.</summary>
+    public static void Load(PluginSet plugins) => UiPainter.For(plugins).Images.Plain(MenuImages.WorldTab, PlainPatches);
 
     public WorldMenu Menu { get; set; }
 
@@ -150,7 +152,6 @@ public partial class WorldTabView : Control, IPauseTab<WorldMenu>
         if (Veil > 0)
             _ui.Plain(_on, MenuImages.WorldTab, PlainPatches, 0, 0, new Rgba(255, 255, 255, (byte)(Veil * 255)));
         _on.SetTransform(Vector2.Zero);
-        _ui.Overlay(_on, size, Menu.Overlay);
     }
 
     /// <summary>The pieces found, tinted as the tab's text and fading in; the towns' names; and the party's ring.</summary>

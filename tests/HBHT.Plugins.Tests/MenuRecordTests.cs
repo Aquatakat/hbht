@@ -10,7 +10,7 @@ namespace HBHT.Plugins.Tests;
 /// <summary>Menus and their looks as records (docs/systems/menus.md): two mods in one menu, what's refused and in what words, and the form.</summary>
 public sealed class MenuRecordTests : IDisposable
 {
-    private const string Records = """
+    private static readonly string Records = $$$"""
         [{ "id": "aidyn:font/0", "sheet": { "image": "aidyn:image/0x001C", "rows": 1, "columns": 1, "cellWidth": 4, "cellHeight": 4, "widths": [4], "glyphs": { "a": 0 } } },
          { "id": "aidyn:menulook/conversation_line", "color": [200, 200, 200, 255] }, { "id": "aidyn:menulook/conversation_box", "box": { "fill": [0, 0, 0, 136] } },
          { "id": "aidyn:menustyle/original", "name": "Original", "lines": 240, "order": 1 },
@@ -22,8 +22,8 @@ public sealed class MenuRecordTests : IDisposable
          { "id": "aidyn:menu/trek_hud", "kind": "TrekHud", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "hud" } }, "elements": {
             "hud": { "width": "100%", "height": "100%" }, "party": { "parent": "hud", "stack": "Row", "rows": { "bind": "party", "as": "member" } },
             "face": { "parent": "party", "image": { "bind": "member.portrait" } }, "needle": { "parent": "hud", "image": "aidyn:image/0x0001" }, "map": { "parent": "hud", "width": 50, "height": 50, "map": {} } } },
-         { "id": "aidyn:menu/popup", "kind": "Popup", "resolution": "Lines", "styles": { "aidyn:menustyle/original": { "height": 240, "root": "popup" } }, "elements": { "popup": {} } },
-         { "id": "aidyn:game/0", "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0", "menus": { "Conversation": "aidyn:menu/conversation", "TrekHud": "aidyn:menu/trek_hud", "Popup": "aidyn:menu/popup" },
+         {{{SmallMenus.Records(MenuKind.Conversation, MenuKind.TrekHud)}}},
+         { "id": "aidyn:game/0", "help": "aidyn:script/0x0001", "mainFont": "aidyn:font/0", "slimFont": "aidyn:font/0", "menus": {{{SmallMenus.Named}}},
            "memory": { "slots": 19, "lines": 10, "checks": 10, "opened": 10, "beaten": 3, "putOut": 16 } },
          { "id": "aidyn:script/0x0001", "number": 1, "mode": "Conversation", "nodes": [{ "index": 0, "kind": "Line" }] }]
         """;
@@ -127,6 +127,19 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "line": { "text": "{line" } }""", "line.text", "A { has no } after it. Braces go round the name of something the menu knows, such as {line}." },
         { """{ "line": { "look": null } }""", "line.look", "line has text, so it needs a look with a color to draw it in." },
         { """{ "line": { "look": "aidyn:menulook/conversation_box" } }""", "line.look", "line has text, and aidyn:menulook/conversation_box has no color to draw it in." },
+        { """{ "choices": { "rows": { "as": "choices" } } }""", "choices.rows.as", "\"choices\" is a list of the conversation box's, so a row can't be called that." },
+        { """{ "line": { "scroll": {} } }""", "line.scroll", "line draws no list's rows, so there's nothing to scroll: put scroll on the element that has rows." },
+        { """{ "choices": { "width": 50, "scroll": { "ticks": 5 } } }""", "choices.scroll", "choices is as tall as its rows, so none is ever out of sight: give it a height or a maxHeight." },
+        { """{ "choices": { "width": 50, "height": 50, "stack": "Row", "scroll": {} } }""", "choices.scroll", "choices puts its rows side by side, and only a list with one row under another scrolls: make its stack Column." },
+        { """{ "choices": { "width": null, "maxHeight": 50, "scroll": {} } }""", "choices.scroll", "choices is as wide as its rows, and those out of sight aren't there to go by: give it a width, such as \"fill\"." },
+        { """{ "choices": { "width": 50, "maxHeight": 50, "scroll": { "ticks": -1 } } }""", "choices.scroll.ticks", "choices takes from 0 to 3600 ticks to scroll, and there are 60 in a second." },
+        { """{ "choices": { "width": 50, "maxHeight": 50, "scroll": { "step": 0 } } }""", "choices.scroll.step", "choices stops at every so many units, from 1 to 4096." },
+        { """{ "line": { "change": { "on": "lin", "ticks": 5 } } }""", "line.change.on", "line goes by \"lin\", and the conversation box knows nothing called that. There's line, speaking, speaker.name, speaker.portrait, choices." },
+        { """{ "line": { "change": { "on": [], "ticks": 5 } } }""", "line.change.on", "line changes for from 1 to 16 values, and this names 0." },
+        { """{ "line": { "change": { "on": ["line", "choices"], "ticks": 0 } } }""", "line.change.ticks", "line takes more than 0 ticks to change, and at most 3600. There are 60 in a second." },
+        { """{ "line": { "change": { "on": "line", "ticks": 5, "how": "Slide" } } }""", "line.change.how", "line slides, so it needs to know how far: give its change an x, a y or both." },
+        { """{ "line": { "change": { "on": "line", "ticks": 5, "x": 50 } } }""", "line.change.how", "line fades where it is, so its change's x and y do nothing: take them out, or have it Slide." },
+        { """{ "line": { "press": "acept" } }""", "line.press", "line asks for \"acept\", and the conversation box can't ask for that. Did you mean accept?" },
         { """{ "line": { "ellipsis": true } }""", "line.ellipsis", "line's text goes on under itself (wrap) or is cut short (ellipsis), not both." },
     };
 
@@ -143,9 +156,9 @@ public sealed class MenuRecordTests : IDisposable
     /// <summary>What's refused of a value that something goes by, in the trek HUD, which has some that move.</summary>
     public static TheoryData<string, string, string> BrokenValues => new()
     {
-        { """{ "hud": { "x": { "bind": "heading" } } }""", "hud.x.bind", "heading changes all the time, and the menu isn't laid out again for it, so x can't go by it. What can is opacity, tint, shift, orbit and turn." },
-        { """{ "hud": { "visible": { "bind": "time.hour" } } }""", "hud.visible.bind", "time.hour changes all the time, and the menu isn't laid out again for it, so visible can't go by it. What can is opacity, tint, shift, orbit and turn." },
-        { """{ "map": { "map": { "whole": { "bind": "heading" } } } }""", "map.map.whole.bind", "heading changes all the time, and the menu isn't laid out again for it, so map.whole can't go by it. What can is opacity, tint, shift, orbit and turn." },
+        { """{ "hud": { "x": { "bind": "heading" } } }""", "hud.x.bind", "heading changes all the time, and the menu isn't laid out again for it, so x can't go by it. What can is opacity, tint, shift, orbit, turn, clip, scene and screen." },
+        { """{ "hud": { "visible": { "bind": "time.hour" } } }""", "hud.visible.bind", "time.hour changes all the time, and the menu isn't laid out again for it, so visible can't go by it. What can is opacity, tint, shift, orbit, turn, clip, scene and screen." },
+        { """{ "map": { "map": { "whole": { "bind": "heading" } } } }""", "map.map.whole.bind", "heading changes all the time, and the menu isn't laid out again for it, so map.whole can't go by it. What can is opacity, tint, shift, orbit, turn, clip, scene and screen." },
         { """{ "hud": { "x": { "bind": "date" } } }""", "hud.x.bind", "date is no number, so hud's x can't go by it. There's raised, outdoors, sky, minimap, moon.phase, moon.waxing, gold." },
         { """{ "hud": { "x": { "bind": "rasied" } } }""", "hud.x.bind", "hud goes by \"rasied\", and the trek HUD knows nothing called that. There's raised, outdoors, sky, minimap, moon.phase, moon.waxing, gold." },
         { """{ "hud": { "x": { "bind": "raised", "stops": [[1, 5], [0, 6]] } } }""", "hud.x.stops", "Stop 2 of hud's x is at 0, and the one before it at 1: they go from the least to the most, and no two are alike." },
@@ -156,10 +169,14 @@ public sealed class MenuRecordTests : IDisposable
         { """{ "hud": { "width": { "bind": "raised", "stops": [[0, 5], [1, "fill"]] } } }""", "hud.width.stops", "Stop 2 of hud's width is \"fill\", and there's nothing between that and another: stops are pixels, or shares such as \"50%\"." },
         { """{ "needle": { "tint": { "bind": "raised" } } }""", "needle.tint.stops", "raised is a number, and needle's tint is a colour: give it stops, such as [[0, [255, 0, 0, 255]], [1, [255, 255, 255, 255]]]." },
         { """{ "hud": { "turn": 5 } }""", "hud.turn", "hud has no picture of its own, which is all that turn is for: give it an image, or have turn on the element that has one." },
+        { """{ "hud": { "press": "accept" } }""", "hud.press", "hud asks for \"accept\", and there's nothing that the trek HUD can ask for." },
+        { """{ "hud": { "change": { "on": "heading", "ticks": 5 } } }""", "hud.change.on", "heading changes all the time, so hud would never have done changing. Name something that doesn't." },
         { """{ "hud": { "glide": -1 } }""", "hud.glide", "hud's glide takes from 0 to 3600 ticks, and there are 60 in a second." },
         { """{ "needle": { "scale": 0.5, "width": 10 } }""", "needle.scale", "needle has a width, which its picture is drawn at, so its scale does nothing: take one of them out." },
         { """{ "hud": { "visible": { "bind": "date", "is": 1 } } }""", "hud.visible.is", "date is no number, so it can't be one of those in is. There's raised, outdoors, sky, minimap, moon.phase, moon.waxing, gold." },
-        { """{ "hud": { "visible": { "bind": "party", "is": [] } } }""", "hud.visible.is", "hud's visible has no numbers in its is, so it would never be there. Take it out, or give it at least one." },
+        { """{ "party": { "width": 50, "height": 50, "stack": "Column", "scroll": { "carriesCursor": true } } }""", "party.scroll.carriesCursor", "party has no cursor for the wheel to bring along." },
+        { """{ "hud": { "visible": { "bind": "party", "is": "two" } } }""", "hud.visible.is", "party is a number, and never \"two\"." },
+        { """{ "hud": { "visible": { "bind": "party", "is": [] } } }""", "hud.visible.is", "hud's visible has nothing in its is, so it would never be there. Take it out, or give it at least one." },
         { """{ "map": { "width": null } }""", "map.map", "map shows the minimap, which has no size of its own: give map a width." },
         { """{ "face": { "map": {}, "width": 5, "height": 5 } }""", "face.map", "face is in a list's row, and there's one minimap: put it outside the list." },
         { """{ "face": { "text": "{member.health}", "look": "aidyn:menulook/conversation_line" } }""", "face.text",
@@ -172,6 +189,121 @@ public sealed class MenuRecordTests : IDisposable
     {
         var problem = Assert.Single(With($$"""{ "patch": "aidyn:menu/trek_hud", "elements": {{elements}} }""").ValidateHeld().Problems);
         Assert.Equal(($"elements.{path}", message), (problem.Path, problem.Message));
+    }
+
+    // ---- Parts ---------------------------------------------------------------------------------------------------------------
+
+    private const string Card = """
+        { "id": "moda:menu/card", "kind": "Part", "resolution": "Lines",
+          "parameters": { "title": { "kind": "Text", "label": "Its name" }, "size": { "kind": "Number", "otherwise": 5 }, "way": { "kind": "Measure", "otherwise": 0, "moves": true }, "face": { "kind": "Image" } },
+          "elements": { "box": { "stack": "Column" }, "name": { "parent": "box", "text": "{title}", "look": "aidyn:menulook/conversation_line" }, "room": { "parent": "box", "order": 1, "slot": true } } }
+        """;
+
+    /// <summary>What's refused of an element that holds a part, in the trek HUD.</summary>
+    public static TheoryData<string, string, string> BrokenHolders => new()
+    {
+        { """{ "h": { "menu": "moda:menu/card" } }""", "h.with", "moda:menu/card needs to be told title (Its name), words: give h's with one." },
+        { """{ "h": { "menu": "moda:menu/card", "with": { "titel": "a", "title": "a" } } }""", "h.with.titel", "moda:menu/card has no parameter called \"titel\". Did you mean title?" },
+        { """{ "h": { "menu": "moda:menu/card", "with": { "title": true } } }""", "h.with.title", "title is words, and \"true\" isn't." },
+        { """{ "h": { "menu": "moda:menu/card", "with": { "title": "a", "size": 1.5 } } }""", "h.with.size", "size is a whole number, and \"1.5\" isn't." },
+        { """{ "h": { "menu": "moda:menu/card", "with": { "title": "a", "size": { "bind": "heading" } } } }""", "h.with.size.bind", "heading changes all the time, and moda:menu/card doesn't say that size may: its parameter needs moves to be true." },
+        { """{ "h": { "menu": "moda:menu/card", "with": { "title": { "bind": "raised" } } } }""", "h.with.title.bind", "title is words, and raised is a flag, true or false. There's time, date, moon.phase, gold." },
+        { """{ "h": { "menu": "moda:menu/card", "with": { "title": { "bind": "tiem" } } } }""", "h.with.title.bind", "h goes by \"tiem\", and the trek HUD knows nothing called that. There's time, date, moon.phase, gold." },
+        { """{ "h": { "menu": "moda:menu/card", "with": { "title": "a", "face": "aidyn:image/0x0999" } } }""", "h.with.face", "There's no picture aidyn:image/0x0999." },
+        { """{ "h": { "with": { "title": "a" } } }""", "h.with", "h holds no part to tell anything: give it a menu, which names one." },
+        { """{ "h": { "menu": "aidyn:menu/popup" } }""", "h.menu", "aidyn:menu/popup is a popup, which can't be in another menu. What can is a menu whose kind is Part." },
+        { """{ "h": { "slot": true } }""", "h.slot", "Only a part has a slot, for what the menu that holds it puts there, and this is the trek HUD." },
+        { """{ "h": { "menu": "moda:menu/bare" }, "in": { "parent": "h" } }""", "h.menu", "in is in h, and moda:menu/bare has no slot to put it in: have one of the part's elements be its slot, or put in elsewhere." },
+        { """{ "h": { "menu": "moda:menu/wide" } }""", "h.width", "moda:menu/wide's e is as wide as the room it's given, and h as what's in it, so neither can be worked out. Give h a width." },
+        { """{ "party": { "menu": "moda:menu/bare" } }""", "party.menu", "party draws a list's rows, so what's in each is an element in it: have one in party hold the part." },
+    };
+
+    [Theory]
+    [MemberData(nameof(BrokenHolders))]
+    public void AProblemWithAPartIsSaidWhereItsHeld(string elements, string path, string message)
+    {
+        var problems = With($$"""
+            [{{Card}}, { "id": "moda:menu/bare", "kind": "Part", "resolution": "Lines", "elements": { "e": {} } }, { "id": "moda:menu/wide", "kind": "Part", "resolution": "Lines", "elements": { "e": { "width": "50%" } } },
+             { "patch": "aidyn:menu/trek_hud", "elements": {{elements}} }]
+            """).ValidateHeld().Problems.Where(p => !p.Message.StartsWith("face is in party", StringComparison.Ordinal));
+        var problem = Assert.Single(problems);
+        Assert.Equal(($"elements.{path}", message), (problem.Path, problem.Message));
+    }
+
+    [Theory]
+    [InlineData("""{ "a": { "kind": "Number", "otherwise": "x" } }""", "a.otherwise", "a is a whole number, and \"x\" isn't.")]
+    [InlineData("""{ "a": { "kind": "Text", "moves": true } }""", "a.moves", "Only a Measure changes all the time, and a is a Text: take moves out, or make it a Measure.")]
+    [InlineData("""{ "button": { "kind": "Text" } }""", "button", "\"button\" can't be a parameter's name: it's letters, digits and _, starting with a letter, and not \"button\".")]
+    public void AParameterThatCantBeIsRefused(string parameters, string path, string message)
+    {
+        var problem = Assert.Single(With($$"""{ "id": "moda:menu/p", "kind": "Part", "resolution": "Lines", "parameters": {{parameters}}, "elements": { "e": {} } }""").ValidateHeld().Problems);
+        Assert.Equal(($"parameters.{path}", message), (problem.Path, problem.Message));
+    }
+
+    /// <summary>What's refused of tracks, transitions, clips and scenes, in the trek HUD.</summary>
+    public static TheoryData<string, string, string> BrokenTracks => new()
+    {
+        { """ "tracks": { "raised": { "stops": { "a": 0 } } } """, "tracks.raised", "\"raised\" already means something in the trek HUD, so a track can't be called that." },
+        { """ "tracks": { "t": { "stops": {} } } """, "tracks.t.stops", "t has nowhere to stop: give it at least one, such as { \"shut\": 0, \"open\": 30 }." },
+        { """ "tracks": { "t": { "stops": { "a": 0 }, "out": [{ "at": 0 }] } } """, "tracks.t.out[0]", "It plays either what a request asks of an actor or an animation: give it one of request and animation." },
+        { """ "transitions": { "opened": {} } """, "transitions.opened", "The trek HUD has no transition called \"opened\". There's opening, closing." },
+        { """ "transitions": { "opening": { "moves": [{ "track": "t", "to": "a" }] } } """, "transitions.opening.moves[t]", "Neither the menu nor a part in it has a track called \"t\"." },
+        { """ "tracks": { "t": { "stops": { "shut": 0 } } }, "transitions": { "opening": { "moves": [{ "track": "t", "to": "shutt" }] } } """, "transitions.opening.moves[t].to", "t has no stop called \"shutt\". Did you mean shut?" },
+        { """ "tracks": { "t": { "stops": { "a": 0, "b": 601 } } }, "transitions": { "opening": { "moves": [{ "track": "t", "from": "a", "to": "b" }] } } """, "transitions.opening.moves[t]",
+            "It would take more than 600 ticks, ten seconds, which is the most: the menu is open or closed by then wherever its tracks are." },
+        { """ "transitions": { "opening": { "input": 601 } } """, "transitions.opening.input", "A menu takes presses within 600 ticks of coming up, and there are 60 in a second." },
+        { """ "elements": { "hud": { "opacity": { "bind": "heading", "toward": { "a": [[0, 1], [1, 0]] } } } } """, "elements.hud.opacity.toward", "Only a track goes toward a stop, and heading is none: take toward out." },
+        { """ "tracks": { "t": { "stops": { "a": 0 } } }, "elements": { "hud": { "opacity": { "bind": "t", "toward": { "b": [[0, 1], [1, 0]] } } } } """, "elements.hud.opacity.toward.b", "t has no stop called \"b\". Did you mean a?" },
+        { """ "elements": { "hud": { "clip": { "follow": { "left": "map" } } } } """, "elements.hud.clip.follow.left", "\"map\" is no part of a scene here: it's the name of an element with a scene, a dot, and the part's name, such as left_end.roller." },
+        { """ "elements": { "hud": { "clip": { "follow": { "left": "map.x" } } } } """, "elements.hud.clip.follow.left", "map has no scene, so there's no x to go by." },
+        { """ "elements": { "hud": { "clip": { "left": 5000 } } } """, "elements.hud.clip.left", "hud's clip.left is at most 4096 pixels either way." },
+        { """ "elements": { "s": { "height": 5, "scene": { "of": "moda:scene/x" } } } """, "elements.s.scene", "s shows a scene, which has no size of its own: give s a width." },
+        { """ "elements": { "s": { "width": 5, "height": 5, "scene": { "of": "moda:scene/x", "request": "aidyn:request/2" } } } """, "elements.s.scene.request", "Only an actor takes requests, and moda:scene/x is a scene: give it an animation." },
+        { """ "elements": { "s": { "width": 5, "height": 5, "scene": { "of": "moda:scene/x", "camera": { "at": [0, 0, 0] } } } } """, "elements.s.scene.camera.at", "The camera is where it's looking, so there's no telling which way that is: move one of them." },
+        { """ "tracks": { "t": { "stops": { "a": 0 } } }, "elements": { "s": { "width": 5, "height": 5, "scene": { "of": "moda:scene/x", "track": "t" } } } """, "elements.s.scene.track", "t says no animations for s to play along it: give it an out." },
+        { """ "elements": { "s": { "parent": "party", "width": 5, "height": 5, "scene": { "of": "moda:scene/x" } } } """, "elements.s.scene", "s is in a list's row, and a scene is drawn by itself, not for each: put it outside the list." },
+    };
+
+    [Theory]
+    [MemberData(nameof(BrokenTracks))]
+    public void AProblemWithATrackOrASceneSaysWhatToWrite(string fields, string path, string message)
+    {
+        var problem = Assert.Single(With($$"""{ "patch": "aidyn:menu/trek_hud", {{fields}} }""").ValidateHeld().Problems, p => !p.Message.Contains("moda:scene/x isn't", StringComparison.Ordinal));
+        Assert.Equal((path, message), (problem.Path, problem.Message));
+    }
+
+    [Fact]
+    public void WhatGoesTowardAStopReadsBackAsItsWritten()
+    {
+        var json = JsonNode.Parse("""{ "bind": "t", "stops": [[2, 0.5], [13, 1]], "toward": { "below": [[0, 0], [12, 1]] } }""")!;
+        Assert.True(JsonNode.DeepEquals(json, JsonSerializer.SerializeToNode(json.Deserialize<MenuValue<float>>(PluginJson.Options), PluginJson.Options)));
+        var type = FieldType.Of(typeof(MenuValue<float>));
+        Assert.True(JsonNode.DeepEquals(json, FieldText.Read(FieldText.Of(json, type), type)));
+    }
+
+    [Fact]
+    public void PartsInARingOrWithTooMuchInThemAreRefusedAndOnlyThose()
+    {
+        static string Part(string name, string elements) => $$"""{ "id": "moda:menu/{{name}}", "kind": "Part", "resolution": "Lines", "elements": { {{elements}} } }""";
+        static string Eight(int next) => string.Join(", ", Enumerable.Range(0, 8).Select(i => $$"""
+            "e{{i}}": { "menu": "moda:menu/p{{next}}" }
+            """));
+        Assert.Equal(["e holds moda:menu/b, which holds moda:menu/a, and so would go on without end. Take one of them out.", "e holds moda:menu/a, which holds moda:menu/b, and so would go on without end. Take one of them out."],
+            Messages($"[{Part("a", """ "e": { "menu": "moda:menu/b" } """)}, {Part("b", """ "e": { "menu": "moda:menu/a" } """)}]"));
+        Assert.Equal(["e holds moda:menu/a, which is this part itself."], Messages(Part("a", """ "e": { "menu": "moda:menu/a" } """)));
+        // 16 elements with those in them, 136, and then 1,096.
+        var many = With($"[{Part("p0", """ "e": {} """)}, {string.Join(", ", Enumerable.Range(1, 3).Select(i => Part($"p{i}", Eight(i - 1))))}]").ValidateHeld().Problems;
+        Assert.Equal("moda:menu/p3", Assert.Single(many.Select(p => p.Record.ToString()).Distinct()));
+        Assert.Contains(many, p => p.Message == "With the parts in it, it has more than 1024 elements, which is the most.");
+    }
+
+    [Fact]
+    public void AMenuForTheGameIsNoPartAndWhatAPartIsToldIsTypedOnOneLine()
+    {
+        Assert.Empty(With($$"""[{{Card}}, { "patch": "aidyn:menu/trek_hud", "elements": { "h": { "menu": "moda:menu/card", "with": { "title": { "bind": "gold" }, "way": { "bind": "heading" }, "face": "aidyn:image/0x0001" } } } }]""").ValidateHeld().Problems);
+        var told = FieldType.Of(typeof(MenuValue<MenuGiven>));
+        foreach (var (typed, json) in new[] { ("ab", "\"ab\""), ("12", "12"), ("true", "true"), ("\"12\"", "\"12\""), ("{gold}", """{"bind":"gold"}"""), ("{a.b} or none", """{"bind":"a.b","otherwise":"none"}""") })
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(json), FieldText.Read(typed, told)), typed);
     }
 
     [Fact]
@@ -193,10 +325,25 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Empty(set.ValidateHeld().Problems);
         var hud = RecordId.Named(RecordTypes.Menu, "trek_hud");
         var menu = set.Get<MenuRecord>(hud);
-        Assert.Equal([2, 3, 4], menu.Elements["party"].Visible!.Is!);
+        Assert.Equal(["2", "3", "4"], menu.Elements["party"].Visible!.Is!);
         Assert.True(JsonNode.DeepEquals(set.GetJson(hud), JsonSerializer.SerializeToNode(menu, PluginJson.Options)));
         // One number is as good as a list of it.
-        Assert.Equal([2], With("""{ "patch": "aidyn:menu/trek_hud", "elements": { "party": { "visible": { "bind": "party", "is": 2 } } } }""").Get<MenuRecord>(hud).Elements["party"].Visible!.Is!);
+        Assert.Equal(["2"], With("""{ "patch": "aidyn:menu/trek_hud", "elements": { "party": { "visible": { "bind": "party", "is": 2 } } } }""").Get<MenuRecord>(hud).Elements["party"].Visible!.Is!);
+    }
+
+    /// <summary>A list that scrolls, a change and a press are sound, and read back as they were.</summary>
+    [Fact]
+    public void AListThatScrollsAChangeAndAPressAreSoundAndReadBack()
+    {
+        var set = With(Patch("""
+            { "choices": { "width": 90, "maxHeight": 40, "scroll": { "ticks": 8, "keep": "Middle", "step": 11 }, "ease": "Out", "change": { "on": "line", "ticks": 12 } },
+              "up": { "text": "{line}", "look": "aidyn:menulook/conversation_line", "visible": { "bind": "choices.above" }, "press": "accept", "change": { "on": ["speaker.name", "choices"], "ticks": 9, "how": "Slide", "y": -20 } },
+              "mark": { "parent": "choices", "width": 3, "height": 3, "visible": { "bind": "choice.chosen" } } }
+            """));
+        Assert.Empty(set.ValidateHeld().Problems);
+        var menu = set.Get<MenuRecord>(Conversation);
+        Assert.Equal(["line"], menu.Elements["choices"].Change!.On);
+        Assert.True(JsonNode.DeepEquals(set.GetJson(Conversation), JsonSerializer.SerializeToNode(menu, PluginJson.Options)));
     }
 
     [Theory]
@@ -241,6 +388,8 @@ public sealed class MenuRecordTests : IDisposable
     [InlineData("""{ "slices": { "image": "aidyn:image/0x0001" }, "picture": { "corners": { "topLeft": 257 } } }""", "picture.corners", "to 256")]
     [InlineData("""{ "box": { "fill": [0, 0, 0, 0] }, "picture": { "ramp": [2] } }""", "picture.ramp[0]", "of the picture")]
     [InlineData("""{ "picture": { "ramp": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } }""", "picture.ramp", "at most 16")]
+    [InlineData("""{ "shadow": { "color": [0, 0, 0, 0] } }""", "shadow", "no color for any")]
+    [InlineData("""{ "color": [0, 0, 0, 0], "shadow": { "color": [0, 0, 0, 0], "x": 257 } }""", "shadow", "at most 256")]
     [InlineData("""{ "buttons": { "height": 0 } }""", "buttons.height", "from 1 to 1000")]
     [InlineData("""{ "buttons": { "colors": { "pad.lbb": [0, 0, 0, 0] } } }""", "buttons.colors.pad.lbb", "Did you mean pad.lb")]
     [InlineData("""{ "buttons": { "pictures": { "mouse.lefty": "aidyn:image/0x0001" } } }""", "buttons.pictures.mouse.lefty", "Did you mean mouse.left")]
@@ -277,11 +426,47 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Contains("{button.use} is the button for a control, so a row can't be called \"button\".", Messages(Patch("""{ "choices": { "rows": { "bind": "choices", "as": "button" } } }""")));
     }
 
+    /// <summary>What one name or number stands for a list of is typed on a line in the form, and one alone stays alone.</summary>
+    [Theory]
+    [InlineData("is", "MustTake", "\"MustTake\"")]
+    [InlineData("is", "3", "3")]
+    [InlineData("is", "MustTake, Making", """["MustTake","Making"]""")]
+    [InlineData("is", "2, 3", "[2,3]")]
+    [InlineData("on", "line, party", """["line","party"]""")]
+    public void NamesAndNumbersAreTypedOnALine(string field, string typed, string json)
+    {
+        var type = FieldType.Of(RecordSchema.Find(field == "is" ? typeof(MenuGate) : typeof(MenuChange), field)!);
+        Assert.Equal(FieldKind.Names, type.Kind);
+        var value = FieldText.Read(typed, type);
+        Assert.Equal(json, value!.ToJsonString());
+        Assert.Equal(typed, FieldText.Of(value, type));
+        Assert.Equal(json, TypedPath.Value(json.StartsWith('[') ? json : typed, type)!.ToJsonString());
+    }
+
+    /// <summary>A colour that's given where one could be bound is typed as any colour is.</summary>
+    [Fact]
+    public void AGivenColourReadsBackWhereOneCouldBeBound()
+    {
+        var type = FieldType.Of(RecordSchema.Find(typeof(MenuElement), "tint")!);
+        var text = FieldText.Of(new JsonArray(103, 70, 60, 255), type);
+        Assert.Equal("103, 70, 60, 255", text);
+        Assert.Equal("[103,70,60,255]", FieldText.Read(text, type)!.ToJsonString());
+    }
+
+    /// <summary>A value that's one of a few names is gone by with those alone.</summary>
+    [Fact]
+    public void AGateGoesByTheNamesThatAValueMayBe()
+    {
+        static string Popup(string visible) => $$"""{ "patch": "aidyn:menu/popup", "elements": { "a": { "visible": {{visible}} } } }""";
+        Assert.Empty(Messages(Popup("""{ "bind": "about", "is": ["MustTake", "Making"] }""")));
+        Assert.Equal(["about is never \"MustTak\". Did you mean MustTake?"], Messages(Popup("""{ "bind": "about", "is": "MustTak" }""")));
+        Assert.Single(Messages(Popup("""{ "bind": "about", "is": 3 }""")));
+    }
+
     [Fact]
     public void TheGameNeedsAMenuForEveryKind()
     {
-        Assert.Equal(["The game needs a menu for the conversation box: menus.Conversation names it.", "The game needs a menu for the trek HUD: menus.TrekHud names it.",
-            "The game needs a menu for a popup: menus.Popup names it."], Messages("""{ "patch": "aidyn:game/0", "menus": null }"""));
+        Assert.Equal(SmallMenus.Kinds.Select(k => $"The game needs a menu for {MenuModels.Of(k).What}: menus.{k} names it."), Messages("""{ "patch": "aidyn:game/0", "menus": null }"""));
         var replaced = With("""[{ "id": "moda:menu/talk", "kind": "Conversation", "resolution": "Native", "styles": { "aidyn:menustyle/original": { "height": 1080, "root": "a" } }, "elements": { "a": { "text": "{line}", "look": "aidyn:menulook/conversation_line" } } }, { "patch": "aidyn:game/0", "menus": { "Conversation": "moda:menu/talk" } }]""");
         Assert.Empty(replaced.ValidateHeld().Problems);
     }
@@ -395,7 +580,7 @@ public sealed class MenuRecordTests : IDisposable
         Assert.Contains("raised", by, StringComparison.Ordinal);
         Assert.Contains("a row of party's health", by, StringComparison.Ordinal);
         Assert.DoesNotContain("speaker.name", by, StringComparison.Ordinal);
-        Assert.Equal(["integer", "array", "null"], element["visible"]!["properties"]!["is"]!["type"]!.AsArray().Select(t => (string)t!));
+        Assert.Equal(["integer", "string", "array", "null"], element["visible"]!["properties"]!["is"]!["type"]!.AsArray().Select(t => (string)t!));
         var image = element["image"]!["anyOf"]!.AsArray();
         Assert.Equal(["image"], image[0]!["x-refersTo"]!.AsArray().Select(t => (string)t!));
         Assert.Contains("speaker.portrait", (string)image[1]!["properties"]!["bind"]!["description"]!, StringComparison.Ordinal);

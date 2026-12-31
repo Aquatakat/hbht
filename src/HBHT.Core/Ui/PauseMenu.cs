@@ -3,6 +3,7 @@ using HBHT.Core.Characters;
 using HBHT.Core.Combat;
 using HBHT.Core.Events;
 using HBHT.Core.Items;
+using HBHT.Core.Menus;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
 using HBHT.Plugins.Saves;
@@ -12,11 +13,11 @@ namespace HBHT.Core.Ui;
 /// <summary>
 /// The pause menu, which Start opens over the game (<c>BigAssMenu</c>): the System tab (<see cref="SystemMenu"/>), the Party tab
 /// (<see cref="PartyMenu"/>, and the windows in its place, <see cref="IPartyWindow"/>) and the World tab (<see cref="WorldMenu"/>)
-/// side by side on the scroll (<see cref="PauseScroll"/>), with the Party tab's barter state, the loot window a container opens
+/// side by side on the scroll (<see cref="PauseFrame"/>), with the Party tab's barter state, the loot window a container opens
 /// (<see cref="OpenLoot"/>) and a shop a script opens (<see cref="OpenShop"/>), its training state (<see cref="OpenTraining"/>)
 /// and the post-battle windows (<see cref="OpenPostBattle"/>). This is the menu's state and rules: which tab shows and how far
 /// the tabs have slid, what each press does, when it closes and how (<see cref="PauseExit"/>), the windows' swap after a battle,
-/// a volume stepping while the stick is held, and what the save screen asks. Its sounds and the scroll's steps go to its host
+/// a volume stepping while the stick is held, and what the save screen asks. Its sounds go to its host
 /// as cues (<see cref="IPauseMenuHost"/>, ADR 0019), and the runtime draws what it reads here, in the original's layout (ADR 0014).
 /// </summary>
 /// <remarks>
@@ -51,6 +52,8 @@ public sealed class PauseMenu
     private readonly FireEvent? _fire;
     private readonly Func<string, Action<string>, bool>? _cheat;
     private readonly StickRepeat _stick;
+    /// <summary>The menu that's used for the pause menu, by whose transitions it opens and closes.</summary>
+    private readonly MenuRecord? _record;
     private readonly FrameGate _frame = new(Cadence.MenuFrameTicks);
     private TextLayout? _mainFont;
     /// <summary>In combat, whether it has the Party tab and Flee (<see cref="OpenCombat"/>); null in trek.</summary>
@@ -92,6 +95,8 @@ public sealed class PauseMenu
         _where = where;
         _host = host;
         _stick = stick;
+        _record = MenuPlan.Used(game.Plugins, MenuKind.Pause);
+        Frame = new PauseFrame(game.Plugins, _record, PauseTab.System);
     }
 
     public bool IsOpen { get; private set; }
@@ -132,8 +137,14 @@ public sealed class PauseMenu
 
     private int _member;
 
-    /// <summary>The scroll's opening and closing, the world's tint and where the tabs are cut.</summary>
-    public PauseScroll Scroll { get; private set; } = new(0);
+    /// <summary>The menu's opening and closing, and the world's tint. Another at each opening.</summary>
+    public PauseFrame Frame { get; private set; }
+
+    /// <summary>How many ticks it has been stepped for, in all its openings.</summary>
+    public int Ticks { get; private set; }
+
+    /// <summary>Whether the tab showing is the only one there is: barter's, training's and the post-battle windows', and in a battle off a turn, the System tab.</summary>
+    public bool IsAlone => TabsLocked || LastTab == PauseTab.System;
 
     /// <summary>What the Party tab shows and takes the presses: the tab itself, or the barter, training or post-battle window. Set from the first opening.</summary>
     public IPartyWindow Window { get; private set; } = null!;
@@ -151,7 +162,7 @@ public sealed class PauseMenu
     public float WindowAlpha => _windowAlpha / 255f;
 
     /// <summary>Whether the menu takes input: once the scroll has unrolled, and until it rolls up.</summary>
-    public bool Taking => Scroll.Phase == PauseScrollPhase.Open;
+    public bool Taking => Frame.Phase == PausePhase.Open;
 
     /// <summary>Whether the post-battle window is fading out for the loot window, or the loot window in: nothing takes a press.</summary>
     public bool Swapping => _swap != 0;
@@ -275,7 +286,6 @@ public sealed class PauseMenu
     /// <param name="brightens">Whether the world brightens again as it closes; the loot window and shops snap back.</param>
     private void Open(PauseTab tab, bool tabsLocked, bool brightens = true, Character? turn = null)
     {
-        Scroll = new PauseScroll((int)tab, brightens, holds: tabsLocked, lastTab: (int)LastTab);
         _exit = PauseExit.Close;
         _ended = null;
         _frame.Reset();
@@ -304,6 +314,7 @@ public sealed class PauseMenu
         Tab = tab;
         Position = (float)tab;
         TabsLocked = tabsLocked;
+        Frame = new PauseFrame(_game.Plugins, _record, tab, IsAlone, brightens);
         _stick.Clear();
         IsOpen = true;
     }
@@ -322,24 +333,23 @@ public sealed class PauseMenu
         Sound((opening ? Tab != PauseTab.World : Tab == PauseTab.World) ? m => m.TabBack : m => m.TabForward, OneShot.MenuTicks);
 
     /// <summary>
-    /// A tick of the menu, which whoever runs the game calls every tick it's open: a frame of the scroll, the tabs' slide, the
+    /// A tick of the menu, which whoever runs the game calls every tick it's open: a tick of its opening or closing, the tabs' slide, the
     /// windows' swap, a volume held, what the save screen asks and the World tab. Returns how the menu ended if it closed this
     /// tick (the original's exit code, <c>PauseMenu.Exit</c>, <c>0x80048e64</c>; ADR 0019), and otherwise null.
     /// </summary>
-    /// <param name="scrollFrame">The scroll actor's clock in the state it's in, from 1, before this frame's step; without an actor, past any state's end.</param>
-    /// <param name="scrollLength">The length of the state the actor is in, in frames.</param>
-    public PauseExit? Step(int scrollFrame, int scrollLength)
+    public PauseExit? Step()
     {
         if (IsOpen && _frame.Tick())
-            StepFrame(scrollFrame, scrollLength);
+            StepFrame();
         var ended = _ended;
         _ended = null;
         return ended;
     }
 
-    private void StepFrame(int scrollFrame, int scrollLength)
+    private void StepFrame()
     {
-        StepScroll(scrollFrame, scrollLength);
+        Ticks++;
+        StepOpening();
         if (!IsOpen)
             return;
         if (_swap != 0)
@@ -372,23 +382,20 @@ public sealed class PauseMenu
     }
 
     /// <summary>
-    /// One frame of the opening or closing: the world's tint and the scroll's step, cued to its actor while it moves
-    /// (<see cref="ScrollPlayCue"/>). Closes the menu once it has rolled up and the world is bright.
+    /// One tick of the opening or closing. Closes the menu once it has gone and the world is bright.
     /// </summary>
-    private void StepScroll(int frame, int length)
+    private void StepOpening()
     {
-        var wasDarkening = Scroll.Phase == PauseScrollPhase.Darkening;
-        var cue = Scroll.Step(frame, length);
-        if (Scroll.StepsScroll)
-            _host.Cue(new ScrollPlayCue(cue));
-        if (wasDarkening && Scroll.ShowsMenu)
+        var wasDarkening = Frame.Phase == PausePhase.Darkening;
+        Frame.Step();
+        if (wasDarkening && Frame.ShowsMenu)
         {
             SlideSound(opening: true);
             foreach (var sound in _onBuilt)
                 _host.Cue(new MenuSoundCue(sound));
             _onBuilt.Clear();
         }
-        if (Scroll.Phase == PauseScrollPhase.Closed)
+        if (Frame.Phase == PausePhase.Closed)
             CloseNow();
     }
 
@@ -443,17 +450,16 @@ public sealed class PauseMenu
     /// <summary>Rolls the scroll up and closes the menu, which then ends as <paramref name="exit"/> says (<c>PauseMenu.Exit</c>).</summary>
     private void Close(PauseExit exit)
     {
-        if (Scroll.Phase is PauseScrollPhase.Rolling or PauseScrollPhase.Brightening || !Window.CanClose)
+        if (Frame.Phase is PausePhase.Closing or PausePhase.Brightening || !Window.CanClose)
             return;
         _exit = exit;
-        if (Scroll.Phase != PauseScrollPhase.Open)
+        if (Frame.Phase != PausePhase.Open)
         {
             CloseNow();
             return;
         }
         SlideSound(opening: false);
-        // The scroll takes its closing state at once (SlideOut).
-        _host.Cue(new ScrollPlayCue(Scroll.Close((int)Tab)));
+        Frame.Close(Tab);
         Window.ReleaseDetails();
         _stick.Clear();
     }
@@ -473,7 +479,7 @@ public sealed class PauseMenu
     {
         if (!IsOpen)
             return;
-        if (Scroll.Phase is not (PauseScrollPhase.Rolling or PauseScrollPhase.Brightening or PauseScrollPhase.Closed))
+        if (Frame.Phase is not (PausePhase.Closing or PausePhase.Brightening or PausePhase.Closed))
             SlideSound(opening: false);
         IsOpen = false;
         if (!TabsLocked && _combat is null)
@@ -673,6 +679,14 @@ public sealed class PauseMenu
         PauseTab.System => System.OnList,
         PauseTab.World => World.Message is null && World.Journal is null,
         _ => !Window.HasPopup,
+    };
+
+    /// <summary>The message or the question that's up over the tab showing, for its menu, or null.</summary>
+    public IPopup? Popup => !IsOpen ? null : Tab switch
+    {
+        PauseTab.System => System.Popup,
+        PauseTab.World => World.Overlay.Popup,
+        _ => Window.Popup,
     };
 
     /// <summary>

@@ -1,3 +1,4 @@
+using HBHT.Core.Controls;
 using HBHT.Core.Ui;
 using HBHT.Plugins;
 using HBHT.Plugins.Records;
@@ -18,10 +19,12 @@ public partial class TitleLayer : CanvasLayer
     private readonly ColorRect _fade = new() { Name = "Fade", Color = Colors.Transparent, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly TitleView _view;
     private readonly SceneCardView _logo;
+    private readonly Control _views = new() { Name = "Views", MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly MenusOver _over;
     private SystemTabView? _menu;
     private readonly PluginSet _plugins;
 
-    public TitleLayer(PluginSet plugins, Models models)
+    public TitleLayer(PluginSet plugins, Models models, ButtonPrompts? prompts = null)
     {
         _plugins = plugins;
         Name = "Title";
@@ -34,10 +37,12 @@ public partial class TitleLayer : CanvasLayer
         AddChild(_screen);
         // The N64 logo's scene, over its caption.
         _logo = new SceneCardView(models) { Visible = false };
-        _screen.Canvas.AddChild(_logo);
+        _views.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _views.AddChild(_logo);
         _view = new TitleView(plugins);
         _view.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        _screen.Canvas.AddChild(_view);
+        _views.AddChild(_view);
+        _over = new MenusOver(plugins, _screen, _views, prompts);
         _fade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_fade);
     }
@@ -68,11 +73,12 @@ public partial class TitleLayer : CanvasLayer
             if (_menu is null)
             {
                 _menu = new SystemTabView(_plugins, menu);
-                _screen.Canvas.AddChild(_menu);
+                _views.AddChild(_menu);
             }
             _menu.Menu = menu;
             _menu.QueueRedraw();
         }
+        _over.Show(title.Menu?.Popup);
         _fade.Color = new Color(0, 0, 0, 1 - title.Brightness);
         _view.QueueRedraw();
     }
@@ -85,13 +91,18 @@ public partial class TitleLayer : CanvasLayer
         _logo.Visible = false;
         _menu?.QueueFree();
         _menu = null;
+        _over.Show(null);
     }
+
+    /// <summary>Shows its popups as another style has them, once the screen is as that and the settings have it.</summary>
+    public void Restyle(MenuStyleRecord style) => _over.Restyle(style);
 
     /// <summary>Draws again at once what a press changed.</summary>
     public void Redraw()
     {
         _view.QueueRedraw();
         _menu?.QueueRedraw();
+        _over.Show(_view.Title?.Menu?.Popup);
     }
 
     /// <summary>The cards and the logo, in the 320 × 240 frame at the screen's centre.</summary>
