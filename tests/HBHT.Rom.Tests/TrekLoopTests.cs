@@ -388,6 +388,7 @@ public sealed class TrekLoopTests(Na10Import fixture)
     {
         // Gwernia castle's M05, a corridor (image 0x97, 41 × 12, at (10, 49) in its plan), where the user's captures stood.
         var (trek, _) = Start("M05", 50, 50, mapSet: 4);
+        var drawing = new TrekHudDrawing(trek.Game, trek.Hud);
         for (var i = 0; i < 4; i++)
             trek.Tick(Still);
         var minimap = trek.Hud.Minimap;
@@ -407,15 +408,18 @@ public sealed class TrekLoopTests(Na10Import fixture)
         trek.Tick(() => new PlayerInput(new Vector2(0, 0.3f)));
         for (var i = 0; i < 2 * 14 + 2; i++)
             trek.Tick(Still);
-        Assert.False(trek.Hud.Portraits.Shown);
+        Assert.False(trek.Hud.Raised);
         Assert.Equal((247f, 187f), Piece());
 
         // B raises them again.
         trek.PressB();
-        Assert.True(trek.Hud.Portraits.Shown && trek.Hud.Minimap.Large);
+        Assert.True(trek.Hud.Raised);
 
-        (float, float) Piece() => trek.Hud.Draw(trek.Game, false, Vector2.UnitY, 1)
-            .Where(s => s.Image == RecordId.Hex(RecordTypes.Image, 0x97)).Select(s => (s.X, s.Y)).Single();
+        (float, float) Piece()
+        {
+            drawing.CatchUp();
+            return drawing.Draw(Vector2.UnitY, 1).Where(s => s.Image == RecordId.Hex(RecordTypes.Image, 0x97)).Select(s => (s.X, s.Y)).Single();
+        }
     }
 
     [Fact]
@@ -425,7 +429,10 @@ public sealed class TrekLoopTests(Na10Import fixture)
         for (var i = 0; i < 4; i++)
             trek.Tick(Still);
         Assert.Null(trek.Hud.Minimap.Record);
-        var sprites = trek.Hud.Draw(trek.Game, true, new Vector2(0, -1), 1).ToList();
+        Assert.True(trek.Hud.Outdoors);
+        var drawing = new TrekHudDrawing(trek.Game, trek.Hud);
+        drawing.CatchUp();
+        var sprites = drawing.Draw(new Vector2(0, -1), 1).ToList();
         Assert.Contains(sprites, s => s.Image == HBHT.Core.Ui.Compass.North);
         Assert.Contains(sprites, s => s.Image == HBHT.Core.Ui.Sundial.Rays);
         Assert.Contains(sprites, s => s.Image == HBHT.Core.Ui.Sundial.SunGlow);
@@ -441,12 +448,13 @@ public sealed class TrekLoopTests(Na10Import fixture)
 
         // On a 16:9 screen of 360 lines, the sundial keeps its place from the bottom left and the compass's ring from
         // the bottom right; the portraits' frames stay centred.
-        var wide = trek.Hud.Draw(trek.Game, true, new Vector2(0, -1), 1, 640, 360).ToList();
+        var wide = drawing.Draw(new Vector2(0, -1), 1, 640, 360).ToList();
         Assert.Equal((19f, 289f), wide.Where(s => s.Image == HBHT.Core.Ui.Sundial.Ring).Select(s => (s.X, s.Y)).First());
         Assert.Equal((561f, 289f), wide.Where(s => s.Image == HBHT.Core.Ui.Sundial.Ring).Select(s => (s.X, s.Y)).Last());
         for (var i = 0; i < 2 * 14; i++)
             trek.Tick(Still);
-        Assert.Equal(244f, trek.Hud.Draw(trek.Game, true, new Vector2(0, -1), 1, 640, 360).First(s => s.Image == HBHT.Core.Ui.PartyPortraits.Frame).X);
+        drawing.CatchUp();
+        Assert.Equal(244f, drawing.Draw(new Vector2(0, -1), 1, 640, 360).First(s => s.Image == HBHT.Core.Ui.PartyPortraits.Frame).X);
     }
 
     /// <summary>

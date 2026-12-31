@@ -14,8 +14,8 @@ public class TrekHudTests
     [Fact]
     public void TheCompassTakesTheLookAcrossTheGroundOrNorthStraightDown()
     {
-        Assert.Equal(new Vector2(0.6f, 0.8f), TrekHud.FlatLook(new Vector3(3, -7, 4)));
-        Assert.Equal(new Vector2(0, -1), TrekHud.FlatLook(new Vector3(0, -1, 0)));
+        Assert.Equal(new Vector2(0.6f, 0.8f), TrekHudDrawing.FlatLook(new Vector3(3, -7, 4)));
+        Assert.Equal(new Vector2(0, -1), TrekHudDrawing.FlatLook(new Vector3(0, -1, 0)));
     }
 
     [Fact]
@@ -135,20 +135,22 @@ public class TrekHudTests
     public void ThePlayersPieceShowsWithItsGroupsSeenPiecesAndTheBoxGrowsLinearly()
     {
         var seen = new MinimapSeen(PluginSet.Load([]));
-        var minimap = new Minimap(seen, _ => (20, 10));
-        minimap.Load(PlanSet);
-        minimap.Choose(1, 1, default, ItemData.Flags());
-        Assert.True(minimap.Showing && seen.IsSeen(PlanSet, 0));
-        minimap.StepFrame();
+        var rules = new Minimap(seen);
+        rules.Enter(PlanSet);
+        rules.Choose(1, 1, default, ItemData.Flags());
+        // It's seen with nothing drawing it.
+        Assert.True(rules.Showing && seen.IsSeen(PlanSet, 0));
+        var (minimap, large) = (new MinimapDrawing(rules, _ => (20, 10)), true);
+        Step();
         // Its group's seen pieces: B01's, seen from the start, and A01's lower one, now.
         Assert.Equal([RecordId.Hex(RecordTypes.Image, 3), RecordId.Hex(RecordTypes.Image, 1)], Pieces());
 
         // Shrinking: the plan's left goes from 177 to 237 a 14th at a time, linearly, the vignette marking it.
-        minimap.Toggle(false);
+        large = false;
         var lefts = new List<float>();
         for (var i = 0; i < 15; i++)
         {
-            minimap.StepFrame();
+            Step();
             lefts.Add(minimap.Draw(1).Last().X);
         }
         Assert.Equal([181, 185, 189, 194], lefts.Take(4));
@@ -158,16 +160,20 @@ public class TrekHudTests
         Assert.Equal(257f, minimap.Draw(1).Single(s => s.Image == RecordId.Hex(RecordTypes.Image, 1)).X);
 
         // Another group: its pieces alone, and the old group fading out where it was.
-        minimap.Choose(3, 1, default, ItemData.Flags());
-        minimap.StepFrame();
+        rules.Choose(3, 1, default, ItemData.Flags());
+        Step();
         Assert.Contains(RecordId.Hex(RecordTypes.Image, 4), Pieces());
         for (var i = 0; i < 26; i++)
-            minimap.StepFrame();
+            Step();
         Assert.Equal([RecordId.Hex(RecordTypes.Image, 4)], Pieces());
 
         // No piece for the chunk: no minimap, the compass's place.
-        minimap.Choose(9, 9, default, ItemData.Flags());
-        Assert.False(minimap.Showing);
+        rules.Choose(9, 9, default, ItemData.Flags());
+        Assert.False(rules.Showing);
+        Step();
+        Assert.Empty(minimap.Draw(1));
+
+        void Step() => minimap.StepFrame(large);
 
         List<RecordId> Pieces() => [.. minimap.Draw(1).Where(s => s.Clip is not null).Select(s => s.Image)];
     }

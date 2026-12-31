@@ -20,13 +20,13 @@ public sealed partial class GameSessionTests
         var (session, _) = Start("G14", 40, 40);
         var hud = session.Trek.Hud;
         Tick(session);
-        var shown = hud.Portraits.Shown;
+        var shown = hud.Raised;
         // Nothing is within reach where the player stands.
         Assert.Equal(PressOutcome.Ignored, session.Press(MenuAction.Accept));
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Back));
-        Assert.Equal(!shown, hud.Portraits.Shown);
+        Assert.Equal(!shown, hud.Raised);
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Back));
-        Assert.Equal(shown, hud.Portraits.Shown);
+        Assert.Equal(shown, hud.Raised);
         Assert.Equal(PressOutcome.Ignored, session.Press(MenuAction.Details));
         Assert.Equal(PressOutcome.Ignored, session.Press(MenuAction.None));
         Assert.Equal(PressOutcome.MenuOpened, session.Press(MenuAction.Start));
@@ -94,7 +94,7 @@ public sealed partial class GameSessionTests
         var trek = session.Trek;
         var hud = trek.Hud;
         Tick(session);
-        Assert.True(hud.Portraits.Shown && hud.Minimap.Large);
+        Assert.True(hud.Raised);
 
         // The stick lowers them; standing still after doesn't raise them.
         void Lower()
@@ -102,7 +102,7 @@ public sealed partial class GameSessionTests
             session.Tick(SessionSettings.Original, () => new Core.Controls.PlayerInput(new System.Numerics.Vector2(0, 0.3f)), false, _ => null);
             for (var i = 0; i < 10; i++)
                 Tick(session);
-            Assert.False(hud.Portraits.Shown || hud.Minimap.Large);
+            Assert.False(hud.Raised);
         }
         Lower();
 
@@ -113,14 +113,14 @@ public sealed partial class GameSessionTests
         for (var i = 0; i < 20 && trek.Conversation is not null; i++)
             session.Press(MenuAction.Accept);
         Assert.Null(trek.Conversation);
-        Assert.False(hud.Portraits.Shown || hud.Minimap.Large);
+        Assert.False(hud.Raised);
 
         // A backdrop, here the help menu, leaves trek and comes back through InitGameTrek: they come up.
         session.MenuClosed(PauseExit.Help);
         for (var i = 0; i < 10 && trek.Conversation is not null; i++)
             session.Press(MenuAction.Back);
         Assert.Null(trek.Conversation);
-        Assert.True(hud.Portraits.Shown && hud.Minimap.Large);
+        Assert.True(hud.Raised);
         for (var i = 0; i < 120 && session.Mode != GameMode.Trek; i++)
             Tick(session);
         Lower();
@@ -135,7 +135,7 @@ public sealed partial class GameSessionTests
         session.BeginCutScene();
         Tick(session);
         session.EndCutScene();
-        Assert.True(hud.Portraits.Shown && hud.Minimap.Large);
+        Assert.True(hud.Raised);
     }
 
     [Fact]

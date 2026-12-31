@@ -205,7 +205,7 @@ The credits widget (game mode 0x13, `Credits.Frame` at `0x8001f648`, `Credits.St
 
 ## The trek HUD
 
-Trek's HUD (`draw_hud_elements`, `0x80020bd4`) is the sundial at the bottom left, the party's portraits at the bottom centre, and at the bottom right the minimap where the player's chunk has a piece, or else the compass under an outdoor sky (sky type 3), or nothing. `TrekHud` (`HBHT.Core.Ui`) is the state, with `Sundial`, `Compass`, `PartyPortraits` and `Minimap`; `TrekLoop` owns it and `HudView` draws it.
+Trek's HUD (`draw_hud_elements`, `0x80020bd4`) is the sundial at the bottom left, the party's portraits at the bottom centre, and at the bottom right the minimap where the player's chunk has a piece, or else the compass under an outdoor sky (sky type 3), or nothing. `TrekHud` (`HBHT.Core.Ui`), which `TrekLoop` owns, is the rules: whether the portraits are up, whether the sun and moon show, and the `Minimap`'s piece, with those seen. They go on whatever is drawn. `TrekHudDrawing` is what `HudView` draws of them, with `Sundial`, `Compass`, `PartyPortraits` and `MinimapDrawing`.
 
 - **Drawn only in trek frames**, and not while a conversation or sign shows (`diaClass->menu`), the pause menu, a shop, training or a cut-scene. Popups draw over it. Every colour and alpha is the scene's brightness times its own, so it fades with the screen.
 - **The images** are texture rectangles at quarter-pixel positions, texel × colour, blended (`borg8DlistInit` with flag 6, `Borg8_DrawSimple`). The rings and the frames have their feathering painted in.

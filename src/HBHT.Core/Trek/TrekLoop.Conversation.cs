@@ -27,8 +27,11 @@ public sealed partial class TrekLoop
     private int _conversations;
     private DialogueCamera? _lastDirector;
 
-    /// <summary>Whether the HUD is drawn and steps: not while a conversation or sign shows (<c>diaClass->menu</c>).</summary>
+    /// <summary>Whether the HUD is up and steps: not while a conversation or sign shows (<c>diaClass->menu</c>).</summary>
     public bool HudShown => Conversation is null;
+
+    /// <summary>Whether the HUD is to be seen: while it's up, and as it stands under a backdrop's page.</summary>
+    public bool HudSeen => HudShown || Conversation is { ShowsBackdrop: true };
 
     /// <summary>The conversation or sign showing, if any.</summary>
     public Conversation? Conversation { get; private set; }

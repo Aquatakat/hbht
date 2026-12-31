@@ -770,7 +770,6 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
             return;
         }
         ScrollTextures();
-        _hud.Outdoors = session.Where().Outdoors;
         if (step == SessionStep.Frozen)
             return;
         ShowPopup();

@@ -25,18 +25,23 @@ public partial class HudView : Control
     }
 
     /// <summary>Trek, whose HUD this draws.</summary>
-    public TrekLoop? Trek { get; set; }
+    public TrekLoop? Trek
+    {
+        get;
+        set => (field, _drawing) = (value, value is null ? null : new TrekHudDrawing(value.Game, value.Hud));
+    }
 
-    /// <summary>Whether the player's chunk is under an outdoor sky, where the compass shows.</summary>
-    public bool Outdoors { get; set; }
+    private TrekHudDrawing? _drawing;
+
+    public override void _Process(double delta) => _drawing?.CatchUp();
 
     public override void _Draw()
     {
-        if (Trek is not { } trek || !(trek.HudShown || trek.Conversation is { ShowsBackdrop: true }))
+        if (Trek is not { HudSeen: true } trek)
             return;
         var screen = (Vector2I)Size;
         // At full brightness: the runtime's fade darkens trek's whole UI screen, as the original dims the HUD with the scene.
-        foreach (var sprite in trek.Hud.Draw(trek.Game, Outdoors, TrekHud.FlatLook(trek.Camera.Look), 1, screen.X, screen.Y))
+        foreach (var sprite in _drawing!.Draw(TrekHudDrawing.FlatLook(trek.Camera.Look), 1, screen.X, screen.Y))
             _ui.Sprite(_on, sprite);
     }
 }

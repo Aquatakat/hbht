@@ -211,7 +211,7 @@ public sealed partial class TrekLoop : IMapObjectHost
 
     private UseUnderway? _using;
 
-    /// <summary>The sundial, the party's portraits, and the compass or the minimap.</summary>
+    /// <summary>The rules of what the sundial, the party's portraits, and the compass or the minimap show.</summary>
     public TrekHud Hud { get; }
 
     /// <summary>The player's nearest body and how far, from the last tick's push loop, which A can reach.</summary>
@@ -433,9 +433,8 @@ public sealed partial class TrekLoop : IMapObjectHost
         StepSounds();
         if (HudShown)
         {
-            Hud.Enter(Chunks.MapSet);
             var chunk = Chunks.ChunkAt(motion.Sphere.Position);
-            Hud.Tick(chunk, chunk is null ? motion.Sphere.Position : motion.Sphere.Position - Chunks.Origin(chunk), Game.Flags);
+            Hud.Tick(Chunks.MapSet, chunk, chunk is null ? motion.Sphere.Position : motion.Sphere.Position - Chunks.Origin(chunk), Game.Flags);
         }
         // RenderVoxelScenes, as the frame is drawn.
         if (_drawFrame.Tick())
