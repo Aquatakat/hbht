@@ -415,11 +415,11 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
     }
 
     /// <summary>
-    /// The pause menu rolls up by the scroll actor's clock, which the runtime's view keeps and the replay has none of: the tape keeps what
-    /// the session read, so a replay closes the menu on the tick it closed as played; a tape without it (older ones) closes it at once.
+    /// The pause menu opens and closes by the core's own count, with nothing drawing it, so a tape says nothing of it. An older one does, from when that was its view's
+    /// to say, and plays as it did.
     /// </summary>
     [Fact]
-    public void AMenuThatRollsUpByTheScrollsClockClosesOnTheSameTickWhenTheTapeKeepsIt()
+    public void AMenuTakesAsLongToOpenAndCloseWhereNothingDrawsItAndAnOlderTapesClockIsPassedOver()
     {
         var root = Path.Combine(Path.GetTempPath(), "hbht-tape-" + Guid.NewGuid().ToString("N"));
         try
@@ -427,50 +427,41 @@ public sealed class SessionTapeTests(Na10Import fixture, ITestOutputHelper outpu
             using var recording = SessionRecording.Start(root);
             var host = HeadlessHost.NewGame(Data.Set, HeadlessOptions.Default, recording);
             Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
-            // A clock as the scroll actor's: from 1 in each phase, 53 frames long.
             var session = host.Session;
-            var (phase, frame) = (PauseScrollPhase.Closed, 0);
-            session.ScrollClock = () =>
-            {
-                if (session.Menu.Scroll.Phase != phase)
-                    (phase, frame) = (session.Menu.Scroll.Phase, 0);
-                return (Math.Min(++frame, 53), 53);
-            };
             Assert.Equal(PressOutcome.MenuOpened, host.Press(MenuAction.Start));
+            var pressedAt = host.Clock.Ticks;
             Assert.Equal(HostRun.Done, host.RunUntil(h => h.Session.Menu.Taking, 500));
-            host.RunUntil(_ => false, 20);
+            // The world darkens in 13 ticks, and the System tab's scroll unrolls in 38 from the one after.
+            Assert.Equal(52, host.Clock.Ticks - pressedAt);
             Assert.Equal(PressOutcome.Taken, host.Press(MenuAction.Back));
+            pressedAt = host.Clock.Ticks;
             Assert.Equal(HostRun.Done, host.RunUntil(h => !h.Session.Menu.IsOpen, 500));
-            var closedAt = host.Clock.Ticks;
+            // It rolls up in 39, and the world is bright again in 13 more.
+            Assert.Equal(53, host.Clock.Ticks - pressedAt);
             host.RunUntil(_ => false, 30);
             recording.Dispose();
 
             var tape = Assert.Single(SessionTape.Segments(recording.Folder));
-            var ticks = SessionTape.Read(tape).Ticks.ToList();
-            var press = ticks.Last(t => t.Events.Any(e => e.Kind == TapeEventKind.Press && e.Text == "Back")).Tick;
-            Assert.True(closedAt - press > 40, $"the menu rolled up in {closedAt - press} ticks");
-            Assert.Contains(ticks, t => t.Scroll is { Length: 53 });
-
             var result = TapeReplay.Run(Data.Set, tape);
             output.WriteLine(result.ToString());
             Assert.True(result.Matched, result.ToString());
             Assert.Empty(result.Problems);
 
-            // The same tape without the field closes the menu sooner, as every tape did before it was kept.
-            var bare = Path.Combine(root, "bare");
-            Directory.CreateDirectory(bare);
+            var old = Path.Combine(root, "old");
+            Directory.CreateDirectory(old);
             foreach (var file in Directory.GetFiles(recording.Folder, "segment-01*"))
                 if (!file.EndsWith(SessionTape.TapeSuffix, StringComparison.Ordinal))
-                    File.Copy(file, Path.Combine(bare, Path.GetFileName(file)));
+                    File.Copy(file, Path.Combine(old, Path.GetFileName(file)));
             string text;
             using (var read = new StreamReader(new GZipStream(File.OpenRead(tape), CompressionMode.Decompress)))
                 text = ReadToEndLenient(read);
-            using (var write = new GZipStream(File.Create(Path.Combine(bare, Path.GetFileName(tape))), CompressionLevel.Fastest))
-                write.Write(Encoding.UTF8.GetBytes(Regex.Replace(text, @",""m"":\[[-0-9,]*\]", "")));
-            var stripped = TapeReplay.Run(Data.Set, Assert.Single(SessionTape.Segments(bare)));
-            output.WriteLine(stripped.ToString());
-            Assert.NotNull(stripped.PartedAt);
-            Assert.True(stripped.PartedAt < closedAt, "the menu, opening and closing by the default clock, takes no time");
+            var clocked = Regex.Replace(text, @"(""c"":\[[^\]]*\])", @"$1,""m"":[3,53]");
+            Assert.NotEqual(text, clocked);
+            using (var write = new GZipStream(File.Create(Path.Combine(old, Path.GetFileName(tape))), CompressionLevel.Fastest))
+                write.Write(Encoding.UTF8.GetBytes(clocked));
+            var replayed = TapeReplay.Run(Data.Set, Assert.Single(SessionTape.Segments(old)));
+            output.WriteLine(replayed.ToString());
+            Assert.True(replayed.Matched, replayed.ToString());
         }
         finally
         {

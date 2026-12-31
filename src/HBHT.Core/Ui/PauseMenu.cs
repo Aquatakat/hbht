@@ -326,20 +326,18 @@ public sealed class PauseMenu
     /// windows' swap, a volume held, what the save screen asks and the World tab. Returns how the menu ended if it closed this
     /// tick (the original's exit code, <c>PauseMenu.Exit</c>, <c>0x80048e64</c>; ADR 0019), and otherwise null.
     /// </summary>
-    /// <param name="scrollFrame">The scroll actor's clock in the state it's in, from 1, before this frame's step; without an actor, past any state's end.</param>
-    /// <param name="scrollLength">The length of the state the actor is in, in frames.</param>
-    public PauseExit? Step(int scrollFrame, int scrollLength)
+    public PauseExit? Step()
     {
         if (IsOpen && _frame.Tick())
-            StepFrame(scrollFrame, scrollLength);
+            StepFrame();
         var ended = _ended;
         _ended = null;
         return ended;
     }
 
-    private void StepFrame(int scrollFrame, int scrollLength)
+    private void StepFrame()
     {
-        StepScroll(scrollFrame, scrollLength);
+        StepScroll();
         if (!IsOpen)
             return;
         if (_swap != 0)
@@ -375,10 +373,10 @@ public sealed class PauseMenu
     /// One frame of the opening or closing: the world's tint and the scroll's step, cued to its actor while it moves
     /// (<see cref="ScrollPlayCue"/>). Closes the menu once it has rolled up and the world is bright.
     /// </summary>
-    private void StepScroll(int frame, int length)
+    private void StepScroll()
     {
         var wasDarkening = Scroll.Phase == PauseScrollPhase.Darkening;
-        var cue = Scroll.Step(frame, length);
+        var cue = Scroll.Step();
         if (Scroll.StepsScroll)
             _host.Cue(new ScrollPlayCue(cue));
         if (wasDarkening && Scroll.ShowsMenu)

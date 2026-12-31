@@ -294,7 +294,7 @@ public sealed partial class GameSessionTests
     {
         Assert.Equal(PressOutcome.MenuOpened, session.Press(MenuAction.Start));
         var ticks = 0;
-        while (!session.Menu.Taking && ticks++ < 60)
+        while (!session.Menu.Taking && ticks++ < 100)
             Assert.Equal(SessionStep.Held, Tick(session));
         Assert.True(session.Menu.Taking);
         return ticks;
@@ -322,11 +322,11 @@ public sealed partial class GameSessionTests
         // Nothing reaches the menu while it opens: B is swallowed, and the menu stays.
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.Back));
         Assert.True(menu.IsOpen);
-        // The world darkens over 13 frames, then the scroll unrolls, in no time without its actor, and the menu takes presses.
+        // The world darkens over 13 frames, then the scroll unrolls in 38, with nothing drawing it, and the menu takes presses.
         var ticks = 0;
-        while (!menu.Taking && ticks++ < 60)
+        while (!menu.Taking && ticks++ < 100)
             Assert.Equal(SessionStep.Held, Tick(session));
-        Assert.InRange(ticks, 13, 16);
+        Assert.Equal(52, ticks);
         // The scroll's unrolling plays a tab's sound, back on System.
         Assert.Equal([sounds.TabBack], host.Sounds);
         Assert.Contains(host.Cues, c => c is ScrollPlayCue { Cue.Request: not 0 });
@@ -583,7 +583,7 @@ public sealed partial class GameSessionTests
 
         // C-left on the Party tab shows Brenna; the menu opens on her again, on the inventory's top row.
         session.OpenMenu(PauseTab.Party);
-        for (var i = 0; i < 60 && !menu.Taking; i++)
+        for (var i = 0; i < 100 && !menu.Taking; i++)
             Tick(session);
         Assert.Equal(PressOutcome.Taken, session.Press(MenuAction.MemberLeft));
         Assert.Equal(1, menu.Member);

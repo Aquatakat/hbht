@@ -32,7 +32,7 @@ public readonly record struct ScrollCue(int Request, int Join = 0, bool WorldHel
 /// rolling up, and the clip that shows the tabs only between its rollers (1.0's <c>PauseMenu.DarkenStep</c>
 /// <c>0x8004847c</c>, <c>OpenStep</c> <c>0x8002f1d0</c>, <c>CloseStep</c> <c>0x8002f4d4</c> and <c>SlideOut</c>
 /// <c>0x8002e9d0</c>). The scroll is actor <c>0x0E6B</c>, which the view plays: it gives the actor
-/// the cue <see cref="Step"/> returns while <see cref="StepsScroll"/>, and tells this its frame.
+/// the cue <see cref="Step"/> returns while <see cref="StepsScroll"/>. When it's open and when it has closed are counted here.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -134,7 +134,18 @@ public sealed class PauseScroll
     /// <summary>A side of the clip this near the frame's edge counts as at it: the overscan, and the column more the Party tab's clip stops short of it.</summary>
     private const int ClipOverscan = Overscan + 1;
 
+    /// <summary>The frames of the scroll's animations, by the request that plays each: idle, then the openings and the closings.</summary>
+    private static int LengthOf(int request) => request switch { 0 => 11, 22 => 37, 11 => 39, _ => 53 };
+
     private readonly bool _brightens, _holds, _worldHolds, _systemAlone;
+    /// <summary>
+    /// What the System end's copy of the scroll plays, by its request, and the frame it's at, from 1: the menu's own count of what its cues come to, by the tick, so that when it takes presses and
+    /// when it has closed hang on nothing that's drawn.
+    /// </summary>
+    private int _playing, _lastRequest;
+
+    /// <summary>The frame of its animation that the System end's copy of the scroll is at, from 1.</summary>
+    public int Frame { get; private set; } = 1;
     /// <summary>Whether the Party tab's scroll is running on into the other tabs' opening.</summary>
     private bool _runningOn;
     /// <summary>Closing from Party: the other tabs' closing, before the Party tab's own.</summary>
@@ -200,16 +211,34 @@ public sealed class PauseScroll
     public (int Left, int Right)? Clip { get; private set; } = (0, 0);
 
     /// <summary>
-    /// One frame. <paramref name="frame"/> is the scroll's clock, from 1, before this frame's step, and
-    /// <paramref name="length"/> the length of the state it's in. The scroll starts each opening afresh, in its
-    /// first state on its first frame, as the original builds it once the world has darkened. Returns what to give
-    /// the scroll's actor this frame: a new request once, then 0, as the original's actors reset theirs after each step
+    /// One frame. The scroll starts each opening afresh, in its first state on its first frame, as the original builds it once the world has darkened. Returns what to give
+    /// the scroll's actor this frame, if it <see cref="StepsScroll"/>: a new request once, then 0, as the original's actors reset theirs after each step
     /// (ADR 0019: an ending is returned).
     /// </summary>
-    public ScrollCue Step(int frame, int length)
+    public ScrollCue Step()
     {
-        var cue = StepPhase(frame, length);
+        var cue = StepPhase(Frame, LengthOf(_playing));
+        if (StepsScroll)
+            Count(cue);
         return cue.WorldJoin > 0 || !_worldHeld ? cue : cue with { WorldHeld = true };
+    }
+
+    /// <summary>
+    /// Goes on as the scroll's actor does with a cue: a request enters its state on the first frame, holds it on the next as the request goes back to 0, and then goes on to its end, where it's idle.
+    /// </summary>
+    private void Count(ScrollCue cue)
+    {
+        if (cue.Join > 0)
+        {
+            (_playing, Frame) = (cue.Request, cue.Join);
+            return;
+        }
+        var changed = cue.Request != _lastRequest;
+        _lastRequest = cue.Request;
+        if (Frame >= LengthOf(_playing) || changed && cue.Request != 0)
+            (_playing, Frame) = (cue.Request, 1);
+        else if (!changed)
+            Frame++;
     }
 
     private ScrollCue StepPhase(int frame, int length)
@@ -321,6 +350,7 @@ public sealed class PauseScroll
             _worldWaits = Reversed - _worldShown;
             cue = cue with { WorldJoin = _worldWaits };
         }
+        Count(cue);
         return _worldHeld ? cue with { WorldHeld = true } : cue;
     }
 

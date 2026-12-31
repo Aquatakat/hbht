@@ -458,8 +458,7 @@ public partial class Game : Node3D, ITrekHost, IPauseMenuHost, ITitleHost, IComb
         var session = _session!;
         var menu = _menu = new PauseMenuView(plugins, session.Menu);
         AddChild(menu);
-        // The core's menu steps by the scroll actor's clock, and the held directions are the session's.
-        session.ScrollClock = () => (menu.ScrollFrame, menu.ScrollLength);
+        // The held directions are the session's.
         _stick.Hold = (direction, repeats) =>
         {
             session.Hold(direction, repeats);

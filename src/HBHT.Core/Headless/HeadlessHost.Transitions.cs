@@ -149,7 +149,7 @@ public sealed partial class HeadlessHost : ITrekHost, IPauseMenuHost, ICombatHos
 
     // The pause menu's asks.
 
-    /// <summary>The menu's sounds and the scroll's steps: nothing to hear or draw. The scroll's clock is past any state's end, so it takes no time.</summary>
+    /// <summary>The menu's sounds and the scroll's steps: nothing to hear or draw. The scroll takes as long as in play, by the core's own count.</summary>
     void IPauseMenuHost.Cue(PauseMenuCue cue)
     {
     }

@@ -40,7 +40,7 @@ public class PauseScrollTests
     /// <summary>Steps a frame as the menu does, returning the clip it shows.</summary>
     private static (int, int)? Frame(PauseScroll menu, Scroll scroll)
     {
-        var cue = menu.Step(scroll.Clock, scroll.Length);
+        var cue = menu.Step();
         if (menu.StepsScroll)
             scroll.Play(cue);
         return menu.Clip;
@@ -70,7 +70,7 @@ public class PauseScrollTests
         while (menu.Phase == PauseScrollPhase.Darkening)
         {
             Assert.False(menu.ShowsMenu);
-            cue = menu.Step(1, 11);
+            cue = menu.Step();
             tints.Add(menu.Tint);
         }
         Assert.Equal([245, 235, 225, 215, 205, 195, 185, 175, 165, 155, 145, 135, 128, 128], tints);
@@ -128,7 +128,7 @@ public class PauseScrollTests
     /// <summary>Steps a frame with each end's roller apart, as the view plays them: the World end's held, or joined where it isn't the System end's.</summary>
     private static void Frame(PauseScroll menu, Scroll system, Scroll world)
     {
-        var cue = menu.Step(system.Clock, system.Length);
+        var cue = menu.Step();
         if (menu.StepsScroll)
             Play(cue, system, world);
     }

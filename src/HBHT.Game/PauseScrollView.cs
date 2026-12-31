@@ -85,12 +85,6 @@ public partial class PauseScrollView : Control
         }
     }
 
-    /// <summary>The scroll's clock in the state it's in, from 1: the System end's.</summary>
-    public int Frame => _system.Animator.Frame;
-
-    /// <summary>The length of the state it's in, in frames.</summary>
-    public int Length => _system.Animator.StateLength;
-
     /// <summary>Where the scroll is across its scene, which the tabs' slide moves.</summary>
     public float X
     {

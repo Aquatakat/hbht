@@ -94,12 +94,6 @@ public partial class PauseMenuView : CanvasLayer
     /// <summary>The frame on screen when the menu opened, which a save's screenshot is cut from.</summary>
     public Image? Snapshot { get; private set; }
 
-    /// <summary>The scroll actor's clock in its state, from 1, which the core's menu steps by; without the actor, past any state's end.</summary>
-    public int ScrollFrame => _scrollView?.Frame ?? 1000;
-
-    /// <summary>The length of the state the scroll actor is in, in frames.</summary>
-    public int ScrollLength => _scrollView?.Length ?? 1;
-
     /// <summary>A step of the scroll's actor, as the core cues it (<see cref="ScrollPlayCue"/>).</summary>
     public void PlayScroll(ScrollCue cue) => _scrollView?.Play(cue);
 
