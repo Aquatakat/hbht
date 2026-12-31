@@ -21,6 +21,9 @@ public sealed class MenuRun
     private MenuLayout.Laid _laid, _spare;
     private IReadOnlyList<MenuMinimap> _maps = [];
     private MenuDrawn[] _drawn = [];
+    private MenuScrollers _scrollers = new();
+    // Whether the wheel has turned one of its lists since it was laid out.
+    private bool _isTurned;
     // Whether any of it goes by a moving value or is on its way somewhere, and so has to be looked at again at every tick.
     private bool _moves, _isGliding;
     // The ticks that it has been up for, which what glides goes by: what's gone stands still, and goes on once it's back.
@@ -43,7 +46,7 @@ public sealed class MenuRun
         (_plugins, Model, _ticks) = (plugins, model, model.Ticks);
         Picked = style ?? MenuStyles.For(plugins).Offered[0];
         if ((menu ?? MenuPlan.Used(plugins, model.Kind)) is { } used)
-            _plan = MenuPlan.Of(plugins, used, Picked);
+            _plan = MenuPlan.Of(plugins, used, Picked, model.Declared);
         Ready();
         // As solid as it would be by now, had this been here since it came up or went.
         if (model.Version > 0 && Menu is { } its)
@@ -61,10 +64,10 @@ public sealed class MenuRun
     [MemberNotNull(nameof(_laid), nameof(_spare))]
     private void Ready()
     {
-        _maps = _plan is null || !MenuModels.Of(_plan.Menu.Kind).HasMap ? []
+        _maps = _plan is null || !Model.Declared.HasMap ? []
             : [.. _plan.Maps.Select(p => (p.Name, Scale: Scale * (p.Element.Scale is { } times ? Math.Clamp(MenuBinding.Finite(times), 0, MenuRecord.Furthest) : 1)))
                 .Select(p => _maps.FirstOrDefault(m => m.Name == p.Name && m.Scale == p.Scale) ?? new MenuMinimap(p.Name, p.Scale, _imageSize))];
-        (_laid, _spare) = (Empty(), Empty());
+        (_laid, _spare, _scrollers) = (Empty(), Empty(), new());
 
         MenuLayout.Laid Empty() => new(_maps, _keepsPlaces ? [] : null);
     }
@@ -97,7 +100,7 @@ public sealed class MenuRun
         Picked = picked;
         if (_plan is null)
             return;
-        (_plan, _version) = (MenuPlan.Of(_plugins, _plan.Menu, picked), -1);
+        (_plan, _version) = (MenuPlan.Of(_plugins, _plan.Menu, picked, Model.Declared), -1);
         Ready();
     }
 
@@ -157,12 +160,12 @@ public sealed class MenuRun
         var screen = _screen ?? ((int)Math.Round(Height * 4 / 3.0), Height);
         var version = Model.Version;
         var prompted = _plan.HasButtons ? Prompts.Version : 0;
-        var isLaid = _version != version || _laidFor != screen || _prompted != prompted;
+        var isLaid = _version != version || _laidFor != screen || _prompted != prompted || _isTurned;
         if (isLaid && version > 0)
         {
             // What changes set out as it did, which was since the last look, or a few ticks ago where that's long since.
             Lay(_plan, screen, isAfresh: _version < 0 || Model.StartedFrom != _startedFrom, isSeen: was > 0, Math.Max(clock, _clock - LongestFrame));
-            (_version, _laidFor, _startedFrom, _prompted) = (version, screen, Model.StartedFrom, prompted);
+            (_version, _laidFor, _startedFrom, _prompted, _shownFrom, _isTurned) = (version, screen, Model.StartedFrom, prompted, Model.ShownFrom, false);
             (frames, _late) = (frames + _late / Cadence.FrameTicks, 0);
         }
         var isOther = (isLaid || was <= 0 && _alpha > 0 || _alpha > 0 && _moves || _clock != clock && (_isGliding || HasMovingMap)) && Move(isLaid, frames);
@@ -174,7 +177,7 @@ public sealed class MenuRun
     /// <summary>The most ticks a drawn frame is taken to have covered: a glide seen after more than that sets out no longer ago.</summary>
     private const int LongestFrame = 4;
 
-    private int _startedFrom, _late;
+    private int _startedFrom, _shownFrom, _late;
 
     private bool HasMovingMap
     {
@@ -194,13 +197,24 @@ public sealed class MenuRun
     private void Lay(MenuPlan plan, (int Width, int Height) screen, bool isAfresh, bool isSeen, int from)
     {
         (_laid, _spare) = (_spare, _laid);
-        MenuLayout.Lay(plan, Model, _imageSize, Prompts, screen.Width, screen.Height, _laid);
+        // What changes does so for a new page too, and not where the menu has come up anew or is on another screen.
+        var isAnew = _version < 0 || screen != _laidFor || Model.Shown && Model.ShownFrom != _shownFrom;
+        _laid.Since = new(isAnew ? null : _spare, isSeen, from, isAnew || isAfresh, _scrollers);
+        _scrollers.Next();
+        for (var i = 0; i < 2; i++)
+        {
+            _scrollers.Begin();
+            MenuLayout.Lay(plan, Model, _imageSize, Prompts, screen.Width, screen.Height, _laid);
+            if (!_scrollers.IsOtherwise)
+                break;
+        }
+        _laid.Since = _laid.Since with { Before = null };
         Layouts++;
         _moves = false;
-        foreach (var (mover, _, _) in _laid.Movers)
+        foreach (var mover in _laid.Movers)
         {
             _moves |= mover.IsLive;
-            if (!isAfresh && mover.Part.Element.Glide > 0 && _spare.Movers.Find(m => m.Mover.Part == mover.Part && m.Mover.Row == mover.Row).Mover is { } same)
+            if (!isAfresh && !mover.IsNew && mover.Part.Element.Glide > 0 && _spare.Movers.Find(mover.IsOf) is { } same)
                 mover.SetOut(same, from, isPlaced: screen == _laidFor, isSeen);
         }
         if (Model.Map is not { } map)
@@ -220,11 +234,7 @@ public sealed class MenuRun
     {
         // A menu drawn at the menus' lines is on quarters of those, and its minimap on whole ones, as 1.0's are. One at the window's own pixels goes where it goes.
         var onLines = _plan!.Menu.Resolution == MenuResolution.Lines;
-        _isGliding = false;
-        foreach (var (mover, _, _) in _laid.Movers)
-            _isGliding |= mover.Step(Model, _clock);
-        foreach (var clip in _laid.Clips)
-            clip.Step(onLines);
+        _isGliding = MenuChanger.StepAll(_laid.Changers, _laid.Movers, _laid.Clips, null, Model, _clock, onLines);
         for (; frames > 0; frames--)
         {
             for (var i = 0; i < _maps.Count; i++)
@@ -303,6 +313,37 @@ public sealed class MenuRun
         {
             if (_laid.Rows[i].IsAt(x, y))
                 return _laid.Rows[i];
+        }
+        return null;
+    }
+
+    /// <summary>What a press on a point of the screen asks for, of what's drawn last there, or null.</summary>
+    public MenuPress? PressAt(float x, float y)
+    {
+        for (var i = _laid.Presses.Count - 1; i >= 0; i--)
+        {
+            if (_laid.Presses[i].At(x, y) is { } press)
+                return press;
+        }
+        return null;
+    }
+
+    /// <summary>Has a list's view stay where it is while the cursor is on a row, as the pointer put it there, and the row is to stay under it.</summary>
+    public void Hold(string list, int row) => _scrollers.Hold(list, row);
+
+    /// <summary>Whether there's a list that scrolls under a point.</summary>
+    public bool ScrollsAt(float x, float y) => WindowAt(x, y) is not null;
+
+    /// <summary>Turns the wheel over a point, so many notches down, or up for less than 0. Whether there was a list there that had anywhere to go. The cursor stays on its row.</summary>
+    public bool Turn(float x, float y, int notches) => WindowAt(x, y)?.Turn(notches, _clock) == true && (_isTurned = true);
+
+    private MenuScroller? WindowAt(float x, float y)
+    {
+        for (var i = _laid.Windows.Count - 1; i >= 0; i--)
+        {
+            var (scroller, window, mover) = _laid.Windows[i];
+            if (mover.Opacity > 0 && window.Now is var now && x >= now.Left && x < now.Right && y >= now.Top && y < now.Bottom)
+                return scroller;
         }
         return null;
     }

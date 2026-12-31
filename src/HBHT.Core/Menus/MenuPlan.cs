@@ -35,7 +35,23 @@ internal sealed class MenuPlan
         public CapParts? Cap { get; init; }
 
         /// <summary>Whether it's drawn anywhere but where it's laid out, or in another colour, or goes there by a glide.</summary>
-        public bool Moves { get; } = element is { Glide: > 0 } or { Shift: not null } or { Orbit: not null } or { Turn: not null } or { Tint: not null };
+        public bool Moves { get; } = element is { Glide: > 0 } or { Shift: not null } or { Orbit: not null } or { Turn: not null } or { Tint: not null } or { Change: not null };
+
+        /// <summary>For a list that scrolls, what of a row's own values, and what else, those in it go by, as how tall a row is does.</summary>
+        public IReadOnlyList<string> RowNames { get; private set; } = [];
+        public IReadOnlyList<string> OtherNames { get; private set; } = [];
+
+        /// <summary>Finds those, once what's in it is there.</summary>
+        public void FindNames()
+        {
+            if (Element is not { Rows: { } rows, Scroll: not null })
+                return;
+            var isRows = All(Parts).SelectMany(p => NamesIn(p.Element).Concat(p.Text.Where(t => t.IsName).Select(t => t.Text))).Distinct().ToLookup(n => n.StartsWith(rows.As + ".", StringComparison.Ordinal));
+            (RowNames, OtherNames) = ([.. isRows[true]], [.. isRows[false].Where(n => MenuButtonNames.ActionOf(n) is null)]);
+        }
+
+        private static IEnumerable<string> NamesIn(MenuElement e) =>
+            new[] { e.Visible?.Bind, e.Width?.Bind, e.Height?.Bind, e.MinWidth?.Bind, e.MinHeight?.Bind, e.MaxWidth?.Bind, e.MaxHeight?.Bind, e.Image?.Bind }.OfType<string>();
 
         /// <summary>Whether its opacity is worked out as it's drawn, as it glides or goes by a moving value.</summary>
         public bool Fades { get; init; }
@@ -72,13 +88,14 @@ internal sealed class MenuPlan
     private static IEnumerable<Part> All(List<Part> parts) => parts.SelectMany(p => All(p.Parts).Prepend(p));
 
     /// <param name="picked">The style that's picked, whose looks are used whichever of the menu's own is shown.</param>
-    public static MenuPlan Of(PluginSet plugins, MenuRecord menu, MenuStyleRecord picked)
+    /// <param name="declared">What its model declares, or null for what its kind's does.</param>
+    public static MenuPlan Of(PluginSet plugins, MenuRecord menu, MenuStyleRecord picked, MenuModel? declared = null)
     {
         var own = MenuStyles.In(plugins, menu, picked);
         var root = own?.Its.Root is { } named && menu.Elements.TryGetValue(named, out var top) && top.Parent is null ? named : null;
         var under = menu.Elements.Take(MenuRecord.MostElements).ToLookup(e => e.Value.Parent ?? "", StringComparer.Ordinal);
         var main = plugins.TrySingleton<GameRecord>()?.MainFont ?? RecordId.Decimal(RecordTypes.Font, 0);
-        var model = MenuModels.Of(menu.Kind);
+        var model = declared ?? MenuModels.Of(menu.Kind);
         var (style, height) = (own?.Style ?? picked, Math.Clamp(own?.Its.Height ?? picked.Lines, 1, MenuRecord.MostHeight));
         var scale = ScaleOf(style, height);
         // From the screen down, so that what's in a ring, or in nothing, is never come to.
@@ -104,6 +121,7 @@ internal sealed class MenuPlan
                     Fades = element.Opacity is { Bind: { } fades } && (element.Glide > 0 || model.Value(fades) is { IsMoving: true }),
                 };
                 part.Parts.AddRange(In(name, deep + 1, inRow || element.Rows is not null));
+                part.FindNames();
                 parts.Add(part);
             }
             return parts;

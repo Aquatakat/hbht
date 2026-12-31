@@ -115,6 +115,21 @@ public partial class MenuView : Control
         return Menu.RowAt(at.X, at.Y);
     }
 
+    /// <summary>What a press on a point of its screen asks for, or null.</summary>
+    public MenuPress? PressAt(Vector2 at)
+    {
+        CatchUp();
+        return Menu.PressAt(at.X, at.Y);
+    }
+
+    /// <summary>Turns the wheel over a point of its screen (<see cref="MenuRun.Turn"/>). Whether a list went anywhere, and whether there's one there that scrolls.</summary>
+    public bool Turn(Vector2 at, int notches, out bool isList)
+    {
+        CatchUp();
+        isList = Menu.ScrollsAt(at.X, at.Y);
+        return isList && Menu.Turn(at.X, at.Y, notches);
+    }
+
     /// <summary>Where every element is now (<see cref="MenuRun.Places"/>).</summary>
     public IReadOnlyList<MenuPlace> Places
     {
@@ -168,6 +183,8 @@ public partial class MenuView : Control
             clip = clip is { } cut ? cut with { Position = cut.Position - past } : null;
         }
         var color = Menu.ColorOf(piece);
+        if (piece.Look?.Shadow is { } shadow)
+            _ui.Text(_on, _ui.Font(piece.Font, piece.FontScale), text, whole.X + shadow.X, whole.Y + shadow.Y, shadow.Color with { A = (byte)(shadow.Color.A * color.A / 255) }, clip, isPlain: true);
         _ui.Text(_on, _ui.Font(piece.Font, piece.FontScale), text, whole.X, whole.Y, color, clip);
         for (var i = 0; i < text.Insets.Count; i++)
             Button(piece.Buttons[text.Insets[i].Inset], whole.X + text.Insets[i].X, whole.Y + text.Insets[i].Y, color, clip);

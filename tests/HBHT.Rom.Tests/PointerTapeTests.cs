@@ -253,6 +253,25 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
         Assert.Equal(5, list.Cursor);
     });
 
+    /// <summary>What a menu asks for is done only while it's up, and only what it can ask for.</summary>
+    [Fact]
+    public void WhatAMenuAsksForIsRefusedWhereAButtonWouldBe()
+    {
+        var host = HeadlessHost.From(StorySaves.Game(Data.Set, 'C'), HeadlessOptions.Default, opening: false);
+        host.Menus = new HandsOff();
+        Assert.Equal(HostRun.Done, host.RunUntilControl(10_000));
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Popup, MenuModels.Accept));
+        var use = host.Session.Trek.Use;
+        use.Tell("A message.");
+        host.RunUntil(_ => use.Popup!.IsOpen, 20);
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Conversation, MenuModels.Accept));
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Popup, "volume", 5));
+        Assert.Equal(PressOutcome.Ignored, host.Ask(MenuKind.Popup, MenuModels.Accept, 1));
+        Assert.NotNull(use.Popup);
+        Assert.NotEqual(PressOutcome.Ignored, host.Ask(MenuKind.Popup, MenuModels.Back));
+        Assert.True(use.Popup is null or { IsClosed: true });
+    }
+
     /// <summary>A tape names what the pointer was on, and reads whatever format it says it is up to the newest.</summary>
     [Fact]
     public void ATapeKeepsWhatThePointerWasOnByItsName() => PlaysAgain((host, run) =>
@@ -263,7 +282,7 @@ public sealed class PointerTapeTests(Na10Import fixture, ITestOutputHelper outpu
     }, tape =>
     {
         var (header, ticks) = SessionTape.Read(tape);
-        Assert.Equal(3, header.Format);
+        Assert.Equal(4, header.Format);
         Assert.Equal(("row", 2), ticks.SelectMany(t => t.Events).Where(e => e.Kind == TapeEventKind.Point).Select(e => (e.Text, e.Number)).Single());
         // The names tapes have had since before the menus' own were on them.
         Assert.Equal(["box", "popup", "backdrop", "battleMenu", "battleScroll"],

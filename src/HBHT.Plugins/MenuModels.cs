@@ -32,7 +32,35 @@ public sealed record MenuValueInfo(string Name, MenuValueKind Kind, string Descr
 /// <summary>A list a menu's model has.</summary>
 /// <param name="HasCursor">Whether one of its rows is the one chosen, which pointing at a row changes and a click takes.</param>
 /// <param name="Values">What each row has. In a menu they come after what the element calls a row: <c>choice.text</c>.</param>
-public sealed record MenuListInfo(string Name, string Description, bool HasCursor, IReadOnlyList<MenuValueInfo> Values);
+/// <param name="Key">The value that no two rows share and that a row keeps wherever in the list it goes, such as whose portrait it is, or null for rows that are only told by their places.</param>
+public sealed record MenuListInfo(string Name, string Description, bool HasCursor, IReadOnlyList<MenuValueInfo> Values, string? Key = null)
+{
+    /// <summary>A row's value by its name, whether it's the cursor's among them.</summary>
+    public MenuValueInfo? Value(string name) => Values.FirstOrDefault(v => v.Name == name) ?? (HasCursor && name == MenuModels.Chosen ? CursorsRow : null);
+
+    private static readonly MenuValueInfo CursorsRow = new(MenuModels.Chosen, MenuValueKind.Flag, "Whether the cursor is on it.");
+}
+
+/// <summary>What goes with a command that a menu asks for.</summary>
+public enum MenuCommandTakes
+{
+    /// <summary>Nothing.</summary>
+    Nothing,
+    /// <summary>Which row of a list was pressed, which the element has to be in.</summary>
+    Row,
+    /// <summary>How far across the element it was pressed, as a volume's bar is.</summary>
+    Share,
+}
+
+/// <summary>Something that a menu can ask the game for (<see cref="MenuElement.Press"/>). The game does it only while it would for the player's buttons.</summary>
+/// <param name="Name">What a menu calls it: <c>accept</c>.</param>
+/// <param name="Description">What it does, for a mod's author.</param>
+/// <param name="List">For one that takes a row, the list it's a row of.</param>
+public sealed record MenuCommandInfo(string Name, string Description, MenuCommandTakes Takes = MenuCommandTakes.Nothing, string? List = null)
+{
+    /// <summary>What a share is counted in, so that a tape has the very one that the game took: a whole one is so many.</summary>
+    public const int Whole = 1000;
+}
 
 /// <summary>
 /// What a kind of menu can show (docs/systems/menus.md#models): all that the core tells a menu, by name. It's declared here alone, for what checks a menu, its schema, the editor,
@@ -40,9 +68,21 @@ public sealed record MenuListInfo(string Name, string Description, bool HasCurso
 /// </summary>
 /// <param name="What">What a menu of the kind is, in a few words.</param>
 /// <param name="HasMap">Whether an element can show the minimap (<see cref="MenuElement.Map"/>).</param>
-public sealed record MenuModel(MenuKind Kind, string What, IReadOnlyList<MenuValueInfo> Values, IReadOnlyList<MenuListInfo> Lists, bool HasMap = false)
+/// <param name="Commands">What it can ask for.</param>
+public sealed record MenuModel(MenuKind Kind, string What, IReadOnlyList<MenuValueInfo> Values, IReadOnlyList<MenuListInfo> Lists, bool HasMap = false, IReadOnlyList<MenuCommandInfo>? Commands = null)
 {
-    public MenuValueInfo? Value(string name) => Values.FirstOrDefault(v => v.Name == name);
+    public IReadOnlyList<MenuCommandInfo> Commands { get; } = Commands ?? [];
+
+    /// <summary>What the menu knows of its own lists as they scroll, which no model has to say: whether there's more of each than is in sight.</summary>
+    public IReadOnlyList<MenuValueInfo> OfLists { get; } = [.. Lists.SelectMany(l => new MenuValueInfo[]
+    {
+        new($"{l.Name}.{MenuModels.Above}", MenuValueKind.Flag, $"Whether {l.Name} has rows above those in sight, where it scrolls."),
+        new($"{l.Name}.{MenuModels.Below}", MenuValueKind.Flag, $"Whether it has rows below them."),
+    })];
+
+    public MenuValueInfo? Value(string name) => Values.FirstOrDefault(v => v.Name == name) ?? OfLists.FirstOrDefault(v => v.Name == name);
+
+    public MenuCommandInfo? Command(string name) => Commands.FirstOrDefault(c => c.Name == name);
 
     public MenuListInfo? List(string name) => Lists.FirstOrDefault(l => l.Name == name);
 }
@@ -62,6 +102,12 @@ public static class MenuModels
     /// <summary>A popup's, with <see cref="Choices"/>.</summary>
     public const string PopupText = "text", PopupLines = "lines", PopupRoom = "room", PopupDamage = "damage";
 
+    /// <summary>What every list has as it scrolls, and every row of one with a cursor.</summary>
+    public const string Above = "above", Below = "below", Chosen = "chosen";
+
+    /// <summary>What most menus can ask for: what A does, and what B does.</summary>
+    public const string Accept = "accept", Back = "back";
+
     /// <summary>The properties of an element that a moving value can be in, as they're worked out as the menu is drawn, by their paths' first words.</summary>
     public static IReadOnlyList<string> TakesMoving { get; } = ["opacity", "tint", "shift", "orbit", "turn"];
 
@@ -80,7 +126,7 @@ public static class MenuModels
                 new(ChoiceText, MenuValueKind.Text, "What the choice says."),
                 new(ChoiceNumber, MenuValueKind.Number, "Which it is, from 1."),
             ]),
-        ]),
+        ], Commands: [new(Accept, "Goes on from a line that has been read, or takes the choice that the cursor is on.")]),
         new(MenuKind.TrekHud, "the trek HUD",
         [
             new(Raised, MenuValueKind.Flag, "Whether the party's portraits are up, and the minimap whole. B raises and lowers them, and walking lowers them."),
@@ -126,6 +172,10 @@ public static class MenuModels
                 new(ChoiceText, MenuValueKind.Text, "What the answer says."),
                 new(ChoiceNumber, MenuValueKind.Number, "Which it is, from 1."),
             ]),
+        ], Commands:
+        [
+            new(Accept, "Closes a message, or gives the answer that the cursor is on."),
+            new(Back, "Closes a message, or a question with no answer given."),
         ]),
     ];
 

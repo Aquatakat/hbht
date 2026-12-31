@@ -83,6 +83,13 @@ internal static partial class MenuRules
         }
         if (look.Chosen?.Pulse is { Ticks: < 2 or > MenuRecord.Longest })
             yield return ("chosen.pulse.ticks", $"A pulse, there and back, takes from 2 to {MenuRecord.Longest} ticks, and there are 60 in a second.");
+        if (look.Shadow is { } shadow)
+        {
+            if (look.Color is null)
+                yield return ("shadow", "A shadow is under the look's text, and the look has no color for any: give it one, or take the shadow out.");
+            else if (Math.Abs((long)shadow.X) > MenuShadow.Furthest || Math.Abs((long)shadow.Y) > MenuShadow.Furthest)
+                yield return ("shadow", $"A shadow is at most {MenuShadow.Furthest} of the menu's units from its letters either way.");
+        }
         if (look.Box is { } box)
         {
             foreach (var problem in OfEdges(box.Feather, box.Ramp, box.Corners, "box"))
@@ -148,9 +155,12 @@ internal static partial class MenuRules
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]*$")]
     private static partial Regex Name();
 
-    private sealed class Checker(MenuRecord menu, PluginSet set)
+    /// <summary>What's wrong with a menu over a model that isn't its kind's, for a test's.</summary>
+    internal static IEnumerable<(string Path, string Message)> Problems(MenuRecord menu, PluginSet set, MenuModel model) => new Checker(menu, set, model).Problems();
+
+    private sealed class Checker(MenuRecord menu, PluginSet set, MenuModel? model = null)
     {
-        private readonly MenuModel _model = MenuModels.Of(menu.Kind);
+        private readonly MenuModel _model = model ?? MenuModels.Of(menu.Kind);
 
         public IEnumerable<(string Path, string Message)> Problems()
         {
@@ -255,6 +265,8 @@ internal static partial class MenuRules
             // How it moves.
             if (!InRange(e.Glide, 0, MenuRecord.Longest))
                 yield return ("glide", $"{name}'s glide takes from 0 to {MenuRecord.Longest} ticks, and there are 60 in a second.");
+            if (!Enum.IsDefined(e.Ease))
+                yield return ("ease", $"{name}'s ease is {string.Join(", ", Enum.GetNames<MenuEase>().SkipLast(1))} or {Enum.GetNames<MenuEase>()[^1]}.");
             foreach (var problem in Bindable("shift.x", e.Shift?.X, IsFarOff, far).Concat(Bindable("shift.y", e.Shift?.Y, IsFarOff, far)).Concat(Bindable("orbit.angle", e.Orbit?.Angle, IsAngle, angle))
                 .Concat(Bindable("orbit.radius", e.Orbit?.Radius, IsRadius, size)).Concat(Bindable("orbit.radiusDown", e.Orbit?.RadiusDown, IsRadius, size)).Concat(Bindable("turn", e.Turn, IsAngle, angle)))
                 yield return problem;
@@ -281,9 +293,14 @@ internal static partial class MenuRules
                     yield return ("rows.as", "{button.use} is the button for a control, so a row can't be called \"button\".");
                 else if (_model.Values.Any(v => v.Name == rows.As || v.Name.StartsWith(rows.As + ".", StringComparison.Ordinal)))
                     yield return ("rows.as", $"\"{rows.As}\" already means something in {_model.What}, so a row can't be called that.");
+                else if (_model.List(rows.As) is not null)
+                    yield return ("rows.as", $"\"{rows.As}\" is a list of {_model.What}'s, so a row can't be called that.");
                 if (above.Any(a => menu.Elements[a].Rows is not null))
                     yield return ("rows", $"{name} is in a row of {above.First(a => menu.Elements[a].Rows is not null)}'s, and a list can't be in another's row.");
             }
+
+            foreach (var problem in Scrolls(name, e).Concat(Changes(name, e, scope)).Concat(Presses(name, e, scope)))
+                yield return problem;
 
             // What it shows.
             if (e.Visible is { } visible)
@@ -426,6 +443,72 @@ internal static partial class MenuRules
         private static string Moves(string field, string bind) =>
             $"{bind} changes all the time, and the menu isn't laid out again for it, so {field} can't go by it. What can is {string.Join(", ", MenuModels.TakesMoving.SkipLast(1))} and {MenuModels.TakesMoving[^1]}.";
 
+        /// <summary>What's wrong with how a list scrolls: it needs room that isn't its rows', and to know how wide they are before how tall.</summary>
+        private static IEnumerable<(string, string)> Scrolls(string name, MenuElement e)
+        {
+            if (e.Scroll is not { } scroll)
+                yield break;
+            if (e.Rows is null)
+                yield return ("scroll", $"{name} draws no list's rows, so there's nothing to scroll: put scroll on the element that has rows.");
+            else if (e.Stack == MenuStack.Row)
+                yield return ("scroll", $"{name} puts its rows side by side, and only a list with one row under another scrolls: make its stack Column.");
+            else
+            {
+                if ((KindOf(e.Height) ?? MenuSizeKind.Content) == MenuSizeKind.Content && e.MaxHeight is null)
+                    yield return ("scroll", $"{name} is as tall as its rows, so none is ever out of sight: give it a height or a maxHeight.");
+                if ((KindOf(e.Width) ?? MenuSizeKind.Content) == MenuSizeKind.Content)
+                    yield return ("scroll", $"{name} is as wide as its rows, and those out of sight aren't there to go by: give it a width, such as \"fill\".");
+            }
+            if (!InRange(scroll.Ticks, 0, MenuRecord.Longest))
+                yield return ("scroll.ticks", $"{name} takes from 0 to {MenuRecord.Longest} ticks to scroll, and there are 60 in a second.");
+            if (!Enum.IsDefined(scroll.Keep))
+                yield return ("scroll.keep", $"{name}'s keep is {string.Join(" or ", Enum.GetNames<MenuKeep>())}.");
+            if (scroll.Step is < 1 or > MenuRecord.Furthest)
+                yield return ("scroll.step", $"{name} stops at every so many units, from 1 to {MenuRecord.Furthest}.");
+        }
+
+        private IEnumerable<(string, string)> Changes(string name, MenuElement e, MenuRows? scope)
+        {
+            if (e.Change is not { } change)
+                yield break;
+            if (change.On.Count is 0 or > MenuChange.Most)
+                yield return ("change.on", $"{name} changes for from 1 to {MenuChange.Most} values, and this names {change.On.Count}.");
+            foreach (var on in change.On)
+            {
+                var value = Find(on, scope);
+                if (value is null && _model.List(on) is null)
+                    yield return ("change.on", Unknown(name, on, scope, null));
+                else if (value is { IsMoving: true })
+                    yield return ("change.on", $"{on} changes all the time, so {name} would never have done changing. Name something that doesn't.");
+            }
+            if (!(change.Ticks > 0) || change.Ticks > MenuRecord.Longest)
+                yield return ("change.ticks", $"{name} takes more than 0 ticks to change, and at most {MenuRecord.Longest}. There are 60 in a second.");
+            if (!Enum.IsDefined(change.How))
+                yield return ("change.how", $"{name}'s how is {string.Join(" or ", Enum.GetNames<MenuChangeHow>())}.");
+            else if (change.How == MenuChangeHow.Slide && change is { X: 0, Y: 0 })
+                yield return ("change.how", $"{name} slides, so it needs to know how far: give its change an x, a y or both.");
+            else if (change.How == MenuChangeHow.Fade && change is not { X: 0, Y: 0 })
+                yield return ("change.how", $"{name} fades where it is, so its change's x and y do nothing: take them out, or have it Slide.");
+            foreach (var (field, number) in new[] { ("change.x", change.X), ("change.y", change.Y) })
+            {
+                if (!IsFar(number))
+                    yield return (field, $"{name}'s {field} is {far}.");
+            }
+        }
+
+        private IEnumerable<(string, string)> Presses(string name, MenuElement e, MenuRows? scope)
+        {
+            if (e.Press is not { } press)
+                yield break;
+            if (_model.Command(press) is not { } command)
+            {
+                yield return ("press", _model.Commands.Count == 0 ? $"{name} asks for \"{press}\", and there's nothing that {_model.What} can ask for."
+                    : $"{name} asks for \"{press}\", and {_model.What} can't ask for that.{Forms.TypedPath.Likely(press, [.. _model.Commands.Select(c => c.Name)])}");
+            }
+            else if (command.Takes == MenuCommandTakes.Row && scope?.Bind != command.List)
+                yield return ("press", $"{name} asks for {press}, which is for one of {command.List}'s rows: put {name} in the element that draws those.");
+        }
+
         /// <summary>What sort of size one is, by its stops where it has them; pixels where it's a number of the menu's as it is.</summary>
         private static MenuSizeKind? KindOf(MenuValue<MenuSize>? size) => size is not { } its ? null : its.Bind is null ? its.Given?.Kind : its.Stops is [var first, ..] ? first.Value.Kind : MenuSizeKind.Pixels;
 
@@ -491,7 +574,7 @@ internal static partial class MenuRules
 
         /// <summary>A value by its name, a row's among them where it's in one.</summary>
         private MenuValueInfo? Find(string name, MenuRows? scope) =>
-            scope is not null && name.StartsWith(scope.As + ".", StringComparison.Ordinal) ? _model.List(scope.Bind)?.Values.FirstOrDefault(v => v.Name == name[(scope.As.Length + 1)..]) : _model.Value(name);
+            scope is not null && name.StartsWith(scope.As + ".", StringComparison.Ordinal) ? _model.List(scope.Bind)?.Value(name[(scope.As.Length + 1)..]) : _model.Value(name);
 
         /// <param name="fits">Which of them there's a use for, or null for all that something can be there by.</param>
         private string Offer(MenuRows? scope, Func<MenuValueInfo, bool>? fits)

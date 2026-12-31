@@ -94,12 +94,13 @@ public sealed class UiPainter
     }
 
     /// <summary>Prints text that's been laid out already, from (x, y) and in a colour, but for the characters that have their own.</summary>
-    public void Text(UiCanvas canvas, UiFont font, TextRun run, int x, int y, Rgba color, Rect2? clip = null)
+    /// <param name="isPlain">Whether those are in the colour too, as in a shadow.</param>
+    public void Text(UiCanvas canvas, UiFont font, TextRun run, int x, int y, Rgba color, Rect2? clip = null, bool isPlain = false)
     {
         for (var i = 0; i < run.Glyphs.Count; i++)
         {
             var glyph = run.Glyphs[i];
-            glyph = glyph with { X = glyph.X + x, Y = glyph.Y + y, Color = glyph.HasOwnColor ? glyph.Color with { A = color.A } : color };
+            glyph = glyph with { X = glyph.X + x, Y = glyph.Y + y, Color = glyph.HasOwnColor && !isPlain ? glyph.Color with { A = color.A } : color };
             var (sheet, outline) = font.Face(glyph.Face);
             if (outline is not null)
                 Outline(canvas, font.Layout.Faces[glyph.Face], outline, glyph, clip);

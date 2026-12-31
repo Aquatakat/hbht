@@ -30,9 +30,11 @@ A menu is a record: what's in it, where, and how large. The game's own are recor
 | `width`, `height`, `minWidth`, `maxWidth`, `minHeight`, `maxHeight` | How large |
 | `stack`, `gap`, `align` | Puts what's in it side by side or one under another |
 | `padding`, `margin` | Room inside its edges and outside them, by side |
-| `rows` | Has what's in it drawn once for each row of a list |
+| `rows`, `scroll` | Has what's in it drawn once for each row of a list, and has [the list scroll](#a-list-that-scrolls) in the room there is |
+| `press` | [What a click on it asks the game for](#what-a-menu-asks-for) |
+| `change` | Has what it showed go as [something else comes](#a-change) |
 | `visible`, `opacity`, `clip` | Whether it's there, how solid it is, and whether it cuts off what's in it |
-| `shift`, `orbit`, `glide` | [Moves it](#what-moves-without-laying-out), with what's in it, from where it's laid out |
+| `shift`, `orbit`, `glide`, `ease` | [Moves it](#what-moves-without-laying-out), with what's in it, from where it's laid out |
 | `look`, `image`, `text`, `wrap`, `ellipsis`, `textAlign` | What it shows |
 | `scale`, `turn`, `tint` | How its own `image` is drawn: so many times its size, turned about its middle in degrees clockwise, and times a colour, how solid it is too |
 | `map` | Has it show [the minimap](#the-minimap) |
@@ -73,7 +75,7 @@ A menu's **`styles`** has an entry by style, at least one: its `height`, how man
 
 ### Looks
 
-A `menulook` is how a box, a picture and a text look: the text's `font`, `size` and `color`; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another `color` and back, in so many `ticks`); a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both; and `picture`, the `corners`, `feather`, `ramp` and `tint` of the element's own `image`, with either. A look's `tint` and the element's multiply, so a mod can recolour a picture whose colour goes by the hour. An element doesn't take the look of what it's in. `BoxStyle`, `NineSlice` and `PictureStyle` are in `HBHT.Plugins`, and what the code draws uses the same ones.
+A `menulook` is how a box, a picture and a text look: the text's `font`, `size` and `color`, and a `shadow` under its letters, in a colour and so far off (`x` and `y`, 1 of each unless it says), as solid as the text is; what's different in the row the cursor is on (`chosen`: a `color`, and a `pulse` toward another `color` and back, in so many `ticks`); a `box` drawn from numbers or `slices` of a picture ([ui](ui.md#boxes)), not both; and `picture`, the `corners`, `feather`, `ramp` and `tint` of the element's own `image`, with either. A look's `tint` and the element's multiply, so a mod can recolour a picture whose colour goes by the hour. An element doesn't take the look of what it's in. `BoxStyle`, `NineSlice` and `PictureStyle` are in `HBHT.Plugins`, and what the code draws uses the same ones.
 
 **A box's feather goes out past its edge, and a picture's goes in from it,** as there's nothing of a picture past its edge. So a picture's place and size are what the menu says whatever its look is, and what fades is its own border. Without a `picture` an image is drawn as the game's are, to the edges.
 
@@ -162,6 +164,23 @@ A message, what a trap did, or a question. Nothing in it is trek's, as the pause
 
 A new kind of menu needs a member of `MenuKind`, its model in `MenuModels`, an `IMenuModel` that fills it, situations to [show it in](#seen-in-the-editor), and a menu in the base plugin that `aidyn:game/0` names. `MenuRules` then refuses a game without one.
 
+**Every list has** `<list>.above` and `<list>.below` besides, flags for whether [it has scrolled](#a-list-that-scrolls) past rows that way, and every row of one with a cursor has `chosen`, whether that's on it. No model says those.
+
+A list whose model names a `Key` has rows that are known by it wherever they are, such as a member's by who they are. Then what's directly in a row, with a `glide`, [goes from the row's old place in the list](#what-moves-without-laying-out) to its new one. None of the three models above has one.
+
+### What a menu asks for
+
+A menu never writes to the core. An element's `press` names one of the commands its model declares (`MenuCommandInfo`), and a click on it asks for that, by what's drawn last there (`MenuRun.PressAt`).
+
+| Kind | Commands |
+| --- | --- |
+| `Conversation` | `accept` |
+| `Popup` | `accept`, `back` |
+
+A command takes nothing, a `Row` of a list, or a `Share`: how far across the element within its padding the press was, in thousandths. An element in a list's row has the cursor go to that row before it asks. `GameSession.Ask` takes what's asked, and does it only while the kind of menu is up and would take the player's buttons: whatever a mod's menu shows, it can't have the game do what a controller couldn't then. A tape has [what was asked](recordings.md), never where.
+
+A click on no element with a `press` is on the row under it, or in a menu with no rows is A, as it always was.
+
 ## Laying out
 
 `MenuLayout` works in passes: widths from the screen in, as a text's height hangs on its width; heights from what's in an element out, then from the screen in; then places. All are whole [units](#units) of the menu's.
@@ -182,9 +201,38 @@ The layout says where an element goes, and `MenuRun` then works out, at each tic
 - **`shift`** is `x` and `y` from where it's laid out. It takes no room there, as `x` and `y` don't.
 - **`orbit`** puts it on a circle about where it's laid out: `angle` in degrees clockwise from the top, and `radius`, with `radiusDown` for an oval. It stays upright.
 - **`turn`** and **`tint`** are its own picture's alone, not its box's nor of what's in it.
-- **`glide`** is how many ticks it takes to go where a value sends it. As its place in what it's in, its size, or anything of the list above changes by a value that doesn't move, it goes evenly from where it's drawn now, so turned back half way it doesn't jump. Sent back to where it set out from it goes at the pace it was going, and takes as long as it had been on its way; sent anywhere else, it takes the whole time. The layout is as it will be at the end from the first, so what's stacked beside it is there at once, and one in another that also glides needs a `glide` of its own for its size. A menu that comes up, another style, or a page that starts over has it there at once; a window of another size leaves it as far off as it was. While the menu is gone its glides stand still, and what changed meanwhile is there at once as it comes back.
+- **`glide`** is how many ticks it takes to go where a value sends it. As its place in what it's in, its size, or anything of the list above changes by a value that doesn't move, it goes from where it's drawn now, so turned back half way it doesn't jump. Sent back to where it set out from it goes at the pace it was going, and takes as long as it had been on its way; sent anywhere else, it takes the whole time. The layout is as it will be at the end from the first, so what's stacked beside it is there at once, and one in another that also glides needs a `glide` of its own for its size. A menu that comes up, another style, or a page that starts over has it there at once; a window of another size leaves it as far off as it was. While the menu is gone its glides stand still, and what changed meanwhile is there at once as it comes back.
+- **`ease`** is how a glide goes, and a [scroll](#a-list-that-scrolls) and a [change](#a-change): `Even`, `Out`, fast at first, or `InOut`, slow at both ends. Those two are the curves of the original's tweens (`MenuTween`). An element has one for all it does; two of them take two elements.
 
 A `Lines` menu's boxes and pictures are drawn on quarters of a unit, as 1.0 hands its pictures to the hardware, and its text and the minimap's pieces on whole ones. A native menu's are where they are, its letters on the window's pixels.
+
+### A list that scrolls
+
+`scroll` on the element with `rows` cuts them off at its padding and keeps the cursor's row in sight. It needs a height, or a most, and a width, as it's laid out by those of its rows that are in sight alone; `stack` is `Column`.
+
+| Field | |
+| --- | --- |
+| `ticks` | How long it takes to get there, 0 for at once, by the element's `ease` |
+| `keep` | `InSight`, only as far as the cursor's row needs, or `Middle`, with it in the middle but near the ends |
+| `step` | Has it stop only at every so many units, such as a row and its gap, so that no row is cut in two. For `Middle` that's how the game's own pages go |
+
+- **The core knows the cursor's row and no more.** Where the view is belongs to `MenuScroller`, and is in no save and on no tape.
+- **Rows can be of any height,** a heading in one and a wrapped text in another. One that's taller than the window is seen from its top.
+- **Every row is measured, once** for as long as what's in it says the same, and only those that will be in sight on the way are laid out. So one of thousands costs a look at each row's values when the menu changes, and nothing else.
+- **Pressed again on its way, it goes on from there** and the ways add up. One that's further than two windows starts two windows off, as nothing in between could be read.
+- **The wheel** turns the list that's under the pointer, a `step` or a row for a notch (`MenuRun.Turn`). The cursor stays, in sight or not, and the view stays where the wheel left it until the cursor is on another row. A row that's pointed at doesn't move the view either (`Hold`).
+- **`<list>.above` and `.below`** are as it will be once it's there. A layout that those change is gone through once more.
+
+### A change
+
+`change` has an element go on showing what it showed as something else comes: `{ "on": "page", "ticks": 15, "how": "Slide", "x": 320 }`. `on` is a value, or a list of them, and once one is another, all that's in the element is new. What was in it is kept as it was laid out (`MenuChanger`), goes on pulsing and moving, and can't be pointed at.
+
+- **`Fade`** has one go as the other comes. Their shares are always a whole one between them.
+- **`Slide`** has them side by side, `x` or `y` apart. They go one way as a number in `on` goes up and the other as it goes down. A text or a picture only ever goes up, so a list that wraps round, or a page known by a name, needs a number from its model for which way.
+- **Changed again before it's over, all go on at once,** as the original's menus do in the port. One that's come back to is the same one, not a second.
+- An element that changes cuts nothing off: what it's in has `clip`.
+- Its own place and size are there at once as it changes. What's to glide as well is what it's in.
+- A menu that comes up again, or that's on another screen, starts with none of what was there.
 
 ### The minimap
 
@@ -208,6 +256,7 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 - `stops` that aren't from the least number to the most, or two at one, or fewer than two; a size's of both pixels and shares; and a colour with none.
 - A moving value where it can't go, with what can go by it. A number for a flag, `is` with a text or a picture, and `otherwise` on anything but a picture.
 - `turn`, `tint` or `scale` with no picture, `scale` with a size that the picture is drawn at, and a `map` in a menu with no minimap, in a row, or in an element with no size.
+- `scroll` with no rows, or with rows side by side, or on a list that's as large as its rows; a `change` that's for nothing, or a slide that goes nowhere; and a `press` for what the model can't be asked for, or for a row outside its list's.
 - A text with no look or whose look has no colour; `wrap` with `ellipsis`; a look with both a box and slices.
 - A menu in no style, a root that isn't there or is in another element, and a height out of range: 240 to 1,080 for a `Lines` menu, and 100 to 4,096 for a `Native` one.
 - A style with no name, or whose lines aren't from 240 to 1,080. A look in place of itself, or of one that gives way to it in its turn, or one with no colour in place of one that has.
@@ -253,4 +302,4 @@ It lays out again only when the model's `Version`, the screen's size or the styl
 
 ## What's left
 
-Only what the conversation box, trek's HUD and its popups need is here. Scrolling lists, components with slots, transitions other than a fade, 3D scenes, presses and Lua come with the menus that need them ([roadmap](../roadmap.md#moddable-menus)). Backdrops and the help menu keep their own view until then.
+Only what the conversation box, trek's HUD and its popups need is here. Components with slots, 3D scenes and Lua come with the menus that need them ([roadmap](../roadmap.md#moddable-menus)). Backdrops and the help menu keep their own view until then.

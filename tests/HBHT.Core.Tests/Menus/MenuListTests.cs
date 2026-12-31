@@ -1,0 +1,348 @@
+using HBHT.Core.Menus;
+using HBHT.Plugins;
+using HBHT.Plugins.Records;
+using static HBHT.Core.Tests.Menus.MenuWorld;
+
+namespace HBHT.Core.Tests.Menus;
+
+/// <summary>A model of its own for what no menu of the game's has yet: a long list with a cursor, whose rows are known by a name, a page's number and what can be asked for.</summary>
+internal sealed class ListModel : IMenuModel
+{
+    public const string List = "entries", Text = "text", Id = "id", Page = "page", Title = "title";
+
+    public static readonly MenuModel Made = new(MenuKind.Popup, "the test's",
+        [new(Page, MenuValueKind.Number, "Which page."), new(Title, MenuValueKind.Text, "What's on it.")],
+        [new(List, "What there is.", HasCursor: true, [new(Text, MenuValueKind.Text, "What it says."), new(Id, MenuValueKind.Text, "Which it is.")], Key: Id)],
+        Commands: [new("accept", "Takes the row."), new("take", "Takes a row.", MenuCommandTakes.Row, List), new("volume", "Sets it.", MenuCommandTakes.Share)]);
+
+    public MenuKind Kind => MenuKind.Popup;
+    public MenuModel Declared => Made;
+    public int Ticks { get; set; }
+    public bool Shown { get; private set; } = true;
+    public int ShownFrom { get; private set; }
+    public int StartedFrom { get; set; }
+    public int Version { get; private set; } = 1;
+    public int On { get; private set; }
+    public int PageOn { get; private set; }
+    public string Said { get; private set; } = "a";
+    public List<string> Entries { get; private set; } = [];
+
+    public ListModel With(params string[] entries) => With(entries.AsEnumerable());
+
+    public ListModel With(IEnumerable<string> entries)
+    {
+        (Entries, Version) = ([.. entries], Version + 1);
+        return this;
+    }
+
+    public ListModel Put(int cursor)
+    {
+        (On, Version) = (cursor, Version + 1);
+        return this;
+    }
+
+    public void Turn(int page, string? said = null) => (PageOn, Said, Version) = (page, said ?? Said, Version + 1);
+
+    public void Show(bool shown) => (Shown, ShownFrom, Version) = (shown, Ticks, Version + 1);
+
+    public object? Value(string name) => name switch { Page => PageOn, Title => Said, _ => throw new ArgumentException(name) };
+    public int Rows(string list) => Entries.Count;
+    public int Cursor(string list) => On;
+    public object? Value(string list, int row, string name) => name switch { Text or Id => Entries[row], _ => throw new ArgumentException(name) };
+}
+
+/// <summary>Lists that scroll, rows that go from place to place and what a press asks for (docs/systems/menus.md#a-list-that-scrolls).</summary>
+public sealed class MenuListTests(MenuWorld world) : IClassFixture<MenuWorld>
+{
+    private static MenuValue<MenuSize> Px(int pixels) => MenuSize.Pixels(pixels);
+
+    /// <summary>A list 100 wide and so tall, at (10, 20), each of whose rows is a text's lines.</summary>
+    private static MenuRecord Listed(int height, MenuScroll scroll, MenuElement? row = null, int gap = 0, params (string Name, MenuElement Element)[] more) => Menu(
+    [
+        ("list", new MenuElement(X: 10, Y: 20, Width: Px(100), Height: Px(height), Stack: MenuStack.Column, Gap: gap, Rows: new MenuRows(ListModel.List, "entry"), Scroll: scroll)),
+        ("row", (row ?? new MenuElement()) with { Parent = "list", Text = "{entry.text}", Look = Look }),
+        .. more,
+    ]) with { Kind = MenuKind.Popup };
+
+    private static IEnumerable<string> Many(int count) => Enumerable.Range(0, count).Select(i => new string('a', i % 3 + 1));
+
+    private static void Tick(MenuRun run, ListModel model, int ticks = 1)
+    {
+        for (var i = 0; i < ticks; i++)
+        {
+            model.Ticks++;
+            run.Update();
+        }
+    }
+
+    /// <summary>How far down the screen a row is drawn, or null for one that isn't in the list's window.</summary>
+    private static float? TopOf(MenuRun run, int row)
+    {
+        for (var i = 0; i < run.Pieces.Count; i++)
+        {
+            if (run.Pieces[i].Row == row && run.DrawnOf(i) is var now && now.Clip is { } clip && now.Box.Bottom > clip.Top && now.Box.Top < clip.Bottom)
+                return now.Box.Top;
+        }
+        return null;
+    }
+
+    private static int[] InSight(MenuRun run) => [.. run.Pieces.Select(p => p.Row).Where(r => r >= 0 && TopOf(run, r) is not null).Distinct()];
+
+    [Fact]
+    public void AListKeepsToItsRoomWithTheCursorsRowInSight()
+    {
+        var model = new ListModel().With(Many(20));
+        var run = world.Run(model, Listed(44, new MenuScroll()));
+        Assert.Equal([0, 1, 2, 3], InSight(run));
+        model.Put(3);
+        Tick(run, model);
+        Assert.Equal(20f, TopOf(run, 0));
+        // One further has it go on by just that.
+        model.Put(4);
+        Tick(run, model);
+        Assert.Equal([1, 2, 3, 4], InSight(run));
+        Assert.Equal(20f, TopOf(run, 1));
+        model.Put(19);
+        Tick(run, model);
+        Assert.Equal([16, 17, 18, 19], InSight(run));
+        model.Put(17);
+        Tick(run, model);
+        Assert.Equal([16, 17, 18, 19], InSight(run));
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(4, 0)]
+    [InlineData(5, 1)]
+    [InlineData(12, 8)]
+    [InlineData(16, 12)]
+    [InlineData(19, 12)]
+    public void KeptInTheMiddleItGoesFromRowToRow(int cursor, int first)
+    {
+        var run = world.Run(new ListModel().With(Many(20)).Put(cursor), Listed(88, new MenuScroll(Keep: MenuKeep.Middle, Step: 11)));
+        Assert.Equal(first, InSight(run)[0]);
+        Assert.Equal(20f, TopOf(run, first));
+    }
+
+    [Fact]
+    public void ItGlidesThereAndSeveralPressesAddUp()
+    {
+        var model = new ListModel().With(Many(100));
+        var run = world.Run(model, Listed(44, new MenuScroll(Ticks: 10)));
+        model.Put(13);
+        Tick(run, model, 5);
+        // Ten rows on, and half the way. More than two windows is begun from two.
+        Assert.Equal(20f + 13 * 11 - (110 - 88 / 2f), TopOf(run, 13) ?? run.DrawnOf(run.Pieces.ToList().FindIndex(p => p.Row == 13)).Box.Top);
+        Tick(run, model, 5);
+        Assert.Equal(20f + 33, TopOf(run, 13));
+        // One row each at two ticks, both half done and a fifth.
+        model.Put(14);
+        Tick(run, model, 3);
+        model.Put(15);
+        Tick(run, model, 2);
+        Assert.Equal(MathF.Round(132 - 5.5f - 11 * 0.8f), 20 + 14 * 11 - run.DrawnOf(run.Pieces.ToList().FindIndex(p => p.Row == 14)).Box.Top);
+        Tick(run, model, 8);
+        Assert.Equal([12, 13, 14, 15], InSight(run));
+        var layouts = run.Layouts;
+        Tick(run, model, 30);
+        Assert.Equal(layouts, run.Layouts);
+    }
+
+    [Fact]
+    public void AListOfNoneOneOrThousandsIsLaidOutAndOnlyWhatsNearIsMade()
+    {
+        var model = new ListModel();
+        var run = world.Run(model, Listed(44, new MenuScroll(Ticks: 6)));
+        Assert.Empty(run.Pieces);
+        model.With("a").Put(0);
+        Tick(run, model);
+        Assert.Equal([0], InSight(run));
+        model.With(Enumerable.Range(0, 5000).Select(i => $"a{(i % 2 == 0 ? "\na" : "")}")).Put(4999);
+        Tick(run, model, 10);
+        Assert.Equal(4999, InSight(run)[^1]);
+        Assert.InRange(run.Pieces.Count, 2, 20);
+        Assert.Equal(20f + 44 - 11, TopOf(run, 4999));
+        // And with nothing in it again, with the cursor past its end.
+        model.With();
+        Tick(run, model);
+        Assert.Empty(run.Pieces);
+    }
+
+    [Fact]
+    public void RowsOfAnyHeightAreEachWhollyInSightAndOneTallerThanTheWindowFromItsTop()
+    {
+        var model = new ListModel().With("a", "a\na\na", "a", string.Join('\n', Enumerable.Repeat("a", 9)), "a", "a\na");
+        var run = world.Run(model, Listed(40, new MenuScroll(), gap: 3));
+        model.Put(1);
+        Tick(run, model);
+        Assert.Equal(20f + 40 - 33, TopOf(run, 1));
+        model.Put(3);
+        Tick(run, model);
+        Assert.Equal(20f, TopOf(run, 3));
+        model.Put(5);
+        Tick(run, model);
+        Assert.Equal(20f + 40 - 22, TopOf(run, 5));
+        model.Put(2);
+        Tick(run, model);
+        Assert.Equal(20f, TopOf(run, 2));
+    }
+
+    [Fact]
+    public void RowsComeAndGoWithTheCursorOnThem()
+    {
+        var model = new ListModel().With(Many(10)).Put(9);
+        var run = world.Run(model, Listed(44, new MenuScroll()));
+        Assert.Equal([6, 7, 8, 9], InSight(run));
+        // The core has the cursor past the end until it puts it right.
+        model.With(Many(6));
+        Tick(run, model);
+        Assert.Equal([2, 3, 4, 5], InSight(run));
+        model.Put(5);
+        Tick(run, model);
+        Assert.Equal([2, 3, 4, 5], InSight(run));
+        model.Put(-1);
+        Tick(run, model);
+        Assert.Equal([2, 3, 4, 5], InSight(run));
+        model.With(Many(2)).Put(1);
+        Tick(run, model);
+        Assert.Equal([0, 1], InSight(run));
+        Assert.Equal(20f, TopOf(run, 0));
+    }
+
+    [Fact]
+    public void WhatsAboveAndBelowIsKnownAndMayTakeRoomOfItsOwn()
+    {
+        var gate = (string name) => new MenuGate($"{ListModel.List}.{name}");
+        var model = new ListModel().With(Many(6));
+        var run = world.Run(model, Listed(44, new MenuScroll(), more: [("up", new MenuElement(Text: "b", Look: Look, Visible: gate("above"))), ("down", new MenuElement(Text: "b", Look: Look, Visible: gate("below")))]));
+        Assert.Equal("down", Arrows());
+        model.Put(4);
+        Tick(run, model);
+        Assert.Equal("down up", Arrows());
+        model.Put(5);
+        Tick(run, model);
+        Assert.Equal("up", Arrows());
+        model.With("a").Put(0);
+        Tick(run, model);
+        Assert.Equal("", Arrows());
+
+        string Arrows() => string.Join(' ', run.Pieces.Select(p => p.Element).Where(e => e is "up" or "down").Order());
+    }
+
+    [Fact]
+    public void TheCursorsRowIsAValueOfItsOwn()
+    {
+        var run = world.Run(new ListModel().With("a", "a", "a").Put(1), Listed(44, new MenuScroll(), new MenuElement(Visible: new MenuGate("entry.chosen"))));
+        Assert.Equal(1, Assert.Single(run.Pieces).Row);
+    }
+
+    [Fact]
+    public void TheWheelTurnsTheViewAndTheKeysBringItBack()
+    {
+        var model = new ListModel().With(Many(20));
+        var run = world.Run(model, Listed(44, new MenuScroll()));
+        Assert.False(run.Turn(5, 5, 1));
+        Assert.True(run.ScrollsAt(15, 25));
+        Assert.False(run.Turn(15, 25, -1));
+        Assert.True(run.Turn(15, 25, 1));
+        Assert.True(run.Turn(15, 25, 5));
+        run.Update();
+        Assert.Equal([6, 7, 8, 9], InSight(run));
+        // Whatever else changes leaves it there.
+        model.Turn(1);
+        Tick(run, model);
+        Assert.Equal([6, 7, 8, 9], InSight(run));
+        // The pointer puts the cursor on a row there, and the keys take it on.
+        run.Hold(ListModel.List, 9);
+        model.Put(9);
+        Tick(run, model);
+        Assert.Equal([6, 7, 8, 9], InSight(run));
+        model.Put(10);
+        Tick(run, model);
+        Assert.Equal([7, 8, 9, 10], InSight(run));
+        Assert.True(run.Turn(15, 25, 100));
+        run.Update();
+        Assert.Equal([16, 17, 18, 19], InSight(run));
+        Assert.False(run.Turn(15, 25, 1));
+        model.Put(11);
+        Tick(run, model);
+        Assert.Equal(11, InSight(run)[0]);
+    }
+
+    [Fact]
+    public void ARowThatHasScrolledOutOfSightIsntUnderThePointer()
+    {
+        var model = new ListModel().With(Many(20)).Put(10);
+        var run = world.Run(model, Listed(40, new MenuScroll(Ticks: 20)));
+        Assert.Equal(10, run.RowAt(15, 59)!.Value.Row);
+        Assert.Equal(7, run.RowAt(15, 20)!.Value.Row);
+        Assert.Null(run.RowAt(15, 19));
+        Assert.Null(run.RowAt(15, 60));
+        // On the way, it's what's drawn there now.
+        model.Put(14);
+        Tick(run, model, 10);
+        var at = run.RowAt(15, 40)!.Value.Row;
+        Assert.InRange(40 - TopOf(run, at)!.Value, 0, 11);
+    }
+
+    [Fact]
+    public void ARowGlidesFromWhereItWasInTheListWhereverThatHasScrolled()
+    {
+        var model = new ListModel().With("a", "b", "c", "d", "aa", "bb");
+        var run = world.Run(model, Listed(44, new MenuScroll(), new MenuElement(Glide: 10)));
+        model.With("b", "c", "a", "d", "aa", "bb");
+        Tick(run, model, 5);
+        Assert.Equal([20f + 5.5f, 20 + 16.5f, 20 + 11f, 20 + 33f], Enumerable.Range(0, 4).Select(i => TopOf(run, i)!.Value));
+        // Turned back, it takes as long as it had been going.
+        model.With("a", "b", "c", "d", "aa", "bb");
+        Tick(run, model, 5);
+        Assert.Equal([20f, 31, 42, 53], Enumerable.Range(0, 4).Select(i => TopOf(run, i)!.Value));
+        // One that's new is there at once.
+        model.With("dd", "a", "b", "c");
+        Tick(run, model);
+        Assert.Equal(20f, TopOf(run, 0));
+        Assert.Equal(21.1f, TopOf(run, 1)!.Value, 0.3f);
+        Tick(run, model, 10);
+        // And the list scrolls under them all.
+        model.With("a", "b", "c", "d", "aa", "bb").Put(5);
+        Tick(run, model, 11);
+        Assert.Equal([20f, 31, 42, 53], Enumerable.Range(2, 4).Select(i => TopOf(run, i)!.Value));
+    }
+
+    [Fact]
+    public void APressAsksForWhatTheElementSaysAndABarForAShare()
+    {
+        var run = world.Run(new ListModel().With(Many(20)).Put(10), Listed(44, new MenuScroll(), new MenuElement(Press: "take"), more:
+        [
+            ("bar", new MenuElement(X: 200, Y: 100, Width: Px(60), Height: Px(8), Padding: new MenuSides(5, 0, 5), Press: "volume")),
+            ("ok", new MenuElement(X: 200, Y: 50, Width: Px(20), Height: Px(8), Press: "accept")),
+            ("no", new MenuElement(X: 200, Y: 150, Width: Px(20), Height: Px(8), Press: "gone")),
+            ("lost", new MenuElement(X: 200, Y: 170, Width: Px(20), Height: Px(8), Press: "take")),
+        ]));
+        Assert.Equal(new MenuPress("ok", "accept", 0, null, -1), run.PressAt(210, 55));
+        Assert.Equal(new MenuPress("row", "take", 10, ListModel.List, 10), run.PressAt(11, 60));
+        Assert.Null(run.PressAt(11, 65));
+        Assert.Null(run.PressAt(210, 155));
+        Assert.Null(run.PressAt(210, 175));
+        Assert.Equal([0, 0, 500, 1000, 1000], new[] { 200, 205, 230, 255, 259 }.Select(x => run.PressAt(x, 104)!.Value.Number));
+    }
+
+    [Fact]
+    public void AStillListAllocatesNothingAndOneThatsMovingNothingEither()
+    {
+        var model = new ListModel().With(Many(3000));
+        var run = world.Run(model, Listed(44, new MenuScroll(Ticks: 100), new MenuElement(Glide: 100)));
+        Tick(run, model, 300);
+        Assert.Equal(0, Allocated(200));
+        model.Put(50);
+        Tick(run, model);
+        Assert.Equal(0, Allocated(90));
+
+        long Allocated(int ticks)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            Tick(run, model, ticks);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+    }
+}

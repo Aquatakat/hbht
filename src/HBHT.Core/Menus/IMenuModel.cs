@@ -12,6 +12,9 @@ public interface IMenuModel
 {
     MenuKind Kind { get; }
 
+    /// <summary>What there is of it, which its kind says.</summary>
+    MenuModel Declared => MenuModels.Of(Kind);
+
     /// <summary>How many ticks the game has stepped it for, which everything that moves in its menu goes by.</summary>
     int Ticks { get; }
 

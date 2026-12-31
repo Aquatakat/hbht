@@ -31,8 +31,14 @@ internal enum MenuChannel
 /// What's in it goes with it.
 /// </summary>
 /// <param name="above">The nearest it's in, which it goes with.</param>
-internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
+/// <param name="key">What its row is known by wherever it goes, or null for by its place.</param>
+/// <param name="scroller">For what the rows of a list that scrolls are in, what scrolls them.</param>
+internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above, object? key = null, MenuScroller? scroller = null)
 {
+    private MenuMover? _above = above;
+    private (float X, float Y) _joined;
+    private float? _stoppedAt;
+
     private const int Count = (int)MenuChannel.Count;
 
     [InlineArray(Count)]
@@ -45,7 +51,7 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
     private struct Way
     {
         public float Off;
-        public int From;
+        public double From;
     }
 
     private Channels<float> _goal;
@@ -56,6 +62,40 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
 
     public MenuPlan.Part Part => part;
     public int Row => row;
+
+    /// <summary>Whether all it's in is new, so that it has nowhere to come from.</summary>
+    public bool IsNew { get; init; }
+
+    /// <summary>Whether it's the same element as another, in the same row.</summary>
+    public bool IsOf(MenuMover other) => scroller is null && !other.IsScroll && ReferenceEquals(part, other.Part) && IsSameRow(row, key, other.Row, other.Key);
+    private object? Key => key;
+    private bool IsScroll => scroller is not null;
+
+    /// <summary>Whether two rows are one: by what they're known by, or else by their places.</summary>
+    public static bool IsSameRow(int row, object? key, int other, object? otherKey) => key is null && otherKey is null ? row == other : Equals(key, otherKey);
+
+    /// <summary>Whether it is another or is in it.</summary>
+    public bool IsWithin(MenuMover other)
+    {
+        for (var at = this; at is not null; at = at._above)
+        {
+            if (at == other)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>For an element that changes, how much of it there is, how far it has slid, and whether it's gone (<see cref="MenuChanger"/>).</summary>
+    public float Share { get; set; } = 1;
+    public float SlideX { get; set; }
+    public float SlideY { get; set; }
+    public bool IsGone { get; set; }
+
+    /// <summary>Has it go with another from now on, so far from where it was laid out.</summary>
+    public void JoinTo(MenuMover? other, int x, int y) => (_above, _joined) = (other, (x, y));
+
+    /// <summary>Has a list's rows stay where they are, as the list goes on to show others.</summary>
+    public void StopScrolling(int tick) => _stoppedAt ??= scroller?.At(tick, out _);
 
     /// <summary>How far from where they're laid out it and all in it are now.</summary>
     public float Dx { get; private set; }
@@ -105,7 +145,7 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
             else if (!isSeen || IsFollowing((MenuChannel)i))
                 continue;
             else if (was._ways[i].Off != 0 && IsBack(_goal[i] - was._goal[i], was._ways[i].Off) && from - was._ways[i].From is var gone && gone < part.Element.Glide)
-                _ways[i] = new Way { Off = -was._ways[i].Off, From = from - part.Element.Glide + Math.Max(gone, 0) };
+                _ways[i] = new Way { Off = -was._ways[i].Off, From = from - MenuEasing.Back(part.Element.Ease, Math.Max(gone, 0), part.Element.Glide) };
             else
                 _ways[i] = new Way { Off = MenuBinding.Finite(was._goal[i] + was.Left(i, from) - _goal[i]), From = from };
         }
@@ -116,19 +156,26 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
 
     private bool IsFollowing(MenuChannel channel) => channel is >= MenuChannel.Red and <= MenuChannel.Alpha ? _liveTint is not null : _live?.Exists(l => l.Channel == channel) == true;
 
-    /// <summary>How far off a part of it still is at a tick: evenly less from when it set out, and nothing once its glide is over.</summary>
+    /// <summary>How far off a part of it still is at a tick: less by its ease from when it set out, and nothing once its glide is over.</summary>
     private float Left(int channel, int tick)
     {
         var way = _ways[channel];
         if (way.Off == 0)
             return 0;
-        var (gone, glide) = (tick - way.From, part.Element.Glide);
-        return gone >= glide ? 0 : gone <= 0 ? way.Off : way.Off * (glide - gone) / glide;
+        return MenuEasing.Left(part.Element.Ease, way.Off, tick - way.From, part.Element.Glide);
     }
 
     /// <summary>Works out where it is at a tick, once what it's in has been. Whether it's still on its way anywhere.</summary>
-    public bool Step(IMenuModel model, int tick)
+    /// <param name="onLines">Whether a list scrolls by whole units.</param>
+    public bool Step(IMenuModel model, int tick, bool onLines)
     {
+        if (scroller is not null)
+        {
+            var isScrolling = false;
+            var down = _stoppedAt ?? scroller.At(tick, out isScrolling);
+            (Dx, Dy, Opacity) = (_above?.Dx ?? 0, (_above?.Dy ?? 0) - (onLines ? MathF.Round(down) : down), _above?.Opacity ?? 1);
+            return isScrolling;
+        }
         if (_live is not null)
         {
             foreach (var (channel, value) in _live)
@@ -146,9 +193,9 @@ internal sealed class MenuMover(MenuPlan.Part part, int row, MenuMover? above)
             var (sin, cos) = MathF.SinCos(Now(ref left, MenuChannel.Angle) * (MathF.PI / 180));
             (x, y) = (x + Now(ref left, MenuChannel.Radius) * sin, y - Now(ref left, MenuChannel.RadiusDown) * cos);
         }
-        (Dx, Dy) = ((above?.Dx ?? 0) + x, (above?.Dy ?? 0) + y);
+        (Dx, Dy) = ((_above?.Dx ?? 0) + x + SlideX + _joined.X, (_above?.Dy ?? 0) + y + SlideY + _joined.Y);
         (WiderBy, TallerBy) = (left[(int)MenuChannel.Width], left[(int)MenuChannel.Height]);
-        Opacity = (above?.Opacity ?? 1) * Math.Clamp(Now(ref left, MenuChannel.Opacity), 0, 1);
+        Opacity = Share * (_above?.Opacity ?? 1) * Math.Clamp(Now(ref left, MenuChannel.Opacity), 0, 1);
         Turn = Now(ref left, MenuChannel.Turn);
         Tint = new(Now(ref left, MenuChannel.Red), Now(ref left, MenuChannel.Green), Now(ref left, MenuChannel.Blue), Now(ref left, MenuChannel.Alpha));
         return isGliding;
