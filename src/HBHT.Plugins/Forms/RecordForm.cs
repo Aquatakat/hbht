@@ -453,6 +453,11 @@ public sealed class RecordForm
         });
     }
 
+    /// <summary>Changes the record by a gesture of a page's own, as one step.</summary>
+    /// <param name="what">What it does, for the step's words: "Move box".</param>
+    public SessionChange Change(string what, Action<JsonObject> change) => WhyNot is { } why ? throw new ModEditException(why)
+        : Session.Edit($"{what}, in {RecordNames.Of(Session.Catalog, Record)}", mod => mod.Change(Record, change));
+
     private ElementNames Names => new(Session.Mod!.Id, IsOwn);
 
     /// <summary>

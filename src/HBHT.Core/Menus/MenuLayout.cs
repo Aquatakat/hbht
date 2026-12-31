@@ -144,7 +144,7 @@ internal static class MenuLayout
             Place(mover);
         Collect(screen, 1, null, null, laid);
         if (laid.Places is not null)
-            Note(screen, true, null, laid.Places);
+            Note(screen, null, true, null, laid.Places);
 
         // Where each is in what it's in, whose own moves are its own.
         void Place((MenuMover Mover, object Node, object In) of)
@@ -377,7 +377,7 @@ internal static class MenuLayout
 
     private static int Clamp(long size, int least, int? most) => Math.Max(Bound(Math.Min(size, most ?? int.MaxValue)), Math.Min(Bound(least), MenuRecord.Furthest));
 
-    private static int Share(float percent, int room) => float.IsFinite(percent) ? Bound((long)Math.Floor(Math.Clamp((double)percent, 0, 1000) / 100 * room + 0.001)) : 0;
+    internal static int Share(float percent, int room) => float.IsFinite(percent) ? Bound((long)Math.Floor(Math.Clamp((double)percent, 0, 1000) / 100 * room + 0.001)) : 0;
 
     private static bool Is(MenuSize? size, MenuSizeKind kind) => (size?.Kind ?? MenuSizeKind.Content) == kind;
 
@@ -667,15 +667,19 @@ internal static class MenuLayout
     }
 
     /// <summary>Notes where everything is, each after what it's in and what's drawn before it.</summary>
-    private static void Note(Node node, bool isSeen, MenuMover? above, List<MenuPlace> places)
+    private static void Note(Node node, Node? holder, bool isSeen, MenuMover? above, List<MenuPlace> places)
     {
         isSeen &= node.Opacity > 0;
         var mover = node.Mover ?? above;
         if (node.Part is { } part)
-            places.Add(new MenuPlace(part.Name, node.Row, BoxOf(node), isSeen) { Mover = mover, MovesItself = node.Mover is not null });
+            places.Add(new MenuPlace(part.Name, node.Row, BoxOf(node), isSeen) { Mover = mover, MovesItself = node.Mover is not null, Room = InsideOf(holder!) });
         foreach (var child in node.In)
-            Note(child, isSeen, mover, places);
+            Note(child, node, isSeen, mover, places);
     }
+
+    /// <summary>Where what's in a node is placed: within its padding.</summary>
+    private static ScreenRect InsideOf(Node node) =>
+        new(node.X + Off(node.Padding.Left), node.Y + Off(node.Padding.Top), node.X + node.Width - Off(node.Padding.Right), node.Y + node.Height - Off(node.Padding.Bottom));
 
     private static ScreenRect BoxOf(Node node) => new(node.X, node.Y, node.X + node.Width, node.Y + node.Height);
 

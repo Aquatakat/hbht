@@ -77,6 +77,15 @@ public partial class MenuView : Control
         QueueRedraw();
     }
 
+    /// <summary>Shows it as another record of the same kind has it, from where it was (<see cref="MenuRun.Reshape"/>).</summary>
+    public void Reshape(MenuRecord menu)
+    {
+        Menu.Reshape(menu);
+        Settle();
+        Fit();
+        QueueRedraw();
+    }
+
     /// <summary>Goes on with what another view of the same menu shows, from where that is, which is to have another model next.</summary>
     public void TakeOver(MenuView other)
     {

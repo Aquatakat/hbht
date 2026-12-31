@@ -13,6 +13,9 @@ public sealed record MenuPlace(string Element, int Row, ScreenRect Box, bool IsS
     /// <summary>What it's wherever that goes, or null for where it's laid out, and whether that's its own.</summary>
     internal MenuMover? Mover { get; init; }
     internal bool MovesItself { get; init; }
+
+    /// <summary>The room it's placed in, as it's laid out: what it's in, within its padding, or the row of a list.</summary>
+    internal ScreenRect Room { get; init; }
 }
 
 /// <summary>An element in the list of a menu's.</summary>

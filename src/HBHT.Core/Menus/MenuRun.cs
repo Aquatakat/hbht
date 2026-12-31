@@ -101,6 +101,15 @@ public sealed class MenuRun
         Ready();
     }
 
+    /// <summary>Has it be another record of the same kind from its next <see cref="Update"/>, as one that's being changed by hand is at every step. It goes on fading and pulsing from where it was, and nothing glides there.</summary>
+    public void Reshape(MenuRecord menu)
+    {
+        if (_plan is null || menu.Kind != _plan.Menu.Kind)
+            return;
+        (_plan, _version) = (MenuPlan.Of(_plugins, menu, Picked), -1);
+        Ready();
+    }
+
     /// <summary>How solid the whole of it is, from 0 to 1.</summary>
     public float Opacity => _alpha / WidgetFade.Opaque;
 
@@ -122,6 +131,9 @@ public sealed class MenuRun
 
     /// <summary>Where every element that's there is, those that draw nothing among them, each after what it's in. Empty unless it was asked to keep them.</summary>
     public IReadOnlyList<MenuPlace> Places => _laid.Places is not { } places ? [] : _laid.Movers.Count == 0 ? places : [.. places.Select(NowOf)];
+
+    /// <summary>Where every element was laid out, whatever has moved it since.</summary>
+    internal IReadOnlyList<MenuPlace> LaidPlaces => _laid.Places ?? [];
 
     private static MenuPlace NowOf(MenuPlace place)
     {

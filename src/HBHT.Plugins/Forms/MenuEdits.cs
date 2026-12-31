@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using HBHT.Plugins.Editing;
 using HBHT.Plugins.Records;
 
 namespace HBHT.Plugins.Forms;
@@ -18,6 +19,30 @@ public static class MenuEdits
     {
         menu["styles"] = new JsonObject { [First.ToString()] = new JsonObject { ["height"] = FirstLines, ["root"] = Whole } };
         menu["elements"] = new JsonObject { [Whole] = new JsonObject { ["width"] = "100%", ["height"] = "100%" } };
+    }
+
+    /// <summary>Why an element can't be called something else whatever that is, or null where it can: only the mod's own can.</summary>
+    public static string? WhyCantRename(RecordForm form, string name) => form.WhyNot
+        ?? (form.Record.Namespace != form.Session.Mod!.Id && form.Mark(FieldPath.Root.Field("elements").Entry(name)) is not { Kind: ChangeKind.Added, IsWithin: false }
+            ? $"{name} isn't the mod's own, and other mods change it by that name." : null);
+
+    /// <summary>
+    /// Makes a copy of a menu that's the mod's own, and has the game use it in that one's place where it used that, all as one step. Returns what it is.
+    /// </summary>
+    public static RecordId MakeOwn(ModSession session, RecordId menu)
+    {
+        var mod = session.Mod ?? throw new ModEditException("Open a mod, or make one, to change this.");
+        var name = session.Plugins.TryGet<MenuRecord>(menu)?.Label;
+        var id = RecordId.Parse($"{mod.Id}:{RecordTypes.Menu}/{RecordNames.KeyFor(session.Plugins, mod.Id, RecordTypes.Menu, menu.Key)}");
+        var json = session.Starting(id, menu, name is null ? null : $"{name}, {mod.Manifest.Name}'s");
+        var game = RecordTypes.SingletonOf<GameRecord>().SingletonId;
+        session.Edit($"Make a copy of {RecordNames.Of(session.Catalog, menu)} to change", m =>
+        {
+            m.Set(id, json);
+            if (session.GetJson(game)?["menus"] is JsonObject menus && menus.FirstOrDefault(u => u.Value?.ToString() == menu.ToString()).Key is { } kind)
+                m.Change(game, r => r["menus"]![kind] = id.ToString());
+        });
+        return id;
     }
 
     /// <summary>
